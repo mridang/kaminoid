@@ -12,9 +12,9 @@
     [
       "@mridang/semantic-release-oci",
       {
-        "dockerRegistry": "ghcr.io",
+        "dockerRegistry": "docker.io",
         "dockerProject": "mridang",
-        "dockerImage": "openapi-generator-plus",
+        "dockerImage": "kaminoid",
         "dockerTags": [
           "{{version}}"
         ]
@@ -23,9 +23,9 @@
     [
       "@mridang/semantic-release-oci",
       {
-        "dockerRegistry": "ghcr.io",
+        "dockerRegistry": "docker.io",
         "dockerProject": "mridang",
-        "dockerImage": "openapi-generator-plus",
+        "dockerImage": "kaminoid",
         "dockerFile": "Dockerfile.native",
         "dockerTags": [
           "{{version}}-native",
