@@ -14,7 +14,7 @@
       {
         "dockerRegistry": "ghcr.io",
         "dockerProject": "mridang",
-        "dockerImage": "kaminoid",
+        "dockerImage": "openapi-generator-plus",
         "dockerTags": [
           "{{version}}"
         ]
@@ -25,7 +25,7 @@
       {
         "dockerRegistry": "ghcr.io",
         "dockerProject": "mridang",
-        "dockerImage": "kaminoid",
+        "dockerImage": "openapi-generator-plus",
         "dockerFile": "Dockerfile.native",
         "dockerTags": [
           "{{version}}-native",
