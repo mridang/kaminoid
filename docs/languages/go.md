@@ -46,7 +46,7 @@ Runtime modules, from the generated `go.mod`:
 | Module | Version | Used for |
 |---|---|---|
 | `github.com/andybalholm/brotli` | v1.2.1 | Decoding `br` responses, in the package `pkg/codecs` only |
-| `github.com/klauspost/compress` | v1.18.6 | Decoding `zstd` responses, in the package `pkg/codecs` only |
+| `github.com/klauspost/compress` | v1.20.2 | Decoding `zstd` responses, in the package `pkg/codecs` only |
 | `github.com/google/uuid` | v1.6.0 | The `uuid` type |
 | `github.com/shopspring/decimal` | v1.6.0 | The `decimal.Decimal` type for `format: decimal` (pure Go, arbitrary precision) |
 | `cloud.google.com/go` | v0.121.4 | The `civil.Date` type for `format: date` (the `civil` package imports only the standard library) |
