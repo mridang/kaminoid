@@ -1803,6 +1803,12 @@ langpython257 | The async transport is off by default and chosen with the transp
 langpython258 | Choosing the async transport without httpx names the extra to install.
 langpython259 | Two readers of one stream of the async transport take turns.
 langpython260 | A blocking read of an async transport body works on a thread and is refused on the loop.
+langpython262 | A dict that does not fit its model is refused before anything is sent, and the message does not quote its values.
+langpython263 | An options object takes the dict form of a model parameter.
+langpython264 | A dict is converted to the union variant or the subtype that its discriminator names.
+langpython265 | Only an argument that holds a dict is validated, so a model is sent as it was built.
+langpython266 | The dict form of a model requires the keys the schema requires.
+langpython267 | A method that takes a model also takes its dict form, sends the same body and returns a model.
 langpython870 | A challenge callback that uses the client it answers for gets the error of the API instead of waiting for itself
 langpython871 | A cancelled run of the challenge callback is no outcome for the calls that wait for it
 langruby001 | The generated YARD documentation shows operation prose without literal escape sequences
