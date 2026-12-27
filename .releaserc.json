@@ -10,9 +10,9 @@
       }
     ],
     [
-      "@codedependant/semantic-release-docker",
+      "@mridang/semantic-release-oci",
       {
-        "dockerRegistry": "ghcr.io",
+        "dockerRegistry": "docker.io",
         "dockerProject": "mridang",
         "dockerImage": "kaminoid",
         "dockerTags": [
@@ -21,9 +21,9 @@
       }
     ],
     [
-      "@codedependant/semantic-release-docker",
+      "@mridang/semantic-release-oci",
       {
-        "dockerRegistry": "ghcr.io",
+        "dockerRegistry": "docker.io",
         "dockerProject": "mridang",
         "dockerImage": "kaminoid",
         "dockerFile": "Dockerfile.native",
