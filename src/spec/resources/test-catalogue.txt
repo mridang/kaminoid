@@ -2131,6 +2131,7 @@ langswift116 | A byte field of a form urlencoded body is written as its base64 t
 langswift117 | An allow reserved object parameter writes each field with its reserved characters literal.
 langswift118 | Several credential cookies are written in the order of the security requirement, never sorted by name.
 langswift119 | The redirect settings of the options apply to a caller-supplied session.
+langswift120 | A streamed call that times out as its connection closes ends with the timeout and never aborts the process.
 langswift860 | The replay after a 401 is part of the call: it runs in the time and with the retries that the first send left.
 lifecycle001 | The client exposes every API group
 lifecycle002 | An API key in header mode rejects CRLF and non-ASCII characters

@@ -1954,6 +1954,7 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
       private var task: URLSessionTask?
       private var cancelled = false
       private var expired = false
+      private var finished = false
 
       /// Records the task; returns false when cancellation came first.
       func install(_ newTask: URLSessionTask) -> Bool {
@@ -1963,10 +1964,17 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
         }
       }
 
+      /// The session reported the end of the task, which is never cancelled
+      /// after that: Foundation on Linux aborts the process when a cancel
+      /// overtakes the completion of the same task.
+      func finish() {
+        lock.withLock { finished = true }
+      }
+
       func cancel() {
         let current: URLSessionTask? = lock.withLock {
           cancelled = true
-          return task
+          return finished ? nil : task
         }
         current?.cancel()
       }
@@ -1976,7 +1984,7 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
         let current: URLSessionTask? = lock.withLock {
           expired = true
           cancelled = true
-          return task
+          return finished ? nil : task
         }
         current?.cancel()
       }
@@ -2006,6 +2014,7 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
         try await withCheckedThrowingContinuation {
           (continuation: CheckedContinuation<(Data, URLResponse, URLSessionTask), Error>) in
           let complete: @Sendable (Data?, URLResponse?, Error?) -> Void = { data, response, error in
+            box.finish()
             if let error = error {
               /* A body URLSession could not decode arrived with a
                  response; keep that response so the caller can
