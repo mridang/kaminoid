@@ -32,6 +32,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManager do
   # clock step cannot make a token look valid for longer or lapse at once. Only a
   # restored token, whose expiry is a date, is compared with the wall clock.
   @max_expiry_margin_ms 60_000
+  @no_revocation_url "No revocation URL is configured; pass one when revoking the token"
 
   # A server-supplied expires_in is clamped to one year before any arithmetic,
   # so a hostile or buggy value cannot produce an absurd expiry (D08).
@@ -49,6 +50,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManager do
             id_token: nil,
             token_params: %{},
             token_listener: nil,
+            revocation_url: nil,
             scopes: [],
             scoped: %{}
 
@@ -63,6 +65,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManager do
           id_token: String.t() | nil,
           token_params: %{optional(String.t()) => String.t()},
           token_listener: PetstoreClient.Auth.OAuth.OAuth2Token.listener() | nil,
+          revocation_url: String.t() | nil,
           scopes: [String.t()],
           scoped: %{optional(String.t()) => pid()}
         }
@@ -122,7 +125,8 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManager do
               shared = %{
                 scopes: unique,
                 token_params: state.token_params,
-                token_listener: state.token_listener
+                token_listener: state.token_listener,
+                revocation_url: state.revocation_url
               }
 
               write(started, &Map.merge(&1, shared))
@@ -171,6 +175,19 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManager do
   end
 
   @doc """
+  Set the revocation URL (RFC 7009) that `revoke_token/5` uses when it is given
+  none; `nil` or an empty string removes it.
+  """
+  @spec set_revocation_url(pid(), String.t() | nil) :: :ok
+  def set_revocation_url(manager, revocation_url) do
+    write(manager, &%{&1 | revocation_url: present(revocation_url)})
+    manager |> scoped_managers() |> Enum.each(&set_revocation_url(&1, revocation_url))
+  end
+
+  defp present(""), do: nil
+  defp present(url), do: url
+
+  @doc """
   Replace the session with a token saved earlier. A token with scopes becomes the
   token of that scope set. The listener is not told. It waits for a token request in
   flight, whose answer therefore cannot replace the token.
@@ -205,8 +222,10 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManager do
   end
 
   @doc """
-  Revoke the tokens of this manager and of its scope sets at `revocation_url`
-  (RFC 7009) and forget them.
+  Revoke the tokens of this manager and of its scope sets (RFC 7009) and forget
+  them, at `revocation_url`, or else at the URL of `set_revocation_url/2`. `nil`
+  or an empty string counts as none, and with neither an `ArgumentError` is raised
+  before anything is sent.
 
   For each it sends the refresh token, which ends the access tokens of the same
   grant with it, or the access token when no refresh token is held; a manager that
@@ -216,7 +235,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManager do
   """
   @spec revoke_token(
           pid(),
-          String.t(),
+          String.t() | nil,
           %{optional(String.t()) => String.t()},
           %{optional(String.t()) => String.t()},
           keyword()
@@ -232,18 +251,13 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManager do
   end
 
   defp revoke(state, revocation_url, params, request) do
+    url =
+      present(revocation_url) || state.revocation_url || raise(ArgumentError, @no_revocation_url)
+
     _answer =
       case held_token(state) do
-        nil ->
-          nil
-
-        held ->
-          AuthServerClient.post(
-            state.api_client,
-            revocation_url,
-            Map.merge(held, params),
-            request
-          )
+        nil -> nil
+        held -> AuthServerClient.post(state.api_client, url, Map.merge(held, params), request)
       end
 
     {{:ok, :ok},
