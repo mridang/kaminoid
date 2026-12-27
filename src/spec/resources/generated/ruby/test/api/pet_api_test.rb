@@ -4,7 +4,6 @@
 
 require 'test_helper'
 require 'stringio'
-require 'base64'
 require 'date'
 
 # A call hook that refuses the operations carrying a tag.
@@ -710,7 +709,7 @@ describe Petstore::Client::Api::PetApi do
       _(sent).wont_include 'Content-Disposition'
       _(sent).wont_include 'form-data'
       _(sent).wont_match(/\A--/) # multipart boundary delimiter
-      _(sent).wont_include Base64.strict_encode64(raw)
+      _(sent).wont_include [raw].pack('m0')
     end
 
     # F1125: non-string scalar form fields go out as plain text parts in their

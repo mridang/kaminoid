@@ -109,6 +109,7 @@ Test: none yet.
 Rule: one `timeout` arms both `timeoutIntervalForRequest` and `timeoutIntervalForResource` (the end-to-end budget); either expiry is a `NetworkTimeoutException`; a caller stream is never closed; `caCertPath` is validated even with `verifySsl` false.
 Why: URLSession has two deadlines and only the pair gives one budget.
 Linux: swift-corelibs-foundation arms the session deadlines and a request's `timeoutInterval` with whole seconds (`Int(0.5) * 1000` is a 0 ms timer that times the call out before it is sent), so every deadline handed to Foundation, the request's included, goes through `sessionDeadline` (rounded up on Linux) and the SDK's own timer in `performDataTask` ends the call at the exact budget.
+Linux: swift-corelibs-foundation reports the end of a task before it marks the task completed, and a `cancel()` in that gap aborts the process (`Trying to access a behaviour for a task that in not in the registry`), so `StreamTransfer` and `performDataTask` never cancel a task whose end was reported, and `completeHeaders` cancels before it wakes the caller (test `langswift120`).
 Where: `default_api_client.mustache` (`buildSession`, `buildRequest`, `sessionDeadline`).
 Test: `DefaultApiClientUnitTests` template (asserts both deadlines and the timeout classification). Proxy URL validation in `build()` rather than in the setter is intended for swift and not confirmed.
 
