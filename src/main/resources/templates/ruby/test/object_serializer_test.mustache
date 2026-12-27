@@ -1199,9 +1199,9 @@ describe {{moduleName}}::ObjectSerializer do
     # bhv: serializationobject018
     it 'a writeOnly property is serialized' do
       account = {{moduleName}}::Models::Account.new(username: 'ann', password: {{moduleName}}::{{secretTypeName}}.new('hunter2'))
-      _(JSON.parse({{moduleName}}::ObjectSerializer.serialize(account))).must_equal({
-        'username' => 'ann', 'password' => 'hunter2'
-      })
+      _(JSON.parse({{moduleName}}::ObjectSerializer.serialize(account))).must_equal(
+        { 'username' => 'ann', 'password' => 'hunter2' }
+      )
     end
 
     # bhv: misc105
@@ -1228,9 +1228,9 @@ describe {{moduleName}}::ObjectSerializer do
     # bhv: misc242
     it 'a readOnly or writeOnly property has no wire effect and is read and written like others' do
       account = {{moduleName}}::Models::Account.new(id: 7, username: 'ann', password: {{moduleName}}::{{secretTypeName}}.new('hunter2'))
-      _(JSON.parse({{moduleName}}::ObjectSerializer.serialize(account))).must_equal({
-        'id' => 7, 'username' => 'ann', 'password' => 'hunter2'
-      })
+      _(JSON.parse({{moduleName}}::ObjectSerializer.serialize(account))).must_equal(
+        { 'id' => 7, 'username' => 'ann', 'password' => 'hunter2' }
+      )
       decoded = {{moduleName}}::ObjectSerializer.deserialize('{"id":7,"username":"ann","password":"x"}', 'Account')
       _([decoded.id, decoded.password.{{secretAccessor}}]).must_equal([7, 'x'])
     end

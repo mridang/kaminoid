@@ -1199,9 +1199,9 @@ describe Petstore::Client::ObjectSerializer do
     # bhv: serializationobject018
     it 'a writeOnly property is serialized' do
       account = Petstore::Client::Models::Account.new(username: 'ann', password: Petstore::Client::SecretString.new('hunter2'))
-      _(JSON.parse(Petstore::Client::ObjectSerializer.serialize(account))).must_equal({
-                                                                                        'username' => 'ann', 'password' => 'hunter2'
-                                                                                      })
+      _(JSON.parse(Petstore::Client::ObjectSerializer.serialize(account))).must_equal(
+        { 'username' => 'ann', 'password' => 'hunter2' }
+      )
     end
 
     # bhv: misc105
@@ -1228,9 +1228,9 @@ describe Petstore::Client::ObjectSerializer do
     # bhv: misc242
     it 'a readOnly or writeOnly property has no wire effect and is read and written like others' do
       account = Petstore::Client::Models::Account.new(id: 7, username: 'ann', password: Petstore::Client::SecretString.new('hunter2'))
-      _(JSON.parse(Petstore::Client::ObjectSerializer.serialize(account))).must_equal({
-                                                                                        'id' => 7, 'username' => 'ann', 'password' => 'hunter2'
-                                                                                      })
+      _(JSON.parse(Petstore::Client::ObjectSerializer.serialize(account))).must_equal(
+        { 'id' => 7, 'username' => 'ann', 'password' => 'hunter2' }
+      )
       decoded = Petstore::Client::ObjectSerializer.deserialize('{"id":7,"username":"ann","password":"x"}', 'Account')
       _([decoded.id, decoded.password.expose]).must_equal([7, 'x'])
     end

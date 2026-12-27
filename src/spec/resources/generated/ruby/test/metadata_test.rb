@@ -524,9 +524,9 @@ describe 'Metadata', 'copies and equality' do
     )
     copy = original.with(name: 'Eng')
 
-    _(JSON.parse(Petstore::Client::ObjectSerializer.serialize(copy))).must_equal({
-                                                                                   'name' => 'Eng', 'lead' => { 'name' => 'Ann' }
-                                                                                 })
+    _(JSON.parse(Petstore::Client::ObjectSerializer.serialize(copy))).must_equal(
+      { 'name' => 'Eng', 'lead' => { 'name' => 'Ann' } }
+    )
   end
 
   # bhv: misc149
