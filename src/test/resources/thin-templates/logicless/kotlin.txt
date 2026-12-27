@@ -486,6 +486,8 @@ template kotlin/recipes/backchannel_sign_in.mustache
 template kotlin/recipes/step_up.mustache
 loop ktMatches
 loop matchCases
+loop ktRevocationUrls
+loop revocationUrlSchemes
 template kotlin/api/operation_annotation.mustache
 template kotlin/api/operation_constant.mustache
 template kotlin/api/operation_metadata_doc.mustache
