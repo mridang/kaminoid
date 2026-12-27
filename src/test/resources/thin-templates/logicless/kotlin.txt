@@ -355,7 +355,7 @@ loop properties
 loop requiredParams
 loop returning
 loop roundTripModels
-loop roundTripSchemaChunks
+loop roundTripSampleChunks
 loop rows
 loop schemaBodies
 loop styledAllowEmpty

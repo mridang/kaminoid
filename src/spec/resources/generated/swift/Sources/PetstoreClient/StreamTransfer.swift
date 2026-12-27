@@ -78,6 +78,13 @@ final class StreamTransfer: NSObject, URLSessionDataDelegate, StreamFlowControl,
   private var stream: AsyncThrowingStream<Data, Error>?
 
   private var task: URLSessionTask?
+  /// Whether the session has reported the end of `task`. Such a task is never
+  /// cancelled: Foundation on Linux aborts the process when a cancel overtakes
+  /// the completion of the same task.
+  private var taskEnded = false
+  /// Whether the call timeout passed before the headers were accepted, which
+  /// also ends a task that is started later.
+  private var expired = false
   private var headerWaiter: CheckedContinuation<HTTPURLResponse, Error>?
   private var headerOutcome: Result<HTTPURLResponse, Error>?
   private var headersDelivered = false
@@ -144,17 +151,19 @@ final class StreamTransfer: NSObject, URLSessionDataDelegate, StreamFlowControl,
       created.delegate = self
     }
     policy.remember(body: request.httpBody, source: source, hops: hops, for: created)
-    let stopped: Bool = lock.withLock {
+    let refused: Error? = lock.withLock {
       task = created
+      taskEnded = false
       headersDelivered = false
       received = 0
       expectedLength = nil
       responseHead = nil
       headerOutcome = nil
-      return ended
+      if ended { return CancellationError() }
+      return expired ? URLError(.timedOut) : nil
     }
-    if stopped {
-      completeHeaders(.failure(CancellationError()))
+    if let refused = refused {
+      completeHeaders(.failure(refused))
     } else {
       created.resume()
     }
@@ -185,27 +194,27 @@ final class StreamTransfer: NSObject, URLSessionDataDelegate, StreamFlowControl,
   }
 
   private func cancelHeaders() {
-    let current: URLSessionTask? = lock.withLock { task }
-    completeHeaders(.failure(CancellationError()))
-    current?.cancel()
+    let current: URLSessionTask? = lock.withLock { taskEnded ? nil : task }
+    completeHeaders(.failure(CancellationError()), cancelling: current)
   }
 
-  /// The call timeout passed before the headers arrived.
+  /// The call timeout passed. Without a task, before the first one or between
+  /// two redirects, the next ``start(_:in:hops:onTask:source:)`` ends the call.
   func expire() {
     let current: URLSessionTask? = lock.withLock {
-      if headersDelivered || committed || ended { return nil }
-      return task
+      if committed || ended { return nil }
+      expired = true
+      return headersDelivered || taskEnded ? nil : task
     }
     guard let stopped = current else { return }
-    completeHeaders(.failure(URLError(.timedOut)))
-    stopped.cancel()
+    completeHeaders(.failure(URLError(.timedOut)), cancelling: stopped)
   }
 
   /// Drops the task last started, as the one a redirect replaces: its late
   /// callbacks are ignored.
   func discardCurrent() {
     let current: URLSessionTask? = lock.withLock {
-      let old = task
+      let old = taskEnded ? nil : task
       task = nil
       headersDelivered = false
       return old
@@ -213,7 +222,11 @@ final class StreamTransfer: NSObject, URLSessionDataDelegate, StreamFlowControl,
     current?.cancel()
   }
 
-  private func completeHeaders(_ outcome: Result<HTTPURLResponse, Error>) {
+  /// Settles the wait for the headers, then cancels `stopped` and only then
+  /// wakes the caller, who may close the connection that the task still uses.
+  private func completeHeaders(
+    _ outcome: Result<HTTPURLResponse, Error>, cancelling stopped: URLSessionTask? = nil
+  ) {
     let waiter: CheckedContinuation<HTTPURLResponse, Error>? = lock.withLock {
       if let waiting = headerWaiter {
         headerWaiter = nil
@@ -224,6 +237,7 @@ final class StreamTransfer: NSObject, URLSessionDataDelegate, StreamFlowControl,
       }
       return nil
     }
+    stopped?.cancel()
     waiter?.resume(with: outcome)
   }
 
@@ -256,7 +270,7 @@ final class StreamTransfer: NSObject, URLSessionDataDelegate, StreamFlowControl,
       ended = true
       abortError = error
       early = []
-      return .some(task)
+      return .some(taskEnded ? nil : task)
     }
     guard let stopped = current else { return }
     stopped?.cancel()
@@ -455,8 +469,12 @@ final class StreamTransfer: NSObject, URLSessionDataDelegate, StreamFlowControl,
     _ session: URLSession, task finished: URLSessionTask, didCompleteWithError error: Error?
   ) {
     policy.urlSession(session, task: finished, didCompleteWithError: error)
-    guard isCurrent(finished) else { return }
-    let delivered: Bool = lock.withLock { headersDelivered }
+    let delivered: Bool? = lock.withLock {
+      guard task === finished else { return nil }
+      taskEnded = true
+      return headersDelivered
+    }
+    guard let delivered = delivered else { return }
     guard delivered else {
       completeHeaders(.failure(error ?? URLError(.badServerResponse)))
       return

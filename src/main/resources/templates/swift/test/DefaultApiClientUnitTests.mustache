@@ -1419,6 +1419,24 @@ import FoundationNetworking
         #expect(clock.uptime() < .seconds(5), "the fake clock never passed the timeout")
     }
 
+    /* A streamed call that times out while the server closes the connection ends with the timeout every time. A cancel
+       that overtakes the completion of its task aborts the process on Linux, so the call is repeated to meet the race. */
+    // bhv: langswift120
+    @Test("a streamed call that times out as its connection closes never aborts the process")
+    func testAStreamedCallThatTimesOutAsItsConnectionClosesNeverAbortsTheProcess() async throws {
+        let client = try DefaultApiClient(
+            transportOptions: try TransportOptionsBuilder().timeout(3).maxRetries(0).build())
+        for _ in 0..<600 {
+            let server = try RawServer { connection, _, _ in
+                connection.server.awaitRelease()
+            }
+            defer { server.stop() }
+            await #expect(throws: NetworkTimeoutException.self) {
+                _ = try await open(server, client: client)
+            }
+        }
+    }
+
     /* The response header deadline of a streamed call is read on the injected clock: after a 503 wait moves the clock one
        second, the header wait of the retry gets only the half second left of the 1.5 second budget. */
     // bhv: clock006
