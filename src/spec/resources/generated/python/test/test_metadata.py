@@ -2003,10 +2003,19 @@ class TestSharedDocumentationAndManifest:
                     names = set(
                         re.findall(r'"(SWAGGER_PETSTORE_[A-Z0-9_]+)"', handle.read())
                     )
+                # Each flow of one scheme has its own authenticator module and reads that
+                # scheme's variables, so the owner is the scheme, not the flow's module.
+                scheme = re.sub(
+                    r"_(authorization_code|implicit|client_credentials|password|device_authorization)_authenticator\.py$",
+                    "",
+                    name,
+                )
                 for variable in names:
-                    owners.setdefault(variable, set()).add(path)
+                    owners.setdefault(variable, set()).add(scheme)
         shared = {
-            variable: paths for variable, paths in owners.items() if len(paths) > 1
+            variable: schemes
+            for variable, schemes in owners.items()
+            if len(schemes) > 1
         }
         assert shared == {}
 
@@ -2198,11 +2207,19 @@ class TestSharedReadmeAndManifestRules:
                 with open(
                     os.path.join(test_dir, filename), "r", encoding="utf-8"
                 ) as handle:
-                    imported.update(
-                        re.findall(
-                            r"^(?:import|from)\s+([A-Za-z_]\w*)", handle.read(), re.M
+                    tree = ast.parse(handle.read(), filename)
+                # The import statements of the module, not text inside a string that a script runs.
+                for node in ast.walk(tree):
+                    if isinstance(node, ast.Import):
+                        imported.update(
+                            alias.name.split(".")[0] for alias in node.names
                         )
-                    )
+                    elif (
+                        isinstance(node, ast.ImportFrom)
+                        and node.level == 0
+                        and node.module
+                    ):
+                        imported.add(node.module.split(".")[0])
         third_party = {name for name in imported if name not in sys.stdlib_module_names}
         for name in third_party:
             assert any(

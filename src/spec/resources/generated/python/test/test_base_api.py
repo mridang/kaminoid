@@ -5250,8 +5250,15 @@ class TestAutomaticRetries:
         assert len(server.requests) == 1
 
 
-class OAuthStubAuthenticator(StubAuthenticator):
-    """Authenticator with the token-drop hook of the OAuth2 authenticators."""
+class OAuthStubAuthenticator(StubAuthenticator, HttpAwareAuthenticator):
+    """Authenticator with the token-drop hook of the OAuth2 authenticators.
+
+    Like them it is an HttpAwareAuthenticator, so a requirement that names it with
+    another scheme is combined into a composite that forwards the token drop.
+    """
+
+    def set_api_client(self, api_client: Any) -> None:
+        pass
 
     def __init__(self, fail_second_fetch: bool = False) -> None:
         super().__init__()
@@ -5350,7 +5357,7 @@ class TestUnauthorizedReplay:
     async def test_a_401_is_replayed_once_even_when_the_authenticator_returns_the_same_headers(
         self, scripted: Any
     ) -> None:
-        class SameHeaders(StubAuthenticator):
+        class SameHeaders(OAuthStubAuthenticator):
             def get_auth_headers(self) -> dict[str, str]:
                 return {"Authorization": "Bearer same"}
 
