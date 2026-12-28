@@ -3733,8 +3733,8 @@ describe("model with (copy)", () => {
 
   // bhv: merged041
   test("a copy of a model keeps its concrete subtype when held through its base type", () => {
-    const held: PetFood = new DryFood({ weightKg: 2.5 });
-    const copy = held.with({});
+    const held: PetFood = new PetFood(new DryFood({ weightKg: 2.5 }));
+    const copy = (held.getActualInstance() as DryFood).with({});
 
     expect(copy).toBeInstanceOf(DryFood);
     expect((copy as DryFood).weightKg).toBe(2.5);

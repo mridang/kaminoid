@@ -1483,6 +1483,7 @@ describe("BaseApi", () => {
         null,
         ["application/json"],
         "application/json",
+        null,
         testable.resolve(["oauth", "apiKey"]),
       );
 

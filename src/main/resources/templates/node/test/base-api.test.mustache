@@ -851,7 +851,7 @@ describe('BaseApi', () => {
         { oauth: oauth(stub), apiKey: new TestAuthenticator({ 'X-Api-Key': 'k' }) }
       );
 
-      await testable.call('GET', '/items', {}, {}, null, ['application/json'], 'application/json', testable.resolve(['oauth', 'apiKey']));
+      await testable.call('GET', '/items', {}, {}, null, ['application/json'], 'application/json', null, testable.resolve(['oauth', 'apiKey']));
 
       expect(seen).toEqual([
         { url: tokenUrl, authorization: undefined },
