@@ -2458,27 +2458,45 @@ void main() {
     );
 
     test(
-      'a negative or malformed interval is five seconds and such a lifetime is zero',
-      tags: ['langdart114'],
+      'a negative or malformed device interval is five seconds and such a lifetime is zero',
+      tags: ['authoauthtwodevice708'],
       () async {
-        for (final raw in ['-1', '"3600."', '".5"', '"abc"', 'true']) {
+        for (final (value, expiresIn, interval) in [
+          ('-1', 0, 5),
+          ('-0.5', 0, 5),
+          ('"-1"', 0, 5),
+          ('"3600."', 0, 5),
+          ('".5"', 0, 5),
+          ('"soon"', 0, 5),
+          ('true', 0, 5),
+          ('"3600.5"', 3600, 3600),
+        ]) {
           final auth = _InstantDeviceAuthenticator()
             ..setApiClient(
               _FakeApiClient()..enqueue(
-                '{"device_code":"d","user_code":"u","verification_uri":"https://v","expires_in":$raw,"interval":$raw}',
+                '{"device_code":"d","user_code":"u","verification_uri":"https://v","expires_in":$value,"interval":$value}',
               ),
             );
 
-          final authorization = await auth.requestDeviceAuthorization();
-          expect(authorization.interval, equals(5), reason: raw);
-          expect(authorization.expiresIn, equals(0), reason: raw);
+          final read = await auth.requestDeviceAuthorization();
+          expect(
+            (read.expiresIn, read.interval),
+            equals((expiresIn, interval)),
+            reason: value,
+          );
         }
+      },
+    );
 
+    test(
+      'an interval of zero polls at once, with no sleep',
+      tags: ['langdart114'],
+      () async {
         final client = _FakeApiClient()
           ..enqueue('{"access_token":"device_tok","expires_in":3600}');
         final auth = _InstantDeviceAuthenticator()..setApiClient(client);
         await auth.pollForToken(_deviceAuthorization(interval: 0));
-        expect(auth.pauses, isEmpty, reason: 'a wait of zero is skipped');
+        expect(auth.pauses, isEmpty);
       },
     );
 

@@ -1734,20 +1734,24 @@ test('an unusable device authorization response fails with the exact OAuth2 toke
 ]);
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
-test('a negative or malformed lifetime and interval of a device response are read as zero', function (string $expiresIn, string $interval): void {
+test('a negative or malformed device interval is five seconds and such a lifetime is zero', function (string $value, int $expiresIn, int $interval): void {
     $client = new MockTokenApiClient();
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    $client->enqueueResponse(deviceAnswer(200, '{"device_code":"D","user_code":"U","verification_uri":"https://v","expires_in":' . $expiresIn . ',"interval":' . $interval . '}'));
+    $client->enqueueResponse(deviceAnswer(200, '{"device_code":"d","user_code":"u","verification_uri":"https://v","expires_in":' . $value . ',"interval":' . $value . '}'));
 
     $answer = deviceAuthenticator($client)->requestDeviceAuthorization();
 
-    expect($answer->expiresIn)->toBe(0);
-    expect($answer->interval)->toBe(0);
-})->group('langphp088')->with([
-    'negative integers' => ['-600', '-1'],
-    'negative floats' => ['-0.5', '-1.5'],
-    'a negative string' => ['"-600"', '"-1"'],
-    'a string with no digit on one side of the point' => ['"3600."', '".5"'],
+    expect($answer->expiresIn)->toBe($expiresIn);
+    expect($answer->interval)->toBe($interval);
+})->group('authoauthtwodevice708')->with([
+    ['-1', 0, 5],
+    ['-0.5', 0, 5],
+    ['"-1"', 0, 5],
+    ['"3600."', 0, 5],
+    ['".5"', 0, 5],
+    ['"soon"', 0, 5],
+    ['true', 0, 5],
+    ['"3600.5"', 3600, 3600],
 ]);
 
 test('cancelling the poll for a device token ends it with the cancelled error', function (): void {

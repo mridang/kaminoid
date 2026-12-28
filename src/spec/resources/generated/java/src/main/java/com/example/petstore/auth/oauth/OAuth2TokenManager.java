@@ -713,42 +713,50 @@ public class OAuth2TokenManager {
   /**
    * Defensive parse of the {@code expires_in} field per RFC 6749 §5.1.
    *
-   * <p>Returns {@code 0} (caller skips caching) when the value is missing, unparseable, or
-   * non-positive. Accepts integers, floors floats, and parses digit strings (e.g. {@code "3600"}
-   * from Salesforce). A lifetime above one year is clamped to one year.
-   *
    * @param node the JSON node holding {@code expires_in}
-   * @return the parsed lifetime in seconds, or {@code 0} when unusable
+   * @return the {@link #parseSeconds parsed lifetime}, or {@code 0} when unusable
    */
   static long parseExpiresIn(@Nullable JsonNode node) {
+    Long seconds = parseSeconds(node);
+    return seconds == null ? 0L : seconds;
+  }
+
+  /**
+   * A number of seconds in a token or device authorization response. Accepts integers, floors
+   * floats, and parses digit strings (e.g. {@code "3600"} from Salesforce). A value above one year
+   * is clamped to one year.
+   *
+   * @param node the JSON node, or {@code null} when the field is absent
+   * @return the seconds, or {@code null} when the value is missing, malformed or negative
+   */
+  static @Nullable Long parseSeconds(@Nullable JsonNode node) {
     if (node == null || node.isNull()) {
-      return 0L;
+      return null;
     }
     if (node.isIntegralNumber()) {
-      if (!node.canConvertToLong()) {
-        return node.bigIntegerValue().signum() > 0 ? MAX_EXPIRES_IN_SECONDS : 0L;
+      if (node.bigIntegerValue().signum() < 0) {
+        return null;
       }
-      return Math.min(node.longValue(), MAX_EXPIRES_IN_SECONDS);
+      return node.canConvertToLong()
+          ? Math.min(node.longValue(), MAX_EXPIRES_IN_SECONDS)
+          : MAX_EXPIRES_IN_SECONDS;
     }
     if (node.isFloatingPointNumber()) {
       double d = node.doubleValue();
-      if (Double.isNaN(d) || Double.isInfinite(d)) {
-        return 0L;
+      if (Double.isNaN(d) || Double.isInfinite(d) || d < 0) {
+        return null;
       }
       return Math.min((long) Math.floor(d), MAX_EXPIRES_IN_SECONDS);
     }
     if (node.isTextual()) {
       String text = node.textValue().trim();
-      if (text.isEmpty()) {
-        return 0L;
-      }
       /* Decimal digits with an optional fraction only: Double.parseDouble
        * would also take a type suffix ("3600d"), an exponent or "NaN". */
       if (!text.matches("\\d+(\\.\\d+)?")) {
-        return 0L;
+        return null;
       }
       return Math.min((long) Math.floor(Double.parseDouble(text)), MAX_EXPIRES_IN_SECONDS);
     }
-    return 0L;
+    return null;
   }
 }

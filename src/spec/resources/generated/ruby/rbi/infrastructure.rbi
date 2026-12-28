@@ -3280,7 +3280,7 @@ module Petstore::Client
         sig { params(arg0: String, arg1: T::Hash[String, String]).returns(String) }
         def post_form(arg0, arg1); end
 
-        sig { params(arg0: T.untyped).returns(Integer) }
+        sig { params(arg0: T.untyped).returns(T.nilable(Integer)) }
         def lifetime_seconds(arg0); end
 
         sig { params(arg0: String).void }

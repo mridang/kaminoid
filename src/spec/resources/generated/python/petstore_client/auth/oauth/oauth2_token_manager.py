@@ -542,10 +542,7 @@ class OAuth2TokenManager:
             # parse digit strings; on anything unparseable or non-positive,
             # mark the token as immediately stale so the next call refetches
             # (preferable to caching a token of unknown lifetime forever).
-            expires_in = min(
-                self._parse_expires_in(token_data["expires_in"]),
-                self._MAX_EXPIRES_IN_S,
-            )
+            expires_in = self._parse_expires_in(token_data["expires_in"])
             if expires_in > 0:
                 margin = min(self._EXPIRY_SAFETY_MARGIN_S, (expires_in + 1) // 2)
                 self._token_expiry = self._clock.now().timestamp() + expires_in - margin
@@ -596,30 +593,42 @@ class OAuth2TokenManager:
     def _parse_expires_in(raw: object) -> int:
         """Defensively parse the OAuth2 ``expires_in`` value.
 
-        Returns ``0``, never a negative number, (caller skips caching) when the value is missing,
-        unparseable, or non-positive. Accepts ints, floors floats, and
-        parses digit strings (e.g. ``"3600"`` from Salesforce).
+        Returns ``0`` (caller skips caching) when :meth:`_parse_seconds` finds
+        no usable value.
         """
-        if isinstance(raw, bool):
-            # bool is a subclass of int in Python; reject it explicitly.
-            return 0
-        if isinstance(raw, int):
-            return max(raw, 0)
-        if isinstance(raw, float):
-            import math
+        seconds = OAuth2TokenManager._parse_seconds(raw)
+        return 0 if seconds is None else seconds
 
-            if math.isnan(raw) or math.isinf(raw):
-                return 0
-            return max(int(math.floor(raw)), 0)
-        if isinstance(raw, str):
+    @staticmethod
+    def _parse_seconds(raw: object) -> Optional[int]:
+        """A number of seconds in a token or device authorization response.
+
+        Accepts ints, floors floats, and parses digit strings (e.g. ``"3600"``
+        from Salesforce). The result never exceeds one year, and is ``None``
+        when the value is missing, malformed or negative.
+        """
+        # bool is a subclass of int in Python; reject it explicitly.
+        if isinstance(raw, bool):
+            return None
+        if isinstance(raw, int):
+            seconds = raw
+        elif isinstance(raw, float):
+            if not 0 <= raw < float("inf"):
+                return None
+            seconds = int(raw)
+        elif isinstance(raw, str):
             trimmed = raw.strip()
             # Only a plain decimal (digits, optionally a fraction) is a lifetime.
             # float() would also read '1e4' and '1_000', which are not decimal
             # numbers, so they must not be cached as a lifetime.
             if not re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", trimmed):
-                return 0
-            return int(trimmed.partition(".")[0])
-        return 0
+                return None
+            seconds = int(trimmed.partition(".")[0])
+        else:
+            return None
+        return (
+            None if seconds < 0 else min(seconds, OAuth2TokenManager._MAX_EXPIRES_IN_S)
+        )
 
     @property
     def refresh_token(self) -> Optional[str]:

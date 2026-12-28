@@ -2775,30 +2775,27 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManagerTest do
       assert second.interval == 5
     end
 
-    @tag bhv: "langelixir110"
-    test "a negative or malformed interval and lifetime of a device response are read as zero" do
+    @tag bhv: "authoauthtwodevice708"
+    test "a negative or malformed device interval is five seconds and such a lifetime is zero" do
       cases = [
-        {-1, 0},
-        {"-1", 0},
-        {"3600.", 0},
-        {".5", 0},
-        {"3600.5", 3600},
-        {"3600", 3600}
+        {~s(-1), 0, 5},
+        {~s(-0.5), 0, 5},
+        {~s("-1"), 0, 5},
+        {~s("3600."), 0, 5},
+        {~s(".5"), 0, 5},
+        {~s("soon"), 0, 5},
+        {~s(true), 0, 5},
+        {~s("3600.5"), 3600, 3600}
       ]
 
-      for {value, expected} <- cases do
-        body = %{
-          "device_code" => "d",
-          "user_code" => "u",
-          "verification_uri" => "https://x",
-          "expires_in" => value,
-          "interval" => value
-        }
+      for {value, expires_in, interval} <- cases do
+        body =
+          ~s({"device_code":"d","user_code":"u","verification_uri":"https://v","expires_in":#{value},"interval":#{value}})
 
         {auth, _pauses} = device_authenticator(FakeApiClient.new([json_response(200, body)]))
         read = OAuth2DeviceAuthorizationAuthenticator.request_device_authorization(auth)
 
-        assert {read.expires_in, read.interval} == {expected, expected}
+        assert {read.expires_in, read.interval} == {expires_in, interval}
       end
     end
 

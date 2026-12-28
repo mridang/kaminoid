@@ -3170,6 +3170,40 @@ async fn before_polling_completes_the_authenticator_refuses_and_afterwards_sends
     );
 }
 
+/// A negative or malformed interval is 5 seconds and such a lifetime is zero.
+#[tokio::test(flavor = "multi_thread")]
+/* bhv: authoauthtwodevice708 */
+async fn a_negative_or_malformed_device_interval_is_five_seconds_and_such_a_lifetime_is_zero() {
+    let cases = [
+        (r#"-1"#, 0, 5),
+        (r#"-0.5"#, 0, 5),
+        (r#""-1""#, 0, 5),
+        (r#""3600.""#, 0, 5),
+        (r#"".5""#, 0, 5),
+        (r#""soon""#, 0, 5),
+        (r#"true"#, 0, 5),
+        (r#""3600.5""#, 3600, 3600),
+    ];
+    for (value, expires_in, interval) in cases {
+        let client = Arc::new(FakeApiClient::new());
+        client.enqueue(
+            &format!(
+                r#"{{"device_code":"d","user_code":"u","verification_uri":"https://v","expires_in":{value},"interval":{value}}}"#
+            ),
+            200,
+        );
+        let read = device_authenticator(client, vec![])
+            .request_device_authorization()
+            .await
+            .expect("a usable answer");
+        assert_eq!(
+            (expires_in, interval),
+            (read.expires_in, read.interval),
+            "{value}"
+        );
+    }
+}
+
 /// An expired token with no refresh token to renew it fails locally: no refresh
 /// grant is sent.
 #[tokio::test(start_paused = true)]

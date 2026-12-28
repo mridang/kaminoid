@@ -17,8 +17,6 @@ import com.example.petstore.auth.HttpAwareAuthenticator
 import com.example.petstore.errors.OAuth2ServerException
 import com.example.petstore.errors.OAuth2TokenException
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlin.time.Duration.Companion.seconds
@@ -60,7 +58,7 @@ open class OAuth2DeviceAuthorizationAuthenticator(
      * @property verificationUri the URI the user visits to approve the request
      * @property verificationUriComplete the verification URI with the user code included, if sent
      * @property expiresIn the lifetime of the device code, in seconds
-     * @property interval the seconds to wait between polls (5 when the server sends none)
+     * @property interval the seconds to wait between polls (5 when the server sends none, or a negative or malformed one)
      */
     data class DeviceAuthorization(
         val deviceCode: String,
@@ -193,19 +191,13 @@ open class OAuth2DeviceAuthorizationAuthenticator(
         val complete = json["verification_uri_complete"] as? JsonPrimitive
         val verificationUriComplete =
             if (complete != null && complete.isString && complete.content.isNotEmpty()) complete.content else null
-        val intervalElement: JsonElement? = json["interval"]
-        val interval =
-            if (intervalElement == null || intervalElement is JsonNull) {
-                DEFAULT_INTERVAL_SECONDS
-            } else {
-                tokenManager.parseLifetime(intervalElement)
-            }
+        val interval = tokenManager.parseSeconds(json["interval"]) ?: DEFAULT_INTERVAL_SECONDS
         return DeviceAuthorization(
             deviceCode,
             userCode,
             verificationUri,
             verificationUriComplete,
-            tokenManager.parseLifetime(json["expires_in"]),
+            tokenManager.parseSeconds(json["expires_in"]) ?: 0L,
             interval,
         )
     }

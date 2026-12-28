@@ -2388,6 +2388,33 @@ import Testing
     #expect(headers["Authorization"] == "Bearer device-token")
   }
 
+  /* A negative or malformed interval is 5 seconds and such a lifetime is zero. */
+  // bhv: authoauthtwodevice708
+  @Test("a negative or malformed device interval is five seconds and such a lifetime is zero")
+  func testANegativeOrMalformedDeviceIntervalIsFiveSecondsAndSuchALifetimeIsZero() async throws {
+    let cases: [(String, Int, Int)] = [
+      ("-1", 0, 5),
+      ("-0.5", 0, 5),
+      ("\"-1\"", 0, 5),
+      ("\"3600.\"", 0, 5),
+      ("\".5\"", 0, 5),
+      ("\"soon\"", 0, 5),
+      ("true", 0, 5),
+      ("\"3600.5\"", 3600, 3600),
+    ]
+    for (value, expiresIn, interval) in cases {
+      let client = MockApiClient()
+      client.responses.append(
+        makeResponse(
+          body: "{\"device_code\":\"d\",\"user_code\":\"u\",\"verification_uri\":\"https://v\","
+            + "\"expires_in\":\(value),\"interval\":\(value)}"))
+      let read = try await makeDeviceAuthenticator(client: client).requestDeviceAuthorization()
+
+      #expect(read.expiresIn == expiresIn, "\(value)")
+      #expect(read.interval == interval, "\(value)")
+    }
+  }
+
   /* An expired token with no refresh token to renew it fails locally: no refresh grant is sent. */
   // bhv: authoauthtwodevice707
   @Test("an expired device token with no refresh token fails locally and sends nothing")

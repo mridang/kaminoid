@@ -2494,24 +2494,29 @@ describe("OAuth2DeviceAuthorizationAuthenticator", () => {
     expect(sent).toHaveLength(1);
   });
 
-  // bhv: langnode192
-  test("a negative or malformed interval is five seconds and such a lifetime is zero", async () => {
-    const answer = (lifetime: string, interval: string): Answer => ({
-      status: 200,
-      body: `{"device_code":"d","user_code":"u","verification_uri":"https://x","expires_in":${lifetime},"interval":${interval}}`,
-    });
-    for (const value of ["-1", "-0.5", '"-1"', '"3600."', '".5"', '"soon"']) {
-      const received = await authenticator([
-        answer(value, value),
+  // bhv: authoauthtwodevice708
+  test("a negative or malformed device interval is five seconds and such a lifetime is zero", async () => {
+    const cases: [string, number, number][] = [
+      ["-1", 0, 5],
+      ["-0.5", 0, 5],
+      ['"-1"', 0, 5],
+      ['"3600."', 0, 5],
+      ['".5"', 0, 5],
+      ['"soon"', 0, 5],
+      ["true", 0, 5],
+      ['"3600.5"', 3600, 3600],
+    ];
+    for (const [value, expiresIn, interval] of cases) {
+      const body = `{"device_code":"d","user_code":"u","verification_uri":"https://v","expires_in":${value},"interval":${value}}`;
+      const read = await authenticator([
+        { status: 200, body },
       ]).requestDeviceAuthorization();
-      expect(received.expiresIn).toBe(0);
-      expect(received.interval).toBe(5);
+      expect([read.expiresIn, read.interval]).toEqual([expiresIn, interval]);
     }
-    const fraction = await authenticator([
-      answer('"3600.5"', '"3.5"'),
-    ]).requestDeviceAuthorization();
-    expect([fraction.expiresIn, fraction.interval]).toEqual([3600, 3]);
-    /* An interval of zero polls at once, with no sleep. */
+  });
+
+  // bhv: langnode192
+  test("an interval of zero polls at once, with no sleep", async () => {
     const eager = authenticator([granted]);
     await eager.pollForToken(authorization(0));
     expect(fakeTime(eager)).toEqual([]);

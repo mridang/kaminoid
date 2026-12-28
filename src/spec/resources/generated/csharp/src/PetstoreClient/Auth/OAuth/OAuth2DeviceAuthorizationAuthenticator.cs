@@ -21,7 +21,7 @@ namespace PetstoreClient.Auth.OAuth;
 /// <param name="VerificationUri">The URI the user visits to approve the request.</param>
 /// <param name="VerificationUriComplete">The verification URI with the user code included, if sent.</param>
 /// <param name="ExpiresIn">The lifetime of the device code, in seconds.</param>
-/// <param name="Interval">The seconds to wait between polls (5 when the server sends none).</param>
+/// <param name="Interval">The seconds to wait between polls (5 when the server sends none, or a negative or malformed one).</param>
 public sealed record DeviceAuthorization(
     string DeviceCode,
     string UserCode,
@@ -150,11 +150,9 @@ public class OAuth2DeviceAuthorizationAuthenticator
         long expiresIn = root.TryGetProperty("expires_in", out JsonElement expiresElement)
             ? OAuth2TokenManager.ParseExpiresIn(expiresElement)
             : 0L;
-        long interval =
-            root.TryGetProperty("interval", out JsonElement intervalElement)
-            && intervalElement.ValueKind != JsonValueKind.Null
-                ? OAuth2TokenManager.ParseExpiresIn(intervalElement)
-                : DefaultIntervalSeconds;
+        long interval = root.TryGetProperty("interval", out JsonElement intervalElement)
+            ? OAuth2TokenManager.ParseSeconds(intervalElement) ?? DefaultIntervalSeconds
+            : DefaultIntervalSeconds;
         return new DeviceAuthorization(
             deviceCode,
             userCode,
