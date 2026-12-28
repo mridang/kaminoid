@@ -7709,7 +7709,7 @@ defmodule PetstoreClient.ObjectSerializerTest do
 
   @tag bhv: "merged150"
   test "a nullable field with no value is unset." do
-    update = %PetstoreClient.Models.PetKennelUpdate{}
+    update = %PetstoreClient.Models.PetKennelUpdate{kind: "kennel"}
 
     assert PetstoreClient.PatchValue.absent?(update.address)
     assert PetstoreClient.PatchValue.absent?(update.doors)
@@ -7719,6 +7719,7 @@ defmodule PetstoreClient.ObjectSerializerTest do
   @tag bhv: "merged188"
   test "a secret held by a nested model is masked at any depth." do
     account = %PetstoreClient.Models.Account{
+      username: "u",
       password: PetstoreClient.SecretString.new("hunter2-nested")
     }
 

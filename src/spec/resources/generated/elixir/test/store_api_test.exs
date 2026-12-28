@@ -1155,12 +1155,9 @@ defmodule PetstoreClient.Api.StoreApiTest do
     Agent.stop(name)
   end
 
-  for {keyword, fields, message} <- @constraint_rows do
-    @constraint_row {fields, message}
-
-    @tag bhv: "models707"
-    test "a body that breaks one validation keyword is refused before it is sent" do
-      {fields, message} = @constraint_row
+  @tag bhv: "models707"
+  test "a body that breaks one validation keyword is refused before it is sent" do
+    for {_keyword, fields, message} <- @constraint_rows do
       {:ok, name} = StubApiClient.start("")
       allowance = struct!(PetstoreClient.Models.Allowance, fields)
 
@@ -1174,12 +1171,9 @@ defmodule PetstoreClient.Api.StoreApiTest do
     end
   end
 
-  for {fields, message} <- @nested_constraint_rows do
-    @nested_constraint_row {fields, message}
-
-    @tag bhv: "models708"
-    test "a violation inside a held model names its path" do
-      {fields, message} = @nested_constraint_row
+  @tag bhv: "models708"
+  test "a violation inside a held model names its path" do
+    for {fields, message} <- @nested_constraint_rows do
       {:ok, name} = StubApiClient.start("")
       allowance = struct!(PetstoreClient.Models.Allowance, fields)
 

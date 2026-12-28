@@ -4361,7 +4361,7 @@ defmodule {{moduleName}}.ObjectSerializerTest do
 
   @tag bhv: "merged150"
   test "a nullable field with no value is unset." do
-    update = %{{moduleName}}.Models.PetKennelUpdate{}
+    update = %{{moduleName}}.Models.PetKennelUpdate{kind: "kennel"}
 
     assert {{moduleName}}.PatchValue.absent?(update.address)
     assert {{moduleName}}.PatchValue.absent?(update.doors)
@@ -4370,7 +4370,7 @@ defmodule {{moduleName}}.ObjectSerializerTest do
 
   @tag bhv: "merged188"
   test "a secret held by a nested model is masked at any depth." do
-    account = %{{moduleName}}.Models.Account{password: {{moduleName}}.SecretString.new("hunter2-nested")}
+    account = %{{moduleName}}.Models.Account{username: "u", password: {{moduleName}}.SecretString.new("hunter2-nested")}
     holder = %{"accounts" => [{:first, [%{owner: account}]}]}
 
     refute inspect(holder, limit: :infinity, printable_limit: :infinity) =~ "hunter2-nested"

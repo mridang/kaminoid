@@ -174,6 +174,24 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManagerTest do
     end
   end
 
+  defmodule ExpiringHeldApiClient do
+    defstruct [:test]
+
+    def send_request(%__MODULE__{test: test}, _method, _url, _headers, _body) do
+      send(test, {:token_request, self()})
+
+      session =
+        receive do
+          {:answer, session} -> session
+        end
+
+      %PetstoreClient.ApiHttpResponse{
+        status_code: 200,
+        body: Jason.encode!(%{"access_token" => session <> "-tok", "expires_in" => 3600})
+      }
+    end
+  end
+
   defmodule NoRedirectCapturingClient do
     @moduledoc """
     Exports `send_request/6` so the token manager exercises its
@@ -551,24 +569,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManagerTest do
     @tag bhv: "merged138"
     test "an invalidate during a refresh keeps the new token with its expiry" do
       alias PetstoreClient.Auth.OAuth.OAuth2TokenManager
-
-      defmodule ExpiringHeldApiClient do
-        defstruct [:test]
-
-        def send_request(%__MODULE__{test: test}, _method, _url, _headers, _body) do
-          send(test, {:token_request, self()})
-
-          session =
-            receive do
-              {:answer, session} -> session
-            end
-
-          %PetstoreClient.ApiHttpResponse{
-            status_code: 200,
-            body: Jason.encode!(%{"access_token" => session <> "-tok", "expires_in" => 3600})
-          }
-        end
-      end
 
       {:ok, manager} = OAuth2TokenManager.start_link()
       OAuth2TokenManager.set_api_client(manager, %ExpiringHeldApiClient{test: self()})
