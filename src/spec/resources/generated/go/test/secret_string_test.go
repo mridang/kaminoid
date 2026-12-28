@@ -78,7 +78,10 @@ func TestSecretString_ASecretHeldInANestedValuePrintsAsThePlaceholderAtAnyDepth(
 		Inner inner
 		Items []inner
 	}
-	value := outer{Inner: inner{Token: secret.NewSecretString("hunter2")}, Items: []inner{{Token: secret.NewSecretString("hunter2")}}}
+	items := []inner{
+		{Token: secret.NewSecretString("hunter2")},
+	}
+	value := outer{Inner: inner{Token: secret.NewSecretString("hunter2")}, Items: items}
 	for _, verb := range []string{"%v", "%+v", "%#v"} {
 		printed := fmt.Sprintf(verb, value)
 		if strings.Contains(printed, "hunter2") {
