@@ -89,7 +89,7 @@ The page needs WebAssembly garbage collection and `light-dark()` colours, which 
 
 The other routes were tried and do not work. TeaVM 0.17.1 stops because its class library lacks more than a hundred classes and members the generator uses, among them `ReentrantLock`, `StringJoiner`, `File.toPath` and `MethodHandles.lookup`. CheerpJ 5.0 runs Java 25 only as a preview, and that fails inside a string concatenation of the generator; its free licence also forbids serving the runtime from anywhere but its own CDN, which rules out an npm package and offline use.
 
-semantic-release runs `wasmDist` for every release and attaches the packed file to the GitHub release. Nothing in the release publishes to npm; that is done by hand with `npm publish <file>`. The page is not a part of the release either, because the job has no permission to deploy to GitHub Pages: the workflow `publish-wasm.yml` deploys it when it is started by hand with its `dry-run` input turned off.
+semantic-release runs `wasmDist` for every release, attaches the packed file to the GitHub release and publishes the package to npm with the `@semantic-release/npm` plugin. The job signs in to npm with its own OpenID Connect token (npm trusted publishing), so the repository holds no npm token. The page is not a part of the release: nothing deploys it to GitHub Pages now that the workflow `publish-wasm.yml` is gone.
 
 ## Licences
 
