@@ -477,31 +477,17 @@ class ConfigurationTest {
                 .filter { it.isFile && it.extension == "kt" && it.path.contains("/auth/") }
                 .toList()
         val owners = mutableMapOf<String, MutableSet<String>>()
-        for (file in auth) {
+        // The Basic and Digest authenticators are the generic ones, not schemes of the document; each
+        // flow of one scheme has its own file and reads that scheme's variables, so the owner is the scheme.
+        val generic = setOf("BasicAuthenticator.kt", "DigestAuthenticator.kt", "BearerAuthenticator.kt", "ApiKeyAuthenticator.kt")
+        val flow = Regex("(AuthorizationCode|Implicit|ClientCredentials|Password|DeviceAuthorization)?Authenticator\\.kt$")
+        for (file in auth.filterNot { it.name in generic }) {
             Regex("\"(SWAGGER_PETSTORE_OPEN_API_3_0_[A-Z0-9_]+)\"").findAll(file.readText()).forEach { match ->
-                owners.getOrPut(match.groupValues[1]) { mutableSetOf() }.add(file.name)
+                owners.getOrPut(match.groupValues[1]) { mutableSetOf() }.add(file.name.replace(flow, ""))
             }
         }
         assertTrue(owners.isNotEmpty(), "the security schemes read credential environment variables")
         val shared = owners.filterValues { it.size > 1 }.keys
         assertTrue(shared.isEmpty(), "credential environment variables shared by two schemes: $shared")
-    }
-
-    // Reads a field of the authenticator by name, through its superclasses, for a test that asserts what it kept.
-    private fun configuredField(
-        target: Any,
-        name: String,
-    ): Any? {
-        var type: Class<*>? = target.javaClass
-        while (type != null) {
-            try {
-                val field = type.getDeclaredField(name)
-                field.isAccessible = true
-                return field.get(target)
-            } catch (missing: NoSuchFieldException) {
-                type = type.superclass
-            }
-        }
-        return null
     }
 }

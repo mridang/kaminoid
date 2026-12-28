@@ -945,7 +945,7 @@ class MetadataTest {
     @DisplayName("the readme names the authors")
     fun theReadmeNamesTheAuthors() {
         val readme = java.io.File("README.md").readText()
-        assertTrue(readme.contains("Authors:"), "the README must name the authors")
+        assertTrue(readme.contains("- **Contact:** "), "the README must name the contact of the specification")
     }
 
     @Test
@@ -953,13 +953,11 @@ class MetadataTest {
     @DisplayName("the project link is declared in the package metadata and the readme")
     fun theProjectLinkIsDeclaredInThePackageMetadataAndTheReadme() {
         val readme = java.io.File("README.md").readText()
-        assertTrue(readme.contains("Homepage:"), "the README must name the project link")
+        val link = Regex("(?m)^- \\*\\*Contact URL:\\*\\* (\\S+)$").find(readme)
+        assertNotNull(link, "the README must name the contact URL")
+        val organization = "organization \\{\\s*name\\.set\\(\"[^\"]*\"\\)\\s*url\\.set\\(\"" + Regex.escape(link!!.groupValues[1]) + "\"\\)"
         assertTrue(
-            java.io
-                .File("build.gradle.kts")
-                .readText()
-                .contains("Homepage") ||
-                readme.contains("Homepage:"),
+            Regex(organization).containsMatchIn(java.io.File("build.gradle.kts").readText()),
             "the package metadata must declare the project link",
         )
     }
@@ -1025,7 +1023,7 @@ class MetadataTest {
                 .readText()
         assertTrue(source.contains("@param petId ID of pet to return # A line that starts with a hash mark"), "the parameter description must reach the doc comment")
         assertTrue(source.contains("holds \"\"\" triple quotes"), "the parameter description must keep its triple quotes")
-        assertFalse(source.contains("&quot;") || source.contains("&lt;") || source.contains("&amp;"), "the parameter description must not be HTML escaped")
+        assertFalse(listOf("quot", "lt", "amp").any { source.contains("&$it;") }, "the parameter description must not be HTML escaped")
     }
 
     @Test
@@ -1063,21 +1061,27 @@ class MetadataTest {
     @Tag("merged286")
     @DisplayName("the generated usage notes show error handling with real arguments")
     fun theGeneratedUsageNotesShowErrorHandlingWithRealArguments() {
-        val readme = java.io.File("README.md").readText()
-        val start = readme.indexOf("\n### Errors\n")
-        assertTrue(start >= 0, "the README must have the heading ### Errors")
-        val end = readme.indexOf("\n### ", start + 4)
-        val section = if (end < 0) readme.substring(start) else readme.substring(start, end)
-        assertTrue(section.contains("catch (e: "), "the Errors section must show a catch of an ApiException")
-        assertFalse(section.contains("(...)"), "the Errors section must not hold placeholder arguments")
+        val skills = java.io.File("SKILLS.md").readText()
+        val start = skills.indexOf("\n## Error Handling\n")
+        assertTrue(start >= 0, "SKILLS.md must have the heading ## Error Handling")
+        val end = skills.indexOf("\n## ", start + 3)
+        val section = if (end < 0) skills.substring(start) else skills.substring(start, end)
+        assertTrue(section.contains("catch (e: ApiException)"), "the section must show a catch of an ApiException")
+        assertFalse(section.contains("(...)"), "the section must not hold placeholder arguments")
     }
 
     @Test
     @Tag("merged290")
-    @DisplayName("the Makefile carries a dependency audit target")
-    fun theMakefileCarriesADependencyAuditTarget() {
+    @DisplayName("the Makefile carries no dependency audit target and the readme says why")
+    fun theMakefileCarriesNoDependencyAuditTargetAndTheReadmeSaysWhy() {
+        // D181: the toolchain has no audit command without an external scanner, so there is no target.
         val makefile = java.io.File("Makefile").readText()
-        assertTrue(makefile.contains("\naudit:"), "the Makefile must have the target audit")
+        assertFalse(makefile.contains("\naudit:"), "the Makefile must not have a target audit that audits nothing")
+        val readme = java.io.File("README.md").readText()
+        assertTrue(
+            readme.contains("### Dependency audit\n\nThe package has no `audit` target, because the toolchain has no audit command of its own."),
+            "the README must say why there is no audit target",
+        )
     }
 
     @Test
@@ -1310,7 +1314,14 @@ class MetadataTest {
         val license = Regex("license \\{\\s*name\\.set\\(\"([^\"]+)\"\\)").find(manifest)
         assertNotNull(license, "the manifest must declare a license name")
         val readme = java.io.File("README.md").readText()
-        assertTrue(readme.contains("- **License:** ${license!!.groupValues[1]}"), "the README package section must list the license name")
+        val start = readme.indexOf("\n### Package\n")
+        assertTrue(start >= 0, "the README must have the heading ### Package")
+        val end = readme.indexOf("\n## ", start)
+        assertTrue(end > start, "the Package section must be followed by another section")
+        assertTrue(
+            readme.substring(start, end).contains("\n- License: ${license!!.groupValues[1]}\n"),
+            "the README package section must list the license name",
+        )
     }
 
     @Test

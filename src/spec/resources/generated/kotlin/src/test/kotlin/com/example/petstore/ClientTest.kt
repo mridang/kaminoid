@@ -29,21 +29,6 @@ import org.junit.jupiter.api.Test
 import java.io.File
 
 class ClientTest {
-    private class TransportProbeAuthenticator : com.example.petstore.auth.HttpAwareAuthenticator {
-        var injected: com.example.petstore.ApiClient? = null
-            private set
-
-        override fun setApiClient(apiClient: com.example.petstore.ApiClient) {
-            injected = apiClient
-        }
-
-        override fun invalidateAccessToken() = Unit
-
-        override fun getHost(): String = ""
-
-        override suspend fun getAuthHeaders(): Map<String, String> = emptyMap()
-    }
-
     private val authenticator = BearerAuthenticator("/api/v3", "test-token")
 
     @Test

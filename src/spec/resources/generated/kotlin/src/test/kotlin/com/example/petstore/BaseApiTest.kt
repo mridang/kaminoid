@@ -5574,6 +5574,7 @@ class BaseApiTest {
             suspend fun get(
                 auth: Authenticator? = null,
                 callTimeout: Long? = null,
+                shouldRetry: ((com.example.petstore.RetryInfo, Boolean) -> Boolean)? = null,
             ): ApiHttpResponse =
                 invokeApi(
                     "GET",
@@ -5587,6 +5588,7 @@ class BaseApiTest {
                     callTimeout,
                     operationId = "echo_operation",
                     urlTemplate = "/items/{id}",
+                    callShouldRetry = shouldRetry,
                 )
 
             suspend fun post(body: BodySource): ApiHttpResponse =
@@ -5967,12 +5969,10 @@ class BaseApiTest {
                 }
                 calling(server, authenticator) { api ->
                     val response =
-                        withContext(
-                            CallSettings(null, null, shouldRetry = { retry, _ ->
-                                events.add("retry ${retry.attempt} ${retry.statusCode}")
-                                retry.attempt == 1
-                            }),
-                        ) { api.get() }
+                        api.get(shouldRetry = { retry, _ ->
+                            events.add("retry ${retry.attempt} ${retry.statusCode}")
+                            retry.attempt == 1
+                        })
                     assertEquals(200, response.statusCode)
                 }
             }

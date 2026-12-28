@@ -53,6 +53,8 @@ import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
 import java.time.temporal.TemporalAccessor
 import java.util.Base64
+import kotlin.reflect.KType
+import kotlin.reflect.typeOf
 import kotlin.uuid.Uuid
 
 /**
@@ -1123,13 +1125,17 @@ internal class ObjectSerializer(
     }
 
     /**
-     * The contextual serializer registered for [kClass], if any. Kept out of the
-     * inline [deserialize] so the opt-in to the experimental lookup sits on one
-     * non-inline function.
+     * The serializer this SDK supplies for [type], if any: the base64 one for byte arrays, alone
+     * or held by a list, set or map, else the contextual one registered for its class. Kept out of
+     * the inline [deserialize] so the opt-in to the experimental lookup sits on one non-inline
+     * function.
      */
     @PublishedApi
     @OptIn(ExperimentalSerializationApi::class)
-    internal fun contextualSerializer(kClass: kotlin.reflect.KClass<Any>): KSerializer<Any>? = json.serializersModule.getContextual(kClass)
+    @Suppress("UNCHECKED_CAST")
+    internal fun contextualSerializer(type: KType): KSerializer<Any?>? =
+        byteSerializer(type)
+            ?: json.serializersModule.getContextual(type.classifier as kotlin.reflect.KClass<Any>) as KSerializer<Any?>?
 
     /**
      * Deserialize a JSON string to an object of the specified type.
@@ -1157,18 +1163,14 @@ internal class ObjectSerializer(
         if (depth > MAX_JSON_DEPTH) throw SerializationException("JSON nesting depth $depth exceeds limit $MAX_JSON_DEPTH")
         val target =
             try {
-                // A format: byte scalar arrives as a base64 string; the built-in ByteArray
-                // serializer would expect a JSON int-array instead.
+                // A format: byte value arrives as a base64 string, alone or inside a list, set or
+                // map; the built-in ByteArray serializer would expect a JSON int-array instead.
                 // A registered contextual serializer wins over the type's own companion serializer:
                 // io.ktor.http.Url has one that accepts relative references, which format: uri refuses.
                 @Suppress("UNCHECKED_CAST")
                 (
-                    if (T::class == ByteArray::class) {
-                        Base64ByteArraySerializer
-                    } else {
-                        contextualSerializer(T::class as kotlin.reflect.KClass<Any>)
-                            ?: json.serializersModule.serializer<T>()
-                    }
+                    contextualSerializer(typeOf<T>())
+                        ?: json.serializersModule.serializer<T>()
                 ) as KSerializer<T>
             } catch (e: Exception) {
                 throw SerializationException("Failed to deserialize JSON: ${e.message}", e)
@@ -1347,6 +1349,30 @@ internal class ObjectSerializer(
         } catch (_: ReflectiveOperationException) {
             false
         }
+
+    /**
+     * The serializer of [type] when it is a byte array, or a list, set or map that holds byte
+     * arrays at any depth; null for every other type, which needs nothing of its own.
+     */
+    @Suppress("UNCHECKED_CAST")
+    private fun byteSerializer(type: KType): KSerializer<Any?>? {
+        // Only the last argument can hold bytes: the element of a list or set, the value of a map.
+        val held =
+            type.arguments
+                .lastOrNull()
+                ?.type
+                ?.let { byteSerializer(it) }
+        val found: KSerializer<*>? =
+            when (type.classifier) {
+                ByteArray::class -> Base64ByteArraySerializer
+                List::class -> held?.let { ListSerializer(it) }
+                Set::class -> held?.let { SetSerializer(it) }
+                Map::class -> held?.let { MapSerializer(String.serializer(), it) }
+                else -> null
+            }
+        val serializer = found as KSerializer<Any>?
+        return if (type.isMarkedNullable) serializer?.nullable else serializer as KSerializer<Any?>?
+    }
 
     /**
      * The serializer of a typed additional property value: the strict scalar

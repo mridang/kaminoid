@@ -26,18 +26,6 @@ import java.nio.file.Path
 class ClientTest {
 
 
-    private class TransportProbeAuthenticator : {{invokerPackage}}.auth.HttpAwareAuthenticator {
-        var injected: {{invokerPackage}}.ApiClient? = null
-            private set
-
-        override fun setApiClient(apiClient: {{invokerPackage}}.ApiClient) {
-            injected = apiClient
-        }
-
-        override fun invalidateAccessToken() = Unit
-        override fun getHost(): String = ""
-        override suspend fun getAuthHeaders(): Map<String, String> = emptyMap()
-    }
     private val authenticator = BearerAuthenticator("{{{basePathLiteral}}}", "test-token")
 
     @Test

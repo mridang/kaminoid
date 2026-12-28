@@ -4957,13 +4957,6 @@ private data class DigitLeadingName(
     val twoFa: String? = null,
 )
 
-// File-scoped fixture: an enum whose wire value contains separator characters.
-@Serializable
-private enum class WireSeparatorEnum {
-    @SerialName("@@")
-    AT_AT,
-}
-
 // D220: every sample document of every model decodes, encodes to JSON and decodes
 // back to a value equal to the first decode. The documents are the same in every
 // SDK and come from the generator as one base64 JSON object of JSON texts by model.

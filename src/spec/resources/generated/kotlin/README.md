@@ -807,6 +807,7 @@ The package has no `audit` target, because the toolchain has no audit command of
 - Group: `com.example.petstore`
 - Artifact: `petstore-client`
 - Version: `2.4.1`
+- License: Apache-2.0
 
 ## Platform notes
 

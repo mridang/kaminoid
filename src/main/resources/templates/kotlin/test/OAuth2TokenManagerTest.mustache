@@ -2112,10 +2112,22 @@ class OAuth2TokenManagerTest {
         client.enqueue("""{"error":"authorization_pending"}""", statusCode = 400)
         client.enqueue("""{"access_token":"device-token","expires_in":3600}""")
         val auth = deviceAuthenticator(client)
+        val time = FakeClock()
         runBlocking {
-            val poll = async { auth.pollForToken(deviceCode(600, 60)) }
-            while (client.bodies.isEmpty()) kotlinx.coroutines.yield()
-            poll.cancel()
+            var waits = 0
+            lateinit var poll: kotlinx.coroutines.Deferred<Unit>
+            // The caller cancels during the second wait, after one pending answer.
+            client.testClock =
+                object : Clock by time {
+                    override suspend fun sleep(duration: kotlin.time.Duration) {
+                        time.sleep(duration)
+                        if (++waits == 2) {
+                            poll.cancel()
+                            kotlinx.coroutines.awaitCancellation()
+                        }
+                    }
+                }
+            poll = async { auth.pollForToken(deviceCode(600, 60)) }
             val outcome = runCatching { poll.await() }.exceptionOrNull()
             assertTrue(outcome is kotlinx.coroutines.CancellationException, "a cancelled device poll must end with the cancelled error, got $outcome")
         }
