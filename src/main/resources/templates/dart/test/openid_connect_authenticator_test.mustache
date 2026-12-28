@@ -284,7 +284,7 @@ void main() {
       expect(client.lastBody!, contains('code=oidc-code'));
     });
 
-    test('the synchronous header accessor raises instead of returning no credentials', tags: ['langdart059'], () {
+    test('the synchronous header accessor raises instead of returning no credentials', tags: ['auth001'], () {
       expect(
         () => _createAuthenticator().authHeaders(),
         throwsA(isA<StateError>().having((e) => e.message, 'message',

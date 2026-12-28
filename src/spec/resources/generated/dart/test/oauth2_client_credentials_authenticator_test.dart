@@ -69,7 +69,7 @@ void main() {
   group('OAuth2ClientCredentialsAuthenticator', () {
     test(
       'the synchronous header accessor raises instead of returning no credentials',
-      tags: ['langdart059'],
+      tags: ['auth001'],
       () {
         expect(
           () => _createAuthenticator().authHeaders(),

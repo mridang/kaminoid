@@ -1,5 +1,5 @@
 # Behaviour catalogue: every generated test suite has a test for each line below, carrying the id in its test metadata
-auth001 | A synchronous header call on a credential that needs an asynchronous step raises an error and never returns unauthenticated headers.
+auth001 | A synchronous header call on a credential that needs an asynchronous step raises an error and never returns unauthenticated headers. | multi
 auth002 | Invalidating the access token before any discovery or token exchange has happened raises nothing and sends no request.
 auth003 | An empty or unset environment variable counts as no value, so the next source is used or construction fails.
 auth004 | An authenticator built with no argument, no environment value and no provider, or with a nil provider, is refused at construction.
@@ -767,7 +767,6 @@ langdart055 | a model deserializes from its JSON form
 langdart056 | instances that differ only in additional properties are not equal
 langdart057 | the synchronous header accessor raises after the exchange instead of returning no credentials
 langdart058 | the authorize URL is exact and separates scopes with %20
-langdart059 | the synchronous header accessor raises instead of returning no credentials | multi
 langdart060 | a server error without a JSON body keeps the raw body in the error
 langdart061 | a rejected access token never appears in the construction error
 langdart063 | a re-grant without expires_in clears the earlier expiry
