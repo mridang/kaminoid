@@ -15,6 +15,27 @@ The document stays in the page: nothing is uploaded, and the page sends no reque
 
 Two option names are not passed to the language. `openapiNormalizer` takes the rules of the [normaliser](how-it-works.md#normalising-the-specification) as `RULE=value` pairs separated by commas, and `validateSpec` is what the checkbox sets.
 
+## Using the command line
+
+```shell
+npx @mridang/kaminoid generate --input-spec openapi.yaml --generator-name python,go --output clients
+```
+
+The command runs the same WebAssembly module in Node.js 22 or later. All of it is written in Java (`Cli`): the arguments, the help, the configuration file, the ignore rules and the exit status. The JavaScript in `bin.js` only reads and writes files, prints, and downloads a document that `-i` names by URL.
+
+| Argument | Short | Description |
+|---|---|---|
+| `--input-spec` | `-i` | The OpenAPI document, as a file or an `http` or `https` URL. Required. |
+| `--generator-name` | `-g` | A language, or several separated by commas. `python-plus` means `python`. Required. |
+| `--output` | `-o` | The folder to write to, `.` by default. With several languages it is required and each is written to a folder of its name in it. |
+| `--config` | `-c` | A YAML or JSON file of client options, with `additionalProperties` and `openapiNormalizer` maps if wanted. `<language>=<file>` is for one language. |
+| `--additional-properties` | `-p` | Client options as `name=value` pairs. They win over the file. |
+| `--skip-overwrite` | `-s` | Keep the files that exist. |
+| `--minimal-update` | | Write only the files that change. |
+| `--dry-run` | | List the files and write nothing. |
+
+The other flags of `generate` that change names or the document, such as `--openapi-normalizer`, `--skip-validate-spec` and the `--*-mappings`, work too. `--template-dir`, `--ignore-file-override`, `--auth`, `--allowed-ref-origins` and `--enable-post-process-file` are refused. Files that `.openapi-generator-ignore` in the output folder matches are not written, and that file is never overwritten. The exit status is 0 on success, 1 when a language failed and 2 for arguments that cannot be run. The limits below apply, except that the command reads an ignore file.
+
 ## Using the npm package
 
 ```js
@@ -38,7 +59,7 @@ These cannot work in a browser:
 
 * A document that refers to another file or URL. Bundle it into one document first. With validation on, the error names the reference that was not found.
 * The normaliser rule `RUN_SCRIPT`, which reads a script from the disk and needs a JavaScript engine inside the generator.
-* Your own templates, and an `.openapi-generator-ignore` file.
+* Your own templates, and an `.openapi-generator-ignore` file in the page or the library (the command line reads one).
 * The generators of OpenAPI Generator itself. Only the twelve of this project are in the module.
 
 The generator runs on one thread, so a large document takes longer than on a JVM. Its time zone is UTC and its locale English, as in the Docker image.
@@ -64,7 +85,7 @@ The page needs WebAssembly garbage collection and `light-dark()` colours, which 
 ./gradlew wasmTest
 ```
 
-`wasmTest` builds everything and compares what it generates with the normal output, in Chromium. `wasmSite` writes only the page, to `build/wasm/site`, and `wasmPackage` only the npm package, to `build/wasm/package`. `wasmDist` runs the test and packs the package to `build/wasm-dist`. They use the Oracle GraalVM that `GRAALVM_HOME` names, and on Linux x64 Gradle downloads one when none is named. `CHROMIUM_PATH` names a Chromium to use instead of the one Playwright installs. The compiler is Web Image, an experimental part of Oracle GraalVM; the Community Edition was not tried. It needs `wasm-as` of Binaryen, which Gradle installs with npm, takes about five minutes and up to 6 GB of memory. The entry point is `InMemoryGenerator`, which takes the text of a document and returns the files without the disk, a process or a second thread, and which any Java program can call too. The bridge to JavaScript and the few classes the compiler needs replaced are in `src/wasm`.
+`wasmTest` builds everything, compares what it generates with the normal output in Chromium, and runs the command in Node.js. `wasmSite` writes only the page, to `build/wasm/site`, and `wasmPackage` only the npm package, to `build/wasm/package`. `wasmDist` runs the test and packs the package to `build/wasm-dist`. They use the Oracle GraalVM that `GRAALVM_HOME` names, and on Linux x64 Gradle downloads one when none is named. `CHROMIUM_PATH` names a Chromium to use instead of the one Playwright installs. The compiler is Web Image, an experimental part of Oracle GraalVM; the Community Edition was not tried. It needs `wasm-as` of Binaryen, which Gradle installs with npm, takes about five minutes and up to 6 GB of memory. The entry point is `InMemoryGenerator`, which takes the text of a document and returns the files without the disk, a process or a second thread, and which any Java program can call too. The bridge to JavaScript and the few classes the compiler needs replaced are in `src/wasm`.
 
 The other routes were tried and do not work. TeaVM 0.17.1 stops because its class library lacks more than a hundred classes and members the generator uses, among them `ReentrantLock`, `StringJoiner`, `File.toPath` and `MethodHandles.lookup`. CheerpJ 5.0 runs Java 25 only as a preview, and that fails inside a string concatenation of the generator; its free licence also forbids serving the runtime from anywhere but its own CDN, which rules out an npm package and offline use.
 

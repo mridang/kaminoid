@@ -111,9 +111,15 @@ public final class GenerateArguments {
 
     @Nullable private final String spec;
 
+    @Nullable private final String output;
+
+    private final Set<String> flags;
+
     private GenerateArguments(Kind kind, String message, @Nullable String spec, List<String> languages,
-            List<GenerationRun.Job> jobs, GenerationRun.Options options) {
+            List<GenerationRun.Job> jobs, GenerationRun.Options options, @Nullable String output, Set<String> flags) {
         this.kind = kind;
+        this.output = output;
+        this.flags = flags;
         this.message = message;
         this.spec = spec;
         this.languages = languages;
@@ -178,6 +184,25 @@ public final class GenerateArguments {
     }
 
     /**
+     * The output folder as it was written after {@code -o}, for a caller that has no disk to make it absolute.
+     *
+     * @return the folder, or null when none was given
+     */
+    @Nullable public String output() {
+        return output;
+    }
+
+    /**
+     * The long names of the flags that were given, without the leading dashes.
+     *
+     * @return the names
+     */
+    @SuppressFBWarnings(value = "EI_EXPOSE_REP", justification = "The set is built unmodifiable in the constructor")
+    public Set<String> flags() {
+        return flags;
+    }
+
+    /**
      * The long names of the flags this table reads, without the leading dashes.
      *
      * @return the names
@@ -219,6 +244,7 @@ public final class GenerateArguments {
                 unknown.add(token);
                 continue;
             }
+            parsed.flags.add(flag.name);
             if (flag.takesValue) {
                 final String value = inline != null ? inline : i + 1 < args.length ? args[++i] : null;
                 if (value == null) {
@@ -246,7 +272,7 @@ public final class GenerateArguments {
         for (String name : names) {
             final Optional<String> found = ours.apply(name);
             if (found.isEmpty()) {
-                return many ? error(name + " is not a generator of this project") : delegate(name + " is not ours");
+                return many ? error(name + " is not a generator of this project") : delegate(name + " is not a generator of this project");
             }
             if (generators.put(name, found.get()) != null) {
                 return error("the language " + name + " is named twice");
@@ -291,15 +317,18 @@ public final class GenerateArguments {
             final String config = configFiles.getOrDefault(name, sharedConfig);
             jobs.add(new GenerationRun.Job(name, generators.getOrDefault(name, name), folder, Map.of(), customizer, config));
         }
-        return new GenerateArguments(Kind.GENERATE, "", spec, names, jobs, parsed.options);
+        return new GenerateArguments(Kind.GENERATE, "", spec, names, jobs, parsed.options, output,
+                Collections.unmodifiableSet(parsed.flags));
     }
 
     private static GenerateArguments delegate(String why) {
-        return new GenerateArguments(Kind.DELEGATE, why, null, List.of(), List.of(), new GenerationRun.Options());
+        return new GenerateArguments(Kind.DELEGATE, why, null, List.of(), List.of(), new GenerationRun.Options(), null,
+                Set.of());
     }
 
     private static GenerateArguments error(String why) {
-        return new GenerateArguments(Kind.ERROR, why, null, List.of(), List.of(), new GenerationRun.Options());
+        return new GenerateArguments(Kind.ERROR, why, null, List.of(), List.of(), new GenerationRun.Options(), null,
+                Set.of());
     }
 
     private static void value(String name, @Nullable String shortName, BiConsumer<Parsed, String> apply) {
@@ -318,7 +347,7 @@ public final class GenerateArguments {
 
     private static void register(String name, @Nullable String shortName, boolean takesValue,
             BiConsumer<Parsed, String> apply) {
-        final Flag flag = new Flag(takesValue, apply);
+        final Flag flag = new Flag(name, takesValue, apply);
         FLAGS.put("--" + name, flag);
         if (shortName != null) {
             FLAGS.put("-" + shortName, flag);
@@ -346,11 +375,14 @@ public final class GenerateArguments {
 
     private static final class Flag {
 
+        private final String name;
+
         private final boolean takesValue;
 
         private final BiConsumer<Parsed, String> apply;
 
-        Flag(boolean takesValue, BiConsumer<Parsed, String> apply) {
+        Flag(String name, boolean takesValue, BiConsumer<Parsed, String> apply) {
+            this.name = name;
             this.takesValue = takesValue;
             this.apply = apply;
         }
@@ -365,6 +397,8 @@ public final class GenerateArguments {
         @Nullable String output;
 
         final List<String> configs = new ArrayList<>();
+
+        final Set<String> flags = new TreeSet<>();
 
         final List<Consumer<CodegenConfigurator>> customizers = new ArrayList<>();
 

@@ -1,7 +1,7 @@
 {
   "name": "@mridang/kaminoid",
   "version": "0.0.0",
-  "description": "Generates client SDKs in twelve languages from an OpenAPI document, in the browser, as WebAssembly",
+  "description": "Generates client SDKs in twelve languages from an OpenAPI document, on the command line or in the browser, as WebAssembly",
   "license": "SEE LICENSE IN NOTICE.md",
   "repository": {
     "type": "git",
@@ -10,6 +10,9 @@
   },
   "homepage": "https://github.com/mridang/kaminoid/blob/master/docs/playground.md",
   "type": "module",
+  "bin": {
+    "kaminoid": "./bin.js"
+  },
   "main": "./index.js",
   "types": "./index.d.ts",
   "exports": {
@@ -20,6 +23,7 @@
     "./*": "./*"
   },
   "files": [
+    "bin.js",
     "index.js",
     "index.d.ts",
     "worker.js",

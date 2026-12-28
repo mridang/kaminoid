@@ -1,6 +1,17 @@
 # @mridang/kaminoid
 
-[kaminoid](https://github.com/mridang/kaminoid) as WebAssembly. It generates client SDKs from an OpenAPI document in twelve languages, in the browser, with no server.
+[kaminoid](https://github.com/mridang/kaminoid) as WebAssembly. It generates client SDKs from an OpenAPI document in twelve languages, on the command line or in the browser, with no server and no Java.
+
+## Command line
+
+```shell
+npx @mridang/kaminoid generate -i openapi.yaml -g python,go -o clients -p packageName=petstore
+npx @mridang/kaminoid help
+```
+
+It needs Node.js 22 or later. `-i` takes a file or an `http` or `https` URL, `-g` one language or several separated by commas (`list` names them), and `-o` the folder; with several languages each one is written to a folder of its own name in it. `-c` takes a YAML or JSON file of client options. Files that `.openapi-generator-ignore` in the output folder matches are not written. The exit status is 0 on success, 1 when a language failed and 2 for arguments that cannot be run.
+
+## Library
 
 ```js
 import { loadGenerator } from '@mridang/kaminoid';

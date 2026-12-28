@@ -28,7 +28,7 @@ async function openapiGeneratorDownload(url, onDownload) {
 }
 
 /**
- * Runs the main method of the generator, which publishes one function, and wraps that function.
+ * Runs the main method of the generator, which publishes its functions, and wraps them.
  *
  * @param {Blob} module the content of generator.js.wasm
  * @returns {Promise<{languages: string[], generate: Function}>} the generator
@@ -54,6 +54,10 @@ async function openapiGeneratorStart(module) {
         throw new Error(answer.error);
       }
       return answer.files;
+    },
+    command: {
+      remoteSpec: (args) => String(published.remoteSpec(JSON.stringify(args))) || null,
+      run: (args, host) => Number(String(published.run(JSON.stringify(args), host))),
     },
   };
 }
