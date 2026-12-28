@@ -4720,13 +4720,6 @@ class DefaultApiClientUnitTest {
 
 
 
-  private static void pause(long millis) {
-    try {
-      Thread.sleep(millis);
-    } catch (InterruptedException e) {
-      Thread.currentThread().interrupt();
-    }
-  }
 
   @Test
   @Tag("errors098")
@@ -7125,9 +7118,15 @@ class DefaultApiClientUnitTest {
     void aLeadingByteOrderMarkStaysInAUtf8TextBody() throws Exception {
         byte[] bom = new byte[] {(byte) 0xEF, (byte) 0xBB, (byte) 0xBF, 'h', 'i'};
         try (RawServer server = RawServer.serve((srv, socket, hit, head) -> {
-            String head0 = "HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\n"
-                    + "Content-Length: 5\r\nConnection: close\r\n\r\n";
-            socket.getOutputStream().write(head0.getBytes(StandardCharsets.UTF_8));
+            String head0 = String.join(
+                                      "\r\n",
+                                      "HTTP/1.1 200 OK",
+                                      "Content-Type: text/plain; charset=utf-8",
+                                      "Content-Length: 5",
+                                      "Connection: close",
+                                      "",
+                                      "");
+                              socket.getOutputStream().write(head0.getBytes(StandardCharsets.UTF_8));
             socket.getOutputStream().write(bom);
             socket.getOutputStream().flush();
         })) {

@@ -8748,13 +8748,13 @@ class ObjectSerializerTest {
         serializer.deserialize(
             "{\"shipDate\":\"2024-01-02T03:04:05Z\"}", com.example.petstore.models.Order.class);
     assertEquals(
-        OffsetDateTime.parse("2024-01-02T03:04:05Z").toInstant(), utc.getShipDate().toInstant());
+        OffsetDateTime.parse("2024-01-02T03:04:05Z").toInstant(), utc.shipDate.toInstant());
     assertTrue(serializer.serialize(utc).contains("\"shipDate\":\"2024-01-02T03:04:05Z\""));
     com.example.petstore.models.Order offset =
         serializer.deserialize(
             "{\"shipDate\":\"2024-01-02T04:04:05+01:00\"}",
             com.example.petstore.models.Order.class);
-    assertEquals(utc.getShipDate().toInstant(), offset.getShipDate().toInstant());
+    assertEquals(utc.shipDate.toInstant(), offset.shipDate.toInstant());
   }
 
   @Test
@@ -8769,7 +8769,7 @@ class ObjectSerializerTest {
     com.example.petstore.models.Order back =
         serializer.deserialize(json, com.example.petstore.models.Order.class);
     assertEquals(
-        OffsetDateTime.parse("2024-01-02T08:00:00Z").toInstant(), back.getShipDate().toInstant());
+        OffsetDateTime.parse("2024-01-02T08:00:00Z").toInstant(), back.shipDate.toInstant());
   }
 
   @Test
@@ -8791,8 +8791,8 @@ class ObjectSerializerTest {
     com.example.petstore.models.EdgeCases second =
         serializer.deserialize(
             serializer.serialize(first), com.example.petstore.models.EdgeCases.class);
-    assertEquals(Duration.ofMillis(1500), first.getRetryAfter());
-    assertEquals(first.getRetryAfter(), second.getRetryAfter());
+    assertEquals(Duration.ofMillis(1500), first.retryAfter);
+    assertEquals(first.retryAfter, second.retryAfter);
   }
 
   @Test
@@ -8865,7 +8865,7 @@ class ObjectSerializerTest {
         serializer.deserialize(
             "{\"name\":\"doggie\",\"photoUrls\":[\"a\",\"b\"]}",
             com.example.petstore.models.Pet.class);
-    assertEquals(java.util.Set.of("a", "b"), pet.getPhotoUrls());
+    assertEquals(java.util.Set.of("a", "b"), pet.photoUrls);
   }
 
   @Test
@@ -8879,7 +8879,7 @@ class ObjectSerializerTest {
     com.example.petstore.models.Order back =
         serializer.deserialize(
             serializer.serialize(order), com.example.petstore.models.Order.class);
-    assertEquals(UUID.fromString(id), back.getTrackingId());
+    assertEquals(UUID.fromString(id), back.trackingId);
   }
 
   @Test
@@ -8891,7 +8891,7 @@ class ObjectSerializerTest {
     com.example.petstore.models.Defaults back =
         serializer.deserialize(
             serializer.serialize(defaults), com.example.petstore.models.Defaults.class);
-    assertEquals(9, back.getRetries());
+    assertEquals(9, back.retries);
   }
 
   @Test

@@ -440,7 +440,7 @@ class ReadmeTest {
     int body = open + "\n```java statements\n".length();
     String fence = readme.substring(body, readme.indexOf("\n```\n", body));
     int imports = 0;
-    for (String line : fence.split("\n")) {
+    for (String line : fence.split("\n", -1)) {
       if (!line.startsWith("import ")) {
         continue;
       }

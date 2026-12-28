@@ -13,6 +13,7 @@ package com.example.petstore;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -51,9 +52,11 @@ class SecretStringTest {
             "{\"password\":\"hunter2\"}", com.example.petstore.models.Account.class);
     String json = serializer.serialize(account);
     assertTrue(json.contains("\"password\":\"hunter2\""), json);
-    assertEquals(
-        account.password,
-        serializer.deserialize(json, com.example.petstore.models.Account.class).password);
+    com.example.petstore.models.Account back =
+        serializer.deserialize(json, com.example.petstore.models.Account.class);
+    assertNotNull(account);
+    assertNotNull(back);
+    assertEquals(account.password, back.password);
   }
 
   @Test

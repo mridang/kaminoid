@@ -1615,9 +1615,10 @@ class ValueSerializerTest {
   @DisplayName("an item holding a comma stays one item of a repeated query value")
   void anItemHoldingACommaStaysOneItemOfARepeatedQueryValue() {
     String wire =
-        ValueSerializer.serializeStyled(
-            "tags", List.of("a,b", "c"), "query", "array", null, "form", true);
-    assertEquals(2, wire.split("&").length);
+        (String)
+            ValueSerializer.serializeStyled(
+                "tags", List.of("a,b", "c"), "query", "array", null, "form", true);
+    assertEquals(2, wire.split("&", -1).length);
     assertTrue(wire.contains("a%2Cb"));
   }
 

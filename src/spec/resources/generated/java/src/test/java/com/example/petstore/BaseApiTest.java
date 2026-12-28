@@ -138,6 +138,11 @@ public class BaseApiTest {
       return resolveSchemeAuth(schemes);
     }
 
+    @Nullable
+    Authenticator firstHeldForScopes(Map<String, List<String>> scopes, String... schemes) {
+      return resolveSchemeAuth(scopes, schemes);
+    }
+
     /** Invokes the echo operation with the given request parts. */
     public <T> @Nullable T call(
         String method,
@@ -2082,7 +2087,7 @@ public class BaseApiTest {
               new CapturingApiClient(),
               new Configuration("http://localhost", Map.of()),
               Map.of("custom", custom));
-      api.resolveSchemeAuth(Map.of("custom", List.of("items:read")), "custom");
+      api.firstHeldForScopes(Map.of("custom", List.of("items:read")), "custom");
       assertEquals(List.of("items:read"), receivedScopes.get());
     }
 

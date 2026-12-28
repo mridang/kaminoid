@@ -1521,10 +1521,10 @@ class ApiExceptionTest {
   @Tag("merged009")
   @DisplayName("a boolean error body is kept and a null one is absent.")
   void aBooleanErrorBodyIsKeptAndANullOneIsAbsent() {
-    ApiException kept = new ApiException(400, "bad", null, "false", Boolean.FALSE);
+    ApiException kept = new ApiException(400, "bad", null, "false", false);
     ApiException absent = new ApiException(400, "bad", null, null, null);
 
-    assertEquals(Boolean.FALSE, kept.getErrorBody());
+    assertEquals(false, kept.getErrorBody());
     assertNull(absent.getErrorBody());
   }
 

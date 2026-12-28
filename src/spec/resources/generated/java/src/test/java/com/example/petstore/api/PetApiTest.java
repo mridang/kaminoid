@@ -1241,7 +1241,7 @@ class PetApiTest {
     String wire = capturing.capturedBody.toString();
 
     // Order-tolerant on field grouping, but the exact tokens must be present.
-    List<String> pairs = List.of(wire.split("&"));
+    List<String> pairs = List.of(wire.split("&", -1));
     assertThat(pairs)
         .contains(
             "nickname=a+b", "tags=x", "tags=y", "reminder=2024-01-15T10%3A30%3A00.000%2B00%3A00");

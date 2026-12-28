@@ -4956,14 +4956,6 @@ class DefaultApiClientUnitTest {
     assertTrue(normal.body().contains("\"x-custom\":\"custom-value\""), normal.body());
   }
 
-  private static void pause(long millis) {
-    try {
-      Thread.sleep(millis);
-    } catch (InterruptedException e) {
-      Thread.currentThread().interrupt();
-    }
-  }
-
   @Test
   @Tag("errors098")
   @DisplayName(
@@ -7524,8 +7516,14 @@ class DefaultApiClientUnitTest {
         RawServer.serve(
             (srv, socket, hit, head) -> {
               String head0 =
-                  "HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\n"
-                      + "Content-Length: 5\r\nConnection: close\r\n\r\n";
+                  String.join(
+                      "\r\n",
+                      "HTTP/1.1 200 OK",
+                      "Content-Type: text/plain; charset=utf-8",
+                      "Content-Length: 5",
+                      "Connection: close",
+                      "",
+                      "");
               socket.getOutputStream().write(head0.getBytes(StandardCharsets.UTF_8));
               socket.getOutputStream().write(bom);
               socket.getOutputStream().flush();
