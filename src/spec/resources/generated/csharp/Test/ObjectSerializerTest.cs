@@ -9691,7 +9691,7 @@ public static class ObjectSerializerTest
         }
     }
 
-    public class SharedBehaviourTests
+    public class SharedWireBehaviourTests
     {
         [Fact(
             DisplayName = "a date time accepts every iso variant on input and writes only the canonical form"
@@ -9780,9 +9780,14 @@ public static class ObjectSerializerTest
         [Trait("bhv", "merged096")]
         public void AModelSurvivesASerializeAndDecodeRoundTrip()
         {
-            var holder = new GuidHolder { Id = Guid.Parse("0f8fad5b-d9cb-469f-a165-70867728950e") };
+            var holder = new GuidWithinModelTests.GuidHolder
+            {
+                Id = Guid.Parse("0f8fad5b-d9cb-469f-a165-70867728950e"),
+            };
 
-            var back = _serializer.Deserialize<GuidHolder>(_serializer.Serialize(holder));
+            var back = _serializer.Deserialize<GuidWithinModelTests.GuidHolder>(
+                _serializer.Serialize(holder)
+            );
 
             Assert.Equal(holder.Id, back!.Id);
         }
@@ -9819,7 +9824,7 @@ public static class ObjectSerializerTest
         [Trait("bhv", "merged166")]
         public void APropertyIsSetOnlyFromTheKeyWhoseLetterCaseMatchesItsWireName()
         {
-            var upper = _serializer.Deserialize<GuidHolder>(
+            var upper = _serializer.Deserialize<GuidWithinModelTests.GuidHolder>(
                 "{\"ID\":\"0f8fad5b-d9cb-469f-a165-70867728950e\"}"
             );
 
@@ -9898,7 +9903,7 @@ public static class ObjectSerializerTest
         [Trait("bhv", "merged249")]
         public void ObjectFieldsAreKeyedByTheirWireNamesAndNullFieldsAreLeftOut()
         {
-            var json = _serializer.Serialize(new GuidHolder());
+            var json = _serializer.Serialize(new GuidWithinModelTests.GuidHolder());
 
             Assert.DoesNotContain("null", json, StringComparison.Ordinal);
         }

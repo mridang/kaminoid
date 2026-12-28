@@ -6698,9 +6698,20 @@ public class BaseApiTest
         );
         using var cancelled = new CancellationTokenSource();
 
-        var waiting = GetItemAsync(api, authenticator, cancellationToken: cancelled.Token);
-        var other = GetItemAsync(api, authenticator);
-        cancelled.Cancel();
+        var shared = Hooked(Over(api), null, ChallengingApi.Host);
+        global::System.Threading.Tasks.Task<ApiResult<object>> CallAsync(
+            CancellationToken cancellationToken
+        ) =>
+            shared.CallAsync<object>(
+                "/items/7",
+                auth: authenticator,
+                cancellationToken: cancellationToken
+            );
+        global::System.Threading.Tasks.Task<ApiResult<object>> waiting = CallAsync(cancelled.Token);
+        global::System.Threading.Tasks.Task<ApiResult<object>> other = CallAsync(
+            CancellationToken.None
+        );
+        await cancelled.CancelAsync();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting);
         gate.SetResult();
@@ -6719,13 +6730,19 @@ public class BaseApiTest
         );
         var authenticator = Answering("new", () => runs++);
 
-        var first = GetItemAsync(
-            api,
-            authenticator,
-            cancellationToken: new CancellationTokenSource(TimeSpan.Zero).Token
-        );
+        var shared = Hooked(Over(api), null, ChallengingApi.Host);
+        global::System.Threading.Tasks.Task<ApiResult<object>> CallAsync(
+            CancellationToken cancellationToken
+        ) =>
+            shared.CallAsync<object>(
+                "/items/7",
+                auth: authenticator,
+                cancellationToken: cancellationToken
+            );
+        using var expired = new CancellationTokenSource(TimeSpan.Zero);
+        global::System.Threading.Tasks.Task<ApiResult<object>> first = CallAsync(expired.Token);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first);
-        Assert.Equal(200, (await GetItemAsync(api, authenticator)).StatusCode);
+        Assert.Equal(200, (await CallAsync(CancellationToken.None)).StatusCode);
         Assert.Equal(1, runs);
     }
 
@@ -6875,7 +6892,7 @@ public class BaseApiTest
         );
 
         Assert.Equal("localhost", client.CapturedUrl!.Host);
-        Assert.Equal("", client.CapturedUrl!.Fragment.Replace("#", ""));
+        Assert.Equal("", client.CapturedUrl!.Fragment.Replace("#", "", StringComparison.Ordinal));
     }
 
     [Fact(
@@ -6895,9 +6912,8 @@ public class BaseApiTest
 
         Assert.Equal("call", client.CapturedHeaders["x-trace"]);
         Assert.Single(
-            client.CapturedHeaders.Keys.Where(key =>
-                string.Equals(key, "x-trace", StringComparison.OrdinalIgnoreCase)
-            )
+            client.CapturedHeaders.Keys,
+            key => string.Equals(key, "x-trace", StringComparison.OrdinalIgnoreCase)
         );
     }
 
@@ -6971,8 +6987,21 @@ public class BaseApiTest
             }
         );
 
-        var first = GetItemAsync(api, authenticator);
-        var second = GetItemAsync(api, authenticator);
+        var shared = Hooked(Over(api), null, ChallengingApi.Host);
+        global::System.Threading.Tasks.Task<ApiResult<object>> CallAsync(
+            CancellationToken cancellationToken
+        ) =>
+            shared.CallAsync<object>(
+                "/items/7",
+                auth: authenticator,
+                cancellationToken: cancellationToken
+            );
+        global::System.Threading.Tasks.Task<ApiResult<object>> first = CallAsync(
+            CancellationToken.None
+        );
+        global::System.Threading.Tasks.Task<ApiResult<object>> second = CallAsync(
+            CancellationToken.None
+        );
 
         await Assert.ThrowsAnyAsync<Exception>(() => first);
         await Assert.ThrowsAnyAsync<Exception>(() => second);
@@ -7008,29 +7037,19 @@ public class BaseApiTest
 
         public Dictionary<string, string> GetAuthHeaders() => [];
 
-        public global::System.Threading.Tasks.Task<Dictionary<string, string>> GetAuthHeadersAsync()
+        public async global::System.Threading.Tasks.Task<
+            Dictionary<string, string>
+        > GetAuthHeadersAsync()
         {
             _issued++;
             if (_issued > 1)
             {
-                cancellation.Cancel();
+                await cancellation.CancelAsync();
             }
-            return global::System.Threading.Tasks.Task.FromResult(
-                new Dictionary<string, string> { ["Authorization"] = "Bearer t" + _issued }
-            );
+            return new Dictionary<string, string> { ["Authorization"] = "Bearer t" + _issued };
         }
 
         public void InvalidateAccessToken() { }
-    }
-
-    /// <summary>A call hook that deletes one header from the request before it is sent.</summary>
-    private sealed class HeaderDroppingHook : ICallHook
-    {
-        public ICallObserver? Start(CallInfo info, IDictionary<string, string> headers)
-        {
-            headers.Remove("X-Drop");
-            return null;
-        }
     }
 
     /// <summary>A call hook whose start fails with the given error.</summary>

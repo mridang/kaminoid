@@ -1644,6 +1644,6 @@ public class OpenIdConnectAuthenticatorTest
             auth.BuildAuthorizationUrlAsync()
         );
         Assert.IsType(expected, ex);
-        Assert.Equal(status, ex.StatusCode);
+        Assert.Equal(status, Assert.IsAssignableFrom<ApiException>(ex).StatusCode);
     }
 }

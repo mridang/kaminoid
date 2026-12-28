@@ -98,7 +98,7 @@ public class ValueSerializerTest
     [Trait("bhv", "merged082")]
     public void AJsonContentValueInAPathIsPercentEncodedOnce()
     {
-        string result = ValueSerializer.Serialize("{\"rate\":\"50%\"}", "path", "string");
+        string result = (string)ValueSerializer.Serialize("{\"rate\":\"50%\"}", "path", "string")!;
 
         Assert.Contains("50%25", result, StringComparison.Ordinal);
         Assert.DoesNotContain("%2525", result, StringComparison.Ordinal);

@@ -732,7 +732,10 @@ public class ApiExceptionTest
             ResponseHeaders.From(
                 new Dictionary<string, IEnumerable<string>>
                 {
-                    { "Set-Cookie", new[] { "session=s3cret-one", "theme=s3cret-two" } },
+                    {
+                        "Set-Cookie",
+                        new List<string> { "session=s3cret-one", "theme=s3cret-two" }
+                    },
                 }
             )
         );

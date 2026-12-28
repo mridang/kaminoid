@@ -476,48 +476,6 @@ public class DefaultApiClientUnitTest
         public DateTimeOffset ExpiresAt { get; init; }
     }
 
-    private sealed class RawBodyHandler : HttpMessageHandler
-    {
-        private readonly byte[] _bytes;
-
-        public RawBodyHandler(byte[] bytes)
-        {
-            _bytes = bytes;
-        }
-
-        protected override global::System.Threading.Tasks.Task<HttpResponseMessage> SendAsync(
-            HttpRequestMessage request,
-            CancellationToken cancellationToken
-        )
-        {
-            var response = new HttpResponseMessage(HttpStatusCode.InternalServerError)
-            {
-                Content = new ByteArrayContent(_bytes),
-            };
-            response.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(
-                "text/plain"
-            )
-            {
-                CharSet = "utf-8",
-            };
-            return global::System.Threading.Tasks.Task.FromResult(response);
-        }
-    }
-
-    private sealed class DisposeTrackingStream : MemoryStream
-    {
-        public DisposeTrackingStream(byte[] bytes)
-            : base(bytes) { }
-
-        public bool WasDisposed { get; private set; }
-
-        protected override void Dispose(bool disposing)
-        {
-            WasDisposed = true;
-            base.Dispose(disposing);
-        }
-    }
-
     // -- Gap J: per-part MIME sniffing for multipart uploads --
 
     private static System.Security.Cryptography.X509Certificates.X509Certificate2 SelfSignedRoot(
@@ -8703,6 +8661,413 @@ public class DefaultApiClientUnitTest
 
         Assert.Equal("\u20ACA", response.Body);
     }
+
+    [Fact(
+        DisplayName = "a corrupt compressed body raises a decoding error that is not a missing library error"
+    )]
+    [Trait("bhv", "merged042")]
+    public async global::System.Threading.Tasks.Task ACorruptCompressedBodyRaisesADecodingErrorThatIsNotAMissingLibraryError()
+    {
+        var client = new DefaultApiClient(
+            CreateMockHttpClient(
+                HttpStatusCode.OK,
+                "not gzip",
+                new Dictionary<string, string> { { "Content-Encoding", "gzip" } }
+            )
+        );
+
+        var error = await Assert.ThrowsAnyAsync<Exception>(() =>
+            client.SendRequestAsync(
+                "GET",
+                new Uri("http://example.com/corrupt"),
+                new Dictionary<string, string>(),
+                null
+            )
+        );
+
+        Assert.DoesNotContain("library", error.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact(DisplayName = "a corrupt compressed error response keeps its status")]
+    [Trait("bhv", "merged043")]
+    public async global::System.Threading.Tasks.Task ACorruptCompressedErrorResponseKeepsItsStatus()
+    {
+        var client = new DefaultApiClient(
+            CreateMockHttpClient(
+                HttpStatusCode.InternalServerError,
+                "not gzip",
+                new Dictionary<string, string> { { "Content-Encoding", "gzip" } }
+            )
+        );
+
+        var error = await Assert.ThrowsAnyAsync<ApiException>(() =>
+            client.SendRequestAsync(
+                "GET",
+                new Uri("http://example.com/corrupt-error"),
+                new Dictionary<string, string>(),
+                null
+            )
+        );
+
+        Assert.Equal(500, error.StatusCode);
+    }
+
+    [Fact(DisplayName = "a declared list header reads every line of a repeated header.")]
+    [Trait("bhv", "merged054")]
+    public async global::System.Threading.Tasks.Task ADeclaredListHeaderReadsEveryLineOfARepeatedHeader()
+    {
+        var httpClient = new HttpClient(
+            new MockHandler(
+                HttpStatusCode.OK,
+                "ok",
+                null,
+                new Dictionary<string, IEnumerable<string>> { ["Link"] = ["<a>", "<b>"] }
+            )
+        );
+        var client = new DefaultApiClient(httpClient);
+
+        var response = await client.SendRequestAsync(
+            "GET",
+            new Uri("http://example.com/links"),
+            new Dictionary<string, string>(),
+            null
+        );
+
+        Assert.Equal(2, response.Headers.GetValues("link").Count);
+    }
+
+    [Fact(DisplayName = "a header name that no spec declares is not treated as credential-bearing")]
+    [Trait("bhv", "merged074")]
+    public void AHeaderNameThatNoSpecDeclaresIsNotTreatedAsCredentialBearing()
+    {
+        Assert.Contains("Authorization", DefaultApiClient.SensitiveHeaderNames);
+        Assert.DoesNotContain("X-Custom-Header", DefaultApiClient.SensitiveHeaderNames);
+    }
+
+    [Fact(DisplayName = "a request header value with a nul byte is refused before sending")]
+    [Trait("bhv", "merged175")]
+    public async global::System.Threading.Tasks.Task ARequestHeaderValueWithANulByteIsRefusedBeforeSending()
+    {
+        var client = new DefaultApiClient(CreateMockHttpClient(HttpStatusCode.OK, "{}"));
+
+        await Assert.ThrowsAnyAsync<Exception>(() =>
+            client.SendRequestAsync(
+                "GET",
+                new Uri("http://example.com/header"),
+                new Dictionary<string, string> { ["X-Bad"] = "a\0b" },
+                null
+            )
+        );
+    }
+
+    [Fact(DisplayName = "a retry after date already in the past means no wait")]
+    [Trait("bhv", "merged182")]
+    public void ARetryAfterDateAlreadyInThePastMeansNoWait()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var past = now.AddHours(-1)
+            .ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+
+        var wait = DefaultApiClient.ParseRetryAfter(past, now);
+
+        Assert.True(wait is null || wait.Value <= TimeSpan.Zero);
+    }
+
+    [Fact(DisplayName = "text xml and javascript content types are text while pdf and png are not")]
+    [Trait("bhv", "merged261")]
+    public void TextXmlAndJavascriptContentTypesAreTextWhilePdfAndPngAreNot()
+    {
+        Assert.True(DefaultApiClient.IsTextContentType("text/xml"));
+        Assert.True(DefaultApiClient.IsTextContentType("application/javascript"));
+        Assert.False(DefaultApiClient.IsTextContentType("application/pdf"));
+        Assert.False(DefaultApiClient.IsTextContentType("image/png"));
+    }
+
+    [Fact(DisplayName = "the sensitive header names are stored in lower case")]
+    [Trait("bhv", "merged323")]
+    public void TheSensitiveHeaderNamesAreStoredInLowerCase()
+    {
+        Assert.All(
+            DefaultApiClient.SensitiveHeaderNames,
+            name => Assert.DoesNotContain(name, char.IsUpper)
+        );
+    }
+
+    [Fact(DisplayName = "two urls with the same origin are recognised as the same origin")]
+    [Trait("bhv", "merged342")]
+    public void TwoUrlsWithTheSameOriginAreRecognisedAsTheSameOrigin()
+    {
+        Assert.True(
+            DefaultApiClient.SameOrigin(
+                new Uri("https://api.example.com/a"),
+                new Uri("https://api.example.com/b?x=1")
+            )
+        );
+        Assert.False(
+            DefaultApiClient.SameOrigin(
+                new Uri("https://api.example.com/a"),
+                new Uri("http://api.example.com/a")
+            )
+        );
+    }
+
+    [Fact(DisplayName = "a bounded read of a streamed response gives a buffered response")]
+    [Trait("bhv", "merged010")]
+    public async global::System.Threading.Tasks.Task ABoundedReadOfAStreamedResponseGivesABufferedResponse()
+    {
+        var client = new DefaultApiClient(CreateMockHttpClient(HttpStatusCode.OK, "streamed-body"));
+
+        using ApiStreamResponse streamed = await client.SendStreamingAsync(
+            "GET",
+            new Uri("http://example.com/stream"),
+            new Dictionary<string, string>(),
+            null,
+            null,
+            null,
+            null,
+            null,
+            TestContext.Current.CancellationToken
+        );
+        ApiHttpResponse buffered = await streamed.ReadBoundedAsync(
+            1024,
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal(200, buffered.StatusCode);
+        Assert.Equal("streamed-body", buffered.Body);
+    }
+
+    /* Answers the Nth request with the reply for N, observing the call's own cancellation. */
+    private sealed class ClockHandler(Func<int, CancellationToken, Task<HttpResponseMessage>> reply)
+        : HttpMessageHandler
+    {
+        public int Hits { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        )
+        {
+            Hits++;
+            return await reply(Hits, cancellationToken);
+        }
+    }
+
+    [Fact(
+        DisplayName = "a cancellation token is cancelled once the injected clock passes its deadline"
+    )]
+    [Trait("bhv", "merged026")]
+    public async global::System.Threading.Tasks.Task ACancellationTokenIsCancelledOnceTheInjectedClockPassesItsDeadline()
+    {
+        var time = new FakeTimeProvider();
+        var handler = new ClockHandler(
+            async (hit, cancellationToken) =>
+            {
+                await global::System.Threading.Tasks.Task.Delay(
+                    Timeout.Infinite,
+                    cancellationToken
+                );
+                return new HttpResponseMessage(HttpStatusCode.OK);
+            }
+        );
+        var client = new DefaultApiClient(
+            TransportOptions
+                .Builder()
+                .HttpMessageHandler(handler)
+                .TimeProvider(time)
+                .Timeout(1000)
+                .MaxRetries(0)
+                .Build()
+        );
+
+        var call = client.SendRequestAsync(
+            "GET",
+            new Uri("http://example.com/slow"),
+            new Dictionary<string, string>(),
+            null
+        );
+        await time.AwaitArmedAsync(TimeSpan.FromMilliseconds(1000));
+        time.Advance(TimeSpan.FromMilliseconds(1000));
+
+        await Assert.ThrowsAsync<PetstoreClient.Errors.NetworkTimeoutException>(() => call);
+    }
+
+    [Fact(
+        DisplayName = "a redirect answered after the injected clock passed the timeout is not followed"
+    )]
+    [Trait("bhv", "merged172")]
+    public async global::System.Threading.Tasks.Task ARedirectAnsweredAfterTheInjectedClockPassedTheTimeoutIsNotFollowed()
+    {
+        var time = new FakeTimeProvider();
+        var handler = new ClockHandler(
+            (hit, cancellationToken) =>
+            {
+                time.Advance(TimeSpan.FromMilliseconds(2000));
+                var redirect = new HttpResponseMessage(HttpStatusCode.Found);
+                redirect.Headers.Location = new Uri("http://example.com/next");
+                return global::System.Threading.Tasks.Task.FromResult(redirect);
+            }
+        );
+        var client = new DefaultApiClient(
+            TransportOptions
+                .Builder()
+                .HttpMessageHandler(handler)
+                .TimeProvider(time)
+                .Timeout(1000)
+                .MaxRetries(0)
+                .Build()
+        );
+
+        await Assert.ThrowsAsync<PetstoreClient.Errors.NetworkTimeoutException>(() =>
+            client.SendRequestAsync(
+                "GET",
+                new Uri("http://example.com/start"),
+                new Dictionary<string, string>(),
+                null
+            )
+        );
+
+        Assert.Equal(1, handler.Hits);
+    }
+
+    [Fact(DisplayName = "a retried streamed call reads its time budget on the injected clock")]
+    [Trait("bhv", "merged181")]
+    public async global::System.Threading.Tasks.Task ARetriedStreamedCallReadsItsTimeBudgetOnTheInjectedClock()
+    {
+        var time = new FakeTimeProvider();
+        var handler = new ClockHandler(
+            (hit, cancellationToken) =>
+                global::System.Threading.Tasks.Task.FromResult(
+                    hit == 1
+                        ? new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
+                        : new HttpResponseMessage(HttpStatusCode.OK)
+                        {
+                            Content = new StringContent("{}"),
+                        }
+                )
+        );
+        var client = new DefaultApiClient(
+            TransportOptions
+                .Builder()
+                .HttpMessageHandler(handler)
+                .TimeProvider(time)
+                .Timeout(1000)
+                .Jitter(false)
+                .Build()
+        );
+
+        var call = client.SendStreamingAsync(
+            "GET",
+            new Uri("http://example.com/stream"),
+            new Dictionary<string, string>(),
+            null,
+            null,
+            null,
+            null,
+            null,
+            TestContext.Current.CancellationToken
+        );
+        await time.AwaitArmedAsync(TimeSpan.FromMilliseconds(500));
+        time.Advance(TimeSpan.FromMilliseconds(500));
+        using ApiStreamResponse response = await call;
+
+        Assert.Equal(200, response.StatusCode);
+        Assert.Equal(2, handler.Hits);
+    }
+
+    [Fact(DisplayName = "a streamed retry is refused once the injected clock passes the deadline")]
+    [Trait("bhv", "merged194")]
+    public async global::System.Threading.Tasks.Task AStreamedRetryIsRefusedOnceTheInjectedClockPassesTheDeadline()
+    {
+        var time = new FakeTimeProvider();
+        var handler = new ClockHandler(
+            (hit, cancellationToken) =>
+                global::System.Threading.Tasks.Task.FromResult(
+                    new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
+                )
+        );
+        var client = new DefaultApiClient(
+            TransportOptions
+                .Builder()
+                .HttpMessageHandler(handler)
+                .TimeProvider(time)
+                .Timeout(1000)
+                .Jitter(false)
+                .Build()
+        );
+
+        var call = client.SendStreamingAsync(
+            "GET",
+            new Uri("http://example.com/stream"),
+            new Dictionary<string, string>(),
+            null,
+            null,
+            null,
+            null,
+            null,
+            TestContext.Current.CancellationToken
+        );
+        await time.AwaitArmedAsync(TimeSpan.FromMilliseconds(500));
+        time.Advance(TimeSpan.FromMilliseconds(1000));
+        await Assert.ThrowsAnyAsync<Exception>(() => call);
+
+        Assert.Equal(1, handler.Hits);
+    }
+
+    [Fact(
+        DisplayName = "the sensitive header names listed in a comment have no dangling separator"
+    )]
+    [Trait("bhv", "merged324")]
+    public void TheSensitiveHeaderNamesListedInACommentHaveNoDanglingSeparator()
+    {
+        Assert.NotEmpty(DefaultApiClient.SensitiveHeaderNames);
+        Assert.All(
+            DefaultApiClient.SensitiveHeaderNames,
+            name =>
+            {
+                Assert.False(string.IsNullOrWhiteSpace(name));
+                Assert.False(name.EndsWith(','));
+                Assert.False(name.EndsWith(' '));
+            }
+        );
+    }
+
+    [Fact(
+        DisplayName = "a single use request body refuses a second send with an invalid state error"
+    )]
+    [Trait("bhv", "merged192")]
+    public void ASingleUseRequestBodyRefusesASecondSendWithAnInvalidStateError()
+    {
+        var body = BodySource.Once(new MemoryStream(Encoding.UTF8.GetBytes("once")));
+
+        using (Stream first = body.Open())
+        {
+            Assert.NotNull(first);
+        }
+        Assert.Throws<InvalidOperationException>(() => body.Open());
+    }
+
+    [Fact(DisplayName = "a relative redirect location is resolved against the request url")]
+    [Trait("bhv", "merged174")]
+    public async global::System.Threading.Tasks.Task ARelativeRedirectLocationIsResolvedAgainstTheRequestUrl()
+    {
+        var handler = new RedirectingHandler(
+            HttpStatusCode.Redirect,
+            new System.Uri("/landed", System.UriKind.Relative)
+        );
+        var client = new DefaultApiClient(new HttpClient(handler));
+
+        var response = await client.SendRequestAsync(
+            "GET",
+            new Uri("http://origin.example.com/start"),
+            new Dictionary<string, string>(),
+            null
+        );
+
+        Assert.Equal(200, response.StatusCode);
+        Assert.Equal(2, handler.Requests.Count);
+        Assert.Equal(new Uri("http://origin.example.com/landed"), handler.Requests[1].RequestUri);
+    }
 }
 
 /// <summary>One request that a <see cref="RecordingServer"/> saw: its method and target, its headers and its body.</summary>
@@ -9205,396 +9570,4 @@ public sealed class MultipartShadeConverter
         MultipartShade value,
         System.Text.Json.JsonSerializerOptions options
     ) => writer.WriteStringValue("red");
-
-    [Fact(
-        DisplayName = "a corrupt compressed body raises a decoding error that is not a missing library error"
-    )]
-    [Trait("bhv", "merged042")]
-    public async global::System.Threading.Tasks.Task ACorruptCompressedBodyRaisesADecodingErrorThatIsNotAMissingLibraryError()
-    {
-        var client = new DefaultApiClient(
-            CreateMockHttpClient(
-                HttpStatusCode.OK,
-                "not gzip",
-                new Dictionary<string, string> { { "Content-Encoding", "gzip" } }
-            )
-        );
-
-        var error = await Assert.ThrowsAnyAsync<Exception>(() =>
-            client.SendRequestAsync(
-                "GET",
-                new Uri("http://example.com/corrupt"),
-                new Dictionary<string, string>(),
-                null
-            )
-        );
-
-        Assert.DoesNotContain("library", error.Message, StringComparison.OrdinalIgnoreCase);
-    }
-
-    [Fact(DisplayName = "a corrupt compressed error response keeps its status")]
-    [Trait("bhv", "merged043")]
-    public async global::System.Threading.Tasks.Task ACorruptCompressedErrorResponseKeepsItsStatus()
-    {
-        var client = new DefaultApiClient(
-            CreateMockHttpClient(
-                HttpStatusCode.InternalServerError,
-                "not gzip",
-                new Dictionary<string, string> { { "Content-Encoding", "gzip" } }
-            )
-        );
-
-        var error = await Assert.ThrowsAnyAsync<ApiException>(() =>
-            client.SendRequestAsync(
-                "GET",
-                new Uri("http://example.com/corrupt-error"),
-                new Dictionary<string, string>(),
-                null
-            )
-        );
-
-        Assert.Equal(500, error.StatusCode);
-    }
-
-    [Fact(DisplayName = "a declared list header reads every line of a repeated header.")]
-    [Trait("bhv", "merged054")]
-    public async global::System.Threading.Tasks.Task ADeclaredListHeaderReadsEveryLineOfARepeatedHeader()
-    {
-        var httpClient = new HttpClient(
-            new MockHandler(
-                HttpStatusCode.OK,
-                "ok",
-                null,
-                new Dictionary<string, IEnumerable<string>> { ["Link"] = ["<a>", "<b>"] }
-            )
-        );
-        var client = new DefaultApiClient(httpClient);
-
-        var response = await client.SendRequestAsync(
-            "GET",
-            new Uri("http://example.com/links"),
-            new Dictionary<string, string>(),
-            null
-        );
-
-        Assert.Equal(2, response.Headers.GetValues("link").Count());
-    }
-
-    [Fact(DisplayName = "a header name that no spec declares is not treated as credential-bearing")]
-    [Trait("bhv", "merged074")]
-    public void AHeaderNameThatNoSpecDeclaresIsNotTreatedAsCredentialBearing()
-    {
-        Assert.Contains("Authorization", DefaultApiClient.SensitiveHeaderNames);
-        Assert.DoesNotContain("X-Custom-Header", DefaultApiClient.SensitiveHeaderNames);
-    }
-
-    [Fact(DisplayName = "a request header value with a nul byte is refused before sending")]
-    [Trait("bhv", "merged175")]
-    public async global::System.Threading.Tasks.Task ARequestHeaderValueWithANulByteIsRefusedBeforeSending()
-    {
-        var client = new DefaultApiClient(CreateMockHttpClient(HttpStatusCode.OK, "{}"));
-
-        await Assert.ThrowsAnyAsync<Exception>(() =>
-            client.SendRequestAsync(
-                "GET",
-                new Uri("http://example.com/header"),
-                new Dictionary<string, string> { ["X-Bad"] = "a\0b" },
-                null
-            )
-        );
-    }
-
-    [Fact(DisplayName = "a retry after date already in the past means no wait")]
-    [Trait("bhv", "merged182")]
-    public void ARetryAfterDateAlreadyInThePastMeansNoWait()
-    {
-        var now = DateTimeOffset.UtcNow;
-        var past = now.AddHours(-1)
-            .ToString("R", System.Globalization.CultureInfo.InvariantCulture);
-
-        var wait = DefaultApiClient.ParseRetryAfter(past, now);
-
-        Assert.True(wait is null || wait.Value <= TimeSpan.Zero);
-    }
-
-    [Fact(DisplayName = "text xml and javascript content types are text while pdf and png are not")]
-    [Trait("bhv", "merged261")]
-    public void TextXmlAndJavascriptContentTypesAreTextWhilePdfAndPngAreNot()
-    {
-        Assert.True(DefaultApiClient.IsTextContentType("text/xml"));
-        Assert.True(DefaultApiClient.IsTextContentType("application/javascript"));
-        Assert.False(DefaultApiClient.IsTextContentType("application/pdf"));
-        Assert.False(DefaultApiClient.IsTextContentType("image/png"));
-    }
-
-    [Fact(DisplayName = "the sensitive header names are stored in lower case")]
-    [Trait("bhv", "merged323")]
-    public void TheSensitiveHeaderNamesAreStoredInLowerCase()
-    {
-        Assert.All(
-            DefaultApiClient.SensitiveHeaderNames,
-            name => Assert.Equal(name.ToLowerInvariant(), name)
-        );
-    }
-
-    [Fact(DisplayName = "two urls with the same origin are recognised as the same origin")]
-    [Trait("bhv", "merged342")]
-    public void TwoUrlsWithTheSameOriginAreRecognisedAsTheSameOrigin()
-    {
-        Assert.True(
-            DefaultApiClient.SameOrigin(
-                new Uri("https://api.example.com/a"),
-                new Uri("https://api.example.com/b?x=1")
-            )
-        );
-        Assert.False(
-            DefaultApiClient.SameOrigin(
-                new Uri("https://api.example.com/a"),
-                new Uri("http://api.example.com/a")
-            )
-        );
-    }
-
-    [Fact(DisplayName = "a bounded read of a streamed response gives a buffered response")]
-    [Trait("bhv", "merged010")]
-    public async global::System.Threading.Tasks.Task ABoundedReadOfAStreamedResponseGivesABufferedResponse()
-    {
-        var client = new DefaultApiClient(CreateMockHttpClient(HttpStatusCode.OK, "streamed-body"));
-
-        using ApiStreamResponse streamed = await client.SendStreamingAsync(
-            "GET",
-            new Uri("http://example.com/stream"),
-            new Dictionary<string, string>(),
-            null
-        );
-        ApiHttpResponse buffered = await streamed.ReadBoundedAsync(
-            1024,
-            TestContext.Current.CancellationToken
-        );
-
-        Assert.Equal(200, buffered.StatusCode);
-        Assert.Equal("streamed-body", buffered.Body);
-    }
-
-    /* Answers the Nth request with the reply for N, observing the call's own cancellation. */
-    private sealed class ClockHandler(Func<int, CancellationToken, Task<HttpResponseMessage>> reply)
-        : HttpMessageHandler
-    {
-        public int Hits { get; private set; }
-
-        protected override async Task<HttpResponseMessage> SendAsync(
-            HttpRequestMessage request,
-            CancellationToken cancellationToken
-        )
-        {
-            Hits++;
-            return await reply(Hits, cancellationToken);
-        }
-    }
-
-    [Fact(
-        DisplayName = "a cancellation token is cancelled once the injected clock passes its deadline"
-    )]
-    [Trait("bhv", "merged026")]
-    public async global::System.Threading.Tasks.Task ACancellationTokenIsCancelledOnceTheInjectedClockPassesItsDeadline()
-    {
-        var time = new FakeTimeProvider();
-        var handler = new ClockHandler(
-            async (hit, cancellationToken) =>
-            {
-                await global::System.Threading.Tasks.Task.Delay(
-                    Timeout.Infinite,
-                    cancellationToken
-                );
-                return new HttpResponseMessage(HttpStatusCode.OK);
-            }
-        );
-        var client = new DefaultApiClient(
-            TransportOptions
-                .Builder()
-                .HttpMessageHandler(handler)
-                .TimeProvider(time)
-                .Timeout(1000)
-                .MaxRetries(0)
-                .Build()
-        );
-
-        var call = client.SendRequestAsync(
-            "GET",
-            new Uri("http://example.com/slow"),
-            new Dictionary<string, string>(),
-            null
-        );
-        await time.AwaitArmedAsync(TimeSpan.FromMilliseconds(1000));
-        time.Advance(TimeSpan.FromMilliseconds(1000));
-
-        await Assert.ThrowsAsync<PetstoreClient.Errors.NetworkTimeoutException>(() => call);
-    }
-
-    [Fact(
-        DisplayName = "a redirect answered after the injected clock passed the timeout is not followed"
-    )]
-    [Trait("bhv", "merged172")]
-    public async global::System.Threading.Tasks.Task ARedirectAnsweredAfterTheInjectedClockPassedTheTimeoutIsNotFollowed()
-    {
-        var time = new FakeTimeProvider();
-        var handler = new ClockHandler(
-            (hit, cancellationToken) =>
-            {
-                time.Advance(TimeSpan.FromMilliseconds(2000));
-                var redirect = new HttpResponseMessage(HttpStatusCode.Found);
-                redirect.Headers.Location = new Uri("http://example.com/next");
-                return global::System.Threading.Tasks.Task.FromResult(redirect);
-            }
-        );
-        var client = new DefaultApiClient(
-            TransportOptions
-                .Builder()
-                .HttpMessageHandler(handler)
-                .TimeProvider(time)
-                .Timeout(1000)
-                .MaxRetries(0)
-                .Build()
-        );
-
-        await Assert.ThrowsAsync<PetstoreClient.Errors.NetworkTimeoutException>(() =>
-            client.SendRequestAsync(
-                "GET",
-                new Uri("http://example.com/start"),
-                new Dictionary<string, string>(),
-                null
-            )
-        );
-
-        Assert.Equal(1, handler.Hits);
-    }
-
-    [Fact(DisplayName = "a retried streamed call reads its time budget on the injected clock")]
-    [Trait("bhv", "merged181")]
-    public async global::System.Threading.Tasks.Task ARetriedStreamedCallReadsItsTimeBudgetOnTheInjectedClock()
-    {
-        var time = new FakeTimeProvider();
-        var handler = new ClockHandler(
-            (hit, cancellationToken) =>
-                global::System.Threading.Tasks.Task.FromResult(
-                    hit == 1
-                        ? new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
-                        : new HttpResponseMessage(HttpStatusCode.OK)
-                        {
-                            Content = new StringContent("{}"),
-                        }
-                )
-        );
-        var client = new DefaultApiClient(
-            TransportOptions
-                .Builder()
-                .HttpMessageHandler(handler)
-                .TimeProvider(time)
-                .Timeout(1000)
-                .Jitter(false)
-                .Build()
-        );
-
-        var call = client.SendStreamingAsync(
-            "GET",
-            new Uri("http://example.com/stream"),
-            new Dictionary<string, string>(),
-            null
-        );
-        await time.AwaitArmedAsync(TimeSpan.FromMilliseconds(500));
-        time.Advance(TimeSpan.FromMilliseconds(500));
-        using ApiStreamResponse response = await call;
-
-        Assert.Equal(200, response.StatusCode);
-        Assert.Equal(2, handler.Hits);
-    }
-
-    [Fact(DisplayName = "a streamed retry is refused once the injected clock passes the deadline")]
-    [Trait("bhv", "merged194")]
-    public async global::System.Threading.Tasks.Task AStreamedRetryIsRefusedOnceTheInjectedClockPassesTheDeadline()
-    {
-        var time = new FakeTimeProvider();
-        var handler = new ClockHandler(
-            (hit, cancellationToken) =>
-                global::System.Threading.Tasks.Task.FromResult(
-                    new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
-                )
-        );
-        var client = new DefaultApiClient(
-            TransportOptions
-                .Builder()
-                .HttpMessageHandler(handler)
-                .TimeProvider(time)
-                .Timeout(1000)
-                .Jitter(false)
-                .Build()
-        );
-
-        var call = client.SendStreamingAsync(
-            "GET",
-            new Uri("http://example.com/stream"),
-            new Dictionary<string, string>(),
-            null
-        );
-        await time.AwaitArmedAsync(TimeSpan.FromMilliseconds(500));
-        time.Advance(TimeSpan.FromMilliseconds(1000));
-        await Assert.ThrowsAnyAsync<Exception>(() => call);
-
-        Assert.Equal(1, handler.Hits);
-    }
-
-    [Fact(
-        DisplayName = "the sensitive header names listed in a comment have no dangling separator"
-    )]
-    [Trait("bhv", "merged324")]
-    public void TheSensitiveHeaderNamesListedInACommentHaveNoDanglingSeparator()
-    {
-        Assert.NotEmpty(DefaultApiClient.SensitiveHeaderNames);
-        Assert.All(
-            DefaultApiClient.SensitiveHeaderNames,
-            name =>
-            {
-                Assert.False(string.IsNullOrWhiteSpace(name));
-                Assert.False(name.EndsWith(",", StringComparison.Ordinal));
-                Assert.False(name.EndsWith(" ", StringComparison.Ordinal));
-            }
-        );
-    }
-
-    [Fact(
-        DisplayName = "a single use request body refuses a second send with an invalid state error"
-    )]
-    [Trait("bhv", "merged192")]
-    public void ASingleUseRequestBodyRefusesASecondSendWithAnInvalidStateError()
-    {
-        var body = BodySource.Once(new MemoryStream(Encoding.UTF8.GetBytes("once")));
-
-        using (Stream first = body.Open())
-        {
-            Assert.NotNull(first);
-        }
-        Assert.Throws<InvalidOperationException>(() => body.Open());
-    }
-
-    [Fact(DisplayName = "a relative redirect location is resolved against the request url")]
-    [Trait("bhv", "merged174")]
-    public async global::System.Threading.Tasks.Task ARelativeRedirectLocationIsResolvedAgainstTheRequestUrl()
-    {
-        var handler = new RedirectingHandler(
-            HttpStatusCode.Redirect,
-            new System.Uri("/landed", System.UriKind.Relative)
-        );
-        var client = new DefaultApiClient(new HttpClient(handler));
-
-        var response = await client.SendRequestAsync(
-            "GET",
-            new Uri("http://origin.example.com/start"),
-            new Dictionary<string, string>(),
-            null
-        );
-
-        Assert.Equal(200, response.StatusCode);
-        Assert.Equal(2, handler.Requests.Count);
-        Assert.Equal(new Uri("http://origin.example.com/landed"), handler.Requests[1].RequestUri);
-    }
 }
