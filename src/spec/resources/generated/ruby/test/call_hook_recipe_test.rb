@@ -154,7 +154,7 @@ end
 
 # Writes a fixed header of its own and no trace headers at all.
 class RecipeConfiguredPropagator
-  def inject(carrier, context:)
+  def inject(carrier, **)
     carrier['x-configured'] = 'yes'
   end
 end

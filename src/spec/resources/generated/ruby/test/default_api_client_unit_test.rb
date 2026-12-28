@@ -4504,7 +4504,7 @@ describe 'DefaultApiClientUnit' do
     token = Petstore::Client::CancellationToken.new
     token.cancel
     seen = []
-    token.on_cancel { seen << token.cancelled? }
+    token.__send__(:on_cancel) { seen << token.cancelled? }
     _(seen).must_equal [true]
   end
 

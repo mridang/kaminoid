@@ -292,7 +292,9 @@ module Petstore::Client
             # and a failed re-authentication leaves the 401 as is.
             drop_refused_token(renewable_auth, sent_headers, hook_delta)
             renewed = begin
-              fresh_headers.call(true)
+              ::Petstore::Client::CancellationToken.guard(option_of(request_options, :cancellation_token)) do
+                fresh_headers.call(true)
+              end
             rescue ::Petstore::Client::Errors::OpenAPIException
               nil
             rescue StandardError

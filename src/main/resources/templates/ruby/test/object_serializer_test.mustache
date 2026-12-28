@@ -1407,11 +1407,6 @@ describe {{moduleName}}::ObjectSerializer do
     end
   end
 
-  # ── discard extras on deserialize (#14) ──
-
-  describe 'extras discarded on deserialize' do
-  end
-
   # ── Gap V — NaN/Infinity rejection (RFC 8259 §6) ──
 
   describe 'NaN/Infinity rejection' do
@@ -2337,30 +2332,6 @@ describe {{moduleName}}::ObjectSerializer do
       _(result.weight_kg).must_equal(1.5)
       _(result.weight_kg).must_be_kind_of(Numeric)
     end
-  end
-
-  # ── Gap AJ — JSON null on a required, non-nullable field ──
-  #
-  # Canonical cross-SDK scenario: deserialize `{"name": null,
-  # "photoUrls": ["u"]}` into Pet, where `name` is required AND
-  # non-nullable. A literal JSON null for that field is a contract
-  # violation and MUST surface the SDK's deserialization error rather
-  # than producing a partial Pet with name == nil. Buggy before the fix
-  # in go/python/kotlin; ruby is already strict via dry-struct's
-  # non-omittable, non-nullable attribute. Canonical = throw.
-  describe 'Gap AJ — null on required non-nullable field' do
-  end
-
-  # ── Gap AU-residual — missing discriminator property ──
-  #
-  # Canonical cross-SDK scenario: deserialize a PetFood payload that omits
-  # the `foodType` discriminator property entirely (`{"weightKg": 5.0}`).
-  # With no discriminator value there is no subtype to route to, so the
-  # SDK MUST throw rather than wrap the raw dict in a union container.
-  # Buggy before the fix in python/php; ruby is already strict —
-  # PetFood.build raises SerializationException on a nil discriminator value.
-  # Canonical = throw.
-  describe 'Gap AU-residual — missing discriminator property' do
   end
 
   # ── integer-backed enum round-trips as a JSON NUMBER (canonical 1) ──
@@ -3835,7 +3806,7 @@ describe {{moduleName}}::ObjectSerializer, 'union defaults' do
   it 'a map of int32 values decodes each value as an integer' do
     map = {{moduleName}}::ObjectSerializer.deserialize('{"a":1,"b":2}', 'Hash<String, Integer>')
     _(map).must_equal({ 'a' => 1, 'b' => 2 })
-    _(map.values.all? { |v| v.is_a?(Integer) }).must_equal true
+    _(map.values.all?(Integer)).must_equal true
   end
 
 

@@ -429,9 +429,6 @@ describe Petstore::Client::DefaultApiClient do
     end
   end
 
-  describe 'hostname verification' do
-  end
-
   describe 'HTTP method and body' do
     # bhv: misc041
     it 'a request with an HTTP method outside the standard set is sent with its body intact' do
@@ -951,9 +948,6 @@ describe Petstore::Client::DefaultApiClient do
       _(response.status_code).must_equal(200)
       _(response.body.to_s).must_be_empty
     end
-  end
-
-  describe 'client lifecycle (Gap T6)' do
   end
 
   describe 'connection reuse' do

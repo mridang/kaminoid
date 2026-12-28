@@ -590,9 +590,6 @@ describe Petstore::Client::Api::PetApi do
     end
   end
 
-  describe '#set_pet_avatar_thumbnail' do
-  end
-
   describe '#set_pet_avatar_thumbnail on the wire' do
     # bhv: operations077
     it 'set pet avatar thumbnail still sends a byte body as a base64 json string' do
@@ -959,7 +956,7 @@ describe Petstore::Client::Api::PetApi do
     it 'an operations options argument is documented in its generated doc comment.' do
       path = String(Object.const_source_location(Petstore::Client::Api::PetApi.name)&.first)
       source = File.read(path)
-      _(source).must_include(%q(# @param options [GetPetSummaryOptions] The query, header, form and cookie parameters))
+      _(source).must_include('# @param options [GetPetSummaryOptions] The query, header, form and cookie parameters')
     end
 
     # bhv: merged252

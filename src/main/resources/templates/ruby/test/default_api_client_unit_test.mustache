@@ -4550,7 +4550,7 @@ describe 'DefaultApiClientUnit' do
     token = {{moduleName}}::CancellationToken.new
     token.cancel
     seen = []
-    token.on_cancel { seen << token.cancelled? }
+    token.__send__(:on_cancel) { seen << token.cancelled? }
     _(seen).must_equal [true]
   end
 

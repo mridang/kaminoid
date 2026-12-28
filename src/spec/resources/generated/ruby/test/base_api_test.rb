@@ -247,7 +247,7 @@ class CancelOnTokenRenewalApiClient < ReplayApiClient
   end
 
   def send_request(method, url, headers, body, **kwargs)
-    @cancel_token.cancel if url.to_s.include?('/token')
+    @cancel_token.cancel if url.to_s.include?('/token') && !token_requests.empty?
     super
   end
 end
@@ -2239,11 +2239,9 @@ describe Petstore::Client::Api::BaseApi do
     statuses = [503, 200]
     client = replay_transport(statuses, FakeClock.new(1000.0), step: 11.0)
     config = Petstore::Client::Configuration.builder.base_url('https://api.example.com').build
-    body = Petstore::Client::BodySource.of('payload')
 
-    assert_raises(Petstore::Client::Errors::ApiException) do
-      TestableApi.new(client, config).call('POST', '/items', {}, {}, body, ['application/json'],
-                                           'application/octet-stream', nil)
+    assert_raises(Petstore::Client::Errors::ServiceUnavailableException) do
+      TestableApi.new(client, config).stream(:GET, '/items')
     end
     _(statuses).must_equal [200]
   end
@@ -2334,10 +2332,10 @@ describe Petstore::Client::Api::BaseApi do
   # bhv: merged059
   it 'a digest authenticator given by the callback answers the nonce it remembers on the replay' do
     client = DigestChallengeApiClient.new(401, 200)
+    given = digest_auth
+    _(given.accept_challenge('Digest realm="api", nonce="abc", qop="auth"')).must_equal true
     authenticator = digest_auth
-    authenticator.challenge_callback = lambda do |_challenge, _call, _auth_server|
-      digest_auth
-    end
+    authenticator.challenge_callback = ->(_challenge, _call, _auth_server) { given }
     api = replay_api(client, authenticator)
     api.call('GET', '/items', {}, {}, nil, ['application/json'], 'application/json', nil)
 

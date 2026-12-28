@@ -339,9 +339,13 @@ describe Petstore::Client::Auth::ApiKeyAuthenticator do
   # bhv: merged170
   it 'a query key from a provider function is obtained once per call' do
     calls = 0
+    provider = lambda do
+      calls += 1
+      "key-#{calls}"
+    end
     auth = Petstore::Client::Auth::ApiKeyAuthenticator.new(
       'https://api.example.com', 'api_key', nil, Petstore::Client::Auth::ApiKeyLocation::QUERY,
-      api_key_provider: -> { calls += 1; "key-#{calls}" }, env: {}
+      api_key_provider: provider, env: {}
     )
 
     _(calls).must_equal 0

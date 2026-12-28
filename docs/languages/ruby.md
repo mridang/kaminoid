@@ -57,6 +57,8 @@ Pass options with `--additional-properties` or a config file. The options that e
 | `gemVersion` | The version written to the gemspec. Defaults to `info.version`, else `1.0.0`. |
 | `apiErrorParent` | A fully qualified class to use as the root of the SDK's error tree, so one `rescue` of your own base class catches every SDK error. Defaults to a generated `<moduleName>::<errorPrefix>Exception`. |
 
+Without `homepageUrl` and `repositoryUrl`, the gemspec `homepage` and the README take the contact URL of the document, when it has one.
+
 ### Options every SDK takes
 
 The twelve generators register these options once and read them the same way (D1064). An empty value counts as not given.

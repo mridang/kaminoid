@@ -72,7 +72,8 @@ final class RubyDocValues {
                 ? Map.of("name", license, "urls", OptionalBlock.of(isSet(address) ? address : null))
                 : null));
         value("rubyRepositoryLinks", "repositoryUrl");
-        value("rubyHomepageLinks", "homepageUrl");
+        final Object homepage = read.apply("homepageUrl");
+        value("rubyHomepageLinks", isSet(homepage) ? "homepageUrl" : "infoContactUrl");
         value("rubyDocumentationLinks", "documentationUrl");
         value("rubyIssueLinks", "issueTrackerUrl");
     }

@@ -124,9 +124,6 @@ describe Petstore::Client::Api::StoreApi do
     end
   end
 
-  describe '#search_store uniqueItems query' do
-  end
-
   describe '#get_order_by_tracking_id' do
     # bhv: operations124
     it 'test get order by tracking id puts the lowercase uuid in the path' do
@@ -827,7 +824,7 @@ describe Petstore::Client::Api::StoreApi do
       'minProperties' => [{ limits: {} }, 'limits must have at least 1 properties'],
       'maxProperties' => [{ limits: { 'a' => 1, 'b' => 2, 'c' => 3 } }, 'limits must have at most 2 properties']
     }
-    constraint_cases.each do |keyword, (attributes, message)|
+    constraint_cases.each_value do |attributes, message|
       # bhv: models707
       it 'a body that breaks one validation keyword is refused before it is sent' do
         api, client = new_validating_store_api

@@ -374,8 +374,7 @@ describe 'Client' do
 
   # bhv: merged236
   it 'every client factory passes the call hook on to the client it builds' do
-    hook = Object.new
-    def hook.start(_info, _headers) = nil
+    hook = RecordingCallHook.new
     authenticator = {{moduleName}}::Auth::BearerAuthenticator.new('{{{basePathLiteral}}}', 'test-token')
     built = [
       {{moduleName}}::{{clientClassName}}.with_token('{{{basePathLiteral}}}', 'test-token', call_hook: hook),
@@ -409,10 +408,11 @@ describe 'Client' do
   it 'closing a client releases its transport at once' do
     authenticator = {{moduleName}}::Auth::BearerAuthenticator.new('{{{basePathLiteral}}}', 'test-token')
     client = {{moduleName}}::{{clientClassName}}.new(authenticator)
-    api_clients = [
-      {{#rubyGroups}}client.{{clientPropertyName}}.instance_variable_get(:@api_client),
-      {{/rubyGroups}}
-    ].uniq
+    api_clients = [] #: Array[untyped]
+    {{#rubyGroups}}
+    api_clients << client.{{clientPropertyName}}.instance_variable_get(:@api_client)
+    {{/rubyGroups}}
+    api_clients.uniq!
 
     _(api_clients.map { |api_client| api_client.instance_variable_get(:@closed) }).must_equal [false]
     client.close
@@ -424,10 +424,10 @@ describe 'Client' do
     transport = {{moduleName}}::TransportOptions.builder.connection(RecordingCloseConnection.new).build
     authenticator = {{moduleName}}::Auth::BearerAuthenticator.new('{{{basePathLiteral}}}', 'test-token')
     client = {{moduleName}}::{{clientClassName}}.new(authenticator, transport)
-    clients = [
-      {{#rubyGroups}}client.{{clientPropertyName}}.instance_variable_get(:@api_client),
-      {{/rubyGroups}}
-    ]
+    clients = [] #: Array[untyped]
+    {{#rubyGroups}}
+    clients << client.{{clientPropertyName}}.instance_variable_get(:@api_client)
+    {{/rubyGroups}}
 
     _(clients.map(&:object_id).uniq.length).must_equal 1
   end

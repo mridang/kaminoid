@@ -208,7 +208,7 @@ module Petstore::Client
     # @param token [CancellationToken] the token of the client
     # @return [void]
     def bind_cancellation(token)
-      unbind = token.on_cancel { cancel_call }
+      unbind = token.__send__(:on_cancel) { cancel_call }
       bound = @lock.synchronize do
         @unbind = unbind unless @released
         !@released

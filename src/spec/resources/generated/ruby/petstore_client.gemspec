@@ -23,6 +23,7 @@ Gem::Specification.new do |s|
   s.description = 'A simplified Pet Store API for integration testing. Covers pets & owners, <admin> notes, "quoted" text, it\'s $USD and #{x}. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes */ early, and one that holds """ triple quotes.'
   s.license     = 'Apache-2.0'
   s.required_ruby_version = '>= 4.0'
+  s.homepage = 'https://example.com/support'
   s.metadata['rubygems_mfa_required'] = 'true'
 
   # json is a default gem that Ruby may unbundle from the standard library,

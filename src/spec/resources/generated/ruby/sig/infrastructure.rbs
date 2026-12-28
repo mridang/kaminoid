@@ -126,7 +126,7 @@ module Petstore::Client
     end
     class Chain
       def initialize: (Array[untyped]) -> void
-      def start: (CallInfo, Hash[String, String]) -> ChainObserver
+      def start: (CallInfo, Hash[String, String]) -> ChainObserver?
     end
     def self.chain: (*untyped) -> Chain
   end
@@ -342,8 +342,8 @@ module Petstore::Client
     def initialize: () -> void
     def cancel: () -> void
     def cancelled?: () -> bool
-    def on_cancel: () { () -> void } -> ^() -> void
     def self.guard: [T] (CancellationToken?) { () -> T } -> T
+    private def on_cancel: () { () -> void } -> ^() -> void
   end
 
   class BodySource
@@ -1003,7 +1003,7 @@ module Petstore::Client
   end
 
   class ValueSerializer
-    def self.serialize: (untyped, Symbol, String, ?collection_format: Symbol?) -> untyped
+    def self.serialize: (untyped, Symbol, String?, ?collection_format: Symbol?) -> untyped
     def self.serialize_styled: (String, untyped, Symbol, String, Symbol?, String?, bool) -> untyped
     def self.serialize_deep_object: (String, untyped) -> Hash[String, String]
     private def self.deep_object_items: (String, Array[untyped]) -> Hash[String, String]

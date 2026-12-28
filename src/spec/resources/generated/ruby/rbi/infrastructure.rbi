@@ -274,7 +274,7 @@ module Petstore::Client
       sig { params(arg0: T::Array[T.untyped]).void }
       def initialize(arg0); end
 
-      sig { params(arg0: CallInfo, arg1: T::Hash[String, String]).returns(ChainObserver) }
+      sig { params(arg0: CallInfo, arg1: T::Hash[String, String]).returns(T.nilable(ChainObserver)) }
       def start(arg0, arg1); end
     end
 
@@ -780,9 +780,6 @@ module Petstore::Client
 
     sig { returns(T::Boolean) }
     def cancelled?; end
-
-    sig { params(blk: T.proc.void).returns(T.proc.void) }
-    def on_cancel(&blk); end
 
     sig do
       type_parameters(:T).params(
@@ -2247,7 +2244,14 @@ module Petstore::Client
   end
 
   class ValueSerializer
-    sig { params(arg0: T.untyped, arg1: Symbol, arg2: String, collection_format: T.nilable(Symbol)).returns(T.untyped) }
+    sig do
+      params(
+        arg0: T.untyped,
+        arg1: Symbol,
+        arg2: T.nilable(String),
+        collection_format: T.nilable(Symbol)
+      ).returns(T.untyped)
+    end
     def self.serialize(arg0, arg1, arg2, collection_format: T.unsafe(nil)); end
 
     sig do

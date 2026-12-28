@@ -421,7 +421,8 @@ describe Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator do
 
   # bhv: merged034
   it 'a client credentials authenticator refuses a missing client id or secret' do
-    _(-> { Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator.new('https://api.example.com', nil, 'csecret', 'https://auth.example.com/token', []) }).must_raise ArgumentError
-    _(-> { Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator.new('https://api.example.com', 'cid', nil, 'https://auth.example.com/token', []) }).must_raise ArgumentError
+    missing = nil # : untyped
+    _(-> { Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator.new('https://api.example.com', missing, 'csecret', 'https://auth.example.com/token', []) }).must_raise ArgumentError
+    _(-> { Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator.new('https://api.example.com', 'cid', missing, 'https://auth.example.com/token', []) }).must_raise ArgumentError
   end
 end

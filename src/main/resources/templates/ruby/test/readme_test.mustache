@@ -319,7 +319,7 @@ describe 'README' do
   it 'every development dependency the generated tests use is declared in the project manifest' do
     root = File.expand_path('..', __dir__.to_s)
     listed = File.read(File.join(root, '.openapi-generator', 'DEV-DEPENDENCIES')).lines
-                 .reject { |line| line.match?(/\A\s*(#|\z)/) }
+                 .grep_v(/\A\s*(#|\z)/)
                  .map { |line| line.split.first }
     gemfile = File.read(File.join(root, 'Gemfile'))
     _(listed).wont_be_empty

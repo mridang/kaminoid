@@ -381,7 +381,8 @@ describe 'Petstore::Client::EventStream' do
 
   # bhv: sse030
   it 'a max reconnects below minus one is refused before any request is sent' do
-    [-2, -5, 1.5].each do |value|
+    values = [-2, -5, 1.5] # : Array[untyped]
+    values.each do |value|
       connections = script("data: a\n\n")
       refusal = assert_raises(ArgumentError) do
         sse(connections, Petstore::Client::StreamOptions.new(max_reconnects: value))
@@ -405,7 +406,8 @@ describe 'Petstore::Client::EventStream' do
 
   # bhv: sse032
   it 'a max event bytes of zero or below is refused before any request is sent' do
-    [0, -1, 1.5].each do |value|
+    values = [0, -1, 1.5] # : Array[untyped]
+    values.each do |value|
       connections = script("data: a\n\n")
       refusal = assert_raises(ArgumentError) do
         sse(connections, Petstore::Client::StreamOptions.new(max_event_bytes: value))

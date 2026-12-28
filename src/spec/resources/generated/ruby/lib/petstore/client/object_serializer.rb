@@ -946,7 +946,7 @@ module Petstore::Client
       values = data.each_with_index.map do |value, index|
         decode_at(index) do
           # A null element is refused where the element is a number or a boolean, as in a container (convert_element).
-          raise Errors::SerializationException, "Null element in a tuple of #{klass}" if value.nil? && model_type?(types[index]) || value.nil? && %w[Integer Float Boolean].include?(types[index])
+          raise Errors::SerializationException, "Null element in a tuple of #{klass}" if value.nil? && (model_type?(types[index]) || %w[Integer Float Boolean].include?(types[index]))
 
           converted = value.nil? ? nil : convert_to_type(value, types[index])
           fmt = formats[members[index]]

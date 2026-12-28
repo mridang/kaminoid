@@ -380,8 +380,7 @@ describe 'Client' do
 
   # bhv: merged236
   it 'every client factory passes the call hook on to the client it builds' do
-    hook = Object.new
-    def hook.start(_info, _headers) = nil
+    hook = RecordingCallHook.new
     authenticator = Petstore::Client::Auth::BearerAuthenticator.new('/api/v3', 'test-token')
     built = [
       Petstore::Client::Petstore.with_token('/api/v3', 'test-token', call_hook: hook),
@@ -425,16 +424,16 @@ describe 'Client' do
   it 'closing a client releases its transport at once' do
     authenticator = Petstore::Client::Auth::BearerAuthenticator.new('/api/v3', 'test-token')
     client = Petstore::Client::Petstore.new(authenticator)
-    api_clients = [
-      client.adoptions.instance_variable_get(:@api_client),
-      client.documents.instance_variable_get(:@api_client),
-      client.health.instance_variable_get(:@api_client),
-      client.notices.instance_variable_get(:@api_client),
-      client.pet.instance_variable_get(:@api_client),
-      client.problems.instance_variable_get(:@api_client),
-      client.store.instance_variable_get(:@api_client),
-      client.tasks.instance_variable_get(:@api_client),
-    ].uniq
+    api_clients = [] # : Array[untyped]
+    api_clients << client.adoptions.instance_variable_get(:@api_client)
+    api_clients << client.documents.instance_variable_get(:@api_client)
+    api_clients << client.health.instance_variable_get(:@api_client)
+    api_clients << client.notices.instance_variable_get(:@api_client)
+    api_clients << client.pet.instance_variable_get(:@api_client)
+    api_clients << client.problems.instance_variable_get(:@api_client)
+    api_clients << client.store.instance_variable_get(:@api_client)
+    api_clients << client.tasks.instance_variable_get(:@api_client)
+    api_clients.uniq!
 
     _(api_clients.map { |api_client| api_client.instance_variable_get(:@closed) }).must_equal [false]
     client.close
@@ -446,16 +445,15 @@ describe 'Client' do
     transport = Petstore::Client::TransportOptions.builder.connection(RecordingCloseConnection.new).build
     authenticator = Petstore::Client::Auth::BearerAuthenticator.new('/api/v3', 'test-token')
     client = Petstore::Client::Petstore.new(authenticator, transport)
-    clients = [
-      client.adoptions.instance_variable_get(:@api_client),
-      client.documents.instance_variable_get(:@api_client),
-      client.health.instance_variable_get(:@api_client),
-      client.notices.instance_variable_get(:@api_client),
-      client.pet.instance_variable_get(:@api_client),
-      client.problems.instance_variable_get(:@api_client),
-      client.store.instance_variable_get(:@api_client),
-      client.tasks.instance_variable_get(:@api_client),
-    ]
+    clients = [] # : Array[untyped]
+    clients << client.adoptions.instance_variable_get(:@api_client)
+    clients << client.documents.instance_variable_get(:@api_client)
+    clients << client.health.instance_variable_get(:@api_client)
+    clients << client.notices.instance_variable_get(:@api_client)
+    clients << client.pet.instance_variable_get(:@api_client)
+    clients << client.problems.instance_variable_get(:@api_client)
+    clients << client.store.instance_variable_get(:@api_client)
+    clients << client.tasks.instance_variable_get(:@api_client)
 
     _(clients.map(&:object_id).uniq.length).must_equal 1
   end
