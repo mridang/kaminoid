@@ -2283,18 +2283,6 @@ class _RecordingHook implements CallHook {
   }
 }
 
-class _TransportRecordingBearer extends BearerAuthenticator
-    implements HttpAwareAuthenticator {
-  _TransportRecordingBearer({required super.host, required super.token});
-
-  ApiClient? injected;
-
-  @override
-  void setApiClient(ApiClient client) {
-    injected = client;
-  }
-}
-
 class _CountingHook implements CallHook {
   int starts = 0;
   int finishes = 0;

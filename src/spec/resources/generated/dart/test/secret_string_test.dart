@@ -9,6 +9,7 @@
 
 import 'package:test/test.dart';
 import 'package:petstore_client/petstore_client.dart';
+import 'package:petstore_client/src/object_serializer.dart' show serialize;
 
 void main() {
   group('secrets at any depth and in printed authenticators', () {

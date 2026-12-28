@@ -18,25 +18,9 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:test/test.dart';
 import 'package:petstore_client/petstore_client.dart';
-import 'package:petstore_client/src/api/base_api.dart';
-import 'package:petstore_client/src/abstract_api_client.dart';
 
 import 'fake_clock.dart';
 import 'testcontainers_helper.dart';
-
-/* A transport-free client that holds a proxy credential, so the headers the
- * SDK builds can be read from a stub instead of a real proxy tunnel. */
-/// A [BaseApi] that retries without sleeping, so retry counts run fast.
-class _NoWaitRetryApi extends BaseApi {
-  _NoWaitRetryApi(ApiClient client, String baseUrl)
-    : super(
-        apiClient: client,
-        config: ConfigurationBuilder().baseUrl(baseUrl).build(),
-      );
-
-  @override
-  Future<void> sleepBeforeRetry(Duration delay) async {}
-}
 
 class _ProxyCredentialClient extends AbstractApiClient {
   _ProxyCredentialClient(http.Client inner)
@@ -136,33 +120,6 @@ class _DefaultHeaderClient extends http.BaseClient {
     request.headers['X-Client'] = 'yes';
     return _inner.send(request);
   }
-}
-
-/* Hands every request to a real client and records it with the zone value
- * #callerMarker of the caller, so a test can see what reaches the transport. */
-class _AbortRecordingClient extends http.BaseClient {
-  _AbortRecordingClient(this._inner);
-
-  final http.Client _inner;
-  final List<http.BaseRequest> requests = [];
-  final List<Object?> markers = [];
-  final Completer<void> _sent = Completer<void>();
-
-  /// Completes when the first request reached this client.
-  Future<void> get sent => _sent.future;
-
-  @override
-  Future<http.StreamedResponse> send(http.BaseRequest request) {
-    requests.add(request);
-    markers.add(Zone.current[#callerMarker]);
-    if (!_sent.isCompleted) {
-      _sent.complete();
-    }
-    return _inner.send(request);
-  }
-
-  @override
-  void close() => _inner.close();
 }
 
 /* An HTTP client whose requests stay pending until the test cancels them all,
@@ -5978,7 +5935,7 @@ void main() {
             final response = await client.sendRequest('GET', url, {}, null);
             expect(response.statusCode, equals(200));
           }
-          final info = await server.connectionsInfo();
+          final info = server.connectionsInfo();
           expect(info.total, equals(1));
         } finally {
           await server.close(force: true);
@@ -7718,9 +7675,9 @@ void main() {
       'a malformed ca certificate block is rejected when the client is built',
       tags: ['merged088'],
       () {
-        final dir = Directory.systemTemp.createTempSync('ca-bad-base64');
+        final dir = io.Directory.systemTemp.createTempSync('ca-bad-base64');
         final path = '${dir.path}/ca.pem';
-        File(path).writeAsStringSync(
+        io.File(path).writeAsStringSync(
           '-----BEGIN CERTIFICATE-----\n!!!!\n-----END CERTIFICATE-----\n',
         );
         try {
@@ -7852,12 +7809,13 @@ void main() {
       'no generated doc comment carries an html entity',
       tags: ['merged247'],
       () {
-        final libDir = Directory('${Directory.current.path}/lib');
+        final libDir = Directory('${io.Directory.current.path}/lib');
         final entity = RegExp(
           r'&(#\d+|#x[0-9a-f]+|[a-z]+);',
           caseSensitive: false,
         );
-        for (final file in libDir.listSync(recursive: true).whereType<File>()) {
+        for (final file
+            in libDir.listSync(recursive: true).whereType<io.File>()) {
           if (!file.path.endsWith('.dart')) continue;
           expect(
             entity.hasMatch(file.readAsStringSync()),
@@ -7872,8 +7830,8 @@ void main() {
       'a parameter description from the spec reaches the generated doc comment verbatim',
       tags: ['merged252'],
       () {
-        final api = File(
-          '${Directory.current.path}/lib/src/api/pet_api.dart',
+        final api = io.File(
+          '${io.Directory.current.path}/lib/src/api/pet_api.dart',
         ).readAsLinesSync();
         final doc = api.where((line) => line.trimLeft().startsWith('///'));
         expect(

@@ -85,15 +85,6 @@ class _LocalStagingPetInfoServer extends GetStagingPetInfoServer {
   String getUrl() => _url;
 }
 
-class _LocalExternalPetInfoServer extends GetExternalPetInfoServer {
-  _LocalExternalPetInfoServer(this._url);
-
-  final String _url;
-
-  @override
-  String getUrl() => _url;
-}
-
 PetApi _newPetApiForIntegration({Map<String, Authenticator>? schemes}) {
   final config = ConfigurationBuilder()
       .baseUrl(chasmUrl)

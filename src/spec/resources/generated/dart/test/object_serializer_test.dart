@@ -14,6 +14,8 @@ import 'dart:typed_data';
 import 'package:test/test.dart';
 import 'package:petstore_client/petstore_client.dart';
 import 'package:petstore_client/src/object_serializer.dart';
+import 'package:petstore_client/src/value_serializer.dart'
+    show serializeValue, stringifyDate;
 
 void main() {
   group('model fields keyed by wire names', () {

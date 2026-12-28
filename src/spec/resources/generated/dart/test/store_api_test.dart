@@ -1312,7 +1312,7 @@ void main() {
       },
     );
 
-    for (final (keyword, body, message) in _constraintRows) {
+    for (final (_, body, message) in _constraintRows) {
       test(
         'a body that breaks one validation keyword is refused before it is sent',
         tags: ['models707'],

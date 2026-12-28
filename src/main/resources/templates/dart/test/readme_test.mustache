@@ -9,7 +9,7 @@ String _readme() => {{builtin.File}}('README.md').readAsStringSync();
 void main() {
   group('the generated readme package section', () {
     test('the readme lists the license in the package section', tags: ['merged309'], () {
-      final readme = {{builtin.File}}('${Directory.current.path}/README.md').readAsStringSync();
+      final readme = {{builtin.File}}('${io.Directory.current.path}/README.md').readAsStringSync();
       expect(readme, contains('- **License:** '));
     });
   });
@@ -27,7 +27,7 @@ void main() {
     });
   });
   group('the generated readme sections', () {
-    String readmeText() => {{builtin.File}}('${Directory.current.path}/README.md').readAsStringSync();
+    String readmeText() => {{builtin.File}}('${io.Directory.current.path}/README.md').readAsStringSync();
 
     test('the cancellation section names the cancellation token of every operation options', tags: ['merged279'], () {
       final readme = readmeText();
@@ -39,7 +39,7 @@ void main() {
     });
 
     test('the license name and URL in the package manifest come from one license choice', tags: ['merged289'], () {
-      final manifest = io.File('${Directory.current.path}/pubspec.yaml').readAsStringSync();
+      final manifest = io.File('${io.Directory.current.path}/pubspec.yaml').readAsStringSync();
       final licence = RegExp(r'^# SPDX-License-Identifier: (\S+)$', multiLine: true).firstMatch(manifest);
       expect(licence, isNotNull, reason: 'the manifest names its license by SPDX identifier');
       expect(readmeText(), contains('(https://spdx.org/licenses/${licence!.group(1)}.html)'));

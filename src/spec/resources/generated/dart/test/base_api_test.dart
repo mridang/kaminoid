@@ -763,6 +763,74 @@ class _DeleteAcceptHook implements CallHook {
   }
 }
 
+const stepUp =
+    'Bearer error="insufficient_user_authentication", acr_values="urn:mfa", max_age="300"';
+const moreScope =
+    'Bearer error="insufficient_scope", scope="items:read items:write"';
+int runs = 0;
+
+/* Accepts one token and refuses every other one with a challenge. */
+_ChallengeAnswer _accepting(
+  _ChallengeRequest received,
+  String token,
+  int status, [
+  List<String> challenges = const [],
+]) => received.authorization == 'Bearer $token'
+    ? const _ChallengeAnswer(200, '{"ok":true}')
+    : _ChallengeAnswer(status, '{}', challenges);
+
+BearerAuthenticator answering(String host, String? newToken) =>
+    BearerAuthenticator(host: host, token: 'old')
+      ..setChallengeCallback((challenge, call, authServer) {
+        runs++;
+        return newToken == null
+            ? null
+            : BearerAuthenticator(host: host, token: newToken);
+      });
+
+DefaultApiClient transport({
+  Clock? clock,
+  Map<String, String> defaultHeaders = const {},
+}) {
+  final client = DefaultApiClient(
+    transportOptions: TransportOptionsBuilder()
+        .defaultHeaders(defaultHeaders)
+        .build(),
+    clock: clock ?? const SystemClock(),
+  );
+  addTearDown(client.close);
+  return client;
+}
+
+BaseApi _apiOn(
+  _ChallengingServer server,
+  Authenticator authenticator, {
+  CallHook? hook,
+  Clock? clock,
+  Map<String, String> defaultHeaders = const {},
+}) => _HookedApi(
+  transport(clock: clock),
+  hook,
+  authenticator: authenticator,
+  baseUrl: server.url,
+  defaultHeaders: defaultHeaders,
+);
+
+Future<ApiHttpResponse> get(
+  BaseApi api, {
+  int? timeout,
+  Authenticator? auth,
+  CancellationToken? cancellationToken,
+}) => api.invokeApi(
+  method: 'GET',
+  path: '/items/7',
+  operationId: 'getItem',
+  urlTemplate: '/items/{id}',
+  timeout: timeout,
+  auth: auth,
+  cancellationToken: cancellationToken,
+);
+
 void main() {
   group('retry after, response header names and call info', () {
     test(
@@ -10384,75 +10452,7 @@ void main() {
   });
 
   group('challenge callback', () {
-    const stepUp =
-        'Bearer error="insufficient_user_authentication", acr_values="urn:mfa", max_age="300"';
-    const moreScope =
-        'Bearer error="insufficient_scope", scope="items:read items:write"';
-    late int runs;
-
     setUp(() => runs = 0);
-
-    /* Accepts one token and refuses every other one with a challenge. */
-    _ChallengeAnswer accepting(
-      _ChallengeRequest received,
-      String token,
-      int status, [
-      List<String> challenges = const [],
-    ]) => received.authorization == 'Bearer $token'
-        ? const _ChallengeAnswer(200, '{"ok":true}')
-        : _ChallengeAnswer(status, '{}', challenges);
-
-    BearerAuthenticator answering(String host, String? newToken) =>
-        BearerAuthenticator(host: host, token: 'old')
-          ..setChallengeCallback((challenge, call, authServer) {
-            runs++;
-            return newToken == null
-                ? null
-                : BearerAuthenticator(host: host, token: newToken);
-          });
-
-    DefaultApiClient transport({
-      Clock? clock,
-      Map<String, String> defaultHeaders = const {},
-    }) {
-      final client = DefaultApiClient(
-        transportOptions: TransportOptionsBuilder()
-            .defaultHeaders(defaultHeaders)
-            .build(),
-        clock: clock ?? const SystemClock(),
-      );
-      addTearDown(client.close);
-      return client;
-    }
-
-    BaseApi apiOn(
-      _ChallengingServer server,
-      Authenticator authenticator, {
-      CallHook? hook,
-      Clock? clock,
-      Map<String, String> defaultHeaders = const {},
-    }) => _HookedApi(
-      transport(clock: clock),
-      hook,
-      authenticator: authenticator,
-      baseUrl: server.url,
-      defaultHeaders: defaultHeaders,
-    );
-
-    Future<ApiHttpResponse> get(
-      BaseApi api, {
-      int? timeout,
-      Authenticator? auth,
-      CancellationToken? cancellationToken,
-    }) => api.invokeApi(
-      method: 'GET',
-      path: '/items/7',
-      operationId: 'getItem',
-      urlTemplate: '/items/{id}',
-      timeout: timeout,
-      auth: auth,
-      cancellationToken: cancellationToken,
-    );
 
     test(
       'a challenge header is read the same way by every SDK and a malformed one never fails',
@@ -10553,7 +10553,7 @@ void main() {
       () async {
         final server = await _ChallengingServer.start(
           (received) =>
-              accepting(received, 'new', 401, ['Basic realm="items"', stepUp]),
+              _accepting(received, 'new', 401, ['Basic realm="items"', stepUp]),
         );
         final asked = <Object?>[];
         final authenticator =
@@ -10571,7 +10571,7 @@ void main() {
                 ]);
                 return BearerAuthenticator(host: server.url, token: 'new');
               });
-        final api = apiOn(server, authenticator);
+        final api = _apiOn(server, authenticator);
 
         expect((await get(api)).statusCode, equals(200));
         expect((await get(api)).statusCode, equals(200));
@@ -10601,10 +10601,10 @@ void main() {
       tags: ['challenge003'],
       () async {
         final server = await _ChallengingServer.start(
-          (received) => accepting(received, 'new', 401, [stepUp]),
+          (received) => _accepting(received, 'new', 401, [stepUp]),
         );
         await expectLater(
-          get(apiOn(server, answering(server.url, null))),
+          get(_apiOn(server, answering(server.url, null))),
           throwsA(
             isA<UnauthorizedException>().having(
               (e) => e.responseHeaders?.values('www-authenticate'),
@@ -10623,7 +10623,7 @@ void main() {
       tags: ['merged031'],
       () async {
         final server = await _ChallengingServer.start(
-          (received) => accepting(received, 'new', 401, [stepUp]),
+          (received) => _accepting(received, 'new', 401, [stepUp]),
         );
         late BaseApi api;
         final authenticator =
@@ -10636,7 +10636,7 @@ void main() {
                 );
                 return BearerAuthenticator(host: server.url, token: 'new');
               });
-        api = apiOn(server, authenticator);
+        api = _apiOn(server, authenticator);
 
         expect((await get(api)).statusCode, equals(200));
         expect(runs, equals(1));
@@ -10652,11 +10652,11 @@ void main() {
       tags: ['challenge004'],
       () async {
         final server = await _ChallengingServer.start(
-          (received) => accepting(received, 'new', 403, [moreScope]),
+          (received) => _accepting(received, 'new', 403, [moreScope]),
         );
         await expectLater(
           get(
-            apiOn(server, BearerAuthenticator(host: server.url, token: 'old')),
+            _apiOn(server, BearerAuthenticator(host: server.url, token: 'old')),
           ),
           throwsA(
             isA<ForbiddenException>().having(
@@ -10675,10 +10675,10 @@ void main() {
       tags: ['challenge005'],
       () async {
         final server = await _ChallengingServer.start(
-          (received) => accepting(received, 'other', 401, [stepUp]),
+          (received) => _accepting(received, 'other', 401, [stepUp]),
         );
         await expectLater(
-          get(apiOn(server, answering(server.url, 'new'))),
+          get(_apiOn(server, answering(server.url, 'new'))),
           throwsA(isA<UnauthorizedException>()),
         );
         expect(runs, equals(1));
@@ -10691,10 +10691,10 @@ void main() {
       tags: ['challenge006'],
       () async {
         final server = await _ChallengingServer.start(
-          (received) => accepting(received, 'new', 401, [stepUp]),
+          (received) => _accepting(received, 'new', 401, [stepUp]),
         );
         await expectLater(
-          apiOn(server, answering(server.url, 'new')).invokeApi(
+          _apiOn(server, answering(server.url, 'new')).invokeApi(
             method: 'POST',
             path: '/items',
             body: BodySource.once(Stream.value([1, 2, 3])),
@@ -10716,7 +10716,7 @@ void main() {
         final allRefused = Completer<void>();
         var refused = 0;
         final server = await _ChallengingServer.start((received) {
-          final answer = accepting(received, 'new', 401, [stepUp]);
+          final answer = _accepting(received, 'new', 401, [stepUp]);
           if (answer.status == 401 && ++refused == calls) {
             allRefused.complete();
           }
@@ -10729,7 +10729,7 @@ void main() {
             runs++;
             return BearerAuthenticator(host: server.url, token: 'new');
           });
-        final api = apiOn(server, authenticator);
+        final api = _apiOn(server, authenticator);
 
         final results = await Future.wait([
           for (var i = 0; i < calls; i++) get(api),
@@ -10742,7 +10742,7 @@ void main() {
         /* A cancelled call leaves the run to the others, and a cancelled run is no outcome. */
         runs = 0;
         final slow = await _ChallengingServer.start(
-          (received) => accepting(received, 'new', 401, [stepUp]),
+          (received) => _accepting(received, 'new', 401, [stepUp]),
         );
         final asked = Completer<void>();
         final goOn = Completer<void>();
@@ -10756,7 +10756,7 @@ void main() {
             }
             return BearerAuthenticator(host: slow.url, token: 'new');
           });
-        final slowApi = apiOn(slow, waiting);
+        final slowApi = _apiOn(slow, waiting);
         final cancellation = CancellationToken();
         final first = expectLater(
           get(slowApi, cancellationToken: cancellation),
@@ -10801,20 +10801,20 @@ void main() {
       tags: ['challenge008'],
       () async {
         final server = await _ChallengingServer.start(
-          (received) => accepting(received, 'new', 403, [moreScope]),
+          (received) => _accepting(received, 'new', 403, [moreScope]),
         );
         expect(
-          (await get(apiOn(server, answering(server.url, 'new')))).statusCode,
+          (await get(_apiOn(server, answering(server.url, 'new')))).statusCode,
           equals(200),
         );
         expect(runs, equals(1));
 
         for (final status in [401, 403]) {
           final silent = await _ChallengingServer.start(
-            (received) => accepting(received, 'new', status),
+            (received) => _accepting(received, 'new', status),
           );
           await expectLater(
-            get(apiOn(silent, answering(silent.url, 'new'))),
+            get(_apiOn(silent, answering(silent.url, 'new'))),
             throwsA(isA<ClientException>()),
           );
           expect(silent.requests, hasLength(1));
@@ -10831,7 +10831,7 @@ void main() {
         final server = await _ChallengingServer.start(
           (received) => received.path == '/token'
               ? _ChallengeAnswer(200, '{"access_token":"t${++issued}"}')
-              : accepting(received, 't2', 401, [
+              : _accepting(received, 't2', 401, [
                   'Bearer error="invalid_token"',
                 ]),
         );
@@ -10852,7 +10852,7 @@ void main() {
         });
 
         expect(
-          (await get(apiOn(server, authenticator), auth: scoped)).statusCode,
+          (await get(_apiOn(server, authenticator), auth: scoped)).statusCode,
           equals(200),
         );
         expect(asked, equals([('invalid_token', 1)]));
@@ -10865,9 +10865,9 @@ void main() {
       tags: ['challenge010'],
       () async {
         final server = await _ChallengingServer.start(
-          (received) => accepting(received, 'new', 401, [stepUp]),
+          (received) => _accepting(received, 'new', 401, [stepUp]),
         );
-        final result = await apiOn(
+        final result = await _apiOn(
           server,
           answering(server.url, 'new'),
         ).invokeApiForStream(method: 'GET', path: '/items/7');
@@ -10885,7 +10885,7 @@ void main() {
       tags: ['challenge011'],
       () async {
         final server = await _ChallengingServer.start(
-          (received) => accepting(received, 'new', 401, [stepUp]),
+          (received) => _accepting(received, 'new', 401, [stepUp]),
         );
         final failure = StateError('the user said no');
         final authenticator = BearerAuthenticator(
@@ -10893,7 +10893,7 @@ void main() {
           token: 'old',
         )..setChallengeCallback((challenge, call, authServer) => throw failure);
         await expectLater(
-          get(apiOn(server, authenticator)),
+          get(_apiOn(server, authenticator)),
           throwsA(same(failure)),
         );
         expect(server.requests, hasLength(1));
@@ -10921,7 +10921,7 @@ void main() {
       tags: ['challenge012'],
       () async {
         final server = await _ChallengingServer.start(
-          (received) => accepting(received, 'new', 401, [stepUp]),
+          (received) => _accepting(received, 'new', 401, [stepUp]),
         );
         final authenticator =
             BearerAuthenticator(host: server.url, token: 'old')
@@ -10929,7 +10929,7 @@ void main() {
                 await call.clock.sleep(const Duration(minutes: 10));
                 return BearerAuthenticator(host: server.url, token: 'new');
               });
-        final api = apiOn(server, authenticator, clock: FakeClock());
+        final api = _apiOn(server, authenticator, clock: FakeClock());
         expect((await get(api, timeout: 30000)).statusCode, equals(200));
         expect(server.requests, hasLength(2));
       },
@@ -10941,7 +10941,7 @@ void main() {
       () async {
         var accepted = 'new';
         final server = await _ChallengingServer.start(
-          (received) => accepting(received, accepted, 401, [stepUp]),
+          (received) => _accepting(received, accepted, 401, [stepUp]),
         );
         final authenticator =
             BearerAuthenticator(host: server.url, token: 'old')
@@ -10950,7 +10950,7 @@ void main() {
                     ? BearerAuthenticator(host: server.url, token: 'new')
                     : null,
               );
-        final api = apiOn(server, authenticator);
+        final api = _apiOn(server, authenticator);
         await get(api);
         accepted = 'old';
         await expectLater(get(api), throwsA(isA<UnauthorizedException>()));
@@ -10967,7 +10967,7 @@ void main() {
       tags: ['challenge014'],
       () async {
         final server = await _ChallengingServer.start(
-          (received) => accepting(received, 'new', 401, [stepUp]),
+          (received) => _accepting(received, 'new', 401, [stepUp]),
         );
         final api = BaseApi(
           apiClient: transport(),
@@ -11059,7 +11059,7 @@ void main() {
           ('Bearer error="invalid_token"', 401, null),
         ]) {
           final server = await _ChallengingServer.start(
-            (received) => accepting(received, 'stronger', status, [challenge]),
+            (received) => _accepting(received, 'stronger', status, [challenge]),
           );
           final signIns = <String>[];
           final client = createStepUpClient(server.url, 'weak', (
@@ -11102,7 +11102,7 @@ void main() {
             );
           }
           if (received.path != '/token') {
-            return accepting(received, 'approved', 401, [stepUp]);
+            return _accepting(received, 'approved', 401, [stepUp]);
           }
           final answer = pollAnswers.removeAt(0);
           return answer.startsWith('token:')
@@ -11217,13 +11217,13 @@ void main() {
       tags: ['challenge020'],
       () async {
         final server = await _ChallengingServer.start(
-          (received) => accepting(received, 'new', 401, [stepUp]),
+          (received) => _accepting(received, 'new', 401, [stepUp]),
         );
         final hook = _RecordingHook(
           edit: (headers) => headers['Authorization'] = 'Bearer hooked',
         );
         await expectLater(
-          get(apiOn(server, answering(server.url, 'new'), hook: hook)),
+          get(_apiOn(server, answering(server.url, 'new'), hook: hook)),
           throwsA(isA<UnauthorizedException>()),
         );
         expect(runs, equals(1));
@@ -11241,7 +11241,7 @@ void main() {
         final server = await _ChallengingServer.start(
           (received) => received.path == '/token'
               ? const _ChallengeAnswer(400, '{"error":"invalid_client"}')
-              : accepting(received, 'new', 401, [stepUp]),
+              : _accepting(received, 'new', 401, [stepUp]),
         );
         final authenticator =
             BearerAuthenticator(host: server.url, token: 'old')
@@ -11256,7 +11256,7 @@ void main() {
                     ),
               );
         await expectLater(
-          get(apiOn(server, authenticator)),
+          get(_apiOn(server, authenticator)),
           throwsA(isA<UnauthorizedException>()),
         );
         expect(server.sent('/items/7'), equals(['Bearer old']));
@@ -11271,7 +11271,7 @@ void main() {
         final server = await _ChallengingServer.start((received) {
           final sent = received.authorization ?? '';
           if (!sent.startsWith('Digest')) {
-            return accepting(received, 'new', 401, [
+            return _accepting(received, 'new', 401, [
               'Digest realm="items", nonce="n", qop="auth"',
             ]);
           }
@@ -11289,7 +11289,7 @@ void main() {
                   ? null
                   : BearerAuthenticator(host: server.url, token: 'new'),
             );
-        final api = apiOn(server, authenticator);
+        final api = _apiOn(server, authenticator);
         await get(api);
         await get(api);
         expect(
@@ -11309,7 +11309,7 @@ void main() {
           final sent = received.authorization ?? '';
           return sent.startsWith('Digest')
               ? const _ChallengeAnswer(200, '{}')
-              : accepting(received, 'new', 401, [
+              : _accepting(received, 'new', 401, [
                   'Digest realm="items", nonce="n", qop="auth"',
                 ]);
         });
@@ -11322,7 +11322,7 @@ void main() {
                   password: 'secret',
                 ),
               );
-        final api = apiOn(server, authenticator);
+        final api = _apiOn(server, authenticator);
         await get(api);
         await get(api);
         final sent = server.sent('/items/7');
@@ -11344,7 +11344,7 @@ void main() {
         final server = await _ChallengingServer.start(
           (received) => received.path == '/token'
               ? const _ChallengeAnswer(200, '{"access_token":"issued"}')
-              : accepting(received, 'restored', 401, [stepUp]),
+              : _accepting(received, 'restored', 401, [stepUp]),
         );
         final authenticator = OAuth2ClientCredentialsAuthenticator(
           server.url,
@@ -11361,7 +11361,7 @@ void main() {
           );
           return authenticator;
         });
-        final api = apiOn(server, authenticator);
+        final api = _apiOn(server, authenticator);
         for (var call = 0; call < 2; call++) {
           await get(api, auth: authenticator.withScopes(scopes));
         }
@@ -11393,7 +11393,7 @@ void main() {
                   location: ApiKeyLocation.header,
                 ),
               );
-        final api = apiOn(
+        final api = _apiOn(
           server,
           authenticator,
           defaultHeaders: {'x-api-key': 'public'},
@@ -11427,7 +11427,7 @@ void main() {
           ..setChallengeCallback(
             (challenge, call, authServer) => inQuery('new'),
           );
-        final api = apiOn(server, authenticator);
+        final api = _apiOn(server, authenticator);
         await get(api);
         await get(api);
         expect(
@@ -11442,7 +11442,7 @@ void main() {
       tags: ['challenge026'],
       () async {
         final server = await _ChallengingServer.start(
-          (received) => accepting(received, 'new', 401, [stepUp]),
+          (received) => _accepting(received, 'new', 401, [stepUp]),
         );
         final authenticator = BearerAuthenticator(
           host: server.url,
@@ -11452,7 +11452,7 @@ void main() {
           authenticator.setChallengeCallback(null);
           return BearerAuthenticator(host: server.url, token: 'new');
         });
-        final api = apiOn(server, authenticator);
+        final api = _apiOn(server, authenticator);
         await expectLater(get(api), throwsA(isA<UnauthorizedException>()));
         expect(server.sent('/items/7'), equals(['Bearer old']));
 
@@ -11604,7 +11604,7 @@ void main() {
         final allRefused = Completer<void>();
         var refused = 0;
         final server = await _ChallengingServer.start((received) {
-          final answer = accepting(received, 'new', 401, [stepUp]);
+          final answer = _accepting(received, 'new', 401, [stepUp]);
           if (answer.status == 401 && ++refused == calls) {
             allRefused.complete();
           }
@@ -11617,7 +11617,7 @@ void main() {
                 await gate.future;
                 return BearerAuthenticator(host: server.url, token: 'new');
               });
-        final api = apiOn(server, authenticator);
+        final api = _apiOn(server, authenticator);
         final cancellation = CancellationToken();
 
         final cancelled = get(api, cancellationToken: cancellation);
@@ -11639,7 +11639,7 @@ void main() {
       () async {
         var runs = 0;
         final server = await _ChallengingServer.start(
-          (received) => accepting(received, 'new', 401, [stepUp]),
+          (received) => _accepting(received, 'new', 401, [stepUp]),
         );
         final authenticator =
             BearerAuthenticator(host: server.url, token: 'old')
@@ -11647,7 +11647,7 @@ void main() {
                 runs++;
                 throw TimeoutException('the callback timed out');
               });
-        final api = apiOn(server, authenticator);
+        final api = _apiOn(server, authenticator);
 
         final results = await Future.wait([
           for (var i = 0; i < 2; i++)
@@ -11667,7 +11667,7 @@ void main() {
       () async {
         var runs = 0;
         final server = await _ChallengingServer.start(
-          (received) => accepting(received, 'new', 401, [stepUp]),
+          (received) => _accepting(received, 'new', 401, [stepUp]),
         );
         final authenticator =
             BearerAuthenticator(host: server.url, token: 'old')
@@ -11678,7 +11678,7 @@ void main() {
                 }
                 return null;
               });
-        final api = apiOn(server, authenticator);
+        final api = _apiOn(server, authenticator);
 
         final results = await Future.wait([
           for (var i = 0; i < 2; i++)

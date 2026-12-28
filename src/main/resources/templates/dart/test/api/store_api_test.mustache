@@ -960,7 +960,7 @@ void main() {
       expect(jsonDecode(utf8.decode(client.bodies.single! as List<int>)), equals({'label': 'a', 'count': 0, 'weight': 1.0, 'confirmed': true}));
     });
 
-    for (final (keyword, body, message) in _constraintRows) {
+    for (final (_, body, message) in _constraintRows) {
       test('a body that breaks one validation keyword is refused before it is sent', tags: ['models707'], () async {
         final client = _RecordingApiClient();
 

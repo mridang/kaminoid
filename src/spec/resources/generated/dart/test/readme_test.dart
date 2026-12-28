@@ -20,7 +20,7 @@ void main() {
       tags: ['merged309'],
       () {
         final readme = io.File(
-          '${Directory.current.path}/README.md',
+          '${io.Directory.current.path}/README.md',
         ).readAsStringSync();
         expect(readme, contains('- **License:** '));
       },
@@ -45,7 +45,7 @@ void main() {
   });
   group('the generated readme sections', () {
     String readmeText() =>
-        io.File('${Directory.current.path}/README.md').readAsStringSync();
+        io.File('${io.Directory.current.path}/README.md').readAsStringSync();
 
     test(
       'the cancellation section names the cancellation token of every operation options',
@@ -67,7 +67,7 @@ void main() {
       tags: ['merged289'],
       () {
         final manifest = io.File(
-          '${Directory.current.path}/pubspec.yaml',
+          '${io.Directory.current.path}/pubspec.yaml',
         ).readAsStringSync();
         final licence = RegExp(
           r'^# SPDX-License-Identifier: (\S+)$',
