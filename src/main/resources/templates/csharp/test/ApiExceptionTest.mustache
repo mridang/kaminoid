@@ -1129,7 +1129,7 @@ public class ApiExceptionTest
         var flag = ApiException.FromResponse(500, ResponseHeaders.Empty, "true");
         var nothing = ApiException.FromResponse(500, ResponseHeaders.Empty, "null");
 
-        Assert.Equal(true, flag.ErrorBody);
+        Assert.True(Assert.IsType<System.Text.Json.JsonElement>(flag.ErrorBody).GetBoolean());
         Assert.Null(nothing.ErrorBody);
     }
 

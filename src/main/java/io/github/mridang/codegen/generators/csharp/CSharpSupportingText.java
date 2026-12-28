@@ -341,7 +341,7 @@ final class CSharpSupportingText {
         out.put("csLicenseXml", licenseXml());
         out.put("csAuthors", when("authors"));
         out.put("csManifestAuthors", authors());
-        out.put("csHomepages", when("homepageUrl"));
+        out.put("csHomepages", homepages());
         out.put("csRepositories", when("repositoryUrl"));
         out.put("csGitHubRepositories", when("repositoryIsGitHub"));
     }
@@ -355,6 +355,19 @@ final class CSharpSupportingText {
         final Object named = OptionalBlock.isSet(given) ? given : lookup.apply("infoContactName");
         return OptionalBlock.isSet(named)
                 ? List.of(Map.of("authorsXml", DocText.Escape.XML.apply(String.valueOf(named))))
+                : List.of();
+    }
+
+    /**
+     * The homepage of the project file and the README as one row, or none. The homepageUrl option names it;
+     * with no option the contact URL of the specification does, as in java, kotlin and php.
+     */
+    private List<Map<String, Object>> homepages() {
+        final Object given = lookup.apply("homepageUrl");
+        final Object url = OptionalBlock.isSet(given) ? given : lookup.apply("infoContactUrl");
+        return OptionalBlock.isSet(url)
+                ? List.of(Map.of(
+                        "homepageUrl", url, "homepageXml", DocText.Escape.XML.apply(String.valueOf(url))))
                 : List.of();
     }
 

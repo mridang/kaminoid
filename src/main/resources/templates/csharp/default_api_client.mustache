@@ -1114,6 +1114,11 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
                         return refused!;
                     }
                 }
+                /* A deadline that passed while the headers were obtained refuses the retry. */
+                if (timeoutSource?.IsCancellationRequested == true)
+                {
+                    throw new Errors.NetworkTimeoutException("Request timed out");
+                }
             }
             finally
             {

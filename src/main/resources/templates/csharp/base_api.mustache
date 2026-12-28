@@ -2381,13 +2381,28 @@ public abstract class BaseApi
     /// </summary>
     private static string FormUrlEncode(string value)
     {
+        RequireWellFormed(value);
         return {{builtin.Uri}}.EscapeDataString(value).Replace("%20", "+", StringComparison.Ordinal);
+    }
+
+    /* A lone surrogate has no UTF-8 form: it is refused, not replaced. */
+    private static void RequireWellFormed(string value)
+    {
+        try
+        {
+            _ = new System.Text.UTF8Encoding(false, true).GetByteCount(value);
+        }
+        catch (System.Text.EncoderFallbackException e)
+        {
+            throw new SerializationException("A form field holds a lone surrogate character, which has no UTF-8 form", e);
+        }
     }
 
     /* Encodes a form field value: the allowReserved query encoder when the
      * field's Encoding Object sets allowReserved, form encoding otherwise. */
     private static string FormValueEncode(string value, bool allowReserved)
     {
+        RequireWellFormed(value);
         return allowReserved
             ? ValueSerializer.EncodeQueryAllowingReserved(value)
             : FormUrlEncode(value);

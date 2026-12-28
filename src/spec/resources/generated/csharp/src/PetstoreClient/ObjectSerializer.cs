@@ -374,6 +374,8 @@ internal partial class ObjectSerializer
                 System.Globalization.CultureInfo.InvariantCulture
             ),
             Enum e => StringifyEnum(e),
+            double d when !double.IsFinite(d) => throw NotFinite(d),
+            float fl when !float.IsFinite(fl) => throw NotFinite(fl),
             double d => FormatRealNumber(
                 d,
                 ((IFormattable)d).ToString(null, System.Globalization.CultureInfo.InvariantCulture)
@@ -385,6 +387,13 @@ internal partial class ObjectSerializer
             IFormattable f => f.ToString(null, System.Globalization.CultureInfo.InvariantCulture),
             _ => value.ToString() ?? "",
         };
+    }
+
+    private static SerializationException NotFinite(IFormattable value)
+    {
+        return new SerializationException(
+            $"'{value.ToString(null, System.Globalization.CultureInfo.InvariantCulture)}' is not representable as a finite JSON number"
+        );
     }
 
     /// <summary>

@@ -96,6 +96,8 @@ The twelve generators register these options once and read them the same way (D1
 | `skipFormatter` | `false` | leave the files as the templates write them and start no formatter container |
 | `generationThreads` | the number of processors | number of threads for the work that is independent per file |
 
+With neither `homepageUrl` nor `repositoryUrl`, `PackageProjectUrl` and the Homepage line of the README are the contact URL of the document, when it declares one.
+
 The model namespace is always `Models` and the API namespace is always `Api`; they are not options.
 
 ## Idioms
@@ -265,6 +267,7 @@ The generated test suite round-trips every model in the specification (D220). Ea
 - A header repeated by the server keeps every line as its own value and is never joined: `GetValues(name)` returns every value and `TryGetValues(name, out values)` reports presence; take the first with `GetValues(name).FirstOrDefault()`.
 - The SDK writes no logs; wrap the transport with a `DelegatingHandler` to log.
 - An API group whose name is a Visual Basic keyword (a tag such as `me`, `error` or `module`) is reached through a property with the `Api` suffix, `client.MeApi`, because the .NET analyzer rule CA1716 rejects such a name on the `IClient` interface.
+- A `NaN` or infinite number in a parameter, and a lone surrogate character in a form-urlencoded body, are refused with `SerializationException` before anything is sent.
 - No `LICENSE` file is generated.
 - An optional and nullable property has no third state: an absent value and an explicit `null` are the same, by decision D112. The `threeStateOptional` option adds one for PATCH bodies (D460).
 - Operations are asynchronous only, as `Task`-returning `...Async` methods, by decision D111. There is no blocking variant of an operation, because each SDK follows the style of its own language. Call it from your language's async machinery.

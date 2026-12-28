@@ -741,8 +741,10 @@ public class MetadataTest
         var skills = global::System.IO.File.ReadAllText(
             Path.Combine(ProjectRoot().FullName, "SKILLS.md")
         );
+        var start = skills.IndexOf("public static class ErrorHandling", StringComparison.Ordinal);
         var block = skills.Substring(
-            skills.IndexOf("public static class ErrorHandling", StringComparison.Ordinal)
+            start,
+            skills.IndexOf("```", start, StringComparison.Ordinal) - start
         );
 
         Assert.DoesNotMatch(@"\$""[^""\n]*\{(?!e\.)", block);
@@ -821,14 +823,22 @@ public class MetadataTest
     [Trait("bhv", "merged251")]
     public void AnOperationWithoutARequestBodyDoesNotMentionAContentTypeSelectorInItsDocs()
     {
-        var api = global::System.IO.File.ReadAllText(
+        var lines = global::System.IO.File.ReadAllLines(
             Path.Combine(ProjectRoot().FullName, "src", "PetstoreClient", "Api", "PetApi.cs")
         );
 
-        var call = api.IndexOf("DeletePetAsync(", StringComparison.Ordinal);
-        Assert.True(call > 0);
-        var docStart = api.LastIndexOf('}', call) + 1;
-        var docs = api.Substring(docStart, call - docStart);
+        var declaration = Array.FindIndex(
+            lines,
+            line => line.Contains(" DeletePetAsync(", StringComparison.Ordinal)
+        );
+        Assert.True(declaration > 0);
+        var start = Array.FindLastIndex(
+            lines,
+            declaration,
+            line => line.Contains("/// <summary>", StringComparison.Ordinal)
+        );
+        Assert.True(start > 0);
+        var docs = string.Join("\n", lines[start..declaration]);
 
         Assert.Contains("/// Deletes a pet", docs, StringComparison.Ordinal);
         Assert.DoesNotContain("content type", docs, StringComparison.OrdinalIgnoreCase);
@@ -1293,8 +1303,7 @@ public class MetadataTest
         foreach (var file in Directory.EnumerateFiles(src, "*.cs", SearchOption.AllDirectories))
         {
             var text = global::System.IO.File.ReadAllText(file);
-            Assert.DoesNotContain("&lt;", text, StringComparison.Ordinal);
-            Assert.DoesNotContain("&amp;", text, StringComparison.Ordinal);
+            Assert.DoesNotMatch("&(lt|amp);", text);
         }
     }
 
@@ -1535,7 +1544,13 @@ public class MetadataTest
         var readme = ReadmeText();
 
         Assert.Contains("### Automatic retries", readme, StringComparison.Ordinal);
-        Assert.DoesNotContain("never retried", readme, StringComparison.Ordinal);
+        Assert.Contains("MaxRetries(", readme, StringComparison.Ordinal);
+        Assert.DoesNotContain("never retries", readme, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(
+            "requests are never retried",
+            readme,
+            StringComparison.OrdinalIgnoreCase
+        );
     }
 
     [Fact(DisplayName = "the readme lists the unsupported features by heading")]
@@ -1554,7 +1569,11 @@ public class MetadataTest
     {
         var readme = ReadmeText();
 
-        Assert.DoesNotMatch(@"(?i)other SDKs|Stainless|Speakeasy|openapi-generator", readme);
+        /* x-speakeasy-pagination is the name of an input extension, not a claim about another SDK. */
+        Assert.DoesNotMatch(
+            @"(?i)other SDKs?\b|Stainless|(?<!x-)Speakeasy|openapi-generator",
+            readme
+        );
     }
 
     [Fact(DisplayName = "the readme names the authors")]
@@ -1708,17 +1727,18 @@ public class MetadataTest
     [Trait("bhv", "merged298")]
     public void TheProjectLinkIsDeclaredInThePackageMetadataAndTheReadme()
     {
-        var projectFolder = Path.Combine(ProjectRoot().FullName, "src", "PetstoreClient");
-        var manifest = global::System.IO.File.ReadAllText(
-            Path.Combine(projectFolder, "PetstoreClient.csproj")
-        );
-        var readme = global::System.IO.File.ReadAllText(
-            Path.Combine(projectFolder, "../../README.md")
-        );
+        var readme = ReadmeText();
+        var link = Regex.Match(readme, @"(?m)^- \*\*Contact URL:\*\* (\S+)$");
+        Assert.True(link.Success, "the README must name the contact URL");
 
-        var link = Regex.Match(manifest, "<PackageProjectUrl>([^<]+)</PackageProjectUrl>");
-        Assert.True(link.Success);
-        Assert.Contains(link.Groups[1].Value, readme, StringComparison.Ordinal);
+        var manifest = global::System.IO.File.ReadAllText(
+            Path.Combine(ProjectRoot().FullName, "src", "PetstoreClient", "PetstoreClient.csproj")
+        );
+        Assert.Contains(
+            "<PackageProjectUrl>" + link.Groups[1].Value + "</PackageProjectUrl>",
+            manifest,
+            StringComparison.Ordinal
+        );
     }
 
     [Fact(DisplayName = "the skills guide names the authenticator seam of the language")]

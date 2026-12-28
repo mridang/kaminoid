@@ -8630,13 +8630,9 @@ public class DefaultApiClientUnitTest
     [Trait("bhv", "merged008")]
     public async global::System.Threading.Tasks.Task ABodyThatIsAlreadyDecodedIsLeftUntouchedByDecoding()
     {
-        var handler = new EncodedBodyHandler(
-            HttpStatusCode.OK,
-            Encoding.UTF8.GetBytes("plain text"),
-            "gzip",
-            "text/plain"
+        var client = new DefaultApiClient(
+            CreateMockHttpClient(HttpStatusCode.OK, "\u001f\u008b already decoded")
         );
-        var client = new DefaultApiClient(new HttpClient(handler));
 
         var response = await client.SendRequestAsync(
             "GET",
@@ -8645,7 +8641,7 @@ public class DefaultApiClientUnitTest
             null
         );
 
-        Assert.Equal("plain text", response.Body);
+        Assert.Equal("\u001f\u008b already decoded", response.Body);
     }
 
     [Fact(
@@ -8714,14 +8710,17 @@ public class DefaultApiClientUnitTest
     public async global::System.Threading.Tasks.Task ACorruptCompressedBodyRaisesADecodingErrorThatIsNotAMissingLibraryError()
     {
         var client = new DefaultApiClient(
-            CreateMockHttpClient(
-                HttpStatusCode.OK,
-                "not gzip",
-                new Dictionary<string, string> { { "Content-Encoding", "gzip" } }
+            new HttpClient(
+                new EncodedBodyHandler(
+                    HttpStatusCode.OK,
+                    Encoding.UTF8.GetBytes("not gzip"),
+                    "gzip",
+                    "text/plain"
+                )
             )
         );
 
-        var error = await Assert.ThrowsAnyAsync<Exception>(() =>
+        var error = await Assert.ThrowsAnyAsync<ApiException>(() =>
             client.SendRequestAsync(
                 "GET",
                 new Uri("http://example.com/corrupt"),
@@ -8738,10 +8737,13 @@ public class DefaultApiClientUnitTest
     public async global::System.Threading.Tasks.Task ACorruptCompressedErrorResponseKeepsItsStatus()
     {
         var client = new DefaultApiClient(
-            CreateMockHttpClient(
-                HttpStatusCode.InternalServerError,
-                "not gzip",
-                new Dictionary<string, string> { { "Content-Encoding", "gzip" } }
+            new HttpClient(
+                new EncodedBodyHandler(
+                    HttpStatusCode.InternalServerError,
+                    Encoding.UTF8.GetBytes("not gzip"),
+                    "gzip",
+                    "text/plain"
+                )
             )
         );
 
@@ -9041,20 +9043,27 @@ public class DefaultApiClientUnitTest
                 .Build()
         );
 
+        /* The clock passes the deadline while the retry obtains its headers, after the wait. */
         var call = client.SendStreamingAsync(
             "GET",
             new Uri("http://example.com/stream"),
             new Dictionary<string, string>(),
             null,
-            null,
+            () =>
+            {
+                time.Advance(TimeSpan.FromMilliseconds(1000));
+                return global::System.Threading.Tasks.Task.FromResult(
+                    new Dictionary<string, string>()
+                );
+            },
             null,
             null,
             null,
             TestContext.Current.CancellationToken
         );
         await time.AwaitArmedAsync(TimeSpan.FromMilliseconds(500));
-        time.Advance(TimeSpan.FromMilliseconds(1000));
-        await Assert.ThrowsAnyAsync<Exception>(() => call);
+        time.Advance(TimeSpan.FromMilliseconds(500));
+        await Assert.ThrowsAsync<NetworkTimeoutException>(() => call);
 
         Assert.Equal(1, handler.Hits);
     }

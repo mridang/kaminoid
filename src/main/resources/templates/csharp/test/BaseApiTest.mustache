@@ -4840,15 +4840,23 @@ public class BaseApiTest
 
     public async {{builtin.Task}} AFormUrlencodedBodyRejectsALoneSurrogateCharacter()
     {
-        var client = new CapturingApiClient();
-        var testApi = new TestableApi(client, "http://localhost");
+        foreach (var body in new[]
+        {
+            new Dictionary<string, object> { { "name", "a\uD800b" } },
+            new Dictionary<string, object> { { "k\uDC00", "v" } },
+            new Dictionary<string, object> { { "names", new List<string> { "ok", "a\uD800" } } },
+        })
+        {
+            var client = new CapturingApiClient();
+            var testApi = new TestableApi(client, "http://localhost");
 
-        await Assert.ThrowsAnyAsync<Exception>(() => testApi.CallAsync<object>(
-            "POST", "/test/echo",
-            new Dictionary<string, object?>(),
-            new Dictionary<string, string>(),
-            new Dictionary<string, object> { { "name", "\uD800" } },
-            ["application/json"], "application/x-www-form-urlencoded"));
+            await Assert.ThrowsAsync<SerializationException>(() => testApi.CallAsync<object>(
+                "POST", "/test/echo",
+                new Dictionary<string, object?>(),
+                new Dictionary<string, string>(),
+                body,
+                ["application/json"], "application/x-www-form-urlencoded"));
+        }
     }
 
     [Fact(DisplayName = "a json body is sent with its content type header set")]
@@ -4874,15 +4882,13 @@ public class BaseApiTest
 
     public async {{builtin.Task}} AnAnchoredPatternRefusesAValueWithALineFeedInIt()
     {
-        var client = new CapturingApiClient();
-        var testApi = new TestableApi(client, "http://localhost");
+        var client = new ScriptedApiClient(204);
 
-        await Assert.ThrowsAnyAsync<Exception>(() => testApi.CallAsync<object>(
-            "POST", "/test/echo",
-            new Dictionary<string, object?>(),
-            new Dictionary<string, string>(),
-            new Dictionary<string, object> { { "name", "abc\n" } },
-            ["application/json"], "application/json"));
+        ArgumentException refused = await Assert.ThrowsAsync<ArgumentException>(
+            () => ConstraintApi(client, true).SubmitAllowanceAsync(ValidAllowance with { Label = "abc\n" }));
+
+        Assert.Equal("Invalid request body: label must match the pattern ^[a-z]+$", refused.Message);
+        Assert.Empty(client.Sent);
     }
 
     [Fact(DisplayName = "an authenticator query parameter replaces the operation parameter of its name")]
@@ -4967,8 +4973,8 @@ public class BaseApiTest
             headerParams: new Dictionary<string, string> { ["x-trace"] = "default" },
             extraHeaders: new Dictionary<string, string> { ["X-TRACE"] = "call" });
 
-        Assert.Equal("call", client.CapturedHeaders["x-trace"]);
-        Assert.Single(client.CapturedHeaders.Keys, key => string.Equals(key, "x-trace", StringComparison.OrdinalIgnoreCase));
+        var sent = Assert.Single(client.CapturedHeaders, header => string.Equals(header.Key, "x-trace", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal("call", sent.Value);
     }
 
     [Fact(DisplayName = "query parameters keep their declared order before those of the authenticator")]
@@ -5013,12 +5019,24 @@ public class BaseApiTest
     public async {{builtin.Task}} AFailedRunOfTheChallengeCallbackIsSharedByTheCallsThatWaitForIt()
     {
         int runs = 0;
-        using var api = new ChallengingApi(request => Accepting(request, "new", 401, StepUpChallenge));
+        int refused = 0;
+        var bothRefused = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var api = new ChallengingApi(request =>
+        {
+            if (Interlocked.Increment(ref refused) == 2)
+            {
+                bothRefused.SetResult();
+            }
+            return Accepting(request, "new", 401, StepUpChallenge);
+        });
         var authenticator = new BearerAuthenticator(ChallengingApi.Host, "old");
-        authenticator.SetChallengeCallback((challenge, call, authServer, cancellationToken) =>
+        authenticator.SetChallengeCallback(async (challenge, call, authServer, cancellationToken) =>
         {
             Interlocked.Increment(ref runs);
-            return {{builtin.Task}}.FromException<IAuthenticator?>(new InvalidOperationException("the challenge run failed"));
+            await bothRefused.Task.WaitAsync(TimeSpan.FromSeconds(30), cancellationToken);
+            /* The second refused call reaches the running callback before it fails. */
+            await {{builtin.Task}}.Delay(500, cancellationToken);
+            throw new InvalidOperationException("the challenge run failed");
         });
 
         var shared = Hooked(Over(api), null, ChallengingApi.Host);

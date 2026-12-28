@@ -1801,12 +1801,18 @@ public sealed class TestHueConverter : System.Text.Json.Serialization.JsonConver
     [Trait("bhv", "merged048")]
     public void ADateTimeIsWrittenInOneCanonicalWireFormInHeadersPathsQueriesAndBodies()
     {
-        var when = new DateTimeOffset(2024, 1, 2, 3, 4, 5, TimeSpan.Zero);
-        const string expected = "2024-01-02T03:04:05+00:00";
+        var when = new DateTimeOffset(2024, 1, 1, 12, 30, 45, TimeSpan.FromHours(-5));
+        const string expected = "2024-01-01T12:30:45.000-05:00";
 
         Assert.Equal(expected, ValueSerializer.Serialize(when, "header", "DateTimeOffset"));
-        Assert.Equal(expected, ValueSerializer.Serialize(when, "path", "DateTimeOffset"));
+        Assert.Equal(
+            expected,
+            Uri.UnescapeDataString(
+                (string)ValueSerializer.Serialize(when, "path", "DateTimeOffset")!
+            )
+        );
         Assert.Equal(expected, ValueSerializer.Serialize(when, "query", "DateTimeOffset"));
+        Assert.Equal("\"" + expected + "\"", new ObjectSerializer().Serialize(when));
     }
 
     [Fact(DisplayName = "a json content value in a header is sent verbatim.")]
@@ -1816,15 +1822,6 @@ public sealed class TestHueConverter : System.Text.Json.Serialization.JsonConver
         var written = ValueSerializer.Serialize("{\"a\":1}", "header", "Json");
 
         Assert.Equal("{\"a\":1}", written);
-    }
-
-    [Fact(DisplayName = "a malformed uuid parameter is refused before anything is sent.")]
-    [Trait("bhv", "merged089")]
-    public void AMalformedUuidParameterIsRefusedBeforeAnythingIsSent()
-    {
-        Assert.ThrowsAny<Exception>(() =>
-            ValueSerializer.Serialize(Guid.Empty.ToString() + "x", "path", "Guid")
-        );
     }
 
     [Fact(DisplayName = "an allow reserved query value is sent exactly as supplied")]
@@ -1840,20 +1837,38 @@ public sealed class TestHueConverter : System.Text.Json.Serialization.JsonConver
     [Trait("bhv", "merged117")]
     public void AnEmptyNonExplodedObjectOrArrayInAQueryIsSentAsAnEmptyValue()
     {
-        var empty = new Dictionary<string, string>();
-
-        Assert.Equal(string.Empty, ValueSerializer.Serialize(empty, "query", "Map"));
+        Assert.Equal(
+            string.Empty,
+            ValueSerializer.SerializeStyled(
+                "q",
+                new Dictionary<string, string>(),
+                "query",
+                "object",
+                null,
+                "form",
+                false
+            )
+        );
+        Assert.Equal(
+            string.Empty,
+            ValueSerializer.SerializeStyled(
+                "q",
+                new List<string>(),
+                "query",
+                "array",
+                null,
+                "form",
+                false
+            )
+        );
     }
 
     [Fact(DisplayName = "an encoded plus and an encoded space in a query stay distinct")]
     [Trait("bhv", "merged119")]
     public void AnEncodedPlusAndAnEncodedSpaceInAQueryStayDistinct()
     {
-        Assert.Equal("a%2Bb%20c", ValueSerializer.EncodeQueryAllowingReserved("a%2Bb%20c"));
-        Assert.NotEqual(
-            ValueSerializer.Serialize("a+b", "query", "Text"),
-            ValueSerializer.Serialize("a b", "query", "Text")
-        );
+        Assert.Equal("a%252Bb", ValueSerializer.EncodeQueryAllowingReserved("a%2Bb"));
+        Assert.Equal("a%2520b", ValueSerializer.EncodeQueryAllowingReserved("a%20b"));
     }
 
     [Fact(

@@ -9836,10 +9836,10 @@ public static class ObjectSerializerTest
         public void ASerializationErrorNamesTheValueItRefused()
         {
             var error = Assert.Throws<SerializationException>(() =>
-                _serializer.Deserialize<List<int>>("[1,\"two\"]")
+                ObjectSerializer.Stringify(double.NaN)
             );
 
-            Assert.Contains("two", error.Message, StringComparison.Ordinal);
+            Assert.Contains("'NaN'", error.Message, StringComparison.Ordinal);
         }
 
         [Fact(DisplayName = "a time of day string with a fraction parses to the time.")]

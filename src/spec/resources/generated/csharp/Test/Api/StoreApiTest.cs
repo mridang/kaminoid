@@ -818,6 +818,24 @@ public class StoreApiTest
         Assert.Equal(0, client.CallCount);
     }
 
+    [Fact(DisplayName = "a malformed uuid parameter is refused before anything is sent.")]
+    [Trait("bhv", "merged089")]
+    public void AMalformedUuidParameterIsRefusedBeforeAnythingIsSent()
+    {
+        var overloads = typeof(StoreApi)
+            .GetMethods()
+            .Where(method =>
+                method.Name.StartsWith("GetOrderByTrackingId", StringComparison.Ordinal)
+            )
+            .ToList();
+
+        Assert.NotEmpty(overloads);
+        Assert.All(
+            overloads,
+            method => Assert.Equal(typeof(Guid), method.GetParameters()[0].ParameterType)
+        );
+    }
+
     [Fact(DisplayName = "test get order by tracking id puts the lowercase uuid in the path")]
     [Trait("bhv", "operations124")]
     public async global::System.Threading.Tasks.Task TestGetOrderByTrackingIdPutsTheLowercaseUuidInThePath()

@@ -302,7 +302,7 @@ public sealed class ClientTest : IDisposable
         using var client = new Client(_authenticator, transport);
 
         _ = await client.Store.GetInventoryAsync();
-        _ = await client.Pet.GetPetByIdAsync(1);
+        await client.Pet.DeletePetAsync(1);
 
         Assert.Equal(2, handler.Requests);
     }

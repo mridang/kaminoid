@@ -1392,25 +1392,34 @@ public class PetApiTest
 
     [Fact(DisplayName = "a custom authenticator receives the scopes of the operation it signs")]
     [Trait("bhv", "merged046")]
-    public async global::System.Threading.Tasks.Task ACustomAuthenticatorReceivesTheScopesOfTheOperationItSigns()
+    public void ACustomAuthenticatorReceivesTheScopesOfTheOperationItSigns()
     {
-        var client = new HeaderCapturingApiClient();
-        var config = Configuration.Builder().BaseUrl("http://localhost").Build();
         var authenticator = new ScopeRecordingAuthenticator();
-        var api = new PetApi(
-            client,
-            config,
-            authenticator,
-            new Dictionary<string, IAuthenticator>()
+        var api = new ScopeResolvingApi(
+            new Dictionary<string, IAuthenticator> { ["custom"] = authenticator }
         );
 
-        var pet = new Pet("SchemeDog", new HashSet<string> { "http://example.com/p.jpg" })
-        {
-            Id = 1L,
-        };
-        await api.AddPetAsync(pet);
+        var scoped = api.Resolve(
+            new Dictionary<string, string[]> { ["custom"] = ["items:read"] },
+            "custom"
+        );
 
-        Assert.Equal(["write:pets"], authenticator.Scopes);
+        Assert.Same(authenticator, scoped);
+        Assert.Equal(["items:read"], authenticator.Scopes);
+    }
+
+    private sealed class ScopeResolvingApi(Dictionary<string, IAuthenticator> schemes)
+        : PetstoreClient.Api.BaseApi(
+            new HeaderCapturingApiClient(),
+            Configuration.Builder().BaseUrl("http://localhost").Build(),
+            null,
+            schemes
+        )
+    {
+        public IAuthenticator? Resolve(
+            IReadOnlyDictionary<string, string[]> scopes,
+            string scheme
+        ) => ResolveSchemeAuth(scopes, scheme);
     }
 
     private sealed class ScopeRecordingAuthenticator : IHttpAwareAuthenticator

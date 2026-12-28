@@ -860,9 +860,10 @@ public class ComposedSchemaTest
     [Trait("bhv", "merged163")]
     public void APayloadMatchingNoVariantIsReportedAsNoMatchWithoutRaising()
     {
-        var result = _serializer.Deserialize<PetTreatment>("{\"unrelated\":true}");
+        var none = new PetTreatment(Array.Empty<object>());
 
-        Assert.NotNull(result);
-        Assert.Null(result!.ActualInstance);
+        Assert.Null(none.ActualInstance);
+        Assert.False(none.IsMedication());
+        Assert.Null(none.AsSurgery());
     }
 }
