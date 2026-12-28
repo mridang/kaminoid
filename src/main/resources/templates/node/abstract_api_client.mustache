@@ -1220,6 +1220,11 @@ export abstract class AbstractApiClient implements ApiClient {
         maxResponseBytes == null
           ? new Uint8Array(await response.arrayBuffer())
           : await AbstractApiClient.readLimited(response, method, maxResponseBytes, tooLarge);
+      /* The fetch of Node frees a kept-alive socket one turn after the body ends.
+       * A call that starts before then opens a second connection, so wait that turn. */
+      if (typeof setImmediate === 'function') {
+        await new Promise<void>((resolve) => setImmediate(resolve));
+      }
       /* Gap AL: a server may advertise `Content-Encoding: gzip` (etc.) but
        * send a body that is not a valid stream for that codec (a truncated
        * or non-gzip payload). The fetch layer decodes Content-Encoding

@@ -863,6 +863,7 @@ npm audit --omit=dev   # or: make audit
 - Name: `petstore-client`
 - Version: `2.4.1`
 - License: Apache-2.0
+- Homepage: https://example.com/support
 
 ## Platform notes
 

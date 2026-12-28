@@ -55,7 +55,6 @@ import {
   PetStatusEnum,
   PetTreatment,
   PhotoMetadata,
-  SetPetAvatarThumbnailRequest,
   Swatch,
 } from "../../src/models/index.js";
 import { ApiException } from "../../src/errors/api-exception.js";

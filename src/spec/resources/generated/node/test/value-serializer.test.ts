@@ -9,7 +9,6 @@
 
 import {
   AllowReservedValue,
-  ExplodedObject,
   ValueSerializer,
 } from "../src/value-serializer.js";
 import { SerializationException } from "../src/errors/serialization-exception.js";

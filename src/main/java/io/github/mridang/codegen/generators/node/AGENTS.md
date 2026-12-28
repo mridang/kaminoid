@@ -657,6 +657,11 @@ Rule: `SseStream.open` takes `singleUseBody` after `hasBody`; when it is true `m
 Where: `sse_stream.mustache`, `base_api.mustache`.
 Test: `test/event-stream.test.mustache` (`bhv sse 016`).
 
+### A buffered call yields one turn before it returns
+
+The fetch of Node frees a kept-alive socket one turn after the body ends, so a call that starts at once opens a second connection. `sendRequest` waits for `setImmediate` after it reads the body; a runtime without `setImmediate` skips the wait.
+Test: `test/default-api-client-unit.test.mustache` (merged258).
+
 ## Pagination (#163, D123, D124)
 
 ### The detector is shared, the Node templates only render it

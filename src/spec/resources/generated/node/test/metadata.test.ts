@@ -752,17 +752,16 @@ describe("Metadata shared manifest and decoding checks", () => {
     const pkg = JSON.parse(
       fs.readFileSync(path.resolve(__dirname, "..", "package.json"), "utf-8"),
     ) as {
-      repository?: string | { url?: string };
+      homepage?: string;
     };
-    const link =
-      typeof pkg.repository === "string" ? pkg.repository : pkg.repository?.url;
+    const link = pkg.homepage;
     expect(typeof link).toBe("string");
     expect(link!.length).toBeGreaterThan(0);
     const readme = fs.readFileSync(
       path.resolve(__dirname, "..", "README.md"),
       "utf-8",
     );
-    expect(readme).toContain(link!);
+    expect(readme).toContain(`- Homepage: ${link}`);
   });
 
   // bhv: merged312

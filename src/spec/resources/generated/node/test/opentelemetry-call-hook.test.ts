@@ -504,10 +504,13 @@ describe("OpenTelemetryCallHook", () => {
     });
     const headers: Record<string, string> = {};
 
+    // The API keeps the first registered global, so the one of beforeAll is removed first.
+    propagation.disable();
     propagation.setGlobalPropagator(marker);
     try {
       run(hook, ok, headers);
     } finally {
+      propagation.disable();
       propagation.setGlobalPropagator(new W3CTraceContextPropagator());
     }
 

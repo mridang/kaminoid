@@ -98,6 +98,9 @@ final class NodeDocumentBlocks {
                 "issueTrackerUrl")) {
             data.put(key + "Lines", line(data.get(key)));
         }
+        if (!on(data.get("homepageUrl"))) {
+            data.put("homepageUrlLines", line(data.get("infoContactUrl")));
+        }
     }
 
     /** Puts the lists of the authentication sections. */

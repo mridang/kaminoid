@@ -87,6 +87,8 @@ The twelve generators register these options once and read them the same way (D1
 | `skipFormatter` | `false` | leave the files as the templates write them and start no formatter container |
 | `generationThreads` | the number of processors | number of threads for the work that is independent per file |
 
+Without `homepageUrl` and `repositoryUrl`, the `homepage` of `package.json` and the README take the contact URL of the document, when it has one.
+
 ## Idiom notes
 
 - **Sharing a client (D201).** One `Client` (and the `DefaultApiClient` under it) is meant to be shared: build it once and run as many calls at once as you like (`Promise.all`), and each call gets the response to its own request. Per-call state lives in the call and the undici agent pools the connections.

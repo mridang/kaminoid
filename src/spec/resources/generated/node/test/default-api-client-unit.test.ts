@@ -35,7 +35,6 @@ import {
   SerializationException,
   StreamException,
 } from "../src/errors/index.js";
-import { ClientException } from "../src/errors/client-exception.js";
 import { Decimal } from "../src/brand.js";
 import { SecretString } from "../src/secret-string.js";
 import { EncodedPart } from "../src/value-serializer.js";

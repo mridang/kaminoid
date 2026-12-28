@@ -6,8 +6,6 @@ import * as fs from 'node:fs';
 import * as http from 'node:http';
 import * as path from 'node:path';
 import * as util from 'node:util';
-import { ApiKeyAuthenticator } from '../src/auth/api-key-authenticator{{importFileExtension}}';
-import { ApiKeyLocation } from '../src/auth/api-key-location{{importFileExtension}}';
 import { BasicAuthenticator } from '../src/auth/basic-authenticator{{importFileExtension}}';
 import { BearerAuthenticator } from '../src/auth/bearer-authenticator{{importFileExtension}}';
 import { AdminBasicAuthenticator } from '../src/auth/admin-basic-authenticator{{importFileExtension}}';
@@ -25,7 +23,6 @@ import { SsoAuthAuthenticator } from '../src/auth/oauth/sso-auth-authenticator{{
 import { UserAuthAuthorizationCodeAuthenticator } from '../src/auth/oauth/user-auth-authorization-code-authenticator{{importFileExtension}}';
 import type { ApiClient } from '../src/api-client{{importFileExtension}}';
 import type { CallHook } from '../src/call-hook{{importFileExtension}}';
-import { DefaultApiClient } from '../src/default-api-client{{importFileExtension}}';
 import type { ApiHttpResponse } from '../src/api-http-response{{importFileExtension}}';
 import * as entryPoint from '../src/index{{importFileExtension}}';
 {{#apiInfo.apis}}
@@ -397,29 +394,6 @@ describe('{{clientClassName}}', () => {
   describe('closing (F1078)', () => {
     const host = 'https://api.example.com';
     const closable = new BearerAuthenticator(host, 'test-token');
-    function gatedFetch(): { transport: TransportOptions; started: Promise<void>; release: () => void; calls: () => number } {
-      let release!: () => void;
-      let started!: () => void;
-      const gate = new Promise<void>((resolve) => {
-        release = resolve;
-      });
-      const startedPromise = new Promise<void>((resolve) => {
-        started = resolve;
-      });
-      let calls = 0;
-      const stub = (async (): Promise<Response> => {
-        calls++;
-        started();
-        await gate;
-        return new Response('{"id":1,"name":"x","photoUrls":[]}', {
-          status: 200,
-          headers: { 'content-type': 'application/json' },
-        });
-      }) as typeof fetch;
-      return { transport: TransportOptions.builder().fetch(stub).build(), started: startedPromise, release, calls: () => calls };
-    }
-
-
     // bhv: lifecycle036
     test('closing a client a second time raises no error and releases nothing further', async () => {
       const client = new {{clientClassName}}(closable);
@@ -1565,7 +1539,7 @@ describe('skills and models shared statements', () => {
   // bhv: merged332
   test('the skills models sample builds or copies a valid model', () => {
     const skills = readOf('SKILLS.md');
-    expect(skills).toMatch(/function copyOf\(model: \w+\): \w+ \{\n  return model\.with\(\{\}\);\n\}/);
+    expect(skills).toMatch(/function copyOf\(model: \w+\): \w+ \{\n {2}return model\.with\(\{\}\);\n\}/);
   });
 
   // bhv: merged281

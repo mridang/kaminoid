@@ -13,8 +13,6 @@ import * as fs from "node:fs";
 import * as http from "node:http";
 import * as path from "node:path";
 import * as util from "node:util";
-import { ApiKeyAuthenticator } from "../src/auth/api-key-authenticator.js";
-import { ApiKeyLocation } from "../src/auth/api-key-location.js";
 import { BasicAuthenticator } from "../src/auth/basic-authenticator.js";
 import { BearerAuthenticator } from "../src/auth/bearer-authenticator.js";
 import { AdminBasicAuthenticator } from "../src/auth/admin-basic-authenticator.js";
@@ -32,7 +30,6 @@ import { SsoAuthAuthenticator } from "../src/auth/oauth/sso-auth-authenticator.j
 import { UserAuthAuthorizationCodeAuthenticator } from "../src/auth/oauth/user-auth-authorization-code-authenticator.js";
 import type { ApiClient } from "../src/api-client.js";
 import type { CallHook } from "../src/call-hook.js";
-import { DefaultApiClient } from "../src/default-api-client.js";
 import type { ApiHttpResponse } from "../src/api-http-response.js";
 import * as entryPoint from "../src/index.js";
 import {
@@ -562,38 +559,6 @@ describe("Client", () => {
   describe("closing (F1078)", () => {
     const host = "https://api.example.com";
     const closable = new BearerAuthenticator(host, "test-token");
-    function gatedFetch(): {
-      transport: TransportOptions;
-      started: Promise<void>;
-      release: () => void;
-      calls: () => number;
-    } {
-      let release!: () => void;
-      let started!: () => void;
-      const gate = new Promise<void>((resolve) => {
-        release = resolve;
-      });
-      const startedPromise = new Promise<void>((resolve) => {
-        started = resolve;
-      });
-      let calls = 0;
-      const stub = (async (): Promise<Response> => {
-        calls++;
-        started();
-        await gate;
-        return new Response('{"id":1,"name":"x","photoUrls":[]}', {
-          status: 200,
-          headers: { "content-type": "application/json" },
-        });
-      }) as typeof fetch;
-      return {
-        transport: TransportOptions.builder().fetch(stub).build(),
-        started: startedPromise,
-        release,
-        calls: () => calls,
-      };
-    }
-
     // bhv: lifecycle036
     test("closing a client a second time raises no error and releases nothing further", async () => {
       const client = new Client(closable);
@@ -3218,7 +3183,7 @@ describe("skills and models shared statements", () => {
   test("the skills models sample builds or copies a valid model", () => {
     const skills = readOf("SKILLS.md");
     expect(skills).toMatch(
-      /function copyOf\(model: \w+\): \w+ \{\n  return model\.with\(\{\}\);\n\}/,
+      /function copyOf\(model: \w+\): \w+ \{\n {2}return model\.with\(\{\}\);\n\}/,
     );
   });
 

@@ -11,7 +11,6 @@ import { ResponseHeaders } from "../src/response-headers.js";
 import * as util from "node:util";
 import { OAuth2ClientCredentialsAuthenticator } from "../src/auth/oauth/oauth2-client-credentials-authenticator.js";
 import { ClientAuthMethod } from "../src/auth/oauth/client-auth-method.js";
-import { OAuth2ServerException } from "../src/errors/oauth2-server-exception.js";
 import type { ApiClient } from "../src/api-client.js";
 import { BaseApi } from "../src/api/base-api.js";
 import type { Authenticator } from "../src/auth/authenticator.js";

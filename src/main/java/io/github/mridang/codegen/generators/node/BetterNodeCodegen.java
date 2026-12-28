@@ -317,6 +317,7 @@ public class BetterNodeCodegen extends AbstractBetterCodegen implements BarrelFi
         merged.putAll(data);
         final Set<String> given = new HashSet<>(merged.keySet());
         merged.put("contactPersonJson", jsonStringBody(contactPerson(merged)));
+        merged.put("contactUrlJson", jsonStringBody(Objects.toString(merged.get("infoContactUrl"), "").strip()));
         new NodeSupportBlocks(docText(), NodeModelDescriptor.DESCRIPTOR::stringLiteral).apply(merged);
         new NodeDocumentBlocks(docText()).apply(merged);
         merged.forEach((key, value) -> {
