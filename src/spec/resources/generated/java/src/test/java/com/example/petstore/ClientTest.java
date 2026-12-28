@@ -362,7 +362,7 @@ class ClientTest {
   @Test
   @Tag("merged032")
   @DisplayName("a client built without a call hook has none on any API group")
-  void aClientBuiltWithoutACallHookHasNoneOnAnyAPIGroup() throws ReflectiveOperationException {
+  void clientBuiltWithoutACallHookHasNoneOnAnyAPIGroup() throws ReflectiveOperationException {
     java.lang.reflect.Field held =
         com.example.petstore.api.BaseApi.class.getDeclaredField("config");
     held.setAccessible(true);
@@ -1683,7 +1683,7 @@ class ClientTest {
   @Test
   @Tag("merged035")
   @DisplayName("a client that has not been closed still sends its requests")
-  void aClientThatHasNotBeenClosedStillSendsItsRequests() throws Exception {
+  void clientThatHasNotBeenClosedStillSendsItsRequests() throws Exception {
     try (RequestServer server = new RequestServer()) {
       server.client().request("get", "/open", null, java.util.Map.of(), null, null);
 

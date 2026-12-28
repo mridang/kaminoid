@@ -2652,7 +2652,7 @@ class PetApiTest {
   @Test
   @Tag("merged056")
   @DisplayName("a deprecated field keeps its description and gains a deprecation note")
-  void aDeprecatedFieldKeepsItsDescriptionAndGainsADeprecationNote() throws Exception {
+  void deprecatedFieldKeepsItsDescriptionAndGainsADeprecationNote() throws Exception {
     assertThat(
             com.example.petstore.models.Pet.class
                 .getField("status")
@@ -2674,7 +2674,7 @@ class PetApiTest {
   @Test
   @Tag("merged057")
   @DisplayName("a deprecated operation is marked on its interface type as it is on the class")
-  void aDeprecatedOperationIsMarkedOnItsInterfaceTypeAsItIsOnTheClass() {
+  void deprecatedOperationIsMarkedOnItsInterfaceTypeAsItIsOnTheClass() {
     var variants =
         java.util.Arrays.stream(PetApiInterface.class.getMethods())
             .filter(m -> m.getName().startsWith("findPetsByStatus"))

@@ -861,7 +861,7 @@ class TransportOptionsTest {
   @Test
   @Tag("merged168")
   @DisplayName("a proxy user name that stands alone is masked in the printable transport options")
-  void aProxyUserNameThatStandsAloneIsMaskedInThePrintableTransportOptions() {
+  void proxyUserNameThatStandsAloneIsMaskedInThePrintableTransportOptions() {
     TransportOptions options =
         TransportOptions.builder().proxy("http://alice@proxy.example.com:3128").build();
     String printed = options.toString();

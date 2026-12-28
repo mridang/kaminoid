@@ -386,7 +386,7 @@ class CallHookTest {
     @Test
     @Tag("merged020")
     @DisplayName("a call that names no spec operation falls back to the operation name and request path")
-    void aCallThatNamesNoSpecOperationFallsBackToTheOperationNameAndRequestPath() throws ApiException {
+    void callThatNamesNoSpecOperationFallsBackToTheOperationNameAndRequestPath() throws ApiException {
         List<CallInfo> seen = new ArrayList<>();
         CallHook hook = (info, headers) -> {
             seen.add(info);

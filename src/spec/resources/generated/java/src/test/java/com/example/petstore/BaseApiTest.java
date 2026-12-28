@@ -810,7 +810,7 @@ public class BaseApiTest {
     @Test
     @Tag("merged015")
     @DisplayName("a call cancelled during the token renewal after a 401 ends with the cancellation")
-    void aCallCancelledDuringTheTokenRenewalAfterA401EndsWithTheCancellation() {
+    void callCancelledDuringTheTokenRenewalAfterA401EndsWithTheCancellation() {
       var client = new ScriptedApiClient(401, 200);
       var auth =
           new RotatingTokenAuthenticator(true) {
@@ -850,7 +850,7 @@ public class BaseApiTest {
     @Test
     @Tag("merged192")
     @DisplayName("a single use request body refuses a second send with an invalid state error")
-    void aSingleUseRequestBodyRefusesASecondSendWithAnInvalidStateError()
+    void singleUseRequestBodyRefusesASecondSendWithAnInvalidStateError()
         throws java.io.IOException {
       var body = BodySource.once(new java.io.ByteArrayInputStream(new byte[] {1}));
       body.open().close();
@@ -1401,7 +1401,7 @@ public class BaseApiTest {
     @Test
     @Tag("merged016")
     @DisplayName("a call cancelled while it waits for the challenge callback stops alone")
-    void aCallCancelledWhileItWaitsForTheChallengeCallbackStopsAlone() throws Exception {
+    void callCancelledWhileItWaitsForTheChallengeCallbackStopsAlone() throws Exception {
       var callbackEntered = new java.util.concurrent.CountDownLatch(1);
       var neverAnswered = new java.util.concurrent.CountDownLatch(1);
       try (var server =
@@ -1438,7 +1438,7 @@ public class BaseApiTest {
     @Tag("merged027")
     @DisplayName(
         "a cancelled run of the challenge callback is no outcome for the calls that wait for it")
-    void aCancelledRunOfTheChallengeCallbackIsNoOutcomeForTheCallsThatWaitForIt() throws Exception {
+    void cancelledRunOfTheChallengeCallbackIsNoOutcomeForTheCallsThatWaitForIt() throws Exception {
       var attempts = new java.util.concurrent.atomic.AtomicInteger();
       try (var server =
           new ChallengingServer(received -> accepting(received, "new", 401, STEP_UP))) {
@@ -1463,7 +1463,7 @@ public class BaseApiTest {
     @Test
     @Tag("merged031")
     @DisplayName("a callback that uses the client it answers for gets the error of the API")
-    void aCallbackThatUsesTheClientItAnswersForGetsTheErrorOfTheApi() throws Exception {
+    void callbackThatUsesTheClientItAnswersForGetsTheErrorOfTheApi() throws Exception {
       try (var server =
           new ChallengingServer(received -> accepting(received, "new", 401, STEP_UP))) {
         var authenticator = new BearerAuthenticator(server.url, "old");
@@ -1490,7 +1490,7 @@ public class BaseApiTest {
     @Test
     @Tag("merged068")
     @DisplayName("a failed run of the challenge callback is shared by the calls that wait for it")
-    void aFailedRunOfTheChallengeCallbackIsSharedByTheCallsThatWaitForIt() throws Exception {
+    void failedRunOfTheChallengeCallbackIsSharedByTheCallsThatWaitForIt() throws Exception {
       int calls = 8;
       int runsBefore = runs.get();
       var refused = new java.util.concurrent.CountDownLatch(calls);
@@ -1905,7 +1905,7 @@ public class BaseApiTest {
     @Test
     @Tag("merged017")
     @DisplayName("a call hook can delete a header and the deletion survives a transport retry")
-    void aCallHookCanDeleteAHeaderAndTheDeletionSurvivesATransportRetry() throws Exception {
+    void callHookCanDeleteAHeaderAndTheDeletionSurvivesATransportRetry() throws Exception {
       try (var server =
           new ChallengingServer(received -> accepting(received, "new", 401, STEP_UP))) {
         var hook = new RecordingHook();
@@ -2003,7 +2003,7 @@ public class BaseApiTest {
     @Tag("merged059")
     @DisplayName(
         "a digest authenticator given by the callback answers the nonce it remembers on the replay")
-    void aDigestAuthenticatorGivenByTheCallbackAnswersTheNonceItRemembersOnTheReplay()
+    void digestAuthenticatorGivenByTheCallbackAnswersTheNonceItRemembersOnTheReplay()
         throws Exception {
       try (var server =
           new ChallengingServer(
@@ -2073,7 +2073,7 @@ public class BaseApiTest {
     @Test
     @Tag("merged046")
     @DisplayName("a custom authenticator receives the scopes of an operation")
-    void aCustomAuthenticatorReceivesTheScopesOfAnOperation() {
+    void customAuthenticatorReceivesTheScopesOfAnOperation() {
       var receivedScopes = new java.util.concurrent.atomic.AtomicReference<List<String>>();
       Authenticator custom =
           new RotatingTokenAuthenticator(false) {
@@ -3568,7 +3568,7 @@ public class BaseApiTest {
     @Tag("merged177")
     @DisplayName(
         "a request signed by several schemes renews its cached token after a 401 and replays it")
-    void aRequestSignedByTwoSchemesRenewsItsTokenAfter401AndReplaysIt() {
+    void requestSignedByTwoSchemesRenewsItsTokenAfter401AndReplaysIt() {
       var client = new ScriptedApiClient(401, 200);
       var bearerAuth = new RotatingTokenAuthenticator(true);
       var apiKeyAuth = new TestAuthenticator(Map.of("X-Key", "api-key-cred"), Map.of(), Map.of());
@@ -7347,10 +7347,7 @@ public class BaseApiTest {
     void lengthCountsCodePointsSoThreeAstralCharactersAreWithinAMaximumOfFiveCharacters() {
       ScriptedApiClient client = new ScriptedApiClient(204);
       com.example.petstore.models.AllowanceTier astral =
-          com.example.petstore.models.AllowanceTier.builder()
-              .level(1)
-              .name("\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00")
-              .build();
+          com.example.petstore.models.AllowanceTier.builder().level(1).name("😀😀😀").build();
       storeApi(client, true).submitAllowance(valid().tier(astral).build());
       assertEquals(1, client.sentHeaders.size());
     }
@@ -7494,7 +7491,7 @@ public class BaseApiTest {
   @Test
   @Tag("merged013")
   @DisplayName("a byte field of a form urlencoded body is written as base64 text")
-  void aByteFieldOfAFormUrlencodedBodyIsWrittenAsBase64Text() throws ApiException {
+  void byteFieldOfAFormUrlencodedBodyIsWrittenAsBase64Text() throws ApiException {
     CapturingApiClient client = new CapturingApiClient();
     Map<String, Object> body = new LinkedHashMap<>();
     body.put("blob", new byte[] {1, 2, 3});
@@ -7533,7 +7530,7 @@ public class BaseApiTest {
   @Test
   @Tag("merged164")
   @DisplayName("a per-call cookie header is joined with the cookies of the authenticator")
-  void aPerCallCookieHeaderIsJoinedWithTheCookiesOfTheAuthenticator() throws ApiException {
+  void perCallCookieHeaderIsJoinedWithTheCookiesOfTheAuthenticator() throws ApiException {
     CapturingApiClient client = new CapturingApiClient();
     TestAuthenticator auth = new TestAuthenticator(Map.of(), Map.of(), Map.of("sid", "abc"));
     Map<String, String> headers = new HashMap<>();
@@ -7558,7 +7555,7 @@ public class BaseApiTest {
   @Test
   @Tag("merged175")
   @DisplayName("a request header value with a nul byte is refused before sending")
-  void aRequestHeaderValueWithANulByteIsRefusedBeforeSending() {
+  void requestHeaderValueWithANulByteIsRefusedBeforeSending() {
     TestableApi api = new TestableApi("http://127.0.0.1:9");
     Map<String, String> headers = new HashMap<>();
     headers.put("X-Trace", "a\0b");
@@ -7581,7 +7578,7 @@ public class BaseApiTest {
   @Test
   @Tag("merged196")
   @DisplayName("a string result is decoded from a json body")
-  void aStringResultIsDecodedFromAJsonBody() throws ApiException {
+  void stringResultIsDecodedFromAJsonBody() throws ApiException {
     CapturingApiClient client =
         new CapturingApiClient() {
           @Override

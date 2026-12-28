@@ -318,7 +318,7 @@ class OAuth2TokenManagerTest {
     @Test
     @Tag("merged023")
     @DisplayName("a call waits as long as the token request in flight takes")
-    void aCallWaitsAsLongAsTheTokenRequestInFlightTakes() throws Exception {
+    void callWaitsAsLongAsTheTokenRequestInFlightTakes() throws Exception {
         CountDownLatch requestStarted = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);
         AtomicInteger networkCalls = new AtomicInteger(0);
@@ -454,7 +454,7 @@ class OAuth2TokenManagerTest {
     @Test
     @Tag("merged205")
     @DisplayName("a token request body encodes non ASCII form values in the UTF-8 character set")
-    void aTokenRequestBodyEncodesNonAsciiFormValuesInTheUtf8CharacterSet() {
+    void tokenRequestBodyEncodesNonAsciiFormValuesInTheUtf8CharacterSet() {
         java.util.List<String> bodies = new java.util.ArrayList<>();
         ApiClient client = (method, url, headers, body) -> {
             bodies.add(String.valueOf(body));
@@ -464,12 +464,12 @@ class OAuth2TokenManagerTest {
         manager.setApiClient(client);
         Map<String, String> params = new HashMap<>();
         params.put("grant_type", "client_credentials");
-        params.put("scope", "caf\u00e9");
+        params.put("scope", "café");
 
         manager.getAccessToken("https://auth.example.com/token", params);
 
         assertTrue(bodies.get(0).contains("scope=caf%C3%A9"), bodies.get(0));
-        assertEquals("caf\u00e9", formFields(bodies.get(0)).get("scope"));
+        assertEquals("café", formFields(bodies.get(0)).get("scope"));
     }
 
     @Test
@@ -2164,7 +2164,7 @@ class OAuth2TokenManagerTest {
     @Test
     @Tag("merged022")
     @DisplayName("a call waiting on a request in flight leaves when its own cancellation fires")
-    void aCallWaitingOnARequestInFlightLeavesWhenItsOwnCancellationFires() throws InterruptedException {
+    void callWaitingOnARequestInFlightLeavesWhenItsOwnCancellationFires() throws InterruptedException {
         CountDownLatch entered = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);
         ApiClient client = (method, url, headers, body) -> {
@@ -2214,7 +2214,7 @@ class OAuth2TokenManagerTest {
     @Test
     @Tag("merged021")
     @DisplayName("a call that waited for a failed exchange is not failed by it")
-    void aCallThatWaitedForAFailedExchangeIsNotFailedByIt() throws Exception {
+    void callThatWaitedForAFailedExchangeIsNotFailedByIt() throws Exception {
         CountDownLatch arrived = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);
         ConcurrentLinkedQueue<String> requests = new ConcurrentLinkedQueue<>();

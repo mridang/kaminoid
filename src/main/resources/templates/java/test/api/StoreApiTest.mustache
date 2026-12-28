@@ -65,6 +65,18 @@ class StoreApiTest {
         mounts.forEach(ChasmContainer.Mount::close);
     }
 
+    /* The parameter is a java.util.UUID, so a malformed text is refused before a call can be made. */
+    @Test
+    @Tag("merged089")
+    @DisplayName("get order by tracking id rejects a malformed uuid before sending a request")
+    void malformedUuidParameterIsRefusedBeforeAnythingIsSent() {
+        assertThat(java.util.Arrays.stream(StoreApi.class.getMethods())
+                .filter(method -> method.getName().startsWith("getOrderByTrackingId"))
+                .map(method -> method.getParameterTypes()[0]))
+                .isNotEmpty()
+                .containsOnly(java.util.UUID.class);
+    }
+
     @Test
     @Tag("operations102")
     @DisplayName("getting the inventory returns the counts by status")
@@ -418,7 +430,7 @@ class StoreApiTest {
     @Test
     @Tag("merged180")
     @DisplayName("a response element of the wrong type raises a serialization error")
-    void aResponseElementOfTheWrongTypeRaisesASerializationError() throws Exception {
+    void responseElementOfTheWrongTypeRaisesASerializationError() throws Exception {
         StoreApi mockApi = newStoreApiForMock(200, "application/json", "[[1,\"two\"],[3]]");
 
         assertThatThrownBy(() -> mockApi.getMatrix())
@@ -872,7 +884,7 @@ class StoreApiTest {
     @Test
     @Tag("merged054")
     @DisplayName("a declared list header reads every line of a repeated header")
-    void aDeclaredListHeaderReadsEveryLineOfARepeatedHeader() {
+    void declaredListHeaderReadsEveryLineOfARepeatedHeader() {
         GetMemoResponseHeaders headers = GetMemoResponseHeaders.from(
                 {{invokerPackage}}.ApiHttpResponse.ResponseHeaders.of(Map.of("X-LABELS", java.util.List.of("a, b", "c"))));
 

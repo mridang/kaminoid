@@ -937,7 +937,7 @@ class ObjectSerializerTest {
         @Test
         @Tag("merged188")
         @DisplayName("a secret held by a nested model is masked at any depth")
-        void aSecretHeldByANestedModelIsMaskedAtAnyDepth() {
+        void secretHeldByANestedModelIsMaskedAtAnyDepth() {
             {{modelPackage}}.Account account =
                     new {{modelPackage}}.Account("someone").toBuilder().password("hunter2").build();
             String text = ObjectSerializer.structuralToString(
@@ -2347,7 +2347,7 @@ class ObjectSerializerTest {
         @Test
         @Tag("merged092")
         @DisplayName("a map whose values are byte arrays round trips to equal values")
-        void aMapWhoseValuesAreByteArraysRoundTripsToEqualValues() {
+        void mapWhoseValuesAreByteArraysRoundTripsToEqualValues() {
             java.util.Map<String, byte[]> labels = new java.util.LinkedHashMap<>();
             labels.put("first", new byte[] {7, 8});
             labels.put("second", new byte[] {9});
@@ -3333,7 +3333,7 @@ class ObjectSerializerTest {
     }    @Test
     @Tag("merged081")
     @DisplayName("a json content value in a header is sent verbatim")
-    void aJsonContentValueInAHeaderIsSentVerbatim() {
+    void jsonContentValueInAHeaderIsSentVerbatim() {
         java.util.Map<String, Object> value = new java.util.LinkedHashMap<>();
         value.put("q", "a b&c=d/e");
         assertEquals("{\"q\":\"a b&c=d/e\"}", serializer.serialize(value));
@@ -5209,7 +5209,7 @@ class ObjectSerializerTest {
     @Test
     @Tag("merged200")
     @DisplayName("a time of day string with a fraction parses to the time.")
-    void aTimeOfDayStringWithAFractionParsesToTheTime() {
+    void timeOfDayStringWithAFractionParsesToTheTime() {
         java.time.LocalTime parsed = new ObjectSerializer().deserialize(
                 "\"12:30:15.500\"", java.time.LocalTime.class);
 
@@ -5219,14 +5219,14 @@ class ObjectSerializerTest {
     @Test
     @Tag("merged201")
     @DisplayName("a time value is written as an iso-8601 time string")
-    void aTimeValueIsWrittenAsAnIso8601TimeString() {
+    void timeValueIsWrittenAsAnIso8601TimeString() {
         assertEquals("\"12:30:15\"", new ObjectSerializer().serialize(java.time.LocalTime.of(12, 30, 15)));
     }
 
     @Test
     @Tag("merged190")
     @DisplayName("a serialization error names the value it refused")
-    void aSerializationErrorNamesTheValueItRefused() {
+    void serializationErrorNamesTheValueItRefused() {
         SerializationException refused =
                 assertThrows(SerializationException.class, () -> ObjectSerializer.stringify(Double.NaN));
 

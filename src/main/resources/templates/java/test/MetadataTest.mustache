@@ -569,7 +569,7 @@ class MetadataTest {
     @Test
     @Tag("merged166")
     @DisplayName("a property is set only from the key whose letter case matches its wire name")
-    void aPropertyIsSetOnlyFromTheKeyWhoseLetterCaseMatchesItsWireName() {
+    void propertyIsSetOnlyFromTheKeyWhoseLetterCaseMatchesItsWireName() {
         String json = "{\"CreatedAt\":\"2024-01-01T00:00:00Z\"}";
 
         Metadata metadata = Objects.requireNonNull(serializer.deserialize(json, METADATA_TYPE));
@@ -648,7 +648,7 @@ class MetadataTest {
     @Test
     @Tag("merged150")
     @DisplayName("a nullable field with no value is unset")
-    void aNullableFieldWithNoValueIsUnset() {
+    void nullableFieldWithNoValueIsUnset() {
         assertNull(Metadata.builder().build().createdAt);
     }
 }

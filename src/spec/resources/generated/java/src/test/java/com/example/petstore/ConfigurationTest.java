@@ -280,7 +280,7 @@ class ConfigurationTest {
   @Test
   @Tag("merged038")
   @DisplayName("a configuration has no call hook unless one was set")
-  void aConfigurationHasNoCallHookUnlessOneWasSet() {
+  void configurationHasNoCallHookUnlessOneWasSet() {
     assertNull(Configuration.builder().build().getCallHook());
   }
 

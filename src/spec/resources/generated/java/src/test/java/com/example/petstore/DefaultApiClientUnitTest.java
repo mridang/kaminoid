@@ -1620,7 +1620,7 @@ class DefaultApiClientUnitTest {
   @Test
   @Tag("merged008")
   @DisplayName("a body that is already decoded is left untouched by decoding")
-  void aBodyThatIsAlreadyDecodedIsLeftUntouchedByDecoding() throws Exception {
+  void bodyThatIsAlreadyDecodedIsLeftUntouchedByDecoding() throws Exception {
     assertEquals(
         "\u001f\u008b already decoded",
         new DefaultApiClient()
@@ -1906,7 +1906,7 @@ class DefaultApiClientUnitTest {
   @Test
   @Tag("merged055")
   @DisplayName("a default header that the call leaves out does not hold back the attempt number")
-  void aDefaultHeaderThatTheCallLeavesOutDoesNotHoldBackTheAttemptNumber() {
+  void defaultHeaderThatTheCallLeavesOutDoesNotHoldBackTheAttemptNumber() {
     String attempt = "X-Attempt-Number";
     TransportOptions held =
         TransportOptions.builder()
@@ -1946,7 +1946,7 @@ class DefaultApiClientUnitTest {
   @Tag("merged014")
   @DisplayName(
       "a ca certificate in der form is accepted and bytes that are not a certificate are rejected")
-  void aCaCertificateInDerFormIsAcceptedAndBytesThatAreNotACertificateAreRejected()
+  void caCertificateInDerFormIsAcceptedAndBytesThatAreNotACertificateAreRejected()
       throws Exception {
     // The DER encoding of a root the JDK trusts is a certificate in its own right and must be
     // accepted; three bytes of DER that hold no certificate must be refused at construction.
@@ -3101,7 +3101,7 @@ class DefaultApiClientUnitTest {
   @Test
   @Tag("merged222")
   @DisplayName("a windows-1252 charset label decodes the body with that code page")
-  void aWindows1252CharsetLabelDecodesTheBodyWithThatCodePage() throws Exception {
+  void windows1252CharsetLabelDecodesTheBodyWithThatCodePage() throws Exception {
     // 0x80 is the euro sign in Windows-1252 and is not a valid UTF-8 byte on its own.
     HttpContext cp1252 =
         mount(
@@ -3116,7 +3116,7 @@ class DefaultApiClientUnitTest {
     try {
       ApiHttpResponse response =
           new DefaultApiClient().sendRequest("GET", urlOf(cp1252) + "/", Map.of(), null);
-      assertEquals("\u20ac", response.body());
+      assertEquals("€", response.body());
     } finally {
       unmount(cp1252);
     }
@@ -4224,7 +4224,7 @@ class DefaultApiClientUnitTest {
   @Test
   @Tag("merged185")
   @DisplayName("a retry that shouldRetry forces for a 403 is sent up to the retry limit")
-  void aRetryThatShouldRetryForcesFor403IsSentUpToTheRetryLimit() throws Exception {
+  void retryThatShouldRetryForcesFor403IsSentUpToTheRetryLimit() throws Exception {
     assertEquals(3, sentWith("GET", 403, (retry, byDefault) -> true));
     assertEquals(1, sentWith("GET", 403, (retry, byDefault) -> byDefault));
   }
@@ -7510,7 +7510,7 @@ class DefaultApiClientUnitTest {
   @Test
   @Tag("merged086")
   @DisplayName("a leading byte order mark stays in a utf-8 text body")
-  void aLeadingByteOrderMarkStaysInAUtf8TextBody() throws Exception {
+  void leadingByteOrderMarkStaysInAUtf8TextBody() throws Exception {
     byte[] bom = new byte[] {(byte) 0xEF, (byte) 0xBB, (byte) 0xBF, 'h', 'i'};
     try (RawServer server =
         RawServer.serve(
@@ -7538,7 +7538,7 @@ class DefaultApiClientUnitTest {
   @Test
   @Tag("merged207")
   @DisplayName("a transport failure raises the sdk network error")
-  void aTransportFailureRaisesTheSdkNetworkError() {
+  void transportFailureRaisesTheSdkNetworkError() {
     DefaultApiClient client =
         new DefaultApiClient(TransportOptions.builder().maxRetries(0).build());
 

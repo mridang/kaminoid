@@ -90,7 +90,7 @@ class SchemeAuthenticatorTest {
     @Test
     @Tag("merged179")
     @DisplayName("a resolved credential does not follow later changes to the environment")
-    void aResolvedCredentialDoesNotFollowLaterChangesToTheEnvironment() {
+    void resolvedCredentialDoesNotFollowLaterChangesToTheEnvironment() {
       java.util.Map<String, String> environment =
           new java.util.HashMap<>(Map.of(USERNAME_VARIABLE, "alice", SECRET_VARIABLE, "from-env"));
       AdminBasicAuthenticator auth =
@@ -126,7 +126,7 @@ class SchemeAuthenticatorTest {
     @Test
     @Tag("merged044")
     @DisplayName("a credential given in code is used when the environment variable is empty")
-    void aCredentialGivenInCodeIsUsedWhenTheEnvironmentVariableIsEmpty() {
+    void credentialGivenInCodeIsUsedWhenTheEnvironmentVariableIsEmpty() {
       AdminBasicAuthenticator auth =
           new AdminBasicAuthenticator(
               "https://api.example.com",

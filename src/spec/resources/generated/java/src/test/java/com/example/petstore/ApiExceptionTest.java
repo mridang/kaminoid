@@ -1520,7 +1520,7 @@ class ApiExceptionTest {
   @Test
   @Tag("merged009")
   @DisplayName("a boolean error body is kept and a null one is absent.")
-  void aBooleanErrorBodyIsKeptAndANullOneIsAbsent() {
+  void booleanErrorBodyIsKeptAndANullOneIsAbsent() {
     ApiException kept = new ApiException(400, "bad", null, "false", false);
     ApiException absent = new ApiException(400, "bad", null, null, null);
 
@@ -1531,7 +1531,7 @@ class ApiExceptionTest {
   @Test
   @Tag("merged060")
   @DisplayName("a directly built api error keeps its own type name")
-  void aDirectlyBuiltApiErrorKeepsItsOwnTypeName() {
+  void directlyBuiltApiErrorKeepsItsOwnTypeName() {
     ApiException ex = new ApiException(500, "boom", null, null);
 
     assertEquals("ApiException", ex.getClass().getSimpleName());
@@ -1540,7 +1540,7 @@ class ApiExceptionTest {
   @Test
   @Tag("merged209")
   @DisplayName("a typed error body with a field of the wrong type raises a serialization error")
-  void aTypedErrorBodyWithAFieldOfTheWrongTypeRaisesASerializationError() {
+  void typedErrorBodyWithAFieldOfTheWrongTypeRaisesASerializationError() {
     ApiException ex =
         ApiException.fromResponse(
             400,

@@ -214,7 +214,7 @@ class EventStreamTest {
     @Test
     @Tag("streaming801")
     @DisplayName("a null item of a json lines or json sequence stream raises the serialization error naming its line or record")
-    void aNullItemOfAJsonLinesOrJsonSequenceStreamRaisesTheSerializationErrorNamingItsLineOrRecord() {
+    void nullItemOfAJsonLinesOrJsonSequenceStreamRaisesTheSerializationErrorNamingItsLineOrRecord() {
         Function<String, String> nullable = item -> "null".equals(item) ? null : item;
         JsonLinesStream<String> lines =
                 new JsonLinesStream<>(bytes("{\"a\":1}\nnull\n{\"b\":2}\n"), nullable, 1024, "GET", "/items");
@@ -470,7 +470,7 @@ class EventStreamTest {
             assertEquals("a\n b", events.get(0).data());
         }
         assertEquals("x", parse("data:x\n\n").get(0).data(), "no space to remove");
-        assertEquals("caf\u00e9\nb", parse("\ufeffdata: caf\u00e9\r\ndata: b\r\n\r\n").get(0).data());
+        assertEquals("café\nb", parse("\ufeffdata: café\r\ndata: b\r\n\r\n").get(0).data());
     }
 
     @Test
