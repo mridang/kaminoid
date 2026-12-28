@@ -268,6 +268,15 @@ impl<T> Engine<T> {
         Ok(())
     }
 
+    /// Copies the id the parser has reached into the stream. Only called once every
+    /// event read so far has been delivered.
+    fn sync_last_event_id(&mut self) {
+        self.last_event_id = self.parser.last_event_id().to_string();
+        if let Ok(mut info) = self.info.lock() {
+            info.last_event_id = self.last_event_id.clone();
+        }
+    }
+
     fn finish(&mut self) {
         self.done = true;
         self.body = None;
@@ -302,6 +311,9 @@ impl<T> Engine<T> {
                         .with_request(&self.method, &self.path),
                 )));
             }
+            /* Every event of the chunks read so far is delivered, so the parser has
+             * reached the end of them: the id-only events after the last one count now. */
+            self.sync_last_event_id();
             let Some(body) = self.body.as_mut() else {
                 self.finish();
                 return None;
@@ -310,11 +322,7 @@ impl<T> Engine<T> {
                 Some(Ok(chunk)) => {
                     let mut events = Vec::new();
                     let parsed = self.parser.push(&chunk, &mut events);
-                    self.last_event_id = self.parser.last_event_id().to_string();
                     self.server_retry = self.parser.retry();
-                    if let Ok(mut info) = self.info.lock() {
-                        info.last_event_id = self.last_event_id.clone();
-                    }
                     self.pending.extend(events);
                     if let Err(too_long) = parsed {
                         self.too_long = Some(too_long.to_string());
@@ -373,8 +381,12 @@ impl<T> Engine<T> {
                 ));
             }
         };
+        /* The id of the stream is the id of the last event it delivered, not the id the
+         * parser has reached: a chunk can hold several events with different ids. */
+        self.last_event_id = raw.id.clone().unwrap_or_default();
         if let Ok(mut info) = self.info.lock() {
             info.delivered += 1;
+            info.last_event_id = self.last_event_id.clone();
         }
         Delivered::Item(ServerSentEvent::new(raw.id, raw.event, data, raw.retry, raw.data))
     }

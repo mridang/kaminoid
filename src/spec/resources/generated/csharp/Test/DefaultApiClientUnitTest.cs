@@ -469,11 +469,56 @@ public class DefaultApiClientUnitTest
         Assert.Null(client.ProxyAuthorizationHeader);
     }
 
+    [Fact(
+        DisplayName = "a response body with bytes invalid in its charset decodes each bad byte to UFFFD"
+    )]
+    [Trait("bhv", "misc095")]
+    public async global::System.Threading.Tasks.Task AResponseBodyWithBytesInvalidInItsCharsetDecodesEachBadByteToUFFFD()
+    {
+        var handler = new RawBodyHandler(new byte[] { 0x61, 0xff, 0x62, 0xfe });
+        var client = new DefaultApiClient(new HttpClient(handler));
+        var response = await client.SendRequestAsync(
+            "GET",
+            new Uri("http://example.com/test"),
+            new Dictionary<string, string>(),
+            null
+        );
+        Assert.Equal("a\uFFFDb\uFFFD", response.Body);
+    }
+
     /// <summary>A value of the shape a generated model takes, with a date-time.</summary>
     private sealed class StampPart
     {
         [System.Text.Json.Serialization.JsonPropertyName("expiresAt")]
         public DateTimeOffset ExpiresAt { get; init; }
+    }
+
+    private sealed class RawBodyHandler : HttpMessageHandler
+    {
+        private readonly byte[] _bytes;
+
+        public RawBodyHandler(byte[] bytes)
+        {
+            _bytes = bytes;
+        }
+
+        protected override global::System.Threading.Tasks.Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        )
+        {
+            var response = new HttpResponseMessage(HttpStatusCode.InternalServerError)
+            {
+                Content = new ByteArrayContent(_bytes),
+            };
+            response.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(
+                "text/plain"
+            )
+            {
+                CharSet = "utf-8",
+            };
+            return global::System.Threading.Tasks.Task.FromResult(response);
+        }
     }
 
     // -- Gap J: per-part MIME sniffing for multipart uploads --

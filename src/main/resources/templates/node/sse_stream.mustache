@@ -6,7 +6,7 @@ import { ApiException } from './errors/api-exception{{importFileExtension}}';
 import { NetworkException } from './errors/network-exception{{importFileExtension}}';
 import { SerializationException } from './errors/serialization-exception{{importFileExtension}}';
 import { StreamException } from './errors/stream-exception{{importFileExtension}}';
-import { SseParser, TooLongError, assertValidStreamOptions, reconnectWaitMillis, retryAfterOf } from './event-stream{{importFileExtension}}';
+import { SseParser, TooLongError, assertValidStreamOptions, reconnectWaitMillis, retryAfterOf, withEventText } from './event-stream{{importFileExtension}}';
 import type { RawEvent } from './event-stream{{importFileExtension}}';
 import type { ServerSentEvent } from './server-sent-event{{importFileExtension}}';
 import type { StreamOptions } from './stream-options{{importFileExtension}}';
@@ -245,7 +245,7 @@ export class SseStream<T> implements AsyncIterableIterator<ServerSentEvent<T>>, 
       }
     }
     this.delivered++;
-    return Object.freeze({ id: raw.id, event: raw.event, data, retry: raw.retry, raw: raw.data });
+    return withEventText({ id: raw.id, event: raw.event, data, retry: raw.retry, raw: raw.data });
   }
 
   /**

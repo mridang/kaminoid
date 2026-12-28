@@ -195,7 +195,17 @@ func (s *SseStream[T]) advance() (*ServerSentEvent[T], error) {
 		return nil, nil
 	}
 	for !s.done {
+		if s.isClosed() {
+			s.done = true
+			return nil, nil
+		}
 		raw, err := s.parser.next()
+		/* Close may run while the read waits on the body, and the parser may hold
+		 * events it had already read: a closed stream delivers none of them. */
+		if s.isClosed() {
+			s.done = true
+			return nil, nil
+		}
 		var lost error
 		if err != nil {
 			if tooLong, isLong := isTooLong(err); isLong {
@@ -290,6 +300,11 @@ func (s *SseStream[T]) reconnect(failure error) (bool, error) {
 		next, err := s.connect()
 		if err == nil {
 			s.mu.Lock()
+			if s.closed {
+				s.mu.Unlock()
+				_ = next.Body.Close()
+				return false, nil
+			}
 			s.current = next
 			s.mu.Unlock()
 			s.parser = newSseParser(next.Body, s.maxEventBytes, s.lastEventID)

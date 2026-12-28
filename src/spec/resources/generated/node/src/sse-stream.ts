@@ -19,6 +19,7 @@ import {
   assertValidStreamOptions,
   reconnectWaitMillis,
   retryAfterOf,
+  withEventText,
 } from "./event-stream.js";
 import type { RawEvent } from "./event-stream.js";
 import type { ServerSentEvent } from "./server-sent-event.js";
@@ -301,7 +302,7 @@ export class SseStream<T>
       }
     }
     this.delivered++;
-    return Object.freeze({
+    return withEventText({
       id: raw.id,
       event: raw.event,
       data,

@@ -169,6 +169,25 @@ export interface RawEvent {
   readonly retry: number | null;
 }
 
+/**
+ * Gives an event its text form: `String(event)` and `util.inspect` show the
+ * event name and the id, never the data. The form is not enumerable, so a
+ * spread or `JSON.stringify` of the event is unchanged.
+ *
+ * @param event the event, which is frozen
+ * @returns the same event, frozen
+ */
+export function withEventText<
+  E extends { readonly id: string | null; readonly event: string },
+>(event: E): Readonly<E> {
+  const text = `ServerSentEvent{event=${event.event}, id=${event.id ?? "null"}}`;
+  Object.defineProperties(event, {
+    toString: { value: () => text },
+    [Symbol.for("nodejs.util.inspect.custom")]: { value: () => text },
+  });
+  return Object.freeze(event);
+}
+
 /** Reads server-sent events from a line reader (WHATWG HTML, "Server-sent events"). */
 export class SseParser {
   private readonly lines: LineReader;
@@ -222,12 +241,12 @@ export class SseParser {
           name = "";
           continue;
         }
-        return {
+        return withEventText({
           id: this.lastId === "" ? null : this.lastId,
           event: name === "" ? "message" : name,
           data: data.slice(0, -1),
           retry: this.lastRetry,
-        };
+        });
       }
       if (line[0] === ":") {
         continue;

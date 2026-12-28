@@ -109,7 +109,7 @@ defmodule PetstoreClient.JsonLinesStream do
           PetstoreClient.ResponseHeaders.get(source.headers, "content-type"),
           record_separated
         ),
-      counters: :atomics.new(1, signed: false)
+      counters: :atomics.new(2, signed: false)
     }
   end
 
@@ -128,7 +128,10 @@ defmodule PetstoreClient.JsonLinesStream do
 
   @doc "Closes the stream and aborts the connection. Idempotent."
   @spec close(t()) :: :ok
-  def close(%__MODULE__{source: source}), do: ByteStream.close(source)
+  def close(%__MODULE__{source: source, counters: counters}) do
+    :atomics.put(counters, 2, 1)
+    ByteStream.close(source)
+  end
 
   @doc false
   @spec items(t()) :: Enumerable.t()
@@ -200,22 +203,32 @@ defmodule PetstoreClient.JsonLinesStream do
 
   defp strip_quotes(value), do: value
 
-  defp next(%{queue: [{_number, {:error, exception}} | _rest]}, _stream), do: raise(exception)
+  # A closed stream has no items, whatever it had read: close/1 closes the body it reads from.
+  defp next(state, stream) do
+    if closed?(stream), do: {:halt, state}, else: read(state, stream)
+  end
 
-  defp next(%{queue: [{number, line} | rest]} = state, stream) do
+  # The flag is this stream's own (close/1 sets it), not the body's: a body closes itself at its end,
+  # and the lines still queued from its last chunk must be delivered.
+  defp closed?(%__MODULE__{counters: counters}), do: :atomics.get(counters, 2) == 1
+
+  defp read(%{queue: [{_number, {:error, exception}} | _rest]}, stream),
+    do: raise(with_response(exception, stream))
+
+  defp read(%{queue: [{number, line} | rest]} = state, stream) do
     state = %{state | queue: rest}
     :atomics.put(stream.counters, 1, number)
 
     if String.trim(line) == "" do
       next(state, stream)
     else
-      {[decode(line, number, stream.decoder, unit(state))], state}
+      {[decode(line, number, stream, unit(state))], state}
     end
   end
 
-  defp next(%{eof: true} = state, _stream), do: {:halt, state}
+  defp read(%{eof: true} = state, _stream), do: {:halt, state}
 
-  defp next(state, stream) do
+  defp read(state, stream) do
     case state.cont.({:cont, nil}) do
       {:suspended, chunk, cont} ->
         {lines, completed} = EventStream.split(state.lines, chunk)
@@ -370,10 +383,10 @@ defmodule PetstoreClient.JsonLinesStream do
     %{state | queue: state.queue ++ [{1, {:error, error}}], saw_rs: true}
   end
 
-  defp decode(line, _number, nil, _unit), do: line
+  defp decode(line, _number, %__MODULE__{decoder: nil}, _unit), do: line
 
-  defp decode(line, number, decoder, {unit, scope}) do
-    value = decoder.(line)
+  defp decode(line, number, stream, {unit, scope}) do
+    value = stream.decoder.(line)
 
     # A null item is refused whatever the item schema says. The String decoder
     # hands a null line back as its text, so the line itself is checked too.
@@ -384,12 +397,28 @@ defmodule PetstoreClient.JsonLinesStream do
     value
   rescue
     error in [SerializationException] ->
-      reraise %{
-                error
-                | message: "#{unit} #{number} of #{scope} does not decode: #{error.message}"
-              },
+      reraise with_response(
+                %{
+                  error
+                  | message: "#{unit} #{number} of #{scope} does not decode: #{error.message}"
+                },
+                stream
+              ),
               __STACKTRACE__
   end
+
+  # A failure of the body names the response it was read from (its status and headers) and the
+  # request path, as the errors of a call do.
+  defp with_response(%SerializationException{} = error, %__MODULE__{source: source}) do
+    %{
+      error
+      | status_code: source.status_code,
+        response_headers: PetstoreClient.ResponseHeaders.new(source.headers),
+        request_path: source.request_path
+    }
+  end
+
+  defp with_response(error, _stream), do: error
 
   defimpl Enumerable do
     def reduce(stream, acc, fun),
