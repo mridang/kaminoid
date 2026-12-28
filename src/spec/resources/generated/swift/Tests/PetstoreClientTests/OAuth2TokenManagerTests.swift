@@ -2471,7 +2471,7 @@ extension OAuth2TokenManagerTests {
       makeResponse(body: "{\"error\":\"authorization_pending\"}", statusCode: 400))
     client.responses.append(makeResponse(body: "{\"access_token\":\"device-token\"}"))
     let auth = makeDeviceAuthenticator(client: client)
-    let poll = Task {
+    let poll = _Concurrency.Task {
       try await auth.pollForToken(
         DeviceAuthorization(
           deviceCode: "dev-1", userCode: "u", verificationURI: "v", expiresIn: 600, interval: 5))

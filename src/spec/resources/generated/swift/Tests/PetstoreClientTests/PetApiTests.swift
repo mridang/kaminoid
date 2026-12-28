@@ -2569,7 +2569,7 @@ final class PetApiTests {
   /* A multipart body with a single-use file part is never retried. */
   // bhv: retries003
   @Test("a multipart body whose file parts are replayable is retried")
-  func testAMultipartBodyWhoseFilePartsAreReplayableIsRetried() throws {
+  func testAMultipartBodyWhoseFilePartsAreReplayableIsRetried() async throws {
     let server = try scriptedServer { _ in (Data(), 503, ["Retry-After": "0"]) }
     defer { server.stop() }
     let transport = try TransportOptionsBuilder().maxRetries(2).build()

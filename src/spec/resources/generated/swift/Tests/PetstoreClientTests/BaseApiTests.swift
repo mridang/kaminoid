@@ -5947,7 +5947,7 @@ extension TraceContextUtilTests {
 
   // bhv: merged262
   @Test("the adapter writes trace headers through the globally installed propagator")
-  func testTheTraceHeadersAreWrittenByThePropagatorTheApplicationConfigured() throws {
+  func testTheTraceHeadersAreWrittenByThePropagatorTheApplicationConfigured() async throws {
     TraceContextUtil.propagator = { headers in
       headers["x-configured-trace"] = "from-propagator"
     }

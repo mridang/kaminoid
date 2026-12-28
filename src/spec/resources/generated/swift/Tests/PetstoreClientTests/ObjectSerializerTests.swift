@@ -14,12 +14,6 @@ import Testing
 
 @Suite final class ObjectSerializerTests {
 
-  /* A duration written to its wire string and decoded back is the same duration, across the edge values. */
-  @Test(arguments: [
-    Duration.zero, .milliseconds(-1500), .milliseconds(250), .seconds(259_200),
-    .seconds(1_000_000_000),
-    .seconds(1) + .nanoseconds(1),
-  ])
   // bhv: serializationobject012
   @Test("a tuple writes string elements without html escaping")
   func testATupleWritesStringElementsWithoutHtmlEscaping() throws {
@@ -101,6 +95,14 @@ import Testing
     #expect(ObjectSerializer.toQueryValue(false) as? String == "false")
   }
 
+  /* A duration written to its wire string and decoded back is the same duration, across the edge values. */
+  @Test(
+    "a duration written to its wire string and decoded back is the same at every extreme",
+    arguments: [
+      Duration.zero, .milliseconds(-1500), .milliseconds(250), .seconds(259_200),
+      .seconds(1_000_000_000),
+      .seconds(1) + .nanoseconds(1),
+    ])
   // bhv: serialization077
   func testADurationWrittenToItsWireStringAndDecodedBackIsTheSameAtEveryExtreme(duration: Duration)
     throws
