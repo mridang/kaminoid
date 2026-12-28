@@ -8960,7 +8960,7 @@ defmodule PetstoreClient.Api.BaseApiTest do
   end
 
   @tag bhv: "merged170"
-  test "a query key from a provider function is obtained once per call" do
+  test "a query key from a provider function is asked again on every attempt of a call" do
     {:ok, calls} = Agent.start_link(fn -> 0 end)
 
     provider = fn ->
@@ -8978,12 +8978,13 @@ defmodule PetstoreClient.Api.BaseApiTest do
 
     state = retry_state([{503, [{"retry-after", "0"}]}, 200], [], authenticator)
 
+    # A retry builds the request again and asks the authenticator for its headers again (D334).
     assert {:ok, _} = get_thing(state)
     assert length(attempts()) == 2
-    assert Agent.get(calls, & &1) == 1
+    assert Agent.get(calls, & &1) == 2
 
     assert {:ok, _} = get_thing(state)
-    assert Agent.get(calls, & &1) == 2
+    assert Agent.get(calls, & &1) == 3
   end
 
   @tag bhv: "merged263"
@@ -9322,7 +9323,7 @@ defmodule PetstoreClient.Api.BaseApiTest do
 
   @tag bhv: "merged196"
   test "a string result is decoded from a json body" do
-    client = answering(200, %{"content-type" => "application/json"}, ~s("a \"quoted\" word\n"))
+    client = answering(200, %{"content-type" => "application/json"}, ~s("a \\"quoted\\" word\\n"))
 
     assert {:ok, result} =
              PetstoreClient.Api.BaseApi.invoke_api(
