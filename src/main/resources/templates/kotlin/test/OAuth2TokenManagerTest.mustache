@@ -2141,6 +2141,25 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
+    @Tag("authoauthtwodevice708")
+    @DisplayName("a negative or malformed device interval is five seconds and such a lifetime is zero")
+    fun aNegativeOrMalformedDeviceIntervalIsFiveSecondsAndSuchALifetimeIsZero() = runBlocking<Unit> {
+        val cases = listOf(Triple("-1", 0L, 5L), Triple("-0.5", 0L, 5L), Triple("\"-1\"", 0L, 5L), Triple("\"3600.\"", 0L, 5L), Triple("\".5\"", 0L, 5L), Triple("\"soon\"", 0L, 5L), Triple("true", 0L, 5L), Triple("\"3600.5\"", 3600L, 3600L))
+        for ((value, expiresIn, interval) in cases) {
+            val client = FakeApiClient()
+            client.enqueue(
+                """{"device_code":"d","user_code":"u","verification_uri":"https://v",""" +
+                    """"expires_in":$value,"interval":$value}""",
+            )
+
+            val read = deviceAuthenticator(client).requestDeviceAuthorization()
+
+            assertEquals(expiresIn, read.expiresIn, value)
+            assertEquals(interval, read.interval, value)
+        }
+    }
+
+    @Test
     @Tag("authoauthtwodevice707")
     @DisplayName("an expired device token with no refresh token fails locally and sends nothing")
     fun anExpiredDeviceTokenWithNoRefreshTokenFailsLocallyAndSendsNothing() {

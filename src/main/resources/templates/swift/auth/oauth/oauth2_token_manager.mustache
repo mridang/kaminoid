@@ -709,22 +709,20 @@ public final class OAuth2TokenManager: @unchecked Sendable {
 
     /// Defensive parse of the OAuth2 `expires_in` field per RFC 6749 §5.1.
     ///
-    /// Returns `0` (caller skips caching) when the value is missing,
-    /// unparseable, or non-positive. Accepts integers, floors floats,
-    /// and parses digit strings (e.g. `"3600"` from Salesforce). Any value
-    /// above ``maxExpiresInSeconds`` is clamped to it.
+    /// Returns `0` (caller skips caching) when ``parseSeconds(_:)`` finds no
+    /// usable value.
     static func parseExpiresIn(_ raw: Any?) -> Int {
-        guard let raw = raw else { return 0 }
-        if let n = raw as? Int {
-            return max(0, min(n, maxExpiresInSeconds))
-        }
-        if let n = raw as? Int64 {
-            return Int(max(0, min(n, Int64(maxExpiresInSeconds))))
-        }
-        if let d = raw as? Double {
-            return clampedSeconds(d)
-        }
+        parseSeconds(raw) ?? 0
+    }
+
+    /// A number of seconds in a token or device authorization response.
+    /// Accepts integers, floors floats, and parses digit strings (e.g.
+    /// `"3600"` from Salesforce). Any value above ``maxExpiresInSeconds`` is
+    /// clamped to it; a missing, malformed or negative value is `nil`.
+    static func parseSeconds(_ raw: Any?) -> Int? {
         if let n = raw as? NSNumber {
+            /* JSONSerialization reads a JSON boolean as an NSNumber of objCType "c". */
+            guard String(cString: n.objCType) != "c" else { return nil }
             return clampedSeconds(n.doubleValue)
         }
         if let s = raw as? String {
@@ -733,19 +731,19 @@ public final class OAuth2TokenManager: @unchecked Sendable {
                whitespace, newlines included, is trimmed first. */
             let trimmed = s.trimmingCharacters(in: .whitespacesAndNewlines)
             guard trimmed.range(of: "^[0-9]+(\\.[0-9]+)?$", options: .regularExpression) != nil,
-                  let d = Double(trimmed) else { return 0 }
+                  let d = Double(trimmed) else { return nil }
             /* Digits only, so an infinite parse is a number too long for a
                Double: clamp it like any other over-large lifetime. */
             return d.isFinite ? clampedSeconds(d) : maxExpiresInSeconds
         }
-        return 0
+        return nil
     }
 
     /// Floors a floating-point lifetime into whole seconds, clamped to
-    /// ``maxExpiresInSeconds``. A non-finite value is unparseable (`0`); an
-    /// over-large one is clamped before `Int(_:)`, which would trap on it.
-    private static func clampedSeconds(_ value: Double) -> Int {
-        guard value.isFinite, value > 0 else { return 0 }
+    /// ``maxExpiresInSeconds``. A non-finite or negative value is unusable
+    /// (`nil`); an over-large one is clamped before `Int(_:)`, which would trap on it.
+    private static func clampedSeconds(_ value: Double) -> Int? {
+        guard value.isFinite, value >= 0 else { return nil }
         if value >= Double(maxExpiresInSeconds) {
             return maxExpiresInSeconds
         }

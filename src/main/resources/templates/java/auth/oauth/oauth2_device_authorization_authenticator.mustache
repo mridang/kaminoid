@@ -66,7 +66,7 @@ public class OAuth2DeviceAuthorizationAuthenticator extends BaseAuthenticator im
      * @param verificationUri         the URI the user visits to approve the request
      * @param verificationUriComplete the verification URI with the user code included, if sent
      * @param expiresIn               the lifetime of the device code, in seconds
-     * @param interval                the seconds to wait between polls (5 when the server sends none)
+     * @param interval                the seconds to wait between polls (5 when the server sends none, or a negative or malformed one)
      */
     public record DeviceAuthorization(
             String deviceCode,
@@ -162,10 +162,8 @@ public class OAuth2DeviceAuthorizationAuthenticator extends BaseAuthenticator im
                 completeNode != null && completeNode.isTextual() && !completeNode.asText().isEmpty()
                         ? completeNode.asText() : null;
         long expiresIn = OAuth2TokenManager.parseExpiresIn(json.get("expires_in"));
-        JsonNode intervalNode = json.get("interval");
-        long interval = intervalNode == null || intervalNode.isNull()
-                ? DEFAULT_INTERVAL_SECONDS
-                : OAuth2TokenManager.parseExpiresIn(intervalNode);
+        Long parsedInterval = OAuth2TokenManager.parseSeconds(json.get("interval"));
+        long interval = parsedInterval == null ? DEFAULT_INTERVAL_SECONDS : parsedInterval;
         return new DeviceAuthorization(deviceCode, userCode, verificationUri,
                 verificationUriComplete, expiresIn, interval);
     }

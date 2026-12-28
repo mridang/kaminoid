@@ -259,12 +259,8 @@ defmodule {{moduleName}}.Auth.OAuth.OAuth2DeviceAuthorizationAuthenticator do
           value when is_binary(value) and value != "" -> value
           _ -> nil
         end,
-      expires_in: OAuth2TokenManager.lifetime_seconds(parsed["expires_in"]),
-      interval:
-        case parsed["interval"] do
-          nil -> @default_interval_s
-          value -> OAuth2TokenManager.lifetime_seconds(value)
-        end
+      expires_in: OAuth2TokenManager.lifetime_seconds(parsed["expires_in"]) || 0,
+      interval: OAuth2TokenManager.lifetime_seconds(parsed["interval"]) || @default_interval_s
     }
   end
 

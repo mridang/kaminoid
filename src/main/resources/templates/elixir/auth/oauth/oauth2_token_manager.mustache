@@ -591,12 +591,15 @@ defmodule {{moduleName}}.Auth.OAuth.OAuth2TokenManager do
   end
 
   @doc false
-  # A lifetime in whole seconds read like a token response's `expires_in`: an
-  # integer, a floored float or a plain decimal string; anything else is 0, and
-  # a value past one year is one year.
-  @spec lifetime_seconds(term()) :: non_neg_integer()
+  # A number of seconds in a token or device authorization response: an
+  # integer, a floored float or a plain decimal string, where a value past one
+  # year is one year. A missing, malformed or negative value is nil.
+  @spec lifetime_seconds(term()) :: non_neg_integer() | nil
   def lifetime_seconds(value) do
-    value |> parse_expires_in() |> max(0) |> min(@max_expires_in_seconds)
+    case parse_expires_in(value) do
+      seconds when is_integer(seconds) and seconds >= 0 -> min(seconds, @max_expires_in_seconds)
+      _ -> nil
+    end
   end
 
   defp fetch_token(state, token_url, params, request) do
@@ -681,9 +684,9 @@ defmodule {{moduleName}}.Auth.OAuth.OAuth2TokenManager do
           # parse digit strings; on anything unparseable or non-positive,
           # mark the token as immediately stale so the next call refetches
           # (preferable to caching a token of unknown lifetime forever).
-          case parse_expires_in(parsed["expires_in"]) do
+          case lifetime_seconds(parsed["expires_in"]) || 0 do
             expires_in when expires_in > 0 ->
-              lifetime_ms = min(expires_in, @max_expires_in_seconds) * 1000
+              lifetime_ms = expires_in * 1000
               margin_ms = min(@max_expiry_margin_ms, div(div(lifetime_ms, 1000) + 1, 2) * 1000)
               %{new_state | token_expiry: {{moduleName}}.Clock.for_client(new_state.api_client).monotonic_ms() + lifetime_ms - margin_ms}
 
@@ -709,9 +712,9 @@ defmodule {{moduleName}}.Auth.OAuth.OAuth2TokenManager do
   defp parse_expires_in(value) when is_binary(value) do
     case Regex.run(~r/\A\s*(\d+)(?:\.\d+)?\s*\z/, value, capture: :all_but_first) do
       [whole] -> String.to_integer(whole)
-      nil -> 0
+      nil -> nil
     end
   end
 
-  defp parse_expires_in(_), do: 0
+  defp parse_expires_in(_), do: nil
 end

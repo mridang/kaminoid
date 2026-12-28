@@ -2813,19 +2813,31 @@ func TestOAuth2TokenManager_CancellingTheContextEndsTheDevicePollAndTheDeviceAut
 	})
 }
 
-// bhv: langgo151
-func TestOAuth2TokenManager_ANegativeOrMalformedIntervalIsTheDefaultAndSuchALifetimeIsZero(t *testing.T) {
+// bhv: authoauthtwodevice708
+func TestOAuth2TokenManager_ANegativeOrMalformedDeviceIntervalIsFiveSecondsAndSuchALifetimeIsZero(t *testing.T) {
 	t.Parallel()
-	for _, value := range []string{"-1", "-1.5", `"-1"`, `"3600."`, `".5"`} {
+	for _, row := range []struct {
+		value               string
+		expiresIn, interval int64
+	}{
+		{`-1`, 0, 5},
+		{`-0.5`, 0, 5},
+		{`"-1"`, 0, 5},
+		{`"3600."`, 0, 5},
+		{`".5"`, 0, 5},
+		{`"soon"`, 0, 5},
+		{`true`, 0, 5},
+		{`"3600.5"`, 3600, 3600},
+	} {
 		client := &recordingTokenClient{responses: []fakeResponse{
-			{body: `{"device_code":"d","user_code":"u","verification_uri":"https://auth.example.com","expires_in":` + value + `,"interval":` + value + `}`, statusCode: 200},
+			{body: `{"device_code":"d","user_code":"u","verification_uri":"https://v","expires_in":` + row.value + `,"interval":` + row.value + `}`, statusCode: 200},
 		}}
 		got, err := newDeviceAuthenticator(client, nil).RequestDeviceAuthorization()
 		if err != nil {
-			t.Fatalf("%s: unexpected error: %v", value, err)
+			t.Fatalf("%s: unexpected error: %v", row.value, err)
 		}
-		if got.Interval != 5 || got.ExpiresIn != 0 {
-			t.Errorf("%s: expected the default interval 5 and no lifetime, got %d and %d", value, got.Interval, got.ExpiresIn)
+		if got.ExpiresIn != row.expiresIn || got.Interval != row.interval {
+			t.Errorf("%s: expected %d and %d, got %d and %d", row.value, row.expiresIn, row.interval, got.ExpiresIn, got.Interval)
 		}
 	}
 }

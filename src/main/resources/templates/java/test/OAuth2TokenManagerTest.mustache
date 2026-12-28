@@ -2024,6 +2024,30 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
+    @Tag("authoauthtwodevice708")
+    @DisplayName("a negative or malformed device interval is five seconds and such a lifetime is zero")
+    void aNegativeOrMalformedDeviceIntervalIsFiveSecondsAndSuchALifetimeIsZero() {
+        for (String value : java.util.List.of("-1", "-0.5", "\"-1\"", "\"3600.\"", "\".5\"", "\"soon\"", "true")) {
+            OAuth2DeviceAuthorizationAuthenticator.DeviceAuthorization read = deviceAnswerWith(value);
+
+            assertEquals(0L, read.expiresIn(), value);
+            assertEquals(5L, read.interval(), value);
+        }
+        OAuth2DeviceAuthorizationAuthenticator.DeviceAuthorization fraction = deviceAnswerWith("\"3600.5\"");
+        assertEquals(3600L, fraction.expiresIn());
+        assertEquals(3600L, fraction.interval());
+    }
+
+    private static OAuth2DeviceAuthorizationAuthenticator.DeviceAuthorization deviceAnswerWith(String value) {
+        String body = "{\"device_code\":\"d\",\"user_code\":\"u\",\"verification_uri\":\"https://v\","
+                + "\"expires_in\":" + value + ",\"interval\":" + value + "}";
+        return deviceAuthenticator(
+                sequenceClient(new java.util.ArrayList<>(), new java.util.ArrayList<>(), answer(200, body)),
+                new java.util.ArrayList<>())
+                .requestDeviceAuthorization();
+    }
+
+    @Test
     @Tag("authoauthtwodevice707")
     @DisplayName("an expired device token with no refresh token fails locally and sends nothing")
     void expiredDeviceTokenWithNoRefreshTokenFailsLocallyAndSendsNothing() {
