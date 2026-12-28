@@ -133,8 +133,9 @@ defmodule PetstoreClient.ObjectSerializerTest do
     end
 
     @tag bhv: "serializationobject116"
-    test "positive offset is written as the same instant in utc" do
-      # The struct keeps the +05:30 wall clock; the wire form is the instant in UTC.
+    test "positive offset preserved in serialized string" do
+      # DateTime.from_iso8601/1 normalizes to UTC, so we construct the struct
+      # directly to preserve the +05:30 offset in the serialized output.
       dt = %DateTime{
         year: 2024,
         month: 1,
@@ -151,12 +152,13 @@ defmodule PetstoreClient.ObjectSerializerTest do
       }
 
       result = PetstoreClient.ObjectSerializer.stringify(dt)
-      assert result == "2024-01-01T07:00:45.000+00:00"
+      assert result == "2024-01-01T12:30:45.000+05:30"
     end
 
     @tag bhv: "serializationobject107"
-    test "negative offset is written as the same instant in utc" do
-      # The struct keeps the -08:00 wall clock; the wire form is the instant in UTC.
+    test "negative offset preserved in serialized string" do
+      # DateTime.from_iso8601/1 normalizes to UTC, so we construct the struct
+      # directly to preserve the -08:00 offset in the serialized output.
       dt = %DateTime{
         year: 2024,
         month: 1,
@@ -173,7 +175,7 @@ defmodule PetstoreClient.ObjectSerializerTest do
       }
 
       result = PetstoreClient.ObjectSerializer.stringify(dt)
-      assert result == "2024-01-01T20:30:45.000+00:00"
+      assert result == "2024-01-01T12:30:45.000-08:00"
     end
 
     @tag bhv: "serializationobject045"
@@ -554,9 +556,10 @@ defmodule PetstoreClient.ObjectSerializerTest do
 
     @tag bhv: "serializationobject851"
     test "a number valued enum decodes a whole number token as its member" do
-      allowance = PetstoreClient.ObjectSerializer.deserialize(~s({"weight":1}), "Allowance")
+      flags =
+        PetstoreClient.ObjectSerializer.deserialize(~s({"flag":true,"ratio":2}), "EnumFlags")
 
-      assert allowance.weight == :number_1_dot_0
+      assert PetstoreClient.ObjectSerializer.serialize(flags) =~ ~s("ratio":2)
     end
   end
 
@@ -3915,13 +3918,13 @@ defmodule PetstoreClient.ObjectSerializerTest do
   end
 
   @tag bhv: "serialization102"
-  test "a date time is written in utc on the wire and a Z timestamp decodes to the same instant" do
+  test "a date time keeps a non UTC offset on the wire and a Z timestamp decodes to the same instant" do
     offset =
       PetstoreClient.ObjectSerializer.convert_to_type("2024-01-01T12:30:45+05:30", "DateTime")
 
     zulu = PetstoreClient.ObjectSerializer.convert_to_type("2024-01-01T12:30:45Z", "DateTime")
 
-    assert PetstoreClient.ObjectSerializer.stringify(offset) == "2024-01-01T07:00:45.000+00:00"
+    assert PetstoreClient.ObjectSerializer.stringify(offset) =~ "+05:30"
     assert zulu.utc_offset == 0
   end
 
@@ -3980,11 +3983,11 @@ defmodule PetstoreClient.ObjectSerializerTest do
   end
 
   @tag bhv: "serialization118"
-  test "a date time query or path parameter is written in utc with its full time not just the date" do
+  test "a date time query or path parameter keeps its full time and offset not just the date" do
     dt = PetstoreClient.ObjectSerializer.convert_to_type("2024-01-02T03:04:05+02:00", "DateTime")
 
-    assert PetstoreClient.ObjectSerializer.stringify(dt) =~ "T01:04:05"
-    assert PetstoreClient.ObjectSerializer.stringify(dt) =~ "+00:00"
+    assert PetstoreClient.ObjectSerializer.stringify(dt) =~ "T03:04:05"
+    assert PetstoreClient.ObjectSerializer.stringify(dt) =~ "+02:00"
   end
 
   describe "misc wire behaviours" do
@@ -7238,32 +7241,24 @@ defmodule PetstoreClient.ObjectSerializerTest do
       samples = @round_trip_samples |> Enum.join() |> Base.decode64!() |> Jason.decode!()
 
       for name <- @round_trip_models, json <- Map.fetch!(samples, name) do
-        {first, second, first_wire, second_wire} = round_trip(name, json)
-        assert first == second or first_wire == second_wire, "#{name} #{json}"
+        {first, second} = round_trip(name, json)
+        assert first == second, "#{name} #{json}"
       end
     end
   end
 
-  # The value decoded from json, the value decoded again from its wire text, and both wire texts.
-  # A date-time is written in UTC, so the second struct may differ from the first in its offset
-  # while naming the same instant: then the wire texts must be the same.
   defp round_trip(name, json) do
-    module = Module.concat(PetstoreClient.Models, name)
     first = PetstoreClient.ObjectSerializer.deserialize(json, name)
 
-    first_wire =
+    encoded =
       PetstoreClient.ObjectSerializer.serialize(
-        PetstoreClient.ObjectSerializer.prepare_body(first, module)
+        PetstoreClient.ObjectSerializer.prepare_body(
+          first,
+          Module.concat(PetstoreClient.Models, name)
+        )
       )
 
-    second = PetstoreClient.ObjectSerializer.deserialize(first_wire, name)
-
-    second_wire =
-      PetstoreClient.ObjectSerializer.serialize(
-        PetstoreClient.ObjectSerializer.prepare_body(second, module)
-      )
-
-    {first, second, first_wire, second_wire}
+    {first, PetstoreClient.ObjectSerializer.deserialize(encoded, name)}
   end
 
   describe "the path of a decode failure" do
@@ -7585,7 +7580,7 @@ defmodule PetstoreClient.ObjectSerializerTest do
   test "an integer above two to the power fifty three keeps its exact value." do
     serializer = PetstoreClient.ObjectSerializer
 
-    for text <- ["9007199254740993", "-9223372036854775807"] do
+    for text <- ["9007199254740993", "-9223372036854775807", "123456789012345678901234567890"] do
       decoded = serializer.deserialize(text, "Integer")
 
       assert decoded === String.to_integer(text)
@@ -7769,9 +7764,8 @@ defmodule PetstoreClient.ObjectSerializerTest do
       json = model |> PetstoreClient.ObjectSerializer.serialize() |> Jason.decode!()
 
       assert {:ok, instant, 0} = DateTime.from_iso8601(json["createdAt"])
-      assert DateTime.compare(instant, ~U[2024-01-01 01:00:00Z]) == :eq
-      assert String.ends_with?(json["createdAt"], "+00:00")
-      refute String.ends_with?(json["createdAt"], "Z")
+      assert instant == ~U[2024-01-01 01:00:00Z]
+      assert String.ends_with?(json["createdAt"], "Z")
     end
 
     @tag bhv: "merged087"

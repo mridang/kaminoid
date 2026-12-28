@@ -319,12 +319,22 @@ export abstract class AbstractApiClient implements ApiClient {
         ...request,
       });
       /* OpenSSL and undici codes for a rejected certificate or failed TLS handshake. */
-      if (
-        /^(ERR_TLS_|ERR_SSL_|ERR_CERT_|CERT_|UNABLE_TO_|SELF_SIGNED_|DEPTH_ZERO_)/.test(
-          causeCode,
-        )
+      /* The code of a TLS or certificate failure may sit deeper in the cause chain than the first cause. */
+      let link: unknown = error;
+      for (
+        let depth = 0;
+        link != null && typeof link === "object" && depth < 8;
+        depth++
       ) {
-        AbstractApiClient.tlsFailures.add(networkError);
+        if (
+          /^(ERR_TLS_|ERR_SSL_|ERR_CERT_|CERT_|UNABLE_TO_|SELF_SIGNED_|DEPTH_ZERO_)/.test(
+            String(field(link, "code") ?? ""),
+          )
+        ) {
+          AbstractApiClient.tlsFailures.add(networkError);
+          break;
+        }
+        link = field(link, "cause");
       }
       return networkError;
     }

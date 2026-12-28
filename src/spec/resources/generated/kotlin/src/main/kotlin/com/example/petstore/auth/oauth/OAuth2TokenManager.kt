@@ -654,7 +654,7 @@ class OAuth2TokenManager {
             return 0L
         }
         val asDouble = raw.toDoubleOrNull() ?: return 0L
-        if (asDouble.isNaN() || asDouble.isInfinite() || asDouble <= 0.0) {
+        if (asDouble.isNaN() || asDouble.isInfinite()) {
             return 0L
         }
         return floor(asDouble).toLong()

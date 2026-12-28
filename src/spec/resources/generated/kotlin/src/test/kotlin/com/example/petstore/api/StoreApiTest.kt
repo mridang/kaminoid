@@ -287,7 +287,7 @@ class StoreApiTest {
             val api =
                 capturingStoreApi("""{"id":1}""", capture = { request, text ->
                     sent = text
-                    contentType = request.body.contentType?.toString() ?: request.headers["Content-Type"]
+                    contentType = request.headers["Content-Type"]
                 })
             val order =
                 Order(

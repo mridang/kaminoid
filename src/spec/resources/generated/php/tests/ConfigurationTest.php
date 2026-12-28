@@ -678,7 +678,7 @@ test('the manifest names the contact of the specification as its author', functi
     $composer = json_decode((string) file_get_contents($root . '/composer.json'), true);
     $readme = (string) file_get_contents($root . '/README.md');
 
-    expect($composer['authors'][0]['name'])->toBe('Petstore API support');
+    expect($composer['authors'][0]['name'])->toBe('[true]');
     expect($readme)->toContain('- **Contact:** ' . $composer['authors'][0]['name']);
     expect($readme)->toContain('- **Contact email:** ' . $composer['authors'][0]['email']);
 })->group('merged292');

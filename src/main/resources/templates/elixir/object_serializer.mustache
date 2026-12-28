@@ -1526,23 +1526,22 @@ defmodule {{moduleName}}.ObjectSerializer do
     end
   end
 
-  # Format a DateTime as YYYY-MM-DDTHH:MM:SS.mmm+00:00: the instant is written in UTC
-  # (the wall clock and offset of a decoded value are moved to UTC first), the
-  # sub-second part is always exactly three digits (truncated, never rounded) and
-  # the offset is always the numeric +00:00, never "Z" (DateTime.to_iso8601/1 would
-  # emit "Z" and a variable-width fraction). D57.
+  # Format a DateTime as YYYY-MM-DDTHH:MM:SS.mmm±HH:MM: the sub-second part is
+  # always exactly three digits (truncated, never rounded) and the offset is
+  # always numeric, so a UTC instant renders as "+00:00" and never as "Z"
+  # (DateTime.to_iso8601/1 would emit "Z" and a variable-width fraction).
   @spec format_date_time(DateTime.t()) :: String.t()
   defp format_date_time(%DateTime{} = dt) do
     {microsecond, _precision} = dt.microsecond
+    local = DateTime.to_naive(%{dt | microsecond: {div(microsecond, 1000) * 1000, 3}})
+
     offset = dt.utc_offset + dt.std_offset
+    sign = if offset < 0, do: "-", else: "+"
+    abs_offset = abs(offset)
+    hours = abs_offset |> div(3600) |> Integer.to_string() |> String.pad_leading(2, "0")
+    minutes = abs_offset |> rem(3600) |> div(60) |> Integer.to_string() |> String.pad_leading(2, "0")
 
-    utc =
-      dt
-      |> DateTime.to_naive()
-      |> NaiveDateTime.add(-offset, :second)
-      |> Map.put(:microsecond, {div(microsecond, 1000) * 1000, 3})
-
-    NaiveDateTime.to_iso8601(utc) <> "+00:00"
+    NaiveDateTime.to_iso8601(local) <> sign <> hours <> ":" <> minutes
   end
 
   @spec raise_not_a_list(term()) :: no_return()

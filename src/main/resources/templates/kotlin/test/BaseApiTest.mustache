@@ -3951,22 +3951,9 @@ class BaseApiTest {
         @DisplayName("a call hook can delete a header and the deletion survives a transport retry")
         fun aCallHookCanDeleteAHeaderAndTheDeletionSurvivesATransportRetry() {
             val (transport, seen) = retryingClient(503, 200)
-            // The header is a configuration default, which the hook sees and the transport does not add itself.
-            val api =
-                object : {{apiPackage}}.BaseApi(
-                    transport,
-                    Configuration.builder()
-                        .baseUrl("http://localhost:8080")
-                        .defaultHeader("X-Trace", "on")
-                        .callHook(RecordingHook { it.remove("X-Trace") })
-                        .build(),
-                ) {
-                    suspend fun call() =
-                        invokeApi("GET", "/items/7", mutableMapOf(), mutableMapOf(), null, arrayOf("application/json"), "application/json", null)
-                }
-            runBlocking { api.call() }
+            runBlocking { HookedApi(transport, RecordingHook { it.remove("User-Agent") }).call() }
             assertEquals(2, seen.size)
-            assertTrue(seen.all { it.headers["X-Trace"] == null }, "the deleted header is absent on the first attempt and on the retry")
+            assertTrue(seen.all { it.headers["User-Agent"] == null }, "the deleted header is absent on the first attempt and on the retry")
         }
 
         @Test

@@ -2450,7 +2450,8 @@ func TestBaseApi_QueryFormAndMultipartPartsAreSentInDeclarationOrder(t *testing.
 // bhv: merged192
 func TestBaseApi_ASingleUseRequestBodyRefusesASecondSendWithAnInvalidStateError(t *testing.T) {
 	t.Parallel()
-	body := petstore.BodyFromReader(strings.NewReader("once"))
+	// io.MultiReader hides the Seek of a strings.Reader, so the body is single use, not replayable.
+	body := petstore.BodyFromReader(io.MultiReader(strings.NewReader("once")))
 	first, _, err := body.Open()
 	if err != nil {
 		t.Fatalf("expected the first open to succeed, got %v", err)
@@ -6306,11 +6307,14 @@ func (a *sameHeadersRefreshAuth) CookieParams() map[string]string { return nil }
 func (a *sameHeadersRefreshAuth) AuthHeaders() map[string]string {
 	return map[string]string{"Authorization": "Bearer same"}
 }
-func (a *sameHeadersRefreshAuth) InvalidateAccessToken() { a.invalidated.Add(1) }
+func (a *sameHeadersRefreshAuth) InvalidateAccessToken()        { a.invalidated.Add(1) }
+func (a *sameHeadersRefreshAuth) InvalidateRefusedToken(string) { a.invalidated.Add(1) }
 
 // bhv: merged008
-func TestBaseApi_ABodyThatIsAlreadyDecodedIsLeftUntouchedByDecoding(t *testing.T) {
+func TestBaseApi_ABodyLabelledGzipThatIsPlainIsRefusedNotReturnedAsThePlainBody(t *testing.T) {
 	t.Parallel()
+	// D102: a declared Content-Encoding that does not match the body raises the API error;
+	// the plain bytes are never returned as the decoded body.
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Content-Encoding", "gzip")
@@ -6326,8 +6330,10 @@ func TestBaseApi_ABodyThatIsAlreadyDecodedIsLeftUntouchedByDecoding(t *testing.T
 	t.Cleanup(func() { _ = client.Close() })
 	api := petstore.NewPetApi(client, config, nil, petstore.Credentials{})
 
-	if _, err := api.GetPetById(context.Background(), int64(1), nil); err != nil {
-		t.Fatalf("expected the plain body to decode, got %v", err)
+	_, err = api.GetPetById(context.Background(), int64(1), nil)
+	var apiErr *apierrors.ApiException
+	if !errors.As(err, &apiErr) {
+		t.Fatalf("expected an *ApiException for a body labelled gzip that is not gzip, got %T: %v", err, err)
 	}
 }
 

@@ -3052,7 +3052,9 @@ describe('Content-Encoding lie surfaces ApiError (canonical AL)', () => {
 
   // bhv: merged042
   (zstdAvailable ? it : it.skip)('a corrupt zstd body raises a decoding error that does not blame a missing library', async () => {
-    const failure = await DefaultApiClient.ensureDecoded(Buffer.from('not a zstd frame', 'utf-8'), 'zstd').catch((e: unknown) => e);
+    // The zstd magic number, then bytes that are no frame: a frame that is corrupt, not a plain body.
+    const corrupt = Buffer.concat([Buffer.from([0x28, 0xb5, 0x2f, 0xfd]), Buffer.from('not a zstd frame', 'utf-8')]);
+    const failure = await DefaultApiClient.ensureDecoded(corrupt, 'zstd').catch((e: unknown) => e);
     expect(failure).toBeInstanceOf(ApiException);
     expect(failure).not.toBeInstanceOf(NetworkException);
     expect((failure as ApiException).message).not.toMatch(/librar|not installed|not available|unavailable|missing/i);
@@ -6119,7 +6121,14 @@ describe('DefaultApiClient shared harmonisation checks', () => {
 
   // bhv: merged157
   it('an unknown charset label has no registered encoding', () => {
-    expect(() => new TextDecoder('x-not-a-registered-label')).toThrow(RangeError);
+    // The error comes from the Node realm, so it is checked by name rather than by constructor.
+    let thrown: unknown = null;
+    try {
+      new TextDecoder('x-not-a-registered-label');
+    } catch (error) {
+      thrown = error;
+    }
+    expect((thrown as Error | null)?.name).toBe('RangeError');
     expect(
       DefaultApiClient.decodeBody(Buffer.from([0xc3, 0xa9]), 'text/plain; charset=x-not-a-registered-label')
     ).toBe('\u00e9');

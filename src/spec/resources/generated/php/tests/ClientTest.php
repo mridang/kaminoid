@@ -1512,7 +1512,7 @@ test('the generated docs cancel through the per call option only', function (): 
     $readme = (string) file_get_contents(__DIR__ . '/../README.md');
 
     expect($readme)->toContain('Options(cancellationToken: $token));');
-    expect($readme)->not->toContain('Options()->cancellationToken(');
+    expect($readme)->not->toContain('->cancellationToken(');
 })->group('merged279');
 
 test('the readme names the request context that errors carry', function (): void {
