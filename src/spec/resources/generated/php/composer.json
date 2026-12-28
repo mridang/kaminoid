@@ -38,6 +38,11 @@
             "pestphp/pest-plugin": true,
             "php-http/discovery": false,
             "tbachert/spi": false
+        },
+        "audit": {
+            "ignore": {
+                "PKSA-qy5v-gxdx-fbz2": "php-http/message 1.x reaches the tests only through testcontainers"
+            }
         }
     },
     "suggest": {
