@@ -55,9 +55,9 @@ impl<'de> serde::Deserialize<'de> for DossierLifetimeChannelsEnum {
 
 /// Serde default for the optional `channels` field: when the property is
 /// ABSENT from the wire payload the schema's `default` applies, so an
-/// omitted `channels` deserializes to the schema default, the value that
-/// `default_channels` returns. An explicit `null` still maps to `None`, and
-/// a present value is taken as-is.
+/// omitted `channels` deserializes to `Some(vec![DossierLifetimeChannelsEnum::Portal, DossierLifetimeChannelsEnum::Event, DossierLifetimeChannelsEnum::Courier])`,
+/// the schema default. An explicit `null` still maps to `None`, and a present
+/// value is taken as-is.
 fn default_channels() -> Option<Vec<DossierLifetimeChannelsEnum>> {
     Some(vec![
         DossierLifetimeChannelsEnum::Portal,

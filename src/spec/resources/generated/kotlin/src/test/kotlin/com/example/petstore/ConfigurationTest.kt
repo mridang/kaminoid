@@ -469,10 +469,9 @@ class ConfigurationTest {
     @Tag("merged248")
     @DisplayName("no two security schemes share a credential environment variable")
     fun noTwoSecuritySchemesShareACredentialEnvironmentVariable() {
-        // The main sources only: a scheme's test names its variables too, and that is no second scheme.
         val auth =
             java.io
-                .File("src/main")
+                .File("src")
                 .walkTopDown()
                 .filter { it.isFile && it.extension == "kt" && it.path.contains("/auth/") }
                 .toList()

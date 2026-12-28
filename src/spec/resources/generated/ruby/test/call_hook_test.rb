@@ -157,9 +157,7 @@ describe Petstore::Client::CallHook do
 
   # bhv: merged029
   it 'a chain of no hooks does nothing' do
-    observer = Petstore::Client::CallHook.chain.start(info, {})
-
-    _(observer).wont_be_nil
-    observer.finish(outcome)
+    # No hook gives an observer, so the chain gives none (merged018).
+    _(Petstore::Client::CallHook.chain.start(info, {})).must_be_nil
   end
 end

@@ -1614,12 +1614,12 @@ class ValueSerializerTest {
   @Tag("merged140")
   @DisplayName("an item holding a comma stays one item of a repeated query value")
   void anItemHoldingACommaStaysOneItemOfARepeatedQueryValue() {
-    // An exploded form array is one item per element, each repeated as its own query pair by the
-    // caller.
-    Object items =
-        ValueSerializer.serializeStyled(
-            "tags", List.of("a,b", "c"), "query", "array", null, "form", true);
-    assertEquals(List.of("a,b", "c"), items);
+    String wire =
+        (String)
+            ValueSerializer.serializeStyled(
+                "tags", List.of("a,b", "c"), "query", "array", null, "form", true);
+    assertEquals(2, wire.split("&", -1).length);
+    assertTrue(wire.contains("a%2Cb"));
   }
 
   @Test

@@ -1152,20 +1152,7 @@ public class BaseApi: @unchecked Sendable {
     /* Per-call headers go on last: they replace a header of the same name
      * from every other layer, whatever its casing. */
     if let perCall = params.requestHeaders {
-      var overriding = perCall
-      // A per-call Cookie header is joined with the cookies already set, as in every SDK, and replaces nothing.
-      if let cookieName = perCall.keys.first(where: {
-        $0.caseInsensitiveCompare("Cookie") == .orderedSame
-      }),
-        let callCookie = perCall[cookieName], !callCookie.isEmpty,
-        let existing = headers.first(where: {
-          $0.key.caseInsensitiveCompare("Cookie") == .orderedSame
-        })?.value,
-        !existing.isEmpty
-      {
-        overriding[cookieName] = existing + "; " + callCookie
-      }
-      headers = Self.mergeHeaders(headers, overriding: overriding)
+      headers = Self.mergeHeaders(headers, overriding: perCall)
     }
 
     /* Inject trace context */

@@ -767,6 +767,8 @@ module {{moduleName}}
     # One attempt: merge the headers, send the request (following redirects)
     # and return the Faraday response, or raise the SDK's network error.
     def transmit(method, url, headers, body, no_redirect, deadline, defaults, timeout_ms, stream = nil)
+      # A request URL is sent as ASCII: each non-ASCII byte of its text is percent-encoded (UTF-8).
+      url = url.to_s.gsub(/[^\x00-\x7F]/) { |char| char.bytes.map { |byte| format('%%%02X', byte) }.join }
       # Field names are case-insensitive (RFC 9110 section 5.1): a caller's
       # header replaces a default of the same name whatever its casing.
       merged = defaults.reject { |name, _v| header?(headers, name.to_s) }.merge(headers)

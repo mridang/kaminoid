@@ -772,10 +772,10 @@ describe Petstore::Client::ValueSerializer do
     end
 
     # bhv: serialization118
-    it 'a date time query or path parameter keeps its full time and offset not just the date' do
+    it 'a date time query or path parameter keeps its full time as the same instant in utc not just the date' do
       value = DateTime.parse('2024-01-15T01:02:03+02:00')
       result = Petstore::Client::ValueSerializer.serialize_styled('at', value, :path, 'Time', nil, 'simple', false)
-      _(result).must_equal('2024-01-15T01:02:03.000+02:00')
+      _(result).must_equal('2024-01-14T23:02:03.000+00:00')
     end
 
     # bhv: serializationparam048

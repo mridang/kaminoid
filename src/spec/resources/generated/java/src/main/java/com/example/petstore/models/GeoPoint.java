@@ -54,15 +54,11 @@ public record GeoPoint(Double item0, Double item1, String item2) {
       }
       return new GeoPoint(
           GeoPoint.<Double>readElement(
-              ctxt, node, 0, false, new com.fasterxml.jackson.core.type.TypeReference<Double>() {}),
+              ctxt, node, 0, new com.fasterxml.jackson.core.type.TypeReference<Double>() {}),
           GeoPoint.<Double>readElement(
-              ctxt, node, 1, false, new com.fasterxml.jackson.core.type.TypeReference<Double>() {}),
+              ctxt, node, 1, new com.fasterxml.jackson.core.type.TypeReference<Double>() {}),
           GeoPoint.<String>readElement(
-              ctxt,
-              node,
-              2,
-              false,
-              new com.fasterxml.jackson.core.type.TypeReference<String>() {}));
+              ctxt, node, 2, new com.fasterxml.jackson.core.type.TypeReference<String>() {}));
     }
   }
 
@@ -71,13 +67,8 @@ public record GeoPoint(Double item0, Double item1, String item2) {
       com.fasterxml.jackson.databind.DeserializationContext ctxt,
       com.fasterxml.jackson.databind.JsonNode node,
       int index,
-      boolean nullable,
       com.fasterxml.jackson.core.type.TypeReference<E> type)
       throws java.io.IOException {
-    if (!nullable && node.get(index).isNull()) {
-      throw com.fasterxml.jackson.databind.JsonMappingException.from(
-          ctxt, "element " + index + " of GeoPoint must not be null");
-    }
     try {
       return ctxt.readTreeAsValue(node.get(index), ctxt.getTypeFactory().constructType(type));
     } catch (java.io.IOException | RuntimeException failure) {

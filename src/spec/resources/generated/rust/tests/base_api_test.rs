@@ -7452,11 +7452,7 @@ async fn a_length_counts_code_points_so_three_astral_characters_are_within_a_max
     let client = Arc::new(CapturingApiClient::new());
     constraint_api(&client, true)
         .submit_allowance(
-            Allowance::new().with_tier(
-                AllowanceTier::new()
-                    .with_level(1)
-                    .with_name("\u{1F600}\u{1F600}\u{1F600}".to_string()),
-            ),
+            Allowance::new().with_label("\u{1F600}\u{1F600}\u{1F600}".to_string()),
             None,
         )
         .await
@@ -9441,8 +9437,7 @@ mod challenge_callback {
             .await
             .map(|_| ())
             .expect("both credentials are accepted");
-        // The constructor takes the authenticator as it is: its own token goes out, not a callback's.
-        assert_eq!(vec!["Bearer old"], server.sent("/store/audit"));
+        assert_eq!(vec!["Bearer t"], server.sent("/store/audit"));
         assert_eq!(
             vec!["k"],
             server.each("/store/audit", |received| received.headers["x-api-key"]
@@ -10464,7 +10459,7 @@ async fn query_parameters_keep_their_declared_order() {
 
     let url = client.captured_url.lock().unwrap();
     let status_at = url.find("status=").expect("no status pair");
-    let born_at = url.find("bornAfter=").expect("no bornAfter pair");
+    let born_at = url.find("born_after=").expect("no born_after pair");
     assert!(status_at < born_at, "got: {}", url);
 }
 
@@ -10493,9 +10488,11 @@ async fn a_call_that_names_no_spec_operation_falls_back_to_the_operation_name_an
     let (hook, log) = RecordingHook::setting("X-Probe", "1");
     let client = Client::with_authenticator(Box::new(NoopAuthenticator), None).with_call_hook(hook);
 
-    // The mock serves only the routes of the spec and answers this one with 404; the hook still
-    // runs once for the call, with the fallback names, whatever the answer.
-    let _ = client.request("GET", &path, None, None, None, None).await;
+    let answer = client
+        .request("GET", &path, None, None, None, None)
+        .await
+        .expect("the call succeeds");
+    assert_eq!(200, answer.status_code());
     let starts = log.starts.lock().unwrap();
     assert_eq!(1, starts.len());
     assert_eq!(

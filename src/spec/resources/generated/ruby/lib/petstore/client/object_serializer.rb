@@ -488,7 +488,8 @@ module Petstore::Client
       when TrueClass, FalseClass
         value ? 'true' : 'false'
       when Time, DateTime
-        value.strftime(DEFAULT_DATETIME_FORMAT)
+        # The wire form is the instant in UTC, whatever offset the value holds.
+        value.to_time.getutc.strftime(DEFAULT_DATETIME_FORMAT)
       when Tod::TimeOfDay
         # 4.8: format: time → HH:MM:SS, plus .SSS when the milliseconds are not zero.
         format_time_of_day(value)
@@ -605,7 +606,7 @@ module Petstore::Client
       when Time, DateTime
         # Before the Date arm: DateTime is a Date subclass and would otherwise
         # be sent as Date#to_s without the canonical fractional seconds.
-        object.strftime(DEFAULT_DATETIME_FORMAT)
+        object.to_time.getutc.strftime(DEFAULT_DATETIME_FORMAT)
       when Date
         # Date#to_s emits ISO-8601 calendar form.
         object.to_s
@@ -945,6 +946,9 @@ module Petstore::Client
       members = klass.members
       values = data.each_with_index.map do |value, index|
         decode_at(index) do
+          # A null element is refused where the element is a number or a boolean, as in a container (convert_element).
+          raise Errors::SerializationException, "Null element in a tuple of #{klass}" if value.nil? && model_type?(types[index]) || value.nil? && %w[Integer Float Boolean].include?(types[index])
+
           converted = value.nil? ? nil : convert_to_type(value, types[index])
           fmt = formats[members[index]]
           converted.nil? || fmt.nil? ? converted : apply_format_on_deserialize(converted, fmt)
@@ -1316,11 +1320,11 @@ module Petstore::Client
       when 'byte{}'
         raise Errors::SerializationException, "Expected Hash for format: byte{}, got #{value.class}" unless value.is_a?(Hash)
 
-        value.transform_values { |item| encode_byte(item) }
+        value.sort_by { |key, _item| key.to_s }.to_h.transform_values { |item| encode_byte(item) }
       when 'uuid{}'
         raise Errors::SerializationException, "Expected Hash for format: uuid{}, got #{value.class}" unless value.is_a?(Hash)
 
-        value.transform_values { |item| validate_uuid(item) }
+        value.sort_by { |key, _item| key.to_s }.to_h.transform_values { |item| validate_uuid(item) }
       else
         value
       end

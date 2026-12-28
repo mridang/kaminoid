@@ -22,9 +22,9 @@ fn default_{{fieldBareName}}() -> {{{typeText}}} {
 {{#vendorExtensions.rust.when.valueSerdeDefault}}
 /// Serde default for the optional `{{name}}` field: when the property is
 /// ABSENT from the wire payload the schema's `default` applies, so an
-/// omitted `{{{baseName}}}` deserializes to the schema default, the value that
-/// `default_{{fieldBareName}}` returns. An explicit `null` still maps to `None`, and
-/// a present value is taken as-is.
+/// omitted `{{{baseName}}}` deserializes to `{{{fieldOptionalDefault}}}`,
+/// the schema default. An explicit `null` still maps to `None`, and a present
+/// value is taken as-is.
 fn default_{{fieldBareName}}() -> {{{typeText}}} {
     {{{fieldOptionalDefault}}}
 }

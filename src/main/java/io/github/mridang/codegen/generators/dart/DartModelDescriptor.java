@@ -203,8 +203,7 @@ public final class DartModelDescriptor {
             .defaultForm(DefaultForm.BYTES, "Uint8List.fromList([{1}])")
             .defaultForm(DefaultForm.BINARY, "Uint8List.fromList([{1}])")
             .defaultForm(DefaultForm.ENUM_MEMBER, "{0}.{1}")
-            // A date default is UTC midnight, the same instant the date decoder (parseDate) returns.
-            .defaultForm(DefaultForm.DATE, "DateTime.parse('{0}T00:00:00Z')")
+            .defaultForm(DefaultForm.DATE, "DateTime.parse('{0}')")
             .defaultForm(DefaultForm.DATE_TIME, "DateTime.parse('{0}')")
             .inclusiveUnionDefaultNeedsModelVariant(true)
             .defaultForm(DefaultForm.DECIMAL, "Decimal.parse('{0}')")

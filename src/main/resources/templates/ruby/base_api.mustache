@@ -1379,7 +1379,10 @@ module {{moduleName}}
             items.compact.map do |item|
               # A model, map or nested array is written as compact JSON, the
               # default contentType of the specification for such a value.
-              text = if item.is_a?(Hash) || item.is_a?(Struct) || item.is_a?(Array) || item.respond_to?(:to_hash)
+              # Bytes (a binary string) are written as standard base64 text, as a binary body is.
+              text = if item.is_a?(String) && item.encoding == Encoding::BINARY
+                       [item].pack('m0')
+                     elsif item.is_a?(Hash) || item.is_a?(Struct) || item.is_a?(Array) || item.respond_to?(:to_hash)
                        ::{{moduleName}}::ObjectSerializer.serialize(item)
                      else
                        ::{{moduleName}}::ObjectSerializer.stringify(item)

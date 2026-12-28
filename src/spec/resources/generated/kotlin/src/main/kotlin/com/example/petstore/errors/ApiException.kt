@@ -13,7 +13,6 @@ import com.example.petstore.ObjectSerializer
 import com.example.petstore.ResponseHeaders
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -265,8 +264,6 @@ open class ApiException : OpenAPIException {
                 ObjectSerializer()
                     .parseToJsonElement(responseBody)
                     .takeIf { it !is JsonPrimitive || it.isString || jsonLiteral.matches(it.content) }
-                    // A JSON null is an absent body, as in every other SDK: the property is null, not a JsonNull.
-                    ?.takeUnless { it is JsonNull }
             } catch (_: SerializationException) {
                 null
             }

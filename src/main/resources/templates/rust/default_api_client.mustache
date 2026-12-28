@@ -1419,7 +1419,7 @@ pub fn multipart_source(
 /// Frames a multipart body as one [`BodySource`] and writes the Content-Type that
 /// names its boundary into `headers`; `None` for a body that is not multipart. The
 /// file parts are streamed from their sources as the body is sent, so it is never
-/// built in memory whole. A declared multipart subtype such as multipart/mixed is
+/// built in memory whole. A declared multipart subtype (multipart/mixed, ...) is
 /// kept, and a declared value that is not a plain multipart token falls back to
 /// form-data.
 pub(crate) fn frame_multipart(

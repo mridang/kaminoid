@@ -166,17 +166,17 @@ describe Petstore::Client::ObjectSerializer do
     end
 
     # bhv: serializationobject116
-    it 'positive offset preserved in serialized string' do
+    it 'positive offset is written as the same instant in utc' do
       t = Time.new(2024, 1, 1, 12, 30, 45, '+05:30')
       result = Petstore::Client::ObjectSerializer.stringify(t)
-      _(result).must_include('+05:30')
+      _(result).must_equal('2024-01-01T07:00:45.000+00:00')
     end
 
     # bhv: serializationobject107
-    it 'negative offset preserved in serialized string' do
+    it 'negative offset is written as the same instant in utc' do
       t = Time.new(2024, 1, 1, 12, 30, 45, '-08:00')
       result = Petstore::Client::ObjectSerializer.stringify(t)
-      _(result).must_include('-08:00')
+      _(result).must_equal('2024-01-01T20:30:45.000+00:00')
     end
 
     # bhv: serializationobject149
@@ -6572,7 +6572,7 @@ describe Petstore::Client::ObjectSerializer, 'union defaults' do
   # bhv: merged064
   it 'a duration is written as a count of seconds with an s suffix.' do
     duration = Petstore::Client::ObjectSerializer.convert_to_type('1.5s', 'ISO8601::Duration')
-    _(Petstore::Client::ObjectSerializer.stringify(duration)).must_equal('1.5s')
+    _(Petstore::Client::ObjectSerializer.stringify(duration)).must_equal('1.500s')
   end
 
   # bhv: merged065

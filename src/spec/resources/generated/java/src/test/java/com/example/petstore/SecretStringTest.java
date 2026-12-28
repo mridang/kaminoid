@@ -49,8 +49,7 @@ class SecretStringTest {
     ObjectSerializer serializer = new ObjectSerializer();
     com.example.petstore.models.Account account =
         serializer.deserialize(
-            "{\"username\":\"sam\",\"password\":\"hunter2\"}",
-            com.example.petstore.models.Account.class);
+            "{\"password\":\"hunter2\"}", com.example.petstore.models.Account.class);
     String json = serializer.serialize(account);
     assertTrue(json.contains("\"password\":\"hunter2\""), json);
     com.example.petstore.models.Account back =

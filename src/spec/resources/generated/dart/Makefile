@@ -1,4 +1,4 @@
-.PHONY: all install get build test lint analyze format audit docs clean examples examples-run
+.PHONY: all install get build test lint analyze format docs clean examples examples-run
 
 all: build
 
@@ -22,9 +22,6 @@ lint: analyze
 
 format:
 	dart format .
-
-audit: install
-	dart pub outdated --no-dev-dependencies
 
 docs:
 	@set -e; \

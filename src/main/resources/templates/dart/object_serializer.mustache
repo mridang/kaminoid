@@ -932,12 +932,9 @@ final RegExp _fullDate = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$');
 DateTime parseDate(String text) {
   final match = _fullDate.firstMatch(text);
   if (match != null) {
-    final year = int.parse(match[1]!);
-    final month = int.parse(match[2]!);
-    final day = int.parse(match[3]!);
-    /* A date-only text parses to local time in Dart, so the UTC calendar day is built. */
-    final date = DateTime.utc(year, month, day);
-    if (date.month == month && date.day == day) {
+    final date = DateTime.parse(text);
+    if (date.month == int.parse(match[2]!) &&
+        date.day == int.parse(match[3]!)) {
       return date;
     }
   }
@@ -1086,28 +1083,8 @@ String stringify(Object? value) {
     return value.toString();
   }
   if (value is Decimal) return decimalText(value);
-  /* A list or a map is written as JSON text, as every other SDK writes it. */
-  if (value is Iterable<Object?> || value is Map) {
-    return jsonEncode(_jsonReady(value), toEncodable: stringify);
-  }
 
   return value.toString();
-}
-
-/// Makes a list or a map ready for [jsonEncode]: bytes become base64, dates and
-/// durations their canonical text, and the keys of a map are written in ascending
-/// order, so the JSON text of a map does not depend on its insertion order.
-Object? _jsonReady(Object? value) {
-  if (value is Uint8List) return base64Encode(value);
-  if (value is DateTime) return formatDateTimeOffset(value);
-  if (value is Duration) return formatProtobufDuration(value);
-  if (value is Iterable<Object?>) return value.map(_jsonReady).toList();
-  if (value is Map) {
-    final entries = value.entries.toList()
-      ..sort((a, b) => '${a.key}'.compareTo('${b.key}'));
-    return {for (final entry in entries) '${entry.key}': _jsonReady(entry.value)};
-  }
-  return value;
 }
 
 /// Convert a value to a string suitable for use as a URL path parameter.

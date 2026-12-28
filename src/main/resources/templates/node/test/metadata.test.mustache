@@ -518,7 +518,7 @@ describe('Metadata shared manifest and decoding checks', () => {
     for (const entry of fs.readdirSync(__dirname, { recursive: true, encoding: 'utf-8' })) {
       if (!entry.endsWith('.ts')) continue;
       const source = fs.readFileSync(path.resolve(__dirname, entry), 'utf-8');
-      for (const [, specifier] of source.matchAll(/from '([^'.][^']*)'/g)) {
+      for (const [, specifier] of source.matchAll(/^(?:import|export|\}) [^\n]*?from '([^'.][^']*)';?$/gm)) {
         if (specifier.startsWith('node:')) continue;
         const segments = specifier.split('/');
         used.add(specifier.startsWith('@') ? segments.slice(0, 2).join('/') : segments[0]!);

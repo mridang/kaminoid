@@ -12,9 +12,12 @@
 package petstore_test
 
 import (
+	"go/parser"
+	"go/token"
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -680,21 +683,34 @@ func TestManifest_EveryDevelopmentDependencyTheGeneratedTestsUseIsDeclaredInTheM
 	for _, match := range regexp.MustCompile(`(?m)^\s+(\S+) v\S+`).FindAllStringSubmatch(manifest, -1) {
 		required = append(required, match[1])
 	}
-	imported := regexp.MustCompile(`"([a-z0-9-]+\.[a-z0-9.-]+/[^"]+)"`)
+	fset := token.NewFileSet()
 	err := filepath.WalkDir(".", func(path string, entry os.DirEntry, err error) error {
 		if err != nil || entry.IsDir() || !strings.HasSuffix(path, "_test.go") {
 			return err
 		}
-		for _, match := range imported.FindAllStringSubmatch(readSourceFile(t, path), -1) {
+		// The import declarations of the file only, not string literals that look like a module path.
+		file, err := parser.ParseFile(fset, path, nil, parser.ImportsOnly)
+		if err != nil {
+			return err
+		}
+		for _, spec := range file.Imports {
+			module, err := strconv.Unquote(spec.Path.Value)
+			if err != nil {
+				return err
+			}
+			// A path whose first element has no dot is the standard library.
+			if !strings.Contains(strings.SplitN(module, "/", 2)[0], ".") {
+				continue
+			}
 			declared := false
-			for _, module := range required {
-				if match[1] == module || strings.HasPrefix(match[1], module+"/") {
+			for _, required := range required {
+				if module == required || strings.HasPrefix(module, required+"/") {
 					declared = true
 					break
 				}
 			}
 			if !declared {
-				t.Errorf("expected %s to import only modules declared in go.mod, found %s", path, match[1])
+				t.Errorf("expected %s to import only modules declared in go.mod, found %s", path, module)
 			}
 		}
 		return nil

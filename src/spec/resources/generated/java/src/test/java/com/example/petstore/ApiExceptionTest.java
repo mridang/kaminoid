@@ -1557,7 +1557,7 @@ class ApiExceptionTest {
   @DisplayName("error fields cannot be changed after the error is built")
   void errorFieldsCannotBeChangedAfterTheErrorIsBuilt() {
     assertTrue(
-        java.util.Arrays.stream(ApiException.class.getDeclaredMethods())
+        java.util.Arrays.stream(ApiException.class.getMethods())
             .noneMatch(method -> method.getName().startsWith("set")));
   }
 }

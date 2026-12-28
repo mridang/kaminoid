@@ -946,7 +946,7 @@ abstract class AbstractApiClient
     });
     http.BaseRequest request;
 
-    /* package:http's auto-redirect re-sends Authorization, Cookie and
+    /* package:http's auto-redirect re-sends Authorization / Cookie /
      * Proxy-Authorization across cross-origin 3xx redirects by default,
      * leaking bearer tokens to attacker-controlled hosts. We disable
      * auto-redirect on the underlying request and follow Location headers
@@ -1002,7 +1002,7 @@ abstract class AbstractApiClient
     if (_transportOptions.followRedirects && !noRedirect) {
       final maxRedirects = _transportOptions.maxRedirects ?? 20;
       /* Extend the cross-origin strip set with API-key header names declared
-       * in the spec. The standard `Authorization`, `Cookie`,
+       * in the spec. The standard `Authorization` / `Cookie` /
        * `Proxy-Authorization` allowlist does not cover bespoke credentials
        * carried in custom headers like `X-API-Key` or `X-Internal-Key`, so
        * we add every spec-declared apiKey-in-header name (lowercased)

@@ -6254,7 +6254,6 @@ extension BaseApiTests {
     var queryReads: Int { lock.withLock { reads } }
 
     override func host() -> String { return "" }
-    override func authHeaders() async -> [String: String] { return [:] }
     override func queryParams() -> [String: String] {
       let count = lock.withLock { () -> Int in
         reads += 1

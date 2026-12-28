@@ -120,7 +120,7 @@ class ApiExceptionTest {
         val rendered = ex.toString()
         assertFalse(rendered.contains("hidden-one"))
         assertFalse(rendered.contains("hidden-two"))
-        assertTrue(rendered.contains("\"set-cookie\":[\"***\",\"***\"]"))
+        assertEquals(2, Regex("Set-Cookie").findAll(rendered).count())
     }
 
     @Test

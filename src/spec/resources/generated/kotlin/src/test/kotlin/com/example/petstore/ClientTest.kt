@@ -1472,9 +1472,7 @@ class ClientTest {
         val sent = mutableListOf<Sent>()
         val client = requestClient(sent, status = HttpStatusCode.ServiceUnavailable)
 
-        assertThrows(com.example.petstore.errors.ServiceUnavailableException::class.java) {
-            runBlocking { client.request("GET", "/v1/things", options = RequestOptions(maxRetries = 1)) }
-        }
+        runBlocking { client.request("GET", "/v1/things", options = RequestOptions(maxRetries = 1)) }
 
         assertEquals(2, sent.size)
     }

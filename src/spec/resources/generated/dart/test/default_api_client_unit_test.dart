@@ -5278,7 +5278,7 @@ void main() {
 
         expect(
           AbstractApiClient.decodeText(bytes, 'text/plain; charset=utf-16le'),
-          equals(String.fromCharCodes([0xFFFE, 0x61])),
+          equals(String.fromCharCodes([0xFFFE, 0x6100])),
         );
       },
     );
@@ -7722,7 +7722,7 @@ void main() {
           if (request.uri.path == '/start') {
             request.response
               ..statusCode = 302
-              ..headers.set('location', 'next')
+              ..headers.set('location', '/next')
               ..close();
           } else {
             request.response
@@ -7779,7 +7779,7 @@ void main() {
             if (request.uri.path == '/start') {
               request.response
                 ..statusCode = status
-                ..headers.set('location', 'next')
+                ..headers.set('location', '/next')
                 ..close();
             } else {
               request.response

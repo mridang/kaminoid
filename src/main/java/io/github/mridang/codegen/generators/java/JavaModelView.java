@@ -229,8 +229,6 @@ public final class JavaModelView {
             row.put("name", property.name);
             row.put("index", field.index());
             row.put("bareType", field.bareType());
-            // A JSON null is refused for an element whose type does not admit null (D188).
-            row.put("nullable", field.admitsNull());
             row.put("end", i == vars().size() - 1 ? "" : ",");
             out.add(row);
         }

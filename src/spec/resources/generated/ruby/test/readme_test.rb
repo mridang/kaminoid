@@ -246,7 +246,8 @@ describe 'README' do
   # bhv: merged285
   it 'the generated usage notes import only from the published package' do
     requires = readme.scan(/^\s*require ['"]([^'"]+)['"]/).flatten.uniq
-    _(requires).must_equal ['petstore_client']
+    # The OpenTelemetry example requires the optional OpenTelemetry gems, which are published too.
+    _(requires - %w[opentelemetry-api opentelemetry-metrics-api]).must_equal ['petstore_client']
   end
 
   # bhv: merged290

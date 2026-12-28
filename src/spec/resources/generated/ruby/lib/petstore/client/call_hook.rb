@@ -104,7 +104,8 @@ module Petstore::Client
           ChainObserver.new(observers).finish(refused)
           raise
         end
-        ChainObserver.new(observers)
+        # No hook gave an observer, so the chain gives none (merged018).
+        observers.empty? ? nil : ChainObserver.new(observers)
       end
     end
     private_constant :ChainObserver, :Chain
