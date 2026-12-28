@@ -140,7 +140,7 @@ class FormatDefaults {
                     ? parseDate(json['createdOn'] as String)
                     : null,
               )
-            : DateTime.parse('2024-01-02'),
+            : DateTime.parse('2024-01-02T00:00:00Z'),
         /* A schema `default` fills in only when the key is OMITTED; an explicit
          `null` is a provided value and is kept. */
         createdAt: json.containsKey('createdAt')

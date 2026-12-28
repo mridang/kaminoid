@@ -246,7 +246,7 @@ class Defaults {
                     ? parseDate(json['since'] as String)
                     : null,
               )
-            : DateTime.parse('2024-01-02'),
+            : DateTime.parse('2024-01-02T00:00:00Z'),
         /* A schema `default` fills in only when the key is OMITTED; an explicit
          `null` is a provided value and is kept. */
         swatches: json.containsKey('swatches')
@@ -273,8 +273,8 @@ class Defaults {
                     : null,
               )
             : <DateTime>[
-                DateTime.parse('2024-01-02'),
-                DateTime.parse('2024-03-04'),
+                DateTime.parse('2024-01-02T00:00:00Z'),
+                DateTime.parse('2024-03-04T00:00:00Z'),
               ],
         /* A schema `default` fills in only when the key is OMITTED; an explicit
          `null` is a provided value and is kept. */
