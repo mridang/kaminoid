@@ -565,6 +565,15 @@ mod tests {
     async fn a_json_lines_stream_accepts_crlf_line_ends_and_a_last_line_without_a_newline() {
         let items = collect(text_lines(bytes("a\r\nb\r\nc"), 1024)).await;
         assert_eq!(vec!["a", "b", "c"], items);
+
+        let split = ByteStream::new(
+            200,
+            ResponseHeaders::default(),
+            Box::pin(futures_util::stream::iter(
+                ["a\r", "\nb\r", "\n", "c"].map(|chunk| Ok(Bytes::from(chunk))),
+            )),
+        );
+        assert_eq!(vec!["a", "b", "c"], collect(text_lines(split, 1024)).await);
     }
 
     #[tokio::test]
@@ -595,6 +604,7 @@ mod tests {
             failure
         );
         assert_eq!(Some(200), failure.status_code());
+        assert_eq!(Some("/items"), failure.request_path());
         assert!(
             stream.next().await.is_none(),
             "the stream ended at the bad line"
@@ -609,7 +619,7 @@ mod tests {
     /* bhv: streaming801 */
     async fn a_null_item_of_a_json_lines_or_json_sequence_stream_raises_the_serialization_error_naming_its_line_or_record(
     ) {
-        let mut lines = text_lines(bytes("{\"a\":1}\nnull\n"), 1024);
+        let mut lines = text_lines(bytes("{\"a\":1}\nnull\n{\"b\":2}\n"), 1024);
         assert_eq!(
             "{\"a\":1}",
             lines.next().await.expect("item").expect("decoded")
@@ -634,7 +644,7 @@ mod tests {
             "the stream ended at the null item"
         );
 
-        let mut sequence = records("\u{1e}{\"a\":1}\n\u{1e}null\n");
+        let mut sequence = records("\u{1e}{\"a\":1}\n\u{1e}null\n\u{1e}{\"b\":2}\n");
         assert_eq!(
             "{\"a\":1}",
             sequence.next().await.expect("item").expect("decoded")
@@ -759,14 +769,19 @@ mod tests {
     #[tokio::test]
     /* bhv: streaming040 */
     async fn a_multipart_part_may_span_several_lines() {
-        let items = collect(parts("--XYZ\n\n{\"a\":\n1}\n--XYZ--\n")).await;
+        let body = "--XYZ\n\n{\"a\":\n1}\n--XYZ--\n";
+        let items = collect(text_lines(
+            multipart_bytes("multipart/mixed; boundary=\"XYZ\"", body),
+            1024,
+        ))
+        .await;
         assert_eq!(vec!["{\"a\":\n1}"], items);
     }
 
     #[tokio::test]
     /* bhv: streaming041 */
     async fn an_empty_multipart_part_is_skipped() {
-        let items = collect(parts("--XYZ\n\n\n--XYZ\n\na\n--XYZ--\n")).await;
+        let items = collect(parts("--XYZ\n\n\n--XYZ\n\na\n--XYZ\n\n  \n--XYZ--\n")).await;
         assert_eq!(vec!["a"], items);
     }
 
@@ -810,6 +825,28 @@ mod tests {
     async fn a_multipart_body_whose_last_part_has_no_closing_delimiter_is_still_decoded() {
         let items = collect(parts("--XYZ\n\na\n--XYZ\n\nb")).await;
         assert_eq!(vec!["a", "b"], items);
+        assert_eq!(
+            vec!["a", "b"],
+            collect(parts("--XYZ\n\na\n--XYZ\n\nb\n")).await
+        );
+    }
+
+    #[tokio::test]
+    /* bhv: merged275 */
+    async fn the_first_boundary_parameter_of_a_multipart_mixed_response_is_used_and_a_lone_quote_stays_in_the_boundary(
+    ) {
+        for (content_type, body) in [
+            (
+                "multipart/mixed; boundary=A; boundary=B",
+                "--A\n\na\n--A--\n--B\n\nb\n--B--\n",
+            ),
+            ("multipart/mixed; boundary=\"A", "--\"A\n\na\n--\"A--\n"),
+            ("multipart/mixed; boundary=\"", "--\"\n\na\n--\"--\n"),
+            ("multipart/mixed; boundary=X\"Y", "--X\"Y\n\na\n--X\"Y--\n"),
+        ] {
+            let items = collect(text_lines(multipart_bytes(content_type, body), 1024)).await;
+            assert_eq!(vec!["a"], items, "{content_type}");
+        }
     }
 
     #[tokio::test]

@@ -10,14 +10,35 @@
 package com.example.petstore
 
 import com.example.petstore.errors.ApiException
-import com.example.petstore.errors.NetworkException
 import com.example.petstore.errors.SerializationException
+import com.example.petstore.errors.StreamException
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
+
+/** A body that hands out one of the chunks per read. */
+private class EventChunkedBody(
+    chunks: List<ByteArray>,
+) : ApiStreamBody {
+    private val pending = ArrayDeque(chunks)
+
+    override suspend fun read(buffer: ByteArray): Int {
+        val next = pending.removeFirstOrNull() ?: return -1
+        val count = minOf(buffer.size, next.size)
+        next.copyInto(buffer, 0, 0, count)
+        if (count < next.size) {
+            pending.addFirst(next.copyOfRange(count, next.size))
+        }
+        return count
+    }
+
+    override fun close() {
+        pending.clear()
+    }
+}
 
 /** A body that hands out its bytes [chunk] at a time. */
 private class EventBytesBody(
@@ -126,6 +147,10 @@ class EventStreamTest {
     @DisplayName("a JSON Lines stream accepts CRLF line ends and a last line without a newline")
     fun ajsonLinesStreamAcceptsCRLFLineEndsAndALastLineWithoutANewline() {
         assertEquals(listOf("a", "b", "c"), lines("a\r\nb\r\nc"))
+
+        val chunks = listOf("a\r", "\nb\r", "\n", "c").map { it.toByteArray(Charsets.UTF_8) }
+        val split = ByteStream(200, ResponseHeaders.of(emptyMap()), EventChunkedBody(chunks))
+        assertEquals(listOf("a", "b", "c"), runBlocking { JsonLinesStream(split, { it }, 1024, "GET", "/items").items().toList() })
     }
 
     @Test
@@ -148,6 +173,7 @@ class EventStreamTest {
             assertEquals(200, failure.statusCode)
             assertEquals("/items", failure.requestPath)
             assertNull(stream.next(), "the stream ended at the bad line")
+            assertTrue(stream.toString().contains("linesRead=3"), stream.toString())
         }
     }
 
@@ -156,18 +182,20 @@ class EventStreamTest {
     @DisplayName("a null item of a json lines or json sequence stream raises the serialization error naming its line or record")
     fun aNullItemOfAJsonLinesOrJsonSequenceStreamRaisesTheSerializationErrorNamingItsLineOrRecord() {
         val decodeNullable = { text: String -> if (text == "null") null else text }
-        val lineStream = JsonLinesStream(bytes("{\"a\":1}\nnull\n"), decodeNullable, 1024, "GET", "/items")
+        val lineStream = JsonLinesStream(bytes("{\"a\":1}\nnull\n{\"b\":2}\n"), decodeNullable, 1024, "GET", "/items")
         runBlocking {
             assertEquals("{\"a\":1}", lineStream.next())
             val lineFailure = assertThrows(SerializationException::class.java) { runBlocking { lineStream.next() } }
             assertEquals("Line 2 of the JSON Lines response does not decode: the item is null", lineFailure.message)
+            assertNull(lineStream.next(), "the stream ended at the null line")
         }
         val recordStream =
-            JsonLinesStream(bytes("\u001e{\"a\":1}\n\u001enull\n"), decodeNullable, 1024, "GET", "/items", recordSeparated = true)
+            JsonLinesStream(bytes("\u001e{\"a\":1}\n\u001enull\n\u001e{\"b\":2}\n"), decodeNullable, 1024, "GET", "/items", recordSeparated = true)
         runBlocking {
             assertEquals("{\"a\":1}", recordStream.next())
             val recordFailure = assertThrows(SerializationException::class.java) { runBlocking { recordStream.next() } }
             assertEquals("Record 2 of the JSON sequence response does not decode: the item is null", recordFailure.message)
+            assertNull(recordStream.next(), "the stream ended at the null record")
         }
     }
 
@@ -251,13 +279,15 @@ class EventStreamTest {
             parts("--A\n\na\n--A--\n--B\n\nb\n--B--\n", "multipart/mixed; boundary=A; boundary=B"),
         )
         assertEquals(listOf("a"), parts("--\"A\n\na\n--\"A--\n", "multipart/mixed; boundary=\"A"))
+        assertEquals(listOf("a"), parts("--\"\n\na\n--\"--\n", "multipart/mixed; boundary=\""))
+        assertEquals(listOf("a"), parts("--X\"Y\n\na\n--X\"Y--\n", "multipart/mixed; boundary=X\"Y"))
     }
 
     @Test
     @Tag("streaming041")
     @DisplayName("an empty multipart part is skipped")
     fun anEmptyMultipartPartIsSkipped() {
-        assertEquals(listOf("a"), parts("--XYZ\n\n\n--XYZ\n\na\n--XYZ--\n", "multipart/mixed; boundary=XYZ"))
+        assertEquals(listOf("a"), parts("--XYZ\n\n\n--XYZ\n\na\n--XYZ\n\n  \n--XYZ--\n", "multipart/mixed; boundary=XYZ"))
     }
 
     @Test
@@ -286,14 +316,19 @@ class EventStreamTest {
     @DisplayName("a multipart body whose last part has no closing delimiter is still decoded")
     fun aMultipartBodyWhoseLastPartHasNoClosingDelimiterIsStillDecoded() {
         assertEquals(listOf("a", "b"), parts("--XYZ\n\na\n--XYZ\n\nb", "multipart/mixed; boundary=XYZ"))
+        assertEquals(listOf("a", "b"), parts("--XYZ\n\na\n--XYZ\n\nb\n", "multipart/mixed; boundary=XYZ"))
     }
 
     @Test
     @Tag("streaming044")
     @DisplayName("a multipart/mixed response with no boundary is a serialization error")
     fun aMultipartMixedResponseWithNoBoundaryIsASerializationError() {
-        val failure = assertThrows(SerializationException::class.java) { parts("--XYZ\n\na\n--XYZ--\n", "multipart/mixed") }
-        assertTrue(failure.message!!.contains("no boundary"), failure.message)
+        val stream = JsonLinesStream(bytes("--XYZ\n\na\n--XYZ--\n", contentType = "multipart/mixed"), { it }, 1024, "GET", "/items")
+        runBlocking {
+            val failure = assertThrows(SerializationException::class.java) { runBlocking { stream.next() } }
+            assertTrue(failure.message!!.contains("no boundary"), failure.message)
+            assertNull(stream.next(), "the stream ended")
+        }
     }
 
     @Test
@@ -343,6 +378,7 @@ class EventStreamTest {
         assertEquals("message", events[1].event)
         assertEquals("two", events[1].data)
         assertEquals("7", events[1].id, "the id persists until another arrives")
+        assertEquals(250L, events[1].retry, "the retry persists until another arrives")
 
         runBlocking {
             val event = sse(EventScript("id: 7\nevent: tick\nretry: 250\ndata: one\n\n")).next()!!
@@ -373,6 +409,7 @@ class EventStreamTest {
             assertEquals("a\n b", events[0].data)
         }
         assertEquals("x", parse("data:x\n\n")[0].data, "no space to remove")
+        assertEquals("caf\u00e9\nb", parse("\uFEFFdata: caf\u00e9\r\ndata: b\r\n\r\n")[0].data)
     }
 
     @Test
@@ -427,7 +464,7 @@ class EventStreamTest {
         runBlocking {
             val script = EventScript("")
             val stream = sse(script)
-            assertThrows(NetworkException::class.java) { runBlocking { stream.next() } }
+            assertThrows(StreamException::class.java) { runBlocking { stream.next() } }
             assertEquals(6, script.lastIds.size, "one request and five reconnects")
         }
     }
@@ -439,7 +476,7 @@ class EventStreamTest {
         runBlocking {
             val stream = sse(EventScript("data: a\n\n", "data: b\n\n", "data: c\n\n", ""), StreamOptions(reconnectDelay = 1, maxReconnects = 1))
             val seen = mutableListOf<String?>()
-            assertThrows(NetworkException::class.java) {
+            assertThrows(StreamException::class.java) {
                 runBlocking { stream.events().collect { seen.add(it.data) } }
             }
             assertEquals(listOf("a", "b", "c"), seen, "three events survived a limit of one reconnect")
@@ -460,7 +497,8 @@ class EventStreamTest {
             assertEquals(404, failure.statusCode)
 
             val wrongType = EventScript("data: a\n\n", ByteStream(200, ResponseHeaders.of(mapOf("content-type" to listOf("text/html"))), EventBytesBody(ByteArray(0), 1)))
-            assertThrows(SerializationException::class.java) { runBlocking { dataOf(sse(wrongType)) } }
+            val refusedType = assertThrows(SerializationException::class.java) { runBlocking { dataOf(sse(wrongType)) } }
+            assertEquals("Unexpected response Content-Type 'text/html' for /events: expected text/event-stream", refusedType.message)
             assertEquals(2, wrongType.lastIds.size, "asked once more, then refused the answer")
         }
     }
@@ -610,6 +648,7 @@ class EventStreamTest {
         runBlocking {
             val stream = sse(EventScript("data: a\n\ndata: [DONE]\n\ndata: b\n\n"), terminator = "[DONE]")
             assertEquals(listOf<String?>("a"), dataOf(stream))
+            assertTrue(stream.toString().contains("eventsDelivered=1,"), stream.toString())
         }
     }
 
@@ -625,6 +664,7 @@ class EventStreamTest {
             assertEquals(200, failure.statusCode)
             assertEquals("{\"why\":\"bad\"}", failure.responseBody)
             assertEquals(1, script.lastIds.size, "an error event is not reconnected")
+            assertNull(stream.next())
         }
     }
 
@@ -641,35 +681,99 @@ class EventStreamTest {
     @Tag("merged127")
     @DisplayName("an event stream exposes the id of the last event it read")
     fun anEventStreamExposesTheIdOfTheLastEventItRead() {
-        val stream = sse(EventScript("id: 7\ndata: a\n\nid: 9\ndata: b\n\n"))
-        assertEquals(listOf("a", "b"), dataOf(stream))
-        assertTrue(stream.toString().contains("lastEventId=9"), "the stream exposes the id of the last event it read: $stream")
+        runBlocking {
+            val stream = sse(EventScript("data: a\nid: 1\n\ndata: b\n\ndata: c\nid: 7\n\nid: 9\n\n", noContent()))
+
+            fun lastEventId(of: SseStream<String>) = of.toString().substringAfter("lastEventId=").removeSuffix(")")
+            assertEquals("", lastEventId(stream))
+            assertEquals("a", stream.next()!!.data)
+            assertEquals("1", lastEventId(stream))
+            assertEquals("b", stream.next()!!.data)
+            assertEquals("1", lastEventId(stream))
+            assertEquals("c", stream.next()!!.data)
+            assertEquals("7", lastEventId(stream))
+            assertNull(stream.next())
+            assertEquals("9", lastEventId(stream))
+
+            val resumed = sse(EventScript("data: c\n\n"), StreamOptions(reconnectDelay = 1, lastEventId = "3"))
+            assertEquals("3", lastEventId(resumed))
+        }
     }
 
     @Test
     @Tag("merged128")
     @DisplayName("an event stream read after it was closed ends with no items")
     fun anEventStreamReadAfterItWasClosedEndsWithNoItems() {
-        val stream = sse(EventScript("data: a\n\n"))
-        stream.close()
-        assertEquals(emptyList<String?>(), dataOf(stream), "a stream read after it was closed has no items")
+        runBlocking {
+            val script = EventScript("data: a\n\ndata: b\n\n")
+            val stream = sse(script)
+            stream.close()
+            assertEquals(emptyList<String?>(), dataOf(stream), "a stream read after it was closed has no items")
+            assertEquals(1, script.lastIds.size)
+
+            val lines = JsonLinesStream(bytes("a\nb\n"), { it }, 1024, "GET", "/items")
+            lines.close()
+            assertNull(lines.next())
+        }
     }
 
     @Test
     @Tag("merged335")
     @DisplayName("the text form of an event shows its name and id and never its data")
     fun theTextFormOfAnEventShowsItsNameAndIdAndNeverItsData() {
-        val text = ServerSentEvent(id = "3", event = "tick", data = "secret").toString()
-        assertTrue(text.contains("event=tick") && text.contains("id=3"), "the text form names the event and its id: $text")
-        assertFalse(text.contains("secret"), "the text form never shows the data")
+        val text = ServerSentEvent(id = "7", event = "tick", data = "secret-payload", retry = 250L, raw = "secret-payload").toString()
+        assertEquals("ServerSentEvent(event=tick, id=7)", text)
+        assertFalse(text.contains("secret-payload"), "the text form never shows the data")
     }
 
     @Test
     @Tag("merged337")
     @DisplayName("the text form of a stream counts the items it has delivered")
     fun theTextFormOfAStreamCountsTheItemsItHasDelivered() {
-        val stream = sse(EventScript("data: a\n\ndata: b\n\n"))
-        dataOf(stream)
-        assertTrue(stream.toString().contains("eventsDelivered=2"), "the text form counts the items delivered: $stream")
+        runBlocking {
+            val raw = bytes("abc")
+            assertEquals("ByteStream(statusCode=200, bytesDelivered=0)", raw.toString())
+            raw.readAll()
+            assertEquals("ByteStream(statusCode=200, bytesDelivered=3)", raw.toString())
+
+            val lines = JsonLinesStream(bytes("a\nb\n"), { it }, 1024, "GET", "/items")
+            assertEquals("JsonLinesStream(statusCode=200, linesRead=0)", lines.toString())
+            lines.next()
+            assertEquals("JsonLinesStream(statusCode=200, linesRead=1)", lines.toString())
+            lines.next()
+            assertEquals("JsonLinesStream(statusCode=200, linesRead=2)", lines.toString())
+
+            val events = sse(EventScript("id: 7\ndata: a\n\ndata: b\n\n"), StreamOptions(reconnectDelay = 1, lastEventId = "3", maxReconnects = 0))
+            assertEquals("SseStream(statusCode=200, eventsDelivered=0, lastEventId=3)", events.toString())
+            events.next()
+            assertEquals("SseStream(statusCode=200, eventsDelivered=1, lastEventId=7)", events.toString())
+            events.next()
+            assertEquals("SseStream(statusCode=200, eventsDelivered=2, lastEventId=7)", events.toString())
+        }
+    }
+
+    @Test
+    @DisplayName("closing an SSE stream ends a read that is in progress")
+    fun closingAnSSEStreamEndsAReadThatIsInProgress() {
+        runBlocking {
+            val stream = sse(EventScript("data: a\n\ndata: b\n\n"))
+            val seen = mutableListOf<String?>()
+            stream.events().collect {
+                seen.add(it.data)
+                stream.close()
+            }
+            assertEquals(listOf<String?>("a"), seen)
+            stream.close()
+
+            var holder: SseStream<String>? = null
+            val script = EventScript("data: c\n\n")
+            val opener: suspend (String) -> ByteStream = { lastEventId ->
+                holder?.close()
+                script.opener(lastEventId)
+            }
+            holder = SseStream.open<String>(opener, null, null, fast(), false, "GET", "/events")
+            assertEquals(listOf<String?>("c"), dataOf(holder!!))
+            assertEquals(2, script.lastIds.size)
+        }
     }
 }

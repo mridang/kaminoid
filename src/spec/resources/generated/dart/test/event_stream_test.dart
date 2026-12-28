@@ -28,8 +28,8 @@ ByteStream _noContent() => ByteStream(
   source: const Stream<List<int>>.empty(),
 );
 
-Future<List<RawEvent>> _parse(String text) async {
-  final parser = SseParser(Stream<List<int>>.value(utf8.encode(text)), 1024);
+Future<List<RawEvent>> _parseChunks(Iterable<List<int>> chunks) async {
+  final parser = SseParser(Stream<List<int>>.fromIterable(chunks), 1024);
   final events = <RawEvent>[];
   for (
     var event = await parser.next();
@@ -38,6 +38,18 @@ Future<List<RawEvent>> _parse(String text) async {
   ) {
     events.add(event);
   }
+  return events;
+}
+
+/// Parses the text whole and one byte at a time, which must give the same events.
+Future<List<RawEvent>> _parse(String text) async {
+  final events = await _parseChunks([utf8.encode(text)]);
+  expect(
+    await _parseChunks([
+      for (final byte in utf8.encode(text)) [byte],
+    ]),
+    equals(events),
+  );
   return events;
 }
 
@@ -141,43 +153,6 @@ int _number(String text) {
 int? _nullableNumber(String text) => text == 'null' ? null : _number(text);
 
 void main() {
-  group('event stream ids', () {
-    test(
-      'an event stream exposes the id of the last event it read',
-      tags: ['merged127'],
-      () async {
-        final parser = SseParser(
-          Stream<List<int>>.value(
-            utf8.encode('id: 7\ndata: first\n\nid: 8\ndata: second\n\n'),
-          ),
-          1024,
-        );
-        expect(parser.lastEventId, isEmpty);
-
-        await parser.next();
-        expect(parser.lastEventId, equals('7'));
-
-        await parser.next();
-        expect(parser.lastEventId, equals('8'));
-      },
-    );
-  });
-  group('the text form of a server sent event', () {
-    test(
-      'the text form of an event shows its name and id and never its data',
-      tags: ['merged335'],
-      () {
-        const event = ServerSentEvent<String>(
-          id: '7',
-          event: 'tick',
-          data: 'secret-payload',
-          raw: 'raw-text',
-        );
-        expect(event.toString(), equals('ServerSentEvent(event: tick, id: 7)'));
-        expect(event.toString(), isNot(contains('secret-payload')));
-      },
-    );
-  });
   group('EventStream', () {
     test(
       'a JSON Lines stream yields one decoded item per line and skips blank lines',
@@ -188,54 +163,28 @@ void main() {
     );
 
     test(
-      'the text form of a stream counts the items it has delivered',
-      tags: ['merged337'],
-      () async {
-        final bytes = _bytes('abc');
-        expect(
-          '$bytes',
-          equals('ByteStream(statusCode: 200, bytesDelivered: 0)'),
-        );
-        await bytes.readAll();
-        expect(
-          '$bytes',
-          equals('ByteStream(statusCode: 200, bytesDelivered: 3)'),
-        );
-
-        final lines = JsonLinesStream<String>(
-          _bytes('a\nb\n'),
-          (line) => line,
-          1024,
-          'GET',
-          '/items',
-        );
-        expect(
-          '$lines',
-          equals('JsonLinesStream(statusCode: 200, linesRead: 0)'),
-        );
-        await lines.drain<void>();
-        expect(
-          '$lines',
-          equals('JsonLinesStream(statusCode: 200, linesRead: 2)'),
-        );
-
-        final events = await _sse<String>(
-          _Script(['id: 7\ndata: a\n\ndata: end\n\n']),
-          _fast,
-          terminator: 'end',
-        );
-        expect('$events', contains('eventsDelivered: 0,'));
-        await events.drain<void>();
-        expect('$events', contains('eventsDelivered: 1,'));
-        expect(events.lastEventId, equals('7'));
-      },
-    );
-
-    test(
       'a JSON Lines stream accepts CRLF line ends and a last line without a newline',
       tags: ['streaming003'],
       () async {
         expect(await _lines('a\r\nb\r\nc'), equals(['a', 'b', 'c']));
+
+        final split = ByteStream(
+          statusCode: 200,
+          headers: ResponseHeaders.empty,
+          source: Stream<List<int>>.fromIterable(
+            ['a\r', '\nb\r', '\n', 'c'].map(utf8.encode),
+          ),
+        );
+        expect(
+          await JsonLinesStream<String>(
+            split,
+            (line) => line,
+            1024,
+            'GET',
+            '/items',
+          ).toList(),
+          equals(['a', 'b', 'c']),
+        );
       },
     );
 
@@ -258,11 +207,16 @@ void main() {
         await expectLater(
           reader.moveNext(),
           throwsA(
-            isA<SerializationException>().having(
-              (e) => e.message,
-              'message',
-              contains('Line 3 of the JSON Lines response does not decode: '),
-            ),
+            isA<SerializationException>()
+                .having(
+                  (e) => e.message,
+                  'message',
+                  contains(
+                    'Line 3 of the JSON Lines response does not decode: ',
+                  ),
+                )
+                .having((e) => e.statusCode, 'statusCode', 200)
+                .having((e) => e.requestPath, 'requestPath', '/items'),
           ),
         );
         expect(
@@ -270,6 +224,7 @@ void main() {
           isFalse,
           reason: 'the stream ended at the bad line',
         );
+        expect('$stream', contains('linesRead: 3'));
       },
     );
 
@@ -299,9 +254,10 @@ void main() {
             ),
           ),
         );
+        expect(await lineReader.moveNext(), isFalse);
 
         final records = JsonLinesStream<int?>(
-          _bytes('\u001e1\n\u001enull\n'),
+          _bytes('\u001e1\n\u001enull\n\u001e3\n'),
           _nullableNumber,
           1024,
           'GET',
@@ -323,6 +279,7 @@ void main() {
             ),
           ),
         );
+        expect(await recordReader.moveNext(), isFalse);
       },
     );
 
@@ -431,7 +388,10 @@ void main() {
       tags: ['streaming040'],
       () async {
         expect(
-          await _parts('--XYZ\n\n{"a":\n1}\n--XYZ--\n'),
+          await _parts(
+            '--XYZ\n\n{"a":\n1}\n--XYZ--\n',
+            'multipart/mixed; boundary="XYZ"',
+          ),
           equals(['{"a":\n1}']),
         );
       },
@@ -488,6 +448,7 @@ void main() {
       'a multipart body whose last part has no closing delimiter is still decoded',
       tags: ['streaming043'],
       () async {
+        expect(await _parts('--XYZ\n\na\n--XYZ\n\nb'), equals(['a', 'b']));
         expect(await _parts('--XYZ\n\na\n--XYZ\n\nb\n'), equals(['a', 'b']));
       },
     );
@@ -496,8 +457,17 @@ void main() {
       'a multipart/mixed response with no boundary is a serialization error',
       tags: ['streaming044'],
       () async {
+        final reader = StreamIterator(
+          JsonLinesStream<String>(
+            _multipartBytes('--XYZ\n\na\n--XYZ--\n', 'multipart/mixed'),
+            (part) => part,
+            1024,
+            'GET',
+            '/items',
+          ),
+        );
         await expectLater(
-          _parts('--XYZ\n\na\n--XYZ--\n', 'multipart/mixed'),
+          reader.moveNext(),
           throwsA(
             isA<SerializationException>().having(
               (e) => e.message,
@@ -506,6 +476,7 @@ void main() {
             ),
           ),
         );
+        expect(await reader.moveNext(), isFalse);
       },
     );
 
@@ -515,13 +486,24 @@ void main() {
       () async {
         expect(
           await _parts(
-            '--XYZ\n\na\n--XYZ--\n',
-            'multipart/mixed; boundary=XYZ; boundary=ABC',
+            '--A\n\na\n--A--\n--B\n\nb\n--B--\n',
+            'multipart/mixed; boundary=A; boundary=B',
           ),
           equals(['a']),
         );
         expect(
+          await _parts('--"A\n\na\n--"A--\n', 'multipart/mixed; boundary="A'),
+          equals(['a']),
+        );
+        expect(
           await _parts('--"\n\na\n--"--\n', 'multipart/mixed; boundary="'),
+          equals(['a']),
+        );
+        expect(
+          await _parts(
+            '--X"Y\n\na\n--X"Y--\n',
+            'multipart/mixed; boundary=X"Y',
+          ),
           equals(['a']),
         );
       },
@@ -600,18 +582,6 @@ void main() {
     );
 
     test(
-      'an SSE stream read after it was closed ends with no items',
-      tags: ['merged128'],
-      () async {
-        final events = await _sse<String>(_Script(['data: one\n\n']), _fast);
-        final reader = StreamIterator(events);
-        await reader.cancel();
-
-        expect(await reader.moveNext(), isFalse);
-      },
-    );
-
-    test(
       'an SSE stream yields the id event data and retry of each event with message as default',
       tags: ['sse001'],
       () async {
@@ -626,6 +596,11 @@ void main() {
           events[1].id,
           equals('7'),
           reason: 'the id persists until another arrives',
+        );
+        expect(
+          events[1].retry,
+          equals(250),
+          reason: 'the retry persists until another arrives',
         );
 
         final stream = await _sse<String>(
@@ -666,6 +641,10 @@ void main() {
           (await _parse('data:x\n\n'))[0].data,
           equals('x'),
           reason: 'no space to remove',
+        );
+        expect(
+          (await _parse('\uFEFFdata: caf\u00e9\r\ndata: b\r\n\r\n'))[0].data,
+          equals('caf\u00e9\nb'),
         );
       },
     );
@@ -746,7 +725,7 @@ void main() {
       () async {
         final script = _Script(['']);
         final stream = await _sse<String>(script, _fast);
-        await expectLater(_dataOf(stream), throwsA(isA<NetworkException>()));
+        await expectLater(_dataOf(stream), throwsA(isA<StreamException>()));
         expect(
           script.lastIds,
           hasLength(6),
@@ -772,7 +751,7 @@ void main() {
         final seen = <String>[];
         await expectLater(
           stream.forEach((event) => seen.add(event.data)),
-          throwsA(isA<NetworkException>()),
+          throwsA(isA<StreamException>()),
         );
         expect(
           seen,
@@ -815,7 +794,13 @@ void main() {
         ]);
         await expectLater(
           _dataOf(await _sse<String>(wrongType, _fast)),
-          throwsA(isA<SerializationException>()),
+          throwsA(
+            isA<SerializationException>().having(
+              (e) => e.message,
+              'message',
+              "Unexpected response Content-Type 'text/html' for /events: expected text/event-stream",
+            ),
+          ),
         );
         expect(
           wrongType.lastIds,
@@ -1017,6 +1002,7 @@ void main() {
           terminator: '[DONE]',
         );
         expect(await _dataOf(stream), equals(['a']));
+        expect('$stream', contains('eventsDelivered: 1,'));
       },
     );
 
@@ -1045,6 +1031,7 @@ void main() {
           hasLength(1),
           reason: 'an error event is not reconnected',
         );
+        expect(await reader.moveNext(), isFalse);
       },
     );
 
@@ -1052,6 +1039,172 @@ void main() {
       final events = await _parse('mystery: 1\ndata: x\nanother\n\n');
       expect(events, hasLength(1));
       expect(events[0].data, equals('x'));
+    });
+
+    test(
+      'an event stream exposes the id of the last event it read',
+      tags: ['merged127'],
+      () async {
+        final stream = await _sse<String>(
+          _Script([
+            'data: a\nid: 1\n\ndata: b\n\ndata: c\nid: 7\n\nid: 9\n\n',
+            _noContent(),
+          ]),
+          _fast,
+        );
+        expect(stream.lastEventId, isEmpty);
+        final reader = StreamIterator(stream);
+        for (final (data, id) in [('a', '1'), ('b', '1'), ('c', '7')]) {
+          expect(await reader.moveNext(), isTrue);
+          expect([reader.current.data, stream.lastEventId], equals([data, id]));
+        }
+        expect(await reader.moveNext(), isFalse);
+        expect(stream.lastEventId, equals('9'));
+
+        final resumed = await _sse<String>(
+          _Script(['data: c\n\n']),
+          const StreamOptions(reconnectDelay: 1, lastEventId: '3'),
+        );
+        expect(resumed.lastEventId, equals('3'));
+        await resumed.close();
+      },
+    );
+
+    test(
+      'an event stream read after it was closed ends with no items',
+      tags: ['merged128'],
+      () async {
+        final script = _Script(['data: a\n\ndata: b\n\n']);
+        final stream = await _sse<String>(script, _fast);
+        await stream.close();
+        expect(await _dataOf(stream), isEmpty);
+        expect(script.lastIds, hasLength(1));
+
+        final lines = JsonLinesStream<String>(
+          _bytes('a\nb\n'),
+          (line) => line,
+          1024,
+          'GET',
+          '/items',
+        );
+        await lines.close();
+        expect(await lines.toList(), isEmpty);
+      },
+    );
+
+    test(
+      'the text form of an event shows its name and id and never its data',
+      tags: ['merged335'],
+      () {
+        const event = ServerSentEvent<String>(
+          id: '7',
+          event: 'tick',
+          data: 'secret-payload',
+          retry: 250,
+          raw: 'secret-payload',
+        );
+        expect(event.toString(), equals('ServerSentEvent(event: tick, id: 7)'));
+        expect(event.toString(), isNot(contains('secret-payload')));
+      },
+    );
+
+    test(
+      'the text form of a stream counts the items it has delivered',
+      tags: ['merged337'],
+      () async {
+        final raw = _bytes('abc');
+        expect(
+          '$raw',
+          equals('ByteStream(statusCode: 200, bytesDelivered: 0)'),
+        );
+        await raw.readAll();
+        expect(
+          '$raw',
+          equals('ByteStream(statusCode: 200, bytesDelivered: 3)'),
+        );
+
+        final lines = JsonLinesStream<String>(
+          _bytes('a\nb\n'),
+          (line) => line,
+          1024,
+          'GET',
+          '/items',
+        );
+        expect(
+          '$lines',
+          equals('JsonLinesStream(statusCode: 200, linesRead: 0)'),
+        );
+        final lineReader = StreamIterator(lines);
+        await lineReader.moveNext();
+        expect(
+          '$lines',
+          equals('JsonLinesStream(statusCode: 200, linesRead: 1)'),
+        );
+        await lineReader.moveNext();
+        expect(
+          '$lines',
+          equals('JsonLinesStream(statusCode: 200, linesRead: 2)'),
+        );
+
+        final events = await _sse<String>(
+          _Script(['id: 7\ndata: a\n\ndata: b\n\n']),
+          const StreamOptions(
+            reconnectDelay: 1,
+            lastEventId: '3',
+            maxReconnects: 0,
+          ),
+        );
+        expect(
+          '$events',
+          equals(
+            'SseStream(statusCode: 200, eventsDelivered: 0, lastEventId: 3)',
+          ),
+        );
+        final reader = StreamIterator(events);
+        await reader.moveNext();
+        expect(
+          '$events',
+          equals(
+            'SseStream(statusCode: 200, eventsDelivered: 1, lastEventId: 7)',
+          ),
+        );
+        await reader.moveNext();
+        expect(
+          '$events',
+          equals(
+            'SseStream(statusCode: 200, eventsDelivered: 2, lastEventId: 7)',
+          ),
+        );
+        await reader.cancel();
+      },
+    );
+
+    test('closing an SSE stream ends a read that is in progress', () async {
+      final stream = await _sse<String>(
+        _Script(['data: a\n\ndata: b\n\n']),
+        _fast,
+      );
+      final seen = <String>[];
+      await for (final event in stream) {
+        seen.add(event.data);
+        await stream.close();
+      }
+      expect(seen, equals(['a']));
+      await stream.close();
+
+      final script = _Script(['data: c\n\n']);
+      SseStream<String>? holder;
+      holder = await SseStream.open<String>(
+        opener: (lastEventId) async {
+          await holder?.close();
+          return script.call(lastEventId);
+        },
+        options: _fast,
+        method: 'GET',
+        path: '/events',
+      );
+      expect(await _dataOf(holder), equals(['c']));
+      expect(script.lastIds, hasLength(2));
     });
   });
 }

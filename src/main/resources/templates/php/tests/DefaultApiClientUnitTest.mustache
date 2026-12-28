@@ -5333,6 +5333,31 @@ test('a bounded read of a streamed response gives a buffered response', function
 
     expect($buffered->statusCode)->toBe(500);
     expect($buffered->body)->toBe('0123');
+
+    $refused = static function (string $contentType, bool &$aborted): ByteStream {
+        $pending = ['abc', 'def'];
+
+        return new ByteStream(
+            503,
+            new ResponseHeaders(['content-type' => $contentType]),
+            static function () use (&$pending): ?string {
+                return array_shift($pending);
+            },
+            static function () use (&$aborted): void {
+                $aborted = true;
+            }
+        );
+    };
+    $aborted = false;
+
+    $text = $refused('text/plain', $aborted)->readBounded(4);
+
+    expect($text)->toBeInstanceOf(\{{invokerPackage}}\ApiHttpResponse::class);
+    expect([$text->statusCode, $text->body])->toBe([503, 'abcd']);
+    expect($text->headers->getFirstHeader('content-type'))->toBe('text/plain');
+    expect($aborted)->toBeTrue();
+    $binary = $refused('application/octet-stream', $aborted)->readBounded(4);
+    expect($binary->body)->toBe(base64_encode('abcd'));
 })->group('merged010');
 
 test('a header name that no spec declares is not treated as credential-bearing', function (): void {

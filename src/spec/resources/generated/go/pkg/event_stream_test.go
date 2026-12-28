@@ -14,9 +14,14 @@ package petstore
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
+	"iter"
+	"net/http"
+	"reflect"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -57,10 +62,41 @@ func noContentResponse() *ApiStreamResponse {
 	return NewApiStreamResponse(204, NewResponseHeaders(nil), io.NopCloser(strings.NewReader("")))
 }
 
-// parseEvents reads every event of text with the parser.
+// chunkReader hands out one of the chunks per read.
+type chunkReader struct {
+	chunks []string
+}
+
+func (r *chunkReader) Read(p []byte) (int, error) {
+	if len(r.chunks) == 0 {
+		return 0, io.EOF
+	}
+	n := copy(p, r.chunks[0])
+	r.chunks[0] = r.chunks[0][n:]
+	if r.chunks[0] == "" {
+		r.chunks = r.chunks[1:]
+	}
+	return n, nil
+}
+
+// parseEvents reads every event of text with the parser, whole and one byte at
+// a time, which must give the same events.
 func parseEvents(t *testing.T, text string) []*rawEvent {
 	t.Helper()
-	parser := newSseParser(strings.NewReader(text), 1024, "")
+	whole := parseFrom(t, strings.NewReader(text))
+	bytewise := &chunkReader{}
+	for i := range len(text) {
+		bytewise.chunks = append(bytewise.chunks, text[i:i+1])
+	}
+	if split := parseFrom(t, bytewise); !reflect.DeepEqual(whole, split) {
+		t.Errorf("the events depend on the chunks: %+v, %+v", whole, split)
+	}
+	return whole
+}
+
+func parseFrom(t *testing.T, in io.Reader) []*rawEvent {
+	t.Helper()
+	parser := newSseParser(in, 1024, "")
 	var events []*rawEvent
 	for {
 		event, err := parser.next()
@@ -176,6 +212,16 @@ func TestEventStream_AJSONLinesStreamYieldsOneDecodedItemPerLineAndSkipsBlankLin
 func TestEventStream_AJSONLinesStreamAcceptsCRLFLineEndsAndALastLineWithoutANewline(t *testing.T) {
 	t.Parallel()
 	wantStrings(t, linesOf(t, "a\r\nb\r\nc"), "a", "b", "c")
+
+	split := NewApiStreamResponse(200, NewResponseHeaders(nil), io.NopCloser(&chunkReader{chunks: []string{"a\r", "\nb\r", "\n", "c"}}))
+	var items []string
+	for item, err := range newJsonLinesStream(split, decodeText, 1024, "GET", "/items").All() {
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		items = append(items, item)
+	}
+	wantStrings(t, items, "a", "b", "c")
 }
 
 // bhv: streaming004
@@ -205,7 +251,13 @@ func TestEventStream_AJSONLinesLineThatDoesNotDecodeRaisesASerializationErrorNam
 	}
 	var serialization *pkgerrors.SerializationException
 	if !errors.As(failure, &serialization) || !strings.Contains(failure.Error(), "Line 3 of the JSON Lines response does not decode: ") {
-		t.Errorf("expected a *SerializationException naming line 3, got %v", failure)
+		t.Fatalf("expected a *SerializationException naming line 3, got %v", failure)
+	}
+	if serialization.StatusCode() != 200 || serialization.RequestPath() != "/items" {
+		t.Errorf("expected the response and the request, got %d %q", serialization.StatusCode(), serialization.RequestPath())
+	}
+	if got := stream.String(); !strings.Contains(got, "linesRead=3") {
+		t.Errorf("expected three lines read, got %q", got)
 	}
 }
 
@@ -217,8 +269,8 @@ func TestEventStream_ANullItemOfAJSONLinesOrJSONSequenceStreamRaisesTheSerializa
 		records bool
 		want    string
 	}{
-		{body: "{\"a\":1}\nnull\n", want: "Line 2 of the JSON Lines response does not decode: the item is null"},
-		{body: "\x1e{\"a\":1}\n\x1enull\n", records: true, want: "Record 2 of the JSON sequence response does not decode: the item is null"},
+		{body: "{\"a\":1}\nnull\n{\"b\":2}\n", want: "Line 2 of the JSON Lines response does not decode: the item is null"},
+		{body: "\x1e{\"a\":1}\n\x1enull\n\x1e{\"b\":2}\n", records: true, want: "Record 2 of the JSON sequence response does not decode: the item is null"},
 	}
 	for _, tc := range cases {
 		stream := newJsonLinesStream(eventsResponse(tc.body), decodeText, 1024, "GET", "/items")
@@ -234,7 +286,7 @@ func TestEventStream_ANullItemOfAJSONLinesOrJSONSequenceStreamRaisesTheSerializa
 		}
 		wantStrings(t, items, "{\"a\":1}")
 		var serialization *pkgerrors.SerializationException
-		if !errors.As(failure, &serialization) || !strings.Contains(failure.Error(), tc.want) {
+		if !errors.As(failure, &serialization) || serialization.Message() != tc.want {
 			t.Errorf("expected a *SerializationException saying %q, got %v", tc.want, failure)
 		}
 	}
@@ -317,7 +369,7 @@ func TestEventStream_AMultipartMixedStreamYieldsOneDecodedItemPerPartAndIgnoresT
 // bhv: streaming040
 func TestEventStream_AMultipartPartMaySpanSeveralLines(t *testing.T) {
 	t.Parallel()
-	wantStrings(t, partsOf(t, "--XYZ\n\n{\"a\":\n1}\n--XYZ--\n"), "{\"a\":\n1}")
+	wantStrings(t, partsWithType(t, "multipart/mixed; boundary=\"XYZ\"", "--XYZ\n\n{\"a\":\n1}\n--XYZ--\n"), "{\"a\":\n1}")
 }
 
 // bhv: merged275
@@ -325,12 +377,14 @@ func TestEventStream_TheFirstBoundaryParameterOfAMultipartMixedResponseIsUsedAnd
 	t.Parallel()
 	wantStrings(t, partsWithType(t, "multipart/mixed; boundary=A; boundary=B", "--A\n\na\n--A--\n--B\n\nb\n--B--\n"), "a")
 	wantStrings(t, partsWithType(t, "multipart/mixed; boundary=\"A", "--\"A\n\na\n--\"A--\n"), "a")
+	wantStrings(t, partsWithType(t, "multipart/mixed; boundary=\"", "--\"\n\na\n--\"--\n"), "a")
+	wantStrings(t, partsWithType(t, "multipart/mixed; boundary=X\"Y", "--X\"Y\n\na\n--X\"Y--\n"), "a")
 }
 
 // bhv: streaming041
 func TestEventStream_AnEmptyMultipartPartIsSkipped(t *testing.T) {
 	t.Parallel()
-	wantStrings(t, partsOf(t, "--XYZ\n\n\n--XYZ\n\na\n--XYZ--\n"), "a")
+	wantStrings(t, partsOf(t, "--XYZ\n\n\n--XYZ\n\na\n--XYZ\n\n  \n--XYZ--\n"), "a")
 }
 
 // bhv: streaming042
@@ -368,6 +422,7 @@ func TestEventStream_AMultipartPartThatDoesNotDecodeNamesItsPartNumberAndEndsThe
 func TestEventStream_AMultipartBodyWhoseLastPartHasNoClosingDelimiterIsStillDecoded(t *testing.T) {
 	t.Parallel()
 	wantStrings(t, partsOf(t, "--XYZ\n\na\n--XYZ\n\nb"), "a", "b")
+	wantStrings(t, partsOf(t, "--XYZ\n\na\n--XYZ\n\nb\n"), "a", "b")
 }
 
 // bhv: streaming044
@@ -380,6 +435,9 @@ func TestEventStream_AMultipartMixedResponseWithNoBoundaryIsASerializationError(
 		if err != nil {
 			failure = err
 		}
+	}
+	for item := range stream.All() {
+		t.Errorf("expected the stream to have ended, got %q", item)
 	}
 	var serialization *pkgerrors.SerializationException
 	if !errors.As(failure, &serialization) || !strings.Contains(failure.Error(), "no boundary") {
@@ -445,7 +503,7 @@ func TestEventStream_AnSSEStreamYieldsTheIdEventDataAndRetryOfEachEventWithMessa
 	if first := events[0]; first.id != "7" || first.event != "tick" || first.data != "one" || first.retry == nil || *first.retry != 250 {
 		t.Errorf("unexpected first event %+v", first)
 	}
-	if events[1].event != "message" || events[1].data != "two" || events[1].id != "7" {
+	if events[1].event != "message" || events[1].data != "two" || events[1].id != "7" || events[1].retry == nil || *events[1].retry != 250 {
 		t.Errorf("expected the default event name and the persistent id, got %+v", events[1])
 	}
 
@@ -481,6 +539,9 @@ func TestEventStream_AnSSEStreamDropsALeadingByteOrderMarkAndAcceptsCRLFAndCRLFL
 	}
 	if events := parseEvents(t, "data:x\n\n"); len(events) != 1 || events[0].data != "x" {
 		t.Errorf("expected no space to remove, got %+v", events)
+	}
+	if events := parseEvents(t, "\ufeffdata: caf\u00e9\r\ndata: b\r\n\r\n"); len(events) != 1 || events[0].data != "caf\u00e9\nb" {
+		t.Errorf("expected one event, got %+v", events)
 	}
 }
 
@@ -566,9 +627,9 @@ func TestEventStream_AnSSEGETStreamStopsAfterFiveConsecutiveFailedReconnectsByDe
 
 	_, err := dataOf(stream)
 
-	var network *pkgerrors.NetworkException
-	if !errors.As(err, &network) {
-		t.Errorf("expected a *NetworkException, got %v", err)
+	var broken *pkgerrors.StreamException
+	if !errors.As(err, &broken) {
+		t.Errorf("expected a *StreamException, got %v", err)
 	}
 	if len(script.lastIDs) != 6 {
 		t.Errorf("expected one request and five reconnects, got %d requests", len(script.lastIDs))
@@ -583,8 +644,8 @@ func TestEventStream_AnSSEReconnectCounterResetsAfterAnEventIsReceived(t *testin
 
 	data, err := dataOf(stream)
 
-	var network *pkgerrors.NetworkException
-	if !errors.As(err, &network) {
+	var broken *pkgerrors.StreamException
+	if !errors.As(err, &broken) {
 		t.Errorf("expected the end to be raised after the last event, got %v", err)
 	}
 	wantStrings(t, data, "a", "b", "c")
@@ -608,8 +669,57 @@ func TestEventStream_AnSSEStreamDoesNotReconnectAfterA204A4xxStatusOrAResponseTh
 	wrongType := scripted("data: a\n\n", NewApiStreamResponse(200, NewResponseHeaders(map[string][]string{"content-type": {"text/html"}}), io.NopCloser(strings.NewReader(""))))
 	_, err = dataOf(sseOf(t, wrongType.open, fast()))
 	var serialization *pkgerrors.SerializationException
-	if !errors.As(err, &serialization) || len(wrongType.lastIDs) != 2 {
+	if !errors.As(err, &serialization) || len(wrongType.lastIDs) != 2 ||
+		serialization.Message() != "unexpected response Content-Type 'text/html' for /events: expected text/event-stream" {
 		t.Errorf("expected a *SerializationException after one more request, got %v after %d", err, len(wrongType.lastIDs))
+	}
+}
+
+/* refusedStreamOption calls an event stream operation and a JSON Lines one with a
+ * stream setting and expects both to be refused with want before a request is sent. */
+func refusedStreamOption(t *testing.T, option RequestOption, want string) {
+	t.Helper()
+	var requests atomic.Int32
+	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		requests.Add(1)
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	config := NewConfigurationBuilder().BaseURL(server.URL).Build()
+	api := NewStoreApi(NewDefaultApiClient(nil), config, nil, Credentials{})
+	_, events := api.WatchNoticesStream(context.Background(), option)
+	_, lines := api.ExportOrdersStream(context.Background(), option)
+	for _, err := range []error{events, lines} {
+		if !errors.Is(err, ErrInvalidStreamOption) || err.Error() != want {
+			t.Errorf("expected %q behind ErrInvalidStreamOption, got %v", want, err)
+		}
+	}
+	if sent := requests.Load(); sent != 0 {
+		t.Errorf("expected no request, got %d", sent)
+	}
+}
+
+// bhv: sse030
+func TestEventStream_AMaxReconnectsBelowMinusOneIsRefusedBeforeAnyRequestIsSent(t *testing.T) {
+	t.Parallel()
+	for _, value := range []int{-2, -5} {
+		refusedStreamOption(t, WithMaxReconnects(value),
+			fmt.Sprintf("invalid maxReconnects: must be -1 or more (got %d)", value))
+	}
+}
+
+// bhv: sse031
+func TestEventStream_ANegativeReconnectDelayIsRefusedBeforeAnyRequestIsSent(t *testing.T) {
+	t.Parallel()
+	refusedStreamOption(t, WithReconnectDelay(-time.Millisecond),
+		"invalid reconnectDelay: must not be negative (got -1ms)")
+}
+
+// bhv: sse032
+func TestEventStream_AMaxEventBytesOfZeroOrBelowIsRefusedBeforeAnyRequestIsSent(t *testing.T) {
+	t.Parallel()
+	for _, value := range []int{0, -1} {
+		refusedStreamOption(t, WithMaxEventBytes(value),
+			fmt.Sprintf("invalid maxEventBytes: must be positive (got %d)", value))
 	}
 }
 
@@ -727,6 +837,9 @@ func TestEventStream_TheConfiguredSSETerminatorEndsTheStreamAndIsNotDelivered(t 
 	if err != nil {
 		t.Errorf("unexpected error: %v", err)
 	}
+	if got := stream.String(); !strings.Contains(got, "eventsDelivered=1,") {
+		t.Errorf("expected the terminator not to count, got %q", got)
+	}
 }
 
 // bhv: sse022
@@ -753,6 +866,9 @@ func TestEventStream_AnSSEErrorEventRaisesTheAPIErrorWithTheStatusAndDataAndIsNo
 	if len(script.lastIDs) != 1 {
 		t.Errorf("expected an error event not to be reconnected, got %d requests", len(script.lastIDs))
 	}
+	for event := range stream.All() {
+		t.Errorf("expected the stream to have ended, got %+v", event)
+	}
 }
 
 // bhv: sse023
@@ -764,16 +880,26 @@ func TestEventStream_AnUnknownSSEFieldIsIgnored(t *testing.T) {
 	}
 }
 
-// An event stream read after it was closed ends with no items.
 // bhv: merged128
 func TestEventStream_AnEventStreamReadAfterItWasClosedEndsWithNoItems(t *testing.T) {
 	t.Parallel()
-	stream := newJsonLinesStream(eventsResponse("a\nb\n"), decodeText, 1024, "GET", "/items")
+	script := scripted("data: a\n\ndata: b\n\n")
+	stream := sseOf(t, script.open, fast())
 	if err := stream.Close(); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
+	data, err := dataOf(stream)
+	if err != nil || len(script.lastIDs) != 1 {
+		t.Errorf("unexpected end %v after %d requests", err, len(script.lastIDs))
+	}
+	wantStrings(t, data)
+
+	lines := newJsonLinesStream(eventsResponse("a\nb\n"), decodeText, 1024, "GET", "/items")
+	if err := lines.Close(); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	var items []string
-	for item, err := range stream.All() {
+	for item, err := range lines.All() {
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -785,50 +911,102 @@ func TestEventStream_AnEventStreamReadAfterItWasClosedEndsWithNoItems(t *testing
 // bhv: merged127
 func TestEventStream_AnEventStreamExposesTheIdOfTheLastEventItRead(t *testing.T) {
 	t.Parallel()
-	settings := fast()
-	WithLastEventID("start")(settings)
-	stream, err := openSse(context.Background(), scripted("id: 7\ndata: a\n\n").open, decodeText, nil, settings, false, false, "GET", "/events")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := stream.LastEventID(); got != "start" {
-		t.Errorf("expected the id the stream started from, got %q", got)
-	}
+	script := scripted("data: a\nid: 1\n\ndata: b\n\ndata: c\nid: 7\n\nid: 9\n\n", noContentResponse())
+	stream := sseOf(t, script.open, fast())
+	seen := []string{stream.LastEventID()}
 	for event, err := range stream.All() {
-		if err != nil || event.Data != "a" {
-			t.Fatalf("unexpected event %v (%v)", event, err)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
 		}
-		break
+		seen = append(seen, event.Data+"="+stream.LastEventID())
 	}
-	if got := stream.LastEventID(); got != "7" {
-		t.Errorf("expected the id of the last event, got %q", got)
+	wantStrings(t, append(seen, stream.LastEventID()), "", "a=1", "b=1", "c=7", "9")
+
+	settings := fast()
+	WithLastEventID("3")(settings)
+	resumed := sseOf(t, scripted("data: c\n\n").open, settings)
+	if got := resumed.LastEventID(); got != "3" {
+		t.Errorf("expected the id the stream started from, got %q", got)
 	}
 }
 
-// The text form of an event shows its name and id and never its data.
 // bhv: merged335
 func TestEventStream_TheTextFormOfAnEventShowsItsNameAndIdAndNeverItsData(t *testing.T) {
 	t.Parallel()
-	event := ServerSentEvent[string]{ID: "e7", Event: "tick", Data: "secret-payload", Raw: "secret-payload"}
-	if got := event.String(); got != "ServerSentEvent{event=tick, id=e7}" {
+	retry := int64(250)
+	event := ServerSentEvent[string]{ID: "7", Event: "tick", Data: "secret-payload", Retry: &retry, Raw: "secret-payload"}
+	if got := event.String(); got != "ServerSentEvent{event=tick, id=7}" {
 		t.Errorf("expected the name and the id only, got %q", got)
 	}
 }
 
-// The text form of an SSE stream counts the events it has delivered.
 // bhv: merged337
-func TestEventStream_TheTextFormOfAnSSEStreamCountsTheEventsItHasDelivered(t *testing.T) {
+func TestEventStream_TheTextFormOfAStreamCountsTheItemsItHasDelivered(t *testing.T) {
 	t.Parallel()
-	stream, err := openSse(context.Background(), scripted("data: a\n\ndata: b\n\n").open, decodeText, nil, fast(), false, false, "GET", "/events")
-	if err != nil {
-		t.Fatal(err)
+	shows := func(stream fmt.Stringer, want string) {
+		t.Helper()
+		if got := stream.String(); got != want {
+			t.Errorf("expected %q, got %q", want, got)
+		}
 	}
-	for _, err := range stream.All() {
+
+	raw := NewByteStream(200, NewResponseHeaders(nil), io.NopCloser(strings.NewReader("abc")))
+	shows(raw, "ByteStream{statusCode=200, bytesDelivered=0}")
+	if _, err := raw.ReadAll(); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	shows(raw, "ByteStream{statusCode=200, bytesDelivered=3}")
+
+	lines := newJsonLinesStream(eventsResponse("a\nb\n"), decodeText, 1024, "GET", "/items")
+	shows(lines, "JsonLinesStream{statusCode=200, linesRead=0}")
+	nextLine, stopLines := iter.Pull2(lines.All())
+	defer stopLines()
+	nextLine()
+	shows(lines, "JsonLinesStream{statusCode=200, linesRead=1}")
+	nextLine()
+	shows(lines, "JsonLinesStream{statusCode=200, linesRead=2}")
+
+	settings := withReconnects(fast(), 0)
+	WithLastEventID("3")(settings)
+	events := sseOf(t, scripted("id: 7\ndata: a\n\ndata: b\n\n").open, settings)
+	shows(events, "SseStream{statusCode=200, eventsDelivered=0, lastEventID=3}")
+	nextEvent, stopEvents := iter.Pull2(events.All())
+	defer stopEvents()
+	nextEvent()
+	shows(events, "SseStream{statusCode=200, eventsDelivered=1, lastEventID=7}")
+	nextEvent()
+	shows(events, "SseStream{statusCode=200, eventsDelivered=2, lastEventID=7}")
+}
+
+func TestEventStream_ClosingAnSSEStreamEndsAReadThatIsInProgress(t *testing.T) {
+	t.Parallel()
+	stream := sseOf(t, scripted("data: a\n\ndata: b\n\n").open, fast())
+	var seen []string
+	for event, err := range stream.All() {
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
+		seen = append(seen, event.Data)
+		if err := stream.Close(); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
 	}
-	if got := stream.String(); !strings.Contains(got, "eventsDelivered=2") {
-		t.Errorf("expected the text form to count two delivered events, got %q", got)
+	wantStrings(t, seen, "a")
+	if err := stream.Close(); err != nil {
+		t.Errorf("unexpected error: %v", err)
 	}
+
+	script := scripted("data: c\n\n")
+	var holder *SseStream[string]
+	holder = sseOf(t, func(lastEventID string) (*ApiStreamResponse, error) {
+		if holder != nil {
+			_ = holder.Close()
+		}
+		return script.open(lastEventID)
+	}, fast())
+	data, err := dataOf(holder)
+	if err != nil || len(script.lastIDs) != 2 {
+		t.Errorf("unexpected end %v after %d requests", err, len(script.lastIDs))
+	}
+	wantStrings(t, data, "c")
 }

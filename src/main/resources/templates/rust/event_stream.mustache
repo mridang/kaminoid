@@ -209,30 +209,18 @@ impl SseParser {
 mod tests {
     use super::*;
 
+    /* Parses the text whole and one byte at a time, which must give the same events. */
     fn parse(text: &str) -> Vec<RawEvent> {
         let mut parser = SseParser::new(1024, "");
         let mut events = Vec::new();
         parser.push(text.as_bytes(), &mut events).expect("within the limit");
+        let mut bytewise = SseParser::new(1024, "");
+        let mut split = Vec::new();
+        for byte in text.as_bytes() {
+            bytewise.push(&[*byte], &mut split).expect("within the limit");
+        }
+        assert_eq!(events, split, "the events do not depend on the chunks");
         events
-    }
-
-    #[test]
-    /* bhv: sse001 */
-    fn an_sse_stream_yields_the_id_event_data_and_retry_of_each_event_with_message_as_default() {
-        let events = parse("id: 7\nevent: tick\nretry: 250\ndata: one\n\ndata: two\n\n");
-        assert_eq!(2, events.len());
-        assert_eq!(
-            RawEvent {
-                id: Some("7".to_string()),
-                event: "tick".to_string(),
-                data: "one".to_string(),
-                retry: Some(250)
-            },
-            events[0]
-        );
-        assert_eq!("message", events[1].event);
-        assert_eq!("two", events[1].data);
-        assert_eq!(Some("7".to_string()), events[1].id, "the id persists until another arrives");
     }
 
     #[test]
@@ -252,15 +240,7 @@ mod tests {
             assert_eq!("a\n b", events[0].data);
         }
         assert_eq!("x", parse("data:x\n\n")[0].data, "no space to remove");
-        /* The same bytes one at a time, so a CRLF and a character are split across chunks. */
-        let text = "\u{feff}data: caf\u{e9}\r\ndata: b\r\n\r\n";
-        let mut parser = SseParser::new(1024, "");
-        let mut events = Vec::new();
-        for byte in text.as_bytes() {
-            parser.push(&[*byte], &mut events).expect("within the limit");
-        }
-        assert_eq!(1, events.len());
-        assert_eq!("caf\u{e9}\nb", events[0].data);
+        assert_eq!("caf\u{e9}\nb", parse("\u{feff}data: caf\u{e9}\r\ndata: b\r\n\r\n")[0].data);
     }
 
     #[test]

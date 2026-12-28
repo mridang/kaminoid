@@ -7037,4 +7037,46 @@ defmodule {{moduleName}}.Api.BaseApiTest do
     assert [{url, _headers}] = ScriptedApiClient.requests(client)
     assert url == "https://api.example.com/things?a=x:/?&b=@!$'()*,;"
   end
+
+  # An event stream over a scripted transport whose n-th connection is the n-th text (the
+  # last answers every later one), with the Last-Event-ID header each request carried.
+  defp last_id_stream(connections, opts) do
+    {:ok, agent} = Agent.start_link(fn -> [] end)
+
+    opener = fn request_opts ->
+      headers = Keyword.get(request_opts, :headers, %{})
+      number = Agent.get_and_update(agent, fn ids -> {length(ids) + 1, ids ++ [Map.get(headers, "Last-Event-ID", "")]} end)
+
+      data =
+        case Enum.at(connections, min(number, length(connections)) - 1) do
+          :no_content -> {{moduleName}}.ByteStream.new(204, %{}, [])
+          text -> {{moduleName}}.ByteStream.new(200, %{"content-type" => "text/event-stream"}, [text])
+        end
+
+      {:ok, %{data: data}}
+    end
+
+    {:ok, stream} = {{moduleName}}.SseStream.open(opener, opts, [])
+    {stream, fn -> Agent.get(agent, & &1) end}
+  end
+
+  @tag bhv: "sse012"
+  test "an SSE stream sends the initial last event id of the call on its first request" do
+    {stream, ids} = last_id_stream(["data: a\n\n", :no_content], reconnect_delay: 1, last_event_id: "42")
+
+    assert Enum.map(stream, & &1.data) == ["a"]
+    assert hd(ids.()) == "42"
+  end
+
+  @tag bhv: "sse020"
+  test "an SSE reconnect sends Last-Event ID only when the last event id is not empty" do
+    {stream, ids} = last_id_stream(["data: a\n\n", "data: b\nid: 5\n\n", :no_content], reconnect_delay: 1)
+
+    assert Enum.map(stream, & &1.data) == ["a", "b"]
+    assert Enum.take(ids.(), 2) == ["", ""], "no id yet, so no header on the reconnect"
+
+    {resumed, ids} = last_id_stream(["data: a\nid: 5\n\n", :no_content], reconnect_delay: 1)
+    assert Enum.map(resumed, & &1.data) == ["a"]
+    assert ids.() == ["", "5"]
+  end
 end

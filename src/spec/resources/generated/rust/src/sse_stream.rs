@@ -682,6 +682,53 @@ mod tests {
     }
 
     #[tokio::test]
+    /* bhv: sse001 */
+    async fn an_sse_stream_yields_the_id_event_data_and_retry_of_each_event_with_message_as_default(
+    ) {
+        let mut parser = SseParser::new(1024, "");
+        let mut events = Vec::new();
+        parser
+            .push(
+                b"id: 7\nevent: tick\nretry: 250\ndata: one\n\ndata: two\n\n",
+                &mut events,
+            )
+            .expect("within the limit");
+        assert_eq!(2, events.len());
+        assert_eq!(
+            RawEvent {
+                id: Some("7".to_string()),
+                event: "tick".to_string(),
+                data: "one".to_string(),
+                retry: Some(250)
+            },
+            events[0]
+        );
+        assert_eq!("message", events[1].event);
+        assert_eq!("two", events[1].data);
+        assert_eq!(
+            Some("7".to_string()),
+            events[1].id,
+            "the id persists until another arrives"
+        );
+        assert_eq!(
+            Some(250),
+            events[1].retry,
+            "the retry persists until another arrives"
+        );
+
+        let (opener, _) = script(vec![Connection::Text(
+            "id: 7\nevent: tick\nretry: 250\ndata: one\n\n",
+        )]);
+        let mut stream = sse(opener, fast()).await;
+        let event = stream.next().await.expect("event").expect("an item");
+        assert_eq!(Some("7".to_string()), event.id);
+        assert_eq!("tick", event.event);
+        assert_eq!("one", event.data);
+        assert_eq!(Some(250), event.retry);
+        assert_eq!("one", event.raw);
+    }
+
+    #[tokio::test]
     /* bhv: streaming005 */
     async fn a_line_or_event_longer_than_the_limit_raises_a_serialization_error_and_ends_the_stream(
     ) {
@@ -884,6 +931,11 @@ mod tests {
             .await
             .expect_err("html is refused");
         assert!(failure.is::<SerializationException>());
+        assert!(
+            failure.to_string().contains("Unexpected response Content-Type 'text/html' for /events: expected text/event-stream"),
+            "{}",
+            failure
+        );
         assert_eq!(
             2,
             ids.lock().expect("ids").len(),
@@ -1076,7 +1128,7 @@ mod tests {
             Connection::Text("data: b\n\n"),
             Connection::NoContent,
         ]);
-        let options = fast().max_reconnects(2);
+        let options = fast().max_reconnects(5);
         let stream = SseStream::open(
             single,
             text_decoder(),
@@ -1123,7 +1175,7 @@ mod tests {
         let (opener, _) = script(vec![Connection::Text(
             "data: a\n\ndata: [DONE]\n\ndata: b\n\n",
         )]);
-        let stream = SseStream::open(
+        let mut stream = SseStream::open(
             opener,
             text_decoder(),
             Some("[DONE]".to_string()),
@@ -1137,7 +1189,15 @@ mod tests {
         )
         .await
         .expect("opens");
-        assert_eq!(vec!["a"], data_of(stream).await.expect("ends"));
+        assert_eq!(
+            "a",
+            stream.next().await.expect("event").expect("an item").data
+        );
+        assert!(stream.next().await.is_none());
+        assert!(
+            format!("{stream}").contains("events_delivered=1,"),
+            "{stream}"
+        );
     }
 
     #[tokio::test]
@@ -1171,5 +1231,138 @@ mod tests {
             "an error event is not reconnected"
         );
         assert!(stream.next().await.is_none());
+    }
+    #[tokio::test]
+    /* bhv: merged127 */
+    async fn an_event_stream_exposes_the_id_of_the_last_event_it_read() {
+        let (opener, _) = script(vec![
+            Connection::Text("data: a\nid: 1\n\ndata: b\n\ndata: c\nid: 7\n\nid: 9\n\n"),
+            Connection::NoContent,
+        ]);
+        let mut stream = sse(opener, fast()).await;
+        assert_eq!("", stream.last_event_id());
+        for (data, id) in [("a", "1"), ("b", "1"), ("c", "7")] {
+            assert_eq!(
+                data,
+                stream.next().await.expect("event").expect("an item").data
+            );
+            assert_eq!(id, stream.last_event_id());
+        }
+        assert!(stream.next().await.is_none());
+        assert_eq!("9", stream.last_event_id());
+
+        let (opener, _) = script(vec![Connection::Text("data: c\n\n")]);
+        let resumed = sse(opener, fast().last_event_id("3")).await;
+        assert_eq!("3", resumed.last_event_id());
+    }
+
+    #[tokio::test]
+    /* bhv: merged128 */
+    async fn an_event_stream_read_after_it_was_closed_ends_with_no_items() {
+        let (opener, ids) = script(vec![Connection::Text("data: a\n\ndata: b\n\n")]);
+        let mut stream = sse(opener, fast()).await;
+        stream.close();
+        assert!(stream.next().await.is_none());
+        assert_eq!(1, ids.lock().expect("ids").len());
+
+        let source = ByteStream::new(
+            200,
+            ResponseHeaders::default(),
+            Box::pin(futures_util::stream::iter(vec![Ok(Bytes::from("a\nb\n"))])),
+        );
+        let mut lines = JsonLinesStream::new(
+            source,
+            Box::new(|line| Ok(line.to_string())),
+            1024,
+            "GET",
+            "/items",
+        );
+        lines.close();
+        assert!(lines.next().await.is_none());
+    }
+
+    #[test]
+    /* bhv: merged335 */
+    fn the_text_form_of_an_event_shows_its_name_and_id_and_never_its_data() {
+        let event = ServerSentEvent::new(
+            Some("7".to_string()),
+            "tick".to_string(),
+            "secret-payload".to_string(),
+            Some(250),
+            "secret-payload".to_string(),
+        );
+        let text = format!("{event:?}");
+        assert_eq!("ServerSentEvent(event=tick, id=Some(\"7\"))", text);
+        assert!(!text.contains("secret-payload"), "{text}");
+    }
+
+    #[tokio::test]
+    /* bhv: merged337 */
+    async fn the_text_form_of_a_stream_counts_the_items_it_has_delivered() {
+        let bytes = |text: &'static str| {
+            ByteStream::new(
+                200,
+                ResponseHeaders::default(),
+                Box::pin(futures_util::stream::iter(vec![Ok(Bytes::from(text))])),
+            )
+        };
+        let mut raw = bytes("abc");
+        assert_eq!("ByteStream(status_code=200, bytes=0)", format!("{raw}"));
+        while let Some(chunk) = raw.next().await {
+            chunk.expect("a chunk");
+        }
+        assert_eq!("ByteStream(status_code=200, bytes=3)", format!("{raw}"));
+
+        let mut lines = JsonLinesStream::new(
+            bytes("a\nb\n"),
+            Box::new(|line| Ok(line.to_string())),
+            1024,
+            "GET",
+            "/items",
+        );
+        assert_eq!(
+            "JsonLinesStream(status_code=200, lines_read=0)",
+            format!("{lines}")
+        );
+        lines.next().await.expect("item").expect("decoded");
+        assert_eq!(
+            "JsonLinesStream(status_code=200, lines_read=1)",
+            format!("{lines}")
+        );
+        lines.next().await.expect("item").expect("decoded");
+        assert_eq!(
+            "JsonLinesStream(status_code=200, lines_read=2)",
+            format!("{lines}")
+        );
+
+        let (opener, _) = script(vec![Connection::Text("id: 7\ndata: a\n\ndata: b\n\n")]);
+        let mut events = sse(opener, fast().last_event_id("3").max_reconnects(0)).await;
+        assert_eq!(
+            "SseStream(status_code=200, events_delivered=0, last_event_id=3)",
+            format!("{events}")
+        );
+        events.next().await.expect("event").expect("an item");
+        assert_eq!(
+            "SseStream(status_code=200, events_delivered=1, last_event_id=7)",
+            format!("{events}")
+        );
+        events.next().await.expect("event").expect("an item");
+        assert_eq!(
+            "SseStream(status_code=200, events_delivered=2, last_event_id=7)",
+            format!("{events}")
+        );
+    }
+
+    #[tokio::test]
+    async fn closing_an_sse_stream_ends_a_read_that_is_in_progress() {
+        let (opener, _) = script(vec![Connection::Text("data: a\n\ndata: b\n\n")]);
+        let mut stream = sse(opener, fast()).await;
+        let mut seen = Vec::new();
+        while let Some(event) = stream.next().await {
+            seen.push(event.expect("an item").data);
+            stream.close();
+        }
+        assert_eq!(vec!["a"], seen);
+        stream.close();
     }
 }

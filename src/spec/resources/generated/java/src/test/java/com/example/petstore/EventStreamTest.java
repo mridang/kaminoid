@@ -12,20 +12,24 @@ package com.example.petstore;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.example.petstore.errors.ApiException;
-import com.example.petstore.errors.NetworkException;
 import com.example.petstore.errors.SerializationException;
+import com.example.petstore.errors.StreamException;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Deque;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
@@ -46,14 +50,54 @@ class EventStreamTest {
         new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8)));
   }
 
-  private static List<EventStream.RawEvent> parse(String text) throws IOException {
-    EventStream.SseParser parser =
-        new EventStream.SseParser(
-            new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8)), 1024, null);
+  /** A body that hands out one of the chunks per read. */
+  private static InputStream chunked(List<byte[]> chunks) {
+    Deque<byte[]> pending = new ArrayDeque<>(chunks);
+    return new InputStream() {
+      @Override
+      public int read() {
+        byte[] one = new byte[1];
+        return read(one, 0, 1) < 0 ? -1 : one[0] & 0xff;
+      }
+
+      @Override
+      public int read(byte[] buffer, int offset, int length) {
+        byte[] next = pending.pollFirst();
+        if (next == null) {
+          return -1;
+        }
+        int count = Math.min(length, next.length);
+        System.arraycopy(next, 0, buffer, offset, count);
+        if (count < next.length) {
+          pending.addFirst(Arrays.copyOfRange(next, count, next.length));
+        }
+        return count;
+      }
+    };
+  }
+
+  private static InputStream byteByByte(String text) {
+    List<byte[]> chunks = new ArrayList<>();
+    for (byte value : text.getBytes(StandardCharsets.UTF_8)) {
+      chunks.add(new byte[] {value});
+    }
+    return chunked(chunks);
+  }
+
+  private static List<EventStream.RawEvent> parse(InputStream body) throws IOException {
+    EventStream.SseParser parser = new EventStream.SseParser(body, 1024, null);
     List<EventStream.RawEvent> events = new ArrayList<>();
     for (EventStream.RawEvent event = parser.next(); event != null; event = parser.next()) {
       events.add(event);
     }
+    return events;
+  }
+
+  /** Parses the text whole and one byte at a time, which must give the same events. */
+  private static List<EventStream.RawEvent> parse(String text) throws IOException {
+    List<EventStream.RawEvent> events =
+        parse(new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8)));
+    assertEquals(events, parse(byteByByte(text)), "the events do not depend on the chunks");
     return events;
   }
 
@@ -138,6 +182,17 @@ class EventStreamTest {
   @DisplayName("a JSON Lines stream accepts CRLF line ends and a last line without a newline")
   void ajsonLinesStreamAcceptsCRLFLineEndsAndALastLineWithoutANewline() {
     assertEquals(List.of("a", "b", "c"), lines("a\r\nb\r\nc"));
+
+    List<byte[]> chunks = new ArrayList<>();
+    for (String chunk : List.of("a\r", "\nb\r", "\n", "c")) {
+      chunks.add(chunk.getBytes(StandardCharsets.UTF_8));
+    }
+    ByteStream split =
+        new ByteStream(200, ApiHttpResponse.ResponseHeaders.empty(), chunked(chunks));
+    List<String> items = new ArrayList<>();
+    new JsonLinesStream<String>(split, line -> line, 1024, "GET", "/items")
+        .forEachRemaining(items::add);
+    assertEquals(List.of("a", "b", "c"), items);
   }
 
   @Test
@@ -164,50 +219,42 @@ class EventStreamTest {
     assertTrue(
         failure.getMessage().contains("Line 3 of the JSON Lines response does not decode: "),
         failure.getMessage());
+    assertEquals(200, failure.getStatusCode());
+    assertEquals("/items", failure.getRequestPath());
     assertFalse(stream.hasNext(), "the stream ended at the bad line");
+    assertTrue(stream.toString().contains("linesRead=3"), stream.toString());
   }
 
   @Test
   @Tag("streaming801")
-  @DisplayName("a null JSON Lines item raises the serialization error naming its line")
-  void nullJsonLinesItemRaisesTheSerializationErrorNamingItsLine() {
-    JsonLinesStream<Integer> stream =
+  @DisplayName(
+      "a null item of a json lines or json sequence stream raises the serialization error naming"
+          + " its line or record")
+  void aNullItemOfAJsonLinesOrJsonSequenceStreamRaisesTheSerializationErrorNamingItsLineOrRecord() {
+    Function<String, String> nullable = item -> "null".equals(item) ? null : item;
+    JsonLinesStream<String> lines =
         new JsonLinesStream<>(
-            bytes("1\nnull\n3\n"),
-            line -> "null".equals(line) ? null : Integer.valueOf(line),
-            1024,
-            "GET",
-            "/items");
-    assertEquals(1, stream.next());
-    SerializationException failure = assertThrows(SerializationException.class, stream::next);
-    assertTrue(
-        failure
-            .getMessage()
-            .contains("Line 2 of the JSON Lines response does not decode: the item is null"),
-        failure.getMessage());
-    assertFalse(stream.hasNext(), "the stream ended at the null line");
-  }
+            bytes("{\"a\":1}\nnull\n{\"b\":2}\n"), nullable, 1024, "GET", "/items");
+    assertEquals("{\"a\":1}", lines.next());
+    SerializationException line = assertThrows(SerializationException.class, lines::next);
+    assertEquals(
+        "Line 2 of the JSON Lines response does not decode: the item is null", line.getMessage());
+    assertFalse(lines.hasNext(), "the stream ended at the null line");
 
-  @Test
-  @Tag("streaming801")
-  @DisplayName("a null JSON sequence record raises the serialization error naming its record")
-  void nullJsonSequenceRecordRaisesTheSerializationErrorNamingItsRecord() {
-    JsonLinesStream<Integer> stream =
+    JsonLinesStream<String> records =
         new JsonLinesStream<>(
-            bytes("\u001e1\n\u001enull\n"),
-            record -> "null".equals(record) ? null : Integer.valueOf(record),
+            bytes("\u001e{\"a\":1}\n\u001enull\n\u001e{\"b\":2}\n"),
+            nullable,
             1024,
             "GET",
             "/items",
             true);
-    assertEquals(1, stream.next());
-    SerializationException failure = assertThrows(SerializationException.class, stream::next);
-    assertTrue(
-        failure
-            .getMessage()
-            .contains("Record 2 of the JSON sequence response does not decode: the item is null"),
-        failure.getMessage());
-    assertFalse(stream.hasNext(), "the stream ended at the null record");
+    assertEquals("{\"a\":1}", records.next());
+    SerializationException record = assertThrows(SerializationException.class, records::next);
+    assertEquals(
+        "Record 2 of the JSON sequence response does not decode: the item is null",
+        record.getMessage());
+    assertFalse(records.hasNext(), "the stream ended at the null record");
   }
 
   @Test
@@ -314,6 +361,8 @@ class EventStreamTest {
         List.of("a"),
         parts("--A\n\na\n--A--\n--B\n\nb\n--B--\n", "multipart/mixed; boundary=A; boundary=B"));
     assertEquals(List.of("a"), parts("--\"A\n\na\n--\"A--\n", "multipart/mixed; boundary=\"A"));
+    assertEquals(List.of("a"), parts("--\"\n\na\n--\"--\n", "multipart/mixed; boundary=\""));
+    assertEquals(List.of("a"), parts("--X\"Y\n\na\n--X\"Y--\n", "multipart/mixed; boundary=X\"Y"));
   }
 
   @Test
@@ -321,7 +370,8 @@ class EventStreamTest {
   @DisplayName("an empty multipart part is skipped")
   void anEmptyMultipartPartIsSkipped() {
     assertEquals(
-        List.of("a"), parts("--XYZ\n\n\n--XYZ\n\na\n--XYZ--\n", "multipart/mixed; boundary=XYZ"));
+        List.of("a"),
+        parts("--XYZ\n\n\n--XYZ\n\na\n--XYZ\n\n  \n--XYZ--\n", "multipart/mixed; boundary=XYZ"));
   }
 
   @Test
@@ -356,16 +406,20 @@ class EventStreamTest {
   void multipartBodyWhoseLastPartHasNoClosingDelimiterIsStillDecoded() {
     assertEquals(
         List.of("a", "b"), parts("--XYZ\n\na\n--XYZ\n\nb", "multipart/mixed; boundary=XYZ"));
+    assertEquals(
+        List.of("a", "b"), parts("--XYZ\n\na\n--XYZ\n\nb\n", "multipart/mixed; boundary=XYZ"));
   }
 
   @Test
   @Tag("streaming044")
   @DisplayName("a multipart/mixed response with no boundary is a serialization error")
   void multipartMixedResponseWithNoBoundaryIsASerializationError() {
-    SerializationException failure =
-        assertThrows(
-            SerializationException.class, () -> parts("--XYZ\n\na\n--XYZ--\n", "multipart/mixed"));
+    JsonLinesStream<String> stream =
+        new JsonLinesStream<>(
+            bytes("--XYZ\n\na\n--XYZ--\n", "multipart/mixed"), part -> part, 1024, "GET", "/items");
+    SerializationException failure = assertThrows(SerializationException.class, stream::next);
     assertTrue(failure.getMessage().contains("no boundary"), failure.getMessage());
+    assertFalse(stream.hasNext(), "the stream ended");
   }
 
   @Test
@@ -423,6 +477,7 @@ class EventStreamTest {
     assertEquals("message", events.get(1).event());
     assertEquals("two", events.get(1).data());
     assertEquals("7", events.get(1).id(), "the id persists until another arrives");
+    assertEquals(250L, events.get(1).retry(), "the retry persists until another arrives");
 
     SseStream<String> stream =
         sse(new Script("id: 7\nevent: tick\nretry: 250\ndata: one\n\n"), fast());
@@ -453,6 +508,7 @@ class EventStreamTest {
       assertEquals("a\n b", events.get(0).data());
     }
     assertEquals("x", parse("data:x\n\n").get(0).data(), "no space to remove");
+    assertEquals("caf\u00e9\nb", parse("\ufeffdata: caf\u00e9\r\ndata: b\r\n\r\n").get(0).data());
   }
 
   @Test
@@ -517,7 +573,7 @@ class EventStreamTest {
   void anSseGetStreamStopsAfterFiveConsecutiveFailedReconnectsByDefaultAndRaisesTheLastFailure() {
     Script script = new Script("");
     SseStream<String> stream = sse(script, fast());
-    assertThrows(NetworkException.class, stream::hasNext);
+    assertThrows(StreamException.class, stream::hasNext);
     assertEquals(6, script.lastIds.size(), "one request and five reconnects");
   }
 
@@ -529,7 +585,7 @@ class EventStreamTest {
     SseStream<String> stream = sse(script, new StreamOptions().reconnectDelay(1).maxReconnects(1));
     List<String> seen = new ArrayList<>();
     assertThrows(
-        NetworkException.class, () -> stream.forEachRemaining(event -> seen.add(event.data())));
+        StreamException.class, () -> stream.forEachRemaining(event -> seen.add(event.data())));
     assertEquals(List.of("a", "b", "c"), seen, "three events survived a limit of one reconnect");
   }
 
@@ -563,7 +619,11 @@ class EventStreamTest {
                 ApiHttpResponse.ResponseHeaders.of(
                     Map.of("content-type", java.util.List.of("text/html"))),
                 new ByteArrayInputStream(new byte[0])));
-    assertThrows(SerializationException.class, () -> dataOf(sse(wrongType, fast())));
+    SerializationException refusedType =
+        assertThrows(SerializationException.class, () -> dataOf(sse(wrongType, fast())));
+    assertEquals(
+        "Unexpected response Content-Type 'text/html' for /events: expected text/event-stream",
+        refusedType.getMessage());
     assertEquals(2, wrongType.lastIds.size(), "asked once more, then refused the answer");
   }
 
@@ -742,12 +802,21 @@ class EventStreamTest {
   @Tag("merged127")
   @DisplayName("an event stream exposes the id of the last event it read")
   void anEventStreamExposesTheIdOfTheLastEventItRead() {
-    SseStream<String> stream = sse(new Script("data: a\nid: 1\n\ndata: b\nid: 7\n\n"), fast());
+    Script script =
+        new Script("data: a\nid: 1\n\ndata: b\n\ndata: c\nid: 7\n\nid: 9\n\n", noContent());
+    SseStream<String> stream = sse(script, fast());
     assertEquals("", stream.getLastEventId());
     assertEquals("a", stream.next().data());
     assertEquals("1", stream.getLastEventId());
     assertEquals("b", stream.next().data());
+    assertEquals("1", stream.getLastEventId());
+    assertEquals("c", stream.next().data());
     assertEquals("7", stream.getLastEventId());
+    assertFalse(stream.hasNext());
+    assertEquals("9", stream.getLastEventId());
+
+    SseStream<String> resumed = sse(new Script("data: c\n\n"), fast().lastEventId("3"));
+    assertEquals("3", resumed.getLastEventId());
   }
 
   @Test
@@ -774,6 +843,7 @@ class EventStreamTest {
             "GET",
             "/events");
     assertEquals(List.of("a"), dataOf(stream));
+    assertTrue(stream.toString().contains("eventsDelivered=1,"), stream.toString());
   }
 
   @Test
@@ -791,7 +861,7 @@ class EventStreamTest {
     assertEquals(200, failure.getStatusCode());
     assertEquals("{\"why\":\"bad\"}", failure.getResponseBody());
     assertEquals(1, script.lastIds.size(), "an error event is not reconnected");
-    assertInstanceOf(ApiException.class, failure);
+    assertFalse(stream.hasNext());
   }
 
   @Test
@@ -807,11 +877,17 @@ class EventStreamTest {
   @Tag("merged128")
   @DisplayName("an event stream read after it was closed ends with no items")
   void anEventStreamReadAfterItWasClosedEndsWithNoItems() {
-    SseStream<String> stream = sse(new Script("data: one\n\n"), fast());
+    Script script = new Script("data: a\n\ndata: b\n\n");
+    SseStream<String> stream = sse(script, fast());
     stream.close();
-
     assertFalse(stream.hasNext());
     assertEquals(List.of(), dataOf(stream));
+    assertEquals(1, script.lastIds.size());
+
+    JsonLinesStream<String> lines =
+        new JsonLinesStream<>(bytes("a\nb\n"), line -> line, 1024, "GET", "/items");
+    lines.close();
+    assertFalse(lines.hasNext());
   }
 
   @Test
@@ -819,7 +895,7 @@ class EventStreamTest {
   @DisplayName("the text form of an event shows its name and id and never its data")
   void theTextFormOfAnEventShowsItsNameAndIdAndNeverItsData() {
     ServerSentEvent<String> event =
-        new ServerSentEvent<>("7", "tick", "secret-payload", 250L, "raw");
+        new ServerSentEvent<>("7", "tick", "secret-payload", 250L, "secret-payload");
 
     assertEquals("ServerSentEvent{event=tick, id=7}", event.toString());
     assertFalse(event.toString().contains("secret-payload"));
@@ -828,14 +904,54 @@ class EventStreamTest {
   @Test
   @Tag("merged337")
   @DisplayName("the text form of a stream counts the items it has delivered")
-  void theTextFormOfAStreamCountsTheItemsItHasDelivered() {
-    SseStream<String> stream = sse(new Script("data: one\n\ndata: two\n\n"), fast());
-    assertTrue(stream.toString().contains("eventsDelivered=0"), stream.toString());
+  void theTextFormOfAStreamCountsTheItemsItHasDelivered() throws IOException {
+    ByteStream raw = bytes("abc");
+    assertEquals("ByteStream{statusCode=200, bytesDelivered=0}", raw.toString());
+    raw.readAllBytes();
+    assertEquals("ByteStream{statusCode=200, bytesDelivered=3}", raw.toString());
 
-    stream.next();
-    assertTrue(stream.toString().contains("eventsDelivered=1"), stream.toString());
+    JsonLinesStream<String> lines =
+        new JsonLinesStream<>(bytes("a\nb\n"), line -> line, 1024, "GET", "/items");
+    assertEquals("JsonLinesStream{statusCode=200, linesRead=0}", lines.toString());
+    lines.next();
+    assertEquals("JsonLinesStream{statusCode=200, linesRead=1}", lines.toString());
+    lines.next();
+    assertEquals("JsonLinesStream{statusCode=200, linesRead=2}", lines.toString());
 
-    stream.next();
-    assertTrue(stream.toString().contains("eventsDelivered=2"), stream.toString());
+    SseStream<String> events =
+        sse(new Script("id: 7\ndata: a\n\ndata: b\n\n"), fast().lastEventId("3").maxReconnects(0));
+    assertEquals("SseStream{statusCode=200, eventsDelivered=0, lastEventId=3}", events.toString());
+    events.next();
+    assertEquals("SseStream{statusCode=200, eventsDelivered=1, lastEventId=7}", events.toString());
+    events.next();
+    assertEquals("SseStream{statusCode=200, eventsDelivered=2, lastEventId=7}", events.toString());
+  }
+
+  @Test
+  @DisplayName("closing an SSE stream ends a read that is in progress")
+  void closingAnSSEStreamEndsAReadThatIsInProgress() {
+    SseStream<String> stream = sse(new Script("data: a\n\ndata: b\n\n"), fast());
+    List<String> seen = new ArrayList<>();
+    stream.forEachRemaining(
+        event -> {
+          seen.add(event.data());
+          stream.close();
+        });
+    assertEquals(List.of("a"), seen);
+    stream.close();
+
+    AtomicReference<SseStream<String>> holder = new AtomicReference<>();
+    Script script = new Script("data: c\n\n");
+    Function<String, ByteStream> opener =
+        lastEventId -> {
+          SseStream<String> opened = holder.get();
+          if (opened != null) {
+            opened.close();
+          }
+          return script.apply(lastEventId);
+        };
+    holder.set(sse(opener, fast()));
+    assertEquals(List.of("c"), dataOf(holder.get()));
+    assertEquals(2, script.lastIds.size());
   }
 }

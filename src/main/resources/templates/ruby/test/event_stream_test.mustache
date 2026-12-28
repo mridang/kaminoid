@@ -27,6 +27,21 @@ class EventStreamScript
   end
 end
 
+# A source that hands out one of the chunks per read.
+class EventStreamChunks
+  def initialize(chunks)
+    @chunks = chunks.dup
+  end
+
+  def read(*)
+    @chunks.shift
+  end
+
+  def close
+    @chunks.clear
+  end
+end
+
 # The line splitter, the server-sent events parser and the two stream types
 # over canned bytes.
 describe '{{moduleName}}::EventStream' do
@@ -40,12 +55,24 @@ describe '{{moduleName}}::EventStream' do
     bytes('', status: 204, headers: {})
   end
 
-  def parse(text)
-    parser = {{moduleName}}::EventStream::SseParser.new(bytes(text), 1024, nil)
+  def chunked(chunks)
+    {{moduleName}}::ByteStream.new(status_code: 200, headers: { 'content-type' => 'text/event-stream' },
+                                    source: EventStreamChunks.new(chunks))
+  end
+
+  def parse_body(body)
+    parser = {{moduleName}}::EventStream::SseParser.new(body, 1024, nil)
     events = []
     while (event = parser.next_event)
       events << event
     end
+    events
+  end
+
+  # Parses the text whole and one byte at a time, which must give the same events.
+  def parse(text)
+    events = parse_body(bytes(text))
+    _(parse_body(chunked(text.b.each_char.to_a))).must_equal events
     events
   end
 
@@ -98,6 +125,10 @@ describe '{{moduleName}}::EventStream' do
   # bhv: streaming003
   it 'a JSON Lines stream accepts CRLF line ends and a last line without a newline' do
     _(lines("a\r\nb\r\nc")).must_equal %w[a b c]
+
+    split = {{moduleName}}::JsonLinesStream.new(source: chunked(["a\r", "\nb\r", "\n", 'c']), decoder: nil,
+                                                 max_line_bytes: 1024, method: 'GET', path: '/items')
+    _(split.to_a).must_equal %w[a b c]
   end
 
   # bhv: streaming004
@@ -108,7 +139,10 @@ describe '{{moduleName}}::EventStream' do
     failure = assert_raises({{moduleName}}::Errors::SerializationException) { stream.each { |item| items << item } }
     _(items).must_equal [1, 2]
     _(failure.message).must_include 'Line 3 of the JSON Lines response does not decode: '
+    _(failure.status_code).must_equal 200
+    _(failure.request_path).must_equal '/items'
     _(stream.to_a).must_equal []
+    _(stream.to_s).must_include 'lines_read=3'
   end
 
   # bhv: streaming034
@@ -151,8 +185,11 @@ describe '{{moduleName}}::EventStream' do
 
   # bhv: merged275
   it 'the first boundary parameter of a multipart mixed response is used and a lone quote stays in the boundary' do
-    _(parts("--XYZ\n\na\n", content_type: 'multipart/mixed; boundary=XYZ; boundary=ABC')).must_equal %w[a]
-    _(parts("--\"XYZ\n\na\n", content_type: 'multipart/mixed; boundary="XYZ')).must_equal %w[a]
+    both = "--A\n\na\n--A--\n--B\n\nb\n--B--\n"
+    _(parts(both, content_type: 'multipart/mixed; boundary=A; boundary=B')).must_equal %w[a]
+    _(parts("--\"A\n\na\n--\"A--\n", content_type: 'multipart/mixed; boundary="A')).must_equal %w[a]
+    _(parts("--\"\n\na\n--\"--\n", content_type: 'multipart/mixed; boundary="')).must_equal %w[a]
+    _(parts("--X\"Y\n\na\n--X\"Y--\n", content_type: 'multipart/mixed; boundary=X"Y')).must_equal %w[a]
   end
 
   # bhv: streaming040
@@ -182,14 +219,18 @@ describe '{{moduleName}}::EventStream' do
   # bhv: streaming043
   it 'a multipart body whose last part has no closing delimiter is still decoded' do
     _(parts("--XYZ\n\na\n--XYZ\n\nb")).must_equal %w[a b]
+    _(parts("--XYZ\n\na\n--XYZ\n\nb\n")).must_equal %w[a b]
   end
 
   # bhv: streaming044
   it 'a multipart/mixed response with no boundary is a serialization error' do
-    failure = assert_raises({{moduleName}}::Errors::SerializationException) do
-      parts("--XYZ\n\na\n", content_type: 'multipart/mixed')
-    end
+    stream = {{moduleName}}::JsonLinesStream.new(
+      source: bytes("--XYZ\n\na\n--XYZ--\n", headers: { 'content-type' => 'multipart/mixed' }), decoder: nil,
+      max_line_bytes: 1024, method: 'GET', path: '/items'
+    )
+    failure = assert_raises({{moduleName}}::Errors::SerializationException) { stream.to_a }
     _(failure.message).must_include 'no boundary'
+    _(stream.to_a).must_equal []
   end
 
   # bhv: streaming045
@@ -204,20 +245,22 @@ describe '{{moduleName}}::EventStream' do
   # bhv: streaming801
   it 'a null item of a json lines or json sequence stream raises the serialization error naming its line or record' do
     decoder = ->(text) { JSON.parse(text) }
-    lines_stream = {{moduleName}}::JsonLinesStream.new(source: bytes("{\"a\":1}\nnull\n"), decoder: decoder,
+    lines_stream = {{moduleName}}::JsonLinesStream.new(source: bytes("{\"a\":1}\nnull\n{\"b\":2}\n"), decoder: decoder,
                                                         max_line_bytes: 1024, method: 'GET', path: '/items')
     items = []
     failure = assert_raises({{moduleName}}::Errors::SerializationException) { lines_stream.each { |item| items << item } }
     _(items).must_equal [{ 'a' => 1 }]
-    _(failure.message).must_include 'Line 2 of the JSON Lines response does not decode: the item is null'
+    _(failure.message).must_equal 'Line 2 of the JSON Lines response does not decode: the item is null'
+    _(lines_stream.to_a).must_equal []
 
-    sequence = {{moduleName}}::JsonLinesStream.new(source: bytes("\u001e{\"a\":1}\n\u001enull\n"), decoder: decoder,
+    sequence = {{moduleName}}::JsonLinesStream.new(source: bytes("\u001e{\"a\":1}\n\u001enull\n\u001e{\"b\":2}\n"), decoder: decoder,
                                                     max_line_bytes: 1024, method: 'GET', path: '/items',
                                                     record_separated: true)
     items = []
     failure = assert_raises({{moduleName}}::Errors::SerializationException) { sequence.each { |item| items << item } }
     _(items).must_equal [{ 'a' => 1 }]
-    _(failure.message).must_include 'Record 2 of the JSON sequence response does not decode: the item is null'
+    _(failure.message).must_equal 'Record 2 of the JSON sequence response does not decode: the item is null'
+    _(sequence.to_a).must_equal []
   end
 
   # bhv: streaming005
@@ -244,6 +287,7 @@ describe '{{moduleName}}::EventStream' do
     _(events[1].event).must_equal 'message'
     _(events[1].data).must_equal 'two'
     _(events[1].id).must_equal '7'
+    _(events[1].retry).must_equal 250
 
     stream = sse(script("id: 7\nevent: tick\nretry: 250\ndata: one\n\n"), fast)
     event = stream.first
@@ -253,22 +297,6 @@ describe '{{moduleName}}::EventStream' do
     _(event.data).must_equal 'one'
     _(event.retry).must_equal 250
     _(event.raw).must_equal 'one'
-  end
-
-  # bhv: merged128
-  it 'an SSE stream read after it was closed ends with no items' do
-    stream = sse(script("data: one\n\ndata: two\n\n"), fast)
-    stream.close
-    _(stream.to_a).must_equal []
-  end
-
-  # bhv: merged127
-  it 'an event stream exposes the id of the last event it read' do
-    stream = sse(script("id: 7\ndata: one\n\ndata: two\n\n"), {{moduleName}}::StreamOptions.new(last_event_id: '3', max_reconnects: 0))
-    _(stream.last_event_id).must_equal '3'
-    _(stream.to_a.length).must_equal 2
-    _(stream.last_event_id).must_equal '7'
-    _(sse(script("data: one\n\n"), fast).last_event_id).must_equal ''
   end
 
   # bhv: sse002
@@ -286,6 +314,7 @@ describe '{{moduleName}}::EventStream' do
       _(events[0].data).must_equal "a\n b"
     end
     _(parse("data:x\n\n")[0].data).must_equal 'x'
+    _(parse("\uFEFFdata: caf\u00e9\r\ndata: b\r\n\r\n")[0].data).must_equal "caf\u00e9\nb"
   end
 
   # bhv: sse004
@@ -320,7 +349,7 @@ describe '{{moduleName}}::EventStream' do
   it 'an SSE GET stream stops after five consecutive failed reconnects by default and raises the last failure' do
     connections = script('')
     stream = sse(connections, fast)
-    assert_raises({{moduleName}}::Errors::NetworkException) { stream.to_a }
+    assert_raises({{moduleName}}::Errors::StreamException) { stream.to_a }
     _(connections.last_ids.length).must_equal 6
   end
 
@@ -329,7 +358,7 @@ describe '{{moduleName}}::EventStream' do
     connections = script("data: a\n\n", "data: b\n\n", "data: c\n\n", '')
     stream = sse(connections, {{moduleName}}::StreamOptions.new(reconnect_delay: 1, max_reconnects: 1))
     seen = []
-    assert_raises({{moduleName}}::Errors::NetworkException) { stream.each { |event| seen << event.data } }
+    assert_raises({{moduleName}}::Errors::StreamException) { stream.each { |event| seen << event.data } }
     _(seen).must_equal %w[a b c]
   end
 
@@ -345,13 +374,14 @@ describe '{{moduleName}}::EventStream' do
     _(failure.status_code).must_equal 404
 
     wrong_type = script("data: a\n\n", bytes('', headers: { 'content-type' => 'text/html' }))
-    assert_raises({{moduleName}}::Errors::SerializationException) { data_of(sse(wrong_type, fast)) }
+    refused_type = assert_raises({{moduleName}}::Errors::SerializationException) { data_of(sse(wrong_type, fast)) }
+    _(refused_type.message).must_equal "Unexpected response Content-Type 'text/html' for /events: expected text/event-stream"
     _(wrong_type.last_ids.length).must_equal 2
   end
 
   # bhv: sse030
   it 'a max reconnects below minus one is refused before any request is sent' do
-    [-2, -5].each do |value|
+    [-2, -5, 1.5].each do |value|
       connections = script("data: a\n\n")
       refusal = assert_raises(ArgumentError) do
         sse(connections, {{moduleName}}::StreamOptions.new(max_reconnects: value))
@@ -375,7 +405,7 @@ describe '{{moduleName}}::EventStream' do
 
   # bhv: sse032
   it 'a max event bytes of zero or below is refused before any request is sent' do
-    [0, -1].each do |value|
+    [0, -1, 1.5].each do |value|
       connections = script("data: a\n\n")
       refusal = assert_raises(ArgumentError) do
         sse(connections, {{moduleName}}::StreamOptions.new(max_event_bytes: value))
@@ -444,6 +474,7 @@ describe '{{moduleName}}::EventStream' do
   it 'the configured SSE terminator ends the stream and is not delivered' do
     stream = sse(script("data: a\n\ndata: [DONE]\n\ndata: b\n\n"), fast, terminator: '[DONE]')
     _(data_of(stream)).must_equal ['a']
+    _(stream.to_s).must_include 'events_delivered=1 '
   end
 
   # bhv: sse022
@@ -455,6 +486,7 @@ describe '{{moduleName}}::EventStream' do
     _(failure.status_code).must_equal 200
     _(failure.response_body).must_equal '{"why":"bad"}'
     _(connections.last_ids.length).must_equal 1
+    assert_raises(StopIteration) { events.next }
   end
 
   # bhv: sse023
@@ -464,33 +496,96 @@ describe '{{moduleName}}::EventStream' do
     _(events[0].data).must_equal 'x'
   end
 
+  # bhv: merged127
+  it 'an event stream exposes the id of the last event it read' do
+    connections = script("data: a\nid: 1\n\ndata: b\n\ndata: c\nid: 7\n\nid: 9\n\n", no_content)
+    stream = sse(connections, fast)
+    _(stream.last_event_id).must_equal ''
+    events = stream.each
+    _(events.next.data).must_equal 'a'
+    _(stream.last_event_id).must_equal '1'
+    _(events.next.data).must_equal 'b'
+    _(stream.last_event_id).must_equal '1'
+    _(events.next.data).must_equal 'c'
+    _(stream.last_event_id).must_equal '7'
+    assert_raises(StopIteration) { events.next }
+    _(stream.last_event_id).must_equal '9'
+
+    resumed = sse(script("data: c\n\n"), {{moduleName}}::StreamOptions.new(reconnect_delay: 1, last_event_id: '3'))
+    _(resumed.last_event_id).must_equal '3'
+    resumed.close
+  end
+
+  # bhv: merged128
+  it 'an event stream read after it was closed ends with no items' do
+    connections = script("data: a\n\ndata: b\n\n")
+    stream = sse(connections, fast)
+    stream.close
+    _(stream.to_a).must_equal []
+    _(connections.last_ids.length).must_equal 1
+
+    lines_stream = {{moduleName}}::JsonLinesStream.new(source: bytes("a\nb\n"), decoder: nil, max_line_bytes: 1024,
+                                                        method: 'GET', path: '/items')
+    lines_stream.close
+    _(lines_stream.to_a).must_equal []
+  end
+
   # bhv: merged335
   it 'the text form of an event shows its name and id and never its data' do
-    event = {{moduleName}}::ServerSentEvent.new(id: 'e-1', event: 'price', data: 'private-data', retry: nil,
-                                                raw: 'private-raw')
+    event = {{moduleName}}::ServerSentEvent.new(id: '7', event: 'tick', data: 'secret-payload', retry: 250,
+                                                raw: 'secret-payload')
 
-    _(event.to_s).must_equal '#<{{moduleName}}::ServerSentEvent event=price id=e-1>'
+    _(event.to_s).must_equal '#<{{moduleName}}::ServerSentEvent event=tick id=7>'
     _(event.inspect).must_equal event.to_s
+    _(event.to_s).wont_include 'secret-payload'
   end
 
   # bhv: merged337
-  it 'the text form of a JSON Lines stream counts the lines it has read' do
-    stream = {{moduleName}}::JsonLinesStream.new(source: bytes("a\nb\n"), decoder: nil, max_line_bytes: 1024,
-                                                 method: 'GET', path: '/items')
-    stream.to_a
+  it 'the text form of a stream counts the items it has delivered' do
+    raw = bytes('abc')
+    _(raw.to_s).must_equal '#<{{moduleName}}::ByteStream status_code=200 bytes_delivered=0>'
+    raw.read_all
+    _(raw.to_s).must_equal '#<{{moduleName}}::ByteStream status_code=200 bytes_delivered=3>'
 
-    _(stream.to_s).must_equal '#<{{moduleName}}::JsonLinesStream status_code=200 lines_read=2>'
+    lines_stream = {{moduleName}}::JsonLinesStream.new(source: bytes("a\nb\n"), decoder: nil, max_line_bytes: 1024,
+                                                        method: 'GET', path: '/items')
+    _(lines_stream.to_s).must_equal '#<{{moduleName}}::JsonLinesStream status_code=200 lines_read=0>'
+    items = lines_stream.each
+    items.next
+    _(lines_stream.to_s).must_equal '#<{{moduleName}}::JsonLinesStream status_code=200 lines_read=1>'
+    items.next
+    _(lines_stream.to_s).must_equal '#<{{moduleName}}::JsonLinesStream status_code=200 lines_read=2>'
+
+    options = {{moduleName}}::StreamOptions.new(reconnect_delay: 1, last_event_id: '3', max_reconnects: 0)
+    stream = sse(script("id: 7\ndata: a\n\ndata: b\n\n"), options)
+    shown = '#<{{moduleName}}::SseStream status_code=200 events_delivered=%d last_event_id=%s>'
+    _(stream.to_s).must_equal format(shown, 0, '3')
+    events = stream.each
+    events.next
+    _(stream.to_s).must_equal format(shown, 1, '7')
+    events.next
+    _(stream.to_s).must_equal format(shown, 2, '7')
+    stream.close
   end
 
-  # bhv: merged335
-  it 'the text form of an event shows its name and id and never its data' do
-    stream = sse(script("id: 7\nevent: tick\ndata: secret-payload\n\n"), fast)
-    event = stream.first
+  it 'closing an SSE stream ends a read that is in progress' do
+    stream = sse(script("data: a\n\ndata: b\n\n"), fast)
+    seen = []
+    stream.each do |event|
+      seen << event.data
+      stream.close
+    end
+    _(seen).must_equal %w[a]
     stream.close
 
-    _(event.to_s).must_include 'tick'
-    _(event.to_s).must_include '7'
-    _(event.to_s).wont_include 'secret-payload'
-    _(event.inspect).wont_include 'secret-payload'
+    connections = script("data: c\n\n")
+    holder = nil
+    opener = lambda do |last_event_id|
+      holder&.close
+      connections.call(last_event_id)
+    end
+    holder = sse(opener, fast)
+    _(data_of(holder)).must_equal %w[c]
+    _(connections.last_ids.length).must_equal 2
   end
 end

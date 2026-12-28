@@ -1,14 +1,16 @@
 {{>api_info}}
 
+import { inspect } from 'node:util';
+
 import { ResponseHeaders } from '../src/response-headers{{importFileExtension}}';
 import { ByteStream } from '../src/byte-stream{{importFileExtension}}';
-import { LineReader, SseParser, reconnectWaitMillis } from '../src/event-stream{{importFileExtension}}';
+import { SseParser, reconnectWaitMillis } from '../src/event-stream{{importFileExtension}}';
 import type { RawEvent } from '../src/event-stream{{importFileExtension}}';
 import { JsonLinesStream } from '../src/json-lines-stream{{importFileExtension}}';
 import { SseStream } from '../src/sse-stream{{importFileExtension}}';
 import type { StreamOptions } from '../src/stream-options{{importFileExtension}}';
 import { ApiException } from '../src/errors/api-exception{{importFileExtension}}';
-import { NetworkException, SerializationException } from '../src/errors/index{{importFileExtension}}';
+import { SerializationException, StreamException } from '../src/errors/index{{importFileExtension}}';
 import { FakeClock } from './fake-clock{{importFileExtension}}';
 
 /** A stream over canned bytes, delivered in the given pieces. */
@@ -37,12 +39,20 @@ function noContent(): ByteStream {
   return new ByteStream(204, new ResponseHeaders(), sourceOf());
 }
 
-async function parse(text: string): Promise<RawEvent[]> {
-  const parser = new SseParser(sourceOf(text).getReader(), 1024, null);
+async function parseBody(source: ReadableStream<Uint8Array>): Promise<RawEvent[]> {
+  const parser = new SseParser(source.getReader(), 1024, null);
   const events: RawEvent[] = [];
   for (let event = await parser.next(); event !== null; event = await parser.next()) {
     events.push(event);
   }
+  return events;
+}
+
+/** Parses the text whole and one byte at a time, which must give the same events. */
+async function parse(text: string): Promise<RawEvent[]> {
+  const events = await parseBody(sourceOf(text));
+  const bytewise = Array.from(Buffer.from(text, 'utf8'), (value) => Uint8Array.of(value));
+  expect(await parseBody(sourceOf(...bytewise))).toEqual(events);
   return events;
 }
 
@@ -122,37 +132,6 @@ async function parts(text: string, contentType = 'multipart/mixed; boundary=XYZ'
 }
 
 describe('the line splitter and the JSON Lines stream', () => {
-  // bhv: merged337
-  test('the text form of a stream counts the items it has delivered', async () => {
-    const items = new JsonLinesStream<string>(bytes('a\nb\n'), (line) => line, 1024, 'GET', '/items');
-    expect(String(items)).toBe('JsonLinesStream{statusCode=200, linesRead=0}');
-    await items.next();
-    expect(String(items)).toBe('JsonLinesStream{statusCode=200, linesRead=1}');
-    await items.close();
-  });
-
-  // bhv: merged128
-  test('an event stream read after it was closed ends with no items', async () => {
-    const events = await sse(new Script('data: a\n\n'), { ...fast, maxReconnects: 0 });
-    await events.close();
-    expect((await events.next()).done).toBe(true);
-  });
-
-  // bhv: merged127
-  test('an event stream exposes the id of the last event it read', async () => {
-    const items = new JsonLinesStream<string>(bytes('a\nb\n'), (line) => line, 1024, 'GET', '/items');
-    expect(String(items)).toBe('JsonLinesStream{statusCode=200, linesRead=0}');
-    await items.next();
-    expect(String(items)).toBe('JsonLinesStream{statusCode=200, linesRead=1}');
-    await items.close();
-
-    const events = await sse(new Script('id: 7\ndata: a\n\ndata: b\n\n'), { ...fast, lastEventId: '3', maxReconnects: 0 });
-    expect([String(events), events.lastEventId]).toEqual(['SseStream{statusCode=200, eventsDelivered=0, lastEventId=3}', '3']);
-    await events.next();
-    expect([String(events), events.lastEventId]).toEqual(['SseStream{statusCode=200, eventsDelivered=1, lastEventId=7}', '7']);
-    await events.close();
-  });
-
   // bhv: streaming002
   test('a JSON Lines stream yields one decoded item per line and skips blank lines', async () => {
     expect(await lines('a\n\n  \nb\nc\n')).toEqual(['a', 'b', 'c']);
@@ -162,9 +141,9 @@ describe('the line splitter and the JSON Lines stream', () => {
   test('a JSON Lines stream accepts CRLF line ends and a last line without a newline', async () => {
     expect(await lines('a\r\nb\r\nc')).toEqual(['a', 'b', 'c']);
 
-    const split = new LineReader(sourceOf('a\r', '\nb\r', '\n', 'c').getReader(), 1024);
-    const read: Array<string | null> = [];
-    for (let line = await split.readLine(); line !== null; line = await split.readLine()) {
+    const split = new ByteStream(200, new ResponseHeaders(), sourceOf('a\r', '\nb\r', '\n', 'c'));
+    const read: string[] = [];
+    for await (const line of new JsonLinesStream<string>(split, (value) => value, 1024, 'GET', '/items')) {
       read.push(line);
     }
     expect(read).toEqual(['a', 'b', 'c']);
@@ -180,13 +159,16 @@ describe('the line splitter and the JSON Lines stream', () => {
 
     expect(failure).toBeInstanceOf(SerializationException);
     expect((failure as SerializationException).message).toContain('Line 3 of the JSON Lines response does not decode: ');
+    expect((failure as SerializationException).statusCode).toBe(200);
+    expect((failure as SerializationException).requestPath).toBe('/items');
     expect((await stream.next()).done).toBe(true);
+    expect(String(stream)).toContain('linesRead=3');
   });
 
   // bhv: streaming801
   test('a null item of a json lines or json sequence stream raises the serialization error naming its line or record', async () => {
     const decode = (text: string): unknown => JSON.parse(text);
-    const lineStream = new JsonLinesStream<unknown>(bytes('{"a":1}\nnull\n'), decode, 1024, 'GET', '/items');
+    const lineStream = new JsonLinesStream<unknown>(bytes('{"a":1}\nnull\n{"b":2}\n'), decode, 1024, 'GET', '/items');
 
     expect((await lineStream.next()).value).toEqual({ a: 1 });
     const lineFailure = await lineStream.next().catch((error: unknown) => error);
@@ -194,7 +176,7 @@ describe('the line splitter and the JSON Lines stream', () => {
     expect((lineFailure as SerializationException).message).toBe('Line 2 of the JSON Lines response does not decode: the item is null');
     expect((await lineStream.next()).done).toBe(true);
 
-    const recordStream = new JsonLinesStream<unknown>(bytes('\u001e{"a":1}\n\u001enull\n'), decode, 1024, 'GET', '/items', true);
+    const recordStream = new JsonLinesStream<unknown>(bytes('\u001e{"a":1}\n\u001enull\n\u001e{"b":2}\n'), decode, 1024, 'GET', '/items', true);
 
     expect((await recordStream.next()).value).toEqual({ a: 1 });
     const recordFailure = await recordStream.next().catch((error: unknown) => error);
@@ -272,21 +254,26 @@ describe('the line splitter and the JSON Lines stream', () => {
 
   // bhv: streaming043
   test('a multipart body whose last part has no closing delimiter is still decoded', async () => {
+    expect(await parts('--XYZ\n\na\n--XYZ\n\nb')).toEqual(['a', 'b']);
     expect(await parts('--XYZ\n\na\n--XYZ\n\nb\n')).toEqual(['a', 'b']);
   });
 
   // bhv: streaming044
   test('a multipart/mixed response with no boundary is a serialization error', async () => {
-    const failure = await parts('--XYZ\n\na\n--XYZ--\n', 'multipart/mixed').catch((error: unknown) => error);
+    const stream = new JsonLinesStream<string>(multipartBytes('--XYZ\n\na\n--XYZ--\n', 'multipart/mixed'), (part) => part, 1024, 'GET', '/items');
+    const failure = await stream.next().catch((error: unknown) => error);
 
     expect(failure).toBeInstanceOf(SerializationException);
     expect((failure as SerializationException).message).toContain('no boundary');
+    expect((await stream.next()).done).toBe(true);
   });
 
   // bhv: merged275
-  test('the first boundary parameter is used and a lone quote stays in the boundary', async () => {
-    expect(await parts('--XYZ\n\na\n--XYZ--\n', 'multipart/mixed; boundary=XYZ; boundary=ABC')).toEqual(['a']);
+  test('the first boundary parameter of a multipart mixed response is used and a lone quote stays in the boundary', async () => {
+    expect(await parts('--A\n\na\n--A--\n--B\n\nb\n--B--\n', 'multipart/mixed; boundary=A; boundary=B')).toEqual(['a']);
+    expect(await parts('--"A\n\na\n--"A--\n', 'multipart/mixed; boundary="A')).toEqual(['a']);
     expect(await parts('--"\n\na\n--"--\n', 'multipart/mixed; boundary="')).toEqual(['a']);
+    expect(await parts('--X"Y\n\na\n--X"Y--\n', 'multipart/mixed; boundary=X"Y')).toEqual(['a']);
   });
 
   // bhv: streaming045
@@ -327,6 +314,7 @@ describe('the server-sent events parser and stream', () => {
     expect(events[1]!.event).toBe('message');
     expect(events[1]!.data).toBe('two');
     expect(events[1]!.id).toBe('7');
+    expect(events[1]!.retry).toBe(250);
 
     const stream = await sse(new Script('id: 7\nevent: tick\nretry: 250\ndata: one\n\n'), fast);
     const event = (await stream.next()).value!;
@@ -352,6 +340,8 @@ describe('the server-sent events parser and stream', () => {
       expect(events[0]!.data).toBe('a\n b');
     }
     expect((await parse('data:x\n\n'))[0]!.data).toBe('x');
+    const text = `${String.fromCharCode(0xfeff)}data: caf\u00e9\r\ndata: b\r\n\r\n`;
+    expect((await parse(text))[0]!.data).toBe('caf\u00e9\nb');
   });
 
   // bhv: sse004
@@ -386,7 +376,7 @@ describe('the server-sent events parser and stream', () => {
     const script = new Script('');
     const stream = await sse(script, fast);
 
-    await expect(stream.next()).rejects.toBeInstanceOf(NetworkException);
+    await expect(stream.next()).rejects.toBeInstanceOf(StreamException);
     expect(script.lastIds).toHaveLength(6);
   });
 
@@ -402,7 +392,7 @@ describe('the server-sent events parser and stream', () => {
           seen.push(event.data);
         }
       })()
-    ).rejects.toBeInstanceOf(NetworkException);
+    ).rejects.toBeInstanceOf(StreamException);
 
     expect(seen).toEqual(['a', 'b', 'c']);
   });
@@ -418,7 +408,9 @@ describe('the server-sent events parser and stream', () => {
     expect((failure as ApiException).statusCode).toBe(404);
 
     const wrongType = new Script('data: a\n\n', new ByteStream(200, new ResponseHeaders({ 'content-type': 'text/html' }), sourceOf()));
-    await expect(dataOf(await sse(wrongType, fast))).rejects.toBeInstanceOf(SerializationException);
+    const refusedType = await dataOf(await sse(wrongType, fast)).catch((error: unknown) => error);
+    expect(refusedType).toBeInstanceOf(SerializationException);
+    expect((refusedType as SerializationException).message).toBe("Unexpected response Content-Type 'text/html' for /events: expected text/event-stream");
     expect(wrongType.lastIds).toHaveLength(2);
   });
 
@@ -516,6 +508,7 @@ describe('the server-sent events parser and stream', () => {
     const stream = await sse(new Script('data: a\n\ndata: [DONE]\n\ndata: b\n\n'), fast, false, null, '[DONE]');
 
     expect(await dataOf(stream)).toEqual(['a']);
+    expect(String(stream)).toContain('eventsDelivered=1,');
   });
 
   // bhv: sse022
@@ -530,6 +523,7 @@ describe('the server-sent events parser and stream', () => {
     expect((failure as ApiException).statusCode).toBe(200);
     expect((failure as ApiException).responseBody).toBe('{"why":"bad"}');
     expect(script.lastIds).toHaveLength(1);
+    expect((await stream.next()).done).toBe(true);
   });
 
   // bhv: sse023
@@ -537,5 +531,93 @@ describe('the server-sent events parser and stream', () => {
     const events = await parse('mystery: 1\ndata: x\nanother\n\n');
     expect(events).toHaveLength(1);
     expect(events[0]!.data).toBe('x');
+  });
+
+  // bhv: merged127
+  test('an event stream exposes the id of the last event it read', async () => {
+    const stream = await sse(new Script('data: a\nid: 1\n\ndata: b\n\ndata: c\nid: 7\n\nid: 9\n\n', noContent()), fast);
+    expect(stream.lastEventId).toBe('');
+    expect((await stream.next()).value!.data).toBe('a');
+    expect(stream.lastEventId).toBe('1');
+    expect((await stream.next()).value!.data).toBe('b');
+    expect(stream.lastEventId).toBe('1');
+    expect((await stream.next()).value!.data).toBe('c');
+    expect(stream.lastEventId).toBe('7');
+    expect((await stream.next()).done).toBe(true);
+    expect(stream.lastEventId).toBe('9');
+
+    const resumed = await sse(new Script('data: c\n\n'), { ...fast, lastEventId: '3' });
+    expect(resumed.lastEventId).toBe('3');
+    await resumed.close();
+  });
+
+  // bhv: merged128
+  test('an event stream read after it was closed ends with no items', async () => {
+    const script = new Script('data: a\n\ndata: b\n\n');
+    const stream = await sse(script, fast);
+    await stream.close();
+    expect(await dataOf(stream)).toEqual([]);
+    expect(script.lastIds).toHaveLength(1);
+
+    const items = new JsonLinesStream<string>(bytes('a\nb\n'), (line) => line, 1024, 'GET', '/items');
+    await items.close();
+    expect((await items.next()).done).toBe(true);
+  });
+
+  // bhv: merged335
+  test('the text form of an event shows its name and id and never its data', async () => {
+    const stream = await sse(new Script('id: 7\nevent: tick\nretry: 250\ndata: secret-payload\n\n'), fast);
+    const event = (await stream.next()).value!;
+    await stream.close();
+
+    for (const text of [String(event), inspect(event)]) {
+      expect(text).toContain('tick');
+      expect(text).toContain('7');
+      expect(text).not.toContain('secret-payload');
+    }
+  });
+
+  // bhv: merged337
+  test('the text form of a stream counts the items it has delivered', async () => {
+    const raw = bytes('abc');
+    expect(String(raw)).toBe('ByteStream{statusCode=200, bytesDelivered=0}');
+    await raw.readAll();
+    expect(String(raw)).toBe('ByteStream{statusCode=200, bytesDelivered=3}');
+
+    const items = new JsonLinesStream<string>(bytes('a\nb\n'), (line) => line, 1024, 'GET', '/items');
+    expect(String(items)).toBe('JsonLinesStream{statusCode=200, linesRead=0}');
+    await items.next();
+    expect(String(items)).toBe('JsonLinesStream{statusCode=200, linesRead=1}');
+    await items.next();
+    expect(String(items)).toBe('JsonLinesStream{statusCode=200, linesRead=2}');
+
+    const events = await sse(new Script('id: 7\ndata: a\n\ndata: b\n\n'), { ...fast, lastEventId: '3', maxReconnects: 0 });
+    expect(String(events)).toBe('SseStream{statusCode=200, eventsDelivered=0, lastEventId=3}');
+    await events.next();
+    expect(String(events)).toBe('SseStream{statusCode=200, eventsDelivered=1, lastEventId=7}');
+    await events.next();
+    expect(String(events)).toBe('SseStream{statusCode=200, eventsDelivered=2, lastEventId=7}');
+    await events.close();
+  });
+
+  test('closing an SSE stream ends a read that is in progress', async () => {
+    const stream = await sse(new Script('data: a\n\ndata: b\n\n'), fast);
+    const seen: string[] = [];
+    for await (const event of stream) {
+      seen.push(event.data);
+      await stream.close();
+    }
+    expect(seen).toEqual(['a']);
+    await stream.close();
+
+    const script = new Script('data: c\n\n');
+    let holder: SseStream<string> | null = null;
+    const opener = async (lastEventId: string): Promise<ByteStream> => {
+      await holder?.close();
+      return script.opener(lastEventId);
+    };
+    holder = await SseStream.open<string>(opener, null, null, fast, false, false, 'GET', '/events');
+    expect(await dataOf(holder)).toEqual(['c']);
+    expect(script.lastIds).toHaveLength(2);
   });
 });
