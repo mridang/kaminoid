@@ -81,6 +81,15 @@ class ObjectSerializer
      * emitted and the round-trip is lossless to the millisecond. */
     private const string DATE_TIME_FORMAT = \DateTime::RFC3339_EXTENDED;
 
+    /* A date-time is written as the same instant in UTC, so an offset in the value
+     * is never on the wire (D57). */
+    private static function formatDateTime(\DateTimeInterface $value): string
+    {
+        return \DateTimeImmutable::createFromInterface($value)
+            ->setTimezone(new \DateTimeZone('UTC'))
+            ->format(self::DATE_TIME_FORMAT);
+    }
+
     private const int MAX_SANITIZE_DEPTH = 512;
 
     private static int $sanitizeDepth = 0;
@@ -296,7 +305,10 @@ class ObjectSerializer
                         return [\DateTimeImmutable::class => true];
                     }
                 },
-                new DateTimeNormalizer([DateTimeNormalizer::FORMAT_KEY => self::DATE_TIME_FORMAT]),
+                new DateTimeNormalizer([
+                    DateTimeNormalizer::FORMAT_KEY => self::DATE_TIME_FORMAT,
+                    DateTimeNormalizer::TIMEZONE_KEY => 'UTC',
+                ]),
                 /* A `format: uuid` model field is a Symfony Uuid. Without this
                  * normalizer the object normalizer sees a plain string on decode
                  * and rejects it, and would walk the Uuid object on encode. The
@@ -507,7 +519,7 @@ class ObjectSerializer
         }
 
         if ($data instanceof \DateTimeInterface) {
-            return $data->format(self::DATE_TIME_FORMAT);
+            return self::formatDateTime($data);
         }
 
         if ($data instanceof \DateInterval) {
@@ -1004,7 +1016,7 @@ class ObjectSerializer
         }
 
         if ($value instanceof \DateTimeInterface) {
-            return $value->format(self::DATE_TIME_FORMAT);
+            return self::formatDateTime($value);
         }
 
         if ($value instanceof \DateInterval) {
@@ -1692,6 +1704,10 @@ class ObjectSerializer
                 }
             }
             if (is_string($data) && $data !== '') {
+                /* A full RFC 3339 date-time is read as the same instant as a date-time field (D57). */
+                if (preg_match('/^\d{4}-\d{2}-\d{2}[Tt]/', $data) === 1) {
+                    return \DateTimeImmutable::createFromInterface(self::parseRfc3339($data));
+                }
                 return self::parseTime($data);
             }
             return null;
@@ -1878,6 +1894,19 @@ class ObjectSerializer
             return $built;
         }
 
+        /* A password value is a JSON string, read as the secret it holds (D288). */
+        if (ltrim($class, '\\') === SecretString::class) {
+            $text = !$decoded && is_string($data)
+                ? json_decode($data, true, self::JSON_DECODE_DEPTH)
+                : $data;
+            if (!is_string($text)) {
+                throw new \InvalidArgumentException(
+                    sprintf('Expected a JSON string for a secret, got %s', get_debug_type($text))
+                );
+            }
+            return new SecretString($text);
+        }
+
         /* Only a raw body is JSON text. A container element is already a decoded
          * value, so a string element is never parsed again into an object. */
         if (!$decoded && is_string($data)) {
@@ -2004,6 +2033,11 @@ class ObjectSerializer
     private static function decodeFailureMessage(\Throwable $e, mixed $payload): string
     {
         $message = 'Failed to deserialize JSON: ' . $e->getMessage();
+        /* A value outside a backed enum is named, as every SDK names the value it refused. */
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
+        if ($e instanceof NotNormalizableValueException && is_string($payload) && str_contains($e->getMessage(), 'backed enumeration')) {
+            return $message . sprintf(", got '%s'", $payload);
+        }
         if (!($e instanceof NotNormalizableValueException) || !is_array($payload)) {
             return $message;
         }

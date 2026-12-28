@@ -638,16 +638,18 @@ test('the readme names the authors', function (): void {
     }
 })->group('merged312');
 
+{{#phpDocs.infoContactName}}
 test('the manifest names the contact of the specification as its author', function (): void {
     $root = dirname(__DIR__);
     /** @var array{authors: list<array{name: string, email: string}>} $composer */
     $composer = json_decode((string) file_get_contents($root . '/composer.json'), true);
     $readme = (string) file_get_contents($root . '/README.md');
 
-    expect($composer['authors'][0]['name'])->toBe('{{{phpDocs.infoContactName}}}');
+    expect($composer['authors'][0]['name'])->toBe('{{{infoContactName}}}');
     expect($readme)->toContain('- **Contact:** ' . $composer['authors'][0]['name']);
     expect($readme)->toContain('- **Contact email:** ' . $composer['authors'][0]['email']);
 })->group('merged292');
+{{/phpDocs.infoContactName}}
 
 test('the license name and url in the package manifest come from one license choice', function (): void {
     $root = dirname(__DIR__);
