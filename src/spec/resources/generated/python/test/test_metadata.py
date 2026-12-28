@@ -1981,7 +1981,9 @@ class TestSharedDocumentationAndManifest:
 
     @pytest.mark.bhv("merged247")
     def test_no_generated_doc_comment_carries_an_html_entity(self) -> None:
-        entities = ("&amp;", "&lt;", "&gt;", "&quot;", "&#39;", "&#x27;")
+        entities = tuple(
+            "&" + name for name in ("amp;", "lt;", "gt;", "quot;", "#39;", "#x27;")
+        )
         for path in _shared_package_sources():
             with open(path, "r", encoding="utf-8") as handle:
                 text = handle.read()
@@ -2323,13 +2325,11 @@ class TestSharedDeprecationDocsHarmonised:
     def test_a_deprecated_field_keeps_its_description_and_gains_a_deprecation_note(
         self,
     ) -> None:
-        from petstore_client.models.catalog_entry_base import CatalogEntryBase
+        from petstore_client.models.pet import Pet
 
-        field = CatalogEntryBase.model_fields["legacy_code"]
-        assert field.description
-        assert (
-            field.deprecated == "field 'legacy_code' on CatalogEntryBase is deprecated"
-        )
+        field = Pet.model_fields["status"]
+        assert field.description == "pet status in the store"
+        assert field.deprecated == "field 'status' on Pet is deprecated"
 
 
 class TestSharedSkillsGuideHarmonised:
