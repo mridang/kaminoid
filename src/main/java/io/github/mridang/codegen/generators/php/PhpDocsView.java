@@ -85,6 +85,7 @@ final class PhpDocsView {
         out.put("schemeCredentialLines", OptionalBlock.of(
                 OptionalBlock.isSet(data.get("hasSchemeCredentials")) ? schemeCredentialSentence() : null));
         out.put("schemeParams", schemeParams());
+        out.put("servers", serverIndexes());
         out.put("schemeDescriptions", schemeDescriptions());
         sample(out, "example", OptionalBlock.isSet(data.get("hasExampleOperation")), "exampleOperation",
                 "exampleOperationGroup");
@@ -162,6 +163,18 @@ final class PhpDocsView {
             for (int i = 0; i < list.size(); i++) {
                 out.add(Map.of("param", Objects.toString(((Map<?, ?>) list.get(i)).get("param"), ""),
                         "separator", i + 1 < list.size() ? ", " : ""));
+            }
+        }
+        return out;
+    }
+
+    /** The number of each server of the document, so that the SKILLS file names every one. */
+    private List<Map<String, Object>> serverIndexes() {
+        final List<Map<String, Object>> out = new ArrayList<>();
+        final Object configs = data.get("serverConfigs");
+        if (configs instanceof List) {
+            for (final Object config : (List<?>) configs) {
+                out.add(Map.of("index", Objects.toString(((Map<?, ?>) config).get("serverIndex"), "")));
             }
         }
         return out;

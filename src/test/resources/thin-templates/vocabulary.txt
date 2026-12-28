@@ -1443,6 +1443,7 @@ collection phpDocs.pagedSignature
 collection phpDocs.repositoryUrl
 collection phpDocs.schemeDescriptions
 collection phpDocs.schemeParams
+collection phpDocs.servers
 collection phpDocs.sseOperations
 collection phpDocs.sseSignature
 # Lists the logicless Rust templates loop over.

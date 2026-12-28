@@ -473,12 +473,18 @@ test('changing a builder after build leaves the object it built unchanged', func
 })->group('merged229');
 
 test('a compress requests setting that is not a boolean is refused with a message naming it', function (): void {
-    expect(fn () => TransportOptions::builder()->compressRequests('yes'))
+    /** @var bool $yes the string a caller without static analysis would pass */
+    $yes = json_decode('"yes"');
+
+    expect(fn () => TransportOptions::builder()->compressRequests($yes))
         ->toThrow(\TypeError::class, 'compressRequests');
 })->group('merged037');
 
 test('the first invalid option in a builder chain is the one reported', function (): void {
-    expect(fn () => TransportOptions::builder()->compressRequests('yes')->timeout(-1))
+    /** @var bool $yes the string a caller without static analysis would pass */
+    $yes = json_decode('"yes"');
+
+    expect(fn () => TransportOptions::builder()->compressRequests($yes)->timeout(-1))
         ->toThrow(\TypeError::class, 'compressRequests');
 })->group('merged276');
 

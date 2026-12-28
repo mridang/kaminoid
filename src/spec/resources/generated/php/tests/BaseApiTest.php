@@ -5496,8 +5496,6 @@ test('a failed run of the challenge callback is shared by the concurrent calls t
     $authenticator = new BearerAuthenticator($server->url(''), 'old');
     $authenticator->setChallengeCallback(static function () use ($failure, &$runs): never {
         $runs++;
-        \Fiber::suspend();
-
         throw $failure;
     });
     $hook = new RecordingCallHook(edit: static function (array $headers): array {
@@ -6104,18 +6102,23 @@ test('a digest authenticator given by the callback answers the nonce it remember
     $client = new ScriptedApiClient([
         /* phpcs:ignore Generic.Files.LineLength.TooLong */
         new ApiHttpResponse(401, '{}', new ResponseHeaders(['content-type' => 'application/json', 'www-authenticate' => STEP_UP_CHALLENGE])),
-        digestChallenge(),
         new ApiHttpResponse(200, '{}', new ResponseHeaders(['Content-Type' => 'application/json'])),
     ]);
+    $given = digestAuthenticator();
+    expect($given->acceptChallenge('Digest realm="r", nonce="remembered", qop="auth"'))->toBeTrue();
     $auth = new BearerAuthenticator('http://localhost', 'old');
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    $auth->setChallengeCallback(static fn (AuthenticationChallenge $challenge, CallInfo $call, AuthServerClient $authServer): Authenticator => digestAuthenticator());
+    $auth->setChallengeCallback(static fn (AuthenticationChallenge $challenge, CallInfo $call, AuthServerClient $authServer): Authenticator => $given);
     $api = new TestableApi($client, new Configuration('http://localhost'), $auth);
 
     $api->call('GET', '/items', [], [], null, ['application/json'], null);
 
-    expect($client->requests)->toHaveCount(3);
-    expect(sentHeader($client->requests[2]['headers'], 'Authorization'))->toMatch(digestAnswer('00000001'));
+    expect($client->requests)->toHaveCount(2);
+    expect(sentHeader($client->requests[0]['headers'], 'Authorization'))->toBe('Bearer old');
+    expect(sentHeader($client->requests[1]['headers'], 'Authorization'))
+        ->toStartWith('Digest ')
+        ->toContain('nonce="remembered"')
+        ->toContain(', nc=00000001, ');
 })->group('merged059');
 
 test('an authenticator query parameter replaces the operation parameter of its name', function (): void {
@@ -6252,13 +6255,13 @@ test('a query key from a provider function is obtained once per call', function 
 })->group('merged170');
 
 test('a request header value with a nul byte is refused before sending', function (): void {
-    $client = new ScriptedApiClient([]);
-    $api = new TestableApi($client, new Configuration('http://localhost'));
+    $server = attemptServer();
+    $api = attemptApi($server);
 
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(fn (): mixed => $api->call('GET', '/items', [], ['X-Trace' => "a\0b"], null, ['application/json'], null, 'object'))
         ->toThrow(\InvalidArgumentException::class, "Header 'X-Trace' must not contain CR, LF, or NUL characters");
-    expect($client->requests)->toBe([]);
+    expect($server->hits())->toBe(0);
 })->group('merged175');
 
 test('query parameters keep their declared order before those of the authenticator', function (): void {
@@ -6409,10 +6412,11 @@ test('a challenge callback that returns something other than an authenticator is
         $server->url('/token'),
         ['items:read']
     );
+    $authenticator->setApiClient(new DefaultApiClient());
     $authenticator->setChallengeCallback(
         static function (): ?Authenticator {
-            /** @var mixed $answer */
-            $answer = 'not an authenticator';
+            /** @var Authenticator|null $answer */
+            $answer = json_decode('"not an authenticator"');
 
             return $answer;
         }

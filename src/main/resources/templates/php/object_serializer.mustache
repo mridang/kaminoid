@@ -1149,7 +1149,8 @@ class ObjectSerializer
             | \JsonException
             | \DateException $e
         ) {
-            throw self::withFailurePath(self::asDecodeFailure('Failed to deserialize JSON: ' . $e->getMessage(), $e));
+            $message = self::decodeFailureMessage($e, self::decodeJson($data));
+            throw self::withFailurePath(self::asDecodeFailure($message, $e));
         } finally {
             self::$decodeCalls--;
             self::$sourceText = $outerText;

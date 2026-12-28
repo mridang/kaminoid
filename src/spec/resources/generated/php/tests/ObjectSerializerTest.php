@@ -6781,6 +6781,7 @@ test('an explicit null from the server is kept over the schema default', functio
     $defaults = ObjectSerializer::deserialize('{"label":null,"retries":7}', \PetstoreClient\Models\Defaults::class);
 
     expect($defaults)->toBeInstanceOf(\PetstoreClient\Models\Defaults::class);
+    \assert($defaults instanceof \PetstoreClient\Models\Defaults);
     expect($defaults->retries)->toBe(7);
     expect($defaults->label)->toBeNull();
 })->group('merged130');
@@ -6799,7 +6800,7 @@ test('a time value is written as an iso-8601 time string', function (): void {
 })->group('merged201');
 
 test('a map of int32 values decodes each value as an integer', function (): void {
-    /** @var array<string, int> $result */
+    /** @var array<string, mixed> $result */
     $result = ObjectSerializer::deserialize('{"a":1,"b":2}', 'array<string,int>');
 
     expect($result)->toBe(['a' => 1, 'b' => 2]);
@@ -6860,6 +6861,7 @@ test('a value the caller sets replaces the schema default when written', functio
     $formats = new \PetstoreClient\Models\FormatDefaults(homepage: 'https://example.test/home');
     $written = json_decode(ObjectSerializer::serialize($formats), true);
 
+    \assert(\is_array($written));
     expect($written['homepage'])->toBe('https://example.test/home');
 })->group('merged218');
 

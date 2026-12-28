@@ -97,6 +97,12 @@ class PhpDocsViewTest {
     }
 
     @Test
+    void everyServerIsListedByItsNumber() {
+        assertEquals(List.of(Map.of("index", "0"), Map.of("index", "1")),
+                view("serverConfigs", List.of(Map.of("serverIndex", "0"), Map.of("serverIndex", "1"))).get("servers"));
+    }
+
+    @Test
     void aSchemeDescriptionIsOneLine() {
         assertEquals(List.of(Map.of("schemeId", "key", "line", "one two")),
                 view("securitySchemeDescriptions", List.of(Map.of("schemeId", "key", "description", "one\ntwo")))

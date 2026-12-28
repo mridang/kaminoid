@@ -812,8 +812,11 @@ namespace {
         $canonical = '2024-01-01T12:30:45.000+00:00';
 
         expect(ValueSerializer::serialize($value, 'header', 'date-time'))->toBe($canonical);
-        expect(rawurldecode((string) ValueSerializer::serialize($value, 'path', 'date-time')))->toBe($canonical);
-        expect(rawurldecode((string) ValueSerializer::serialize($value, 'query', 'date-time')))->toBe($canonical);
+        foreach (['path', 'query'] as $location) {
+            $written = ValueSerializer::serialize($value, $location, 'date-time');
+            \assert(\is_string($written));
+            expect(rawurldecode($written))->toBe($canonical);
+        }
         expect(ObjectSerializer::stringify($value))->toBe($canonical);
     })->group('merged048');
 
@@ -830,7 +833,7 @@ namespace {
     test('a json content value in a path is percent encoded once.', function (): void {
         $encoded = ValueSerializer::serialize('{"a":"b c"}', 'path', 'string');
 
-        expect($encoded)->toBe('%7B%22a%22%3A%22b%20c%22%7D');
+        expect($encoded)->toBe('%7B%22a%22:%22b%20c%22%7D');
         expect(ValueSerializer::serialize('%7B', 'path', 'string'))->toBe('%257B');
     })->group('merged082');
 

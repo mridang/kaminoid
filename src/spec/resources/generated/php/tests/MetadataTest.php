@@ -222,7 +222,7 @@ test('no generated model carries a literal example null doc line', function (): 
 })->group('models007');
 
 test('genuine examples declared in the spec are still documented', function (): void {
-    $source = (string) file_get_contents((new \ReflectionClass(Category::class))->getFileName());
+    $source = (string) file_get_contents((string) (new \ReflectionClass(Category::class))->getFileName());
     expect($source)->toContain('@example Dogs');
     expect($source)->toContain('@example Chihuahua Small breed');
 })->group('merged243');
@@ -501,6 +501,7 @@ test('the manifest declares the language version floor it requires', function ()
     $composer = json_decode((string) file_get_contents(__DIR__ . '/../composer.json'), true);
     expect($composer)->toHaveKey('require');
     expect($composer['require'])->toHaveKey('php');
+    \assert(\is_array($composer['require']));
     expect($composer['require']['php'])->toBeString();
 })->group('merged291');
 

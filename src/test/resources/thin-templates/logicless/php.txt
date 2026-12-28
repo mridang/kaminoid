@@ -360,6 +360,7 @@ loop phpDocs.repositoryUrl
 loop phpDocs.schemeCredentialLines
 loop phpDocs.schemeDescriptions
 loop phpDocs.schemeParams
+loop phpDocs.servers
 loop phpDocs.sseOperations
 loop phpDocs.sseSignature
 loop phpDocs.unreadVariableItems

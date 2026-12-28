@@ -1221,11 +1221,30 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
         $this->lastRetriesLeft = $maxRetries;
         /* The body is compressed once, so every attempt sends the same bytes. */
         $gzipped = null;
+        $response = null;
+        $failure = null;
         while (true) {
             $this->retryDeadline = $budgetEnd;
             $compressed = null;
             try {
                 $attemptHeaders = $headers($attempt + 1);
+            } catch (\Throwable $thrown) {
+                $this->retryDeadline = null;
+                /* When the SDK fails to obtain the headers of a retry, the failure that asked for it
+                 * is the answer; any other error is the caller's own and is thrown unchanged. */
+                if ($attempt > 0 && $thrown instanceof \PetstoreClient\Errors\OpenAPIException) {
+                    break;
+                }
+                if ($response instanceof ByteStream) {
+                    $response->close();
+                }
+                throw $thrown;
+            }
+            /* The stream that asked for a retry is closed unread once its retry can be sent. */
+            if ($response instanceof ByteStream) {
+                $response->close();
+            }
+            try {
                 if ($compress) {
                     $compressed = self::compressed($attemptHeaders, $body, $gzipped);
                 }
@@ -1300,14 +1319,17 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
                     break;
                 }
             }
-            /* A retried streaming response is closed unread before the wait. */
-            if ($response instanceof ByteStream) {
-                $response->close();
+            try {
+                if ($observer instanceof RetryObserver) {
+                    $this->notifyRetry($observer, $retry);
+                }
+                $this->pause($delay);
+            } catch (\Throwable $thrown) {
+                if ($response instanceof ByteStream) {
+                    $response->close();
+                }
+                throw $thrown;
             }
-            if ($observer instanceof RetryObserver) {
-                $this->notifyRetry($observer, $retry);
-            }
-            $this->pause($delay);
             $attempt++;
             $this->lastBudgetEnd = $budgetEnd;
             $this->lastRetriesLeft = $maxRetries - $attempt;
@@ -1315,6 +1337,8 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
         if ($failure instanceof \PetstoreClient\Errors\NetworkException) {
             throw $failure;
         }
+
+        \assert($response !== null);
 
         return $response;
     }

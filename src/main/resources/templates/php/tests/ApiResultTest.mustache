@@ -49,7 +49,10 @@ test('an API result exposes the response headers it was built with', function ()
 test('an api result cannot be changed after it is built', function (): void {
     $result = new ApiResult(statusCode: 200, data: null, rawBody: '', headers: new ResponseHeaders([]));
 
-    expect(fn () => $result->statusCode = 201)->toThrow(\Error::class);
+    $property = new \ReflectionProperty(ApiResult::class, 'statusCode');
+
+    expect(fn () => $property->setValue($result, 201))->toThrow(\Error::class);
+    expect($result->statusCode)->toBe(200);
 })->group('merged108');
 
 test('the response headers give the first value of a header in any letter case', function (): void {

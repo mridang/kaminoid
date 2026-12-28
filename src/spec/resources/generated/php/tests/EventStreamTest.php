@@ -643,6 +643,7 @@ test('an event stream exposes the id of the last event it read', function (): vo
 
     $seen = [];
     foreach ($stream as $event) {
+        \assert(\is_string($event->data));
         $seen[] = $event->data . '=' . $stream->getLastEventId();
     }
 

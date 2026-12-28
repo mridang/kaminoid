@@ -50,6 +50,7 @@ test('the serializer writes the plain string and reads it back as a secret', fun
 
     $back = \PetstoreClient\ObjectSerializer::deserialize('"plain"', SecretString::class);
     expect($back)->toBeInstanceOf(SecretString::class);
+    \assert($back instanceof SecretString);
     expect($back->equals($secret))->toBeTrue();
 })->group('secretstring003');
 
@@ -70,11 +71,15 @@ test('a secret is built from a plain string and equality compares the values', f
 test('a json string is read and written as a secret and equality compares the values', function (): void {
     $secret = \PetstoreClient\ObjectSerializer::deserialize('"a"', SecretString::class);
     expect(\PetstoreClient\ObjectSerializer::serialize($secret))->toBe('"a"');
+    \assert($secret instanceof SecretString);
     expect($secret->equals(new SecretString('a')))->toBeTrue();
 })->group('secretstring003');
 
 test('a null value is refused', function (): void {
-    expect(fn () => new SecretString(null))->toThrow(\TypeError::class);
+    /** @var string $absent */
+    $absent = json_decode('null');
+
+    expect(fn () => new SecretString($absent))->toThrow(\TypeError::class);
 })->group('secretstring003');
 
 test('only the accessor reveals the value', function (): void {

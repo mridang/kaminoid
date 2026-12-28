@@ -503,12 +503,13 @@ test('an error from the token listener on renewal after a 401 reaches the caller
 })->group('authintegration950');
 
 test('a client credentials authenticator refuses a missing client id or secret', function (): void {
-    // The constructor takes the client id and the secret as required arguments: a call that
-    // leaves either out is refused by the language before any authenticator exists.
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    expect(fn () => new OAuth2ClientCredentialsAuthenticator('https://api.example.com', 'id', 'https://auth.example.com/token', []))
-        ->toThrow(\ArgumentCountError::class);
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    expect(fn () => new OAuth2ClientCredentialsAuthenticator('https://api.example.com', 'https://auth.example.com/token', []))
-        ->toThrow(\ArgumentCountError::class);
+    /* The constructor types the id and the secret as strings: the language refuses a missing one
+     * before any authenticator exists. Reflection passes what static analysis would not let through. */
+    $class = new \ReflectionClass(OAuth2ClientCredentialsAuthenticator::class);
+    $host = 'https://api.example.com';
+    $tokenUrl = 'https://auth.example.com/token';
+    expect(fn (): object => $class->newInstanceArgs([$host, null, 'secret', $tokenUrl, []]))
+        ->toThrow(\TypeError::class, '$clientId');
+    expect(fn (): object => $class->newInstanceArgs([$host, 'id', null, $tokenUrl, []]))
+        ->toThrow(\TypeError::class, '$clientSecret');
 })->group('merged034');

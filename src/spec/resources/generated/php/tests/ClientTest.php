@@ -88,21 +88,21 @@ test('the client exposes every API group', function (): void {
 test('client sub accessors use short group names', function (): void {
     $client = new Client($this->authenticator);
 
-    expect(property_exists($client, 'adoptions'))->toBeTrue();
+    expect(array_keys(get_object_vars($client)))->toContain('adoptions');
     expect('adoptions')->not->toEndWith('Api');
-    expect(property_exists($client, 'documents'))->toBeTrue();
+    expect(array_keys(get_object_vars($client)))->toContain('documents');
     expect('documents')->not->toEndWith('Api');
-    expect(property_exists($client, 'health'))->toBeTrue();
+    expect(array_keys(get_object_vars($client)))->toContain('health');
     expect('health')->not->toEndWith('Api');
-    expect(property_exists($client, 'notices'))->toBeTrue();
+    expect(array_keys(get_object_vars($client)))->toContain('notices');
     expect('notices')->not->toEndWith('Api');
-    expect(property_exists($client, 'pet'))->toBeTrue();
+    expect(array_keys(get_object_vars($client)))->toContain('pet');
     expect('pet')->not->toEndWith('Api');
-    expect(property_exists($client, 'problems'))->toBeTrue();
+    expect(array_keys(get_object_vars($client)))->toContain('problems');
     expect('problems')->not->toEndWith('Api');
-    expect(property_exists($client, 'store'))->toBeTrue();
+    expect(array_keys(get_object_vars($client)))->toContain('store');
     expect('store')->not->toEndWith('Api');
-    expect(property_exists($client, 'tasks'))->toBeTrue();
+    expect(array_keys(get_object_vars($client)))->toContain('tasks');
     expect('tasks')->not->toEndWith('Api');
 })->group('merged231');
 
@@ -994,46 +994,49 @@ test('the client provides a generated wrapper class for every security scheme th
 test('no two security schemes share a credential environment variable', function (): void {
     $names = [];
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    $names = [...$names, ...array_values((new \ReflectionClass(\PetstoreClient\Auth\PetStoreBasicAuthenticator::class))->getConstant('ENV_VARS') ?: [])];
+    $names = [...$names, ...array_values((array) ((new \ReflectionClass(\PetstoreClient\Auth\PetStoreBasicAuthenticator::class))->getConstant('ENV_VARS') ?: []))];
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    $names = [...$names, ...array_values((new \ReflectionClass(\PetstoreClient\Auth\AdminBasicAuthenticator::class))->getConstant('ENV_VARS') ?: [])];
+    $names = [...$names, ...array_values((array) ((new \ReflectionClass(\PetstoreClient\Auth\AdminBasicAuthenticator::class))->getConstant('ENV_VARS') ?: []))];
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    $names = [...$names, ...array_values((new \ReflectionClass(\PetstoreClient\Auth\ArchiveDigestAuthenticator::class))->getConstant('ENV_VARS') ?: [])];
+    $names = [...$names, ...array_values((array) ((new \ReflectionClass(\PetstoreClient\Auth\ArchiveDigestAuthenticator::class))->getConstant('ENV_VARS') ?: []))];
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    $names = [...$names, ...array_values((new \ReflectionClass(\PetstoreClient\Auth\PetStoreBearerAuthenticator::class))->getConstant('ENV_VARS') ?: [])];
+    $names = [...$names, ...array_values((array) ((new \ReflectionClass(\PetstoreClient\Auth\PetStoreBearerAuthenticator::class))->getConstant('ENV_VARS') ?: []))];
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    $names = [...$names, ...array_values((new \ReflectionClass(\PetstoreClient\Auth\ServiceTokenAuthenticator::class))->getConstant('ENV_VARS') ?: [])];
+    $names = [...$names, ...array_values((array) ((new \ReflectionClass(\PetstoreClient\Auth\ServiceTokenAuthenticator::class))->getConstant('ENV_VARS') ?: []))];
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    $names = [...$names, ...array_values((new \ReflectionClass(\PetstoreClient\Auth\ApiKeyHeaderAuthenticator::class))->getConstant('ENV_VARS') ?: [])];
+    $names = [...$names, ...array_values((array) ((new \ReflectionClass(\PetstoreClient\Auth\ApiKeyHeaderAuthenticator::class))->getConstant('ENV_VARS') ?: []))];
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    $names = [...$names, ...array_values((new \ReflectionClass(\PetstoreClient\Auth\InternalApiKeyAuthenticator::class))->getConstant('ENV_VARS') ?: [])];
+    $names = [...$names, ...array_values((array) ((new \ReflectionClass(\PetstoreClient\Auth\InternalApiKeyAuthenticator::class))->getConstant('ENV_VARS') ?: []))];
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    $names = [...$names, ...array_values((new \ReflectionClass(\PetstoreClient\Auth\ApiKeyQueryAuthenticator::class))->getConstant('ENV_VARS') ?: [])];
+    $names = [...$names, ...array_values((array) ((new \ReflectionClass(\PetstoreClient\Auth\ApiKeyQueryAuthenticator::class))->getConstant('ENV_VARS') ?: []))];
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    $names = [...$names, ...array_values((new \ReflectionClass(\PetstoreClient\Auth\SessionCookieAuthenticator::class))->getConstant('ENV_VARS') ?: [])];
+    $names = [...$names, ...array_values((array) ((new \ReflectionClass(\PetstoreClient\Auth\SessionCookieAuthenticator::class))->getConstant('ENV_VARS') ?: []))];
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    $names = [...$names, ...array_values((new \ReflectionClass(\PetstoreClient\Auth\ApiKeySchemeAuthenticator::class))->getConstant('ENV_VARS') ?: [])];
+    $names = [...$names, ...array_values((array) ((new \ReflectionClass(\PetstoreClient\Auth\ApiKeySchemeAuthenticator::class))->getConstant('ENV_VARS') ?: []))];
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    $names = [...$names, ...array_values((new \ReflectionClass(\PetstoreClient\Auth\OAuth\MachineAuthClientCredentialsAuthenticator::class))->getConstant('ENV_VARS') ?: [])];
+    $names = [...$names, ...array_values((array) ((new \ReflectionClass(\PetstoreClient\Auth\OAuth\MachineAuthClientCredentialsAuthenticator::class))->getConstant('ENV_VARS') ?: []))];
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    $names = [...$names, ...array_values((new \ReflectionClass(\PetstoreClient\Auth\OAuth\LegacyAuthPasswordAuthenticator::class))->getConstant('ENV_VARS') ?: [])];
+    $names = [...$names, ...array_values((array) ((new \ReflectionClass(\PetstoreClient\Auth\OAuth\LegacyAuthPasswordAuthenticator::class))->getConstant('ENV_VARS') ?: []))];
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    $names = [...$names, ...array_values((new \ReflectionClass(\PetstoreClient\Auth\OAuth\UserAuthAuthorizationCodeAuthenticator::class))->getConstant('ENV_VARS') ?: [])];
+    $names = [...$names, ...array_values((array) ((new \ReflectionClass(\PetstoreClient\Auth\OAuth\UserAuthAuthorizationCodeAuthenticator::class))->getConstant('ENV_VARS') ?: []))];
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    $names = [...$names, ...array_values((new \ReflectionClass(\PetstoreClient\Auth\OAuth\BrowserAuthImplicitAuthenticator::class))->getConstant('ENV_VARS') ?: [])];
+    $names = [...$names, ...array_values((array) ((new \ReflectionClass(\PetstoreClient\Auth\OAuth\BrowserAuthImplicitAuthenticator::class))->getConstant('ENV_VARS') ?: []))];
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    $names = [...$names, ...array_values((new \ReflectionClass(\PetstoreClient\Auth\OAuth\DeviceAuthDeviceAuthorizationAuthenticator::class))->getConstant('ENV_VARS') ?: [])];
+    $names = [...$names, ...array_values((array) ((new \ReflectionClass(\PetstoreClient\Auth\OAuth\DeviceAuthDeviceAuthorizationAuthenticator::class))->getConstant('ENV_VARS') ?: []))];
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    $names = [...$names, ...array_values((new \ReflectionClass(\PetstoreClient\Auth\OAuth\AdoptionAuthAuthorizationCodeAuthenticator::class))->getConstant('ENV_VARS') ?: [])];
+    $names = [...$names, ...array_values((array) ((new \ReflectionClass(\PetstoreClient\Auth\OAuth\AdoptionAuthAuthorizationCodeAuthenticator::class))->getConstant('ENV_VARS') ?: []))];
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    $names = [...$names, ...array_values((new \ReflectionClass(\PetstoreClient\Auth\OAuth\PkceAuthAuthorizationCodeAuthenticator::class))->getConstant('ENV_VARS') ?: [])];
+    $names = [...$names, ...array_values((array) ((new \ReflectionClass(\PetstoreClient\Auth\OAuth\PkceAuthAuthorizationCodeAuthenticator::class))->getConstant('ENV_VARS') ?: []))];
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    $names = [...$names, ...array_values((new \ReflectionClass(\PetstoreClient\Auth\OAuth\AdoptionClientAuthClientCredentialsAuthenticator::class))->getConstant('ENV_VARS') ?: [])];
+    $names = [...$names, ...array_values((array) ((new \ReflectionClass(\PetstoreClient\Auth\OAuth\AdoptionClientAuthClientCredentialsAuthenticator::class))->getConstant('ENV_VARS') ?: []))];
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    $names = [...$names, ...array_values((new \ReflectionClass(\PetstoreClient\Auth\OAuth\SsoAuthAuthenticator::class))->getConstant('ENV_VARS') ?: [])];
+    $names = [...$names, ...array_values((array) ((new \ReflectionClass(\PetstoreClient\Auth\OAuth\SsoAuthAuthenticator::class))->getConstant('ENV_VARS') ?: []))];
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    $names = [...$names, ...array_values((new \ReflectionClass(\PetstoreClient\Auth\OAuth\PartnerAuthClientCredentialsAuthenticator::class))->getConstant('ENV_VARS') ?: [])];
-    expect(array_unique($names))->toBe($names);
+    $names = [...$names, ...array_values((array) ((new \ReflectionClass(\PetstoreClient\Auth\OAuth\PartnerAuthClientCredentialsAuthenticator::class))->getConstant('ENV_VARS') ?: []))];
+    $strings = array_filter($names, is_string(...));
+
+    expect($strings)->toBe($names);
+    expect(array_unique($strings))->toBe($strings);
 })->group('merged248');
 
 test('a credential keyed to a scheme the API does not declare is refused when the client is built', function (): void {
@@ -1477,10 +1480,15 @@ test('a client built without a call hook has none on any api group', function ()
 
 test('the generated docs show how to stub the transport in tests', function (): void {
     $readme = (string) file_get_contents(__DIR__ . '/../README.md');
-    $start = strpos($readme, '### Testing your code');
+    $transport = strpos($readme, '### Custom HTTP client');
+    $testing = strpos($readme, '### Testing your code');
 
-    expect($start)->not->toBeFalse();
-    expect(substr($readme, (int) $start, 800))->toContain('ApiClient');
+    expect($transport)->not->toBeFalse();
+    expect($testing)->not->toBeFalse();
+    expect(substr($readme, (int) $transport, (int) $testing - (int) $transport))
+        ->toContain('a test double')
+        ->toContain('in `Psr18ApiClient` and pass it to the client facade');
+    expect(substr($readme, (int) $testing, 800))->toContain('a hand-written fake: no mocking library, no network.');
 })->group('merged280');
 
 test('the generated readme documents schema constraints and cancellation', function (): void {
@@ -1556,8 +1564,10 @@ test('the error handling example in the skills guide passes real arguments', fun
     $skills = (string) file_get_contents(__DIR__ . '/../SKILLS.md');
     $start = (int) strpos($skills, '## Error Handling');
     expect(preg_match('/```php file\n(.*?)```/s', substr($skills, $start), $fence))->toBe(1);
+    \assert(isset($fence[1]));
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(preg_match('/function \w+\(([^)]*)\): void\n\{\n    try \{\n        \$client->\w+->\w+\(([^)]*)\);/', $fence[1], $call))->toBe(1);
+    \assert(isset($call[1], $call[2]));
 
     $parameters = array_values(array_filter(array_map(trim(...), explode(',', $call[1]))));
     $arguments = array_values(array_filter(array_map(trim(...), explode(',', $call[2]))));
@@ -1571,7 +1581,9 @@ test('the error handling example leaves no undefined variable.', function (): vo
     $skills = (string) file_get_contents(__DIR__ . '/../SKILLS.md');
     $start = (int) strpos($skills, '## Error Handling');
     expect(preg_match('/```php file\n(.*?)```/s', substr($skills, $start), $fence))->toBe(1);
+    \assert(isset($fence[1]));
     expect(preg_match('/function \w+\(([^)]*)\): void\n/', $fence[1], $signature))->toBe(1);
+    \assert(isset($signature[1]));
 
     preg_match_all('/\$(\w+)/', $signature[1] . "\n" . $fence[1], $used);
     preg_match_all('/\$(\w+)/', $signature[1], $parameters);
@@ -1584,6 +1596,7 @@ test('the error handling example parses as written.', function (): void {
     $skills = (string) file_get_contents(__DIR__ . '/../SKILLS.md');
     $start = (int) strpos($skills, '## Error Handling');
     expect(preg_match('/```php file\n(.*?)```/s', substr($skills, $start), $fence))->toBe(1);
+    \assert(isset($fence[1]));
 
     $file = tempnam(sys_get_temp_dir(), 'skills');
     file_put_contents($file, "<?php\n" . $fence[1]);

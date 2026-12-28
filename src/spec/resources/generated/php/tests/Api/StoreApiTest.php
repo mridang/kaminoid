@@ -956,7 +956,9 @@ test('a call with a null body and an order still sends the json body', function 
     $api->placeOrder($order);
 
     expect($captured['body'])->not->toBeNull();
-    expect($captured['headers']['Content-Type'] ?? null)->toBe('application/json');
+    $headers = $captured['headers'];
+    \assert(\is_array($headers));
+    expect($headers['Content-Type'] ?? null)->toBe('application/json');
 })->group('merged025');
 
 test('a declared list header reads every line of a repeated header', function (): void {

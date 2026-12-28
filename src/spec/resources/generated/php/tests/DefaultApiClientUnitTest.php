@@ -332,19 +332,23 @@ test('a retry after a wait sends the authentication headers the authenticator gi
     expect($seen[1])->toContain('authorization: bearer t2');
 })->group('retries062');
 
-test('a retry whose authenticator fails reports the failure that asked for it', function (): void {
+test('a retry whose authenticator fails reports the failure that asked for it', function (bool $own): void {
     $asked = 0;
-    $auth = new BearerAuthenticator('https://api.example.com', null, static function () use (&$asked): string {
+    $failure = $own
+        ? new \RuntimeException('the disk is full')
+        : new \PetstoreClient\Errors\OAuth2TokenException('no token');
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    $auth = new BearerAuthenticator('https://api.example.com', null, static function () use (&$asked, $failure): string {
         if (++$asked > 1) {
-            throw new \RuntimeException('renewal failed');
+            throw $failure;
         }
 
         return 't1';
     });
     $seen = [];
     $responses = [new MockResponse('', ['http_code' => 503]), new MockResponse('{}', ['http_code' => 200])];
-    $factory = function (string $method, string $url, array $options) use (&$seen, &$responses): MockResponse {
-        $seen[] = strtolower(implode("\n", $options['headers']));
+    $factory = function (string $method, string $url) use (&$seen, &$responses): MockResponse {
+        $seen[] = $url;
         $next = array_shift($responses);
         \assert($next instanceof MockResponse);
 
@@ -352,12 +356,17 @@ test('a retry whose authenticator fails reports the failure that asked for it', 
     };
     $transport = TransportOptions::builder()->maxRetries(1)->build();
     $client = new StubbedDefaultApiClient(new MockHttpClient($factory), $transport);
+    $headers = fn (): array => $auth->getAuthHeaders();
+    $send = fn (): int => $client->sendWithRetries('GET', 'https://api.example.com/items', $headers, null)->statusCode;
 
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    expect(fn (): mixed => $client->sendWithRetries('GET', 'https://api.example.com/items', fn (): array => $auth->getAuthHeaders(), null))
-        ->toThrow(\Throwable::class, 'renewal failed');
+    if ($own) {
+        expect($send)->toThrow(\RuntimeException::class, 'the disk is full');
+    } else {
+        /* The SDK failed to obtain the token, so the 503 that asked for the retry is the answer. */
+        expect($send())->toBe(503);
+    }
     expect($seen)->toHaveCount(1);
-})->group('retries062');
+})->with(['an error of the caller' => [true], 'an error of the SDK' => [false]])->group('retries062');
 
 test('injects default user agent when not explicitly set', function (): void {
     $capturedHeaders = [];
