@@ -142,15 +142,15 @@ describe Petstore::Client::ObjectSerializer do
     # bhv: secretstring003
     it 'a json string is read and written as a secret and equality compares the values' do
       secret = Petstore::Client::ObjectSerializer.deserialize('"hunter2"', 'SecretString')
-      _(Petstore::Client::ObjectSerializer.sanitize_for_serialization(secret)).must_equal('hunter2')
+      _(Petstore::Client::ObjectSerializer.serialize(secret)).must_equal('"hunter2"')
       _(secret).must_equal(Petstore::Client::SecretString.new('hunter2'))
     end
 
     # bhv: secretstring003
     it 'the serializer writes the plain string and reads it back as a secret' do
-      written = Petstore::Client::ObjectSerializer.sanitize_for_serialization(Petstore::Client::SecretString.new('hunter2'))
-      _(written).must_equal('hunter2')
-      _(Petstore::Client::ObjectSerializer.deserialize(JSON.generate(written), 'SecretString')).must_equal(Petstore::Client::SecretString.new('hunter2'))
+      written = Petstore::Client::ObjectSerializer.serialize(Petstore::Client::SecretString.new('hunter2'))
+      _(written).must_equal('"hunter2"')
+      _(Petstore::Client::ObjectSerializer.deserialize(written, 'SecretString')).must_equal(Petstore::Client::SecretString.new('hunter2'))
     end
   end
 

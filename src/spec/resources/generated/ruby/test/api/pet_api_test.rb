@@ -538,8 +538,16 @@ describe Petstore::Client::Api::PetApi do
   describe '#get_pet_avatar' do
     # bhv: merged333
     it 'the streaming response method asks the server for json.' do
-      request = @api.get_pet_by_id_with_streaming_response_as_request(7)
-      _(request.headers['Accept']).must_equal 'application/json'
+      accepts = Queue.new
+      url = mount do |socket, head|
+        accepts << RawHttp.fields(head).to_h['accept']
+        RawHttp.reply(socket, 200, 'application/json', '{}')
+      end
+      api = Petstore::Client::Api::PetApi.new(nil, Petstore::Client::Configuration.new(base_url: url, default_headers: {}))
+
+      api.get_pet_by_id_with_streaming_response(7).close
+
+      _(accepts.pop).must_equal 'application/json'
     end
 
     # bhv: streaming009

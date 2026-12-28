@@ -143,15 +143,15 @@ describe {{moduleName}}::ObjectSerializer do
     # bhv: secretstring003
     it 'a json string is read and written as a secret and equality compares the values' do
       secret = {{moduleName}}::ObjectSerializer.deserialize('"hunter2"', '{{secretTypeName}}')
-      _({{moduleName}}::ObjectSerializer.sanitize_for_serialization(secret)).must_equal('hunter2')
+      _({{moduleName}}::ObjectSerializer.serialize(secret)).must_equal('"hunter2"')
       _(secret).must_equal({{moduleName}}::{{secretTypeName}}.new('hunter2'))
     end
 
     # bhv: secretstring003
     it 'the serializer writes the plain string and reads it back as a secret' do
-      written = {{moduleName}}::ObjectSerializer.sanitize_for_serialization({{moduleName}}::{{secretTypeName}}.new('hunter2'))
-      _(written).must_equal('hunter2')
-      _({{moduleName}}::ObjectSerializer.deserialize(JSON.generate(written), '{{secretTypeName}}')).must_equal({{moduleName}}::{{secretTypeName}}.new('hunter2'))
+      written = {{moduleName}}::ObjectSerializer.serialize({{moduleName}}::{{secretTypeName}}.new('hunter2'))
+      _(written).must_equal('"hunter2"')
+      _({{moduleName}}::ObjectSerializer.deserialize(written, '{{secretTypeName}}')).must_equal({{moduleName}}::{{secretTypeName}}.new('hunter2'))
     end
   end
 
