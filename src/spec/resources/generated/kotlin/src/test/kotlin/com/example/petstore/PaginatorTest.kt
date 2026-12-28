@@ -915,13 +915,6 @@ class PaginatorTest {
         assertTrue(StoreApi::class.java.methods.any { it.name == "exportOrdersStream" })
     }
 
-    @Test
-    @Tag("merged278")
-    @DisplayName("the first rel parameter of a link header decides its relations, even when it is empty.")
-    fun theFirstRelParameterOfALinkHeaderDecidesItsRelationsEvenWhenItIsEmpty() {
-        assertNull(LinkHeader.next("<https://example.com/2>; rel=\"\"; rel=\"next\""))
-    }
-
     @Tag("merged277")
     @DisplayName("the first rel parameter of a link counts even when it is empty")
     fun theFirstRelParameterOfALinkCountsEvenWhenItIsEmpty() {

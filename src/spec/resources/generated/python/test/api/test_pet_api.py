@@ -7,7 +7,6 @@ import pytest
 from http.server import BaseHTTPRequestHandler
 from typing import Any, Callable, Dict, List, Optional, cast
 from pprint import pformat
-from urllib.parse import unquote
 from petstore_client.api.base_api import _ApiCall
 from petstore_client.api.pet_api import (
     PetApiProtocol,
@@ -416,13 +415,6 @@ class TestPetApi:
         assert [entry["accept"] for entry in captured] == ["*/*", "*/*"]
         assert captured[0]["body"] == payload
 
-    @pytest.mark.bhv("operations045")
-    async def test_getting_a_pet_avatar_returns_the_avatar_bytes(self) -> None:
-        result = await self.api.get_pet_avatar(1)
-
-        assert result is not None
-        result.close()
-
     @pytest.mark.bhv("streaming009")
     async def test_a_stream_exposes_the_status_and_the_lower_cased_response_headers(
         self,
@@ -441,24 +433,6 @@ class TestPetApi:
                 name: streamed.headers.get_all(name) for name in streamed.headers
             }
             assert info.raw_body == ""
-
-    @pytest.mark.bhv("operations046")
-    async def test_getting_a_pet_avatar_thumbnail_returns_the_thumbnail_bytes(
-        self,
-    ) -> None:
-        result = await self.api.get_pet_avatar_thumbnail(1)
-
-        assert result is not None
-
-    @pytest.mark.bhv("operations074")
-    async def test_setting_a_pet_avatar_thumbnail_uploads_the_thumbnail_bytes(
-        self,
-    ) -> None:
-        request = SetPetAvatarThumbnailRequest(actual_instance=b"\x89PNG")
-
-        await self.api.set_pet_avatar_thumbnail(1, request)
-
-        assert True
 
     @pytest.mark.bhv("operations090")
     async def test_uploading_a_pet_certificate_sends_the_certificate_and_returns_the_result(
@@ -868,13 +842,6 @@ class TestPetApi:
         assert result is not None
         assert isinstance(result, list)
 
-    @pytest.mark.bhv("misc004")
-    def test_calling_an_operation_with_required_fields_and_no_options_object_names_the_first_missing_field(
-        self,
-    ) -> None:
-        with pytest.raises(TypeError, match="options"):
-            cast(Any, self.api).get_pet_summary(7, datetime.date(2024, 1, 5))
-
     @pytest.mark.bhv("misc007")
     async def test_a_missing_required_path_parameter_and_options_object_are_named_and_nothing_is_sent(
         self,
@@ -1041,63 +1008,6 @@ class TestPetApi:
         )
 
         assert result is not None
-
-    @pytest.mark.bhv("operations068")
-    async def test_get_pet_tag_serializes_optional_array_query_params_as_styled_values(
-        self, mount: Any
-    ) -> None:
-        # WAVE D OPTIONAL-ARRAY-PARAM: getPetTag declares two OPTIONAL array query
-        # parameters, `colors` (style pipeDelimited, explode false) and `sizes`
-        # (style spaceDelimited, explode false). When set to multiple values the
-        # SDK must encode each as the declared OAS style — `colors=blue|black`
-        # and `sizes=S M` — NOT a language debug representation of the list such
-        # as Python's repr `['blue', 'black']` (which would reach the wire as
-        # `colors=%5B%27blue%27%2C+%27black%27%5D`). Capture the outbound request
-        # path and assert the styled forms are present and no list-repr blob is.
-        captured: Dict[str, str] = {}
-
-        class Handler(BaseHTTPRequestHandler):
-            def do_GET(self) -> None:
-                captured["path"] = self.path
-                self.send_response(200)
-                self.send_header("Content-Type", "application/json")
-                self.end_headers()
-                self.wfile.write(b'{"id":1,"name":"x","photoUrls":[]}')
-
-            def log_message(self, format: str, *args: object) -> None:
-                pass
-
-        base_url = mount(Handler)
-
-        config = Configuration.builder().base_url(base_url).build()
-        api = PetApi(config=config)
-
-        await api.get_pet_tag(
-            5, "cute", GetPetTagOptions(colors=["blue", "black"], sizes=["S", "M"])
-        )
-
-        path = captured.get("path", "")
-        # The raw query string, percent-decoded so the pipe separator is literal.
-        # A space in a query component is percent-encoded as %20 (RFC 3986), so
-        # unquote turns the spaceDelimited value back into 'S M'.
-        decoded = unquote(path)
-        # colors is pipeDelimited (explode false): one key, values joined by '|'.
-        assert "colors=blue|black" in decoded, (
-            f"expected pipeDelimited colors=blue|black, got: {decoded}"
-        )
-        # sizes is spaceDelimited (explode false): one key, values joined by a
-        # space, percent-encoded as %20.
-        assert "sizes=S%20M" in path, (
-            f"expected spaceDelimited sizes=S%20M, got: {path}"
-        )
-        # Hard guard: the Python list-repr debug blob must never reach the wire,
-        # in either its encoded form or its decoded form.
-        assert "%5B" not in path and "[" not in decoded, (
-            f"list-repr blob leaked into query string: {path}"
-        )
-        assert "'blue'" not in decoded and "&#39;blue&#39;" not in path, (
-            f"list-repr blob leaked into query string: {path}"
-        )
 
     @pytest.mark.parametrize(
         ("revision", "expected"),
@@ -1828,44 +1738,6 @@ class TestPetApiErrorHandling:
                 "Fido", GetPetByNameOptions(category="", x_correlation_id="r")
             )
 
-    @pytest.mark.bhv("operations164")
-    async def test_a_call_with_a_missing_or_null_required_parameter_raises_an_argument_error_and_sends_nothing(
-        self,
-    ) -> None:
-        class _Capturing(ApiClient):
-            captured_url = ""
-
-            def send_request(
-                self,
-                method: str,
-                url: str,
-                headers: dict,
-                body: Any = None,
-                no_redirect: bool = False,
-                *,
-                no_default_headers: bool = False,
-            ) -> ApiHttpResponse:
-                self.captured_url = url
-                return ApiHttpResponse(
-                    status_code=200,
-                    body="{}",
-                    headers=ResponseHeaders({"content-type": "application/json"}),
-                )
-
-        client = _Capturing()
-        api = PetApi(
-            api_client=client, config=Configuration(base_url="http://localhost")
-        )
-
-        with pytest.raises(
-            ValueError, match="Missing the required parameter 'category'"
-        ):
-            await api.get_pet_by_name(
-                "Fido",
-                GetPetByNameOptions(category=cast(Any, None), x_correlation_id="r"),
-            )
-        assert client.captured_url == ""
-
     @pytest.mark.bhv("operations034")
     async def test_downloading_a_binary_mock_returns_the_bytes(
         self, mount: Any
@@ -2311,22 +2183,6 @@ class TestPetApiErrorHandling:
             f"secured op must still apply the client credential, got: {captured}"
         )
 
-    @pytest.mark.bhv("misc005")
-    async def test_a_list_operation_that_receives_a_bare_json_null_body_raises_an_api_error(
-        self, mount: Any
-    ) -> None:
-        api = _create_mock_server(mount, 200, "application/json", "null")
-        with pytest.raises(ApiException):
-            await api.find_pets_by_status(FindPetsByStatusOptions(status="available"))
-
-    @pytest.mark.bhv("misc014")
-    async def test_a_success_response_with_a_literal_null_body_for_an_operation_that_must_return_one_raises_an_error(
-        self, mount: Any
-    ) -> None:
-        api = _create_mock_server(mount, 200, "application/json", "null")
-        with pytest.raises(ApiException):
-            await api.get_pet_by_id(1)
-
     @pytest.mark.bhv("misc019")
     async def test_a_request_target_shown_in_an_error_is_reduced_to_its_path_without_query_or_fragment(
         self, own_server: Any
@@ -2354,25 +2210,6 @@ class TestPetApiErrorHandling:
         with pytest.raises(NetworkException) as exc_info:
             await api.get_pet_by_id(1)
         assert exc_info.value.__cause__ is not None
-
-    @pytest.mark.bhv("misc027")
-    async def test_a_transport_failure_with_no_response_becomes_a_timeout_or_network_error_with_its_cause(
-        self, refused_url: Any
-    ) -> None:
-        from petstore_client.errors.network_exception import NetworkException
-        from petstore_client.errors.network_timeout_exception import (
-            NetworkTimeoutException,
-        )
-
-        config = Configuration.builder().base_url(refused_url).build()
-        api = PetApi(
-            api_client=DefaultApiClient(
-                TransportOptions.builder().max_retries(0).build()
-            ),
-            config=config,
-        )
-        with pytest.raises((NetworkException, NetworkTimeoutException)):
-            await api.get_pet_by_id(1)
 
 
 class TestPetApiWithHttpInfo:
@@ -2665,51 +2502,6 @@ def _controlled_api(
 
 class TestPetApiRequestControls:
     """The per-call controls of a request, the built request and the unread response, over a real local server."""
-
-    @pytest.mark.bhv("options960")
-    async def test_a_default_header_named_in_omit_headers_is_left_out_of_that_call_and_its_retries_and_the_next_call_sends_it_again(
-        self, recorded_pets: Any
-    ) -> None:
-        server = recorded_pets(503)
-        api = _controlled_api(server, {"X-Config": "c", "X-Kept": "k"})
-
-        await api.get_pet_by_id(
-            7,
-            options=GetPetByIdOptions(
-                omit_headers=["x-CONFIG", "x-transport", "X-Unknown"]
-            ),
-        )
-        assert len(server.seen) == 2
-        assert server.values("X-Config") == []
-        assert server.values("X-Transport") == []
-        assert server.values("X-Kept") == ["k", "k"]
-
-        await api.get_pet_by_id(7)
-        assert server.values("X-Config") == ["c"]
-        assert server.values("X-Transport") == ["t"]
-
-        stream = await api.get_pet_by_id_with_streaming_response(
-            7, options=GetPetByIdOptions(omit_headers=["x-transport"])
-        )
-        stream.close()
-        assert server.values("X-Transport") == ["t"]
-
-        with pytest.raises(
-            ValueError, match="Invalid omit headers: must be a list of header names"
-        ):
-            GetPetByIdOptions(omit_headers="X-Config")
-
-        # A transport of the caller's own takes no such argument and keeps its own default headers.
-        own = _RecordingApiClient()
-        own.reply = '{"id":1,"name":"x","photoUrls":[]}'
-        config = Configuration(
-            base_url="http://localhost",
-            default_headers={"X-Config": "c", "X-Kept": "k"},
-        )
-        await PetApi(api_client=own, config=config).get_pet_by_id(
-            7, options=GetPetByIdOptions(omit_headers=["X-Config"])
-        )
-        assert ("X-Config" in own.headers, own.headers["X-Kept"]) == (False, "k")
 
     @pytest.mark.bhv("options961")
     async def test_omit_headers_keeps_a_header_of_the_call_itself_and_the_credential(

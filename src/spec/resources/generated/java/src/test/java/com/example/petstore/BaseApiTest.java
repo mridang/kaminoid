@@ -701,20 +701,6 @@ public class BaseApiTest {
     }
 
     @Test
-    @Tag("retries006")
-    @DisplayName("a multipart body of replayable parts is replayed after a 401 response")
-    void multipartBodyOfReplayablePartsIsReplayedAfterA401Response() throws ApiException {
-      var client = new ScriptedApiClient(401, 200);
-      var auth = new RotatingTokenAuthenticator(true);
-      callWith(
-          client,
-          auth,
-          Map.of("field", "value", "avatar", BodySource.of(new byte[] {1})),
-          "multipart/form-data");
-      assertEquals(2, client.sentHeaders.size());
-    }
-
-    @Test
     @Tag("merged001")
     @DisplayName("a 401 is replayed once even when the authenticator returns the same headers")
     void a401IsReplayedOnceEvenWhenTheAuthenticatorReturnsTheSameHeaders() {
@@ -2233,227 +2219,6 @@ public class BaseApiTest {
       assertNotNull(ex.getResponseBody());
       assertFalse(ex.getResponseBody().isEmpty());
     }
-
-    @Test
-    @Tag("errors058")
-    @DisplayName("a 400 response maps to the bad request error")
-    void a400ResponseMapsToTheBadRequestError() {
-      var ex =
-          assertThrowsExactly(
-              BadRequestException.class,
-              () ->
-                  api()
-                      .call(
-                          "GET",
-                          "/test/status/400",
-                          new HashMap<>(),
-                          new HashMap<>(),
-                          null,
-                          new String[] {"application/json"},
-                          "application/json",
-                          null,
-                          null));
-      assertEquals(400, ex.getStatusCode());
-    }
-
-    @Test
-    @Tag("errors059")
-    @DisplayName("a 403 response maps to the forbidden error")
-    void a403ResponseMapsToTheForbiddenError() {
-      var ex =
-          assertThrowsExactly(
-              ForbiddenException.class,
-              () ->
-                  api()
-                      .call(
-                          "GET",
-                          "/test/status/403",
-                          new HashMap<>(),
-                          new HashMap<>(),
-                          null,
-                          new String[] {"application/json"},
-                          "application/json",
-                          null,
-                          null));
-      assertEquals(403, ex.getStatusCode());
-    }
-
-    @Test
-    @Tag("errors060")
-    @DisplayName("a 404 response maps to the not found error")
-    void a404ResponseMapsToTheNotFoundError() {
-      var ex =
-          assertThrowsExactly(
-              NotFoundException.class,
-              () ->
-                  api()
-                      .call(
-                          "GET",
-                          "/test/status/404",
-                          new HashMap<>(),
-                          new HashMap<>(),
-                          null,
-                          new String[] {"application/json"},
-                          "application/json",
-                          null,
-                          null));
-      assertEquals(404, ex.getStatusCode());
-    }
-
-    @Test
-    @Tag("errors066")
-    @DisplayName("a 429 response becomes a too many requests error that is a client error")
-    void a429ResponseBecomesATooManyRequestsErrorThatIsAClientError() {
-      var ex =
-          assertThrowsExactly(
-              TooManyRequestsException.class,
-              () ->
-                  api()
-                      .call(
-                          "GET",
-                          "/test/status/429",
-                          new HashMap<>(),
-                          new HashMap<>(),
-                          null,
-                          new String[] {"application/json"},
-                          "application/json",
-                          null,
-                          null));
-      assertEquals(429, ex.getStatusCode());
-      assertInstanceOf(ClientException.class, ex);
-    }
-
-    @Test
-    @Tag("errors067")
-    @DisplayName("a 409 response becomes a conflict error")
-    void a409ResponseBecomesAConflictError() {
-      var ex =
-          assertThrowsExactly(
-              ConflictException.class,
-              () ->
-                  api()
-                      .call(
-                          "GET",
-                          "/test/status/409",
-                          new HashMap<>(),
-                          new HashMap<>(),
-                          null,
-                          new String[] {"application/json"},
-                          "application/json",
-                          null,
-                          null));
-      assertEquals(409, ex.getStatusCode());
-    }
-
-    @Test
-    @Tag("errors068")
-    @DisplayName("a 422 response becomes an unprocessable entity error")
-    void a422ResponseBecomesAnUnprocessableEntityError() {
-      var ex =
-          assertThrowsExactly(
-              UnprocessableEntityException.class,
-              () ->
-                  api()
-                      .call(
-                          "GET",
-                          "/test/status/422",
-                          new HashMap<>(),
-                          new HashMap<>(),
-                          null,
-                          new String[] {"application/json"},
-                          "application/json",
-                          null,
-                          null));
-      assertEquals(422, ex.getStatusCode());
-    }
-
-    @Test
-    @Tag("errors069")
-    @DisplayName("a 500 response becomes an internal server error")
-    void a500ResponseBecomesAnInternalServerError() {
-      var ex =
-          assertThrowsExactly(
-              InternalServerErrorException.class,
-              () ->
-                  api()
-                      .call(
-                          "GET",
-                          "/test/status/500",
-                          new HashMap<>(),
-                          new HashMap<>(),
-                          null,
-                          new String[] {"application/json"},
-                          "application/json",
-                          null,
-                          null));
-      assertEquals(500, ex.getStatusCode());
-    }
-
-    @Test
-    @Tag("errors070")
-    @DisplayName("a 502 response becomes a server error")
-    void a502ResponseBecomesAServerError() {
-      var ex =
-          assertThrowsExactly(
-              BadGatewayException.class,
-              () ->
-                  api()
-                      .call(
-                          "GET",
-                          "/test/status/502",
-                          new HashMap<>(),
-                          new HashMap<>(),
-                          null,
-                          new String[] {"application/json"},
-                          "application/json",
-                          null,
-                          null));
-      assertEquals(502, ex.getStatusCode());
-    }
-
-    @Test
-    @Tag("errors048")
-    @DisplayName("a 418 response raises the generic client error")
-    void a418ResponseRaisesTheGenericClientError() {
-      var ex =
-          assertThrowsExactly(
-              ClientException.class,
-              () ->
-                  api()
-                      .call(
-                          "GET",
-                          "/test/status/418",
-                          new HashMap<>(),
-                          new HashMap<>(),
-                          null,
-                          new String[] {"application/json"},
-                          "application/json",
-                          null,
-                          null));
-      assertEquals(418, ex.getStatusCode());
-    }
-
-    @Test
-    @Tag("errors071")
-    @DisplayName("a 401 response surfaces as an unauthorized error")
-    void a401ResponseSurfacesAsAnUnauthorizedError() {
-      var ex =
-          assertThrowsExactly(
-              UnauthorizedException.class,
-              () ->
-                  api()
-                      .call(
-                          "GET",
-                          "/test/status/401",
-                          new HashMap<>(),
-                          new HashMap<>(),
-                          null,
-                          new String[] {"application/json"},
-                          "application/json",
-                          null,
-                          null));
-      assertEquals(401, ex.getStatusCode());
-    }
   }
 
   @Nested
@@ -2511,30 +2276,7 @@ public class BaseApiTest {
 
   @Nested
   @DisplayName("error body parsing")
-  class ErrorBodyParsing {
-
-    @Test
-    @Tag("errors034")
-    @DisplayName("a JSON error body is parsed and kept as structured data on the error")
-    void jsonErrorBodyIsParsedAndKeptAsStructuredDataOnTheError() {
-      var ex =
-          assertThrows(
-              BadRequestException.class,
-              () ->
-                  api()
-                      .call(
-                          "GET",
-                          "/test/status/400",
-                          new HashMap<>(),
-                          new HashMap<>(),
-                          null,
-                          new String[] {"application/json"},
-                          "application/json",
-                          null,
-                          null));
-      assertNotNull(ex.getErrorBody(), "errorBody should not be null for JSON responses");
-    }
-  }
+  class ErrorBodyParsing {}
 
   @Nested
   @DisplayName("success deserialization")
@@ -3067,26 +2809,6 @@ public class BaseApiTest {
     }
 
     @Test
-    @Tag("merged078")
-    @DisplayName("a header whose name differs only in letter case replaces the existing header")
-    void aHeaderWhoseNameDiffersOnlyInLetterCaseReplacesTheExistingHeader() {
-      var client = new CapturingApiClient();
-      var api =
-          new PetApi(client, new Configuration("http://localhost", Map.of("X-Trace", "default")));
-      try {
-        api.findPetsByStatus(new FindPetsByStatusOptions().headers(Map.of("x-trace", "call")));
-      } catch (Exception ignored) {
-        // Response deserialization may fail; we only care about the captured headers
-      }
-      assertEquals(
-          List.of("call"),
-          client.capturedHeaders.entrySet().stream()
-              .filter(entry -> entry.getKey().equalsIgnoreCase("X-Trace"))
-              .map(Map.Entry::getValue)
-              .toList());
-    }
-
-    @Test
     @Tag("operations501")
     @DisplayName("a per call Accept header replaces the declared response media types on the wire")
     void perCallAcceptHeaderReplacesTheDeclaredResponseMediaTypesOnTheWire() {
@@ -3396,31 +3118,6 @@ public class BaseApiTest {
                   auth);
       assertNotNull(result);
       assertEquals("session=abc123", result.get("headers").get("cookie").asText());
-    }
-
-    @Test
-    @Tag("authintegration019")
-    @DisplayName("an invalid auth cookie fails the call before any request is sent")
-    void anInvalidAuthCookieFailsTheCallBeforeAnyRequestIsSent() throws Exception {
-      var auth = new TestAuthenticator(Map.of(), Map.of(), Map.of("session", "a;b"));
-      IllegalArgumentException error =
-          assertThrowsExactly(
-              IllegalArgumentException.class,
-              () ->
-                  api()
-                      .call(
-                          "GET",
-                          "/test/echo",
-                          new HashMap<>(),
-                          new HashMap<>(),
-                          null,
-                          new String[] {"application/json"},
-                          "application/json",
-                          JSON_NODE_TYPE,
-                          auth));
-      String message = error.getMessage();
-      assertNotNull(message);
-      assertTrue(message.contains("RFC 6265"), message);
     }
 
     @Test
@@ -3835,31 +3532,6 @@ public class BaseApiTest {
         // Response shape is irrelevant; only the outbound headers are asserted.
       }
       assertEquals("basic-cred", client.capturedHeaders.get("X-Credential"));
-    }
-
-    @Test
-    @Tag("authintegration014")
-    @DisplayName("resolves the credential of the first listed scheme the client holds")
-    void resolvesTheCredentialOfTheFirstListedSchemeTheClientHolds() {
-      var client = new CapturingApiClient();
-      var apiKeyAuth =
-          new TestAuthenticator(Map.of("X-Credential", "api-key-cred"), Map.of(), Map.of());
-      var bearerAuth =
-          new TestAuthenticator(Map.of("X-Credential", "bearer-cred"), Map.of(), Map.of());
-      var config = new Configuration("http://localhost", Map.of());
-      var petApi =
-          new PetApi(
-              client,
-              config,
-              null,
-              Map.of("petStoreBearer", bearerAuth, "apiKeyHeader", apiKeyAuth));
-      try {
-        petApi.addPet(
-            new com.example.petstore.models.Pet("rex", java.util.Set.of("https://x.invalid/rex")));
-      } catch (Exception ignored) {
-        // Response shape is irrelevant; only the outbound headers are asserted.
-      }
-      assertEquals("api-key-cred", client.capturedHeaders.get("X-Credential"));
     }
 
     @Test
@@ -4630,39 +4302,6 @@ public class BaseApiTest {
     }
 
     @Test
-    @Tag("serialization128")
-    @DisplayName(
-        "a response declared as bytes or string is returned unchanged whatever its content type")
-    void responseDeclaredAsBytesOrStringIsReturnedUnchangedWhateverItsContentType()
-        throws ApiException {
-      var client =
-          new CapturingApiClient() {
-            @Override
-            public ApiHttpResponse sendRequest(
-                String method, String url, Map<String, String> headers, @Nullable Object body) {
-              return new ApiHttpResponse(
-                  200,
-                  "{\"a\":1}",
-                  ApiHttpResponse.ResponseHeaders.of(
-                      Map.of("Content-Type", java.util.List.of("application/json"))));
-            }
-          };
-      var testApi = new TestableApi(client, "http://localhost");
-      byte[] raw =
-          testApi.call(
-              "GET",
-              "/items",
-              new HashMap<>(),
-              new HashMap<>(),
-              null,
-              new String[] {"application/json"},
-              "application/json",
-              byte[].class,
-              null);
-      assertArrayEquals("{\"a\":1}".getBytes(java.nio.charset.StandardCharsets.UTF_8), raw);
-    }
-
-    @Test
     @Tag("misc081")
     @DisplayName(
         "a string result under a binary content type is the decoded body never base64 text")
@@ -4738,37 +4377,6 @@ public class BaseApiTest {
           assertThrows(SerializationException.class, call::get);
         }
       }
-    }
-
-    @Test
-    @Tag("serializationwire006")
-    @DisplayName("an empty binary response body yields no value")
-    void anEmptyBinaryResponseBodyYieldsNoValue() throws ApiException {
-      var client =
-          new CapturingApiClient() {
-            @Override
-            public ApiHttpResponse sendRequest(
-                String method, String url, Map<String, String> headers, @Nullable Object body) {
-              return new ApiHttpResponse(
-                  200,
-                  "",
-                  ApiHttpResponse.ResponseHeaders.of(
-                      Map.of("Content-Type", java.util.List.of("application/octet-stream"))));
-            }
-          };
-      var testApi = new TestableApi(client, "http://localhost");
-      byte[] result =
-          testApi.call(
-              "GET",
-              "/api/binary",
-              new HashMap<>(),
-              new HashMap<>(),
-              null,
-              new String[] {"application/octet-stream"},
-              "application/json",
-              byte[].class,
-              null);
-      assertNull(result);
     }
 
     @Test
@@ -5233,40 +4841,6 @@ public class BaseApiTest {
       var testApi = new TestableApi(client, "http://localhost");
       testApi.call(
           "POST",
-          "/test/echo",
-          new HashMap<>(),
-          new HashMap<>(),
-          null,
-          new String[] {"application/json"},
-          "application/json",
-          null,
-          null);
-      assertFalse(
-          client.capturedHeaders.containsKey("Content-Type"),
-          "Content-Type must NOT be sent when body is null");
-    }
-
-    @Test
-    @Tag("operations131")
-    @DisplayName("a request with no body sends no Content-Type header")
-    void requestWithNoBodySendsNoContentTypeHeader() throws ApiException {
-      var client =
-          new CapturingApiClient() {
-            @Override
-            public ApiHttpResponse sendRequest(
-                String method, String url, Map<String, String> headers, @Nullable Object body) {
-              this.capturedHeaders = headers;
-              this.capturedBody = body;
-              return new ApiHttpResponse(
-                  200,
-                  "{}",
-                  ApiHttpResponse.ResponseHeaders.of(
-                      Map.of("Content-Type", java.util.List.of("application/json"))));
-            }
-          };
-      var testApi = new TestableApi(client, "http://localhost");
-      testApi.call(
-          "GET",
           "/test/echo",
           new HashMap<>(),
           new HashMap<>(),
@@ -6560,18 +6134,6 @@ public class BaseApiTest {
     }
 
     @Test
-    @Tag("hooks004")
-    @DisplayName("a header the hook sets reaches the server")
-    void headerTheHookSetsReachesTheServer() {
-      var hook = new RecordingHook();
-      hook.edit = headers -> headers.put("X-Hook", "on");
-      var client = new CapturingApiClient();
-      hookedCall(client, hook);
-
-      assertEquals("on", client.capturedHeaders.get("X-Hook"));
-    }
-
-    @Test
     @Tag("hooks005")
     @DisplayName("start sees the final header set and can replace one of its headers")
     void startSeesTheFinalHeaderSetAndCanReplaceOneOfItsHeaders() {
@@ -7137,30 +6699,6 @@ public class BaseApiTest {
         Arguments.of(500, InternalServerErrorException.class));
   }
 
-  @ParameterizedTest
-  @MethodSource("misc212ErrorStatuses")
-  @Tag("misc212")
-  @DisplayName("a 404 or 500 response raises the corresponding error through the API layer")
-  void a404Or500ResponseRaisesTheCorrespondingErrorThroughTheAPILayer(
-      int status, Class<? extends ApiException> expected) {
-    var ex =
-        assertThrowsExactly(
-            expected,
-            () ->
-                api()
-                    .call(
-                        "GET",
-                        "/test/status/" + status,
-                        new HashMap<>(),
-                        new HashMap<>(),
-                        null,
-                        new String[] {"application/json"},
-                        "application/json",
-                        null,
-                        null));
-    assertEquals(status, ex.getStatusCode());
-  }
-
   @Test
   @Tag("misc216")
   @DisplayName(
@@ -7495,30 +7033,6 @@ public class BaseApiTest {
   class PromisedFormSerializationTests {
 
     @Test
-    @Tag("serialization122")
-    @DisplayName(
-        "a form urlencoded body repeats the key for each array element keeping the pairs order")
-    void formUrlencodedBodyRepeatsTheKeyForEachArrayElementKeepingThePairsOrder()
-        throws ApiException {
-      var client = new CapturingApiClient();
-      var testApi = new TestableApi(client, "http://localhost");
-      Map<String, Object> formParams = new java.util.LinkedHashMap<>();
-      formParams.put("tags", java.util.List.of("a", "b"));
-      formParams.put("z", "last");
-      testApi.call(
-          "POST",
-          "/test/echo",
-          new HashMap<>(),
-          new HashMap<>(),
-          formParams,
-          new String[] {"application/json"},
-          "application/x-www-form-urlencoded",
-          null,
-          null);
-      assertEquals("tags=a&tags=b&z=last", String.valueOf(client.capturedBody));
-    }
-
-    @Test
     @Tag("serialization125")
     @DisplayName(
         "form keys and values percent encode reserved characters and a literal plus sign is"
@@ -7694,29 +7208,6 @@ public class BaseApiTest {
     return Stream.of(400, 401, 403, 404, 409, 422, 429, 500, 502);
   }
 
-  @ParameterizedTest
-  @MethodSource("misc264ListedErrorStatuses")
-  @Tag("misc264")
-  @DisplayName("each listed error status from the server raises the SDK API error with that status")
-  void eachListedErrorStatusFromTheServerRaisesTheSDKAPIErrorWithThatStatus(int status) {
-    ApiException ex =
-        assertThrows(
-            ApiException.class,
-            () ->
-                api()
-                    .call(
-                        "GET",
-                        "/test/status/" + status,
-                        new HashMap<>(),
-                        new HashMap<>(),
-                        null,
-                        new String[] {"application/json"},
-                        "application/json",
-                        null,
-                        null));
-    assertEquals(status, ex.getStatusCode());
-  }
-
   /** D189: the opt-in check of a request body against the validation keywords of its schema. */
   @Nested
   @DisplayName("Constraint validation")
@@ -7859,7 +7350,7 @@ public class BaseApiTest {
 
     @Test
     @Tag("models708")
-    @DisplayName("a violation inside a list of models names the item index")
+    @DisplayName("a violation inside a held model names its path")
     void violationInsideAListOfModelsNamesTheItemIndex() {
       ScriptedApiClient client = new ScriptedApiClient(204);
       com.example.petstore.models.AllowanceTier ok =

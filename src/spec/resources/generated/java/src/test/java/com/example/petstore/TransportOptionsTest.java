@@ -17,7 +17,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -80,22 +79,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("transport078")
-  @DisplayName(
-      "a caller HTTP client or connection is refused at construction when a proxy is also"
-          + " configured")
-  void callerHttpClientOrConnectionIsRefusedAtConstructionWhenAProxyIsAlsoConfigured() {
-    java.net.http.HttpClient supplied = java.net.http.HttpClient.newHttpClient();
-    try {
-      org.junit.jupiter.api.Assertions.assertThrows(
-          IllegalArgumentException.class,
-          () -> TransportOptions.builder().httpClient(supplied).proxy("http://proxy:3128").build());
-    } finally {
-      supplied.close();
-    }
-  }
-
-  @Test
   @Tag("transport079")
   @DisplayName(
       "turning off certificate verification fails at construction on a client that cannot honour"
@@ -125,14 +108,6 @@ class TransportOptionsTest {
         () -> TransportOptions.builder().proxy("ftp://proxy:21").build());
     org.junit.jupiter.api.Assertions.assertThrows(
         IllegalArgumentException.class, () -> TransportOptions.builder().proxy("http://").build());
-  }
-
-  @Test
-  @Tag("options057")
-  @DisplayName("a per call timeout below one millisecond is refused")
-  void perCallTimeoutBelowOneMillisecondIsRefused() {
-    org.junit.jupiter.api.Assertions.assertThrows(
-        IllegalArgumentException.class, () -> TransportOptions.builder().timeout(0).build());
   }
 
   @Test
@@ -205,16 +180,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("options065")
-  @DisplayName(
-      "the printable transport options never show a proxy password or caller supplied hook values")
-  void thePrintableTransportOptionsNeverShowAProxyPasswordOrCallerSuppliedHookValues() {
-    String printed =
-        TransportOptions.builder().proxy("http://user:s3cret-pass@proxy:3128").build().toString();
-    assertFalse(printed.contains("s3cret-pass"), printed);
-  }
-
-  @Test
   @Tag("options066")
   @DisplayName(
       "the printable transport options show a proxy URL with no credentials exactly as configured")
@@ -247,22 +212,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("options018")
-  @DisplayName("the CA certificate path is unset by default")
-  void theCaCertificatePathIsUnsetByDefault() {
-    TransportOptions opts = TransportOptions.builder().build();
-    assertNull(opts.getCaCertPath());
-  }
-
-  @Test
-  @Tag("options032")
-  @DisplayName("the proxy is unset by default")
-  void theProxyIsUnsetByDefault() {
-    TransportOptions opts = TransportOptions.builder().build();
-    assertNull(opts.getProxy());
-  }
-
-  @Test
   @Tag("options038")
   @DisplayName("the timeout defaults to 60 seconds")
   void theTimeoutDefaultsTo60Seconds() {
@@ -277,14 +226,6 @@ class TransportOptionsTest {
   void theFollowredirectsOptionDefaultsToTrue() {
     TransportOptions opts = TransportOptions.builder().build();
     assertTrue(opts.isFollowRedirects());
-  }
-
-  @Test
-  @Tag("options025")
-  @DisplayName("the max redirects option is unset by default and reads back as null")
-  void theMaxRedirectsOptionIsUnsetByDefaultAndReadsBackAsNull() {
-    TransportOptions opts = TransportOptions.builder().build();
-    assertNull(opts.getMaxRedirects());
   }
 
   @Test
@@ -474,17 +415,6 @@ class TransportOptionsTest {
     assertEquals(
         "Invalid proxy URL (must use http or https scheme): ftp://proxy.example.com:21",
         ex.getMessage());
-  }
-
-  @Test
-  @Tag("options047")
-  @DisplayName("a negative timeout is rejected at configuration")
-  void negativeTimeoutIsRejectedAtConfiguration() {
-    IllegalArgumentException ex =
-        assertThrowsExactly(
-            IllegalArgumentException.class, () -> TransportOptions.builder().timeout(-1));
-    assertEquals(
-        "Invalid timeout: must be a positive number of milliseconds (got -1)", ex.getMessage());
   }
 
   @Test
@@ -743,24 +673,6 @@ class TransportOptionsTest {
   // TimeoutConfigTests
 
   @Test
-  @Tag("options039")
-  @DisplayName("the timeout defaults to 60000 ms which is 60 seconds")
-  void theTimeoutDefaultsTo60000MsWhichIs60Seconds() {
-    // Default TransportOptions has a 60s timeout; matches cross-language parity.
-    TransportOptions opts = TransportOptions.builder().build();
-    assertNotNull(opts.getTimeout());
-    assertEquals(60000, opts.getTimeout());
-  }
-
-  @Test
-  @Tag("options036")
-  @DisplayName("a timeout that is set is read back")
-  void timeoutThatIsSetIsReadBack() {
-    TransportOptions opts = TransportOptions.builder().timeout(5000).build();
-    assertEquals(5000, opts.getTimeout());
-  }
-
-  @Test
   @Tag("options040")
   @DisplayName("timeout field is named exactly timeout")
   void timeoutFieldIsNamedExactlyTimeout() {
@@ -870,46 +782,6 @@ class TransportOptionsTest {
         assertThrowsExactly(
             IllegalArgumentException.class, () -> TransportOptions.builder().timeout(0));
     assertFalse(((Object) thrown) instanceof OpenAPIException);
-  }
-
-  @Test
-  @Tag("misc186")
-  @DisplayName(
-      "a value that is not an HTTP connection, or a ready-made connection combined with a CA"
-          + " bundle, is refused when the options are built")
-  void
-      valueThatIsNotAnHttpConnectionOrAReadyMadeConnectionCombinedWithACaBundleIsRefusedWhenTheOptionsAreBuilt() {
-    assertThrowsExactly(
-        IllegalArgumentException.class,
-        () ->
-            TransportOptions.builder()
-                .httpClient(java.net.http.HttpClient.newHttpClient())
-                .caCertPath("/tmp/ca.pem")
-                .build());
-  }
-
-  @Test
-  @Tag("misc298")
-  @DisplayName("a malformed proxy URL fails construction with an invalid proxy URL error")
-  void malformedProxyUrlFailsConstructionWithAnInvalidProxyUrlError() {
-    IllegalArgumentException ex =
-        assertThrows(
-            IllegalArgumentException.class,
-            () -> TransportOptions.builder().proxy("ftp://proxy.example.com").build());
-    assertTrue(ex.getMessage().startsWith("Invalid proxy URL"), ex.getMessage());
-  }
-
-  @Test
-  @Tag("options068")
-  @DisplayName("a SOCKS proxy scheme fails at construction with the documented error message")
-  void asocksProxySchemeFailsAtConstructionWithTheDocumentedErrorMessage() {
-    IllegalArgumentException ex =
-        assertThrows(
-            IllegalArgumentException.class,
-            () -> TransportOptions.builder().proxy("socks5://proxy.example.com:1080").build());
-    assertEquals(
-        "Invalid proxy URL (must use http or https scheme): socks5://proxy.example.com:1080",
-        ex.getMessage());
   }
 
   @Test

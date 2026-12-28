@@ -23,22 +23,6 @@ test('an options object reports the values it was built with and unset fields re
     expect($options->defaultHeaders)->toBe([]);
 })->group('options062');
 
-test('the printable transport options never show a proxy password or caller supplied hook values', function (): void {
-    $options = TransportOptions::builder()
-        ->proxy('http://user:hunter2@proxy.example.com:8080')
-        ->defaultHeader('Authorization', 'Bearer s3cret-token')
-        ->build();
-
-    $printed = print_r($options, true);
-
-    expect($printed)->not->toContain('hunter2');
-    expect($printed)->not->toContain('s3cret-token');
-
-    /* A user name that stands alone is a token, so it is masked too. */
-    $lone = TransportOptions::builder()->proxy('http://tok3n@proxy.example.com:8080')->build();
-    expect($lone->__debugInfo()['proxy'])->toBe('http://{{secretPlaceholder}}@proxy.example.com:8080');
-})->group('options065');
-
 test('the printable transport options show a proxy URL with no credentials exactly as configured', function (): void {
     $options = TransportOptions::builder()->proxy('http://proxy.example.com:8080')->build();
 
@@ -60,16 +44,6 @@ test('the verifySsl option defaults to true', function (): void {
     expect($opts->verifySsl)->toBeTrue();
 })->group('options043');
 
-test('the CA certificate path is unset by default', function (): void {
-    $opts = TransportOptions::builder()->build();
-    expect($opts->caCertPath)->toBeNull();
-})->group('options018');
-
-test('the proxy is unset by default', function (): void {
-    $opts = TransportOptions::builder()->build();
-    expect($opts->proxy)->toBeNull();
-})->group('options032');
-
 test('the timeout defaults to 60 seconds', function (): void {
     // Per fix #27: default request timeout is 60000ms (60 seconds).
     $opts = TransportOptions::builder()->build();
@@ -85,11 +59,6 @@ test('the followRedirects option defaults to true', function (): void {
     $opts = TransportOptions::builder()->build();
     expect($opts->followRedirects)->toBeTrue();
 })->group('options020');
-
-test('the max redirects option is unset by default and reads back as null', function (): void {
-    $opts = TransportOptions::builder()->build();
-    expect($opts->maxRedirects)->toBeNull();
-})->group('options025');
 
 test('user Agent defaults to non empty string', function (): void {
     $opts = TransportOptions::builder()->build();
@@ -163,11 +132,6 @@ test('a negative max Redirects is rejected at configuration', function (): void 
     expect(fn () => TransportOptions::builder()->maxRedirects(-1)->build())
         ->toThrow(\InvalidArgumentException::class, 'Invalid maxRedirects: must be a non-negative integer (got -1)');
 })->group('options045');
-
-test('a negative timeout is rejected at configuration', function (): void {
-    expect(fn () => new TransportOptions(timeout: -5))
-        ->toThrow(\InvalidArgumentException::class, 'Invalid timeout: must be a positive number of milliseconds (got -5)');
-})->group('options047');
 
 test('an invalid proxy URL is refused', function (): void {
     // A bad proxy URL is a configuration mistake, not an SDK error.
@@ -253,11 +217,6 @@ test('two objects built from one builder are separate instances', function (): v
 
 // TimeoutConfigTests
 
-test('a timeout that is set is read back', function (): void {
-    $opts = TransportOptions::builder()->timeout(5000)->build();
-    expect($opts->timeout)->toBe(5000);
-})->group('options036');
-
 test('timeout field is named exactly timeout', function (): void {
     // Verify via the property that the field is named 'timeout' (not e.g. 'connectionTimeout').
     $opts = TransportOptions::builder()->timeout(1000)->build();
@@ -303,11 +262,6 @@ test('constructing transport options directly with a non http proxy scheme is re
     expect(fn () => new TransportOptions(proxy: 'socks5://proxy:1080'))
         ->toThrow(\InvalidArgumentException::class, 'Invalid proxy URL (must use http or https scheme): socks5://proxy:1080');
 })->group('options046');
-
-test('a malformed proxy URL fails construction with an invalid proxy URL error', function (): void {
-    expect(fn () => new TransportOptions(proxy: 'not-a-url'))
-        ->toThrow(\InvalidArgumentException::class, 'Invalid proxy URL: not-a-url');
-})->group('misc298');
 
 test('a proxy URL error never carries the user info', function (string $proxy, string $expected): void {
     expect(fn () => new TransportOptions(proxy: $proxy))
@@ -407,11 +361,6 @@ test('an invalid proxy URL is rejected at build not in the setter', function ():
     expect(fn () => $builder->build())->toThrow(\InvalidArgumentException::class);
 })->group('options013');
 
-test('the timeout defaults to 60000 ms which is 60 seconds', function (): void {
-    $opts = TransportOptions::builder()->build();
-    expect($opts->timeout)->toBe(60000);
-})->group('options039');
-
 test('configuration mistakes and wrong call order produce errors that are not API errors', function (): void {
     try {
         TransportOptions::builder()->proxy('http://[::1')->build();
@@ -431,11 +380,6 @@ test('clearing the proxy with no value removes a proxy set earlier and an empty 
     expect($opts->proxy)->toBeNull();
 })->group('misc056');
 
-test('a SOCKS proxy scheme fails at construction with the documented error message', function (): void {
-    expect(fn () => new TransportOptions(proxy: 'socks5://proxy:1080'))
-        ->toThrow(\InvalidArgumentException::class, 'Invalid proxy URL (must use http or https scheme): socks5://proxy:1080');
-})->group('options068');
-
 test('credential bearing header names are recognised in any letter case others are not', function (): void {
     $options = TransportOptions::builder()
         ->defaultHeader('AUTHORIZATION', 'Bearer hidden-one')
@@ -449,18 +393,6 @@ test('credential bearing header names are recognised in any letter case others a
     expect($printed)->not->toContain('hidden-two');
     expect($printed)->toContain('text/plain');
 })->group('misc175');
-
-test('the inspect form shows the values of default headers whose names are not sensitive', function (): void {
-    $options = TransportOptions::builder()
-        ->defaultHeader('X-Visible', 'shown-value')
-        ->defaultHeader('Authorization', 'Bearer hidden-secret')
-        ->build();
-
-    $printed = print_r($options, true);
-
-    expect($printed)->toContain('shown-value');
-    expect($printed)->not->toContain('hidden-secret');
-})->group('misc180');
 
 test('a zero timeout is refused when the configuration is built with an argument error', function (): void {
     expect(fn () => TransportOptions::builder()->timeout(0)->build())

@@ -244,23 +244,6 @@ defmodule PetstoreClient.SchemeAuthenticatorTest do
   end
 
   @tag bhv: "authscheme010"
-  test "the bearer scheme counts an empty environment variable as unset and fails naming it" do
-    for {module, env} <- @bearer_schemes do
-      System.put_env(env, "")
-      error = assert_raise ArgumentError, fn -> build(module, [@host]) end
-      assert Exception.message(error) =~ env
-    end
-  end
-
-  @tag bhv: "authscheme010"
-  test "the pet store bearer scheme counts an empty environment variable as unset and fails naming it" do
-    [{module, env} | _] = @bearer_schemes
-    System.put_env(env, "")
-    error = assert_raise ArgumentError, fn -> build(module, [@host]) end
-    assert Exception.message(error) =~ env
-  end
-
-  @tag bhv: "authscheme010"
   test "every scheme counts an empty environment variable as unset and fails naming it" do
     each_scheme(fn module, vars ->
       [{_arg, env} | _] = vars
@@ -281,20 +264,6 @@ defmodule PetstoreClient.SchemeAuthenticatorTest do
 
       for {arg, _env} <- vars do
         assert field_text(auth, arg) == "explicit-" <> arg
-      end
-    end)
-  end
-
-  @tag bhv: "lifecycle025"
-  test "reads the environment once when the authenticator is built" do
-    each_scheme(fn module, vars ->
-      Enum.each(vars, fn {arg, env} -> System.put_env(env, "first-" <> arg) end)
-
-      auth = build(module, [@host])
-      Enum.each(vars, fn {arg, env} -> System.put_env(env, "second-" <> arg) end)
-
-      for {arg, _env} <- vars do
-        assert field_text(auth, arg) == "first-" <> arg
       end
     end)
   end
@@ -378,11 +347,6 @@ defmodule PetstoreClient.SchemeAuthenticatorTest do
   end
 
   @tag bhv: "authscheme003"
-  test "the bearer scheme fails at construction naming its variable when it is empty" do
-    for {module, _env} <- @bearer_schemes, do: assert_empty_variables_are_named(module)
-  end
-
-  @tag bhv: "authscheme003"
   test "the pet store basic scheme fails at construction naming its variable when it is empty" do
     [{module, _user_env, _pass_env} | _] = @basic_schemes
     assert_empty_variables_are_named(module)
@@ -411,11 +375,6 @@ defmodule PetstoreClient.SchemeAuthenticatorTest do
   @tag bhv: "authscheme008"
   test "an empty sso auth credential variable makes construction fail and the error names it" do
     assert_empty_variables_are_named(PetstoreClient.Auth.OAuth.SsoAuthAuthenticator)
-  end
-
-  @tag bhv: "authscheme011"
-  test "an empty environment variable for a bearer scheme counts as unset and fails naming it" do
-    assert_empty_variables_are_named(PetstoreClient.Auth.ServiceTokenAuthenticator)
   end
 
   @tag bhv: "authscheme012"

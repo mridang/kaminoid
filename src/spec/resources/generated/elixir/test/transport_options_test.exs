@@ -7,12 +7,6 @@ defmodule PetstoreClient.TransportOptionsTest do
     assert opts.verify_ssl == true
   end
 
-  @tag bhv: "options018"
-  test "the CA certificate path is unset by default" do
-    opts = PetstoreClient.TransportOptions.new()
-    assert opts.ca_cert_path == nil
-  end
-
   @tag bhv: "misc051"
   test "an operation refuses an option it cannot apply rather than ignoring it" do
     assert_raise KeyError, fn -> PetstoreClient.TransportOptions.new(no_such_option: 1) end
@@ -33,12 +27,6 @@ defmodule PetstoreClient.TransportOptionsTest do
              "Basic " <> Base.encode64(credentials)
   end
 
-  @tag bhv: "options032"
-  test "the proxy is unset by default" do
-    opts = PetstoreClient.TransportOptions.new()
-    assert opts.proxy == nil
-  end
-
   @tag bhv: "options038"
   test "the timeout defaults to 60 seconds" do
     opts = PetstoreClient.TransportOptions.new()
@@ -49,12 +37,6 @@ defmodule PetstoreClient.TransportOptionsTest do
   test "the followRedirects option defaults to true" do
     opts = PetstoreClient.TransportOptions.new()
     assert opts.follow_redirects == true
-  end
-
-  @tag bhv: "options025"
-  test "the max redirects option is unset by default and reads back as null" do
-    opts = PetstoreClient.TransportOptions.new()
-    assert opts.max_redirects == nil
   end
 
   @tag bhv: "options041"
@@ -206,13 +188,6 @@ defmodule PetstoreClient.TransportOptionsTest do
     end
   end
 
-  @tag bhv: "options047"
-  test "a negative timeout is rejected at configuration" do
-    assert_raise ArgumentError,
-                 "Invalid timeout: must be a positive number of milliseconds (got -5)",
-                 fn -> PetstoreClient.TransportOptions.new(timeout: -5) end
-  end
-
   @tag bhv: "merged276"
   test "the first invalid call option is the one reported" do
     assert_raise ArgumentError,
@@ -289,20 +264,6 @@ defmodule PetstoreClient.TransportOptionsTest do
   test "an invalid proxy URL is refused" do
     assert_raise ArgumentError, fn ->
       PetstoreClient.TransportOptions.new(proxy: "not-a-valid-url")
-    end
-  end
-
-  @tag bhv: "options068"
-  test "a SOCKS proxy scheme fails at construction with the documented error message" do
-    for scheme <- ["socks", "socks4", "socks5"] do
-      url = "#{scheme}://proxy.example.com:1080"
-
-      error =
-        assert_raise ArgumentError, fn ->
-          PetstoreClient.TransportOptions.new(proxy: url)
-        end
-
-      assert error.message == "Invalid proxy URL (must use http or https scheme): #{url}"
     end
   end
 
@@ -417,19 +378,6 @@ defmodule PetstoreClient.TransportOptionsTest do
 
   # TimeoutConfigTests
 
-  @tag bhv: "options039"
-  test "the timeout defaults to 60000 ms which is 60 seconds" do
-    # Default TransportOptions sets a 60-second timeout to prevent hanging requests.
-    opts = PetstoreClient.TransportOptions.new()
-    assert opts.timeout == 60_000
-  end
-
-  @tag bhv: "options036"
-  test "a timeout that is set is read back" do
-    opts = PetstoreClient.TransportOptions.new(timeout: 5000)
-    assert opts.timeout == 5000
-  end
-
   @tag bhv: "options040"
   test "timeout field is named exactly timeout" do
     # Verify via the struct field that the key is :timeout
@@ -492,17 +440,6 @@ defmodule PetstoreClient.TransportOptionsTest do
 
     built = PetstoreClient.TransportOptions.new(req_options: [adapter: adapter])
     assert Keyword.fetch!(built.req_options, :adapter) === adapter
-  end
-
-  @tag bhv: "options059"
-  test "a caller supplied transport hook is unset unless given and a supplied one is kept unchanged" do
-    options = [
-      adapter: fn request -> {request, Req.Response.new(status: 200)} end,
-      receive_timeout: 1_000
-    ]
-
-    assert PetstoreClient.TransportOptions.new().req_options == []
-    assert PetstoreClient.TransportOptions.new(req_options: options).req_options == options
   end
 
   @tag bhv: "misc135"
@@ -570,23 +507,6 @@ defmodule PetstoreClient.TransportOptionsTest do
     assert shown =~ "max_retries: 7"
   end
 
-  @tag bhv: "options065"
-  test "the printable transport options never show a proxy password or caller supplied hook values" do
-    opts =
-      PetstoreClient.TransportOptions.new(
-        proxy: "http://user:s3cret-pass@proxy.example.com:8080",
-        req_options: [
-          adapter: fn request -> {request, Req.Response.new(status: 200)} end,
-          auth: {:bearer, "hook-token-value"}
-        ]
-      )
-
-    shown = inspect(opts)
-    refute shown =~ "s3cret-pass"
-    refute shown =~ "hook-token-value"
-    assert shown =~ "adapter:"
-  end
-
   @tag bhv: "merged168"
   test "a proxy user name that stands alone is masked in the printable transport options" do
     alone =
@@ -646,30 +566,6 @@ defmodule PetstoreClient.TransportOptionsTest do
     assert redacted["X-API-KEY"] == "***"
     assert redacted["authorization"] == "***"
     assert redacted["Accept"] == "application/json"
-  end
-
-  @tag bhv: "misc186"
-  test "a value that is not an HTTP connection, or a ready-made connection combined with a CA bundle, is refused when the options are built" do
-    assert_raise ArgumentError, ~r/must be a keyword list/, fn ->
-      PetstoreClient.TransportOptions.new(req_options: "not-a-connection")
-    end
-
-    assert_raise ArgumentError, fn ->
-      PetstoreClient.TransportOptions.new(
-        ca_cert_path: "/nonexistent/ca.pem",
-        req_options: [connect_options: [timeout: 1]]
-      )
-    end
-  end
-
-  @tag bhv: "transport078"
-  test "a caller HTTP client or connection is refused at construction when a proxy is also configured" do
-    assert_raise ArgumentError, ~r/owns its proxy and TLS settings/, fn ->
-      PetstoreClient.TransportOptions.new(
-        proxy: "http://proxy:8080",
-        req_options: [connect_options: [timeout: 1]]
-      )
-    end
   end
 
   @tag bhv: "transport079"

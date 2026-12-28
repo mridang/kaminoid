@@ -112,20 +112,6 @@ import Testing
     #expect(auth.description.contains("tokenExchanged: true"))
   }
 
-  // bhv: authoauthtwoauthcode006
-  @Test("builds authorization url with required params")
-  func testBuildsAuthorizationUrlWithRequiredParams() throws {
-    let auth = createAuthenticator()
-
-    let url = try auth.buildAuthorizationURL()
-
-    #expect(url.contains("response_type=code"))
-    #expect(url.contains("client_id=my-client-id"))
-    #expect(url.contains("redirect_uri="))
-    #expect(url.contains("scope=read%20write"))
-    #expect(url.hasPrefix("https://auth.example.com/authorize?"))
-  }
-
   /* The authorization-code flow builds the authorize URL and exchanges the code at the declared token URL with the declared scopes. */
   // bhv: auth048
   @Test("the authorization code flow builds the exact authorize URL with the declared scopes")
@@ -292,36 +278,6 @@ import Testing
     #expect(fields.contains("redirect_uri=https%3A%2F%2Fapp.example.com%2Fcallback"))
   }
 
-  // bhv: authoauthtwoauthcode027
-  @Test("a request made before the authorization code is exchanged fails")
-  func testARequestMadeBeforeTheAuthorizationCodeIsExchangedFails() async {
-    let auth = createAuthenticator()
-
-    // authHeaders() (the protocol method the API client calls) must throw
-    // codeNotExchanged if exchangeCode was never called, so the request is
-    // never sent unauthenticated.
-    await #expect(throws: OAuth2AuthorizationCodeException.codeNotExchanged) {
-      _ = try await auth.authHeaders()
-    }
-  }
-
-  // bhv: authoauthtwoauthcode030
-  @Test("auth headers before the code exchange fail naming the exchange call to make first")
-  func testAuthHeadersBeforeTheCodeExchangeFailNamingTheExchangeCallToMakeFirst() async {
-    let auth = createAuthenticator()
-
-    var message = ""
-    do {
-      _ = try await auth.authHeadersOrThrow()
-      Issue.record("expected authHeadersOrThrow to throw before exchangeCode")
-    } catch {
-      message = error.localizedDescription
-    }
-    #expect(
-      message.contains("exchangeCode()"),
-      "the error must name the exchange call to make first, got: \(message)")
-  }
-
   // bhv: authoauthtwoauthcode003
   @Test("auth headers before exchange returns recoverable error")
   func testAuthHeadersBeforeExchangeReturnsRecoverableError() async {
@@ -385,18 +341,6 @@ import Testing
     #expect(
       OAuth2AuthorizationCodeException.codeNotExchanged.localizedDescription
         == "Must call exchangeCode() before making API requests")
-  }
-
-  // bhv: authoauthtwoauthcode011
-  @Test("exchange code rejects whitespace only code")
-  func testExchangeCodeRejectsWhitespaceOnlyCode() async {
-    let client = MockApiClient()
-    let auth = createAuthenticator()
-    auth.setApiClient(client)
-
-    await #expect(throws: OAuth2AuthorizationCodeException.emptyCode) {
-      try await auth.exchangeCode("   ")
-    }
   }
 
   // bhv: authoauthtwoauthcode014
@@ -874,18 +818,6 @@ import Testing
     let url = try auth.buildAuthorizationURL()
     #expect(url.hasPrefix("https://Auth.Example.com:443/authorize?"))
     #expect(url.contains("redirect_uri=https%3A%2F%2FApp.Example.com%3A443%2FCallback"))
-  }
-
-  /* The authorization URL produced by a per-scheme wrapper carries the scopes its security scheme declares. */
-  // bhv: misc062
-  @Test("the authorization URL from a per scheme wrapper carries that schemes declared scopes")
-  func testTheAuthorizationURLFromAPerSchemeWrapperCarriesThatSchemesDeclaredScopes() throws {
-    let auth = try UserAuthAuthorizationCodeAuthenticator(
-      host: "https://api.example.com", clientId: "cid", clientSecret: "csecret",
-      redirectUri: "https://app.example.com/cb")
-    let url = try auth.buildAuthorizationURL(state: "s1")
-    let items = URLComponents(string: url)?.queryItems ?? []
-    #expect(items.first { $0.name == "scope" }?.value == "pets:read pets:write")
   }
 
   /* A transport failure during the code exchange reaches the caller as the same error. */

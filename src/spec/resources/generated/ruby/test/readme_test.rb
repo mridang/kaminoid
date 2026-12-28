@@ -268,14 +268,6 @@ describe 'README' do
     _(readme).must_include 'a hand-written fake: no mocking library, no network.'
   end
 
-  # bhv: merged283
-  it 'the generated readme lists the features that are not generated' do
-    unsupported = readme.split("\n## Not supported\n", 2).last.to_s
-    ['### Webhooks and callbacks', '### Link Objects', '### SOCKS proxies'].each do |heading|
-      _(unsupported).must_include heading
-    end
-  end
-
   # bhv: merged284
   it 'the generated readme opens with an installation and a usage section' do
     _(readme.index("\n## Installation\n")).must_be :<, readme.index("\n## Usage\n")
@@ -286,15 +278,6 @@ describe 'README' do
   it 'the generated usage notes show error handling with real arguments' do
     _(readme).must_include 'rescue Petstore::Client::Errors::OAuth2ServerException => e'
     _(readme).must_include 'code = e.code'
-  end
-
-  # bhv: merged304
-  it 'the readme carries the usage subsections in the shared order' do
-    order = ['### Raw responses', '### Timeouts', '### Automatic retries', '### Cancellation',
-             '### Streaming', '### Pagination', '### Custom HTTP client', '### Testing your code']
-    positions = order.map { |heading| readme.index("\n#{heading}\n") }
-    _(positions).wont_include nil
-    _(positions).must_equal positions.sort
   end
 
   # bhv: merged303

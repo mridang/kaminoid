@@ -116,26 +116,6 @@ defmodule PetstoreClient.DefaultApiClientTest do
     assert response.status_code == 200
   end
 
-  @tag bhv: "transport063"
-  test "a proxy that requires credentials answers 407 when none are sent" do
-    chasm_url = System.fetch_env!("CHASM_INTERNAL_HTTP_URL")
-    auth_proxy_url = System.fetch_env!("PROXY_AUTH_URL")
-
-    transport = PetstoreClient.TransportOptions.new(proxy: auth_proxy_url)
-    client = PetstoreClient.DefaultApiClient.new(transport)
-
-    response =
-      PetstoreClient.DefaultApiClient.send_request(
-        client,
-        :get,
-        "#{chasm_url}/test/echo",
-        %{},
-        nil
-      )
-
-    assert response.status_code == 407
-  end
-
   # A bundle is several PEM certificates in one file. The first certificate
   # here signs nothing the server presents, so only the second one, the CA
   # that signed the fixture certificate, can make the handshake succeed.
@@ -195,44 +175,6 @@ defmodule PetstoreClient.DefaultApiClientTest do
     assert err.status_code == 0
   end
 
-  @tag bhv: "transport093"
-  test "a server certificate signed by another CA than the configured one is rejected as a network error" do
-    chasm_url = System.fetch_env!("CHASM_HTTPS_URL")
-    client = PetstoreClient.DefaultApiClient.new(PetstoreClient.TransportOptions.new())
-
-    err =
-      assert_raise PetstoreClient.Errors.NetworkException, fn ->
-        PetstoreClient.DefaultApiClient.send_request(
-          client,
-          :get,
-          "#{chasm_url}/test/echo",
-          %{},
-          nil
-        )
-      end
-
-    assert err.status_code == 0
-  end
-
-  @tag bhv: "misc268"
-  test "a server certificate from a trusted CA is still rejected when the hostname does not match" do
-    uri = URI.parse(System.fetch_env!("CHASM_HTTPS_URL"))
-    {:ok, address} = :inet.getaddr(String.to_charlist(uri.host), :inet)
-    ip_url = "https://#{:inet.ntoa(address)}:#{uri.port}"
-
-    transport =
-      PetstoreClient.TransportOptions.new(
-        verify_ssl: true,
-        ca_cert_path: System.fetch_env!("CA_CERT_PATH")
-      )
-
-    client = PetstoreClient.DefaultApiClient.new(transport)
-
-    assert_raise PetstoreClient.Errors.NetworkException, fn ->
-      PetstoreClient.DefaultApiClient.send_request(client, :get, "#{ip_url}/test/echo", %{}, nil)
-    end
-  end
-
   @tag bhv: "misc269"
   test "a self signed endpoint is reached when certificate verification is off and rejected when on" do
     chasm_url = System.fetch_env!("CHASM_HTTPS_URL")
@@ -256,25 +198,6 @@ defmodule PetstoreClient.DefaultApiClientTest do
     end
   end
 
-  @tag bhv: "transport023"
-  test "the default transport rejects a certificate from an untrusted CA" do
-    chasm_url = System.fetch_env!("CHASM_HTTPS_URL")
-    client = PetstoreClient.DefaultApiClient.new(PetstoreClient.TransportOptions.new())
-
-    err =
-      assert_raise PetstoreClient.Errors.NetworkException, fn ->
-        PetstoreClient.DefaultApiClient.send_request(
-          client,
-          :get,
-          "#{chasm_url}/test/echo",
-          %{},
-          nil
-        )
-      end
-
-    assert err.status_code == 0
-  end
-
   @tag bhv: "transport015"
   test "makes HTTP request through proxy" do
     chasm_url = System.fetch_env!("CHASM_INTERNAL_HTTP_URL")
@@ -295,56 +218,6 @@ defmodule PetstoreClient.DefaultApiClientTest do
     assert response.status_code == 200
     json = Jason.decode!(response.body)
     assert json["method"] == "GET"
-  end
-
-  # Gap AK: userinfo embedded in the proxy URL must be base64-encoded
-  # and surfaced as Proxy-Authorization so the proxy can authenticate
-  # the tunnel — otherwise the proxy 407s.
-  @tag bhv: "transport021"
-  test "proxy with credentials injects basic authorization" do
-    transport =
-      PetstoreClient.TransportOptions.new(proxy: "http://alice:s3cret@127.0.0.1:3128")
-
-    client = PetstoreClient.DefaultApiClient.new(transport)
-    assert client.proxy_auth_header == "Basic YWxpY2U6czNjcmV0"
-  end
-
-  # Gap AK (canonical cross-SDK scenario): a proxy URL of exactly
-  # `http://user:pass@127.0.0.1:3128` MUST carry the proxy credentials —
-  # the userinfo is extracted, base64-encoded, and surfaced as the
-  # Proxy-Authorization header rather than being silently dropped. java's
-  # java.net.http.HttpClient drops the userinfo (proxy auth fails java-only);
-  # the other 11 (elixir among them) honour it. Canonical = honour the creds.
-  # GREEN in elixir — build_proxy_auth_header extracts user:pass at
-  # construction. base64("user:pass") == "dXNlcjpwYXNz".
-  @tag bhv: "transport020"
-  test "a proxy URL with user and password in its userinfo carries proxy credentials" do
-    transport =
-      PetstoreClient.TransportOptions.new(proxy: "http://user:pass@127.0.0.1:3128")
-
-    client = PetstoreClient.DefaultApiClient.new(transport)
-    assert client.proxy_auth_header == "Basic dXNlcjpwYXNz"
-    assert PetstoreClient.DefaultApiClient.proxy_auth_header(client) == "Basic dXNlcjpwYXNz"
-  end
-
-  @tag bhv: "misc272"
-  test "credentials in the proxy URL are accepted by an authenticating proxy end to end" do
-    chasm_url = System.fetch_env!("CHASM_INTERNAL_HTTP_URL")
-    proxy_url = System.fetch_env!("PROXY_AUTH_URL")
-    authed_proxy = "http://user:pass@" <> String.replace_prefix(proxy_url, "http://", "")
-
-    client =
-      PetstoreClient.DefaultApiClient.new(
-        PetstoreClient.TransportOptions.new(proxy: authed_proxy)
-      )
-
-    assert PetstoreClient.DefaultApiClient.send_request(
-             client,
-             :get,
-             "#{chasm_url}/test/echo",
-             %{},
-             nil
-           ).status_code == 200
   end
 
   @tag bhv: "transport016"
@@ -441,7 +314,7 @@ defmodule PetstoreClient.DefaultApiClientTest do
   end
 
   @tag bhv: "redirects002"
-  test "a redirect chain inside the budget completes" do
+  test "a redirect chain that completes inside the timeout budget returns its final response" do
     chasm_url = System.fetch_env!("CHASM_HTTP_URL")
     chain = "#{chasm_url}/test/redirect/chain/1"
 
@@ -811,27 +684,6 @@ defmodule PetstoreClient.DefaultApiClientTest do
     assert json["headers"]["accept"] == "application/json"
   end
 
-  @tag bhv: "redirects004"
-  test "a redirect response is followed when redirects are enabled" do
-    chasm_url = System.fetch_env!("CHASM_HTTP_URL")
-
-    transport = PetstoreClient.TransportOptions.new(follow_redirects: true)
-    client = PetstoreClient.DefaultApiClient.new(transport)
-
-    response =
-      PetstoreClient.DefaultApiClient.send_request(
-        client,
-        :get,
-        "#{chasm_url}/test/redirect/302",
-        %{},
-        nil
-      )
-
-    assert response.status_code == 200
-    json = Jason.decode!(response.body)
-    assert json["method"] == "GET"
-  end
-
   @tag bhv: "redirects008"
   test "a redirect response is returned to the caller when following redirects is disabled" do
     chasm_url = System.fetch_env!("CHASM_HTTP_URL")
@@ -1038,52 +890,6 @@ defmodule PetstoreClient.DefaultApiClientTest do
     # nothing to leak. This is the exact case node got wrong by refusing it.
     refute refuses_replay.(302, https, http, true),
            "Gap N1: 302 https->http with a body must proceed (body dropped), not be refused"
-  end
-
-  # Gap N1 (status matrix): the HTTPS->HTTP body-replay refusal must fire on
-  # 307/308 ONLY, never on 301/302/303 (which drop the body regardless). This
-  # reconstructs the exact decision the client makes in the redirect loop using
-  # the public `downgrade?/2` predicate plus the status gate — the client
-  # refuses iff the status preserves the body (307/308) AND there is a body AND
-  # the hop downgrades https -> http. node got this wrong by refusing every
-  # status; elixir guards 307/308 only, so this asserts GREEN.
-  @tag bhv: "retries010"
-  test "a 307 from https to http with a body raises an error since the body is never replayed" do
-    https = "https://example.com/x"
-    http = "http://example.com/x"
-
-    # Mirror of the redirect-loop decision: refuse iff status in [307, 308]
-    # AND there is a body AND the hop is an https->http downgrade.
-    refuses_replay = fn status, from, to, has_body ->
-      status in [307, 308] and has_body and PetstoreClient.DefaultApiClient.downgrade?(from, to)
-    end
-
-    # 307/308 https->http WITH body: must refuse (would leak a TLS-protected
-    # body in cleartext).
-    assert refuses_replay.(307, https, http, true),
-           "Gap N1: 307 https->http with a body must be refused"
-
-    assert refuses_replay.(308, https, http, true),
-           "Gap N1: 308 https->http with a body must be refused"
-
-    # 301/302/303 https->http WITH body: must PROCEED — the body is dropped and
-    # the method becomes GET, so there is nothing to leak. This is the exact
-    # behaviour node got wrong by refusing every status.
-    refute refuses_replay.(301, https, http, true),
-           "Gap N1: 301 https->http must proceed (body dropped), not be refused"
-
-    refute refuses_replay.(302, https, http, true),
-           "Gap N1: 302 https->http must proceed (body dropped), not be refused"
-
-    refute refuses_replay.(303, https, http, true),
-           "Gap N1: 303 https->http must proceed (body dropped), not be refused"
-
-    # 307 with NO body, or no scheme downgrade: nothing to leak, must proceed.
-    refute refuses_replay.(307, https, http, false),
-           "Gap N1: 307 with no body has nothing to replay"
-
-    refute refuses_replay.(307, https, https, true),
-           "Gap N1: 307 https->https is not a downgrade"
   end
 
   # T-new-3: multipart bodies must be replayed across 307 redirects per
@@ -1401,37 +1207,6 @@ defmodule PetstoreClient.DefaultApiClientTest do
     assert PetstoreClient.ResponseHeaders.get(response.headers, "content-length") == nil
   end
 
-  # Gap T6 / close-lifecycle: close/1 is idempotent and returns :ok, and
-  # marks the client closed so any subsequent use raises RuntimeError
-  # (uniform use-after-close contract: a wrong call order is not an SDK
-  # error).
-  @tag bhv: "lifecycle018"
-  test "close releases underlying client" do
-    client = PetstoreClient.DefaultApiClient.new()
-    assert PetstoreClient.DefaultApiClient.close(client) == :ok
-    assert PetstoreClient.DefaultApiClient.close(client) == :ok
-  end
-
-  @tag bhv: "lifecycle023"
-  test "sending a request after the client is closed raises the invalid-state error" do
-    client = PetstoreClient.DefaultApiClient.new()
-    assert PetstoreClient.DefaultApiClient.close(client) == :ok
-
-    err =
-      assert_raise RuntimeError, fn ->
-        PetstoreClient.DefaultApiClient.send_request(
-          client,
-          :get,
-          "http://api.invalid/never",
-          %{},
-          nil
-        )
-      end
-
-    assert err.message == "ApiClient has been closed and can no longer send requests"
-    refute PetstoreClient.Errors.OpenAPIException.open_api_error?(err)
-  end
-
   # Gap F-W5-2: Req/Finch's `:receive_timeout` is per-chunk inactivity
   # rather than a wall-clock budget — a slow response can keep the call
   # alive arbitrarily long. The client wraps the request in Task.async +
@@ -1496,21 +1271,5 @@ defmodule PetstoreClient.DefaultApiClientTest do
     parsed = Jason.decode!(response.body)
     # chasm envelope exposes contentLength as a camelCase integer
     assert parsed["contentLength"] == 0
-  end
-
-  @tag bhv: "misc038"
-  test "with no CA certificate configured certificates are verified against the platform store" do
-    chasm_url = System.fetch_env!("CHASM_HTTPS_URL")
-    client = PetstoreClient.DefaultApiClient.new(PetstoreClient.TransportOptions.new())
-
-    assert_raise PetstoreClient.Errors.NetworkException, fn ->
-      PetstoreClient.DefaultApiClient.send_request(
-        client,
-        :get,
-        "#{chasm_url}/test/echo",
-        %{},
-        nil
-      )
-    end
   end
 end

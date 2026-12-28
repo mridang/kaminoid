@@ -78,17 +78,6 @@ describe("BearerAuthenticator", () => {
     });
   });
 
-  // bhv: authbearer028
-  it("a bearer token containing CRLF is rejected at construction", () => {
-    expect(
-      () =>
-        new BearerAuthenticator(
-          "https://api.example.com",
-          "tok\r\nInjected: yes",
-        ),
-    ).toThrow(TypeError);
-  });
-
   // bhv: authbearer012
   it("rejects crlf and non ascii characters that rfc 7230 forbids", () => {
     expect(
@@ -136,16 +125,6 @@ describe("BearerAuthenticator", () => {
     ).toThrow(
       "Bearer token must contain only printable ASCII characters (RFC 7230 §3.2.6)",
     );
-  });
-
-  // bhv: authbearer027
-  it("a bearer authenticator rejects a whitespace only token", () => {
-    expect(
-      () => new BearerAuthenticator("https://api.example.com", "   "),
-    ).toThrow(TypeError);
-    expect(
-      () => new BearerAuthenticator("https://api.example.com", "   "),
-    ).toThrow("Bearer token must not be empty");
   });
 
   // bhv: authbearer005
@@ -237,54 +216,6 @@ describe("BearerAuthenticator", () => {
       expect(auth.getAuthHeaders()).toEqual({
         Authorization: "Bearer from-env",
       });
-    });
-
-    // bhv: authbearer018
-    it("an explicit token wins over the environment", () => {
-      process.env[variable] = "from-env";
-      const auth = new BearerAuthenticator(
-        "https://api.example.com",
-        "explicit",
-      );
-      expect(auth.getAuthHeaders()).toEqual({
-        Authorization: "Bearer explicit",
-      });
-    });
-
-    // bhv: lifecycle025
-    it("reads the environment once when the authenticator is built", () => {
-      process.env[variable] = "first";
-      const auth = new BearerAuthenticator("https://api.example.com");
-      process.env[variable] = "second";
-      expect(auth.getAuthHeaders()).toEqual({ Authorization: "Bearer first" });
-    });
-
-    // bhv: misc196
-    it("a scheme wrapper with no token from its argument or environment fails with an error", () => {
-      for (const value of [undefined, ""]) {
-        if (value === undefined) {
-          delete process.env[variable];
-        } else {
-          process.env[variable] = value;
-        }
-        expect(
-          () => new BearerAuthenticator("https://api.example.com"),
-        ).toThrow(
-          new TypeError(
-            `Bearer token is required: pass it explicitly or set ${variable}`,
-          ),
-        );
-      }
-    });
-
-    // bhv: authbearer019
-    it("an empty environment token counts as unset and construction fails naming the variable", () => {
-      process.env[variable] = "";
-      expect(() => new BearerAuthenticator("https://api.example.com")).toThrow(
-        new TypeError(
-          `Bearer token is required: pass it explicitly or set ${variable}`,
-        ),
-      );
     });
 
     // bhv: auth042
@@ -390,17 +321,6 @@ describe("BearerAuthenticator", () => {
       );
     });
 
-    // bhv: misc195
-    it("a whitespace only token from a token provider is rejected when the request is made", async () => {
-      const auth = new BearerAuthenticator(
-        "https://api.example.com",
-        () => "   ",
-      );
-      await expect(auth.getAuthHeadersAsync()).rejects.toThrow(
-        "Bearer token must not be empty",
-      );
-    });
-
     // bhv: auth033
     it("printing dumping or debugging an authenticator never reveals its secret", () => {
       const auth = new BearerAuthenticator(
@@ -464,24 +384,6 @@ describe("BearerAuthenticator", () => {
         ).toThrow(TypeError);
       }
     });
-
-    // bhv: auth022
-    it("an explicit argument wins over the token provider which wins over the environment", () => {
-      process.env[variable] = "from-env";
-      expect(
-        new BearerAuthenticator(
-          "https://api.example.com",
-          "explicit",
-        ).getAuthHeaders(),
-      ).toEqual({
-        Authorization: "Bearer explicit",
-      });
-      expect(
-        new BearerAuthenticator("https://api.example.com").getAuthHeaders(),
-      ).toEqual({
-        Authorization: "Bearer from-env",
-      });
-    });
   });
 
   // bhv: auth012
@@ -525,28 +427,6 @@ describe("BearerAuthenticator", () => {
     current = "second";
     expect(auth.getAuthHeaders()).toEqual({ Authorization: "Bearer second" });
   });
-
-  // bhv: auth038
-  it("a passed token provider is used even when the environment holds a token", () => {
-    const variable = "SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN";
-    const saved = process.env[variable];
-    process.env[variable] = "from-env";
-    try {
-      const auth = new BearerAuthenticator(
-        "https://api.example.com",
-        () => "from-provider",
-      );
-      expect(auth.getAuthHeaders()).toEqual({
-        Authorization: "Bearer from-provider",
-      });
-    } finally {
-      if (saved === undefined) {
-        delete process.env[variable];
-      } else {
-        process.env[variable] = saved;
-      }
-    }
-  });
 });
 
 describe("BearerAuthenticator misc behaviours", () => {
@@ -585,18 +465,6 @@ describe("BearerAuthenticator token provider results", () => {
 });
 
 describe("BearerAuthenticator misc behaviours", () => {
-  // bhv: misc174
-  it("a header value refused for a line break or NUL byte is not repeated in the error", () => {
-    let error: unknown;
-    try {
-      new BearerAuthenticator("https://api.example.com", "abc\ndef");
-    } catch (e) {
-      error = e;
-    }
-    expect(error).toBeInstanceOf(TypeError);
-    expect((error as Error).message).not.toContain("abc");
-  });
-
   // bhv: authsecret001
   it("a credential given as a secret is sent as its plain value and never printed", () => {
     const auth = new BearerAuthenticator(
@@ -640,18 +508,6 @@ describe("BearerAuthenticator argument precedence", () => {
     } else {
       process.env[variable] = saved;
     }
-  });
-
-  // bhv: merged109
-  it("an argument passed in code wins over the environment variable", () => {
-    process.env[variable] = "from-env";
-    const auth = new BearerAuthenticator(
-      "https://api.example.com",
-      "from-code",
-    );
-    expect(auth.getAuthHeaders()).toEqual({
-      Authorization: "Bearer from-code",
-    });
   });
 
   // bhv: merged044

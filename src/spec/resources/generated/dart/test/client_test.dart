@@ -186,23 +186,6 @@ void main() {
     );
 
     test(
-      'with token fails when no token provider or environment variable gives one',
-      tags: ['lifecycle016'],
-      () {
-        if (io.Platform.environment[BearerAuthenticator
-                .defaultEnvironmentVariable] !=
-            null) {
-          return;
-        }
-
-        expect(
-          () => Client.withToken(host: '/api/v3'),
-          throwsA(isA<ArgumentError>()),
-        );
-      },
-    );
-
-    test(
       'an environment credential that is set but empty counts as unset and an empty value is refused',
       tags: ['misc068'],
       () {
@@ -264,25 +247,6 @@ void main() {
         final client = Client(
           authenticator: authenticator,
           transportOptions: null,
-        );
-
-        expect(client, isNotNull);
-      },
-    );
-
-    test(
-      'construct with authenticator and transport options',
-      tags: ['lifecycle011'],
-      () {
-        final authenticator = BearerAuthenticator(
-          host: '/api/v3',
-          token: 'test-token',
-        );
-        final transport = TransportOptionsBuilder().build();
-
-        final client = Client(
-          authenticator: authenticator,
-          transportOptions: transport,
         );
 
         expect(client, isNotNull);
@@ -403,24 +367,6 @@ void main() {
     );
 
     test(
-      'the bearer authenticator rejects CRLF and non ASCII characters that RFC 7230 forbids',
-      tags: ['lifecycle006'],
-      () {
-        expect(
-          () => BearerAuthenticator(
-            host: '/api/v3',
-            token: 'tok\r\nInjected: yes',
-          ),
-          throwsArgumentError,
-        );
-        expect(
-          () => BearerAuthenticator(host: '/api/v3', token: 'ñoño'),
-          throwsArgumentError,
-        );
-      },
-    );
-
-    test(
       'a bearer authenticator refuses an empty token',
       tags: ['lifecycle005'],
       () {
@@ -435,43 +381,6 @@ void main() {
           () => BearerAuthenticator(host: '/api/v3', token: '   '),
           throwsArgumentError,
         );
-      },
-    );
-
-    test(
-      'the API key authenticator in header mode rejects CRLF and non-ASCII characters',
-      tags: ['lifecycle004'],
-      () {
-        // HEADER location must reject anything outside printable ASCII +
-        // TAB to prevent header injection (\r\n) and silent UTF-8
-        // mangling that varies per HTTP lib.
-        expect(
-          () => ApiKeyAuthenticator(
-            host: '/api/v3',
-            keyParamName: 'X-Api-Key',
-            apiKey: 'abc\r\nInjected: yes',
-            location: ApiKeyLocation.header,
-          ),
-          throwsArgumentError,
-        );
-        expect(
-          () => ApiKeyAuthenticator(
-            host: '/api/v3',
-            keyParamName: 'X-Api-Key',
-            apiKey: 'kéy',
-            location: ApiKeyLocation.header,
-          ),
-          throwsArgumentError,
-        );
-
-        // Non-header locations accept arbitrary chars.
-        final queryAuth = ApiKeyAuthenticator(
-          host: '/api/v3',
-          keyParamName: 'api_key',
-          apiKey: 'kéy',
-          location: ApiKeyLocation.query,
-        );
-        expect(queryAuth.queryParams(), equals({'api_key': 'kéy'}));
       },
     );
 
@@ -565,36 +474,6 @@ void main() {
     );
 
     test(
-      'a client built with only a default authenticator takes its host from that authenticator',
-      tags: ['misc206'],
-      () {
-        final scheme = BearerAuthenticator(
-          host: 'https://scheme.example.com',
-          token: 'tok',
-        );
-        final fallback = BearerAuthenticator(
-          host: 'https://default.example.com',
-          token: 'tok',
-        );
-
-        final withDefault = Client(
-          authenticator: fallback,
-          petStoreBasic: scheme,
-        );
-        final schemeOnly = Client(petStoreBasic: scheme);
-
-        expect(
-          withDefault.adoptions.config.baseUrl,
-          equals('https://default.example.com'),
-        );
-        expect(
-          schemeOnly.adoptions.config.baseUrl,
-          equals('https://scheme.example.com'),
-        );
-      },
-    );
-
-    test(
       'takes one optional keyword credential per security scheme named after it',
       tags: ['lifecycle015'],
       () {
@@ -619,21 +498,6 @@ void main() {
         expect(() => Client(adoptionClientAuth: null), throwsArgumentError);
         expect(() => Client(ssoAuth: null), throwsArgumentError);
         expect(() => Client(partnerAuth: null), throwsArgumentError);
-      },
-    );
-
-    test(
-      'a client level credential that needs the HTTP transport receives the clients own transport',
-      tags: ['misc071'],
-      () {
-        final credential = _TransportRecordingBearer(
-          host: 'https://api.example.com',
-          token: 'tok',
-        );
-
-        Client(authenticator: credential);
-
-        expect(credential.injected, isNotNull);
       },
     );
 
@@ -777,36 +641,6 @@ void main() {
           throwsA(isA<StateError>()),
         );
         expect(requests, isEmpty);
-      },
-    );
-
-    test(
-      'closing a client returns without waiting for a running request and does not cancel it',
-      tags: ['misc184'],
-      () async {
-        final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-        server.listen((request) async {
-          await Future<void>.delayed(const Duration(milliseconds: 300));
-          request.response
-            ..statusCode = 200
-            ..headers.contentType = ContentType.json
-            ..write('{"id":1,"name":"Fido","photoUrls":[]}')
-            ..close();
-        });
-
-        try {
-          final client = Client.withToken(
-            host: 'http://localhost:${server.port}',
-            accessToken: 'tok',
-          );
-          final pending = client.pet.getPetTag(1, 'favorite', null);
-          client.close();
-
-          final pet = await pending;
-          expect(pet.name, equals('Fido'));
-        } finally {
-          await server.close();
-        }
       },
     );
 

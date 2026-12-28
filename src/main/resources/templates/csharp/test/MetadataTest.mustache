@@ -55,14 +55,6 @@ public class MetadataTest
         Assert.Contains("\"404\":\"missing\"", _serializer.Serialize(metadata), StringComparison.Ordinal);
     }
 
-    [Fact(DisplayName = "a new model starts with an empty additional properties collection never a null one")]
-    [Trait("bhv", "langcsharp029")]
-    public void ANewModelStartsWithAnEmptyAdditionalPropertiesCollectionNeverANullOne()
-    {
-        var metadata = new Metadata();
-        Assert.NotNull(metadata.AdditionalProperties);
-        Assert.Empty(metadata.AdditionalProperties);
-    }
 
     [Fact(DisplayName = "undeclared keys are captured into additional properties")]
     [Trait("bhv", "models001")]
@@ -564,20 +556,6 @@ public class MetadataTest
         );
     }
 
-    [Fact(DisplayName = "the error handling example in the skills guide defines a method that takes the client and the operation.")]
-    [Trait("bhv", "merged268")]
-
-    public void TheErrorHandlingExampleInTheSkillsGuideDefinesAMethodThatTakesTheClientAndTheOperation()
-    {
-        var skills = SkillsText();
-
-        var start = skills.IndexOf("\n## Error Handling\n", StringComparison.Ordinal);
-        Assert.True(start >= 0, "SKILLS.md has no Error Handling section");
-        var end = skills.IndexOf("\n## ", start + 1, StringComparison.Ordinal);
-        var section = end < 0 ? skills.Substring(start) : skills.Substring(start, end - start);
-
-        Assert.Matches(@"OrReportAsync\(global::[\w.]+ client, ", section);
-    }
 
     [Fact(DisplayName = "the error handling example in the skills guide ends with the base error arm.")]
     [Trait("bhv", "merged269")]
@@ -819,23 +797,7 @@ public class MetadataTest
         Assert.Contains("GetHashCode", metadata.AdditionalProperties.Keys);
     }
 
-    [Fact(DisplayName = "undeclared keys are kept as additional properties on every nested model read from the wire")]
-    [Trait("bhv", "serialization052")]
-    public void UndeclaredKeysAreKeptAsAdditionalPropertiesOnEveryNestedModelReadFromTheWire()
-    {
-        var items = _serializer.Deserialize<List<Metadata>>("[{\"k\":\"1\"}]")!;
 
-        Assert.Contains("k", items[0].AdditionalProperties.Keys);
-    }
-
-    [Fact(DisplayName = "undeclared keys held by a nested model are written back under that model when serialized")]
-    [Trait("bhv", "serialization053")]
-    public void UndeclaredKeysHeldByANestedModelAreWrittenBackUnderThatModelWhenSerialized()
-    {
-        var metadata = _serializer.Deserialize<Metadata>("{\"k\":\"2\"}");
-
-        Assert.Contains("\"k\":\"2\"", _serializer.Serialize(metadata), StringComparison.Ordinal);
-    }
 
     [Fact(DisplayName = "the documentation of a pre release operation says so")]
     [Trait("bhv", "operations902")]

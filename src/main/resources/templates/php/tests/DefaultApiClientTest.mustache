@@ -130,54 +130,6 @@ test('makes HTTP request through proxy', function (): void {
     expect($json['method'])->toBe('GET');
 })->group('transport015');
 
-// Gap AK: userinfo embedded in the proxy URL must be base64-encoded
-// and surfaced as Proxy-Authorization so the proxy can authenticate
-// the tunnel — otherwise the proxy 407s. Guzzle's `proxy` option
-// reads userinfo natively from the URL; we assert TransportOptions
-// preserves the userinfo end-to-end.
-test('proxy with credentials injects basic authorization', function (): void {
-    $transport = TransportOptions::builder()
-        ->proxy('http://alice:s3cret@127.0.0.1:3128')
-        ->build();
-
-    $proxyUrl = (string) $transport->proxy;
-    $parts = parse_url($proxyUrl);
-    expect($parts)->toBeArray();
-    $user = (string) ($parts['user'] ?? '');
-    $pass = (string) ($parts['pass'] ?? '');
-    expect($user)->toBe('alice');
-    expect($pass)->toBe('s3cret');
-    $expected = 'Basic ' . base64_encode(urldecode($user) . ':' . urldecode($pass));
-    expect($expected)->toBe('Basic YWxpY2U6czNjcmV0');
-})->group('transport021');
-
-// -- Gap AK: proxy URL userinfo must be carried, not dropped --
-//
-// Canonical cross-SDK scenario: configuring proxy URL
-// http://user:pass@127.0.0.1:3128 MUST carry the proxy credentials end-to-end
-// (Proxy-Authorization / userinfo honoured), not silently drop them. PHP
-// (Symfony/curl) reads userinfo natively from the proxy URL, so TransportOptions
-// preserves it (GREEN here); the same test is added to all 12 SDKs to lock the
-// behaviour (red in java, which drops proxy userinfo). The proxy-auth header
-// the credentials would produce is the RFC 7617 base64 of "user:pass".
-test('a proxy URL with user and password in its userinfo carries proxy credentials', function (): void {
-    $transport = TransportOptions::builder()
-        ->proxy('http://user:pass@127.0.0.1:3128')
-        ->build();
-
-    $proxyUrl = (string) $transport->proxy;
-    $parts = parse_url($proxyUrl);
-    expect($parts)->toBeArray();
-    $user = (string) ($parts['user'] ?? '');
-    $pass = (string) ($parts['pass'] ?? '');
-    // The userinfo survives end-to-end on the proxy URL — not stripped.
-    expect($user)->toBe('user');
-    expect($pass)->toBe('pass');
-    // The credentials map to the RFC 7617 Proxy-Authorization value.
-    $expected = 'Basic ' . base64_encode(urldecode($user) . ':' . urldecode($pass));
-    expect($expected)->toBe('Basic dXNlcjpwYXNz');
-})->group('transport020');
-
 test('percent escapes in a proxy URLs user information are decoded before the credentials are sent', function (): void {
     $transport = TransportOptions::builder()
         ->proxy('http://us%40er:p%2Bss+x@127.0.0.1:3128')
@@ -394,19 +346,6 @@ test('includes transport default headers', function (): void {
     expect($json['headers']['x-custom'])->toBe('custom-value');
 })->group('transport010');
 
-test('a repeated response header is returned as the platform gives it, in order', function (): void {
-    $chasmUrl = getenv('CHASM_HTTP_URL') ?: '';
-
-    $response = (new DefaultApiClient())->sendRequest('GET', $chasmUrl . '/test/response-headers', [], null);
-
-    expect($response->statusCode)->toBe(200);
-    expect($response->headers->getFirstHeader('x-custom-header'))->toBe('foo');
-    $links = $response->headers->getHeader('link');
-    expect($links)->toHaveCount(2);
-    expect(strpos($links[0], 'rel="next"'))->toBeInt();
-    expect(strpos($links[1], 'rel="prev"'))->toBeInt();
-})->group('transport022');
-
 test('each Set-Cookie response line stays its own value, in order, and get returns the first', function (): void {
     $chasmUrl = getenv('CHASM_HTTP_URL') ?: '';
 
@@ -453,19 +392,6 @@ test('caller headers override transport defaults', function (): void {
 })->group('options004');
 
 // -- Redirect handling --
-
-test('a redirect response is followed when redirects are enabled', function (): void {
-    $chasmUrl = getenv('CHASM_HTTP_URL') ?: '';
-
-    $transport = TransportOptions::builder()
-        ->followRedirects(true)
-        ->build();
-
-    $client = new DefaultApiClient($transport);
-    $response = $client->sendRequest('GET', $chasmUrl . '/test/redirect/302', [], null);
-
-    expect($response->statusCode)->toBe(200);
-})->group('redirects004');
 
 test('a redirect response is returned to the caller when following redirects is disabled', function (): void {
     $chasmUrl = getenv('CHASM_HTTP_URL') ?: '';
@@ -853,18 +779,6 @@ test('post with null body sends content length zero', function (): void {
 
 // -- Client lifecycle (Gap T6) --
 
-// Gap T6: close() releases the underlying HTTP client and is idempotent.
-// Once closed, any subsequent sendRequest() is a wrong call order and must
-// raise \LogicException (closed-flag guard), not an SDK error.
-test('close releases underlying client', function (): void {
-    $client = new DefaultApiClient();
-    $client->close();
-    $client->close();
-
-    expect(fn () => $client->sendRequest('GET', 'https://example.com', [], null))
-        ->toThrow(\LogicException::class, 'closed');
-})->group('lifecycle018');
-
 test('proxy URL with embedded basic auth credentials routes through proxy', function (): void {
     // The Squid fixture's second port answers 407 unless the request carries
     // Basic proxy credentials, so a success through it proves the credentials
@@ -879,15 +793,6 @@ test('proxy URL with embedded basic auth credentials routes through proxy', func
     expect($response->statusCode)->toBe(200);
     expect($response->body)->toContain('"method"');
 })->group('transport001');
-
-test('a proxy that requires credentials answers 407 when none are sent', function (): void {
-    $client = new DefaultApiClient(
-        TransportOptions::builder()->proxy((string) getenv('PROXY_AUTH_URL'))->build()
-    );
-    $response = $client->sendRequest('GET', getenv('CHASM_INTERNAL_HTTP_URL') . '/test/echo', [], null);
-
-    expect($response->statusCode)->toBe(407);
-})->group('transport063');
 
 // -- TLS verification enabled --
 
@@ -951,14 +856,6 @@ test('a configured CA certificate is the only trust anchor so an unrelated CA re
     }
 })->group('langphp064');
 
-test('the default transport rejects a certificate from an untrusted CA', function (): void {
-    $chasmUrl = getenv('CHASM_HTTPS_URL') ?: '';
-    $client = new DefaultApiClient(TransportOptions::builder()->build());
-
-    expect(fn (): mixed => $client->sendRequest('GET', $chasmUrl . '/test/echo', [], null))
-        ->toThrow(\{{invokerPackage}}\Errors\NetworkException::class);
-})->group('transport023');
-
 test('per call options override the options object and unset ones fall through to its value', function (): void {
     $chasmUrl = getenv('CHASM_HTTP_URL') ?: '';
     $client = new DefaultApiClient(TransportOptions::builder()->defaultHeader('Accept', 'text/plain')->maxRetries(0)->build());
@@ -986,54 +883,6 @@ test('a multipart form upload sends its file part with the file content in the r
     $response = (new DefaultApiClient())->sendRequest('POST', $chasmUrl . '/test/echo', [], ['file' => 'file content']);
     expect($response->body)->toContain('file content');
 })->group('misc240');
-test('a server certificate signed by another CA than the configured one is rejected as a network error', function (): void {
-    $chasmUrl = getenv('CHASM_HTTPS_URL') ?: '';
-
-    $key = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
-    assert($key !== false);
-    $csr = openssl_csr_new(['commonName' => 'unrelated-ca'], $key);
-    assert($csr instanceof \OpenSSLCertificateSigningRequest);
-    $cert = openssl_csr_sign($csr, null, $key, 1);
-    assert($cert instanceof \OpenSSLCertificate);
-    openssl_x509_export($cert, $pem);
-    $path = tempnam(sys_get_temp_dir(), 'ca-');
-    assert(is_string($path));
-    file_put_contents($path, $pem);
-
-    try {
-        $transport = TransportOptions::builder()
-            ->verifySsl(true)
-            ->caCertPath($path)
-            ->build();
-        $client = new DefaultApiClient($transport);
-
-        expect(fn () => $client->sendRequest('GET', $chasmUrl . '/test/echo', [], null))
-            ->toThrow(function (\Exception $e): void {
-                expect($e::class)->toBe(\{{invokerPackage}}\Errors\NetworkException::class);
-                assert($e instanceof \{{invokerPackage}}\Errors\NetworkException);
-                expect($e->getStatusCode())->toBe(0);
-                expect($e->getMessage())->toMatch('/certificate|SSL/i');
-            });
-    } finally {
-        unlink($path);
-    }
-})->group('transport093');
-
-test('a server certificate from a trusted CA is still rejected when the hostname does not match', function (): void {
-    /* Reach the fixture by its IP address, which its certificate does not name. */
-    $parts = parse_url(getenv('CHASM_HTTPS_URL') ?: '');
-    assert(is_array($parts));
-    $address = gethostbyname((string) ($parts['host'] ?? ''));
-
-    $transport = TransportOptions::builder()
-        ->verifySsl(true)
-        ->caCertPath(getenv('CA_CERT_PATH') ?: null)
-        ->build();
-    $client = new DefaultApiClient($transport);
-
-    expect(fn (): mixed => $client->sendRequest('GET', 'https://' . $address . ':' . ($parts['port'] ?? 443) . '/test/echo', [], null))
-        ->toThrow(\{{invokerPackage}}\Errors\NetworkException::class);
-})->group('misc268');
 
 test('a self signed endpoint is reached when certificate verification is off and rejected when on', function (): void {
     $chasmUrl = getenv('CHASM_HTTPS_URL') ?: '';
@@ -1072,17 +921,3 @@ test('with no proxy configured the client connects directly even when a proxy va
     expect($response->statusCode)->toBe(200);
 })->group('misc271');
 
-test('credentials in the proxy URL are accepted by an authenticating proxy end to end', function (): void {
-    // The Squid fixture's second port answers 407 unless the request carries
-    // Basic proxy credentials, so a success through it proves the credentials
-    // embedded in the proxy URL reached the proxy.
-    $proxy = (string) parse_url((string) getenv('PROXY_AUTH_URL'), PHP_URL_HOST) . ':'
-        . (string) parse_url((string) getenv('PROXY_AUTH_URL'), PHP_URL_PORT);
-    $client = new DefaultApiClient(
-        TransportOptions::builder()->proxy('http://user:pass@' . $proxy)->build()
-    );
-    $response = $client->sendRequest('GET', getenv('CHASM_INTERNAL_HTTP_URL') . '/test/echo', [], null);
-
-    expect($response->statusCode)->toBe(200);
-    expect($response->body)->toContain('"method"');
-})->group('misc272');

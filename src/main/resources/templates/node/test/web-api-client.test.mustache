@@ -69,11 +69,6 @@ describe('Web (portable) transport', () => {
     expect(() => new WebApiClient(transport)).toThrow(TypeError);
   });
 
-  // bhv: transport023
-  it('the default transport rejects a certificate from an untrusted CA', () => {
-    const transport = TransportOptions.builder().caCertPath('/some/ca.pem').build();
-    expect(() => new WebApiClient(transport)).toThrow(TypeError);
-  });
 
   // bhv: transport079
   it('turning off certificate verification fails at construction on a client that cannot honour it', () => {

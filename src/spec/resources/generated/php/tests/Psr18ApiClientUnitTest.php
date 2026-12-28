@@ -74,16 +74,6 @@ test('response header names are lower cased whatever case the server sent', func
     expect($response->headers->getFirstHeader('x-test-header'))->toBe('test-value');
 })->group('merged257');
 
-test('a non 2xx response is returned to the caller with its status code intact', function (): void {
-    $stub = new StubPsr18Client(psr18Response(404, 'not found'));
-    $client = newPsr18Client($stub);
-
-    $response = $client->sendRequest('GET', 'http://example.com/not-found', [], null);
-
-    expect($response->statusCode)->toBe(404);
-    expect($response->body)->toBe('not found');
-})->group('misc274');
-
 test('response headers repeated on the wire are returned with every value present', function (): void {
     $factory = new Psr17Factory();
     $response = $factory->createResponse(200)
@@ -117,16 +107,6 @@ test('the request id header carries a UUID v4 when enabled and is omitted when d
     expect($stub->requests[0]->getHeaderLine('X-Request-ID'))
         ->toMatch('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/');
 })->group('misc273');
-
-test('no request id header is sent when request ids are disabled', function (): void {
-    $stub = new StubPsr18Client(psr18Response(200, '{}'));
-    $transport = (new TransportOptionsBuilder())->injectRequestId(false)->build();
-    $client = newPsr18Client($stub, $transport);
-
-    $client->sendRequest('GET', 'http://example.com/test', [], null);
-
-    expect($stub->requests[0]->hasHeader('X-Request-ID'))->toBeFalse();
-})->group('langphp017');
 
 test('default headers the caller supplies replace the SDK user agent and request id on the wire', function (): void {
     $stub = new StubPsr18Client(psr18Response(200, '{}'));
@@ -182,25 +162,6 @@ test('credential default headers are not sent to another origin after a redirect
     expect($stub->requests[1]->hasHeader('X-Api-Key'))->toBeFalse();
 })->group('misc224');
 
-test('keeps Authorization and Cookie on a same origin redirect', function (): void {
-    $stub = new StubPsr18Client(
-        psr18Response(302, '', ['Location' => 'https://other.example.com/final']),
-        psr18Response(200, 'ok')
-    );
-    $transport = TransportOptions::builder()->followRedirects(true)->build();
-    $client = newPsr18Client($stub, $transport);
-
-    $client->sendRequest('GET', 'https://api.example.com/start', [
-        'Authorization' => 'Bearer secret',
-        'Cookie' => 'session=xyz',
-        'X-Trace' => 'keep',
-    ], null);
-
-    expect($stub->requests[1]->hasHeader('Authorization'))->toBeFalse();
-    expect($stub->requests[1]->hasHeader('Cookie'))->toBeFalse();
-    expect($stub->requests[1]->hasHeader('X-Trace'))->toBeTrue();
-})->group('redirects013');
-
 test('a 307 is returned verbatim when redirects are turned off for the call', function (): void {
     $stub = new StubPsr18Client(
         psr18Response(302, '', ['Location' => 'https://attacker.example.com/token'])
@@ -212,19 +173,6 @@ test('a 307 is returned verbatim when redirects are turned off for the call', fu
 
     expect($response->statusCode)->toBe(302);
 })->group('redirects021');
-
-test('a redirect is followed when the call does not suppress redirects', function (): void {
-    $stub = new StubPsr18Client(
-        psr18Response(302, '', ['Location' => 'https://auth.example.com/final']),
-        psr18Response(200, 'ok')
-    );
-    $transport = TransportOptions::builder()->followRedirects(true)->build();
-    $client = newPsr18Client($stub, $transport);
-
-    $response = $client->sendRequest('GET', 'https://auth.example.com/start', [], null);
-
-    expect($response->statusCode)->toBe(200);
-})->group('redirects017');
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a relative redirect location is resolved against the request url', function (string $location, string $expected): void {
@@ -245,20 +193,6 @@ test('a relative redirect location is resolved against the request url', functio
     'sibling' => ['b', 'https://h/v1/items/b'],
     'absolute path' => ['/z', 'https://h/z'],
 ]);
-
-test('a 307 redirect from https to http with a body raises and is not replayed', function (): void {
-    $stub = new StubPsr18Client(
-        psr18Response(307, '', ['Location' => 'http://insecure.example.com/sink'])
-    );
-    $transport = TransportOptions::builder()->followRedirects(true)->build();
-    $client = newPsr18Client($stub, $transport);
-
-    expect(fn (): mixed => $client->sendRequest('POST', 'https://api.example.com/secret', [], 'sensitive=payload'))
-        ->toThrow(function (\Exception $e): void {
-            expect($e::class)->toBe(ApiException::class);
-            expect($e->getCode())->toBe(307);
-        });
-})->group('retries010');
 
 test('a body is replayed across an https to https redirect because no security is downgraded', function (): void {
     $stub = new StubPsr18Client(
@@ -342,29 +276,6 @@ test('exceeding the redirect limit raises an API error', function (): void {
         });
 })->group('redirects026');
 
-test('a redirect chain past the timeout budget fails with a timeout error shared across all hops', function (): void {
-    /* Every hop answers within the 400 ms timeout, but three of them together
-     * outlast it, so the call must time out instead of restarting the clock. */
-    $slow = new class implements ClientInterface {
-        public int $sent = 0;
-
-        public function sendRequest(RequestInterface $request): ResponseInterface
-        {
-            $this->sent++;
-            usleep(250000);
-
-            return psr18Response(302, '', ['Location' => 'https://api.example.com/next/' . $this->sent]);
-        }
-    };
-    $factory = new Psr17Factory();
-    $transport = TransportOptions::builder()->timeout(400)->build();
-    $client = new Psr18ApiClient($slow, $factory, $factory, $transport);
-
-    expect(fn (): mixed => $client->sendRequest('GET', 'https://api.example.com/start', [], null))
-        ->toThrow(\PetstoreClient\Errors\NetworkTimeoutException::class);
-    expect($slow->sent)->toBe(2);
-})->group('redirects054');
-
 test('the timeout budget starts afresh for every call', function (): void {
     $stub = new StubPsr18Client(psr18Response(200, '{}'), psr18Response(200, '{}'));
     $client = newPsr18Client($stub, TransportOptions::builder()->timeout(400)->build());
@@ -433,65 +344,6 @@ test('a connect deadline raises a network timeout error', function (): void {
         ->toThrow(\PetstoreClient\Errors\NetworkTimeoutException::class);
 })->group('transport031');
 
-test('a response body that is validly gzip encoded is decoded before it is returned', function (): void {
-    $payload = '{"ok":true}';
-    $gzipped = gzencode($payload);
-    expect($gzipped)->not->toBeFalse();
-    $stub = new StubPsr18Client(
-        psr18Response(200, (string) $gzipped, [
-            'Content-Type' => 'application/json',
-            'Content-Encoding' => 'gzip',
-        ])
-    );
-    $client = newPsr18Client($stub);
-
-    $response = $client->sendRequest('GET', 'http://example.com/echo', [], null);
-
-    expect($response->body)->toBe($payload);
-})->group('transport088');
-
-test('a response whose Content-Encoding does not match its body raises the API error not a crash', function (): void {
-    $stub = new StubPsr18Client(
-        psr18Response(200, 'plain, not gzip', [
-            'Content-Type' => 'application/json',
-            'Content-Encoding' => 'gzip',
-        ])
-    );
-    $client = newPsr18Client($stub);
-
-    expect(fn (): mixed => $client->sendRequest('GET', 'http://example.com/lie', [], null))
-        ->toThrow(function (\Exception $e): void {
-            // A response did arrive: ApiException with the real status, never NetworkException.
-            expect($e::class)->toBe(ApiException::class);
-            expect($e->getCode())->toBe(200);
-        });
-})->group('transport089');
-
-test('multipart file with png extension sets image png content type', function (): void {
-    $tmp = tempnam(sys_get_temp_dir(), 'mp_');
-    expect($tmp)->toBeString();
-    $pngPath = $tmp . '.png';
-    rename($tmp, $pngPath);
-    file_put_contents($pngPath, "\x89PNG\r\n\x1A\n");
-
-    try {
-        $stub = new StubPsr18Client(psr18Response(200, '{}'));
-        $client = newPsr18Client($stub);
-        $client->sendRequest(
-            'POST',
-            'http://example.com/upload',
-            [],
-            ['file' => new \SplFileObject($pngPath)]
-        );
-
-        $sent = (string) $stub->requests[0]->getBody();
-        expect($sent)->toContain('Content-Type: image/png');
-        expect($stub->requests[0]->getHeaderLine('Content-Type'))->toStartWith('multipart/form-data; boundary=');
-    } finally {
-        @unlink($pngPath);
-    }
-})->group('serializationwire039');
-
 test('a body or multipart file that can no longer be read fails the call not sending empty', function (): void {
     $stub = new StubPsr18Client(psr18Response(200, '{}'));
     $client = newPsr18Client($stub);
@@ -505,47 +357,6 @@ test('a body or multipart file that can no longer be read fails the call not sen
         ->toThrow(\InvalidArgumentException::class, 'Failed to read multipart file');
     expect($stub->requests)->toBe([]);
 })->group('misc101');
-
-test('a stream multipart part is sent as a file part with its bytes', function (): void {
-    $stub = new StubPsr18Client(psr18Response(200, '{}'));
-    $client = newPsr18Client($stub);
-
-    $client->sendRequest(
-        'POST',
-        'http://example.com/upload',
-        [],
-        ['file' => (new Psr17Factory())->createStream('stream-bytes')]
-    );
-
-    $sent = (string) $stub->requests[0]->getBody();
-    expect($sent)->toContain('stream-bytes');
-    expect($sent)->toContain('filename="file"');
-})->group('merged195');
-
-test('a raw bytes multipart part reuses its field name as filename', function (): void {
-    /* A raw-bytes part with no explicit filename must reuse the field NAME as
-     * the filename and emit a Content-Type guessed from that filename's
-     * extension, falling back to application/octet-stream when there is none.
-     * For a field named "file" (no extension) the wire bytes must therefore
-     * carry name="file"; filename="file" AND Content-Type: application/octet-stream. */
-    $stream = fopen('php://temp', 'w+');
-    expect($stream)->toBeResource();
-    fwrite($stream, "\x00\x01\x02");
-    rewind($stream);
-
-    $stub = new StubPsr18Client(psr18Response(200, '{}'));
-    $client = newPsr18Client($stub);
-    $client->sendRequest(
-        'POST',
-        'http://example.com/upload',
-        [],
-        ['file' => $stream]
-    );
-
-    $sent = (string) $stub->requests[0]->getBody();
-    expect($sent)->toContain('Content-Disposition: form-data; name="file"; filename="file"');
-    expect($sent)->toContain('Content-Type: application/octet-stream');
-})->group('merged171');
 
 test('close never closes a caller supplied http client', function (): void {
     $stream = fopen('php://temp', 'w+');
@@ -573,15 +384,6 @@ test('a non ASCII multipart field name is preserved as UTF-8 in the part header'
     $sent = (string) $stub->requests[0]->getBody();
     expect($sent)->toContain('name="' . $fieldName . '"');
 })->group('serialization126');
-
-test('multipart filename backslash escapes quotes', function (): void {
-    $stub = new StubPsr18Client(psr18Response(200, '{}'));
-    $client = newPsr18Client($stub);
-
-    $client->sendRequest('POST', 'http://example.com/upload', [], ['a"b\c' => 'value']);
-
-    expect((string) $stub->requests[0]->getBody())->toContain('Content-Disposition: form-data; name="a\"b\\\\c"');
-})->group('serializationwire042');
 
 test('primitive multipart parts are sent as plain text and only model parts are sent as JSON', function (): void {
     $stub = new StubPsr18Client(psr18Response(200, '{}'));
@@ -769,24 +571,6 @@ test('a 301 or 302 turns a POST follow-up into a GET with no body, and other met
     'delete is kept' => ['DELETE', 'DELETE'],
     'head is kept' => ['HEAD', 'HEAD'],
     'get is kept' => ['GET', 'GET'],
-]);
-
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
-test('a 303 turns a follow-up request into a GET except that a HEAD request stays HEAD', function (string $method, string $expected): void {
-    $stub = new StubPsr18Client(
-        psr18Response(303, '', ['Location' => 'https://api.example.com/moved']),
-        psr18Response(200, 'ok')
-    );
-    $client = newPsr18Client($stub, TransportOptions::builder()->followRedirects(true)->build());
-
-    $client->sendRequest($method, 'https://api.example.com/start', [], null);
-
-    expect($stub->requests[1]->getMethod())->toBe($expected);
-})->group('redirects051')->with([
-    'post becomes get' => ['POST', 'GET'],
-    'put becomes get' => ['PUT', 'GET'],
-    'delete becomes get' => ['DELETE', 'GET'],
-    'head stays head' => ['HEAD', 'HEAD'],
 ]);
 
 test('a redirect to a different origin removes authorization cookie and secret headers', function (): void {

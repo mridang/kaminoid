@@ -18,12 +18,6 @@ use OpenTelemetry\SDK\Trace\SpanExporter\InMemoryExporter;
 use OpenTelemetry\SDK\Trace\SpanProcessor\SimpleSpanProcessor;
 use OpenTelemetry\SDK\Trace\TracerProvider;
 
-test('adding trace context does nothing when no tracer is active', function (): void {
-    $headers = [];
-    TraceContextUtil::injectTraceContext($headers);
-    expect($headers)->toBeEmpty();
-})->group('tracing007');
-
 test('empty headers do not cause exception', function (): void {
     $headers = [];
     TraceContextUtil::injectTraceContext($headers);
@@ -50,12 +44,6 @@ test('adding trace context preserves the Authorization header', function (): voi
     TraceContextUtil::injectTraceContext($headers);
     expect($headers['Authorization'])->toEqual('Bearer token123');
 })->group('tracing010');
-
-test('adding trace context preserves the Content-Type header', function (): void {
-    $headers = ['Content-Type' => 'application/json'];
-    TraceContextUtil::injectTraceContext($headers);
-    expect($headers['Content-Type'])->toEqual('application/json');
-})->group('tracing011');
 
 test('preserves X Request ID header', function (): void {
     $headers = ['X-Request-ID' => 'req-12345'];

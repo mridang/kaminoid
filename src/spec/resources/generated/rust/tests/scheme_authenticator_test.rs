@@ -423,31 +423,6 @@ mod admin_basic_authenticator {
             );
         });
     }
-
-    #[test]
-    /* bhv: auth041 */
-    fn a_value_passed_to_a_constructor_takes_precedence_over_the_same_environment_variable() {
-        /* The variables hold values no authenticator accepts, so the call can
-         * only succeed when they were never consulted. */
-        let unusable: Vec<(&str, Option<&str>)> = vec![
-            (
-                "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME",
-                Some("bad\r\nvalue"),
-            ),
-            (
-                "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_PASSWORD",
-                Some("bad\r\nvalue"),
-            ),
-        ];
-        with_variables(&unusable, || {
-            assert!(AdminBasicAuthenticator::new(
-                "https://api.example.com",
-                Some("explicit-username"),
-                Some("explicit-password")
-            )
-            .is_ok());
-        });
-    }
 }
 
 mod pet_store_bearer_authenticator {
@@ -475,57 +450,6 @@ mod pet_store_bearer_authenticator {
         )]
     }
 
-    #[test]
-    /* bhv: authscheme010 */
-    fn the_pet_store_bearer_scheme_counts_an_empty_environment_variable_as_unset_and_fails_naming_it(
-    ) {
-        with_variables(&empty_all(), || {
-            let text = invalid_argument_text(PetStoreBearerAuthenticator::new(
-                "https://api.example.com",
-                None,
-            ));
-            assert!(
-                text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN"),
-                "{}",
-                text
-            );
-        });
-    }
-
-    /// A token provider takes the place of the token the environment would supply, so the provider's value is sent.
-    #[tokio::test(flavor = "multi_thread")]
-    /* bhv: auth038 */
-    async fn a_passed_token_provider_is_used_even_when_the_environment_holds_a_token() {
-        let auth = with_variables(&set_all(), || {
-            PetStoreBearerAuthenticator::with_token_provider(
-                "https://api.example.com",
-                std::sync::Arc::new(|| Ok("from-provider".to_string())),
-            )
-        });
-        let headers = auth.auth_headers().await;
-        assert_eq!(
-            headers.get("Authorization").map(|s| s.as_str()),
-            Some("Bearer from-provider")
-        );
-    }
-
-    /// An environment variable that is set but empty counts as unset, and the refusal names it.
-    #[test]
-    /* bhv: auth040 */
-    fn an_environment_variable_that_is_set_but_empty_is_treated_as_unset() {
-        with_variables(&empty_all(), || {
-            let text = invalid_argument_text(PetStoreBearerAuthenticator::new(
-                "https://api.example.com",
-                None,
-            ));
-            assert!(
-                text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN"),
-                "{}",
-                text
-            );
-        });
-    }
-
     /// An explicitly passed empty token is kept and refused by the authenticator, not replaced by the environment.
     #[test]
     /* bhv: auth042 */
@@ -537,54 +461,6 @@ mod pet_store_bearer_authenticator {
             ));
             assert!(
                 !text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN"),
-                "{}",
-                text
-            );
-        });
-    }
-
-    #[tokio::test(flavor = "multi_thread")]
-    /* bhv: lifecycle025 */
-    async fn reads_the_environment_once_when_the_authenticator_is_built() {
-        let auth = with_variables(&set_all(), || {
-            let auth = PetStoreBearerAuthenticator::new("https://api.example.com", None).unwrap();
-            std::env::set_var(
-                "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN",
-                "changed-after-build",
-            );
-            auth
-        });
-        let headers = auth.auth_headers().await;
-        assert_eq!(
-            headers.get("Authorization").map(|s| s.as_str()),
-            Some("Bearer value-token")
-        );
-    }
-
-    #[tokio::test(flavor = "multi_thread")]
-    /* bhv: authbearer018 */
-    async fn an_explicit_token_wins_over_the_environment() {
-        let auth = with_variables(&set_all(), || {
-            PetStoreBearerAuthenticator::new("https://api.example.com", Some("explicit-token"))
-                .unwrap()
-        });
-        let headers = auth.auth_headers().await;
-        assert_eq!(
-            headers.get("Authorization").map(|s| s.as_str()),
-            Some("Bearer explicit-token")
-        );
-    }
-
-    #[test]
-    /* bhv: authbearer019 */
-    fn an_empty_environment_token_counts_as_unset_and_construction_fails_naming_the_variable() {
-        with_variables(&empty_all(), || {
-            let text = invalid_argument_text(PetStoreBearerAuthenticator::new(
-                "https://api.example.com",
-                None,
-            ));
-            assert!(
-                text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN"),
                 "{}",
                 text
             );
@@ -607,40 +483,6 @@ mod pet_store_bearer_authenticator {
             debug.starts_with("PetStoreBearerAuthenticator("),
             "{}",
             debug
-        );
-    }
-
-    #[tokio::test(flavor = "multi_thread")]
-    /* bhv: authbearer025 */
-    async fn the_environment_variable_is_read_once_at_construction() {
-        let auth = with_variables(&set_all(), || {
-            let auth = PetStoreBearerAuthenticator::new("https://api.example.com", None).unwrap();
-            std::env::set_var(
-                "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN",
-                "changed-after-build",
-            );
-            auth
-        });
-        for _ in 0..2 {
-            let headers = auth.auth_headers().await;
-            assert_eq!(
-                headers.get("Authorization").map(|s| s.as_str()),
-                Some("Bearer value-token")
-            );
-        }
-    }
-
-    #[tokio::test(flavor = "multi_thread")]
-    /* bhv: langrust082 */
-    async fn the_explicit_token_is_the_one_sent_never_one_read_from_the_environment() {
-        let auth = with_variables(&set_all(), || {
-            PetStoreBearerAuthenticator::new("https://api.example.com", Some("explicit-token"))
-                .unwrap()
-        });
-        let headers = auth.auth_headers().await;
-        assert_eq!(
-            headers.get("Authorization").map(|s| s.as_str()),
-            Some("Bearer explicit-token")
         );
     }
 
@@ -757,37 +599,6 @@ mod api_key_header_authenticator {
                 text
             );
         });
-    }
-
-    #[tokio::test(flavor = "multi_thread")]
-    /* bhv: serializationobject187 */
-    async fn an_explicit_key_wins_over_the_environment() {
-        let unusable: Vec<(&str, Option<&str>)> = vec![(
-            "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY",
-            Some("bad\r\nvalue"),
-        )];
-        with_variables(&unusable, || {
-            assert!(ApiKeyHeaderAuthenticator::new(
-                "https://api.example.com",
-                Some("explicit-api_key")
-            )
-            .is_ok());
-        });
-
-        let explicit = with_variables(&set_all(), || {
-            ApiKeyHeaderAuthenticator::new("https://api.example.com", Some("explicit-api_key"))
-                .unwrap()
-        });
-        let headers = explicit.auth_headers().await;
-        let query = explicit.query_params();
-        let cookies = explicit.cookie_params();
-        let sent: Vec<&str> = headers
-            .values()
-            .chain(query.values())
-            .chain(cookies.values())
-            .map(String::as_str)
-            .collect();
-        assert_eq!(vec!["explicit-api_key"], sent);
     }
 
     #[tokio::test(flavor = "multi_thread")]

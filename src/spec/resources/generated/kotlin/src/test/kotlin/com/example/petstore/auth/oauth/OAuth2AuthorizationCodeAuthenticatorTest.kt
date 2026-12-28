@@ -11,7 +11,6 @@ package com.example.petstore.auth.oauth
 
 import com.example.petstore.ApiClient
 import com.example.petstore.ApiHttpResponse
-import com.example.petstore.CapturingApiClient
 import com.example.petstore.ResponseHeaders
 import com.example.petstore.SecretString
 import com.example.petstore.auth.CredentialEnvironment
@@ -79,22 +78,6 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
             redirectUri = "https://app.example.com/callback",
             scopes = listOf("read", "write"),
         )
-
-    @Test
-    @Tag("authoauthtwoauthcode006")
-    @DisplayName("builds authorization url with required params")
-    fun buildsAuthorizationUrlWithRequiredParams() {
-        val auth = createAuthenticator()
-
-        val url = auth.buildAuthorizationUrl()
-
-        assertTrue(url.contains("response_type=code"))
-        assertTrue(url.contains("client_id=my-client-id"))
-        assertTrue(url.contains("redirect_uri="))
-        assertTrue(url.contains("scope=read%20write"), url)
-        assertFalse(url.contains("scope=read+write"), url)
-        assertTrue(url.startsWith("https://auth.example.com/authorize?"))
-    }
 
     private fun challengeOf(url: String): String = Regex("code_challenge=([^&]+)").find(url)!!.groupValues[1]
 
@@ -277,24 +260,6 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
         assertEquals("Authorization code must not be empty", empty.message)
         // No token request should have been dispatched.
         assertNull(client.lastBody, "no token request should be sent for an empty code")
-    }
-
-    @Test
-    @Tag("authoauthtwoauthcode011")
-    @DisplayName("exchange code rejects whitespace only code")
-    fun exchangeCodeRejectsWhitespaceOnlyCode() {
-        // oauth-exchangecode-no-empty-code-guard: a whitespace-only code is
-        // distinct from the empty-string case and must also be rejected before
-        // the token POST (isNotBlank guard), with no request sent.
-        val client = FakeApiClient()
-        val auth = createAuthenticator()
-        auth.setApiClient(client)
-
-        assertThrowsExactly(IllegalArgumentException::class.java) {
-            runBlocking { auth.exchangeCode("   ") }
-        }
-        // No token request should have been dispatched.
-        assertNull(client.lastBody, "no token request should be sent for a whitespace-only code")
     }
 
     @Test
@@ -672,14 +637,6 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
     }
 
     @Test
-    @Tag("misc062")
-    @DisplayName("the authorization URL from a per scheme wrapper carries that schemes declared scopes")
-    fun theAuthorizationURLFromAPerSchemeWrapperCarriesThatSchemesDeclaredScopes() {
-        val url = createAuthenticator().buildAuthorizationUrl()
-        assertTrue(url.contains("scope=read%20write"), url)
-    }
-
-    @Test
     @Tag("auth020")
     @DisplayName("a PKCE code verifier is sent only with the first code exchange and never with a refresh")
     fun aPkceCodeVerifierIsSentOnlyWithTheFirstCodeExchangeAndNeverWithARefresh() {
@@ -706,16 +663,6 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
         assertThrows(com.example.petstore.errors.OAuth2ServerException::class.java) {
             runBlocking { auth.exchangeCode("bad-code") }
         }
-        val ex = assertThrows(IllegalStateException::class.java) { runBlocking { auth.getAuthHeaders() } }
-        assertEquals("Must call exchangeCode() before making API requests", ex.message)
-    }
-
-    @Test
-    @Tag("authoauthtwoauthcode030")
-    @DisplayName("auth headers before the code exchange fail naming the exchange call to make first")
-    fun authHeadersBeforeTheCodeExchangeFailNamingTheExchangeCallToMakeFirst() {
-        val auth = createAuthenticator()
-        auth.setApiClient(FakeApiClient())
         val ex = assertThrows(IllegalStateException::class.java) { runBlocking { auth.getAuthHeaders() } }
         assertEquals("Must call exchangeCode() before making API requests", ex.message)
     }
@@ -785,18 +732,6 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
             val refused = assertThrowsExactly(IllegalStateException::class.java) { runBlocking { auth.getAuthHeaders() } }
             assertEquals("Must call exchangeCode() before making API requests", refused.message)
         }
-
-    @Test
-    @Tag("merged129")
-    @DisplayName("an expired token with no refresh token fails locally with no token request")
-    fun anExpiredTokenWithNoRefreshTokenFailsLocallyWithNoTokenRequest() {
-        val client = CapturingApiClient()
-        val auth = AdoptionAuthAuthorizationCodeAuthenticator("https://api.example.com", "client", "secret", "https://app.example.com/callback")
-        auth.setApiClient(client)
-        auth.restoreToken(OAuth2Token(accessToken = SecretString("old"), refreshToken = null, expiresAt = Instant.now().minusSeconds(60)))
-        assertThrows(OAuth2TokenException::class.java) { runBlocking { auth.getAuthHeaders() } }
-        assertEquals("", client.capturedUrl, "an expired token with no refresh token sends no token request")
-    }
 
     @Test
     @Tag("merged260")

@@ -28,13 +28,6 @@ test('exposes the default value description and enum values', function (): void 
     expect($variable->enumValues)->toBe(['v2', 'v3']);
 })->group('servers017');
 
-test('enum values are exposed for validation', function (): void {
-    $variable = new ServerVariable(defaultValue: 'v3', enumValues: ['v2', 'v3']);
-
-    expect($variable->enumValues)->toContain('v2');
-    expect($variable->enumValues)->toContain('v3');
-})->group('servers018');
-
 test('enum does not contain a value outside the allowed set', function (): void {
     $variable = new ServerVariable(defaultValue: 'v3', enumValues: ['v2', 'v3']);
 

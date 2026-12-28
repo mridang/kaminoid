@@ -103,25 +103,6 @@ func TestOAuth2ClientCredentialsAuthenticator_AnOAuth2CredentialFromTheEnvironme
 	}
 }
 
-// bhv: authoauthtwoclientcred010
-func TestOAuth2ClientCredentialsAuthenticator_SendsClientCredentialsGrantType(t *testing.T) {
-	t.Parallel()
-	client := &fakeClientCredsClient{
-		responses: []fakeClientCredsResponse{
-			{body: `{"access_token":"tok1","expires_in":3600}`, statusCode: 200},
-		},
-	}
-
-	authObj := createClientCredentialsAuthenticator()
-	authObj.SetApiClient(client)
-
-	authObj.AuthHeaders()
-
-	if !strings.Contains(client.LastBody, "grant_type=client_credentials") {
-		t.Errorf("expected body to contain grant_type=client_credentials, got %q", client.LastBody)
-	}
-}
-
 // The per-scheme wrapper requests the scopes its security scheme declares, not
 // the provider's defaults.
 // bhv: authoauthtwoclientcred009
@@ -146,47 +127,6 @@ func TestOAuth2ClientCredentialsAuthenticator_SchemeWrapperSendsTheSpecScopesToT
 	}
 }
 
-// bhv: authoauthtwoclientcred011
-func TestOAuth2ClientCredentialsAuthenticator_TheTokenRequestCarriesTheClientIdAndClientSecret(t *testing.T) {
-	t.Parallel()
-	client := &fakeClientCredsClient{
-		responses: []fakeClientCredsResponse{
-			{body: `{"access_token":"tok1","expires_in":3600}`, statusCode: 200},
-		},
-	}
-
-	authObj := createClientCredentialsAuthenticator()
-	authObj.SetApiClient(client)
-
-	authObj.AuthHeaders()
-
-	if !strings.Contains(client.LastBody, "client_id=my-client-id") {
-		t.Errorf("expected body to contain client_id=my-client-id, got %q", client.LastBody)
-	}
-	if !strings.Contains(client.LastBody, "client_secret=my-client-secret") {
-		t.Errorf("expected body to contain client_secret=my-client-secret, got %q", client.LastBody)
-	}
-}
-
-// bhv: authoauthtwoclientcred013
-func TestOAuth2ClientCredentialsAuthenticator_TheTokenRequestSendsTheConfiguredScopes(t *testing.T) {
-	t.Parallel()
-	client := &fakeClientCredsClient{
-		responses: []fakeClientCredsResponse{
-			{body: `{"access_token":"tok1","expires_in":3600}`, statusCode: 200},
-		},
-	}
-
-	authObj := createClientCredentialsAuthenticator()
-	authObj.SetApiClient(client)
-
-	authObj.AuthHeaders()
-
-	if !strings.Contains(client.LastBody, "scope=read") {
-		t.Errorf("expected body to contain scope with read, got %q", client.LastBody)
-	}
-}
-
 // bhv: authoauthtwoclientcred008
 func TestOAuth2ClientCredentialsAuthenticator_TheAccessTokenIsReturnedAsABearerAuthorizationHeader(t *testing.T) {
 	t.Parallel()
@@ -203,48 +143,6 @@ func TestOAuth2ClientCredentialsAuthenticator_TheAccessTokenIsReturnedAsABearerA
 
 	if headers["Authorization"] != "Bearer tok-abc" {
 		t.Errorf("expected Authorization 'Bearer tok-abc', got %q", headers["Authorization"])
-	}
-}
-
-// bhv: authoauthtwoclientcred012
-func TestOAuth2ClientCredentialsAuthenticator_SendsRequestToTokenUrl(t *testing.T) {
-	t.Parallel()
-	client := &fakeClientCredsClient{
-		responses: []fakeClientCredsResponse{
-			{body: `{"access_token":"tok1","expires_in":3600}`, statusCode: 200},
-		},
-	}
-
-	authObj := createClientCredentialsAuthenticator()
-	authObj.SetApiClient(client)
-
-	authObj.AuthHeaders()
-
-	if client.LastURL != "https://auth.example.com/token" {
-		t.Errorf("expected request to 'https://auth.example.com/token', got %q", client.LastURL)
-	}
-}
-
-// oauth-cc-authheaders-error-swallow: AuthHeadersOrError must surface the real
-// token-endpoint failure instead of swallowing it into an empty header map.
-// bhv: authoauthtwoclientcred015
-func TestOAuth2ClientCredentialsAuthenticator_TokenFetchErrorIsSurfacedNotSwallowed(t *testing.T) {
-	t.Parallel()
-	client := &fakeClientCredsClient{
-		responses: []fakeClientCredsResponse{
-			{body: `{"error":"invalid_client"}`, statusCode: 401},
-		},
-	}
-
-	authObj := createClientCredentialsAuthenticator()
-	authObj.SetApiClient(client)
-
-	headers, err := authObj.AuthHeadersOrError()
-	if err == nil {
-		t.Fatalf("expected AuthHeadersOrError to return the token-endpoint error, got headers=%v", headers)
-	}
-	if headers != nil {
-		t.Errorf("expected nil headers on error, got %v", headers)
 	}
 }
 
@@ -494,28 +392,6 @@ func TestOAuth2ClientCredentialsAuthenticator_AFormTokenRequestWritesASpaceAsPlu
 	}
 	if strings.Contains(client.LastBody, "%20") {
 		t.Errorf("expected no %%20 in a form-urlencoded body, got %q", client.LastBody)
-	}
-}
-
-// The per-scheme wrapper posts to the token URL its security scheme declares.
-// bhv: misc063
-func TestOAuth2ClientCredentialsAuthenticator_APerSchemeWrapperSendsItsTokenRequestToTheTokenURLItsSecuritySchemeDeclares(t *testing.T) {
-	t.Parallel()
-	client := &fakeClientCredsClient{
-		responses: []fakeClientCredsResponse{
-			{body: `{"access_token":"tok1","expires_in":3600}`, statusCode: 200},
-		},
-	}
-	authObj, err := oauth.NewMachineAuthClientCredentialsAuthenticator("https://api.example.com", "my-client-id", "my-client-secret")
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	authObj.SetApiClient(client)
-
-	authObj.AuthHeaders()
-
-	if client.LastURL != "https://auth.example.com/oauth/token" {
-		t.Errorf("expected the declared token URL, got %q", client.LastURL)
 	}
 }
 

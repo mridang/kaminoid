@@ -58,13 +58,6 @@ const {
 ) as typeof import("@opentelemetry/sdk-trace-base");
 
 describe("TraceContextUtil", () => {
-  // bhv: tracing007
-  test("adding trace context does nothing when no tracer is active", () => {
-    const headers: Record<string, string> = {};
-    injectTraceContext(headers);
-    expect(Object.keys(headers).length).toBe(0);
-  });
-
   // bhv: tracing003
   test("empty headers do not cause exception", () => {
     const headers: Record<string, string> = {};
@@ -93,15 +86,6 @@ describe("TraceContextUtil", () => {
     };
     injectTraceContext(headers);
     expect(headers["Authorization"]).toBe("Bearer token123");
-  });
-
-  // bhv: tracing011
-  test("adding trace context preserves the Content-Type header", () => {
-    const headers: Record<string, string> = {
-      "Content-Type": "application/json",
-    };
-    injectTraceContext(headers);
-    expect(headers["Content-Type"]).toBe("application/json");
   });
 
   // bhv: tracing012

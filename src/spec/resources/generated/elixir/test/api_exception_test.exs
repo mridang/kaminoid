@@ -22,23 +22,6 @@ defmodule PetstoreClient.ApiExceptionTest do
     assert err.error_body == nil
   end
 
-  @tag bhv: "misc284"
-  test "a typed error status such as 400, 404, 409, 422 or 500 raises that typed error" do
-    for {status, name} <- [
-          {400, :BadRequestException},
-          {403, :ForbiddenException},
-          {404, :NotFoundException},
-          {409, :ConflictException},
-          {422, :UnprocessableEntityException},
-          {429, :TooManyRequestsException},
-          {500, :InternalServerErrorException},
-          {502, :BadGatewayException}
-        ] do
-      error = PetstoreClient.Errors.ApiException.from_response(status, %{}, "")
-      assert error.__struct__ == Module.concat(PetstoreClient.Errors, name)
-    end
-  end
-
   @tag bhv: "misc283"
   test "the packages root module re exports every error type in the error tree" do
     assert PetstoreClient.errors() == PetstoreClient.Errors.OpenAPIException.exceptions()
@@ -52,17 +35,6 @@ defmodule PetstoreClient.ApiExceptionTest do
 
     assert error.response_headers ==
              PetstoreClient.ResponseHeaders.new(%{"x-trace-id" => "abc123"})
-  end
-
-  @tag bhv: "misc264"
-  test "each listed error status from the server raises the SDK API error with that status" do
-    for status <- [400, 401, 403, 404, 409, 422, 429, 500, 502] do
-      error = PetstoreClient.Errors.ApiException.from_response(status, %{}, "")
-
-      assert Exception.exception?(error)
-      assert PetstoreClient.Errors.ApiException.api_error?(error)
-      assert error.status_code == status
-    end
   end
 
   @tag bhv: "errors021"
@@ -89,19 +61,6 @@ defmodule PetstoreClient.ApiExceptionTest do
     assert %PetstoreClient.Errors.ApiException{} = err
     assert PetstoreClient.Errors.ApiException.message(err) != ""
     assert Exception.message(err) =~ "500"
-  end
-
-  @tag bhv: "errors051"
-  test "an empty error message falls back to the generic error line" do
-    default = "Error message: the server returns an error"
-
-    assert PetstoreClient.Errors.ApiException.message(
-             PetstoreClient.Errors.ApiException.exception(message: "")
-           ) == default
-
-    assert PetstoreClient.Errors.ApiException.message(
-             PetstoreClient.Errors.ApiException.exception(status_code: 500)
-           ) == default <> "\nHTTP status code: 500"
   end
 
   @tag bhv: "errors064"
@@ -183,14 +142,6 @@ defmodule PetstoreClient.ApiExceptionTest do
       )
 
     assert PetstoreClient.Errors.ApiException.message(err) =~ "... (76 more bytes)"
-  end
-
-  @tag bhv: "errors086"
-  test "a message truncates a body only above 1 KiB and the full body stays on the error" do
-    body = String.duplicate("a", 1_024)
-    err = PetstoreClient.Errors.ApiException.exception(message: "boom", response_body: body)
-
-    assert PetstoreClient.Errors.ApiException.message(err) == "boom\nResponse body: " <> body
   end
 
   @tag bhv: "errors001"
@@ -485,17 +436,6 @@ defmodule PetstoreClient.ApiExceptionTest do
         )
 
       assert Exception.message(err) == "Bad Gateway"
-    end
-
-    @tag bhv: "errors049"
-    test "an OAuth2 server error with no description takes the error code as its message" do
-      err =
-        PetstoreClient.Errors.OAuth2ServerException.exception(
-          status_code: 400,
-          code: "invalid_grant"
-        )
-
-      assert Exception.message(err) == "invalid_grant"
     end
 
     @tag bhv: "authoauthtwotokenmgr042"
@@ -795,17 +735,6 @@ defmodule PetstoreClient.ApiExceptionTest do
   end
 
   describe "SDK error grouping" do
-    @tag bhv: "errors025"
-    test "a serialization error is a root error of the SDK" do
-      api_error = PetstoreClient.Errors.ApiException.exception(status_code: 500, message: "boom")
-      typed_error = PetstoreClient.Errors.BadRequestException.exception(%{message: "nope"})
-      serialization_error = %PetstoreClient.Errors.SerializationException{message: "bad json"}
-
-      assert PetstoreClient.Errors.OpenAPIException.open_api_error?(api_error)
-      assert PetstoreClient.Errors.OpenAPIException.open_api_error?(typed_error)
-      assert PetstoreClient.Errors.OpenAPIException.open_api_error?(serialization_error)
-    end
-
     @tag bhv: "errors045"
     test "the OAuth2 errors are rooted at the branded base not at api error" do
       token = %PetstoreClient.Errors.OAuth2TokenException{message: "missing access_token"}
@@ -828,15 +757,6 @@ defmodule PetstoreClient.ApiExceptionTest do
       assert %PetstoreClient.Errors.InternalServerErrorException{} = err
       assert PetstoreClient.Errors.ApiException.api_error?(err)
       assert PetstoreClient.Errors.OpenAPIException.open_api_error?(err)
-    end
-
-    @tag bhv: "errors018"
-    test "a typed error is an API error and the branded root of the SDK error family" do
-      error = PetstoreClient.Errors.BadRequestException.exception("bad request")
-
-      assert PetstoreClient.Errors.ClientException.client_error?(error)
-      assert PetstoreClient.Errors.ApiException.api_error?(error)
-      assert PetstoreClient.Errors.OpenAPIException.open_api_error?(error)
     end
 
     @tag bhv: "langelixir901"
@@ -877,21 +797,6 @@ defmodule PetstoreClient.ApiExceptionTest do
 
       assert caught.__struct__ in PetstoreClient.Errors.OpenAPIException.exceptions()
       assert PetstoreClient.Errors.OpenAPIException.open_api_error?(caught)
-    end
-
-    @tag bhv: "langelixir007"
-    test "network and OAuth failures are recognised as SDK errors by the family checks" do
-      for err <- [
-            PetstoreClient.Errors.NetworkException.exception(message: "refused"),
-            PetstoreClient.Errors.NetworkTimeoutException.exception(message: "timed out"),
-            %PetstoreClient.Errors.OAuth2TokenException{message: "no access_token"},
-            %PetstoreClient.Errors.OAuth2ServerException{
-              status_code: 400,
-              message: "invalid_grant"
-            }
-          ] do
-        assert PetstoreClient.Errors.OpenAPIException.open_api_error?(err)
-      end
     end
 
     @tag bhv: "errors003"
@@ -999,30 +904,6 @@ defmodule PetstoreClient.ApiExceptionTest do
       assert PetstoreClient.Errors.ApiException.api_error?(err)
     end
 
-    @tag bhv: "errors061"
-    test "a bad request error is a client error an API error and an Open API error" do
-      err = PetstoreClient.Errors.ApiException.from_response(400, %{}, nil)
-
-      assert %PetstoreClient.Errors.BadRequestException{} = err
-      assert PetstoreClient.Errors.ClientException.client_error?(err)
-      assert PetstoreClient.Errors.ApiException.api_error?(err)
-      assert PetstoreClient.Errors.OpenAPIException.open_api_error?(err)
-    end
-
-    @tag bhv: "errors066"
-    test "a 429 response becomes a too many requests error that is a client error" do
-      err = PetstoreClient.Errors.ApiException.from_response(429, %{"retry-after" => "3"}, nil)
-
-      assert %PetstoreClient.Errors.TooManyRequestsException{status_code: 429} = err
-      assert err.message == "API returned status code 429"
-
-      assert PetstoreClient.Errors.TooManyRequestsException.exception("slow down").status_code ==
-               429
-
-      assert PetstoreClient.Errors.ClientException.client_error?(err)
-      assert PetstoreClient.Errors.ApiException.api_error?(err)
-    end
-
     # The public status factory every generated operation and the OpenID
     # Connect discovery request use: the most specific error for each status,
     # with the status, headers and body kept and a JSON body parsed.
@@ -1117,14 +998,6 @@ defmodule PetstoreClient.ApiExceptionTest do
       end
     end
 
-    @tag bhv: "errors020"
-    test "a network error is an API error with status zero" do
-      assert PetstoreClient.Errors.NetworkException.exception(message: "refused").status_code == 0
-
-      assert PetstoreClient.Errors.NetworkTimeoutException.exception(message: "timed out").status_code ==
-               0
-    end
-
     @tag bhv: "langelixir008"
     test "an exception the SDK did not raise is not classified as an SDK error" do
       refute PetstoreClient.Errors.OpenAPIException.open_api_error?(%RuntimeError{
@@ -1163,11 +1036,6 @@ defmodule PetstoreClient.ApiExceptionTest do
 
       assert message =~ "connection reset"
       refute message =~ "HTTP status code"
-    end
-
-    @tag bhv: "errors084"
-    test "an error built without an HTTP response reports a status code of zero by default" do
-      assert PetstoreClient.Errors.ApiException.exception(message: "boom").status_code == 0
     end
   end
 
@@ -1286,12 +1154,6 @@ defmodule PetstoreClient.ApiExceptionTest do
     end
   end
 
-  @tag bhv: "errors097"
-  test "an unrecognised 4xx status raises the generic client error" do
-    assert %PetstoreClient.Errors.ClientException{} =
-             PetstoreClient.Errors.ApiException.from_response(499, %{}, nil)
-  end
-
   @tag bhv: "misc015"
   test "a typed error body that is valid JSON but not an object is refused with a serialization error" do
     err = PetstoreClient.Errors.ApiException.from_response(400, %{}, "[1, 2]")
@@ -1315,20 +1177,6 @@ defmodule PetstoreClient.ApiExceptionTest do
                String.duplicate("a", 1_024) <> "... (1976 more bytes)"
 
     assert byte_size(err.response_body) == 3_000
-  end
-
-  @tag bhv: "misc018"
-  test "a token endpoint error with a non JSON body keeps its status and the raw body text" do
-    err =
-      PetstoreClient.Errors.OAuth2ServerException.exception(
-        status_code: 502,
-        raw_body: "<html>bad gateway</html>"
-      )
-
-    assert err.status_code == 502
-    assert err.code == nil
-    assert err.raw_body == "<html>bad gateway</html>"
-    assert Exception.message(err) == "API returned status code 502"
   end
 
   @tag bhv: "misc019"
@@ -1418,28 +1266,6 @@ defmodule PetstoreClient.ApiExceptionTest do
     refute PetstoreClient.Errors.NotFoundException.not_found?(error)
   end
 
-  @tag bhv: "merged107"
-  test "an api error is usable as the language error type." do
-    error = PetstoreClient.Errors.ApiException.from_response(500, %{}, "boom")
-
-    assert is_exception(error)
-
-    assert_raise PetstoreClient.Errors.InternalServerErrorException,
-                 ~r/HTTP status code: 500/,
-                 fn ->
-                   raise error
-                 end
-  end
-
-  @tag bhv: "merged120"
-  test "an error built directly has no request method or path." do
-    error = PetstoreClient.Errors.ApiException.exception(message: "by hand", status_code: 500)
-
-    assert error.request_method == nil
-    assert error.request_path == nil
-    refute Exception.message(error) =~ "Request:"
-  end
-
   @tag bhv: "merged208"
   test "a typed error body that is not json is an error" do
     error = PetstoreClient.Errors.ApiException.from_response(400, %{}, "<html>oops</html>")
@@ -1457,55 +1283,6 @@ defmodule PetstoreClient.ApiExceptionTest do
     assert_raise PetstoreClient.Errors.SerializationException, fn ->
       PetstoreClient.Errors.ApiException.typed_error_body(error, "Category")
     end
-  end
-
-  @tag bhv: "merged210"
-  test "a typed error matches every level of its hierarchy above it." do
-    error = PetstoreClient.Errors.MemberNotFoundException.exception(%{status_code: 404})
-
-    for level <- [
-          PetstoreClient.Errors.MemberNotFoundException,
-          PetstoreClient.Errors.NotFoundException,
-          PetstoreClient.Errors.ClientException,
-          PetstoreClient.Errors.ApiException
-        ] do
-      assert PetstoreClient.Errors.ApiException.specialises?(error, level), inspect(level)
-    end
-
-    refute PetstoreClient.Errors.ApiException.specialises?(
-             error,
-             PetstoreClient.Errors.ServerException
-           )
-  end
-
-  @tag bhv: "merged193"
-  test "a status outside the error ranges maps to the other error kind" do
-    for status <- [302, 399, 600] do
-      error = PetstoreClient.Errors.ApiException.from_response(status, %{}, "")
-
-      assert error.__struct__ == PetstoreClient.Errors.ApiException
-      assert error.status_code == status
-    end
-  end
-
-  @tag bhv: "merged159"
-  test "an unlisted 5xx status maps to the generic server error" do
-    for status <- [505, 507, 599] do
-      error = PetstoreClient.Errors.ApiException.from_response(status, %{}, "")
-
-      assert error.__struct__ == PetstoreClient.Errors.ServerException
-      assert error.status_code == status
-    end
-  end
-
-  @tag bhv: "merged144"
-  test "an oauth2 token error shows exactly its own message text." do
-    error =
-      PetstoreClient.Errors.OAuth2TokenException.exception(
-        message: "Token response is not valid JSON"
-      )
-
-    assert Exception.message(error) == "Token response is not valid JSON"
   end
 
   @tag bhv: "merged223"

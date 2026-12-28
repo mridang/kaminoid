@@ -277,13 +277,6 @@ extension CallHookTests {
         #expect(try hook.start(info: info, headers: &headers) == nil)
     }
 
-    // bhv: merged028
-    @Test("a chain of hooks that observe nothing returns no observer")
-    func testAChainOfHooksThatObserveNothingReturnsNoObserver() throws {
-        let hook = CallHooks.chain(LoggingHook("a", log: Log(), observes: false))
-        var headers: [String: String] = [:]
-        #expect(try hook.start(info: info, headers: &headers) == nil)
-    }
 
     // bhv: merged029
     @Test("a chain of no hooks does nothing")

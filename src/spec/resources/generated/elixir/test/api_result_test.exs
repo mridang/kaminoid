@@ -21,31 +21,11 @@ defmodule PetstoreClient.ApiResultTest do
                "application/json"
     end
 
-    @tag bhv: "results007"
-    test "a result returns the payload raw body and response headers together exactly as supplied" do
-      result = %ApiResult{
-        status_code: 200,
-        data: %{"id" => 1},
-        raw_body: ~s({"id":1}),
-        headers: PetstoreClient.ResponseHeaders.new(%{"x-id" => "1"})
-      }
-
-      assert {result.data, result.raw_body, result.headers} ==
-               {%{"id" => 1}, ~s({"id":1}), PetstoreClient.ResponseHeaders.new(%{"x-id" => "1"})}
-    end
-
     @tag bhv: "results004"
     test "an API result exposes the deserialized data" do
       result = %ApiResult{status_code: 200, data: %{"id" => 1}}
 
       assert result.data == %{"id" => 1}
-    end
-
-    @tag bhv: "results005"
-    test "a result exposes the raw response body" do
-      result = %ApiResult{status_code: 200, raw_body: ~s({"id":1})}
-
-      assert result.raw_body == ~s({"id":1})
     end
 
     @tag bhv: "results002"

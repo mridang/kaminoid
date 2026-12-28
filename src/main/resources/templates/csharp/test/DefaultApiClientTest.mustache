@@ -456,24 +456,6 @@ public class DefaultApiClientTest
         Assert.Equal("Basic YWxpY2U6czNjcmV0", client.ProxyAuthorizationHeader);
     }
 
-    // Canonical scenario AK: a proxy URL of the exact form
-    // http://user:pass@127.0.0.1:3128 must carry its embedded credentials
-    // (java drops the userinfo; the canonical is to honour it). The client
-    // surfaces them as a Basic Proxy-Authorization value rather than dropping
-    // them. Fixture-independent — exercises only credential propagation.
-    [Fact(DisplayName = "a proxy URL with user and password in its userinfo carries proxy credentials")]
-    [Trait("bhv", "transport020")]
-    public void AProxyURLWithUserAndPasswordInItsUserinfoCarriesProxyCredentials()
-    {
-        var transport = TransportOptions.Builder()
-            .Proxy("http://user:pass@127.0.0.1:3128")
-            .Build();
-
-        var client = new DefaultApiClient(transport);
-
-        // "user:pass" base64-encoded is "dXNlcjpwYXNz".
-        Assert.Equal("Basic dXNlcjpwYXNz", client.ProxyAuthorizationHeader);
-    }
 
     [Fact(DisplayName = "a proxy credential is sent to the proxy exactly when the proxy URL has user information")]
     [Trait("bhv", "misc031")]

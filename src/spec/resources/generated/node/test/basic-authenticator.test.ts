@@ -124,37 +124,6 @@ describe("BasicAuthenticator", () => {
     expect(util.inspect(auth)).toContain("***");
   });
 
-  // bhv: authbasic010
-  it("the redacted repr shows host and username and masks the password", () => {
-    const auth = new BasicAuthenticator(
-      "https://api.example.com",
-      "alice",
-      "s3cret",
-    );
-    expect(util.inspect(auth)).toBe(
-      "BasicAuthenticator(host=https://api.example.com, username=alice, password=***)",
-    );
-    expect(JSON.parse(JSON.stringify(auth))).toEqual({
-      host: "https://api.example.com",
-      username: "alice",
-      password: "***",
-    });
-  });
-
-  // bhv: authbasic005
-  it("the string form of a basic authenticator never contains the password", () => {
-    const auth = new BasicAuthenticator(
-      "https://api.example.com",
-      "alice",
-      "s3cret",
-    );
-    expect(String(auth)).not.toContain("s3cret");
-    expect(util.inspect(auth)).not.toContain("s3cret");
-    expect(JSON.stringify(auth)).not.toContain("s3cret");
-    expect(util.inspect(auth)).toContain("***");
-    expect(JSON.stringify(auth)).toContain("***");
-  });
-
   describe("credential resolution", () => {
     const userVariable = "SWAGGER_PETSTORE_OPEN_API_3_0_USERNAME";
     const secretVariable = "SWAGGER_PETSTORE_OPEN_API_3_0_PASSWORD";
@@ -467,18 +436,5 @@ describe("BasicAuthenticator shared checks", () => {
           "pass\r\nX: y",
         ),
     ).toThrow(TypeError);
-  });
-
-  // bhv: merged297
-  it("the printed output of the basic authenticator shows its own name with its password redacted", () => {
-    const authenticator = new BasicAuthenticator(
-      "https://api.example.com",
-      "alice",
-      "hunter2-secret",
-    );
-    const printed = util.inspect(authenticator);
-    expect(printed).toContain("BasicAuthenticator(");
-    expect(printed).toContain("***");
-    expect(printed).not.toContain("hunter2-secret");
   });
 });

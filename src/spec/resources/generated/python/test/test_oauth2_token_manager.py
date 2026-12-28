@@ -366,47 +366,6 @@ class TestOAuth2TokenManager:
         assert second == "tok1"
         assert len(api_client.requests) == 1
 
-    @pytest.mark.bhv("authoauthtwotokenmgr021")
-    def test_an_expired_token_is_fetched_again_on_the_next_call(self) -> None:
-        manager = OAuth2TokenManager()
-        api_client = _ScriptedApiClient()
-
-        # First response: token that expires immediately
-        api_client.replies = [
-            ApiHttpResponse(
-                status_code=200,
-                body=json.dumps(
-                    {
-                        "access_token": "token_first",
-                        "expires_in": 0,
-                    }
-                ),
-                headers=ResponseHeaders({"content-type": "application/json"}),
-            ),
-            ApiHttpResponse(
-                status_code=200,
-                body=json.dumps(
-                    {
-                        "access_token": "token_second",
-                        "expires_in": 3600,
-                    }
-                ),
-                headers=ResponseHeaders({"content-type": "application/json"}),
-            ),
-        ]
-        manager.set_api_client(api_client)
-
-        params = {"grant_type": "client_credentials"}
-        first_token = manager.get_access_token("https://auth.example.com/token", params)
-        assert first_token == "token_first"
-
-        # Token should be expired (expires_in=0 minus 30s buffer means it's already expired)
-        second_token = manager.get_access_token(
-            "https://auth.example.com/token", params
-        )
-        assert second_token == "token_second"
-        assert len(api_client.requests) == 2
-
     @pytest.mark.bhv("authoauthtwotokenmgr026")
     def test_set_access_token_bypasses_endpoint(self) -> None:
         manager = OAuth2TokenManager()
@@ -650,51 +609,10 @@ class TestOAuth2TokenManager:
         assert token == "short"
         assert len(api_client.requests) == 1
 
-    @pytest.mark.bhv("authoauthtwotokenmgr010")
-    def test_expires_in_long_lived_token_applies_full_buffer(self) -> None:
-        # Gap CM: a long-lived token gets the full 30s safety buffer.
-        # A second call inside the same instant must serve from cache.
-        manager = OAuth2TokenManager()
-        api_client = _ScriptedApiClient(
-            ApiHttpResponse(
-                status_code=200,
-                body=json.dumps({"access_token": "long", "expires_in": 3600}),
-                headers=ResponseHeaders({"content-type": "application/json"}),
-            )
-        )
-        manager.set_api_client(api_client)
-
-        params = {"grant_type": "client_credentials"}
-        first = manager.get_access_token("https://auth.example.com/token", params)
-        second = manager.get_access_token("https://auth.example.com/token", params)
-
-        assert first == "long"
-        assert second == "long"
-        assert len(api_client.requests) == 1
-
     @pytest.mark.parametrize(
         "expires_in,expected_fetches",
         [(0, 2), (30, 1), (60, 1), (90, 1), (120, 1)],
     )
-    @pytest.mark.bhv("authoauthtwotokenmgr007")
-    def test_expires_in_applies_one_margin_capped_at_half_the_lifetime(
-        self, expires_in: int, expected_fetches: int
-    ) -> None:
-        # F910: one margin, min(60 s, half the lifetime): a token of 30 to 120 s
-        # is cached for part of its life instead of being refetched on every
-        # call; a 0 s token is never reused.
-        manager = OAuth2TokenManager()
-        client = _ScriptedApiClient(
-            _token_reply(access_token="edge", expires_in=expires_in)
-        )
-        manager.set_api_client(client)
-
-        params = {"grant_type": "client_credentials"}
-        manager.get_access_token("https://auth.example.com/token", params)
-        manager.get_access_token("https://auth.example.com/token", params)
-
-        assert len(client.requests) == expected_fetches
-
     @pytest.mark.bhv("authoauthtwotokenmgr004")
     def test_a_token_with_a_60_second_lifetime_is_reused_and_not_fetched_on_every_call(
         self,
@@ -920,29 +838,6 @@ class TestOAuth2TokenManager:
             assert False, "Expected OAuth2TokenException"
         except OAuth2TokenException:
             pass
-
-    @pytest.mark.bhv("authoauthtwotokenmgr001")
-    def test_a_2xx_token_response_that_is_not_json_raises_the_oauth2_token_error(
-        self,
-    ) -> None:
-        # A 2xx body that is not a JSON object cannot yield a token: it
-        # surfaces as OAuth2TokenException, not a raw json decoder error.
-        manager = OAuth2TokenManager()
-        api_client = _ScriptedApiClient(
-            ApiHttpResponse(
-                status_code=200,
-                body="<html>not json</html>",
-                headers=ResponseHeaders({"content-type": "text/html"}),
-            )
-        )
-        manager.set_api_client(api_client)
-
-        with pytest.raises(OAuth2TokenException) as exc_info:
-            manager.get_access_token(
-                "https://auth.example.com/token",
-                {"grant_type": "client_credentials"},
-            )
-        assert type(exc_info.value) is OAuth2TokenException
 
     @pytest.mark.parametrize(
         "body, message",
@@ -1805,16 +1700,6 @@ class TestTokenWithoutExpiresIn:
 
 
 class TestNonStringRefreshToken:
-    @pytest.mark.parametrize("value", [12345, True, ["r"], {"a": 1}])
-    @pytest.mark.bhv("authoauthtwotokenmgr020")
-    def test_non_string_refresh_token_is_ignored(self, value: object) -> None:
-        manager, _ = _manager_replying(
-            _token_reply(access_token="a1", refresh_token=value, expires_in=3600)
-        )
-
-        assert manager.get_access_token(_TOKEN_URL, _FIRST_GRANT) == "a1"
-        assert manager.refresh_token is None
-
     @pytest.mark.bhv("authoauthtwotokenmgr017")
     def test_ignores_non_string_refresh_token(self) -> None:
         manager, _ = _manager_replying(

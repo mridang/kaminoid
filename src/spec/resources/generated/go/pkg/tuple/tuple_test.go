@@ -45,7 +45,7 @@ func TestTuple2RoundTripsAJSONArrayOfTwoElements(t *testing.T) {
 }
 
 // bhv: serializationobject012
-func TestTuple3RoundTripsAJSONArrayOfThreeElementsInIndexOrder(t *testing.T) {
+func TestATupleRoundTripsThroughAJsonArrayOfItsElements(t *testing.T) {
 	t.Parallel()
 	assertTupleRoundTrip(t, Tuple3[float64, float64, string]{V0: 1.5, V1: -2.25, V2: "north"}, `[1.5,-2.25,"north"]`)
 }

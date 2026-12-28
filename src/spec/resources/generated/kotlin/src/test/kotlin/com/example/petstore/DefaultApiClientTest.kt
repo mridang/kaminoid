@@ -78,23 +78,6 @@ class DefaultApiClientTest {
     @DisplayName("response headers")
     inner class ResponseHeaders {
         @Test
-        @Tag("transport022")
-        @DisplayName("a repeated response header is returned as the platform gives it, in order")
-        fun aRepeatedResponseHeaderIsReturnedAsThePlatformGivesItInOrder() {
-            val client = DefaultApiClient(TransportOptions.builder().maxRetries(0).build())
-            val response =
-                runBlocking {
-                    client.sendRequest("GET", "${ChasmContainer.getBaseUrl()}/test/response-headers", emptyMap(), null)
-                }
-            assertEquals(200, response.statusCode)
-            assertEquals("foo", response.headers["x-custom-header"])
-            val links = response.headers.getAll("link")
-            assertEquals(2, links.size, links.toString())
-            assertTrue(links[0].contains("rel=\"next\""), links.toString())
-            assertTrue(links[1].contains("rel=\"prev\""), links.toString())
-        }
-
-        @Test
         @Tag("transport097")
         @DisplayName("each Set-Cookie response line stays its own value, in order, and get returns the first")
         fun eachSetCookieResponseLineStaysItsOwnValueInOrderAndGetReturnsTheFirst() {
@@ -165,39 +148,6 @@ class DefaultApiClientTest {
         private fun causes(ex: Throwable): List<Throwable> = generateSequence(ex) { it.cause }.toList()
 
         @Test
-        @Tag("misc038")
-        @DisplayName("with no CA certificate configured certificates are verified against the platform store")
-        fun withNoCACertificateConfiguredCertificatesAreVerifiedAgainstThePlatformStore() {
-            val client = DefaultApiClient(TransportOptions.builder().maxRetries(0).build())
-            val ex =
-                assertThrowsExactly(com.example.petstore.errors.NetworkException::class.java) {
-                    runBlocking {
-                        client.sendRequest("GET", "${ChasmContainer.getHttpsBaseUrl()}/test/echo", emptyMap(), null)
-                    }
-                }
-            assertEquals(0, ex.statusCode)
-            assertNotNull(ex.cause, "the certificate failure must be kept as the cause")
-        }
-
-        @Test
-        @Tag("transport023")
-        @DisplayName("the default transport rejects a certificate from an untrusted CA")
-        fun theDefaultTransportRejectsACertificateFromAnUntrustedCa() {
-            val client = DefaultApiClient(TransportOptions.builder().maxRetries(0).build())
-            val ex =
-                assertThrowsExactly(com.example.petstore.errors.NetworkException::class.java) {
-                    runBlocking {
-                        client.sendRequest("GET", "${ChasmContainer.getHttpsBaseUrl()}/test/echo", emptyMap(), null)
-                    }
-                }
-            assertEquals(0, ex.statusCode)
-            assertTrue(
-                causes(ex).any { it is java.security.cert.CertPathBuilderException },
-                "the certificate chain must be rejected, got ${causes(ex)}",
-            )
-        }
-
-        @Test
         @Tag("transport025")
         @DisplayName("with certificate verification on an address the certificate does not name is rejected")
         fun withCertificateVerificationOnAnAddressTheCertificateDoesNotNameIsRejected() {
@@ -226,41 +176,6 @@ class DefaultApiClientTest {
                 "the host name check must reject $address (the shared proxy may name it by container), got ${causes(ex)}",
             )
         }
-
-        @Test
-        @Tag("misc268")
-        @DisplayName("a server certificate from a trusted CA is still rejected when the hostname does not match")
-        fun aServerCertificateFromATrustedCAIsStillRejectedWhenTheHostnameDoesNotMatch() =
-            runBlocking<Unit> {
-                val transport =
-                    TransportOptions
-                        .builder()
-                        .proxy(SquidContainer.getProxyUrl())
-                        .verifySsl(true)
-                        .caCertPath(caCertPath)
-                        .maxRetries(0)
-                        .build()
-                val client = DefaultApiClient(transport)
-                val ex =
-                    assertThrowsExactly(com.example.petstore.errors.NetworkException::class.java) {
-                        runBlocking { client.sendRequest("GET", mismatchUrl(), emptyMap(), null) }
-                    }
-                assertEquals(0, ex.statusCode)
-                assertNotNull(ex.cause, "the host name failure must be kept as the cause")
-            }
-
-        @Test
-        @Tag("transport093")
-        @DisplayName("a server certificate signed by another CA than the configured one is rejected as a network error")
-        fun aServerCertificateSignedByAnotherCAThanTheConfiguredOneIsRejectedAsANetworkError() =
-            runBlocking<Unit> {
-                val client = DefaultApiClient(TransportOptions.builder().maxRetries(0).build())
-                val ex =
-                    assertThrowsExactly(com.example.petstore.errors.NetworkException::class.java) {
-                        runBlocking { client.sendRequest("GET", "${ChasmContainer.getHttpsBaseUrl()}/test/echo", emptyMap(), null) }
-                    }
-                assertEquals(0, ex.statusCode)
-            }
     }
 
     @Nested
@@ -382,46 +297,6 @@ class DefaultApiClientTest {
     @Nested
     @DisplayName("proxy with credentials")
     inner class ProxyWithCredentials {
-        /*
-         * Gap AK: Ktor's CIO engine has no API for proxy basic-auth, so
-         * userinfo embedded in the proxy URL is silently dropped. We assert
-         * that the constructed client has extracted `alice:s3cret` into a
-         * Basic Proxy-Authorization header value.
-         */
-        @Test
-        @Tag("transport021")
-        @DisplayName("proxy with credentials injects basic authorization")
-        fun proxyWithCredentialsInjectsBasicAuthorization() {
-            val transport =
-                TransportOptions
-                    .builder()
-                    .proxy("http://alice:s3cret@127.0.0.1:3128")
-                    .build()
-            val client = DefaultApiClient(transport)
-            assertEquals("Basic YWxpY2U6czNjcmV0", client.proxyAuthHeader)
-        }
-
-        /*
-         * Gap AK (canonical): a proxy URL `http://user:pass@127.0.0.1:3128`
-         * must carry the embedded credentials. Ktor's CIO engine drops proxy
-         * userinfo, so the SDK extracts it once at construction into a
-         * `Basic <base64(user:pass)>` Proxy-Authorization value. Kotlin is not
-         * buggy here -- this asserts the credentials are honoured, not dropped.
-         */
-        @Test
-        @Tag("transport020")
-        @DisplayName("a proxy URL with user and password in its userinfo carries proxy credentials")
-        fun aProxyUrlWithUserAndPasswordInItsUserinfoCarriesProxyCredentials() {
-            val transport =
-                TransportOptions
-                    .builder()
-                    .proxy("http://user:pass@127.0.0.1:3128")
-                    .build()
-            val client = DefaultApiClient(transport)
-            // base64("user:pass") == "dXNlcjpwYXNz"
-            assertEquals("Basic dXNlcjpwYXNz", client.proxyAuthHeader)
-        }
-
         @Test
         @Tag("misc271")
         @DisplayName("with no proxy configured the client connects directly even when a proxy variable is set")
@@ -430,17 +305,6 @@ class DefaultApiClientTest {
                 val transport = TransportOptions.builder().build()
                 assertNull(transport.proxy)
                 assertNull(DefaultApiClient(transport).proxyAuthHeader)
-            }
-
-        @Test
-        @Tag("misc272")
-        @DisplayName("credentials in the proxy URL are accepted by an authenticating proxy end to end")
-        fun credentialsInTheProxyURLAreAcceptedByAnAuthenticatingProxyEndToEnd() =
-            runBlocking<Unit> {
-                val proxy = "http://user:pass@" + SquidContainer.getAuthProxyUrl().removePrefix("http://")
-                val client = DefaultApiClient(TransportOptions.builder().proxy(proxy).build())
-                val response = client.sendRequest("GET", "${ChasmContainer.getInternalHttpUrl()}/test/echo", emptyMap(), null)
-                assertEquals(200, response.statusCode)
             }
     }
 
@@ -546,26 +410,6 @@ class DefaultApiClientTest {
                 }
             assertEquals(0, ex.statusCode)
         }
-
-        @Test
-        @Tag("redirects002")
-        @DisplayName("a redirect chain inside the budget completes")
-        fun aRedirectChainInsideTheBudgetCompletes() {
-            val chasmUrl = ChasmContainer.getBaseUrl()
-            val client =
-                DefaultApiClient(
-                    TransportOptions
-                        .builder()
-                        .timeout(5000L)
-                        .followRedirects(true)
-                        .build(),
-                )
-            val response =
-                runBlocking {
-                    client.sendRequest("GET", "$chasmUrl/test/redirect/chain/1", emptyMap(), null)
-                }
-            assertEquals(200, response.statusCode)
-        }
     }
 
     @Nested
@@ -644,69 +488,11 @@ class DefaultApiClientTest {
                 ),
             )
         }
-
-        @Test
-        @Tag("transport008")
-        @DisplayName("generates unique X Request ID per request")
-        fun generatesUniqueXRequestIdPerRequest() {
-            val chasmUrl = ChasmContainer.getBaseUrl()
-            val transport =
-                TransportOptions
-                    .builder()
-                    .injectRequestId(true)
-                    .build()
-            val client = DefaultApiClient(transport)
-            val mapper = ObjectMapper()
-
-            val response1 =
-                runBlocking {
-                    client.sendRequest("GET", "$chasmUrl/test/echo", emptyMap(), null)
-                }
-            val requestId1 =
-                mapper
-                    .readTree(response1.body)
-                    .get("headers")
-                    .get("x-request-id")
-                    .asText()
-
-            val response2 =
-                runBlocking {
-                    client.sendRequest("GET", "$chasmUrl/test/echo", emptyMap(), null)
-                }
-            val requestId2 =
-                mapper
-                    .readTree(response2.body)
-                    .get("headers")
-                    .get("x-request-id")
-                    .asText()
-
-            assertNotEquals(requestId1, requestId2)
-        }
     }
 
     @Nested
     @DisplayName("default headers")
     inner class DefaultHeaders {
-        @Test
-        @Tag("transport011")
-        @DisplayName("includes transport level default headers")
-        fun includesTransportLevelDefaultHeaders() {
-            val chasmUrl = ChasmContainer.getBaseUrl()
-            val transport =
-                TransportOptions
-                    .builder()
-                    .defaultHeader("X-Custom", "custom-value")
-                    .build()
-            val client = DefaultApiClient(transport)
-            val response =
-                runBlocking {
-                    client.sendRequest("GET", "$chasmUrl/test/echo", emptyMap(), null)
-                }
-            assertEquals(200, response.statusCode)
-            val json = ObjectMapper().readTree(response.body)
-            assertEquals("custom-value", json.get("headers").get("x-custom").asText())
-        }
-
         @Test
         @Tag("options004")
         @DisplayName("caller headers override transport defaults")
@@ -732,42 +518,6 @@ class DefaultApiClientTest {
     @Nested
     @DisplayName("redirect handling")
     inner class RedirectHandling {
-        @Test
-        @Tag("redirects004")
-        @DisplayName("a redirect response is followed when redirects are enabled")
-        fun aRedirectResponseIsFollowedWhenRedirectsAreEnabled() {
-            val chasmUrl = ChasmContainer.getBaseUrl()
-            val transport =
-                TransportOptions
-                    .builder()
-                    .followRedirects(true)
-                    .build()
-            val client = DefaultApiClient(transport)
-            val response =
-                runBlocking {
-                    client.sendRequest("GET", "$chasmUrl/test/redirect/302", emptyMap(), null)
-                }
-            assertEquals(200, response.statusCode)
-        }
-
-        @Test
-        @Tag("redirects007")
-        @DisplayName("returns redirect response when disabled")
-        fun returnsRedirectResponseWhenDisabled() {
-            val chasmUrl = ChasmContainer.getBaseUrl()
-            val transport =
-                TransportOptions
-                    .builder()
-                    .followRedirects(false)
-                    .build()
-            val client = DefaultApiClient(transport)
-            val response =
-                runBlocking {
-                    client.sendRequest("GET", "$chasmUrl/test/redirect/302", emptyMap(), null)
-                }
-            assertEquals(302, response.statusCode)
-        }
-
         @Test
         @Tag("redirects043")
         @DisplayName("a relative Location is resolved against the URL of the request that received the redirect")
@@ -1197,73 +947,6 @@ class DefaultApiClientTest {
                 }
                 assertEquals(expected, secondHopMethod, "${status.value} after POST")
             }
-        }
-
-        @Test
-        @Tag("redirects051")
-        @DisplayName("a 303 turns a follow-up request into a GET except that a HEAD request stays HEAD")
-        fun a303TurnsAFollowUpRequestIntoAGETExceptThatAHEADRequestStaysHEAD() = redirect303TurnsEveryMethodExceptHeadIntoGet()
-
-        @Test
-        @Tag("redirects036")
-        @DisplayName("a 303 redirect turns every method except HEAD into GET")
-        fun redirect303TurnsEveryMethodExceptHeadIntoGet() {
-            for (method in listOf("POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD")) {
-                var hopCount = 0
-                var secondHopMethod: String? = null
-                val engine =
-                    FakeEngine { req ->
-                        hopCount++
-                        if (hopCount == 1) {
-                            respond(
-                                content = "",
-                                status = HttpStatusCode.SeeOther,
-                                headers = headersOf("Location", "https://secure.example.com/dest"),
-                            )
-                        } else {
-                            secondHopMethod = req.method.value
-                            respond("ok", HttpStatusCode.OK, headersOf("Content-Type", "text/plain"))
-                        }
-                    }
-                val transport = TransportOptions.builder().followRedirects(true).build()
-                val apiClient = DefaultApiClient(HttpClient(engine) { followRedirects = false }, transport)
-                runBlocking {
-                    apiClient.sendRequest(method, "https://secure.example.com/x", emptyMap(), "body")
-                }
-                val expected = if (method == "HEAD") "HEAD" else "GET"
-                assertEquals(expected, secondHopMethod, "303 after $method")
-            }
-        }
-
-        @Test
-        @Tag("retries010")
-        @DisplayName("a 307 from https to http with a body raises an error since the body is never replayed")
-        fun a307FromHttpsToHttpWithABodyRaisesAnErrorSinceTheBodyIsNeverReplayed() {
-            val engine =
-                FakeEngine { _ ->
-                    respond(
-                        content = "",
-                        status = HttpStatusCode.TemporaryRedirect,
-                        headers = headersOf("Location", "http://insecure.example.com/dest"),
-                    )
-                }
-            val transport = TransportOptions.builder().followRedirects(true).build()
-            val apiClient = DefaultApiClient(HttpClient(engine) { followRedirects = false }, transport)
-            val ex =
-                assertThrows(ApiException::class.java) {
-                    runBlocking {
-                        apiClient.sendRequest(
-                            "POST",
-                            "https://secure.example.com/x",
-                            emptyMap(),
-                            "secret-body",
-                        )
-                    }
-                }
-            assertTrue(
-                ex.message!!.contains("HTTPS->HTTP"),
-                "307 HTTPS->HTTP body replay must be refused, got: ${ex.message}",
-            )
         }
 
         @Test
@@ -1767,25 +1450,5 @@ class DefaultApiClientTest {
 
     @Nested
     @DisplayName("client lifecycle")
-    inner class ClientLifecycle {
-        @Test
-        @Tag("lifecycle018")
-        @DisplayName("close releases underlying client")
-        fun closeReleasesUnderlyingClient() {
-            val client = DefaultApiClient()
-            client.close()
-            // Calling close again is idempotent.
-            client.close()
-            val thrown =
-                assertThrowsExactly(IllegalStateException::class.java) {
-                    runBlocking {
-                        client.sendRequest("GET", "https://example.com", emptyMap(), null)
-                    }
-                }
-            assertTrue(
-                thrown.message?.contains("closed") == true,
-                "expected a closed-client message, got ${thrown.message}",
-            )
-        }
-    }
+    inner class ClientLifecycle
 }

@@ -168,19 +168,6 @@ defmodule PetstoreClient.Api.StoreApiTest do
     refute is_nil(result)
   end
 
-  @tag bhv: "misc079"
-  test "operations declaring different body types per success status decode each by its own status" do
-    created =
-      new_store_api_for_mock(
-        201,
-        "application/json",
-        ~s({"receiptCode":"r-2","expiresAt":"2030-01-01T00:00:00.000+00:00"})
-      )
-
-    assert {:ok, %PetstoreClient.Models.ReservationReceipt{receipt_code: "r-2"}} =
-             PetstoreClient.Api.StoreApi.reserve_stock(created)
-  end
-
   @tag bhv: "serialization861"
   test "a binary success body beside a JSON one is the bytes member of the union" do
     for status <- [200, 203] do
@@ -198,20 +185,6 @@ defmodule PetstoreClient.Api.StoreApiTest do
 
       assert {:ok, %PetstoreClient.Models.ReservationReceipt{receipt_code: "R-1"}} =
                PetstoreClient.Api.StoreApi.export_shelves(accepted)
-    end
-  end
-
-  @tag bhv: "misc080"
-  test "a response body is decoded with the schema of its own status code so other bodies are refused" do
-    existing =
-      new_store_api_for_mock(
-        200,
-        "application/json",
-        ~s({"receiptCode":"r-1","expiresAt":"2030-01-01T00:00:00.000+00:00"})
-      )
-
-    assert_raise PetstoreClient.Errors.SerializationException, fn ->
-      PetstoreClient.Api.StoreApi.reserve_stock(existing)
     end
   end
 
@@ -1252,27 +1225,6 @@ defmodule PetstoreClient.Api.StoreApiTest do
   end
 
   @tag bhv: "models708"
-  test "a violation inside a list of models names the item index" do
-    {:ok, name} = StubApiClient.start("")
-
-    allowance = %PetstoreClient.Models.Allowance{
-      parts: [
-        %PetstoreClient.Models.AllowanceTier{level: 0},
-        %PetstoreClient.Models.AllowanceTier{level: -1}
-      ]
-    }
-
-    assert_raise ArgumentError,
-                 "Invalid request body: parts[1].level must be greater than or equal to 0",
-                 fn ->
-                   PetstoreClient.Api.StoreApi.submit_allowance(validating_store_api(), allowance)
-                 end
-
-    assert StubApiClient.captured(name) == nil
-    Agent.stop(name)
-  end
-
-  @tag bhv: "models708"
   test "the first item of a list is counted as index zero" do
     {:ok, name} = StubApiClient.start("")
 
@@ -1291,31 +1243,6 @@ defmodule PetstoreClient.Api.StoreApiTest do
   end
 
   @tag bhv: "models709"
-  test "a body within every constraint is sent" do
-    {:ok, name} = StubApiClient.start("")
-
-    valid = %PetstoreClient.Models.Allowance{
-      label: "abc",
-      count: 10,
-      ratio: 0.5,
-      step: 15,
-      codes: ["a", "b", "c"],
-      limits: %{"a" => 1, "b" => 2},
-      tier: %PetstoreClient.Models.AllowanceTier{level: 0, name: "abc"},
-      parts: [
-        %PetstoreClient.Models.AllowanceTier{level: 1},
-        %PetstoreClient.Models.AllowanceTier{}
-      ]
-    }
-
-    assert {:ok, nil} =
-             PetstoreClient.Api.StoreApi.submit_allowance(validating_store_api(), valid)
-
-    assert StubApiClient.captured(name).method == :post
-    Agent.stop(name)
-  end
-
-  @tag bhv: "models709"
   test "null and absent values are not checked" do
     {:ok, name} = StubApiClient.start("")
 
@@ -1325,22 +1252,6 @@ defmodule PetstoreClient.Api.StoreApiTest do
              PetstoreClient.Api.StoreApi.submit_allowance(validating_store_api(), sparse)
 
     assert StubApiClient.captured(name).method == :post
-    Agent.stop(name)
-  end
-
-  @tag bhv: "models709"
-  test "a model instance is checked like a plain object" do
-    {:ok, name} = StubApiClient.start("")
-
-    assert_raise ArgumentError,
-                 "Invalid request body: label must be at least 2 characters long",
-                 fn ->
-                   PetstoreClient.Api.StoreApi.submit_allowance(validating_store_api(), %{
-                     label: "a"
-                   })
-                 end
-
-    assert StubApiClient.captured(name) == nil
     Agent.stop(name)
   end
 

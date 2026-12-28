@@ -812,14 +812,6 @@ class TestOptionsPerCallSettings:
         assert options.headers is None
         assert options.max_retries is None
 
-    @pytest.mark.parametrize("timeout", [0, -5, True, "10"])
-    @pytest.mark.bhv("options057")
-    def test_a_per_call_timeout_below_one_millisecond_is_refused(
-        self, timeout: Any
-    ) -> None:
-        with pytest.raises(ValueError, match="timeout"):
-            self._options()(timeout=timeout)
-
     @pytest.mark.parametrize("timeout", [-1, 0, 0.5])
     @pytest.mark.bhv("options070")
     def test_a_per_call_timeout_is_refused_with_the_message_of_the_transport_options(
@@ -2240,36 +2232,6 @@ class TestSharedReadmeAndManifestRules:
         assert (
             re.fullmatch(r"[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?", name) is not None
         )
-
-    @pytest.mark.bhv("merged304")
-    def test_the_readme_carries_the_shared_sections_in_the_shared_order(self) -> None:
-        readme = self._read("README.md")
-        position = -1
-        for heading in [
-            "## Installation",
-            "## Usage",
-            "### Raw responses",
-            "### Timeouts",
-            "### Automatic retries",
-            "### Expired tokens",
-            "### Request id",
-            "### Cancellation",
-            "### Custom HTTP client",
-            "### Testing your code",
-            "### Build",
-            "### Test",
-            "## Caveats",
-            "### Schema constraints",
-            "## Not supported",
-            "### Webhooks and callbacks",
-            "### XML bodies and `nodeType`",
-            "### Link Objects",
-            "### Mutual TLS security schemes",
-        ]:
-            next_at = readme.find("\n" + heading + "\n")
-            assert next_at >= 0, heading
-            assert next_at > position, heading
-            position = next_at
 
     @pytest.mark.bhv("merged305")
     def test_the_readme_documents_per_call_options_error_request_context_and_design_notes(

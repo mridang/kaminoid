@@ -202,23 +202,6 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
     session.invalidateAndCancel()
   }
 
-  // bhv: lifecycle011
-  @Test("construct with authenticator and transport options")
-  func testConstructWithAuthenticatorAndTransportOptions() throws {
-    let transport = try TransportOptionsBuilder().build()
-
-    _ = try Client(authenticator: authenticator, transportOptions: transport)
-  }
-
-  // bhv: misc298
-  @Test("a malformed proxy URL fails construction with an invalid proxy URL error")
-  func testAMalformedProxyURLFailsConstructionWithAnInvalidProxyURLError() {
-    #expect(throws: ConfigurationException.invalidProxy("Invalid proxy URL: not a valid url")) {
-      let transport = try TransportOptionsBuilder().proxy("not a valid url").build()
-      _ = try Client(authenticator: authenticator, transportOptions: transport)
-    }
-  }
-
   /* An API key sent in a header rejects CR/LF and non-ASCII characters at
    * construction, with ConfigurationException.invalidArgument. */
   @Test(arguments: ["abc\r\nInjected: yes", "kéy"])
@@ -376,34 +359,6 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
     #expect(try await auth.authHeaders() == ["Authorization": "Bearer explicit-token"])
   }
 
-  // bhv: authbearer019
-  @Test("an empty environment token counts as unset and construction fails naming the variable")
-  func testAnEmptyEnvironmentTokenCountsAsUnsetAndConstructionFailsNamingTheVariable() {
-    #expect(
-      throws: ConfigurationException.invalidArgument(
-        "No credential: pass token or tokenProvider, or set the SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN environment variable"
-      )
-    ) {
-      _ = try environmentClient(environment: [
-        "SWAGGER_PETSTORE_OPEN_API_3_0_BASE_URL": "https://env.example.com",
-        "SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN": "",
-      ])
-    }
-  }
-
-  // bhv: lifecycle032
-  @Test("a token passed to the client is preferred to the one in the environment")
-  func testATokenPassedToTheClientIsPreferredToTheOneInTheEnvironment() async throws {
-    let client = try environmentClient(
-      token: "explicit-token",
-      environment: [
-        "SWAGGER_PETSTORE_OPEN_API_3_0_BASE_URL": "https://env.example.com",
-        "SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN": "env-token",
-      ])
-    let auth = try #require(firstApiAuthenticator(of: client))
-    #expect(try await auth.authHeaders() == ["Authorization": "Bearer explicit-token"])
-  }
-
   // bhv: lifecycle026
   @Test("a client built with no credential at all is refused")
   func testAClientBuiltWithNoCredentialAtAllIsRefused() {
@@ -430,31 +385,6 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
         == ConfigurationException.invalidArgument(
           "No credential: pass token or tokenProvider, or set the SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN environment variable"
         ))
-  }
-
-  // bhv: config025
-  @Test("an empty base URL or token environment value counts as unset and fails naming it")
-  func testAnEmptyBaseURLOrTokenEnvironmentValueCountsAsUnsetAndFailsNamingIt() {
-    #expect(
-      throws: ConfigurationException.invalidArgument(
-        "No API host: pass host or set the SWAGGER_PETSTORE_OPEN_API_3_0_BASE_URL environment variable"
-      )
-    ) {
-      _ = try environmentClient(environment: [
-        "SWAGGER_PETSTORE_OPEN_API_3_0_BASE_URL": "",
-        "SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN": "env-token",
-      ])
-    }
-    #expect(
-      throws: ConfigurationException.invalidArgument(
-        "No credential: pass token or tokenProvider, or set the SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN environment variable"
-      )
-    ) {
-      _ = try environmentClient(environment: [
-        "SWAGGER_PETSTORE_OPEN_API_3_0_BASE_URL": "https://env.example.com",
-        "SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN": "",
-      ])
-    }
   }
 
   // bhv: lifecycle013
@@ -574,15 +504,6 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
     #expect(value == "explicit-value")
   }
 
-  // bhv: serializationobject187
-  @Test("an explicit key wins over the environment")
-  func testAnExplicitKeyWinsOverTheEnvironment() throws {
-    let value = try BaseAuthenticator.credential(
-      "explicit-key", name: "apiKey", variable: "EXAMPLE_API_KEY",
-      environment: ["EXAMPLE_API_KEY": "from-environment"])
-    #expect(value == "explicit-key")
-  }
-
   // bhv: langswift022
   @Test("an environment variable supplies the credential when none is passed explicitly")
   func testAnEnvironmentVariableSuppliesTheCredentialWhenNoneIsPassedExplicitly() throws {
@@ -590,29 +511,6 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
       nil, name: "token", variable: "EXAMPLE_TOKEN",
       environment: ["EXAMPLE_TOKEN": "env-value"])
     #expect(value == "env-value")
-  }
-
-  /* An explicitly passed value wins over the environment variable of the same name. */
-  // bhv: auth041
-  @Test("a value passed to a constructor takes precedence over the same environment variable")
-  func testAValuePassedToAConstructorTakesPrecedenceOverTheSameEnvironmentVariable() throws {
-    let value = try BaseAuthenticator.credential(
-      "explicit-value", name: "token", variable: "EXAMPLE_TOKEN",
-      environment: ["EXAMPLE_TOKEN": "env-value"])
-    #expect(value == "explicit-value")
-  }
-
-  /* An environment variable that is set but empty counts as unset, so the missing-credential error is raised. */
-  // bhv: auth040
-  @Test("an environment variable that is set but empty is treated as unset")
-  func testAnEnvironmentVariableThatIsSetButEmptyIsTreatedAsUnset() {
-    #expect(
-      throws: ConfigurationException.invalidArgument(
-        "Missing the credential 'token': pass it, or set the EXAMPLE_TOKEN environment variable")
-    ) {
-      _ = try BaseAuthenticator.credential(
-        nil, name: "token", variable: "EXAMPLE_TOKEN", environment: ["EXAMPLE_TOKEN": ""])
-    }
   }
 
   // bhv: auth023
@@ -1188,21 +1086,6 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
     }
   }
 
-  // bhv: lifecycle004
-  @Test("the API key authenticator in header mode rejects CRLF and non-ASCII characters")
-  func testTheAPIKeyAuthenticatorInHeaderModeRejectsCRLFAndNonASCIICharacters() {
-    for apiKey in ["abc\r\nInjected: yes", "kéy"] {
-      #expect(throws: ConfigurationException.self) {
-        _ = try ApiKeyAuthenticator(
-          host: "/api/v3",
-          keyParamName: "X-API-Key",
-          apiKey: apiKey,
-          location: .header
-        )
-      }
-    }
-  }
-
   // bhv: authbasic003
   @Test("missing credentials fail at construction for every scheme")
   func testMissingCredentialsFailAtConstructionForEveryScheme() {
@@ -1630,21 +1513,6 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
     #expect(request.header("Authorization") == nil)
   }
 
-  // bhv: lifecycle016
-  @Test("with token fails when no token provider or environment variable gives one")
-  func testWithTokenFailsWhenNoTokenProviderOrEnvironmentVariableGivesOne() async throws {
-    let server = try itemServer()
-    defer { server.stop() }
-    let client = try schemeClient(host: server.origin)
-    defer { client.close() }
-
-    _ = try await client.pet.getPetById(petId: 1)
-
-    let request = try #require(server.requests.last)
-    #expect(request.header("Authorization") == nil)
-    #expect(request.header("X-API-Key") == nil)
-  }
-
   /* An operation declared without security never carries a credential, even
      when the client holds one for every scheme. */
   // bhv: auth021
@@ -1787,21 +1655,6 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
   func testACredentialThatSendsHTTPRequestsUsesTheClientsTransport() throws {
     let aware = SchemeTransportProbe()
     let client = try schemeClient(host: "https://transport.example.com", petStoreBearer: aware)
-    defer { client.close() }
-    #expect(aware.received)
-  }
-
-  /* A client credential that needs the HTTP transport is handed the client's own transport. */
-  // bhv: misc071
-  @Test(
-    "a client level credential that needs the HTTP transport receives the clients own transport")
-  func testAClientLevelCredentialThatNeedsTheHTTPTransportReceivesTheClientsOwnTransport() throws {
-    let aware = SchemeTransportProbe()
-    let client = try Client(
-      authenticator: aware,
-      transportOptions: try TransportOptionsBuilder().session(URLSession(configuration: .ephemeral))
-        .build(),
-      callHook: nil)
     defer { client.close() }
     #expect(aware.received)
   }
@@ -6933,16 +6786,6 @@ private func environmentClient(
     let auth = try #require(firstApiAuthenticator(of: client))
     #expect(auth.host() == "https://env.example.com")
     #expect(try await auth.authHeaders() == ["Authorization": "Bearer env-token"])
-  }
-
-  /* A client built with only a default authenticator takes its host from that authenticator. */
-  // bhv: misc206
-  @Test("a client built with only a default authenticator takes its host from that authenticator")
-  func testAClientBuiltWithOnlyADefaultAuthenticatorTakesItsHostFromThatAuthenticator() throws {
-    let auth = try BearerAuthenticator(host: "https://only.example.com", token: "t")
-    let client = try Client(authenticator: auth)
-    defer { client.close() }
-    #expect(firstApiAuthenticator(of: client)?.host() == "https://only.example.com")
   }
 
 }

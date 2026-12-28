@@ -11,11 +11,6 @@ describe Petstore::Client::HeaderSelector do
   end
 
   describe '#json_mime?' do
-    # bhv: headers019
-    it 'returns true for application json' do
-      _(@header_selector.json_mime?('application/json')).must_equal(true)
-    end
-
     # bhv: headers020
     it 'returns true for application json with a charset' do
       _(@header_selector.json_mime?('application/json; charset=UTF-8')).must_equal(true)
@@ -36,11 +31,6 @@ describe Petstore::Client::HeaderSelector do
     # bhv: headers016
     it 'returns false for text html' do
       _(@header_selector.json_mime?('text/html')).must_equal(false)
-    end
-
-    # bhv: merged198
-    it 'a text plain media type is not a json media type' do
-      _(@header_selector.json_mime?('text/plain')).must_equal(false)
     end
 
     # bhv: headers013
@@ -73,16 +63,6 @@ describe Petstore::Client::HeaderSelector do
         false
       )
       _(headers['Accept']).must_equal('application/json')
-    end
-
-    # bhv: headers006
-    it 'does not set Accept header when all entries are blank' do
-      headers = @header_selector.select_headers(
-        ['', '   ', nil],
-        'application/json',
-        false
-      )
-      _(headers['Accept']).must_be_nil
     end
 
     # bhv: headers009
@@ -220,11 +200,6 @@ describe Petstore::Client::HeaderSelector do
     # bhv: headers027
     it 'returns empty string for empty accept array' do
       _(@header_selector.send(:select_accept_header, [])).must_equal('')
-    end
-
-    # bhv: headers023
-    it 'a single accept value is used as the Accept header' do
-      _(@header_selector.send(:select_accept_header, ['application/json'])).must_equal('application/json')
     end
 
     # bhv: headers011

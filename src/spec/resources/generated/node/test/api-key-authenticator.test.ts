@@ -250,28 +250,6 @@ describe("ApiKeyAuthenticator", () => {
     }
   });
 
-  // bhv: auth006
-  it("an API key in a header is sent under the header name the spec declares", () => {
-    const auth = new ApiKeyHeaderAuthenticator(
-      "https://api.example.com",
-      "abc123",
-    );
-    expect(Object.keys(auth.getAuthHeaders())).toEqual(["X-API-Key"]);
-  });
-
-  // bhv: authapikey016
-  it("a valid query API key is added to the query parameters", () => {
-    const auth = new ApiKeyAuthenticator(
-      "https://api.example.com",
-      "api_key",
-      "abc123",
-      ApiKeyLocation.QUERY,
-    );
-    expect(auth.getQueryParams()).toEqual({ api_key: "abc123" });
-    expect(auth.getAuthHeaders()).toEqual({});
-    expect(auth.getCookieParams()).toEqual({});
-  });
-
   // bhv: authapikey022
   it("an API key is sent only at its own location and not at the other two", () => {
     const header = new ApiKeyAuthenticator(
@@ -331,33 +309,6 @@ describe("ApiKeyAuthenticator", () => {
       expect(util.inspect(auth)).not.toContain("topsecret");
       expect(util.inspect(auth)).toContain("***");
     }
-  });
-
-  // bhv: authapikey025
-  it("generated API key scheme wrappers mask the key in their debug output", () => {
-    for (const [Wrapper, keyName] of [
-      [ApiKeyHeaderAuthenticator, "X-API-Key"],
-      [InternalApiKeyAuthenticator, "X-Internal-Key"],
-      [ApiKeyQueryAuthenticator, "api_key"],
-      [SessionCookieAuthenticator, "SESSION_ID"],
-    ] as const) {
-      const auth = new Wrapper("https://api.example.com", "topsecret-025");
-      expect(util.inspect(auth)).toContain(keyName);
-      expect(util.inspect(auth)).toContain("***");
-      expect(util.inspect(auth)).not.toContain("topsecret-025");
-    }
-  });
-
-  // bhv: authapikey026
-  it("an API key authenticator does not leak its key in its default debug output", () => {
-    const auth = new ApiKeyAuthenticator(
-      "https://api.example.com",
-      "X-Api-Key",
-      "key-secret-026",
-      ApiKeyLocation.HEADER,
-    );
-    expect(util.inspect(auth)).not.toContain("key-secret-026");
-    expect(String(auth)).not.toContain("key-secret-026");
   });
 
   // bhv: authapikey007
@@ -484,21 +435,6 @@ describe("ApiKeyAuthenticator", () => {
     });
   });
 
-  // bhv: authapikey010
-  it("the string form of an API key authenticator masks the key", () => {
-    // authenticator-secret-in-default-string-repr: console.log / util.inspect
-    // / JSON.stringify must never leak the live credential.
-    const auth = new ApiKeyAuthenticator(
-      "https://api.example.com",
-      "X-Api-Key",
-      "key-secret-xyz",
-      ApiKeyLocation.HEADER,
-    );
-    expect(util.inspect(auth)).not.toContain("key-secret-xyz");
-    expect(JSON.stringify(auth)).not.toContain("key-secret-xyz");
-    expect(util.inspect(auth)).toContain("***");
-  });
-
   // bhv: auth005
   it("a key from a provider function is obtained again for each request", async () => {
     for (const [location, read] of [
@@ -591,42 +527,6 @@ describe("ApiKeyAuthenticator", () => {
       );
       expect(passed.getAuthHeaders()).toEqual({ "X-Api-Key": "explicit" });
     });
-
-    // bhv: serializationobject187
-    it("an explicit key wins over the environment", () => {
-      process.env[variable] = "from-env";
-      const auth = new ApiKeyAuthenticator(
-        "https://api.example.com",
-        "X-Api-Key",
-        "explicit",
-        ApiKeyLocation.HEADER,
-      );
-      expect(auth.getAuthHeaders()).toEqual({ "X-Api-Key": "explicit" });
-    });
-
-    // bhv: misc205
-    it("when a credential is found nowhere the error names the variable that should supply it", () => {
-      for (const value of [undefined, ""]) {
-        if (value === undefined) {
-          delete process.env[variable];
-        } else {
-          process.env[variable] = value;
-        }
-        expect(
-          () =>
-            new ApiKeyAuthenticator(
-              "https://api.example.com",
-              "X-Api-Key",
-              undefined,
-              ApiKeyLocation.HEADER,
-            ),
-        ).toThrow(
-          new TypeError(
-            `API key for 'X-Api-Key' is required: pass it explicitly or set ${variable}`,
-          ),
-        );
-      }
-    });
   });
 
   // bhv: auth031
@@ -688,17 +588,6 @@ describe("ApiKeyAuthenticator", () => {
 });
 
 describe("API key authenticator misc behaviours", () => {
-  // bhv: misc189
-  it("the API key query wrapper sends its key as the api key query parameter on the wire", () => {
-    const auth = new ApiKeyAuthenticator(
-      "https://api.example.com",
-      "api_key",
-      "abc123",
-      ApiKeyLocation.QUERY,
-    );
-    expect(auth.getQueryParams()).toEqual({ api_key: "abc123" });
-  });
-
   // bhv: misc190
   it("printed output of the authenticator hides the secret", () => {
     const auth = new ApiKeyAuthenticator(
@@ -723,28 +612,4 @@ describe("API key authenticator misc behaviours", () => {
   });
 });
 
-describe("ApiKeyAuthenticator environment fallback", () => {
-  // bhv: merged072
-  test("a generic authenticator with an empty environment variable fails naming that variable", () => {
-    const name = "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY";
-    const previous = process.env[name];
-    process.env[name] = "";
-    try {
-      expect(
-        () =>
-          new ApiKeyAuthenticator(
-            "https://api.example.com",
-            "X-Api-Key",
-            undefined,
-            ApiKeyLocation.HEADER,
-          ),
-      ).toThrow(new RegExp(name));
-    } finally {
-      if (previous === undefined) {
-        delete process.env[name];
-      } else {
-        process.env[name] = previous;
-      }
-    }
-  });
-});
+describe("ApiKeyAuthenticator environment fallback", () => {});

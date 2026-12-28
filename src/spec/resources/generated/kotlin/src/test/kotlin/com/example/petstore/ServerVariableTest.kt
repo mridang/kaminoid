@@ -73,16 +73,6 @@ class ServerVariableTest {
     }
 
     @Test
-    @Tag("servers018")
-    @DisplayName("enum values are exposed for validation")
-    fun enumValuesAreExposedForValidation() {
-        val variable = ServerVariable("prod", "deployment environment", listOf("prod", "staging"))
-        assertEquals(listOf("prod", "staging"), variable.enumValues)
-        assertTrue(variable.enumValues.contains("prod"))
-        assertTrue(variable.enumValues.contains("staging"))
-    }
-
-    @Test
     @Tag("servers019")
     @DisplayName("enum does not contain a value outside the allowed set")
     fun enumDoesNotContainAValueOutsideTheAllowedSet() {

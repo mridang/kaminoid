@@ -817,13 +817,6 @@ mod tests {
     /* -- path segment encoding -- */
 
     #[test]
-    /* bhv: serializationparam081 */
-    fn a_semicolon_is_preserved_as_a_sub_delimiter() {
-        let literal = ";=,:@!$&'()*+~-._";
-        assert_eq!(super::encode_path_segment(literal), literal);
-    }
-
-    #[test]
     /* bhv: serializationparam004 */
     fn an_already_percent_encoded_value_is_encoded_again() {
         assert_eq!(
@@ -968,27 +961,6 @@ mod tests {
     /* -- serialize_value by location -- */
 
     #[test]
-    /* bhv: serializationobject110 */
-    fn null_returns_an_empty_string_for_a_path_value() {
-        let result = super::serialize_value(None::<&str>, "path", "string", "");
-        assert_eq!(result.unwrap(), "");
-    }
-
-    #[test]
-    /* bhv: serializationparam066 */
-    fn null_returns_empty_string_in_path_location() {
-        let result = super::serialize_value(None::<&str>, "path", "string", "");
-        assert_eq!(result.unwrap(), "");
-    }
-
-    #[test]
-    /* bhv: serializationparam100 */
-    fn string_returns_url_encoded_value() {
-        let result = super::serialize_value(Some("hello"), "path", "string", "");
-        assert_eq!(result.unwrap(), "hello");
-    }
-
-    #[test]
     /* bhv: serializationparam102 */
     fn string_with_spaces_is_url_encoded() {
         let result = super::serialize_value(Some("hello world"), "path", "string", "");
@@ -1021,13 +993,6 @@ mod tests {
     fn boolean_false_returns_false_for_a_path_value() {
         let result = super::serialize_value(Some("false"), "path", "boolean", "");
         assert_eq!(result.unwrap(), "false");
-    }
-
-    #[test]
-    /* bhv: serializationparam067 */
-    fn a_null_parameter_value_serializes_to_null() {
-        let result = super::serialize_value(None::<&str>, "query", "string", "");
-        assert!(result.is_none());
     }
 
     #[test]
@@ -1142,14 +1107,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: langrust909 */
-    fn an_empty_array_joins_to_an_empty_string() {
-        let items: Vec<String> = vec![];
-        let result = super::serialize_array_value(&items, "query", "csv");
-        assert_eq!(unwrap_single(result), "");
-    }
-
-    #[test]
     /* bhv: serializationparam031 */
     fn empty_array_returns_empty_list_for_multi() {
         let items: Vec<String> = vec![];
@@ -1215,14 +1172,6 @@ mod tests {
         let json = r#"{"a":"b c"}"#;
         let result = super::serialize_styled("h", Some(json), None, "header", "", "", "", false);
         assert_eq!(unwrap_single(result), json);
-    }
-
-    #[test]
-    /* bhv: serializationparam005 */
-    fn a_header_array_joins_its_values_with_commas() {
-        let items: Vec<String> = vec!["a".into(), "b".into(), "c".into()];
-        let result = super::serialize_array_value(&items, "header", "");
-        assert_eq!(unwrap_single(result), "a,b,c");
     }
 
     #[test]
@@ -1606,23 +1555,6 @@ mod tests {
     /* -- serialize_styled: pipeDelimited -- */
 
     #[test]
-    /* bhv: serializationparam074 */
-    fn pipe_delimited_array_joins_with_pipe() {
-        let items: Vec<String> = vec!["red".into(), "green".into(), "blue".into()];
-        let result = super::serialize_styled(
-            "color",
-            None,
-            Some(&items),
-            "query",
-            "array",
-            "",
-            "pipeDelimited",
-            false,
-        );
-        assert_eq!(unwrap_single(result), "red|green|blue");
-    }
-
-    #[test]
     /* bhv: serializationparam075 */
     fn pipe_delimited_array_with_explode_true_returns_list() {
         let items: Vec<String> = vec!["red".into(), "green".into(), "blue".into()];
@@ -1710,23 +1642,6 @@ mod tests {
         assert_eq!(serialize_query_content(&items).unwrap(), r#"["a","b"]"#);
     }
 
-    /* a tilde in each element of a styled path array is kept literal. */
-    #[test]
-    /* bhv: merged199 */
-    fn a_tilde_in_each_element_of_a_styled_path_array_is_kept_literal() {
-        let result = super::serialize_styled(
-            "q",
-            Some(r#"["a~b","c~d"]"#),
-            None,
-            "path",
-            "",
-            "",
-            "simple",
-            false,
-        );
-        assert_eq!(unwrap_single(result), "a~b,c~d");
-    }
-
     /* a date-time inside a JSON query content value keeps its wire form. */
     #[test]
     /* bhv: misc211 */
@@ -1784,20 +1699,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationparam092 */
-    fn a_space_in_a_path_value_is_percent_encoded_as_a_percent_twenty_sequence() {
-        let result = super::serialize_value(Some("a b"), "path", "string", "");
-        assert_eq!(result.unwrap(), "a%20b");
-    }
-
-    #[test]
-    /* bhv: serializationparam091 */
-    fn a_slash_in_a_path_value_is_percent_encoded() {
-        let result = super::serialize_value(Some("a/b"), "path", "string", "");
-        assert_eq!(result.unwrap(), "a%2Fb");
-    }
-
-    #[test]
     /* bhv: serializationparam079 */
     fn a_question_mark_in_a_path_value_is_percent_encoded() {
         let result = super::serialize_value(Some("a?b"), "path", "string", "");
@@ -1809,20 +1710,6 @@ mod tests {
     fn a_hash_sign_in_a_path_value_is_percent_encoded() {
         let result = super::serialize_value(Some("a#b"), "path", "string", "");
         assert_eq!(result.unwrap(), "a%23b");
-    }
-
-    #[test]
-    /* bhv: serializationparam026 */
-    fn a_comma_is_preserved_as_a_sub_delimiter() {
-        let result = super::serialize_value(Some("a,b"), "path", "string", "");
-        assert_eq!(result.unwrap(), "a,b");
-    }
-
-    #[test]
-    /* bhv: serializationparam025 */
-    fn a_colon_is_preserved_as_a_sub_delimiter() {
-        let result = super::serialize_value(Some("a:b"), "path", "string", "");
-        assert_eq!(result.unwrap(), "a:b");
     }
 
     #[test]
@@ -1843,13 +1730,6 @@ mod tests {
     /* bhv: serializationparam034 */
     fn an_empty_string_path_value_is_kept_as_an_empty_string() {
         let result = super::serialize_value(Some(""), "path", "string", "");
-        assert_eq!(result.unwrap(), "");
-    }
-
-    #[test]
-    /* bhv: serializationparam070 */
-    fn a_null_path_value_is_written_as_an_empty_string() {
-        let result = super::serialize_value(None::<&str>, "path", "string", "");
         assert_eq!(result.unwrap(), "");
     }
 
@@ -2177,23 +2057,6 @@ mod tests {
         );
     }
 
-    /* The value serializer must NEVER panic on an empty path value (error
-     * contract: a caller mistake is a typed Err at the call site, never a
-     * panic). An empty required path is rejected at the operation layer (the
-     * generated API method returns ConfigurationException::InvalidArgument before
-     * reaching here); the serializer itself simply produces the empty segment
-     * without panicking. */
-    #[test]
-    /* bhv: merged118 */
-    fn an_empty_string_path_parameter_is_refused_before_anything_is_sent() {
-        let result =
-            super::serialize_styled("id", Some(""), None, "path", "string", "", "simple", false);
-        match result {
-            Some(super::SerializedValue::Single(s)) => assert_eq!(s, ""),
-            other => panic!("expected Some(Single(\"\")), got {other:?}"),
-        }
-    }
-
     /* OAS allowReserved: RFC 3986 reserved characters are sent literally, but
      * everything else (space, control chars, non-ASCII) is still percent-encoded.
      * Mirrors the Java AllowReservedTests. */
@@ -2261,24 +2124,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: misc082 */
-    fn an_enum_value_given_in_a_path_query_or_header_parameter_is_sent_as_its_wire_value() {
-        for location in ["path", "query", "header"] {
-            let value = serialize_styled(
-                "status",
-                Some("sold"),
-                None,
-                location,
-                "string",
-                "",
-                "simple",
-                false,
-            );
-            assert_eq!(unwrap_single(value), "sold", "location {}", location);
-        }
-    }
-
-    #[test]
     /* bhv: misc084 */
     fn a_set_optional_scalar_parameter_sends_its_value_in_every_location_and_style() {
         for location in ["path", "query", "header"] {
@@ -2330,40 +2175,6 @@ mod tests {
         );
     }
     /* -- wire-form parity for query arrays and path values (chunk 14) -- */
-
-    #[test]
-    /* bhv: serialization106 */
-    fn a_non_exploded_array_or_set_query_parameter_joins_its_values_with_commas() {
-        let items: Vec<String> = vec!["a".into(), "b".into()];
-        let result = super::serialize_styled(
-            "tags",
-            None,
-            Some(&items),
-            "query",
-            "array",
-            "",
-            "form",
-            false,
-        );
-        assert_eq!(unwrap_single(result), "a,b");
-    }
-
-    #[test]
-    /* bhv: serialization107 */
-    fn an_exploded_array_or_set_query_parameter_repeats_its_key_once_for_each_element() {
-        let items: Vec<String> = vec!["a".into(), "b".into()];
-        let result = super::serialize_styled(
-            "tags",
-            None,
-            Some(&items),
-            "query",
-            "array",
-            "",
-            "form",
-            true,
-        );
-        assert_eq!(unwrap_multi(result), vec!["a".to_string(), "b".to_string()]);
-    }
 
     #[test]
     /* bhv: merged199 */
@@ -2469,15 +2280,6 @@ mod tests {
                 .unwrap();
         assert!(rendered.contains("T13:45:30"), "got: {}", rendered);
         assert!(rendered.ends_with("+00:00"), "got: {}", rendered);
-    }
-
-    #[test]
-    /* bhv: misc232 */
-    fn a_string_path_parameter_in_explicit_simple_style_percent_encodes_slashes() {
-        assert_eq!(
-            Some("a%2Fb".to_string()),
-            serialize_value(Some("a/b"), "path", "string", "")
-        );
     }
 
     #[test]

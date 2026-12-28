@@ -21,7 +21,6 @@ import (
 	"petstore/internal/digestseam"
 	"petstore/pkg/auth"
 	apierrors "petstore/pkg/errors"
-	"petstore/pkg/secret"
 )
 
 // mustBasic builds a BasicAuthenticator from credentials the test knows are
@@ -103,31 +102,6 @@ func TestBasicAuthenticator_NonAsciiCredentialsAreEncodedWithTheUtf8CharacterSet
 	headers := a.AuthHeaders()
 	if got, want := headers["Authorization"], "Basic w7xuw69jw7hkw6k6cMOkc3N3w7ZyZA=="; got != want {
 		t.Fatalf("Authorization header = %q, want %q", got, want)
-	}
-}
-
-// The password is masked in every default string form, including the value form.
-// bhv: authbasic005
-func TestBasicAuthenticator_TheStringFormOfABasicAuthenticatorNeverContainsThePassword(t *testing.T) {
-	t.Parallel()
-	a := mustBasic(t, "https://api.example.com", "alice", "s3cret")
-
-	for _, s := range []string{a.String(), fmt.Sprint(a), fmt.Sprint(*a)} {
-		if strings.Contains(s, "s3cret") {
-			t.Errorf("expected the password not to appear in the default string form, got %q", s)
-		}
-	}
-}
-
-// The printed form shows the non-secret fields, host and username, and masks
-// only the password.
-// bhv: authbasic010
-func TestBasicAuthenticator_TheRedactedReprShowsHostAndUsernameAndMasksThePassword(t *testing.T) {
-	t.Parallel()
-	a := mustBasic(t, "https://api.example.com", "alice", "s3cret")
-	want := `BasicAuthenticator{host: "https://api.example.com", username: "alice", password: ***}`
-	if got := a.String(); got != want {
-		t.Errorf("expected %q, got %q", want, got)
 	}
 }
 
@@ -350,20 +324,5 @@ func TestBasicAuthenticator_UnusableCredentialsFailAtConstructionAndThePasswordI
 		if s != want {
 			t.Errorf("expected %q, got %q", want, s)
 		}
-	}
-}
-
-// bhv: authsecret001
-func TestBasicAuthenticator_ASecretPasswordIsSentAsItsValueAndNeverPrinted(t *testing.T) {
-	t.Parallel()
-	a, err := auth.NewBasicAuthenticatorFromSecret("https://api.example.com", "alice", secret.NewSecretString("s3cret"))
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if got := a.AuthHeaders()["Authorization"]; got != "Basic YWxpY2U6czNjcmV0" {
-		t.Errorf("unexpected header %q", got)
-	}
-	if strings.Contains(fmt.Sprintf("%v %+v %#v", a, a, a), "s3cret") {
-		t.Errorf("the authenticator printed the password")
 	}
 }

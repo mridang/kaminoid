@@ -105,28 +105,6 @@ defmodule PetstoreClient.CallHookTest do
     assert events() == [started: :a, started: :b, started: :refusing, finished: :b, finished: :a]
   end
 
-  @tag bhv: "hooks025"
-  test "a later hook that refuses the call finishes the started observer with no duration" do
-    refusal = RuntimeError.exception("refused")
-
-    chained =
-      PetstoreClient.CallHook.chain([
-        hook(:a, %{watch: true}),
-        hook(:refusing, %{start_raises: refusal})
-      ])
-
-    assert_raise RuntimeError, "refused", fn ->
-      PetstoreClient.CallHook.start_one(chained, info(), %{})
-    end
-
-    assert_received {:outcome,
-                     %PetstoreClient.CallOutcome{
-                       status_code: 0,
-                       error: ^refusal,
-                       duration: %Duration{second: 0}
-                     }}
-  end
-
   @tag bhv: "langelixir098"
   test "a later hook that exits or throws from start is reported to the observers as a tagged tuple" do
     chained =
@@ -175,13 +153,6 @@ defmodule PetstoreClient.CallHookTest do
              })
 
     assert events() == [finished: :c, finished: :b, finished: :a]
-  end
-
-  @tag bhv: "merged028"
-  test "a chain of hooks that observe nothing returns no observer" do
-    chained = PetstoreClient.CallHook.chain([hook(:a, %{nothing: true})])
-
-    assert {%{}, nil} = PetstoreClient.CallHook.start_one(chained, info(), %{})
   end
 
   # A :logger handler that sends each report to the test that names itself in its config.

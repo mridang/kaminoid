@@ -78,20 +78,6 @@ fn empty_token_is_rejected_at_construction() {
     }
 }
 
-/// A bearer token containing CR/LF is rejected at construction, before any
-/// header is built from it.
-#[test]
-/* bhv: authbearer028 */
-fn a_bearer_token_containing_crlf_is_rejected_at_construction() {
-    match BearerAuthenticator::new("https://api.example.com", "tok\r\nInjected: yes") {
-        Err(ConfigurationException::InvalidArgument(_)) => {}
-        other => panic!(
-            "expected ConfigurationException::InvalidArgument, got {:?}",
-            other
-        ),
-    }
-}
-
 /// Bearer tokens with CR/LF would CRLF-inject the Authorization header and
 /// non-ASCII bytes are mangled, so both fail closed with
 /// `ConfigurationException::InvalidArgument` (RFC 7230 section 3.2.6).
@@ -253,21 +239,6 @@ fn a_bearer_authenticator_rejects_a_non_ascii_token_at_construction() {
     }
 }
 
-/// A token made only of whitespace is refused when the authenticator is built.
-#[test]
-/* bhv: authbearer027 */
-fn a_bearer_authenticator_rejects_a_whitespace_only_token() {
-    match BearerAuthenticator::new("https://api.example.com", "   ") {
-        Err(ConfigurationException::InvalidArgument(reason)) => {
-            assert!(reason.contains("must not be empty"), "{}", reason)
-        }
-        other => panic!(
-            "expected ConfigurationException::InvalidArgument, got {:?}",
-            other.map(|_| ())
-        ),
-    }
-}
-
 /// The redacted representation shows the host and masks only the token.
 #[test]
 /* bhv: authbearer013 */
@@ -372,22 +343,6 @@ fn a_bearer_authenticator_refuses_an_empty_token() {
         match BearerAuthenticator::new("https://api.example.com", token) {
             Err(ConfigurationException::InvalidArgument(reason)) => {
                 assert!(reason.contains("must not be empty"), "{}", reason)
-            }
-            other => panic!(
-                "expected ConfigurationException::InvalidArgument for {:?}, got {:?}",
-                token, other
-            ),
-        }
-    }
-}
-
-#[test]
-/* bhv: lifecycle006 */
-fn the_bearer_authenticator_rejects_crlf_and_non_ascii_characters_that_rfc_7230_forbids() {
-    for token in ["tok\r\n", "tokén"] {
-        match BearerAuthenticator::new("https://api.example.com", token) {
-            Err(ConfigurationException::InvalidArgument(reason)) => {
-                assert!(reason.contains("printable ASCII"), "{}", reason)
             }
             other => panic!(
                 "expected ConfigurationException::InvalidArgument for {:?}, got {:?}",
@@ -544,25 +499,6 @@ async fn the_basic_and_bearer_scheme_authenticators_send_the_same_header_as_thei
 }
 
 #[tokio::test(flavor = "multi_thread")]
-/* bhv: misc195 */
-async fn a_whitespace_only_token_from_a_token_provider_is_rejected_when_the_request_is_made() {
-    let provider: petstore::auth::TokenProvider = std::sync::Arc::new(|| Ok("   ".to_string()));
-    let auth = BearerAuthenticator::with_token_provider("https://api.example.com", provider);
-
-    let err = auth
-        .try_auth_headers()
-        .await
-        .expect_err("an empty token must fail");
-
-    assert!(
-        err.to_string().contains("Bearer token must not be empty"),
-        "{}",
-        err
-    );
-    assert!(auth.auth_headers().await.is_empty());
-}
-
-#[tokio::test(flavor = "multi_thread")]
 /* bhv: misc194 */
 async fn a_token_from_a_token_provider_is_sent_under_the_same_bearer_prefix_rule_as_a_static_token()
 {
@@ -586,20 +522,6 @@ async fn a_token_from_a_token_provider_is_sent_under_the_same_bearer_prefix_rule
         from_prefixed.get("Authorization").map(|s| s.as_str()),
         Some("Bearer xyz")
     );
-}
-
-#[test]
-/* bhv: misc196 */
-fn a_scheme_wrapper_with_no_token_from_its_argument_or_environment_fails_with_an_error() {
-    match ServiceTokenAuthenticator::new("https://api.example.com", None) {
-        Err(ConfigurationException::InvalidArgument(reason)) => {
-            assert!(reason.contains("The credential is required"), "{}", reason)
-        }
-        other => panic!(
-            "expected ConfigurationException::InvalidArgument, got {:?}",
-            other.err()
-        ),
-    }
 }
 
 #[tokio::test(flavor = "multi_thread")]

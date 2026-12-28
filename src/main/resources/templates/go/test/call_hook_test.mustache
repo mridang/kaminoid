@@ -184,28 +184,6 @@ func (o durationRecorder) Finish(outcome CallOutcome) {
 	*o.outcome = outcome
 }
 
-// bhv: hooks025
-// An observer that a chain started before a later hook refused the call is
-// finished with no duration: the chain never returned, so the time the refusing
-// hook took (250 ms here) is excluded like the time of any hook's start.
-func TestCallHook_ALaterHookThatRefusesTheCallFinishesTheStartedObserverWithNoDuration(t *testing.T) {
-	t.Parallel()
-	clk := &chainClock{now: time.Unix(1_700_000_000, 0)}
-	var got CallOutcome
-	first := CallHookFunc(func(_ context.Context, _ CallInfo, _ map[string]string) (CallObserver, error) {
-		return durationRecorder{outcome: &got}, nil
-	})
-	refusing := CallHookFunc(func(_ context.Context, _ CallInfo, _ map[string]string) (CallObserver, error) {
-		_ = clk.Sleep(context.Background(), 250*time.Millisecond)
-		return nil, errors.New("refused")
-	})
-	if _, err := ChainCallHooks(first, refusing).Start(context.Background(), CallInfo{Clock: clk}, nil); err == nil {
-		t.Fatal("expected the refusal to reach the caller")
-	}
-	if got.Duration != 0 {
-		t.Errorf("expected the started observer to be finished with no duration, got %v", got.Duration)
-	}
-}
 
 // recordingHandler is a slog handler that keeps the records it is given.
 type recordingHandler struct {

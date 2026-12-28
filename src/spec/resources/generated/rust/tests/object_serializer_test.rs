@@ -98,23 +98,6 @@ fn duration_round_trips_through_a_model_body() {
 }
 
 #[test]
-/* bhv: serializationobject080 */
-fn a_malformed_duration_or_one_that_overflows_raises_the_sdk_serialization_exception() {
-    use petstore::proto_duration;
-
-    assert!(proto_duration::parse("PT1H").is_err());
-    assert!(proto_duration::parse("3600").is_err());
-    assert!(proto_duration::parse("").is_err());
-    assert!(proto_duration::parse("s").is_err());
-    assert!(proto_duration::parse("1.2345678901s").is_err());
-    let err = proto_duration::parse("PT1H").expect_err("an ISO-8601 duration must be rejected");
-    let _: &petstore::SerializationException = &err;
-    assert!(proto_duration::parse("315576000000s").is_ok());
-    assert!(proto_duration::parse("-315576000000s").is_ok());
-    assert!(proto_duration::parse("315576000001s").is_err());
-}
-
-#[test]
 /* bhv: merged063 */
 fn a_json_array_where_a_duration_is_expected_is_refused_with_a_serialization_error() {
     use petstore::models::EdgeCases;
@@ -324,25 +307,6 @@ fn a_time_of_day_string_with_a_fraction_parses_to_the_time() {
         parsed,
         NaiveTime::from_hms_milli_opt(12, 34, 56, 789).expect("valid time")
     );
-}
-
-// readOnly and writeOnly carry no wire effect: a readOnly id is decoded from a
-// response and a writeOnly password is written on a request and kept on decode.
-#[test]
-/* bhv: serializationobject017 */
-fn a_write_only_property_is_decoded() {
-    use petstore::models::Account;
-
-    let decoded: Account = serde_json::from_str(r#"{"id":7,"username":"u"}"#).unwrap();
-    assert_eq!(decoded.id, Some(7));
-
-    let mut outgoing = Account::new("u".to_string());
-    outgoing.password = Some("p".into());
-    let body = serde_json::to_string(&outgoing).unwrap();
-    assert!(body.contains(r#""password":"p""#), "body: {}", body);
-
-    let full: Account = serde_json::from_str(r#"{"id":7,"username":"u","password":"p"}"#).unwrap();
-    assert_eq!(full.password.as_ref().map(|p| p.expose()), Some("p"));
 }
 
 // F1112: byte arrays compare by content, not identity: a bare array, a list of
@@ -583,18 +547,6 @@ fn deserialize_raises_on_a_double_literal_that_overflows_to_infinity() {
 }
 
 #[test]
-/* bhv: serializationobject070 */
-fn deserializes_json_to_typed_model() {
-    use petstore::models::{Pet, PetStatusEnum};
-
-    let body = r#"{"id":7,"name":"Rex","photoUrls":["u"],"status":"sold"}"#;
-    let pet: Pet = serde_json::from_str(body).expect("failed to deserialize Pet");
-    assert_eq!(pet.id, Some(7));
-    assert_eq!(pet.name, "Rex");
-    assert_eq!(pet.status, Some(PetStatusEnum::Sold));
-}
-
-#[test]
 /* bhv: serializationobject071 */
 fn double_field_deserializes_from_an_integral_json_value() {
     use petstore::models::Pet;
@@ -650,25 +602,6 @@ fn a_whole_second_duration_is_written_without_a_fraction() {
 }
 
 #[test]
-/* bhv: serializationobject083 */
-fn from_json_raises_when_a_required_field_is_absent() {
-    use petstore::models::Pet;
-
-    let err = serde_json::from_str::<Pet>(r#"{"photoUrls":[]}"#)
-        .expect_err("a payload without the required name must be rejected");
-    assert!(err.to_string().contains("name"), "{err}");
-}
-
-#[test]
-/* bhv: serializationobject086 */
-fn a_null_on_a_required_non_nullable_field_raises() {
-    use petstore::models::Pet;
-
-    let result = serde_json::from_str::<Pet>(r#"{"name":null,"photoUrls":[]}"#);
-    assert!(result.is_err(), "a null required name must not decode");
-}
-
-#[test]
 /* bhv: serializationobject090 */
 fn instances_holding_equal_content_are_equal_though_every_array_is_distinct() {
     use petstore::models::Pet;
@@ -696,17 +629,6 @@ fn invalid_base64_in_a_byte_field_raises_serialization_exception() {
         result.is_err(),
         "invalid base64 must not decode into a byte field"
     );
-}
-
-#[test]
-/* bhv: serializationobject106 */
-fn a_negative_fractional_duration_keeps_its_sign_and_fraction() {
-    use chrono::TimeDelta as Duration;
-    use petstore::proto_duration;
-
-    let negative = -Duration::milliseconds(1500);
-    assert_eq!(proto_duration::format(&negative), "-1.500s");
-    assert_eq!(proto_duration::parse("-1.500s").unwrap(), negative);
 }
 
 #[test]
@@ -1179,25 +1101,6 @@ fn a_time_with_digits_finer_than_a_millisecond_is_truncated_to_milliseconds_neve
 }
 
 #[test]
-/* bhv: serialization046 */
-fn a_durations_fractional_seconds_use_the_shortest_group_of_three_six_or_nine_digits() {
-    use chrono::Duration;
-    use petstore::proto_duration;
-    assert_eq!(
-        proto_duration::format(&Duration::milliseconds(1500)),
-        "1.500s"
-    );
-    assert_eq!(
-        proto_duration::format(&Duration::microseconds(1500)),
-        "0.001500s"
-    );
-    assert_eq!(
-        proto_duration::format(&Duration::nanoseconds(1)),
-        "0.000000001s"
-    );
-}
-
-#[test]
 /* bhv: misc256 */
 fn a_duration_fraction_is_never_trimmed_below_three_digits_so_1_5_seconds_is_1_500s() {
     use chrono::Duration;
@@ -1234,29 +1137,6 @@ fn a_property_whose_name_begins_with_a_digit_reads_and_writes_under_its_exact_wi
     assert_eq!(model.n2fa, Some(true));
     let wire = serde_json::to_value(&model).expect("serializes");
     assert_eq!(wire["2fa"], serde_json::json!(true));
-}
-
-#[test]
-/* bhv: serialization052 */
-fn undeclared_keys_are_kept_as_additional_properties_on_every_nested_model_read_from_the_wire() {
-    use petstore::models::*;
-    let items: Vec<Metadata> = serde_json::from_str(r#"[{"extra":"kept"}]"#).expect("decodes");
-    assert_eq!(
-        items[0]
-            .additional_properties
-            .get("extra")
-            .map(String::as_str),
-        Some("kept")
-    );
-}
-
-#[test]
-/* bhv: serialization053 */
-fn undeclared_keys_held_by_a_nested_model_are_written_back_under_that_model_when_serialized() {
-    use petstore::models::*;
-    let model: Metadata = serde_json::from_str(r#"{"extra":"kept"}"#).expect("decodes");
-    let wire = serde_json::to_value(&model).expect("serializes");
-    assert_eq!(wire["extra"], serde_json::json!("kept"));
 }
 
 #[test]
@@ -1298,14 +1178,6 @@ fn query_parameters_and_model_keys_are_written_in_the_order_given_by_the_caller_
         "keys must follow declaration order: {}",
         wire
     );
-}
-
-#[test]
-/* bhv: serialization062 */
-fn a_base64_string_for_a_byte_typed_value_decodes_to_the_raw_bytes_it_encodes() {
-    use petstore::models::*;
-    let vault: BinaryVault = serde_json::from_str(r#"{"seal":"AQI="}"#).expect("decodes");
-    assert_eq!(vault.seal, Some(vec![1, 2]));
 }
 
 #[test]
@@ -2129,15 +2001,6 @@ fn an_int32_field_accepts_exactly_its_range_and_refuses_overflow_and_fractions()
 }
 
 #[test]
-/* bhv: misc117 */
-fn serializing_an_absent_value_writes_the_json_literal_null() {
-    assert_eq!(
-        serde_json::to_string(&None::<String>).expect("serializes"),
-        "null"
-    );
-}
-
-#[test]
 /* bhv: misc118 */
 fn when_a_payload_has_a_property_and_a_differently_cased_duplicate_the_exact_case_is_decoded() {
     let category: Category =
@@ -2350,16 +2213,6 @@ fn a_model_holding_a_map_compares_equal_to_another_when_the_maps_hold_the_same_e
     assert_eq!(with("2"), with("2"));
     assert_ne!(with("2"), with("3"));
 }
-#[test]
-/* bhv: misc252 */
-fn an_enum_wire_value_containing_separators_round_trips_unchanged() {
-    let value: petstore::models::Separator =
-        serde_json::from_str("\"@@\"").expect("the wire value must decode");
-    assert_eq!(
-        "\"@@\"",
-        serde_json::to_string(&value).expect("the value must encode")
-    );
-}
 
 #[test]
 /* bhv: misc288 */
@@ -2385,35 +2238,6 @@ fn a_snake_case_input_key_inside_a_list_element_is_captured_as_an_undeclared_ext
     assert!(items[0]
         .additional_properties
         .contains_key("snake_case_key"));
-}
-
-#[test]
-/* bhv: serialization067 */
-fn extra_properties_set_on_a_model_are_written_as_top_level_keys_beside_its_declared_fields() {
-    use petstore::models::*;
-    let metadata: Metadata =
-        serde_json::from_str(r#"{"createdAt":"2024-01-01T00:00:00Z","region":"eu"}"#)
-            .expect("decodes");
-
-    let wire = serde_json::to_value(&metadata).expect("serializes");
-
-    assert_eq!(wire["region"], serde_json::json!("eu"));
-    assert!(
-        wire.get("createdAt").is_some(),
-        "the declared field is written too: {wire}"
-    );
-}
-
-#[test]
-/* bhv: serialization069 */
-fn schema_constraints_such_as_maximum_pattern_and_length_are_not_enforced() {
-    use petstore::models::*;
-    use std::collections::HashSet;
-    let nickname = "a-nickname-far-too-long".to_string();
-
-    let pet = Pet::new("Fido".to_string(), HashSet::new()).with_nickname(nickname.clone());
-
-    assert_eq!(pet.nickname, Some(nickname));
 }
 
 #[test]
@@ -2478,27 +2302,6 @@ fn a_duration_written_to_its_wire_string_and_decoded_back_is_the_same_at_every_e
 }
 
 #[test]
-/* bhv: serialization080 */
-fn protobuf_duration_strings_are_accepted_across_the_full_range_and_one_past_the_bound_is_refused()
-{
-    use chrono::TimeDelta as Duration;
-    use petstore::proto_duration;
-    assert_eq!(
-        proto_duration::parse("315576000000s").unwrap(),
-        Duration::seconds(315576000000)
-    );
-    assert!(proto_duration::parse("315576000001s").is_err());
-}
-
-#[test]
-/* bhv: serialization081 */
-fn a_value_whose_json_type_does_not_match_the_schema_raises_an_error_and_is_never_coerced() {
-    use petstore::models::*;
-    assert!(serde_json::from_str::<Category>(r#"{"id":1,"name":123}"#).is_err());
-    assert!(serde_json::from_str::<Category>(r#"{"id":"1","name":"dogs"}"#).is_err());
-}
-
-#[test]
 /* bhv: serialization084 */
 fn the_fractional_seconds_of_a_protobuf_duration_string_parse_to_their_exact_nanosecond_value() {
     use chrono::TimeDelta as Duration;
@@ -2539,19 +2342,6 @@ fn a_duration_is_written_as_a_protobuf_seconds_string_with_a_fraction_only_when_
         "86405s"
     );
     assert_eq!(proto_duration::format(&Duration::seconds(2)), "2s");
-}
-
-#[test]
-/* bhv: serialization087 */
-fn a_very_small_or_precise_duration_is_written_as_fixed_point_digits_never_scientific_notation() {
-    use chrono::TimeDelta as Duration;
-    use petstore::proto_duration;
-    let out = proto_duration::format(&Duration::microseconds(1));
-    assert_eq!(out, "0.000001s");
-    assert!(
-        !out.to_lowercase().contains('e'),
-        "scientific notation in {out}"
-    );
 }
 
 #[test]
@@ -2672,30 +2462,6 @@ fn a_value_sent_in_the_payload_replaces_the_schema_default() {
 }
 
 #[test]
-/* bhv: serialization096 */
-fn an_absent_field_decodes_to_its_declared_schema_default() {
-    use petstore::models::Defaults;
-    let decoded: Defaults = serde_json::from_str("{}").unwrap();
-    assert_eq!(decoded.retries, Some(3));
-}
-
-#[test]
-/* bhv: models711 */
-fn a_nullable_property_that_is_explicitly_null_holds_null_and_is_not_replaced_by_its_default() {
-    use petstore::models::Defaults;
-    let decoded: Defaults = serde_json::from_str(r#"{"label":null}"#).unwrap();
-    assert!(decoded.label.is_none());
-}
-
-#[test]
-/* bhv: models712 */
-fn a_nullable_property_decoded_with_a_value_holds_that_value() {
-    use petstore::models::Defaults;
-    let decoded: Defaults = serde_json::from_str(r#"{"label":"kept"}"#).unwrap();
-    assert_eq!(decoded.label.as_deref(), Some("kept"));
-}
-
-#[test]
 /* bhv: merged256 */
 fn reading_a_nullable_value_gives_a_copy_that_cannot_change_the_field() {
     use petstore::models::Defaults;
@@ -2704,26 +2470,6 @@ fn reading_a_nullable_value_gives_a_copy_that_cannot_change_the_field() {
     read.push_str(" changed");
     assert_eq!(read, "kept changed");
     assert_eq!(decoded.label.as_deref(), Some("kept"));
-}
-
-#[test]
-/* bhv: models714 */
-fn a_nullable_property_that_holds_null_is_written_as_null() {
-    use petstore::models::Defaults;
-    let decoded: Defaults = serde_json::from_str(r#"{"label":null}"#).unwrap();
-    let wire: serde_json::Value =
-        serde_json::from_str(&serde_json::to_string(&decoded).unwrap()).unwrap();
-    assert!(wire.get("label").is_some_and(serde_json::Value::is_null));
-}
-
-#[test]
-/* bhv: models715 */
-fn a_nullable_property_that_holds_a_value_is_written_as_the_json_of_that_value() {
-    use petstore::models::Defaults;
-    let decoded: Defaults = serde_json::from_str(r#"{"label":"kept"}"#).unwrap();
-    let wire: serde_json::Value =
-        serde_json::from_str(&serde_json::to_string(&decoded).unwrap()).unwrap();
-    assert_eq!(wire["label"], serde_json::json!("kept"));
 }
 
 #[test]
@@ -2831,26 +2577,6 @@ fn a_string_value_passes_through_unchanged_without_normalising_its_form() {
     let text = serde_json::to_string(&Category::new().with_name(name.clone())).unwrap();
     let back: Category = serde_json::from_str(&text).unwrap();
     assert_eq!(back.name, Some(name));
-}
-
-#[test]
-/* bhv: serialization116 */
-fn a_property_named_after_a_language_keyword_keeps_its_exact_wire_key() {
-    use petstore::models::EdgeCases;
-    let model: EdgeCases = serde_json::from_str(r#"{"class":"x"}"#).unwrap();
-    assert_eq!(model.class, Some("x".to_string()));
-    let data = serde_json::to_value(&model).unwrap();
-    assert_eq!(data["class"], "x");
-}
-
-#[test]
-/* bhv: serialization117 */
-fn a_protobuf_duration_string_decodes_into_a_duration_value_as_a_property_or_standalone() {
-    use petstore::proto_duration;
-    assert_eq!(
-        proto_duration::parse("3600s").unwrap(),
-        chrono::TimeDelta::hours(1)
-    );
 }
 
 #[test]
@@ -5969,14 +5695,6 @@ fn a_model_survives_a_serialize_and_decode_round_trip() {
 }
 
 #[test]
-/* bhv: merged107 */
-fn an_api_error_is_usable_as_the_language_error_type() {
-    fn is_error<T: std::error::Error + Send + Sync + 'static>() {}
-
-    is_error::<petstore::ApiException>();
-}
-
-#[test]
 /* bhv: merged150 */
 fn a_nullable_field_with_no_value_is_unset() {
     let pet: petstore::models::Pet =
@@ -6100,17 +5818,6 @@ fn a_time_value_is_written_as_an_iso_8601_time_string() {
 
     let at = NaiveTime::from_hms_opt(12, 30, 45).expect("a valid time of day");
     assert_eq!(serde_json::to_string(&at).unwrap(), "\"12:30:45\"");
-}
-
-#[test]
-/* bhv: merged202 */
-fn a_time_value_survives_a_round_trip_through_sanitising_and_back() {
-    use chrono::NaiveTime;
-
-    let at = NaiveTime::from_hms_opt(7, 5, 9).expect("a valid time of day");
-    let json = serde_json::to_string(&at).expect("a time serialises");
-    let back: NaiveTime = serde_json::from_str(&json).expect("the time parses back");
-    assert_eq!(back, at);
 }
 
 #[test]

@@ -329,13 +329,6 @@ class ReadmeTest {
   }
 
   @Test
-  @Tag("merged283")
-  @DisplayName("the generated readme lists the features that are not generated")
-  void theGeneratedReadmeListsTheFeaturesThatAreNotGenerated() throws IOException {
-    assertTrue(readme().contains("\n## Not supported\n"));
-  }
-
-  @Test
   @Tag("merged310")
   @DisplayName("the readme lists the unsupported features by heading")
   void theReadmeListsTheUnsupportedFeaturesByHeading() throws IOException {

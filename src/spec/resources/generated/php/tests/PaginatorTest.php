@@ -812,10 +812,6 @@ test('a request url on a pages method is the first page only, and the next pages
     expect([$links->query(0), $links->query(1)])->toBe([['p' => '1', 'extra' => '1'], ['p' => '2']]);
 })->group('pagination960');
 
-test('the first rel parameter of a link header decides its relations, even when it is empty.', function (): void {
-    expect(\PetstoreClient\LinkHeader::next('<https://api.example.com/items?page=2>; rel=""; rel="next"'))->toBeNull();
-})->group('merged278');
-
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a link relation list is split on any white space, tabs and runs of spaces included', function (string $line, array $relations): void {
     expect(\PetstoreClient\LinkHeader::parse($line)[0]['relations'])->toBe($relations);

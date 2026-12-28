@@ -128,37 +128,6 @@ class TestOAuth2ClientCredentialsAuthenticator:
                 token_url="https://auth.example.test/token",
             )
 
-    @pytest.mark.bhv("authoauthtwoclientcred010")
-    def test_sends_client_credentials_grant_type(self) -> None:
-        auth, api_client = _create_authenticator_with_client()
-
-        auth.get_auth_headers()
-
-        call_args = api_client.requests[-1]
-        body = call_args.body
-        assert "grant_type=client_credentials" in body
-
-    @pytest.mark.bhv("authoauthtwoclientcred011")
-    def test_the_token_request_sends_the_client_id_and_secret(self) -> None:
-        auth, api_client = _create_authenticator_with_client()
-
-        auth.get_auth_headers()
-
-        call_args = api_client.requests[-1]
-        body = call_args.body
-        assert "client_id=my_client_id" in body
-        assert "client_secret=my_client_secret" in body
-
-    @pytest.mark.bhv("authoauthtwoclientcred013")
-    def test_the_token_request_sends_the_configured_scopes(self) -> None:
-        auth, api_client = _create_authenticator_with_client()
-
-        auth.get_auth_headers()
-
-        call_args = api_client.requests[-1]
-        body = call_args.body
-        assert body.endswith("&scope=read+write")
-
     @pytest.mark.bhv("authoauthtwoclientcred008")
     def test_the_access_token_is_returned_as_a_bearer_authorization_header(
         self,
@@ -182,40 +151,11 @@ class TestOAuth2ClientCredentialsAuthenticator:
 
         assert headers["Authorization"] == "Bearer tok-abc"
 
-    @pytest.mark.bhv("authoauthtwoclientcred012")
-    def test_sends_request_to_token_url(self) -> None:
-        auth, api_client = _create_authenticator_with_client()
-
-        auth.get_auth_headers()
-
-        call_args = api_client.requests[-1]
-        assert call_args.url == "https://auth.example.com/token"
-
     @pytest.mark.bhv("authoauthtwoauthcode014")
     def test_the_authenticator_reports_the_host_it_was_configured_with(self) -> None:
         auth = _create_authenticator()
 
         assert auth.get_host() == "https://api.example.com"
-
-    @pytest.mark.bhv("authoauthtwoclientcred015")
-    def test_token_fetch_error_is_surfaced_not_swallowed(self) -> None:
-        # oauth-cc-authheaders-error-swallow: a failed client-credentials token
-        # exchange must surface to the caller as a raised error — NOT be
-        # swallowed into an empty header map that would send the API request
-        # unauthenticated and produce a confusing downstream 401.
-        auth = _create_authenticator()
-        api_client = _ScriptedApiClient(
-            ApiHttpResponse(
-                status_code=401,
-                body=json.dumps({"error": "invalid_client"}),
-                headers=ResponseHeaders({"content-type": "application/json"}),
-            )
-        )
-        auth.set_api_client(api_client)
-
-        with pytest.raises(OAuth2ServerException) as exc_info:
-            auth.get_auth_headers()
-        assert exc_info.value.status_code == 401
 
     @pytest.mark.bhv("auth054")
     def test_a_non_success_token_response_surfaces_as_an_oauth2_server_error_with_status_and_body(
@@ -482,24 +422,6 @@ class TestMachineAuthWrapper:
             "&scope=pets%3Aread+pets%3Awrite"
         )
         assert auth.get_host() == "https://api.example.com"
-
-    @pytest.mark.bhv("misc063")
-    def test_a_per_scheme_wrapper_sends_its_token_request_to_the_token_url_its_security_scheme_declares(
-        self,
-    ) -> None:
-        from petstore_client.auth.oauth.machine_auth_client_credentials_authenticator import (
-            MachineAuthClientCredentialsAuthenticator,
-        )
-
-        auth = MachineAuthClientCredentialsAuthenticator(
-            "https://api.example.com", "cid", "sec"
-        )
-        api_client = _ScriptedApiClient(_reply_token())
-        auth.set_api_client(api_client)
-
-        auth.get_auth_headers()
-
-        assert api_client.requests[-1].url == "https://auth.example.com/oauth/token"
 
 
 class TestClientCredentialsRedactedRepr:

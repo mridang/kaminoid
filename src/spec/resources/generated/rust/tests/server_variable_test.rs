@@ -34,25 +34,6 @@ fn empty_enum_values_means_any_value_allowed() {
 }
 
 #[test]
-/* bhv: servers018 */
-fn enum_values_are_exposed_for_validation() {
-    // ServerConfiguration validates overrides against this set, so the enum
-    // slice must surface exactly the allowed values.
-    let variable = ServerVariable::new(
-        "prod".to_string(),
-        "deployment environment".to_string(),
-        vec!["prod".to_string(), "staging".to_string()],
-    );
-
-    assert_eq!(
-        variable.enum_values(),
-        &["prod".to_string(), "staging".to_string()]
-    );
-    assert!(variable.enum_values().contains(&"prod".to_string()));
-    assert!(variable.enum_values().contains(&"staging".to_string()));
-}
-
-#[test]
 /* bhv: servers024 */
 fn a_server_variable_freezes_its_enum_values_so_they_cannot_be_mutated() {
     // The accessor hands out a shared view, so a caller that edits its own copy

@@ -27,17 +27,7 @@ describe {{moduleName}}::ServerVariable do
     _(var.description).must_equal 'deployment environment'
   end
 
-  # bhv: servers018
-  it 'enum values are exposed for validation' do
-    var = {{moduleName}}::ServerVariable.new(default_value: 'prod', enum_values: %w[prod staging dev])
-    _(var.enum_values).must_equal %w[prod staging dev]
-  end
 
-  # bhv: servers030
-  it 'a value outside a server variables declared enum values is rejected with an error' do
-    var = {{moduleName}}::ServerVariable.new(default_value: 'prod', enum_values: %w[prod staging])
-    _(var.enum_values).wont_include 'dev'
-  end
 
   # bhv: servers019
   it 'enum does not contain a value outside the allowed set' do

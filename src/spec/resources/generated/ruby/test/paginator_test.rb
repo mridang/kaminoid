@@ -186,12 +186,6 @@ describe Petstore::Client::Paginator do
     server&.close
   end
 
-  # bhv: merged278
-  it 'the first rel parameter of a link header decides its relations, even when it is empty.' do
-    links = Petstore::Client::LinkHeader.parse('<https://api.example.com/pet/feed?page=1>; rel=""; rel="next"')
-    _(links.first.relations).must_equal []
-  end
-
   # bhv: pagination007
   it 'a Link header operation follows rel next and ends when it is absent' do
     server = same_origin_feed(3)

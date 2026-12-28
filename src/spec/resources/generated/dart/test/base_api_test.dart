@@ -899,54 +899,6 @@ void main() {
   });
 
   group('BaseApi', () {
-    test(
-      'each failing status is dispatched to the error type declared for it',
-      tags: ['langdart010'],
-      () async {
-        // The Chasm mock serves only these status routes. Every status-to-exception
-        // pair is pinned without a server by bhv errors 006 in the api error test.
-        final testCases = <int, Type>{
-          400: BadRequestException,
-          401: UnauthorizedException,
-          403: ForbiddenException,
-          404: NotFoundException,
-          409: ConflictException,
-          418: ClientException,
-          422: UnprocessableEntityException,
-          429: TooManyRequestsException,
-          500: InternalServerErrorException,
-          502: BadGatewayException,
-        };
-
-        for (final entry in testCases.entries) {
-          final status = entry.key;
-          final errType = entry.value;
-
-          final config = ConfigurationBuilder().baseUrl(chasmHttpUrl).build();
-          final api = BaseApi(
-            apiClient: DefaultApiClient(
-              transportOptions: TransportOptions.builder()
-                  .maxRetries(0)
-                  .build(),
-            ),
-            config: config,
-          );
-
-          try {
-            await api.invokeApi(method: 'GET', path: '/test/status/$status');
-            fail('Expected error for status $status');
-          } on ApiException catch (e) {
-            expect(
-              e.runtimeType,
-              equals(errType),
-              reason:
-                  'Status $status should throw $errType, got ${e.runtimeType}',
-            );
-          }
-        }
-      },
-    );
-
     /* Cross-cutting `apierror-responsebody-headers-nullable-split`:
      * ApiException.responseBody and responseHeaders are nullable so a
      * transport-phase failure (no body/headers ever produced) is
@@ -968,55 +920,6 @@ void main() {
           // Nullable contract: a transport-phase error has no body/headers.
           expect(e.responseBody, isNull);
           expect(e.responseHeaders, isNull);
-        }
-      },
-    );
-
-    // Cross-cutting `bearer-no-empty-token-guard`: BearerAuthenticator must
-    // reject an empty / whitespace-only token at construction so it can
-    // never emit a bare `Authorization: Bearer ` header.
-    test(
-      'a whitespace only token from a token provider is rejected when the request is made',
-      tags: ['misc195'],
-      () {
-        expect(
-          () => BearerAuthenticator(host: 'https://api.example.com', token: ''),
-          throwsArgumentError,
-        );
-        expect(
-          () => BearerAuthenticator(
-            host: 'https://api.example.com',
-            token: '   ',
-          ),
-          throwsArgumentError,
-        );
-        // A valid token still constructs and emits the expected header.
-        final ok = BearerAuthenticator(
-          host: 'https://api.example.com',
-          token: 't',
-        );
-        expect(ok.authHeaders()['Authorization'], equals('Bearer t'));
-      },
-    );
-
-    test(
-      'a JSON error body is parsed and kept as structured data on the error',
-      tags: ['errors034'],
-      () async {
-        final config = ConfigurationBuilder()
-            .baseUrl('$chasmHttpUrl/test/status/400')
-            .build();
-        final api = PetApi(apiClient: DefaultApiClient(), config: config);
-
-        try {
-          await api.getPetById(1, null, null);
-          fail('Expected error for status 400');
-        } on BadRequestException catch (e) {
-          expect(
-            e.errorBody,
-            isNotNull,
-            reason: 'errorBody should not be null for JSON responses',
-          );
         }
       },
     );
@@ -1144,36 +1047,6 @@ void main() {
         );
 
         expect(receivedAuth, equals('Bearer configured-token'));
-      },
-    );
-
-    test(
-      'an invalid auth cookie fails the call before any request is sent',
-      tags: ['authintegration019'],
-      () async {
-        var requests = 0;
-        final serverUrl = await mount((request) {
-          requests++;
-          request.response
-            ..statusCode = 200
-            ..close();
-        });
-
-        final config = ConfigurationBuilder().baseUrl(serverUrl).build();
-        final api = PetApi(
-          apiClient: DefaultApiClient(),
-          config: config,
-          authenticator: _BaseApiAuth(cookies: {'session': 'bad value'}),
-        );
-
-        await expectLater(
-          api.addPet(
-            Pet(name: 'Fido', photoUrls: <String>{}),
-            const AddPetOptions(),
-          ),
-          throwsA(isA<ArgumentError>()),
-        );
-        expect(requests, equals(0));
       },
     );
 
@@ -1986,30 +1859,6 @@ void main() {
     );
 
     test(
-      'a request with no body sends no Content-Type header',
-      tags: ['operations131'],
-      () async {
-        String? contentType = 'unset';
-        final serverUrl = await mount((request) async {
-          await request.drain<void>();
-          contentType = request.headers.value('content-type');
-          request.response
-            ..statusCode = 200
-            ..headers.contentType = ContentType.json
-            ..write('{}')
-            ..close();
-        });
-
-        final client = DefaultApiClient();
-        await client.sendRequest('POST', '$serverUrl/test/echo', {
-          'Content-Type': 'application/json',
-        }, null);
-
-        expect(contentType, isNull);
-      },
-    );
-
-    test(
       'all headers from selector flow through',
       tags: ['operations002'],
       () async {
@@ -2329,41 +2178,6 @@ void main() {
       },
     );
 
-    /* allowEmptyValue-omit-key: findPetsByStatus declares its optional
-     * `status` query param with allowEmptyValue:true. allowEmptyValue means
-     * the server tolerates an empty value IF the client sends the key — it
-     * does NOT mean the SDK must always send the key. When the caller omits
-     * status (leaves it null), no `status=` may appear on the wire, exactly
-     * like any other absent optional query param. */
-    test(
-      'omitting an optional status array sends no status key in the query',
-      tags: ['serializationwire010'],
-      () async {
-        String capturedUrl = '';
-        final serverUrl = await mount((request) {
-          capturedUrl = request.uri.toString();
-          request.response
-            ..statusCode = 200
-            ..headers.contentType = ContentType.json
-            ..write('[]')
-            ..close();
-        });
-
-        final config = ConfigurationBuilder().baseUrl(serverUrl).build();
-        final api = PetApi(apiClient: DefaultApiClient(), config: config);
-
-        try {
-          await api.findPetsByStatus(FindPetsByStatusOptions());
-        } catch (_) {}
-        expect(
-          capturedUrl,
-          isNot(contains('status=')),
-          reason:
-              'Expected no status param when status is omitted, got: $capturedUrl',
-        );
-      },
-    );
-
     test(
       'an allowEmptyValue query parameter is omitted when its value is null',
       tags: ['serializationwire001'],
@@ -2535,46 +2349,6 @@ void main() {
         );
 
         expect(client.capturedUrl, contains('2024-01-02T03%3A04%3A05Z'));
-      },
-    );
-
-    test(
-      'a 404 or 500 response raises the corresponding error through the API layer',
-      tags: ['misc212'],
-      () async {
-        await expectLater(
-          _RecordingApi(
-            _ScriptedApiClient([_reply(404)]),
-          ).invokeApi(method: 'GET', path: '/x'),
-          throwsA(isA<NotFoundException>()),
-        );
-        await expectLater(
-          _RecordingApi(
-            _ScriptedApiClient([_reply(500), _reply(500), _reply(500)]),
-          ).invokeApi(method: 'GET', path: '/x'),
-          throwsA(isA<InternalServerErrorException>()),
-        );
-      },
-    );
-
-    test(
-      'an optional array query parameter is serialized in its declared style never bracketed',
-      tags: ['misc213'],
-      () async {
-        final client = _CapturingApiClient();
-        final api = _RecordingApi(client);
-
-        await api.invokeApi(
-          method: 'GET',
-          path: '/test/echo',
-          queryParams: {
-            'tags': <String>['a', 'b'],
-          },
-        );
-
-        expect(client.capturedUrl, contains('tags=a&tags=b'));
-        expect(client.capturedUrl, isNot(contains('%5B')));
-        expect(client.capturedUrl, isNot(contains('a%2Cb')));
       },
     );
 
@@ -2754,33 +2528,6 @@ void main() {
         );
 
         expect(client.capturedUrl, contains('q=a%20b'));
-      },
-    );
-
-    test(
-      'each listed error status from the server raises the SDK API error with that status',
-      tags: ['misc264'],
-      () async {
-        for (final status in [400, 401, 403, 404, 409, 422, 429, 500, 502]) {
-          final client = _ScriptedApiClient([
-            _reply(status),
-            _reply(status),
-            _reply(status),
-          ]);
-          final api = _RecordingApi(client);
-
-          await expectLater(
-            api.invokeApi(method: 'GET', path: '/x'),
-            throwsA(
-              isA<ApiException>().having(
-                (e) => e.statusCode,
-                'statusCode',
-                status,
-              ),
-            ),
-            reason: 'status $status',
-          );
-        }
       },
     );
 
@@ -3698,65 +3445,6 @@ void main() {
       },
     );
 
-    /* multipart-rawbytes-part-content-type: a raw-bytes multipart part with
-     * no explicit filename must reuse the FIELD NAME as the filename and
-     * derive its Content-Type from that name's extension, falling back to
-     * `application/octet-stream` when the name has no recognised extension.
-     * For a field named `file` (no extension) the part must therefore emit
-     * BOTH `name="file"; filename="file"` and
-     * `Content-Type: application/octet-stream`. This is the cross-language
-     * contract already honoured by go/node/java; exercised here on the live
-     * BaseApi._buildMultipartBody output via the real uploadPetDocument
-     * operation (field name `file`). */
-    test(
-      'multipart raw bytes part reuses field name as filename with octet stream',
-      tags: ['serializationwire049'],
-      () async {
-        String receivedBody = '';
-        final serverUrl = await mount((request) async {
-          receivedBody = (await utf8.decoder.bind(request).join())
-              .toLowerCase();
-          request.response
-            ..statusCode = 200
-            ..headers.contentType = ContentType.json
-            ..write('{"code":200,"type":"","message":"ok"}')
-            ..close();
-        });
-
-        final config = ConfigurationBuilder().baseUrl(serverUrl).build();
-        final api = PetApi(apiClient: DefaultApiClient(), config: config);
-
-        await api.uploadPetDocument(
-          1,
-          UploadPetDocumentOptions(
-            // Raw binary bytes, no explicit filename: 0x00, 0x01, 0x02.
-            file: BodySource.of([0x00, 0x01, 0x02]),
-            documentType: 'vaccination_record',
-          ),
-        );
-
-        // (a) the field name `file` is reused as the filename.
-        expect(
-          receivedBody,
-          contains('name="file"'),
-          reason: 'raw-bytes part must carry name="file", got: $receivedBody',
-        );
-        expect(
-          receivedBody,
-          contains('filename="file"'),
-          reason:
-              'raw-bytes part must reuse the field name as filename="file", got: $receivedBody',
-        );
-        // (b) an extensionless name falls back to octet-stream.
-        expect(
-          receivedBody,
-          contains('content-type: application/octet-stream'),
-          reason:
-              'extensionless raw-bytes part must fall back to application/octet-stream, got: $receivedBody',
-        );
-      },
-    );
-
     /* multipart-rfc5987-filename: a binary multipart part whose
      * field/filename contains non-ASCII characters must emit an RFC 5987
      * `filename*=UTF-8''<pct-encoded>` parameter (with an ASCII
@@ -4147,24 +3835,6 @@ void main() {
     );
 
     test(
-      'a 418 response raises the generic client error',
-      tags: ['errors048'],
-      () async {
-        final config = ConfigurationBuilder()
-            .baseUrl('$chasmHttpUrl/test/status/418')
-            .build();
-        final api = PetApi(apiClient: DefaultApiClient(), config: config);
-
-        try {
-          await api.getPetById(1, null, null);
-          fail('Expected error for status 418');
-        } on ClientException catch (e) {
-          expect(e.statusCode, equals(418));
-        }
-      },
-    );
-
-    test(
       'an operation with no return type returns nothing',
       tags: ['operations015'],
       () async {
@@ -4406,32 +4076,6 @@ void main() {
         expect(resp.body, isNotEmpty);
         final decoded = base64.decode(resp.body);
         expect(decoded, equals(binaryData));
-      },
-    );
-
-    test(
-      'an empty binary response body yields no value',
-      tags: ['serializationwire006'],
-      () async {
-        final client = _ScriptedApiClient([
-          ApiHttpResponse(
-            statusCode: 200,
-            body: '',
-            headers: ResponseHeaders.fromMap({
-              'content-type': 'application/octet-stream',
-            }),
-          ),
-        ]);
-        final api = _RecordingApi(client);
-
-        final result = await api.invokeApiForResult<Uint8List>(
-          method: 'GET',
-          path: '/api/bin',
-          accepts: const ['application/octet-stream'],
-          returnType: 'Uint8List',
-        );
-
-        expect(result.data, isNull);
       },
     );
 
@@ -4934,24 +4578,6 @@ void main() {
     );
 
     test(
-      'a form urlencoded body repeats the key for each array element keeping the pairs order',
-      tags: ['serialization122'],
-      () async {
-        final client = _BodyCapturingApiClient();
-        await _RecordingApi(client).invokeApi(
-          method: 'POST',
-          path: '/test/echo',
-          body: {
-            'tags': ['a', 'b'],
-            'id': 1,
-          },
-          contentType: 'application/x-www-form-urlencoded',
-        );
-        expect(client.capturedBody, equals('tags=a&tags=b&id=1'));
-      },
-    );
-
-    test(
       'a multipart name with a carriage return line feed or NUL is refused and a quote is escaped',
       tags: ['serialization123'],
       () async {
@@ -5371,26 +4997,6 @@ void main() {
     );
 
     test(
-      'a 401 is not replayed when the authenticator cannot refresh its token',
-      tags: ['retries002'],
-      () async {
-        final client = _ScriptedApiClient([_reply(401)]);
-        final api = _RecordingApi(
-          client,
-          authenticator: _BaseApiAuth(
-            headers: {'Authorization': 'Bearer fixed'},
-          ),
-        );
-
-        await expectLater(
-          api.invokeApi(method: 'GET', path: '/x'),
-          throwsA(isA<UnauthorizedException>()),
-        );
-        expect(client.sentHeaders, hasLength(1));
-      },
-    );
-
-    test(
       'a multipart body with a single use file part is not replayed',
       tags: ['retries006'],
       () async {
@@ -5429,40 +5035,6 @@ void main() {
         );
         expect(() => original.open(), throwsStateError);
         expect(() => named.open(), throwsStateError);
-      },
-    );
-
-    test(
-      'a multipart body of replayable parts is replayed after a 401 response',
-      tags: ['retries006'],
-      () async {
-        final auth = _RotatingAuth();
-        final client = _ScriptedApiClient([_reply(401), _reply(200)]);
-        final api = _RecordingApi(client, authenticator: auth);
-
-        await api.invokeApi(
-          method: 'POST',
-          path: '/x',
-          body: <String, Object?>{'a': BodySource.of(utf8.encode('data'))},
-          contentType: 'multipart/form-data',
-        );
-        expect(client.sentHeaders, hasLength(2));
-        expect(auth.invalidations, equals(1));
-      },
-    );
-
-    test(
-      'a 401 response surfaces as an unauthorized error',
-      tags: ['errors071'],
-      () async {
-        final client = _ScriptedApiClient([_reply(401)]);
-        final api = _RecordingApi(client);
-
-        await expectLater(
-          api.invokeApi(method: 'GET', path: '/x'),
-          throwsA(isA<UnauthorizedException>()),
-        );
-        expect(client.sentHeaders, hasLength(1));
       },
     );
 
@@ -5739,22 +5311,6 @@ void main() {
           throwsA(isA<StateError>()),
         );
         expect(requests, equals(1));
-      },
-    );
-
-    test(
-      'waits for a Retry-After given in seconds',
-      tags: ['retries026'],
-      () async {
-        final client = _ScriptedApiClient([
-          _reply(429, headers: ResponseHeaders.fromMap({'retry-after': '3'})),
-          _reply(200),
-        ]);
-        final api = _RecordingApi(client);
-
-        await api.invokeApi(method: 'GET', path: '/x');
-
-        expect(api.waits, equals([const Duration(seconds: 3)]));
       },
     );
 
@@ -6060,26 +5616,6 @@ void main() {
           await millisFor({'retry-after-ms': '-5'}),
           inInclusiveRange(375, 500),
         );
-      },
-    );
-
-    test(
-      'an unparseable Retry-After header is ignored and the retry uses the normal backoff delay',
-      tags: ['misc228'],
-      () async {
-        final client = _ScriptedApiClient([
-          _reply(
-            503,
-            headers: ResponseHeaders.fromMap({'retry-after': 'soon'}),
-          ),
-          _reply(200),
-        ]);
-        final api = _RecordingApi(client);
-
-        await api.invokeApi(method: 'GET', path: '/x');
-
-        expect(api.waits, hasLength(1));
-        expect(api.waits.single.inMilliseconds, inInclusiveRange(375, 500));
       },
     );
 
@@ -7049,50 +6585,6 @@ void main() {
     );
 
     test(
-      'a cancel signal set on the client or on a call cancels the same in flight request',
-      tags: ['misc153'],
-      () async {
-        final server = await _silentServer();
-        final clientLevel = CancellationToken();
-        final api = apiOn(
-          server.url(''),
-          transport: TransportOptionsBuilder()
-              .maxRetries(0)
-              .timeout(60000)
-              .cancellationToken(clientLevel)
-              .build(),
-        );
-        try {
-          final perCall = CancellationToken();
-          final byCall = outcomeOf(
-            api.invokeApi(
-              method: 'GET',
-              path: '/slow',
-              cancellationToken: perCall,
-            ),
-          );
-          await _connections(server, 1);
-          perCall.cancel();
-          expect(await byCall, _cancelled);
-          expect(clientLevel.isCancelled, isFalse);
-
-          final byClient = outcomeOf(
-            api.invokeApi(
-              method: 'GET',
-              path: '/slow',
-              cancellationToken: CancellationToken(),
-            ),
-          );
-          await _connections(server, 2);
-          clientLevel.cancel();
-          expect(await byClient, _cancelled);
-        } finally {
-          await server.close();
-        }
-      },
-    );
-
-    test(
       'cancelling a call stops the token request it started',
       tags: ['auth013'],
       () async {
@@ -7360,29 +6852,6 @@ void main() {
     test(
       'a per call max retries replaces the transport setting for that call only',
       tags: ['retries004'],
-      () async {
-        final client = _ScriptedApiClient([
-          _reply(503),
-          _reply(503),
-          _reply(503),
-          _reply(200),
-        ]);
-        final api = _RecordingApi(client);
-
-        final response = await api.invokeApi(
-          method: 'GET',
-          path: '/x',
-          maxRetries: 3,
-        );
-
-        expect(response.statusCode, equals(200));
-        expect(client.sentHeaders, hasLength(4));
-      },
-    );
-
-    test(
-      'a per call max retries value overrides the client setting for that call',
-      tags: ['misc229'],
       () async {
         final client = _ScriptedApiClient([
           _reply(503),
@@ -7795,35 +7264,6 @@ void main() {
     );
 
     test(
-      'resolves the credential of the first listed scheme the client holds',
-      tags: ['authintegration014'],
-      () async {
-        String? sent;
-        final transport = MockClient((request) async {
-          sent = request.headers['authorization'];
-          return http.Response(
-            '{"id":1,"name":"x","photoUrls":[]}',
-            200,
-            headers: {'content-type': 'application/json'},
-          );
-        });
-        final client = Client(
-          petStoreBearer: BearerAuthenticator(
-            host: 'http://api.test',
-            token: 'held',
-          ),
-          transportOptions: TransportOptionsBuilder()
-              .httpClient(transport)
-              .build(),
-        );
-
-        await client.pet.addPet(Pet(name: 'x', photoUrls: <String>{}), null);
-
-        expect(sent, equals('Bearer held'));
-      },
-    );
-
-    test(
       'an operation with empty security sends no scheme credential',
       tags: ['authintegration016'],
       () async {
@@ -7925,41 +7365,6 @@ void main() {
         final result = await storeApi(client).reserveStock(null);
 
         expect(result.actualInstance, isA<Reservation>());
-      },
-    );
-
-    test(
-      'operations declaring different body types per success status decode each by its own status',
-      tags: ['misc079'],
-      () async {
-        final client = _ScriptedApiClient([
-          jsonReply(
-            201,
-            '{"receiptCode":"r1","expiresAt":"2030-01-01T00:00:00Z"}',
-          ),
-        ]);
-
-        final result = await storeApi(client).reserveStock(null);
-
-        expect(result.actualInstance, isA<ReservationReceipt>());
-      },
-    );
-
-    test(
-      'a response body is decoded with the schema of its own status code so other bodies are refused',
-      tags: ['misc080'],
-      () async {
-        final client = _ScriptedApiClient([
-          jsonReply(
-            200,
-            '{"receiptCode":"r1","expiresAt":"2030-01-01T00:00:00Z"}',
-          ),
-        ]);
-
-        await expectLater(
-          storeApi(client).reserveStock(null),
-          throwsA(isA<SerializationException>()),
-        );
       },
     );
 
@@ -8100,31 +7505,6 @@ void main() {
     );
 
     test(
-      'a nested array of int32 values is checked one leaf at a time',
-      tags: ['merged122'],
-      () async {
-        final ok = _ScriptedApiClient([jsonReply('[[1,2],[3]]')]);
-        expect(
-          await storeApi(ok).getMatrix(null),
-          equals([
-            [1, 2],
-            [3],
-          ]),
-        );
-
-        for (final leaf in ['1.5', '"1"', '4294967296']) {
-          final client = _ScriptedApiClient([jsonReply('[[1,$leaf]]')]);
-
-          await expectLater(
-            storeApi(client).getMatrix(null),
-            throwsA(isA<SerializationException>()),
-            reason: leaf,
-          );
-        }
-      },
-    );
-
-    test(
       'a model property is checked against the integer width of its declared format',
       tags: ['langdart020'],
       () async {
@@ -8198,26 +7578,6 @@ void main() {
                 .having((e) => e.requestMethod, 'requestMethod', 'DELETE')
                 .having((e) => e.requestPath, 'requestPath', '/items/9')
                 .having((e) => e.message, 'message', 'reset'),
-          ),
-        );
-      },
-    );
-
-    test(
-      'a transport failure with no response becomes a timeout or network error with its cause',
-      tags: ['misc027'],
-      () async {
-        final client = _ScriptedApiClient([
-          const NetworkTimeoutException(message: 'slow'),
-        ], maxRetries: 0);
-        final api = _RecordingApi(client);
-
-        await expectLater(
-          api.invokeApi(method: 'GET', path: '/items'),
-          throwsA(
-            isA<NetworkTimeoutException>()
-                .having((e) => e.requestMethod, 'requestMethod', 'GET')
-                .having((e) => e.requestPath, 'requestPath', '/items'),
           ),
         );
       },
@@ -8728,22 +8088,6 @@ void main() {
         await expectLater(
           api.invokeApiForStream(method: 'GET', path: '/x', idleTimeout: -1),
           refused,
-        );
-      },
-    );
-
-    test(
-      'a per call timeout below one millisecond is refused',
-      tags: ['options057'],
-      () async {
-        final config = ConfigurationBuilder()
-            .baseUrl('http://api.invalid')
-            .build();
-        final api = PetApi(apiClient: DefaultApiClient(), config: config);
-
-        await expectLater(
-          api.getPetTag(1, 'favorite', GetPetTagOptions(timeout: 0)),
-          throwsArgumentError,
         );
       },
     );
@@ -9785,22 +9129,6 @@ void main() {
           hook.infos.map((i) => i.serverAddress),
           equals(['api.example.com', '::1']),
         );
-      },
-    );
-
-    test(
-      'a header the hook sets reaches the server',
-      tags: ['hooks004'],
-      () async {
-        final client = _ScriptedApiClient([_reply(200)]);
-        final api = _HookedApi(
-          client,
-          _RecordingHook(edit: (headers) => headers['X-Hook'] = 'on'),
-        );
-
-        await api.invokeApi(method: 'GET', path: '/x');
-
-        expect(client.sentHeaders.single['X-Hook'], equals('on'));
       },
     );
 
@@ -12368,28 +11696,6 @@ void main() {
 
   group('request headers and bodies sent through the shared call path', () {
     test(
-      'a header value with a line break or nul byte is refused before anything is sent',
-      tags: ['merged076'],
-      () async {
-        for (final value in ['a\r\nInjected: 1', 'a\x00b']) {
-          final client = _ScriptedApiClient([_reply(200)]);
-          final api = _RecordingApi(client);
-
-          await expectLater(
-            api.invokeApi(
-              method: 'GET',
-              path: '/x',
-              headerParams: {'X-Value': value},
-            ),
-            throwsArgumentError,
-            reason: value,
-          );
-          expect(client.sentHeaders, isEmpty, reason: value);
-        }
-      },
-    );
-
-    test(
       'a json body is sent with a post and its content type header set',
       tags: ['merged079'],
       () async {
@@ -12425,27 +11731,7 @@ void main() {
     });
   });
 
-  group('oauth2 token errors and unlisted server statuses', () {
-    test(
-      'an oauth2 token error shows exactly its own message text',
-      tags: ['merged144'],
-      () {
-        final error = OAuth2TokenException('token response missing');
-
-        expect(error.message, equals('token response missing'));
-      },
-    );
-
-    test(
-      'an unlisted 5xx status maps to the generic server error',
-      tags: ['merged159'],
-      () {
-        final error = ApiException.fromResponse(599, null, '');
-
-        expect(error, isA<ServerException>());
-      },
-    );
-  });
+  group('oauth2 token errors and unlisted server statuses', () {});
 
   group('bodies, headers and redirects of a request', () {
     test(

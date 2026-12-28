@@ -30,7 +30,7 @@ func TestTlsFailureTinygo_EveryTLSAndCertificateFailureIsRecognisedEvenWhenWrapp
 }
 
 // bhv: misc170
-func TestTlsFailureTinygo_OtherFailuresAreNotTLSFailures(t *testing.T) {
+func TestTlsFailureTinygo_OtherFailuresAreNotTlsOrCertificateFailures(t *testing.T) {
 	t.Parallel()
 	for _, err := range []error{io.EOF, errors.New("connection refused"), fmt.Errorf("send: %w", io.ErrUnexpectedEOF)} {
 		if isTLSFailure(err) {

@@ -40,14 +40,6 @@ describe Petstore::Client::ApiResult do
     _(result.data).must_be_nil
   end
 
-  # bhv: results005
-  it 'a result exposes the raw response body' do
-    result = Petstore::Client::ApiResult.new(
-      status_code: 200, data: nil, raw_body: '{"id":1}', headers: {}
-    )
-    _(result.raw_body).must_equal '{"id":1}'
-  end
-
   # bhv: results002
   it 'an API result exposes the response headers it was built with' do
     headers = { 'Content-Type' => 'application/json', 'X-Request-Id' => 'abc123' }

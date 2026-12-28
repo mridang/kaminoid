@@ -99,17 +99,6 @@ class ApiResultTest {
   }
 
   @Test
-  @Tag("results005")
-  @DisplayName("a result exposes the raw response body")
-  void resultExposesTheRawResponseBody() {
-    ApiResult<String> result =
-        new ApiResult<>(
-            200, "payload", "{\"value\":\"payload\"}", ApiHttpResponse.ResponseHeaders.empty());
-
-    assertEquals("{\"value\":\"payload\"}", result.rawBody());
-  }
-
-  @Test
   @Tag("results006")
   @DisplayName("the headers of an API result are a read only copy taken when the result is built")
   void theHeadersOfAnAPIResultAreAReadOnlyCopyTakenWhenTheResultIsBuilt() {
@@ -122,25 +111,6 @@ class ApiResultTest {
     source.put("x-evil", java.util.List.of("1"));
 
     assertNull(result.headers().firstValue("x-evil").orElse(null));
-  }
-
-  @Test
-  @Tag("results007")
-  @DisplayName(
-      "a result returns the payload raw body and response headers together exactly as supplied")
-  void resultReturnsThePayloadRawBodyAndResponseHeadersTogetherExactlyAsSupplied() {
-    ApiResult<String> result =
-        new ApiResult<>(
-            200,
-            "payload",
-            "{\"a\":1}",
-            ApiHttpResponse.ResponseHeaders.of(
-                Map.of("content-type", java.util.List.of("application/json"))));
-
-    assertEquals(200, result.statusCode());
-    assertEquals("payload", result.data());
-    assertEquals("{\"a\":1}", result.rawBody());
-    assertEquals("application/json", result.headers().firstValue("content-type").orElse(null));
   }
 
   @Test

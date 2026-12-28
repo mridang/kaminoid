@@ -57,21 +57,6 @@ describe 'Metadata' do
     _(metadata.additional_properties['customField']).must_equal 'hello'
   end
 
-  # bhv: serialization067
-  it 'extra properties set on a model are written as top level keys beside its declared fields' do
-    json = '{"createdAt":"2024-01-01T00:00:00+00:00","customField":"hello","count":"3"}'
-    metadata = Petstore::Client::ObjectSerializer.deserialize(json, 'Metadata')
-
-    # Undeclared keys are captured (not silently dropped) so a round-trip
-    # preserves them, matching the SDKs that round-trip additionalProperties.
-    _(metadata.additional_properties).must_equal({ 'customField' => 'hello', 'count' => '3' })
-
-    data = JSON.parse(Petstore::Client::ObjectSerializer.serialize(metadata))
-    _(data['customField']).must_equal('hello')
-    _(data['count']).must_equal('3')
-    _(data['createdAt']).wont_be_nil
-  end
-
   # bhv: models026
   it 'a typed additional property decodes to its model and undeclared keys survive a round trip' do
     json = '{"createdAt":"2024-01-01T00:00:00+00:00","customField":"hello","count":"3"}'

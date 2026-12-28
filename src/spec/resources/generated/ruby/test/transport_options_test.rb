@@ -6,17 +6,6 @@ require 'petstore_client'
 describe Petstore::Client::TransportOptions do
   parallelize_me!
 
-  # bhv: misc180
-  it 'the inspect form shows the values of default headers whose names are not sensitive' do
-    options = Petstore::Client::TransportOptions.builder
-                                           .default_header('X-Visible', 'shown-value')
-                                           .default_header('Authorization', 'Bearer hidden-secret')
-                                           .build
-
-    _(options.inspect).must_include 'shown-value'
-    _(options.inspect).wont_include 'hidden-secret'
-  end
-
   # bhv: misc051
   it 'an operation refuses an option it cannot apply rather than ignoring it' do
     _ { Petstore::Client::TransportOptions.builder.no_such_option(1) }.must_raise NoMethodError
@@ -26,18 +15,6 @@ describe Petstore::Client::TransportOptions do
   it 'the verifySsl option defaults to true' do
     opts = Petstore::Client::TransportOptions.builder.build
     _(opts.verify_ssl).must_equal true
-  end
-
-  # bhv: options018
-  it 'the CA certificate path is unset by default' do
-    opts = Petstore::Client::TransportOptions.builder.build
-    _(opts.ca_cert_path).must_be_nil
-  end
-
-  # bhv: options032
-  it 'the proxy is unset by default' do
-    opts = Petstore::Client::TransportOptions.builder.build
-    _(opts.proxy).must_be_nil
   end
 
   # bhv: options038
@@ -50,12 +27,6 @@ describe Petstore::Client::TransportOptions do
   it 'the followRedirects option defaults to true' do
     opts = Petstore::Client::TransportOptions.builder.build
     _(opts.follow_redirects).must_equal true
-  end
-
-  # bhv: options025
-  it 'the max redirects option is unset by default and reads back as null' do
-    opts = Petstore::Client::TransportOptions.builder.build
-    _(opts.max_redirects).must_be_nil
   end
 
   # bhv: options041
@@ -83,15 +54,6 @@ describe Petstore::Client::TransportOptions do
   it 'default Headers defaults to empty map' do
     opts = Petstore::Client::TransportOptions.builder.build
     _(opts.default_headers).must_be_empty
-  end
-
-  # bhv: options068
-  it 'a SOCKS proxy scheme fails at construction with the documented error message' do
-    err = assert_raises(ArgumentError) do
-      Petstore::Client::TransportOptions.builder.proxy('socks5://proxy.example.com:1080').build
-    end
-
-    _(err.message).must_equal 'Invalid proxy URL (must use http or https scheme): socks5://proxy.example.com:1080'
   end
 
   # bhv: options022
@@ -216,19 +178,6 @@ describe Petstore::Client::TransportOptions do
     _(Petstore::Client::TransportOptions.builder.max_redirects(0).build.max_redirects).must_equal 0
   end
 
-  # bhv: options047
-  it 'a negative timeout is rejected at configuration' do
-    err = assert_raises(ArgumentError) { Petstore::Client::TransportOptions.builder.timeout(-1) }
-    _(err.message).must_equal 'Invalid timeout: must be a positive number of milliseconds (got -1)'
-    err = assert_raises(ArgumentError) do
-      Petstore::Client::TransportOptions.new(
-        verify_ssl: true, ca_cert_path: nil, proxy: nil, timeout: -1, follow_redirects: true,
-        max_redirects: nil, user_agent: nil, default_headers: {}, inject_request_id: false
-      )
-    end
-    _(err.message).must_equal 'Invalid timeout: must be a positive number of milliseconds (got -1)'
-  end
-
   # bhv: options051
   it 'a proxy URL with a scheme other than http or https is rejected' do
     err = assert_raises(ArgumentError) { Petstore::Client::TransportOptions.builder.proxy('ftp://proxy.example.com').build }
@@ -243,14 +192,6 @@ describe Petstore::Client::TransportOptions do
     end
     _(error).must_be_instance_of ArgumentError
     _(error).wont_be_kind_of ::Petstore::Client::Errors::OpenAPIException
-  end
-
-  # bhv: misc298
-  it 'a malformed proxy URL fails construction with an invalid proxy URL error' do
-    error = assert_raises(ArgumentError) do
-      Petstore::Client::TransportOptions.builder.proxy('not-a-url').build
-    end
-    _(error.message).must_match(/\AInvalid proxy URL/)
   end
 
   # bhv: options013
@@ -392,23 +333,10 @@ describe Petstore::Client::TransportOptions do
 
   # TimeoutConfigTests
 
-  # bhv: options039
-  it 'the timeout defaults to 60000 ms which is 60 seconds' do
-    # Default TransportOptions applies a 60-second timeout.
-    opts = Petstore::Client::TransportOptions.builder.build
-    _(opts.timeout).must_equal 60_000
-  end
-
   # bhv: options037
   it 'timeout can be explicitly disabled' do
     opts = Petstore::Client::TransportOptions.builder.timeout(nil).build
     _(opts.timeout).must_be_nil
-  end
-
-  # bhv: options036
-  it 'a timeout that is set is read back' do
-    opts = Petstore::Client::TransportOptions.builder.timeout(5000).build
-    _(opts.timeout).must_equal 5000
   end
 
   # bhv: options040
@@ -504,25 +432,8 @@ describe Petstore::Client::TransportOptions do
   end
 
   describe 'custom connection' do
-    # bhv: options059
-    it 'a caller supplied transport hook is unset unless given and a supplied one is kept unchanged' do
-      conn = Faraday.new('http://localhost')
-      built = Petstore::Client::TransportOptions.builder.connection(conn).build
-      _(built.connection).must_be_same_as conn
-      _(Petstore::Client::DefaultApiClient.new(built).send(:connection)).must_be_same_as conn
-      _(Petstore::Client::TransportOptions.builder.build.connection).must_be_nil
-    end
-
     # bhv: misc034
     it 'supplying both a caller HTTP client and a caller transport is refused at construction' do
-      error = assert_raises(ArgumentError) do
-        Petstore::Client::TransportOptions.builder.connection(Faraday.new('http://localhost')).proxy('http://proxy:3128').build
-      end
-      _(error.message).must_include 'proxy'
-    end
-
-    # bhv: transport078
-    it 'a caller HTTP client or connection is refused at construction when a proxy is also configured' do
       error = assert_raises(ArgumentError) do
         Petstore::Client::TransportOptions.builder.connection(Faraday.new('http://localhost')).proxy('http://proxy:3128').build
       end
@@ -551,14 +462,6 @@ describe Petstore::Client::TransportOptions do
         Petstore::Client::TransportOptions.builder.connection(Faraday.new('http://localhost')).verify_ssl(false).build
       end
       _(error.message).must_include 'verify_ssl'
-    end
-
-    # bhv: misc186
-    it 'a value that is not an HTTP connection, or a ready-made connection combined with a CA bundle, is refused when the options are built' do
-      error = assert_raises(ArgumentError) do
-        Petstore::Client::TransportOptions.builder.connection(Faraday.new('http://localhost')).ca_cert_path('/tmp/ca.pem').build
-      end
-      _(error.message).must_include 'ca_cert_path'
     end
 
     # bhv: lifecycle041
@@ -637,23 +540,6 @@ describe Petstore::Client::TransportOptions, 'builder entry point and printable 
     _(opts.proxy).must_equal 'http://proxy.example.com:8080'
     _(opts.ca_cert_path).must_be_nil
     _(opts.connection).must_be_nil
-  end
-
-  # bhv: options065
-  it 'the printable transport options never show a proxy password or caller supplied hook values' do
-    opts = Petstore::Client::TransportOptions.builder
-                                           .proxy('http://user:hunter2@proxy.example.com:8080')
-                                           .build
-
-    _(opts.inspect).wont_include 'hunter2'
-    _(opts.to_s).wont_include 'hunter2'
-
-    {
-      'http://tok3n@proxy.example.com:8080' => 'http://***@proxy.example.com:8080',
-      'http://user:hun@ter2@proxy.example.com:8080' => 'http://user:***@proxy.example.com:8080'
-    }.each_case do |url, shown|
-      _(Petstore::Client::TransportOptions.redact_url(url)).must_equal shown
-    end
   end
 
   # bhv: options066

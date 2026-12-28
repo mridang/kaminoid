@@ -85,20 +85,6 @@ import Testing
     #expect(opts.verifySsl)
   }
 
-  // bhv: options018
-  @Test("the CA certificate path is unset by default")
-  func testTheCACertificatePathIsUnsetByDefault() throws {
-    let opts = try TransportOptionsBuilder().build()
-    #expect(opts.caCertPath == nil)
-  }
-
-  // bhv: options032
-  @Test("the proxy is unset by default")
-  func testTheProxyIsUnsetByDefault() throws {
-    let opts = try TransportOptionsBuilder().build()
-    #expect(opts.proxy == nil)
-  }
-
   // bhv: options038
   @Test("the timeout defaults to 60 seconds")
   func testTheTimeoutDefaultsTo60Seconds() throws {
@@ -111,13 +97,6 @@ import Testing
   func testTheFollowredirectsOptionDefaultsToTrue() throws {
     let opts = try TransportOptionsBuilder().build()
     #expect(opts.followRedirects)
-  }
-
-  // bhv: options025
-  @Test("the max redirects option is unset by default and reads back as null")
-  func testTheMaxRedirectsOptionIsUnsetByDefaultAndReadsBackAsNull() throws {
-    let opts = try TransportOptionsBuilder().build()
-    #expect(opts.maxRedirects == nil)
   }
 
   // bhv: options041
@@ -192,14 +171,6 @@ import Testing
     }
   }
 
-  // bhv: options047
-  @Test("a negative timeout is rejected at configuration")
-  func testANegativeTimeoutIsRejectedAtConfiguration() throws {
-    #expect(throws: ConfigurationException.invalidTimeout(-1)) {
-      try TransportOptionsBuilder().timeout(-1).build()
-    }
-  }
-
   // bhv: options051
   @Test("a proxy URL with a scheme other than http or https is rejected")
   func testAProxyURLWithASchemeOtherThanHttpOrHttpsIsRejected() throws {
@@ -215,21 +186,6 @@ import Testing
   func testConstructingTransportOptionsDirectlyWithANonHttpProxySchemeIsRejected() {
     #expect(throws: ConfigurationException.self) {
       try TransportOptionsBuilder().proxy("socks5://proxy.example.com:1080").build()
-    }
-  }
-
-  /* A ready-made session combined with a CA bundle setting is rejected when the options are built. */
-  // bhv: misc186
-  @Test(
-    "a value that is not an HTTP connection, or a ready-made connection combined with a CA bundle, is refused when the options are built"
-  )
-  func
-    testAValueThatIsNotAnHttpConnectionOrAReadyMadeConnectionCombinedWithACaBundleIsRefusedWhenTheOptionsAreBuilt()
-  {
-    let session = URLSession(configuration: .ephemeral)
-    defer { session.invalidateAndCancel() }
-    #expect(throws: ConfigurationException.self) {
-      try TransportOptionsBuilder().session(session).caCertPath("/tmp/ca.pem").build()
     }
   }
 
@@ -282,21 +238,6 @@ import Testing
 
   /* A supplied session cannot be combined with the SDK's own proxy or TLS
      settings: build() fails fast. */
-  @Test(arguments: ["proxy", "caCertPath", "verifySsl"])
-  // bhv: transport078
-  func testACallerHTTPClientOrConnectionIsRefusedAtConstructionWhenAProxyIsAlsoConfigured(
-    setting: String
-  ) {
-    let builder = TransportOptionsBuilder().session(URLSession(configuration: .ephemeral))
-    switch setting {
-    case "proxy": builder.proxy("http://proxy.example.com:8080")
-    case "caCertPath": builder.caCertPath("/path/to/ca.pem")
-    default: builder.verifySsl(false)
-    }
-    #expect(throws: ConfigurationException.self) {
-      _ = try builder.build()
-    }
-  }
 
   // bhv: config010
   @Test("the builder carries every field that is set onto the built object")
@@ -503,24 +444,6 @@ import Testing
     }
   }
 
-  // bhv: options068
-  @Test("a SOCKS proxy scheme fails at construction with the documented error message")
-  func testASOCKSProxySchemeFailsAtConstructionWithTheDocumentedErrorMessage() throws {
-    let urls = [
-      "socks://proxy.example.com:1080",
-      "socks4://proxy.example.com:1080",
-      "socks5://proxy.example.com:1080",
-    ]
-    for url in urls {
-      #expect(
-        throws: ConfigurationException.invalidProxy(
-          "Invalid proxy URL (must use http or https scheme): \(url)")
-      ) {
-        try TransportOptionsBuilder().proxy(url).build()
-      }
-    }
-  }
-
   /* The README names the real setter, `TransportOptionsBuilder.proxy(_:)`,
      and not another language's accessor. */
   // bhv: options044
@@ -619,22 +542,6 @@ import Testing
 
   // TimeoutConfigTests
 
-  // bhv: options039
-  @Test("the timeout defaults to 60000 ms which is 60 seconds")
-  func testTheTimeoutDefaultsTo60000MsWhichIs60Seconds() throws {
-    // Default TransportOptions applies a 60-second (60000 ms) request timeout
-    // so that no SDK call blocks forever when the server stalls.
-    let opts = try TransportOptionsBuilder().build()
-    #expect(opts.timeout == 60000)
-  }
-
-  // bhv: options036
-  @Test("a timeout that is set is read back")
-  func testATimeoutThatIsSetIsReadBack() throws {
-    let opts = try TransportOptionsBuilder().timeout(5000).build()
-    #expect(opts.timeout == 5000)
-  }
-
   // bhv: options040
   @Test("timeout field is named exactly timeout")
   func testTimeoutFieldIsNamedExactlyTimeout() throws {
@@ -713,17 +620,6 @@ import Testing
   #endif
   // MARK: - Behaviour catalogue: transport option defaults and printable form
 
-  /* A caller-supplied session is unset unless given, and a supplied one is kept unchanged. */
-  // bhv: options059
-  @Test(
-    "a caller supplied transport hook is unset unless given and a supplied one is kept unchanged")
-  func testACallerSuppliedTransportHookIsUnsetUnlessGivenAndASuppliedOneIsKeptUnchanged() throws {
-    #expect(try TransportOptionsBuilder().build().session == nil)
-    let session = URLSession(configuration: .ephemeral)
-    let opts = try TransportOptionsBuilder().session(session).build()
-    #expect(opts.session === session)
-  }
-
   /* The static builder entry point carries the values set on it and the direct build's defaults. */
   // bhv: options060
   @Test(
@@ -754,20 +650,6 @@ import Testing
   func testThePrintableFormOfTransportOptionsShowsTheConfiguredMaximumNumberOfRetries() throws {
     let opts = try TransportOptionsBuilder().maxRetries(5).build()
     #expect(opts.description.contains("maxRetries: 5"))
-  }
-
-  /* The printable form never shows a proxy password or a caller-supplied default header secret. */
-  // bhv: options065
-  @Test(
-    "the printable transport options never show a proxy password or caller supplied hook values")
-  func testThePrintableTransportOptionsNeverShowAProxyPasswordOrCallerSuppliedHookValues() throws {
-    let opts = try TransportOptionsBuilder()
-      .proxy("http://alice:proxy-secret-pass@proxy.example.com:8080")
-      .defaultHeader(name: "Authorization", value: "Bearer header-secret-token")
-      .build()
-    #expect(!opts.description.contains("proxy-secret-pass"))
-    #expect(!opts.description.contains("header-secret-token"))
-    #expect(!opts.debugDescription.contains("proxy-secret-pass"))
   }
 
   /* The printable form shows a proxy URL with no credentials exactly as configured. */

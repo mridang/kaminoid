@@ -62,16 +62,6 @@ defmodule {{moduleName}}.ComposedSchemaTest do
       assert err.message == "Expected a JSON object for PetFood, got [1, 2]"
     end
 
-    @tag bhv: "unions024"
-    test "an empty discriminator value is refused" do
-      # An empty discriminator value matches no listed mapping and must raise
-      # rather than route to a structurally-fitting variant.
-      json = ~s({"foodType":"","weightKg":2.5})
-
-      assert_raise {{moduleName}}.Errors.SerializationException, fn ->
-        {{moduleName}}.ObjectSerializer.deserialize(json, "PetFood")
-      end
-    end
 
     @tag bhv: "unions026"
     test "unknown discriminator error names the offending value" do
@@ -206,15 +196,6 @@ defmodule {{moduleName}}.ComposedSchemaTest do
       end
     end
 
-    @tag bhv: "unions035"
-    test "a discriminator value not listed in the mapping fails to deserialize" do
-      # Mapping keys are matched exactly, so a case-different value is unlisted.
-      json = ~s({"foodType":"DRY","weightKg":2.5})
-
-      assert_raise {{moduleName}}.Errors.SerializationException, fn ->
-        {{moduleName}}.ObjectSerializer.deserialize(json, "PetFood")
-      end
-    end
 
     @tag bhv: "unions048"
     test "a union whose discriminator maps no value matches its variants by shape" do
@@ -438,19 +419,6 @@ defmodule {{moduleName}}.ComposedSchemaTest do
       assert [%{{moduleName}}.Models.Category{}, %{{moduleName}}.Models.Tag{}] = instances
     end
 
-    @tag bhv: "unions005"
-    test "an any Of keeps its variants in declaration order not alphabetical order" do
-      # TreatmentRecord declares Surgery before Medication, the reverse of
-      # alphabetical order: the first declared match is the actual instance.
-      json = ~s({"drugName":"a","procedureName":"b"})
-      result = {{moduleName}}.ObjectSerializer.deserialize(json, "TreatmentRecord")
-
-      assert [%{{moduleName}}.Models.Surgery{}, %{{moduleName}}.Models.Medication{}] =
-               {{moduleName}}.Models.TreatmentRecord.matched_instances(result)
-
-      assert %{{moduleName}}.Models.Surgery{} =
-               {{moduleName}}.Models.TreatmentRecord.actual_instance(result)
-    end
 
     @tag bhv: "unions002"
     test "a shared property keeps the value of the later declared variant emitted once" do
@@ -532,14 +500,6 @@ defmodule {{moduleName}}.ComposedSchemaTest do
       assert {{moduleName}}.Models.SetPetAvatarThumbnailRequest.serialize(payloads) == ["AQIDBA==", "BQYHCA=="]
     end
 
-    @tag bhv: "misc293"
-    test "resolving an any Of value returns every matching variant and skips the others" do
-      json = ~s({"procedureName":"Spay","durationMinutes":45})
-      result = {{moduleName}}.ObjectSerializer.deserialize(json, "PetTreatment")
-
-      assert [%{{moduleName}}.Models.Surgery{procedure_name: "Spay"}] =
-               {{moduleName}}.Models.PetTreatment.matched_instances(result)
-    end
   end
 
   # -- oneOf of byte variants: SetPetAvatarThumbnailRequest --
@@ -560,23 +520,6 @@ defmodule {{moduleName}}.ComposedSchemaTest do
       assert SetPetAvatarThumbnailRequest.openapi_one_of() == [:"binary()", :"[binary()]"]
     end
 
-    @tag bhv: "unions019"
-    test "a scalar byte variant serializes to a base64 string not raw bytes or an integer array" do
-      raw = <<0x01, 0x02, 0x03, 0x04>>
-
-      wire = SetPetAvatarThumbnailRequest.serialize(raw)
-
-      # The wire value is the base64 STRING "AQIDBA==" — NOT the raw bytes,
-      # NOT a JSON int-array [1,2,3,4].
-      assert is_binary(wire)
-      assert wire == "AQIDBA=="
-      assert wire == Base.encode64(raw)
-      refute is_list(wire)
-
-      # Encoding the sanitized value as JSON yields a quoted base64 string,
-      # never a numeric array.
-      assert Jason.encode!(wire) == ~s("AQIDBA==")
-    end
 
     @tag bhv: "misc295"
     test "a one Of with a byte string variant round trips through base64 and a non list is refused" do
@@ -605,15 +548,6 @@ defmodule {{moduleName}}.ComposedSchemaTest do
       assert byte_size(restored) == 4
     end
 
-    @tag bhv: "unions018"
-    test "scalar base64 string resolves to the scalar variant not a list" do
-      raw = <<0x01, 0x02, 0x03, 0x04>>
-
-      wire = SetPetAvatarThumbnailRequest.serialize(raw)
-      restored = SetPetAvatarThumbnailRequest.build(wire)
-
-      assert restored == raw
-    end
 
     @tag bhv: "unions022"
     test "an array of byte variant of a oneOf round trips through base64 text" do

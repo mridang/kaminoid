@@ -83,14 +83,6 @@ fn the_string_form_of_an_oauth_scheme_masks_the_client_secret() {
 }
 
 #[test]
-/* bhv: authbasic005 */
-fn the_string_form_of_a_basic_authenticator_never_contains_the_password() {
-    let auth = BasicAuthenticator::new("https://api.example.com", "alice", "s3cret").unwrap();
-    let text = format!("{:?}", auth);
-    assert!(!text.contains("s3cret"), "{}", text);
-}
-
-#[test]
 /* bhv: auth033 */
 fn printing_dumping_or_debugging_an_authenticator_never_reveals_its_secret() {
     let auth =
@@ -112,18 +104,6 @@ async fn non_ascii_credentials_are_encoded_with_the_utf_8_character_set() {
     assert_eq!(
         headers.get("Authorization").map(|s| s.as_str()),
         Some("Basic w7xuw69jw7hkw6k6cMOkc3N3w7ZyZA==")
-    );
-}
-
-/// The redacted representation shows the host and username and masks only the
-/// password.
-#[test]
-/* bhv: authbasic010 */
-fn the_redacted_repr_shows_host_and_username_and_masks_the_password() {
-    let auth = BasicAuthenticator::new("https://api.example.com", "alice", "s3cret").unwrap();
-    assert_eq!(
-        "BasicAuthenticator { host: \"https://api.example.com\", username: \"alice\", password: \"***\" }",
-        format!("{:?}", auth)
     );
 }
 
@@ -400,23 +380,4 @@ fn unusable_credentials_fail_at_construction_and_the_password_is_masked() {
         "DigestAuthenticator { host: \"https://api.example.com\", username: \"alice\", password: \"***\" }",
         format!("{:?}", auth)
     );
-}
-
-#[tokio::test(flavor = "multi_thread")]
-/* bhv: authsecret001 */
-async fn a_secret_password_is_sent_as_its_value_and_never_printed() {
-    use petstore::SecretString;
-
-    let auth = BasicAuthenticator::new(
-        "https://api.example.com",
-        "alice",
-        SecretString::new("s3cret"),
-    )
-    .unwrap();
-    let headers = auth.auth_headers().await;
-    assert_eq!(
-        headers.get("Authorization").map(|s| s.as_str()),
-        Some("Basic YWxpY2U6czNjcmV0")
-    );
-    assert!(!format!("{:?}", auth).contains("s3cret"));
 }

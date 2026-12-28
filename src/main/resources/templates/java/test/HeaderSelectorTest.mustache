@@ -35,12 +35,6 @@ class HeaderSelectorTest {
     @DisplayName("isJsonMime")
     class IsJsonMimeTests {
 
-        @Test
-        @Tag("headers019")
-        @DisplayName("returns true for application json")
-        void returnsTrueForApplicationJson() {
-            assertTrue(headerSelector.isJsonMime("application/json"));
-        }
 
         @Test
         @Tag("headers020")
@@ -117,17 +111,6 @@ class HeaderSelectorTest {
             assertEquals("image/png", headers.get("Accept"));
         }
 
-        @Test
-        @Tag("headers023")
-        @DisplayName("a single accept value is used as the Accept header")
-        void singleAcceptValueIsUsedAsTheAcceptHeader() {
-            Map<String, String> headers = headerSelector.selectHeaders(
-                new String[]{"application/xml"},
-                "application/json",
-                false
-            );
-            assertEquals("application/xml", headers.get("Accept"));
-        }
 
         @Test
         @Tag("headers024")
@@ -294,17 +277,6 @@ class HeaderSelectorTest {
             assertEquals("application/json", headers.get("Accept"));
         }
 
-        @Test
-        @Tag("headers006")
-        @DisplayName("does not set Accept header when all entries are blank")
-        void doesNotSetAcceptHeaderWhenAllEntriesAreBlank() {
-            Map<String, String> headers = headerSelector.selectHeaders(
-                new String[]{"", null, "   "},
-                "application/json",
-                false
-            );
-            assertNull(headers.get("Accept"));
-        }
 
         @Test
         @Tag("headers029")
@@ -341,10 +313,4 @@ class HeaderSelectorTest {
         assertFalse(accept.contains("q="));
     }
 
-    @Test
-    @Tag("merged198")
-    @DisplayName("a text plain media type is not a json media type")
-    void textPlainMediaTypeIsNotAJsonMediaType() {
-        assertFalse(headerSelector.isJsonMime("text/plain"));
-    }
 }

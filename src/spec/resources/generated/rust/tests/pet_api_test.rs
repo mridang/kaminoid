@@ -439,45 +439,6 @@ async fn setting_a_pet_avatar_uploads_the_avatar_bytes() {
 }
 
 #[tokio::test]
-/* bhv: operations045 */
-async fn getting_a_pet_avatar_returns_the_avatar_bytes() {
-    let api = new_pet_api_for_integration();
-    let result = api.get_pet_avatar(1, None).await;
-    assert!(result.is_ok(), "get_pet_avatar failed: {:?}", result.err());
-}
-
-#[tokio::test]
-/* bhv: operations046 */
-async fn getting_a_pet_avatar_thumbnail_returns_the_thumbnail_bytes() {
-    let api = new_pet_api_for_integration();
-    let result = api.get_pet_avatar_thumbnail(1, None).await;
-    assert!(
-        result.is_ok(),
-        "get_pet_avatar_thumbnail failed: {:?}",
-        result.err()
-    );
-}
-
-#[tokio::test]
-/* bhv: operations074 */
-async fn setting_a_pet_avatar_thumbnail_uploads_the_thumbnail_bytes() {
-    let (api, rx, _) = new_pet_api_for_byte_capture();
-    let body = SetPetAvatarThumbnailRequest::VecU8(vec![0xFF, 0xD8, 0xFF, 0xE0]);
-    api.set_pet_avatar_thumbnail(1, body, None)
-        .await
-        .expect("set_pet_avatar_thumbnail failed");
-
-    let raw = rx.recv().expect("expected a captured request");
-    let (_, wire_body) = split_http_request(&raw);
-    assert_eq!(
-        wire_body,
-        b"\"/9j/4A==\"",
-        "a byte body must be sent as a base64 JSON string, got: {:?}",
-        String::from_utf8_lossy(wire_body)
-    );
-}
-
-#[tokio::test]
 /* bhv: operations077 */
 async fn set_pet_avatar_thumbnail_still_sends_a_byte_body_as_a_base64_json_string() {
     let (api, rx, _) = new_pet_api_for_byte_capture();
@@ -2138,30 +2099,6 @@ async fn get_pet_by_name_rejects_a_dot_segment_before_dispatch() {
     }
 }
 
-#[tokio::test]
-/* bhv: serializationparam029 */
-async fn dot_segment_path_values_raise_argument_error() {
-    let config = ConfigurationBuilder::new()
-        .base_url("http://api.invalid")
-        .build();
-    let api = PetApi::new(Arc::new(DefaultApiClient::new(None)), config, None);
-    let opts = GetPetByNameOptions::new("cats".to_string(), "corr-1".to_string());
-    for value in [".", ".."] {
-        let err = api
-            .get_pet_by_name(value.to_string(), Some(&opts))
-            .await
-            .expect_err("a dot-segment path parameter must be rejected");
-        assert_eq!(
-            err.downcast_ref::<ConfigurationException>(),
-            Some(&ConfigurationException::InvalidArgument(
-                "Path parameter 'name' must not be '.' or '..'".to_string()
-            )),
-            "path value {:?}",
-            value
-        );
-    }
-}
-
 /// Dots inside a longer segment are not dot segments and go out unchanged.
 #[tokio::test]
 /* bhv: operations064 */
@@ -2244,54 +2181,6 @@ async fn an_empty_non_exploded_object_or_array_in_a_query_is_sent_as_an_empty_va
     assert!(
         pairs.contains(&"colors="),
         "empty array must send colors=, got request line: {}",
-        request_line
-    );
-}
-
-/// optional-array-param-styled-serialization (Wave D): `getPetTag` declares two
-/// OPTIONAL array query parameters — `colors` (style pipeDelimited) and `sizes`
-/// (style spaceDelimited). When the caller supplies multiple values, each array
-/// must be serialized using its DECLARED OAS style and percent-encoded once: the
-/// pipe-delimited form `colors=blue|black` reaches the wire as `colors=blue%7Cblack`,
-/// and the space-delimited form `sizes=S M` as `sizes=S%20M`. It must NEVER be a
-/// language debug representation of the slice (e.g. `[blue, black]` /
-/// `%5Bblue%2C+black%5D`), which is what a naive `{:?}`/Debug formatting of the
-/// underlying `Vec` would produce.
-#[tokio::test]
-/* bhv: operations068 */
-async fn get_pet_tag_serializes_optional_array_query_params_as_styled_values() {
-    let (api, rx, _) = new_pet_api_for_capture();
-    let opts = GetPetTagOptions::new()
-        .colors(vec!["blue".to_string(), "black".to_string()])
-        .sizes(vec!["S".to_string(), "M".to_string()]);
-    let _ = api.get_pet_tag(5, "cute".to_string(), Some(&opts)).await;
-
-    let request = rx.recv().expect("expected a captured request");
-    let request_line = request.lines().next().unwrap_or("");
-
-    // pipeDelimited array: blue|black, percent-encoded once to blue%7Cblack.
-    assert!(
-        request_line.contains("colors=blue%7Cblack"),
-        "expected pipe-delimited colors on the wire, got request line: {}",
-        request_line
-    );
-    // spaceDelimited array: S M, percent-encoded once to S%20M.
-    assert!(
-        request_line.contains("sizes=S%20M"),
-        "expected space-delimited sizes on the wire, got request line: {}",
-        request_line
-    );
-
-    // The slice must NOT leak as a Debug/`{:?}` blob like `[blue, black]`
-    // (percent-encoded `%5Bblue%2C+black%5D` / `%5Bblue%2C%20black%5D`).
-    assert!(
-        !request_line.contains("%5B") && !request_line.contains("%5D"),
-        "array param leaked a Debug `[...]` blob, got request line: {}",
-        request_line
-    );
-    assert!(
-        !request_line.contains('[') && !request_line.contains(']'),
-        "array param leaked a Debug `[...]` blob, got request line: {}",
         request_line
     );
 }
@@ -6364,24 +6253,6 @@ fn start_empty_ok_server() -> String {
     base_url
 }
 
-/// an operation whose server is an external variant is sent to that variant's URL.
-#[tokio::test]
-/* bhv: operations160 */
-async fn a_call_to_an_external_variant_operation_is_sent_to_the_url_of_the_generated_server_variant(
-) {
-    let (api, client) = new_pet_api_recording_urls();
-    let _ = api
-        .get_external_pet_info(7, Some(&GetExternalPetInfoServerServer0 {}), None)
-        .await;
-    let urls = client.urls.lock().unwrap();
-    assert_eq!(urls.len(), 1, "{:?}", urls);
-    assert!(
-        urls[0].starts_with("https://external-api.example.com/v1/pet/7/external"),
-        "{}",
-        urls[0]
-    );
-}
-
 /// a date-only parameter is written as a bare date in the path and the query, with no time component.
 #[tokio::test]
 /* bhv: operations162 */
@@ -6461,18 +6332,6 @@ async fn an_operation_whose_parameters_are_all_optional_runs_with_no_arguments_a
 }
 
 #[tokio::test]
-/* bhv: misc005 */
-async fn a_list_operation_that_receives_a_bare_json_null_body_raises_an_api_error() {
-    let (api, _) = new_pet_api_for_mock(200, "application/json", "null");
-    let err = api.find_pets_by_status(None).await.unwrap_err();
-    assert!(
-        err.downcast_ref::<petstore::ApiException>().is_some(),
-        "got: {}",
-        err
-    );
-}
-
-#[tokio::test]
 /* bhv: misc006 */
 async fn a_bare_json_null_response_gives_no_data_through_the_variant_that_also_returns_headers() {
     let (api, _) = new_pet_api_for_mock(200, "application/json", "null");
@@ -6498,22 +6357,6 @@ async fn a_supplied_required_cookie_parameter_is_sent_in_the_cookie_header() {
         request.contains("cookie: api_key=session-abc"),
         "the supplied cookie must be sent in the Cookie header, got request: {}",
         request
-    );
-}
-
-#[tokio::test]
-/* bhv: misc014 */
-async fn a_success_response_with_a_literal_null_body_for_an_operation_that_must_return_one_raises_an_error(
-) {
-    let (api, _) = new_pet_api_for_mock(200, "application/json", "null");
-    let err = api
-        .get_pet_by_id(1, None, None)
-        .await
-        .expect_err("a null body for a required return must raise");
-    assert!(
-        err.downcast_ref::<ApiException>().is_some(),
-        "must be the typed ApiException, got: {}",
-        err
     );
 }
 

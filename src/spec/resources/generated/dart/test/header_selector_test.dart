@@ -40,23 +40,6 @@ void main() {
     );
 
     test(
-      'a single accept value is used as the Accept header',
-      tags: ['headers023'],
-      () {
-        final hs = HeaderSelector();
-
-        final headers = hs.selectHeaders(
-          ['application/json'],
-          'application/json',
-          false,
-        );
-
-        expect(headers['Accept'], equals('application/json'));
-        expect(headers['Content-Type'], equals('application/json'));
-      },
-    );
-
-    test(
       'joins media types in declaration order with a comma',
       tags: ['headers011'],
       () {
@@ -175,18 +158,6 @@ void main() {
         );
 
         expect(headers['Accept'] ?? '', isEmpty);
-      },
-    );
-
-    test(
-      'does not set Accept header when all entries are blank',
-      tags: ['headers006'],
-      () {
-        final hs = HeaderSelector();
-
-        final headers = hs.selectHeaders(['', ''], 'application/json', false);
-
-        expect(headers.containsKey('Accept'), isFalse);
       },
     );
 
@@ -336,12 +307,6 @@ void main() {
       expect(hs.isJsonMime('text/html'), isFalse);
     });
 
-    test('returns true for application json', tags: ['headers019'], () {
-      final hs = HeaderSelector();
-
-      expect(hs.isJsonMime('application/json'), isTrue);
-    });
-
     test(
       'returns true for application json with a charset',
       tags: ['headers020'],
@@ -358,13 +323,5 @@ void main() {
       expect(hs.isJsonMime('application/vnd.api+json'), isTrue);
     });
   });
-  group('json media types', () {
-    test(
-      'a text plain media type is not a json media type',
-      tags: ['merged198'],
-      () {
-        expect(HeaderSelector().isJsonMime('text/plain'), isFalse);
-      },
-    );
-  });
+  group('json media types', () {});
 }

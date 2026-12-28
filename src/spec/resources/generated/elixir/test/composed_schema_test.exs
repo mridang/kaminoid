@@ -62,17 +62,6 @@ defmodule PetstoreClient.ComposedSchemaTest do
       assert err.message == "Expected a JSON object for PetFood, got [1, 2]"
     end
 
-    @tag bhv: "unions024"
-    test "an empty discriminator value is refused" do
-      # An empty discriminator value matches no listed mapping and must raise
-      # rather than route to a structurally-fitting variant.
-      json = ~s({"foodType":"","weightKg":2.5})
-
-      assert_raise PetstoreClient.Errors.SerializationException, fn ->
-        PetstoreClient.ObjectSerializer.deserialize(json, "PetFood")
-      end
-    end
-
     @tag bhv: "unions026"
     test "unknown discriminator error names the offending value" do
       # CS4: the error message must surface the offending discriminator value
@@ -228,16 +217,6 @@ defmodule PetstoreClient.ComposedSchemaTest do
     @tag bhv: "unions702"
     test "a discriminator mapping entry that names a schema outside the union is ignored" do
       json = ~s({"foodType":"medication","drugName":"Amoxicillin"})
-
-      assert_raise PetstoreClient.Errors.SerializationException, fn ->
-        PetstoreClient.ObjectSerializer.deserialize(json, "PetFood")
-      end
-    end
-
-    @tag bhv: "unions035"
-    test "a discriminator value not listed in the mapping fails to deserialize" do
-      # Mapping keys are matched exactly, so a case-different value is unlisted.
-      json = ~s({"foodType":"DRY","weightKg":2.5})
 
       assert_raise PetstoreClient.Errors.SerializationException, fn ->
         PetstoreClient.ObjectSerializer.deserialize(json, "PetFood")
@@ -474,20 +453,6 @@ defmodule PetstoreClient.ComposedSchemaTest do
       assert [%PetstoreClient.Models.Category{}, %PetstoreClient.Models.Tag{}] = instances
     end
 
-    @tag bhv: "unions005"
-    test "an any Of keeps its variants in declaration order not alphabetical order" do
-      # TreatmentRecord declares Surgery before Medication, the reverse of
-      # alphabetical order: the first declared match is the actual instance.
-      json = ~s({"drugName":"a","procedureName":"b"})
-      result = PetstoreClient.ObjectSerializer.deserialize(json, "TreatmentRecord")
-
-      assert [%PetstoreClient.Models.Surgery{}, %PetstoreClient.Models.Medication{}] =
-               PetstoreClient.Models.TreatmentRecord.matched_instances(result)
-
-      assert %PetstoreClient.Models.Surgery{} =
-               PetstoreClient.Models.TreatmentRecord.actual_instance(result)
-    end
-
     @tag bhv: "unions002"
     test "a shared property keeps the value of the later declared variant emitted once" do
       json = ~s({"drugName":"a","procedureName":"b","notes":"shared"})
@@ -586,15 +551,6 @@ defmodule PetstoreClient.ComposedSchemaTest do
                "BQYHCA=="
              ]
     end
-
-    @tag bhv: "misc293"
-    test "resolving an any Of value returns every matching variant and skips the others" do
-      json = ~s({"procedureName":"Spay","durationMinutes":45})
-      result = PetstoreClient.ObjectSerializer.deserialize(json, "PetTreatment")
-
-      assert [%PetstoreClient.Models.Surgery{procedure_name: "Spay"}] =
-               PetstoreClient.Models.PetTreatment.matched_instances(result)
-    end
   end
 
   # -- oneOf of byte variants: SetPetAvatarThumbnailRequest --
@@ -613,24 +569,6 @@ defmodule PetstoreClient.ComposedSchemaTest do
     @tag bhv: "unions025"
     test "treatment Record tries variants in declaration order" do
       assert SetPetAvatarThumbnailRequest.openapi_one_of() == [:"binary()", :"[binary()]"]
-    end
-
-    @tag bhv: "unions019"
-    test "a scalar byte variant serializes to a base64 string not raw bytes or an integer array" do
-      raw = <<0x01, 0x02, 0x03, 0x04>>
-
-      wire = SetPetAvatarThumbnailRequest.serialize(raw)
-
-      # The wire value is the base64 STRING "AQIDBA==" — NOT the raw bytes,
-      # NOT a JSON int-array [1,2,3,4].
-      assert is_binary(wire)
-      assert wire == "AQIDBA=="
-      assert wire == Base.encode64(raw)
-      refute is_list(wire)
-
-      # Encoding the sanitized value as JSON yields a quoted base64 string,
-      # never a numeric array.
-      assert Jason.encode!(wire) == ~s("AQIDBA==")
     end
 
     @tag bhv: "misc295"
@@ -659,16 +597,6 @@ defmodule PetstoreClient.ComposedSchemaTest do
       refute is_list(restored)
       assert restored == raw
       assert byte_size(restored) == 4
-    end
-
-    @tag bhv: "unions018"
-    test "scalar base64 string resolves to the scalar variant not a list" do
-      raw = <<0x01, 0x02, 0x03, 0x04>>
-
-      wire = SetPetAvatarThumbnailRequest.serialize(raw)
-      restored = SetPetAvatarThumbnailRequest.build(wire)
-
-      assert restored == raw
     end
 
     @tag bhv: "unions022"

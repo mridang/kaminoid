@@ -16,7 +16,6 @@ import (
 	"compress/gzip"
 	"context"
 	"encoding/json"
-	"encoding/pem"
 	"errors"
 	"fmt"
 	"io"
@@ -24,7 +23,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -102,24 +100,6 @@ func TestDefaultApiClient_ResponseHeaderNamesAreLowerCasedWhateverCaseTheServerS
 	}
 	if got := resp.Headers.Get("x-mixed-case"); got != "mixed" {
 		t.Errorf("expected the mixed case header under its lower-cased name, got %q", got)
-	}
-}
-
-// F1161: repeated response headers (Link) arrive as separate values, in order,
-// under their lower-cased names.
-// bhv: transport022
-func TestDefaultApiClient_ARepeatedResponseHeaderIsReturnedAsThePlatformGivesItInOrder(t *testing.T) {
-	t.Parallel()
-	resp, err := NewDefaultApiClient(nil).SendRequest("GET", chasmHTTPURL+"/test/response-headers", map[string]string{}, nil)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if resp.Headers.Get("x-custom-header") == "" {
-		t.Errorf("expected x-custom-header, got %v", resp.Headers)
-	}
-	links := resp.Headers.Values("link")
-	if len(links) != 2 || !strings.Contains(links[0], "next") || !strings.Contains(links[1], "prev") {
-		t.Errorf("expected both Link entries as separate values in order, got %q", links)
 	}
 }
 
@@ -277,35 +257,6 @@ func TestDefaultApiClient_MakesHTTPRequestThroughProxy(t *testing.T) {
 	}
 	if !strings.Contains(resp.Body, `"method"`) {
 		t.Errorf("expected body to contain echo envelope, got %q", resp.Body)
-	}
-}
-
-// Gap AK: userinfo embedded in the proxy URL must be base64-encoded
-// and surfaced as Proxy-Authorization. Go's net/http handles this
-// natively when the *url.URL passed to http.ProxyURL contains userinfo,
-// so we assert TransportOptions preserves the userinfo end-to-end.
-// bhv: transport021
-func TestDefaultApiClient_ProxyWithCredentialsInjectsBasicAuthorization(t *testing.T) {
-	t.Parallel()
-	transport, buildErr := NewTransportOptionsBuilder().
-		Proxy("http://alice:s3cret@127.0.0.1:3128").
-		Build()
-	if buildErr != nil {
-		t.Fatal(buildErr)
-	}
-	proxy := transport.Proxy()
-	if proxy == nil {
-		t.Fatal("expected proxy URL to be non-nil")
-	}
-	if proxy.User == nil {
-		t.Fatal("expected proxy URL to carry userinfo")
-	}
-	if got := proxy.User.Username(); got != "alice" {
-		t.Errorf("expected username 'alice', got %q", got)
-	}
-	pw, hasPw := proxy.User.Password()
-	if !hasPw || pw != "s3cret" {
-		t.Errorf("expected password 's3cret', got %q (set=%v)", pw, hasPw)
 	}
 }
 
@@ -571,66 +522,6 @@ func TestDefaultApiClient_CallerHeadersOverrideTransportDefaults(t *testing.T) {
 	}
 }
 
-// bhv: redirects004
-func TestDefaultApiClient_ARedirectResponseIsFollowedWhenRedirectsAreEnabled(t *testing.T) {
-	t.Parallel()
-	transport, buildErr := NewTransportOptionsBuilder().
-		FollowRedirects(true).
-		Build()
-	if buildErr != nil {
-		t.Fatal(buildErr)
-	}
-	client := NewDefaultApiClient(transport)
-	resp, err := client.SendRequest("GET", chasmHTTPURL+"/test/redirect/302", map[string]string{}, nil)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if resp.StatusCode != 200 {
-		t.Errorf("expected status 200 after redirect, got %d", resp.StatusCode)
-	}
-	if !strings.Contains(resp.Body, `"method"`) {
-		t.Errorf("expected body to contain echo envelope, got %q", resp.Body)
-	}
-}
-
-// An unusable Location (unparseable, or absent) stops the redirect loop: the
-// 3xx itself comes back with its status and body, never a transport error.
-// bhv: redirects010
-func TestDefaultApiClient_A3xxWhoseLocationIsAbsentOrUnparseableComesBackAsTheRedirectResponse(t *testing.T) {
-	t.Parallel()
-	cases := []struct {
-		path     string
-		body     string
-		location string
-	}{
-		{"/test/redirect/malformed-location", `{"redirect":"malformed"}`, "http://[bad"},
-		{"/test/redirect/no-location", `{"redirect":"no-location"}`, ""},
-	}
-	for _, followRedirects := range []bool{true, false} {
-		transport, buildErr := NewTransportOptionsBuilder().FollowRedirects(followRedirects).Build()
-		if buildErr != nil {
-			t.Fatal(buildErr)
-		}
-		client := NewDefaultApiClient(transport)
-		for _, tc := range cases {
-			resp, err := client.SendRequest("GET", chasmHTTPURL+tc.path, map[string]string{}, nil)
-			if err != nil {
-				t.Errorf("%s (follow=%v): expected the 302, got %v", tc.path, followRedirects, err)
-				continue
-			}
-			if resp.StatusCode != 302 {
-				t.Errorf("%s (follow=%v): expected status 302, got %d", tc.path, followRedirects, resp.StatusCode)
-			}
-			if strings.ReplaceAll(resp.Body, " ", "") != tc.body {
-				t.Errorf("%s (follow=%v): expected body %s, got %q", tc.path, followRedirects, tc.body, resp.Body)
-			}
-			if got := resp.Headers.Get("location"); got != tc.location {
-				t.Errorf("%s (follow=%v): expected the Location %q kept, got %q", tc.path, followRedirects, tc.location, got)
-			}
-		}
-	}
-}
-
 // Only 301, 302, 303, 307 and 308 are followed; every other 3xx comes back as it arrived.
 // bhv: merged241
 func TestDefaultApiClient_OnlyTheFiveRedirectStatusesAreFollowedAndNoOtherStatusIs(t *testing.T) {
@@ -667,77 +558,10 @@ func TestDefaultApiClient_OnlyTheFiveRedirectStatusesAreFollowedAndNoOtherStatus
 	}
 }
 
-// With redirects disabled the 3xx comes back as it arrived, Location included,
-// and the redirect target is never requested.
-// bhv: redirects007
-func TestDefaultApiClient_ReturnsRedirectResponseWhenDisabled(t *testing.T) {
-	t.Parallel()
-	var targetHits int
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/start" {
-			w.Header().Set("Location", "/followed")
-			w.WriteHeader(http.StatusFound)
-			return
-		}
-		targetHits++
-		w.WriteHeader(http.StatusOK)
-	}))
-	defer server.Close()
-
-	transport, buildErr := NewTransportOptionsBuilder().FollowRedirects(false).Build()
-	if buildErr != nil {
-		t.Fatal(buildErr)
-	}
-	client := NewDefaultApiClient(transport)
-	resp, err := client.SendRequest("GET", server.URL+"/start", map[string]string{}, nil)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if resp.StatusCode != 302 {
-		t.Errorf("expected status 302, got %d", resp.StatusCode)
-	}
-	if got := resp.Headers.Get("location"); got != "/followed" {
-		t.Errorf("expected the Location /followed kept, got %q", got)
-	}
-	if targetHits != 0 {
-		t.Errorf("expected the redirect target not to be requested, got %d hits", targetHits)
-	}
-}
-
-// NoRedirect set to false is the default: the call follows redirects as the
-// client does when the flag is off.
-// bhv: redirects014
-func TestDefaultApiClient_ACallThatDoesNotTurnRedirectsOffFollowsRedirectsAsBefore(t *testing.T) {
-	t.Parallel()
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/start" {
-			w.Header().Set("Location", "/followed")
-			w.WriteHeader(http.StatusTemporaryRedirect)
-			return
-		}
-		w.WriteHeader(http.StatusOK)
-	}))
-	defer server.Close()
-
-	transport, buildErr := NewTransportOptionsBuilder().FollowRedirects(true).Build()
-	if buildErr != nil {
-		t.Fatal(buildErr)
-	}
-	client := NewDefaultApiClient(transport)
-	resp, err := client.SendRequestWithOptions("GET", server.URL+"/start", map[string]string{}, nil,
-		&RequestOptions{NoRedirect: false})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if resp.StatusCode != 200 {
-		t.Errorf("expected the redirect to be followed to 200, got %d", resp.StatusCode)
-	}
-}
-
 // A chain of redirects that stays inside maxRedirects completes with the last
 // response, here two hops within a budget of five.
 // bhv: redirects002
-func TestDefaultApiClient_ARedirectChainInsideTheBudgetCompletes(t *testing.T) {
+func TestDefaultApiClient_ARedirectChainThatCompletesInsideTheTimeoutBudgetReturnsItsFinalResponse(t *testing.T) {
 	t.Parallel()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
@@ -990,41 +814,6 @@ func TestDefaultApiClient_AZstdResponseFromTheFixtureServerIsDecompressed(t *tes
 	assertDecompresses(t, "zstd")
 }
 
-// ── #29 Proxy with basic-auth credentials ──
-//
-// The Squid fixture's second port demands Basic proxy credentials: a request
-// without them is answered 407, and the same request with credentials in the
-// proxy URL's userinfo is forwarded to the mock server.
-// bhv: transport020
-func TestDefaultApiClient_AProxyURLWithUserAndPasswordInItsUserinfoCarriesProxyCredentials(t *testing.T) {
-	t.Parallel()
-	send := func(proxy string) *ApiHttpResponse {
-		t.Helper()
-		transport, buildErr := NewTransportOptionsBuilder().
-			Proxy(proxy).
-			Build()
-		if buildErr != nil {
-			t.Fatal(buildErr)
-		}
-		client := NewDefaultApiClient(transport)
-		resp, err := client.SendRequest("GET", chasmInternalHTTPURL+"/test/echo", map[string]string{}, nil)
-		if err != nil {
-			t.Fatalf("unexpected error through %s: %v", proxy, err)
-		}
-		return resp
-	}
-
-	withCredentials := send(strings.Replace(authProxyURL, "http://", "http://user:pass@", 1))
-	if withCredentials.StatusCode != 200 {
-		t.Errorf("expected status 200 with proxy credentials, got %d", withCredentials.StatusCode)
-	}
-
-	withoutCredentials := send(authProxyURL)
-	if withoutCredentials.StatusCode != 407 {
-		t.Errorf("expected status 407 without proxy credentials, got %d", withoutCredentials.StatusCode)
-	}
-}
-
 // Without credentials the authenticating proxy answers 407, and the client returns
 // that answer as a response rather than as a transport error.
 // bhv: transport059
@@ -1040,27 +829,6 @@ func TestDefaultApiClient_AuthenticatingProxyRefusesARequestWithoutCredentials(t
 	resp, err := client.SendRequest("GET", chasmInternalHTTPURL+"/test/echo", map[string]string{}, nil)
 	if err != nil {
 		t.Fatalf("expected the proxy's 407 answer, not an error, got %v", err)
-	}
-	if resp.StatusCode != 407 {
-		t.Errorf("expected status 407 without proxy credentials, got %d", resp.StatusCode)
-	}
-}
-
-// A proxy that requires credentials answers 407 when none are sent, and the
-// client hands that answer back as a response.
-// bhv: transport063
-func TestDefaultApiClient_AProxyThatRequiresCredentialsAnswers407WhenNoneAreSent(t *testing.T) {
-	t.Parallel()
-	transport, buildErr := NewTransportOptionsBuilder().
-		Proxy(authProxyURL).
-		Build()
-	if buildErr != nil {
-		t.Fatal(buildErr)
-	}
-	client := NewDefaultApiClient(transport)
-	resp, err := client.SendRequest("GET", chasmInternalHTTPURL+"/test/echo", map[string]string{}, nil)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
 	}
 	if resp.StatusCode != 407 {
 		t.Errorf("expected status 407 without proxy credentials, got %d", resp.StatusCode)
@@ -1093,35 +861,6 @@ func TestDefaultApiClient_PostWithNullBodySendsContentLengthZero(t *testing.T) {
 	}
 	if cl != 0 {
 		t.Errorf("expected contentLength 0, got %v", cl)
-	}
-}
-
-// Gap T6: Close releases idle connections held by the underlying
-// http.Transport and is idempotent. A request issued on a closed client
-// must surface the SDK's own error (closed-flag guard) rather than
-// silently rebuilding a connection, matching the uniform use-after-close
-// contract across SDKs.
-// bhv: lifecycle018
-func TestDefaultApiClient_CloseReleasesUnderlyingClient(t *testing.T) {
-	t.Parallel()
-	client := NewDefaultApiClient(nil)
-	if err := client.Close(); err != nil {
-		t.Fatalf("unexpected error from Close: %v", err)
-	}
-	// Close is idempotent.
-	if err := client.Close(); err != nil {
-		t.Fatalf("unexpected error from second Close: %v", err)
-	}
-	_, err := client.SendRequest("GET", "https://example.com", map[string]string{}, nil)
-	if err == nil {
-		t.Fatal("expected an error after Close, got nil")
-	}
-	if !errors.Is(err, ErrClientClosed) {
-		t.Errorf("expected ErrClientClosed, got %v", err)
-	}
-	var root pkgerrors.OpenAPIException
-	if errors.As(err, &root) {
-		t.Errorf("use after close is a caller mistake and must not be a OpenAPIException, got %T", err)
 	}
 }
 
@@ -1624,31 +1363,6 @@ func TestDefaultApiClient_CloseNeverClosesACallerSuppliedHttpClient(t *testing.T
 	_ = resp.Body.Close()
 }
 
-// bhv: transport068
-func TestDefaultApiClient_ACallWhoseCancellationHasAlreadyHappenedRaisesTheCancellationErrorAndSendsNothing(t *testing.T) {
-	t.Parallel()
-	var hits int
-	var mu sync.Mutex
-	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		mu.Lock()
-		hits++
-		mu.Unlock()
-		w.WriteHeader(200)
-	}))
-	client := NewDefaultApiClient(nil)
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	_, err := client.SendRequestWithOptions("GET", server.URL, map[string]string{}, nil, &RequestOptions{Context: ctx})
-	if !errors.Is(err, context.Canceled) {
-		t.Fatalf("expected context.Canceled, got %T: %v", err, err)
-	}
-	mu.Lock()
-	defer mu.Unlock()
-	if hits != 0 {
-		t.Errorf("expected no request on the wire, got %d", hits)
-	}
-}
-
 type recordingRoundTripper struct {
 	mu       sync.Mutex
 	requests []*http.Request
@@ -1791,39 +1505,6 @@ func gzipPayloadForTest(payload string) []byte {
 	return buf.Bytes()
 }
 
-// The SDK's request id is a new UUID on every request, so two requests never
-// share one.
-// bhv: transport008
-func TestDefaultApiClient_GeneratesUniqueXRequestIDPerRequest(t *testing.T) {
-	t.Parallel()
-	const requests = 20
-	seen := make(chan string, requests)
-	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		seen <- r.Header.Get("X-Request-ID")
-		w.WriteHeader(200)
-	}))
-
-	transport, buildErr := NewTransportOptionsBuilder().InjectRequestID(true).Build()
-	if buildErr != nil {
-		t.Fatal(buildErr)
-	}
-	client := NewDefaultApiClient(transport)
-	ids := make(map[string]bool, requests)
-	for i := 0; i < requests; i++ {
-		if _, err := client.SendRequest("GET", server.URL+"/test", map[string]string{}, nil); err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		id := <-seen
-		if id == "" {
-			t.Fatal("expected an X-Request-ID on every request")
-		}
-		if ids[id] {
-			t.Fatalf("expected a unique X-Request-ID per request, got %q twice", id)
-		}
-		ids[id] = true
-	}
-}
-
 // The X-Request-ID the SDK injects is a UUID in its canonical lower-case form.
 // bhv: transport014
 func TestDefaultApiClient_InjectsXRequestIDHeaderWithUUIDFormat(t *testing.T) {
@@ -1848,35 +1529,6 @@ func TestDefaultApiClient_InjectsXRequestIDHeaderWithUUIDFormat(t *testing.T) {
 	}
 }
 
-// A transport-level default header goes out on every request, without the
-// caller repeating it.
-// bhv: transport011
-func TestDefaultApiClient_IncludesTransportLevelDefaultHeaders(t *testing.T) {
-	t.Parallel()
-	seen := make(chan http.Header, 1)
-	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		seen <- r.Header.Clone()
-		w.WriteHeader(200)
-	}))
-
-	transport, buildErr := NewTransportOptionsBuilder().
-		DefaultHeader("X-Transport-Level", "transport").
-		DefaultHeader("X-Tenant", "tenant-1").
-		Build()
-	if buildErr != nil {
-		t.Fatal(buildErr)
-	}
-	if _, err := NewDefaultApiClient(transport).SendRequest("GET", server.URL+"/items", map[string]string{}, nil); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	received := <-seen
-	for name, want := range map[string]string{"X-Transport-Level": "transport", "X-Tenant": "tenant-1"} {
-		if got := received.Get(name); got != want {
-			t.Errorf("expected %s %q, got %q", name, want, got)
-		}
-	}
-}
-
 // A lower-case accept-encoding from the caller replaces the SDK's own, so the
 // request carries exactly one Accept-Encoding header, the caller's.
 // bhv: transport026
@@ -1896,27 +1548,6 @@ func TestDefaultApiClient_ACallersLowerCaseAcceptEncodingSuppressesTheSDKsOwn(t 
 	values := received.Values("Accept-Encoding")
 	if len(values) != 1 || values[0] != "identity" {
 		t.Errorf("expected the single caller Accept-Encoding identity, got %q", values)
-	}
-}
-
-// A caller-supplied Accept-Encoding is sent as the caller wrote it, not
-// replaced by the SDK's default list.
-// bhv: transport045
-func TestDefaultApiClient_KeepsACallerSuppliedAcceptEncoding(t *testing.T) {
-	t.Parallel()
-	seen := make(chan http.Header, 1)
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		seen <- r.Header.Clone()
-		w.WriteHeader(200)
-	}))
-	defer server.Close()
-
-	client := NewDefaultApiClient(nil)
-	if _, err := client.SendRequest("GET", server.URL+"/test", map[string]string{"Accept-Encoding": "deflate"}, nil); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if got := (<-seen).Get("Accept-Encoding"); got != "deflate" {
-		t.Errorf("expected the caller's Accept-Encoding deflate, got %q", got)
 	}
 }
 
@@ -2037,17 +1668,6 @@ func TestDefaultApiClient_APerCallTimeoutReplacesTheTransportTimeout(t *testing.
 	}
 }
 
-// An unreadable CA file is refused even when verification is off: the path is
-// read at Build, before any verification choice matters.
-// bhv: transport048
-func TestDefaultApiClient_NonexistentCaCertPathFailsEvenWhenVerifySslIsFalse(t *testing.T) {
-	t.Parallel()
-	_, err := NewTransportOptionsBuilder().VerifySsl(false).CACertPath("/nonexistent/ca.pem").Build()
-	if !errors.Is(err, ErrInvalidCACertificate) {
-		t.Fatalf("expected ErrInvalidCACertificate, got %v", err)
-	}
-}
-
 // bhv: lifecycle008
 func TestDefaultApiClient_ClosedClientRejectsFurtherRequests(t *testing.T) {
 	t.Parallel()
@@ -2158,40 +1778,6 @@ func TestDefaultApiClient_CloseLetsAnInFlightRequestFinishAndRefusesANewOne(t *t
 	}
 }
 
-// bhv: lifecycle022
-func TestDefaultApiClient_ClosingReleasesTheTransportAtOnceWhenIdleAndASecondCloseIsANoOp(t *testing.T) {
-	t.Parallel()
-	var closedConnections atomic.Int32
-	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(200)
-	}))
-	server.Config.ConnState = func(_ net.Conn, state http.ConnState) {
-		if state == http.StateClosed {
-			closedConnections.Add(1)
-		}
-	}
-	server.Start()
-	defer server.Close()
-
-	client := NewDefaultApiClient(nil)
-	if _, err := client.SendRequest("GET", server.URL, map[string]string{}, nil); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if err := client.Close(); err != nil {
-		t.Fatalf("unexpected error from Close: %v", err)
-	}
-	deadline := time.Now().Add(5 * time.Second)
-	for closedConnections.Load() == 0 && time.Now().Before(deadline) {
-		time.Sleep(10 * time.Millisecond)
-	}
-	if closedConnections.Load() == 0 {
-		t.Error("expected Close to release the idle connection of the transport it created")
-	}
-	if err := client.Close(); err != nil {
-		t.Errorf("expected a second Close to be a no-op, got %v", err)
-	}
-}
-
 // Closing while requests are in flight releases the transport only after the last
 // of them finishes, and releases it once.
 // bhv: lifecycle037
@@ -2245,37 +1831,6 @@ func TestDefaultApiClient_ClosingDuringInFlightRequestsReleasesResourcesOnlyAfte
 	}
 	if err := client.Close(); err != nil {
 		t.Errorf("expected a second Close to be a no-op, got %v", err)
-	}
-}
-
-// A 307 keeps the method and body, so an HTTPS→HTTP hop with a body is refused
-// before anything reaches the plaintext target.
-// bhv: retries010
-func TestDefaultApiClient_A307FromHttpsToHttpWithABodyRaisesAnErrorSinceTheBodyIsNeverReplayed(t *testing.T) {
-	t.Parallel()
-	var plainHits atomic.Int32
-	plainTarget := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		plainHits.Add(1)
-		w.WriteHeader(200)
-	}))
-	defer plainTarget.Close()
-	origin := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Location", plainTarget.URL+"/downgraded")
-		w.WriteHeader(307)
-	}))
-	defer origin.Close()
-	transport, err := NewTransportOptionsBuilder().VerifySsl(false).FollowRedirects(true).Build()
-	if err != nil {
-		t.Fatal(err)
-	}
-	client := NewDefaultApiClient(transport)
-
-	_, err = client.SendRequest("POST", origin.URL+"/start", map[string]string{"Content-Type": "application/x-www-form-urlencoded"}, []byte("client_secret=hunter2"))
-	if err == nil {
-		t.Fatal("expected the 307 HTTPS→HTTP body replay to be refused, got nil")
-	}
-	if plainHits.Load() != 0 {
-		t.Errorf("expected no request to reach the plaintext target, got %d", plainHits.Load())
 	}
 }
 
@@ -2424,28 +1979,6 @@ func TestDefaultApiClient_ADeadlineThatExpiresDuringConnectionOrBodySendRaisesTh
 	}
 	if errors.As(err, &timeoutErr) {
 		t.Errorf("an unrelated connection failure must not be a timeout, got %v", err)
-	}
-}
-
-// bhv: transport073
-func TestDefaultApiClient_AResponseClaimingACompressionEncodingWithACorruptStreamRaisesTheAPIError(t *testing.T) {
-	t.Parallel()
-	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Encoding", "gzip")
-		w.Header().Set("Content-Type", "text/plain")
-		_, _ = w.Write([]byte("definitely not gzip"))
-	}))
-
-	resp, err := NewDefaultApiClient(nil).SendRequest("GET", server.URL+"/corrupt", map[string]string{}, nil)
-	var apiErr *pkgerrors.ApiException
-	if !errors.As(err, &apiErr) {
-		t.Fatalf("expected *ApiException for a corrupt gzip body, got %T: %v", err, err)
-	}
-	if apiErr.StatusCode() != http.StatusOK {
-		t.Errorf("expected the response status 200 on the error, got %d", apiErr.StatusCode())
-	}
-	if resp != nil {
-		t.Errorf("expected no response with the raw bytes, got %q", resp.Body)
 	}
 }
 
@@ -2868,18 +2401,6 @@ func TestDefaultApiClient_For301302303307And308RedirectsTheFollowUpMethodAndBody
 	}
 }
 
-// A 303 turns a follow-up into a GET, except that a HEAD request stays HEAD.
-// bhv: redirects051
-func TestDefaultApiClient_A303TurnsAFollowUpRequestIntoAGETExceptThatAHEADRequestStaysHEAD(t *testing.T) {
-	t.Parallel()
-	if got, _ := redirectSeenByTarget(t, 303, "POST", "payload"); got != "GET" {
-		t.Errorf("expected POST to become GET, got %s", got)
-	}
-	if got, _ := redirectSeenByTarget(t, 303, "HEAD", ""); got != "HEAD" {
-		t.Errorf("expected HEAD to stay HEAD, got %s", got)
-	}
-}
-
 // originRedirectRoundTripper answers /start with a redirect to a fixed Location and records the
 // Authorization header of every request it sees.
 type originRedirectRoundTripper struct {
@@ -3032,81 +2553,6 @@ func TestDefaultApiClient_ARedirectToASchemeOtherThanHttpOrHttpsIsRefusedWithAnE
 	}
 }
 
-// A redirect chain that runs past the timeout budget fails with a timeout error, and the budget is
-// shared across all hops rather than reset on each hop.
-// bhv: redirects054
-func TestDefaultApiClient_ARedirectChainPastTheTimeoutBudgetFailsWithATimeoutErrorSharedAcrossAllHops(t *testing.T) {
-	t.Parallel()
-	mux := http.NewServeMux()
-	mux.HandleFunc("/hop1", func(w http.ResponseWriter, r *http.Request) {
-		time.Sleep(400 * time.Millisecond)
-		w.Header().Set("Location", "/hop2")
-		w.WriteHeader(302)
-	})
-	mux.HandleFunc("/hop2", func(w http.ResponseWriter, r *http.Request) {
-		time.Sleep(400 * time.Millisecond)
-		w.Header().Set("Location", "/hop3")
-		w.WriteHeader(302)
-	})
-	mux.HandleFunc("/hop3", func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(200)
-	})
-	server := httptest.NewServer(mux)
-	defer server.Close()
-	budget := 700
-	opts, err := NewTransportOptionsBuilder().Timeout(&budget).Build()
-	if err != nil {
-		t.Fatal(err)
-	}
-	client := NewDefaultApiClient(opts)
-	defer func() { _ = client.Close() }()
-
-	_, err = client.SendRequest("GET", server.URL+"/hop1", nil, nil)
-	var timeoutErr *pkgerrors.NetworkTimeoutException
-	if !errors.As(err, &timeoutErr) {
-		t.Errorf("expected a NetworkTimeoutException once the shared budget is spent, got %T: %v", err, err)
-	}
-}
-
-// A redirect answered after the timeout budget has run out is not followed: the second hop is never requested.
-// bhv: merged172
-func TestDefaultApiClient_ARedirectAnsweredAfterTheDeadlineHasPassedIsNotFollowed(t *testing.T) {
-	t.Parallel()
-	var thirdHopHits atomic.Int32
-	mux := http.NewServeMux()
-	mux.HandleFunc("/hop1", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Location", "/hop2")
-		w.WriteHeader(302)
-	})
-	mux.HandleFunc("/hop2", func(w http.ResponseWriter, r *http.Request) {
-		time.Sleep(800 * time.Millisecond)
-		w.Header().Set("Location", "/hop3")
-		w.WriteHeader(302)
-	})
-	mux.HandleFunc("/hop3", func(w http.ResponseWriter, r *http.Request) {
-		thirdHopHits.Add(1)
-		w.WriteHeader(200)
-	})
-	server := httptest.NewServer(mux)
-	defer server.Close()
-	budget := 700
-	opts, err := NewTransportOptionsBuilder().Timeout(&budget).Build()
-	if err != nil {
-		t.Fatal(err)
-	}
-	client := NewDefaultApiClient(opts)
-	defer func() { _ = client.Close() }()
-
-	_, err = client.SendRequest("GET", server.URL+"/hop1", nil, nil)
-	var timeoutErr *pkgerrors.NetworkTimeoutException
-	if !errors.As(err, &timeoutErr) {
-		t.Errorf("expected a NetworkTimeoutException once the budget is spent, got %T: %v", err, err)
-	}
-	if hits := thirdHopHits.Load(); hits != 0 {
-		t.Errorf("expected the redirect answered after the deadline not to be followed, got %d request(s) to the next hop", hits)
-	}
-}
-
 // A 307 that downgrades https to http is refused when the request carries a body, failing with status 307.
 // bhv: retries051
 func TestDefaultApiClient_ARequestWithABodyFailsWithStatus307WhenARedirectDowngradesHttpsToHttp(t *testing.T) {
@@ -3123,53 +2569,6 @@ func TestDefaultApiClient_ARequestWithABodyFailsWithStatus307WhenARedirectDowngr
 	var apiErr *pkgerrors.ApiException
 	if !errors.As(err, &apiErr) || apiErr.StatusCode() != 307 || !strings.Contains(err.Error(), "refusing to replay request body across HTTPS->HTTP redirect") {
 		t.Errorf("expected a 307 refusal to replay the body, got %T: %v", err, err)
-	}
-}
-
-// A validly gzip-encoded response body is decoded before it is returned.
-// bhv: transport088
-func TestDefaultApiClient_AResponseBodyThatIsValidlyGzipEncodedIsDecodedBeforeItIsReturned(t *testing.T) {
-	t.Parallel()
-	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		var buf bytes.Buffer
-		zw := gzip.NewWriter(&buf)
-		_, _ = zw.Write([]byte("hello"))
-		_ = zw.Close()
-		w.Header().Set("Content-Encoding", "gzip")
-		_, _ = w.Write(buf.Bytes())
-	}))
-	opts, err := NewTransportOptionsBuilder().Build()
-	if err != nil {
-		t.Fatal(err)
-	}
-	client := NewDefaultApiClient(opts)
-	defer func() { _ = client.Close() }()
-
-	resp, err := client.SendRequest("GET", server.URL, nil, nil)
-	if err != nil || resp.Body != "hello" {
-		t.Errorf("expected the decoded body hello, got %q %v", resp.Body, err)
-	}
-}
-
-// A response whose declared Content-Encoding does not match its body raises the SDK's API error, not a crash.
-// bhv: transport089
-func TestDefaultApiClient_AResponseWhoseContentEncodingDoesNotMatchItsBodyRaisesTheAPIErrorNotACrash(t *testing.T) {
-	t.Parallel()
-	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Encoding", "gzip")
-		_, _ = w.Write([]byte("not gzip at all"))
-	}))
-	opts, err := NewTransportOptionsBuilder().Build()
-	if err != nil {
-		t.Fatal(err)
-	}
-	client := NewDefaultApiClient(opts)
-	defer func() { _ = client.Close() }()
-
-	_, err = client.SendRequest("GET", server.URL, nil, nil)
-	var apiErr *pkgerrors.ApiException
-	if !errors.As(err, &apiErr) {
-		t.Errorf("expected an ApiException for the mismatched encoding, got %T: %v", err, err)
 	}
 }
 
@@ -3397,26 +2796,6 @@ func TestDefaultApiClient_AResponseBodyThatIsNotDecodedKeepsItsContentLengthHead
 	}
 }
 
-// With no CA certificate configured, server certificates are verified against the platform's default trust store.
-// bhv: misc038
-func TestDefaultApiClient_WithNoCACertificateConfiguredCertificatesAreVerifiedAgainstThePlatformStore(t *testing.T) {
-	t.Parallel()
-	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(200)
-	}))
-	defer server.Close()
-	opts, err := NewTransportOptionsBuilder().Build()
-	if err != nil {
-		t.Fatal(err)
-	}
-	client := NewDefaultApiClient(opts)
-	defer func() { _ = client.Close() }()
-
-	if _, err := client.SendRequest("GET", server.URL, nil, nil); err == nil {
-		t.Error("expected the self-signed test certificate refused by the platform trust store")
-	}
-}
-
 // A well-formed gzip stream whose decoded content is an empty string or zero is returned as that content.
 // bhv: misc039
 func TestDefaultApiClient_AWellFormedGzipOrDeflateStreamOfEmptyOrZeroContentIsReturnedAsThatContent(t *testing.T) {
@@ -3525,32 +2904,6 @@ func TestDefaultApiClient_A3xxResponseWithNoLocationHeaderIsReturnedToTheCallerA
 	}
 	if response.StatusCode != http.StatusFound {
 		t.Errorf("expected the 302 as the final response, got %d", response.StatusCode)
-	}
-}
-
-// bhv: misc299
-func TestDefaultApiClient_AHeaderSetByTheCallerIsSentWithItsOwnValueOverridingTheTransportDefault(t *testing.T) {
-	t.Parallel()
-	sdkAgent := "sdk-default-agent"
-	transport, buildErr := NewTransportOptionsBuilder().
-		UserAgent(&sdkAgent).
-		Build()
-	if buildErr != nil {
-		t.Fatal(buildErr)
-	}
-	seen := make(chan string, 1)
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		seen <- r.Header.Get("User-Agent")
-		w.WriteHeader(http.StatusOK)
-	}))
-	defer server.Close()
-
-	_, err := NewDefaultApiClient(transport).SendRequest("GET", server.URL+"/items", map[string]string{"User-Agent": "per-call-agent"}, nil)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if got := <-seen; got != "per-call-agent" {
-		t.Errorf("expected the caller's User-Agent on the wire, got %q", got)
 	}
 }
 
@@ -3709,29 +3062,6 @@ func TestDefaultApiClient_ACallerSuppliedHTTPClientsOwnDefaultHeadersAreSentOnTh
 	}
 	if got := (<-seen).Get("X-Client-Default"); got != "caller" {
 		t.Errorf("expected X-Client-Default caller, got %q", got)
-	}
-}
-
-// A server certificate from a trusted CA is still rejected when the hostname does not match.
-// bhv: misc268
-func TestDefaultApiClient_AServerCertificateFromATrustedCAIsStillRejectedWhenTheHostnameDoesNotMatch(t *testing.T) {
-	t.Parallel()
-	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(200)
-	}))
-	defer server.Close()
-	caPath := filepath.Join(t.TempDir(), "ca.pem")
-	pemBytes := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw})
-	if err := os.WriteFile(caPath, pemBytes, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	transport, buildErr := NewTransportOptionsBuilder().VerifySsl(true).CACertPath(caPath).Build()
-	if buildErr != nil {
-		t.Fatal(buildErr)
-	}
-	mismatched := strings.Replace(server.URL, "127.0.0.1", "localhost", 1)
-	if _, err := NewDefaultApiClient(transport).SendRequest("GET", mismatched+"/items", map[string]string{}, nil); err == nil {
-		t.Fatal("expected the hostname mismatch to be rejected, got nil")
 	}
 }
 

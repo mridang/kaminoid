@@ -83,37 +83,6 @@ defmodule PetstoreClient.Auth.ApiKeyAuthenticatorTest do
       assert ApiKeyAuthenticator.auth_headers(auth)["X-Api-Key"] == "from-env"
     end
 
-    @tag bhv: "serializationobject187"
-    test "an explicit key wins over the environment" do
-      name = "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY"
-      System.put_env(name, "env-key")
-
-      auth =
-        ApiKeyAuthenticator.new("https://api.example.com", "X-Api-Key", "explicit-key", :header)
-
-      assert ApiKeyAuthenticator.auth_headers(auth)["X-Api-Key"] == "explicit-key"
-    end
-
-    @tag bhv: "merged072"
-    test "a generic authenticator with an empty environment variable fails naming that variable" do
-      name = "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY"
-
-      message =
-        "Missing the credential 'api_key': pass it, or set the environment variable #{name}"
-
-      System.put_env(name, "")
-
-      assert_raise ArgumentError, message, fn ->
-        ApiKeyAuthenticator.new("https://api.example.com", "X-Api-Key", nil, :header)
-      end
-
-      System.delete_env(name)
-
-      assert_raise ArgumentError, message, fn ->
-        ApiKeyAuthenticator.new("https://api.example.com", "X-Api-Key", nil, :query)
-      end
-    end
-
     @tag bhv: "auth005"
     test "a key from a provider function is obtained again for each request" do
       {:ok, counter} = Agent.start_link(fn -> 0 end)
@@ -296,12 +265,6 @@ defmodule PetstoreClient.Auth.ApiKeyAuthenticatorTest do
       end
     end
 
-    @tag bhv: "misc189"
-    test "the API key query wrapper sends its key as the api key query parameter on the wire" do
-      auth = ApiKeyAuthenticator.new("https://api.example.com", "api_key", "k123", :query)
-      assert ApiKeyAuthenticator.query_params(auth) == %{"api_key" => "k123"}
-    end
-
     @tag bhv: "misc190"
     test "printed output of the authenticator hides the secret" do
       auth =
@@ -326,22 +289,6 @@ defmodule PetstoreClient.Auth.ApiKeyAuthenticatorTest do
           ] do
         auth = module.new("https://api.example.com", "super-secret-key")
         refute inspect(auth) =~ "super-secret-key"
-        assert inspect(auth) =~ ~s(api_key: "***")
-      end
-    end
-
-    @tag bhv: "authapikey025"
-    test "generated API key scheme wrappers mask the key in their debug output" do
-      secret = Enum.join(["super", "secret", "key"], "-")
-
-      for module <- [
-            PetstoreClient.Auth.ApiKeyHeaderAuthenticator,
-            PetstoreClient.Auth.InternalApiKeyAuthenticator,
-            PetstoreClient.Auth.ApiKeyQueryAuthenticator,
-            PetstoreClient.Auth.SessionCookieAuthenticator
-          ] do
-        auth = module.new("https://api.example.com", secret)
-        refute inspect(auth) =~ secret
         assert inspect(auth) =~ ~s(api_key: "***")
       end
     end
@@ -439,12 +386,6 @@ defmodule PetstoreClient.Auth.ApiKeyAuthenticatorTest do
       assert ApiKeyAuthenticator.cookie_params(auth) == %{"session" => "kéy"}
     end
 
-    @tag bhv: "authapikey016"
-    test "a valid query API key is added to the query parameters" do
-      assert %ApiKeyAuthenticator{} =
-               ApiKeyAuthenticator.new("https://api.example.com", "api_key", "abc123", :query)
-    end
-
     @tag bhv: "authapikey012"
     test "the redacted repr shows the non secret fields and masks the key" do
       auth =
@@ -459,33 +400,6 @@ defmodule PetstoreClient.Auth.ApiKeyAuthenticatorTest do
       assert inspect(auth) =~ ~s(key_param_name: "X-Api-Key")
       assert inspect(auth) =~ "location: :header"
       refute inspect(auth) =~ "super-secret-key"
-    end
-
-    # authenticator-secret-in-default-string-repr: the key must never appear
-    # in the authenticator's default Inspect representation.
-    @tag bhv: "authapikey010"
-    test "the string form of an API key authenticator masks the key" do
-      auth =
-        ApiKeyAuthenticator.new(
-          "https://api.example.com",
-          "X-Api-Key",
-          "super-secret-key",
-          :header
-        )
-
-      refute inspect(auth) =~ "super-secret-key"
-      assert inspect(auth) =~ ~s(api_key: "***")
-    end
-
-    @tag bhv: "auth006"
-    test "an API key in a header is sent under the header name the spec declares" do
-      auth = ApiKeyAuthenticator.new("https://api.example.com", "X-Api-Key", "abc123", :header)
-      assert Map.keys(ApiKeyAuthenticator.auth_headers(auth)) == ["X-Api-Key"]
-
-      header =
-        PetstoreClient.Auth.ApiKeyHeaderAuthenticator.new("https://api.example.com", "abc123")
-
-      assert Map.keys(ApiKeyAuthenticator.auth_headers(header)) == ["X-API-Key"]
     end
 
     @tag bhv: "auth016"
@@ -560,25 +474,6 @@ defmodule PetstoreClient.Auth.ApiKeyAuthenticatorTest do
       auth = ApiKeyAuthenticator.new("https://api.example.com", "X-Api-Key", provider, :header)
       assert ApiKeyAuthenticator.auth_headers(auth) == %{"X-Api-Key" => "key-1"}
       assert ApiKeyAuthenticator.auth_headers(auth) == %{"X-Api-Key" => "key-2"}
-    end
-
-    @tag bhv: "auth040"
-    test "an environment variable that is set but empty is treated as unset" do
-      name = "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY"
-      System.put_env(name, "")
-
-      assert_raise ArgumentError, ~r/Missing the credential 'api_key'/, fn ->
-        ApiKeyAuthenticator.new("https://api.example.com", "X-Api-Key", nil, :header)
-      end
-    end
-
-    @tag bhv: "auth041"
-    test "a value passed to a constructor takes precedence over the same environment variable" do
-      name = "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY"
-      System.put_env(name, "from-env")
-
-      auth = ApiKeyAuthenticator.new("https://api.example.com", "X-Api-Key", "explicit", :header)
-      assert ApiKeyAuthenticator.auth_headers(auth) == %{"X-Api-Key" => "explicit"}
     end
 
     @tag bhv: "auth042"

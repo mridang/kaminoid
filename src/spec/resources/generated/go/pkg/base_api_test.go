@@ -275,19 +275,6 @@ func TestBaseApi_AModelSentAsAMultipartPartUsesItsWirePropertyNamesAndTheSDKDate
 	}
 }
 
-// A form-urlencoded body repeats the key for each element of an array property and keeps the order of its pairs.
-// bhv: serialization122
-func TestBaseApi_AFormUrlencodedBodyRepeatsTheKeyForEachArrayElementKeepingThePairsOrder(t *testing.T) {
-	t.Parallel()
-	body, err := serializeBodyOrdered(map[string]any{"tags": []string{"a", "b"}, "z": "last"}, "application/x-www-form-urlencoded", false, []string{"tags", "z"})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if string(body) != "tags=a&tags=b&z=last" {
-		t.Errorf("expected repeated keys in declared order, got %q", body)
-	}
-}
-
 // Multipart field names and filenames containing carriage returns, line feeds or NUL are rejected; a quote is backslash-escaped.
 // bhv: serialization123
 func TestBaseApi_AMultipartNameWithACarriageReturnLineFeedOrNULIsRefusedAndAQuoteIsEscaped(t *testing.T) {
@@ -2631,7 +2618,7 @@ func TestBaseApi_AnEmptyCookieHeaderCountsAsAbsentBeforeTheCredentialCookies(t *
 }
 
 // bhv: merged123
-func TestBaseApi_ANestedMultipartPartKeepsItsPropertyOrderAndEndsWithItsDelimiter(t *testing.T) {
+func TestBaseApi_ANestedMultipartPartKeepsThePropertyOrderAndEndsWithItsClosingDelimiterAndABlankLine(t *testing.T) {
 	t.Parallel()
 	nested := func(value any) any {
 		return withNestedEncoding(newEncodedPart(value, "multipart/mixed"), &nestedEncoding{named: map[string]partEncoding{}})

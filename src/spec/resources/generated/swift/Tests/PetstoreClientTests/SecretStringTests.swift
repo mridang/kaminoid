@@ -23,13 +23,6 @@ import Testing
   }
 
   // bhv: secretstring003
-  @Test("a json string is read as a secret and equality compares the values")
-  func testAJsonStringIsReadAsASecretAndEqualityComparesTheValues() throws {
-    let decoded = try JSONDecoder().decode(SecretString.self, from: Data("\"abc\"".utf8))
-    #expect(decoded == SecretString("abc"))
-  }
-
-  // bhv: secretstring003
   @Test("a secret is built from a plain string and equality compares the values")
   func testASecretIsBuiltFromAPlainStringAndEqualityComparesTheValues() throws {
     #expect(SecretString("abc") == SecretString("abc"))

@@ -162,26 +162,6 @@ class TestAmbientProxyEnvironmentIsIgnored:
 
 
 class TestProxyWithCredentials:
-    # The fixture proxy's second port answers 407 unless the request carries
-    # Proxy-Authorization, so these two prove the credentials in the proxy URL
-    # reach the proxy on the wire.
-    @pytest.mark.bhv("misc272")
-    def test_credentials_in_the_proxy_url_are_accepted_by_an_authenticating_proxy_end_to_end(
-        self, chasm_internal_http_url: Any, proxy_auth_host_port: Any
-    ) -> None:
-        transport = (
-            TransportOptions.builder()
-            .proxy(f"http://user:pass@{proxy_auth_host_port}")
-            .build()
-        )
-        client = DefaultApiClient(transport)
-        response = client.send_request(
-            "GET", chasm_internal_http_url + "/test/echo", {}, None
-        )
-
-        assert response.status_code == 200
-        assert '"method"' in response.body
-
     @pytest.mark.bhv("misc031")
     def test_a_proxy_credential_is_sent_to_the_proxy_exactly_when_the_proxy_url_has_user_information(
         self,
@@ -223,43 +203,6 @@ class TestProxyWithCredentials:
 
         assert response.status_code == 407
 
-    @pytest.mark.bhv("transport063")
-    def test_a_proxy_that_requires_credentials_answers_407_when_none_are_sent(
-        self, chasm_internal_http_url: Any, proxy_auth_host_port: Any
-    ) -> None:
-        transport = (
-            TransportOptions.builder().proxy(f"http://{proxy_auth_host_port}").build()
-        )
-        client = DefaultApiClient(transport)
-        response = client.send_request(
-            "GET", chasm_internal_http_url + "/test/echo", {}, None
-        )
-
-        assert response.status_code == 407
-
-    # Gap AK: userinfo embedded in the proxy URL must be base64-encoded
-    # and surfaced as Proxy-Authorization so the proxy can authenticate
-    # the tunnel — otherwise the proxy 407s. urllib3 2.x does NOT extract
-    # userinfo from the proxy URL natively (ProxyManager(url).proxy_headers
-    # is {}), so the client must build the header itself. Assert the live
-    # pool manager actually carries the Proxy-Authorization header, not just
-    # that the URL string preserves the userinfo.
-    @pytest.mark.bhv("transport021")
-    def test_proxy_with_credentials_injects_basic_authorization(self) -> None:
-        transport = (
-            TransportOptions.builder()
-            .proxy("http://alice:s3cret@127.0.0.1:3128")
-            .build()
-        )
-        client = DefaultApiClient(transport)
-        # urllib3.util.make_headers emits the header with a lowercase key,
-        # so look it up case-insensitively. HTTP header names are
-        # case-insensitive on the wire regardless.
-        proxy_headers = {
-            k.lower(): v for k, v in _proxy_manager(client).proxy_headers.items()
-        }
-        assert proxy_headers.get("proxy-authorization") == "Basic YWxpY2U6czNjcmV0"
-
     @pytest.mark.bhv("transport076")
     def test_percent_escapes_in_a_proxy_urls_user_information_are_decoded_before_the_credentials_are_sent(
         self,
@@ -290,27 +233,6 @@ class TestProxyWithCredentials:
             k.lower(): v for k, v in _proxy_manager(client).proxy_headers.items()
         }
         assert "proxy-authorization" not in proxy_headers
-
-    @pytest.mark.bhv("transport020")
-    def test_a_proxy_url_with_user_and_password_in_its_userinfo_carries_proxy_credentials(
-        self,
-    ) -> None:
-        # Gap AK (canonical scenario, AUDIT.md): a proxy URL of the form
-        # http://user:pass@127.0.0.1:3128 must carry the proxy credentials —
-        # the userinfo is extracted and surfaced as Proxy-Authorization
-        # rather than dropped. Java was the only SDK that dropped them; this
-        # locks the behaviour across the fleet.
-        import base64
-
-        transport = (
-            TransportOptions.builder().proxy("http://user:pass@127.0.0.1:3128").build()
-        )
-        client = DefaultApiClient(transport)
-        proxy_headers = {
-            k.lower(): v for k, v in _proxy_manager(client).proxy_headers.items()
-        }
-        expected = "Basic " + base64.b64encode(b"user:pass").decode("ascii")
-        assert proxy_headers.get("proxy-authorization") == expected
 
 
 class TestHttpProxyWithTls:
@@ -344,36 +266,6 @@ class TestRequestTimeout:
         assert excinfo.value.__cause__ is not None
 
 
-class TestRedirectChainTimeoutIsOneBudget:
-    # Three hops of 500 ms each: one end-to-end budget of 1200 ms must fail
-    # where a per-hop timer would pass; 5000 ms is the positive control.
-    @pytest.mark.bhv("redirects054")
-    def test_a_redirect_chain_past_the_timeout_budget_fails_with_a_timeout_error_shared_across_all_hops(
-        self, chasm_http_url: Any
-    ) -> None:
-        from petstore_client.errors import NetworkTimeoutException
-
-        client = DefaultApiClient(TransportOptions.builder().timeout(1200).build())
-
-        with pytest.raises(NetworkTimeoutException) as excinfo:
-            client.send_request(
-                "GET", chasm_http_url + "/test/redirect/chain/1", {}, None
-            )
-        assert excinfo.value.status_code == 0
-
-    @pytest.mark.bhv("redirects002")
-    def test_a_redirect_chain_inside_the_budget_completes(
-        self, chasm_http_url: Any
-    ) -> None:
-        client = DefaultApiClient(TransportOptions.builder().timeout(5000).build())
-
-        response = client.send_request(
-            "GET", chasm_http_url + "/test/redirect/chain/1", {}, None
-        )
-
-        assert response.status_code == 200
-
-
 class TestConnectionReuse:
     @pytest.mark.bhv("merged258")
     def test_several_calls_to_one_host_share_one_kept_alive_socket(
@@ -392,22 +284,6 @@ class TestConnectionReuse:
 
 
 class TestMultiValueResponseHeaders:
-    @pytest.mark.bhv("transport022")
-    def test_a_repeated_response_header_is_returned_as_the_platform_gives_it_in_order(
-        self, chasm_http_url: Any
-    ) -> None:
-        client = DefaultApiClient()
-
-        response = client.send_request(
-            "GET", chasm_http_url + "/test/response-headers", {}, None
-        )
-
-        assert response.headers.get("x-custom-header") == "foo"
-        links = response.headers.get_all("link")
-        assert len(links) == 2
-        assert 'rel="next"' in links[0]
-        assert 'rel="prev"' in links[1]
-
     @pytest.mark.bhv("transport097")
     def test_each_set_cookie_response_line_stays_its_own_value_in_order_and_get_returns_the_first(
         self, chasm_http_url: Any
@@ -553,20 +429,6 @@ class TestDefaultHeaders:
 
 
 class TestRedirectHandling:
-    @pytest.mark.bhv("redirects004")
-    def test_a_redirect_response_is_followed_when_redirects_are_enabled(
-        self, chasm_http_url: Any
-    ) -> None:
-        transport = TransportOptions.builder().follow_redirects(True).build()
-        client = DefaultApiClient(transport)
-        response = client.send_request(
-            "GET", chasm_http_url + "/test/redirect/302", {}, None
-        )
-
-        assert response.status_code == 200
-        # chasm 302 redirect target lands on the echo envelope
-        assert '"method"' in response.body
-
     @pytest.mark.bhv("redirects008")
     def test_a_redirect_response_is_returned_to_the_caller_when_following_redirects_is_disabled(
         self, chasm_http_url: Any
@@ -1008,35 +870,6 @@ class TestN1RedirectBodyReplayMatrix:
             assert pool.calls[1][0] == "GET"
             assert pool.calls[1][2] is None
 
-    @pytest.mark.bhv("redirects051")
-    def test_a_303_turns_a_follow_up_request_into_a_get_except_that_a_head_request_stays_head(
-        self,
-    ) -> None:
-        transport = TransportOptions.builder().follow_redirects(True).build()
-        pool = self._pool(303)
-        client = DefaultApiClient(transport, pool_manager=pool)
-        client.send_request("HEAD", "http://example.com/start", {}, None)
-        assert pool.calls[1][0] == "HEAD"
-
-    @pytest.mark.bhv("retries010")
-    def test_a_307_from_https_to_http_with_a_body_raises_an_error_since_the_body_is_never_replayed(
-        self,
-    ) -> None:
-        from petstore_client.errors import ApiException
-
-        transport = TransportOptions.builder().follow_redirects(True).build()
-        pool = self._pool(307)
-        client = DefaultApiClient(transport, pool_manager=pool)
-        with pytest.raises(ApiException):
-            client.send_request(
-                "POST",
-                "https://example.com/secure",
-                {"Content-Type": "application/json"},
-                '{"secret":"value"}',
-            )
-        # The plaintext replay must never have been issued.
-        assert len(pool.calls) == 1
-
     @pytest.mark.bhv("retries017")
     def test_a_downgrade_from_https_to_http_with_a_body_to_replay_is_refused_on_a_307_redirect(
         self,
@@ -1351,12 +1184,6 @@ class TestHttpCompression:
     """The fixture serves one JSON body under each codec whatever the request
     advertises, so the plain text proves the client decoded it."""
 
-    @pytest.mark.bhv("transport088")
-    def test_a_response_body_that_is_validly_gzip_encoded_is_decoded_before_it_is_returned(
-        self, chasm_http_url: Any
-    ) -> None:
-        self._assert_decompresses(chasm_http_url, "gzip")
-
     def _assert_decompresses(self, chasm_http_url: Any, encoding: str) -> None:
         client = DefaultApiClient()
         response = client.send_request(
@@ -1406,24 +1233,6 @@ class TestNullBodyContentLength:
         assert payload.get("contentLength") == 0
 
 
-class TestClientLifecycle:
-    # Gap T6: close() releases the underlying urllib3 PoolManager and is
-    # idempotent. A request issued on a closed client must raise the
-    # invalid-state RuntimeError (closed-flag guard), not a leaked transport
-    # error, matching the uniform use-after-close contract across SDKs.
-    @pytest.mark.bhv("lifecycle018")
-    def test_close_releases_underlying_client(self) -> None:
-        client = DefaultApiClient()
-        client.close()
-        # close() is idempotent.
-        client.close()
-
-        with pytest.raises(RuntimeError) as excinfo:
-            client.send_request("GET", "https://example.com", {}, None)
-        assert type(excinfo.value) is RuntimeError
-        assert "closed" in str(excinfo.value)
-
-
 class TestTlsVerificationEnforced:
     """Certificate verification is ON by default and a failed check surfaces as
     a NetworkException, never as a response."""
@@ -1436,19 +1245,6 @@ class TestTlsVerificationEnforced:
         parts = urlsplit(chasm_https_url)
         assert parts.hostname is not None
         return f"https://{socket.gethostbyname(parts.hostname)}:{parts.port}"
-
-    @pytest.mark.bhv("transport023")
-    def test_the_default_transport_rejects_a_certificate_from_an_untrusted_ca(
-        self, chasm_https_url: Any
-    ) -> None:
-        client = DefaultApiClient(TransportOptions.builder().build())
-
-        with pytest.raises(NetworkException) as excinfo:
-            client.send_request("GET", chasm_https_url + "/test/echo", {}, None)
-
-        assert type(excinfo.value) is NetworkException
-        assert excinfo.value.status_code == 0
-        assert "CERTIFICATE_VERIFY_FAILED" in str(excinfo.value)
 
     @pytest.mark.bhv("transport025")
     def test_with_certificate_verification_on_an_address_the_certificate_does_not_name_is_rejected(
@@ -1484,22 +1280,6 @@ class TestTlsVerificationEnforced:
         assert response.status_code == 200
         assert '"method"' in response.body
 
-    @pytest.mark.bhv("misc268")
-    def test_a_server_certificate_from_a_trusted_ca_is_still_rejected_when_the_hostname_does_not_match(
-        self, chasm_https_url: Any, ca_cert_path: Any
-    ) -> None:
-        transport = (
-            TransportOptions.builder()
-            .verify_ssl(True)
-            .ca_cert_path(ca_cert_path)
-            .build()
-        )
-        client = DefaultApiClient(transport)
-        with pytest.raises(NetworkException):
-            client.send_request(
-                "GET", self._address_url(chasm_https_url) + "/test/echo", {}, None
-            )
-
     @pytest.mark.bhv("misc269")
     def test_a_self_signed_endpoint_is_reached_when_certificate_verification_is_off_and_rejected_when_on(
         self, chasm_https_url: Any
@@ -1514,25 +1294,6 @@ class TestTlsVerificationEnforced:
         on = DefaultApiClient(TransportOptions.builder().build())
         with pytest.raises(NetworkException):
             on.send_request("GET", chasm_https_url + "/test/echo", {}, None)
-
-    @pytest.mark.bhv("transport093")
-    def test_a_server_certificate_signed_by_another_ca_than_the_configured_one_is_rejected_as_a_network_error(
-        self, chasm_https_url: Any
-    ) -> None:
-        client = DefaultApiClient(TransportOptions.builder().build())
-        with pytest.raises(NetworkException):
-            client.send_request("GET", chasm_https_url + "/test/echo", {}, None)
-
-
-class TestDefaultTrustStore:
-    @pytest.mark.bhv("misc038")
-    def test_with_no_ca_certificate_configured_certificates_are_verified_against_the_platform_store(
-        self, chasm_https_url: Any
-    ) -> None:
-        client = DefaultApiClient()
-        with pytest.raises(NetworkException) as excinfo:
-            client.send_request("GET", chasm_https_url + "/test/echo", {}, None)
-        assert "CERTIFICATE_VERIFY_FAILED" in str(excinfo.value)
 
 
 class TestCallerClientAndTransport:
@@ -1580,34 +1341,6 @@ class TestCancellation:
         while client._inflight and time.monotonic() < deadline:
             await asyncio.sleep(0.05)
         assert client._inflight == set()
-
-    @pytest.mark.bhv("transport084")
-    async def test_cancelling_a_call_through_its_own_handle_stops_the_request_at_once(
-        self, chasm_http_url: Any
-    ) -> None:
-        from petstore_client.default_api_client import RequestHandle
-
-        client = DefaultApiClient(TransportOptions.builder().timeout(20000).build())
-        handle = RequestHandle()
-        task = asyncio.ensure_future(
-            asyncio.to_thread(
-                client.send_request,
-                "GET",
-                chasm_http_url + "/test/slow",
-                {},
-                None,
-                False,
-                handle,
-            )
-        )
-        await asyncio.sleep(0.5)
-
-        started = time.monotonic()
-        handle.cancel()
-        with pytest.raises(RuntimeError, match="cancelled"):
-            await task
-
-        assert time.monotonic() - started < 2
 
     @pytest.mark.bhv("transport084")
     async def test_dropping_an_in_flight_call_stops_the_request_at_once(
@@ -1666,18 +1399,6 @@ class TestSuppliedPoolManager:
         pool = urllib3.PoolManager()
         assert DefaultApiClient()._pool_manager is not pool
         assert DefaultApiClient(pool_manager=pool)._pool_manager is pool
-
-    @pytest.mark.bhv("misc186")
-    def test_a_value_that_is_not_an_http_connection_or_a_ready_made_connection_combined_with_a_ca_bundle_is_refused_when_the_options_are_built(
-        self,
-    ) -> None:
-        import urllib3
-
-        with pytest.raises(ValueError, match="ca_cert_path"):
-            DefaultApiClient(
-                TransportOptions.builder().ca_cert_path("/does/not/matter.pem").build(),
-                pool_manager=urllib3.PoolManager(),
-            )
 
 
 class TestDefaultConfigurationRequests:

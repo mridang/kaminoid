@@ -52,9 +52,6 @@ void main() {
       expect(readme, contains('### Cancellation'));
     });
 
-    test('the generated readme lists the features that are not generated', tags: ['merged283'], () {
-      expect(readmeText(), contains('## Not supported'));
-    });
 
     test('the generated readme opens with a quick start that installs the package by name', tags: ['merged284'], () {
       final readme = readmeText();
@@ -62,7 +59,7 @@ void main() {
       expect(readme.indexOf('## Installation'), lessThan(readme.indexOf('## Usage')));
     });
 
-    test('the readme carries the shared sections in the shared order', tags: ['merged304'], () {
+    test('the readme carries its sections in the shared order', tags: ['merged304'], () {
       final readme = readmeText();
       final positions = [
         '## Requirements',

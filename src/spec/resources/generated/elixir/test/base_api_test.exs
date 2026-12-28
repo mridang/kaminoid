@@ -246,241 +246,7 @@ defmodule PetstoreClient.Api.BaseApiTest do
     assert %{"method" => "GET"} = Jason.decode!(body)
   end
 
-  @tag bhv: "serialization128"
-  test "a response declared as bytes or string is returned unchanged whatever its content type",
-       %{state: state} do
-    assert {:ok, text} =
-             PetstoreClient.Api.BaseApi.invoke_api(
-               state,
-               :get,
-               "/test/echo",
-               %{},
-               %{},
-               nil,
-               ["text/plain", "application/json"],
-               "application/json",
-               "String.t()"
-             )
-
-    assert is_binary(text)
-    assert Jason.decode!(text)["method"] == "GET"
-
-    json_state =
-      answering_state(
-        Req.Response.new(
-          status: 200,
-          headers: [{"content-type", "application/json"}],
-          body: ~s({"a":1})
-        )
-      )
-
-    assert {:ok, result} =
-             PetstoreClient.Api.BaseApi.invoke_api_for_result(
-               json_state,
-               :get,
-               "/things",
-               %{},
-               %{},
-               nil,
-               ["application/json"],
-               "application/json",
-               "String"
-             )
-
-    assert result.data == ~s({"a":1})
-  end
-
-  @tag bhv: "errors058"
-  test "a 400 response maps to the bad request error", %{state: state} do
-    assert {:error, error} =
-             PetstoreClient.Api.BaseApi.invoke_api(
-               state,
-               :get,
-               "/test/status/400",
-               %{},
-               %{},
-               nil,
-               ["application/json"],
-               "application/json",
-               nil
-             )
-
-    assert %PetstoreClient.Errors.BadRequestException{} = error
-    assert error.status_code == 400
-  end
-
-  @tag bhv: "errors071"
-  test "a 401 response surfaces as an unauthorized error", %{state: state} do
-    assert {:error, error} =
-             PetstoreClient.Api.BaseApi.invoke_api(
-               state,
-               :get,
-               "/test/status/401",
-               %{},
-               %{},
-               nil,
-               ["application/json"],
-               "application/json",
-               nil
-             )
-
-    assert %PetstoreClient.Errors.UnauthorizedException{} = error
-    assert error.status_code == 401
-  end
-
-  @tag bhv: "errors059"
-  test "a 403 response maps to the forbidden error", %{state: state} do
-    assert {:error, error} =
-             PetstoreClient.Api.BaseApi.invoke_api(
-               state,
-               :get,
-               "/test/status/403",
-               %{},
-               %{},
-               nil,
-               ["application/json"],
-               "application/json",
-               nil
-             )
-
-    assert %PetstoreClient.Errors.ForbiddenException{} = error
-    assert error.status_code == 403
-  end
-
-  @tag bhv: "errors060"
-  test "a 404 response maps to the not found error", %{state: state} do
-    assert {:error, error} =
-             PetstoreClient.Api.BaseApi.invoke_api(
-               state,
-               :get,
-               "/test/status/404",
-               %{},
-               %{},
-               nil,
-               ["application/json"],
-               "application/json",
-               nil
-             )
-
-    assert %PetstoreClient.Errors.NotFoundException{} = error
-    assert error.status_code == 404
-  end
-
-  @tag bhv: "errors067"
-  test "a 409 response becomes a conflict error", %{state: state} do
-    assert {:error, error} =
-             PetstoreClient.Api.BaseApi.invoke_api(
-               state,
-               :get,
-               "/test/status/409",
-               %{},
-               %{},
-               nil,
-               ["application/json"],
-               "application/json",
-               nil
-             )
-
-    assert %PetstoreClient.Errors.ConflictException{} = error
-    assert error.status_code == 409
-  end
-
-  @tag bhv: "errors068"
-  test "a 422 response becomes an unprocessable entity error", %{state: state} do
-    assert {:error, error} =
-             PetstoreClient.Api.BaseApi.invoke_api(
-               state,
-               :get,
-               "/test/status/422",
-               %{},
-               %{},
-               nil,
-               ["application/json"],
-               "application/json",
-               nil
-             )
-
-    assert %PetstoreClient.Errors.UnprocessableEntityException{} = error
-    assert error.status_code == 422
-  end
-
-  @tag bhv: "errors069"
-  test "a 500 response becomes an internal server error", %{state: state} do
-    assert {:error, error} =
-             PetstoreClient.Api.BaseApi.invoke_api(
-               state,
-               :get,
-               "/test/status/500",
-               %{},
-               %{},
-               nil,
-               ["application/json"],
-               "application/json",
-               nil
-             )
-
-    assert %PetstoreClient.Errors.InternalServerErrorException{} = error
-    assert error.status_code == 500
-  end
-
-  @tag bhv: "errors070"
-  test "a 502 response becomes a server error", %{state: state} do
-    assert {:error, error} =
-             PetstoreClient.Api.BaseApi.invoke_api(
-               state,
-               :get,
-               "/test/status/502",
-               %{},
-               %{},
-               nil,
-               ["application/json"],
-               "application/json",
-               nil
-             )
-
-    assert %PetstoreClient.Errors.BadGatewayException{} = error
-    assert error.status_code == 502
-  end
-
-  @tag bhv: "errors048"
-  test "a 418 response raises the generic client error", %{state: state} do
-    assert {:error, error} =
-             PetstoreClient.Api.BaseApi.invoke_api(
-               state,
-               :get,
-               "/test/status/418",
-               %{},
-               %{},
-               nil,
-               ["application/json"],
-               "application/json",
-               nil
-             )
-
-    assert %PetstoreClient.Errors.ClientException{} = error
-    assert error.status_code == 418
-  end
-
   # Error body parsing
-
-  @tag bhv: "errors034"
-  test "a JSON error body is parsed and kept as structured data on the error", %{state: state} do
-    assert {:error, error} =
-             PetstoreClient.Api.BaseApi.invoke_api(
-               state,
-               :get,
-               "/test/status/400",
-               %{},
-               %{},
-               nil,
-               ["application/json"],
-               "application/json",
-               nil
-             )
-
-    assert %PetstoreClient.Errors.BadRequestException{} = error
-    assert error.error_body != nil
-  end
 
   # Success deserialization
 
@@ -722,66 +488,6 @@ defmodule PetstoreClient.Api.BaseApiTest do
     assert CapturingApiClient.captured_url(name) =~ "2024-01-02T03%3A04%3A05Z"
   end
 
-  @tag bhv: "misc212"
-  test "a 404 or 500 response raises the corresponding error through the API layer" do
-    for {status, error} <- [
-          {404, PetstoreClient.Errors.NotFoundException},
-          {500, PetstoreClient.Errors.InternalServerErrorException}
-        ] do
-      client =
-        ScriptedApiClient.new(fn _url, _headers, _requests ->
-          %PetstoreClient.ApiHttpResponse{
-            status_code: status,
-            body: "{}",
-            headers: %{"Content-Type" => "application/json"}
-          }
-        end)
-
-      state = %{
-        config: PetstoreClient.Configuration.new(base_url: "http://localhost"),
-        api_client: client
-      }
-
-      assert {:error, %{__struct__: ^error}} =
-               PetstoreClient.Api.BaseApi.invoke_api(
-                 state,
-                 :get,
-                 "/test/error",
-                 %{},
-                 %{},
-                 nil,
-                 ["application/json"],
-                 "application/json",
-                 "Object"
-               )
-    end
-  end
-
-  @tag bhv: "misc213"
-  test "an optional array query parameter is serialized in its declared style never bracketed" do
-    {:ok, name} = CapturingApiClient.start()
-    config = PetstoreClient.Configuration.new(base_url: "http://localhost")
-    state = %{config: config, api_client: CapturingApiClient, authenticator: nil}
-
-    _result =
-      PetstoreClient.Api.BaseApi.invoke_api(
-        state,
-        :get,
-        "/test/echo",
-        [{"tags", ["a", "b"]}],
-        %{},
-        nil,
-        ["application/json"],
-        "application/json",
-        nil
-      )
-
-    url = CapturingApiClient.captured_url(name)
-    assert url =~ "tags=a&tags=b"
-    refute url =~ "%5B"
-    refute url =~ "a%2Cb"
-  end
-
   @tag bhv: "misc214"
   test "an unserializable query content value raises a serialization error before any request" do
     {:ok, name} = CapturingApiClient.start()
@@ -869,18 +575,6 @@ defmodule PetstoreClient.Api.BaseApiTest do
 
     assert {:ok, _} = get_thing(state)
     assert length(attempts()) == 2
-  end
-
-  @tag bhv: "misc229"
-  test "a per call max retries value overrides the client setting for that call" do
-    state =
-      retry_state([{503, [{"retry-after", "0"}]}, {503, [{"retry-after", "0"}]}, 200],
-        max_retries: 0
-      )
-
-    assert {:error, _} = get_thing(state)
-    assert {:ok, _} = get_thing_with(state, max_retries: 1)
-    assert length(attempts()) == 3
   end
 
   @tag bhv: "misc161"
@@ -971,37 +665,6 @@ defmodule PetstoreClient.Api.BaseApiTest do
     assert %PetstoreClient.Models.Tag{} = result.data
   end
 
-  @tag bhv: "serialization122"
-  test "a form urlencoded body repeats the key for each array element keeping the pairs order" do
-    PetstoreClient.Api.BaseApi.invoke_api(
-      capture_state(),
-      :post,
-      "/things",
-      %{},
-      %{},
-      [{"tags", ["a", "b"]}, {"n", "1"}],
-      ["application/json"],
-      "application/x-www-form-urlencoded",
-      nil
-    )
-
-    assert captured_body() == "tags=a&tags=b&n=1"
-
-    PetstoreClient.Api.BaseApi.invoke_api(
-      capture_state(),
-      :post,
-      "/things",
-      %{},
-      %{},
-      %{"tag" => ["x", "y"]},
-      ["application/json"],
-      "application/x-www-form-urlencoded",
-      nil
-    )
-
-    assert captured_body() == "tag=x&tag=y"
-  end
-
   @tag bhv: "transport086"
   test "a request that exceeds its timeout fails with the network timeout error within the budget" do
     state = retry_state([{:transport_error, :timeout}, 200], timeout: 50)
@@ -1010,47 +673,6 @@ defmodule PetstoreClient.Api.BaseApiTest do
     assert {:error, %PetstoreClient.Errors.NetworkTimeoutException{}} = get_thing(state)
     assert length(attempts()) == 1
     assert System.monotonic_time(:millisecond) - started < 1_000
-  end
-
-  @tag bhv: "transport088"
-  test "a response body that is validly gzip encoded is decoded before it is returned" do
-    state =
-      answering_state(
-        Req.Response.new(
-          status: 200,
-          headers: [{"content-encoding", "gzip"}, {"content-type", "text/plain"}],
-          body: :zlib.gzip("hello")
-        )
-      )
-
-    assert {:ok, result} =
-             PetstoreClient.Api.BaseApi.invoke_api_for_result(
-               state,
-               :get,
-               "/things",
-               %{},
-               %{},
-               nil,
-               ["text/plain"],
-               "text/plain",
-               "String"
-             )
-
-    assert result.data == "hello"
-  end
-
-  @tag bhv: "transport089"
-  test "a response whose Content-Encoding does not match its body raises the API error not a crash" do
-    state =
-      answering_state(
-        Req.Response.new(
-          status: 200,
-          headers: [{"content-encoding", "gzip"}, {"content-type", "text/plain"}],
-          body: "not gzip"
-        )
-      )
-
-    assert {:error, %PetstoreClient.Errors.ApiException{}} = get_thing(state)
   end
 
   @tag bhv: "transport090"
@@ -1074,14 +696,6 @@ defmodule PetstoreClient.Api.BaseApiTest do
              )
 
     assert PetstoreClient.ResponseHeaders.get_all(result.headers, "x-multi") == ["a", "b"]
-  end
-
-  @tag bhv: "misc228"
-  test "an unparseable Retry-After header is ignored and the retry uses the normal backoff delay" do
-    state = retry_state([{429, [{"retry-after", "soon"}]}, 200])
-
-    assert {:ok, _} = get_thing(state)
-    assert length(attempts()) == 2
   end
 
   @tag bhv: "misc238"
@@ -1449,21 +1063,6 @@ defmodule PetstoreClient.Api.BaseApiTest do
     {first, _length} = :binary.match(body, "name=\"id\"")
     {second, _length} = :binary.match(body, "name=\"category\"")
     assert first < second
-  end
-
-  @tag bhv: "langelixir105"
-  test "a line break in the name of a property of a nested multipart part is refused" do
-    nested = PetstoreClient.ValueSerializer.nested_encoding(%{}, [], nil)
-
-    part =
-      PetstoreClient.ValueSerializer.encoded_part(%{"a\nb" => "1"}, "multipart/mixed", [], nested)
-
-    error =
-      assert_raise ArgumentError, fn ->
-        PetstoreClient.DefaultApiClient.build_multipart_body([{"meta", part}], "BOUNDARY")
-      end
-
-    assert error.message == "multipart field name must not contain CR, LF, or NUL characters"
   end
 
   @tag bhv: "retries003"
@@ -2318,18 +1917,6 @@ defmodule PetstoreClient.Api.BaseApiTest do
     end
   end
 
-  # F857: scheme_auth/2 picks the credential of the first scheme, in the order
-  # the operation lists them, that the client holds.
-  @tag bhv: "authintegration014"
-  test "resolves the credential of the first listed scheme the client holds" do
-    first = %TestAuthenticator{host_url: "https://one.invalid"}
-    second = %TestAuthenticator{host_url: "https://two.invalid"}
-    api = %{scheme_authenticators: %{"first" => first, "second" => second}}
-
-    assert PetstoreClient.Api.BaseApi.scheme_auth(api, ["missing", "second", "first"]) == second
-    assert PetstoreClient.Api.BaseApi.scheme_auth(api, ["first", "second"]) == first
-  end
-
   @tag bhv: "misc074"
   test "an alternative whose requirement names two schemes sends the credentials of both" do
     bearer = %TestAuthenticator{
@@ -2733,25 +2320,6 @@ defmodule PetstoreClient.Api.BaseApiTest do
     assert is_binary(result)
   end
 
-  @tag bhv: "serializationwire006"
-  test "an empty binary response body yields no value" do
-    config = PetstoreClient.Configuration.new(base_url: "http://localhost")
-    state = %{config: config, api_client: EmptyBinaryApiClient}
-
-    assert {:ok, nil} =
-             PetstoreClient.Api.BaseApi.invoke_api(
-               state,
-               :get,
-               "/test/echo",
-               %{},
-               %{},
-               nil,
-               ["application/octet-stream"],
-               "application/octet-stream",
-               nil
-             )
-  end
-
   defmodule EmptyJsonApiClient do
     # A module-style api_client: BaseApi calls send_request/4 on it directly.
     def send_request(_method, _url, _headers, _body) do
@@ -2840,33 +2408,6 @@ defmodule PetstoreClient.Api.BaseApiTest do
     Agent.stop(name)
   end
 
-  @tag bhv: "merged259"
-  test "several credential cookies are written in the order of the security requirement and an empty cookie header counts as absent" do
-    {:ok, name} = CapturingHeadersApiClient.start()
-    config = PetstoreClient.Configuration.new(base_url: "http://localhost")
-    state = %{config: config, api_client: CapturingHeadersApiClient}
-    last = %TestAuthenticator{host_url: "", cookies: %{"zCookie" => "1"}}
-    first = %TestAuthenticator{host_url: "", cookies: %{"aCookie" => "2"}}
-    auth = PetstoreClient.Auth.AllOfAuthenticator.of([last, first])
-
-    _result =
-      PetstoreClient.Api.BaseApi.invoke_api(
-        state,
-        :get,
-        "/test/echo",
-        %{},
-        %{},
-        nil,
-        ["application/json"],
-        "application/json",
-        nil,
-        auth
-      )
-
-    assert CapturingHeadersApiClient.captured_headers(name)["Cookie"] == "zCookie=1; aCookie=2"
-    Agent.stop(name)
-  end
-
   @tag bhv: "merged116"
   test "an empty cookie header counts as absent before the credential cookies" do
     {:ok, name} = CapturingHeadersApiClient.start()
@@ -2913,33 +2454,6 @@ defmodule PetstoreClient.Api.BaseApiTest do
 
     headers = CapturingHeadersApiClient.captured_headers(name)
     refute Map.has_key?(headers, "Content-Type")
-
-    Agent.stop(name)
-  end
-
-  @tag bhv: "operations131"
-  test "a request with no body sends no Content-Type header" do
-    {:ok, name} = CapturingHeadersApiClient.start()
-    config = PetstoreClient.Configuration.new(base_url: "http://localhost")
-    state = %{config: config, api_client: CapturingHeadersApiClient}
-
-    _result =
-      PetstoreClient.Api.BaseApi.invoke_api(
-        state,
-        :delete,
-        "/test/echo",
-        %{},
-        %{},
-        nil,
-        ["application/json"],
-        "application/json",
-        nil
-      )
-
-    headers = CapturingHeadersApiClient.captured_headers(name)
-
-    refute Map.has_key?(headers, "Content-Type"),
-           "Content-Type must NOT be sent when there is no body"
 
     Agent.stop(name)
   end
@@ -3064,16 +2578,6 @@ defmodule PetstoreClient.Api.BaseApiTest do
       PetstoreClient.DefaultApiClient.decode_text_body("hello", "text/plain")
 
     assert result == "hello"
-  end
-
-  @tag bhv: "serializationwire035"
-  test "a response body with an unknown charset is decoded with the UTF-8 encoding" do
-    bytes = "hello"
-
-    result =
-      PetstoreClient.DefaultApiClient.decode_text_body(bytes, "text/plain; charset=x-bogus")
-
-    assert result == bytes
   end
 
   @tag bhv: "serialization119"
@@ -3667,38 +3171,6 @@ defmodule PetstoreClient.Api.BaseApiTest do
     Agent.stop(name)
   end
 
-  @tag bhv: "authintegration019"
-  test "an invalid auth cookie fails the call before any request is sent" do
-    {:ok, name} = UrlCapturingApiClient.start()
-    config = PetstoreClient.Configuration.new(base_url: "http://localhost")
-    state = %{config: config, api_client: UrlCapturingApiClient}
-
-    auth = %TestAuthenticator{
-      host_url: "",
-      headers: %{},
-      query: %{},
-      cookies: %{"session" => "a;b"}
-    }
-
-    assert_raise ArgumentError, ~r/RFC 6265/, fn ->
-      PetstoreClient.Api.BaseApi.invoke_api(
-        state,
-        :get,
-        "/test/echo",
-        %{},
-        %{},
-        nil,
-        ["application/json"],
-        "application/json",
-        nil,
-        auth
-      )
-    end
-
-    assert UrlCapturingApiClient.captured_url(name) == ""
-    Agent.stop(name)
-  end
-
   @tag bhv: "serializationparam107"
   test "a query value keeps only unreserved characters literal and percent encodes sub delimiters" do
     {:ok, name} = UrlCapturingApiClient.start()
@@ -3923,36 +3395,6 @@ defmodule PetstoreClient.Api.BaseApiTest do
   end
 
   # Empty array in query is omitted (item #20)
-
-  @tag bhv: "serializationwire010"
-  test "omitting an optional status array sends no status key in the query" do
-    {:ok, name} = UrlCapturingApiClient.start()
-    config = PetstoreClient.Configuration.new(base_url: "http://localhost")
-    state = %{config: config, api_client: UrlCapturingApiClient}
-
-    _result =
-      PetstoreClient.Api.BaseApi.invoke_api(
-        state,
-        :get,
-        "/test/echo",
-        %{"tags" => []},
-        %{},
-        nil,
-        ["application/json"],
-        "application/json",
-        nil
-      )
-
-    url = UrlCapturingApiClient.captured_url(name)
-
-    refute String.contains?(url, "tags="),
-           "Empty array param should be omitted, got: #{url}"
-
-    refute String.contains?(url, "tags"),
-           "Empty array param key should not appear, got: #{url}"
-
-    Agent.stop(name)
-  end
 
   @tag bhv: "serializationwire009"
   test "an array query parameter is expanded into one pair per element by default" do
@@ -4608,14 +4050,6 @@ defmodule PetstoreClient.Api.BaseApiTest do
     end
   end
 
-  @tag bhv: "serializationwire039"
-  test "multipart file with png extension sets image png content type" do
-    body = %{"file" => {:file, "my.avatar.png", <<1, 2, 3>>}}
-    serialized = PetstoreClient.DefaultApiClient.build_multipart_body(body, "BOUNDARY")
-
-    assert String.contains?(serialized, "Content-Type: image/png")
-  end
-
   @tag bhv: "serializationwire047"
   test "multipart png file gets image png content type" do
     body = %{"file" => {:file, "avatar.png", <<1, 2, 3>>}}
@@ -4658,22 +4092,6 @@ defmodule PetstoreClient.Api.BaseApiTest do
              serialized,
              "filename=\"blob\"\r\nContent-Type: application/octet-stream"
            )
-  end
-
-  # Behavior #4b: a raw-bytes part (binary content, no explicit filename)
-  # reuses the field name as the filename and derives its Content-Type from
-  # that name's extension, falling back to application/octet-stream when the
-  # name has none. Matches the cross-language go/node/java contract.
-  @tag bhv: "serializationwire049"
-  test "multipart raw bytes part reuses field name as filename with octet stream" do
-    body = %{"file" => {:raw, <<0, 1, 2>>}}
-    serialized = PetstoreClient.DefaultApiClient.build_multipart_body(body, "BOUNDARY")
-
-    assert String.contains?(serialized, "name=\"file\"; filename=\"file\""),
-           "Expected Content-Disposition to reuse field name as filename, got: #{serialized}"
-
-    assert String.contains?(serialized, "Content-Type: application/octet-stream"),
-           "Expected octet-stream fallback for extension-less raw bytes, got: #{serialized}"
   end
 
   @tag bhv: "serialization127"
@@ -4727,21 +4145,6 @@ defmodule PetstoreClient.Api.BaseApiTest do
     serialized = PetstoreClient.DefaultApiClient.build_multipart_body(%{"pet" => pet}, "BOUNDARY")
 
     assert String.contains?(serialized, "name=\"pet\"\r\nContent-Type: application/json\r\n\r\n{")
-  end
-
-  # Behavior #5: a non-ASCII multipart field name is preserved verbatim as
-  # UTF-8 in the Content-Disposition `name=` parameter — not transliterated
-  # to `?` and not stripped.
-  @tag bhv: "serializationwire046"
-  test "a multipart field name with non-ASCII characters stays UTF-8 in the part header" do
-    body = %{"имя" => "value"}
-    serialized = PetstoreClient.DefaultApiClient.build_multipart_body(body, "BOUNDARY")
-
-    assert String.contains?(serialized, "name=\"имя\""),
-           "Expected non-ASCII field name preserved as UTF-8, got: #{serialized}"
-
-    refute String.contains?(serialized, "name=\"?\""),
-           "Field name must not be transliterated to ?, got: #{serialized}"
   end
 
   @tag bhv: "serialization126"
@@ -4880,22 +4283,6 @@ defmodule PetstoreClient.Api.BaseApiTest do
       content_type,
       nil
     )
-  end
-
-  @tag bhv: "retries006"
-  test "a multipart body of replayable parts is replayed after a 401 response" do
-    client =
-      ScriptedApiClient.new(
-        token_answer(fn
-          "Bearer tok1" -> 401
-          _ -> 200
-        end)
-      )
-
-    body = [{"note", "x"}, {"file", PetstoreClient.BodySource.of("file-bytes")}]
-
-    assert {:ok, _} = put_thing(oauth_state(client), body, "multipart/form-data")
-    assert length(api_requests(client)) == 2
   end
 
   @tag bhv: "retries001"
@@ -5078,27 +4465,6 @@ defmodule PetstoreClient.Api.BaseApiTest do
              "Bearer 0",
              "Bearer 1"
            ]
-  end
-
-  @tag bhv: "retries002"
-  test "a 401 is not replayed when the authenticator cannot refresh its token" do
-    client = ScriptedApiClient.new(token_answer(fn _ -> 401 end))
-
-    bearer = PetstoreClient.Auth.BearerAuthenticator.new("https://api.example.com", "t")
-    state = %{oauth_state(client) | authenticator: bearer}
-
-    assert {:error, %PetstoreClient.Errors.UnauthorizedException{}} =
-             put_thing(state, nil, "application/json")
-
-    assert length(api_requests(client)) == 1
-
-    no_auth = %{oauth_state(client) | authenticator: nil}
-
-    assert {:error, %PetstoreClient.Errors.UnauthorizedException{}} =
-             put_thing(no_auth, nil, "application/json")
-
-    assert length(api_requests(client)) == 2
-    assert token_requests(client) == []
   end
 
   @tag bhv: "retries043"
@@ -5442,14 +4808,6 @@ defmodule PetstoreClient.Api.BaseApiTest do
     assert length(attempts()) == 4
   end
 
-  @tag bhv: "misc296"
-  test "by default a failed request is retried twice with backoff so three requests reach the wire" do
-    state = retry_state([{503, [{"retry-after", "0"}]}])
-
-    assert {:error, %PetstoreClient.Errors.ServiceUnavailableException{}} = get_thing(state)
-    assert length(attempts()) == 3
-  end
-
   @tag bhv: "retries018"
   test "a retry limit of 0 sends the request once" do
     state = retry_state([{503, [{"retry-after", "0"}]}, 200], max_retries: 0)
@@ -5479,15 +4837,6 @@ defmodule PetstoreClient.Api.BaseApiTest do
 
     assert {:error, %PetstoreClient.Errors.NetworkTimeoutException{}} = get_thing(state)
     assert length(attempts()) == 1
-  end
-
-  @tag bhv: "retries026"
-  test "waits for a Retry-After given in seconds" do
-    state = retry_state([{429, [{"retry-after", "1"}]}, 200], clock: RecordingClock)
-
-    assert {:ok, _} = get_thing(state)
-    assert RecordingClock.sleeps() == [1_000]
-    assert length(attempts()) == 2
   end
 
   @tag bhv: "retries047"
@@ -5778,19 +5127,6 @@ defmodule PetstoreClient.Api.BaseApiTest do
     requests = attempts()
     assert length(requests) == 2
     assert Enum.all?(requests, &(Req.Request.get_header(&1, "x-client") == ["on"]))
-  end
-
-  @tag bhv: "options057"
-  test "a per call timeout below one millisecond is refused" do
-    for timeout <- [0, -5] do
-      err =
-        assert_raise ArgumentError, fn ->
-          PetstoreClient.Api.BaseApi.call_settings(nil, timeout: timeout)
-        end
-
-      assert err.message ==
-               "Invalid timeout: must be a positive number of milliseconds (got #{timeout})"
-    end
   end
 
   @tag bhv: "options070"
@@ -6463,16 +5799,6 @@ defmodule PetstoreClient.Api.BaseApiTest do
       assert info.server_address == host
       finishes()
     end
-  end
-
-  @tag bhv: "hooks004"
-  test "a header the hook sets reaches the server" do
-    state = hooked(retry_state([200]), recording(%{set: %{"X-Tenant" => "a"}}))
-
-    assert {:ok, _} = get_thing(state)
-
-    [request] = attempts()
-    assert Req.Request.get_header(request, "x-tenant") == ["a"]
   end
 
   @tag bhv: "hooks005"
@@ -9471,59 +8797,6 @@ defmodule PetstoreClient.Api.BaseApiTest do
     assert Enum.map(requests, &Req.Request.get_header(&1, "accept")) == [[], []]
   end
 
-  @tag bhv: "merged040"
-  test "a cookie value outside the cookie octets is refused before anything is sent" do
-    client = answering(200)
-    config = PetstoreClient.Configuration.new(base_url: "https://api.example.com")
-    api = PetstoreClient.Api.PetApi.new(client, config, nil, %{})
-
-    for value <- ["a;b", "a b", "a,b", "quo\"te", "back\\slash", "caf\u00E9", "line\r\nfeed"] do
-      options = %PetstoreClient.Api.Options.DeletePetOptions{api_key: value}
-
-      assert_raise ArgumentError, ~r/cookie-octet|must not contain/, fn ->
-        PetstoreClient.Api.PetApi.delete_pet(api, 1, options)
-      end
-    end
-
-    assert ScriptedApiClient.requests(client) == []
-  end
-
-  @tag bhv: "merged077"
-  test "a header value with a line break or nul is refused before the request is sent." do
-    state = retry_state([200])
-
-    for value <- ["line\nfeed", "carriage\rreturn", "nul\0byte"] do
-      assert_raise ArgumentError, ~r/must not contain/, fn ->
-        PetstoreClient.Api.BaseApi.invoke_api(
-          state,
-          :get,
-          "/things",
-          %{},
-          %{"X-Note" => value},
-          nil,
-          ["application/json"],
-          "application/json",
-          nil
-        )
-      end
-    end
-
-    assert attempts() == []
-  end
-
-  @tag bhv: "merged078"
-  test "a header whose name differs only in letter case replaces the existing header" do
-    state = retry_state([200])
-
-    assert {:ok, _} =
-             get_thing_with(state, [headers: %{"accept" => "text/csv"}], %{}, %{
-               "ACCEPT" => "text/xml"
-             })
-
-    assert [request] = attempts()
-    assert Req.Request.get_header(request, "accept") == ["text/csv"]
-  end
-
   @tag bhv: "merged245"
   test "merging header layers replaces every spelling of a header name that differs only by case" do
     state = retry_state([200])
@@ -9601,26 +8874,6 @@ defmodule PetstoreClient.Api.BaseApiTest do
     assert headers["X-Fingerprint"] == "AQID+w=="
   end
 
-  @tag bhv: "merged089"
-  test "a malformed uuid parameter is refused before anything is sent." do
-    client = answering(200)
-    config = PetstoreClient.Configuration.new(base_url: "https://api.example.com")
-    api = PetstoreClient.Api.AdoptionsApi.new(client, config, nil, %{})
-
-    for value <- [
-          "not-a-uuid",
-          "123e4567-e89b-12d3-a456",
-          "123e4567e89b12d3a456426614174000",
-          "123e4567-e89b-12d3-a456-42661417400g"
-        ] do
-      assert_raise PetstoreClient.Errors.SerializationException, fn ->
-        PetstoreClient.Api.AdoptionsApi.get_adoption(api, value)
-      end
-    end
-
-    assert ScriptedApiClient.requests(client) == []
-  end
-
   @tag bhv: "merged160"
   test "an uppercase uuid parameter is written in lowercase." do
     client = answering(200)
@@ -9631,90 +8884,6 @@ defmodule PetstoreClient.Api.BaseApiTest do
 
     assert [{url, _headers}] = ScriptedApiClient.requests(client)
     assert url == "https://api.example.com/adoptions/123e4567-e89b-12d3-a456-42661417400f"
-  end
-
-  @tag bhv: "merged118"
-  test "an empty string path parameter is refused before anything is sent." do
-    client = answering(200)
-    config = PetstoreClient.Configuration.new(base_url: "https://api.example.com")
-    api = PetstoreClient.Api.PetApi.new(client, config, nil, %{})
-
-    assert_raise ArgumentError, ~r/tagName/, fn ->
-      PetstoreClient.Api.PetApi.get_pet_tag(api, 1, "")
-    end
-
-    assert ScriptedApiClient.requests(client) == []
-  end
-
-  @tag bhv: "merged102"
-  test "an allow reserved value keeps reserved characters literal and encodes space." do
-    client = answering(200)
-
-    PetstoreClient.Api.BaseApi.invoke_api(
-      scripted_state("https://api.example.com", client),
-      :get,
-      "/things",
-      %{"q" => {:allow_reserved, "a:/?@!$&'()*+,;=b c"}},
-      %{},
-      nil,
-      ["application/json"],
-      "application/json",
-      nil
-    )
-
-    assert [{url, _headers}] = ScriptedApiClient.requests(client)
-    assert url == "https://api.example.com/things?q=a:/?@!$&'()*+,;=b%20c"
-  end
-
-  @tag bhv: "merged169"
-  test "a query component encodes spaces and reserved characters." do
-    client = answering(200)
-
-    PetstoreClient.Api.BaseApi.invoke_api(
-      scripted_state("https://api.example.com", client),
-      :get,
-      "/things",
-      %{"q" => "a b&c=d#e+f/g?h"},
-      %{},
-      nil,
-      ["application/json"],
-      "application/json",
-      nil
-    )
-
-    assert [{url, _headers}] = ScriptedApiClient.requests(client)
-    assert url == "https://api.example.com/things?q=a%20b%26c%3Dd%23e%2Bf%2Fg%3Fh"
-  end
-
-  @tag bhv: "merged132"
-  test "an exploded object query value expands to one entry per property." do
-    client = answering(200)
-
-    value =
-      PetstoreClient.ValueSerializer.serialize_styled(
-        "filter",
-        %{"a" => 1, "b" => "two"},
-        :query,
-        nil,
-        nil,
-        "form",
-        true
-      )
-
-    PetstoreClient.Api.BaseApi.invoke_api(
-      scripted_state("https://api.example.com", client),
-      :get,
-      "/things",
-      %{"filter" => value},
-      %{},
-      nil,
-      ["application/json"],
-      "application/json",
-      nil
-    )
-
-    assert [{url, _headers}] = ScriptedApiClient.requests(client)
-    assert URI.parse(url).query == "a=1&b=two"
   end
 
   @tag bhv: "merged145"

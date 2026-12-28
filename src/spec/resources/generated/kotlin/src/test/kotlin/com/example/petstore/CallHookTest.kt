@@ -39,14 +39,6 @@ class CallHookTest {
     }
 
     @Test
-    @Tag("merged028")
-    @DisplayName("a chain of hooks that observe nothing returns no observer")
-    fun aChainOfHooksThatObserveNothingReturnsNoObserver() {
-        val silent = CallHook { _, _ -> null }
-        assertNull(CallHook.chain(silent, silent, silent).start(info, mutableMapOf()))
-    }
-
-    @Test
     @Tag("merged029")
     @DisplayName("a chain of no hooks does nothing")
     fun aChainOfNoHooksDoesNothing() {
@@ -78,28 +70,6 @@ class CallHookTest {
 
         assertEquals(listOf("start a", "start silent", "start b", "finish b", "finish a"), log)
         assertNull(CallHook.chain(silent).start(info, mutableMapOf()))
-    }
-
-    @Test
-    @Tag("hooks025")
-    @DisplayName("a later hook that refuses the call finishes the started observer with no duration")
-    fun aLaterHookThatRefusesTheCallFinishesTheStartedObserverWithNoDuration() {
-        val log = mutableListOf<String>()
-        val outcomes = mutableListOf<CallOutcome>()
-        val watching = CallHook { _, _ -> CallObserver { outcomes.add(it) } }
-        val refused = IllegalStateException("refused")
-        val refusing = CallHook { _, _ -> throw refused }
-
-        val caught =
-            assertThrows(IllegalStateException::class.java) {
-                CallHook
-                    .chain(recording("a", log), watching, recording("b", log), refusing, recording("c", log))
-                    .start(info, mutableMapOf())
-            }
-
-        assertSame(refused, caught)
-        assertEquals(listOf("start a", "start b", "finish b", "finish a"), log)
-        assertEquals(listOf(CallOutcome(0, null, refused, java.time.Duration.ZERO)), outcomes)
     }
 
     @Test

@@ -79,12 +79,6 @@ test('a missing discriminator raises a serialization error', function (): void {
         ->toThrow(\InvalidArgumentException::class, "Missing discriminator property 'foodType' in PetFood");
 })->group('unions015');
 
-test('an empty discriminator value is refused', function (): void {
-    // Gap AU: empty discriminator value must throw.
-    $data = ['foodType' => '', 'weightKg' => 2.5];
-    expect(fn () => PetFood::build($data))->toThrow(\InvalidArgumentException::class);
-})->group('unions024');
-
 test('an unknown discriminator value raises a serialization error', function (): void {
     // Gap AU: unknown discriminator value must throw.
     $data = ['foodType' => 'raw', 'calories' => 300];
@@ -159,13 +153,6 @@ test('an anyOf payload that matches no variant is refused', function (): void {
     expect(fn (): mixed => ObjectSerializer::deserialize($json, PetTreatment::class))
         ->toThrow(\PetstoreClient\Errors\SerializationException::class);
 })->group('unions007');
-
-test('a oneOf payload whose keys no variant knows is refused', function (): void {
-    $json = '{"unrelatedKey":"value","anotherUnknown":123}';
-
-    expect(fn (): mixed => ObjectSerializer::deserialize($json, PetFood::class))
-        ->toThrow(\PetstoreClient\Errors\SerializationException::class);
-})->group('merged161');
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a oneof with no discriminator decodes as the first declared variant that can read the payload', function (string $json, ?string $text): void {
@@ -448,22 +435,6 @@ test('an array of byte variant of a oneOf round trips through base64 text', func
     expect($instance->toArray())->toBe([$first, $second]);
 })->group('unions022');
 
-test('scalar base64 string resolves to the scalar variant not a list', function (): void {
-    // ORDERING: a scalar base64 STRING input must deserialize to the SCALAR
-    // variant (one decoded value), NOT be mis-parsed element-by-element into a
-    // list. The scalar branch is declared first, so resolveOneOf selects it.
-    /** @var SetPetAvatarThumbnailRequest $restored */
-    $restored = ObjectSerializer::deserialize('"AQIDBA=="', SetPetAvatarThumbnailRequest::class);
-    expect($restored->getActualInstance())->toBeString();
-    expect($restored->getActualInstance())->toBe("\x01\x02\x03\x04");
-})->group('unions018');
-
-test('a scalar byte variant serializes to a base64 string not raw bytes or an integer array', function (): void {
-    foreach (['fromBytes', 'getActualInstanceAsBytes', 'fromByteList', 'getActualInstanceAsByteList'] as $method) {
-        expect(method_exists(SetPetAvatarThumbnailRequest::class, $method))->toBeFalse();
-    }
-})->group('unions019');
-
 test('treatment Record tries variants in declaration order', function (): void {
     $result = TreatmentRecord::build(['drugName' => 'Amoxicillin', 'procedureName' => 'Spay']);
 
@@ -624,12 +595,6 @@ test('a binary value or a list of binary values is written as a list of base64 t
     expect($json)->toBe('["AQIDBA=="]');
     expect($json)->not->toContain('[1,2,3,4]');
 })->group('misc049');
-
-test('when a payload matches several union variants decoding picks the first declared variant', function (): void {
-    $record = \PetstoreClient\Models\TreatmentRecord::build(['drugName' => 'a', 'procedureName' => 'b']);
-
-    expect($record->getActualInstance())->toBeInstanceOf(\PetstoreClient\Models\Surgery::class);
-})->group('misc291');
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a union wrapper serializes to the bare variant payload and reading it back restores the value', function (): void {

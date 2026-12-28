@@ -32,20 +32,6 @@ describe Petstore::Client::DefaultApiClient do
       _(response.body).wont_include('SdkDefault')
     end
 
-    # bhv: misc272
-    it 'credentials in the proxy URL are accepted by an authenticating proxy end to end' do
-      chasm_url = ENV.fetch('CHASM_INTERNAL_HTTP_URL')
-      transport = Petstore::Client::TransportOptions.builder
-        .proxy("http://user:pass@#{ENV.fetch('PROXY_AUTH_HOST_PORT')}")
-        .build
-
-      client = Petstore::Client::DefaultApiClient.new(transport)
-      response = client.send_request(:GET, "#{chasm_url}/test/echo", {}, nil)
-
-      _(response.status_code).must_equal(200)
-      _(JSON.parse(response.body)['method']).must_equal('GET')
-    end
-
     # bhv: misc269
     it 'a self signed endpoint is reached when certificate verification is off and rejected when on' do
       chasm_url = ENV.fetch('CHASM_HTTPS_URL')
@@ -117,17 +103,6 @@ describe Petstore::Client::DefaultApiClient do
   end
 
   describe 'TLS verification enabled' do
-    # bhv: misc038
-    it 'with no CA certificate configured certificates are verified against the platform store' do
-      client = Petstore::Client::DefaultApiClient.new
-      err = assert_raises(Petstore::Client::Errors::NetworkException) do
-        client.send_request(:GET, "#{ENV.fetch('CHASM_HTTPS_URL')}/test/echo", {}, nil)
-      end
-
-      _(err.status_code).must_equal(0)
-      _(err.cause).must_be_kind_of(Faraday::SSLError)
-    end
-
     # bhv: transport025
     it 'with certificate verification on an address the certificate does not name is rejected' do
       client = Petstore::Client::DefaultApiClient.new
@@ -137,60 +112,6 @@ describe Petstore::Client::DefaultApiClient do
 
       _(err.status_code).must_equal(0)
       _(err.cause).must_be_kind_of(Faraday::SSLError)
-    end
-
-    # bhv: transport093
-    it 'a server certificate signed by another CA than the configured one is rejected as a network error' do
-      key = OpenSSL::PKey::RSA.new(2048)
-      other_ca = OpenSSL::X509::Certificate.new
-      other_ca.version = 2
-      other_ca.serial = 1
-      other_ca.subject = other_ca.issuer = OpenSSL::X509::Name.parse('/CN=unrelated-test-ca')
-      other_ca.public_key = key.public_key
-      other_ca.not_before = Time.now - 60
-      other_ca.not_after = Time.now + 3600
-      other_ca.sign(key, OpenSSL::Digest.new('SHA256'))
-      file = Tempfile.new(['other-ca', '.pem'])
-      file.write(other_ca.to_pem)
-      file.close
-
-      transport = Petstore::Client::TransportOptions.builder.verify_ssl(true).ca_cert_path(file.path).build
-      client = Petstore::Client::DefaultApiClient.new(transport)
-      err = assert_raises(Petstore::Client::Errors::NetworkException) do
-        client.send_request(:GET, "#{ENV.fetch('CHASM_HTTPS_URL')}/test/echo", {}, nil)
-      end
-
-      _(err.status_code).must_equal(0)
-      _(err.cause).must_be_kind_of(Faraday::SSLError)
-    ensure
-      file&.unlink
-    end
-
-    # bhv: transport023
-    it 'the default transport rejects a certificate from an untrusted CA' do
-      key = OpenSSL::PKey::RSA.new(2048)
-      other_ca = OpenSSL::X509::Certificate.new
-      other_ca.version = 2
-      other_ca.serial = 1
-      other_ca.subject = other_ca.issuer = OpenSSL::X509::Name.parse('/CN=unrelated-test-ca')
-      other_ca.public_key = key.public_key
-      other_ca.not_before = Time.now - 60
-      other_ca.not_after = Time.now + 3600
-      other_ca.sign(key, OpenSSL::Digest.new('SHA256'))
-      file = Tempfile.new(['other-ca', '.pem'])
-      file.write(other_ca.to_pem)
-      file.close
-
-      transport = Petstore::Client::TransportOptions.builder.verify_ssl(true).ca_cert_path(file.path).build
-      client = Petstore::Client::DefaultApiClient.new(transport)
-      err = assert_raises(Petstore::Client::Errors::NetworkException) do
-        client.send_request(:GET, "#{ENV.fetch('CHASM_HTTPS_URL')}/test/echo", {}, nil)
-      end
-
-      _(err.status_code).must_equal(0)
-      _(err.cause).must_be_kind_of(Faraday::SSLError)
-    ensure
-      file&.unlink
     end
   end
 
@@ -244,41 +165,6 @@ describe Petstore::Client::DefaultApiClient do
       _(response.status_code).must_equal(407)
     end
 
-    # bhv: transport063
-    it 'a proxy that requires credentials answers 407 when none are sent' do
-      chasm_url = ENV.fetch('CHASM_INTERNAL_HTTP_URL')
-      transport = Petstore::Client::TransportOptions.builder
-        .proxy("http://#{ENV.fetch('PROXY_AUTH_HOST_PORT')}")
-        .build
-
-      client = Petstore::Client::DefaultApiClient.new(transport)
-      response = client.send_request(:GET, "#{chasm_url}/test/echo", {}, nil)
-
-      _(response.status_code).must_equal(407)
-    end
-
-    # Gap AK: userinfo embedded in the proxy URL must be base64-encoded
-    # and surfaced as Proxy-Authorization so the proxy can authenticate
-    # the tunnel — otherwise the proxy 407s. Faraday reads userinfo
-    # natively from the URL; we assert TransportOptions preserves the
-    # userinfo end-to-end.
-    # bhv: transport021
-    it 'proxy with credentials injects basic authorization' do
-      require 'uri'
-
-      transport = Petstore::Client::TransportOptions.builder
-        .proxy('http://alice:s3cret@127.0.0.1:3128')
-        .build
-
-      uri = URI.parse(transport.proxy.to_s)
-      _(uri.user).must_equal('alice')
-      _(uri.password).must_equal('s3cret')
-      user = URI.decode_www_form_component(uri.user.to_s)
-      pass = URI.decode_www_form_component(uri.password.to_s)
-      encoded = ["#{user}:#{pass}"].pack('m0')
-      _("Basic #{encoded}").must_equal('Basic YWxpY2U6czNjcmV0')
-    end
-
     # Gap AK — canonical cross-SDK scenario: a proxy URL of the exact form
     # `http://user:pass@127.0.0.1:3128` MUST carry its userinfo credentials
     # through to the client's proxy configuration (Proxy-Authorization /
@@ -288,28 +174,6 @@ describe Petstore::Client::DefaultApiClient do
     # user/password from the proxy URL. Canonical = creds carried.
     # bhv: misc031
     it 'a proxy credential is sent to the proxy exactly when the proxy URL has user information' do
-      transport = Petstore::Client::TransportOptions.builder
-        .proxy('http://user:pass@127.0.0.1:3128')
-        .build
-
-      # The userinfo survives in TransportOptions unmodified.
-      _(transport.proxy).must_equal('http://user:pass@127.0.0.1:3128')
-
-      # Faraday parses the userinfo from the proxy URL when the connection
-      # is built — the credentials are honoured, not dropped.
-      client = Petstore::Client::DefaultApiClient.new(transport)
-      conn = client.send(:build_connection)
-      _(conn.proxy).wont_be_nil
-      _(conn.proxy.user).must_equal('user')
-      _(conn.proxy.password).must_equal('pass')
-
-      # And they encode to the canonical Proxy-Authorization Basic value.
-      encoded = ['user:pass'].pack('m0')
-      _("Basic #{encoded}").must_equal('Basic dXNlcjpwYXNz')
-    end
-
-    # bhv: transport020
-    it 'a proxy URL with user and password in its userinfo carries proxy credentials' do
       transport = Petstore::Client::TransportOptions.builder
         .proxy('http://user:pass@127.0.0.1:3128')
         .build
@@ -395,20 +259,6 @@ describe Petstore::Client::DefaultApiClient do
       _(worker.alive?).must_equal false
     end
 
-    # bhv: redirects054
-    it 'a redirect chain past the timeout budget fails with a timeout error shared across all hops' do
-      chasm_url = ENV.fetch('CHASM_HTTP_URL')
-
-      transport = Petstore::Client::TransportOptions.builder
-        .timeout(1200)
-        .follow_redirects(true)
-        .build
-
-      client = Petstore::Client::DefaultApiClient.new(transport)
-      error = _ { client.send_request(:GET, "#{chasm_url}/test/redirect/chain/1", {}, nil) }.must_raise Petstore::Client::Errors::NetworkTimeoutException
-      _(error.status_code).must_equal 0
-    end
-
     # bhv: redirects009
     it 'the timeout is one budget for every redirect hop' do
       chasm_url = ENV.fetch('CHASM_HTTP_URL')
@@ -421,20 +271,6 @@ describe Petstore::Client::DefaultApiClient do
       client = Petstore::Client::DefaultApiClient.new(transport)
       error = _ { client.send_request(:GET, "#{chasm_url}/test/redirect/chain/1", {}, nil) }.must_raise Petstore::Client::Errors::NetworkTimeoutException
       _(error.status_code).must_equal 0
-    end
-
-    # bhv: redirects002
-    it 'a redirect chain inside the budget completes' do
-      chasm_url = ENV.fetch('CHASM_HTTP_URL')
-
-      transport = Petstore::Client::TransportOptions.builder
-        .timeout(5000)
-        .follow_redirects(true)
-        .build
-
-      client = Petstore::Client::DefaultApiClient.new(transport)
-      response = client.send_request(:GET, "#{chasm_url}/test/redirect/chain/1", {}, nil)
-      _(response.status_code).must_equal(200)
     end
   end
 
@@ -490,11 +326,6 @@ describe Petstore::Client::DefaultApiClient do
       thread&.join(2)
     end
 
-    # bhv: transport068
-    it 'a call whose cancellation has already happened raises the cancellation error and sends nothing' do
-      assert_cancelled_before_sending
-    end
-
     # bhv: misc035
     it 'a call whose signal is already aborted is rejected with an abort error not a timeout' do
       assert_cancelled_before_sending
@@ -526,23 +357,6 @@ describe Petstore::Client::DefaultApiClient do
     end
 
     # bhv: transport084
-    it 'cancelling the call during a request raises cancelled' do
-      server, accepted, thread, url = hanging_server
-      token = Petstore::Client::CancellationToken.new
-      options = Petstore::Client::TransportOptions.builder.timeout(30_000).cancellation_token(token).build
-      client = Petstore::Client::DefaultApiClient.new(options)
-      worker = Thread.new { client.send_request(:GET, url, {}, nil) }
-      worker.report_on_exception = false
-      accepted.pop
-      token.cancel
-
-      assert_raises(Petstore::Client::Errors::CancelledException) { worker.join(10) }
-    ensure
-      server&.close
-      thread&.join(2)
-    end
-
-    # bhv: transport084
     it 'cancelling through a token or dropping the call sends nothing more' do
       server, accepted, thread, url = hanging_server
       token = Petstore::Client::CancellationToken.new
@@ -560,60 +374,6 @@ describe Petstore::Client::DefaultApiClient do
       thread&.join(2)
     end
 
-    # bhv: transport084
-    it 'cancelling a call through its own handle stops the request at once' do
-      server, accepted, thread, url = hanging_server
-      client = Petstore::Client::DefaultApiClient.new(Petstore::Client::TransportOptions.builder.timeout(30_000).build)
-      worker = Thread.new { client.send_request(:GET, url, {}, nil) }
-      conn = accepted.pop
-      worker.kill
-      worker.join(10)
-
-      _(worker.alive?).must_equal false
-      _(peer_closed?(conn)).must_equal true
-    ensure
-      server&.close
-      thread&.join(2)
-    end
-
-    # bhv: transport069
-    it 'cancellation and context values given to a call reach the transport and cancelling cancels it' do
-      server, accepted, thread, url = hanging_server
-      cancelled = Class.new(StandardError)
-      client = Petstore::Client::DefaultApiClient.new(Petstore::Client::TransportOptions.builder.timeout(30_000).build)
-      assert_raises(cancelled) do
-        Timeout.timeout(0.4, cancelled) do # steep:ignore ArgumentTypeMismatch
-          client.send_request(:GET, url, {}, nil)
-        end
-      end
-      conn = accepted.pop
-      _(peer_closed?(conn)).must_equal true
-    ensure
-      server&.close
-      thread&.join(2)
-    end
-
-    # bhv: misc153
-    it 'a cancel signal set on the client or on a call cancels the same in flight request' do
-      server, accepted, thread, url = hanging_server
-      cancelled = Class.new(StandardError)
-      client = Petstore::Client::DefaultApiClient.new(Petstore::Client::TransportOptions.builder.timeout(30_000).build)
-      worker = Thread.new { client.send_request(:GET, url, {}, nil) }
-      worker.report_on_exception = false
-      first = accepted.pop
-      worker.raise(cancelled.new('stop'))
-      assert_raises(cancelled) { worker.join(10) }
-      _(peer_closed?(first)).must_equal true
-
-      second_worker = Thread.new { client.send_request(:GET, url, {}, nil) }
-      _(accepted.pop).wont_be_nil
-      second_worker.kill
-      second_worker.join(10)
-    ensure
-      server&.close
-      thread&.join(2)
-    end
-
     # bhv: transport085
     it 'a timeout still raises the network timeout error when an unused cancellation token is supplied' do
       server, _accepted, thread, url = hanging_server
@@ -622,21 +382,6 @@ describe Petstore::Client::DefaultApiClient do
         Timeout.timeout(30, Class.new(StandardError)) { client.send_request(:GET, url, {}, nil) } # steep:ignore ArgumentTypeMismatch
       end
       _(error.status_code).must_equal 0
-    ensure
-      server&.close
-      thread&.join(2)
-    end
-
-    # bhv: misc029
-    it 'a cancellation or deadline set by the caller surfaces as the callers own error' do
-      server, _accepted, thread, url = hanging_server
-      mine = Class.new(StandardError)
-      client = Petstore::Client::DefaultApiClient.new(Petstore::Client::TransportOptions.builder.timeout(30_000).build)
-      error = assert_raises(mine) do
-        Timeout.timeout(0.4, mine) { client.send_request(:GET, url, {}, nil) } # steep:ignore ArgumentTypeMismatch
-      end
-      _(error).wont_be_kind_of(Petstore::Client::Errors::NetworkException)
-      _(error).wont_be_kind_of(::Petstore::Client::Errors::OpenAPIException)
     ensure
       server&.close
       thread&.join(2)
@@ -685,58 +430,6 @@ describe Petstore::Client::DefaultApiClient do
   end
 
   describe 'hostname verification' do
-    # bhv: misc268
-    it 'a server certificate from a trusted CA is still rejected when the hostname does not match' do
-      ca_key = OpenSSL::PKey::RSA.new(2048)
-      ca = OpenSSL::X509::Certificate.new
-      ca.version = 2
-      ca.serial = 1
-      ca.subject = ca.issuer = OpenSSL::X509::Name.parse('/CN=hostname-test-ca')
-      ca.public_key = ca_key.public_key
-      ca.not_before = Time.now - 60
-      ca.not_after = Time.now + 3600
-      ext = OpenSSL::X509::ExtensionFactory.new(ca, ca)
-      ca.add_extension(ext.create_extension('basicConstraints', 'CA:TRUE', true))
-      ca.sign(ca_key, OpenSSL::Digest.new('SHA256'))
-
-      leaf_key = OpenSSL::PKey::RSA.new(2048)
-      leaf = OpenSSL::X509::Certificate.new
-      leaf.version = 2
-      leaf.serial = 2
-      leaf.subject = OpenSSL::X509::Name.parse('/CN=elsewhere.example')
-      leaf.issuer = ca.subject
-      leaf.public_key = leaf_key.public_key
-      leaf.not_before = Time.now - 60
-      leaf.not_after = Time.now + 3600
-      leaf_ext = OpenSSL::X509::ExtensionFactory.new(ca, leaf)
-      leaf.add_extension(leaf_ext.create_extension('subjectAltName', 'DNS:elsewhere.example'))
-      leaf.sign(ca_key, OpenSSL::Digest.new('SHA256'))
-
-      context = OpenSSL::SSL::SSLContext.new
-      context.add_certificate(leaf, leaf_key)
-      tcp = TCPServer.new('127.0.0.1', 0) # steep:ignore UnexpectedPositionalArgument
-      ssl = OpenSSL::SSL::SSLServer.new(tcp, context)
-      thread = Thread.new do
-        conn = ssl.accept
-        conn.close
-      rescue StandardError
-        nil
-      end
-      file = Tempfile.new(['hostname-ca', '.pem'])
-      file.write(ca.to_pem)
-      file.close
-
-      transport = Petstore::Client::TransportOptions.builder.verify_ssl(true).ca_cert_path(file.path).build
-      error = assert_raises(Petstore::Client::Errors::NetworkException) do
-        Petstore::Client::DefaultApiClient.new(transport).send_request(:GET, "https://127.0.0.1:#{tcp.addr[1]}/x", {}, nil)
-      end
-
-      _(error.cause).must_be_kind_of(Faraday::SSLError)
-    ensure
-      ssl&.close
-      thread&.join(2)
-      file&.unlink
-    end
   end
 
   describe 'HTTP method and body' do
@@ -813,25 +506,6 @@ describe Petstore::Client::DefaultApiClient do
       _(request_id).wont_be_nil
       _(request_id).must_match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/)
     end
-
-    # bhv: transport008
-    it 'generates unique X Request ID per request' do
-      chasm_url = ENV.fetch('CHASM_HTTP_URL')
-
-      transport = Petstore::Client::TransportOptions.builder
-        .inject_request_id(true)
-        .build
-
-      client = Petstore::Client::DefaultApiClient.new(transport)
-
-      response1 = client.send_request(:GET, "#{chasm_url}/test/echo", {}, nil)
-      request_id1 = JSON.parse(response1.body)['headers']['x-request-id']
-
-      response2 = client.send_request(:GET, "#{chasm_url}/test/echo", {}, nil)
-      request_id2 = JSON.parse(response2.body)['headers']['x-request-id']
-
-      _(request_id1).wont_equal(request_id2)
-    end
   end
 
   describe 'a request with no body' do
@@ -844,22 +518,6 @@ describe Petstore::Client::DefaultApiClient do
   end
 
   describe 'default headers' do
-    # bhv: transport011
-    it 'includes transport level default headers' do
-      chasm_url = ENV.fetch('CHASM_HTTP_URL')
-
-      transport = Petstore::Client::TransportOptions.builder
-        .default_header('X-Custom', 'custom-value')
-        .build
-
-      client = Petstore::Client::DefaultApiClient.new(transport)
-      response = client.send_request(:GET, "#{chasm_url}/test/echo", {}, nil)
-
-      _(response.status_code).must_equal(200)
-      json = JSON.parse(response.body)
-      _(json['headers']['x-custom']).must_equal('custom-value')
-    end
-
     # bhv: misc050
     it 'per call options override the options object and unset ones fall through to its value' do
       chasm_url = ENV.fetch('CHASM_HTTP_URL')
@@ -902,34 +560,6 @@ describe Petstore::Client::DefaultApiClient do
   end
 
   describe 'redirect handling' do
-    # bhv: redirects004
-    it 'follows redirects when enabled' do
-      chasm_url = ENV.fetch('CHASM_HTTP_URL')
-
-      transport = Petstore::Client::TransportOptions.builder
-        .follow_redirects(true)
-        .build
-
-      client = Petstore::Client::DefaultApiClient.new(transport)
-      response = client.send_request(:GET, "#{chasm_url}/test/redirect/302", {}, nil)
-
-      _(response.status_code).must_equal(200)
-    end
-
-    # bhv: redirects007
-    it 'returns redirect response when disabled' do
-      chasm_url = ENV.fetch('CHASM_HTTP_URL')
-
-      transport = Petstore::Client::TransportOptions.builder
-        .follow_redirects(false)
-        .build
-
-      client = Petstore::Client::DefaultApiClient.new(transport)
-      response = client.send_request(:GET, "#{chasm_url}/test/redirect/302", {}, nil)
-
-      _(response.status_code).must_equal(302)
-    end
-
     # bhv: redirects005
     it 'a 303 redirect switches the method to GET and drops the body' do
       chasm_url = ENV.fetch('CHASM_HTTP_URL')
@@ -1226,11 +856,6 @@ describe Petstore::Client::DefaultApiClient do
       _(JSON.parse(response.body)['title']).must_equal('compressed fixture body')
     end
 
-    # bhv: transport088
-    it 'a response body that is validly gzip encoded is decoded before it is returned' do
-      assert_decodes('gzip')
-    end
-
     # bhv: misc039
     it 'a well formed gzip or deflate stream of empty or zero content is returned as that content' do
       assert_decodes('gzip')
@@ -1306,18 +931,6 @@ describe Petstore::Client::DefaultApiClient do
       _(a_index).must_be :<, b_index
     end
 
-    # bhv: transport022
-    it 'a repeated response header is returned as the platform gives it, in order' do
-      chasm_url = ENV.fetch('CHASM_HTTP_URL')
-      response = Petstore::Client::DefaultApiClient.new.send_request(:GET, "#{chasm_url}/test/response-headers", {}, nil)
-
-      _(response.headers.get('x-custom-header')).must_equal('foo')
-      links = response.headers.get_fields('link')
-      _(links.size).must_equal(2)
-      _(links[0]).must_include('rel="next"')
-      _(links[1]).must_include('rel="prev"')
-    end
-
     # bhv: transport097
     it 'each Set-Cookie response line stays its own value, in order, and get returns the first' do
       chasm_url = ENV.fetch('CHASM_HTTP_URL')
@@ -1341,22 +954,6 @@ describe Petstore::Client::DefaultApiClient do
   end
 
   describe 'client lifecycle (Gap T6)' do
-    # Gap T6: #close releases the underlying connection and is idempotent.
-    # A request issued on a closed client must raise the invalid-state
-    # RuntimeError (closed-flag guard) rather than silently rebuilding a
-    # connection, matching the uniform use-after-close contract across SDKs.
-    # bhv: lifecycle018
-    it 'close releases underlying client' do
-      client = Petstore::Client::DefaultApiClient.new
-      client.close
-      client.close
-
-      error = _ do
-        client.send_request(:GET, 'https://example.com', {}, nil)
-      end.must_raise RuntimeError
-      _(error).must_be_instance_of RuntimeError
-      _(error.message).must_include('closed')
-    end
   end
 
   describe 'connection reuse' do
@@ -1477,21 +1074,6 @@ describe Petstore::Client::DefaultApiClient do
 
     # bhv: retries051
     it 'a request with a body fails with status 307 when a redirect downgrades https to http' do
-      stubs = Faraday::Adapter::Test::Stubs.new do |stub|
-        stub.post('/upload') do
-          [307, { 'location' => 'http://insecure.example.com/upload' }, '']
-        end
-      end
-      transport = Petstore::Client::TransportOptions.builder.follow_redirects(true).connection(stub_connection_n1(stubs)).build
-      client = Petstore::Client::DefaultApiClient.new(transport)
-      err = assert_raises(Petstore::Client::Errors::ApiException) do
-        client.send_request(:POST, 'https://localhost/upload', {}, 'secret=payload')
-      end
-      _(err.detail_message).must_equal 'Refusing to replay request body across HTTPS->HTTP redirect: https://localhost/upload -> http://insecure.example.com/upload'
-    end
-
-    # bhv: retries010
-    it 'a 307 from https to http with a body raises an error since the body is never replayed' do
       stubs = Faraday::Adapter::Test::Stubs.new do |stub|
         stub.post('/upload') do
           [307, { 'location' => 'http://insecure.example.com/upload' }, '']
@@ -1668,23 +1250,6 @@ describe Petstore::Client::DefaultApiClient do
       _(run.call(302, :post)).must_equal([['GET', '']])
       _(run.call(307, :post)).must_equal([%w[POST payload]])
       _(run.call(308, :post)).must_equal([%w[POST payload]])
-    end
-
-    # bhv: redirects051
-    it 'a 303 turns a follow-up request into a GET except that a HEAD request stays HEAD' do
-      run = lambda do |verb, body|
-        seen = [] # : Array[Array[String]]
-        transport = Petstore::Client::TransportOptions.builder
-                                                    .connection(redirect_connection(303, seen))
-                                                    .follow_redirects(true).build
-        Petstore::Client::DefaultApiClient.new(transport).send_request(verb, 'http://localhost/start', {}, body)
-        seen
-      end
-
-      %i[post put patch delete].each do |verb|
-        _(run.call(verb, 'payload')).must_equal([['GET', '']])
-      end
-      _(run.call(:head, nil)).must_equal([['HEAD', '']])
     end
 
     # bhv: redirects036

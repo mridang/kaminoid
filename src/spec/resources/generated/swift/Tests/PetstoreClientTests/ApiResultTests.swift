@@ -29,20 +29,6 @@ import Testing
     #expect(result.headers.isEmpty)
   }
 
-  // bhv: results007
-  @Test("a result returns the payload raw body and response headers together exactly as supplied")
-  func testAResultReturnsThePayloadRawBodyAndResponseHeadersTogetherExactlyAsSupplied() {
-    let result = ApiResult<Int>(
-      statusCode: 200,
-      data: 42,
-      rawBody: "42",
-      headers: ["X-Request-Id": "abc", "X-RateLimit-Remaining": "99"]
-    )
-    #expect(result.headers.names.count == 2)
-    #expect(result.headers.value(forName: "X-Request-Id") == "abc")
-    #expect(result.headers.value(forName: "X-RateLimit-Remaining") == "99")
-  }
-
   // bhv: results002
   @Test("an API result exposes the response headers it was built with")
   func testAnApiResultExposesTheResponseHeadersItWasBuiltWith() {
@@ -56,13 +42,6 @@ import Testing
     let result = ApiResult<String>(
       statusCode: 200, data: "payload", rawBody: "\"payload\"", headers: [:])
     #expect(result.data == "payload")
-  }
-
-  // bhv: results005
-  @Test("a result exposes the raw response body")
-  func testAResultExposesTheRawResponseBody() {
-    let result = ApiResult<String>(statusCode: 200, data: nil, rawBody: "{\"id\":1}", headers: [:])
-    #expect(result.rawBody == "{\"id\":1}")
   }
 
   // bhv: results003

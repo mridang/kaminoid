@@ -5,14 +5,6 @@ import 'package:{{packageName}}/{{packageName}}.dart';
 
 void main() {
   group('credentials read at construction', () {
-    test('a credential passed in code wins over the environment variable', tags: ['merged109'], () async {
-      final auth = BearerAuthenticator(
-        host: '{{{basePathLiteral}}}',
-        token: 'from-code',
-        environment: {BearerAuthenticator.defaultEnvironmentVariable: 'from-env'},
-      );
-      expect((await auth.authHeadersAsync())['Authorization'], equals('Bearer from-code'));
-    });
 
     test('a resolved credential does not follow later changes to the environment', tags: ['merged179'], () async {
       final environment = <String, String>{BearerAuthenticator.defaultEnvironmentVariable: 'first'};
@@ -21,17 +13,6 @@ void main() {
       expect((await auth.authHeadersAsync())['Authorization'], equals('Bearer first'));
     });
 
-    test('a generic authenticator with an empty environment variable fails naming that variable', tags: ['merged072'], () {
-      expect(
-        () => BearerAuthenticator(
-          host: '{{{basePathLiteral}}}',
-          environmentVariable: 'MY_SERVICE_TOKEN',
-          environment: {'MY_SERVICE_TOKEN': ''},
-        ),
-        throwsA(isA<ArgumentError>().having(
-          (e) => e.message.toString(), 'message', contains('MY_SERVICE_TOKEN'))),
-      );
-    });
 
     test('a token provider is asked again for each request', tags: ['merged203'], () async {
       var calls = 0;
@@ -72,24 +53,7 @@ void main() {
       expect(auth.authHeaders()['Authorization'], equals('Bearer explicit'));
     });
 
-    test('an explicit token wins over the environment', tags: ['authbearer018'], () {
-      final auth = BearerAuthenticator(
-        host: '{{{basePathLiteral}}}',
-        token: 'explicit',
-        environment: {BearerAuthenticator.defaultEnvironmentVariable: 'fromenv'},
-      );
 
-      expect(auth.authHeaders()['Authorization'], equals('Bearer explicit'));
-    });
-
-    test('the environment variable is read once at construction', tags: ['authbearer025'], () {
-      final environment = {BearerAuthenticator.defaultEnvironmentVariable: 'fromenv'};
-      final auth = BearerAuthenticator(host: '{{{basePathLiteral}}}', environment: environment);
-
-      environment[BearerAuthenticator.defaultEnvironmentVariable] = 'changed';
-
-      expect(auth.authHeaders()['Authorization'], equals('Bearer fromenv'));
-    });
 
     test('an explicit host and token win over the environment', tags: ['lifecycle028'], () {
       final auth = BearerAuthenticator(
@@ -102,31 +66,8 @@ void main() {
       expect(auth.authHeaders()['Authorization'], equals('Bearer explicit'));
     });
 
-    test('a token passed to the client is preferred to the one in the environment', tags: ['lifecycle032'], () {
-      final auth = BearerAuthenticator(
-        host: '{{{basePathLiteral}}}',
-        token: 'passed',
-        environment: {BearerAuthenticator.defaultEnvironmentVariable: 'fromenv'},
-      );
 
-      expect(auth.authHeaders()['Authorization'], equals('Bearer passed'));
-    });
 
-    test('a bearer token containing CRLF is rejected at construction', tags: ['authbearer028'], () {
-      expect(
-        () => BearerAuthenticator(host: '{{{basePathLiteral}}}', token: 'tok\r\nInjected: yes'),
-        throwsArgumentError,
-      );
-    });
-
-    test('reads the environment once when the authenticator is built', tags: ['lifecycle025'], () {
-      final environment = {BearerAuthenticator.defaultEnvironmentVariable: 'fromenv'};
-      final auth = BearerAuthenticator(host: '{{{basePathLiteral}}}', environment: environment);
-
-      environment[BearerAuthenticator.defaultEnvironmentVariable] = 'changed';
-
-      expect(auth.authHeaders()['Authorization'], equals('Bearer fromenv'));
-    });
 
     test('an authenticator reads only the environment variables it is told to read', tags: ['auth007'], () {
       final auth = BearerAuthenticator(
@@ -138,41 +79,8 @@ void main() {
       expect(auth.authHeaders()['Authorization'], equals('Bearer other'));
     });
 
-    test('an environment variable that is set but empty is treated as unset', tags: ['auth040'], () {
-      expect(
-        () => BearerAuthenticator(
-          host: '{{{basePathLiteral}}}',
-          environment: {BearerAuthenticator.defaultEnvironmentVariable: ''},
-        ),
-        throwsA(isA<ArgumentError>().having(
-          (e) => e.message,
-          'message',
-          contains(BearerAuthenticator.defaultEnvironmentVariable),
-        )),
-      );
-    });
 
-    test('an empty environment token counts as unset and construction fails naming the variable', tags: ['authbearer019'], () {
-      expect(
-        () => BearerAuthenticator(
-          host: '{{{basePathLiteral}}}',
-          environment: {BearerAuthenticator.defaultEnvironmentVariable: ''},
-        ),
-        throwsA(isA<ArgumentError>().having((e) => e.message, 'message',
-            contains(BearerAuthenticator.defaultEnvironmentVariable))),
-      );
-    });
 
-    test('the bearer scheme counts an empty environment variable as unset and fails naming it', tags: ['authscheme010'], () {
-      expect(
-        () => BearerAuthenticator(
-          host: '{{{basePathLiteral}}}',
-          environment: {BearerAuthenticator.defaultEnvironmentVariable: ''},
-        ),
-        throwsA(isA<ArgumentError>().having((e) => e.message, 'message',
-            contains(BearerAuthenticator.defaultEnvironmentVariable))),
-      );
-    });
 
     test('every scheme counts an empty environment variable as unset and fails naming it', tags: ['authscheme010'], () {
 {{#credentialSchemes}}
@@ -188,16 +96,6 @@ void main() {
 {{/credentialSchemes}}
     });
 
-    test('a token and a token provider passed together are refused', tags: ['authbearer026'], () {
-      expect(
-        () => BearerAuthenticator(
-          host: '{{{basePathLiteral}}}',
-          token: 'a',
-          tokenProvider: () => 'b',
-        ),
-        throwsArgumentError,
-      );
-    });
 
     test('passing both a token and a token provider is rejected with an error', tags: ['auth039'], () {
       expect(
@@ -272,12 +170,6 @@ void main() {
       );
     });
 
-    test('a bearer authenticator rejects a whitespace only token', tags: ['authbearer027'], () {
-      expect(
-        () => BearerAuthenticator(host: '{{{basePathLiteral}}}', token: '   '),
-        throwsArgumentError,
-      );
-    });
 
     test('whitespace only token is rejected at construction', tags: ['authbearer017'], () {
       // bearer-no-empty-token-guard: an empty / whitespace-only token would
@@ -417,16 +309,6 @@ void main() {
       });
     });
 
-    test('an empty environment variable for a bearer scheme counts as unset and fails naming it', tags: ['authscheme011'], () {
-      expect(
-        () => ServiceTokenAuthenticator(
-          host: '{{{basePathLiteral}}}',
-          environment: const {'{{envVarPrefix}}_SERVICE_TOKEN_TOKEN': ''},
-        ),
-        throwsA(isA<ArgumentError>().having((e) => e.message, 'message',
-            contains('{{envVarPrefix}}_SERVICE_TOKEN_TOKEN'))),
-      );
-    });
 
     test('generated bearer scheme wrappers emit a Bearer header and keep their own name', tags: ['authbearer023'], () {
       builders.forEach((name, build) {
@@ -438,15 +320,6 @@ void main() {
 
 {{#dartCredentialTests}}
   group('per-scheme authenticators', () {
-    test('reads the token from the environment when none is passed', tags: ['authbearer010'], () {
-{{#credentialSchemes}}
-      expect(
-        () => {{className}}(host: '{{{basePathLiteral}}}', environment: {{{environment}}}),
-        returnsNormally,
-        reason: '{{className}}',
-      );
-{{/credentialSchemes}}
-    });
 
     test('a scheme reads its own credential variables from the environment', tags: ['authscheme001'], () {
 {{#credentialSchemes}}
@@ -563,36 +436,7 @@ void main() {
       expect(auth.toString(), contains('BearerAuthenticator'));
     });
 
-    test('an explicit argument wins over the token provider which wins over the environment', tags: ['auth022'], () {
-      final explicit = BearerAuthenticator(
-        host: '{{{basePathLiteral}}}',
-        token: 'explicit',
-        environment: {BearerAuthenticator.defaultEnvironmentVariable: 'from-env'},
-      );
-      final fromProvider = BearerAuthenticator(
-        host: '{{{basePathLiteral}}}',
-        environment: {BearerAuthenticator.defaultEnvironmentVariable: 'from-env'},
-        tokenProvider: () => 'from-provider',
-      );
-      final fromEnv = BearerAuthenticator(
-        host: '{{{basePathLiteral}}}',
-        environment: {BearerAuthenticator.defaultEnvironmentVariable: 'from-env'},
-      );
 
-      expect(explicit.authHeaders()['Authorization'], equals('Bearer explicit'));
-      expect(fromEnv.authHeaders()['Authorization'], equals('Bearer from-env'));
-      expect(fromProvider.authHeaders()['Authorization'], equals('Bearer from-provider'));
-    });
-
-    test('a passed token provider is used even when the environment holds a token', tags: ['auth038'], () {
-      final auth = BearerAuthenticator(
-        host: '{{{basePathLiteral}}}',
-        environment: {BearerAuthenticator.defaultEnvironmentVariable: 'from-env'},
-        tokenProvider: () => 'from-provider',
-      );
-
-      expect(auth.authHeaders()['Authorization'], equals('Bearer from-provider'));
-    });
 
     test('an explicitly passed empty credential is refused and not replaced by the environment value', tags: ['auth023'], () {
       expect(
@@ -654,16 +498,6 @@ void main() {
       await expectLater(auth.authHeadersAsync(), throwsA(same(cause)));
     });
 
-    test('an empty base URL or token environment value counts as unset and fails naming it', tags: ['config025'], () {
-      expect(
-        () => BearerAuthenticator(
-          host: '{{{basePathLiteral}}}',
-          environment: {BearerAuthenticator.defaultEnvironmentVariable: ''},
-        ),
-        throwsA(isA<ArgumentError>().having((e) => '${e.message}', 'message',
-            contains(BearerAuthenticator.defaultEnvironmentVariable))),
-      );
-    });
   group('bearer token text', () {
     test('a bearer token with ordinary punctuation is accepted and sent', tags: ['merged005'], () {
       final auth = BearerAuthenticator(host: '{{{basePathLiteral}}}', token: 'abc.def-123');

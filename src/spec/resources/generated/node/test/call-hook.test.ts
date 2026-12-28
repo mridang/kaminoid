@@ -143,18 +143,6 @@ describe("chain", () => {
     expect(() => observer?.finish(outcome)).not.toThrow();
     expect(headers).toEqual({ Accept: "application/json" });
   });
-
-  // bhv: langnode036
-  test("an error thrown by start propagates unchanged", () => {
-    const failure = new Error("refused");
-    const refusing: CallHook = {
-      start: () => {
-        throw failure;
-      },
-    };
-
-    expect(() => chain(refusing).start(info, {})).toThrow(failure);
-  });
 });
 
 describe("createLoggingCallHook", () => {

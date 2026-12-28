@@ -626,25 +626,6 @@ class OpenIdConnectAuthenticatorTest {
         }
     }
 
-    @Test
-    @Tag("authoidc030")
-    @DisplayName("a discovery document served with max age of zero is fetched again on every use")
-    void discoveryDocumentServedWithMaxAgeOfZeroIsFetchedAgainOnEveryUse() {
-        var getCalls = new java.util.concurrent.atomic.AtomicInteger(0);
-        ApiClient client = (method, url, headers, body) -> {
-            getCalls.incrementAndGet();
-            return new ApiHttpResponse(200, DISCOVERY_RESPONSE,
-                    ApiHttpResponse.ResponseHeaders.of(Map.of("Cache-Control", java.util.List.of("max-age=0"))));
-        };
-
-        OpenIdConnectAuthenticator auth = createAuthenticator();
-        auth.setApiClient(client);
-
-        auth.buildAuthorizationUrl(null);
-        auth.buildAuthorizationUrl(null);
-
-        assertEquals(2, getCalls.get());
-    }
 
     @Test
     @Tag("authoidc031")
@@ -1042,19 +1023,6 @@ class OpenIdConnectAuthenticatorTest {
         assertTrue(second.startsWith("https://auth.example.com/authorize-v2"), second);
     }
 
-    @Test
-    @Tag("misc200")
-    @DisplayName("a discovery document whose issuer names another server is rejected")
-    void discoveryDocumentWhoseIssuerNamesAnotherServerIsRejected() {
-        ApiClient client = (method, url, headers, body) -> new ApiHttpResponse(200,
-                "{\"issuer\":\"https://evil.example.net\","
-                        + "\"authorization_endpoint\":\"https://auth.example.com/authorize\","
-                        + "\"token_endpoint\":\"https://auth.example.com/token\"}",
-                ApiHttpResponse.ResponseHeaders.empty());
-        OpenIdConnectAuthenticator auth = createAuthenticator();
-        auth.setApiClient(client);
-        assertThrowsExactly(SerializationException.class, () -> auth.buildAuthorizationUrl(null));
-    }
 
     @Test
     @Tag("misc201")

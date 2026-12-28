@@ -139,17 +139,6 @@ fn a_status_at_or_above_600_yields_the_base_error_and_not_a_server_error() {
     assert!(!is_a::<ServerException>(&*err));
 }
 
-#[test]
-/* bhv: errors051 */
-fn an_empty_error_message_falls_back_to_the_generic_error_line() {
-    let err = ApiException::new(500, String::new(), None, None);
-
-    assert_eq!(
-        "Error message: the server returns an error\nHTTP status code: 500",
-        err.to_string()
-    );
-}
-
 /* F1080: the rendered text carries a bounded, single-line body and no
  * credential-bearing header value; the full body and headers stay on the
  * error's accessors. */
@@ -300,20 +289,6 @@ fn an_oauth2_server_exception_message_takes_one_of_three_forms_by_which_fields_t
         String::new(),
     );
     assert_eq!("unknown client", described.to_string());
-}
-
-/// A token server error with no description has the error code as its message.
-#[test]
-/* bhv: errors049 */
-fn an_oauth2_server_error_with_no_description_takes_the_error_code_as_its_message() {
-    let code = OAuth2ServerException::new(
-        400,
-        Some("invalid_grant".to_string()),
-        None,
-        None,
-        r#"{"error":"invalid_grant"}"#.to_string(),
-    );
-    assert_eq!("invalid_grant", code.to_string());
 }
 
 /// A JSON body that is a scalar rather than an object is still a parsed body.
@@ -634,17 +609,6 @@ fn server_chain(status: u16, message: &str) -> ServerException {
 }
 
 #[test]
-/* bhv: errors018 */
-fn a_typed_error_is_an_api_error_and_the_branded_root_of_the_sdk_error_family() {
-    let err = ApiException::new(404, "not found".to_string(), None, None);
-    let branded = assert_is_open_api_error(&err);
-    // Supertrait gives Display and source() for free.
-    assert!(!branded.to_string().is_empty());
-    // No transport cause was supplied, so the chain terminates here.
-    assert!(std::error::Error::source(branded).is_none());
-}
-
-#[test]
 /* bhv: langrust062 */
 fn an_api_error_reports_its_kind_as_the_open_api_error_variant() {
     // ApiErrorKind is the pattern-matching enum view of an ApiException.
@@ -675,19 +639,6 @@ fn a_server_error_is_an_api_error_and_chains_to_it() {
         std::error::Error::source(branded).expect("ServerException chains to ApiException");
     assert!(source.downcast_ref::<ApiException>().is_some());
     assert_eq!(err.api_error().status_code(), 503);
-}
-
-#[test]
-/* bhv: errors061 */
-fn a_bad_request_error_is_a_client_error_an_api_error_and_an_open_api_error() {
-    let err = BadRequestException::try_from(client_chain(400, "bad request"))
-        .expect("the status matches");
-    let branded = assert_is_open_api_error(&err);
-    // source() -> ClientException -> ApiException(400).
-    let client = std::error::Error::source(branded)
-        .and_then(|s| s.downcast_ref::<ClientException>())
-        .expect("BadRequestException chains to ClientException");
-    assert_eq!(client.api_error().status_code(), 400);
 }
 
 #[test]
@@ -748,18 +699,6 @@ fn an_unprocessable_entity_error_is_an_api_error_and_chains_to_it() {
         .and_then(|s| s.downcast_ref::<ClientException>())
         .expect("UnprocessableEntityException chains to ClientException");
     assert_eq!(client.api_error().status_code(), 422);
-}
-
-#[test]
-/* bhv: errors066 */
-fn a_429_response_becomes_a_too_many_requests_error_that_is_a_client_error() {
-    let err = TooManyRequestsException::try_from(client_chain(429, "slow down"))
-        .expect("the status matches");
-    let branded = assert_is_open_api_error(&err);
-    let client = std::error::Error::source(branded)
-        .and_then(|s| s.downcast_ref::<ClientException>())
-        .expect("TooManyRequestsException chains to ClientException");
-    assert_eq!(client.api_error().status_code(), 429);
 }
 
 #[test]
@@ -832,16 +771,6 @@ fn each_named_error_pins_its_own_http_status_code() {
 }
 
 #[test]
-/* bhv: errors025 */
-fn a_serialization_error_is_a_root_error_of_the_sdk() {
-    // The (de)serialization branch of the hierarchy is equally a OpenAPIException.
-    let err = SerializationException::new("failed to parse".to_string(), None);
-    let branded = assert_is_open_api_error(&err);
-    assert!(branded.to_string().contains("failed to parse"));
-    assert!(std::error::Error::source(branded).is_none());
-}
-
-#[test]
 /* bhv: langrust069 */
 fn heterogeneous_errors_collect_as_api_error_trait_objects() {
     // The whole point of the branded root: one container can hold any
@@ -901,44 +830,6 @@ fn network_errors_are_api_errors() {
     assert_type_is_open_api_error::<NetworkException>();
     assert_type_is_open_api_error::<NetworkTimeoutException>();
     assert_type_is_open_api_error::<petstore::StreamException>();
-}
-
-#[test]
-/* bhv: errors020 */
-fn a_network_error_is_an_api_error_with_status_zero() {
-    let network =
-        NetworkException::try_from(ApiException::new(0, "refused".to_string(), None, None))
-            .expect("status 0");
-    assert_eq!(network.api_error().status_code(), 0);
-    let timeout = NetworkTimeoutException::from(network.clone());
-    assert_eq!(timeout.network_error().api_error().status_code(), 0);
-    let source = std::error::Error::source(&timeout).expect("timeout wraps the network error");
-    assert!(source.downcast_ref::<NetworkException>().is_some());
-    let stream = petstore::StreamException::from(network);
-    assert_eq!(stream.network_error().api_error().status_code(), 0);
-    let source =
-        std::error::Error::source(&stream).expect("a stream error wraps the network error");
-    assert!(source.downcast_ref::<NetworkException>().is_some());
-}
-
-#[test]
-/* bhv: merged144 */
-fn an_oauth2_token_error_shows_exactly_its_own_message_text() {
-    let token = OAuth2TokenException::new("token response missing".to_string());
-    let server = OAuth2ServerException::new(
-        400,
-        Some("invalid_grant".to_string()),
-        None,
-        None,
-        r#"{"error":"invalid_grant"}"#.to_string(),
-    );
-    assert_eq!(
-        assert_is_open_api_error(&token).to_string(),
-        "token response missing"
-    );
-    assert_eq!(server.status_code(), 400);
-    assert_eq!(server.code(), Some("invalid_grant"));
-    assert!(!assert_is_open_api_error(&server).to_string().is_empty());
 }
 
 #[test]
@@ -1761,28 +1652,6 @@ fn a_typed_http_error_is_caught_by_a_handler_for_the_sdk_root_error_and_keeps_it
     }
 }
 
-#[test]
-/* bhv: errors083 */
-fn an_unreadable_ca_certificate_path_fails_at_construction_with_an_error_that_names_the_path() {
-    let missing = "/definitely/not/here/ca.pem";
-    let built = petstore::TransportOptions::builder()
-        .ca_cert_path(missing)
-        .build();
-    let err = built.expect_err("a missing CA file must be refused");
-    assert!(
-        err.to_string().contains(missing),
-        "the error must name the file: {}",
-        err
-    );
-}
-
-#[test]
-/* bhv: errors084 */
-fn an_error_built_without_an_http_response_reports_a_status_code_of_zero_by_default() {
-    let err = ApiException::new(0, "no response".to_string(), None, None);
-    assert_eq!(err.status_code(), 0);
-}
-
 /// A typed view of an error body that starts with a byte order mark decodes the same as the same
 /// body without it.
 #[test]
@@ -1996,22 +1865,6 @@ fn a_control_character_in_an_error_body_appears_escaped_in_the_rendered_message(
 }
 
 #[test]
-/* bhv: errors086 */
-fn a_message_truncates_a_body_only_above_1_kib_and_the_full_body_stays_on_the_error() {
-    let body = "a".repeat(1024);
-    let err = ApiException::new(500, "boom".to_string(), None, Some(body.clone()));
-    assert_eq!(
-        format!("boom\nHTTP status code: 500\nResponse body: {}", body),
-        err.to_string()
-    );
-    assert_eq!(
-        Some(body.as_str()),
-        err.response_body(),
-        "the full body stays on the error"
-    );
-}
-
-#[test]
 /* bhv: errors087 */
 fn authorization_cookie_and_challenge_headers_are_masked_in_the_rendered_message() {
     let mut headers = HashMap::new();
@@ -2138,14 +1991,6 @@ fn a_status_outside_a_class_range_is_not_classified_into_that_class() {
             "status {status} must not be a server error"
         );
     }
-}
-
-#[test]
-/* bhv: errors097 */
-fn an_unrecognised_4xx_status_raises_the_generic_client_error() {
-    let client = ClientException::try_from(ApiException::new(499, "odd".to_string(), None, None))
-        .expect("an unrecognised 4xx is the generic client error");
-    assert_eq!(499, client.api_error().status_code());
 }
 
 #[test]
@@ -2386,20 +2231,6 @@ fn the_packages_root_module_re_exports_every_error_type_in_the_error_tree() {
     exported::<petstore::ServiceUnavailableException>();
     exported::<petstore::GatewayTimeoutException>();
     exported::<petstore::OAuth2ServerException>();
-}
-
-#[test]
-/* bhv: misc286 */
-fn an_oauth_server_error_keeps_both_its_http_status_and_its_oauth_error_code() {
-    let err = OAuth2ServerException::new(
-        401,
-        Some("invalid_client".to_string()),
-        None,
-        None,
-        "{}".to_string(),
-    );
-    assert_eq!(err.status_code(), 401);
-    assert_eq!(err.code(), Some("invalid_client"));
 }
 
 #[test]

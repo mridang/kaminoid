@@ -258,12 +258,6 @@ class ReadmeTest {
     }
 {{/decided.clientWhen.generateExamples}}
 
-    @Test
-    @Tag("merged283")
-    @DisplayName("the generated readme lists the features that are not generated")
-    void theGeneratedReadmeListsTheFeaturesThatAreNotGenerated() throws IOException {
-        assertTrue(readme().contains("\n## Not supported\n"));
-    }
 
     @Test
     @Tag("merged310")

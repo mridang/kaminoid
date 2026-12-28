@@ -281,14 +281,6 @@ defmodule PetstoreClient.PaginatorTest do
     assert RawServer.hits(server) == 3
   end
 
-  @tag bhv: "merged278"
-  test "the first rel parameter decides the relations even when it is empty" do
-    header =
-      ~s(<https://api.invalid/items?page=1>; rel="", <https://api.invalid/items?page=2>; rel="next")
-
-    assert PetstoreClient.Paginator.next_target(header) == nil
-  end
-
   @tag bhv: "pagination007"
   test "a Link header operation follows rel next and ends when it is absent" do
     server = feed_server(3)

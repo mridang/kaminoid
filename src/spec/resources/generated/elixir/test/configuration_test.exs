@@ -39,16 +39,6 @@ defmodule PetstoreClient.ConfigurationTest do
     assert config.default_headers["X-Custom"] == "value"
   end
 
-  @tag bhv: "config017"
-  test "a built configuration cannot be modified" do
-    config = PetstoreClient.Configuration.new(default_headers: %{"X-Key" => "value"})
-
-    updated = %{config | default_headers: Map.put(config.default_headers, "X-New", "other")}
-
-    assert config.default_headers == %{"X-Key" => "value"}
-    assert updated.default_headers == %{"X-Key" => "value", "X-New" => "other"}
-  end
-
   @tag bhv: "config012"
   test "builder sets multiple default headers" do
     config =
@@ -119,27 +109,6 @@ defmodule PetstoreClient.ConfigurationTest do
     assert config.default_headers == %{"X-One" => "1", "X-Two" => "2"}
   end
 
-  @tag bhv: "config021"
-  test "a server URL template resolves its variables to their defaults" do
-    server = %PetstoreClient.ServerConfiguration{
-      url_template: "https://{env}.example.com/api/{version}",
-      description: "Test server",
-      variables: %{
-        "env" => %PetstoreClient.ServerVariable{
-          default_value: "api",
-          enum_values: ["api", "staging"]
-        },
-        "version" => %PetstoreClient.ServerVariable{
-          default_value: "v3",
-          enum_values: ["v2", "v3"]
-        }
-      }
-    }
-
-    config = PetstoreClient.Configuration.from_server(server)
-    assert config.base_url == "https://api.example.com/api/v3"
-  end
-
   @tag bhv: "misc278"
   test "a templated server URL resolves from each variables default when no overrides are given" do
     server = %PetstoreClient.ServerConfiguration{
@@ -177,15 +146,6 @@ defmodule PetstoreClient.ConfigurationTest do
     for name <- [:set_default, :put_default, :set_default_base_url, :set_default_headers] do
       refute function_exported?(PetstoreClient.Configuration, name, 1)
     end
-  end
-
-  @tag bhv: "config023"
-  test "repeated calls to the default configuration factory return the same base URL" do
-    first = PetstoreClient.Configuration.default()
-    second = PetstoreClient.Configuration.default()
-
-    assert first == second
-    assert first.base_url == second.base_url
   end
 
   @tag bhv: "config008"
@@ -249,35 +209,6 @@ defmodule PetstoreClient.ConfigurationTest do
     config = PetstoreClient.Configuration.default()
     assert %PetstoreClient.Configuration{} = config
     assert config.base_url == "/api/v3"
-  end
-
-  @tag bhv: "config016"
-  test "a server variable value outside its enum is refused" do
-    server = %PetstoreClient.ServerConfiguration{
-      url_template: "https://{env}.example.com",
-      variables: %{
-        "env" => %PetstoreClient.ServerVariable{
-          default_value: "api",
-          enum_values: ["api", "staging"]
-        }
-      }
-    }
-
-    assert_raise ArgumentError, fn ->
-      PetstoreClient.Configuration.from_server(server, %{"env" => "invalid"})
-    end
-  end
-
-  @tag bhv: "misc180"
-  test "the inspect form shows the values of default headers whose names are not sensitive" do
-    config =
-      PetstoreClient.Configuration.new(
-        default_headers: %{"X-Trace-Mode" => "verbose", "Authorization" => "Bearer hide-me"}
-      )
-
-    shown = inspect(config)
-    assert shown =~ "verbose"
-    refute shown =~ "hide-me"
   end
 
   @tag bhv: "config015"

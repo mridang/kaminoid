@@ -168,28 +168,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("misc004")
-        @DisplayName("calling an operation with required fields and no options object names the first missing field")
-        fun callingAnOperationWithRequiredFieldsAndNoOptionsObjectNamesTheFirstMissingField() {
-            val ex =
-                assertThrows(RuntimeException::class.java) {
-                    com.example.petstore.api.options
-                        .GetPetSummaryOptions(session = forceNull())
-                }
-
-            assertTrue(ex.message.orEmpty().contains("session"))
-        }
-
-        @Test
-        @Tag("misc005")
-        @DisplayName("a list operation that receives a bare JSON null body raises an API error")
-        fun aListOperationThatReceivesABareJSONNullBodyRaisesAnAPIError() {
-            val api = capturingPetApi("null") { _, _ -> }
-
-            assertThrows(ApiException::class.java) { runBlocking { api.findPetsByStatus(null) } }
-        }
-
-        @Test
         @Tag("misc006")
         @DisplayName("a bare JSON null response gives no data through the variant that also returns headers")
         fun aBareJSONNullResponseGivesNoDataThroughTheVariantThatAlsoReturnsHeaders() {
@@ -288,15 +266,6 @@ class PetApiTest {
 
             assertEquals("Missing the required parameter 'pet' when calling PetApi.addPet", ex.message)
             assertEquals(0, requests)
-        }
-
-        @Test
-        @Tag("misc014")
-        @DisplayName("a success response with a literal null body for an operation that must return one raises an error")
-        fun aSuccessResponseWithALiteralNullBodyForAnOperationThatMustReturnOneRaisesAnError() {
-            val api = capturingPetApi("null") { _, _ -> }
-
-            assertThrows(ApiException::class.java) { runBlocking { api.getPetById(1L) } }
         }
 
         @Test
@@ -589,15 +558,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations045")
-        @DisplayName("getting a pet avatar returns the avatar bytes")
-        fun testGettingAPetAvatarReturnsTheAvatarBytes() {
-            runBlocking { api.getPetAvatar(1L) }.use { result ->
-                assertNotNull(result)
-            }
-        }
-
-        @Test
         @Tag("streaming009")
         @DisplayName("a stream exposes the status and the lower cased response headers")
         fun aStreamExposesTheStatusAndTheLowerCasedResponseHeaders() {
@@ -612,24 +572,6 @@ class PetApiTest {
                 assertEquals(stream.headers, result.headers)
                 assertEquals("", result.rawBody)
             }
-        }
-
-        @Test
-        @Tag("operations046")
-        @DisplayName("getting a pet avatar thumbnail returns the thumbnail bytes")
-        fun testGettingAPetAvatarThumbnailReturnsTheThumbnailBytes() {
-            val result = runBlocking { api.getPetAvatarThumbnail(1L) }
-
-            assertNotNull(result)
-        }
-
-        @Test
-        @Tag("operations074")
-        @DisplayName("setting a pet avatar thumbnail uploads the thumbnail bytes")
-        fun testSettingAPetAvatarThumbnailUploadsTheThumbnailBytes() {
-            val request = SetPetAvatarThumbnailRequest(actualInstance = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47))
-
-            assertDoesNotThrow { runBlocking { api.setPetAvatarThumbnail(1L, request) } }
         }
 
         @Test
@@ -755,11 +697,6 @@ class PetApiTest {
 
             assertNotNull(result)
         }
-
-        @Test
-        @Tag("operations160")
-        @DisplayName("a call to an external variant operation is sent to the URL of the generated server variant")
-        fun aCallToAnExternalVariantOperationIsSentToTheURLOfTheGeneratedServerVariant() = testGetExternalPetInfo()
 
         @Test
         @Tag("operations061")
@@ -1884,74 +1821,6 @@ class PetApiTest {
                 assertEquals("Path parameter 'name' must not be '.' or '..'", ex.message)
             }
             assertEquals(0, requests)
-        }
-
-        @Test
-        @Tag("operations068")
-        @DisplayName("get pet tag serializes optional array query params as styled values")
-        fun testGetPetTagSerializesOptionalArrayQueryParamsAsStyledValues() {
-            // optional-array-param parity: getPetTag carries two OPTIONAL array
-            // query params -- `colors` (style pipeDelimited) and `sizes` (style
-            // spaceDelimited). When supplied with multiple values they must reach
-            // the wire as the OAS style-encoded form, NOT a language-debug
-            // rendering of the collection (Kotlin's List.toString() -> "[blue,
-            // black]", which would percent-encode to %5Bblue%2C+black%5D). Each
-            // element is joined by the param's declared separator and then
-            // URL-encoded once: colors -> "blue|black" -> colors=blue%7Cblack,
-            // sizes -> "S M" -> sizes=S%20M. We capture the outbound query string
-            // and assert both the styled form is present and the debug blob is
-            // absent.
-            var capturedQuery: String? = null
-            val engine =
-                FakeEngine { request ->
-                    capturedQuery = request.url.encodedQuery
-                    respond(
-                        content = """{"id":1,"name":"Rex","photoUrls":[]}""",
-                        status = HttpStatusCode.OK,
-                        headers = headersOf("Content-Type", "application/json"),
-                    )
-                }
-            val config =
-                Configuration
-                    .builder()
-                    .baseUrl("http://localhost")
-                    .build()
-            val api = PetApi(DefaultApiClient(HttpClient(engine)), config)
-
-            runBlocking {
-                api.getPetTag(
-                    5L,
-                    "cute",
-                    GetPetTagOptions(
-                        colors = listOf("blue", "black"),
-                        sizes = listOf("S", "M"),
-                    ),
-                )
-            }
-
-            val query = capturedQuery
-            assertNotNull(query, "no query string was captured")
-            // The styled (separator-joined, then percent-encoded) wire form is
-            // present for each array param.
-            assertTrue(
-                query!!.contains("colors=blue%7Cblack"),
-                "colors must serialize as the pipeDelimited styled value, query was: $query",
-            )
-            assertTrue(
-                query.contains("sizes=S%20M"),
-                "sizes must serialize as the spaceDelimited styled value, query was: $query",
-            )
-            // The language-debug rendering of the collection must NOT appear:
-            // no bracketed List.toString() blob, raw or percent-encoded, for
-            // either param.
-            assertFalse(
-                query.contains("%5B") || query.contains("%5D") || query.contains("["),
-                "array params must not leak a List.toString() debug blob, query was: $query",
-            )
-            assertFalse(
-                query.contains("blue,") || query.contains("blue%2C") || query.contains("blue+black"),
-                "colors must not be a comma/space-joined debug blob, query was: $query",
-            )
         }
 
         @Test

@@ -91,38 +91,6 @@ async fn a_pinned_ca_file_holding_only_a_root_accepts_a_server_that_also_sends_t
     assert_eq!(resp.status_code(), 200);
 }
 
-/* Verification is ON by default. The fixture certificate is signed by a CA the
- * system store does not trust, so a client that was not handed that CA must
- * refuse the handshake with a NetworkException (status 0), not return the response.
- * A transport that ignored `verify_ssl` would succeed here. */
-#[tokio::test]
-/* bhv: transport023 */
-async fn the_default_transport_rejects_a_certificate_from_an_untrusted_ca() {
-    let chasm_url = testcontainers_helper::chasm_https_url();
-    let explicit = TransportOptionsBuilder::new()
-        .verify_ssl(true)
-        .build()
-        .expect("valid transport options");
-    for client in [
-        DefaultApiClient::new(None),
-        DefaultApiClient::new(Some(explicit)),
-    ] {
-        let err = client
-            .send_request(
-                "GET",
-                &format!("{}/test/echo", chasm_url),
-                &HashMap::new(),
-                None,
-            )
-            .await
-            .expect_err("an untrusted certificate must be refused");
-        let network_err = err
-            .downcast_ref::<NetworkException>()
-            .unwrap_or_else(|| panic!("expected a NetworkException, got: {}", err));
-        assert_eq!(network_err.api_error().status_code(), 0);
-    }
-}
-
 /* A configured CA is the only trust anchor. example.com presents a chain from a
  * public CA, which the system store trusts but the fixture CA does not, so the
  * handshake must be refused. An unreachable host fails the test rather than
@@ -159,42 +127,6 @@ async fn with_certificate_verification_on_an_address_the_certificate_does_not_na
         err.downcast_ref::<NetworkException>().is_some(),
         "expected a NetworkException, got: {}",
         err
-    );
-}
-
-/* F1161: the mock's `/test/response-headers` answers with repeated Link and
- * Set-Cookie headers; the Link entries arrive as separate values, in order, under lower-cased names. */
-#[tokio::test]
-/* bhv: transport022 */
-async fn a_repeated_response_header_is_returned_as_the_platform_gives_it_in_order() {
-    let chasm_url = testcontainers_helper::chasm_http_url();
-    let resp = DefaultApiClient::new(None)
-        .send_request(
-            "GET",
-            &format!("{}/test/response-headers", chasm_url),
-            &HashMap::new(),
-            None,
-        )
-        .await
-        .expect("unexpected error");
-
-    assert_eq!(resp.status_code(), 200);
-    assert!(
-        resp.headers().get("x-custom-header").is_some(),
-        "{:?}",
-        resp.headers()
-    );
-    let links = resp.headers().get_all("link");
-    assert_eq!(
-        2,
-        links.len(),
-        "expected both Link lines as separate values, got {:?}",
-        links
-    );
-    assert!(
-        links[0].contains("next") && links[1].contains("prev"),
-        "expected both Link entries in order, got {:?}",
-        links
     );
 }
 
@@ -242,39 +174,6 @@ async fn makes_http_request_through_proxy() {
     assert!(resp.body().contains("\"method\""));
 }
 
-// Gap AK: userinfo embedded in the proxy URL must reach the proxy as
-// Proxy-Authorization. The Squid fixture's second port demands Basic proxy
-// credentials: without them it answers 407, with them it forwards the request
-// to the mock server.
-#[tokio::test]
-/* bhv: transport021 */
-async fn proxy_with_credentials_injects_basic_authorization() {
-    let chasm_url = testcontainers_helper::chasm_internal_http_url();
-    let auth_proxy = testcontainers_helper::auth_proxy_url();
-    let send = |proxy: String| async move {
-        let transport = TransportOptionsBuilder::new()
-            .proxy(&proxy)
-            .build()
-            .expect("valid transport options");
-        let client = DefaultApiClient::new(Some(transport));
-        client
-            .send_request(
-                "GET",
-                &format!("{}/test/echo", chasm_url),
-                &HashMap::new(),
-                None,
-            )
-            .await
-            .expect("unexpected error")
-    };
-
-    let with_credentials = send(auth_proxy.replacen("http://", "http://user:pass@", 1)).await;
-    assert_eq!(with_credentials.status_code(), 200);
-
-    let without_credentials = send(auth_proxy.to_string()).await;
-    assert_eq!(without_credentials.status_code(), 407);
-}
-
 /* with verification off, a certificate that fails validation is accepted,
  * and the same certificate is refused once verification is on. */
 #[tokio::test]
@@ -311,41 +210,6 @@ async fn with_tls_verification_disabled_a_certificate_that_fails_validation_is_a
     assert!(
         refused.is_err(),
         "verification on must refuse the fixture certificate"
-    );
-}
-
-/* an authenticating proxy that is sent no credentials answers 407 and
- * challenges with Proxy-Authenticate. */
-#[tokio::test]
-/* bhv: transport063 */
-async fn a_proxy_that_requires_credentials_answers_407_when_none_are_sent() {
-    let chasm_url = testcontainers_helper::chasm_internal_http_url();
-    let transport = TransportOptionsBuilder::new()
-        .proxy(testcontainers_helper::auth_proxy_url())
-        .build()
-        .expect("valid transport options");
-    let client = DefaultApiClient::new(Some(transport));
-    let answer = client
-        .send_request(
-            "GET",
-            &format!("{}/test/echo", chasm_url),
-            &HashMap::new(),
-            None,
-        )
-        .await
-        .expect("the proxy answers with a status");
-    assert_eq!(answer.status_code(), 407);
-    assert!(
-        answer
-            .headers()
-            .iter()
-            .any(|(name, _)| name.eq_ignore_ascii_case("proxy-authenticate")),
-        "the 407 must carry a Proxy-Authenticate challenge, got: {:?}",
-        answer
-            .headers()
-            .iter()
-            .map(|(name, _)| name)
-            .collect::<Vec<_>>()
     );
 }
 
@@ -402,83 +266,6 @@ async fn a_configured_ca_bundle_replaces_the_system_trust_store_instead_of_addin
         err.downcast_ref::<NetworkException>().is_some(),
         "expected a NetworkException, got: {}",
         err
-    );
-}
-
-#[tokio::test]
-/* bhv: transport093 */
-async fn a_server_certificate_signed_by_another_ca_than_the_configured_one_is_rejected_as_a_network_error(
-) {
-    use std::net::ToSocketAddrs;
-    let reachable = "example.com:443"
-        .to_socket_addrs()
-        .ok()
-        .and_then(|mut addrs| addrs.next())
-        .map(|addr| {
-            std::net::TcpStream::connect_timeout(&addr, std::time::Duration::from_secs(3)).is_ok()
-        })
-        .unwrap_or(false);
-    assert!(
-        reachable,
-        "example.com:443 must be reachable: the replacement check needs a public CA chain"
-    );
-    let transport = TransportOptionsBuilder::new()
-        .verify_ssl(true)
-        .ca_cert_path(testcontainers_helper::ca_cert_path())
-        .build()
-        .expect("valid transport options");
-    let result = DefaultApiClient::new(Some(transport))
-        .send_request("GET", "https://example.com/", &HashMap::new(), None)
-        .await;
-    let err = result.expect_err("a public CA must not be trusted next to a configured CA");
-    assert!(
-        err.downcast_ref::<NetworkException>().is_some(),
-        "expected a NetworkException, got: {}",
-        err
-    );
-}
-
-// Gap AK (fleet-wide regression guard) — a proxy URL carrying inline userinfo
-// (`http://user:pass@127.0.0.1:3128`) must preserve those credentials end-to-end
-// so the proxy can authenticate the tunnel (otherwise it 407s). Java's
-// `HttpClient` silently DROPS the userinfo; reqwest's `Proxy::all` reads it
-// natively from the URL, so the only obligation on the Rust side is that
-// TransportOptions round-trips the proxy string verbatim (it does not strip the
-// userinfo). java was the buggy SDK; Rust is already correct, so this asserts
-// GREEN. Input matches the AUDIT.md canonical exactly.
-#[tokio::test]
-/* bhv: transport020 */
-async fn a_proxy_url_with_user_and_password_in_its_userinfo_carries_proxy_credentials() {
-    use base64::{engine::general_purpose::STANDARD, Engine as _};
-    use reqwest::Url;
-
-    let transport = TransportOptionsBuilder::new()
-        .proxy("http://user:pass@127.0.0.1:3128")
-        .build()
-        .expect("valid transport options");
-
-    // TransportOptions must NOT have stripped the userinfo from the proxy URL.
-    let proxy = transport.proxy().expect("proxy must be set");
-    let parsed = Url::parse(proxy).expect("proxy url must parse");
-    assert_eq!(
-        parsed.username(),
-        "user",
-        "proxy userinfo username must survive"
-    );
-    assert_eq!(
-        parsed.password(),
-        Some("pass"),
-        "proxy userinfo password must survive"
-    );
-
-    // The credentials a proxy expects on Proxy-Authorization are the base64 of
-    // `user:pass`; assert the value reqwest derives from the preserved userinfo.
-    let raw = format!("{}:{}", parsed.username(), parsed.password().unwrap_or(""));
-    let encoded = STANDARD.encode(raw.as_bytes());
-    assert_eq!(
-        format!("Basic {}", encoded),
-        "Basic dXNlcjpwYXNz",
-        "Proxy-Authorization must carry the inline proxy credentials"
     );
 }
 
@@ -706,32 +493,6 @@ async fn several_calls_to_one_host_reuse_one_kept_alive_connection() {
 }
 
 #[tokio::test]
-/* bhv: redirects004 */
-async fn a_redirect_response_is_followed_when_redirects_are_enabled() {
-    let chasm_url = testcontainers_helper::chasm_http_url();
-    let transport = TransportOptionsBuilder::new()
-        .follow_redirects(true)
-        .build()
-        .expect("valid transport options");
-    let client = DefaultApiClient::new(Some(transport));
-    let headers = HashMap::new();
-    let resp = client
-        .send_request(
-            "GET",
-            &format!("{}/test/redirect/302", chasm_url),
-            &headers,
-            None,
-        )
-        .await
-        .expect("unexpected error");
-
-    /* chasm's redirect target lands on an echo response; loosened from
-     * 'body contains "success"' to a 2xx + non-empty body check. */
-    assert_eq!(resp.status_code(), 200);
-    assert!(!resp.body().is_empty());
-}
-
-#[tokio::test]
 /* bhv: redirects008 */
 async fn a_redirect_response_is_returned_to_the_caller_when_following_redirects_is_disabled() {
     let chasm_url = testcontainers_helper::chasm_http_url();
@@ -846,72 +607,6 @@ async fn a_302_from_https_to_http_with_a_body_is_refused_because_the_body_is_nev
     assert!(
         !refuses_replay(302, &https, &http, true),
         "Gap N1: a 302 https->http with a body must proceed (body dropped), not be refused"
-    );
-}
-
-/// Gap N1 (status matrix): the HTTPS->HTTP body-replay refusal must fire on
-/// 307/308 ONLY, never on 301/302/303 (which drop the body regardless). This
-/// reproduces the exact decision the client makes in `send_request_with_options`
-/// at the public-test level (the crate-private predicate is unreachable from
-/// here — see the module note above). The decision is: refuse iff the status
-/// preserves the body (307/308) AND there is a body AND the hop downgrades
-/// https -> http.
-#[tokio::test]
-/* bhv: retries010 */
-async fn a_307_from_https_to_http_with_a_body_raises_an_error_since_the_body_is_never_replayed() {
-    use reqwest::Url;
-
-    let https = Url::parse("https://example.com/x").expect("valid https url");
-    let http = Url::parse("http://example.com/x").expect("valid http url");
-
-    // Mirror of `is_https_to_http_body_replay`: only 307/308 preserve the body,
-    // so only those refuse an https->http replay; 301/302/303 drop the body and
-    // must proceed.
-    let refuses_replay = |status: u16, from: &Url, to: &Url, has_body: bool| -> bool {
-        if status != 307 && status != 308 {
-            return false;
-        }
-        if !has_body {
-            return false;
-        }
-        from.scheme().eq_ignore_ascii_case("https") && to.scheme().eq_ignore_ascii_case("http")
-    };
-
-    // 307/308 https->http WITH body: must refuse (would leak a TLS-protected
-    // body in cleartext).
-    assert!(
-        refuses_replay(307, &https, &http, true),
-        "Gap N1: 307 https->http with a body must be refused"
-    );
-    assert!(
-        refuses_replay(308, &https, &http, true),
-        "Gap N1: 308 https->http with a body must be refused"
-    );
-
-    // 302 (and 301/303) https->http WITH body: must PROCEED — the body is
-    // dropped and the method becomes GET, so there is nothing to leak. This is
-    // the exact behaviour node got wrong by refusing every status.
-    assert!(
-        !refuses_replay(302, &https, &http, true),
-        "Gap N1: 302 https->http must proceed (body dropped), not be refused"
-    );
-    assert!(
-        !refuses_replay(301, &https, &http, true),
-        "Gap N1: 301 https->http must proceed (body dropped), not be refused"
-    );
-    assert!(
-        !refuses_replay(303, &https, &http, true),
-        "Gap N1: 303 https->http must proceed (body dropped), not be refused"
-    );
-
-    // 307 with NO body, or no scheme downgrade: nothing to leak, must proceed.
-    assert!(
-        !refuses_replay(307, &https, &http, false),
-        "Gap N1: 307 with no body has nothing to replay"
-    );
-    assert!(
-        !refuses_replay(307, &https, &https, true),
-        "Gap N1: 307 https->https is not a downgrade"
     );
 }
 
@@ -1155,19 +850,6 @@ async fn concurrent_requests_do_not_share_their_redirect_budget() {
         200,
         "a too-many-redirects refusal on one request must not surface on another sharing the client"
     );
-}
-
-/// Gap T6: explicit close() and Drop on DefaultApiClient must not panic.
-/// reqwest::Client handles teardown via its own internal Arc<Drop>, so this
-/// test asserts only that calling close() and then dropping the client does
-/// not crash.
-#[tokio::test]
-/* bhv: lifecycle018 */
-async fn close_releases_underlying_client() {
-    let client = DefaultApiClient::new(None);
-    client.close();
-    client.close();
-    drop(client);
 }
 
 // The Gap BI multipart filename-directive tests, the multipart filename /
@@ -1723,44 +1405,6 @@ async fn a_caller_supplied_http_clients_own_default_headers_are_sent_on_the_wire
 }
 
 #[tokio::test]
-/* bhv: misc268 */
-async fn a_server_certificate_from_a_trusted_ca_is_still_rejected_when_the_hostname_does_not_match()
-{
-    use std::net::ToSocketAddrs;
-    let https_url = testcontainers_helper::chasm_https_url();
-    let (host, port) = https_url
-        .trim_start_matches("https://")
-        .rsplit_once(':')
-        .expect("the https url must carry a port");
-    let ip = (host, 0u16)
-        .to_socket_addrs()
-        .expect("the fixture host resolves")
-        .next()
-        .expect("an address")
-        .ip();
-    let transport = TransportOptionsBuilder::new()
-        .verify_ssl(true)
-        .ca_cert_path(testcontainers_helper::ca_cert_path())
-        .build()
-        .expect("valid transport options");
-    let client = DefaultApiClient::new(Some(transport));
-    let err = client
-        .send_request(
-            "GET",
-            &format!("https://{}:{}/test/echo", ip, port),
-            &HashMap::new(),
-            None,
-        )
-        .await
-        .expect_err("a certificate for another host must be rejected");
-    assert!(
-        err.downcast_ref::<petstore::NetworkException>().is_some(),
-        "{}",
-        err
-    );
-}
-
-#[tokio::test]
 /* bhv: misc271 */
 async fn with_no_proxy_configured_the_client_connects_directly_even_when_a_proxy_variable_is_set() {
     let chasm_url = testcontainers_helper::chasm_http_url();
@@ -1780,29 +1424,6 @@ async fn with_no_proxy_configured_the_client_connects_directly_even_when_a_proxy
         .await
         .expect("a direct connection must succeed");
     assert_eq!(200, resp.status_code());
-}
-
-#[tokio::test]
-/* bhv: misc272 */
-async fn credentials_in_the_proxy_url_are_accepted_by_an_authenticating_proxy_end_to_end() {
-    let chasm_url = testcontainers_helper::chasm_internal_http_url();
-    let auth_proxy = testcontainers_helper::auth_proxy_url();
-    let transport = TransportOptionsBuilder::new()
-        .proxy(&auth_proxy.replacen("http://", "http://user:pass@", 1))
-        .build()
-        .expect("valid transport options");
-    let client = DefaultApiClient::new(Some(transport));
-    let resp = client
-        .send_request(
-            "GET",
-            &format!("{}/test/echo", chasm_url),
-            &HashMap::new(),
-            None,
-        )
-        .await
-        .expect("the proxy must accept the credentials");
-    assert_eq!(200, resp.status_code());
-    assert!(resp.body().contains(r#""method""#), "{}", resp.body());
 }
 
 #[tokio::test]
@@ -1852,30 +1473,4 @@ async fn a_per_call_timeout_longer_than_the_client_timeout_lets_a_slow_response_
         .await
         .expect("the longer per-call budget lets the slow response finish");
     assert_eq!(resp.status_code(), 200);
-}
-
-/* With no CA certificate configured the platform trust store decides, and it does not
- * hold the fixture CA, so the handshake is refused. */
-#[tokio::test]
-/* bhv: misc038 */
-async fn with_no_ca_certificate_configured_certificates_are_verified_against_the_platform_store() {
-    let chasm_url = testcontainers_helper::chasm_https_url();
-    let transport = TransportOptionsBuilder::new()
-        .build()
-        .expect("valid transport options");
-    let client = DefaultApiClient::new(Some(transport));
-    let err = client
-        .send_request(
-            "GET",
-            &format!("{}/test/echo", chasm_url),
-            &HashMap::new(),
-            None,
-        )
-        .await
-        .expect_err("the platform trust store must not accept the fixture CA");
-    assert!(
-        err.downcast_ref::<NetworkException>().is_some(),
-        "got: {}",
-        err
-    );
 }

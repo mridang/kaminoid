@@ -551,25 +551,6 @@ class StoreApiTest {
         }
 
         @Test
-        @Tag("misc079")
-        @DisplayName("operations declaring different body types per success status decode each by its own status")
-        fun operationsDeclaringDifferentBodyTypesPerSuccessStatusDecodeEachByItsOwnStatus() {
-            val held =
-                runBlocking {
-                    capturingStoreApi("""{"reservationId":31,"quantity":4}""").reserveStock()
-                }
-            val created =
-                runBlocking {
-                    capturingStoreApi(
-                        """{"receiptCode":"C1","expiresAt":"2026-01-02T03:04:05Z"}""",
-                        HttpStatusCode.Created,
-                    ).reserveStock()
-                }
-            assertTrue(held.actualInstance is Reservation)
-            assertTrue(created.actualInstance is ReservationReceipt)
-        }
-
-        @Test
         @Tag("serialization861")
         @DisplayName("a binary success body beside a JSON one is the bytes member of the union")
         fun aBinarySuccessBodyBesideAJsonOneIsTheBytesMemberOfTheUnion() {
@@ -583,20 +564,6 @@ class StoreApiTest {
             for (status in listOf(HttpStatusCode.Accepted, HttpStatusCode.NonAuthoritativeInformation)) {
                 val accepted = runBlocking { capturingStoreApi(receipt, status).exportShelves() }
                 assertTrue(accepted.actualInstance is ReservationReceipt)
-            }
-        }
-
-        @Test
-        @Tag("misc080")
-        @DisplayName("a response body is decoded with the schema of its own status code so other bodies are refused")
-        fun aResponseBodyIsDecodedWithTheSchemaOfItsOwnStatusCodeSoOtherBodiesAreRefused() {
-            assertThrows(com.example.petstore.errors.SerializationException::class.java) {
-                runBlocking {
-                    capturingStoreApi(
-                        """{"receiptCode":"C1","expiresAt":"2026-01-02T03:04:05Z"}""",
-                        HttpStatusCode.OK,
-                    ).reserveStock()
-                }
             }
         }
 

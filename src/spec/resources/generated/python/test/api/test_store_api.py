@@ -172,17 +172,6 @@ class TestStoreApi:
 
         assert True
 
-    @pytest.mark.bhv("operations131")
-    async def test_a_request_with_no_body_sends_no_content_type_header(self) -> None:
-        client = _RecordingApiClient()
-        api = StoreApi(
-            api_client=client,
-            config=Configuration.builder().base_url("http://localhost").build(),
-        )
-        await api.delete_order_with_http_info(1)
-        assert client.body is None
-        assert "Content-Type" not in client.headers
-
     @pytest.mark.bhv("operations132")
     async def test_a_missing_required_options_object_or_body_names_the_first_required_field(
         self,

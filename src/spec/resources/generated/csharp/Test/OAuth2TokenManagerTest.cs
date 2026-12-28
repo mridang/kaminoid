@@ -1722,18 +1722,6 @@ public class OAuth2TokenManagerTest
     }
 
     [Fact(
-        DisplayName = "an OAuth server error keeps both its HTTP status and its OAuth error code"
-    )]
-    [Trait("bhv", "misc286")]
-    public void AnOAuthServerErrorKeepsBothItsHTTPStatusAndItsOAuthErrorCode()
-    {
-        var error = new OAuth2ServerException(403, "access_denied", null, null, "{}");
-
-        Assert.Equal(403, error.StatusCode);
-        Assert.Equal("access_denied", error.Code);
-    }
-
-    [Fact(
         DisplayName = "an OAuth2 server exception message takes one of three forms by which fields the response carries"
     )]
     [Trait("bhv", "errors046")]

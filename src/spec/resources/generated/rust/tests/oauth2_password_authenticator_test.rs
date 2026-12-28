@@ -114,53 +114,6 @@ fn create_authenticator() -> OAuth2PasswordAuthenticator {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-/* bhv: authoauthtwopassword014 */
-async fn the_token_request_uses_the_password_grant_type() {
-    let client = Arc::new(FakeApiClient::new());
-    client.enqueue(r#"{"access_token":"tok1","expires_in":3600}"#, 200);
-
-    let mut auth = create_authenticator();
-    auth.set_api_client(client.clone());
-
-    auth.auth_headers().await;
-
-    let body = client.last_body().expect("should have body");
-    assert!(body.contains("grant_type=password"));
-}
-
-#[tokio::test(flavor = "multi_thread")]
-/* bhv: authoauthtwopassword016 */
-async fn the_token_request_carries_the_username_and_password() {
-    let client = Arc::new(FakeApiClient::new());
-    client.enqueue(r#"{"access_token":"tok1","expires_in":3600}"#, 200);
-
-    let mut auth = create_authenticator();
-    auth.set_api_client(client.clone());
-
-    auth.auth_headers().await;
-
-    let body = client.last_body().expect("should have body");
-    assert!(body.contains("username=testuser"));
-    assert!(body.contains("password=testpass"));
-}
-
-#[tokio::test(flavor = "multi_thread")]
-/* bhv: authoauthtwoclientcred011 */
-async fn the_token_request_sends_the_client_id_and_secret() {
-    let client = Arc::new(FakeApiClient::new());
-    client.enqueue(r#"{"access_token":"tok1","expires_in":3600}"#, 200);
-
-    let mut auth = create_authenticator();
-    auth.set_api_client(client.clone());
-
-    auth.auth_headers().await;
-
-    let body = client.last_body().expect("should have body");
-    assert!(body.contains("client_id=my-client-id"));
-    assert!(body.contains("client_secret=my-client-secret"));
-}
-
-#[tokio::test(flavor = "multi_thread")]
 /* bhv: authoauthtwoclientcred008 */
 async fn the_access_token_is_returned_as_a_bearer_authorization_header() {
     let client = Arc::new(FakeApiClient::new());

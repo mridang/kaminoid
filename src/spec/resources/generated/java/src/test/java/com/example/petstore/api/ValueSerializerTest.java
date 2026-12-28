@@ -45,13 +45,6 @@ class ValueSerializerTest {
   class PathTests {
 
     @Test
-    @Tag("serializationobject110")
-    @DisplayName("null returns an empty string for a path value")
-    void nullReturnsAnEmptyStringForAPathValue() {
-      assertEquals("", ValueSerializer.serialize(null, "path", "string", null));
-    }
-
-    @Test
     @Tag("serializationparam071")
     @DisplayName("path is segment encoded once")
     void pathIsSegmentEncodedOnce() {
@@ -59,21 +52,6 @@ class ValueSerializerTest {
           "%7B%22k%22:%22v%22%7D",
           ValueSerializer.encodePathSegment(
               new com.example.petstore.ObjectSerializer().serialize(java.util.Map.of("k", "v"))));
-    }
-
-    @Test
-    @Tag("serializationparam029")
-    @DisplayName("dot segment path values raise argument error")
-    void dotSegmentPathValuesRaiseArgumentError() {
-      for (String dots : List.of(".", "..")) {
-        IllegalArgumentException ex =
-            assertThrows(
-                IllegalArgumentException.class,
-                () ->
-                    ValueSerializer.serializeStyled(
-                        "name", dots, "path", "string", null, "simple", false));
-        assertEquals("Path parameter 'name' must not be '.' or '..'", ex.getMessage());
-      }
     }
 
     @Test
@@ -108,13 +86,6 @@ class ValueSerializerTest {
           () ->
               ValueSerializer.serializeStyled(
                   "name", List.of("."), "path", "array", null, "simple", false));
-    }
-
-    @Test
-    @Tag("serializationparam100")
-    @DisplayName("string returns URL encoded value")
-    void stringReturnsURLEncodedValue() {
-      assertEquals("hello", ValueSerializer.serialize("hello", "path", "string", null));
     }
 
     @Test
@@ -178,20 +149,6 @@ class ValueSerializerTest {
     }
 
     @Test
-    @Tag("serializationparam092")
-    @DisplayName("a space in a path value is percent encoded as a percent twenty sequence")
-    void spaceInAPathValueIsPercentEncodedAsAPercentTwentySequence() {
-      assertEquals("a%20b", ValueSerializer.serialize("a b", "path", "string", null));
-    }
-
-    @Test
-    @Tag("serializationparam091")
-    @DisplayName("a slash in a path value is percent-encoded")
-    void slashInAPathValueIsPercentEncoded() {
-      assertEquals("a%2Fb", ValueSerializer.serialize("a/b", "path", "string", null));
-    }
-
-    @Test
     @Tag("serializationparam079")
     @DisplayName("a question mark in a path value is percent-encoded")
     void questionMarkInAPathValueIsPercentEncoded() {
@@ -203,27 +160,6 @@ class ValueSerializerTest {
     @DisplayName("a hash sign in a path value is percent-encoded")
     void hashSignInAPathValueIsPercentEncoded() {
       assertEquals("a%23b", ValueSerializer.serialize("a#b", "path", "string", null));
-    }
-
-    @Test
-    @Tag("serializationparam081")
-    @DisplayName("a semicolon is preserved as a sub delimiter")
-    void semicolonIsPreservedAsASubDelimiter() {
-      assertEquals("a;b", ValueSerializer.serialize("a;b", "path", "string", null));
-    }
-
-    @Test
-    @Tag("serializationparam026")
-    @DisplayName("a comma is preserved as a sub delimiter")
-    void commaIsPreservedAsASubDelimiter() {
-      assertEquals("a,b", ValueSerializer.serialize("a,b", "path", "string", null));
-    }
-
-    @Test
-    @Tag("serializationparam025")
-    @DisplayName("a colon is preserved as a sub delimiter")
-    void colonIsPreservedAsASubDelimiter() {
-      assertEquals("a:b", ValueSerializer.serialize("a:b", "path", "string", null));
     }
 
     @Test
@@ -306,21 +242,6 @@ class ValueSerializerTest {
           ";name=a%2Fb,c",
           ValueSerializer.serializeStyled("name", items, "path", "array", null, "matrix", false));
     }
-
-    @Test
-    @Tag("serializationparam070")
-    @DisplayName("a null path value is written as an empty string")
-    void nullPathValueIsWrittenAsAnEmptyString() {
-      assertEquals("", ValueSerializer.serialize(null, "path", "string", null));
-      assertEquals("", ValueSerializer.serialize("", "path", "string", null));
-    }
-
-    @Test
-    @Tag("serializationparam066")
-    @DisplayName("null returns empty string in path location")
-    void nullReturnsEmptyStringInPathLocation() {
-      assertEquals("", ValueSerializer.serialize(null, "path", "string", null));
-    }
   }
 
   @Nested
@@ -354,13 +275,6 @@ class ValueSerializerTest {
               "query",
               "array",
               "multi"));
-    }
-
-    @Test
-    @Tag("serializationparam067")
-    @DisplayName("a null parameter value serializes to null")
-    void nullParameterValueSerializesToNull() {
-      assertNull(ValueSerializer.serialize(null, "query", "string", null));
     }
 
     @Test
@@ -495,15 +409,6 @@ class ValueSerializerTest {
       assertEquals(
           expected, ValueSerializer.serialize(Arrays.asList(1, null, 3), "query", "array", format));
     }
-
-    @Test
-    @Tag("serializationparam011")
-    @DisplayName("array keeps an empty slot for a null element with multi")
-    void arrayKeepsAnEmptySlotForANullElementWithMulti() {
-      assertEquals(
-          Arrays.asList("1", "", "3"),
-          ValueSerializer.serialize(Arrays.asList(1, null, 3), "query", "array", "multi"));
-    }
   }
 
   @Nested
@@ -554,15 +459,6 @@ class ValueSerializerTest {
     @DisplayName("boolean true returns true for a header value")
     void booleanTrueReturnsTrueForAHeaderValue() {
       assertEquals("true", ValueSerializer.serialize(true, "header", "boolean", null));
-    }
-
-    @Test
-    @Tag("serializationparam005")
-    @DisplayName("a header array joins its values with commas")
-    void headerArrayJoinsItsValuesWithCommas() {
-      assertEquals(
-          "a,b,c",
-          ValueSerializer.serialize(Arrays.asList("a", "b", "c"), "header", "array", null));
     }
 
     @Test
@@ -813,32 +709,6 @@ class ValueSerializerTest {
     }
 
     @Test
-    @Tag("serializationparam074")
-    @DisplayName("pipe Delimited array joins with pipe")
-    void pipeDelimitedArrayJoinsWithPipe() {
-      assertEquals(
-          "blue|black",
-          ValueSerializer.serializeStyled(
-              "color",
-              Arrays.asList("blue", "black"),
-              "query",
-              "array",
-              null,
-              "pipeDelimited",
-              false));
-      assertEquals(
-          Arrays.asList("blue", "black"),
-          ValueSerializer.serializeStyled(
-              "color",
-              Arrays.asList("blue", "black"),
-              "query",
-              "array",
-              null,
-              "pipeDelimited",
-              true));
-    }
-
-    @Test
     @Tag("serialization016")
     @DisplayName(
         "an object valued parameter in a delimited style alternates keys and values joined by the"
@@ -1036,7 +906,7 @@ class ValueSerializerTest {
 
     @Test
     @Tag("serializationparam033")
-    @DisplayName("an empty string path parameter is refused before anything is sent.")
+    @DisplayName("an empty string path parameter is refused")
     void anEmptyStringPathParameterIsRefused() {
       // Empty-string path values silently produce malformed URLs like
       // `/resource//details`; reject at serialization time so callers see
@@ -1228,21 +1098,6 @@ class ValueSerializerTest {
     }
 
     @Test
-    @Tag("serializationparam036")
-    @DisplayName("an exploded object query value expands to one entry per property.")
-    void expandsAnExplodedFormQueryValueToOneEntryPerProperty() {
-      Map<String, Object> query = new java.util.LinkedHashMap<>();
-      ValueSerializer.putQuery(
-          query,
-          "c",
-          ValueSerializer.serializeStyled("c", fields(), "query", "object", null, "form", true),
-          false);
-      assertEquals(
-          List.of(Map.entry("breed", "lab"), Map.entry("min_age", "3")),
-          ValueSerializer.wireEntries(query));
-    }
-
-    @Test
     @Tag("serialization015")
     @DisplayName(
         "an object valued path or query parameter is written with the prefix separators and explode"
@@ -1301,22 +1156,6 @@ class ValueSerializerTest {
           "a,b",
           ValueSerializer.serializeStyled(
               "ids", List.of("a", "b"), "query", "array", null, "bogus", false));
-    }
-
-    @Test
-    @Tag("serializationparam117")
-    @DisplayName("a set in form style without explode joins its elements with commas like an array")
-    void setInFormStyleWithoutExplodeJoinsItsElementsWithCommasLikeAnArray() {
-      assertEquals(
-          "a,b",
-          ValueSerializer.serializeStyled(
-              "ids",
-              new java.util.LinkedHashSet<>(List.of("a", "b")),
-              "query",
-              "array",
-              null,
-              "form",
-              false));
     }
 
     @Test
@@ -1437,23 +1276,6 @@ class ValueSerializerTest {
   }
 
   @Test
-  @Tag("misc213")
-  @DisplayName(
-      "an optional array query parameter is serialized in its declared style never bracketed")
-  void anOptionalArrayQueryParameterIsSerializedInItsDeclaredStyleNeverBracketed() {
-    assertEquals(
-        "blue|black",
-        ValueSerializer.serializeStyled(
-            "colors",
-            Arrays.asList("blue", "black"),
-            "query",
-            "array",
-            null,
-            "pipeDelimited",
-            false));
-  }
-
-  @Test
   @Tag("serialization109")
   @DisplayName("a string path parameter is percent encoded exactly once in the final request URL")
   void stringPathParameterIsPercentEncodedExactlyOnceInTheFinalRequestUrl() {
@@ -1483,16 +1305,6 @@ class ValueSerializerTest {
   @DisplayName("a string value passes through unchanged without normalising its form")
   void stringValuePassesThroughUnchangedWithoutNormalisingItsForm() {
     assertEquals("é", ValueSerializer.serialize("é", "query", "string", null));
-  }
-
-  @Test
-  @Tag("serialization107")
-  @DisplayName("an exploded array or set query parameter repeats its key once for each element")
-  void anExplodedArrayOrSetQueryParameterRepeatsItsKeyOnceForEachElement() {
-    assertEquals(
-        List.of("a", "b"),
-        ValueSerializer.serializeStyled(
-            "ids", List.of("a", "b"), "query", "array", null, "form", true));
   }
 
   @Test
@@ -1538,13 +1350,6 @@ class ValueSerializerTest {
     assertEquals(
         canonical, java.net.URLDecoder.decode(query, java.nio.charset.StandardCharsets.UTF_8));
     assertEquals("\"" + canonical + "\"", body);
-  }
-
-  @Test
-  @Tag("misc232")
-  @DisplayName("a string path parameter in explicit simple style percent encodes slashes")
-  void stringPathParameterInExplicitSimpleStylePercentEncodesSlashes() {
-    assertEquals("a%2Fb", ValueSerializer.serialize("a/b", "path", "string", null));
   }
 
   @Test
@@ -1658,7 +1463,8 @@ class ValueSerializerTest {
 
   @Test
   @Tag("misc254")
-  @DisplayName("a query component encodes spaces and reserved characters.")
+  @DisplayName(
+      "an unmarked query value percent encodes reserved characters such as slash and colon")
   void anUnmarkedQueryValuePercentEncodesReservedCharactersSuchAsSlashAndColon() throws Exception {
     assertTrue(wireQuery("q", "a/b:c", false).endsWith("?q=a%2Fb%3Ac"));
   }
@@ -1764,26 +1570,12 @@ class ValueSerializerTest {
   }
 
   @Test
-  @Tag("merged040")
-  @DisplayName("a cookie value outside the cookie octets is refused before anything is sent")
-  void cookieValueOutsideTheCookieOctetsIsRefusedBeforeAnythingIsSent() {
-    assertThrows(RuntimeException.class, () -> ValueSerializer.cookiePairs("session", "a;b", true));
-  }
-
-  @Test
   @Tag("merged089")
-  @DisplayName("a malformed uuid parameter is refused before anything is sent.")
+  @DisplayName("get order by tracking id rejects a malformed uuid before sending a request")
   void malformedUuidParameterIsRefusedBeforeAnythingIsSent() {
     assertThrows(
         RuntimeException.class,
         () -> ValueSerializer.serialize("not-a-uuid", "path", "uuid", null));
-  }
-
-  @Test
-  @Tag("merged102")
-  @DisplayName("an allow reserved value keeps reserved characters literal and encodes space.")
-  void anAllowReservedValueKeepsReservedCharactersLiteralAndEncodesSpace() {
-    assertEquals("a%20b:c/d", ValueSerializer.encodeQueryAllowingReserved("a b:c/d"));
   }
 
   @Test

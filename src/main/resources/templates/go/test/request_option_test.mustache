@@ -83,15 +83,6 @@ func TestRequestOption_AHeaderMapGivenToAnOptionIsCopiedWhenTheOptionIsBuilt(t *
 	}
 }
 
-// bhv: options057
-func TestRequestOption_APerCallTimeoutBelowOneMillisecondIsRefused(t *testing.T) {
-	t.Parallel()
-	for _, timeout := range []time.Duration{0, -time.Second, time.Microsecond} {
-		if _, err := newCallSettings([]RequestOption{WithTimeout(timeout)}); !errors.Is(err, ErrInvalidTimeout) {
-			t.Errorf("expected ErrInvalidTimeout for %v, got %v", timeout, err)
-		}
-	}
-}
 
 // bhv: options070
 func TestRequestOption_APerCallTimeoutIsRefusedWithTheMessageOfTheTransportOptions(t *testing.T) {

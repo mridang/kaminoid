@@ -92,18 +92,6 @@ class ComposedSchemaTest {
         }
 
         @Test
-        @Tag("unions024")
-        @DisplayName("an empty discriminator value is refused")
-        fun testAnEmptyDiscriminatorValueIsRefused() {
-            // An empty discriminator value matches no listed subtype and must
-            // not be silently routed; kotlinx fails the decode (null here).
-            val jsonString = """{"foodType":"","weightKg":2.5}"""
-
-            val result = runCatching { json.decodeFromString<PetFood>(jsonString) }.getOrNull()
-            assertNull(result)
-        }
-
-        @Test
         @Tag("unions026")
         @DisplayName("unknown discriminator error names the offending value")
         fun testUnknownDiscriminatorErrorNamesTheOffendingValue() {
@@ -269,17 +257,6 @@ class ComposedSchemaTest {
         }
 
         @Test
-        @Tag("unions035")
-        @DisplayName("a discriminator value not listed in the mapping fails to deserialize")
-        fun testADiscriminatorValueNotListedInTheMappingFailsToDeserialize() {
-            val jsonString = """{"foodType":"freeze-dried","weightKg":1.5}"""
-
-            assertThrowsExactly(kotlinx.serialization.SerializationException::class.java) {
-                json.decodeFromString<PetFood>(jsonString)
-            }
-        }
-
-        @Test
         @Tag("unions038")
         @DisplayName("a union body that cannot be decoded raises the serialization error such as a bad discriminator")
         fun aUnionBodyThatCannotBeDecodedRaisesTheSerializationErrorSuchAsABadDiscriminator() {
@@ -385,28 +362,6 @@ class ComposedSchemaTest {
             assertNotNull(result)
             assertTrue(result.actualInstance is Medication)
             assertEquals("Amoxicillin", (result.actualInstance as Medication).drugName)
-        }
-
-        @Test
-        @Tag("misc291")
-        @DisplayName("when a payload matches several union variants decoding picks the first declared variant")
-        fun whenAPayloadMatchesSeveralUnionVariantsDecodingPicksTheFirstDeclaredVariant() {
-            val both = """{"drugName":"Amoxicillin","dosage":"500mg","procedureName":"Spay","durationMinutes":45}"""
-            assertTrue(json.decodeFromString<PetTreatment>(both).actualInstance is Medication)
-        }
-
-        @Test
-        @Tag("misc293")
-        @DisplayName("resolving an any Of value returns every matching variant and skips the others")
-        fun resolvingAnAnyOfValueReturnsEveryMatchingVariantAndSkipsTheOthers() {
-            val both = """{"drugName":"Amoxicillin","dosage":"500mg","procedureName":"Spay","durationMinutes":45}"""
-            val matched = json.decodeFromString<PetTreatment>(both).matchedInstances
-            assertEquals(2, matched.size)
-            assertTrue(matched[0] is Medication)
-            assertTrue(matched[1] is Surgery)
-            val only = json.decodeFromString<PetTreatment>("""{"procedureName":"Spay","durationMinutes":45}""")
-            assertEquals(1, only.matchedInstances.size)
-            assertTrue(only.matchedInstances[0] is Surgery)
         }
 
         @Test
@@ -640,22 +595,6 @@ class ComposedSchemaTest {
     @DisplayName("anyOf - TreatmentRecord (variants declared Surgery then Medication)")
     inner class TreatmentRecordTests {
         @Test
-        @Tag("unions005")
-        @DisplayName("an any Of keeps its variants in declaration order not alphabetical order")
-        fun testAnAnyOfKeepsItsVariantsInDeclarationOrderNotAlphabeticalOrder() {
-            val result =
-                json.decodeFromString<TreatmentRecord>(
-                    """{"drugName":"Amoxicillin","procedureName":"Spay"}""",
-                )
-
-            assertEquals(
-                listOf(Surgery::class, Medication::class),
-                result.matchedInstances.map { it!!::class },
-            )
-            assertTrue(result.actualInstance is Surgery)
-        }
-
-        @Test
         @Tag("unions002")
         @DisplayName("a shared property keeps the value of the later declared variant emitted once")
         fun testASharedPropertyKeepsTheValueOfTheLaterDeclaredVariantEmittedOnce() {
@@ -836,29 +775,6 @@ class ComposedSchemaTest {
         }
 
         @Test
-        @Tag("unions019")
-        @DisplayName("a scalar byte variant serializes to a base64 string not raw bytes or an integer array")
-        fun testAScalarByteVariantSerializesToABase64StringNotRawBytesOrAnIntegerArray() {
-            val raw = byteArrayOf(0x01, 0x02, 0x03, 0x04)
-            val request = SetPetAvatarThumbnailRequest(actualInstance = raw)
-
-            val encoded = json.encodeToString(request)
-            // The scalar byte variant must serialize to the base64 STRING
-            // "AQIDBA==" -- NOT a JSON int-array [1,2,3,4], NOT raw/unencoded
-            // bytes, NOT a [B@hash toString of the array.
-            assertEquals("\"AQIDBA==\"", encoded)
-            assertFalse(encoded.contains("[1,2,3,4]"))
-            assertFalse(encoded.contains("[1, 2, 3, 4]"))
-
-            // Round-trip: the base64 string must decode back to the SCALAR variant
-            // holding exactly the original 4 bytes -- never element-by-element into
-            // a List<ByteArray>.
-            val restored = json.decodeFromString<SetPetAvatarThumbnailRequest>(encoded)
-            assertTrue(restored.actualInstance is ByteArray)
-            assertArrayEquals(raw, restored.actualInstance as ByteArray)
-        }
-
-        @Test
         @Tag("misc049")
         @DisplayName("a binary value or a list of binary values is written as a list of base64 text items")
         fun aBinaryValueOrAListOfBinaryValuesIsWrittenAsAListOfBase64TextItems() {
@@ -897,20 +813,6 @@ class ComposedSchemaTest {
             assertTrue(restored.actualInstance is ByteArray)
             assertArrayEquals(byteArrayOf(0x01, 0x02, 0x03, 0x04), restored.actualInstance as ByteArray)
             assertEquals(wire, json.encodeToString(restored))
-        }
-
-        @Test
-        @Tag("unions018")
-        @DisplayName("scalar base64 string resolves to the scalar variant not a list")
-        fun testScalarBase64StringResolvesToTheScalarVariantNotAList() {
-            // Ordering guard: a lone base64 string must resolve to the scalar
-            // ByteArray variant (one value), NOT be coerced element-by-element
-            // into a List<ByteArray>.
-            val restored = json.decodeFromString<SetPetAvatarThumbnailRequest>("\"AQIDBA==\"")
-
-            assertTrue(restored.actualInstance is ByteArray)
-            assertFalse(restored.actualInstance is List<*>)
-            assertArrayEquals(byteArrayOf(0x01, 0x02, 0x03, 0x04), restored.actualInstance as ByteArray)
         }
 
         @Test

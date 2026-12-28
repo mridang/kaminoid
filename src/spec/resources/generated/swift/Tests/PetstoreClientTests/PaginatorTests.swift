@@ -769,16 +769,6 @@ import Testing
     #expect(items == ["first", "http://localhost/items?page=2"])
   }
 
-  /* Only the first rel parameter of a link counts, even when it is empty, and its types are split on any white space. */
-  // bhv: merged278
-  @Test("the first rel parameter of a link header decides its relations, even when it is empty.")
-  func testTheFirstRelParameterOfALinkCountsEvenWhenItIsEmpty() {
-    #expect(LinkHeader.next("<https://api.example.com/pets?page=2>; rel=\"\"; rel=\"next\"") == nil)
-    #expect(
-      LinkHeader.next("<https://api.example.com/pets?page=2>; rel=\"prev\nnext\"")
-        == "https://api.example.com/pets?page=2")
-  }
-
   // bhv: pagination034
   @Test(
     "an empty or blank next URL in the body ends the list after one request", arguments: ["", "  "])

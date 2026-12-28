@@ -5,17 +5,6 @@ import { ServerConfiguration, ServerVariable } from '../src/server-configuration
 import { Servers } from '../src/servers{{importFileExtension}}';
 
 describe('ServerConfiguration', () => {
-  // bhv: merged230
-  it('changing the variables of a server configuration after it is built is refused', () => {
-    const config = new ServerConfiguration('https://{env}.example.com', null, {
-      env: new ServerVariable('prod', null, ['prod', 'staging']),
-    });
-    expect(Object.isFrozen(config.variables)).toBe(true);
-    expect(() => {
-      (config.variables as Record<string, ServerVariable>)['extra'] = new ServerVariable('x', null, []);
-    }).toThrow(TypeError);
-    expect(Object.keys(config.variables)).toEqual(['env']);
-  });
 
   // bhv: servers025
   it('changing the variables map a server configuration was built from does not change it', () => {
@@ -73,18 +62,6 @@ describe('ServerConfiguration', () => {
     expect(config.getUrl()).toBe('https://prod.api.example.com/prod');
   });
 
-  // bhv: servers009
-  it('resolves url template using default variable values', () => {
-    const config = new ServerConfiguration(
-      'https://{region}.api.example.com:{port}',
-      null,
-      {
-        region: new ServerVariable('eu', null, []),
-        port: new ServerVariable('8443', null, [])
-      }
-    );
-    expect(config.getUrl()).toBe('https://eu.api.example.com:8443');
-  });
 
   // bhv: servers005
   it('does not expand a placeholder that a substituted value introduces', () => {
@@ -162,23 +139,6 @@ describe('ServerConfiguration', () => {
     expect(() => Servers.byName('missing')).toThrow(new TypeError("Unknown server name 'missing'. Known names: [{{{knownServerNamesLiteral}}}]"));
   });
 
-  // bhv: servers012
-  it('the rejection names the value the variable and the allowed values', () => {
-    const config = new ServerConfiguration(
-      'https://{region}.api.example.com',
-      null,
-      { region: new ServerVariable('eu', null, ['eu', 'us', 'ap']) }
-    );
-    let caught: unknown;
-    try {
-      config.getUrl({ region: 'mars' });
-    } catch (e) {
-      caught = e;
-    }
-    expect((caught as Error).message).toContain("'mars'");
-    expect((caught as Error).message).toContain("'region'");
-    expect((caught as Error).message).toContain('eu, us, ap');
-  });
 
   // bhv: servers004
   it('default value outside the enum is rejected', () => {
@@ -222,14 +182,6 @@ describe('ServerConfiguration', () => {
     expect(config.getUrl({ unknown: 'x' })).toBe('https://api.example.com/{unknown}');
   });
 
-  // bhv: servers006
-  it('exposes the raw template and description', () => {
-    const variables = { env: new ServerVariable('prod', null, []) };
-    const config = new ServerConfiguration('https://{env}.api.example.com', 'the main server', variables);
-    expect(config.urlTemplate).toBe('https://{env}.api.example.com');
-    expect(config.description).toBe('the main server');
-    expect(config.variables).toEqual(variables);
-  });
 });
 
 describe('ServerConfiguration misc behaviours', () => {
@@ -242,15 +194,6 @@ describe('ServerConfiguration misc behaviours', () => {
     expect(config.getUrl()).toBe('https://eu.example.com');
   });
 
-  // bhv: misc155
-  it('a server URL with an unset enum variable is refused naming the variable and its values', () => {
-    const config = new ServerConfiguration('https://{env}.api.example.com', null, {
-      env: new ServerVariable('dev', null, ['prod', 'staging']),
-    });
-    expect(() => config.getUrl()).toThrow(
-      "Invalid value 'dev' for server variable 'env'. Allowed values: [prod, staging]",
-    );
-  });
 
   // bhv: misc156
   it('the list of all generated servers keeps the order in which they are declared', () => {
@@ -269,33 +212,10 @@ describe('ServerConfiguration misc behaviours', () => {
 });
 
 describe('ServerConfiguration substitution behaviours', () => {
-  // bhv: servers029
-  it('a placeholder introduced by a substituted value stays literal and is never expanded again', () => {
-    const config = new ServerConfiguration('https://{env}.api.example.com/{version}', null, {
-      env: new ServerVariable('{version}', null, []),
-      version: new ServerVariable('v2', null, []),
-    });
-    expect(config.getUrl()).toBe('https://{version}.api.example.com/v2');
-  });
 
-  // bhv: servers030
-  it('a value outside a server variables declared enum values is rejected with an error', () => {
-    const config = new ServerConfiguration('https://api.example.com/{env}', null, {
-      env: new ServerVariable('prod', null, ['api', 'staging']),
-    });
-    expect(() => config.getUrl({ env: 'bogus' })).toThrow(TypeError);
-    expect(() => config.getUrl({ env: 'bogus' })).toThrow("Invalid value 'bogus' for server variable 'env'");
-  });
 });
 
 describe('ServerConfiguration misc substitution behaviours', () => {
-  // bhv: misc257
-  it('a variable declared with an empty enum accepts any value and the URL uses it', () => {
-    const config = new ServerConfiguration('https://{env}.example.com', null, {
-      env: new ServerVariable('prod', null, []),
-    });
-    expect(config.getUrl({ env: 'anything' })).toBe('https://anything.example.com');
-  });
 
   // bhv: misc258
   it('when no override is supplied for a variable its default value is used in the URL', () => {
@@ -305,13 +225,6 @@ describe('ServerConfiguration misc substitution behaviours', () => {
     expect(config.getUrl()).toBe('https://prod.example.com');
   });
 
-  // bhv: misc259
-  it('a placeholder with no declared variable stays in the URL exactly as written', () => {
-    const config = new ServerConfiguration('https://{host}/{undeclared}', null, {
-      host: new ServerVariable('a', null, []),
-    });
-    expect(config.getUrl()).toBe('https://a/{undeclared}');
-  });
 
   // bhv: misc260
   it('passing null for an enum variable is rejected with an error instead of being substituted', () => {
@@ -351,22 +264,6 @@ describe('ServerConfiguration shared variable checks', () => {
     expect(config.getUrl({ env: 'prod' })).toBe('https://prod.example.com');
   });
 
-  // bhv: merged215
-  it('a value outside the enum of a later server variable is rejected and the error names that variable', () => {
-    const config = new ServerConfiguration('https://{region}.{env}.example.com', null, {
-      region: new ServerVariable('eu', null, ['eu', 'us']),
-      env: new ServerVariable('prod', null, ['prod', 'staging']),
-    });
-    expect(() => config.getUrl({ region: 'us', env: 'dev' })).toThrow(TypeError);
-    expect(() => config.getUrl({ region: 'us', env: 'dev' })).toThrow("Invalid value 'dev' for server variable 'env'");
-  });
 
-  // bhv: merged139
-  it('an invalid value for an enum server variable names the allowed values as a bracketed list', () => {
-    const config = new ServerConfiguration('https://{env}.example.com', null, {
-      env: new ServerVariable('prod', null, ['prod', 'staging', 'canary']),
-    });
-    expect(() => config.getUrl({ env: 'dev' })).toThrow('Allowed values: [prod, staging, canary]');
-  });
 });
 

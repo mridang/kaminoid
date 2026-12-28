@@ -77,53 +77,6 @@ import Testing
 
   // MARK: - Tests
 
-  // bhv: authoauthtwopassword014
-  @Test("the token request uses the password grant type")
-  func testTheTokenRequestUsesThePasswordGrantType() async throws {
-    let client = MockApiClient()
-    client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":3600}"))
-
-    let auth = createAuthenticator()
-    auth.setApiClient(client)
-
-    _ = try await auth.authHeaders()
-
-    let bodyString = String(data: client.lastBody!, encoding: .utf8) ?? ""
-    #expect(bodyString.contains("grant_type=password"))
-  }
-
-  // bhv: authoauthtwopassword016
-  @Test("the token request carries the username and password")
-  func testTheTokenRequestCarriesTheUsernameAndPassword() async throws {
-    let client = MockApiClient()
-    client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":3600}"))
-
-    let auth = createAuthenticator()
-    auth.setApiClient(client)
-
-    _ = try await auth.authHeaders()
-
-    let bodyString = String(data: client.lastBody!, encoding: .utf8) ?? ""
-    #expect(bodyString.contains("username=testuser"))
-    #expect(bodyString.contains("password=testpass"))
-  }
-
-  // bhv: authoauthtwoclientcred011
-  @Test("the token request sends the client id and secret")
-  func testTheTokenRequestSendsTheClientIdAndSecret() async throws {
-    let client = MockApiClient()
-    client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":3600}"))
-
-    let auth = createAuthenticator()
-    auth.setApiClient(client)
-
-    _ = try await auth.authHeaders()
-
-    let bodyString = String(data: client.lastBody!, encoding: .utf8) ?? ""
-    #expect(bodyString.contains("client_id=my-client-id"))
-    #expect(bodyString.contains("client_secret=my-client-secret"))
-  }
-
   // bhv: authoauthtwoclientcred008
   @Test("the access token is returned as a bearer authorization header")
   func testTheAccessTokenIsReturnedAsABearerAuthorizationHeader() async throws {

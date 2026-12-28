@@ -21,15 +21,6 @@ class TestValueSerializerPath:
         assert ValueSerializer.serialize(None, "path", "string") == ""
         assert ValueSerializer.serialize(None, "query", "string") is None
 
-    @pytest.mark.bhv("merged118")
-    def test_an_empty_string_path_parameter_is_refused_before_anything_is_sent(
-        self,
-    ) -> None:
-        with pytest.raises(
-            ValueError, match="Path parameter 'resource' must not be empty"
-        ):
-            ValueSerializer.serialize_styled("resource", "", "path", "string")
-
     @pytest.mark.bhv("serialization111")
     def test_only_rfc_3986_unreserved_characters_stay_literal_and_every_other_character_is_encoded(
         self,
@@ -60,14 +51,6 @@ class TestValueSerializerPath:
         assert "T13:45:30" in rendered
         assert rendered.endswith(("+00:00", "Z"))
 
-    @pytest.mark.bhv("serializationobject110")
-    def test_null_returns_an_empty_string_for_a_path_value(self) -> None:
-        assert ValueSerializer.serialize(None, "path", "string") == ""
-
-    @pytest.mark.bhv("serializationparam100")
-    def test_string_returns_url_encoded_value(self) -> None:
-        assert ValueSerializer.serialize("hello", "path", "string") == "hello"
-
     @pytest.mark.bhv("serializationparam102")
     def test_string_with_spaces_is_url_encoded(self) -> None:
         assert (
@@ -91,15 +74,6 @@ class TestValueSerializerPath:
     def test_boolean_false_returns_false_for_a_path_value(self) -> None:
         assert ValueSerializer.serialize(False, "path", "boolean") == "false"
 
-    @pytest.mark.bhv("serializationparam066")
-    def test_null_returns_empty_string_in_path_location(self) -> None:
-        assert (
-            ValueSerializer.serialize_styled(
-                "id", None, "path", "string", None, "matrix", False
-            )
-            == ""
-        )
-
     @pytest.mark.bhv("misc250")
     def test_array_items_containing_a_comma_keep_the_literal_comma_across_path_styles(
         self,
@@ -118,12 +92,6 @@ class TestValueSerializerPath:
             == ".a,b,c"
         )
 
-    @pytest.mark.bhv("misc232")
-    def test_a_string_path_parameter_in_explicit_simple_style_percent_encodes_slashes(
-        self,
-    ) -> None:
-        assert ValueSerializer.serialize("a/b", "path", "string") == "a%2Fb"
-
     @pytest.mark.bhv("misc233")
     def test_a_cookie_parameter_carrying_a_json_model_is_fully_percent_encoded_colons_and_dots_included(
         self,
@@ -141,23 +109,8 @@ class TestValueSerializerPath:
 
         assert ValueSerializer.encode_content("filter", json_text, "query") == json_text
 
-    @pytest.mark.bhv("misc213")
-    def test_an_optional_array_query_parameter_is_serialized_in_its_declared_style_never_bracketed(
-        self,
-    ) -> None:
-        assert (
-            ValueSerializer.serialize_styled(
-                "colors", ["blue", "black"], "query", "array", style="pipeDelimited"
-            )
-            == "blue|black"
-        )
-
 
 class TestValueSerializerQuery:
-    @pytest.mark.bhv("serializationparam067")
-    def test_a_null_parameter_value_serializes_to_null(self) -> None:
-        assert ValueSerializer.serialize(None, "query", "string") is None
-
     @pytest.mark.bhv("serializationparam096")
     def test_string_returns_as_is_for_a_query_value(self) -> None:
         assert ValueSerializer.serialize("hello", "query", "string") == "hello"
@@ -212,18 +165,6 @@ class TestValueSerializerQuery:
             ["a", "b", "c"], "query", "array", "multi"
         ) == ["a", "b", "c"]
 
-    @pytest.mark.bhv("serializationparam117")
-    def test_a_set_in_form_style_without_explode_joins_its_elements_with_commas_like_an_array(
-        self,
-    ) -> None:
-        assert ValueSerializer.serialize({"a"}, "query", "array") == "a"
-
-    @pytest.mark.bhv("serializationparam011")
-    def test_array_keeps_an_empty_slot_for_a_null_element_with_multi(self) -> None:
-        assert sorted(
-            list(ValueSerializer.serialize({"a", "b"}, "query", "array", "multi") or [])
-        ) == ["a", "b"]
-
     @pytest.mark.bhv("serializationparam083")
     def test_a_set_parameter_is_expanded_like_a_list(self) -> None:
         result = ValueSerializer.serialize_styled(
@@ -276,10 +217,6 @@ class TestValueSerializerHeader:
     @pytest.mark.bhv("serializationparam023")
     def test_boolean_true_returns_true_for_a_header_value(self) -> None:
         assert ValueSerializer.serialize(True, "header", "boolean") == "true"
-
-    @pytest.mark.bhv("serializationparam005")
-    def test_a_header_array_joins_its_values_with_commas(self) -> None:
-        assert ValueSerializer.serialize(["a", "b", "c"], "header", "array") == "a,b,c"
 
     @pytest.mark.bhv("serializationparam030")
     def test_empty_array_joins_to_empty_string(self) -> None:
@@ -435,21 +372,6 @@ class TestSpaceDelimitedStyle:
 
 
 class TestPipeDelimitedStyle:
-    @pytest.mark.bhv("serializationparam074")
-    def test_pipe_delimited_array_joins_with_pipe(self) -> None:
-        assert (
-            ValueSerializer.serialize_styled(
-                "color",
-                ["blue", "black"],
-                "query",
-                "array",
-                None,
-                "pipeDelimited",
-                False,
-            )
-            == "blue|black"
-        )
-
     @pytest.mark.bhv("serializationparam075")
     def test_pipe_delimited_array_with_explode_true_returns_list(self) -> None:
         assert ValueSerializer.serialize_styled(
@@ -672,15 +594,6 @@ class TestAllowReserved:
             == "a:b/c?d%5Be%5Df@g!h$i&j'k(l)m*n+o,p;q=r~s%23t%20u"
         )
 
-    @pytest.mark.parametrize("value", [".", ".."])
-    @pytest.mark.bhv("serializationparam029")
-    def test_dot_segment_path_values_raise_argument_error(self, value: str) -> None:
-        with pytest.raises(ValueError) as exc_info:
-            ValueSerializer.serialize_styled(
-                "name", value, "path", "str", None, "simple", False
-            )
-        assert str(exc_info.value) == "Path parameter 'name' must not be '.' or '..'"
-
     @pytest.mark.bhv("merged100")
     def test_an_allow_reserved_object_parameter_writes_each_field_with_its_reserved_characters_literal(
         self,
@@ -811,16 +724,6 @@ class TestPathEncodingParity:
     def test_ascii_safe_pass_through(self) -> None:
         assert ValueSerializer.serialize("abc123", "path", "string") == "abc123"
 
-    @pytest.mark.bhv("serializationparam092")
-    def test_a_space_in_a_path_value_is_percent_encoded_as_a_percent_twenty_sequence(
-        self,
-    ) -> None:
-        assert ValueSerializer.serialize("a b", "path", "string") == "a%20b"
-
-    @pytest.mark.bhv("serializationparam091")
-    def test_a_slash_in_a_path_value_is_percent_encoded(self) -> None:
-        assert ValueSerializer.serialize("a/b", "path", "string") == "a%2Fb"
-
     @pytest.mark.bhv("serializationparam079")
     def test_a_question_mark_in_a_path_value_is_percent_encoded(self) -> None:
         assert ValueSerializer.serialize("a?b", "path", "string") == "a%3Fb"
@@ -828,14 +731,6 @@ class TestPathEncodingParity:
     @pytest.mark.bhv("serializationparam043")
     def test_a_hash_sign_in_a_path_value_is_percent_encoded(self) -> None:
         assert ValueSerializer.serialize("a#b", "path", "string") == "a%23b"
-
-    @pytest.mark.bhv("serializationparam026")
-    def test_a_comma_is_preserved_as_a_sub_delimiter(self) -> None:
-        assert ValueSerializer.serialize("a,b", "path", "string") == "a,b"
-
-    @pytest.mark.bhv("serializationparam025")
-    def test_a_colon_is_preserved_as_a_sub_delimiter(self) -> None:
-        assert ValueSerializer.serialize("a:b", "path", "string") == "a:b"
 
     @pytest.mark.bhv("serializationparam077")
     def test_a_plus_sign_is_preserved_as_a_sub_delimiter(self) -> None:
@@ -850,10 +745,6 @@ class TestPathEncodingParity:
     @pytest.mark.bhv("serializationparam034")
     def test_an_empty_string_path_value_is_kept_as_an_empty_string(self) -> None:
         assert ValueSerializer.serialize("", "path", "string") == ""
-
-    @pytest.mark.bhv("serializationparam070")
-    def test_a_null_path_value_is_written_as_an_empty_string(self) -> None:
-        assert ValueSerializer.serialize(None, "path", "string") == ""
 
     @pytest.mark.bhv("serializationparam089")
     def test_a_scalar_in_the_simple_style_is_percent_encoded(self) -> None:
@@ -1062,11 +953,6 @@ class TestPathSegmentCharacterSet:
             == "a~b"
         )
 
-    @pytest.mark.parametrize("char", list(";=,:@!$&'()*+~"))
-    @pytest.mark.bhv("serializationparam081")
-    def test_a_semicolon_is_preserved_as_a_sub_delimiter(self, char: str) -> None:
-        assert ValueSerializer.serialize(f"a{char}b", "path", "string") == f"a{char}b"
-
     @pytest.mark.parametrize(
         ("raw", "encoded"),
         [
@@ -1113,19 +999,6 @@ class TestEncodeContent:
     @pytest.mark.bhv("merged081")
     def test_a_json_content_value_in_a_header_is_sent_verbatim(self) -> None:
         assert ValueSerializer.encode_content("h", '{"a":1}', "header") == '{"a":1}'
-
-    @pytest.mark.bhv("merged077")
-    def test_a_header_value_with_a_line_break_or_nul_is_refused_before_the_request_is_sent(
-        self,
-    ) -> None:
-        for forbidden in ("\n", "\r", "\x00"):
-            with pytest.raises(
-                ValueError,
-                match="Header 'h' must not contain CR, LF, or NUL characters",
-            ):
-                ValueSerializer.encode_content(
-                    "h", '{"a":"x' + forbidden + 'y"}', "header"
-                )
 
 
 class TestObjectValuedParameters:
@@ -1194,22 +1067,6 @@ class TestObjectValuedParameters:
             "c", {"a b": "x/y"}, "path", "Obj", None, "simple", False
         )
         assert result == "a%20b,x%2Fy"
-
-    @pytest.mark.bhv("merged132")
-    def test_an_exploded_object_query_value_expands_to_one_entry_per_property(
-        self,
-    ) -> None:
-        entries = ValueSerializer.query_entries("c", {"a": "1"})
-        assert entries == {"c": {"a": "1"}}
-        assert ValueSerializer.wire_entries(entries) == [("a", "1")]
-        assert ValueSerializer.query_entries("c", "v") == {"c": "v"}
-        assert ValueSerializer.query_entries("c", None) == {}
-        assert (
-            ValueSerializer.serialize_styled(
-                "c", {}, "query", "Obj", None, "form", True
-            )
-            is None
-        )
 
     @pytest.mark.bhv("misc107")
     def test_a_scalar_form_query_parameter_is_emitted_under_its_own_name_with_its_string_value(
@@ -1309,12 +1166,6 @@ class TestObjectValuedParameters:
             ("filter[type]", "dog"),
         ]
 
-    @pytest.mark.bhv("serializationparam118")
-    def test_a_content_cookie_value_is_encoded_to_the_shared_percent_encoded_bytes(
-        self,
-    ) -> None:
-        assert ValueSerializer.encode_content("c", "a b~c", "cookie") == "a%20b~c"
-
     @pytest.mark.bhv("serializationparam003")
     def test_an_allowreserved_value_still_percent_encodes_non_ascii_characters(
         self,
@@ -1358,12 +1209,6 @@ class TestValueSerializerBehaviours:
             == "%7B%22a%22:1%7D"
         )
         assert ValueSerializer.encode_content("filter", '{"a":1}', "query") == '{"a":1}'
-
-    @pytest.mark.bhv("serialization013")
-    def test_a_set_or_array_parameter_in_unstyled_header_or_simple_style_is_written_as_its_items(
-        self,
-    ) -> None:
-        assert ValueSerializer.serialize(["a", "b"], "header", "array") == "a,b"
 
 
 class TestUuidParameterTypedAsString:

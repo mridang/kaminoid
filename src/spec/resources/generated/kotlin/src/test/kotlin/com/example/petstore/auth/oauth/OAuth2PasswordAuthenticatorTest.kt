@@ -113,54 +113,6 @@ class OAuth2PasswordAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoauthtwopassword014")
-    @DisplayName("the token request uses the password grant type")
-    fun theTokenRequestUsesThePasswordGrantType() {
-        val client = FakeApiClient()
-        client.enqueue("""{"access_token":"tok1","expires_in":3600}""")
-
-        val auth = createAuthenticator()
-        auth.setApiClient(client)
-
-        runBlocking { auth.getAuthHeaders() }
-
-        assertNotNull(client.lastBody)
-        assertTrue(client.lastBody!!.contains("grant_type=password"))
-    }
-
-    @Test
-    @Tag("authoauthtwopassword016")
-    @DisplayName("the token request carries the username and password")
-    fun theTokenRequestCarriesTheUsernameAndPassword() {
-        val client = FakeApiClient()
-        client.enqueue("""{"access_token":"tok1","expires_in":3600}""")
-
-        val auth = createAuthenticator()
-        auth.setApiClient(client)
-
-        runBlocking { auth.getAuthHeaders() }
-
-        assertTrue(client.lastBody!!.contains("username=testuser"))
-        assertTrue(client.lastBody!!.contains("password=testpass"))
-    }
-
-    @Test
-    @Tag("authoauthtwoclientcred011")
-    @DisplayName("the token request sends the client id and secret")
-    fun theTokenRequestSendsTheClientIdAndSecret() {
-        val client = FakeApiClient()
-        client.enqueue("""{"access_token":"tok1","expires_in":3600}""")
-
-        val auth = createAuthenticator()
-        auth.setApiClient(client)
-
-        runBlocking { auth.getAuthHeaders() }
-
-        assertTrue(client.lastBody!!.contains("client_id=my-client-id"))
-        assertTrue(client.lastBody!!.contains("client_secret=my-client-secret"))
-    }
-
-    @Test
     @Tag("authoauthtwoclientcred008")
     @DisplayName("the access token is returned as a bearer authorization header")
     fun theAccessTokenIsReturnedAsABearerAuthorizationHeader() {

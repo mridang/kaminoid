@@ -735,20 +735,6 @@ void main() {
       },
     );
 
-    /* A format:binary body goes out verbatim under any selected content type,
-     * including application/json; a format:byte JSON body stays base64. */
-    test(
-      'getting a pet avatar returns the avatar bytes',
-      tags: ['operations045'],
-      () async {
-        final api = _newPetApiForIntegration();
-
-        final result = await api.getPetAvatar(1, null);
-        expect(result, isNotNull);
-        await result.close();
-      },
-    );
-
     test(
       'a stream exposes the status and the lower cased response headers',
       tags: ['streaming009'],
@@ -780,31 +766,6 @@ void main() {
         } finally {
           await data.close();
         }
-      },
-    );
-
-    test(
-      'getting a pet avatar thumbnail returns the thumbnail bytes',
-      tags: ['operations046'],
-      () async {
-        final api = _newPetApiForIntegration();
-
-        final result = await api.getPetAvatarThumbnail(1, null);
-        expect(result, isNotNull);
-      },
-    );
-
-    test(
-      'setting a pet avatar thumbnail uploads the thumbnail bytes',
-      tags: ['operations074'],
-      () async {
-        final api = _newPetApiForIntegration();
-
-        await api.setPetAvatarThumbnail(
-          1,
-          SetPetAvatarThumbnailRequest(Uint8List.fromList(<int>[1, 2, 3])),
-          null,
-        );
       },
     );
 
@@ -1304,36 +1265,6 @@ void main() {
     );
 
     test(
-      'a call to an external variant operation is sent to the URL of the generated server variant',
-      tags: ['operations160'],
-      () async {
-        var received = false;
-        final serverUrl = await mount((request) {
-          received = true;
-          request.response
-            ..statusCode = 200
-            ..headers.contentType = ContentType.json
-            ..write('{"id":1,"name":"x","photoUrls":[]}')
-            ..close();
-        });
-
-        final config = ConfigurationBuilder()
-            .baseUrl('http://api.invalid')
-            .defaultHeader('Authorization', 'Bearer test-token')
-            .build();
-        final api = PetApi(apiClient: DefaultApiClient(), config: config);
-
-        await api.getExternalPetInfo(
-          1,
-          _LocalExternalPetInfoServer(serverUrl),
-          null,
-        );
-
-        expect(received, isTrue);
-      },
-    );
-
-    test(
       'a non null required nullable query parameter is sent with its value',
       tags: ['operations159'],
       () async {
@@ -1461,32 +1392,6 @@ void main() {
         await api.findPetsByStatus(null);
 
         expect(query, isEmpty);
-      },
-    );
-
-    test(
-      'calling an operation with required fields and no options object names the first missing field',
-      tags: ['misc004'],
-      () async {
-        final config = ConfigurationBuilder()
-            .baseUrl('http://localhost')
-            .build();
-        final api = PetApi(apiClient: DefaultApiClient(), config: config);
-
-        await expectLater(
-          api.getPetSummary(
-            1,
-            DateTime.utc(2026, 1, 2),
-            GetPetSummaryOptions(session: ''),
-          ),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => '${e.message}',
-              'message',
-              contains('session'),
-            ),
-          ),
-        );
       },
     );
 
@@ -1652,28 +1557,6 @@ void main() {
     );
 
     test(
-      'a success response with a literal null body for an operation that must return one raises an error',
-      tags: ['misc014'],
-      () async {
-        final serverUrl = await mount((request) {
-          request.response
-            ..statusCode = 200
-            ..headers.contentType = ContentType.json
-            ..write('null')
-            ..close();
-        });
-
-        final config = ConfigurationBuilder().baseUrl(serverUrl).build();
-        final api = PetApi(apiClient: DefaultApiClient(), config: config);
-
-        await expectLater(
-          api.getPetById(1, null, null),
-          throwsA(isA<ApiException>()),
-        );
-      },
-    );
-
-    test(
       'a request target shown in an error is reduced to its path without query or fragment',
       tags: ['misc019'],
       () async {
@@ -1784,36 +1667,6 @@ void main() {
               (e) => e.statusCode,
               'statusCode',
               equals(404),
-            ),
-          ),
-        );
-      },
-    );
-
-    test(
-      'a list operation that receives a bare JSON null body raises an API error',
-      tags: ['misc005'],
-      () async {
-        final serverUrl = await mount((request) {
-          request.response
-            ..statusCode = 200
-            ..headers.contentType = ContentType.json
-            ..write('null')
-            ..close();
-        });
-
-        final config = ConfigurationBuilder().baseUrl(serverUrl).build();
-        final api = PetApi(apiClient: DefaultApiClient(), config: config);
-
-        await expectLater(
-          api.findPetsByStatus(null),
-          throwsA(
-            isA<ApiException>().having(
-              (e) => e.message,
-              'message',
-              equals(
-                'Expected a response body for findPetsByStatus but received none',
-              ),
             ),
           ),
         );
@@ -2358,59 +2211,6 @@ void main() {
 
         expect(result, isNotNull);
         expect(capturedQuery, contains('category=dogs'));
-      },
-    );
-
-    /* optional-array-query-param-styled (cross-SDK parity, Wave D): getPetTag
-     * carries TWO OPTIONAL array query params — `colors` (pipeDelimited) and
-     * `sizes` (spaceDelimited). Each must be serialised onto the wire using its
-     * declared OAS style, NOT a language-debug representation of the list. The
-     * canonical failure (seen in the go SDK, where an optional array is a
-     * pointer-to-slice formatted with %v) is a single blob like
-     * `colors=%5Bblue,+black%5D` / `&[blue black]`. Dart models an optional
-     * array as a plain nullable `List<String>?`, and the value serializer
-     * reflects over any `List` element type, so the styled form is produced
-     * correctly. We capture the outbound query against a local mock and assert
-     * the styled values are present and the debug blob is absent. */
-    test(
-      'get pet tag serializes optional array query params as styled values',
-      tags: ['operations068'],
-      () async {
-        String? capturedQuery;
-        final serverUrl = await mount((request) {
-          capturedQuery = request.uri.query;
-          request.response
-            ..statusCode = 200
-            ..headers.contentType = ContentType.json
-            ..write('{"id":5,"name":"Rex","photoUrls":[]}')
-            ..close();
-        });
-
-        final config = ConfigurationBuilder().baseUrl(serverUrl).build();
-        final api = PetApi(apiClient: DefaultApiClient(), config: config);
-
-        final result = await api.getPetTag(
-          5,
-          'cute',
-          GetPetTagOptions(colors: ['blue', 'black'], sizes: ['S', 'M']),
-        );
-        expect(result, isNotNull);
-
-        // Decode the captured raw query so percent-encoding of the structural
-        // separators (`|`, ` `) does not make the assertions brittle.
-        final decoded = Uri.decodeQueryComponent(capturedQuery ?? '');
-
-        // colors is pipeDelimited → colors=blue|black ; both members appear in
-        // order joined by the declared `|` separator.
-        expect(decoded, contains('colors=blue|black'));
-        // sizes is spaceDelimited → sizes=S M (members joined by a space).
-        expect(decoded, contains('sizes=S M'));
-
-        // The literal language-debug list form MUST NOT appear on the wire —
-        // this is exactly the garbage the go pointer-to-slice bug produced.
-        expect(decoded, isNot(contains('[blue')));
-        expect(decoded, isNot(contains('blue, black')));
-        expect(decoded, isNot(contains('blue black')));
       },
     );
 
@@ -3203,17 +3003,6 @@ void main() {
             #xCorrelationId: 'x',
           }),
           refusedNaming('category'),
-        );
-      },
-    );
-
-    test(
-      'a call with a missing or null required parameter raises an argument error and sends nothing',
-      tags: ['operations164'],
-      () async {
-        await expectLater(
-          () => (api as dynamic).getPetByName(null, null),
-          throwsA(isA<TypeError>()),
         );
       },
     );

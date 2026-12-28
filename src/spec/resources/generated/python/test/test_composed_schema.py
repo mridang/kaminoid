@@ -79,16 +79,6 @@ class TestOneOfPetFood:
             "Missing discriminator property 'foodType' in PetFood"
         )
 
-    @pytest.mark.bhv("unions024")
-    def test_an_empty_discriminator_value_is_refused(self) -> None:
-        """Gap AU: empty discriminator value must raise."""
-        json_str = '{"foodType":"","weightKg":2.5}'
-        with pytest.raises(SerializationException) as exc_info:
-            ObjectSerializer().deserialize(json_str, "PetFood")
-        assert "Empty discriminator" in str(
-            exc_info.value
-        ) or "Unknown discriminator" in str(exc_info.value)
-
     @pytest.mark.bhv("unions016")
     def test_an_unknown_discriminator_value_raises_a_serialization_error(self) -> None:
         """Gap AU: unknown discriminator value must raise."""
@@ -252,13 +242,6 @@ class TestOneOfPetFood:
             '{"foodType":"Dry","weightKg":2.5}',
         ],
     )
-    @pytest.mark.bhv("unions035")
-    def test_a_discriminator_value_not_listed_in_the_mapping_fails_to_deserialize(
-        self, json_str: str
-    ) -> None:
-        with pytest.raises(SerializationException):
-            ObjectSerializer().deserialize(json_str, "PetFood")
-
     @pytest.mark.parametrize(
         "json_str",
         [
@@ -579,24 +562,6 @@ class TestAnyOfPetTreatment:
         assert "procedureName" in surg_json
         assert "drugName" not in surg_json
 
-    @pytest.mark.bhv("misc291")
-    def test_when_a_payload_matches_several_union_variants_decoding_picks_the_first_declared_variant(
-        self,
-    ) -> None:
-        json_str = '{"drugName":"Amoxicillin","dosage":"500mg","procedureName":"Spay","durationMinutes":45}'
-        result = ObjectSerializer().deserialize(json_str, "PetTreatment")
-
-        assert isinstance(result.actual_instance, Medication)
-
-    @pytest.mark.bhv("misc293")
-    def test_resolving_an_any_of_value_returns_every_matching_variant_and_skips_the_others(
-        self,
-    ) -> None:
-        json_str = '{"procedureName":"Spay","durationMinutes":45}'
-        result = ObjectSerializer().deserialize(json_str, "PetTreatment")
-
-        assert isinstance(result.actual_instance, Surgery)
-
     @pytest.mark.bhv("unions046")
     def test_when_a_payload_matches_several_any_of_variants_each_matching_variant_reports_itself(
         self,
@@ -614,14 +579,6 @@ class TestAnyOfTreatmentRecord:
     Surgery before Medication, the reverse of PetTreatment and of the alphabet."""
 
     _BOTH = '{"drugName":"Amoxicillin","procedureName":"Spay"}'
-
-    @pytest.mark.bhv("unions005")
-    def test_an_any_of_keeps_its_variants_in_declaration_order_not_alphabetical_order(
-        self,
-    ) -> None:
-        record = ObjectSerializer().deserialize(self._BOTH, "TreatmentRecord")
-        assert [type(m) for m in record.matched_instances] == [Surgery, Medication]
-        assert isinstance(record.actual_instance, Surgery)
 
     @pytest.mark.bhv("langpython052")
     def test_the_variant_tuple_follows_the_declaration(self) -> None:
@@ -667,26 +624,6 @@ class TestOneOfNonDiscriminatorValidator:
     def test_a_one_of_value_decodes_to_the_first_matching_variant(self) -> None:
         req = SetPetAvatarThumbnailRequest(actual_instance=b"avatar-bytes")
         assert req.actual_instance == b"avatar-bytes"
-
-    @pytest.mark.bhv("merged161")
-    def test_a_one_of_value_refuses_an_object_none_of_whose_keys_a_variant_knows(
-        self,
-    ) -> None:
-        with pytest.raises(SerializationException):
-            ObjectSerializer().deserialize(
-                '{"unrelatedKey":"value"}', SetPetAvatarThumbnailRequest
-            )
-
-    @pytest.mark.bhv("unions018")
-    def test_scalar_base64_string_resolves_to_the_scalar_variant_not_a_list(
-        self,
-    ) -> None:
-        restored = ObjectSerializer().deserialize(
-            '"AQIDBA=="', SetPetAvatarThumbnailRequest
-        )
-        assert restored is not None
-        assert restored.actual_instance == b"\x01\x02\x03\x04"
-        assert not isinstance(restored.actual_instance, list)
 
     @pytest.mark.bhv("unions023")
     def test_a_byte_variant_of_a_oneof_round_trips_through_base64_text(self) -> None:

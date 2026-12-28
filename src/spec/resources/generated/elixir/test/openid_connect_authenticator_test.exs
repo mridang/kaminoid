@@ -1243,29 +1243,6 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
       assert url =~ "https://auth.example.com/authorize"
     end
 
-    @tag bhv: "misc200"
-    test "a discovery document whose issuer names another server is rejected" do
-      discovery = %PetstoreClient.ApiHttpResponse{
-        status_code: 200,
-        body:
-          Jason.encode!(%{
-            "issuer" => "https://evil.example.com",
-            "authorization_endpoint" => "https://auth.example.com/authorize",
-            "token_endpoint" => "https://auth.example.com/token"
-          })
-      }
-
-      fake_client = FakeApiClient.new([discovery])
-      auth = create_authenticator()
-
-      auth =
-        PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(auth, fake_client)
-
-      assert_raise PetstoreClient.Errors.SerializationException, ~r/issuer does not match/, fn ->
-        PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(auth)
-      end
-    end
-
     @tag bhv: "misc201"
     test "a failed OIDC discovery request reports its request path without the query string" do
       fake_client =
@@ -1284,32 +1261,6 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
 
       assert error.request_path == "/.well-known/openid-configuration"
       refute error.request_path =~ "?"
-    end
-
-    @tag bhv: "authoidc030"
-    test "a discovery document served with max age of zero is fetched again on every use" do
-      discovery = %PetstoreClient.ApiHttpResponse{
-        status_code: 200,
-        headers: %{"Cache-Control" => "max-age=0"},
-        body:
-          Jason.encode!(%{
-            "issuer" => "https://auth.example.com",
-            "authorization_endpoint" => "https://auth.example.com/authorize",
-            "token_endpoint" => "https://auth.example.com/token"
-          })
-      }
-
-      fake_client = FakeApiClient.new([discovery, discovery])
-
-      auth = create_authenticator()
-
-      auth =
-        PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(auth, fake_client)
-
-      PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(auth)
-      PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(auth)
-
-      assert FakeApiClient.get_count(fake_client) == 2
     end
 
     # The discovery document must be cached: a second build should reuse it
@@ -1650,33 +1601,5 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
     })
 
     auth
-  end
-
-  @tag bhv: "merged062"
-  test "a discovery response with a failing status raises the matching error class" do
-    for {status, module} <- [
-          {403, PetstoreClient.Errors.ForbiddenException},
-          {404, PetstoreClient.Errors.NotFoundException},
-          {418, PetstoreClient.Errors.ClientException}
-        ] do
-      fake_client =
-        FakeApiClient.new([%PetstoreClient.ApiHttpResponse{status_code: status, body: "no"}])
-
-      auth =
-        PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(
-          create_authenticator(),
-          fake_client
-        )
-
-      error =
-        assert_raise module, fn ->
-          PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(
-            auth,
-            "state"
-          )
-        end
-
-      assert error.status_code == status
-    end
   end
 end

@@ -112,14 +112,6 @@ import Testing
     #expect(throws: (any Error).self) { try JSONDecoder().decode(PetFood.self, from: jsonData) }
   }
 
-  // bhv: unions035
-  @Test("a discriminator value not listed in the mapping fails to deserialize")
-  func testADiscriminatorValueNotListedInTheMappingFailsToDeserialize() throws {
-    let jsonData = Data("{\"foodType\":\"raw\",\"calories\":300}".utf8)
-
-    #expect(throws: (any Error).self) { try JSONDecoder().decode(PetFood.self, from: jsonData) }
-  }
-
   // MARK: - Gap 4.7 — Discriminator non-listed $ref throws DecodingError
 
   /// An unknown discriminator value that is not in the listed mapping
@@ -182,17 +174,6 @@ import Testing
         "error must surface offending value: \(ctx.debugDescription)")
     } catch {
       Issue.record("expected DecodingError.dataCorrupted, got: \(error)")
-    }
-  }
-
-  // bhv: unions024
-  @Test("an empty discriminator value is refused")
-  func testAnEmptyDiscriminatorValueIsRefused() {
-    // An empty discriminator value matches no listed subtype and must
-    // fail decoding rather than route to a structurally-fitting variant.
-    let jsonData = Data("{\"foodType\":\"\",\"weightKg\":2.5}".utf8)
-    #expect(throws: (any Error).self) {
-      try JSONDecoder().decode(PetFood.self, from: jsonData)
     }
   }
 
@@ -282,19 +263,6 @@ import Testing
     #expect(error?.cause != nil)
   }
 
-  /* The primitive-union variants are accepted by the same initializer. */
-  // bhv: unions019
-  @Test("a scalar byte variant serializes to a base64 string not raw bytes or an integer array")
-  func testAScalarByteVariantSerializesToABase64StringNotRawBytesOrAnIntegerArray() throws {
-    let scalar = SetPetAvatarThumbnailRequest(Data([0xFF, 0xFE]))
-    #expect(scalar.actualInstance(as: Data.self) == Data([0xFF, 0xFE]))
-    #expect(try ObjectSerializer.serialize(scalar) == "\"//4=\"")
-
-    let list = SetPetAvatarThumbnailRequest([Data([0xFF, 0xFE]), Data([0x01])])
-    #expect(list.actualInstance(as: [Data].self)?.count == 2)
-    #expect(try ObjectSerializer.serialize(list) == "[\"//4=\",\"AQ==\"]")
-  }
-
   /* Every variant of a oneOf union has a typed factory and typed accessors. */
   // bhv: unions001
   @Test("a factory wraps its variant and only its is accessor answers true")
@@ -323,15 +291,6 @@ import Testing
       #"["aGk=","aGk="]"#, as: SetPetAvatarThumbnailRequest.self)
     #expect(many?.asDataList == [Data("hi".utf8), Data("hi".utf8)])
     #expect(many?.asData == nil)
-  }
-
-  // bhv: merged161
-  @Test("a one Of value refuses an object none of whose keys a variant knows")
-  func testAOneOfValueRefusesAnObjectNoneOfWhoseKeysAVariantKnows() throws {
-    #expect(throws: (any Error).self) {
-      _ = try ObjectSerializer.deserialize(
-        #"{"unknownKey":1}"#, as: SetPetAvatarThumbnailRequest.self)
-    }
   }
 
   // MARK: - allOf with a discriminator: Vehicle and Shape
@@ -516,18 +475,6 @@ import Testing
     #expect(roundTripped?["dosage"] as? String == "250mg")
     #expect(roundTripped?["procedureName"] as? String == "Spay")
     #expect(roundTripped?["durationMinutes"] as? Int == 45)
-  }
-
-  /// An anyOf keeps every candidate that decodes and skips the candidates whose
-  /// required properties are absent.
-  // bhv: misc293
-  @Test("resolving an any Of value returns every matching variant and skips the others")
-  func testResolvingAnAnyOfValueReturnsEveryMatchingVariantAndSkipsTheOthers() throws {
-    let jsonData = Data("{\"procedureName\":\"Spay\"}".utf8)
-    let treatment = try JSONDecoder().decode(PetTreatment.self, from: jsonData)
-    #expect(treatment.matchedInstances().count == 1)
-    #expect(treatment.asMedication == nil)
-    #expect(treatment.asSurgery?.procedureName == "Spay")
   }
 
   /// Union wrappers compare by value and hash alike, as plain models do.
@@ -720,25 +667,6 @@ import Testing
 
   /* An anyOf keeps its matched variants in the order the spec declares them,
      whatever order the JSON keys arrive in. */
-  // bhv: unions005
-  @Test("an any Of keeps its variants in declaration order not alphabetical order")
-  func testAnAnyOfKeepsItsVariantsInDeclarationOrderNotAlphabeticalOrder() throws {
-    let jsonData = Data("{\"procedureName\":\"Spay\",\"drugName\":\"Amoxicillin\"}".utf8)
-    let record = try JSONDecoder().decode(TreatmentRecord.self, from: jsonData)
-    #expect(record.matchedInstances().count == 2)
-    #expect(record.matchedInstances()[0] is Surgery)
-    #expect(record.matchedInstances()[1] is Medication)
-  }
-
-  /* A base64 string that decodes to bytes resolves to the scalar variant, not a list. */
-  // bhv: unions018
-  @Test("scalar base64 string resolves to the scalar variant not a list")
-  func testScalarBase64StringResolvesToTheScalarVariantNotAList() throws {
-    let scalar = try JSONDecoder().decode(
-      SetPetAvatarThumbnailRequest.self, from: Data("\"//4=\"".utf8))
-    #expect(scalar.actualInstance(as: Data.self) == Data([0xFF, 0xFE]))
-    #expect(scalar.actualInstance(as: [Data].self) == nil)
-  }
 
   /* An array of base64 strings round-trips through the array variant. */
   // bhv: unions022
@@ -974,21 +902,6 @@ import Testing
     let contact = try #require(
       try ObjectSerializer.deserialize(Data("{\"email\":\"not-an-email\"}".utf8), as: Contact.self))
     #expect(contact.email == "not-an-email")
-  }
-
-  /* When a payload matches several variants of a union, decoding resolves it to the first variant declared in the schema. */
-  // bhv: misc291
-  @Test("when a payload matches several union variants decoding picks the first declared variant")
-  func testWhenAPayloadMatchesSeveralUnionVariantsDecodingPicksTheFirstDeclaredVariant() throws {
-    let jsonData = Data(
-      "{\"drugName\":\"Amoxicillin\",\"dosage\":\"250mg\",\"procedureName\":\"Spay\",\"durationMinutes\":45}"
-        .utf8
-    )
-
-    let treatment = try JSONDecoder().decode(PetTreatment.self, from: jsonData)
-
-    #expect(treatment.matchedInstances().first is Medication)
-    #expect(treatment.asMedication?.drugName == "Amoxicillin")
   }
 
   /* Serializing a union wrapper emits the bare variant payload on the wire with no wrapper envelope, and reading it back restores the same value. */

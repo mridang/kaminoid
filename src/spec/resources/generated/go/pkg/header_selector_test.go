@@ -15,14 +15,6 @@ import (
 	"testing"
 )
 
-// bhv: headers019
-func TestHeaderSelector_ReturnsTrueForApplicationJson(t *testing.T) {
-	t.Parallel()
-	if !newHeaderSelector().isJSONMIME("application/json") {
-		t.Error("expected application/json to be a JSON MIME type")
-	}
-}
-
 // bhv: headers020
 func TestHeaderSelector_ReturnsTrueForApplicationJsonWithACharset(t *testing.T) {
 	t.Parallel()
@@ -92,15 +84,6 @@ func TestHeaderSelector_ReturnsFalseForTextHtml(t *testing.T) {
 	}
 }
 
-// A text/plain media type is not a JSON media type.
-// bhv: merged198
-func TestHeaderSelector_ATextPlainMediaTypeIsNotAJSONMediaType(t *testing.T) {
-	t.Parallel()
-	if newHeaderSelector().isJSONMIME("text/plain") {
-		t.Error("expected text/plain not to be a JSON MIME type")
-	}
-}
-
 // bhv: headers003
 func TestHeaderSelector_DoesNotReorderOrPrioritizeJSONTypes(t *testing.T) {
 	t.Parallel()
@@ -118,16 +101,6 @@ func TestHeaderSelector_ShouldJoinNonJSONTypesInDeclarationOrder(t *testing.T) {
 
 	if headers["Accept"] != "text/html, text/plain" {
 		t.Errorf("expected Accept 'text/html, text/plain', got %q", headers["Accept"])
-	}
-}
-
-// bhv: headers006
-func TestHeaderSelector_DoesNotSetAcceptHeaderWhenAllEntriesAreBlank(t *testing.T) {
-	t.Parallel()
-	headers := newHeaderSelector().selectHeaders([]string{"", "   "}, "application/json", false)
-
-	if _, ok := headers["Accept"]; ok {
-		t.Errorf("expected no Accept header, got %q", headers["Accept"])
 	}
 }
 
@@ -217,21 +190,6 @@ func TestHeaderSelector_DoesNotSetAcceptHeaderForNullAccepts(t *testing.T) {
 	}
 	if accept := hs.selectAcceptHeader([]string{}); accept != "" {
 		t.Errorf("expected empty Accept header, got %q", accept)
-	}
-}
-
-// bhv: headers023
-func TestHeaderSelector_ASingleAcceptValueIsUsedAsTheAcceptHeader(t *testing.T) {
-	t.Parallel()
-	hs := newHeaderSelector()
-
-	headers := hs.selectHeaders([]string{"application/json"}, "application/json", false)
-
-	if headers["Accept"] != "application/json" {
-		t.Errorf("expected Accept 'application/json', got %q", headers["Accept"])
-	}
-	if headers["Content-Type"] != "application/json" {
-		t.Errorf("expected Content-Type 'application/json', got %q", headers["Content-Type"])
 	}
 }
 

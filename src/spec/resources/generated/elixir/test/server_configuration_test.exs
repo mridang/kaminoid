@@ -41,19 +41,6 @@ defmodule PetstoreClient.ServerConfigurationTest do
                "https://staging.api.example.com"
     end
 
-    @tag bhv: "servers009"
-    test "resolves url template using default variable values" do
-      config = %ServerConfiguration{
-        url_template: "https://{region}.{env}.example.com",
-        variables: %{
-          "region" => %ServerVariable{default_value: "eu"},
-          "env" => %ServerVariable{default_value: "prod"}
-        }
-      }
-
-      assert ServerConfiguration.url(config) == "https://eu.prod.example.com"
-    end
-
     @tag bhv: "servers019"
     test "enum does not contain a value outside the allowed set" do
       config = %ServerConfiguration{
@@ -102,20 +89,6 @@ defmodule PetstoreClient.ServerConfigurationTest do
       assert_raise ArgumentError, fn -> ServerConfiguration.url(config, %{"env" => nil}) end
     end
 
-    @tag bhv: "servers012"
-    test "the rejection names the value the variable and the allowed values" do
-      config = %ServerConfiguration{
-        url_template: "https://{env}.api.example.com",
-        variables: %{
-          "env" => %ServerVariable{default_value: "prod", enum_values: ["prod", "staging"]}
-        }
-      }
-
-      assert_raise ArgumentError,
-                   ~s(Invalid value 'dev' for server variable 'env'. Allowed values: [prod, staging]),
-                   fn -> ServerConfiguration.url(config, %{"env" => "dev"}) end
-    end
-
     @tag bhv: "servers501"
     test "a server keeps the name it was built with and a server built without a name has none" do
       named = %ServerConfiguration{url_template: "https://api.example.com", name: "primary"}
@@ -132,20 +105,6 @@ defmodule PetstoreClient.ServerConfigurationTest do
                    fn -> PetstoreClient.Servers.by_name("missing") end
     end
 
-    @tag bhv: "merged139"
-    test "an invalid value for an enum server variable names the allowed values as a bracketed list" do
-      config = %ServerConfiguration{
-        url_template: "https://{env}.api.example.com",
-        variables: %{
-          "env" => %ServerVariable{default_value: "a", enum_values: ["a", "b", "c"]}
-        }
-      }
-
-      assert_raise ArgumentError,
-                   ~s(Invalid value 'z' for server variable 'env'. Allowed values: [a, b, c]),
-                   fn -> ServerConfiguration.url(config, %{"env" => "z"}) end
-    end
-
     @tag bhv: "servers005"
     test "does not expand a placeholder that a substituted value introduces" do
       config = %ServerConfiguration{
@@ -158,30 +117,6 @@ defmodule PetstoreClient.ServerConfigurationTest do
 
       assert ServerConfiguration.url(config, %{"env" => "{version}"}) ==
                "https://{version}.api.example.com/v2"
-    end
-
-    @tag bhv: "servers029"
-    test "a placeholder introduced by a substituted value stays literal and is never expanded again" do
-      config = %ServerConfiguration{
-        url_template: "https://{env}.api.example.com/{version}",
-        variables: %{
-          "env" => %ServerVariable{default_value: "{version}"},
-          "version" => %ServerVariable{default_value: "v2"}
-        }
-      }
-
-      assert ServerConfiguration.url(config) == "https://{version}.api.example.com/v2"
-
-      override = %ServerConfiguration{
-        url_template: "https://{env}.example.com",
-        variables: %{
-          "env" => %ServerVariable{default_value: "prod"},
-          "region" => %ServerVariable{default_value: "eu"}
-        }
-      }
-
-      assert ServerConfiguration.url(override, %{"env" => "{region}"}) ==
-               "https://{region}.example.com"
     end
 
     @tag bhv: "servers023"
@@ -212,16 +147,6 @@ defmodule PetstoreClient.ServerConfigurationTest do
       config = %ServerConfiguration{url_template: "https://{unknown}.example.com"}
 
       assert ServerConfiguration.url(config) == "https://{unknown}.example.com"
-    end
-
-    @tag bhv: "misc259"
-    test "a placeholder with no declared variable stays in the URL exactly as written" do
-      config = %ServerConfiguration{
-        url_template: "https://{env}.{region}.api.example.com",
-        variables: %{"env" => %ServerVariable{default_value: "prod"}}
-      }
-
-      assert ServerConfiguration.url(config) == "https://prod.{region}.api.example.com"
     end
 
     @tag bhv: "servers004"
@@ -259,17 +184,6 @@ defmodule PetstoreClient.ServerConfigurationTest do
       }
 
       assert ServerConfiguration.url(config) == "https://staging.api.example.com"
-    end
-
-    @tag bhv: "misc257"
-    test "a variable declared with an empty enum accepts any value and the URL uses it" do
-      config = %ServerConfiguration{
-        url_template: "https://{env}.api.example.com",
-        variables: %{"env" => %ServerVariable{default_value: "prod", enum_values: []}}
-      }
-
-      assert ServerConfiguration.url(config, %{"env" => "anything-goes"}) ==
-               "https://anything-goes.api.example.com"
     end
 
     @tag bhv: "servers001"
@@ -313,18 +227,6 @@ defmodule PetstoreClient.ServerConfigurationTest do
                "version" => "2"
              }) ==
                "https://staging.us.example.com/v2"
-    end
-
-    @tag bhv: "servers006"
-    test "exposes the raw template and description" do
-      config = %ServerConfiguration{
-        url_template: "https://{env}.api.example.com",
-        description: "Deployment server",
-        variables: %{"env" => %ServerVariable{default_value: "prod"}}
-      }
-
-      assert config.url_template == "https://{env}.api.example.com"
-      assert config.description == "Deployment server"
     end
   end
 

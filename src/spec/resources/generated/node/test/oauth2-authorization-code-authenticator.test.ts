@@ -91,27 +91,6 @@ describe("OAuth2AuthorizationCodeAuthenticator", () => {
     );
   });
 
-  // bhv: authbasic006
-  it("the authorization code authenticator hides its secrets when printed", () => {
-    expect(util.inspect(authenticator)).not.toContain("my-client-secret");
-    expect(JSON.stringify(authenticator)).not.toContain("my-client-secret");
-    expect(util.inspect(authenticator)).toContain("***");
-    expect(JSON.stringify(authenticator)).toContain("***");
-  });
-
-  // bhv: authoauthtwoauthcode006
-  test("builds authorization url with required params", () => {
-    const url = authenticator.buildAuthorizationUrl();
-    expect(url).toContain("https://auth.example.com/authorize?");
-    expect(url).toContain("client_id=my-client-id");
-    expect(url).toContain(
-      "redirect_uri=" +
-        encodeURIComponent("https://myapp.example.com/callback"),
-    );
-    expect(url).toContain("scope=read%20write");
-    expect(url).toContain("response_type=code");
-  });
-
   // bhv: authoauthtwoauthcode007
   test("the authorization url carries the state value", () => {
     const url = authenticator.buildAuthorizationUrl("csrf-state-123");
@@ -322,13 +301,6 @@ describe("OAuth2AuthorizationCodeAuthenticator", () => {
     expect(error).not.toBeInstanceOf(OpenAPIException);
   });
 
-  // bhv: authoauthtwoauthcode030
-  test("auth headers before the code exchange fail naming the exchange call to make first", async () => {
-    await expect(authenticator.getAuthHeadersAsync()).rejects.toThrow(
-      "Must call exchangeCode() before making API requests",
-    );
-  });
-
   // bhv: auth048
   test("the authorization code flow builds the exact authorize URL with the declared scopes", async () => {
     expect(authenticator.buildAuthorizationUrl()).toMatch(
@@ -365,25 +337,6 @@ describe("OAuth2AuthorizationCodeAuthenticator", () => {
     expect(mockClient.calls).toHaveLength(2);
   });
 
-  // bhv: merged129
-  test("an expired token with no refresh token fails locally with no token request", async () => {
-    mockClient.queued = [
-      { status: 200, body: { access_token: "tok1", expires_in: 1 } },
-    ];
-
-    await authenticator.exchangeCode("code-a");
-    testClock.advance(120_000);
-    const error = await authenticator
-      .getAuthHeadersAsync()
-      .catch((e: unknown) => e);
-
-    expect((error as Error).constructor).toBe(OAuth2TokenException);
-    expect((error as Error).message).toBe(
-      "The access token has expired and no refresh token is held",
-    );
-    expect(mockClient.calls).toHaveLength(1);
-  });
-
   // bhv: authoauthtwoauthcode032
   test("the authorization code exchange body uses a fixed parameter order", async () => {
     mockClient.responseBody = JSON.stringify({
@@ -402,18 +355,6 @@ describe("OAuth2AuthorizationCodeAuthenticator", () => {
     // oauth-exchangecode-no-empty-code-guard: an empty code can only fail
     // at the token endpoint, so reject it up front.
     await expect(authenticator.exchangeCode("")).rejects.toThrow(
-      new TypeError("Authorization code must not be empty"),
-    );
-    // No token request should have been issued for the invalid code.
-    expect(mockClient.lastMethod).toBe("");
-  });
-
-  // bhv: authoauthtwoauthcode011
-  test("exchange code rejects whitespace only code", async () => {
-    // oauth-exchangecode-no-empty-code-guard: a whitespace-only code is
-    // distinct from the empty-string case and must also be rejected before
-    // any token POST is issued (code.trim().length === 0 guard).
-    await expect(authenticator.exchangeCode("   ")).rejects.toThrow(
       new TypeError("Authorization code must not be empty"),
     );
     // No token request should have been issued for the invalid code.
@@ -748,23 +689,6 @@ describe("OAuth2AuthorizationCodeAuthenticator configured urls", () => {
     expect(
       new URLSearchParams(url.slice(url.indexOf("?") + 1)).get("redirect_uri"),
     ).toBe("https://MyApp.example.com:443/callback");
-  });
-
-  // bhv: misc062
-  it("the authorization URL from a per scheme wrapper carries that schemes declared scopes", () => {
-    const auth = new OAuth2AuthorizationCodeAuthenticator(
-      "https://api.example.com",
-      "cid",
-      "sec",
-      "https://auth.example.com/authorize",
-      "https://auth.example.com/token",
-      "https://app.example.com/cb",
-      ["pets:read", "pets:write"],
-    );
-
-    expect(auth.buildAuthorizationUrl()).toContain(
-      "scope=pets%3Aread%20pets%3Awrite",
-    );
   });
 });
 

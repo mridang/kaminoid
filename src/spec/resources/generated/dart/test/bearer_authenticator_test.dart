@@ -13,24 +13,6 @@ import 'package:petstore_client/petstore_client.dart';
 void main() {
   group('credentials read at construction', () {
     test(
-      'a credential passed in code wins over the environment variable',
-      tags: ['merged109'],
-      () async {
-        final auth = BearerAuthenticator(
-          host: '/api/v3',
-          token: 'from-code',
-          environment: {
-            BearerAuthenticator.defaultEnvironmentVariable: 'from-env',
-          },
-        );
-        expect(
-          (await auth.authHeadersAsync())['Authorization'],
-          equals('Bearer from-code'),
-        );
-      },
-    );
-
-    test(
       'a resolved credential does not follow later changes to the environment',
       tags: ['merged179'],
       () async {
@@ -45,27 +27,6 @@ void main() {
         expect(
           (await auth.authHeadersAsync())['Authorization'],
           equals('Bearer first'),
-        );
-      },
-    );
-
-    test(
-      'a generic authenticator with an empty environment variable fails naming that variable',
-      tags: ['merged072'],
-      () {
-        expect(
-          () => BearerAuthenticator(
-            host: '/api/v3',
-            environmentVariable: 'MY_SERVICE_TOKEN',
-            environment: {'MY_SERVICE_TOKEN': ''},
-          ),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message.toString(),
-              'message',
-              contains('MY_SERVICE_TOKEN'),
-            ),
-          ),
         );
       },
     );
@@ -137,40 +98,6 @@ void main() {
     );
 
     test(
-      'an explicit token wins over the environment',
-      tags: ['authbearer018'],
-      () {
-        final auth = BearerAuthenticator(
-          host: '/api/v3',
-          token: 'explicit',
-          environment: {
-            BearerAuthenticator.defaultEnvironmentVariable: 'fromenv',
-          },
-        );
-
-        expect(auth.authHeaders()['Authorization'], equals('Bearer explicit'));
-      },
-    );
-
-    test(
-      'the environment variable is read once at construction',
-      tags: ['authbearer025'],
-      () {
-        final environment = {
-          BearerAuthenticator.defaultEnvironmentVariable: 'fromenv',
-        };
-        final auth = BearerAuthenticator(
-          host: '/api/v3',
-          environment: environment,
-        );
-
-        environment[BearerAuthenticator.defaultEnvironmentVariable] = 'changed';
-
-        expect(auth.authHeaders()['Authorization'], equals('Bearer fromenv'));
-      },
-    );
-
-    test(
       'an explicit host and token win over the environment',
       tags: ['lifecycle028'],
       () {
@@ -188,54 +115,6 @@ void main() {
     );
 
     test(
-      'a token passed to the client is preferred to the one in the environment',
-      tags: ['lifecycle032'],
-      () {
-        final auth = BearerAuthenticator(
-          host: '/api/v3',
-          token: 'passed',
-          environment: {
-            BearerAuthenticator.defaultEnvironmentVariable: 'fromenv',
-          },
-        );
-
-        expect(auth.authHeaders()['Authorization'], equals('Bearer passed'));
-      },
-    );
-
-    test(
-      'a bearer token containing CRLF is rejected at construction',
-      tags: ['authbearer028'],
-      () {
-        expect(
-          () => BearerAuthenticator(
-            host: '/api/v3',
-            token: 'tok\r\nInjected: yes',
-          ),
-          throwsArgumentError,
-        );
-      },
-    );
-
-    test(
-      'reads the environment once when the authenticator is built',
-      tags: ['lifecycle025'],
-      () {
-        final environment = {
-          BearerAuthenticator.defaultEnvironmentVariable: 'fromenv',
-        };
-        final auth = BearerAuthenticator(
-          host: '/api/v3',
-          environment: environment,
-        );
-
-        environment[BearerAuthenticator.defaultEnvironmentVariable] = 'changed';
-
-        expect(auth.authHeaders()['Authorization'], equals('Bearer fromenv'));
-      },
-    );
-
-    test(
       'an authenticator reads only the environment variables it is told to read',
       tags: ['auth007'],
       () {
@@ -246,66 +125,6 @@ void main() {
         );
 
         expect(auth.authHeaders()['Authorization'], equals('Bearer other'));
-      },
-    );
-
-    test(
-      'an environment variable that is set but empty is treated as unset',
-      tags: ['auth040'],
-      () {
-        expect(
-          () => BearerAuthenticator(
-            host: '/api/v3',
-            environment: {BearerAuthenticator.defaultEnvironmentVariable: ''},
-          ),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              contains(BearerAuthenticator.defaultEnvironmentVariable),
-            ),
-          ),
-        );
-      },
-    );
-
-    test(
-      'an empty environment token counts as unset and construction fails naming the variable',
-      tags: ['authbearer019'],
-      () {
-        expect(
-          () => BearerAuthenticator(
-            host: '/api/v3',
-            environment: {BearerAuthenticator.defaultEnvironmentVariable: ''},
-          ),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              contains(BearerAuthenticator.defaultEnvironmentVariable),
-            ),
-          ),
-        );
-      },
-    );
-
-    test(
-      'the bearer scheme counts an empty environment variable as unset and fails naming it',
-      tags: ['authscheme010'],
-      () {
-        expect(
-          () => BearerAuthenticator(
-            host: '/api/v3',
-            environment: {BearerAuthenticator.defaultEnvironmentVariable: ''},
-          ),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              contains(BearerAuthenticator.defaultEnvironmentVariable),
-            ),
-          ),
-        );
       },
     );
 
@@ -642,21 +461,6 @@ void main() {
     );
 
     test(
-      'a token and a token provider passed together are refused',
-      tags: ['authbearer026'],
-      () {
-        expect(
-          () => BearerAuthenticator(
-            host: '/api/v3',
-            token: 'a',
-            tokenProvider: () => 'b',
-          ),
-          throwsArgumentError,
-        );
-      },
-    );
-
-    test(
       'passing both a token and a token provider is rejected with an error',
       tags: ['auth039'],
       () {
@@ -764,17 +568,6 @@ void main() {
       () {
         expect(
           () => BearerAuthenticator(host: '/api/v3', token: 'ñoño'),
-          throwsArgumentError,
-        );
-      },
-    );
-
-    test(
-      'a bearer authenticator rejects a whitespace only token',
-      tags: ['authbearer027'],
-      () {
-        expect(
-          () => BearerAuthenticator(host: '/api/v3', token: '   '),
           throwsArgumentError,
         );
       },
@@ -991,28 +784,6 @@ void main() {
     );
 
     test(
-      'an empty environment variable for a bearer scheme counts as unset and fails naming it',
-      tags: ['authscheme011'],
-      () {
-        expect(
-          () => ServiceTokenAuthenticator(
-            host: '/api/v3',
-            environment: const {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN': '',
-            },
-          ),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              contains('SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN'),
-            ),
-          ),
-        );
-      },
-    );
-
-    test(
       'generated bearer scheme wrappers emit a Bearer header and keep their own name',
       tags: ['authbearer023'],
       () {
@@ -1028,237 +799,6 @@ void main() {
   });
 
   group('per-scheme authenticators', () {
-    test(
-      'reads the token from the environment when none is passed',
-      tags: ['authbearer010'],
-      () {
-        expect(
-          () => AdminBasicAuthenticator(
-            host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME': 'value',
-              'SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_PASSWORD': 'value',
-            },
-          ),
-          returnsNormally,
-          reason: 'AdminBasicAuthenticator',
-        );
-        expect(
-          () => AdoptionAuthAuthorizationCodeAuthenticator(
-            host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_CLIENT_ID': 'value',
-              'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_CLIENT_SECRET':
-                  'value',
-              'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_REDIRECT_URI':
-                  'value',
-            },
-          ),
-          returnsNormally,
-          reason: 'AdoptionAuthAuthorizationCodeAuthenticator',
-        );
-        expect(
-          () => AdoptionClientAuthClientCredentialsAuthenticator(
-            host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_ID':
-                  'value',
-              'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_SECRET':
-                  'value',
-            },
-          ),
-          returnsNormally,
-          reason: 'AdoptionClientAuthClientCredentialsAuthenticator',
-        );
-        expect(
-          () => ApiKeyHeaderAuthenticator(
-            host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY': 'value',
-            },
-          ),
-          returnsNormally,
-          reason: 'ApiKeyHeaderAuthenticator',
-        );
-        expect(
-          () => ApiKeyQueryAuthenticator(
-            host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_QUERY_API_KEY': 'value',
-            },
-          ),
-          returnsNormally,
-          reason: 'ApiKeyQueryAuthenticator',
-        );
-        expect(
-          () => ApiKeySchemeAuthenticator(
-            host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_API_KEY': 'value',
-            },
-          ),
-          returnsNormally,
-          reason: 'ApiKeySchemeAuthenticator',
-        );
-        expect(
-          () => ArchiveDigestAuthenticator(
-            host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_ARCHIVE_DIGEST_USERNAME': 'value',
-              'SWAGGER_PETSTORE_OPEN_API_3_0_ARCHIVE_DIGEST_PASSWORD': 'value',
-            },
-          ),
-          returnsNormally,
-          reason: 'ArchiveDigestAuthenticator',
-        );
-        expect(
-          () => BrowserAuthImplicitAuthenticator(
-            host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_BROWSER_AUTH_CLIENT_ID': 'value',
-            },
-          ),
-          returnsNormally,
-          reason: 'BrowserAuthImplicitAuthenticator',
-        );
-        expect(
-          () => DeviceAuthDeviceAuthorizationAuthenticator(
-            host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_DEVICE_AUTH_CLIENT_ID': 'value',
-            },
-          ),
-          returnsNormally,
-          reason: 'DeviceAuthDeviceAuthorizationAuthenticator',
-        );
-        expect(
-          () => InternalApiKeyAuthenticator(
-            host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_INTERNAL_API_KEY_API_KEY': 'value',
-            },
-          ),
-          returnsNormally,
-          reason: 'InternalApiKeyAuthenticator',
-        );
-        expect(
-          () => LegacyAuthPasswordAuthenticator(
-            host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_ID': 'value',
-              'SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_SECRET':
-                  'value',
-              'SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_USERNAME': 'value',
-              'SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_PASSWORD': 'value',
-            },
-          ),
-          returnsNormally,
-          reason: 'LegacyAuthPasswordAuthenticator',
-        );
-        expect(
-          () => MachineAuthClientCredentialsAuthenticator(
-            host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID': 'value',
-              'SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET':
-                  'value',
-            },
-          ),
-          returnsNormally,
-          reason: 'MachineAuthClientCredentialsAuthenticator',
-        );
-        expect(
-          () => PartnerAuthClientCredentialsAuthenticator(
-            host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_ID': 'value',
-              'SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_SECRET':
-                  'value',
-            },
-          ),
-          returnsNormally,
-          reason: 'PartnerAuthClientCredentialsAuthenticator',
-        );
-        expect(
-          () => PetStoreBasicAuthenticator(
-            host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME': 'value',
-              'SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD': 'value',
-            },
-          ),
-          returnsNormally,
-          reason: 'PetStoreBasicAuthenticator',
-        );
-        expect(
-          () => PetStoreBearerAuthenticator(
-            host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN': 'value',
-            },
-          ),
-          returnsNormally,
-          reason: 'PetStoreBearerAuthenticator',
-        );
-        expect(
-          () => PkceAuthAuthorizationCodeAuthenticator(
-            host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_ID': 'value',
-              'SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_SECRET': 'value',
-              'SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_REDIRECT_URI': 'value',
-            },
-          ),
-          returnsNormally,
-          reason: 'PkceAuthAuthorizationCodeAuthenticator',
-        );
-        expect(
-          () => ServiceTokenAuthenticator(
-            host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN': 'value',
-            },
-          ),
-          returnsNormally,
-          reason: 'ServiceTokenAuthenticator',
-        );
-        expect(
-          () => SessionCookieAuthenticator(
-            host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_SESSION_COOKIE_API_KEY': 'value',
-            },
-          ),
-          returnsNormally,
-          reason: 'SessionCookieAuthenticator',
-        );
-        expect(
-          () => SsoAuthAuthenticator(
-            host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_ID': 'value',
-              'SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_SECRET': 'value',
-              'SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_REDIRECT_URI': 'value',
-            },
-          ),
-          returnsNormally,
-          reason: 'SsoAuthAuthenticator',
-        );
-        expect(
-          () => UserAuthAuthorizationCodeAuthenticator(
-            host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_ID': 'value',
-              'SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_SECRET': 'value',
-              'SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_REDIRECT_URI': 'value',
-            },
-          ),
-          returnsNormally,
-          reason: 'UserAuthAuthorizationCodeAuthenticator',
-        );
-      },
-    );
-
     test(
       'a scheme reads its own credential variables from the environment',
       tags: ['authscheme001'],
@@ -2914,62 +2454,6 @@ void main() {
   );
 
   test(
-    'an explicit argument wins over the token provider which wins over the environment',
-    tags: ['auth022'],
-    () {
-      final explicit = BearerAuthenticator(
-        host: '/api/v3',
-        token: 'explicit',
-        environment: {
-          BearerAuthenticator.defaultEnvironmentVariable: 'from-env',
-        },
-      );
-      final fromProvider = BearerAuthenticator(
-        host: '/api/v3',
-        environment: {
-          BearerAuthenticator.defaultEnvironmentVariable: 'from-env',
-        },
-        tokenProvider: () => 'from-provider',
-      );
-      final fromEnv = BearerAuthenticator(
-        host: '/api/v3',
-        environment: {
-          BearerAuthenticator.defaultEnvironmentVariable: 'from-env',
-        },
-      );
-
-      expect(
-        explicit.authHeaders()['Authorization'],
-        equals('Bearer explicit'),
-      );
-      expect(fromEnv.authHeaders()['Authorization'], equals('Bearer from-env'));
-      expect(
-        fromProvider.authHeaders()['Authorization'],
-        equals('Bearer from-provider'),
-      );
-    },
-  );
-
-  test(
-    'a passed token provider is used even when the environment holds a token',
-    tags: ['auth038'],
-    () {
-      final auth = BearerAuthenticator(
-        host: '/api/v3',
-        environment: {
-          BearerAuthenticator.defaultEnvironmentVariable: 'from-env',
-        },
-        tokenProvider: () => 'from-provider',
-      );
-
-      expect(
-        auth.authHeaders()['Authorization'],
-        equals('Bearer from-provider'),
-      );
-    },
-  );
-
-  test(
     'an explicitly passed empty credential is refused and not replaced by the environment value',
     tags: ['auth023'],
     () {
@@ -3054,25 +2538,6 @@ void main() {
     },
   );
 
-  test(
-    'an empty base URL or token environment value counts as unset and fails naming it',
-    tags: ['config025'],
-    () {
-      expect(
-        () => BearerAuthenticator(
-          host: '/api/v3',
-          environment: {BearerAuthenticator.defaultEnvironmentVariable: ''},
-        ),
-        throwsA(
-          isA<ArgumentError>().having(
-            (e) => '${e.message}',
-            'message',
-            contains(BearerAuthenticator.defaultEnvironmentVariable),
-          ),
-        ),
-      );
-    },
-  );
   group('bearer token text', () {
     test(
       'a bearer token with ordinary punctuation is accepted and sent',

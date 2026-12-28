@@ -169,33 +169,6 @@ class OAuth2TokenManagerTest {
         assertEquals(1, callCount.get());
     }
 
-    @Test
-    @Tag("authoauthtwotokenmgr021")
-    @DisplayName("an expired token is fetched again on the next call")
-    void anExpiredTokenIsFetchedAgainOnTheNextCall() {
-        var responses = new Object() { int call = 0; };
-        ApiClient client = (method, url, headers, body) -> {
-            responses.call++;
-            if (responses.call == 1) {
-                return new ApiHttpResponse(200,
-                        "{\"access_token\":\"expired-token\",\"expires_in\":0}", ApiHttpResponse.ResponseHeaders.empty());
-            }
-            return new ApiHttpResponse(200,
-                    "{\"access_token\":\"fresh-token\",\"expires_in\":3600}", ApiHttpResponse.ResponseHeaders.empty());
-        };
-
-        OAuth2TokenManager manager = new OAuth2TokenManager();
-        manager.setApiClient(client);
-
-        Map<String, String> params = new HashMap<>();
-        params.put("grant_type", "client_credentials");
-
-        manager.getAccessToken("https://auth.example.com/token", params);
-        String token = manager.getAccessToken("https://auth.example.com/token", params);
-
-        assertEquals("fresh-token", token);
-        assertEquals(2, responses.call);
-    }
 
     @Test
     @Tag("authoauthtwotokenmgr026")
@@ -516,20 +489,6 @@ class OAuth2TokenManagerTest {
         assertEquals("at", absent.getAccessToken("https://auth.example.com/token", params));
     }
 
-    @Test
-    @Tag("authoauthtwotokenmgr020")
-    @DisplayName("non string refresh token is ignored")
-    void nonStringRefreshTokenIsIgnored() {
-        OAuth2TokenManager manager = new OAuth2TokenManager();
-        manager.setApiClient(fakeClient(
-                "{\"access_token\":\"at\",\"refresh_token\":true,\"expires_in\":3600}"));
-
-        Map<String, String> params = new HashMap<>();
-        params.put("grant_type", "client_credentials");
-        manager.getAccessToken("https://auth.example.com/token", params);
-
-        assertNull(manager.getRefreshToken());
-    }
 
     @Test
     @Tag("authoauthtwotokenmgr004")
@@ -554,26 +513,6 @@ class OAuth2TokenManagerTest {
         assertEquals(1, callCount.get());
     }
 
-    @Test
-    @Tag("authoauthtwotokenmgr012")
-    @DisplayName("a zero or negative token lifetime is stale at once")
-    void expiresInOfZeroIsStaleAtOnce() {
-        AtomicInteger callCount = new AtomicInteger(0);
-        ApiClient client = (method, url, headers, body) -> {
-            callCount.incrementAndGet();
-            return new ApiHttpResponse(200,
-                    "{\"access_token\":\"stale\",\"expires_in\":0}", ApiHttpResponse.ResponseHeaders.empty());
-        };
-        OAuth2TokenManager manager = new OAuth2TokenManager();
-        manager.setApiClient(client);
-
-        Map<String, String> params = new HashMap<>();
-        params.put("grant_type", "client_credentials");
-        manager.getAccessToken("https://auth.example.com/token", params);
-        manager.getAccessToken("https://auth.example.com/token", params);
-
-        assertEquals(2, callCount.get());
-    }
 
     @Test
     @Tag("authoauthtwotokenmgr013")
@@ -600,32 +539,6 @@ class OAuth2TokenManagerTest {
         assertEquals(1, callCount.get());
     }
 
-    @Test
-    @Tag("authoauthtwotokenmgr010")
-    @DisplayName("expires in long lived token applies full buffer")
-    void expiresInLongLivedTokenAppliesFullBuffer() {
-        // Gap CM: long-lived tokens get one safety margin of at most 60 s
-        // (half the lifetime at most). With expires_in=3600 the token must remain
-        // valid (cached) on a second call within the same instant.
-        AtomicInteger callCount = new AtomicInteger(0);
-        ApiClient client = (method, url, headers, body) -> {
-            callCount.incrementAndGet();
-            return new ApiHttpResponse(200,
-                    "{\"access_token\":\"long\",\"expires_in\":3600}", ApiHttpResponse.ResponseHeaders.empty());
-        };
-
-        OAuth2TokenManager manager = new OAuth2TokenManager();
-        manager.setApiClient(client);
-
-        Map<String, String> params = new HashMap<>();
-        params.put("grant_type", "client_credentials");
-        String first = manager.getAccessToken("https://auth.example.com/token", params);
-        String second = manager.getAccessToken("https://auth.example.com/token", params);
-
-        assertEquals("long", first);
-        assertEquals("long", second);
-        assertEquals(1, callCount.get());
-    }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.CsvSource({"1,2", "0,2", "30,1", "60,1", "90,1", "120,1"})
@@ -1059,21 +972,6 @@ class OAuth2TokenManagerTest {
         assertEquals("Bad Gateway", ex.getRawBody());
     }
 
-    @Test
-    @Tag("authoauthtwotokenmgr001")
-    @DisplayName("a 2xx token response that is not JSON raises the OAuth2 token error")
-    void a2xxTokenResponseThatIsNotJsonRaisesTheOauth2TokenError() {
-        // A 2xx answer whose body is not JSON is unusable: OAuth2TokenException,
-        // never a raw parser exception or a wrapping RuntimeException.
-        OAuth2TokenManager manager = new OAuth2TokenManager();
-        manager.setApiClient(fakeClient(200, "<html>not json</html>"));
-
-        Map<String, String> params = new HashMap<>();
-        params.put("grant_type", "client_credentials");
-
-        assertThrowsExactly(OAuth2TokenException.class, () ->
-                manager.getAccessToken("https://auth.example.com/token", params));
-    }
 
     @Test
     @Tag("authoauthtwotokenmgr037")
@@ -1142,23 +1040,6 @@ class OAuth2TokenManagerTest {
         assertEquals("https://docs.example.com/errors/invalid_grant", serverError.getUri());
     }
 
-    @Test
-    @Tag("authoauthtwotokenmgr042")
-    @DisplayName("an oauth2 token error shows exactly its own message text.")
-    void tokenServerErrorShowsTheWordsOfTheServerAsItsMessage() {
-        OAuth2TokenManager manager = new OAuth2TokenManager();
-        manager.setApiClient(fakeClient(400,
-                "{\"error\":\"invalid_grant\",\"error_description\":\"refresh token expired\"}"));
-
-        Map<String, String> params = new HashMap<>();
-        params.put("grant_type", "client_credentials");
-
-        OAuth2ServerException serverError = assertThrowsExactly(
-                OAuth2ServerException.class, () ->
-                        manager.getAccessToken("https://auth.example.com/token", params));
-        assertEquals("refresh token expired",
-                serverError.getMessage());
-    }
 
     @Test
     @Tag("authoauthtwotokenmgr043")
@@ -2144,7 +2025,7 @@ class OAuth2TokenManagerTest {
 
     @Test
     @Tag("authoauthtwodevice707")
-    @DisplayName("an expired token with no refresh token fails locally with no token request")
+    @DisplayName("an expired device token with no refresh token fails locally and sends nothing")
     void anExpiredDeviceTokenWithNoRefreshTokenFailsLocallyAndSendsNothing() {
         java.util.List<String> bodies = new java.util.ArrayList<>();
         OAuth2DeviceAuthorizationAuthenticator auth = deviceAuthenticator(

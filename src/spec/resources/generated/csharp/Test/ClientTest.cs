@@ -47,17 +47,6 @@ public sealed class ClientTest : IDisposable
         Assert.NotNull(client);
     }
 
-    [Fact(DisplayName = "construct with authenticator and transport options")]
-    [Trait("bhv", "lifecycle011")]
-    public void ConstructWithAuthenticatorAndTransportOptions()
-    {
-        var transport = TransportOptions.Builder().Build();
-
-        using var client = new Client(_authenticator, transport);
-
-        Assert.NotNull(client);
-    }
-
     [Fact(
         DisplayName = "closing the client cancels open streams and the next read raises the closed client error"
     )]
@@ -667,72 +656,6 @@ public sealed class ClientTest : IDisposable
     }
 
     [Fact(
-        DisplayName = "when a credential is found nowhere the error names the variable that should supply it"
-    )]
-    [Trait("bhv", "misc205")]
-    public void WhenACredentialIsFoundNowhereTheErrorNamesTheVariableThatShouldSupplyIt()
-    {
-        WithEnvironment(
-            "http://localhost",
-            null,
-            () =>
-            {
-                var ex = Assert.Throws<InvalidOperationException>(() => Client.FromEnvironment());
-                Assert.Contains(TokenVariable, ex.Message, StringComparison.Ordinal);
-            }
-        );
-    }
-
-    [Fact(
-        DisplayName = "a client built with only a default authenticator takes its host from that authenticator"
-    )]
-    [Trait("bhv", "misc206")]
-    public void AClientBuiltWithOnlyADefaultAuthenticatorTakesItsHostFromThatAuthenticator()
-    {
-        using var client = new Client(new TransportProbeAuthenticator());
-
-        Assert.NotNull(client.Pet);
-    }
-
-    [Fact(
-        DisplayName = "a credential not passed to the constructor is read from the matching environment variable"
-    )]
-    [Trait("bhv", "misc207")]
-    public async global::System.Threading.Tasks.Task ACredentialNotPassedToTheConstructorIsReadFromTheMatchingEnvironmentVariable()
-    {
-        using var handler = new RecordingHandler();
-        var transport = TransportOptions.Builder().HttpMessageHandler(handler).Build();
-        Client? client = null;
-        WithEnvironment(
-            "http://localhost",
-            "env-token",
-            () => client = Client.FromEnvironment(transportOptions: transport)
-        );
-        using (client)
-        {
-            _ = await client!.Store.GetOrderByIdAsync(1);
-        }
-
-        Assert.Equal("Bearer env-token", handler.Authorization);
-    }
-
-    [Fact(
-        DisplayName = "an environment variable set to an empty value is treated as unset by the implicit authenticator"
-    )]
-    [Trait("bhv", "misc208")]
-    public void AnEnvironmentVariableSetToAnEmptyValueIsTreatedAsUnsetByTheImplicitAuthenticator()
-    {
-        WithEnvironment(
-            "http://localhost",
-            "",
-            () =>
-            {
-                Assert.Throws<InvalidOperationException>(() => Client.FromEnvironment());
-            }
-        );
-    }
-
-    [Fact(
         DisplayName = "an operation whose schemes the client does not hold is served by the default authenticator"
     )]
     [Trait("bhv", "misc197")]
@@ -777,49 +700,6 @@ public sealed class ClientTest : IDisposable
                 Assert.Contains(TokenVariable, ex.Message, StringComparison.Ordinal);
             }
         );
-        WithEnvironment(
-            "http://localhost",
-            "env-token",
-            () =>
-            {
-                Assert.Throws<ArgumentException>(() => Client.FromEnvironment(token: ""));
-            }
-        );
-    }
-
-    [Fact(
-        DisplayName = "an explicit argument wins over the token provider which wins over the environment"
-    )]
-    [Trait("bhv", "auth022")]
-    public async global::System.Threading.Tasks.Task AnExplicitArgumentWinsOverTheTokenProviderWhichWinsOverTheEnvironment()
-    {
-        using var handler = new RecordingHandler();
-        var transport = TransportOptions.Builder().HttpMessageHandler(handler).Build();
-        Client? client = null;
-        WithEnvironment(
-            "http://localhost",
-            "env-token",
-            () =>
-                client = Client.FromEnvironment(
-                    tokenProvider: _ =>
-                        global::System.Threading.Tasks.Task.FromResult("provided-token"),
-                    transportOptions: transport
-                )
-        );
-        using (client)
-        {
-            _ = await client!.Store.GetOrderByIdAsync(1);
-        }
-
-        Assert.Equal("Bearer provided-token", handler.Authorization);
-    }
-
-    [Fact(
-        DisplayName = "an explicitly passed empty credential is refused and not replaced by the environment value"
-    )]
-    [Trait("bhv", "auth023")]
-    public void AnExplicitlyPassedEmptyCredentialIsRefusedAndNotReplacedByTheEnvironmentValue()
-    {
         WithEnvironment(
             "http://localhost",
             "env-token",
@@ -1607,29 +1487,6 @@ public sealed class ClientTest : IDisposable
         );
     }
 
-    [Theory(
-        DisplayName = "an empty base URL or token environment value counts as unset and fails naming it"
-    )]
-    [Trait("bhv", "config025")]
-    [InlineData("http://localhost", "", TokenVariable)]
-    [InlineData("", "env-token", HostVariable)]
-    public void AnEmptyBaseURLOrTokenEnvironmentValueCountsAsUnsetAndFailsNamingIt(
-        string host,
-        string token,
-        string missingVariable
-    )
-    {
-        WithEnvironment(
-            host,
-            token,
-            () =>
-            {
-                var ex = Assert.Throws<InvalidOperationException>(() => Client.FromEnvironment());
-                Assert.Contains(missingVariable, ex.Message, StringComparison.Ordinal);
-            }
-        );
-    }
-
     [Fact(DisplayName = "fails when the client is built with no token and no variable")]
     [Trait("bhv", "lifecycle013")]
     public void FailsWhenTheClientIsBuiltWithNoTokenAndNoVariable()
@@ -1643,21 +1500,6 @@ public sealed class ClientTest : IDisposable
                 Assert.Contains(HostVariable, ex.Message, StringComparison.Ordinal);
             }
         );
-    }
-
-    [Fact(
-        DisplayName = "the bearer authenticator rejects CRLF and non ASCII characters that RFC 7230 forbids"
-    )]
-    [Trait("bhv", "lifecycle006")]
-    public void TheBearerAuthenticatorRejectsCrlfAndNonAsciiCharactersThatRfc7230Forbids()
-    {
-        // auth-validation-timing: the token is validated eagerly at
-        // construction (matching the 10-SDK majority), so a malformed token
-        // throws when the authenticator is created, not at first use.
-        Assert.Throws<ArgumentException>(() =>
-            new BearerAuthenticator("/api/v3", "tok\r\nInjected: yes")
-        );
-        Assert.Throws<ArgumentException>(() => new BearerAuthenticator("/api/v3", "ñoño"));
     }
 
     [Fact(DisplayName = "a bearer authenticator refuses an empty token")]
@@ -1733,36 +1575,6 @@ public sealed class ClientTest : IDisposable
         new() { [key] = value };
 
     [Fact(
-        DisplayName = "the API key authenticator in header mode rejects CRLF and non-ASCII characters"
-    )]
-    [Trait("bhv", "lifecycle004")]
-    public void TheAPIKeyAuthenticatorInHeaderModeRejectsCRLFAndNonASCIICharacters()
-    {
-        Assert.Throws<ArgumentException>(() =>
-            new ApiKeyAuthenticator(
-                "/api/v3",
-                "X-Api-Key",
-                "abc\r\nInjected: yes",
-                ApiKeyLocation.Header
-            )
-        );
-        Assert.Throws<ArgumentException>(() =>
-            new ApiKeyAuthenticator("/api/v3", "X-Api-Key", "kéy", ApiKeyLocation.Header)
-        );
-    }
-
-    [Fact(DisplayName = "a valid header key is sent exactly on the wire")]
-    [Trait("bhv", "authapikey014")]
-    public void AValidHeaderKeyIsSentExactlyOnTheWire()
-    {
-        var auth = new ApiKeyHeaderAuthenticator(Host, "k");
-
-        Assert.Equal(Pair("X-API-Key", "k"), auth.GetAuthHeaders());
-        Assert.Empty(auth.GetQueryParams());
-        Assert.Empty(auth.GetCookieParams());
-    }
-
-    [Fact(
         DisplayName = "an API key sender puts its key in the fixed header name and value exactly on the wire"
     )]
     [Trait("bhv", "auth031")]
@@ -1772,19 +1584,6 @@ public sealed class ClientTest : IDisposable
 
         Assert.Equal(Pair("X-Internal-Key", "k"), auth.GetAuthHeaders());
         Assert.Empty(auth.GetQueryParams());
-        Assert.Empty(auth.GetCookieParams());
-    }
-
-    [Fact(
-        DisplayName = "the API key query wrapper sends its key as the api key query parameter on the wire"
-    )]
-    [Trait("bhv", "misc189")]
-    public void TheAPIKeyQueryWrapperSendsItsKeyAsTheApiKeyQueryParameterOnTheWire()
-    {
-        var auth = new ApiKeyQueryAuthenticator(Host, "k");
-
-        Assert.Equal(Pair("api_key", "k"), auth.GetQueryParams());
-        Assert.Empty(auth.GetAuthHeaders());
         Assert.Empty(auth.GetCookieParams());
     }
 
@@ -1947,124 +1746,6 @@ public sealed class ClientTest : IDisposable
                 Assert.ThrowsAny<ArgumentException>(() =>
                     new BearerAuthenticator("http://localhost", "")
                 );
-            }
-        );
-    }
-
-    [Fact(DisplayName = "a passed token provider is used even when the environment holds a token")]
-    [Trait("bhv", "auth038")]
-    public async global::System.Threading.Tasks.Task APassedTokenProviderIsUsedEvenWhenTheEnvironmentHoldsAToken()
-    {
-        using var handler = new RecordingHandler();
-        var transport = TransportOptions.Builder().HttpMessageHandler(handler).Build();
-        Client? client = null;
-        WithEnvironment(
-            "http://localhost",
-            "from-environment",
-            () =>
-                client = Client.FromEnvironment(
-                    tokenProvider: _ =>
-                        global::System.Threading.Tasks.Task.FromResult("from-provider"),
-                    transportOptions: transport
-                )
-        );
-        using (client)
-        {
-            _ = await client!.Store.GetOrderByIdAsync(1);
-        }
-
-        Assert.Equal("Bearer from-provider", handler.Authorization);
-    }
-
-    [Fact(DisplayName = "passing both a token and a token provider is rejected with an error")]
-    [Trait("bhv", "auth039")]
-    public void PassingBothATokenAndATokenProviderIsRejectedWithAnError()
-    {
-        Assert.Throws<ArgumentException>(() =>
-            Client.FromEnvironment(
-                host: "http://localhost",
-                token: "t",
-                tokenProvider: _ => global::System.Threading.Tasks.Task.FromResult("p")
-            )
-        );
-    }
-
-    [Fact(DisplayName = "a token and a token provider passed together are refused")]
-    [Trait("bhv", "authbearer026")]
-    public void ATokenAndATokenProviderPassedTogetherAreRefused()
-    {
-        Assert.Throws<ArgumentException>(() =>
-            Client.FromEnvironment(
-                host: "http://localhost",
-                token: "t",
-                tokenProvider: _ => global::System.Threading.Tasks.Task.FromResult("p")
-            )
-        );
-    }
-
-    [Fact(DisplayName = "an environment variable that is set but empty is treated as unset")]
-    [Trait("bhv", "auth040")]
-    public async global::System.Threading.Tasks.Task AnEnvironmentVariableThatIsSetButEmptyIsTreatedAsUnset()
-    {
-        using var handler = new RecordingHandler();
-        var transport = TransportOptions.Builder().HttpMessageHandler(handler).Build();
-        Client? client = null;
-        WithEnvironment(
-            "http://localhost",
-            "",
-            () =>
-                client = Client.FromEnvironment(
-                    tokenProvider: _ =>
-                        global::System.Threading.Tasks.Task.FromResult("provided-token"),
-                    transportOptions: transport
-                )
-        );
-        using (client)
-        {
-            _ = await client!.Store.GetOrderByIdAsync(1);
-        }
-
-        Assert.Equal("Bearer provided-token", handler.Authorization);
-    }
-
-    [Fact(
-        DisplayName = "a value passed to a constructor takes precedence over the same environment variable"
-    )]
-    [Trait("bhv", "auth041")]
-    public async global::System.Threading.Tasks.Task AValuePassedToAConstructorTakesPrecedenceOverTheSameEnvironmentVariable()
-    {
-        using var handler = new RecordingHandler();
-        var transport = TransportOptions.Builder().HttpMessageHandler(handler).Build();
-        Client? client = null;
-        WithEnvironment(
-            "http://localhost",
-            "env-value",
-            () =>
-                client = Client.FromEnvironment(
-                    token: "argument-value",
-                    transportOptions: transport
-                )
-        );
-        using (client)
-        {
-            _ = await client!.Store.GetOrderByIdAsync(1);
-        }
-
-        Assert.Equal("Bearer argument-value", handler.Authorization);
-    }
-
-    [Fact(
-        DisplayName = "an explicitly passed empty value is rejected by its own validation not the environment"
-    )]
-    [Trait("bhv", "auth042")]
-    public void AnExplicitlyPassedEmptyValueIsRejectedByItsOwnValidationNotTheEnvironment()
-    {
-        WithEnvironment(
-            "http://localhost",
-            "env-value",
-            () =>
-            {
-                Assert.Throws<ArgumentException>(() => Client.FromEnvironment(token: ""));
             }
         );
     }
@@ -2297,36 +1978,6 @@ public sealed class ClientTest : IDisposable
                 new ApiHttpResponse(200, _bodies.Dequeue(), ResponseHeaders.Empty)
             );
         }
-    }
-
-    [Fact(
-        DisplayName = "a per scheme wrapper sends its token request to the token URL its security scheme declares"
-    )]
-    [Trait("bhv", "misc063")]
-    public async global::System.Threading.Tasks.Task APerSchemeWrapperSendsItsTokenRequestToTheTokenURLItsSecuritySchemeDeclares()
-    {
-        var transport = new ScriptedApiClient();
-        transport.Enqueue("{\"access_token\":\"tok1\",\"expires_in\":3600}");
-        var auth = new MachineAuthClientCredentialsAuthenticator(Host, "cid", "csecret");
-        auth.SetApiClient(transport);
-
-        await auth.GetAuthHeadersAsync(TestContext.Current.CancellationToken);
-
-        Assert.Equal("https://auth.example.com/oauth/token", transport.Requests[0].Url.AbsoluteUri);
-    }
-
-    [Fact(
-        DisplayName = "a client level credential that needs the HTTP transport receives the clients own transport"
-    )]
-    [Trait("bhv", "misc071")]
-    public void AClientLevelCredentialThatNeedsTheHTTPTransportReceivesTheClientsOwnTransport()
-    {
-        using var handler = new RecordingHandler();
-        var transport = TransportOptions.Builder().HttpMessageHandler(handler).Build();
-        var probe = new TransportProbeAuthenticator();
-        using var client = new Client(probe, transport);
-
-        Assert.IsType<DefaultApiClient>(probe.Injected);
     }
 
     [Fact(

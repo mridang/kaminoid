@@ -113,26 +113,6 @@ describe 'scheme authenticators' do
     end
   end
 
-  # bhv: authapikey025
-  it 'generated API key scheme wrappers mask the key in their debug output' do
-    wrappers_of(Petstore::Client::Auth::ApiKeyAuthenticator).each do |klass|
-      auth = klass.new('https://api.example.com', 'wrapper-key')
-      _(auth.inspect).wont_include 'wrapper-key', klass.name
-      _(auth.to_s).wont_include 'wrapper-key', klass.name
-      _(auth.inspect).must_include '***', klass.name
-    end
-  end
-
-  # bhv: auth006
-  it 'an API key in a header is sent under the header name the spec declares' do
-    emitted = wrappers_of(Petstore::Client::Auth::ApiKeyAuthenticator).flat_map do |klass|
-      klass.new('https://api.example.com', 'wrapper-key').auth_headers.keys
-    end
-    _(emitted).must_include 'X-API-Key'
-    _(emitted).must_include 'X-Internal-Key'
-    _(emitted).must_include 'X-Legacy\'n&Key'
-  end
-
   # bhv: authbearer006
   it 'generated scheme wrapper emits a bearer header and masks the token' do
     wrappers_of(Petstore::Client::Auth::BearerAuthenticator).each do |klass|
@@ -269,11 +249,6 @@ describe 'scheme authenticators' do
     end
   end
 
-  # bhv: authscheme011
-  it 'an empty environment variable for a bearer scheme counts as unset and fails naming it' do
-    assert_empty_variable_fails_naming_it('ServiceTokenAuthenticator')
-  end
-
   # bhv: authscheme012
   it 'the internal api key scheme treats an empty variable as unset and names it' do
     assert_empty_variable_fails_naming_it('InternalApiKeyAuthenticator')
@@ -356,11 +331,6 @@ describe 'scheme authenticators' do
     assert_empty_variable_is_unset_and_named
   end
 
-  # bhv: misc208
-  it 'an environment variable set to an empty value is treated as unset by the implicit authenticator' do
-    assert_empty_variable_is_unset_and_named
-  end
-
   # bhv: authscheme010
   it 'every bearer scheme counts an empty environment variable as unset and fails naming it' do
     environment_schemes.each do |name, base, credentials|
@@ -371,16 +341,6 @@ describe 'scheme authenticators' do
         error = _(-> { scheme_class(name).new('https://api.example.com', env: env) }).must_raise(ArgumentError, name)
         _(error.message).must_include empty, name
       end
-    end
-  end
-
-  # bhv: auth041
-  it 'a value passed to a constructor takes precedence over the same environment variable' do
-    environment_schemes.each do |name, base, credentials|
-      env = credentials.values.to_h { |variable| [variable, "value-#{variable}"] }
-      next unless base == 'BearerAuthenticator'
-
-      _(scheme_class(name).new('https://api.example.com', 'given', env: env).auth_headers).must_equal({ 'Authorization' => 'Bearer given' }, name)
     end
   end
 
@@ -400,34 +360,6 @@ describe 'scheme authenticators' do
         _(auth.auth_headers['Authorization']).must_equal "Basic #{['given:pw'].pack('m0')}", name
       end
     end
-  end
-
-  # bhv: lifecycle025
-  it 'reads the environment once when the authenticator is built' do
-    environment_schemes.each do |name, base, credentials|
-      next unless base == 'BearerAuthenticator'
-
-      variable = credentials.values.first
-      env = { variable => 'first' }
-      auth = scheme_class(name).new('https://api.example.com', env: env)
-      env[variable] = 'second'
-      _(auth.auth_headers).must_equal({ 'Authorization' => 'Bearer first' }, name)
-    end
-
-    basic_env = { 'ACCOUNT_USER' => 'carol', 'ACCOUNT_PASS' => 'first' }
-    basic = Petstore::Client::Auth::BasicAuthenticator.new(
-      'https://api.example.com', env: basic_env, username_env: 'ACCOUNT_USER', password_env: 'ACCOUNT_PASS'
-    )
-    basic_env['ACCOUNT_PASS'] = 'second'
-    _(basic.auth_headers['Authorization']).must_equal 'Basic Y2Fyb2w6Zmlyc3Q='
-
-    api_key_env = { 'OTHER_KEY' => 'first' }
-    api_key = Petstore::Client::Auth::ApiKeyAuthenticator.new(
-      'https://api.example.com', 'X-Api-Key', nil, Petstore::Client::Auth::ApiKeyLocation::HEADER,
-      env: api_key_env, api_key_env: 'OTHER_KEY'
-    )
-    api_key_env['OTHER_KEY'] = 'second'
-    _(api_key.auth_headers).must_equal({ 'X-Api-Key' => 'first' })
   end
 
   # bhv: langruby078

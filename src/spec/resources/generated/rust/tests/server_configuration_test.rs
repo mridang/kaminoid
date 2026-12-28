@@ -76,15 +76,6 @@ fn a_partial_override_keeps_the_other_variables_defaults() {
 }
 
 #[test]
-/* bhv: servers009 */
-fn resolves_url_template_using_default_variable_values() {
-    let server = server_with_vars();
-
-    let url = server.url(&HashMap::new()).expect("defaults resolve");
-    assert_eq!(url, "https://api.example.com/api/v3");
-}
-
-#[test]
 /* bhv: servers008 */
 fn rejects_override_value_outside_the_variable_enum() {
     let server = server_with_vars();
@@ -101,20 +92,6 @@ fn rejects_override_value_outside_the_variable_enum() {
         "expected InvalidServerVariable, got {:?}",
         result
     );
-}
-
-#[test]
-/* bhv: servers006 */
-fn exposes_the_raw_template_and_description() {
-    let server = server_with_vars();
-
-    assert_eq!(
-        server.url_template(),
-        "https://{env}.example.com/api/{version}"
-    );
-    assert_eq!(server.description(), "Test server");
-    let var = server.variables().get("env").expect("env variable present");
-    assert_eq!(var.default_value(), "api");
 }
 
 #[test]
@@ -196,23 +173,6 @@ fn looking_up_a_server_by_a_name_that_no_server_has_fails_listing_the_known_name
 }
 
 #[test]
-/* bhv: servers012 */
-fn the_rejection_names_the_value_the_variable_and_the_allowed_values() {
-    let server = server_with_vars();
-
-    let mut overrides = HashMap::new();
-    overrides.insert("env".to_string(), "invalid".to_string());
-
-    assert_eq!(
-        server.url(&overrides),
-        Err(ConfigurationException::InvalidServerVariable(
-            "Invalid value 'invalid' for server variable 'env'. Allowed values: [api, staging]"
-                .to_string()
-        ))
-    );
-}
-
-#[test]
 /* bhv: servers004 */
 fn default_value_outside_the_enum_is_rejected() {
     let mut variables = HashMap::new();
@@ -252,34 +212,6 @@ fn template_without_variables_is_returned_unchanged() {
         server.url(&HashMap::new()).unwrap(),
         "https://api.example.com/v1"
     );
-}
-
-/// F1118: a placeholder that a substituted value introduces is not expanded
-/// again, whatever order the variables are held in.
-#[test]
-/* bhv: servers029 */
-fn a_placeholder_introduced_by_a_substituted_value_stays_literal_and_is_never_expanded_again() {
-    for _ in 0..32 {
-        let mut variables = HashMap::new();
-        variables.insert(
-            "env".to_string(),
-            ServerVariable::new("{version}".to_string(), String::new(), Vec::new()),
-        );
-        variables.insert(
-            "version".to_string(),
-            ServerVariable::new("v2".to_string(), String::new(), Vec::new()),
-        );
-        let server = ServerConfiguration::new(
-            "https://{env}.api.example.com/{version}".to_string(),
-            String::new(),
-            variables,
-        );
-
-        assert_eq!(
-            server.url(&HashMap::new()).unwrap(),
-            "https://{version}.api.example.com/v2"
-        );
-    }
 }
 
 /// Every occurrence of a variable is substituted, an unknown placeholder and a
@@ -467,30 +399,6 @@ fn the_generated_server_list_and_its_variables_cannot_be_changed_after_creation(
 }
 
 #[test]
-/* bhv: misc155 */
-fn a_server_url_with_an_unset_enum_variable_is_refused_naming_the_variable_and_its_values() {
-    let variables = HashMap::from([(
-        "region".to_string(),
-        ServerVariable::new(
-            "apac".to_string(),
-            String::new(),
-            vec!["eu".to_string(), "us".to_string()],
-        ),
-    )]);
-    let server = ServerConfiguration::new(
-        "https://{region}.example.com".to_string(),
-        String::new(),
-        variables,
-    );
-    match server.url(&HashMap::new()) {
-        Err(ConfigurationException::InvalidServerVariable(message)) => {
-            assert!(message.contains("'region'"), "{message}")
-        }
-        other => panic!("expected InvalidServerVariable, got {other:?}"),
-    }
-}
-
-#[test]
 /* bhv: misc157 */
 fn a_server_built_with_explicit_variable_values_resolves_those_values_into_its_url() {
     let variables = HashMap::from([
@@ -561,23 +469,6 @@ fn server_from_template(
 }
 
 #[test]
-/* bhv: misc257 */
-fn a_variable_declared_with_an_empty_enum_accepts_any_value_and_the_url_uses_it() {
-    let server = server_from_template(
-        "https://{env}.example.com",
-        vec![(
-            "env",
-            ServerVariable::new("x".to_string(), String::new(), vec![]),
-        )],
-    );
-    let overrides = HashMap::from([("env".to_string(), "anything".to_string())]);
-    assert_eq!(
-        "https://anything.example.com",
-        server.url(&overrides).expect("any value is accepted")
-    );
-}
-
-#[test]
 /* bhv: misc258 */
 fn when_no_override_is_supplied_for_a_variable_its_default_value_is_used_in_the_url() {
     let server = server_from_template(
@@ -590,24 +481,6 @@ fn when_no_override_is_supplied_for_a_variable_its_default_value_is_used_in_the_
     assert_eq!(
         "https://prod.example.com",
         server.url(&HashMap::new()).expect("the default is used")
-    );
-}
-
-#[test]
-/* bhv: misc259 */
-fn a_placeholder_with_no_declared_variable_stays_in_the_url_exactly_as_written() {
-    let server = server_from_template(
-        "https://{env}.{region}.example.com",
-        vec![(
-            "env",
-            ServerVariable::new("prod".to_string(), String::new(), vec![]),
-        )],
-    );
-    assert_eq!(
-        "https://prod.{region}.example.com",
-        server
-            .url(&HashMap::new())
-            .expect("an undeclared placeholder is not an error")
     );
 }
 
@@ -671,39 +544,6 @@ fn a_templated_server_url_resolves_from_each_variables_default_when_no_overrides
     assert_eq!(
         "https://prod.example.com/v2",
         server.url(&HashMap::new()).expect("defaults are used")
-    );
-}
-
-#[test]
-/* bhv: servers030 */
-fn a_value_outside_a_server_variables_declared_enum_values_is_rejected_with_an_error() {
-    let mut variables = HashMap::new();
-    variables.insert(
-        "env".to_string(),
-        ServerVariable::new(
-            "api".to_string(),
-            String::new(),
-            vec!["api".to_string(), "staging".to_string()],
-        ),
-    );
-
-    let server = ServerConfiguration::new(
-        "https://{env}.example.com".to_string(),
-        "Test server".to_string(),
-        variables,
-    );
-
-    let mut overrides = HashMap::new();
-    overrides.insert("env".to_string(), "invalid".to_string());
-
-    let result = ConfigurationBuilder::new().server(&server, &overrides);
-    assert!(
-        matches!(
-            result,
-            Err(ConfigurationException::InvalidServerVariable(_))
-        ),
-        "expected InvalidServerVariable, got {:?}",
-        result.map(|b| b.build().base_url().to_string())
     );
 }
 

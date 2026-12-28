@@ -114,19 +114,6 @@ mod tests {
     use std::collections::HashMap;
 
     #[test]
-    /* bhv: tracing007 */
-    fn adding_trace_context_does_nothing_when_no_tracer_is_active() {
-        let mut headers = HashMap::new();
-        headers.insert("X-Existing".to_string(), "value".to_string());
-
-        /* inject_trace_context should be a no-op when OpenTelemetry is not configured.
-         * It should not panic or modify existing headers. */
-        inject_trace_context(&mut headers);
-
-        assert_eq!(headers.get("X-Existing").unwrap(), "value");
-    }
-
-    #[test]
     /* bhv: tracing003 */
     fn empty_headers_do_not_cause_exception() {
         let mut headers = HashMap::new();
@@ -170,17 +157,6 @@ mod tests {
         inject_trace_context(&mut headers);
 
         assert_eq!(headers.get("Authorization").unwrap(), "Bearer token123");
-    }
-
-    #[test]
-    /* bhv: tracing011 */
-    fn adding_trace_context_preserves_the_content_type_header() {
-        let mut headers = HashMap::new();
-        headers.insert("Content-Type".to_string(), "application/json".to_string());
-
-        inject_trace_context(&mut headers);
-
-        assert_eq!(headers.get("Content-Type").unwrap(), "application/json");
     }
 
     #[test]

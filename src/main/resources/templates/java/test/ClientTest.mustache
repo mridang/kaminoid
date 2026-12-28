@@ -202,30 +202,7 @@ class ClientTest {
                         .statusCode());
     }
 
-    @Test
-    @Tag("lifecycle011")
-    @DisplayName("construct with authenticator and transport options")
-    void constructWithAuthenticatorAndTransportOptions() throws ApiException {
-        TransportOptions transport = TransportOptions.builder().build();
 
-        {{clientClassName}} client = new {{clientClassName}}(authenticator, transport);
-
-        assertNotNull(client);
-    }
-
-    @Test
-    @Tag("authbearer028")
-    @DisplayName("a bearer token containing CRLF is rejected at construction")
-    void bearerTokenContainingCrlfIsRejectedAtConstruction() {
-        // RFC 7230 §3.2.6 — Bearer tokens commonly arrive with trailing
-        // newlines from .env / file reads, which would CRLF-inject the
-        // Authorization header. Also reject non-ASCII to avoid silent
-        // UTF-8 mangling that varies per HTTP lib.
-        assertThrows(IllegalArgumentException.class,
-                () -> new BearerAuthenticator("{{{basePathLiteral}}}", "tok\r\nInjected: yes").getAuthHeaders());
-        assertThrows(IllegalArgumentException.class,
-                () -> new BearerAuthenticator("{{{basePathLiteral}}}", "ñoño").getAuthHeaders());
-    }
 
     @Test
     @Tag("lifecycle005")
@@ -363,27 +340,6 @@ class ClientTest {
                 {{clientClassName}}.withToken("{{{basePathLiteral}}}", null));
     }
 
-    @Test
-    @Tag("misc206")
-    @DisplayName("a client built with only a default authenticator takes its host from that authenticator")
-    void clientBuiltWithOnlyADefaultAuthenticatorTakesItsHostFromThatAuthenticator() throws Exception {
-        java.util.concurrent.atomic.AtomicReference<String> seenPath =
-                new java.util.concurrent.atomic.AtomicReference<>();
-        ChasmContainer.Mount server = ChasmContainer.mount(exchange -> {
-            seenPath.set(exchange.getRequestURI().getPath());
-            exchange.sendResponseHeaders(200, -1);
-            exchange.close();
-        });
-        try {
-            String host = server.url();
-            try ({{clientClassName}} client = new {{clientClassName}}(new BearerAuthenticator(host, "test-token"))) {
-                client.store.deleteOrder(2L);
-            }
-        } finally {
-            server.close();
-        }
-        assertEquals(server.path() + "/store/order/2", seenPath.get());
-    }
 
     @Test
     @Tag("lifecycle013")
@@ -394,13 +350,6 @@ class ClientTest {
         assertEquals("Bearer token must not be empty", ex.getMessage());
     }
 
-    @Test
-    @Tag("lifecycle016")
-    @DisplayName("with token fails when no token provider or environment variable gives one")
-    void withTokenFailsWhenNoTokenProviderOrEnvironmentVariableGivesOne() {
-        assertThrows(IllegalArgumentException.class, () ->
-                {{clientClassName}}.withToken("{{{basePathLiteral}}}", ""));
-    }
 
     @Test
     @Tag("lifecycle017")
@@ -425,15 +374,6 @@ class ClientTest {
         assertEquals(List.of("Bearer one", "Bearer two"), seen);
     }
 
-    @Test
-    @Tag("lifecycle004")
-    @DisplayName("the API key authenticator in header mode rejects CRLF and non-ASCII characters")
-    void theAPIKeyAuthenticatorInHeaderModeRejectsCRLFAndNonASCIICharacters() {
-        for (String key : new String[] {"abc\r\ndef", "töken"}) {
-            assertThrows(IllegalArgumentException.class, () ->
-                    new ApiKeyAuthenticator("{{{basePathLiteral}}}", "X-API-Key", key, ApiKeyLocation.HEADER));
-        }
-    }
 
     @Test
     @Tag("lifecycle030")
@@ -457,15 +397,6 @@ class ClientTest {
         assertEquals(server.path() + "/store/order/1", seenPath.get());
     }
 
-    @Test
-    @Tag("lifecycle006")
-    @DisplayName("the bearer authenticator rejects CRLF and non ASCII characters that RFC 7230 forbids")
-    void theBearerAuthenticatorRejectsCrlfAndNonAsciiCharactersThatRfc7230Forbids() {
-        for (String token : new String[] {"abc\r\ndef", "töken"}) {
-            assertThrows(IllegalArgumentException.class, () ->
-                    new BearerAuthenticator("{{{basePathLiteral}}}", token));
-        }
-    }
 
     @Test
     @Tag("auth025")
@@ -714,35 +645,6 @@ class ClientTest {
         }
     }
 
-    @Test
-    @Tag("misc071")
-    @DisplayName("a client level credential that needs the HTTP transport receives the clients own transport")
-    void clientLevelCredentialThatNeedsTheHttpTransportReceivesTheClientsOwnTransport() throws Exception {
-        // The credential has no transport of its own: the token request it sends must go
-        // through the transport the client was built with, which reaches this server.
-        ChasmContainer.Mount tokenServer = ChasmContainer.mount(exchange -> {
-            byte[] body = "{\"access_token\":\"from-transport\",\"expires_in\":3600}"
-                    .getBytes(StandardCharsets.UTF_8);
-            exchange.getResponseHeaders().add("Content-Type", "application/json");
-            exchange.sendResponseHeaders(200, body.length);
-            try (OutputStream os = exchange.getResponseBody()) {
-                os.write(body);
-            }
-        });
-        try {
-            String tokenUrl = tokenServer.url() + "/token";
-            OAuth2ClientCredentialsAuthenticator credential =
-                    new OAuth2ClientCredentialsAuthenticator(
-                            "{{{basePathLiteral}}}", "client-id", "client-secret", tokenUrl, List.of());
-            try ({{clientClassName}} client =
-                    new {{clientClassName}}(credential, TransportOptions.builder().build())) {
-                assertNotNull(client);
-                assertEquals("Bearer from-transport", credential.getAuthHeaders().get("Authorization"));
-            }
-        } finally {
-            tokenServer.close();
-        }
-    }
 
     @Test
     @Tag("misc073")

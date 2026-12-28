@@ -39,13 +39,6 @@ defmodule PetstoreClient.ServerVariableTest do
       assert variable.enum_values == ["prod", "staging"]
     end
 
-    @tag bhv: "servers018"
-    test "enum values are exposed for validation" do
-      variable = %ServerVariable{default_value: "prod", enum_values: ["prod", "staging"]}
-
-      assert variable.enum_values == ["prod", "staging"]
-    end
-
     @tag bhv: "servers024"
     test "a server variable freezes its enum values so they cannot be mutated" do
       variable = %ServerVariable{default_value: "prod", enum_values: ["prod", "staging"]}

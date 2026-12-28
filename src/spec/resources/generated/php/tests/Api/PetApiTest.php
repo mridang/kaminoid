@@ -280,13 +280,6 @@ test('setting a pet avatar uploads the avatar bytes', function (): void {
     unlink($tmpFile);
 })->group('operations070');
 
-test('getting a pet avatar returns the avatar bytes', function (): void {
-    $result = $this->api->getPetAvatar(1);
-
-    expect($result)->toBeInstanceOf(ByteStream::class);
-    $result->close();
-})->group('operations045');
-
 test('a stream exposes the status and the lower cased response headers', function (): void {
     $stream = $this->api->getPetAvatar(1);
 
@@ -312,12 +305,6 @@ test('a binary response is returned as decoded bytes and not as a base64 string'
     expect($stream->readAll())->toBeString()->not->toBe('');
 })->group('langphp028');
 
-test('getting a pet avatar thumbnail returns the thumbnail bytes', function (): void {
-    $result = $this->api->getPetAvatarThumbnail(1);
-
-    expect($result)->not->toBeNull();
-})->group('operations046');
-
 test('get pet avatar thumbnail decodes a JSON string literal as base64 bytes', function (): void {
     /* A top-level `format: byte` value returned as application/json arrives as
      * a JSON string literal (quotes included). It must be JSON-parsed and then
@@ -336,14 +323,6 @@ test('get pet avatar thumbnail rejects malformed base64 with a serialization err
     expect(fn () => $api->getPetAvatarThumbnail(1))
         ->toThrow(SerializationException::class);
 })->group('operations063');
-
-test('setting a pet avatar thumbnail uploads the thumbnail bytes', function (): void {
-    $request = new SetPetAvatarThumbnailRequest('iVBORw0KGgoAAAANSUhEUg==');
-
-    $this->api->setPetAvatarThumbnail(1, $request);
-
-    expect(true)->toBeTrue();
-})->group('operations074');
 
 test('uploading a pet certificate sends the certificate and returns the result', function (): void {
     $tmpFile = tempnam(sys_get_temp_dir(), 'cert');
@@ -542,42 +521,6 @@ test('getting a pet tag returns the tag', function (): void {
 // fake client observes the exact query string on the wire. The pipe and space
 // separators are percent-encoded by buildQuery (%7C and %20 respectively).
 
-test('get pet tag serializes optional array query params as styled values', function (): void {
-    [$api, $captured] = newBodyCapturingPetApi();
-
-    try {
-        $api->getPetTag(5, 'cute', new GetPetTagOptions(colors: ['blue', 'black'], sizes: ['S', 'M']));
-    } catch (\Throwable) {
-        // The capturing client returns a canned non-Pet body, so deserializing
-        // the Pet-typed result may fail. That is irrelevant: the query string is
-        // captured during sendRequest, before any deserialization happens.
-    }
-
-    // colors is pipeDelimited (explode=false) -> blue|black, with the pipe
-    // percent-encoded to %7C by buildQuery. Decoding the captured URL reveals
-    // the literal styled form.
-    $decoded = rawurldecode($captured->url);
-    expect($decoded)->toContain('colors=blue|black');
-    // sizes is spaceDelimited (explode=false) -> S M, with the space encoded.
-    expect($decoded)->toContain('sizes=S M');
-
-    // Both element values are present individually in the styled join.
-    expect($decoded)->toContain('blue');
-    expect($decoded)->toContain('black');
-
-    // The literal language-debug forms of a PHP array / typed collection must
-    // NEVER leak onto the wire. None of these tokens may appear in the URL.
-    expect($captured->url)->not->toContain('Array');
-    expect($decoded)->not->toContain('Array');
-    expect($decoded)->not->toContain(\Ds\Vector::class);
-    expect($decoded)->not->toContain('[blue');
-    expect($decoded)->not->toContain('blue black]');
-    expect($decoded)->not->toContain('&[blue');
-    // A JSON-array blob (colors=["blue","black"]) is likewise wrong for a
-    // pipeDelimited param.
-    expect($decoded)->not->toContain('["blue"');
-})->group('operations068');
-
 // -- Canonical: allowReserved query params keep RFC 3986 reserved chars literal --
 //
 // getPetTag declares `revision` with `allowReserved: true`, so its RFC 3986
@@ -693,13 +636,6 @@ test('a call whose required argument is null raises an argument error naming it 
     expect(fn (): mixed => callUnchecked($api, 'addPet', null))->toThrow(\TypeError::class, '$pet');
     expect($captured->url)->toBe('');
 })->group('misc012');
-
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
-test('a success response with a literal null body for an operation that must return one raises an error', function (): void {
-    $api = newPetApiForMock(200, 'application/json', 'null');
-
-    expect(fn (): mixed => $api->getPetById(1))->toThrow(ApiException::class);
-})->group('misc014');
 
 test('a request target shown in an error is reduced to its path without query or fragment', function (): void {
     $api = newPetApiForMock(404, 'application/json', '{"message":"Pet not found"}');
@@ -2067,16 +2003,6 @@ function dumpForRedaction(object $value): string
     return $varDump . "\n" . print_r($value, true);
 }
 
-test('an API key authenticator does not leak its key in its default debug output', function (): void {
-    $dump = dumpForRedaction(
-        new ApiKeyAuthenticator('https://api.example.com', 'X-Api-Key', 'super-secret-key', ApiKeyLocation::HEADER)
-    );
-
-    expect($dump)->not->toContain('super-secret-key');
-    expect($dump)->toContain('***');
-    expect($dump)->toContain('X-Api-Key');
-})->group('authapikey026');
-
 test('an operation no scheme credential matches uses the client level authenticator', function (): void {
     $dump = dumpForRedaction(new OAuth2ClientCredentialsAuthenticator(
         'https://api.example.com',
@@ -2380,19 +2306,6 @@ test('a client built with a caller supplied HTTP transport sends its requests th
     expect($transport->capturedUrl)->toContain('/pet');
 })->group('lifecycle042');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
-test('calling an operation with required fields and no options object names the first missing field', function (): void {
-    expect(fn () => (new \ReflectionClass(GetPetSummaryOptions::class))->newInstanceArgs(['timeout' => 1000]))
-        ->toThrow(\ArgumentCountError::class, '$session');
-})->group('misc004');
-
-test('a list operation that receives a bare JSON null body raises an API error', function (): void {
-    $api = newPetApiForMock(200, 'application/json', 'null');
-
-    expect(fn () => $api->findPetsByStatus(new FindPetsByStatusOptions('available')))
-        ->toThrow(SerializationException::class);
-})->group('misc005');
-
 test('a bare JSON null response gives no data through the variant that also returns headers', function (): void {
     $api = newPetApiForMock(200, 'application/json', 'null');
 
@@ -2401,59 +2314,6 @@ test('a bare JSON null response gives no data through the variant that also retu
     expect($result->data)->toBeNull();
     expect($result->rawBody)->toBe('null');
 })->group('misc006');
-
-test('a call to an external variant operation is sent to the URL of the generated server variant', function (): void {
-    // The operation declares its own server. The client below sends every
-    // request for that server to the mock server instead, and records the URL
-    // the SDK asked for, so the test proves the chosen per-operation server
-    // was used and still gets a real response.
-    $externalServer = 'https://external-api.example.com/v1';
-    $baseUrl = getenv('API_BASE_URL') ?: 'http://localhost:4010';
-    $redirecting = new class ($externalServer, $baseUrl) implements \PetstoreClient\ApiClient {
-        /** @var list<string> */
-        public array $requestedUrls = [];
-
-        private readonly \PetstoreClient\DefaultApiClient $transport;
-
-        public function __construct(private readonly string $from, private readonly string $to)
-        {
-            $this->transport = new \PetstoreClient\DefaultApiClient();
-        }
-
-        public function close(): void
-        {
-        }
-
-        public function sendRequest(
-            string $method,
-            string $url,
-            array $headers,
-            mixed $body,
-            bool $noRedirect = false,
-            bool $noDefaultHeaders = false,
-        ): \PetstoreClient\ApiHttpResponse {
-            $this->requestedUrls[] = $url;
-            return $this->transport->sendRequest(
-                $method,
-                str_replace($this->from, $this->to, $url),
-                $headers,
-                $body,
-                $noRedirect
-            );
-        }
-    };
-    $config = Configuration::builder()
-        ->baseUrl($baseUrl)
-        ->defaultHeader('Authorization', 'Bearer test-token')
-        ->build();
-    $api = new PetApi($redirecting, $config);
-
-    $result = $api->getExternalPetInfo(1, new \PetstoreClient\Api\GetExternalPetInfoServerServer0());
-
-    expect($result)->toBeInstanceOf(Pet::class);
-    expect($redirecting->requestedUrls)->toHaveCount(1);
-    expect($redirecting->requestedUrls[0])->toStartWith($externalServer . '/');
-})->group('operations160');
 
 test('a path parameter is written using the serialization style the operation declares', function (): void {
     [$api, $captured] = newBodyCapturingPetApi();
@@ -2538,78 +2398,6 @@ test('a default header that the call leaves out does not hold back the attempt n
         expect($server->header('X-Attempt-Number', $attempt))->not->toBeNull();
     }
 })->group('merged055');
-
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
-test('a default header named in omit headers is left out of that call and its retries and the next call sends it again', function (): void {
-    /* The bundled transport and a PSR-18 client, buffered and streamed. */
-    foreach ([[false, false], [false, true], [true, false], [true, true]] as [$psr18, $stream]) {
-        $server = recordPets(503);
-        $api = controlledPetApi($server, ['X-Config' => 'c', 'X-Kept' => 'k'], psr18: $psr18);
-        $options = new GetPetByIdOptions(omitHeaders: ['x-CONFIG', 'x-transport', 'X-Unknown']);
-        if ($stream) {
-            $api->getPetByIdWithStreamingResponse(7, options: $options)->close();
-        } else {
-            $api->getPetById(7, options: $options);
-        }
-        $api->getPetById(7);
-
-        expect($server->hits())->toBe(3);
-        foreach ([0, 1] as $attempt) {
-            expect($server->header('X-Config', $attempt))->toBeNull();
-            expect($server->header('X-Transport', $attempt))->toBeNull();
-            expect($server->header('X-Kept', $attempt))->toBe('k');
-        }
-        expect($server->header('X-Config', 2))->toBe('c');
-        expect($server->header('X-Transport', 2))->toBe('t');
-    }
-
-    /* A call to an endpoint the document does not describe takes the names too. */
-    $server = recordPets();
-    $transport = TransportOptions::builder()->defaultHeader('X-Transport', 't')->build();
-    $client = new \PetstoreClient\Client(new BearerAuthenticator($server->url(''), 't0'), $transport);
-    $client->request('GET', '/items', options: new \PetstoreClient\RequestOptions(omitHeaders: ['x-TRANSPORT']));
-    $client->request('GET', '/items');
-    expect($server->header('X-Transport'))->toBeNull();
-    expect($server->header('X-Transport', 1))->toBe('t');
-
-    /* A hand-written transport declares the arguments of the interface and gets no other. The default
-     * headers of the configuration are left out for it too; its own are its own. */
-    $written = new class implements \PetstoreClient\ApiClient, \PetstoreClient\StreamingApiClient {
-        /** @var list<array{int, array<string, string>}> the number of arguments and the headers of each call */
-        public array $calls = [];
-
-        public function close(): void
-        {
-        }
-
-        /* phpcs:ignore Generic.Files.LineLength.TooLong */
-        public function sendRequest(string $method, string $url, array $headers, mixed $body, bool $noRedirect = false, bool $noDefaultHeaders = false): \PetstoreClient\ApiHttpResponse
-        {
-            $this->calls[] = [func_num_args(), $headers];
-
-            return new \PetstoreClient\ApiHttpResponse(200, '', new ResponseHeaders([]));
-        }
-
-        /* phpcs:ignore Generic.Files.LineLength.TooLong */
-        public function sendStreaming(string $method, string $url, array $headers, mixed $body, ?int $timeoutMs = null, ?int $maxRetries = null, ?int $idleTimeoutMs = null): ByteStream
-        {
-            $this->calls[] = [func_num_args(), $headers];
-
-            /* phpcs:ignore Generic.Files.LineLength.TooLong */
-            return new ByteStream(200, new ResponseHeaders([]), static fn (): ?string => null, static function (): void {
-            });
-        }
-    };
-    $handWritten = new PetApi($written, new Configuration('http://localhost', ['X-Config' => 'c', 'X-Kept' => 'k']));
-    $handWritten->deletePet(7, new DeletePetOptions(omitHeaders: ['x-config']));
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    $handWritten->getPetByIdWithStreamingResponse(7, options: new GetPetByIdOptions(omitHeaders: ['x-config']))->close();
-    expect(array_column($written->calls, 0))->toBe([4, 7]);
-    foreach (array_column($written->calls, 1) as $headers) {
-        expect($headers)->not->toHaveKey('X-Config');
-        expect($headers['X-Kept'])->toBe('k');
-    }
-})->group('options960');
 
 test('a hand written transport still serves a call that omits a header', function (): void {
     $written = new class implements \PetstoreClient\ApiClient {

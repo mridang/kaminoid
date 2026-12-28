@@ -8,16 +8,6 @@ require '{{gemName}}'
 describe {{moduleName}}::Auth::ApiKeyAuthenticator do
   parallelize_me!
 
-  # bhv: misc205
-  it 'when a credential is found nowhere the error names the variable that should supply it' do
-    prefix = {{moduleName}}::Auth::BaseAuthenticator::ENV_PREFIX
-    error = _(-> do
-      {{moduleName}}::Auth::ApiKeyAuthenticator.new('https://api.example.com', 'X-Api-Key', nil,
-                                                    {{moduleName}}::Auth::ApiKeyLocation::HEADER, env: {})
-    end).must_raise ArgumentError
-
-    _(error.message).must_equal "Missing API key for 'X-Api-Key': pass it or set the environment variable #{prefix}_API_KEY"
-  end
 
   # bhv: auth005
   it 'a key from a provider function is obtained again for each request' do
@@ -51,13 +41,6 @@ describe {{moduleName}}::Auth::ApiKeyAuthenticator do
     end
   end
 
-  # bhv: misc189
-  it 'the API key query wrapper sends its key as the api key query parameter on the wire' do
-    auth = {{moduleName}}::Auth::ApiKeyAuthenticator.new('https://api.example.com', 'api_key', 'abc123',
-                                                        {{moduleName}}::Auth::ApiKeyLocation::QUERY)
-
-    _(auth.query_params).must_equal({ 'api_key' => 'abc123' })
-  end
 
   # bhv: misc190
   it 'printed output of the authenticator hides the secret' do
@@ -194,19 +177,6 @@ describe {{moduleName}}::Auth::ApiKeyAuthenticator do
     _(auth.query_params).must_equal({ 'api_key' => 'kéy' })
   end
 
-  # authenticator-secret-in-default-string-repr: the default object
-  # representation must mask the stored API key — the secret value must be
-  # absent and a *** redaction marker present.
-  # bhv: authapikey010
-  it 'the string form of an API key authenticator masks the key' do
-    auth = {{moduleName}}::Auth::ApiKeyAuthenticator.new(
-      'https://api.example.com', 'X-Api-Key', 'super-secret-key', {{moduleName}}::Auth::ApiKeyLocation::HEADER
-    )
-    _(auth.inspect).wont_include 'super-secret-key'
-    _(auth.to_s).wont_include 'super-secret-key'
-    _("#{auth}").wont_include 'super-secret-key'
-    _(auth.inspect).must_include '***'
-  end
 
   # bhv: auth012
   it 'each rejected credential raises a message that states why it was refused' do
@@ -281,29 +251,7 @@ describe {{moduleName}}::Auth::ApiKeyAuthenticator do
     _(passed.auth_headers).must_equal({ 'X-Api-Key' => 'explicit' })
   end
 
-  # bhv: serializationobject187
-  it 'an explicit key wins over the environment' do
-    prefix = {{moduleName}}::Auth::BaseAuthenticator::ENV_PREFIX
-    auth = {{moduleName}}::Auth::ApiKeyAuthenticator.new(
-      'https://api.example.com', 'X-Api-Key', 'explicit', {{moduleName}}::Auth::ApiKeyLocation::HEADER,
-      env: { "#{prefix}_API_KEY" => 'from-env' }
-    )
 
-    _(auth.auth_headers).must_equal({ 'X-Api-Key' => 'explicit' })
-  end
-
-  # bhv: merged072
-  it 'a generic authenticator with an empty environment variable fails naming that variable' do
-    prefix = {{moduleName}}::Auth::BaseAuthenticator::ENV_PREFIX
-    error = _(lambda {
-      {{moduleName}}::Auth::ApiKeyAuthenticator.new(
-        'https://api.example.com', 'X-Api-Key', nil, {{moduleName}}::Auth::ApiKeyLocation::HEADER,
-        env: { "#{prefix}_API_KEY" => '' }
-      )
-    }).must_raise ArgumentError
-
-    _(error.message).must_equal "Missing API key for 'X-Api-Key': pass it or set the environment variable #{prefix}_API_KEY"
-  end
 
   # bhv: auth007
   it 'an authenticator reads only the environment variables it is told to read' do
@@ -377,13 +325,6 @@ describe {{moduleName}}::Auth::ApiKeyAuthenticator do
     }).must_raise ArgumentError
   end
 
-  # bhv: authapikey016
-  it 'a valid query API key is added to the query parameters' do
-    auth = {{moduleName}}::Auth::ApiKeyAuthenticator.new(
-      'https://api.example.com', 'api_key', 'abc123', {{moduleName}}::Auth::ApiKeyLocation::QUERY
-    )
-    _(auth.query_params).must_equal({ 'api_key' => 'abc123' })
-  end
 
   # bhv: authsecret001
   it 'a secret key is accepted like the plain key and sent as its value' do

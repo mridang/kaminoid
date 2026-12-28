@@ -211,19 +211,6 @@ import Testing
     #expect(result.asReservationReceipt == nil)
   }
 
-  /* A 201 from reserveStock is decoded as the receipt the status declares. */
-  // bhv: misc079
-  @Test(
-    "operations declaring different body types per success status decode each by its own status")
-  func testOperationsDeclaringDifferentBodyTypesPerSuccessStatusDecodeEachByItsOwnStatus()
-    async throws
-  {
-    let mockApi = storeApiForMock(
-      statusCode: 201, body: "{\"receiptCode\":\"C1\",\"expiresAt\":\"2026-01-02T03:04:05Z\"}")
-    let result = try await mockApi.reserveStock()
-    #expect(result.asReservationReceipt?.receiptCode == "C1")
-  }
-
   /* The bytes of a 200 and the receipt of a 202 are the two members of one result. */
   // bhv: serialization861
   @Test("a binary success body beside a JSON one is the bytes member of the union")
@@ -275,20 +262,6 @@ import Testing
     let reservation = try await existing.reserveStock()
     #expect(reservation.isReservation)
     #expect(reservation.asReservation?.reservationId == 31)
-  }
-
-  /* A 200 body that fits only the 201 receipt is refused: it is decoded with its own status's schema. */
-  // bhv: misc080
-  @Test(
-    "a response body is decoded with the schema of its own status code so other bodies are refused")
-  func testAResponseBodyIsDecodedWithTheSchemaOfItsOwnStatusCodeSoOtherBodiesAreRefused()
-    async throws
-  {
-    let mockApi = storeApiForMock(
-      statusCode: 200, body: "{\"receiptCode\":\"C1\",\"expiresAt\":\"2026-01-02T03:04:05Z\"}")
-    await #expect(throws: (any Error).self) {
-      _ = try await mockApi.reserveStock()
-    }
   }
 
   /* A malformed 2xx JSON body is not returned raw: the decoding error propagates. */

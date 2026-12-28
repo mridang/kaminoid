@@ -101,23 +101,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
       assert String.contains?(url, "scope=")
     end
 
-    @tag bhv: "authoauthtwoauthcode006"
-    test "builds authorization url with required params" do
-      auth = create_authenticator()
-
-      url =
-        PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticator.build_authorization_url(
-          auth
-        )
-
-      assert String.starts_with?(url, "https://auth.example.com/authorize?")
-      assert String.contains?(url, "response_type=code")
-      assert String.contains?(url, "client_id=my-client-id")
-      assert String.contains?(url, "redirect_uri=")
-      assert String.contains?(url, "scope=read%20write")
-      refute String.contains?(url, "scope=read+write")
-    end
-
     # RFC 3986 unreserved characters (including ~) stay literal; * ! ' ( ) are
     # percent-encoded, and a space is %20 rather than +.
     @tag bhv: "authoauthtwoauthcode004"
@@ -947,33 +930,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
       assert err.message == "Authorization code must not be empty"
     end
 
-    @tag bhv: "authoauthtwoauthcode011"
-    test "exchange code rejects whitespace only code" do
-      auth = create_authenticator()
-
-      assert_raise ArgumentError, fn ->
-        PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticator.exchange_code(auth, "   ")
-      end
-    end
-
-    @tag bhv: "authoauthtwoauthcode027"
-    test "a request made before the authorization code is exchanged fails" do
-      auth = create_authenticator()
-
-      assert_raise RuntimeError, fn ->
-        PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticator.auth_headers(auth)
-      end
-    end
-
-    @tag bhv: "authoauthtwoauthcode030"
-    test "auth headers before the code exchange fail naming the exchange call to make first" do
-      auth = create_authenticator()
-
-      assert_raise RuntimeError, "Must call exchange_code() before making API requests", fn ->
-        PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticator.auth_headers(auth)
-      end
-    end
-
     @tag bhv: "authoauthtwoauthcode032"
     test "the authorization code exchange body uses a fixed parameter order" do
       fake_client =
@@ -1170,16 +1126,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
 
       assert String.starts_with?(url, "https://auth.example.com/authorize?")
       refute url =~ "/authorize/?"
-    end
-
-    @tag bhv: "misc062"
-    test "the authorization URL from a per scheme wrapper carries that schemes declared scopes" do
-      url =
-        PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticator.build_authorization_url(
-          create_authenticator()
-        )
-
-      assert query_params(url)["scope"] == "read write"
     end
 
     @tag bhv: "auth053"

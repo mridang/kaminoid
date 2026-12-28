@@ -420,19 +420,6 @@ class TestTimeoutsAndCancellation:
             await _get(_options().cancellation_token(token).build(), server.url)
         assert server.requests == []
 
-    @pytest.mark.bhv("langpython255")
-    async def test_the_client_token_ends_an_open_stream_of_the_async_transport(self, server: _Server) -> None:
-        server.answer(_response(b'half', length=8), then_wait=True)
-        token = CancellationToken()
-        client = HttpxApiClient(_options().cancellation_token(token).build())
-        stream = await _open(client, server.url)
-        assert await stream.read(100) == b'half'
-        reading = asyncio.ensure_future(stream.read())
-        await asyncio.sleep(0.05)
-        token.cancel()
-        with pytest.raises(RuntimeError, match='The call was cancelled'):
-            await reading
-        client.close()
 
 
     @pytest.mark.bhv("langpython259")

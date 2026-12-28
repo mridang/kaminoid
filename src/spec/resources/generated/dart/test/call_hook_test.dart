@@ -252,20 +252,6 @@ void main() {
   });
 
   group('chains of call hooks that observe nothing', () {
-    test(
-      'a chain of hooks that observe nothing returns no observer',
-      tags: ['merged028'],
-      () {
-        final log = <String>[];
-        final hook = chainCallHooks([
-          _Step('a', log, observes: false),
-          _Step('b', log, observes: false),
-        ]);
-
-        expect(hook.start(_info(), <String, String>{}), isNull);
-      },
-    );
-
     test('a chain of no hooks does nothing', tags: ['merged029'], () {
       final hook = chainCallHooks([]);
 

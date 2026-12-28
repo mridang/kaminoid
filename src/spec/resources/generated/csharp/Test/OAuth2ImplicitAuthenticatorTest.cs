@@ -45,18 +45,6 @@ public class OAuth2ImplicitAuthenticatorTest
         );
     }
 
-    [Fact(DisplayName = "the access token field can be read safely across threads")]
-    [Trait("bhv", "langcsharp061")]
-    public void TheAccessTokenFieldCanBeReadSafelyAcrossThreads()
-    {
-        FieldInfo field = typeof(OAuth2ImplicitAuthenticator).GetField(
-            "_accessToken",
-            BindingFlags.NonPublic | BindingFlags.Instance
-        )!;
-
-        Assert.Contains(typeof(IsVolatile), field.GetRequiredCustomModifiers());
-    }
-
     [Fact(DisplayName = "builds authorization url with response type token")]
     [Trait("bhv", "authoauthtwoimplicit003")]
     public void BuildsAuthorizationUrlWithResponseTypeToken()

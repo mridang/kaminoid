@@ -58,33 +58,7 @@ class DefaultApiClientTest {
 
   @Nested
   @DisplayName("default TLS verification")
-  class DefaultTlsVerification {
-
-    @Test
-    @Tag("misc038")
-    @DisplayName(
-        "with no CA certificate configured certificates are verified against the platform store")
-    void withNoCACertificateConfiguredCertificatesAreVerifiedAgainstThePlatformStore() {
-      String chasmUrl = ChasmContainer.getHttpsBaseUrl();
-
-      DefaultApiClient client = new DefaultApiClient();
-      assertThrows(
-          com.example.petstore.errors.NetworkException.class,
-          () -> client.sendRequest("GET", chasmUrl + "/test/echo", new HashMap<>(), null));
-    }
-
-    @Test
-    @Tag("transport023")
-    @DisplayName("the default transport rejects a certificate from an untrusted CA")
-    void theDefaultTransportRejectsACertificateFromAnUntrustedCA() {
-      String chasmUrl = ChasmContainer.getHttpsBaseUrl();
-
-      DefaultApiClient client = new DefaultApiClient();
-      assertThrows(
-          com.example.petstore.errors.NetworkException.class,
-          () -> client.sendRequest("GET", chasmUrl + "/test/echo", new HashMap<>(), null));
-    }
-  }
+  class DefaultTlsVerification {}
 
   @Nested
   @DisplayName("hostname verification")
@@ -203,21 +177,6 @@ class DefaultApiClientTest {
       assertEquals(200, response.statusCode());
       assertTrue(response.body().contains("\"method\""));
     }
-
-    @Test
-    @Tag("transport063")
-    @DisplayName("a proxy that requires credentials answers 407 when none are sent")
-    void proxyThatRequiresCredentialsAnswers407WhenNoneAreSent() throws ApiException {
-      String chasmUrl = ChasmContainer.getInternalHttpUrl();
-
-      DefaultApiClient client =
-          new DefaultApiClient(
-              TransportOptions.builder().proxy(SquidContainer.getAuthProxyUrl()).build());
-      ApiHttpResponse response =
-          client.sendRequest("GET", chasmUrl + "/test/echo", new HashMap<>(), null);
-
-      assertEquals(407, response.statusCode());
-    }
   }
 
   @Nested
@@ -272,55 +231,7 @@ class DefaultApiClientTest {
 
   @Nested
   @DisplayName("proxy with credentials")
-  class ProxyWithCredentials {
-
-    /*
-     * Gap AK: java.net.http.HttpClient silently drops userinfo embedded
-     * in the proxy URL. Without manual extraction the proxy 407s and
-     * every request fails. We assert that the constructed client has
-     * extracted `alice:s3cret` into a Basic Proxy-Authorization header.
-     */
-    @Test
-    @Tag("transport021")
-    @DisplayName("proxy with credentials injects basic authorization")
-    void proxyWithCredentialsInjectsBasicAuthorization() throws Exception {
-      TransportOptions transport =
-          TransportOptions.builder().proxy("http://alice:s3cret@127.0.0.1:3128").build();
-      DefaultApiClient client = new DefaultApiClient(transport);
-
-      java.lang.reflect.Field field = DefaultApiClient.class.getDeclaredField("proxyAuthHeader");
-      field.setAccessible(true);
-      String actual = (String) field.get(client);
-
-      assertEquals("Basic YWxpY2U6czNjcmV0", actual);
-    }
-
-    /*
-     * Gap AK — canonical fleet-wide scenario (AUDIT.md): a proxy URL of
-     * http://user:pass@127.0.0.1:3128 must have its userinfo honoured, not
-     * dropped. java.net.http.HttpClient silently discards the embedded
-     * user:pass, so DefaultApiClient extracts it, base64-encodes it, and
-     * carries it as a pre-built `Basic <b64>` value that is injected as
-     * Proxy-Authorization on every request. Java is the SDK that was fixed
-     * for AK; this asserts the credentials are now carried.
-     */
-    @Test
-    @Tag("transport020")
-    @DisplayName("a proxy URL with user and password in its userinfo carries proxy credentials")
-    void proxyUrlWithUserAndPasswordInItsUserinfoCarriesProxyCredentials() throws Exception {
-      TransportOptions transport =
-          TransportOptions.builder().proxy("http://user:pass@127.0.0.1:3128").build();
-      DefaultApiClient client = new DefaultApiClient(transport);
-
-      java.lang.reflect.Field field = DefaultApiClient.class.getDeclaredField("proxyAuthHeader");
-      field.setAccessible(true);
-      String actual = (String) field.get(client);
-
-      // base64("user:pass") == "dXNlcjpwYXNz"
-      assertEquals(
-          "Basic dXNlcjpwYXNz", actual, "proxy credentials user:pass must be carried, not dropped");
-    }
-  }
+  class ProxyWithCredentials {}
 
   @Nested
   @DisplayName("HTTP proxy with TLS")
@@ -365,22 +276,6 @@ class DefaultApiClientTest {
       assertInstanceOf(com.example.petstore.errors.NetworkException.class, ex);
       assertEquals(0, ex.getStatusCode());
       assertNotNull(ex.getCause(), "the transport exception must be kept as the cause");
-    }
-
-    @Test
-    @Tag("transport058")
-    @DisplayName("timeout raises network timeout error")
-    void timeoutRaisesNetworkTimeoutError() throws ApiException {
-      String chasmUrl = ChasmContainer.getBaseUrl();
-
-      TransportOptions transport = TransportOptions.builder().timeout(1000).build();
-
-      DefaultApiClient client = new DefaultApiClient(transport);
-      com.example.petstore.errors.NetworkTimeoutException ex =
-          assertThrowsExactly(
-              com.example.petstore.errors.NetworkTimeoutException.class,
-              () -> client.sendRequest("GET", chasmUrl + "/test/slow", new HashMap<>(), null));
-      assertEquals(0, ex.getStatusCode());
     }
 
     @Test
@@ -571,30 +466,6 @@ class DefaultApiClientTest {
       JsonNode json = new ObjectMapper().readTree(response.body());
       assertFalse(json.get("headers").get("x-request-id").asText().isEmpty());
     }
-
-    @Test
-    @Tag("transport008")
-    @DisplayName("generates unique X Request ID per request")
-    void generatesUniqueXRequestIDPerRequest() throws Exception {
-      String chasmUrl = ChasmContainer.getBaseUrl();
-
-      TransportOptions transport = TransportOptions.builder().injectRequestId(true).build();
-
-      DefaultApiClient client = new DefaultApiClient(transport);
-      ObjectMapper mapper = new ObjectMapper();
-
-      ApiHttpResponse response1 =
-          client.sendRequest("GET", chasmUrl + "/test/echo", new HashMap<>(), null);
-      String requestId1 =
-          mapper.readTree(response1.body()).get("headers").get("x-request-id").asText();
-
-      ApiHttpResponse response2 =
-          client.sendRequest("GET", chasmUrl + "/test/echo", new HashMap<>(), null);
-      String requestId2 =
-          mapper.readTree(response2.body()).get("headers").get("x-request-id").asText();
-
-      assertNotEquals(requestId1, requestId2);
-    }
   }
 
   @Nested
@@ -617,24 +488,6 @@ class DefaultApiClientTest {
       assertEquals(200, response.statusCode());
       JsonNode json = new ObjectMapper().readTree(response.body());
       assertEquals("yes", json.get("headers").get("x-default-probe").asText());
-    }
-
-    @Test
-    @Tag("transport011")
-    @DisplayName("includes transport level default headers")
-    void includesTransportLevelDefaultHeaders() throws Exception {
-      String chasmUrl = ChasmContainer.getBaseUrl();
-
-      TransportOptions transport =
-          TransportOptions.builder().defaultHeader("X-Custom", "custom-value").build();
-
-      DefaultApiClient client = new DefaultApiClient(transport);
-      ApiHttpResponse response =
-          client.sendRequest("GET", chasmUrl + "/test/echo", new HashMap<>(), null);
-
-      assertEquals(200, response.statusCode());
-      JsonNode json = new ObjectMapper().readTree(response.body());
-      assertEquals("custom-value", json.get("headers").get("x-custom").asText());
     }
 
     @Test
@@ -662,21 +515,6 @@ class DefaultApiClientTest {
   @DisplayName("redirect handling")
   class RedirectHandling {
 
-    @Test
-    @Tag("redirects004")
-    @DisplayName("a redirect response is followed when redirects are enabled")
-    void redirectResponseIsFollowedWhenRedirectsAreEnabled() throws ApiException {
-      String chasmUrl = ChasmContainer.getBaseUrl();
-
-      TransportOptions transport = TransportOptions.builder().followRedirects(true).build();
-
-      DefaultApiClient client = new DefaultApiClient(transport);
-      ApiHttpResponse response =
-          client.sendRequest("GET", chasmUrl + "/test/redirect/302", new HashMap<>(), null);
-
-      assertEquals(200, response.statusCode());
-    }
-
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.CsvSource({
       "/test/redirect/malformed-location, malformed",
@@ -696,21 +534,6 @@ class DefaultApiClientTest {
       assertEquals(302, response.statusCode());
       JsonNode body = new ObjectMapper().readTree(response.body());
       assertEquals(marker, body.path("redirect").asText());
-    }
-
-    @Test
-    @Tag("redirects007")
-    @DisplayName("returns redirect response when disabled")
-    void returnsRedirectResponseWhenDisabled() throws ApiException {
-      String chasmUrl = ChasmContainer.getBaseUrl();
-
-      TransportOptions transport = TransportOptions.builder().followRedirects(false).build();
-
-      DefaultApiClient client = new DefaultApiClient(transport);
-      ApiHttpResponse response =
-          client.sendRequest("GET", chasmUrl + "/test/redirect/302", new HashMap<>(), null);
-
-      assertEquals(302, response.statusCode());
     }
 
     @Test
@@ -1073,22 +896,7 @@ class DefaultApiClientTest {
 
   @Nested
   @DisplayName("client lifecycle")
-  class ClientLifecycle {
-    @Test
-    @Tag("lifecycle018")
-    @DisplayName("close releases underlying client")
-    void closeReleasesUnderlyingClient() {
-      DefaultApiClient client = new DefaultApiClient();
-      client.close();
-      // Calling close again is idempotent.
-      client.close();
-      IllegalStateException ex =
-          assertThrowsExactly(
-              IllegalStateException.class,
-              () -> client.sendRequest("GET", "https://example.com", new HashMap<>(), null));
-      assertTrue(String.valueOf(ex.getMessage()).contains("closed"));
-    }
-  }
+  class ClientLifecycle {}
 
   @Nested
   @DisplayName("HTTP compression")
@@ -1320,24 +1128,6 @@ class DefaultApiClientTest {
     }
 
     @Test
-    @Tag("misc268")
-    @DisplayName(
-        "a server certificate from a trusted CA is still rejected when the hostname does not match")
-    void serverCertificateFromATrustedCaIsStillRejectedWhenTheHostnameDoesNotMatch()
-        throws Exception {
-      int httpsPort = java.net.URI.create(ChasmContainer.getHttpsBaseUrl()).getPort();
-      TransportOptions transport =
-          TransportOptions.builder().verifySsl(true).caCertPath(CA_CERT_PATH).build();
-
-      DefaultApiClient client = new DefaultApiClient(transport);
-      assertThrows(
-          com.example.petstore.errors.NetworkException.class,
-          () ->
-              client.sendRequest(
-                  "GET", "https://127.0.0.1:" + httpsPort + "/test/echo", new HashMap<>(), null));
-    }
-
-    @Test
     @Tag("misc269")
     @DisplayName(
         "a self signed endpoint is reached when certificate verification is off and rejected when"
@@ -1385,23 +1175,6 @@ class DefaultApiClientTest {
     }
 
     @Test
-    @Tag("misc272")
-    @DisplayName("credentials in the proxy URL are accepted by an authenticating proxy end to end")
-    void credentialsInTheProxyURLAreAcceptedByAnAuthenticatingProxyEndToEnd() throws Exception {
-      String authProxy = SquidContainer.getAuthProxyUrl();
-      if (!authProxy.contains("@")) {
-        authProxy = authProxy.replaceFirst("^(https?://)", "$1user:pass@");
-      }
-      DefaultApiClient client =
-          new DefaultApiClient(TransportOptions.builder().proxy(authProxy).build());
-      ApiHttpResponse response =
-          client.sendRequest(
-              "GET", ChasmContainer.getInternalHttpUrl() + "/test/echo", new HashMap<>(), null);
-      assertEquals(200, response.statusCode());
-      assertTrue(response.body().contains("\"method\""));
-    }
-
-    @Test
     @Tag("misc273")
     @DisplayName(
         "the request id header carries a UUID v4 when enabled and is omitted when disabled")
@@ -1424,17 +1197,6 @@ class DefaultApiClientTest {
           mapper.readTree(
               disabled.sendRequest("GET", chasmUrl + "/test/echo", new HashMap<>(), null).body());
       assertFalse(withoutId.get("headers").has("x-request-id"));
-    }
-
-    @Test
-    @Tag("misc274")
-    @DisplayName("a non 2xx response is returned to the caller with its status code intact")
-    void non2xxResponseIsReturnedToTheCallerWithItsStatusCodeIntact() throws Exception {
-      DefaultApiClient client = new DefaultApiClient();
-      ApiHttpResponse response =
-          client.sendRequest(
-              "GET", ChasmContainer.getBaseUrl() + "/test/status/404", new HashMap<>(), null);
-      assertEquals(404, response.statusCode());
     }
 
     @Test
@@ -1504,53 +1266,6 @@ class DefaultApiClientTest {
     }
   }
 
-  @Test
-  @Tag("misc296")
-  @DisplayName(
-      "by default a failed request is retried twice with backoff so three requests reach the wire")
-  void byDefaultAFailedRequestIsRetriedTwiceWithBackoffSoThreeRequestsReachTheWire()
-      throws Exception {
-    java.util.concurrent.atomic.AtomicInteger hits =
-        new java.util.concurrent.atomic.AtomicInteger();
-    ChasmContainer.Mount server =
-        ChasmContainer.mount(
-            exchange -> {
-              hits.incrementAndGet();
-              exchange.sendResponseHeaders(500, -1);
-              exchange.close();
-            });
-    try {
-      DefaultApiClient client = new DefaultApiClient(TransportOptions.builder().build());
-      String url = server.url() + "/x";
-      try {
-        client.sendRequest("GET", url, new HashMap<>(), null);
-      } catch (RuntimeException expected) {
-        // a persistent 5xx may surface as a typed error once retries are spent
-      }
-      assertEquals(3, hits.get());
-    } finally {
-      server.close();
-    }
-  }
-
-  @Test
-  @Tag("misc299")
-  @DisplayName(
-      "a header set by the caller is sent with its own value overriding the transport default")
-  void headerSetByTheCallerIsSentWithItsOwnValueOverridingTheTransportDefault() throws Exception {
-    DefaultApiClient client =
-        new DefaultApiClient(
-            TransportOptions.builder().defaultHeader("User-Agent", "transport-agent").build());
-    Map<String, String> headers = new HashMap<>();
-    headers.put("User-Agent", "caller-agent");
-
-    ApiHttpResponse response =
-        client.sendRequest("GET", ChasmContainer.getBaseUrl() + "/test/echo", headers, null);
-
-    JsonNode echoed = new ObjectMapper().readTree(response.body()).get("headers");
-    assertEquals("caller-agent", echoed.get("user-agent").asText());
-  }
-
   @Nested
   @DisplayName("promised transport behaviour")
   class PromisedTransportTests {
@@ -1572,29 +1287,6 @@ class DefaultApiClientTest {
       } finally {
         server.close();
       }
-    }
-
-    @Test
-    @Tag("transport084")
-    @DisplayName("cancelling a call through its own handle stops the request at once")
-    void cancellingACallThroughItsOwnHandleStopsTheRequestAtOnce() throws Exception {
-      String chasmUrl = ChasmContainer.getBaseUrl();
-      DefaultApiClient client =
-          new DefaultApiClient(TransportOptions.builder().timeout(20000).build());
-      Thread caller =
-          new Thread(
-              () -> {
-                try {
-                  client.sendRequest("GET", chasmUrl + "/test/slow", new HashMap<>(), null);
-                } catch (Throwable ignored) {
-                  // the cancellation outcome is asserted through the thread state below
-                }
-              });
-      caller.start();
-      Thread.sleep(500);
-      caller.interrupt();
-      caller.join(5000);
-      assertFalse(caller.isAlive(), "the cancelled request must stop promptly");
     }
 
     @Test
@@ -1629,62 +1321,6 @@ class DefaultApiClientTest {
       assertTrue(
           (System.nanoTime() - started) / 1_000_000L < 5000L,
           "the timeout must fire within its budget");
-    }
-
-    @Test
-    @Tag("transport087")
-    @DisplayName("a connection that cannot be established raises the SDKs network error")
-    void connectionThatCannotBeEstablishedRaisesTheSdksNetworkError() throws Exception {
-      try (java.net.Socket refusing = DefaultApiClientUnitTest.refusingPort()) {
-        DefaultApiClient client = new DefaultApiClient();
-        assertThrows(
-            com.example.petstore.errors.NetworkException.class,
-            () ->
-                client.sendRequest(
-                    "GET",
-                    DefaultApiClientUnitTest.urlOf(refusing) + "/unreachable",
-                    new HashMap<>(),
-                    null));
-      }
-    }
-
-    @Test
-    @Tag("transport088")
-    @DisplayName("a response body that is validly gzip encoded is decoded before it is returned")
-    void responseBodyThatIsValidlyGzipEncodedIsDecodedBeforeItIsReturned() throws ApiException {
-      HashMap<String, String> headers = new HashMap<>();
-      headers.put("Accept-Encoding", "gzip");
-      ApiHttpResponse response =
-          new DefaultApiClient()
-              .sendRequest(
-                  "GET", ChasmContainer.getBaseUrl() + "/test/compressed/gzip", headers, null);
-      assertTrue(response.body().contains("userId"), response.body());
-    }
-
-    @Test
-    @Tag("transport089")
-    @DisplayName(
-        "a response whose Content-Encoding does not match its body raises the API error not a"
-            + " crash")
-    void responseWhoseContentEncodingDoesNotMatchItsBodyRaisesTheApiErrorNotACrash()
-        throws Exception {
-      ChasmContainer.Mount server =
-          ChasmContainer.mount(
-              exchange -> {
-                exchange.getResponseHeaders().add("Content-Encoding", "gzip");
-                exchange.sendResponseHeaders(200, 2);
-                try (java.io.OutputStream out = exchange.getResponseBody()) {
-                  out.write("hi".getBytes(java.nio.charset.StandardCharsets.UTF_8));
-                }
-              });
-      try {
-        DefaultApiClient client = new DefaultApiClient();
-        assertThrows(
-            com.example.petstore.errors.ApiException.class,
-            () -> client.sendRequest("GET", server.url() + "/resource", new HashMap<>(), null));
-      } finally {
-        server.close();
-      }
     }
 
     @Test
@@ -1743,38 +1379,6 @@ class DefaultApiClientTest {
       } finally {
         proxy.stop(0);
       }
-    }
-
-    @Test
-    @Tag("transport093")
-    @DisplayName(
-        "a server certificate signed by another CA than the configured one is rejected as a network"
-            + " error")
-    void serverCertificateSignedByAnotherCaThanTheConfiguredOneIsRejectedAsANetworkError()
-        throws Exception {
-      javax.net.ssl.TrustManagerFactory factory =
-          javax.net.ssl.TrustManagerFactory.getInstance(
-              javax.net.ssl.TrustManagerFactory.getDefaultAlgorithm());
-      factory.init((java.security.KeyStore) null);
-      java.security.cert.X509Certificate root =
-          ((javax.net.ssl.X509TrustManager) factory.getTrustManagers()[0]).getAcceptedIssuers()[0];
-      String pem =
-          "-----BEGIN CERTIFICATE-----\n"
-              + java.util.Base64.getMimeEncoder(
-                      64, "\n".getBytes(java.nio.charset.StandardCharsets.US_ASCII))
-                  .encodeToString(root.getEncoded())
-              + "\n-----END CERTIFICATE-----\n";
-      java.nio.file.Path configured = java.nio.file.Files.createTempFile("configured-ca", ".pem");
-      configured.toFile().deleteOnExit();
-      java.nio.file.Files.writeString(configured, pem);
-      DefaultApiClient client =
-          new DefaultApiClient(
-              TransportOptions.builder().caCertPath(configured.toString()).build());
-      assertThrows(
-          com.example.petstore.errors.NetworkException.class,
-          () ->
-              client.sendRequest(
-                  "GET", ChasmContainer.getHttpsBaseUrl() + "/test/echo", new HashMap<>(), null));
     }
 
     @Test

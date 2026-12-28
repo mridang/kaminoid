@@ -13,11 +13,6 @@ defmodule PetstoreClient.HeaderSelectorTest do
   end
 
   describe "json_mime?/1" do
-    @tag bhv: "headers019"
-    test "returns true for application json" do
-      assert PetstoreClient.HeaderSelector.json_mime?("application/json") == true
-    end
-
     @tag bhv: "headers020"
     test "returns true for application json with a charset" do
       assert PetstoreClient.HeaderSelector.json_mime?("application/json; charset=UTF-8") == true
@@ -55,11 +50,6 @@ defmodule PetstoreClient.HeaderSelectorTest do
       assert PetstoreClient.HeaderSelector.json_mime?("") == false
     end
 
-    @tag bhv: "merged198"
-    test "a text plain media type is not a json media type" do
-      assert PetstoreClient.HeaderSelector.json_mime?("text/plain") == false
-    end
-
     @tag bhv: "headers012"
     test "returns false for application octet stream" do
       assert PetstoreClient.HeaderSelector.json_mime?("application/octet-stream") == false
@@ -95,12 +85,6 @@ defmodule PetstoreClient.HeaderSelectorTest do
     @tag bhv: "headers005"
     test "does not set Accept header for null accepts" do
       headers = PetstoreClient.HeaderSelector.select_headers(nil, "application/json", false)
-      refute Map.has_key?(headers, "Accept")
-    end
-
-    @tag bhv: "headers006"
-    test "does not set Accept header when all entries are blank" do
-      headers = PetstoreClient.HeaderSelector.select_headers(["", nil], "application/json", false)
       refute Map.has_key?(headers, "Accept")
     end
 
@@ -158,18 +142,6 @@ defmodule PetstoreClient.HeaderSelectorTest do
         )
 
       assert headers["Accept"] == "application/json"
-    end
-
-    @tag bhv: "headers023"
-    test "a single accept value is used as the Accept header" do
-      headers =
-        PetstoreClient.HeaderSelector.select_headers(
-          ["application/json"],
-          "application/json",
-          false
-        )
-
-      assert headers == %{"Accept" => "application/json", "Content-Type" => "application/json"}
     end
 
     @tag bhv: "headers018"

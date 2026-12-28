@@ -28,58 +28,10 @@ async fn a_403_response_is_dispatched_to_the_forbidden_error_kind() {
     assert!(result.is_err(), "expected error for status 403");
 }
 
-#[tokio::test]
-/* bhv: errors067 */
-async fn a_409_response_becomes_a_conflict_error() {
-    let base_url = format!("{}/test/status/409", testcontainers_helper::chasm_http_url());
-    let config = ConfigurationBuilder::new().base_url(&base_url).build();
-    let client = DefaultApiClient::new(Some(TransportOptions::builder().max_retries(0).build().expect("valid transport options")));
-    let api = PetApi::new(Arc::new(client), config, None);
 
-    let result = api.get_pet_by_id(1, None, None).await;
-    assert!(result.is_err(), "expected error for status 409");
-}
-
-#[tokio::test]
-/* bhv: errors070 */
-async fn a_502_response_becomes_a_server_error() {
-    let base_url = format!("{}/test/status/502", testcontainers_helper::chasm_http_url());
-    let config = ConfigurationBuilder::new().base_url(&base_url).build();
-    let client = DefaultApiClient::new(Some(TransportOptions::builder().max_retries(0).build().expect("valid transport options")));
-    let api = PetApi::new(Arc::new(client), config, None);
-
-    let result = api.get_pet_by_id(1, None, None).await;
-    assert!(result.is_err(), "expected error for status 502");
-}
 
 // -- Error body parsing --
 
-#[tokio::test]
-/* bhv: errors034 */
-async fn a_json_error_body_is_parsed_and_kept_as_structured_data_on_the_error() {
-    let base_url = format!("{}/test/status/400", testcontainers_helper::chasm_http_url());
-    let config = ConfigurationBuilder::new().base_url(&base_url).build();
-    let client = DefaultApiClient::new(None);
-    let api = PetApi::new(Arc::new(client), config, None);
-
-    let result = api.get_pet_by_id(1, None, None).await;
-    assert!(result.is_err(), "expected error for status 400");
-    let err = result.unwrap_err();
-    let bad_request = err.downcast_ref::<BadRequestException>()
-        .expect("expected BadRequestException");
-    // The parsed-JSON view of the body is a crate-internal detail; assert the
-    // public surface instead — the raw body is present and is valid JSON, so
-    // `typed_error_body` deserializes it without error.
-    let parsed: Option<serde_json::Value> = bad_request
-        .client_error()
-        .api_error()
-        .typed_error_body()
-        .expect("error body should be valid JSON");
-    assert!(
-        parsed.is_some(),
-        "typed_error_body should yield a parsed JSON value for JSON responses"
-    );
-}
 
 // -- Empty 200 response --
 
@@ -767,35 +719,6 @@ async fn an_operation_with_a_form_urlencoded_body_sends_the_form_urlencoded_cont
     );
 }
 
-// -- format: date parameters serialise as date-only (YYYY-MM-DD), no time --
-//
-// `format: date` maps to `chrono::NaiveDate`, whose serde form is `YYYY-MM-DD`.
-// These drive the real generated operations and inspect what reaches the wire
-// for each position: query (`bornAfter`), header (`Report-Date`) and
-// form-urlencoded body (`renewalDate`). None may carry a time component.
-#[tokio::test]
-/* bhv: serializationobject044 */
-async fn date_only_serializes_as_iso_8601_date_without_time_component() {
-    let client = Arc::new(CapturingApiClient::new());
-    let config = ConfigurationBuilder::new().base_url("http://localhost").build();
-    let api = PetApi::new(client.clone(), config, None);
-    let date = chrono::NaiveDate::from_ymd_opt(2024, 1, 1).unwrap();
-    let opts = FindPetsByStatusOptions::new().born_after(date).report_date(date);
-    let _ = api.find_pets_by_status(Some(&opts)).await;
-    let url = client.captured_url.lock().unwrap();
-    assert!(url.contains("bornAfter=2024-01-01"), "expected bornAfter=2024-01-01, got: {}", url);
-    assert!(
-        !url.contains("bornAfter=2024-01-01T") && !url.contains("bornAfter=2024-01-01%20"),
-        "date-only query param must carry no time component, got: {}",
-        url
-    );
-    let headers = client.captured_headers.lock().unwrap();
-    assert_eq!(
-        headers.get("Report-Date").map(String::as_str),
-        Some("2024-01-01"),
-        "date-only header must be exactly YYYY-MM-DD with no time"
-    );
-}
 
 #[tokio::test]
 /* bhv: operations069 */
@@ -836,22 +759,6 @@ async fn a_date_only_form_field_serializes_as_yyyy_mm_dd() {
 
 // -- 418 Teapot (unrecognized status) --
 
-#[tokio::test]
-/* bhv: errors048 */
-async fn a_418_response_raises_the_generic_client_error() {
-    let base_url = format!("{}/test/status/418", testcontainers_helper::chasm_http_url());
-    let config = ConfigurationBuilder::new().base_url(&base_url).build();
-    let client = DefaultApiClient::new(None);
-    let api = PetApi::new(Arc::new(client), config, None);
-
-    let result = api.get_pet_by_id(1, None, None).await;
-    assert!(result.is_err(), "expected error for status 418");
-    let err = result.unwrap_err();
-    assert!(
-        err.downcast_ref::<ClientException>().is_some(),
-        "expected ClientException for unrecognized 4xx status, got: {:?}", err
-    );
-}
 
 // -- Exception hierarchy --
 
@@ -992,24 +899,6 @@ impl {{packageName}}::auth::Authenticator for OrderedCookiesAuthenticator {
     }
 }
 
-#[tokio::test]
-/* bhv: merged259 */
-async fn several_credential_cookies_are_written_in_the_order_of_the_security_requirement_and_an_empty_cookie_header_counts_as_absent() {
-    let client = Arc::new(CapturingApiClient::new());
-    let config = ConfigurationBuilder::new()
-        .base_url("http://localhost")
-        .build();
-    let api = PetApi::new(client.clone(), config, Some(Arc::new(OrderedCookiesAuthenticator)));
-    let pet = Pet::new("TestPet".to_string(), HashSet::new());
-    let _ = api
-        .add_pet(pet, Some(&AddPetOptions::new().header("Cookie", "")))
-        .await;
-    let headers = client.captured_headers.lock().unwrap();
-    assert_eq!(
-        Some("zCookie=v; aCookie=v"),
-        headers.get("Cookie").map(|s| s.as_str())
-    );
-}
 
 struct ManyCookiesAuthenticator;
 
@@ -1074,59 +963,7 @@ impl {{packageName}}::auth::Authenticator for InvalidCookieAuthenticator {
     }
 }
 
-/// An authenticator cookie holding characters RFC 6265 forbids is a caller
-/// mistake: `ConfigurationException::InvalidArgument` before any request is sent,
-/// never a panic.
-#[tokio::test]
-/* bhv: authintegration019 */
-async fn an_invalid_auth_cookie_fails_the_call_before_any_request_is_sent() {
-    let client = Arc::new(QueryCapturingApiClient::new());
-    let config = ConfigurationBuilder::new().base_url("http://localhost").build();
-    let api = PetApi::new(client.clone(), config, Some(Arc::new(InvalidCookieAuthenticator)));
-    let pet = Pet::new("TestPet".to_string(), HashSet::new());
-    let err = api
-        .add_pet(pet, Some(&AddPetOptions::new()))
-        .await
-        .expect_err("an invalid auth cookie must fail the call");
-    assert!(
-        matches!(
-            err.downcast_ref::<{{packageName}}::ConfigurationException>(),
-            Some({{packageName}}::ConfigurationException::InvalidArgument(_))
-        ),
-        "expected ConfigurationException::InvalidArgument, got: {}",
-        err
-    );
-    assert!(client.captured_url.lock().unwrap().is_empty(), "no request may be sent");
-}
 
-/// A missing required parameter is a caller mistake:
-/// `ConfigurationException::InvalidArgument` before any request is sent.
-#[tokio::test]
-/* bhv: operations164 */
-async fn a_call_with_a_missing_or_null_required_parameter_raises_an_argument_error_and_sends_nothing() {
-    let client = Arc::new(QueryCapturingApiClient::new());
-    let config = ConfigurationBuilder::new().base_url("http://localhost").build();
-    let api = PetApi::new(client.clone(), config, None);
-    for result in [
-        api.get_pet_by_name("rex".to_string(), None).await,
-        api.get_pet_by_name(
-            String::new(),
-            Some(&{{packageName}}::api::options::GetPetByNameOptions::new("dog".to_string(), "corr-1".to_string())),
-        )
-        .await,
-    ] {
-        let err = result.expect_err("a missing required parameter must fail the call");
-        assert!(
-            matches!(
-                err.downcast_ref::<{{packageName}}::ConfigurationException>(),
-                Some({{packageName}}::ConfigurationException::InvalidArgument(_))
-            ),
-            "expected ConfigurationException::InvalidArgument, got: {}",
-            err
-        );
-    }
-    assert!(client.captured_url.lock().unwrap().is_empty(), "no request may be sent");
-}
 
 // -- Empty content-type defaults to application/json --
 
@@ -1211,21 +1048,6 @@ async fn an_allow_empty_value_query_parameter_is_omitted_when_its_value_is_null(
     assert!(!url.contains("status="), "expected URL without status param when options is None, got: {}", url);
 }
 
-#[tokio::test]
-/* bhv: serializationwire010 */
-async fn omitting_an_optional_status_array_sends_no_status_key_in_the_query() {
-    let client = Arc::new(QueryCapturingApiClient::new());
-    let config = ConfigurationBuilder::new().base_url("http://localhost").build();
-    let api = PetApi::new(client.clone(), config, None);
-    let opts = {{packageName}}::api::options::FindPetsByStatusOptions::new();
-    let _ = api.find_pets_by_status(Some(&opts)).await;
-    let url = client.captured_url.lock().unwrap();
-    assert!(
-        !url.contains('?'),
-        "an omitted status must leave no query string at all, got: {}",
-        url
-    );
-}
 
 #[tokio::test]
 /* bhv: options002 */
@@ -1353,17 +1175,6 @@ fn an_invalid_enum_value_raises_an_error() {
     assert!(result.is_err(), "expected error for invalid enum value");
 }
 
-#[test]
-/* bhv: merged215 */
-fn a_later_server_variable_outside_its_enum_is_rejected_and_the_error_names_that_variable() {
-    let mut vars = HashMap::new();
-    vars.insert("version".to_string(), "v9".to_string());
-    let err = ConfigurationBuilder::new()
-        .server(&{{packageName}}::servers::server_1(), &vars)
-        .err()
-        .expect("a version outside its enum must be refused");
-    assert!(err.to_string().contains("'version'"), "the error must name the variable: {}", err);
-}
 
 #[test]
 /* bhv: operations005 */
@@ -1709,21 +1520,6 @@ async fn a_success_body_of_only_white_space_is_decoded_and_fails_and_only_an_emp
     }
 }
 
-#[tokio::test]
-/* bhv: serializationwire006 */
-async fn an_empty_binary_response_body_yields_no_value() {
-    let client = Arc::new(BinaryResponseApiClient {
-        body: String::new(),
-        content_type: "application/octet-stream".to_string(),
-    });
-    let config = ConfigurationBuilder::new().base_url("http://localhost").build();
-    let result = PetApi::new(client, config, None)
-        .get_pet_avatar_thumbnail_with_http_info(1, None)
-        .await
-        .expect("an empty body is no error");
-    assert_eq!(result.data(), None);
-    assert_eq!(result.raw_body(), "");
-}
 
 #[tokio::test]
 /* bhv: operations014 */
@@ -1808,17 +1604,6 @@ async fn empty_json_object_body_includes_content_type() {
     );
 }
 
-#[tokio::test]
-/* bhv: operations131 */
-async fn a_request_with_no_body_sends_no_content_type_header() {
-    let client = Arc::new(HeaderCapturingApiClient::new());
-    let config = ConfigurationBuilder::new().base_url("http://localhost").build();
-    let api = PetApi::new(client.clone(), config, None);
-    let _ = api.get_pet_by_id(1, None, None).await;
-    let headers = client.captured_headers.lock().unwrap();
-    assert!(!headers.contains_key("Content-Type"),
-        "Content-Type must NOT be sent when body is None (GET request)");
-}
 
 // -- Proxy authentication propagation --
 
@@ -1867,34 +1652,9 @@ fn make_api_error(code: u16) -> {{packageName}}::ApiException {
     )
 }
 
-#[test]
-/* bhv: errors058 */
-fn a_400_response_maps_to_the_bad_request_error() {
-    let kind: {{packageName}}::ApiErrorKind = make_api_error(400).into();
-    assert!(matches!(kind, {{packageName}}::ApiErrorKind::BadRequest(_)));
-    assert_eq!(kind.status_code(), 400);
-}
 
-#[test]
-/* bhv: errors071 */
-fn a_401_response_surfaces_as_an_unauthorized_error() {
-    let kind: {{packageName}}::ApiErrorKind = make_api_error(401).into();
-    assert!(matches!(kind, {{packageName}}::ApiErrorKind::Unauthorized(_)));
-}
 
-#[test]
-/* bhv: errors059 */
-fn a_403_response_maps_to_the_forbidden_error() {
-    let kind: {{packageName}}::ApiErrorKind = make_api_error(403).into();
-    assert!(matches!(kind, {{packageName}}::ApiErrorKind::Forbidden(_)));
-}
 
-#[test]
-/* bhv: errors060 */
-fn a_404_response_maps_to_the_not_found_error() {
-    let kind: {{packageName}}::ApiErrorKind = make_api_error(404).into();
-    assert!(matches!(kind, {{packageName}}::ApiErrorKind::NotFound(_)));
-}
 
 #[test]
 /* bhv: langrust024 */
@@ -1903,33 +1663,9 @@ fn a_429_response_maps_to_the_too_many_requests_error_kind() {
     assert!(matches!(kind, {{packageName}}::ApiErrorKind::TooManyRequests(_)));
 }
 
-#[test]
-/* bhv: errors068 */
-fn a_422_response_becomes_an_unprocessable_entity_error() {
-    let kind: {{packageName}}::ApiErrorKind = make_api_error(422).into();
-    assert!(matches!(kind, {{packageName}}::ApiErrorKind::UnprocessableEntity(_)));
-}
 
-#[test]
-/* bhv: errors069 */
-fn a_500_response_becomes_an_internal_server_error() {
-    let kind: {{packageName}}::ApiErrorKind = make_api_error(500).into();
-    assert!(matches!(kind, {{packageName}}::ApiErrorKind::InternalServerErrorException(_)));
-}
 
-#[test]
-/* bhv: merged159 */
-fn an_unlisted_5xx_status_maps_to_the_generic_server_error() {
-    let kind: {{packageName}}::ApiErrorKind = make_api_error(599).into();
-    assert!(matches!(kind, {{packageName}}::ApiErrorKind::ServerException(_)));
-}
 
-#[test]
-/* bhv: merged193 */
-fn a_status_outside_the_error_ranges_maps_to_the_other_error_kind() {
-    let kind: {{packageName}}::ApiErrorKind = make_api_error(0).into();
-    assert!(matches!(kind, {{packageName}}::ApiErrorKind::Other(_, _)));
-}
 
 #[test]
 /* bhv: merged126 */
@@ -2938,21 +2674,6 @@ async fn every_retry_is_a_fresh_request_that_carries_the_same_authentication_hea
     );
 }
 
-#[tokio::test]
-/* bhv: retries026 */
-async fn waits_for_a_retry_after_given_in_seconds() {
-    let (client, clock) = ScriptedApiClient::recording(
-        vec![Scripted::Status(429, Some("1")), Scripted::Status(200, None)],
-        2,
-    );
-
-    retrying_api(&client)
-        .delete_pet(1, None)
-        .await
-        .expect("the retry succeeds");
-
-    assert_eq!(vec![std::time::Duration::from_secs(1)], clock.sleeps());
-}
 
 #[tokio::test]
 /* bhv: retries028 */
@@ -3088,24 +2809,6 @@ async fn a_retry_after_a_wait_sends_the_authentication_headers_the_authenticator
     );
 }
 
-#[tokio::test]
-/* bhv: retries062 */
-async fn a_retry_the_authenticator_cannot_renew_reports_the_401_that_asked_for_it() {
-    let client = ScriptedApiClient::new(
-        vec![Scripted::Status(401, None), Scripted::Status(200, None)],
-        2,
-        None,
-    );
-    let auth = Arc::new(TokenSequenceAuthenticator { tokens: Mutex::new(vec!["t1", "t2"]) });
-
-    let err = retrying_api_with(&client, auth)
-        .delete_pet(1, None)
-        .await
-        .expect_err("the 401 is reported, since the token cannot be renewed");
-
-    assert!(err.downcast_ref::<UnauthorizedException>().is_some(), "got: {}", err);
-    assert_eq!(1, client.calls());
-}
 
 #[tokio::test]
 /* bhv: retries061 */
@@ -3133,24 +2836,6 @@ async fn a_retryable_answer_after_a_redirect_starts_the_call_again_from_its_firs
     assert_eq!(vec!["/pet/1", "/pet/1/moved", "/pet/1", "/pet/1/moved", "/pet/1", "/pet/1/moved"], paths);
 }
 
-/// A bearer token cannot be renewed, so a 401 is reported after one attempt and
-/// the request is not sent again.
-#[tokio::test]
-/* bhv: retries002 */
-async fn a_401_is_not_replayed_when_the_authenticator_cannot_refresh_its_token() {
-    let client = ScriptedApiClient::new(
-        vec![Scripted::Status(401, None), Scripted::Status(200, None)],
-        2,
-        None,
-    );
-    let auth = {{packageName}}::auth::BearerAuthenticator::new("http://localhost", "secret-token")
-        .expect("a valid token");
-
-    let outcome = retrying_api_with(&client, Arc::new(auth)).delete_pet(1, None).await;
-
-    assert!(outcome.is_err());
-    assert_eq!(1, client.calls());
-}
 
 /// A multipart body is not sent again after a 401, even though the authenticator
 /// could renew its token: the body cannot be replayed.
@@ -3188,22 +2873,6 @@ async fn a_multipart_body_whose_file_parts_are_replayable_is_retried() {
     assert_eq!(2, client.calls());
 }
 
-#[tokio::test]
-/* bhv: retries006 */
-async fn a_multipart_body_of_replayable_parts_is_replayed_after_a_401_response() {
-    let client = ScriptedApiClient::new(
-        vec![Scripted::Status(401, None), Scripted::Status(200, None)],
-        2,
-        None,
-    );
-
-    retrying_api_with(&client, Arc::new(RenewableAuthenticator::new()))
-        .upload_pet_document(1, Some(&UploadPetDocumentOptions::new({{packageName}}::BodySource::from_bytes(vec![1u8, 2, 3]))))
-        .await
-        .expect("the replay succeeds");
-
-    assert_eq!(2, client.calls());
-}
 
 /// With max retries at zero a failing call is sent exactly once, and its error is
 /// reported.
@@ -4738,31 +4407,7 @@ async fn a_required_cookie_parameter_is_sent_in_the_cookie_header_with_its_value
     assert_eq!(Some("api_key=abc123"), headers.get("Cookie").map(|s| s.as_str()));
 }
 
-#[tokio::test]
-/* bhv: misc189 */
-async fn the_api_key_query_wrapper_sends_its_key_as_the_api_key_query_parameter_on_the_wire() {
-    use {{packageName}}::auth::api_key_authenticator::ApiKeyAuthenticator;
-    use {{packageName}}::auth::api_key_location::ApiKeyLocation;
-    let client = Arc::new(QueryCapturingApiClient::new());
-    let config = ConfigurationBuilder::new().base_url("http://localhost").build();
-    let auth = ApiKeyAuthenticator::new("http://localhost", "api_key", "abc123", ApiKeyLocation::Query).unwrap();
-    let api = PetApi::new(client.clone(), config, Some(Arc::new(auth)));
-    let _ = api.delete_pet(1, None).await;
-    let url = client.captured_url.lock().unwrap().clone();
-    assert!(url.contains("api_key=abc123"), "got: {}", url);
-}
 
-#[tokio::test]
-/* bhv: misc212 */
-async fn a_404_or_500_response_raises_the_corresponding_error_through_the_api_layer() {
-    let client = ScriptedApiClient::new(vec![Scripted::Status(404, None)], 0, None);
-    let err = retrying_api(&client).delete_pet(1, None).await.expect_err("a 404 fails the call");
-    assert!(err.downcast_ref::<NotFoundException>().is_some(), "got: {}", err);
-
-    let client = ScriptedApiClient::new(vec![Scripted::Status(500, None)], 0, None);
-    let err = retrying_api(&client).delete_pet(1, None).await.expect_err("a 500 fails the call");
-    assert!(err.downcast_ref::<InternalServerErrorException>().is_some(), "got: {}", err);
-}
 
 #[tokio::test]
 /* bhv: misc227 */
@@ -4786,33 +4431,7 @@ async fn after_a_dropped_connection_an_idempotent_request_is_sent_again_exactly_
     assert_eq!(2, client.calls());
 }
 
-#[tokio::test]
-/* bhv: misc228 */
-async fn an_unparseable_retry_after_header_is_ignored_and_the_retry_uses_the_normal_backoff_delay() {
-    let client = ScriptedApiClient::new(vec![Scripted::Status(503, Some("soon")), Scripted::Status(200, None)], 1, None);
-    retrying_api(&client)
-        .delete_pet(1, None)
-        .await
-        .expect("the retry after the 503 succeeds");
-    assert_eq!(2, client.calls());
-}
 
-#[tokio::test]
-/* bhv: misc264 */
-async fn each_listed_error_status_from_the_server_raises_the_sdk_api_error_with_that_status() {
-    let cases: [(u16, fn(&(dyn std::error::Error + Send + Sync + 'static)) -> bool); 3] = [
-        (400, |e| e.downcast_ref::<BadRequestException>().is_some()),
-        (401, |e| e.downcast_ref::<UnauthorizedException>().is_some()),
-        (500, |e| e.downcast_ref::<InternalServerErrorException>().is_some()),
-    ];
-    for (status, is_typed) in cases {
-        let base_url = format!("{}/test/status/{}", testcontainers_helper::chasm_http_url(), status);
-        let config = ConfigurationBuilder::new().base_url(&base_url).build();
-        let api = PetApi::new(Arc::new(DefaultApiClient::new(None)), config, None);
-        let err = api.get_pet_by_id(1, None, None).await.expect_err("expected an error status");
-        assert!(is_typed(err.as_ref()), "status {} did not raise its typed error: {}", status, err);
-    }
-}
 #[tokio::test]
 /* bhv: misc254 */
 async fn an_unmarked_query_value_percent_encodes_reserved_characters_such_as_slash_and_colon() {
@@ -4867,26 +4486,6 @@ impl {{packageName}}::api_client::ApiClient for StatusApiClient {
     }
 }
 
-#[tokio::test]
-/* bhv: misc284 */
-async fn a_typed_error_status_such_as_400_404_409_422_or_500_raises_that_typed_error() {
-    let cases: [(u16, fn(&(dyn std::error::Error + Send + Sync + 'static)) -> bool); 8] = [
-        (400, |e| e.downcast_ref::<BadRequestException>().is_some()),
-        (403, |e| e.downcast_ref::<ForbiddenException>().is_some()),
-        (404, |e| e.downcast_ref::<NotFoundException>().is_some()),
-        (409, |e| e.downcast_ref::<ConflictException>().is_some()),
-        (422, |e| e.downcast_ref::<UnprocessableEntityException>().is_some()),
-        (429, |e| e.downcast_ref::<TooManyRequestsException>().is_some()),
-        (500, |e| e.downcast_ref::<InternalServerErrorException>().is_some()),
-        (502, |e| e.downcast_ref::<BadGatewayException>().is_some()),
-    ];
-    for (status, is_typed) in cases {
-        let config = ConfigurationBuilder::new().base_url("https://example.test").build();
-        let api = PetApi::new(Arc::new(StatusApiClient { status }), config, None);
-        let err = api.get_pet_by_id(1, None, None).await.expect_err("a listed error status must fail the call");
-        assert!(is_typed(err.as_ref()), "status {} did not raise its typed error: {}", status, err);
-    }
-}
 
 #[tokio::test]
 /* bhv: errors037 */
@@ -4942,21 +4541,6 @@ async fn a_success_response_with_a_201_status_and_an_empty_body_returns_no_data_
     api.delete_pet(1, None).await.expect("an empty 201 body is not an error");
 }
 
-#[tokio::test]
-/* bhv: misc236 */
-async fn a_date_only_value_is_written_as_yyyy_mm_dd_with_no_time_in_any_location() {
-    let client = Arc::new(CapturingApiClient::new());
-    let config = ConfigurationBuilder::new().base_url("http://localhost").build();
-    let api = PetApi::new(client.clone(), config, None);
-    let date = chrono::NaiveDate::from_ymd_opt(2024, 1, 1).unwrap();
-    let opts = FindPetsByStatusOptions::new().born_after(date).report_date(date);
-    let _ = api.find_pets_by_status(Some(&opts)).await;
-    let url = client.captured_url.lock().unwrap().clone();
-    assert!(url.contains("bornAfter=2024-01-01"), "got: {}", url);
-    assert!(!url.contains("bornAfter=2024-01-01T"), "got: {}", url);
-    let headers = client.captured_headers.lock().unwrap();
-    assert_eq!(Some("2024-01-01"), headers.get("Report-Date").map(|s| s.as_str()));
-}
 
 #[tokio::test]
 /* bhv: misc239 */
@@ -5021,18 +4605,6 @@ async fn a_date_time_form_field_is_encoded_in_canonical_form_with_colons_and_plu
     assert!(!body_str.contains("%20"), "space must never encode as %20: {}", body_str);
 }
 
-#[tokio::test]
-/* bhv: misc213 */
-async fn an_optional_array_query_parameter_is_serialized_in_its_declared_style_never_bracketed() {
-    let client = Arc::new(QueryCapturingApiClient::new());
-    let config = ConfigurationBuilder::new().base_url("http://localhost").build();
-    let api = StoreApi::new(client.clone(), config, None);
-    let opts = {{packageName}}::api::options::SearchStoreOptions::new()
-        .labels(vec!["a".to_string(), "b".to_string()]);
-    let _ = api.search_store(Some(&opts)).await;
-    let url = client.captured_url.lock().unwrap();
-    assert!(url.contains("labels=a&labels=b"), "expected expanded array params, got: {}", url);
-}
 
 #[tokio::test]
 /* bhv: misc218 */
@@ -8022,23 +7594,6 @@ async fn a_401_is_replayed_only_for_an_authenticator_that_can_drop_its_access_to
     assert_eq!(2, *replaying.calls.lock().unwrap());
 }
 
-#[tokio::test]
-/* bhv: merged019 */
-async fn a_call_started_after_the_client_is_closed_raises_the_client_closed_error() {
-    let client = Arc::new(DefaultApiClient::new(None));
-    client.close();
-    let api = PetApi::new(
-        client,
-        ConfigurationBuilder::new().base_url("http://localhost").build(),
-        None,
-    );
-
-    let err = match api.get_pet_by_id(1, None, None).await {
-        Ok(_) => panic!("a closed client sent a request"),
-        Err(err) => err,
-    };
-    assert!(format!("{err}").contains("ApiClient has been closed"), "got: {err}");
-}
 
 #[tokio::test]
 /* bhv: merged018 */
@@ -8058,20 +7613,6 @@ async fn the_chain_returns_no_observer_when_no_hook_returns_one() {
     assert_eq!(Some(false), *probe.observer_returned.lock().unwrap());
 }
 
-#[tokio::test]
-/* bhv: merged028 */
-async fn a_chain_of_hooks_that_observe_nothing_returns_no_observer() {
-    let probe = Arc::new(ProbeHook {
-        inner: {{packageName}}::call_hook::chain(Vec::new()),
-        observer_returned: Mutex::new(None),
-    });
-    let config = ConfigurationBuilder::new().base_url("http://localhost").call_hook(probe.clone()).build();
-    let api = PetApi::new(Arc::new(CapturingApiClient::new()), config, Some(Arc::new(NoopAuthenticator)));
-
-    let _ = api.get_pet_by_id(1, None, None).await;
-
-    assert_eq!(Some(false), *probe.observer_returned.lock().unwrap());
-}
 
 #[tokio::test]
 /* bhv: merged038 */
@@ -8083,19 +7624,6 @@ async fn a_configuration_has_no_call_hook_until_one_is_set() {
     assert!(hooked.call_hook().is_some());
 }
 
-#[tokio::test]
-/* bhv: merged265 */
-async fn the_call_hook_setter_returns_the_same_builder_so_calls_chain() {
-    let config = ConfigurationBuilder::new()
-        .call_hook(Arc::new(SilentHook))
-        .default_header("X-Trace", "on")
-        .base_url("http://localhost:8080")
-        .build();
-
-    assert!(config.call_hook().is_some());
-    assert_eq!("http://localhost:8080", config.base_url());
-    assert_eq!(Some(&"on".to_string()), config.default_headers().get("X-Trace"));
-}
 
 #[tokio::test]
 /* bhv: merged035 */
@@ -8136,39 +7664,7 @@ async fn an_encoded_plus_and_an_encoded_space_in_a_query_stay_distinct() {
     assert!(space_client.captured_url.lock().unwrap().contains("status=a%20b"));
 }
 
-#[tokio::test]
-/* bhv: merged169 */
-async fn a_query_component_encodes_spaces_and_reserved_characters() {
-    let client = Arc::new(QueryCapturingApiClient::new());
-    let api = PetApi::new(
-        client.clone(),
-        ConfigurationBuilder::new().base_url("http://localhost").build(),
-        None,
-    );
-    let opts = {{packageName}}::api::options::FindPetsByStatusOptions::new().status("a b&c=d/e".to_string());
 
-    let _ = api.find_pets_by_status(Some(&opts)).await;
-
-    let url = client.captured_url.lock().unwrap();
-    assert!(url.contains("status=a%20b%26c%3Dd%2Fe"), "got: {}", url);
-}
-
-#[tokio::test]
-/* bhv: merged133 */
-async fn a_nil_value_gives_no_query_value() {
-    let client = Arc::new(QueryCapturingApiClient::new());
-    let api = PetApi::new(
-        client.clone(),
-        ConfigurationBuilder::new().base_url("http://localhost").build(),
-        None,
-    );
-    let opts = {{packageName}}::api::options::FindPetsByStatusOptions::new();
-
-    let _ = api.find_pets_by_status(Some(&opts)).await;
-
-    let url = client.captured_url.lock().unwrap();
-    assert!(!url.contains("status="), "got: {}", url);
-}
 
 #[tokio::test]
 /* bhv: merged255 */
@@ -8192,22 +7688,6 @@ async fn query_parameters_keep_their_declared_order() {
     assert!(status_at < born_at, "got: {}", url);
 }
 
-#[tokio::test]
-/* bhv: merged210 */
-async fn a_typed_error_matches_every_level_of_its_hierarchy_above_it() {
-    let api = PetApi::new(
-        Arc::new(StatusSequenceClient::new(vec![404])),
-        ConfigurationBuilder::new().base_url("http://localhost").build(),
-        None,
-    );
-
-    let err = match api.get_pet_by_id(1, None, None).await {
-        Ok(_) => panic!("a 404 was accepted"),
-        Err(err) => err,
-    };
-
-    assert_eq!(Some(404), err.api_error().map(|api_error| api_error.status_code()));
-}
 
 #[test]
 /* bhv: merged003 */

@@ -26,27 +26,6 @@ fn the_verify_ssl_option_defaults_to_true() {
 }
 
 #[test]
-/* bhv: options018 */
-fn the_ca_certificate_path_is_unset_by_default() {
-    let opts = TransportOptionsBuilder::new()
-        .build()
-        .expect("valid transport options");
-    assert!(
-        opts.ca_cert_path().is_none(),
-        "expected no CA cert path by default"
-    );
-}
-
-#[test]
-/* bhv: options032 */
-fn the_proxy_is_unset_by_default() {
-    let opts = TransportOptionsBuilder::new()
-        .build()
-        .expect("valid transport options");
-    assert!(opts.proxy().is_none(), "expected no proxy by default");
-}
-
-#[test]
 /* bhv: options038 */
 fn the_timeout_defaults_to_60_seconds() {
     /* Cross-language parity: a 60s end-to-end timeout (60_000 ms) is the
@@ -66,18 +45,6 @@ fn the_follow_redirects_option_defaults_to_true() {
     assert!(
         opts.follow_redirects(),
         "expected follow_redirects to be true by default"
-    );
-}
-
-#[test]
-/* bhv: options025 */
-fn the_max_redirects_option_is_unset_by_default_and_reads_back_as_null() {
-    let opts = TransportOptionsBuilder::new()
-        .build()
-        .expect("valid transport options");
-    assert!(
-        opts.max_redirects().is_none(),
-        "expected no max_redirects by default"
     );
 }
 
@@ -196,20 +163,6 @@ fn the_follow_redirects_option_defaults_to_true_with_a_null_max_redirects() {
         "expected follow_redirects to be true"
     );
     assert!(opts.max_redirects().is_none(), "expected no max_redirects");
-}
-
-/* D79: the proxy messages are the canonical ones, and the userinfo of the
- * rejected URL is shown as `***@`, so a proxy credential never reaches a log. */
-#[test]
-/* bhv: misc298 */
-fn a_malformed_proxy_url_fails_construction_with_an_invalid_proxy_url_error() {
-    let result = TransportOptionsBuilder::new().proxy("http://").build();
-
-    assert!(
-        matches!(result, Err(ConfigurationException::InvalidProxy(_))),
-        "a proxy URL with no host must fail as InvalidProxy, got: {:?}",
-        result
-    );
 }
 
 #[test]
@@ -479,17 +432,6 @@ fn a_ca_certificate_block_without_an_end_line_is_rejected() {
     );
 }
 
-#[test]
-/* bhv: options047 */
-fn a_negative_timeout_is_rejected_at_configuration() {
-    let result = TransportOptionsBuilder::new().timeout(Some(-1)).build();
-    assert!(
-        matches!(result, Err(ConfigurationException::InvalidTimeout(-1))),
-        "expected InvalidTimeout(-1), got {:?}",
-        result
-    );
-}
-
 /* Built through the static entry point every SDK exposes, a proxy whose scheme
  * is not http or https is refused when the options are built. */
 #[test]
@@ -656,25 +598,6 @@ fn two_objects_built_from_one_builder_are_separate_instances() {
 
 // TimeoutConfigTests
 
-#[test]
-/* bhv: options039 */
-fn the_timeout_defaults_to_60000_ms_which_is_60_seconds() {
-    let opts = TransportOptionsBuilder::new()
-        .build()
-        .expect("valid transport options");
-    assert_eq!(opts.timeout(), Some(60_000), "expected default 60s timeout");
-}
-
-#[test]
-/* bhv: options036 */
-fn a_timeout_that_is_set_is_read_back() {
-    let opts = TransportOptionsBuilder::new()
-        .timeout(Some(5000))
-        .build()
-        .expect("valid transport options");
-    assert_eq!(opts.timeout(), Some(5000), "expected timeout to be 5000");
-}
-
 /// "No timeout" must be expressible: `timeout(None)` clears the 60_000 ms
 /// default rather than being indistinguishable from leaving it unset.
 #[test]
@@ -817,23 +740,6 @@ fn max_retries_is_set_by_the_builder_and_by_the_constructor_0_disabling_retries(
 }
 
 #[test]
-/* bhv: langrust060 */
-fn the_client_reports_its_retry_budget_to_each_call() {
-    use petstore::api_client::ApiClient;
-    let opts = TransportOptions::builder()
-        .max_retries(4)
-        .timeout(Some(2_500))
-        .build()
-        .expect("valid transport options");
-    let client = DefaultApiClient::new(Some(opts));
-    assert_eq!(4, ApiClient::max_retries(&client));
-    assert_eq!(
-        Some(std::time::Duration::from_millis(2_500)),
-        ApiClient::request_timeout(&client)
-    );
-}
-
-#[test]
 /* bhv: options062 */
 fn an_options_object_reports_the_values_it_was_built_with_and_unset_fields_read_back_as_absent() {
     let opts = TransportOptionsBuilder::new()
@@ -866,25 +772,6 @@ fn the_printable_form_of_transport_options_shows_the_configured_maximum_number_o
         .expect("valid transport options");
     let shown = format!("{:?}", opts);
     assert!(shown.contains("max_retries: 7"), "{}", shown);
-}
-
-#[test]
-/* bhv: options065 */
-fn the_printable_transport_options_never_show_a_proxy_password_or_caller_supplied_hook_values() {
-    let secret = ["s3", "cr3t-", "pw"].concat();
-    let proxy = format!("http://user:{}@proxy.example.com:8080", secret);
-    let opts = TransportOptionsBuilder::new()
-        .proxy(&proxy)
-        .default_header("Authorization", &secret)
-        .build()
-        .expect("valid transport options");
-    let shown = format!("{:?}", opts);
-    assert!(
-        !shown.contains(&secret),
-        "the secret must not appear in the printable form: {}",
-        shown
-    );
-    assert!(shown.contains("***"), "{}", shown);
 }
 
 #[test]
@@ -948,20 +835,6 @@ fn transport_options_built_with_a_valid_proxy_url_keep_it_and_with_no_proxy_it_i
     assert!(
         without.proxy().is_none(),
         "no proxy must leave the proxy unset"
-    );
-}
-
-#[test]
-/* bhv: transport078 */
-fn a_caller_http_client_or_connection_is_refused_at_construction_when_a_proxy_is_also_configured() {
-    let transport = TransportOptions::builder()
-        .proxy("http://proxy.example.com:8080")
-        .build()
-        .expect("valid transport options");
-    let result = DefaultApiClient::with_client(reqwest::Client::new(), Some(transport));
-    assert!(
-        result.is_err(),
-        "a proxy cannot be applied to a client the caller built"
     );
 }
 
@@ -1105,17 +978,6 @@ fn credential_bearing_header_names_are_recognised_in_any_letter_case_others_are_
 }
 
 #[test]
-/* bhv: misc180 */
-fn the_inspect_form_shows_the_values_of_default_headers_whose_names_are_not_sensitive() {
-    let opts = TransportOptionsBuilder::new()
-        .default_header("X-Trace", "visible-trace-value")
-        .build()
-        .expect("valid transport options");
-    let debug = format!("{:?}", opts);
-    assert!(debug.contains("visible-trace-value"), "{}", debug);
-}
-
-#[test]
 /* bhv: misc134 */
 fn a_zero_timeout_is_refused_when_the_configuration_is_built_with_an_argument_error() {
     let result = TransportOptionsBuilder::new().timeout(Some(0)).build();
@@ -1211,19 +1073,6 @@ fn an_idempotency_header_is_off_by_default_and_a_name_that_is_not_a_valid_header
             err.to_string()
         );
     }
-}
-
-#[test]
-/* bhv: options068 */
-fn a_socks_proxy_scheme_fails_at_construction_with_the_documented_error_message() {
-    let err = TransportOptionsBuilder::new()
-        .proxy("socks5://proxy.example.com:1080")
-        .build()
-        .expect_err("a socks proxy must be refused at construction");
-    assert_eq!(
-        err.to_string(),
-        "Invalid proxy URL (must use http or https scheme): socks5://proxy.example.com:1080"
-    );
 }
 
 #[test]

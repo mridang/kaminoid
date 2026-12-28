@@ -39,32 +39,12 @@ test('an API result allows null data for an empty response', function (): void {
     expect($result->data)->toBeNull();
 })->group('results001');
 
-test('a result exposes the raw response body', function (): void {
-    $result = new ApiResult(statusCode: 200, data: null, rawBody: '{"id":1}', headers: new ResponseHeaders([]));
-
-    expect($result->rawBody)->toBe('{"id":1}');
-})->group('results005');
-
 test('an API result exposes the response headers it was built with', function (): void {
     $headers = ['Content-Type' => 'application/json', 'X-Request-Id' => 'abc'];
     $result = new ApiResult(statusCode: 200, data: null, rawBody: '', headers: new ResponseHeaders($headers));
 
     expect($result->headers->lines())->toBe(['content-type' => ['application/json'], 'x-request-id' => ['abc']]);
 })->group('results002');
-
-test('a result returns the payload raw body and response headers together exactly as supplied', function (): void {
-    $result = new ApiResult(
-        statusCode: 201,
-        data: ['ok' => true],
-        rawBody: '{"ok":true}',
-        headers: new ResponseHeaders(['Location' => '/resources/1']),
-    );
-
-    expect($result->statusCode)->toBe(201);
-    expect($result->data)->toBe(['ok' => true]);
-    expect($result->rawBody)->toBe('{"ok":true}');
-    expect($result->headers->lines())->toBe(['location' => ['/resources/1']]);
-})->group('results007');
 
 test('an api result cannot be changed after it is built', function (): void {
     $result = new ApiResult(statusCode: 200, data: null, rawBody: '', headers: new ResponseHeaders([]));

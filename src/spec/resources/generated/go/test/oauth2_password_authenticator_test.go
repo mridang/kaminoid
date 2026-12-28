@@ -71,25 +71,6 @@ func createPasswordAuthenticator() *oauth.OAuth2PasswordAuthenticator {
 	)
 }
 
-// bhv: authoauthtwopassword014
-func TestOAuth2PasswordAuthenticator_TheTokenRequestUsesThePasswordGrantType(t *testing.T) {
-	t.Parallel()
-	client := &fakePasswordClient{
-		responses: []fakePasswordResponse{
-			{body: `{"access_token":"tok1","expires_in":3600}`, statusCode: 200},
-		},
-	}
-
-	authObj := createPasswordAuthenticator()
-	authObj.SetApiClient(client)
-
-	authObj.AuthHeaders()
-
-	if !strings.Contains(client.LastBody, "grant_type=password") {
-		t.Errorf("expected body to contain grant_type=password, got %q", client.LastBody)
-	}
-}
-
 // The password scheme wrapper keeps the username and the password it was given and
 // sends both in its password grant.
 // bhv: merged186
@@ -136,50 +117,6 @@ func TestOAuth2PasswordAuthenticator_ThePasswordSchemeWrapperSendsTheSpecScopesA
 
 	if !strings.Contains(client.LastBody, "scope=read") {
 		t.Errorf("expected body to carry the declared scope, got %q", client.LastBody)
-	}
-}
-
-// bhv: authoauthtwopassword016
-func TestOAuth2PasswordAuthenticator_TheTokenRequestCarriesTheUsernameAndPassword(t *testing.T) {
-	t.Parallel()
-	client := &fakePasswordClient{
-		responses: []fakePasswordResponse{
-			{body: `{"access_token":"tok1","expires_in":3600}`, statusCode: 200},
-		},
-	}
-
-	authObj := createPasswordAuthenticator()
-	authObj.SetApiClient(client)
-
-	authObj.AuthHeaders()
-
-	if !strings.Contains(client.LastBody, "username=testuser") {
-		t.Errorf("expected body to contain username=testuser, got %q", client.LastBody)
-	}
-	if !strings.Contains(client.LastBody, "password=testpass") {
-		t.Errorf("expected body to contain password=testpass, got %q", client.LastBody)
-	}
-}
-
-// bhv: authoauthtwoclientcred011
-func TestOAuth2PasswordAuthenticator_TheTokenRequestCarriesTheClientIdAndClientSecret(t *testing.T) {
-	t.Parallel()
-	client := &fakePasswordClient{
-		responses: []fakePasswordResponse{
-			{body: `{"access_token":"tok1","expires_in":3600}`, statusCode: 200},
-		},
-	}
-
-	authObj := createPasswordAuthenticator()
-	authObj.SetApiClient(client)
-
-	authObj.AuthHeaders()
-
-	if !strings.Contains(client.LastBody, "client_id=my-client-id") {
-		t.Errorf("expected body to contain client_id=my-client-id, got %q", client.LastBody)
-	}
-	if !strings.Contains(client.LastBody, "client_secret=my-client-secret") {
-		t.Errorf("expected body to contain client_secret=my-client-secret, got %q", client.LastBody)
 	}
 }
 

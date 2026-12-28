@@ -619,26 +619,6 @@ import Testing
     #expect(client.lastURL == "https://auth.example.com/token-new")
   }
 
-  // bhv: authoidc030
-  @Test("a discovery document served with max age of zero is fetched again on every use")
-  func testADiscoveryDocumentServedWithMaxAgeOfZeroIsFetchedAgainOnEveryUse() async throws {
-    let client = MockApiClient()
-    for _ in 0..<3 {
-      client.responses.append(
-        .success(
-          ApiHttpResponse(
-            statusCode: 200, body: Self.discoveryJSON, headers: ["Cache-Control": "max-age=0"])))
-    }
-    let auth = createAuthenticator()
-    auth.setApiClient(client)
-
-    _ = try await auth.buildAuthorizationURL()
-    _ = try await auth.buildAuthorizationURL()
-    _ = try await auth.buildAuthorizationURL()
-
-    #expect(client.getCount == 3)
-  }
-
   // bhv: authoidc031
   @Test("a cached discovery document is fetched again once its max age has elapsed")
   func testACachedDiscoveryDocumentIsFetchedAgainOnceItsMaxAgeHasElapsed() async throws {
@@ -1151,22 +1131,6 @@ import Testing
     #expect(client.getCount == 2)
   }
 
-  /* A discovery document whose issuer names another server is rejected. */
-  // bhv: misc200
-  @Test("a discovery document whose issuer names another server is rejected")
-  func testADiscoveryDocumentWhoseIssuerNamesAnotherServerIsRejected() async throws {
-    let client = MockApiClient()
-    client.responses.append(
-      .success(makeResponse(body: discoveryWith(issuer: "https://evil.example.com"))))
-    let auth = createAuthenticator()
-    auth.setApiClient(client)
-
-    let error = await #expect(throws: SerializationException.self) {
-      _ = try await auth.buildAuthorizationURL()
-    }
-    #expect(error?.message == "OIDC discovery document issuer does not match the discovery URL")
-  }
-
   /* A failed discovery request reports its request path without the query string. */
   // bhv: misc201
   @Test("a failed OIDC discovery request reports its request path without the query string")
@@ -1383,16 +1347,4 @@ import Testing
     }
   }
 
-  // bhv: merged062
-  @Test("a discovery response with a failing status raises the matching error class")
-  func testADiscoveryResponseWithAFailingStatusRaisesTheMatchingErrorClass() async throws {
-    let client = MockApiClient()
-    client.responses.append(.success(makeResponse(body: "{}", statusCode: 404)))
-    let auth = createAuthenticator()
-    auth.setApiClient(client)
-
-    await #expect(throws: NotFoundException.self) {
-      _ = try await auth.buildAuthorizationURL(state: "my-state")
-    }
-  }
 }

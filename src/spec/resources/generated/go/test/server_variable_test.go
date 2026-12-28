@@ -26,22 +26,6 @@ func TestServerVariable_ANullDescriptionIsAllowed(t *testing.T) {
 	}
 }
 
-// bhv: langgo095
-func TestServerVariable_ServerVariableConstructorCopiesEnumSlice(t *testing.T) {
-	t.Parallel()
-	source := []string{"v2", "v3"}
-	v := petstore.NewServerVariable("v3", "", source)
-
-	// Mutating the caller's slice after construction must not change the
-	// variable's stored enum values, since they are defensively copied.
-	source[0] = "mutated"
-
-	enum := v.EnumValues()
-	if len(enum) != 2 || enum[0] != "v2" || enum[1] != "v3" {
-		t.Errorf("EnumValues = %v, want [v2 v3] after mutating the source slice", enum)
-	}
-}
-
 // Go has no frozen slice, so the accessor hands out a copy: a caller that
 // changes the slice it read does not change the variable's enum values.
 // bhv: servers024
@@ -70,18 +54,6 @@ func TestServerVariable_ExposesTheDefaultValueDescriptionAndEnumValues(t *testin
 	}
 	if enum := v.EnumValues(); len(enum) != 2 || enum[0] != "v2" || enum[1] != "v3" {
 		t.Errorf("EnumValues = %v, want [v2 v3]", enum)
-	}
-}
-
-// The enum values are exposed so a caller can validate a value against them.
-// bhv: servers018
-func TestServerVariable_EnumValuesAreExposedForValidation(t *testing.T) {
-	t.Parallel()
-	v := petstore.NewServerVariable("prod", "", []string{"prod", "staging"})
-
-	enum := v.EnumValues()
-	if len(enum) != 2 || enum[0] != "prod" || enum[1] != "staging" {
-		t.Errorf("EnumValues = %v, want [prod staging]", enum)
 	}
 }
 

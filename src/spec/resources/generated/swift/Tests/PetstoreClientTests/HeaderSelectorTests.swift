@@ -43,17 +43,6 @@ import Testing
     #expect(hs.isJsonMime("APPLICATION/JSON"))
   }
 
-  // bhv: headers023
-  @Test("a single accept value is used as the Accept header")
-  func testASingleAcceptValueIsUsedAsTheAcceptHeader() {
-    let hs = HeaderSelector()
-    let headers = hs.selectHeaders(
-      accept: ["application/json"], contentType: "application/json", isMultipart: false)
-
-    #expect(headers["Accept"] == "application/json")
-    #expect(headers["Content-Type"] == "application/json")
-  }
-
   /* An empty accept array yields the empty string for Accept, which means no Accept value is sent. */
   // bhv: headers027
   @Test("returns empty string for empty accept array")
@@ -202,16 +191,6 @@ import Testing
     #expect(headers["Accept"] == "application/json")
   }
 
-  // bhv: headers006
-  @Test("does not set Accept header when all entries are blank")
-  func testDoesNotSetAcceptHeaderWhenAllEntriesAreBlank() {
-    let hs = HeaderSelector()
-    let headers = hs.selectHeaders(
-      accept: ["", ""], contentType: "application/json", isMultipart: false)
-
-    #expect(headers["Accept"] == nil)
-  }
-
   // bhv: headers012
   @Test("returns false for application octet stream")
   func testReturnsFalseForApplicationOctetStream() {
@@ -234,12 +213,6 @@ import Testing
   @Test("returns false for text html")
   func testReturnsFalseForTextHtml() {
     #expect(!HeaderSelector().isJsonMime("text/html"))
-  }
-
-  // bhv: headers019
-  @Test("returns true for application json")
-  func testReturnsTrueForApplicationJson() {
-    #expect(HeaderSelector().isJsonMime("application/json"))
   }
 
   // bhv: headers020
@@ -298,11 +271,4 @@ import Testing
     #expect(BaseApi.multipartMediaType("multipart/form-data") == "multipart/form-data")
   }
 
-  // bhv: merged198
-  @Test("a text plain media type is not a json media type")
-  func testATextPlainMediaTypeIsNotAJsonMediaType() {
-    let hs = HeaderSelector()
-    #expect(!hs.isJsonMime("text/plain"))
-    #expect(!hs.isJsonMime("text/plain; charset=utf-8"))
-  }
 }

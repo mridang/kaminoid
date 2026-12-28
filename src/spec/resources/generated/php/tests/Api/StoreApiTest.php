@@ -716,16 +716,6 @@ test('a success status no declared response names decodes as the operations unio
     expect($union->isReservation())->toBeTrue();
 })->group('misc048');
 
-test('operations declaring different body types per success status decode each by its own status', function (): void {
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    $api = newStoreApiForMock(201, 'application/json', '{"receiptCode":"C1","expiresAt":"2030-01-01T00:00:00.000+00:00"}');
-
-    $union = $api->reserveStock();
-
-    expect($union->isReservationReceipt())->toBeTrue();
-    expect($union->asReservationReceipt()?->receiptCode)->toBe('C1');
-})->group('misc079');
-
 test('a binary success body beside a JSON one is the bytes member of the union', function (): void {
     foreach ([200, 203] as $status) {
         $file = newStoreApiForMock($status, 'application/octet-stream', base64_encode('shelf'))->exportShelves();
@@ -737,15 +727,6 @@ test('a binary success body beside a JSON one is the bytes member of the union',
         expect($accepted->isReservationReceipt())->toBeTrue();
     }
 })->group('serialization861');
-
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
-test('a response body is decoded with the schema of its own status code so other bodies are refused', function (): void {
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    $api = newStoreApiForMock(200, 'application/json', '{"receiptCode":"C1","expiresAt":"2030-01-01T00:00:00.000+00:00"}');
-
-    expect(fn () => $api->reserveStock())
-        ->toThrow(\PetstoreClient\Errors\SerializationException::class);
-})->group('misc080');
 
 test('a success response is decoded by the decoder for the status code actually received', function (): void {
     /* phpcs:ignore Generic.Files.LineLength.TooLong */

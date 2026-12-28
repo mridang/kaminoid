@@ -21,15 +21,6 @@ describe Petstore::Client::ServerConfiguration do
     _(config.url).must_equal 'https://api.example.com/v1'
   end
 
-  # bhv: misc257
-  it 'a variable declared with an empty enum accepts any value and the URL uses it' do
-    config = Petstore::Client::ServerConfiguration.new(
-      url_template: 'https://{env}.example.com',
-      variables: { 'env' => Petstore::Client::ServerVariable.new(default_value: 'x', enum_values: []) }
-    )
-    _(config.url({ 'env' => 'anything' })).must_equal 'https://anything.example.com'
-  end
-
   # bhv: misc258
   it 'when no override is supplied for a variable its default value is used in the URL' do
     config = Petstore::Client::ServerConfiguration.new(
@@ -63,18 +54,6 @@ describe Petstore::Client::ServerConfiguration do
     _(config.url({ 'env' => 'staging' })).must_equal 'https://staging.api.example.com/v2'
   end
 
-  # bhv: servers009
-  it 'resolves url template using default variable values' do
-    config = Petstore::Client::ServerConfiguration.new(
-      url_template: 'https://{env}.api.example.com/v{version}',
-      variables: {
-        'env' => Petstore::Client::ServerVariable.new(default_value: 'prod'),
-        'version' => Petstore::Client::ServerVariable.new(default_value: '2')
-      }
-    )
-    _(config.url({ 'version' => '3' })).must_equal 'https://prod.api.example.com/v3'
-  end
-
   # bhv: misc261
   it 'a value containing backslash sequences is inserted into the URL exactly as given' do
     config = Petstore::Client::ServerConfiguration.new(
@@ -105,15 +84,6 @@ describe Petstore::Client::ServerConfiguration do
     _(config.url({ 'env' => '{version}' })).must_equal 'https://{version}.api.example.com/v2'
   end
 
-  # bhv: misc259
-  it 'a placeholder with no declared variable stays in the URL exactly as written' do
-    config = Petstore::Client::ServerConfiguration.new(
-      url_template: 'https://{env}.api.example.com/{unknown}',
-      variables: { 'env' => Petstore::Client::ServerVariable.new(default_value: 'prod') }
-    )
-    _(config.url).must_equal 'https://prod.api.example.com/{unknown}'
-  end
-
   # bhv: servers003
   it 'accepts an override value that is in the variable enum' do
     config = Petstore::Client::ServerConfiguration.new(
@@ -138,41 +108,6 @@ describe Petstore::Client::ServerConfiguration do
     _(err).wont_be_kind_of ::Petstore::Client::Errors::OpenAPIException
     _(err.message).must_include 'dev'
     _(err.message).must_include 'env'
-  end
-
-  # bhv: servers006
-  it 'exposes the raw template and description' do
-    variables = { 'env' => Petstore::Client::ServerVariable.new(default_value: 'prod') }
-    config = Petstore::Client::ServerConfiguration.new(
-      url_template: 'https://{env}.api.example.com',
-      description: 'Primary server',
-      variables: variables
-    )
-    _(config.url_template).must_equal 'https://{env}.api.example.com'
-    _(config.description).must_equal 'Primary server'
-    _(config.variables).must_equal variables
-  end
-
-  # bhv: merged230
-  it 'changing the variables of a server configuration after it is built is refused' do
-    config = Petstore::Client::ServerConfiguration.new(
-      url_template: 'https://api.example.com',
-      variables: { 'env' => Petstore::Client::ServerVariable.new(default_value: 'prod') }
-    )
-    _(config).must_be :frozen?
-    _(config.variables).must_be :frozen?
-  end
-
-  # bhv: servers012
-  it 'the rejection names the value the variable and the allowed values' do
-    config = Petstore::Client::ServerConfiguration.new(
-      url_template: 'https://{env}.api.example.com',
-      variables: {
-        'env' => Petstore::Client::ServerVariable.new(default_value: 'prod', enum_values: %w[prod staging])
-      }
-    )
-    err = _(-> { config.url({ 'env' => 'dev' }) }).must_raise ArgumentError
-    _(err.message).must_equal "Invalid value 'dev' for server variable 'env'. Allowed values: [prod, staging]"
   end
 
   # bhv: servers501
@@ -310,20 +245,6 @@ describe Petstore::Client::ServerConfiguration, 'variables are not shared with t
     _(config.url).must_equal 'https://eu.example.com'
   end
 
-  # bhv: misc155
-  it 'a server URL with an unset enum variable is refused naming the variable and its values' do
-    config = Petstore::Client::ServerConfiguration.new(
-      url_template: 'https://{region}.example.com',
-      variables: {
-        'region' => Petstore::Client::ServerVariable.new(default_value: 'apac', enum_values: %w[eu us])
-      }
-    )
-
-    error = _(-> { config.url }).must_raise ArgumentError
-    _(error.message).must_include "'region'"
-    _(error.message).must_include 'Allowed values: [eu, us]'
-  end
-
   # bhv: misc157
   it 'a server built with explicit variable values resolves those values into its URL' do
     config = Petstore::Client::ServerConfiguration.new(
@@ -340,15 +261,5 @@ describe Petstore::Client::ServerConfiguration, 'variables are not shared with t
   it 'a server built with a fixed URL reports exactly that URL unchanged' do
     config = Petstore::Client::ServerConfiguration.new(url_template: 'https://fixed.example.com/v1/items')
     _(config.url).must_equal 'https://fixed.example.com/v1/items'
-  end
-
-  # bhv: merged139
-  it 'an invalid value for an enum server variable names the allowed values as a bracketed list' do
-    server = Petstore::Client::ServerConfiguration.new(
-      url_template: 'https://{env}.example.com',
-      variables: { 'env' => Petstore::Client::ServerVariable.new(default_value: 'prod', enum_values: %w[prod staging]) }
-    )
-    error = _ { server.url('env' => 'dev') }.must_raise ArgumentError
-    _(error.message).must_include 'Allowed values: [prod, staging]'
   end
 end

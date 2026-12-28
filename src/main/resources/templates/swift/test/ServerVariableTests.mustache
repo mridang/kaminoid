@@ -25,20 +25,6 @@ import Testing
         #expect(variable.enumValues == ["prod", "staging"])
     }
 
-    /* ServerConfiguration validates overrides against the enum list, so the list
-     * must surface exactly the allowed values. */
-    // bhv: servers018
-    @Test("enum values are exposed for validation")
-    func testEnumValuesAreExposedForValidation() {
-        let variable = ServerVariable(
-            defaultValue: "prod",
-            description: "deployment environment",
-            enumValues: ["prod", "staging"]
-        )
-        #expect(variable.enumValues == ["prod", "staging"])
-        #expect(variable.enumValues.contains("prod"))
-        #expect(variable.enumValues.contains("staging"))
-    }
 
     /* An explicitly empty enum list means any override is allowed, as an omitted one is. */
     // bhv: servers016

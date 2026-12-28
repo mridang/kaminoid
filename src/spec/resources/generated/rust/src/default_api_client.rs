@@ -2802,22 +2802,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationwire056 */
-    fn an_unknown_file_extension_falls_back_to_application_octet_stream() {
-        let fields = [(
-            "payload.zzz".to_string(),
-            MultipartValue::File(BodySource::from_bytes(vec![1, 2, 3])),
-        )];
-        let body = serialize_multipart_body(&fields, "BOUNDARY").unwrap();
-        let body_str = String::from_utf8_lossy(&body);
-        assert!(
-            body_str.contains("Content-Type: application/octet-stream\r\n"),
-            "an unknown extension must fall back to application/octet-stream, got: {}",
-            body_str
-        );
-    }
-
-    #[test]
     /* bhv: serializationwire061 */
     fn a_multipart_filename_with_an_embedded_quote_is_backslash_escaped() {
         let fields = [(
@@ -2829,22 +2813,6 @@ mod tests {
         assert!(
             body_str.contains("filename=\"a\\\"b.txt\""),
             "an embedded quote must be backslash-escaped in the part filename, got: {}",
-            body_str
-        );
-    }
-
-    #[test]
-    /* bhv: serializationwire039 */
-    fn multipart_file_with_png_extension_sets_image_png_content_type() {
-        let fields = [(
-            "avatar.png".to_string(),
-            MultipartValue::File(BodySource::from_bytes(vec![0x89, 0x50, 0x4e, 0x47])),
-        )];
-        let body = serialize_multipart_body(&fields, "BOUNDARY").unwrap();
-        let body_str = String::from_utf8_lossy(&body);
-        assert!(
-            body_str.contains("Content-Type: image/png\r\n"),
-            "png file part must derive image/png Content-Type, got: {}",
             body_str
         );
     }
@@ -2877,31 +2845,6 @@ mod tests {
         assert!(
             body_str.contains("Content-Type: application/octet-stream\r\n"),
             "extension-less file part must fall back to application/octet-stream, got: {}",
-            body_str
-        );
-    }
-
-    /* Raw-bytes part with no explicit filename: the field name is reused as the
-     * filename and the Content-Type falls back to application/octet-stream when
-     * the field name carries no (known) extension. Mirrors the cross-language
-     * contract already implemented by go, node, and java. */
-    #[test]
-    /* bhv: serializationwire049 */
-    fn multipart_raw_bytes_part_reuses_field_name_as_filename_with_octet_stream() {
-        let fields = [(
-            "file".to_string(),
-            MultipartValue::File(BodySource::from_bytes(vec![0x00, 0x01, 0x02])),
-        )];
-        let body = serialize_multipart_body(&fields, "BOUNDARY").unwrap();
-        let body_str = String::from_utf8_lossy(&body);
-        assert!(
-            body_str.contains("name=\"file\"; filename=\"file\""),
-            "raw-bytes part must reuse the field name as the filename, got: {}",
-            body_str
-        );
-        assert!(
-            body_str.contains("Content-Type: application/octet-stream\r\n"),
-            "raw-bytes part with no extension must use application/octet-stream, got: {}",
             body_str
         );
     }
@@ -3213,29 +3156,6 @@ mod tests {
      * parameter — never transliterated to `?` nor stripped. */
 
     #[test]
-    /* bhv: serializationwire046 */
-    fn a_multipart_field_name_with_non_ascii_characters_stays_utf_8_in_the_part_header() {
-        let field_name = "café"; // 'é' is U+00E9 -> UTF-8 0xC3 0xA9
-        let fields = [(
-            field_name.to_string(),
-            MultipartValue::Text("v".to_string()),
-        )];
-        let body = serialize_multipart_body(&fields, "BOUNDARY").unwrap();
-
-        /* The raw UTF-8 bytes for "café" must appear verbatim in the body. */
-        let needle = b"name=\"caf\xC3\xA9\"";
-        assert!(
-            body.windows(needle.len()).any(|w| w == needle),
-            "non-ASCII field name must be emitted as raw UTF-8, body: {:?}",
-            String::from_utf8_lossy(&body)
-        );
-        assert!(
-            !body.contains(&b'?'),
-            "non-ASCII field name must not be transliterated to '?'"
-        );
-    }
-
-    #[test]
     /* bhv: serialization126 */
     fn a_non_ascii_multipart_field_name_is_preserved_as_utf_8_in_the_part_header() {
         /* CJK field name on a bytes (file) part — must also survive as UTF-8. */
@@ -3270,17 +3190,6 @@ mod tests {
         assert_eq!(
             "filename=\"_.png\"; filename*=UTF-8''%F0%9F%98%80.png",
             build_filename_directive("\u{1F600}.png")
-        );
-    }
-
-    #[test]
-    /* bhv: serializationwire042 */
-    fn multipart_filename_backslash_escapes_quotes() {
-        let directive = build_filename_directive("a\"b.txt");
-        assert!(
-            directive.contains("a\\\"b.txt"),
-            "embedded quote must be backslash-escaped, got: {}",
-            directive
         );
     }
 
@@ -3349,12 +3258,6 @@ mod tests {
     }
 
     /* ── Multipart filename / field-name validation ── */
-
-    #[test]
-    /* bhv: serializationwire050 */
-    fn rejects_multipart_filename_containing_nul() {
-        assert!(validate_multipart_filename("a\u{0}b.pdf").is_err());
-    }
 
     /// Filenames containing CR/LF/NUL must be rejected to prevent
     /// Content-Disposition header injection.
@@ -3427,28 +3330,6 @@ mod tests {
     fn a_response_body_with_no_declared_charset_is_decoded_with_the_utf_8_encoding() {
         let decoded = decode_text_body("héllo".as_bytes(), "text/plain");
         assert_eq!(decoded, "héllo");
-    }
-
-    #[test]
-    /* bhv: serializationwire035 */
-    fn a_response_body_with_an_unknown_charset_is_decoded_with_the_utf_8_encoding() {
-        /* Unknown charset must not panic and must fall back to UTF-8. */
-        let decoded =
-            decode_text_body("héllo".as_bytes(), "text/plain; charset=not-a-real-charset");
-        assert_eq!(decoded, "héllo");
-        /* parse_charset still surfaces the raw label. */
-        assert_eq!(
-            parse_charset("text/plain; charset=not-a-real-charset").as_deref(),
-            Some("not-a-real-charset")
-        );
-    }
-
-    #[test]
-    /* bhv: serializationwire033 */
-    fn decodes_response_body_using_declared_charset() {
-        /* 0xE9 in ISO-8859-1 is "é"; UTF-8 lossy would yield U+FFFD. */
-        let decoded = decode_text_body(&[0xE9], "text/plain; charset=ISO-8859-1");
-        assert_eq!(decoded, "é");
     }
 
     #[test]

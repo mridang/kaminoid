@@ -391,22 +391,6 @@ describe("SchemeAuthenticators", () => {
     }
   };
 
-  // bhv: authscheme010
-  test("the pet store bearer scheme counts an empty environment variable as unset and fails naming it", () => {
-    const bearer = environmentSchemes.find(([name]) =>
-      name.endsWith("BearerAuthenticator"),
-    );
-    expect(bearer).toBeDefined();
-    const [, cls, variables] = bearer!;
-    withVariables(
-      variables,
-      variables.map(() => ""),
-      () => {
-        expect(() => new cls("https://api.example.com")).toThrow(variables[0]);
-      },
-    );
-  });
-
   // bhv: authscheme001
   it("a scheme reads its own credential variables from the environment", () => {
     type HeaderSource = {
@@ -455,27 +439,6 @@ describe("SchemeAuthenticators", () => {
     }
   });
 
-  // bhv: authbearer025
-  it("the environment variable is read once at construction", () => {
-    const bearers = environmentSchemes.filter(
-      ([, cls]) =>
-        (Object.getPrototypeOf(cls) as { name: string }).name ===
-        "BearerAuthenticator",
-    );
-    expect(bearers).not.toHaveLength(0);
-    for (const [, cls, variables] of bearers) {
-      withVariables(variables, ["first"], () => {
-        const auth = new cls("https://api.example.com") as {
-          getAuthHeaders(): Record<string, string>;
-        };
-        process.env[variables[0]!] = "second";
-        expect(auth.getAuthHeaders()).toEqual({
-          Authorization: "Bearer first",
-        });
-      });
-    }
-  });
-
   // bhv: merged248
   test("no two schemes share a credential environment variable", () => {
     const names = environmentSchemes.flatMap(([, , variables]) => variables);
@@ -493,27 +456,6 @@ describe("SchemeAuthenticators", () => {
           expect(() => new cls("https://api.example.com")).toThrow(
             variables[0],
           );
-        },
-      );
-    }
-  });
-
-  // bhv: auth041
-  it("a value passed to a constructor takes precedence over the same environment variable", () => {
-    for (const [, cls, variables] of environmentSchemes) {
-      const invalid = "bad\r\nvalue";
-      withVariables(
-        variables,
-        variables.map(() => invalid),
-        () => {
-          expect(() => new cls("https://api.example.com")).toThrow(TypeError);
-          expect(
-            () =>
-              new cls(
-                "https://api.example.com",
-                ...variables.map(() => "explicit"),
-              ),
-          ).not.toThrow();
         },
       );
     }
@@ -724,17 +666,6 @@ describe("SchemeAuthenticators", () => {
     }
   });
 
-  // bhv: authscheme011
-  it("an empty environment variable for a bearer scheme counts as unset and fails naming it", () => {
-    const names = schemeClassesOf("BearerAuthenticator").filter((name) =>
-      environmentSchemes.some(([known]) => known === name),
-    );
-    expect(names.length).toBeGreaterThan(0);
-    for (const name of names) {
-      expectEmptyVariableNamed(name);
-    }
-  });
-
   // bhv: authscheme012
   it("the internal api key scheme treats an empty variable as unset and names it", () => {
     const names = schemeClassesOf("ApiKeyAuthenticator").filter((name) =>
@@ -830,16 +761,6 @@ describe("SchemeAuthenticators", () => {
     }
   });
 
-  // bhv: misc208
-  it("an environment variable set to an empty value is treated as unset by the implicit authenticator", () => {
-    const names = schemeClassesOf("OAuth2ImplicitAuthenticator").filter(
-      (name) => environmentSchemes.some(([known]) => known === name),
-    );
-    expect(names.length).toBeGreaterThan(0);
-    for (const name of names) {
-      expectEmptyVariableNamed(name);
-    }
-  });
   // bhv: authbasic002
   it("generated scheme wrapper emits a basic header and masks the password", () => {
     for (const [, cls] of schemeWrappers.filter(

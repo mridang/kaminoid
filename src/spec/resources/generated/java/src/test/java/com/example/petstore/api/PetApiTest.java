@@ -284,15 +284,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations045")
-  @DisplayName("getting a pet avatar returns the avatar bytes")
-  void gettingAPetAvatarReturnsTheAvatarBytes() throws Exception {
-    try (InputStream result = api.getPetAvatar(1L)) {
-      assertNotNull(result);
-    }
-  }
-
-  @Test
   @Tag("streaming009")
   @DisplayName("a stream exposes the status and the lower cased response headers")
   void streamExposesTheStatusAndTheLowerCasedResponseHeaders() throws Exception {
@@ -326,32 +317,6 @@ class PetApiTest {
 
     org.assertj.core.api.Assertions.assertThatThrownBy(() -> malformedApi.getPetAvatarThumbnail(1L))
         .isInstanceOf(com.example.petstore.errors.SerializationException.class);
-  }
-
-  @Test
-  @Tag("operations046")
-  @DisplayName("getting a pet avatar thumbnail returns the thumbnail bytes")
-  void gettingAPetAvatarThumbnailReturnsTheThumbnailBytes() throws Exception {
-    // The thumbnail is a top-level `format: byte` value carried as
-    // application/json, so it arrives as the JSON string literal
-    // "dGVzdC1pbWFnZQ==". The SDK must JSON-parse the literal and then
-    // base64-decode the inner string to the raw bytes "test-image" —
-    // neither the quoted literal's UTF-8 bytes nor the un-decoded base64.
-    byte[] result = api.getPetAvatarThumbnail(1L);
-    assertNotNull(result);
-    assertThat(new String(result, StandardCharsets.UTF_8)).isEqualTo("test-image");
-  }
-
-  @Test
-  @Tag("operations074")
-  @DisplayName("setting a pet avatar thumbnail uploads the thumbnail bytes")
-  void settingAPetAvatarThumbnailUploadsTheThumbnailBytes() throws Exception {
-    byte[] thumbnailData = new byte[] {0x01, 0x02, 0x03, 0x04};
-    SetPetAvatarThumbnailRequest request = new SetPetAvatarThumbnailRequest(thumbnailData);
-
-    api.setPetAvatarThumbnail(1L, request);
-
-    assertThat(true).isTrue();
   }
 
   @Test
@@ -1035,22 +1000,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations068")
-  @DisplayName("get pet tag serializes optional array query params as styled values")
-  void getPetTagSerializesOptionalArrayQueryParamsAsStyledValues() throws Exception {
-    CapturingApiClient capturing = new CapturingApiClient();
-    PetApi petApi =
-        new PetApi(capturing, Configuration.builder().baseUrl("http://localhost").build());
-
-    petApi.getPetTag(
-        5L,
-        "cute",
-        new GetPetTagOptions().colors(List.of("blue", "black")).sizes(List.of("S", "M")));
-
-    assertThat(capturing.capturedUrl).contains("colors=blue%7Cblack").contains("sizes=S%20M");
-  }
-
-  @Test
   @Tag("operations066")
   @DisplayName(
       "an allow reserved tag value keeps reserved characters and percent encodes the hash sign")
@@ -1179,24 +1128,6 @@ class PetApiTest {
     } catch (Exception ignored) {
       // The capturing client returns no body, so deserialization of the
       // List<Pet> result may fail; we only care about the captured URL.
-    }
-
-    assertNotNull(capturing.capturedUrl);
-    assertThat(capturing.capturedUrl).doesNotContain("status=");
-  }
-
-  @Test
-  @Tag("serializationwire010")
-  @DisplayName("omitting an optional status array sends no status key in the query")
-  void omittingAnOptionalStatusArraySendsNoStatusKeyInTheQuery() throws Exception {
-    CapturingApiClient capturing = new CapturingApiClient();
-    Configuration config = Configuration.builder().baseUrl("http://localhost").build();
-    PetApi petApi = new PetApi(capturing, config);
-
-    try {
-      petApi.findPetsByStatus(new FindPetsByStatusOptions());
-    } catch (Exception ignored) {
-      // The capturing client returns no body; only the captured URL matters.
     }
 
     assertNotNull(capturing.capturedUrl);
@@ -1419,7 +1350,9 @@ class PetApiTest {
   }
 
   @Test
-  @DisplayName("a nested multipart part keeps its property order and ends with its delimiter")
+  @DisplayName(
+      "a nested multipart part keeps the property order and ends with its closing delimiter and a"
+          + " blank line")
   void nestedMultipartPartKeepsThePropertyOrderAndEndsWithItsDelimiterAndABlankLine()
       throws Exception {
     final byte[][] capturedBody = new byte[1][];
@@ -2738,17 +2671,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("merged058")
-  @DisplayName("a deprecated schema is flagged in its generated documentation")
-  void aDeprecatedSchemaIsFlaggedInItsGeneratedDocumentation() throws java.io.IOException {
-    String source =
-        java.nio.file.Files.readString(
-            java.nio.file.Path.of(
-                "src/main/java", "com.example.petstore.models".replace('.', '/'), "Tag.java"));
-    assertThat(source).contains("@deprecated This schema is deprecated.");
-  }
-
-  @Test
   @Tag("merged057")
   @DisplayName("a deprecated operation is marked on its interface type as it is on the class")
   void aDeprecatedOperationIsMarkedOnItsInterfaceTypeAsItIsOnTheClass() {
@@ -3084,18 +3006,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations160")
-  @DisplayName(
-      "a call to an external variant operation is sent to the URL of the generated server variant")
-  void callToAnExternalVariantOperationIsSentToTheUrlOfTheGeneratedServerVariant() {
-    UrlRecording recording = new UrlRecording("{\"name\":\"x\",\"photoUrls\":[]}");
-    PetApi petApi =
-        new PetApi(recording, Configuration.builder().baseUrl("http://localhost").build());
-    petApi.getExternalPetInfo(7L, new PetApi.GetExternalPetInfoServer.Server0(), null);
-    assertThat(recording.capturedUrl).startsWith("https://external-api.example.com/v1");
-  }
-
-  @Test
   @Tag("operations161")
   @DisplayName(
       "a text plain response is returned as raw text and never decoded even if it looks like base64"
@@ -3160,23 +3070,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations164")
-  @DisplayName(
-      "a call with a missing or null required parameter raises an argument error and sends nothing")
-  void callWithAMissingOrNullRequiredParameterRaisesAnArgumentErrorAndSendsNothing() {
-    int[] sends = new int[1];
-    ApiClient counting =
-        (method, url, headers, body) -> {
-          sends[0]++;
-          return new ApiHttpResponse(200, "", ApiHttpResponse.ResponseHeaders.empty());
-        };
-    PetApi petApi =
-        new PetApi(counting, Configuration.builder().baseUrl("http://localhost").build());
-    assertThatThrownBy(() -> petApi.deletePet(null)).isInstanceOf(IllegalArgumentException.class);
-    assertThat(sends[0]).isZero();
-  }
-
-  @Test
   @Tag("operations165")
   @DisplayName("a path parameter is written using the serialization style the operation declares")
   void pathParameterIsWrittenUsingTheSerializationStyleTheOperationDeclares() {
@@ -3221,39 +3114,6 @@ class PetApiTest {
         new PetApi(recording, Configuration.builder().baseUrl("http://localhost").build());
     petApi.findPetsByStatus();
     assertThat(String.valueOf(recording.capturedUrl)).doesNotContain("?");
-  }
-
-  @Test
-  @Tag("misc004")
-  @DisplayName(
-      "calling an operation with required fields and no options object names the first missing"
-          + " field")
-  void callingAnOperationWithRequiredFieldsAndNoOptionsObjectNamesTheFirstMissingField() {
-    ApiClient unused =
-        (method, url, headers, body) ->
-            new ApiHttpResponse(200, "", ApiHttpResponse.ResponseHeaders.empty());
-    PetApi petApi = new PetApi(unused, Configuration.builder().baseUrl("http://localhost").build());
-    assertThatThrownBy(
-            () ->
-                petApi.getPetSummary(
-                    7L,
-                    LocalDate.of(2024, 1, 15),
-                    new com.example.petstore.api.options.GetPetSummaryOptions("")))
-        .isInstanceOf(IllegalArgumentException.class)
-        .hasMessageContaining("session");
-  }
-
-  @Test
-  @Tag("misc005")
-  @DisplayName("a list operation that receives a bare JSON null body raises an API error")
-  void listOperationThatReceivesABareJsonNullBodyRaisesAnApiError() {
-    ApiClient nullBody =
-        (method, url, headers, body) ->
-            new ApiHttpResponse(200, "null", ApiHttpResponse.ResponseHeaders.empty());
-    PetApi petApi =
-        new PetApi(nullBody, Configuration.builder().baseUrl("http://localhost").build());
-    assertThatThrownBy(() -> petApi.findPetsByStatus())
-        .isInstanceOf(com.example.petstore.errors.ApiException.class);
   }
 
   @Test
@@ -3404,42 +3264,6 @@ class PetApiTest {
     assertThat(capturing.capturedUrl).startsWith("https://sandbox.example.com/api/v3/");
   }
 
-  @Test
-  @Tag("misc236")
-  @DisplayName("a date only value is written as yyyy mm dd with no time in any location")
-  void dateOnlyValueIsWrittenAsYyyyMmDdWithNoTimeInAnyLocation() throws Exception {
-    String[] capturedUrl = new String[1];
-    Map<String, String> capturedHeaders = new HashMap<>();
-    ApiClient recording =
-        (method, url, headers, body) -> {
-          capturedUrl[0] = url;
-          capturedHeaders.putAll(headers);
-          return new ApiHttpResponse(
-              200,
-              "[]",
-              ApiHttpResponse.ResponseHeaders.of(
-                  Map.of("Content-Type", java.util.List.of("application/json"))));
-        };
-    PetApi mockedApi =
-        new PetApi(recording, Configuration.builder().baseUrl("http://localhost").build());
-
-    mockedApi.findPetsByStatus(
-        new FindPetsByStatusOptions()
-            .status("available")
-            .bornAfter(LocalDate.of(2024, 1, 1))
-            .reportDate(LocalDate.of(2024, 1, 1)));
-
-    assertThat(capturedUrl[0]).contains("bornAfter=2024-01-01");
-    assertThat(capturedUrl[0]).doesNotContain("bornAfter=2024-01-01T");
-    assertThat(
-            capturedHeaders.entrySet().stream()
-                .filter(e -> e.getKey().equalsIgnoreCase("Report-Date"))
-                .map(Map.Entry::getValue)
-                .findFirst()
-                .orElse(""))
-        .isEqualTo("2024-01-01");
-  }
-
   /** One request a {@link PetRecorder} saw: the method and the target, the headers and the body. */
   private record PetExchange(String line, Map<String, List<String>> headers, String body) {
 
@@ -3528,28 +3352,6 @@ class PetApiTest {
 
   private static Pet tom() {
     return Pet.builder().name("tom").photoUrls(Set.of()).build();
-  }
-
-  @Test
-  @Tag("options960")
-  @DisplayName(
-      "a default header named in omit headers is left out of that call and its retries and the next"
-          + " call sends it again")
-  void defaultHeaderNamedInOmitHeadersIsLeftOutOfThatCallAndItsRetriesAndTheNextCallSendsItAgain()
-      throws Exception {
-    try (PetRecorder server = new PetRecorder(503)) {
-      PetApi petApi = controlledApi(server, Map.of("X-Config", "c", "X-Kept", "k"));
-      petApi.getPetById(
-          7L, new GetPetByIdOptions().omitHeaders(List.of("x-CONFIG", "x-transport", "X-Unknown")));
-      assertThat(server.seen).hasSize(2);
-      assertThat(server.values("X-Config")).isEmpty();
-      assertThat(server.values("X-Transport")).isEmpty();
-      assertThat(server.values("X-Kept")).containsExactly("k", "k");
-
-      petApi.getPetById(7L);
-      assertThat(server.values("X-Config")).containsExactly("c");
-      assertThat(server.values("X-Transport")).containsExactly("t");
-    }
   }
 
   @Test

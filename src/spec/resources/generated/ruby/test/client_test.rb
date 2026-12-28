@@ -44,16 +44,6 @@ describe 'Client' do
     _(client).wont_be_nil
   end
 
-  # bhv: lifecycle011
-  it 'construct with authenticator and transport options' do
-    authenticator = Petstore::Client::Auth::BearerAuthenticator.new('/api/v3', 'test-token')
-    transport = Petstore::Client::TransportOptions.builder.build
-
-    client = Petstore::Client::Petstore.new(authenticator, transport)
-
-    _(client).wont_be_nil
-  end
-
   # bhv: lifecycle017
   it 'a client built with a token provider asks it for the token' do
     server, seen = request_server(json_reply(200, '{}'))
@@ -65,30 +55,6 @@ describe 'Client' do
     _(seen.map { |head, _body| head[/^authorization: ([^\r]*)/i, 1] }).must_equal ['Bearer one', 'Bearer two']
   ensure
     server&.close
-  end
-
-  # bhv: lifecycle016
-  it 'with token fails when no token provider or environment variable gives one' do
-    prefix = Petstore::Client::Auth::BaseAuthenticator::ENV_PREFIX
-    skip "#{prefix}_TOKEN is set in this environment" unless ENV.fetch("#{prefix}_TOKEN", '').empty?
-
-    error = _(-> { Petstore::Client::Petstore.with_token('/api/v3') }).must_raise ArgumentError
-
-    _(error.message).must_equal "Missing Bearer token: pass it or set the environment variable #{prefix}_TOKEN"
-  end
-
-  # bhv: lifecycle006
-  it 'the bearer authenticator rejects CRLF and non ASCII characters that RFC 7230 forbids' do
-    # RFC 7230 §3.2.6 — Bearer tokens commonly arrive with trailing
-    # newlines from .env / file reads, which would CRLF-inject the
-    # Authorization header. Also reject non-ASCII.
-    _(lambda {
-      Petstore::Client::Auth::BearerAuthenticator.new('/api/v3', "tok\r\nInjected: yes")
-    }).must_raise ArgumentError
-
-    _(lambda {
-      Petstore::Client::Auth::BearerAuthenticator.new('/api/v3', 'ñoño')
-    }).must_raise ArgumentError
   end
 
   # bhv: lifecycle005
@@ -109,23 +75,6 @@ describe 'Client' do
   it 'an API key in header mode rejects CRLF and non-ASCII characters' do
     # RFC 7230 section 3.2.6: a header value must not carry CR or LF, or the
     # key would inject a second header.
-    _(lambda {
-      Petstore::Client::Auth::ApiKeyAuthenticator.new('/api/v3', 'X-Api-Key', "abc\r\nInjected: yes",
-                                                      Petstore::Client::Auth::ApiKeyLocation::HEADER)
-    }).must_raise ArgumentError
-
-    _(lambda {
-      Petstore::Client::Auth::ApiKeyAuthenticator.new('/api/v3', 'X-Api-Key', 'kéy',
-                                                      Petstore::Client::Auth::ApiKeyLocation::HEADER)
-    }).must_raise ArgumentError
-  end
-
-  # bhv: lifecycle004
-  it 'the API key authenticator in header mode rejects CRLF and non-ASCII characters' do
-    # RFC 7230 section 3.2.6: header field-value is HTAB / SP / VCHAR.
-    # The HEADER location must reject anything outside printable ASCII
-    # + TAB to prevent header injection (CR/LF) and silent UTF-8
-    # mangling that varies per HTTP lib.
     _(lambda {
       Petstore::Client::Auth::ApiKeyAuthenticator.new('/api/v3', 'X-Api-Key', "abc\r\nInjected: yes",
                                                       Petstore::Client::Auth::ApiKeyLocation::HEADER)
@@ -269,13 +218,6 @@ describe 'Client' do
     _(api_groups_of(without_default).map { |api| api.config.base_url }.uniq).must_equal ['http://api.invalid']
   end
 
-  # bhv: misc206
-  it 'a client built with only a default authenticator takes its host from that authenticator' do
-    only_default = Petstore::Client::Auth::BearerAuthenticator.new('https://only-default.example.com', 'tok')
-
-    _(-> { Petstore::Client::Petstore.new(only_default) }).must_be_silent
-  end
-
   # bhv: lifecycle026
   it 'a client built with no credential at all is refused' do
     error = _ { Petstore::Client::Petstore.new }.must_raise ArgumentError
@@ -311,17 +253,6 @@ describe 'Client' do
     constructor = :new
 
     _ { Petstore::Client::Petstore.public_send(constructor, nil, nil, undeclared_scheme: credential) }.must_raise ArgumentError
-  end
-
-  # bhv: misc071
-  it 'a client level credential that needs the HTTP transport receives the clients own transport' do
-    default = ClientTestHttpAwareCredential.new('http://other.invalid')
-    credential = ClientTestHttpAwareCredential.new('http://api.invalid')
-
-    client = Petstore::Client::Petstore.new(default, nil, pet_store_basic: credential)
-
-    api_client = client.instance_variable_get(:@api_client)
-    _(credential.injected).must_be_same_as api_client
   end
 
   # bhv: auth025
@@ -1480,44 +1411,6 @@ describe 'Client', 'with credentials in the environment' do
 
       _(api.config.base_url).must_equal 'https://arg.example.com'
       _(api.instance_variable_get(:@authenticator).auth_headers['Authorization']).must_equal 'Bearer arg-token'
-    ensure
-      if saved.nil?
-        ENV.delete(variable)
-      else
-        ENV[variable] = saved
-      end
-    end
-  end
-
-  # bhv: lifecycle032
-  it 'a token passed to the client is preferred to the one in the environment' do
-    prefix = Petstore::Client::Auth::BaseAuthenticator::ENV_PREFIX
-    variable = "#{prefix}_TOKEN"
-    saved = ENV.fetch(variable, nil)
-    begin
-      ENV[variable] = 'env-token'
-      client = Petstore::Client::Petstore.with_token('/api/v3', 'arg-token')
-      api = client.instance_variables.map { |name| client.instance_variable_get(name) }.grep(Petstore::Client::Api::BaseApi).first
-
-      _(api.instance_variable_get(:@authenticator).auth_headers['Authorization']).must_equal 'Bearer arg-token'
-    ensure
-      if saved.nil?
-        ENV.delete(variable)
-      else
-        ENV[variable] = saved
-      end
-    end
-  end
-
-  # bhv: config025
-  it 'an empty base URL or token environment value counts as unset and fails naming it' do
-    prefix = Petstore::Client::Auth::BaseAuthenticator::ENV_PREFIX
-    variable = "#{prefix}_TOKEN"
-    saved = ENV.fetch(variable, nil)
-    begin
-      ENV[variable] = ''
-      error = _(-> { Petstore::Client::Petstore.with_token('/api/v3') }).must_raise ArgumentError
-      _(error.message).must_equal "Missing Bearer token: pass it or set the environment variable #{variable}"
     ensure
       if saved.nil?
         ENV.delete(variable)

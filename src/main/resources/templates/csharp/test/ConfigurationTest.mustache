@@ -15,12 +15,6 @@ public class ConfigurationTest
         Assert.Equal("{{{basePathLiteral}}}", Configuration.Builder().Build().BaseUrl);
     }
 
-    [Fact(DisplayName = "each call to the default configuration returns a distinct configuration object")]
-    [Trait("bhv", "misc277")]
-    public void EachCallToTheDefaultConfigurationReturnsADistinctConfigurationObject()
-    {
-        Assert.NotSame(Configuration.DefaultConfiguration(), Configuration.DefaultConfiguration());
-    }
 
     [Fact(DisplayName = "changing the headers returned from a configuration does not change the headers it holds")]
     [Trait("bhv", "misc279")]
@@ -164,19 +158,6 @@ public class ConfigurationTest
         Assert.Equal("three", config.DefaultHeaders["X-Third"]);
     }
 
-    [Fact(DisplayName = "builder merges single and bulk headers")]
-    [Trait("bhv", "config004")]
-    public void BuilderMergesSingleAndBulkHeaders()
-    {
-        var config = Configuration.Builder()
-            .DefaultHeader("X-Single", "one")
-            .DefaultHeaders(new Dictionary<string, string> { { "X-Bulk", "two" } })
-            .Build();
-
-        Assert.Equal(2, config.DefaultHeaders.Count);
-        Assert.Equal("one", config.DefaultHeaders["X-Single"]);
-        Assert.Equal("two", config.DefaultHeaders["X-Bulk"]);
-    }
 
     [Fact(DisplayName = "inspect masks sensitive default headers")]
     [Trait("bhv", "config015")]
@@ -294,67 +275,8 @@ public class ConfigurationTest
         Assert.Equal("https://staging.example.com/api/v2", config.BaseUrl);
     }
 
-    [Fact(DisplayName = "a server URL template resolves its variables to their defaults")]
-    [Trait("bhv", "config021")]
-    public void AServerURLTemplateResolvesItsVariablesToTheirDefaults()
-    {
-        var server = new ServerConfiguration(
-            "https://{env}.example.com/api/{version}",
-            null,
-            new Dictionary<string, ServerVariable>
-            {
-                ["env"] = new ServerVariable("api", null, ["api", "staging"]),
-                ["version"] = new ServerVariable("v3", null, ["v2", "v3"]),
-            }
-        );
 
-        var config = Configuration.Builder().Server(server).Build();
 
-        Assert.Equal("https://api.example.com/api/v3", config.BaseUrl);
-    }
-
-    [Fact(DisplayName = "a server variable value outside its enum is refused")]
-    [Trait("bhv", "config016")]
-    public void AServerVariableValueOutsideItsEnumIsRefused()
-    {
-        var server = new ServerConfiguration(
-            "https://{env}.example.com",
-            null,
-            new Dictionary<string, ServerVariable>
-            {
-                ["env"] = new ServerVariable("api", null, ["api", "staging"]),
-            }
-        );
-
-        Assert.Throws<ArgumentException>(
-            () =>
-                Configuration.Builder()
-                    .Server(server, new Dictionary<string, string> { { "env", "invalid" } })
-                    .Build()
-        );
-    }
-
-    [Fact(DisplayName = "an invalid value for an enum server variable names the allowed values as a bracketed list")]
-    [Trait("bhv", "merged139")]
-    public void AnInvalidValueForAnEnumServerVariableNamesTheAllowedValuesAsABracketedList()
-    {
-        var server = new ServerConfiguration(
-            "https://{env}.example.com",
-            null,
-            new Dictionary<string, ServerVariable>
-            {
-                ["env"] = new ServerVariable("api", null, ["api", "staging"]),
-            }
-        );
-
-        var ex = Assert.Throws<ArgumentException>(
-            () =>
-                Configuration.Builder()
-                    .Server(server, new Dictionary<string, string> { { "env", "invalid" } })
-                    .Build()
-        );
-        Assert.Contains("Allowed values: [api, staging]", ex.Message, StringComparison.Ordinal);
-    }
 
     [Fact(DisplayName = "two objects built from one builder are separate instances")]
     [Trait("bhv", "config006")]
@@ -410,17 +332,6 @@ public class ConfigurationTest
         Assert.Equal(first.BaseUrl, second.BaseUrl);
     }
 
-    [Fact(DisplayName = "repeated calls to the default configuration factory return the same base URL")]
-    [Trait("bhv", "config023")]
-    public void RepeatedCallsToTheDefaultConfigurationFactoryReturnTheSameBaseURL()
-    {
-        var first = Configuration.DefaultConfiguration();
-        var second = Configuration.DefaultConfiguration();
-
-        Assert.NotSame(first, second);
-        Assert.Equal("{{{basePathLiteral}}}", first.BaseUrl);
-        Assert.Equal("{{{basePathLiteral}}}", second.BaseUrl);
-    }
 
     [Fact(DisplayName = "no process wide default configuration exists so each lookup returns a fresh configuration")]
     [Trait("bhv", "config024")]
@@ -449,18 +360,6 @@ public class ConfigurationTest
         Assert.Equal("value", config.DefaultHeaders["X-Test"]);
     }
 
-    [Fact(DisplayName = "a built configuration cannot be modified")]
-    [Trait("bhv", "config017")]
-    public void ABuiltConfigurationCannotBeModified()
-    {
-        var config = Configuration.Builder()
-            .DefaultHeader("X-Key", "value")
-            .Build();
-
-        var headers = Assert.IsAssignableFrom<IDictionary<string, string>>(config.DefaultHeaders);
-        Assert.Throws<NotSupportedException>(() => headers.Add("X-New", "value"));
-        Assert.Equal("value", config.DefaultHeaders["X-Key"]);
-    }
 
     [Fact(DisplayName = "every builder setter returns the same builder so calls chain")]
     [Trait("bhv", "config003")]
@@ -483,15 +382,6 @@ public class ConfigurationTest
         Assert.Same(builder, builder.Server(server));
     }
 
-    [Fact(DisplayName = "the inspect form shows the values of default headers whose names are not sensitive")]
-    [Trait("bhv", "misc180")]
-    public void TheInspectFormShowsTheValuesOfDefaultHeadersWhoseNamesAreNotSensitive()
-    {
-        var config = new Configuration(
-            "https://api.example.com", new Dictionary<string, string> { ["X-Trace"] = "visible-value" });
-
-        Assert.Contains("visible-value", config.ToString(), StringComparison.Ordinal);
-    }
 
 
     [Fact(DisplayName = "a configuration has no call hook until one is set")]

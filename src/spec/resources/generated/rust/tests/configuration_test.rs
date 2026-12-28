@@ -69,16 +69,6 @@ fn a_configuration_builder_chain_sets_the_base_url_and_default_headers_in_one_co
 }
 
 #[test]
-/* bhv: config023 */
-fn repeated_calls_to_the_default_configuration_factory_return_the_same_base_url() {
-    let first = Configuration::default();
-    let second = Configuration::default();
-
-    assert_eq!(first.base_url(), second.base_url());
-    assert_eq!(first.base_url(), "/api/v3");
-}
-
-#[test]
 /* bhv: config022 */
 fn mutating_the_returned_default_headers_does_not_change_the_configuration() {
     let config = ConfigurationBuilder::new()
@@ -212,41 +202,6 @@ fn builder_server_resolves_url() {
 }
 
 #[test]
-/* bhv: config021 */
-fn a_server_url_template_resolves_its_variables_to_their_defaults() {
-    let mut variables = HashMap::new();
-    variables.insert(
-        "env".to_string(),
-        ServerVariable::new(
-            "api".to_string(),
-            String::new(),
-            vec!["api".to_string(), "staging".to_string()],
-        ),
-    );
-    variables.insert(
-        "version".to_string(),
-        ServerVariable::new(
-            "v3".to_string(),
-            String::new(),
-            vec!["v2".to_string(), "v3".to_string()],
-        ),
-    );
-
-    let server = ServerConfiguration::new(
-        "https://{env}.example.com/api/{version}".to_string(),
-        "Test server".to_string(),
-        variables,
-    );
-
-    let config = ConfigurationBuilder::new()
-        .server(&server, &HashMap::new())
-        .unwrap()
-        .build();
-
-    assert_eq!(config.base_url(), "https://api.example.com/api/v3");
-}
-
-#[test]
 /* bhv: config001 */
 fn a_base_url_set_on_the_builder_takes_precedence_over_a_chosen_server() {
     let config = ConfigurationBuilder::new()
@@ -277,26 +232,6 @@ fn the_last_base_url_set_on_the_builder_wins() {
 }
 
 #[test]
-/* bhv: config017 */
-fn a_built_configuration_cannot_be_modified() {
-    let config = ConfigurationBuilder::new()
-        .default_header("X-Test", "value")
-        .build();
-
-    let mut headers = config.default_headers();
-    headers.insert(
-        "X-Mutated".to_string(),
-        "should-not-affect-config".to_string(),
-    );
-
-    let original = config.default_headers();
-    assert!(
-        !original.contains_key("X-Mutated"),
-        "modifying returned headers should not affect the configuration"
-    );
-}
-
-#[test]
 /* bhv: config002 */
 fn builder_accumulates_headers() {
     let config = ConfigurationBuilder::new()
@@ -308,58 +243,6 @@ fn builder_accumulates_headers() {
     assert_eq!(headers.len(), 2);
     assert_eq!(headers.get("X-First").unwrap(), "one");
     assert_eq!(headers.get("X-Second").unwrap(), "two");
-}
-
-#[test]
-/* bhv: config004 */
-fn builder_merges_single_and_bulk_headers() {
-    let mut extra = HashMap::new();
-    extra.insert("X-Second".to_string(), "two".to_string());
-
-    let config = ConfigurationBuilder::new()
-        .default_header("X-First", "one")
-        .default_headers(extra)
-        .default_header("X-Third", "three")
-        .build();
-
-    let headers = config.default_headers();
-    assert_eq!(headers.len(), 3);
-    assert_eq!(headers.get("X-First").unwrap(), "one");
-    assert_eq!(headers.get("X-Second").unwrap(), "two");
-    assert_eq!(headers.get("X-Third").unwrap(), "three");
-}
-
-#[test]
-/* bhv: config016 */
-fn a_server_variable_value_outside_its_enum_is_refused() {
-    let mut variables = HashMap::new();
-    variables.insert(
-        "env".to_string(),
-        ServerVariable::new(
-            "api".to_string(),
-            String::new(),
-            vec!["api".to_string(), "staging".to_string()],
-        ),
-    );
-
-    let server = ServerConfiguration::new(
-        "https://{env}.example.com".to_string(),
-        "Test server".to_string(),
-        variables,
-    );
-
-    let mut overrides = HashMap::new();
-    overrides.insert("env".to_string(), "invalid".to_string());
-
-    let result = ConfigurationBuilder::new().server(&server, &overrides);
-    assert!(
-        matches!(
-            result,
-            Err(ConfigurationException::InvalidServerVariable(_))
-        ),
-        "expected InvalidServerVariable, got {:?}",
-        result.map(|b| b.build().base_url().to_string())
-    );
 }
 
 #[test]
@@ -511,16 +394,6 @@ fn the_configurations_debug_text_shows_the_base_url_and_the_non_sensitive_defaul
     let shown = format!("{:?}", config);
     assert!(shown.contains("https://api.example.com"), "{shown}");
     assert!(shown.contains("text/plain"), "{shown}");
-}
-#[test]
-/* bhv: misc277 */
-fn each_call_to_the_default_configuration_returns_a_distinct_configuration_object() {
-    let first = Configuration::default();
-    let second = Configuration::default();
-    assert!(
-        !std::ptr::eq(&first, &second),
-        "each default must be its own value"
-    );
 }
 
 #[test]

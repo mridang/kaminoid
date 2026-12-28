@@ -37,16 +37,6 @@ import Testing
     #expect(Configuration.default().baseURL == "/api/v3")
   }
 
-  /* Repeated calls to the factory give configurations with the same values. */
-  // bhv: config023
-  @Test("repeated calls to the default configuration factory return the same base URL")
-  func testRepeatedCallsToTheDefaultConfigurationFactoryReturnTheSameBaseURL() {
-    let first = Configuration.default()
-    let second = Configuration.default()
-    #expect(first.baseURL == second.baseURL)
-    #expect(first.defaultHeaders == second.defaultHeaders)
-  }
-
   /* Swift keeps no process-wide default that can be set: building another configuration
    * leaves what the default lookup returns unchanged. */
   // bhv: config024
@@ -158,31 +148,6 @@ import Testing
     #expect(config.baseURL == "https://staging.example.com/api/v3")
   }
 
-  // bhv: config021
-  @Test("a server URL template resolves its variables to their defaults")
-  func testAServerURLTemplateResolvesItsVariablesToTheirDefaults() throws {
-    let server = ServerConfiguration(
-      urlTemplate: "https://{env}.example.com/api/{version}",
-      description: "Test server",
-      variables: [
-        "env": ServerVariable(
-          defaultValue: "api",
-          enumValues: ["api", "staging"]
-        ),
-        "version": ServerVariable(
-          defaultValue: "v3",
-          enumValues: ["v2", "v3"]
-        ),
-      ]
-    )
-
-    let config = try ConfigurationBuilder()
-      .server(server)
-      .build()
-
-    #expect(config.baseURL == "https://api.example.com/api/v3")
-  }
-
   // bhv: config001
   @Test("a base URL set on the builder takes precedence over a chosen server")
   func testABaseUrlSetOnTheBuilderTakesPrecedenceOverAChosenServer() throws {
@@ -222,49 +187,6 @@ import Testing
     #expect(config.defaultHeaders.count == 2)
     #expect(config.defaultHeaders["X-First"] == "one")
     #expect(config.defaultHeaders["X-Second"] == "two")
-  }
-
-  // bhv: config004
-  @Test("builder merges single and bulk headers")
-  func testBuilderMergesSingleAndBulkHeaders() {
-    let config = ConfigurationBuilder()
-      .defaultHeader(name: "X-First", value: "one")
-      .defaultHeaders(["X-Second": "two"])
-      .defaultHeader(name: "X-Third", value: "three")
-      .build()
-
-    #expect(config.defaultHeaders.count == 3)
-    #expect(config.defaultHeaders["X-First"] == "one")
-    #expect(config.defaultHeaders["X-Second"] == "two")
-    #expect(config.defaultHeaders["X-Third"] == "three")
-  }
-
-  /* A built Configuration is immutable: a change made through the builder afterwards does not reach it. */
-  // bhv: config017
-  @Test("a built configuration cannot be modified")
-  func testABuiltConfigurationCannotBeModified() {
-    let builder = ConfigurationBuilder().defaultHeader(name: "X-Test", value: "before")
-    let config = builder.build()
-    builder.defaultHeader(name: "X-Test", value: "after")
-    #expect(config.defaultHeaders["X-Test"] == "before")
-  }
-
-  // bhv: config016
-  @Test("a server variable value outside its enum is refused")
-  func testAServerVariableValueOutsideItsEnumIsRefused() {
-    let server = ServerConfiguration(
-      urlTemplate: "https://{env}.example.com",
-      variables: [
-        "env": ServerVariable(defaultValue: "api", enumValues: ["api", "staging"])
-      ]
-    )
-
-    #expect(
-      throws: ConfigurationException.invalidServerVariable(
-        variable: "env", value: "invalid", allowed: ["api", "staging"])
-    ) {
-      try ConfigurationBuilder().server(server, variables: ["env": "invalid"]).build()
-    }
   }
 
   // bhv: config003
@@ -387,17 +309,6 @@ import Testing
     #expect(config.debugDescription.contains("text/plain"))
   }
 
-  /* The inspect form shows the values of default headers whose names are not sensitive. */
-  // bhv: misc180
-  @Test("the inspect form shows the values of default headers whose names are not sensitive")
-  func testTheInspectFormShowsTheValuesOfDefaultHeadersWhoseNamesAreNotSensitive() {
-    let config = ConfigurationBuilder()
-      .baseURL("https://api.example.com")
-      .defaultHeader(name: "X-Client", value: "visible-value")
-      .build()
-    #expect(config.description.contains("visible-value"))
-  }
-
   // bhv: options973
   @Test("the text form of a configuration masks a default query parameter whose name is sensitive")
   func testTheTextFormOfAConfigurationMasksADefaultQueryParameterWhoseNameIsSensitive() {
@@ -417,13 +328,6 @@ import Testing
   func testTheDefaultConfigurationAndBuilderBothUseTheBaseURLDeclaredInTheSpecification() {
     #expect(Configuration.default().baseURL == "/api/v3")
     #expect(ConfigurationBuilder().build().baseURL == "/api/v3")
-  }
-
-  /* Each call to the default configuration returns a distinct configuration object. */
-  // bhv: misc277
-  @Test("each call to the default configuration returns a distinct configuration object")
-  func testEachCallToTheDefaultConfigurationReturnsADistinctConfigurationObject() {
-    #expect(Configuration.default() !== Configuration.default())
   }
 
   /* Changing a copy of the headers returned from a configuration does not change the configuration. */

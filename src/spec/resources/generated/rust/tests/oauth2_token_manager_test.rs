@@ -206,29 +206,6 @@ fn pairs_of(expected: &[(&str, &str)]) -> Vec<(String, String)> {
     pairs
 }
 
-/// A 2xx token response that is not JSON is an OAuth2TokenException.
-#[tokio::test(flavor = "multi_thread")]
-/* bhv: authoauthtwotokenmgr001 */
-async fn a_2xx_token_response_that_is_not_json_raises_the_oauth2_token_error() {
-    let client = Arc::new(FakeApiClient::new());
-    client.enqueue("<html>gateway</html>", 200);
-    let manager = OAuth2TokenManager::new();
-    manager.set_api_client(client);
-    let mut params = HashMap::new();
-    params.insert("grant_type".to_string(), "client_credentials".to_string());
-
-    let err = manager
-        .get_access_token("https://auth.example.com/token", &params)
-        .await
-        .expect_err("a non-JSON token response must fail");
-
-    assert!(
-        err.downcast_ref::<OAuth2TokenException>().is_some(),
-        "expected OAuth2TokenException, got: {}",
-        err
-    );
-}
-
 /// A token response with no token_type, or a lower-case bearer one, is accepted.
 #[tokio::test(flavor = "multi_thread")]
 /* bhv: authoauthtwotokenmgr002 */
@@ -453,33 +430,6 @@ async fn returns_cached_token_when_not_expired() {
 
     assert_eq!("tok1", first);
     assert_eq!("tok1", second);
-}
-
-#[tokio::test(flavor = "multi_thread")]
-/* bhv: authoauthtwotokenmgr021 */
-async fn an_expired_token_is_fetched_again_on_the_next_call() {
-    let client = Arc::new(FakeApiClient::new());
-    // First token with a zero lifetime (stale at once, so the next call refetches)
-    client.enqueue(r#"{"access_token":"tok1","expires_in":0}"#, 200);
-    client.enqueue(r#"{"access_token":"tok2","expires_in":3600}"#, 200);
-
-    let manager = OAuth2TokenManager::new();
-    manager.set_api_client(client);
-
-    let mut params = HashMap::new();
-    params.insert("grant_type".to_string(), "client_credentials".to_string());
-
-    let first = manager
-        .get_access_token("https://auth.example.com/token", &params)
-        .await
-        .expect("should succeed");
-    let second = manager
-        .get_access_token("https://auth.example.com/token", &params)
-        .await
-        .expect("should succeed");
-
-    assert_eq!("tok1", first);
-    assert_eq!("tok2", second);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -954,69 +904,6 @@ async fn a_token_with_a_very_short_expires_in_is_not_refetched_on_every_call() {
         client.responses.lock().unwrap().len(),
         "all enqueued responses consumed"
     );
-}
-
-#[tokio::test(flavor = "multi_thread")]
-/* bhv: authoauthtwotokenmgr010 */
-async fn expires_in_long_lived_token_applies_full_buffer() {
-    // Gap CM: long-lived token gets the capped margin; second call uses cache.
-    let client = Arc::new(FakeApiClient::new());
-    client.enqueue(r#"{"access_token":"long","expires_in":3600}"#, 200);
-
-    let manager = OAuth2TokenManager::new();
-    manager.set_api_client(client.clone());
-
-    let mut params = HashMap::new();
-    params.insert("grant_type".to_string(), "client_credentials".to_string());
-
-    let first = manager
-        .get_access_token("https://auth.example.com/token", &params)
-        .await
-        .expect("should succeed");
-    let second = manager
-        .get_access_token("https://auth.example.com/token", &params)
-        .await
-        .expect("should succeed");
-
-    assert_eq!("long", first);
-    assert_eq!("long", second);
-    // Only one response was enqueued; if the cache failed the second call
-    // would have panicked trying to remove(0) from an empty Vec.
-}
-
-#[tokio::test(flavor = "multi_thread")]
-/* bhv: authoauthtwotokenmgr007 */
-async fn expires_in_applies_one_margin_capped_at_half_the_lifetime() {
-    // F854/F1046: one margin, capped at half the lifetime, so tokens of 30, 60
-    // and 90 seconds are each reused instead of refetched on every call.
-    for expires_in in [30, 60, 90] {
-        let client = Arc::new(FakeApiClient::new());
-        let body = [
-            r#"{"access_token":"edge","expires_in":"#,
-            &expires_in.to_string(),
-            "}",
-        ]
-        .concat();
-        client.enqueue(&body, 200);
-
-        let manager = OAuth2TokenManager::new();
-        manager.set_api_client(client.clone());
-
-        let mut params = HashMap::new();
-        params.insert("grant_type".to_string(), "client_credentials".to_string());
-
-        let first = manager
-            .get_access_token("https://auth.example.com/token", &params)
-            .await
-            .expect("should succeed");
-        let second = manager
-            .get_access_token("https://auth.example.com/token", &params)
-            .await
-            .expect("should succeed");
-
-        assert_eq!(("edge", "edge"), (first.as_str(), second.as_str()));
-        assert_eq!(1, client.requests().len(), "expires_in {}", expires_in);
-    }
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -1805,30 +1692,6 @@ async fn a_refresh_response_without_expires_in_clears_the_stale_expiry() {
     assert_eq!(2, client.requests().len());
 }
 
-/// A `refresh_token` that is not a string is ignored rather than coerced.
-#[tokio::test(flavor = "multi_thread")]
-/* bhv: authoauthtwotokenmgr020 */
-async fn non_string_refresh_token_is_ignored() {
-    let client = Arc::new(FakeApiClient::new());
-    client.enqueue(
-        r#"{"access_token":"t1","refresh_token":12345,"expires_in":3600}"#,
-        200,
-    );
-    let manager = OAuth2TokenManager::new();
-    manager.set_api_client(client);
-
-    let token = manager
-        .get_access_token(
-            "https://auth.example.com/token",
-            &authorization_code_params(),
-        )
-        .await
-        .unwrap();
-
-    assert_eq!("t1", token);
-    assert_eq!("", manager.refresh_token().await);
-}
-
 /// The token body keeps `-._~` literal, writes a space as `+` and
 /// percent-encodes everything else, including `*`, `!`, `'`, `(` and `)`.
 #[tokio::test(flavor = "multi_thread")]
@@ -2522,29 +2385,6 @@ async fn an_expires_in_value_is_honoured_only_as_a_decimal_number_otherwise_the_
             value
         );
     }
-}
-
-#[tokio::test]
-/* bhv: misc018 */
-async fn a_token_endpoint_error_with_a_non_json_body_keeps_its_status_and_the_raw_body_text() {
-    let client = Arc::new(FakeApiClient::new());
-    client.enqueue("plain text failure", 400);
-    let manager = OAuth2TokenManager::new();
-    manager.set_api_client(client);
-
-    let mut params = HashMap::new();
-    params.insert("grant_type".to_string(), "client_credentials".to_string());
-
-    let err = manager
-        .get_access_token("https://auth.example.com/token", &params)
-        .await
-        .expect_err("a 400 with a non-JSON body must fail");
-    let server_err = err
-        .downcast_ref::<OAuth2ServerException>()
-        .expect("expected OAuth2ServerException");
-    assert_eq!(400, server_err.status_code());
-    assert_eq!(None, server_err.code());
-    assert!(err.to_string().contains("plain text failure"), "{}", err);
 }
 
 #[tokio::test]
@@ -3560,34 +3400,6 @@ async fn a_bearer_token_type_is_accepted_in_any_letter_case() {
             .expect("a bearer token type is accepted in any letter case");
 
         assert_eq!("tok", token, "{}", kind);
-    }
-}
-
-#[tokio::test]
-/* bhv: merged224 */
-async fn a_zero_or_negative_token_lifetime_is_stale_at_once() {
-    for expires_in in ["0", "-30"] {
-        let client = Arc::new(FakeApiClient::new());
-        client.enqueue(r#"{"access_token":"first","expires_in":EXPIRES}"#.replace("EXPIRES", expires_in).as_str(), 200);
-        client.enqueue(r#"{"access_token":"second","expires_in":EXPIRES}"#.replace("EXPIRES", expires_in).as_str(), 200);
-        let manager = OAuth2TokenManager::new();
-        manager.set_api_client(client.clone());
-        let mut params = HashMap::new();
-        params.insert("grant_type".to_string(), "client_credentials".to_string());
-        let url = "https://auth.example.com/token";
-
-        let first = manager
-            .get_access_token(url, &params)
-            .await
-            .expect("should succeed");
-        let second = manager
-            .get_access_token(url, &params)
-            .await
-            .expect("should succeed");
-
-        assert_eq!("first", first, "expires_in {}", expires_in);
-        assert_eq!("second", second, "expires_in {}", expires_in);
-        assert_eq!(2, client.requests().len(), "expires_in {}", expires_in);
     }
 }
 

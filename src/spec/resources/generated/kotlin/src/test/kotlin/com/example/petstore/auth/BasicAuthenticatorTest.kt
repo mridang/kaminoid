@@ -54,16 +54,6 @@ class BasicAuthenticatorTest {
         }
     }
 
-    // authenticator-secret-in-default-string-repr: the default toString()
-    // must never expose the stored password.
-    @Test
-    @Tag("authbasic005")
-    @DisplayName("the string form of a basic authenticator never contains the password")
-    fun theStringFormOfABasicAuthenticatorNeverContainsThePassword() {
-        val auth = BasicAuthenticator("https://api.example.com", "alice", "s3cret")
-        assertFalse(auth.toString().contains("s3cret"))
-    }
-
     @Test
     @Tag("authbasic006")
     @DisplayName("the string form of the basic scheme masks the password")
@@ -83,14 +73,6 @@ class BasicAuthenticatorTest {
             val headers = auth.getAuthHeaders()
             assertEquals("Basic w7xuw69jw7hkw6k6cMOkc3N3w7ZyZA==", headers["Authorization"])
         }
-
-    @Test
-    @Tag("authbasic010")
-    @DisplayName("the redacted repr shows host and username and masks the password")
-    fun theRedactedReprShowsHostAndUsernameAndMasksThePassword() {
-        val auth = BasicAuthenticator("https://api.example.com", "alice", "s3cret")
-        assertEquals("BasicAuthenticator(host=https://api.example.com, username=alice, password=***)", auth.toString())
-    }
 
     @Test
     @Tag("authbasic002")

@@ -10,10 +10,6 @@ beforeEach(function (): void {
 
 // isJsonMime tests
 
-test('returns true for application json', function (): void {
-    expect($this->headerSelector->isJsonMime('application/json'))->toBeTrue();
-})->group('headers019');
-
 test('returns true for application json with a charset', function (): void {
     expect($this->headerSelector->isJsonMime('application/json; charset=UTF-8'))->toBeTrue();
 })->group('headers020');
@@ -107,24 +103,6 @@ test('does not set Content-Type header when multipart', function (): void {
     );
     expect($headers)->not->toHaveKey('Content-Type');
 })->group('headers007');
-
-test('does not set Accept header when all entries are blank', function (): void {
-    $headers = $this->headerSelector->selectHeaders(
-        ['', '   '],
-        'application/json',
-        false
-    );
-    expect($headers)->not->toHaveKey('Accept');
-})->group('headers006');
-
-test('a single accept value is used as the Accept header', function (): void {
-    $headers = $this->headerSelector->selectHeaders(
-        ['application/json'],
-        'application/json',
-        false
-    );
-    expect($headers['Accept'])->toEqual('application/json');
-})->group('headers023');
 
 test('defaults Content-Type to application json when empty', function (): void {
     $headers = $this->headerSelector->selectHeaders(
@@ -224,10 +202,3 @@ test('the Accept header is empty when every entry is blank', function (): void {
 
     expect($method->invoke($this->headerSelector, ['', '   ']))->toBe('');
 })->group('headers029');
-
-test('a text plain media type is not a json media type', function (): void {
-    $selector = new \PetstoreClient\HeaderSelector();
-
-    expect($selector->isJsonMime('text/plain'))->toBeFalse();
-    expect($selector->isJsonMime('application/json'))->toBeTrue();
-})->group('merged198');

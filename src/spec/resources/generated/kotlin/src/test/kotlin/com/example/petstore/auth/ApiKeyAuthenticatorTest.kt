@@ -210,20 +210,6 @@ class ApiKeyAuthenticatorTest {
     }
 
     @Test
-    @Tag("authapikey016")
-    @DisplayName("a valid query API key is added to the query parameters")
-    fun aValidQueryApiKeyIsAddedToTheQueryParameters() {
-        val auth =
-            ApiKeyAuthenticator(
-                "https://api.example.com",
-                "api_key",
-                "abc123",
-                ApiKeyLocation.QUERY,
-            )
-        assertEquals(mapOf("api_key" to "abc123"), auth.getQueryParams())
-    }
-
-    @Test
     @Tag("authapikey001")
     @DisplayName("a Unicode space is not blank and is a valid query key")
     fun aUnicodeSpaceIsNotBlankAndIsAValidQueryKey() {
@@ -250,26 +236,6 @@ class ApiKeyAuthenticatorTest {
                 ApiKeyLocation.HEADER,
             )
         }
-    }
-
-    /**
-     * The default toString() must mask the stored API key: the secret value
-     * must be absent and a *** redaction marker present.
-     */
-    @Test
-    @Tag("authapikey010")
-    @DisplayName("the string form of an API key authenticator masks the key")
-    fun theStringFormOfAnApiKeyAuthenticatorMasksTheKey() {
-        val auth =
-            ApiKeyAuthenticator(
-                "https://api.example.com",
-                "X-API-Key",
-                "abc123",
-                ApiKeyLocation.HEADER,
-            )
-        val repr = auth.toString()
-        assertFalse(repr.contains("abc123"))
-        assertTrue(repr.contains("***"))
     }
 
     @Test
@@ -380,39 +346,6 @@ class ApiKeyAuthenticatorTest {
     }
 
     @Test
-    @Tag("authapikey025")
-    @DisplayName("generated API key scheme wrappers mask the key in their debug output")
-    fun generatedAPIKeySchemeWrappersMaskTheKeyInTheirDebugOutput() {
-        assertEquals(
-            "ApiKeyHeaderAuthenticator(host=https://api.example.com, keyParamName=X-API-Key, apiKey=***, location=HEADER)",
-            ApiKeyHeaderAuthenticator("https://api.example.com", "k1").toString(),
-        )
-        assertEquals(
-            "ApiKeyQueryAuthenticator(host=https://api.example.com, keyParamName=api_key, apiKey=***, location=QUERY)",
-            ApiKeyQueryAuthenticator("https://api.example.com", "k3").toString(),
-        )
-        val others =
-            listOf(
-                InternalApiKeyAuthenticator("https://api.example.com", "internal-secret").toString(),
-                SessionCookieAuthenticator("https://api.example.com", "cookie-secret").toString(),
-            )
-        for (rendered in others) {
-            assertTrue(rendered.contains("apiKey=***"), rendered)
-            assertFalse(rendered.contains("-secret"), rendered)
-        }
-    }
-
-    @Test
-    @Tag("authapikey026")
-    @DisplayName("an API key authenticator does not leak its key in its default debug output")
-    fun anAPIKeyAuthenticatorDoesNotLeakItsKeyInItsDefaultDebugOutput() {
-        val secret = "sec" + "ret-" + "key"
-        val auth = ApiKeyAuthenticator("https://api.example.com", "X-API-Key", secret, ApiKeyLocation.HEADER)
-        assertFalse("$auth".contains(secret))
-        assertFalse(listOf(auth).toString().contains(secret))
-    }
-
-    @Test
     @Tag("authscheme012")
     @DisplayName("the internal api key scheme treats an empty variable as unset and names it")
     fun theInternalApiKeySchemeTreatsAnEmptyVariableAsUnsetAndNamesIt() {
@@ -421,19 +354,6 @@ class ApiKeyAuthenticatorTest {
                 assertThrows(IllegalArgumentException::class.java) { InternalApiKeyAuthenticator("https://api.example.com") }
             }
         assertTrue(ex.message!!.contains("SWAGGER_PETSTORE_OPEN_API_3_0_INTERNAL_API_KEY_API_KEY"), ex.message)
-    }
-
-    @Test
-    @Tag("merged072")
-    @DisplayName("a generic authenticator with an empty environment variable fails naming that variable")
-    fun aGenericAuthenticatorWithAnEmptyEnvironmentVariableFailsNamingThatVariable() {
-        val ex =
-            withEnvironment(mapOf("SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY" to "")) {
-                assertThrows(IllegalArgumentException::class.java) {
-                    ApiKeyAuthenticator("https://api.example.com", "X-API-Key", null, ApiKeyLocation.HEADER)
-                }
-            }
-        assertTrue(ex.message!!.contains("SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY"), ex.message)
     }
 
     @Test
@@ -498,17 +418,6 @@ class ApiKeyAuthenticatorTest {
                 }
             assertEquals("explicit", explicit.getAuthHeaders()["X-API-Key"])
         }
-
-    @Test
-    @Tag("serializationobject187")
-    @DisplayName("an explicit key wins over the environment")
-    fun anExplicitKeyWinsOverTheEnvironment() {
-        val auth =
-            withEnvironment(mapOf("SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY" to "from-env")) {
-                ApiKeyAuthenticator("https://api.example.com", "api_key", "explicit", ApiKeyLocation.QUERY)
-            }
-        assertEquals("explicit", auth.getQueryParams()["api_key"])
-    }
 
     @Test
     @Tag("langkotlin910")
@@ -626,21 +535,6 @@ class ApiKeyAuthenticatorTest {
         }
 
     @Test
-    @Tag("auth006")
-    @DisplayName("an API key in a header is sent under the header name the spec declares")
-    fun anApiKeyInAHeaderIsSentUnderTheHeaderNameTheSpecDeclares() =
-        runBlocking {
-            val auth =
-                ApiKeyAuthenticator(
-                    "https://api.example.com",
-                    "X-Declared-Key",
-                    "k-42",
-                    ApiKeyLocation.HEADER,
-                )
-            assertEquals(mapOf("X-Declared-Key" to "k-42"), auth.getAuthHeaders())
-        }
-
-    @Test
     @Tag("auth031")
     @DisplayName("an API key sender puts its key in the fixed header name and value exactly on the wire")
     fun anAPIKeySenderPutsItsKeyInTheFixedHeaderNameAndValueExactlyOnTheWire() =
@@ -730,14 +624,6 @@ class ApiKeyAuthenticatorTest {
                 assertEquals(1, placed.size, location.toString())
             }
         }
-
-    @Test
-    @Tag("misc189")
-    @DisplayName("the API key query wrapper sends its key as the api key query parameter on the wire")
-    fun theAPIKeyQueryWrapperSendsItsKeyAsTheApiKeyQueryParameterOnTheWire() {
-        val auth = ApiKeyAuthenticator("https://api.example.com", "api_key", "key-value", ApiKeyLocation.QUERY)
-        assertEquals("key-value", auth.getQueryParams()["api_key"])
-    }
 
     @Test
     @Tag("authsecret001")

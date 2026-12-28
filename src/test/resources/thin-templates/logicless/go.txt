@@ -365,7 +365,6 @@ loop goClient.roundTripModels
 loop imports
 loop operation
 loop plainFailures
-loop schemas
 loop authors
 loop decided.clientSecuritySchemeEnvVars
 loop firstOperations

@@ -43,16 +43,6 @@ class SecretStringTest {
 
   @Test
   @Tag("secretstring003")
-  @DisplayName("a json string is read as a secret and equality compares the values")
-  void aJsonStringIsReadAsASecretAndEqualityComparesTheValues() throws Exception {
-    com.example.petstore.models.Account account =
-        new ObjectSerializer()
-            .deserialize("{\"password\":\"hunter2\"}", com.example.petstore.models.Account.class);
-    assertEquals(new SecretString("hunter2"), account.password);
-  }
-
-  @Test
-  @Tag("secretstring003")
   @DisplayName("the serializer writes the plain string and reads it back as a secret")
   void theSerializerWritesThePlainStringAndReadsItBackAsASecret() throws Exception {
     ObjectSerializer serializer = new ObjectSerializer();

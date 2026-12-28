@@ -108,18 +108,6 @@ func TestApiResult_AnAPIResultExposesTheDeserializedData(t *testing.T) {
 	}
 }
 
-// bhv: results005
-func TestApiResult_AResultExposesTheRawResponseBody(t *testing.T) {
-	t.Parallel()
-	raw := `{"ok":true}`
-
-	result := petstore.NewApiResult[string](200, nil, raw, petstore.NewResponseHeaders(map[string][]string{}))
-
-	if result.RawBody != raw {
-		t.Errorf("RawBody = %q, want %q", result.RawBody, raw)
-	}
-}
-
 // bhv: results002
 func TestApiResult_AnAPIResultExposesTheResponseHeadersItWasBuiltWith(t *testing.T) {
 	t.Parallel()

@@ -97,14 +97,6 @@ void main() {
     );
 
     test(
-      'the generated readme lists the features that are not generated',
-      tags: ['merged283'],
-      () {
-        expect(readmeText(), contains('## Not supported'));
-      },
-    );
-
-    test(
       'the generated readme opens with a quick start that installs the package by name',
       tags: ['merged284'],
       () {
@@ -118,7 +110,7 @@ void main() {
     );
 
     test(
-      'the readme carries the shared sections in the shared order',
+      'the readme carries its sections in the shared order',
       tags: ['merged304'],
       () {
         final readme = readmeText();

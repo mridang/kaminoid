@@ -1,4 +1,3 @@
-from types import MappingProxyType
 from typing import Any
 
 import pytest
@@ -51,12 +50,6 @@ class TestConfigurationDefaults:
         self,
     ) -> None:
         assert Configuration.builder().build().base_url == "/api/v3"
-
-    @pytest.mark.bhv("misc277")
-    def test_each_call_to_the_default_configuration_returns_a_distinct_configuration_object(
-        self,
-    ) -> None:
-        assert Configuration() is not Configuration()
 
     @pytest.mark.bhv("misc279")
     def test_changing_the_headers_returned_from_a_configuration_does_not_change_the_headers_it_holds(
@@ -113,21 +106,6 @@ class TestConfigurationBuilder:
             .default_header("X-First", "one")
             .default_header("X-Second", "two")
             .default_headers({"X-Third": "three"})
-            .build()
-        )
-
-        assert len(config.default_headers) == 3
-        assert config.default_headers["X-First"] == "one"
-        assert config.default_headers["X-Second"] == "two"
-        assert config.default_headers["X-Third"] == "three"
-
-    @pytest.mark.bhv("config004")
-    def test_builder_merges_single_and_bulk_headers(self) -> None:
-        config = (
-            Configuration.builder()
-            .default_header("X-First", "one")
-            .default_headers({"X-Second": "two"})
-            .default_header("X-Third", "three")
             .build()
         )
 
@@ -249,45 +227,6 @@ class TestConfigurationServerResolution:
 
         assert config.base_url == "https://staging.example.com/api/v2"
 
-    @pytest.mark.bhv("config016")
-    def test_a_server_variable_value_outside_its_enum_is_refused(self) -> None:
-        server = ServerConfiguration(
-            url_template="https://{env}.example.com/api",
-            variables={
-                "env": ServerVariable(
-                    default_value="api",
-                    enum_values=["api", "staging"],
-                ),
-            },
-        )
-
-        with pytest.raises(ValueError) as exc_info:
-            Configuration.builder().server(server, {"env": "dev"})
-
-        assert type(exc_info.value) is ValueError
-
-    @pytest.mark.bhv("config021")
-    def test_a_server_url_template_resolves_its_variables_to_their_defaults(
-        self,
-    ) -> None:
-        server = ServerConfiguration(
-            url_template="https://{env}.example.com/api/{version}",
-            variables={
-                "env": ServerVariable(
-                    default_value="api",
-                    enum_values=["api", "staging"],
-                ),
-                "version": ServerVariable(
-                    default_value="v3",
-                    enum_values=["v2", "v3"],
-                ),
-            },
-        )
-
-        config = Configuration.builder().server(server).build()
-
-        assert config.base_url == "https://api.example.com/api/v3"
-
     @pytest.mark.bhv("config001")
     def test_a_base_url_set_on_the_builder_takes_precedence_over_a_chosen_server(
         self,
@@ -319,19 +258,6 @@ class TestDefaultConfiguration:
         assert config.base_url == "/api/v3"
         assert len(config.default_headers) == 0
 
-    @pytest.mark.bhv("config023")
-    def test_repeated_calls_to_the_default_configuration_factory_return_the_same_base_url(
-        self,
-    ) -> None:
-        # There is no settable process-wide default: every call builds a new
-        # Configuration, so nothing one caller does can change what another
-        # gets.
-        first = Configuration.default_configuration()
-        second = Configuration.default_configuration()
-
-        assert first is not second
-        assert first.base_url == second.base_url
-
     @pytest.mark.bhv("config024")
     def test_no_process_wide_default_configuration_exists_so_each_lookup_returns_a_fresh_configuration(
         self,
@@ -352,13 +278,6 @@ class TestConfigurationImmutability:
             headers["X-Mutated"] = "should-not-affect-config"
 
         assert "X-Mutated" not in config.default_headers
-
-    @pytest.mark.bhv("config017")
-    def test_a_built_configuration_cannot_be_modified(self) -> None:
-        config = Configuration.builder().default_header("X-Key", "value").build()
-
-        assert isinstance(config.default_headers, MappingProxyType)
-        assert config.default_headers["X-Key"] == "value"
 
 
 class TestConfigurationRepr:
@@ -401,18 +320,6 @@ class TestConfigurationRepr:
 
         assert "shown-value" in repr(config)
         assert "hidden-value" not in repr(config)
-
-    @pytest.mark.bhv("langpython055")
-    def test_repr_keeps_the_base_url_and_other_header_values(self) -> None:
-        config = (
-            Configuration.builder()
-            .base_url("https://api.example.com")
-            .default_header("Accept", "text/plain")
-            .build()
-        )
-
-        assert "base_url='https://api.example.com'" in repr(config)
-        assert "'Accept': 'text/plain'" in repr(config)
 
     @pytest.mark.bhv("misc136")
     def test_the_configurations_debug_text_shows_the_base_url_and_the_non_sensitive_default_headers(

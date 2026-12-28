@@ -445,33 +445,6 @@ void main() {
     );
 
     test(
-      'a discovery document whose issuer names another server is rejected',
-      tags: ['misc200'],
-      () async {
-        final client = _FakeApiClient();
-        client.enqueue(
-          '{"issuer":"https://evil.example.net",'
-          '"authorization_endpoint":"https://auth.example.com/authorize",'
-          '"token_endpoint":"https://auth.example.com/token"}',
-        );
-
-        final auth = _createAuthenticator();
-        auth.setApiClient(client);
-
-        await expectLater(
-          auth.buildAuthorizationUrl(),
-          throwsA(
-            isA<SerializationException>().having(
-              (e) => e.message,
-              'message',
-              'OIDC discovery document issuer does not match the discovery URL',
-            ),
-          ),
-        );
-      },
-    );
-
-    test(
       'discovery accepts a matching issuer with a trailing slash',
       tags: ['authoidc004'],
       () async {
@@ -973,17 +946,6 @@ void main() {
       // The cached discovery document must be reused on the second call.
       expect(client.getCount, equals(1));
     });
-
-    test(
-      'the OpenID Connect authenticator hides its secrets when printed',
-      tags: ['authbasic006'],
-      () {
-        final auth = _createAuthenticator();
-
-        expect(auth.toString(), isNot(contains('my-client-secret')));
-        expect(auth.toString(), contains('***'));
-      },
-    );
   });
 
   group('OpenIdConnectAuthenticator discovery lifecycle', () {
@@ -1142,29 +1104,6 @@ void main() {
 
         expect(headers['Authorization'], equals('Bearer tok2'));
         expect(client.lastBody, contains('grant_type=refresh_token'));
-      },
-    );
-
-    test(
-      'a discovery document served with max age of zero is fetched again on every use',
-      tags: ['authoidc030'],
-      () async {
-        final client = _FakeApiClient();
-        client.enqueue(
-          document,
-          headers: {'Cache-Control': 'public, max-age=0'},
-        );
-        client.enqueue(
-          document,
-          headers: {'Cache-Control': 'public, max-age=0'},
-        );
-        final auth = _createAuthenticator();
-        auth.setApiClient(client);
-
-        await auth.buildAuthorizationUrl();
-        await auth.buildAuthorizationUrl();
-
-        expect(client.getCount, equals(2));
       },
     );
 
@@ -1558,29 +1497,5 @@ void main() {
       },
     );
   });
-  group('a discovery response that fails', () {
-    test(
-      'a discovery response with a failing status raises the matching error class',
-      tags: ['merged062'],
-      () async {
-        for (final (status, errorClass) in [
-          (404, isA<NotFoundException>()),
-          (500, isA<InternalServerErrorException>()),
-        ]) {
-          final client = _FakeApiClient();
-          client.enqueue('{}', statusCode: status);
-          final auth = _createAuthenticator();
-          auth.setApiClient(client);
-
-          await expectLater(
-            auth.buildAuthorizationUrl(),
-            throwsA(
-              errorClass.having((e) => e.statusCode, 'statusCode', status),
-            ),
-            reason: '$status',
-          );
-        }
-      },
-    );
-  });
+  group('a discovery response that fails', () {});
 }

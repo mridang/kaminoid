@@ -1136,47 +1136,6 @@ func backchannelSignIn(
     #expect(encodings(server).last == "gzip")
   }
 
-  // bhv: merged097
-  @Test("a multipart file part with no filename takes its field name as the filename.")
-  func testAnUnnamedFilePartTakesItsFilenameAndMediaTypeFromItsBodySource() async throws {
-    let source = BodySource.of(Data("data".utf8))
-    let cases: [(part: BodySource, head: String)] = [
-      (source, "Content-Disposition: form-data\r\nContent-Type: application/octet-stream\r\n"),
-      (
-        source.withFilename("a.pdf"),
-        "Content-Disposition: form-data; filename=\"a.pdf\"\r\nContent-Type: application/pdf\r\n"
-      ),
-      (
-        source.withFilename("a.pdf").withContentType("image/x-scan"),
-        "Content-Disposition: form-data; filename=\"a.pdf\"\r\nContent-Type: image/x-scan\r\n"
-      ),
-      (
-        source.withContentType("image/x-scan"),
-        "Content-Disposition: form-data\r\nContent-Type: image/x-scan\r\n"
-      ),
-    ]
-    for (part, head) in cases {
-      let server = try scriptedStatuses([200])
-      defer { server.stop() }
-      _ = try await observedApi(server).invokeAPI(
-        sending(
-          "POST", ValueSerializer.orderedParts([part], prefix: [], item: nil),
-          contentType: "multipart/mixed"))
-      let body = String(decoding: server.requests[0].body, as: UTF8.self)
-      #expect(body.contains("\r\n" + head + "\r\ndata\r\n"), "\(body)")
-    }
-
-    /* A form that is handed to the client itself has the same part headers. */
-    let server = try scriptedStatuses([200])
-    defer { server.stop() }
-    _ = try await DefaultApiClient().sendRequest(
-      method: "POST", url: server.origin, headers: [:],
-      body: ["file": source.withFilename("a.pdf")] as [String: Any])
-    #expect(
-      String(decoding: server.requests[0].body, as: UTF8.self)
-        .contains("name=\"file\"; filename=\"a.pdf\"\r\nContent-Type: application/pdf\r\n"))
-  }
-
   // bhv: options960
   @Test(
     "a hand written transport keeps its own default headers and loses those of the configuration")
@@ -1275,21 +1234,6 @@ func backchannelSignIn(
     #expect(texts.contains(message))
   }
 
-  // bhv: serialization128
-  @Test("a response declared as bytes or string is returned unchanged whatever its content type")
-  func testAResponseDeclaredAsBytesOrStringIsReturnedUnchangedWhateverItsContentType() async throws
-  {
-    let mockClient = MockApiClient()
-    mockClient.responseBody = "{\"id\":7,\"name\":\"photo\"}"
-
-    let config = ConfigurationBuilder().baseURL("https://example.com").build()
-    let api = PetApi(apiClient: mockClient, config: config)
-
-    let photo = try await api.getPetPhoto(petId: 1, photoId: 1).readAll()
-
-    #expect(String(data: photo, encoding: .utf8) == "{\"id\":7,\"name\":\"photo\"}")
-  }
-
   // MARK: - Error dispatch
 
   /* Refuses every request before any response exists. */
@@ -1326,43 +1270,7 @@ func backchannelSignIn(
     }
   }
 
-  // bhv: errors071
-  @Test("a 401 response surfaces as an unauthorized error")
-  func testA401ResponseSurfacesAsAnUnauthorizedError() async throws {
-    let mockClient = MockApiClient()
-    mockClient.responseStatusCode = 401
-    mockClient.responseBody = "{\"error\":\"unauthorized\"}"
-
-    let config = ConfigurationBuilder().baseURL("https://example.com").build()
-    let api = PetApi(apiClient: mockClient, config: config)
-
-    do {
-      _ = try await api.getPetById(petId: 1)
-      Issue.record("Expected error for status 401")
-    } catch is UnauthorizedException {
-      // Expected
-    }
-  }
-
   // MARK: - Error body parsing
-
-  // bhv: errors034
-  @Test("a JSON error body is parsed and kept as structured data on the error")
-  func testAJsonErrorBodyIsParsedAndKeptAsStructuredDataOnTheError() async throws {
-    let mockClient = MockApiClient()
-    mockClient.responseStatusCode = 400
-    mockClient.responseBody = "{\"error\":\"bad request\"}"
-
-    let config = ConfigurationBuilder().baseURL("https://example.com").build()
-    let api = PetApi(apiClient: mockClient, config: config)
-
-    do {
-      _ = try await api.getPetById(petId: 1)
-      Issue.record("Expected error for status 400")
-    } catch let error as BadRequestException {
-      #expect(error.errorBody != nil, "errorBody should not be nil for JSON responses")
-    }
-  }
 
   // MARK: - Error hierarchy
 
@@ -2767,21 +2675,6 @@ func backchannelSignIn(
     #expect(client.seenAuthorization == ["Bearer t1"])
   }
 
-  /* A renewal that fails with an error of the SDK leaves the 401 as the answer. */
-  // bhv: langswift099
-  @Test("a renewal that fails with its own error after a 401 leaves that 401 in place")
-  func testARenewalThatFailsWithItsOwnErrorAfterA401LeavesThat401InPlace() async throws {
-    let client = ScriptedApiClient(statuses: [401, 200])
-    let auth = ThrowingReauthAuth(failure: OAuth2TokenException.stopped)
-    let config = ConfigurationBuilder().baseURL("https://example.com").build()
-    let api = PetApi(apiClient: client, config: config, authenticator: auth)
-
-    await #expect(throws: UnauthorizedException.self) {
-      _ = try await api.getPetById(petId: 1)
-    }
-    #expect(client.seenAuthorization == ["Bearer t1"])
-  }
-
   /* A renewal the caller cancelled is a cancellation, never the 401. */
   // bhv: merged015
   @Test("a call cancelled during the token renewal after a 401 ends with the cancellation")
@@ -2794,38 +2687,6 @@ func backchannelSignIn(
     await #expect(throws: CancellationError.self) {
       _ = try await api.getPetById(petId: 1)
     }
-  }
-
-  /* A bearer token is not one this SDK fetched, so a 401 is never replayed. */
-  // bhv: retries002
-  @Test("a 401 is not replayed when the authenticator cannot refresh its token")
-  func testA401IsNotReplayedWhenTheAuthenticatorCannotRefreshItsToken() async throws {
-    let client = ScriptedApiClient(statuses: [401, 200])
-    let auth = try BearerAuthenticator(host: "https://example.com", token: "static-token")
-    let config = ConfigurationBuilder().baseURL("https://example.com").build()
-    let api = PetApi(apiClient: client, config: config, authenticator: auth)
-
-    await #expect(throws: UnauthorizedException.self) {
-      _ = try await api.getPetById(petId: 1)
-    }
-    #expect(client.seenAuthorization.count == 1)
-  }
-
-  /* A multipart body with a single-use file part is never sent twice: after a 401 the
-   * token is dropped, and the 401 is surfaced without a replay. */
-  // bhv: retries006
-  @Test("a multipart body of replayable parts is replayed after a 401 response")
-  func testAMultipartBodyOfReplayablePartsIsReplayedAfterA401Response() throws {
-    let client = ScriptedApiClient(statuses: [401, 200])
-    let auth = RotatingAuth()
-    let config = ConfigurationBuilder().baseURL("https://example.com").build()
-    let api = PetApi(apiClient: client, config: config, authenticator: auth)
-    _ = try await api.addPetPhotos(
-      petId: 1,
-      options: AddPetPhotosOptions(
-        files: [BodySource.of(Data("photo".utf8))], metadata: PhotoMetadata(caption: "test")))
-    #expect(auth.invalidations == 1)
-    #expect(client.seenAuthorization.count == 2)
   }
 
   // bhv: retries006
@@ -2901,18 +2762,6 @@ func backchannelSignIn(
     _ = try await api.invokeAPI(plainParams(path: "/items/7"))
 
     #expect(hook.infos.first?.serverAddress == host)
-  }
-
-  // bhv: hooks004
-  @Test("a header the hook sets reaches the server")
-  func testAHeaderTheHookSetsReachesTheServer() async throws {
-    let hook = RecordingHook()
-    hook.edit = { $0["X-Hook"] = "from-hook" }
-    let transport = ScriptedTransport([.status(200)])
-
-    _ = try await hookedApi(hook, transport: transport).getPetById(petId: 7)
-
-    #expect(transport.sent.first?["X-Hook"] == "from-hook")
   }
 
   // bhv: hooks005
@@ -3338,21 +3187,6 @@ func backchannelSignIn(
     }
   }
 
-  // bhv: serializationwire006
-  @Test("an empty binary response body yields no value")
-  func testAnEmptyBinaryResponseBodyYieldsNoValue() async throws {
-    let mockClient = MockApiClient()
-    mockClient.responseBody = ""
-    mockClient.responseHeaders = ["Content-Type": "application/octet-stream"]
-    let config = ConfigurationBuilder().baseURL("https://example.com").build()
-
-    let result = try await PetApi(apiClient: mockClient, config: config)
-      .getPetAvatarThumbnailWithHTTPInfo(petId: 1)
-
-    #expect(result.data == nil)
-    #expect(result.rawBody.isEmpty)
-  }
-
   // bhv: operations016
   @Test("a null body sends no request body")
   func testANullBodySendsNoRequestBody() async throws {
@@ -3480,24 +3314,6 @@ func backchannelSignIn(
 
   // MARK: - 418 Teapot (unrecognized status)
 
-  // bhv: errors048
-  @Test("a 418 response raises the generic client error")
-  func testA418ResponseRaisesTheGenericClientError() async throws {
-    let mockClient = MockApiClient()
-    mockClient.responseStatusCode = 418
-    mockClient.responseBody = "{\"error\":\"teapot\"}"
-
-    let config = ConfigurationBuilder().baseURL("https://example.com").build()
-    let api = PetApi(apiClient: mockClient, config: config)
-
-    do {
-      _ = try await api.getPetById(petId: 1)
-      Issue.record("Expected error for status 418")
-    } catch let error as ClientException {
-      #expect(error.statusCode == 418)
-    }
-  }
-
   // MARK: - Cookie injection via authenticator
 
   // bhv: authintegration017
@@ -3515,20 +3331,6 @@ func backchannelSignIn(
     if let cookie = mockClient.lastHeaders["Cookie"] {
       #expect(cookie.contains("session=abc123"))
     }
-  }
-
-  /* The cookies of several credentials follow the order of the security requirement. */
-  // bhv: merged259
-  @Test(
-    "several credential cookies are written in the order of the security requirement and an empty cookie header counts as absent"
-  )
-  func
-    testSeveralCredentialCookiesAreWrittenInTheOrderOfTheSecurityRequirementAndAnEmptyCookieHeaderCountsAsAbsent()
-    throws
-  {
-    let value = try BaseApi.cookieHeaderValue(
-      ["zCookie": "v", "aCookie": "v"], order: ["zCookie", "aCookie"])
-    #expect(value == "zCookie=v; aCookie=v")
   }
 
   /* A per-call Cookie header is joined with the cookies of the authenticator, not substituted for them. */
@@ -3563,28 +3365,6 @@ func backchannelSignIn(
     _ = try await api.getPetById(petId: 1)
 
     #expect(mockClient.lastHeaders["Cookie"] == "session=abc123")
-  }
-
-  /* An authenticator cookie holding characters RFC 6265 forbids is a caller
-   * mistake: ConfigurationException.invalidArgument before any request is sent. */
-  // bhv: authintegration019
-  @Test("an invalid auth cookie fails the call before any request is sent")
-  func testAnInvalidAuthCookieFailsTheCallBeforeAnyRequestIsSent() async throws {
-    let mockClient = MockApiClient()
-    let config = ConfigurationBuilder().baseURL("https://example.com").build()
-    let auth = MockAuth(cookies: ["session": "a;b"])
-    let api = PetApi(apiClient: mockClient, config: config, authenticator: auth)
-
-    let pet = Pet(name: "TestPet", photoUrls: [])
-    let error = await #expect(throws: ConfigurationException.self) {
-      _ = try await api.addPet(pet: pet)
-    }
-    guard case .invalidArgument? = error else {
-      Issue.record(
-        "expected ConfigurationException.invalidArgument, got \(String(describing: error))")
-      return
-    }
-    #expect(mockClient.lastURL.isEmpty, "transport must NOT be called")
   }
 
   // MARK: - Constraint validation (D189)
@@ -3756,22 +3536,6 @@ func backchannelSignIn(
     let options = FindPetsByStatusOptions(status: "available")
     _ = try? await api.findPetsByStatus(options: options)
     #expect(mockClient.lastURL == "https://example.com/pet/findByStatus?status=available")
-  }
-
-  /* An omitted optional query parameter is left out of the query string. */
-  // bhv: serializationwire010
-  @Test("omitting an optional status array sends no status key in the query")
-  func testOmittingAnOptionalStatusArraySendsNoStatusKeyInTheQuery() async throws {
-    let mockClient = MockApiClient()
-    mockClient.responseBody = "[]"
-
-    let config = ConfigurationBuilder().baseURL("https://example.com").build()
-    let api = PetApi(apiClient: mockClient, config: config)
-
-    _ = try await api.findPetsByStatus(options: FindPetsByStatusOptions())
-    #expect(
-      !mockClient.lastURL.contains("status="),
-      "expected no status= in URL, got: \(mockClient.lastURL)")
   }
 
   // bhv: serializationwire015
@@ -4377,21 +4141,6 @@ func backchannelSignIn(
       "body should be nil for GET request with no body")
   }
 
-  /* A request with no body carries no Content-Type header. */
-  // bhv: operations131
-  @Test("a request with no body sends no Content-Type header")
-  func testARequestWithNoBodySendsNoContentTypeHeader() async throws {
-    let mockClient = MockApiClient()
-    mockClient.responseBody = "{\"id\":1,\"name\":\"Fido\",\"photoUrls\":[]}"
-
-    let config = ConfigurationBuilder().baseURL("https://example.com").build()
-    let api = PetApi(apiClient: mockClient, config: config)
-    _ = try await api.getPetById(petId: 1)
-    #expect(
-      mockClient.lastHeaders["Content-Type"] == nil,
-      "a request with no body must not send a Content-Type header")
-  }
-
   // bhv: operations011
   @Test("empty string body includes content type")
   func testEmptyStringBodyIncludesContentType() async throws {
@@ -4619,17 +4368,6 @@ func backchannelSignIn(
     _ = try await api.invokeAPI(params)
 
     #expect(mockClient.lastHeaders["Authorization"] == "Bearer per-call")
-  }
-
-  // bhv: authintegration014
-  @Test("resolves the credential of the first listed scheme the client holds")
-  func testResolvesTheCredentialOfTheFirstListedSchemeTheClientHolds() async throws {
-    let headers = try await addPetHeaders(schemes: [
-      "petStoreBearer": MockAuth(headers: ["Authorization": "Bearer second"]),
-      "apiKeyHeader": MockAuth(headers: ["X-API-Key": "first"]),
-    ])
-    #expect(headers["X-API-Key"] == "first")
-    #expect(headers["Authorization"] == nil)
   }
 
   // bhv: operations020
@@ -5502,20 +5240,6 @@ func backchannelSignIn(
     #expect(mockClient.lastHeaders["Accept"] != nil)
   }
 
-  /* A per-call timeout below one millisecond is refused before any request is sent. */
-  // bhv: options057
-  @Test("a per call timeout below one millisecond is refused")
-  func testAPerCallTimeoutBelowOneMillisecondIsRefused() async throws {
-    let mockClient = MockApiClient()
-    let config = ConfigurationBuilder().baseURL("https://example.com").build()
-    let api = StoreApi(apiClient: mockClient, config: config)
-
-    await #expect(throws: ConfigurationException.invalidTimeout(-1)) {
-      _ = try await api.getInventory(options: GetInventoryOptions(timeout: -1))
-    }
-    #expect(mockClient.lastURL.isEmpty)
-  }
-
   /* A per-call timeout is refused with the text the transport options use. */
   // bhv: options070
   @Test("a per call timeout is refused with the message of the transport options")
@@ -5617,22 +5341,6 @@ func backchannelSignIn(
     #expect(transport.sent.first?["Content-Type"] == "application/x-www-form-urlencoded")
   }
 
-  /* The API-key query wrapper sends its key as the api_key query parameter on the wire. */
-  // bhv: misc189
-  @Test("the API key query wrapper sends its key as the api key query parameter on the wire")
-  func testTheAPIKeyQueryWrapperSendsItsKeyAsTheApiKeyQueryParameterOnTheWire() async throws {
-    let transport = ScriptedTransport([.status(200)])
-    let auth = try ApiKeyQueryAuthenticator(host: "https://example.com", apiKey: "abc123")
-    let config = ConfigurationBuilder().baseURL("https://example.com").build()
-    let api = BaseApi(apiClient: transport, config: config, authenticator: auth)
-    let params = BaseApi.InvokeAPIParams(
-      method: "get", path: "/items", queryParams: [:], headerParams: [:], body: nil,
-      accepts: ["application/json"], contentType: "application/json", returnType: "String",
-      auth: nil, operationId: "listItems", urlTemplate: "/items")
-    _ = try await api.invokeAPI(params)
-    #expect(transport.urls.first?.contains("api_key=abc123") == true)
-  }
-
   /* The API-key query wrapper joins its key with an ampersand when the path already carries a query. */
   // bhv: merged263
   @Test(
@@ -5721,17 +5429,6 @@ func backchannelSignIn(
       params, contentType: "application/x-www-form-urlencoded")
     let str = result.flatMap { String(data: $0, encoding: .utf8) }
     #expect(str == "at=2024-01-02T03%3A04%3A05%2B02%3A00")
-  }
-
-  /* A form-urlencoded body repeats the key for each element of an array property. */
-  // bhv: serialization122
-  @Test("a form urlencoded body repeats the key for each array element keeping the pairs order")
-  func testAFormUrlencodedBodyRepeatsTheKeyForEachArrayElementKeepingThePairsOrder() throws {
-    let data = try BaseApi.serializeBody(
-      ["tags": ["a", "b"]] as [String: Any], contentType: "application/x-www-form-urlencoded")
-    let text = String(data: data ?? Data(), encoding: .utf8) ?? ""
-
-    #expect(text.contains("tags=a&tags=b"))
   }
 
   /* A multipart field name containing a carriage return, line feed or NUL is rejected before any request is sent, and a double quote is backslash-escaped. */

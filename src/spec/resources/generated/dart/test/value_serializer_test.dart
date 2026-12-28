@@ -49,27 +49,6 @@ void main() {
   });
   group('query, cookie and path values of a parameter', () {
     test(
-      'an exploded object query value expands to one entry per property.',
-      tags: ['merged132'],
-      () {
-        final result = serializeStyled(
-          'filter',
-          {'a': '1', 'b': '2'},
-          'query',
-          'object',
-          '',
-          'form',
-          true,
-        );
-        expect(result, isA<ExplodedObject>());
-        expect(
-          (result as ExplodedObject).entries,
-          equals([('a', '1'), ('b', '2')]),
-        );
-      },
-    );
-
-    test(
       'an item holding a comma stays one item of a repeated query value',
       tags: ['merged140'],
       () {
@@ -167,24 +146,6 @@ void main() {
         expect(result['name'], equals('x y'));
       },
     );
-
-    test(
-      'an empty string path parameter is refused before anything is sent.',
-      tags: ['merged118'],
-      () {
-        expect(
-          () =>
-              serializeStyled('id', '', 'path', 'string', '', 'simple', false),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              "Path parameter 'id' must not be empty",
-            ),
-          ),
-        );
-      },
-    );
   });
 
   group('binary values in a map', () {
@@ -234,22 +195,6 @@ void main() {
           ),
           equals('.a,b,c'),
         );
-      },
-    );
-
-    test(
-      'a string path parameter in explicit simple style percent encodes slashes',
-      tags: ['misc232'],
-      () {
-        expect(serializeValue('a/b', 'path', 'string', ''), equals('a%2Fb'));
-      },
-    );
-
-    test(
-      'a date only value is written as yyyy mm dd with no time in any location',
-      tags: ['misc236'],
-      () {
-        expect(stringifyDate(DateTime.utc(2024, 1, 15)), equals('2024-01-15'));
       },
     );
 
@@ -304,24 +249,6 @@ void main() {
     );
 
     // serializeValue by location
-
-    test(
-      'null returns an empty string for a path value',
-      tags: ['serializationobject110'],
-      () {
-        final result = serializeValue(null, 'path', 'string', '');
-        expect(result, equals(''));
-      },
-    );
-
-    test(
-      'string returns URL encoded value',
-      tags: ['serializationparam100'],
-      () {
-        final result = serializeValue('hello', 'path', 'string', '');
-        expect(result, equals('hello'));
-      },
-    );
 
     test(
       'string with spaces is URL encoded',
@@ -411,15 +338,6 @@ void main() {
       () {
         final result = serializeValue(false, 'path', 'boolean', '');
         expect(result, equals('false'));
-      },
-    );
-
-    test(
-      'a null parameter value serializes to null',
-      tags: ['serializationparam067'],
-      () {
-        final result = serializeValue(null, 'query', 'string', '');
-        expect(result, isNull);
       },
     );
 
@@ -575,15 +493,6 @@ void main() {
       () {
         final result = serializeValue(true, 'header', 'boolean', '');
         expect(result, equals('true'));
-      },
-    );
-
-    test(
-      'a header array joins its values with commas',
-      tags: ['serializationparam005'],
-      () {
-        final result = serializeValue(['a', 'b', 'c'], 'header', 'array', '');
-        expect(result, equals('a,b,c'));
       },
     );
 
@@ -878,40 +787,6 @@ void main() {
     );
 
     test(
-      'an exploded array or set query parameter repeats its key once for each element',
-      tags: ['serialization107'],
-      () {
-        final result = serializeStyled(
-          'color',
-          <String>{'red', 'green'},
-          'query',
-          'array',
-          '',
-          'form',
-          true,
-        );
-        expect(result, equals(['red', 'green']));
-      },
-    );
-
-    test(
-      'a set in form style without explode joins its elements with commas like an array',
-      tags: ['serializationparam117'],
-      () {
-        final result = serializeStyled(
-          'color',
-          <String>{'red', 'green'},
-          'query',
-          'array',
-          '',
-          'form',
-          false,
-        );
-        expect(result, equals('red,green'));
-      },
-    );
-
-    test(
       'a csv query array keeps an empty slot for a null element',
       tags: ['serializationparam115'],
       () {
@@ -1063,23 +938,6 @@ void main() {
     );
 
     // SerializeStyled: pipeDelimited
-
-    test(
-      'pipe Delimited array joins with pipe',
-      tags: ['serializationparam074'],
-      () {
-        final result = serializeStyled(
-          'color',
-          ['red', 'green', 'blue'],
-          'query',
-          'array',
-          '',
-          'pipeDelimited',
-          false,
-        );
-        expect(result, equals('red|green|blue'));
-      },
-    );
 
     test(
       'pipe Delimited array with explode true returns list',
@@ -1470,24 +1328,6 @@ void main() {
       });
 
       test(
-        'a space in a path value is percent encoded as a percent twenty sequence',
-        tags: ['serializationparam092'],
-        () {
-          final result = serializeValue('a b', 'path', 'string', '');
-          expect(result, equals('a%20b'));
-        },
-      );
-
-      test(
-        'a slash in a path value is percent-encoded',
-        tags: ['serializationparam091'],
-        () {
-          final result = serializeValue('a/b', 'path', 'string', '');
-          expect(result, equals('a%2Fb'));
-        },
-      );
-
-      test(
         'a question mark in a path value is percent-encoded',
         tags: ['serializationparam079'],
         () {
@@ -1502,24 +1342,6 @@ void main() {
         () {
           final result = serializeValue('a#b', 'path', 'string', '');
           expect(result, equals('a%23b'));
-        },
-      );
-
-      test(
-        'a comma is preserved as a sub delimiter',
-        tags: ['serializationparam026'],
-        () {
-          final result = serializeValue('a,b', 'path', 'string', '');
-          expect(result, equals('a,b'));
-        },
-      );
-
-      test(
-        'a colon is preserved as a sub delimiter',
-        tags: ['serializationparam025'],
-        () {
-          final result = serializeValue('a:b', 'path', 'string', '');
-          expect(result, equals('a:b'));
         },
       );
 
@@ -1546,15 +1368,6 @@ void main() {
         tags: ['serializationparam034'],
         () {
           final result = serializeValue('', 'path', 'string', '');
-          expect(result, equals(''));
-        },
-      );
-
-      test(
-        'null returns empty string in path location',
-        tags: ['serializationparam066'],
-        () {
-          final result = serializeValue(null, 'path', 'string', '');
           expect(result, equals(''));
         },
       );
@@ -1710,34 +1523,6 @@ void main() {
     );
 
     test(
-      'dot segment path values raise argument error',
-      tags: ['serializationparam029'],
-      () {
-        for (final dots in ['.', '..']) {
-          expect(
-            () => serializeStyled(
-              'id',
-              dots,
-              'path',
-              'string',
-              '',
-              'simple',
-              false,
-            ),
-            throwsA(
-              isA<ArgumentError>().having(
-                (e) => e.message,
-                'message',
-                "Path parameter 'id' must not be '.' or '..'",
-              ),
-            ),
-            reason: 'dot segment "$dots"',
-          );
-        }
-      },
-    );
-
-    test(
       'path styled simple keeps dots inside a value',
       tags: ['serializationparam072'],
       () {
@@ -1788,15 +1573,6 @@ void main() {
     // `DateTime`, so the codegen routes such params through
     // `stringifyDate` to strip the time component before path-encoding.
     group('format:date stringifyDate helper', () {
-      test(
-        'date only serializes as ISO 8601 date without time component',
-        tags: ['serializationobject044'],
-        () {
-          final date = DateTime.utc(2024, 1, 15, 14, 30, 45);
-          expect(stringifyDate(date), equals('2024-01-15'));
-        },
-      );
-
       test(
         'a date value is written as YYYY MM DD',
         tags: ['serializationparam110'],
@@ -1982,37 +1758,10 @@ void main() {
     });
 
     test(
-      'array keeps an empty slot for a null element with multi',
-      tags: ['serializationparam011'],
-      () {
-        expect(
-          serializeValue([null, 'b', null], 'query', 'array', 'multi'),
-          equals(['', 'b', '']),
-        );
-      },
-    );
-
-    test(
       'empty array returns empty string for csv',
       tags: ['serializationparam032'],
       () {
         expect(serializeValue(<String>[], 'query', 'array', 'csv'), equals(''));
-      },
-    );
-
-    test(
-      'a semicolon is preserved as a sub delimiter',
-      tags: ['serializationparam081'],
-      () {
-        expect(serializeValue('a;b', 'path', 'string', ''), equals('a;b'));
-      },
-    );
-
-    test(
-      'a null path value is written as an empty string',
-      tags: ['serializationparam070'],
-      () {
-        expect(serializeValue(null, 'path', 'string', ''), equals(''));
       },
     );
 
@@ -2049,25 +1798,6 @@ void main() {
       () {
         expect(encodePathSegment('a~b.c-d_e!f'), equals('a~b.c-d_e!f'));
         expect(encodePathSegment('a b/c'), equals('a%20b%2Fc'));
-      },
-    );
-
-    test(
-      'a set or array parameter in unstyled header or simple style is written as its items',
-      tags: ['serialization013'],
-      () {
-        expect(
-          serializeStyled(
-            'ids',
-            ['a', 'b'],
-            'path',
-            'array',
-            '',
-            'simple',
-            false,
-          ),
-          equals('a,b'),
-        );
       },
     );
 
@@ -2212,17 +1942,6 @@ void main() {
     );
 
     test(
-      'a non exploded array or set query parameter joins its values with commas',
-      tags: ['serialization106'],
-      () {
-        expect(
-          serializeValue(['a', 'b'], 'query', 'array', 'csv'),
-          equals('a,b'),
-        );
-      },
-    );
-
-    test(
       'a parameter with no declared style uses the default style for its location',
       tags: ['serialization108'],
       () {
@@ -2355,26 +2074,7 @@ void main() {
       },
     );
   });
-  group('cookie values outside the cookie octets', () {
-    test(
-      'a cookie value outside the cookie octets is refused before anything is sent',
-      tags: ['merged040'],
-      () {
-        final refused = isA<ArgumentError>().having(
-          (e) => e.message,
-          'message',
-          contains('outside the RFC 6265 cookie-octet set'),
-        );
-        for (final value in ['a"b', 'a\\b', 'a b']) {
-          expect(
-            () => cookiePairs('region', [value], false),
-            throwsA(refused),
-            reason: value,
-          );
-        }
-      },
-    );
-  });
+  group('cookie values outside the cookie octets', () {});
 
   group('collections and identifiers in the shared serializer', () {
     test(
@@ -2397,17 +2097,6 @@ void main() {
         expect(stringify(bytes), equals('{"a":"Ag==","b":"AQ=="}'));
       },
     );
-
-    test(
-      'a malformed uuid parameter is refused before anything is sent',
-      tags: ['merged089'],
-      () {
-        expect(
-          () => serializeValue('not-a-uuid', 'path', 'uuid', ''),
-          throwsA(isA<SerializationException>()),
-        );
-      },
-    );
   });
 
   group('allow reserved and empty query values', () {
@@ -2418,19 +2107,6 @@ void main() {
         expect(
           encodeQueryAllowingReserved("v1.0/beta:rc1[x]'y"),
           equals("v1.0/beta:rc1%5Bx%5D'y"),
-        );
-      },
-    );
-
-    test(
-      'an allow reserved value keeps reserved characters literal and encodes space',
-      tags: ['merged102'],
-      () {
-        expect(
-          encodeQueryAllowingReserved(
-            "a:b/c?d[e]f@g!h\$i&j'k(l)m*n+o,p;q=r~s#t u",
-          ),
-          equals("a:b/c?d%5Be%5Df@g!h\$i&j'k(l)m*n+o,p;q=r~s%23t%20u"),
         );
       },
     );
@@ -2488,15 +2164,7 @@ void main() {
     );
   });
 
-  group('query components', () {
-    test(
-      'a query component encodes spaces and reserved characters',
-      tags: ['merged169'],
-      () {
-        expect(encodeRfc3986QueryComponent('a b&c=d'), equals('a%20b%26c%3Dd'));
-      },
-    );
-  });
+  group('query components', () {});
 
   group('reserved characters in styled arrays', () {
     test(

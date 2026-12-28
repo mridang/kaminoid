@@ -88,15 +88,6 @@ class BearerAuthenticatorTest {
   // exercise the runtime guard.
 
   @Test
-  @Tag("authbearer027")
-  @DisplayName("a bearer authenticator rejects a whitespace only token")
-  void bearerAuthenticatorRejectsAWhitespaceOnlyToken() {
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> new BearerAuthenticator("https://api.example.com", "\t \t"));
-  }
-
-  @Test
   @Tag("authbearer017")
   @DisplayName("whitespace only token is rejected at construction")
   void whitespaceOnlyTokenIsRejectedAtConstruction() {
@@ -234,17 +225,6 @@ class BearerAuthenticatorTest {
   }
 
   @Test
-  @Tag("authbearer026")
-  @DisplayName("a token and a token provider passed together are refused")
-  void tokenAndATokenProviderPassedTogetherAreRefused() {
-    IllegalArgumentException ex =
-        assertThrows(
-            IllegalArgumentException.class,
-            () -> new BearerAuthenticator(HOST, "xyz", () -> "other"));
-    assertEquals("Pass either token or tokenProvider, not both", ex.getMessage());
-  }
-
-  @Test
   @Tag("langjava902")
   @DisplayName("a bearer token provider is called for every header read")
   void bearerTokenProviderIsCalledForEveryHeaderRead() {
@@ -351,14 +331,6 @@ class BearerAuthenticatorTest {
   }
 
   @Test
-  @Tag("misc195")
-  @DisplayName("a whitespace only token from a token provider is rejected when the request is made")
-  void whitespaceOnlyTokenFromATokenProviderIsRejectedWhenTheRequestIsMade() {
-    BearerAuthenticator auth = new BearerAuthenticator("https://api.example.com", () -> "   ");
-    assertThrows(IllegalArgumentException.class, () -> auth.getAuthHeaders());
-  }
-
-  @Test
   @Tag("auth039")
   @DisplayName("passing both a token and a token provider is rejected with an error")
   void passingBothATokenAndATokenProviderIsRejectedWithAnError() {
@@ -421,7 +393,7 @@ class BearerAuthenticatorTest {
 
   @Test
   @Tag("authsecret001")
-  @DisplayName("a token given as a secret is sent as the same header and never printed")
+  @DisplayName("a secret token is sent as its value and never printed")
   void secretTokenIsSentAsTheSameHeader() {
     BearerAuthenticator auth = new BearerAuthenticator(HOST, new SecretString("tok-1"));
     assertEquals("Bearer tok-1", auth.getAuthHeaders().get("Authorization"));

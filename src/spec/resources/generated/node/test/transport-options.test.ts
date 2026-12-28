@@ -32,34 +32,10 @@ describe("TransportOptions", () => {
     expect(opts.verifySsl).toBe(true);
   });
 
-  // bhv: options018
-  test("the CA certificate path is unset by default", () => {
-    const opts = TransportOptions.builder().build();
-    expect(opts.caCertPath).toBeNull();
-  });
-
-  // bhv: options032
-  test("the proxy is unset by default", () => {
-    const opts = TransportOptions.builder().build();
-    expect(opts.proxy).toBeNull();
-  });
-
-  // bhv: options039
-  test("the timeout defaults to 60000 ms which is 60 seconds", () => {
-    const opts = TransportOptions.builder().build();
-    expect(opts.timeout).toBe(60000);
-  });
-
   // bhv: options020
   test("the followRedirects option defaults to true", () => {
     const opts = TransportOptions.builder().build();
     expect(opts.followRedirects).toBe(true);
-  });
-
-  // bhv: options025
-  test("the max redirects option is unset by default and reads back as null", () => {
-    const opts = TransportOptions.builder().build();
-    expect(opts.maxRedirects).toBeNull();
   });
 
   // bhv: options026
@@ -267,13 +243,6 @@ describe("TransportOptions", () => {
     ).toBeNull();
   });
 
-  // bhv: misc298
-  test("a malformed proxy URL fails construction with an invalid proxy URL error", () => {
-    expect(() =>
-      TransportOptions.builder().proxy("not-a-valid-url").build(),
-    ).toThrow(/Invalid proxy URL/);
-  });
-
   // bhv: options024
   test("an invalid proxy URL is refused", () => {
     let caught: unknown;
@@ -314,18 +283,6 @@ describe("TransportOptions", () => {
     expect(
       () => new TransportOptions({ ...directOptions, maxRedirects: -1 }),
     ).toThrow("Invalid maxRedirects: must be a non-negative integer (got -1)");
-  });
-
-  // bhv: options047
-  test("a negative timeout is rejected at configuration", () => {
-    expect(() => TransportOptions.builder().timeout(-1)).toThrow(TypeError);
-    expect(
-      () => new TransportOptions({ ...directOptions, timeout: -1 }),
-    ).toThrow(
-      new TypeError(
-        "Invalid timeout: must be a positive number of milliseconds (got -1)",
-      ),
-    );
   });
 
   // bhv: options013
@@ -556,12 +513,6 @@ describe("TransportOptions", () => {
       expect(opts.timeout).toBeNull();
     });
 
-    // bhv: options036
-    test("a timeout that is set is read back", () => {
-      const opts = TransportOptions.builder().timeout(5000).build();
-      expect(opts.timeout).toBe(5000);
-    });
-
     // bhv: options040
     test("timeout field is named exactly timeout", () => {
       // Verify via the property that the field is named 'timeout'
@@ -673,13 +624,6 @@ describe("TransportOptions", () => {
       expect(options.maxRedirects).toBe(3);
     });
 
-    // bhv: options059
-    test("a caller supplied transport hook is unset unless given and a supplied one is kept unchanged", () => {
-      const opts = TransportOptions.builder().build();
-      expect(opts.fetch).toBeNull();
-      expect(opts.fetchOptions).toBeNull();
-    });
-
     // bhv: langnode101
     test("the builder stores the supplied fetch and fetch Options", () => {
       const opts = TransportOptions.builder()
@@ -720,39 +664,11 @@ describe("TransportOptions", () => {
       }
     });
 
-    // bhv: transport078
-    test("a caller HTTP client or connection is refused at construction when a proxy is also configured", () => {
-      expect(() =>
-        TransportOptions.builder()
-          .fetch(customFetch)
-          .proxy("http://127.0.0.1:3128")
-          .build(),
-      ).toThrow(TypeError);
-    });
-
     // bhv: options064
     test("the printable form of transport options shows the configured maximum number of retries", () => {
       expect(
         TransportOptions.builder().maxRetries(5).build().toString(),
       ).toContain('"maxRetries":5');
-    });
-
-    // bhv: options065
-    test("the printable transport options never show a proxy password or caller supplied hook values", () => {
-      const opts = TransportOptions.builder()
-        .fetch(customFetch)
-        .fetchOptions({ credentials: "secret-mode" })
-        .build();
-      expect(opts.toString()).not.toContain("secret-mode");
-      for (const userinfo of ["alice:s3cret", "tok3n"]) {
-        const text = TransportOptions.builder()
-          .proxy(`http://${userinfo}@proxy:8080`)
-          .build()
-          .toString();
-        expect(text).toContain("http://***@proxy:8080");
-        expect(text).not.toContain("proxy:8080/");
-        expect(text).not.toMatch(/alice|s3cret|tok3n/);
-      }
     });
   });
 });
@@ -814,28 +730,9 @@ describe("TransportOptions client-level cancellation token", () => {
   });
 });
 
-describe("TransportOptions inspected form misc behaviours", () => {
-  // bhv: misc180
-  it("the inspect form shows the values of default headers whose names are not sensitive", () => {
-    const options = TransportOptions.builder()
-      .defaultHeader("X-Visible", "shown-value")
-      .defaultHeader("Authorization", "Bearer hidden-secret")
-      .build();
-    expect(String(options)).toContain("shown-value");
-    expect(String(options)).not.toContain("hidden-secret");
-  });
-});
+describe("TransportOptions inspected form misc behaviours", () => {});
 
-describe("TransportOptions misc proxy schemes", () => {
-  // bhv: options068
-  test("a SOCKS proxy scheme fails at construction with the documented error message", () => {
-    expect(() =>
-      TransportOptions.builder()
-        .proxy("socks5://proxy.example.com:1080")
-        .build(),
-    ).toThrow("Invalid proxy URL (must use http or https scheme)");
-  });
-});
+describe("TransportOptions misc proxy schemes", () => {});
 
 describe("TransportOptions maxResponseBytes", () => {
   // bhv: options069

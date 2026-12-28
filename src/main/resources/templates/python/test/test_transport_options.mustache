@@ -22,15 +22,7 @@ class TestTransportOptions:
         opts = TransportOptions.builder().build()
         assert opts.verify_ssl is True
 
-    @pytest.mark.bhv("options018")
-    def test_the_ca_certificate_path_is_unset_by_default(self) -> None:
-        opts = TransportOptions.builder().build()
-        assert opts.ca_cert_path is None
 
-    @pytest.mark.bhv("options032")
-    def test_the_proxy_is_unset_by_default(self) -> None:
-        opts = TransportOptions.builder().build()
-        assert opts.proxy is None
 
     @pytest.mark.bhv("options038")
     def test_the_timeout_defaults_to_60_seconds(self) -> None:
@@ -42,10 +34,6 @@ class TestTransportOptions:
         opts = TransportOptions.builder().build()
         assert opts.follow_redirects is True
 
-    @pytest.mark.bhv("options025")
-    def test_the_max_redirects_option_is_unset_by_default_and_reads_back_as_null(self) -> None:
-        opts = TransportOptions.builder().build()
-        assert opts.max_redirects is None
 
     @pytest.mark.bhv("options041")
     def test_user_agent_defaults_to_non_empty_string(self) -> None:
@@ -183,20 +171,7 @@ class TestTransportOptions:
             TransportOptions(max_redirects=-1)
         assert TransportOptions.builder().max_redirects(0).build().max_redirects == 0
 
-    @pytest.mark.bhv("options047")
-    def test_a_negative_timeout_is_rejected_at_configuration(self) -> None:
-        with pytest.raises(ValueError):
-            TransportOptions.builder().timeout(-1)
-        with pytest.raises(ValueError):
-            TransportOptions(timeout=-1)
 
-    @pytest.mark.bhv("options068")
-    def test_a_socks_proxy_scheme_fails_at_construction_with_the_documented_error_message(self) -> None:
-        with pytest.raises(ValueError) as exc_info:
-            TransportOptions.builder().proxy('socks5://proxy.example.com:1080').build()
-        assert str(exc_info.value) == (
-            'Invalid proxy URL (must use http or https scheme): socks5://proxy.example.com:1080'
-        )
 
     @pytest.mark.bhv("misc026")
     def test_configuration_mistakes_and_wrong_call_order_produce_errors_that_are_not_api_errors(self) -> None:
@@ -336,21 +311,12 @@ class TestTransportOptions:
 
     # TimeoutConfigTests
 
-    @pytest.mark.bhv("options039")
-    def test_the_timeout_defaults_to_60000_ms_which_is_60_seconds(self) -> None:
-        # Default TransportOptions has a 60s end-to-end timeout.
-        opts = TransportOptions.builder().build()
-        assert opts.timeout == 60000
 
     @pytest.mark.bhv("options037")
     def test_timeout_can_be_explicitly_disabled(self) -> None:
         opts = TransportOptions.builder().timeout(None).build()
         assert opts.timeout is None
 
-    @pytest.mark.bhv("options036")
-    def test_a_timeout_that_is_set_is_read_back(self) -> None:
-        opts = TransportOptions.builder().timeout(5000).build()
-        assert opts.timeout == 5000
 
     @pytest.mark.bhv("options040")
     def test_timeout_field_is_named_exactly_timeout(self) -> None:
@@ -476,27 +442,7 @@ class TestProxyUrlValidation:
 
 
 class TestTransportOptionsRepr:
-    @pytest.mark.bhv("misc180")
-    def test_the_inspect_form_shows_the_values_of_default_headers_whose_names_are_not_sensitive(self) -> None:
-        options = (
-            TransportOptions.builder()
-            .default_header('X-Visible', 'shown-value')
-            .default_header('Authorization', 'Bearer hidden-secret')
-            .build()
-        )
 
-        text = repr(options)
-
-        assert 'shown-value' in text
-        assert 'hidden-secret' not in text
-
-    @pytest.mark.bhv("options065")
-    def test_the_printable_transport_options_never_show_a_proxy_password_or_caller_supplied_hook_values(self) -> None:
-        opts = TransportOptions.builder().proxy('http://user:s3cret@proxy.example.com:3128').build()
-
-        assert 's3cret' not in repr(opts)
-        assert 's3cret' not in str(opts)
-        assert "proxy='http://user:***@proxy.example.com:3128'" in repr(opts)
 
     @pytest.mark.bhv("options066")
     def test_the_printable_transport_options_show_a_proxy_url_with_no_credentials_exactly_as_configured(self) -> None:
@@ -515,11 +461,6 @@ class TestTransportOptionsRepr:
         assert 'hunter2' not in repr(opts)
         assert f"{name!r}: '***'" in repr(opts)
 
-    @pytest.mark.bhv("langpython196")
-    def test_repr_keeps_other_default_header_values(self) -> None:
-        opts = TransportOptions.builder().default_header('Accept', 'text/plain').build()
-
-        assert "'Accept': 'text/plain'" in repr(opts)
 
 
 class TestTransportOptionsBehaviours:

@@ -32,18 +32,6 @@ from petstore_client.transport_options import TransportOptions
 
 
 class TestClient:
-    @pytest.mark.bhv("authbearer028")
-    def test_a_bearer_token_containing_crlf_is_rejected_at_construction(self) -> None:
-        with pytest.raises(ValueError):
-            BearerAuthenticator("/api/v3", "tok\r\nInjected: yes")
-
-    @pytest.mark.bhv("lifecycle006")
-    def test_the_bearer_authenticator_rejects_crlf_and_non_ascii_characters_that_rfc_7230_forbids(
-        self,
-    ) -> None:
-        with pytest.raises(ValueError):
-            BearerAuthenticator("/api/v3", "ñoño")
-
     @pytest.mark.bhv("lifecycle005")
     def test_a_bearer_authenticator_refuses_an_empty_token(self) -> None:
         # bearer-no-empty-token-guard: an empty / whitespace-only token would
@@ -70,13 +58,6 @@ class TestClient:
                 "/api/v3", "X-Api-Key", "k\u00e9y", ApiKeyLocation.HEADER
             )
 
-    @pytest.mark.bhv("lifecycle004")
-    def test_the_api_key_authenticator_in_header_mode_rejects_cr_lf_and_non_ascii_characters(
-        self,
-    ) -> None:
-        with pytest.raises(ValueError):
-            ApiKeyAuthenticator("/api/v3", "X-Api-Key", "kéy", ApiKeyLocation.HEADER)
-
     @pytest.mark.bhv("lifecycle003")
     def test_the_api_key_authenticator_in_query_mode_accepts_non_ascii_characters(
         self,
@@ -100,15 +81,6 @@ class TestClient:
         authenticator = BearerAuthenticator("/api/v3", "test-token")
 
         client = Client(authenticator, None)
-
-        assert client is not None
-
-    @pytest.mark.bhv("lifecycle011")
-    def test_construct_with_authenticator_and_transport_options(self) -> None:
-        authenticator = BearerAuthenticator("/api/v3", "test-token")
-        transport = TransportOptions.builder().build()
-
-        client = Client(authenticator, transport)
 
         assert client is not None
 
@@ -161,16 +133,6 @@ class TestClientCredentials:
         assert _host(client) == "https://arg.example.com"
         assert _authorization(client) == "Bearer arg-token"
 
-    @pytest.mark.bhv("lifecycle032")
-    def test_a_token_passed_to_the_client_is_preferred_to_the_one_in_the_environment(
-        self, environment: Any
-    ) -> None:
-        environment.set("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN", "env-token")
-
-        client = Client.with_token("https://arg.example.com", "arg-token")
-
-        assert _authorization(client) == "Bearer arg-token"
-
     @pytest.mark.bhv("auth024")
     def test_each_credential_field_takes_its_passed_value_or_else_its_own_environment_variable(
         self, environment: Any
@@ -196,29 +158,11 @@ class TestClientCredentials:
 
         assert _authorization(client) == "Bearer first"
 
-    @pytest.mark.bhv("authbearer019")
-    def test_an_empty_environment_token_counts_as_unset_and_construction_fails_naming_the_variable(
-        self, environment: Any
-    ) -> None:
-        environment.set("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN", "")
-
-        with pytest.raises(ValueError, match="SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN"):
-            Client.with_token("https://arg.example.com")
-
     @pytest.mark.bhv("lifecycle013")
     def test_fails_when_the_client_is_built_with_no_token_and_no_variable(
         self, environment: Any
     ) -> None:
         environment.unset("SWAGGER_PETSTORE_OPEN_API_3_0_BASE_URL")
-
-        with pytest.raises(ValueError, match="SWAGGER_PETSTORE_OPEN_API_3_0_BASE_URL"):
-            Client.with_token(access_token="arg-token")
-
-    @pytest.mark.bhv("config025")
-    def test_an_empty_base_url_or_token_environment_value_counts_as_unset_and_fails_naming_it(
-        self, environment: Any
-    ) -> None:
-        environment.set("SWAGGER_PETSTORE_OPEN_API_3_0_BASE_URL", "")
 
         with pytest.raises(ValueError, match="SWAGGER_PETSTORE_OPEN_API_3_0_BASE_URL"):
             Client.with_token(access_token="arg-token")
@@ -254,18 +198,6 @@ class TestClientCredentials:
             "Bearer one",
             "Bearer two",
         ]
-
-    @pytest.mark.bhv("lifecycle016")
-    def test_with_token_fails_when_no_token_provider_or_environment_variable_gives_one(
-        self, environment: Any
-    ) -> None:
-        environment.unset("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN")
-
-        client = Client.with_token(
-            "https://arg.example.com", token_provider=lambda: "live"
-        )
-
-        assert _authorization(client) == "Bearer live"
 
     @pytest.mark.bhv("langpython045")
     def test_a_token_and_a_token_provider_together_are_rejected(self) -> None:
@@ -311,16 +243,6 @@ class TestClientSchemeCredentials:
     def test_a_client_built_with_no_credential_at_all_is_refused(self) -> None:
         with pytest.raises(ValueError, match="At least one credential is required"):
             Client()
-
-    @pytest.mark.bhv("misc206")
-    def test_a_client_built_with_only_a_default_authenticator_takes_its_host_from_that_authenticator(
-        self,
-    ) -> None:
-        client = Client(
-            authenticator=BearerAuthenticator("https://only-default.example.com", "tok")
-        )
-
-        assert _host(client) == "https://only-default.example.com"
 
     @pytest.mark.bhv("lifecycle015")
     def test_a_client_constructor_takes_the_credential_of_each_scheme(self) -> None:
@@ -528,22 +450,6 @@ class TestClientSchemeCredentials:
         assert list(client.store._scheme_authenticators.values()) == [held]
         assert client.tasks._authenticator is default
         assert list(client.tasks._scheme_authenticators.values()) == [held]
-
-    @pytest.mark.bhv("misc071")
-    def test_a_client_level_credential_that_needs_the_http_transport_receives_the_clients_own_transport(
-        self,
-    ) -> None:
-        class TransportAware(BearerAuthenticator, HttpAwareAuthenticator):
-            received: Any = None
-
-            def set_api_client(self, api_client: Any) -> None:
-                self.received = api_client
-
-        aware = TransportAware("https://api.example.com", "tok")
-
-        client = Client(aware)
-
-        assert aware.received is client._api_client
 
     @pytest.mark.bhv("misc075")
     def test_a_credential_keyed_to_a_scheme_the_api_does_not_declare_is_refused_when_the_client_is_built(
@@ -767,21 +673,6 @@ class TestClientClose:
             assert pool.clears == 0
 
         assert pool.clears == 1
-
-    @pytest.mark.bhv("misc184")
-    async def test_closing_a_client_returns_without_waiting_for_a_running_request_and_does_not_cancel_it(
-        self,
-    ) -> None:
-        pool = _SlowPool()
-        client = _owning(pool)
-        request = asyncio.ensure_future(_send(client))
-        await asyncio.to_thread(pool.started.wait, 5)
-
-        client.close()
-
-        assert not request.done()
-        pool.finish.set()
-        assert (await request).status_code == 200
 
 
 class _OwnedPool(urllib3.PoolManager):

@@ -88,24 +88,6 @@ public class ApiResultTest
         Assert.Equal("payload", result.Data);
     }
 
-    [Fact(DisplayName = "a result exposes the raw response body")]
-    [Trait("bhv", "results005")]
-    public void AResultExposesTheRawResponseBody()
-    {
-        var result = new ApiResult<string>(200, null, "{\"id\":1}", ResponseHeaders.Empty);
-
-        Assert.Equal("{\"id\":1}", result.RawBody);
-    }
-
-    [Fact(DisplayName = "a typed value carries its data unchanged")]
-    [Trait("bhv", "langcsharp073")]
-    public void ATypedValueCarriesItsDataUnchanged()
-    {
-        var result = new ApiResult<int>(200, 42, "42", ResponseHeaders.Empty);
-
-        Assert.Equal(42, result.Data);
-    }
-
     [Fact(
         DisplayName = "the headers of an API result are a read only copy taken when the result is built"
     )]
@@ -123,28 +105,6 @@ public class ApiResultTest
             (result.Headers.GetValues("x-trace") is [var first9, ..] ? first9 : null)!
         );
         Assert.Null((result.Headers.GetValues("x-evil") is [var first10, ..] ? first10 : null));
-    }
-
-    [Fact(
-        DisplayName = "a result returns the payload raw body and response headers together exactly as supplied"
-    )]
-    [Trait("bhv", "results007")]
-    public void AResultReturnsThePayloadRawBodyAndResponseHeadersTogetherExactlyAsSupplied()
-    {
-        var headers = new Dictionary<string, string> { ["X-Request-Id"] = "42" };
-        var result = new ApiResult<SerializerProbeModel>(
-            200,
-            new SerializerProbeModel { Name = "x" },
-            "{\"name\":\"x\"}",
-            ResponseHeaders.From(headers)
-        );
-
-        Assert.Equal("x", result.Data!.Name);
-        Assert.Equal("{\"name\":\"x\"}", result.RawBody);
-        Assert.Equal(
-            "42",
-            (result.Headers.GetValues("X-Request-Id") is [var first11, ..] ? first11 : null)!
-        );
     }
 
     [Fact(

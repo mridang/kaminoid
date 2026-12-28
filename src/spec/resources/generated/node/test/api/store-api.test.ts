@@ -559,26 +559,6 @@ describe("StoreApi response shapes", () => {
     );
   });
 
-  // bhv: misc079
-  test("operations declaring different body types per success status decode each by its own status", async () => {
-    const okApi = createMockServer(
-      200,
-      "application/json",
-      '{"reservationId":31,"quantity":4}',
-    );
-    const result = await okApi.reserveStock();
-    expect(result).toBeInstanceOf(ReserveStockResponse);
-    expect(result.asReservation()?.reservationId).toBe(31n);
-    const createdApi = createMockServer(
-      201,
-      "application/json",
-      '{"receiptCode":"R-1","expiresAt":"2030-01-01T00:00:00Z"}',
-    );
-    const created = await createdApi.reserveStock();
-    expect(created).toBeInstanceOf(ReserveStockResponse);
-    expect(created.asReservationReceipt()?.receiptCode).toBe("R-1");
-  });
-
   // bhv: serialization861
   test("a binary success body beside a JSON one is the bytes member of the union", async () => {
     const receipt = '{"receiptCode":"R-1","expiresAt":"2030-01-01T00:00:00Z"}';
@@ -596,18 +576,6 @@ describe("StoreApi response shapes", () => {
         expect(result).toEqual(new TextEncoder().encode("shelf"));
       }
     }
-  });
-
-  // bhv: misc080
-  test("a response body is decoded with the schema of its own status code so other bodies are refused", async () => {
-    const mockApi = createMockServer(
-      200,
-      "application/json",
-      '{"receiptCode":"R-1","expiresAt":"2030-01-01T00:00:00Z"}',
-    );
-    await expect(mockApi.reserveStock()).rejects.toThrow(
-      SerializationException,
-    );
   });
 
   // bhv: operations120

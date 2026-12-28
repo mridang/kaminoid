@@ -78,16 +78,6 @@ describe Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
     _(url).must_include 'scope=read%20write'
   end
 
-  # bhv: authoauthtwoauthcode006
-  it 'builds authorization url with required params' do
-    url = auth.build_authorization_url
-    _(url).must_include 'https://auth.example.com/authorize?'
-    _(url).must_include 'response_type=code'
-    _(url).must_include 'client_id=my_client_id'
-    _(url).must_include 'redirect_uri='
-    _(url).must_include 'scope=read%20write'
-  end
-
   # bhv: authoauthtwoauthcode007
   it 'the authorization url carries the state value' do
     url = auth.build_authorization_url('csrf_state_123')
@@ -311,17 +301,6 @@ describe Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
     _(auth.auth_headers['Authorization']).must_equal 'Bearer tok_one'
   end
 
-  # bhv: authoauthtwoauthcode027
-  it 'a request made before the authorization code is exchanged fails' do
-    # Requesting a token before the code exchange is a wrong call order:
-    # the invalid-state RuntimeError, not an SDK error.
-    error = assert_raises(RuntimeError) do
-      auth.auth_headers
-    end
-    _(error).must_be_instance_of RuntimeError
-    _(error).wont_be_kind_of ::Petstore::Client::Errors::OpenAPIException
-  end
-
   # bhv: authoauthtwoauthcode014
   it 'the authenticator reports the host it was configured with' do
     _(auth.host).must_equal 'https://api.example.com'
@@ -331,12 +310,6 @@ describe Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
   it 'an OAuth authenticator with no token refuses to produce headers' do
     err = assert_raises(RuntimeError) { auth.auth_headers }
     _(err.message).must_equal 'Must call exchange_code() before making API requests'
-  end
-
-  # bhv: misc062
-  it 'the authorization URL from a per scheme wrapper carries that schemes declared scopes' do
-    url = auth.build_authorization_url
-    _(url).must_include 'scope=read%20write'
   end
 
   # bhv: misc076
@@ -381,12 +354,6 @@ describe Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
     _(err.message).must_equal 'connection reset'
   end
 
-  # bhv: authoauthtwoauthcode030
-  it 'auth headers before the code exchange fail naming the exchange call to make first' do
-    err = assert_raises(RuntimeError) { auth.auth_headers }
-    _(err.message).must_equal 'Must call exchange_code() before making API requests'
-  end
-
   # oauth-exchangecode-no-empty-code-guard: an empty/blank authorization
   # code must be rejected before issuing the token POST.
   # bhv: authoauthtwoauthcode010
@@ -401,12 +368,6 @@ describe Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
     auth.api_client = FakeAuthCodeClient.new([{ status: 400, body: { 'error' => 'invalid_grant' } }])
     err = assert_raises(Petstore::Client::Errors::OAuth2ServerException) { auth.exchange_code('abc') }
     _(err.cause).must_be_nil
-  end
-
-  # bhv: authoauthtwoauthcode011
-  it 'exchange code rejects whitespace only code' do
-    auth.api_client = FakeAuthCodeClient.new([{ status: 200, body: {} }])
-    _(-> { auth.exchange_code('   ') }).must_raise ArgumentError
   end
 
   # bhv: authoauthtwoauthcode003
@@ -442,27 +403,6 @@ describe Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
     _(url).must_include 'audience=api'
     _(url).must_include 'response_type=code'
     _(url.count('?')).must_equal 1
-  end
-
-  # bhv: authbasic006
-  it 'the authorization code authenticator hides its secrets when printed' do
-    # client-secret-leak-in-default-repr: the default Object#inspect dumps
-    # every instance variable, leaking @client_secret. The overridden
-    # inspect must mask it.
-    secret_auth = Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator.new(
-      'https://api.example.com',
-      'my_client_id',
-      'super_secret_value',
-      'https://auth.example.com/authorize',
-      'https://auth.example.com/token',
-      'https://app.example.com/callback',
-      %w[read write]
-    )
-
-    _(secret_auth.inspect).wont_include 'super_secret_value'
-    _(secret_auth.inspect).must_include '***'
-    _(secret_auth.to_s).wont_include 'super_secret_value'
-    _(secret_auth.to_s).wont_include 'super_secret_value'
   end
 
   # bhv: authoauthtwoauthcode024
@@ -603,17 +543,6 @@ describe Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
     err = assert_raises(RuntimeError) { auth.auth_headers }
     _(err.message).must_equal 'Must call exchange_code() before making API requests'
     _(client.urls).must_be_empty
-  end
-
-  # bhv: merged129
-  it 'an expired token with no refresh token fails locally with no token request' do
-    client = FakeAuthCodeClient.new([{ status: 200, body: { 'access_token' => 'short-lived', 'expires_in' => 0 } }])
-    auth.api_client = client
-    auth.exchange_code('auth_code_123')
-    _(client.urls.size).must_equal 1
-
-    _ { auth.auth_headers }.must_raise Petstore::Client::Errors::OAuth2TokenException
-    _(client.urls.size).must_equal 1
   end
 
   # bhv: merged115

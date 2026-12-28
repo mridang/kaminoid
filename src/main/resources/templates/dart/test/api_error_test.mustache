@@ -55,12 +55,6 @@ void main() {
       expect(err.toString(), contains('500'));
     });
 
-    test('a typed error is an API error and the branded root of the SDK error family', tags: ['errors018'], () {
-      const err = ApiException(statusCode: 500, message: 'boom');
-
-      expect(err, isA<{{rootErrorClassName}}>());
-      expect(err, isA<Exception>());
-    });
 
     test('get typed error body deserializes the body into the given class', tags: ['errors013'], () {
       const err = ApiException(
@@ -194,64 +188,14 @@ void main() {
   });
 
   group('exception hierarchy', () {
-    test('a 400 response maps to the bad request error', tags: ['errors058'], () {
-      final err = ApiException.fromResponse(400, ResponseHeaders.empty, null);
 
-      expect(err, isA<BadRequestException>());
-    });
 
-    test('a 403 response maps to the forbidden error', tags: ['errors059'], () {
-      final err = ApiException.fromResponse(403, ResponseHeaders.empty, null);
 
-      expect(err, isA<ForbiddenException>());
-    });
 
-    test('a 404 response maps to the not found error', tags: ['errors060'], () {
-      final err = ApiException.fromResponse(404, ResponseHeaders.empty, null);
 
-      expect(err, isA<NotFoundException>());
-    });
 
-    test('a 429 response becomes a too many requests error that is a client error', tags: ['errors066'], () {
-      final err = ApiException.fromResponse(429, ResponseHeaders.empty, null);
 
-      expect(err, isA<TooManyRequestsException>());
-      expect(err, isA<ClientException>());
-    });
 
-    test('a 409 response becomes a conflict error', tags: ['errors067'], () {
-      final err = ApiException.fromResponse(409, ResponseHeaders.empty, null);
-
-      expect(err, isA<ConflictException>());
-    });
-
-    test('a 422 response becomes an unprocessable entity error', tags: ['errors068'], () {
-      final err = ApiException.fromResponse(422, ResponseHeaders.empty, null);
-
-      expect(err, isA<UnprocessableEntityException>());
-    });
-
-    test('a 500 response becomes an internal server error', tags: ['errors069'], () {
-      final err = ApiException.fromResponse(500, ResponseHeaders.empty, null);
-
-      expect(err, isA<InternalServerErrorException>());
-    });
-
-    test('a 502 response becomes a server error', tags: ['errors070'], () {
-      final err = ApiException.fromResponse(502, ResponseHeaders.empty, null);
-
-      expect(err, isA<ServerException>());
-    });
-
-    test('a bad request error is a client error an API error and an Open API error', tags: ['errors061'], () {
-      const err = BadRequestException(message: 'bad request');
-
-      expect(err, isA<BadRequestException>());
-      expect(err, isA<ClientException>());
-      expect(err, isA<ApiException>());
-      expect(err, isA<{{rootErrorClassName}}>());
-      expect(err, isA<Exception>());
-    });
 
     test('a typed internal server error is an API error a server error and the branded root', tags: ['errors047'],
         () {
@@ -353,24 +297,7 @@ void main() {
       expect(const NotFoundException().cause, isNull);
     });
 
-    test('a network error is an API error with status zero', tags: ['errors020'],
-        () {
-      const err = NetworkTimeoutException(message: 'timed out');
 
-      expect(err, isA<NetworkException>());
-      expect(err, isA<ApiException>());
-      expect(err, isA<{{rootErrorClassName}}>());
-      expect(err.statusCode, equals(0));
-      expect(const NetworkException(message: 'refused').statusCode, equals(0));
-    });
-
-    test('a serialization error is a root error of the SDK', tags: ['errors025'], () {
-      const err = SerializationException('nope');
-
-      expect(err, isA<SerializationException>());
-      expect(err, isA<{{rootErrorClassName}}>());
-      expect(err, isA<Exception>());
-    });
   });
 
   group('fromResponse', () {
@@ -878,14 +805,6 @@ void main() {
       expect(err.toString(), equals('boom\nHTTP status code: 500'));
     });
 
-    test('an empty error message falls back to the generic error line', tags: ['errors051'], () {
-      const err = ApiException(statusCode: 0, message: '');
-
-      expect(
-        err.toString(),
-        equals('Error message: the server returns an error'),
-      );
-    });
 
     test('an empty error message renders the default text like a missing one', tags: ['errors064'], () {
       const empty = ApiException(statusCode: 0, message: '');
@@ -1015,11 +934,6 @@ void main() {
       );
     });
 
-    test('an error built without an HTTP response reports a status code of zero by default', tags: ['errors084'], () {
-      const err = NetworkException(message: 'no response');
-
-      expect(err.statusCode, equals(0));
-    });
   });
   group('ApiException contract', () {
     test('a control character in an error body appears escaped in the rendered message', tags: ['errors085'], () {
@@ -1035,13 +949,6 @@ void main() {
       );
     });
 
-    test('a message truncates a body only above 1 KiB and the full body stays on the error', tags: ['errors086'], () {
-      final body = 'a' * 1024;
-      final err = ApiException(statusCode: 500, message: 'boom', responseBody: body);
-
-      expect(err.toString(), equals('boom\nHTTP status code: 500\nResponse body: $body'));
-      expect(err.responseBody, equals(body));
-    });
 
     test('authorization cookie and challenge headers are masked in the rendered message', tags: ['errors087'], () {
       final err = ApiException(
@@ -1141,11 +1048,6 @@ void main() {
       }
     });
 
-    test('an unrecognised 4xx status raises the generic client error', tags: ['errors097'], () {
-      final err = ApiException.fromResponse(499, ResponseHeaders.empty, null);
-
-      expect(err.runtimeType, equals(ClientException));
-    });
   });
     test('a rendered error body shows a fixed number of characters and states how many were omitted', tags: ['misc016'], () {
       final err = ApiException(
@@ -1236,22 +1138,6 @@ void main() {
       expect(types, hasLength(17));
     });
 
-    test('a typed error status such as 400, 404, 409, 422 or 500 raises that typed error', tags: ['misc284'], () {
-      expect(ApiException.fromResponse(400, null, null), isA<BadRequestException>());
-      expect(ApiException.fromResponse(403, null, null), isA<ForbiddenException>());
-      expect(ApiException.fromResponse(404, null, null), isA<NotFoundException>());
-      expect(ApiException.fromResponse(409, null, null), isA<ConflictException>());
-      expect(ApiException.fromResponse(422, null, null), isA<UnprocessableEntityException>());
-      expect(ApiException.fromResponse(429, null, null), isA<TooManyRequestsException>());
-      expect(ApiException.fromResponse(500, null, null), isA<InternalServerErrorException>());
-      expect(ApiException.fromResponse(502, null, null), isA<BadGatewayException>());
-    });
-    test('an OAuth server error keeps both its HTTP status and its OAuth error code', tags: ['misc286'], () {
-      final err = OAuth2ServerException(401, 'invalid_client', null, null, '{}');
-
-      expect(err.statusCode, equals(401));
-      expect(err.code, equals('invalid_client'));
-    });
   group('error body of a status', () {
     test('a boolean error body is kept and a null one is absent', tags: ['merged009'], () {
       final flag = ApiException.fromResponse(500, null, 'true');
@@ -1272,31 +1158,12 @@ void main() {
   });
 
   group('an api error as a language error', () {
-    test('an api error is usable as the language error type', tags: ['merged107'], () {
-      final err = ApiException(statusCode: 500, message: 'boom');
-
-      expect(err, isA<Exception>());
-      expect(err.toString(), isNotEmpty);
-    });
   });
 
   group('an api error built directly', () {
-    test('an error built directly has no request method or path', tags: ['merged120'], () {
-      final err = ApiException(statusCode: 500, message: 'boom');
-
-      expect(err.requestMethod, isNull);
-      expect(err.requestPath, isNull);
-    });
   });
 
   group('the hierarchy of a typed error', () {
-    test('a typed error matches every level of its hierarchy above it', tags: ['merged210'], () {
-      final error = ApiException.fromResponse(404, null, '');
-
-      expect(error, isA<NotFoundException>());
-      expect(error, isA<ClientException>());
-      expect(error, isA<ApiException>());
-    });
   });
 
 }

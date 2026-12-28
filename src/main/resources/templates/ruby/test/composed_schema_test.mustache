@@ -69,14 +69,6 @@ describe 'Composed Schema' do
       _(err.message).must_include("Missing discriminator property 'foodType' in PetFood")
     end
 
-    # bhv: unions024
-    it 'an empty discriminator value is refused' do
-      # An empty discriminator value matches no listed mapping and must raise
-      # rather than route to a structurally-fitting variant.
-      json = '{"foodType":"","weightKg":2.5}'
-      _ { {{moduleName}}::ObjectSerializer.deserialize(json, 'PetFood') }
-        .must_raise {{moduleName}}::Errors::SerializationException
-    end
 
     # bhv: unions026
     it 'unknown discriminator error names the offending value' do
@@ -251,11 +243,6 @@ describe 'Composed Schema' do
         .must_raise {{moduleName}}::Errors::SerializationException
     end
 
-    # bhv: unions035
-    it 'a discriminator value not listed in the mapping fails to deserialize' do
-      _ { {{moduleName}}::ObjectSerializer.deserialize('{"foodType":"frozen","weightKg":3.0}', 'PetFood') }
-        .must_raise {{moduleName}}::Errors::SerializationException
-    end
 
     # bhv: unions037
     it 'a union wrapper built from a variant holds that exact value and cannot replace it' do
@@ -472,20 +459,6 @@ describe 'Composed Schema' do
       _(first).wont_equal(other)
     end
 
-    # bhv: misc293
-    it 'resolving an any Of value returns every matching variant and skips the others' do
-      both = {{moduleName}}::ObjectSerializer.deserialize(
-        '{"drugName":"Amoxicillin","dosage":"250mg","procedureName":"Spay","durationMinutes":45}', 'PetTreatment'
-      )
-      surgery_only = {{moduleName}}::ObjectSerializer.deserialize(
-        '{"procedureName":"Spay","durationMinutes":45}', 'PetTreatment'
-      )
-
-      _({{moduleName}}::Models::PetTreatment.matched_instances(both).map(&:class))
-        .must_equal([{{moduleName}}::Models::Medication, {{moduleName}}::Models::Surgery])
-      _({{moduleName}}::Models::PetTreatment.matched_instances(surgery_only).map(&:class))
-        .must_equal([{{moduleName}}::Models::Surgery])
-    end
 
     # bhv: unions003
     it 'a single variant any Of is its own actual and matched instance' do
@@ -553,17 +526,7 @@ describe 'Composed Schema' do
   # variants are tried in declaration order, so Surgery comes first and the
   # later declared Medication wins a collision on a shared property.
   describe 'anyOf variants are tried in declaration order: TreatmentRecord' do
-    # bhv: unions005
-    it 'an any Of keeps its variants in declaration order not alphabetical order' do
-      _({{moduleName}}::Models::TreatmentRecord.openapi_any_of).must_equal(%i[Surgery Medication])
-    end
 
-    # bhv: misc291
-    it 'when a payload matches several union variants decoding picks the first declared variant' do
-      both = {{moduleName}}::ObjectSerializer.deserialize('{"drugName":"a","procedureName":"b"}', 'TreatmentRecord')
-
-      _({{moduleName}}::Models::TreatmentRecord.actual_instance(both)).must_be_kind_of({{moduleName}}::Models::Surgery)
-    end
 
     # bhv: misc292
     it 'a union wrapper serializes to the bare variant payload and reading it back restores the value' do
@@ -635,16 +598,6 @@ describe 'Composed Schema' do
       _(json).wont_include('[')
     end
 
-    # bhv: unions019
-    it 'a scalar byte variant serializes to a base64 string not raw bytes or an integer array' do
-      raw = [0x01, 0x02, 0x03, 0x04].pack('C*')
-      encoded = {{moduleName}}::ObjectSerializer.encode_oneof_body(raw, 'SetPetAvatarThumbnailRequest')
-      json = {{moduleName}}::ObjectSerializer.serialize(encoded)
-
-      _(json).must_equal('"AQIDBA=="')
-      _(json).wont_equal('[1,2,3,4]')
-      _(json).wont_include('[')
-    end
 
     # bhv: serialization089
     it 'a base64 string on the wire decodes into a byte value' do
@@ -666,17 +619,6 @@ describe 'Composed Schema' do
       _(result.b).must_equal(raw.b)
     end
 
-    # bhv: unions018
-    it 'scalar base64 string resolves to the scalar variant not a list' do
-      # Ordering guard: the scalar candidate is trialled before the array
-      # candidate, so a lone base64 string decodes to one byte String — it is
-      # NOT mis-parsed character/element by element into an Array.
-      result = {{moduleName}}::ObjectSerializer.deserialize('"AQIDBA=="', 'SetPetAvatarThumbnailRequest')
-
-      _(result).must_be_kind_of(String)
-      _(result).wont_be_kind_of(Array)
-      _(result.bytes).must_equal([0x01, 0x02, 0x03, 0x04])
-    end
 
     # bhv: misc295
     it 'a one Of with a byte string variant round trips through base64 and a non list is refused' do

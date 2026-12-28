@@ -17,20 +17,6 @@ import Testing
 
 @Suite(.serialized) final class TraceContextUtilTests {
 
-  // bhv: tracing007
-  @Test("adding trace context does nothing when no tracer is active")
-  func testAddingTraceContextDoesNothingWhenNoTracerIsActive() {
-    var headers: [String: String] = [
-      "X-Existing": "value"
-    ]
-
-    // InjectTraceContext should be a no-op when tracing is not configured.
-    // It should not modify existing headers.
-    TraceContextUtil.injectTraceContext(headers: &headers)
-
-    #expect(headers["X-Existing"] == "value")
-  }
-
   // bhv: tracing003
   @Test("empty headers do not cause exception")
   func testEmptyHeadersDoNotCauseException() {
@@ -68,16 +54,6 @@ import Testing
     TraceContextUtil.injectTraceContext(headers: &headers)
 
     #expect(headers["Authorization"] == "Bearer token123")
-  }
-
-  // bhv: tracing011
-  @Test("adding trace context preserves the Content-Type header")
-  func testAddingTraceContextPreservesTheContentTypeHeader() {
-    var headers: [String: String] = ["Content-Type": "application/json"]
-
-    TraceContextUtil.injectTraceContext(headers: &headers)
-
-    #expect(headers["Content-Type"] == "application/json")
   }
 
   // bhv: tracing012

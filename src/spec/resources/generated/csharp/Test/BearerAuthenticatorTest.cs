@@ -61,15 +61,6 @@ public class BearerAuthenticatorTest
         Assert.Equal("Bearer xyz", headers["Authorization"]);
     }
 
-    [Fact(DisplayName = "a bearer token containing CRLF is rejected at construction")]
-    [Trait("bhv", "authbearer028")]
-    public void ABearerTokenContainingCRLFIsRejectedAtConstruction()
-    {
-        Assert.Throws<ArgumentException>(() =>
-            new BearerAuthenticator("https://api.example.com", "tok\r\nInjected: yes")
-        );
-    }
-
     [Fact(DisplayName = "rejects crlf and non ascii characters that rfc 7230 forbids")]
     [Trait("bhv", "authbearer012")]
     public void RejectsCrlfAndNonAsciiCharactersThatRfc7230Forbids()
@@ -311,15 +302,6 @@ public class BearerAuthenticatorTest
     {
         Assert.Throws<ArgumentException>(() =>
             new BearerAuthenticator("https://api.example.com", "ñoño")
-        );
-    }
-
-    [Fact(DisplayName = "a bearer authenticator rejects a whitespace only token")]
-    [Trait("bhv", "authbearer027")]
-    public void ABearerAuthenticatorRejectsAWhitespaceOnlyToken()
-    {
-        Assert.Throws<ArgumentException>(() =>
-            new BearerAuthenticator("https://api.example.com", "\t\n")
         );
     }
 

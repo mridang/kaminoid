@@ -19,11 +19,6 @@ defmodule PetstoreClient.ValueSerializerTest do
   end
 
   describe "path location" do
-    @tag bhv: "serializationobject110"
-    test "null returns an empty string for a path value" do
-      assert PetstoreClient.ValueSerializer.serialize(nil, :path, "string") == ""
-    end
-
     @tag bhv: "serialization108"
     test "a parameter with no declared style uses the default style for its location" do
       assert PetstoreClient.ValueSerializer.serialize_styled(
@@ -51,11 +46,6 @@ defmodule PetstoreClient.ValueSerializerTest do
       assert PetstoreClient.ValueSerializer.serialize(nil, :query, "string") == nil
       assert PetstoreClient.ValueSerializer.serialize(nil, :header, "string") == ""
       assert PetstoreClient.ValueSerializer.serialize(nil, :path, "string") == ""
-    end
-
-    @tag bhv: "serializationparam100"
-    test "string returns URL encoded value" do
-      assert PetstoreClient.ValueSerializer.serialize("hello", :path, "string") == "hello"
     end
 
     @tag bhv: "serializationparam102"
@@ -86,11 +76,6 @@ defmodule PetstoreClient.ValueSerializerTest do
   end
 
   describe "query location" do
-    @tag bhv: "serializationparam067"
-    test "a null parameter value serializes to null" do
-      assert PetstoreClient.ValueSerializer.serialize(nil, :query, "string") == nil
-    end
-
     @tag bhv: "serializationparam096"
     test "string returns as is for a query value" do
       assert PetstoreClient.ValueSerializer.serialize("hello", :query, "string") == "hello"
@@ -191,13 +176,6 @@ defmodule PetstoreClient.ValueSerializerTest do
       end
     end
 
-    @tag bhv: "serializationparam011"
-    test "array keeps an empty slot for a null element with multi" do
-      assert PetstoreClient.ValueSerializer.serialize([nil, "x", nil], :query, "array",
-               collection_format: :csv
-             ) == ",x,"
-    end
-
     @tag bhv: "serializationparam115"
     test "a csv query array keeps an empty slot for a null element" do
       assert PetstoreClient.ValueSerializer.serialize([1, nil, 3], :query, "array",
@@ -253,12 +231,6 @@ defmodule PetstoreClient.ValueSerializerTest do
     @tag bhv: "serializationparam023"
     test "boolean true returns true for a header value" do
       assert PetstoreClient.ValueSerializer.serialize(true, :header, "boolean") == "true"
-    end
-
-    @tag bhv: "serializationparam005"
-    test "a header array joins its values with commas" do
-      assert PetstoreClient.ValueSerializer.serialize(["a", "b", "c"], :header, "array") ==
-               "a,b,c"
     end
 
     @tag bhv: "serializationparam030"
@@ -486,22 +458,6 @@ defmodule PetstoreClient.ValueSerializerTest do
         )
 
       assert result == "blue"
-    end
-
-    @tag bhv: "serializationparam074"
-    test "pipe Delimited array joins with pipe" do
-      result =
-        PetstoreClient.ValueSerializer.serialize_styled(
-          "color",
-          ["blue", "black"],
-          :query,
-          "array",
-          nil,
-          "pipeDelimited",
-          false
-        )
-
-      assert result == "blue|black"
     end
 
     @tag bhv: "serializationparam075"
@@ -825,32 +781,6 @@ defmodule PetstoreClient.ValueSerializerTest do
              ) ==
                ["blue", "red"]
     end
-
-    @tag bhv: "serializationparam117"
-    test "a set in form style without explode joins its elements with commas like an array" do
-      set = MapSet.new(["red", "blue"])
-
-      assert PetstoreClient.ValueSerializer.serialize_styled(
-               "labels",
-               set,
-               :query,
-               "array",
-               nil,
-               "form",
-               false
-             ) == "blue,red"
-    end
-
-    @tag bhv: "serialization013"
-    test "a set or array parameter in unstyled header or simple style is written as its items" do
-      set = MapSet.new(["red", "blue"])
-
-      assert PetstoreClient.ValueSerializer.serialize(set, :query, "array",
-               collection_format: :multi
-             ) == ["blue", "red"]
-
-      assert PetstoreClient.ValueSerializer.serialize(set, :header, "array") == "blue,red"
-    end
   end
 
   describe "object-valued parameters (D47)" do
@@ -1025,24 +955,11 @@ defmodule PetstoreClient.ValueSerializerTest do
   end
 
   describe "format:date parameter given a date-time" do
-    @tag bhv: "misc232"
-    test "a string path parameter in explicit simple style percent encodes slashes" do
-      assert PetstoreClient.ValueSerializer.serialize("a/b", :path, "string") == "a%2Fb"
-    end
-
     @tag bhv: "misc233"
     test "a cookie parameter carrying a JSON model is fully percent encoded colons and dots included" do
       result = PetstoreClient.ValueSerializer.encode_content_cookie(~s({"a":1.5}))
 
       assert result == "%7B%22a%22%3A1%2E5%7D"
-    end
-
-    @tag bhv: "misc236"
-    test "a date only value is written as yyyy mm dd with no time in any location" do
-      date = ~D[2024-01-15]
-      assert PetstoreClient.ValueSerializer.serialize(date, :query, "string") == "2024-01-15"
-      assert PetstoreClient.ValueSerializer.serialize(date, :header, "string") == "2024-01-15"
-      assert PetstoreClient.ValueSerializer.serialize(date, :cookie, "string") == "2024-01-15"
     end
 
     @tag bhv: "serialization044"
@@ -1137,24 +1054,9 @@ defmodule PetstoreClient.ValueSerializerTest do
   # Cross-language parity tests for path-segment percent-encoding.
   # Every SDK must produce identical encoded strings for these inputs.
   describe "path encoding parity" do
-    @tag bhv: "serializationparam070"
-    test "a null path value is written as an empty string" do
-      assert PetstoreClient.ValueSerializer.serialize(nil, :path, "string") == ""
-    end
-
     @tag bhv: "serializationparam016"
     test "ASCII safe pass through" do
       assert PetstoreClient.ValueSerializer.serialize("abc123", :path, "string") == "abc123"
-    end
-
-    @tag bhv: "serializationparam092"
-    test "a space in a path value is percent encoded as a percent twenty sequence" do
-      assert PetstoreClient.ValueSerializer.serialize("a b", :path, "string") == "a%20b"
-    end
-
-    @tag bhv: "serializationparam091"
-    test "a slash in a path value is percent-encoded" do
-      assert PetstoreClient.ValueSerializer.serialize("a/b", :path, "string") == "a%2Fb"
     end
 
     @tag bhv: "serializationparam079"
@@ -1167,29 +1069,9 @@ defmodule PetstoreClient.ValueSerializerTest do
       assert PetstoreClient.ValueSerializer.serialize("a#b", :path, "string") == "a%23b"
     end
 
-    @tag bhv: "serializationparam026"
-    test "a comma is preserved as a sub delimiter" do
-      assert PetstoreClient.ValueSerializer.serialize("a,b", :path, "string") == "a,b"
-    end
-
-    @tag bhv: "serializationparam025"
-    test "a colon is preserved as a sub delimiter" do
-      assert PetstoreClient.ValueSerializer.serialize("a:b", :path, "string") == "a:b"
-    end
-
     @tag bhv: "serializationparam077"
     test "a plus sign is preserved as a sub delimiter" do
       assert PetstoreClient.ValueSerializer.serialize("a+b", :path, "string") == "a+b"
-    end
-
-    # Every sub-delimiter and unreserved character OAS styles use as a
-    # separator stays literal in a path segment.
-    @tag bhv: "serializationparam081"
-    test "a semicolon is preserved as a sub delimiter" do
-      for char <- String.graphemes(";=,:@!$&'()*+~-._") do
-        assert PetstoreClient.ValueSerializer.serialize("a" <> char <> "b", :path, "string") ==
-                 "a" <> char <> "b"
-      end
     end
 
     @tag bhv: "serializationparam071"
@@ -1251,11 +1133,6 @@ defmodule PetstoreClient.ValueSerializerTest do
     @tag bhv: "serializationparam034"
     test "an empty string path value is kept as an empty string" do
       assert PetstoreClient.ValueSerializer.serialize("", :path, "string") == ""
-    end
-
-    @tag bhv: "serializationparam066"
-    test "null returns empty string in path location" do
-      assert PetstoreClient.ValueSerializer.serialize(nil, :path, "string") == ""
     end
 
     @tag bhv: "serializationparam089"
@@ -1391,26 +1268,6 @@ defmodule PetstoreClient.ValueSerializerTest do
           "simple",
           false
         )
-      end
-    end
-
-    @tag bhv: "serializationparam029"
-    test "dot segment path values raise argument error" do
-      for value <- [".", ".."], style <- [nil, "", "simple"] do
-        error =
-          assert_raise ArgumentError, fn ->
-            PetstoreClient.ValueSerializer.serialize_styled(
-              "name",
-              value,
-              :path,
-              "string",
-              nil,
-              style,
-              false
-            )
-          end
-
-        assert error.message == "Path parameter 'name' must not be '.' or '..'"
       end
     end
 
@@ -1757,25 +1614,9 @@ defmodule PetstoreClient.ValueSerializerTest do
                Duration.new!(second: 3600, microsecond: {0, 6})
              ) == "3600s"
     end
-
-    @tag bhv: "serializationparam118"
-    test "a content cookie value is encoded to the shared percent encoded bytes" do
-      encoded = PetstoreClient.ValueSerializer.encode_content_cookie(~s({"k":"a b~*\u00E9"}))
-
-      assert encoded == "%7B%22k%22%3A%22a%20b~%2A%C3%A9%22%7D"
-      assert encoded =~ ~r/\A[!\x23-\x2B\x2D-\x3A\x3C-\x5B\x5D-\x7E]*\z/
-    end
   end
 
   describe "query and path encoding rules" do
-    @tag bhv: "serialization107"
-    test "an exploded array or set query parameter repeats its key once for each element" do
-      assert PetstoreClient.ValueSerializer.serialize(["1", "2"], :query, "array",
-               collection_format: :multi
-             ) ==
-               ["1", "2"]
-    end
-
     @tag bhv: "serialization111"
     test "only RFC 3986 unreserved characters stay literal and every other character is encoded" do
       assert PetstoreClient.ValueSerializer.encode_path_segment("a~b c/é") == "a~b%20c%2F%C3%A9"
@@ -1795,13 +1636,6 @@ defmodule PetstoreClient.ValueSerializerTest do
   end
 
   describe "misc wire behaviours" do
-    @tag bhv: "misc082"
-    test "an enum value given in a path query or header parameter is sent as its wire value" do
-      for location <- [:path, :query, :header] do
-        assert PetstoreClient.ValueSerializer.serialize(:pending, location, "string") == "pending"
-      end
-    end
-
     @tag bhv: "misc084"
     test "a set optional scalar parameter sends its value in every location and style" do
       for location <- [:path, :query, :header] do

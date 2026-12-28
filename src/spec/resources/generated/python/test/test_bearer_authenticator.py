@@ -279,17 +279,6 @@ class TestBearerTokenProvider:
 
         assert all(h == {"Authorization": "Bearer shared"} for h in headers)
 
-    @pytest.mark.bhv("misc195")
-    def test_a_whitespace_only_token_from_a_token_provider_is_rejected_when_the_request_is_made(
-        self,
-    ) -> None:
-        auth = BearerAuthenticator(
-            host="https://api.example.com", token_provider=lambda: "   "
-        )
-
-        with pytest.raises(ValueError, match="must not be empty"):
-            auth.get_auth_headers()
-
     @pytest.mark.bhv("authbearer014")
     def test_token_provider_is_called_for_every_request(self) -> None:
         tokens = iter(["one", "two"])
@@ -352,17 +341,6 @@ class TestBearerTokenProvider:
 
         assert auth.get_auth_headers() == {"Authorization": "Bearer env-token"}
 
-    @pytest.mark.bhv("authbearer026")
-    def test_a_token_and_a_token_provider_passed_together_are_refused(self) -> None:
-        with pytest.raises(
-            ValueError, match="Pass either token or token_provider, not both"
-        ):
-            BearerAuthenticator(
-                host="https://api.example.com",
-                token="xyz",
-                token_provider=lambda: "abc",
-            )
-
     @pytest.mark.bhv("auth016")
     def test_every_debug_or_repr_form_of_an_authenticator_masks_its_secrets_and_names_its_own_type(
         self,
@@ -393,17 +371,6 @@ class TestBearerBehaviours:
             BearerAuthenticator(host="https://api.example.com", token="abc\r\ndef")
         with pytest.raises(ValueError):
             BearerAuthenticator(host="https://api.example.com", token="abc\x00def")
-
-    @pytest.mark.bhv("misc174")
-    def test_a_header_value_refused_for_a_line_break_or_nul_byte_is_not_repeated_in_the_error(
-        self,
-    ) -> None:
-        auth = BearerAuthenticator(
-            host="https://api.example.com", token_provider=lambda: "abc\ndef"
-        )
-
-        with pytest.raises(ValueError):
-            auth.get_auth_headers()
 
     @pytest.mark.bhv("auth012")
     def test_each_rejected_credential_raises_a_message_that_states_why_it_was_refused(

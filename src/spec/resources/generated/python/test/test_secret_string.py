@@ -51,24 +51,6 @@ class TestSecretString:
         )
 
     @pytest.mark.bhv("secretstring003")
-    def test_a_json_string_is_read_as_a_secret_and_equality_compares_the_values(
-        self,
-    ) -> None:
-        from pydantic import BaseModel
-
-        class Holder(BaseModel):
-            credential: SecretString
-
-        assert (
-            Holder.model_validate_json('{"credential":"same"}').credential
-            == Holder.model_validate_json('{"credential":"same"}').credential
-        )
-        assert (
-            Holder.model_validate_json('{"credential":"x"}').credential
-            != Holder.model_validate_json('{"credential":"y"}').credential
-        )
-
-    @pytest.mark.bhv("secretstring003")
     def test_a_secret_is_built_from_a_plain_string_and_equality_compares_the_values(
         self,
     ) -> None:

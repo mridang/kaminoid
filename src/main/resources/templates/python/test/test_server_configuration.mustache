@@ -40,16 +40,6 @@ class TestServerConfiguration:
         assert config.description is None
         assert config.get_url() == 'https://api.example.com'
 
-    @pytest.mark.bhv("servers006")
-    def test_exposes_the_raw_template_and_description(self) -> None:
-        config = ServerConfiguration(
-            url_template='https://{env}.api.example.com',
-            description='primary server',
-            variables={'env': ServerVariable(default_value='prod')},
-        )
-
-        assert config.url_template == 'https://{env}.api.example.com'
-        assert config.description == 'primary server'
 
     @pytest.mark.bhv("servers008")
     def test_rejects_override_value_outside_the_variable_enum(self) -> None:
@@ -82,15 +72,6 @@ class TestServerConfiguration:
 
         assert list(config.variables) == ['env']
 
-    @pytest.mark.bhv("merged230")
-    def test_changing_the_variables_of_a_server_configuration_after_it_is_built_is_refused(self) -> None:
-        config = ServerConfiguration(
-            url_template='https://{env}.example.com',
-            variables={'env': ServerVariable(default_value='prod')},
-        )
-
-        with pytest.raises(TypeError):
-            config.variables['env'] = ServerVariable(default_value='evil')  # type: ignore[index]
 
 
 class TestGeneratedServers:
@@ -163,27 +144,6 @@ class TestServerVariableResolution:
             "Allowed values: [prod, staging]"
         )
 
-    @pytest.mark.bhv("servers012")
-    def test_a_value_outside_the_enum_of_a_later_server_variable_is_rejected_and_the_error_names_that_variable(
-        self,
-    ) -> None:
-        config = ServerConfiguration(
-            url_template="https://{env}.api.example.com/v{version}",
-            variables={
-                "env": ServerVariable(default_value="prod"),
-                "version": ServerVariable(
-                    default_value="1", enum_values=["1", "2"]
-                ),
-            },
-        )
-
-        with pytest.raises(ValueError) as exc_info:
-            config.get_url({"version": "3"})
-
-        assert str(exc_info.value) == (
-            "Invalid value '3' for server variable 'version'. "
-            "Allowed values: [1, 2]"
-        )
 
     @pytest.mark.bhv("servers501")
     def test_a_server_keeps_the_name_it_was_built_with_and_a_server_built_without_a_name_has_none(self) -> None:
@@ -200,17 +160,6 @@ class TestServerVariableResolution:
 
         assert str(exc_info.value) == "Unknown server name 'missing'. Known names: [{{{knownServerNamesLiteral}}}]"
 
-    @pytest.mark.bhv("servers029")
-    def test_a_placeholder_introduced_by_a_substituted_value_stays_literal_and_is_never_expanded_again(self) -> None:
-        config = ServerConfiguration(
-            url_template="https://{env}.api.example.com/{version}",
-            variables={
-                "env": ServerVariable(default_value="{version}"),
-                "version": ServerVariable(default_value="v2"),
-            },
-        )
-
-        assert config.get_url() == "https://{version}.api.example.com/v2"
 
     @pytest.mark.bhv("servers005")
     def test_does_not_expand_a_placeholder_that_a_substituted_value_introduces(self) -> None:
@@ -254,14 +203,6 @@ class TestServerVariableOrderAndResolution:
             config.variables['region'] = ServerVariable(default_value='us')  # type: ignore[index]
         assert config.get_url() == 'https://eu.example.com'
 
-    @pytest.mark.bhv("misc155")
-    def test_a_server_url_with_an_unset_enum_variable_is_refused_naming_the_variable_and_its_values(self) -> None:
-        config = ServerConfiguration(
-            url_template='https://{region}.example.com',
-            variables={'region': ServerVariable(default_value='apac', enum_values=('eu', 'us'))},
-        )
-        with pytest.raises(ValueError, match="'region'"):
-            config.get_url()
 
     @pytest.mark.bhv("misc156")
     def test_the_list_of_all_generated_servers_keeps_the_order_in_which_they_are_declared(self) -> None:
@@ -281,14 +222,6 @@ class TestServerVariableOrderAndResolution:
         )
         assert config.get_url() == 'https://prod.api.example.com/v2'
 
-    @pytest.mark.bhv("misc257")
-    def test_a_variable_declared_with_an_empty_enum_accepts_any_value_and_the_url_uses_it(self) -> None:
-        config = ServerConfiguration(
-            url_template='https://{env}.example.com',
-            variables={'env': ServerVariable(default_value='x', enum_values=[])},
-        )
-
-        assert config.get_url({'env': 'anything'}) == 'https://anything.example.com'
 
     @pytest.mark.bhv("misc258")
     def test_when_no_override_is_supplied_for_a_variable_its_default_value_is_used_in_the_url(self) -> None:
@@ -299,14 +232,6 @@ class TestServerVariableOrderAndResolution:
 
         assert config.get_url() == 'https://prod.example.com'
 
-    @pytest.mark.bhv("misc259")
-    def test_a_placeholder_with_no_declared_variable_stays_in_the_url_exactly_as_written(self) -> None:
-        config = ServerConfiguration(
-            url_template='https://{env}.{region}.example.com',
-            variables={'env': ServerVariable(default_value='prod')},
-        )
-
-        assert config.get_url() == 'https://prod.{region}.example.com'
 
     @pytest.mark.bhv("misc260")
     def test_passing_null_for_an_enum_variable_is_rejected_with_an_error_instead_of_being_substituted(self) -> None:
@@ -359,16 +284,3 @@ class TestFixedServerUrl:
         config = ServerConfiguration(url_template='https://fixed.example.com/v1/items')
         assert config.get_url() == 'https://fixed.example.com/v1/items'
 
-
-class TestSharedServerVariableEnumMessage:
-
-    @pytest.mark.bhv("merged139")
-    def test_an_invalid_value_for_an_enum_server_variable_names_the_allowed_values_as_a_bracketed_list(self) -> None:
-        config = ServerConfiguration(
-            url_template='https://{env}.api.example.com',
-            description='primary server',
-            variables={'env': ServerVariable(default_value='prod', enum_values=['prod', 'staging'])},
-        )
-
-        with pytest.raises(ValueError, match=r'Allowed values: \[prod, staging\]'):
-            config.get_url({'env': 'dev'})

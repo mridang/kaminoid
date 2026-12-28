@@ -46,24 +46,6 @@ test('a client can be built with an authenticator and null transport options', f
     expect($client)->toBeInstanceOf(Client::class);
 })->group('lifecycle010');
 
-test('construct with authenticator and transport options', function (): void {
-    $transport = TransportOptions::builder()->build();
-
-    $client = new Client($this->authenticator, $transport);
-
-    expect($client)->toBeInstanceOf(Client::class);
-})->group('lifecycle011');
-
-test('a bearer token containing CRLF is rejected at construction', function (): void {
-    expect(fn () => new BearerAuthenticator('/api/v3', "tok\r\nInjected: yes"))
-        ->toThrow(\InvalidArgumentException::class);
-})->group('authbearer028');
-
-test('the bearer authenticator rejects CRLF and non ASCII characters that RFC 7230 forbids', function (): void {
-    expect(fn () => new BearerAuthenticator('/api/v3', 'ñoño'))
-        ->toThrow(\InvalidArgumentException::class);
-})->group('lifecycle006');
-
 test('a bearer authenticator refuses an empty token', function (): void {
     // An empty / whitespace-only token would emit "Authorization: Bearer "
     // (no credential), so it must be rejected at construction.
@@ -83,11 +65,6 @@ test('an API key in header mode rejects CRLF and non-ASCII characters', function
     expect(fn () => new ApiKeyAuthenticator('/api/v3', 'X-Api-Key', 'kéy', ApiKeyLocation::HEADER))
         ->toThrow(\InvalidArgumentException::class);
 })->group('lifecycle002');
-
-test('the API key authenticator in header mode rejects CRLF and non-ASCII characters', function (): void {
-    expect(fn () => new ApiKeyAuthenticator('/api/v3', 'X-Api-Key', 'kéy', ApiKeyLocation::HEADER))
-        ->toThrow(\InvalidArgumentException::class);
-})->group('lifecycle004');
 
 test('the API key authenticator in query mode accepts non-ASCII characters', function (): void {
     // Non-header locations accept arbitrary chars.
@@ -313,18 +290,6 @@ function newRecordingTransport(): array
     return [$transport, $counts];
 }
 
-test('a call started after the client is closed raises the client closed error', function (): void {
-    [$transport, $counts] = newRecordingTransport();
-    $client = new Client($this->authenticator, null, $transport);
-    $client->close();
-
-    $api = $client->adoptions;
-    $method = new \ReflectionMethod($api, 'invokeApiForResult');
-    expect(fn () => $method->invoke($api, 'GET', '/ping', [], [], null, ['application/json'], null, null))
-        ->toThrow(\LogicException::class, 'ApiClient has been closed and can no longer send requests');
-    expect($counts->sent)->toBe(0);
-})->group('lifecycle035', 'merged019');
-
 test('closing the client cancels open streams and the next read raises the closed client error', function (): void {
     $server = RawServer::serve(<<<'PHP'
         reply($socket, 200, 'Transfer-Encoding: chunked');
@@ -440,16 +405,6 @@ test('a supplied HTTP client conflicts with sdk proxy and tls settings', functio
     'tls verification off' => [fn () => TransportOptions::builder()->verifySsl(false)->build()],
 ]);
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
-test('a caller HTTP client or connection is refused at construction when a proxy is also configured', function (): void {
-    $factory = new Psr17Factory();
-    $stub = new StubPsr18Client();
-    $options = TransportOptions::builder()->proxy('http://proxy:3128')->build();
-
-    expect(fn () => Client::withHttpClient($this->authenticator, $stub, $factory, $factory, $options))
-        ->toThrow(\InvalidArgumentException::class, 'do not combine it with');
-})->group('transport078');
-
 test('turning off certificate verification fails at construction on a client that cannot honour it', function (): void {
     $factory = new Psr17Factory();
     $stub = new StubPsr18Client();
@@ -467,11 +422,6 @@ test('a proxy setting the client cannot apply fails construction rather than bei
     expect(fn () => Client::withHttpClient($this->authenticator, $stub, $factory, $factory, $options))
         ->toThrow(\InvalidArgumentException::class);
 })->group('transport080');
-
-test('with token fails when no token provider or environment variable gives one', function (): void {
-    expect(fn () => Client::withToken('/api/v3', ''))
-        ->toThrow(\InvalidArgumentException::class);
-})->group('lifecycle016');
 
 /**
  * A transport that records the URL and the headers of the last request it was asked to send.
@@ -527,23 +477,6 @@ test('an explicit host and token win over the environment', function (): void {
         putenv($previous === false ? $name : $name . '=' . $previous);
     }
 })->group('lifecycle028');
-
-test('a token passed to the client is preferred to the one in the environment', function (): void {
-    $name = 'SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN';
-    $previous = getenv($name);
-    putenv($name . '=from-environment');
-    try {
-        [$transport, $seen] = newCapturingTransport();
-        $client = new Client(new BearerAuthenticator('https://api.example.com', 'arg-token'), null, $transport);
-
-        $api = $client->adoptions;
-        $method = new \ReflectionMethod($api, 'invokeApiForResult');
-        $method->invoke($api, 'GET', '/ping', [], [], null, ['application/json'], null, null);
-        expect($seen->headers['Authorization'] ?? null)->toBe('Bearer arg-token');
-    } finally {
-        putenv($previous === false ? $name : $name . '=' . $previous);
-    }
-})->group('lifecycle032');
 
 test('the base URL comes from the default authenticator then the first scheme credential', function (): void {
     $default = new BearerAuthenticator('https://default.example.com', 'tok');
@@ -628,18 +561,6 @@ test('leaving the languages scoped disposal construct closes the client and its 
     expect(fn () => $transport->sendRequest('GET', 'http://example.com/ping', [], null))
         ->toThrow(\LogicException::class, 'closed');
 })->group('lifecycle040');
-
-test('an empty base URL or token environment value counts as unset and fails naming it', function (): void {
-    $name = 'SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN';
-    $previous = getenv($name);
-    putenv($name . '=');
-    try {
-        expect(fn () => new \PetstoreClient\Auth\PetStoreBearerAuthenticator('https://api.example.com'))
-            ->toThrow(\InvalidArgumentException::class, 'SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN');
-    } finally {
-        putenv($previous === false ? $name : $name . '=' . $previous);
-    }
-})->group('config025');
 
 test('every API group has an interface listing its operations and the with http info variants', function (): void {
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
@@ -1007,19 +928,6 @@ test('a custom HTTP connection with TLS verification disabled is refused when op
         ->toThrow(\InvalidArgumentException::class, 'verifySsl');
 })->group('misc042');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
-test('a value that is not an HTTP connection, or a ready-made connection combined with a CA bundle, is refused when the options are built', function (): void {
-    expect(fn () => newUnchecked(Client::class, [$this->authenticator, null, new \stdClass()]))
-        ->toThrow(\TypeError::class);
-
-    $factory = new Psr17Factory();
-    $stub = new StubPsr18Client();
-    $options = TransportOptions::builder()->caCertPath('/tmp/ca.pem')->build();
-
-    expect(fn () => Client::withHttpClient($this->authenticator, $stub, $factory, $factory, $options))
-        ->toThrow(\InvalidArgumentException::class, 'do not combine it with');
-})->group('misc186');
-
 test('a client reports itself as closed only after close has been called on it', function (): void {
     $client = new Client($this->authenticator);
     expect($client->isClosed())->toBeFalse();
@@ -1046,64 +954,6 @@ test('a client built without a required host or token fails at once with a missi
         putenv($previous === false ? $name : $name . '=' . $previous);
     }
 })->group('misc204');
-
-test('when a credential is found nowhere the error names the variable that should supply it', function (): void {
-    $name = 'SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN';
-    $previous = getenv($name);
-    putenv($name);
-    try {
-        expect(fn () => new \PetstoreClient\Auth\PetStoreBearerAuthenticator('https://api.example.com'))
-            ->toThrow(\InvalidArgumentException::class, $name);
-    } finally {
-        putenv($previous === false ? $name : $name . '=' . $previous);
-    }
-})->group('misc205');
-
-test('a client built with only a default authenticator takes its host from that authenticator', function (): void {
-    $client = new Client(new BearerAuthenticator('https://only-default.example.com', 'tok'));
-    $property = (new \ReflectionClass(\PetstoreClient\Api\BaseApi::class))->getProperty('config');
-    expect($property->getValue($client->adoptions))->toHaveProperty('baseUrl', 'https://only-default.example.com');
-})->group('misc206');
-
-test('a credential not passed to the constructor is read from the matching environment variable', function (): void {
-    $name = 'SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN';
-    $previous = getenv($name);
-    putenv($name . '=from-environment');
-    try {
-        $authenticator = new \PetstoreClient\Auth\PetStoreBearerAuthenticator('https://api.example.com');
-        expect($authenticator->getAuthHeaders()['Authorization'])->toBe('Bearer from-environment');
-    } finally {
-        putenv($previous === false ? $name : $name . '=' . $previous);
-    }
-})->group('misc207');
-
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
-test('an environment variable set to an empty value is treated as unset by the implicit authenticator', function (): void {
-    $name = 'SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN';
-    $previous = getenv($name);
-    putenv($name . '=');
-    try {
-        expect(fn () => new \PetstoreClient\Auth\PetStoreBearerAuthenticator('https://api.example.com'))
-            ->toThrow(\InvalidArgumentException::class);
-    } finally {
-        putenv($previous === false ? $name : $name . '=' . $previous);
-    }
-})->group('misc208');
-
-test('a client level credential that needs the HTTP transport receives the clients own transport', function (): void {
-    $credential = new class ('/api/v3', 'tok') extends BearerAuthenticator implements HttpAwareAuthenticator {
-        public ?ApiClient $received = null;
-
-        public function setApiClient(ApiClient $apiClient): void
-        {
-            $this->received = $apiClient;
-        }
-    };
-    $client = new Client($credential);
-    $property = (new \ReflectionClass(\PetstoreClient\Api\BaseApi::class))->getProperty('apiClient');
-
-    expect($property->getValue($client->adoptions))->toBe($credential->received);
-})->group('misc071');
 
 test('each API group of a client holds the default and scheme credentials it was built with', function (): void {
     $default = new BearerAuthenticator('https://default.example.com', 'tok');

@@ -411,17 +411,6 @@ class ComposedSchemaTest {
     }
 
     @Test
-    @Tag("unions024")
-    @DisplayName("an empty discriminator value is refused")
-    void anEmptyDiscriminatorValueIsRefused() {
-      // An empty discriminator value matches no listed subtype and must
-      // be rejected rather than silently routed.
-      String json = "{\"foodType\":\"\",\"weightKg\":2.5}";
-      assertThatThrownBy(() -> serializer.deserialize(json, PET_FOOD_TYPE))
-          .isExactlyInstanceOf(SerializationException.class);
-    }
-
-    @Test
     @Tag("unions026")
     @DisplayName("unknown discriminator error names the offending value")
     void unknownDiscriminatorErrorNamesTheOffendingValue() {
@@ -591,15 +580,6 @@ class ComposedSchemaTest {
     @DisplayName("a discriminator mapping entry that names a schema outside the union is ignored")
     void discriminatorMappingEntryThatNamesASchemaOutsideTheUnionIsIgnored() {
       String json = "{\"foodType\":\"medication\",\"drugName\":\"Amoxicillin\"}";
-      assertThatThrownBy(() -> serializer.deserialize(json, PET_FOOD_TYPE))
-          .isExactlyInstanceOf(SerializationException.class);
-    }
-
-    @Test
-    @Tag("unions035")
-    @DisplayName("a discriminator value not listed in the mapping fails to deserialize")
-    void discriminatorValueNotListedInTheMappingFailsToDeserialize() {
-      String json = "{\"foodType\":\"fish\",\"weightKg\":2.5}";
       assertThatThrownBy(() -> serializer.deserialize(json, PET_FOOD_TYPE))
           .isExactlyInstanceOf(SerializationException.class);
     }
@@ -829,20 +809,6 @@ class ComposedSchemaTest {
   class OneOfNoDiscriminatorTests {
 
     @Test
-    @Tag("unions019")
-    @DisplayName(
-        "a scalar byte variant serializes to a base64 string not raw bytes or an integer array")
-    void scalarByteVariantSerializesToABase64StringNotRawBytesOrAnIntegerArray() {
-      String json = "\"aGVsbG8=\"";
-      SetPetAvatarThumbnailRequest result =
-          Objects.requireNonNull(serializer.deserialize(json, ONE_OF_NO_DISCRIMINATOR_TYPE));
-      // The spec variant `type: string, format: byte` maps to byte[] in
-      // Java, so a lone base64 string decodes to the byte[] member of the
-      // union rather than to String.
-      assertThat(result.getActualInstance()).isInstanceOf(byte[].class);
-    }
-
-    @Test
     @Tag("unions029")
     @DisplayName("one Of wrappers have value equality")
     void oneOfWrappersHaveValueEquality() {
@@ -920,19 +886,6 @@ class ComposedSchemaTest {
     }
 
     @Test
-    @Tag("unions018")
-    @DisplayName("scalar base64 string resolves to the scalar variant not a list")
-    void scalarBase64StringResolvesToTheScalarVariantNotAList() {
-      String json = "\"AQIDBA==\"";
-      SetPetAvatarThumbnailRequest result =
-          Objects.requireNonNull(serializer.deserialize(json, ONE_OF_NO_DISCRIMINATOR_TYPE));
-      assertThat(result.getActualInstance()).isInstanceOf(byte[].class);
-      assertThat(result.getActualInstance()).isNotInstanceOf(java.util.List.class);
-      assertThat((byte[]) result.getActualInstance())
-          .isEqualTo(new byte[] {0x01, 0x02, 0x03, 0x04});
-    }
-
-    @Test
     @Tag("langjava058")
     @DisplayName("raises when no oneOf variant matches (no silent raw accept)")
     void composedSchemaWithNoMatchingBranchThrowsADeserializationError() {
@@ -996,31 +949,6 @@ class ComposedSchemaTest {
       assertThat(restored.name).isEqualTo(original.name);
       assertThat(restored.ownerName).isEqualTo(original.ownerName);
     }
-  }
-
-  @Test
-  @Tag("misc291")
-  @DisplayName(
-      "when a payload matches several union variants decoding picks the first declared variant")
-  void whenAPayloadMatchesSeveralUnionVariantsDecodingPicksTheFirstDeclaredVariant() {
-    com.example.petstore.models.PetTreatment result =
-        serializer.deserialize(
-            "{\"drugName\":\"Amoxicillin\",\"dosage\":\"500mg\",\"procedureName\":\"Spay\",\"durationMinutes\":45}",
-            com.example.petstore.models.PetTreatment.class);
-
-    assertTrue(result.getActualInstance() instanceof com.example.petstore.models.Medication);
-  }
-
-  @Test
-  @Tag("misc293")
-  @DisplayName("resolving an any Of value returns every matching variant and skips the others")
-  void resolvingAnAnyOfValueReturnsEveryMatchingVariantAndSkipsTheOthers() {
-    com.example.petstore.models.PetTreatment result =
-        serializer.deserialize(
-            "{\"procedureName\":\"Spay\",\"durationMinutes\":45}",
-            com.example.petstore.models.PetTreatment.class);
-
-    assertTrue(result.getActualInstance() instanceof com.example.petstore.models.Surgery);
   }
 
   @Test

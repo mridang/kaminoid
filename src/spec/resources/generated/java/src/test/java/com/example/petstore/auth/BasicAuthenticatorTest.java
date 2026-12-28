@@ -100,16 +100,6 @@ class BasicAuthenticatorTest {
         () -> new BasicAuthenticator("https://api.example.com", "ali:ce", "s3cret"));
   }
 
-  @Test
-  @Tag("authbasic005")
-  @DisplayName("the string form of a basic authenticator never contains the password")
-  void theStringFormOfABasicAuthenticatorNeverContainsThePassword() {
-    // authenticator-secret-in-default-string-repr: the default toString()
-    // must never expose the stored password.
-    BasicAuthenticator auth = new BasicAuthenticator("https://api.example.com", "alice", "s3cret");
-    assertFalse(auth.toString().contains("s3cret"));
-  }
-
   /**
    * The default {@code toString()} must mask the stored password: the secret value must be absent
    * and a redaction marker present.
@@ -122,15 +112,6 @@ class BasicAuthenticatorTest {
     String repr = auth.toString();
     assertFalse(repr.contains("s3cret"));
     assertTrue(repr.contains("***"));
-    assertEquals(
-        "BasicAuthenticator(host=https://api.example.com, username=alice, password=***)", repr);
-  }
-
-  @Test
-  @Tag("authbasic010")
-  @DisplayName("the redacted repr shows host and username and masks the password")
-  void theRedactedReprShowsHostAndUsernameAndMasksThePassword() {
-    String repr = new BasicAuthenticator("https://api.example.com", "alice", "s3cret").toString();
     assertEquals(
         "BasicAuthenticator(host=https://api.example.com, username=alice, password=***)", repr);
   }

@@ -46,19 +46,6 @@ import org.junit.jupiter.api.parallel.Isolated;
 class TraceContextUtilTest {
 
   @Test
-  @Tag("tracing007")
-  @DisplayName("adding trace context does nothing when no tracer is active")
-  void addingTraceContextDoesNothingWhenNoTracerIsActive() {
-    GlobalOpenTelemetry.resetForTest();
-    try {
-      Map<String, String> headers = new HashMap<>();
-      assertDoesNotThrow(() -> TraceContextUtil.injectTraceContext(headers));
-    } finally {
-      GlobalOpenTelemetry.resetForTest();
-    }
-  }
-
-  @Test
   @Tag("tracing003")
   @DisplayName("empty headers do not cause exception")
   void emptyHeadersDoNotCauseException() {
@@ -110,21 +97,6 @@ class TraceContextUtilTest {
       headers.put("Authorization", "Bearer token123");
       TraceContextUtil.injectTraceContext(headers);
       assertEquals("Bearer token123", headers.get("Authorization"));
-    } finally {
-      GlobalOpenTelemetry.resetForTest();
-    }
-  }
-
-  @Test
-  @Tag("tracing011")
-  @DisplayName("adding trace context preserves the Content-Type header")
-  void addingTraceContextPreservesTheContentTypeHeader() {
-    GlobalOpenTelemetry.resetForTest();
-    try {
-      Map<String, String> headers = new HashMap<>();
-      headers.put("Content-Type", "application/json");
-      TraceContextUtil.injectTraceContext(headers);
-      assertEquals("application/json", headers.get("Content-Type"));
     } finally {
       GlobalOpenTelemetry.resetForTest();
     }

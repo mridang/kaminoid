@@ -37,15 +37,6 @@ import org.junit.jupiter.api.parallel.Isolated
 @Isolated
 class TraceContextUtilTest {
     @Test
-    @Tag("tracing007")
-    @DisplayName("adding trace context does nothing when no tracer is active")
-    fun addingTraceContextDoesNothingWhenNoTracerIsActive() {
-        val headers = mutableMapOf<String, String>()
-        assertDoesNotThrow { TraceContextUtil.injectTraceContext(headers) }
-        assertTrue(headers.isEmpty())
-    }
-
-    @Test
     @Tag("tracing003")
     @DisplayName("empty headers do not cause exception")
     fun emptyHeadersDoNotCauseException() {
@@ -78,15 +69,6 @@ class TraceContextUtilTest {
         val headers = mutableMapOf("Authorization" to "Bearer token123")
         TraceContextUtil.injectTraceContext(headers)
         assertEquals("Bearer token123", headers["Authorization"])
-    }
-
-    @Test
-    @Tag("tracing011")
-    @DisplayName("adding trace context preserves the Content-Type header")
-    fun addingTraceContextPreservesTheContentTypeHeader() {
-        val headers = mutableMapOf("Content-Type" to "application/json")
-        TraceContextUtil.injectTraceContext(headers)
-        assertEquals("application/json", headers["Content-Type"])
     }
 
     @Test

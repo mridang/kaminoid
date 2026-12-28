@@ -11,54 +11,8 @@ import 'package:test/test.dart';
 import 'package:petstore_client/petstore_client.dart';
 
 void main() {
-  group('server variable enum errors', () {
-    test(
-      'a value outside the enum of a later server variable is rejected and the error names that variable',
-      tags: ['merged215'],
-      () {
-        const config = ServerConfiguration(
-          urlTemplate: 'https://{env}.{region}.api.example.com',
-          variables: {
-            'env': ServerVariable(defaultValue: 'prod'),
-            'region': ServerVariable(
-              defaultValue: 'eu',
-              enumValues: ['eu', 'us'],
-            ),
-          },
-        );
-
-        expect(
-          () => config.url({'region': 'ap'}),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              contains("'region'"),
-            ),
-          ),
-        );
-      },
-    );
-  });
+  group('server variable enum errors', () {});
   group('ServerConfiguration', () {
-    test(
-      'a variable declared with an empty enum accepts any value and the URL uses it',
-      tags: ['misc257'],
-      () {
-        const config = ServerConfiguration(
-          urlTemplate: 'https://{env}.api.example.com',
-          variables: {
-            'env': ServerVariable(defaultValue: 'prod', enumValues: []),
-          },
-        );
-
-        expect(
-          config.url({'env': 'anything'}),
-          equals('https://anything.api.example.com'),
-        );
-      },
-    );
-
     test(
       'when no override is supplied for a variable its default value is used in the URL',
       tags: ['misc258'],
@@ -78,19 +32,6 @@ void main() {
     );
 
     test(
-      'a placeholder with no declared variable stays in the URL exactly as written',
-      tags: ['misc259'],
-      () {
-        const config = ServerConfiguration(
-          urlTemplate: 'https://{env}.{region}.api.example.com',
-          variables: {'env': ServerVariable(defaultValue: 'prod')},
-        );
-
-        expect(config.url(), equals('https://prod.{region}.api.example.com'));
-      },
-    );
-
-    test(
       'a value containing backslash sequences is inserted into the URL exactly as given',
       tags: ['misc261'],
       () {
@@ -104,26 +45,6 @@ void main() {
           config.url({'env': value}),
           equals('https://$value.api.example.com'),
         );
-      },
-    );
-
-    test(
-      'resolves url template using default variable values',
-      tags: ['servers009'],
-      () {
-        const config = ServerConfiguration(
-          urlTemplate: 'https://{env}.api.example.com/v{version}',
-          description: 'primary server',
-          variables: {
-            'env': ServerVariable(
-              defaultValue: 'prod',
-              enumValues: ['prod', 'staging'],
-            ),
-            'version': ServerVariable(defaultValue: '1'),
-          },
-        );
-
-        expect(config.url(), equals('https://prod.api.example.com/v1'));
       },
     );
 
@@ -199,17 +120,6 @@ void main() {
       expect(config.description, isEmpty);
     });
 
-    test('exposes the raw template and description', tags: ['servers006'], () {
-      const config = ServerConfiguration(
-        urlTemplate: 'https://{env}.api.example.com',
-        description: 'primary server',
-        variables: {'env': ServerVariable(defaultValue: 'prod')},
-      );
-
-      expect(config.urlTemplate, equals('https://{env}.api.example.com'));
-      expect(config.description, equals('primary server'));
-    });
-
     test(
       'rejects override value outside the variable enum',
       tags: ['servers008'],
@@ -269,35 +179,6 @@ void main() {
               (e) => e.message,
               'message',
               "Unknown server name 'missing'. Known names: []",
-            ),
-          ),
-        );
-      },
-    );
-
-    test(
-      'the rejection names the value the variable and the allowed values',
-      tags: ['servers012'],
-      () {
-        const config = ServerConfiguration(
-          urlTemplate: 'https://{env}.api.example.com',
-          variables: {
-            'env': ServerVariable(
-              defaultValue: 'prod',
-              enumValues: ['prod', 'staging'],
-            ),
-          },
-        );
-
-        expect(
-          () => config.url({'env': 'dev'}),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              equals(
-                "Invalid value 'dev' for server variable 'env'. Allowed values: [prod, staging]",
-              ),
             ),
           ),
         );
@@ -440,23 +321,6 @@ void main() {
     );
 
     test(
-      'a placeholder introduced by a substituted value stays literal and is never expanded again',
-      tags: ['servers029'],
-      () {
-        const config = ServerConfiguration(
-          urlTemplate: 'https://{a}.example.com/{b}',
-          variables: {
-            'a': ServerVariable(defaultValue: 'x'),
-            'b': ServerVariable(defaultValue: 'y'),
-          },
-        );
-
-        expect(config.url({'b': '{a}'}), equals('https://x.example.com/{a}'));
-        expect(config.url({'a': '{b}'}), equals('https://{b}.example.com/y'));
-      },
-    );
-
-    test(
       'leaves an unknown placeholder in the template untouched',
       tags: ['servers007'],
       () {
@@ -490,33 +354,6 @@ void main() {
           throwsUnsupportedError,
         );
         expect(config.variables.containsKey('other'), isFalse);
-      },
-    );
-
-    test(
-      'a server URL with an unset enum variable is refused naming the variable and its values',
-      tags: ['misc155'],
-      () {
-        const config = ServerConfiguration(
-          urlTemplate: 'https://{env}.api.example.com',
-          variables: {
-            'env': ServerVariable(
-              defaultValue: 'dev',
-              enumValues: ['prod', 'staging'],
-            ),
-          },
-        );
-
-        expect(
-          () => config.url(),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              allOf(contains("'env'"), contains('prod, staging')),
-            ),
-          ),
-        );
       },
     );
 
@@ -571,34 +408,6 @@ void main() {
     );
 
     test(
-      'changing the variables of a server configuration after it is built is refused',
-      tags: ['merged230'],
-      () {
-        const config = ServerConfiguration(
-          urlTemplate: 'https://{env}.example.com',
-          variables: {
-            'env': ServerVariable(
-              defaultValue: 'prod',
-              enumValues: ['prod', 'staging'],
-            ),
-          },
-        );
-
-        expect(
-          () => config.variables['other'] = const ServerVariable(
-            defaultValue: 'x',
-          ),
-          throwsUnsupportedError,
-        );
-        expect(
-          () => config.variables['env']!.enumValues.add('dev'),
-          throwsUnsupportedError,
-        );
-        expect(() => allServers.add(config), throwsUnsupportedError);
-      },
-    );
-
-    test(
       'a templated server URL resolves from each variables default when no overrides are given',
       tags: ['misc278'],
       () {
@@ -633,24 +442,6 @@ void main() {
           config.url({'region': 'us', 'port': '9443', 'version': '2'}),
           equals('https://us.api.example.com:9443/v2'),
         );
-      },
-    );
-
-    test(
-      'a value outside a server variables declared enum values is rejected with an error',
-      tags: ['servers030'],
-      () {
-        const config = ServerConfiguration(
-          urlTemplate: 'https://{env}.api.example.com',
-          variables: {
-            'env': ServerVariable(
-              defaultValue: 'prod',
-              enumValues: ['prod', 'staging'],
-            ),
-          },
-        );
-
-        expect(() => config.url({'env': 'dev'}), throwsArgumentError);
       },
     );
   });

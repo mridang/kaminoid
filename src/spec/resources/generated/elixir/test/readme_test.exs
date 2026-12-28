@@ -409,21 +409,6 @@ defmodule PetstoreClient.ReadmeTest do
     assert readme =~ "PetstoreClient.CancellationToken"
   end
 
-  @tag bhv: "merged283"
-  test "the generated readme lists the features that are not generated" do
-    readme = File.read!("README.md")
-    [_, section] = String.split(readme, "\n## Not supported\n", parts: 2)
-
-    for heading <- [
-          "### Webhooks and callbacks",
-          "### XML bodies and `nodeType`",
-          "### Link Objects",
-          "### Mutual TLS"
-        ] do
-      assert section =~ heading
-    end
-  end
-
   @tag bhv: "merged310"
   test "the readme lists the unsupported features by heading" do
     [_, section] = String.split(File.read!("README.md"), "\n## Not supported\n", parts: 2)
@@ -450,25 +435,6 @@ defmodule PetstoreClient.ReadmeTest do
       |> Enum.map(fn [_, heading] -> heading end)
 
     assert Enum.take(headings, 4) == ["API information", "Requirements", "Installation", "Usage"]
-  end
-
-  @tag bhv: "merged304"
-  test "the readme carries the shared sections in the shared order" do
-    headings =
-      ~r/^## (.+)$/m
-      |> Regex.scan(File.read!("README.md"))
-      |> Enum.map(fn [_, heading] -> heading end)
-
-    assert headings == [
-             "API information",
-             "Requirements",
-             "Installation",
-             "Usage",
-             "Development",
-             "Platform notes",
-             "Caveats",
-             "Not supported"
-           ]
   end
 
   @tag bhv: "merged285"

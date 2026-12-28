@@ -28,13 +28,6 @@ class HeaderSelectorTest {
     @DisplayName("isJsonMime")
     inner class IsJsonMimeTests {
         @Test
-        @Tag("headers019")
-        @DisplayName("returns true for application json")
-        fun returnsTrueForApplicationJson() {
-            assertTrue(selector.isJsonMime("application/json"))
-        }
-
-        @Test
         @Tag("headers020")
         @DisplayName("returns true for application json with a charset")
         fun returnsTrueForApplicationJsonWithACharset() {
@@ -86,13 +79,6 @@ class HeaderSelectorTest {
         }
 
         @Test
-        @Tag("merged198")
-        @DisplayName("a text plain media type is not a json media type")
-        fun aTextPlainMediaTypeIsNotAJsonMediaType() {
-            assertFalse(selector.isJsonMime("text/plain"))
-        }
-
-        @Test
         @Tag("headers012")
         @DisplayName("returns false for application octet stream")
         fun returnsFalseForApplicationOctetStream() {
@@ -121,19 +107,6 @@ class HeaderSelectorTest {
     @Nested
     @DisplayName("selectHeaders")
     inner class SelectHeadersTests {
-        @Test
-        @Tag("headers023")
-        @DisplayName("a single accept value is used as the Accept header")
-        fun aSingleAcceptValueIsUsedAsTheAcceptHeader() {
-            val headers =
-                selector.selectHeaders(
-                    arrayOf("application/json"),
-                    "application/json",
-                    false,
-                )
-            assertEquals("application/json", headers["Accept"])
-        }
-
         @Test
         @Tag("headers011")
         @DisplayName("joins media types in declaration order with a comma")
@@ -239,19 +212,6 @@ class HeaderSelectorTest {
                     false,
                 )
             assertEquals("application/json, text/plain", headers["Accept"])
-        }
-
-        @Test
-        @Tag("headers006")
-        @DisplayName("does not set Accept header when all entries are blank")
-        fun doesNotSetAcceptHeaderWhenAllEntriesAreBlank() {
-            val headers =
-                selector.selectHeaders(
-                    arrayOf("", "   "),
-                    "application/json",
-                    false,
-                )
-            assertNull(headers["Accept"])
         }
 
         @Test

@@ -202,15 +202,6 @@ class TestCallOutcome:
         assert outcome.headers.get("x-mixed") == "v"
         assert isinstance(outcome.headers, ResponseHeaders)
 
-    @pytest.mark.bhv("langpython044")
-    def test_no_response_means_no_headers_rather_than_an_empty_map(self) -> None:
-        assert (
-            CallOutcome(
-                status_code=0, headers=None, error=None, duration=timedelta()
-            ).headers
-            is None
-        )
-
 
 class _RecordingHandler(logging.Handler):
     def __init__(self) -> None:

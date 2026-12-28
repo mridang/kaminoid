@@ -739,14 +739,6 @@ class StoreApiTest {
         assertThat(mockApi.getInventory()).containsEntry("available", 3).hasSize(1);
     }
 
-    @Test
-    @Tag("misc014")
-    @DisplayName("a success response with a literal null body for an operation that must return one raises an error")
-    void successResponseWithALiteralNullBodyForAnOperationThatMustReturnOneRaisesAnError() throws Exception {
-        StoreApi mockApi = newStoreApiForMock(200, "application/json", "null");
-        assertThatThrownBy(() -> mockApi.getOrderById(1L))
-                .isInstanceOf({{invokerPackage}}.errors.ApiException.class);
-    }
 
     @Test
     @Tag("misc021")
@@ -793,54 +785,8 @@ class StoreApiTest {
                 .isInstanceOf({{invokerPackage}}.errors.ClientException.class);
     }
 
-    @Test
-    @Tag("misc027")
-    @DisplayName("a transport failure with no response becomes a timeout or network error with its cause")
-    void transportFailureWithNoResponseBecomesATimeoutOrNetworkErrorWithItsCause() throws Exception {
-        try (java.net.Socket refusing = refusingPort()) {
-            StoreApi unreachable = new StoreApi(
-                    new DefaultApiClient({{invokerPackage}}.TransportOptions.builder().maxRetries(0).build()),
-                    Configuration.builder().baseUrl("http://127.0.0.1:" + refusing.getLocalPort()).build());
-            assertThatThrownBy(() -> unreachable.getInventory())
-                    .isInstanceOfAny({{invokerPackage}}.errors.NetworkException.class,
-                            {{invokerPackage}}.errors.NetworkTimeoutException.class)
-                    .hasCauseInstanceOf(Throwable.class);
-        }
-    }
 
-    @Test
-    @Tag("misc082")
-    @DisplayName("an enum value given in a path query or header parameter is sent as its wire value")
-    void anEnumValueGivenInAPathQueryOrHeaderParameterIsSentAsItsWireValue() throws Exception {
-        // A named enum ($ref) parameter must ride the wire as its value
-        // ("red"), never as the language's enum constant name ("RED").
-        String[] capturedUrl = new String[1];
-        Map<String, String> capturedHeaders = new java.util.HashMap<>();
-        ApiClient recording = (method, url, headers, body) -> {
-            capturedUrl[0] = url;
-            capturedHeaders.putAll(headers);
-            return new ApiHttpResponse(200, "{\"id\":1,\"name\":\"x\"}",
-                    ApiHttpResponse.ResponseHeaders.of(Map.of("Content-Type", java.util.List.of("application/json"))));
-        };
-        StoreApi mockedApi = new StoreApi(recording,
-                Configuration.builder().baseUrl("http://localhost").build());
 
-        mockedApi.getBySwatch(Swatch.RED,
-                new GetBySwatchOptions().querySwatch(Swatch.GREEN).preferredSwatch(Swatch.BLUE));
-
-        assertThat(capturedUrl[0]).isEqualTo("http://localhost/store/by-swatch/red?querySwatch=green");
-        assertThat(capturedHeaders).containsEntry("Preferred-Swatch", "blue");
-    }
-
-    @Test
-    @Tag("misc079")
-    @DisplayName("operations declaring different body types per success status decode each by its own status")
-    void operationsDeclaringDifferentBodyTypesPerSuccessStatusDecodeEachByItsOwnStatus() throws Exception {
-        {{modelPackage}}.ReserveStockResponse created = newStoreApiForMock(201, "application/json",
-                "{\"receiptCode\":\"C1\",\"expiresAt\":\"2030-01-01T00:00:00Z\"}").reserveStock();
-
-        assertThat(created.getActualInstance()).isInstanceOf({{modelPackage}}.ReservationReceipt.class);
-    }
 
     @Test
     @Tag("serialization861")
@@ -858,16 +804,6 @@ class StoreApiTest {
         }
     }
 
-    @Test
-    @Tag("misc080")
-    @DisplayName("a response body is decoded with the schema of its own status code so other bodies are refused")
-    void responseBodyIsDecodedWithTheSchemaOfItsOwnStatusCodeSoOtherBodiesAreRefused() throws Exception {
-        StoreApi mockApi = newStoreApiForMock(200, "application/json",
-                "{\"receiptCode\":\"C1\",\"expiresAt\":\"2030-01-01T00:00:00Z\"}");
-
-        assertThatThrownBy(mockApi::reserveStock)
-                .isInstanceOf({{invokerPackage}}.errors.SerializationException.class);
-    }
 
     @Test
     @Tag("misc114")

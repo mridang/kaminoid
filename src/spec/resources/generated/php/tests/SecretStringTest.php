@@ -67,13 +67,6 @@ test('a secret is built from a plain string and equality compares the values', f
     expect($secret->equals(new SecretString('b')))->toBeFalse();
 })->group('secretstring003');
 
-test('a json string is read as a secret and equality compares the values', function (): void {
-    $secret = \PetstoreClient\ObjectSerializer::deserialize('"a"', SecretString::class);
-    expect($secret)->toBeInstanceOf(SecretString::class);
-    expect($secret->equals(new SecretString('a')))->toBeTrue();
-    expect($secret->equals(new SecretString('b')))->toBeFalse();
-})->group('secretstring003');
-
 test('a json string is read and written as a secret and equality compares the values', function (): void {
     $secret = \PetstoreClient\ObjectSerializer::deserialize('"a"', SecretString::class);
     expect(\PetstoreClient\ObjectSerializer::serialize($secret))->toBe('"a"');

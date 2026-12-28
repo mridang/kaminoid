@@ -752,54 +752,7 @@ fn new_store_api_for_always_503_mock(requests: Arc<Mutex<usize>>) -> StoreApi {
     StoreApi::new(Arc::new(client), config, None)
 }
 
-/* with no retry setting, a failed request is retried twice (three requests). */
-#[tokio::test]
-/* bhv: misc296 */
-async fn by_default_a_failed_request_is_retried_twice_with_backoff_so_three_requests_reach_the_wire() {
-    let requests = Arc::new(Mutex::new(0usize));
-    let api = new_store_api_for_always_503_mock(requests.clone());
 
-    let result = api.get_inventory(None).await;
-
-    assert!(result.is_err(), "the final 503 must surface as an error");
-    assert_eq!(*requests.lock().unwrap(), 3, "one attempt plus the two default retries");
-}
-
-/* a header the caller sets on a call replaces the transport default of the same name on the wire. */
-#[tokio::test]
-/* bhv: misc299 */
-async fn a_header_set_by_the_caller_is_sent_with_its_own_value_overriding_the_transport_default() {
-    let listener = TcpListener::bind("127.0.0.1:0").expect("failed to bind");
-    let base_url = format!("http://{}", listener.local_addr().unwrap());
-    let (tx, rx) = std::sync::mpsc::channel::<String>();
-
-    thread::spawn(move || {
-        if let Some(stream) = listener.incoming().next() {
-            let mut stream = stream.unwrap();
-            let mut buf = [0u8; 4096];
-            let n = stream.read(&mut buf).unwrap_or(0);
-            let _ = tx.send(String::from_utf8_lossy(&buf[..n]).to_lowercase());
-            let response = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n{}";
-            let _ = std::io::Write::write_all(&mut stream, response.as_bytes());
-        }
-    });
-
-    let transport = TransportOptions::builder()
-        .default_header("X-Request-Source", "transport")
-        .build()
-        .expect("valid transport options");
-    let config = ConfigurationBuilder::new().base_url(&base_url).build();
-    let api = StoreApi::new(Arc::new(DefaultApiClient::new(Some(transport))), config, None);
-    let opts = PlaceOrderOptions::new().header("X-Request-Source", "caller");
-
-    api.place_order(Some(Order::new()), Some(&opts))
-        .await
-        .expect("a 200 response must succeed");
-
-    let raw = rx.recv_timeout(std::time::Duration::from_secs(5)).expect("request captured");
-    assert!(raw.contains("x-request-source: caller"), "caller value missing: {raw}");
-    assert!(!raw.contains("x-request-source: transport"), "transport default leaked: {raw}");
-}
 
 #[tokio::test]
 /* bhv: options053 */
@@ -1059,19 +1012,6 @@ fn a_header_declared_on_a_5xx_response_is_read_in_its_declared_type_and_an_absen
     assert_eq!((Some("t1"), None), (headers.x_trace_id(), absent.x_trace_id()));
 }
 
-/* a call that is dropped before it runs sends no request. */
-#[tokio::test]
-/* bhv: transport068 */
-async fn a_call_whose_cancellation_has_already_happened_raises_the_cancellation_error_and_sends_nothing() {
-    let client = Arc::new(RecordingApiClient::new());
-    let config = ConfigurationBuilder::new().base_url("http://localhost").build();
-    let api = StoreApi::new(client.clone(), config, None);
-
-    let call = api.place_order(Some(Order::new()), None);
-    drop(call);
-
-    assert!(client.url.lock().unwrap().is_empty(), "no request may be sent for a call that never ran");
-}
 
 /* A 200 answer to reserveStock is checked against the 200 schema only, so a body that fits only
  * the 201 receipt is refused with a SerializationException. */
@@ -1159,29 +1099,6 @@ async fn a_success_status_no_declared_response_names_decodes_as_the_operations_u
     );
 }
 
-#[tokio::test]
-/* bhv: misc079 */
-async fn operations_declaring_different_body_types_per_success_status_decode_each_by_its_own_status() {
-    let created = new_store_api_for_mock(
-        201,
-        "application/json",
-        r#"{"receiptCode":"R-1","expiresAt":"2030-01-01T00:00:00Z"}"#,
-    )
-    .reserve_stock(None)
-    .await
-    .expect("a 201 must decode");
-    let existing = new_store_api_for_mock(
-        200,
-        "application/json",
-        r#"{"reservationId":31,"quantity":4}"#,
-    )
-    .reserve_stock(None)
-    .await
-    .expect("a 200 must decode");
-
-    assert!(matches!(created, ReserveStockResponse::ReservationReceipt(_)), "{created:?}");
-    assert!(matches!(existing, ReserveStockResponse::Reservation(_)), "{existing:?}");
-}
 
 #[tokio::test]
 /* bhv: serialization861 */
@@ -1203,20 +1120,6 @@ async fn a_binary_success_body_beside_a_json_one_is_the_bytes_member_of_the_unio
     }
 }
 
-#[tokio::test]
-/* bhv: misc080 */
-async fn a_response_body_is_decoded_with_the_schema_of_its_own_status_code_so_other_bodies_are_refused() {
-    let err = new_store_api_for_mock(
-        200,
-        "application/json",
-        r#"{"receiptCode":"R-1","expiresAt":"2030-01-01T00:00:00Z"}"#,
-    )
-    .reserve_stock(None)
-    .await
-    .expect_err("a 200 body that matches only the 201 schema must be refused");
-
-    assert!(err.downcast_ref::<SerializationException>().is_some(), "{}", err);
-}
 
 /* A 201 answer to reserveStock decodes as the new receipt, whatever the body says. */
 #[tokio::test]

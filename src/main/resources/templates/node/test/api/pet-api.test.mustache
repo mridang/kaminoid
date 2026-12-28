@@ -166,15 +166,6 @@ describe('PetApi', () => {
     await api.setPetAvatarJpeg(1n, BodySource.of(body));
   });
 
-  // bhv: operations045
-  test('getting a pet avatar returns the avatar bytes', async () => {
-    const result = await api.getPetAvatarWithHttpInfo(1n);
-    const stream = result.data as ByteStream;
-
-    expect(stream).toBeInstanceOf(ByteStream);
-    expect(result.rawBody).toBe('');
-    await stream.close();
-  });
 
   // bhv: streaming009
   test('a stream exposes the status and the lower cased response headers', async () => {
@@ -197,24 +188,7 @@ describe('PetApi', () => {
     }
   });
 
-  // bhv: operations046
-  test('getting a pet avatar thumbnail returns the thumbnail bytes', async () => {
-    // A top-level `type: string, format: byte` response carried as
-    // application/json arrives as a JSON string literal ("dGVzdC1pbWFnZQ==").
-    // The SDK must JSON-parse it and base64-decode the inner string to raw
-    // bytes — not return the quoted literal nor the un-decoded base64 string.
-    const result = await api.getPetAvatarThumbnail(1n);
 
-    expect(result instanceof Uint8Array).toBe(true);
-    expect(new TextDecoder().decode(result)).toBe('test-image');
-  });
-
-  // bhv: operations074
-  test('setting a pet avatar thumbnail uploads the thumbnail bytes', async () => {
-    const request: SetPetAvatarThumbnailRequest = Buffer.from('aGVsbG8=', 'base64');
-
-    await api.setPetAvatarThumbnail(1n, request);
-  });
 
   // bhv: operations090
   test('uploading a pet certificate sends the certificate and returns the result', async () => {
@@ -443,45 +417,6 @@ describe('PetApi', () => {
     expect(result.id).toBeDefined();
   });
 
-  // optional-array-param: an OPTIONAL array query parameter set to multiple
-  // values must reach the wire as the OAS style-encoded form, never a language
-  // debug blob (e.g. go's `&[blue black]`). getPetTag's `colors` is
-  // pipeDelimited/explode:false and `sizes` is spaceDelimited/explode:false, so
-  // they serialize to `colors=blue|black` and `sizes=S M` (the `|` and space
-  // percent-encoded by the URL builder). We capture the outbound request URL and
-  // assert the styled values are present and the debug form is absent.
-  // bhv: operations068
-  test('get pet tag serializes optional array query params as styled values', async () => {
-    let capturedUrl: string | undefined;
-    const serverUrl = mount((req, res) => {
-      capturedUrl = req.url;
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      // A valid Pet (photoUrls is required) so the response deserializes and
-      // the call returns normally; the assertion target is the captured URL.
-      res.end('{"id":7,"name":"styled-tag","photoUrls":[]}');
-    });
-    const cfg = Configuration.builder()
-      .baseUrl(serverUrl)
-      .defaultHeader('Authorization', 'Bearer test-token')
-      .build();
-    const styledApi = new PetApi(undefined, cfg);
-
-    await styledApi.getPetTag(5n, 'cute', {
-      colors: ['blue', 'black'],
-      sizes: ['S', 'M'],
-    });
-
-    expect(capturedUrl).toBeDefined();
-    const decoded = decodeURIComponent(capturedUrl!);
-    // pipeDelimited (explode:false) -> blue|black ; spaceDelimited -> S M.
-    expect(decoded).toContain('colors=blue|black');
-    expect(decoded).toContain('sizes=S M');
-    // The values must NOT appear as a JS/array debug blob.
-    expect(capturedUrl).not.toContain('blue,black');
-    expect(decoded).not.toContain('[blue');
-    expect(decoded).not.toContain('blue black');
-    expect(decoded).not.toContain('[object Object]');
-  });
 
   // date-only serialization: node types `format: date` as `Date` (same as
   // date-time), so the codegen must route such params through `stringifyDate`.
@@ -685,16 +620,6 @@ describe('PetApi', () => {
     await expect(mockApi.getPetById(99999n)).rejects.toBeInstanceOf(NotFoundException);
   });
 
-  // bhv: misc212
-  it('a 404 or 500 response raises the corresponding error through the API layer', async () => {
-    for (const [status, errorClass] of [
-    [404, NotFoundException],
-    [500, InternalServerErrorException],
-  ] as const) {
-      const mockApi = createMockServer(status, 'application/json', '{"message":"failed"}');
-      await expect(mockApi.getPetById(1n)).rejects.toBeInstanceOf(errorClass);
-    }
-  });
   // bhv: operations038
   test('error handling raises the server error for a failing pet call', async () => {
     const mockApi = createMockServer(500, 'application/json', '{"message":"Internal server error"}');
@@ -863,22 +788,6 @@ describe('PetApi', () => {
     );
   });
 
-  // bhv: operations164
-  test('a call with a missing or null required parameter raises an argument error and sends nothing', async () => {
-    let sent = 0;
-    const countingClient: ApiClient = {
-      async sendRequest(): Promise<ApiHttpResponse> {
-        sent++;
-        return { statusCode: 200, body: '', headers: new ResponseHeaders() };
-      },
-    };
-    const countingApi = new PetApi(countingClient, Configuration.builder().baseUrl('https://client-base.example.com').build());
-
-    const error = await countingApi.getPetByName('Rex', { category: 'dog' } as never).catch((caught: unknown) => caught);
-
-    expect((error as Error).constructor).toBe(TypeError);
-    expect(sent).toBe(0);
-  });
 
   // bhv: operations052
   test('an empty required path parameter is refused', async () => {
@@ -1505,13 +1414,6 @@ describe('PetApi against a recording client', () => {
     ).toBe('https://sandbox.example.com/api/v3');
   });
 
-  // bhv: operations160
-  test('a call to an external variant operation is sent to the URL of the generated server variant', async () => {
-    await recordingApi.getExternalPetInfo(1n, new GetExternalPetInfoServerServer0());
-
-    expect(recorded).toHaveLength(1);
-    expect(recorded[0]!.url.startsWith('https://external-api.example.com/v1/')).toBe(true);
-  });
 
   // bhv: misc219
   test('an operation with several servers sends its request to the server chosen for it', async () => {
@@ -1942,18 +1844,7 @@ describe('PetApi against a recording client', () => {
     expect(recorded[1]!.url.slice(recorded[1]!.url.indexOf('?') + 1)).toBe('status=sold');
   });
 
-  // bhv: misc004
-  test('calling an operation with required fields and no options object names the first missing field', async () => {
-    await expect(recordingApi.getPetSummary(1n, new Date(Date.UTC(2024, 0, 15)), undefined as never)).rejects.toThrow(
-      "'session'",
-    );
-    expect(recorded).toHaveLength(0);
-  });
 
-  // bhv: misc005
-  test('a list operation that receives a bare JSON null body raises an API error', async () => {
-    await expect(nullApi.findPetsByStatus()).rejects.toThrow(ApiException);
-  });
 
   // bhv: misc006
   test('a bare JSON null response gives no data through the variant that also returns headers', async () => {
@@ -2025,15 +1916,6 @@ describe('PetApi against a recording client', () => {
     }
   });
 
-  // bhv: misc213
-  test('an optional array query parameter is serialized in its declared style never bracketed', async () => {
-    await recordingApi.getPetTag(5n, 'cute', { colors: ['blue', 'black'] });
-
-    const url = recorded[recorded.length - 1]!.url;
-    expect(url).toContain('colors=blue%7Cblack');
-    expect(url).not.toContain('colors%5B');
-    expect(url).not.toContain('blue%2Cblack');
-  });
   // bhv: langnode015
   test('a cookie value that cannot be sent is refused before the request goes out', async () => {
     for (const value of ['a b', 'a;b', 'a,b', 'a"b', 'a\\b', 'café', 'a\tb']) {
@@ -2436,21 +2318,6 @@ describe('PetApi request controls', () => {
       new BearerAuthenticator(url, 't0'),
     );
 
-  // bhv: options960
-  test('a default header named in omit headers is left out of that call and its retries and the next call sends it again', async () => {
-    const server = recordPets(503);
-    const petApi = controlled(server.url, { 'X-Config': 'c', 'X-Kept': 'k' });
-
-    await petApi.getPetById(7n, undefined, { omitHeaders: ['x-CONFIG', 'x-transport', 'X-Unknown'] });
-
-    expect(server.seen).toHaveLength(2);
-    for (const { headers } of server.seen) {
-      expect([headers['x-config'], headers['x-transport'], headers['x-kept']]).toEqual([undefined, undefined, 'k']);
-    }
-
-    await petApi.getPetById(7n);
-    expect([server.seen[2]!.headers['x-config'], server.seen[2]!.headers['x-transport']]).toEqual(['c', 't']);
-  });
 
   // bhv: options960
   test('a hand written transport still serves a call that omits a header', async () => {

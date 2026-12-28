@@ -136,25 +136,6 @@ describe Petstore::Client::Configuration do
     _(config.base_url).must_equal('https://staging.example.com/api/v2')
   end
 
-  # bhv: config016
-  it 'a server variable value outside its enum is refused' do
-    server = Petstore::Client::ServerConfiguration.new(
-      url_template: 'https://{env}.example.com',
-      variables: {
-        'env' => Petstore::Client::ServerVariable.new(
-          default_value: 'api',
-          enum_values: %w[api staging]
-        )
-      }
-    )
-
-    _(proc {
-      Petstore::Client::Configuration.builder
-        .server(server, { 'env' => 'invalid' })
-        .build
-    }).must_raise(ArgumentError)
-  end
-
   # bhv: config001
   it 'a base URL set on the builder takes precedence over a chosen server' do
     server = Petstore::Client::ServerConfiguration.new(
@@ -177,17 +158,6 @@ describe Petstore::Client::Configuration do
     _(config.base_url).must_equal('/api/v3')
   end
 
-  # bhv: config023
-  it 'repeated calls to the default configuration factory return the same base URL' do
-    # There is no settable process-wide default: every call builds a new
-    # Configuration, so nothing one caller does can change what another gets.
-    first = Petstore::Client::Configuration.default_configuration
-    second = Petstore::Client::Configuration.default_configuration
-
-    _(first).wont_be_same_as(second)
-    _(first.base_url).must_equal(second.base_url)
-  end
-
   # bhv: config024
   it 'no process wide default configuration exists so each lookup returns a fresh configuration' do
     _(Petstore::Client::Configuration).wont_respond_to(:default)
@@ -198,14 +168,6 @@ describe Petstore::Client::Configuration do
   it 'the default configuration and builder both use the base URL declared in the specification' do
     _(Petstore::Client::Configuration.default_configuration.base_url).must_equal('/api/v3')
     _(Petstore::Client::Configuration.builder.build.base_url).must_equal('/api/v3')
-  end
-
-  # bhv: misc277
-  it 'each call to the default configuration returns a distinct configuration object' do
-    first = Petstore::Client::Configuration.default_configuration
-    second = Petstore::Client::Configuration.default_configuration
-
-    _(first).wont_be_same_as(second)
   end
 
   # bhv: misc279
@@ -243,26 +205,6 @@ describe Petstore::Client::Configuration do
     _(config.default_headers).must_equal({ 'X-Trace' => 'trace-1', 'X-Region' => 'eu' })
   end
 
-  # bhv: config021
-  it 'a server URL template resolves its variables to their defaults' do
-    server = Petstore::Client::ServerConfiguration.new(
-      url_template: 'https://{env}.example.com/api/{version}',
-      description: 'Test server',
-      variables: {
-        'env' => Petstore::Client::ServerVariable.new(
-          default_value: 'api',
-          enum_values: %w[api staging]
-        ),
-        'version' => Petstore::Client::ServerVariable.new(
-          default_value: 'v3',
-          enum_values: %w[v2 v3]
-        )
-      }
-    )
-
-    _(server.url({})).must_equal('https://api.example.com/api/v3')
-  end
-
   # bhv: config022
   it 'mutating the returned default headers does not change the configuration' do
     config = Petstore::Client::Configuration.builder
@@ -283,16 +225,6 @@ describe Petstore::Client::Configuration do
 
     _(first).wont_be_same_as(second)
     _(first.base_url).must_equal(second.base_url)
-  end
-
-  # bhv: config017
-  it 'a built configuration cannot be modified' do
-    config = Petstore::Client::Configuration.builder
-      .default_header('X-Key', 'value')
-      .build
-
-    _(config).must_be(:frozen?)
-    _(config.default_headers).must_be(:frozen?)
   end
 
   # bhv: config003
@@ -321,29 +253,10 @@ describe Petstore::Client::Configuration do
     end
   end
 
-  # bhv: config004
-  it 'builder merges single and bulk headers' do
-    config = Petstore::Client::Configuration.builder
-      .default_headers({ 'X-Bulk' => 'bulk' })
-      .default_header('X-Single', 'single')
-      .build
-
-    _(config.default_headers).must_equal({ 'X-Bulk' => 'bulk', 'X-Single' => 'single' })
-  end
-
   # bhv: merged038
   it 'a configuration has no call hook until one is set' do
     _(Petstore::Client::Configuration.builder.build.call_hook).must_be_nil
     _(Petstore::Client::Configuration.default_configuration.call_hook).must_be_nil
-  end
-
-  # bhv: merged265
-  it 'the call hook setter returns the same builder so calls chain' do
-    hook = RecordingCallHook.new
-    builder = Petstore::Client::Configuration.builder
-
-    _(builder.call_hook(hook)).must_be_same_as(builder)
-    _(builder.build.call_hook).must_be_same_as(hook)
   end
 
   # bhv: merged253

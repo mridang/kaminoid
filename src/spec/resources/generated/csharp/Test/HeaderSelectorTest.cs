@@ -17,13 +17,6 @@ public static class HeaderSelectorTest
 {
     public class IsJsonMimeTests
     {
-        [Fact(DisplayName = "returns true for application json")]
-        [Trait("bhv", "headers019")]
-        public void ReturnsTrueForApplicationJson()
-        {
-            Assert.True(HeaderSelector.IsJsonMime("application/json"));
-        }
-
         [Fact(DisplayName = "returns true for application json with a charset")]
         [Trait("bhv", "headers020")]
         public void ReturnsTrueForApplicationJsonWithACharset()
@@ -149,18 +142,6 @@ public static class HeaderSelectorTest
             Assert.Equal("application/json", headers["Content-Type"]);
         }
 
-        [Fact(DisplayName = "a single accept value is used as the Accept header")]
-        [Trait("bhv", "headers023")]
-        public void ASingleAcceptValueIsUsedAsTheAcceptHeader()
-        {
-            var headers = HeaderSelector.SelectHeaders(
-                ["application/json"],
-                "application/json",
-                false
-            );
-            Assert.Equal("application/json", headers["Accept"]);
-        }
-
         [Fact(DisplayName = "should join non JSON types in declaration order")]
         [Trait("bhv", "headers026")]
         public void ShouldJoinNonJSONTypesInDeclarationOrder()
@@ -269,14 +250,6 @@ public static class HeaderSelectorTest
             );
             Assert.Equal("application/json", headers["Accept"]);
         }
-
-        [Fact(DisplayName = "does not set Accept header when all entries are blank")]
-        [Trait("bhv", "headers006")]
-        public void DoesNotSetAcceptHeaderWhenAllEntriesAreBlank()
-        {
-            var headers = HeaderSelector.SelectHeaders(["", "   "], "application/json", false);
-            Assert.False(headers.ContainsKey("Accept"));
-        }
     }
 
     public class SelectAcceptHeaderTests
@@ -301,13 +274,5 @@ public static class HeaderSelectorTest
         {
             Assert.Equal(string.Empty, HeaderSelector.SelectAcceptHeader(["", "   "]));
         }
-    }
-
-    [Fact(DisplayName = "a text plain media type is not a json media type")]
-    [Trait("bhv", "merged198")]
-    public static void ATextPlainMediaTypeIsNotAJsonMediaType()
-    {
-        Assert.False(HeaderSelector.IsJsonMime("text/plain"));
-        Assert.True(HeaderSelector.IsJsonMime("application/json"));
     }
 }

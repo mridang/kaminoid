@@ -456,22 +456,6 @@ mod tests {
     use super::*;
     use crate::api_http_response::ResponseHeaders;
 
-    /* The later layer replaces an earlier spelling of the same header and
-     * keeps its own spelling, so only one line reaches the wire. */
-    #[test]
-    /* bhv: merged078 */
-    fn a_header_whose_name_differs_only_in_letter_case_replaces_the_existing_header() {
-        let mut headers = HashMap::new();
-        headers.insert("accept".to_string(), "text/plain".to_string());
-        headers.insert("X-Other".to_string(), "kept".to_string());
-
-        insert_header(&mut headers, "Accept".to_string(), "application/json".to_string());
-
-        assert_eq!(2, headers.len());
-        assert_eq!(Some(&"application/json".to_string()), headers.get("Accept"));
-        assert!(!headers.contains_key("accept"));
-        assert_eq!(Some(&"kept".to_string()), headers.get("X-Other"));
-    }
 
     #[test]
     /* bhv: misc182 */

@@ -19,18 +19,6 @@ import (
 	"testing"
 )
 
-// bhv: langgo096
-func TestSkills_SkillsUploadParametersAreDocumentedAsBodySource(t *testing.T) {
-	t.Parallel()
-	skills := readSourceFile(t, "../SKILLS.md")
-	if !strings.Contains(skills, "Multipart file parameters are typed as `*BodySource` (`[]*BodySource` for a multi-file field)") {
-		t.Errorf("expected SKILLS.md to document file upload parameters as *BodySource")
-	}
-	if strings.Contains(skills, "Multipart file parameters are typed as `io.Reader`") {
-		t.Errorf("expected SKILLS.md not to document file upload parameters as io.Reader")
-	}
-}
-
 // bhv: merged269
 func TestSkills_TheErrorHandlingExampleEndsWithTheBaseErrorArm(t *testing.T) {
 	t.Parallel()

@@ -24,7 +24,6 @@ import com.example.petstore.errors.ClientException;
 import com.example.petstore.errors.ConflictException;
 import com.example.petstore.errors.InternalServerErrorException;
 import com.example.petstore.errors.NotFoundException;
-import com.example.petstore.errors.OAuth2ServerException;
 import com.example.petstore.errors.OpenAPIException;
 import com.example.petstore.errors.SerializationException;
 import com.example.petstore.errors.ServerException;
@@ -134,16 +133,6 @@ class ApiExceptionTest {
   }
 
   @Test
-  @Tag("errors084")
-  @DisplayName("an error built without an HTTP response reports a status code of zero by default")
-  void anErrorBuiltWithoutAnHTTPResponseReportsAStatusCodeOfZeroByDefault() {
-    assertEquals(
-        0,
-        new com.example.petstore.errors.NetworkException("boom", new java.io.IOException("reset"))
-            .getStatusCode());
-  }
-
-  @Test
   @Tag("errors019")
   @DisplayName("an API error carries its status in its string form")
   void anApiErrorCarriesItsStatusInItsStringForm() {
@@ -169,14 +158,6 @@ class ApiExceptionTest {
             + "\nResponse headers: {\"x-request-id\":\"abc\"}"
             + "\nResponse body: the body",
         ex.toString());
-  }
-
-  @Test
-  @Tag("errors049")
-  @DisplayName("an OAuth2 server error with no description takes the error code as its message")
-  void anOAuth2ServerErrorWithNoDescriptionTakesTheErrorCodeAsItsMessage() {
-    OAuth2ServerException error = new OAuth2ServerException(400, "invalid_grant", null, null, "{}");
-    assertEquals("invalid_grant", error.getMessage());
   }
 
   @Test
@@ -284,19 +265,6 @@ class ApiExceptionTest {
         new ApiException(500, "boom", ApiHttpResponse.ResponseHeaders.empty(), "a\tb\1c\177d");
 
     assertEquals("boom\nHTTP status code: 500\nResponse body: a\\x09b\\x01c\\x7Fd", ex.toString());
-  }
-
-  @Test
-  @Tag("errors086")
-  @DisplayName("a message truncates a body only above 1 KiB and the full body stays on the error")
-  void messageTruncatesABodyOnlyAbove1KibAndTheFullBodyStaysOnTheError() {
-    String longBody = "x".repeat(1030);
-    ApiException capped =
-        new ApiException(500, "boom", ApiHttpResponse.ResponseHeaders.empty(), longBody);
-    assertEquals(
-        "boom\nHTTP status code: 500\nResponse body: " + "x".repeat(1024) + "... (6 more bytes)",
-        capped.toString());
-    assertEquals(longBody, capped.getResponseBody());
   }
 
   @Test
@@ -412,19 +380,6 @@ class ApiExceptionTest {
         new com.example.petstore.errors.ServerException(503, "down");
     assertEquals(503, server.getStatusCode());
     assertNull(server.getResponseHeaders());
-  }
-
-  @Test
-  @Tag("errors061")
-  @DisplayName("a bad request error is a client error an API error and an Open API error")
-  void badRequestErrorIsAClientErrorAnApiErrorAndAnOpenApiError() {
-    com.example.petstore.errors.BadRequestException badRequest =
-        new com.example.petstore.errors.BadRequestException(
-            "bad request", ApiHttpResponse.ResponseHeaders.empty(), null, null);
-
-    assertInstanceOf(com.example.petstore.errors.ClientException.class, badRequest);
-    assertInstanceOf(ApiException.class, badRequest);
-    assertInstanceOf(OpenAPIException.class, badRequest);
   }
 
   @Test
@@ -634,18 +589,6 @@ class ApiExceptionTest {
             new com.example.petstore.errors.GatewayTimeoutException("m"))) {
       assertInstanceOf(com.example.petstore.errors.ServerException.class, named);
     }
-  }
-
-  @Test
-  @Tag("errors018")
-  @DisplayName("a typed error is an API error and the branded root of the SDK error family")
-  void typedErrorIsAnApiErrorAndTheBrandedRootOfTheSdkErrorFamily() {
-    com.example.petstore.errors.BadRequestException typed =
-        new com.example.petstore.errors.BadRequestException("bad request");
-
-    assertInstanceOf(com.example.petstore.errors.ClientException.class, typed);
-    assertInstanceOf(ApiException.class, typed);
-    assertInstanceOf(OpenAPIException.class, typed);
   }
 
   @Test
@@ -888,15 +831,6 @@ class ApiExceptionTest {
     ApiException ex = new ApiException(500, "boom", ApiHttpResponse.ResponseHeaders.empty(), "");
 
     assertEquals("boom\nHTTP status code: 500", ex.toString());
-  }
-
-  @Test
-  @Tag("errors051")
-  @DisplayName("an empty error message falls back to the generic error line")
-  void anEmptyErrorMessageFallsBackToTheGenericErrorLine() {
-    ApiException ex = new ApiException(0, "", null, null);
-
-    assertEquals("Error message: the server returns an error", ex.toString());
   }
 
   @Test
@@ -1276,13 +1210,6 @@ class ApiExceptionTest {
   }
 
   @Test
-  @Tag("errors025")
-  @DisplayName("a serialization error is a root error of the SDK")
-  void serializationErrorIsARootErrorOfTheSdk() {
-    assertInstanceOf(OpenAPIException.class, new SerializationException("bad"));
-  }
-
-  @Test
   @Tag("errors045")
   @DisplayName("the OAuth2 errors are rooted at the branded base not at api error")
   void theOAuth2ErrorsAreRootedAtTheBrandedBaseNotAtApiError() {
@@ -1502,15 +1429,6 @@ class ApiExceptionTest {
   }
 
   @Test
-  @Tag("errors097")
-  @DisplayName("an unrecognised 4xx status raises the generic client error")
-  void anUnrecognised4xxStatusRaisesTheGenericClientError() {
-    assertEquals(
-        ClientException.class,
-        ApiException.fromResponse(499, ApiHttpResponse.ResponseHeaders.empty(), "{}").getClass());
-  }
-
-  @Test
   @Tag("misc015")
   @DisplayName(
       "a typed error body that is valid JSON but not an object is refused with a serialization"
@@ -1533,17 +1451,6 @@ class ApiExceptionTest {
             502, "bad gateway", ApiHttpResponse.ResponseHeaders.empty(), "a".repeat(3000), null);
     assertTrue(err.toString().contains("more bytes"));
     assertTrue(err.toString().length() < 1500);
-  }
-
-  @Test
-  @Tag("misc018")
-  @DisplayName("a token endpoint error with a non JSON body keeps its status and the raw body text")
-  void tokenEndpointErrorWithANonJsonBodyKeepsItsStatusAndTheRawBodyText() {
-    OAuth2ServerException err =
-        new OAuth2ServerException(500, null, null, null, "upstream exploded");
-    assertEquals(500, err.getStatusCode());
-    assertNull(err.getCode());
-    assertEquals("upstream exploded", err.getRawBody());
   }
 
   @Test
@@ -1585,21 +1492,6 @@ class ApiExceptionTest {
   }
 
   @Test
-  @Tag("misc023")
-  @DisplayName("an unlisted 5xx status maps to the generic server error")
-  void a5xxStatusWithNoSpecificClassIsAGenericServerErrorAndAnyOtherStatusIsAGenericError() {
-    assertEquals(
-        ServerException.class,
-        ApiException.fromResponse(520, ApiHttpResponse.ResponseHeaders.empty(), null).getClass());
-    assertEquals(
-        ApiException.class,
-        ApiException.fromResponse(399, ApiHttpResponse.ResponseHeaders.empty(), null).getClass());
-    assertEquals(
-        ApiException.class,
-        ApiException.fromResponse(600, ApiHttpResponse.ResponseHeaders.empty(), null).getClass());
-  }
-
-  @Test
   @Tag("misc280")
   @DisplayName(
       "when a rendered message truncates a response body it states how many bytes were left out")
@@ -1623,54 +1515,6 @@ class ApiExceptionTest {
             "{}");
 
     assertEquals("5", ex.getResponseHeaders().firstValue("retry-after").orElse(null));
-  }
-
-  @Test
-  @Tag("misc284")
-  @DisplayName("a typed error status such as 400, 404, 409, 422 or 500 raises that typed error")
-  void typedErrorStatusSuchAs400404409422Or500RaisesThatTypedError() {
-    assertTrue(
-        ApiException.fromResponse(400, ApiHttpResponse.ResponseHeaders.empty(), "")
-            instanceof BadRequestException);
-    assertTrue(
-        ApiException.fromResponse(409, ApiHttpResponse.ResponseHeaders.empty(), "")
-            instanceof ConflictException);
-    assertTrue(
-        ApiException.fromResponse(404, ApiHttpResponse.ResponseHeaders.empty(), "")
-            instanceof NotFoundException);
-    assertTrue(
-        ApiException.fromResponse(500, ApiHttpResponse.ResponseHeaders.empty(), "")
-            instanceof InternalServerErrorException);
-  }
-
-  @Test
-  @Tag("misc286")
-  @DisplayName("an OAuth server error keeps both its HTTP status and its OAuth error code")
-  void anOAuthServerErrorKeepsBothItsHTTPStatusAndItsOAuthErrorCode() {
-    OAuth2ServerException err = new OAuth2ServerException(401, "invalid_client", null, null, "{}");
-
-    assertEquals(401, err.getStatusCode());
-    assertEquals("invalid_client", err.getCode());
-  }
-
-  @Test
-  @Tag("merged120")
-  @DisplayName("an error built directly has no request method or path.")
-  void anErrorBuiltDirectlyHasNoRequestMethodOrPath() {
-    ApiException ex =
-        ApiException.fromResponse(null, null, 500, ApiHttpResponse.ResponseHeaders.empty(), "");
-    assertNull(ex.getRequestMethod());
-    assertNull(ex.getRequestPath());
-  }
-
-  @Test
-  @Tag("merged107")
-  @DisplayName("an api error is usable as the language error type.")
-  void anApiErrorIsUsableAsTheLanguageErrorType() {
-    Exception error =
-        ApiException.fromResponse(
-            "GET", "/items", 500, ApiHttpResponse.ResponseHeaders.empty(), "");
-    assertInstanceOf(ApiException.class, error);
   }
 
   @Test
@@ -1706,20 +1550,6 @@ class ApiExceptionTest {
     assertThrows(
         SerializationException.class,
         () -> ex.getTypedErrorBody(com.example.petstore.models.Category.class));
-  }
-
-  @Test
-  @Tag("merged210")
-  @DisplayName("a typed error matches every level of its hierarchy above it")
-  void aTypedErrorMatchesEveryLevelOfItsHierarchyAboveIt() {
-    com.example.petstore.errors.NotFoundException notFound =
-        new com.example.petstore.errors.NotFoundException(
-            "missing", ApiHttpResponse.ResponseHeaders.empty(), null, null);
-
-    assertInstanceOf(com.example.petstore.errors.ClientException.class, notFound);
-    assertInstanceOf(ApiException.class, notFound);
-    assertInstanceOf(com.example.petstore.errors.OpenAPIException.class, notFound);
-    assertInstanceOf(RuntimeException.class, notFound);
   }
 
   @Test

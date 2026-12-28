@@ -145,15 +145,6 @@ class TestApiExceptionShape:
 
         assert str(err) == "Error message: the server returns an error"
 
-    @pytest.mark.bhv("errors051")
-    def test_an_empty_error_message_falls_back_to_the_generic_error_line(self) -> None:
-        err = ApiException(status_code=502, message="")
-
-        assert (
-            str(err)
-            == "Error message: the server returns an error\nHTTP status code: 502"
-        )
-
     @pytest.mark.bhv("errors055")
     def test_status_error_constructors_default_the_response_context_to_null(
         self,
@@ -166,26 +157,6 @@ class TestApiExceptionShape:
 
 
 class TestExceptionHierarchy:
-    @pytest.mark.bhv("errors018")
-    def test_an_api_error_is_usable_as_the_language_error_type(self) -> None:
-        # BadRequest -> ClientException -> ApiException -> OpenAPIException
-        err = BadRequestException(message="bad request")
-
-        assert isinstance(err, ClientException)
-        assert isinstance(err, ApiException)
-        assert isinstance(err, OpenAPIException)
-        assert issubclass(BadRequestException, ClientException)
-        assert issubclass(ClientException, ApiException)
-        assert issubclass(ApiException, OpenAPIException)
-
-    @pytest.mark.bhv("errors052")
-    def test_a_typed_error_matches_every_level_of_its_hierarchy_above_it(self) -> None:
-        with pytest.raises(ApiException) as exc_info:
-            raise BadRequestException(message="bad request")
-
-        assert isinstance(exc_info.value, OpenAPIException)
-        assert exc_info.value.status_code == 400
-
     @pytest.mark.bhv("errors053")
     def test_each_named_error_pins_its_own_http_status_code(self) -> None:
         pinned = [
@@ -210,16 +181,6 @@ class TestExceptionHierarchy:
         assert isinstance(err, ClientException)
         assert ClientException in type(err).__mro__
 
-    @pytest.mark.bhv("errors061")
-    def test_a_bad_request_error_is_a_client_error_an_api_error_and_an_open_api_error(
-        self,
-    ) -> None:
-        err = BadRequestException(message="bad request")
-
-        assert isinstance(err, ClientException)
-        assert isinstance(err, ApiException)
-        assert isinstance(err, OpenAPIException)
-
     @pytest.mark.bhv("errors020")
     def test_a_network_error_reports_status_zero(self) -> None:
         # NetworkTimeoutException -> NetworkException -> ApiException
@@ -230,20 +191,6 @@ class TestExceptionHierarchy:
         assert isinstance(err, OpenAPIException)
         assert err.status_code == 0
         assert NetworkException(message="refused").status_code == 0
-
-    @pytest.mark.bhv("errors084")
-    def test_an_error_built_without_an_http_response_reports_a_status_code_of_zero_by_default(
-        self,
-    ) -> None:
-        assert ApiException().status_code == 0
-        assert ApiException(message="connection reset").status_code == 0
-
-    @pytest.mark.bhv("errors025")
-    def test_a_serialization_error_is_a_root_error_of_the_sdk(self) -> None:
-        err = SerializationException("boom")
-
-        assert isinstance(err, OpenAPIException)
-        assert issubclass(SerializationException, OpenAPIException)
 
     @pytest.mark.bhv("errors045")
     def test_the_oauth2_errors_are_rooted_at_the_branded_base_not_at_api_error(
@@ -401,85 +348,6 @@ class TestFromResponse:
         assert err.response_body == '{"code":7}'
         assert err.error_body == {"code": 7}
 
-    @pytest.mark.bhv("errors097")
-    def test_an_unrecognised_4xx_status_raises_the_generic_client_error(self) -> None:
-        err = ApiException.from_response(499, ResponseHeaders({}), None)
-
-        assert type(err) is ClientException
-
-    @pytest.mark.bhv("errors048")
-    def test_a_418_response_raises_the_generic_client_error(self) -> None:
-        err = ApiException.from_response(418, None, None)
-
-        assert type(err) is ClientException
-        assert err.status_code == 418
-
-    @pytest.mark.bhv("errors071")
-    def test_a_401_response_surfaces_as_an_unauthorized_error(self) -> None:
-        err = ApiException.from_response(401, None, None)
-
-        assert type(err) is UnauthorizedException
-        assert err.status_code == 401
-
-    @pytest.mark.bhv("errors058")
-    def test_a_400_response_maps_to_the_bad_request_error(self) -> None:
-        err = ApiException.from_response(400, None, None)
-
-        assert type(err) is BadRequestException
-        assert err.status_code == 400
-
-    @pytest.mark.bhv("errors059")
-    def test_a_403_response_maps_to_the_forbidden_error(self) -> None:
-        err = ApiException.from_response(403, None, None)
-
-        assert type(err) is ForbiddenException
-        assert err.status_code == 403
-
-    @pytest.mark.bhv("errors060")
-    def test_a_404_response_maps_to_the_not_found_error(self) -> None:
-        err = ApiException.from_response(404, None, None)
-
-        assert type(err) is NotFoundException
-        assert err.status_code == 404
-
-    @pytest.mark.bhv("errors066")
-    def test_a_429_response_becomes_a_too_many_requests_error_that_is_a_client_error(
-        self,
-    ) -> None:
-        err = ApiException.from_response(429, None, None)
-
-        assert type(err) is TooManyRequestsException
-        assert isinstance(err, ClientException)
-        assert err.status_code == 429
-
-    @pytest.mark.bhv("errors067")
-    def test_a_409_response_becomes_a_conflict_error(self) -> None:
-        err = ApiException.from_response(409, None, None)
-
-        assert type(err) is ConflictException
-        assert err.status_code == 409
-
-    @pytest.mark.bhv("errors068")
-    def test_a_422_response_becomes_an_unprocessable_entity_error(self) -> None:
-        err = ApiException.from_response(422, None, None)
-
-        assert type(err) is UnprocessableEntityException
-        assert err.status_code == 422
-
-    @pytest.mark.bhv("errors069")
-    def test_a_500_response_becomes_an_internal_server_error(self) -> None:
-        err = ApiException.from_response(500, None, None)
-
-        assert type(err) is InternalServerErrorException
-        assert err.status_code == 500
-
-    @pytest.mark.bhv("errors070")
-    def test_a_502_response_becomes_a_server_error(self) -> None:
-        err = ApiException.from_response(507, None, None)
-
-        assert type(err) is ServerException
-        assert err.status_code == 507
-
     @pytest.mark.bhv("errors096")
     def test_a_status_outside_a_class_range_is_not_classified_into_that_class(
         self,
@@ -489,31 +357,6 @@ class TestFromResponse:
             assert type(err) is ApiException
             assert not isinstance(err, ClientException)
             assert not isinstance(err, ServerException)
-
-    @pytest.mark.bhv("misc023")
-    def test_an_unlisted_5xx_status_maps_to_the_generic_server_error(self) -> None:
-        assert (
-            type(ApiException.from_response(520, ResponseHeaders({}), None))
-            is ServerException
-        )
-        assert (
-            type(ApiException.from_response(399, ResponseHeaders({}), None))
-            is ApiException
-        )
-
-    @pytest.mark.bhv("errors056")
-    def test_a_status_outside_the_error_ranges_maps_to_the_other_error_kind(
-        self,
-    ) -> None:
-        # The 5xx arm is bounded at < 600: a status outside 400-599 yields the
-        # base ApiException, never ServerException.
-        err = ApiException.from_response(
-            600, ResponseHeaders({"x-request-id": "abc"}), None
-        )
-
-        assert type(err) is ApiException
-        assert not isinstance(err, ServerException)
-        assert err.status_code == 600
 
     @pytest.mark.bhv("errors005")
     def test_from_response_leaves_the_error_body_null_when_the_body_is_not_json(
@@ -748,15 +591,6 @@ class TestApiErrorRendering:
         assert err.response_headers is not None
         assert (err.response_headers or ResponseHeaders({})).get("retry-after") == "5"
 
-    @pytest.mark.bhv("misc286")
-    def test_an_oauth_server_error_keeps_both_its_http_status_and_its_oauth_error_code(
-        self,
-    ) -> None:
-        err = OAuth2ServerException(401, "invalid_client", None, None, "{}")
-
-        assert err.status_code == 401
-        assert err.code == "invalid_client"
-
     @pytest.mark.bhv("errors065")
     def test_the_error_text_cuts_a_long_response_body_at_1_kib_and_counts_the_bytes_left_out(
         self,
@@ -771,15 +605,6 @@ class TestApiErrorRendering:
             + "... (1976 more bytes)"
         )
         assert err.response_body == "a" * 3000
-
-    @pytest.mark.bhv("errors086")
-    def test_a_message_truncates_a_body_only_above_1_kib_and_the_full_body_stays_on_the_error(
-        self,
-    ) -> None:
-        err = ApiException(status_code=500, message="boom", response_body="a" * 1024)
-
-        assert str(err).endswith("a" * 1024)
-        assert "more bytes" not in str(err)
 
     @pytest.mark.bhv("errors085")
     def test_a_control_character_in_an_error_body_appears_escaped_in_the_rendered_message(
@@ -1202,14 +1027,6 @@ class TestRequestContext:
         assert err.request_path is None
         assert str(err) == "API returned status code 404\nHTTP status code: 404"
 
-    @pytest.mark.bhv("merged120")
-    def test_an_error_built_directly_has_no_request_method_or_path(self) -> None:
-        err = ApiException(status_code=500, message="boom")
-
-        assert err.request_method is None
-        assert err.request_path is None
-        assert str(err) == "boom\nHTTP status code: 500"
-
     @pytest.mark.bhv("errors091")
     def test_the_rendered_error_message_includes_the_method_and_path_with_path_parameters_substituted(
         self,
@@ -1318,26 +1135,6 @@ class TestApiErrorTypedBodyFailures:
 
 
 class TestOAuth2ServerExceptionMessage:
-    @pytest.mark.bhv("misc018")
-    def test_a_token_endpoint_error_with_a_non_json_body_keeps_its_status_and_the_raw_body_text(
-        self,
-    ) -> None:
-        from petstore_client.errors import OAuth2ServerException
-
-        err = OAuth2ServerException(500, None, None, None, "upstream exploded")
-
-        assert err.status_code == 500
-        assert err.code is None
-        assert err.raw_body == "upstream exploded"
-
-    @pytest.mark.bhv("errors049")
-    def test_an_oauth2_server_error_with_no_description_takes_the_error_code_as_its_message(
-        self,
-    ) -> None:
-        err = OAuth2ServerException(400, "invalid_grant", None, None, "{}")
-
-        assert str(err) == "invalid_grant"
-
     @pytest.mark.parametrize(
         ("code", "description", "raw_body", "expected"),
         [

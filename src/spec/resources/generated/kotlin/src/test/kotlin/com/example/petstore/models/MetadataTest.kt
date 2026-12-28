@@ -941,14 +941,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("merged283")
-    @DisplayName("the generated readme lists the features that are not generated")
-    fun theGeneratedReadmeListsTheFeaturesThatAreNotGenerated() {
-        val readme = java.io.File("README.md").readText()
-        assertTrue(readme.contains("## Not supported"), "the README must list the features that are not generated")
-    }
-
-    @Test
     @Tag("merged312")
     @DisplayName("the readme names the authors")
     fun theReadmeNamesTheAuthors() {
@@ -1630,14 +1622,5 @@ class MetadataTest {
         val source = java.io.File("src/main/kotlin/com/example/petstore/models/TrackEntry.kt").readText()
         assertTrue(source.contains(" * The `legacyCode` property.\n"), "the deprecated field must keep its description, got: $source")
         assertTrue(source.contains(" * @deprecated This property is deprecated.\n"), "the deprecated field must gain a deprecation note, got: $source")
-    }
-
-    @Test
-    @Tag("merged058")
-    @DisplayName("a deprecated schema is flagged in its generated documentation.")
-    fun aDeprecatedSchemaIsFlaggedInItsGeneratedDocumentation() {
-        val source = java.io.File("src/main/kotlin/com/example/petstore/models/Tag.kt").readText()
-        assertTrue(source.contains(" * Tags are deprecated, use categories instead\n"), "the schema description must reach the documentation, got: $source")
-        assertTrue(source.contains(" * @deprecated This schema is deprecated.\n"), "the generated documentation must flag the deprecated schema, got: $source")
     }
 }

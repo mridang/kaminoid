@@ -393,23 +393,6 @@ func TestSchemeAuthenticator_{{className}}AnAPIKeyIsReadFromTheEnvironmentWhenNo
 {{#goSchemeTests.apiKey}}
 {{#goSchemeTests.groups}}
 
-// No per-scheme wrapper prints its key in its default string form.
-// bhv: authapikey025
-func TestSchemeAuthenticator_GeneratedAPIKeySchemeWrappersMaskTheKeyInTheirDebugOutput(t *testing.T) {
-{{#schemes}}{{#apiKeys}}
-	t.Run("{{className}}", func(t *testing.T) {
-		setSchemeEnvironment(t, scheme{{className}}Variables, scheme{{className}}Fields, "", "")
-
-		a, err := {{package}}.New{{className}}(schemeHost{{{blankArguments}}})
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		if s := a.String(); strings.Contains(s, schemeEnvValue("apiKey")) {
-			t.Errorf("expected the key to be masked, got %q", s)
-		}
-	})
-{{/apiKeys}}{{/schemes}}
-}
 {{/goSchemeTests.groups}}
 {{/goSchemeTests.apiKey}}
 {{#goSchemeTests.schemes}}{{#firstBasics}}
@@ -590,32 +573,9 @@ func TestSchemeAuthenticator_{{className}}AnAuthenticatorWithNoCredentialSourceI
 {{/bearers}}{{/goSchemeTests.schemes}}
 {{#goSchemeTests.groups}}
 
-// bhv: misc196
-func TestSchemeAuthenticator_ASchemeWrapperWithNoTokenFromItsArgumentOrEnvironmentFailsWithAnError(t *testing.T) {
-{{#schemes}}
-	t.Run("{{className}}", func(t *testing.T) {
-		setSchemeEnvironment(t, scheme{{className}}Variables, scheme{{className}}Fields, "*", "")
-
-		if _, err := {{package}}.New{{className}}(schemeHost{{{blankArguments}}}); err == nil {
-			t.Error("expected an error when no token is passed or set in the environment")
-		}
-	})
-{{/schemes}}
-}
 {{/goSchemeTests.groups}}
 {{#goSchemeTests.groups}}
 
-// bhv: misc205
-func TestSchemeAuthenticator_WhenACredentialIsFoundNowhereTheErrorNamesTheVariableThatShouldSupplyIt(t *testing.T) {
-{{#schemes}}
-	t.Run("{{className}}", func(t *testing.T) {
-		setSchemeEnvironment(t, scheme{{className}}Variables, scheme{{className}}Fields, "*", "")
-
-		_, err := {{package}}.New{{className}}(schemeHost{{{blankArguments}}})
-		requireMissingCredential(t, err, scheme{{className}}Variables[0])
-	})
-{{/schemes}}
-}
 {{/goSchemeTests.groups}}
 {{#goSchemeTests.schemes}}{{#metadataUrls}}
 

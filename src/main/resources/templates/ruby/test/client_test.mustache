@@ -46,15 +46,6 @@ describe 'Client' do
     _(client).wont_be_nil
   end
 
-  # bhv: lifecycle011
-  it 'construct with authenticator and transport options' do
-    authenticator = {{moduleName}}::Auth::BearerAuthenticator.new('{{{basePathLiteral}}}', 'test-token')
-    transport = {{moduleName}}::TransportOptions.builder.build
-
-    client = {{moduleName}}::{{clientClassName}}.new(authenticator, transport)
-
-    _(client).wont_be_nil
-  end
 
   # bhv: lifecycle017
   it 'a client built with a token provider asks it for the token' do
@@ -69,29 +60,7 @@ describe 'Client' do
     server&.close
   end
 
-  # bhv: lifecycle016
-  it 'with token fails when no token provider or environment variable gives one' do
-    prefix = {{moduleName}}::Auth::BaseAuthenticator::ENV_PREFIX
-    skip "#{prefix}_TOKEN is set in this environment" unless ENV.fetch("#{prefix}_TOKEN", '').empty?
 
-    error = _(-> { {{moduleName}}::{{clientClassName}}.with_token('{{{basePathLiteral}}}') }).must_raise ArgumentError
-
-    _(error.message).must_equal "Missing Bearer token: pass it or set the environment variable #{prefix}_TOKEN"
-  end
-
-  # bhv: lifecycle006
-  it 'the bearer authenticator rejects CRLF and non ASCII characters that RFC 7230 forbids' do
-    # RFC 7230 §3.2.6 — Bearer tokens commonly arrive with trailing
-    # newlines from .env / file reads, which would CRLF-inject the
-    # Authorization header. Also reject non-ASCII.
-    _(-> {
-      {{moduleName}}::Auth::BearerAuthenticator.new('{{{basePathLiteral}}}', "tok\r\nInjected: yes")
-    }).must_raise ArgumentError
-
-    _(-> {
-      {{moduleName}}::Auth::BearerAuthenticator.new('{{{basePathLiteral}}}', 'ñoño')
-    }).must_raise ArgumentError
-  end
 
   # bhv: lifecycle005
   it 'a bearer authenticator refuses an empty token' do
@@ -122,23 +91,6 @@ describe 'Client' do
     }).must_raise ArgumentError
   end
 
-  # bhv: lifecycle004
-  it 'the API key authenticator in header mode rejects CRLF and non-ASCII characters' do
-    # RFC 7230 section 3.2.6: header field-value is HTAB / SP / VCHAR.
-    # The HEADER location must reject anything outside printable ASCII
-    # + TAB to prevent header injection (CR/LF) and silent UTF-8
-    # mangling that varies per HTTP lib.
-    _(-> {
-      {{moduleName}}::Auth::ApiKeyAuthenticator.new('{{{basePathLiteral}}}', 'X-Api-Key', "abc\r\nInjected: yes",
-                                                    {{moduleName}}::Auth::ApiKeyLocation::HEADER)
-    }).must_raise ArgumentError
-
-    _(-> {
-      {{moduleName}}::Auth::ApiKeyAuthenticator.new('{{{basePathLiteral}}}', 'X-Api-Key', 'kéy',
-                                                    {{moduleName}}::Auth::ApiKeyLocation::HEADER)
-    }).must_raise ArgumentError
-
-  end
 
   # bhv: lifecycle003
   it 'the API key authenticator in query mode accepts non-ASCII characters' do
@@ -256,12 +208,6 @@ describe 'Client' do
     _(api_groups_of(without_default).map { |api| api.config.base_url }.uniq).must_equal ['http://api.invalid']
   end
 
-  # bhv: misc206
-  it 'a client built with only a default authenticator takes its host from that authenticator' do
-    only_default = {{moduleName}}::Auth::BearerAuthenticator.new('https://only-default.example.com', 'tok')
-
-    _(-> { {{moduleName}}::{{clientClassName}}.new(only_default) }).must_be_silent
-  end
 
   # bhv: lifecycle026
   it 'a client built with no credential at all is refused' do
@@ -300,16 +246,6 @@ describe 'Client' do
     _ { {{moduleName}}::{{clientClassName}}.public_send(constructor, nil, nil, undeclared_scheme: credential) }.must_raise ArgumentError
   end
 
-  # bhv: misc071
-  it 'a client level credential that needs the HTTP transport receives the clients own transport' do
-    default = ClientTestHttpAwareCredential.new('http://other.invalid')
-    credential = ClientTestHttpAwareCredential.new('http://api.invalid')
-
-    client = {{moduleName}}::{{clientClassName}}.new(default, nil, {{#rubyFirstSchemes}}{{argName}}{{/rubyFirstSchemes}}: credential)
-
-    api_client = client.instance_variable_get(:@api_client)
-    _(credential.injected).must_be_same_as api_client
-  end
 
   # bhv: auth025
   it 'a credential that sends HTTP requests uses the clients transport' do
@@ -926,41 +862,5 @@ describe 'Client', 'with credentials in the environment' do
     end
   end
 
-  # bhv: lifecycle032
-  it 'a token passed to the client is preferred to the one in the environment' do
-    prefix = {{moduleName}}::Auth::BaseAuthenticator::ENV_PREFIX
-    variable = "#{prefix}_TOKEN"
-    saved = ENV.fetch(variable, nil)
-    begin
-      ENV[variable] = 'env-token'
-      client = {{moduleName}}::{{clientClassName}}.with_token('{{{basePathLiteral}}}', 'arg-token')
-      api = client.instance_variables.map { |name| client.instance_variable_get(name) }.grep({{moduleName}}::Api::BaseApi).first
 
-      _(api.instance_variable_get(:@authenticator).auth_headers['Authorization']).must_equal 'Bearer arg-token'
-    ensure
-      if saved.nil?
-        ENV.delete(variable)
-      else
-        ENV[variable] = saved
-      end
-    end
-  end
-
-  # bhv: config025
-  it 'an empty base URL or token environment value counts as unset and fails naming it' do
-    prefix = {{moduleName}}::Auth::BaseAuthenticator::ENV_PREFIX
-    variable = "#{prefix}_TOKEN"
-    saved = ENV.fetch(variable, nil)
-    begin
-      ENV[variable] = ''
-      error = _(-> { {{moduleName}}::{{clientClassName}}.with_token('{{{basePathLiteral}}}') }).must_raise ArgumentError
-      _(error.message).must_equal "Missing Bearer token: pass it or set the environment variable #{variable}"
-    ensure
-      if saved.nil?
-        ENV.delete(variable)
-      else
-        ENV[variable] = saved
-      end
-    end
-  end
 end

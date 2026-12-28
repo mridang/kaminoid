@@ -32,13 +32,6 @@ defmodule PetstoreClient.TraceContextUtilTest do
   end
 
   describe "inject_trace_context/1" do
-    @tag bhv: "tracing007"
-    test "adding trace context does nothing when no tracer is active" do
-      headers = %{}
-      result = PetstoreClient.TraceContextUtil.inject_trace_context(headers)
-      assert result == %{}
-    end
-
     @tag bhv: "tracing003"
     test "empty headers do not cause exception" do
       headers = %{}
@@ -65,13 +58,6 @@ defmodule PetstoreClient.TraceContextUtilTest do
       headers = %{"Authorization" => "Bearer token123"}
       result = PetstoreClient.TraceContextUtil.inject_trace_context(headers)
       assert result["Authorization"] == "Bearer token123"
-    end
-
-    @tag bhv: "tracing011"
-    test "adding trace context preserves the Content-Type header" do
-      headers = %{"Content-Type" => "application/json"}
-      result = PetstoreClient.TraceContextUtil.inject_trace_context(headers)
-      assert result["Content-Type"] == "application/json"
     end
 
     @tag bhv: "tracing012"

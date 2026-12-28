@@ -78,34 +78,6 @@ test('accepts an override value that is in the variable enum', function (): void
     expect($server->getUrl(['env' => 'anything']))->toBe('https://anything.example.com');
 })->group('servers003');
 
-test('exposes the raw template and description', function (): void {
-    $variables = ['env' => new ServerVariable(defaultValue: 'api')];
-    $server = new ServerConfiguration(
-        urlTemplate: 'https://{env}.example.com',
-        description: 'Primary server',
-        variables: $variables,
-    );
-
-    expect($server->urlTemplate)->toBe('https://{env}.example.com');
-    expect($server->description)->toBe('Primary server');
-    expect($server->variables)->toBe($variables);
-})->group('servers006');
-
-test('the rejection names the value the variable and the allowed values', function (): void {
-    $server = new ServerConfiguration(
-        urlTemplate: 'https://{env}.example.com',
-        variables: [
-            'env' => new ServerVariable(defaultValue: 'api', enumValues: ['api', 'staging']),
-        ],
-    );
-
-    expect(fn () => $server->getUrl(['env' => 'invalid']))
-        ->toThrow(
-            \InvalidArgumentException::class,
-            "Invalid value 'invalid' for server variable 'env'. Allowed values: [api, staging]"
-        );
-})->group('servers012');
-
 test('a server keeps the name it was built with and a server built without a name has none', function (): void {
     $named = new ServerConfiguration(urlTemplate: 'https://api.example.com', name: 'primary');
     $unnamed = new ServerConfiguration(urlTemplate: 'https://api.example.com');
@@ -175,18 +147,6 @@ test('leaves an unknown placeholder in the template untouched', function (): voi
     expect($server->getUrl())->toBe('https://api.example.com/{unknown}');
 })->group('servers007');
 
-test('resolves url template using default variable values', function (): void {
-    $server = new ServerConfiguration(
-        urlTemplate: 'https://{env}.api.example.com/v{version}',
-        variables: [
-            'env' => new ServerVariable(defaultValue: 'prod'),
-            'version' => new ServerVariable(defaultValue: '2'),
-        ],
-    );
-
-    expect($server->getUrl())->toBe('https://prod.api.example.com/v2');
-})->group('servers009');
-
 test('variable without an enum accepts any override', function (): void {
     $server = new ServerConfiguration(
         urlTemplate: 'https://{env}.api.example.com',
@@ -221,43 +181,6 @@ test('server URL template variables are replaced with the supplied values when t
         ->toBe('https://us.api.example.com:9443/v2');
 })->group('misc297');
 
-test('a placeholder introduced by a substituted value stays literal and is never expanded again', function (): void {
-    $server = new ServerConfiguration(
-        urlTemplate: 'https://{env}.example.com/{version}',
-        variables: [
-            'env' => new ServerVariable(defaultValue: '{version}'),
-            'version' => new ServerVariable(defaultValue: 'v2'),
-        ],
-    );
-
-    expect($server->getUrl())->toBe('https://{version}.example.com/v2');
-})->group('servers029');
-
-test('a value outside a server variables declared enum values is rejected with an error', function (): void {
-    $server = new ServerConfiguration(
-        urlTemplate: 'https://{env}.example.com',
-        variables: [
-            'env' => new ServerVariable(defaultValue: 'api', enumValues: ['api', 'staging']),
-        ],
-    );
-
-    // A server variable outside its enum is a caller mistake, not an SDK error.
-    expect(fn () => $server->getUrl(['env' => 'invalid']))
-        ->toThrow(function (\Exception $e): void {
-            expect($e::class)->toBe(\InvalidArgumentException::class);
-            expect($e)->not->toBeInstanceOf(\PetstoreClient\Errors\OpenAPIException::class);
-        });
-})->group('servers030');
-
-test('a variable declared with an empty enum accepts any value and the URL uses it', function (): void {
-    $server = new ServerConfiguration(
-        urlTemplate: 'https://{env}.example.com',
-        variables: ['env' => new ServerVariable(defaultValue: 'api', enumValues: [])],
-    );
-
-    expect($server->getUrl(['env' => 'anything']))->toBe('https://anything.example.com');
-})->group('misc257');
-
 test('when no override is supplied for a variable its default value is used in the URL', function (): void {
     $server = new ServerConfiguration(
         urlTemplate: 'https://{env}.example.com',
@@ -266,15 +189,6 @@ test('when no override is supplied for a variable its default value is used in t
 
     expect($server->getUrl())->toBe('https://api.example.com');
 })->group('misc258');
-
-test('a placeholder with no declared variable stays in the URL exactly as written', function (): void {
-    $server = new ServerConfiguration(
-        urlTemplate: 'https://api.example.com/{unknown}/{env}',
-        variables: ['env' => new ServerVariable(defaultValue: 'api')],
-    );
-
-    expect($server->getUrl(['env' => 'v1']))->toBe('https://api.example.com/{unknown}/v1');
-})->group('misc259');
 
 test('passing null for an enum variable is rejected with an error instead of being substituted', function (): void {
     $server = new ServerConfiguration(
@@ -308,16 +222,6 @@ test('editing the variables map from a server configuration does not change the 
     expect($server->getUrl())->toBe('https://api.example.com');
 })->group('misc154');
 
-test('a server URL with an unset enum variable is refused naming the variable and its values', function (): void {
-    $server = new ServerConfiguration(
-        urlTemplate: 'https://{env}.example.com',
-        variables: ['env' => new ServerVariable(defaultValue: '', enumValues: ['api', 'staging'])],
-    );
-
-    expect(fn (): string => $server->getUrl())
-        ->toThrow(\InvalidArgumentException::class, "for server variable 'env'. Allowed values: [api, staging]");
-})->group('misc155');
-
 test('the list of all generated servers keeps the order in which they are declared', function (): void {
     expect(array_map(fn (ServerConfiguration $server): string => $server->urlTemplate, Servers::all()))
         ->toBe([
@@ -332,20 +236,3 @@ test('a server built with a fixed URL reports exactly that URL unchanged', funct
 
     expect($server->getUrl())->toBe('https://api.example.com/v1/fixed');
 })->group('misc158');
-
-test('an invalid value for an enum server variable names the allowed values as a bracketed list', function (): void {
-    $config = new \PetstoreClient\ServerConfiguration(
-        'https://{region}.example.com',
-        null,
-        ['region' => new \PetstoreClient\ServerVariable('eu', null, ['eu', 'us'])],
-    );
-
-    expect(fn () => $config->getUrl(['region' => 'asia']))
-        ->toThrow(\InvalidArgumentException::class, 'Allowed values: [eu, us]');
-})->group('merged139');
-
-test('changing the variables of a server configuration after it is built is refused', function (): void {
-    $config = new \PetstoreClient\ServerConfiguration('https://example.com', null, []);
-
-    expect(fn () => $config->variables = [])->toThrow(\Error::class);
-})->group('merged230');

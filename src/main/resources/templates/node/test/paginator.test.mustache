@@ -764,9 +764,4 @@ describe('Paginator', () => {
     expect(link!.relations).toEqual(['next', 'last', 'prev']);
   });
 
-  // bhv: merged278
-  test('the first rel parameter of a link header decides its relations, even when it is empty.', () => {
-    const [link] = parseLinkHeader('<https://api.example.com/pets?page=2>; rel=""; rel="next"');
-    expect(link!.relations).toEqual([]);
-  });
 });

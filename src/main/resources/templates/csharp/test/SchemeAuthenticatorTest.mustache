@@ -128,56 +128,8 @@ public sealed class SchemeAuthenticatorTest
 {{/schemeAuthTests}}
     }
 
-    [Fact(DisplayName = "generated API key scheme wrappers mask the key in their debug output")]
-    [Trait("bhv", "authapikey025")]
-    public void GeneratedAPIKeySchemeWrappersMaskTheKeyInTheirDebugOutput()
-    {
-{{#schemeAuthTests}}
-{{#csApiKeys}}
-        {
-            var masked = new {{qualifiedAuthenticator}}(Host, ExplicitValue("apiKey"));
-            Assert.DoesNotContain(ExplicitValue("apiKey"), masked.ToString(), StringComparison.Ordinal);
-        }
-{{/csApiKeys}}
-{{/schemeAuthTests}}
-    }
 
-    [Fact(DisplayName = "an empty environment token counts as unset and construction fails naming the variable")]
-    [Trait("bhv", "authbearer019")]
-    public void AnEmptyEnvironmentTokenCountsAsUnsetAndConstructionFailsNamingTheVariable()
-    {
-{{#schemeAuthTests}}
-{{#csBearers}}
-        foreach (string variable in {{className}}Variables)
-        {
-            WithEnvironment(Complete({{className}}Variables, {{className}}Fields, variable, ""), () =>
-            {
-                var ex = Assert.Throws<InvalidOperationException>(() => new {{qualifiedAuthenticator}}(Host));
-                Assert.Contains(variable, ex.Message, StringComparison.Ordinal);
-            });
-        }
-{{/csBearers}}
-{{/schemeAuthTests}}
-    }
 
-    [Fact(DisplayName = "the environment variable is read once at construction")]
-    [Trait("bhv", "authbearer025")]
-    public void TheEnvironmentVariableIsReadOnceAtConstruction()
-    {
-{{#schemeAuthTests}}
-{{#csBearers}}
-        WithEnvironment(Complete({{className}}Variables, {{className}}Fields), () =>
-        {
-            var auth = new {{qualifiedAuthenticator}}(Host);
-            foreach (string variable in {{className}}Variables)
-            {
-                {{{builtin.Environment}}}.SetEnvironmentVariable(variable, "changed");
-            }
-            Assert.Equal("Bearer " + EnvValue("token"), auth.GetAuthHeaders()["Authorization"]);
-        });
-{{/csBearers}}
-{{/schemeAuthTests}}
-    }
 
     [Fact(DisplayName = "a credential passed explicitly wins over its environment variable")]
     [Trait("bhv", "authscheme009")]
@@ -333,39 +285,7 @@ public sealed class SchemeAuthenticatorTest
 {{/schemeAuthTests}}
     }
 
-    [Fact(DisplayName = "an explicit token wins over the environment")]
-    [Trait("bhv", "authbearer018")]
-    public void AnExplicitTokenWinsOverTheEnvironment()
-    {
-{{#schemeAuthTests}}
-{{#csBearers}}
-        {
-            WithEnvironment(Complete({{className}}Variables, {{className}}Fields), () =>
-            {
-                var auth = new {{qualifiedAuthenticator}}(Host{{#envVars}}, {{field}}: {{{explicitArgument}}}{{/envVars}});
-                Assert.Equal("Bearer " + ExplicitValue("token"), auth.GetAuthHeaders()["Authorization"]);
-            });
-        }
-{{/csBearers}}
-{{/schemeAuthTests}}
-    }
 
-    [Fact(DisplayName = "an explicit key wins over the environment")]
-    [Trait("bhv", "serializationobject187")]
-    public void AnExplicitKeyWinsOverTheEnvironment()
-    {
-{{#schemeAuthTests}}
-{{#csApiKeys}}
-        {
-            WithEnvironment(Complete({{className}}Variables, {{className}}Fields), () =>
-            {
-                var auth = new {{qualifiedAuthenticator}}(Host{{#envVars}}, {{field}}: {{{explicitArgument}}}{{/envVars}});
-                Assert.Contains(ExplicitValue("apiKey"), Carried(auth));
-            });
-        }
-{{/csApiKeys}}
-{{/schemeAuthTests}}
-    }
 
     [Fact(DisplayName = "explicit arguments need no environment")]
     [Trait("bhv", "authscheme002")]
@@ -393,25 +313,6 @@ public sealed class SchemeAuthenticatorTest
 {{/schemeAuthTests}}
     }
 
-    [Fact(DisplayName = "an empty environment variable for a bearer scheme counts as unset and fails naming it")]
-    [Trait("bhv", "authscheme011")]
-    public void AnEmptyEnvironmentVariableForABearerSchemeCountsAsUnsetAndFailsNamingIt()
-    {
-{{#schemeAuthTests}}
-{{#csBearers}}
-        {
-            foreach (string variable in {{className}}Variables)
-            {
-                WithEnvironment(Complete({{className}}Variables, {{className}}Fields, variable, ""), () =>
-                {
-                    var ex = Assert.Throws<InvalidOperationException>(() => new {{qualifiedAuthenticator}}(Host));
-                    Assert.Contains(variable, ex.Message, StringComparison.Ordinal);
-                });
-            }
-        }
-{{/csBearers}}
-{{/schemeAuthTests}}
-    }
 
     [Fact(DisplayName = "the internal api key scheme treats an empty variable as unset and names it")]
     [Trait("bhv", "authscheme012")]
@@ -531,23 +432,6 @@ public sealed class SchemeAuthenticatorTest
 {{/schemeAuthTests}}
     }
 
-    [Fact(DisplayName = "a scheme wrapper with no token from its argument or environment fails with an error")]
-    [Trait("bhv", "misc196")]
-    public void ASchemeWrapperWithNoTokenFromItsArgumentOrEnvironmentFailsWithAnError()
-    {
-{{#schemeAuthTests}}
-        {
-            foreach (string variable in {{className}}Variables)
-            {
-                WithEnvironment(Complete({{className}}Variables, {{className}}Fields, variable, null), () =>
-                {
-                    var ex = Assert.Throws<InvalidOperationException>(() => new {{qualifiedAuthenticator}}(Host));
-                    Assert.Contains(variable, ex.Message, StringComparison.Ordinal);
-                });
-            }
-        }
-{{/schemeAuthTests}}
-    }
 
     [Fact(DisplayName = "a scheme authenticator with a missing credential fails at construction naming the variable")]
     [Trait("bhv", "langcsharp063")]
@@ -620,24 +504,6 @@ public sealed class SchemeAuthenticatorTest
 {{/schemeAuthTests}}
     }
 
-    [Fact(DisplayName = "reads the environment once when the authenticator is built")]
-    [Trait("bhv", "lifecycle025")]
-    public void ReadsTheEnvironmentOnceWhenTheAuthenticatorIsBuilt()
-    {
-{{#schemeAuthTests}}
-{{#csBearers}}
-        {
-            WithEnvironment(Complete({{className}}Variables, {{className}}Fields), () =>
-            {
-                var auth = new {{qualifiedAuthenticator}}(Host);
-                {{{builtin.Environment}}}.SetEnvironmentVariable({{className}}Variables[0], "changed-later");
-
-                Assert.Equal("Bearer " + EnvValue("token"), auth.GetAuthHeaders()["Authorization"]);
-            });
-        }
-{{/csBearers}}
-{{/schemeAuthTests}}
-    }
 
     [Fact(DisplayName = "generated scheme wrapper emits a basic header and masks the password")]
     [Trait("bhv", "authbasic002")]

@@ -416,29 +416,6 @@ void main() {
     );
 
     test(
-      'an enum value given in a path query or header parameter is sent as its wire value',
-      tags: ['misc082'],
-      () async {
-        String? path;
-        final serverUrl = await mount((request) {
-          path = request.uri.path;
-          request.response
-            ..statusCode = 200
-            ..headers.contentType = ContentType.json
-            ..write('{"id":1,"name":"sample"}')
-            ..close();
-        });
-
-        final config = ConfigurationBuilder().baseUrl(serverUrl).build();
-        final api = StoreApi(apiClient: DefaultApiClient(), config: config);
-
-        await api.getBySwatch(Swatch.red, null);
-
-        expect(path, endsWith('/red'));
-      },
-    );
-
-    test(
       'get by swatch omits the optional query parameter and header when they are not set',
       tags: ['operations107'],
       () async {

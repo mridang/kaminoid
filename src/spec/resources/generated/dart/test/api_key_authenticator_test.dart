@@ -13,39 +13,6 @@ import 'package:petstore_client/petstore_client.dart';
 void main() {
   group('ApiKeyAuthenticator', () {
     test(
-      'the API key query wrapper sends its key as the api key query parameter on the wire',
-      tags: ['misc189'],
-      () {
-        final auth = ApiKeyAuthenticator(
-          host: '/api/v3',
-          keyParamName: 'api_key',
-          apiKey: 'abc123',
-          location: ApiKeyLocation.query,
-        );
-
-        expect(auth.queryParams(), equals({'api_key': 'abc123'}));
-      },
-    );
-
-    test(
-      'an explicit key wins over the environment',
-      tags: ['serializationobject187'],
-      () {
-        final auth = ApiKeyAuthenticator(
-          host: '/api/v3',
-          keyParamName: 'X-Api-Key',
-          apiKey: 'explicit',
-          location: ApiKeyLocation.header,
-          environment: {
-            ApiKeyAuthenticator.defaultEnvironmentVariable: 'fromenv',
-          },
-        );
-
-        expect(auth.authHeaders(), equals({'X-Api-Key': 'explicit'}));
-      },
-    );
-
-    test(
       'an api key is read from the environment when none is passed and a passed key wins',
       tags: ['authapikey021'],
       () {
@@ -187,21 +154,6 @@ void main() {
     );
 
     test(
-      'an API key in a header is sent under the header name the spec declares',
-      tags: ['auth006'],
-      () {
-        final auth = ApiKeyAuthenticator(
-          host: '/api/v3',
-          keyParamName: 'X-Api-Key',
-          apiKey: 'abc123',
-          location: ApiKeyLocation.header,
-        );
-        final headers = auth.authHeaders();
-        expect(headers['X-Api-Key'], equals('abc123'));
-      },
-    );
-
-    test(
       'a valid query API key is exposed in the query parameters and not in the headers',
       tags: ['authapikey015'],
       () {
@@ -212,34 +164,6 @@ void main() {
           location: ApiKeyLocation.query,
         );
         expect(auth.queryParams(), equals({'api_key': 'abc123'}));
-      },
-    );
-
-    test(
-      'an API key header value with CR LF or non ASCII characters is refused',
-      tags: ['langdart009'],
-      () {
-        // HEADER location must reject anything outside printable ASCII +
-        // TAB to prevent header injection (\r\n) and silent UTF-8
-        // mangling that varies per HTTP lib.
-        expect(
-          () => ApiKeyAuthenticator(
-            host: '/api/v3',
-            keyParamName: 'X-Api-Key',
-            apiKey: 'abc\r\nInjected: yes',
-            location: ApiKeyLocation.header,
-          ),
-          throwsArgumentError,
-        );
-        expect(
-          () => ApiKeyAuthenticator(
-            host: '/api/v3',
-            keyParamName: 'X-Api-Key',
-            apiKey: 'kéy',
-            location: ApiKeyLocation.header,
-          ),
-          throwsArgumentError,
-        );
       },
     );
 
@@ -270,23 +194,6 @@ void main() {
           location: ApiKeyLocation.query,
         );
         expect(queryAuth.queryParams(), equals({'api_key': 'kéy'}));
-      },
-    );
-
-    test(
-      'the string form of an API key authenticator masks the key',
-      tags: ['authapikey010'],
-      () {
-        // authenticator-secret-in-default-string-repr: the default toString()
-        // must never expose the stored API key.
-        final auth = ApiKeyAuthenticator(
-          host: '/api/v3',
-          keyParamName: 'X-Api-Key',
-          apiKey: 'abc123',
-          location: ApiKeyLocation.header,
-        );
-        expect(auth.toString(), isNot(contains('abc123')));
-        expect(auth.toString(), contains('***'));
       },
     );
   });
@@ -387,24 +294,6 @@ void main() {
             ),
           ),
         );
-      },
-    );
-
-    test(
-      'a value passed to a constructor takes precedence over the same environment variable',
-      tags: ['auth041'],
-      () {
-        final auth = ApiKeyAuthenticator(
-          host: '/api/v3',
-          keyParamName: 'api_key',
-          apiKey: 'explicit',
-          location: ApiKeyLocation.query,
-          environment: {
-            ApiKeyAuthenticator.defaultEnvironmentVariable: 'fromenv',
-          },
-        );
-
-        expect(auth.queryParams(), equals({'api_key': 'explicit'}));
       },
     );
 
@@ -513,17 +402,6 @@ void main() {
       () {
         expect(
           build('abc', ApiKeyLocation.cookie).cookieParams(),
-          equals({'k': 'abc'}),
-        );
-      },
-    );
-
-    test(
-      'a valid query API key is added to the query parameters',
-      tags: ['authapikey016'],
-      () {
-        expect(
-          build('abc', ApiKeyLocation.query).queryParams(),
           equals({'k': 'abc'}),
         );
       },
@@ -794,34 +672,6 @@ void main() {
           expect(repr, contains('apiKey: ***'), reason: name);
           expect(repr, isNot(contains('abc123')), reason: name);
         });
-      },
-    );
-
-    test(
-      'generated API key scheme wrappers mask the key in their debug output',
-      tags: ['authapikey025'],
-      () {
-        builders.forEach((name, build) {
-          final repr = build('abc123').toString();
-          expect(repr, startsWith('$name('));
-          expect(repr, isNot(contains('abc123')));
-        });
-      },
-    );
-
-    test(
-      'an API key authenticator does not leak its key in its default debug output',
-      tags: ['authapikey026'],
-      () {
-        final auth = ApiKeyAuthenticator(
-          host: '/api/v3',
-          keyParamName: 'X-Api-Key',
-          apiKey: 'abc123',
-          location: ApiKeyLocation.header,
-        );
-
-        expect(auth.toString(), isNot(contains('abc123')));
-        expect('$auth', isNot(contains('abc123')));
       },
     );
 

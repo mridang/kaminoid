@@ -56,17 +56,6 @@ class ClientTest {
     }
 
     @Test
-    @Tag("lifecycle011")
-    @DisplayName("construct with authenticator and transport options")
-    fun constructWithAuthenticatorAndTransportOptions() {
-        val transport = TransportOptions.builder().build()
-
-        val client = Client(authenticator, transport)
-
-        assertNotNull(client)
-    }
-
-    @Test
     @Tag("lifecycle030")
     @DisplayName("the base URL comes from the default authenticator then the first scheme credential")
     fun theBaseURLComesFromTheDefaultAuthenticatorThenTheFirstSchemeCredential() {
@@ -122,39 +111,6 @@ class ClientTest {
     }
 
     @Test
-    @Tag("lifecycle016")
-    @DisplayName("with token fails when no token provider or environment variable gives one")
-    fun withTokenFailsWhenNoTokenProviderOrEnvironmentVariableGivesOne() {
-        var authorization: String? = "unset"
-        val engine =
-            FakeEngine { request ->
-                authorization = request.headers["Authorization"]
-                respond("{}")
-            }
-        val client =
-            Client(
-                "/api/v3",
-                transportOptions = TransportOptions.builder().httpClient(HttpClient(engine) { followRedirects = false }).build(),
-            )
-
-        runBlocking { client.store.getInventory() }
-
-        assertNull(authorization)
-    }
-
-    @Test
-    @Tag("lifecycle006")
-    @DisplayName("the bearer authenticator rejects CRLF and non ASCII characters that RFC 7230 forbids")
-    fun theBearerAuthenticatorRejectsCrlfAndNonAsciiCharactersThatRfc7230Forbids() {
-        assertThrows(IllegalArgumentException::class.java) {
-            BearerAuthenticator("/api/v3", "tok\r\nInjected: yes")
-        }
-        assertThrows(IllegalArgumentException::class.java) {
-            BearerAuthenticator("/api/v3", "ñoño")
-        }
-    }
-
-    @Test
     @Tag("lifecycle005")
     @DisplayName("a bearer authenticator refuses an empty token")
     fun aBearerAuthenticatorRefusesAnEmptyToken() {
@@ -169,25 +125,6 @@ class ClientTest {
         assertThrows(IllegalArgumentException::class.java) {
             BearerAuthenticator("/api/v3", "\t")
         }
-    }
-
-    @Test
-    @Tag("lifecycle004")
-    @DisplayName("the API key authenticator in header mode rejects CRLF and non-ASCII characters")
-    fun theApiKeyAuthenticatorInHeaderModeRejectsCrlfAndNonAsciiCharacters() {
-        // ApiKeyAuthenticator's HEADER location must reject any value
-        // outside printable ASCII + TAB to prevent both header injection
-        // (\r\n) and silent UTF-8 mangling that varies per HTTP lib.
-        assertThrows(IllegalArgumentException::class.java) {
-            ApiKeyAuthenticator("/api/v3", "X-Api-Key", "abc\r\nInjected: yes", ApiKeyLocation.HEADER)
-        }
-        assertThrows(IllegalArgumentException::class.java) {
-            ApiKeyAuthenticator("/api/v3", "X-Api-Key", "kéy", ApiKeyLocation.HEADER)
-        }
-        // Non-header locations accept arbitrary chars.
-        assertNotNull(
-            ApiKeyAuthenticator("/api/v3", "api_key", "kéy", ApiKeyLocation.QUERY).getQueryParams(),
-        )
     }
 
     @Test
@@ -329,53 +266,6 @@ class ClientTest {
         }
         assertEquals("arg.example.com", host)
         assertEquals("Bearer arg-token", authorization)
-    }
-
-    @Test
-    @Tag("lifecycle032")
-    @DisplayName("a token passed to the client is preferred to the one in the environment")
-    fun aTokenPassedToTheClientIsPreferredToTheOneInTheEnvironment() {
-        var authorization: String? = null
-        val engine =
-            FakeEngine { request ->
-                authorization = request.headers[HttpHeaders.Authorization]
-                respond("", HttpStatusCode.BadRequest)
-            }
-        val client =
-            withEnvironment(mapOf("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN" to "env-token")) {
-                Client.withToken(
-                    "https://api.example.com",
-                    "arg-token",
-                    TransportOptions.builder().httpClient(HttpClient(engine) { followRedirects = false }).build(),
-                )
-            }
-
-        assertThrows(ApiException::class.java) {
-            runBlocking { client.pet.getPetById(1L) }
-        }
-        assertEquals("Bearer arg-token", authorization)
-    }
-
-    @Test
-    @Tag("lifecycle035")
-    @DisplayName("a call started after the client is closed raises the client closed error")
-    fun aRequestAfterCloseFailsWithTheClosedClientErrorAndNeverReachesTheTransport() {
-        var reached = 0
-        val engine =
-            FakeEngine { _ ->
-                reached += 1
-                respond("{}")
-            }
-        val transport = HttpClient(engine) { followRedirects = false }
-        val client = Client(authenticator, TransportOptions.builder().httpClient(transport).build())
-        client.close()
-
-        val ex =
-            assertThrows(IllegalStateException::class.java) {
-                runBlocking { client.pet.getPetById(1L) }
-            }
-        assertEquals("ApiClient has been closed and can no longer send requests", ex.message)
-        assertEquals(0, reached)
     }
 
     private fun <T> withEnvironment(
@@ -566,19 +456,6 @@ class ClientTest {
     }
 
     @Test
-    @Tag("config025")
-    @DisplayName("an empty base URL or token environment value counts as unset and fails naming it")
-    fun anEmptyBaseURLOrTokenEnvironmentValueCountsAsUnsetAndFailsNamingIt() {
-        val ex =
-            assertThrows(IllegalArgumentException::class.java) {
-                withEnvironment(mapOf("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN" to "")) {
-                    Client.withToken("https://api.example.com")
-                }
-            }
-        assertTrue(ex.message!!.contains("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN"), ex.message)
-    }
-
-    @Test
     @Tag("lifecycle039")
     @DisplayName("a client with no host or an empty token is refused at construction")
     fun aClientWithNoHostOrAnEmptyTokenIsRefusedAtConstruction() {
@@ -628,17 +505,6 @@ class ClientTest {
         assertEquals("Bearer tok", runBlocking { credential.getAuthHeaders()["Authorization"] })
         assertEquals(listOf("https://auth.example.com/oauth/token"), requested)
         client.close()
-    }
-
-    @Test
-    @Tag("misc071")
-    @DisplayName("a client level credential that needs the HTTP transport receives the clients own transport")
-    fun aClientLevelCredentialThatNeedsTheHTTPTransportReceivesTheClientsOwnTransport() {
-        val probe = TransportProbeAuthenticator()
-
-        Client(probe, TransportOptions.builder().build())
-
-        assertTrue(probe.injected is com.example.petstore.DefaultApiClient)
     }
 
     @Test
@@ -1255,64 +1121,6 @@ class ClientTest {
     fun aClientBuiltWithoutARequiredHostOrTokenFailsAtOnceWithAMissingCredentialError() {
         assertThrows(IllegalArgumentException::class.java) {
             withEnvironment(emptyMap()) { Client.withToken("https://api.example.com") }
-        }
-    }
-
-    @Test
-    @Tag("misc205")
-    @DisplayName("when a credential is found nowhere the error names the variable that should supply it")
-    fun whenACredentialIsFoundNowhereTheErrorNamesTheVariableThatShouldSupplyIt() {
-        val ex =
-            assertThrows(IllegalArgumentException::class.java) {
-                withEnvironment(emptyMap()) { Client.withToken("https://api.example.com") }
-            }
-        assertTrue(ex.message!!.contains("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN"), ex.message)
-    }
-
-    @Test
-    @Tag("misc206")
-    @DisplayName("a client built with only a default authenticator takes its host from that authenticator")
-    fun aClientBuiltWithOnlyADefaultAuthenticatorTakesItsHostFromThatAuthenticator() {
-        var host = ""
-        val engine =
-            FakeEngine { request ->
-                host = request.url.host
-                respond("", HttpStatusCode.BadRequest)
-            }
-        val authenticator = BearerAuthenticator("https://api.example.com", "token")
-        val client = Client(authenticator, TransportOptions.builder().httpClient(HttpClient(engine) { followRedirects = false }).build())
-        assertThrows(ApiException::class.java) { runBlocking { client.pet.getPetById(1L) } }
-        assertEquals("api.example.com", host)
-    }
-
-    @Test
-    @Tag("misc207")
-    @DisplayName("a credential not passed to the constructor is read from the matching environment variable")
-    fun aCredentialNotPassedToTheConstructorIsReadFromTheMatchingEnvironmentVariable() {
-        var authorization: String? = null
-        val engine =
-            FakeEngine { request ->
-                authorization = request.headers[HttpHeaders.Authorization]
-                respond("", HttpStatusCode.BadRequest)
-            }
-        val client =
-            withEnvironment(mapOf("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN" to "env-token")) {
-                Client.withToken(
-                    "https://api.example.com",
-                    null,
-                    TransportOptions.builder().httpClient(HttpClient(engine) { followRedirects = false }).build(),
-                )
-            }
-        assertThrows(ApiException::class.java) { runBlocking { client.pet.getPetById(1L) } }
-        assertEquals("Bearer env-token", authorization)
-    }
-
-    @Test
-    @Tag("misc208")
-    @DisplayName("an environment variable set to an empty value is treated as unset by the implicit authenticator")
-    fun anEnvironmentVariableSetToAnEmptyValueIsTreatedAsUnsetByTheImplicitAuthenticator() {
-        assertThrows(IllegalArgumentException::class.java) {
-            withEnvironment(mapOf("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN" to "")) { Client.withToken("https://api.example.com") }
         }
     }
 

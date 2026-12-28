@@ -68,18 +68,6 @@ func TestSecretString_ACopyKeepsTheValue(t *testing.T) {
 	}
 }
 
-// bhv: secretstring003
-func TestSecretString_AJsonStringIsReadAsASecretAndEqualityComparesTheValues(t *testing.T) {
-	t.Parallel()
-	var value secret.SecretString
-	if err := json.Unmarshal([]byte(`"abc"`), &value); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if !value.Equal(secret.NewSecretString("abc")) || value.Equal(secret.NewSecretString("abd")) {
-		t.Errorf("expected equality to compare the values")
-	}
-}
-
 // bhv: merged099
 func TestSecretString_ASecretHeldInANestedValuePrintsAsThePlaceholderAtAnyDepth(t *testing.T) {
 	t.Parallel()

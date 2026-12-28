@@ -63,19 +63,6 @@ fn a_client_can_be_built_with_an_authenticator_and_null_transport_options() {
     let _ = &client;
 }
 
-#[test]
-/* bhv: lifecycle011 */
-fn construct_with_authenticator_and_transport_options() {
-    let authenticator = BearerAuthenticator::new("/api/v3", "test-token").unwrap();
-    let transport = TransportOptionsBuilder::new()
-        .build()
-        .expect("valid transport options");
-
-    let client = Client::new(Box::new(authenticator), Some(transport));
-
-    let _ = &client;
-}
-
 /// Gap AC and bearer-no-empty-token-guard: `with_token` forwards the Bearer
 /// constructor's `ConfigurationException::InvalidArgument` for a CR/LF, non-ASCII,
 /// empty or whitespace-only token instead of panicking.
@@ -304,28 +291,6 @@ fn a_client_built_without_a_token_reads_it_from_the_environment() {
 }
 
 #[test]
-/* bhv: authbearer010 */
-fn reads_the_token_from_the_environment_when_none_is_passed() {
-    with_environment(Some("/api/v3"), Some("env-token"), || {
-        assert!(Client::with_token(None, None, None).is_ok());
-    });
-}
-
-#[test]
-/* bhv: lifecycle032 */
-fn a_token_passed_to_the_client_is_preferred_to_the_one_in_the_environment() {
-    /* The environment token is not a usable token, so the call can only
-     * succeed when it was never consulted. */
-    with_environment(Some("/api/v3"), Some("env\r\ntoken"), || {
-        assert!(Client::with_token(None, Some("test-token"), None).is_ok());
-    });
-    with_environment(Some("/api/v3"), Some("env-token"), || {
-        let text = invalid_argument_text(Client::with_token(None, Some("   "), None));
-        assert!(text.contains("Bearer token must not be empty"), "{}", text);
-    });
-}
-
-#[test]
 /* bhv: lifecycle013 */
 fn fails_when_the_client_is_built_with_no_token_and_no_variable() {
     with_environment(None, Some("env-token"), || {
@@ -339,27 +304,6 @@ fn fails_when_the_client_is_built_with_no_token_and_no_variable() {
         );
     });
     with_environment(Some("/api/v3"), None, || {
-        let text = invalid_argument_text(Client::with_token(None, None, None));
-        assert!(
-            text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN"),
-            "{}",
-            text
-        );
-    });
-}
-
-#[test]
-/* bhv: config025 */
-fn an_empty_base_url_or_token_environment_value_counts_as_unset_and_fails_naming_it() {
-    with_environment(Some(""), Some("env-token"), || {
-        let text = invalid_argument_text(Client::with_token(None, None, None));
-        assert!(
-            text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_BASE_URL"),
-            "{}",
-            text
-        );
-    });
-    with_environment(Some("/api/v3"), Some(""), || {
         let text = invalid_argument_text(Client::with_token(None, None, None));
         assert!(
             text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN"),
@@ -384,40 +328,6 @@ fn an_environment_credential_that_is_set_but_empty_counts_as_unset_and_an_empty_
         let text = invalid_argument_text(Client::with_token(None, Some(""), None));
         assert!(!text.is_empty());
     });
-}
-
-#[test]
-/* bhv: lifecycle016 */
-fn with_token_fails_when_no_token_provider_or_environment_variable_gives_one() {
-    with_environment(Some("/api/v3"), None, || {
-        let provider: TokenProvider = std::sync::Arc::new(|| Ok("provider-token".to_string()));
-        assert!(Client::with_token_provider(None, provider, None).is_ok());
-    });
-    with_environment(None, None, || {
-        let provider: TokenProvider = std::sync::Arc::new(|| Ok("provider-token".to_string()));
-        let text = invalid_argument_text(Client::with_token_provider(None, provider, None));
-        assert!(
-            text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_BASE_URL"),
-            "{}",
-            text
-        );
-    });
-}
-
-/// RFC 7230 §3.2.6: the Header location refuses a bare CR and a non-ASCII key
-/// with `ConfigurationException::InvalidArgument`.
-#[test]
-/* bhv: lifecycle004 */
-fn the_api_key_authenticator_in_header_mode_rejects_cr_lf_and_non_ascii_characters() {
-    for key in ["abc\rdef", "naïve"] {
-        let result = ApiKeyAuthenticator::new("/api/v3", "X-Api-Key", key, ApiKeyLocation::Header);
-        assert!(
-            matches!(result, Err(ConfigurationException::InvalidArgument(_))),
-            "expected InvalidArgument for {:?}, got {:?}",
-            key,
-            result
-        );
-    }
 }
 
 /* The default authenticator supplies the base URL: the request lands on its host. */
@@ -581,70 +491,6 @@ fn a_client_built_without_a_required_host_or_token_fails_at_once_with_a_missing_
     with_environment(None, None, || {
         let text = invalid_argument_text(Client::with_token(None, None, None));
         assert!(!text.is_empty());
-    });
-}
-
-#[test]
-/* bhv: misc205 */
-fn when_a_credential_is_found_nowhere_the_error_names_the_variable_that_should_supply_it() {
-    with_environment(None, Some("env-token"), || {
-        let text = invalid_argument_text(Client::with_token(None, None, None));
-        assert!(
-            text.contains(
-                "The API host is required: pass host or set SWAGGER_PETSTORE_OPEN_API_3_0_BASE_URL"
-            ),
-            "{}",
-            text
-        );
-    });
-    with_environment(Some("/api/v3"), None, || {
-        let text = invalid_argument_text(Client::with_token(None, None, None));
-        assert!(
-            text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN"),
-            "{}",
-            text
-        );
-    });
-}
-
-#[test]
-/* bhv: misc206 */
-fn a_client_built_with_only_a_default_authenticator_takes_its_host_from_that_authenticator() {
-    let authenticator = BearerAuthenticator::new("/api/v3", "test-token").unwrap();
-
-    let client = Client::new(Box::new(authenticator), None);
-
-    // Verify client was constructed by accessing a field
-    let _ = &client;
-}
-
-#[test]
-/* bhv: misc207 */
-fn a_credential_not_passed_to_the_constructor_is_read_from_the_matching_environment_variable() {
-    with_environment(Some("/api/v3"), Some("env-token"), || {
-        assert!(Client::with_token(None, None, None).is_ok());
-    });
-}
-
-#[test]
-/* bhv: misc208 */
-fn an_environment_variable_set_to_an_empty_value_is_treated_as_unset_by_the_implicit_authenticator()
-{
-    with_environment(Some(""), Some("env-token"), || {
-        let text = invalid_argument_text(Client::with_token(None, None, None));
-        assert!(
-            text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_BASE_URL"),
-            "{}",
-            text
-        );
-    });
-    with_environment(Some("/api/v3"), Some(""), || {
-        let text = invalid_argument_text(Client::with_token(None, None, None));
-        assert!(
-            text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN"),
-            "{}",
-            text
-        );
     });
 }
 

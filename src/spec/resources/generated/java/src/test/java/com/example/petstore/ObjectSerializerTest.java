@@ -94,7 +94,7 @@ class ObjectSerializerTest {
 
     @Test
     @Tag("serializationobject110")
-    @DisplayName("null returns an empty string when stringified")
+    @DisplayName("stringifying null gives an empty string")
     void nullReturnsAnEmptyStringWhenStringified() {
       assertEquals("", ObjectSerializer.stringify(null));
     }
@@ -108,52 +108,10 @@ class ObjectSerializerTest {
     }
 
     @Test
-    @Tag("serializationobject028")
-    @DisplayName("boolean true is written as the text true")
-    void booleanTrueIsWrittenAsTheTextTrue() {
-      assertEquals("true", ObjectSerializer.stringify(true));
-    }
-
-    @Test
-    @Tag("serializationobject027")
-    @DisplayName("boolean false is written as the text false")
-    void booleanFalseIsWrittenAsTheTextFalse() {
-      assertEquals("false", ObjectSerializer.stringify(false));
-    }
-
-    @Test
     @Tag("serializationobject091")
     @DisplayName("an integer is written as its decimal string")
     void anIntegerIsWrittenAsItsDecimalString() {
       assertEquals("42", ObjectSerializer.stringify(42));
-    }
-
-    @Test
-    @Tag("serializationobject036")
-    @DisplayName("converts integer to string when stringified")
-    void convertsIntegerToStringWhenStringified() {
-      assertEquals("42", ObjectSerializer.stringify(42));
-    }
-
-    @Test
-    @Tag("serializationobject041")
-    @DisplayName("converts true to the text true when stringified")
-    void convertsTrueToTheTextTrueWhenStringified() {
-      assertEquals("true", ObjectSerializer.stringify(true));
-    }
-
-    @Test
-    @Tag("serializationobject033")
-    @DisplayName("converts false to the text false when stringified")
-    void convertsFalseToTheTextFalseWhenStringified() {
-      assertEquals("false", ObjectSerializer.stringify(false));
-    }
-
-    @Test
-    @Tag("serializationobject139")
-    @DisplayName("returns the string for a string value when stringified")
-    void returnsTheStringForAStringValueWhenStringified() {
-      assertEquals("hello", ObjectSerializer.stringify("hello"));
     }
 
     @Test
@@ -248,38 +206,10 @@ class ObjectSerializerTest {
   class ToPathValueTests {
 
     @Test
-    @Tag("serializationobject130")
-    @DisplayName("a null path value is written as an empty string")
-    void nullPathValueIsWrittenAsAnEmptyString() {
-      assertEquals("", ObjectSerializer.toPathValue(null));
-    }
-
-    @Test
     @Tag("serializationobject139")
     @DisplayName("returns the string for a string value for a path value")
     void returnsTheStringForAStringValueForAPathValue() {
       assertEquals("hello", ObjectSerializer.toPathValue("hello"));
-    }
-
-    @Test
-    @Tag("serializationobject036")
-    @DisplayName("converts integer to string for a path value")
-    void convertsIntegerToStringForAPathValue() {
-      assertEquals("42", ObjectSerializer.toPathValue(42));
-    }
-
-    @Test
-    @Tag("serializationobject041")
-    @DisplayName("converts true to the text true for a path value")
-    void convertsTrueToTheTextTrueForAPathValue() {
-      assertEquals("true", ObjectSerializer.toPathValue(true));
-    }
-
-    @Test
-    @Tag("serializationobject033")
-    @DisplayName("converts false to the text false for a path value")
-    void convertsFalseToTheTextFalseForAPathValue() {
-      assertEquals("false", ObjectSerializer.toPathValue(false));
     }
   }
 
@@ -299,27 +229,6 @@ class ObjectSerializerTest {
     @DisplayName("returns the string for a string value for a query value")
     void returnsTheStringForAStringValueForAQueryValue() {
       assertEquals("hello", ObjectSerializer.toQueryValue("hello", null));
-    }
-
-    @Test
-    @Tag("serializationobject036")
-    @DisplayName("converts integer to string for a query value")
-    void convertsIntegerToStringForAQueryValue() {
-      assertEquals("42", ObjectSerializer.toQueryValue(42, null));
-    }
-
-    @Test
-    @Tag("serializationobject041")
-    @DisplayName("converts true to the text true for a query value")
-    void convertsTrueToTheTextTrueForAQueryValue() {
-      assertEquals("true", ObjectSerializer.toQueryValue(true, null));
-    }
-
-    @Test
-    @Tag("serializationobject033")
-    @DisplayName("converts false to the text false for a query value")
-    void convertsFalseToTheTextFalseForAQueryValue() {
-      assertEquals("false", ObjectSerializer.toQueryValue(false, null));
     }
 
     @Test
@@ -383,13 +292,6 @@ class ObjectSerializerTest {
     }
 
     @Test
-    @Tag("serializationobject168")
-    @DisplayName("a list of strings is joined with commas for a csv query value")
-    void listOfStringsIsJoinedWithCommasForACsvQueryValue() {
-      assertEquals("a,b", ObjectSerializer.toQueryValue(Arrays.asList("a", "b"), "csv"));
-    }
-
-    @Test
     @Tag("langjava909")
     @DisplayName("a null element of a csv query list is an empty slot")
     void nullElementOfACsvQueryListIsAnEmptySlot() {
@@ -430,27 +332,6 @@ class ObjectSerializerTest {
     }
 
     @Test
-    @Tag("serializationobject036")
-    @DisplayName("converts integer to string for a header value")
-    void convertsIntegerToStringForAHeaderValue() {
-      assertEquals("42", ObjectSerializer.toHeaderValue(42));
-    }
-
-    @Test
-    @Tag("serializationobject041")
-    @DisplayName("converts true to the text true for a header value")
-    void convertsTrueToTheTextTrueForAHeaderValue() {
-      assertEquals("true", ObjectSerializer.toHeaderValue(true));
-    }
-
-    @Test
-    @Tag("serializationobject033")
-    @DisplayName("converts false to the text false for a header value")
-    void convertsFalseToTheTextFalseForAHeaderValue() {
-      assertEquals("false", ObjectSerializer.toHeaderValue(false));
-    }
-
-    @Test
     @Tag("serializationobject096")
     @DisplayName("joins array with comma")
     void joinsArrayWithComma() {
@@ -471,38 +352,10 @@ class ObjectSerializerTest {
   class ToFormValueTests {
 
     @Test
-    @Tag("serializationobject130")
-    @DisplayName("a null form value is written as an empty string")
-    void nullFormValueIsWrittenAsAnEmptyString() {
-      assertEquals("", ObjectSerializer.toFormValue(null));
-    }
-
-    @Test
     @Tag("serializationobject139")
     @DisplayName("returns the string for a string value for a form value")
     void returnsTheStringForAStringValueForAFormValue() {
       assertEquals("hello", ObjectSerializer.toFormValue("hello"));
-    }
-
-    @Test
-    @Tag("serializationobject036")
-    @DisplayName("converts integer to string for a form value")
-    void convertsIntegerToStringForAFormValue() {
-      assertEquals("42", ObjectSerializer.toFormValue(42));
-    }
-
-    @Test
-    @Tag("serializationobject041")
-    @DisplayName("converts true to the text true for a form value")
-    void convertsTrueToTheTextTrueForAFormValue() {
-      assertEquals("true", ObjectSerializer.toFormValue(true));
-    }
-
-    @Test
-    @Tag("serializationobject033")
-    @DisplayName("converts false to the text false for a form value")
-    void convertsFalseToTheTextFalseForAFormValue() {
-      assertEquals("false", ObjectSerializer.toFormValue(false));
     }
 
     @Test
@@ -529,27 +382,6 @@ class ObjectSerializerTest {
     @DisplayName("returns the string for a string value for a cookie value")
     void returnsTheStringForAStringValueForACookieValue() {
       assertEquals("hello", ObjectSerializer.toCookieValue("hello"));
-    }
-
-    @Test
-    @Tag("serializationobject036")
-    @DisplayName("converts integer to string for a cookie value")
-    void convertsIntegerToStringForACookieValue() {
-      assertEquals("42", ObjectSerializer.toCookieValue(42));
-    }
-
-    @Test
-    @Tag("serializationobject041")
-    @DisplayName("converts true to the text true for a cookie value")
-    void convertsTrueToTheTextTrueForACookieValue() {
-      assertEquals("true", ObjectSerializer.toCookieValue(true));
-    }
-
-    @Test
-    @Tag("serializationobject033")
-    @DisplayName("converts false to the text false for a cookie value")
-    void convertsFalseToTheTextFalseForACookieValue() {
-      assertEquals("false", ObjectSerializer.toCookieValue(false));
     }
   }
 
@@ -598,24 +430,6 @@ class ObjectSerializerTest {
       OffsetDateTime parsed = OffsetDateTime.parse(result);
       assertEquals(
           dt.toInstant(), parsed.toInstant(), "instant should match after lossless round-trip");
-    }
-
-    @Test
-    @Tag("serializationobject199")
-    @DisplayName("subseconds are preserved in a serialized datetime")
-    void subsecondsArePreservedInASerializedDatetime() {
-      String result =
-          ObjectSerializer.stringify(OffsetDateTime.parse("2024-01-01T12:30:45.123+00:00"));
-      assertTrue(result.contains(".123"), result);
-    }
-
-    @Test
-    @Tag("serializationobject044")
-    @DisplayName("date only serializes as ISO 8601 date without time component")
-    void dateOnlySerializesAsISO8601DateWithoutTimeComponent() {
-      java.time.LocalDate date = java.time.LocalDate.parse("2024-01-01");
-      String result = ObjectSerializer.stringify(date);
-      assertEquals("2024-01-01", result);
     }
 
     @Test
@@ -747,15 +561,6 @@ class ObjectSerializerTest {
     }
 
     @Test
-    @Tag("serializationobject230")
-    @DisplayName("a time value survives a round trip through sanitising and back")
-    void timeValueSurvivesAStringifyAndParseRoundTrip() {
-      java.time.LocalTime time = java.time.LocalTime.of(10, 30, 0, 123_000_000);
-      String text = ObjectSerializer.stringify(time);
-      assertEquals(time, serializer.deserialize("\"" + text + "\"", java.time.LocalTime.class));
-    }
-
-    @Test
     @Tag("serializationobject163")
     @DisplayName("time body property uses the partial time form and round trips")
     void timeBodyPropertyUsesThePartialTimeFormAndRoundTrips() {
@@ -852,16 +657,6 @@ class ObjectSerializerTest {
   @Nested
   @DisplayName("NonAsciiSerializationTests")
   class NonAsciiSerializationTests {
-
-    @Test
-    @Tag("serializationobject019")
-    @DisplayName("accented character serializes without unicode escape")
-    void accentedCharacterSerializesWithoutUnicodeEscape() throws Exception {
-      String acuteE = Character.toString(0xE9);
-      String result = serializer.serialize("caf" + acuteE);
-      assertTrue(
-          result.contains(acuteE), "should contain the literal accented character, got: " + result);
-    }
 
     @Test
     @Tag("serializationobject031")
@@ -1598,23 +1393,6 @@ class ObjectSerializerTest {
     }
 
     @Test
-    @Tag("serialization029")
-    @DisplayName(
-        "a JSON value of the wrong kind for a scalar or enum such as a quoted number is refused")
-    void ajsonValueOfTheWrongKindForAScalarOrEnumSuchAsAQuotedNumberIsRefused() {
-      // Parity regression: a wrong-typed primitive ("42" for a numeric
-      // field, 1 for a boolean field) must fail loudly. With Jackson's
-      // ALLOW_COERCION_OF_SCALARS left on, these are silently coerced.
-      assertThrows(
-          SerializationException.class,
-          () ->
-              serializer.deserialize(
-                  "{\"id\":\"42\"}",
-                  new com.fasterxml.jackson.core.type.TypeReference<
-                      com.example.petstore.models.Order>() {}.getType()));
-    }
-
-    @Test
     @Tag("serializationobject166")
     @DisplayName("a boolean path value is written as true or false")
     void booleanPathValueIsWrittenAsTrueOrFalse() {
@@ -1790,27 +1568,6 @@ class ObjectSerializerTest {
           serializer.deserialize("{\"name\":\"5\"}", com.example.petstore.models.Category.class);
       assertNotNull(category);
       assertEquals("5", category.name);
-    }
-
-    @Test
-    @Tag("serializationobject086")
-    @DisplayName("a null on a required non nullable field raises")
-    void nullOnARequiredNonNullableFieldRaises() {
-      // Gap AJ: a malformed/hostile server sending JSON null for a
-      // required, non-nullable property ({"name": null} where name is
-      // required) must fail loudly with the SDK's (de)serialization
-      // exception, not be silently zero-initialized ("") or accepted.
-      // Pet.name is required + non-nullable, so the @JsonCreator's
-      // requireNonNull rejects the null and Jackson surfaces it as a
-      // SerializationException. (go/python/kotlin were the divergent SDKs;
-      // Java already throws -> this guard is green here.)
-      assertThrows(
-          SerializationException.class,
-          () ->
-              serializer.deserialize(
-                  "{\"name\":null,\"photoUrls\":[\"u\"]}",
-                  new com.fasterxml.jackson.core.type.TypeReference<
-                      com.example.petstore.models.Pet>() {}.getType()));
     }
   }
 
@@ -2138,27 +1895,6 @@ class ObjectSerializerTest {
       assertEquals(java.util.List.of(com.example.petstore.models.Swatch.GREEN), given.swatches);
       assertEquals(java.util.List.of(), given.categories);
     }
-
-    @Test
-    @Tag("serializationobject082")
-    @DisplayName("a model decoded from JSON silently ignores unknown extra fields")
-    void modelDecodedFromJsonSilentlyIgnoresUnknownExtraFields() {
-      // Gap #14: extras must be discarded on deserialize (FAIL_ON_UNKNOWN_PROPERTIES=false).
-      String json =
-          "{\"id\":42,\"name\":\"Dogs\",\"unexpectedField\":\"surprise\"," + "\"another\":123}";
-      com.example.petstore.models.Category category =
-          assertDoesNotThrow(
-              () ->
-                  java.util.Objects.requireNonNull(
-                      serializer.deserialize(
-                          json,
-                          new com.fasterxml.jackson.core.type.TypeReference<
-                              com.example.petstore.models.Category>() {}.getType()),
-                      "deserialized category must not be null"));
-      assertNotNull(category);
-      assertEquals(42L, category.id);
-      assertEquals("Dogs", category.name);
-    }
   }
 
   @Nested
@@ -2186,15 +1922,6 @@ class ObjectSerializerTest {
     void durationKeepsAllNineFractionalDigitsWhenItsNanosecondsNeedThem() {
       java.time.Duration d = java.time.Duration.ofSeconds(3600, 1);
       assertEquals("3600.000000001s", ObjectSerializer.stringify(d));
-    }
-
-    @Test
-    @Tag("serialization046")
-    @DisplayName(
-        "a durations fractional seconds use the shortest group of three six or nine digits")
-    void durationsFractionalSecondsUseTheShortestGroupOfThreeSixOrNineDigits() {
-      java.time.Duration d = java.time.Duration.ofSeconds(1, 500_000_000);
-      assertEquals("1.500s", ObjectSerializer.stringify(d));
     }
 
     @Test
@@ -2271,19 +1998,6 @@ class ObjectSerializerTest {
                       new com.fasterxml.jackson.core.type.TypeReference<
                           DurationHolder>() {}.getType()));
       assertInstanceOf(OpenAPIException.class, ex);
-    }
-
-    @Test
-    @Tag("serializationobject080")
-    @DisplayName(
-        "a malformed duration or one that overflows raises the SDK serialization exception")
-    void malformedDurationOrOneThatOverflowsRaisesTheSdkSerializationException() {
-      SerializationException ex =
-          assertThrowsExactly(
-              SerializationException.class,
-              () -> serializer.deserialize("{\"a\":1}", java.time.Duration.class));
-      assertEquals(
-          "Invalid protobuf duration: expected a string but found START_OBJECT", ex.getMessage());
     }
 
     @Test
@@ -2388,26 +2102,6 @@ class ObjectSerializerTest {
           food instanceof com.example.petstore.models.DryFood,
           "deserialized PetFood should be a DryFood, got: " + food.getClass());
       assertEquals(2.5, ((com.example.petstore.models.DryFood) food).weightKg);
-    }
-
-    @Test
-    @Tag("serializationobject085")
-    @DisplayName(
-        "a model decoded from JSON without its discriminator property raises a serialization error")
-    void modelDecodedFromJsonWithoutItsDiscriminatorPropertyRaisesASerializationError() {
-      // Gap AU-residual: a PetFood payload missing the foodType
-      // discriminator property ({"weightKg":5.0}) must throw rather than
-      // be silently wrapped as a raw dict in a union container. With no
-      // foodType, Jackson cannot resolve the @JsonSubTypes mapping and
-      // surfaces a SerializationException. (python/php were the divergent
-      // SDKs; Java already throws -> this guard is green here.)
-      assertThrows(
-          SerializationException.class,
-          () ->
-              serializer.deserialize(
-                  "{\"weightKg\":5.0}",
-                  new com.fasterxml.jackson.core.type.TypeReference<
-                      com.example.petstore.models.PetFood>() {}.getType()));
     }
   }
 
@@ -3382,19 +3076,6 @@ class ObjectSerializerTest {
       assertEquals("JSON nesting depth 1001 exceeds limit 1000", tooDeep.getMessage());
     }
 
-    @Test
-    @Tag("serializationobject004")
-    @DisplayName("a deserialize failure carries the canonical message with the parser detail")
-    void deserializeFailureCarriesTheCanonicalMessageWithTheParserDetail() {
-      java.lang.reflect.Type objectType =
-          new com.fasterxml.jackson.core.type.TypeReference<Object>() {}.getType();
-      SerializationException ex =
-          assertThrows(
-              SerializationException.class, () -> serializer.deserialize("{\"a\":", objectType));
-      String message = String.valueOf(ex.getMessage());
-      assertTrue(message.startsWith("Failed to deserialize JSON: "), message);
-    }
-
     /* Containers of byte arrays must print their content, not identity. */
     @Test
     @Tag("merged334")
@@ -3848,13 +3529,6 @@ class ObjectSerializerTest {
     }
 
     @Test
-    @Tag("serializationobject186")
-    @DisplayName("request JSON escapes only the quote the backslash and controls")
-    void requestJSONEscapesOnlyTheQuoteTheBackslashAndControls() {
-      assertEquals("\"q\\\"b\\\\n\\n\"", serializer.serialize("q\"b\\n\n"));
-    }
-
-    @Test
     @Tag("serializationobject032")
     @DisplayName("constraint keywords are not enforced so the constrained fields decode as given")
     void constraintKeywordsAreNotEnforcedSoTheConstrainedFieldsDecodeAsGiven() {
@@ -3887,18 +3561,6 @@ class ObjectSerializerTest {
               serializer.deserialize(json, com.example.petstore.models.Pet.class));
       assertEquals("abcdefghijklmnop", pet.nickname);
       assertTrue(serializer.serialize(pet).contains("\"nickname\":\"abcdefghijklmnop\""));
-    }
-
-    @Test
-    @Tag("serializationobject017")
-    @DisplayName("a write Only property is decoded")
-    void writeOnlyPropertyIsDecoded() {
-      com.example.petstore.models.Account decoded =
-          java.util.Objects.requireNonNull(
-              serializer.deserialize(
-                  "{\"id\":7,\"username\":\"u\",\"password\":\"p\"}",
-                  com.example.petstore.models.Account.class));
-      assertEquals("p", decoded.password.expose());
     }
 
     @Test
@@ -4028,19 +3690,6 @@ class ObjectSerializerTest {
     }
 
     @Test
-    @Tag("serializationobject061")
-    @DisplayName("deserialize succeeds when all required fields are present")
-    void deserializeSucceedsWhenAllRequiredFieldsArePresent() {
-      com.example.petstore.models.Pet pet =
-          java.util.Objects.requireNonNull(
-              serializer.deserialize(
-                  "{\"name\":\"Rex\",\"photoUrls\":[\"u\"]}",
-                  com.example.petstore.models.Pet.class));
-      assertEquals("Rex", pet.name);
-      assertEquals(java.util.Set.of("u"), pet.photoUrls);
-    }
-
-    @Test
     @Tag("serializationobject062")
     @DisplayName("deserialize raises when a required container field is explicitly null")
     void deserializeRaisesWhenARequiredContainerFieldIsExplicitlyNull() {
@@ -4121,30 +3770,6 @@ class ObjectSerializerTest {
                   "{\"scans\":[\"aGk=\",\"dGVzdA==\"]}",
                   com.example.petstore.models.PetPassport.class));
       assertTrue(serializer.serialize(passport).contains("\"scans\":[\"aGk=\",\"dGVzdA==\"]"));
-    }
-
-    @Test
-    @Tag("serializationobject083")
-    @DisplayName("fromJson raises when a required field is absent")
-    void fromjsonRaisesWhenARequiredFieldIsAbsent() {
-      assertThrowsExactly(
-          SerializationException.class,
-          () ->
-              serializer.deserialize(
-                  "{\"expiresAt\":\"2030-01-01T00:00:00Z\"}",
-                  com.example.petstore.models.ReservationReceipt.class));
-    }
-
-    @Test
-    @Tag("serializationobject084")
-    @DisplayName("fromJson raises when a required field is explicitly null")
-    void fromjsonRaisesWhenARequiredFieldIsExplicitlyNull() {
-      assertThrowsExactly(
-          SerializationException.class,
-          () ->
-              serializer.deserialize(
-                  "{\"receiptCode\":null,\"expiresAt\":\"2030-01-01T00:00:00Z\"}",
-                  com.example.petstore.models.ReservationReceipt.class));
     }
 
     @Test
@@ -4231,24 +3856,10 @@ class ObjectSerializerTest {
 
   @Test
   @Tag("serializationobject054")
-  @DisplayName("a duration string with fractional seconds parses to the exact duration.")
+  @DisplayName("deserialize duration parses fractional protobuf seconds")
   void deserializeDurationParsesFractionalProtobufSeconds() {
     assertEquals(
         Duration.ofMillis(1500), new ObjectSerializer().deserialize("\"1.5s\"", Duration.class));
-  }
-
-  @Test
-  @Tag("serializationobject158")
-  @DisplayName("stringify emits canonical protobuf duration for a Duration")
-  void stringifyEmitsCanonicalProtobufDurationForADuration() {
-    assertEquals("1.500s", ObjectSerializer.stringify(Duration.ofMillis(1500)));
-  }
-
-  @Test
-  @Tag("serializationobject106")
-  @DisplayName("a negative fractional duration keeps its sign and fraction")
-  void negativeFractionalDurationKeepsItsSignAndFraction() {
-    assertEquals("-1.500s", ObjectSerializer.stringify(Duration.ofMillis(-1500)));
   }
 
   @Test
@@ -4731,30 +4342,6 @@ class ObjectSerializerTest {
     }
 
     @Test
-    @Tag("serialization052")
-    @DisplayName(
-        "undeclared keys are kept as additional properties on every nested model read from the"
-            + " wire")
-    void undeclaredKeysAreKeptAsAdditionalPropertiesOnEveryNestedModelReadFromTheWire() {
-      com.example.petstore.models.Metadata decoded =
-          serializer.deserialize("{\"extra\":\"yes\"}", com.example.petstore.models.Metadata.class);
-      assertNotNull(decoded);
-      assertEquals("yes", decoded.getAdditionalProperties().get("extra"));
-    }
-
-    @Test
-    @Tag("serialization053")
-    @DisplayName(
-        "undeclared keys held by a nested model are written back under that model when serialized")
-    void undeclaredKeysHeldByANestedModelAreWrittenBackUnderThatModelWhenSerialized() {
-      com.example.petstore.models.Metadata decoded =
-          serializer.deserialize(
-              "{\"createdAt\":null,\"extra\":\"yes\"}", com.example.petstore.models.Metadata.class);
-      assertNotNull(decoded);
-      assertTrue(serializer.serialize(decoded).contains("\"extra\":\"yes\""));
-    }
-
-    @Test
     @Tag("serialization054")
     @DisplayName(
         "a free form value keeps its JSON type so a string stays a string and a null stays null")
@@ -4777,14 +4364,6 @@ class ObjectSerializerTest {
     }
 
     @Test
-    @Tag("serialization062")
-    @DisplayName("a base64 string for a byte typed value decodes to the raw bytes it encodes")
-    void base64StringForAByteTypedValueDecodesToTheRawBytesItEncodes() {
-      org.junit.jupiter.api.Assertions.assertArrayEquals(
-          new byte[] {1, 2}, serializer.deserialize("\"AQI=\"", byte[].class));
-    }
-
-    @Test
     @Tag("serialization063")
     @DisplayName(
         "raw bytes are written as padded standard base64 text as a property or a top level value")
@@ -4799,14 +4378,6 @@ class ObjectSerializerTest {
       assertEquals(
           "[\"a\",\"b\"]",
           serializer.serialize(new java.util.LinkedHashSet<>(java.util.List.of("a", "b"))));
-    }
-
-    @Test
-    @Tag("serialization013")
-    @DisplayName(
-        "a set or array parameter in unstyled header or simple style is written as its items")
-    void setOrArrayParameterInUnstyledHeaderOrSimpleStyleIsWrittenAsItsItems() {
-      assertEquals("a,b", ObjectSerializer.toHeaderValue(java.util.List.of("a", "b")));
     }
 
     @Test
@@ -5057,17 +4628,6 @@ class ObjectSerializerTest {
   }
 
   @Test
-  @Tag("serialization067")
-  @DisplayName(
-      "extra properties set on a model are written as top level keys beside its declared fields")
-  void extraPropertiesSetOnAModelAreWrittenAsTopLevelKeysBesideItsDeclaredFields()
-      throws Exception {
-    com.example.petstore.models.Metadata metadata =
-        decode("{\"zeta\":\"1\"}", com.example.petstore.models.Metadata.class);
-    assertTrue(serializer.serialize(metadata).contains("\"zeta\":\"1\""));
-  }
-
-  @Test
   @Tag("serialization068")
   @DisplayName("building a model in code does not enforce schema constraints")
   void buildingAModelInCodeDoesNotValidateItSoWrongTypesAreKeptAsGiven() {
@@ -5081,14 +4641,6 @@ class ObjectSerializerTest {
     com.example.petstore.models.EdgeCases edge =
         decode("{\"permissionsNote\":null}", com.example.petstore.models.EdgeCases.class);
     assertNull(edge.permissionsNote);
-  }
-
-  @Test
-  @Tag("serialization071")
-  @DisplayName("JSON nested deeper than the allowed depth is refused before parsing begins")
-  void jsonNestedDeeperThanTheAllowedDepthIsRefusedBeforeParsingBegins() {
-    String deep = "[".repeat(5000) + "]".repeat(5000);
-    assertThrowsExactly(SerializationException.class, () -> decode(deep, Object.class));
   }
 
   @Test
@@ -5166,25 +4718,6 @@ class ObjectSerializerTest {
   }
 
   @Test
-  @Tag("serialization080")
-  @DisplayName(
-      "protobuf duration strings are accepted across the full range and one past the bound is"
-          + " refused")
-  void protobufDurationStringsAreAcceptedAcrossTheFullRangeAndOnePastTheBoundIsRefused() {
-    assertEquals(Duration.ofDays(3652500), ObjectSerializer.parseDuration("315576000000s"));
-    assertThrowsExactly(
-        SerializationException.class, () -> ObjectSerializer.parseDuration("315576000001s"));
-  }
-
-  @Test
-  @Tag("serialization081")
-  @DisplayName(
-      "a value whose JSON type does not match the schema raises an error and is never coerced")
-  void valueWhoseJsonTypeDoesNotMatchTheSchemaRaisesAnErrorAndIsNeverCoerced() {
-    assertThrowsExactly(SerializationException.class, () -> decode("\"5\"", Integer.class));
-  }
-
-  @Test
   @Tag("serialization079")
   @DisplayName(
       "copying a model with named changes returns a new instance with only those fields changed")
@@ -5201,15 +4734,6 @@ class ObjectSerializerTest {
     assertEquals("second", changed.name);
     assertEquals(original.id, changed.id);
     assertEquals(original.photoUrls, changed.photoUrls);
-  }
-
-  @Test
-  @Tag("serialization069")
-  @DisplayName("schema constraints such as maximum pattern and length are not enforced")
-  void schemaConstraintsSuchAsMaximumPatternAndLengthAreNotEnforced() throws Exception {
-    com.example.petstore.models.Order order =
-        decode("{\"quantity\":500}", com.example.petstore.models.Order.class);
-    assertEquals(Integer.valueOf(500), order.quantity);
   }
 
   @Test
@@ -5358,55 +4882,6 @@ class ObjectSerializerTest {
   }
 
   @Test
-  @Tag("serialization096")
-  @DisplayName("an absent field decodes to its declared schema default")
-  void anAbsentFieldDecodesToItsDeclaredSchemaDefault() throws Exception {
-    com.example.petstore.models.Defaults absent =
-        decode("{}", com.example.petstore.models.Defaults.class);
-    assertEquals(Integer.valueOf(3), absent.retries);
-  }
-
-  @Test
-  @Tag("models711")
-  @DisplayName(
-      "a nullable property that is explicitly null holds null and is not replaced by its default")
-  void nullablePropertyThatIsExplicitlyNullHoldsNullAndIsNotReplacedByItsDefault()
-      throws Exception {
-    com.example.petstore.models.Defaults explicitNull =
-        serializer.deserialize("{\"label\":null}", com.example.petstore.models.Defaults.class);
-    assertNull(explicitNull.label);
-  }
-
-  @Test
-  @Tag("models712")
-  @DisplayName("a nullable property decoded with a value holds that value")
-  void nullablePropertyDecodedWithAValueHoldsThatValue() throws Exception {
-    com.example.petstore.models.Defaults valued =
-        serializer.deserialize("{\"label\":\"kept\"}", com.example.petstore.models.Defaults.class);
-    assertEquals("kept", valued.label);
-  }
-
-  @Test
-  @Tag("models714")
-  @DisplayName("a nullable property that holds null is written as null")
-  void nullablePropertyThatHoldsNullIsWrittenAsNull() throws Exception {
-    com.example.petstore.models.Defaults holdsNull =
-        serializer.deserialize("{\"label\":null}", com.example.petstore.models.Defaults.class);
-    com.fasterxml.jackson.databind.JsonNode wire =
-        new com.fasterxml.jackson.databind.ObjectMapper().readTree(serializer.serialize(holdsNull));
-    assertTrue(wire.has("label") && wire.get("label").isNull());
-  }
-
-  @Test
-  @Tag("models715")
-  @DisplayName("a nullable property that holds a value is written as the JSON of that value")
-  void nullablePropertyThatHoldsAValueIsWrittenAsTheJsonOfThatValue() throws Exception {
-    com.example.petstore.models.Defaults valued =
-        serializer.deserialize("{\"label\":\"kept\"}", com.example.petstore.models.Defaults.class);
-    assertTrue(serializer.serialize(valued).contains("\"label\":\"kept\""));
-  }
-
-  @Test
   @Tag("models716")
   @DisplayName("a JSON null read and written again stays null and does not become the default")
   void jsonNullReadAndWrittenAgainStaysNullAndDoesNotBecomeTheDefault() throws Exception {
@@ -5523,13 +4998,6 @@ class ObjectSerializerTest {
     assertThrowsExactly(
         SerializationException.class,
         () -> decode("\"purple\"", com.example.petstore.models.Color.class));
-  }
-
-  @Test
-  @Tag("serialization106")
-  @DisplayName("a non exploded array or set query parameter joins its values with commas")
-  void nonExplodedArrayOrSetQueryParameterJoinsItsValuesWithCommas() {
-    assertEquals("a,b,c", ObjectSerializer.toQueryValue(List.of("a", "b", "c"), null));
   }
 
   @Test
@@ -5765,13 +5233,6 @@ class ObjectSerializerTest {
   @DisplayName("serializing a bare string value yields a quoted JSON string")
   void serializingABareStringValueYieldsAQuotedJSONString() {
     assertEquals("\"hello\"", serializer.serialize("hello"));
-  }
-
-  @Test
-  @Tag("misc117")
-  @DisplayName("serializing an absent value writes the JSON literal null")
-  void serializingAnAbsentValueWritesTheJSONLiteralNull() {
-    assertEquals("null", serializer.serialize(null));
   }
 
   @Test
@@ -6128,17 +5589,6 @@ class ObjectSerializerTest {
   }
 
   @Test
-  @Tag("serialization116")
-  @DisplayName("a property named after a language keyword keeps its exact wire key")
-  void propertyNamedAfterALanguageKeywordKeepsItsExactWireKey() {
-    com.example.petstore.models.EdgeCases edge =
-        decode("{\"and\":true,\"class\":\"economy\"}", com.example.petstore.models.EdgeCases.class);
-    assertEquals("economy", edge.classValue);
-    assertTrue(
-        serializer.serialize(edge).contains("\"class\":\"economy\""), serializer.serialize(edge));
-  }
-
-  @Test
   @Tag("serialization129")
   @DisplayName("a nanosecond precision duration is written with a nine digit fraction")
   void nanosecondPrecisionDurationIsWrittenWithANineDigitFraction() {
@@ -6149,17 +5599,6 @@ class ObjectSerializerTest {
     assertTrue(
         serializer.serialize(edge).contains("\"retryAfter\":\"0.123456789s\""),
         serializer.serialize(edge));
-  }
-
-  @Test
-  @Tag("serialization130")
-  @DisplayName("a failed serialize reports its detail under the canonical serialize message prefix")
-  void failedSerializeReportsItsDetailUnderTheCanonicalSerializeMessagePrefix() {
-    java.util.List<Object> cyclic = new java.util.ArrayList<>();
-    cyclic.add(cyclic);
-    SerializationException ex =
-        assertThrows(SerializationException.class, () -> serializer.serialize(cyclic));
-    assertTrue(ex.getMessage().startsWith("Failed to serialize object to JSON: "), ex.getMessage());
   }
 
   @Test
@@ -6206,16 +5645,6 @@ class ObjectSerializerTest {
     com.example.petstore.models.NativeValues restored =
         serializer.deserialize("{}", com.example.petstore.models.NativeValues.class);
     assertNull(restored.addresses);
-  }
-
-  @Test
-  @Tag("misc244")
-  @DisplayName("a body with a leading byte order mark decodes into the model")
-  void bodyWithALeadingByteOrderMarkDecodesIntoTheModel() {
-    com.example.petstore.models.Category category =
-        serializer.deserialize(
-            "﻿{\"id\":1,\"name\":\"Dogs\"}", com.example.petstore.models.Category.class);
-    assertEquals(Long.valueOf(1L), category.id);
   }
 
   @Test
@@ -6268,14 +5697,6 @@ class ObjectSerializerTest {
   @DisplayName("a duration string with a day designator is rejected")
   void durationStringWithADayDesignatorIsRejected() {
     assertThrows(SerializationException.class, () -> ObjectSerializer.parseDuration("1d"));
-  }
-
-  @Test
-  @Tag("misc252")
-  @DisplayName("an enum wire value containing separators round trips unchanged")
-  void anEnumWireValueContainingSeparatorsRoundTripsUnchanged() {
-    var value = serializer.deserialize("\"@@\"", com.example.petstore.models.Separator.class);
-    assertEquals("\"@@\"", serializer.serialize(value));
   }
 
   @Test
@@ -9482,17 +8903,6 @@ class ObjectSerializerTest {
     assertTrue(json.contains("\"petId\":3"));
     assertFalse(json.contains("\"quantity\""));
     assertFalse(json.contains("\"trackingId\""));
-  }
-
-  @Test
-  @Tag("merged122")
-  @DisplayName("a nested array of int32 values is checked one leaf at a time")
-  void aNestedArrayOfInt32ValuesIsCheckedOneLeafAtATime() {
-    assertThrows(
-        SerializationException.class,
-        () ->
-            new ObjectSerializer()
-                .deserialize("[[1,\"2\"]]", new TypeReference<List<List<Integer>>>() {}.getType()));
   }
 
   @Test

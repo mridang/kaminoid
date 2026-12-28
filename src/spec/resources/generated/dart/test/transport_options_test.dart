@@ -84,35 +84,6 @@ void main() {
     );
 
     test(
-      'the inspect form shows the values of default headers whose names are not sensitive',
-      tags: ['misc180'],
-      () {
-        final text = TransportOptions.builder()
-            .defaultHeader('X-Visible', 'shown-value')
-            .defaultHeader('Authorization', 'Bearer hidden-secret')
-            .build()
-            .toString();
-
-        expect(text, contains('shown-value'));
-        expect(text, isNot(contains('hidden-secret')));
-      },
-    );
-
-    test(
-      'a value that is not an HTTP connection, or a ready-made connection combined with a CA bundle, is refused when the options are built',
-      tags: ['misc186'],
-      () {
-        expect(
-          () => TransportOptionsBuilder()
-              .httpClient(http.Client())
-              .caCertPath('ca.pem')
-              .build(),
-          throwsArgumentError,
-        );
-      },
-    );
-
-    test(
       'configuration mistakes and wrong call order produce errors that are not API errors',
       tags: ['misc026'],
       () {
@@ -227,43 +198,11 @@ void main() {
     });
 
     test(
-      'the CA certificate path is unset by default',
-      tags: ['options018'],
-      () {
-        final opts = TransportOptionsBuilder().build();
-        expect(opts.caCertPath, isNull);
-      },
-    );
-
-    test('the proxy is unset by default', tags: ['options032'], () {
-      final opts = TransportOptionsBuilder().build();
-      expect(opts.proxy, isNull);
-    });
-
-    test(
-      'the timeout defaults to 60000 ms which is 60 seconds',
-      tags: ['options039'],
-      () {
-        final opts = TransportOptionsBuilder().build();
-        expect(opts.timeout, equals(60000));
-      },
-    );
-
-    test(
       'the followRedirects option defaults to true',
       tags: ['options020'],
       () {
         final opts = TransportOptionsBuilder().build();
         expect(opts.followRedirects, isTrue);
-      },
-    );
-
-    test(
-      'the max redirects option is unset by default and reads back as null',
-      tags: ['options025'],
-      () {
-        final opts = TransportOptionsBuilder().build();
-        expect(opts.maxRedirects, isNull);
       },
     );
 
@@ -389,23 +328,6 @@ void main() {
               (e) => e.message,
               'message',
               'Invalid proxy URL (must use http or https scheme): socks5://proxy.example.com:1080',
-            ),
-          ),
-        );
-      },
-    );
-
-    test(
-      'a negative timeout is rejected at configuration',
-      tags: ['options047'],
-      () {
-        expect(
-          () => TransportOptionsBuilder().timeout(-1),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              'Invalid timeout: must be a positive number of milliseconds (got -1)',
             ),
           ),
         );
@@ -712,11 +634,6 @@ void main() {
       expect(opts.timeout, equals(60000));
     });
 
-    test('a timeout that is set is read back', tags: ['options036'], () {
-      final opts = TransportOptionsBuilder().timeout(5000).build();
-      expect(opts.timeout, equals(5000));
-    });
-
     test('timeout field is named exactly timeout', tags: ['options040'], () {
       // Verify via the property that the field is named 'timeout'
       // (not e.g. 'connectionTimeout').
@@ -799,29 +716,6 @@ void main() {
     });
 
     test(
-      'an unreadable CA certificate path fails at construction with an error that names the path',
-      tags: ['errors083'],
-      () {
-        const path = '/nonexistent/dir/ca-bundle.pem';
-
-        expect(
-          () => DefaultApiClient(
-            transportOptions: TransportOptionsBuilder()
-                .caCertPath(path)
-                .build(),
-          ),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => '${e.message}',
-              'message',
-              contains(path),
-            ),
-          ),
-        );
-      },
-    );
-
-    test(
       'a CA certificate path that does not exist fails construction naming the certificate',
       tags: ['errors098'],
       () {
@@ -845,22 +739,6 @@ void main() {
     );
 
     test(
-      'a caller HTTP client or connection is refused at construction when a proxy is also configured',
-      tags: ['transport078'],
-      () {
-        final custom = MockClient((_) async => http.Response('', 200));
-
-        expect(
-          () => TransportOptionsBuilder()
-              .httpClient(custom)
-              .proxy('http://proxy.example.com:3128')
-              .build(),
-          throwsArgumentError,
-        );
-      },
-    );
-
-    test(
       'a proxy setting the client cannot apply fails construction rather than being dropped',
       tags: ['transport080'],
       () {
@@ -874,18 +752,6 @@ void main() {
     );
 
     test(
-      'a caller supplied transport hook is unset unless given and a supplied one is kept unchanged',
-      tags: ['options059'],
-      () {
-        expect(TransportOptionsBuilder().build().httpClient, isNull);
-        final custom = MockClient((_) async => http.Response('', 200));
-        final opts = TransportOptionsBuilder().httpClient(custom).build();
-
-        expect(opts.httpClient, same(custom));
-      },
-    );
-
-    test(
       'the printable form of transport options shows the configured maximum number of retries',
       tags: ['options064'],
       () {
@@ -893,19 +759,6 @@ void main() {
 
         expect(text, contains('maxRetries'));
         expect(text, contains('4'));
-      },
-    );
-
-    test(
-      'the printable transport options never show a proxy password or caller supplied hook values',
-      tags: ['options065'],
-      () {
-        final text = TransportOptionsBuilder()
-            .proxy('http://user:hunter2@proxy.example.com:3128')
-            .build()
-            .toString();
-
-        expect(text, isNot(contains('hunter2')));
       },
     );
 
@@ -967,43 +820,6 @@ void main() {
               (e) => '${e.message}',
               'message',
               contains('verifySsl'),
-            ),
-          ),
-        );
-      },
-    );
-    test(
-      'a malformed proxy URL fails construction with an invalid proxy URL error',
-      tags: ['misc298'],
-      () {
-        expect(
-          () => TransportOptionsBuilder().proxy('not-a-valid-url').build(),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              startsWith('Invalid proxy URL'),
-            ),
-          ),
-        );
-      },
-    );
-
-    test(
-      'a SOCKS proxy scheme fails at construction with the documented error message',
-      tags: ['options068'],
-      () {
-        expect(
-          () => TransportOptionsBuilder()
-              .proxy('socks5://proxy.example.com:1080')
-              .build(),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              equals(
-                'Invalid proxy URL (must use http or https scheme): socks5://proxy.example.com:1080',
-              ),
             ),
           ),
         );

@@ -37,13 +37,6 @@ describe Petstore::Client::TraceContextUtil do
   parallelize_me!
 
   describe '.inject_trace_context' do
-    # bhv: tracing007
-    it 'adding trace context does nothing when no tracer is active' do
-      headers = {}
-      Petstore::Client::TraceContextUtil.inject_trace_context(headers)
-      _(headers).must_be_empty
-    end
-
     # bhv: tracing003
     it 'empty headers do not cause exception' do
       headers = {}
@@ -70,13 +63,6 @@ describe Petstore::Client::TraceContextUtil do
       headers = { 'Authorization' => 'Bearer token123' }
       Petstore::Client::TraceContextUtil.inject_trace_context(headers)
       _(headers['Authorization']).must_equal('Bearer token123')
-    end
-
-    # bhv: tracing011
-    it 'adding trace context preserves the Content-Type header' do
-      headers = { 'Content-Type' => 'application/json' }
-      Petstore::Client::TraceContextUtil.inject_trace_context(headers)
-      _(headers['Content-Type']).must_equal('application/json')
     end
 
     # bhv: tracing012

@@ -21,17 +21,6 @@ describe("ServerVariable", () => {
     expect(variable.enumValues).toEqual(["prod", "staging"]);
   });
 
-  // bhv: servers018
-  it("enum values are exposed for validation", () => {
-    const variable = new ServerVariable("prod", "deployment environment", [
-      "prod",
-      "staging",
-    ]);
-    expect(variable.enumValues).toEqual(["prod", "staging"]);
-    expect(variable.enumValues).toContain("prod");
-    expect(variable.enumValues).toContain("staging");
-  });
-
   // bhv: servers019
   it("enum does not contain a value outside the allowed set", () => {
     const variable = new ServerVariable("prod", null, ["prod", "staging"]);

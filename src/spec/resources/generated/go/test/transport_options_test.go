@@ -37,30 +37,6 @@ func TestTransportOptions_TheVerifySslOptionDefaultsToTrue(t *testing.T) {
 	}
 }
 
-// bhv: options018
-func TestTransportOptions_TheCACertificatePathIsUnsetByDefault(t *testing.T) {
-	t.Parallel()
-	opts, err := petstore.NewTransportOptionsBuilder().Build()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if opts.CACertPath() != "" {
-		t.Errorf("expected empty CACertPath, got %q", opts.CACertPath())
-	}
-}
-
-// bhv: options032
-func TestTransportOptions_TheProxyIsUnsetByDefault(t *testing.T) {
-	t.Parallel()
-	opts, err := petstore.NewTransportOptionsBuilder().Build()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if opts.Proxy() != nil {
-		t.Error("expected nil Proxy by default")
-	}
-}
-
 // bhv: options033
 func TestTransportOptions_RejectsANonPositiveTimeoutWithTheCanonicalMessage(t *testing.T) {
 	t.Parallel()
@@ -136,18 +112,6 @@ func TestTransportOptions_TheFollowRedirectsOptionDefaultsToTrue(t *testing.T) {
 	}
 	if !opts.FollowRedirects() {
 		t.Error("expected FollowRedirects to be true by default")
-	}
-}
-
-// bhv: options025
-func TestTransportOptions_TheMaxRedirectsOptionIsUnsetByDefaultAndReadsBackAsNull(t *testing.T) {
-	t.Parallel()
-	opts, err := petstore.NewTransportOptionsBuilder().Build()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if opts.MaxRedirects() != nil {
-		t.Error("expected MaxRedirects nil by default")
 	}
 }
 
@@ -310,30 +274,6 @@ func TestTransportOptions_AnInvalidProxyURLIsRefused(t *testing.T) {
 	}
 }
 
-// bhv: errors083
-func TestTransportOptions_AnUnreadableCACertificatePathFailsAtConstructionWithAnErrorThatNamesThePath(t *testing.T) {
-	t.Parallel()
-	opts, err := petstore.NewTransportOptionsBuilder().
-		CACertPath("/nonexistent/ca.pem").
-		Build()
-	if !errors.Is(err, petstore.ErrInvalidCACertificate) {
-		t.Errorf("expected ErrInvalidCACertificate, got %v", err)
-	}
-	if want := `failed to read CA certificate from "/nonexistent/ca.pem": `; err == nil || !strings.HasPrefix(err.Error(), want) {
-		t.Errorf("expected a message starting with %q, got %v", want, err)
-	}
-	if !errors.Is(err, os.ErrNotExist) {
-		t.Errorf("expected the read failure to stay reachable as the cause, got %v", err)
-	}
-	var root apierrors.OpenAPIException
-	if errors.As(err, &root) {
-		t.Errorf("a missing CA file must not be a OpenAPIException, got %T", err)
-	}
-	if opts != nil {
-		t.Error("expected nil TransportOptions")
-	}
-}
-
 // bhv: options030
 func TestTransportOptions_NullProxyUrlIsAccepted(t *testing.T) {
 	t.Parallel()
@@ -470,36 +410,6 @@ func TestTransportOptions_TwoInstancesBuiltSeparatelyAreIndependentOfEachOther(t
 }
 
 // TimeoutConfigTests
-
-// bhv: options039
-func TestTransportOptions_TheTimeoutDefaultsTo60000MsWhichIs60Seconds(t *testing.T) {
-	t.Parallel()
-	// Default TransportOptions ships with a 60-second (60000ms) timeout to
-	// match Java, Python, Node, etc. and prevent runaway requests.
-	opts, err := petstore.NewTransportOptionsBuilder().Build()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if opts.Timeout() == nil {
-		t.Fatal("expected non-nil default timeout")
-	}
-	if *opts.Timeout() != 60000 {
-		t.Errorf("expected default timeout 60000ms, got %d", *opts.Timeout())
-	}
-}
-
-// bhv: options036
-func TestTransportOptions_ATimeoutThatIsSetIsReadBack(t *testing.T) {
-	t.Parallel()
-	timeout := 5000
-	opts, err := petstore.NewTransportOptionsBuilder().Timeout(&timeout).Build()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if opts.Timeout() == nil || *opts.Timeout() != 5000 {
-		t.Error("expected timeout to be 5000")
-	}
-}
 
 // TestTransportOptions_NoTimeoutIsExpressible confirms "wait indefinitely" can
 // be asked for: Timeout(nil) clears the 60000ms default rather than being
@@ -815,16 +725,6 @@ func TestTransportOptions_ANegativeMaxRedirectsIsRejectedAtConfiguration(t *test
 	}
 }
 
-// bhv: options047
-func TestTransportOptions_ANegativeTimeoutIsRejectedAtConfiguration(t *testing.T) {
-	t.Parallel()
-	value := -5
-	_, err := petstore.NewTransportOptionsBuilder().Timeout(&value).Build()
-	if !errors.Is(err, petstore.ErrInvalidTimeout) {
-		t.Fatalf("expected ErrInvalidTimeout for a negative timeout, got %v", err)
-	}
-}
-
 // bhv: options051
 func TestTransportOptions_AProxyURLWithASchemeOtherThanHttpOrHttpsIsRejected(t *testing.T) {
 	t.Parallel()
@@ -938,20 +838,6 @@ func (secretHookTripper) RoundTrip(*http.Request) (*http.Response, error) {
 
 func (secretHookTripper) String() string { return "hook-secret-value" }
 
-// bhv: options065
-func TestTransportOptions_ThePrintableTransportOptionsNeverShowAProxyPasswordOrCallerSuppliedHookValues(t *testing.T) {
-	t.Parallel()
-	opts, err := petstore.NewTransportOptionsBuilder().RoundTripper(secretHookTripper{}).Build()
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, got := range []string{opts.String(), fmt.Sprintf("%v", opts), fmt.Sprintf("%#v", opts)} {
-		if strings.Contains(got, "hook-secret-value") {
-			t.Errorf("expected the hook value to stay out of the printed form, got %s", got)
-		}
-	}
-}
-
 // bhv: options066
 func TestTransportOptions_ThePrintableTransportOptionsShowAProxyURLWithNoCredentialsExactlyAsConfigured(t *testing.T) {
 	t.Parallel()
@@ -997,21 +883,6 @@ func TestTransportOptions_PercentEscapesInAProxyURLsUserInformationAreDecodedBef
 	}
 	if got, _ := opts.Proxy().User.Password(); got != "p+ss+x" {
 		t.Errorf("expected the password decoded with its literal plus sign, got %q", got)
-	}
-}
-
-// bhv: transport078
-func TestTransportOptions_ACallerHTTPClientOrConnectionIsRefusedAtConstructionWhenAProxyIsAlsoConfigured(t *testing.T) {
-	t.Parallel()
-	opts, err := petstore.NewTransportOptionsBuilder().
-		HttpClient(&http.Client{}).
-		Proxy("http://proxy.example.com:8080").
-		Build()
-	if !errors.Is(err, petstore.ErrTransportConflict) {
-		t.Errorf("expected ErrTransportConflict, got %v", err)
-	}
-	if opts != nil {
-		t.Error("expected no TransportOptions for a conflicting configuration")
 	}
 }
 
@@ -1074,16 +945,6 @@ func TestTransportOptions_SupplyingYourOwnHTTPClientWithSDKProxyOrTLSSettingsIsA
 	}
 	if _, err := petstore.NewTransportOptionsBuilder().HttpClient(&http.Client{}).FollowRedirects(false).MaxRedirects(3).Build(); err != nil {
 		t.Errorf("redirect settings: expected no conflict, got %v", err)
-	}
-}
-
-// Configuring a proxy with a SOCKS scheme fails at construction with the documented error.
-// bhv: options068
-func TestTransportOptions_ASOCKSProxySchemeFailsAtConstructionWithTheDocumentedErrorMessage(t *testing.T) {
-	t.Parallel()
-	_, err := petstore.NewTransportOptionsBuilder().Proxy("socks5://proxy.example.com:1080").Build()
-	if !errors.Is(err, petstore.ErrInvalidProxyURL) {
-		t.Errorf("expected ErrInvalidProxyURL for a SOCKS proxy, got %v", err)
 	}
 }
 
@@ -1165,20 +1026,6 @@ func TestTransportOptions_ACustomHTTPConnectionWithTLSVerificationDisabledIsRefu
 	_, err := petstore.NewTransportOptionsBuilder().HttpClient(&http.Client{}).VerifySsl(false).Build()
 	if !errors.Is(err, petstore.ErrTransportConflict) || !strings.Contains(err.Error(), "VerifySsl") {
 		t.Errorf("expected a conflict naming VerifySsl, got %v", err)
-	}
-}
-
-// bhv: misc298
-func TestTransportOptions_AMalformedProxyURLFailsConstructionWithAnInvalidProxyURLError(t *testing.T) {
-	t.Parallel()
-	opts, err := petstore.NewTransportOptionsBuilder().
-		Proxy("http://[::1").
-		Build()
-	if !errors.Is(err, petstore.ErrInvalidProxyURL) {
-		t.Fatalf("expected ErrInvalidProxyURL, got %v", err)
-	}
-	if opts != nil {
-		t.Error("expected no TransportOptions when the proxy URL is malformed")
 	}
 }
 

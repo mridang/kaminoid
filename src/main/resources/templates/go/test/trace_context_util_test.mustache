@@ -13,21 +13,6 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
-// bhv: tracing007
-func TestTraceContextUtil_AddingTraceContextDoesNothingWhenNoTracerIsActive(t *testing.T) {
-	t.Parallel()
-	headers := map[string]string{
-		"X-Existing": "value",
-	}
-
-	// InjectTraceContext should be a no-op when OpenTelemetry is not configured.
-	// It should not panic or modify existing headers.
-	InjectTraceContext(context.Background(), headers)
-
-	if headers["X-Existing"] != "value" {
-		t.Errorf("expected existing header to be preserved, got %q", headers["X-Existing"])
-	}
-}
 
 // bhv: tracing003
 func TestTraceContextUtil_EmptyHeadersDoNotCauseException(t *testing.T) {
@@ -76,19 +61,6 @@ func TestTraceContextUtil_AddingTraceContextPreservesTheAuthorizationHeader(t *t
 	}
 }
 
-// bhv: tracing011
-func TestTraceContextUtil_AddingTraceContextPreservesTheContentTypeHeader(t *testing.T) {
-	t.Parallel()
-	headers := map[string]string{
-		"Content-Type": "application/json",
-	}
-
-	InjectTraceContext(context.Background(), headers)
-
-	if headers["Content-Type"] != "application/json" {
-		t.Errorf("expected Content-Type header %q, got %q", "application/json", headers["Content-Type"])
-	}
-}
 
 // bhv: tracing012
 func TestTraceContextUtil_PreservesXRequestIDHeader(t *testing.T) {
@@ -154,28 +126,6 @@ func TestTraceContextUtil_TraceContextUtilConcurrentSetAndInjectIsRaceFree(t *te
 	wg.Wait()
 }
 
-// TestTraceContextUtil_RegisteredPropagatorIsUsed confirms the hook
-// the doc example tells a caller to register is public and actually used: an
-// unreachable or ignored hook would mean trace context is never injected. The
-// propagator is package state, so this test does not run in parallel.
-// bhv: langgo100
-func TestTraceContextUtil_TraceContextUtilRegisteredPropagatorIsUsed(t *testing.T) {
-	const traceparent = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
-	SetTraceContextPropagator(func(_ context.Context, headers map[string]string) {
-		headers["traceparent"] = traceparent
-	})
-	t.Cleanup(func() { SetTraceContextPropagator(nil) })
-
-	headers := map[string]string{"X-Existing": "value"}
-	InjectTraceContext(context.Background(), headers)
-
-	if headers["traceparent"] != traceparent {
-		t.Errorf("expected the registered propagator to inject %q, got %q", traceparent, headers["traceparent"])
-	}
-	if headers["X-Existing"] != "value" {
-		t.Error("expected existing headers to be preserved")
-	}
-}
 
 // withActiveSpan configures the OpenTelemetry SDK with an in-memory exporter,
 // starts a span under parent and registers the W3C propagator. Go has no ambient

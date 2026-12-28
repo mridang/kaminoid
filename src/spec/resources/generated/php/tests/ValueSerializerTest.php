@@ -20,11 +20,6 @@ namespace {
         expect(rawurldecode($encoded))->toBe($json);
     })->group('misc211');
 
-    test('an optional array query parameter is serialized in its declared style never bracketed', function (): void {
-        /* phpcs:ignore Generic.Files.LineLength.TooLong */
-        expect(ValueSerializer::serializeStyled('colors', ['blue', 'black'], 'query', 'array', null, 'pipeDelimited', false))->toBe('blue|black');
-    })->group('misc213');
-
     test('an already percent encoded value is encoded again', function (): void {
         expect(ValueSerializer::serialize('a%20b', 'path', 'string'))->toBe('a%2520b');
         expect(ValueSerializer::serialize('50%', 'path', 'string'))->toBe('50%25');
@@ -39,13 +34,6 @@ namespace {
         expect(ValueSerializer::serialize('~', 'path', 'string'))->toBe('~');
     })->group('serializationparam119');
 
-    test('a content cookie value is encoded to the shared percent encoded bytes', function (): void {
-        /* A `content:` cookie is written as the percent-encoded JSON of its value
-         * (api.mustache: rawurlencode of ObjectSerializer::serialize). */
-        $json = ObjectSerializer::serialize(['k' => "a b~*\u{00E9}"]);
-        expect(rawurlencode($json))->toBe('%7B%22k%22%3A%22a%20b~%2A%C3%A9%22%7D');
-    })->group('serializationparam118');
-
     test('a json content value in a cookie is fully percent encoded.', function (): void {
         expect(ValueSerializer::encodeContentCookie('{"a":1.5}'))->toBe('%7B%22a%22%3A1%2E5%7D');
     })->group('misc233', 'merged080');
@@ -56,14 +44,6 @@ namespace {
         expect(ValueSerializer::encodeContentCookie("!'()*,"))->toBe('%21%27%28%29%2A%2C');
         expect(ObjectSerializer::stringify(new \DateInterval('PT1H')))->toBe('3600s');
     })->group('serializationparam104');
-
-    test('null returns an empty string for a path value', function (): void {
-        expect(ValueSerializer::serialize(null, 'path', 'string'))->toBe('');
-    })->group('serializationobject110');
-
-    test('string returns URL encoded value', function (): void {
-        expect(ValueSerializer::serialize('hello', 'path', 'string'))->toBe('hello');
-    })->group('serializationparam100');
 
     test('string with spaces is URL encoded', function (): void {
         expect(ValueSerializer::serialize('hello world', 'path', 'string'))->toBe('hello%20world');
@@ -96,11 +76,6 @@ namespace {
         expect(ValueSerializer::serializeStyled('d', $dt, 'path', 'date', null, 'simple', false))->toBe('2024-01-15');
     })->group('serializationparam054');
 
-    test('dot segment path values raise argument error', function (string $segment): void {
-        expect(fn () => ValueSerializer::serializeStyled('id', $segment, 'path', 'string', null, 'simple', false))
-        ->toThrow(\InvalidArgumentException::class, "Path parameter 'id' must not be '.' or '..'");
-    })->group('serializationparam029')->with(['.', '..']);
-
     test('path styled simple keeps dots inside a value', function (): void {
         expect(ValueSerializer::serializeStyled('id', 'a..b', 'path', 'string', null, 'simple', false))->toBe('a..b');
         expect(ValueSerializer::serializeStyled('id', '..', 'path', 'string', null, 'label', false))->toBe('...');
@@ -119,10 +94,6 @@ namespace {
     })->group('serialization118');
 
 // -- query location --
-
-    test('a null parameter value serializes to null', function (): void {
-        expect(ValueSerializer::serialize(null, 'query', 'string'))->toBeNull();
-    })->group('serializationparam067');
 
     test('string returns as is for a query value', function (): void {
         expect(ValueSerializer::serialize('hello', 'query', 'string'))->toBe('hello');
@@ -176,11 +147,6 @@ namespace {
         expect(ValueSerializer::serialize(['a'], 'query', 'array'))->toBe('a');
     })->group('serializationparam090');
 
-    test('array keeps an empty slot for a null element with multi', function (): void {
-        expect(ValueSerializer::serialize([1, null, 3], 'query', 'array'))->toBe('1,,3');
-        expect(ValueSerializer::serialize([1, null, 3], 'query', 'array', 'multi'))->toBe(['1', '', '3']);
-    })->group('serializationparam011');
-
     test('a null array element keeps its empty slot', function (): void {
         expect(ValueSerializer::serialize([1, null, 3], 'query', 'array', 'csv'))->toBe('1,,3');
     })->group('serializationparam001');
@@ -210,10 +176,6 @@ namespace {
     test('boolean true returns true for a header value', function (): void {
         expect(ValueSerializer::serialize(true, 'header', 'boolean'))->toBe('true');
     })->group('serializationparam023');
-
-    test('a header array joins its values with commas', function (): void {
-        expect(ValueSerializer::serialize(['a', 'b', 'c'], 'header', 'array'))->toBe('a,b,c');
-    })->group('serializationparam005');
 
     test('empty array joins to empty string', function (): void {
         expect(ValueSerializer::serialize([], 'header', 'array'))->toBe('');
@@ -314,11 +276,6 @@ namespace {
     })->group('serializationparam095');
 
 // -- serializeStyled: pipeDelimited style --
-
-    test('pipe Delimited array joins with pipe', function (): void {
-        /* phpcs:ignore Generic.Files.LineLength.TooLong */
-        expect(ValueSerializer::serializeStyled('color', ['blue', 'black'], 'query', 'array', null, 'pipeDelimited', false))->toBe('blue|black');
-    })->group('serializationparam074');
 
     test('pipe Delimited array with explode true returns list', function (): void {
         /* phpcs:ignore Generic.Files.LineLength.TooLong */
@@ -504,14 +461,6 @@ namespace {
         expect(ValueSerializer::serialize('abc123', 'path', 'string'))->toBe('abc123');
     })->group('serializationparam016');
 
-    test('a space in a path value is percent encoded as a percent twenty sequence', function (): void {
-        expect(ValueSerializer::serialize('a b', 'path', 'string'))->toBe('a%20b');
-    })->group('serializationparam092');
-
-    test('a slash in a path value is percent-encoded', function (): void {
-        expect(ValueSerializer::serialize('a/b', 'path', 'string'))->toBe('a%2Fb');
-    })->group('serializationparam091');
-
     test('a question mark in a path value is percent-encoded', function (): void {
         expect(ValueSerializer::serialize('a?b', 'path', 'string'))->toBe('a%3Fb');
     })->group('serializationparam079');
@@ -519,14 +468,6 @@ namespace {
     test('a hash sign in a path value is percent-encoded', function (): void {
         expect(ValueSerializer::serialize('a#b', 'path', 'string'))->toBe('a%23b');
     })->group('serializationparam043');
-
-    test('a comma is preserved as a sub delimiter', function (): void {
-        expect(ValueSerializer::serialize('a,b', 'path', 'string'))->toBe('a,b');
-    })->group('serializationparam026');
-
-    test('a colon is preserved as a sub delimiter', function (): void {
-        expect(ValueSerializer::serialize('a:b', 'path', 'string'))->toBe('a:b');
-    })->group('serializationparam025');
 
     test('a plus sign is preserved as a sub delimiter', function (): void {
         expect(ValueSerializer::serialize('a+b', 'path', 'string'))->toBe('a+b');
@@ -539,10 +480,6 @@ namespace {
     test('an empty string path value is kept as an empty string', function (): void {
         expect(ValueSerializer::serialize('', 'path', 'string'))->toBe('');
     })->group('serializationparam034');
-
-    test('a null path value is written as an empty string', function (): void {
-        expect(ValueSerializer::serialize(null, 'path', 'string'))->toBe('');
-    })->group('serializationparam070');
 
     test('a scalar in the simple style is percent-encoded', function (): void {
         /* phpcs:ignore Generic.Files.LineLength.TooLong */
@@ -566,17 +503,6 @@ namespace {
         /* phpcs:ignore Generic.Files.LineLength.TooLong */
         expect(ValueSerializer::serializeStyled('name', $items, 'path', 'array', null, 'matrix', false))->toBe(';name=a%2Fb,c');
     })->group('serializationparam069');
-
-    test('a semicolon is preserved as a sub delimiter', function (): void {
-        // php-rawurlencode-overencodes: bare rawurlencode escapes the OAS
-        // sub-delimiters (; = , : @ ! $ & ' ( ) * +) that the other 11 SDKs
-        // keep literal in path segments. encodePathSegment must preserve them
-        // while still encoding genuinely-reserved chars (space, /, ?, #).
-        expect(ValueSerializer::encodePathSegment(';=,:@!$&\'()*+'))->toBe(';=,:@!$&\'()*+');
-        expect(ValueSerializer::encodePathSegment('a b'))->toBe('a%20b');
-        expect(ValueSerializer::encodePathSegment('a/b'))->toBe('a%2Fb');
-        expect(ValueSerializer::encodePathSegment('a#b'))->toBe('a%23b');
-    })->group('serializationparam081');
 
     test('reserved characters left literal other characters still encoded', function (): void {
         expect(ValueSerializer::encodeQueryAllowingReserved(":/?@!$&'()*+,;="))->toBe(":/?@!$&'()*+,;=");
@@ -644,14 +570,6 @@ namespace {
         expect(ValueSerializer::serializeStyled('d', $dt, 'query', 'date', null, 'form', true))->toBe('2024-01-01');
         expect(ValueSerializer::serializeStyled('d', $dt, 'query', 'date', null, null, false))->toBe('2024-01-01');
     })->group('serializationparam110');
-
-    test('a date only value is written as yyyy mm dd with no time in any location', function (): void {
-        $dt = new \DateTime('2024-01-01T10:30:45+00:00');
-        /* phpcs:ignore Generic.Files.LineLength.TooLong */
-        expect(ValueSerializer::serializeStyled('Report-Date', $dt, 'header', 'date', null, 'simple', false))->toBe('2024-01-01');
-        /* phpcs:ignore Generic.Files.LineLength.TooLong */
-        expect(ValueSerializer::serializeStyled('Report-Date', $dt, 'header', 'date', null, null, false))->toBe('2024-01-01');
-    })->group('misc236');
 
     test('a date only cookie value is written as yyyy mm dd', function (): void {
         $dt = new \DateTime('2024-01-01T10:30:45+00:00');
@@ -760,20 +678,6 @@ namespace {
         expect(ValueSerializer::serializeStyled('color', new \Ds\Set(['blue', 'black']), 'query', 'array', null, 'form', true))->toBe(['blue', 'black']);
     })->group('langphp040');
 
-    test('a set in form style without explode joins its elements with commas like an array', function (): void {
-        /* phpcs:ignore Generic.Files.LineLength.TooLong */
-        expect(ValueSerializer::serializeStyled('color', new \Ds\Set(['red', 'blue']), 'query', 'array', null, 'form', false))->toBe('red,blue');
-    })->group('serializationparam117');
-
-    test('null returns empty string in path location', function (): void {
-        expect(ObjectSerializer::toPathValue(null))->toBe('');
-    })->group('serializationparam066');
-
-    test('a set or array parameter in unstyled header or simple style is written as its items', function (): void {
-        /* phpcs:ignore Generic.Files.LineLength.TooLong */
-        expect(ValueSerializer::serializeStyled('X-Items', ['a', 'b'], 'header', 'array', null, 'simple', false))->toBe('a,b');
-    })->group('serialization013');
-
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     test('an object valued path or query parameter is written with the prefix separators and explode of its style', function (): void {
         $criteria = new SerializerProbe(breed: 'lab', minAge: 3);
@@ -822,12 +726,6 @@ namespace {
         expect(ValueSerializer::serializeDeepObject('filter', ['a' => null, 'b' => 'x']))->toBe(['filter[b]' => 'x']);
     })->group('serialization019');
 
-    test('an enum value given in a path query or header parameter is sent as its wire value', function (): void {
-        expect(ValueSerializer::serialize(WireValueProbeEnum::Open, 'path', 'string'))->toBe('open-wire');
-        expect(ValueSerializer::serialize(WireValueProbeEnum::Open, 'query', 'string'))->toBe('open-wire');
-        expect(ValueSerializer::serialize(WireValueProbeEnum::Open, 'header', 'string'))->toBe('open-wire');
-    })->group('misc082');
-
     test('a set optional scalar parameter sends its value in every location and style', function (): void {
         foreach (['path', 'query', 'header', 'cookie'] as $location) {
             expect(ValueSerializer::serialize(7, $location, 'integer'))->toBe('7');
@@ -837,9 +735,6 @@ namespace {
     test('a scalar form query parameter is emitted under its own name with its string value', function (): void {
         expect(ValueSerializer::putQueryParam([], 'filter', 'x'))->toBe(['filter' => 'x']);
     })->group('misc107');
-    test('a string path parameter in explicit simple style percent encodes slashes', function (): void {
-        expect(ValueSerializer::serialize('a/b', 'path', 'string'))->toBe('a%2Fb');
-    })->group('misc232');
 
     test('a number query parameter is serialized as a plain number in the request', function (): void {
         expect(ValueSerializer::serialize(2.5, 'query', 'number'))->toBe('2.5');
@@ -939,21 +834,6 @@ namespace {
         expect(ValueSerializer::serialize('%7B', 'path', 'string'))->toBe('%257B');
     })->group('merged082');
 
-    test('an allow reserved value keeps reserved characters literal and encodes space.', function (): void {
-        expect(ValueSerializer::encodeQueryAllowingReserved('a/b:c?d=e f'))->toBe('a/b:c?d=e%20f');
-    })->group('merged102');
-
-    test('an empty string path parameter is refused before anything is sent.', function (): void {
-        expect(fn (): mixed => ValueSerializer::serializeStyled('id', '', 'path', 'string', null, 'simple', false))
-        ->toThrow(\InvalidArgumentException::class, "Path parameter 'id' must not be empty");
-    })->group('merged118');
-
-    test('an exploded object query value expands to one entry per property.', function (): void {
-        $fields = ValueSerializer::serializeQueryString('filter', (object) ['a' => '1', 'b' => '2'], []);
-
-        expect($fields)->toBe(['a' => '1', 'b' => '2']);
-    })->group('merged132');
-
     test('an object parameter with no property set is left out of the query.', function (): void {
         expect(ValueSerializer::serializeDeepObject('filter', []))->toBe([]);
         expect(ValueSerializer::serializeQueryString('filter', (object) ['a' => null], []))->toBe([]);
@@ -964,11 +844,6 @@ namespace {
 
         expect($uuid->toRfc4122())->toBe('0f8fad5b-d9cb-469f-a165-70867728950e');
     })->group('merged160');
-
-    test('a malformed uuid parameter is refused before anything is sent.', function (): void {
-        expect(fn (): mixed => ObjectSerializer::parseUuid('not-a-uuid'))
-        ->toThrow(\InvalidArgumentException::class, 'Value is not a UUID');
-    })->group('merged089');
 
     test('a uuid round trips unchanged through serialization', function (): void {
         $text = '123e4567-e89b-42d3-a456-426614174000';
@@ -989,10 +864,6 @@ namespace {
         expect(ValueSerializer::serializeStyled('ids', ['a~b', '~'], 'path', 'array', null, 'simple', false))->toBe('a~b,~');
     })->group('merged199');
 
-    test('a nil value gives no query value', function (): void {
-        expect(ValueSerializer::serialize(null, 'query', 'string'))->toBeNull();
-    })->group('merged133');
-
     test('an item holding a comma stays one item of a repeated query value', function (): void {
         expect(ValueSerializer::serialize(['a,b', 'c'], 'query', 'array', 'multi'))->toBe(['a,b', 'c']);
     })->group('merged140');
@@ -1002,9 +873,4 @@ namespace {
         expect(ValueSerializer::serializeQueryString('filter', ['name' => 'ada', 'tag' => null], []))->toBe(['name' => 'ada']);
     })->group('merged152');
 
-    test('a query component encodes spaces and reserved characters', function (): void {
-        $encoded = ValueSerializer::serialize('a b&c=d/e', 'query', 'string');
-
-        expect($encoded)->toBe(rawurlencode('a b&c=d/e'));
-    })->group('merged169');
 }

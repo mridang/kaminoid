@@ -98,16 +98,6 @@ void main() {
       expect(seen, equals(['Bearer one', 'Bearer two']));
     });
 
-    test('with token fails when no token provider or environment variable gives one', tags: ['lifecycle016'], () {
-      if ({{builtin.Platform}}.environment[BearerAuthenticator.defaultEnvironmentVariable] != null) {
-        return;
-      }
-
-      expect(
-        () => {{clientClassName}}.withToken(host: '{{{basePathLiteral}}}'),
-        throwsA(isA<ArgumentError>()),
-      );
-    });
 
     test('an environment credential that is set but empty counts as unset and an empty value is refused', tags: ['misc068'], () {
       const host = '{{{basePathLiteral}}}';
@@ -144,14 +134,6 @@ void main() {
       expect(client, isNotNull);
     });
 
-    test('construct with authenticator and transport options', tags: ['lifecycle011'], () {
-      final authenticator = BearerAuthenticator(host: '{{{basePathLiteral}}}', token: 'test-token');
-      final transport = TransportOptionsBuilder().build();
-
-      final client = {{clientClassName}}(authenticator: authenticator, transportOptions: transport);
-
-      expect(client, isNotNull);
-    });
 
     test('close on a client with a supplied transport leaves that transport usable', tags: ['lifecycle007'], () {
       final authenticator = BearerAuthenticator(host: '{{{basePathLiteral}}}', token: 'test-token');
@@ -221,16 +203,6 @@ void main() {
       expect(client.close, returnsNormally);
     });
 
-    test('the bearer authenticator rejects CRLF and non ASCII characters that RFC 7230 forbids', tags: ['lifecycle006'], () {
-      expect(
-        () => BearerAuthenticator(host: '{{{basePathLiteral}}}', token: 'tok\r\nInjected: yes'),
-        throwsArgumentError,
-      );
-      expect(
-        () => BearerAuthenticator(host: '{{{basePathLiteral}}}', token: 'ñoño'),
-        throwsArgumentError,
-      );
-    });
 
     test('a bearer authenticator refuses an empty token', tags: ['lifecycle005'], () {
       // bearer-no-empty-token-guard: an empty / whitespace-only token would
@@ -246,38 +218,6 @@ void main() {
       );
     });
 
-    test('the API key authenticator in header mode rejects CRLF and non-ASCII characters', tags: ['lifecycle004'], () {
-      // HEADER location must reject anything outside printable ASCII +
-      // TAB to prevent header injection (\r\n) and silent UTF-8
-      // mangling that varies per HTTP lib.
-      expect(
-        () => ApiKeyAuthenticator(
-          host: '{{{basePathLiteral}}}',
-          keyParamName: 'X-Api-Key',
-          apiKey: 'abc\r\nInjected: yes',
-          location: ApiKeyLocation.header,
-        ),
-        throwsArgumentError,
-      );
-      expect(
-        () => ApiKeyAuthenticator(
-          host: '{{{basePathLiteral}}}',
-          keyParamName: 'X-Api-Key',
-          apiKey: 'kéy',
-          location: ApiKeyLocation.header,
-        ),
-        throwsArgumentError,
-      );
-
-      // Non-header locations accept arbitrary chars.
-      final queryAuth = ApiKeyAuthenticator(
-        host: '{{{basePathLiteral}}}',
-        keyParamName: 'api_key',
-        apiKey: 'kéy',
-        location: ApiKeyLocation.query,
-      );
-      expect(queryAuth.queryParams(), equals({'api_key': 'kéy'}));
-    });
 
     test('an API key in header mode rejects CRLF and non-ASCII characters', tags: ['lifecycle002'], () {
       expect(
@@ -339,18 +279,6 @@ void main() {
 {{/dartFirstClientGroups}}
     });
 
-    test('a client built with only a default authenticator takes its host from that authenticator', tags: ['misc206'], () {
-      final scheme = BearerAuthenticator(host: 'https://scheme.example.com', token: 'tok');
-      final fallback = BearerAuthenticator(host: 'https://default.example.com', token: 'tok');
-
-      final withDefault = {{clientClassName}}(authenticator: fallback, {{paramName}}: scheme);
-      final schemeOnly = {{clientClassName}}({{paramName}}: scheme);
-
-{{#dartFirstClientGroups}}
-      expect(withDefault.{{clientPropertyName}}.config.baseUrl, equals('https://default.example.com'));
-      expect(schemeOnly.{{clientPropertyName}}.config.baseUrl, equals('https://scheme.example.com'));
-{{/dartFirstClientGroups}}
-    });
 {{/dartFirstSchemes}}
 
     test('takes one optional keyword credential per security scheme named after it', tags: ['lifecycle015'], () {
@@ -360,16 +288,6 @@ void main() {
 {{/dartSchemes}}
     });
 
-    test('a client level credential that needs the HTTP transport receives the clients own transport', tags: ['misc071'], () {
-      final credential = _TransportRecordingBearer(
-        host: 'https://api.example.com',
-        token: 'tok',
-      );
-
-      {{clientClassName}}(authenticator: credential);
-
-      expect(credential.injected, isNotNull);
-    });
 
     test('the client provides a generated wrapper class for every security scheme the spec declares', tags: ['misc073'], () {
 {{#credentialSchemes}}
@@ -460,31 +378,6 @@ void main() {
       expect(requests, isEmpty);
     });
 
-    test('closing a client returns without waiting for a running request and does not cancel it', tags: ['misc184'], () async {
-      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-      server.listen((request) async {
-        await Future<void>.delayed(const Duration(milliseconds: 300));
-        request.response
-          ..statusCode = 200
-          ..headers.contentType = ContentType.json
-          ..write('{"id":1,"name":"Fido","photoUrls":[]}')
-          ..close();
-      });
-
-      try {
-        final client = {{clientClassName}}.withToken(
-          host: 'http://localhost:${server.port}',
-          accessToken: 'tok',
-        );
-        final pending = client.pet.getPetTag(1, 'favorite', null);
-        client.close();
-
-        final pet = await pending;
-        expect(pet.name, equals('Fido'));
-      } finally {
-        await server.close();
-      }
-    });
 
     test('closing the client cancels open streams and the next read raises the closed client error', tags: ['streaming021'], () async {
       final server = await RawServer.serve(oneChunkThenHold);

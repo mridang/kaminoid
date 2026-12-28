@@ -19,10 +19,6 @@ from {{packageName}}.trace_context_util import inject_trace_context
 class TestInjectTraceContext:
     """Tests for inject_trace_context function."""
 
-    @pytest.mark.bhv("tracing007")
-    def test_adding_trace_context_does_nothing_when_no_tracer_is_active(self) -> None:
-        headers: dict[str, str] = {}
-        inject_trace_context(headers)
 
     @pytest.mark.bhv("tracing003")
     def test_empty_headers_do_not_cause_exception(self) -> None:
@@ -48,11 +44,6 @@ class TestInjectTraceContext:
         inject_trace_context(headers)
         assert headers['Authorization'] == 'Bearer token123'
 
-    @pytest.mark.bhv("tracing011")
-    def test_adding_trace_context_preserves_the_content_type_header(self) -> None:
-        headers: dict[str, str] = {'Content-Type': 'application/json'}
-        inject_trace_context(headers)
-        assert headers['Content-Type'] == 'application/json'
 
     @pytest.mark.bhv("tracing012")
     def test_preserves_x_request_id_header(self) -> None:

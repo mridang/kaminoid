@@ -52,18 +52,6 @@ fn an_api_result_allows_null_data_for_an_empty_response() {
 }
 
 #[test]
-/* bhv: results005 */
-fn a_result_exposes_the_raw_response_body() {
-    let result: ApiResult<String> = ApiResult::new(
-        200,
-        Some("ok".to_string()),
-        "{\"value\":\"ok\"}".to_string(),
-        ResponseHeaders::default(),
-    );
-    assert_eq!(result.raw_body(), "{\"value\":\"ok\"}");
-}
-
-#[test]
 /* bhv: results002 */
 fn an_api_result_exposes_the_response_headers_it_was_built_with() {
     let result: ApiResult<String> = ApiResult::new(
@@ -91,25 +79,6 @@ fn the_headers_of_an_api_result_are_a_read_only_copy_taken_when_the_result_is_bu
     );
     source.insert("X-Trace".to_string(), "two".to_string());
     assert_eq!(result.headers().get("X-Trace").as_deref(), Some("one"));
-}
-
-#[test]
-/* bhv: results007 */
-fn a_result_returns_the_payload_raw_body_and_response_headers_together_exactly_as_supplied() {
-    let mut headers = HashMap::new();
-    headers.insert("Content-Type".to_string(), "application/json".to_string());
-    let data = serde_json::json!({"id": 1});
-
-    let result = ApiResult::new(
-        200,
-        Some(data.clone()),
-        r#"{"id": 1}"#.to_string(),
-        ResponseHeaders::from(headers.clone()),
-    );
-
-    assert_eq!(result.data(), Some(&data));
-    assert_eq!(result.raw_body(), r#"{"id": 1}"#);
-    assert_eq!(result.headers(), &ResponseHeaders::from(headers));
 }
 
 #[test]

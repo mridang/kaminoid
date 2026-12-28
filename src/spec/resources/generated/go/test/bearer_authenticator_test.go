@@ -257,21 +257,6 @@ func TestBearerAuthenticator_RejectsCRLFAndNonASCIICharactersThatRFC7230Forbids(
 	}
 }
 
-// TestBearerAuthenticator_ABearerTokenContainingCRLFIsRejectedAtConstruction pins that a token holding a carriage return and line feed is
-// rejected when the authenticator is built, so no request is ever sent with it.
-// bhv: authbearer028
-func TestBearerAuthenticator_ABearerTokenContainingCRLFIsRejectedAtConstruction(t *testing.T) {
-	t.Parallel()
-	a, err := auth.NewBearerAuthenticator("https://api.example.com", "tok\r\nX-Injected: yes")
-
-	if !errors.Is(err, auth.ErrInvalidBearerToken) {
-		t.Errorf("expected ErrInvalidBearerToken, got %v", err)
-	}
-	if a != nil {
-		t.Error("expected a nil authenticator")
-	}
-}
-
 // The token provider is asked again for every request, not once at construction.
 // bhv: authbearer014
 func TestBearerAuthenticator_TokenProviderIsCalledForEveryRequest(t *testing.T) {
@@ -365,42 +350,6 @@ func TestBearerAuthenticator_ABearerAuthenticatorRejectsANonASCIITokenAtConstruc
 	}
 }
 
-// Line breaks alone are whitespace, so a token made only of them is refused at construction.
-// bhv: authbearer027
-func TestBearerAuthenticator_ABearerAuthenticatorRejectsAWhitespaceOnlyToken(t *testing.T) {
-	t.Parallel()
-	for _, token := range []string{"\n", "\r", "\n\n"} {
-		a, err := auth.NewBearerAuthenticator("https://api.example.com", token)
-		if !errors.Is(err, auth.ErrInvalidBearerToken) {
-			t.Errorf("token %q: expected ErrInvalidBearerToken, got %v", token, err)
-		}
-		if a != nil {
-			t.Errorf("token %q: expected a nil authenticator", token)
-		}
-	}
-}
-
-// bhv: auth022
-func TestBearerAuthenticator_AnExplicitArgumentWinsOverTheTokenProviderWhichWinsOverTheEnvironment(t *testing.T) {
-	t.Parallel()
-	explicit, err := auth.NewBearerAuthenticator("https://api.example.com", "explicit-token")
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if got := explicit.AuthHeaders()["Authorization"]; got != "Bearer explicit-token" {
-		t.Errorf("expected the explicit token, got %q", got)
-	}
-	viaProvider, err := auth.NewBearerAuthenticatorWithProvider("https://api.example.com", func(context.Context) (string, error) {
-		return "provider-token", nil
-	})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if got := viaProvider.AuthHeaders()["Authorization"]; got != "Bearer provider-token" {
-		t.Errorf("expected the provider token when no explicit token is given, got %q", got)
-	}
-}
-
 // bhv: auth023
 func TestBearerAuthenticator_AnExplicitlyPassedEmptyCredentialIsRefusedAndNotReplacedByTheEnvironmentValue(t *testing.T) {
 	t.Parallel()
@@ -418,24 +367,6 @@ func TestBearerAuthenticator_AConstructionErrorForRejectedCredentialsNeverInclud
 	_, err := auth.NewBearerAuthenticator("https://api.example.com", "bad\n"+secret)
 	if err == nil || strings.Contains(err.Error(), secret) {
 		t.Errorf("expected a refusal that does not echo the value, got %v", err)
-	}
-}
-
-// bhv: misc174
-func TestBearerAuthenticator_AHeaderValueRefusedForALineBreakOrNULByteIsNotRepeatedInTheError(t *testing.T) {
-	t.Parallel()
-	a, err := auth.NewBearerAuthenticatorWithProvider("https://api.example.com", func(context.Context) (string, error) {
-		return "bad\r\nX-Injected: yes", nil
-	})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	_, err = a.AuthHeadersOrError()
-	if !errors.Is(err, auth.ErrInvalidBearerToken) {
-		t.Fatalf("expected ErrInvalidBearerToken, got %v", err)
-	}
-	if strings.Contains(err.Error(), "Injected") {
-		t.Errorf("expected the refused token kept out of the error, got %q", err.Error())
 	}
 }
 

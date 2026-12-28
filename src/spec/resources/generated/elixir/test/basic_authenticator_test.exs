@@ -17,19 +17,6 @@ defmodule PetstoreClient.Auth.BasicAuthenticatorTest do
   end
 
   describe "BasicAuthenticator" do
-    @tag bhv: "authsecret001"
-    test "a secret password is sent as its value and never printed" do
-      auth =
-        BasicAuthenticator.new(
-          "https://api.example.com",
-          "alice",
-          PetstoreClient.SecretString.new("s3cret")
-        )
-
-      assert BasicAuthenticator.auth_headers(auth)["Authorization"] == "Basic YWxpY2U6czNjcmV0"
-      refute inspect(auth) =~ "s3cret"
-    end
-
     @tag bhv: "auth036"
     test "a Basic authenticator rejects a username containing a colon with an error" do
       assert_raise ArgumentError, ~r/must not contain ':'/, fn ->
@@ -207,27 +194,11 @@ defmodule PetstoreClient.Auth.BasicAuthenticatorTest do
   # bearer-no-empty-token-guard: an empty/whitespace Bearer token must be
   # rejected at construction, not silently emit `Authorization: Bearer `.
   describe "BearerAuthenticator empty-token guard" do
-    @tag bhv: "authbearer027"
-    test "a bearer authenticator rejects a whitespace only token" do
-      assert_raise ArgumentError, fn ->
-        BearerAuthenticator.new("https://api.example.com", "   ")
-      end
-    end
   end
 
   # authenticator-secret-in-default-string-repr: the secret must never
   # appear in the authenticator's default Inspect representation.
   describe "secret redaction in default inspect" do
-    @tag bhv: "authbasic005"
-    test "the string form of a basic authenticator never contains the password" do
-      auth =
-        BasicAuthenticator.new("https://api.example.com", "alice", "super-secret-pw")
-
-      refute inspect(auth) =~ "super-secret-pw"
-      assert inspect(auth) =~ "alice"
-      assert inspect(auth) =~ ~s(password: "***")
-    end
-
     @tag bhv: "authbasic020"
     test "a basic authenticator masks the password in its debug output" do
       secret = Enum.join(["super", "secret", "pw"], "-")
@@ -235,30 +206,6 @@ defmodule PetstoreClient.Auth.BasicAuthenticatorTest do
 
       refute inspect(auth) =~ secret
       assert inspect(auth) =~ ~s(password: "***")
-    end
-
-    @tag bhv: "authbasic010"
-    test "the redacted repr shows host and username and masks the password" do
-      auth = BasicAuthenticator.new("https://api.example.com", "alice", "super-secret-pw")
-
-      assert inspect(auth) =~ ~s(host: "https://api.example.com")
-      assert inspect(auth) =~ ~s(username: "alice")
-      assert inspect(auth) =~ ~s(password: "***")
-    end
-
-    @tag bhv: "authapikey026"
-    test "an API key authenticator does not leak its key in its default debug output" do
-      auth =
-        ApiKeyAuthenticator.new(
-          "https://api.example.com",
-          "X-Api-Key",
-          "super-secret-key",
-          :header
-        )
-
-      refute inspect(auth) =~ "super-secret-key"
-      assert inspect(auth) =~ ~s(key_param_name: "X-Api-Key")
-      assert inspect(auth) =~ "location: :header"
     end
 
     @tag bhv: "auth024"

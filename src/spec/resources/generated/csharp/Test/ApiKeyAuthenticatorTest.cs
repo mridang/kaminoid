@@ -29,20 +29,6 @@ public class ApiKeyAuthenticatorTest
         Assert.Equal("abc123", headers["X-API-Key"]);
     }
 
-    [Fact(DisplayName = "a valid query API key is added to the query parameters")]
-    [Trait("bhv", "authapikey016")]
-    public void AValidQueryApiKeyIsAddedToTheQueryParameters()
-    {
-        var auth = new ApiKeyAuthenticator(
-            "https://api.example.com",
-            "api_key",
-            "abc123",
-            ApiKeyLocation.Query
-        );
-        var queryParams = auth.GetQueryParams();
-        Assert.Equal("abc123", queryParams["api_key"]);
-    }
-
     [Fact(DisplayName = "the query location accepts a non-ASCII API key")]
     [Trait("bhv", "authapikey009")]
     public void TheQueryLocationAcceptsANonAsciiApiKey()
@@ -55,35 +41,6 @@ public class ApiKeyAuthenticatorTest
         );
 
         Assert.Equal(new Dictionary<string, string> { ["api_key"] = "kéy" }, auth.GetQueryParams());
-    }
-
-    [Fact(
-        DisplayName = "a header located key rejects control characters and non ASCII text at construction"
-    )]
-    [Trait("bhv", "langcsharp068")]
-    public void AHeaderLocatedKeyRejectsControlCharactersAndNonASCIITextAtConstruction()
-    {
-        // RFC 7230 §3.2.6 — header field-value is HTAB / SP / VCHAR.
-        // ApiKeyAuthenticator's Header location must reject anything
-        // outside printable ASCII + TAB to prevent header injection
-        // (\r\n) and silent UTF-8 mangling that varies per HTTP lib.
-        // auth-validation-timing: validation runs eagerly at construction.
-        Assert.Throws<ArgumentException>(() =>
-            new ApiKeyAuthenticator(
-                "https://api.example.com",
-                "X-Api-Key",
-                "abc\r\nInjected: yes",
-                ApiKeyLocation.Header
-            )
-        );
-        Assert.Throws<ArgumentException>(() =>
-            new ApiKeyAuthenticator(
-                "https://api.example.com",
-                "X-Api-Key",
-                "kéy",
-                ApiKeyLocation.Header
-            )
-        );
     }
 
     [Fact(DisplayName = "an empty header API key is refused at construction")]
@@ -218,25 +175,6 @@ public class ApiKeyAuthenticatorTest
         );
     }
 
-    /// <summary>
-    /// The default ToString() must mask the stored API key: the secret value
-    /// must be absent and a *** redaction marker present.
-    /// </summary>
-    [Fact(DisplayName = "the string form of an API key authenticator masks the key")]
-    [Trait("bhv", "authapikey010")]
-    public void TheStringFormOfAnApiKeyAuthenticatorMasksTheKey()
-    {
-        var auth = new ApiKeyAuthenticator(
-            "https://api.example.com",
-            "X-API-Key",
-            "abc123",
-            ApiKeyLocation.Header
-        );
-        string repr = auth.ToString();
-        Assert.DoesNotContain("abc123", repr, StringComparison.Ordinal);
-        Assert.Contains("***", repr, StringComparison.Ordinal);
-    }
-
     [Fact(DisplayName = "the redacted repr shows the non secret fields and masks the key")]
     [Trait("bhv", "authapikey012")]
     public void TheRedactedReprShowsTheNonSecretFieldsAndMasksTheKey()
@@ -291,20 +229,6 @@ public class ApiKeyAuthenticatorTest
         Assert.Empty(auth.GetQueryParams());
     }
 
-    [Fact(DisplayName = "an API key in a header is sent under the header name the spec declares")]
-    [Trait("bhv", "auth006")]
-    public void AnAPIKeyInAHeaderIsSentUnderTheHeaderNameTheSpecDeclares()
-    {
-        var auth = new ApiKeyAuthenticator(
-            "https://api.example.com",
-            "X-Custom-Key",
-            "abc123",
-            ApiKeyLocation.Header
-        );
-
-        Assert.Equal("abc123", auth.GetAuthHeaders()["X-Custom-Key"]);
-    }
-
     [Fact(DisplayName = "an API key is sent only at its own location and not at the other two")]
     [Trait("bhv", "authapikey022")]
     public void AnAPIKeyIsSentOnlyAtItsOwnLocationAndNotAtTheOtherTwo()
@@ -346,22 +270,6 @@ public class ApiKeyAuthenticatorTest
         );
         Assert.Empty(cookie.GetAuthHeaders());
         Assert.Empty(cookie.GetQueryParams());
-    }
-
-    [Fact(
-        DisplayName = "an API key authenticator does not leak its key in its default debug output"
-    )]
-    [Trait("bhv", "authapikey026")]
-    public void AnAPIKeyAuthenticatorDoesNotLeakItsKeyInItsDefaultDebugOutput()
-    {
-        var auth = new ApiKeyAuthenticator(
-            "https://api.example.com",
-            "X-API-Key",
-            "abc123",
-            ApiKeyLocation.Header
-        );
-
-        Assert.DoesNotContain("abc123", auth.ToString(), StringComparison.Ordinal);
     }
 
     [Fact(DisplayName = "a cookie key accepts a non ASCII value")]

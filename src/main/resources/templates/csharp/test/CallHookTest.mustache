@@ -84,14 +84,6 @@ public class CallHookTest
         Assert.Equal(new Dictionary<string, string> { ["X-a"] = "a" }, reader.Seen);
     }
 
-    [Fact(DisplayName = "a chain of hooks that observe nothing returns no observer")]
-    [Trait("bhv", "merged028")]
-    public void AChainOfHooksThatObserveNothingReturnsNoObserver()
-    {
-        ICallHook chain = ICallHook.Chain(new Probe("a", [], observes: false), new Probe("b", [], observes: false));
-
-        Assert.Null(chain.Start(Info, new Dictionary<string, string>()));
-    }
 
     [Fact(DisplayName = "a later hook that refuses the call finishes the observers already started and the caller gets its error")]
     [Trait("bhv", "hooks025")]

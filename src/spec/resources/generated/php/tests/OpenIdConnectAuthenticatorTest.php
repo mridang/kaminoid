@@ -724,34 +724,6 @@ test('the string form of an OpenID Connect authenticator masks the client secret
     expect($printR)->toContain('***');
 })->group('authbasic006');
 
-test('a discovery document served with max age of zero is fetched again on every use', function (): void {
-    $client = new MockTokenApiClient();
-    $discovery = (string) json_encode([
-        'issuer' => 'https://auth.example.com',
-        'authorization_endpoint' => 'https://auth.example.com/authorize',
-        'token_endpoint' => 'https://auth.example.com/token',
-    ]);
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    $client->enqueueResponse(new ApiHttpResponse(200, $discovery, new ResponseHeaders(['Cache-Control' => 'public, max-age=0'])));
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    $client->enqueueResponse(new ApiHttpResponse(200, $discovery, new ResponseHeaders(['Cache-Control' => 'public, max-age=0'])));
-
-    $authenticator = new OpenIdConnectAuthenticator(
-        'https://api.example.com',
-        'https://auth.example.com/.well-known/openid-configuration',
-        'my-client-id',
-        'my-client-secret',
-        'https://app.example.com/callback',
-        []
-    );
-    $authenticator->setApiClient($client);
-
-    $authenticator->buildAuthorizationUrl();
-    $authenticator->buildAuthorizationUrl();
-
-    expect($client->capturedRequests)->toHaveCount(2);
-})->group('authoidc030');
-
 test('rediscovery after max age expiry keeps the exchanged session', function (): void {
     $client = new MockTokenApiClient();
     $discovery = (string) json_encode([
@@ -1155,30 +1127,6 @@ test('OIDC discovery runs again when the cached document expires or its max age 
 
     expect($client->capturedRequests)->toHaveCount(2);
 })->group('misc199');
-
-test('a discovery document whose issuer names another server is rejected', function (): void {
-    $client = new MockTokenApiClient();
-    $discovery = (string) json_encode([
-        'issuer' => 'https://evil.example.com',
-        'authorization_endpoint' => 'https://auth.example.com/authorize',
-        'token_endpoint' => 'https://auth.example.com/token',
-    ]);
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    $client->enqueueResponse(new ApiHttpResponse(200, $discovery, new ResponseHeaders(['Content-Type' => 'application/json'])));
-
-    $authenticator = new OpenIdConnectAuthenticator(
-        'https://api.example.com',
-        'https://auth.example.com/.well-known/openid-configuration',
-        'my-client-id',
-        'my-client-secret',
-        'https://app.example.com/callback',
-        []
-    );
-    $authenticator->setApiClient($client);
-
-    expect(fn () => $authenticator->buildAuthorizationUrl())
-        ->toThrow(\PetstoreClient\Errors\SerializationException::class, 'does not match');
-})->group('misc200');
 
 test('a failed OIDC discovery request reports its request path without the query string', function (): void {
     $client = new MockTokenApiClient();

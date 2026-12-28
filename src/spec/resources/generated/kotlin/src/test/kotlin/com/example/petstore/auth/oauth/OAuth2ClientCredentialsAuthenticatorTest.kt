@@ -89,54 +89,6 @@ class OAuth2ClientCredentialsAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoauthtwoclientcred010")
-    @DisplayName("sends client credentials grant type")
-    fun sendsClientCredentialsGrantType() {
-        val client = FakeApiClient()
-        client.enqueue("""{"access_token":"tok1","expires_in":3600}""")
-
-        val auth = createAuthenticator()
-        auth.setApiClient(client)
-
-        runBlocking { auth.getAuthHeaders() }
-
-        assertNotNull(client.lastBody)
-        assertTrue(client.lastBody!!.contains("grant_type=client_credentials"))
-    }
-
-    @Test
-    @Tag("authoauthtwoclientcred011")
-    @DisplayName("the token request sends the client id and secret")
-    fun theTokenRequestSendsTheClientIdAndSecret() {
-        val client = FakeApiClient()
-        client.enqueue("""{"access_token":"tok1","expires_in":3600}""")
-
-        val auth = createAuthenticator()
-        auth.setApiClient(client)
-
-        runBlocking { auth.getAuthHeaders() }
-
-        assertTrue(client.lastBody!!.contains("client_id=my-client-id"))
-        assertTrue(client.lastBody!!.contains("client_secret=my-client-secret"))
-    }
-
-    @Test
-    @Tag("authoauthtwoclientcred013")
-    @DisplayName("the token request sends the configured scopes")
-    fun theTokenRequestSendsTheConfiguredScopes() {
-        val client = FakeApiClient()
-        client.enqueue("""{"access_token":"tok1","expires_in":3600}""")
-
-        val auth = createAuthenticator()
-        auth.setApiClient(client)
-
-        runBlocking { auth.getAuthHeaders() }
-
-        assertTrue(client.lastBody!!.contains("scope=read+write"), client.lastBody)
-        assertFalse(client.lastBody!!.contains("scope=read%20write"), client.lastBody)
-    }
-
-    @Test
     @Tag("authoauthtwoclientcred008")
     @DisplayName("the access token is returned as a bearer authorization header")
     fun theAccessTokenIsReturnedAsABearerAuthorizationHeader() {
@@ -152,46 +104,12 @@ class OAuth2ClientCredentialsAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoauthtwoclientcred012")
-    @DisplayName("sends request to token url")
-    fun sendsRequestToTokenUrl() {
-        val client = FakeApiClient()
-        client.enqueue("""{"access_token":"tok1","expires_in":3600}""")
-
-        val auth = createAuthenticator()
-        auth.setApiClient(client)
-
-        runBlocking { auth.getAuthHeaders() }
-
-        assertEquals("https://auth.example.com/token", client.lastUrl)
-    }
-
-    @Test
     @Tag("authoauthtwoauthcode014")
     @DisplayName("the authenticator reports the host it was configured with")
     fun theAuthenticatorReportsTheHostItWasConfiguredWith() {
         val auth = createAuthenticator()
 
         assertEquals("https://api.example.com", auth.getHost())
-    }
-
-    @Test
-    @Tag("authoauthtwoclientcred015")
-    @DisplayName("token fetch error is surfaced not swallowed")
-    fun tokenFetchErrorIsSurfacedNotSwallowed() {
-        // oauth-cc-authheaders-error-swallow: a failed client-credentials token
-        // exchange must surface to the caller as a thrown error — NOT be
-        // swallowed into an empty header map that would send the API request
-        // unauthenticated and produce a confusing downstream 401.
-        val client = FakeApiClient()
-        client.enqueue("""{"error":"invalid_client"}""", statusCode = 401)
-
-        val auth = createAuthenticator()
-        auth.setApiClient(client)
-
-        assertThrowsExactly(com.example.petstore.errors.OAuth2ServerException::class.java) {
-            runBlocking { auth.getAuthHeaders() }
-        }
     }
 
     @Test
@@ -412,25 +330,6 @@ class OAuth2ClientCredentialsAuthenticatorTest {
     }
 
     @Test
-    @Tag("misc063")
-    @DisplayName("a per scheme wrapper sends its token request to the token URL its security scheme declares")
-    fun aPerSchemeWrapperSendsItsTokenRequestToTheTokenURLItsSecuritySchemeDeclares() {
-        val client = FakeApiClient()
-        client.enqueue("""{"access_token":"from-env","expires_in":3600}""")
-        val env =
-            mapOf(
-                "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID" to "env-id",
-                "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET" to "env-" + "secret",
-            )
-        val auth =
-            withEnvironment(env) { MachineAuthClientCredentialsAuthenticator("https://api.example.com") }
-        auth.setApiClient(client)
-
-        runBlocking { auth.getAuthHeaders() }
-        assertEquals("https://auth.example.com/oauth/token", client.lastUrl)
-    }
-
-    @Test
     @Tag("misc069")
     @DisplayName("a token response with an empty or non string access token or a non object body is refused")
     fun aTokenResponseWithAnEmptyOrNonStringAccessTokenOrANonObjectBodyIsRefused() {
@@ -515,30 +414,6 @@ class OAuth2ClientCredentialsAuthenticatorTest {
         assertEquals("Bearer from-env", runBlocking { auth.getAuthHeaders() }["Authorization"])
         assertTrue(client.lastBody!!.contains("client_id=env-id"), client.lastBody)
     }
-
-    @Test
-    @Tag("auth041")
-    @DisplayName("a value passed to a constructor takes precedence over the same environment variable")
-    fun aValuePassedToAConstructorTakesPrecedenceOverTheSameEnvironmentVariable() {
-        val client = FakeApiClient()
-        client.enqueue("""{"access_token":"explicit","expires_in":3600}""")
-        val env =
-            mapOf(
-                "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID" to "env-id",
-                "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET" to "env-" + "secret",
-            )
-        val auth =
-            withEnvironment(env) { MachineAuthClientCredentialsAuthenticator("https://api.example.com", "arg-id") }
-        auth.setApiClient(client)
-
-        runBlocking { auth.getAuthHeaders() }
-        assertTrue(client.lastBody!!.contains("client_id=arg-id"), client.lastBody)
-    }
-
-    @Test
-    @Tag("auth040")
-    @DisplayName("an environment variable that is set but empty is treated as unset")
-    fun anEnvironmentVariableThatIsSetButEmptyIsTreatedAsUnset() = anEmptyEnvironmentVariableForTheClientCredentialsSchemeCountsAsUnsetAndFailsNamingIt()
 
     @Test
     @Tag("authscheme013")

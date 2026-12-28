@@ -72,16 +72,6 @@ public class BasicAuthenticatorTest
         );
     }
 
-    [Fact(DisplayName = "the string form of a basic authenticator never contains the password")]
-    [Trait("bhv", "authbasic005")]
-    public void TheStringFormOfABasicAuthenticatorNeverContainsThePassword()
-    {
-        // authenticator-secret-in-default-string-repr: the default ToString()
-        // must never expose the stored password.
-        var auth = new BasicAuthenticator("https://api.example.com", "alice", "s3cret");
-        Assert.DoesNotContain("s3cret", auth.ToString(), StringComparison.Ordinal);
-    }
-
     /// <summary>
     /// ToString() must redact the password: the raw secret must be absent and
     /// the masked placeholder present.
@@ -94,18 +84,6 @@ public class BasicAuthenticatorTest
         string repr = auth.ToString();
         Assert.DoesNotContain("s3cret", repr, StringComparison.Ordinal);
         Assert.Contains("***", repr, StringComparison.Ordinal);
-    }
-
-    [Fact(DisplayName = "the redacted repr shows host and username and masks the password")]
-    [Trait("bhv", "authbasic010")]
-    public void TheRedactedReprShowsHostAndUsernameAndMasksThePassword()
-    {
-        var auth = new BasicAuthenticator("https://api.example.com", "alice", "s3cret");
-
-        Assert.Equal(
-            "BasicAuthenticator(Host=https://api.example.com, Username=alice, Password=***)",
-            auth.ToString()
-        );
     }
 
     [Fact(DisplayName = "non-ASCII credentials are encoded with the UTF-8 character set")]

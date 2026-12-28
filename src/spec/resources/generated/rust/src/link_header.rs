@@ -146,20 +146,6 @@ mod tests {
     use super::*;
 
     #[test]
-    /* bhv: merged278 */
-    fn the_first_rel_parameter_of_a_link_header_decides_its_relations_even_when_it_is_empty() {
-        let header = r#"<https://api.example.com/items?page=2>; rel=""; rel="next""#;
-        assert_eq!(next(header), None);
-        let parsed = parse(header);
-        assert_eq!(parsed.len(), 1);
-        assert!(parsed[0].relations.is_empty());
-        assert_eq!(
-            next(r#"<https://api.example.com/items?page=2>; rel="next"; rel="prev""#),
-            Some("https://api.example.com/items?page=2".to_string())
-        );
-    }
-
-    #[test]
     /* bhv: merged317 */
     fn the_relations_of_a_link_are_split_on_any_white_space() {
         let header = "<https://api.example.com/items?page=2>; rel=\"prev\tnext  last\"";

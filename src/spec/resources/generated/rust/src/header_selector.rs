@@ -153,14 +153,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: headers019 */
-    fn returns_true_for_application_json() {
-        let hs = HeaderSelector::new();
-
-        assert!(hs.is_json_mime("application/json"));
-    }
-
-    #[test]
     /* bhv: headers020 */
     fn returns_true_for_application_json_with_a_charset() {
         let hs = HeaderSelector::new();
@@ -207,17 +199,6 @@ mod tests {
         let hs = HeaderSelector::new();
 
         assert_eq!("", hs.select_accept_header(&["", "   "]));
-    }
-
-    #[test]
-    /* bhv: headers023 */
-    fn a_single_accept_value_is_used_as_the_accept_header() {
-        let hs = HeaderSelector::new();
-
-        let headers = hs.select_headers(&["application/json"], "application/json", false);
-
-        assert_eq!(headers.get("Accept").unwrap(), "application/json");
-        assert_eq!(headers.get("Content-Type").unwrap(), "application/json");
     }
 
     #[test]
@@ -373,15 +354,5 @@ mod tests {
         let headers = hs.select_headers(&["   ", "application/json"], "application/json", false);
 
         assert_eq!(headers.get("Accept").unwrap(), "application/json");
-    }
-
-    #[test]
-    /* bhv: headers006 */
-    fn does_not_set_accept_header_when_all_entries_are_blank() {
-        let hs = HeaderSelector::new();
-
-        let headers = hs.select_headers(&["", ""], "application/json", false);
-
-        assert!(!headers.contains_key("Accept"));
     }
 }

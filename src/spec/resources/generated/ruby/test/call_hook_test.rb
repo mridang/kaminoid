@@ -155,18 +155,6 @@ describe Petstore::Client::CallHook do
     _(chain.start(info, {})).must_be_nil
   end
 
-  # bhv: merged028
-  it 'a chain of hooks that observe nothing returns no observer' do
-    silent = Class.new do
-      def start(_info, _headers)
-        nil
-      end
-    end.new
-    chain = Petstore::Client::CallHook.chain(silent, silent, silent)
-
-    _(chain.start(info, {})).must_be_nil
-  end
-
   # bhv: merged029
   it 'a chain of no hooks does nothing' do
     observer = Petstore::Client::CallHook.chain.start(info, {})

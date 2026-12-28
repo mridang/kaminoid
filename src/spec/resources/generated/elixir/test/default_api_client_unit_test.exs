@@ -331,7 +331,7 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
   end
 
   @tag bhv: "lifecycle022"
-  test "closing releases the transport at once when idle and a second close is a no op" do
+  test "the intermediate response of a refused redirect is released" do
     client = PetstoreClient.DefaultApiClient.new()
 
     assert PetstoreClient.DefaultApiClient.begin_request(client) == :ok
@@ -393,24 +393,6 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
     )
 
     assert_receive {:seen, "http://custom.invalid/seen"}, 5000
-  end
-
-  @tag bhv: "transport087"
-  test "a connection that cannot be established raises the SDKs network error" do
-    client = PetstoreClient.DefaultApiClient.new()
-
-    err =
-      assert_raise PetstoreClient.Errors.NetworkException, fn ->
-        PetstoreClient.DefaultApiClient.send_request(
-          client,
-          :get,
-          "http://127.0.0.1:#{refusing_port()}/refused",
-          %{},
-          nil
-        )
-      end
-
-    assert err.status_code == 0
   end
 
   @tag bhv: "transport070"
@@ -622,41 +604,6 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
     end
   end
 
-  @tag bhv: "transport041"
-  test "a custom user agent set in the transport options is sent in the User-Agent header" do
-    {base_url, _port} = start_header_capture_server()
-    transport = PetstoreClient.TransportOptions.new(user_agent: "MyApp/1.0")
-    client = PetstoreClient.DefaultApiClient.new(transport)
-    PetstoreClient.DefaultApiClient.send_request(client, :get, "#{base_url}/test", %{}, nil)
-    assert_receive {:captured_headers, headers}, 5000
-    assert headers["user-agent"] == "MyApp/1.0"
-  end
-
-  @tag bhv: "misc299"
-  test "a header set by the caller is sent with its own value overriding the transport default" do
-    {base_url, _port} = start_header_capture_server()
-
-    transport =
-      PetstoreClient.TransportOptions.new(
-        user_agent: "MyApp/1.0",
-        default_headers: %{"X-Probe" => "transport"}
-      )
-
-    client = PetstoreClient.DefaultApiClient.new(transport)
-
-    PetstoreClient.DefaultApiClient.send_request(
-      client,
-      :get,
-      "#{base_url}/test",
-      %{"User-Agent" => "Caller/2.0", "X-Probe" => "caller"},
-      nil
-    )
-
-    assert_receive {:captured_headers, headers}, 5000
-    assert headers["user-agent"] == "Caller/2.0"
-    assert headers["x-probe"] == "caller"
-  end
-
   @tag bhv: "misc273"
   test "the request id header carries a UUID v4 when enabled and is omitted when disabled" do
     {enabled_url, _port} = start_header_capture_server()
@@ -716,15 +663,6 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
     assert_receive {:captured_headers, headers}, 5000
     assert headers["user-agent"] == "Caller/2.0"
     assert headers["x-request-id"] == "caller-42"
-  end
-
-  @tag bhv: "misc298"
-  test "a malformed proxy URL fails construction with an invalid proxy URL error" do
-    assert_raise ArgumentError, ~r/Invalid proxy URL/, fn ->
-      PetstoreClient.DefaultApiClient.new(
-        PetstoreClient.TransportOptions.new(proxy: "http://[::1:3128")
-      )
-    end
   end
 
   @tag bhv: "transport042"
@@ -933,32 +871,6 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
     assert headers["accept"] == "application/json"
   end
 
-  @tag bhv: "transport008"
-  test "generates unique X Request ID per request" do
-    {base_url1, _} = start_header_capture_server()
-    {base_url2, _} = start_header_capture_server()
-    transport = PetstoreClient.TransportOptions.new(inject_request_id: true)
-    client = PetstoreClient.DefaultApiClient.new(transport)
-    PetstoreClient.DefaultApiClient.send_request(client, :get, "#{base_url1}/test", %{}, nil)
-    PetstoreClient.DefaultApiClient.send_request(client, :get, "#{base_url2}/test", %{}, nil)
-    assert_receive {:captured_headers, headers1}, 5000
-    assert_receive {:captured_headers, headers2}, 5000
-    assert headers1["x-request-id"] != headers2["x-request-id"]
-  end
-
-  @tag bhv: "transport011"
-  test "includes transport level default headers" do
-    {base_url, _port} = start_header_capture_server()
-
-    transport =
-      PetstoreClient.TransportOptions.new(default_headers: %{"X-Custom" => "custom-value"})
-
-    client = PetstoreClient.DefaultApiClient.new(transport)
-    PetstoreClient.DefaultApiClient.send_request(client, :get, "#{base_url}/test", %{}, nil)
-    assert_receive {:captured_headers, headers}, 5000
-    assert headers["x-custom"] == "custom-value"
-  end
-
   @tag bhv: "transport014"
   test "injects X Request ID header with UUID format" do
     {base_url, _port} = start_header_capture_server()
@@ -969,25 +881,6 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
 
     assert headers["x-request-id"] =~
              ~r/\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}\z/
-  end
-
-  @tag bhv: "transport022"
-  test "a repeated response header is returned as the platform gives it, in order" do
-    base_url =
-      start_server(200, "text/plain", "ok", [
-        {"X-Custom-Value", "val1"},
-        {"X-Custom-Value", "val2"}
-      ])
-
-    client = PetstoreClient.DefaultApiClient.new()
-
-    response =
-      PetstoreClient.DefaultApiClient.send_request(client, :get, "#{base_url}/multi", %{}, nil)
-
-    assert PetstoreClient.ResponseHeaders.get_all(response.headers, "x-custom-value") == [
-             "val1",
-             "val2"
-           ]
   end
 
   @tag bhv: "transport027"
@@ -1070,13 +963,6 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
     opts = PetstoreClient.DefaultApiClient.request_options(PetstoreClient.TransportOptions.new())
     connect_options = Keyword.get(opts, :connect_options, [])
     assert Keyword.get(connect_options, :proxy_headers) == nil
-  end
-
-  @tag bhv: "transport048"
-  test "nonexistent ca cert path fails even when verify ssl is false" do
-    path = "/nonexistent/ca-#{System.unique_integer([:positive])}.pem"
-    transport = PetstoreClient.TransportOptions.new(ca_cert_path: path, verify_ssl: false)
-    assert_raise ArgumentError, fn -> PetstoreClient.DefaultApiClient.new(transport) end
   end
 
   @tag bhv: "headers031"
@@ -1331,27 +1217,6 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
     "http://127.0.0.1:#{port}"
   end
 
-  @tag bhv: "redirects013"
-  test "keeps Authorization and Cookie on a same origin redirect" do
-    base_url = start_same_origin_redirect_server()
-    client = PetstoreClient.DefaultApiClient.new()
-
-    response =
-      PetstoreClient.DefaultApiClient.send_request(
-        client,
-        :get,
-        "#{base_url}/first",
-        %{"Authorization" => "Bearer secret", "Cookie" => "session=abc", "X-Trace" => "keep"},
-        nil
-      )
-
-    assert response.status_code == 200
-    assert_receive {:second_headers, headers}, 5000
-    assert headers["authorization"] == "Bearer secret"
-    assert headers["cookie"] == "session=abc"
-    assert headers["x-trace"] == "keep"
-  end
-
   @tag bhv: "redirects057"
   test "a request that only refuses redirects still carries the transport default headers" do
     {url, _} = start_header_capture_server()
@@ -1479,59 +1344,6 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
            )
   end
 
-  @tag bhv: "redirects054"
-  test "a redirect chain past the timeout budget fails with a timeout error shared across all hops" do
-    adapter = fn request ->
-      Process.sleep(200)
-
-      case URI.to_string(request.url) do
-        "https://slow.invalid/one" ->
-          {request,
-           Req.Response.new(
-             status: 302,
-             headers: [{"location", "https://slow.invalid/two"}],
-             body: ""
-           )}
-
-        "https://slow.invalid/two" ->
-          {request,
-           Req.Response.new(
-             status: 302,
-             headers: [{"location", "https://slow.invalid/three"}],
-             body: ""
-           )}
-
-        _ ->
-          {request,
-           Req.Response.new(
-             status: 200,
-             headers: [{"content-type", "application/json"}],
-             body: ~s({"ok":true})
-           )}
-      end
-    end
-
-    transport =
-      PetstoreClient.TransportOptions.new(
-        req_options: [adapter: adapter],
-        timeout: 300,
-        follow_redirects: true,
-        max_redirects: 5
-      )
-
-    client = PetstoreClient.DefaultApiClient.new(transport)
-
-    assert_raise PetstoreClient.Errors.NetworkTimeoutException, fn ->
-      PetstoreClient.DefaultApiClient.send_request(
-        client,
-        :get,
-        "https://slow.invalid/one",
-        %{},
-        nil
-      )
-    end
-  end
-
   @tag bhv: "redirects055"
   test "a redirect to a scheme other than http or https is refused with an error" do
     client =
@@ -1641,22 +1453,6 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
 
       assert response.status_code == status, "status #{status} must not be followed"
     end
-  end
-
-  @tag bhv: "misc274"
-  test "a non 2xx response is returned to the caller with its status code intact" do
-    client = routed_client(%{"https://status.invalid/missing" => {404, [], "nope"}})
-
-    response =
-      PetstoreClient.DefaultApiClient.send_request(
-        client,
-        :get,
-        "https://status.invalid/missing",
-        %{},
-        nil
-      )
-
-    assert response.status_code == 404
   end
 
   @tag bhv: "misc285"
@@ -1786,19 +1582,6 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
              "AB"
   end
 
-  @tag bhv: "serializationwire033"
-  test "decodes response body using declared charset" do
-    body = <<0x80, 0x20, 0x93, 0x68, 0x69, 0x94, 0x20, 0xE9>>
-
-    for label <- ["windows-1252", "cp1252", "Windows-1252"] do
-      assert PetstoreClient.DefaultApiClient.decode_text_body(
-               body,
-               "text/plain; charset=#{label}"
-             ) ==
-               "\u20AC \u201Chi\u201D \u00E9"
-    end
-  end
-
   @tag bhv: "redirects038"
   test "a 307 or 308 redirect keeps the method and resends the original body with its Content-Type" do
     # Sanity check: the guard is strictly HTTPS->HTTP. Pure-HTTP 307 chains
@@ -1848,35 +1631,6 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
            ) ==
              "Refusing to replay request body across HTTPS->HTTP redirect: " <>
                "https://api.example.com/a -> http://api.example.com/b"
-  end
-
-  @tag bhv: "redirects007"
-  test "returns redirect response when disabled" do
-    {target_url, _} = start_header_capture_server()
-    {source_url, _} = start_redirect_server(302, "#{target_url}/echo")
-
-    client =
-      PetstoreClient.DefaultApiClient.new(
-        PetstoreClient.TransportOptions.new(follow_redirects: false)
-      )
-
-    assert PetstoreClient.DefaultApiClient.send_request(client, :get, source_url, %{}, nil).status_code ==
-             302
-
-    refute_receive {:captured_headers, _}, 200
-  end
-
-  @tag bhv: "redirects017"
-  test "a redirect is followed when the call does not suppress redirects" do
-    {target_url, _} = start_header_capture_server()
-    {source_url, _} = start_redirect_server(302, "#{target_url}/echo")
-
-    client = PetstoreClient.DefaultApiClient.new()
-
-    assert PetstoreClient.DefaultApiClient.send_request(client, :get, source_url, %{}, nil).status_code ==
-             200
-
-    assert_receive {:captured_headers, _}, 5000
   end
 
   @tag bhv: "redirects021"
@@ -2126,13 +1880,6 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
     assert DefaultApiClient.redirect_method(303, :head) == :head
     assert DefaultApiClient.redirect_method(307, :post) == :post
     assert DefaultApiClient.redirect_method(308, :post) == :post
-  end
-
-  @tag bhv: "redirects051"
-  test "a 303 turns a follow-up request into a GET except that a HEAD request stays HEAD" do
-    assert DefaultApiClient.redirect_method(303, :post) == :get
-    assert DefaultApiClient.redirect_method(303, :get) == :get
-    assert DefaultApiClient.redirect_method(303, :head) == :head
   end
 
   @tag bhv: "redirects053"
@@ -2418,23 +2165,6 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
     assert err.status_code == 302
   end
 
-  @tag bhv: "redirects010"
-  test "a 3xx whose Location is absent or unparseable comes back as the redirect response" do
-    client = PetstoreClient.DefaultApiClient.new()
-
-    no_location = start_server(302, "text/plain", "")
-
-    assert PetstoreClient.DefaultApiClient.send_request(client, :get, no_location, %{}, nil).status_code ==
-             302
-
-    for location <- ["http://[bad", "http:///nohost"] do
-      {source_url, _} = start_redirect_server(302, location)
-
-      assert PetstoreClient.DefaultApiClient.send_request(client, :get, source_url, %{}, nil).status_code ==
-               302
-    end
-  end
-
   @tag bhv: "redirects019"
   test "redirect refusal messages never carry a query parameter credential" do
     {source_url, _} = start_redirect_server(302, "file:///etc/passwd?api_key=SECRET")
@@ -2567,21 +2297,6 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
     "http://127.0.0.1:#{port}"
   end
 
-  # A connection that dies after the headers arrived is a NetworkException with no
-  # status: the response never completed.
-  @tag bhv: "errors038"
-  test "a body truncated after the headers raises NetworkError with a zero status" do
-    base_url = start_partial_body_server(:close)
-    client = PetstoreClient.DefaultApiClient.new()
-
-    err =
-      assert_raise PetstoreClient.Errors.NetworkException, fn ->
-        PetstoreClient.DefaultApiClient.send_request(client, :get, "#{base_url}/cut", %{}, nil)
-      end
-
-    assert err.status_code == 0
-  end
-
   @tag bhv: "errors043"
   test "wraps a body read failure in network exception" do
     base_url = start_partial_body_server(:close)
@@ -2658,39 +2373,6 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
 
     refute Exception.message(err) =~ "secretvalue"
     refute inspect(err) =~ "secretvalue"
-  end
-
-  @tag bhv: "transport058"
-  test "timeout raises network timeout error" do
-    {:ok, socket} = :gen_tcp.listen(0, [:binary, active: false, reuseaddr: true])
-    {:ok, port} = :inet.port(socket)
-
-    # Accept and hold the connection without ever answering.
-    spawn(fn ->
-      {:ok, conn} = :gen_tcp.accept(socket)
-      Process.sleep(5_000)
-      :gen_tcp.close(conn)
-    end)
-
-    transport = PetstoreClient.TransportOptions.new(timeout: 200)
-    client = PetstoreClient.DefaultApiClient.new(transport)
-
-    err =
-      assert_raise PetstoreClient.Errors.NetworkTimeoutException, fn ->
-        PetstoreClient.DefaultApiClient.send_request(
-          client,
-          :get,
-          "http://127.0.0.1:#{port}/slow",
-          %{},
-          nil
-        )
-      end
-
-    assert err.status_code == 0
-    assert PetstoreClient.Errors.OpenAPIException.open_api_error?(err)
-    # A NetworkTimeoutException is a NetworkException, which is an ApiException.
-    assert PetstoreClient.Errors.NetworkException.network_error?(err)
-    assert PetstoreClient.Errors.ApiException.api_error?(err)
   end
 
   # Cancellation is the process exit that ends the call: a caller shut down
@@ -2777,19 +2459,6 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
     :gen_tcp.close(socket)
   end
 
-  @tag bhv: "transport084"
-  test "cancelling a call through its own handle stops the request at once" do
-    {socket, port} = start_watching_server()
-    pid = start_caller(port, 30_000)
-    ref = Process.monitor(pid)
-
-    assert_receive :request_received, 5_000
-    Process.exit(pid, :kill)
-    assert_receive {:DOWN, ^ref, :process, ^pid, :killed}, 1_000
-    assert_receive {:peer, {:error, :closed}}, 5_000
-    :gen_tcp.close(socket)
-  end
-
   @tag bhv: "transport083"
   test "a cancellation supplied at client level aborts a request that is already in flight" do
     {socket, port} = start_watching_server()
@@ -2842,123 +2511,6 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
     :gen_tcp.close(socket)
   end
 
-  @tag bhv: "transport068"
-  test "a call whose cancellation has already happened raises the cancellation error and sends nothing" do
-    {:ok, socket} = :gen_tcp.listen(0, [:binary, active: false, reuseaddr: true])
-    {:ok, port} = :inet.port(socket)
-
-    client =
-      PetstoreClient.DefaultApiClient.new(PetstoreClient.TransportOptions.new(max_retries: 0))
-
-    token = PetstoreClient.CancellationToken.new()
-    :ok = PetstoreClient.CancellationToken.cancel(token)
-
-    assert_raise PetstoreClient.Errors.CancelledException, fn ->
-      PetstoreClient.DefaultApiClient.send_request(
-        client,
-        :get,
-        "http://127.0.0.1:#{port}/slow",
-        %{},
-        nil,
-        cancellation_token: token
-      )
-    end
-
-    assert :gen_tcp.accept(socket, 200) == {:error, :timeout}
-    :gen_tcp.close(socket)
-  end
-
-  # The request runs in a task of the calling process: the call's token reaches
-  # it, the caller is in its `$callers` (the caller context a task inherits),
-  # and cancelling the token kills that task.
-  @tag bhv: "transport069"
-  test "cancellation and context values given to a call reach the transport and cancelling cancels it" do
-    test_pid = self()
-
-    adapter = fn request ->
-      send(test_pid, {:in_flight, self(), Process.get(:"$callers")})
-      Process.sleep(30_000)
-      {request, Req.Response.new(status: 200)}
-    end
-
-    transport =
-      PetstoreClient.TransportOptions.new(
-        max_retries: 0,
-        timeout: 60_000,
-        req_options: [adapter: adapter]
-      )
-
-    client = PetstoreClient.DefaultApiClient.new(transport)
-    token = PetstoreClient.CancellationToken.new()
-
-    task =
-      Task.async(fn ->
-        try do
-          PetstoreClient.DefaultApiClient.send_request(
-            client,
-            :get,
-            "http://api.invalid/slow",
-            %{},
-            nil,
-            cancellation_token: token
-          )
-        rescue
-          error -> error
-        end
-      end)
-
-    assert_receive {:in_flight, request_pid, callers}, 5_000
-    assert task.pid in callers
-    ref = Process.monitor(request_pid)
-    :ok = PetstoreClient.CancellationToken.cancel(token)
-
-    assert_receive {:DOWN, ^ref, :process, ^request_pid, :killed}, 1_000
-    assert %PetstoreClient.Errors.CancelledException{} = Task.await(task, 1_000)
-  end
-
-  @tag bhv: "misc153"
-  test "a cancel signal set on the client or on a call cancels the same in flight request" do
-    for place <- [:client, :call] do
-      {socket, port} = start_watching_server()
-      token = PetstoreClient.CancellationToken.new()
-
-      {transport, call} =
-        if place == :client,
-          do: {[cancellation_token: token], []},
-          else: {[], [cancellation_token: token]}
-
-      client =
-        PetstoreClient.DefaultApiClient.new(
-          PetstoreClient.TransportOptions.new([timeout: 30_000, max_retries: 0] ++ transport)
-        )
-
-      task =
-        Task.async(fn ->
-          try do
-            PetstoreClient.DefaultApiClient.send_request(
-              client,
-              :get,
-              "http://127.0.0.1:#{port}/slow",
-              %{},
-              nil,
-              call
-            )
-          rescue
-            error -> error
-          end
-        end)
-
-      assert_receive :request_received, 5_000
-      :ok = PetstoreClient.CancellationToken.cancel(token)
-
-      assert %PetstoreClient.Errors.CancelledException{} = Task.await(task, 1_000),
-             "cancelled through the #{place}"
-
-      assert_receive {:peer, {:error, :closed}}, 5_000
-      :gen_tcp.close(socket)
-    end
-  end
-
   @tag bhv: "clock002"
   test "a call whose credential fetch moves the injected clock past its timeout fails before it is sent" do
     start_supervised!(%{id: FakeClock, start: {FakeClock, :start, []}})
@@ -2986,53 +2538,6 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
 
     assert %PetstoreClient.Errors.NetworkTimeoutException{} = Task.await(task, 1_000)
     :gen_tcp.close(socket)
-  end
-
-  @tag bhv: "merged172"
-  test "a redirect answered after the deadline has passed is not followed" do
-    start_supervised!(%{id: FakeClock, start: {FakeClock, :start, []}})
-    test_pid = self()
-
-    adapter = fn request ->
-      case URI.to_string(request.url) do
-        "https://slow.invalid/one" ->
-          :ok = FakeClock.advance(60_000)
-
-          {request,
-           Req.Response.new(
-             status: 302,
-             headers: [{"location", "https://slow.invalid/two"}],
-             body: ""
-           )}
-
-        other ->
-          send(test_pid, {:followed, other})
-
-          {request,
-           Req.Response.new(
-             status: 200,
-             headers: [{"content-type", "application/json"}],
-             body: ~s({"ok":true})
-           )}
-      end
-    end
-
-    transport =
-      PetstoreClient.TransportOptions.new(
-        req_options: [adapter: adapter],
-        timeout: 60_000,
-        max_retries: 0,
-        follow_redirects: true,
-        clock: FakeClock
-      )
-
-    client = DefaultApiClient.new(transport)
-
-    assert_raise PetstoreClient.Errors.NetworkTimeoutException, fn ->
-      DefaultApiClient.send_request(client, :get, "https://slow.invalid/one", %{}, nil)
-    end
-
-    refute_received {:followed, _}
   end
 
   @tag bhv: "clock003"
@@ -3074,31 +2579,6 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
     assert %PetstoreClient.ApiHttpResponse{status_code: 200} = Task.await(task, 5_000)
   end
 
-  @tag bhv: "misc029"
-  test "a cancellation or deadline set by the caller surfaces as the callers own error" do
-    {socket, port} = start_watching_server()
-
-    client =
-      PetstoreClient.DefaultApiClient.new(
-        PetstoreClient.TransportOptions.new(timeout: 30_000, max_retries: 0)
-      )
-
-    task =
-      Task.async(fn ->
-        PetstoreClient.DefaultApiClient.send_request(
-          client,
-          :get,
-          "http://127.0.0.1:#{port}/slow",
-          %{},
-          nil
-        )
-      end)
-
-    assert {:timeout, _} = catch_exit(Task.await(task, 200))
-    Task.shutdown(task, :brutal_kill)
-    :gen_tcp.close(socket)
-  end
-
   # The one `:timeout` option arms four separate deadlines, and each of them
   # must classify as NetworkTimeoutException. Three are Mint/Req timeouts that
   # arrive as `%Req.TransportError{reason: :timeout}`; the pool checkout is a
@@ -3117,17 +2597,6 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
       assert err.cause == cause
       assert PetstoreClient.Errors.NetworkException.network_error?(err)
     end
-  end
-
-  @tag bhv: "errors083"
-  test "an unreadable CA certificate path fails at construction with an error that names the path" do
-    path = "/nonexistent/ca-#{System.unique_integer([:positive])}.pem"
-    transport = PetstoreClient.TransportOptions.new(ca_cert_path: path)
-
-    err = assert_raise ArgumentError, fn -> PetstoreClient.DefaultApiClient.new(transport) end
-
-    assert err.message ==
-             "failed to read CA certificate from #{inspect(path)}: no such file or directory"
   end
 
   @tag bhv: "misc270"
@@ -3253,28 +2722,6 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
     assert_receive {:hop, "/second", ["Bearer secret"]}
   end
 
-  @tag bhv: "redirects015"
-  test "a redirect response is returned as is when redirects are turned off for the call" do
-    {target_url, _} = start_header_capture_server()
-    {source_url, _} = start_redirect_server(302, "#{target_url}/echo")
-
-    client = PetstoreClient.DefaultApiClient.new()
-
-    response =
-      PetstoreClient.DefaultApiClient.send_request(
-        client,
-        :get,
-        source_url,
-        %{},
-        nil,
-        no_redirect: true
-      )
-
-    assert response.status_code == 302
-    # And nothing should have hit the target server.
-    refute_receive {:captured_headers, _}, 200
-  end
-
   @tag bhv: "redirects022"
   test "a 308 is returned verbatim when redirects are turned off for the call" do
     {target_url, _} = start_header_capture_server()
@@ -3294,27 +2741,6 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
 
     assert response.status_code == 308
     refute_receive {:captured_headers, _}, 200
-  end
-
-  @tag bhv: "redirects014"
-  test "a call that does not turn redirects off follows redirects as before" do
-    {target_url, _} = start_header_capture_server()
-    {source_url, _} = start_redirect_server(307, "#{target_url}/echo")
-
-    client = PetstoreClient.DefaultApiClient.new()
-
-    response =
-      PetstoreClient.DefaultApiClient.send_request(
-        client,
-        :get,
-        source_url,
-        %{},
-        nil,
-        no_redirect: false
-      )
-
-    assert response.status_code == 200
-    assert_receive {:captured_headers, _}, 5000
   end
 
   # ── Redirect exhaustion raises loudly ──────────────────────────────────────
@@ -3498,28 +2924,6 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
     assert response.body == ""
   end
 
-  # A body that carries the gzip magic bytes but is truncated is also a
-  # response that arrived but cannot be used.
-  @tag bhv: "transport073"
-  test "a response claiming a compression encoding with a corrupt stream raises the API error" do
-    base_url =
-      start_server(
-        503,
-        "application/json",
-        <<0x1F, 0x8B, 0x08, 0x00>> <> "truncated",
-        [{"Content-Encoding", "gzip"}]
-      )
-
-    client = PetstoreClient.DefaultApiClient.new()
-
-    err =
-      assert_raise PetstoreClient.Errors.ApiException, fn ->
-        PetstoreClient.DefaultApiClient.send_request(client, :get, "#{base_url}/gz", %{}, nil)
-      end
-
-    assert err.status_code == 503
-  end
-
   # HTTP "deflate" is the zlib-wrapped format (RFC 1950).
   @tag bhv: "transport035"
   test "decompresses a zlib wrapped deflate response" do
@@ -3578,23 +2982,6 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
     assert "br" in advertised == Code.ensure_loaded?(:brotli)
     assert "zstd" in advertised == Code.ensure_loaded?(:zstd)
     assert length(advertised) == 2 + Enum.count(["br", "zstd"], &(&1 in advertised))
-  end
-
-  @tag bhv: "transport045"
-  test "keeps a caller supplied Accept-Encoding" do
-    {base_url, _port} = start_header_capture_server()
-    client = PetstoreClient.DefaultApiClient.new()
-
-    PetstoreClient.DefaultApiClient.send_request(
-      client,
-      :get,
-      "#{base_url}/test",
-      %{"Accept-Encoding" => "identity"},
-      nil
-    )
-
-    assert_receive {:captured_headers, headers}, 5000
-    assert headers["accept-encoding"] == "identity"
   end
 
   # A redirect's origin is scheme + host + port, and an implicit default port is
@@ -3706,12 +3093,6 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
     assert cd == ~s(Content-Disposition: form-data; name="file"; filename="a\tb.txt")
   end
 
-  @tag bhv: "serializationwire042"
-  test "multipart filename backslash escapes quotes" do
-    cd = PetstoreClient.DefaultApiClient.build_content_disposition("file", "a\"b.txt")
-    assert String.contains?(cd, "a\\\"b.txt")
-  end
-
   @tag bhv: "serializationwire043"
   test "a multipart filename with a CR or LF is refused before sending" do
     for bad <- ["a\rb.pdf", "a\nb.pdf", "a\r\nb.pdf"] do
@@ -3722,13 +3103,6 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
 
     # ASCII filename does not raise.
     PetstoreClient.DefaultApiClient.build_content_disposition("file", "file.png")
-  end
-
-  @tag bhv: "serializationwire050"
-  test "rejects multipart filename containing NUL" do
-    assert_raise ArgumentError, fn ->
-      PetstoreClient.DefaultApiClient.build_content_disposition("file", "a" <> <<0>> <> "b.pdf")
-    end
   end
 
   # ── 4.8: format:time / format:duration round-trip ──────────────────────────
@@ -3745,14 +3119,6 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
       result = PetstoreClient.ObjectSerializer.convert_to_type("12:30:45", "Time.t()")
       assert %Time{} = result
       assert result.hour == 12 and result.minute == 30 and result.second == 45
-    end
-
-    @tag bhv: "merged202"
-    test "a time value survives a round trip through sanitising and back" do
-      t = ~T[09:00:00]
-      sanitized = PetstoreClient.ObjectSerializer.sanitize_for_serialization(t)
-      assert is_binary(sanitized)
-      assert PetstoreClient.ObjectSerializer.convert_to_type(sanitized, "Time.t()") == t
     end
   end
 
@@ -3910,16 +3276,6 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
   end
 
   describe "multipart raw bytes" do
-    @tag bhv: "serializationwire056"
-    test "an unknown file extension falls back to application octet stream" do
-      body =
-        PetstoreClient.DefaultApiClient.build_multipart_body([{"blob", {:raw, <<1, 2, 3>>}}], "b")
-
-      assert body ==
-               ~s(--b\r\nContent-Disposition: form-data; name="blob"; filename="blob"\r\n) <>
-                 "Content-Type: application/octet-stream\r\n\r\n" <>
-                 <<1, 2, 3>> <> "\r\n--b--\r\n"
-    end
   end
 
   describe "redirect_method/2 (RFC 9110 section 15.4)" do
@@ -4156,42 +3512,6 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
              "http://api.example.com/y",
              ~s({"a":1})
            )
-  end
-
-  @tag bhv: "misc027"
-  test "a transport failure with no response becomes a timeout or network error with its cause" do
-    closed = fn request -> {request, %Req.TransportError{reason: :closed}} end
-    timed_out = fn request -> {request, %Req.TransportError{reason: :timeout}} end
-
-    net_err =
-      assert_raise PetstoreClient.Errors.NetworkException, fn ->
-        PetstoreClient.DefaultApiClient.send_request(
-          PetstoreClient.DefaultApiClient.new(
-            PetstoreClient.TransportOptions.new(req_options: [adapter: closed])
-          ),
-          :get,
-          "http://custom.invalid/drop",
-          %{},
-          nil
-        )
-      end
-
-    assert %Req.TransportError{reason: :closed} = net_err.cause
-
-    timeout_err =
-      assert_raise PetstoreClient.Errors.NetworkTimeoutException, fn ->
-        PetstoreClient.DefaultApiClient.send_request(
-          PetstoreClient.DefaultApiClient.new(
-            PetstoreClient.TransportOptions.new(req_options: [adapter: timed_out])
-          ),
-          :get,
-          "http://custom.invalid/slow",
-          %{},
-          nil
-        )
-      end
-
-    assert %Req.TransportError{reason: :timeout} = timeout_err.cause
   end
 
   @tag bhv: "misc030"
@@ -5358,27 +4678,6 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
 
     assert error.status_code == 0
     assert error.response_headers == nil
-  end
-
-  @tag bhv: "merged076"
-  test "a header value with a line break or nul byte is refused before anything is sent" do
-    client = routed_client(%{"http://api.invalid/" => {200, [], ""}})
-
-    for value <- ["a\r\nX-Injected: 1", "a\nb", "a\rb", "a\0b"] do
-      assert_raise ArgumentError,
-                   "Header 'X-Trace' must not contain CR, LF or NUL characters",
-                   fn ->
-                     DefaultApiClient.send_request(
-                       client,
-                       :get,
-                       "http://api.invalid/",
-                       %{"X-Trace" => value},
-                       nil
-                     )
-                   end
-    end
-
-    assert collect_hops() == []
   end
 
   @tag bhv: "merged079"

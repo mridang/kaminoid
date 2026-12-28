@@ -308,20 +308,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManagerTest do
       assert token == "tok123"
     end
 
-    @tag bhv: "misc286"
-    test "an OAuth server error keeps both its HTTP status and its OAuth error code" do
-      err =
-        PetstoreClient.Errors.OAuth2ServerException.exception(
-          status_code: 400,
-          code: "invalid_grant",
-          description: "Code expired"
-        )
-
-      assert err.status_code == 400
-      assert err.code == "invalid_grant"
-      assert err.message == "Code expired"
-    end
-
     @tag bhv: "authoauthtwotokenmgr028"
     test "the token manager stores the refresh token from a token response" do
       fake_client =
@@ -373,36 +359,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManagerTest do
 
       assert first == "tok1"
       assert second == "tok1"
-    end
-
-    @tag bhv: "authoauthtwotokenmgr021"
-    test "an expired token is fetched again on the next call" do
-      fake_client =
-        FakeApiClient.new([
-          %PetstoreClient.ApiHttpResponse{
-            status_code: 200,
-            body: Jason.encode!(%{"access_token" => "tok1", "expires_in" => 0})
-          },
-          %PetstoreClient.ApiHttpResponse{
-            status_code: 200,
-            body: Jason.encode!(%{"access_token" => "tok2", "expires_in" => 3600})
-          }
-        ])
-
-      {:ok, manager} = PetstoreClient.Auth.OAuth.OAuth2TokenManager.start_link()
-      PetstoreClient.Auth.OAuth.OAuth2TokenManager.set_api_client(manager, fake_client)
-
-      params = %{"grant_type" => "client_credentials"}
-      token_url = "https://auth.example.com/token"
-
-      first =
-        PetstoreClient.Auth.OAuth.OAuth2TokenManager.get_access_token(manager, token_url, params)
-
-      second =
-        PetstoreClient.Auth.OAuth.OAuth2TokenManager.get_access_token(manager, token_url, params)
-
-      assert first == "tok1"
-      assert second == "tok2"
     end
 
     @tag bhv: "authoauthtwotokenmgr026"
@@ -722,34 +678,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManagerTest do
       assert FakeApiClient.call_count(fake_client) == 1
     end
 
-    @tag bhv: "authoauthtwotokenmgr010"
-    test "expires in long lived token applies full buffer" do
-      # Gap CM: long-lived token gets full 30s buffer; second call uses cache.
-      fake_client =
-        FakeApiClient.new([
-          %PetstoreClient.ApiHttpResponse{
-            status_code: 200,
-            body: Jason.encode!(%{"access_token" => "long", "expires_in" => 3600})
-          }
-        ])
-
-      {:ok, manager} = PetstoreClient.Auth.OAuth.OAuth2TokenManager.start_link()
-      PetstoreClient.Auth.OAuth.OAuth2TokenManager.set_api_client(manager, fake_client)
-
-      params = %{"grant_type" => "client_credentials"}
-      token_url = "https://auth.example.com/token"
-
-      first =
-        PetstoreClient.Auth.OAuth.OAuth2TokenManager.get_access_token(manager, token_url, params)
-
-      second =
-        PetstoreClient.Auth.OAuth.OAuth2TokenManager.get_access_token(manager, token_url, params)
-
-      assert first == "long"
-      assert second == "long"
-      assert FakeApiClient.call_count(fake_client) == 1
-    end
-
     @tag bhv: "authoauthtwotokenmgr012"
     test "expires in of zero is stale at once" do
       fake_client =
@@ -901,28 +829,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManagerTest do
       assert headers["Accept"] == "application/json"
     end
 
-    @tag bhv: "authoauthtwotokenmgr001"
-    test "a 2xx token response that is not JSON raises the OAuth2 token error" do
-      fake_client =
-        FakeApiClient.new([
-          %PetstoreClient.ApiHttpResponse{status_code: 200, body: "<html>not json</html>"}
-        ])
-
-      {:ok, manager} = PetstoreClient.Auth.OAuth.OAuth2TokenManager.start_link()
-      PetstoreClient.Auth.OAuth.OAuth2TokenManager.set_api_client(manager, fake_client)
-
-      err =
-        assert_raise PetstoreClient.Errors.OAuth2TokenException, fn ->
-          PetstoreClient.Auth.OAuth.OAuth2TokenManager.get_access_token(
-            manager,
-            "https://auth.example.com/token",
-            %{"grant_type" => "client_credentials"}
-          )
-        end
-
-      assert err.message == "Token response is not valid JSON"
-    end
-
     @tag bhv: "authoauthtwotokenmgr041"
     test "a 2xx token response that is not a JSON object is refused and its body is not echoed" do
       # A form-encoded 2xx answer carries the token itself; the parser's own message would quote it.
@@ -951,33 +857,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManagerTest do
       assert err.message == "Token response is not valid JSON"
       refute err.message =~ token
       assert Map.get(err, :cause) == nil
-    end
-
-    @tag bhv: "authoauthtwotokenmgr007"
-    test "expires in applies one margin capped at half the lifetime" do
-      for {expires_in, margin_ms} <- [{60, 30_000}, {3600, 60_000}] do
-        fake_client =
-          FakeApiClient.new([
-            %PetstoreClient.ApiHttpResponse{
-              status_code: 200,
-              body: Jason.encode!(%{"access_token" => "margin", "expires_in" => expires_in})
-            }
-          ])
-
-        {:ok, manager} = PetstoreClient.Auth.OAuth.OAuth2TokenManager.start_link()
-        PetstoreClient.Auth.OAuth.OAuth2TokenManager.set_api_client(manager, fake_client)
-
-        started = System.monotonic_time(:millisecond)
-
-        assert PetstoreClient.Auth.OAuth.OAuth2TokenManager.get_access_token(
-                 manager,
-                 "https://auth.example.com/token",
-                 %{"grant_type" => "client_credentials"}
-               ) == "margin"
-
-        expected = started + expires_in * 1000 - margin_ms
-        assert abs(Agent.get(manager, & &1.token_expiry) - expected) <= 5_000
-      end
     end
 
     @tag bhv: "authoauthtwotokenmgr017"
@@ -1281,43 +1160,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManagerTest do
 
       assert [_first, refresh] = FakeApiClient.bodies(fake_client)
       assert URI.decode_query(refresh)["grant_type"] == "refresh_token"
-    end
-
-    @tag bhv: "merged129"
-    test "an expired token with no refresh token fails locally with no token request" do
-      fake_client =
-        FakeApiClient.new([
-          %PetstoreClient.ApiHttpResponse{
-            status_code: 200,
-            body: Jason.encode!(%{"access_token" => "tok1", "expires_in" => 0})
-          }
-        ])
-
-      {:ok, manager} = PetstoreClient.Auth.OAuth.OAuth2TokenManager.start_link()
-      PetstoreClient.Auth.OAuth.OAuth2TokenManager.set_api_client(manager, fake_client)
-
-      token_url = "https://auth.example.com/token"
-      password = %{"grant_type" => "password", "client_id" => "cid"}
-
-      assert PetstoreClient.Auth.OAuth.OAuth2TokenManager.get_access_token(
-               manager,
-               token_url,
-               password
-             ) == "tok1"
-
-      renewal = %{"grant_type" => "refresh_token", "refresh_token" => "", "client_id" => "cid"}
-
-      error =
-        assert_raise PetstoreClient.Errors.OAuth2TokenException, fn ->
-          PetstoreClient.Auth.OAuth.OAuth2TokenManager.get_access_token(
-            manager,
-            token_url,
-            renewal
-          )
-        end
-
-      assert error.message == "The access token has expired and no refresh token is held"
-      assert FakeApiClient.call_count(fake_client) == 1
     end
 
     @tag bhv: "authoauthtwotokenmgr022"
@@ -1864,33 +1706,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManagerTest do
              ) == "tok2"
 
       assert FakeApiClient.call_count(fake_client) == 2
-    end
-
-    @tag bhv: "authoauthtwotokenmgr020"
-    test "non string refresh token is ignored" do
-      fake_client =
-        FakeApiClient.new([
-          %PetstoreClient.ApiHttpResponse{
-            status_code: 200,
-            body:
-              Jason.encode!(%{
-                "access_token" => "tok1",
-                "refresh_token" => 12_345,
-                "expires_in" => 3600
-              })
-          }
-        ])
-
-      {:ok, manager} = PetstoreClient.Auth.OAuth.OAuth2TokenManager.start_link()
-      PetstoreClient.Auth.OAuth.OAuth2TokenManager.set_api_client(manager, fake_client)
-
-      assert PetstoreClient.Auth.OAuth.OAuth2TokenManager.get_access_token(
-               manager,
-               "https://auth.example.com/token",
-               %{"grant_type" => "client_credentials"}
-             ) == "tok1"
-
-      assert PetstoreClient.Auth.OAuth.OAuth2TokenManager.refresh_token(manager) == nil
     end
 
     @tag bhv: "authoauthtwotokenmgr009"

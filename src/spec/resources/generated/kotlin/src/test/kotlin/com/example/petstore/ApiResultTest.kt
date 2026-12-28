@@ -9,7 +9,6 @@
 
 package com.example.petstore
 
-import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag
@@ -87,31 +86,6 @@ class ApiResultTest {
         val result = ApiResult(200, 42, "42", ResponseHeaders.of(emptyMap()))
         assertEquals(42, result.data)
     }
-
-    @Test
-    @Tag("results005")
-    @DisplayName("a result exposes the raw response body")
-    fun aResultExposesTheRawResponseBody() {
-        val result = ApiResult(200, "x", "{\"raw\":true}", ResponseHeaders.of(emptyMap()))
-        assertEquals("{\"raw\":true}", result.rawBody)
-    }
-
-    @Test
-    @Tag("results007")
-    @DisplayName("a result returns the payload raw body and response headers together exactly as supplied")
-    fun aResultReturnsThePayloadRawBodyAndResponseHeadersTogetherExactlyAsSupplied() =
-        runBlocking<Unit> {
-            val result =
-                ApiResult(
-                    statusCode = 201,
-                    data = "payload",
-                    rawBody = "{\"value\":\"payload\"}",
-                    headers = ResponseHeaders.of(mapOf("X-Id" to listOf("42"))),
-                )
-            assertEquals("payload", result.data)
-            assertEquals("{\"value\":\"payload\"}", result.rawBody)
-            assertEquals("42", result.headers["X-Id"])
-        }
 
     @Test
     @Tag("merged108")

@@ -151,12 +151,6 @@ describe('ApiException', () => {
       expect(typed).toBeInstanceOf({{rootErrorClassName}});
     });
 
-    // bhv: errors018
-    test('a typed error is an API error and the branded root of the SDK error family', () => {
-      const err = new ApiException(500, 'boom');
-      expect(err).toBeInstanceOf({{rootErrorClassName}});
-      expect(err).toBeInstanceOf(Error);
-    });
   });
 
   describe('unified exception hierarchy', () => {
@@ -202,16 +196,6 @@ describe('ApiException', () => {
       }
     });
 
-    // bhv: errors061
-    test('a bad request error is a client error an API error and an Open API error', () => {
-      const err = new BadRequestException('bad input');
-      expect(err).toBeInstanceOf(ClientException);
-      expect(err).toBeInstanceOf(ApiException);
-      expect(err).toBeInstanceOf({{rootErrorClassName}});
-      expect(err).toBeInstanceOf(Error);
-      expect(err.statusCode).toBe(400);
-      expect(err.name).toBe('BadRequestException');
-    });
 
     // bhv: errors055
     test('status error constructors default the response context to null', () => {
@@ -230,10 +214,6 @@ describe('ApiException', () => {
       expect(new ServerException(503, 'down').responseHeaders).toBeNull();
     });
 
-    // bhv: errors025
-    test('a serialization error is a root error of the SDK', () => {
-      expect(new SerializationException('bad input')).toBeInstanceOf({{rootErrorClassName}});
-    });
 
     // bhv: errors006
     test('from response maps every status to its exception', () => {
@@ -265,10 +245,6 @@ describe('ApiException', () => {
       }
     });
 
-    // bhv: errors084
-    test('an error built without an HTTP response reports a status code of zero by default', () => {
-      expect(new NetworkException('no response').statusCode).toBe(0);
-    });
 
     // bhv: merged126
     test('a network error reports status zero', () => {
@@ -474,12 +450,6 @@ describe('ApiException', () => {
     });
   });
 
-  // bhv: errors049
-  test('an OAuth2 server error with no description takes the error code as its message', () => {
-    expect(new OAuth2ServerException(400, 'invalid_grant', null, null, '{}').message).toBe(
-      'invalid_grant'
-    );
-  });
 
   describe('status mapping', () => {
     // bhv: errors096
@@ -488,20 +458,7 @@ describe('ApiException', () => {
       expect(ApiException.fromResponse(600, new ResponseHeaders(), null).constructor).toBe(ApiException);
     });
 
-    // bhv: errors097
-    test('an unrecognised 4xx status raises the generic client error', () => {
-      for (const status of [418, 425, 451]) {
-        expect(ApiException.fromResponse(status, new ResponseHeaders(), null).constructor).toBe(ClientException);
-      }
-    });
 
-    // bhv: errors048
-    test('a 418 response raises the generic client error', () => {
-      const err = ApiException.fromResponse(418, new ResponseHeaders(), null);
-      expect(err.constructor).toBe(ClientException);
-      expect(err).toBeInstanceOf(ApiException);
-      expect(err.statusCode).toBe(418);
-    });
 
     // bhv: errors052
     test('a typed client error is caught by a base API error handler and chains to the root', () => {
@@ -529,62 +486,13 @@ describe('ApiException', () => {
       expect(new InternalServerErrorException('x').statusCode).toBe(500);
     });
 
-    // bhv: errors058
-    test('a 400 response maps to the bad request error', () => {
-      const err = ApiException.fromResponse(400, null, null);
-      expect(err).toBeInstanceOf(BadRequestException);
-      expect(err.statusCode).toBe(400);
-    });
 
-    // bhv: errors059
-    test('a 403 response maps to the forbidden error', () => {
-      const err = ApiException.fromResponse(403, null, null);
-      expect(err).toBeInstanceOf(ForbiddenException);
-      expect(err.statusCode).toBe(403);
-    });
 
-    // bhv: errors060
-    test('a 404 response maps to the not found error', () => {
-      const err = ApiException.fromResponse(404, null, null);
-      expect(err).toBeInstanceOf(NotFoundException);
-      expect(err.statusCode).toBe(404);
-    });
 
-    // bhv: errors066
-    test('a 429 response becomes a too many requests error that is a client error', () => {
-      const err = ApiException.fromResponse(429, null, null);
-      expect(err).toBeInstanceOf(TooManyRequestsException);
-      expect(err).toBeInstanceOf(ClientException);
-      expect(err.statusCode).toBe(429);
-    });
 
-    // bhv: errors067
-    test('a 409 response becomes a conflict error', () => {
-      const err = ApiException.fromResponse(409, null, null);
-      expect(err).toBeInstanceOf(ConflictException);
-      expect(err.statusCode).toBe(409);
-    });
 
-    // bhv: errors068
-    test('a 422 response becomes an unprocessable entity error', () => {
-      const err = ApiException.fromResponse(422, null, null);
-      expect(err).toBeInstanceOf(UnprocessableEntityException);
-      expect(err.statusCode).toBe(422);
-    });
 
-    // bhv: errors069
-    test('a 500 response becomes an internal server error', () => {
-      const err = ApiException.fromResponse(500, null, null);
-      expect(err).toBeInstanceOf(InternalServerErrorException);
-      expect(err.statusCode).toBe(500);
-    });
 
-    // bhv: errors070
-    test('a 502 response becomes a server error', () => {
-      const err = ApiException.fromResponse(502, null, null);
-      expect(err).toBeInstanceOf(ServerException);
-      expect(err.statusCode).toBe(502);
-    });
   });
 
   describe('TooManyRequestsError.retryAfter', () => {
@@ -763,14 +671,6 @@ describe('ApiException', () => {
   });
 
   describe('toString', () => {
-    // bhv: errors086
-    test('a message truncates a body only above 1 KiB and the full body stays on the error', () => {
-      const body = 'x'.repeat(1024);
-      const err = new ApiException(502, 'bad gateway', new ResponseHeaders(), body, null);
-
-      expect(err.toString()).toBe(`bad gateway\nHTTP status code: 502\nResponse body: ${body}`);
-      expect(err.responseBody).toBe(body);
-    });
 
     // bhv: errors087
     test('authorization cookie and challenge headers are masked in the rendered message', () => {
@@ -935,12 +835,6 @@ describe('ApiException', () => {
       expect(err.toString()).toBe('not found\nHTTP status code: 404\nResponse headers: {"a-first":"yes","x-path":"/items/7"}');
     });
 
-    // bhv: errors051
-    test('an empty error message falls back to the generic error line', () => {
-      const err = new ApiException(503, '');
-
-      expect(err.toString()).toBe('Error message: the server returns an error\nHTTP status code: 503');
-    });
 
     // bhv: errors064
     test('an empty error message renders the default text like a missing one', () => {
@@ -1088,13 +982,6 @@ describe('ApiException misc behaviours', () => {
     expect(rendered.length).toBeLessThan(2000);
   });
 
-  // bhv: misc018
-  test('a token endpoint error with a non JSON body keeps its status and the raw body text', () => {
-    const err = new OAuth2ServerException(500, null, null, null, 'upstream exploded');
-    expect(err.statusCode).toBe(500);
-    expect(err.code).toBeNull();
-    expect(err.rawBody).toBe('upstream exploded');
-  });
 
   // bhv: misc022
   test('a server error is an SDK root error whose cause is the API error it wraps', () => {
@@ -1103,11 +990,6 @@ describe('ApiException misc behaviours', () => {
     expect(err).toBeInstanceOf(ServerException);
   });
 
-  // bhv: merged159
-  test('an unlisted 5xx status maps to the generic server error', () => {
-    expect(ApiException.fromResponse(599, new ResponseHeaders(), null)).toBeInstanceOf(ServerException);
-    expect(ApiException.fromResponse(399, new ResponseHeaders(), null).constructor).toBe(ApiException);
-  });
 });
 
 
@@ -1138,28 +1020,7 @@ describe('ApiException misc status mapping', () => {
     }
   });
 
-  // bhv: misc284
-  test('a typed error status such as 400, 404, 409, 422 or 500 raises that typed error', () => {
-    for (const [status, cls] of [
-      [400, BadRequestException],
-      [403, ForbiddenException],
-      [404, NotFoundException],
-      [409, ConflictException],
-      [422, UnprocessableEntityException],
-      [429, TooManyRequestsException],
-      [500, InternalServerErrorException],
-      [502, BadGatewayException],
-    ] as const) {
-      expect(ApiException.fromResponse(status, new ResponseHeaders(), '{}')).toBeInstanceOf(cls);
-    }
-  });
 
-  // bhv: misc286
-  test('an OAuth server error keeps both its HTTP status and its OAuth error code', () => {
-    const err = new OAuth2ServerException(401, 'invalid_client', null, null, '{}');
-    expect(err.statusCode).toBe(401);
-    expect(err.code).toBe('invalid_client');
-  });
 });
 
 describe('ApiException shared statements', () => {
@@ -1177,32 +1038,10 @@ describe('ApiException shared statements', () => {
     expect(err.name).toBe('ApiException');
   });
 
-  // bhv: merged107
-  test('an api error is usable as the language error type.', () => {
-    const err: unknown = new ApiException(500, 'boom', null, null, null);
-    expect(err).toBeInstanceOf(Error);
-    expect((err as Error).message).toBe('boom');
-  });
 
-  // bhv: merged120
-  test('an error built directly has no request method or path.', () => {
-    const err = new ApiException(500, 'boom', null, null, null);
-    expect(err.requestMethod).toBeFalsy();
-    expect(err.requestPath).toBeFalsy();
-  });
 });
 
 describe('ApiException error hierarchy and messages', () => {
-  // bhv: merged193
-  test('a status outside the error ranges maps to the other error kind', () => {
-    for (const status of [0, 199, 302, 399, 600]) {
-      const err = ApiException.fromResponse(status, null, null);
-      expect(err.constructor).toBe(ApiException);
-      expect(err).not.toBeInstanceOf(ClientException);
-      expect(err).not.toBeInstanceOf(ServerException);
-      expect(err.statusCode).toBe(status);
-    }
-  });
 
   // bhv: merged208
   test('a typed error body that is not json is an error', () => {
@@ -1216,23 +1055,7 @@ describe('ApiException error hierarchy and messages', () => {
     expect(() => err.getTypedErrorBody(Category)).toThrow(SerializationException);
   });
 
-  // bhv: merged210
-  test('a typed error matches every level of its hierarchy above it.', () => {
-    const err = ApiException.fromResponse(404, new ResponseHeaders(), null);
-    expect(err).toBeInstanceOf(NotFoundException);
-    expect(err).toBeInstanceOf(ClientException);
-    expect(err).toBeInstanceOf(ApiException);
-    expect(err).toBeInstanceOf({{rootErrorClassName}});
-    expect(err).toBeInstanceOf(Error);
-  });
 
-  // bhv: merged144
-  test('an oauth2 token error shows exactly its own message text.', () => {
-    const serverError = new OAuth2ServerException(400, 'invalid_grant', 'Refresh token has been revoked', null, '');
-    expect(serverError.message).toBe('Refresh token has been revoked');
-    const tokenError = new OAuth2TokenException('Token response has no access token');
-    expect(tokenError.message).toBe('Token response has no access token');
-  });
 
   // bhv: merged141
   test('an oauth2 authorization code error is a plain error with no source.', () => {

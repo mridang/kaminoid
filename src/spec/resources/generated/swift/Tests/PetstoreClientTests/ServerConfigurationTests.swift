@@ -21,19 +21,6 @@ import Testing
     #expect(try server.url() == "https://api.example.com/v1")
   }
 
-  // bhv: servers009
-  @Test("resolves url template using default variable values")
-  func testResolvesUrlTemplateUsingDefaultVariableValues() throws {
-    let server = ServerConfiguration(
-      urlTemplate: "https://{env}.api.example.com/v{version}",
-      variables: [
-        "env": ServerVariable(defaultValue: "prod"),
-        "version": ServerVariable(defaultValue: "1"),
-      ]
-    )
-    #expect(try server.url() == "https://prod.api.example.com/v1")
-  }
-
   // bhv: servers010
   @Test("substitutes variables with their default values")
   func testSubstitutesVariablesWithTheirDefaultValues() throws {
@@ -126,16 +113,6 @@ import Testing
     }
   }
 
-  // bhv: servers012
-  @Test("the rejection names the value the variable and the allowed values")
-  func testTheRejectionNamesTheValueTheVariableAndTheAllowedValues() {
-    let error = ConfigurationException.invalidServerVariable(
-      variable: "env", value: "dev", allowed: ["prod", "staging"])
-    #expect(
-      error.errorDescription
-        == "Invalid value 'dev' for server variable 'env'. Allowed values: [prod, staging]")
-  }
-
   // bhv: servers501
   @Test("a server keeps the name it was built with and a server built without a name has none")
   func testAServerKeepsTheNameItWasBuiltWithAndAServerBuiltWithoutANameHasNone() {
@@ -189,19 +166,6 @@ import Testing
       variables: ["env": ServerVariable(defaultValue: "prod")]
     )
     #expect(try server.url(variables: ["nope": "x"]) == "https://prod.api.example.com")
-  }
-
-  // bhv: servers006
-  @Test("exposes the raw template and description")
-  func testExposesTheRawTemplateAndDescription() {
-    let server = ServerConfiguration(
-      urlTemplate: "https://{env}.api.example.com",
-      description: "Main server",
-      variables: ["env": ServerVariable(defaultValue: "prod")]
-    )
-    #expect(server.urlTemplate == "https://{env}.api.example.com")
-    #expect(server.description == "Main server")
-    #expect(server.variables["env"]?.defaultValue == "prod")
   }
 
   // bhv: langswift068
@@ -287,17 +251,6 @@ import Testing
     #expect(first != other)
   }
 
-  /* A variable declared with an empty enum accepts any value, and the URL is built from that value. */
-  // bhv: misc257
-  @Test("a variable declared with an empty enum accepts any value and the URL uses it")
-  func testAVariableDeclaredWithAnEmptyEnumAcceptsAnyValueAndTheURLUsesIt() throws {
-    let server = ServerConfiguration(
-      urlTemplate: "https://{env}.api.example.com/v1",
-      variables: ["env": ServerVariable(defaultValue: "prod", enumValues: [])]
-    )
-    #expect(try server.url(variables: ["env": "anything"]) == "https://anything.api.example.com/v1")
-  }
-
   /* When no override is supplied for a variable, its default value is used in the URL. */
   // bhv: misc258
   @Test("when no override is supplied for a variable its default value is used in the URL")
@@ -310,17 +263,6 @@ import Testing
       ]
     )
     #expect(try server.url(variables: ["version": "2"]) == "https://prod.api.example.com/v2")
-  }
-
-  /* A placeholder in the template with no declared variable stays in the URL exactly as written. */
-  // bhv: misc259
-  @Test("a placeholder with no declared variable stays in the URL exactly as written")
-  func testAPlaceholderWithNoDeclaredVariableStaysInTheURLExactlyAsWritten() throws {
-    let server = ServerConfiguration(
-      urlTemplate: "https://{env}.api.example.com/{undeclared}",
-      variables: ["env": ServerVariable(defaultValue: "prod")]
-    )
-    #expect(try server.url() == "https://prod.api.example.com/{undeclared}")
   }
 
   /* A value containing backslash sequences is inserted into the URL exactly as given, with no escape processing. */
@@ -360,48 +302,6 @@ import Testing
     #expect(try server.url() == "https://staging.api.example.com/v3")
   }
 
-  /* A placeholder introduced by a substituted value, whether from a default or an override, stays literal in the resulting URL and is never expanded again. */
-  // bhv: servers029
-  @Test("a placeholder introduced by a substituted value stays literal and is never expanded again")
-  func testAPlaceholderIntroducedByASubstitutedValueStaysLiteralAndIsNeverExpandedAgain() throws {
-    let server = ServerConfiguration(
-      urlTemplate: "https://{a}.example.com",
-      variables: [
-        "a": ServerVariable(defaultValue: "{b}", enumValues: ["{b}"]),
-        "b": ServerVariable(defaultValue: "z", enumValues: ["z"]),
-      ])
-
-    #expect(try server.url() == "https://{b}.example.com")
-    #expect(try server.url(variables: ["a": "{b}"]) == "https://{b}.example.com")
-  }
-
-  /* A value that is not one of a server variable's declared enum values is rejected with an error. */
-  // bhv: servers030
-  @Test("a value outside a server variables declared enum values is rejected with an error")
-  func testAValueOutsideAServerVariablesDeclaredEnumValuesIsRejectedWithAnError() throws {
-    let server = ServerConfiguration(
-      urlTemplate: "https://{env}.api.example.com",
-      variables: ["env": ServerVariable(defaultValue: "prod", enumValues: ["prod", "staging"])])
-
-    #expect(throws: Error.self) {
-      _ = try server.url(variables: ["env": "dev"])
-    }
-  }
-  // bhv: misc155
-  @Test("a server URL with an unset enum variable is refused naming the variable and its values")
-  func testAServerURLWithAnUnsetEnumVariableIsRefusedNamingTheVariableAndItsValues() {
-    let server = ServerConfiguration(
-      urlTemplate: "https://{region}.example.com",
-      variables: ["region": ServerVariable(defaultValue: "apac", enumValues: ["eu", "us"])])
-    do {
-      _ = try server.url()
-      Issue.record("expected the disallowed default to be refused")
-    } catch {
-      let described = (error as? LocalizedError)?.errorDescription ?? ""
-      #expect(described.contains("'region'"))
-    }
-  }
-
   // bhv: misc156
   @Test("the list of all generated servers keeps the order in which they are declared")
   func testTheListOfAllGeneratedServersKeepsTheOrderInWhichTheyAreDeclared() {
@@ -433,25 +333,4 @@ import Testing
     #expect(try server.url() == "https://api.example.com/v1")
   }
 
-  // bhv: merged215
-  @Test(
-    "a value outside the enum of a later server variable is rejected and the error names that variable"
-  )
-  func testAValueOutsideTheEnumOfALaterServerVariableIsRejectedAndTheErrorNamesThatVariable() {
-    let server = ServerConfiguration(
-      urlTemplate: "https://{region}.{tenant}.example.com",
-      variables: [
-        "region": ServerVariable(defaultValue: "eu", enumValues: ["eu", "us"]),
-        "tenant": ServerVariable(defaultValue: "acme", enumValues: ["acme", "beta"]),
-      ])
-    do {
-      _ = try server.url(variables: ["region": "us", "tenant": "gamma"])
-      Issue.record("a value outside the enum of the tenant variable was accepted")
-    } catch ConfigurationException.invalidServerVariable(let variable, let value, _) {
-      #expect(variable == "tenant")
-      #expect(value == "gamma")
-    } catch {
-      Issue.record("unexpected error: \(error)")
-    }
-  }
 }

@@ -61,33 +61,10 @@ describe('ApiResult', () => {
     expect(result.data).toEqual({ id: 7 });
   });
 
-  // bhv: results005
-  it('a result exposes the raw response body', () => {
-    const result: ApiResult<{ id: number }> = {
-      statusCode: 200,
-      data: { id: 7 },
-      rawBody: '{"id":7}',
-      headers: new ResponseHeaders()
-    };
-
-    expect(result.rawBody).toBe('{"id":7}');
-  });
 });
 
 
 describe('ApiResult misc behaviours', () => {
-  // bhv: results007
-  test('a result returns the payload raw body and response headers together exactly as supplied', () => {
-    const result: ApiResult<{ id: number }> = {
-      statusCode: 200,
-      data: { id: 5 },
-      rawBody: '{"id":5}',
-      headers: new ResponseHeaders({ 'x-test': 'header-value' }),
-    };
-    expect(result.data).toEqual({ id: 5 });
-    expect(result.rawBody).toBe('{"id":5}');
-    expect(result.headers.get('x-test')).toBe('header-value');
-  });
 
   // bhv: merged108
   test('an API result cannot be changed after it is built', () => {

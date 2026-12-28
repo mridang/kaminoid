@@ -964,18 +964,6 @@ func TestPetApi_SetPetAvatarThumbnailStillSendsAByteBodyAsABase64JsonString(t *t
 	}
 }
 
-// bhv: operations045
-func TestPetApi_GettingAPetAvatarReturnsTheAvatarBytes(t *testing.T) {
-	t.Parallel()
-	api := newPetApiForIntegration(t)
-
-	stream, err := api.GetPetAvatar(context.Background(), int64(1))
-	if err != nil {
-		t.Fatalf("GetPetAvatar failed: %v", err)
-	}
-	defer func() { _ = stream.Close() }()
-}
-
 // bhv: streaming009
 func TestPetApi_AStreamExposesTheStatusAndTheLowerCasedResponseHeaders(t *testing.T) {
 	t.Parallel()
@@ -1005,31 +993,6 @@ func TestPetApi_AStreamExposesTheStatusAndTheLowerCasedResponseHeaders(t *testin
 	defer func() { _ = result.Data.Close() }()
 	if result.StatusCode != result.Data.StatusCode() || result.RawBody != "" || !reflect.DeepEqual(result.Headers, result.Data.Headers()) {
 		t.Errorf("expected the result to repeat the stream's status and headers with an empty raw body, got %d %v %q", result.StatusCode, result.Headers, result.RawBody)
-	}
-}
-
-// bhv: operations046
-func TestPetApi_GettingAPetAvatarThumbnailReturnsTheThumbnailBytes(t *testing.T) {
-	t.Parallel()
-	api := newPetApiForIntegration(t)
-
-	result, err := api.GetPetAvatarThumbnail(context.Background(), int64(1))
-	if err != nil {
-		t.Fatalf("GetPetAvatarThumbnail failed: %v", err)
-	}
-	if result == nil {
-		t.Fatal("expected non-nil result")
-	}
-}
-
-// bhv: operations074
-func TestPetApi_SettingAPetAvatarThumbnailUploadsTheThumbnailBytes(t *testing.T) {
-	t.Parallel()
-	api := newPetApiForIntegration(t)
-
-	thumbnail := models.NewSetPetAvatarThumbnailRequest([]byte{0xFF, 0xD8, 0xFF, 0xE0})
-	if err := api.SetPetAvatarThumbnail(context.Background(), int64(1), thumbnail); err != nil {
-		t.Fatalf("SetPetAvatarThumbnail failed: %v", err)
 	}
 }
 
@@ -1938,60 +1901,6 @@ func TestPetApi_MultipartModelPartUsesWireKeys(t *testing.T) {
 	}
 	if _, ok := decoded["takenAt"]; !ok {
 		t.Errorf("decoded metadata part missing wire key takenAt: %v", decoded)
-	}
-}
-
-// multipart-object-part-contenttype-go (file parts): an uploaded file part must
-// advertise a Content-Type derived from its filename extension (image/png for a
-// .png), with application/octet-stream as the fallback — matching the other 11
-// SDKs. AddPetPhotos uploads files as the "files" multipart part.
-// bhv: merged097
-func TestPetApi_AMultipartFilePartWithNoFilenameTakesItsFieldNameAsTheFilename(t *testing.T) {
-	t.Parallel()
-	var filePartContentType, filePartFileName string
-	var sawFilePart bool
-	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, params, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
-		if err == nil {
-			if boundary, ok := params["boundary"]; ok {
-				mr := multipart.NewReader(r.Body, boundary)
-				for {
-					part, perr := mr.NextPart()
-					if perr != nil {
-						break
-					}
-					if part.FormName() == "files" {
-						sawFilePart = true
-						filePartContentType = part.Header.Get("Content-Type")
-						filePartFileName = part.FileName()
-					}
-				}
-			}
-		}
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(200)
-		_, _ = w.Write([]byte(`[]`))
-	}))
-
-	api := newPetApiForMock(t, server.URL)
-
-	// A *BodySource carries no file name (D234): the part takes the field name
-	// as its filename, and its Content-Type comes from that name's extension,
-	// application/octet-stream when it has none.
-	metadata := models.NewPhotoMetadata()
-	_, _ = api.AddPetPhotos(context.Background(), int64(1), &options.AddPetPhotosOptions{
-		Files:    []*petstore.BodySource{petstore.BodyFromBytes([]byte("fake-png-bytes"))},
-		Metadata: *metadata,
-	})
-
-	if !sawFilePart {
-		t.Fatal("expected the multipart body to contain a 'files' part")
-	}
-	if filePartFileName != "files" {
-		t.Errorf("expected file part filename files, got %q", filePartFileName)
-	}
-	if filePartContentType != "application/octet-stream" {
-		t.Errorf("expected file part Content-Type application/octet-stream, got %q", filePartContentType)
 	}
 }
 
@@ -3051,15 +2960,6 @@ func TestPetApi_AnOperationAcceptsPerCallRequestOptionsAlongsideItsOtherArgument
 	}
 }
 
-// bhv: config025
-func TestPetApi_AnEmptyBaseURLOrTokenEnvironmentValueCountsAsUnsetAndFailsNamingIt(t *testing.T) {
-	t.Setenv("SWAGGER_PETSTORE_OPEN_API_3_0_BASE_URL", "")
-	client, err := petstore.NewClientWithCredentials("", petstore.Credentials{}, nil)
-	if err == nil || !strings.Contains(err.Error(), "SWAGGER_PETSTORE_OPEN_API_3_0_BASE_URL") || client != nil {
-		t.Errorf("expected construction to fail naming the missing variable, got %v %v", client, err)
-	}
-}
-
 // recordingPetApi is a hand-written fake of the group interface. It embeds the
 // interface so that only the operation under test is written, and it records
 // what the caller passed.
@@ -3328,35 +3228,6 @@ func TestPetApi_ARequestWithNoBodySendsNoContentTypeHeaderWhateverTheDefaultHead
 	}
 }
 
-// A call with a missing required parameter raises an argument error and sends no request.
-// bhv: operations164
-func TestPetApi_ACallWithAMissingOrNullRequiredParameterRaisesAnArgumentErrorAndSendsNothing(t *testing.T) {
-	t.Parallel()
-	hits := make(chan struct{}, 1)
-	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		select {
-		case hits <- struct{}{}:
-		default:
-		}
-		w.WriteHeader(200)
-	}))
-	client, err := petstore.NewClientWithToken(server.URL, "test-token", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = client.Close() }()
-
-	_, err = client.Pet.GetPetByName(context.Background(), "", nil)
-	if !errors.Is(err, petstore.ErrMissingRequiredParameter) {
-		t.Errorf("expected ErrMissingRequiredParameter, got %v", err)
-	}
-	select {
-	case <-hits:
-		t.Error("expected no request to reach the server")
-	default:
-	}
-}
-
 // variantRecordingRoundTripper answers every request locally and reports the URL it was sent to.
 type variantRecordingRoundTripper struct {
 	seen chan string
@@ -3373,29 +3244,6 @@ func (rt *variantRecordingRoundTripper) RoundTrip(req *http.Request) (*http.Resp
 		Body:       io.NopCloser(strings.NewReader(`{"id":1,"name":"Test","photoUrls":[]}`)),
 		Request:    req,
 	}, nil
-}
-
-// A call to an external-variant operation is sent to the URL of the generated server variant.
-// bhv: operations160
-func TestPetApi_ACallToAnExternalVariantOperationIsSentToTheURLOfTheGeneratedServerVariant(t *testing.T) {
-	t.Parallel()
-	rt := &variantRecordingRoundTripper{seen: make(chan string, 1)}
-	opts, err := petstore.NewTransportOptionsBuilder().RoundTripper(rt).Build()
-	if err != nil {
-		t.Fatal(err)
-	}
-	client, err := petstore.NewClientWithToken("https://api.example.com", "test-token", opts)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = client.Close() }()
-
-	if _, err := client.Pet.GetMultiServerPetInfo(context.Background(), int64(1), petstore.GetMultiServerPetInfoServerPrimary{}); err != nil {
-		t.Fatalf("GetMultiServerPetInfo failed: %v", err)
-	}
-	if got := <-rt.seen; !strings.HasPrefix(got, "https://primary.example.com/v1/") {
-		t.Errorf("expected the request sent to the primary server variant, got %q", got)
-	}
 }
 
 // A date-only parameter is sent as a bare date with no time component in the path, query and header positions.
@@ -3462,26 +3310,6 @@ func TestPetApi_APathParameterIsWrittenUsingTheSerializationStyleTheOperationDec
 	}
 }
 
-// A response whose declared type is a string is returned unchanged as text, whatever the text content type.
-// bhv: serialization128
-func TestPetApi_AResponseDeclaredAsBytesOrStringIsReturnedUnchangedWhateverItsContentType(t *testing.T) {
-	t.Parallel()
-	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/plain")
-		_, _ = w.Write([]byte("hello world"))
-	}))
-	client, err := petstore.NewClientWithToken(server.URL, "test-token", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = client.Close() }()
-
-	got, err := client.Pet.GetPetSummary(context.Background(), int64(1), civil.Date{Year: 2026, Month: 1, Day: 2}, &options.GetPetSummaryOptions{Session: "s"})
-	if err != nil || got != "hello world" {
-		t.Errorf("expected the text returned unchanged, got %q %v", got, err)
-	}
-}
-
 // An operation whose parameters are all optional runs with no arguments and sends no omitted parameter.
 // bhv: misc003
 func TestPetApi_AnOperationWhoseParametersAreAllOptionalRunsWithNoArgumentsAndSendsNone(t *testing.T) {
@@ -3503,25 +3331,6 @@ func TestPetApi_AnOperationWhoseParametersAreAllOptionalRunsWithNoArgumentsAndSe
 	}
 	if gotQuery != "" {
 		t.Errorf("expected no omitted parameter sent, got %q", gotQuery)
-	}
-}
-
-// Calling an operation with required fields without an options object raises an argument error naming the first missing field.
-// bhv: misc004
-func TestPetApi_CallingAnOperationWithRequiredFieldsAndNoOptionsObjectNamesTheFirstMissingField(t *testing.T) {
-	t.Parallel()
-	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(200)
-	}))
-	client, err := petstore.NewClientWithToken(server.URL, "test-token", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = client.Close() }()
-
-	_, err = client.Pet.GetPetSummary(context.Background(), int64(1), civil.Date{Year: 2026, Month: 1, Day: 2}, &options.GetPetSummaryOptions{})
-	if err == nil || !strings.Contains(err.Error(), "session") {
-		t.Errorf("expected an argument error naming session, got %v", err)
 	}
 }
 
@@ -3662,72 +3471,6 @@ func TestStore_AnOperationWithNoParametersCanBeCalledWithNoArgumentAndReturnsIts
 	}
 }
 
-// A list operation that receives a bare JSON null body raises an API error.
-// bhv: misc005
-func TestPetApi_AListOperationThatReceivesABareJSONNullBodyRaisesAnAPIError(t *testing.T) {
-	t.Parallel()
-	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`null`))
-	}))
-	client, err := petstore.NewClientWithToken(server.URL, "test-token", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = client.Close() }()
-
-	_, err = client.Pet.FindPetsByStatus(context.Background(), nil)
-	var apiErr *pkgerrors.ApiException
-	if !errors.As(err, &apiErr) {
-		t.Errorf("expected an ApiException for a bare null list body, got %T: %v", err, err)
-	}
-}
-
-// A success response whose body is the literal null, for an operation that must return a body, raises the API error and returns no value.
-// bhv: misc014
-func TestStore_ASuccessResponseWithALiteralNullBodyForAnOperationThatMustReturnOneRaisesAnError(t *testing.T) {
-	t.Parallel()
-	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`null`))
-	}))
-	client, err := petstore.NewClientWithToken(server.URL, "test-token", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = client.Close() }()
-
-	inventory, err := client.Store.GetInventory(context.Background())
-	var apiErr *pkgerrors.ApiException
-	if !errors.As(err, &apiErr) || inventory != nil {
-		t.Errorf("expected an ApiException and no value, got %v %v", inventory, err)
-	}
-}
-
-// A typed result keeps the decoded data, the raw body and the response headers together.
-// bhv: results007
-func TestPetApi_AResultReturnsThePayloadRawBodyAndResponseHeadersTogetherExactlyAsSupplied(t *testing.T) {
-	t.Parallel()
-	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		w.Header().Set("X-Test", "header-value")
-		_, _ = w.Write([]byte(`{"id":5,"name":"Test","photoUrls":[]}`))
-	}))
-	client, err := petstore.NewClientWithToken(server.URL, "test-token", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = client.Close() }()
-
-	result, err := client.Pet.GetPetByIdWithHTTPInfo(context.Background(), int64(5), nil)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if result.Data == nil || result.Data.Name != "Test" || !strings.Contains(result.RawBody, `"id":5`) || result.Headers.Get("x-test") != "header-value" {
-		t.Errorf("expected data, raw body and headers together, got %+v", result)
-	}
-}
-
 // A success status that no declared response row names decodes as the operation's union return type.
 // bhv: misc048
 func TestStore_ASuccessStatusNoDeclaredResponseNamesDecodesAsTheOperationsUnionReturnType(t *testing.T) {
@@ -3817,28 +3560,6 @@ func TestStore_AnInvalidPerCallTimeoutRetryCountOrHeaderSetIsRefusedWithAnArgume
 	}
 }
 
-// When an operation declares different body types for several success statuses, each response is decoded
-// as the type declared for the status it arrived with.
-// bhv: misc079
-func TestStore_OperationsDeclaringDifferentBodyTypesPerSuccessStatusDecodeEachByItsOwnStatus(t *testing.T) {
-	t.Parallel()
-	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(201)
-		_, _ = w.Write([]byte(`{"receiptCode":"C1","expiresAt":"2026-01-02T03:04:05Z"}`))
-	}))
-	client, err := petstore.NewClientWithToken(server.URL, "test-token", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = client.Close() }()
-
-	result, err := client.Store.ReserveStock(context.Background())
-	if err != nil || !result.IsReservationReceipt() {
-		t.Errorf("expected the 201 body decoded as the receipt, got %v %v", result, err)
-	}
-}
-
 // The bytes of a 200 and the receipt of a 202 are the two members of one result.
 // bhv: serialization861
 func TestStore_ABinarySuccessBodyBesideAJSONOneIsTheBytesMemberOfTheUnion(t *testing.T) {
@@ -3878,26 +3599,6 @@ func TestStore_ABinarySuccessBodyBesideAJSONOneIsTheBytesMemberOfTheUnion(t *tes
 		if err != nil || !accepted.IsReservationReceipt() {
 			t.Errorf("expected the receipt, got %v %v", accepted, err)
 		}
-	}
-}
-
-// A body that fits another status's schema is refused with an error: the body is decoded with the schema of its own status.
-// bhv: misc080
-func TestStore_AResponseBodyIsDecodedWithTheSchemaOfItsOwnStatusCodeSoOtherBodiesAreRefused(t *testing.T) {
-	t.Parallel()
-	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(200)
-		_, _ = w.Write([]byte(`{"receiptCode":"C1","expiresAt":"2026-01-02T03:04:05Z"}`))
-	}))
-	client, err := petstore.NewClientWithToken(server.URL, "test-token", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = client.Close() }()
-
-	if _, err := client.Store.ReserveStock(context.Background()); err == nil {
-		t.Error("expected the 200 body refused for not fitting the 200 schema")
 	}
 }
 

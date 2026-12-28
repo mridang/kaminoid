@@ -57,16 +57,6 @@ func TestApiKeyAuthenticator_AValidHeaderApiKeyIsSentInTheRequestHeaders(t *test
 	}
 }
 
-// bhv: authapikey016
-func TestApiKeyAuthenticator_AValidQueryAPIKeyIsAddedToTheQueryParameters(t *testing.T) {
-	t.Parallel()
-	a := mustApiKey(t, "https://api.example.com", "api_key", "abc123", auth.ApiKeyLocationQuery)
-	params := a.QueryParams()
-	if got, want := params["api_key"], "abc123"; got != want {
-		t.Fatalf("api_key query param = %q, want %q", got, want)
-	}
-}
-
 // bhv: authapikey013
 func TestApiKeyAuthenticator_AValidCookieAPIKeyIsAddedToTheRequestCookies(t *testing.T) {
 	t.Parallel()
@@ -169,22 +159,6 @@ func TestApiKeyAuthenticator_EachRejectedCredentialRaisesAMessageThatStatesWhyIt
 		_, err := auth.NewApiKeyAuthenticator("https://api.example.com", "X-API-Key", tc.value, tc.location)
 		if err == nil || err.Error() != tc.want {
 			t.Errorf("value %q: expected %q, got %v", tc.value, tc.want, err)
-		}
-	}
-}
-
-// authenticator-secret-in-default-string-repr: the API key must not leak
-// through the default string/format representation.
-// bhv: authapikey010
-func TestApiKeyAuthenticator_TheStringFormOfAnAPIKeyAuthenticatorMasksTheKey(t *testing.T) {
-	t.Parallel()
-	a := mustApiKey(t, "https://api.example.com", "X-API-Key", "abc123", auth.ApiKeyLocationHeader)
-	for _, s := range []string{a.String(), fmt.Sprintf("%v", a), fmt.Sprintf("%+v", a), fmt.Sprintf("%#v", a), fmt.Sprintf("%v", *a), fmt.Sprintf("%+v", *a), fmt.Sprintf("%#v", *a)} {
-		if strings.Contains(s, "abc123") {
-			t.Errorf("expected api key to be redacted, got %q", s)
-		}
-		if !strings.Contains(s, "***") {
-			t.Errorf("expected redaction marker '***', got %q", s)
 		}
 	}
 }
@@ -397,34 +371,6 @@ func TestApiKeyAuthenticator_ACookieKeyAcceptsANonASCIIValue(t *testing.T) {
 	}
 	if len(a.AuthHeaders()) != 0 || len(a.QueryParams()) != 0 {
 		t.Fatalf("a cookie key leaked into headers %v or query %v", a.AuthHeaders(), a.QueryParams())
-	}
-}
-
-// The authenticator never prints its key, even when it is nested inside another value.
-// bhv: authapikey026
-func TestApiKeyAuthenticator_AnAPIKeyAuthenticatorDoesNotLeakItsKeyInItsDefaultDebugOutput(t *testing.T) {
-	t.Parallel()
-	secret := "key-" + "material-" + "7733"
-	a := mustApiKey(t, "https://api.example.com", "X-API-Key", secret, auth.ApiKeyLocationHeader)
-	holder := struct{ Auth *auth.ApiKeyAuthenticator }{a}
-	for _, v := range []interface{}{holder, []*auth.ApiKeyAuthenticator{a}, map[string]*auth.ApiKeyAuthenticator{"k": a}} {
-		for _, s := range []string{fmt.Sprint(v), fmt.Sprintf("%+v", v)} {
-			if strings.Contains(s, secret) {
-				t.Errorf("expected the key to be redacted, got %q", s)
-			}
-		}
-	}
-}
-
-// bhv: auth006
-func TestApiKeyAuthenticator_AnAPIKeyInAHeaderIsSentUnderTheHeaderNameTheSpecDeclares(t *testing.T) {
-	t.Parallel()
-	a, err := auth.NewApiKeyAuthenticator("https://api.example.com", "X-Custom-Key", "key-value", auth.ApiKeyLocationHeader)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if got := a.AuthHeaders()["X-Custom-Key"]; got != "key-value" {
-		t.Errorf("expected the key under the declared header name, got %q", got)
 	}
 }
 

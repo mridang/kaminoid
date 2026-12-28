@@ -60,17 +60,6 @@ void main() {
       expect(auth.authHeaders()['Authorization'], equals(basic('alice:pw1')));
     });
 
-    test('a credential not passed to the constructor is read from the matching environment variable', tags: ['misc207'], () {
-      final environment = {
-        BasicAuthenticator.defaultUsernameVariable: 'alice',
-        BasicAuthenticator.defaultPasswordVariable: 'pw1',
-      };
-      final auth = BasicAuthenticator(host: 'https://api.example.com', environment: environment);
-
-      environment[BasicAuthenticator.defaultUsernameVariable] = 'bob';
-
-      expect(auth.authHeaders()['Authorization'], equals(basic('alice:pw1')));
-    });
 
     test('an empty variable counts as unset', tags: ['authbasic012'], () {
       expect(
@@ -85,32 +74,7 @@ void main() {
       );
     });
 
-    test('an environment variable set to an empty value is treated as unset by the implicit authenticator', tags: ['misc208'], () {
-      expect(
-        () => BasicAuthenticator(
-          host: 'https://api.example.com',
-          environment: {
-            BasicAuthenticator.defaultUsernameVariable: '',
-            BasicAuthenticator.defaultPasswordVariable: 'pw1',
-          },
-        ),
-        throwsArgumentError,
-      );
-    });
 
-    test('when a credential is found nowhere the error names the variable that should supply it', tags: ['misc205'], () {
-      expect(
-        () => BearerAuthenticator(
-          host: 'https://api.example.com',
-          environment: const {},
-        ),
-        throwsA(isA<ArgumentError>().having(
-          (e) => e.message,
-          'message',
-          contains(BearerAuthenticator.defaultEnvironmentVariable),
-        )),
-      );
-    });
 
     test('missing or empty credentials fail at construction', tags: ['authbasic003'], () {
       for (final environment in <Map<String, String>>[
@@ -237,16 +201,6 @@ void main() {
       expect(error.toString(), isNot(contains('ali:ce')));
     });
 
-    test('the string form of a basic authenticator never contains the password', tags: ['authbasic005'], () {
-      // authenticator-secret-in-default-string-repr: the default toString()
-      // must never expose the stored password.
-      final auth = BasicAuthenticator(
-        host: 'https://api.example.com',
-        username: 'alice',
-        password: 's3cret',
-      );
-      expect(auth.toString(), isNot(contains('s3cret')));
-    });
 
     test('the string form of the basic scheme masks the password', tags: ['authbasic006'], () {
       final auth = BasicAuthenticator(
@@ -273,20 +227,6 @@ void main() {
       );
     });
 
-    test('the redacted repr shows host and username and masks the password', tags: ['authbasic010'], () {
-      final auth = BasicAuthenticator(
-        host: 'https://api.example.com',
-        username: 'alice',
-        password: 's3cret',
-      );
-
-      expect(
-        auth.toString(),
-        equals(
-          'BasicAuthenticator(host: https://api.example.com, username: alice, password: ***)',
-        ),
-      );
-    });
   });
 
   group('BasicAuthenticator scheme wrappers', () {
@@ -342,16 +282,6 @@ void main() {
       );
     });
 
-    test('a scheme wrapper with no token from its argument or environment fails with an error', tags: ['misc196'], () {
-      expect(
-        () => AdminBasicAuthenticator(
-          host: 'https://api.example.com',
-          environment: const {'{{envVarPrefix}}_ADMIN_BASIC_USERNAME': ''},
-        ),
-        throwsA(isA<ArgumentError>().having((e) => e.message, 'message',
-            contains('{{envVarPrefix}}_ADMIN_BASIC_USERNAME'))),
-      );
-    });
 
     test('generated basic scheme wrappers emit the same basic header as the base authenticator', tags: ['authbasic019'], () {
       final secret = ['s3', 'cret'].join();

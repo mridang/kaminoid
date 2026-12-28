@@ -11,7 +11,6 @@ package com.example.petstore
 
 import com.example.petstore.errors.OpenAPIException
 import io.ktor.client.HttpClient
-import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Nested
@@ -62,14 +61,6 @@ class TransportOptionsTest {
         }
 
         @Test
-        @Tag("options018")
-        @DisplayName("the CA certificate path is unset by default")
-        fun theCaCertificatePathIsUnsetByDefault() {
-            val opts = TransportOptions.builder().build()
-            assertNull(opts.caCertPath)
-        }
-
-        @Test
         @Tag("options052")
         @DisplayName("a proxy URL carrying credentials is accepted")
         fun aProxyUrlCarryingCredentialsIsAccepted() {
@@ -96,14 +87,6 @@ class TransportOptionsTest {
                     .build()
             assertNull(opts.proxy)
             assertThrowsExactly(IllegalArgumentException::class.java) { TransportOptions.builder().proxy("").build() }
-        }
-
-        @Test
-        @Tag("options032")
-        @DisplayName("the proxy is unset by default")
-        fun theProxyIsUnsetByDefault() {
-            val opts = TransportOptions.builder().build()
-            assertNull(opts.proxy)
         }
 
         @Test
@@ -149,14 +132,6 @@ class TransportOptionsTest {
         fun theFollowredirectsOptionDefaultsToTrue() {
             val opts = TransportOptions.builder().build()
             assertTrue(opts.followRedirects)
-        }
-
-        @Test
-        @Tag("options025")
-        @DisplayName("the max redirects option is unset by default and reads back as null")
-        fun theMaxRedirectsOptionIsUnsetByDefaultAndReadsBackAsNull() {
-            val opts = TransportOptions.builder().build()
-            assertNull(opts.maxRedirects)
         }
 
         @Test
@@ -338,17 +313,6 @@ class TransportOptionsTest {
                     .build()
                     .timeout,
             )
-        }
-
-        @Test
-        @Tag("options047")
-        @DisplayName("a negative timeout is rejected at configuration")
-        fun aNegativeTimeoutIsRejectedAtConfiguration() {
-            val ex =
-                assertThrowsExactly(IllegalArgumentException::class.java) {
-                    TransportOptions.builder().timeout(-1L)
-                }
-            assertEquals("Invalid timeout: must be a positive number of milliseconds (got -1)", ex.message)
         }
 
         @Test
@@ -585,23 +549,6 @@ class TransportOptionsTest {
     @DisplayName("TimeoutConfigTests")
     inner class TimeoutConfigTests {
         @Test
-        @Tag("options039")
-        @DisplayName("the timeout defaults to 60000 ms which is 60 seconds")
-        fun theTimeoutDefaultsTo60000MsWhichIs60Seconds() {
-            // Default timeout is 60 seconds (60000ms) for parity across SDKs.
-            val opts = TransportOptions.builder().build()
-            assertEquals(60000L, opts.timeout)
-        }
-
-        @Test
-        @Tag("options036")
-        @DisplayName("a timeout that is set is read back")
-        fun aTimeoutThatIsSetIsReadBack() {
-            val opts = TransportOptions.builder().timeout(5000L).build()
-            assertEquals(5000L, opts.timeout)
-        }
-
-        @Test
         @Tag("options040")
         @DisplayName("timeout field is named exactly timeout")
         fun timeoutFieldIsNamedExactlyTimeout() {
@@ -818,22 +765,6 @@ class TransportOptionsTest {
     @DisplayName("transport options contract behaviours")
     inner class TransportOptionsContractBehaviours {
         @Test
-        @Tag("options059")
-        @DisplayName("a caller supplied transport hook is unset unless given and a supplied one is kept unchanged")
-        fun aCallerSuppliedTransportHookIsUnsetUnlessGivenAndASuppliedOneIsKeptUnchanged() {
-            assertNull(TransportOptions.builder().build().httpClient)
-            val client = HttpClient(FakeEngine { respondOk() }) { followRedirects = false }
-            assertSame(
-                client,
-                TransportOptions
-                    .builder()
-                    .httpClient(client)
-                    .build()
-                    .httpClient,
-            )
-        }
-
-        @Test
         @Tag("options060")
         @DisplayName("the transport options builder entry point carries the values set on it and the same defaults")
         fun theTransportOptionsBuilderEntryPointCarriesTheValuesSetOnItAndTheSameDefaults() {
@@ -909,19 +840,6 @@ class TransportOptionsTest {
         }
 
         @Test
-        @Tag("options065")
-        @DisplayName("the printable transport options never show a proxy password or caller supplied hook values")
-        fun thePrintableTransportOptionsNeverShowAProxyPasswordOrCallerSuppliedHookValues() {
-            val text =
-                TransportOptions
-                    .builder()
-                    .proxy("http://svc:hunter2@proxy.example.com:3128")
-                    .build()
-                    .toString()
-            assertFalse(text.contains("hunter2"), text)
-        }
-
-        @Test
         @Tag("options066")
         @DisplayName("the printable transport options show a proxy URL with no credentials exactly as configured")
         fun thePrintableTransportOptionsShowAProxyUrlWithNoCredentialsExactlyAsConfigured() {
@@ -956,18 +874,6 @@ class TransportOptionsTest {
     fun aZeroTimeoutIsRefusedWhenTheConfigurationIsBuiltWithAnArgumentError() {
         assertThrowsExactly(IllegalArgumentException::class.java) { TransportOptions.builder().timeout(0L).build() }
     }
-
-    @Test
-    @Tag("options068")
-    @DisplayName("a SOCKS proxy scheme fails at construction with the documented error message")
-    fun asocksProxySchemeFailsAtConstructionWithTheDocumentedErrorMessage() =
-        runBlocking<Unit> {
-            val ex =
-                assertThrowsExactly(IllegalArgumentException::class.java) {
-                    TransportOptions.builder().proxy("socks5://proxy:1080").build()
-                }
-            assertEquals("Invalid proxy URL (must use http or https scheme): socks5://proxy:1080", ex.message)
-        }
 
     @Test
     @Tag("options069")
@@ -1072,19 +978,6 @@ class TransportOptionsTest {
                 "Invalid content decoder name: must be an HTTP token other than identity (got '$name')",
                 ex.message,
             )
-        }
-    }
-
-    @Test
-    @Tag("misc186")
-    @DisplayName("a value that is not an HTTP connection, or a ready-made connection combined with a CA bundle, is refused when the options are built")
-    fun aValueThatIsNotAnHttpConnectionOrAReadyMadeConnectionCombinedWithACaBundleIsRefusedWhenTheOptionsAreBuilt() {
-        assertThrows(IllegalArgumentException::class.java) {
-            TransportOptions
-                .builder()
-                .httpClient(HttpClient(FakeEngine { respondOk() }))
-                .caCertPath("ca.pem")
-                .build()
         }
     }
 

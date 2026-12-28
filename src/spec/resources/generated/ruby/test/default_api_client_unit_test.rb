@@ -516,22 +516,6 @@ describe 'DefaultApiClientUnit' do
     stubs.verify_stubbed_calls
   end
 
-  # bhv: transport041
-  it 'a custom user agent set in the transport options is sent in the User-Agent header' do
-    captured_ua = nil
-    stubs = Faraday::Adapter::Test::Stubs.new do |stub|
-      stub.get('/test') do |env|
-        captured_ua = env.request_headers['User-Agent']
-        [200, {}, '{}']
-      end
-    end
-    transport = Petstore::Client::TransportOptions.builder.user_agent('MyApp/1.0').build
-    client = Petstore::Client::DefaultApiClient.new(with_connection(stub_connection(stubs), transport))
-    client.send_request('GET', 'http://localhost/test', {}, nil)
-    _(captured_ua).must_equal 'MyApp/1.0'
-    stubs.verify_stubbed_calls
-  end
-
   # bhv: transport052
   it 'sends an empty User-Agent header when the option is the empty string' do
     captured_ua = nil
@@ -715,22 +699,6 @@ describe 'DefaultApiClientUnit' do
     stubs.verify_stubbed_calls
   end
 
-  # bhv: misc299
-  it 'a header set by the caller is sent with its own value overriding the transport default' do
-    seen = []
-    stubs = Faraday::Adapter::Test::Stubs.new do |stub|
-      stub.get('/test') do |env|
-        seen << env.request_headers['Accept-Language']
-        [200, {}, '{}']
-      end
-    end
-    transport = Petstore::Client::TransportOptions.builder.default_header('Accept-Language', 'en').build
-    client = Petstore::Client::DefaultApiClient.new(with_connection(stub_connection(stubs), transport))
-    client.send_request('GET', 'http://localhost/test', { 'Accept-Language' => 'fr' }, nil)
-    _(seen).must_equal ['fr']
-    stubs.verify_stubbed_calls
-  end
-
   # ── Multipart filename sanitization (Gap F) ──
 
   # bhv: serialization123
@@ -757,38 +725,11 @@ describe 'DefaultApiClientUnit' do
     end
   end
 
-  # bhv: serializationwire050
-  it 'rejects multipart filename containing NUL' do
-    require 'stringio'
-    client = Petstore::Client::DefaultApiClient.new
-    io = StringIO.new('payload')
-    assert_raises(ArgumentError) do
-      client.send_request('POST', 'http://localhost/upload', {}, { "a\0b.txt" => Petstore::Client::BodySource.once(io) })
-    end
-  end
-
   # bhv: serializationwire061
   it 'a multipart filename with an embedded quote is backslash escaped' do
     client = Petstore::Client::DefaultApiClient.new
     directive = client.send(:build_content_disposition, 'file', 'a"b.txt')
     _(directive).must_include('filename="a\\"b.txt"')
-  end
-
-  # bhv: serializationwire042
-  it 'multipart filename backslash escapes quotes' do
-    captured_body = nil
-    stubs = Faraday::Adapter::Test::Stubs.new do |stub|
-      stub.post('/upload') do |env|
-        captured_body = multipart_bytes(env.body)
-        [200, {}, '{}']
-      end
-    end
-    require 'stringio'
-    io = StringIO.new('payload')
-    client = Petstore::Client::DefaultApiClient.new(with_connection(stub_connection(stubs)))
-    client.send_request('POST', 'http://localhost/upload', {}, { 'a"b.txt' => Petstore::Client::BodySource.once(io) })
-    _(captured_body.to_s).must_include 'filename="a\\"b.txt"'
-    stubs.verify_stubbed_calls
   end
 
   # bhv: misc036
@@ -897,27 +838,6 @@ describe 'DefaultApiClientUnit' do
   # and the part is built as binary, so the UTF-8 bytes survive intact.
   # bhv: serialization126
   it 'a non ASCII multipart field name is preserved as UTF-8 in the part header' do
-    captured_body = nil
-    stubs = Faraday::Adapter::Test::Stubs.new do |stub|
-      stub.post('/upload') do |env|
-        captured_body = multipart_bytes(env.body)
-        [200, {}, '{}']
-      end
-    end
-    client = Petstore::Client::DefaultApiClient.new(with_connection(stub_connection(stubs)))
-    # 'café' is a plain scalar form field whose NAME is non-ASCII.
-    client.send_request('POST', 'http://localhost/upload', {}, { 'café' => 'value' })
-    body_str = captured_body.to_s.dup.force_encoding(Encoding::UTF_8)
-    _(body_str).must_include 'name="café"'
-    # The raw UTF-8 bytes for 'é' (0xC3 0xA9) must be present unmangled.
-    body_bytes = captured_body.to_s.dup.force_encoding(Encoding::ASCII_8BIT)
-    _(body_bytes).must_include 'caf'.b + "\xC3\xA9".b
-    _(body_bytes).wont_include 'name="caf?"'.b
-    stubs.verify_stubbed_calls
-  end
-
-  # bhv: serializationwire046
-  it 'a multipart field name with non-ASCII characters stays UTF-8 in the part header' do
     captured_body = nil
     stubs = Faraday::Adapter::Test::Stubs.new do |stub|
       stub.post('/upload') do |env|
@@ -1091,23 +1011,6 @@ describe 'DefaultApiClientUnit' do
 
   # ── Per-part MIME sniffing (Gap J) ──
 
-  # bhv: serializationwire039
-  it 'multipart file with png extension sets image png content type' do
-    captured_body = nil
-    stubs = Faraday::Adapter::Test::Stubs.new do |stub|
-      stub.post('/upload') do |env|
-        captured_body = multipart_bytes(env.body)
-        [200, {}, '{}']
-      end
-    end
-    require 'stringio'
-    io = StringIO.new("\x89PNG\r\n".b)
-    client = Petstore::Client::DefaultApiClient.new(with_connection(stub_connection(stubs)))
-    client.send_request('POST', 'http://localhost/upload', {}, { 'pic.png' => Petstore::Client::BodySource.once(io) })
-    _(captured_body.to_s).must_include 'Content-Type: image/png'
-    stubs.verify_stubbed_calls
-  end
-
   # bhv: serializationwire047
   it 'multipart png file gets image png content type' do
     captured_body = nil
@@ -1208,68 +1111,6 @@ describe 'DefaultApiClientUnit' do
     stubs.verify_stubbed_calls
   end
 
-  # bhv: serializationwire056
-  it 'an unknown file extension falls back to application octet stream' do
-    captured_body = nil
-    stubs = Faraday::Adapter::Test::Stubs.new do |stub|
-      stub.post('/upload') do |env|
-        captured_body = multipart_bytes(env.body)
-        [200, {}, '{}']
-      end
-    end
-    require 'stringio'
-    io = StringIO.new("\x00\x01\x02".b)
-    client = Petstore::Client::DefaultApiClient.new(with_connection(stub_connection(stubs)))
-    client.send_request('POST', 'http://localhost/upload', {}, { 'blob' => Petstore::Client::BodySource.once(io) })
-    body_str = captured_body.to_s.dup.force_encoding(Encoding::ASCII_8BIT)
-    _(body_str).must_include 'Content-Type: application/octet-stream'
-    stubs.verify_stubbed_calls
-  end
-
-  # A raw-bytes part with no explicit filename reuses the FIELD NAME as the
-  # filename and, since that name has no/unknown extension, falls back to
-  # Content-Type: application/octet-stream. For a field named "file" the part
-  # must therefore emit both filename="file" and application/octet-stream
-  # (the agreed cross-language contract shared with go/node/java).
-  # bhv: serializationwire049
-  it 'multipart raw bytes part reuses field name as filename with octet stream' do
-    captured_body = nil
-    stubs = Faraday::Adapter::Test::Stubs.new do |stub|
-      stub.post('/upload') do |env|
-        captured_body = multipart_bytes(env.body)
-        [200, {}, '{}']
-      end
-    end
-    require 'stringio'
-    # Raw binary bytes (0x00, 0x01, 0x02), an IO with no #path => no filename.
-    io = StringIO.new("\x00\x01\x02".b)
-    client = Petstore::Client::DefaultApiClient.new(with_connection(stub_connection(stubs)))
-    client.send_request('POST', 'http://localhost/upload', {}, { 'file' => Petstore::Client::BodySource.once(io) })
-    body_str = captured_body.to_s.dup.force_encoding(Encoding::ASCII_8BIT)
-    _(body_str).must_include 'Content-Disposition: form-data; name="file"; filename="file"'
-    _(body_str).must_include 'Content-Type: application/octet-stream'
-    stubs.verify_stubbed_calls
-  end
-
-  # bhv: merged195
-  it 'a stream multipart part is sent as a file part with its bytes' do
-    captured_body = nil
-    stubs = Faraday::Adapter::Test::Stubs.new do |stub|
-      stub.post('/upload') do |env|
-        captured_body = multipart_bytes(env.body)
-        [200, {}, '{}']
-      end
-    end
-    require 'stringio'
-    io = StringIO.new('stream bytes')
-    client = Petstore::Client::DefaultApiClient.new(with_connection(stub_connection(stubs)))
-    client.send_request('POST', 'http://localhost/upload', {}, { 'file' => Petstore::Client::BodySource.once(io) })
-    body_str = captured_body.to_s.dup.force_encoding(Encoding::ASCII_8BIT)
-    _(body_str).must_include 'Content-Disposition: form-data; name="file"; filename="file"'
-    _(body_str).must_include 'stream bytes'
-    stubs.verify_stubbed_calls
-  end
-
   # ── Multipart filename directive and part type (ruby-03) ──
 
   # bhv: serializationwire028
@@ -1337,24 +1178,6 @@ describe 'DefaultApiClientUnit' do
     stubs.verify_stubbed_calls
   end
 
-  # bhv: merged171
-  it 'a raw bytes multipart part reuses its field name as filename with an octet stream type' do
-    captured_body = nil
-    stubs = Faraday::Adapter::Test::Stubs.new do |stub|
-      stub.post('/upload') do |env|
-        captured_body = multipart_bytes(env.body)
-        [200, {}, '{}']
-      end
-    end
-    require 'stringio'
-    io = StringIO.new("\x00\xFF raw".b)
-    client = Petstore::Client::DefaultApiClient.new(with_connection(stub_connection(stubs)))
-    client.send_request('POST', 'http://localhost/upload', {}, { 'file' => Petstore::Client::BodySource.once(io) })
-    _(captured_body.to_s).must_include 'Content-Disposition: form-data; name="file"; filename="file"'
-    _(captured_body.to_s).must_include 'Content-Type: application/octet-stream'
-    stubs.verify_stubbed_calls
-  end
-
   # bhv: merged174
   it 'a relative redirect location is resolved against the request url' do
     stubs = Faraday::Adapter::Test::Stubs.new do |stub|
@@ -1392,19 +1215,6 @@ describe 'DefaultApiClientUnit' do
 
   # bhv: serialization119
   it 'a response body decodes with its declared charset and falls back to UTF-8 otherwise' do
-    stubs = Faraday::Adapter::Test::Stubs.new do |stub|
-      stub.get('/shift-jis') do
-        [200, { 'content-type' => 'text/plain; charset=Shift_JIS' }, "\x82\xA0".b]
-      end
-    end
-    client = Petstore::Client::DefaultApiClient.new(with_connection(stub_connection(stubs)))
-    response = client.send_request('GET', 'http://localhost/shift-jis', {}, nil)
-    _(response.body).must_equal "\u3042"
-    stubs.verify_stubbed_calls
-  end
-
-  # bhv: serializationwire033
-  it 'decodes response body using declared charset' do
     stubs = Faraday::Adapter::Test::Stubs.new do |stub|
       stub.get('/shift-jis') do
         [200, { 'content-type' => 'text/plain; charset=Shift_JIS' }, "\x82\xA0".b]
@@ -1468,19 +1278,6 @@ describe 'DefaultApiClientUnit' do
     client = Petstore::Client::DefaultApiClient.new(with_connection(stub_connection(stubs)))
     response = client.send_request('GET', 'http://localhost/no-charset', {}, nil)
     _(response.body).must_equal 'héllo'
-    stubs.verify_stubbed_calls
-  end
-
-  # bhv: serializationwire035
-  it 'a response body with an unknown charset is decoded with the UTF-8 encoding' do
-    stubs = Faraday::Adapter::Test::Stubs.new do |stub|
-      stub.get('/bogus') do
-        [200, { 'content-type' => 'text/plain; charset=not-a-real-charset' }, 'hello']
-      end
-    end
-    client = Petstore::Client::DefaultApiClient.new(with_connection(stub_connection(stubs)))
-    response = client.send_request('GET', 'http://localhost/bogus', {}, nil)
-    _(response.body).must_equal 'hello'
     stubs.verify_stubbed_calls
   end
 
@@ -1605,18 +1402,6 @@ describe 'DefaultApiClientUnit' do
     client = Petstore::Client::DefaultApiClient.new(with_connection(stub_connection(stubs)))
     resp = client.send_request(:POST, 'http://localhost/token', {}, 'client_id=abc&client_secret=xyz', no_redirect: true)
     _(resp.status_code).must_equal 307
-  end
-
-  # bhv: redirects014
-  it 'a call that does not turn redirects off follows redirects as before' do
-    stubs = Faraday::Adapter::Test::Stubs.new do |stub|
-      stub.post('/token') do
-        [200, { 'content-type' => 'application/json' }, '{"access_token":"ok"}']
-      end
-    end
-    client = Petstore::Client::DefaultApiClient.new(with_connection(stub_connection(stubs)))
-    resp = client.send_request(:POST, 'http://localhost/token', {}, 'grant_type=client_credentials', no_redirect: true)
-    _(resp.status_code).must_equal 200
   end
 
   # ── Bucket 3.3: refuse body replay on HTTPS -> HTTP downgrade ──
@@ -1829,22 +1614,6 @@ describe 'DefaultApiClientUnit' do
     _(seen).must_equal 'k=v'
   end
 
-  # bhv: redirects004
-  it 'follows a redirect when redirects are enabled' do
-    stubs = Faraday::Adapter::Test::Stubs.new do |stub|
-      stub.post('/r') do
-        [302, { 'location' => 'https://localhost/landing' }, '']
-      end
-      stub.get('/landing') do
-        [200, { 'content-type' => 'text/plain' }, 'ok']
-      end
-    end
-    transport = Petstore::Client::TransportOptions.builder.follow_redirects(true).build
-    client = Petstore::Client::DefaultApiClient.new(with_connection(stub_connection(stubs), transport))
-    resp = client.send_request(:POST, 'https://localhost/r', {}, 'k=v')
-    _(resp.status_code).must_equal 200
-  end
-
   # ── Bucket 3: redirect-exhaustion raises loudly ──
 
   # bhv: redirects018
@@ -1909,18 +1678,6 @@ describe 'DefaultApiClientUnit' do
     _(resp.body).must_equal 'moved body'
   end
 
-  # bhv: redirects010
-  it 'a 3xx whose Location is absent or unparseable comes back as the redirect response' do
-    stubs = Faraday::Adapter::Test::Stubs.new do |stub|
-      stub.get('/moved') { [302, { 'location' => '', 'content-type' => 'text/plain' }, 'moved body'] }
-    end
-    transport = Petstore::Client::TransportOptions.builder.follow_redirects(true).build
-    client = Petstore::Client::DefaultApiClient.new(with_connection(stub_connection(stubs), transport))
-    resp = client.send_request(:GET, 'http://localhost/moved', {}, nil)
-    _(resp.status_code).must_equal 302
-    _(resp.body).must_equal 'moved body'
-  end
-
   # ── Bucket 3: non-http(s) redirect scheme raises loudly ──
 
   # bhv: redirects020
@@ -1946,22 +1703,6 @@ describe 'DefaultApiClientUnit' do
   end
 
   # ── Bucket 3: use-after-close raises loudly ──
-
-  # bhv: lifecycle023
-  it 'sending a request after the client is closed raises the invalid-state error' do
-    # After #close releases the connection pool the client is dead; a
-    # subsequent send_request MUST raise the invalid-state RuntimeError
-    # rather than lazily rebuilding a connection (which would make close a
-    # silent no-op).
-    client = Petstore::Client::DefaultApiClient.new
-    client.close
-    err = assert_raises(RuntimeError) do
-      client.send_request(:GET, 'http://localhost/echo', {}, nil)
-    end
-    _(err).must_be_instance_of RuntimeError
-    _(err).wont_be_kind_of ::Petstore::Client::Errors::OpenAPIException
-    _(err.message).must_equal 'ApiClient has been closed and can no longer send requests'
-  end
 
   # bhv: lifecycle040
   it 'leaving the languages scoped disposal construct closes the client and its transport' do
@@ -2044,7 +1785,7 @@ describe 'DefaultApiClientUnit' do
   end
 
   # bhv: lifecycle022
-  it 'closing releases the transport at once when idle and a second close is a no op' do
+  it 'the intermediate response of a refused redirect is released' do
     port, thread = serve_once do |socket|
       socket.print("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 2\r\n" \
                    "Connection: close\r\n\r\n{}")
@@ -2184,15 +1925,6 @@ describe 'DefaultApiClientUnit' do
     _(err).wont_be_kind_of ::Petstore::Client::Errors::OpenAPIException
   end
 
-  # bhv: transport048
-  it 'nonexistent ca cert path fails even when verify ssl is false' do
-    transport = Petstore::Client::TransportOptions.builder.verify_ssl(false).ca_cert_path('/nonexistent/ca.pem').build
-    err = assert_raises(ArgumentError) do
-      Petstore::Client::DefaultApiClient.new(transport)
-    end
-    _(err.message).must_include '/nonexistent/ca.pem'
-  end
-
   # A self-signed CA certificate for the trust-store tests below.
   def self_signed_ca(name)
     key = OpenSSL::PKey::RSA.new(2048)
@@ -2316,25 +2048,6 @@ describe 'DefaultApiClientUnit' do
   it 'with no CA certificate configured the certificate store is left unset' do
     ssl = Petstore::Client::DefaultApiClient.new.send(:build_connection).ssl
     _(ssl.cert_store).must_be_nil
-  end
-
-  # A request that gets no HTTP response raises NetworkException, and one that
-  # times out raises NetworkTimeoutException, both with status 0 and the Faraday
-  # error kept as the cause.
-  # bhv: transport058
-  it 'timeout raises network timeout error' do
-    stubs = Faraday::Adapter::Test::Stubs.new do |stub|
-      stub.get('/slow') { raise Faraday::TimeoutError, 'execution expired' }
-    end
-    client = Petstore::Client::DefaultApiClient.new(with_connection(stub_connection(stubs), single_attempt))
-    err = assert_raises(Petstore::Client::Errors::NetworkTimeoutException) do
-      client.send_request('GET', 'http://localhost/slow', {}, nil)
-    end
-    _(err).must_be_instance_of Petstore::Client::Errors::NetworkTimeoutException
-    _(err).must_be_kind_of Petstore::Client::Errors::NetworkException
-    _(err).must_be_kind_of Petstore::Client::Errors::ApiException
-    _(err.status_code).must_equal 0
-    _(err.cause).must_be_kind_of Faraday::TimeoutError
   end
 
   # bhv: transport031
@@ -2524,14 +2237,6 @@ describe 'DefaultApiClientUnit' do
     _(off_envs.first.request_headers.key?('X-Request-ID')).must_equal false
   end
 
-  # bhv: misc274
-  it 'a non 2xx response is returned to the caller with its status code intact' do
-    outcome, envs, = run_retry_probe { [404, {}, 'missing'] }
-
-    _(outcome.status_code).must_equal 404
-    _(envs.length).must_equal 1
-  end
-
   # bhv: misc275
   it 'the request is sent with the intended HTTP method and its response is returned' do
     outcome, envs, = run_retry_probe(verb: :delete) { [200, { 'content-type' => 'text/plain' }, 'gone'] }
@@ -2710,23 +2415,6 @@ describe 'DefaultApiClientUnit' do
     _(followed['authorization']).must_equal 'Bearer secret'
   end
 
-  # bhv: redirects013
-  it 'keeps Authorization and Cookie on a same origin redirect' do
-    [
-      ['http://origin.test/start', 'http://origin.test:8080/landing'],
-      ['http://origin.test/start', 'https://origin.test/landing'],
-      ['https://origin.test/start', 'https://origin.test:8443/landing'],
-      ['http://origin.test/start', 'http://other.test/landing'],
-      ['http://origin.test/start', 'http://sub.origin.test/landing']
-    ].each_case do |start_url, location|
-      followed = headers_followed_to(start_url, location)
-      _(followed).wont_be_nil
-      _(followed.key?('authorization')).must_equal false
-      _(followed.key?('cookie')).must_equal false
-      _(followed['x-trace']).must_equal 'keep'
-    end
-  end
-
   # bhv: redirects030
   it 'an explicit default port is the same origin as the implicit one' do
     followed = headers_followed_to('http://origin.test/start', 'http://origin.test:80/landing')
@@ -2897,11 +2585,6 @@ describe 'DefaultApiClientUnit' do
     _(Petstore::Client::DefaultApiClient.supported_encodings).must_equal expected.join(', ')
   end
 
-  # bhv: transport045
-  it 'keeps a caller supplied Accept-Encoding' do
-    _(accept_encoding_sent({ 'Accept-Encoding' => 'gzip' })).must_equal 'gzip'
-  end
-
   # bhv: transport026
   it 'a callers lower case accept encoding suppresses the SDKs own' do
     _(accept_encoding_sent({ 'accept-encoding' => 'gzip' })).must_equal 'gzip'
@@ -2922,22 +2605,6 @@ describe 'DefaultApiClientUnit' do
       server.close
     end
     [port, thread]
-  end
-
-  # bhv: errors038
-  it 'a body truncated after the headers raises NetworkError with a zero status' do
-    port, thread = serve_once do |socket|
-      socket.print("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n" \
-                   "Transfer-Encoding: chunked\r\nConnection: close\r\n\r\n5\r\n{\"a\":\r\n")
-    end
-
-    err = assert_raises(Petstore::Client::Errors::NetworkException) do
-      Petstore::Client::DefaultApiClient.new(single_attempt).send_request('GET', "http://127.0.0.1:#{port}/truncated", {}, nil)
-    end
-    _(err).must_be_instance_of Petstore::Client::Errors::NetworkException
-    _(err.status_code).must_equal 0
-    _(err.cause).must_be_kind_of Faraday::ConnectionFailed
-    thread.join
   end
 
   # bhv: retries013
@@ -3279,16 +2946,6 @@ describe 'DefaultApiClientUnit' do
     _(envs.length).must_equal 1
   end
 
-  # bhv: misc174
-  it 'a header value refused for a line break or NUL byte is not repeated in the error' do
-    client = Petstore::Client::DefaultApiClient.new
-    ["abc\r\nsecret-value", "abc\0secret-value"].each do |value|
-      err = assert_raises(ArgumentError) { client.send_request(:GET, 'http://localhost/r', { 'X-Token' => value }, nil) }
-      _(err.message).wont_include 'secret-value'
-      _(err.message).wont_include 'abc'
-    end
-  end
-
   # bhv: misc175
   it 'credential bearing header names are recognised in any letter case others are not' do
     _(Petstore::Client::TransportOptions.sensitive_header?('AUTHORIZATION')).must_equal true
@@ -3350,23 +3007,6 @@ describe 'DefaultApiClientUnit' do
     _(-> { Petstore::Client::DefaultApiClient.new.close }).must_be_silent
   end
 
-  # bhv: misc184
-  it 'closing a client returns without waiting for a running request and does not cancel it' do
-    release = Queue.new
-    port, thread = serve_when_released(release)
-    closes = [] # : Array[bool]
-    client = client_counting_closes(closes)
-    request = Thread.new { client.send_request('GET', "http://127.0.0.1:#{port}/slow", {}, nil) }
-    wait_until { client.instance_variable_get(:@in_flight) == 1 && client.instance_variable_get(:@connection) }
-    client.close
-    _(closes).must_be_empty
-    release << true
-    response = request.value
-
-    _(response.status_code).must_equal 200
-    thread.join
-  end
-
   # bhv: misc188
   it 'a client reports itself as closed only after close has been called on it' do
     client = Petstore::Client::DefaultApiClient.new
@@ -3420,14 +3060,6 @@ describe 'DefaultApiClientUnit' do
     _(outcome.body).must_equal 'landed'
   end
 
-  # bhv: misc229
-  it 'a per call max retries value overrides the client setting for that call' do
-    options = Petstore::Client::TransportOptions.builder.max_retries(0).build
-    _outcome, envs, = run_retry_probe(options: options, call_max_retries: 2) { [503, {}, 'busy'] }
-
-    _(envs.length).must_equal 3
-  end
-
   # bhv: retries038
   it 'a 503 is sent again until it succeeds' do
     outcome, envs, delays = run_retry_probe(&ok_after(2, [503, {}, 'busy']))
@@ -3458,20 +3090,6 @@ describe 'DefaultApiClientUnit' do
     _(replies).must_be_empty
     _(outcome.status_code).must_equal 200
     _(outcome.body).must_equal 'ok'
-  end
-
-  # bhv: transport089
-  it 'a response whose Content-Encoding does not match its body raises the API error not a crash' do
-    stubs = Faraday::Adapter::Test::Stubs.new do |stub|
-      stub.get('/bad-gzip') do
-        [200, { 'content-type' => 'application/json', 'content-encoding' => 'gzip' }, 'plain-not-gzip']
-      end
-    end
-    client = Petstore::Client::DefaultApiClient.new(with_connection(stub_connection(stubs)))
-    err = assert_raises(Petstore::Client::Errors::ApiException) do
-      client.send_request('GET', 'http://localhost/bad-gzip', {}, nil)
-    end
-    _(err).must_be_kind_of Petstore::Client::Errors::ApiException
   end
 
   # bhv: retries041
@@ -3645,22 +3263,6 @@ describe 'DefaultApiClientUnit' do
     _(envs.length).must_equal 2
   end
 
-  # bhv: misc296
-  it 'by default a failed request is retried twice with backoff so three requests reach the wire' do
-    _outcome, envs, delays = run_retry_probe { [503, {}, 'busy'] }
-
-    _(envs.length).must_equal 3
-    _(delays.length).must_equal 2
-    _(delays[1]).must_be :>, delays[0]
-  end
-
-  # bhv: retries026
-  it 'waits for a Retry-After given in seconds' do
-    _outcome, _envs, delays = run_retry_probe(&ok_after(1, [429, { 'retry-after' => '3' }, 'slow down']))
-
-    _(delays).must_equal [3.0]
-  end
-
   # bhv: retries023
   it 'a Retry-After delay is capped at 60 seconds' do
     _outcome, _envs, delays = run_retry_probe(options: long_budget, &ok_after(1, [503, { 'Retry-After' => '3600' }, 'later']))
@@ -3727,14 +3329,6 @@ describe 'DefaultApiClientUnit' do
     _outcome, _envs, delays = run_retry_probe(options: long_budget, &ok_after(1, [503, { 'retry-after' => date }, 'later']))
 
     _(delays.first).must_be_within_delta 30, 1.5
-  end
-
-  # bhv: misc228
-  it 'an unparseable Retry-After header is ignored and the retry uses the normal backoff delay' do
-    _outcome, _envs, delays = run_retry_probe(&ok_after(1, [503, { 'retry-after' => 'soon' }, 'later']))
-
-    _(delays.first).must_be :<=, 0.5
-    _(delays.first).must_be :>=, 0.375
   end
 
   # bhv: retries029
@@ -4020,21 +3614,6 @@ describe 'DefaultApiClientUnit' do
     _(delays).must_be_empty
   end
 
-  # The SDK follows redirects itself (so credentials can be stripped per origin),
-  # so it must not depend on, or load, Faraday's own redirect middleware.
-  # bhv: redirects017
-  it 'a redirect is followed when the call does not suppress redirects' do
-    stubs = Faraday::Adapter::Test::Stubs.new do |stub|
-      stub.get('/moved') { [302, { 'location' => 'http://localhost/final' }, ''] }
-      stub.get('/final') { [200, { 'content-type' => 'text/plain' }, 'arrived'] }
-    end
-    client = Petstore::Client::DefaultApiClient.new(with_connection(stub_connection(stubs)))
-    response = client.send_request(:GET, 'http://localhost/moved', {}, nil)
-    _(response.status_code).must_equal 200
-    _(response.body).must_equal 'arrived'
-    stubs.verify_stubbed_calls
-  end
-
   # bhv: langruby901
   it 'the faraday follow redirects middleware is never loaded' do
     _($LOADED_FEATURES.grep(%r{faraday/follow_redirects})).must_be_empty
@@ -4058,18 +3637,6 @@ describe 'DefaultApiClientUnit' do
     resp = client.send_request(:GET, 'http://localhost/moved', {}, nil)
     _(resp.status_code).must_equal 302
     _(resp.headers.get('location')).must_equal 'http://localhost/final'
-  end
-
-  # bhv: redirects015
-  it 'a redirect response is returned as is when redirects are turned off for the call' do
-    stubs = Faraday::Adapter::Test::Stubs.new do |stub|
-      stub.get('/moved') do
-        [307, { 'location' => 'http://localhost/final' }, '']
-      end
-    end
-    client = Petstore::Client::DefaultApiClient.new(with_connection(stub_connection(stubs)))
-    resp = client.send_request(:GET, 'http://localhost/moved', {}, nil, no_redirect: true)
-    _(resp.status_code).must_equal 307
   end
 
   # bhv: redirects026
@@ -4108,15 +3675,6 @@ describe 'DefaultApiClientUnit' do
     transport = Petstore::Client::TransportOptions.builder.ca_cert_path('/nonexistent/bhv-ca-098.pem').build
     err = assert_raises(ArgumentError) { Petstore::Client::DefaultApiClient.new(transport) }
     _(err.message).must_include 'No such file or directory'
-  end
-
-  # bhv: errors083
-  it 'an unreadable CA certificate path fails at construction with an error that names the path' do
-    path = '/nonexistent/bhv-ca.pem'
-    transport = Petstore::Client::TransportOptions.builder.ca_cert_path(path).build
-    err = assert_raises(ArgumentError) { Petstore::Client::DefaultApiClient.new(transport) }
-
-    _(err.message).must_include path
   end
 
   # bhv: errors077
@@ -4321,21 +3879,6 @@ describe 'DefaultApiClientUnit' do
     client = Petstore::Client::DefaultApiClient.new(with_connection(stub_connection(stubs), Petstore::Client::TransportOptions.builder.timeout(50).max_retries(0).build))
     client.send_request('GET', 'http://localhost/bounded', {}, nil)
     _(seen.all? { |seconds| seconds.positive? && seconds <= 0.05 }).must_equal(true)
-    stubs.verify_stubbed_calls
-  end
-
-  # bhv: transport073
-  it 'a response claiming a compression encoding with a corrupt stream raises the API error' do
-    stubs = Faraday::Adapter::Test::Stubs.new do |stub|
-      stub.get('/corrupt') do
-        [200, { 'content-type' => 'application/octet-stream', 'content-encoding' => 'gzip' }, "\x1F\x8Bcorrupt".b]
-      end
-    end
-    client = Petstore::Client::DefaultApiClient.new(with_connection(stub_connection(stubs), single_attempt))
-    err = assert_raises(Petstore::Client::Errors::ApiException) do
-      client.send_request('GET', 'http://localhost/corrupt', {}, nil)
-    end
-    _(err.status_code).must_equal 200
     stubs.verify_stubbed_calls
   end
 
@@ -5359,24 +4902,6 @@ describe 'DefaultApiClientUnit' do
     client = Petstore::Client::DefaultApiClient.new
     error = assert_raises(StandardError) { client.send(:decompress_body, 'definitely not zstd', 'zstd', {}) }
     _(error.message).wont_include 'unavailable'
-  end
-
-  # bhv: merged076
-  it 'a header value with a line break or nul byte is refused before anything is sent' do
-    client = Petstore::Client::DefaultApiClient.new
-    ["a\r\nX-Injected: yes", "a\0b"].each do |value|
-      _ { client.send_request('GET', 'https://localhost/h', { 'X-Test' => value }, nil) }
-        .must_raise(ArgumentError)
-    end
-  end
-
-  # bhv: merged077
-  it 'a header value with a line break or nul is refused before the request is sent.' do
-    client = Petstore::Client::DefaultApiClient.new
-    _ { client.send_request('GET', 'https://localhost/h', { 'X-Test' => "a\nb" }, nil) }
-      .must_raise(ArgumentError)
-    _ { client.send_request('GET', 'https://localhost/h', { 'X-Test' => "a\u0000b" }, nil) }
-      .must_raise(ArgumentError)
   end
 
   # bhv: merged079

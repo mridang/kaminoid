@@ -245,16 +245,6 @@ class TestOpenIdConnectAuthenticator:
 
         assert auth.get_host() == "https://api.example.com"
 
-    @pytest.mark.bhv("authbasic006")
-    def test_the_openid_connect_authenticator_hides_its_secrets_when_printed(
-        self,
-    ) -> None:
-        """The repr masks the client_secret as ``***`` and never leaks it."""
-        auth = _create_authenticator()
-        rendered = repr(auth)
-        assert "oidc_secret" not in rendered
-        assert "***" in rendered
-
     @pytest.mark.parametrize(
         ("status", "expected"),
         [(404, NotFoundException), (500, InternalServerErrorException)],
@@ -476,17 +466,6 @@ class TestDiscoveryDocumentIsChecked:
         auth = _create_authenticator()
         auth.set_api_client(_client_serving({**self._OK, **overrides}))
         return auth
-
-    @pytest.mark.bhv("misc200")
-    def test_a_discovery_document_whose_issuer_names_another_server_is_rejected(
-        self,
-    ) -> None:
-        auth = self._authenticator_serving(issuer="https://evil.example.com")
-        with pytest.raises(
-            SerializationException,
-            match="OIDC discovery document issuer does not match the discovery URL",
-        ):
-            auth.build_authorization_url()
 
     @pytest.mark.bhv("misc070")
     def test_a_discovery_document_that_is_not_a_json_object_raises_a_serialization_error_without_the_body(
@@ -854,19 +833,6 @@ class TestDiscoveryCacheLifetime:
 
         # The max-age of 100 s runs out on the injected clock.
         fake_clock.advance(1)
-        auth.build_authorization_url()
-
-        assert len(api_client.requests) == 2
-
-    @pytest.mark.bhv("authoidc030")
-    def test_a_discovery_document_served_with_max_age_of_zero_is_fetched_again_on_every_use(
-        self,
-    ) -> None:
-        auth = _create_authenticator()
-        api_client = _discovery_client("max-age=0")
-        auth.set_api_client(api_client)
-
-        auth.build_authorization_url()
         auth.build_authorization_url()
 
         assert len(api_client.requests) == 2

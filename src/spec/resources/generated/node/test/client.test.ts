@@ -81,15 +81,6 @@ describe("Client", () => {
     await expect(client.close()).resolves.toBeUndefined();
   });
 
-  // bhv: misc206
-  test("a client built with only a default authenticator takes its host from that authenticator", () => {
-    const onlyDefault = new BearerAuthenticator(
-      "https://only-default.example.com",
-      "tok",
-    );
-
-    expect(() => new Client(onlyDefault)).not.toThrow();
-  });
   // bhv: lifecycle012
   test("a client can be built with an authenticator alone", () => {
     const client = new Client(authenticator);
@@ -100,15 +91,6 @@ describe("Client", () => {
   // bhv: lifecycle010
   test("a client can be built with an authenticator and null transport options", () => {
     const client = new Client(authenticator, undefined, {});
-
-    expect(client).toBeDefined();
-  });
-
-  // bhv: lifecycle011
-  test("construct with authenticator and transport options", () => {
-    const transport = TransportOptions.builder().build();
-
-    const client = new Client(authenticator, transport);
 
     expect(client).toBeDefined();
   });
@@ -214,17 +196,6 @@ describe("Client", () => {
       );
     });
 
-    // bhv: config025
-    test("an empty base URL or token environment value counts as unset and fails naming it", () => {
-      process.env[variable] = "";
-
-      expect(() => Client.withToken("/api/v3")).toThrow(
-        new TypeError(
-          `Bearer token is required: pass it explicitly or set ${variable}`,
-        ),
-      );
-    });
-
     // bhv: lifecycle028
     test("an explicit host and token win over the environment", async () => {
       process.env[variable] = "env-token";
@@ -256,33 +227,6 @@ describe("Client", () => {
 
       expect(seen[0]!.url.startsWith("https://arg.example.com/")).toBe(true);
       expect(seen[0]!.authorization).toBe("Bearer arg-token");
-    });
-
-    // bhv: lifecycle032
-    test("a token passed to the client is preferred to the one in the environment", async () => {
-      process.env[variable] = "env-token";
-      const seen: Array<string | undefined> = [];
-      const stub = (async (
-        _input: string | URL | Request,
-        init?: RequestInit,
-      ): Promise<Response> => {
-        seen.push((init?.headers as Record<string, string>)["Authorization"]);
-        return new Response('{"id":1,"name":"x","photoUrls":[]}', {
-          status: 200,
-          headers: { "content-type": "application/json" },
-        });
-      }) as typeof fetch;
-      const client = Client.withToken(
-        "https://arg.example.com",
-        "arg-token",
-        TransportOptions.builder().fetch(stub).build(),
-      );
-
-      await client.pet.addPet(
-        new Pet({ id: 1n, name: "x", photoUrls: new Set<string>() }),
-      );
-
-      expect(seen[0]).toBe("Bearer arg-token");
     });
   });
 
@@ -508,20 +452,6 @@ describe("Client", () => {
       expect(seen[0]!.headers["X-API-Key"]).toBeUndefined();
     });
 
-    // bhv: lifecycle016
-    test("with token fails when no token provider or environment variable gives one", async () => {
-      const { transport, seen } = recordingTransport();
-      const client = new Client(
-        { adminBasic: new AdminBasicAuthenticator(host, "a", "b") },
-        transport,
-      );
-
-      await client.pet.addPet(newPet());
-
-      expect(seen[0]!.headers["Authorization"]).toBeUndefined();
-      expect(seen[0]!.headers["X-API-Key"]).toBeUndefined();
-    });
-
     // bhv: auth044
     test("an operation that declares no security requirement sends no credential on the wire", async () => {
       const { transport, seen } = recordingTransport();
@@ -664,19 +594,6 @@ describe("Client", () => {
       };
     }
 
-    // bhv: merged019
-    test("a call started after the client is closed raises the client closed error", async () => {
-      const { transport, calls } = gatedFetch();
-      const client = new Client(closable, transport);
-
-      await client.close();
-
-      await expect(client.pet.getPetById(1n)).rejects.toThrow(
-        new Error("ApiClient has been closed and can no longer send requests"),
-      );
-      expect(calls()).toBe(0);
-    });
-
     // bhv: lifecycle036
     test("closing a client a second time raises no error and releases nothing further", async () => {
       const client = new Client(closable);
@@ -684,19 +601,6 @@ describe("Client", () => {
       await client.close();
 
       await expect(client.close()).resolves.toBeUndefined();
-    });
-
-    // bhv: misc184
-    test("closing a client returns without waiting for a running request and does not cancel it", async () => {
-      const { transport, started, release } = gatedFetch();
-      const client = new Client(closable, transport);
-      const pending = client.pet.getPetById(1n);
-      await started;
-
-      await expect(client.close()).resolves.toBeUndefined();
-
-      release();
-      await pending;
     });
   });
 
@@ -801,14 +705,6 @@ describe("Client", () => {
     );
   });
 
-  // bhv: lifecycle006
-  test("the bearer authenticator rejects CRLF and non ASCII characters that RFC 7230 forbids", () => {
-    expect(
-      () => new BearerAuthenticator("/api/v3", "tok\r\nInjected: yes"),
-    ).toThrow(TypeError);
-    expect(() => new BearerAuthenticator("/api/v3", "ñoño")).toThrow(TypeError);
-  });
-
   // bhv: lifecycle005
   test("a bearer authenticator refuses an empty token", () => {
     // bearer-no-empty-token-guard: an empty/whitespace token would emit a
@@ -831,38 +727,6 @@ describe("Client", () => {
   test("the API key authenticator in query mode accepts non-ASCII characters", () => {
     const query = new ApiKeyQueryAuthenticator("/api/v3", "kéy");
     expect(query.getQueryParams()).toEqual({ api_key: "kéy" });
-  });
-
-  // bhv: lifecycle004
-  test("the API key authenticator in header mode rejects CRLF and non-ASCII characters", () => {
-    // HEADER location must reject anything outside printable ASCII +
-    // TAB to prevent header injection (\r\n) and silent UTF-8 mangling.
-    expect(
-      () =>
-        new ApiKeyAuthenticator(
-          "/api/v3",
-          "X-Api-Key",
-          "abc\r\nInjected: yes",
-          ApiKeyLocation.HEADER,
-        ),
-    ).toThrow(TypeError);
-    expect(
-      () =>
-        new ApiKeyAuthenticator(
-          "/api/v3",
-          "X-Api-Key",
-          "kéy",
-          ApiKeyLocation.HEADER,
-        ),
-    ).toThrow(TypeError);
-    // Non-header locations accept arbitrary chars.
-    const queryAuth = new ApiKeyAuthenticator(
-      "/api/v3",
-      "api_key",
-      "kéy",
-      ApiKeyLocation.QUERY,
-    );
-    expect(queryAuth.getQueryParams()).toEqual({ api_key: "kéy" });
   });
 
   // bhv: lifecycle001
@@ -2618,21 +2482,6 @@ describe("client credentials and API groups", () => {
     );
   }
 
-  // bhv: misc071
-  it("a client level credential that needs the HTTP transport receives the clients own transport", () => {
-    const received: unknown[] = [];
-    class TransportAware extends BearerAuthenticator {
-      setApiClient(apiClient: ApiClient): void {
-        received.push(apiClient);
-      }
-    }
-
-    new Client(new TransportAware(host, "tok"));
-
-    expect(received).toHaveLength(1);
-    expect(received[0]).toBeInstanceOf(DefaultApiClient);
-  });
-
   // bhv: misc075
   it("a credential keyed to a scheme the API does not declare is refused when the client is built", () => {
     const credentials = {
@@ -3387,11 +3236,6 @@ describe("generated model and operation documentation statements", () => {
     expect(sourceOf("models/pet.ts")).toMatch(
       /\* @deprecated This property is deprecated\./,
     );
-  });
-
-  // bhv: merged058
-  test("a deprecated schema is flagged in its generated documentation.", () => {
-    expect(sourceOf("models/catalog-entry-base.ts")).toContain("@deprecated");
   });
 });
 

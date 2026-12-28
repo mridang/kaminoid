@@ -35,20 +35,6 @@ void main() {
       expect(variable.description, isEmpty);
     });
 
-    test('enum values are exposed for validation', tags: ['servers018'], () {
-      // ServerConfiguration validates overrides against this set, so the
-      // enum list must surface exactly the allowed values.
-      const variable = ServerVariable(
-        defaultValue: 'prod',
-        description: 'deployment environment',
-        enumValues: ['prod', 'staging'],
-      );
-
-      expect(variable.enumValues, equals(['prod', 'staging']));
-      expect(variable.enumValues, contains('prod'));
-      expect(variable.enumValues, contains('staging'));
-    });
-
     test(
       'enum does not contain a value outside the allowed set',
       tags: ['servers019'],

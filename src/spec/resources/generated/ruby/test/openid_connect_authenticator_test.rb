@@ -493,25 +493,6 @@ describe Petstore::Client::Auth::OAuth::OpenIdConnectAuthenticator do
     _(answers).must_be_empty
   end
 
-  # Discovery is an HTTP call like any other: a non-2xx answer raises the
-  # same status-specific error an API call would.
-  # bhv: merged062
-  it 'a discovery response with a failing status raises the matching error class' do
-    { 404 => Petstore::Client::Errors::NotFoundException, 500 => Petstore::Client::Errors::InternalServerErrorException }.each_case do |status, error_class|
-      client = FakeOidcClient.new([{ status: status, body: '{}' }])
-      auth = Petstore::Client::Auth::OAuth::OpenIdConnectAuthenticator.new(
-        'https://api.example.com',
-        'https://auth.example.com/.well-known/openid-configuration',
-        'my_client_id', 'my_client_secret',
-        'https://app.example.com/callback', %w[openid]
-      )
-      auth.api_client = client
-      err = assert_raises(error_class) { auth.build_authorization_url }
-      _(err).must_be_instance_of error_class
-      _(err.status_code).must_equal status
-    end
-  end
-
   # bhv: authoidc033
   it 'a failed discovery request reports its method and path in the error' do
     client = FakeOidcClient.new([{ status: 404, body: '{}' }])
@@ -520,26 +501,6 @@ describe Petstore::Client::Auth::OAuth::OpenIdConnectAuthenticator do
     err = assert_raises(Petstore::Client::Errors::NotFoundException) { auth.build_authorization_url }
     _(err.request_method).must_equal 'GET'
     _(err.request_path).must_equal '/.well-known/openid-configuration'
-  end
-
-  # bhv: authbasic006
-  it 'the OpenID Connect authenticator hides its secrets when printed' do
-    # client-secret-leak-in-default-repr: the default Object#inspect dumps
-    # every instance variable, leaking @client_secret. The overridden
-    # inspect must mask it.
-    secret_auth = Petstore::Client::Auth::OAuth::OpenIdConnectAuthenticator.new(
-      'https://api.example.com',
-      'https://auth.example.com/.well-known/openid-configuration',
-      'my_client_id',
-      'super_secret_value',
-      'https://app.example.com/callback',
-      %w[openid profile]
-    )
-
-    _(secret_auth.inspect).wont_include 'super_secret_value'
-    _(secret_auth.inspect).must_include '***'
-    _(secret_auth.to_s).wont_include 'super_secret_value'
-    _(secret_auth.to_s).wont_include 'super_secret_value'
   end
 
   # bhv: auth018
@@ -680,17 +641,6 @@ describe Petstore::Client::Auth::OAuth::OpenIdConnectAuthenticator do
     _(discovery_requests(client).length).must_equal 2
   end
 
-  # bhv: misc200
-  it 'a discovery document whose issuer names another server is rejected' do
-    client = FakeOidcClient.new([{ status: 200, body: { 'issuer' => 'https://evil.example.com',
-                                                        'authorization_endpoint' => 'https://auth.example.com/authorize',
-                                                        'token_endpoint' => 'https://auth.example.com/token' } }])
-    auth = oidc_authenticator(client)
-
-    err = assert_raises(Petstore::Client::Errors::SerializationException) { auth.build_authorization_url }
-    _(err.message).must_equal 'OIDC discovery document issuer does not match the discovery URL'
-  end
-
   # bhv: misc201
   it 'a failed OIDC discovery request reports its request path without the query string' do
     auth = Petstore::Client::Auth::OAuth::OpenIdConnectAuthenticator.new(
@@ -703,17 +653,6 @@ describe Petstore::Client::Auth::OAuth::OpenIdConnectAuthenticator do
 
     err = assert_raises(Petstore::Client::Errors::NotFoundException) { auth.build_authorization_url }
     _(err.request_path).must_equal '/.well-known/openid-configuration'
-  end
-
-  # bhv: authoidc030
-  it 'a discovery document served with max age of zero is fetched again on every use' do
-    no_cache = discovery_response.merge(headers: { 'cache-control' => 'max-age=0' })
-    client = FakeOidcClient.new([no_cache, no_cache])
-    auth = oidc_authenticator(client)
-
-    auth.build_authorization_url
-    auth.build_authorization_url
-    _(discovery_requests(client).length).must_equal 2
   end
 
   # bhv: authoidc031

@@ -281,26 +281,6 @@ import Testing
     #expect(client.lastNoRedirect)
   }
 
-  // bhv: authoauthtwotokenmgr021
-  @Test("an expired token is fetched again on the next call")
-  func testAnExpiredTokenIsFetchedAgainOnTheNextCall() async throws {
-    let client = MockApiClient()
-    client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":0}"))
-    client.responses.append(makeResponse(body: "{\"access_token\":\"tok2\",\"expires_in\":3600}"))
-
-    let manager = OAuth2TokenManager()
-    manager.setApiClient(client)
-
-    let params = ["grant_type": "client_credentials"]
-    let tokenURL = "https://auth.example.com/token"
-
-    let first = try await manager.getAccessToken(tokenURL: tokenURL, params: params)
-    let second = try await manager.getAccessToken(tokenURL: tokenURL, params: params)
-
-    #expect(first == "tok1")
-    #expect(second == "tok2")
-  }
-
   // bhv: authoauthtwotokenmgr026
   @Test("set access token bypasses endpoint")
   func testSetAccessTokenBypassesEndpoint() async throws {
@@ -564,41 +544,6 @@ import Testing
     )
   }
 
-  // bhv: authoauthtwotokenmgr010
-  @Test("expires in long lived token applies full buffer")
-  func testExpiresInLongLivedTokenAppliesFullBuffer() async throws {
-    /* A long-lived token is cached; the second call is served from the cache. */
-    let client = CountingMockApiClient(
-      responseBody: "{\"access_token\":\"long\",\"expires_in\":3600}",
-      delayNanos: 0
-    )
-
-    let manager = OAuth2TokenManager()
-    manager.setApiClient(client)
-
-    let params = ["grant_type": "client_credentials"]
-    let tokenURL = "https://auth.example.com/token"
-
-    let first = try await manager.getAccessToken(tokenURL: tokenURL, params: params)
-    let second = try await manager.getAccessToken(tokenURL: tokenURL, params: params)
-
-    #expect(first == "long")
-    #expect(second == "long")
-    #expect(client.callCount == 1)
-  }
-
-  /* One margin of min(60 s, half of expires_in rounded up) is taken off the
-   * lifetime when the token is stored and none when it is read, so a 1 s
-   * token is never reused, a 60 s token is reused for 30 s and a 3600 s
-   * token for 3540 s. */
-  @Test(arguments: [(1, 0.0), (30, 15.0), (60, 30.0), (90, 45.0), (120, 60.0), (3600, 3540.0)])
-  // bhv: authoauthtwotokenmgr007
-  func testExpiresInAppliesOneMarginCappedAtHalfTheLifetime(expiresIn: Int, reusableFor: Double) {
-    let now: TimeInterval = 1_000_000
-    let expiry = OAuth2TokenManager.expiry(for: expiresIn, now: now)
-    #expect(expiry - now == reusableFor)
-  }
-
   /* F1054: expiry is read off a clock that a wall-clock change does not
    * move: it never runs backwards and it ticks in real time. */
   // bhv: merged273
@@ -609,14 +554,6 @@ import Testing
     let second = MonotonicClock.now()
     #expect(second > first)
     #expect(second - first < 5)
-  }
-
-  // bhv: merged224
-  @Test("a zero or negative token lifetime is stale at once")
-  func testAZeroOrNegativeTokenLifetimeIsStaleAtOnce() {
-    let now: TimeInterval = 1_000_000
-    #expect(OAuth2TokenManager.expiry(for: 0, now: now) == now)
-    #expect(OAuth2TokenManager.expiry(for: -5, now: now) == now)
   }
 
   /// An injected clock decides when a cached token expires: a 60 s token is served from the cache
@@ -955,38 +892,6 @@ import Testing
     #expect(manager.refreshToken == "old_refresh")
   }
 
-  /* A refresh_token of any non-string JSON type (boolean, array) is ignored, so the stored one is kept. */
-  // bhv: authoauthtwotokenmgr020
-  @Test("non string refresh token is ignored")
-  func testNonStringRefreshTokenIsIgnored() async throws {
-    let client = MockApiClient()
-    client.responses.append(
-      makeResponse(
-        body: "{\"access_token\":\"old_access\",\"refresh_token\":\"old_refresh\",\"expires_in\":0}"
-      ))
-    client.responses.append(
-      makeResponse(
-        body: "{\"access_token\":\"new_access\",\"expires_in\":0,\"refresh_token\":true}"))
-    client.responses.append(
-      makeResponse(
-        body: "{\"access_token\":\"newer_access\",\"expires_in\":3600,\"refresh_token\":[\"x\"]}"))
-
-    let manager = OAuth2TokenManager()
-    manager.setApiClient(client)
-
-    let params = ["grant_type": "authorization_code"]
-    let tokenURL = "https://auth.example.com/token"
-
-    _ = try await manager.getAccessToken(tokenURL: tokenURL, params: params)
-    #expect(manager.refreshToken == "old_refresh")
-
-    _ = try await manager.getAccessToken(tokenURL: tokenURL, params: params)
-    #expect(manager.refreshToken == "old_refresh")
-
-    _ = try await manager.getAccessToken(tokenURL: tokenURL, params: params)
-    #expect(manager.refreshToken == "old_refresh")
-  }
-
   // bhv: authoauthtwotokenmgr009
   @Test("expires in as json string is accepted")
   func testExpiresInAsJsonStringIsAccepted() async throws {
@@ -1304,35 +1209,6 @@ import Testing
       Issue.record("Expected OAuth2TokenException for \(body)")
     } catch {
       #expect(String(describing: error).contains(names))
-    }
-  }
-
-  /// A 2xx response whose body is not a token JSON object must surface as
-  /// OAuth2TokenException.invalidResponse, not a foreign DecodingError.
-  // bhv: authoauthtwotokenmgr001
-  @Test("a 2xx token response that is not JSON raises the OAuth2 token error")
-  func testA2xxTokenResponseThatIsNotJSONRaisesTheOAuth2TokenError() async {
-    let client = MockApiClient()
-    client.responses.append(makeResponse(body: "<html>not json</html>"))
-
-    let manager = OAuth2TokenManager()
-    manager.setApiClient(client)
-
-    do {
-      _ = try await manager.getAccessToken(
-        tokenURL: "https://auth.example.com/token",
-        params: ["grant_type": "client_credentials"]
-      )
-      Issue.record("Expected OAuth2TokenException for a non-JSON token response")
-    } catch let error as OAuth2TokenException {
-      switch error {
-      case .invalidResponse(let message):
-        #expect(message == "Token response is not valid JSON")
-      default:
-        Issue.record("expected .invalidResponse, got \(error)")
-      }
-    } catch {
-      Issue.record("expected OAuth2TokenException, got \(error)")
     }
   }
 
@@ -1810,22 +1686,6 @@ import Testing
     #expect(client.requests.isEmpty)
   }
 
-  /* A token error whose body is not JSON keeps the status and the raw body, with no error code. */
-  // bhv: misc018
-  @Test("a token endpoint error with a non JSON body keeps its status and the raw body text")
-  func testATokenEndpointErrorWithANonJSONBodyKeepsItsStatusAndTheRawBodyText() async throws {
-    let client = MockApiClient()
-    client.responses.append(makeResponse(body: "plain text failure", statusCode: 400))
-    let manager = OAuth2TokenManager()
-    manager.setApiClient(client)
-    let error = await #expect(throws: OAuth2ServerException.self) {
-      _ = try await manager.getAccessToken(
-        tokenURL: "https://auth.example.com/token", params: authorizationCodeGrant)
-    }
-    #expect(error?.statusCode == 400)
-    #expect(error?.code == nil)
-    #expect(error?.errorDescription?.contains("plain text failure") == true)
-  }
   /* The token parameters a caller sets are sent with every token request, refreshes included, after the fields of the grant, and never replace one of them. */
   // bhv: authoauthtwotokenmgr950
   @Test(

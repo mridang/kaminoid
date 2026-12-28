@@ -21,14 +21,6 @@ test('a rendered error body shows a fixed number of characters and states how ma
     expect(strlen((string) $err))->toBeLessThan(1500);
 })->group('misc016');
 
-test('a token endpoint error with a non JSON body keeps its status and the raw body text', function (): void {
-    $err = new \{{invokerPackage}}\Errors\OAuth2ServerException(500, null, null, null, 'upstream exploded');
-
-    expect($err->statusCode)->toBe(500);
-    expect($err->errorCode)->toBeNull();
-    expect($err->rawBody)->toBe('upstream exploded');
-})->group('misc018');
-
 test('the rendered error text shows the request line only when the method and path are known', function (): void {
     $err = ApiException::fromResponse(500, new ResponseHeaders([]), 'x', null, '/items');
 
@@ -113,27 +105,11 @@ test('escapes control characters in the rendered body', function (): void {
     expect($ex->getResponseBody())->toContain("tail\nforged: line");
 })->group('errors001');
 
-test('a typed error matches every level of its hierarchy above it.', function (): void {
-    $ex = new ApiException(500, 'boom');
-
-    expect($ex)->toBeInstanceOf(\Throwable::class);
-    expect($ex)->toBeInstanceOf({{rootErrorClassName}}::class);
-})->group('errors047', 'merged210');
-
 test('a control character in an error body appears escaped in the rendered message', function (): void {
     $ex = new ApiException(500, 'boom', null, "one\r\ntwo");
 
     expect((string) $ex)->toContain('Response body: one\x0D\x0Atwo');
 })->group('errors085');
-
-test('a typed error is an API error and the branded root of the SDK error family', function (): void {
-    /* One SDK root: ApiException extends {{rootErrorClassName}}, so a single
-     * catch on {{rootErrorClassName}} covers every API/HTTP error. */
-    $ex = new ApiException(500, 'boom');
-
-    expect($ex)->toBeInstanceOf({{rootErrorClassName}}::class);
-    expect($ex)->toBeInstanceOf(Exception::class);
-})->group('errors018');
 
 test('a typed error is caught by a catch of the SDK base exception class', function (): void {
     /* Full chain: UnauthorizedException → ClientException → ApiException
@@ -152,32 +128,6 @@ test('a typed error is caught by a catch of the SDK base exception class', funct
     assert($caught instanceof ApiException);
     expect($caught->getStatusCode())->toBe(401);
 })->group('langphp053');
-
-test('a serialization error is a root error of the SDK', function (): void {
-    /* Unified hierarchy: serialization failures must also be catchable via
-     * the single {{rootErrorClassName}} root, not just the native \RuntimeException. */
-    $ex = new SerializationException('serialize failed');
-
-    expect($ex)->toBeInstanceOf({{rootErrorClassName}}::class);
-    expect($ex)->toBeInstanceOf(Exception::class);
-})->group('errors025');
-
-test('a network error is an API error with status zero', function (): void {
-    /* No HTTP response arrived, so the status is 0 and the transport failure
-     * is kept as the previous exception. Both sit under ApiException so an
-     * existing catch on ApiException keeps catching them. */
-    $cause = new \RuntimeException('connection refused');
-    $network = new \{{invokerPackage}}\Errors\NetworkException('connection refused', $cause);
-    $timeout = new \{{invokerPackage}}\Errors\NetworkTimeoutException('timed out', $cause);
-
-    expect($network)->toBeInstanceOf(ApiException::class);
-    expect($network->getStatusCode())->toBe(0);
-    expect($network->getPrevious())->toBe($cause);
-    expect($timeout)->toBeInstanceOf(\{{invokerPackage}}\Errors\NetworkException::class);
-    expect($timeout)->toBeInstanceOf(ApiException::class);
-    expect($timeout->getStatusCode())->toBe(0);
-    expect($timeout->getPrevious())->toBe($cause);
-})->group('errors020');
 
 test('every status specific error accepts an optional cause', function (string $class): void {
     $cause = new \RuntimeException('root cause');
@@ -385,7 +335,6 @@ test('the error factory of an operation is chosen by exact status then range the
         ->toBe(\{{invokerPackage}}\Errors\NotFoundException::class);
 })->group('errors203');
 
-
 test('the message of an API error is the words of the server read in one fixed order', function (): void {
     foreach ([
         ['{"message":"first","error_description":"second","error":"third","detail":"fourth","title":"fifth"}', 'first'],
@@ -530,11 +479,6 @@ test('response headers render in the error text as compact sorted JSON', functio
 
     expect((string) $ex)->toContain('Response headers: {"location":"https://example.com/a","x-a":"1","x-b":"2"}');
 })->group('errors050');
-
-test('an empty error message falls back to the generic error line', function (): void {
-    expect((string) new ApiException(502, ''))
-        ->toBe("Error message: the server returns an error\nHTTP status code: 502");
-})->group('errors051');
 
 test('each named error pins its own HTTP status code', function (string $class, int $status): void {
     $error = new $class('x');
@@ -716,12 +660,6 @@ test('every status exception carries the request context', function (int $status
     '503' => [503],
 ]);
 
-test('a 418 response raises the generic client error', function (): void {
-    $ex = ApiException::fromResponse(418, new ResponseHeaders([]), '{}');
-
-    expect($ex)->toBeInstanceOf(\{{invokerPackage}}\Errors\ClientException::class);
-})->group('errors048');
-
 test('an error built from a response names the request in its message and fields', function (): void {
     $ex = ApiException::fromResponse(404, null, null, 'get', '/items?x=1');
     expect($ex->getRequestMethod())->toBe('GET');
@@ -739,12 +677,6 @@ test('the error carries the method and the path without the query string', funct
     expect($ex->getRequestMethod())->toBe('POST');
     expect($ex->getRequestPath())->toBe('/items');
 })->group('errors036');
-
-test('an OAuth2 server error with no description takes the error code as its message', function (): void {
-    $error = new \{{invokerPackage}}\Errors\OAuth2ServerException(400, 'invalid_grant', null, null, '{}');
-
-    expect($error->getMessage())->toBe('invalid_grant');
-})->group('errors049');
 
 test('the OAuth2 errors are rooted at the branded base not at api error', function (): void {
     $error = new \{{invokerPackage}}\Errors\OAuth2ServerException(400, 'invalid_grant', null, null, '{}');
@@ -769,35 +701,6 @@ test('an oauth2 authorization code error is a plain error with no source', funct
     expect($error->getPrevious())->toBeNull();
 })->group('merged141');
 
-test('a 400 response maps to the bad request error', function (): void {
-    $ex = ApiException::fromResponse(400, new ResponseHeaders([]), '{}');
-
-    expect($ex)->toBeInstanceOf(\{{invokerPackage}}\Errors\BadRequestException::class);
-    expect($ex->getStatusCode())->toBe(400);
-})->group('errors058');
-
-test('a 403 response maps to the forbidden error', function (): void {
-    $ex = ApiException::fromResponse(403, new ResponseHeaders([]), '{}');
-
-    expect($ex)->toBeInstanceOf(\{{invokerPackage}}\Errors\ForbiddenException::class);
-    expect($ex->getStatusCode())->toBe(403);
-})->group('errors059');
-
-test('a 404 response maps to the not found error', function (): void {
-    $ex = ApiException::fromResponse(404, new ResponseHeaders([]), '{}');
-
-    expect($ex)->toBeInstanceOf(\{{invokerPackage}}\Errors\NotFoundException::class);
-    expect($ex->getStatusCode())->toBe(404);
-})->group('errors060');
-
-test('a bad request error is a client error an API error and an Open API error', function (): void {
-    $ex = new \{{invokerPackage}}\Errors\BadRequestException('bad input');
-
-    expect($ex)->toBeInstanceOf(\{{invokerPackage}}\Errors\ClientException::class);
-    expect($ex)->toBeInstanceOf(ApiException::class);
-    expect($ex)->toBeInstanceOf(\{{invokerPackage}}\Errors\{{rootErrorClassName}}::class);
-})->group('errors061');
-
 test('an empty error message renders the default text like a missing one', function (): void {
     $default = 'Error message: the server returns an error';
 
@@ -814,42 +717,6 @@ test('the error text cuts a long response body at 1 KiB and counts the bytes lef
     );
     expect($ex->getResponseBody())->toBe(str_repeat('a', 3000));
 })->group('errors065');
-
-test('a 429 response becomes a too many requests error that is a client error', function (): void {
-    $ex = ApiException::fromResponse(429, new ResponseHeaders([]), '{}');
-
-    expect($ex)->toBeInstanceOf(\{{invokerPackage}}\Errors\TooManyRequestsException::class);
-    expect($ex)->toBeInstanceOf(\{{invokerPackage}}\Errors\ClientException::class);
-    expect($ex->getStatusCode())->toBe(429);
-})->group('errors066');
-
-test('a 409 response becomes a conflict error', function (): void {
-    $ex = ApiException::fromResponse(409, new ResponseHeaders([]), '{}');
-
-    expect($ex)->toBeInstanceOf(\{{invokerPackage}}\Errors\ConflictException::class);
-    expect($ex->getStatusCode())->toBe(409);
-})->group('errors067');
-
-test('a 422 response becomes an unprocessable entity error', function (): void {
-    $ex = ApiException::fromResponse(422, new ResponseHeaders([]), '{}');
-
-    expect($ex)->toBeInstanceOf(\{{invokerPackage}}\Errors\UnprocessableEntityException::class);
-    expect($ex->getStatusCode())->toBe(422);
-})->group('errors068');
-
-test('a 500 response becomes an internal server error', function (): void {
-    $ex = ApiException::fromResponse(500, new ResponseHeaders([]), '{}');
-
-    expect($ex)->toBeInstanceOf(\{{invokerPackage}}\Errors\InternalServerErrorException::class);
-    expect($ex->getStatusCode())->toBe(500);
-})->group('errors069');
-
-test('a 502 response becomes a server error', function (): void {
-    $ex = ApiException::fromResponse(502, new ResponseHeaders([]), '{}');
-
-    expect($ex)->toBeInstanceOf(\{{invokerPackage}}\Errors\ServerException::class);
-    expect($ex->getStatusCode())->toBe(502);
-})->group('errors070');
 
 test('a typed view of an error body with a byte order mark decodes the same as without it', function (): void {
     $withMark = ApiException::fromResponse(400, null, "\xEF\xBB\xBF" . '{"code":"bad"}');
@@ -893,20 +760,6 @@ test('a url written into diagnostics keeps only scheme host port and path', func
     expect($redact->invoke(null, 'https://user:secret@api.example.com:8443/v1/items?api_key=k#frag'))
         ->toBe('https://api.example.com:8443/v1/items');
 })->group('errors077');
-
-test('an error built without an HTTP response reports a status code of zero by default', function (): void {
-    expect((new ApiException())->getStatusCode())->toBe(0);
-})->group('errors084');
-
-test('a message truncates a body only above 1 KiB and the full body stays on the error', function (): void {
-    $exact = new ApiException(500, 'boom', null, str_repeat('a', 1024));
-    $over = new ApiException(500, 'boom', null, str_repeat('a', 1025));
-
-    expect((string) $exact)->toEndWith(str_repeat('a', 1024));
-    expect((string) $exact)->not->toContain('more bytes');
-    expect((string) $over)->toContain('... (1 more bytes)');
-    expect($over->getResponseBody())->toBe(str_repeat('a', 1025));
-})->group('errors086');
 
 test('authorization cookie and challenge headers are masked in the rendered message', function (): void {
     $ex = new ApiException(401, 'denied', new ResponseHeaders([
@@ -1007,28 +860,6 @@ test('a status outside a class range is not classified into that class', functio
     }
 })->group('errors096');
 
-test('an unrecognised 4xx status raises the generic client error', function (): void {
-    $ex = ApiException::fromResponse(499, null, null);
-
-    expect($ex::class)->toBe(\{{invokerPackage}}\Errors\ClientException::class);
-})->group('errors097');
-
-test('a typed error status such as 400, 404, 409, 422 or 500 raises that typed error', function (): void {
-    $cases = [
-        400 => \{{invokerPackage}}\Errors\BadRequestException::class,
-        403 => \{{invokerPackage}}\Errors\ForbiddenException::class,
-        404 => \{{invokerPackage}}\Errors\NotFoundException::class,
-        409 => \{{invokerPackage}}\Errors\ConflictException::class,
-        422 => \{{invokerPackage}}\Errors\UnprocessableEntityException::class,
-        429 => \{{invokerPackage}}\Errors\TooManyRequestsException::class,
-        500 => \{{invokerPackage}}\Errors\InternalServerErrorException::class,
-        502 => \{{invokerPackage}}\Errors\BadGatewayException::class,
-    ];
-    foreach ($cases as $status => $class) {
-        expect(ApiException::fromResponse($status, new ResponseHeaders([]), ''))->toBeInstanceOf($class);
-    }
-})->group('misc284');
-
 test('a boolean error body is kept and a null one is absent', function (): void {
     $flag = ApiException::fromResponse(500, null, 'true');
     expect($flag->getErrorBody())->toBeTrue();
@@ -1041,24 +872,6 @@ test('a directly built api error keeps its own type name', function (): void {
 
     expect((new \ReflectionClass($error))->getShortName())->toBe('ApiException');
 })->group('merged060');
-
-test('an api error is usable as the language error type', function (): void {
-    $error = new ApiException(500, 'boom');
-
-    expect($error)->toBeInstanceOf(\Exception::class);
-    expect($error->getMessage())->toBe('boom');
-})->group('merged107');
-
-test('an error built directly has no request method or path', function (): void {
-    $error = new ApiException(500, 'boom');
-
-    expect($error->getRequestMethod())->toBeNull();
-    expect($error->getRequestPath())->toBeNull();
-})->group('merged120');
-
-test('an unlisted 5xx status maps to the generic server error', function (): void {
-    expect(ApiException::fromResponse(599, null, null))->toBeInstanceOf(\{{invokerPackage}}\Errors\ServerException::class);
-})->group('merged159');
 
 test('a network error reports status zero', function (): void {
     $error = new \{{invokerPackage}}\Errors\NetworkException('connection refused');

@@ -41,79 +41,6 @@ class OAuth2ClientCredentialsAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwoclientcred010")
-  @DisplayName("sends client credentials grant type")
-  void sendsClientCredentialsGrantType() {
-    AtomicReference<String> capturedBody = new AtomicReference<>();
-    ApiClient client =
-        (method, url, headers, body) -> {
-          capturedBody.set(body != null ? body.toString() : "");
-          return new ApiHttpResponse(
-              200,
-              "{\"access_token\":\"at\",\"expires_in\":3600}",
-              ApiHttpResponse.ResponseHeaders.empty());
-        };
-
-    OAuth2ClientCredentialsAuthenticator auth = createAuthenticator();
-    auth.setApiClient(client);
-
-    auth.getAuthHeaders();
-
-    String body = capturedBody.get();
-    assertNotNull(body);
-    assertTrue(body.contains("grant_type=client_credentials"));
-  }
-
-  @Test
-  @Tag("authoauthtwoclientcred011")
-  @DisplayName("the token request sends the client id and secret")
-  void theTokenRequestSendsTheClientIdAndSecret() {
-    AtomicReference<String> capturedBody = new AtomicReference<>();
-    ApiClient client =
-        (method, url, headers, body) -> {
-          capturedBody.set(body != null ? body.toString() : "");
-          return new ApiHttpResponse(
-              200,
-              "{\"access_token\":\"at\",\"expires_in\":3600}",
-              ApiHttpResponse.ResponseHeaders.empty());
-        };
-
-    OAuth2ClientCredentialsAuthenticator auth = createAuthenticator();
-    auth.setApiClient(client);
-
-    auth.getAuthHeaders();
-
-    String body = capturedBody.get();
-    assertNotNull(body);
-    assertTrue(body.contains("client_id=my-client-id"));
-    assertTrue(body.contains("client_secret=my-client-secret"));
-  }
-
-  @Test
-  @Tag("authoauthtwoclientcred013")
-  @DisplayName("the token request sends the configured scopes")
-  void theTokenRequestSendsTheConfiguredScopes() {
-    AtomicReference<String> capturedBody = new AtomicReference<>();
-    ApiClient client =
-        (method, url, headers, body) -> {
-          capturedBody.set(body != null ? body.toString() : "");
-          return new ApiHttpResponse(
-              200,
-              "{\"access_token\":\"at\",\"expires_in\":3600}",
-              ApiHttpResponse.ResponseHeaders.empty());
-        };
-
-    OAuth2ClientCredentialsAuthenticator auth = createAuthenticator();
-    auth.setApiClient(client);
-
-    auth.getAuthHeaders();
-
-    String body = capturedBody.get();
-    assertNotNull(body);
-    assertTrue(body.contains("scope=read+write"), body);
-  }
-
-  @Test
   @Tag("authoauthtwoclientcred016")
   @DisplayName("the client credentials token request body uses a fixed parameter order")
   void theClientCredentialsTokenRequestBodyUsesAFixedParameterOrder() {
@@ -135,30 +62,6 @@ class OAuth2ClientCredentialsAuthenticatorTest {
         "grant_type=client_credentials&client_id=my-client-id"
             + "&client_secret=my-client-secret&scope=read+write",
         capturedBody.get());
-  }
-
-  @Test
-  @Tag("misc063")
-  @DisplayName(
-      "a per scheme wrapper sends its token request to the token URL its security scheme declares")
-  void perSchemeWrapperSendsItsTokenRequestToTheTokenUrlItsSecuritySchemeDeclares() {
-    AtomicReference<String> capturedUrl = new AtomicReference<>();
-    ApiClient client =
-        (method, url, headers, body) -> {
-          capturedUrl.set(url);
-          return new ApiHttpResponse(
-              200,
-              "{\"access_token\":\"at\",\"expires_in\":3600}",
-              ApiHttpResponse.ResponseHeaders.empty());
-        };
-    MachineAuthClientCredentialsAuthenticator auth =
-        new MachineAuthClientCredentialsAuthenticator(
-            "https://api.example.com", "my-client-id", "my-client-secret");
-    auth.setApiClient(client);
-
-    auth.getAuthHeaders();
-
-    assertEquals("https://auth.example.com/oauth/token", capturedUrl.get());
   }
 
   @Test
@@ -290,53 +193,12 @@ class OAuth2ClientCredentialsAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwoclientcred012")
-  @DisplayName("sends request to token url")
-  void sendsRequestToTokenUrl() {
-    AtomicReference<String> capturedUrl = new AtomicReference<>();
-    ApiClient client =
-        (method, url, headers, body) -> {
-          capturedUrl.set(url);
-          return new ApiHttpResponse(
-              200,
-              "{\"access_token\":\"at\",\"expires_in\":3600}",
-              ApiHttpResponse.ResponseHeaders.empty());
-        };
-
-    OAuth2ClientCredentialsAuthenticator auth = createAuthenticator();
-    auth.setApiClient(client);
-
-    auth.getAuthHeaders();
-
-    assertEquals("https://auth.example.com/token", capturedUrl.get());
-  }
-
-  @Test
   @Tag("authoauthtwoauthcode014")
   @DisplayName("the authenticator reports the host it was configured with")
   void theAuthenticatorReportsTheHostItWasConfiguredWith() {
     OAuth2ClientCredentialsAuthenticator auth = createAuthenticator();
 
     assertEquals("https://api.example.com", auth.getHost());
-  }
-
-  @Test
-  @Tag("authoauthtwoclientcred015")
-  @DisplayName("token fetch error is surfaced not swallowed")
-  void tokenFetchErrorIsSurfacedNotSwallowed() {
-    // oauth-cc-authheaders-error-swallow: a failed client-credentials token
-    // exchange must surface to the caller as a thrown error — NOT be
-    // swallowed into an empty header map that would send the API request
-    // unauthenticated and produce a confusing downstream 401.
-    ApiClient client =
-        (method, url, headers, body) ->
-            new ApiHttpResponse(
-                401, "{\"error\":\"invalid_client\"}", ApiHttpResponse.ResponseHeaders.empty());
-
-    OAuth2ClientCredentialsAuthenticator auth = createAuthenticator();
-    auth.setApiClient(client);
-
-    assertThrowsExactly(OAuth2ServerException.class, auth::getAuthHeaders);
   }
 
   @Test

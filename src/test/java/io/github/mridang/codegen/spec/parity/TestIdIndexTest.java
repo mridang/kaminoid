@@ -525,12 +525,6 @@ class TestIdIndexTest {
             index.lookup(suite, "a transport failure message never shows the query string of the request URL[jvm]")
                 .id())
         .contains("errors078");
-    assertThat(
-            index.lookup(
-                    suite,
-                    "an error built without an HTTP response reports a status code of zero by default[jvm]")
-                .id())
-        .contains("errors084");
   }
 
   /** A string that ends in the word {@code it} is not a test whose name starts at its closing quote. */

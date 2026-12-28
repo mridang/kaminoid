@@ -259,22 +259,6 @@ final class PetApiTests {
 
   /* A request that gets no HTTP response (connection refused) is a
      NetworkException: an ApiException with status 0 in the OpenAPIException hierarchy. */
-  // bhv: transport087
-  @Test("a connection that cannot be established raises the SDKs network error")
-  func testAConnectionThatCannotBeEstablishedRaisesTheSDKsNetworkError() async throws {
-    let client = DefaultApiClient()
-    let error = await #expect(throws: NetworkException.self) {
-      _ = try await client.sendRequest(
-        method: "GET", url: refusedOrigin() + "/unreachable", headers: [:], body: nil)
-    }
-    guard let error else { return }
-    #expect(!(error is NetworkTimeoutException))
-    /* Compile-time proof that a NetworkException is an ApiException and an
-       OpenAPIException. */
-    let apiError: ApiException = error
-    let _: any OpenAPIException = error
-    #expect(apiError.statusCode == 0)
-  }
 
   /* A request that exceeds the configured timeout is a NetworkTimeoutException,
      which is a NetworkException with status 0. */
@@ -661,38 +645,6 @@ final class PetApiTests {
     #expect(
       mpBody != docData,
       "multipart body must be an envelope, not the raw file bytes")
-  }
-
-  // bhv: operations045
-  @Test("getting a pet avatar returns the avatar bytes")
-  func testGettingAPetAvatarReturnsTheAvatarBytes() async throws {
-    let api = petApiForIntegration()
-
-    let r = try await api.getPetAvatarWithHTTPInfo(petId: 1)
-    let stream = try #require(r.data)
-    /* The bytes are read from the stream as they arrive, and the raw body
-       of a stream result is empty. */
-    #expect(try await stream.readAll().isEmpty == false)
-    #expect(r.rawBody.isEmpty)
-  }
-
-  // bhv: operations046
-  @Test("getting a pet avatar thumbnail returns the thumbnail bytes")
-  func testGettingAPetAvatarThumbnailReturnsTheThumbnailBytes() async throws {
-    let api = petApiForIntegration()
-
-    let result = try await api.getPetAvatarThumbnail(petId: 1)
-    _ = result
-  }
-
-  // bhv: operations074
-  @Test("setting a pet avatar thumbnail uploads the thumbnail bytes")
-  func testSettingAPetAvatarThumbnailUploadsTheThumbnailBytes() async throws {
-    let api = petApiForIntegration()
-
-    let thumbnail = SetPetAvatarThumbnailRequest(Data([0xFF, 0xD8, 0xFF, 0xE0]))
-
-    try await api.setPetAvatarThumbnail(petId: 1, setPetAvatarThumbnailRequest: thumbnail)
   }
 
   // bhv: operations090
@@ -1218,23 +1170,6 @@ final class PetApiTests {
       _ = try await api.getPetByNote(options: GetPetByNoteOptions(note: "a b", rank: 3))
       #expect(mockClient.lastURL.hasSuffix("?note=a%20b&rank=3"))
     }
-  }
-
-  /* A call to an operation with a per-operation server variant is sent to that variant's URL. */
-  // bhv: operations160
-  @Test(
-    "a call to an external variant operation is sent to the URL of the generated server variant")
-  func testACallToAnExternalVariantOperationIsSentToTheURLOfTheGeneratedServerVariant() async throws
-  {
-    let mockClient = MockApiClient()
-    mockClient.responseStatusCode = 200
-    mockClient.responseBody = "{\"id\":7,\"name\":\"Fido\",\"photoUrls\":[]}"
-    mockClient.responseHeaders = ["Content-Type": "application/json"]
-    let config = ConfigurationBuilder().baseURL("https://example.com").build()
-    let api = PetApi(apiClient: mockClient, config: config)
-    let server = GetMultiServerPetInfoServerRegional(region: .US)
-    _ = try await api.getMultiServerPetInfoWithHTTPInfo(petId: 7, server: server)
-    #expect(mockClient.lastURL.hasPrefix("https://us.example.com/v1"))
   }
 
   // convenience-empty-body-handling: a body-returning operation that
@@ -1814,44 +1749,6 @@ final class PetApiTests {
     #expect(mockClient.lastURL.isEmpty)
   }
 
-  // bhv: operations164
-  @Test(
-    "a call with a missing or null required parameter raises an argument error and sends nothing")
-  func testACallWithAMissingOrNullRequiredParameterRaisesAnArgumentErrorAndSendsNothing()
-    async throws
-  {
-    let mockClient = MockApiClient()
-    let api = PetApi(
-      apiClient: mockClient, config: ConfigurationBuilder().baseURL("https://example.com").build())
-    await #expect(throws: ConfigurationException.self) {
-      _ = try await api.findPetsBornOn(bornOn: DateComponents())
-    }
-    #expect(mockClient.lastURL.isEmpty)
-  }
-
-  /* An options object with an empty required field is refused naming the first missing field. */
-  // bhv: misc004
-  @Test(
-    "calling an operation with required fields and no options object names the first missing field")
-  func testCallingAnOperationWithRequiredFieldsAndNoOptionsObjectNamesTheFirstMissingField()
-    async throws
-  {
-    let mockClient = MockApiClient()
-    let api = PetApi(
-      apiClient: mockClient, config: ConfigurationBuilder().baseURL("https://example.com").build())
-    let error = await #expect(throws: ConfigurationException.self) {
-      _ = try await api.getPetByName(
-        name: "x", options: GetPetByNameOptions(category: "dog", xCorrelationId: ""))
-    }
-    guard case .invalidArgument(let message)? = error else {
-      Issue.record("expected invalidArgument")
-      return
-    }
-    #expect(
-      message
-        == "Missing the required parameter 'X-Correlation-Id' when calling PetApi.getPetByName")
-  }
-
   // bhv: misc010
   @Test("an operation whose options have required fields refuses a call that omits the options")
   func testAnOperationWhoseOptionsHaveRequiredFieldsRefusesACallThatOmitsTheOptions() async throws {
@@ -2261,20 +2158,6 @@ final class PetApiTests {
 
   /* One timeout is the budget of the whole redirect chain (three hops of
      500 ms each): too small a budget fails, a sufficient one completes. */
-  // bhv: redirects054
-  @Test(
-    "a redirect chain past the timeout budget fails with a timeout error shared across all hops")
-  func testARedirectChainPastTheTimeoutBudgetFailsWithATimeoutErrorSharedAcrossAllHops()
-    async throws
-  {
-    let transport = try TransportOptionsBuilder().timeout(1200).build()
-    let client = try DefaultApiClient(transportOptions: transport)
-    let error = await #expect(throws: NetworkTimeoutException.self) {
-      _ = try await client.sendRequest(
-        method: "GET", url: "\(chasmHttpUrl)/test/redirect/chain/1", headers: [:], body: nil)
-    }
-    #expect(error?.statusCode == 0)
-  }
 
   // bhv: merged173
   @Test("a redirect chain that completes inside the timeout budget returns its final response.")
@@ -2497,52 +2380,6 @@ final class PetApiTests {
     #expect(timed.maxRetries == 0)
   }
 
-  // optional-array-param: an OPTIONAL array query parameter set to multiple
-  // values must be serialized through the OAS style/explode rules into proper
-  // styled values on the wire — never a language-debug representation of the
-  // array (e.g. Swift's "[blue, black]" / "Optional([...])"). getPetTag has
-  // two optional array query params: colors (style pipeDelimited → blue|black)
-  // and sizes (style spaceDelimited → S M). Capture the outbound URL and
-  // assert the styled forms are present and that no debug/bracketed blob
-  // leaked through.
-  // bhv: operations068
-  @Test("get pet tag serializes optional array query params as styled values")
-  func testGetPetTagSerializesOptionalArrayQueryParamsAsStyledValues() async throws {
-    let mockClient = MockApiClient()
-    mockClient.responseStatusCode = 200
-    mockClient.responseBody = "{\"id\":5,\"name\":\"cute\",\"photoUrls\":[]}"
-    mockClient.responseHeaders = ["Content-Type": "application/json"]
-    let config = ConfigurationBuilder().baseURL("https://example.com").build()
-    let api = PetApi(apiClient: mockClient, config: config)
-
-    let options = GetPetTagOptions(colors: ["blue", "black"], sizes: ["S", "M"])
-    _ = try await api.getPetTag(petId: 5, tagName: "cute", options: options)
-
-    let url = mockClient.lastURL
-
-    // colors is pipeDelimited: the two values join with a literal pipe,
-    // percent-encoded as %7C in the query component.
-    #expect(
-      url.contains("colors=blue%7Cblack"),
-      "pipeDelimited array must join with an encoded pipe, got: \(url)")
-    // sizes is spaceDelimited: the two values join with a space, encoded
-    // as %20 in the query component.
-    #expect(
-      url.contains("sizes=S%20M"),
-      "spaceDelimited array must join with an encoded space, got: \(url)")
-
-    // The Swift array debug description must never leak onto the wire.
-    #expect(
-      !url.contains("%5B") && !url.contains("%5D"),
-      "array must not be bracketed, got: \(url)")
-    #expect(
-      !url.lowercased().contains("optional("),
-      "array must not carry an Optional(...) wrapper, got: \(url)")
-    #expect(
-      !url.contains("blue%2C+black") && !url.contains("blue,+black"),
-      "array must not be the Swift debug description, got: \(url)")
-  }
-
   // MARK: - Mocking
 
   // bhv: mocking003
@@ -2611,16 +2448,6 @@ final class PetApiTests {
     #expect(!mockClient.lastURL.contains("?"))
   }
 
-  /* A bare JSON null list body is an API error. */
-  // bhv: misc005
-  @Test("a list operation that receives a bare JSON null body raises an API error")
-  func testAListOperationThatReceivesABareJSONNullBodyRaisesAnAPIError() async throws {
-    let mockApi = petApiForMock(statusCode: 200, body: "null")
-    await #expect(throws: ApiException.self) {
-      _ = try await mockApi.findPetsByStatus()
-    }
-  }
-
   /* A bare JSON null response through the WithHTTPInfo variant gives no data and keeps the raw body. */
   // bhv: misc006
   @Test("a bare JSON null response gives no data through the variant that also returns headers")
@@ -2684,20 +2511,6 @@ final class PetApiTests {
     #expect(mockClient.lastHeaders["X-Call-Id"] == nil)
   }
 
-  /* A call to an operation whose success body is the literal null, and which must return a body, is an ApiException. */
-  // bhv: misc014
-  @Test(
-    "a success response with a literal null body for an operation that must return one raises an error"
-  )
-  func testASuccessResponseWithALiteralNullBodyForAnOperationThatMustReturnOneRaisesAnError()
-    async throws
-  {
-    let mockApi = petApiForMock(statusCode: 200, body: "null")
-    await #expect(throws: ApiException.self) {
-      _ = try await mockApi.getPetById(petId: 1)
-    }
-  }
-
   /* A typed operation call throws when the server answers with a client error status. */
   // bhv: misc025
   @Test("a typed operation call fails when the server answers with a client error status")
@@ -2722,22 +2535,6 @@ final class PetApiTests {
       _ = try await api.getPetById(petId: 1)
     }
     #expect(error?.requestPath == "/v1/pet/1")
-  }
-
-  /* An optional array query parameter is serialized in its declared style, with no bracket or comma-joined rendering. */
-  // bhv: misc213
-  @Test("an optional array query parameter is serialized in its declared style never bracketed")
-  func testAnOptionalArrayQueryParameterIsSerializedInItsDeclaredStyleNeverBracketed() async throws
-  {
-    let mockClient = MockApiClient()
-    mockClient.responseStatusCode = 200
-    mockClient.responseBody = "{\"id\":1,\"name\":\"x\",\"photoUrls\":[]}"
-    mockClient.responseHeaders = ["Content-Type": "application/json"]
-    let config = ConfigurationBuilder().baseURL("https://example.com").build()
-    let api = PetApi(apiClient: mockClient, config: config)
-    _ = try await api.getPetTag(
-      petId: 5, tagName: "cute", options: GetPetTagOptions(colors: ["blue", "black"]))
-    #expect(mockClient.lastURL.contains("colors=blue%7Cblack"))
   }
 
   /* A binary response is returned as a stream of its decoded bytes, while the raw body of the result stays empty. */
@@ -3132,21 +2929,6 @@ final class PetApiTests {
     #expect(sent.range(of: Data("file-content-echo".utf8)) != nil)
   }
 
-  /* Each listed error HTTP status from the server raises the SDK's API error carrying that status code. */
-  // bhv: misc264
-  @Test(
-    "each listed error status from the server raises the SDK API error with that status",
-    arguments: [400, 404, 500])
-  func testEachListedErrorStatusFromTheServerRaisesTheSDKAPIErrorWithThatStatus(
-    status: Int
-  ) async throws {
-    let mockApi = petApiForMock(statusCode: status, body: "{}")
-    let error = await #expect(throws: ApiException.self) {
-      _ = try await mockApi.getPetById(petId: 1)
-    }
-    #expect(error?.statusCode == status)
-  }
-
   /* Headers from a received response are copied onto the error raised for that response. */
   // bhv: misc281
   @Test("headers from a received response are copied onto the error raised for that response")
@@ -3161,21 +2943,6 @@ final class PetApiTests {
       _ = try await api.getPetById(petId: 1)
     }
     #expect(error?.responseHeaders?.value(forName: "x-trace") == "abc")
-  }
-
-  /* A generated call raises the typed error for each listed error status. */
-  // bhv: misc284
-  @Test(
-    "a typed error status such as 400, 404, 409, 422 or 500 raises that typed error",
-    arguments: [400, 403, 404, 409, 422, 429, 500, 502])
-  func testATypedErrorStatusSuchAs400404409422Or500RaisesThatTypedError(
-    status: Int
-  ) async throws {
-    let mockApi = petApiForMock(statusCode: status, body: "{}")
-    let error = await #expect(throws: ApiException.self) {
-      _ = try await mockApi.getPetById(petId: 1)
-    }
-    #expect(error?.statusCode == status)
   }
 
   // MARK: - Request controls

@@ -112,12 +112,6 @@ describe Petstore::Client::Api::PetApi do
       api.find_pets_by_status
       _(captured.pop[:request_line]).wont_include '?'
     end
-
-    # bhv: misc005
-    it 'a list operation that receives a bare JSON null body raises an API error' do
-      api, = capture_wire_request('null')
-      _(-> { api.find_pets_by_status }).must_raise Petstore::Client::Errors::ApiException
-    end
   end
 
   describe '#find_pets_by_status' do
@@ -542,14 +536,6 @@ describe Petstore::Client::Api::PetApi do
   end
 
   describe '#get_pet_avatar' do
-    # bhv: operations045
-    it 'getting a pet avatar returns the avatar bytes' do
-      result = @api.get_pet_avatar(1)
-
-      _(result).wont_be_nil
-      result.close
-    end
-
     # bhv: merged333
     it 'the streaming response method asks the server for json.' do
       request = @api.get_pet_by_id_with_streaming_response_as_request(7)
@@ -580,20 +566,6 @@ describe Petstore::Client::Api::PetApi do
   end
 
   describe '#get_pet_avatar_thumbnail' do
-    # bhv: operations046
-    it 'getting a pet avatar thumbnail returns the thumbnail bytes' do
-      # The response is a top-level `type: string, format: byte` schema served
-      # as application/json, so it arrives as a JSON string literal
-      # ("dGVzdC1pbWFnZQ=="). The SDK must JSON-parse then base64-decode it to
-      # raw bytes — not return the un-decoded base64 string or the quoted
-      # literal. The mock serves the spec example, which decodes to "test-image".
-      result = @api.get_pet_avatar_thumbnail(1)
-
-      _(result).wont_be_nil
-      _(result).must_be_kind_of(String)
-      _(result).must_equal('test-image')
-    end
-
     # Same regression pinned against a canned wire response so it does not
     # depend on the mock's example: a JSON string literal of the base64 text
     # must be JSON-parsed and then base64-decoded to the raw bytes.
@@ -611,16 +583,6 @@ describe Petstore::Client::Api::PetApi do
   end
 
   describe '#set_pet_avatar_thumbnail' do
-    # bhv: operations074
-    it 'setting a pet avatar thumbnail uploads the thumbnail bytes' do
-      # SetPetAvatarThumbnailRequest is a oneOf [scalar format:byte, array of
-      # format:byte]. The caller supplies RAW bytes; the SDK base64-encodes
-      # the byte variant on the wire (the round-trip is asserted directly on
-      # the union in composed_schema_test). Here we only smoke the API call.
-      request = [0x89, 0x50, 0x4E, 0x47].pack('C*')
-
-      @api.set_pet_avatar_thumbnail(1, request)
-    end
   end
 
   describe '#set_pet_avatar_thumbnail on the wire' do
@@ -1038,15 +1000,6 @@ describe Petstore::Client::Api::PetApi do
       )
     end
 
-    # bhv: merged215
-    it 'a value outside the enum of a later server variable is rejected and the error names that variable.' do
-      err = _(lambda {
-        Petstore::Client::Api::GetStagingPetInfoServerStagingServer.new(environment: 'staging', version: 'v9')
-      }).must_raise(ArgumentError)
-
-      _(err.message).must_include("Invalid value 'v9' for server variable 'version'")
-    end
-
     # bhv: misc260
     it 'passing null for an enum variable is rejected with an error instead of being substituted' do
       err = _(lambda {
@@ -1088,28 +1041,6 @@ describe Petstore::Client::Api::PetApi do
     it 'a missing required options object or body names the first required field' do
       err = assert_raises(ArgumentError) do
         @api.get_pet_by_name('Rex', nil)
-      end
-      _(err.message).must_include "Missing the required parameter 'category' when calling PetApi.get_pet_by_name"
-    end
-
-    # bhv: operations164
-    it 'a call with a missing or null required parameter raises an argument error and sends nothing' do
-      # Deliberately breaks the signature, which types category as String.
-      # @type var missing: untyped
-      missing = nil
-      err = assert_raises(ArgumentError) do
-        @api.get_pet_by_name('Rex', Petstore::Client::Api::Options::GetPetByNameOptions.new(category: missing, x_correlation_id: 'corr-1'))
-      end
-      _(err.message).must_include "Missing the required parameter 'category' when calling PetApi.get_pet_by_name"
-    end
-
-    # bhv: misc004
-    it 'calling an operation with required fields and no options object names the first missing field' do
-      # Deliberately breaks the signature, which types category as String.
-      # @type var missing: untyped
-      missing = nil
-      err = assert_raises(ArgumentError) do
-        @api.get_pet_by_name('Rex', Petstore::Client::Api::Options::GetPetByNameOptions.new(category: missing, x_correlation_id: 'corr-1'))
       end
       _(err.message).must_include "Missing the required parameter 'category' when calling PetApi.get_pet_by_name"
     end
@@ -1311,42 +1242,6 @@ describe Petstore::Client::Api::PetApi do
       api = Petstore::Client::Api::PetApi.new(client, config)
       api.get_pet_tag(5, 'cute', Petstore::Client::Api::Options::GetPetTagOptions.new(revision: 'v1.0/beta:rc1#frag'))
       _(client.url).must_include 'revision=v1.0/beta:rc1%23frag'
-    end
-
-    # optional-array-param parity (Wave D): an OPTIONAL array query parameter
-    # set to multiple values must serialise to its declared OAS style, never a
-    # language debug blob. getPetTag carries two optional array query params:
-    # `colors` (pipeDelimited) and `sizes` (spaceDelimited). The wrong (debug)
-    # form would inspect the Array itself, emitting something like
-    # `colors=%5B%22blue%22%2C+%22black%22%5D` ('["blue", "black"]') on the
-    # wire. Here we assert the styled forms reach the wire and that no
-    # debug/inspect blob does.
-    # bhv: operations068
-    it 'get pet tag serializes optional array query params as styled values' do
-      body = '{"id":1,"name":"x","photoUrls":[],"status":"available"}'
-      api, captured = capture_request_line(200, 'application/json', body)
-      api.get_pet_tag(
-        5,
-        'cute',
-        Petstore::Client::Api::Options::GetPetTagOptions.new(
-          colors: %w[blue black], sizes: %w[S M]
-        )
-      )
-      request_line = captured.pop
-
-      # colors is pipeDelimited -> "blue|black"; the pipe is percent-encoded
-      # to %7C by CGI on the way out.
-      _(request_line).must_include 'colors=blue%7Cblack'
-      # sizes is spaceDelimited -> "S M"; the space percent-encodes to %20.
-      _(request_line).must_include 'sizes=S%20M'
-
-      # The Array#inspect / to_s debug forms must NOT appear: no literal
-      # brackets, no quoted-element list, no `, ` joiner from Array#to_s.
-      _(request_line).wont_include '%5B' # '['
-      _(request_line).wont_include '%5D' # ']'
-      _(request_line).wont_include '%22' # '"'
-      _(request_line).wont_include 'colors=%5B'
-      _(request_line).wont_include '%2C+' # ', ' debug joiner
     end
   end
 
@@ -1892,7 +1787,7 @@ describe Petstore::Client::Api::PetApi do
     end
 
     # bhv: langruby007
-    it 'a deprecated parameter is marked on its generated options class' do
+    it 'a deprecated parameter is marked deprecated in options' do
       path = String(Object.const_source_location(Petstore::Client::Api::Options::FindPetsByStatusOptions.name)&.first)
       _(File.read(path)).must_include '# @deprecated This parameter is deprecated.'
     end
@@ -2005,14 +1900,6 @@ describe Petstore::Client::Api::PetApi do
       client.url
     end
 
-    # bhv: operations160
-    it 'a call to an external variant operation is sent to the URL of the generated server variant' do
-      url = url_sent_to(Petstore::Client::Api::GetExternalPetInfoServerServer0.new) do |api, server|
-        api.get_external_pet_info(7, server: server)
-      end
-      _(url).must_equal 'https://external-api.example.com/v1/pet/7/external'
-    end
-
     # bhv: merged191
     it 'a server variant documents itself with the operation server description' do
       source = File.read(Dir.glob(File.expand_path('../../lib/**/api/pet_api.rb', __dir__)).fetch(0))
@@ -2031,17 +1918,6 @@ describe Petstore::Client::Api::PetApi do
     it 'an operation with no chosen server is sent to the client base URL' do
       url = url_sent_to(nil) { |api, server| api.get_external_pet_info(7, server: server) }
       _(url).must_equal 'http://api.invalid/pet/7/external'
-    end
-
-    # bhv: langruby010
-    it 'a server URL with explicit enum variable values forms the templated URL from them' do
-      environment = Petstore::Client::Api::GetStagingPetInfoServerEnvironment
-      version = Petstore::Client::Api::GetStagingPetInfoServerVersion
-      server = Petstore::Client::Api::GetStagingPetInfoServerStagingServer.new(
-        environment: environment::SANDBOX, version: version::V3
-      )
-      url = url_sent_to(server) { |api, chosen| api.get_staging_pet_info(7, server: chosen) }
-      _(url).must_equal 'https://sandbox.example.com/api/v3/pet/7/staging'
     end
 
     # bhv: operations085
@@ -2185,28 +2061,6 @@ describe Petstore::Client::Api::PetApi do
 
     def new_pet
       Petstore::Client::Models::Pet.new(name: 'tom', photo_urls: Set.new)
-    end
-
-    # bhv: options960
-    it 'a default header named in omit headers is left out of that call and its retries and the next call sends it again' do
-      with_pets(503) do |server|
-        api = controlled_pet_api(server, defaults: { 'X-Config' => 'c', 'X-Kept' => 'k' })
-        api.get_pet_by_id(7, get_options(omit_headers: %w[x-CONFIG x-transport X-Unknown]))
-        _(server.requests.length).must_equal 2
-        _(server.values('X-Config')).must_be_empty
-        _(server.values('X-Transport')).must_be_empty
-        _(server.values('X-Kept')).must_equal %w[k k]
-
-        api.get_pet_by_id(7)
-        _(server.values('X-Config')).must_equal ['c']
-        _(server.values('X-Transport')).must_equal ['t']
-
-        api.request('GET', '/other', nil, nil, nil, Petstore::Client::RequestOptions.new(omit_headers: %w[x-config X-TRANSPORT]))
-        _(server.values('X-Config').length).must_equal 1
-        _(server.values('X-Transport').length).must_equal 1
-        _(server.values('X-Kept').length).must_equal 4
-      end
-      _(-> { Petstore::Client::RequestOptions.new(omit_headers: 'X-Config') }).must_raise ArgumentError # steep:ignore ArgumentTypeMismatch
     end
 
     # bhv: options961

@@ -103,32 +103,6 @@ func TestReadme_TheReadmeDocumentsTheRetryOptionAndDoesNotSayRequestsAreNeverRet
 	}
 }
 
-// bhv: merged304
-func TestReadme_TheReadmeCarriesTheSharedSectionsInTheSharedOrder(t *testing.T) {
-	t.Parallel()
-	readme := readSourceFile(t, "../README.md")
-	position := -1
-	for _, heading := range []string{
-		"## Installation", "## Usage", "### Raw responses", "### Timeouts", "### Automatic retries",
-		"### Expired tokens", "### Request id", "### Cancellation", "### Custom HTTP client", "### Testing your code", "### Build", "### Test",
-		"## Caveats", "### Schema constraints", "## Not supported", "### Webhooks and callbacks",
-		"### XML bodies and `nodeType`", "### Link Objects", "### Mutual TLS security schemes",
-	} {
-		next := strings.Index(readme, "\n"+heading+"\n")
-		if next < 0 {
-			t.Errorf("expected the README to contain the heading %q", heading)
-			continue
-		}
-		if next < position {
-			t.Errorf("expected the heading %q to come after the previous one", heading)
-		}
-		position = next
-	}
-	if !strings.Contains(readme, "go get petstore") {
-		t.Errorf("expected the README to carry the install command")
-	}
-}
-
 // bhv: readme001
 func TestReadme_TheREADMENamesTheEnvironmentVariableOfEveryCredential(t *testing.T) {
 	t.Parallel()

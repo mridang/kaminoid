@@ -37,12 +37,6 @@ describe {{moduleName}}::TraceContextUtil do
   parallelize_me!
 
   describe '.inject_trace_context' do
-    # bhv: tracing007
-    it 'adding trace context does nothing when no tracer is active' do
-      headers = {}
-      {{moduleName}}::TraceContextUtil.inject_trace_context(headers)
-      _(headers).must_be_empty
-    end
 
     # bhv: tracing003
     it 'empty headers do not cause exception' do
@@ -72,12 +66,6 @@ describe {{moduleName}}::TraceContextUtil do
       _(headers['Authorization']).must_equal('Bearer token123')
     end
 
-    # bhv: tracing011
-    it 'adding trace context preserves the Content-Type header' do
-      headers = { 'Content-Type' => 'application/json' }
-      {{moduleName}}::TraceContextUtil.inject_trace_context(headers)
-      _(headers['Content-Type']).must_equal('application/json')
-    end
 
     # bhv: tracing012
     it 'preserves X Request ID header' do

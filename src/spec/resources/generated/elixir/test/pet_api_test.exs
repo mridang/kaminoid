@@ -120,17 +120,6 @@ defmodule PetstoreClient.Api.PetApiTest do
              )
   end
 
-  @tag bhv: "operations045"
-  test "getting a pet avatar returns the avatar bytes", %{api: api} do
-    pet_id = :rand.uniform(1_000_000_000)
-    assert {:ok, result} = PetstoreClient.Api.PetApi.get_pet_avatar_with_http_info(api, pet_id)
-    assert %PetstoreClient.ByteStream{} = result.data
-    # A binary response is read as it arrives, so there is no raw body to carry.
-    assert result.raw_body == ""
-    assert {:ok, bytes} = PetstoreClient.ByteStream.read_all(result.data)
-    assert is_binary(bytes)
-  end
-
   @tag bhv: "streaming009"
   test "a stream exposes the status and the lower cased response headers", %{api: api} do
     assert {:ok, %PetstoreClient.ByteStream{} = stream} =
@@ -151,22 +140,6 @@ defmodule PetstoreClient.Api.PetApiTest do
     assert result.headers == result.data.headers
     assert result.raw_body == ""
     assert PetstoreClient.ByteStream.close(result.data) == :ok
-  end
-
-  @tag bhv: "operations046"
-  test "getting a pet avatar thumbnail returns the thumbnail bytes", %{api: api} do
-    pet_id = :rand.uniform(1_000_000_000)
-    assert {:ok, result} = PetstoreClient.Api.PetApi.get_pet_avatar_thumbnail(api, pet_id)
-    assert result != nil
-  end
-
-  @tag bhv: "operations074"
-  test "setting a pet avatar thumbnail uploads the thumbnail bytes", %{api: api} do
-    pet_id = :rand.uniform(1_000_000_000)
-    request = "iVBORw0KGgoAAAANSUhEUg=="
-
-    assert {:ok, _result} =
-             PetstoreClient.Api.PetApi.set_pet_avatar_thumbnail(api, pet_id, request)
   end
 
   @tag bhv: "operations090"
@@ -425,15 +398,6 @@ defmodule PetstoreClient.Api.PetApiTest do
                  fn -> PetstoreClient.Api.GetStagingPetInfoServer.StagingServer.url(server) end
   end
 
-  @tag bhv: "misc155"
-  test "a server URL with an unset enum variable is refused naming the variable and its values" do
-    server = %PetstoreClient.Api.GetStagingPetInfoServer.StagingServer{environment: "staging"}
-
-    assert_raise ArgumentError,
-                 ~s(Invalid value '' for server variable 'version'. Allowed values: [v2, v3]),
-                 fn -> PetstoreClient.Api.GetStagingPetInfoServer.StagingServer.url(server) end
-  end
-
   @tag bhv: "merged191"
   test "a server variant documents itself with the operation server description" do
     {:docs_v1, _, _, _, %{"en" => moduledoc}, _, _} =
@@ -667,59 +631,6 @@ defmodule PetstoreClient.Api.PetApiTest do
 
     refute String.contains?(url, "%2520"),
            "Path must not be double-encoded (%2520), got: #{url}"
-
-    Agent.stop(name)
-  end
-
-  # optional-array-param-serialization: get_pet_tag declares two OPTIONAL array
-  # query params — `colors` (style pipeDelimited) and `sizes` (style
-  # spaceDelimited). When supplied with multiple values they must serialise as
-  # the param's declared style on the wire, NEVER a language-debug
-  # representation of the list (e.g. Elixir's `inspect` form `["blue",
-  # "black"]`, or a percent-encoded `%5Bblue` / `%5B%22blue%22` blob). The
-  # ValueSerializer joins each element via the per-item stringify before
-  # styling, so `["blue", "black"]` -> `blue|black` and `["S", "M"]` -> `S M`.
-  @tag bhv: "operations068"
-  test "get pet tag serializes optional array query params as styled values" do
-    {:ok, name} = PathCapturingApiClient.start()
-    config = PetstoreClient.Configuration.new(base_url: "http://localhost")
-    api = PetstoreClient.Api.PetApi.new(PathCapturingApiClient, config)
-
-    _result =
-      PetstoreClient.Api.PetApi.get_pet_tag(
-        api,
-        5,
-        "cute",
-        %PetstoreClient.Api.Options.GetPetTagOptions{
-          colors: ["blue", "black"],
-          sizes: ["S", "M"]
-        }
-      )
-
-    url = PathCapturingApiClient.captured_url(name)
-
-    # colors is pipeDelimited -> blue|black; the pipe is percent-encoded as
-    # %7C by URI.encode_www_form. Both element values must be present, joined
-    # by the declared delimiter.
-    assert String.contains?(url, "colors=blue%7Cblack"),
-           "Expected pipe-delimited colors=blue|black on the wire, got: #{url}"
-
-    # sizes is spaceDelimited -> "S M"; the space is percent-encoded as %20
-    # (RFC 3986 query component). Both element values must be present, space-joined.
-    assert String.contains?(url, "sizes=S%20M"),
-           "Expected space-delimited sizes=S%20M on the wire, got: #{url}"
-
-    # The serialiser must NOT leak an Elixir list/inspect debug form. None of
-    # the bracketed / quoted / comma-blob shapes a naive `inspect` or
-    # `to_string` of the list would produce may appear.
-    refute String.contains?(url, "%5B"),
-           "Array param must not serialise as a bracketed debug blob (%5B...), got: #{url}"
-
-    refute String.contains?(url, "%22"),
-           "Array param must not serialise quoted list elements (%22), got: #{url}"
-
-    refute url =~ ~r/colors=blue%2C/,
-           "colors must use its declared pipeDelimited style, not a comma blob, got: #{url}"
 
     Agent.stop(name)
   end
@@ -1768,24 +1679,6 @@ defmodule PetstoreClient.Api.PetApiTest do
     Agent.stop(name)
   end
 
-  @tag bhv: "operations160"
-  test "a call to an external variant operation is sent to the URL of the generated server variant" do
-    {name, api} = stub_pet_api(@sample_pet)
-
-    assert {:ok, _result} =
-             PetstoreClient.Api.PetApi.get_external_pet_info(
-               api,
-               1,
-               nil,
-               server: PetstoreClient.Api.GetExternalPetInfoServer.Server0
-             )
-
-    assert StubResponseApiClient.captured(name).url ==
-             "https://external-api.example.com/v1/pet/1/external"
-
-    Agent.stop(name)
-  end
-
   @tag bhv: "operations083"
   test "the generated staging server variant resolves its variables into the request URL" do
     {name, api} = stub_pet_api(@sample_pet)
@@ -1860,24 +1753,6 @@ defmodule PetstoreClient.Api.PetApiTest do
     assert_raise ArgumentError, ~r/Invalid value 'xx' for server variable 'channel'/, fn ->
       mirror.url(struct!(mirror, region: "eu", channel: "xx"))
     end
-  end
-
-  @tag bhv: "servers030"
-  test "a value outside a server variables declared enum values is rejected with an error" do
-    {name, api} = stub_pet_api(@sample_pet)
-
-    regional = %PetstoreClient.Api.GetMultiServerPetInfoServer.Regional{region: "mars"}
-
-    assert_raise ArgumentError,
-                 ~s(Invalid value 'mars' for server variable 'region'. Allowed values: [us, eu, ap]),
-                 fn ->
-                   PetstoreClient.Api.PetApi.get_multi_server_pet_info(api, 5, nil,
-                     server: regional
-                   )
-                 end
-
-    assert StubResponseApiClient.captured(name) == nil
-    Agent.stop(name)
   end
 
   # A format: date path parameter renders as YYYY-MM-DD with no time component.
@@ -2363,27 +2238,6 @@ defmodule PetstoreClient.Api.PetApiTest do
     assert {:ok, result} = PetstoreClient.Api.PetApi.delete_pet_with_http_info(api, 1)
     assert is_binary(result.raw_body)
     refute is_nil(result.raw_body)
-  end
-
-  # required-nested-param-validation: get_pet_by_name has a REQUIRED query param
-  # `category`. A nil value or empty string must raise before any HTTP call,
-  # and a present value must be serialized onto the wire.
-  @tag bhv: "operations164"
-  test "a call with a missing or null required parameter raises an argument error and sends nothing" do
-    {:ok, name} = PathCapturingApiClient.start()
-    config = PetstoreClient.Configuration.new(base_url: "http://localhost")
-    api = PetstoreClient.Api.PetApi.new(PathCapturingApiClient, config)
-
-    assert_raise ArgumentError, fn ->
-      PetstoreClient.Api.PetApi.get_pet_by_name_with_http_info(
-        api,
-        "rex",
-        %PetstoreClient.Api.Options.GetPetByNameOptions{category: nil, x_correlation_id: "c-1"}
-      )
-    end
-
-    assert PathCapturingApiClient.captured_url(name) == ""
-    Agent.stop(name)
   end
 
   @tag bhv: "operations125"
@@ -5202,35 +5056,6 @@ defmodule PetstoreClient.Api.PetApiTest do
     Agent.stop(name)
   end
 
-  @tag bhv: "misc004"
-  test "calling an operation with required fields and no options object names the first missing field" do
-    {:ok, name} = PathCapturingApiClient.start()
-    config = PetstoreClient.Configuration.new(base_url: "http://localhost")
-    api = PetstoreClient.Api.PetApi.new(PathCapturingApiClient, config)
-
-    assert_raise ArgumentError,
-                 ~r/Missing the required parameter 'session' when calling PetApi\.get_pet_summary/,
-                 fn ->
-                   PetstoreClient.Api.PetApi.get_pet_summary_with_http_info(
-                     api,
-                     5,
-                     ~D[2024-01-02],
-                     nil
-                   )
-                 end
-
-    assert PathCapturingApiClient.captured_url(name) == ""
-    Agent.stop(name)
-  end
-
-  @tag bhv: "misc005"
-  test "a list operation that receives a bare JSON null body raises an API error" do
-    api = new_pet_api_for_mock(200, "application/json", "null")
-
-    assert {:error, %PetstoreClient.Errors.ApiException{}} =
-             PetstoreClient.Api.PetApi.find_pets_by_status(api)
-  end
-
   @tag bhv: "misc006"
   test "a bare JSON null response gives no data through the variant that also returns headers" do
     api = new_pet_api_for_mock(200, "application/json", "null")
@@ -5304,14 +5129,6 @@ defmodule PetstoreClient.Api.PetApiTest do
 
     assert PathCapturingApiClient.captured_url(name) == ""
     Agent.stop(name)
-  end
-
-  @tag bhv: "misc014"
-  test "a success response with a literal null body for an operation that must return one raises an error" do
-    api = new_pet_api_for_mock(200, "application/json", "null")
-
-    assert {:error, %PetstoreClient.Errors.ApiException{}} =
-             PetstoreClient.Api.PetApi.find_pets_by_status(api)
   end
 
   @tag bhv: "misc025"

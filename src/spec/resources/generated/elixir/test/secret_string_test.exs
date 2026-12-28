@@ -38,12 +38,6 @@ defmodule PetstoreClient.SecretStringTest do
   end
 
   @tag bhv: "secretstring003"
-  test "a json string is read as a secret and equality compares the values" do
-    value = PetstoreClient.ObjectSerializer.deserialize(~s("abc"), "SecretString")
-    assert SecretString.equal?(value, SecretString.new("abc"))
-  end
-
-  @tag bhv: "secretstring003"
   test "a json string is read and written as a secret and equality compares the values" do
     value = PetstoreClient.ObjectSerializer.deserialize(~s("abc"), "SecretString")
     assert SecretString.equal?(value, SecretString.new("abc"))

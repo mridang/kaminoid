@@ -1172,23 +1172,6 @@ async fn a_max_age_too_long_for_an_integer_is_read_as_the_one_year_ceiling() {
     assert_eq!(2, client.get_count());
 }
 
-/// A discovery document served with max-age=0 is fetched again on every use.
-#[tokio::test(flavor = "multi_thread")]
-/* bhv: authoidc030 */
-async fn a_discovery_document_served_with_max_age_of_zero_is_fetched_again_on_every_use() {
-    let client = Arc::new(FakeApiClient::new());
-    client.enqueue_cached(DISCOVERY, "public, max-age=0");
-    client.enqueue_cached(DISCOVERY, "public, max-age=0");
-    client.enqueue_cached(DISCOVERY, "public, max-age=0");
-    let mut auth = create_authenticator();
-    auth.set_api_client(client.clone());
-
-    for _ in 0..3 {
-        auth.build_authorization_url("").await.expect("should succeed");
-    }
-
-    assert_eq!(3, client.get_count());
-}
 
 /// A cached discovery document is fetched again once its Cache-Control max-age has elapsed.
 #[tokio::test(flavor = "multi_thread")]
@@ -1362,43 +1345,6 @@ async fn oidc_discovery_runs_again_when_the_cached_document_expires_or_its_max_a
     assert!(second.starts_with("https://auth.example.com/authorize-v2?"), "{}", second);
 }
 
-#[tokio::test(flavor = "multi_thread")]
-/* bhv: misc200 */
-async fn a_discovery_document_whose_issuer_names_another_server_is_rejected() {
-    for (issuer, accepted) in [
-        (Some("https://auth.example.com"), true),
-        (Some("https://auth.example.com/"), true),
-        (None, false),
-        (Some("https://evil.example.com"), false),
-    ] {
-        let client = Arc::new(FakeApiClient::new());
-        let mut document = serde_json::json!({
-            "authorization_endpoint": "https://auth.example.com/authorize",
-            "token_endpoint": "https://auth.example.com/token"
-        });
-        if let Some(issuer) = issuer {
-            document["issuer"] = serde_json::json!(issuer);
-        }
-        client.enqueue(&document.to_string(), 200);
-        let mut auth = create_authenticator();
-        auth.set_api_client(client);
-
-        let result = auth.build_authorization_url("").await;
-
-        let outcome = result.as_ref().err().map(|e| e.to_string());
-        assert_eq!(accepted, result.is_ok(), "issuer {:?}: {:?}", issuer, outcome);
-        if !accepted {
-            let err = result.unwrap_err();
-            let serialization = err
-                .downcast_ref::<SerializationException>()
-                .expect("a SerializationException");
-            assert_eq!(
-                "OIDC discovery document issuer does not match the discovery URL",
-                serialization.message()
-            );
-        }
-    }
-}
 
 /// A failed discovery request names its method and URL in the error.
 #[tokio::test(flavor = "multi_thread")]

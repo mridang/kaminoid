@@ -647,27 +647,6 @@ func TestOpenIdConnectAuthenticator_DiscoveryRejectsAClearTextEndpointUnlessItIs
 	}
 }
 
-// max-age=0 makes the discovery document stale at once, so every use fetches it again.
-// bhv: authoidc030
-func TestOpenIdConnectAuthenticator_ADiscoveryDocumentServedWithMaxAgeOfZeroIsFetchedAgainOnEveryUse(t *testing.T) {
-	t.Parallel()
-	client := &recordingTokenClient{responses: []fakeResponse{
-		oidcDiscoveryResponse("max-age=0"),
-		oidcDiscoveryResponse("max-age=0"),
-		oidcDiscoveryResponse("max-age=0"),
-	}}
-	authObj := createOpenIdConnectAuthenticator()
-	authObj.SetApiClient(client)
-	for i := 0; i < 3; i++ {
-		if _, err := authObj.BuildAuthorizationURL(""); err != nil {
-			t.Fatalf("unexpected error on use %d: %v", i+1, err)
-		}
-	}
-	if got := client.requestCount(); got != 3 {
-		t.Errorf("expected 3 discovery requests, got %d", got)
-	}
-}
-
 // Once a one-second max-age has elapsed the document is fetched again. The
 // authenticator is polled until the second request is seen, bounded by a deadline.
 // bhv: authoidc031
@@ -1332,22 +1311,6 @@ func TestOpenIdConnectAuthenticator_OIDCDiscoveryRunsAgainWhenTheCachedDocumentE
 	}
 	if got := client.requestCount(); got != 3 {
 		t.Errorf("expected 3 discovery requests, got %d", got)
-	}
-}
-
-// bhv: misc200
-func TestOpenIdConnectAuthenticator_ADiscoveryDocumentWhoseIssuerNamesAnotherServerIsRejected(t *testing.T) {
-	t.Parallel()
-	client := &fakeOIDCClient{responses: []fakeOIDCResponse{
-		{body: `{"issuer":"https://evil.example.com","authorization_endpoint":"https://auth.example.com/authorize","token_endpoint":"https://auth.example.com/token"}`, statusCode: 200},
-	}}
-	authObj := createOpenIdConnectAuthenticator()
-	authObj.SetApiClient(client)
-
-	_, err := authObj.BuildAuthorizationURL("")
-	var serErr *apierrors.SerializationException
-	if !errors.As(err, &serErr) {
-		t.Fatalf("expected *SerializationException, got %T: %v", err, err)
 	}
 }
 

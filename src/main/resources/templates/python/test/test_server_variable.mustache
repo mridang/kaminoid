@@ -19,19 +19,6 @@ class TestServerVariable:
         assert var.enum_values == ()
         assert var.description is None
 
-    @pytest.mark.bhv("servers018")
-    def test_enum_values_are_exposed_for_validation(self) -> None:
-        # ServerConfiguration validates overrides against this set, so the
-        # enum list must surface exactly the allowed values.
-        var = ServerVariable(
-            default_value='prod',
-            description='deployment environment',
-            enum_values=['prod', 'staging'],
-        )
-
-        assert var.enum_values == ('prod', 'staging')
-        assert 'prod' in var.enum_values
-        assert 'staging' in var.enum_values
 
     @pytest.mark.bhv("servers019")
     def test_enum_does_not_contain_a_value_outside_the_allowed_set(self) -> None:

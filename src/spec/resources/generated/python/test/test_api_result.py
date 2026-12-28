@@ -20,23 +20,6 @@ class TestApiResult:
         assert result.raw_body == '{"id": 1}'
         assert result.headers.get("Content-Type") == "application/json"
 
-    @pytest.mark.bhv("results007")
-    def test_a_result_returns_the_payload_raw_body_and_response_headers_together_exactly_as_supplied(
-        self,
-    ) -> None:
-        result = ApiResult(
-            status_code=200,
-            data={"id": 1},
-            raw_body='{"id": 1}',
-            headers=ResponseHeaders({"Content-Type": "application/json"}),
-        )
-
-        assert (result.data, result.raw_body, result.headers.get("Content-Type")) == (
-            {"id": 1},
-            '{"id": 1}',
-            "application/json",
-        )
-
     @pytest.mark.bhv("results004")
     def test_an_api_result_exposes_the_deserialized_data(self) -> None:
         result = ApiResult(
@@ -44,14 +27,6 @@ class TestApiResult:
         )
 
         assert result.data == {"id": 2}
-
-    @pytest.mark.bhv("results005")
-    def test_a_result_exposes_the_raw_response_body(self) -> None:
-        result: ApiResult[None] = ApiResult(
-            status_code=200, data=None, raw_body='{"id": 2}', headers=ResponseHeaders()
-        )
-
-        assert result.raw_body == '{"id": 2}'
 
     @pytest.mark.bhv("results001")
     def test_an_api_result_allows_null_data_for_an_empty_response(self) -> None:

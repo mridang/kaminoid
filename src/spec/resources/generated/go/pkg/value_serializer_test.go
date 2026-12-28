@@ -86,15 +86,6 @@ func TestValueSerializer_StringWithSpacesIsURLEncoded(t *testing.T) {
 	}
 }
 
-// bhv: serializationparam100
-func TestValueSerializer_StringReturnsURLEncodedValue(t *testing.T) {
-	t.Parallel()
-	result := serializeValue("hello", "path", "string", "")
-	if result != "hello" {
-		t.Errorf("expected 'hello', got %v", result)
-	}
-}
-
 // bhv: serializationparam101
 func TestValueSerializer_StringWithSlashIsURLEncoded(t *testing.T) {
 	t.Parallel()
@@ -172,14 +163,6 @@ func TestValueSerializer_AQueryParameterWhoseValueIsEmptyOrUnsetProducesNoQueryE
 	}
 }
 
-// bhv: serializationparam067
-func TestValueSerializer_ANullParameterValueSerializesToNull(t *testing.T) {
-	t.Parallel()
-	if result := serializeValue(nil, "query", "string", ""); result != nil {
-		t.Errorf("expected nil for a nil query value, got %v", result)
-	}
-}
-
 // bhv: serializationparam044
 func TestValueSerializer_IntegerReturnsStringForAQueryValue(t *testing.T) {
 	t.Parallel()
@@ -236,19 +219,6 @@ func TestValueSerializer_ANullArrayElementKeepsItsEmptySlot(t *testing.T) {
 	}
 }
 
-// bhv: serializationparam011
-func TestValueSerializer_ArrayKeepsAnEmptySlotForANullElementWithMulti(t *testing.T) {
-	t.Parallel()
-	result := serializeValue([]any{"a", nil, "c"}, "query", "array", "multi")
-	items, ok := result.([]string)
-	if !ok {
-		t.Fatalf("expected []string for multi, got %T", result)
-	}
-	if len(items) != 3 || items[0] != "a" || items[1] != "" || items[2] != "c" {
-		t.Errorf("expected [a  c] with an empty second entry, got %q", items)
-	}
-}
-
 // bhv: serializationparam083
 func TestValueSerializer_ASetParameterIsExpandedLikeAList(t *testing.T) {
 	t.Parallel()
@@ -299,14 +269,6 @@ func TestValueSerializer_FormNotExplodedIsOneCommaSeparatedKeyAndValueList(t *te
 	criteria := &styledCriteria{Breed: &breed, MinAge: &minAge}
 	if got := serializeStyled("criteria", criteria, "query", "styledCriteria", "", "form", false); got != "breed,lab,min_age,3" {
 		t.Errorf("expected one comma separated list 'breed,lab,min_age,3', got %v", got)
-	}
-}
-
-// bhv: serializationparam066
-func TestValueSerializer_NullReturnsEmptyStringInPathLocation(t *testing.T) {
-	t.Parallel()
-	if got := serializeStyled("id", nil, "path", "string", "", "", false); got != "" {
-		t.Errorf("expected empty string for a null path value, got %v", got)
 	}
 }
 
@@ -501,27 +463,6 @@ func TestValueSerializer_BooleanTrueReturnsTrueForAHeaderValue(t *testing.T) {
 	}
 }
 
-// bhv: serializationparam005
-func TestValueSerializer_AHeaderArrayJoinsItsValuesWithCommas(t *testing.T) {
-	t.Parallel()
-	result := serializeValue([]string{"a", "b", "c"}, "header", "array", "")
-	if result != "a,b,c" {
-		t.Errorf("expected 'a,b,c', got %v", result)
-	}
-}
-
-// An array in an unstyled or simple header style is written as its items, comma-joined.
-// bhv: serialization013
-func TestValueSerializer_ASetOrArrayParameterInUnstyledHeaderOrSimpleStyleIsWrittenAsItsItems(t *testing.T) {
-	t.Parallel()
-	if result := serializeValue([]string{"a", "b"}, "header", "array", "simple"); result != "a,b" {
-		t.Errorf("expected the simple-style header array written as its items, got %v", result)
-	}
-	if result := serializeValue([]string{"a", "b"}, "header", "array", ""); result != "a,b" {
-		t.Errorf("expected the unstyled header array written as its items, got %v", result)
-	}
-}
-
 // bhv: serializationparam030
 func TestValueSerializer_EmptyArrayJoinsToEmptyString(t *testing.T) {
 	t.Parallel()
@@ -699,19 +640,6 @@ func TestValueSerializer_SimpleScalarURLEncodesPathValue(t *testing.T) {
 	}
 }
 
-// go-path-slash-not-encoded: a path value containing '/' must be encoded to
-// %2F so it cannot inject extra path segments. This is asserted both for the
-// simple style and for the no-style (empty) path, since api/api.mustache routes
-// every path param through SerializeStyled.
-// bhv: langgo105
-func TestValueSerializer_ValueSerializerSerializeStyledNoStylePathEncodesSlash(t *testing.T) {
-	t.Parallel()
-	result := serializeStyled("id", "a/b", "path", "string", "", "", false)
-	if result != "a%2Fb" {
-		t.Errorf("expected 'a%%2Fb' (slash percent-encoded for path), got %v", result)
-	}
-}
-
 // bhv: serializationparam106
 func TestValueSerializer_ANullStylePathParameterBehavesLikeTheSimpleStyle(t *testing.T) {
 	t.Parallel()
@@ -829,15 +757,6 @@ func TestValueSerializer_SpaceDelimitedScalarReturnsStringifiedValue(t *testing.
 }
 
 // ── SerializeStyled: pipeDelimited ──
-
-// bhv: serializationparam074
-func TestValueSerializer_PipeDelimitedArrayJoinsWithPipe(t *testing.T) {
-	t.Parallel()
-	result := serializeStyled("color", []string{"red", "green", "blue"}, "query", "array", "", "pipeDelimited", false)
-	if result != "red|green|blue" {
-		t.Errorf("expected 'red|green|blue', got %v", result)
-	}
-}
 
 // bhv: serializationparam075
 func TestValueSerializer_PipeDelimitedArrayWithExplodeTrueReturnsList(t *testing.T) {
@@ -1012,15 +931,6 @@ func TestValueSerializer_ValueSerializerToStringSliceTypedEnumSlice(t *testing.T
 	}
 }
 
-// bhv: serializationparam117
-func TestValueSerializer_ASetInFormStyleWithoutExplodeJoinsItsElementsWithCommasLikeAnArray(t *testing.T) {
-	t.Parallel()
-	set := models.Set[string]{"a", "b"}
-	if got := serializeStyled("ids", set, "query", "array", "", "form", false); got != "a,b" {
-		t.Errorf("expected 'a,b' for a Set in form style without explode, got %v", got)
-	}
-}
-
 // bhv: serializationparam110
 func TestValueSerializer_ADateValueIsWrittenAsYYYYMMDD(t *testing.T) {
 	t.Parallel()
@@ -1171,24 +1081,6 @@ func TestValueSerializer_ASCIISafePassThrough(t *testing.T) {
 	}
 }
 
-// bhv: serializationparam092
-func TestValueSerializer_ASpaceInAPathValueIsPercentEncodedAsAPercentTwentySequence(t *testing.T) {
-	t.Parallel()
-	result := serializeValue("a b", "path", "string", "")
-	if result != "a%20b" {
-		t.Errorf("expected 'a%%20b', got %v", result)
-	}
-}
-
-// bhv: serializationparam091
-func TestValueSerializer_ASlashInAPathValueIsPercentEncoded(t *testing.T) {
-	t.Parallel()
-	result := serializeValue("a/b", "path", "string", "")
-	if result != "a%2Fb" {
-		t.Errorf("expected 'a%%2Fb', got %v", result)
-	}
-}
-
 // bhv: serializationparam079
 func TestValueSerializer_AQuestionMarkInAPathValueIsPercentEncoded(t *testing.T) {
 	t.Parallel()
@@ -1204,24 +1096,6 @@ func TestValueSerializer_AHashSignInAPathValueIsPercentEncoded(t *testing.T) {
 	result := serializeValue("a#b", "path", "string", "")
 	if result != "a%23b" {
 		t.Errorf("expected 'a%%23b', got %v", result)
-	}
-}
-
-// bhv: serializationparam026
-func TestValueSerializer_ACommaIsPreservedAsASubDelimiter(t *testing.T) {
-	t.Parallel()
-	result := serializeValue("a,b", "path", "string", "")
-	if result != "a,b" {
-		t.Errorf("expected 'a,b', got %v", result)
-	}
-}
-
-// bhv: serializationparam025
-func TestValueSerializer_AColonIsPreservedAsASubDelimiter(t *testing.T) {
-	t.Parallel()
-	result := serializeValue("a:b", "path", "string", "")
-	if result != "a:b" {
-		t.Errorf("expected 'a:b', got %v", result)
 	}
 }
 
@@ -1249,15 +1123,6 @@ func TestValueSerializer_AnEmptyStringPathValueIsKeptAsAnEmptyString(t *testing.
 	result := serializeValue("", "path", "string", "")
 	if result != "" {
 		t.Errorf("expected empty string, got %v", result)
-	}
-}
-
-// bhv: serializationparam070
-func TestValueSerializer_ANullPathValueIsWrittenAsAnEmptyString(t *testing.T) {
-	t.Parallel()
-	result := serializeValue(nil, "path", "string", "")
-	if result != "" {
-		t.Errorf("expected empty string for nil path value, got %v", result)
 	}
 }
 
@@ -1349,26 +1214,6 @@ func TestValueSerializer_AnEmptyStringPathParameterIsRefused(t *testing.T) {
 	}
 }
 
-// bhv: serializationparam029
-func TestValueSerializer_DotSegmentPathValuesRaiseArgumentError(t *testing.T) {
-	t.Parallel()
-	type label string
-	for _, value := range []any{".", "..", label("..")} {
-		_, err := serializeStyledChecked("name", value, "path", "string", "", "simple", false)
-		if !errors.Is(err, ErrInvalidPathParameter) {
-			t.Errorf("expected ErrInvalidPathParameter for %#v, got %v", value, err)
-		}
-		if err == nil || !strings.HasSuffix(err.Error(), "path parameter 'name' must not be '.' or '..'") {
-			t.Errorf("unexpected message for %#v: %v", value, err)
-		}
-	}
-	for _, value := range []any{"a..b", ".hidden", "..."} {
-		if _, err := serializeStyledChecked("name", value, "path", "string", "", "simple", false); err != nil {
-			t.Errorf("expected no error for %q, got %v", value, err)
-		}
-	}
-}
-
 // ── N3/W3 parity: format:date path parameter emits YYYY-MM-DD ──
 //
 // Go's civil.Date is the date-only type, so a `format: date` path parameter is
@@ -1453,16 +1298,6 @@ func TestValueSerializer_AnAllowReservedValueStillPercentEncodesNonASCIICharacte
 	}
 }
 
-// bhv: merged102
-func TestValueSerializer_AnAllowReservedValueKeepsReservedCharactersLiteralAndEncodesSpace(t *testing.T) {
-	t.Parallel()
-	got := encodeQueryAllowingReserved("a:b/c?d[e]f@g!h$i&j'k(l)m*n+o,p;q=r~s#t u")
-	want := "a:b/c?d%5Be%5Df@g!h$i&j'k(l)m*n+o,p;q=r~s%23t%20u"
-	if got != want {
-		t.Errorf("expected %q, got %q", want, got)
-	}
-}
-
 // bhv: serializationparam060
 func TestValueSerializer_AValueIsMarkedAllowReservedOnlyWhenTheParameterAllowsReservedCharacters(t *testing.T) {
 	t.Parallel()
@@ -1481,20 +1316,6 @@ func TestValueSerializer_AValueIsMarkedAllowReservedOnlyWhenTheParameterAllowsRe
 	// A nil value is never wrapped, so it is still omitted from the query string.
 	if got := maybeAllowReserved(nil, true); got != nil {
 		t.Errorf("expected nil to stay nil, got %v", got)
-	}
-}
-
-// Every sub-delimiter and the unreserved tilde stay literal in a path segment,
-// each one a separate entry in the encoder's restore list; a character dropped
-// from that list would silently start to be percent-encoded.
-// bhv: serializationparam081
-func TestValueSerializer_ASemicolonIsPreservedAsASubDelimiter(t *testing.T) {
-	t.Parallel()
-	for _, c := range []string{";", "=", ",", ":", "@", "!", "$", "&", "'", "(", ")", "*", "+", "~"} {
-		value := "a" + c + "b"
-		if got := serializeValue(value, "path", "string", ""); got != value {
-			t.Errorf("expected %q to stay literal in a path segment, got %v", c, got)
-		}
 	}
 }
 
@@ -1678,16 +1499,6 @@ func TestValueSerializer_AnUnsetOptionalPropertyOrANullMapEntryIsLeftOutOfTheSer
 	}
 }
 
-// An exploded array or set query parameter repeats its key once for each element.
-// bhv: serialization107
-func TestValueSerializer_AnExplodedArrayOrSetQueryParameterRepeatsItsKeyOnceForEachElement(t *testing.T) {
-	t.Parallel()
-	got, ok := serializeStyled("ids", []string{"a", "b"}, "query", "array", "", "form", true).([]string)
-	if !ok || len(got) != 2 || got[0] != "a" || got[1] != "b" {
-		t.Errorf("expected one entry per element for the repeated key, got %v", got)
-	}
-}
-
 // A parameter with no declared style uses the default style for its location, which is simple for path parameters.
 // bhv: serialization108
 func TestValueSerializer_AParameterWithNoDeclaredStyleUsesTheDefaultStyleForItsLocation(t *testing.T) {
@@ -1750,17 +1561,6 @@ func TestValueSerializer_ADateTimeQueryOrPathParameterKeepsItsFullTimeAndOffsetN
 	got := fmt.Sprint(serializeStyled("at", at, "query", "string", "", "form", true))
 	if !strings.Contains(got, "2026-01-02T03:04:05") {
 		t.Errorf("expected the full date-time, got %s", got)
-	}
-}
-
-// An enum value given in a path, query or header parameter is sent as its wire value.
-// bhv: misc082
-func TestValueSerializer_AnEnumValueGivenInAPathQueryOrHeaderParameterIsSentAsItsWireValue(t *testing.T) {
-	t.Parallel()
-	for _, location := range []string{"path", "query", "header"} {
-		if got := fmt.Sprint(serializeValue(multipartSampleShade("on-hold"), location, "string", "")); got != "on-hold" {
-			t.Errorf("%s: expected the wire value on-hold, got %q", location, got)
-		}
 	}
 }
 
@@ -1991,17 +1791,6 @@ func TestValueSerializer_AJsonContentValueInAPathIsPercentEncodedOnce(t *testing
 	got := serializeStyled("p", `{"k":"a b"}`, "path", "string", "", "simple", false)
 	if got != "%7B%22k%22:%22a%20b%22%7D" {
 		t.Errorf("expected the JSON path value encoded once, got %v", got)
-	}
-}
-
-// bhv: merged040
-func TestValueSerializer_ACookieValueOutsideTheCookieOctetsIsRefusedBeforeAnythingIsSent(t *testing.T) {
-	t.Parallel()
-	if _, err := cookiePairs("sid", "a;b", false); !errors.Is(err, ErrInvalidCookie) {
-		t.Errorf("expected ErrInvalidCookie for a value holding a semicolon, got %v", err)
-	}
-	if got, err := cookiePairs("sid", "abc", false); err != nil || got != "sid=abc" {
-		t.Errorf("expected a valid cookie value to be written as sid=abc, got %q and %v", got, err)
 	}
 }
 

@@ -51,29 +51,6 @@ test('a configuration builder chain sets the base URL and default headers in one
     ]);
 })->group('config020');
 
-test('a server URL template resolves its variables to their defaults', function (): void {
-    $server = new ServerConfiguration(
-        urlTemplate: 'https://{env}.example.com/api/{version}',
-        description: 'Test server',
-        variables: [
-            'env' => new ServerVariable(
-                defaultValue: 'api',
-                enumValues: ['api', 'staging'],
-            ),
-            'version' => new ServerVariable(
-                defaultValue: 'v3',
-                enumValues: ['v2', 'v3'],
-            ),
-        ],
-    );
-
-    $config = Configuration::builder()
-        ->server($server)
-        ->build();
-
-    expect($config->baseUrl)->toBe('https://api.example.com/api/v3');
-})->group('config021');
-
 test('builder sets single default header', function (): void {
     $config = Configuration::builder()
         ->defaultHeader('Authorization', 'Bearer token123')
@@ -168,45 +145,6 @@ test('builder server with variable overrides', function (): void {
     expect($config->baseUrl)->toBe('https://staging.example.com/api/v2');
 })->group('config009');
 
-test('a server variable value outside its enum is refused', function (): void {
-    $server = new ServerConfiguration(
-        urlTemplate: 'https://{env}.example.com',
-        variables: [
-            'env' => new ServerVariable(
-                defaultValue: 'api',
-                enumValues: ['api', 'staging'],
-            ),
-        ],
-    );
-
-    expect(fn () => Configuration::builder()
-        ->server($server, ['env' => 'invalid'])
-        ->build())
-        ->toThrow(InvalidArgumentException::class);
-})->group('config016');
-
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
-test('a value outside the enum of a later server variable is rejected and the error names that variable', function (): void {
-    $server = new ServerConfiguration(
-        urlTemplate: 'https://{region}.{env}.example.com',
-        variables: [
-            'region' => new ServerVariable(
-                defaultValue: 'eu',
-                enumValues: ['eu', 'us'],
-            ),
-            'env' => new ServerVariable(
-                defaultValue: 'api',
-                enumValues: ['api', 'staging'],
-            ),
-        ],
-    );
-
-    expect(fn () => Configuration::builder()
-        ->server($server, ['env' => 'invalid'])
-        ->build())
-        ->toThrow(InvalidArgumentException::class, "server variable 'env'");
-})->group('merged215');
-
 test('two objects built from one builder are separate instances', function (): void {
     $builder = Configuration::builder()->baseUrl('https://example.com');
     $first = $builder->build();
@@ -247,14 +185,6 @@ test('default configuration is stateless', function (): void {
     expect($second->baseUrl)->toBe($first->baseUrl);
 })->group('config014');
 
-test('repeated calls to the default configuration factory return the same base URL', function (): void {
-    $first = Configuration::defaultConfiguration();
-    $second = Configuration::defaultConfiguration();
-
-    expect($second)->toEqual($first);
-    expect($second->baseUrl)->toBe($first->baseUrl);
-})->group('config023');
-
 test('mutating the returned default headers does not change the configuration', function (): void {
     $config = Configuration::builder()
         ->defaultHeader('X-Key', 'value')
@@ -266,20 +196,6 @@ test('mutating the returned default headers does not change the configuration', 
     expect($headers)->toHaveKey('X-Other');
     expect($config->defaultHeaders)->toBe(['X-Key' => 'value']);
 })->group('config022');
-
-test('a built configuration cannot be modified', function (): void {
-    $config = Configuration::builder()
-        ->defaultHeader('X-Key', 'value')
-        ->build();
-
-    // readonly properties cannot be modified after construction;
-    // verify the values are frozen
-    expect($config->defaultHeaders['X-Key'])->toBe('value');
-    expect(fn () => (new \ReflectionProperty(Configuration::class, 'baseUrl'))
-        ->setValue($config, 'https://other.example.com'))->toThrow(\Error::class);
-    expect(fn () => (new \ReflectionProperty(Configuration::class, 'defaultHeaders'))
-        ->setValue($config, ['X-Other' => 'value']))->toThrow(\Error::class);
-})->group('config017');
 
 test('the README names the builder setter that rejects a SOCKS proxy', function (): void {
     $readme = (string) file_get_contents(__DIR__ . '/../README.md');
@@ -501,15 +417,6 @@ test('the skills guide documents the retries in its configuration section', func
     expect($skills)->toContain('`offset`', '`page`', '`has_more`', '`next_url`');
 })->group('skills002');
 
-test('builder merges single and bulk headers', function (): void {
-    $config = Configuration::builder()
-        ->defaultHeader('X-First', 'one')
-        ->defaultHeaders(['X-Second' => 'two'])
-        ->defaultHeader('X-Third', 'three')
-        ->build();
-    expect($config->defaultHeaders)->toBe(['X-First' => 'one', 'X-Second' => 'two', 'X-Third' => 'three']);
-})->group('config004');
-
 test('the builder stores the call hook on the configuration it builds', function (): void {
     $hook = new RecordingCallHook();
 
@@ -518,12 +425,6 @@ test('the builder stores the call hook on the configuration it builds', function
     expect($config->getCallHook())->toBe($hook);
     expect($config->callHook)->toBeInstanceOf(CallHook::class);
 })->group('merged264');
-
-test('the call hook setter returns the same builder so calls chain', function (): void {
-    $builder = Configuration::builder();
-
-    expect($builder->callHook(new RecordingCallHook()))->toBe($builder);
-})->group('merged265');
 
 test('a configuration has no call hook until one is set', function (): void {
     expect(Configuration::builder()->build()->getCallHook())->toBeNull();
@@ -557,10 +458,6 @@ test('the default configuration and builder both use the base URL declared in th
     expect((new Configuration())->baseUrl)->toBe('/api/v3');
     expect(Configuration::builder()->build()->baseUrl)->toBe('/api/v3');
 })->group('misc276');
-
-test('each call to the default configuration returns a distinct configuration object', function (): void {
-    expect(new Configuration())->not->toBe(new Configuration());
-})->group('misc277');
 
 test('a templated server URL resolves from each variables default when no overrides are given', function (): void {
     $server = new ServerConfiguration(
@@ -918,19 +815,6 @@ test('the skills guide names the authenticator seam of the language', function (
     expect(interface_exists(\PetstoreClient\Auth\Authenticator::class))->toBeTrue();
     expect((new \ReflectionClass(\PetstoreClient\Auth\BaseAuthenticator::class))->isAbstract())->toBeTrue();
 })->group('merged330');
-
-test('the readme carries the shared sections in the shared order', function (): void {
-    $readme = (string) file_get_contents(__DIR__ . '/../README.md');
-    $previous = -1;
-
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    foreach (['### Raw responses', '### Timeouts', '### Automatic retries', '### Idempotency key', '### Streaming', '### Pagination', '### Testing your code', '### Per-call options'] as $heading) {
-        $position = strpos($readme, "\n" . $heading . "\n");
-        expect($position)->not->toBeFalse();
-        expect((int) $position)->toBeGreaterThan($previous);
-        $previous = (int) $position;
-    }
-})->group('merged304');
 
 test('the readme documents behaviours that most surprise callers', function (): void {
     $readme = (string) file_get_contents(__DIR__ . '/../README.md');

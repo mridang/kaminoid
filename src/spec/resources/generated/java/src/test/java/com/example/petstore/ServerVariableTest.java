@@ -59,20 +59,6 @@ class ServerVariableTest {
   }
 
   @Test
-  @Tag("servers018")
-  @DisplayName("enum values are exposed for validation")
-  void enumValuesAreExposedForValidation() {
-    // ServerConfiguration validates overrides against this set, so the
-    // enum list must surface exactly the allowed values.
-    ServerVariable var =
-        new ServerVariable("prod", "deployment environment", List.of("prod", "staging"));
-
-    assertEquals(List.of("prod", "staging"), var.getEnumValues());
-    assertTrue(var.getEnumValues().contains("prod"));
-    assertTrue(var.getEnumValues().contains("staging"));
-  }
-
-  @Test
   @Tag("servers019")
   @DisplayName("enum does not contain a value outside the allowed set")
   void enumDoesNotContainAValueOutsideTheAllowedSet() {

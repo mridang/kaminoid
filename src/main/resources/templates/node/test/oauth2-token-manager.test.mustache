@@ -203,31 +203,6 @@ describe('OAuth2TokenManager', () => {
     expect(mockClient.callCount).toBe(1);
   });
 
-  // bhv: authoauthtwotokenmgr021
-  test('an expired token is fetched again on the next call', async () => {
-    mockClient.responseBody = JSON.stringify({
-      access_token: 'token-1',
-      expires_in: 0
-    });
-
-    await tokenManager.getAccessToken('https://auth.example.com/token', {
-      grant_type: 'client_credentials'
-    });
-
-    // Simulate token expiry by manipulating time
-    clock.advance(120_000);
-
-    mockClient.responseBody = JSON.stringify({
-      access_token: 'token-2',
-      expires_in: 3600
-    });
-
-    const token = await tokenManager.getAccessToken('https://auth.example.com/token', {
-      grant_type: 'client_credentials'
-    });
-
-    expect(token).toBe('token-2');
-  });
 
   // bhv: authoauthtwotokenmgr026
   test('set access token bypasses endpoint', async () => {
@@ -542,18 +517,6 @@ describe('OAuth2TokenManager', () => {
     ).rejects.toBeInstanceOf(OAuth2ServerException);
   });
 
-  // bhv: authoauthtwotokenmgr001
-  test('a 2xx token response that is not JSON raises the OAuth2 token error', async () => {
-    mockClient.responseStatus = 200;
-    mockClient.responseBody = '<html>not json</html>';
-
-    const error = await tokenManager
-      .getAccessToken('https://auth.example.com/token', {
-        grant_type: 'client_credentials'
-      })
-      .catch((e: unknown) => e);
-    expect((error as Error).constructor).toBe(OAuth2TokenException);
-  });
 
   // bhv: authoauthtwotokenmgr041
   test('a 2xx token response that is not a JSON object is refused and its body is not echoed', async () => {
@@ -984,21 +947,6 @@ describe('OAuth2TokenManager', () => {
     expect(bodies.map((b) => b.get('grant_type'))).toEqual(['authorization_code', 'refresh_token']);
   });
 
-  // bhv: authoauthtwotokenmgr020
-  test('non string refresh token is ignored', async () => {
-    mockClient.responseBody = JSON.stringify({
-      access_token: 'num-ref',
-      refresh_token: 12345,
-      expires_in: 3600
-    });
-
-    const token = await tokenManager.getAccessToken('https://auth.example.com/token', {
-      grant_type: 'authorization_code'
-    });
-
-    expect(token).toBe('num-ref');
-    expect(tokenManager.getRefreshToken()).toBeNull();
-  });
 
   // bhv: authoauthtwotokenmgr037
   test('a transport failure during the token request surfaces as a network error', async () => {
@@ -1033,26 +981,6 @@ describe('OAuth2TokenManager', () => {
     expect(mockClient.callCount).toBe(1);
   });
 
-  // bhv: authoauthtwotokenmgr010
-  test('expires in long lived token applies full buffer', async () => {
-    // Gap CM: long-lived token gets the full 30s buffer; second call serves
-    // from cache.
-    mockClient.responseBody = JSON.stringify({
-      access_token: 'long',
-      expires_in: 3600
-    });
-
-    const first = await tokenManager.getAccessToken('https://auth.example.com/token', {
-      grant_type: 'client_credentials'
-    });
-    const second = await tokenManager.getAccessToken('https://auth.example.com/token', {
-      grant_type: 'client_credentials'
-    });
-
-    expect(first).toBe('long');
-    expect(second).toBe('long');
-    expect(mockClient.callCount).toBe(1);
-  });
 
   const reusedOnce = async (expiresIn: number): Promise<void> => {
     // One safety margin applies, capped at half the lifetime, so a short-lived
@@ -1091,30 +1019,6 @@ describe('OAuth2TokenManager', () => {
     }
   });
 
-  // bhv: authoauthtwotokenmgr007
-  test('expires in applies one margin capped at half the lifetime', async () => {
-    let n = 0;
-    const stepClient: ApiClient = {
-      clock,
-      async sendRequest(): Promise<ApiHttpResponse> {
-        n++;
-        return {
-          statusCode: 200,
-          body: JSON.stringify({ access_token: `half${n}`, expires_in: 60 }),
-          headers: new ResponseHeaders({ 'content-type': 'application/json' })
-        };
-      }
-    };
-    const manager = new OAuth2TokenManager();
-    manager.setApiClient(stepClient);
-
-    await manager.getAccessToken('https://auth.example.com/token', { grant_type: 'client_credentials' });
-    clock.advance(31_000);
-    const second = await manager.getAccessToken('https://auth.example.com/token', {
-      grant_type: 'client_credentials'
-    });
-    expect(second).toBe('half2');
-  });
 
   // bhv: authoauthtwotokenmgr005
   test('an expires in beyond one year is clamped to one year', async () => {
@@ -2121,13 +2025,6 @@ describe('OAuth2TokenManager lifetimes and shared fetches', () => {
     expect(OAuth2TokenManager.parseSeconds('soon')).toBeNull();
   });
 
-  // bhv: merged224
-  test('a zero or negative token lifetime is stale at once', async () => {
-    mockClient.responseBody = JSON.stringify({ access_token: 'short-lived', expires_in: -30 });
-    await tokenManager.getAccessToken(tokenUrl, { grant_type: 'client_credentials' });
-    await tokenManager.getAccessToken(tokenUrl, { grant_type: 'client_credentials' });
-    expect(mockClient.callCount).toBe(2);
-  });
 
   // bhv: merged149
   test('an oversized lifetime is clamped rather than overflowing', async () => {

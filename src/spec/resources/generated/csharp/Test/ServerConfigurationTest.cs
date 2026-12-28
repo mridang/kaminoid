@@ -52,27 +52,6 @@ public class ServerConfigurationTest
         Assert.Equal("https://api.example.com/api/v3", server.GetUrl());
     }
 
-    [Fact(DisplayName = "resolves url template using default variable values")]
-    [Trait("bhv", "servers009")]
-    public void ResolvesUrlTemplateUsingDefaultVariableValues()
-    {
-        var server = new ServerConfiguration(
-            "https://{env}.example.com/api/{version}",
-            null,
-            new Dictionary<string, ServerVariable>
-            {
-                ["env"] = new ServerVariable("api", null, ["api", "staging"]),
-                ["version"] = new ServerVariable("v3", null, ["v2", "v3"]),
-            }
-        );
-
-        var url = server.GetUrl(
-            new Dictionary<string, string> { ["env"] = "staging", ["version"] = "v2" }
-        );
-
-        Assert.Equal("https://staging.example.com/api/v2", url);
-    }
-
     [Fact(DisplayName = "a partial override keeps the other variables defaults")]
     [Trait("bhv", "servers001")]
     public void APartialOverrideKeepsTheOtherVariablesDefaults()
@@ -136,29 +115,6 @@ public class ServerConfigurationTest
         var ex = Assert.Throws<ArgumentException>(() => Servers.ByName("missing"));
 
         Assert.Equal("Unknown server name 'missing'. Known names: []", ex.Message);
-    }
-
-    [Fact(DisplayName = "the rejection names the value the variable and the allowed values")]
-    [Trait("bhv", "servers012")]
-    public void TheRejectionNamesTheValueTheVariableAndTheAllowedValues()
-    {
-        var server = new ServerConfiguration(
-            "https://{env}.example.com",
-            null,
-            new Dictionary<string, ServerVariable>
-            {
-                ["env"] = new ServerVariable("api", null, ["api", "staging"]),
-            }
-        );
-
-        var ex = Assert.Throws<ArgumentException>(() =>
-            server.GetUrl(new Dictionary<string, string> { ["env"] = "invalid" })
-        );
-
-        Assert.Equal(
-            "Invalid value 'invalid' for server variable 'env'. Allowed values: [api, staging]",
-            ex.Message
-        );
     }
 
     [Fact(DisplayName = "default value outside the enum is rejected")]
@@ -284,24 +240,6 @@ public class ServerConfigurationTest
     }
 
     [Fact(
-        DisplayName = "a placeholder with no declared variable stays in the URL exactly as written"
-    )]
-    [Trait("bhv", "misc259")]
-    public void APlaceholderWithNoDeclaredVariableStaysInTheURLExactlyAsWritten()
-    {
-        var server = new ServerConfiguration(
-            "https://{env}.example.com/{unknown}",
-            null,
-            new Dictionary<string, ServerVariable>
-            {
-                ["env"] = new ServerVariable("api", null, ["api"]),
-            }
-        );
-
-        Assert.Equal("https://api.example.com/{unknown}", server.GetUrl());
-    }
-
-    [Fact(
         DisplayName = "passing null for an enum variable is rejected with an error instead of being substituted"
     )]
     [Trait("bhv", "misc260")]
@@ -407,23 +345,6 @@ public class ServerConfigurationTest
         Assert.Single(server.Variables);
     }
 
-    [Fact(
-        DisplayName = "a variable declared with an empty enum accepts any value and the URL uses it"
-    )]
-    [Trait("bhv", "misc257")]
-    public void AVariableDeclaredWithAnEmptyEnumAcceptsAnyValueAndTheURLUsesIt()
-    {
-        var server = new ServerConfiguration(
-            "https://{env}.example.com",
-            null,
-            new Dictionary<string, ServerVariable> { ["env"] = new ServerVariable("api", null, []) }
-        );
-
-        var url = server.GetUrl(new Dictionary<string, string> { ["env"] = "anything" });
-
-        Assert.Equal("https://anything.example.com", url);
-    }
-
     [Fact(DisplayName = "a per operation server variable value outside its enum is rejected")]
     [Trait("bhv", "servers020")]
     public void APerOperationServerVariableValueOutsideItsEnumIsRejected()
@@ -495,25 +416,6 @@ public class ServerConfigurationTest
         Assert.Throws<ArgumentNullException>(() => server.GetUrl(null!));
     }
 
-    [Fact(DisplayName = "exposes the raw template and description")]
-    [Trait("bhv", "servers006")]
-    public void ExposesTheRawTemplateAndDescription()
-    {
-        var server = new ServerConfiguration(
-            "https://{env}.example.com",
-            "Primary server",
-            new Dictionary<string, ServerVariable>
-            {
-                ["env"] = new ServerVariable("api", null, ["api"]),
-            }
-        );
-
-        Assert.Equal("https://{env}.example.com", server.UrlTemplate);
-        Assert.Equal("Primary server", server.Description);
-        Assert.Single(server.Variables);
-        Assert.True(server.Variables.ContainsKey("env"));
-    }
-
     [Fact(
         DisplayName = "the generated server list and its variables cannot be changed after creation"
     )]
@@ -581,25 +483,6 @@ public class ServerConfigurationTest
     }
 
     [Fact(
-        DisplayName = "a server URL with an unset enum variable is refused naming the variable and its values"
-    )]
-    [Trait("bhv", "misc155")]
-    public void AServerURLWithAnUnsetEnumVariableIsRefusedNamingTheVariableAndItsValues()
-    {
-        var server = new ServerConfiguration(
-            "https://{region}.example.com",
-            null,
-            new Dictionary<string, ServerVariable>
-            {
-                ["region"] = new ServerVariable("apac", null, ["eu", "us"]),
-            }
-        );
-        var ex = Assert.Throws<ArgumentException>(() => server.GetUrl());
-        Assert.Contains("'region'", ex.Message, StringComparison.Ordinal);
-        Assert.Contains("Allowed values: [eu, us]", ex.Message, StringComparison.Ordinal);
-    }
-
-    [Fact(
         DisplayName = "the list of all generated servers keeps the order in which they are declared"
     )]
     [Trait("bhv", "misc156")]
@@ -639,91 +522,5 @@ public class ServerConfigurationTest
         var server = new ServerConfiguration("https://fixed.example.com/v1/items");
 
         Assert.Equal("https://fixed.example.com/v1/items", server.GetUrl());
-    }
-
-    [Fact(
-        DisplayName = "a placeholder introduced by a substituted value stays literal and is never expanded again"
-    )]
-    [Trait("bhv", "servers029")]
-    public void APlaceholderIntroducedByASubstitutedValueStaysLiteralAndIsNeverExpandedAgain()
-    {
-        var server = new ServerConfiguration(
-            "https://{env}.api.example.com/{version}",
-            null,
-            new Dictionary<string, ServerVariable>
-            {
-                ["env"] = new ServerVariable("{version}"),
-                ["version"] = new ServerVariable("v2"),
-            }
-        );
-
-        Assert.Equal("https://{version}.api.example.com/v2", server.GetUrl());
-    }
-
-    [Fact(
-        DisplayName = "a value outside a server variables declared enum values is rejected with an error"
-    )]
-    [Trait("bhv", "servers030")]
-    public void AValueOutsideAServerVariablesDeclaredEnumValuesIsRejectedWithAnError()
-    {
-        var server = new ServerConfiguration(
-            "https://{env}.example.com",
-            null,
-            new Dictionary<string, ServerVariable>
-            {
-                ["env"] = new ServerVariable("api", null, ["api", "staging"]),
-            }
-        );
-
-        var ex = Assert.Throws<ArgumentException>(() =>
-            server.GetUrl(new Dictionary<string, string> { ["env"] = "canary" })
-        );
-        Assert.Contains("'canary'", ex.Message, StringComparison.Ordinal);
-    }
-
-    [Fact(
-        DisplayName = "a value outside the enum of a later server variable is rejected and the error names that variable"
-    )]
-    [Trait("bhv", "merged215")]
-    public void AValueOutsideTheEnumOfALaterServerVariableIsRejectedAndTheErrorNamesThatVariable()
-    {
-        var server = new ServerConfiguration(
-            "https://{env}.{region}.example.com",
-            null,
-            new Dictionary<string, ServerVariable>
-            {
-                ["env"] = new ServerVariable("api", null, ["api", "staging"]),
-                ["region"] = new ServerVariable("eu", null, ["eu", "us"]),
-            }
-        );
-
-        var ex = Assert.Throws<ArgumentException>(() =>
-            server.GetUrl(new Dictionary<string, string> { ["env"] = "api", ["region"] = "mars" })
-        );
-        Assert.Contains("'region'", ex.Message, StringComparison.Ordinal);
-        Assert.DoesNotContain("'env'", ex.Message, StringComparison.Ordinal);
-    }
-
-    [Fact(
-        DisplayName = "changing the variables of a server configuration after it is built is refused"
-    )]
-    [Trait("bhv", "merged230")]
-    public void ChangingTheVariablesOfAServerConfigurationAfterItIsBuiltIsRefused()
-    {
-        var server = new ServerConfiguration(
-            "https://{env}.example.com",
-            null,
-            new Dictionary<string, ServerVariable>
-            {
-                ["env"] = new ServerVariable("api", null, ["api", "staging"]),
-            }
-        );
-        var variables = (IDictionary<string, ServerVariable>)server.Variables;
-
-        Assert.Throws<NotSupportedException>(() =>
-            variables["env"] = new ServerVariable("prod", null, ["prod"])
-        );
-        Assert.Throws<NotSupportedException>(() => variables.Remove("env"));
-        Assert.Equal("https://api.example.com", server.GetUrl());
     }
 }

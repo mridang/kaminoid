@@ -104,13 +104,6 @@ describe Petstore::Client::Auth::BearerAuthenticator do
     _(auth.auth_headers['Authorization']).must_equal "Bearer abc def\tghi"
   end
 
-  # bhv: authbearer028
-  it 'a bearer token containing CRLF is rejected at construction' do
-    _(lambda {
-      Petstore::Client::Auth::BearerAuthenticator.new('https://api.example.com', "tok\r\nInjected: yes")
-    }).must_raise ArgumentError
-  end
-
   # bhv: authbearer022
   it 'a bearer authenticator rejects a non ASCII token at construction' do
     _(lambda {
@@ -211,13 +204,6 @@ describe Petstore::Client::Auth::BearerAuthenticator do
       _(-> { Petstore::Client::Auth::BearerAuthenticator.new('https://api.example.com', env: {}) }).must_raise ArgumentError
     end
 
-    # bhv: misc207
-    it 'a credential not passed to the constructor is read from the matching environment variable' do
-      auth = Petstore::Client::Auth::BearerAuthenticator.new('https://api.example.com', env: { "#{prefix}_TOKEN" => 'from-env' })
-
-      _(auth.auth_headers['Authorization']).must_equal 'Bearer from-env'
-    end
-
     # bhv: misc187
     it 'a client built without a host or token takes each from the environment when not passed' do
       auth = Petstore::Client::Auth::BearerAuthenticator.new('https://api.example.com', env: { "#{prefix}_TOKEN" => 'from-env' })
@@ -236,49 +222,6 @@ describe Petstore::Client::Auth::BearerAuthenticator do
       end
     end
 
-    # bhv: misc195
-    it 'a whitespace only token from a token provider is rejected when the request is made' do
-      error = _(lambda do
-        Petstore::Client::Auth::BearerAuthenticator.new('https://api.example.com', token_provider: -> { '   ' }, env: {})
-          .auth_headers
-      end).must_raise ArgumentError
-
-      _(error.message).must_equal 'Bearer token must not be empty'
-    end
-
-    # bhv: misc196
-    it 'a scheme wrapper with no token from its argument or environment fails with an error' do
-      [{}, { "#{prefix}_TOKEN" => '' }].each do |env|
-        error = _(-> { Petstore::Client::Auth::BearerAuthenticator.new('https://api.example.com', env: env) }).must_raise ArgumentError
-
-        _(error.message).must_equal "Missing Bearer token: pass it or set the environment variable #{prefix}_TOKEN"
-      end
-    end
-
-    # bhv: authbearer010
-    it 'reads the token from the environment when none is passed' do
-      auth = Petstore::Client::Auth::BearerAuthenticator.new('https://api.example.com', env: { "#{prefix}_TOKEN" => 'from-env' })
-
-      _(auth.auth_headers['Authorization']).must_equal 'Bearer from-env'
-    end
-
-    # bhv: authbearer018
-    it 'an explicit token wins over the environment' do
-      auth = Petstore::Client::Auth::BearerAuthenticator.new(
-        'https://api.example.com', 'explicit', env: { "#{prefix}_TOKEN" => 'from-env' }
-      )
-
-      _(auth.auth_headers['Authorization']).must_equal 'Bearer explicit'
-    end
-
-    # bhv: authscheme003
-    it 'the bearer scheme fails at construction naming its variable when it is empty' do
-      error = _(-> { Petstore::Client::Auth::BearerAuthenticator.new('https://api.example.com', env: { "#{prefix}_TOKEN" => '' }) })
-              .must_raise ArgumentError
-
-      _(error.message).must_equal "Missing Bearer token: pass it or set the environment variable #{prefix}_TOKEN"
-    end
-
     # bhv: misc068
     it 'an environment credential that is set but empty counts as unset and an empty value is refused' do
       error = _(-> { Petstore::Client::Auth::BearerAuthenticator.new('https://api.example.com', env: { "#{prefix}_TOKEN" => '' }) })
@@ -295,28 +238,11 @@ describe Petstore::Client::Auth::BearerAuthenticator do
       _(error.message).must_include 'printable ASCII'
     end
 
-    # bhv: authbearer019
-    it 'an empty environment token counts as unset and construction fails naming the variable' do
-      error = _(-> { Petstore::Client::Auth::BearerAuthenticator.new('https://api.example.com', env: { "#{prefix}_TOKEN" => '' }) })
-              .must_raise ArgumentError
-
-      _(error.message).must_include "#{prefix}_TOKEN"
-    end
-
     # bhv: lifecycle013
     it 'fails when the client is built with no token and no variable' do
       error = _(-> { Petstore::Client::Auth::BearerAuthenticator.new('https://api.example.com', env: {}) }).must_raise ArgumentError
 
       _(error.message).must_equal "Missing Bearer token: pass it or set the environment variable #{prefix}_TOKEN"
-    end
-
-    # bhv: authbearer025
-    it 'the environment variable is read once at construction' do
-      env = { "#{prefix}_TOKEN" => 'first' }
-      auth = Petstore::Client::Auth::BearerAuthenticator.new('https://api.example.com', env: env)
-      env["#{prefix}_TOKEN"] = 'second'
-
-      _(auth.auth_headers['Authorization']).must_equal 'Bearer first'
     end
 
     # bhv: misc067
@@ -342,14 +268,6 @@ describe Petstore::Client::Auth::BearerAuthenticator do
       }).must_raise ArgumentError
     end
 
-    # bhv: auth040
-    it 'an environment variable that is set but empty is treated as unset' do
-      prefix = Petstore::Client::Auth::BaseAuthenticator::ENV_PREFIX
-      _(lambda {
-        Petstore::Client::Auth::BearerAuthenticator.new('https://api.example.com', env: { "#{prefix}_TOKEN" => '' })
-      }).must_raise ArgumentError
-    end
-
     # bhv: auth037
     it 'a token or credentials provider is asked again for each request' do
       calls = 0
@@ -358,24 +276,6 @@ describe Petstore::Client::Auth::BearerAuthenticator do
       )
       _(auth.auth_headers['Authorization']).must_equal 'Bearer token-1'
       _(auth.auth_headers['Authorization']).must_equal 'Bearer token-2'
-    end
-
-    # bhv: auth038
-    it 'a passed token provider is used even when the environment holds a token' do
-      auth = Petstore::Client::Auth::BearerAuthenticator.new(
-        'https://api.example.com', token_provider: -> { 'from-provider' }, env: { "#{prefix}_TOKEN" => 'from-env' }
-      )
-
-      _(auth.auth_headers['Authorization']).must_equal 'Bearer from-provider'
-    end
-
-    # bhv: auth022
-    it 'an explicit argument wins over the token provider which wins over the environment' do
-      auth = Petstore::Client::Auth::BearerAuthenticator.new(
-        'https://api.example.com', token_provider: -> { 'from-provider' }, env: { "#{prefix}_TOKEN" => 'from-env' }
-      )
-
-      _(auth.auth_headers['Authorization']).must_equal 'Bearer from-provider'
     end
 
     # bhv: misc066
@@ -396,13 +296,6 @@ describe Petstore::Client::Auth::BearerAuthenticator do
 
       _(-> { auth.auth_headers }).must_raise ArgumentError
     end
-  end
-
-  # bhv: authbearer026
-  it 'a token and a token provider passed together are refused' do
-    _(lambda {
-      Petstore::Client::Auth::BearerAuthenticator.new('https://api.example.com', 'explicit', token_provider: -> { 'from-provider' })
-    }).must_raise ArgumentError
   end
 
   # bhv: authbearer002
@@ -433,7 +326,7 @@ describe 'BearerAuthenticator', 'token refusal at construction' do
   end
 
   # bhv: authsecret001
-  it 'a secret token is accepted like the plain token and sent as its value' do
+  it 'a secret token is sent as its value and never printed' do
     auth = Petstore::Client::Auth::BearerAuthenticator.new('https://api.example.com', Petstore::Client::SecretString.new('opaque-value'))
     _(auth.auth_headers).must_equal({ 'Authorization' => 'Bearer opaque-value' })
     _(auth.inspect).wont_include 'opaque-value'

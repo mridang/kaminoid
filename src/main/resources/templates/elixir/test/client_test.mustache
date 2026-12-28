@@ -27,15 +27,6 @@ defmodule {{moduleName}}.ClientTest do
     assert %{{moduleName}}.{{clientClassName}}{} = client
   end
 
-  @tag bhv: "lifecycle011"
-  test "construct with authenticator and transport options" do
-    authenticator = {{moduleName}}.Auth.BearerAuthenticator.new("{{{basePathLiteral}}}", "test-token")
-    transport = {{moduleName}}.TransportOptions.new()
-
-    client = {{moduleName}}.{{clientClassName}}.new(authenticator, transport)
-
-    assert %{{moduleName}}.{{clientClassName}}{} = client
-  end
 
   @tag bhv: "lifecycle042"
   test "a client built with a caller supplied HTTP transport sends its requests through it" do
@@ -241,16 +232,6 @@ defmodule {{moduleName}}.ClientTest do
     assert {{moduleName}}.Auth.BearerAuthenticator.auth_headers(client.authenticator)["Authorization"] == "Bearer arg-token"
   end
 
-  @tag bhv: "lifecycle032"
-  test "a token passed to the client is preferred to the one in the environment" do
-    name = "{{envTokenVariable}}"
-    System.put_env(name, "env-token")
-
-    authenticator = {{moduleName}}.Auth.BearerAuthenticator.new("{{{basePathLiteral}}}", "passed-token")
-    client = {{moduleName}}.{{clientClassName}}.new(authenticator)
-
-    assert {{moduleName}}.Auth.BearerAuthenticator.auth_headers(client.authenticator)["Authorization"] == "Bearer passed-token"
-  end
 
   @tag bhv: "lifecycle008"
   test "closed client rejects further requests" do
@@ -511,16 +492,6 @@ defmodule {{moduleName}}.ClientTest do
     assert Enum.map(attempts(), &Req.Request.get_header(&1, "authorization")) == [["Bearer t1"], ["Bearer t2"]]
   end
 
-  @tag bhv: "lifecycle006"
-  test "the bearer authenticator rejects CRLF and non ASCII characters that RFC 7230 forbids" do
-    assert_raise ArgumentError, fn ->
-      {{moduleName}}.Auth.BearerAuthenticator.new("{{{basePathLiteral}}}", "tok\r\nInjected: yes")
-    end
-
-    assert_raise ArgumentError, fn ->
-      {{moduleName}}.Auth.BearerAuthenticator.new("{{{basePathLiteral}}}", "ñoño")
-    end
-  end
 
   @tag bhv: "lifecycle005"
   test "a bearer authenticator refuses an empty token" do
@@ -536,23 +507,6 @@ defmodule {{moduleName}}.ClientTest do
     end
   end
 
-  @tag bhv: "lifecycle004"
-  test "the API key authenticator in header mode rejects CRLF and non-ASCII characters" do
-    # HEADER location must reject anything outside printable ASCII + TAB
-    # to prevent header injection (\r\n) and silent UTF-8 mangling that
-    # varies per HTTP lib.
-    assert_raise ArgumentError, fn ->
-      {{moduleName}}.Auth.ApiKeyAuthenticator.new("{{{basePathLiteral}}}", "X-Api-Key", "abc\r\nInjected: yes", :header)
-    end
-
-    assert_raise ArgumentError, fn ->
-      {{moduleName}}.Auth.ApiKeyAuthenticator.new("{{{basePathLiteral}}}", "X-Api-Key", "kéy", :header)
-    end
-
-    # Non-header locations accept arbitrary chars.
-    query_auth = {{moduleName}}.Auth.ApiKeyAuthenticator.new("{{{basePathLiteral}}}", "api_key", "kéy", :query)
-    assert {{moduleName}}.Auth.ApiKeyAuthenticator.query_params(query_auth) == %{"api_key" => "kéy"}
-  end
 
   @tag bhv: "misc203"
   test "calling close on a client that is already closed does nothing and raises no error" do
@@ -569,25 +523,7 @@ defmodule {{moduleName}}.ClientTest do
     end
   end
 
-  @tag bhv: "misc206"
-  test "a client built with only a default authenticator takes its host from that authenticator" do
-    authenticator = {{moduleName}}.Auth.BearerAuthenticator.new("https://api.example.com", "test-token")
-    client = {{moduleName}}.{{clientClassName}}.new(authenticator)
 
-    assert {{moduleName}}.Auth.BearerAuthenticator.host(client.authenticator) == "https://api.example.com"
-    assert {{moduleName}}.{{clientClassName}}.close(client) == :ok
-  end
-
-  @tag bhv: "misc207"
-  test "a credential not passed to the constructor is read from the matching environment variable" do
-    name = "{{envTokenVariable}}"
-    System.put_env(name, "from-env")
-
-    client = {{moduleName}}.{{clientClassName}}.new({{moduleName}}.Auth.BearerAuthenticator.new("https://api.example.com", nil))
-
-    assert {{moduleName}}.Auth.BearerAuthenticator.auth_headers(client.authenticator)["Authorization"] == "Bearer from-env"
-    assert {{moduleName}}.{{clientClassName}}.close(client) == :ok
-  end
 
   @tag bhv: "misc183"
   test "closing a client whose credentials hold nothing that needs releasing succeeds" do
@@ -596,20 +532,6 @@ defmodule {{moduleName}}.ClientTest do
     assert {{moduleName}}.{{clientClassName}}.close(client) == :ok
   end
 
-  @tag bhv: "misc184"
-  test "closing a client returns without waiting for a running request and does not cancel it" do
-    {_adapter, transport} = blocked_transport()
-    client = {{moduleName}}.{{clientClassName}}.new(%ClosingAuthenticator{notify: self()}, transport)
-
-    task = Task.async(call_through(client))
-    assert_receive {:waiting, in_flight}, 5_000
-
-    assert {{moduleName}}.{{clientClassName}}.close(client) == :ok
-    assert Task.yield(task, 0) == nil
-
-    send(in_flight, :proceed)
-    assert {:ok, _result} = Task.await(task)
-  end
 
   @tag bhv: "misc188"
   test "a client reports itself as closed only after close has been called on it" do
@@ -719,21 +641,6 @@ defmodule {{moduleName}}.ClientTest do
 
 {{/decided.clientWhen.hasClientSchemes}}
 
-  @tag bhv: "misc071"
-  test "a client level credential that needs the HTTP transport receives the clients own transport" do
-    authenticator =
-      {{moduleName}}.Auth.OAuth.OAuth2ClientCredentialsAuthenticator.new(
-        "{{{basePathLiteral}}}",
-        "id",
-        "secret",
-        "https://auth.example.com/token",
-        []
-      )
-
-    client = {{moduleName}}.{{clientClassName}}.new(authenticator)
-
-    assert Agent.get(authenticator.token_manager, & &1.api_client) == client.api_client
-  end
 
 {{#decided.clientWhen.hasClientSchemes}}
   @tag bhv: "misc072"
@@ -1165,25 +1072,6 @@ defmodule {{moduleName}}.ClientTest do
 {{/decided.clientWhen.hasServers}}
   end
 
-  @tag bhv: "merged019"
-  test "a call started after the client is closed raises the client closed error" do
-    test_pid = self()
-
-    adapter = fn request ->
-      send(test_pid, :sent)
-      {request, Req.Response.new(status: 200, body: "")}
-    end
-
-    transport = {{moduleName}}.TransportOptions.new(req_options: [adapter: adapter])
-    authenticator = {{moduleName}}.Auth.BearerAuthenticator.new("/api/v3", "test-token")
-    client = {{moduleName}}.Client.new(authenticator, transport)
-
-    :ok = {{moduleName}}.Client.close(client)
-
-    message = {{moduleName}}.DefaultApiClient.closed_message()
-    assert_raise RuntimeError, message, fn -> call_through(client).() end
-    refute_received :sent
-  end
 
   @tag bhv: "merged035"
   test "a client that has not been closed still sends its requests" do

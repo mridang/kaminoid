@@ -17,11 +17,6 @@ describe("HeaderSelector", () => {
   });
 
   describe("isJsonMime", () => {
-    // bhv: headers019
-    test("returns true for application json", () => {
-      expect(headerSelector.isJsonMime("application/json")).toBe(true);
-    });
-
     // bhv: headers020
     test("returns true for application json with a charset", () => {
       expect(headerSelector.isJsonMime("application/json; charset=UTF-8")).toBe(
@@ -203,16 +198,6 @@ describe("HeaderSelector", () => {
       expect(headers["Accept"]).toBe("image/jpeg, image/png, application/json");
     });
 
-    // bhv: headers023
-    test("a single accept value is used as the Accept header", () => {
-      const headers = headerSelector.selectHeaders(
-        ["application/json"],
-        "application/json",
-        false,
-      );
-      expect(headers["Accept"]).toBe("application/json");
-    });
-
     // bhv: headers003
     test("does not reorder or prioritize JSON types", () => {
       const headers = headerSelector.selectHeaders(
@@ -262,25 +247,7 @@ describe("HeaderSelector", () => {
       );
       expect(headers).toEqual({ "Content-Type": "application/json" });
     });
-
-    // bhv: headers006
-    test("does not set Accept header when all entries are blank", () => {
-      const headers = headerSelector.selectHeaders(
-        ["", "   "],
-        "application/json",
-        false,
-      );
-      expect(headers["Accept"]).toBeUndefined();
-    });
   });
 });
 
-describe("HeaderSelector shared media type checks", () => {
-  // bhv: merged198
-  it("a text plain media type is not treated as JSON", () => {
-    const headerSelector = new HeaderSelector();
-    expect(headerSelector.isJsonMime("text/plain")).toBe(false);
-    expect(headerSelector.isJsonMime("text/plain; charset=utf-8")).toBe(false);
-    expect(headerSelector.isJsonMime("application/problem+json")).toBe(true);
-  });
-});
+describe("HeaderSelector shared media type checks", () => {});

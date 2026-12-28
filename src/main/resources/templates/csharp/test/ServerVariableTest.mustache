@@ -40,15 +40,6 @@ public class ServerVariableTest
         Assert.Empty(variable.EnumValues);
     }
 
-    [Fact(DisplayName = "enum values are exposed for validation")]
-    [Trait("bhv", "servers018")]
-    public void EnumValuesAreExposedForValidation()
-    {
-        var variable = new ServerVariable("v3", null, ["v2", "v3"]);
-
-        Assert.Contains("v2", variable.EnumValues);
-        Assert.Contains("v3", variable.EnumValues);
-    }
 
     [Fact(DisplayName = "enum does not contain a value outside the allowed set")]
     [Trait("bhv", "servers019")]

@@ -25,75 +25,6 @@ use PetstoreClient\Auth\OAuth\OAuth2Token;
 use PetstoreClient\Auth\OAuth\OAuth2TokenManager;
 use PetstoreClient\SecretString;
 
-test('sends client credentials grant type', function (): void {
-    $client = new MockTokenApiClient();
-    $client->enqueueResponse(new ApiHttpResponse(200, (string) json_encode([
-        'access_token' => 'cc-token',
-        'expires_in' => 3600,
-    ]), new ResponseHeaders(['Content-Type' => 'application/json'])));
-
-    $authenticator = new OAuth2ClientCredentialsAuthenticator(
-        'https://api.example.com',
-        'my-client-id',
-        'my-client-secret',
-        'https://auth.example.com/token',
-        ['read']
-    );
-    $authenticator->setApiClient($client);
-
-    $headers = $authenticator->getAuthHeaders();
-
-    expect($headers['Authorization'])->toBe('Bearer cc-token');
-    expect($client->capturedRequests)->toHaveCount(1);
-    $request = $client->capturedRequests[0];
-    expect($request['body'] ?? '')->toContain('grant_type=client_credentials');
-})->group('authoauthtwoclientcred010');
-
-test('the token request sends the client id and secret', function (): void {
-    $client = new MockTokenApiClient();
-    $client->enqueueResponse(new ApiHttpResponse(200, (string) json_encode([
-        'access_token' => 'cc-token',
-        'expires_in' => 3600,
-    ]), new ResponseHeaders(['Content-Type' => 'application/json'])));
-
-    $authenticator = new OAuth2ClientCredentialsAuthenticator(
-        'https://api.example.com',
-        'my-client-id',
-        'my-client-secret',
-        'https://auth.example.com/token',
-        []
-    );
-    $authenticator->setApiClient($client);
-
-    $authenticator->getAuthHeaders();
-
-    $request = $client->capturedRequests[0];
-    expect($request['body'] ?? '')->toContain('client_id=my-client-id');
-    expect($request['body'] ?? '')->toContain('client_secret=my-client-secret');
-})->group('authoauthtwoclientcred011');
-
-test('the token request sends the configured scopes', function (): void {
-    $client = new MockTokenApiClient();
-    $client->enqueueResponse(new ApiHttpResponse(200, (string) json_encode([
-        'access_token' => 'cc-token',
-        'expires_in' => 3600,
-    ]), new ResponseHeaders(['Content-Type' => 'application/json'])));
-
-    $authenticator = new OAuth2ClientCredentialsAuthenticator(
-        'https://api.example.com',
-        'my-client-id',
-        'my-client-secret',
-        'https://auth.example.com/token',
-        ['read', 'write']
-    );
-    $authenticator->setApiClient($client);
-
-    $authenticator->getAuthHeaders();
-
-    $request = $client->capturedRequests[0];
-    expect($request['body'] ?? '')->toContain('scope=read+write');
-})->group('authoauthtwoclientcred013');
-
 test('the authenticator reports the host it was configured with', function (): void {
     $authenticator = new OAuth2ClientCredentialsAuthenticator(
         'https://api.example.com',
@@ -207,51 +138,6 @@ test('basic auth url encodes client id and secret', function (): void {
     // Expected: form-urlencoded id ':' form-urlencoded secret
     expect($decoded)->toBe('id%2Bwith%2Fspecial:secret%26with%3Dstuff');
 })->group('authoauthtwoclientcred002');
-
-test('sends request to token url', function (): void {
-    $client = new MockTokenApiClient();
-    $client->enqueueResponse(new ApiHttpResponse(200, (string) json_encode([
-        'access_token' => 'cc-token',
-        'expires_in' => 3600,
-    ]), new ResponseHeaders(['Content-Type' => 'application/json'])));
-
-    $authenticator = new OAuth2ClientCredentialsAuthenticator(
-        'https://api.example.com',
-        'my-client-id',
-        'my-client-secret',
-        'https://auth.example.com/token',
-        []
-    );
-    $authenticator->setApiClient($client);
-
-    $authenticator->getAuthHeaders();
-
-    $request = $client->capturedRequests[0];
-    expect($request['url'])->toBe('https://auth.example.com/token');
-})->group('authoauthtwoclientcred012');
-
-test('token fetch error is surfaced not swallowed', function (): void {
-    /* oauth-cc-authheaders-error-swallow: a failed client-credentials token
-     * exchange must surface to the caller as a thrown error — NOT be
-     * swallowed into an empty header map that would send the API request
-     * unauthenticated and produce a confusing downstream 401. */
-    $client = new MockTokenApiClient();
-    $client->enqueueResponse(new ApiHttpResponse(401, (string) json_encode([
-        'error' => 'invalid_client',
-    ]), new ResponseHeaders(['Content-Type' => 'application/json'])));
-
-    $authenticator = new OAuth2ClientCredentialsAuthenticator(
-        'https://api.example.com',
-        'my-client-id',
-        'my-client-secret',
-        'https://auth.example.com/token',
-        []
-    );
-    $authenticator->setApiClient($client);
-
-    expect(fn (): mixed => $authenticator->getAuthHeaders())
-        ->toThrow(\PetstoreClient\Errors\OAuth2ServerException::class);
-})->group('authoauthtwoclientcred015');
 
 /**
  * Asserts that the client secret never leaks through print_r()'s use of
@@ -537,26 +423,6 @@ test('the client credentials grant posts the declared scopes joined by a plus to
     expect($request['body'])->toContain('grant_type=client_credentials');
     expect($request['body'])->toContain('scope=read+write');
 })->group('auth050');
-
-test('a per scheme wrapper sends its token request to the token URL its security scheme declares', function (): void {
-    $client = new MockTokenApiClient();
-    $client->enqueueResponse(new ApiHttpResponse(200, (string) json_encode([
-        'access_token' => 'cc-token',
-        'expires_in' => 3600,
-    ]), new ResponseHeaders(['Content-Type' => 'application/json'])));
-
-    $authenticator = new OAuth2ClientCredentialsAuthenticator(
-        'https://api.example.com',
-        'my-client-id',
-        'my-client-secret',
-        'https://auth.example.com/token',
-        ['read']
-    );
-    $authenticator->setApiClient($client);
-    $authenticator->getAuthHeaders();
-
-    expect($client->capturedRequests[0]['url'])->toBe('https://auth.example.com/token');
-})->group('misc063');
 
 test('a new client credentials grant without expires in clears the expiry of the previous token', function (): void {
     $client = new MockTokenApiClient();

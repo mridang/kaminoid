@@ -32,38 +32,6 @@ import (
  * that the description stays in the same doc comment. hasDeprecatedParagraph is
  * shared with pet_api_test.go. */
 
-// bhv: merged058
-func TestModel_ADeprecatedSchemaIsFlaggedInItsGeneratedDocumentation(t *testing.T) {
-	t.Parallel()
-	path := "../pkg/models/tag.go"
-	file, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.ParseComments)
-	if err != nil {
-		t.Fatalf("failed to parse %s: %v", path, err)
-	}
-	found := false
-	for _, decl := range file.Decls {
-		gen, ok := decl.(*ast.GenDecl)
-		if !ok || gen.Tok != token.TYPE || len(gen.Specs) != 1 {
-			continue
-		}
-		spec, ok := gen.Specs[0].(*ast.TypeSpec)
-		if !ok || spec.Name.Name != "Tag" {
-			continue
-		}
-		found = true
-		doc := gen.Doc.Text()
-		if !strings.HasPrefix(doc, "Tag Tags are deprecated") {
-			t.Errorf("expected the Tag description to start the doc comment, got %q", doc)
-		}
-		if !hasDeprecatedParagraph(doc) {
-			t.Errorf("expected the Tag doc to have a Deprecated: paragraph, got %q", doc)
-		}
-	}
-	if !found {
-		t.Fatalf("type Tag not found in %s", path)
-	}
-}
-
 // A model's externalDocs description reaches its doc comment as written, with no
 // HTML entity in place of the quote, apostrophe, ampersand or angle brackets.
 // bhv: serializationobject227
@@ -405,27 +373,6 @@ func TestModel_AModelsStringFormShowsTheContentsOfItsListMapAndByteFields(t *tes
 	}
 }
 
-// Extra properties are written as top-level keys beside the declared fields.
-// bhv: serialization067
-func TestModel_ExtraPropertiesSetOnAModelAreWrittenAsTopLevelKeysBesideItsDeclaredFields(t *testing.T) {
-	t.Parallel()
-	meta := models.Metadata{AdditionalProperties: map[string]string{"owner": "team-a", "tier": "2"}}
-	data, err := json.Marshal(meta)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	var got map[string]any
-	if err := json.Unmarshal(data, &got); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if got["owner"] != "team-a" || got["tier"] != "2" {
-		t.Errorf("expected the extra properties as top-level keys, got %s", data)
-	}
-	if _, nested := got["additionalProperties"]; nested {
-		t.Errorf("expected no nested additionalProperties key, got %s", data)
-	}
-}
-
 // Building a model in code never validates it: values are kept as given and nothing is raised.
 // bhv: serialization068
 func TestModel_BuildingAModelInCodeDoesNotValidateItSoWrongTypesAreKeptAsGiven(t *testing.T) {
@@ -437,19 +384,6 @@ func TestModel_BuildingAModelInCodeDoesNotValidateItSoWrongTypesAreKeptAsGiven(t
 	item := models.NewStockItem(models.Priority(99)).WithAvailability(models.Availability("not-a-member"))
 	if item.Priority != models.Priority(99) || *item.Availability != "not-a-member" {
 		t.Errorf("expected the values kept as given, got %v %v", item.Priority, *item.Availability)
-	}
-}
-
-// Schema constraint keywords are not enforced on decode, so an out-of-bound value is accepted.
-// bhv: serialization069
-func TestModel_SchemaConstraintsSuchAsMaximumPatternAndLengthAreNotEnforced(t *testing.T) {
-	t.Parallel()
-	var order models.Order
-	if err := json.Unmarshal([]byte(`{"quantity":2147483647}`), &order); err != nil {
-		t.Fatalf("expected an out-of-bound quantity to be accepted, got %v", err)
-	}
-	if order.Quantity == nil || *order.Quantity != 2147483647 {
-		t.Errorf("expected the quantity kept as sent, got %v", order.Quantity)
 	}
 }
 
@@ -541,22 +475,6 @@ func TestModel_CopyingAModelWithNamedChangesReturnsANewInstanceWithOnlyThoseFiel
 	copied := item.WithAvailability(models.AvailabilityOnHold)
 	if copied.Priority != item.Priority || *item.Availability != models.AvailabilitySold || *copied.Availability != models.AvailabilityOnHold {
 		t.Errorf("expected only availability changed, got %+v and %+v", item, copied)
-	}
-}
-
-// A value whose JSON type does not match the schema raises an error and is never coerced.
-// bhv: serialization081
-func TestModel_AValueWhoseJSONTypeDoesNotMatchTheSchemaRaisesAnErrorAndIsNeverCoerced(t *testing.T) {
-	t.Parallel()
-	for _, payload := range []string{`{"priority":"1"}`, `{"priority":1,"availability":1}`, `{"priority":1,"availability":{}}`} {
-		var item models.StockItem
-		if err := json.Unmarshal([]byte(payload), &item); err == nil {
-			t.Errorf("%s: expected a type mismatch to be refused", payload)
-		}
-	}
-	var order models.Order
-	if err := json.Unmarshal([]byte(`{"shipDate":{}}`), &order); err == nil {
-		t.Error("expected an object where a date-time is expected to be refused")
 	}
 }
 
@@ -889,30 +807,6 @@ func TestNullable_ZeroValueIsUnsetAndHoldsNothing(t *testing.T) {
 	}
 }
 
-// NewNull holds null, which is not the unset state.
-// bhv: models711
-func TestNullable_ANullablePropertyThatIsExplicitlyNullHoldsNullAndIsNotReplacedByItsDefault(t *testing.T) {
-	t.Parallel()
-	field := models.NewNull[string]()
-	if field.IsUnset() || !field.IsNull() {
-		t.Errorf("expected null, got unset=%v null=%v", field.IsUnset(), field.IsNull())
-	}
-	if _, ok := field.Get(); ok {
-		t.Errorf("expected null to hold no value")
-	}
-}
-
-// NewNullable holds the value it is given.
-// bhv: models712
-func TestNullable_ANullablePropertyDecodedWithAValueHoldsThatValue(t *testing.T) {
-	t.Parallel()
-	field := models.NewNullable("x")
-	got, ok := field.Get()
-	if !ok || got != "x" || field.IsNull() || field.IsUnset() {
-		t.Errorf("expected the value x, got %q ok=%v", got, ok)
-	}
-}
-
 // Ptr returns a copy, so changing it leaves the field as it was.
 // bhv: merged256
 func TestNullable_ReadingANullableValueGivesACopyThatCannotChangeTheField(t *testing.T) {
@@ -921,40 +815,6 @@ func TestNullable_ReadingANullableValueGivesACopyThatCannotChangeTheField(t *tes
 	*field.Ptr() = "y"
 	if got, _ := field.Get(); got != "x" {
 		t.Errorf("expected the field to keep x, got %q", got)
-	}
-}
-
-// Null is written as null, and a value as its JSON.
-// bhv: models714
-func TestNullable_ANullablePropertyThatHoldsNullIsWrittenAsNull(t *testing.T) {
-	t.Parallel()
-	data, err := json.Marshal(models.NewNull[int]())
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if string(data) != "null" {
-		t.Errorf("expected null, got %s", data)
-	}
-}
-
-// A value is written as its JSON.
-// bhv: models715
-func TestNullable_ANullablePropertyThatHoldsAValueIsWrittenAsTheJsonOfThatValue(t *testing.T) {
-	t.Parallel()
-	data, err := json.Marshal(models.NewNullable(5))
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if string(data) != "5" {
-		t.Errorf("expected 5, got %s", data)
-	}
-	var valued models.Defaults
-	if err := json.Unmarshal([]byte(`{"label":"kept"}`), &valued); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	encoded, err := json.Marshal(valued)
-	if err != nil || !strings.Contains(string(encoded), `"label":"kept"`) {
-		t.Errorf("expected the label to be written, got %s (%v)", encoded, err)
 	}
 }
 

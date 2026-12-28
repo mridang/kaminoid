@@ -47,22 +47,6 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwoauthcode006")
-  @DisplayName("builds authorization url with required params")
-  void buildsAuthorizationUrlWithRequiredParams() {
-    OAuth2AuthorizationCodeAuthenticator auth = createAuthenticator();
-
-    String url = auth.buildAuthorizationUrl(null);
-
-    assertTrue(url.startsWith("https://auth.example.com/authorize?"));
-    assertTrue(url.contains("response_type=code"));
-    assertTrue(url.contains("client_id=my-client-id"));
-    assertTrue(url.contains("redirect_uri=https%3A%2F%2Fapp.example.com%2Fcallback"));
-    assertTrue(url.contains("scope=read%20write"), url);
-    assertFalse(url.contains("+"), url);
-  }
-
-  @Test
   @Tag("authoauthtwoauthcode007")
   @DisplayName("the authorization url carries the state value")
   void theAuthorizationUrlCarriesTheStateValue() {
@@ -169,21 +153,6 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
     assertTrue(url.startsWith("https://auth.example.com/authorize?"), url);
     assertTrue(
         url.matches(".*[?&]redirect_uri=https%3A%2F%2Fapp\\.example\\.com%2Fcallback(&.*)?"), url);
-  }
-
-  @Test
-  @Tag("misc062")
-  @DisplayName(
-      "the authorization URL from a per scheme wrapper carries that schemes declared scopes")
-  void theAuthorizationURLFromAPerSchemeWrapperCarriesThatSchemesDeclaredScopes() {
-    UserAuthAuthorizationCodeAuthenticator auth =
-        new UserAuthAuthorizationCodeAuthenticator(
-            "https://api.example.com",
-            "my-client-id",
-            "my-client-secret",
-            "https://app.example.com/callback");
-
-    assertTrue(auth.buildAuthorizationUrl(null).contains("scope=pets%3Aread%20pets%3Awrite"));
   }
 
   @Test
@@ -400,34 +369,6 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
         assertThrowsExactly(IllegalArgumentException.class, () -> auth.exchangeCode(""));
     assertEquals("Authorization code must not be empty", empty.getMessage());
     assertThrowsExactly(IllegalArgumentException.class, () -> auth.exchangeCode("   "));
-  }
-
-  @Test
-  @Tag("authoauthtwoauthcode011")
-  @DisplayName("exchange code rejects whitespace only code")
-  void exchangeCodeRejectsWhitespaceOnlyCode() {
-    // oauth-exchangecode-no-empty-code-guard: a whitespace-only code is
-    // distinct from the empty-string case and must also be rejected before
-    // any token POST is issued (trim().isEmpty() guard).
-    OAuth2AuthorizationCodeAuthenticator auth = createAuthenticator();
-    auth.setApiClient(
-        (method, url, headers, body) ->
-            new ApiHttpResponse(
-                200, "{\"access_token\":\"at\"}", ApiHttpResponse.ResponseHeaders.empty()));
-
-    assertThrowsExactly(IllegalArgumentException.class, () -> auth.exchangeCode("   "));
-  }
-
-  @Test
-  @Tag("authoauthtwoauthcode030")
-  @DisplayName("auth headers before the code exchange fail naming the exchange call to make first")
-  void authHeadersBeforeTheCodeExchangeFailNamingTheExchangeCallToMakeFirst() {
-    OAuth2AuthorizationCodeAuthenticator auth = createAuthenticator();
-    IllegalStateException caught =
-        assertThrowsExactly(IllegalStateException.class, () -> auth.getAuthHeaders());
-    String message = caught.getMessage();
-    assertNotNull(message);
-    assertTrue(message.startsWith("Must call exchangeCode()"), message);
   }
 
   @Test

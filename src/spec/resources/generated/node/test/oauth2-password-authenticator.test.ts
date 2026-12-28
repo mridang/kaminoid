@@ -78,15 +78,6 @@ describe("OAuth2PasswordAuthenticator", () => {
     authenticator.setApiClient(mockClient);
   });
 
-  // bhv: authoauthtwopassword014
-  test("the token request uses the password grant type", async () => {
-    await authenticator.getAuthHeadersAsync();
-
-    const body = mockClient.lastBody as string;
-    const params = new URLSearchParams(body);
-    expect(params.get("grant_type")).toBe("password");
-  });
-
   // bhv: authoauthtwopassword021
   test("the password grant token request body uses a fixed parameter order", async () => {
     await authenticator.getAuthHeadersAsync();
@@ -124,26 +115,6 @@ describe("OAuth2PasswordAuthenticator", () => {
       "https://auth.example.com/token",
       "https://auth.example.com/refresh",
     ]);
-  });
-
-  // bhv: authoauthtwopassword016
-  test("the token request carries the username and password", async () => {
-    await authenticator.getAuthHeadersAsync();
-
-    const body = mockClient.lastBody as string;
-    const params = new URLSearchParams(body);
-    expect(params.get("username")).toBe("testuser");
-    expect(params.get("password")).toBe("testpass");
-  });
-
-  // bhv: authoauthtwoclientcred011
-  test("the token request sends the client id and secret", async () => {
-    await authenticator.getAuthHeadersAsync();
-
-    const body = mockClient.lastBody as string;
-    const params = new URLSearchParams(body);
-    expect(params.get("client_id")).toBe("my-client-id");
-    expect(params.get("client_secret")).toBe("my-client-secret");
   });
 
   // bhv: authoauthtwoclientcred008

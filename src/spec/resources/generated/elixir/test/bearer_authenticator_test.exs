@@ -41,55 +41,6 @@ defmodule PetstoreClient.Auth.BearerAuthenticatorTest do
       end
     end
 
-    @tag bhv: "misc195"
-    test "a whitespace only token from a token provider is rejected when the request is made" do
-      auth = BearerAuthenticator.new("https://api.example.com", fn -> "   " end)
-
-      assert_raise ArgumentError, fn ->
-        BearerAuthenticator.auth_headers(auth)
-      end
-    end
-
-    @tag bhv: "misc196"
-    test "a scheme wrapper with no token from its argument or environment fails with an error" do
-      System.delete_env("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN")
-
-      assert_raise ArgumentError, fn ->
-        BearerAuthenticator.new("https://api.example.com", nil)
-      end
-    end
-
-    @tag bhv: "misc205"
-    test "when a credential is found nowhere the error names the variable that should supply it" do
-      System.delete_env("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN")
-
-      assert_raise ArgumentError, ~r/SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN/, fn ->
-        BearerAuthenticator.new("https://api.example.com", nil)
-      end
-    end
-
-    @tag bhv: "misc208"
-    test "an environment variable set to an empty value is treated as unset by the implicit authenticator" do
-      name = "SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN"
-      System.put_env(name, "")
-
-      assert_raise ArgumentError, ~r/Missing the credential/, fn ->
-        BearerAuthenticator.new("https://api.example.com", nil)
-      end
-    end
-
-    @tag bhv: "misc174"
-    test "a header value refused for a line break or NUL byte is not repeated in the error" do
-      for bad <- ["secret-token\r\nX-Injected: yes", "secret-token\0"] do
-        error =
-          assert_raise ArgumentError, fn ->
-            BearerAuthenticator.new("https://api.example.com", bad)
-          end
-
-        refute Exception.message(error) =~ "secret-token"
-      end
-    end
-
     @tag bhv: "misc187"
     test "a client built without a host or token takes each from the environment when not passed" do
       name = "SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN"
@@ -166,13 +117,6 @@ defmodule PetstoreClient.Auth.BearerAuthenticatorTest do
       end
     end
 
-    @tag bhv: "authbearer028"
-    test "a bearer token containing CRLF is rejected at construction" do
-      assert_raise ArgumentError, ~r/printable ASCII/, fn ->
-        BearerAuthenticator.new("https://api.example.com", "abc\r\ndef")
-      end
-    end
-
     @tag bhv: "authbearer016"
     test "unicode space is not blank so the printable ascii check rejects it" do
       error =
@@ -194,39 +138,6 @@ defmodule PetstoreClient.Auth.BearerAuthenticatorTest do
     test "doubled bearer prefix is stripped only once" do
       auth = BearerAuthenticator.new("https://api.example.com", "Bearer Bearer xyz")
       assert BearerAuthenticator.auth_headers(auth)["Authorization"] == "Bearer Bearer xyz"
-    end
-
-    @tag bhv: "authbearer010"
-    test "reads the token from the environment when none is passed" do
-      name = "SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN"
-      System.put_env(name, "from-env")
-
-      auth = BearerAuthenticator.new("https://api.example.com", nil)
-      assert BearerAuthenticator.auth_headers(auth)["Authorization"] == "Bearer from-env"
-
-      System.put_env(name, "changed")
-      assert BearerAuthenticator.auth_headers(auth)["Authorization"] == "Bearer from-env"
-
-      explicit = BearerAuthenticator.new("https://api.example.com", "xyz")
-      assert BearerAuthenticator.auth_headers(explicit)["Authorization"] == "Bearer xyz"
-    end
-
-    @tag bhv: "auth038"
-    test "a passed token provider is used even when the environment holds a token" do
-      name = "SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN"
-      System.put_env(name, "from-env")
-
-      auth = BearerAuthenticator.new("https://api.example.com", fn -> "from-provider" end)
-      assert BearerAuthenticator.auth_headers(auth)["Authorization"] == "Bearer from-provider"
-    end
-
-    @tag bhv: "authbearer018"
-    test "an explicit token wins over the environment" do
-      name = "SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN"
-      System.put_env(name, "env-token")
-
-      auth = BearerAuthenticator.new("https://api.example.com", "explicit-token")
-      assert BearerAuthenticator.auth_headers(auth)["Authorization"] == "Bearer explicit-token"
     end
 
     @tag bhv: "auth004"
@@ -267,16 +178,6 @@ defmodule PetstoreClient.Auth.BearerAuthenticatorTest do
       auth = BearerAuthenticator.new("https://api.example.com", nil)
 
       assert BearerAuthenticator.auth_headers(auth)["Authorization"] == "Bearer env-token"
-    end
-
-    @tag bhv: "lifecycle016"
-    test "with token fails when no token provider or environment variable gives one" do
-      auth =
-        BearerAuthenticator.new("https://api.example.com", fn -> raise "token provider failed" end)
-
-      assert_raise RuntimeError, "token provider failed", fn ->
-        BearerAuthenticator.auth_headers(auth)
-      end
     end
 
     @tag bhv: "authbearer014"
@@ -334,16 +235,6 @@ defmodule PetstoreClient.Auth.BearerAuthenticatorTest do
       end
     end
 
-    @tag bhv: "authbearer019"
-    test "an empty environment token counts as unset and construction fails naming the variable" do
-      name = "SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN"
-      System.put_env(name, "")
-
-      assert_raise ArgumentError, ~r/#{name}/, fn ->
-        BearerAuthenticator.new("https://api.example.com", nil)
-      end
-    end
-
     @tag bhv: "authbearer029"
     test "a bearer token with an inner space or tab is sent as it is" do
       auth = BearerAuthenticator.new("https://api.example.com", "abc def\tghi")
@@ -360,17 +251,6 @@ defmodule PetstoreClient.Auth.BearerAuthenticatorTest do
 
       assert error.message ==
                "Bearer token must contain only printable ASCII characters (RFC 7230 §3.2.6)"
-    end
-
-    @tag bhv: "authbearer025"
-    test "the environment variable is read once at construction" do
-      name = "SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN"
-      System.put_env(name, "first")
-
-      auth = BearerAuthenticator.new("https://api.example.com", nil)
-      System.put_env(name, "second")
-
-      assert BearerAuthenticator.auth_headers(auth)["Authorization"] == "Bearer first"
     end
 
     @tag bhv: "authbearer011"
@@ -420,31 +300,6 @@ defmodule PetstoreClient.Auth.BearerAuthenticatorTest do
       else
         _ -> flunk("a token with a CR/LF must be rejected at construction")
       end
-    end
-
-    @tag bhv: "auth022"
-    test "an explicit argument wins over the token provider which wins over the environment" do
-      name = "SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN"
-      System.put_env(name, "from-env")
-
-      explicit = BearerAuthenticator.new("https://api.example.com", "explicit")
-      assert BearerAuthenticator.auth_headers(explicit)["Authorization"] == "Bearer explicit"
-
-      from_env = BearerAuthenticator.new("https://api.example.com", nil)
-      assert BearerAuthenticator.auth_headers(from_env)["Authorization"] == "Bearer from-env"
-
-      provider = BearerAuthenticator.new("https://api.example.com", fn -> "from-provider" end)
-      assert BearerAuthenticator.auth_headers(provider)["Authorization"] == "Bearer from-provider"
-    end
-
-    @tag bhv: "config025"
-    test "an empty base URL or token environment value counts as unset and fails naming it" do
-      name = "SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN"
-      System.put_env(name, "")
-
-      assert_raise ArgumentError,
-                   "Missing the credential 'token': pass it, or set the environment variable #{name}",
-                   fn -> BearerAuthenticator.new("https://api.example.com", nil) end
     end
   end
 

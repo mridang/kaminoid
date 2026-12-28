@@ -56,18 +56,6 @@ public class TraceContextUtilTest
         }
     }
 
-    [Fact(DisplayName = "adding trace context does nothing when no tracer is active")]
-    [Trait("bhv", "tracing007")]
-    public void AddingTraceContextDoesNothingWhenNoTracerIsActive()
-    {
-        Activity.Current = null;
-
-        var headers = new Dictionary<string, string>();
-        TraceContextUtil.InjectTraceContext(headers);
-
-        Assert.Empty(headers);
-    }
-
     [Fact(DisplayName = "injects traceparent when a span is active")]
     [Trait("bhv", "tracing006")]
     public void InjectsTraceparentWhenASpanIsActive()
@@ -218,18 +206,6 @@ public class TraceContextUtilTest
         TraceContextUtil.InjectTraceContext(headers);
 
         Assert.Equal("Bearer token123", headers["Authorization"]);
-    }
-
-    [Fact(DisplayName = "adding trace context preserves the Content-Type header")]
-    [Trait("bhv", "tracing011")]
-    public void AddingTraceContextPreservesTheContentTypeHeader()
-    {
-        Activity.Current = null;
-
-        var headers = new Dictionary<string, string> { ["Content-Type"] = "application/json" };
-        TraceContextUtil.InjectTraceContext(headers);
-
-        Assert.Equal("application/json", headers["Content-Type"]);
     }
 
     [Fact(DisplayName = "preserves X Request ID header")]

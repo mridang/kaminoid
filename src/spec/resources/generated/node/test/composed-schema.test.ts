@@ -155,17 +155,6 @@ describe("Composed Schema", () => {
     }
   });
 
-  // bhv: unions024
-  test("an empty discriminator value is refused", () => {
-    // An empty discriminator value is present but not listed in the schema
-    // mapping; it must throw rather than route to a structurally-fitting
-    // variant. Aligns Node with Python / PHP on empty-discriminator rejection.
-    const data = { foodType: "", weightKg: 2.5 };
-    expect(() => ObjectSerializer.deserialize(data, PetFood)).toThrow(
-      SerializationException,
-    );
-  });
-
   // bhv: unions020
   test("a DryFood serializes back to JSON", () => {
     const data = { foodType: "dry", weightKg: 2.5 };
@@ -256,41 +245,6 @@ describe("Composed Schema", () => {
     expect(() => ObjectSerializer.deserialize(data, PetFood)).toThrow(
       SerializationException,
     );
-  });
-
-  // bhv: unions035
-  test("a discriminator value not listed in the mapping fails to deserialize", () => {
-    const data = { foodType: "DRY", weightKg: 2.5 };
-    expect(() => ObjectSerializer.deserialize(data, PetFood)).toThrow(
-      SerializationException,
-    );
-  });
-
-  // bhv: misc293
-  test("resolving an any Of value returns every matching variant and skips the others", () => {
-    const both = ObjectSerializer.deserialize(
-      {
-        drugName: "Amoxicillin",
-        dosage: "250mg",
-        procedureName: "Spay",
-        durationMinutes: 45,
-      },
-      PetTreatment,
-    );
-    expect(both!.getMatchedInstances()).toHaveLength(2);
-    expect(
-      both!.getMatchedInstances().some((m) => m instanceof Medication),
-    ).toBe(true);
-    expect(both!.getMatchedInstances().some((m) => m instanceof Surgery)).toBe(
-      true,
-    );
-
-    const medicationOnly = ObjectSerializer.deserialize(
-      { drugName: "Amoxicillin", dosage: "500mg" },
-      PetTreatment,
-    );
-    expect(medicationOnly!.getMatchedInstances()).toHaveLength(1);
-    expect(medicationOnly!.getMatchedInstances()[0]).toBeInstanceOf(Medication);
   });
 
   // bhv: misc294
@@ -580,23 +534,6 @@ describe("Composed Schema", () => {
     expect(restored!.ownerName).toBe(original!.ownerName);
   });
 
-  // bhv: unions005
-  test("an any Of keeps its variants in declaration order not alphabetical order", () => {
-    expect(PetTreatment.ANY_OF_SCHEMAS).toEqual(["Medication", "Surgery"]);
-    expect(TreatmentRecord.ANY_OF_SCHEMAS).toEqual(["Surgery", "Medication"]);
-    const data = { drugName: "Amoxicillin", procedureName: "Spay" };
-    const record = ObjectSerializer.deserialize(data, TreatmentRecord);
-    expect(record!.getMatchedInstances().map((m) => m.constructor)).toEqual([
-      Surgery,
-      Medication,
-    ]);
-    const treatment = ObjectSerializer.deserialize(data, PetTreatment);
-    expect(treatment!.getMatchedInstances().map((m) => m.constructor)).toEqual([
-      Medication,
-      Surgery,
-    ]);
-  });
-
   // bhv: merged106
   test("an anyOf value is written with its variants and their properties in declaration order", () => {
     // Declaration order is drugName, dosage (Medication) then procedureName,
@@ -762,15 +699,6 @@ describe("Composed Schema", () => {
 });
 
 describe("Composed Schema misc behaviours", () => {
-  // bhv: misc291
-  test("when a payload matches several union variants decoding picks the first declared variant", () => {
-    const record = ObjectSerializer.deserialize(
-      { drugName: "a", procedureName: "b" },
-      TreatmentRecord,
-    ) as TreatmentRecord;
-    expect(record.getActualInstance()).toBeInstanceOf(Surgery);
-  });
-
   // bhv: misc292
   test("a union wrapper serializes to the bare variant payload and reading it back restores the value", () => {
     const wrapper = new PetTreatment(

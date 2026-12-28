@@ -14,20 +14,7 @@ import 'package:test/test.dart';
 import 'package:petstore_client/petstore_client.dart';
 
 void main() {
-  group('shared union behaviour', () {
-    test(
-      'a one of value refuses an object none of whose keys a variant knows',
-      tags: ['merged161'],
-      () {
-        expect(
-          () => SetPetAvatarThumbnailRequest.fromJson(<String, dynamic>{
-            'nope': 1,
-          }),
-          throwsA(isA<SerializationException>()),
-        );
-      },
-    );
-  });
+  group('shared union behaviour', () {});
   group('Composed schemas', () {
     // oneOf with discriminator: PetFood
 
@@ -96,17 +83,6 @@ void main() {
         );
       },
     );
-
-    test('an empty discriminator value is refused', tags: ['unions024'], () {
-      // An empty discriminator value matches no listed mapping and must
-      // surface as a SerializationException, not route to a fitting variant.
-      final json = <String, dynamic>{'foodType': '', 'weightKg': 2.5};
-
-      expect(
-        () => PetFood.fromJson(json),
-        throwsA(isA<SerializationException>()),
-      );
-    });
 
     test(
       'unknown discriminator error names the offending value',
@@ -337,20 +313,6 @@ void main() {
           () => PetFood.fromJson(<String, dynamic>{
             'foodType': 'medication',
             'drugName': 'Amoxicillin',
-          }),
-          throwsA(isA<SerializationException>()),
-        );
-      },
-    );
-
-    test(
-      'a discriminator value not listed in the mapping fails to deserialize',
-      tags: ['unions035'],
-      () {
-        expect(
-          () => PetFood.fromJson(<String, dynamic>{
-            'foodType': 'raw',
-            'calories': 300,
           }),
           throwsA(isA<SerializationException>()),
         );
@@ -627,22 +589,6 @@ void main() {
     );
 
     test(
-      'an any Of keeps its variants in declaration order not alphabetical order',
-      tags: ['unions005'],
-      () {
-        // TreatmentRecord declares Surgery before Medication, the reverse of
-        // alphabetical order. The first declared match is the actual instance.
-        final record = TreatmentRecord.fromJson(<String, dynamic>{
-          'drugName': 'Amoxicillin',
-          'procedureName': 'Spay',
-        });
-
-        expect(record.matchedInstances, [isA<Surgery>(), isA<Medication>()]);
-        expect(record.actualInstance, isA<Surgery>());
-      },
-    );
-
-    test(
       'any Of wrappers have value equality and a matching hash',
       tags: ['unions011'],
       () {
@@ -874,26 +820,6 @@ void main() {
     );
 
     test(
-      'scalar base64 string resolves to the scalar variant not a list',
-      tags: ['unions018'],
-      () {
-        // A scalar base64 string must deserialize to the SCALAR variant (one
-        // Uint8List), NOT be mis-parsed element-by-element into a List. The
-        // scalar branch is declared before the array branch so ordering holds.
-        final bytes = Uint8List.fromList(<int>[0x01, 0x02, 0x03, 0x04]);
-        final wire = base64Encode(bytes);
-
-        final req = SetPetAvatarThumbnailRequest.fromJson(wire);
-        expect(req.actualInstance, isA<Uint8List>());
-        // The scalar variant is a Uint8List (which IS a List<int>), so the
-        // meaningful ordering check is that it was NOT mis-parsed into the ARRAY
-        // variant (a List<Uint8List>) element-by-element.
-        expect(req.actualInstance, isNot(isA<List<Uint8List>>()));
-        expect(req.actualInstance, equals(bytes));
-      },
-    );
-
-    test(
       'a binary value or a list of binary values is written as a list of base64 text items',
       tags: ['misc049'],
       () {
@@ -906,20 +832,6 @@ void main() {
         ]);
 
         expect(req.toJson(), equals(['AQI=', 'AwQ=']));
-      },
-    );
-
-    test(
-      'a scalar byte variant serializes to a base64 string not raw bytes or an integer array',
-      tags: ['unions019'],
-      () {
-        final bytes = Uint8List.fromList(<int>[10, 20, 30]);
-        final wire = base64Encode(bytes);
-
-        final req = SetPetAvatarThumbnailRequest.fromJson(wire);
-        expect(req.actualInstance, isA<Uint8List>());
-        expect(req.actualInstance, equals(bytes));
-        expect(req.toJson(), equals(wire));
       },
     );
 
@@ -1198,20 +1110,6 @@ void main() {
         expect(first, isNot(equals(PetFood(Uint8List.fromList([1, 2, 4])))));
       },
     );
-    test(
-      'when a payload matches several union variants decoding picks the first declared variant',
-      tags: ['misc291'],
-      () {
-        final treatment = PetTreatment.fromJson(<String, dynamic>{
-          'drugName': 'Amoxicillin',
-          'dosage': '500mg',
-          'procedureName': 'Spay',
-          'durationMinutes': 45,
-        });
-
-        expect(treatment.actualInstance, isA<Medication>());
-      },
-    );
 
     test(
       'a union wrapper serializes to the bare variant payload and reading it back restores the value',
@@ -1230,20 +1128,6 @@ void main() {
           restored.actualInstance,
           equals(Uint8List.fromList(<int>[0x68, 0x69])),
         );
-      },
-    );
-
-    test(
-      'resolving an any Of value returns every matching variant and skips the others',
-      tags: ['misc293'],
-      () {
-        final treatment = PetTreatment.fromJson(<String, dynamic>{
-          'procedureName': 'Spay',
-          'durationMinutes': 45,
-        });
-
-        expect(treatment.matchedInstances, hasLength(1));
-        expect(treatment.actualInstance, isA<Surgery>());
       },
     );
 

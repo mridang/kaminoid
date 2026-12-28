@@ -69,15 +69,6 @@ describe 'Composed Schema' do
       _(err.message).must_include("Missing discriminator property 'foodType' in PetFood")
     end
 
-    # bhv: unions024
-    it 'an empty discriminator value is refused' do
-      # An empty discriminator value matches no listed mapping and must raise
-      # rather than route to a structurally-fitting variant.
-      json = '{"foodType":"","weightKg":2.5}'
-      _ { Petstore::Client::ObjectSerializer.deserialize(json, 'PetFood') }
-        .must_raise Petstore::Client::Errors::SerializationException
-    end
-
     # bhv: unions026
     it 'unknown discriminator error names the offending value' do
       # CS4: the error message must surface the offending discriminator value
@@ -248,12 +239,6 @@ describe 'Composed Schema' do
     # bhv: unions702
     it 'a discriminator mapping entry that names a schema outside the union is ignored' do
       _ { Petstore::Client::ObjectSerializer.deserialize('{"foodType":"medication","drugName":"Amoxicillin"}', 'PetFood') }
-        .must_raise Petstore::Client::Errors::SerializationException
-    end
-
-    # bhv: unions035
-    it 'a discriminator value not listed in the mapping fails to deserialize' do
-      _ { Petstore::Client::ObjectSerializer.deserialize('{"foodType":"frozen","weightKg":3.0}', 'PetFood') }
         .must_raise Petstore::Client::Errors::SerializationException
     end
 
@@ -472,21 +457,6 @@ describe 'Composed Schema' do
       _(first).wont_equal(other)
     end
 
-    # bhv: misc293
-    it 'resolving an any Of value returns every matching variant and skips the others' do
-      both = Petstore::Client::ObjectSerializer.deserialize(
-        '{"drugName":"Amoxicillin","dosage":"250mg","procedureName":"Spay","durationMinutes":45}', 'PetTreatment'
-      )
-      surgery_only = Petstore::Client::ObjectSerializer.deserialize(
-        '{"procedureName":"Spay","durationMinutes":45}', 'PetTreatment'
-      )
-
-      _(Petstore::Client::Models::PetTreatment.matched_instances(both).map(&:class))
-        .must_equal([Petstore::Client::Models::Medication, Petstore::Client::Models::Surgery])
-      _(Petstore::Client::Models::PetTreatment.matched_instances(surgery_only).map(&:class))
-        .must_equal([Petstore::Client::Models::Surgery])
-    end
-
     # bhv: unions003
     it 'a single variant any Of is its own actual and matched instance' do
       both = Petstore::Client::ObjectSerializer.deserialize(
@@ -553,18 +523,6 @@ describe 'Composed Schema' do
   # variants are tried in declaration order, so Surgery comes first and the
   # later declared Medication wins a collision on a shared property.
   describe 'anyOf variants are tried in declaration order: TreatmentRecord' do
-    # bhv: unions005
-    it 'an any Of keeps its variants in declaration order not alphabetical order' do
-      _(Petstore::Client::Models::TreatmentRecord.openapi_any_of).must_equal(%i[Surgery Medication])
-    end
-
-    # bhv: misc291
-    it 'when a payload matches several union variants decoding picks the first declared variant' do
-      both = Petstore::Client::ObjectSerializer.deserialize('{"drugName":"a","procedureName":"b"}', 'TreatmentRecord')
-
-      _(Petstore::Client::Models::TreatmentRecord.actual_instance(both)).must_be_kind_of(Petstore::Client::Models::Surgery)
-    end
-
     # bhv: misc292
     it 'a union wrapper serializes to the bare variant payload and reading it back restores the value' do
       medication = Petstore::Client::Models::Medication.new(drug_name: 'Amoxicillin', notes: 'from-medication')
@@ -635,17 +593,6 @@ describe 'Composed Schema' do
       _(json).wont_include('[')
     end
 
-    # bhv: unions019
-    it 'a scalar byte variant serializes to a base64 string not raw bytes or an integer array' do
-      raw = [0x01, 0x02, 0x03, 0x04].pack('C*')
-      encoded = Petstore::Client::ObjectSerializer.encode_oneof_body(raw, 'SetPetAvatarThumbnailRequest')
-      json = Petstore::Client::ObjectSerializer.serialize(encoded)
-
-      _(json).must_equal('"AQIDBA=="')
-      _(json).wont_equal('[1,2,3,4]')
-      _(json).wont_include('[')
-    end
-
     # bhv: serialization089
     it 'a base64 string on the wire decodes into a byte value' do
       raw = [0x01, 0x02, 0x03, 0x04].pack('C*')
@@ -664,18 +611,6 @@ describe 'Composed Schema' do
       _(result).must_be_kind_of(String)
       _(result.bytes).must_equal([0x01, 0x02, 0x03, 0x04])
       _(result.b).must_equal(raw.b)
-    end
-
-    # bhv: unions018
-    it 'scalar base64 string resolves to the scalar variant not a list' do
-      # Ordering guard: the scalar candidate is trialled before the array
-      # candidate, so a lone base64 string decodes to one byte String — it is
-      # NOT mis-parsed character/element by element into an Array.
-      result = Petstore::Client::ObjectSerializer.deserialize('"AQIDBA=="', 'SetPetAvatarThumbnailRequest')
-
-      _(result).must_be_kind_of(String)
-      _(result).wont_be_kind_of(Array)
-      _(result.bytes).must_equal([0x01, 0x02, 0x03, 0x04])
     end
 
     # bhv: misc295

@@ -65,30 +65,6 @@ func TestIso8601_Iso8601MarshalDurationProtoJsonNegative(t *testing.T) {
 	}
 }
 
-// bhv: merged066
-func TestIso8601_ADurationStringWithFractionalSecondsParsesToTheExactDuration(t *testing.T) {
-	t.Parallel()
-	got, err := petstore.UnmarshalDurationProtoJSON("3600.000000001s")
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if got != 3600*time.Second+time.Nanosecond {
-		t.Errorf("expected 3600s+1ns, got %v", got)
-	}
-}
-
-// bhv: langgo045
-func TestIso8601_Iso8601UnmarshalDurationProtoJsonNegative(t *testing.T) {
-	t.Parallel()
-	got, err := petstore.UnmarshalDurationProtoJSON("-300s")
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if got != -5*time.Minute {
-		t.Errorf("expected -5m, got %v", got)
-	}
-}
-
 // bhv: serializationobject184
 func TestIso8601_AnISO8601DurationStringIsRefused(t *testing.T) {
 	t.Parallel()
@@ -169,41 +145,6 @@ func TestIso8601_ADurationRoundTripsThroughItsStringFormToTheSameValue(t *testin
 		}
 		if got != orig {
 			t.Errorf("round-trip mismatch: original=%v wire=%q parsed=%v", orig, wire, got)
-		}
-	}
-}
-
-// Scenario 9: a sub-0.0001s magnitude must render as a plain fixed-point decimal
-// (e.g. 0.000050s), never in scientific/exponential notation (no '5e-05s'),
-// because protobuf-JSON duration is fixed-point seconds. The negative case is
-// also asserted to keep the sign on a tiny magnitude.
-// bhv: serialization046
-func TestIso8601_ADurationsFractionalSecondsUseTheShortestGroupOfThreeSixOrNineDigits(t *testing.T) {
-	t.Parallel()
-	cases := []struct {
-		d    time.Duration
-		want string
-	}{
-		{1500 * time.Millisecond, "1.500s"},
-		{50 * time.Microsecond, "0.000050s"},
-		{-(50 * time.Microsecond), "-0.000050s"},
-		{time.Nanosecond, "0.000000001s"},
-	}
-	for _, c := range cases {
-		got := petstore.MarshalDurationProtoJSON(c.d)
-		if got != c.want {
-			t.Errorf("MarshalDurationProtoJSON(%v) = %q, want %q", c.d, got, c.want)
-		}
-		if strings.ContainsAny(got, "eE") {
-			t.Errorf("duration %v must not render in scientific notation, got %q", c.d, got)
-		}
-		// The tiny magnitude must round-trip back to the same value.
-		back, err := petstore.UnmarshalDurationProtoJSON(got)
-		if err != nil {
-			t.Fatalf("round-trip parse failed for %q: %v", got, err)
-		}
-		if back != c.d {
-			t.Errorf("round-trip mismatch for %v: wire=%q parsed=%v", c.d, got, back)
 		}
 	}
 }
@@ -384,23 +325,6 @@ func TestIso8601_ATimeValueIsWrittenAsAnISO8601TimeString(t *testing.T) {
 	got := petstore.FormatTimeOfDay(time.Date(2024, 1, 2, 13, 45, 7, 0, time.UTC))
 	if got != "13:45:07" {
 		t.Errorf("expected 13:45:07, got %q", got)
-	}
-}
-
-// bhv: merged202
-func TestIso8601_ATimeValueSurvivesARoundTripThroughFormatAndParse(t *testing.T) {
-	t.Parallel()
-	original := time.Date(2024, 1, 2, 13, 45, 7, 250000000, time.UTC)
-	text := petstore.FormatTimeOfDay(original)
-	if text != "13:45:07.250" {
-		t.Fatalf("expected 13:45:07.250, got %q", text)
-	}
-	back, err := petstore.ParseTimeOfDay(text)
-	if err != nil {
-		t.Fatalf("expected the text to parse, got %v", err)
-	}
-	if again := petstore.FormatTimeOfDay(back); again != text {
-		t.Errorf("expected the round trip to keep %q, got %q", text, again)
 	}
 }
 

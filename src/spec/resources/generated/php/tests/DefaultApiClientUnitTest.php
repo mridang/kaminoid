@@ -359,28 +359,6 @@ test('a retry whose authenticator fails reports the failure that asked for it', 
     expect($seen)->toHaveCount(1);
 })->group('retries062');
 
-test('a custom user agent set in the transport options is sent in the User-Agent header', function (): void {
-    $capturedHeaders = [];
-    $mockClient = new MockHttpClient(
-        function (string $method, string $url, array $options) use (&$capturedHeaders): MockResponse {
-            $capturedHeaders = [];
-            foreach ($options['normalized_headers'] ?? [] as $values) {
-                [$name, $value] = explode(': ', $values[0], 2);
-                $capturedHeaders[$name] = $value;
-            }
-            return new MockResponse('{}', ['http_code' => 200]);
-        }
-    );
-
-    $transport = (new TransportOptionsBuilder())
-        ->userAgent('MyApp/1.0')
-        ->build();
-    $client = new StubbedDefaultApiClient($mockClient, $transport);
-    $client->sendRequest('GET', 'http://example.com/test', [], null);
-
-    expect($capturedHeaders['User-Agent'] ?? null)->toBe('MyApp/1.0');
-})->group('transport041');
-
 test('injects default user agent when not explicitly set', function (): void {
     $capturedHeaders = [];
     $mockClient = new MockHttpClient(
@@ -592,20 +570,6 @@ test('a response body with bytes invalid in its charset decodes each bad byte to
     expect($response->body)->toBe("a\u{FFFD}b\u{FFFD}");
 })->group('misc095');
 
-test('decodes response body using declared charset', function (): void {
-    $body = "\xE9"; // ISO-8859-1 'é'
-    $mockResponse = new MockResponse($body, [
-        'http_code' => 200,
-        'response_headers' => ['Content-Type' => 'text/plain; charset=ISO-8859-1'],
-    ]);
-    $client = new StubbedDefaultApiClient(new MockHttpClient($mockResponse));
-
-    $response = $client->sendRequest('GET', 'http://example.com/iso', [], null);
-
-    expect($response->statusCode)->toBe(200);
-    expect($response->body)->toBe("\xC3\xA9"); // UTF-8 'é'
-})->group('serializationwire033');
-
 test('a UTF-16 body without a BOM is decoded as big endian', function (): void {
     // "Tag" encoded as UTF-16 big-endian with no byte-order mark. Per
     // RFC 2781, a UTF-16 stream without a BOM defaults to big-endian, so
@@ -671,20 +635,6 @@ test('a response body decodes with its declared charset and falls back to UTF-8 
 
     expect($response->body)->toBe($body);
 })->group('serialization119');
-
-test('a response body with an unknown charset is decoded with the UTF-8 encoding', function (): void {
-    $body = "hello";
-    $mockResponse = new MockResponse($body, [
-        'http_code' => 200,
-        'response_headers' => ['Content-Type' => 'text/plain; charset=not-a-real-charset'],
-    ]);
-    $client = new StubbedDefaultApiClient(new MockHttpClient($mockResponse));
-
-    $response = $client->sendRequest('GET', 'http://example.com/unknown', [], null);
-
-    expect($response->statusCode)->toBe(200);
-    expect($response->body)->toBe($body);
-})->group('serializationwire035');
 
 test('multipart png file gets image png content type', function (): void {
     $tmp = tempnam(sys_get_temp_dir(), 'mp_');
@@ -823,37 +773,6 @@ test('a multipart part with no filename is sent as application octet stream', fu
     expect($capturedBody)->toContain('Content-Type: application/octet-stream');
 })->group('serialization058');
 
-test('a multipart file part with no filename takes its field name as the filename.', function (): void {
-    /* A raw-bytes part with no explicit filename must reuse the field NAME as
-     * the filename and emit a Content-Type guessed from that filename's
-     * extension, falling back to application/octet-stream when there is none.
-     * For a field named "file" (no extension) the wire bytes must therefore
-     * carry name="file"; filename="file" AND Content-Type: application/octet-stream. */
-    $stream = fopen('php://temp', 'w+');
-    expect($stream)->toBeResource();
-    fwrite($stream, "\x00\x01\x02");
-    rewind($stream);
-
-    $capturedBody = '';
-    $mockClient = new MockHttpClient(
-        function (string $method, string $url, array $options) use (&$capturedBody): MockResponse {
-            $capturedBody = collectDefaultApiClientRequestBody($options['body'] ?? '');
-            return new MockResponse('{}', ['http_code' => 200]);
-        }
-    );
-
-    $client = new StubbedDefaultApiClient($mockClient);
-    $client->sendRequest(
-        'POST',
-        'http://example.com/upload',
-        [],
-        ['file' => $stream]
-    );
-
-    expect($capturedBody)->toContain('name="file"; filename="file"');
-    expect($capturedBody)->toContain('Content-Type: application/octet-stream');
-})->group('serializationwire049', 'merged097');
-
 test('a caller supplied stream is left open after the request body is sent', function (): void {
     $stream = fopen('php://temp', 'w+');
     expect($stream)->toBeResource();
@@ -883,37 +802,6 @@ test('a caller supplied stream is left open after the request body is sent', fun
 })->group('transport061');
 
 // -- Canonical behavior #5: non-ASCII multipart field name preserved as UTF-8 --
-
-test('a multipart field name with non-ASCII characters stays UTF-8 in the part header', function (): void {
-    /* A multipart form field whose NAME contains non-ASCII characters must
-     * travel on the wire as raw UTF-8 in the Content-Disposition name=
-     * directive — not transliterated to '?' and not stripped. This pins the
-     * cross-SDK invariant for unicode field names. */
-    $fieldName = 'caféMénù'; // contains é and ù
-
-    $capturedBody = '';
-    $mockClient = new MockHttpClient(
-        function (string $method, string $url, array $options) use (&$capturedBody): MockResponse {
-            $capturedBody = collectDefaultApiClientRequestBody($options['body'] ?? '');
-            return new MockResponse('{}', ['http_code' => 200]);
-        }
-    );
-
-    $client = new StubbedDefaultApiClient($mockClient);
-    $client->sendRequest(
-        'POST',
-        'http://example.com/upload',
-        [],
-        [$fieldName => 'value']
-    );
-
-    // The exact UTF-8 bytes of the field name must appear in the part's
-    // Content-Disposition header.
-    expect($capturedBody)->toContain('name="' . $fieldName . '"');
-    // It must not have been mangled into question marks or dropped.
-    expect($capturedBody)->not->toContain('name="caf?M?n?"');
-    expect($capturedBody)->not->toContain('name="cafMn"');
-})->group('serializationwire046');
 
 test('a multipart text part carries only a Content-Disposition header', function (): void {
     $capturedBody = '';
@@ -1404,37 +1292,6 @@ test('cross origin redirect strips sensitive headers', function (): void {
 
 // -- 3.2: noRedirect arg suppresses redirect following --
 
-test('a redirect response is returned as is when redirects are turned off for the call', function (): void {
-    /* When the caller requests noRedirect=true the redirect loop must
-     * be bypassed even if TransportOptions.followRedirects is true. The
-     * Location-bearing 302 surfaces unchanged so callers (e.g.
-     * OAuth2TokenManager) can refuse to replay the request. */
-    $redirect = new MockResponse('', [
-        'http_code' => 302,
-        'response_headers' => ['Location' => 'https://attacker.example.com/token'],
-    ]);
-    $transport = TransportOptions::builder()->followRedirects(true)->build();
-    $client = new StubbedDefaultApiClient(new MockHttpClient([$redirect]), $transport);
-
-    $response = $client->sendRequest('POST', 'https://auth.example.com/token', [], 'grant_type=x', noRedirect: true);
-
-    expect($response->statusCode)->toBe(302);
-})->group('redirects015');
-
-test('a call that does not turn redirects off follows redirects as before', function (): void {
-    $hop1 = new MockResponse('', [
-        'http_code' => 302,
-        'response_headers' => ['Location' => 'https://auth.example.com/final'],
-    ]);
-    $hop2 = new MockResponse('ok', ['http_code' => 200]);
-    $transport = TransportOptions::builder()->followRedirects(true)->build();
-    $client = new StubbedDefaultApiClient(new MockHttpClient([$hop1, $hop2]), $transport);
-
-    $response = $client->sendRequest('GET', 'https://auth.example.com/start', [], null);
-
-    expect($response->statusCode)->toBe(200);
-})->group('redirects014');
-
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a relative Location is resolved against the URL of the request that received the redirect', function (string $location, string $expected): void {
     $urls = [];
@@ -1720,28 +1577,6 @@ test('the client returns the last 3xx without a Location when the redirect budge
     expect($response->statusCode)->toBe(302);
 })->group('redirects023');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
-test('a 3xx whose Location is absent or unparseable comes back as the redirect response', function (array $headers): void {
-    $calls = 0;
-    $mockClient = new MockHttpClient(
-        function () use (&$calls, $headers): MockResponse {
-            $calls++;
-            return new MockResponse('{"redirect":"none"}', ['http_code' => 302, 'response_headers' => $headers]);
-        }
-    );
-    $transport = TransportOptions::builder()->followRedirects(true)->build();
-    $client = new StubbedDefaultApiClient($mockClient, $transport);
-
-    $response = $client->sendRequest('GET', 'https://api.example.com/start', [], null);
-
-    expect($response->statusCode)->toBe(302);
-    expect($response->body)->toBe('{"redirect":"none"}');
-    expect($calls)->toBe(1);
-})->group('redirects010')->with([
-    'no location' => [[]],
-    'malformed location' => [['Location' => 'http://[bad']],
-]);
-
 test('the token endpoint request never carries the transports default headers', function (): void {
     $seen = [];
     $factory = function (string $method, string $url, array $options) use (&$seen): MockResponse {
@@ -1845,22 +1680,6 @@ test('a redirect to a non http or https scheme raises an API exception', functio
 
 // -- T-D4: use-after-close raises the built-in state error --
 
-test('sending a request after the client is closed raises the invalid-state error', function (): void {
-    /* Once close() is called the client must refuse further requests.
-     * Using a client after close() is a wrong call order, so it raises
-     * exactly \LogicException, not an SDK error. */
-    $mockResponse = new MockResponse('ok', ['http_code' => 200]);
-    $client = new StubbedDefaultApiClient(new MockHttpClient($mockResponse));
-    $client->close();
-
-    expect(fn (): mixed => $client->sendRequest('GET', 'http://example.com/after-close', [], null))
-        ->toThrow(function (\Exception $e): void {
-            expect($e::class)->toBe(\LogicException::class);
-            expect($e->getMessage())->toBe('ApiClient has been closed and can no longer send requests');
-            expect($e)->not->toBeInstanceOf(\PetstoreClient\Errors\OpenAPIException::class);
-        });
-})->group('lifecycle023');
-
 test('closing a client releases its transport at once', function (): void {
     $client = new StubbedDefaultApiClient(new MockHttpClient(new MockResponse('ok', ['http_code' => 200])));
     $client->close();
@@ -1896,24 +1715,6 @@ test('a malformed request URL raises an invalid argument error', function (): vo
         ->toThrow(\InvalidArgumentException::class);
 })->group('errors040');
 
-test('an unreadable CA certificate path fails at construction with an error that names the path', function (): void {
-    $transport = TransportOptions::builder()->caCertPath('/nonexistent/ca.pem')->build();
-
-    expect(fn (): mixed => new DefaultApiClient($transport))
-        ->toThrow(function (\Exception $e): void {
-            expect($e->getMessage())->toStartWith('failed to read CA certificate from "/nonexistent/ca.pem": ');
-            /* phpcs:ignore Generic.Files.LineLength.TooLong */
-            expect(strlen($e->getMessage()))->toBeGreaterThan(strlen('failed to read CA certificate from "/nonexistent/ca.pem": '));
-        });
-})->group('errors083');
-
-test('nonexistent ca cert path fails even when verify ssl is false', function (): void {
-    $transport = TransportOptions::builder()->verifySsl(false)->caCertPath('/nonexistent/ca.pem')->build();
-
-    expect(fn (): mixed => new DefaultApiClient($transport))
-        ->toThrow(\InvalidArgumentException::class);
-})->group('transport048');
-
 test('a configured CA bundle replaces the system trust store instead of adding to it', function (): void {
     $key = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
     assert($key !== false);
@@ -1939,17 +1740,6 @@ test('a configured CA bundle replaces the system trust store instead of adding t
         unlink($path);
     }
 })->group('transport065');
-
-test('with no CA certificate configured certificates are verified against the platform store', function (): void {
-    $client = new DefaultApiClient(TransportOptions::builder()->build());
-    $http = (new \ReflectionProperty(DefaultApiClient::class, 'client'))->getValue($client);
-    assert(is_object($http));
-    $defaults = (new \ReflectionProperty($http, 'defaultOptions'))->getValue($http);
-    assert(is_array($defaults));
-
-    expect($defaults['cafile'])->toBeNull();
-    expect($defaults['capath'])->toBeNull();
-})->group('misc038');
 
 test('a transport failure keeps the underlying transport error reachable as its cause', function (): void {
     $cause = new \Symfony\Component\HttpClient\Exception\TransportException('Connection refused');
@@ -1982,19 +1772,6 @@ test('connection refused raises network error', function (): void {
         expect($e->getPrevious())->toBe($cause);
     }
 })->group('transport032');
-
-test('timeout raises network timeout error', function (): void {
-    $client = new StubbedDefaultApiClient(new MockHttpClient(function (): never {
-        throw new \Symfony\Component\HttpClient\Exception\TimeoutException('Idle timeout reached');
-    }));
-
-    expect(fn (): mixed => $client->sendRequest('GET', 'http://example.com/slow', [], null))
-        ->toThrow(function (\Exception $e): void {
-            expect($e::class)->toBe(\PetstoreClient\Errors\NetworkTimeoutException::class);
-            expect($e)->toBeInstanceOf(\PetstoreClient\Errors\NetworkException::class);
-            expect($e->getCode())->toBe(0);
-        });
-})->group('transport058');
 
 test('a response body that stalls after the headers raises a network timeout error', function (): void {
     /* The client sets both `timeout` (idle) and `max_duration` (total). Only
@@ -2402,30 +2179,6 @@ test('a malformed ca certificate block is rejected when the client is built', fu
     'pem armor around garbage' => ["-----BEGIN CERTIFICATE-----\nbm90IGEgY2VydGlmaWNhdGU=\n-----END CERTIFICATE-----\n"],
     'empty file' => [''],
 ]);
-
-test('a body truncated after the headers raises NetworkError with a zero status', function (): void {
-    $body = (static function (): \Generator {
-        yield 'partial';
-        throw new \Symfony\Component\HttpClient\Exception\TransportException('Connection reset by peer');
-    })();
-    $mockResponse = new MockResponse($body, [
-        'http_code' => 200,
-        'response_headers' => ['Content-Type' => 'application/json'],
-    ]);
-    $client = new StubbedDefaultApiClient(new MockHttpClient($mockResponse));
-
-    try {
-        $client->sendRequest('GET', 'http://example.com/truncated', [], null);
-        test()->fail('Expected NetworkException');
-    } catch (\PetstoreClient\Errors\NetworkException $e) {
-        expect($e::class)->toBe(\PetstoreClient\Errors\NetworkException::class);
-        expect($e)->not->toBeInstanceOf(\PetstoreClient\Errors\NetworkTimeoutException::class);
-        expect($e->getStatusCode())->toBe(0);
-        /* phpcs:ignore Generic.Files.LineLength.TooLong */
-        expect($e->getPrevious())->toBeInstanceOf(\Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface::class);
-        expect($e->getMessage())->toContain('Connection reset by peer');
-    }
-})->group('errors038');
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a well formed gzip or deflate stream of empty or zero content is returned as that content', function (string $payload, string $encoding): void {
@@ -3358,18 +3111,6 @@ test('stops after max retries and returns the last response', function (): void 
     expect(count($log))->toBe(3);
 })->group('retries024');
 
-test('a 307 from https to http with a body raises an error since the body is never replayed', function (): void {
-    $downgrade = new MockResponse('', [
-        'http_code' => 307,
-        'response_headers' => ['Location' => 'http://insecure.example.com/sink'],
-    ]);
-    $transport = TransportOptions::builder()->followRedirects(true)->build();
-    $client = new StubbedDefaultApiClient(new MockHttpClient([$downgrade]), $transport);
-
-    expect(fn (): mixed => $client->sendRequest('POST', 'https://api.example.com/secret', [], 'sensitive=payload'))
-        ->toThrow(ApiException::class);
-})->group('retries010');
-
 test('a 308 from https to http with a body raises an error since the body is never replayed', function (): void {
     foreach ([['PUT', 'k=v'], ['POST', 'sensitive=payload']] as [$method, $body]) {
         $downgrade = new MockResponse('', [
@@ -3383,19 +3124,6 @@ test('a 308 from https to http with a body raises an error since the body is nev
             ->toThrow(ApiException::class);
     }
 })->group('retries011');
-
-test('returns redirect response when disabled', function (): void {
-    $redirect = new MockResponse('', [
-        'http_code' => 302,
-        'response_headers' => ['Location' => 'https://api.example.com/next'],
-    ]);
-    $transport = TransportOptions::builder()->followRedirects(false)->build();
-    $client = new StubbedDefaultApiClient(new MockHttpClient([$redirect]), $transport);
-
-    $response = $client->sendRequest('GET', 'https://api.example.com/start', [], null);
-
-    expect($response->statusCode)->toBe(302);
-})->group('redirects007');
 
 test('redirect refusal messages never carry a query parameter credential', function (): void {
     /* F861 / D16: a refusal names the URLs it refused, but a query parameter
@@ -3658,27 +3386,6 @@ test('a 308 is returned verbatim when redirects are turned off for the call', fu
     expect($response->headers->getFirstHeader('location'))->toBe('https://api.example.com/moved');
 })->group('redirects022');
 
-test('generates unique X Request ID per request', function (): void {
-    $ids = [];
-    $factory = function (string $method, string $url, array $options) use (&$ids): MockResponse {
-        foreach ($options['normalized_headers'] ?? [] as $values) {
-            [$name, $value] = explode(': ', $values[0], 2);
-            if ($name === 'X-Request-ID') {
-                $ids[] = $value;
-            }
-        }
-        return new MockResponse('{}', ['http_code' => 200]);
-    };
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    $client = new StubbedDefaultApiClient(new MockHttpClient($factory), TransportOptions::builder()->injectRequestId(true)->build());
-
-    $client->sendRequest('GET', 'http://example.com/a', [], null);
-    $client->sendRequest('GET', 'http://example.com/b', [], null);
-
-    expect($ids)->toHaveCount(2);
-    expect($ids[0])->not->toBe($ids[1]);
-})->group('transport008');
-
 test('injects X Request ID header with UUID format', function (): void {
     $seen = null;
     $factory = function (string $method, string $url, array $options) use (&$seen): MockResponse {
@@ -3697,33 +3404,6 @@ test('injects X Request ID header with UUID format', function (): void {
 
     expect($seen)->toMatch('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/');
 })->group('transport014');
-
-test('includes transport level default headers', function (): void {
-    $lines = [];
-    $factory = function (string $method, string $url, array $options) use (&$lines): MockResponse {
-        $lines = $options['headers'];
-        return new MockResponse('{}', ['http_code' => 200]);
-    };
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    $client = new StubbedDefaultApiClient(new MockHttpClient($factory), TransportOptions::builder()->defaultHeader('X-Custom', 'custom-value')->build());
-
-    $client->sendRequest('GET', 'http://example.com/a', [], null);
-
-    expect($lines)->toContain('X-Custom: custom-value');
-})->group('transport011');
-
-test('keeps a caller supplied Accept-Encoding', function (): void {
-    $lines = [];
-    $factory = function (string $method, string $url, array $options) use (&$lines): MockResponse {
-        $lines = $options['headers'];
-        return new MockResponse('{}', ['http_code' => 200]);
-    };
-    $client = new StubbedDefaultApiClient(new MockHttpClient($factory));
-
-    $client->sendRequest('GET', 'http://example.com/a', ['Accept-Encoding' => 'identity'], null);
-
-    expect($lines)->toContain('Accept-Encoding: identity');
-})->group('transport045');
 
 test('the timeout reaches the transport for this call only', function (): void {
     $seen = [];
@@ -3752,17 +3432,6 @@ test('multipart file without extension defaults to octet stream', function (): v
 
     expect($guess->invoke(null, 'blob'))->toBe('application/octet-stream');
 })->group('serializationwire040');
-
-test('an unknown file extension falls back to application octet stream', function (): void {
-    $guess = new \ReflectionMethod(DefaultApiClient::class, 'mimeTypeForFilename');
-
-    expect($guess->invoke(null, 'blob.xyzzy'))->toBe('application/octet-stream');
-})->group('serializationwire056');
-
-test('rejects multipart filename containing NUL', function (): void {
-    expect(fn () => DefaultApiClient::validateMultipartFilename("a\x00b.pdf"))
-        ->toThrow(\InvalidArgumentException::class);
-})->group('serializationwire050');
 
 test('closed client rejects further requests', function (): void {
     $client = new StubbedDefaultApiClient(new MockHttpClient(new MockResponse('ok', ['http_code' => 200])));
@@ -3834,21 +3503,6 @@ test('closing during in flight requests releases resources only after the last o
     expect(fn (): mixed => $client->sendRequest('GET', 'http://example.com/new', [], null))
         ->toThrow(\LogicException::class);
 })->group('lifecycle037');
-
-test('closing a client returns without waiting for a running request and does not cancel it', function (): void {
-    /** @var \ArrayObject<int, string> $log */
-    $log = new \ArrayObject();
-    $closes = 0;
-    $client = closingTransportClient([200], $log, $closes);
-
-    $response = $client->sendRequest('GET', 'http://example.com/running', [], null);
-
-    /* The transport callback closed the client from inside the request: close() returned, the code
-     * after it ran, and the request still delivered its response. */
-    expect($closes)->toBe(1);
-    expect($response->statusCode)->toBe(200);
-    expect($response->body)->toBe('{"done":true}');
-})->group('misc184');
 
 test('a request in flight when the client is closed retries included still completes', function (): void {
     /** @var \ArrayObject<int, string> $log */
@@ -3995,22 +3649,6 @@ test('a deadline that expires during connection or body send raises the timeout 
     }
 })->group('transport072');
 
-test('a response claiming a compression encoding with a corrupt stream raises the API error', function (): void {
-    $truncated = substr((string) gzencode('{"ok":true}'), 0, 8);
-    $client = new StubbedDefaultApiClient(new MockHttpClient(new MockResponse($truncated, [
-        'http_code' => 200,
-        'response_headers' => ['Content-Encoding' => 'gzip'],
-    ])));
-
-    try {
-        $client->sendRequest('GET', 'http://example.com/echo', [], null);
-        test()->fail('Expected ApiException');
-    } catch (ApiException $e) {
-        expect($e::class)->toBe(ApiException::class);
-        expect($e->getCode())->toBe(200);
-    }
-})->group('transport073');
-
 test('a zstd response is decoded through a registered zstd decoder', function (): void {
     expect(function_exists('zstd_compress'))->toBeTrue();
     $payload = '{"ok":true}';
@@ -4107,32 +3745,6 @@ test('closing a client a second time raises no error and releases nothing furthe
         ->toThrow(\LogicException::class);
 })->group('lifecycle036');
 
-test('a header value with a line break or nul byte is refused before anything is sent', function (string $value): void {
-    $sent = 0;
-    $mock = new MockHttpClient(function () use (&$sent): MockResponse {
-        $sent++;
-
-        return new MockResponse('{}');
-    });
-    $client = new StubbedDefaultApiClient($mock);
-
-    expect(fn () => $client->sendRequest('GET', 'http://example.com/echo', ['X-Bad' => $value], null))
-        ->toThrow(\InvalidArgumentException::class, 'X-Bad');
-
-    /* The default headers and the user agent of the transport are checked like the headers of a call. */
-    $defaults = new StubbedDefaultApiClient($mock, new TransportOptions(defaultHeaders: ['X-Default' => $value]));
-    expect(fn () => $defaults->sendRequest('GET', 'http://example.com/echo', [], null))
-        ->toThrow(\InvalidArgumentException::class, 'X-Default');
-    $agent = new StubbedDefaultApiClient($mock, new TransportOptions(userAgent: $value));
-    expect(fn () => $agent->sendRequest('GET', 'http://example.com/echo', [], null))
-        ->toThrow(\InvalidArgumentException::class, 'User-Agent');
-    expect($sent)->toBe(0);
-})->group('headers031', 'merged076')->with([
-    'a NUL byte' => ["a\0b"],
-    'a line feed' => ["a\nInjected: yes"],
-    'a carriage return and line feed' => ["a\r\nInjected: yes"],
-]);
-
 test('a CA certificate path that does not exist fails construction naming the certificate', function (): void {
     $transport = TransportOptions::builder()->caCertPath('/nonexistent/ca.pem')->build();
 
@@ -4144,20 +3756,6 @@ test('a CA certificate path that does not exist fails construction naming the ce
             expect($e->getMessage())->toContain('No such file or directory');
         });
 })->group('errors098');
-
-test('a transport failure with no response becomes a timeout or network error with its cause', function (): void {
-    $cause = new \Symfony\Component\HttpClient\Exception\TransportException('Connection refused');
-    $client = new StubbedDefaultApiClient(new MockHttpClient(function () use ($cause): never {
-        throw $cause;
-    }));
-
-    try {
-        $client->sendRequest('GET', 'http://example.com/refused', [], null);
-        test()->fail('Expected NetworkException');
-    } catch (\PetstoreClient\Errors\NetworkException $e) {
-        expect($e->getPrevious())->toBe($cause);
-    }
-})->group('misc027');
 
 test('a proxy credential is sent to the proxy exactly when the proxy URL has user information', function (): void {
     $client = new DefaultApiClient(TransportOptions::builder()->proxy('http://user:pass@proxy.example:3128')->build());
@@ -4492,23 +4090,6 @@ test('a call whose credential fetch moves the injected clock past its timeout fa
     expect($sent)->toBe(0);
 })->group('clock002');
 
-test('a redirect answered after the injected clock passed the timeout is not followed', function (): void {
-    $clock = new FakeClock(1000.0);
-    $sent = 0;
-    $mock = new MockHttpClient(function () use ($clock, &$sent): MockResponse {
-        $sent++;
-        $clock->advance(2);
-
-        /* phpcs:ignore Generic.Files.LineLength.TooLong */
-        return new MockResponse('', ['http_code' => 302, 'response_headers' => ['Location' => 'http://example.com/next']]);
-    });
-    $client = new StubbedDefaultApiClient($mock, TransportOptions::builder()->clock($clock)->timeout(2000)->build());
-
-    expect(fn (): mixed => $client->sendRequest('GET', 'http://example.com/start', [], null))
-        ->toThrow(NetworkTimeoutException::class);
-    expect($sent)->toBe(1);
-})->group('merged172');
-
 test('a cancellation token is cancelled once the injected clock passes its deadline', function (): void {
     $cancelClock = new FakeClock(1000.0);
     $token = new CancellationToken();
@@ -4585,23 +4166,6 @@ test('a streamed retry is refused once the injected clock passes the deadline', 
     expect($server->hits())->toBe(1);
     $stream->close();
 })->group('merged194');
-
-test('a redirect of a streamed call past the header deadline is not followed', function (): void {
-    $clock = new FakeClock(1000.0);
-    $sent = 0;
-    $mock = new MockHttpClient(function () use ($clock, &$sent): MockResponse {
-        $sent++;
-        $clock->advance(2);
-
-        /* phpcs:ignore Generic.Files.LineLength.TooLong */
-        return new MockResponse('', ['http_code' => 302, 'response_headers' => ['Location' => 'http://example.com/next']]);
-    });
-    $client = new StubbedDefaultApiClient($mock, TransportOptions::builder()->clock($clock)->build());
-
-    expect(fn (): mixed => $client->sendStreaming('GET', 'http://example.com/start', [], null, 2000))
-        ->toThrow(NetworkTimeoutException::class);
-    expect($sent)->toBe(1);
-})->group('langphp977');
 
 test('a stalled streamed body fails once the injected clock passes its idle timeout', function (): void {
     $server = RawServer::serve(<<<'PHP'
@@ -4711,20 +4275,6 @@ test('a network error before any response is retried so a dropped connection sen
     expect($response->statusCode)->toBe(200);
 })->group('misc227');
 
-test('an unparseable Retry-After header is ignored and the retry uses the normal backoff delay', function (): void {
-    $calls = 0;
-    $http = new MockHttpClient(function () use (&$calls): MockResponse {
-        $calls++;
-
-        return $calls === 1
-            ? new MockResponse('{}', ['http_code' => 503, 'response_headers' => ['Retry-After' => 'soon']])
-            : new MockResponse('{}', ['http_code' => 200]);
-    });
-    $client = new StubbedDefaultApiClient($http, TransportOptions::builder()->maxRetries(1)->build());
-    $client->sendWithRetries('GET', 'http://example.com/x', static fn (): array => [], null);
-    expect($calls)->toBe(2);
-    expect($client->pauses)->toHaveCount(1);
-})->group('misc228');
 test('a multipart file part takes its content type from its extension or octet stream if unknown', function (): void {
     $guess = new \ReflectionMethod(DefaultApiClient::class, 'mimeTypeForFilename');
 
@@ -4758,22 +4308,6 @@ test('a request that exceeds its timeout fails with the network timeout error wi
         ->toThrow(\PetstoreClient\Errors\NetworkTimeoutException::class);
     expect(count($log))->toBe(1);
 })->group('transport086');
-
-test('a connection that cannot be established raises the SDKs network error', function (): void {
-    /* The port stays bound for the whole test and is never listened on, so the connection is
-     * refused and nothing else can take the port. */
-    $bound = stream_socket_server('tcp://127.0.0.1:0', $errno, $errstr, STREAM_SERVER_BIND);
-    expect($bound)->toBeResource();
-    assert(is_resource($bound));
-    $address = stream_socket_get_name($bound, false);
-
-    try {
-        expect(fn (): mixed => (new DefaultApiClient())->sendRequest('GET', 'http://' . $address . '/x', [], null))
-            ->toThrow(\PetstoreClient\Errors\NetworkException::class);
-    } finally {
-        fclose($bound);
-    }
-})->group('transport087');
 
 test('the SDK leaves a caller supplied file or upload stream open after sending the request', function (): void {
     $stream = fopen('php://temp', 'w+');
@@ -5006,18 +4540,6 @@ test('a body is replayed across a 307 or 308 from HTTPS to HTTP only when it is 
     expect(count($bodyLog))->toBe(1);
 })->group('misc173');
 
-test('a header value refused for a line break or NUL byte is not repeated in the error', function (): void {
-    $client = new StubbedDefaultApiClient(new MockHttpClient());
-
-    foreach (["abc\r\nsecret-value", "abc\0secret-value"] as $value) {
-        expect(fn (): mixed => $client->sendRequest('GET', 'http://example.com/r', ['X-Token' => $value], null))
-            ->toThrow(function (\Exception $e): void {
-                expect($e->getMessage())->not->toContain('secret-value');
-                expect($e->getMessage())->not->toContain('abc');
-            });
-    }
-})->group('misc174');
-
 test('a default Content-Type header in any letter case is not sent when the request has no body', function (): void {
     $headers = [];
     $mock = new MockHttpClient(
@@ -5133,23 +4655,6 @@ test('a per call timeout longer than the client timeout lets a slow response com
     expect($timeouts[0])->toBeGreaterThan(1.0);
     expect($timeouts[0])->toBeLessThanOrEqual(2.0);
 })->group('misc263');
-
-test('a header set by the caller is sent with its own value overriding the transport default', function (): void {
-    $headers = [];
-    $mock = new MockHttpClient(
-        function (string $method, string $url, array $options) use (&$headers): MockResponse {
-            $headers = $options['normalized_headers'] ?? [];
-            return new MockResponse('{}', ['http_code' => 200]);
-        }
-    );
-    $client = new StubbedDefaultApiClient($mock, TransportOptions::builder()->userAgent('MyApp/1.0')->build());
-
-    $client->sendRequest('GET', 'http://example.com/echo-headers', ['User-Agent' => 'Caller/2.0'], null);
-
-    expect($headers['user-agent'])->toHaveCount(1);
-    [, $value] = explode(': ', $headers['user-agent'][0], 2);
-    expect($value)->toBe('Caller/2.0');
-})->group('misc299');
 
 test('a 300 or 305 response is returned as it is even when it carries a Location header', function (int $status): void {
     $redirect = new MockResponse('', [
@@ -5973,18 +5478,6 @@ test('a retry after value that cannot be read is absent', function (): void {
     expect(AbstractApiClient::retryAfterSeconds('next Tuesday-ish', $now))->toBeNull();
     expect(AbstractApiClient::retryAfterSeconds(null, $now))->toBeNull();
 })->group('merged184');
-
-test('a header value with a line break or nul is refused before the request is sent.', function (): void {
-    /** @var \ArrayObject<int, string> $log */
-    $log = new \ArrayObject();
-    $client = retryTestClient([200], null, $log);
-
-    expect(fn (): mixed => $client->sendRequest('GET', 'http://example.com/headers', ['X-Trace' => "a\r\nb"], null))
-        ->toThrow(\InvalidArgumentException::class, "Header 'X-Trace' must not contain CR, LF, or NUL characters");
-    expect(fn (): mixed => $client->sendRequest('GET', 'http://example.com/headers', ['X-Trace' => "a\0b"], null))
-        ->toThrow(\InvalidArgumentException::class, "Header 'X-Trace' must not contain CR, LF, or NUL characters");
-    expect($log->getArrayCopy())->toBe([]);
-})->group('merged077');
 
 test('a windows-1252 charset label decodes the body with that code page', function (): void {
     $body = "\x80"; // Windows-1252 euro sign

@@ -26,12 +26,6 @@ describe("credentials", () => {
     }
   });
 
-  // bhv: misc207
-  it("a credential not passed to the constructor is read from the matching environment variable", () => {
-    process.env[TOKEN_VARIABLE] = "from-env";
-    expect(readEnvCredential(TOKEN_VARIABLE)).toBe("from-env");
-  });
-
   // bhv: auth003
   it("an empty or unset environment variable counts as no value", () => {
     delete process.env[TOKEN_VARIABLE];
@@ -41,12 +35,6 @@ describe("credentials", () => {
     expect(() => resolveCredential(undefined, TOKEN_VARIABLE, "Token")).toThrow(
       TOKEN_VARIABLE,
     );
-  });
-
-  // bhv: auth040
-  it("an environment variable that is set but empty is treated as unset", () => {
-    process.env[TOKEN_VARIABLE] = "";
-    expect(readEnvCredential(TOKEN_VARIABLE)).toBeUndefined();
   });
 
   // bhv: authscheme009

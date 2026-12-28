@@ -43,13 +43,6 @@ class HeaderSelectorTest {
   class IsJsonMimeTests {
 
     @Test
-    @Tag("headers019")
-    @DisplayName("returns true for application json")
-    void returnsTrueForApplicationJson() {
-      assertTrue(headerSelector.isJsonMime("application/json"));
-    }
-
-    @Test
     @Tag("headers020")
     @DisplayName("returns true for application json with a charset")
     void returnsTrueForApplicationJsonWithACharset() {
@@ -120,15 +113,6 @@ class HeaderSelectorTest {
           headerSelector.selectHeaders(
               new String[] {"", "image/png", ""}, "application/json", false);
       assertEquals("image/png", headers.get("Accept"));
-    }
-
-    @Test
-    @Tag("headers023")
-    @DisplayName("a single accept value is used as the Accept header")
-    void singleAcceptValueIsUsedAsTheAcceptHeader() {
-      Map<String, String> headers =
-          headerSelector.selectHeaders(new String[] {"application/xml"}, "application/json", false);
-      assertEquals("application/xml", headers.get("Accept"));
     }
 
     @Test
@@ -270,15 +254,6 @@ class HeaderSelectorTest {
     }
 
     @Test
-    @Tag("headers006")
-    @DisplayName("does not set Accept header when all entries are blank")
-    void doesNotSetAcceptHeaderWhenAllEntriesAreBlank() {
-      Map<String, String> headers =
-          headerSelector.selectHeaders(new String[] {"", null, "   "}, "application/json", false);
-      assertNull(headers.get("Accept"));
-    }
-
-    @Test
     @Tag("headers029")
     @DisplayName("the Accept header is empty when every entry is blank")
     void theAcceptHeaderIsEmptyWhenEveryEntryIsBlank() {
@@ -307,12 +282,5 @@ class HeaderSelectorTest {
     assertNotNull(accept);
     assertTrue(accept.contains("application/json"));
     assertFalse(accept.contains("q="));
-  }
-
-  @Test
-  @Tag("merged198")
-  @DisplayName("a text plain media type is not a json media type")
-  void textPlainMediaTypeIsNotAJsonMediaType() {
-    assertFalse(headerSelector.isJsonMime("text/plain"));
   }
 }

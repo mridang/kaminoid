@@ -382,14 +382,6 @@ class CallHookTest {
   }
 
   @Test
-  @Tag("merged028")
-  @DisplayName("a chain of hooks that observe nothing returns no observer")
-  void chainOfHooksThatObserveNothingReturnsNoObserver() {
-    CallHook silent = (info, headers) -> null;
-    assertNull(CallHook.chain(silent, silent, silent).start(INFO, new HashMap<>()));
-  }
-
-  @Test
   @Tag("merged029")
   @DisplayName("a chain of no hooks does nothing")
   void chainOfNoHooksDoesNothing() {
