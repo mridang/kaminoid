@@ -6,14 +6,14 @@
     [
       "@semantic-release/exec",
       {
-        "prepareCmd": "./gradlew assemble nativeDist wasmDist"
+        "prepareCmd": "./gradlew assemble nativeDist wasmDist && cp -R build/wasm/package/. web/package/"
       }
     ],
     [
       "@semantic-release/npm",
       {
         "npmPublish": true,
-        "pkgRoot": "build/wasm/package",
+        "pkgRoot": "web/package",
         "tarballDir": "build/npm",
         "access": "public"
       }
