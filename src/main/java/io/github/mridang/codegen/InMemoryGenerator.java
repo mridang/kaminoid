@@ -122,6 +122,24 @@ public final class InMemoryGenerator {
      */
     public static SortedMap<String, byte[]> generate(String openApiDocument, String language,
             Map<String, String> options, Consumer<String> written) {
+        return generate(openApiDocument, language, options, configurator -> { }, written);
+    }
+
+    /**
+     * Generates the SDK of a document in one language with a step that sets the configurator up, as the command line
+     * does for its flags, see {@link #generate(String, String, Map)}.
+     *
+     * @param openApiDocument the document, in JSON or YAML
+     * @param language one of {@link #languages()}
+     * @param options the options
+     * @param customizer applied to the configurator after the options, so that it wins over them
+     * @param written told the path of each file rendered from a template, on the calling thread
+     * @return the content of every file by its path
+     * @throws IllegalArgumentException when the language is not known
+     * @throws RuntimeException when the document cannot be read or generated; the message says why
+     */
+    static SortedMap<String, byte[]> generate(String openApiDocument, String language,
+            Map<String, String> options, Consumer<CodegenConfigurator> customizer, Consumer<String> written) {
         final Class<? extends AbstractBetterCodegen> generator = GENERATORS.get(language);
         if (generator == null) {
             throw new IllegalArgumentException("Unknown language '" + language + "', it must be one of "
@@ -135,7 +153,8 @@ public final class InMemoryGenerator {
                 Configuration.unix().toBuilder().setWorkingDirectory(ROOT).build())) {
             GenerationPool.isolated(language, () -> GenerationPool.serially(() -> new OnceWritingGenerator(files,
                     file -> written.accept(LEADING_SLASHES.matcher(file).replaceFirst("")))
-                    .opts(configurator(location, generator.getName(), options).toClientOptInput()).generate()));
+                    .opts(configurator(location, generator.getName(), options, customizer)
+                            .toClientOptInput()).generate()));
             return read(files.getPath(ROOT));
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot read the generated files", e);
@@ -144,7 +163,8 @@ public final class InMemoryGenerator {
         }
     }
 
-    private static CodegenConfigurator configurator(String location, String generator, Map<String, String> options) {
+    private static CodegenConfigurator configurator(String location, String generator, Map<String, String> options,
+            Consumer<CodegenConfigurator> customizer) {
         final CodegenConfigurator configurator = new CodegenConfigurator().setGeneratorName(generator)
                 .setInputSpec(location).setOutputDir(ROOT);
         options.forEach((name, value) -> {
@@ -155,6 +175,7 @@ public final class InMemoryGenerator {
                 default -> configurator.addAdditionalProperty(name, value);
             }
         });
+        customizer.accept(configurator);
         configurator.addAdditionalProperty(SKIP_FORMATTER, "true");
         configurator.addAdditionalProperty(GenerationThreads.OPTION, "1");
         return configurator;

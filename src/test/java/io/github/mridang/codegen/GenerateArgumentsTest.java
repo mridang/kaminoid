@@ -138,4 +138,11 @@ class GenerateArgumentsTest {
         assertEquals(GenerateArguments.Kind.GENERATE, arguments.kind());
         assertEquals(false, arguments.options().validateSpecSetting());
     }
+
+    @Test
+    void keepsTheOutputAsWrittenAndTheLongNamesOfTheFlagsGiven() {
+        final GenerateArguments arguments = parse("generate", "-g", "go-plus", "-i", "s", "-o", "o/p", "-s");
+        assertEquals("o/p", arguments.output());
+        assertEquals(java.util.Set.of("generator-name", "input-spec", "output", "skip-overwrite"), arguments.flags());
+    }
 }

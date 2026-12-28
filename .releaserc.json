@@ -10,6 +10,15 @@
       }
     ],
     [
+      "@semantic-release/npm",
+      {
+        "npmPublish": true,
+        "pkgRoot": "build/wasm/package",
+        "tarballDir": "build/npm",
+        "access": "public"
+      }
+    ],
+    [
       "@mridang/semantic-release-oci",
       {
         "dockerRegistry": "docker.io",

@@ -704,7 +704,8 @@ version of WASI, `wasip2`, is out of scope for now. The research is in
 
 ### The Generator in the Browser
 
-Kaminoid itself also builds as WebAssembly, as a web page and as an npm package.
+Kaminoid itself also builds as WebAssembly, as a web page and as an npm package
+with a command: `npx @mridang/kaminoid generate -i openapi.yaml -g python`.
 Neither is published yet. This build cannot format the code, load other files or
 run your own scripts. How to build and use it is in
 [The generator in the browser](docs/playground.md).

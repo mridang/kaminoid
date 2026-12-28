@@ -75,6 +75,7 @@ async function loadHere(base) {
   const generator = await globalThis.openapiGeneratorStart(module);
   return {
     languages: generator.languages,
+    command: generator.command,
     async generate(text, language, options = {}, { onProgress = () => {} } = {}) {
       let count = 0;
       return generator.generate(text, language, options, (path) => onProgress({ count: (count += 1), path }));

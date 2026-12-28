@@ -189,4 +189,11 @@ class InMemoryGeneratorTest {
             assertNotNull(error.getMessage(), document);
         }
     }
+
+    @Test
+    void theCustomizerWinsOverTheOptions() {
+        final Map<String, byte[]> files = InMemoryGenerator.generate(SMALL, "python", Map.of("packageName", "first"),
+                configurator -> configurator.addAdditionalProperty("packageName", "second"), path -> { });
+        assertTrue(files.containsKey("second/__init__.py"), () -> String.valueOf(files.keySet()));
+    }
 }
