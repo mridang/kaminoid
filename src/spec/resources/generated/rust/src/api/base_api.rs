@@ -2835,9 +2835,10 @@ mod tests {
     }
 
     use super::{
-        build_query_string, fits_budget, is_retryable_error, is_retryable_status, jitter_sample,
-        parse_retry_after, parse_retry_after_ms, retry_delay, serialize_body, should_retry,
-        BaseApi, CallAuth, CallOptions, InvokeApiParams, OperationCall,
+        build_query_string, fits_budget, is_retryable_error, is_retryable_status,
+        is_tls_failure_message, jitter_sample, parse_retry_after, parse_retry_after_ms,
+        retry_delay, serialize_body, should_retry, BaseApi, CallAuth, CallOptions, InvokeApiParams,
+        OperationCall,
     };
     use crate::api_client::{ApiClient, RequestBody};
     use crate::clock::Clock;

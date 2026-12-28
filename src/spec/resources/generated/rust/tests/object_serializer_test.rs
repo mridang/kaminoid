@@ -307,6 +307,9 @@ fn a_time_of_day_string_with_a_fraction_parses_to_the_time() {
         parsed,
         NaiveTime::from_hms_milli_opt(12, 34, 56, 789).expect("valid time")
     );
+    use petstore::models::EdgeCases;
+    assert!(serde_json::from_str::<EdgeCases>("{\"cutoff\":\"10:30:00.5\"}").is_ok());
+    assert!(serde_json::from_str::<EdgeCases>("{\"cutoff\":\"10:30:00.123456\"}").is_ok());
 }
 
 // F1112: byte arrays compare by content, not identity: a bare array, a list of
@@ -1313,14 +1316,6 @@ fn a_trailing_line_feed_is_not_accepted_after_a_byte_uuid_duration_or_uri_value(
         serde_json::from_str::<NativeValues>("{\"homepage\":\"https://example.com/a\\n\"}")
             .is_err()
     );
-}
-
-#[test]
-/* bhv: merged200 */
-fn a_time_of_day_string_with_a_fraction_parses_to_the_time() {
-    use petstore::models::*;
-    assert!(serde_json::from_str::<EdgeCases>("{\"cutoff\":\"10:30:00.5\"}").is_ok());
-    assert!(serde_json::from_str::<EdgeCases>("{\"cutoff\":\"10:30:00.123456\"}").is_ok());
 }
 
 #[test]

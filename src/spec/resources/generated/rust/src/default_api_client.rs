@@ -2144,10 +2144,10 @@ fn is_text_content_type(content_type: &str) -> bool {
 mod tests {
     use super::{
         build_filename_directive, decode_text_body, is_credential_header,
-        is_https_to_http_body_replay, mime_for_filename, non_http_redirect_message, parse_charset,
-        redacted_url, redirect_next_method, replay_refusal_message, same_origin,
-        serialize_multipart_body, validate_multipart_field_name, validate_multipart_filename,
-        SENSITIVE_HEADER_NAMES,
+        is_https_to_http_body_replay, is_redirect_status, mime_for_filename,
+        non_http_redirect_message, parse_charset, redacted_url, redirect_next_method,
+        replay_refusal_message, same_origin, serialize_multipart_body,
+        validate_multipart_field_name, validate_multipart_filename, SENSITIVE_HEADER_NAMES,
     };
     use crate::api_client::MultipartValue;
     use crate::body_source::BodySource;

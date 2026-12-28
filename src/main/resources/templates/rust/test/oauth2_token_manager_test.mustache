@@ -3006,10 +3006,11 @@ async fn two_exchanges_at_the_same_time_run_one_after_the_other() {
     let manager = Arc::new(OAuth2TokenManager::new());
     manager.set_api_client(client.clone());
     let params = HashMap::from([("grant_type".to_string(), "client_credentials".to_string())]);
+    let headers = HashMap::new();
 
     let (first, second) = tokio::join!(
-        manager.exchange("https://auth.example.com/token", &params, &HashMap::new()),
-        manager.exchange("https://auth.example.com/token", &params, &HashMap::new()),
+        manager.exchange("https://auth.example.com/token", &params, &headers),
+        manager.exchange("https://auth.example.com/token", &params, &headers),
     );
     let mut tokens = vec![first.expect("the first exchange"), second.expect("the second exchange")];
     tokens.sort();

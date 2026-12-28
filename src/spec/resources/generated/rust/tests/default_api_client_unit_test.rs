@@ -6266,7 +6266,7 @@ async fn response_header_names_are_lower_cased_whatever_case_the_server_sent() {
 
 /// Serves one connection per step, in order. A step marked unfinished writes its
 /// head and a partial body, then reports whether the client let its connection go.
-fn start_redirect_chain_server(
+fn start_stepped_redirect_server(
     steps: Vec<(&'static str, bool)>,
 ) -> (String, std::sync::mpsc::Receiver<bool>) {
     let listener = TcpListener::bind("127.0.0.1:0").expect("failed to bind");
@@ -6303,7 +6303,7 @@ fn start_redirect_chain_server(
 #[tokio::test(flavor = "multi_thread")]
 /* bhv: merged238 */
 async fn every_intermediate_response_of_a_followed_redirect_chain_is_released() {
-    let (base_url, released) = start_redirect_chain_server(vec![
+    let (base_url, released) = start_stepped_redirect_server(vec![
         (
             "HTTP/1.1 302 Found\r\nLocation: /b\r\nContent-Length: 1000\r\n\r\npartial",
             true,
@@ -6344,7 +6344,7 @@ async fn every_intermediate_response_of_a_followed_redirect_chain_is_released() 
 #[tokio::test(flavor = "multi_thread")]
 /* bhv: merged240 */
 async fn every_redirect_response_is_released_when_the_redirect_budget_runs_out() {
-    let (base_url, released) = start_redirect_chain_server(vec![
+    let (base_url, released) = start_stepped_redirect_server(vec![
         (
             "HTTP/1.1 302 Found\r\nLocation: /b\r\nContent-Length: 1000\r\n\r\npartial",
             true,

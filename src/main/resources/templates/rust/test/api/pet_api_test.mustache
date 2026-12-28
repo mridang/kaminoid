@@ -2199,6 +2199,7 @@ fn deprecation_markers_sit_on_every_variant_of_a_deprecated_operation() {
 #[test]
 /* bhv: merged056 */
 fn a_deprecated_field_keeps_its_description_and_gains_a_deprecation_note() {
+    let squash = |text: &str| text.split_whitespace().collect::<String>();
     let pet = squash(include_str!("../src/models/pet.rs"));
     assert!(
         pet.contains("///petstatusinthestore#[deprecated(note=\"Thispropertyisdeprecated.\")]#[serde(rename=\"status\""),
