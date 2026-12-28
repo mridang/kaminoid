@@ -2777,28 +2777,28 @@ func TestBaseApiUnit_AClientBuiltWithoutACallHookHasNoHookOnAnyAPIGroup(t *testi
 		t.Fatalf("unexpected error: %v", err)
 	}
 	t.Cleanup(func() { _ = client.Close() })
-	if hook := client.Adoptions.config.CallHook(); hook != nil {
+	if hook := client.Adoptions.(*AdoptionsApi).config.CallHook(); hook != nil {
 		t.Errorf("expected no call hook on the api group, got %T", hook)
 	}
-	if hook := client.Documents.config.CallHook(); hook != nil {
+	if hook := client.Documents.(*DocumentsApi).config.CallHook(); hook != nil {
 		t.Errorf("expected no call hook on the api group, got %T", hook)
 	}
-	if hook := client.Health.config.CallHook(); hook != nil {
+	if hook := client.Health.(*HealthApi).config.CallHook(); hook != nil {
 		t.Errorf("expected no call hook on the api group, got %T", hook)
 	}
-	if hook := client.Notices.config.CallHook(); hook != nil {
+	if hook := client.Notices.(*NoticesApi).config.CallHook(); hook != nil {
 		t.Errorf("expected no call hook on the api group, got %T", hook)
 	}
-	if hook := client.Pet.config.CallHook(); hook != nil {
+	if hook := client.Pet.(*PetApi).config.CallHook(); hook != nil {
 		t.Errorf("expected no call hook on the api group, got %T", hook)
 	}
-	if hook := client.Problems.config.CallHook(); hook != nil {
+	if hook := client.Problems.(*ProblemsApi).config.CallHook(); hook != nil {
 		t.Errorf("expected no call hook on the api group, got %T", hook)
 	}
-	if hook := client.Store.config.CallHook(); hook != nil {
+	if hook := client.Store.(*StoreApi).config.CallHook(); hook != nil {
 		t.Errorf("expected no call hook on the api group, got %T", hook)
 	}
-	if hook := client.Tasks.config.CallHook(); hook != nil {
+	if hook := client.Tasks.(*TasksApi).config.CallHook(); hook != nil {
 		t.Errorf("expected no call hook on the api group, got %T", hook)
 	}
 }
@@ -2806,16 +2806,21 @@ func TestBaseApiUnit_AClientBuiltWithoutACallHookHasNoHookOnAnyAPIGroup(t *testi
 /* scopeEchoAuthenticator is a custom authenticator that sends the OAuth scopes
  * it was asked for as its bearer token, so a test can read them on the wire. */
 type scopeEchoAuthenticator struct {
-	*auth.BearerAuthenticator
+	base   *auth.BearerAuthenticator
 	scopes []string
 }
+
+func (a *scopeEchoAuthenticator) Host() string                    { return a.base.Host() }
+func (a *scopeEchoAuthenticator) QueryParams() map[string]string  { return nil }
+func (a *scopeEchoAuthenticator) CookieParams() map[string]string { return nil }
+func (a *scopeEchoAuthenticator) SetApiClient(auth.ApiClient)     {}
 
 func (a *scopeEchoAuthenticator) AuthHeaders() map[string]string {
 	return map[string]string{"Authorization": "Bearer " + strings.Join(a.scopes, " ")}
 }
 
 func (a *scopeEchoAuthenticator) WithScopes(scopes []string) auth.HttpAwareAuthenticator {
-	return &scopeEchoAuthenticator{BearerAuthenticator: a.BearerAuthenticator, scopes: append([]string(nil), scopes...)}
+	return &scopeEchoAuthenticator{base: a.base, scopes: append([]string(nil), scopes...)}
 }
 
 // A custom authenticator that can ask for scopes is asked for the scopes of the operation it answers.
@@ -2825,7 +2830,7 @@ func TestBaseApiUnit_ACustomAuthenticatorReceivesTheScopesOfAnOperation(t *testi
 	server := newChallengingServer(t, func(received challengedRequest) challengeReply {
 		return challengeReply{status: http.StatusOK, body: "{}"}
 	})
-	api := challengedAPI(t, server, &scopeEchoAuthenticator{BearerAuthenticator: bearer(t, "unused")})
+	api := challengedAPI(t, server, &scopeEchoAuthenticator{base: bearer(t, "unused")})
 	params := itemParams()
 	params.scopes = map[string][]string{"any": {"items:read", "items:write"}}
 	if _, err := api.invokeApiForResult(params); err != nil {
