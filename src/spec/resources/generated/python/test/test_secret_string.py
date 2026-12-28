@@ -59,7 +59,7 @@ class TestSecretString:
         class Holder(BaseModel):
             credential: SecretString
 
-        built = Holder(credential="plain-value")
+        built = Holder.model_validate({"credential": "plain-value"})
         assert built.credential == SecretString("plain-value")
         assert built.credential.expose() == "plain-value"
         assert SecretString("plain-value") == SecretString("plain-value")

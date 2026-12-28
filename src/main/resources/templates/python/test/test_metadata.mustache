@@ -947,7 +947,9 @@ class TestSharedDocumentationAndManifest:
     @pytest.mark.bhv("merged269")
     def test_the_error_handling_example_ends_with_the_base_error_arm(self) -> None:
         function = next(n for n in ast.parse(self._error_example()).body if isinstance(n, ast.AsyncFunctionDef))
-        handlers = function.body[0].handlers
+        statement = function.body[0]
+        assert isinstance(statement, ast.Try)
+        handlers = statement.handlers
         assert isinstance(handlers[-1].type, ast.Name)
         assert handlers[-1].type.id == '{{rootErrorClassName}}'
 

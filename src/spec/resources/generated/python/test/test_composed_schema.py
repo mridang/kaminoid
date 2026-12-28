@@ -240,14 +240,8 @@ class TestOneOfPetFood:
         [
             '{"foodType":"raw","calories":300}',
             '{"foodType":"Dry","weightKg":2.5}',
-        ],
-    )
-    @pytest.mark.parametrize(
-        "json_str",
-        [
             '{"weightKg":2.5}',
             '{"foodType":"","weightKg":2.5}',
-            '{"foodType":"raw","calories":300}',
         ],
     )
     @pytest.mark.bhv("unions033")

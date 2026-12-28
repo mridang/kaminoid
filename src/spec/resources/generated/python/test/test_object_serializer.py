@@ -8227,7 +8227,7 @@ class TestSharedSerializerDatesAndNumbersHarmonised:
         assert ObjectSerializer.to_header_value(moment) == expected
         assert ObjectSerializer.to_path_value(moment) == expected
         assert ObjectSerializer.to_query_value(moment) == expected
-        body = json.loads(ObjectSerializer().serialize(Metadata(created_at=moment)))
+        body = json.loads(ObjectSerializer().serialize(Metadata(createdAt=moment)))
         assert body["createdAt"] == expected
 
     @pytest.mark.bhv("merged150")
@@ -8250,7 +8250,7 @@ class TestSharedWireValueRules:
     def test_a_hand_constructed_model_keeps_the_set_it_was_given(self) -> None:
         from petstore_client.models.alias_containers import AliasContainers
 
-        model = AliasContainers(unique_ids={"a", "b"})
+        model = AliasContainers(uniqueIds={"a", "b"})
         assert isinstance(model.unique_ids, set)
         assert model.unique_ids == {"a", "b"}
 
@@ -8264,7 +8264,7 @@ class TestSharedWireValueRules:
             2024, 1, 1, 10, 0, 0, tzinfo=datetime.timezone(datetime.timedelta(hours=2))
         )
         wire = json.loads(
-            ObjectSerializer().serialize(FormatDefaults(created_at=local))
+            ObjectSerializer().serialize(FormatDefaults(createdAt=local))
         )["createdAt"]
         assert wire.endswith("+00:00")
         assert datetime.datetime.fromisoformat(wire) == local
@@ -8347,7 +8347,7 @@ class TestSharedWireValueRules:
 
         wire = json.loads(
             ObjectSerializer().serialize(
-                AliasContainers(ids=["a"], ids_by_name={"k": "v"})
+                AliasContainers(ids=["a"], idsByName={"k": "v"})
             )
         )
         assert wire["ids"] == ["a"]

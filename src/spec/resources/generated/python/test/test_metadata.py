@@ -2054,7 +2054,9 @@ class TestSharedDocumentationAndManifest:
             for n in ast.parse(self._error_example()).body
             if isinstance(n, ast.AsyncFunctionDef)
         )
-        handlers = function.body[0].handlers
+        statement = function.body[0]
+        assert isinstance(statement, ast.Try)
+        handlers = statement.handlers
         assert isinstance(handlers[-1].type, ast.Name)
         assert handlers[-1].type.id == "OpenAPIException"
 

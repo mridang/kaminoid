@@ -116,7 +116,7 @@ class TestOAuth2ClientCredentialsAuthenticator:
         with pytest.raises(ValueError):
             OAuth2ClientCredentialsAuthenticator(
                 host="https://auth.example.test",
-                client_id=None,
+                client_id=cast(str, None),
                 client_secret="secret",
                 token_url="https://auth.example.test/token",
             )
@@ -124,7 +124,7 @@ class TestOAuth2ClientCredentialsAuthenticator:
             OAuth2ClientCredentialsAuthenticator(
                 host="https://auth.example.test",
                 client_id="client",
-                client_secret=None,
+                client_secret=cast(str, None),
                 token_url="https://auth.example.test/token",
             )
 

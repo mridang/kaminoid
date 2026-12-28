@@ -6891,7 +6891,7 @@ class _RecordingHook:
 
     def __init__(
         self,
-        edit: Optional[Callable[[dict[str, str]], None]] = None,
+        edit: Optional[Callable[[dict[str, str]], object]] = None,
         fail_start: Optional[Exception] = None,
         fail_finish: Optional[Exception] = None,
         fail_retry: Optional[Exception] = None,
