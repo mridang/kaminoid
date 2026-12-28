@@ -1836,27 +1836,28 @@ describe("ValueSerializer cookie style and allowReserved in a path", () => {
 describe("ValueSerializer shared statements", () => {
   // bhv: merged119
   test("an encoded plus and an encoded space in a query stay distinct", () => {
-    // The styled value is written unencoded; the query component encoding applies to it once.
-    const plus = ValueSerializer.serializeStyled(
-      "q",
-      "a+b",
-      "query",
-      "string",
-      null,
-      "form",
-      false,
-    ) as string;
-    const space = ValueSerializer.serializeStyled(
-      "q",
-      "a b",
-      "query",
-      "string",
-      null,
-      "form",
-      false,
-    ) as string;
-    expect(ValueSerializer.encodeQueryComponent(plus)).toBe("a%2Bb");
-    expect(ValueSerializer.encodeQueryComponent(space)).toBe("a%20b");
+    expect(
+      ValueSerializer.serializeStyled(
+        "q",
+        "a+b",
+        "query",
+        "string",
+        null,
+        "form",
+        false,
+      ),
+    ).toBe("a%2Bb");
+    expect(
+      ValueSerializer.serializeStyled(
+        "q",
+        "a b",
+        "query",
+        "string",
+        null,
+        "form",
+        false,
+      ),
+    ).toBe("a%20b");
   });
 
   // bhv: merged154
@@ -1871,7 +1872,6 @@ describe("ValueSerializer shared statements", () => {
 
   // bhv: merged140
   test("an item holding a comma stays one item of a repeated query value", () => {
-    // The item keeps its comma; the query component encoding writes it as %2C.
     expect(
       ValueSerializer.serializeStyled(
         "tag",
@@ -1882,7 +1882,7 @@ describe("ValueSerializer shared statements", () => {
         "form",
         true,
       ),
-    ).toEqual(["a,b", "c"]);
+    ).toEqual(["a%2Cb", "c"]);
   });
 
   // bhv: merged145

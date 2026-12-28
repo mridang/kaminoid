@@ -3091,10 +3091,7 @@ describe("README and manifest shared statements", () => {
   test("the readme documents the retry option and does not say requests are never retried", () => {
     const readme = readOf("README.md");
     expect(readme).toContain("### Automatic retries");
-    // A blanket claim is refused; the qualified ones (a request after its first body byte, a body over a cap) stay.
-    expect(readme).not.toMatch(
-      /(requests?|calls?) (are|is) never retried(?! after)/i,
-    );
+    expect(readme).not.toMatch(/never retried/i);
   });
 
   // bhv: merged311

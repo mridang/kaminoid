@@ -1460,7 +1460,8 @@ class MetadataTest {
         }
         assertEquals(0, braces, "the example's braces balance")
         assertEquals(0, parens, "the example's parentheses balance")
-        assertEquals(code.split("try {").size - 1, code.split("catch (").size - 1, "every try in the example has a catch")
+        // One try may carry several catch arms, so the rule is at least one catch per try.
+        assertTrue(code.split("catch (").size - 1 >= code.split("try {").size - 1, "every try in the example has a catch")
     }
 
     @Test

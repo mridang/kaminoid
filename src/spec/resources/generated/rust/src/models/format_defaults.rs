@@ -11,9 +11,9 @@
 
 /// Serde default for the optional `identifier` field: when the property is
 /// ABSENT from the wire payload the schema's `default` applies, so an
-/// omitted `identifier` deserializes to `Some(uuid::Uuid::parse_str("3f2a9c1e-5b7d-4e8a-9c0d-1a2b3c4d5e6f").expect("the default is a uuid"))`,
-/// the schema default. An explicit `null` still maps to `None`, and a present
-/// value is taken as-is.
+/// omitted `identifier` deserializes to the schema default, the value that
+/// `default_identifier` returns. An explicit `null` still maps to `None`, and
+/// a present value is taken as-is.
 fn default_identifier() -> Option<uuid::Uuid> {
     Some(
         uuid::Uuid::parse_str("3f2a9c1e-5b7d-4e8a-9c0d-1a2b3c4d5e6f")
@@ -23,81 +23,81 @@ fn default_identifier() -> Option<uuid::Uuid> {
 
 /// Serde default for the optional `homepage` field: when the property is
 /// ABSENT from the wire payload the schema's `default` applies, so an
-/// omitted `homepage` deserializes to `Some(String::from("https://example.com/start"))`,
-/// the schema default. An explicit `null` still maps to `None`, and a present
-/// value is taken as-is.
+/// omitted `homepage` deserializes to the schema default, the value that
+/// `default_homepage` returns. An explicit `null` still maps to `None`, and
+/// a present value is taken as-is.
 fn default_homepage() -> Option<String> {
     Some(String::from("https://example.com/start"))
 }
 
 /// Serde default for the optional `alarm` field: when the property is
 /// ABSENT from the wire payload the schema's `default` applies, so an
-/// omitted `alarm` deserializes to `Some(chrono::NaiveTime::from_hms_nano_opt(8, 30, 15, 0).expect("the default is a time"))`,
-/// the schema default. An explicit `null` still maps to `None`, and a present
-/// value is taken as-is.
+/// omitted `alarm` deserializes to the schema default, the value that
+/// `default_alarm` returns. An explicit `null` still maps to `None`, and
+/// a present value is taken as-is.
 fn default_alarm() -> Option<chrono::NaiveTime> {
     Some(chrono::NaiveTime::from_hms_nano_opt(8, 30, 15, 0).expect("the default is a time"))
 }
 
 /// Serde default for the optional `interval` field: when the property is
 /// ABSENT from the wire payload the schema's `default` applies, so an
-/// omitted `interval` deserializes to `Some(chrono::TimeDelta::new(5400, 0).expect("the default is a duration"))`,
-/// the schema default. An explicit `null` still maps to `None`, and a present
-/// value is taken as-is.
+/// omitted `interval` deserializes to the schema default, the value that
+/// `default_interval` returns. An explicit `null` still maps to `None`, and
+/// a present value is taken as-is.
 fn default_interval() -> Option<chrono::TimeDelta> {
     Some(chrono::TimeDelta::new(5400, 0).expect("the default is a duration"))
 }
 
 /// Serde default for the optional `token` field: when the property is
 /// ABSENT from the wire payload the schema's `default` applies, so an
-/// omitted `token` deserializes to `Some(vec![104, 101, 108, 108, 111])`,
-/// the schema default. An explicit `null` still maps to `None`, and a present
-/// value is taken as-is.
+/// omitted `token` deserializes to the schema default, the value that
+/// `default_token` returns. An explicit `null` still maps to `None`, and
+/// a present value is taken as-is.
 fn default_token() -> Option<Vec<u8>> {
     Some(vec![104, 101, 108, 108, 111])
 }
 
 /// Serde default for the optional `gateway` field: when the property is
 /// ABSENT from the wire payload the schema's `default` applies, so an
-/// omitted `gateway` deserializes to `Some(std::net::Ipv4Addr::new(192, 0, 2, 1))`,
-/// the schema default. An explicit `null` still maps to `None`, and a present
-/// value is taken as-is.
+/// omitted `gateway` deserializes to the schema default, the value that
+/// `default_gateway` returns. An explicit `null` still maps to `None`, and
+/// a present value is taken as-is.
 fn default_gateway() -> Option<std::net::Ipv4Addr> {
     Some(std::net::Ipv4Addr::new(192, 0, 2, 1))
 }
 
 /// Serde default for the optional `relay` field: when the property is
 /// ABSENT from the wire payload the schema's `default` applies, so an
-/// omitted `relay` deserializes to `Some(std::net::Ipv6Addr::new(8193, 3512, 0, 0, 0, 0, 0, 1))`,
-/// the schema default. An explicit `null` still maps to `None`, and a present
-/// value is taken as-is.
+/// omitted `relay` deserializes to the schema default, the value that
+/// `default_relay` returns. An explicit `null` still maps to `None`, and
+/// a present value is taken as-is.
 fn default_relay() -> Option<std::net::Ipv6Addr> {
     Some(std::net::Ipv6Addr::new(8193, 3512, 0, 0, 0, 0, 0, 1))
 }
 
 /// Serde default for the optional `fee` field: when the property is
 /// ABSENT from the wire payload the schema's `default` applies, so an
-/// omitted `fee` deserializes to `Some(rust_decimal::Decimal::from_str_exact("12.5").expect("the default is an exact decimal"))`,
-/// the schema default. An explicit `null` still maps to `None`, and a present
-/// value is taken as-is.
+/// omitted `fee` deserializes to the schema default, the value that
+/// `default_fee` returns. An explicit `null` still maps to `None`, and
+/// a present value is taken as-is.
 fn default_fee() -> Option<rust_decimal::Decimal> {
     Some(rust_decimal::Decimal::from_str_exact("12.5").expect("the default is an exact decimal"))
 }
 
 /// Serde default for the optional `total` field: when the property is
 /// ABSENT from the wire payload the schema's `default` applies, so an
-/// omitted `total` deserializes to `Some(rust_decimal::Decimal::from_str_exact("7.25").expect("the default is an exact decimal"))`,
-/// the schema default. An explicit `null` still maps to `None`, and a present
-/// value is taken as-is.
+/// omitted `total` deserializes to the schema default, the value that
+/// `default_total` returns. An explicit `null` still maps to `None`, and
+/// a present value is taken as-is.
 fn default_total() -> Option<rust_decimal::Decimal> {
     Some(rust_decimal::Decimal::from_str_exact("7.25").expect("the default is an exact decimal"))
 }
 
 /// Serde default for the optional `created_on` field: when the property is
 /// ABSENT from the wire payload the schema's `default` applies, so an
-/// omitted `createdOn` deserializes to `Some("2024-01-02".parse::<chrono::NaiveDate>().expect("the default is a date"))`,
-/// the schema default. An explicit `null` still maps to `None`, and a present
-/// value is taken as-is.
+/// omitted `createdOn` deserializes to the schema default, the value that
+/// `default_created_on` returns. An explicit `null` still maps to `None`, and
+/// a present value is taken as-is.
 fn default_created_on() -> Option<chrono::NaiveDate> {
     Some(
         "2024-01-02"
@@ -108,9 +108,9 @@ fn default_created_on() -> Option<chrono::NaiveDate> {
 
 /// Serde default for the optional `created_at` field: when the property is
 /// ABSENT from the wire payload the schema's `default` applies, so an
-/// omitted `createdAt` deserializes to `Some("2024-01-02T03:04:05Z".parse::<crate::date_time::DateTime>().expect("the default is a date-time"))`,
-/// the schema default. An explicit `null` still maps to `None`, and a present
-/// value is taken as-is.
+/// omitted `createdAt` deserializes to the schema default, the value that
+/// `default_created_at` returns. An explicit `null` still maps to `None`, and
+/// a present value is taken as-is.
 fn default_created_at() -> Option<crate::date_time::DateTime> {
     Some(
         "2024-01-02T03:04:05Z"

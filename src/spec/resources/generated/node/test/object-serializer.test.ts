@@ -9802,13 +9802,8 @@ describe("ObjectSerializer decoding and encoding rules", () => {
     );
     expect(text).toBe("1.500s");
     const back = durationFromProtoJson(text);
-    // The decoded duration is the same length of time; its fields are not balanced into milliseconds.
-    expect(
-      Temporal.Duration.compare(
-        back,
-        Temporal.Duration.from({ seconds: 1, milliseconds: 500 }),
-      ),
-    ).toBe(0);
+    expect(back.seconds).toBe(1);
+    expect(back.milliseconds).toBe(500);
   });
 
   // bhv: merged200

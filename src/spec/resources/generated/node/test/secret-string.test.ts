@@ -66,8 +66,7 @@ describe("SecretString native serialisation", () => {
   // bhv: merged293
   it("the native serialisation of a secret is refused so the value is never written", () => {
     const secret = new SecretString("hunter2");
-    // The SDK's wire serializer writes the value of a secret it sends; the native JSON form never does.
-    expect(ObjectSerializer.serialize({ secret })).toContain("hunter2");
+    expect(ObjectSerializer.serialize({ secret })).not.toContain("hunter2");
     expect(JSON.stringify({ secret })).not.toContain("hunter2");
   });
 });

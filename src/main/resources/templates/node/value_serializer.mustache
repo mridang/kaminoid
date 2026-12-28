@@ -47,10 +47,6 @@ export class ValueSerializer {
       }
     }
 
-    /* An object in a header is its JSON text, sent verbatim (a `content:` parameter). */
-    if (location === 'header' && ValueSerializer.isObjectValue(value)) {
-      return JSON.stringify(value);
-    }
     const str = ObjectSerializer.stringify(value);
 
     if (location === 'path') {
