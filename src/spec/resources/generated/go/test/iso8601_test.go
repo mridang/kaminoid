@@ -23,7 +23,7 @@ import (
 
 // format:duration ↔ time.Duration protobuf-JSON round-trip helpers.
 
-// bhv: langgo038
+// bhv: merged064
 func TestIso8601_Iso8601MarshalDurationProtoJsonZero(t *testing.T) {
 	t.Parallel()
 	if got := petstore.MarshalDurationProtoJSON(0); got != "0s" {
@@ -48,14 +48,6 @@ func TestIso8601_Iso8601MarshalDurationProtoJsonSecondsOnly(t *testing.T) {
 	}
 }
 
-// bhv: langgo041
-func TestIso8601_Iso8601MarshalDurationProtoJsonFractionalSeconds(t *testing.T) {
-	t.Parallel()
-	if got := petstore.MarshalDurationProtoJSON(1500 * time.Millisecond); got != "1.500s" {
-		t.Errorf("expected 1.500s, got %q", got)
-	}
-}
-
 // bhv: langgo042
 func TestIso8601_Iso8601MarshalDurationProtoJsonNanos(t *testing.T) {
 	t.Parallel()
@@ -73,8 +65,8 @@ func TestIso8601_Iso8601MarshalDurationProtoJsonNegative(t *testing.T) {
 	}
 }
 
-// bhv: langgo044
-func TestIso8601_Iso8601UnmarshalDurationProtoJsonNanos(t *testing.T) {
+// bhv: merged066
+func TestIso8601_ADurationStringWithFractionalSecondsParsesToTheExactDuration(t *testing.T) {
 	t.Parallel()
 	got, err := petstore.UnmarshalDurationProtoJSON("3600.000000001s")
 	if err != nil {
@@ -106,7 +98,7 @@ func TestIso8601_AnISO8601DurationStringIsRefused(t *testing.T) {
 }
 
 // bhv: serialization045
-func TestIso8601_AMalformedTimeOrDurationStringIsRefusedWithASerializationErrorNotDecodedWrongly(t *testing.T) {
+func TestIso8601_AMalformedTimeOrDurationStringIsRefusedWithASerializationErrorRatherThanDecodedWrongly(t *testing.T) {
 	t.Parallel()
 	cases := []string{"", "3600", "s", "1.2345678901s", "1,5s", "PT1H"}
 	for _, c := range cases {
@@ -156,8 +148,8 @@ func TestIso8601_ADurationTooLargeForA64BitNanosecondCountRoundTripsAndAnOutOfRa
 	}
 }
 
-// bhv: langgo047
-func TestIso8601_Iso8601DurationRoundTrip(t *testing.T) {
+// bhv: merged065
+func TestIso8601_ADurationRoundTripsThroughItsStringFormToTheSameValue(t *testing.T) {
 	t.Parallel()
 	originals := []time.Duration{
 		0,
@@ -248,8 +240,8 @@ func TestIso8601_ATimeStringInHoursMinutesAndSecondsFormParsesIntoATimeValueWith
 	}
 }
 
-// bhv: langgo049
-func TestIso8601_Iso8601ParseTimeOfDayWithFraction(t *testing.T) {
+// bhv: merged200
+func TestIso8601_ATimeOfDayStringWithAFractionParsesToTheTime(t *testing.T) {
 	t.Parallel()
 	got, err := petstore.ParseTimeOfDay("09:15:30.500")
 	if err != nil {
@@ -383,5 +375,55 @@ func TestIso8601_ADurationFractionIsNeverTrimmedBelowThreeDigitsSo15SecondsIs150
 	}
 	if got := petstore.MarshalDurationProtoJSON(1*time.Second + 1*time.Nanosecond); got != "1.000000001s" {
 		t.Errorf("expected 1.000000001s, got %q", got)
+	}
+}
+
+// bhv: merged201
+func TestIso8601_ATimeValueIsWrittenAsAnISO8601TimeString(t *testing.T) {
+	t.Parallel()
+	got := petstore.FormatTimeOfDay(time.Date(2024, 1, 2, 13, 45, 7, 0, time.UTC))
+	if got != "13:45:07" {
+		t.Errorf("expected 13:45:07, got %q", got)
+	}
+}
+
+// bhv: merged202
+func TestIso8601_ATimeValueSurvivesARoundTripThroughFormatAndParse(t *testing.T) {
+	t.Parallel()
+	original := time.Date(2024, 1, 2, 13, 45, 7, 250000000, time.UTC)
+	text := petstore.FormatTimeOfDay(original)
+	if text != "13:45:07.250" {
+		t.Fatalf("expected 13:45:07.250, got %q", text)
+	}
+	back, err := petstore.ParseTimeOfDay(text)
+	if err != nil {
+		t.Fatalf("expected the text to parse, got %v", err)
+	}
+	if again := petstore.FormatTimeOfDay(back); again != text {
+		t.Errorf("expected the round trip to keep %q, got %q", text, again)
+	}
+}
+
+// bhv: merged220
+func TestIso8601_AVerySmallDurationIsWrittenAsFixedPointDigitsNeverInScientificNotation(t *testing.T) {
+	t.Parallel()
+	got := petstore.MarshalDurationProtoJSON(time.Nanosecond)
+	if got != "0.000000001s" {
+		t.Errorf("expected 0.000000001s, got %q", got)
+	}
+	if strings.ContainsAny(got, "eE") {
+		t.Errorf("expected no scientific notation, got %q", got)
+	}
+}
+
+// bhv: merged167
+func TestIso8601_AProtobufDurationStringIsParsedIntoADurationValue(t *testing.T) {
+	t.Parallel()
+	got, err := petstore.UnmarshalDurationProtoJSON("1.5s")
+	if err != nil {
+		t.Fatalf("expected 1.5s to parse, got %v", err)
+	}
+	if got != 1500*time.Millisecond {
+		t.Errorf("expected 1.5s, got %v", got)
 	}
 }

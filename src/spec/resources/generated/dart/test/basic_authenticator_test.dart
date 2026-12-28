@@ -16,9 +16,39 @@ import 'package:petstore_client/petstore_client.dart';
 String basic(String userinfo) => 'Basic ${base64Encode(utf8.encode(userinfo))}';
 
 void main() {
+  group('basic credentials validated at construction', () {
+    test(
+      'malformed basic credentials are rejected when the authenticator is built',
+      tags: ['merged244'],
+      () {
+        expect(
+          () => BasicAuthenticator(
+            host: '/api/v3',
+            username: 'us:er',
+            password: 'pw',
+          ),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message.toString(),
+              'message',
+              contains("must not contain ':'"),
+            ),
+          ),
+        );
+        expect(
+          () => BasicAuthenticator(
+            host: '/api/v3',
+            username: 'user',
+            password: 'pw\nx',
+          ),
+          throwsA(isA<ArgumentError>()),
+        );
+      },
+    );
+  });
   group('BasicAuthenticator', () {
     test(
-      'a password given as a secret is sent as the same bytes and never printed',
+      'a credential given as a secret is sent as its plain value and never printed',
       tags: ['authsecret001'],
       () {
         final auth = BasicAuthenticator(
@@ -321,7 +351,7 @@ void main() {
     );
 
     test(
-      'the basic authenticator hides its secrets when printed',
+      'the string form of the basic scheme masks the password',
       tags: ['authbasic006'],
       () {
         final auth = BasicAuthenticator(
@@ -337,7 +367,7 @@ void main() {
 
   group('BasicAuthenticator encoding', () {
     test(
-      'non-ASCII credentials are encoded as UTF-8',
+      'non-ASCII credentials are encoded with the UTF-8 character set',
       tags: ['authbasic004'],
       () {
         final auth = BasicAuthenticator(
@@ -432,7 +462,7 @@ void main() {
     );
 
     test(
-      'an empty environment variable for the admin basic scheme counts as unset',
+      'an empty environment variable for the admin basic scheme counts as unset and fails naming it',
       tags: ['authscheme004'],
       () {
         expect(
@@ -476,7 +506,7 @@ void main() {
     );
 
     test(
-      'generated basic scheme wrappers emit the same Basic header as the base authenticator',
+      'generated basic scheme wrappers emit the same basic header as the base authenticator',
       tags: ['authbasic019'],
       () {
         final secret = ['s3', 'cret'].join();
@@ -656,7 +686,7 @@ void main() {
     );
 
     test(
-      'unusable credentials are refused at construction and the password is masked',
+      'unusable credentials fail at construction and the password is masked',
       tags: ['authdigest706'],
       () {
         final cases = [

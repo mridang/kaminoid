@@ -3996,6 +3996,37 @@ mod tests {
         assert!(is_retryable_error(&refused));
     }
 
+    /* every TLS or certificate failure is recognised by its message, whatever
+     * text the transport wraps around it. */
+    #[test]
+    /* bhv: misc170 */
+    fn every_tls_or_certificate_failure_is_recognised_even_when_it_is_wrapped() {
+        for message in [
+            "invalid peer certificate: UnknownIssuer",
+            "error sending request: certificate has expired",
+            "tls handshake eof",
+            "SSL routines: wrong version number",
+            "rustls: peer sent an alert",
+            "native_tls: handshake failure",
+        ] {
+            assert!(is_tls_failure_message(message), "{message}");
+        }
+    }
+
+    /* failures that are not about the peer's identity are retried as usual. */
+    #[test]
+    /* bhv: misc170 */
+    fn other_failures_are_not_tls_or_certificate_failures() {
+        for message in [
+            "connection refused",
+            "operation timed out",
+            "broken pipe",
+            "dns error: no record found",
+        ] {
+            assert!(!is_tls_failure_message(message), "{message}");
+        }
+    }
+
     /// Answers 503 with `Retry-After: 0` twice, then 200, and records the body of every request.
     struct BodyRecordingClient {
         bodies: std::sync::Mutex<Vec<Option<Vec<u8>>>>,
@@ -4153,7 +4184,7 @@ mod tests {
     }
 
     #[tokio::test]
-    /* bhv: langrust100 */
+    /* bhv: merged175 */
     async fn a_request_header_value_with_a_nul_byte_is_refused_before_sending() {
         let client = ScriptedClient::new(200);
         let api = api_for(client.clone());
@@ -4313,13 +4344,24 @@ mod tests {
 
     #[tokio::test]
     /* bhv: operations161 */
-    async fn a_text_plain_response_is_returned_as_raw_text_and_never_decoded_even_if_it_looks_like_base64(
+    async fn a_text_plain_response_is_returned_as_raw_text_and_never_decoded_even_if_it_looks_like_base64_text(
     ) {
         assert_eq!(
             string_result("abcd", "text/plain; charset=utf-8")
                 .await
                 .as_deref(),
             Some("abcd")
+        );
+    }
+
+    #[tokio::test]
+    /* bhv: merged196 */
+    async fn a_json_string_body_is_decoded_to_the_string_it_holds() {
+        assert_eq!(
+            string_result("\"hello world\"", "application/json")
+                .await
+                .as_deref(),
+            Some("hello world")
         );
     }
 
@@ -4343,6 +4385,41 @@ mod tests {
                 .await
                 .as_deref(),
             Some("hello")
+        );
+    }
+
+    #[tokio::test]
+    /* bhv: merged261 */
+    async fn text_xml_and_javascript_content_types_are_text_while_pdf_and_png_are_not() {
+        assert_eq!(
+            string_result("var a = 1;", "application/javascript")
+                .await
+                .as_deref(),
+            Some("var a = 1;")
+        );
+        assert_eq!(
+            string_result("<item/>", "text/xml").await.as_deref(),
+            Some("<item/>")
+        );
+        assert_eq!(
+            string_result("aGVsbG8=", "image/png").await.as_deref(),
+            Some("hello")
+        );
+    }
+
+    #[test]
+    /* bhv: merged263 */
+    fn a_raw_query_is_joined_with_an_ampersand_when_the_url_already_has_a_query() {
+        assert_eq!(
+            super::append_raw_query(
+                "https://api.example.com/items?limit=2".to_string(),
+                "api_key=abc"
+            ),
+            "https://api.example.com/items?limit=2&api_key=abc"
+        );
+        assert_eq!(
+            super::append_raw_query("https://api.example.com/items".to_string(), "api_key=abc"),
+            "https://api.example.com/items?api_key=abc"
         );
     }
 
@@ -4374,7 +4451,7 @@ mod tests {
      * as `+`, not `%20`. */
     #[test]
     /* bhv: serializationwire012 */
-    fn a_form_urlencoded_body_encodes_a_space_as_a_plus_sign_and_never_as_percent_20() {
+    fn a_form_urlencoded_body_encodes_a_space_as_a_plus_sign_and_never_as_percent_twenty() {
         let json_bytes = encode_form_pairs(&[("full name", serde_json::json!("Ada Lovelace"))]);
         let result = serialize_body(Some(json_bytes), "application/x-www-form-urlencoded").unwrap();
         let body_str = String::from_utf8(result.unwrap()).unwrap();
@@ -4384,6 +4461,24 @@ mod tests {
             "space must encode as +, not %20: {}",
             body_str
         );
+    }
+
+    /* A byte field of a form body holds base64 text, and its padding is percent-encoded like any other character. */
+    #[test]
+    /* bhv: merged013 */
+    fn a_byte_field_of_a_form_urlencoded_body_is_written_as_its_base64_text() {
+        let json_bytes = encode_form_pairs(&[("data", serde_json::json!("AQIDBA=="))]);
+        let result = serialize_body(Some(json_bytes), "application/x-www-form-urlencoded")
+            .unwrap()
+            .unwrap();
+        assert_eq!("data=AQIDBA%3D%3D", String::from_utf8(result).unwrap());
+    }
+
+    /* A non-ASCII form value is written as its UTF-8 bytes, each percent-encoded. */
+    #[test]
+    /* bhv: merged205 */
+    fn a_form_value_with_a_non_ascii_character_is_encoded_as_utf_8_percent_sequences() {
+        assert_eq!(crate::utils::form_url_encode("café"), "caf%C3%A9");
     }
 
     /* An array form field MUST serialize as repeated keys (`tags=a&tags=b`),
@@ -4483,8 +4578,8 @@ mod tests {
     }
 
     #[test]
-    /* bhv: operations016 */
-    fn a_null_body_sends_no_request_body() {
+    /* bhv: langrust905 */
+    fn serializing_no_body_yields_no_bytes() {
         let result = serialize_body(None, "application/json").unwrap();
         assert!(result.is_none());
     }
@@ -4725,7 +4820,7 @@ mod tests {
 
     #[test]
     /* bhv: serializationwire514 */
-    fn an_exploded_object_field_named_like_another_query_parameter_leaves_both_pairs_in_declaration_order(
+    fn an_exploded_object_field_named_like_another_query_parameter_is_sent_with_both_pairs_in_declaration_order(
     ) {
         let criteria = serde_json::json!({"breed": "pug", "limit": 1});
         let mut pairs: Vec<(String, String, bool)> =
@@ -4753,8 +4848,7 @@ mod tests {
 
     #[test]
     /* bhv: serialization007 */
-    fn a_literal_plus_sign_is_sent_as_percent_2_b_and_non_ascii_text_as_percent_encoded_utf_8_bytes(
-    ) {
+    fn a_literal_plus_sign_is_sent_as_2b_and_non_ascii_text_as_percent_encoded_utf_8_bytes() {
         let query =
             super::build_query_string(&[("q".to_string(), "1+2 \u{e9}".to_string(), false)]);
         assert_eq!(query, "q=1%2B2%20%C3%A9");
@@ -4852,7 +4946,7 @@ mod tests {
 
     #[tokio::test]
     /* bhv: retries068 */
-    async fn no_idempotency_key_is_added_without_the_option_or_to_a_safe_method_and_each_call_gets_a_new_one(
+    async fn without_the_idempotency_header_option_no_key_is_added_a_safe_method_gets_none_and_each_call_gets_its_own_key(
     ) {
         /* A transport that names the header, or none, and keeps the key of every call. */
         struct KeyedClient {
@@ -5034,6 +5128,26 @@ mod tests {
         let seen = seen.lock().unwrap();
         assert_eq!("https://items.example.org/v2/items/7", seen.infos[0].url);
         assert_eq!("items.example.org", seen.infos[0].server_address);
+    }
+
+    #[tokio::test]
+    /* bhv: merged227 */
+    async fn call_info_reads_the_host_without_port_userinfo_or_brackets() {
+        let (hook, seen) = LogHook::new();
+        let api = hooked_api(
+            ScriptedClient::new(200),
+            "https://user:secret@Api.Example.org:8443",
+            hook,
+        );
+
+        api.invoke_api(call_params(CallOptions::default()))
+            .await
+            .expect("a 200 response must succeed");
+
+        assert_eq!(
+            "api.example.org",
+            seen.lock().unwrap().infos[0].server_address
+        );
     }
 
     #[tokio::test]

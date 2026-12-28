@@ -338,6 +338,7 @@ func TestSchemeAuthenticator_EachPerSchemeAuthenticatorAfterTheFirstEnvironmentS
 
 // bhv: authbasic012
 func TestSchemeAuthenticator_{{className}}AnEmptyVariableCountsAsUnset(t *testing.T) {
+	scheme{{className}}FailsNamingVariable(t)
 	scheme{{className}}EmptyVariableIsUnset(t)
 }
 {{/firstBasics}}{{/goSchemeTests.schemes}}
@@ -345,6 +346,7 @@ func TestSchemeAuthenticator_{{className}}AnEmptyVariableCountsAsUnset(t *testin
 
 // bhv: auth003
 func TestSchemeAuthenticator_{{className}}AnEmptyOrUnsetEnvironmentVariableCountsAsNoValue(t *testing.T) {
+	scheme{{className}}FailsNamingVariable(t)
 	scheme{{className}}EmptyVariableIsUnset(t)
 }
 {{/firstEnvSchemes}}{{/goSchemeTests.schemes}}
@@ -357,13 +359,17 @@ func TestSchemeAuthenticator_EachPerSchemeAuthenticatorTreatsAnEmptyVariableAsUn
 {{/neitherFirstBasicNorFirstEnv}}{{/schemes}}
 }
 {{/goSchemeTests.groups}}
-{{#goSchemeTests.schemes}}{{#firstApiKeys}}
+{{#goSchemeTests.apiKey}}
+{{#goSchemeTests.groups}}
 
 // bhv: authapikey019
-func TestSchemeAuthenticator_{{className}}WrappersRejectAnEmptyKeyAtConstruction(t *testing.T) {
-	scheme{{className}}RejectsAnEmptyKey(t)
+func TestSchemeAuthenticator_WrappersRejectAnEmptyKeyAtConstruction(t *testing.T) {
+{{#schemes}}{{#apiKeys}}
+	t.Run("{{className}}", scheme{{className}}RejectsAnEmptyKey)
+{{/apiKeys}}{{/schemes}}
 }
-{{/firstApiKeys}}{{/goSchemeTests.schemes}}
+{{/goSchemeTests.groups}}
+{{/goSchemeTests.apiKey}}
 {{#goSchemeTests.schemes}}{{#firstApiKeys}}
 
 // With no key passed the environment supplies it, and a passed key wins over the environment.
@@ -383,30 +389,26 @@ func TestSchemeAuthenticator_{{className}}AnAPIKeyIsReadFromTheEnvironmentWhenNo
 	}
 	requireScheme{{className}}Credentials(t, passed, schemeArgValue)
 }
-
-// The per-scheme wrapper never prints its key in its default string form.
-// bhv: authapikey025
-func TestSchemeAuthenticator_{{className}}GeneratedAPIKeySchemeWrappersMaskTheKeyInTheirDebugOutput(t *testing.T) {
-	setSchemeEnvironment(t, scheme{{className}}Variables, scheme{{className}}Fields, "", "")
-
-	a, err := {{package}}.New{{className}}(schemeHost{{{blankArguments}}})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	secret := schemeEnvValue("apiKey")
-	if s := a.String(); strings.Contains(s, secret) {
-		t.Errorf("expected the key to be masked, got %q", s)
-	}
-}
 {{/firstApiKeys}}{{/goSchemeTests.schemes}}
 {{#goSchemeTests.apiKey}}
 {{#goSchemeTests.groups}}
 
-// bhv: langgo116
-func TestSchemeAuthenticator_EachPerSchemeAuthenticatorRejectsAnEmptyKey(t *testing.T) {
-{{#schemes}}{{#laterApiKeys}}
-	t.Run("{{className}}", scheme{{className}}RejectsAnEmptyKey)
-{{/laterApiKeys}}{{/schemes}}
+// No per-scheme wrapper prints its key in its default string form.
+// bhv: authapikey025
+func TestSchemeAuthenticator_GeneratedAPIKeySchemeWrappersMaskTheKeyInTheirDebugOutput(t *testing.T) {
+{{#schemes}}{{#apiKeys}}
+	t.Run("{{className}}", func(t *testing.T) {
+		setSchemeEnvironment(t, scheme{{className}}Variables, scheme{{className}}Fields, "", "")
+
+		a, err := {{package}}.New{{className}}(schemeHost{{{blankArguments}}})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if s := a.String(); strings.Contains(s, schemeEnvValue("apiKey")) {
+			t.Errorf("expected the key to be masked, got %q", s)
+		}
+	})
+{{/apiKeys}}{{/schemes}}
 }
 {{/goSchemeTests.groups}}
 {{/goSchemeTests.apiKey}}
@@ -490,23 +492,31 @@ func TestSchemeAuthenticator_{{className}}ASchemeAuthenticatorFailsAtConstructio
 		})
 	}
 }
+{{/firstBasics}}{{/goSchemeTests.schemes}}
+{{#goSchemeTests.basic}}
+{{#goSchemeTests.groups}}
 
 // A per-scheme basic wrapper emits the same Authorization header as the base authenticator it wraps.
 // bhv: authbasic019
-func TestSchemeAuthenticator_{{className}}GeneratedBasicSchemeWrappersEmitTheSameBasicHeaderAsTheBaseAuthenticator(t *testing.T) {
-	a, err := {{package}}.New{{className}}(schemeHost{{{explicitArguments}}})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
+func TestSchemeAuthenticator_GeneratedBasicSchemeWrappersEmitTheSameBasicHeaderAsTheBaseAuthenticator(t *testing.T) {
 	base, err := auth.NewBasicAuthenticator(schemeHost, schemeArgValue("username"), schemeArgValue("password"))
 	if err != nil {
 		t.Fatalf("unexpected error from NewBasicAuthenticator: %v", err)
 	}
-	if got, want := a.AuthHeaders()["Authorization"], base.AuthHeaders()["Authorization"]; got != want {
-		t.Errorf("expected the base Basic header %q, got %q", want, got)
-	}
+{{#schemes}}{{#basics}}
+	t.Run("{{className}}", func(t *testing.T) {
+		a, err := {{package}}.New{{className}}(schemeHost{{{explicitArguments}}})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if got, want := a.AuthHeaders()["Authorization"], base.AuthHeaders()["Authorization"]; got != want {
+			t.Errorf("expected the base Basic header %q, got %q", want, got)
+		}
+	})
+{{/basics}}{{/schemes}}
 }
-{{/firstBasics}}{{/goSchemeTests.schemes}}
+{{/goSchemeTests.groups}}
+{{/goSchemeTests.basic}}
 {{#goSchemeTests.when.hasSchemeBearer}}
 {{#goSchemeTests.groups}}
 
@@ -557,7 +567,17 @@ func TestSchemeAuthenticator_EachPerSchemeAuthenticatorReadsTheEnvironmentOnce(t
 {{#goSchemeTests.schemes}}{{#bearers}}
 
 {{{bearerBhv}}}
-func TestSchemeAuthenticator_{{className}}_WithProviderRejectsANilProvider(t *testing.T) {
+func TestSchemeAuthenticator_{{className}}AnAuthenticatorWithNoCredentialSourceIsRefusedAtConstruction(t *testing.T) {
+	setSchemeEnvironment(t, scheme{{className}}Variables, scheme{{className}}Fields, "*", "")
+
+	unsourced, err := {{package}}.New{{className}}(schemeHost{{{blankArguments}}})
+	if !errors.Is(err, auth.ErrInvalidBearerToken) {
+		t.Errorf("expected a missing token to match ErrInvalidBearerToken, got %v", err)
+	}
+	if unsourced != nil {
+		t.Error("expected no authenticator without a credential source")
+	}
+
 	a, err := {{package}}.New{{className}}WithProvider(schemeHost, nil)
 
 	if !errors.Is(err, auth.ErrInvalidBearerToken) {

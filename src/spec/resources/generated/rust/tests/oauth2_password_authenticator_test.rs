@@ -146,7 +146,7 @@ async fn the_token_request_carries_the_username_and_password() {
 
 #[tokio::test(flavor = "multi_thread")]
 /* bhv: authoauthtwoclientcred011 */
-async fn the_token_request_carries_the_client_id_and_client_secret() {
+async fn the_token_request_sends_the_client_id_and_secret() {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue(r#"{"access_token":"tok1","expires_in":3600}"#, 200);
 
@@ -244,7 +244,7 @@ async fn basic_auth_url_encodes_client_id_and_secret() {
 
 #[test]
 /* bhv: authbasic006 */
-fn the_string_form_of_the_authenticator_masks_its_secret() {
+fn the_string_form_of_an_oauth_scheme_masks_the_client_secret() {
     let auth = create_authenticator();
     let debug = format!("{:?}", auth);
     assert!(!debug.contains("my-client-secret"));
@@ -277,6 +277,43 @@ async fn the_password_scheme_wrapper_sends_the_spec_scopes_and_urls() {
         body.split('&').any(|pair| pair == "scope=read"),
         "token request body: {}",
         body
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+/* bhv: merged186 */
+async fn a_password_scheme_wrapper_keeps_its_username_password_and_token_url() {
+    let client = Arc::new(FakeApiClient::new());
+    client.enqueue(r#"{"access_token":"tok1","expires_in":3600}"#, 200);
+
+    let mut auth = LegacyAuthPasswordAuthenticator::new(
+        "https://api.example.com",
+        Some("id"),
+        Some("secret"),
+        Some("user"),
+        Some("pass"),
+    )
+    .unwrap();
+    auth.as_http_aware_mut()
+        .expect("http aware")
+        .set_api_client(client.clone());
+
+    auth.auth_headers().await;
+
+    let body = client.last_body().expect("should have body");
+    assert!(
+        body.split('&').any(|pair| pair == "username=user"),
+        "token request body: {}",
+        body
+    );
+    assert!(
+        body.split('&').any(|pair| pair == "password=pass"),
+        "token request body: {}",
+        body
+    );
+    assert_eq!(
+        vec!["https://auth.example.com/oauth/token".to_string()],
+        client.urls()
     );
 }
 
@@ -749,7 +786,8 @@ async fn the_password_grant_posts_to_the_token_url_and_refreshes_at_the_refresh_
 
 #[tokio::test(flavor = "multi_thread")]
 /* bhv: authoauthtwopassword950 */
-async fn the_token_parameters_the_listener_and_the_revocation_reach_the_token_manager() {
+async fn the_password_authenticator_sends_its_token_parameters_hands_its_token_to_the_listener_and_revokes_it_with_its_own_client_authentication(
+) {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue(r#"{"access_token":"tok1","expires_in":3600}"#, 200);
     client.enqueue("", 200);

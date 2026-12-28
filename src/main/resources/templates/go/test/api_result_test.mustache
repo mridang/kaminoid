@@ -149,8 +149,8 @@ func TestApiResult_TheHeadersOfAnAPIResultAreAReadOnlyCopyTakenWhenTheResultIsBu
 	}
 }
 
-// bhv: langgo153
-func TestApiResult_TheResponseHeadersCanBeCopiedWithoutSomeAndTestedForEmptiness(t *testing.T) {
+// bhv: merged322
+func TestApiResult_TheResponseHeadersSayWhetherTheyAreEmptyAndGiveACopyWithoutTheNamedHeaders(t *testing.T) {
 	t.Parallel()
 	headers := {{packageName}}.NewResponseHeaders(map[string][]string{"X-One": {"1"}, "X-Two": {"2", "3"}})
 	rest := headers.Without("x-ONE", "x-absent")
@@ -162,5 +162,17 @@ func TestApiResult_TheResponseHeadersCanBeCopiedWithoutSomeAndTestedForEmptiness
 	}
 	if headers.IsEmpty() || !rest.Without("X-Two").IsEmpty() {
 		t.Error("expected only the copy without its last header to be empty")
+	}
+}
+
+// The header lookup matches the name in any letter case and gives the first value the response carried.
+// bhv: merged320
+func TestApiResult_TheResponseHeadersGiveTheFirstValueOfAHeaderInAnyLetterCase(t *testing.T) {
+	t.Parallel()
+	headers := {{packageName}}.NewResponseHeaders(map[string][]string{"Content-Type": {"application/json", "text/plain"}})
+	for _, name := range []string{"content-type", "CONTENT-TYPE", "Content-Type"} {
+		if got := headers.Get(name); got != "application/json" {
+			t.Errorf("Get(%q) = %q, want the first value application/json", name, got)
+		}
 	}
 }

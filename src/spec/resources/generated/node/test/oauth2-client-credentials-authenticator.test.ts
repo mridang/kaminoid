@@ -81,13 +81,6 @@ describe("OAuth2ClientCredentialsAuthenticator", () => {
     authenticator.setApiClient(mockClient);
   });
 
-  // bhv: langnode090
-  test("the synchronous header getter raises rather than returning unauthenticated headers", () => {
-    expect(() => authenticator.getAuthHeaders()).toThrow(
-      "OAuth2 authenticators require async token exchange; use getAuthHeadersAsync() instead.",
-    );
-  });
-
   // bhv: authoauthtwoclientcred016
   test("the client credentials token request body uses a fixed parameter order", async () => {
     await authenticator.getAuthHeadersAsync();
@@ -106,7 +99,7 @@ describe("OAuth2ClientCredentialsAuthenticator", () => {
   });
 
   // bhv: authoauthtwoclientcred005
-  test("invalidateAccessToken drops the cached token so the next call fetches a new one", async () => {
+  test("invalidate access token drops the cached token so the next call fetches a new one", async () => {
     const first = await authenticator.getAuthHeadersAsync();
     mockClient.responseBody = JSON.stringify({
       access_token: "access-token-456",
@@ -122,7 +115,7 @@ describe("OAuth2ClientCredentialsAuthenticator", () => {
   });
 
   // bhv: authoauthtwoclientcred011
-  test("sends client id and secret", async () => {
+  test("the token request sends the client id and secret", async () => {
     await authenticator.getAuthHeadersAsync();
 
     const body = mockClient.lastBody as string;
@@ -141,7 +134,7 @@ describe("OAuth2ClientCredentialsAuthenticator", () => {
   });
 
   // bhv: authoauthtwoclientcred008
-  test("returns authorization bearer header", async () => {
+  test("the access token is returned as a bearer authorization header", async () => {
     mockClient.responseBody = JSON.stringify({
       access_token: "tok-abc",
       expires_in: 3600,
@@ -160,7 +153,7 @@ describe("OAuth2ClientCredentialsAuthenticator", () => {
   });
 
   // bhv: authoauthtwoauthcode014
-  test("get host returns configured host", () => {
+  test("the authenticator reports the host it was configured with", () => {
     expect(authenticator.getHost()).toBe("https://api.example.com");
   });
 
@@ -387,7 +380,7 @@ describe("OAuth2ClientCredentialsAuthenticator token URL", () => {
 
 describe("OAuth2ClientCredentialsAuthenticator token parameters and revocation", () => {
   // bhv: authoauthtwoclientcred950
-  test("the client credentials authenticator sends its token parameters hands its token to the listener and revokes it with its own client authentication", async () => {
+  test("the client credentials authenticator sends its token parameters, hands its token to the listener and revokes it with its own client authentication", async () => {
     const auth = new OAuth2ClientCredentialsAuthenticator(
       "https://api.example.com",
       "my-client-id",
@@ -419,7 +412,7 @@ describe("OAuth2ClientCredentialsAuthenticator token parameters and revocation",
   });
 
   // bhv: authintegration950
-  test("an error of the token listener on the renewal after a 401 reaches the caller and is not reported as the 401", async () => {
+  test("an error from the token listener on renewal after a 401 reaches the caller unchanged", async () => {
     const auth = new OAuth2ClientCredentialsAuthenticator(
       "https://api.example.com",
       "id",

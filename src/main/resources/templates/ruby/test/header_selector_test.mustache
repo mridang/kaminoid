@@ -38,6 +38,11 @@ describe {{moduleName}}::HeaderSelector do
       _(@header_selector.json_mime?('text/html')).must_equal(false)
     end
 
+    # bhv: merged198
+    it 'a text plain media type is not a json media type' do
+      _(@header_selector.json_mime?('text/plain')).must_equal(false)
+    end
+
     # bhv: headers013
     it 'returns false for application xml' do
       _(@header_selector.json_mime?('application/xml')).must_equal(false)
@@ -54,7 +59,7 @@ describe {{moduleName}}::HeaderSelector do
     end
 
     # bhv: headers014
-    it 'an empty media type is not a JSON media type' do
+    it 'returns false for empty string' do
       _(@header_selector.json_mime?('')).must_equal(false)
     end
   end

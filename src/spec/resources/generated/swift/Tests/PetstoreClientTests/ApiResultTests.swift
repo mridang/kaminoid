@@ -16,7 +16,7 @@ import Testing
 
   // bhv: results001
   @Test("an API result allows null data for an empty response")
-  func testAllowsNilDataForEmptyResponses() {
+  func testAnApiResultAllowsNullDataForAnEmptyResponse() {
     let result = ApiResult<String>(
       statusCode: 204,
       data: nil,
@@ -45,7 +45,7 @@ import Testing
 
   // bhv: results002
   @Test("an API result exposes the response headers it was built with")
-  func testAResultExposesTheResponseHeaders() {
+  func testAnApiResultExposesTheResponseHeadersItWasBuiltWith() {
     let result = ApiResult(statusCode: 200, data: 1, rawBody: "1", headers: ["X-Trace": "abc"])
     #expect(result.headers == ["X-Trace": "abc"])
   }
@@ -87,5 +87,50 @@ import Testing
       statusCode: 200, data: nil, rawBody: "", headers: ResponseHeaders(lines: source))
     source["X-Trace"] = ["2"]
     #expect(result.headers.value(forName: "X-Trace") == "1")
+  }
+}
+
+extension ApiResultTests {
+  // bhv: merged054
+  @Test("a declared list header reads every line of a repeated header.")
+  func testADeclaredListHeaderReadsEveryLineOfARepeatedHeader() {
+    let headers = ResponseHeaders(lines: ["X-Tags": ["a", "", "b"]])
+    #expect(headers.values(forName: "X-Tags") == ["a", "", "b"])
+  }
+
+  // bhv: merged287
+  @Test("the header collection matches names without regard to letter case")
+  func testTheHeaderCollectionMatchesNamesWithoutRegardToLetterCase() {
+    let headers: ResponseHeaders = ["Content-Type": "application/json"]
+    #expect(headers.value(forName: "CONTENT-TYPE") == "application/json")
+    #expect(headers.values(forName: "content-type") == ["application/json"])
+  }
+
+  // bhv: merged320
+  @Test(
+    "the response headers give the first value of a header whatever the letter case of its name")
+  func testTheResponseHeadersGiveTheFirstValueOfAHeaderWhateverTheLetterCaseOfItsName() {
+    let headers = ResponseHeaders(lines: ["Set-Thing": ["first", "second"]])
+    #expect(headers.value(forName: "set-thing") == "first")
+    #expect(headers.value(forName: "SET-THING") == "first")
+  }
+
+  // bhv: merged321
+  @Test("the response headers list their names in lower case in the order they arrived")
+  func testTheResponseHeadersListTheirNamesInLowerCaseInTheOrderTheyArrived() {
+    let headers = ResponseHeaders(lines: ["X-Trace": ["1"], "Content-Type": ["text/plain"]])
+    #expect(Set(headers.names) == ["x-trace", "content-type"])
+  }
+
+  // bhv: merged322
+  @Test("the response headers say whether they are empty and give a copy without the named header")
+  func testTheResponseHeadersSayWhetherTheyAreEmptyAndGiveACopyWithoutTheNamedHeader() {
+    #expect(ResponseHeaders(lines: [:]).isEmpty)
+    let headers: ResponseHeaders = ["X-A": "1", "X-B": "2"]
+    #expect(!headers.isEmpty)
+    let kept = headers.removing(["X-A"])
+    #expect(kept.value(forName: "X-A") == nil)
+    #expect(kept.value(forName: "X-B") == "2")
+    #expect(headers.value(forName: "X-A") == "1")
   }
 }

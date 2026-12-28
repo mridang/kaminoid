@@ -14,11 +14,67 @@ import Testing
 
 @Suite final class SecretStringTests {
 
+  // bhv: secretstring003
+  @Test("a null value is refused")
+  func testANullValueIsRefused() throws {
+    #expect(throws: (any Error).self) {
+      _ = try JSONDecoder().decode(SecretString.self, from: Data("null".utf8))
+    }
+  }
+
+  // bhv: secretstring003
+  @Test("a json string is read as a secret and equality compares the values")
+  func testAJsonStringIsReadAsASecretAndEqualityComparesTheValues() throws {
+    let decoded = try JSONDecoder().decode(SecretString.self, from: Data("\"abc\"".utf8))
+    #expect(decoded == SecretString("abc"))
+  }
+
+  // bhv: secretstring003
+  @Test("a secret is built from a plain string and equality compares the values")
+  func testASecretIsBuiltFromAPlainStringAndEqualityComparesTheValues() throws {
+    #expect(SecretString("abc") == SecretString("abc"))
+    #expect(SecretString("abc") != SecretString("abd"))
+  }
+
+  // bhv: secretstring003
+  @Test("a copy keeps the value")
+  func testACopyKeepsTheValue() throws {
+    let value = SecretString("hunter2")
+    let copy = value
+    #expect(copy.expose() == "hunter2")
+  }
+
+  // bhv: secretstring003
+  @Test("two secrets with the same value are equal")
+  func testTwoSecretsWithTheSameValueAreEqual() throws {
+    #expect(SecretString("same") == SecretString("same"))
+  }
+
+  // bhv: secretstring003
+  @Test("the serializer writes the plain string and reads it back as a secret")
+  func testTheSerializerWritesThePlainStringAndReadsItBackAsASecret() throws {
+    let json = try ObjectSerializer.serialize(["token": SecretString("abc")])
+    #expect(json.contains("\"token\":\"abc\""))
+    let read = try ObjectSerializer.deserialize("\"abc\"", as: SecretString.self)
+    #expect(read == SecretString("abc"))
+  }
+
   // bhv: secretstring001
   @Test("every default text form prints the placeholder and never the value")
-  func testEveryPrintFormShowsThePlaceholder() {
+  func testEveryDefaultTextFormPrintsThePlaceholderAndNeverTheValue() {
     let value = SecretString("hunter2")
     #expect(String(describing: value) == "***")
+    #expect(!String(reflecting: value).contains("hunter2"))
+    var dumped = ""
+    dump(value, to: &dumped)
+    #expect(!dumped.contains("hunter2"))
+  }
+
+  // bhv: merged189
+  @Test("a secret held in a nested value prints as the placeholder at any depth")
+  func testASecretHeldInANestedValuePrintsAsThePlaceholderAtAnyDepth() {
+    let value = [["inner": [SecretString("hunter2")]]]
+    #expect(!String(describing: value).contains("hunter2"))
     #expect(!String(reflecting: value).contains("hunter2"))
     var dumped = ""
     dump(value, to: &dumped)
@@ -32,8 +88,8 @@ import Testing
   }
 
   // bhv: secretstring003
-  @Test("codable reads and writes the plain string")
-  func testCodableReadsAndWritesThePlainString() throws {
+  @Test("a json string is read and written as a secret and equality compares the values")
+  func testAJsonStringIsReadAndWrittenAsASecretAndEqualityComparesTheValues() throws {
     let decoded = try JSONDecoder().decode([SecretString].self, from: Data("[\"abc\"]".utf8))
     #expect(decoded == [SecretString("abc")])
     #expect(decoded != [SecretString("abd")])

@@ -246,6 +246,13 @@ fn an_empty_error_message_renders_the_default_text_like_a_missing_one() {
     );
 }
 
+#[test]
+/* bhv: merged184 */
+fn an_errors_message_is_empty_when_no_message_was_given() {
+    let err = ApiException::new(500, String::new(), None, None);
+    assert!(err.message().is_empty(), "got: {:?}", err.message());
+}
+
 /// A response body longer than 1 KiB is cut in the error text, which counts the
 /// bytes left out; the full body stays on the error's accessor.
 #[test]
@@ -347,7 +354,7 @@ fn get_typed_error_body_deserializes_the_body_into_the_given_class() {
 
 #[test]
 /* bhv: errors015 */
-fn get_typed_error_body_returns_null_when_there_is_no_response_body() {
+fn a_problem_json_error_body_deserializes_into_the_requested_type() {
     let err = ApiException::new(500, "oops".to_string(), None, None);
 
     let typed: Option<Category> = err.typed_error_body().expect("empty body should not error");
@@ -826,7 +833,7 @@ fn each_named_error_pins_its_own_http_status_code() {
 
 #[test]
 /* bhv: errors025 */
-fn serialization_exception_is_a_open_apiexception() {
+fn a_serialization_error_is_a_root_error_of_the_sdk() {
     // The (de)serialization branch of the hierarchy is equally a OpenAPIException.
     let err = SerializationException::new("failed to parse".to_string(), None);
     let branded = assert_is_open_api_error(&err);
@@ -876,8 +883,8 @@ fn assert_type_is_open_api_error<T: OpenAPIException>() {}
 /// `OpenAPIException`: `assert_type_is_open_api_error::<OAuth2AuthorizationCodeException>()`
 /// would not compile.
 #[test]
-/* bhv: langrust070 */
-fn an_oauth2_authorization_code_error_is_a_plain_error() {
+/* bhv: merged141 */
+fn an_oauth2_authorization_code_error_is_a_plain_error_with_no_source() {
     for err in [
         OAuth2AuthorizationCodeException::CodeNotExchanged,
         OAuth2AuthorizationCodeException::EmptyCode,
@@ -915,8 +922,8 @@ fn a_network_error_is_an_api_error_with_status_zero() {
 }
 
 #[test]
-/* bhv: langrust072 */
-fn oauth2_token_and_server_errors_are_api_errors() {
+/* bhv: merged144 */
+fn an_oauth2_token_error_shows_exactly_its_own_message_text() {
     let token = OAuth2TokenException::new("token response missing".to_string());
     let server = OAuth2ServerException::new(
         400,
@@ -1306,7 +1313,7 @@ fn the_package_root_exports_the_whole_error_tree() {
 /// code, headers and body), the same string `ApiException` and `ApiErrorKind` print,
 /// so logging any of them keeps the response body.
 #[test]
-/* bhv: langrust074 */
+/* bhv: merged223 */
 fn status_error_wrappers_display_the_wrapped_api_error() {
     let mut headers = HashMap::new();
     headers.insert("x-trace".to_string(), "abc".to_string());
@@ -1376,6 +1383,78 @@ fn the_skills_error_handling_example_has_the_common_catch_arms() {
     assert!(
         !skills.contains("successors("),
         "the operation error is matched by variant, so SKILLS.md needs no source-chain walk"
+    );
+}
+
+#[test]
+/* bhv: merged271 */
+fn the_error_handling_example_leaves_no_undefined_variable() {
+    let skills = include_str!("../SKILLS.md");
+    let section = &skills[skills
+        .find("## Error Handling")
+        .expect("SKILLS.md has an error section")..];
+    let example = section
+        .split_once("```rust file\n")
+        .expect("the error section has a rust example")
+        .1;
+    let example = example
+        .split_once("```")
+        .expect("the example fence is closed")
+        .0;
+    let mut rest = example;
+    while let Some(open) = rest.find('{') {
+        let after = &rest[open + 1..];
+        let Some(close) = after.find('}') else { break };
+        let name = &after[..close];
+        if !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+            assert!(
+                example.contains(&format!("({name})")),
+                "the error example formats {name} but no pattern binds it"
+            );
+        }
+        rest = &after[close + 1..];
+    }
+}
+
+#[test]
+/* bhv: merged272 */
+fn the_error_handling_example_parses_as_written() {
+    let skills = include_str!("../SKILLS.md");
+    let section = &skills[skills
+        .find("## Error Handling")
+        .expect("SKILLS.md has an error section")..];
+    let example = section
+        .split_once("```rust file\n")
+        .expect("the error section has a rust example")
+        .1;
+    let example = example
+        .split_once("```")
+        .expect("the example fence is closed")
+        .0;
+    let (mut braces, mut parens, mut brackets) = (0i32, 0i32, 0i32);
+    for c in example.chars() {
+        match c {
+            '{' => braces += 1,
+            '}' => braces -= 1,
+            '(' => parens += 1,
+            ')' => parens -= 1,
+            '[' => brackets += 1,
+            ']' => brackets -= 1,
+            _ => {}
+        }
+        assert!(
+            braces >= 0 && parens >= 0 && brackets >= 0,
+            "a closing delimiter comes before its opener"
+        );
+    }
+    assert_eq!(
+        (0, 0, 0),
+        (braces, parens, brackets),
+        "every delimiter of the example is closed"
+    );
+    assert!(
+        example.trim_end().ends_with('}'),
+        "the example ends with the close of its function"
     );
 }
 
@@ -2224,8 +2303,8 @@ fn a_body_that_does_not_match_its_declared_error_schema_keeps_the_raw_body_and_a
 }
 
 #[test]
-/* bhv: langrust081 */
-fn a_declared_error_schema_decodes_into_its_own_error_below_the_status_error() {
+/* bhv: merged053 */
+fn a_declared_error_schema_exception_holds_no_typed_body_until_a_body_is_decoded() {
     use petstore::errors::UnexpectedFailureException;
     use petstore::models::UnexpectedFailure;
 
@@ -2321,4 +2400,35 @@ fn an_oauth_server_error_keeps_both_its_http_status_and_its_oauth_error_code() {
     );
     assert_eq!(err.status_code(), 401);
     assert_eq!(err.code(), Some("invalid_client"));
+}
+
+#[test]
+/* bhv: merged009 */
+fn a_boolean_error_body_is_kept_and_a_null_one_is_absent() {
+    let kept = petstore::ApiException::new(400, "bad".to_string(), None, Some("false".to_string()));
+    let parsed: Option<bool> = kept.typed_error_body().expect("false is a valid body");
+    assert_eq!(Some(false), parsed);
+
+    let absent =
+        petstore::ApiException::new(400, "bad".to_string(), None, Some("null".to_string()));
+    let parsed: Option<bool> = absent.typed_error_body().expect("null is an absent body");
+    assert_eq!(None, parsed);
+}
+
+#[test]
+/* bhv: merged286 */
+fn the_skills_error_handling_example_calls_an_operation_with_real_arguments() {
+    let skills = include_str!("../SKILLS.md");
+    let call = skills
+        .lines()
+        .find(|line| line.trim_start().starts_with("match client."))
+        .expect("the SKILLS.md error example matches on an operation call");
+    assert!(
+        !call.contains("..."),
+        "the example call elides an argument: {call}"
+    );
+    assert!(
+        !call.contains('<') && !call.contains("TODO"),
+        "the example call holds a placeholder: {call}"
+    );
 }

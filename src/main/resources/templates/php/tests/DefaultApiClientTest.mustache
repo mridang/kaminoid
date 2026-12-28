@@ -272,14 +272,14 @@ test('the timeout is one budget for every redirect hop', function (): void {
         ->toThrow(\{{invokerPackage}}\Errors\NetworkTimeoutException::class);
 })->group('redirects009');
 
-test('a redirect chain inside the budget completes', function (): void {
+test('a redirect chain that completes inside the timeout budget returns its final response.', function (): void {
     $chasmUrl = getenv('CHASM_HTTP_URL') ?: '';
     $client = new DefaultApiClient(TransportOptions::builder()->timeout(5000)->followRedirects(true)->build());
 
     $response = $client->sendRequest('GET', $chasmUrl . '/test/redirect/chain/1', [], null);
 
     expect($response->statusCode)->toBe(200);
-})->group('redirects002');
+})->group('redirects002', 'merged173');
 
 test('times out on slow endpoint', function (): void {
     $chasmUrl = getenv('CHASM_HTTP_URL') ?: '';
@@ -419,6 +419,18 @@ test('each Set-Cookie response line stays its own value, in order, and get retur
     expect($response->headers->getFirstHeader('set-cookie'))->toBe('a=1; Expires=Wed, 21 Oct 2026 07:28:00 GMT; Path=/');
 })->group('transport097');
 
+test('a cookie set by one response is not sent back on the next request of the same client', function (): void {
+    $chasmUrl = getenv('CHASM_HTTP_URL') ?: '';
+    $client = new DefaultApiClient();
+
+    $client->sendRequest('GET', $chasmUrl . '/test/response-headers', [], null);
+    $response = $client->sendRequest('GET', $chasmUrl . '/test/echo', [], null);
+
+    /** @var array<string, mixed> $json */
+    $json = json_decode($response->body, true);
+    expect($json['headers'])->not->toHaveKey('cookie');
+})->group('merged338');
+
 test('caller headers override transport defaults', function (): void {
     $chasmUrl = getenv('CHASM_HTTP_URL') ?: '';
 
@@ -467,6 +479,20 @@ test('a redirect response is returned to the caller when following redirects is 
 
     expect($response->statusCode)->toBe(302);
 })->group('redirects008');
+
+test('plain requests are still honoured when maxRedirects is set', function (): void {
+    $chasmUrl = getenv('CHASM_HTTP_URL') ?: '';
+
+    $transport = TransportOptions::builder()
+        ->followRedirects(true)
+        ->maxRedirects(5)
+        ->build();
+
+    $client = new DefaultApiClient($transport);
+    $response = $client->sendRequest('GET', $chasmUrl . '/test/echo', [], null);
+
+    expect($response->statusCode)->toBe(200);
+})->group('merged254');
 
 test('a redirect that turns the follow-up into a GET drops the body and its length', function (): void {
     $chasmUrl = getenv('CHASM_HTTP_URL') ?: '';
@@ -785,7 +811,7 @@ test('a br response is decoded with the SDK codec where available or a registere
     expect($response->body)->toContain('userId');
 })->group('transport004');
 
-test('a zstd response body is decompressed', function (): void {
+test('a zstd response from the fixture server is decompressed', function (): void {
     if (!function_exists('zstd_uncompress')) {
         test()->markTestSkipped('ext-zstd not available');
     }

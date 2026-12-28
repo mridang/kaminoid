@@ -148,7 +148,7 @@ defmodule PetstoreClient.ComposedSchemaTest do
     end
 
     @tag bhv: "unions044"
-    test "each union variant has a typed constructor or factory and a typed accessor that identify it" do
+    test "each variant of a union has a typed constructor or factory and a typed accessor that identify the variant" do
       dry = %PetstoreClient.Models.DryFood{weight_kg: 2.5, food_type: "dry"}
       wet = %PetstoreClient.Models.WetFood{volume_ml: 400, food_type: "wet"}
 
@@ -429,8 +429,8 @@ defmodule PetstoreClient.ComposedSchemaTest do
       assert serialized == json
     end
 
-    @tag bhv: "langelixir112"
-    test "an any Of composite that holds no variant is refused when it is serialized" do
+    @tag bhv: "merged212"
+    test "a union that holds no instance is refused when it is serialized with an error naming the union" do
       error =
         assert_raise PetstoreClient.Errors.SerializationException, fn ->
           PetstoreClient.ObjectSerializer.serialize(%PetstoreClient.AnyOfComposite{})
@@ -646,7 +646,7 @@ defmodule PetstoreClient.ComposedSchemaTest do
     end
 
     @tag bhv: "unions023"
-    test "a byte variant of a oneOf round trips through base64" do
+    test "a byte variant of a oneOf round trips through base64 text" do
       # A scalar base64 string must resolve to the SCALAR variant (one
       # `binary()`), NOT be mis-parsed element-by-element into a list. The
       # array variant "[binary()]" is listed first, so this also pins the
@@ -672,7 +672,7 @@ defmodule PetstoreClient.ComposedSchemaTest do
     end
 
     @tag bhv: "unions022"
-    test "an array-of-byte variant of a oneOf round trips through base64" do
+    test "an array of byte variant of a oneOf round trips through base64 text" do
       first = <<0x01, 0x02, 0x03, 0x04>>
       second = <<0x05, 0x06>>
 
@@ -810,5 +810,36 @@ defmodule PetstoreClient.ComposedSchemaTest do
 
       assert serialized =~ ~s("vesselType":"boat")
     end
+  end
+
+  @tag bhv: "merged106"
+  test "an anyOf value is written with its variants and their properties in declaration order" do
+    composite = %PetstoreClient.AnyOfComposite{
+      instances: [
+        %PetstoreClient.Models.Medication{
+          drug_name: "Amoxicillin",
+          dosage: "5mg",
+          notes: "first"
+        },
+        %PetstoreClient.Models.Surgery{
+          procedure_name: "Spay",
+          duration_minutes: 45,
+          notes: "second"
+        }
+      ]
+    }
+
+    assert PetstoreClient.ObjectSerializer.serialize(composite) ==
+             ~s({"drugName":"Amoxicillin","dosage":"5mg","notes":"second","procedureName":"Spay","durationMinutes":45})
+  end
+
+  @tag bhv: "merged211"
+  test "a union prints the value it holds rather than its type name" do
+    medication = %PetstoreClient.Models.Medication{drug_name: "Ibuprofen-7", dosage: "2mg"}
+    union = PetstoreClient.Models.PetTreatment.from_medication(medication)
+
+    assert inspect(union) == inspect(medication)
+    assert inspect(union) =~ "Ibuprofen-7"
+    refute inspect(union) =~ "PetTreatment"
   end
 end

@@ -103,7 +103,7 @@ test('additional properties with a declared value type are exposed as a string k
     expect($source)->toContain('\Ds\Map<string, string>');
 })->group('models009');
 
-test('a pattern Properties value schema types the extra properties and a wrong type fails decoding', function (): void {
+test('a pattern properties value schema types the extra properties and a wrong type fails decoding', function (): void {
     /** @var \PetstoreClient\Models\Sensors $sensors */
     $sensors = ObjectSerializer::deserialize('{"site":"north","s1":3,"s2":4}', \PetstoreClient\Models\Sensors::class);
 
@@ -112,7 +112,7 @@ test('a pattern Properties value schema types the extra properties and a wrong t
         ->toThrow(\PetstoreClient\Errors\SerializationException::class);
 })->group('models704');
 
-test('an additional property with the wrong JSON type fails the decode and extras affect equality', function (): void {
+test('an additional property with the wrong json type fails the decode and extras affect equality', function (): void {
     foreach (['{"a":2.5}', '{"a":"2"}', '{"a":3000000000}'] as $body) {
         expect(fn () => ObjectSerializer::deserialize($body, \PetstoreClient\Models\Counters::class))
             ->toThrow(\PetstoreClient\Errors\SerializationException::class);
@@ -157,7 +157,7 @@ test('a free-form additionalProperties keeps accepting and returning any JSON va
     expect($freeform->additionalProperties->toArray())->toBe(['a' => 1, 'b' => 'x', 'c' => [true], 'd' => null]);
 })->group('models029');
 
-test('the composer manifest declares a valid package name', function (): void {
+test('the package manifest declares a valid package name', function (): void {
     /* D3-docs: composer.json must declare a "name" so `composer validate`
      * passes, Packagist accepts the package, and `composer require` works.
      * The name must be a lowercase vendor/project pair. */
@@ -170,7 +170,7 @@ test('the composer manifest declares a valid package name', function (): void {
     expect($composer['name'])->toMatch(
         '#^[a-z0-9]([_.-]?[a-z0-9]+)*/[a-z0-9](([_.]|-{1,2})?[a-z0-9]+)*$#'
     );
-})->group('langphp062');
+})->group('merged295');
 
 test('file header prints the info description without backslash escaped quotes', function (): void {
     /* The generated file header is the docblock above the declare statement.
@@ -220,6 +220,12 @@ test('no generated model carries a literal example null doc line', function (): 
         expect($source)->not->toContain('Example: null');
     }
 })->group('models007');
+
+test('genuine examples declared in the spec are still documented', function (): void {
+    $source = (string) file_get_contents((new \ReflectionClass(Category::class))->getFileName());
+    expect($source)->toContain('@example Dogs');
+    expect($source)->toContain('@example Chihuahua Small breed');
+})->group('merged243');
 
 test('a declared property wins over a colliding additional property', function (): void {
     /** @var \Ds\Map<string, string> $additionalProperties */
@@ -458,3 +464,60 @@ test('a model holding a map compares equal to another when the maps hold the sam
     expect($metadata->equals((new Metadata())->withAdditionalProperties(new \Ds\Map(['k' => 'v']))))->toBeTrue();
     expect($metadata->equals((new Metadata())->withAdditionalProperties(new \Ds\Map(['k' => 'w']))))->toBeFalse();
 })->group('misc151');
+
+test('a model deserializes from its json form', function (): void {
+    $metadata = ObjectSerializer::deserialize('{"createdAt":"2024-01-15T10:30:00+00:00"}', Metadata::class);
+
+    expect($metadata)->toBeInstanceOf(Metadata::class);
+})->group('merged095');
+
+test('a model survives a serialize and decode round trip', function (): void {
+    $metadata = ObjectSerializer::deserialize('{"createdAt":"2024-01-15T10:30:00+00:00"}', Metadata::class);
+    $json = ObjectSerializer::serialize($metadata);
+
+    expect(ObjectSerializer::deserialize($json, Metadata::class))->toEqual($metadata);
+})->group('merged096');
+
+test('an additional property named like an unset declared property is not written', function (): void {
+    /** @var \Ds\Map<string, string> $additionalProperties */
+    $additionalProperties = new \Ds\Map(['createdAt' => 'x', 'other' => 'y']);
+    $unset = (new Metadata())->withAdditionalProperties($additionalProperties);
+
+    expect(ObjectSerializer::serialize($unset))->toBe('{"other":"y"}');
+})->group('merged099');
+
+test('generated documentation text carries no escaped characters', function (): void {
+    $modelsDir = __DIR__ . '/../lib/Models';
+    $files = glob($modelsDir . '/*.php') ?: [];
+    expect($files)->not->toBeEmpty();
+
+    foreach ($files as $file) {
+        expect((string) file_get_contents($file))->not->toMatch('/&(#\d+|#x[0-9a-f]+|quot|amp|lt|gt|apos);/i');
+    }
+})->group('merged242', 'merged247');
+
+test('the manifest declares the language version floor it requires', function (): void {
+    /** @var array<string, mixed> $composer */
+    $composer = json_decode((string) file_get_contents(__DIR__ . '/../composer.json'), true);
+    expect($composer)->toHaveKey('require');
+    expect($composer['require'])->toHaveKey('php');
+    expect($composer['require']['php'])->toBeString();
+})->group('merged291');
+
+test('the package manifest declares the metadata that the registry shows', function (): void {
+    /** @var array<string, mixed> $composer */
+    $composer = json_decode((string) file_get_contents(__DIR__ . '/../composer.json'), true);
+    expect($composer)->toHaveKey('name');
+    expect($composer)->toHaveKey('description');
+    expect($composer)->toHaveKey('license');
+})->group('merged296');
+
+test('the skills models sample builds or copies a valid model', function (): void {
+    $category = new Category(id: 1, name: 'dogs');
+    $copy = $category->withName('cats');
+
+    expect($copy)->toBeInstanceOf(Category::class);
+    expect($copy->name)->toBe('cats');
+    expect($copy->id)->toBe(1);
+    expect($category->name)->toBe('dogs');
+})->group('merged332');

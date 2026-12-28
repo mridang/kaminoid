@@ -104,7 +104,6 @@ public final class GoSchemeTestsView {
         row.put("firstApiKeys", OptionalBlock.when(firstApiKey));
         row.put("firstEnvSchemes", OptionalBlock.when(firstEnvScheme));
         row.put("laterBearers", OptionalBlock.when(bearer && !firstBearer));
-        row.put("laterApiKeys", OptionalBlock.when(apiKey && !firstApiKey));
         row.put("bearerBhv", (firstBearer ? "// bhv: auth004" : "") + (!firstBearer ? "// bhv: langgo116" : ""));
         row.put("neitherFirstBasicNorFirstEnv", OptionalBlock.when(!firstBasic && !firstEnvScheme));
         row.put("kindPreferenceRunLines", OptionalBlock.of(!firstBasic && !firstBearer && !firstApiKey

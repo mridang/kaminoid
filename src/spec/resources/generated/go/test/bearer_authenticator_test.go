@@ -244,7 +244,7 @@ func TestBearerAuthenticator_GeneratedSchemeWrapperEmitsABearerHeaderAndMasksThe
 // A token with a control or non-ASCII character is refused whichever it is, so
 // CR/LF cannot inject a header and non-ASCII bytes are never mangled.
 // bhv: authbearer012
-func TestBearerAuthenticator_RejectsCRLFAndNonASCIICharactersPerRFC7230(t *testing.T) {
+func TestBearerAuthenticator_RejectsCRLFAndNonASCIICharactersThatRFC7230Forbids(t *testing.T) {
 	t.Parallel()
 	for _, token := range []string{"tok\r\nX-Injected: yes", "t\nok", "toké"} {
 		a, err := auth.NewBearerAuthenticator("https://api.example.com", token)
@@ -291,6 +291,48 @@ func TestBearerAuthenticator_TokenProviderIsCalledForEveryRequest(t *testing.T) 
 	}
 	if calls != 3 {
 		t.Errorf("expected the provider to be asked 3 times, got %d", calls)
+	}
+}
+
+// A synchronous token provider also serves the synchronous header getter.
+// bhv: merged197
+func TestBearerAuthenticator_ASynchronousTokenProviderAlsoServesTheSynchronousHeaderGetter(t *testing.T) {
+	t.Parallel()
+	a, err := auth.NewBearerAuthenticatorWithProvider("https://api.example.com", func(context.Context) (string, error) {
+		return "from-provider", nil
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got := a.AuthHeaders()["Authorization"]; got != "Bearer from-provider" {
+		t.Errorf("expected the provider's token from AuthHeaders, got %q", got)
+	}
+}
+
+// A token provider may return its value after a wait: this one blocks on a
+// channel that another goroutine fills.
+// bhv: merged204
+func TestBearerAuthenticator_ATokenProviderMayReturnItsValueAfterAWait(t *testing.T) {
+	t.Parallel()
+	ready := make(chan string, 1)
+	go func() { ready <- "late-token" }()
+	a, err := auth.NewBearerAuthenticatorWithProvider("https://api.example.com", func(ctx context.Context) (string, error) {
+		select {
+		case tok := <-ready:
+			return tok, nil
+		case <-ctx.Done():
+			return "", ctx.Err()
+		}
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	headers, err := a.AuthHeadersOrErrorContext(context.Background())
+	if err != nil {
+		t.Fatalf("AuthHeadersOrErrorContext failed: %v", err)
+	}
+	if got := headers["Authorization"]; got != "Bearer late-token" {
+		t.Errorf("expected the token the provider returned after its wait, got %q", got)
 	}
 }
 
@@ -419,5 +461,64 @@ func TestBearerAuthenticator_ASecretTokenIsSentAsItsValueAndNeverPrinted(t *test
 	}
 	if strings.Contains(fmt.Sprintf("%v %+v %#v", a, a, a), "opaque-value") {
 		t.Errorf("the authenticator printed the token")
+	}
+}
+
+// bhv: merged005
+func TestBearerAuthenticator_ABearerTokenWithOrdinaryPunctuationIsAcceptedAndSent(t *testing.T) {
+	t.Parallel()
+	token := "abc.def-ghi_jkl~+/=:@!"
+	a := mustBearer(t, "https://api.example.com", token)
+	if got, want := a.AuthHeaders()["Authorization"], "Bearer "+token; got != want {
+		t.Fatalf("Authorization header = %q, want %q", got, want)
+	}
+}
+
+// bhv: merged045
+func TestBearerAuthenticator_ACredentialMadeOnlyOfControlOrWhitespaceCharactersIsReportedAsEmpty(t *testing.T) {
+	t.Parallel()
+	for _, bad := range []string{"\x01\x02", "\f\v", " \t\r\n"} {
+		a, err := auth.NewBearerAuthenticator("https://api.example.com", bad)
+		if !errors.Is(err, auth.ErrInvalidBearerToken) {
+			t.Errorf("expected ErrInvalidBearerToken for %q, got %v", bad, err)
+		}
+		if a != nil {
+			t.Errorf("expected a nil authenticator for %q", bad)
+		}
+	}
+}
+
+// bhv: merged203
+func TestBearerAuthenticator_ATokenProviderIsAskedAgainForEachRequest(t *testing.T) {
+	t.Parallel()
+	calls := 0
+	provider := func(ctx context.Context) (string, error) {
+		calls++
+		return "xyz", nil
+	}
+	a, err := auth.NewBearerAuthenticatorWithProvider("https://api.example.com", provider)
+	if err != nil {
+		t.Fatalf("NewBearerAuthenticatorWithProvider failed: %v", err)
+	}
+	for range 2 {
+		if _, err := a.AuthHeadersOrErrorContext(context.Background()); err != nil {
+			t.Fatalf("AuthHeadersOrErrorContext failed: %v", err)
+		}
+	}
+	if calls != 2 {
+		t.Errorf("expected the provider to be asked for each of two requests, got %d calls", calls)
+	}
+}
+
+// bhv: merged179
+func TestBearerAuthenticator_AResolvedCredentialDoesNotFollowLaterChangesToTheEnvironment(t *testing.T) {
+	t.Setenv("KAMINOID_TEST_RESOLVED_TOKEN", "first")
+	resolved, err := auth.ResolveCredential("", "KAMINOID_TEST_RESOLVED_TOKEN", "token")
+	if err != nil {
+		t.Fatalf("ResolveCredential failed: %v", err)
+	}
+	t.Setenv("KAMINOID_TEST_RESOLVED_TOKEN", "second")
+	if resolved != "first" {
+		t.Errorf("expected the resolved credential to keep its value, got %q", resolved)
 	}
 }

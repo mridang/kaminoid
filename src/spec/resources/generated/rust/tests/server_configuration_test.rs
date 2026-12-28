@@ -378,8 +378,8 @@ fn a_server_variable_value_containing_replacement_patterns_is_substituted_litera
 /// SKILLS.md documents the `all_servers()` list next to the `server_N()`
 /// functions, like the other SDKs' Servers section.
 #[test]
-/* bhv: langrust047 */
-fn the_skills_guide_documents_every_server() {
+/* bhv: merged329 */
+fn the_skills_guide_documents_every_generated_server() {
     let skills = include_str!("../SKILLS.md");
     assert!(
         skills.contains("returning a `ServerConfiguration`, plus an `all_servers()` function returning a `Vec` of them."),

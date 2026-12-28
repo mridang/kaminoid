@@ -11,13 +11,28 @@ import 'package:test/test.dart';
 import 'package:petstore_client/petstore_client.dart';
 
 void main() {
+  group('call hook wiring', () {
+    test(
+      'the builder stores the call hook on the configuration it builds',
+      tags: ['merged264'],
+      () {
+        final hook = LoggingCallHook();
+        final config = ConfigurationBuilder().callHook(hook).build();
+        expect(identical(config.callHook, hook), isTrue);
+      },
+    );
+  });
   group('Configuration', () {
-    test('builder produces correct defaults', tags: ['config005'], () {
-      final config = ConfigurationBuilder().build();
+    test(
+      'a configuration built with no settings has the documented defaults',
+      tags: ['config005'],
+      () {
+        final config = ConfigurationBuilder().build();
 
-      expect(config.baseUrl, equals('/api/v3'));
-      expect(config.defaultHeaders, isEmpty);
-    });
+        expect(config.baseUrl, equals('/api/v3'));
+        expect(config.defaultHeaders, isEmpty);
+      },
+    );
 
     test('default configuration is stateless', tags: ['config014'], () {
       final config = Configuration.defaultConfiguration();
@@ -42,18 +57,6 @@ void main() {
       () {
         final builder = Configuration.builder();
         expect(builder, isA<ConfigurationBuilder>());
-      },
-    );
-
-    test(
-      'the configuration builder is reachable as a static entry point',
-      tags: ['langdart034'],
-      () {
-        final config = Configuration.builder()
-            .baseUrl('https://static.example.com')
-            .build();
-
-        expect(config.baseUrl, equals('https://static.example.com'));
       },
     );
 
@@ -159,7 +162,20 @@ void main() {
       },
     );
 
-    test('baseUrl overrides server', tags: ['config001'], () {
+    test(
+      'a base URL set on the builder takes precedence over a chosen server',
+      tags: ['config001'],
+      () {
+        final config = ConfigurationBuilder()
+            .server(ServerConfiguration(urlTemplate: 'https://api.example.com'))
+            .baseUrl('https://override.example.com')
+            .build();
+
+        expect(config.baseUrl, equals('https://override.example.com'));
+      },
+    );
+
+    test('the last base url set on the builder wins', tags: ['merged288'], () {
       final config = ConfigurationBuilder()
           .baseUrl('https://original.example.com')
           .baseUrl('https://override.example.com')
@@ -249,16 +265,20 @@ void main() {
       expect(config.baseUrl, equals('https://staging.example.com/api/v2'));
     });
 
-    test('builder sets all fields', tags: ['config010'], () {
-      final config = ConfigurationBuilder()
-          .baseUrl('https://all.example.com')
-          .defaultHeader('X-One', 'one')
-          .defaultHeaders({'X-Two': 'two'})
-          .build();
+    test(
+      'the builder carries every field that is set onto the built object',
+      tags: ['config010'],
+      () {
+        final config = ConfigurationBuilder()
+            .baseUrl('https://all.example.com')
+            .defaultHeader('X-One', 'one')
+            .defaultHeaders({'X-Two': 'two'})
+            .build();
 
-      expect(config.baseUrl, equals('https://all.example.com'));
-      expect(config.defaultHeaders, equals({'X-One': 'one', 'X-Two': 'two'}));
-    });
+        expect(config.baseUrl, equals('https://all.example.com'));
+        expect(config.defaultHeaders, equals({'X-One': 'one', 'X-Two': 'two'}));
+      },
+    );
 
     test('inspect masks sensitive default headers', tags: ['config015'], () {
       final config = ConfigurationBuilder()
@@ -275,22 +295,27 @@ void main() {
       expect(text, contains('***'));
     });
 
-    test('invalid server variable enum value raises', tags: ['config016'], () {
-      const server = ServerConfiguration(
-        urlTemplate: 'https://{env}.example.com',
-        variables: {
-          'env': ServerVariable(
-            defaultValue: 'api',
-            enumValues: ['api', 'staging'],
-          ),
-        },
-      );
+    test(
+      'a server variable value outside its enum is refused',
+      tags: ['config016'],
+      () {
+        const server = ServerConfiguration(
+          urlTemplate: 'https://{env}.example.com',
+          variables: {
+            'env': ServerVariable(
+              defaultValue: 'api',
+              enumValues: ['api', 'staging'],
+            ),
+          },
+        );
 
-      expect(
-        () => ConfigurationBuilder().server(server, {'env': 'invalid'}).build(),
-        throwsA(isA<ArgumentError>()),
-      );
-    });
+        expect(
+          () =>
+              ConfigurationBuilder().server(server, {'env': 'invalid'}).build(),
+          throwsA(isA<ArgumentError>()),
+        );
+      },
+    );
 
     test(
       'every builder setter returns the same builder so calls chain',
@@ -364,22 +389,30 @@ void main() {
       },
     );
 
-    test('builder produces independent instances', tags: ['config006'], () {
-      final builder = ConfigurationBuilder().baseUrl('https://example.com');
-      final first = builder.build();
-      final second = builder.build();
+    test(
+      'two objects built from one builder are separate instances',
+      tags: ['config006'],
+      () {
+        final builder = ConfigurationBuilder().baseUrl('https://example.com');
+        final first = builder.build();
+        final second = builder.build();
 
-      expect(first.baseUrl, equals(second.baseUrl));
-      expect(identical(first, second), isFalse);
-    });
-
-    test('the call hook is unset by default', tags: ['langdart035'], () {
-      expect(ConfigurationBuilder().build().callHook, isNull);
-    });
+        expect(first.baseUrl, equals(second.baseUrl));
+        expect(identical(first, second), isFalse);
+      },
+    );
 
     test(
-      'the builder stores the call hook and returns the builder',
-      tags: ['langdart036'],
+      'a configuration has no call hook until one is set',
+      tags: ['merged038'],
+      () {
+        expect(ConfigurationBuilder().build().callHook, isNull);
+      },
+    );
+
+    test(
+      'the call hook setter returns the same builder so calls chain',
+      tags: ['merged265'],
       () {
         final hook = _NoopHook();
         final builder = ConfigurationBuilder();
@@ -390,8 +423,8 @@ void main() {
     );
 
     test(
-      'the builder clears the call hook when given null',
-      tags: ['langdart037'],
+      'passing null to the builder clears the call hook',
+      tags: ['merged253'],
       () {
         final config = ConfigurationBuilder()
             .callHook(_NoopHook())

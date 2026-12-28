@@ -411,7 +411,7 @@ async fn discovery_follows_a_redirect_and_carries_none_of_the_transport_default_
 /// sends, and a request that sets no retries is sent once.
 #[tokio::test(flavor = "multi_thread")]
 /* bhv: authoidc055 */
-async fn a_discovery_request_answered_with_503_is_sent_again_under_the_retry_settings_of_the_transport(
+async fn a_discovery_request_answered_with_a_503_is_sent_again_under_the_transport_retry_settings_and_the_authorization_url_is_then_built(
 ) {
     let sent = Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let counter = sent.clone();
@@ -726,7 +726,7 @@ async fn a_discovery_document_without_a_token_endpoint_is_refused() {
 
 #[tokio::test]
 /* bhv: authoauthtwotokenmgr030 */
-async fn raises_when_no_api_client_injected() {
+async fn a_call_without_an_injected_api_client_raises_an_error() {
     let auth = create_authenticator();
 
     let err = auth
@@ -799,7 +799,7 @@ fn the_authenticator_reports_the_host_it_was_configured_with() {
 
 #[test]
 /* bhv: authbasic006 */
-fn the_string_form_of_the_authenticator_masks_its_secret() {
+fn the_string_form_of_an_oauth_scheme_masks_the_client_secret() {
     let auth = create_authenticator();
     let debug = format!("{:?}", auth);
     assert!(!debug.contains("my-client-secret"));
@@ -1968,7 +1968,7 @@ async fn a_rejected_id_token_leaves_no_session_behind() {
 
 #[tokio::test(flavor = "multi_thread")]
 /* bhv: authoidc950 */
-async fn a_token_restored_before_the_first_discovery_needs_no_code_exchange_and_a_revoked_one_needs_a_new_exchange(
+async fn a_token_restored_before_discovery_authenticates_without_a_code_exchange_and_after_it_is_revoked_the_authenticator_raises_the_must_exchange_code_error(
 ) {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue(DISCOVERY, 200);

@@ -88,13 +88,11 @@ import Testing
    * `***` redaction marker. */
   // bhv: authbearer011
   @Test("the string form of a bearer authenticator masks the token")
-  func testTheStringFormOfTheBearerAuthenticatorMasksTheToken() async throws {
-    let auth = try BearerAuthenticator(host: "https://api.example.com", token: "xyz")
+  func testTheStringFormOfABearerAuthenticatorMasksTheToken() async throws {
+    let auth = try BearerAuthenticator(host: "https://api.example.com", token: "super-secret-token")
     let description = String(describing: auth)
-    #expect(!description.contains("token=xyz"))
+    #expect(!description.contains("super-secret-token"))
     #expect(description.contains("***"))
-    /* Everything except the secret stays visible. */
-    #expect(description == "BearerAuthenticator(host: https://api.example.com, token: ***)")
     #expect(String(reflecting: auth) == description)
   }
 
@@ -157,7 +155,9 @@ import Testing
     ),
   ])
   // bhv: authbearer012
-  func testRejectsAnEmptyOrNonPrintableBearerTokenAtConstruction(token: String, message: String) {
+  func testABearerTokenThatIsEmptyOrNotPrintableIsRejectedAtConstruction(
+    token: String, message: String
+  ) {
     #expect(throws: ConfigurationException.invalidArgument(message)) {
       _ = try BearerAuthenticator(host: "https://api.example.com", token: token)
     }
@@ -385,8 +385,8 @@ import Testing
   }
 
   // bhv: authbearer012
-  @Test("rejects CRLF and non ASCII characters per RFC 7230")
-  func testRejectsCRLFAndNonASCIICharactersPerRFC7230() {
+  @Test("rejects crlf and non ascii characters that rfc 7230 forbids")
+  func testRejectsCrlfAndNonAsciiCharactersThatRfc7230Forbids() {
     #expect(
       throws: ConfigurationException.invalidArgument(
         "Bearer token must contain only printable ASCII characters (RFC 7230 \u{A7}3.2.6)")
@@ -409,6 +409,8 @@ import Testing
     let auth = try BearerAuthenticator(host: "https://api.example.com", token: "masked-token-value")
     #expect(auth.description.contains("host: https://api.example.com"))
     #expect(!auth.description.contains("masked-token-value"))
+    /* Everything except the secret stays visible. */
+    #expect(auth.description == "BearerAuthenticator(host: https://api.example.com, token: ***)")
   }
 
   // bhv: authbearer015
@@ -459,8 +461,8 @@ import Testing
   }
 
   // bhv: lifecycle006
-  @Test("the bearer authenticator rejects CRLF and non ASCII characters per RFC 7230")
-  func testTheBearerAuthenticatorRejectsCRLFAndNonASCIICharactersPerRFC7230() {
+  @Test("the bearer authenticator rejects CRLF and non ASCII characters that RFC 7230 forbids")
+  func testTheBearerAuthenticatorRejectsCrlfAndNonAsciiCharactersThatRfc7230Forbids() {
     #expect(
       throws: ConfigurationException.invalidArgument(
         "Bearer token must contain only printable ASCII characters (RFC 7230 \u{A7}3.2.6)")
@@ -539,9 +541,19 @@ import Testing
     }
   }
 
+  /* A credential given in code is used even when its environment variable is set to an empty value. */
+  // bhv: merged044
+  @Test("a credential given in code is used when the environment variable is empty")
+  func testACredentialGivenInCodeIsUsedWhenTheEnvironmentVariableIsEmpty() throws {
+    let value = try BaseAuthenticator.credential(
+      "explicit-token", name: "token", variable: "EXAMPLE_TOKEN", environment: ["EXAMPLE_TOKEN": ""]
+    )
+    #expect(value == "explicit-token")
+  }
+
   /* A token returned by a token provider is sent under the same Bearer prefix rule as a static token. */
   // bhv: misc194
-  @Test("a token from a token provider is sent under the same bearer prefix rule as a static token")
+  @Test("a token from a token provider is sent under the same Bearer prefix rule as a static token")
   func testATokenFromATokenProviderIsSentUnderTheSameBearerPrefixRuleAsAStaticToken() async throws {
     let auth = BearerAuthenticator(host: "https://api.example.com", tokenProvider: { "Bearer xyz" })
     #expect(try await auth.authHeaders() == ["Authorization": "Bearer xyz"])
@@ -576,5 +588,41 @@ import Testing
     let headers = try await auth.authHeaders()
     #expect(headers["Authorization"] == "Bearer opaque-value")
     #expect(!String(describing: auth).contains("opaque-value"))
+  }
+
+  // bhv: merged204
+  @Test("a token provider may return its value asynchronously")
+  func testATokenProviderMayReturnItsValueAsynchronously() async throws {
+    let authenticator = BearerAuthenticator(
+      host: "https://api.example.com",
+      tokenProvider: {
+        try await _Concurrency.Task.sleep(nanoseconds: 1_000_000)
+        return "async-token"
+      })
+
+    let headers = try await authenticator.authHeaders()
+
+    #expect(headers["Authorization"] == "Bearer async-token")
+  }
+
+  // bhv: merged233
+  @Test("concurrent reads of a token provider each receive the same token")
+  func testConcurrentReadsOfATokenProviderEachReceiveTheSameToken() async throws {
+    let authenticator = BearerAuthenticator(
+      host: "https://api.example.com", tokenProvider: { "shared-token" })
+
+    let values = try await withThrowingTaskGroup(of: String?.self) { group -> [String?] in
+      for _ in 0..<8 {
+        group.addTask { try await authenticator.authHeaders()["Authorization"] }
+      }
+      var collected: [String?] = []
+      for try await value in group {
+        collected.append(value)
+      }
+      return collected
+    }
+
+    #expect(values.count == 8)
+    #expect(values.allSatisfy { $0 == "Bearer shared-token" })
   }
 }

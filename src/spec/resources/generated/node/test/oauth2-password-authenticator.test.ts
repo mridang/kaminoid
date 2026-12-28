@@ -137,7 +137,7 @@ describe("OAuth2PasswordAuthenticator", () => {
   });
 
   // bhv: authoauthtwoclientcred011
-  test("sends client id and secret", async () => {
+  test("the token request sends the client id and secret", async () => {
     await authenticator.getAuthHeadersAsync();
 
     const body = mockClient.lastBody as string;
@@ -147,7 +147,7 @@ describe("OAuth2PasswordAuthenticator", () => {
   });
 
   // bhv: authoauthtwoclientcred008
-  test("returns authorization bearer header", async () => {
+  test("the access token is returned as a bearer authorization header", async () => {
     mockClient.responseBody = JSON.stringify({
       access_token: "tok-pwd",
       expires_in: 3600,
@@ -185,7 +185,7 @@ describe("OAuth2PasswordAuthenticator", () => {
   });
 
   // bhv: authoauthtwopassword004
-  test("invalidateAccessToken keeps the refresh token and refreshes with it", async () => {
+  test("invalidate access token keeps the refresh token and refreshes with it", async () => {
     mockClient.queued = [
       {
         status: 200,
@@ -207,12 +207,12 @@ describe("OAuth2PasswordAuthenticator", () => {
   });
 
   // bhv: authoauthtwoauthcode014
-  test("get host returns configured host", () => {
+  test("the authenticator reports the host it was configured with", () => {
     expect(authenticator.getHost()).toBe("https://api.example.com");
   });
 
   // bhv: authbasic006
-  it("the password authenticator hides its secrets when printed", () => {
+  it("the string form of the password scheme masks the client secret and the password", () => {
     expect(util.inspect(authenticator)).not.toContain("my-client-secret");
     expect(util.inspect(authenticator)).not.toContain("testpass");
     expect(JSON.stringify(authenticator)).not.toContain("my-client-secret");
@@ -314,7 +314,7 @@ describe("OAuth2PasswordAuthenticator", () => {
   });
 
   // bhv: authoauthtwopassword017
-  test("the first grant goes to tokenUrl and the refresh grant to refreshUrl", async () => {
+  test("the first grant goes to token url and the refresh grant to refresh url", async () => {
     const refreshing = new OAuth2PasswordAuthenticator(
       "https://api.example.com",
       "my-client-id",
@@ -365,7 +365,7 @@ describe("OAuth2PasswordAuthenticator", () => {
   });
 
   // bhv: authoauthtwopassword020
-  test("without a refreshUrl the refresh grant also goes to tokenUrl", async () => {
+  test("without a refresh url the refresh grant also goes to token url", async () => {
     mockClient.queued = [
       {
         status: 200,
@@ -502,7 +502,7 @@ describe("OAuth2PasswordAuthenticator", () => {
 
 describe("OAuth2PasswordAuthenticator token parameters and revocation", () => {
   // bhv: authoauthtwopassword950
-  test("the password authenticator sends its token parameters hands its token to the listener and revokes it with its own client authentication", async () => {
+  test("the password authenticator sends its token parameters, hands its token to the listener and revokes it with its own client authentication", async () => {
     const auth = new OAuth2PasswordAuthenticator(
       "https://api.example.com",
       "my-client-id",

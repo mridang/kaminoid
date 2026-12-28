@@ -387,7 +387,7 @@ func TestComposedSchema_ASingleVariantAnyOfIsItsOwnActualAndMatchedInstance(t *t
 }
 
 // bhv: unions014
-func TestComposedSchema_APetTreatmentPayloadDecodesToAMedication(t *testing.T) {
+func TestComposedSchema_AnAnyofValueWithAMedicationPayloadDecodesToItsMedicationVariant(t *testing.T) {
 	t.Parallel()
 	// Single-variant payload: only the Medication variant validates, so only
 	// it is retained and no other variant is kept.
@@ -694,6 +694,9 @@ func TestComposedSchema_AnAllOfPetWithOwnerRoundTripPreservesAllFields(t *testin
 	if err := json.Unmarshal(data, &restored); err != nil {
 		t.Fatalf("failed to deserialize after round-trip: %v", err)
 	}
+	if restored.Name != "Buddy" || restored.OwnerName != "Jane Smith" {
+		t.Errorf("expected the name and owner name to survive, got %q and %v", restored.Name, restored.OwnerName)
+	}
 }
 
 // ── oneOf of byte variants: SetPetAvatarThumbnailRequest ──
@@ -725,7 +728,7 @@ func TestComposedSchema_ScalarBase64StringResolvesToTheScalarVariantNotAList(t *
 }
 
 // bhv: unions023
-func TestComposedSchema_AByteVariantOfAOneOfRoundTripsThroughBase64(t *testing.T) {
+func TestComposedSchema_AByteVariantOfAOneofRoundTripsThroughBase64Text(t *testing.T) {
 	t.Parallel()
 
 	// (1) Scalar variant: a base64 STRING on the wire decodes to the scalar
@@ -831,7 +834,7 @@ func TestComposedSchema_WhenAPayloadMatchesSeveralUnionVariantsDecodingPicksTheF
 }
 
 // bhv: unions022
-func TestComposedSchema_AnArrayOfByteVariantOfAOneOfRoundTripsThroughBase64(t *testing.T) {
+func TestComposedSchema_AnArrayOfByteVariantOfAOneofRoundTripsThroughBase64Text(t *testing.T) {
 	t.Parallel()
 
 	a := models.NewSetPetAvatarThumbnailRequest([]byte{0x01, 0x02})
@@ -871,6 +874,20 @@ func TestComposedSchema_AOneOfWrappersTypedAccessorReturnsTheHeldVariantAndNothi
 	}
 	if got, ok := union.AsByteSliceSlice(); ok || got != nil {
 		t.Errorf("expected nothing for the other variant, got %v (ok=%v)", got, ok)
+	}
+}
+
+// An anyOf value decoded from a payload that matches two variants equals the value a factory builds from the same two variants.
+// bhv: merged105
+func TestComposedSchema_AnAnyOfValueThatMatchedTwoVariantsEqualsTheValueAFactoryBuildsFromThem(t *testing.T) {
+	t.Parallel()
+	var decoded models.PetTreatment
+	if err := json.Unmarshal([]byte(`{"drugName":"Amoxicillin","procedureName":"Neuter"}`), &decoded); err != nil {
+		t.Fatalf("failed to deserialize PetTreatment: %v", err)
+	}
+	built := models.NewPetTreatment(models.Medication{DrugName: "Amoxicillin"}, models.Surgery{ProcedureName: "Neuter"})
+	if !decoded.Equal(&built) {
+		t.Errorf("expected the decoded treatment to equal the factory-built one, got %v and %v", decoded, built)
 	}
 }
 
@@ -957,8 +974,8 @@ func TestComposedSchema_SerializingAUnionHoldingAValueOutsideItsVariantsFailsWit
 	}
 }
 
-// bhv: langgo143
-func TestComposedSchema_AUnionPrintsTheValueItHoldsAloneAndInsideAModel(t *testing.T) {
+// bhv: merged211
+func TestComposedSchema_AUnionPrintsTheValueItHoldsRatherThanItsTypeName(t *testing.T) {
 	t.Parallel()
 	level := models.NewReadingLevelFromString("novice")
 	if got := level.String(); got != `"novice"` {
@@ -974,7 +991,7 @@ func TestComposedSchema_AUnionPrintsTheValueItHoldsAloneAndInsideAModel(t *testi
 }
 
 // bhv: unions044
-func TestComposedSchema_EachUnionVariantHasATypedConstructorOrFactoryAndATypedAccessorThatIdentifyIt(t *testing.T) {
+func TestComposedSchema_EachVariantOfAUnionHasATypedConstructorOrFactoryAndATypedAccessorThatIdentifyTheVariant(t *testing.T) {
 	t.Parallel()
 	drug := "Amoxicillin"
 	treatment := models.NewPetTreatmentFromMedication(models.Medication{DrugName: drug})
@@ -991,12 +1008,16 @@ func TestComposedSchema_EachUnionVariantHasATypedConstructorOrFactoryAndATypedAc
 	}
 }
 
-// bhv: langgo027
-func TestComposedSchema_ComposedSchemaTreatmentMarshalRejectsAvalueThatIsNotAvariant(t *testing.T) {
+// The accessor of a value type variant that is not held reports false, not a zero that looks held.
+// bhv: unions044
+func TestComposedSchema_TheAccessorOfAValueTypeVariantThatIsNotHeldReportsFalseNotAZeroThatLooksHeld(t *testing.T) {
 	t.Parallel()
-	treatment := models.NewPetTreatment("rest")
-	if _, err := json.Marshal(treatment); err == nil || !strings.Contains(err.Error(), "is not a variant of PetTreatment") {
-		t.Errorf("expected a not-a-variant error, got %v", err)
+	level := models.NewReadingLevelFromString("advanced")
+	if _, ok := level.AsInt64(); ok {
+		t.Error("expected AsInt64 to report false for a string variant")
+	}
+	if n, ok := models.NewReadingLevelFromInt64(0).AsInt64(); !ok || n != 0 {
+		t.Errorf("expected a held zero to report true, got %d and %v", n, ok)
 	}
 }
 

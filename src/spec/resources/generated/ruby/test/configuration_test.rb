@@ -75,7 +75,7 @@ describe Petstore::Client::Configuration do
   end
 
   # bhv: config010
-  it 'builder sets all fields' do
+  it 'the builder carries every field that is set onto the built object' do
     config = Petstore::Client::Configuration.builder
       .base_url('https://api.example.com')
       .default_header('Authorization', 'Bearer token')
@@ -275,7 +275,7 @@ describe Petstore::Client::Configuration do
   end
 
   # bhv: config006
-  it 'builder produces independent instances' do
+  it 'two objects built from one builder are separate instances' do
     builder = Petstore::Client::Configuration.builder
       .base_url('https://example.com')
     first = builder.build
@@ -331,14 +331,14 @@ describe Petstore::Client::Configuration do
     _(config.default_headers).must_equal({ 'X-Bulk' => 'bulk', 'X-Single' => 'single' })
   end
 
-  # bhv: langruby028
-  it 'a client has no call hook by default' do
+  # bhv: merged038
+  it 'a configuration has no call hook until one is set' do
     _(Petstore::Client::Configuration.builder.build.call_hook).must_be_nil
     _(Petstore::Client::Configuration.default_configuration.call_hook).must_be_nil
   end
 
-  # bhv: langruby029
-  it 'the call hook builder sets the hook and returns the builder' do
+  # bhv: merged265
+  it 'the call hook setter returns the same builder so calls chain' do
     hook = RecordingCallHook.new
     builder = Petstore::Client::Configuration.builder
 
@@ -346,8 +346,8 @@ describe Petstore::Client::Configuration do
     _(builder.build.call_hook).must_be_same_as(hook)
   end
 
-  # bhv: langruby030
-  it 'the call hook builder removes the hook when given null' do
+  # bhv: merged253
+  it 'passing null to the builder clears the call hook' do
     config = Petstore::Client::Configuration.builder.call_hook(RecordingCallHook.new).call_hook(nil).build
 
     _(config.call_hook).must_be_nil
@@ -391,5 +391,19 @@ describe Petstore::Client::Configuration do
     _(text).must_include 'http://api.example.com'
     _(text).must_include 'X-Public'
     _(text).wont_include 'secret-token'
+  end
+
+  # bhv: merged288
+  it 'the last base url set on the builder wins' do
+    config = Petstore::Client::Configuration.builder.base_url('https://first.example.com').base_url('https://second.example.com').build
+    _(config.base_url).must_equal 'https://second.example.com'
+  end
+
+  # bhv: merged264
+  it 'the builder stores the call hook on the configuration it builds' do
+    hook = Petstore::Client::CallHook.chain
+    config = Petstore::Client::Configuration.builder.call_hook(hook).build
+    _(config.call_hook).must_be_same_as hook
+    _(Petstore::Client::Configuration.builder.build.call_hook).must_be_nil
   end
 end

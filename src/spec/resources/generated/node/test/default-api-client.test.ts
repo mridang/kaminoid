@@ -375,8 +375,8 @@ describe("DefaultApiClient", () => {
       expect((error as NetworkTimeoutException).statusCode).toBe(0);
     });
 
-    // bhv: redirects002
-    test("a redirect chain inside the budget completes", async () => {
+    // bhv: merged173
+    test("a redirect chain that completes inside the timeout budget returns its final response.", async () => {
       const chasmUrl = process.env["CHASM_HTTP_URL"]!;
       const client = new DefaultApiClient(
         TransportOptions.builder().timeout(5000).build(),
@@ -395,7 +395,7 @@ describe("DefaultApiClient", () => {
 
   describe("multi-value response headers", () => {
     // bhv: transport022
-    test("repeated Link lines stay separate values in order", async () => {
+    test("a repeated response header is returned as the platform gives it, in order", async () => {
       const chasmUrl = process.env["CHASM_HTTP_URL"]!;
 
       const response = await new DefaultApiClient().sendRequest(
@@ -608,7 +608,7 @@ describe("DefaultApiClient", () => {
   });
 
   // bhv: redirects004
-  test("follows redirects when enabled", async () => {
+  test("a redirect response is followed when redirects are enabled", async () => {
     const chasmUrl = process.env["CHASM_HTTP_URL"]!;
 
     const transport = TransportOptions.builder().followRedirects(true).build();
@@ -643,7 +643,7 @@ describe("DefaultApiClient", () => {
   });
 
   // bhv: redirects010
-  test("a 3xx whose location is absent or unparseable comes back as the redirect response", async () => {
+  test("a 3xx whose Location is absent or unparseable comes back as the redirect response", async () => {
     const chasmUrl = process.env["CHASM_HTTP_URL"]!;
     const client = new DefaultApiClient(
       TransportOptions.builder().followRedirects(true).build(),
@@ -864,7 +864,7 @@ describe("DefaultApiClient", () => {
   });
 
   // bhv: redirects006
-  test("respects maxRedirects limit", () => {
+  test("respects max Redirects limit", () => {
     const transport = TransportOptions.builder()
       .followRedirects(true)
       .maxRedirects(5)
@@ -962,18 +962,21 @@ describe("DefaultApiClient", () => {
 
   const zstdAvailable = typeof zlib.zstdDecompress === "function";
   // bhv: transport006
-  (zstdAvailable ? test : test.skip)("decompresses zstd response", async () => {
-    const client = new DefaultApiClient();
-    const response = await client.sendRequest(
-      "GET",
-      compressedUrl("zstd"),
-      { "Accept-Encoding": "zstd" },
-      null,
-    );
+  (zstdAvailable ? test : test.skip)(
+    "a zstd response from the fixture server is decompressed",
+    async () => {
+      const client = new DefaultApiClient();
+      const response = await client.sendRequest(
+        "GET",
+        compressedUrl("zstd"),
+        { "Accept-Encoding": "zstd" },
+        null,
+      );
 
-    expect(response.statusCode).toBe(200);
-    expect(JSON.parse(response.body)).toEqual(fixtureBody);
-  });
+      expect(response.statusCode).toBe(200);
+      expect(JSON.parse(response.body)).toEqual(fixtureBody);
+    },
+  );
 
   /*
    * Regression: POST/PUT/PATCH with body == null must emit an
@@ -1189,8 +1192,8 @@ describe("DefaultApiClient redirect misc behaviours", () => {
     return calls;
   }
 
-  // bhv: misc124
-  it("a request body is not replayed across a 301 from HTTPS to HTTP and the call fails", async () => {
+  // bhv: merged007
+  it("a body is not replayed across a redirect from https to http", async () => {
     const calls = scriptFetch([
       { status: 301, location: "http://api.example/plain" },
       { status: 200 },
@@ -1445,7 +1448,7 @@ describe("DefaultApiClient retry misc behaviours", () => {
   });
 
   // bhv: misc170
-  test("a TLS or certificate failure is a network error on the first attempt and is never retried", async () => {
+  test("a tls or certificate failure is a network error on the first attempt and is never retried", async () => {
     const tlsFailure = new TypeError("fetch failed", {
       cause: Object.assign(
         new Error("unable to verify the first certificate"),
@@ -1457,6 +1460,42 @@ describe("DefaultApiClient retry misc behaviours", () => {
       clientFor(transport.fetch).sendRequest("GET", url, {}, null),
     ).rejects.toBeInstanceOf(NetworkException);
     expect(transport.methods).toHaveLength(1);
+  });
+
+  // bhv: misc170
+  test("every tls or certificate failure is recognised even when it is wrapped", async () => {
+    const codes = [
+      "UNABLE_TO_VERIFY_LEAF_SIGNATURE",
+      "SELF_SIGNED_CERT_IN_CHAIN",
+      "CERT_HAS_EXPIRED",
+      "ERR_TLS_CERT_ALTNAME_INVALID",
+      "ERR_SSL_WRONG_VERSION_NUMBER",
+    ];
+    for (const code of codes) {
+      const wrapped = new TypeError("fetch failed", {
+        cause: new Error("wrapper", {
+          cause: Object.assign(new Error("tls"), { code }),
+        }),
+      });
+      const transport = scripted([wrapped, 200]);
+      await expect(
+        clientFor(transport.fetch).sendRequest("GET", url, {}, null),
+      ).rejects.toBeInstanceOf(NetworkException);
+      expect(transport.methods).toHaveLength(1);
+    }
+  });
+
+  // bhv: misc170
+  test("other failures are not tls or certificate failures", async () => {
+    const transport = scripted([connectionDropped(), 200]);
+    const response = await clientFor(transport.fetch).sendRequest(
+      "GET",
+      url,
+      {},
+      null,
+    );
+    expect(response.statusCode).toBe(200);
+    expect(transport.methods).toHaveLength(2);
   });
 
   // bhv: misc186

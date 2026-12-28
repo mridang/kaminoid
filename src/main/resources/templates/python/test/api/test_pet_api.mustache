@@ -124,6 +124,10 @@ async def _capture_get(
 
 
 class TestPetApi:
+    @pytest.mark.bhv("merged147")
+    def test_an_operation_that_is_not_deprecated_carries_no_deprecation_marker(self) -> None:
+        assert '.. deprecated::' not in (PetApi.add_pet.__doc__ or '')
+
     """Test suite for PetApi operations."""
 
     @pytest.fixture(autouse=True)
@@ -878,7 +882,7 @@ class TestPetApi:
         ],
     )
     @pytest.mark.bhv("operations059")
-    async def test_get_pet_tag_sends_byte_parameters_as_standard_padded_base64(
+    async def test_a_byte_array_parameter_is_sent_as_one_padded_base64_string(
         self, raw: bytes, query: str, header: str, mount: Any
     ) -> None:
         captured = await _capture_get(
@@ -923,6 +927,10 @@ class TestPetApi:
         sent = {name.lower(): value for name, value in captured['headers'].items()}
         assert sent['cookie'] == 'session=abc'
 
+    @pytest.mark.bhv("merged252")
+    def test_parameter_description_prose_from_the_spec_reaches_the_generated_doc_comment_verbatim(self) -> None:
+        assert 'session: Session token: "a<b>" & it\'s required' in (GetPetSummaryOptions.__doc__ or '')
+
     @pytest.mark.bhv("operations056")
     async def test_get_pet_summary_refuses_an_empty_required_cookie_before_sending(self) -> None:
         api = PetApi(config=Configuration.builder().base_url('http://localhost').build())
@@ -966,8 +974,8 @@ class TestPetApi:
         sent = {name.lower(): value for name, value in captured['headers'].items()}
         assert sent['x-criteria'] == 'breed,lab,min_age,3'
 
-    @pytest.mark.bhv("langpython238")
-    async def test_an_empty_object_in_a_non_exploded_form_query_is_sent_as_an_empty_value(self, mount: Any) -> None:
+    @pytest.mark.bhv("merged117")
+    async def test_an_empty_non_exploded_object_or_array_in_a_query_is_sent_as_an_empty_value(self, mount: Any) -> None:
         captured = await _capture_get(
             mount,
             lambda api: api.get_pet_tag(
@@ -1156,7 +1164,7 @@ class TestPetApi:
         assert '%3A' not in captured['path']
 
     @pytest.mark.bhv("operations052")
-    async def test_get_pet_by_name_raises_when_required_path_param_is_empty(self) -> None:
+    async def test_an_empty_required_path_parameter_is_refused(self) -> None:
         api = PetApi(config=Configuration.builder().base_url('http://localhost').build())
         with pytest.raises(
             ValueError,
@@ -1207,6 +1215,14 @@ class TestPetApi:
             lambda api: api.get_pet_by_note(GetPetByNoteOptions(note=None, rank=None)),
         )
         assert captured['path'].endswith('?note=&rank=')
+
+        per_call = await _capture_get(
+            mount,
+            lambda api: api.find_pets_by_status(FindPetsByStatusOptions(headers={'X-Trace': 'call'})),
+            'application/json',
+            b'[]',
+        )
+        assert {name.lower(): value for name, value in per_call['headers'].items()}['x-trace'] == 'call'
 
     @pytest.mark.bhv("operations159")
     async def test_a_non_null_required_nullable_query_parameter_is_sent_with_its_value(self, mount: Any) -> None:
@@ -1401,7 +1417,7 @@ class TestPetApiErrorHandling:
 
     @pytest.mark.bhv("serialization860")
     @pytest.mark.parametrize('body', ['"dGVzdA=="', '[1,2,3]', '5', 'true', 'null'])
-    async def test_a_binary_result_keeps_the_bytes_of_a_json_body_and_only_a_json_string_is_decoded_as_base64(
+    async def test_a_binary_result_keeps_the_bytes_of_a_json_body_and_only_a_json_string_is_base64_decoded(
         self, body: str, mount: Any
     ) -> None:
         api = _create_mock_server(mount, 200, 'application/json', body)
@@ -1563,7 +1579,7 @@ class TestPetApiErrorHandling:
         assert sent.get('authorization') == 'Bearer bearer-token'
 
     @pytest.mark.bhv("operations080")
-    async def test_add_pet_uses_the_first_declared_scheme_the_client_holds_a_credential_for(self, mount: Any) -> None:
+    async def test_test_add_pet_uses_the_first_declared_scheme_the_client_holds_a_credential_for(self, mount: Any) -> None:
         pet = Pet(id=1, name='FirstSchemeDog', photoUrls={'http://example.com/f.jpg'})
         captured = await _capture_get(
             mount,
@@ -1672,8 +1688,8 @@ class TestPetApiErrorHandling:
             assert lines == [':param options: ' + expected], method.__name__
 
     @pytest.mark.parametrize('method', [PetApi.get_pet_summary, PetApi.get_pet_summary_with_http_info])
-    @pytest.mark.bhv("langpython001")
-    def test_operation_prose_reaches_the_docstring_verbatim(self, method: Any) -> None:
+    @pytest.mark.bhv("merged250")
+    def test_operation_prose_from_the_spec_reaches_the_generated_doc_comment_verbatim(self, method: Any) -> None:
         import inspect
 
         doc = inspect.getdoc(method)
@@ -1970,8 +1986,8 @@ class TestPetApiMocking:
 
 
 class TestProtocolDocumentation:
-    @pytest.mark.bhv("langpython237")
-    def test_a_deprecated_operation_is_marked_on_the_protocol_as_on_the_class(self) -> None:
+    @pytest.mark.bhv("merged057")
+    def test_a_deprecated_operation_is_marked_on_its_interface_type_as_it_is_on_the_class(self) -> None:
         protocol = PetApiProtocol.find_pets_by_status
         assert 'This operation is deprecated.' in str(PetApi.find_pets_by_status.__doc__)
         assert 'This operation is deprecated.' in str(protocol.__doc__)
@@ -2144,7 +2160,7 @@ class TestPetApiRequestControls:
         ['', '/pet/7', 'pet/7', 'ftp://example.test/a', 'https://', '//example.test/a', 'http://a:b/', 'http://a/\r\nb'],
     )
     @pytest.mark.bhv("options964")
-    async def test_a_request_url_that_is_not_an_absolute_http_url_is_refused_before_any_request(
+    async def test_a_request_url_that_is_not_an_absolute_http_or_https_url_is_refused_with_the_canonical_message_before_any_request_is_sent(
         self, recorded_pets: Any, text: str
     ) -> None:
         server = recorded_pets()
@@ -2229,7 +2245,7 @@ class TestPetApiRequestControls:
             await api.add_pet_as_request(cast(Pet, None))
 
     @pytest.mark.bhv("operations963")
-    async def test_the_printed_form_of_a_built_request_shows_no_query_no_header_and_no_body(
+    async def test_the_printed_form_of_a_built_request_shows_its_method_and_url_without_the_query_and_never_a_header_or_the_body(
         self, recorded_pets: Any
     ) -> None:
         server = recorded_pets()
@@ -2259,6 +2275,16 @@ class TestPetApiRequestControls:
             assert stream.status_code == 200
             assert stream.headers.get('X-Rate') == '9'
             assert await stream.read_all() == b'{"id":7,"name":"rex","photoUrls":[]}'
+
+    @pytest.mark.bhv("merged333")
+    async def test_the_streaming_response_method_asks_the_server_for_json(self, mount: Any) -> None:
+        async def call(api: PetApi) -> None:
+            async with await api.get_pet_by_id_with_streaming_response(7) as stream:
+                assert stream.status_code == 200
+
+        captured = await _capture_get(mount, call)
+
+        assert [value for name, value in captured['header_lines'] if name.lower() == 'accept'] == ['application/json']
 
     @pytest.mark.bhv("streaming961")
     async def test_the_with_streaming_response_method_raises_the_typed_error_of_a_status_outside_2xx(

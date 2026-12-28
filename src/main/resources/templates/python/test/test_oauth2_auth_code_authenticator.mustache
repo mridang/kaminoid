@@ -110,11 +110,21 @@ class TestOAuth2AuthorizationCodeAuthenticator:
             auth.get_auth_headers()
 
     @pytest.mark.bhv("authoauthtwoauthcode010")
-    def test_exchanging_an_empty_authorization_code_is_refused(self) -> None:
+    def test_an_empty_authorization_code_is_refused_with_the_canonical_message(self) -> None:
         auth = _create_authenticator()
         auth.set_api_client(_ScriptedApiClient())
         with pytest.raises(ValueError, match='^Authorization code must not be empty$'):
             auth.exchange_code('')
+
+    @pytest.mark.bhv("merged141")
+    def test_an_oauth2_authorization_code_error_is_a_plain_value_error_with_no_source(self) -> None:
+        auth = _create_authenticator()
+        auth.set_api_client(_ScriptedApiClient())
+        with pytest.raises(ValueError) as exc_info:
+            auth.exchange_code('')
+        assert type(exc_info.value) is ValueError
+        assert exc_info.value.__cause__ is None
+        assert exc_info.value.__context__ is None
 
     @pytest.mark.bhv("authoauthtwoauthcode011")
     def test_exchange_code_rejects_whitespace_only_code(self) -> None:
@@ -143,7 +153,7 @@ class TestOAuth2AuthorizationCodeAuthenticator:
             auth.get_auth_headers()
 
     @pytest.mark.bhv("authoauthtwoauthcode007")
-    def test_builds_authorization_url_with_state(self) -> None:
+    def test_the_authorization_url_carries_the_state_value(self) -> None:
         auth = _create_authenticator()
 
         url = auth.build_authorization_url(state='csrf-state-123')
@@ -213,7 +223,7 @@ class TestOAuth2AuthorizationCodeAuthenticator:
         assert headers['Authorization'] == 'Bearer access_2'
 
     @pytest.mark.bhv("authoauthtwoauthcode027")
-    def test_a_request_made_before_the_authorization_code_is_exchanged_fails(self) -> None:
+    def test_a_call_with_an_authorization_code_that_was_never_exchanged_fails_before_it_is_sent(self) -> None:
         # Requesting a token before the code exchange is a wrong call order:
         # the invalid-state RuntimeError, not an SDK error.
         auth = _create_authenticator()
@@ -224,7 +234,7 @@ class TestOAuth2AuthorizationCodeAuthenticator:
         assert not isinstance(exc_info.value, {{rootErrorClassName}})
 
     @pytest.mark.bhv("authoauthtwoauthcode014")
-    def test_get_host_returns_configured_host(self) -> None:
+    def test_the_authenticator_reports_the_host_it_was_configured_with(self) -> None:
         auth = _create_authenticator()
 
         assert auth.get_host() == 'https://api.example.com'
@@ -315,7 +325,7 @@ class TestAuthorizationUrlEncoding:
         )
 
     @pytest.mark.bhv("auth014")
-    def test_the_authorization_url_encodes_spaces_between_scopes_as_percent_20_and_never_as_a_plus_sign(self) -> None:
+    def test_the_authorization_url_encodes_spaces_between_scopes_as_20_and_never_as_a_plus_sign(self) -> None:
         url = _create_authenticator().build_authorization_url()
 
         assert _without_pkce(url) == (
@@ -578,7 +588,7 @@ class TestAuthorizationCodeSession:
 
 class TestUserAuthWrapper:
     @pytest.mark.bhv("authoauthtwoauthcode020")
-    def test_scheme_wrapper_sends_the_spec_scopes_and_urls(self) -> None:
+    def test_the_password_scheme_wrapper_sends_the_spec_scopes_and_urls(self) -> None:
         from {{packageName}}.auth.oauth.user_auth_authorization_code_authenticator import (
             UserAuthAuthorizationCodeAuthenticator,
         )
@@ -731,7 +741,7 @@ class TestPkceAppendixB:
 
 class TestSavedTokens:
     @pytest.mark.bhv("authoauthtwoauthcode950")
-    def test_a_restored_token_lets_the_authorization_code_authenticator_authenticate_without_a_code_exchange_and_a_revoked_one_needs_a_new_exchange(self) -> None:
+    def test_a_restored_token_authenticates_without_an_exchange_and_a_revoked_one_needs_a_new_exchange(self) -> None:
         auth = _create_authenticator()
         api_client = _ScriptedApiClient(
             _code_reply(access_token='tok2', refresh_token='ref2', expires_in=3600),

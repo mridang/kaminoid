@@ -314,5 +314,6 @@ Trace context: a request carries the span active in the context of the call, nev
 - `Model.GetAdditionalProperties()` returns a copy of the undeclared keys of a model that allows them; the exported `AdditionalProperties` field is still the live map.
 - A styled object-valued parameter with a property that is itself an object fails with a `*SerializationException` before the request is built.
 - `RequestOptions.NoDefaultHeaders` on `ApiClient.SendRequestWithOptions` leaves the transport default headers off one request.
+- A text response body in UTF-8, US-ASCII or a charset the SDK does not know has each invalid byte replaced by U+FFFD. A body with no `Content-Type` keeps its bytes.
 
 - **Secrets (D288).** A `format: password` property is a `secret.SecretString` (package `pkg/secret`, aliased as `SecretString` in the root package; every print form is `***`, `Expose()` returns the value). Each model rewrites the secret fields to their plain value in `MarshalJSON` (`encodeSecretFields`) and `SecretString.UnmarshalJSON` reads the plain string, so the wire bytes do not change. The authenticators hold a `SecretString`; `NewBasicAuthenticatorFromSecret`, `NewBearerAuthenticatorFromSecret` and `NewApiKeyAuthenticatorFromSecret` take one beside the `string` constructors.

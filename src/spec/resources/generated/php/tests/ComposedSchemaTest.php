@@ -54,6 +54,14 @@ test('a one Of wrappers typed accessor returns the held variant and nothing for 
     expect($food->asWetFood())->toBeNull();
 })->group('unions034');
 
+test('the accessor of a value type variant that is not held is null rather than zero', function (): void {
+    $measure = \PetstoreClient\Models\DefaultsMeasure::fromString('tall');
+
+    expect($measure->asInt())->toBeNull();
+    expect($measure->asInt())->not->toBe(0);
+    expect($measure->asString())->toBe('tall');
+})->group('unions044');
+
 test('a factory wraps its variant and only its is accessor answers true', function (): void {
     $surgery = new Surgery(procedureName: 'Spay');
     $treatment = PetTreatment::fromSurgery($surgery);
@@ -134,14 +142,30 @@ test('an anyOf value survives a serialize and deserialize round trip', function 
     expect($serialized)->not->toBeEmpty();
 })->group('unions008');
 
+test('an any Of value that matched two variants equals the value a factory builds from it', function (): void {
+    $data = [
+        'drugName' => 'Amoxicillin',
+        'dosage' => '250mg',
+        'procedureName' => 'Spay',
+        'durationMinutes' => 45,
+    ];
+    $decoded = ObjectSerializer::deserialize((string) json_encode($data), PetTreatment::class);
+    expect($decoded == PetTreatment::build($data))->toBeTrue();
+})->group('merged105');
+
 test('an anyOf payload that matches no variant is refused', function (): void {
-    // oneof-nondiscriminator-no-match-silent: a body matching neither
-    // Medication nor Surgery must throw rather than yield a silently-empty
-    // union. resolveAnyOfAll throws UnexpectedValueException on union no-match.
-    $data = ['unrelatedKey' => 'value', 'anotherUnknown' => 123];
-    expect(fn () => PetTreatment::build($data))
-        ->toThrow(\UnexpectedValueException::class);
+    $json = '{"unrelatedKey":"value","anotherUnknown":123}';
+
+    expect(fn (): mixed => ObjectSerializer::deserialize($json, PetTreatment::class))
+        ->toThrow(\PetstoreClient\Errors\SerializationException::class);
 })->group('unions007');
+
+test('a oneOf payload whose keys no variant knows is refused', function (): void {
+    $json = '{"unrelatedKey":"value","anotherUnknown":123}';
+
+    expect(fn (): mixed => ObjectSerializer::deserialize($json, PetFood::class))
+        ->toThrow(\PetstoreClient\Errors\SerializationException::class);
+})->group('merged161');
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a oneof with no discriminator decodes as the first declared variant that can read the payload', function (string $json, ?string $text): void {
@@ -227,7 +251,7 @@ test('any Of shared property collision keeps the last variant emitted once', fun
     expect($serialized)->toBe('{"drugName":"Amoxicillin","notes":"from-surgery","procedureName":"Spay"}');
 })->group('unions010');
 
-test('an any Of keeps its variants in declaration order not alphabetical order', function (): void {
+test('an anyOf value is written with its variants and their properties in declaration order', function (): void {
     /* TreatmentRecord lists Surgery before Medication, the reverse of the
      * alphabetical order, so a template that sorts the variants fails here. */
     $result = TreatmentRecord::build(['drugName' => 'Amoxicillin', 'procedureName' => 'Spay']);
@@ -237,7 +261,7 @@ test('an any Of keeps its variants in declaration order not alphabetical order',
     expect($instances[0])->toBeInstanceOf(Surgery::class);
     expect($instances[1])->toBeInstanceOf(Medication::class);
     expect($result->getActualInstance())->toBe($instances[0]);
-})->group('unions005');
+})->group('unions005', 'merged106');
 
 test('a shared property keeps the value of the later declared variant emitted once', function (): void {
     $surgery = new Surgery('Spay', notes: 'from-surgery');
@@ -386,7 +410,7 @@ test('a union body that cannot be decoded raises the serialization error such as
 // STRING is resolved to the SCALAR variant rather than mis-parsed
 // element-by-element into a list.
 
-test('a byte variant of a oneOf round trips through base64', function (): void {
+test('a byte variant of a oneOf round trips through base64 text', function (): void {
     // (1) SCALAR variant: constructed from raw bytes [0x01,0x02,0x03,0x04].
     $raw = "\x01\x02\x03\x04";
     $request = new SetPetAvatarThumbnailRequest($raw);
@@ -403,7 +427,7 @@ test('a byte variant of a oneOf round trips through base64', function (): void {
     expect($restored->getActualInstance())->toBe($raw);
 })->group('unions023');
 
-test('an array-of-byte variant of a oneOf round trips through base64', function (): void {
+test('an array of byte variant of a oneOf round trips through base64 text', function (): void {
     // (2) ARRAY variant: a list of two raw byte payloads. Both payloads are
     // chosen so their base64 contains no '/' (json_encode escapes '/' to '\/'
     // by default) to keep the literal assertion exact.
@@ -567,21 +591,21 @@ test('serializing a union holding a value outside its variants fails with an err
 ]);
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
-test('serializing a union wrapper that holds nothing is refused naming the union', function (object $union, string $name): void {
+test('a union that holds no instance is refused when it is serialized with an error naming the union', function (object $union, string $name): void {
     expect(fn (): string => ObjectSerializer::serialize($union))
         ->toThrow(SerializationException::class, $name . ' holds a value that is not one of its variants');
-})->group('langphp082')->with([
+})->group('merged212')->with([
     'one of' => [new PetFood(), 'PetFood'],
     'any of' => [new \PetstoreClient\Models\ReadingLevel(), 'ReadingLevel'],
 ]);
 
-test('the string form of a model shows the value a union property holds', function (): void {
+test('a union prints the value it holds rather than its type name', function (): void {
     $reading = new \PetstoreClient\Models\Reading(level: \PetstoreClient\Models\ReadingLevel::fromInt(5));
 
     expect((string) $reading)->toContain('level=ReadingLevel(5)');
     expect((string) PetFood::fromDryFood(new DryFood(weightKg: 1.5)))->toStartWith('PetFood(DryFood(')
         ->toContain('weightKg=1.5');
-})->group('langphp083');
+})->group('merged211');
 
 test('two union variants of one type have numbered factories and accessors', function (): void {
     $code = \PetstoreClient\Models\IdOrCode::fromString2('a1');

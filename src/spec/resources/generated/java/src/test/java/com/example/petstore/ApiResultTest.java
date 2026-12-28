@@ -12,6 +12,7 @@ package com.example.petstore;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
@@ -41,7 +42,7 @@ class ApiResultTest {
   @Test
   @Tag("results001")
   @DisplayName("an API result allows null data for an empty response")
-  void allowsNilDataForEmptyResponses() {
+  void anApiResultAllowsNullDataForAnEmptyResponse() {
     // data is @Nullable — void responses carry a null payload but still
     // expose status, raw body, and headers.
     ApiResult<String> result =
@@ -54,10 +55,10 @@ class ApiResultTest {
   }
 
   @Test
-  @Tag("langjava082")
+  @Tag("merged322")
   @DisplayName(
-      "the response headers tell whether they are empty and give a copy without one header")
-  void theResponseHeadersTellWhetherTheyAreEmptyAndGiveACopyWithoutOneHeader() {
+      "the response headers say whether they are empty and give a copy without the named headers")
+  void theResponseHeadersSayWhetherTheyAreEmptyAndGiveACopyWithoutTheNamedHeaders() {
     ApiHttpResponse.ResponseHeaders headers =
         ApiHttpResponse.ResponseHeaders.of(
             Map.of(
@@ -75,7 +76,7 @@ class ApiResultTest {
   @Test
   @Tag("results002")
   @DisplayName("an API result exposes the response headers it was built with")
-  void exposesHeaders() {
+  void anApiResultExposesTheResponseHeadersItWasBuiltWith() {
     ApiResult<String> result =
         new ApiResult<>(
             200,
@@ -140,5 +141,28 @@ class ApiResultTest {
     assertEquals("payload", result.data());
     assertEquals("{\"a\":1}", result.rawBody());
     assertEquals("application/json", result.headers().firstValue("content-type").orElse(null));
+  }
+
+  @Test
+  @Tag("merged320")
+  @DisplayName(
+      "the response headers give the first value of a header whatever the letter case of its name")
+  void theResponseHeadersGiveTheFirstValueOfAHeaderWhateverTheLetterCaseOfItsName() {
+    ApiHttpResponse.ResponseHeaders headers =
+        ApiHttpResponse.ResponseHeaders.of(
+            Map.of("Content-Type", java.util.List.of("application/json", "text/plain")));
+
+    assertEquals("application/json", headers.firstValue("content-type").orElse(null));
+    assertEquals("application/json", headers.firstValue("CONTENT-TYPE").orElse(null));
+  }
+
+  @Test
+  @Tag("merged108")
+  @DisplayName("an api result cannot be changed after it is built")
+  void anAPIResultCannotBeChangedAfterItIsBuilt() throws NoSuchFieldException {
+    for (java.lang.reflect.RecordComponent component : ApiResult.class.getRecordComponents()) {
+      int modifiers = ApiResult.class.getDeclaredField(component.getName()).getModifiers();
+      assertTrue(java.lang.reflect.Modifier.isFinal(modifiers), component.getName());
+    }
   }
 }

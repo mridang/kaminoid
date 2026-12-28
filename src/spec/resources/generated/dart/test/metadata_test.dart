@@ -13,8 +13,142 @@ import 'dart:io' as io;
 
 import 'package:test/test.dart';
 import 'package:petstore_client/petstore_client.dart';
+import 'package:petstore_client/src/object_serializer.dart'
+    show deserialize, serialize;
 
 void main() {
+  group('generated skills guide and manifest', () {
+    String skillsGuide() =>
+        io.File('${Directory.current.path}/SKILLS.md').readAsStringSync();
+    String manifest() =>
+        io.File('${Directory.current.path}/pubspec.yaml').readAsStringSync();
+
+    test(
+      'the manifest declares the language version floor it requires',
+      tags: ['merged291'],
+      () {
+        expect(
+          RegExp(
+            r"^\s+sdk: '>=\d+\.\d+\.\d+",
+            multiLine: true,
+          ).hasMatch(manifest()),
+          isTrue,
+        );
+      },
+    );
+
+    test(
+      'the generated usage notes import only from the published package',
+      tags: ['merged285'],
+      () {
+        final imports = RegExp(
+          r"import '([^']+)';",
+        ).allMatches(skillsGuide()).map((m) => m.group(1)!).toList();
+        expect(imports, isNotEmpty);
+        for (final target in imports) {
+          expect(
+            target.startsWith('package:petstore_client/') ||
+                target.startsWith('dart:'),
+            isTrue,
+            reason: target,
+          );
+        }
+      },
+    );
+
+    test(
+      'the skills guide names the authenticator seam of the language',
+      tags: ['merged330'],
+      () {
+        expect(skillsGuide(), contains('Authenticator'));
+      },
+    );
+
+    test(
+      'the skills guide types multipart file parameters as the body source',
+      tags: ['merged331'],
+      () {
+        expect(skillsGuide(), contains('BodySource'));
+      },
+    );
+
+    test(
+      'the error handling example defines a function taking the client and the operation.',
+      tags: ['merged268'],
+      () {
+        final skills = skillsGuide();
+        expect(skills, contains('createAdoptionOrReport(Client client'));
+      },
+    );
+
+    test(
+      'the error handling example ends with the base error arm.',
+      tags: ['merged269'],
+      () {
+        final skills = skillsGuide();
+        final apiArm = skills.indexOf('} on ApiException catch (e) {');
+        final baseArm = skills.indexOf(r'} on OpenAPIException catch (e) {');
+        expect(apiArm, greaterThanOrEqualTo(0));
+        expect(baseArm, greaterThan(apiArm));
+        expect(
+          skills.indexOf(r"print('SDK error: $e');", baseArm),
+          greaterThan(baseArm),
+        );
+      },
+    );
+
+    test(
+      'the error handling example in the skills guide passes real arguments',
+      tags: ['merged270'],
+      () {
+        final skills = skillsGuide();
+        expect(
+          skills,
+          contains('await client.adoptions.createAdoption(adoption, options);'),
+        );
+      },
+    );
+
+    test(
+      'the error handling example leaves no undefined variable.',
+      tags: ['merged271'],
+      () {
+        final skills = skillsGuide();
+        final start = skills.indexOf('createAdoptionOrReport(Client client');
+        expect(start, greaterThanOrEqualTo(0));
+        final body = skills.substring(start, skills.indexOf('\n}', start));
+        final names = RegExp(
+          r'\$\{?(\w+)',
+        ).allMatches(body).map((m) => m.group(1));
+        expect(names, isNotEmpty);
+        expect(names.every((name) => name == 'e'), isTrue);
+      },
+    );
+
+    test(
+      'the error handling example parses as written',
+      tags: ['merged272'],
+      () {
+        final skills = skillsGuide();
+        final start = skills.indexOf('createAdoptionOrReport(Client client');
+        expect(start, greaterThanOrEqualTo(0));
+        final body = skills.substring(start, skills.indexOf('\n}', start) + 2);
+        int count(String ch) => ch.allMatches(body).length;
+        expect(count('{'), equals(count('}')));
+        expect(count('('), equals(count(')')));
+      },
+    );
+
+    test(
+      'the generated usage notes show error handling with real arguments',
+      tags: ['merged286'],
+      () {
+        final skills = skillsGuide();
+        expect(skills, contains('on NotFoundException catch (e) {'));
+        expect(skills, contains('createAdoptionOrReport(Client client'));
+      },
+    );
+  });
   group('pubspec manifest', () {
     test('declares a non empty description', tags: ['models002'], () {
       // manifest-description-missing: the published pubspec must carry a
@@ -66,7 +200,7 @@ void main() {
   group('package links', () {
     test(
       'the repository link is declared in the package metadata and the README',
-      tags: ['langdart046'],
+      tags: ['merged298'],
       () {
         final root = Directory.current.path;
         expect(
@@ -132,7 +266,7 @@ void main() {
         );
       },
     );
-    test('the README names the authors', tags: ['langdart050'], () {
+    test('the readme names the authors', tags: ['merged312'], () {
       expect(
         io.File('${Directory.current.path}/README.md').readAsStringSync(),
         contains('Authors: Acme Platform Team'),
@@ -203,8 +337,8 @@ void main() {
       },
     );
     test(
-      'the README documents the per call credential and model features',
-      tags: ['langdart051'],
+      'the readme documents the behaviours that most surprise callers',
+      tags: ['merged306'],
       () {
         final readme = io.File(
           '${Directory.current.path}/README.md',
@@ -232,8 +366,8 @@ void main() {
 
   group('dev dependencies', () {
     test(
-      'every package the test suite needs is declared in the package metadata',
-      tags: ['langdart052'],
+      'every development dependency the generated tests use is declared in the project manifest',
+      tags: ['merged237'],
       () {
         /* .openapi-generator/DEV-DEPENDENCIES is generator-owned and pubspec.yaml
        * is not, so a client that keep-lists its own manifest can drift from it
@@ -294,6 +428,49 @@ void main() {
         for (final name in ['`offset`', '`page`', '`has_more`', '`next_url`']) {
           expect(skills, contains(name));
         }
+      },
+    );
+
+    test(
+      'the skills guide copies a model with copyWith',
+      tags: ['merged332'],
+      () {
+        final skills = io.File(
+          '${Directory.current.path}/SKILLS.md',
+        ).readAsStringSync();
+        expect(skills, contains('.copyWith('));
+      },
+    );
+
+    test(
+      'the skills configuration has the shared subsections in the shared order',
+      tags: ['merged328'],
+      () {
+        final skills = io.File(
+          '${Directory.current.path}/SKILLS.md',
+        ).readAsStringSync();
+        final start = skills.indexOf('## Configuration');
+        expect(start, greaterThanOrEqualTo(0));
+        final end = skills.indexOf('\n## ', start + 1);
+        final section = skills.substring(start, end < 0 ? skills.length : end);
+        final positions = [
+          '### Custom Transport Options',
+          '### Retries',
+          '### Streaming',
+          '### Pagination',
+          '### Custom HTTP client',
+          '### Cancellation',
+          '### Per-call options',
+          '### Undocumented fields and endpoints',
+          '### Request controls',
+          '### Raw responses, timeouts and the request id',
+          '### Cookie parameters',
+          '### Closing the client',
+          '### Response compression, logging and versioning',
+          '### Hooks and telemetry',
+        ].map(section.indexOf).toList();
+        expect(positions, everyElement(greaterThanOrEqualTo(0)));
+        expect(positions, equals(([...positions])..sort()));
       },
     );
 
@@ -377,8 +554,8 @@ void main() {
 
   group('package barrel', () {
     test(
-      'the library documentation contains no backslash escaped quotes',
-      tags: ['langdart053'],
+      'generated documentation text carries no escaped characters',
+      tags: ['merged242'],
       () {
         final barrel = io.File(
           '${Directory.current.path}/lib/petstore_client.dart',
@@ -461,26 +638,27 @@ void main() {
     );
 
     test('serialize empty metadata', tags: ['models008'], () {
-      final obj = <String, dynamic>{};
-
-      final json = jsonEncode(obj);
-
-      expect(json, isNotEmpty);
+      expect(serialize(const Metadata()), equals('{}'));
     });
 
-    test('a model deserializes from its JSON form', tags: ['langdart055'], () {
+    test('a model deserializes from its json form', tags: ['merged095'], () {
       final jsonData = '{"createdAt":"2024-01-15T10:30:00+00:00"}';
 
       final parsed = jsonDecode(jsonData) as Map<String, dynamic>;
       expect(parsed['createdAt'], isNotNull);
     });
 
-    test('deserialize empty object', tags: ['models003'], () {
-      final jsonData = '{}';
+    test(
+      'an empty JSON object decodes to an empty model',
+      tags: ['models003'],
+      () {
+        final metadata = deserialize<Metadata>('{}', Metadata.fromJson);
 
-      final parsed = jsonDecode(jsonData) as Map<String, dynamic>;
-      expect(parsed, isEmpty);
-    });
+        expect(metadata, isNotNull);
+        expect(metadata!.createdAt, isNull);
+        expect(metadata.additionalProperties, isEmpty);
+      },
+    );
 
     test(
       'a schema named with dots, a hyphen and an accent is one model with a plain name',
@@ -578,7 +756,7 @@ void main() {
     );
 
     test(
-      'a patternProperties value schema types the extra properties and a wrong type fails decoding',
+      'a pattern properties value schema types the extra properties and a wrong type fails decoding',
       tags: ['models704'],
       () {
         final Map<String, int> extras = Sensors.fromJson({
@@ -596,7 +774,7 @@ void main() {
     );
 
     test(
-      'an additional property with the wrong JSON type fails the decode and extras affect equality',
+      'an additional property with the wrong json type fails the decode and extras affect equality',
       tags: ['models025'],
       () {
         for (final body in [
@@ -740,6 +918,50 @@ void main() {
         );
       },
     );
+
+    test(
+      'genuine examples declared in the spec are still documented',
+      tags: ['merged243'],
+      () {
+        // The model template emits the example line only when the spec declares
+        // one, so at least one generated model must still carry a real example.
+        final modelsDir = Directory('${Directory.current.path}/lib/src/models');
+        final documented = modelsDir
+            .listSync()
+            .whereType<io.File>()
+            .where((entity) => entity.path.endsWith('.dart'))
+            .where(
+              (entity) => entity.readAsStringSync().contains('/// Example: `'),
+            )
+            .toList();
+
+        expect(
+          documented,
+          isNotEmpty,
+          reason:
+              'no generated model documents a genuine example from the spec',
+        );
+      },
+    );
+
+    test(
+      'operations without a request body do not mention a request content type selector in their docs.',
+      tags: ['merged251'],
+      () {
+        final source = io.File(
+          '${Directory.current.path}/lib/src/api/store_api.dart',
+        ).readAsStringSync();
+        final start = source.indexOf('/// The `getInventory` operation.');
+        final end = source.indexOf('Future<Map<String, int>> getInventory(');
+        expect(start, isNonNegative);
+        expect(end, greaterThan(start));
+
+        final doc = source.substring(start, end);
+        expect(doc, contains('The `getInventory` operation.'));
+        expect(doc, isNot(contains('Content-Type')));
+        expect(doc, isNot(contains('content type')));
+      },
+    );
   });
 
   group('Metadata serialization', () {
@@ -755,17 +977,6 @@ void main() {
   });
 
   group('Metadata value equality', () {
-    test(
-      'instances that differ only in additional properties are not equal',
-      tags: ['langdart056'],
-      () {
-        const first = Metadata(additionalProperties: {'region': 'eu'});
-        const second = Metadata(additionalProperties: {'region': 'us'});
-
-        expect(first, isNot(equals(second)));
-      },
-    );
-
     test('equality includes additional properties', tags: ['models005'], () {
       final first = Freeform(
         additionalProperties: {
@@ -1029,6 +1240,29 @@ void main() {
     );
 
     test(
+      'the makefile carries a dependency audit target',
+      tags: ['merged290'],
+      () {
+        final makefile = io.File(
+          '${Directory.current.path}/Makefile',
+        ).readAsStringSync();
+        expect(makefile, contains('\naudit:'));
+      },
+    );
+
+    test(
+      'the generated model sources are found on disk for documentation checks',
+      tags: ['merged281'],
+      () {
+        final source = io.File(
+          '${Directory.current.path}/lib/src/models/account.dart',
+        );
+        expect(source.existsSync(), isTrue);
+        expect(source.readAsStringSync(), contains('class '));
+      },
+    );
+
+    test(
       'the SDK makefile has an examples target that builds every file under examples',
       tags: ['examples006'],
       () {
@@ -1061,6 +1295,106 @@ void main() {
             isNot(section.contains('\nDeprecated: ')),
           );
         }
+      },
+    );
+  });
+  group('round trips of a model', () {
+    test(
+      'a model survives a serialize and decode round trip',
+      tags: ['merged096'],
+      () {
+        final original = Metadata.fromJson({'customField': 'hello'});
+
+        expect(Metadata.fromJson(original.toJson()), equals(original));
+      },
+    );
+  });
+
+  group('the manifest and the skills guide', () {
+    String pubspecText() =>
+        io.File('${Directory.current.path}/pubspec.yaml').readAsStringSync();
+    String skillsText() =>
+        io.File('${Directory.current.path}/SKILLS.md').readAsStringSync();
+    String readmeText() =>
+        io.File('${Directory.current.path}/README.md').readAsStringSync();
+
+    test(
+      'the package manifest declares a valid package name',
+      tags: ['merged295'],
+      () {
+        expect(
+          pubspecText(),
+          matches(RegExp(r'^name: [a-z][a-z0-9_]*$', multiLine: true)),
+        );
+      },
+    );
+
+    test(
+      'the package manifest declares the metadata that the registry shows',
+      tags: ['merged296'],
+      () {
+        expect(
+          pubspecText(),
+          matches(RegExp(r'^description: .+$', multiLine: true)),
+        );
+      },
+    );
+
+    test(
+      'the readme and the skills guide use the manifest package name',
+      tags: ['merged302'],
+      () {
+        final name = RegExp(
+          r'^name: (\S+)$',
+          multiLine: true,
+        ).firstMatch(pubspecText())!.group(1)!;
+        expect(readmeText(), contains(name));
+        expect(skillsText(), contains(name));
+      },
+    );
+
+    test(
+      'the readme and the skills guide describe a graceful close',
+      tags: ['merged300'],
+      () {
+        expect(readmeText(), contains('### Closing the client'));
+        expect(skillsText(), contains('### Closing the client'));
+      },
+    );
+
+    test(
+      'the readme and the skills guide name the credential of each security scheme',
+      tags: ['merged301'],
+      () {
+        expect(readmeText(), contains('### Credentials per security scheme'));
+        expect(skillsText(), contains('### Credentials per security scheme'));
+      },
+    );
+
+    test(
+      'the skill documents the credential of each security scheme',
+      tags: ['merged326'],
+      () {
+        final skills = skillsText();
+        expect(skills, contains('### Credentials per security scheme'));
+        expect(skills, contains('### Cookie parameters'));
+        expect(skills, contains('### Closing the client'));
+      },
+    );
+
+    test(
+      'the skill documents the environment variable of every credential',
+      tags: ['merged327'],
+      () {
+        expect(skillsText(), contains('### Credentials from the environment'));
+      },
+    );
+
+    test(
+      'the skills guide documents every generated server',
+      tags: ['merged329'],
+      () {
+        expect(skillsText(), contains('## Servers'));
       },
     );
   });

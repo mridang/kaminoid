@@ -87,6 +87,13 @@ class RecipeMarkerPropagator
   end
 end
 
+# Writes a fixed header of its own and no trace headers at all.
+class RecipeConfiguredPropagator
+  def inject(carrier, context:)
+    carrier['x-configured'] = 'yes'
+  end
+end
+
 # In-memory providers for traces and metrics, and the hook built on them.
 class RecipeTelemetry
   attr_reader :hook, :span_exporter, :metric_exporter, :tracer_provider
@@ -212,6 +219,18 @@ describe TelemetryCallHook do
     _(telemetry.spans.first.attributes).wont_include 'http.response.status_code'
   end
 
+  # bhv: merged262
+  it 'the adapter writes trace headers through the globally installed propagator' do
+    telemetry = RecipeTelemetry.new(propagator: RecipeConfiguredPropagator.new)
+    client = ok_client
+
+    api_for(client, telemetry.hook).call('/items/7')
+
+    sent = client.sent.first
+    _(sent['x-configured']).must_equal 'yes'
+    _(sent.keys.any? { |name| name.casecmp?('traceparent') }).must_equal false
+  end
+
   # bhv: telemetry006
   it 'the span is a child of the callers active span and the traceparent names it as parent' do
     telemetry = RecipeTelemetry.new
@@ -289,7 +308,7 @@ describe TelemetryCallHook do
   end
 
   # bhv: clock001
-  it 'a failed call reports the duration measured on the injected clock' do
+  it 'a call hook is told the duration measured on the injected clock' do
     clock = FakeClock.new(1000.0)
     telemetry = RecipeTelemetry.new
     client = RecipeClient.new(clock: clock) do

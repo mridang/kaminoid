@@ -99,9 +99,40 @@ class StoreApiTest {
   }
 
   @Test
+  @Tag("merged025")
+  @DisplayName("a call with a null body and an order still sends the json body")
+  void placeOrderWithAnOrderStillSendsTheOrderAsItsJsonBody() throws Exception {
+    Object[] capturedBody = new Object[] {"unset"};
+    ApiClient recording =
+        (method, url, headers, body) -> {
+          capturedBody[0] = body;
+          return new ApiHttpResponse(
+              200,
+              "{\"id\":1}",
+              ApiHttpResponse.ResponseHeaders.of(
+                  Map.of("Content-Type", java.util.List.of("application/json"))));
+        };
+    StoreApi mockedApi =
+        new StoreApi(recording, Configuration.builder().baseUrl("http://localhost").build());
+    Order order =
+        Order.builder()
+            .id(1L)
+            .petId(12345L)
+            .quantity(1)
+            .shipDate(OffsetDateTime.now(ZoneOffset.UTC))
+            .status(Order.StatusEnum.PLACED)
+            .complete(false)
+            .build();
+
+    mockedApi.placeOrder(order);
+
+    assertThat(String.valueOf(capturedBody[0])).contains("\"petId\":12345");
+  }
+
+  @Test
   @Tag("operations103")
   @DisplayName("get inventory with http info returns the full result with its status code")
-  void getInventoryWithHttpInfo() throws Exception {
+  void getInventoryWithHttpInfoReturnsTheFullResultWithItsStatusCode() throws Exception {
     ApiResult<Map<String, Integer>> result = api.getInventoryWithHttpInfo();
     assertNotNull(result);
     assertThat(result.statusCode()).isBetween(200, 299);
@@ -111,7 +142,7 @@ class StoreApiTest {
   @Test
   @Tag("operations119")
   @DisplayName("place order with http info returns the full result with its status code")
-  void placeOrderWithHttpInfo() throws Exception {
+  void placeOrderWithHttpInfoReturnsTheFullResultWithItsStatusCode() throws Exception {
     Order order =
         Order.builder()
             .id(1L)
@@ -141,7 +172,7 @@ class StoreApiTest {
   @Test
   @Tag("operations105")
   @DisplayName("get order by id with http info returns the full result with its status code")
-  void getOrderByIdWithHttpInfo() throws Exception {
+  void getOrderByIdWithHttpInfoReturnsTheFullResultWithItsStatusCode() throws Exception {
     ApiResult<Order> result = api.getOrderByIdWithHttpInfo(1L);
     assertNotNull(result);
     assertThat(result.statusCode()).isBetween(200, 299);
@@ -256,7 +287,7 @@ class StoreApiTest {
   @Test
   @Tag("operations122")
   @DisplayName("get by swatch sends the enum wire value in the path, query and header")
-  void testGetBySwatchSendsTheEnumWireValueInPathQueryAndHeader() throws Exception {
+  void testGetBySwatchSendsTheEnumWireValueInThePathQueryAndHeader() throws Exception {
     // A named enum ($ref) parameter must ride the wire as its value
     // ("red"), never as the language's enum constant name ("RED").
     String[] capturedUrl = new String[1];
@@ -329,7 +360,8 @@ class StoreApiTest {
   @DisplayName(
       "an operation whose document turns retries off is sent once whatever max retries and"
           + " shouldRetry say")
-  void anOperationWhoseDocumentTurnsRetriesOffIsSentOnce() throws Exception {
+  void anOperationWhoseDocumentTurnsRetriesOffIsSentOnceWhateverMaxRetriesAndShouldretrySay()
+      throws Exception {
     var hits = new java.util.concurrent.atomic.AtomicInteger();
     ChasmContainer.Mount server = unavailable(hits);
     try {
@@ -436,7 +468,7 @@ class StoreApiTest {
   @Test
   @Tag("operations123")
   @DisplayName("test get defaults applies the schema defaults to missing fields")
-  void testGetDefaultsAppliesTheSchemaDefaultsToMissingFields() throws Exception {
+  void testTestGetDefaultsAppliesTheSchemaDefaultsToMissingFields() throws Exception {
     StoreApi mockApi = newStoreApiForMock(200, "application/json", "{\"retries\":5}");
 
     Defaults defaults = mockApi.getDefaults();
@@ -470,6 +502,16 @@ class StoreApiTest {
     StoreApi mockApi = newStoreApiForMock(200, "application/json", "[[1,2],[3]]");
 
     assertThat(mockApi.getMatrix()).isEqualTo(List.of(List.of(1, 2), List.of(3)));
+  }
+
+  @Test
+  @Tag("merged180")
+  @DisplayName("a response element of the wrong type raises a serialization error")
+  void aResponseElementOfTheWrongTypeRaisesASerializationError() throws Exception {
+    StoreApi mockApi = newStoreApiForMock(200, "application/json", "[[1,\"two\"],[3]]");
+
+    assertThatThrownBy(() -> mockApi.getMatrix())
+        .isExactlyInstanceOf(com.example.petstore.errors.SerializationException.class);
   }
 
   @Test
@@ -573,7 +615,7 @@ class StoreApiTest {
   @Test
   @Tag("operations124")
   @DisplayName("test get order by tracking id puts the lowercase uuid in the path")
-  void testGetOrderByTrackingIdPutsTheLowercaseUuidInThePath() throws Exception {
+  void testTestGetOrderByTrackingIdPutsTheLowercaseUuidInThePath() throws Exception {
     String[] capturedUrl = new String[1];
     ApiClient recording =
         (method, url, headers, body) -> {
@@ -600,7 +642,7 @@ class StoreApiTest {
 
   @Test
   @Tag("operations110")
-  @DisplayName("get order by id picks the status specific error class for each typed status route")
+  @DisplayName("getOrderById picks the status specific error class for each typed status route")
   void getOrderByIdPicksTheStatusSpecificErrorClassForEachTypedStatusRoute() throws Exception {
     Object[][] table = {
       {400, com.example.petstore.errors.BadRequestException.class},
@@ -774,7 +816,7 @@ class StoreApiTest {
   @Tag("operations136")
   @DisplayName(
       "a bare JSON null body from a model operation raises an API error naming the operation")
-  void bareJSONNullBodyFromAModelOperationRaisesAnAPIErrorNamingTheOperation() throws Exception {
+  void bareJsonNullBodyFromAModelOperationRaisesAnApiErrorNamingTheOperation() throws Exception {
     StoreApi mockApi = newStoreApiForMock(200, "application/json", "null");
 
     assertThatThrownBy(() -> mockApi.getOrderById(1L))
@@ -827,7 +869,7 @@ class StoreApiTest {
   @DisplayName(
       "a call whose required argument is null raises an argument error naming it and nothing is"
           + " sent")
-  void callWhoseRequiredArgumentIsNilRaisesAnArgumentErrorNamingItAndNothingIsSent() {
+  void callWhoseRequiredArgumentIsNullRaisesAnArgumentErrorNamingItAndNothingIsSent() {
     int[] sends = new int[1];
     ApiClient counting =
         (method, url, headers, body) -> {
@@ -992,7 +1034,7 @@ class StoreApiTest {
   @Test
   @Tag("serialization861")
   @DisplayName("a binary success body beside a JSON one is the bytes member of the union")
-  void binarySuccessBodyBesideAJSONOneIsTheBytesMemberOfTheUnion() throws Exception {
+  void binarySuccessBodyBesideAJsonOneIsTheBytesMemberOfTheUnion() throws Exception {
     for (int status : new int[] {200, 203}) {
       com.example.petstore.models.ExportShelvesResponse file =
           newStoreApiForMock(status, "application/octet-stream", "shelf").exportShelves();
@@ -1105,6 +1147,18 @@ class StoreApiTest {
   }
 
   @Test
+  @Tag("merged054")
+  @DisplayName("a declared list header reads every line of a repeated header")
+  void aDeclaredListHeaderReadsEveryLineOfARepeatedHeader() {
+    GetMemoResponseHeaders headers =
+        GetMemoResponseHeaders.from(
+            com.example.petstore.ApiHttpResponse.ResponseHeaders.of(
+                Map.of("X-LABELS", java.util.List.of("a, b", "c"))));
+
+    assertThat(headers.xLabels()).containsExactly("a", "b", "c");
+  }
+
+  @Test
   @Tag("headers502")
   @DisplayName(
       "a response header that does not parse as its declared type raises a serialization error")
@@ -1120,7 +1174,7 @@ class StoreApiTest {
 
   @Test
   @Tag("headers800")
-  @DisplayName("a date time response header is read into the date time type")
+  @DisplayName("a date-time response header is read into the date-time type")
   void dateTimeResponseHeaderIsReadIntoTheDateTimeType() {
     GetMemoResponseHeaders headers =
         GetMemoResponseHeaders.from(
@@ -1133,7 +1187,7 @@ class StoreApiTest {
 
   @Test
   @Tag("headers801")
-  @DisplayName("a date time response header that is not rfc 3339 raises a serialization error")
+  @DisplayName("a date-time response header that is not rfc3339 raises a serialization error")
   void dateTimeResponseHeaderThatIsNotRfc3339RaisesASerializationError() {
     assertThatThrownBy(
             () ->
@@ -1149,7 +1203,8 @@ class StoreApiTest {
   @DisplayName(
       "a header declared on a 404 response is read in its declared type whatever the case of its"
           + " name, and an absent one stays empty")
-  void headerDeclaredOnA404ResponseIsReadInItsDeclaredTypeWhateverTheCaseOfItsName() {
+  void
+      headerDeclaredOnA404ResponseIsReadInItsDeclaredTypeWhateverTheCaseOfItsNameAndAnAbsentOneStaysEmpty() {
     GetMemo404ResponseHeaders headers =
         GetMemo404ResponseHeaders.from(
             com.example.petstore.ApiHttpResponse.ResponseHeaders.ofSingle(

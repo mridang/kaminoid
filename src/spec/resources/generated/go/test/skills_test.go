@@ -12,6 +12,9 @@
 package petstore_test
 
 import (
+	"go/parser"
+	"go/token"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -28,8 +31,8 @@ func TestSkills_SkillsUploadParametersAreDocumentedAsBodySource(t *testing.T) {
 	}
 }
 
-// bhv: langgo097
-func TestSkills_SkillsErrorHandlingExampleEndsWithTheBaseErrorArm(t *testing.T) {
+// bhv: merged269
+func TestSkills_TheErrorHandlingExampleEndsWithTheBaseErrorArm(t *testing.T) {
 	t.Parallel()
 	skills := readSourceFile(t, "../SKILLS.md")
 	for _, want := range []string{
@@ -69,5 +72,199 @@ func TestSkills_TheSkillsGuideDocumentsTheRetriesInItsConfigurationSection(t *te
 		if !strings.Contains(skills, want) {
 			t.Errorf("expected SKILLS.md to contain %q", want)
 		}
+	}
+}
+
+// bhv: merged327
+func TestSkills_TheSkillDocumentsTheEnvironmentVariableOfEveryCredential(t *testing.T) {
+	t.Parallel()
+	skills := readSourceFile(t, "../SKILLS.md")
+	for _, want := range []string{"`SWAGGER_PETSTORE_OPEN_API_3_0_BASE_URL`", "`SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN`"} {
+		if !strings.Contains(skills, want) {
+			t.Errorf("expected SKILLS.md to name the environment variable %q", want)
+		}
+	}
+	if !strings.Contains(skills, "`SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME`") {
+		t.Errorf("expected SKILLS.md to name the environment variable SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME of the adminBasic scheme")
+	}
+	if !strings.Contains(skills, "`SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_PASSWORD`") {
+		t.Errorf("expected SKILLS.md to name the environment variable SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_PASSWORD of the adminBasic scheme")
+	}
+	if !strings.Contains(skills, "`SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_CLIENT_ID`") {
+		t.Errorf("expected SKILLS.md to name the environment variable SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_CLIENT_ID of the adoptionAuth scheme")
+	}
+	if !strings.Contains(skills, "`SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_CLIENT_SECRET`") {
+		t.Errorf("expected SKILLS.md to name the environment variable SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_CLIENT_SECRET of the adoptionAuth scheme")
+	}
+	if !strings.Contains(skills, "`SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_REDIRECT_URI`") {
+		t.Errorf("expected SKILLS.md to name the environment variable SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_REDIRECT_URI of the adoptionAuth scheme")
+	}
+	if !strings.Contains(skills, "`SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_ID`") {
+		t.Errorf("expected SKILLS.md to name the environment variable SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_ID of the adoptionClientAuth scheme")
+	}
+	if !strings.Contains(skills, "`SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_SECRET`") {
+		t.Errorf("expected SKILLS.md to name the environment variable SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_SECRET of the adoptionClientAuth scheme")
+	}
+	if !strings.Contains(skills, "`SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY`") {
+		t.Errorf("expected SKILLS.md to name the environment variable SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY of the apiKeyHeader scheme")
+	}
+	if !strings.Contains(skills, "`SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_QUERY_API_KEY`") {
+		t.Errorf("expected SKILLS.md to name the environment variable SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_QUERY_API_KEY of the apiKeyQuery scheme")
+	}
+	if !strings.Contains(skills, "`SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_API_KEY`") {
+		t.Errorf("expected SKILLS.md to name the environment variable SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_API_KEY of the api_key scheme")
+	}
+	if !strings.Contains(skills, "`SWAGGER_PETSTORE_OPEN_API_3_0_ARCHIVE_DIGEST_USERNAME`") {
+		t.Errorf("expected SKILLS.md to name the environment variable SWAGGER_PETSTORE_OPEN_API_3_0_ARCHIVE_DIGEST_USERNAME of the archiveDigest scheme")
+	}
+	if !strings.Contains(skills, "`SWAGGER_PETSTORE_OPEN_API_3_0_ARCHIVE_DIGEST_PASSWORD`") {
+		t.Errorf("expected SKILLS.md to name the environment variable SWAGGER_PETSTORE_OPEN_API_3_0_ARCHIVE_DIGEST_PASSWORD of the archiveDigest scheme")
+	}
+	if !strings.Contains(skills, "`SWAGGER_PETSTORE_OPEN_API_3_0_BROWSER_AUTH_CLIENT_ID`") {
+		t.Errorf("expected SKILLS.md to name the environment variable SWAGGER_PETSTORE_OPEN_API_3_0_BROWSER_AUTH_CLIENT_ID of the browserAuth scheme")
+	}
+	if !strings.Contains(skills, "`SWAGGER_PETSTORE_OPEN_API_3_0_DEVICE_AUTH_CLIENT_ID`") {
+		t.Errorf("expected SKILLS.md to name the environment variable SWAGGER_PETSTORE_OPEN_API_3_0_DEVICE_AUTH_CLIENT_ID of the deviceAuth scheme")
+	}
+	if !strings.Contains(skills, "`SWAGGER_PETSTORE_OPEN_API_3_0_INTERNAL_API_KEY_API_KEY`") {
+		t.Errorf("expected SKILLS.md to name the environment variable SWAGGER_PETSTORE_OPEN_API_3_0_INTERNAL_API_KEY_API_KEY of the internalApiKey scheme")
+	}
+	if !strings.Contains(skills, "`SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_ID`") {
+		t.Errorf("expected SKILLS.md to name the environment variable SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_ID of the legacyAuth scheme")
+	}
+	if !strings.Contains(skills, "`SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_SECRET`") {
+		t.Errorf("expected SKILLS.md to name the environment variable SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_SECRET of the legacyAuth scheme")
+	}
+	if !strings.Contains(skills, "`SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_USERNAME`") {
+		t.Errorf("expected SKILLS.md to name the environment variable SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_USERNAME of the legacyAuth scheme")
+	}
+	if !strings.Contains(skills, "`SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_PASSWORD`") {
+		t.Errorf("expected SKILLS.md to name the environment variable SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_PASSWORD of the legacyAuth scheme")
+	}
+	if !strings.Contains(skills, "`SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID`") {
+		t.Errorf("expected SKILLS.md to name the environment variable SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID of the machineAuth scheme")
+	}
+	if !strings.Contains(skills, "`SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET`") {
+		t.Errorf("expected SKILLS.md to name the environment variable SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET of the machineAuth scheme")
+	}
+	if !strings.Contains(skills, "`SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_ID`") {
+		t.Errorf("expected SKILLS.md to name the environment variable SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_ID of the partnerAuth scheme")
+	}
+	if !strings.Contains(skills, "`SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_SECRET`") {
+		t.Errorf("expected SKILLS.md to name the environment variable SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_SECRET of the partnerAuth scheme")
+	}
+	if !strings.Contains(skills, "`SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME`") {
+		t.Errorf("expected SKILLS.md to name the environment variable SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME of the petStoreBasic scheme")
+	}
+	if !strings.Contains(skills, "`SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD`") {
+		t.Errorf("expected SKILLS.md to name the environment variable SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD of the petStoreBasic scheme")
+	}
+	if !strings.Contains(skills, "`SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN`") {
+		t.Errorf("expected SKILLS.md to name the environment variable SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN of the petStoreBearer scheme")
+	}
+	if !strings.Contains(skills, "`SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_ID`") {
+		t.Errorf("expected SKILLS.md to name the environment variable SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_ID of the pkceAuth scheme")
+	}
+	if !strings.Contains(skills, "`SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_SECRET`") {
+		t.Errorf("expected SKILLS.md to name the environment variable SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_SECRET of the pkceAuth scheme")
+	}
+	if !strings.Contains(skills, "`SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_REDIRECT_URI`") {
+		t.Errorf("expected SKILLS.md to name the environment variable SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_REDIRECT_URI of the pkceAuth scheme")
+	}
+	if !strings.Contains(skills, "`SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN`") {
+		t.Errorf("expected SKILLS.md to name the environment variable SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN of the serviceToken scheme")
+	}
+	if !strings.Contains(skills, "`SWAGGER_PETSTORE_OPEN_API_3_0_SESSION_COOKIE_API_KEY`") {
+		t.Errorf("expected SKILLS.md to name the environment variable SWAGGER_PETSTORE_OPEN_API_3_0_SESSION_COOKIE_API_KEY of the sessionCookie scheme")
+	}
+	if !strings.Contains(skills, "`SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_ID`") {
+		t.Errorf("expected SKILLS.md to name the environment variable SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_ID of the ssoAuth scheme")
+	}
+	if !strings.Contains(skills, "`SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_SECRET`") {
+		t.Errorf("expected SKILLS.md to name the environment variable SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_SECRET of the ssoAuth scheme")
+	}
+	if !strings.Contains(skills, "`SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_REDIRECT_URI`") {
+		t.Errorf("expected SKILLS.md to name the environment variable SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_REDIRECT_URI of the ssoAuth scheme")
+	}
+	if !strings.Contains(skills, "`SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_ID`") {
+		t.Errorf("expected SKILLS.md to name the environment variable SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_ID of the userAuth scheme")
+	}
+	if !strings.Contains(skills, "`SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_SECRET`") {
+		t.Errorf("expected SKILLS.md to name the environment variable SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_SECRET of the userAuth scheme")
+	}
+	if !strings.Contains(skills, "`SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_REDIRECT_URI`") {
+		t.Errorf("expected SKILLS.md to name the environment variable SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_REDIRECT_URI of the userAuth scheme")
+	}
+}
+
+// errorHandlingExample returns the go block of SKILLS.md that holds the error handling example.
+func errorHandlingExample(t *testing.T, skills string) string {
+	t.Helper()
+	for _, block := range strings.Split(skills, "```go file\n")[1:] {
+		end := strings.Index(block, "\n```")
+		if end < 0 {
+			continue
+		}
+		if code := block[:end]; strings.Contains(code, "OrReport(") {
+			return code
+		}
+	}
+	t.Fatal("expected a go block in SKILLS.md with the error handling example")
+	return ""
+}
+
+// bhv: merged268
+func TestSkills_TheErrorHandlingExampleDefinesAFunctionTakingTheClientAndTheOperation(t *testing.T) {
+	t.Parallel()
+	code := errorHandlingExample(t, readSourceFile(t, "../SKILLS.md"))
+	if !strings.Contains(code, "OrReport(ctx context.Context, client *petstore.Client") {
+		t.Errorf("expected the error handling example to define a function taking the context and the client")
+	}
+}
+
+// bhv: merged270
+func TestSkills_TheErrorHandlingExampleInTheSkillsGuidePassesRealArguments(t *testing.T) {
+	t.Parallel()
+	code := errorHandlingExample(t, readSourceFile(t, "../SKILLS.md"))
+	sig := regexp.MustCompile(`OrReport\(ctx context\.Context, client \*[\w.]+([^)]*)\)`).FindStringSubmatch(code)
+	call := regexp.MustCompile(`err := client\.\w+\.\w+\(ctx([^)]*)\)`).FindStringSubmatch(code)
+	if sig == nil || call == nil {
+		t.Fatalf("expected the error handling example to define the function and call the operation")
+	}
+	for _, arg := range strings.Split(call[1], ",") {
+		name := strings.TrimSpace(arg)
+		if name == "" {
+			continue
+		}
+		if !regexp.MustCompile(`(^|)` + regexp.QuoteMeta(name) + ` `).MatchString(sig[1]) {
+			t.Errorf("expected the call argument %q to be a parameter of the example function", name)
+		}
+	}
+}
+
+// bhv: merged271
+func TestSkills_TheErrorHandlingExampleLeavesNoUndefinedVariable(t *testing.T) {
+	t.Parallel()
+	code := errorHandlingExample(t, readSourceFile(t, "../SKILLS.md"))
+	if !strings.Contains(code, "err := client.") {
+		t.Errorf("expected the error handling example to declare err from the operation call")
+	}
+	targets := regexp.MustCompile(`errors\.As\(err, &(\w+)\)`).FindAllStringSubmatch(code, -1)
+	if len(targets) == 0 {
+		t.Fatalf("expected the error handling example to inspect the error with errors.As")
+	}
+	for _, m := range targets {
+		if !strings.Contains(code, "var "+m[1]+" ") {
+			t.Errorf("expected the error handling example to declare %s before errors.As targets it", m[1])
+		}
+	}
+}
+
+// bhv: merged272
+func TestSkills_TheErrorHandlingExampleParsesAsWritten(t *testing.T) {
+	t.Parallel()
+	code := errorHandlingExample(t, readSourceFile(t, "../SKILLS.md"))
+	if _, err := parser.ParseFile(token.NewFileSet(), "example.go", "package example\n"+code, parser.AllErrors); err != nil {
+		t.Errorf("expected the error handling example to parse as Go, got %v", err)
 	}
 }

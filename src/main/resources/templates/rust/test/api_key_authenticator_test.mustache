@@ -11,7 +11,7 @@ use {{packageName}}::ConfigurationException;
 
 #[tokio::test(flavor = "multi_thread")]
 /* bhv: authapikey014 */
-async fn a_valid_header_api_key_is_accepted() {
+async fn a_valid_header_api_key_is_sent_in_the_request_headers() {
     let auth = ApiKeyAuthenticator::new(
         "https://api.example.com",
         "X-API-Key",
@@ -473,7 +473,7 @@ async fn a_secret_key_is_sent_as_its_value_and_never_printed() {
 /// location the key is sent in.
 #[tokio::test(flavor = "multi_thread")]
 /* bhv: auth005 */
-async fn a_key_from_a_provider_function_is_obtained_again_for_each_request_in_every_location() {
+async fn a_key_from_a_provider_function_is_obtained_again_for_each_request() {
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::Arc;
     for location in [
@@ -501,8 +501,8 @@ async fn a_key_from_a_provider_function_is_obtained_again_for_each_request_in_ev
 }
 
 #[tokio::test(flavor = "multi_thread")]
-/* bhv: langrust109 */
-async fn a_provider_that_fails_or_returns_an_unusable_key_fails_a_header_request_and_never_sends_the_key() {
+/* bhv: merged085 */
+async fn a_key_that_a_provider_function_returns_is_refused_when_it_is_unusable() {
     let failing = ApiKeyAuthenticator::with_key_provider(
         "https://api.example.com",
         "X-API-Key",

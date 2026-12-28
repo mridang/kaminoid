@@ -32,7 +32,7 @@ class BearerAuthenticatorTest {
     @Test
     @Tag("authbearer026")
     @DisplayName("a token and a token provider passed together are refused")
-    fun tokenAndTokenProviderTogetherAreRefused() {
+    fun aTokenAndATokenProviderPassedTogetherAreRefused() {
         val ex =
             assertThrows(IllegalArgumentException::class.java) {
                 BearerAuthenticator("https://api.example.com", "xyz", { "other" })
@@ -91,7 +91,7 @@ class BearerAuthenticatorTest {
     @Test
     @Tag("authbearer007")
     @DisplayName("a lowercase bearer prefix on the token is stripped")
-    fun lowercaseBearerPrefixIsStripped() =
+    fun aLowercaseBearerPrefixOnTheTokenIsStripped() =
         runBlocking {
             val auth = BearerAuthenticator("https://api.example.com", "bearer xyz")
             val headers = auth.getAuthHeaders()
@@ -111,7 +111,7 @@ class BearerAuthenticatorTest {
     @Test
     @Tag("authbearer015")
     @DisplayName("token that merely begins with the word bearer is kept whole")
-    fun lookalikeTokenIsKeptWhole() =
+    fun tokenThatMerelyBeginsWithTheWordBearerIsKeptWhole() =
         runBlocking {
             val auth = BearerAuthenticator("https://api.example.com", "bearerxyz")
             assertEquals("Bearer bearerxyz", auth.getAuthHeaders()["Authorization"])
@@ -120,7 +120,7 @@ class BearerAuthenticatorTest {
     @Test
     @Tag("authbearer004")
     @DisplayName("doubled bearer prefix is stripped only once")
-    fun doubledPrefixIsStrippedOnce() =
+    fun doubledBearerPrefixIsStrippedOnlyOnce() =
         runBlocking {
             val auth = BearerAuthenticator("https://api.example.com", "Bearer Bearer xyz")
             assertEquals("Bearer Bearer xyz", auth.getAuthHeaders()["Authorization"])
@@ -129,7 +129,7 @@ class BearerAuthenticatorTest {
     @Test
     @Tag("authbearer016")
     @DisplayName("unicode space is not blank so the printable ascii check rejects it")
-    fun unicodeSpaceIsNotBlank() {
+    fun unicodeSpaceIsNotBlankSoThePrintableAsciiCheckRejectsIt() {
         for (space in listOf("\u00A0", "\u2003")) {
             val ex =
                 assertThrows(IllegalArgumentException::class.java) {
@@ -143,8 +143,17 @@ class BearerAuthenticatorTest {
     }
 
     @Test
+    @Tag("merged005")
+    @DisplayName("a bearer token with ordinary punctuation is accepted and sent")
+    fun aBearerTokenWithOrdinaryPunctuationIsAcceptedAndSent() =
+        runBlocking {
+            val auth = BearerAuthenticator("https://api.example.com", "abc.def-123")
+            assertEquals("Bearer abc.def-123", auth.getAuthHeaders()["Authorization"])
+        }
+
+    @Test
     @Tag("authbearer005")
-    @DisplayName("empty token is rejected at construction")
+    @DisplayName("a bearer authenticator refuses an empty token when it is built")
     fun emptyTokenIsRejectedAtConstruction() {
         // An empty or whitespace-only token would emit a credential-less
         // "Authorization: Bearer " header (fail-open); reject it up front.
@@ -172,9 +181,9 @@ class BearerAuthenticatorTest {
     }
 
     @Test
-    @Tag("langkotlin008")
-    @DisplayName("a token made only of form feeds is rejected as empty")
-    fun aTokenMadeOnlyOfFormFeedsIsRejectedAsEmpty() {
+    @Tag("merged045")
+    @DisplayName("a credential made only of control or whitespace characters is reported as empty")
+    fun aCredentialMadeOnlyOfControlOrWhitespaceCharactersIsReportedAsEmpty() {
         for (blank in listOf("\u000C", "\u000B", " \t\r\n")) {
             val ex =
                 assertThrows(IllegalArgumentException::class.java) {
@@ -186,16 +195,12 @@ class BearerAuthenticatorTest {
 
     @Test
     @Tag("authbearer012")
-    @DisplayName("rejects CR LF and non ASCII characters per RFC 7230")
-    fun bearerRejectsCrlfAndNonAscii() {
-        // RFC 7230 §3.2.6 — reject CR/LF (header injection from tokens read
-        // from .env / files with trailing newlines) and non-ASCII bytes that
-        // different HTTP libs encode differently per language.
-        assertThrows(IllegalArgumentException::class.java) {
-            BearerAuthenticator("https://api.example.com", "tok\r\nInjected: yes")
-        }
-        assertThrows(IllegalArgumentException::class.java) {
-            BearerAuthenticator("https://api.example.com", "ñoño")
+    @DisplayName("a bearer token that is empty or not printable is rejected at construction")
+    fun aBearerTokenThatIsEmptyOrNotPrintableIsRejectedAtConstruction() {
+        for (token in listOf("", "tok\r\nInjected: yes", "ñoño")) {
+            assertThrows(IllegalArgumentException::class.java) {
+                BearerAuthenticator("https://api.example.com", token)
+            }
         }
     }
 
@@ -206,7 +211,7 @@ class BearerAuthenticatorTest {
     @Test
     @Tag("authbearer011")
     @DisplayName("the string form of a bearer authenticator masks the token")
-    fun redactsSecret() {
+    fun theStringFormOfABearerAuthenticatorMasksTheToken() {
         val auth = BearerAuthenticator("https://api.example.com", "xyz")
         val repr = auth.toString()
         assertFalse(repr.contains("token=xyz"))
@@ -216,7 +221,7 @@ class BearerAuthenticatorTest {
     @Test
     @Tag("authbearer001")
     @DisplayName("the bearer authenticator names itself with the token masked")
-    fun schemeWrapperPrintsItsOwnNameWithTheTokenMasked() {
+    fun theBearerAuthenticatorNamesItselfWithTheTokenMasked() {
         val auth = PetStoreBearerAuthenticator("https://api.example.com", "xyz")
         assertEquals("PetStoreBearerAuthenticator(host=https://api.example.com, token=***)", auth.toString())
     }
@@ -250,7 +255,7 @@ class BearerAuthenticatorTest {
 
     @Test
     @Tag("authbearer023")
-    @DisplayName("generated bearer scheme wrappers emit a bearer header and keep their own name")
+    @DisplayName("generated bearer scheme wrappers emit a Bearer header and keep their own name")
     fun generatedBearerSchemeWrappersEmitABearerHeaderAndKeepTheirOwnName() =
         runBlocking {
             val wrapper = ServiceTokenAuthenticator("https://api.example.com", "abc123")
@@ -271,13 +276,13 @@ class BearerAuthenticatorTest {
 
     @Test
     @Tag("authscheme011")
-    @DisplayName("an empty environment variable of a second bearer scheme counts as unset and fails naming it")
-    fun anEmptyEnvironmentVariableOfASecondBearerSchemeCountsAsUnsetAndFailsNamingIt() {
+    @DisplayName("an empty environment variable for a bearer scheme counts as unset and fails naming it")
+    fun anEmptyEnvironmentVariableForABearerSchemeCountsAsUnsetAndFailsNamingIt() {
         val ex =
-            withEnvironment(mapOf("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN" to "")) {
-                assertThrows(IllegalArgumentException::class.java) { BearerAuthenticator("https://api.example.com") }
+            withEnvironment(mapOf("SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN" to "")) {
+                assertThrows(IllegalArgumentException::class.java) { ServiceTokenAuthenticator("https://api.example.com") }
             }
-        assertTrue(ex.message!!.contains("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN"), ex.message)
+        assertTrue(ex.message!!.contains("SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN"), ex.message)
     }
 
     @Test
@@ -372,7 +377,7 @@ class BearerAuthenticatorTest {
     @Test
     @Tag("lifecycle025")
     @DisplayName("reads the environment once when the authenticator is built")
-    fun environmentIsReadOnceWhenTheAuthenticatorIsBuilt() {
+    fun readsTheEnvironmentOnceWhenTheAuthenticatorIsBuilt() {
         val env = mutableMapOf("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN" to "first")
         withEnvironment(env) {
             val auth = BearerAuthenticator("https://api.example.com")
@@ -384,7 +389,7 @@ class BearerAuthenticatorTest {
     @Test
     @Tag("authbearer018")
     @DisplayName("an explicit token wins over the environment")
-    fun explicitTokenWinsOverTheEnvironment() {
+    fun anExplicitTokenWinsOverTheEnvironment() {
         val auth =
             withEnvironment(mapOf("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN" to "from-env")) {
                 BearerAuthenticator("https://api.example.com", "explicit")
@@ -406,7 +411,7 @@ class BearerAuthenticatorTest {
     @Test
     @Tag("authbearer014")
     @DisplayName("token provider is called for every request")
-    fun tokenProviderIsCalledOnEveryRequest() =
+    fun tokenProviderIsCalledForEveryRequest() =
         runBlocking {
             var calls = 0
             val auth =
@@ -421,32 +426,16 @@ class BearerAuthenticatorTest {
     @Test
     @Tag("authbearer002")
     @DisplayName("a provider result is validated like a fixed token")
-    fun providerTokenIsValidated() {
+    fun aProviderResultIsValidatedLikeAFixedToken() {
         val auth =
             BearerAuthenticator("https://api.example.com", tokenProvider = { "bad\r\ntoken" })
         assertThrows(IllegalArgumentException::class.java) { runBlocking { auth.getAuthHeaders() } }
     }
 
     @Test
-    @Tag("langkotlin009")
-    @DisplayName("a generated bearer scheme wrapper reads its token from its own environment variable")
-    fun aGeneratedBearerSchemeWrapperReadsItsTokenFromItsOwnEnvironmentVariable() =
-        runBlocking {
-            val env = mapOf("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN" to "from-env")
-            val auth =
-                withEnvironment(env) { PetStoreBearerAuthenticator("https://api.example.com") }
-            assertEquals("Bearer from-env", auth.getAuthHeaders()["Authorization"])
-            val other =
-                withEnvironment(env) {
-                    assertThrows(IllegalArgumentException::class.java) { ServiceTokenAuthenticator("https://api.example.com") }
-                }
-            assertTrue(other.message!!.contains("SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN"), other.message)
-        }
-
-    @Test
     @Tag("auth022")
     @DisplayName("an explicit argument wins over the token provider which wins over the environment")
-    fun schemeWrapperPrecedence() =
+    fun anExplicitArgumentWinsOverTheTokenProviderWhichWinsOverTheEnvironment() =
         runBlocking {
             val provider: suspend () -> String = { "from-provider" }
             val env = mapOf("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN" to "from-env")
@@ -462,8 +451,41 @@ class BearerAuthenticatorTest {
 
     @Test
     @Tag("authscheme010")
-    @DisplayName("an empty bearer scheme environment variable counts as unset and fails naming it")
-    fun schemeWrapperMissingTokenFails() {
+    @DisplayName("the pet store bearer scheme counts an empty environment variable as unset and fails naming it")
+    fun thePetStoreBearerSchemeCountsAnEmptyEnvironmentVariableAsUnsetAndFailsNamingIt() {
+        val ex =
+            withEnvironment(mapOf("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN" to "")) {
+                assertThrows(IllegalArgumentException::class.java) { PetStoreBearerAuthenticator("https://api.example.com") }
+            }
+        assertTrue(ex.message!!.contains("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN"), ex.message)
+    }
+
+    @Test
+    @Tag("authscheme003")
+    @DisplayName("the bearer scheme fails at construction naming its variable when it is empty")
+    fun theBearerSchemeFailsAtConstructionNamingItsVariableWhenItIsEmpty() {
+        val ex =
+            withEnvironment(mapOf("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN" to "")) {
+                assertThrows(IllegalArgumentException::class.java) { PetStoreBearerAuthenticator("https://api.example.com") }
+            }
+        assertTrue(ex.message!!.contains("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN"), ex.message)
+    }
+
+    @Test
+    @Tag("authscheme010")
+    @DisplayName("every bearer scheme counts an empty environment variable as unset and fails naming it")
+    fun everyBearerSchemeCountsAnEmptyEnvironmentVariableAsUnsetAndFailsNamingIt() {
+        val ex =
+            withEnvironment(mapOf("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN" to "")) {
+                assertThrows(IllegalArgumentException::class.java) { PetStoreBearerAuthenticator("https://api.example.com") }
+            }
+        assertTrue(ex.message!!.contains("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN"), ex.message)
+    }
+
+    @Test
+    @Tag("authscheme010")
+    @DisplayName("the bearer scheme counts an empty environment variable as unset and fails naming it")
+    fun theBearerSchemeCountsAnEmptyEnvironmentVariableAsUnsetAndFailsNamingIt() {
         val ex =
             withEnvironment(mapOf("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN" to "")) {
                 assertThrows(IllegalArgumentException::class.java) { PetStoreBearerAuthenticator("https://api.example.com") }
@@ -474,7 +496,7 @@ class BearerAuthenticatorTest {
     @Test
     @Tag("auth004")
     @DisplayName("an authenticator with no credential source is refused at construction")
-    fun authenticatorWithNoCredentialIsRefusedAtConstruction() {
+    fun anAuthenticatorWithNoCredentialSourceIsRefusedAtConstruction() {
         val ex =
             assertThrows(IllegalArgumentException::class.java) {
                 BearerAuthenticator("https://api.example.com")
@@ -485,7 +507,7 @@ class BearerAuthenticatorTest {
     @Test
     @Tag("auth023")
     @DisplayName("an explicitly passed empty credential is refused and not replaced by the environment value")
-    fun explicitlyEmptyTokenIsRefused() {
+    fun anExplicitlyPassedEmptyCredentialIsRefusedAndNotReplacedByTheEnvironmentValue() {
         val ex =
             assertThrows(IllegalArgumentException::class.java) {
                 BearerAuthenticator("https://api.example.com", "")
@@ -496,7 +518,7 @@ class BearerAuthenticatorTest {
     @Test
     @Tag("auth009")
     @DisplayName("an empty or control character key or token is refused however it is supplied")
-    fun providedTokenThatIsBlankOrUnsafeIsRefused() =
+    fun anEmptyOrControlCharacterKeyOrTokenIsRefusedHoweverItIsSupplied() =
         runBlocking {
             for (bad in listOf("   ", "tok\nInjected: yes", "tok\u0000")) {
                 val auth = BearerAuthenticator("https://api.example.com", null, { bad })
@@ -536,7 +558,7 @@ class BearerAuthenticatorTest {
     @Test
     @Tag("auth012")
     @DisplayName("each rejected credential raises a message that states why it was refused")
-    fun refusedTokenMessageStatesTheReason() {
+    fun eachRejectedCredentialRaisesAMessageThatStatesWhyItWasRefused() {
         val blank =
             assertThrows(IllegalArgumentException::class.java) {
                 BearerAuthenticator("https://api.example.com", "  ")
@@ -552,7 +574,7 @@ class BearerAuthenticatorTest {
     @Test
     @Tag("auth016")
     @DisplayName("every debug or repr form of an authenticator masks its secrets and names its own type")
-    fun stringFormMasksTheToken() {
+    fun everyDebugOrReprFormOfAnAuthenticatorMasksItsSecretsAndNamesItsOwnType() {
         val text = BearerAuthenticator("https://api.example.com", "secret-value").toString()
         assertFalse(text.contains("secret-value"), text)
         assertTrue(text.contains("***"), text)
@@ -613,5 +635,41 @@ class BearerAuthenticatorTest {
             val auth = BearerAuthenticator("https://api.example.com", SecretString("tok-1"))
             assertEquals("Bearer tok-1", auth.getAuthHeaders()["Authorization"])
             assertFalse(auth.toString().contains("tok-1"))
+        }
+
+    @Test
+    @Tag("merged204")
+    @DisplayName("a token provider may return its value asynchronously")
+    fun aTokenProviderMayReturnItsValueAsynchronously() =
+        runBlocking {
+            val auth =
+                BearerAuthenticator(
+                    "https://api.example.com",
+                    tokenProvider = {
+                        kotlinx.coroutines.delay(1)
+                        "async-token"
+                    },
+                )
+            assertEquals("Bearer async-token", auth.getAuthHeaders()["Authorization"])
+        }
+
+    @Test
+    @Tag("merged233")
+    @DisplayName("a provider token read concurrently is the same for every reader")
+    fun aProviderTokenReadConcurrentlyIsTheSameForEveryReader() =
+        runBlocking {
+            val auth =
+                BearerAuthenticator(
+                    "https://api.example.com",
+                    tokenProvider = {
+                        kotlinx.coroutines.delay(1)
+                        "shared-token"
+                    },
+                )
+            val headers =
+                kotlinx.coroutines.coroutineScope {
+                    (1..20).map { kotlinx.coroutines.async { auth.getAuthHeaders()["Authorization"] } }.map { it.await() }
+                }
+            assertEquals(List(20) { "Bearer shared-token" }, headers)
         }
 }

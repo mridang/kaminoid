@@ -5,6 +5,7 @@ package {{apiPackage}};
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -37,8 +38,8 @@ class ValueSerializerTest {
 
         @Test
         @Tag("serializationobject110")
-        @DisplayName("null returns empty string for a path value")
-        void nullReturnsEmptyStringForAPathValue() {
+        @DisplayName("null returns an empty string for a path value")
+        void nullReturnsAnEmptyStringForAPathValue() {
             assertEquals("", ValueSerializer.serialize(null, "path", "string", null));
         }
 
@@ -138,8 +139,8 @@ class ValueSerializerTest {
 
         @Test
         @Tag("serializationparam034")
-        @DisplayName("an empty string value is written as an empty string")
-        void emptyStringPreserved() {
+        @DisplayName("an empty string path value is kept as an empty string")
+        void anEmptyStringPathValueIsKeptAsAnEmptyString() {
             assertEquals("", ValueSerializer.serialize("", "path", "string", null));
             assertEquals("", ValueSerializer.serialize("", "query", "string", null));
         }
@@ -153,29 +154,29 @@ class ValueSerializerTest {
 
         @Test
         @Tag("serializationparam092")
-        @DisplayName("a space in a path value is encoded as %20")
-        void spaceIsEncodedAs20() {
+        @DisplayName("a space in a path value is percent encoded as a percent twenty sequence")
+        void spaceInAPathValueIsPercentEncodedAsAPercentTwentySequence() {
             assertEquals("a%20b", ValueSerializer.serialize("a b", "path", "string", null));
         }
 
         @Test
         @Tag("serializationparam091")
         @DisplayName("a slash in a path value is percent-encoded")
-        void slashEncoded() {
+        void slashInAPathValueIsPercentEncoded() {
             assertEquals("a%2Fb", ValueSerializer.serialize("a/b", "path", "string", null));
         }
 
         @Test
         @Tag("serializationparam079")
         @DisplayName("a question mark in a path value is percent-encoded")
-        void questionMarkEncoded() {
+        void questionMarkInAPathValueIsPercentEncoded() {
             assertEquals("a%3Fb", ValueSerializer.serialize("a?b", "path", "string", null));
         }
 
         @Test
         @Tag("serializationparam043")
         @DisplayName("a hash sign in a path value is percent-encoded")
-        void hashEncoded() {
+        void hashSignInAPathValueIsPercentEncoded() {
             assertEquals("a%23b", ValueSerializer.serialize("a#b", "path", "string", null));
         }
 
@@ -198,13 +199,6 @@ class ValueSerializerTest {
         @DisplayName("a colon is preserved as a sub delimiter")
         void colonIsPreservedAsASubDelimiter() {
             assertEquals("a:b", ValueSerializer.serialize("a:b", "path", "string", null));
-        }
-
-        @Test
-        @Tag("langjava055")
-        @DisplayName("equals preserved (sub-delimiter)")
-        void anEqualsSignInAPathValueIsWrittenUnencoded() {
-            assertEquals("x=y", ValueSerializer.serialize("x=y", "path", "string", null));
         }
 
         @Test
@@ -234,9 +228,9 @@ class ValueSerializerTest {
         }
 
         @Test
-        @Tag("langjava056")
-        @DisplayName("tilde preserved in styled path array items")
-        void tildeInEachElementOfAStyledArrayValueIsLeftUnencoded() {
+        @Tag("merged199")
+        @DisplayName("a tilde in each element of a styled array is kept literal.")
+        void tildeInEachElementOfAStyledArrayIsKeptLiteral() {
             assertEquals("a~b,c~d",
                 ValueSerializer.serializeStyled("ids", Arrays.asList("a~b", "c~d"),
                     "path", "array", null, "simple", false));
@@ -252,8 +246,8 @@ class ValueSerializerTest {
 
         @Test
         @Tag("serializationparam059")
-        @DisplayName("a matrix-style path value is written with its prefix and percent-encoded")
-        void matrixStyleEncodesValue() {
+        @DisplayName("a matrix style path value is written with its prefix and percent-encoded")
+        void matrixStylePathValueIsWrittenWithItsPrefixAndPercentEncoded() {
             assertEquals(";id=a%20b",
                 ValueSerializer.serializeStyled("id", "a b", "path", "string", null, "matrix", false));
         }
@@ -285,8 +279,9 @@ class ValueSerializerTest {
 
         @Test
         @Tag("serializationparam070")
-        @DisplayName("an empty path value is written as an empty string")
-        void pathEncodingParityNullReturnsEmpty() {
+        @DisplayName("a null path value is written as an empty string")
+        void nullPathValueIsWrittenAsAnEmptyString() {
+            assertEquals("", ValueSerializer.serialize(null, "path", "string", null));
             assertEquals("", ValueSerializer.serialize("", "path", "string", null));
         }
 
@@ -320,7 +315,7 @@ class ValueSerializerTest {
         @Test
         @Tag("serializationparam083")
         @DisplayName("a set parameter is expanded like a list")
-        void serializeValueExpandsASetLikeAList() {
+        void setParameterIsExpandedLikeAList() {
             assertEquals(
                     Arrays.asList("red", "green"),
                     ValueSerializer.serialize(
@@ -330,7 +325,7 @@ class ValueSerializerTest {
         @Test
         @Tag("serializationparam067")
         @DisplayName("a null parameter value serializes to null")
-        void nullReturnsNil() {
+        void nullParameterValueSerializesToNull() {
             assertNull(ValueSerializer.serialize(null, "query", "string", null));
         }
 
@@ -482,8 +477,8 @@ class ValueSerializerTest {
 
         @Test
         @Tag("serializationobject110")
-        @DisplayName("null returns empty string for a header value")
-        void nullReturnsEmptyStringForAHeaderValue() {
+        @DisplayName("null returns an empty string for a header value")
+        void nullReturnsAnEmptyStringForAHeaderValue() {
             assertEquals("", ValueSerializer.serialize(null, "header", "string", null));
         }
 
@@ -510,8 +505,8 @@ class ValueSerializerTest {
 
         @Test
         @Tag("serializationparam005")
-        @DisplayName("array joins with comma")
-        void arrayJoinsWithComma() {
+        @DisplayName("a header array joins its values with commas")
+        void headerArrayJoinsItsValuesWithCommas() {
             assertEquals("a,b,c", ValueSerializer.serialize(Arrays.asList("a", "b", "c"), "header", "array", null));
         }
 
@@ -536,8 +531,8 @@ class ValueSerializerTest {
 
         @Test
         @Tag("serializationobject110")
-        @DisplayName("null returns empty string for a form value")
-        void nullReturnsEmptyStringForAFormValue() {
+        @DisplayName("null returns an empty string for a form value")
+        void nullReturnsAnEmptyStringForAFormValue() {
             assertEquals("", ValueSerializer.serialize(null, "form", "string", null));
         }
 
@@ -583,8 +578,8 @@ class ValueSerializerTest {
 
         @Test
         @Tag("serializationobject110")
-        @DisplayName("null returns empty string for a cookie value")
-        void nullReturnsEmptyStringForACookieValue() {
+        @DisplayName("null returns an empty string for a cookie value")
+        void nullReturnsAnEmptyStringForACookieValue() {
             assertEquals("", ValueSerializer.serialize(null, "cookie", "string", null));
         }
     }
@@ -628,8 +623,8 @@ class ValueSerializerTest {
 
         @Test
         @Tag("serializationparam053")
-        @DisplayName("a label-style path value is written with its prefix and percent-encoded")
-        void labelStyleEncodesValue() {
+        @DisplayName("a label style path value is written with its prefix and percent-encoded")
+        void labelStylePathValueIsWrittenWithItsPrefixAndPercentEncoded() {
             assertEquals(".a%2Fb", ValueSerializer.serializeStyled("color", "a/b", "path", "string", null, "label", true));
         }
 
@@ -762,7 +757,7 @@ class ValueSerializerTest {
 
         @Test
         @Tag("serializationparam122")
-        @DisplayName("an allow Reserved query value keeps its reserved characters literal on the wire")
+        @DisplayName("an allow reserved query value is sent exactly as supplied")
         void anAllowReservedQueryValueKeepsItsReservedCharactersLiteralOnTheWire() {
             assertEquals("a:b/c?d=e&f", ValueSerializer.encodeQueryAllowingReserved("a:b/c?d=e&f"));
         }
@@ -770,7 +765,7 @@ class ValueSerializerTest {
         @Test
         @Tag("serializationparam003")
         @DisplayName("an allowReserved value still percent-encodes non-ASCII characters")
-        void allowReservedStillPercentEncodesNonAscii() {
+        void anAllowreservedValueStillPercentEncodesNonAsciiCharacters() {
             assertEquals("%C3%A9/%C3%BC", ValueSerializer.encodeQueryAllowingReserved("é/ü"));
         }
 
@@ -787,7 +782,7 @@ class ValueSerializerTest {
         @Test
         @Tag("serializationparam060")
         @DisplayName("a value is marked allow-reserved only when the parameter allows reserved characters")
-        void maybeAllowReservedWrapsOnlyWhenAllowReservedIsTrue() {
+        void valueIsMarkedAllowReservedOnlyWhenTheParameterAllowsReservedCharacters() {
             assertEquals("plain", ValueSerializer.maybeAllowReserved("plain", false));
             ValueSerializer.AllowReservedValue wrapped = assertInstanceOf(
                     ValueSerializer.AllowReservedValue.class,
@@ -832,7 +827,7 @@ class ValueSerializerTest {
         @Test
         @Tag("serializationparam040")
         @DisplayName("form null returns null for query location")
-        void formNullReturnsNilForQueryLocation() {
+        void formNullReturnsNullForQueryLocation() {
             assertNull(ValueSerializer.serializeStyled("color", null, "query", "string", null, "form", true));
         }
     }
@@ -864,8 +859,8 @@ class ValueSerializerTest {
 
         @Test
         @Tag("serializationparam089")
-        @DisplayName("a simple-style path value is percent-encoded")
-        void simpleStyleEncodesValue() {
+        @DisplayName("a scalar in the simple style is percent-encoded")
+        void scalarInTheSimpleStyleIsPercentEncoded() {
             assertEquals("x%20y%2Fz", ValueSerializer.serializeStyled("name", "x y/z", "path", "string", null, "simple", false));
         }
 
@@ -879,8 +874,8 @@ class ValueSerializerTest {
 
         @Test
         @Tag("serializationparam033")
-        @DisplayName("an empty string path parameter is refused")
-        void emptyStringPathParamThrows() {
+        @DisplayName("an empty string path parameter is refused before anything is sent.")
+        void anEmptyStringPathParameterIsRefused() {
             // Empty-string path values silently produce malformed URLs like
             // `/resource//details`; reject at serialization time so callers see
             // the real error rather than a downstream 404.
@@ -891,7 +886,7 @@ class ValueSerializerTest {
 
         @Test
         @Tag("serializationparam073")
-        @DisplayName("a path value is percent encoded exactly once never twice")
+        @DisplayName("a json content value in a path is percent encoded once.")
         void pathValueIsPercentEncodedExactlyOnceNeverTwice() {
             // path-double-encoding: serializeStyled already percent-encodes the
             // path segment, so the api template must NOT wrap it again. A space
@@ -988,7 +983,7 @@ class ValueSerializerTest {
         @Test
         @Tag("serializationparam504")
         @DisplayName("a querystring parameter repeats a key per item applies the encodings and refuses a nested object")
-        void queryStringRepeatsAKeyPerItemAppliesTheEncodingsAndRefusesANestedObject() {
+        void querystringParameterRepeatsAKeyPerItemAppliesTheEncodingsAndRefusesANestedObject() {
             Map<String, Object> fields = new java.util.LinkedHashMap<>();
             fields.put("term", "a b");
             fields.put("tags", List.of("x", "y"));
@@ -1034,7 +1029,7 @@ class ValueSerializerTest {
         @Test
         @Tag("serializationparam061")
         @DisplayName("a null deep object parameter serializes to no pairs")
-        void nullReturnsEmptyMap() {
+        void nullDeepObjectParameterSerializesToNoPairs() {
             var result = ValueSerializer.serializeDeepObject("filter", null);
             assertTrue(result.isEmpty());
         }
@@ -1061,7 +1056,7 @@ class ValueSerializerTest {
 
         @Test
         @Tag("serializationparam036")
-        @DisplayName("expands an exploded form query value to one entry per property")
+        @DisplayName("an exploded object query value expands to one entry per property.")
         void expandsAnExplodedFormQueryValueToOneEntryPerProperty() {
             Map<String, Object> query = new java.util.LinkedHashMap<>();
             ValueSerializer.putQuery(query, "c",
@@ -1071,7 +1066,7 @@ class ValueSerializerTest {
 
         @Test
         @Tag("serialization015")
-        @DisplayName("matrix, label and simple styles expand per the explode flag")
+        @DisplayName("an object valued path or query parameter is written with the prefix separators and explode of its style")
         void anObjectValuedPathOrQueryParameterIsWrittenWithThePrefixSeparatorsAndExplodeOfItsStyle() {
             assertEquals(";c=breed,lab,min_age,3",
                     ValueSerializer.serializeStyled("c", fields(), "path", "object", null, "matrix", false));
@@ -1129,7 +1124,7 @@ class ValueSerializerTest {
         @Test
         @Tag("serializationparam110")
         @DisplayName("a date value is written as YYYY MM DD")
-        void dateValueIsWrittenAsYYYYMMDD() {
+        void dateValueIsWrittenAsYyyyMmDd() {
             assertEquals("2024-01-15", ValueSerializer.serialize(LocalDate.of(2024, 1, 15), "query", "string", null));
         }
 
@@ -1223,14 +1218,14 @@ class ValueSerializerTest {
     @Test
     @Tag("serialization109")
     @DisplayName("a string path parameter is percent encoded exactly once in the final request URL")
-    void stringPathParameterIsPercentEncodedExactlyOnceInTheFinalRequestURL() {
+    void stringPathParameterIsPercentEncodedExactlyOnceInTheFinalRequestUrl() {
         assertEquals("a%25b", ValueSerializer.serialize("a%b", "path", "string", null));
     }
 
     @Test
     @Tag("serialization110")
     @DisplayName("an absent or null value is sent as null in the query and as an empty value elsewhere")
-    void anAbsentOrNilValueIsSentAsNullInTheQueryAndAsAnEmptyValueElsewhere() {
+    void anAbsentOrNullValueIsSentAsNullInTheQueryAndAsAnEmptyValueElsewhere() {
         assertEquals("", ValueSerializer.serialize(null, "path", "string", null));
         assertNull(ValueSerializer.serialize(null, "query", "string", null));
     }
@@ -1275,6 +1270,22 @@ class ValueSerializerTest {
         assertTrue(String.valueOf(value).startsWith("2026-01-02T03:04:05"), String.valueOf(value));
     }
 
+    @Test
+    @Tag("merged048")
+    @DisplayName("a date time is written in one canonical wire form in headers paths queries and bodies")
+    void aDateTimeIsWrittenInOneCanonicalWireFormInHeadersPathsQueriesAndBodies() throws Exception {
+        OffsetDateTime when = OffsetDateTime.of(2024, 1, 1, 12, 30, 45, 0, ZoneOffset.ofHours(-5));
+        String canonical = "2024-01-01T12:30:45.000-05:00";
+        String header = String.valueOf(ValueSerializer.serialize(when, "header", "string", null));
+        String path = String.valueOf(ValueSerializer.serialize(when, "path", "string", null));
+        String query = String.valueOf(ValueSerializer.serialize(when, "query", "string", null));
+        String body = new ObjectSerializer().serialize(when);
+        assertEquals(canonical, header);
+        assertEquals(canonical, java.net.URLDecoder.decode(path, java.nio.charset.StandardCharsets.UTF_8));
+        assertEquals(canonical, java.net.URLDecoder.decode(query, java.nio.charset.StandardCharsets.UTF_8));
+        assertEquals("\"" + canonical + "\"", body);
+    }
+
 
 
     @Test
@@ -1287,7 +1298,7 @@ class ValueSerializerTest {
     @Test
     @Tag("misc233")
     @DisplayName("a cookie parameter carrying a JSON model is fully percent encoded colons and dots included")
-    void cookieParameterCarryingAJSONModelIsFullyPercentEncodedColonsAndDotsIncluded() {
+    void cookieParameterCarryingAJsonModelIsFullyPercentEncodedColonsAndDotsIncluded() {
         String rendered =
                 (String) ValueSerializer.serialize("{\"a\":1.5}", "cookie", "string", null);
         assertTrue(rendered.contains("%7B"), rendered);
@@ -1379,22 +1390,22 @@ class ValueSerializerTest {
 
     @Test
     @Tag("misc254")
-    @DisplayName("an unmarked query value percent encodes reserved characters such as slash and colon")
+    @DisplayName("a query component encodes spaces and reserved characters.")
     void anUnmarkedQueryValuePercentEncodesReservedCharactersSuchAsSlashAndColon() throws Exception {
         assertTrue(wireQuery("q", "a/b:c", false).endsWith("?q=a%2Fb%3Ac"));
     }
 
     @Test
     @Tag("misc255")
-    @DisplayName("separate query parameters encode a space as %20")
-    void separateQueryParametersEncodeASpaceAs20() throws Exception {
+    @DisplayName("separate query parameters encode a space as a percent twenty sequence")
+    void separateQueryParametersEncodeASpaceAsAPercentTwentySequence() throws Exception {
         assertTrue(wireQuery("q", "a b", false).endsWith("?q=a%20b"));
     }
 
     @Test
     @Tag("serializationwire514")
-    @DisplayName("an exploded object field named like another query parameter leaves both pairs in declaration order")
-    void explodedObjectFieldNamedLikeAnotherQueryParameterLeavesBothPairsInDeclarationOrder() {
+    @DisplayName("an exploded object field named like another query parameter is sent with both pairs in declaration order")
+    void anExplodedObjectFieldNamedLikeAnotherQueryParameterIsSentWithBothPairsInDeclarationOrder() {
         Map<String, Object> criteria = new java.util.TreeMap<>(Map.of("breed", "pug", "limit", 1));
         Map<String, Object> query = new java.util.LinkedHashMap<>();
         ValueSerializer.putQuery(query, "criteria",
@@ -1419,7 +1430,7 @@ class ValueSerializerTest {
     @Test
     @Tag("serializationparam501")
     @DisplayName("a cookie style value is written as RFC 6265 pairs and never percent encoded")
-    void cookieStyleValueIsWrittenAsRFC6265PairsAndNeverPercentEncoded() {
+    void cookieStyleValueIsWrittenAsRfc6265PairsAndNeverPercentEncoded() {
         Map<String, String> fields = new java.util.LinkedHashMap<>();
         fields.put("k1", "v1");
         fields.put("k2", "v2");
@@ -1460,5 +1471,132 @@ class ValueSerializerTest {
                 "a%3Fb%23c%5Bd%5De%25f%20g",
                 ValueSerializer.allowReservedInPath(ValueSerializer.encodePathSegment("a?b#c[d]e%f g")));
         assertEquals("/", ValueSerializer.allowReservedInPath("%2f"));
+    }
+
+    @Test
+    @Tag("merged012")
+    @DisplayName("a byte array parameter is sent as one padded base64 string.")
+    void byteArrayParameterIsSentAsOnePaddedBase64String() {
+        assertEquals("+/8=", ValueSerializer.serialize(new byte[] {(byte) 0xfb, (byte) 0xff}, "query", "string", null));
+    }
+
+    @Test
+    @Tag("merged040")
+    @DisplayName("a cookie value outside the cookie octets is refused before anything is sent")
+    void cookieValueOutsideTheCookieOctetsIsRefusedBeforeAnythingIsSent() {
+        assertThrows(RuntimeException.class, () -> ValueSerializer.cookiePairs("session", "a;b", true));
+    }
+
+    @Test
+    @Tag("merged089")
+    @DisplayName("a malformed uuid parameter is refused before anything is sent.")
+    void malformedUuidParameterIsRefusedBeforeAnythingIsSent() {
+        assertThrows(RuntimeException.class, () -> ValueSerializer.serialize("not-a-uuid", "path", "uuid", null));
+    }
+
+    @Test
+    @Tag("merged102")
+    @DisplayName("an allow reserved value keeps reserved characters literal and encodes space.")
+    void anAllowReservedValueKeepsReservedCharactersLiteralAndEncodesSpace() {
+        assertEquals("a%20b:c/d", ValueSerializer.encodeQueryAllowingReserved("a b:c/d"));
+    }
+
+    @Test
+    @Tag("merged100")
+    @DisplayName("an allow reserved object parameter writes each field with its reserved characters literal")
+    void anAllowReservedObjectParameterWritesEachFieldWithItsReservedCharactersLiteral() throws Exception {
+        UrlRecorder client = new UrlRecorder();
+        Map<String, Object> query = new java.util.HashMap<>();
+        java.util.Map<String, Object> fields = new java.util.LinkedHashMap<>();
+        fields.put("a", "x/y:z");
+        fields.put("b", "c d");
+        ValueSerializer.putQuery(query, "filter", fields, true);
+        new QueryApi(client).send(query);
+        assertTrue(client.url.endsWith("?a=x/y:z&b=c%20d"), client.url);
+    }
+
+    @Test
+    @Tag("merged117")
+    @DisplayName("an empty non-exploded object or array in a query is sent as an empty value.")
+    void anEmptyNonExplodedObjectOrArrayInAQueryIsSentAsAnEmptyValue() {
+        assertEquals("", ValueSerializer.serialize(List.of(), "query", "array", null));
+    }
+
+    @Test
+    @Tag("merged119")
+    @DisplayName("an encoded plus and an encoded space in a query stay distinct")
+    void anEncodedPlusAndAnEncodedSpaceInAQueryStayDistinct() {
+        assertNotEquals(
+            ValueSerializer.encodeQueryAllowingReserved("a%2Bb"),
+            ValueSerializer.encodeQueryAllowingReserved("a%20b"));
+    }
+
+    @Test
+    @Tag("merged140")
+    @DisplayName("an item holding a comma stays one item of a repeated query value")
+    void anItemHoldingACommaStaysOneItemOfARepeatedQueryValue() {
+        String wire = ValueSerializer.serializeStyled("tags", List.of("a,b", "c"), "query", "array", null, "form", true);
+        assertEquals(2, wire.split("&").length);
+        assertTrue(wire.contains("a%2Cb"));
+    }
+
+    @Test
+    @Tag("merged145")
+    @DisplayName("an object parameter with no property set is left out of the query.")
+    void anObjectParameterWithNoPropertySetIsLeftOutOfTheQuery() {
+        assertEquals("", ValueSerializer.serializeStyled("filter", Map.of(), "query", "object", null, "form", true));
+    }
+
+    @Test
+    @Tag("merged152")
+    @DisplayName("a null property of a model is left out of a query parameter")
+    void aNullPropertyOfAModelIsLeftOutOfAQueryParameter() {
+        Map<String, Object> fields = new java.util.LinkedHashMap<>();
+        fields.put("breed", "lab");
+        fields.put("min_age", null);
+        Map<String, Object> query = new java.util.LinkedHashMap<>();
+        ValueSerializer.putQuery(query, "c",
+                ValueSerializer.serializeStyled("c", fields, "query", "object", null, "form", true), false);
+        assertEquals(List.of(Map.entry("breed", "lab")),
+                ValueSerializer.wireEntries(query).stream()
+                        .filter(entry -> entry.getValue() != null)
+                        .map(entry -> Map.entry(entry.getKey(), entry.getValue()))
+                        .toList());
+    }
+
+    @Test
+    @Tag("merged153")
+    @DisplayName("a number has one text in every location and a value that is not finite is refused.")
+    void numberHasOneTextInEveryLocationAndAValueThatIsNotFiniteIsRefused() {
+        assertEquals("1.5", ValueSerializer.serialize(1.5, "path", "number", null));
+        assertEquals("1.5", ValueSerializer.serialize(1.5, "query", "number", null));
+        assertThrows(RuntimeException.class, () -> ValueSerializer.serialize(Double.NaN, "query", "number", null));
+    }
+
+    @Test
+    @Tag("merged155")
+    @DisplayName("a number that is not finite breaks every numeric constraint keyword.")
+    void numberThatIsNotFiniteBreaksEveryNumericConstraintKeyword() {
+        assertThrows(RuntimeException.class,
+            () -> ValueSerializer.serialize(Double.POSITIVE_INFINITY, "path", "number", null));
+        assertThrows(RuntimeException.class,
+            () -> ValueSerializer.serialize(Double.NEGATIVE_INFINITY, "query", "number", null));
+    }
+
+    @Test
+    @Tag("merged156")
+    @DisplayName("a number that is not finite is refused in every parameter location.")
+    void numberThatIsNotFiniteIsRefusedInEveryParameterLocation() {
+        for (String location : List.of("path", "query", "header", "cookie")) {
+            assertThrows(RuntimeException.class,
+                () -> ValueSerializer.serialize(Double.NaN, location, "number", null), location);
+        }
+    }
+
+    @Test
+    @Tag("merged178")
+    @DisplayName("a request url holding non ascii text is percent encoded on the wire.")
+    void requestUrlHoldingNonAsciiTextIsPercentEncodedOnTheWire() {
+        assertEquals("caf%C3%A9", ValueSerializer.serialize("caf\u00e9", "path", "string", null));
     }
 }

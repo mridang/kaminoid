@@ -263,7 +263,7 @@ import Testing
 
     /* A Link-header operation follows rel=next and ends when it is absent. */
     // bhv: pagination007
-    @Test("a link header operation follows rel next and ends when it is absent")
+    @Test("a Link header operation follows rel next and ends when it is absent")
     func testALinkHeaderOperationFollowsRelNextAndEndsWhenItIsAbsent() async throws {
         let server = try feedServer(3)
         defer { server.stop() }
@@ -274,7 +274,7 @@ import Testing
 
     /* A Link next URL on another origin is refused and no credentials are sent to it. */
     // bhv: pagination008
-    @Test("a link next URL on another origin is refused and no credentials are sent to it")
+    @Test("a Link next URL on another origin is refused and no credentials are sent to it")
     func testALinkNextURLOnAnotherOriginIsRefusedAndNoCredentialsAreSentToIt() async throws {
         let elsewhere = try pagedServer(ownOrigin: true) { _, _ in .ok("[\(self.pagedPet("stolen"))]") }
         defer { elsewhere.stop() }
@@ -558,7 +558,7 @@ import Testing
 
     /* An error from a Link-driven page request carries the path without the query. */
     // bhv: pagination023
-    @Test("an error from a link driven page request carries the path without the query")
+    @Test("an error from a Link driven page request carries the path without the query")
     func testAnErrorFromALinkDrivenPageRequestCarriesThePathWithoutTheQuery() async throws {
         let server = try pagedServer(ownOrigin: true) { request, _ in
             request.param("page") != nil
@@ -577,7 +577,7 @@ import Testing
     /* An operation with two candidate cursors, two array properties, a non-GET method or several 2xx bodies gets no paged method. */
     // bhv: pagination024
     @Test("an operation with two candidate cursors, two array properties, a non-GET method or several 2xx bodies gets no paged method")
-    func testAnOperationWithAmbiguousCursorsSeveralArraysOrANonGETMethodGetsNoPagedMethod() throws {
+    func testAnOperationWithTwoCandidateCursorsTwoArrayPropertiesANonGetMethodOrSeveral2xxBodiesGetsNoPagedMethod() throws {
         let source = try apiSource("PetApi.swift")
         let found = source.components(separatedBy: "\n")
             .compactMap { line -> String? in
@@ -683,9 +683,9 @@ import Testing
     }
 
     /* Only the first rel parameter of a link counts, even when it is empty, and its types are split on any white space. */
-    // bhv: langswift103
-    @Test("the first rel parameter of a link counts even when it is empty and its types split on any white space")
-    func testTheFirstRelParameterOfALinkCountsEvenWhenItIsEmptyAndItsTypesSplitOnAnyWhiteSpace() {
+    // bhv: merged278
+    @Test("the first rel parameter of a link header decides its relations, even when it is empty.")
+    func testTheFirstRelParameterOfALinkCountsEvenWhenItIsEmpty() {
         #expect(LinkHeader.next("<https://api.example.com/pets?page=2>; rel=\"\"; rel=\"next\"") == nil)
         #expect(
             LinkHeader.next("<https://api.example.com/pets?page=2>; rel=\"prev\nnext\"")
@@ -791,8 +791,8 @@ import Testing
     }
 
     // bhv: pagination960
-    @Test("a requestUrl on a Pages method is the first page only")
-    func testARequestUrlOnAPagesMethodIsTheFirstPageOnly() async throws {
+    @Test("a request url on a pages method is the first page only, and the next pages are requested as the document says")
+    func testARequestUrlOnAPagesMethodIsTheFirstPageOnlyAndTheNextPagesAreRequestedAsTheDocumentSays() async throws {
         let server = try catalogServer(3, 1)
         defer { server.stop() }
         let paginator = try pagedPetApi(server.origin).listPetCatalogPages(
@@ -833,5 +833,26 @@ import Testing
             ).items())
         #expect(elsewhere.requests.map { $0.header("Authorization") } == [nil])
         #expect(links.requests.last?.header("Authorization")?.hasPrefix("Bearer n") == true)
+    }
+
+    // bhv: merged317
+    @Test("the relations of a link are split on any white space")
+    func testTheRelationsOfALinkAreSplitOnAnyWhiteSpace() {
+        let header = "<https://example.com/a>; rel=\"next\tlast\nprev  first\""
+        #expect(
+            LinkHeader.parse(header) == [
+                LinkHeader.Link(target: "https://example.com/a", relations: ["next", "last", "prev", "first"])
+            ])
+    }
+
+    // bhv: merged336
+    @Test("the text form of a page shows its item count and status and never its items or body")
+    func testTheTextFormOfAPageShowsItsItemCountAndStatusAndNeverItsItemsOrBody() {
+        let page = Page<String, String>(
+            items: ["secret-a", "secret-b"], nextCursor: "secret-cursor",
+            result: ApiResult<any Sendable>(statusCode: 200, data: nil, rawBody: "secret body", headers: [:]))
+        #expect(page.description == "Page(items: 2, statusCode: 200)")
+        #expect(page.debugDescription == page.description)
+        #expect(!page.description.contains("secret"))
     }
 }

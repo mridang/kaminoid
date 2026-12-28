@@ -71,8 +71,8 @@ class TestApiResult:
         with pytest.raises(TypeError):
             cast(Any, result.headers)['X-New'] = '1'
 
-    @pytest.mark.bhv("langpython008")
-    def test_is_frozen(self) -> None:
+    @pytest.mark.bhv("merged108")
+    def test_an_api_result_cannot_be_changed_after_it_is_built(self) -> None:
         # ApiResult is an immutable @dataclass(frozen=True); attribute
         # assignment must raise.
         result: ApiResult[None] = ApiResult(
@@ -95,3 +95,35 @@ class TestApiResultHeadersAreReadOnly:
 
         with pytest.raises(TypeError):
             cast(Any, result.headers)['X-Other'] = 'x'
+
+
+class TestSharedResponseHeaderLookup:
+
+    @pytest.mark.bhv("merged320")
+    def test_the_response_headers_give_the_first_value_of_a_header_whatever_the_letter_case_of_its_name(self) -> None:
+        headers = ResponseHeaders([('X-Trace', 'first'), ('x-trace', 'second')])
+        assert headers.get('X-Trace') == 'first'
+        assert headers.get('x-trace') == 'first'
+        assert headers.get('X-TRACE') == 'first'
+        assert headers.get('X-Trace') != 'second'
+
+    @pytest.mark.bhv("merged321")
+    def test_the_response_headers_list_their_names_in_lower_case_in_the_order_they_arrived(self) -> None:
+        headers = ResponseHeaders([('Content-Type', 'application/json'), ('X-B', '1'), ('X-A', '2')])
+        assert list(headers) == ['content-type', 'x-b', 'x-a']
+
+    @pytest.mark.bhv("merged287")
+    def test_the_header_collection_matches_names_without_regard_to_letter_case(self) -> None:
+        headers = ResponseHeaders([('Content-Type', 'application/json'), ('Set-Cookie', 'a=1'), ('Set-Cookie', 'b=2')])
+        assert 'CONTENT-TYPE' in headers
+        assert 'content-type' in headers
+        assert headers.get('set-COOKIE') == 'a=1'
+        assert headers.get_all('SET-cookie') == ('a=1', 'b=2')
+        assert 'X-Missing' not in headers
+        assert headers.get_all('x-missing') == ()
+
+    @pytest.mark.bhv("merged322")
+    def test_the_response_headers_say_whether_they_are_empty(self) -> None:
+        assert not ResponseHeaders()
+        assert not ResponseHeaders({})
+        assert bool(ResponseHeaders([('Content-Type', 'application/json')]))

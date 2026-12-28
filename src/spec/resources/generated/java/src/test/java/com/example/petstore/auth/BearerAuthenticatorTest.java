@@ -45,7 +45,7 @@ class BearerAuthenticatorTest {
   @Test
   @Tag("authbearer007")
   @DisplayName("a lowercase bearer prefix on the token is stripped")
-  void lowercaseBearerPrefixIsStripped() {
+  void lowercaseBearerPrefixOnTheTokenIsStripped() {
     BearerAuthenticator auth = new BearerAuthenticator("https://api.example.com", "bearer xyz");
     Map<String, String> headers = auth.getAuthHeaders();
     assertEquals("Bearer xyz", headers.get("Authorization"));
@@ -63,7 +63,7 @@ class BearerAuthenticatorTest {
   @Test
   @Tag("authbearer029")
   @DisplayName("a bearer token with an inner space or tab is sent as it is")
-  void bearerTokenWithInnerSpaceOrTabIsSentAsItIs() {
+  void bearerTokenWithAnInnerSpaceOrTabIsSentAsItIs() {
     BearerAuthenticator auth = new BearerAuthenticator("https://api.example.com", "abc def\tghi");
     Map<String, String> headers = auth.getAuthHeaders();
     assertEquals("Bearer abc def\tghi", headers.get("Authorization"));
@@ -122,7 +122,7 @@ class BearerAuthenticatorTest {
   @Test
   @Tag("auth035")
   @DisplayName("a header value with a control or non ASCII character is rejected with an error")
-  void headerValueWithAControlOrNonASCIICharacterIsRejectedWithAnError() {
+  void headerValueWithAControlOrNonAsciiCharacterIsRejectedWithAnError() {
     IllegalArgumentException ex =
         assertThrows(
             IllegalArgumentException.class,
@@ -135,7 +135,7 @@ class BearerAuthenticatorTest {
   @Test
   @Tag("authbearer022")
   @DisplayName("a bearer authenticator rejects a non ASCII token at construction")
-  void bearerAuthenticatorRejectsANonASCIITokenAtConstruction() {
+  void bearerAuthenticatorRejectsANonAsciiTokenAtConstruction() {
     for (String token : new String[] {"töken", "abc\u007fdef", "abc\0def", "abc\rdef"}) {
       IllegalArgumentException ex =
           assertThrows(
@@ -187,12 +187,11 @@ class BearerAuthenticatorTest {
   @Test
   @Tag("authbearer011")
   @DisplayName("the string form of a bearer authenticator masks the token")
-  void redactsTheTokenInToString() {
+  void theStringFormOfABearerAuthenticatorMasksTheToken() {
     BearerAuthenticator auth = new BearerAuthenticator("https://api.example.com", "xyz");
     String repr = auth.toString();
     assertFalse(repr.contains("token=xyz"));
     assertTrue(repr.contains("***"));
-    assertEquals("BearerAuthenticator(host=https://api.example.com, token=***)", repr);
   }
 
   private static final String HOST = "https://api.example.com";
@@ -246,9 +245,9 @@ class BearerAuthenticatorTest {
   }
 
   @Test
-  @Tag("auth005")
-  @DisplayName("a key from a provider function is obtained again for each request")
-  void keyFromAProviderFunctionIsObtainedAgainForEachRequest() {
+  @Tag("langjava902")
+  @DisplayName("a bearer token provider is called for every header read")
+  void bearerTokenProviderIsCalledForEveryHeaderRead() {
     int[] calls = {0};
     BearerAuthenticator auth = new BearerAuthenticator(HOST, () -> "t" + ++calls[0]);
     auth.getAuthHeaders();
@@ -304,8 +303,8 @@ class BearerAuthenticatorTest {
 
   @Test
   @Tag("authbearer012")
-  @DisplayName("rejects CRLF and non ASCII characters per RFC 7230")
-  void rejectsCRLFAndNonASCIICharactersPerRFC7230() {
+  @DisplayName("rejects crlf and non ascii characters that rfc 7230 forbids")
+  void rejectsCrlfAndNonAsciiCharactersThatRfc7230Forbids() {
     for (String token : new String[] {"abc\r\ndef", "abc\rdef", "töken"}) {
       IllegalArgumentException ex =
           assertThrows(
@@ -325,11 +324,12 @@ class BearerAuthenticatorTest {
     assertTrue(repr.contains("host=https://api.example.com"));
     assertFalse(repr.contains("s3cr3t-value"));
     assertTrue(repr.contains("token=***"));
+    assertEquals("BearerAuthenticator(host=https://api.example.com, token=***)", repr);
   }
 
   @Test
   @Tag("auth037")
-  @DisplayName("a token or credentials provider is asked again for each request")
+  @DisplayName("a token provider is asked again for each request")
   void tokenOrCredentialsProviderIsAskedAgainForEachRequest() {
     java.util.concurrent.atomic.AtomicInteger calls =
         new java.util.concurrent.atomic.AtomicInteger();
@@ -344,7 +344,7 @@ class BearerAuthenticatorTest {
   @Test
   @Tag("misc194")
   @DisplayName(
-      "a token from a token provider is sent under the same bearer prefix rule as a static token")
+      "a token from a token provider is sent under the same Bearer prefix rule as a static token")
   void tokenFromATokenProviderIsSentUnderTheSameBearerPrefixRuleAsAStaticToken() {
     BearerAuthenticator auth = new BearerAuthenticator("https://api.example.com", () -> "tok-123");
     assertEquals("Bearer tok-123", auth.getAuthHeaders().get("Authorization"));
@@ -426,5 +426,39 @@ class BearerAuthenticatorTest {
     BearerAuthenticator auth = new BearerAuthenticator(HOST, new SecretString("tok-1"));
     assertEquals("Bearer tok-1", auth.getAuthHeaders().get("Authorization"));
     assertFalse(auth.toString().contains("tok-1"));
+  }
+
+  @Test
+  @Tag("merged005")
+  @DisplayName("a bearer token with ordinary punctuation is accepted and sent")
+  void bearerTokenWithOrdinaryPunctuationIsAcceptedAndSent() {
+    String token = "abc.def-ghi_jkl~mno+pq/rs=";
+    BearerAuthenticator auth = new BearerAuthenticator("https://api.example.com", token);
+    assertEquals("Bearer " + token, auth.getAuthHeaders().get("Authorization"));
+  }
+
+  @Test
+  @Tag("merged233")
+  @DisplayName("concurrent reads of a token provider each receive the same token")
+  void concurrentReadsOfATokenProviderEachReceiveTheSameToken() {
+    BearerAuthenticator auth =
+        new BearerAuthenticator("https://api.example.com", () -> "shared-token");
+    long distinct =
+        java.util.stream.IntStream.range(0, 64)
+            .parallel()
+            .mapToObj(i -> auth.getAuthHeaders().get("Authorization"))
+            .distinct()
+            .count();
+    assertEquals(1, distinct);
+    assertEquals("Bearer shared-token", auth.getAuthHeaders().get("Authorization"));
+  }
+
+  @Test
+  @Tag("merged197")
+  @DisplayName("a synchronous token provider also serves the synchronous header getter")
+  void synchronousTokenProviderAlsoServesTheSynchronousHeaderGetter() {
+    BearerAuthenticator auth =
+        new BearerAuthenticator("https://api.example.com", () -> "sync-token");
+    assertEquals("Bearer sync-token", auth.getAuthHeaders().get("Authorization"));
   }
 }

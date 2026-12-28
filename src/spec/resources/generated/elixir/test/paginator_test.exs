@@ -281,6 +281,14 @@ defmodule PetstoreClient.PaginatorTest do
     assert RawServer.hits(server) == 3
   end
 
+  @tag bhv: "merged278"
+  test "the first rel parameter decides the relations even when it is empty" do
+    header =
+      ~s(<https://api.invalid/items?page=1>; rel="", <https://api.invalid/items?page=2>; rel="next")
+
+    assert PetstoreClient.Paginator.next_target(header) == nil
+  end
+
   @tag bhv: "pagination007"
   test "a Link header operation follows rel next and ends when it is absent" do
     server = feed_server(3)
@@ -375,7 +383,7 @@ defmodule PetstoreClient.PaginatorTest do
   end
 
   @tag bhv: "pagination960"
-  test "a request url on a pages function is the first page only and the next page is requested as the document says" do
+  test "a request url on a pages method is the first page only, and the next pages are requested as the document says" do
     server = catalog_server(3, 1)
     first = [request_url: RawServer.url(server, "/saved/list?cursor=c1")]
 

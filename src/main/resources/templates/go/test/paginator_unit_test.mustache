@@ -52,8 +52,8 @@ func TestPaginator_AnEmptyOrBlankNextURLInTheBodyEndsTheListAfterOneRequest(t *t
 	}
 }
 
-// bhv: langgo149
-func TestPaginator_APagePrintsItsItemCountAndStatusCodeOnly(t *testing.T) {
+// bhv: merged336
+func TestPaginator_TheTextFormOfAPageShowsItsItemCountAndStatusAndNeverItsItemsOrBody(t *testing.T) {
 	t.Parallel()
 	pages := newLinkPaginator("http://localhost/items", "/items", func(_ *string) (*ApiResult[[]string], error) {
 		data := []string{"secret-item", "other"}
@@ -74,8 +74,8 @@ func TestPaginator_APagePrintsItsItemCountAndStatusCodeOnly(t *testing.T) {
 	}
 }
 
-// bhv: langgo157
-func TestPaginator_TheFirstRelOfALinkIsUsedEvenWhenItIsEmpty(t *testing.T) {
+// bhv: merged277
+func TestPaginator_TheFirstRelParameterOfALinkCountsEvenWhenItIsEmpty(t *testing.T) {
 	t.Parallel()
 	for header, want := range map[string]string{
 		`<https://api.example.com/items?page=2>; rel=""; rel="next"`:     "",
@@ -84,6 +84,18 @@ func TestPaginator_TheFirstRelOfALinkIsUsedEvenWhenItIsEmpty(t *testing.T) {
 	} {
 		if got, ok := linkNext(header); got != want || ok != (want != "") {
 			t.Errorf("%s: got %q (%v), want %q", header, got, ok, want)
+		}
+	}
+}
+
+// bhv: merged317
+func TestPaginator_TheRelationsOfALinkAreSplitOnAnyWhiteSpace(t *testing.T) {
+	t.Parallel()
+	const want = "https://api.example.com/items?page=2"
+	for _, space := range []string{" ", "\t", "\n", "\r", "\v", "\f"} {
+		header := `<https://api.example.com/items?page=2>; rel="prev` + space + `next"`
+		if got, ok := linkNext(header); got != want || !ok {
+			t.Errorf("%q: got %q (%v), want %q", header, got, ok, want)
 		}
 	}
 }

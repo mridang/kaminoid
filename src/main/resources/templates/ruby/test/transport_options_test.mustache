@@ -53,7 +53,7 @@ describe {{moduleName}}::TransportOptions do
   end
 
   # bhv: options025
-  it 'the redirect limit is unset by default' do
+  it 'the max redirects option is unset by default and reads back as null' do
     opts = {{moduleName}}::TransportOptions.builder.build
     _(opts.max_redirects).must_be_nil
   end
@@ -95,13 +95,13 @@ describe {{moduleName}}::TransportOptions do
   end
 
   # bhv: options022
-  it 'injectRequestId defaults to false' do
+  it 'inject request ID defaults to false' do
     opts = {{moduleName}}::TransportOptions.builder.build
     _(opts.inject_request_id).must_equal false
   end
 
   # bhv: options026
-  it 'the retry limit defaults to 2' do
+  it 'the retry limit defaults to two retries' do
     _({{moduleName}}::TransportOptions.builder.build.max_retries).must_equal 2
   end
 
@@ -122,7 +122,7 @@ describe {{moduleName}}::TransportOptions do
   end
 
   # bhv: options027
-  it 'maxRetries is set by the builder and by the constructor 0 disabling retries' do
+  it 'max Retries is set by the builder and by the constructor 0 disabling retries' do
     [-1, 1.5, '2', nil].each_case do |bad|
       err = assert_raises(ArgumentError) { {{moduleName}}::TransportOptions.builder.max_retries(bad) }
       _(err.message).must_equal "Invalid maxRetries: must be a non-negative integer (got #{bad.inspect})"
@@ -135,7 +135,7 @@ describe {{moduleName}}::TransportOptions do
   end
 
   # bhv: config010
-  it 'builder sets all fields' do
+  it 'the builder carries every field that is set onto the built object' do
     opts = {{moduleName}}::TransportOptions.builder
       .verify_ssl(false)
       .ca_cert_path('/path/to/ca.pem')
@@ -204,7 +204,7 @@ describe {{moduleName}}::TransportOptions do
   end
 
   # bhv: options045
-  it 'a negative maxRedirects is rejected at configuration' do
+  it 'a negative max Redirects is rejected at configuration' do
     err = assert_raises(ArgumentError) { {{moduleName}}::TransportOptions.builder.max_redirects(-1) }
     _(err.message).must_equal 'Invalid maxRedirects: must be a non-negative integer (got -1)'
     # @type var wrong: Array[untyped]
@@ -371,13 +371,23 @@ describe {{moduleName}}::TransportOptions do
   end
 
   # bhv: config006
-  it 'builder produces independent instances' do
+  it 'two objects built from one builder are separate instances' do
     builder = {{moduleName}}::TransportOptions.builder.verify_ssl(false)
     first = builder.build
     second = builder.build
 
     _(first.verify_ssl).must_equal second.verify_ssl
     _(first).wont_be_same_as second
+  end
+
+  # bhv: merged229
+  it 'changing a builder after build leaves the object it built unchanged' do
+    builder = {{moduleName}}::TransportOptions.builder.verify_ssl(false)
+    built = builder.build
+    builder.verify_ssl(true)
+
+    _(built.verify_ssl).must_equal false
+    _(builder.build.verify_ssl).must_equal true
   end
 
   # TimeoutConfigTests
@@ -494,23 +504,12 @@ describe {{moduleName}}::TransportOptions do
   end
 
   describe 'custom connection' do
-    # bhv: langruby087
-    it 'a supplied connection is kept as the transport connection' do
-      conn = Faraday.new('http://localhost')
-      _({{moduleName}}::TransportOptions.builder.connection(conn).build.connection).must_be_same_as conn
-    end
-
     # bhv: options059
     it 'a caller supplied transport hook is unset unless given and a supplied one is kept unchanged' do
       conn = Faraday.new('http://localhost')
       built = {{moduleName}}::TransportOptions.builder.connection(conn).build
       _(built.connection).must_be_same_as conn
       _({{moduleName}}::DefaultApiClient.new(built).send(:connection)).must_be_same_as conn
-      _({{moduleName}}::TransportOptions.builder.build.connection).must_be_nil
-    end
-
-    # bhv: langruby088
-    it 'transport options default to no connection' do
       _({{moduleName}}::TransportOptions.builder.build.connection).must_be_nil
     end
 
@@ -701,7 +700,7 @@ describe {{moduleName}}::TransportOptions, 'builder entry point and printable fo
   end
 
   # bhv: retries069
-  it 'an idempotency header is off by default and a name that is not a valid header name is refused' do
+  it 'an idempotency header is off by default, and a name that is not a valid header name is refused when the transport options are built' do
     _({{moduleName}}::TransportOptions.builder.build.idempotency_header).must_be_nil
     opts = {{moduleName}}::TransportOptions.builder.idempotency_header('{{{idempotency.exampleHeader}}}').build
     _(opts.idempotency_header).must_equal '{{{idempotency.exampleHeader}}}'
@@ -749,6 +748,19 @@ describe {{moduleName}}::TransportOptions, 'builder entry point and printable fo
     _(proc {
       {{moduleName}}::TransportOptions.builder.timeout(0).build
     }).must_raise ArgumentError
+  end
+
+  # bhv: merged168
+  it 'a proxy user name that stands alone is masked in the printable transport options' do
+    options = {{moduleName}}::TransportOptions.builder.proxy('http://alice@proxy.example.com:8080').build
+    _(options.inspect).wont_include 'alice'
+    _(options.inspect).must_include 'proxy.example.com'
+  end
+
+
+  # bhv: merged266
+  it 'the cancellation handle is unset when none is supplied' do
+    _({{moduleName}}::TransportOptions.builder.build.cancellation_token).must_be_nil
   end
 
 end

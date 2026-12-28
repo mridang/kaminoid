@@ -453,79 +453,6 @@ func TestStoreApi_GetBySwatchOmitsTheOptionalQueryParameterAndHeaderWhenTheyAreN
 	}
 }
 
-// Nested containers and enum bodies decode into their typed leaves through the
-// operation, not just through the serializer.
-// bhv: langgo008
-func TestStoreApi_NestedContainerOperationsDecodeTypedLeaves(t *testing.T) {
-	t.Parallel()
-
-	t.Run("matrix", func(t *testing.T) {
-		t.Parallel()
-		server := jsonStoreServer(t, `[[1,2],[3,4]]`, func(*http.Request) {})
-		result, err := newStoreApiForMock(t, server.URL).GetMatrix(context.Background())
-		if err != nil {
-			t.Fatalf("GetMatrix failed: %v", err)
-		}
-		rows := result
-		if len(rows) != 2 || len(rows[1]) != 2 || rows[1][0] != 3 {
-			t.Errorf("expected [[1 2] [3 4]], got %v", rows)
-		}
-	})
-
-	t.Run("swatch", func(t *testing.T) {
-		t.Parallel()
-		server := jsonStoreServer(t, `"green"`, func(*http.Request) {})
-		result, err := newStoreApiForMock(t, server.URL).GetSwatch(context.Background())
-		if err != nil {
-			t.Fatalf("GetSwatch failed: %v", err)
-		}
-		if *result != models.SwatchGreen {
-			t.Errorf("expected green, got %v", *result)
-		}
-	})
-
-	t.Run("swatch groups", func(t *testing.T) {
-		t.Parallel()
-		server := jsonStoreServer(t, `[{"warm":"red"},{"cool":"blue"}]`, func(*http.Request) {})
-		result, err := newStoreApiForMock(t, server.URL).GetSwatchGroups(context.Background())
-		if err != nil {
-			t.Fatalf("GetSwatchGroups failed: %v", err)
-		}
-		groups := result
-		if len(groups) != 2 || groups[0]["warm"] != models.SwatchRed || groups[1]["cool"] != models.SwatchBlue {
-			t.Errorf("expected typed swatches per group, got %v", groups)
-		}
-	})
-
-	t.Run("timestamp groups", func(t *testing.T) {
-		t.Parallel()
-		server := jsonStoreServer(t, `[{"created":"2024-01-02T03:04:05.000Z"}]`, func(*http.Request) {})
-		result, err := newStoreApiForMock(t, server.URL).GetTimestampGroups(context.Background())
-		if err != nil {
-			t.Fatalf("GetTimestampGroups failed: %v", err)
-		}
-		groups := result
-		if len(groups) != 1 {
-			t.Fatalf("expected 1 group, got %d", len(groups))
-		}
-		if got := groups[0]["created"].Time().UTC().Format("2006-01-02T15:04:05"); got != "2024-01-02T03:04:05" {
-			t.Errorf("expected the timestamp to decode, got %s", got)
-		}
-	})
-
-	t.Run("tree", func(t *testing.T) {
-		t.Parallel()
-		server := jsonStoreServer(t, `{"value":"root","child":{"value":"leaf"}}`, func(*http.Request) {})
-		result, err := newStoreApiForMock(t, server.URL).GetTree(context.Background())
-		if err != nil {
-			t.Fatalf("GetTree failed: %v", err)
-		}
-		if result.Value != "root" || result.Child == nil || result.Child.Value != "leaf" {
-			t.Errorf("expected root with a leaf child, got %+v", result)
-		}
-	})
-}
-
 // An array of integer arrays decodes into nested int32 slices.
 // bhv: operations109
 func TestStoreApi_GetMatrixDecodesAnArrayOfIntegerArrays(t *testing.T) {
@@ -537,6 +464,18 @@ func TestStoreApi_GetMatrixDecodesAnArrayOfIntegerArrays(t *testing.T) {
 	}
 	if len(result) != 2 || len(result[1]) != 2 || result[1][0] != 3 {
 		t.Errorf("expected [[1 2] [3 4]], got %v", result)
+	}
+}
+
+// merged180
+func TestStoreApi_AnArrayResponseWithAnElementOfTheWrongTypeRaisesASerializationError(t *testing.T) {
+	t.Parallel()
+	server := jsonStoreServer(t, `[[1,"x"]]`, func(*http.Request) {})
+	_, err := newStoreApiForMock(t, server.URL).GetMatrix(context.Background())
+
+	var serErr *pkgerrors.SerializationException
+	if !errors.As(err, &serErr) {
+		t.Fatalf("expected *SerializationException for a string element in an integer array, got %T: %v", err, err)
 	}
 }
 
@@ -618,11 +557,32 @@ func TestStoreApi_GetDepartmentDecodesTheMutuallyRecursiveModels(t *testing.T) {
 	}
 }
 
+// A field the server leaves out takes its schema default.
+// bhv: operations123
+func TestStoreApi_TestGetDefaultsAppliesTheSchemaDefaultsToMissingFields(t *testing.T) {
+	t.Parallel()
+	server := jsonStoreServer(t, `{"retries":5}`, func(*http.Request) {})
+
+	result, err := newStoreApiForMock(t, server.URL).GetDefaults(context.Background())
+	if err != nil {
+		t.Fatalf("GetDefaults failed: %v", err)
+	}
+	if result.Retries == nil || *result.Retries != 5 {
+		t.Errorf("expected retries 5, got %v", result.Retries)
+	}
+	if result.Mode == nil || *result.Mode != models.DefaultsModeEnumMedium {
+		t.Errorf("expected the default mode medium, got %v", result.Mode)
+	}
+	if label, ok := result.Label.Get(); !ok || label != "untitled" {
+		t.Errorf("expected the default label untitled, got %q ok=%v", label, ok)
+	}
+}
+
 // A model with schema defaults decodes through the operation: the values the
 // server sent win, an explicit null stays null, and an absent key takes its
 // declared default.
-// bhv: operations123
-func TestStoreApi_TestGetDefaultsAppliesTheSchemaDefaultsToMissingFields(t *testing.T) {
+// bhv: merged130
+func TestStoreApi_AnExplicitNullFromTheServerIsKeptOverTheSchemaDefault(t *testing.T) {
 	t.Parallel()
 	server := jsonStoreServer(t, `{"retries":5,"mode":"high","label":null,"swatch":"blue","ceiling":9000000001}`, func(*http.Request) {})
 
@@ -1237,6 +1197,19 @@ func TestStoreApi_AnOperationWhoseDocumentTurnsRetriesOffIsSentOnceWhateverMaxRe
 
 	_, err := api.CreateAccount(context.Background(), models.Account{Username: "u", Password: &password},
 		petstore.WithMaxRetries(3), petstore.WithShouldRetry(func(petstore.RetryInfo, bool) bool { return true }))
+	var unavailable *pkgerrors.ServiceUnavailableException
+	if !errors.As(err, &unavailable) || hits.Load() != 1 {
+		t.Errorf("expected one request and a *ServiceUnavailableException, got %d and %v", hits.Load(), err)
+	}
+}
+
+// merged176
+func TestStoreApi_ARequestSentWithoutOptionsToAnOperationWhoseDocumentTurnsRetriesOffIsSentOnce(t *testing.T) {
+	t.Parallel()
+	api, hits := newUnavailableStoreApi(t)
+	password := secret.NewSecretString("p")
+
+	_, err := api.CreateAccount(context.Background(), models.Account{Username: "u", Password: &password}, nil)
 	var unavailable *pkgerrors.ServiceUnavailableException
 	if !errors.As(err, &unavailable) || hits.Load() != 1 {
 		t.Errorf("expected one request and a *ServiceUnavailableException, got %d and %v", hits.Load(), err)

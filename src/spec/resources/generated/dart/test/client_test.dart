@@ -118,6 +118,46 @@ class _FakeClient implements ClientInterface {
 }
 
 void main() {
+  group('shared transport', () {
+    test(
+      'an injected transport is shared by every api group of a client',
+      tags: ['merged134'],
+      () async {
+        final requests = <Uri>[];
+        final custom = MockClient((request) async {
+          requests.add(request.url);
+          if (request.url.path.endsWith('/health/ping')) {
+            return http.Response(
+              'ok',
+              200,
+              headers: {'content-type': 'text/plain'},
+            );
+          }
+          return http.Response(
+            '{"id":1,"name":"Fido","photoUrls":[]}',
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        });
+        final client = Client.withToken(
+          host: 'https://api.example.com',
+          accessToken: 'tok',
+          transportOptions: TransportOptionsBuilder()
+              .httpClient(custom)
+              .build(),
+        );
+
+        await client.health.pingHealth(null);
+        await client.pet.getPetTag(1, 'favorite', null);
+
+        expect(requests, hasLength(2));
+        expect(
+          requests.map((u) => u.host).toSet(),
+          equals({'api.example.com'}),
+        );
+      },
+    );
+  });
   group('Client', () {
     test(
       'a client built with a token provider asks it for the token',
@@ -197,16 +237,20 @@ void main() {
       },
     );
 
-    test('construct with authenticator only', tags: ['lifecycle012'], () {
-      final authenticator = BearerAuthenticator(
-        host: '/api/v3',
-        token: 'test-token',
-      );
+    test(
+      'a client can be built with an authenticator alone',
+      tags: ['lifecycle012'],
+      () {
+        final authenticator = BearerAuthenticator(
+          host: '/api/v3',
+          token: 'test-token',
+        );
 
-      final client = Client(authenticator: authenticator);
+        final client = Client(authenticator: authenticator);
 
-      expect(client, isNotNull);
-    });
+        expect(client, isNotNull);
+      },
+    );
 
     test(
       'a client can be built with an authenticator and null transport options',
@@ -359,7 +403,7 @@ void main() {
     );
 
     test(
-      'the bearer authenticator rejects CRLF and non ASCII characters per RFC 7230',
+      'the bearer authenticator rejects CRLF and non ASCII characters that RFC 7230 forbids',
       tags: ['lifecycle006'],
       () {
         expect(
@@ -376,22 +420,26 @@ void main() {
       },
     );
 
-    test('bearer rejects empty token', tags: ['lifecycle005'], () {
-      // bearer-no-empty-token-guard: an empty / whitespace-only token would
-      // emit a bare "Authorization: Bearer " header and send the request
-      // unauthenticated, so the constructor must reject it.
-      expect(
-        () => BearerAuthenticator(host: '/api/v3', token: ''),
-        throwsArgumentError,
-      );
-      expect(
-        () => BearerAuthenticator(host: '/api/v3', token: '   '),
-        throwsArgumentError,
-      );
-    });
+    test(
+      'a bearer authenticator refuses an empty token',
+      tags: ['lifecycle005'],
+      () {
+        // bearer-no-empty-token-guard: an empty / whitespace-only token would
+        // emit a bare "Authorization: Bearer " header and send the request
+        // unauthenticated, so the constructor must reject it.
+        expect(
+          () => BearerAuthenticator(host: '/api/v3', token: ''),
+          throwsArgumentError,
+        );
+        expect(
+          () => BearerAuthenticator(host: '/api/v3', token: '   '),
+          throwsArgumentError,
+        );
+      },
+    );
 
     test(
-      'the API key authenticator in header mode rejects CR LF and non ASCII characters',
+      'the API key authenticator in header mode rejects CRLF and non-ASCII characters',
       tags: ['lifecycle004'],
       () {
         // HEADER location must reject anything outside printable ASCII +
@@ -632,6 +680,17 @@ void main() {
       expect(client.problems, isNotNull);
       expect(client.store, isNotNull);
       expect(client.tasks, isNotNull);
+    });
+
+    test('client sub accessors use short group names', tags: ['merged231'], () {
+      final client = Client(
+        authenticator: BearerAuthenticator(
+          host: 'http://api.test',
+          token: 'tok',
+        ),
+      );
+
+      expect(client.pet, isA<PetApiInterface>());
     });
 
     test(
@@ -1844,6 +1903,100 @@ void main() {
         expect(client.tasks.config.callHook, same(hook));
       },
     );
+
+    test(
+      'every client factory passes the call hook on to the client it builds',
+      tags: ['merged236'],
+      () {
+        final hook = _CountingHook();
+        final client = Client(
+          authenticator: BearerAuthenticator(
+            host: 'https://api.example.com',
+            token: 'test-token',
+          ),
+          callHook: hook,
+        );
+
+        expect(client.adoptions.config.callHook, same(hook));
+        expect(client.documents.config.callHook, same(hook));
+        expect(client.health.config.callHook, same(hook));
+        expect(client.notices.config.callHook, same(hook));
+        expect(client.pet.config.callHook, same(hook));
+        expect(client.problems.config.callHook, same(hook));
+        expect(client.store.config.callHook, same(hook));
+        expect(client.tasks.config.callHook, same(hook));
+      },
+    );
+
+    test(
+      'every named client factory passes the default query parameters on',
+      tags: ['merged239'],
+      () {
+        final defaults = {'tenant': 'one'};
+        final viaConstructor = Client(
+          authenticator: BearerAuthenticator(
+            host: 'https://api.example.com',
+            token: 'test-token',
+          ),
+          defaultQueryParams: defaults,
+        );
+        final viaWithToken = Client.withToken(
+          host: 'https://api.example.com',
+          accessToken: 'test-token',
+          defaultQueryParams: defaults,
+        );
+
+        expect(
+          viaConstructor.adoptions.config.defaultQueryParams,
+          equals(defaults),
+        );
+        expect(
+          viaWithToken.adoptions.config.defaultQueryParams,
+          equals(defaults),
+        );
+        expect(
+          viaConstructor.documents.config.defaultQueryParams,
+          equals(defaults),
+        );
+        expect(
+          viaWithToken.documents.config.defaultQueryParams,
+          equals(defaults),
+        );
+        expect(
+          viaConstructor.health.config.defaultQueryParams,
+          equals(defaults),
+        );
+        expect(viaWithToken.health.config.defaultQueryParams, equals(defaults));
+        expect(
+          viaConstructor.notices.config.defaultQueryParams,
+          equals(defaults),
+        );
+        expect(
+          viaWithToken.notices.config.defaultQueryParams,
+          equals(defaults),
+        );
+        expect(viaConstructor.pet.config.defaultQueryParams, equals(defaults));
+        expect(viaWithToken.pet.config.defaultQueryParams, equals(defaults));
+        expect(
+          viaConstructor.problems.config.defaultQueryParams,
+          equals(defaults),
+        );
+        expect(
+          viaWithToken.problems.config.defaultQueryParams,
+          equals(defaults),
+        );
+        expect(
+          viaConstructor.store.config.defaultQueryParams,
+          equals(defaults),
+        );
+        expect(viaWithToken.store.config.defaultQueryParams, equals(defaults));
+        expect(
+          viaConstructor.tasks.config.defaultQueryParams,
+          equals(defaults),
+        );
+        expect(viaWithToken.tasks.config.defaultQueryParams, equals(defaults));
+      },
+    );
   });
   group('request', () {
     Client clientFor(
@@ -2190,7 +2343,7 @@ void main() {
     );
 
     test(
-      'the request method sends an absolute URL on another origin than the base URL without the credential of the client, and never treats a URL that hides its host behind user information as the base URL',
+      'the request method sends an absolute url on another origin without the client credential, and never sends the credential to a url that hides its host behind user information',
       tags: ['options950'],
       () async {
         final seen = <SeenRequest>[];
@@ -2256,6 +2409,31 @@ void main() {
           await server.close();
           await elsewhere.close();
         }
+      },
+    );
+  });
+
+  group('call hooks of the api groups', () {
+    test(
+      'a client built without a call hook has none on any api group',
+      tags: ['merged032'],
+      () async {
+        final client = Client.withToken(
+          host: 'https://api.example.com',
+          accessToken: 'test-token',
+          transportOptions: TransportOptionsBuilder()
+              .httpClient(MockClient((_) async => http.Response('{}', 404)))
+              .build(),
+        );
+
+        expect(client.adoptions.config.callHook, isNull);
+        expect(client.documents.config.callHook, isNull);
+        expect(client.health.config.callHook, isNull);
+        expect(client.notices.config.callHook, isNull);
+        expect(client.pet.config.callHook, isNull);
+        expect(client.problems.config.callHook, isNull);
+        expect(client.store.config.callHook, isNull);
+        expect(client.tasks.config.callHook, isNull);
       },
     );
   });

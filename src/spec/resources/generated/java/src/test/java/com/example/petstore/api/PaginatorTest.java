@@ -361,9 +361,9 @@ class PaginatorTest {
   @Test
   @Tag("pagination960")
   @DisplayName(
-      "A requestUrl on a Pages method is the first page only, and the next page is requested as the"
-          + " document says")
-  void requestUrlIsTheFirstPageOnlyAndTheNextPagesAreFoundAsTheDocumentSays() {
+      "a request url on a pages method is the first page only, and the next pages are requested as"
+          + " the document says")
+  void requestUrlOnAPagesMethodIsTheFirstPageOnlyAndTheNextPagesAreRequestedAsTheDocumentSays() {
     try (PagedServer server = catalogServer(3, 1)) {
       var paginator =
           petApi(server)
@@ -394,7 +394,7 @@ class PaginatorTest {
 
   @Test
   @Tag("pagination007")
-  @DisplayName("a Link-header operation follows rel=next and ends when it is absent")
+  @DisplayName("a Link header operation follows rel next and ends when it is absent")
   void linkHeaderOperationFollowsRelNextAndEndsWhenItIsAbsent() {
     try (PagedServer server = sameOriginFeed(3)) {
       assertEquals(List.of("f0", "f1", "f2"), names(petApi(server).listPetFeedPages()));
@@ -406,7 +406,7 @@ class PaginatorTest {
   @Test
   @Tag("pagination008")
   @DisplayName("a Link next URL on another origin is refused and no credentials are sent to it")
-  void linkNextURLOnAnotherOriginIsRefusedAndNoCredentialsAreSentToIt() {
+  void linkNextUrlOnAnotherOriginIsRefusedAndNoCredentialsAreSentToIt() {
     try (PagedServer elsewhere =
             new PagedServer((request, number) -> Reply.ok("[" + petJson("stolen") + "]"));
         PagedServer origin =
@@ -486,10 +486,10 @@ class PaginatorTest {
   }
 
   @Test
-  @Tag("langjava076")
+  @Tag("merged336")
   @DisplayName(
-      "a page prints its item count and status code and never its items, cursor or raw body")
-  void pagePrintsItsItemCountAndStatusCodeAndNeverItsItemsCursorOrRawBody() {
+      "the text form of a page shows its item count and status and never its items or body")
+  void theTextFormOfAPageShowsItsItemCountAndStatusAndNeverItsItemsOrBody() {
     Page<String, String> page =
         new Page<>(
             List.of("alice@example.com", "bob@example.com"),
@@ -542,7 +542,7 @@ class PaginatorTest {
   @Test
   @Tag("pagination013")
   @DisplayName(
-      "every other parameter, including the page size, is repeated unchanged on each page request")
+      "every other parameter including the page size is repeated unchanged on each page request")
   void everyOtherParameterIncludingThePageSizeIsRepeatedUnchangedOnEachPageRequest() {
     try (PagedServer server = catalogServer(3, 1)) {
       names(
@@ -622,7 +622,7 @@ class PaginatorTest {
 
   @Test
   @Tag("pagination017")
-  @DisplayName("the per-call timeout, headers and retry count apply to each page request")
+  @DisplayName("the per call timeout headers and retry count apply to each page request")
   void thePerCallTimeoutHeadersAndRetryCountApplyToEachPageRequest() {
     try (PagedServer server =
         new PagedServer(
@@ -781,7 +781,7 @@ class PaginatorTest {
 
   @Test
   @Tag("pagination023")
-  @DisplayName("an error from a Link-driven page request carries the path without the query")
+  @DisplayName("an error from a Link driven page request carries the path without the query")
   void anErrorFromALinkDrivenPageRequestCarriesThePathWithoutTheQuery() {
     try (PagedServer server =
         new PagedServer(
@@ -808,7 +808,8 @@ class PaginatorTest {
   @DisplayName(
       "an operation with two candidate cursors, two array properties, a non-GET method or several"
           + " 2xx bodies gets no paged method")
-  void anOperationWithAmbiguousCursorsSeveralArraysOrANonGETMethodGetsNoPagedMethod() {
+  void
+      anOperationWithTwoCandidateCursorsTwoArrayPropertiesANonGetMethodOrSeveral2xxBodiesGetsNoPagedMethod() {
     java.util.Set<String> paged = new java.util.TreeSet<>();
     for (java.lang.reflect.Method method : PetApi.class.getMethods()) {
       if (method.getName().endsWith("Pages")) {
@@ -916,7 +917,7 @@ class PaginatorTest {
   @Test
   @Tag("pagination030")
   @DisplayName(
-      "a vendor extension on an operation is read as a hint, and the override option wins over it")
+      "a vendor extension on an operation is read as a hint and the override option wins over it")
   void vendorExtensionOnAnOperationIsReadAsAHintAndTheOverrideOptionWinsOverIt() {
     assertTrue(
         java.util.Arrays.stream(PetApi.class.getMethods())
@@ -928,7 +929,7 @@ class PaginatorTest {
   @Tag("pagination031")
   @DisplayName(
       "a repeated cursor failure is a pagination error and is not a network error or an API error")
-  void repeatedCursorFailureIsAPaginationErrorAndIsNotANetworkErrorOrAnAPIError() {
+  void repeatedCursorFailureIsAPaginationErrorAndIsNotANetworkErrorOrAnApiError() {
     assertEquals(
         com.example.petstore.errors.OpenAPIException.class,
         com.example.petstore.errors.PaginationException.class.getSuperclass());
@@ -951,7 +952,7 @@ class PaginatorTest {
   @Test
   @Tag("pagination004")
   @DisplayName(
-      "an offset-and-limit operation advances the offset by the items received and ends on an empty"
+      "an offset and limit operation advances the offset by the items received and ends on an empty"
           + " page")
   void anOffsetAndLimitOperationAdvancesTheOffsetByTheItemsReceivedAndEndsOnAnEmptyPage() {
     try (PagedServer server = offsetServer()) {
@@ -963,7 +964,7 @@ class PaginatorTest {
 
   @Test
   @Tag("pagination005")
-  @DisplayName("a page-number operation starts at the supplied page and increments it")
+  @DisplayName("a page number operation starts at the supplied page and increments it")
   void pageNumberOperationStartsAtTheSuppliedPageAndIncrementsIt() {
     try (PagedServer server = pageNumberServer()) {
       assertEquals(
@@ -974,7 +975,7 @@ class PaginatorTest {
 
   @Test
   @Tag("pagination006")
-  @DisplayName("an id-cursor operation ends when has_more is false")
+  @DisplayName("an id cursor operation ends when has more is false")
   void anIdCursorOperationEndsWhenHasMoreIsFalse() {
     try (PagedServer server = afterServer()) {
       assertEquals(
@@ -987,7 +988,7 @@ class PaginatorTest {
   @Test
   @Tag("pagination029")
   @DisplayName("a next URL in the body is followed and a next URL on another origin is refused")
-  void nextURLInTheBodyIsFollowedAndANextURLOnAnotherOriginIsRefused() {
+  void nextUrlInTheBodyIsFollowedAndANextUrlOnAnotherOriginIsRefused() {
     try (PagedServer server = nextUrlServer(3)) {
       assertEquals(List.of("f0", "f1", "f2"), names(petApi(server).listPetNextUrlPages()));
       assertEquals(java.util.Arrays.asList(null, "1", "2"), paramsSeen(server, "p"));
@@ -1053,6 +1054,32 @@ class PaginatorTest {
   }
 
   @Test
+  @Tag("merged317")
+  @DisplayName("the relations of a link are split on any white space")
+  void theRelationsOfALinkAreSplitOnAnyWhiteSpace() {
+    List<String> asked = new java.util.ArrayList<>();
+    Paginator<String, Void> pages =
+        PaginatorFactory.ofLink(
+            "http://localhost/items",
+            url -> {
+              asked.add(String.valueOf(url));
+              Map<String, List<String>> headers =
+                  url == null
+                      ? Map.of("Link", List.of("</items?page=2>; rel=\"prev\tnext\""))
+                      : Map.of();
+              return new ApiResult<>(
+                  200,
+                  List.of("i" + asked.size()),
+                  "",
+                  ApiHttpResponse.ResponseHeaders.of(headers));
+            },
+            body -> body,
+            "/items");
+    assertEquals(List.of("i1", "i2"), pages.stream().toList());
+    assertEquals(List.of("null", "http://localhost/items?page=2"), asked);
+  }
+
+  @Test
   @Tag("pagination035")
   @DisplayName("white space around a next link is trimmed, line breaks included")
   void whiteSpaceAroundANextLinkIsTrimmedLineBreaksIncluded() {
@@ -1076,7 +1103,7 @@ class PaginatorTest {
   @Test
   @Tag("pagination034")
   @DisplayName("an empty or blank next URL in the body ends the list after one request")
-  void emptyOrBlankNextURLInTheBodyEndsTheListAfterOneRequest() {
+  void anEmptyOrBlankNextUrlInTheBodyEndsTheListAfterOneRequest() {
     for (String next : List.of("", "  ")) {
       List<String> asked = new java.util.ArrayList<>();
       Paginator<String, Void> pages =

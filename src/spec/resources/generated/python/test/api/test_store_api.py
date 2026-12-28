@@ -106,6 +106,20 @@ class TestStoreApi:
         assert client.body is None
         assert "Content-Type" not in client.headers
 
+    @pytest.mark.bhv("merged025")
+    async def test_place_order_with_an_order_still_sends_the_order_as_a_json_body(
+        self,
+    ) -> None:
+        client = _RecordingApiClient()
+        api = StoreApi(
+            api_client=client,
+            config=Configuration.builder().base_url("http://localhost").build(),
+        )
+        await api.place_order_with_http_info(Order(id=1, petId=12345, quantity=1))
+        assert client.body is not None
+        assert "12345" in str(client.body)
+        assert client.headers.get("Content-Type") == "application/json"
+
     @pytest.mark.bhv("operations103")
     async def test_get_inventory_with_http_info_returns_the_full_result_with_its_status_code(
         self,
@@ -310,6 +324,22 @@ class TestStoreApiRetries:
 
         assert server.hits == 1
 
+    @pytest.mark.bhv("merged176")
+    async def test_a_request_sent_without_options_is_sent_once_whatever_the_retry_setting(
+        self, mount: Any
+    ) -> None:
+        server = _Unavailable(mount)
+        store = StoreApi(
+            api_client=DefaultApiClient(), config=Configuration(base_url=server.url)
+        )
+
+        with pytest.raises(ServerException):
+            await store.create_account(
+                Account(username="u", password=SecretString("p"))
+            )
+
+        assert server.hits == 1
+
     @pytest.mark.bhv("retries977")
     async def test_the_should_retry_of_the_per_call_options_decides_for_that_call_only(
         self, mount: Any
@@ -442,7 +472,7 @@ class TestStoreApiErrorHandling:
         )
 
     @pytest.mark.bhv("misc006")
-    async def test_a_bare_null_body_through_the_with_http_info_variant_has_no_data_and_keeps_the_raw_body(
+    async def test_a_bare_json_null_response_gives_no_data_through_the_variant_that_also_returns_headers(
         self, mount: Any
     ) -> None:
         api = _create_mock_server(mount, 200, "application/json", "null")
@@ -507,7 +537,7 @@ class TestStoreApiFixtureOperations:
     request body: the reply is served by a local listener."""
 
     @pytest.mark.bhv("operations124")
-    async def test_get_order_by_tracking_id_puts_the_lowercase_uuid_in_the_path(
+    async def test_test_get_order_by_tracking_id_puts_the_lowercase_uuid_in_the_path(
         self, mount: Any
     ) -> None:
         import uuid
@@ -656,7 +686,7 @@ class TestStoreApiFixtureOperations:
         assert tree.child.child.value == "c"
 
     @pytest.mark.bhv("operations123")
-    async def test_get_defaults_applies_the_schema_defaults_to_missing_fields(
+    async def test_test_get_defaults_applies_the_schema_defaults_to_missing_fields(
         self, mount: Any
     ) -> None:
         from decimal import Decimal
@@ -951,6 +981,16 @@ class TestGetMemoResponseHeaders:
         assert headers.x_labels == ["a", "b"]
         assert headers.x_archived is None
 
+    @pytest.mark.bhv("merged054")
+    def test_a_repeated_declared_list_header_reads_every_line_into_the_list(
+        self,
+    ) -> None:
+        headers = GetMemoResponseHeaders.from_headers(
+            ResponseHeaders([("X-Labels", "a"), ("X-Labels", "b")])
+        )
+
+        assert headers.x_labels == ["a", "b"]
+
     @pytest.mark.bhv("headers502")
     def test_a_response_header_that_does_not_parse_as_its_declared_type_raises_a_serialization_error(
         self,
@@ -1043,3 +1083,18 @@ class TestStoreApiBuiltRequests:
         )
         plain = await api.follow_orders_as_request()
         assert "Cache-Control" not in plain.headers
+
+
+class TestBodylessOperationDocs:
+    @pytest.mark.bhv("merged251")
+    def test_operations_without_a_request_body_do_not_mention_a_request_content_type_selector(
+        self,
+    ) -> None:
+        import inspect
+
+        from petstore_client.api.store_api import StoreApi
+
+        doc = inspect.getdoc(StoreApi.get_inventory)
+        assert doc is not None
+        assert "content type" not in doc.lower()
+        assert "Content-Type" not in doc

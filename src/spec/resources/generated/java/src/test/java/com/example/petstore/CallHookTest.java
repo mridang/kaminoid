@@ -16,13 +16,17 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.example.petstore.auth.Authenticator;
+import com.example.petstore.errors.ApiException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import javax.annotation.Nullable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -153,6 +157,77 @@ class CallHookTest {
     assertSame(refused, caught);
     assertEquals(List.of("start a", "start b", "finish b", "finish a"), events);
     assertEquals(List.of(new CallOutcome(0, null, refused, Duration.ZERO)), outcomes);
+  }
+
+  /**
+   * A transport that answers every request with an empty JSON object, so the hook is the only thing
+   * observed.
+   */
+  private static final class AnsweringClient implements ApiClient {
+    @Override
+    public ApiHttpResponse sendRequest(
+        String method, String url, Map<String, String> headers, @Nullable Object body) {
+      return new ApiHttpResponse(
+          200,
+          "{}",
+          ApiHttpResponse.ResponseHeaders.of(Map.of("Content-Type", List.of("application/json"))));
+    }
+  }
+
+  /** The API under test: its call paths are opened to this test by the overrides below. */
+  private static final class HookedApi extends com.example.petstore.api.BaseApi {
+    HookedApi(Configuration config) {
+      super(new AnsweringClient(), config);
+    }
+
+    <T> @Nullable T call(
+        String method,
+        String path,
+        Map<String, Object> queryParams,
+        Map<String, String> headerParams,
+        @Nullable Object body,
+        String[] accepts,
+        String contentType,
+        @Nullable java.lang.reflect.Type returnType,
+        @Nullable Authenticator auth)
+        throws ApiException {
+      return invokeApi(
+          "echoOperation",
+          method,
+          path,
+          queryParams,
+          headerParams,
+          body,
+          accepts,
+          contentType,
+          returnType,
+          auth);
+    }
+
+    @Override
+    public ApiResult<Object> invokeRequest(
+        String method,
+        String path,
+        @Nullable Map<String, Object> query,
+        @Nullable Map<String, String> headers,
+        @Nullable Object body,
+        @Nullable Integer timeoutMillis,
+        @Nullable Integer maxRetries,
+        List<String> credentialOrigins,
+        @Nullable List<String> omitHeaders,
+        @Nullable java.util.function.BiPredicate<RetryInfo, Boolean> shouldRetry) {
+      return super.invokeRequest(
+          method,
+          path,
+          query,
+          headers,
+          body,
+          timeoutMillis,
+          maxRetries,
+          credentialOrigins,
+          omitHeaders,
+          shouldRetry);
+    }
   }
 
   /** A SLF4J logger that keeps the events it is given. */
@@ -296,5 +371,135 @@ class CallHookTest {
     assertEquals(
         List.of("rate_limit", 1, 0.5),
         List.of(pairs.get("retry.reason"), pairs.get("retry.attempt"), pairs.get("retry.delay")));
+  }
+
+  @Test
+  @Tag("merged018")
+  @DisplayName("a call hook chain returns no observer when no hook returns one.")
+  void callHookChainReturnsNoObserverWhenNoHookReturnsOne() {
+    CallHook silent = (info, headers) -> null;
+    assertNull(CallHook.chain(silent, silent).start(INFO, new HashMap<>()));
+  }
+
+  @Test
+  @Tag("merged028")
+  @DisplayName("a chain of hooks that observe nothing returns no observer")
+  void chainOfHooksThatObserveNothingReturnsNoObserver() {
+    CallHook silent = (info, headers) -> null;
+    assertNull(CallHook.chain(silent, silent, silent).start(INFO, new HashMap<>()));
+  }
+
+  @Test
+  @Tag("merged029")
+  @DisplayName("a chain of no hooks does nothing")
+  void chainOfNoHooksDoesNothing() {
+    assertNull(CallHook.chain().start(INFO, new HashMap<>()));
+  }
+
+  @Test
+  @Tag("merged069")
+  @DisplayName("a failing observer does not stop the other observers from finishing")
+  void failingObserverDoesNotStopTheOtherObserversFromFinishing() {
+    List<String> events = new ArrayList<>();
+    CallHook failing =
+        (info, headers) ->
+            outcome -> {
+              throw new IllegalStateException("observer failed");
+            };
+    CallObserver observer =
+        CallHook.chain(failing, recording("a", events)).start(INFO, new HashMap<>());
+    assertNotNull(observer);
+    try {
+      observer.finish(
+          new CallOutcome(200, ApiHttpResponse.ResponseHeaders.empty(), null, Duration.ZERO));
+    } catch (IllegalStateException expected) {
+      /* the failing observer may surface its error after the others have finished */
+    }
+    assertTrue(events.contains("finish a"));
+  }
+
+  @Test
+  @Tag("merged226")
+  @DisplayName("call info cuts the query string and the fragment and reads the host")
+  void callInfoCutsTheQueryStringAndTheFragmentAndReadsTheHost() throws ApiException {
+    List<CallInfo> seen = new ArrayList<>();
+    CallHook hook =
+        (info, headers) -> {
+          seen.add(info);
+          return null;
+        };
+    HookedApi api =
+        new HookedApi(
+            Configuration.builder().baseUrl("https://api.example.com:8443").callHook(hook).build());
+
+    api.call(
+        "GET",
+        "/items/7#top",
+        Map.of("q", "1"),
+        new HashMap<>(),
+        null,
+        new String[] {"application/json"},
+        "application/json",
+        null,
+        null);
+
+    assertEquals(1, seen.size());
+    assertEquals("https://api.example.com:8443/items/7", seen.get(0).url());
+    assertEquals("api.example.com", seen.get(0).serverAddress());
+  }
+
+  @Test
+  @Tag("merged227")
+  @DisplayName("call info reads the host without port userinfo or brackets")
+  void callInfoReadsTheHostWithoutPortUserinfoOrBrackets() throws ApiException {
+    List<CallInfo> seen = new ArrayList<>();
+    CallHook hook =
+        (info, headers) -> {
+          seen.add(info);
+          return null;
+        };
+    HookedApi api =
+        new HookedApi(
+            Configuration.builder()
+                .baseUrl("https://user:secret@[::1]:8443")
+                .callHook(hook)
+                .build());
+
+    api.call(
+        "GET",
+        "/items/7",
+        Map.of(),
+        new HashMap<>(),
+        null,
+        new String[] {"application/json"},
+        "application/json",
+        null,
+        null);
+
+    assertEquals(1, seen.size());
+    assertEquals("::1", seen.get(0).serverAddress());
+  }
+
+  @Test
+  @Tag("merged020")
+  @DisplayName(
+      "a call that names no spec operation falls back to the operation name and request path")
+  void aCallThatNamesNoSpecOperationFallsBackToTheOperationNameAndRequestPath()
+      throws ApiException {
+    List<CallInfo> seen = new ArrayList<>();
+    CallHook hook =
+        (info, headers) -> {
+          seen.add(info);
+          return null;
+        };
+    HookedApi api =
+        new HookedApi(
+            Configuration.builder().baseUrl("https://api.example.com").callHook(hook).build());
+
+    api.invokeRequest("GET", "/items/7", null, null, null, null, null, List.of(), null, null);
+
+    assertEquals(1, seen.size());
+    assertEquals("request", seen.get(0).operationId());
+    assertEquals("/items/7", seen.get(0).urlTemplate());
   }
 }

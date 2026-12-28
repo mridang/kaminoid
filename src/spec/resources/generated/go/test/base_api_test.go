@@ -139,8 +139,8 @@ func TestBaseApi_BaseErrorDispatch(t *testing.T) {
 	}
 }
 
-// bhv: langgo014
-func TestBaseApi_BaseErrorDispatchVia(t *testing.T) {
+// bhv: errors037
+func TestBaseApi_AResponseStatusRaisesTheExceptionClassDeclaredForThatStatus(t *testing.T) {
 	t.Parallel()
 	testCases := []struct {
 		status  int
@@ -164,6 +164,16 @@ func TestBaseApi_BaseErrorDispatchVia(t *testing.T) {
 			_, err := api.GetPetById(context.Background(), int64(1), nil)
 			if err == nil {
 				t.Fatalf("expected error for status %d, got nil", tc.status)
+			}
+			if got := strings.Replace(fmt.Sprintf("%T", err), "*errors.", "*apierrors.", 1); got != tc.errType {
+				t.Fatalf("expected %s, got %s", tc.errType, got)
+			}
+			var response interface {
+				StatusCode() int
+				ResponseBody() string
+			}
+			if !errors.As(err, &response) || response.StatusCode() != tc.status || response.ResponseBody() == "" {
+				t.Errorf("expected status %d and a response body, got %v", tc.status, err)
 			}
 		})
 	}
@@ -665,7 +675,7 @@ func TestBaseApi_InheritedSecurityOperationAppliesTheConfiguredClientAuthenticat
 // ── Nil body ──
 
 // bhv: serializationobject183
-func TestBaseApi_ARequestWithNoBodyIsAnsweredWithStatus200(t *testing.T) {
+func TestBaseApi_ARequestWithNoBodyIsAnsweredWithA200StatusResponse(t *testing.T) {
 	t.Parallel()
 	client := petstore.NewDefaultApiClient(nil)
 	resp, err := client.SendRequest("GET", chasmHTTPURL+"/test/echo", map[string]string{}, nil)
@@ -1007,15 +1017,15 @@ func (c *queryCapturingApiClient) SendRequestWithOptions(method, url string, hea
 func (c *queryCapturingApiClient) Close() error { return nil }
 
 // bhv: serializationwire002
-func TestBaseApi_QueryParametersAreAppendedToTheRequestURL(t *testing.T) {
+func TestBaseApi_QueryParametersAreAppendedToTheRequestUrlAfterThePath(t *testing.T) {
 	t.Parallel()
 	client := &queryCapturingApiClient{}
 	config := petstore.NewConfigurationBuilder().BaseURL("http://localhost").Build()
 	api := petstore.NewPetApi(client, config, nil, petstore.Credentials{})
 	status := "available"
 	_, _ = api.FindPetsByStatus(context.Background(), &options.FindPetsByStatusOptions{Status: &status})
-	if !strings.Contains(client.capturedURL, "status=available") {
-		t.Errorf("expected URL to contain status=available, got %q", client.capturedURL)
+	if client.capturedURL != "http://localhost/pet/findByStatus?status=available" {
+		t.Errorf("expected the query after the path, got %q", client.capturedURL)
 	}
 }
 
@@ -1166,14 +1176,30 @@ func TestBaseApi_GetPetTagSerializesOptionalArrayQueryParamsAsStyledValues(t *te
 	}
 }
 
+// Nil options send no allowEmptyValue key.
+// bhv: options002
+func TestBaseApi_OptionsWithNoValueLeaveOutTheAllowEmptyValueParameter(t *testing.T) {
+	t.Parallel()
+	client := &queryCapturingApiClient{}
+	config := petstore.NewConfigurationBuilder().BaseURL("http://localhost").Build()
+	api := petstore.NewPetApi(client, config, nil, petstore.Credentials{})
+
+	/* The empty answer fails to decode; only the URL of the request matters. */
+	_, _ = api.FindPetsByStatus(context.Background(), nil)
+
+	if client.capturedURL == "" || strings.Contains(client.capturedURL, "status=") {
+		t.Errorf("expected a request with no status parameter, got %q", client.capturedURL)
+	}
+}
+
 // required-nested-param-validation: getPetByName has a REQUIRED query param
 // `category`, so an entirely nil options object means the caller omitted a
 // required parameter. That must surface a clear missing-required error before
 // any HTTP call, not silently send the zero value. The error is the single
 // per-operation nil-options guard, which reports that required options are
 // missing rather than naming one specific field.
-// bhv: options002
-func TestBaseApi_OptionsWithNoValueLeaveOutTheAllowEmptyValueParameter(t *testing.T) {
+// bhv: langgo909
+func TestBaseApi_NilOptionsOfARequiredQueryParameterAreRefused(t *testing.T) {
 	t.Parallel()
 	client := &queryCapturingApiClient{}
 	config := petstore.NewConfigurationBuilder().BaseURL("http://localhost").Build()
@@ -1234,6 +1260,61 @@ func TestBaseApi_GetPetByNameEmptyRequiredStringQueryParamRaises(t *testing.T) {
 // required-nested-param-validation: a present required query param is serialized
 // into the request URL and the call proceeds.
 // bhv: operations065
+// The operation query parameters keep their declared order ahead of the authenticator's query parameter.
+func TestBaseApi_QueryParametersKeepTheirDeclaredOrderBeforeThoseOfTheAuthenticator(t *testing.T) {
+	t.Parallel()
+	var mu sync.Mutex
+	var rawQuery string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		rawQuery = r.URL.RawQuery
+		mu.Unlock()
+		w.WriteHeader(http.StatusOK)
+	}))
+	t.Cleanup(server.Close)
+	authObj, err := auth.NewApiKeyAuthenticator(server.URL, "api_key", "auth-value", auth.ApiKeyLocationQuery)
+	if err != nil {
+		t.Fatalf("unexpected error from NewApiKeyAuthenticator: %v", err)
+	}
+	api := retryApi(t, &scriptedServer{URL: server.URL}, nil, authObj)
+
+	_, _ = api.GetPetByName(context.Background(), "rex", &options.GetPetByNameOptions{Category: "dog", XCorrelationId: "c-1"})
+	mu.Lock()
+	defer mu.Unlock()
+	declared := strings.Index(rawQuery, "category=dog")
+	fromAuth := strings.Index(rawQuery, "api_key=auth-value")
+	if declared < 0 || fromAuth < 0 || declared > fromAuth {
+		t.Errorf("expected category=dog before api_key=auth-value in the query, got %q", rawQuery)
+	}
+}
+
+// An authenticator query parameter replaces the operation query parameter of the same name.
+// bhv: merged110
+func TestBaseApi_AnAuthenticatorQueryParameterReplacesTheOperationParameterOfItsName(t *testing.T) {
+	t.Parallel()
+	var mu sync.Mutex
+	var got []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		got = r.URL.Query()["category"]
+		mu.Unlock()
+		w.WriteHeader(http.StatusOK)
+	}))
+	t.Cleanup(server.Close)
+	authObj, err := auth.NewApiKeyAuthenticator(server.URL, "category", "auth-value", auth.ApiKeyLocationQuery)
+	if err != nil {
+		t.Fatalf("unexpected error from NewApiKeyAuthenticator: %v", err)
+	}
+	api := retryApi(t, &scriptedServer{URL: server.URL}, nil, authObj)
+
+	_, _ = api.GetPetByName(context.Background(), "rex", &options.GetPetByNameOptions{Category: "dog", XCorrelationId: "c-1"})
+	mu.Lock()
+	defer mu.Unlock()
+	if len(got) != 1 || got[0] != "auth-value" {
+		t.Errorf("expected the category query parameter to be only auth-value, got %q", got)
+	}
+}
+
 func TestBaseApi_GetPetByNameSendsTheRequiredQueryParamOnTheWire(t *testing.T) {
 	t.Parallel()
 	client := &queryCapturingApiClient{}
@@ -1430,7 +1511,7 @@ func TestBaseApi_SerializesFormUrlencodedBody(t *testing.T) {
 }
 
 // bhv: serializationwire012
-func TestBaseApi_AFormUrlencodedBodyEncodesASpaceAsAPlusAndNotAsPercent20(t *testing.T) {
+func TestBaseApi_AFormUrlencodedBodyEncodesASpaceAsAPlusSignAndNeverAsPercentTwenty(t *testing.T) {
 	t.Parallel()
 	/* form-urlencoded-space-plus-vs-pct20: application/x-www-form-urlencoded
 	 * mandates '+' for a space (WHATWG/HTML form-encoding), not %20. */
@@ -1573,7 +1654,7 @@ func TestBaseApi_QueryNamesAndValuesPercentEncodeReservedAndSpaceCharactersSoAVa
 
 // A literal plus sign goes out as %2B, and non-ASCII text as percent-encoded UTF-8.
 // bhv: serialization007
-func TestBaseApi_ALiteralPlusSignIsSentAsPercent2BAndNonASCIITextAsPercentEncodedUTF8Bytes(t *testing.T) {
+func TestBaseApi_ALiteralPlusSignIsSentAs2bAndNonAsciiTextAsPercentEncodedUtf8Bytes(t *testing.T) {
 	t.Parallel()
 	client := &queryCapturingApiClient{}
 	config := petstore.NewConfigurationBuilder().BaseURL("http://localhost").Build()
@@ -1955,7 +2036,7 @@ func TestBaseApi_AStringResultUnderABinaryContentTypeIsTheDecodedBodyNeverBase64
 
 // A text/plain response is returned as the raw text and is never decoded, even when the text looks like base64.
 // bhv: operations161
-func TestBaseApi_ATextPlainResponseIsReturnedAsRawTextAndNeverDecodedEvenIfItLooksLikeBase64(t *testing.T) {
+func TestBaseApi_ATextPlainResponseIsReturnedAsRawTextAndNeverDecodedEvenIfItLooksLikeBase64Text(t *testing.T) {
 	t.Parallel()
 	client := &binaryResponseApiClient{
 		responseBody:        "aGVsbG8=",
@@ -2064,8 +2145,8 @@ func TestBaseApi_PlaceOrderWithoutAnArgumentSendsNoBody(t *testing.T) {
 	}
 }
 
-// bhv: langgo016
-func TestBaseApi_BaseNullBodyPlaceOrderWithOrderStillSendsJsonbody(t *testing.T) {
+// bhv: merged025
+func TestBaseApi_ACallWithANullBodyAndAnOrderStillSendsTheJsonBody(t *testing.T) {
 	t.Parallel()
 	client := &bodyCapturingApiClient{}
 	config := petstore.NewConfigurationBuilder().BaseURL("http://localhost").Build()
@@ -2229,7 +2310,7 @@ func TestBaseApi_A404ResponseMapsToTheNotFoundError(t *testing.T) {
 // ── #7 Typed error-body accessor ──
 
 // bhv: errors015
-func TestBaseApi_TheTypedErrorBodyAccessorReturnsNullWithoutAResponseBody(t *testing.T) {
+func TestBaseApi_AProblemJsonErrorBodyDeserializesIntoTheRequestedType(t *testing.T) {
 	t.Parallel()
 	/* Typed error-body accessor: a problem+json error payload must
 	 * deserialize into the caller's target. Constructed directly with a known
@@ -2552,6 +2633,80 @@ func TestBaseApi_QueryFormAndMultipartPartsAreSentInDeclarationOrder(t *testing.
 	}
 }
 
+// A single use request body refuses a second send with an invalid state error.
+// bhv: merged192
+func TestBaseApi_ASingleUseRequestBodyRefusesASecondSendWithAnInvalidStateError(t *testing.T) {
+	t.Parallel()
+	body := petstore.BodyFromReader(strings.NewReader("once"))
+	first, _, err := body.Open()
+	if err != nil {
+		t.Fatalf("expected the first open to succeed, got %v", err)
+	}
+	_ = first.Close()
+	if _, _, err := body.Open(); !errors.Is(err, petstore.ErrBodyConsumed) {
+		t.Errorf("expected ErrBodyConsumed on the second open, got %v", err)
+	}
+}
+
+// A replayable streamed body is opened again for a retry, and a retry the
+// injected clock finds past the deadline is not sent.
+// bhv: merged194
+func TestBaseApi_AStreamedRetryIsRefusedOnceTheInjectedClockPassesTheDeadline(t *testing.T) {
+	t.Parallel()
+	srv := newScriptedServer(t, scriptedReply{status: 503})
+	timeout := 1200
+	clk := newSleepRecordingClock()
+	api := clockedRetryApi(t, srv, func(b *petstore.TransportOptionsBuilder) { b.MaxRetries(10).Timeout(&timeout).Jitter(false) }, clk)
+	opened := 0
+	body := petstore.BodyFromFactory(func() (io.ReadCloser, error) {
+		opened++
+		return io.NopCloser(strings.NewReader("document-bytes")), nil
+	})
+
+	_, err := api.UploadPetDocument(context.Background(), int64(1), &options.UploadPetDocumentOptions{File: body})
+	var serverErr *apierrors.ServerException
+	if !errors.As(err, &serverErr) {
+		t.Fatalf("expected the last 503 to be returned, got %T: %v", err, err)
+	}
+	if got := srv.hits.Load(); got != 2 {
+		t.Errorf("expected 2 requests before the budget ran out, got %d", got)
+	}
+	if opened < 2 {
+		t.Errorf("expected the streamed body to be opened again for the retry, got %d opens", opened)
+	}
+}
+
+// A streamed multipart file part is sent as a file part carrying the bytes of its stream.
+// bhv: merged195
+func TestBaseApi_AStreamMultipartPartIsSentAsAFilePartWithItsBytes(t *testing.T) {
+	t.Parallel()
+	var mu sync.Mutex
+	var received []string
+	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		mu.Lock()
+		received = append(received, string(body))
+		mu.Unlock()
+		w.WriteHeader(http.StatusOK)
+	}))
+	api := retryApi(t, &scriptedServer{URL: server.URL}, nil, nil)
+
+	if _, err := api.AttachPetFiles(context.Background(), 1, &options.AttachPetFilesOptions{File: petstore.BodyFromReader(strings.NewReader("stream-bytes"))}); err != nil {
+		t.Fatalf("expected the streamed part to be sent, got %v", err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(received) != 1 {
+		t.Fatalf("expected one request, got %d", len(received))
+	}
+	if !strings.Contains(received[0], "stream-bytes") {
+		t.Errorf("expected the stream's bytes in the file part, got %q", received[0])
+	}
+	if !strings.Contains(received[0], "application/octet-stream") {
+		t.Errorf("expected the file part to carry the octet-stream media type, got %q", received[0])
+	}
+}
+
 // A header parameter declared with content (not schema) goes through the SDK's
 // own object serializer, like a request body.
 // bhv: operations121
@@ -2692,8 +2847,8 @@ func TestBaseApi_A401ReplaysWithTheTokenAnotherCallHasRenewedAndDropsOnlyTheRefu
 }
 
 // A requirement that names several schemes replays a 401 like the token scheme alone.
-// bhv: langgo139
-func TestBaseApi_A401ToARequestSignedByTwoSchemesRenewsTheTokenAndReplaysIt(t *testing.T) {
+// bhv: merged177
+func TestBaseApi_ARequestSignedBySeveralSchemesRenewsItsCachedTokenAfterA401AndReplaysIt(t *testing.T) {
 	t.Parallel()
 	server, credential := renewedElsewhereServer(t)
 	key, err := auth.NewApiKeyHeaderAuthenticator(server.URL, "header-key")
@@ -2785,8 +2940,8 @@ func TestBaseApi_AFailedReAuthenticationLeavesThe401AsItIs(t *testing.T) {
 	}
 }
 
-// bhv: langgo147
-func TestBaseApi_CancellingTheCallDuringTheTokenRenewalAfterA401IsReportedAsTheCancellation(t *testing.T) {
+// bhv: merged015
+func TestBaseApi_ACallCancelledDuringTheTokenRenewalAfterA401EndsWithTheCancellation(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -2853,7 +3008,7 @@ func TestBaseApi_ACallWhoseRequiredArgumentIsNullRaisesAnArgumentErrorNamingItAn
 }
 
 // bhv: retries002
-func TestBaseApi_A401WithAStaticBearerAuthenticatorIsNotReplayed(t *testing.T) {
+func TestBaseApi_A401IsNotReplayedWhenTheAuthenticatorCannotRefreshItsToken(t *testing.T) {
 	t.Parallel()
 	srv := newOAuthReplayServer(t, "never", 0)
 	client := petstore.NewClient(mustBearer(t, srv.URL, "static"), noRetryTransport(t))
@@ -3151,7 +3306,7 @@ func TestBaseApi_ARetryLimitOf0SendsTheRequestOnce(t *testing.T) {
 }
 
 // bhv: retries007
-func TestBaseApi_StatusesOutsideTheRetryableSetAreNotReplayed(t *testing.T) {
+func TestBaseApi_AStatusOutsideTheRetryableSetSuchAs400403404Or501IsSentOnceAndNotReplayed(t *testing.T) {
 	t.Parallel()
 	for status, wantHits := range map[int]int32{
 		400: 1, 401: 1, 403: 1, 404: 1, 422: 1, 501: 1,
@@ -3169,6 +3324,22 @@ func TestBaseApi_StatusesOutsideTheRetryableSetAreNotReplayed(t *testing.T) {
 	}
 }
 
+// merged185
+func TestBaseApi_AShouldRetryThatForcesARetryOfA403IsAskedBeforeTheChallengeAndSendsAgain(t *testing.T) {
+	t.Parallel()
+	srv := newScriptedServer(t, scriptedReply{status: 403}, scriptedReply{status: 200})
+	api := retryApi(t, srv, nil, nil)
+
+	_, err := api.AddPet(context.Background(), *models.NewPet("Test", []string{}), nil,
+		petstore.WithShouldRetry(func(petstore.RetryInfo, bool) bool { return true }))
+	if err != nil {
+		t.Fatalf("expected the forced retry of the 403 to succeed, got %v", err)
+	}
+	if got := srv.hits.Load(); got != 2 {
+		t.Errorf("expected two requests, got %d", got)
+	}
+}
+
 // bhv: retries026
 func TestBaseApi_WaitsForARetryAfterGivenInSeconds(t *testing.T) {
 	t.Parallel()
@@ -3181,6 +3352,30 @@ func TestBaseApi_WaitsForARetryAfterGivenInSeconds(t *testing.T) {
 	}
 	if got, want := clk.sleeps(), []time.Duration{time.Second}; !reflect.DeepEqual(got, want) {
 		t.Errorf("expected to wait the Retry-After second, waited %v", got)
+	}
+}
+
+// A streamed call that is retried spends its budget on the injected clock: the first
+// wait moves the clock on, so the second retry, which no longer fits in what is left
+// of the timeout, is not sent.
+// bhv: merged181
+func TestBaseApi_AStreamedCallRetryReadsWhatIsLeftOfItsBudgetOnTheInjectedClock(t *testing.T) {
+	t.Parallel()
+	srv := newScriptedServer(t, scriptedReply{status: 503, retryAfter: "1"}, scriptedReply{status: 503, retryAfter: "0.5"}, scriptedReply{status: 200})
+	timeout := 1200
+	clk := newSleepRecordingClock()
+	api := clockedRetryApi(t, srv, func(b *petstore.TransportOptionsBuilder) { b.MaxRetries(10).Timeout(&timeout).Jitter(false) }, clk)
+
+	_, err := api.GetPetAvatar(context.Background(), int64(1))
+	var serverErr *apierrors.ServerException
+	if !errors.As(err, &serverErr) {
+		t.Fatalf("expected the last 503 to be returned once the budget ran out, got %T: %v", err, err)
+	}
+	if got := srv.hits.Load(); got != 2 {
+		t.Errorf("expected 2 requests, the second retry being past the budget, got %d", got)
+	}
+	if got, want := clk.sleeps(), []time.Duration{time.Second}; !reflect.DeepEqual(got, want) {
+		t.Errorf("expected one wait of the Retry-After second, waited %v", got)
 	}
 }
 
@@ -3290,7 +3485,7 @@ func (o clockDurationObserver) Finish(outcome petstore.CallOutcome) {
 // them, so the call is 1 s; the 100 ms the hook moves the clock on inside its
 // own Start is excluded.
 // bhv: clock001
-func TestBaseApi_TheCallHookIsToldTheCallDurationOnTheInjectedClock(t *testing.T) {
+func TestBaseApi_ACallHookIsToldTheDurationMeasuredOnTheInjectedClock(t *testing.T) {
 	t.Parallel()
 	srv := newScriptedServer(t, scriptedReply{status: 503}, scriptedReply{status: 200})
 	clk := newSleepRecordingClock()
@@ -3317,7 +3512,7 @@ func TestBaseApi_TheCallHookIsToldTheCallDurationOnTheInjectedClock(t *testing.T
 // bhv: hooks002
 // The call hook is started with the clock the client was built with, so a hook
 // that reads its start from CallInfo.Clock reads the same clock as the SDK.
-func TestBaseApi_TheCallHookIsStartedWithTheClockTheClientWasBuiltWith(t *testing.T) {
+func TestBaseApi_TheCallInfoCarriesTheClockTheClientWasBuiltWith(t *testing.T) {
 	t.Parallel()
 	srv := newScriptedServer(t, scriptedReply{status: 200})
 	clk := newSleepRecordingClock()
@@ -4009,7 +4204,7 @@ func TestBaseApi_RetriesExactlyTheRetryableStatuses(t *testing.T) {
 // A 401 replays an OAuth2 request with a fresh token, but a multipart body with a
 // single-use file part is never replayed: the first attempt may already have consumed it.
 // bhv: retries006
-func TestBaseApi_DoesNotReplayAMultipartBodyWithASingleUseFilePart(t *testing.T) {
+func TestBaseApi_AMultipartBodyWithASingleUseFilePartIsNotReplayed(t *testing.T) {
 	t.Parallel()
 	srv := newOAuthReplayServer(t, "tok2", 0)
 	client := replayClient(t, srv)
@@ -4022,6 +4217,38 @@ func TestBaseApi_DoesNotReplayAMultipartBodyWithASingleUseFilePart(t *testing.T)
 	}
 	if got := srv.apiHits.Load(); got != 1 {
 		t.Errorf("expected the multipart request sent once, got %d", got)
+	}
+}
+
+// A 401 replays a multipart body whose file parts are all replayable, with a fresh token.
+// bhv: retries006
+func TestBaseApi_AMultipartBodyOfReplayablePartsIsReplayedAfterA401(t *testing.T) {
+	t.Parallel()
+	srv := newOAuthReplayServer(t, "tok2", 0)
+	client := replayClient(t, srv)
+
+	_, err := client.Pet.UploadPetDocument(context.Background(), int64(1), &options.UploadPetDocumentOptions{File: petstore.BodyFromBytes([]byte("document-bytes"))})
+	if err != nil {
+		t.Fatalf("expected the replayed multipart request to succeed, got %v", err)
+	}
+	if got := srv.apiHits.Load(); got != 2 {
+		t.Errorf("expected the multipart request sent twice, got %d", got)
+	}
+}
+
+// A hand written transport that knows nothing of the request controls still serves a call that omits a header.
+// bhv: options960
+func TestBaseApi_AHandWrittenTransportStillServesACallThatOmitsAHeader(t *testing.T) {
+	t.Parallel()
+	client := &capturingApiClient{}
+	config := petstore.NewConfigurationBuilder().BaseURL("http://localhost").DefaultHeaders(map[string]string{"X-Config": "c"}).Build()
+	api := petstore.NewPetApi(client, config, nil, petstore.Credentials{})
+	_, _ = api.GetPetById(context.Background(), 7, nil, petstore.WithOmitHeaders("X-Config"))
+	if client.calls != 1 {
+		t.Fatalf("expected the call to reach the transport once, got %d", client.calls)
+	}
+	if _, sent := client.capturedHeaders["X-Config"]; sent {
+		t.Errorf("expected the omitted header to be left out, got %v", client.capturedHeaders)
 	}
 }
 
@@ -4163,6 +4390,30 @@ func TestBaseApi_ARetryAfterAWaitSendsTheAuthenticationHeadersTheAuthenticatorGi
 	}
 	if want := []string{"Bearer t1", "Bearer t2"}; !reflect.DeepEqual(srv.auth, want) {
 		t.Errorf("expected the authorization headers %q, got %q", want, srv.auth)
+	}
+}
+
+// A retry whose authenticator fails reports the failure that asked for it.
+// bhv: retries062
+func TestBaseApi_ARetryWhoseAuthenticatorFailsReportsTheFailureThatAskedForIt(t *testing.T) {
+	t.Parallel()
+	srv := newScriptedServer(t, scriptedReply{status: http.StatusServiceUnavailable, retryAfter: "0"}, scriptedReply{status: http.StatusOK})
+	boom := errors.New("the disk is full")
+	var calls atomic.Int32
+	provider := func(ctx context.Context) (string, error) {
+		if calls.Add(1) == 1 {
+			return "t1", nil
+		}
+		return "", boom
+	}
+	authObj, err := auth.NewBearerAuthenticatorWithProvider(srv.URL, provider)
+	if err != nil {
+		t.Fatalf("unexpected error from NewBearerAuthenticatorWithProvider: %v", err)
+	}
+	api := retryApi(t, srv, nil, authObj)
+
+	if err := addPetCall(api); !errors.Is(err, boom) {
+		t.Errorf("expected the authenticator failure to be reported, got %v", err)
 	}
 }
 
@@ -4996,7 +5247,7 @@ func TestBaseApi_APerCallRetryCountAboveTheTransportLimitAppliesToThatCallAndAll
 }
 
 // bhv: misc172
-func TestBaseApi_ATokenEndpointRequestIsSentOnceAndNotRetriedEvenWhenTheServerAnswers503(t *testing.T) {
+func TestBaseApi_ATokenEndpointRequestIsSentOnceAndNotRetriedEvenWhenTheServerAnswersWithA503Status(t *testing.T) {
 	t.Parallel()
 	var tokenHits atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -5238,6 +5489,36 @@ func TestBaseApi_TheAPIKeyQueryWrapperSendsItsKeyAsTheApiKeyQueryParameterOnTheW
 	defer mu.Unlock()
 	if got != "key-value" {
 		t.Errorf("expected the api_key query parameter to be key-value, got %q", got)
+	}
+}
+
+// bhv: merged263
+func TestBaseApi_TheAPIKeyQueryWrapperJoinsItsKeyWithAnAmpersandWhenThePathAlreadyHasAQuery(t *testing.T) {
+	t.Parallel()
+	var mu sync.Mutex
+	var gotCursor, gotKey string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		gotCursor = r.URL.Query().Get("cursor")
+		gotKey = r.URL.Query().Get("api_key")
+		mu.Unlock()
+		w.WriteHeader(http.StatusOK)
+	}))
+	t.Cleanup(server.Close)
+	authObj, err := auth.NewApiKeyAuthenticator(server.URL, "api_key", "key-value", auth.ApiKeyLocationQuery)
+	if err != nil {
+		t.Fatalf("unexpected error from NewApiKeyAuthenticator: %v", err)
+	}
+	api := retryApi(t, &scriptedServer{URL: server.URL}, nil, authObj)
+
+	_, _ = api.GetPetById(context.Background(), int64(1), nil, petstore.WithRequestURL(server.URL+"/saved?cursor=c1"))
+	mu.Lock()
+	defer mu.Unlock()
+	if gotCursor != "c1" {
+		t.Errorf("expected the cursor query parameter to stay c1, got %q", gotCursor)
+	}
+	if gotKey != "key-value" {
+		t.Errorf("expected the api_key query parameter to be key-value after an ampersand, got %q", gotKey)
 	}
 }
 
@@ -6036,7 +6317,7 @@ func TestBaseApi_ConstraintValidationIsOffByDefaultSoABodyBreakingAKeywordIsSent
 }
 
 // bhv: models707
-func TestBaseApi_ConstraintValidationRefusesEachBrokenKeyword(t *testing.T) {
+func TestBaseApi_ABodyThatBreaksOneValidationKeywordIsRefusedBeforeItIsSent(t *testing.T) {
 	t.Parallel()
 	base := *models.NewAllowance()
 	rows := []struct {
@@ -6071,8 +6352,30 @@ func TestBaseApi_ConstraintValidationRefusesEachBrokenKeyword(t *testing.T) {
 	}
 }
 
+// A number that is not finite breaks the exclusive bounds of a number as well: NaN
+// is not above 0 and not below 1, and +Infinity is not below 1, so each is refused
+// before a request is sent.
+// bhv: merged155
+func TestBaseApi_ANonFiniteNumberBreaksTheExclusiveBoundsAndIsRefusedBeforeItIsSent(t *testing.T) {
+	t.Parallel()
+	base := *models.NewAllowance()
+
+	client := &capturingApiClient{}
+	err := newConstraintApi(client, true).SubmitAllowance(context.Background(), base.WithRatio(math.Inf(1)))
+	assertConstraintRefused(t, client, err, "Invalid request body: ratio must be less than 1")
+
+	client = &capturingApiClient{}
+	err = newConstraintApi(client, true).SubmitAllowance(context.Background(), base.WithRatio(math.NaN()))
+	if !errors.Is(err, petstore.ErrInvalidRequestBody) || !strings.Contains(err.Error(), "ratio must be") {
+		t.Errorf("expected NaN to be refused on ratio, got %v", err)
+	}
+	if client.calls != 0 {
+		t.Errorf("expected the transport not to be called for NaN, got %d calls", client.calls)
+	}
+}
+
 // bhv: models708
-func TestBaseApi_ConstraintValidationNamesThePathOfAHeldModel(t *testing.T) {
+func TestBaseApi_AViolationInsideAHeldModelNamesItsPath(t *testing.T) {
 	t.Parallel()
 	base := *models.NewAllowance()
 	rows := []struct {
@@ -6081,6 +6384,7 @@ func TestBaseApi_ConstraintValidationNamesThePathOfAHeldModel(t *testing.T) {
 		message   string
 	}{
 		{"held model", base.WithTier(models.NewAllowanceTier().WithLevel(-1)), "Invalid request body: tier.level must be greater than or equal to 0"},
+		{"first item of a list", base.WithParts([]models.AllowanceTier{models.NewAllowanceTier().WithLevel(-1)}), "Invalid request body: parts[0].level must be greater than or equal to 0"},
 		{"list of models", base.WithParts([]models.AllowanceTier{models.NewAllowanceTier().WithLevel(0), models.NewAllowanceTier().WithLevel(-1)}), "Invalid request body: parts[1].level must be greater than or equal to 0"},
 		{"set of models", base.WithBadges(models.Set[models.AllowanceBadge]{models.NewAllowanceBadge().WithCode("bad")}), "Invalid request body: badges[0].code must match the pattern ^[A-Z]+$"},
 	}
@@ -6094,8 +6398,24 @@ func TestBaseApi_ConstraintValidationNamesThePathOfAHeldModel(t *testing.T) {
 	}
 }
 
+// A length counts code points, so three astral characters are within a maximum of three, and a fourth is refused.
+// bhv: models707
+func TestBaseApi_AStringLengthCountsCodePointsSoAstralCharactersAreWithinTheMaximum(t *testing.T) {
+	t.Parallel()
+	client := &capturingApiClient{}
+	if err := newConstraintApi(client, true).SubmitAllowance(context.Background(), models.NewAllowance().WithTier(models.NewAllowanceTier().WithName("😀😀😀"))); err != nil {
+		t.Fatalf("expected three astral characters to be within the maximum, got %v", err)
+	}
+	if client.calls != 1 {
+		t.Errorf("expected one call to the transport, got %d", client.calls)
+	}
+	refused := &capturingApiClient{}
+	err := newConstraintApi(refused, true).SubmitAllowance(context.Background(), models.NewAllowance().WithTier(models.NewAllowanceTier().WithName("😀😀😀😀")))
+	assertConstraintRefused(t, refused, err, "Invalid request body: tier.name must be at most 3 characters long")
+}
+
 // bhv: models709
-func TestBaseApi_ConstraintValidationSendsAValidBodyAndSkipsAbsentValues(t *testing.T) {
+func TestBaseApi_ABodyWithinEveryConstraintIsSentAndNullOrAbsentValuesAreNotChecked(t *testing.T) {
 	t.Parallel()
 	valid := models.NewAllowance().
 		WithLabel("abc").
@@ -6164,8 +6484,8 @@ func TestBaseApi_ASuccessBodyOfOnlyWhiteSpaceIsDecodedAndFailsAndOnlyAnEmptyBody
 	}
 }
 
-// bhv: langgo158
-func TestBaseApi_AStringResultIsDecodedFromJSONAndABodyOfWhiteSpaceIsNotAnEmptyBody(t *testing.T) {
+// bhv: merged196
+func TestBaseApi_AStringResultIsDecodedFromAJsonBody(t *testing.T) {
 	t.Parallel()
 	ping := func(contentType, body string) (string, error) {
 		server, _ := answering(t, contentType, body)
@@ -6188,24 +6508,8 @@ func TestBaseApi_AStringResultIsDecodedFromJSONAndABodyOfWhiteSpaceIsNotAnEmptyB
 	}
 }
 
-// bhv: langgo159
-func TestBaseApi_ABinaryResultKeepsTheBytesOfAJSONBody(t *testing.T) {
-	t.Parallel()
-	for _, body := range []string{`"dGVzdA=="`, "[1,2,3]", "5", "true", "null"} {
-		server, _ := answering(t, "application/json", body)
-		config := petstore.NewConfigurationBuilder().BaseURL(server.URL).Build()
-		stream, err := petstore.NewPetApi(nil, config, nil, petstore.Credentials{}).GetPetAvatar(context.Background(), 1)
-		if err != nil {
-			t.Fatalf("%s: unexpected error: %v", body, err)
-		}
-		if got, err := stream.ReadAll(); err != nil || string(got) != body {
-			t.Errorf("expected the bytes %s, got %s (%v)", body, got, err)
-		}
-	}
-}
-
 // bhv: serialization860
-func TestBaseApi_ABinaryResultKeepsTheBytesOfAJSONBodyAndOnlyAJSONStringIsDecodedAsBase64(t *testing.T) {
+func TestBaseApi_ABinaryResultKeepsTheBytesOfAJsonBodyAndOnlyAJsonStringIsBase64Decoded(t *testing.T) {
 	t.Parallel()
 	for body, bytes := range map[string]string{`"dGVzdA=="`: "test", "[1,2,3]": "[1,2,3]", "5": "5", "true": "true", "null": "null"} {
 		server, _ := answering(t, "application/json", body)
@@ -6224,8 +6528,8 @@ func TestBaseApi_ABinaryResultKeepsTheBytesOfAJSONBodyAndOnlyAJSONStringIsDecode
 	}
 }
 
-// bhv: langgo160
-func TestBaseApi_APerCallCookieHeaderIsJoinedWithTheCookieOfTheAuthenticator(t *testing.T) {
+// bhv: merged164
+func TestBaseApi_APerCallCookieHeaderIsJoinedWithTheCookiesOfTheAuthenticator(t *testing.T) {
 	t.Parallel()
 	server, seen := answering(t, "application/json", `{"id":1,"name":"Test","photoUrls":[]}`)
 	config := petstore.NewConfigurationBuilder().BaseURL(server.URL).Build()
@@ -6481,5 +6785,114 @@ func TestBaseApi_TheCIBARecipeOfTheReadmeLeavesTheErrorOfTheAPIWhenTheUserDoesNo
 	}
 	if !reflect.DeepEqual(server.sent, []string{"Bearer old", "Bearer old"}) {
 		t.Errorf("unexpected credentials %q", server.sent)
+	}
+}
+
+// bhv: merged001
+func TestBaseApi_A401IsReplayedOnceEvenWhenTheAuthenticatorReturnsTheSameHeaders(t *testing.T) {
+	t.Parallel()
+	srv := newScriptedServer(t, scriptedReply{status: 401}, scriptedReply{status: 401})
+	authObj := &sameHeadersRefreshAuth{}
+	api := retryApi(t, srv, nil, authObj)
+
+	if err := addPetCall(api); err == nil {
+		t.Error("expected an error from the second 401")
+	}
+	if got := srv.hits.Load(); got != 2 {
+		t.Errorf("expected the request sent twice, got %d", got)
+	}
+	if got := authObj.invalidated.Load(); got != 1 {
+		t.Errorf("expected the token dropped once, got %d", got)
+	}
+}
+
+// bhv: merged002
+func TestBaseApi_A401IsReplayedOnlyForAnAuthenticatorThatCanDropItsToken(t *testing.T) {
+	t.Parallel()
+	srv := newScriptedServer(t, scriptedReply{status: 401}, scriptedReply{status: 200})
+	api := retryApi(t, srv, nil, newBaseApiAuth())
+
+	if err := addPetCall(api); err == nil {
+		t.Error("expected the 401 to be returned")
+	}
+	if got := srv.hits.Load(); got != 1 {
+		t.Errorf("expected one request, got %d", got)
+	}
+}
+
+// sameHeadersRefreshAuth returns the same header on every call and can drop its token,
+// so a 401 is replayed once with the same headers.
+type sameHeadersRefreshAuth struct {
+	invalidated atomic.Int32
+}
+
+func (a *sameHeadersRefreshAuth) Host() string                    { return "" }
+func (a *sameHeadersRefreshAuth) QueryParams() map[string]string  { return nil }
+func (a *sameHeadersRefreshAuth) CookieParams() map[string]string { return nil }
+func (a *sameHeadersRefreshAuth) AuthHeaders() map[string]string {
+	return map[string]string{"Authorization": "Bearer same"}
+}
+func (a *sameHeadersRefreshAuth) InvalidateAccessToken() { a.invalidated.Add(1) }
+
+// bhv: merged008
+func TestBaseApi_ABodyThatIsAlreadyDecodedIsLeftUntouchedByDecoding(t *testing.T) {
+	t.Parallel()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Content-Encoding", "gzip")
+		_, _ = w.Write([]byte(`{"id":1,"name":"Test","photoUrls":[]}`))
+	}))
+	t.Cleanup(srv.Close)
+	transport, err := petstore.NewTransportOptionsBuilder().Build()
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	config := petstore.NewConfigurationBuilder().BaseURL(srv.URL).Build()
+	client := petstore.NewDefaultApiClient(transport)
+	t.Cleanup(func() { _ = client.Close() })
+	api := petstore.NewPetApi(client, config, nil, petstore.Credentials{})
+
+	if _, err := api.GetPetById(context.Background(), int64(1), nil); err != nil {
+		t.Fatalf("expected the plain body to decode, got %v", err)
+	}
+}
+
+// headerDeletingHook removes the X-Hook header from every request it starts.
+type headerDeletingHook struct{}
+
+func (headerDeletingHook) Start(_ context.Context, _ petstore.CallInfo, headers map[string]string) (petstore.CallObserver, error) {
+	delete(headers, "X-Hook")
+	return nil, nil
+}
+
+// bhv: merged017
+func TestBaseApi_ACallHookCanDeleteAHeaderAndTheDeletionSurvivesATransportRetry(t *testing.T) {
+	t.Parallel()
+	srv := newScriptedServer(t, scriptedReply{status: 500, retryAfter: "0"}, scriptedReply{status: 200})
+	api := hookedApi(t, srv.URL, headerDeletingHook{}, func(b *petstore.TransportOptionsBuilder) { b.MaxRetries(1) }, nil)
+
+	if _, err := api.GetPetById(context.Background(), int64(1), nil, petstore.WithHeaders(map[string]string{"X-Hook": "1"})); err != nil {
+		t.Fatalf("expected the retried call to succeed, got %v", err)
+	}
+	if got := srv.hits.Load(); got != 2 {
+		t.Fatalf("expected two requests, got %d", got)
+	}
+	for i, hook := range srv.hook {
+		if hook != "" {
+			t.Errorf("expected request %d to carry no X-Hook header, got %q", i, hook)
+		}
+	}
+}
+
+// bhv: merged010
+func TestBaseApi_ABoundedReadOfAStreamedResponseGivesABufferedResponseWithItsBodyPrefix(t *testing.T) {
+	t.Parallel()
+	stream := petstore.NewApiStreamResponse(200, petstore.NewResponseHeaders(map[string][]string{"content-type": {"text/plain"}}), io.NopCloser(strings.NewReader("hello world")))
+	buffered := stream.ReadBounded(5)
+	if buffered.StatusCode != 200 {
+		t.Errorf("expected status 200, got %d", buffered.StatusCode)
+	}
+	if buffered.Body != "hello" {
+		t.Errorf("expected the first five bytes as a buffered body, got %q", buffered.Body)
 	}
 }

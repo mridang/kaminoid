@@ -596,8 +596,8 @@ mod tests {
     }
 
     #[test]
-    /* bhv: langrust108 */
-    fn the_trace_headers_are_written_through_the_propagator_the_application_installed() {
+    /* bhv: merged262 */
+    fn the_adapter_writes_trace_headers_through_the_globally_installed_propagator() {
         let _serial = crate::trace_context_util::PROPAGATOR_LOCK
             .lock()
             .unwrap_or_else(|e| e.into_inner());

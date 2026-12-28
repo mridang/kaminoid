@@ -413,10 +413,10 @@ public class PaginatorTest
     }
 
     [Fact(
-        DisplayName = "a request url is the first page only and the next pages are found as the document says"
+        DisplayName = "a request url on a pages method is the first page only, and the next pages are requested as the document says"
     )]
     [Trait("bhv", "pagination960")]
-    public async global::System.Threading.Tasks.Task ARequestURLIsTheFirstPageOnlyAndTheNextPagesAreFoundAsTheDocumentSays()
+    public async global::System.Threading.Tasks.Task ARequestUrlOnAPagesMethodIsTheFirstPageOnlyAndTheNextPagesAreRequestedAsTheDocumentSays()
     {
         using PagedServer server = CatalogServer(3, 1);
         Paginator<Pet, string?> pages = PetApiFor(server)
@@ -494,7 +494,7 @@ public class PaginatorTest
         Assert.Equal(3, server.Seen.Count);
     }
 
-    [Fact(DisplayName = "a link header operation follows rel next and ends when it is absent")]
+    [Fact(DisplayName = "a Link header operation follows rel next and ends when it is absent")]
     [Trait("bhv", "pagination007")]
     public async global::System.Threading.Tasks.Task ALinkHeaderOperationFollowsRelNextAndEndsWhenItIsAbsent()
     {
@@ -521,16 +521,16 @@ public class PaginatorTest
         Assert.Null(LinkHeader.Next("not a link header"));
     }
 
-    [Fact(DisplayName = "a link relation list is split on any white space")]
-    [Trait("bhv", "langcsharp083")]
-    public void ALinkRelationListIsSplitOnAnyWhiteSpace()
+    [Fact(DisplayName = "the relations of a link are split on any white space")]
+    [Trait("bhv", "merged317")]
+    public void TheRelationsOfALinkAreSplitOnAnyWhiteSpace()
     {
         Assert.Equal("/first", LinkHeader.Next("</first>; rel=\"prev\fnext\""));
         Assert.Equal("/first", LinkHeader.Next("</first>; rel=\"prev\nnext\""));
     }
 
     [Fact(
-        DisplayName = "a link next URL on another origin is refused and no credentials are sent to it"
+        DisplayName = "a Link next URL on another origin is refused and no credentials are sent to it"
     )]
     [Trait("bhv", "pagination008")]
     public async global::System.Threading.Tasks.Task ALinkNextURLOnAnotherOriginIsRefusedAndNoCredentialsAreSentToIt()
@@ -938,7 +938,7 @@ public class PaginatorTest
     }
 
     [Fact(
-        DisplayName = "an error from a link driven page request carries the path without the query"
+        DisplayName = "an error from a Link driven page request carries the path without the query"
     )]
     [Trait("bhv", "pagination023")]
     public async global::System.Threading.Tasks.Task AnErrorFromALinkDrivenPageRequestCarriesThePathWithoutTheQuery()
@@ -974,7 +974,7 @@ public class PaginatorTest
         DisplayName = "an operation with two candidate cursors, two array properties, a non-GET method or several 2xx bodies gets no paged method"
     )]
     [Trait("bhv", "pagination024")]
-    public void AnOperationWithAmbiguousCursorsSeveralArraysOrANonGETMethodGetsNoPagedMethod()
+    public void AnOperationWithTwoCandidateCursorsTwoArrayPropertiesANonGetMethodOrSeveral2xxBodiesGetsNoPagedMethod()
     {
         HashSet<string> paged =
         [
@@ -1272,5 +1272,13 @@ public class PaginatorTest
             m => m.Name.EndsWith("PagesAsync", StringComparison.Ordinal)
         );
         Assert.Contains(typeof(StoreApi).GetMethods(), m => m.Name == "ExportOrdersStreamAsync");
+    }
+
+    [Fact(DisplayName = "the first rel parameter of a link counts even when it is empty")]
+    [Trait("bhv", "merged277")]
+    public void TheFirstRelParameterOfALinkCountsEvenWhenItIsEmpty()
+    {
+        Assert.Null(LinkHeader.Next("</a>; rel=\"\"; rel=\"next\""));
+        Assert.Equal("/b", LinkHeader.Next("</a>; rel=\"\", </b>; rel=\"next\""));
     }
 }

@@ -27,6 +27,7 @@ import { Pet, PetCatalogPage } from "../src/models/index.js";
 import { Paginator } from "../src/paginator.js";
 import type { Page } from "../src/paginator.js";
 import { ResponseHeaders } from "../src/response-headers.js";
+import { parseLinkHeader } from "../src/link-header.js";
 import { TransportOptions } from "../src/transport-options.js";
 
 class TestAuthenticator implements Authenticator {
@@ -723,7 +724,7 @@ describe("Paginator", () => {
       .sort();
 
   // bhv: pagination024
-  test("an operation with ambiguous cursors several arrays or a non GET method gets no paged method", async () => {
+  test("an operation with two candidate cursors, two array properties, a non-GET method or several 2xx bodies gets no paged method", async () => {
     const api = petApi(await catalogServer(1, 1));
 
     expect(pagedMethods(api)).toEqual([
@@ -891,8 +892,8 @@ describe("Paginator", () => {
     expect(asked).toEqual([undefined, "http://localhost/items?page=2"]);
   });
 
-  // bhv: langnode210
-  test("the first rel parameter of a link names its relations even when it is empty", async () => {
+  // bhv: merged277
+  test("the first rel parameter of a link counts even when it is empty", async () => {
     for (const [parameters, sent] of [
       ['rel=""; rel="next"', 1],
       ['rel="next"; rel=""', 2],
@@ -987,7 +988,7 @@ describe("Paginator", () => {
   });
 
   // bhv: pagination960
-  test("a requestUrl is the first page only and the next pages are found as the document says", async () => {
+  test("a request url on a pages method is the first page only, and the next pages are requested as the document says", async () => {
     const server = await catalogServer(3, 1);
     const catalog = petApi(server).listPetCatalogPages(undefined, {
       requestUrl: `${server.url}/saved/list?cursor=c1`,
@@ -1010,5 +1011,37 @@ describe("Paginator", () => {
       "/saved/feed",
       "/pet/next",
     ]);
+  });
+
+  // bhv: merged336
+  test("the text form of a page shows its item count and status and never its items or body", async () => {
+    const server = await catalogServer(1, 3);
+    const pages: Array<Page<Pet, string>> = [];
+    for await (const page of petApi(server).listPetCatalogPages().pages()) {
+      pages.push(page);
+    }
+    const text = String(pages[0]);
+    expect(text).toContain("items=3");
+    expect(text).toContain("statusCode=200");
+    expect(text).not.toContain("p0-0");
+    expect(text).not.toContain("photoUrls");
+    expect(util.inspect(pages[0])).not.toContain("p0-1");
+  });
+
+  // bhv: merged317
+  test("the relations of a link are split on any white space", () => {
+    const [link] = parseLinkHeader(
+      '<https://api.example.com/pets?page=2>; rel="next\tlast   prev"',
+    );
+    expect(link!.target).toBe("https://api.example.com/pets?page=2");
+    expect(link!.relations).toEqual(["next", "last", "prev"]);
+  });
+
+  // bhv: merged278
+  test("the first rel parameter of a link header decides its relations, even when it is empty.", () => {
+    const [link] = parseLinkHeader(
+      '<https://api.example.com/pets?page=2>; rel=""; rel="next"',
+    );
+    expect(link!.relations).toEqual([]);
   });
 });

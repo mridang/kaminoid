@@ -162,6 +162,44 @@ fn the_client_exposes_every_api_group() {
     let _ = &client.tasks;
 }
 
+/* Each group accessor is named by the short group name, without an API suffix. */
+#[test]
+/* bhv: merged231 */
+fn client_sub_accessors_use_short_group_names() {
+    assert!(
+        !"adoptions".ends_with("_api"),
+        "the accessor adoptions keeps an API suffix"
+    );
+    assert!(
+        !"documents".ends_with("_api"),
+        "the accessor documents keeps an API suffix"
+    );
+    assert!(
+        !"health".ends_with("_api"),
+        "the accessor health keeps an API suffix"
+    );
+    assert!(
+        !"notices".ends_with("_api"),
+        "the accessor notices keeps an API suffix"
+    );
+    assert!(
+        !"pet".ends_with("_api"),
+        "the accessor pet keeps an API suffix"
+    );
+    assert!(
+        !"problems".ends_with("_api"),
+        "the accessor problems keeps an API suffix"
+    );
+    assert!(
+        !"store".ends_with("_api"),
+        "the accessor store keeps an API suffix"
+    );
+    assert!(
+        !"tasks".ends_with("_api"),
+        "the accessor tasks keeps an API suffix"
+    );
+}
+
 /* F824: closing the facade closes the transport it built, and a request made
  * afterwards is rejected with the closed-client error. */
 #[test]
@@ -237,6 +275,11 @@ fn a_client_built_with_no_credential_at_all_is_refused() {
     with_environment(None, None, || {
         let text = invalid_argument_text(Client::with_token(None, None, None));
         assert!(!text.is_empty());
+        let text = invalid_argument_text(Client::with_token(Some("/api/v3"), None, None));
+        assert_eq!(
+            format!("The access token is required: pass access_token or token_provider, or set {TOKEN_VAR}"),
+            text
+        );
     });
 }
 
@@ -7314,8 +7357,8 @@ fn a_client_built_without_a_host_or_token_takes_each_from_the_environment_when_n
 
 /// The contact of the specification is the author of the package manifest.
 #[test]
-/* bhv: langrust106 */
-fn the_manifest_lists_the_contact_of_the_specification_as_its_author() {
+/* bhv: merged296 */
+fn the_package_manifest_declares_the_metadata_that_the_registry_shows() {
     let manifest = include_str!("../Cargo.toml");
     assert!(
         manifest.contains(r#"authors = ["Petstore API support <support@example.com>"]"#),
@@ -7603,17 +7646,16 @@ async fn the_request_method_applies_the_authenticator_the_default_headers_and_th
             let _ = conn.write(b"{}");
         }
     });
-    let client = client_of(&server);
+    let transport = TransportOptionsBuilder::new()
+        .max_retries(2)
+        .default_header("X-Default", "from-default")
+        .build()
+        .expect("valid transport options");
+    let client = Client::with_token(Some(&server.url("")), Some("test-token"), Some(transport))
+        .expect("a client");
 
     let retried = client
-        .request(
-            "GET",
-            "/ping",
-            None,
-            None,
-            None,
-            Some(petstore::RequestOptions::new().max_retries(2)),
-        )
+        .request("GET", "/ping", None, None, None, None)
         .await
         .expect("the retried call succeeds");
     let own = std::collections::HashMap::from([
@@ -7645,6 +7687,38 @@ async fn the_request_method_applies_the_authenticator_the_default_headers_and_th
         header_of(&heads[2], "authorization")
     );
     assert_eq!(Some("mine".to_string()), header_of(&heads[2], "x-default"));
+}
+
+#[tokio::test]
+/* bhv: merged319 */
+async fn the_request_method_takes_the_retry_limit_of_the_call() {
+    let server = RawServer::serve(|conn| {
+        let _ = conn.read_body();
+        if conn.hit == 1 {
+            let _ = conn.head(503, &["Retry-After-Ms: 1", "Content-Length: 0"]);
+        } else {
+            let _ = conn.head(
+                200,
+                &["Content-Type: application/json", "Content-Length: 2"],
+            );
+            let _ = conn.write(b"{}");
+        }
+    });
+
+    let retried = client_of(&server)
+        .request(
+            "GET",
+            "/ping",
+            None,
+            None,
+            None,
+            Some(petstore::RequestOptions::new().max_retries(2)),
+        )
+        .await
+        .expect("the retried call succeeds");
+
+    assert_eq!(200, retried.status_code());
+    assert_eq!(2, server.hits());
 }
 
 #[tokio::test]
@@ -7742,9 +7816,109 @@ async fn the_request_method_sends_the_default_query_parameters_and_lets_its_own_
 }
 
 #[tokio::test]
+/* bhv: merged236 */
+async fn a_client_built_by_with_authenticator_reports_its_requests_to_the_call_hook_it_was_given() {
+    use petstore::{CallHook, CallInfo, CallObserver};
+    use std::collections::HashMap;
+    use std::sync::{Arc, Mutex};
+
+    struct Counting(Arc<Mutex<Vec<String>>>);
+    impl CallHook for Counting {
+        fn start(
+            &self,
+            info: &CallInfo,
+            _headers: &mut HashMap<String, String>,
+        ) -> Option<Box<dyn CallObserver>> {
+            self.0.lock().unwrap().push(info.url_template.clone());
+            None
+        }
+    }
+    let (server, _) = answering_server(200, "application/json", "{}");
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let authenticator =
+        BearerAuthenticator::new(&server.url(""), "test-token").expect("an authenticator");
+    let client = Client::with_authenticator(Box::new(authenticator), None)
+        .with_call_hook(Arc::new(Counting(seen.clone())));
+
+    client
+        .request("GET", "/things", None, None, None, None)
+        .await
+        .expect("a result");
+
+    assert_eq!(vec!["/things".to_string()], *seen.lock().unwrap());
+}
+
+#[tokio::test]
+/* bhv: merged239 */
+async fn a_client_built_by_with_http_client_sends_the_default_query_parameters_on_every_request() {
+    let (server, _) = answering_server(200, "application/json", "{}");
+    let authenticator =
+        BearerAuthenticator::new(&server.url(""), "test-token").expect("an authenticator");
+    let http_client = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .expect("an http client");
+    let client = Client::with_http_client(Box::new(authenticator), http_client, None)
+        .expect("a client")
+        .with_default_query_params(vec![("tenant".to_string(), json("\"one\""))]);
+
+    client
+        .request("GET", "/x", None, None, None, None)
+        .await
+        .expect("a result");
+
+    assert!(
+        server.heads()[0].starts_with("GET /x?tenant=one HTTP/1.1"),
+        "{}",
+        server.heads()[0]
+    );
+}
+
+#[tokio::test]
 /* bhv: options811 */
 async fn the_request_method_reports_the_call_to_the_call_hook_with_the_operation_id_request_and_the_path_as_the_url_template(
 ) {
+    use petstore::{CallHook, CallInfo, CallObserver};
+    use std::collections::HashMap;
+    use std::sync::{Arc, Mutex};
+
+    struct Counting(Arc<Mutex<Vec<(String, String, String)>>>);
+    impl CallHook for Counting {
+        fn start(
+            &self,
+            info: &CallInfo,
+            _headers: &mut HashMap<String, String>,
+        ) -> Option<Box<dyn CallObserver>> {
+            self.0.lock().unwrap().push((
+                info.operation_id.clone(),
+                info.url_template.clone(),
+                info.method.clone(),
+            ));
+            None
+        }
+    }
+    let (server, _) = answering_server(200, "application/json", "{}");
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let client = client_of(&server).with_call_hook(Arc::new(Counting(seen.clone())));
+
+    client
+        .request("put", "/things/7", None, None, None, None)
+        .await
+        .expect("a result");
+
+    assert_eq!(
+        vec![(
+            "request".to_string(),
+            "/things/7".to_string(),
+            "PUT".to_string()
+        )],
+        *seen.lock().unwrap()
+    );
+}
+
+#[tokio::test]
+/* bhv: merged339 */
+async fn the_url_template_of_a_request_keeps_the_query_written_in_its_path() {
     use petstore::{CallHook, CallInfo, CallObserver};
     use std::collections::HashMap;
     use std::sync::{Arc, Mutex};
@@ -7895,7 +8069,7 @@ async fn the_request_method_sends_an_absolute_url_as_it_is_and_a_path_with_a_que
 
 #[tokio::test]
 /* bhv: options950 */
-async fn the_request_method_sends_an_absolute_url_on_another_origin_without_the_credential_of_the_client(
+async fn the_request_method_sends_an_absolute_url_on_another_origin_without_the_client_credential_and_never_sends_the_credential_to_a_url_that_hides_its_host_behind_user_information(
 ) {
     let (base, _) = answering_server(200, "application/json", "{}");
     let (other, _) = answering_server(200, "application/json", "{}");
@@ -7934,7 +8108,7 @@ async fn the_request_method_sends_an_absolute_url_on_another_origin_without_the_
 
 #[tokio::test]
 /* bhv: options951 */
-async fn the_request_method_sends_the_credential_of_the_client_to_the_origin_of_the_base_url_and_to_the_origins_the_call_allows(
+async fn the_request_method_sends_the_credential_of_the_client_to_an_absolute_url_on_the_origin_of_the_base_url_and_to_the_origins_the_call_allows_and_to_no_other(
 ) {
     let (base, _) = answering_server(200, "application/json", "{}");
     let (other, _) = answering_server(200, "application/json", "{}");

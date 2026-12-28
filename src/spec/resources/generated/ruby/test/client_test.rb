@@ -27,7 +27,7 @@ describe 'Client' do
   parallelize_me!
 
   # bhv: lifecycle012
-  it 'construct with authenticator only' do
+  it 'a client can be built with an authenticator alone' do
     authenticator = Petstore::Client::Auth::BearerAuthenticator.new('/api/v3', 'test-token')
 
     client = Petstore::Client::Petstore.new(authenticator)
@@ -56,13 +56,15 @@ describe 'Client' do
 
   # bhv: lifecycle017
   it 'a client built with a token provider asks it for the token' do
+    server, seen = request_server(json_reply(200, '{}'))
     tokens = %w[one two]
-    client = Petstore::Client::Petstore.with_token('/api/v3', token_provider: -> { tokens.shift })
-    api = client.instance_variables.map { |name| client.instance_variable_get(name) }.grep(Petstore::Client::Api::BaseApi).first
-    authenticator = api.instance_variable_get(:@authenticator)
+    client = Petstore::Client::Petstore.with_token(server.url(''), token_provider: -> { tokens.shift })
 
-    _(authenticator.auth_headers['Authorization']).must_equal 'Bearer one'
-    _(authenticator.auth_headers['Authorization']).must_equal 'Bearer two'
+    2.times { client.request('GET', '/things') }
+
+    _(seen.map { |head, _body| head[/^authorization: ([^\r]*)/i, 1] }).must_equal ['Bearer one', 'Bearer two']
+  ensure
+    server&.close
   end
 
   # bhv: lifecycle016
@@ -76,7 +78,7 @@ describe 'Client' do
   end
 
   # bhv: lifecycle006
-  it 'the bearer authenticator rejects CRLF and non ASCII characters per RFC 7230' do
+  it 'the bearer authenticator rejects CRLF and non ASCII characters that RFC 7230 forbids' do
     # RFC 7230 §3.2.6 — Bearer tokens commonly arrive with trailing
     # newlines from .env / file reads, which would CRLF-inject the
     # Authorization header. Also reject non-ASCII.
@@ -111,10 +113,15 @@ describe 'Client' do
       Petstore::Client::Auth::ApiKeyAuthenticator.new('/api/v3', 'X-Api-Key', "abc\r\nInjected: yes",
                                                       Petstore::Client::Auth::ApiKeyLocation::HEADER)
     }).must_raise ArgumentError
+
+    _(lambda {
+      Petstore::Client::Auth::ApiKeyAuthenticator.new('/api/v3', 'X-Api-Key', 'kéy',
+                                                      Petstore::Client::Auth::ApiKeyLocation::HEADER)
+    }).must_raise ArgumentError
   end
 
   # bhv: lifecycle004
-  it 'the API key authenticator in header mode rejects CR LF and non ASCII characters' do
+  it 'the API key authenticator in header mode rejects CRLF and non-ASCII characters' do
     # RFC 7230 section 3.2.6: header field-value is HTAB / SP / VCHAR.
     # The HEADER location must reject anything outside printable ASCII
     # + TAB to prevent header injection (CR/LF) and silent UTF-8
@@ -288,6 +295,16 @@ describe 'Client' do
     _(api_groups_of(client).map { |api| api.config.base_url }.uniq).must_equal ['http://api.invalid']
   end
 
+  # bhv: merged234
+  it 'each scheme credential is stored under the name of its scheme' do
+    credential = Petstore::Client::Auth::BearerAuthenticator.new('http://api.invalid', 'scheme-token')
+    client = Petstore::Client::Petstore.new(nil, nil, pet_store_basic: credential)
+
+    stored = api_groups_of(client).map { |api| api.instance_variable_get(:@scheme_authenticators) }
+    _(stored.map(&:keys).flatten.uniq).must_equal ['petStoreBasic']
+    _(stored.first['petStoreBasic']).must_be_same_as credential
+  end
+
   # bhv: misc075
   it 'a credential keyed to a scheme the API does not declare is refused when the client is built' do
     credential = Petstore::Client::Auth::BearerAuthenticator.new('http://api.invalid', 'scheme-token')
@@ -336,6 +353,20 @@ describe 'Client' do
       groups = call_hook_groups_of(built)
       _(groups).wont_be_empty
       _(groups.map { |api| api.config.call_hook }.uniq).must_equal [hook]
+    end
+  end
+
+  # bhv: merged032
+  it 'a client built without a call hook has none on any API group' do
+    authenticator = Petstore::Client::Auth::BearerAuthenticator.new('/api/v3', 'test-token')
+
+    client = Petstore::Client::Petstore.new(authenticator)
+    from_token = Petstore::Client::Petstore.with_token('/api/v3', 'test-token')
+
+    [client, from_token].each do |built|
+      groups = call_hook_groups_of(built)
+      _(groups).wont_be_empty
+      _(groups.map { |api| api.config.call_hook }.uniq).must_equal [nil]
     end
   end
 
@@ -403,6 +434,122 @@ describe 'Client' do
     Petstore::Client::Petstore.new(authenticator, transport).close
 
     _(conn.closes).must_be_empty
+  end
+
+  # bhv: merged035
+  it 'a client that has not been closed still sends its requests' do
+    server, seen = request_server(json_reply(200, '{"ok":true}'))
+    result = request_client(server).request('get', '/ping', nil, {})
+
+    _(result.status_code).must_equal 200
+    _(seen.length).must_equal 1
+  ensure
+    server&.close
+  end
+
+  # bhv: merged236
+  it 'every client factory passes the call hook on to the client it builds' do
+    hook = Object.new
+    def hook.start(_info, _headers) = nil
+    authenticator = Petstore::Client::Auth::BearerAuthenticator.new('/api/v3', 'test-token')
+    built = [
+      Petstore::Client::Petstore.with_token('/api/v3', 'test-token', call_hook: hook),
+      Petstore::Client::Petstore.with_authenticator(authenticator, call_hook: hook)
+    ]
+
+    built.each do |client|
+      _(client.adoptions.instance_variable_get(:@config).call_hook).must_be_same_as hook
+      _(client.documents.instance_variable_get(:@config).call_hook).must_be_same_as hook
+      _(client.health.instance_variable_get(:@config).call_hook).must_be_same_as hook
+      _(client.notices.instance_variable_get(:@config).call_hook).must_be_same_as hook
+      _(client.pet.instance_variable_get(:@config).call_hook).must_be_same_as hook
+      _(client.problems.instance_variable_get(:@config).call_hook).must_be_same_as hook
+      _(client.store.instance_variable_get(:@config).call_hook).must_be_same_as hook
+      _(client.tasks.instance_variable_get(:@config).call_hook).must_be_same_as hook
+    end
+  end
+
+  # bhv: merged239
+  it 'every named client factory passes the default query parameters on' do
+    defaults = { 'api-version' => '2' }
+    authenticator = Petstore::Client::Auth::BearerAuthenticator.new('/api/v3', 'test-token')
+    built = [
+      Petstore::Client::Petstore.with_token('/api/v3', 'test-token', default_query_params: defaults),
+      Petstore::Client::Petstore.with_authenticator(authenticator, default_query_params: defaults)
+    ]
+
+    built.each do |client|
+      _(client.adoptions.instance_variable_get(:@config).default_query_params).must_equal defaults
+      _(client.documents.instance_variable_get(:@config).default_query_params).must_equal defaults
+      _(client.health.instance_variable_get(:@config).default_query_params).must_equal defaults
+      _(client.notices.instance_variable_get(:@config).default_query_params).must_equal defaults
+      _(client.pet.instance_variable_get(:@config).default_query_params).must_equal defaults
+      _(client.problems.instance_variable_get(:@config).default_query_params).must_equal defaults
+      _(client.store.instance_variable_get(:@config).default_query_params).must_equal defaults
+      _(client.tasks.instance_variable_get(:@config).default_query_params).must_equal defaults
+    end
+  end
+
+  # bhv: merged232
+  it 'closing a client releases its transport at once' do
+    authenticator = Petstore::Client::Auth::BearerAuthenticator.new('/api/v3', 'test-token')
+    client = Petstore::Client::Petstore.new(authenticator)
+    api_clients = [
+      client.adoptions.instance_variable_get(:@api_client),
+      client.documents.instance_variable_get(:@api_client),
+      client.health.instance_variable_get(:@api_client),
+      client.notices.instance_variable_get(:@api_client),
+      client.pet.instance_variable_get(:@api_client),
+      client.problems.instance_variable_get(:@api_client),
+      client.store.instance_variable_get(:@api_client),
+      client.tasks.instance_variable_get(:@api_client),
+    ].uniq
+
+    _(api_clients.map { |api_client| api_client.instance_variable_get(:@closed) }).must_equal [false]
+    client.close
+    _(api_clients.map { |api_client| api_client.instance_variable_get(:@closed) }).must_equal [true]
+  end
+
+  # bhv: merged134
+  it 'an injected transport is shared by every api group of a client' do
+    transport = Petstore::Client::TransportOptions.builder.connection(RecordingCloseConnection.new).build
+    authenticator = Petstore::Client::Auth::BearerAuthenticator.new('/api/v3', 'test-token')
+    client = Petstore::Client::Petstore.new(authenticator, transport)
+    clients = [
+      client.adoptions.instance_variable_get(:@api_client),
+      client.documents.instance_variable_get(:@api_client),
+      client.health.instance_variable_get(:@api_client),
+      client.notices.instance_variable_get(:@api_client),
+      client.pet.instance_variable_get(:@api_client),
+      client.problems.instance_variable_get(:@api_client),
+      client.store.instance_variable_get(:@api_client),
+      client.tasks.instance_variable_get(:@api_client),
+    ]
+
+    _(clients.map(&:object_id).uniq.length).must_equal 1
+  end
+
+  # bhv: merged231
+  it 'client sub accessors use short group names' do
+    authenticator = Petstore::Client::Auth::BearerAuthenticator.new('/api/v3', 'test-token')
+    client = Petstore::Client::Petstore.new(authenticator)
+
+    _(client).must_respond_to :adoptions
+    _('adoptions').wont_match(/_api\z/)
+    _(client).must_respond_to :documents
+    _('documents').wont_match(/_api\z/)
+    _(client).must_respond_to :health
+    _('health').wont_match(/_api\z/)
+    _(client).must_respond_to :notices
+    _('notices').wont_match(/_api\z/)
+    _(client).must_respond_to :pet
+    _('pet').wont_match(/_api\z/)
+    _(client).must_respond_to :problems
+    _('problems').wont_match(/_api\z/)
+    _(client).must_respond_to :store
+    _('store').wont_match(/_api\z/)
+    _(client).must_respond_to :tasks
+    _('tasks').wont_match(/_api\z/)
   end
 
   # bhv: lifecycle039
@@ -1180,12 +1327,40 @@ describe 'Client' do
     server, = request_server(json_reply(200, '{}'))
     hook = RecordingCallHook.new
 
+    request_client(server, nil, call_hook: hook).request('delete', '/things/42')
+
+    _(hook.infos.map { |info| [info.operation_id, info.http_method, info.url_template] })
+      .must_equal [['request', 'DELETE', '/things/42']]
+  ensure
+    server&.close
+  end
+
+  # bhv: merged339
+  it 'the url template of a request keeps the query written in its path' do
+    server, = request_server(json_reply(200, '{}'))
+    hook = RecordingCallHook.new
+
     request_client(server, nil, call_hook: hook).request('GET', '/things/7?x=1')
 
     info = hook.infos.fetch(0)
     _(info.operation_id).must_equal 'request'
     _(info.url_template).must_equal '/things/7?x=1'
     _(hook.outcomes.fetch(0).status_code).must_equal 200
+  ensure
+    server&.close
+  end
+
+  # bhv: merged319
+  it 'the request method takes the retry limit of the call' do
+    server, seen = request_server([503, 'busy', ['Retry-After: 0']], [503, 'busy', ['Retry-After: 0']], json_reply(200, '{}'))
+    client = request_client(server)
+
+    _ { client.request('GET', '/r', nil, nil, nil, Petstore::Client::RequestOptions.new(max_retries: 0)) }
+      .must_raise Petstore::Client::Errors::ServiceUnavailableException
+    _(seen.length).must_equal 1
+
+    _(client.request('GET', '/r', nil, nil, nil, Petstore::Client::RequestOptions.new(max_retries: 1)).status_code).must_equal 200
+    _(seen.length).must_equal 3
   ensure
     server&.close
   end
@@ -1233,7 +1408,7 @@ describe 'Client' do
   end
 
   # bhv: options950
-  it 'the request method sends an absolute URL on another origin than the base URL without the credential of the client, and never treats a URL that hides its host behind user information as the base URL' do
+  it 'the request method sends an absolute url on another origin without the client credential, and never sends the credential to a url that hides its host behind user information' do
     server, seen = request_server(json_reply(200, '{}'))
     other, other_seen = request_server(json_reply(200, '{}'))
     client = request_client(server)

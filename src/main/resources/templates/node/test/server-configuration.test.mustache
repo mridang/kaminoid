@@ -5,8 +5,8 @@ import { ServerConfiguration, ServerVariable } from '../src/server-configuration
 import { Servers } from '../src/servers{{importFileExtension}}';
 
 describe('ServerConfiguration', () => {
-  // bhv: servers028
-  it('the generated server list and its variables cannot be changed after creation', () => {
+  // bhv: merged230
+  it('changing the variables of a server configuration after it is built is refused', () => {
     const config = new ServerConfiguration('https://{env}.example.com', null, {
       env: new ServerVariable('prod', null, ['prod', 'staging']),
     });
@@ -340,3 +340,33 @@ describe('ServerConfiguration misc default substitution', () => {
     expect(config.getUrl()).toBe('https://api.example.com/v3');
   });
 });
+
+describe('ServerConfiguration shared variable checks', () => {
+  // bhv: merged219
+  it('a variable default value drives the substituted server url', () => {
+    const config = new ServerConfiguration('https://{env}.example.com', null, {
+      env: new ServerVariable('staging', null, ['prod', 'staging']),
+    });
+    expect(config.getUrl()).toBe('https://staging.example.com');
+    expect(config.getUrl({ env: 'prod' })).toBe('https://prod.example.com');
+  });
+
+  // bhv: merged215
+  it('a value outside the enum of a later server variable is rejected and the error names that variable', () => {
+    const config = new ServerConfiguration('https://{region}.{env}.example.com', null, {
+      region: new ServerVariable('eu', null, ['eu', 'us']),
+      env: new ServerVariable('prod', null, ['prod', 'staging']),
+    });
+    expect(() => config.getUrl({ region: 'us', env: 'dev' })).toThrow(TypeError);
+    expect(() => config.getUrl({ region: 'us', env: 'dev' })).toThrow("Invalid value 'dev' for server variable 'env'");
+  });
+
+  // bhv: merged139
+  it('an invalid value for an enum server variable names the allowed values as a bracketed list', () => {
+    const config = new ServerConfiguration('https://{env}.example.com', null, {
+      env: new ServerVariable('prod', null, ['prod', 'staging', 'canary']),
+    });
+    expect(() => config.getUrl({ env: 'dev' })).toThrow('Allowed values: [prod, staging, canary]');
+  });
+});
+

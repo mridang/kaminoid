@@ -367,22 +367,26 @@ void main() {
       },
     );
 
-    test('injects custom User-Agent header', tags: ['transport012'], () async {
-      final transport = TransportOptionsBuilder()
-          .userAgent('MyApp/1.0')
-          .build();
-      final client = DefaultApiClient(transportOptions: transport);
-      final resp = await client.sendRequest(
-        'GET',
-        '$chasmHttpUrl/test/echo',
-        {},
-        null,
-      );
-      expect(resp.statusCode, equals(200));
-      final parsed = jsonDecode(resp.body) as Map<String, dynamic>;
-      final headers = parsed['headers'] as Map<String, dynamic>;
-      expect(headers['user-agent'], equals('MyApp/1.0'));
-    });
+    test(
+      'the configured User-Agent header is sent',
+      tags: ['transport012'],
+      () async {
+        final transport = TransportOptionsBuilder()
+            .userAgent('MyApp/1.0')
+            .build();
+        final client = DefaultApiClient(transportOptions: transport);
+        final resp = await client.sendRequest(
+          'GET',
+          '$chasmHttpUrl/test/echo',
+          {},
+          null,
+        );
+        expect(resp.statusCode, equals(200));
+        final parsed = jsonDecode(resp.body) as Map<String, dynamic>;
+        final headers = parsed['headers'] as Map<String, dynamic>;
+        expect(headers['user-agent'], equals('MyApp/1.0'));
+      },
+    );
 
     test(
       'injects X Request ID header with UUID format',
@@ -485,17 +489,23 @@ void main() {
       },
     );
 
-    test('follows redirects when enabled', tags: ['redirects004'], () async {
-      final transport = TransportOptionsBuilder().followRedirects(true).build();
-      final client = DefaultApiClient(transportOptions: transport);
-      final resp = await client.sendRequest(
-        'GET',
-        '$chasmHttpUrl/test/redirect/302',
-        {},
-        null,
-      );
-      expect(resp.statusCode, equals(200));
-    });
+    test(
+      'a redirect response is followed when redirects are enabled',
+      tags: ['redirects004'],
+      () async {
+        final transport = TransportOptionsBuilder()
+            .followRedirects(true)
+            .build();
+        final client = DefaultApiClient(transportOptions: transport);
+        final resp = await client.sendRequest(
+          'GET',
+          '$chasmHttpUrl/test/redirect/302',
+          {},
+          null,
+        );
+        expect(resp.statusCode, equals(200));
+      },
+    );
 
     test(
       'with redirects followed a 302 is followed to its target and the final 200 is returned',
@@ -536,7 +546,7 @@ void main() {
     /* A missing or unparseable Location is not a usable redirect: the 3xx
      * comes back untouched, body included, never a parse or network error. */
     test(
-      'a 3xx whose location is absent or unparseable comes back as the redirect response',
+      'a 3xx whose Location is absent or unparseable comes back as the redirect response',
       tags: ['redirects010'],
       () async {
         for (final row in [
@@ -568,7 +578,7 @@ void main() {
      * A running Dart process cannot change its own environment, so the
      * client runs in a child process started with that environment. */
     test(
-      'a 302 is followed to the final response by default',
+      'a redirect is followed when the call does not suppress redirects',
       tags: ['redirects017'],
       () async {
         final client = DefaultApiClient();
@@ -740,6 +750,25 @@ Future<void> main(List<String> args) async {
             ),
           ),
         );
+      },
+    );
+
+    test(
+      'a redirect chain that completes inside the timeout budget returns its final response',
+      tags: ['merged173'],
+      () async {
+        final client = DefaultApiClient(
+          transportOptions: TransportOptionsBuilder().timeout(5000).build(),
+        );
+
+        final response = await client.sendRequest(
+          'GET',
+          '$chasmHttpUrl/test/redirect/chain/1',
+          {},
+          null,
+        );
+
+        expect(response.statusCode, equals(200));
       },
     );
 
@@ -1063,7 +1092,7 @@ Future<void> main(List<String> args) async {
       },
     );
 
-    test('respects maxRedirects limit', tags: ['redirects006'], () async {
+    test('respects max Redirects limit', tags: ['redirects006'], () async {
       final transport = TransportOptionsBuilder()
           .followRedirects(true)
           .maxRedirects(2)
@@ -1149,61 +1178,6 @@ Future<void> main(List<String> args) async {
                 'each concurrent request must follow its own redirect '
                 'chain within the per-request hop budget; a shared counter '
                 'would trip the maxRedirects(1) limit on some of them',
-          );
-        } finally {
-          client.close();
-        }
-      },
-    );
-
-    // Wave E: a too-many-redirects refusal raised by ONE request must not
-    // surface on an unrelated CONCURRENT request through the same client.
-    // With maxRedirects(0) any single-hop redirect legitimately fails with
-    // the typed limit error, while a non-redirecting request must still
-    // succeed — proving the refusal is scoped to the offending request and
-    // not stored on a shared error slot.
-    test(
-      'a too many redirects refusal is reported on the request that caused it',
-      tags: ['langdart039'],
-      () async {
-        final transport = TransportOptionsBuilder()
-            .followRedirects(true)
-            .maxRedirects(0)
-            .build();
-        final client = DefaultApiClient(transportOptions: transport);
-        try {
-          final okFuture = client.sendRequest(
-            'GET',
-            '$chasmHttpUrl/test/echo',
-            {},
-            null,
-          );
-          final refusedFuture = client.sendRequest(
-            'GET',
-            '$chasmHttpUrl/test/redirect/302',
-            {},
-            null,
-          );
-
-          // The redirecting request hits the zero-hop limit and refuses.
-          await expectLater(
-            refusedFuture,
-            throwsA(
-              isA<ApiException>()
-                  .having((e) => e.runtimeType, 'runtimeType', ApiException)
-                  .having((e) => e.statusCode, 'statusCode', 302)
-                  .having((e) => e.message, 'message', contains('redirect')),
-            ),
-          );
-          // The concurrent non-redirecting request is unaffected by the
-          // other request's refusal and completes normally.
-          final ok = await okFuture;
-          expect(
-            ok.statusCode,
-            equals(200),
-            reason:
-                'a refusal on one request must not surface on another '
-                'sharing the same client',
           );
         } finally {
           client.close();

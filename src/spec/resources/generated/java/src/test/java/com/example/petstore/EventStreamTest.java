@@ -212,7 +212,7 @@ class EventStreamTest {
 
   @Test
   @Tag("streaming034")
-  @DisplayName("a JSON sequence yields one decoded item per record")
+  @DisplayName("a JSON sequence stream yields one decoded item per record")
   void ajsonSequenceStreamYieldsOneDecodedItemPerRecord() {
     assertEquals(List.of("{\"a\":1}", "{\"b\":2}"), records("\u001e{\"a\":1}\n\u001e{\"b\":2}\n"));
   }
@@ -220,14 +220,14 @@ class EventStreamTest {
   @Test
   @Tag("streaming035")
   @DisplayName("a JSON sequence record may span several lines")
-  void ajsonSequenceStreamRecordMaySpanSeveralLines() {
+  void jsonSequenceRecordMaySpanSeveralLines() {
     assertEquals(List.of("{\"a\":\n1}", "[2,\n3]"), records("\u001e{\"a\":\n1}\n\u001e[2,\n3]\n"));
   }
 
   @Test
   @Tag("streaming036")
   @DisplayName("an empty JSON sequence record is skipped")
-  void ajsonSequenceStreamEmptyRecordIsSkipped() {
+  void anEmptyJsonSequenceRecordIsSkipped() {
     assertEquals(List.of("{\"a\":1}"), records("\u001e\n\u001e{\"a\":1}\n\u001e  \n"));
   }
 
@@ -235,7 +235,7 @@ class EventStreamTest {
   @Tag("streaming037")
   @DisplayName(
       "a JSON sequence record that does not decode names its record number and ends the stream")
-  void ajsonSequenceStreamRecordThatDoesNotDecodeNamesItsRecordNumberAndEndsTheStream() {
+  void jsonSequenceRecordThatDoesNotDecodeNamesItsRecordNumberAndEndsTheStream() {
     JsonLinesStream<Integer> stream =
         new JsonLinesStream<>(
             bytes("\u001e1\n\u001e2\n\u001enope\n\u001e4\n"),
@@ -262,8 +262,9 @@ class EventStreamTest {
   @Test
   @Tag("streaming038")
   @DisplayName(
-      "a JSON sequence body with no record separator is a serialization error naming record 1")
-  void ajsonSequenceStreamBodyWithNoRecordSeparatorIsASerializationErrorNamingRecordOne() {
+      "a JSON sequence body with no record separator is a serialization error naming the first"
+          + " record")
+  void jsonSequenceBodyWithNoRecordSeparatorIsASerializationErrorNamingTheFirstRecord() {
     SerializationException failure =
         assertThrows(SerializationException.class, () -> records("{\"a\":1}\n"));
     assertTrue(failure.getMessage().contains("Record 1"), failure.getMessage());
@@ -274,7 +275,7 @@ class EventStreamTest {
   @DisplayName(
       "a multipart/mixed stream yields one decoded item per part and ignores the preamble and the"
           + " epilogue")
-  void amultipartStreamYieldsOneDecodedItemPerPartAndIgnoresThePreambleAndTheEpilogue() {
+  void multipartMixedStreamYieldsOneDecodedItemPerPartAndIgnoresThePreambleAndTheEpilogue() {
     assertEquals(
         List.of("a", "b"),
         parts(
@@ -297,16 +298,18 @@ class EventStreamTest {
   @Test
   @Tag("streaming040")
   @DisplayName("a multipart part may span several lines")
-  void amultipartStreamPartMaySpanSeveralLines() {
+  void multipartPartMaySpanSeveralLines() {
     assertEquals(
         List.of("{\"a\":\n1}"),
         parts("--XYZ\n\n{\"a\":\n1}\n--XYZ--\n", "multipart/mixed; boundary=\"XYZ\""));
   }
 
   @Test
-  @Tag("langjava067")
-  @DisplayName("the first boundary parameter is used and a lone quote stays in the boundary")
-  void theFirstBoundaryParameterIsUsedAndALoneQuoteStaysInTheBoundary() {
+  @Tag("merged275")
+  @DisplayName(
+      "the first boundary parameter of a multipart mixed response is used and a lone quote stays in"
+          + " the boundary")
+  void theFirstBoundaryParameterOfAMultipartMixedResponseIsUsedAndALoneQuoteStaysInTheBoundary() {
     assertEquals(
         List.of("a"),
         parts("--A\n\na\n--A--\n--B\n\nb\n--B--\n", "multipart/mixed; boundary=A; boundary=B"));
@@ -316,7 +319,7 @@ class EventStreamTest {
   @Test
   @Tag("streaming041")
   @DisplayName("an empty multipart part is skipped")
-  void amultipartStreamEmptyPartIsSkipped() {
+  void anEmptyMultipartPartIsSkipped() {
     assertEquals(
         List.of("a"), parts("--XYZ\n\n\n--XYZ\n\na\n--XYZ--\n", "multipart/mixed; boundary=XYZ"));
   }
@@ -324,7 +327,7 @@ class EventStreamTest {
   @Test
   @Tag("streaming042")
   @DisplayName("a multipart part that does not decode names its part number and ends the stream")
-  void amultipartStreamPartThatDoesNotDecodeNamesItsPartNumberAndEndsTheStream() {
+  void multipartPartThatDoesNotDecodeNamesItsPartNumberAndEndsTheStream() {
     JsonLinesStream<Integer> stream =
         new JsonLinesStream<>(
             bytes(
@@ -350,7 +353,7 @@ class EventStreamTest {
   @Test
   @Tag("streaming043")
   @DisplayName("a multipart body whose last part has no closing delimiter is still decoded")
-  void amultipartStreamLastPartWithoutClosingDelimiterIsStillDecoded() {
+  void multipartBodyWhoseLastPartHasNoClosingDelimiterIsStillDecoded() {
     assertEquals(
         List.of("a", "b"), parts("--XYZ\n\na\n--XYZ\n\nb", "multipart/mixed; boundary=XYZ"));
   }
@@ -358,7 +361,7 @@ class EventStreamTest {
   @Test
   @Tag("streaming044")
   @DisplayName("a multipart/mixed response with no boundary is a serialization error")
-  void amultipartStreamResponseWithNoBoundaryIsASerializationError() {
+  void multipartMixedResponseWithNoBoundaryIsASerializationError() {
     SerializationException failure =
         assertThrows(
             SerializationException.class, () -> parts("--XYZ\n\na\n--XYZ--\n", "multipart/mixed"));
@@ -442,7 +445,7 @@ class EventStreamTest {
 
   @Test
   @Tag("sse003")
-  @DisplayName("an SSE stream drops a leading byte order mark and accepts CRLF and CRLF line ends")
+  @DisplayName("an SSE stream drops a leading byte order mark and accepts CR LF and CRLF line ends")
   void anSSEStreamDropsALeadingByteOrderMarkAndAcceptsCRLFAndCRLFLineEnds() throws IOException {
     for (String end : List.of("\n", "\r", "\r\n")) {
       List<EventStream.RawEvent> events = parse("﻿data: a" + end + "data:  b" + end + end);
@@ -511,7 +514,7 @@ class EventStreamTest {
   @DisplayName(
       "an SSE GET stream stops after five consecutive failed reconnects by default and raises the"
           + " last failure")
-  void anSSEGETStreamStopsAfterFiveFailedReconnectsByDefaultAndRaisesTheLastFailure() {
+  void anSseGetStreamStopsAfterFiveConsecutiveFailedReconnectsByDefaultAndRaisesTheLastFailure() {
     Script script = new Script("");
     SseStream<String> stream = sse(script, fast());
     assertThrows(NetworkException.class, stream::hasNext);
@@ -535,7 +538,7 @@ class EventStreamTest {
   @DisplayName(
       "an SSE stream does not reconnect after a 204, a 4xx status or a response that is not"
           + " text/event-stream")
-  void anSSEStreamDoesNotReconnectAfterA204A4xxOrANonEventStreamResponse() {
+  void anSseStreamDoesNotReconnectAfterA204A4xxStatusOrAResponseThatIsNotTextEventStream() {
     Script none =
         new Script(
             new ByteStream(
@@ -615,7 +618,7 @@ class EventStreamTest {
   @Test
   @Tag("sse033")
   @DisplayName("an event stream reconnect reads the retry after header by the same grammar")
-  void eventStreamReconnectReadsTheRetryAfterHeaderByTheSameGrammar() {
+  void anEventStreamReconnectReadsTheRetryAfterHeaderByTheSameGrammar() {
     Map<String, Long> waited =
         Map.of("1.5", 1501L, "Sunday, 06-Nov-94 08:49:47 GMT", 1L, "1e1", 3L);
     waited.forEach(
@@ -736,10 +739,9 @@ class EventStreamTest {
   }
 
   @Test
-  @Tag("langjava071")
-  @DisplayName(
-      "an SSE stream exposes the id of the last event it saw, empty until one carries an id")
-  void anSSEStreamExposesTheIdOfTheLastEventItSawEmptyUntilOneCarriesAnId() {
+  @Tag("merged127")
+  @DisplayName("an event stream exposes the id of the last event it read")
+  void anEventStreamExposesTheIdOfTheLastEventItRead() {
     SseStream<String> stream = sse(new Script("data: a\nid: 1\n\ndata: b\nid: 7\n\n"), fast());
     assertEquals("", stream.getLastEventId());
     assertEquals("a", stream.next().data());
@@ -799,5 +801,41 @@ class EventStreamTest {
     List<EventStream.RawEvent> events = parse("mystery: 1\ndata: x\nanother\n\n");
     assertEquals(1, events.size());
     assertEquals("x", events.get(0).data());
+  }
+
+  @Test
+  @Tag("merged128")
+  @DisplayName("an event stream read after it was closed ends with no items")
+  void anEventStreamReadAfterItWasClosedEndsWithNoItems() {
+    SseStream<String> stream = sse(new Script("data: one\n\n"), fast());
+    stream.close();
+
+    assertFalse(stream.hasNext());
+    assertEquals(List.of(), dataOf(stream));
+  }
+
+  @Test
+  @Tag("merged335")
+  @DisplayName("the text form of an event shows its name and id and never its data")
+  void theTextFormOfAnEventShowsItsNameAndIdAndNeverItsData() {
+    ServerSentEvent<String> event =
+        new ServerSentEvent<>("7", "tick", "secret-payload", 250L, "raw");
+
+    assertEquals("ServerSentEvent{event=tick, id=7}", event.toString());
+    assertFalse(event.toString().contains("secret-payload"));
+  }
+
+  @Test
+  @Tag("merged337")
+  @DisplayName("the text form of a stream counts the items it has delivered")
+  void theTextFormOfAStreamCountsTheItemsItHasDelivered() {
+    SseStream<String> stream = sse(new Script("data: one\n\ndata: two\n\n"), fast());
+    assertTrue(stream.toString().contains("eventsDelivered=0"), stream.toString());
+
+    stream.next();
+    assertTrue(stream.toString().contains("eventsDelivered=1"), stream.toString());
+
+    stream.next();
+    assertTrue(stream.toString().contains("eventsDelivered=2"), stream.toString());
   }
 }

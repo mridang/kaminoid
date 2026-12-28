@@ -306,7 +306,7 @@ test('placing an order that fails with a server error raises the server error', 
     expect(fn () => $api->placeOrder($order))->toThrow(ServerException::class);
 })->group('operations118');
 
-test('get Order By Id picks the status specific error class for each typed status route', function (int $status, string $expectedClass): void {
+test('getOrderById picks the status specific error class for each typed status route', function (int $status, string $expectedClass): void {
     /* The typed mock routes answer getOrderById with each status and a JSON
      * body, so the error is decoded through the real operation. */
     $config = Configuration::builder()
@@ -331,7 +331,7 @@ test('get Order By Id picks the status specific error class for each typed statu
     [502, BadGatewayException::class],
 ]);
 
-test('reserve Stock decodes a 201 body as the new receipt', function (
+test('reserve stock decodes a 201 body as the new receipt', function (
     int $status,
     string $expected
 ): void {
@@ -349,7 +349,7 @@ test('reserve Stock decodes a 201 body as the new receipt', function (
     'the 201 body is a ReservationReceipt' => [201, ReservationReceipt::class],
 ]);
 
-test('a 200 response from reserve Stock decodes as the existing reservation', function (): void {
+test('a 200 response from reserve stock decodes as the existing reservation', function (): void {
     $api = newStoreApiForMock(200, 'application/json', '{"reservationId":31,"quantity":4}');
 
     $union = $api->reserveStock();
@@ -368,7 +368,7 @@ test('the response status selects which declared variant decodes a response and 
         ->toThrow(\{{invokerPackage}}\Errors\SerializationException::class);
 })->group('unions036');
 
-test('each union variant has a typed constructor or factory and a typed accessor that identify it', function (): void {
+test('each variant of a union has a typed constructor or factory and a typed accessor that identify the variant', function (): void {
     $reservation = new Reservation(reservationId: 7, quantity: 2);
     $union = ReserveStockResponse::fromReservation($reservation);
 
@@ -460,7 +460,7 @@ test('content json query param is the object serializer output', function (): vo
     expect($captured->url)->toContain('q=%7B%22caption%22%3A%22a%2Fb%3C%C3%A9%22%7D');
 })->group('operations097');
 
-test('search Store sends the content header X Filter as the object serializer JSON', function (): void {
+test('search store sends the content header x filter as the object serializer JSON', function (): void {
     [$api, $captured] = newCapturingStoreApi();
 
     try {
@@ -489,7 +489,7 @@ test('get by swatch sends the enum wire value in the path, query and header', fu
     expect($captured->headers['Preferred-Swatch'] ?? null)->toBe('blue');
 })->group('operations122');
 
-test('get By Swatch omits the optional query parameter and header when they are not set', function (): void {
+test('get by swatch omits the optional query parameter and header when they are not set', function (): void {
     [$api, $captured] = newCapturingStoreApi();
 
     $api->getBySwatch(\{{modelPackage}}\Swatch::BLUE);
@@ -512,7 +512,7 @@ test('test get order by tracking id puts the lowercase uuid in the path', functi
     expect($captured->url)->toStartWith('http://api.invalid/store/order/by-tracking/123e4567-e89b-12d3-a456-426614174000?');
 })->group('operations124');
 
-test('get Order By Tracking Id rejects a malformed uuid before sending a request', function (): void {
+test('getOrderByTrackingId rejects a malformed uuid before sending a request', function (): void {
     [$api, $captured] = newCapturingStoreApi();
 
     $options = new GetOrderByTrackingIdOptions(
@@ -525,7 +525,7 @@ test('get Order By Tracking Id rejects a malformed uuid before sending a request
     expect($captured->url)->toBe('');
 })->group('operations111');
 
-test('create Account sends the write Only password and decodes the read Only id', function (): void {
+test('create account sends the write only password and decodes the read only id', function (): void {
     [$api, $captured] = newCapturingStoreApi();
 
     try {
@@ -543,13 +543,13 @@ test('create Account sends the write Only password and decodes the read Only id'
 
 // -- response-shape operations: the generated method picks the return type --
 
-test('get Swatch decodes a bare enum', function (): void {
+test('get swatch decodes a bare enum', function (): void {
     $api = newStoreApiForMock(200, 'application/json', '"red"');
 
     expect($api->getSwatch())->toBe(\{{modelPackage}}\Swatch::RED);
 })->group('operations113');
 
-test('get swatch groups decodes enum leaves into Swatch', function (): void {
+test('get swatch groups decodes enum leaves into swatch', function (): void {
     $api = newStoreApiForMock(200, 'application/json', '[{"a":"red","b":"blue"},{"c":"green"}]');
 
     $groups = $api->getSwatchGroups();
@@ -564,7 +564,7 @@ test('get swatch groups decodes enum leaves into Swatch', function (): void {
     expect($second->get('c'))->toBe(\{{modelPackage}}\Swatch::GREEN);
 })->group('operations114');
 
-test('get timestamp groups decodes date time leaves into Date', function (): void {
+test('get timestamp groups decodes date time leaves into date', function (): void {
     $api = newStoreApiForMock(200, 'application/json', '[{"at":"2024-01-15T10:00:00Z"}]');
 
     $groups = $api->getTimestampGroups();
@@ -578,7 +578,7 @@ test('get timestamp groups decodes date time leaves into Date', function (): voi
     expect($at->getTimestamp())->toBe(1705312800);
 })->group('operations115');
 
-test('get Department decodes the mutually recursive models', function (): void {
+test('get department decodes the mutually recursive models', function (): void {
     $api = newStoreApiForMock(
         200,
         'application/json',
@@ -594,7 +594,7 @@ test('get Department decodes the mutually recursive models', function (): void {
     expect($department->lead?->department?->name)->toBe('Inner');
 })->group('operations108');
 
-test('get Tree decodes the self recursive model', function (): void {
+test('get tree decodes the self recursive model', function (): void {
     $api = newStoreApiForMock(200, 'application/json', '{"value":"root","child":{"value":"leaf"}}');
 
     $tree = $api->getTree();
@@ -621,7 +621,7 @@ test('test get defaults applies the schema defaults to missing fields', function
     expect($defaults->label)->toBe('untitled');
 })->group('operations123');
 
-test('get Matrix decodes an array of integer arrays', function (): void {
+test('get matrix decodes an array of integer arrays', function (): void {
     $api = newStoreApiForMock(200, 'application/json', '[[1,2],[3]]');
 
     $matrix = $api->getMatrix();
@@ -887,6 +887,15 @@ test('an operation whose document turns retries off is sent once whatever max re
     expect(count($log))->toBe(1);
 })->group('retries976');
 
+test('a request sent without options is sent once when the operation turns retries off', function (): void {
+    [$api, $log] = newUnavailableStoreApi();
+    $account = new \{{modelPackage}}\Account('ada', null, new \{{invokerPackage}}\{{secretTypeName}}('p'));
+
+    expect(fn () => $api->createAccount($account))
+        ->toThrow(\{{invokerPackage}}\Errors\ServiceUnavailableException::class);
+    expect(count($log))->toBe(1);
+})->group('merged176');
+
 test('the shouldRetry of the per call options decides for that call only', function (): void {
     [$api, $log] = newUnavailableStoreApi();
     $swatch = \{{modelPackage}}\Swatch::BLUE;
@@ -898,3 +907,55 @@ test('the shouldRetry of the per call options decides for that call only', funct
     expect(fn () => $api->getBySwatch($swatch))->toThrow(\{{invokerPackage}}\Errors\ServiceUnavailableException::class);
     expect(count($log))->toBe(4);
 })->group('retries977');
+
+test('a call with a null body and an order still sends the json body', function (): void {
+    /** @var \ArrayObject<string, mixed> $captured */
+    $captured = new \ArrayObject(['body' => null, 'headers' => []]);
+
+    $client = new class($captured) implements \{{invokerPackage}}\ApiClient {
+        /** @param \ArrayObject<string, mixed> $captured */
+        public function __construct(private readonly \ArrayObject $captured)
+        {
+        }
+
+        public function close(): void
+        {
+        }
+
+        public function sendRequest(string $method, string $url, array $headers, mixed $body, bool $noRedirect = false, bool $noDefaultHeaders = false): \{{invokerPackage}}\ApiHttpResponse
+        {
+            $this->captured['body'] = $body;
+            $this->captured['headers'] = $headers;
+
+            return new \{{invokerPackage}}\ApiHttpResponse(200, '{"id":1}', new ResponseHeaders(['Content-Type' => 'application/json']));
+        }
+    };
+    $api = new StoreApi(apiClient: $client, config: Configuration::builder()->baseUrl('http://api.invalid')->build());
+    $order = new Order(
+        id: 1,
+        petId: 12345,
+        quantity: 1,
+        shipDate: new \DateTime(),
+        status: OrderStatusEnum::PLACED,
+        complete: false,
+    );
+
+    $api->placeOrder($order);
+
+    expect($captured['body'])->not->toBeNull();
+    expect($captured['headers']['Content-Type'] ?? null)->toBe('application/json');
+})->group('merged025');
+
+test('a declared list header reads every line of a repeated header', function (): void {
+    $headers = GetMemoResponseHeaders::from(new ResponseHeaders(['X-LABELS' => ['a', 'b, c,']]));
+
+    expect($headers->xLabels)->toBe(['a', 'b', 'c', '']);
+})->group('merged054');
+
+test('operations without a request body do not mention a request content type selector in their docs.', function (): void {
+    $doc = (new \ReflectionMethod(StoreApi::class, 'getInventory'))->getDocComment();
+    expect($doc)->toBeString();
+    assert(is_string($doc));
+    expect(strtolower($doc))->not->toContain('content type');
+    expect(strtolower($doc))->not->toContain('content-type');
+})->group('merged251');

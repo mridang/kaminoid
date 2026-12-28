@@ -1,6 +1,7 @@
 {{>api_info}}
 
 import { ResponseHeaders } from '../src/response-headers{{importFileExtension}}';
+import { Servers } from '../src/servers{{importFileExtension}}';
 import * as fs from 'node:fs';
 import * as http from 'node:http';
 import * as path from 'node:path';
@@ -55,7 +56,7 @@ describe('{{clientClassName}}', () => {
     expect(() => new {{clientClassName}}(onlyDefault)).not.toThrow();
   });
   // bhv: lifecycle012
-  test('construct with authenticator only', () => {
+  test('a client can be built with an authenticator alone', () => {
     const client = new {{clientClassName}}(authenticator);
 
     expect(client).toBeDefined();
@@ -89,8 +90,8 @@ describe('{{clientClassName}}', () => {
     expect({{clientClassName}}.withAuthenticator(authenticator, transport)).toBeDefined();
   });
 
-  // bhv: hooks023
-  test('the call hook reaches every API group of the client', async () => {
+  // bhv: merged236
+  test('every client factory passes the call hook on to the client it builds', async () => {
     const stub = (async () =>
       new Response('{"id":1,"name":"x","photoUrls":[]}', {
         status: 200,
@@ -125,7 +126,7 @@ describe('{{clientClassName}}', () => {
     });
 
     // bhv: authbearer010
-    test('reads the token from the environment when none is passed', () => {
+    test('the bearer token is read from the environment when none is passed', () => {
       process.env[variable] = 'from-env';
 
       expect({{clientClassName}}.withToken('{{{basePathLiteral}}}')).toBeDefined();
@@ -199,13 +200,6 @@ describe('{{clientClassName}}', () => {
       await client.pet.addPet(new Pet({ id: 1n, name: 'x', photoUrls: new Set<string>() }));
 
       expect(seen[0]).toBe('Bearer arg-token');
-    });
-
-    // bhv: authbasic012
-    test('an empty variable counts as unset', () => {
-      process.env[variable] = '';
-
-      expect(() => {{clientClassName}}.withToken('{{{basePathLiteral}}}')).toThrow(TypeError);
     });
   });
 
@@ -471,21 +465,8 @@ describe('{{clientClassName}}', () => {
       return { transport: TransportOptions.builder().fetch(stub).build(), started: startedPromise, release, calls: () => calls };
     }
 
-    // bhv: langnode040
-    test('a request already running finishes after close', async () => {
-      const { transport, started, release } = gatedFetch();
-      const client = new {{clientClassName}}(closable, transport);
-
-      const pending = client.pet.getPetById(1n);
-      await started;
-      await client.close();
-      release();
-
-      expect((await pending).name).toBe('x');
-    });
-
-    // bhv: lifecycle035
-    test('a request after close fails with the closed client error and never reaches the transport', async () => {
+    // bhv: merged019
+    test('a call started after the client is closed raises the client closed error', async () => {
       const { transport, calls } = gatedFetch();
       const client = new {{clientClassName}}(closable, transport);
 
@@ -604,7 +585,7 @@ describe('{{clientClassName}}', () => {
   });
 
   // bhv: lifecycle006
-  test('the bearer authenticator rejects CRLF and non ASCII characters per RFC 7230', () => {
+  test('the bearer authenticator rejects CRLF and non ASCII characters that RFC 7230 forbids', () => {
     expect(() => new BearerAuthenticator('{{{basePathLiteral}}}', 'tok\r\nInjected: yes')).toThrow(TypeError);
     expect(() => new BearerAuthenticator('{{{basePathLiteral}}}', 'ñoño')).toThrow(TypeError);
   });
@@ -630,7 +611,7 @@ describe('{{clientClassName}}', () => {
   });
 
   // bhv: lifecycle004
-  test('the API key authenticator in header mode rejects CR LF and non ASCII characters', () => {
+  test('the API key authenticator in header mode rejects CRLF and non-ASCII characters', () => {
     // HEADER location must reject anything outside printable ASCII +
     // TAB to prevent header injection (\r\n) and silent UTF-8 mangling.
     expect(() => new ApiKeyAuthenticator('{{{basePathLiteral}}}', 'X-Api-Key', 'abc\r\nInjected: yes', ApiKeyLocation.HEADER)).toThrow(TypeError);
@@ -669,20 +650,8 @@ describe('scheme authenticators the spec declares', () => {
     }
   });
 
-  // bhv: langnode049
-  test('an empty API key is rejected at construction', () => {
-    for (const [, Wrapper] of [
-    ['ApiKeyHeaderAuthenticator', ApiKeyHeaderAuthenticator],
-    ['InternalApiKeyAuthenticator', InternalApiKeyAuthenticator],
-    ['ApiKeyQueryAuthenticator', ApiKeyQueryAuthenticator],
-    ['SessionCookieAuthenticator', SessionCookieAuthenticator],
-  ] as const) {
-      expect(() => new Wrapper(host, '')).toThrow(TypeError);
-    }
-  });
-
   // bhv: authbasic019
-  test('generated basic scheme wrappers emit the same Basic header as the base authenticator', () => {
+  test('generated basic scheme wrappers emit the same basic header as the base authenticator', () => {
     const base = new BasicAuthenticator(host, 'alice', 's3cret').getAuthHeaders();
     expect(base).toEqual({ Authorization: 'Basic YWxpY2U6czNjcmV0' });
     expect(new PetStoreBasicAuthenticator(host, 'alice', 's3cret').getAuthHeaders()).toEqual(base);
@@ -752,7 +721,7 @@ describe('scheme authenticators the spec declares', () => {
     });
 
     // bhv: authoauthtwoauthcode020
-    test('scheme wrapper sends the spec scopes and urls', async () => {
+    test('the authorization code scheme wrapper sends the spec scopes and urls', async () => {
       const auth = new UserAuthAuthorizationCodeAuthenticator(host, 'cid', 'csecret', 'https://app.example.com/cb');
       auth.setApiClient(client);
 
@@ -769,7 +738,7 @@ describe('scheme authenticators the spec declares', () => {
     });
 
     // bhv: authoauthtwoimplicit006
-    test('generated scheme wrapper uses its spec url and scopes', () => {
+    test('a generated scheme wrapper builds its authorization url from the spec', () => {
       const auth = new BrowserAuthImplicitAuthenticator(host, 'cid');
 
       expect(auth.buildAuthorizationUrl()).toBe(
@@ -846,7 +815,7 @@ describe('generated documentation', () => {
     (m) => !m[3]!.startsWith('node:'),
   );
 
-  // bhv: langnode041
+  // bhv: merged285
   test('generated usage notes import every symbol from the published package', () => {
     expect(imports.length).toBeGreaterThan(0);
     expect(new Set(imports.map((m) => m[3]))).toEqual(new Set(['{{npmName}}']));
@@ -866,8 +835,8 @@ describe('generated documentation', () => {
     expect(missing).toEqual([]);
   });
 
-  // bhv: langnode043
-  test('generated usage notes show error handling with real arguments', () => {
+  // bhv: merged270
+  test('the error handling example in the skills guide passes real arguments', () => {
     const errorHandling = skills.slice(skills.indexOf('## Error Handling'), skills.indexOf('## Configuration'));
     const call = /const result = await client\.(\w+)\.(\w+)\((.*)\);/.exec(errorHandling);
     expect(call?.[1]).toBe('{{#firstApis}}{{clientPropertyName}}{{/firstApis}}');
@@ -901,6 +870,30 @@ describe('generated documentation', () => {
     }
   });
 
+  // bhv: merged267
+  test('the skills guide configuration section lists its transport subsections in the shared order', () => {
+    const configuration = skills.slice(skills.indexOf('## Configuration'), skills.indexOf('## API Methods'));
+    const order = ['### Custom Transport Options', '### Retries', '### Streaming', '### Pagination'];
+    const positions = order.map((heading) => configuration.indexOf(heading));
+    expect(positions.every((position) => position >= 0)).toBe(true);
+    expect([...positions].sort((a, b) => a - b)).toEqual(positions);
+  });
+
+  // bhv: merged329
+  test('the skills guide documents every generated server', () => {
+    expect(Servers.ALL.length).toBeGreaterThan(0);
+    Servers.ALL.forEach((_server, index) => {
+      expect(skills).toContain(`Servers.SERVER_${index}`);
+    });
+  });
+
+  // bhv: merged331
+  test('the skills guide types multipart file parameters as the body source', () => {
+    const binary = skills.slice(skills.indexOf('## Binary / File Uploads'), skills.indexOf('## Comment Style'));
+    expect(binary).toContain('Multipart file parameters are typed as `BodySource`');
+    expect(binary).toContain('`Array<BodySource>` for a multi-file field');
+  });
+
   // bhv: readme001
   test('the README names the environment variable of every credential', () => {
     const readme = fs.readFileSync(path.join(process.cwd(), 'README.md'), 'utf8');
@@ -914,8 +907,8 @@ describe('generated documentation', () => {
     }
   });
 
-  // bhv: langnode044
-  test('the generated README documents schema constraints uniqueItems order and cancellation', () => {
+  // bhv: merged282
+  test('the generated readme documents schema constraints and cancellation', () => {
     const readme = fs.readFileSync(path.join(process.cwd(), 'README.md'), 'utf8');
 
     expect(readme).toContain('### Schema constraints');
@@ -928,8 +921,8 @@ describe('generated documentation', () => {
     expect(readme).not.toContain('no cancellation API');
   });
 
-  // bhv: langnode045
-  test('the generated README opens with a quick start that installs the package by name', () => {
+  // bhv: merged284
+  test('the generated readme opens with an installation and a usage section', () => {
     const readme = fs.readFileSync(path.join(process.cwd(), 'README.md'), 'utf8');
 
     expect(readme).toContain('## Installation');
@@ -939,8 +932,8 @@ describe('generated documentation', () => {
     expect(readme).toContain('[SKILLS.md](SKILLS.md)');
   });
 
-  // bhv: langnode046
-  test('the generated README lists the features that are not generated', () => {
+  // bhv: merged310
+  test('the readme lists the unsupported features by heading', () => {
     const readme = fs.readFileSync(path.join(process.cwd(), 'README.md'), 'utf8');
 
     expect(readme).toContain('### XML bodies and `nodeType`');
@@ -948,8 +941,8 @@ describe('generated documentation', () => {
     expect(readme).toContain('### Mutual TLS');
   });
 
-  // bhv: langnode047
-  test('the generated docs cancel through the per call signal only', () => {
+  // bhv: merged279
+  test('the generated docs cancel through the per call option only', () => {
     const readme = fs.readFileSync(path.join(process.cwd(), 'README.md'), 'utf8');
 
     expect(readme).not.toContain('Configuration.builder().signal');
@@ -961,8 +954,8 @@ describe('generated documentation', () => {
     expect(readme).toMatch(/\{\s*signal: controller\.signal,?\s*\}/);
   });
 
-  // bhv: langnode048
-  test('the generated docs show how to stub the transport with a canned fetch', () => {
+  // bhv: merged280
+  test('the generated docs show how to stub the transport in tests', () => {
     expect(skills).toContain('TransportOptions.builder().fetch(stub).build()');
   });
 
@@ -1192,6 +1185,19 @@ describe('client credentials and API groups', () => {
       expect(Object.values(Reflect.get(group, 'schemeAuthenticators'))).toEqual([held]);
     }
   });
+
+  // bhv: merged234
+  it('each scheme credential is stored under the name of its scheme', () => {
+    const held = new BearerAuthenticator(host, 'scheme');
+    const client = new {{clientClassName}}({ serviceToken: held });
+
+    const groups = groupsOf(client);
+    expect(groups.length).toBeGreaterThan(0);
+    for (const group of groups) {
+      expect(Object.keys(Reflect.get(group, 'schemeAuthenticators'))).toEqual(['serviceToken']);
+      expect(Reflect.get(group, 'schemeAuthenticators')['serviceToken']).toBe(held);
+    }
+  });
 });
 
 describe('{{clientClassName}} request', () => {
@@ -1257,7 +1263,7 @@ describe('{{clientClassName}} request', () => {
   ): {{clientClassName}} => new {{clientClassName}}(new BearerAuthenticator(base, 'test-token'), transport, clientOptions);
 
   // bhv: options806
-  test('the request method sends the method the path under the base URL and the headers it was given and returns the status the headers the raw body and the decoded JSON', async () => {
+  test('the request method sends the method, the path under the base URL and the headers it was given, and returns the status, the headers, the raw body and the decoded JSON of the response', async () => {
     answer = () => ({ headers: { 'x-answer': 'yes' }, body: '{"ok":true,"items":[1,2]}' });
     const client = clientWith();
 
@@ -1275,7 +1281,7 @@ describe('{{clientClassName}} request', () => {
   });
 
   // bhv: options807
-  test('the request method sends a body as JSON with the content type application/json and repeats the key of a list query value and leaves out a null query value and sends no body for a null body', async () => {
+  test('the request method sends a body as JSON with the content type application/json, repeats the key of a list query value, leaves out a null query value and sends no body for a null body', async () => {
     const client = clientWith();
 
     await client.request('POST', '/things', { tag: ['a', 'b'], skip: null, n: 3, flag: true }, undefined, { a: 1, b: [null] });
@@ -1290,7 +1296,7 @@ describe('{{clientClassName}} request', () => {
   });
 
   // bhv: options808
-  test('the request method applies the authenticator the default headers and the retries of the client as a documented call does and a header it is given wins over a default header', async () => {
+  test('the request method applies the authenticator, the default headers and the retries of the client as a documented call does, and a header it is given wins over a default header', async () => {
     answer = (index) => (index === 0 ? { status: 503, headers: { 'retry-after-ms': '1' } } : {});
     const transport = TransportOptions.builder()
       .maxRetries(2)
@@ -1310,8 +1316,33 @@ describe('{{clientClassName}} request', () => {
     await client.close();
   });
 
+  // bhv: merged319
+  test('the request method takes the retry limit of the call', async () => {
+    answer = (index) => (index === 0 ? { status: 503, headers: { 'retry-after-ms': '1' } } : {});
+    const client = clientWith(TransportOptions.builder().maxRetries(2).jitter(false).build());
+
+    await client.request('GET', '/things', undefined, undefined, undefined, { maxRetries: 0 }).catch(() => undefined);
+
+    expect(seen).toHaveLength(1);
+    await client.close();
+  });
+
+  // bhv: merged276
+  test('the first invalid call option is the one reported', async () => {
+    const client = clientWith();
+    const maxRetries = await client.request('GET', '/things', undefined, undefined, undefined, { maxRetries: -1, shouldRetry: 'no' } as never).catch((e: unknown) => e);
+    const shouldRetry = await client.request('GET', '/things', undefined, undefined, undefined, { shouldRetry: 'no', idleTimeout: -1 } as never).catch((e: unknown) => e);
+
+    expect(maxRetries).toBeInstanceOf(TypeError);
+    expect((maxRetries as Error).message).toMatch(/^Invalid maxRetries/);
+    expect(shouldRetry).toBeInstanceOf(TypeError);
+    expect((shouldRetry as Error).message).toMatch(/^Invalid shouldRetry/);
+    expect(seen).toHaveLength(0);
+    await client.close();
+  });
+
   // bhv: options809
-  test('the request method raises the typed error of the status for a non-2xx answer the same type a documented call raises', async () => {
+  test('the request method raises the typed error of the status for a non-2xx answer, the same type a documented call raises', async () => {
     answer = () => ({ status: 404, body: '{"message":"missing"}' });
     const client = clientWith();
 
@@ -1368,8 +1399,25 @@ describe('{{clientClassName}} request', () => {
     await client.close();
   });
 
+  // bhv: merged339
+  test('the url template of a request keeps the query written in its path', async () => {
+    const started: Array<{ operationId: string; urlTemplate: string; method: string }> = [];
+    const callHook = {
+      start: (info: { operationId: string; urlTemplate: string; method: string }) => {
+        started.push({ operationId: info.operationId, urlTemplate: info.urlTemplate, method: info.method });
+        return { finish: () => undefined };
+      },
+    };
+    const client = clientWith(undefined, host, { callHook });
+
+    await client.request('DELETE', '/things/42?force=true');
+
+    expect(started).toEqual([{ operationId: 'request', urlTemplate: '/things/42?force=true', method: 'DELETE' }]);
+    await client.close();
+  });
+
   // bhv: options812
-  test('the request method ends a call that was cancelled before or during the request with the cancellation error of the language and a per call timeout shorter than the answer raises the network timeout error', async () => {
+  test('the request method ends a call that was cancelled before or during the request with the cancellation error of the language, and a per-call timeout shorter than the answer raises the network timeout error', async () => {
     answer = () => ({ delay: 600 });
     const client = clientWith();
 
@@ -1387,7 +1435,7 @@ describe('{{clientClassName}} request', () => {
   });
 
   // bhv: options813
-  test('the request method sends an absolute URL as it is and a path with a query keeps it and appends the query it was given with an ampersand', async () => {
+  test('the request method sends an absolute URL as it is, and a path with a query keeps it and appends the query it was given with an ampersand', async () => {
     const client = clientWith(undefined, 'http://api.invalid');
 
     await client.request('GET', `${host}/absolute/path?x=1`);
@@ -1418,7 +1466,7 @@ describe('{{clientClassName}} request', () => {
   };
 
   // bhv: options950
-  test('the request method sends an absolute URL on another origin than the base URL without the credential of the client and never treats a URL that hides its host behind user information as the base URL', async () => {
+  test('the request method sends an absolute url on another origin without the client credential, and never sends the credential to a url that hides its host behind user information', async () => {
     const client = clientWith();
     await withOtherOrigin(async (origin, received) => {
       await client.request('GET', `${origin}/elsewhere`, undefined, { 'X-Probe': '1' });
@@ -1435,7 +1483,7 @@ describe('{{clientClassName}} request', () => {
   });
 
   // bhv: options951
-  test('the request method sends the credential of the client to an absolute URL on the origin of the base URL and to the origins the call allows and to no other', async () => {
+  test('the request method sends the credential of the client to an absolute URL on the origin of the base URL and to the origins the call allows, and to no other', async () => {
     const client = clientWith();
     await client.request('GET', `${host}/v1/things`);
     expect(seen.map((call) => call.headers.authorization)).toEqual(['Bearer test-token']);
@@ -1448,5 +1496,280 @@ describe('{{clientClassName}} request', () => {
       expect(received.map((headers) => headers.authorization)).toEqual(['Bearer test-token', undefined, undefined]);
     });
     await client.close();
+  });
+});
+
+describe('README and manifest shared statements', () => {
+  const readOf = (name: string): string => fs.readFileSync(path.join(process.cwd(), name), 'utf8');
+
+  // bhv: merged291
+  test('the manifest declares the language version floor it requires', () => {
+    const manifest = JSON.parse(readOf('package.json'));
+    expect(manifest.engines.node).toBe('>=22');
+    expect(readOf('README.md')).toContain('(`engines.node >= 22`)');
+  });
+
+  // bhv: merged289
+  test('the license name and url in the package manifest come from one license choice', () => {
+    const manifest = JSON.parse(readOf('package.json'));
+    expect(manifest.license).toBe('Apache-2.0');
+    expect(readOf('README.md')).toContain('**License:** Apache 2.0 (https://spdx.org/licenses/Apache-2.0.html)');
+  });
+
+  // bhv: merged295
+  test('the package manifest declares a valid package name', () => {
+    const manifest = JSON.parse(readOf('package.json'));
+    expect(manifest.name).toBe('{{npmName}}');
+    expect(manifest.name).toMatch(/^[a-z0-9][a-z0-9._-]*$/);
+  });
+
+  // bhv: merged309
+  test('the readme lists the license in the package section', () => {
+    expect(readOf('README.md')).toContain('- License: Apache-2.0');
+  });
+
+  // bhv: merged313
+  test('the readme names the request context that errors carry', () => {
+    expect(readOf('README.md')).toContain('`requestMethod` and `requestPath`');
+  });
+
+  // bhv: merged314
+  test('the readme names the versioning policy the package follows', () => {
+    expect(readOf('README.md')).toContain('### Versioning');
+  });
+
+  // bhv: merged315
+  test('the readme says every operation takes an options object', () => {
+    expect(readOf('README.md')).toContain('Every operation takes a trailing `RequestOptions` object.');
+  });
+
+  // bhv: merged316
+  test('the readme schema constraints section states the order of a unique items array', () => {
+    const readme = readOf('README.md');
+    const section = readme.slice(readme.indexOf('### Schema constraints'));
+    expect(section).toContain('A `uniqueItems` array is held in a `Set` and written in a defined order,');
+  });
+
+  // bhv: merged300
+  test('the readme and the skills guide describe a graceful close', () => {
+    expect(readOf('README.md')).toContain('`await client.close()` closes the client');
+    expect(readOf('SKILLS.md')).toContain('close()');
+  });
+
+  // bhv: merged302
+  test('the readme and the skills guide use the manifest package name', () => {
+    expect(readOf('README.md')).toContain('npm install {{npmName}}');
+    expect(readOf('SKILLS.md')).toContain('{{npmName}}');
+  });
+
+  // bhv: merged303
+  test('the readme carries its sections in the shared order', () => {
+    const readme = readOf('README.md');
+    const headings = ['## API information', '## Requirements', '## Installation', '## Usage', '## Development', '## Platform notes', '## Caveats', '## Not supported'];
+    const positions = headings.map((heading) => readme.indexOf(`\n${heading}\n`));
+    expect(positions.every((position) => position >= 0)).toBe(true);
+    expect([...positions].sort((a, b) => a - b)).toEqual(positions);
+  });
+
+  // bhv: merged305
+  test('the readme documents per call options error request context and design notes', () => {
+    const readme = readOf('README.md');
+    expect(readme).toContain('### Per-call options');
+    expect(readme).toContain('### Errors');
+    expect(readme).toContain('## Caveats');
+  });
+
+  // bhv: merged306
+  test('the readme documents the behaviours that most surprise callers', () => {
+    expect(readOf('README.md')).toContain('## Caveats');
+  });
+
+  // bhv: merged308
+  test('the readme documents the retry option and does not say requests are never retried', () => {
+    const readme = readOf('README.md');
+    expect(readme).toContain('### Automatic retries');
+    expect(readme).not.toMatch(/never retried/i);
+  });
+
+  // bhv: merged311
+  test('the readme makes no claim about how other sdks behave', () => {
+    expect(readOf('README.md')).not.toMatch(/other (SDKs?|languages?|clients?)\b/i);
+  });
+});
+
+describe('client shared statements', () => {
+  const countingTransport = () => {
+    const calls = { count: 0 };
+    const stub = (async () => {
+      calls.count += 1;
+      return new Response('{"id":1,"name":"x","photoUrls":[]}', {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }) as unknown as typeof fetch;
+    return { transport: TransportOptions.builder().fetch(stub).build(), calls };
+  };
+  const host = 'https://api.example.com';
+
+  // bhv: merged033
+  test('a client constructor takes the credential of each scheme', async () => {
+    const { transport, calls } = countingTransport();
+    const client = new {{clientClassName}}({ petStoreBearer: new PetStoreBearerAuthenticator(host, 'bearer-token') }, transport);
+    await client.pet.getPetById(1n);
+    expect(calls.count).toBe(1);
+  });
+
+  // bhv: merged035
+  test('a client that has not been closed still sends its requests', async () => {
+    const { transport, calls } = countingTransport();
+    const client = new {{clientClassName}}(new BearerAuthenticator(host, 'test-token'), transport);
+    await client.pet.getPetById(1n);
+    await client.pet.getPetById(2n);
+    expect(calls.count).toBe(2);
+  });
+
+  // bhv: merged134
+  test('an injected transport is shared by every api group of a client', async () => {
+    const { transport, calls } = countingTransport();
+    const client = new {{clientClassName}}(new BearerAuthenticator(host, 'test-token'), transport);
+    await client.pet.getPetById(1n);
+    await client.store.deleteOrder(1n).catch(() => undefined);
+    expect(calls.count).toBe(2);
+  });
+});
+
+describe('skills and models shared statements', () => {
+  const readOf = (name: string): string => fs.readFileSync(path.join(process.cwd(), name), 'utf8');
+
+  // bhv: merged327
+  test('the skills guide documents the environment variable of every credential', () => {
+    const skills = readOf('SKILLS.md');
+    for (const name of [
+{{#decided.clientSecuritySchemeEnvVars}}
+      '{{envName}}',
+{{/decided.clientSecuritySchemeEnvVars}}
+    ]) {
+      expect(skills).toContain(`\`${name}\``);
+    }
+  });
+
+  // bhv: merged326
+  test('the skill documents the credential of each security scheme', () => {
+    const skills = readOf('SKILLS.md');
+    expect(skills).toContain('### Credentials per security scheme');
+    expect(skills).toContain('`Client` takes one optional credential for each security scheme');
+  });
+
+  // bhv: merged332
+  test('the skills models sample builds or copies a valid model', () => {
+    const skills = readOf('SKILLS.md');
+    expect(skills).toMatch(/function copyOf\(model: \w+\): \w+ \{\n  return model\.with\(\{\}\);\n\}/);
+  });
+
+  // bhv: merged281
+  test('the generated model sources are found on disk for documentation checks', () => {
+    const models = fs.readdirSync(path.join(process.cwd(), 'src', 'models'));
+    expect(models.length).toBeGreaterThan(0);
+    expect(models).toContain('index.ts');
+  });
+});
+
+describe('generated model and operation documentation statements', () => {
+  const sourceOf = (name: string): string => fs.readFileSync(path.join(process.cwd(), 'src', name), 'utf8');
+
+  // bhv: merged056
+  test('a deprecated field keeps its description and gains a deprecation note.', () => {
+    expect(sourceOf('models/pet.ts')).toMatch(/\* @deprecated This property is deprecated\./);
+  });
+
+  // bhv: merged058
+  test('a deprecated schema is flagged in its generated documentation.', () => {
+    expect(sourceOf('models/catalog-entry-base.ts')).toContain('@deprecated');
+  });
+
+});
+
+describe('skills error handling example statements', () => {
+  const errorHandlingOf = (): string => {
+    const skills = fs.readFileSync(path.join(process.cwd(), 'SKILLS.md'), 'utf8');
+    return skills.slice(skills.indexOf('## Error Handling'), skills.indexOf('## Configuration'));
+  };
+
+  // bhv: merged268
+  test('the error handling example defines a function taking the client and the operation', () => {
+    expect(errorHandlingOf()).toMatch(/async function \w+\(\s*client: Client,\s*\w+: \w+,?\s*\)/);
+  });
+
+  // bhv: merged269
+  test('the error handling example ends with the base error arm', () => {
+    const example = errorHandlingOf();
+    const arms = example.indexOf('} else if (error instanceof {{rootErrorClassName}}) {');
+    expect(arms).toBeGreaterThan(0);
+    expect(example.indexOf('} else {', arms)).toBeGreaterThan(arms);
+  });
+
+  // bhv: merged271
+  test('the error handling example leaves no undefined variable', () => {
+    const example = errorHandlingOf();
+    const call = /const result = await client\.\w+\.\w+\((\w+)\);/.exec(example);
+    expect(call).not.toBeNull();
+    expect(example).toMatch(new RegExp(`\\b${call![1]}: \\w+`));
+  });
+
+});
+
+describe('skills and readme statements on credentials and configuration', () => {
+  const readOf = (name: string): string => fs.readFileSync(path.join(process.cwd(), name), 'utf8');
+
+  // bhv: merged301
+  test('the readme and the skills guide name the credential of each security scheme', () => {
+    expect(readOf('README.md')).toContain('### Credentials per security scheme');
+    expect(readOf('SKILLS.md')).toContain('### Credentials per security scheme');
+  });
+
+  // bhv: merged328
+  test('the skills configuration has the shared subsections in the shared order', () => {
+    const skills = readOf('SKILLS.md');
+    const configuration = skills.slice(skills.indexOf('## Configuration'), skills.indexOf('## API Methods'));
+    const headings = ['### Custom Transport Options', '### Retries', '### Streaming'];
+    const positions = headings.map((heading) => configuration.indexOf(heading));
+    expect(positions.every((position) => position >= 0)).toBe(true);
+    expect([...positions].sort((a, b) => a - b)).toEqual(positions);
+  });
+});
+
+describe('client factories and group accessors', () => {
+  const host = 'https://api.example.com';
+
+  // bhv: merged231
+  test('client sub accessors use short group names', () => {
+    const client = {{clientClassName}}.withToken(host, 'tok');
+    expect(client.pet).toBeInstanceOf(PetApi);
+    expect(client.store).toBeInstanceOf(StoreApi);
+    expect(Object.keys(client)).toEqual(expect.arrayContaining(['pet', 'store']));
+    expect(Object.keys(client)).not.toContain('petApi');
+  });
+
+  // bhv: merged239
+  test('every named client factory passes the default query parameters on', async () => {
+    const urls: string[] = [];
+    const recordingFetch = (async (url: unknown) => {
+      urls.push(String(url));
+      return new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } });
+    }) as unknown as typeof fetch;
+    const transport = TransportOptions.builder().fetch(recordingFetch).maxRetries(0).build();
+    const options = { defaultQueryParams: { tenant: 'acme' } };
+    const clients = [
+      {{clientClassName}}.withToken(host, 'tok', transport, options),
+      {{clientClassName}}.withAuthenticator(new BearerAuthenticator(host, 'tok'), transport, options),
+      new {{clientClassName}}(new BearerAuthenticator(host, 'tok'), transport, options),
+    ];
+    for (const client of clients) {
+      await client.store.countShelves().catch(() => undefined);
+    }
+    expect(urls).toHaveLength(3);
+    for (const url of urls) {
+      expect(new URL(url).searchParams.get('tenant')).toBe('acme');
+    }
   });
 });

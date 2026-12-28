@@ -18,8 +18,8 @@ import org.junit.jupiter.api.Test
 class ApiResultTest {
     @Test
     @Tag("results003")
-    @DisplayName("exposes status Code data raw Body and headers")
-    fun exposesAllFields() {
+    @DisplayName("exposes status code data raw body and headers")
+    fun exposesStatusCodeDataRawBodyAndHeaders() {
         val result =
             ApiResult(
                 statusCode = 200,
@@ -36,7 +36,7 @@ class ApiResultTest {
     @Test
     @Tag("results001")
     @DisplayName("an API result allows null data for an empty response")
-    fun allowsNullData() {
+    fun anApiResultAllowsNullDataForAnEmptyResponse() {
         val result =
             ApiResult<String>(
                 statusCode = 204,
@@ -75,7 +75,7 @@ class ApiResultTest {
     @Test
     @Tag("results002")
     @DisplayName("an API result exposes the response headers it was built with")
-    fun exposesHeaders() {
+    fun anApiResultExposesTheResponseHeadersItWasBuiltWith() {
         val result = ApiResult(200, "x", "raw", ResponseHeaders.of(mapOf("X-Request-ID" to listOf("abc"))))
         assertEquals(ResponseHeaders.of(mapOf("X-Request-ID" to listOf("abc"))), result.headers)
     }
@@ -83,7 +83,7 @@ class ApiResultTest {
     @Test
     @Tag("results004")
     @DisplayName("an API result exposes the deserialized data")
-    fun exposesDeserializedData() {
+    fun anApiResultExposesTheDeserializedData() {
         val result = ApiResult(200, 42, "42", ResponseHeaders.of(emptyMap()))
         assertEquals(42, result.data)
     }
@@ -91,7 +91,7 @@ class ApiResultTest {
     @Test
     @Tag("results005")
     @DisplayName("a result exposes the raw response body")
-    fun exposesRawBody() {
+    fun aResultExposesTheRawResponseBody() {
         val result = ApiResult(200, "x", "{\"raw\":true}", ResponseHeaders.of(emptyMap()))
         assertEquals("{\"raw\":true}", result.rawBody)
     }
@@ -112,4 +112,53 @@ class ApiResultTest {
             assertEquals("{\"value\":\"payload\"}", result.rawBody)
             assertEquals("42", result.headers["X-Id"])
         }
+
+    @Test
+    @Tag("merged108")
+    @DisplayName("an api result cannot be changed after it is built")
+    fun anApiResultCannotBeChangedAfterItIsBuilt() {
+        val result = ApiResult(200, "value", "\"value\"", ResponseHeaders.of(mapOf("Content-Type" to listOf("application/json"))))
+        assertEquals(200, result.statusCode)
+        assertEquals("value", result.data)
+        assertTrue(ApiResult::class.java.methods.none { it.name.startsWith("set") }, "an api result has no setters")
+    }
+
+    @Test
+    @Tag("merged287")
+    @DisplayName("the header collection matches names without regard to letter case")
+    fun theHeaderCollectionMatchesNamesWithoutRegardToLetterCase() {
+        val headers = ResponseHeaders.of(mapOf("X-Trace" to listOf("abc")))
+        assertEquals("abc", headers["X-Trace"])
+        assertEquals("abc", headers["x-trace"])
+        assertEquals("abc", headers["X-TRACE"])
+    }
+
+    @Test
+    @Tag("merged320")
+    @DisplayName("the response headers give the first value of a header whatever the letter case of its name")
+    fun theResponseHeadersGiveTheFirstValueOfAHeaderWhateverTheLetterCaseOfItsName() {
+        val headers = ResponseHeaders.of(mapOf("Set-Cookie" to listOf("a=1", "b=2")))
+        assertEquals("a=1", headers["SET-COOKIE"], "the first value is returned whatever the case of the name")
+        assertEquals(listOf("a=1", "b=2"), headers.getAll("set-cookie"))
+    }
+
+    @Test
+    @Tag("merged321")
+    @DisplayName("the response headers list their names lower cased in the order they arrived")
+    fun theResponseHeadersListTheirNamesLowerCasedInTheOrderTheyArrived() {
+        val headers = ResponseHeaders.of(linkedMapOf("Content-Type" to listOf("text/plain"), "X-Trace" to listOf("abc")))
+        assertEquals(listOf("content-type", "x-trace"), headers.names().toList())
+    }
+
+    @Test
+    @Tag("merged322")
+    @DisplayName("the response headers say whether they are empty and give a copy without the named headers")
+    fun theResponseHeadersSayWhetherTheyAreEmptyAndGiveACopyWithoutTheNamedHeaders() {
+        val headers = ResponseHeaders.of(mapOf("Content-Type" to listOf("text/plain"), "X-Trace" to listOf("abc")))
+        assertTrue(ResponseHeaders.of(emptyMap()).names().isEmpty(), "headers with no names are empty")
+        assertFalse(headers.names().isEmpty())
+        val without = headers.without("X-Trace")
+        assertEquals(setOf("content-type"), without.names())
+        assertEquals("abc", headers["x-trace"], "the original headers keep the named header")
+    }
 }

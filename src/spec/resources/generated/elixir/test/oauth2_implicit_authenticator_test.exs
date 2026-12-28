@@ -12,7 +12,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2ImplicitAuthenticatorTest do
 
   describe "OAuth2ImplicitAuthenticator" do
     @tag bhv: "authoauthtwoimplicit006"
-    test "generated scheme wrapper uses its spec url and scopes" do
+    test "a generated scheme wrapper builds its authorization url from the spec" do
       auth =
         PetstoreClient.Auth.OAuth.BrowserAuthImplicitAuthenticator.new(
           "https://api.example.com",
@@ -56,7 +56,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2ImplicitAuthenticatorTest do
     end
 
     @tag bhv: "authoauthtwoauthcode007"
-    test "the authorization URL carries the state value" do
+    test "the authorization url carries the state value" do
       auth = create_authenticator()
 
       url =
@@ -184,7 +184,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2ImplicitAuthenticatorTest do
     end
 
     @tag bhv: "authbasic006"
-    test "the string form of the authenticator masks its secret" do
+    test "the string form of an oauth scheme masks the client secret" do
       auth = create_authenticator()
 
       auth =
@@ -207,13 +207,14 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2ImplicitAuthenticatorTest do
     end
 
     @tag bhv: "auth049"
-    test "the implicit flow builds an exact authorize URL with response type token and scopes separated by %20" do
+    test "the implicit flow builds an exact authorize URL with response type token and percent encoded scopes" do
       auth = create_authenticator()
 
-      url = PetstoreClient.Auth.OAuth.OAuth2ImplicitAuthenticator.build_authorization_url(auth)
+      url =
+        PetstoreClient.Auth.OAuth.OAuth2ImplicitAuthenticator.build_authorization_url(auth, "a b")
 
-      assert String.contains?(url, "response_type=token")
-      assert String.contains?(url, "scope=read%20write")
+      assert url ==
+               "https://auth.example.com/authorize?response_type=token&client_id=my-client-id&scope=read%20write&state=a%20b"
     end
   end
 end

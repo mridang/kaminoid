@@ -101,7 +101,7 @@ describe('SchemeAuthenticators', () => {
   };
 
   // bhv: authscheme010
-  test('an empty bearer scheme environment variable counts as unset and fails naming it', () => {
+  test('the pet store bearer scheme counts an empty environment variable as unset and fails naming it', () => {
     const bearer = environmentSchemes.find(([name]) => name.endsWith('BearerAuthenticator'));
     expect(bearer).toBeDefined();
     const [, cls, variables] = bearer!;
@@ -112,11 +112,50 @@ describe('SchemeAuthenticators', () => {
 
   // bhv: authscheme001
   it('a scheme reads its own credential variables from the environment', () => {
+    type HeaderSource = { getAuthHeaders(): Record<string, string>; getQueryParams(): Record<string, string>; getCookieParams(): Record<string, string> };
+    const sent = (built: unknown): unknown[] => {
+      const auth = built as HeaderSource;
+      return [auth.getAuthHeaders(), auth.getQueryParams(), auth.getCookieParams()];
+    };
+    const staticBases = ['BearerAuthenticator', 'BasicAuthenticator', 'ApiKeyAuthenticator'];
     for (const [, cls, variables] of environmentSchemes) {
-      withVariables(variables, variables.map((variable) => `value-${variable}`), () => {
-        expect(() => new cls('https://api.example.com')).not.toThrow();
+      const values = variables.map((variable) => `value-${variable}`);
+      withVariables(variables, values, () => {
+        const built = new cls('https://api.example.com');
+        if (staticBases.includes((Object.getPrototypeOf(cls) as { name: string }).name)) {
+          expect(sent(built)).toEqual(sent(new cls('https://api.example.com', ...values)));
+        }
+      });
+      for (const missing of variables) {
+        withVariables(
+          variables,
+          variables.map((variable) => (variable === missing ? undefined : `value-${variable}`)),
+          () => {
+            expect(() => new cls('https://api.example.com')).toThrow(missing);
+          },
+        );
+      }
+    }
+  });
+
+  // bhv: authbearer025
+  it('the environment variable is read once at construction', () => {
+    const bearers = environmentSchemes.filter(([, cls]) => (Object.getPrototypeOf(cls) as { name: string }).name === 'BearerAuthenticator');
+    expect(bearers).not.toHaveLength(0);
+    for (const [, cls, variables] of bearers) {
+      withVariables(variables, ['first'], () => {
+        const auth = new cls('https://api.example.com') as { getAuthHeaders(): Record<string, string> };
+        process.env[variables[0]!] = 'second';
+        expect(auth.getAuthHeaders()).toEqual({ Authorization: 'Bearer first' });
       });
     }
+  });
+
+  // bhv: merged248
+  test('no two schemes share a credential environment variable', () => {
+    const names = environmentSchemes.flatMap(([, , variables]) => variables);
+    expect(names.length).toBeGreaterThan(0);
+    expect(new Set(names).size).toBe(names.length);
   });
 
   // bhv: langnode099
@@ -191,7 +230,7 @@ describe('SchemeAuthenticators', () => {
     schemeWrappers.filter(([, , baseClass]) => baseClass.name === base).map(([name]) => name);
 
   // bhv: authscheme003
-  it('a scheme authenticator fails at construction naming its variable when it is empty', () => {
+  it('every scheme fails at construction naming its variable when it is empty', () => {
     for (const [, cls, variables] of environmentSchemes) {
       withVariables(variables, variables.map(() => ''), () => {
         expect(() => new cls('https://api.example.com')).toThrow(variables[0]);
@@ -200,27 +239,27 @@ describe('SchemeAuthenticators', () => {
   });
 
   // bhv: authscheme004
-  it('an empty environment variable for the admin basic scheme counts as unset', () => {
+  it('an empty environment variable for the admin basic scheme counts as unset and fails naming it', () => {
     expectEmptyVariableNamed('AdminBasicAuthenticator');
   });
 
   // bhv: authscheme005
-  it('an empty environment variable for the API key header scheme counts as unset', () => {
+  it('the api key header scheme treats an empty variable as unset and names it', () => {
     expectEmptyVariableNamed('ApiKeyHeaderAuthenticator');
   });
 
   // bhv: authscheme006
-  it('an empty environment variable for the API key query scheme counts as unset', () => {
+  it('an empty environment variable for the api key query scheme counts as unset', () => {
     expectEmptyVariableNamed('ApiKeyQueryAuthenticator');
   });
 
   // bhv: authscheme007
-  it('an empty environment variable for the session cookie scheme counts as unset', () => {
+  it('an empty session cookie variable counts as unset and fails naming it', () => {
     expectEmptyVariableNamed('SessionCookieAuthenticator');
   });
 
   // bhv: authscheme008
-  it('an empty environment variable for the sso auth scheme counts as unset', () => {
+  it('an empty sso auth credential variable makes construction fail and the error names it', () => {
     const names = schemeClassesOf('OpenIdConnectAuthenticator').filter((name) => environmentSchemes.some(([known]) => known === name));
     expect(names.length).toBeGreaterThan(0);
     for (const name of names) {
@@ -229,7 +268,7 @@ describe('SchemeAuthenticators', () => {
   });
 
   // bhv: authscheme011
-  it('an empty environment variable of a second bearer scheme counts as unset and fails naming it', () => {
+  it('an empty environment variable for a bearer scheme counts as unset and fails naming it', () => {
     const names = schemeClassesOf('BearerAuthenticator').filter((name) => environmentSchemes.some(([known]) => known === name));
     expect(names.length).toBeGreaterThan(0);
     for (const name of names) {
@@ -238,7 +277,7 @@ describe('SchemeAuthenticators', () => {
   });
 
   // bhv: authscheme012
-  it('an empty API key scheme environment variable counts as unset and fails naming it', () => {
+  it('the internal api key scheme treats an empty variable as unset and names it', () => {
     const names = schemeClassesOf('ApiKeyAuthenticator').filter((name) => environmentSchemes.some(([known]) => known === name));
     expect(names.length).toBeGreaterThan(0);
     for (const name of names) {
@@ -247,7 +286,7 @@ describe('SchemeAuthenticators', () => {
   });
 
   // bhv: authscheme013
-  it('an empty client credentials environment variable counts as unset and fails naming it', () => {
+  it('an empty environment variable for the client credentials scheme counts as unset and fails naming it', () => {
     const names = schemeClassesOf('OAuth2ClientCredentialsAuthenticator').filter((name) => environmentSchemes.some(([known]) => known === name));
     expect(names.length).toBeGreaterThan(0);
     for (const name of names) {
@@ -256,7 +295,7 @@ describe('SchemeAuthenticators', () => {
   });
 
   // bhv: authscheme014
-  it('an empty password scheme environment variable counts as unset and fails naming it', () => {
+  it('an empty password scheme variable counts as unset and fails naming it', () => {
     const names = schemeClassesOf('OAuth2PasswordAuthenticator').filter((name) => environmentSchemes.some(([known]) => known === name));
     expect(names.length).toBeGreaterThan(0);
     for (const name of names) {
@@ -274,7 +313,7 @@ describe('SchemeAuthenticators', () => {
   });
 
   // bhv: authscheme016
-  it('an empty implicit scheme environment variable counts as unset and fails naming it', () => {
+  it('every implicit scheme counts an empty environment variable as unset and fails naming it', () => {
     const names = schemeClassesOf('OAuth2ImplicitAuthenticator').filter((name) => environmentSchemes.some(([known]) => known === name));
     expect(names.length).toBeGreaterThan(0);
     for (const name of names) {

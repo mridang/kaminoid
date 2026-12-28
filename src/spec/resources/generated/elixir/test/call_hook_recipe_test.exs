@@ -534,7 +534,7 @@ defmodule PetstoreClient.CallHookRecipeTest do
   end
 
   @tag bhv: "clock001"
-  test "the duration is timed on the clock of the client and not on the system clock" do
+  test "a call hook is told the duration measured on the injected clock" do
     client =
       %{
         AnsweringApiClient.new(fn ->
@@ -603,6 +603,26 @@ defmodule PetstoreClient.CallHookRecipeTest do
 
     refute_receive {:span, _span}, 100
     assert metrics_named(:"http.client.request.count", template("t011b")) == []
+  end
+
+  @tag bhv: "telemetry006"
+  test "the trace headers are written by the propagator the application configured" do
+    client = ok_client()
+
+    assert {:ok, _} = call(client, template("t006p"), [], propagator: MarkerPropagator)
+
+    [{_url, headers}] = AnsweringApiClient.requests(client)
+    assert headers["x-marker"] == hex_span_id(next_span().span_id)
+  end
+
+  @tag bhv: "clock001"
+  test "the duration histogram records the outcome duration in seconds" do
+    assert {:ok, _} = call(ok_client(), template("t_clock_s"))
+
+    point = point_for(:"http.client.request.duration", template("t_clock_s"))
+    assert {1, sum} = point.value
+    assert sum >= 0 and sum < 5
+    assert point.unit == :s
   end
 
   @tag bhv: "telemetry040"
@@ -690,6 +710,23 @@ defmodule PetstoreClient.CallHookRecipeTest do
              |> Enum.any?(fn value ->
                is_binary(value) and (value =~ secret or value =~ "?" or value =~ "Bearer")
              end)
+    end
+  end
+
+  @tag bhv: "merged246"
+  test "metric instruments carry a name and a unit but no description" do
+    url = template("instruments")
+    assert {:ok, _} = call(ok_client(), url)
+    next_span()
+
+    for {name, unit} <- [
+          {:"http.client.request.count", :"{request}"},
+          {:"http.client.request.duration", :s}
+        ] do
+      point = point_for(name, url)
+
+      assert point.unit == unit
+      assert point.description in [:undefined, nil, ""]
     end
   end
 end

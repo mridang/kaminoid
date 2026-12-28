@@ -123,7 +123,7 @@ void main() {
     );
 
     test(
-      'sends client id and secret',
+      'the token request sends the client id and secret',
       tags: ['authoauthtwoclientcred011'],
       () async {
         final client = _FakeApiClient();
@@ -157,7 +157,7 @@ void main() {
     );
 
     test(
-      'returns authorization bearer header',
+      'the access token is returned as a bearer authorization header',
       tags: ['authoauthtwoclientcred008'],
       () async {
         final client = _FakeApiClient();
@@ -208,7 +208,7 @@ void main() {
     );
 
     test(
-      'get host returns configured host',
+      'the authenticator reports the host it was configured with',
       tags: ['authoauthtwoauthcode014'],
       () {
         final auth = _createAuthenticator();
@@ -343,7 +343,7 @@ void main() {
     );
 
     test(
-      'invalidateAccessToken drops the cached token so the next call fetches a new one',
+      'invalidate access token drops the cached token so the next call fetches a new one',
       tags: ['authoauthtwoclientcred005'],
       () async {
         final client = _FakeApiClient();
@@ -385,7 +385,7 @@ void main() {
 
   group('OAuth2ClientCredentialsAuthenticator wire format', () {
     test(
-      'a token endpoint request is sent once and not retried even when the server answers 503',
+      'a token endpoint request is sent once and not retried even when the server answers with a 503 status',
       tags: ['misc172'],
       () async {
         final client = _FakeApiClient();
@@ -615,7 +615,7 @@ void main() {
     );
 
     test(
-      'an error of the token listener on the renewal after a 401 reaches the caller and is not reported as the 401',
+      'an error from the token listener on renewal after a 401 reaches the caller unchanged',
       tags: ['authintegration950'],
       () async {
         final failure = StateError('the disk is full');

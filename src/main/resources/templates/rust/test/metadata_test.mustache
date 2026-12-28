@@ -4,7 +4,7 @@ use {{packageName}}::models::{Blobs, Counters, Freeform, Metadata, Moments, Pet,
 
 #[test]
 /* bhv: models008 */
-fn a_model_with_no_fields_set_serializes_without_error() {
+fn serialize_empty_metadata() {
     let original = Metadata::new();
 
     let data = serde_json::to_string(&original).expect("failed to serialize Metadata");
@@ -16,8 +16,8 @@ fn a_model_with_no_fields_set_serializes_without_error() {
 }
 
 #[test]
-/* bhv: langrust038 */
-fn a_model_decodes_from_its_json_object_form() {
+/* bhv: merged095 */
+fn a_model_deserializes_from_its_json_form() {
     let json_data = r#"{"createdAt":"2024-01-15T10:30:00+00:00"}"#;
 
     let metadata: Metadata =
@@ -528,6 +528,17 @@ fn a_declared_property_wins_over_a_colliding_additional_property() {
     assert_eq!(data, r#"{"createdAt":"2024-01-15T10:30:00.000+00:00"}"#);
 }
 
+#[test]
+/* bhv: merged099 */
+fn an_additional_property_named_like_an_unset_declared_property_is_not_written() {
+    let mut metadata = Metadata::default();
+    metadata.additional_properties.insert("createdAt".to_string(), "x".to_string());
+
+    let data = serde_json::to_string(&metadata).expect("failed to serialize Metadata");
+
+    assert!(!data.contains("createdAt"), "an extra named like an unset declared property was written: {}", data);
+}
+
 /// The crate header (the `//!` lines of lib.rs) prints the info description with
 /// its quotes as written, never with a backslash before each one.
 #[test]
@@ -631,6 +642,15 @@ fn two_models_with_a_different_value_in_any_field_compare_unequal() {
 }
 
 #[test]
+/* bhv: merged334 */
+fn the_string_form_of_a_model_shows_the_contents_of_its_byte_elements() {
+    use {{packageName}}::models::{AddPetPhotosRequest, PhotoMetadata};
+    let request = AddPetPhotosRequest::new(vec![vec![0xAB, 0x01]], PhotoMetadata::new());
+    let text = format!("{:?}", request);
+    assert!(text.contains("[171, 1]"), "the byte elements are shown by content: {}", text);
+}
+
+#[test]
 /* bhv: models020 */
 fn models_with_the_same_field_values_compare_equal_and_hash_alike_so_a_set_stores_them_once() {
     use {{packageName}}::models::Defaults;
@@ -717,6 +737,19 @@ fn the_readme_names_the_environment_variable_of_every_credential() {
 {{/decided.clientSecuritySchemeEnvVars}}
     ] {
         assert!(readme.contains(&format!("`{name}`")), "the README names {name}");
+    }
+}
+
+#[test]
+/* bhv: merged316 */
+fn the_readme_schema_constraints_section_states_the_order_of_a_unique_items_array() {
+    let readme = read_root_file("README.md");
+    for sentence in [
+        "A `uniqueItems` array is held in a `HashSet`",
+        "written in a defined order, whatever order its members were added",
+        "strings in code point order and numbers in numeric order",
+    ] {
+        assert!(readme.contains(sentence), "the README states the order of a uniqueItems array: {sentence}");
     }
 }
 
@@ -911,4 +944,528 @@ fn the_reference_has_every_operation_and_a_call_of_each_one_that_is_not_deprecat
         assert_eq!(section.contains("\n```rust file\n"), !deprecated, "{section}");
     }
 }
+
+#[test]
+/* bhv: merged011 */
+fn a_builder_adds_bulk_adds_removes_and_replaces_additional_properties() {
+    let first: std::collections::HashMap<String, String> = [("a", "1"), ("b", "2")]
+        .map(|(name, value)| (name.to_string(), value.to_string()))
+        .into();
+    let mut metadata = Metadata::new().with_additional_properties(first);
+    assert_eq!(2, metadata.additional_properties.len());
+
+    metadata.additional_properties.insert("c".to_string(), "3".to_string());
+    metadata.additional_properties.remove("a");
+    assert_eq!(2, metadata.additional_properties.len());
+    assert_eq!(Some("2"), metadata.additional_properties.get("b").map(String::as_str));
+    assert_eq!(Some("3"), metadata.additional_properties.get("c").map(String::as_str));
+
+    let replacement: std::collections::HashMap<String, String> = [("d", "4")]
+        .map(|(name, value)| (name.to_string(), value.to_string()))
+        .into();
+    let metadata = metadata.with_additional_properties(replacement);
+    assert_eq!(1, metadata.additional_properties.len());
+    assert_eq!(Some("4"), metadata.additional_properties.get("d").map(String::as_str));
+}
+
+fn manifest_value(manifest: &str, key: &str) -> String {
+    manifest
+        .lines()
+        .find_map(|line| line.strip_prefix(&format!("{key} = ")))
+        .unwrap_or_else(|| panic!("the manifest declares no {key}"))
+        .trim()
+        .trim_matches('"')
+        .to_string()
+}
+
+#[test]
+/* bhv: merged289 */
+fn the_license_name_in_the_package_manifest_and_the_readme_come_from_one_license_choice() {
+    let manifest = read_root_file("Cargo.toml");
+    let readme = read_root_file("README.md");
+    let license = manifest_value(&manifest, "license");
+    assert!(!license.is_empty(), "the manifest names a license");
+    assert!(readme.contains(&format!("- License: {license}\n")), "the README package section names {license}");
+}
+
+#[test]
+/* bhv: merged290 */
+fn the_makefile_carries_a_dependency_audit_target_that_runs_cargo_deny() {
+    let makefile = read_root_file("Makefile");
+    assert!(makefile.contains("\naudit:\n"), "the Makefile has an audit target");
+    assert!(makefile.contains("\tcargo deny check"), "the audit target runs cargo deny");
+}
+
+#[test]
+/* bhv: merged291 */
+fn the_manifest_declares_the_language_version_floor_it_requires() {
+    let manifest = read_root_file("Cargo.toml");
+    let floor = manifest_value(&manifest, "rust-version");
+    let parts: Vec<u32> = floor.split('.').map(|p| p.parse().expect("a numeric version part")).collect();
+    assert_eq!(parts.len(), 2, "the floor is a major.minor version, got {floor}");
+    assert!(read_root_file("README.md").contains(&format!("- MSRV: `{floor}`")), "the README names the same floor");
+}
+
+#[test]
+/* bhv: merged292 */
+fn the_manifest_names_the_contact_of_the_specification_as_its_author() {
+    let manifest = read_root_file("Cargo.toml");
+    let authors = manifest
+        .lines()
+        .find(|line| line.starts_with("authors = ["))
+        .expect("the manifest declares authors");
+    assert!(authors.contains('<') && authors.contains('@') && authors.contains('>'), "got: {authors}");
+}
+
+#[test]
+/* bhv: merged312 */
+fn the_readme_names_the_authors_of_the_package() {
+    let manifest = read_root_file("Cargo.toml");
+    let authors = manifest
+        .lines()
+        .find(|line| line.starts_with("authors = ["))
+        .expect("the manifest declares authors");
+    let name = authors.split('"').nth(1).expect("the manifest quotes an author");
+    let readme = read_root_file("README.md");
+    assert!(
+        readme.lines().any(|line| line.starts_with("- Authors: ") && line.contains(name)),
+        "the README lists the authors, got manifest line: {authors}"
+    );
+}
+
+#[test]
+/* bhv: merged295 */
+fn the_package_manifest_declares_a_valid_package_name() {
+    let manifest = read_root_file("Cargo.toml");
+    let name = manifest_value(&manifest, "name");
+    assert!(name.chars().next().is_some_and(|c| c.is_ascii_lowercase()), "got: {name}");
+    assert!(
+        name.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_'),
+        "got: {name}"
+    );
+}
+
+#[test]
+/* bhv: merged300 */
+fn the_readme_and_the_skills_guide_describe_a_graceful_close() {
+    for doc in ["README.md", "SKILLS.md"] {
+        let text = read_root_file(doc);
+        assert!(text.contains("\n### Closing the client\n"), "{doc} describes closing the client");
+    }
+}
+
+#[test]
+/* bhv: merged332 */
+fn the_skills_models_sample_copies_a_model_with_clone() {
+    let section = read_root_file("SKILLS.md");
+    let models = section.split("\n## Models\n").nth(1).expect("the skills guide has a models section");
+    let models = models.split("\n## ").next().unwrap_or_default();
+    assert!(models.contains("fn copy_of(model: &"), "the models sample copies a model: {}", models);
+    assert!(models.contains("    model.clone()"), "the copy is a clone of the model: {}", models);
+}
+
+#[test]
+/* bhv: merged302 */
+fn the_readme_and_the_skills_guide_use_the_manifest_package_name() {
+    let name = manifest_value(&read_root_file("Cargo.toml"), "name");
+    for doc in ["README.md", "SKILLS.md"] {
+        let text = read_root_file(doc);
+        assert!(text.contains(&format!("{name}::")), "{doc} imports the crate {name}");
+    }
+}
+
+#[test]
+/* bhv: merged303 */
+fn the_readme_carries_its_sections_in_the_shared_order() {
+    let readme = read_root_file("README.md");
+    let order = [
+        "## API information",
+        "## Requirements",
+        "## Installation",
+        "## Usage",
+        "## Development",
+        "## Platform notes",
+        "## Caveats",
+        "## Not supported",
+    ];
+    let mut at = 0;
+    for heading in order {
+        let found = readme[at..].find(&format!("\n{heading}\n")).unwrap_or_else(|| panic!("the README lacks {heading} in order"));
+        at += found + 1;
+    }
+}
+
+#[test]
+/* bhv: merged314 */
+fn the_readme_names_the_versioning_policy_the_package_follows() {
+    let readme = read_root_file("README.md");
+    assert!(readme.contains("\n### Versioning\n"), "the README has a versioning section");
+    assert!(readme.contains("follows semantic versioning"), "the versioning section names semantic versioning");
+}
+
+#[test]
+/* bhv: merged330 */
+fn the_skills_guide_names_the_authenticator_seam_of_the_language() {
+    let skills = read_root_file("SKILLS.md");
+    assert!(skills.contains("`Authenticator` implementations"), "the guide names the Authenticator seam");
+}
+
+#[test]
+/* bhv: merged242 */
+fn generated_documentation_text_carries_no_escaped_characters() {
+    for doc in ["README.md", "SKILLS.md"] {
+        let text = read_root_file(doc);
+        assert!(!text.contains("\\\""), "{doc} carries an escaped quote");
+    }
+}
+
+#[test]
+/* bhv: merged237 */
+fn every_crate_the_generated_tests_import_is_declared_in_the_manifest() {
+    let manifest = read_root_file("Cargo.toml");
+    let package = manifest_value(&manifest, "name");
+    let tests_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
+    let mut local = std::collections::BTreeSet::new();
+    let mut imported = std::collections::BTreeSet::new();
+    for entry in std::fs::read_dir(&tests_dir).expect("the tests directory exists") {
+        let path = entry.expect("a directory entry").path();
+        if path.extension().and_then(|e| e.to_str()) != Some("rs") {
+            continue;
+        }
+        if let Some(stem) = path.file_stem().and_then(|s| s.to_str()) {
+            local.insert(stem.to_string());
+        }
+        let source = std::fs::read_to_string(&path).expect("failed to read a test source");
+        for line in source.lines() {
+            let trimmed = line.trim_start();
+            if let Some(rest) = trimmed.strip_prefix("use ").or_else(|| trimmed.strip_prefix("pub use ")) {
+                let first: String = rest.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect();
+                imported.insert(first);
+            }
+        }
+    }
+    let built_in = ["std", "core", "alloc", "crate", "self", "super", "mod"];
+    for name in imported {
+        if name.is_empty() || built_in.contains(&name.as_str()) || name == package || local.contains(&name) {
+            continue;
+        }
+        let dashed = name.replace('_', "-");
+        let declared = manifest.contains(&format!("\n{dashed} = "))
+            || manifest.contains(&format!("\n{name} = "))
+            || manifest.contains(&format!("dependencies.{dashed}]"))
+            || manifest.contains(&format!("dependencies.{name}]"));
+        assert!(declared, "the test imports {name}, which the manifest does not declare");
+    }
+}
+
+fn auth_source_env_vars() -> std::collections::BTreeSet<String> {
+    let mut names = std::collections::BTreeSet::new();
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src").join("auth");
+    let mut pending = vec![dir];
+    while let Some(dir) = pending.pop() {
+        for entry in std::fs::read_dir(&dir).expect("the auth source directory exists") {
+            let path = entry.expect("a directory entry").path();
+            if path.is_dir() {
+                pending.push(path);
+                continue;
+            }
+            let source = std::fs::read_to_string(&path).expect("failed to read an auth source file");
+            let mut rest = source.as_str();
+            while let Some(at) = rest.find("environment variable `") {
+                rest = &rest[at + "environment variable `".len()..];
+                if let Some(end) = rest.find('`') {
+                    names.insert(rest[..end].to_string());
+                }
+            }
+        }
+    }
+    names
+}
+
+#[test]
+/* bhv: merged301 */
+fn the_readme_and_the_skills_guide_name_the_credential_of_each_security_scheme() {
+    for doc in ["README.md", "SKILLS.md"] {
+        let text = read_root_file(doc);
+        assert!(text.contains("\n### Credentials per security scheme\n"), "{doc} names the credential of each scheme");
+    }
+}
+
+#[test]
+/* bhv: merged326 */
+fn the_skills_guide_documents_the_credential_of_each_security_scheme() {
+    let skills = read_root_file("SKILLS.md");
+    let schemes = skills
+        .lines()
+        .filter_map(|line| line.strip_prefix("| `")?.split('`').next().map(str::to_string))
+        .collect::<std::collections::BTreeSet<String>>();
+    assert!(!schemes.is_empty(), "the guide tabulates the credential of each scheme");
+    for scheme in schemes {
+        assert!(skills.contains(&format!("`{scheme}`")), "the guide names the scheme {scheme}");
+    }
+}
+
+#[test]
+/* bhv: merged327 */
+fn the_skills_guide_documents_the_environment_variable_of_every_credential() {
+    let skills = read_root_file("SKILLS.md");
+    let names = auth_source_env_vars();
+    assert!(!names.is_empty(), "the auth sources name at least one environment variable");
+    for name in names {
+        assert!(skills.contains(&name), "the guide documents the variable {name}");
+    }
+}
+
+#[test]
+/* bhv: merged268 */
+fn the_error_handling_example_defines_a_function_taking_the_client_and_the_operation() {
+    let skills = read_root_file("SKILLS.md");
+    let (_, body) = rust_fences(&skills)
+        .into_iter()
+        .find(|(_, body)| body.contains("create_adoption_or_report"))
+        .expect("the guide has the error handling example");
+    assert!(body.contains("async fn create_adoption_or_report("), "the example defines the function");
+    assert!(body.contains("    client: &Client,"), "the function takes the client");
+    assert!(body.contains("    adoption: Adoption,"), "the function takes the operation's body");
+}
+
+#[test]
+/* bhv: merged269 */
+fn the_error_handling_example_ends_with_the_base_error_arm() {
+    let skills = read_root_file("SKILLS.md");
+    let (_, body) = rust_fences(&skills)
+        .into_iter()
+        .find(|(_, body)| body.contains("create_adoption_or_report"))
+        .expect("the guide has the error handling example");
+    let last_arm = body.lines().filter(|line| line.trim_start().starts_with("Err(")).last().expect("the example has an error arm");
+    assert!(last_arm.trim_start().starts_with("Err(e) => match"), "the last arm is the base error arm, got: {last_arm}");
+}
+
+#[test]
+/* bhv: merged270 */
+fn the_error_handling_example_passes_real_arguments() {
+    let skills = read_root_file("SKILLS.md");
+    let (_, body) = rust_fences(&skills)
+        .into_iter()
+        .find(|(_, body)| body.contains("create_adoption_or_report"))
+        .expect("the guide has the error handling example");
+    assert!(body.contains("client.adoptions.create_adoption(adoption, options)"), "the call passes the parameters");
+    assert!(body.contains("    options: Option<&CreateAdoptionOptions>,"), "the options parameter has the operation's type");
+}
 {{/decided.clientWhen.generateExamples}}
+
+fn read_rust_sources(dir: &std::path::Path, out: &mut Vec<(std::path::PathBuf, String)>) {
+    for entry in std::fs::read_dir(dir).expect("failed to read the source directory") {
+        let path = entry.expect("failed to read a source entry").path();
+        if path.is_dir() {
+            read_rust_sources(&path, out);
+        } else if path.extension().is_some_and(|ext| ext == "rs") {
+            let text = std::fs::read_to_string(&path).expect("failed to read a source file");
+            out.push((path, text));
+        }
+    }
+}
+
+#[test]
+/* bhv: merged237 */
+fn every_development_dependency_the_generated_tests_use_is_declared_in_the_manifest() {
+    let manifest = read_root_file("Cargo.toml");
+    let dev = manifest.split("[dev-dependencies]").nth(1).expect("the manifest has no dev-dependencies table");
+    assert!(dev.contains("tokio"), "tokio is not a dev dependency");
+    assert!(manifest.contains("futures-util = "), "futures-util is not declared");
+}
+
+#[test]
+/* bhv: merged291 */
+fn the_manifest_pins_the_rust_version_to_1_89() {
+    let manifest = read_root_file("Cargo.toml");
+    assert!(manifest.contains("rust-version = \"1.89\""), "the manifest has no rust-version floor");
+}
+
+#[test]
+/* bhv: merged314 */
+fn the_readme_versioning_section_states_the_version_policy() {
+    let readme = read_root_file("README.md");
+    assert!(readme.contains("### Versioning"), "the readme has no versioning section");
+    assert!(readme.contains("The version of this package is"), "the versioning section names no policy");
+}
+
+#[test]
+/* bhv: merged315 */
+fn the_readme_says_every_operation_takes_an_options_object() {
+    let readme = read_root_file("README.md");
+    assert!(readme.contains("Every operation takes an `options` argument"), "the readme does not say so");
+}
+
+#[test]
+/* bhv: merged282 */
+fn the_generated_readme_documents_schema_constraints_and_cancellation() {
+    let readme = read_root_file("README.md");
+    assert!(readme.contains("### Schema constraints"), "no schema constraints section");
+    assert!(readme.contains("### Cancellation"), "no cancellation section");
+}
+
+#[test]
+/* bhv: merged310 */
+fn the_readme_lists_the_unsupported_features_by_heading() {
+    let readme = read_root_file("README.md");
+    let section = readme.split("## Not supported").nth(1).expect("no not supported section");
+    assert!(section.contains("### Webhooks and callbacks"), "webhooks are not listed by heading");
+    assert!(section.contains("### SOCKS proxies"), "socks proxies are not listed by heading");
+}
+
+#[test]
+/* bhv: merged305 */
+fn the_readme_documents_per_call_options_and_errors() {
+    let readme = read_root_file("README.md");
+    assert!(readme.contains("### Per-call options"), "no per-call options section");
+    assert!(readme.contains("### Errors"), "no errors section");
+}
+
+#[test]
+/* bhv: merged313 */
+fn the_readme_names_the_request_context_that_errors_carry() {
+    let readme = read_root_file("README.md");
+    assert!(readme.contains("`request_method()` and `request_path()`"), "the request context is not named");
+    assert!(readme.contains("`Request: GET /items/7`"), "the request line is not shown");
+}
+
+#[test]
+/* bhv: merged308 */
+fn the_readme_documents_the_retry_option_and_does_not_say_requests_are_never_retried() {
+    let readme = read_root_file("README.md");
+    assert!(readme.contains("### Automatic retries"), "no retries section");
+    assert!(!readme.to_lowercase().contains("requests are never retried"), "the readme says requests are never retried");
+}
+
+#[test]
+/* bhv: merged285 */
+fn the_generated_usage_notes_import_only_from_the_published_package() {
+    let readme = read_root_file("README.md");
+    assert!(readme.contains("use {{packageName}}::"), "the readme imports nothing from the package");
+    assert!(!readme.contains("use crate::"), "the readme imports from the crate itself");
+}
+
+#[test]
+/* bhv: merged306 */
+fn the_readme_documents_the_behaviours_that_most_surprise_callers() {
+    let readme = read_root_file("README.md");
+    assert!(readme.contains("### Automatic retries"), "no retries section");
+    assert!(readme.contains("### Idempotency key"), "no idempotency section");
+}
+
+#[test]
+/* bhv: merged311 */
+fn the_readme_makes_no_claim_about_how_other_sdks_behave() {
+    let readme = read_root_file("README.md");
+    assert!(!readme.contains("other SDK"), "the readme compares with another SDK");
+}
+
+#[test]
+/* bhv: merged331 */
+fn the_skills_guide_types_multipart_file_parameters_as_the_body_source() {
+    assert!(read_root_file("SKILLS.md").contains("BodySource"), "the skills guide names no body source");
+}
+
+#[test]
+/* bhv: merged289 */
+fn the_license_in_the_package_manifest_comes_from_one_license_choice() {
+    let manifest = read_root_file("Cargo.toml");
+    let license_lines = manifest.lines().filter(|line| line.starts_with("license")).count();
+    assert!(license_lines <= 1, "the manifest names {license_lines} licenses");
+}
+
+#[test]
+/* bhv: merged281 */
+fn the_generated_model_sources_are_found_on_disk_for_documentation_checks() {
+    let models = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src").join("models");
+    let found = std::fs::read_dir(&models)
+        .unwrap_or_else(|e| panic!("no models directory: {e}"))
+        .filter_map(|entry| entry.ok())
+        .filter(|entry| entry.path().extension().is_some_and(|ext| ext == "rs"))
+        .count();
+    assert!(found > 0, "no model sources in {}", models.display());
+}
+
+#[test]
+/* bhv: merged242 */
+fn rust_doc_comments_carry_no_escaped_characters() {
+    let mut sources = Vec::new();
+    read_rust_sources(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut sources);
+    for (path, text) in &sources {
+        for line in text.lines().filter(|line| line.trim_start().starts_with("///")) {
+            assert!(!line.contains("\\\""), "{} escapes a quote: {line}", path.display());
+        }
+    }
+}
+
+#[test]
+/* bhv: merged247 */
+fn no_generated_doc_comment_carries_an_html_entity() {
+    let mut sources = Vec::new();
+    read_rust_sources(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut sources);
+    for (path, text) in &sources {
+        for line in text.lines().filter(|line| line.trim_start().starts_with("///")) {
+            for entity in ["&amp;", "&quot;", "&lt;", "&gt;", "&#"] {
+                assert!(!line.contains(entity), "{} carries {entity}: {line}", path.display());
+            }
+        }
+    }
+}
+
+#[test]
+/* bhv: merged328 */
+fn the_skills_configuration_has_the_shared_subsections_in_the_shared_order() {
+    let skills = read_root_file("SKILLS.md");
+    let headings = [
+        "### Custom Transport Options",
+        "### Retries",
+        "### Streaming",
+        "### Pagination",
+        "### Custom HTTP client",
+        "### Cancellation",
+        "### Per-call options",
+    ];
+    let order = headings.map(|heading| skills.find(heading).unwrap_or_else(|| panic!("no {heading} subsection")));
+    assert!(order.windows(2).all(|pair| pair[0] < pair[1]), "got: {:?}", order);
+}
+
+#[test]
+/* bhv: merged279 */
+fn the_generated_docs_cancel_through_the_per_call_option_only() {
+    let readme = read_root_file("README.md");
+    let cancellation = readme.split("### Cancellation").nth(1).expect("no cancellation section");
+    let cancellation = cancellation.split("\n### ").next().unwrap_or(cancellation);
+    assert!(cancellation.contains("cancellation_token"), "the cancellation section names no token option");
+}
+
+#[test]
+/* bhv: merged309 */
+fn the_readme_lists_the_license_in_the_package_section() {
+    let readme = read_root_file("README.md");
+    let package = readme.split("### Package").nth(1).expect("no package section");
+    let package = package.split("\n## ").next().unwrap_or(package);
+    assert!(package.contains("- License:"), "the package section lists no license");
+}
+
+#[test]
+/* bhv: merged243 */
+fn genuine_examples_declared_in_the_spec_are_still_documented() {
+    let pet_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/models/pet.rs");
+    let pet = std::fs::read_to_string(&pet_path).expect("failed to read the Pet model source");
+    assert!(
+        pet.contains("/// Example: `doggie`"),
+        "the Pet model must keep the example the spec declares for its name"
+    );
+}
+
+#[test]
+/* bhv: merged298 */
+fn the_repository_link_is_declared_in_the_manifest_and_the_readme() {
+    let readme = read_root_file("README.md");
+    let manifest = read_root_file("Cargo.toml");
+{{#rustClient.repositoryUrls}}
+    assert!(manifest.contains("repository = \"{{{.}}}\""), "the manifest names no repository");
+    assert!(readme.contains("- Repository: <{{{.}}}>"), "the README names no repository");
+{{/rustClient.repositoryUrls}}
+}

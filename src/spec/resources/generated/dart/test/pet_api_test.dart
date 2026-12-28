@@ -501,7 +501,7 @@ void main() {
     );
 
     test(
-      'setPetAvatarThumbnail still sends a byte body as a base64 json string',
+      'set pet avatar thumbnail still sends a byte body as a base64 json string',
       tags: ['operations077'],
       () async {
         String? requestBody;
@@ -845,7 +845,7 @@ void main() {
     /* A primitive multipart value is a text part with no part Content-Type
      * carrying the canonical stringify form; only objects are JSON parts. */
     test(
-      'uploadPetDocument sends primitive fields as plain text parts',
+      'upload pet document sends primitive fields as plain text parts',
       tags: ['operations095'],
       () async {
         String body = '';
@@ -905,7 +905,7 @@ void main() {
      * local mock (the same idiom as the setPetAvatar raw-bytes test) and
      * assert both the exact body bytes and the Content-Type header. */
     test(
-      'multipart parts are sent in declaration order',
+      'multipart parts are built and sent in declaration order',
       tags: ['operations147'],
       () async {
         String body = '';
@@ -994,7 +994,7 @@ void main() {
      * body). This guards against the raw-body fix collapsing the multipart
      * path. */
     test(
-      'uploadPetDocument default selection still sends a multipart body',
+      'upload pet document default selection still sends a multipart body',
       tags: ['operations094'],
       () async {
         List<int>? capturedBody;
@@ -1174,7 +1174,7 @@ void main() {
     );
 
     test(
-      'getExternalPetInfo uses the per operation server',
+      'get external pet info uses the per operation server',
       tags: ['operations061'],
       () async {
         // The operation's own server wins over the client's base URL: the client
@@ -1195,7 +1195,7 @@ void main() {
     );
 
     test(
-      'a binary result keeps the bytes of a JSON body and only a JSON string is decoded as base64',
+      'a binary result keeps the bytes of a JSON body and only a JSON string is base64 decoded',
       tags: ['serialization860'],
       () async {
         for (final body in ['"dGVzdA=="', '[1,2,3]', '5', 'true', 'null']) {
@@ -1892,7 +1892,7 @@ void main() {
     );
 
     test(
-      'an allowReserved tag value keeps reserved characters and percent encodes the hash sign',
+      'an allow reserved tag value keeps reserved characters and percent encodes the hash sign',
       tags: ['operations066'],
       () async {
         String? capturedQuery;
@@ -1924,7 +1924,7 @@ void main() {
      * back the raw string. getPetById deserializes into Pet, so a garbage body
      * must surface loudly. */
     test(
-      'getPetAvatarThumbnail rejects malformed base64 with a SerializationError',
+      'get pet avatar thumbnail rejects malformed base64 with a serialization error',
       tags: ['operations063'],
       () async {
         final serverUrl = await mount((request) {
@@ -2335,7 +2335,7 @@ void main() {
      * The observable, reachable contract we assert here is that a supplied
      * category is REQUIRED to be present and is serialised onto the wire. */
     test(
-      'getPetByName sends the required query param on the wire',
+      'get pet by name sends the required query param on the wire',
       tags: ['operations065'],
       () async {
         String? capturedQuery;
@@ -2373,7 +2373,7 @@ void main() {
      * correctly. We capture the outbound query against a local mock and assert
      * the styled values are present and the debug blob is absent. */
     test(
-      'getPetTag serializes optional array query params as styled values',
+      'get pet tag serializes optional array query params as styled values',
       tags: ['operations068'],
       () async {
         String? capturedQuery;
@@ -2443,7 +2443,7 @@ void main() {
     /* A deepObject query parameter with an additionalProperties schema is sent
      * as one bracketed pair per entry. */
     test(
-      'findPetsByStatus sends the deepObject filter as bracketed pairs',
+      'find pets by status sends the deep object filter as bracketed pairs',
       tags: ['operations044'],
       () async {
         String? capturedQuery;
@@ -2497,7 +2497,7 @@ void main() {
     );
 
     test(
-      'add pet treatment sends the chosen anyOf variant as the body',
+      'add pet treatment sends the chosen any of variant as the body',
       tags: ['operations024'],
       () async {
         String? requestBody;
@@ -2537,7 +2537,7 @@ void main() {
      * a single comma-joined value, the deepObject a bracketed key per
      * property, and the simple-style header a comma-joined list. */
     test(
-      'getPetTag sends object valued query and header parameters in their styles',
+      'get pet tag sends object valued query and header parameters in their styles',
       tags: ['operations067'],
       () async {
         String? capturedQuery;
@@ -2584,7 +2584,7 @@ void main() {
      * as `aGk=` and bytes FB FF as `+/8=` in the standard alphabet, and the
      * query value is percent-encoded. */
     test(
-      'get pet tag sends byte parameters as standard padded base64',
+      'get pet tag sends byte parameters as standard padded base64 text',
       tags: ['operations059'],
       () async {
         for (final sample in <List<Object>>[
@@ -2686,7 +2686,7 @@ void main() {
     );
 
     test(
-      'getPetByName keeps a name that only contains dots',
+      'get pet by name keeps a name that only contains dots',
       tags: ['operations064'],
       () async {
         String? capturedPath;
@@ -2993,6 +2993,27 @@ void main() {
     );
 
     test(
+      'a deprecated operation is marked on its interface type as it is on the class',
+      tags: ['merged057'],
+      () {
+        expect(
+          markers,
+          contains(
+            "$message')\n"
+            '  Future<List<Pet>> findPetsByStatus(',
+          ),
+        );
+        expect(
+          markers,
+          contains(
+            "$message')\n"
+            '  Future<ApiResult<List<Pet>>> findPetsByStatusWithHttpInfo(',
+          ),
+        );
+      },
+    );
+
+    test(
       'deprecated operations parameters and models carry the deprecation marker',
       tags: ['operations032'],
       () {
@@ -3016,8 +3037,40 @@ void main() {
     );
 
     test(
-      'the operation docs name the server argument and leave the examples of an option to its class',
-      tags: ['langdart115'],
+      'a deprecated field keeps its description and gains a deprecation note',
+      tags: ['merged056'],
+      () {
+        final pet = io.File(
+          '${Directory.current.path}/lib/src/models/pet.dart',
+        ).readAsStringSync();
+        expect(
+          pet,
+          contains(
+            "  /// pet status in the store\n"
+            "  @Deprecated('This property is deprecated.')\n"
+            '  final PetStatusEnum? status;',
+          ),
+        );
+      },
+    );
+
+    test(
+      'an operation that is not deprecated carries no deprecation marker',
+      tags: ['merged147'],
+      () {
+        final declaration = source.indexOf('  Future<Pet> addPet(');
+        expect(declaration, greaterThan(0));
+        final start = source.lastIndexOf('\n\n', declaration);
+        expect(
+          source.substring(start, declaration),
+          isNot(contains('@Deprecated')),
+        );
+      },
+    );
+
+    test(
+      'the options argument of an operation is documented in its generated doc comment.',
+      tags: ['merged294'],
       () {
         expect(
           source,
@@ -3087,8 +3140,8 @@ void main() {
     /* Spec prose reaches the doc comment as written: no HTML entity and no
      * string-literal backslash before a quote. */
     test(
-      'operation prose from the spec appears verbatim in the generated documentation',
-      tags: ['langdart002'],
+      'operation prose from the spec reaches the generated doc comment verbatim.',
+      tags: ['merged250'],
       () {
         expect(
           source,
@@ -3825,7 +3878,7 @@ void main() {
     );
 
     test(
-      'a default header named in omitHeaders is left out of that call and its retries',
+      'a default header named in omit headers is left out of that call and its retries',
       tags: ['options960'],
       () async {
         final (url, seen) = await recordPets(statuses: [503]);
@@ -3954,7 +4007,7 @@ void main() {
     );
 
     test(
-      'a request url that is not an absolute http or https url is refused before any request',
+      'a request url that is not an absolute http or https url is refused with the canonical message before any request is sent',
       tags: ['options964'],
       () async {
         final (url, seen) = await recordPets();
@@ -4081,7 +4134,7 @@ void main() {
     );
 
     test(
-      'the AsRequest method returns the request of the call and sends nothing',
+      'the as request method returns the request of the call and sends nothing',
       tags: ['operations962'],
       () async {
         final (url, seen) = await recordPets();
@@ -4156,7 +4209,23 @@ void main() {
     );
 
     test(
-      'the printed form of a built request shows no query and no header and no body',
+      'the streaming response method asks the server for json.',
+      tags: ['merged333'],
+      () async {
+        final (url, _) = await recordPets();
+        final store = StoreApi(
+          apiClient: transport(),
+          config: ConfigurationBuilder().baseUrl(url).build(),
+        );
+
+        final exporting = await store.exportOrdersStreamAsRequest(null);
+
+        expect(exporting.headers['Accept'], contains('json'));
+      },
+    );
+
+    test(
+      'the printed form of a built request shows its method and url without the query and never a header or the body',
       tags: ['operations963'],
       () async {
         final built = await controlled(

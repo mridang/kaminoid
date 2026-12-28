@@ -526,6 +526,25 @@ defmodule PetstoreClient.DefaultApiClientTest do
     refute "cookie" in sent
   end
 
+  @tag bhv: "merged338"
+  test "a repeated GET is sent again with its new headers and is not answered from a cache" do
+    chasm_url = System.fetch_env!("CHASM_HTTP_URL")
+    client = PetstoreClient.DefaultApiClient.new()
+    url = "#{chasm_url}/test/echo"
+
+    first =
+      PetstoreClient.DefaultApiClient.send_request(client, :get, url, %{"X-Probe" => "one"}, nil)
+
+    second =
+      PetstoreClient.DefaultApiClient.send_request(client, :get, url, %{"X-Probe" => "two"}, nil)
+
+    assert first.status_code == 200
+    assert second.status_code == 200
+
+    assert second.body |> Jason.decode!() |> Map.fetch!("headers") |> Map.fetch!("x-probe") ==
+             "two"
+  end
+
   @tag bhv: "transport097"
   test "each Set-Cookie response line stays its own value, in order, and get returns the first" do
     chasm_url = System.fetch_env!("CHASM_HTTP_URL")
@@ -793,7 +812,7 @@ defmodule PetstoreClient.DefaultApiClientTest do
   end
 
   @tag bhv: "redirects004"
-  test "follows redirects when enabled" do
+  test "a redirect response is followed when redirects are enabled" do
     chasm_url = System.fetch_env!("CHASM_HTTP_URL")
 
     transport = PetstoreClient.TransportOptions.new(follow_redirects: true)
@@ -830,6 +849,26 @@ defmodule PetstoreClient.DefaultApiClientTest do
       )
 
     assert response.status_code == 302
+  end
+
+  @tag bhv: "merged254"
+  test "plain requests are still sent when max redirects is set" do
+    chasm_url = System.fetch_env!("CHASM_HTTP_URL")
+
+    transport = PetstoreClient.TransportOptions.new(follow_redirects: true, max_redirects: 5)
+    client = PetstoreClient.DefaultApiClient.new(transport)
+
+    response =
+      PetstoreClient.DefaultApiClient.send_request(
+        client,
+        :get,
+        "#{chasm_url}/test/echo",
+        %{},
+        nil
+      )
+
+    assert response.status_code == 200
+    assert Jason.decode!(response.body)["method"] == "GET"
   end
 
   @tag bhv: "redirects005"
@@ -944,7 +983,7 @@ defmodule PetstoreClient.DefaultApiClientTest do
   end
 
   @tag bhv: "misc223"
-  test "a redirect that turns the follow up into a GET drops the body and its length" do
+  test "a redirect that turns the follow-up into a GET drops the body and its length" do
     chasm_url = System.fetch_env!("CHASM_HTTP_URL")
 
     transport = PetstoreClient.TransportOptions.new(follow_redirects: true, max_redirects: 5)
@@ -1343,7 +1382,7 @@ defmodule PetstoreClient.DefaultApiClientTest do
   end
 
   @tag bhv: "transport006"
-  test "a zstd response body is decompressed" do
+  test "a zstd response from the fixture server is decompressed" do
     chasm_url = System.fetch_env!("CHASM_HTTP_URL")
     client = PetstoreClient.DefaultApiClient.new()
 

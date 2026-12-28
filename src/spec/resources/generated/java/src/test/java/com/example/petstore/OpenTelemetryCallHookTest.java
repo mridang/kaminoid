@@ -145,7 +145,8 @@ class OpenTelemetryCallHookTest {
   @DisplayName(
       "a 2xx response sets the method, URL template, server address and status code on the span and"
           + " leaves the span status unset")
-  void a2xxResponseSetsTheMethodURLTemplateServerAddressAndStatusCodeSpanUnset() {
+  void
+      a2xxResponseSetsTheMethodUrlTemplateServerAddressAndStatusCodeOnTheSpanAndLeavesTheSpanStatusUnset() {
     run(
         OpenTelemetryCallHook.create(otel),
         INFO,
@@ -329,8 +330,8 @@ class OpenTelemetryCallHookTest {
 
   @Test
   @Tag("clock001")
-  @DisplayName("the histogram records the outcome duration, not the time the call info clock moved")
-  void theHistogramRecordsTheOutcomeDurationNotTheTimeTheCallInfoClockMoved() {
+  @DisplayName("the duration histogram records the outcome duration in seconds")
+  void theDurationHistogramRecordsTheOutcomeDurationInSeconds() {
     ManualClock clock = new ManualClock();
     CallInfo timed =
         new CallInfo(
@@ -346,6 +347,20 @@ class OpenTelemetryCallHookTest {
         metric("http.client.request.duration").getHistogramData().getPoints().iterator().next();
     assertEquals(1L, point.getCount());
     assertEquals(0.5, point.getSum());
+  }
+
+  @Test
+  @Tag("merged246")
+  @DisplayName("the request count instrument carries a name and a unit but no description")
+  void theRequestCountInstrumentCarriesANameAndAUnitButNoDescription() {
+    run(
+        OpenTelemetryCallHook.create(otel),
+        INFO,
+        new CallOutcome(200, ApiHttpResponse.ResponseHeaders.empty(), null, Duration.ZERO));
+
+    MetricData count = metric("http.client.request.count");
+    assertEquals("{request}", count.getUnit());
+    assertEquals("", count.getDescription());
   }
 
   @Test
@@ -433,6 +448,24 @@ class OpenTelemetryCallHookTest {
   }
 
   @Test
+  @Tag("merged262")
+  @DisplayName("the adapter writes trace headers through the globally installed propagator")
+  void theAdapterWritesTraceHeadersThroughTheGloballyInstalledPropagator() {
+    GlobalOpenTelemetry.set(otel);
+    Map<String, String> headers = new HashMap<>();
+    OpenTelemetryCallHook.create()
+        .start(INFO, headers)
+        .finish(new CallOutcome(200, ApiHttpResponse.ResponseHeaders.empty(), null, Duration.ZERO));
+
+    SpanData span = onlySpan();
+    String traceparent = headers.get("traceparent");
+    assertTrue(
+        traceparent != null
+            && traceparent.startsWith("00-" + span.getTraceId() + "-" + span.getSpanId() + "-"),
+        "the global W3C propagator writes the traceparent of the span, but was " + headers);
+  }
+
+  @Test
   @Tag("telemetry012")
   @DisplayName("with no provider configured the adapter does nothing and the call is unchanged")
   void withNoProviderConfiguredTheAdapterDoesNothingAndTheCallIsUnchanged() {
@@ -449,7 +482,7 @@ class OpenTelemetryCallHookTest {
   @Test
   @Tag("telemetry013")
   @DisplayName("the span ends exactly once, also when the call fails")
-  void theSpanEndsExactlyOnceAlsoWhenTheCallThrows() {
+  void theSpanEndsExactlyOnceAlsoWhenTheCallFails() {
     BaseApiTest.RecordingHook inner = new BaseApiTest.RecordingHook();
     CallHook hook = CallHook.chain(OpenTelemetryCallHook.create(otel), inner);
     Configuration config = new Configuration("http://localhost", Map.of(), hook);

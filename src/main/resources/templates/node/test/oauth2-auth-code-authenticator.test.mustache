@@ -90,7 +90,7 @@ describe('OAuth2AuthorizationCodeAuthenticator', () => {
   });
 
   // bhv: authoauthtwoauthcode007
-  test('builds authorization url with state', () => {
+  test('the authorization url carries the state value', () => {
     const url = authenticator.buildAuthorizationUrl('csrf-state-123');
     expect(url).toContain('state=csrf-state-123');
   });
@@ -251,8 +251,8 @@ describe('OAuth2AuthorizationCodeAuthenticator', () => {
     expect(headers['Authorization']).toBe('Bearer access-token-789');
   });
 
-  // bhv: authoauthtwoauthcode027
-  test('a request made before the authorization code is exchanged fails', async () => {
+  // bhv: merged024
+  test('a call with an authorization code that was never exchanged fails before it is sent', async () => {
     // Requesting a token before the code exchange is a wrong call order: the
     // invalid-state built-in Error, not an SDK error.
     const error = await authenticator.getAuthHeadersAsync().catch((e: unknown) => e);
@@ -295,8 +295,8 @@ describe('OAuth2AuthorizationCodeAuthenticator', () => {
     expect(mockClient.calls).toHaveLength(2);
   });
 
-  // bhv: langnode190
-  test('an expired token with no refresh token fails locally and sends nothing', async () => {
+  // bhv: merged129
+  test('an expired token with no refresh token fails locally with no token request', async () => {
     mockClient.queued = [{ status: 200, body: { access_token: 'tok1', expires_in: 1 } }];
 
     await authenticator.exchangeCode('code-a');
@@ -318,8 +318,8 @@ describe('OAuth2AuthorizationCodeAuthenticator', () => {
     );
   });
 
-  // bhv: authoauthtwoauthcode010
-  test('exchanging an empty authorization code is refused', async () => {
+  // bhv: merged115
+  test('an empty authorization code is refused with the canonical message', async () => {
     // oauth-exchangecode-no-empty-code-guard: an empty code can only fail
     // at the token endpoint, so reject it up front.
     await expect(authenticator.exchangeCode('')).rejects.toThrow(
@@ -342,7 +342,7 @@ describe('OAuth2AuthorizationCodeAuthenticator', () => {
   });
 
   // bhv: authoauthtwoauthcode014
-  test('get host returns configured host', () => {
+  test('the authenticator reports the host it was configured with', () => {
     expect(authenticator.getHost()).toBe('https://api.example.com');
   });
 
@@ -389,7 +389,7 @@ describe('OAuth2AuthorizationCodeAuthenticator', () => {
   });
 
   // bhv: authoauthtwoauthcode024
-  test('the code exchange goes to tokenUrl and the refresh grant to refreshUrl', async () => {
+  test('the code exchange goes to token url and the refresh grant to refresh url', async () => {
     const refreshing = new OAuth2AuthorizationCodeAuthenticator(
       'https://api.example.com',
       'my-client-id',
@@ -521,7 +521,7 @@ describe('OAuth2AuthorizationCodeAuthenticator', () => {
   });
 
   // bhv: authoauthtwoauthcode016
-  test('invalidateAccessToken drops the access token and keeps the refresh token', async () => {
+  test('invalidate access token drops the access token and keeps the refresh token', async () => {
     mockClient.queued = [
       { status: 200, body: { access_token: 'tok1', refresh_token: 'ref1', expires_in: 3600 } },
       { status: 200, body: { access_token: 'tok2', expires_in: 3600 } }
@@ -644,7 +644,7 @@ describe('OAuth2AuthorizationCodeAuthenticator configured urls', () => {
 
 describe('OAuth2AuthorizationCodeAuthenticator saved tokens', () => {
   // bhv: authoauthtwoauthcode950
-  test('a restored token lets the authorization code authenticator authenticate without a code exchange and a revoked one needs a new exchange', async () => {
+  test('a restored token authenticates without an exchange and a revoked one needs a new exchange', async () => {
     const auth = new OAuth2AuthorizationCodeAuthenticator(
       'https://api.example.com',
       'my-client-id',

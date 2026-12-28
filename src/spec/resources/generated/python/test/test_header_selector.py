@@ -57,15 +57,13 @@ class TestIsJsonMime:
         assert header_selector.is_json_mime("application/xml") is False
 
     @pytest.mark.bhv("headers015")
-    def test_a_none_media_type_is_not_a_json_media_type(
+    def test_a_null_media_type_is_not_a_json_media_type(
         self, header_selector: Any
     ) -> None:
         assert header_selector.is_json_mime(None) is False
 
     @pytest.mark.bhv("headers014")
-    def test_an_empty_media_type_is_not_a_json_media_type(
-        self, header_selector: Any
-    ) -> None:
+    def test_returns_false_for_empty_string(self, header_selector: Any) -> None:
         assert header_selector.is_json_mime("") is False
 
     @pytest.mark.bhv("headers012")
@@ -175,7 +173,7 @@ class TestSelectHeaders:
         assert headers.get("Accept") is None
 
     @pytest.mark.bhv("headers025")
-    def test_sets_content_type_header_when_not_multipart(
+    def test_a_json_body_is_sent_with_its_content_type_header_set(
         self, header_selector: Any
     ) -> None:
         headers = header_selector.select_headers(
@@ -193,8 +191,8 @@ class TestSelectHeaders:
         assert headers.get("Content-Type") is None
 
     @pytest.mark.parametrize("declared", ["multipart/mixed", "multipart/related"])
-    @pytest.mark.bhv("langpython085")
-    def test_should_keep_a_non_form_data_multipart_subtype_for_the_transport(
+    @pytest.mark.bhv("merged098")
+    def test_a_multipart_subtype_other_than_form_data_keeps_its_content_type(
         self, header_selector: Any, declared: str
     ) -> None:
         headers = header_selector.select_headers(["application/json"], declared, True)
@@ -247,3 +245,9 @@ class TestSelectHeaders:
     ) -> None:
         headers = header_selector.select_headers(["application/json"], None, False)
         assert headers.get("Content-Type") == "application/json"
+
+
+class TestSharedMediaTypeRules:
+    @pytest.mark.bhv("merged198")
+    def test_a_text_plain_media_type_is_not_a_json_media_type(self) -> None:
+        assert HeaderSelector().is_json_mime("text/plain") is False

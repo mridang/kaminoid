@@ -631,8 +631,83 @@ async fn caller_headers_override_transport_defaults() {
 }
 
 #[tokio::test]
+/* bhv: merged245 */
+async fn merging_header_layers_replaces_every_spelling_of_a_header_name_that_differs_only_by_case()
+{
+    let chasm_url = testcontainers_helper::chasm_http_url();
+    let transport = TransportOptionsBuilder::new()
+        .default_header("X-Merge-Case", "transport")
+        .build()
+        .expect("valid transport options");
+    let client = DefaultApiClient::new(Some(transport));
+    let mut headers = HashMap::new();
+    headers.insert("x-MERGE-case".to_string(), "caller".to_string());
+    let resp = client
+        .send_request("GET", &format!("{}/test/echo", chasm_url), &headers, None)
+        .await
+        .expect("unexpected error");
+
+    let json: serde_json::Value = serde_json::from_str(resp.body()).expect("invalid json");
+    let h = &json["headers"];
+    assert_eq!(
+        h.get("x-merge-case").and_then(|v| v.as_str()),
+        Some("caller"),
+        "headers: {h}"
+    );
+}
+
+#[tokio::test]
+/* bhv: merged258 */
+async fn several_calls_to_one_host_reuse_one_kept_alive_connection() {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("failed to bind");
+    let url = format!("http://{}/", listener.local_addr().unwrap());
+    let accepted = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let counter = accepted.clone();
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            let Ok(mut stream) = stream else { break };
+            counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            std::thread::spawn(move || {
+                /* Answers every request that arrives on this connection, until the client closes it. */
+                let mut pending: Vec<u8> = Vec::new();
+                let mut buf = [0u8; 4096];
+                loop {
+                    let read = match std::io::Read::read(&mut stream, &mut buf) {
+                        Ok(0) | Err(_) => break,
+                        Ok(n) => n,
+                    };
+                    pending.extend_from_slice(&buf[..read]);
+                    while let Some(end) = pending.windows(4).position(|w| w == b"\r\n\r\n") {
+                        pending.drain(..end + 4);
+                        let reply = b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n";
+                        if std::io::Write::write_all(&mut stream, reply).is_err() {
+                            return;
+                        }
+                    }
+                }
+            });
+        }
+    });
+
+    let client = DefaultApiClient::new(None);
+    let headers = HashMap::new();
+    for _ in 0..3 {
+        let resp = client
+            .send_request("GET", &url, &headers, None)
+            .await
+            .expect("unexpected error");
+        assert_eq!(resp.status_code(), 200);
+    }
+    assert_eq!(
+        1,
+        accepted.load(std::sync::atomic::Ordering::SeqCst),
+        "three calls to one host must share one kept-alive connection"
+    );
+}
+
+#[tokio::test]
 /* bhv: redirects004 */
-async fn follows_redirects_when_enabled() {
+async fn a_redirect_response_is_followed_when_redirects_are_enabled() {
     let chasm_url = testcontainers_helper::chasm_http_url();
     let transport = TransportOptionsBuilder::new()
         .follow_redirects(true)
@@ -1210,7 +1285,7 @@ async fn a_br_response_is_decoded_with_the_sdk_codec_where_available_or_a_regist
 
 #[tokio::test]
 /* bhv: transport006 */
-async fn a_zstd_response_body_is_decompressed() {
+async fn a_zstd_response_from_the_fixture_server_is_decompressed() {
     let chasm_url = testcontainers_helper::chasm_http_url();
     let client = DefaultApiClient::new(None);
     let mut headers = HashMap::new();

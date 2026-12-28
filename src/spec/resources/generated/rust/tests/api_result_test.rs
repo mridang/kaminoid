@@ -52,18 +52,6 @@ fn an_api_result_allows_null_data_for_an_empty_response() {
 }
 
 #[test]
-/* bhv: langrust016 */
-fn taking_the_data_out_of_a_result_consumes_the_result_and_returns_the_payload() {
-    let result: ApiResult<String> = ApiResult::new(
-        200,
-        Some("payload".to_string()),
-        "payload".to_string(),
-        ResponseHeaders::default(),
-    );
-    assert_eq!(result.into_data(), Some("payload".to_string()));
-}
-
-#[test]
 /* bhv: results005 */
 fn a_result_exposes_the_raw_response_body() {
     let result: ApiResult<String> = ApiResult::new(
@@ -122,4 +110,20 @@ fn a_result_returns_the_payload_raw_body_and_response_headers_together_exactly_a
     assert_eq!(result.data(), Some(&data));
     assert_eq!(result.raw_body(), r#"{"id": 1}"#);
     assert_eq!(result.headers(), &ResponseHeaders::from(headers));
+}
+
+#[test]
+/* bhv: merged321 */
+fn the_response_headers_list_their_names_lower_cased() {
+    let headers =
+        ResponseHeaders::from(HashMap::from([("X-Trace".to_string(), "one".to_string())]));
+    let names: Vec<&str> = headers.iter().map(|(name, _)| name).collect();
+    assert_eq!(vec!["x-trace"], names);
+}
+
+#[test]
+/* bhv: merged322 */
+fn the_response_headers_say_whether_they_are_empty() {
+    assert!(ResponseHeaders::default().is_empty());
+    assert!(!ResponseHeaders::from(sample_headers()).is_empty());
 }

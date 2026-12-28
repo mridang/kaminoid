@@ -106,7 +106,7 @@ public class CallHookTest
     }
 
     [Fact(DisplayName = "a chain of hooks that observe nothing returns no observer")]
-    [Trait("bhv", "langcsharp051")]
+    [Trait("bhv", "merged028")]
     public void AChainOfHooksThatObserveNothingReturnsNoObserver()
     {
         ICallHook chain = ICallHook.Chain(
@@ -118,10 +118,10 @@ public class CallHookTest
     }
 
     [Fact(
-        DisplayName = "an error from a later hook reaches the caller and finishes the observers already started"
+        DisplayName = "a later hook that refuses the call finishes the observers already started and the caller gets its error"
     )]
     [Trait("bhv", "hooks025")]
-    public void AnErrorFromALaterHookReachesTheCallerAndFinishesTheObserversAlreadyStarted()
+    public void ALaterHookThatRefusesTheCallFinishesTheObserversAlreadyStartedAndTheCallerGetsItsError()
     {
         var log = new List<string>();
         var failure = new InvalidOperationException("refused");
@@ -259,5 +259,68 @@ public class CallHookTest
                 .Where(pair => pair.Key.StartsWith("retry.", StringComparison.Ordinal))
                 .Select(pair => pair.Value)
         );
+    }
+
+    [Fact(DisplayName = "a call hook chain returns no observer when no hook returns one")]
+    [Trait("bhv", "merged018")]
+    public void ACallHookChainReturnsNoObserverWhenNoHookReturnsOne()
+    {
+        var info = new CallInfo(
+            "op",
+            "GET",
+            "/items",
+            "http://localhost/items",
+            "http://localhost",
+            System.TimeProvider.System
+        );
+        ICallHook chain = ICallHook.Chain(new SilentHook(), new SilentHook());
+
+        Assert.Null(chain.Start(info, new Dictionary<string, string>()));
+    }
+
+    private sealed class SilentHook : ICallHook
+    {
+        public ICallObserver? Start(CallInfo info, IDictionary<string, string> headers) => null;
+    }
+
+    [Fact(DisplayName = "a chain of no hooks does nothing")]
+    [Trait("bhv", "merged029")]
+    public void AChainOfNoHooksDoesNothing()
+    {
+        var headers = new Dictionary<string, string>();
+        ICallHook chain = ICallHook.Chain();
+
+        Assert.Null(chain.Start(Info, headers));
+        Assert.Empty(headers);
+    }
+
+    private sealed class FailingFinishHook(List<string> log) : ICallHook
+    {
+        public ICallObserver? Start(CallInfo info, IDictionary<string, string> headers) =>
+            new FailingObserver(log);
+
+        private sealed class FailingObserver(List<string> log) : ICallObserver
+        {
+            public void Finish(CallOutcome outcome)
+            {
+                log.Add("finish failing");
+                throw new InvalidOperationException("observer failed");
+            }
+        }
+    }
+
+    [Fact(DisplayName = "a failing observer does not stop the other observers from finishing")]
+    [Trait("bhv", "merged069")]
+    public void AFailingObserverDoesNotStopTheOtherObserversFromFinishing()
+    {
+        var log = new List<string>();
+        var headers = new Dictionary<string, string>();
+        ICallHook chain = ICallHook.Chain(new Probe("a", log), new FailingFinishHook(log));
+
+        ICallObserver? observer = chain.Start(Info, headers);
+        observer!.Finish(new CallOutcome(204, null, null, TimeSpan.Zero));
+
+        Assert.Contains("finish a 204", log);
+        Assert.Contains("finish failing", log);
     }
 }

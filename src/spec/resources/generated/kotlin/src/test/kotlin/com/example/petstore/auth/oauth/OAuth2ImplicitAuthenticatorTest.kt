@@ -63,8 +63,8 @@ class OAuth2ImplicitAuthenticatorTest {
 
     @Test
     @Tag("auth049")
-    @DisplayName("the implicit flow builds an exact authorize URL with response type token and scopes separated by %20")
-    fun theImplicitFlowBuildsAnExactAuthorizeURLWithResponseTypeTokenAnd20Scopes() {
+    @DisplayName("the implicit flow builds an exact authorize URL with response type token and percent encoded scopes")
+    fun theImplicitFlowBuildsAnExactAuthorizeUrlWithResponseTypeTokenAndPercentEncodedScopes() {
         val auth = createAuthenticator()
 
         assertEquals(
@@ -98,8 +98,8 @@ class OAuth2ImplicitAuthenticatorTest {
 
     @Test
     @Tag("authoauthtwoauthcode007")
-    @DisplayName("builds authorization url with state")
-    fun buildsAuthorizationUrlWithState() {
+    @DisplayName("the authorization url carries the state value")
+    fun theAuthorizationUrlCarriesTheStateValue() {
         val auth = createAuthenticator()
 
         val url = auth.buildAuthorizationUrl("my-state")
@@ -122,7 +122,7 @@ class OAuth2ImplicitAuthenticatorTest {
     @Test
     @Tag("authoauthtwoimplicit013")
     @DisplayName("an empty access token is refused")
-    fun emptyAccessTokenIsTreatedAsUnset() {
+    fun anEmptyAccessTokenIsRefused() {
         val auth = createAuthenticator()
         auth.setAccessToken("")
 
@@ -148,7 +148,7 @@ class OAuth2ImplicitAuthenticatorTest {
     @Test
     @Tag("authoauthtwoimplicit012")
     @DisplayName("a request fails when the access token is not set")
-    fun throwsWhenAccessTokenNotSet() {
+    fun aRequestFailsWhenTheAccessTokenIsNotSet() {
         val auth = createAuthenticator()
 
         val ex =
@@ -160,8 +160,8 @@ class OAuth2ImplicitAuthenticatorTest {
 
     @Test
     @Tag("authoauthtwoauthcode014")
-    @DisplayName("the authenticator host is the configured host")
-    fun getHostReturnsConfiguredHost() {
+    @DisplayName("the authenticator reports the host it was configured with")
+    fun theAuthenticatorReportsTheHostItWasConfiguredWith() {
         val auth = createAuthenticator()
 
         assertEquals("https://api.example.com", auth.getHost())
@@ -169,8 +169,8 @@ class OAuth2ImplicitAuthenticatorTest {
 
     @Test
     @Tag("authbasic006")
-    @DisplayName("the string form of an implicit authenticator masks the access token")
-    fun redactsSecret() {
+    @DisplayName("the string form of the implicit scheme masks the access token")
+    fun theStringFormOfTheImplicitSchemeMasksTheAccessToken() {
         val auth = createAuthenticator()
         auth.setAccessToken("implicit-tok")
         val rendered = auth.toString()
@@ -236,8 +236,8 @@ class OAuth2ImplicitAuthenticatorTest {
 
     @Test
     @Tag("authoauthtwoimplicit006")
-    @DisplayName("generated scheme wrapper uses its spec url and scopes")
-    fun generatedSchemeWrapperUsesItsSpecUrlAndScopes() {
+    @DisplayName("a generated scheme wrapper builds its authorization url from the spec")
+    fun aGeneratedSchemeWrapperBuildsItsAuthorizationUrlFromTheSpec() {
         val auth = BrowserAuthImplicitAuthenticator("https://api.example.com", "cid")
 
         assertEquals(
@@ -248,8 +248,8 @@ class OAuth2ImplicitAuthenticatorTest {
 
     @Test
     @Tag("authscheme016")
-    @DisplayName("an empty implicit scheme environment variable counts as unset and fails naming it")
-    fun anEmptyImplicitSchemeEnvironmentVariableCountsAsUnsetAndFailsNamingIt() {
+    @DisplayName("the implicit scheme counts an empty environment variable as unset and fails naming it")
+    fun theImplicitSchemeCountsAnEmptyEnvironmentVariableAsUnsetAndFailsNamingIt() {
         val saved = CredentialEnvironment.lookup
         CredentialEnvironment.lookup = { name -> if (name == "SWAGGER_PETSTORE_OPEN_API_3_0_BROWSER_AUTH_CLIENT_ID") "" else null }
         try {
@@ -266,9 +266,21 @@ class OAuth2ImplicitAuthenticatorTest {
     @Test
     @Tag("authoauthtwoimplicit016")
     @DisplayName("an implicit access token may contain a tab")
-    fun aTabIsAllowedInsideAnAccessToken() {
+    fun anImplicitAccessTokenMayContainATab() {
         val auth = createAuthenticator()
         auth.setAccessToken("a\tb")
         assertEquals("Bearer a\tb", runBlocking { auth.getAuthHeaders() }["Authorization"])
+    }
+
+    @Test
+    @Tag("merged274")
+    @DisplayName("the field that holds the token is declared volatile")
+    fun theFieldThatHoldsTheTokenIsDeclaredVolatile() {
+        val field = OAuth2ImplicitAuthenticator::class.java.getDeclaredField("accessToken")
+        assertTrue(
+            java.lang.reflect.Modifier
+                .isVolatile(field.modifiers),
+            "the token field is volatile",
+        )
     }
 }

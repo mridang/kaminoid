@@ -64,7 +64,7 @@ describe("HeaderSelector", () => {
     });
 
     // bhv: headers014
-    test("an empty media type is not a JSON media type", () => {
+    test("returns false for empty string", () => {
       expect(headerSelector.isJsonMime("")).toBe(false);
     });
   });
@@ -272,5 +272,15 @@ describe("HeaderSelector", () => {
       );
       expect(headers["Accept"]).toBeUndefined();
     });
+  });
+});
+
+describe("HeaderSelector shared media type checks", () => {
+  // bhv: merged198
+  it("a text plain media type is not treated as JSON", () => {
+    const headerSelector = new HeaderSelector();
+    expect(headerSelector.isJsonMime("text/plain")).toBe(false);
+    expect(headerSelector.isJsonMime("text/plain; charset=utf-8")).toBe(false);
+    expect(headerSelector.isJsonMime("application/problem+json")).toBe(true);
   });
 });

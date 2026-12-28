@@ -86,7 +86,7 @@ test('the followRedirects option defaults to true', function (): void {
     expect($opts->followRedirects)->toBeTrue();
 })->group('options020');
 
-test('the maxRedirects option defaults to null', function (): void {
+test('the max redirects option is unset by default and reads back as null', function (): void {
     $opts = TransportOptions::builder()->build();
     expect($opts->maxRedirects)->toBeNull();
 })->group('options025');
@@ -116,7 +116,7 @@ test('inject request ID defaults to false', function (): void {
     expect($opts->injectRequestId)->toBeFalse();
 })->group('options022');
 
-test('the builder carries every field it was given onto the built object', function (): void {
+test('the builder carries every field that is set onto the built object', function (): void {
     $opts = TransportOptions::builder()
         ->verifySsl(false)
         ->caCertPath('/path/to/ca.pem')
@@ -374,7 +374,7 @@ test('inspect masks the proxy password and sensitive default headers', function 
     expect($opts->proxy)->toBe('http://user:s3cr3t@proxy.example.com:8080');
 })->group('options023');
 
-test('the retry limit defaults to 2', function (): void {
+test('the retry limit defaults to two retries', function (): void {
     expect(TransportOptions::builder()->build()->maxRetries)->toBe(2);
     expect((new TransportOptions())->maxRetries)->toBe(2);
 })->group('options026');
@@ -491,7 +491,7 @@ test('a decoder registered under a non token name or under identity is refused n
     }
 })->group('transport802');
 
-test('an idempotency header is off by default and a name that is not a valid header name is refused', function (): void {
+test('an idempotency header is off by default, and a name that is not a valid header name is refused when the transport options are built', function (): void {
     expect(TransportOptions::builder()->build()->idempotencyHeader)->toBeNull();
     $options = TransportOptions::builder()->idempotencyHeader('{{idempotency.exampleHeader}}')->build();
     expect($options->idempotencyHeader)->toBe('{{idempotency.exampleHeader}}');
@@ -521,3 +521,48 @@ test('an attempt header is off by default and a name that is not a valid header 
         expect(fn () => new TransportOptions(attemptHeader: $name))->toThrow(\InvalidArgumentException::class, $message);
     }
 })->group('retries962');
+
+test('a header map given to an option is copied when the option is built', function (): void {
+    $headers = ['X-One' => '1'];
+    $builder = \{{invokerPackage}}\TransportOptions::builder()->defaultHeaders($headers);
+    $headers['X-One'] = 'changed';
+    $headers['X-Two'] = '2';
+
+    expect($builder->build()->defaultHeaders)->toBe(['X-One' => '1']);
+})->group('merged073');
+
+test('changing a builder after build leaves the object it built unchanged', function (): void {
+    $builder = \{{invokerPackage}}\TransportOptions::builder()->maxRetries(2);
+    $built = $builder->build();
+
+    $builder->maxRetries(5);
+
+    expect($built->maxRetries)->toBe(2);
+})->group('merged229');
+
+test('a compress requests setting that is not a boolean is refused with a message naming it', function (): void {
+    expect(fn () => TransportOptions::builder()->compressRequests('yes'))
+        ->toThrow(\TypeError::class, 'compressRequests');
+})->group('merged037');
+
+test('the first invalid option in a builder chain is the one reported', function (): void {
+    expect(fn () => TransportOptions::builder()->compressRequests('yes')->timeout(-1))
+        ->toThrow(\TypeError::class, 'compressRequests');
+})->group('merged276');
+
+test('the public cancellation token exposes only cancel and a cancelled flag', function (): void {
+    $class = new \ReflectionClass(CancellationToken::class);
+    $methods = array_map(
+        fn (\ReflectionMethod $method): string => $method->getName(),
+        $class->getMethods(\ReflectionMethod::IS_PUBLIC)
+    );
+    sort($methods);
+
+    expect($methods)->toBe(['cancel', 'isCancelled']);
+    expect($class->getProperties(\ReflectionProperty::IS_PUBLIC))->toBe([]);
+})->group('merged299');
+
+test('the cancellation handle is unset when none is supplied.', function (): void {
+    $opts = TransportOptions::builder()->build();
+    expect($opts->cancellationToken)->toBeNull();
+})->group('merged266');

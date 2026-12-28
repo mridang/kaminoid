@@ -45,8 +45,8 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticatorTest do
   end
 
   describe "OAuth2ClientCredentialsAuthenticator" do
-    @tag bhv: "auth004"
-    test "an authenticator with no credential source is refused at construction" do
+    @tag bhv: "merged034"
+    test "a client credentials authenticator refuses a missing client id or secret" do
       for {client_id, client_secret, field} <- [
             {nil, "my-client-secret", "client_id"},
             {"my-client-id", nil, "client_secret"}
@@ -134,7 +134,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticatorTest do
     end
 
     @tag bhv: "authoauthtwoclientcred011"
-    test "the token request carries the client id and client secret" do
+    test "the token request sends the client id and secret" do
       fake_client =
         FakeApiClient.new([
           %PetstoreClient.ApiHttpResponse{
@@ -542,7 +542,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticatorTest do
     end
 
     @tag bhv: "authbasic006"
-    test "the string form of the authenticator masks its secret" do
+    test "the string form of an oauth scheme masks the client secret" do
       auth = create_authenticator()
 
       refute inspect(auth) =~ "my-client-secret"
@@ -611,6 +611,38 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticatorTest do
       end
     end
 
+    @tag bhv: "merged205"
+    test "a token request body encodes non ASCII form values as UTF-8 percent escapes" do
+      fake_client =
+        FakeApiClient.new([
+          %PetstoreClient.ApiHttpResponse{
+            status_code: 200,
+            body: Jason.encode!(%{"access_token" => "tok1", "expires_in" => 3600})
+          }
+        ])
+
+      auth =
+        PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator.new(
+          "https://api.example.com",
+          "my-client-id",
+          "my-client-secret",
+          "https://auth.example.com/token",
+          ["café"]
+        )
+
+      auth =
+        PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator.set_api_client(
+          auth,
+          fake_client
+        )
+
+      PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator.auth_headers(auth)
+
+      body = FakeApiClient.last_body(fake_client)
+      assert String.contains?(body, "scope=caf%C3%A9")
+      assert URI.decode_query(body)["scope"] == "café"
+    end
+
     @tag bhv: "auth050"
     test "the client credentials grant posts the declared scopes joined by a plus to the token URL" do
       fake_client =
@@ -642,7 +674,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticatorTest do
     end
 
     @tag bhv: "authoauthtwoclientcred950"
-    test "the client credentials authenticator sends its token parameters hands its token to the listener and revokes it with its own client authentication" do
+    test "the client credentials authenticator sends its token parameters, hands its token to the listener and revokes it with its own client authentication" do
       fake_client =
         FakeApiClient.new([
           %PetstoreClient.ApiHttpResponse{
@@ -683,7 +715,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticatorTest do
     end
 
     @tag bhv: "authintegration950"
-    test "an error of the token listener on the renewal after a 401 reaches the caller" do
+    test "an error from the token listener on renewal after a 401 reaches the caller unchanged" do
       {:ok, tokens} = Agent.start_link(fn -> 0 end)
 
       adapter = fn request ->

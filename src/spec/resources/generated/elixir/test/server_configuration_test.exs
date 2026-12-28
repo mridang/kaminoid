@@ -132,8 +132,8 @@ defmodule PetstoreClient.ServerConfigurationTest do
                    fn -> PetstoreClient.Servers.by_name("missing") end
     end
 
-    @tag bhv: "langelixir019"
-    test "the allowed values of an enum server variable are shown as a comma separated list" do
+    @tag bhv: "merged139"
+    test "an invalid value for an enum server variable names the allowed values as a bracketed list" do
       config = %ServerConfiguration{
         url_template: "https://{env}.api.example.com",
         variables: %{
@@ -395,5 +395,21 @@ defmodule PetstoreClient.ServerConfigurationTest do
 
       assert ServerConfiguration.url(config) == "https://api.example.com/v1"
     end
+  end
+
+  @tag bhv: "merged219"
+  test "a variable default value drives the substituted server url" do
+    config = %ServerConfiguration{
+      url_template: "https://{region}.example.com/{basePath}",
+      variables: %{
+        "region" => %ServerVariable{default_value: "eu-west"},
+        "basePath" => %ServerVariable{default_value: "v7"}
+      }
+    }
+
+    assert ServerConfiguration.url(config) == "https://eu-west.example.com/v7"
+
+    assert PetstoreClient.Configuration.from_server(config).base_url ==
+             "https://eu-west.example.com/v7"
   end
 end

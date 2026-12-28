@@ -20,7 +20,7 @@ defmodule PetstoreClient.ValueSerializerTest do
 
   describe "path location" do
     @tag bhv: "serializationobject110"
-    test "null returns empty string for a path value" do
+    test "null returns an empty string for a path value" do
       assert PetstoreClient.ValueSerializer.serialize(nil, :path, "string") == ""
     end
 
@@ -87,7 +87,7 @@ defmodule PetstoreClient.ValueSerializerTest do
 
   describe "query location" do
     @tag bhv: "serializationparam067"
-    test "null returns null" do
+    test "a null parameter value serializes to null" do
       assert PetstoreClient.ValueSerializer.serialize(nil, :query, "string") == nil
     end
 
@@ -140,14 +140,14 @@ defmodule PetstoreClient.ValueSerializerTest do
     end
 
     @tag bhv: "serializationparam009"
-    test "an array is joined with spaces for space-separated values" do
+    test "array joins with space for ssv" do
       assert PetstoreClient.ValueSerializer.serialize(["a", "b", "c"], :query, "array",
                collection_format: :ssv
              ) == "a b c"
     end
 
     @tag bhv: "serializationparam010"
-    test "an array is joined with tabs for tab-separated values" do
+    test "array joins with tab for tsv" do
       assert PetstoreClient.ValueSerializer.serialize(["a", "b", "c"], :query, "array",
                collection_format: :tsv
              ) == "a\tb\tc"
@@ -168,7 +168,7 @@ defmodule PetstoreClient.ValueSerializerTest do
     end
 
     @tag bhv: "serializationparam007"
-    test "an array is joined with commas for comma-separated values" do
+    test "array joins with comma for csv" do
       assert PetstoreClient.ValueSerializer.serialize(["a", "b", "c"], :query, "array",
                collection_format: :csv
              ) == "a,b,c"
@@ -236,7 +236,7 @@ defmodule PetstoreClient.ValueSerializerTest do
 
   describe "header location" do
     @tag bhv: "serializationobject110"
-    test "null returns empty string for a header value" do
+    test "null returns an empty string for a header value" do
       assert PetstoreClient.ValueSerializer.serialize(nil, :header, "string") == ""
     end
 
@@ -256,7 +256,7 @@ defmodule PetstoreClient.ValueSerializerTest do
     end
 
     @tag bhv: "serializationparam005"
-    test "an array is joined with commas" do
+    test "a header array joins its values with commas" do
       assert PetstoreClient.ValueSerializer.serialize(["a", "b", "c"], :header, "array") ==
                "a,b,c"
     end
@@ -279,14 +279,14 @@ defmodule PetstoreClient.ValueSerializerTest do
     end
 
     @tag bhv: "serializationobject110"
-    test "null returns empty string for a cookie value" do
+    test "null returns an empty string for a cookie value" do
       assert PetstoreClient.ValueSerializer.serialize(nil, :cookie, "string") == ""
     end
   end
 
   describe "form location" do
     @tag bhv: "serializationobject110"
-    test "null returns empty string for a form value" do
+    test "null returns an empty string for a form value" do
       assert PetstoreClient.ValueSerializer.serialize(nil, :form, "string") == ""
     end
 
@@ -1128,7 +1128,7 @@ defmodule PetstoreClient.ValueSerializerTest do
     end
 
     @tag bhv: "serializationparam061"
-    test "null returns empty map" do
+    test "a null deep object parameter serializes to no pairs" do
       result = PetstoreClient.ValueSerializer.serialize_deep_object("filter", nil)
       assert result == []
     end
@@ -1148,22 +1148,22 @@ defmodule PetstoreClient.ValueSerializerTest do
     end
 
     @tag bhv: "serializationparam092"
-    test "a space is encoded as %20" do
+    test "a space in a path value is percent encoded as a percent twenty sequence" do
       assert PetstoreClient.ValueSerializer.serialize("a b", :path, "string") == "a%20b"
     end
 
     @tag bhv: "serializationparam091"
-    test "a slash is percent-encoded" do
+    test "a slash in a path value is percent-encoded" do
       assert PetstoreClient.ValueSerializer.serialize("a/b", :path, "string") == "a%2Fb"
     end
 
     @tag bhv: "serializationparam079"
-    test "a question mark is percent-encoded" do
+    test "a question mark in a path value is percent-encoded" do
       assert PetstoreClient.ValueSerializer.serialize("a?b", :path, "string") == "a%3Fb"
     end
 
     @tag bhv: "serializationparam043"
-    test "a hash is percent-encoded" do
+    test "a hash sign in a path value is percent-encoded" do
       assert PetstoreClient.ValueSerializer.serialize("a#b", :path, "string") == "a%23b"
     end
 
@@ -1243,13 +1243,13 @@ defmodule PetstoreClient.ValueSerializerTest do
     end
 
     @tag bhv: "serializationparam103"
-    test "a Unicode character is percent-encoded as its UTF-8 bytes" do
+    test "unicode encoded as UTF-8 percent" do
       assert PetstoreClient.ValueSerializer.serialize("日本", :path, "string") ==
                "%E6%97%A5%E6%9C%AC"
     end
 
     @tag bhv: "serializationparam034"
-    test "an empty string is kept as an empty value" do
+    test "an empty string path value is kept as an empty string" do
       assert PetstoreClient.ValueSerializer.serialize("", :path, "string") == ""
     end
 
@@ -1259,7 +1259,7 @@ defmodule PetstoreClient.ValueSerializerTest do
     end
 
     @tag bhv: "serializationparam089"
-    test "the simple style encodes the value" do
+    test "a scalar in the simple style is percent-encoded" do
       result =
         PetstoreClient.ValueSerializer.serialize_styled(
           "color",
@@ -1329,7 +1329,7 @@ defmodule PetstoreClient.ValueSerializerTest do
     end
 
     @tag bhv: "serializationparam059"
-    test "the matrix style encodes the value" do
+    test "a matrix style path value is written with its prefix and percent-encoded" do
       result =
         PetstoreClient.ValueSerializer.serialize_styled(
           "color",
@@ -1345,7 +1345,7 @@ defmodule PetstoreClient.ValueSerializerTest do
     end
 
     @tag bhv: "serializationparam053"
-    test "the label style encodes the value" do
+    test "a label style path value is written with its prefix and percent-encoded" do
       result =
         PetstoreClient.ValueSerializer.serialize_styled(
           "color",
@@ -1876,5 +1876,78 @@ defmodule PetstoreClient.ValueSerializerTest do
 
       assert vs.allow_reserved_in_path("%2f") == "/"
     end
+  end
+
+  @tag bhv: "merged080"
+  test "a json content value in a cookie is fully percent encoded." do
+    json = PetstoreClient.ObjectSerializer.serialize(%{"id" => [1, 2], "tag" => "a.b:c"})
+
+    assert PetstoreClient.ValueSerializer.encode_content_cookie(json) ==
+             "%7B%22id%22%3A%5B1%2C2%5D%2C%22tag%22%3A%22a%2Eb%3Ac%22%7D"
+  end
+
+  @tag bhv: "merged082"
+  test "a json content value in a path is percent encoded once." do
+    json = PetstoreClient.ObjectSerializer.serialize(%{"q" => "100%25 a/b"})
+
+    assert PetstoreClient.ValueSerializer.encode_path_segment(json) ==
+             "%7B%22q%22:%22100%2525%20a%2Fb%22%7D"
+  end
+
+  @tag bhv: "merged153"
+  test "a number has one text in every location and a value that is not finite is refused." do
+    vs = PetstoreClient.ValueSerializer
+    serializer = PetstoreClient.ObjectSerializer
+
+    for {value, text} <- [{1.5, "1.5"}, {-7, "-7"}, {Decimal.new("10.50"), "10.50"}] do
+      for {location, style} <- [
+            {:path, "simple"},
+            {:query, "form"},
+            {:header, "simple"},
+            {:cookie, "form"}
+          ] do
+        assert vs.serialize_styled("n", value, location, "number", nil, style, false) == text
+      end
+
+      assert serializer.to_form_value(value) == text
+      assert serializer.serialize(value) == text
+    end
+
+    assert_raise PetstoreClient.Errors.SerializationException, fn ->
+      vs.serialize_styled("n", Decimal.new("Infinity"), :query, "number", nil, "form", false)
+    end
+
+    assert_raise PetstoreClient.Errors.SerializationException, fn ->
+      serializer.serialize(Decimal.new("NaN"))
+    end
+  end
+
+  @tag bhv: "merged199"
+  test "a tilde in each element of a styled array is kept literal." do
+    vs = PetstoreClient.ValueSerializer
+
+    assert vs.serialize_styled("ids", ["~a", "b~c"], :path, "array", nil, "simple", false) ==
+             "~a,b~c"
+
+    assert vs.serialize_styled("ids", ["~a", "b~c"], :path, "array", nil, "label", true) ==
+             ".~a.b~c"
+
+    assert vs.serialize_styled("ids", ["~a", "b~c"], :path, "array", nil, "matrix", false) ==
+             ";ids=~a,b~c"
+  end
+
+  @tag bhv: "merged151"
+  test "a null cookie value is written as an empty string." do
+    assert PetstoreClient.ObjectSerializer.to_cookie_value(nil) == ""
+
+    assert PetstoreClient.ValueSerializer.serialize_styled(
+             "session",
+             nil,
+             :cookie,
+             "string",
+             nil,
+             "form",
+             true
+           ) == ""
   end
 end

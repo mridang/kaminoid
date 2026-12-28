@@ -141,7 +141,7 @@ class TestOAuth2PasswordAuthenticator:
         assert "password=testpass" in body
 
     @pytest.mark.bhv("authoauthtwoclientcred011")
-    def test_sends_client_id_and_secret(self) -> None:
+    def test_the_token_request_sends_the_client_id_and_secret(self) -> None:
         auth, api_client = _create_authenticator_with_client()
 
         auth.get_auth_headers()
@@ -152,7 +152,9 @@ class TestOAuth2PasswordAuthenticator:
         assert "client_secret=my_client_secret" in body
 
     @pytest.mark.bhv("authoauthtwoclientcred008")
-    def test_returns_authorization_bearer_header(self) -> None:
+    def test_the_access_token_is_returned_as_a_bearer_authorization_header(
+        self,
+    ) -> None:
         auth = _create_authenticator()
         api_client = _ScriptedApiClient(
             ApiHttpResponse(
@@ -211,7 +213,7 @@ class TestOAuth2PasswordAuthenticator:
         assert "refresh_token=ref1" in body
 
     @pytest.mark.bhv("authoauthtwoauthcode014")
-    def test_get_host_returns_configured_host(self) -> None:
+    def test_the_authenticator_reports_the_host_it_was_configured_with(self) -> None:
         auth = _create_authenticator()
 
         assert auth.get_host() == "https://api.example.com"
@@ -250,7 +252,9 @@ class TestOAuth2PasswordAuthenticator:
         assert decoded == "id%2Bwith%2Fspecial:secret%26with%3Dstuff"
 
     @pytest.mark.bhv("authbasic006")
-    def test_the_password_authenticator_hides_its_secrets_when_printed(self) -> None:
+    def test_the_string_form_of_the_password_scheme_masks_the_client_secret_and_the_password(
+        self,
+    ) -> None:
         """The repr masks both client_secret and password and leaks neither."""
         auth = _create_authenticator()
         rendered = repr(auth)
@@ -296,17 +300,6 @@ class TestOAuth2PasswordImmutability:
             cast(Any, auth).username = "mallory"
         with pytest.raises(dataclasses.FrozenInstanceError):
             cast(Any, auth).client_secret = "rotated"
-
-    @pytest.mark.bhv("langpython109")
-    def test_two_password_authenticators_with_equal_credentials_are_never_equal(
-        self,
-    ) -> None:
-        first = _create_authenticator()
-        second = _create_authenticator()
-
-        assert first != second
-        assert first == first
-        assert len({first, second}) == 2
 
 
 def _token_reply(**fields: object) -> ApiHttpResponse:
@@ -580,7 +573,7 @@ class TestPasswordWireEncoding:
 
 class TestLegacyAuthWrapper:
     @pytest.mark.bhv("authoauthtwoauthcode020")
-    def test_scheme_wrapper_sends_the_spec_scopes_and_urls(
+    def test_the_password_scheme_wrapper_sends_the_spec_scopes_and_urls(
         self,
     ) -> None:
         from petstore_client.auth.oauth.legacy_auth_password_authenticator import (

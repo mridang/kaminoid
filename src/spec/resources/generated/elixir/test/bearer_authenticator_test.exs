@@ -147,13 +147,22 @@ defmodule PetstoreClient.Auth.BearerAuthenticatorTest do
     # RFC 7230 §3.2.6 — field-value is HTAB / SP / VCHAR / obs-text. Reject
     # CR/LF (header injection) and non-ASCII (silent UTF-8 mangling).
     @tag bhv: "authbearer012"
-    test "rejects CR LF and non ASCII characters per RFC 7230" do
+    test "rejects crlf and non ascii characters that rfc 7230 forbids" do
       assert_raise ArgumentError, fn ->
         BearerAuthenticator.new("https://api.example.com", "tok\r\nInjected: yes")
       end
 
       assert_raise ArgumentError, fn ->
         BearerAuthenticator.new("https://api.example.com", "ñoño")
+      end
+    end
+
+    @tag bhv: "authbearer012"
+    test "a bearer token that is empty or not printable is rejected at construction" do
+      for token <- ["", "tok\u0001", "ñoño"] do
+        assert_raise ArgumentError, fn ->
+          BearerAuthenticator.new("https://api.example.com", token)
+        end
       end
     end
 
@@ -220,16 +229,16 @@ defmodule PetstoreClient.Auth.BearerAuthenticatorTest do
       assert BearerAuthenticator.auth_headers(auth)["Authorization"] == "Bearer explicit-token"
     end
 
-    @tag bhv: "authscheme011"
-    test "an empty environment variable of a second bearer scheme counts as unset and fails naming it" do
+    @tag bhv: "auth004"
+    test "an authenticator with no credential source is refused at construction" do
       name = "SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN"
-      message = "Missing the credential 'token': pass it, or set the environment variable #{name}"
+      System.delete_env(name)
 
-      System.put_env(name, "")
-
-      assert_raise ArgumentError, message, fn ->
-        BearerAuthenticator.new("https://api.example.com", nil)
-      end
+      assert_raise ArgumentError,
+                   "Missing the credential 'token': pass it, or set the environment variable #{name}",
+                   fn ->
+                     BearerAuthenticator.new("https://api.example.com", nil)
+                   end
     end
 
     @tag bhv: "lifecycle013"
@@ -437,5 +446,90 @@ defmodule PetstoreClient.Auth.BearerAuthenticatorTest do
                    "Missing the credential 'token': pass it, or set the environment variable #{name}",
                    fn -> BearerAuthenticator.new("https://api.example.com", nil) end
     end
+  end
+
+  @tag bhv: "merged003"
+  test "a bearer authenticator refuses an empty token when it is built" do
+    for token <- ["", "   "] do
+      assert_raise ArgumentError, "Bearer token must not be empty", fn ->
+        BearerAuthenticator.new("https://api.example.com", token)
+      end
+    end
+  end
+
+  @tag bhv: "merged005"
+  test "a bearer token with ordinary punctuation is accepted and sent" do
+    token = "abc.def-123_ghi~jkl+mno/pqr=="
+    authenticator = BearerAuthenticator.new("https://api.example.com", token)
+    test_pid = self()
+
+    adapter = fn request ->
+      send(test_pid, {:authorization, Req.Request.get_header(request, "authorization")})
+      {request, Req.Response.new(status: 200, body: "")}
+    end
+
+    transport = PetstoreClient.TransportOptions.new(req_options: [adapter: adapter])
+
+    state = %{
+      config: PetstoreClient.Configuration.new(base_url: "https://api.example.com"),
+      api_client: PetstoreClient.DefaultApiClient.new(transport),
+      authenticator: authenticator
+    }
+
+    assert {:ok, _} =
+             PetstoreClient.Api.BaseApi.invoke_api(
+               state,
+               :get,
+               "/things",
+               %{},
+               %{},
+               nil,
+               ["application/json"],
+               "application/json",
+               nil
+             )
+
+    expected = "Bearer " <> token
+    assert_received {:authorization, [^expected]}
+  end
+
+  @tag bhv: "merged044"
+  test "a credential given in code is used when the environment variable is empty" do
+    System.put_env("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN", "")
+
+    auth = BearerAuthenticator.new("https://api.example.com", "given-in-code")
+
+    assert BearerAuthenticator.auth_headers(auth) == %{"Authorization" => "Bearer given-in-code"}
+  end
+
+  @tag bhv: "merged197"
+  test "a synchronous token provider also serves the synchronous header getter" do
+    auth = BearerAuthenticator.new("https://api.example.com", fn -> "from-provider" end)
+
+    assert BearerAuthenticator.auth_headers(auth) == %{"Authorization" => "Bearer from-provider"}
+  end
+
+  @tag bhv: "merged203"
+  test "a token provider is asked again for each request" do
+    {:ok, issued} = Agent.start_link(fn -> 0 end)
+    provider = fn -> "token-#{Agent.get_and_update(issued, &{&1 + 1, &1 + 1})}" end
+    auth = BearerAuthenticator.new("https://api.example.com", provider)
+
+    sent = for _ <- 1..3, do: BearerAuthenticator.auth_headers(auth)["Authorization"]
+
+    assert sent == ["Bearer token-1", "Bearer token-2", "Bearer token-3"]
+  end
+
+  @tag bhv: "merged233"
+  test "concurrent reads of a token provider each receive the same token" do
+    auth = BearerAuthenticator.new("https://api.example.com", fn -> "shared-token" end)
+
+    results =
+      1..32
+      |> Enum.map(fn _ -> Task.async(fn -> BearerAuthenticator.auth_headers(auth) end) end)
+      |> Task.await_many()
+
+    assert length(results) == 32
+    assert Enum.uniq(results) == [%{"Authorization" => "Bearer shared-token"}]
   end
 end

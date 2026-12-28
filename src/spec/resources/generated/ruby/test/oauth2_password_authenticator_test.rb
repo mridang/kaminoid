@@ -82,7 +82,7 @@ describe Petstore::Client::Auth::OAuth::OAuth2PasswordAuthenticator do
   end
 
   # bhv: authoauthtwoclientcred011
-  it 'sends client id and secret' do
+  it 'the token request sends the client id and secret' do
     client = FakePasswordClient.new([
                                       { status: 200, body: { 'access_token' => 'pw_tok', 'expires_in' => 3600 } }
                                     ])
@@ -103,7 +103,7 @@ describe Petstore::Client::Auth::OAuth::OAuth2PasswordAuthenticator do
   end
 
   # bhv: authoauthtwoclientcred008
-  it 'returns authorization bearer header' do
+  it 'the access token is returned as a bearer authorization header' do
     client = FakePasswordClient.new([
                                       { status: 200, body: { 'access_token' => 'pw_tok', 'expires_in' => 3600 } }
                                     ])
@@ -138,7 +138,7 @@ describe Petstore::Client::Auth::OAuth::OAuth2PasswordAuthenticator do
   end
 
   # bhv: authoauthtwopassword004
-  it 'invalidateAccessToken keeps the refresh token and refreshes with it' do
+  it 'invalidate access token keeps the refresh token and refreshes with it' do
     client = FakePasswordClient.new([
                                       { status: 200, body: { 'access_token' => 'pw_tok', 'refresh_token' => 'ref_tok', 'expires_in' => 3600 } },
                                       { status: 200, body: { 'access_token' => 'pw_tok_refreshed', 'expires_in' => 3600 } }
@@ -181,7 +181,7 @@ describe Petstore::Client::Auth::OAuth::OAuth2PasswordAuthenticator do
   end
 
   # bhv: authoauthtwoauthcode014
-  it 'get host returns configured host' do
+  it 'the authenticator reports the host it was configured with' do
     auth = Petstore::Client::Auth::OAuth::OAuth2PasswordAuthenticator.new(
       'https://api.example.com',
       'my_client_id',
@@ -224,7 +224,7 @@ describe Petstore::Client::Auth::OAuth::OAuth2PasswordAuthenticator do
   end
 
   # bhv: authbasic006
-  it 'the password authenticator hides its secrets when printed' do
+  it 'the string form of the password scheme masks the client secret and the password' do
     # client-secret-leak-in-default-repr: the default Object#inspect dumps
     # every instance variable, leaking @client_secret and @password into
     # logs / error messages. The overridden inspect must mask both.
@@ -269,7 +269,7 @@ describe Petstore::Client::Auth::OAuth::OAuth2PasswordAuthenticator do
   end
 
   # bhv: authoauthtwopassword017
-  it 'the first grant goes to tokenUrl and the refresh grant to refreshUrl' do
+  it 'the first grant goes to token url and the refresh grant to refresh url' do
     client = FakePasswordClient.new([
                                       { status: 200, body: { 'access_token' => 'pw_tok', 'refresh_token' => 'ref_tok', 'expires_in' => -1 } },
                                       { status: 200, body: { 'access_token' => 'pw_tok_refreshed', 'expires_in' => 3600 } }
@@ -352,7 +352,7 @@ describe Petstore::Client::Auth::OAuth::OAuth2PasswordAuthenticator do
   end
 
   # bhv: authoauthtwopassword020
-  it 'without a refreshUrl the refresh grant also goes to tokenUrl' do
+  it 'without a refresh url the refresh grant also goes to token url' do
     client = FakePasswordClient.new([
                                       { status: 200, body: { 'access_token' => 'pw_tok', 'refresh_token' => 'ref_tok', 'expires_in' => -1 } },
                                       { status: 200, body: { 'access_token' => 'pw_tok_refreshed', 'expires_in' => 3600 } }

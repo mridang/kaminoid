@@ -608,7 +608,7 @@ test('malformed discovery document raises serialization exception', function ():
         });
 })->group('authoidc016');
 
-test('raises when no api client injected', function (): void {
+test('a call without an injected api client raises an error', function (): void {
     $authenticator = new OpenIdConnectAuthenticator(
         'https://api.example.com',
         'https://auth.example.com/.well-known/openid-configuration',
@@ -624,7 +624,7 @@ test('raises when no api client injected', function (): void {
         });
 })->group('authoauthtwotokenmgr030');
 
-test('the authenticator host is the configured host', function (): void {
+test('the authenticator reports the host it was configured with', function (): void {
     $authenticator = new OpenIdConnectAuthenticator(
         'https://api.example.com',
         'https://auth.example.com/.well-known/openid-configuration',
@@ -1038,20 +1038,21 @@ test('after the cached discovery document expires later calls use the newly fetc
 })->group('auth029');
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
-test('a discovery document that does not parse or is no object has its own error text without parser detail', function (string $body, string $message): void {
+test('a discovery document that does not parse raises the serialization error with no parser detail', function (string $body, string $message): void {
     $client = new MockTokenApiClient();
     $client->enqueueResponse(new ApiHttpResponse(200, $body, new ResponseHeaders(['Content-Type' => 'text/html'])));
     $authenticator = makeOpenIdConnectAuthenticatorForErrors($client);
 
     expect(fn (): string => $authenticator->buildAuthorizationUrl())->toThrow(new SerializationException($message));
-})->group('langphp086')->with([
+})->group('merged061')->with([
     'an HTML page' => ['<html></html>', 'OIDC discovery document is not valid JSON'],
     'an empty body' => ['', 'OIDC discovery document is not valid JSON'],
     'a list' => ['["issuer"]', 'OIDC discovery document is not a JSON object'],
     'a number' => ['1', 'OIDC discovery document is not a JSON object'],
 ]);
 
-test('a discovery request is retried after a 503 and the token request is sent once', function (): void {
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
+test('a discovery request answered with a 503 is sent again under the transport retry settings, and the authorization url is then built', function (): void {
     $sent = [];
     $factory = function (string $method, string $url) use (&$sent): MockResponse {
         $sent[] = $method . ' ' . $url;
@@ -1382,7 +1383,7 @@ test('a rejected id token leaves no session behind', function (): void {
     expect(fn () => $authenticator->getAuthHeaders())->toThrow(\LogicException::class);
 })->group('authoidc041');
 
-test('an empty environment variable for the sso auth scheme counts as unset', function (): void {
+test('an empty sso auth credential variable makes construction fail and the error names it', function (): void {
     $variables = [
         'SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_ID' => '',
         'SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_SECRET' => 'secret',
@@ -1404,7 +1405,7 @@ test('an empty environment variable for the sso auth scheme counts as unset', fu
 })->group('authscheme008');
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
-test('a token restored before the first discovery needs no code exchange and a revoked one needs a new one', function (): void {
+test('a token restored before discovery authenticates without a code exchange, and after it is revoked the authenticator raises the must-exchange-code error', function (): void {
     $client = makeOpenIdConnectMockClientWithDiscovery();
     $client->enqueueResponse(new ApiHttpResponse(200, '', new ResponseHeaders([])));
     $authenticator = new OpenIdConnectAuthenticator(

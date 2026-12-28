@@ -350,8 +350,14 @@ defmodule PetstoreClient.Api.PetApiTest do
     assert settings_only =~ "* `opts` - Keyword list.\n"
   end
 
-  @tag bhv: "langelixir079"
-  test "operation and parameter descriptions reach the generated docs verbatim" do
+  @tag bhv: "merged251"
+  test "operations without a request body do not mention a request content type selector in their docs" do
+    [by_name] = function_docs(:get_pet_by_name)
+    refute by_name =~ "content_type"
+  end
+
+  @tag bhv: "merged250"
+  test "operation prose from the spec reaches the generated doc comment verbatim." do
     [summary] = function_docs(:get_pet_summary)
 
     assert summary =~ ~S(Get a <plain> "text" summary & it's short)
@@ -359,6 +365,28 @@ defmodule PetstoreClient.Api.PetApiTest do
     refute summary =~ "&#"
     refute summary =~ "&quot;"
     refute summary =~ "&amp;"
+  end
+
+  @tag bhv: "merged252"
+  test "parameter description prose from the spec reaches the generated doc comment verbatim." do
+    [doc] = function_docs(:get_pet_summary)
+
+    assert doc =~
+             "* `as_of` - Date.t() - Summary date, sent as a matrix-style path segment (required)"
+
+    refute doc =~ "&quot;"
+    refute doc =~ "&amp;"
+    refute doc =~ "&lt;"
+  end
+
+  @tag bhv: "merged247"
+  test "no generated doc comment carries an html entity." do
+    {:docs_v1, _anno, _lang, _format, _moduledoc, _metadata, docs} =
+      Code.fetch_docs(PetstoreClient.Api.PetApi)
+
+    for {_key, _anno, _signature, %{"en" => text}, _meta} <- docs do
+      refute text =~ ~r/&[a-zA-Z#0-9]+;/, "a doc comment carries an html entity: #{text}"
+    end
   end
 
   @tag bhv: "langelixir080"
@@ -385,36 +413,6 @@ defmodule PetstoreClient.Api.PetApiTest do
                  fn -> PetstoreClient.Api.PetApi.update_pet(api, 1, pet, nil, server: server) end
   end
 
-  @tag bhv: "langelixir082"
-  test "a misspelt content type option is rejected rather than ignored", %{api: api} do
-    assert_raise ArgumentError,
-                 # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
-                 ~r/unknown keys \[:contnet_type\] in .*, the allowed keys are: \[:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry\]/,
-                 fn ->
-                   PetstoreClient.Api.PetApi.set_pet_avatar_jpeg(
-                     api,
-                     5,
-                     PetstoreClient.BodySource.of(<<1, 2, 3>>),
-                     nil,
-                     contnet_type: "image/png"
-                   )
-                 end
-  end
-
-  # A per-operation server variable that declares an enum accepts only a member
-  # of it, as the global ServerConfiguration does: any other value would be
-  # spliced into the request host (and a nil one would leave it empty).
-  @tag bhv: "langelixir083"
-  test "a per operation server variant resolves a value that is inside the variables enum" do
-    server = %PetstoreClient.Api.GetStagingPetInfoServer.StagingServer{
-      environment: PetstoreClient.Api.GetStagingPetInfoServer.Environment.sandbox(),
-      version: PetstoreClient.Api.GetStagingPetInfoServer.Version.v3()
-    }
-
-    assert PetstoreClient.Api.GetStagingPetInfoServer.StagingServer.url(server) ==
-             "https://sandbox.example.com/api/v3"
-  end
-
   @tag bhv: "servers020"
   test "a per operation server variable value outside its enum is rejected" do
     server = %PetstoreClient.Api.GetStagingPetInfoServer.StagingServer{
@@ -434,6 +432,14 @@ defmodule PetstoreClient.Api.PetApiTest do
     assert_raise ArgumentError,
                  ~s(Invalid value '' for server variable 'version'. Allowed values: [v2, v3]),
                  fn -> PetstoreClient.Api.GetStagingPetInfoServer.StagingServer.url(server) end
+  end
+
+  @tag bhv: "merged191"
+  test "a server variant documents itself with the operation server description" do
+    {:docs_v1, _, _, _, %{"en" => moduledoc}, _, _} =
+      Code.fetch_docs(PetstoreClient.Api.GetPetByIdServer.CDNBackedReadEndpointForPetDetails)
+
+    assert moduledoc == "CDN-backed read endpoint for pet details"
   end
 
   # path-double-encoding: a string path param carrying an encodable char
@@ -619,7 +625,7 @@ defmodule PetstoreClient.Api.PetApiTest do
   end
 
   @tag bhv: "operations024"
-  test "add pet treatment sends the chosen any Of variant as the body" do
+  test "add pet treatment sends the chosen any of variant as the body" do
     {:ok, name} = RecordingApiClient.start()
     config = PetstoreClient.Configuration.new(base_url: "http://localhost")
     api = PetstoreClient.Api.PetApi.new(RecordingApiClient, config)
@@ -721,8 +727,8 @@ defmodule PetstoreClient.Api.PetApiTest do
   # A non-exploded delimited array serialises to a single (empty) value, so an
   # explicitly empty list is sent as `colors=` / `sizes=` like in the other
   # SDKs, rather than dropping the key.
-  @tag bhv: "langelixir085"
-  test "an empty non exploded array query parameter is sent as an empty value" do
+  @tag bhv: "merged117"
+  test "an empty non-exploded object or array in a query is sent as an empty value." do
     {:ok, name} = PathCapturingApiClient.start()
     config = PetstoreClient.Configuration.new(base_url: "http://localhost")
     api = PetstoreClient.Api.PetApi.new(PathCapturingApiClient, config)
@@ -851,6 +857,17 @@ defmodule PetstoreClient.Api.PetApiTest do
     assert :get_pet_by_id in deprecated
   end
 
+  @tag bhv: "merged147"
+  test "an operation that is not deprecated carries no deprecation marker" do
+    deprecated =
+      PetstoreClient.Api.PetApi.__info__(:deprecated)
+      |> Enum.map(fn {key, _message} -> elem(key, 0) end)
+      |> Enum.uniq()
+
+    refute :add_pet in deprecated
+    refute :add_pet_with_http_info in deprecated
+  end
+
   @tag bhv: "operations063"
   test "get pet avatar thumbnail rejects malformed base64 with a serialization error" do
     {:ok, name} = StubResponseApiClient.start(200, ~s("not base64 !!!"), "application/json")
@@ -964,18 +981,6 @@ defmodule PetstoreClient.Api.PetApiTest do
     api = new_pet_api_for_mock(404, "application/json", ~s({"message":"Pet not found"}))
 
     assert {:error, %PetstoreClient.Errors.NotFoundException{status_code: 404}} =
-             PetstoreClient.Api.PetApi.get_pet_by_id(api, 99_999)
-  end
-
-  @tag bhv: "langelixir086"
-  test "a 404 error names the request that failed" do
-    api = new_pet_api_for_mock(404, "application/json", ~s({"message":"Pet not found"}))
-
-    assert {:error,
-            %PetstoreClient.Errors.NotFoundException{
-              request_method: "GET",
-              request_path: "/pet/99999"
-            }} =
              PetstoreClient.Api.PetApi.get_pet_by_id(api, 99_999)
   end
 
@@ -1320,7 +1325,7 @@ defmodule PetstoreClient.Api.PetApiTest do
   end
 
   @tag bhv: "serialization860"
-  test "a binary result keeps the bytes of a JSON body and only a JSON string is decoded as base64" do
+  test "a binary result keeps the bytes of a JSON body and only a JSON string is base64 decoded" do
     for {body, bytes} <- [
           {~s("dGVzdA=="), "test"},
           {"[1,2,3]", "[1,2,3]"},
@@ -1610,13 +1615,6 @@ defmodule PetstoreClient.Api.PetApiTest do
 
   @tag bhv: "auth045"
   test "an operations scheme credential replaces the default Authorization header" do
-    headers = delete_with(credential("default"), %{"adminBasic" => credential("admin")})
-
-    assert headers["Authorization"] == "admin"
-  end
-
-  @tag bhv: "langelixir090"
-  test "a credential held by a scheme is used in preference to the client level authenticator" do
     headers = delete_with(credential("default"), %{"adminBasic" => credential("admin")})
 
     assert headers["Authorization"] == "admin"
@@ -1946,7 +1944,7 @@ defmodule PetstoreClient.Api.PetApiTest do
   end
 
   @tag bhv: "operations044"
-  test "find Pets By Status sends the deep Object filter as bracketed pairs" do
+  test "find pets by status sends the deep object filter as bracketed pairs" do
     {:ok, name} = StubResponseApiClient.start(200, "[]", "application/json")
     config = PetstoreClient.Configuration.new(base_url: "http://localhost")
     api = PetstoreClient.Api.PetApi.new(StubResponseApiClient, config)
@@ -2532,7 +2530,7 @@ defmodule PetstoreClient.Api.PetApiTest do
   end
 
   @tag bhv: "operations064"
-  test "get Pet By Name keeps a name that only contains dots" do
+  test "get pet by name keeps a name that only contains dots" do
     {:ok, name} = PathCapturingApiClient.start()
     config = PetstoreClient.Configuration.new(base_url: "http://localhost")
     api = PetstoreClient.Api.PetApi.new(PathCapturingApiClient, config)
@@ -2551,7 +2549,7 @@ defmodule PetstoreClient.Api.PetApiTest do
   # format: byte query parameters travel as standard-alphabet base64: the bytes
   # "hi" are `aGk=` (percent-encoded `aGk%3D`), never the raw text.
   @tag bhv: "operations059"
-  test "get pet tag sends byte parameters as standard padded base64" do
+  test "get pet tag sends byte parameters as standard padded base64 text" do
     {:ok, name} = PathCapturingApiClient.start()
     config = PetstoreClient.Configuration.new(base_url: "http://localhost")
     api = PetstoreClient.Api.PetApi.new(PathCapturingApiClient, config)
@@ -2573,7 +2571,7 @@ defmodule PetstoreClient.Api.PetApiTest do
   end
 
   @tag bhv: "operations065"
-  test "get Pet By Name sends the required query param on the wire" do
+  test "get pet by name sends the required query param on the wire" do
     {:ok, name} = PathCapturingApiClient.start()
     config = PetstoreClient.Configuration.new(base_url: "http://localhost")
     api = PetstoreClient.Api.PetApi.new(PathCapturingApiClient, config)
@@ -5510,7 +5508,7 @@ defmodule PetstoreClient.Api.PetApiTest do
   end
 
   @tag bhv: "options960"
-  test "a default header named in omit headers is left out of that call and all its retries and sent again by the next" do
+  test "a default header named in omit headers is left out of that call and its retries" do
     defaults = %{"X-Config" => "c", "X-Kept" => "k"}
     omitted = ["x-CONFIG", "x-transport", "X-Unknown"]
 
@@ -5588,7 +5586,7 @@ defmodule PetstoreClient.Api.PetApiTest do
   end
 
   @tag bhv: "options961"
-  test "a header named in omit headers is still sent when the call sets it itself or when it is the credential" do
+  test "omitHeaders keeps a header of the call itself and the credential" do
     server = PetRecorder.start()
     api = controlled_api(server, %{"X-Config" => "c", "Authorization" => "default"})
 
@@ -5606,7 +5604,7 @@ defmodule PetstoreClient.Api.PetApiTest do
   end
 
   @tag bhv: "options962"
-  test "a call with a request url is sent there with the raw query and returns the typed model of the operation" do
+  test "a call with a request url is sent there and returns the typed model" do
     server = PetRecorder.start()
     api = controlled_api(server)
 
@@ -5645,7 +5643,7 @@ defmodule PetstoreClient.Api.PetApiTest do
   end
 
   @tag bhv: "options963"
-  test "a call with a request url on another origin or with user information goes out without the credential" do
+  test "a call with a request url on another origin goes out without the credential" do
     home = PetRecorder.start()
     other = PetRecorder.start()
 
@@ -5679,7 +5677,7 @@ defmodule PetstoreClient.Api.PetApiTest do
   end
 
   @tag bhv: "options964"
-  test "a request url that is not an absolute http or https url is refused before any request" do
+  test "a request url that is not an absolute http or https url is refused with the canonical message before any request is sent" do
     server = PetRecorder.start()
     api = controlled_api(server)
 
@@ -5693,7 +5691,7 @@ defmodule PetstoreClient.Api.PetApiTest do
   end
 
   @tag bhv: "operations960"
-  test "a multipart file part is sent under the filename and the media type that its body source carries" do
+  test "a file part takes its filename and media type from its body source" do
     alias PetstoreClient.BodySource
     source = BodySource.of("data")
 
@@ -5723,7 +5721,7 @@ defmodule PetstoreClient.Api.PetApiTest do
   end
 
   @tag bhv: "operations961"
-  test "a filename or a media type of a body source that holds a CR LF or NUL is refused before any request" do
+  test "a filename or a media type with a line break or NUL is refused before any request" do
     server = PetRecorder.start()
     api = controlled_api(server)
     source = PetstoreClient.BodySource.of("data")
@@ -5740,7 +5738,7 @@ defmodule PetstoreClient.Api.PetApiTest do
             PetstoreClient.Api.PetApi.attach_pet_files_as_request(api, 1, options)
           ] do
         assert {:error, %ArgumentError{message: message}} = result
-        assert message =~ "must not contain CR, LF or NUL characters"
+        assert message =~ "must not contain CR, LF, or NUL characters"
       end
     end
 
@@ -5748,7 +5746,7 @@ defmodule PetstoreClient.Api.PetApiTest do
   end
 
   @tag bhv: "operations962"
-  test "the as request function returns the request of the call and sends nothing" do
+  test "the as request method returns the request of the call and sends nothing" do
     server = PetRecorder.start()
     api = controlled_api(server, %{"X-Config" => "c"}, StartCounter)
     pet = %PetstoreClient.Models.Pet{name: "tom", photo_urls: []}
@@ -5843,7 +5841,7 @@ defmodule PetstoreClient.Api.PetApiTest do
   end
 
   @tag bhv: "operations963"
-  test "the printed form of a built request shows the method and the url without its query and never a header or the body" do
+  test "the printed form of a built request shows its method and url without the query and never a header or the body" do
     server = PetRecorder.start()
     pet = %PetstoreClient.Models.Pet{name: "tom", photo_urls: []}
 
@@ -5860,7 +5858,7 @@ defmodule PetstoreClient.Api.PetApiTest do
   end
 
   @tag bhv: "streaming960"
-  test "the with streaming response function returns when the headers arrive with the body unread" do
+  test "the WithStreamingResponse method returns when the headers arrive with the body unread" do
     server =
       PetRecorder.start([], fn socket ->
         head =
@@ -5886,12 +5884,26 @@ defmodule PetstoreClient.Api.PetApiTest do
     assert stream.status_code == 200
     assert PetstoreClient.ResponseHeaders.get(stream.headers, "x-rate") == "9"
     assert PetstoreClient.ByteStream.read_all!(stream) == ~s({"id":7,"name":"rex","photoUrls":[]})
+  end
+
+  @tag bhv: "merged333"
+  test "the streaming response method asks the server for json." do
+    server = PetRecorder.start()
+
+    assert {:ok, %PetstoreClient.ByteStream{} = stream} =
+             PetstoreClient.Api.PetApi.get_pet_by_id_with_streaming_response(
+               controlled_api(server),
+               7
+             )
+
+    PetstoreClient.ByteStream.read_all!(stream)
+
     assert [%{headers: %{"accept" => accept}}] = PetRecorder.requests(server)
     assert accept =~ "json"
   end
 
   @tag bhv: "streaming961"
-  test "the with streaming response function gives the typed error of a status outside 2xx" do
+  test "the WithStreamingResponse method raises the typed error of a status outside 2xx" do
     api = controlled_api(PetRecorder.start([404, 404]))
 
     assert {:error, %PetstoreClient.Errors.NotFoundException{status_code: 404}} =

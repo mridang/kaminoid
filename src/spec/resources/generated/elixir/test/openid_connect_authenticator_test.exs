@@ -345,7 +345,7 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
     end
 
     @tag bhv: "authoauthtwotokenmgr030"
-    test "raises when no api client injected" do
+    test "a call without an injected api client raises an error" do
       auth = create_authenticator()
 
       err =
@@ -696,7 +696,7 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
     end
 
     @tag bhv: "authoidc055"
-    test "a 503 on the discovery request is retried under the retry settings of the transport" do
+    test "a discovery request answered with a 503 is sent again under the transport retry settings, and the authorization url is then built" do
       {:ok, agent} = Agent.start_link(fn -> 0 end)
       transport = PetstoreClient.TransportOptions.new(max_retries: 2)
       client = %RetryingApiClient{agent: agent, transport_options: transport}
@@ -753,8 +753,8 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
       refute err.message =~ "[1, 2]"
     end
 
-    @tag bhv: "langelixir103"
-    test "a discovery document that is not JSON raises a serialization error without the parser text" do
+    @tag bhv: "merged061"
+    test "a discovery document that does not parse raises the serialization error with no parser detail" do
       fake_client =
         FakeApiClient.new([%PetstoreClient.ApiHttpResponse{status_code: 200, body: "<html>"}])
 
@@ -991,7 +991,7 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
     end
 
     @tag bhv: "authbasic006"
-    test "the string form of the authenticator masks its secret" do
+    test "the string form of an oauth scheme masks the client secret" do
       auth = create_authenticator()
 
       refute inspect(auth) =~ "my-client-secret"
@@ -1556,7 +1556,7 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
   end
 
   @tag bhv: "authoidc950"
-  test "a token restored before the first discovery needs no code exchange and a revoked one needs a new one" do
+  test "a token restored before discovery authenticates without a code exchange, and after it is revoked the authenticator raises the must-exchange-code error" do
     fake_client =
       FakeApiClient.new([
         issuer_discovery(),
@@ -1650,5 +1650,33 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
     })
 
     auth
+  end
+
+  @tag bhv: "merged062"
+  test "a discovery response with a failing status raises the matching error class" do
+    for {status, module} <- [
+          {403, PetstoreClient.Errors.ForbiddenException},
+          {404, PetstoreClient.Errors.NotFoundException},
+          {418, PetstoreClient.Errors.ClientException}
+        ] do
+      fake_client =
+        FakeApiClient.new([%PetstoreClient.ApiHttpResponse{status_code: status, body: "no"}])
+
+      auth =
+        PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(
+          create_authenticator(),
+          fake_client
+        )
+
+      error =
+        assert_raise module, fn ->
+          PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(
+            auth,
+            "state"
+          )
+        end
+
+      assert error.status_code == status
+    end
   end
 end

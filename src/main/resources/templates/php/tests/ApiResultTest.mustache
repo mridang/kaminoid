@@ -20,7 +20,7 @@ test('the headers of an API result are a read only copy taken when the result is
     })->toThrow(\Error::class);
 })->group('results006');
 
-test('exposes status Code data raw Body and headers', function (): void {
+test('exposes status code data raw body and headers', function (): void {
     $result = new ApiResult(statusCode: 200, data: null, rawBody: '', headers: new ResponseHeaders([]));
 
     expect($result->statusCode)->toBe(200);
@@ -52,20 +52,6 @@ test('an API result exposes the response headers it was built with', function ()
     expect($result->headers->lines())->toBe(['content-type' => ['application/json'], 'x-request-id' => ['abc']]);
 })->group('results002');
 
-test('a result carries its payload headers and status together', function (): void {
-    $result = new ApiResult(
-        statusCode: 201,
-        data: ['ok' => true],
-        rawBody: '{"ok":true}',
-        headers: new ResponseHeaders(['Location' => '/resources/1']),
-    );
-
-    expect($result->statusCode)->toBe(201);
-    expect($result->data)->toBe(['ok' => true]);
-    expect($result->rawBody)->toBe('{"ok":true}');
-    expect($result->headers->lines())->toBe(['location' => ['/resources/1']]);
-})->group('langphp063');
-
 test('a result returns the payload raw body and response headers together exactly as supplied', function (): void {
     $result = new ApiResult(
         statusCode: 201,
@@ -79,3 +65,32 @@ test('a result returns the payload raw body and response headers together exactl
     expect($result->rawBody)->toBe('{"ok":true}');
     expect($result->headers->lines())->toBe(['location' => ['/resources/1']]);
 })->group('results007');
+
+test('an api result cannot be changed after it is built', function (): void {
+    $result = new ApiResult(statusCode: 200, data: null, rawBody: '', headers: new ResponseHeaders([]));
+
+    expect(fn () => $result->statusCode = 201)->toThrow(\Error::class);
+})->group('merged108');
+
+test('the response headers give the first value of a header in any letter case', function (): void {
+    $headers = new ResponseHeaders(['X-Trace' => ['first', 'second']]);
+
+    expect($headers->header('x-trace', 0))->toBe('first');
+    expect($headers->header('X-TRACE', 0))->toBe('first');
+})->group('merged320');
+
+test('the response headers list their names lower cased in the order they arrived', function (): void {
+    $headers = new ResponseHeaders(['X-Request-Id' => 'abc', 'Content-Type' => 'application/json']);
+
+    expect(array_keys($headers->lines()))->toBe(['x-request-id', 'content-type']);
+})->group('merged321');
+
+test('the response headers say whether they are empty and give a copy without the named headers', function (): void {
+    expect((new ResponseHeaders([]))->lines())->toBe([]);
+
+    $headers = new ResponseHeaders(['Content-Type' => 'application/json', 'X-Request-Id' => 'abc']);
+    $copy = $headers->without('content-type');
+
+    expect($copy->lines())->toBe(['x-request-id' => ['abc']]);
+    expect($headers->lines())->toHaveCount(2);
+})->group('merged322');

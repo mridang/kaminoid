@@ -14,6 +14,7 @@ package petstore_test
 import (
 	"errors"
 	"reflect"
+	"strings"
 	"testing"
 
 	petstore "petstore/pkg"
@@ -707,5 +708,30 @@ func TestServerConfiguration_AValueContainingBackslashSequencesIsInsertedIntoThe
 	got, err := server.URL(map[string]string{"env": `a\n\b`})
 	if err != nil || got != `https://a\n\b.example.com/api` {
 		t.Errorf("expected the backslashes kept literally, got %q and %v", got, err)
+	}
+}
+
+// bhv: merged219
+func TestServerConfiguration_AVariableDefaultValueDrivesTheSubstitutedServerURL(t *testing.T) {
+	t.Parallel()
+	server := petstore.NewServerConfiguration("https://{region}.example.com", "", map[string]petstore.ServerVariable{
+		"region": petstore.NewServerVariable("eu", "", nil),
+	})
+	got, err := server.URL(nil)
+	if err != nil || got != "https://eu.example.com" {
+		t.Errorf("expected the default to fill the URL, got %q and %v", got, err)
+	}
+}
+
+// bhv: merged215
+func TestServerConfiguration_AValueOutsideTheEnumOfALaterServerVariableIsRejectedAndTheErrorNamesThatVariable(t *testing.T) {
+	t.Parallel()
+	server := petstore.NewServerConfiguration("https://{a}.{b}.example.com", "", map[string]petstore.ServerVariable{
+		"a": petstore.NewServerVariable("x", "", nil),
+		"b": petstore.NewServerVariable("y", "", []string{"y", "w"}),
+	})
+	_, err := server.URL(map[string]string{"b": "z"})
+	if !errors.Is(err, petstore.ErrInvalidServerVariable) || !strings.Contains(err.Error(), "for server variable 'b'") {
+		t.Errorf("expected the invalid server variable error naming b, got %v", err)
 	}
 }

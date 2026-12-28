@@ -262,7 +262,7 @@ class TestJsonLines:
             await stream.__anext__()
 
     @pytest.mark.bhv("streaming038")
-    async def test_a_json_sequence_body_with_no_record_separator_is_a_serialization_error_naming_record_1(
+    async def test_a_json_sequence_body_with_no_record_separator_is_a_serialization_error_naming_the_first_record(
         self,
     ) -> None:
         with pytest.raises(SerializationException) as failure:
@@ -326,6 +326,18 @@ class TestJsonLines:
         with pytest.raises(SerializationException) as failure:
             await _parts("--XYZ\n\na\n", content_type="multipart/mixed")
         assert "no boundary" in failure.value.message
+
+    @pytest.mark.bhv("merged275")
+    async def test_the_first_boundary_parameter_is_used_and_a_lone_quote_stays_in_the_boundary(
+        self,
+    ) -> None:
+        assert await _parts(
+            "--XYZ\n\na\n--XYZ--\n",
+            content_type="multipart/mixed; boundary=XYZ; boundary=ABC",
+        ) == ["a"]
+        assert await _parts(
+            '--X"Y\n\na\n--X"Y--\n', content_type='multipart/mixed; boundary=X"Y'
+        ) == ["a"]
 
     @pytest.mark.bhv("streaming045")
     async def test_a_json_stream_is_read_in_the_framing_of_its_response_content_type(
@@ -456,6 +468,17 @@ class TestSseParser:
 
 
 class TestSseStream:
+    @pytest.mark.bhv("merged128")
+    async def test_an_event_stream_read_after_it_was_closed_ends_with_no_items(
+        self,
+    ) -> None:
+        stream = await _sse(_Script("data: a\n\n"), _fast())
+        stream.close()
+
+        items = [event async for event in stream]
+
+        assert items == []
+
     @pytest.mark.bhv("sse005")
     async def test_an_sse_data_payload_that_does_not_decode_raises_a_serialization_error_and_ends_the_stream(
         self,
@@ -640,8 +663,8 @@ class TestSseStream:
         assert await _data_of(await _sse(script, _fast())) == ["a", "b"]
         assert script.last_ids[:2] == ["", "2"]
 
-    @pytest.mark.bhv("langpython228")
-    async def test_the_stream_exposes_the_last_event_id_so_a_caller_can_resume_later(
+    @pytest.mark.bhv("merged127")
+    async def test_an_event_stream_exposes_the_id_of_the_last_event_it_read(
         self,
     ) -> None:
         stream = await _sse(_Script("data: a\nid: 7\n\ndata: b\n\n"), _fast())
@@ -680,3 +703,38 @@ class TestSseStream:
         assert failure.value.status_code == 200
         assert failure.value.response_body == '{"why":"bad"}'
         assert len(script.last_ids) == 1, "an error event is not reconnected"
+
+
+class TestSharedJsonLinesTextHarmonised:
+    @pytest.mark.bhv("merged337")
+    async def test_the_text_form_of_a_json_lines_stream_names_its_lines_read_and_its_status_code(
+        self,
+    ) -> None:
+        async with JsonLinesStream(
+            _bytes("a\nb\n"), lambda line: line, 1024, "GET", "/items"
+        ) as stream:
+            assert [line async for line in stream] == ["a", "b"]
+            text = repr(stream)
+
+        assert text == "JsonLinesStream(status_code=200, lines_read=2)"
+
+
+class TestSharedServerSentEventTextHarmonised:
+    @pytest.mark.bhv("merged335")
+    def test_the_text_form_of_an_event_shows_its_name_and_id_and_never_its_data(
+        self,
+    ) -> None:
+        from petstore_client.server_sent_event import ServerSentEvent
+
+        event = ServerSentEvent(
+            id="7",
+            event="tick",
+            data="payload-never-printed",
+            retry=None,
+            raw="data: payload-never-printed",
+        )
+        text = repr(event)
+        assert "event='tick'" in text
+        assert "id='7'" in text
+        assert "payload-never-printed" not in text
+        assert "payload-never-printed" not in str(event)

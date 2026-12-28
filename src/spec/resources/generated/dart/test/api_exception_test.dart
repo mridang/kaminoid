@@ -60,6 +60,17 @@ void main() {
     );
 
     test(
+      'a wrapper error renders the same text as the api error it wraps',
+      tags: ['merged223'],
+      () {
+        const wrapped = ApiException(statusCode: 404, message: 'missing');
+        const wrapper = NotFoundException(message: 'missing');
+
+        expect(wrapper.toString(), equals(wrapped.toString()));
+      },
+    );
+
+    test(
       'an API error carries its status in its string form',
       tags: ['errors019'],
       () {
@@ -100,6 +111,22 @@ void main() {
     );
 
     test(
+      'a declared error schema exception holds no typed body until a body is decoded.',
+      tags: ['merged053'],
+      () {
+        const err = ApiException(
+          statusCode: 400,
+          message: 'bad request',
+          responseBody: '{"id":42,"name":"Dogs"}',
+        );
+
+        expect(err.errorBody, isNull);
+        expect(err.responseBody, equals('{"id":42,"name":"Dogs"}'));
+        expect(err.getTypedErrorBody(Category.fromJson)!.name, equals('Dogs'));
+      },
+    );
+
+    test(
       'get typed error body returns null when there is no response body',
       tags: ['errors015'],
       () {
@@ -110,6 +137,26 @@ void main() {
         );
 
         expect(err.getTypedErrorBody(Category.fromJson), isNull);
+      },
+    );
+
+    test(
+      'a problem json error body deserializes into the requested type',
+      tags: ['errors015'],
+      () {
+        final err = ApiException(
+          statusCode: 404,
+          message: 'not found',
+          responseHeaders: ResponseHeaders.fromMap({
+            'content-type': 'application/problem+json',
+          }),
+          responseBody: '{"id":7,"name":"Cats"}',
+        );
+
+        final typed = err.getTypedErrorBody(Category.fromJson);
+        expect(typed, isNotNull);
+        expect(typed!.id, equals(7));
+        expect(typed.name, equals('Cats'));
       },
     );
 
@@ -182,8 +229,8 @@ void main() {
     );
 
     test(
-      'a typed error body with a field of the wrong type raises a serialization error',
-      tags: ['langdart008'],
+      'a typed error body with a field of the wrong type raises a serialization error.',
+      tags: ['merged209'],
       () {
         const err = ApiException(
           statusCode: 500,
@@ -699,21 +746,6 @@ void main() {
         final err = ApiException.fromResponse(500, ResponseHeaders.empty, null);
 
         expect(err.getTypedErrorBody(Category.fromJson), isNull);
-      },
-    );
-
-    test(
-      'a response status raises the exception class declared for that status',
-      tags: ['errors037'],
-      () {
-        expect(
-          ApiException.fromResponse(404, ResponseHeaders.empty, null),
-          isA<NotFoundException>(),
-        );
-        expect(
-          ApiException.fromResponse(500, ResponseHeaders.empty, null),
-          isA<InternalServerErrorException>(),
-        );
       },
     );
 
@@ -1390,7 +1422,7 @@ void main() {
     );
 
     test(
-      'a URL written into diagnostics keeps scheme, host, port and path and drops query, userinfo and fragment',
+      'a url written into diagnostics keeps only scheme host port and path',
       tags: ['errors077'],
       () {
         expect(
@@ -1531,6 +1563,29 @@ void main() {
 
         expect(err.toString(), isNot(contains('Bearer abc')));
         expect(err.toString(), isNot(contains('realm=x')));
+      },
+    );
+
+    test(
+      'every set cookie line is masked in the rendered message and both lines are kept',
+      tags: ['errors087'],
+      () {
+        final err = ApiException(
+          statusCode: 401,
+          message: 'denied',
+          responseHeaders: ResponseHeaders({
+            'set-cookie': ['session=s1; Path=/', 'refresh=s2; HttpOnly'],
+          }),
+          responseBody: '',
+        );
+
+        final text = err.toString();
+        expect(text, isNot(contains('s1')));
+        expect(text, isNot(contains('s2')));
+        expect(
+          err.responseHeaders!.values('set-cookie'),
+          equals(['session=s1; Path=/', 'refresh=s2; HttpOnly']),
+        );
       },
     );
 
@@ -1766,7 +1821,7 @@ void main() {
   );
 
   test(
-    'a typed error status such as 400 404 409 422 or 500 raises that typed error',
+    'a typed error status such as 400, 404, 409, 422 or 500 raises that typed error',
     tags: ['misc284'],
     () {
       expect(
@@ -1819,4 +1874,70 @@ void main() {
       expect(err.code, equals('invalid_client'));
     },
   );
+  group('error body of a status', () {
+    test(
+      'a boolean error body is kept and a null one is absent',
+      tags: ['merged009'],
+      () {
+        final flag = ApiException.fromResponse(500, null, 'true');
+        expect(flag.errorBody, equals(true));
+
+        final none = ApiException.fromResponse(500, null, 'null');
+        expect(none.errorBody, isNull);
+      },
+    );
+  });
+
+  group('errors built directly', () {
+    test(
+      'a directly built api error keeps its own type name',
+      tags: ['merged060'],
+      () {
+        final err = ApiException(statusCode: 500, message: 'boom');
+
+        expect(err.runtimeType, equals(ApiException));
+        expect(err.statusCode, equals(500));
+      },
+    );
+  });
+
+  group('an api error as a language error', () {
+    test(
+      'an api error is usable as the language error type',
+      tags: ['merged107'],
+      () {
+        final err = ApiException(statusCode: 500, message: 'boom');
+
+        expect(err, isA<Exception>());
+        expect(err.toString(), isNotEmpty);
+      },
+    );
+  });
+
+  group('an api error built directly', () {
+    test(
+      'an error built directly has no request method or path',
+      tags: ['merged120'],
+      () {
+        final err = ApiException(statusCode: 500, message: 'boom');
+
+        expect(err.requestMethod, isNull);
+        expect(err.requestPath, isNull);
+      },
+    );
+  });
+
+  group('the hierarchy of a typed error', () {
+    test(
+      'a typed error matches every level of its hierarchy above it',
+      tags: ['merged210'],
+      () {
+        final error = ApiException.fromResponse(404, null, '');
+
+        expect(error, isA<NotFoundException>());
+        expect(error, isA<ClientException>());
+        expect(error, isA<ApiException>());
+      },
+    );
+  });
 }

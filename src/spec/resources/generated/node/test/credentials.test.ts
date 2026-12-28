@@ -36,6 +36,11 @@ describe("credentials", () => {
   it("an empty or unset environment variable counts as no value", () => {
     delete process.env[TOKEN_VARIABLE];
     expect(readEnvCredential(TOKEN_VARIABLE)).toBeUndefined();
+    process.env[TOKEN_VARIABLE] = "";
+    expect(readEnvCredential(TOKEN_VARIABLE)).toBeUndefined();
+    expect(() => resolveCredential(undefined, TOKEN_VARIABLE, "Token")).toThrow(
+      TOKEN_VARIABLE,
+    );
   });
 
   // bhv: auth040
@@ -76,16 +81,16 @@ describe("credentials", () => {
     );
   });
 
-  // bhv: langnode060
-  it("an OAuth2 credential from the environment with a line break is refused", () => {
+  // bhv: merged142
+  it("an oauth2 credential read from the environment with a line break is refused.", () => {
     process.env[TOKEN_VARIABLE] = "bad\r\nvalue";
     expect(() =>
       resolveOAuthCredential(undefined, TOKEN_VARIABLE, "OAuth2 client ID"),
     ).toThrow(new TypeError("OAuth2 client ID must not contain CR, LF or NUL"));
   });
 
-  // bhv: langnode061
-  it("an OAuth2 credential from the environment without a line break is accepted", () => {
+  // bhv: merged143
+  it("an oauth2 credential read from the environment without a line break is accepted.", () => {
     process.env[TOKEN_VARIABLE] = "from-env";
     expect(
       resolveOAuthCredential(undefined, TOKEN_VARIABLE, "OAuth2 client ID"),
@@ -115,8 +120,8 @@ describe("credentials", () => {
     }
   });
 
-  // bhv: authbearer025
-  it("the environment variable is read once at construction", () => {
+  // bhv: merged179
+  it("a resolved credential does not follow later changes to the environment.", () => {
     process.env[TOKEN_VARIABLE] = "first";
     const resolved = resolveCredential(undefined, TOKEN_VARIABLE, "Token");
     process.env[TOKEN_VARIABLE] = "second";

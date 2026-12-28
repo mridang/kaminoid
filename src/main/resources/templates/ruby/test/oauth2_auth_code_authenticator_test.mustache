@@ -31,6 +31,21 @@ class FakeAuthCodeClient
   end
 end
 
+# Records the url of every request and refuses each one, so a test can check
+# that nothing was sent.
+class RefusingAuthCodeClient
+  attr_reader :urls
+
+  def initialize
+    @urls = []
+  end
+
+  def send_request(_method, url, _headers, _body, **_kwargs)
+    @urls << url
+    raise 'nothing may be sent before the code is exchanged'
+  end
+end
+
 describe {{moduleName}}::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
   parallelize_me!
 
@@ -67,7 +82,7 @@ describe {{moduleName}}::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
   end
 
   # bhv: authoauthtwoauthcode007
-  it 'builds authorization url with state' do
+  it 'the authorization url carries the state value' do
     url = auth.build_authorization_url('csrf_state_123')
     _(url).must_include 'state=csrf_state_123'
   end
@@ -144,7 +159,7 @@ describe {{moduleName}}::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
 
   # F855: a 401 drops the cached access token and keeps the refresh token.
   # bhv: authoauthtwoauthcode016
-  it 'invalidateAccessToken drops the access token and keeps the refresh token' do
+  it 'invalidate access token drops the access token and keeps the refresh token' do
     client = FakeAuthCodeClient.new([
       { status: 200, body: { 'access_token' => 'tok_abc', 'refresh_token' => 'ref_xyz', 'expires_in' => 3600 } },
       { status: 200, body: { 'access_token' => 'tok_new', 'expires_in' => 3600 } }
@@ -301,7 +316,7 @@ describe {{moduleName}}::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
   end
 
   # bhv: authoauthtwoauthcode014
-  it 'get host returns configured host' do
+  it 'the authenticator reports the host it was configured with' do
     _(auth.host).must_equal 'https://api.example.com'
   end
 
@@ -374,6 +389,13 @@ describe {{moduleName}}::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
     _(err.message).must_equal 'Authorization code must not be empty'
   end
 
+  # bhv: merged141
+  it 'an oauth2 authorization code error is a plain error with no source' do
+    auth.api_client = FakeAuthCodeClient.new([{ status: 400, body: { 'error' => 'invalid_grant' } }])
+    err = assert_raises({{moduleName}}::Errors::OAuth2ServerException) { auth.exchange_code('abc') }
+    _(err.cause).must_be_nil
+  end
+
   # bhv: authoauthtwoauthcode011
   it 'exchange code rejects whitespace only code' do
     auth.api_client = FakeAuthCodeClient.new([{ status: 200, body: {} }])
@@ -438,7 +460,7 @@ describe {{moduleName}}::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
 
 
   # bhv: authoauthtwoauthcode024
-  it 'the code exchange goes to tokenUrl and the refresh grant to refreshUrl' do
+  it 'the code exchange goes to token url and the refresh grant to refresh url' do
     client = FakeAuthCodeClient.new([
       { status: 200, body: { 'access_token' => 'tok_abc', 'refresh_token' => 'ref_xyz', 'expires_in' => -1 } },
       { status: 200, body: { 'access_token' => 'tok_refreshed', 'expires_in' => 3600 } }
@@ -548,7 +570,7 @@ describe {{moduleName}}::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
   end
 
   # bhv: authoauthtwoauthcode950
-  it 'a restored token lets the authorization code authenticator authenticate without a code exchange, and a revoked one needs a new exchange' do
+  it 'a restored token authenticates without an exchange and a revoked one needs a new exchange' do
     client = FakeAuthCodeClient.new([
       { status: 200, body: { 'access_token' => 'tok2', 'refresh_token' => 'ref2', 'expires_in' => 3600 } },
       { status: 200, body: {} }
@@ -566,4 +588,36 @@ describe {{moduleName}}::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
     err = assert_raises(RuntimeError) { auth.auth_headers }
     _(err.message).must_equal 'Must call exchange_code() before making API requests'
   end
+
+  # bhv: merged024
+  it 'a call with an authorization code that was never exchanged fails before it is sent' do
+    client = RefusingAuthCodeClient.new
+    auth.api_client = client
+
+    err = assert_raises(RuntimeError) { auth.auth_headers }
+    _(err.message).must_equal 'Must call exchange_code() before making API requests'
+    _(client.urls).must_be_empty
+  end
+
+  # bhv: merged129
+  it 'an expired token with no refresh token fails locally with no token request' do
+    client = FakeAuthCodeClient.new([{ status: 200, body: { 'access_token' => 'short-lived', 'expires_in' => 0 } }])
+    auth.api_client = client
+    auth.exchange_code('auth_code_123')
+    _(client.urls.size).must_equal 1
+
+    _ { auth.auth_headers }.must_raise {{moduleName}}::Errors::OAuth2TokenException
+    _(client.urls.size).must_equal 1
+  end
+
+  # bhv: merged115
+  it 'an empty authorization code is refused with the canonical message' do
+    auth = {{moduleName}}::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator.new(
+      'https://api.example.com', 'my_client_id', 'my_client_secret', 'https://auth.example.com/authorize',
+      'https://auth.example.com/token', 'https://app.example.com/callback', %w[read write]
+    )
+    error = _ { auth.exchange_code('  ') }.must_raise ArgumentError
+    _(error.message).must_equal 'Authorization code must not be empty'
+  end
+
 end

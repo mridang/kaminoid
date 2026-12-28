@@ -172,4 +172,42 @@ defmodule PetstoreClient.TraceContextUtilTest do
       end
     end
   end
+
+  @tag bhv: "merged262"
+  test "the adapter writes trace headers through the globally installed propagator" do
+    previous = :opentelemetry.get_text_map_injector()
+    :opentelemetry.set_text_map_injector(MarkedPropagator)
+    on_exit(fn -> :opentelemetry.set_text_map_injector(previous) end)
+
+    test_pid = self()
+
+    adapter = fn request ->
+      send(test_pid, {:traceparent, Req.Request.get_header(request, "traceparent")})
+      {request, Req.Response.new(status: 200, body: "")}
+    end
+
+    state = %{
+      config: PetstoreClient.Configuration.new(base_url: "https://api.example.com"),
+      api_client:
+        PetstoreClient.DefaultApiClient.new(
+          PetstoreClient.TransportOptions.new(req_options: [adapter: adapter])
+        ),
+      authenticator: nil
+    }
+
+    assert {:ok, _} =
+             PetstoreClient.Api.BaseApi.invoke_api(
+               state,
+               :get,
+               "/things",
+               %{},
+               %{"x-marked" => "1"},
+               nil,
+               ["application/json"],
+               "application/json",
+               nil
+             )
+
+    assert_received {:traceparent, ["00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"]}
+  end
 end

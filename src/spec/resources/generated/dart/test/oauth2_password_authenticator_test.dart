@@ -140,7 +140,7 @@ void main() {
     );
 
     test(
-      'sends client id and secret',
+      'the token request sends the client id and secret',
       tags: ['authoauthtwoclientcred011'],
       () async {
         final client = _FakeApiClient();
@@ -157,7 +157,7 @@ void main() {
     );
 
     test(
-      'returns authorization bearer header',
+      'the access token is returned as a bearer authorization header',
       tags: ['authoauthtwoclientcred008'],
       () async {
         final client = _FakeApiClient();
@@ -194,7 +194,7 @@ void main() {
     );
 
     test(
-      'get host returns configured host',
+      'the authenticator reports the host it was configured with',
       tags: ['authoauthtwoauthcode014'],
       () {
         final auth = _createAuthenticator();
@@ -238,7 +238,7 @@ void main() {
     );
 
     test(
-      'invalidateAccessToken keeps the refresh token and refreshes with it',
+      'invalidate access token keeps the refresh token and refreshes with it',
       tags: ['authoauthtwopassword004'],
       () async {
         final client = _FakeApiClient();
@@ -260,7 +260,7 @@ void main() {
     );
 
     test(
-      'the password authenticator hides its secrets when printed',
+      'the string form of the password scheme masks the client secret and the password',
       tags: ['authbasic006'],
       () {
         final auth = OAuth2PasswordAuthenticator(
@@ -293,7 +293,7 @@ void main() {
         );
 
     test(
-      'the first grant goes to tokenUrl and the refresh grant to refreshUrl',
+      'the first grant goes to token url and the refresh grant to refresh url',
       tags: ['authoauthtwopassword017'],
       () async {
         final client = _FakeApiClient();

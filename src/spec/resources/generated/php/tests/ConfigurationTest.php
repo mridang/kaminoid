@@ -109,7 +109,7 @@ test('builder accumulates headers', function (): void {
     expect($config->defaultHeaders['X-Third'])->toBe('three');
 })->group('config002');
 
-test('the builder carries every field it was given onto the built object', function (): void {
+test('the builder carries every field that is set onto the built object', function (): void {
     $config = Configuration::builder()
         ->baseUrl('https://api.example.com')
         ->defaultHeader('Authorization', 'Bearer token')
@@ -184,6 +184,28 @@ test('a server variable value outside its enum is refused', function (): void {
         ->build())
         ->toThrow(InvalidArgumentException::class);
 })->group('config016');
+
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
+test('a value outside the enum of a later server variable is rejected and the error names that variable', function (): void {
+    $server = new ServerConfiguration(
+        urlTemplate: 'https://{region}.{env}.example.com',
+        variables: [
+            'region' => new ServerVariable(
+                defaultValue: 'eu',
+                enumValues: ['eu', 'us'],
+            ),
+            'env' => new ServerVariable(
+                defaultValue: 'api',
+                enumValues: ['api', 'staging'],
+            ),
+        ],
+    );
+
+    expect(fn () => Configuration::builder()
+        ->server($server, ['env' => 'invalid'])
+        ->build())
+        ->toThrow(InvalidArgumentException::class, "server variable 'env'");
+})->group('merged215');
 
 test('two objects built from one builder are separate instances', function (): void {
     $builder = Configuration::builder()->baseUrl('https://example.com');
@@ -311,6 +333,19 @@ test('inspect masks sensitive default headers', function (): void {
     expect($config->defaultHeaders['Authorization'])->toBe('Bearer s3cr3t');
 })->group('config015');
 
+test('the sensitive header names the SDK masks are stored lowercased so lookups ignore case', function (): void {
+    $config = Configuration::builder()
+        ->defaultHeader('AUTHORIZATION', 'Bearer s3cr3t')
+        ->defaultHeader('x-API-key', 's3cr3t')
+        ->defaultHeader('X-Trace', 'visible')
+        ->build();
+
+    $dump = print_r($config, true);
+
+    expect($dump)->not->toContain('s3cr3t');
+    expect($dump)->toContain('visible');
+})->group('merged323');
+
 test('the text form of a configuration masks a default query parameter whose name is sensitive', function (): void {
     $config = Configuration::builder()
         ->defaultQueryParams(['tenant' => 'shown-value', 'api_key' => 'hidden-value'])
@@ -420,13 +455,13 @@ test('the README names the published package and the proxy setter that exists', 
     expect($readme)->not->toContain('dead code');
 })->group('langphp042');
 
-test('file upload parameters are typed as the file object the options require', function (): void {
+test('the skills guide types multipart file parameters as the body source', function (): void {
     $skills = (string) file_get_contents(__DIR__ . '/../SKILLS.md');
 
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect($skills)->toContain('Multipart file parameters are typed as `BodySource` (`BodySource[]` for a multi-file field)');
     expect($skills)->not->toContain('SplFileInfo');
-})->group('langphp043');
+})->group('merged331');
 
 test('the test runner configuration runs the hand written spec directory as well as the tests', function (): void {
     $root = dirname(__DIR__);
@@ -475,21 +510,27 @@ test('builder merges single and bulk headers', function (): void {
     expect($config->defaultHeaders)->toBe(['X-First' => 'one', 'X-Second' => 'two', 'X-Third' => 'three']);
 })->group('config004');
 
-test('a call hook set on the builder is returned by the configuration', function (): void {
+test('the builder stores the call hook on the configuration it builds', function (): void {
     $hook = new RecordingCallHook();
 
     $config = Configuration::builder()->callHook($hook)->build();
 
     expect($config->getCallHook())->toBe($hook);
     expect($config->callHook)->toBeInstanceOf(CallHook::class);
-})->group('langphp045');
+})->group('merged264');
 
-test('a configuration has no call hook unless one was set', function (): void {
+test('the call hook setter returns the same builder so calls chain', function (): void {
+    $builder = Configuration::builder();
+
+    expect($builder->callHook(new RecordingCallHook()))->toBe($builder);
+})->group('merged265');
+
+test('a configuration has no call hook until one is set', function (): void {
     expect(Configuration::builder()->build()->getCallHook())->toBeNull();
     expect((new Configuration())->getCallHook())->toBeNull();
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(Configuration::builder()->callHook(new RecordingCallHook())->callHook(null)->build()->getCallHook())->toBeNull();
-})->group('langphp046');
+})->group('merged038');
 
 test('the string form of a configuration does not print the call hook', function (): void {
     $config = Configuration::builder()->callHook(new RecordingCallHook())->build();
@@ -502,6 +543,15 @@ test('a configuration built through the builder returns the base URL set on the 
 
     expect($config->baseUrl)->toBe('https://api.example.test');
 })->group('config026');
+
+test('a base URL set twice on the builder keeps the last value', function (): void {
+    $config = Configuration::builder()
+        ->baseUrl('https://first.example.test')
+        ->baseUrl('https://api.example.test')
+        ->build();
+
+    expect($config->baseUrl)->toBe('https://api.example.test');
+})->group('merged288');
 
 test('the default configuration and builder both use the base URL declared in the specification', function (): void {
     expect((new Configuration())->baseUrl)->toBe('/api/v3');
@@ -650,6 +700,11 @@ test('no fence tagged with the SDK language holds a placeholder line', function 
                 expect($line)->not->toContain('$api->');
                 expect($line)->not->toContain('$body');
                 expect($line)->not->toContain('OperationOptions(');
+                /* A model built from nothing stands for a value the reader has to fill in. */
+                preg_match_all('/new ([A-Z][A-Za-z0-9]*)\(\)/', $line, $built);
+                foreach ($built[1] as $class) {
+                    expect(class_exists('PetstoreClient\Models\\' . $class))->toBeFalse($name . ': ' . $line);
+                }
             }
         }
     }
@@ -673,3 +728,333 @@ test('the reference has every operation and a call of each one that is not depre
         expect(str_contains($section, "\n```php file\n"))->toBe(!str_contains($section, "\nDeprecated: "));
     }
 })->group('examples007');
+
+test('the readme and the skills guide describe a graceful close and raw cookies', function (): void {
+    $root = dirname(__DIR__);
+    $readme = (string) file_get_contents($root . '/README.md');
+    $skills = (string) file_get_contents($root . '/SKILLS.md');
+
+    expect($readme)->toContain('`$client->close()` closes the client');
+    expect($skills)->toContain('### Closing the client');
+    expect($readme)->toContain('A cookie parameter is sent exactly as you give it');
+    expect($skills)->toContain('A cookie parameter is sent exactly as you give it');
+})->group('merged300');
+
+test('the readme and the skills guide use the manifest package name', function (): void {
+    $root = dirname(__DIR__);
+    /** @var array{name: string} $composer */
+    $composer = json_decode((string) file_get_contents($root . '/composer.json'), true);
+
+    expect((string) file_get_contents($root . '/README.md'))->toContain('- Name: `' . $composer['name'] . '`');
+    expect((string) file_get_contents($root . '/SKILLS.md'))->toContain('composer require ' . $composer['name']);
+})->group('merged302');
+
+test('the readme carries its sections in the shared order', function (): void {
+    $readme = (string) file_get_contents(__DIR__ . '/../README.md');
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    $order = ['## API information', '## Requirements', '## Installation', '## Usage', '## Development', '## Platform notes', '## Caveats', '## Not supported'];
+    $previous = -1;
+
+    foreach ($order as $heading) {
+        $position = strpos($readme, "\n" . $heading . "\n");
+        expect($position)->not->toBeFalse();
+        expect((int) $position)->toBeGreaterThan($previous);
+        $previous = (int) $position;
+    }
+})->group('merged303');
+
+test('the readme names the authors', function (): void {
+    $root = dirname(__DIR__);
+    /** @var array{authors: list<array{name: string}>} $composer */
+    $composer = json_decode((string) file_get_contents($root . '/composer.json'), true);
+    $readme = (string) file_get_contents($root . '/README.md');
+
+    expect($composer['authors'])->not->toBeEmpty();
+    foreach ($composer['authors'] as $author) {
+        expect($readme)->toContain($author['name']);
+    }
+})->group('merged312');
+
+test('the manifest names the contact of the specification as its author', function (): void {
+    $root = dirname(__DIR__);
+    /** @var array{authors: list<array{name: string, email: string}>} $composer */
+    $composer = json_decode((string) file_get_contents($root . '/composer.json'), true);
+    $readme = (string) file_get_contents($root . '/README.md');
+
+    expect($composer['authors'][0]['name'])->toBe('[true]');
+    expect($readme)->toContain('- **Contact:** ' . $composer['authors'][0]['name']);
+    expect($readme)->toContain('- **Contact email:** ' . $composer['authors'][0]['email']);
+})->group('merged292');
+
+test('the license name and url in the package manifest come from one license choice', function (): void {
+    $root = dirname(__DIR__);
+    /** @var array{license: string} $composer */
+    $composer = json_decode((string) file_get_contents($root . '/composer.json'), true);
+    $readme = (string) file_get_contents($root . '/README.md');
+
+    expect($composer['license'])->toBe('Apache-2.0');
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect($readme)->toContain('- **License:** Apache 2.0 (https://spdx.org/licenses/' . $composer['license'] . '.html)');
+})->group('merged289');
+
+test('the readme lists the license in the package section', function (): void {
+    $root = dirname(__DIR__);
+    /** @var array{license: string} $composer */
+    $composer = json_decode((string) file_get_contents($root . '/composer.json'), true);
+    $readme = (string) file_get_contents($root . '/README.md');
+    $package = strpos($readme, "\n### Package\n");
+
+    expect($package)->not->toBeFalse();
+    expect(substr($readme, (int) $package, 400))
+        ->toMatch('/^- License: .*' . preg_quote($composer['license'], '/') . '/m');
+})->group('merged309');
+
+test('the readme and the skills guide name the credential of each security scheme', function (): void {
+    $root = dirname(__DIR__);
+
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect((string) file_get_contents($root . '/README.md'))->toContain('The client takes one optional credential per security scheme, named after the scheme');
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect((string) file_get_contents($root . '/SKILLS.md'))->toContain('Configure one optional credential per security scheme on the client, by name:');
+})->group('merged301');
+
+test('the README documents the per call options, errors, request id and design notes', function (): void {
+    $readme = (string) file_get_contents(__DIR__ . '/../README.md');
+
+    expect($readme)->toContain("\n### Per-call options\n");
+    expect($readme)->toContain("\n### Errors\n");
+    expect($readme)->toContain("\n### Request id\n");
+    expect($readme)->toContain("\n## Platform notes\n");
+})->group('merged305');
+
+test('the readme documents credentials per security scheme, closing the client and cookies', function (): void {
+    $readme = (string) file_get_contents(__DIR__ . '/../README.md');
+
+    expect($readme)->toContain("\n### Credentials per security scheme\n");
+    expect($readme)->toContain("\n### Closing the client\n");
+    expect($readme)->toContain("\n### Cookie parameters\n");
+})->group('merged307');
+
+test('the readme documents the retry option and does not say requests are never retried', function (): void {
+    $readme = (string) file_get_contents(__DIR__ . '/../README.md');
+
+    expect($readme)->toContain('`TransportOptions::builder()->maxRetries()` sets how many times');
+    expect($readme)->toContain('`maxRetries(0)` disables retrying');
+    expect($readme)->not->toContain('requests are never retried');
+})->group('merged308');
+
+test('the readme lists the unsupported features by heading', function (): void {
+    $readme = (string) file_get_contents(__DIR__ . '/../README.md');
+    $section = strpos($readme, "\n## Not supported\n");
+    expect($section)->not->toBeFalse();
+
+    $headings = [
+        '### Webhooks and callbacks',
+        '### XML bodies and `nodeType`',
+        '### Link Objects',
+        '### Mutual TLS security schemes',
+        '### Conditional-required validation (`dependentRequired` / `dependentSchemas`)',
+        '### SOCKS proxies',
+        '### `LICENSE` file is not auto-emitted',
+    ];
+    $previous = (int) $section;
+
+    foreach ($headings as $heading) {
+        $position = strpos($readme, "\n" . $heading . "\n");
+        expect($position)->not->toBeFalse();
+        expect((int) $position)->toBeGreaterThan($previous);
+        $previous = (int) $position;
+    }
+})->group('merged310');
+
+test('the readme makes no claim about how other sdks behave', function (): void {
+    $readme = (string) file_get_contents(__DIR__ . '/../README.md');
+
+    expect(stripos($readme, 'other SDK'))->toBeFalse();
+    expect(stripos($readme, 'unlike other'))->toBeFalse();
+})->group('merged311');
+
+test('the readme names the versioning policy the package follows', function (): void {
+    $readme = (string) file_get_contents(__DIR__ . '/../README.md');
+
+    expect($readme)->toContain("\n### Versioning\n");
+    expect($readme)->toContain('The package follows semantic versioning');
+})->group('merged314');
+
+test('the readme says every operation takes an options object', function (): void {
+    $readme = (string) file_get_contents(__DIR__ . '/../README.md');
+
+    expect($readme)->toContain('Every operation takes an options object as its last argument');
+})->group('merged315');
+
+test('the readme schema constraints section states the order of a unique items array', function (): void {
+    $readme = (string) file_get_contents(__DIR__ . '/../README.md');
+    $section = strpos($readme, "\n### Schema constraints\n");
+    expect($section)->not->toBeFalse();
+    $text = substr($readme, (int) $section, 2000);
+
+    expect($text)->toContain('A `uniqueItems` array is held in a `\Ds\Set` and written in a defined order');
+})->group('merged316');
+
+test('the skills configuration has the shared subsections in the shared order', function (): void {
+    $skills = (string) file_get_contents(__DIR__ . '/../SKILLS.md');
+    $start = strpos($skills, "\n## Configuration\n");
+    expect($start)->not->toBeFalse();
+    $previous = (int) $start;
+
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    foreach (['### Custom Transport Options', '### Retries', '### Streaming', '### Pagination', '### Custom HTTP client', '### Cancellation', '### Per-call options'] as $heading) {
+        $position = strpos($skills, "\n" . $heading . "\n");
+        expect($position)->not->toBeFalse();
+        expect((int) $position)->toBeGreaterThan($previous);
+        $previous = (int) $position;
+    }
+})->group('merged328');
+
+test('the skills guide names the authenticator seam of the language', function (): void {
+    $skills = (string) file_get_contents(__DIR__ . '/../SKILLS.md');
+
+    expect($skills)->toContain('All authentication is handled via `Authenticator` implementations');
+    expect(interface_exists(\PetstoreClient\Auth\Authenticator::class))->toBeTrue();
+    expect((new \ReflectionClass(\PetstoreClient\Auth\BaseAuthenticator::class))->isAbstract())->toBeTrue();
+})->group('merged330');
+
+test('the readme carries the shared sections in the shared order', function (): void {
+    $readme = (string) file_get_contents(__DIR__ . '/../README.md');
+    $previous = -1;
+
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    foreach (['### Raw responses', '### Timeouts', '### Automatic retries', '### Idempotency key', '### Streaming', '### Pagination', '### Testing your code', '### Per-call options'] as $heading) {
+        $position = strpos($readme, "\n" . $heading . "\n");
+        expect($position)->not->toBeFalse();
+        expect((int) $position)->toBeGreaterThan($previous);
+        $previous = (int) $position;
+    }
+})->group('merged304');
+
+test('the readme documents behaviours that most surprise callers', function (): void {
+    $readme = (string) file_get_contents(__DIR__ . '/../README.md');
+
+    expect($readme)->toContain('Retries never extend the request timeout');
+    expect($readme)->toContain('a request is never retried after the first body byte');
+})->group('merged306');
+
+test('every development dependency the generated tests use is declared in the project manifest', function (): void {
+    $root = dirname(__DIR__);
+    /** @var array{require: array<string, string>, require-dev: array<string, string>} $composer */
+    $composer = json_decode((string) file_get_contents($root . '/composer.json'), true);
+
+    expect($composer['require-dev'])->toHaveKey('pestphp/pest');
+    expect($composer['require-dev'])->toHaveKey('nyholm/psr7');
+    expect($composer['require'])->toHaveKey('php-ds/php-ds');
+})->group('merged237');
+
+test('the makefile carries a dependency audit target', function (): void {
+    $root = dirname(__DIR__);
+    $makefile = (string) file_get_contents($root . '/Makefile');
+    $readme = (string) file_get_contents($root . '/README.md');
+
+    expect($makefile)->toContain("\naudit:");
+    expect($readme)->toContain('### Dependency audit');
+    expect($readme)->toContain('composer audit');
+})->group('merged290');
+
+test('the sensitive header names listed in the debug output comment have no dangling separator', function (): void {
+    $doc = (string) (new \ReflectionMethod(Configuration::class, '__debugInfo'))->getDocComment();
+
+    expect($doc)->toContain('Proxy-Authorization, Cookie or containing key, token or secret.');
+    expect(preg_match('/,\s*\n\s*\*\s*(\n|\/)/', $doc))->toBe(0);
+})->group('merged324');
+
+test('the skills guide names the environment variable of every credential', function (): void {
+    $skills = (string) file_get_contents(__DIR__ . '/../SKILLS.md');
+
+    expect($skills)->toContain('Every variable is named `SWAGGER_PETSTORE_OPEN_API_3_0_`');
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect($skills)->toContain('`PetStoreBasicAuthenticator` reads `SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME` for `username`.');
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect($skills)->toContain('`PetStoreBasicAuthenticator` reads `SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD` for `password`.');
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect($skills)->toContain('`AdminBasicAuthenticator` reads `SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME` for `username`.');
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect($skills)->toContain('`AdminBasicAuthenticator` reads `SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_PASSWORD` for `password`.');
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect($skills)->toContain('`ArchiveDigestAuthenticator` reads `SWAGGER_PETSTORE_OPEN_API_3_0_ARCHIVE_DIGEST_USERNAME` for `username`.');
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect($skills)->toContain('`ArchiveDigestAuthenticator` reads `SWAGGER_PETSTORE_OPEN_API_3_0_ARCHIVE_DIGEST_PASSWORD` for `password`.');
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect($skills)->toContain('`PetStoreBearerAuthenticator` reads `SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN` for `token`.');
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect($skills)->toContain('`ServiceTokenAuthenticator` reads `SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN` for `token`.');
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect($skills)->toContain('`ApiKeyHeaderAuthenticator` reads `SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY` for `apiKey`.');
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect($skills)->toContain('`InternalApiKeyAuthenticator` reads `SWAGGER_PETSTORE_OPEN_API_3_0_INTERNAL_API_KEY_API_KEY` for `apiKey`.');
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect($skills)->toContain('`ApiKeyQueryAuthenticator` reads `SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_QUERY_API_KEY` for `apiKey`.');
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect($skills)->toContain('`SessionCookieAuthenticator` reads `SWAGGER_PETSTORE_OPEN_API_3_0_SESSION_COOKIE_API_KEY` for `apiKey`.');
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect($skills)->toContain('`ApiKeySchemeAuthenticator` reads `SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_API_KEY` for `apiKey`.');
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect($skills)->toContain('`MachineAuthClientCredentialsAuthenticator` reads `SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID` for `clientId`.');
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect($skills)->toContain('`MachineAuthClientCredentialsAuthenticator` reads `SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET` for `clientSecret`.');
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect($skills)->toContain('`LegacyAuthPasswordAuthenticator` reads `SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_ID` for `clientId`.');
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect($skills)->toContain('`LegacyAuthPasswordAuthenticator` reads `SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_SECRET` for `clientSecret`.');
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect($skills)->toContain('`LegacyAuthPasswordAuthenticator` reads `SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_USERNAME` for `username`.');
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect($skills)->toContain('`LegacyAuthPasswordAuthenticator` reads `SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_PASSWORD` for `password`.');
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect($skills)->toContain('`UserAuthAuthorizationCodeAuthenticator` reads `SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_ID` for `clientId`.');
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect($skills)->toContain('`UserAuthAuthorizationCodeAuthenticator` reads `SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_SECRET` for `clientSecret`.');
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect($skills)->toContain('`UserAuthAuthorizationCodeAuthenticator` reads `SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_REDIRECT_URI` for `redirectUri`.');
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect($skills)->toContain('`BrowserAuthImplicitAuthenticator` reads `SWAGGER_PETSTORE_OPEN_API_3_0_BROWSER_AUTH_CLIENT_ID` for `clientId`.');
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect($skills)->toContain('`DeviceAuthDeviceAuthorizationAuthenticator` reads `SWAGGER_PETSTORE_OPEN_API_3_0_DEVICE_AUTH_CLIENT_ID` for `clientId`.');
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect($skills)->toContain('`AdoptionAuthAuthorizationCodeAuthenticator` reads `SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_CLIENT_ID` for `clientId`.');
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect($skills)->toContain('`AdoptionAuthAuthorizationCodeAuthenticator` reads `SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_CLIENT_SECRET` for `clientSecret`.');
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect($skills)->toContain('`AdoptionAuthAuthorizationCodeAuthenticator` reads `SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_REDIRECT_URI` for `redirectUri`.');
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect($skills)->toContain('`PkceAuthAuthorizationCodeAuthenticator` reads `SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_ID` for `clientId`.');
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect($skills)->toContain('`PkceAuthAuthorizationCodeAuthenticator` reads `SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_SECRET` for `clientSecret`.');
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect($skills)->toContain('`PkceAuthAuthorizationCodeAuthenticator` reads `SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_REDIRECT_URI` for `redirectUri`.');
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect($skills)->toContain('`AdoptionClientAuthClientCredentialsAuthenticator` reads `SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_ID` for `clientId`.');
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect($skills)->toContain('`AdoptionClientAuthClientCredentialsAuthenticator` reads `SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_SECRET` for `clientSecret`.');
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect($skills)->toContain('`SsoAuthAuthenticator` reads `SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_ID` for `clientId`.');
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect($skills)->toContain('`SsoAuthAuthenticator` reads `SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_SECRET` for `clientSecret`.');
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect($skills)->toContain('`SsoAuthAuthenticator` reads `SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_REDIRECT_URI` for `redirectUri`.');
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect($skills)->toContain('`PartnerAuthClientCredentialsAuthenticator` reads `SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_ID` for `clientId`.');
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect($skills)->toContain('`PartnerAuthClientCredentialsAuthenticator` reads `SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_SECRET` for `clientSecret`.');
+})->group('merged327');
+
+test('the skills guide documents every generated server', function (): void {
+    $skills = (string) file_get_contents(__DIR__ . '/../SKILLS.md');
+    $names = [];
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    foreach ((new \ReflectionClass(\PetstoreClient\Servers::class))->getMethods(\ReflectionMethod::IS_STATIC) as $method) {
+        if (preg_match('/^server\d+$/', $method->getName()) === 1) {
+            $names[] = $method->getName();
+            expect($skills)->toContain('Servers::' . $method->getName() . '()');
+        }
+    }
+    expect($names)->not->toBe([]);
+})->group('merged329');

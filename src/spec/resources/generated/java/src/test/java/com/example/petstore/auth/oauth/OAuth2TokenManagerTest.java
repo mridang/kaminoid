@@ -136,7 +136,7 @@ class OAuth2TokenManagerTest {
   @Test
   @Tag("authoauthtwotokenmgr028")
   @DisplayName("the token manager stores the refresh token from a token response")
-  void storesRefreshToken() {
+  void theTokenManagerStoresTheRefreshTokenFromATokenResponse() {
     OAuth2TokenManager manager = new OAuth2TokenManager();
     manager.setApiClient(
         fakeClient("{\"access_token\":\"at\",\"refresh_token\":\"rt\",\"expires_in\":3600}"));
@@ -196,7 +196,7 @@ class OAuth2TokenManagerTest {
   @Test
   @Tag("authoauthtwotokenmgr021")
   @DisplayName("an expired token is fetched again on the next call")
-  void refetchesTokenWhenExpired() {
+  void anExpiredTokenIsFetchedAgainOnTheNextCall() {
     var responses =
         new Object() {
           int call = 0;
@@ -274,8 +274,8 @@ class OAuth2TokenManagerTest {
 
   @Test
   @Tag("authoauthtwotokenmgr030")
-  @DisplayName("raises when no api client injected")
-  void throwsWhenNoApiClientInjected() {
+  @DisplayName("a call without an injected api client raises an error")
+  void callWithoutAnInjectedApiClientRaisesAnError() {
     OAuth2TokenManager manager = new OAuth2TokenManager();
 
     Map<String, String> params = new HashMap<>();
@@ -307,6 +307,28 @@ class OAuth2TokenManagerTest {
     }
 
     assertEquals(java.util.List.of("tok1", "tok1", "tok2", "tok2"), served);
+  }
+
+  @Test
+  @Tag("merged138")
+  @DisplayName("an invalidate during a refresh keeps the new token with its expiry")
+  void anInvalidateDuringARefreshKeepsTheNewTokenWithItsExpiry() {
+    AtomicInteger issued = new AtomicInteger();
+    OAuth2TokenManager manager = new OAuth2TokenManager();
+    manager.setApiClient(
+        (method, url, headers, body) -> {
+          int n = issued.incrementAndGet();
+          manager.invalidateAccessToken();
+          return new ApiHttpResponse(
+              200,
+              "{\"access_token\":\"tok" + n + "\",\"expires_in\":3600}",
+              ApiHttpResponse.ResponseHeaders.empty());
+        });
+    Map<String, String> params = Map.of("grant_type", "client_credentials");
+
+    assertEquals("tok1", manager.getAccessToken(TOKEN_URL, params));
+    assertEquals("tok1", manager.getAccessToken(TOKEN_URL, params));
+    assertEquals(1, issued.get());
   }
 
   @Test
@@ -363,6 +385,55 @@ class OAuth2TokenManagerTest {
   }
 
   @Test
+  @Tag("merged023")
+  @DisplayName("a call waits as long as the token request in flight takes")
+  void aCallWaitsAsLongAsTheTokenRequestInFlightTakes() throws Exception {
+    CountDownLatch requestStarted = new CountDownLatch(1);
+    CountDownLatch release = new CountDownLatch(1);
+    AtomicInteger networkCalls = new AtomicInteger(0);
+    ApiClient client =
+        (method, url, headers, body) -> {
+          networkCalls.incrementAndGet();
+          requestStarted.countDown();
+          try {
+            release.await(30, TimeUnit.SECONDS);
+          } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+          }
+          return new ApiHttpResponse(
+              200,
+              "{\"access_token\":\"slow-tok\",\"expires_in\":3600}",
+              ApiHttpResponse.ResponseHeaders.empty());
+        };
+    OAuth2TokenManager manager = new OAuth2TokenManager();
+    manager.setApiClient(client);
+
+    Map<String, String> params = new HashMap<>();
+    params.put("grant_type", "client_credentials");
+
+    String[] tokens = new String[2];
+    Thread first =
+        new Thread(
+            () -> tokens[0] = manager.getAccessToken("https://auth.example.com/token", params));
+    first.start();
+    assertTrue(requestStarted.await(30, TimeUnit.SECONDS), "the token request must start");
+    Thread second =
+        new Thread(
+            () -> tokens[1] = manager.getAccessToken("https://auth.example.com/token", params));
+    second.start();
+    Thread.sleep(200);
+    release.countDown();
+    first.join(10_000);
+    second.join(10_000);
+
+    assertFalse(
+        first.isAlive() || second.isAlive(), "both calls must return once the request completes");
+    assertEquals(1, networkCalls.get(), "the second call must wait for the request in flight");
+    assertEquals("slow-tok", tokens[0]);
+    assertEquals("slow-tok", tokens[1]);
+  }
+
+  @Test
   @Tag("authoauthtwotokenmgr048")
   @DisplayName("an exchange waits for a refresh in flight and its session is kept")
   void anExchangeWaitsForARefreshInFlightAndItsSessionIsKept() throws Exception {
@@ -403,6 +474,38 @@ class OAuth2TokenManagerTest {
   }
 
   @Test
+  @Tag("merged341")
+  @DisplayName("two exchanges at the same time run one after the other")
+  void twoExchangesAtTheSameTimeRunOneAfterTheOther() throws Exception {
+    AtomicInteger inFlight = new AtomicInteger();
+    AtomicInteger peak = new AtomicInteger();
+    CountDownLatch release = new CountDownLatch(1);
+    String answer = "{\"access_token\":\"session\",\"refresh_token\":\"refresh\"}";
+    ApiClient client =
+        (method, url, headers, body) -> {
+          peak.accumulateAndGet(inFlight.incrementAndGet(), Math::max);
+          awaitQuietly(release);
+          inFlight.decrementAndGet();
+          return new ApiHttpResponse(200, answer, ApiHttpResponse.ResponseHeaders.empty());
+        };
+    OAuth2TokenManager manager = new OAuth2TokenManager();
+    manager.setApiClient(client);
+    Map<String, String> code = Map.of("grant_type", "authorization_code");
+
+    Thread first = new Thread(() -> manager.exchange(TOKEN_URL, code, Map.of()));
+    Thread second = new Thread(() -> manager.exchange(TOKEN_URL, code, Map.of()));
+    first.start();
+    second.start();
+    Thread.sleep(100);
+    assertEquals(1, peak.get());
+
+    release.countDown();
+    first.join(10_000);
+    second.join(10_000);
+    assertEquals(1, peak.get());
+  }
+
+  @Test
   @Tag("authoauthtwotokenmgr035")
   @DisplayName("token request is a form post accepting json")
   void tokenRequestIsAFormPostAcceptingJson() {
@@ -424,6 +527,31 @@ class OAuth2TokenManagerTest {
 
     assertEquals("application/x-www-form-urlencoded", captured.get("Content-Type"));
     assertEquals("application/json", captured.get("Accept"));
+  }
+
+  @Test
+  @Tag("merged205")
+  @DisplayName("a token request body encodes non ASCII form values in the UTF-8 character set")
+  void aTokenRequestBodyEncodesNonAsciiFormValuesInTheUtf8CharacterSet() {
+    java.util.List<String> bodies = new java.util.ArrayList<>();
+    ApiClient client =
+        (method, url, headers, body) -> {
+          bodies.add(String.valueOf(body));
+          return new ApiHttpResponse(
+              200,
+              "{\"access_token\":\"t\",\"expires_in\":3600}",
+              ApiHttpResponse.ResponseHeaders.empty());
+        };
+    OAuth2TokenManager manager = new OAuth2TokenManager();
+    manager.setApiClient(client);
+    Map<String, String> params = new HashMap<>();
+    params.put("grant_type", "client_credentials");
+    params.put("scope", "caf\u00e9");
+
+    manager.getAccessToken("https://auth.example.com/token", params);
+
+    assertTrue(bodies.get(0).contains("scope=caf%C3%A9"), bodies.get(0));
+    assertEquals("caf\u00e9", formFields(bodies.get(0)).get("scope"));
   }
 
   @Test
@@ -486,7 +614,7 @@ class OAuth2TokenManagerTest {
 
   @Test
   @Tag("authoauthtwotokenmgr012")
-  @DisplayName("expires in of zero is stale at once")
+  @DisplayName("a zero or negative token lifetime is stale at once")
   void expiresInOfZeroIsStaleAtOnce() {
     AtomicInteger callCount = new AtomicInteger(0);
     ApiClient client =
@@ -511,7 +639,7 @@ class OAuth2TokenManagerTest {
   @Test
   @Tag("authoauthtwotokenmgr013")
   @DisplayName("a token with a very short expires_in is not refetched on every call")
-  void expiresInShortLivedTokenDoesNotStorm() {
+  void tokenWithAVeryShortExpiresInIsNotRefetchedOnEveryCall() {
     // Gap CM: short-lived tokens (expires_in < safety buffer) must not
     // trigger a refresh storm — a single getAccessToken call must
     // produce exactly ONE network request, no inner retry loop.
@@ -997,7 +1125,7 @@ class OAuth2TokenManagerTest {
   @Test
   @Tag("authoauthtwotokenmgr011")
   @DisplayName("a token response with a negative lifetime is not cached")
-  void expiresInNegativeSkipsCaching() {
+  void tokenResponseWithANegativeLifetimeIsNotCached() {
     // D1: a negative expires_in (e.g. -1) must not produce a future expiry
     // via underflow. The manager must mark the token as immediately stale
     // so the very next call refetches.
@@ -1028,7 +1156,7 @@ class OAuth2TokenManagerTest {
   @Test
   @Tag("authoauthtwotokenmgr031")
   @DisplayName("a failed token request raises an error")
-  void throwsWhenTokenRequestFails() {
+  void failedTokenRequestRaisesAnError() {
     OAuth2TokenManager manager = new OAuth2TokenManager();
     manager.setApiClient(fakeClient(401, "{\"error\":\"invalid_client\"}"));
 
@@ -1064,7 +1192,7 @@ class OAuth2TokenManagerTest {
   @Test
   @Tag("authoauthtwotokenmgr001")
   @DisplayName("a 2xx token response that is not JSON raises the OAuth2 token error")
-  void a2xxTokenResponseThatIsNotJSONRaisesOAuth2TokenError() {
+  void a2xxTokenResponseThatIsNotJsonRaisesTheOauth2TokenError() {
     // A 2xx answer whose body is not JSON is unusable: OAuth2TokenException,
     // never a raw parser exception or a wrapping RuntimeException.
     OAuth2TokenManager manager = new OAuth2TokenManager();
@@ -1081,7 +1209,7 @@ class OAuth2TokenManagerTest {
   @Test
   @Tag("authoauthtwotokenmgr037")
   @DisplayName("a transport failure during the token request surfaces as a network error")
-  void tokenTransportFailurePropagatesNetworkException() {
+  void transportFailureDuringTheTokenRequestSurfacesAsANetworkError() {
     // A transport failure on the token POST reaches the caller unchanged.
     com.example.petstore.errors.NetworkException failure =
         new com.example.petstore.errors.NetworkException(
@@ -1105,7 +1233,7 @@ class OAuth2TokenManagerTest {
   @Test
   @Tag("authoauthtwotokenmgr036")
   @DisplayName("a token response without an access token raises the typed token error")
-  void tokenResponseMissingAccessTokenThrowsTypedError() {
+  void tokenResponseWithoutAnAccessTokenRaisesTheTypedTokenError() {
     // A 2xx response whose body omits access_token (e.g. only refresh_token)
     // must surface as the typed OAuth2TokenException, not silently cache an
     // empty/null token. The typed error extends the branded
@@ -1153,7 +1281,7 @@ class OAuth2TokenManagerTest {
 
   @Test
   @Tag("authoauthtwotokenmgr042")
-  @DisplayName("a token server error shows the words of the server as its message")
+  @DisplayName("an oauth2 token error shows exactly its own message text.")
   void tokenServerErrorShowsTheWordsOfTheServerAsItsMessage() {
     OAuth2TokenManager manager = new OAuth2TokenManager();
     manager.setApiClient(
@@ -1972,8 +2100,9 @@ class OAuth2TokenManagerTest {
   @Test
   @Tag("misc172")
   @DisplayName(
-      "a token endpoint request is sent once and not retried even when the server answers 503")
-  void tokenEndpointRequestIsSentOnceAndNotRetriedEvenWhenTheServerAnswers503() {
+      "a token endpoint request is sent once and not retried even when the server answers with a"
+          + " 503 status")
+  void tokenEndpointRequestIsSentOnceAndNotRetriedEvenWhenTheServerAnswersWithA503Status() {
     AtomicInteger callCount = new AtomicInteger(0);
     ApiClient client =
         (method, url, headers, body) -> {
@@ -2206,11 +2335,9 @@ class OAuth2TokenManagerTest {
   }
 
   @Test
-  @Tag("langjava083")
-  @DisplayName(
-      "a device poll that the caller cancels ends with the cancelled error and sends no token"
-          + " request")
-  void devicePollThatTheCallerCancelsEndsWithTheCancelledErrorAndSendsNoTokenRequest() {
+  @Tag("merged228")
+  @DisplayName("cancelling a device poll ends the wait with the cancelled error")
+  void cancellingADevicePollEndsTheWaitWithTheCancelledError() {
     java.util.List<String> bodies = new java.util.ArrayList<>();
     CancellationToken cancellation = new CancellationToken();
     OAuth2DeviceAuthorizationAuthenticator auth =
@@ -2277,8 +2404,8 @@ class OAuth2TokenManagerTest {
   @org.junit.jupiter.params.provider.ValueSource(
       strings = {"access_denied", "expired_token", "invalid_grant"})
   @Tag("authoauthtwodevice704")
-  @DisplayName("any other token error ends polling with the server error")
-  void anyOtherTokenErrorEndsPollingWithTheServerError(String code) {
+  @DisplayName("a refused grant or other token error ends polling with the oauth2 server error")
+  void refusedGrantOrOtherTokenErrorEndsPollingWithTheOauth2ServerError(String code) {
     java.util.List<String> urls = new java.util.ArrayList<>();
     OAuth2DeviceAuthorizationAuthenticator auth =
         deviceAuthenticator(
@@ -2299,8 +2426,8 @@ class OAuth2TokenManagerTest {
 
   @Test
   @Tag("authoauthtwodevice704")
-  @DisplayName("polling past expires in is a token error")
-  void pollingPastExpiresInIsATokenError() {
+  @DisplayName("polling past expires in ends with the oauth2 token error")
+  void pollingPastExpiresInEndsWithTheOauth2TokenError() {
     java.util.List<String> urls = new java.util.ArrayList<>();
     OAuth2DeviceAuthorizationAuthenticator auth =
         deviceAuthenticator(
@@ -2339,8 +2466,8 @@ class OAuth2TokenManagerTest {
 
   @Test
   @Tag("authoauthtwodevice707")
-  @DisplayName("an expired device token with no refresh token fails locally and sends nothing")
-  void expiredDeviceTokenWithNoRefreshTokenFailsLocallyAndSendsNothing() {
+  @DisplayName("an expired token with no refresh token fails locally with no token request")
+  void anExpiredDeviceTokenWithNoRefreshTokenFailsLocallyAndSendsNothing() {
     java.util.List<String> bodies = new java.util.ArrayList<>();
     OAuth2DeviceAuthorizationAuthenticator auth =
         deviceAuthenticator(
@@ -2360,8 +2487,9 @@ class OAuth2TokenManagerTest {
 
   @Test
   @Tag("authoauthtwodevice950")
-  @DisplayName("a restored token needs no poll and a revoked one needs a new approval")
-  void restoredTokenNeedsNoPollAndARevokedOneNeedsANewApproval() {
+  @DisplayName(
+      "a restored token authenticates without a poll and a revoked one needs a new approval")
+  void restoredTokenAuthenticatesWithoutAPollAndARevokedOneNeedsANewApproval() {
     java.util.List<String> bodies = new java.util.ArrayList<>();
     OAuth2DeviceAuthorizationAuthenticator auth =
         deviceAuthenticator(
@@ -2382,7 +2510,7 @@ class OAuth2TokenManagerTest {
   @Test
   @Tag("authoauthtwodevice706")
   @DisplayName(
-      "the generated device scheme wrapper passes the spec UR ls and scopes in declared order")
+      "the generated device scheme wrapper passes the spec urls and scopes in declared order")
   void theGeneratedDeviceSchemeWrapperPassesTheSpecURLsAndScopesInDeclaredOrder() {
     java.util.List<String> urls = new java.util.ArrayList<>();
     java.util.List<String> bodies = new java.util.ArrayList<>();
@@ -2452,7 +2580,8 @@ class OAuth2TokenManagerTest {
   @Tag("authoauthtwotokenmgr802")
   @DisplayName(
       "a caller waiting for an in-flight token request parks instead of blocking its thread")
-  void theCallerWaitingForAnInFlightTokenRequestParksItsThread() throws InterruptedException {
+  void callerWaitingForAnInFlightTokenRequestParksInsteadOfBlockingItsThread()
+      throws InterruptedException {
     CountDownLatch entered = new CountDownLatch(1);
     CountDownLatch release = new CountDownLatch(1);
     AtomicInteger networkCalls = new AtomicInteger(0);
@@ -2506,6 +2635,119 @@ class OAuth2TokenManagerTest {
     assertEquals("shared-tok", second.get());
   }
 
+  @Test
+  @Tag("merged022")
+  @DisplayName("a call waiting on a request in flight leaves when its own cancellation fires")
+  void aCallWaitingOnARequestInFlightLeavesWhenItsOwnCancellationFires()
+      throws InterruptedException {
+    CountDownLatch entered = new CountDownLatch(1);
+    CountDownLatch release = new CountDownLatch(1);
+    ApiClient client =
+        (method, url, headers, body) -> {
+          entered.countDown();
+          awaitQuietly(release);
+          return new ApiHttpResponse(
+              200,
+              "{\"access_token\":\"shared-tok\",\"expires_in\":3600}",
+              ApiHttpResponse.ResponseHeaders.empty());
+        };
+    OAuth2TokenManager manager = new OAuth2TokenManager();
+    manager.setApiClient(client);
+    Map<String, String> params = new HashMap<>();
+    params.put("grant_type", "client_credentials");
+
+    AtomicReference<String> first = new AtomicReference<>();
+    AtomicReference<Throwable> waiterFailure = new AtomicReference<>();
+    Thread firstCaller = new Thread(() -> first.set(manager.getAccessToken(TOKEN_URL, params)));
+    Thread waiter =
+        new Thread(
+            () -> {
+              try {
+                manager.getAccessToken(TOKEN_URL, params);
+              } catch (Throwable e) {
+                waiterFailure.set(e);
+              }
+            });
+    firstCaller.start();
+    try {
+      assertTrue(
+          entered.await(10, TimeUnit.SECONDS), "the first request must reach the token endpoint");
+      waiter.start();
+      long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+      while ((waiter.getState() == Thread.State.NEW || waiter.getState() == Thread.State.RUNNABLE)
+          && System.nanoTime() < deadline) {
+        Thread.sleep(1);
+      }
+      assertEquals(Thread.State.WAITING, waiter.getState());
+      waiter.interrupt();
+      waiter.join(10_000);
+      assertFalse(waiter.isAlive(), "a waiting call must leave when its own cancellation fires");
+      assertTrue(
+          waiterFailure.get() instanceof CancellationException,
+          "the cancelled waiter must end with the cancellation, not a token error");
+    } finally {
+      release.countDown();
+    }
+    firstCaller.join();
+    assertEquals("shared-tok", first.get(), "the in-flight request itself must still complete");
+  }
+
+  @Test
+  @Tag("merged021")
+  @DisplayName("a call that waited for a failed exchange is not failed by it")
+  void aCallThatWaitedForAFailedExchangeIsNotFailedByIt() throws Exception {
+    CountDownLatch arrived = new CountDownLatch(1);
+    CountDownLatch release = new CountDownLatch(1);
+    ConcurrentLinkedQueue<String> requests = new ConcurrentLinkedQueue<>();
+    ApiClient client =
+        (method, url, headers, body) -> {
+          if (String.valueOf(body).contains("authorization_code")) {
+            requests.add("exchange");
+            arrived.countDown();
+            awaitQuietly(release);
+            return new ApiHttpResponse(
+                400, "{\"error\":\"invalid_grant\"}", ApiHttpResponse.ResponseHeaders.empty());
+          }
+          requests.add("fetch");
+          return new ApiHttpResponse(
+              200,
+              "{\"access_token\":\"fetched\",\"expires_in\":3600}",
+              ApiHttpResponse.ResponseHeaders.empty());
+        };
+    OAuth2TokenManager manager = new OAuth2TokenManager();
+    manager.setApiClient(client);
+    Map<String, String> params = Map.of("grant_type", "client_credentials");
+    Map<String, String> code = Map.of("grant_type", "authorization_code");
+
+    AtomicReference<Throwable> exchangeFailure = new AtomicReference<>();
+    AtomicReference<String> waited = new AtomicReference<>();
+    Thread login =
+        new Thread(
+            () -> {
+              try {
+                manager.exchange(TOKEN_URL, code, Map.of());
+              } catch (Throwable e) {
+                exchangeFailure.set(e);
+              }
+            });
+    login.start();
+    assertTrue(arrived.await(10, TimeUnit.SECONDS));
+    Thread caller = new Thread(() -> waited.set(manager.getAccessToken(TOKEN_URL, params)));
+    caller.start();
+    Thread.sleep(50);
+
+    release.countDown();
+    login.join(10_000);
+    caller.join(10_000);
+
+    assertTrue(exchangeFailure.get() != null, "the exchange itself must still fail");
+    assertEquals(
+        "fetched",
+        waited.get(),
+        "the call that waited must get its own token, not the exchange error");
+    assertEquals(java.util.List.of("exchange", "fetch"), java.util.List.copyOf(requests));
+  }
+
   private static void sleepQuietly(long millis) {
     try {
       Thread.sleep(millis);
@@ -2548,9 +2790,10 @@ class OAuth2TokenManagerTest {
   @Test
   @Tag("authoauthtwotokenmgr950")
   @DisplayName(
-      "the token parameters are sent with every token request and never replace a field of the"
-          + " grant")
-  void theTokenParametersAreSentWithEveryTokenRequestAndNeverReplaceAFieldOfTheGrant() {
+      "token parameters set by the caller are sent after the grant fields on each token and refresh"
+          + " request and do not replace grant fields")
+  void
+      tokenParametersSetByTheCallerAreSentAfterTheGrantFieldsOnEachTokenAndRefreshRequestAndDoNotReplaceGrantFields() {
     java.util.List<String> bodies = new java.util.ArrayList<>();
     OAuth2TokenManager manager = new OAuth2TokenManager();
     manager.setApiClient(
@@ -2574,8 +2817,11 @@ class OAuth2TokenManagerTest {
 
   @Test
   @Tag("authoauthtwotokenmgr951")
-  @DisplayName("the token listener is given every token a grant or a refresh obtains")
-  void theTokenListenerIsGivenEveryTokenAGrantOrARefreshObtains() {
+  @DisplayName(
+      "the token listener is given each token a grant or a refresh obtains with its refresh token"
+          + " and expiry, and no cached token")
+  void
+      theTokenListenerIsGivenEachTokenAGrantOrARefreshObtainsWithItsRefreshTokenAndExpiryAndNoCachedToken() {
     FakeClock clock = new FakeClock();
     Instant start = clock.instant();
     OAuth2TokenManager manager = new OAuth2TokenManager();
@@ -2610,8 +2856,9 @@ class OAuth2TokenManagerTest {
   @Test
   @Tag("authoauthtwotokenmgr952")
   @DisplayName(
-      "a restored token is used until it expires and its refresh token then obtains the next one")
-  void restoredTokenIsUsedUntilItExpiresAndItsRefreshTokenThenObtainsTheNextOne() {
+      "a restored token is used with no token request until it expires, then its refresh token"
+          + " obtains the next token")
+  void restoredTokenIsUsedWithNoTokenRequestUntilItExpiresThenItsRefreshTokenObtainsTheNextToken() {
     FakeClock clock = new FakeClock();
     java.util.List<String> bodies = new java.util.ArrayList<>();
     OAuth2TokenManager manager = new OAuth2TokenManager();
@@ -2634,8 +2881,10 @@ class OAuth2TokenManagerTest {
 
   @Test
   @Tag("authoauthtwotokenmgr953")
-  @DisplayName("an error of the token listener fails the call and keeps the token")
-  void anErrorOfTheTokenListenerFailsTheCallAndKeepsTheToken() {
+  @DisplayName(
+      "an error of the token listener fails the call and keeps the token and the original grant is"
+          + " not run again")
+  void anErrorOfTheTokenListenerFailsTheCallAndKeepsTheTokenAndTheOriginalGrantIsNotRunAgain() {
     java.util.List<String> bodies = new java.util.ArrayList<>();
     OAuth2TokenManager manager = new OAuth2TokenManager();
     manager.setApiClient(
@@ -2661,8 +2910,11 @@ class OAuth2TokenManagerTest {
 
   @Test
   @Tag("authoauthtwotokenmgr954")
-  @DisplayName("revoking posts the refresh token or the access token and forgets the session")
-  void revokingPostsTheRefreshTokenOrTheAccessTokenAndForgetsTheSession() {
+  @DisplayName(
+      "revoking posts the refresh token, or the access token when none is held, and forgets the"
+          + " session, while a refused revocation keeps it")
+  void
+      revokingPostsTheRefreshTokenOrTheAccessTokenWhenNoneIsHeldAndForgetsTheSessionWhileARefusedRevocationKeepsIt() {
     java.util.List<String> sent = new java.util.ArrayList<>();
     OAuth2TokenManager manager = new OAuth2TokenManager();
     manager.setApiClient(
@@ -2701,7 +2953,7 @@ class OAuth2TokenManagerTest {
   @DisplayName(
       "a revocation with no URL uses the one set on the authenticator, and an argument wins over"
           + " it")
-  void revocationWithNoURLUsesTheOneSetAndAnArgumentWinsOverIt() {
+  void revocationWithNoUrlUsesTheOneSetOnTheAuthenticatorAndAnArgumentWinsOverIt() {
     java.util.List<String> sent = new java.util.ArrayList<>();
     OAuth2TokenManager manager = new OAuth2TokenManager();
     manager.setApiClient(
@@ -2730,7 +2982,7 @@ class OAuth2TokenManagerTest {
   @Tag("authoauthtwotokenmgr959")
   @DisplayName(
       "a revocation with no URL at all is refused before anything is sent and the token is kept")
-  void revocationWithNoURLAtAllIsRefusedBeforeAnythingIsSentAndTheTokenIsKept() {
+  void revocationWithNoUrlAtAllIsRefusedBeforeAnythingIsSentAndTheTokenIsKept() {
     java.util.List<String> sent = new java.util.ArrayList<>();
     OAuth2TokenManager manager = new OAuth2TokenManager();
     manager.setApiClient(
@@ -2753,8 +3005,10 @@ class OAuth2TokenManagerTest {
   @Test
   @Tag("authoauthtwotokenmgr955")
   @DisplayName(
-      "a scope set shares the token parameters and the listener and is restored and revoked")
-  void scopeSetSharesTheTokenParametersAndTheListenerAndIsRestoredAndRevoked() {
+      "a scope set passes on the manager's token parameters and listener, saves its token with"
+          + " sorted scopes, and restores and revokes that token")
+  void
+      scopeSetPassesOnTheManagersTokenParametersAndListenerSavesItsTokenWithSortedScopesAndRestoresAndRevokesThatToken() {
     java.util.List<String> bodies = new java.util.ArrayList<>();
     ApiClient client =
         answering(new java.util.ArrayList<>(), bodies, "{\"access_token\":\"tok1\"}");
@@ -2802,10 +3056,51 @@ class OAuth2TokenManagerTest {
   }
 
   @Test
+  @Tag("auth030")
+  @DisplayName("token state set and read from several threads never shows a value that was not set")
+  void tokenStateSetAndReadFromSeveralThreadsNeverShowsAValueThatWasNotSet() throws Exception {
+    OAuth2TokenManager manager = new OAuth2TokenManager();
+    manager.setAccessToken("initial");
+    Map<String, String> params = Map.of("grant_type", "client_credentials");
+    ConcurrentLinkedQueue<String> observed = new ConcurrentLinkedQueue<>();
+    ExecutorService pool = Executors.newFixedThreadPool(5);
+    try {
+      java.util.List<java.util.concurrent.Future<?>> running = new java.util.ArrayList<>();
+      for (int reader = 0; reader < 4; reader++) {
+        running.add(
+            pool.submit(
+                () -> {
+                  for (int i = 0; i < 300; i++) {
+                    observed.add(manager.getAccessToken(TOKEN_URL, params));
+                  }
+                }));
+      }
+      running.add(
+          pool.submit(
+              () -> {
+                for (int i = 0; i < 300; i++) {
+                  manager.setAccessToken(i % 2 == 0 ? "initial" : "replaced");
+                }
+              }));
+      for (java.util.concurrent.Future<?> task : running) {
+        task.get(10, TimeUnit.SECONDS);
+      }
+    } finally {
+      pool.shutdownNow();
+    }
+
+    assertEquals(1200, observed.size());
+    assertTrue(Set.of("initial", "replaced").containsAll(observed), observed.toString());
+  }
+
+  @Test
   @Tag("authoauthtwotokenmgr956")
-  @DisplayName("a token restored while a token request is in flight is the session that is kept")
-  void tokenRestoredWhileATokenRequestIsInFlightIsTheSessionThatIsKept()
-      throws InterruptedException {
+  @DisplayName(
+      "a token restored while a token request is in flight is kept, the in-flight call returns its"
+          + " own answer, and that answer does not replace the restored token")
+  void
+      tokenRestoredWhileATokenRequestIsInFlightIsKeptTheInFlightCallReturnsItsOwnAnswerAndThatAnswerDoesNotReplaceTheRestoredToken()
+          throws InterruptedException {
     CountDownLatch entered = new CountDownLatch(1);
     CountDownLatch release = new CountDownLatch(1);
     OAuth2TokenManager manager = new OAuth2TokenManager();
@@ -2816,7 +3111,8 @@ class OAuth2TokenManagerTest {
             release,
             "{\"access_token\":\"late\",\"refresh_token\":\"late-refresh\"}"));
     Map<String, String> grant = Map.of("grant_type", "client_credentials");
-    Thread caller = new Thread(() -> manager.getAccessToken(TOKEN_URL, grant));
+    AtomicReference<String> answered = new AtomicReference<>();
+    Thread caller = new Thread(() -> answered.set(manager.getAccessToken(TOKEN_URL, grant)));
     caller.start();
     assertTrue(entered.await(10, TimeUnit.SECONDS), "the token request is in flight");
 
@@ -2826,6 +3122,7 @@ class OAuth2TokenManagerTest {
     caller.join();
     restorer.join();
 
+    assertEquals("late", answered.get());
     assertEquals("restored", manager.getAccessToken(TOKEN_URL, grant));
     assertNull(manager.getRefreshToken());
   }
@@ -2866,6 +3163,49 @@ class OAuth2TokenManagerTest {
     caller.join();
 
     assertInstanceOf(OAuth2TokenException.class, failure.get());
+    assertEquals(
+        "The access token has expired and no refresh token is held",
+        java.util.Objects.requireNonNull(failure.get()).getMessage());
     assertEquals(java.util.List.of("token=revoked&token_type_hint=refresh_token"), bodies);
+  }
+
+  @Test
+  @Tag("merged004")
+  @DisplayName("a bearer token type is accepted in any letter case")
+  void bearerTokenTypeIsAcceptedInAnyLetterCase() {
+    Map<String, String> params = new HashMap<>();
+    params.put("grant_type", "client_credentials");
+    for (String tokenType : java.util.List.of("BEARER", "Bearer", "bEaReR")) {
+      OAuth2TokenManager manager = new OAuth2TokenManager();
+      manager.setApiClient(
+          fakeClient("{\"access_token\":\"at\",\"token_type\":\"" + tokenType + "\"}"));
+      assertEquals(
+          "at", manager.getAccessToken("https://auth.example.com/token", params), tokenType);
+    }
+  }
+
+  @Test
+  @Tag("merged149")
+  @DisplayName("an oversized lifetime is clamped rather than overflowing")
+  void anOversizedLifetimeIsClampedRatherThanOverflowing() {
+    Map<String, String> params = new HashMap<>();
+    params.put("grant_type", "client_credentials");
+    OAuth2TokenManager manager = new OAuth2TokenManager();
+    manager.setApiClient(
+        fakeClient(
+            "{\"access_token\":\"at\",\"token_type\":\"bearer\",\"expires_in\":\"99999999999999999999999\"}"));
+    assertEquals("at", manager.getAccessToken("https://auth.example.com/token", params));
+  }
+
+  @Test
+  @Tag("merged113")
+  @DisplayName("a negative token lifetime is read as zero")
+  void negativeTokenLifetimeIsReadAsZero() {
+    Map<String, String> params = new HashMap<>();
+    params.put("grant_type", "client_credentials");
+    OAuth2TokenManager manager = new OAuth2TokenManager();
+    manager.setApiClient(
+        fakeClient("{\"access_token\":\"at\",\"token_type\":\"bearer\",\"expires_in\":-5}"));
+    assertEquals("at", manager.getAccessToken("https://auth.example.com/token", params));
   }
 }

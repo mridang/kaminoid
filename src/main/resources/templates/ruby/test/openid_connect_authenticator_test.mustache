@@ -277,7 +277,7 @@ describe {{moduleName}}::Auth::OAuth::OpenIdConnectAuthenticator do
   end
 
   # bhv: authoauthtwotokenmgr030
-  it 'raises when no api client injected' do
+  it 'a call without an injected api client raises an error' do
     auth = {{moduleName}}::Auth::OAuth::OpenIdConnectAuthenticator.new(
       'https://api.example.com',
       'https://auth.example.com/.well-known/openid-configuration',
@@ -294,7 +294,7 @@ describe {{moduleName}}::Auth::OAuth::OpenIdConnectAuthenticator do
   end
 
   # bhv: authoauthtwoauthcode014
-  it 'get host returns configured host' do
+  it 'the authenticator reports the host it was configured with' do
     auth = {{moduleName}}::Auth::OAuth::OpenIdConnectAuthenticator.new(
       'https://api.example.com',
       'https://auth.example.com/.well-known/openid-configuration',
@@ -466,7 +466,7 @@ describe {{moduleName}}::Auth::OAuth::OpenIdConnectAuthenticator do
   end
 
   # bhv: authoidc055
-  it 'a discovery request answered with 503 is sent again under the retry settings of the transport' do
+  it 'a discovery request answered with a 503 is sent again under the transport retry settings, and the authorization url is then built' do
     answers = [[503, { 'retry-after' => '0' }, 'busy'],
                [200, { 'content-type' => 'application/json' }, discovery_response[:body].to_json]]
     stubs = Faraday::Adapter::Test::Stubs.new do |stub|
@@ -488,8 +488,8 @@ describe {{moduleName}}::Auth::OAuth::OpenIdConnectAuthenticator do
 
   # Discovery is an HTTP call like any other: a non-2xx answer raises the
   # same status-specific error an API call would.
-  # bhv: langruby067
-  it 'discovery failure with a given status raises the matching error class' do
+  # bhv: merged062
+  it 'a discovery response with a failing status raises the matching error class' do
     { 404 => {{moduleName}}::Errors::NotFoundException, 500 => {{moduleName}}::Errors::InternalServerErrorException }.each_case do |status, error_class|
       client = FakeOidcClient.new([{ status: status, body: '{}' }])
       auth = {{moduleName}}::Auth::OAuth::OpenIdConnectAuthenticator.new(
@@ -948,7 +948,7 @@ describe {{moduleName}}::Auth::OAuth::OpenIdConnectAuthenticator do
   end
 
   # bhv: authoidc950
-  it 'a token restored before the first discovery lets the OpenID Connect authenticator authenticate without a code exchange, and a revoked one needs a new exchange' do
+  it 'a token restored before discovery authenticates without a code exchange, and after it is revoked the authenticator raises the must-exchange-code error' do
     client = FakeOidcClient.new([discovery_response, { status: 200, body: '' }])
     auth = {{moduleName}}::Auth::OAuth::OpenIdConnectAuthenticator.new(
       'https://api.example.com', 'https://auth.example.com/.well-known/openid-configuration', 'my_client_id', 'my_client_secret',

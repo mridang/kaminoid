@@ -114,9 +114,9 @@ public class OAuth2ImplicitAuthenticatorTest
         Assert.Contains("scope=read%20write", url.OriginalString, StringComparison.Ordinal);
     }
 
-    [Fact(DisplayName = "builds authorization url with state")]
+    [Fact(DisplayName = "the authorization url carries the state value")]
     [Trait("bhv", "authoauthtwoauthcode007")]
-    public void BuildsAuthorizationUrlWithState()
+    public void TheAuthorizationUrlCarriesTheStateValue()
     {
         var auth = CreateAuthenticator();
 
@@ -139,7 +139,7 @@ public class OAuth2ImplicitAuthenticatorTest
 
     [Fact(DisplayName = "an empty access token is refused")]
     [Trait("bhv", "authoauthtwoimplicit013")]
-    public void ThrowsWhenAccessTokenSetToEmpty()
+    public void AnEmptyAccessTokenIsRefused()
     {
         var auth = CreateAuthenticator();
         auth.SetAccessToken("");
@@ -174,7 +174,7 @@ public class OAuth2ImplicitAuthenticatorTest
 
     [Fact(DisplayName = "a request fails when the access token is not set")]
     [Trait("bhv", "authoauthtwoimplicit012")]
-    public void ThrowsWhenAccessTokenNotSet()
+    public void ARequestFailsWhenTheAccessTokenIsNotSet()
     {
         var auth = CreateAuthenticator();
 
@@ -186,9 +186,9 @@ public class OAuth2ImplicitAuthenticatorTest
         );
     }
 
-    [Fact(DisplayName = "the authenticator host is the configured host")]
+    [Fact(DisplayName = "the authenticator reports the host it was configured with")]
     [Trait("bhv", "authoauthtwoauthcode014")]
-    public void GetHostReturnsConfiguredHost()
+    public void TheAuthenticatorReportsTheHostItWasConfiguredWith()
     {
         var auth = CreateAuthenticator();
 
@@ -199,9 +199,9 @@ public class OAuth2ImplicitAuthenticatorTest
     /// ToString() must redact the access token: the raw value must be absent
     /// and the masked placeholder present.
     /// </summary>
-    [Fact(DisplayName = "the string form of an implicit authenticator masks the access token")]
+    [Fact(DisplayName = "the string form of the implicit scheme masks the access token")]
     [Trait("bhv", "authbasic006")]
-    public void RedactsSecret()
+    public void TheStringFormOfTheImplicitSchemeMasksTheAccessToken()
     {
         var auth = CreateAuthenticator();
         auth.SetAccessToken("implicit-tok");

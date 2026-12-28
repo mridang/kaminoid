@@ -264,8 +264,8 @@ class PaginatorTest {
 
     @Test
     @Tag("pagination960")
-    @DisplayName("A requestUrl on a Pages method is the first page only, and the next page is requested as the document says")
-    fun aRequestUrlIsTheFirstPageOnlyAndTheNextPageIsRequestedAsTheDocumentSays() {
+    @DisplayName("a request url on a pages method is the first page only, and the next pages are requested as the document says")
+    fun aRequestUrlOnAPagesMethodIsTheFirstPageOnlyAndTheNextPagesAreRequestedAsTheDocumentSays() {
         catalogServer(3, 1).use { server ->
             val paginator =
                 petApi(server).listPetCatalogPages(ListPetCatalogOptions(requestUrl = "${server.url()}/saved/list?cursor=c1"))
@@ -706,7 +706,7 @@ class PaginatorTest {
     @Test
     @Tag("pagination024")
     @DisplayName("an operation with two candidate cursors, two array properties, a non-GET method or several 2xx bodies gets no paged method")
-    fun anOperationWithAmbiguousCursorsSeveralArraysOrANonGETMethodGetsNoPagedMethod() {
+    fun anOperationWithTwoCandidateCursorsTwoArrayPropertiesANonGetMethodOrSeveral2xxBodiesGetsNoPagedMethod() {
         assertEquals(
             setOf(
                 "listPetCatalogPages",
@@ -913,5 +913,36 @@ class PaginatorTest {
     fun anOperationThatIsStreamedIsNeverAlsoGivenAPagedMethod() {
         assertTrue(pagesMethodsOf(StoreApi::class.java).isEmpty())
         assertTrue(StoreApi::class.java.methods.any { it.name == "exportOrdersStream" })
+    }
+
+    @Test
+    @Tag("merged278")
+    @DisplayName("the first rel parameter of a link header decides its relations, even when it is empty.")
+    fun theFirstRelParameterOfALinkHeaderDecidesItsRelationsEvenWhenItIsEmpty() {
+        assertNull(LinkHeader.next("<https://example.com/2>; rel=\"\"; rel=\"next\""))
+    }
+
+    @Tag("merged277")
+    @DisplayName("the first rel parameter of a link counts even when it is empty")
+    fun theFirstRelParameterOfALinkCountsEvenWhenItIsEmpty() {
+        assertNull(LinkHeader.next("<https://example.com/a>; rel=\"\"; rel=\"next\""), "the first rel parameter decides, even when it is empty")
+    }
+
+    @Test
+    @Tag("merged317")
+    @DisplayName("the relations of a link are split on any white space")
+    fun theRelationsOfALinkAreSplitOnAnyWhiteSpace() {
+        assertEquals("https://example.com/a", LinkHeader.next("<https://example.com/a>; rel=\"prev\tnext\""))
+        assertEquals("https://example.com/b", LinkHeader.next("<https://example.com/b>; rel=\"prev\nnext\""))
+    }
+
+    @Test
+    @Tag("merged336")
+    @DisplayName("the text form of a page shows its item count and status and never its items or body")
+    fun theTextFormOfAPageShowsItsItemCountAndStatusAndNeverItsItemsOrBody() {
+        val page = Page(listOf("alpha", "beta"), "cursor-2", ApiResult(200, null, "RAW BODY", ResponseHeaders.of(emptyMap())))
+        val text = page.toString()
+        assertTrue(text.contains("items=2") && text.contains("statusCode=200"), "the text form shows the item count and the status: $text")
+        assertFalse(text.contains("alpha") || text.contains("RAW BODY"), "the text form never shows the items or the body: $text")
     }
 }

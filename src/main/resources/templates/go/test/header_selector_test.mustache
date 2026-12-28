@@ -64,11 +64,30 @@ func TestHeaderSelector_ReturnsFalseForEmptyString(t *testing.T) {
 	}
 }
 
+// A Go string cannot be nil, so the media type nobody set is its zero value.
+// bhv: headers015
+func TestHeaderSelector_ANullMediaTypeIsNotAJSONMediaType(t *testing.T) {
+	t.Parallel()
+	var unset string
+	if newHeaderSelector().isJSONMIME(unset) {
+		t.Error("expected an unset media type not to be a JSON MIME type")
+	}
+}
+
 // bhv: headers016
 func TestHeaderSelector_ReturnsFalseForTextHtml(t *testing.T) {
 	t.Parallel()
 	if newHeaderSelector().isJSONMIME("text/html") {
 		t.Error("expected text/html not to be a JSON MIME type")
+	}
+}
+
+// A text/plain media type is not a JSON media type.
+// bhv: merged198
+func TestHeaderSelector_ATextPlainMediaTypeIsNotAJSONMediaType(t *testing.T) {
+	t.Parallel()
+	if newHeaderSelector().isJSONMIME("text/plain") {
+		t.Error("expected text/plain not to be a JSON MIME type")
 	}
 }
 
@@ -161,7 +180,7 @@ func TestHeaderSelector_DropsWhitespaceOnlyEntries(t *testing.T) {
 }
 
 // bhv: headers027
-func TestHeaderSelector_AnEmptyAcceptListYieldsAnEmptyString(t *testing.T) {
+func TestHeaderSelector_ReturnsEmptyStringForEmptyAcceptArray(t *testing.T) {
 	t.Parallel()
 	if accept := newHeaderSelector().selectAcceptHeader([]string{}); accept != "" {
 		t.Errorf("expected an empty Accept header, got %q", accept)
@@ -322,5 +341,24 @@ func TestHeaderSelector_TheAcceptHeaderListsMediaTypesWithoutQualityWeights(t *t
 	got := newHeaderSelector().selectAcceptHeader([]string{"application/json", "text/plain"})
 	if got != "application/json, text/plain" {
 		t.Errorf("expected the media types without q= weights, got %q", got)
+	}
+}
+
+// bhv: merged081
+func TestHeaderSelector_AJsonContentValueInAHeaderIsSentVerbatim(t *testing.T) {
+	t.Parallel()
+	hs := newHeaderSelector()
+	headers := hs.selectHeaders([]string{"application/json"}, "application/json; charset=utf-8", false)
+	if got := headers["Content-Type"]; got != "application/json; charset=utf-8" {
+		t.Errorf("expected the content type sent verbatim, got %q", got)
+	}
+}
+
+// bhv: merged079
+func TestHeaderSelector_AJsonBodyIsSentWithItsContentTypeHeaderSet(t *testing.T) {
+	t.Parallel()
+	headers := newHeaderSelector().selectHeaders([]string{"application/json"}, "application/json", false)
+	if got := headers["Content-Type"]; got != "application/json" {
+		t.Errorf("expected Content-Type application/json, got %q", got)
 	}
 }

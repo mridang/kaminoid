@@ -13,6 +13,8 @@ package com.example.petstore;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
@@ -24,7 +26,7 @@ class SecretStringTest {
   @Test
   @Tag("secretstring001")
   @DisplayName("every default text form prints the placeholder and never the value")
-  void everyDefaultFormPrintsThePlaceholder() {
+  void everyDefaultTextFormPrintsThePlaceholderAndNeverTheValue() {
     SecretString secret = new SecretString("hunter2");
     assertEquals("***", secret.toString());
     assertEquals("***", String.valueOf(secret));
@@ -41,10 +43,52 @@ class SecretStringTest {
 
   @Test
   @Tag("secretstring003")
-  @DisplayName("equality compares the values")
-  void equalityComparesTheValues() {
+  @DisplayName("a json string is read as a secret and equality compares the values")
+  void aJsonStringIsReadAsASecretAndEqualityComparesTheValues() throws Exception {
+    com.example.petstore.models.Account account =
+        new ObjectSerializer()
+            .deserialize("{\"password\":\"hunter2\"}", com.example.petstore.models.Account.class);
+    assertEquals(new SecretString("hunter2"), account.password);
+  }
+
+  @Test
+  @Tag("secretstring003")
+  @DisplayName("the serializer writes the plain string and reads it back as a secret")
+  void theSerializerWritesThePlainStringAndReadsItBackAsASecret() throws Exception {
+    ObjectSerializer serializer = new ObjectSerializer();
+    com.example.petstore.models.Account account =
+        serializer.deserialize(
+            "{\"password\":\"hunter2\"}", com.example.petstore.models.Account.class);
+    String json = serializer.serialize(account);
+    assertTrue(json.contains("\"password\":\"hunter2\""), json);
+    assertEquals(
+        account.password,
+        serializer.deserialize(json, com.example.petstore.models.Account.class).password);
+  }
+
+  @Test
+  @Tag("secretstring003")
+  @DisplayName("two secrets with the same value are equal")
+  void twoSecretsWithTheSameValueAreEqual() {
     assertEquals(new SecretString("a"), new SecretString("a"));
     assertEquals(new SecretString("a").hashCode(), new SecretString("a").hashCode());
     assertNotEquals(new SecretString("a"), new SecretString("b"));
+  }
+
+  @Test
+  @Tag("merged293")
+  @DisplayName("the native serialisation of a secret is refused so the value is never written")
+  void theNativeSerialisationOfASecretIsRefusedSoTheValueIsNeverWritten() throws Exception {
+    java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+    assertThrows(
+        java.io.NotSerializableException.class,
+        () -> {
+          try (java.io.ObjectOutputStream out = new java.io.ObjectOutputStream(bytes)) {
+            out.writeObject(new SecretString("hunter2"));
+          }
+        });
+    assertFalse(
+        new String(bytes.toByteArray(), java.nio.charset.StandardCharsets.ISO_8859_1)
+            .contains("hunter2"));
   }
 }

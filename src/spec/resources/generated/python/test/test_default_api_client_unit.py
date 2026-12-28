@@ -383,6 +383,23 @@ class TestDefaultApiClientUnit:
         assert "content-length" not in response.headers
         assert response.headers.get("x-test-header") == "kept"
 
+    @pytest.mark.bhv("merged055")
+    def test_a_default_header_that_the_call_leaves_out_does_not_hold_back_the_attempt_number(
+        self,
+    ) -> None:
+        options = (
+            TransportOptions.builder()
+            .default_header("X-Attempt", "pinned")
+            .attempt_header("X-Attempt")
+            .build()
+        )
+        client = DefaultApiClient(options)
+        response = client.send_request(
+            "GET", f"{self.base_url}/echo", {}, None, omit_default_headers=["X-Attempt"]
+        )
+        sent = json.loads(response.body)["headers"]
+        assert sent["x-attempt"] == "1"
+
     @pytest.mark.bhv("transport801")
     def test_a_registered_decoder_is_advertised_in_accept_encoding_after_the_built_in_codecs_and_decodes_it(
         self,
@@ -410,6 +427,14 @@ class TestDefaultApiClientUnit:
         client = DefaultApiClient()
         response = client.send_request("GET", f"{self.base_url}/empty-gzip", {}, None)
         assert response.headers.get("content-encoding") == "gzip"
+
+    @pytest.mark.bhv("merged008")
+    def test_a_body_that_is_already_decoded_is_left_untouched_by_decoding(self) -> None:
+        response = DefaultApiClient().send_request(
+            "GET", f"{self.base_url}/not-found", {}, None
+        )
+        assert response.body == "not found"
+        assert "content-encoding" not in response.headers
 
     @pytest.mark.bhv("transport050")
     def test_the_transport_returns_the_status_code_of_a_non_2xx_response(self) -> None:
@@ -715,7 +740,7 @@ class TestDefaultApiClientUnit:
         assert json.loads(response.body)["headers"]["user-agent"] == "caller-agent"
 
     @pytest.mark.bhv("transport084")
-    def test_cancelling_the_handle_during_a_request_raises_cancelled(self) -> None:
+    def test_cancelling_the_call_during_a_request_raises_cancelled(self) -> None:
         import urllib3
         from petstore_client.default_api_client import RequestHandle
 
@@ -733,6 +758,51 @@ class TestDefaultApiClientUnit:
         )
         with pytest.raises(RuntimeError, match="cancelled"):
             client.send_request("GET", "https://example.com/x", {}, None, handle=handle)
+
+    @pytest.mark.bhv("transport084")
+    def test_cancelling_through_the_handle_sends_nothing_more(self) -> None:
+        import urllib3
+        from petstore_client.default_api_client import RequestHandle
+
+        handle = RequestHandle()
+        sent: list[str] = []
+
+        class _Pool:
+            headers = HTTPHeaderDict()
+
+            def request(self, method: str, url: str, **kwargs: Any) -> Any:
+                sent.append(url)
+                handle.cancel()
+                raise urllib3.exceptions.ProtocolError("Connection aborted.")
+
+        client = DefaultApiClient(
+            TransportOptions.builder().build(), pool_manager=_Pool()
+        )
+        with pytest.raises(RuntimeError, match="cancelled"):
+            client.send_request("GET", "https://example.com/x", {}, None, handle=handle)
+        assert sent == ["https://example.com/x"]
+
+    @pytest.mark.bhv("options960")
+    def test_a_hand_written_transport_that_knows_nothing_of_the_request_controls_still_serves_a_call_that_omits_a_header(
+        self,
+    ) -> None:
+        seen: list[dict[str, Any]] = []
+
+        class _Pool:
+            headers = HTTPHeaderDict({"X-Pool": "p"})
+
+            def request(self, method: str, url: str, **kwargs: Any) -> Any:
+                seen.append(kwargs)
+                return _FakeResp(200, {})
+
+        client = DefaultApiClient(
+            TransportOptions.builder().default_header("X-Default", "d").build(),
+            pool_manager=_Pool(),
+        )
+        response = client.send_request("GET", "https://example.com/x", {}, None)
+
+        assert response.status_code == 200
+        assert len(seen) == 1
 
     @pytest.mark.bhv("transport085")
     def test_a_timeout_still_raises_the_network_timeout_error_when_an_unused_cancellation_token_is_supplied(
@@ -780,10 +850,31 @@ class TestDefaultApiClientUnit:
 
 
 class TestCharsetDecoding:
+    @pytest.mark.bhv("merged222")
+    def test_a_windows_1252_charset_label_decodes_the_body_with_that_code_page(
+        self,
+    ) -> None:
+        assert (
+            _decode_with_charset(b"\x80", "text/plain; charset=windows-1252")
+            == "\u20ac"
+        )
+
+    @pytest.mark.bhv("merged131")
+    def test_an_explicit_utf_16le_charset_label_decodes_without_sniffing_the_byte_order_mark(
+        self,
+    ) -> None:
+        assert (
+            _decode_with_charset(b"A\x00B\x00", "text/plain; charset=utf-16le") == "AB"
+        )
+
+    @pytest.mark.bhv("merged086")
+    def test_a_leading_byte_order_mark_stays_in_a_utf_8_text_body(self) -> None:
+        assert _decode_with_charset(b"\xef\xbb\xbfhi", "text/plain") == "\ufeffhi"
+
     """Verify response body decoding honors the Content-Type charset."""
 
     @pytest.mark.bhv("serialization119")
-    def test_a_response_body_decodes_with_its_declared_charset_falling_back_to_utf_8(
+    def test_a_response_body_decodes_with_its_declared_charset_and_falls_back_to_utf_8_otherwise(
         self,
     ) -> None:
         assert (
@@ -801,7 +892,7 @@ class TestCharsetDecoding:
         assert _decode_with_charset(b"\x00h\x00i", "text/plain; charset=utf-16") == "hi"
 
     @pytest.mark.bhv("misc095")
-    def test_a_response_body_with_bytes_invalid_in_its_charset_decodes_each_bad_byte_to_the_replacement_character(
+    def test_a_response_body_with_bytes_invalid_in_its_charset_decodes_each_bad_byte_to_ufffd(
         self,
     ) -> None:
         assert (
@@ -838,12 +929,16 @@ class TestCharsetDecoding:
         assert decoded == "é"
 
     @pytest.mark.bhv("serializationwire034")
-    def test_a_response_body_with_no_declared_charset_is_decoded_as_utf_8(self) -> None:
+    def test_a_response_body_with_no_declared_charset_is_decoded_with_the_utf_8_encoding(
+        self,
+    ) -> None:
         decoded = _decode_with_charset("é".encode("utf-8"), "text/plain")
         assert decoded == "é"
 
     @pytest.mark.bhv("serializationwire035")
-    def test_a_response_body_with_an_unknown_charset_is_decoded_as_utf_8(self) -> None:
+    def test_a_response_body_with_an_unknown_charset_is_decoded_with_the_utf_8_encoding(
+        self,
+    ) -> None:
         decoded = _decode_with_charset(
             "é".encode("utf-8"), "text/plain; charset=not-a-real-charset"
         )
@@ -1188,7 +1283,9 @@ class TestMultipartContentType:
         assert _guess_content_type("file.png") == "image/png"
 
     @pytest.mark.bhv("serializationwire036")
-    def test_is_case_insensitive_on_the_extension(self) -> None:
+    def test_a_file_extension_is_matched_to_its_media_type_without_regard_to_case(
+        self,
+    ) -> None:
         assert _guess_content_type("FILE.PNG") == "image/png"
         assert _guess_content_type("Report.PDF") == "application/pdf"
 
@@ -1278,7 +1375,7 @@ class TestMultipartContentType:
         assert b"Content-Type: application/octet-stream" in body
 
     @pytest.mark.bhv("serializationwire049")
-    def test_multipart_raw_bytes_part_reuses_field_name_as_filename_with_octet_stream(
+    def test_a_multipart_file_part_with_no_filename_takes_its_field_name_as_the_filename(
         self,
     ) -> None:
         # multipart-raw-bytes-part-content-type: a raw-bytes part with no
@@ -1512,7 +1609,7 @@ class TestMultipartBinaryPreservation:
         assert b"Content-Type: image/png" in body
 
     @pytest.mark.bhv("operations147")
-    def test_multipart_parts_are_sent_in_declaration_order(self) -> None:
+    def test_multipart_parts_are_built_and_sent_in_declaration_order(self) -> None:
         client = DefaultApiClient()
         body = _multipart_bytes(
             client._build_multipart_body({"z": b"1", "a": b"2", "m": b"3"}, "boundary")
@@ -1584,7 +1681,7 @@ class TestMultipartBinaryPreservation:
         assert b"Content-Disposition: form-data; " + own + b"X-Part: 1\r\n" in body
 
     @pytest.mark.bhv("operations960")
-    def test_a_named_copy_of_a_single_use_body_shares_its_one_send(self) -> None:
+    def test_a_copy_of_a_single_use_body_shares_its_one_send(self) -> None:
         source = BodySource.once(io.BytesIO(b"data"))
         named = source.with_filename("invoice.pdf").with_content_type("application/pdf")
         with named.open() as opened:
@@ -1610,6 +1707,41 @@ class _FakeResp:
 
     def release_conn(self) -> None:
         self.released = True
+
+
+class TestTlsFailureClassification:
+    @pytest.mark.bhv("misc170")
+    def test_every_tls_or_certificate_failure_is_recognised_even_when_wrapped(
+        self,
+    ) -> None:
+        import ssl
+
+        import urllib3
+        from petstore_client.default_api_client import _is_tls_failure
+        from petstore_client.errors import NetworkException
+
+        for cause in (
+            ssl.SSLError("certificate verify failed"),
+            urllib3.exceptions.SSLError("handshake failed"),
+        ):
+            wrapped = NetworkException("request failed")
+            wrapped.__cause__ = cause
+            assert _is_tls_failure(wrapped)
+
+    @pytest.mark.bhv("misc170")
+    def test_other_failures_are_not_tls_or_certificate_failures(self) -> None:
+        import urllib3
+        from petstore_client.default_api_client import _is_tls_failure
+        from petstore_client.errors import NetworkException
+
+        for cause in (
+            ConnectionRefusedError("refused"),
+            urllib3.exceptions.ProtocolError("aborted"),
+            None,
+        ):
+            failure = NetworkException("request failed")
+            failure.__cause__ = cause
+            assert not _is_tls_failure(failure)
 
 
 class TestNoRedirectOnTokenPost:
@@ -1789,34 +1921,6 @@ class TestBodyReplayOnTlsDowngrade:
                 '{"secret":"value"}',
             )
         assert redirect.released
-
-    @pytest.mark.bhv("langpython065")
-    def test_status_308_downgrade_with_body_raises(self) -> None:
-        from petstore_client.errors import ApiException
-
-        class _Pool:
-            headers = HTTPHeaderDict()
-
-            def __init__(self) -> None:
-                self.calls: list[Any] = []
-
-            def request(self, method: str, url: str, **kwargs: Any) -> Any:
-                self.calls.append((method, url))
-                if len(self.calls) == 1:
-                    return _FakeResp(308, {"location": "http://example.com/insecure"})
-                return _FakeResp(200, {})
-
-        transport = TransportOptions.builder().follow_redirects(True).build()
-        pool = _Pool()
-        client = DefaultApiClient(transport, pool_manager=pool)
-        with pytest.raises(ApiException):
-            client.send_request(
-                "PUT",
-                "https://example.com/secure",
-                {"Content-Type": "application/json"},
-                '{"secret":"value"}',
-            )
-        assert len(pool.calls) == 1
 
     @pytest.mark.bhv("redirects040")
     def test_a_303_from_https_to_http_is_followed_while_a_301_or_302_that_carries_a_body_is_refused(
@@ -2083,9 +2187,7 @@ class TestRedirectRefusals:
         )
 
     @pytest.mark.bhv("retries020")
-    def test_refuses_to_replay_post_body_when_redirected_from_https_to_http(
-        self,
-    ) -> None:
+    def test_a_body_is_not_replayed_across_a_redirect_from_https_to_http(self) -> None:
         from petstore_client.errors import ApiException
 
         client = self._client(
@@ -2443,7 +2545,7 @@ class TestRedirectLocationResolution:
         assert DefaultApiClient._resolve_url(self.BASE, "http://[bad") is None
 
     @pytest.mark.bhv("redirects017")
-    def test_a_caller_supplied_http_client_follows_redirects_when_the_sdk_does_not_suppress_them(
+    def test_a_redirect_is_followed_when_the_call_does_not_suppress_redirects(
         self,
     ) -> None:
         class _Pool:
@@ -2510,8 +2612,10 @@ class TestRedirectExhaustion:
         assert type(excinfo.value) is ApiException
         assert excinfo.value.status_code in (301, 302, 303, 307, 308)
 
-    @pytest.mark.bhv("retries019")
-    def test_the_timeout_budget_starts_afresh_for_every_call(self) -> None:
+    @pytest.mark.bhv("merged240")
+    def test_every_redirect_response_is_released_when_the_redirect_budget_runs_out(
+        self,
+    ) -> None:
         from petstore_client.errors import ApiException
 
         responses: list[_FakeResp] = []
@@ -2715,12 +2819,6 @@ class TestUseAfterClose:
         worker.join(5)
         assert [response.status_code for response in results] == [200]
         assert pool.cleared is True
-
-    @pytest.mark.bhv("langpython077")
-    def test_close_is_idempotent(self) -> None:
-        client = DefaultApiClient()
-        client.close()
-        client.close()
 
 
 class TestBodyReadErrorWrapped:
@@ -3074,7 +3172,7 @@ class TestCaCertPathFailsFast:
             DefaultApiClient(transport)
 
     @pytest.mark.bhv("misc270")
-    def test_a_missing_ca_certificate_file_is_rejected_even_when_verification_is_off_naming_the_file(
+    def test_a_missing_or_invalid_ca_certificate_file_is_refused_when_the_client_is_built(
         self,
     ) -> None:
         transport = (
@@ -3117,8 +3215,8 @@ class TestApiKeyHeaderStrippedOnCrossOrigin:
         assert "x-internal-key" in DefaultApiClient._SENSITIVE_HEADERS
         assert "x-legacy'n&key" in DefaultApiClient._SENSITIVE_HEADERS
 
-    @pytest.mark.bhv("langpython078")
-    def test_sensitive_header_comment_lists_names_without_a_dangling_separator(
+    @pytest.mark.bhv("merged324")
+    def test_the_sensitive_header_names_listed_in_a_comment_have_no_dangling_separator(
         self,
     ) -> None:
         import petstore_client.default_api_client as client_module
@@ -3312,7 +3410,9 @@ class TestZstdDecompression:
         return compressor.compress(payload) + compressor.flush()
 
     @pytest.mark.bhv("transport075")
-    def test_frame_without_content_size_beyond_sixteen_to_one_decodes(self) -> None:
+    def test_a_zstd_body_whose_frame_does_not_declare_its_size_is_decoded_whatever_the_expansion_ratio(
+        self,
+    ) -> None:
         payload = b"a" * 1_000_000
         compressed = self._stream_compress(payload)
         assert len(compressed) * 16 < len(payload)
@@ -3329,7 +3429,7 @@ class TestZstdDecompression:
         assert DefaultApiClient._decompress_body(compressed, "zstd") == payload
 
     @pytest.mark.bhv("errors038")
-    def test_a_body_truncated_after_the_headers_raises_network_error_with_status_0(
+    def test_a_body_truncated_after_the_headers_raises_networkerror_with_a_zero_status(
         self,
     ) -> None:
         compressed = self._stream_compress(b"abcdefgh" * 100_000)
@@ -3776,7 +3876,7 @@ class TestResponseContentEncoding:
         assert response.headers.get("content-encoding") == "identity"
 
     @pytest.mark.bhv("transport073")
-    def test_a_response_claiming_a_compression_encoding_with_a_corrupt_stream_raises_the_api_error(
+    def test_a_corrupt_compressed_body_raises_a_decoding_error_that_is_not_a_missing_library_error(
         self,
     ) -> None:
         from petstore_client.errors import ApiException, NetworkException
@@ -4007,8 +4107,8 @@ class TestRetryPolicy:
         assert _retry_delay(0, formatdate(1005, usegmt=True), now=1000.0) == 5.0
         assert _retry_delay(0, formatdate(1000 + 3600, usegmt=True), now=1000.0) == 60.0
 
-    @pytest.mark.bhv("langpython082")
-    def test_retry_after_in_the_past_means_no_wait(self) -> None:
+    @pytest.mark.bhv("merged182")
+    def test_a_retry_after_date_already_in_the_past_means_no_wait(self) -> None:
         assert _retry_delay(0, formatdate(900, usegmt=True), now=1000.0) == 0.0
 
     @pytest.mark.parametrize("header", ["", "soon", "-5", "nan", "inf"])
@@ -4086,23 +4186,6 @@ class TestRetryPolicy:
         assert _retry_delay(0, "7", now=now, jitter=0.0, retry_after_ms="soon") == 7.0
         assert _retry_delay(0, None, now=now, jitter=0.0, retry_after_ms="-5") == 0.5
         assert _retry_delay(0, None, now=now, jitter=0.0) == 0.5
-
-    @pytest.mark.bhv("langpython083")
-    def test_an_exhausted_deadline_times_out_without_sending(self) -> None:
-        class _Pool:
-            headers = HTTPHeaderDict()
-
-            def request(self, *args: Any, **kwargs: Any) -> Any:
-                raise AssertionError("no request may be sent")
-
-        client = DefaultApiClient(pool_manager=_Pool())
-
-        from petstore_client.errors import NetworkTimeoutException
-
-        with pytest.raises(NetworkTimeoutException):
-            client.send_request(
-                "GET", "https://example.com/x", {}, None, deadline=time.monotonic() - 1
-            )
 
     @pytest.mark.bhv("transport028")
     def test_a_per_call_timeout_replaces_the_transport_timeout(self) -> None:
@@ -4191,7 +4274,9 @@ class TestTransportBehaviours:
         assert response.body == ""
 
     @pytest.mark.bhv("errors077")
-    def test_a_diagnostic_url_drops_query_userinfo_and_fragment(self) -> None:
+    def test_a_url_written_into_diagnostics_keeps_only_scheme_host_port_and_path(
+        self,
+    ) -> None:
         from petstore_client.default_api_client import _redact_url
 
         assert _redact_url(
@@ -4324,7 +4409,7 @@ class TestTransportBehaviours:
 
 class TestRelativeRedirectTargets:
     @pytest.mark.bhv("redirects043")
-    def test_a_relative_location_is_resolved_against_the_url_of_the_request_that_received_the_redirect(
+    def test_a_relative_redirect_location_is_resolved_against_the_request_url(
         self,
     ) -> None:
         resolved = DefaultApiClient._resolve_url(
@@ -4518,8 +4603,10 @@ class TestClientLevelCancellation:
             listener.close()
         assert len(accepted) == 1
 
-    @pytest.mark.bhv("langpython220")
-    def test_the_public_token_has_cancel_and_is_cancelled_only(self) -> None:
+    @pytest.mark.bhv("merged299")
+    def test_the_public_cancellation_token_exposes_only_cancel_and_a_cancelled_flag(
+        self,
+    ) -> None:
         from petstore_client.cancellation_token import CancellationToken
 
         token = CancellationToken()
@@ -4595,6 +4682,73 @@ class TestDirectSend:
 
         return raw_server(script)
 
+    @pytest.mark.bhv("retries019")
+    def test_the_timeout_budget_starts_afresh_for_every_call(
+        self, raw_server: Any, fake_clock: Any
+    ) -> None:
+        statuses = [503, 200, 503, 200]
+
+        def script(connection: Any) -> None:
+            connection.head(
+                statuses.pop(0),
+                "Content-Type: text/plain",
+                "Content-Length: 2",
+                "Retry-After: 1",
+            )
+            connection.send(b"ok")
+
+        server = raw_server(script)
+        transport = (
+            TransportOptions.builder()
+            .timeout(1500)
+            .max_retries(1)
+            .jitter(False)
+            .build()
+        )
+        client = DefaultApiClient(transport, clock=fake_clock)
+
+        # Each call spends 1 s of its 1.5 s waiting. A budget shared by the calls would
+        # have 0.5 s left for the second one and would refuse its retry.
+        assert (
+            client.send_request("GET", server.url("/document"), {}).status_code == 200
+        )
+        assert (
+            client.send_request("GET", server.url("/document"), {}).status_code == 200
+        )
+        assert server.hits == 4
+
+    @pytest.mark.bhv("merged181")
+    async def test_a_retried_streamed_call_waits_the_retry_after_on_the_injected_clock_and_then_succeeds(
+        self, raw_server: Any, fake_clock: Any
+    ) -> None:
+        statuses = [503, 200]
+
+        def script(connection: Any) -> None:
+            connection.head(
+                statuses.pop(0),
+                "Content-Type: text/plain",
+                "Content-Length: 2",
+                "Retry-After: 1",
+            )
+            connection.send(b"ok")
+
+        server = raw_server(script)
+        transport = (
+            TransportOptions.builder()
+            .timeout(1500)
+            .max_retries(1)
+            .jitter(False)
+            .build()
+        )
+        client = DefaultApiClient(transport, clock=fake_clock)
+        stream = await _open_stream(server, "/items/blob", client)
+        try:
+            assert await _read_exactly(stream, 2) == b"ok"
+        finally:
+            stream.close()
+        assert server.hits == 2
+        assert fake_clock.sleeps == [1.0]
+
     @pytest.mark.bhv("langpython234")
     def test_an_idempotent_request_sent_through_the_transport_is_retried_and_a_post_is_sent_once(
         self, raw_server: Any
@@ -4628,11 +4782,11 @@ class TestDirectSend:
             )
             assert server.hits == 1, method
 
-    @pytest.mark.bhv("langpython235")
+    @pytest.mark.bhv("headers031")
     @pytest.mark.parametrize(
         "forbidden", ["\r\nInjected: 1", "\n folded", "\r", "\x00"]
     )
-    def test_a_line_break_or_nul_in_any_header_value_is_refused_before_anything_is_sent(
+    def test_a_request_header_value_with_a_carriage_return_or_line_feed_is_refused_before_sending(
         self, raw_server: Any, forbidden: str
     ) -> None:
         server = self._scripted(raw_server, 200)
@@ -4655,8 +4809,8 @@ class TestDirectSend:
             )
         assert server.hits == 0
 
-    @pytest.mark.bhv("langpython236")
-    def test_a_streamed_response_read_with_a_bound_is_a_buffered_response_and_its_body_is_closed(
+    @pytest.mark.bhv("merged010")
+    def test_a_bounded_read_of_a_streamed_response_gives_a_buffered_response(
         self, raw_server: Any
     ) -> None:
         def script(connection: Any) -> None:
@@ -4991,6 +5145,19 @@ def _events_head(connection: Any) -> None:
 
 
 class TestEventStreamTransport:
+    @pytest.mark.bhv("merged043")
+    async def test_a_corrupt_compressed_error_response_keeps_its_status(
+        self, raw_server: Any
+    ) -> None:
+        def script(connection: Any) -> None:
+            connection.head(502, "Content-Encoding: gzip", "Content-Length: 8")
+            connection.send("notgzip!")
+
+        server = raw_server(script)
+        with pytest.raises(ApiException) as failure:
+            await _open_stream(server, "/items/export")
+        assert failure.value.status_code == 502
+
     @pytest.mark.bhv("streaming006")
     async def test_a_gzip_encoded_stream_is_decoded_incrementally_so_the_first_item_arrives_early(
         self, raw_server: Any
@@ -5342,3 +5509,333 @@ class TestUploadTransport:
                 f"{status}: a replayable body follows it"
             )
             assert landed == [(data, True)]
+
+
+class TestSharedClientTransportHarmonised:
+    @pytest.mark.bhv("merged184")
+    def test_a_retry_after_value_that_cannot_be_read_is_absent(self) -> None:
+        from petstore_client.default_api_client import _retry_after_seconds
+
+        assert _retry_after_seconds("soon please", now=0.0) is None
+        assert _retry_after_seconds("", now=0.0) is None
+        assert _retry_after_seconds(None, now=0.0) is None
+
+    @pytest.mark.bhv("merged266")
+    def test_the_cancellation_handle_is_unset_when_none_is_supplied(self) -> None:
+        assert TransportOptions.builder().build().cancellation_token is None
+        assert TransportOptions().cancellation_token is None
+
+    @pytest.mark.bhv("merged254")
+    def test_plain_requests_are_still_sent_when_max_redirects_is_set(
+        self, raw_server: Any
+    ) -> None:
+        def script(connection: Any) -> None:
+            connection.head(200, "Content-Length: 2")
+            connection.send(b"ok")
+
+        server = raw_server(script)
+        client = DefaultApiClient(TransportOptions.builder().max_redirects(1).build())
+        response = client.send_request("GET", server.url("/plain"), {})
+        assert response.status_code == 200
+        assert server.hits == 1
+
+    @pytest.mark.bhv("merged338")
+    def test_the_transport_keeps_no_cookies_between_requests(
+        self, raw_server: Any
+    ) -> None:
+        def script(connection: Any) -> None:
+            connection.head(200, "Set-Cookie: session=abc", "Content-Length: 2")
+            connection.send(b"ok")
+
+        server = raw_server(script)
+        client = DefaultApiClient()
+        client.send_request("GET", server.url("/first"), {})
+        client.send_request("GET", server.url("/second"), {})
+        assert server.hits == 2
+        assert "cookie:" not in server.heads[1].lower()
+
+
+class TestSharedWireAndBodyHarmonised:
+    @pytest.mark.bhv("merged088")
+    def test_a_malformed_ca_certificate_block_is_rejected_when_the_client_is_built(
+        self, tmp_path: Any
+    ) -> None:
+        path = tmp_path / "malformed-ca.pem"
+        path.write_text(
+            "-----BEGIN CERTIFICATE-----\nnot base64 !!!\n-----END CERTIFICATE-----\n",
+            encoding="ascii",
+        )
+        with pytest.raises(ValueError, match="failed to parse CA certificate"):
+            DefaultApiClient(TransportOptions.builder().ca_cert_path(str(path)).build())
+
+    @pytest.mark.bhv("merged192")
+    def test_a_single_use_request_body_refuses_a_second_send_with_an_invalid_state_error(
+        self,
+    ) -> None:
+        from petstore_client.body_source import BodySource
+
+        source = BodySource.once(io.BytesIO(b"abc"))
+        with source.open():
+            pass
+        with pytest.raises(RuntimeError, match="only once"):
+            source.open()
+
+    @pytest.mark.bhv("merged178")
+    def test_a_request_url_holding_non_ascii_text_is_percent_encoded_on_the_wire(
+        self, raw_server: Any
+    ) -> None:
+        def script(connection: Any) -> None:
+            connection.head(200, "Content-Length: 2")
+            connection.send(b"ok")
+
+        server = raw_server(script)
+        DefaultApiClient().send_request("GET", server.url("/caf\u00e9"), {})
+        request_line = server.heads[0].split("\r\n")[0]
+        assert "%C3%A9" in request_line, request_line
+
+    @pytest.mark.bhv("merged278")
+    def test_the_first_rel_parameter_of_a_link_header_decides_its_relations_even_when_it_is_empty(
+        self,
+    ) -> None:
+        from petstore_client.link_header import parse_links
+
+        links = parse_links('<https://api.example.com/items?page=2>; rel=""; rel=next')
+        assert len(links) == 1
+        assert links[0].relations == ()
+
+    @pytest.mark.bhv("merged317")
+    def test_the_relations_of_a_link_are_split_on_any_white_space(self) -> None:
+        from petstore_client.link_header import parse_links
+
+        links = parse_links(
+            '<https://api.example.com/items?page=2>; rel="next\tlast  prev"'
+        )
+        assert len(links) == 1
+        assert links[0].relations == ("next", "last", "prev")
+
+
+class TestSharedRedirectAndHeaderRules:
+    @pytest.mark.bhv("merged172")
+    def test_a_redirect_answered_after_the_deadline_has_passed_is_not_followed(
+        self, fake_clock: Any
+    ) -> None:
+        from petstore_client.errors import NetworkTimeoutException
+
+        calls: list[str] = []
+
+        class _Pool:
+            headers = HTTPHeaderDict()
+
+            def request(self, method: str, url: str, **kwargs: Any) -> Any:
+                calls.append(url)
+                fake_clock.advance(2.0)
+                return _FakeResp(302, {"location": "https://example.com/next"})
+
+        transport = (
+            TransportOptions.builder()
+            .timeout(1000)
+            .max_retries(1)
+            .jitter(False)
+            .build()
+        )
+        client = DefaultApiClient(transport, pool_manager=_Pool(), clock=fake_clock)
+        with pytest.raises(NetworkTimeoutException):
+            client.send_request("GET", "https://example.com/start", {}, None)
+        assert len(calls) == 1
+
+    @pytest.mark.bhv("merged173")
+    def test_a_redirect_chain_that_finishes_inside_the_timeout_budget_completes_with_its_final_response(
+        self,
+    ) -> None:
+        answers = [
+            _FakeResp(302, {"location": "https://example.com/a"}),
+            _FakeResp(200, {}),
+        ]
+
+        class _Pool:
+            headers = HTTPHeaderDict()
+
+            def request(self, method: str, url: str, **kwargs: Any) -> Any:
+                return answers.pop(0)
+
+        transport = TransportOptions.builder().timeout(5000).build()
+        client = DefaultApiClient(transport, pool_manager=_Pool())
+        assert (
+            client.send_request(
+                "GET", "https://example.com/start", {}, None
+            ).status_code
+            == 200
+        )
+
+    @pytest.mark.bhv("merged238")
+    def test_every_intermediate_response_of_a_followed_redirect_chain_is_released(
+        self,
+    ) -> None:
+        responses: list[_FakeResp] = []
+
+        class _Pool:
+            headers = HTTPHeaderDict()
+
+            def request(self, method: str, url: str, **kwargs: Any) -> Any:
+                responses.append(
+                    _FakeResp(302, {"location": "https://example.com/next"})
+                    if len(responses) < 2
+                    else _FakeResp(200, {})
+                )
+                return responses[-1]
+
+        client = DefaultApiClient(
+            TransportOptions.builder().build(), pool_manager=_Pool()
+        )
+        assert (
+            client.send_request(
+                "GET", "https://example.com/start", {}, None
+            ).status_code
+            == 200
+        )
+        assert len(responses) == 3
+        assert all(response.released for response in responses[:2])
+
+    @pytest.mark.bhv("merged241")
+    def test_exactly_the_five_redirect_statuses_are_followed_and_no_other_status_is(
+        self,
+    ) -> None:
+        followed = {301, 302, 303, 307, 308}
+        for status in range(300, 400):
+            calls: list[str] = []
+
+            class _Pool:
+                headers = HTTPHeaderDict()
+
+                def request(self, method: str, url: str, **kwargs: Any) -> Any:
+                    calls.append(url)
+                    if len(calls) == 1:
+                        return _FakeResp(
+                            status, {"location": "https://example.com/next"}
+                        )
+                    return _FakeResp(200, {})
+
+            client = DefaultApiClient(
+                TransportOptions.builder().build(), pool_manager=_Pool()
+            )
+            response = client.send_request("GET", "https://example.com/start", {}, None)
+            if status in followed:
+                assert response.status_code == 200, status
+                assert len(calls) == 2, status
+            else:
+                assert response.status_code == status, status
+                assert len(calls) == 1, status
+
+    @pytest.mark.bhv("merged207")
+    def test_a_transport_failure_raises_the_sdk_network_error(self) -> None:
+        class _Pool:
+            headers = HTTPHeaderDict()
+
+            def request(self, method: str, url: str, **kwargs: Any) -> Any:
+                raise urllib3.exceptions.ProtocolError("connection dropped")
+
+        client = DefaultApiClient(
+            TransportOptions.builder().max_retries(0).build(), pool_manager=_Pool()
+        )
+        with pytest.raises(NetworkException):
+            client.send_request("GET", "https://example.com/x", {}, None)
+
+    @pytest.mark.bhv("merged323")
+    def test_the_sensitive_header_names_the_sdk_masks_are_stored_lower_cased_so_lookups_ignore_case(
+        self,
+    ) -> None:
+        from petstore_client.default_api_client import DefaultApiClient as Client
+
+        assert Client._SENSITIVE_HEADERS
+        assert all(name == name.lower() for name in Client._SENSITIVE_HEADERS)
+
+    @pytest.mark.bhv("merged342")
+    def test_two_urls_with_the_same_origin_are_recognised_as_the_same_origin(
+        self,
+    ) -> None:
+        from petstore_client.default_api_client import DefaultApiClient as Client
+
+        assert (
+            Client._same_origin("https://Example.com:443/a", "https://example.com/b")
+            is True
+        )
+        assert (
+            Client._same_origin("https://example.com/a", "http://example.com/b")
+            is False
+        )
+
+    @pytest.mark.bhv("merged074")
+    def test_a_header_name_that_no_spec_declares_is_not_treated_as_credential_bearing(
+        self,
+    ) -> None:
+        from petstore_client.transport_options import _is_sensitive_header
+
+        assert _is_sensitive_header("X-Request-Trace") is False
+
+    @pytest.mark.bhv("merged006")
+    def test_a_zstd_body_with_a_missing_decoder_library_names_the_library(self) -> None:
+        import subprocess
+        import sys
+
+        # A fresh interpreter in which zstandard cannot be imported, as on an
+        # installation without the compression extra.
+        script = (
+            "import sys\n"
+            "sys.modules['zstandard'] = None\n"
+            "from types import SimpleNamespace\n"
+            "from petstore_client.default_api_client import DefaultApiClient\n"
+            "from petstore_client.errors import ApiException\n"
+            "try:\n"
+            "    DefaultApiClient._require_decoder(SimpleNamespace(status=200, headers={}), 'zstd')\n"
+            "except ApiException as error:\n"
+            "    print(type(error).__name__, error.message)\n"
+        )
+        completed = subprocess.run(
+            [sys.executable, "-c", script],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=True,
+        )
+
+        assert completed.stdout.startswith("ApiException "), (
+            completed.stdout + completed.stderr
+        )
+        assert "zstd" in completed.stdout
+
+    @pytest.mark.bhv("merged078")
+    def test_a_header_whose_name_differs_only_in_letter_case_replaces_the_existing_header(
+        self,
+    ) -> None:
+        from petstore_client.default_api_client import _merge_headers
+
+        headers = {"X-Trace": "a"}
+        _merge_headers(headers, {"x-trace": "b"})
+        assert [
+            value for name, value in headers.items() if name.lower() == "x-trace"
+        ] == ["b"]
+
+    @pytest.mark.bhv("merged245")
+    def test_merging_header_layers_replaces_every_spelling_of_a_header_name_that_differs_only_by_case(
+        self,
+    ) -> None:
+        from petstore_client.default_api_client import _merge_headers
+
+        headers = {"X-A": "1", "x-a": "2", "Accept": "text/plain"}
+        _merge_headers(headers, {"X-A": "3"})
+        assert [value for name, value in headers.items() if name.lower() == "x-a"] == [
+            "3"
+        ]
+        assert headers["Accept"] == "text/plain"
+
+    @pytest.mark.bhv("merged261")
+    def test_text_xml_and_javascript_content_types_are_text_while_pdf_and_png_are_not(
+        self,
+    ) -> None:
+        from petstore_client.default_api_client import _is_text_content_type
+
+        assert _is_text_content_type("text/xml") is True
+        assert _is_text_content_type("application/xml") is True
+        assert _is_text_content_type("application/javascript") is True
+        assert _is_text_content_type("application/pdf") is False
+        assert _is_text_content_type("image/png") is False

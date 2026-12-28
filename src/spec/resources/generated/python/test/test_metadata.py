@@ -255,7 +255,7 @@ class TestMetadataTypedAdditionalProperties:
         assert metadata.additional_properties == {"region": "eu"}
 
     @pytest.mark.bhv("models010")
-    def test_a_declared_property_wins_over_a_colliding_additional_property(
+    def test_an_additional_property_named_like_an_unset_declared_property_is_not_written(
         self,
     ) -> None:
         from datetime import datetime, timezone
@@ -330,16 +330,18 @@ class TestPackageManifest:
         assert isinstance(description, str)
         assert description.strip() != ""
 
-    @pytest.mark.bhv("langpython239")
-    def test_the_contact_of_the_document_is_the_author_in_the_manifest(self) -> None:
+    @pytest.mark.bhv("merged292")
+    def test_the_manifest_names_the_contact_of_the_specification_as_its_author(
+        self,
+    ) -> None:
         with open(os.path.join(os.getcwd(), "pyproject.toml"), "rb") as handle:
             authors = tomllib.load(handle)["project"]["authors"]
         assert authors == [
             {"name": "Petstore API support", "email": "support@example.com"}
         ]
 
-    @pytest.mark.bhv("langpython087")
-    def test_pyproject_description_keeps_quotes_and_markup_unescaped(self) -> None:
+    @pytest.mark.bhv("merged242")
+    def test_generated_documentation_text_carries_no_escaped_characters(self) -> None:
         with open(os.path.join(os.getcwd(), "pyproject.toml"), "rb") as handle:
             description = tomllib.load(handle)["project"]["description"]
         assert '"quoted"' in description
@@ -374,7 +376,29 @@ class TestReadmeAndSkillsText:
         with open(os.path.join(os.getcwd(), "pyproject.toml"), "rb") as handle:
             return str(tomllib.load(handle)["project"]["name"])
 
-    @pytest.mark.bhv("langpython089")
+    @pytest.mark.bhv("merged312")
+    def test_the_readme_names_the_authors_of_the_manifest(self) -> None:
+        with open(os.path.join(os.getcwd(), "pyproject.toml"), "rb") as handle:
+            authors = tomllib.load(handle)["project"]["authors"]
+        readme = self._read("README.md")
+        assert authors
+        for author in authors:
+            assert author["name"] in readme
+
+    @pytest.mark.bhv("merged279")
+    def test_the_cancellation_section_documents_the_client_wide_token_not_only_the_per_call_cancel(
+        self,
+    ) -> None:
+        section = (
+            self._read("README.md")
+            .split("### Cancellation", 1)[1]
+            .split("\n### ", 1)[0]
+        )
+        flat = " ".join(section.split())
+        assert "TransportOptions.builder().cancellation_token(token)" in flat
+        assert "does the same for every call of the client" in flat
+
+    @pytest.mark.bhv("merged302")
     def test_readme_package_name_is_the_manifest_name(self) -> None:
         assert f"- Name: `{self._manifest_name()}`\n" in self._read("README.md")
 
@@ -417,7 +441,7 @@ class TestReadmeAndSkillsText:
         assert "ClientProtocol" in section
         assert "class Fake" in section
 
-    @pytest.mark.bhv("langpython091")
+    @pytest.mark.bhv("merged303")
     def test_readme_opens_with_installation_and_usage_that_link_the_skills(
         self,
     ) -> None:
@@ -442,8 +466,8 @@ class TestReadmeAndSkillsText:
         ):
             assert readme.index(heading) < not_supported
 
-    @pytest.mark.bhv("langpython093")
-    def test_readme_documents_credentials_per_call_options_and_the_behaviours_to_know(
+    @pytest.mark.bhv("merged306")
+    def test_the_readme_documents_the_behaviours_that_most_surprise_callers(
         self,
     ) -> None:
         readme = self._read("README.md")
@@ -472,8 +496,8 @@ class TestReadmeAndSkillsText:
         for heading in ("### XML bodies", "### Link Objects", "### Mutual TLS"):
             assert readme.index(heading) > readme.index("## Not supported")
 
-    @pytest.mark.bhv("langpython095")
-    def test_skills_models_sample_passes_the_required_fields(self) -> None:
+    @pytest.mark.bhv("merged332")
+    def test_the_skills_models_sample_builds_or_copies_a_valid_model(self) -> None:
         skills = self._read("SKILLS.md")
         sample = skills[skills.index("## Models") : skills.index("## Binary")]
         assert "Required fields must be passed to the constructor" in sample
@@ -526,8 +550,8 @@ class TestReadmeAndSkillsText:
         assert "`SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_SECRET`" in readme
         assert "`SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_REDIRECT_URI`" in readme
 
-    @pytest.mark.bhv("langpython096")
-    def test_readme_and_skills_name_the_credential_of_each_security_scheme(
+    @pytest.mark.bhv("merged301")
+    def test_the_readme_and_the_skills_guide_name_the_credential_of_each_security_scheme(
         self,
     ) -> None:
         for name in [
@@ -555,8 +579,8 @@ class TestReadmeAndSkillsText:
             assert f"`{name}`" in self._read("README.md")
             assert f"`{name}`" in self._read("SKILLS.md")
 
-    @pytest.mark.bhv("langpython097")
-    def test_readme_and_skills_describe_a_graceful_close_and_raw_cookies(self) -> None:
+    @pytest.mark.bhv("merged300")
+    def test_the_readme_and_the_skills_guide_describe_a_graceful_close(self) -> None:
         for document in ("README.md", "SKILLS.md"):
             text = self._read(document)
             assert "call already in flight finishes" in text
@@ -573,6 +597,22 @@ class TestReadmeAndSkillsText:
             in readme
         )
         assert "`TransportOptions.proxy()`" not in readme
+
+    @pytest.mark.bhv("merged267")
+    def test_the_skills_configuration_section_lists_its_transport_subsections_in_the_shared_order(
+        self,
+    ) -> None:
+        section = (
+            self._read("SKILLS.md").split("## Configuration", 1)[1].split("\n## ", 1)[0]
+        )
+        headings = [
+            "### Custom Transport Options",
+            "### Retries",
+            "### Custom HTTP client",
+            "### Cancellation",
+        ]
+        positions = [section.index(heading) for heading in headings]
+        assert positions == sorted(positions)
 
     @pytest.mark.bhv("skills001")
     def test_the_skills_guide_names_the_root_error_and_the_error_types_that_are_siblings_of_the_api_error(
@@ -602,14 +642,18 @@ class TestReadmeAndSkillsText:
         for name in ("`offset`", "`page`", "`has_more`", "`next_url`"):
             assert name in self._read("SKILLS.md")
 
-    @pytest.mark.bhv("langpython098")
-    def test_skills_call_the_authenticator_an_abstract_base_class(self) -> None:
+    @pytest.mark.bhv("merged330")
+    def test_the_skills_guide_names_the_authenticator_seam_of_the_language(
+        self,
+    ) -> None:
         skills = self._read("SKILLS.md")
         assert "The `Authenticator` abstract base class is the seam for tests" in skills
         assert "`Authenticator` protocol" not in skills
 
-    @pytest.mark.bhv("langpython099")
-    def test_skills_error_handling_example_passes_real_arguments(self) -> None:
+    @pytest.mark.bhv("merged270")
+    def test_the_error_handling_example_in_the_skills_guide_passes_real_arguments(
+        self,
+    ) -> None:
         skills = self._read("SKILLS.md")
         section = skills.split("## Error Handling", 1)[1].split("\n## ", 1)[0]
         block = section.split("```python file\n", 1)[1].split("```", 1)[0]
@@ -695,7 +739,7 @@ class TestReadmeAndSkillsText:
                 assert info in ("python file", "python statements"), (name, info)
 
     @pytest.mark.bhv("examples005")
-    def test_no_python_fence_holds_a_placeholder_or_a_model_built_from_nothing(
+    def test_no_fence_tagged_with_the_sdk_language_holds_a_placeholder_line(
         self,
     ) -> None:
         for name in ("README.md", "SKILLS.md"):
@@ -807,12 +851,17 @@ class TestOptionsPerCallSettings:
         with pytest.raises(ValueError):
             self._options()(timeout=timeout, max_retries=max_retries)
 
+    @pytest.mark.bhv("merged276")
+    def test_the_first_invalid_per_call_option_is_the_one_reported(self) -> None:
+        with pytest.raises(ValueError, match="Invalid timeout"):
+            self._options()(timeout=0, max_retries=-1)
+
     @pytest.mark.bhv("langpython100")
     def test_zero_retries_is_allowed(self) -> None:
         assert self._options()(max_retries=0).max_retries == 0
 
     @pytest.mark.bhv("misc054")
-    def test_per_call_headers_are_a_read_only_copy_that_later_changes_to_the_callers_map_do_not_reach(
+    def test_a_header_map_given_to_an_option_is_copied_when_the_option_is_built(
         self,
     ) -> None:
         source = {"X-A": "1"}
@@ -1896,3 +1945,463 @@ class TestMetadataBehaviours:
 
         with pytest.raises(ValueError, match="timeout"):
             FindPetsByStatusOptions(timeout=0)
+
+
+def _shared_package_root() -> str:
+    from petstore_client import __file__ as package_file
+
+    return os.path.dirname(package_file)
+
+
+def _shared_package_sources() -> list:
+    root = _shared_package_root()
+    found = []
+    for folder, _, files in os.walk(root):
+        for name in files:
+            if name.endswith(".py"):
+                found.append(os.path.join(folder, name))
+    return found
+
+
+def _shared_section(text: str, heading: str) -> str:
+    """The text under a heading, up to the next heading of the same or a higher level, fenced code aside."""
+    masked = re.sub(
+        r"```.*?```", lambda m: re.sub(r"[^\n]", " ", m.group(0)), text, flags=re.S
+    )
+    level = len(heading) - len(heading.lstrip("#"))
+    start = masked.index("\n" + heading + "\n") + len(heading) + 2
+    for match in re.finditer(r"^(#+) ", masked[start:], re.M):
+        if len(match.group(1)) <= level:
+            return text[start : start + match.start()]
+    return text[start:]
+
+
+class TestSharedDocumentationAndManifest:
+    @staticmethod
+    def _read(name: str) -> str:
+        with open(os.path.join(os.getcwd(), name), "r", encoding="utf-8") as handle:
+            return handle.read()
+
+    @staticmethod
+    def _manifest() -> dict:
+        with open(os.path.join(os.getcwd(), "pyproject.toml"), "rb") as handle:
+            return tomllib.load(handle)
+
+    @pytest.mark.bhv("merged247")
+    def test_no_generated_doc_comment_carries_an_html_entity(self) -> None:
+        entities = ("&amp;", "&lt;", "&gt;", "&quot;", "&#39;", "&#x27;")
+        for path in _shared_package_sources():
+            with open(path, "r", encoding="utf-8") as handle:
+                text = handle.read()
+            for entity in entities:
+                assert entity not in text, (entity, path)
+
+    @pytest.mark.bhv("merged248")
+    def test_no_two_security_schemes_share_a_credential_environment_variable(
+        self,
+    ) -> None:
+        owners: dict = {}
+        auth_root = os.path.join(_shared_package_root(), "auth")
+        for folder, _, files in os.walk(auth_root):
+            for name in files:
+                if not name.endswith(".py"):
+                    continue
+                path = os.path.join(folder, name)
+                with open(path, "r", encoding="utf-8") as handle:
+                    names = set(
+                        re.findall(r'"(SWAGGER_PETSTORE_[A-Z0-9_]+)"', handle.read())
+                    )
+                for variable in names:
+                    owners.setdefault(variable, set()).add(path)
+        shared = {
+            variable: paths for variable, paths in owners.items() if len(paths) > 1
+        }
+        assert shared == {}
+
+    @pytest.mark.bhv("merged281")
+    def test_the_generated_model_sources_are_found_on_disk_for_documentation_checks(
+        self,
+    ) -> None:
+        from petstore_client.models import __file__ as models_file
+
+        folder = os.path.dirname(models_file)
+        modules = [
+            n for n in os.listdir(folder) if n.endswith(".py") and n != "__init__.py"
+        ]
+        assert os.path.isdir(folder)
+        assert len(modules) > 0
+
+    @pytest.mark.bhv("merged243")
+    def test_genuine_examples_declared_in_the_spec_are_still_documented(self) -> None:
+        from petstore_client.models import __file__ as models_file
+
+        folder = os.path.dirname(models_file)
+        sources = []
+        for name in os.listdir(folder):
+            if name.endswith(".py"):
+                with open(os.path.join(folder, name), encoding="utf-8") as handle:
+                    sources.append(handle.read())
+
+        assert any("    # Example: " in source for source in sources)
+
+    @pytest.mark.bhv("merged268")
+    def test_the_error_handling_example_defines_a_function_taking_the_client_and_the_operation(
+        self,
+    ) -> None:
+        block = self._error_example()
+        function = next(
+            n for n in ast.parse(block).body if isinstance(n, ast.AsyncFunctionDef)
+        )
+        names = [arg.arg for arg in function.args.args]
+        assert names[:2] == ["client", "adoption"]
+
+    @pytest.mark.bhv("merged269")
+    def test_the_error_handling_example_ends_with_the_base_error_arm(self) -> None:
+        function = next(
+            n
+            for n in ast.parse(self._error_example()).body
+            if isinstance(n, ast.AsyncFunctionDef)
+        )
+        handlers = function.body[0].handlers
+        assert isinstance(handlers[-1].type, ast.Name)
+        assert handlers[-1].type.id == "OpenAPIException"
+
+    @pytest.mark.bhv("merged271")
+    def test_the_error_handling_example_leaves_no_undefined_variable(self) -> None:
+        import builtins
+
+        tree = ast.parse(self._error_example())
+        defined = set(dir(builtins))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.arg):
+                defined.add(node.arg)
+            elif isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
+                defined.add(node.id)
+            elif isinstance(node, (ast.Import, ast.ImportFrom)):
+                defined |= {
+                    alias.asname or alias.name.split(".")[0] for alias in node.names
+                }
+            elif isinstance(node, ast.ExceptHandler) and node.name:
+                defined.add(node.name)
+            elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                defined.add(node.name)
+        loaded = {
+            n.id
+            for n in ast.walk(tree)
+            if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)
+        }
+        assert loaded <= defined, loaded - defined
+
+    @pytest.mark.bhv("merged272")
+    def test_the_error_handling_example_parses_as_written(self) -> None:
+        ast.parse(self._error_example())
+
+    @staticmethod
+    def _error_example() -> str:
+        with open(
+            os.path.join(os.getcwd(), "SKILLS.md"), "r", encoding="utf-8"
+        ) as handle:
+            text = handle.read()
+        section = text.split("## Error Handling", 1)[1]
+        return section.split("```python file", 1)[1].split("```", 1)[0]
+
+    @pytest.mark.bhv("merged282")
+    def test_the_generated_readme_documents_schema_constraints_and_cancellation(
+        self,
+    ) -> None:
+        readme = self._read("README.md")
+        assert "### Schema constraints" in readme
+        assert "uniqueItems" in readme
+        assert "### Cancellation" in readme
+
+    @pytest.mark.bhv("merged285")
+    def test_generated_usage_notes_import_every_symbol_from_the_published_package(
+        self,
+    ) -> None:
+        readme = self._read("README.md")
+        allowed = {"petstore_client"} | set(sys.stdlib_module_names)
+        for block in re.findall(r"```python[^\n]*\n(.*?)```", readme, re.S):
+            for module in re.findall(
+                r"^\s*(?:from|import)\s+([A-Za-z_][\w.]*)", block, re.M
+            ):
+                assert module.split(".")[0] in allowed, module
+
+    @pytest.mark.bhv("merged296")
+    def test_the_package_manifest_declares_the_metadata_that_the_registry_shows(
+        self,
+    ) -> None:
+        project = self._manifest()["project"]
+        for key in (
+            "name",
+            "version",
+            "description",
+            "license",
+            "authors",
+            "requires-python",
+        ):
+            assert project.get(key), key
+
+    @pytest.mark.bhv("merged280")
+    def test_the_generated_docs_show_how_to_stub_the_transport_in_tests(self) -> None:
+        readme = self._read("README.md")
+        assert "### Testing your code" in readme
+        section = _shared_section(readme, "### Custom HTTP client")
+        assert "pool_manager" in section
+        assert "urllib3.PoolManager" in section
+
+    @pytest.mark.bhv("merged327")
+    def test_the_skill_documents_the_environment_variable_of_every_credential(
+        self,
+    ) -> None:
+        skills = self._read("SKILLS.md")
+        auth_root = os.path.join(_shared_package_root(), "auth")
+        for folder, _, files in os.walk(auth_root):
+            for name in files:
+                if not name.endswith(".py"):
+                    continue
+                with open(os.path.join(folder, name), "r", encoding="utf-8") as handle:
+                    for variable in re.findall(
+                        r'"(SWAGGER_PETSTORE_[A-Z0-9_]+)"', handle.read()
+                    ):
+                        assert variable in skills, variable
+
+
+class TestSharedReadmeAndManifestRules:
+    @staticmethod
+    def _read(name: str) -> str:
+        with open(os.path.join(os.getcwd(), name), "r", encoding="utf-8") as handle:
+            return handle.read()
+
+    @staticmethod
+    def _section(text: str, heading: str) -> str:
+        start = text.index(heading)
+        following = re.search(r"\n#{1,3} ", text[start + len(heading) :])
+        end = start + len(heading) + following.start() if following else len(text)
+        return text[start:end]
+
+    @staticmethod
+    def _manifest() -> Any:
+        with open(os.path.join(os.getcwd(), "pyproject.toml"), "rb") as handle:
+            return tomllib.load(handle)
+
+    @pytest.mark.bhv("merged237")
+    def test_every_development_dependency_the_generated_tests_use_is_declared_in_the_project_manifest(
+        self,
+    ) -> None:
+        manifest = self._manifest()
+        declared = {
+            re.split(r"[<>=!~;\[ ]", str(entry))[0].strip().lower().replace("-", "_")
+            for entry in [
+                *manifest["project"]["dependencies"],
+                *manifest["dependency-groups"]["dev"],
+            ]
+        }
+        declared.add(str(manifest["project"]["name"]).lower().replace("-", "_"))
+        test_dir = os.path.dirname(os.path.abspath(__file__))
+        imported: set[str] = set()
+        for filename in os.listdir(test_dir):
+            if filename.endswith(".py"):
+                with open(
+                    os.path.join(test_dir, filename), "r", encoding="utf-8"
+                ) as handle:
+                    imported.update(
+                        re.findall(
+                            r"^(?:import|from)\s+([A-Za-z_]\w*)", handle.read(), re.M
+                        )
+                    )
+        third_party = {name for name in imported if name not in sys.stdlib_module_names}
+        for name in third_party:
+            assert any(
+                item == name or item.startswith(name + "_") for item in declared
+            ), name
+
+    @pytest.mark.bhv("merged289")
+    def test_the_license_name_and_its_url_in_the_manifest_come_from_the_same_license_choice(
+        self,
+    ) -> None:
+        license_id = str(self._manifest()["project"]["license"])
+        readme = self._read("README.md")
+        assert f"https://spdx.org/licenses/{license_id}.html" in readme
+
+    @pytest.mark.bhv("merged290")
+    def test_the_makefile_carries_a_dependency_audit_target(self) -> None:
+        makefile = self._read("Makefile")
+        assert re.search(r"^audit:", makefile, re.M) is not None
+        assert "pip-audit" in makefile
+
+    @pytest.mark.bhv("merged291")
+    def test_the_manifest_declares_the_language_version_floor_it_requires(self) -> None:
+        floor = str(self._manifest()["project"]["requires-python"])
+        assert re.fullmatch(r">=\d+\.\d+", floor) is not None
+
+    @pytest.mark.bhv("merged295")
+    def test_the_package_manifest_declares_a_valid_package_name(self) -> None:
+        name = str(self._manifest()["project"]["name"])
+        assert (
+            re.fullmatch(r"[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?", name) is not None
+        )
+
+    @pytest.mark.bhv("merged304")
+    def test_the_readme_carries_the_shared_sections_in_the_shared_order(self) -> None:
+        readme = self._read("README.md")
+        position = -1
+        for heading in [
+            "## Installation",
+            "## Usage",
+            "### Raw responses",
+            "### Timeouts",
+            "### Automatic retries",
+            "### Expired tokens",
+            "### Request id",
+            "### Cancellation",
+            "### Custom HTTP client",
+            "### Testing your code",
+            "### Build",
+            "### Test",
+            "## Caveats",
+            "### Schema constraints",
+            "## Not supported",
+            "### Webhooks and callbacks",
+            "### XML bodies and `nodeType`",
+            "### Link Objects",
+            "### Mutual TLS security schemes",
+        ]:
+            next_at = readme.find("\n" + heading + "\n")
+            assert next_at >= 0, heading
+            assert next_at > position, heading
+            position = next_at
+
+    @pytest.mark.bhv("merged305")
+    def test_the_readme_documents_per_call_options_error_request_context_and_design_notes(
+        self,
+    ) -> None:
+        readme = self._read("README.md")
+        for text in [
+            "### Per-call options",
+            "### Errors",
+            "`request_path`",
+            "### Response compression",
+            "### Logging",
+            "### Streaming",
+            "### Versioning",
+            "### Credentials",
+            "### Optional and nullable",
+            "### Unknown enum values and discriminators",
+            "### Response headers",
+            "### Configuration and transport options",
+        ]:
+            assert text in readme, text
+
+    @pytest.mark.bhv("merged308")
+    def test_the_readme_documents_the_retry_option_and_does_not_say_requests_are_never_retried(
+        self,
+    ) -> None:
+        readme = self._read("README.md")
+        assert "max_retries(n)" in readme
+        assert "requests are never retried" not in readme
+
+    @pytest.mark.bhv("merged311")
+    def test_the_readme_makes_no_claim_about_how_other_sdks_handle_a_discriminator_with_no_match(
+        self,
+    ) -> None:
+        section = self._section(
+            self._read("README.md"), "### Unknown enum values and discriminators"
+        ).lower()
+        assert "other sdk" not in section
+        assert "other language" not in section
+
+    @pytest.mark.bhv("merged313")
+    def test_the_readme_names_the_request_context_that_errors_carry(self) -> None:
+        section = self._section(self._read("README.md"), "### Errors")
+        assert "request_method" in section
+        assert "request_path" in section
+
+    @pytest.mark.bhv("merged314")
+    def test_the_readme_names_the_versioning_policy_the_package_follows(self) -> None:
+        assert "The package follows semantic versioning" in self._read("README.md")
+
+    @pytest.mark.bhv("merged315")
+    def test_the_readme_says_every_operation_takes_an_options_object(self) -> None:
+        assert "Every operation takes an optional `options` argument" in self._read(
+            "README.md"
+        )
+
+    @pytest.mark.bhv("merged316")
+    def test_the_readme_schema_constraints_section_states_the_order_of_a_unique_items_array(
+        self,
+    ) -> None:
+        section = self._section(self._read("README.md"), "### Schema constraints")
+        assert (
+            "A `uniqueItems` array is held in a `set` and written in a defined order,"
+            in section
+        )
+
+
+class TestSharedDeprecationDocsHarmonised:
+    @pytest.mark.bhv("merged056")
+    def test_a_deprecated_field_keeps_its_description_and_gains_a_deprecation_note(
+        self,
+    ) -> None:
+        from petstore_client.models.catalog_entry_base import CatalogEntryBase
+
+        field = CatalogEntryBase.model_fields["legacy_code"]
+        assert field.description
+        assert (
+            field.deprecated == "field 'legacy_code' on CatalogEntryBase is deprecated"
+        )
+
+
+class TestSharedSkillsGuideHarmonised:
+    @staticmethod
+    def _read_skills() -> str:
+        with open(
+            os.path.join(os.getcwd(), "SKILLS.md"), "r", encoding="utf-8"
+        ) as handle:
+            return handle.read()
+
+    @staticmethod
+    def _section(text: str, heading: str) -> str:
+        start = text.index(heading)
+        end = text.index("\n## ", start + len(heading))
+        return text[start:end]
+
+    @pytest.mark.bhv("merged328")
+    def test_the_skills_configuration_has_the_shared_subsections_in_the_shared_order(
+        self,
+    ) -> None:
+        section = self._section(self._read_skills(), "\n## Configuration\n")
+        headings = [
+            "\n### Custom Transport Options\n",
+            "\n### Retries\n",
+            "\n### Streaming\n",
+            "\n### Pagination\n",
+            "\n### Custom HTTP client\n",
+            "\n### Cancellation\n",
+            "\n### Per-call options\n",
+            "\n### Undocumented fields and endpoints\n",
+            "\n### Request controls\n",
+            "\n### Raw responses, timeouts and the request id\n",
+            "\n### Cookie parameters\n",
+            "\n### Closing the client\n",
+            "\n### Response compression, logging and versioning\n",
+            "\n### Hooks and telemetry\n",
+        ]
+        positions = [section.index(heading) for heading in headings]
+        assert positions == sorted(positions)
+
+    @pytest.mark.bhv("merged329")
+    def test_the_skills_servers_section_documents_every_server_of_the_spec(
+        self,
+    ) -> None:
+        from petstore_client.servers import ALL
+
+        section = self._section(self._read_skills(), "\n## Servers\n")
+        for index in range(len(ALL)):
+            assert f"SERVER_{index}" in section
+
+    @pytest.mark.bhv("merged331")
+    def test_the_skills_binary_section_types_multipart_file_parameters_as_the_body_source(
+        self,
+    ) -> None:
+        section = self._section(self._read_skills(), "\n## Binary / File Uploads\n")
+        assert "Multipart file parameters are typed as `BodySource`" in section

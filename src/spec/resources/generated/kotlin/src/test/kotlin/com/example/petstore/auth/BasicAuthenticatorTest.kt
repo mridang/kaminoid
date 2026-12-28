@@ -59,15 +59,15 @@ class BasicAuthenticatorTest {
     @Test
     @Tag("authbasic005")
     @DisplayName("the string form of a basic authenticator never contains the password")
-    fun passwordIsNotLeakedInDefaultToString() {
+    fun theStringFormOfABasicAuthenticatorNeverContainsThePassword() {
         val auth = BasicAuthenticator("https://api.example.com", "alice", "s3cret")
         assertFalse(auth.toString().contains("s3cret"))
     }
 
     @Test
     @Tag("authbasic006")
-    @DisplayName("the string form of a basic authenticator masks the password")
-    fun redactsSecret() {
+    @DisplayName("the string form of the basic scheme masks the password")
+    fun theStringFormOfTheBasicSchemeMasksThePassword() {
         val auth = BasicAuthenticator("https://api.example.com", "alice", "s3cret")
         val rendered = auth.toString()
         assertFalse(rendered.contains("s3cret"))
@@ -76,8 +76,8 @@ class BasicAuthenticatorTest {
 
     @Test
     @Tag("authbasic004")
-    @DisplayName("non-ASCII credentials are encoded as UTF-8")
-    fun nonAsciiCredentialsAreEncodedAsUtf8() =
+    @DisplayName("non-ASCII credentials are encoded with the UTF-8 character set")
+    fun nonAsciiCredentialsAreEncodedWithTheUtf8CharacterSet() =
         runBlocking {
             val auth = BasicAuthenticator("https://api.example.com", "ünïcødé", "pässwörd")
             val headers = auth.getAuthHeaders()
@@ -124,6 +124,8 @@ class BasicAuthenticatorTest {
             val wrapper = AdminBasicAuthenticator("https://api.example.com", "alice", "s3cret")
             assertEquals(base.getAuthHeaders(), wrapper.getAuthHeaders())
             assertTrue(wrapper.toString().startsWith("AdminBasicAuthenticator("))
+            val store = PetStoreBasicAuthenticator("https://api.example.com", "alice", "s3cret")
+            assertEquals(base.getAuthHeaders(), store.getAuthHeaders())
         }
 
     @Test
@@ -139,8 +141,8 @@ class BasicAuthenticatorTest {
 
     @Test
     @Tag("authscheme003")
-    @DisplayName("a scheme authenticator fails at construction naming its variable when it is empty")
-    fun aSchemeAuthenticatorFailsAtConstructionNamingItsVariableWhenItIsEmpty() {
+    @DisplayName("the pet store basic scheme fails at construction naming its variable when it is empty")
+    fun thePetStoreBasicSchemeFailsAtConstructionNamingItsVariableWhenItIsEmpty() {
         val env =
             mapOf(
                 "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME" to "alice",
@@ -201,7 +203,7 @@ class BasicAuthenticatorTest {
     @Test
     @Tag("authbasic001")
     @DisplayName("basic credentials are read from the environment when none are passed")
-    fun credentialsComeFromTheEnvironment() =
+    fun basicCredentialsAreReadFromTheEnvironmentWhenNoneArePassed() =
         runBlocking {
             val env =
                 mapOf(
@@ -218,7 +220,7 @@ class BasicAuthenticatorTest {
     @Test
     @Tag("authbasic003")
     @DisplayName("missing or empty credentials fail at construction")
-    fun missingCredentialFailsAtConstruction() {
+    fun missingOrEmptyCredentialsFailAtConstruction() {
         val ex =
             withEnvironment(mapOf("SWAGGER_PETSTORE_OPEN_API_3_0_USERNAME" to "alice", "SWAGGER_PETSTORE_OPEN_API_3_0_PASSWORD" to "")) {
                 assertThrows(IllegalArgumentException::class.java) { BasicAuthenticator("https://api.example.com") }
@@ -229,7 +231,7 @@ class BasicAuthenticatorTest {
     @Test
     @Tag("authbasic013")
     @DisplayName("explicit credentials win over the environment")
-    fun explicitCredentialWinsOverTheEnvironment() =
+    fun explicitCredentialsWinOverTheEnvironment() =
         runBlocking {
             val env =
                 mapOf(
@@ -247,7 +249,7 @@ class BasicAuthenticatorTest {
     @Test
     @Tag("authbasic012")
     @DisplayName("an empty variable counts as unset")
-    fun emptyUsernameVariableFails() {
+    fun anEmptyVariableCountsAsUnset() {
         val ex =
             withEnvironment(mapOf("SWAGGER_PETSTORE_OPEN_API_3_0_USERNAME" to "", "SWAGGER_PETSTORE_OPEN_API_3_0_PASSWORD" to "x")) {
                 assertThrows(IllegalArgumentException::class.java) { BasicAuthenticator("https://api.example.com") }
@@ -279,8 +281,8 @@ class BasicAuthenticatorTest {
 
     @Test
     @Tag("authscheme004")
-    @DisplayName("an empty environment variable for the admin basic scheme counts as unset")
-    fun anEmptyEnvironmentVariableForTheAdminBasicSchemeCountsAsUnset() {
+    @DisplayName("an empty environment variable for the admin basic scheme counts as unset and fails naming it")
+    fun anEmptyEnvironmentVariableForTheAdminBasicSchemeCountsAsUnsetAndFailsNamingIt() {
         val env =
             mapOf(
                 "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME" to "alice",
@@ -294,9 +296,57 @@ class BasicAuthenticatorTest {
     }
 
     @Test
+    @Tag("authscheme003")
+    @DisplayName("the admin basic scheme fails at construction naming its variable when it is empty")
+    fun theAdminBasicSchemeFailsAtConstructionNamingItsVariableWhenItIsEmpty() {
+        val env =
+            mapOf(
+                "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME" to "alice",
+                "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_PASSWORD" to "",
+            )
+        val ex =
+            withEnvironment(env) {
+                assertThrows(IllegalArgumentException::class.java) { AdminBasicAuthenticator("https://api.example.com") }
+            }
+        assertTrue(ex.message!!.contains("SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_PASSWORD"), ex.message)
+    }
+
+    @Test
+    @Tag("authscheme003")
+    @DisplayName("the basic wrapper schemes fail at construction naming their variable when it is empty")
+    fun theBasicWrapperSchemesFailAtConstructionNamingTheirVariableWhenItIsEmpty() {
+        val env =
+            mapOf(
+                "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME" to "alice",
+                "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD" to "",
+            )
+        val ex =
+            withEnvironment(env) {
+                assertThrows(IllegalArgumentException::class.java) { PetStoreBasicAuthenticator("https://api.example.com") }
+            }
+        assertTrue(ex.message!!.contains("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD"), ex.message)
+    }
+
+    @Test
+    @Tag("authscheme010")
+    @DisplayName("every scheme counts an empty environment variable as unset and fails naming it")
+    fun everySchemeCountsAnEmptyEnvironmentVariableAsUnsetAndFailsNamingIt() {
+        val env =
+            mapOf(
+                "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME" to "alice",
+                "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD" to "",
+            )
+        val ex =
+            withEnvironment(env) {
+                assertThrows(IllegalArgumentException::class.java) { PetStoreBasicAuthenticator("https://api.example.com") }
+            }
+        assertTrue(ex.message!!.contains("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD"), ex.message)
+    }
+
+    @Test
     @Tag("errors081")
     @DisplayName("a credential refused at construction names whether the username or password is wrong")
-    fun refusedCredentialNamesTheFaultyField() {
+    fun aCredentialRefusedAtConstructionNamesWhetherTheUsernameOrPasswordIsWrong() {
         val user =
             assertThrows(IllegalArgumentException::class.java) {
                 BasicAuthenticator("https://api.example.com", "ali:ce", "s3cret")
@@ -416,8 +466,8 @@ class BasicAuthenticatorTest {
 
     @Test
     @Tag("authdigest706")
-    @DisplayName("refuses bad credentials at construction and masks the password")
-    fun refusesBadCredentialsAtConstructionAndMasksThePassword() {
+    @DisplayName("unusable credentials fail at construction and the password is masked")
+    fun unusableCredentialsFailAtConstructionAndThePasswordIsMasked() {
         val secret = listOf("s3", "cret").joinToString("")
         val empty =
             assertThrows(IllegalArgumentException::class.java) {

@@ -47,7 +47,7 @@ public class ConfigurationTest
 
     [Fact(DisplayName = "a configuration built with no settings has the documented defaults")]
     [Trait("bhv", "config005")]
-    public void BuilderProducesCorrectDefaults()
+    public void AConfigurationBuiltWithNoSettingsHasTheDocumentedDefaults()
     {
         var config = Configuration.Builder().Build();
 
@@ -77,9 +77,9 @@ public class ConfigurationTest
         public override string ToString() => "the-hook-secret";
     }
 
-    [Fact(DisplayName = "the builder sets the call hook and the default is none")]
-    [Trait("bhv", "langcsharp066")]
-    public void TheBuilderSetsTheCallHookAndTheDefaultIsNone()
+    [Fact(DisplayName = "the builder stores the call hook on the configuration it builds")]
+    [Trait("bhv", "merged264")]
+    public void TheBuilderStoresTheCallHookOnTheConfigurationItBuilds()
     {
         var hook = new NoopHook();
 
@@ -108,7 +108,7 @@ public class ConfigurationTest
 
     [Fact(DisplayName = "the base URL that is set is read back")]
     [Trait("bhv", "config011")]
-    public void BuilderSetsBaseUrl()
+    public void TheBaseUrlThatIsSetIsReadBack()
     {
         var config = Configuration.Builder()
             .BaseUrl("https://custom.example.com")
@@ -208,9 +208,9 @@ public class ConfigurationTest
         Assert.DoesNotContain("hidden-value", text, StringComparison.Ordinal);
     }
 
-    [Fact(DisplayName = "the builder carries every field it was given onto the built object")]
+    [Fact(DisplayName = "the builder carries every field that is set onto the built object")]
     [Trait("bhv", "config010")]
-    public void BuilderSetsAllFields()
+    public void TheBuilderCarriesEveryFieldThatIsSetOntoTheBuiltObject()
     {
         var config = Configuration.Builder()
             .BaseUrl("https://api.example.com")
@@ -315,7 +315,7 @@ public class ConfigurationTest
 
     [Fact(DisplayName = "a server variable value outside its enum is refused")]
     [Trait("bhv", "config016")]
-    public void InvalidServerVariableEnumValueThrows()
+    public void AServerVariableValueOutsideItsEnumIsRefused()
     {
         var server = new ServerConfiguration(
             "https://{env}.example.com",
@@ -334,9 +334,31 @@ public class ConfigurationTest
         );
     }
 
+    [Fact(DisplayName = "an invalid value for an enum server variable names the allowed values as a bracketed list")]
+    [Trait("bhv", "merged139")]
+    public void AnInvalidValueForAnEnumServerVariableNamesTheAllowedValuesAsABracketedList()
+    {
+        var server = new ServerConfiguration(
+            "https://{env}.example.com",
+            null,
+            new Dictionary<string, ServerVariable>
+            {
+                ["env"] = new ServerVariable("api", null, ["api", "staging"]),
+            }
+        );
+
+        var ex = Assert.Throws<ArgumentException>(
+            () =>
+                Configuration.Builder()
+                    .Server(server, new Dictionary<string, string> { { "env", "invalid" } })
+                    .Build()
+        );
+        Assert.Contains("Allowed values: [api, staging]", ex.Message, StringComparison.Ordinal);
+    }
+
     [Fact(DisplayName = "two objects built from one builder are separate instances")]
     [Trait("bhv", "config006")]
-    public void BuilderProducesIndependentInstances()
+    public void TwoObjectsBuiltFromOneBuilderAreSeparateInstances()
     {
         var builder = Configuration.Builder().BaseUrl("https://example.com");
         var first = builder.Build();
@@ -348,7 +370,7 @@ public class ConfigurationTest
 
     [Fact(DisplayName = "a base URL set on the builder takes precedence over a chosen server")]
     [Trait("bhv", "config001")]
-    public void BaseUrlOverridesServer()
+    public void ABaseUrlSetOnTheBuilderTakesPrecedenceOverAChosenServer()
     {
         var server = new ServerConfiguration(
             "https://api.example.com",
@@ -429,19 +451,20 @@ public class ConfigurationTest
 
     [Fact(DisplayName = "a built configuration cannot be modified")]
     [Trait("bhv", "config017")]
-    public void ConfigurationIsImmutable()
+    public void ABuiltConfigurationCannotBeModified()
     {
         var config = Configuration.Builder()
             .DefaultHeader("X-Key", "value")
             .Build();
 
-        // IReadOnlyDictionary prevents modification; verify the values are frozen
+        var headers = Assert.IsAssignableFrom<IDictionary<string, string>>(config.DefaultHeaders);
+        Assert.Throws<NotSupportedException>(() => headers.Add("X-New", "value"));
         Assert.Equal("value", config.DefaultHeaders["X-Key"]);
     }
 
     [Fact(DisplayName = "every builder setter returns the same builder so calls chain")]
     [Trait("bhv", "config003")]
-    public void BuilderIsFluent()
+    public void EveryBuilderSetterReturnsTheSameBuilderSoCallsChain()
     {
         var builder = Configuration.Builder();
 
@@ -470,4 +493,44 @@ public class ConfigurationTest
         Assert.Contains("visible-value", config.ToString(), StringComparison.Ordinal);
     }
 
+
+    [Fact(DisplayName = "a configuration has no call hook until one is set")]
+    [Trait("bhv", "merged038")]
+    public void AConfigurationHasNoCallHookUntilOneIsSet()
+    {
+        Assert.Null(Configuration.Builder().Build().CallHook);
+        Assert.NotNull(Configuration.Builder().CallHook(new NoopHook()).Build().CallHook);
+    }
+
+    [Fact(DisplayName = "passing null to the builder clears the call hook")]
+    [Trait("bhv", "merged253")]
+    public void PassingNullToTheBuilderClearsTheCallHook()
+    {
+        var config = Configuration.Builder().CallHook(new NoopHook()).CallHook(null).Build();
+
+        Assert.Null(config.CallHook);
+    }
+
+    [Fact(DisplayName = "the last base url set on the builder wins")]
+    [Trait("bhv", "merged288")]
+    public void TheLastBaseUrlSetOnTheBuilderWins()
+    {
+        var config = Configuration.Builder().BaseUrl("http://first.example.com").BaseUrl("http://second.example.com").Build();
+
+        Assert.Equal("http://second.example.com", config.BaseUrl);
+    }
+
+    [Fact(DisplayName = "changing a builder after build leaves the built object unchanged")]
+    [Trait("bhv", "merged229")]
+    public void ChangingABuilderAfterBuildLeavesTheBuiltObjectUnchanged()
+    {
+        var builder = Configuration.Builder().BaseUrl("http://first.example.com").DefaultHeader("X-Key", "value");
+        Configuration built = builder.Build();
+
+        _ = builder.BaseUrl("http://second.example.com").DefaultHeader("X-Key", "changed").DefaultHeader("X-Other", "more");
+
+        Assert.Equal("http://first.example.com", built.BaseUrl);
+        Assert.Equal("value", built.DefaultHeaders["X-Key"]);
+        Assert.False(built.DefaultHeaders.ContainsKey("X-Other"));
+    }
 }

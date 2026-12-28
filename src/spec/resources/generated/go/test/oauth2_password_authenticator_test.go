@@ -90,6 +90,31 @@ func TestOAuth2PasswordAuthenticator_TheTokenRequestUsesThePasswordGrantType(t *
 	}
 }
 
+// The password scheme wrapper keeps the username and the password it was given and
+// sends both in its password grant.
+// bhv: merged186
+func TestOAuth2PasswordAuthenticator_ThePasswordSchemeWrapperKeepsItsUsernameAndPasswordInTheGrant(t *testing.T) {
+	t.Parallel()
+	client := &fakePasswordClient{
+		responses: []fakePasswordResponse{
+			{body: `{"access_token":"tok1","expires_in":3600}`, statusCode: 200},
+		},
+	}
+
+	authObj, err := oauth.NewLegacyAuthPasswordAuthenticator(
+		"https://api.example.com", "my-client-id", "my-client-secret", "testuser", "testpass")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	authObj.SetApiClient(client)
+
+	authObj.AuthHeaders()
+
+	if !strings.Contains(client.LastBody, "username=testuser") || !strings.Contains(client.LastBody, "password=testpass") {
+		t.Errorf("expected the grant to carry username=testuser and password=testpass, got %q", client.LastBody)
+	}
+}
+
 // The per-scheme wrapper requests the scopes its security scheme declares.
 // bhv: authoauthtwoauthcode020
 func TestOAuth2PasswordAuthenticator_ThePasswordSchemeWrapperSendsTheSpecScopesAndUrls(t *testing.T) {
@@ -214,7 +239,7 @@ func TestOAuth2PasswordAuthenticator_TheAuthenticatorReportsTheHostItWasConfigur
 }
 
 // bhv: authbasic006
-func TestOAuth2PasswordAuthenticator_TheStringFormOfTheAuthenticatorMasksItsSecret(t *testing.T) {
+func TestOAuth2PasswordAuthenticator_TheStringFormOfThePasswordSchemeMasksTheClientSecretAndThePassword(t *testing.T) {
 	t.Parallel()
 	authObj := createPasswordAuthenticator()
 	for _, s := range []string{authObj.String(), fmt.Sprintf("%v", authObj), fmt.Sprintf("%+v", authObj), fmt.Sprintf("%#v", authObj), fmt.Sprintf("%v", *authObj), fmt.Sprintf("%+v", *authObj), fmt.Sprintf("%#v", *authObj)} {
@@ -672,7 +697,7 @@ func TestOAuth2PasswordAuthenticator_ThePasswordGrantPostsToTheTokenURLAndRefres
 
 // The password authenticator sends its token parameters, hands its token to the listener and revokes it with its own client authentication.
 // bhv: authoauthtwopassword950
-func TestOAuth2PasswordAuthenticator_SendsItsTokenParametersHandsItsTokenToTheListenerAndRevokesIt(t *testing.T) {
+func TestOAuth2PasswordAuthenticator_ThePasswordAuthenticatorSendsItsTokenParametersHandsItsTokenToTheListenerAndRevokesItWithItsOwnClientAuthentication(t *testing.T) {
 	t.Parallel()
 	client := &recordingTokenClient{responses: []fakeResponse{
 		{body: `{"access_token":"tok1","expires_in":3600}`, statusCode: 200},

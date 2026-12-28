@@ -75,7 +75,7 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
     }
 
     [Fact(DisplayName = "the field holding the exchanged token can be read safely across threads")]
-    [Trait("bhv", "langcsharp049")]
+    [Trait("bhv", "merged274")]
     public void TheFieldHoldingTheExchangedTokenCanBeReadSafelyAcrossThreads()
     {
         FieldInfo field = typeof(OAuth2TokenManager).GetField(
@@ -102,9 +102,9 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
         Assert.StartsWith("https://auth.example.com/authorize?", urlStr, StringComparison.Ordinal);
     }
 
-    [Fact(DisplayName = "builds authorization url with state")]
+    [Fact(DisplayName = "the authorization url carries the state value")]
     [Trait("bhv", "authoauthtwoauthcode007")]
-    public void BuildsAuthorizationUrlWithState()
+    public void TheAuthorizationUrlCarriesTheStateValue()
     {
         var auth = CreateAuthenticator();
 
@@ -153,7 +153,7 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
         DisplayName = "the authorization URL encodes spaces between scopes as %20 and never as a plus sign"
     )]
     [Trait("bhv", "auth014")]
-    public void TheAuthorizationURLEncodesSpacesBetweenScopesAs20NeverAsAPlusSign()
+    public void TheAuthorizationUrlEncodesSpacesBetweenScopesAs20AndNeverAsAPlusSign()
     {
         string url = CreateAuthenticator().BuildAuthorizationUrl().OriginalString;
 
@@ -165,7 +165,7 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
         DisplayName = "a PKCE code verifier is sent only with the first code exchange and never with a refresh"
     )]
     [Trait("bhv", "auth020")]
-    public async global::System.Threading.Tasks.Task APKCECodeVerifierIsSentOnlyWithTheFirstCodeExchangeNeverWithARefresh()
+    public async global::System.Threading.Tasks.Task APkceCodeVerifierIsSentOnlyWithTheFirstCodeExchangeAndNeverWithARefresh()
     {
         var client = new FakeApiClient();
         client.Enqueue(
@@ -348,7 +348,7 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
 
     [Fact(DisplayName = "exchanging an empty authorization code is refused")]
     [Trait("bhv", "authoauthtwoauthcode010")]
-    public async global::System.Threading.Tasks.Task ExchangeCodeRejectsEmptyCode()
+    public async global::System.Threading.Tasks.Task ExchangingAnEmptyAuthorizationCodeIsRefused()
     {
         // oauth-exchangecode-no-empty-code-guard: an empty/whitespace
         // authorization code is a precondition error and must be rejected
@@ -444,9 +444,9 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
         Assert.Same(failure, ex);
     }
 
-    [Fact(DisplayName = "asking for headers before the code is exchanged raises an error")]
+    [Fact(DisplayName = "a request made before the authorization code is exchanged fails")]
     [Trait("bhv", "authoauthtwoauthcode027")]
-    public async global::System.Threading.Tasks.Task ThrowsBeforeExchangeCodeCalled()
+    public async global::System.Threading.Tasks.Task ARequestMadeBeforeTheAuthorizationCodeIsExchangedFails()
     {
         var auth = CreateAuthenticator();
 
@@ -456,9 +456,9 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
         Assert.Equal("Must call ExchangeCodeAsync() before making API requests", ex.Message);
     }
 
-    [Fact(DisplayName = "the authenticator host is the configured host")]
+    [Fact(DisplayName = "the authenticator reports the host it was configured with")]
     [Trait("bhv", "authoauthtwoauthcode014")]
-    public void GetHostReturnsConfiguredHost()
+    public void TheAuthenticatorReportsTheHostItWasConfiguredWith()
     {
         var auth = CreateAuthenticator();
 
@@ -915,10 +915,10 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
     }
 
     [Fact(
-        DisplayName = "a restored token lets the authorization code authenticator authenticate without a code exchange, and a revoked one needs a new exchange"
+        DisplayName = "a restored token authenticates without an exchange and a revoked one needs a new exchange"
     )]
     [Trait("bhv", "authoauthtwoauthcode950")]
-    public async global::System.Threading.Tasks.Task ARestoredTokenNeedsNoCodeExchangeAndARevokedOneNeedsANewOne()
+    public async global::System.Threading.Tasks.Task ARestoredTokenAuthenticatesWithoutAnExchangeAndARevokedOneNeedsANewExchange()
     {
         var client = new FakeApiClient();
         client.Enqueue(
@@ -953,5 +953,23 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
             auth.GetAuthHeadersAsync(TestContext.Current.CancellationToken)
         );
         Assert.Equal("Must call ExchangeCodeAsync() before making API requests", refused.Message);
+    }
+
+    [Fact(DisplayName = "the sha256 digest matches the published known answers")]
+    [Trait("bhv", "merged325")]
+    public void TheSha256DigestMatchesThePublishedKnownAnswers()
+    {
+        // FIPS 180-4 known answer: SHA-256("abc") is ba7816bf...15ad, base64url without padding.
+        Assert.Equal(
+            "ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0",
+            OAuth2AuthorizationCodeAuthenticator.S256Challenge("abc")
+        );
+        // RFC 7636 appendix B: the verifier and the S256 challenge it must produce.
+        Assert.Equal(
+            "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+            OAuth2AuthorizationCodeAuthenticator.S256Challenge(
+                "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
+            )
+        );
     }
 }

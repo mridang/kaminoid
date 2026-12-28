@@ -30,6 +30,18 @@ describe("Configuration", () => {
     expect(builder).toBeInstanceOf(ConfigurationBuilder);
   });
 
+  // bhv: merged229
+  test("changing a builder after build leaves the built object unchanged", () => {
+    const builder = Configuration.builder().baseUrl(
+      "https://first.example.com",
+    );
+    const config = builder.build();
+
+    builder.baseUrl("https://second.example.com");
+
+    expect(config.baseUrl).toBe("https://first.example.com");
+  });
+
   // bhv: config011
   test("the base URL that is set is read back", () => {
     const config = Configuration.builder()
@@ -100,7 +112,7 @@ describe("Configuration", () => {
   });
 
   // bhv: config010
-  test("builder sets all fields", () => {
+  test("the builder carries every field that is set onto the built object", () => {
     const config = Configuration.builder()
       .baseUrl("https://api.example.com")
       .defaultHeader("Authorization", "Bearer token")
@@ -253,7 +265,7 @@ describe("Configuration", () => {
   });
 
   // bhv: config006
-  test("builder produces independent instances", () => {
+  test("two objects built from one builder are separate instances", () => {
     const builder = Configuration.builder().baseUrl("https://example.com");
     const first = builder.build();
     const second = builder.build();
@@ -312,13 +324,13 @@ describe("Configuration", () => {
     }
   });
 
-  // bhv: langnode055
-  test("the call hook is undefined by default", () => {
+  // bhv: merged038
+  test("a configuration has no call hook until one is set", () => {
     expect(Configuration.builder().build().callHook).toBeUndefined();
   });
 
-  // bhv: langnode056
-  test("the builder stores the call hook", () => {
+  // bhv: merged264
+  test("the builder stores the call hook on the configuration it builds", () => {
     const hook = { start: () => undefined };
     expect(Configuration.builder().callHook(hook).build().callHook).toBe(hook);
   });
@@ -383,5 +395,16 @@ describe("Configuration misc default behaviours", () => {
     const copy = { ...config.defaultHeaders, "X-Two": "2" };
     expect(copy).toEqual({ "X-One": "1", "X-Two": "2" });
     expect(config.defaultHeaders).toEqual({ "X-One": "1" });
+  });
+});
+
+describe("Configuration builder statements", () => {
+  // bhv: merged288
+  test("the last base url set on the builder wins", () => {
+    const config = Configuration.builder()
+      .baseUrl("https://first.example.com")
+      .baseUrl("https://last.example.com")
+      .build();
+    expect(config.baseUrl).toBe("https://last.example.com");
   });
 });

@@ -82,6 +82,45 @@ func openIdConnectAuthenticatorAt(discoveryURL string) *oauth.OpenIdConnectAuthe
 	)
 }
 
+// The client hands the authenticator its own transport, so discovery follows
+// the retry settings.
+// bhv: authoidc055
+func TestOpenIdConnectAuthenticator_ADiscoveryRequestAnsweredWithA503IsSentAgainUnderTheTransportRetrySettingsAndTheAuthorizationUrlIsThenBuilt(t *testing.T) {
+	t.Parallel()
+	var hits atomic.Int32
+	var issuer string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if hits.Add(1) == 1 {
+			w.Header().Set("Retry-After", "0")
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]string{
+			"issuer":                 issuer,
+			"authorization_endpoint": issuer + "/authorize",
+			"token_endpoint":         issuer + "/token",
+		})
+	}))
+	t.Cleanup(server.Close)
+	issuer = server.URL
+	transport, err := {{packageName}}.NewTransportOptionsBuilder().MaxRetries(1).Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	authObj := openIdConnectAuthenticatorAt(issuer + "/.well-known/openid-configuration")
+	client := {{packageName}}.NewClientWithAuthenticator(authObj, transport)
+	t.Cleanup(func() { _ = client.Close() })
+
+	authorizationURL, err := authObj.BuildAuthorizationURL("")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !strings.HasPrefix(authorizationURL, issuer+"/authorize?") || hits.Load() != 2 {
+		t.Errorf("expected the second discovery request to answer, got %q after %d requests", authorizationURL, hits.Load())
+	}
+}
+
 // A max-age beyond one year is clamped, so the document is still reused as
 // cacheable instead of being refetched on every call.
 // bhv: authoidc001
@@ -1594,7 +1633,7 @@ func TestOpenIdConnectAuthenticator_DoesNotSendTheTransportDefaultHeadersToTheDi
 
 // A token restored before the first discovery lets the OpenID Connect authenticator authenticate without a code exchange, and a revoked one needs a new exchange.
 // bhv: authoidc950
-func TestOpenIdConnectAuthenticator_ATokenRestoredBeforeTheFirstDiscoveryNeedsNoCodeExchangeAndARevokedOneNeedsANewOne(t *testing.T) {
+func TestOpenIdConnectAuthenticator_ATokenRestoredBeforeDiscoveryAuthenticatesWithoutACodeExchangeAndAfterItIsRevokedTheAuthenticatorRaisesTheMustExchangeCodeError(t *testing.T) {
 	t.Parallel()
 	client := &recordingTokenClient{responses: []fakeResponse{
 		oidcDiscoveryResponse("max-age=3600"),

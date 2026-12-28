@@ -52,6 +52,33 @@ class _FakeClient implements {{clientInterfaceName}} {
 }
 
 void main() {
+  group('shared transport', () {
+    test('an injected transport is shared by every api group of a client', tags: ['merged134'], () async {
+      final requests = <Uri>[];
+      final custom = MockClient((request) async {
+        requests.add(request.url);
+        if (request.url.path.endsWith('/health/ping')) {
+          return http.Response('ok', 200, headers: {'content-type': 'text/plain'});
+        }
+        return http.Response(
+          '{"id":1,"name":"Fido","photoUrls":[]}',
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+      final client = {{clientClassName}}.withToken(
+        host: 'https://api.example.com',
+        accessToken: 'tok',
+        transportOptions: TransportOptionsBuilder().httpClient(custom).build(),
+      );
+
+      await client.health.pingHealth(null);
+      await client.pet.getPetTag(1, 'favorite', null);
+
+      expect(requests, hasLength(2));
+      expect(requests.map((u) => u.host).toSet(), equals({'api.example.com'}));
+    });
+  });
   group('{{clientClassName}}', () {
     test('a client built with a token provider asks it for the token', tags: ['lifecycle017'], () async {
       final tokens = ['one', 'two'];
@@ -101,7 +128,7 @@ void main() {
       );
     });
 
-    test('construct with authenticator only', tags: ['lifecycle012'], () {
+    test('a client can be built with an authenticator alone', tags: ['lifecycle012'], () {
       final authenticator = BearerAuthenticator(host: '{{{basePathLiteral}}}', token: 'test-token');
 
       final client = {{clientClassName}}(authenticator: authenticator);
@@ -194,7 +221,7 @@ void main() {
       expect(client.close, returnsNormally);
     });
 
-    test('the bearer authenticator rejects CRLF and non ASCII characters per RFC 7230', tags: ['lifecycle006'], () {
+    test('the bearer authenticator rejects CRLF and non ASCII characters that RFC 7230 forbids', tags: ['lifecycle006'], () {
       expect(
         () => BearerAuthenticator(host: '{{{basePathLiteral}}}', token: 'tok\r\nInjected: yes'),
         throwsArgumentError,
@@ -205,7 +232,7 @@ void main() {
       );
     });
 
-    test('bearer rejects empty token', tags: ['lifecycle005'], () {
+    test('a bearer authenticator refuses an empty token', tags: ['lifecycle005'], () {
       // bearer-no-empty-token-guard: an empty / whitespace-only token would
       // emit a bare "Authorization: Bearer " header and send the request
       // unauthenticated, so the constructor must reject it.
@@ -219,7 +246,7 @@ void main() {
       );
     });
 
-    test('the API key authenticator in header mode rejects CR LF and non ASCII characters', tags: ['lifecycle004'], () {
+    test('the API key authenticator in header mode rejects CRLF and non-ASCII characters', tags: ['lifecycle004'], () {
       // HEADER location must reject anything outside printable ASCII +
       // TAB to prevent header injection (\r\n) and silent UTF-8
       // mangling that varies per HTTP lib.
@@ -358,6 +385,12 @@ void main() {
 {{#dartApiGroups}}
       expect(client.{{clientPropertyName}}, isNotNull);
 {{/dartApiGroups}}
+    });
+
+    test('client sub accessors use short group names', tags: ['merged231'], () {
+      final client = {{clientClassName}}(authenticator: BearerAuthenticator(host: 'http://api.test', token: 'tok'));
+
+      expect(client.pet, isA<PetApiInterface>());
     });
 
     test('supplying your own HTTP client with SDK proxy or TLS settings is a conflict', tags: ['lifecycle041'], () {
@@ -701,6 +734,36 @@ void main() {
 
 {{#dartApiGroups}}
       expect(client.{{clientPropertyName}}.config.callHook, same(hook));
+{{/dartApiGroups}}
+    });
+
+    test('every client factory passes the call hook on to the client it builds', tags: ['merged236'], () {
+      final hook = _CountingHook();
+      final client = {{clientClassName}}(
+        authenticator: BearerAuthenticator(host: 'https://api.example.com', token: 'test-token'),
+        callHook: hook,
+      );
+
+{{#dartApiGroups}}
+      expect(client.{{clientPropertyName}}.config.callHook, same(hook));
+{{/dartApiGroups}}
+    });
+
+    test('every named client factory passes the default query parameters on', tags: ['merged239'], () {
+      final defaults = {'tenant': 'one'};
+      final viaConstructor = {{clientClassName}}(
+        authenticator: BearerAuthenticator(host: 'https://api.example.com', token: 'test-token'),
+        defaultQueryParams: defaults,
+      );
+      final viaWithToken = {{clientClassName}}.withToken(
+        host: 'https://api.example.com',
+        accessToken: 'test-token',
+        defaultQueryParams: defaults,
+      );
+
+{{#dartApiGroups}}
+      expect(viaConstructor.{{clientPropertyName}}.config.defaultQueryParams, equals(defaults));
+      expect(viaWithToken.{{clientPropertyName}}.config.defaultQueryParams, equals(defaults));
 {{/dartApiGroups}}
     });
   });
@@ -1049,7 +1112,7 @@ void main() {
     );
 
     test(
-      'the request method sends an absolute URL on another origin than the base URL without the credential of the client, and never treats a URL that hides its host behind user information as the base URL',
+      'the request method sends an absolute url on another origin without the client credential, and never sends the credential to a url that hides its host behind user information',
       tags: ['options950'],
       () async {
         final seen = <SeenRequest>[];
@@ -1117,6 +1180,22 @@ void main() {
         }
       },
     );
+  });
+
+  group('call hooks of the api groups', () {
+    test('a client built without a call hook has none on any api group', tags: ['merged032'], () async {
+      final client = {{clientClassName}}.withToken(
+        host: 'https://api.example.com',
+        accessToken: 'test-token',
+        transportOptions: TransportOptionsBuilder()
+            .httpClient(MockClient((_) async => http.Response('{}', 404)))
+            .build(),
+      );
+
+{{#dartApiGroups}}
+      expect(client.{{clientPropertyName}}.config.callHook, isNull);
+{{/dartApiGroups}}
+    });
   });
 }
 

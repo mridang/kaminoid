@@ -202,7 +202,7 @@ fn the_authenticator_reports_the_host_it_was_configured_with() {
 
 #[test]
 /* bhv: authbasic006 */
-fn the_string_form_of_the_authenticator_masks_its_secret() {
+fn the_string_form_of_an_oauth_scheme_masks_the_client_secret() {
     let auth = create_authenticator();
     auth.set_access_token("implicit-tok").unwrap();
     let debug = format!("{:?}", auth);
@@ -212,7 +212,7 @@ fn the_string_form_of_the_authenticator_masks_its_secret() {
 
 #[test]
 /* bhv: authoauthtwoimplicit006 */
-fn generated_scheme_wrapper_uses_its_spec_url_and_scopes() {
+fn a_generated_scheme_wrapper_builds_its_authorization_url_from_the_spec() {
     let auth =
         BrowserAuthImplicitAuthenticator::new("https://api.example.com", Some("id")).unwrap();
 
@@ -304,7 +304,7 @@ async fn replacing_the_access_token_while_others_read_headers_is_race_free_and_e
 /// The implicit flow's authorize URL is exact: response_type token, the client id, and the scopes with a space written as %20.
 #[test]
 /* bhv: auth049 */
-fn the_implicit_flow_builds_an_exact_authorize_url_with_response_type_token_and_scopes_separated_by_percent_20(
+fn the_implicit_flow_builds_an_exact_authorize_url_with_response_type_token_and_percent_encoded_scopes(
 ) {
     let url = create_authenticator().build_authorization_url("");
     assert_eq!(

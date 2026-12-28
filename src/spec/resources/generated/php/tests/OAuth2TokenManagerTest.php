@@ -149,7 +149,7 @@ test('invalidate access token forces refetch', function (): void {
     expect($client->capturedRequests)->toHaveCount(2);
 })->group('authoauthtwotokenmgr018');
 
-test('raises when no api client injected', function (): void {
+test('a call without an injected api client raises an error', function (): void {
     $manager = new OAuth2TokenManager();
 
     expect(fn () => $manager->getAccessToken('https://auth.example.com/token', ['grant_type' => 'client_credentials']))
@@ -466,7 +466,8 @@ test('a 2xx token response that is not JSON raises the OAuth2 token error', func
         });
 })->group('authoauthtwotokenmgr001');
 
-test('a token endpoint request is sent once and not retried even when the server answers 503', function (): void {
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
+test('a token endpoint request is sent once and not retried even when the server answers with a 503 status', function (): void {
     $client = new MockTokenApiClient();
     $client->enqueueResponse(new ApiHttpResponse(
         503,
@@ -739,7 +740,7 @@ test('token type other than bearer is refused without echoing it', function (mix
     'number' => [5],
 ]);
 
-test('a bearer or absent token type is accepted', function (array $extra): void {
+test('a bearer token type is accepted in any letter case', function (array $extra): void {
     $client = new MockTokenApiClient();
     $client->enqueueResponse(new ApiHttpResponse(
         200,
@@ -752,7 +753,7 @@ test('a bearer or absent token type is accepted', function (array $extra): void 
 
     expect($manager->getAccessToken('https://auth.example.com/token', ['grant_type' => 'client_credentials']))
         ->toBe('at');
-})->group('authoauthtwotokenmgr002')->with([
+})->group('authoauthtwotokenmgr002', 'merged004')->with([
     'absent' => [[]],
     'null' => [['token_type' => null]],
     'lower case' => [['token_type' => 'bearer']],
@@ -814,7 +815,7 @@ test('a token server error shows the words of the server as its message', functi
     ],
 ]);
 
-test('the refresh grant goes to the refresh Url', function (): void {
+test('the refresh grant goes to the refresh url', function (): void {
     $client = new MockTokenApiClient();
     $client->enqueueResponse(makeOAuth2TokenManagerResponse('old_access', 0, 'old_refresh'));
     $client->enqueueResponse(makeOAuth2TokenManagerResponse('fresh_access', 3600));
@@ -1397,7 +1398,7 @@ test('token state set and read from several threads never shows a value that was
 })->group('auth030');
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
-test('a token restored while a token request is in flight is the session that is kept', function (string $request): void {
+test('a token restored while a token request is in flight is kept, the in-flight call returns its own answer, and that answer does not replace the restored token', function (string $request): void {
     /** @var \ArrayObject<int, string> $requests */
     $requests = new \ArrayObject();
     $manager = new OAuth2TokenManager();
@@ -1422,7 +1423,7 @@ test('a token restored while a token request is in flight is the session that is
     expect($requests)->toHaveCount(1);
 })->group('authoauthtwotokenmgr956')->with(['grant', 'exchange']);
 
-test('a call that waited for a revocation does not refresh with the revoked token', function (): void {
+test('a call that waited for a revocation does not refresh with the revoked refresh token', function (): void {
     /** @var \ArrayObject<int, string> $requests */
     $requests = new \ArrayObject();
     $manager = new OAuth2TokenManager();
@@ -1449,7 +1450,7 @@ test('a call that waited for a revocation does not refresh with the revoked toke
 })->group('authoauthtwotokenmgr957');
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
-test('the token parameters are sent with every token request and never replace a field of the grant', function (): void {
+test('token parameters set by the caller are sent after the grant fields on each token and refresh request and do not replace grant fields', function (): void {
     $client = new MockTokenApiClient();
     $client->enqueueResponse(makeOAuth2TokenManagerResponse('tok1', 0, 'ref1'));
     $client->enqueueResponse(makeOAuth2TokenManagerResponse('tok2', 3600));
@@ -1468,7 +1469,8 @@ test('the token parameters are sent with every token request and never replace a
     ]);
 })->group('authoauthtwotokenmgr950');
 
-test('the token listener is given every token a grant or a refresh obtains and no cached one', function (): void {
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
+test('the token listener is given each token a grant or a refresh obtains with its refresh token and expiry, and no cached token', function (): void {
     $clock = new FakeClock(1_700_000_000.0);
     $http = new MockHttpClient([
         new MockResponse('{"access_token":"tok1","refresh_token":"ref1","expires_in":3600}'),
@@ -1493,7 +1495,8 @@ test('the token listener is given every token a grant or a refresh obtains and n
     expect($seen)->toBe([['tok1', 'ref1', 1_700_003_540], ['tok2', 'ref1', null]]);
 })->group('authoauthtwotokenmgr951');
 
-test('a restored token is used until it expires and its refresh token then obtains the next one', function (): void {
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
+test('a restored token is used with no token request until it expires, then its refresh token obtains the next token', function (): void {
     $clock = new FakeClock(1_700_000_000.0);
     $bodies = [];
     $http = new MockHttpClient(function (string $method, string $url, array $options) use (&$bodies): MockResponse {
@@ -1517,7 +1520,8 @@ test('a restored token is used until it expires and its refresh token then obtai
     expect($bodies)->toBe(['grant_type=refresh_token&refresh_token=saved-refresh']);
 })->group('authoauthtwotokenmgr952');
 
-test('an error of the token listener fails the call and keeps the token', function (): void {
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
+test('an error of the token listener fails the call and keeps the token and the original grant is not run again', function (): void {
     $client = new MockTokenApiClient();
     $client->enqueueResponse(makeOAuth2TokenManagerResponse('tok2', 3600));
     $manager = new OAuth2TokenManager();
@@ -1536,7 +1540,7 @@ test('an error of the token listener fails the call and keeps the token', functi
 })->group('authoauthtwotokenmgr953');
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
-test('revoking posts the refresh token or the access token and forgets the session while a refusal keeps it', function (): void {
+test('revoking posts the refresh token, or the access token when none is held, and forgets the session, while a refused revocation keeps it', function (): void {
     $client = new MockTokenApiClient();
     $client->enqueueResponse(new ApiHttpResponse(503, '{"error":"temporarily_unavailable"}', new ResponseHeaders([])));
     $client->enqueueResponse(new ApiHttpResponse(200, '', new ResponseHeaders([])));
@@ -1600,7 +1604,7 @@ test('a revocation with no URL at all is refused before anything is sent and the
 })->group('authoauthtwotokenmgr959');
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
-test('a scope set shares the token parameters and the listener and is restored and revoked with its scopes', function (): void {
+test('a scope set passes on the manager\'s token parameters and listener, saves its token with sorted scopes, and restores and revokes that token', function (): void {
     $client = new MockTokenApiClient();
     $client->enqueueResponse(new ApiHttpResponse(200, '{"access_token":"tok1"}', new ResponseHeaders([])));
     $client->enqueueResponse(new ApiHttpResponse(200, '', new ResponseHeaders([])));
@@ -1715,8 +1719,7 @@ test('the device authorization request posts the client id and space separated s
     expect(print_r($first, true))->not->toContain('dev-code');
 })->group('authoauthtwodevice700');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
-test('an unusable device authorization response fails with the exact OAuth2 token error', function (string $body, string $message): void {
+test('an unusable device authorization response is a token error', function (string $body, string $message): void {
     $client = new MockTokenApiClient();
     $client->enqueueResponse(deviceAnswer(200, $body));
 
@@ -1734,7 +1737,7 @@ test('an unusable device authorization response fails with the exact OAuth2 toke
 ]);
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
-test('a negative or malformed lifetime and interval of a device response are read as zero', function (string $expiresIn, string $interval): void {
+test('a negative or malformed interval and lifetime of a device response are read as zero', function (string $expiresIn, string $interval): void {
     $client = new MockTokenApiClient();
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $client->enqueueResponse(deviceAnswer(200, '{"device_code":"D","user_code":"U","verification_uri":"https://v","expires_in":' . $expiresIn . ',"interval":' . $interval . '}'));
@@ -1743,14 +1746,14 @@ test('a negative or malformed lifetime and interval of a device response are rea
 
     expect($answer->expiresIn)->toBe(0);
     expect($answer->interval)->toBe(0);
-})->group('langphp088')->with([
+})->group('merged112')->with([
     'negative integers' => ['-600', '-1'],
     'negative floats' => ['-0.5', '-1.5'],
     'a negative string' => ['"-600"', '"-1"'],
     'a string with no digit on one side of the point' => ['"3600."', '".5"'],
 ]);
 
-test('cancelling the poll for a device token ends it with the cancelled error', function (): void {
+test('cancelling a device poll ends the wait with the cancelled error', function (): void {
     $client = new MockTokenApiClient();
     $authenticator = deviceAuthenticator($client);
     $token = new CancellationToken();
@@ -1767,9 +1770,9 @@ test('cancelling the poll for a device token ends it with the cancelled error', 
     $before->cancel();
     expect(fn () => $authenticator->pollForToken(deviceAuthorization(0), $before))->toThrow(CancelledException::class);
     expect($client->capturedRequests)->toBe([]);
-})->group('langphp089');
+})->group('merged228');
 
-test('a non-2xx device authorization answer fails with the OAuth2 server error', function (): void {
+test('a non success device authorization answer is a server error', function (): void {
     $client = new MockTokenApiClient();
     $client->enqueueResponse(deviceAnswer(400, '{"error":"invalid_client"}'));
 
@@ -1815,7 +1818,7 @@ test('a slow down answer adds five seconds to the polling interval', function ()
     expect($slept->getArrayCopy())->toBe([5, 10, 10]);
 })->group('authoauthtwodevice703');
 
-test('a refused grant ends polling with the OAuth2 server error', function (string $code): void {
+test('a refused grant or other token error ends polling with the oauth2 server error', function (string $code): void {
     $client = new MockTokenApiClient();
     $client->enqueueResponse(devicePending());
     $client->enqueueResponse(deviceAnswer(400, '{"error":"' . $code . '"}'));
@@ -1833,7 +1836,7 @@ test('a refused grant ends polling with the OAuth2 server error', function (stri
     expect($caught?->errorCode)->toBe($code);
 })->group('authoauthtwodevice704')->with(['access_denied', 'expired_token']);
 
-test('polling past expires_in ends with the OAuth2 token error', function (): void {
+test('polling past expires in ends with the oauth2 token error', function (): void {
     $client = new MockTokenApiClient();
     $client->enqueueResponse(devicePending());
     $client->enqueueResponse(devicePending());
@@ -1873,7 +1876,7 @@ test('an expired device token with no refresh token fails locally and sends noth
     expect($client->capturedRequests)->toHaveCount(1);
 })->group('authoauthtwodevice707');
 
-test('a restored token needs no poll and a revoked one needs a new approval', function (): void {
+test('a restored token authenticates without a poll and a revoked one needs a new approval', function (): void {
     $client = new MockTokenApiClient();
     $client->enqueueResponse(deviceAnswer(200, ''));
     $authenticator = deviceAuthenticator($client);
@@ -1888,7 +1891,7 @@ test('a restored token needs no poll and a revoked one needs a new approval', fu
         ->toThrow(new \LogicException('Must call pollForToken() before making API requests'));
 })->group('authoauthtwodevice950');
 
-test('the generated device scheme wrapper passes the spec URLs and scopes in declared order', function (): void {
+test('the generated device scheme wrapper passes the spec urls and scopes in declared order', function (): void {
     $client = new MockTokenApiClient();
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $client->enqueueResponse(deviceAnswer(200, '{"device_code":"dev-code","user_code":"USER-CODE","verification_uri":"https://auth.example.com/activate","expires_in":600}'));
@@ -1904,3 +1907,95 @@ test('the generated device scheme wrapper passes the spec URLs and scopes in dec
     parse_str((string) $client->capturedRequests[0]['body'], $form);
     expect($form['scope'] ?? null)->toBe('pets:read pets:write');
 })->group('authoauthtwodevice706');
+
+test('a negative token lifetime is read as zero', function (): void {
+    $client = new MockTokenApiClient();
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    $client->enqueueResponse(new ApiHttpResponse(200, (string) json_encode(['access_token' => 'at', 'expires_in' => -5]), new ResponseHeaders(['Content-Type' => 'application/json'])));
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    $client->enqueueResponse(new ApiHttpResponse(200, (string) json_encode(['access_token' => 'at2', 'expires_in' => -5]), new ResponseHeaders(['Content-Type' => 'application/json'])));
+    $manager = new OAuth2TokenManager();
+    $manager->setApiClient($client);
+    $grant = ['grant_type' => 'client_credentials'];
+
+    expect($manager->getAccessToken('https://auth.example.com/token', $grant))->toBe('at');
+    expect($manager->getAccessToken('https://auth.example.com/token', $grant))->toBe('at2');
+    expect($client->capturedRequests)->toHaveCount(2);
+})->group('merged113');
+
+test('an invalidate during a refresh keeps the new token with its expiry', function (): void {
+    $client = new class extends MockTokenApiClient {
+        public ?\Closure $beforeSend = null;
+
+        public function sendRequest(
+            string $method,
+            string $url,
+            array $headers,
+            mixed $body,
+            bool $noRedirect = false,
+            bool $noDefaultHeaders = false,
+        ): ApiHttpResponse {
+            if ($this->beforeSend instanceof \Closure) {
+                ($this->beforeSend)();
+            }
+            return parent::sendRequest($method, $url, $headers, $body, $noRedirect, $noDefaultHeaders);
+        }
+    };
+    $client->enqueueResponse(makeOAuth2TokenManagerResponse('old', 0, 'refresh1'));
+    $client->enqueueResponse(makeOAuth2TokenManagerResponse('new', 3600));
+
+    $manager = new OAuth2TokenManager();
+    $manager->setApiClient($client);
+    $manager->getAccessToken('https://auth.example.com/token', ['grant_type' => 'client_credentials']);
+
+    $client->beforeSend = function () use ($manager): void {
+        $manager->invalidateAccessToken();
+    };
+    $refreshed = $manager->getAccessToken('https://auth.example.com/token', ['grant_type' => 'client_credentials']);
+    $cached = $manager->getAccessToken('https://auth.example.com/token', ['grant_type' => 'client_credentials']);
+
+    expect($refreshed)->toBe('new');
+    expect($cached)->toBe('new');
+    expect($client->capturedRequests)->toHaveCount(2);
+})->group('merged138');
+
+test('an oversized lifetime is clamped rather than overflowing', function (): void {
+    $ceiling = 31536000;
+
+    expect(OAuth2TokenManager::parseExpiresIn(PHP_INT_MAX))->toBe($ceiling);
+    expect(OAuth2TokenManager::parseExpiresIn(1e300))->toBe($ceiling);
+    expect(OAuth2TokenManager::parseExpiresIn(str_repeat('9', 400)))->toBe($ceiling);
+})->group('merged149');
+
+test('a zero or negative token lifetime is stale at once', function (): void {
+    $client = new MockTokenApiClient();
+    $client->enqueueResponse(makeOAuth2TokenManagerResponse('zero', 0));
+    $client->enqueueResponse(makeOAuth2TokenManagerResponse('negative', -30));
+
+    $manager = new OAuth2TokenManager();
+    $manager->setApiClient($client);
+
+    $first = $manager->getAccessToken('https://auth.example.com/token', ['grant_type' => 'client_credentials']);
+    $second = $manager->getAccessToken('https://auth.example.com/token', ['grant_type' => 'client_credentials']);
+
+    expect($first)->toBe('zero');
+    expect($second)->toBe('negative');
+    expect($client->capturedRequests)->toHaveCount(2);
+})->group('merged224');
+
+test('a token request body encodes non ascii form values in the utf character set', function (): void {
+    $client = new MockTokenApiClient();
+    $client->enqueueResponse(makeOAuth2TokenManagerResponse('tok', 3600));
+    $authenticator = new \PetstoreClient\Auth\OAuth\OAuth2ClientCredentialsAuthenticator(
+        'https://api.example.com',
+        'id',
+        'pässword',
+        'https://auth.example.com/token',
+        ['read'],
+    );
+    $authenticator->setApiClient($client);
+
+    $authenticator->getAuthHeaders();
+
+    expect($client->capturedRequests[0]['body'] ?? '')->toContain('client_secret=p%C3%A4ssword');
+})->group('merged205');

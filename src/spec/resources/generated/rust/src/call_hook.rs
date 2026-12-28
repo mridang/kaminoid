@@ -753,8 +753,8 @@ mod tests {
     }
 
     #[test]
-    /* bhv: langrust085 */
-    fn a_panic_in_one_observers_finish_does_not_stop_the_other_observers_from_finishing() {
+    /* bhv: merged069 */
+    fn a_failing_observer_does_not_stop_the_other_observers_from_finishing() {
         struct Panicking;
         impl CallObserver for Panicking {
             fn finish(self: Box<Self>, _outcome: &CallOutcome<'_>) {
@@ -780,5 +780,13 @@ mod tests {
         observer.finish(&outcome());
 
         assert_eq!(vec!["start a", "finish a"], *events.lock().unwrap());
+    }
+
+    #[test]
+    /* bhv: merged029 */
+    fn a_chain_of_no_hooks_does_nothing() {
+        assert!(chain(Vec::new())
+            .start(&info(), &mut HashMap::new())
+            .is_none());
     }
 }

@@ -57,6 +57,15 @@ _INFO = CallInfo(
 
 
 class TestChain:
+    @pytest.mark.bhv("merged018")
+    def test_a_call_hook_chain_returns_no_observer_when_no_hook_returns_one(
+        self,
+    ) -> None:
+        log = _Log()
+        hook = chain(_Hook("a", log, observe=False), _Hook("b", log, observe=False))
+
+        assert hook.start(_INFO, {}) is None
+
     @pytest.mark.bhv("hooks020")
     def test_chained_hooks_start_in_order_finish_their_observers_in_reverse_and_skip_a_no_op_hook(
         self,
@@ -135,33 +144,7 @@ class TestChain:
 
         assert seen == {"X-First": "1"}
 
-    @pytest.mark.bhv("langpython203")
-    def test_a_hook_that_returns_nothing_is_skipped_when_finishing(self) -> None:
-        log = _Log()
-        hook = chain(
-            _Hook("a", log), _Hook("quiet", log, observe=False), _Hook("c", log)
-        )
-
-        observer = hook.start(_INFO, {})
-        assert observer is not None
-        observer.finish(
-            CallOutcome(
-                status_code=200,
-                headers=ResponseHeaders(),
-                error=None,
-                duration=timedelta(),
-            )
-        )
-
-        assert log.events == [
-            "start a",
-            "start quiet",
-            "start c",
-            "finish c",
-            "finish a",
-        ]
-
-    @pytest.mark.bhv("langpython040")
+    @pytest.mark.bhv("merged029")
     def test_a_chain_of_no_hooks_does_nothing(self) -> None:
         observer = chain().start(_INFO, {})
 
@@ -174,8 +157,10 @@ class TestChain:
     def test_a_chain_is_a_call_hook(self) -> None:
         assert isinstance(chain(), CallHook)
 
-    @pytest.mark.bhv("langpython042")
-    def test_one_failing_observer_does_not_stop_the_others(self) -> None:
+    @pytest.mark.bhv("merged069")
+    def test_a_failing_observer_does_not_stop_the_other_observers_from_finishing(
+        self,
+    ) -> None:
         log = _Log()
 
         class _Broken:
@@ -202,8 +187,8 @@ class TestChain:
 
 
 class TestCallOutcome:
-    @pytest.mark.bhv("langpython043")
-    def test_the_response_headers_are_a_response_headers_container_read_by_lower_cased_name(
+    @pytest.mark.bhv("merged257")
+    def test_response_header_names_are_lower_cased_whatever_case_the_server_sent(
         self,
     ) -> None:
         outcome = CallOutcome(

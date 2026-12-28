@@ -13,7 +13,7 @@ import 'package:petstore_client/petstore_client.dart';
 void main() {
   group('ApiResult', () {
     test(
-      'exposes statusCode data rawBody and headers',
+      'exposes status code data raw body and headers',
       tags: ['results003'],
       () {
         final result = ApiResult<String>(
@@ -98,8 +98,8 @@ void main() {
     );
 
     test(
-      'the headers tell whether they are empty and give a copy without the named ones',
-      tags: ['langdart105'],
+      'the response headers say whether they are empty and give a copy without the named headers',
+      tags: ['merged322'],
       () {
         final headers = ResponseHeaders({
           'X-A': ['1', '2'],
@@ -152,6 +152,25 @@ void main() {
           result.headers.value('Content-Type'),
           equals('application/json'),
         );
+      },
+    );
+
+    test(
+      'an api result cannot be changed after it is built',
+      tags: ['merged108'],
+      () {
+        final result = ApiResult<String>(
+          statusCode: 200,
+          data: 'payload',
+          rawBody: '',
+          headers: ResponseHeaders.fromMap({'x-a': 'one'}),
+        );
+
+        expect(
+          () => result.headers.values('x-a').add('two'),
+          throwsUnsupportedError,
+        );
+        expect(result.headers.values('x-a'), equals(['one']));
       },
     );
   });

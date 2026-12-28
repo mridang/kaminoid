@@ -72,7 +72,7 @@ describe Petstore::Client::Auth::BasicAuthenticator do
   # an actual NUL byte; this case exercises a real NUL ("\0") in the password.
 
   # bhv: authbasic004
-  it 'non-ASCII credentials are encoded as UTF-8' do
+  it 'non-ASCII credentials are encoded with the UTF-8 character set' do
     auth = Petstore::Client::Auth::BasicAuthenticator.new('https://api.example.com', 'ünïcødé', 'pässwörd')
     _(auth.auth_headers['Authorization']).must_equal 'Basic w7xuw69jw7hkw6k6cMOkc3N3w7ZyZA=='
   end
@@ -107,7 +107,7 @@ describe Petstore::Client::Auth::BasicAuthenticator do
   # authenticator-secret-in-default-string-repr: the default object
   # representation must never leak the stored secret.
   # bhv: authbasic006
-  it 'the basic authenticator hides its secrets when printed' do
+  it 'the string form of the basic scheme masks the password' do
     auth = Petstore::Client::Auth::BasicAuthenticator.new('https://api.example.com', 'alice', 's3cret')
     _(auth.inspect).wont_include 's3cret'
     _(auth.to_s).wont_include 's3cret'
@@ -137,15 +137,6 @@ describe Petstore::Client::Auth::BearerAuthenticator do
   # bhv: authbearer027
   it 'a bearer authenticator rejects a whitespace only token' do
     _(-> { Petstore::Client::Auth::BearerAuthenticator.new('https://api.example.com', '   ') }).must_raise ArgumentError
-  end
-
-  # authenticator-secret-in-default-string-repr
-  # bhv: langruby021
-  it 'the token is redacted from inspect and to s output' do
-    auth = Petstore::Client::Auth::BearerAuthenticator.new('https://api.example.com', 'super-secret-token')
-    _(auth.inspect).wont_include 'super-secret-token'
-    _(auth.to_s).wont_include 'super-secret-token'
-    _(auth.to_s).wont_include 'super-secret-token'
   end
 end
 
@@ -310,7 +301,7 @@ describe Petstore::Client::Auth::DigestAuthenticator do
   end
 
   # bhv: authdigest706
-  it 'refuses unusable credentials at construction and masks the password' do
+  it 'unusable credentials fail at construction and the password is masked' do
     [
       ['', 'pw', 'Digest username must not be empty'],
       ["al\nice", 'pw', 'Digest credentials must not contain a line break or NUL'],
@@ -327,5 +318,12 @@ describe Petstore::Client::Auth::DigestAuthenticator do
 
     _(shown).must_include '***'
     _(shown).wont_include 'Circle of Life'
+  end
+
+  # bhv: merged244
+  it 'malformed basic credentials are rejected when the authenticator is built' do
+    error = _ { Petstore::Client::Auth::BasicAuthenticator.new('https://api.example.com', 'user:name', 'secret') }.must_raise ArgumentError
+    _(error.message).must_include "must not contain ':'"
+    _ { Petstore::Client::Auth::BasicAuthenticator.new('https://api.example.com', 'user', "pass\r\nword") }.must_raise ArgumentError
   end
 end

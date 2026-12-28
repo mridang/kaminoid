@@ -17,7 +17,7 @@ public class SecretStringTest
 {
     [Trait("bhv", "secretstring001")]
     [Fact(DisplayName = "every default text form prints the placeholder and never the value")]
-    public void EveryDefaultTextFormPrintsThePlaceholder()
+    public void EveryDefaultTextFormPrintsThePlaceholderAndNeverTheValue()
     {
         var secret = new SecretString("hunter2");
         Assert.Equal("***", secret.ToString());
@@ -33,8 +33,8 @@ public class SecretStringTest
     }
 
     [Trait("bhv", "secretstring003")]
-    [Fact(DisplayName = "a plain string converts to a secret and equality compares the values")]
-    public void APlainStringConvertsAndEqualityComparesTheValues()
+    [Fact(DisplayName = "a secret is built from a plain string and equality compares the values")]
+    public void ASecretIsBuiltFromAPlainStringAndEqualityComparesTheValues()
     {
         SecretString converted = "a";
         Assert.Equal(new SecretString("a"), converted);
@@ -43,9 +43,48 @@ public class SecretStringTest
     }
 
     [Trait("bhv", "secretstring003")]
+    [Fact(DisplayName = "a copy keeps the value")]
+    public void ACopyKeepsTheValue()
+    {
+        var secret = new SecretString("hunter2");
+        SecretString copy = secret;
+
+        Assert.Equal("hunter2", copy.Expose());
+    }
+
+    [Fact(DisplayName = "the native serialisation of a secret never writes the value")]
+    [Trait("bhv", "merged293")]
+    public void TheNativeSerialisationOfASecretNeverWritesTheValue()
+    {
+        var secret = new SecretString("hunter2");
+
+        string json = System.Text.Json.JsonSerializer.Serialize(secret);
+
+        Assert.DoesNotContain("hunter2", json, StringComparison.Ordinal);
+    }
+
+    [Trait("bhv", "secretstring003")]
     [Fact(DisplayName = "a null value is refused")]
     public void ANullValueIsRefused()
     {
         Assert.Throws<ArgumentNullException>(() => new SecretString(null!));
+    }
+
+    [Fact(DisplayName = "a secret held in a nested value prints as the placeholder at any depth.")]
+    [Trait("bhv", "merged189")]
+    public void ASecretHeldInANestedValuePrintsAsThePlaceholderAtAnyDepth()
+    {
+        var nested = new Dictionary<string, object?>
+        {
+            ["outer"] = new List<object?>
+            {
+                new Dictionary<string, object?> { ["inner"] = new SecretString("hunter2") },
+            },
+        };
+
+        string text = ObjectSerializer.Describe(nested);
+
+        Assert.DoesNotContain("hunter2", text, StringComparison.Ordinal);
+        Assert.Contains("***", text, StringComparison.Ordinal);
     }
 }

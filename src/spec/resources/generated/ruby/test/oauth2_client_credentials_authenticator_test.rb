@@ -98,7 +98,7 @@ describe Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator do
   end
 
   # bhv: authoauthtwoclientcred011
-  it 'sends client id and secret' do
+  it 'the token request sends the client id and secret' do
     auth.auth_headers
     _(client.last_body).must_include 'client_id=my_client_id'
     _(client.last_body).must_include 'client_secret=my_client_secret'
@@ -117,7 +117,7 @@ describe Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator do
   end
 
   # bhv: authoauthtwoclientcred008
-  it 'returns authorization bearer header' do
+  it 'the access token is returned as a bearer authorization header' do
     headers = auth.auth_headers
     _(headers['Authorization']).must_equal 'Bearer cc_tok_abc'
   end
@@ -135,12 +135,12 @@ describe Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator do
   end
 
   # bhv: authoauthtwoauthcode014
-  it 'get host returns configured host' do
+  it 'the authenticator reports the host it was configured with' do
     _(auth.host).must_equal 'https://api.example.com'
   end
 
   # bhv: misc172
-  it 'a token endpoint request is sent once and not retried even when the server answers 503' do
+  it 'a token endpoint request is sent once and not retried even when the server answers with a 503 status' do
     requests = 0
     stubs = Faraday::Adapter::Test::Stubs.new do |stub|
       10.times do
@@ -363,7 +363,7 @@ describe Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator do
   end
 
   # bhv: authoauthtwoclientcred005
-  it 'invalidateAccessToken drops the cached token so the next call fetches a new one' do
+  it 'invalidate access token drops the cached token so the next call fetches a new one' do
     client = ConfigurableClientCredentialsClient.new([
                                                        { status: 200, body: { 'access_token' => 'first_cc_token', 'expires_in' => 3600 } },
                                                        { status: 200, body: { 'access_token' => 'second_cc_token', 'expires_in' => 3600 } }
@@ -456,7 +456,7 @@ describe Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator do
   end
 
   # bhv: authintegration950
-  it 'an error of the token listener on the renewal after a 401 reaches the caller and is not reported as the 401' do
+  it 'an error from the token listener on renewal after a 401 reaches the caller unchanged' do
     replies = ConfigurableClientCredentialsClient.new([
                                                         { status: 200, body: { 'access_token' => 'tok1' } },
                                                         { status: 401, body: {} },
@@ -473,5 +473,11 @@ describe Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator do
 
     _(err).must_be_same_as failure
     _(replies.call_count).must_equal 3
+  end
+
+  # bhv: merged034
+  it 'a client credentials authenticator refuses a missing client id or secret' do
+    _(-> { Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator.new('https://api.example.com', nil, 'csecret', 'https://auth.example.com/token', []) }).must_raise ArgumentError
+    _(-> { Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator.new('https://api.example.com', 'cid', nil, 'https://auth.example.com/token', []) }).must_raise ArgumentError
   end
 end

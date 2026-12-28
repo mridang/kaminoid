@@ -77,8 +77,8 @@ func TestRequestOption_WhenTheSamePerCallOptionIsGivenMoreThanOnceTheLastOneGive
 	}
 }
 
-// bhv: langgo091
-func TestRequestOption_RequestOptionWithHeadersCopiesTheMapWhenTheOptionIsBuilt(t *testing.T) {
+// bhv: merged073
+func TestRequestOption_AHeaderMapGivenToAnOptionIsCopiedWhenTheOptionIsBuilt(t *testing.T) {
 	t.Parallel()
 	headers := map[string]string{"X-One": "1"}
 	option := WithHeaders(headers)
@@ -115,14 +115,6 @@ func TestRequestOption_APerCallTimeoutIsRefusedWithTheMessageOfTheTransportOptio
 	}
 }
 
-// bhv: langgo092
-func TestRequestOption_RequestOptionNewCallSettingsRejectsAnegativeRetryLimit(t *testing.T) {
-	t.Parallel()
-	if _, err := newCallSettings([]RequestOption{WithMaxRetries(-1)}); !errors.Is(err, ErrInvalidMaxRetries) {
-		t.Errorf("expected ErrInvalidMaxRetries, got %v", err)
-	}
-}
-
 // bhv: options071
 func TestRequestOption_ANegativeIdleTimeoutIsRefusedOnTheOptionsAndForOneStreamCall(t *testing.T) {
 	t.Parallel()
@@ -137,8 +129,8 @@ func TestRequestOption_ANegativeIdleTimeoutIsRefusedOnTheOptionsAndForOneStreamC
 	}
 }
 
-// bhv: langgo093
-func TestRequestOption_RequestOptionNewCallSettingsReportsTheFirstInvalidOption(t *testing.T) {
+// bhv: merged276
+func TestRequestOption_TheFirstInvalidCallOptionIsTheOneReported(t *testing.T) {
 	t.Parallel()
 	_, err := newCallSettings([]RequestOption{WithMaxRetries(-1), WithTimeout(0)})
 	if !errors.Is(err, ErrInvalidMaxRetries) || errors.Is(err, ErrInvalidTimeout) {
@@ -146,8 +138,8 @@ func TestRequestOption_RequestOptionNewCallSettingsReportsTheFirstInvalidOption(
 	}
 }
 
-// bhv: langgo970
-func TestRequestOption_AFixedOptionOfTheOperationWinsOverTheOptionOfTheCall(t *testing.T) {
+// bhv: merged148
+func TestRequestOption_AnOptionFixedOnTheOperationWinsOverTheSameOptionGivenToACall(t *testing.T) {
 	t.Parallel()
 	settings, err := newCallSettings([]RequestOption{WithMaxRetries(3)}, WithMaxRetries(0))
 	if err != nil {

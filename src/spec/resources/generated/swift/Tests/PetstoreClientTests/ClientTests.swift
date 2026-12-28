@@ -60,13 +60,13 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
 
   // bhv: lifecycle012
   @Test("a client can be built with an authenticator alone")
-  func testAClientIsBuiltWithAnAuthenticatorAlone() throws {
+  func testAClientCanBeBuiltWithAnAuthenticatorAlone() throws {
     _ = try Client(authenticator: authenticator)
   }
 
   // bhv: lifecycle010
   @Test("a client can be built with an authenticator and null transport options")
-  func testConstructWithAuthenticatorAndNilTransportOptions() throws {
+  func testAClientCanBeBuiltWithAnAuthenticatorAndNullTransportOptions() throws {
     _ = try Client(authenticator: authenticator, transportOptions: nil)
   }
 
@@ -223,7 +223,7 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
    * construction, with ConfigurationException.invalidArgument. */
   @Test(arguments: ["abc\r\nInjected: yes", "kéy"])
   // bhv: lifecycle002
-  func testApiKeyHeaderRejectsCrlfAndNonAscii(apiKey: String) {
+  func testAnApiKeyInHeaderModeRejectsCrlfAndNonAsciiCharacters(apiKey: String) {
     let error = #expect(throws: ConfigurationException.self) {
       _ = try ApiKeyAuthenticator(
         host: "/api/v3", keyParamName: "X-API-Key", apiKey: apiKey, location: .header)
@@ -237,7 +237,7 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
 
   // bhv: lifecycle003
   @Test("the API key authenticator in query mode accepts non-ASCII characters")
-  func testApiKeyQueryAcceptsNonAscii() throws {
+  func testTheApiKeyAuthenticatorInQueryModeAcceptsNonAsciiCharacters() throws {
     // RFC 7230 §3.2.6 — ApiKeyAuthenticator's HEADER location rejects
     // anything outside printable ASCII + TAB (see
     // ApiKeyAuthenticatorTests); the non-header path must NOT validate
@@ -251,7 +251,7 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
    * Bearer authenticator the client is built with. */
   // bhv: lifecycle017
   @Test("a client built with a token provider asks it for the token")
-  func testWithTokenTakesATokenProviderInsteadOfAToken() async throws {
+  func testAClientBuiltWithATokenProviderAsksItForTheToken() async throws {
     let server = try itemServer()
     defer { server.stop() }
     let tokens = TokenQueue(["one", "two"])
@@ -304,7 +304,18 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
   // rejection that would break legitimate tokens.
   // bhv: lifecycle005
   @Test("a bearer authenticator refuses an empty token")
-  func testBearerRejectsEmptyToken() async throws {
+  func testABearerAuthenticatorRefusesAnEmptyToken() {
+    for token in ["", "   "] {
+      #expect(throws: ConfigurationException.self) {
+        _ = try BearerAuthenticator(host: "/api/v3", token: token)
+      }
+    }
+  }
+
+  /* The blank check is not an over-eager one that would break legitimate tokens. */
+  // bhv: merged005
+  @Test("a bearer token with ordinary punctuation is accepted and sent")
+  func testABearerTokenWithOrdinaryPunctuationIsAcceptedAndSent() async throws {
     let auth = try BearerAuthenticator(host: "/api/v3", token: "abc.def-123")
     let headers = try await auth.authHeaders()
     #expect(headers["Authorization"] == "Bearer abc.def-123")
@@ -368,16 +379,6 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
   // bhv: authbearer019
   @Test("an empty environment token counts as unset and construction fails naming the variable")
   func testAnEmptyEnvironmentTokenCountsAsUnsetAndConstructionFailsNamingTheVariable() {
-    #expect(
-      throws: ConfigurationException.invalidArgument(
-        "No API host: pass host or set the SWAGGER_PETSTORE_OPEN_API_3_0_BASE_URL environment variable"
-      )
-    ) {
-      _ = try environmentClient(environment: [
-        "SWAGGER_PETSTORE_OPEN_API_3_0_BASE_URL": "",
-        "SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN": "env-token",
-      ])
-    }
     #expect(
       throws: ConfigurationException.invalidArgument(
         "No credential: pass token or tokenProvider, or set the SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN environment variable"
@@ -485,8 +486,8 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
   }
 
   // bhv: auth039
-  @Test("a token passed together with a token provider is refused")
-  func testATokenPassedTogetherWithATokenProviderIsRefused() {
+  @Test("passing both a token and a token provider is rejected with an error")
+  func testPassingBothATokenAndATokenProviderIsRejectedWithAnError() {
     #expect(
       throws: ConfigurationException.invalidArgument("Pass either token or tokenProvider, not both")
     ) {
@@ -551,6 +552,15 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
     }
   }
 
+  // bhv: merged143
+  @Test("an OAuth2 credential read from the environment without a line break is accepted")
+  func testAnOAuth2CredentialReadFromTheEnvironmentWithoutALineBreakIsAccepted() throws {
+    let value = try BaseAuthenticator.credential(
+      nil, name: "clientSecret", variable: "EXAMPLE_CLIENT_SECRET",
+      environment: ["EXAMPLE_CLIENT_SECRET": "example-secret"])
+    #expect(value == "example-secret")
+  }
+
   private struct ProviderBoom: Error, Equatable {}
 
   // MARK: - Credentials of the scheme authenticators
@@ -558,15 +568,6 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
   // bhv: authscheme009
   @Test("a credential passed explicitly wins over its environment variable")
   func testACredentialPassedExplicitlyWinsOverItsEnvironmentVariable() throws {
-    let value = try BaseAuthenticator.credential(
-      "explicit-value", name: "token", variable: "EXAMPLE_TOKEN",
-      environment: ["EXAMPLE_TOKEN": "env-value"])
-    #expect(value == "explicit-value")
-  }
-
-  // bhv: authbasic013
-  @Test("explicit credentials win over the environment")
-  func testExplicitCredentialsWinOverTheEnvironment() throws {
     let value = try BaseAuthenticator.credential(
       "explicit-value", name: "token", variable: "EXAMPLE_TOKEN",
       environment: ["EXAMPLE_TOKEN": "env-value"])
@@ -652,106 +653,348 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
   // bhv: authscheme001
   @Test("a scheme reads its own credential variables from the environment")
   func testASchemeReadsItsOwnCredentialVariablesFromTheEnvironment() throws {
-    _ = try PetStoreBasicAuthenticator(
-      host: "https://api.example.com", username: nil, password: nil,
-      environment: [
+    do {
+      let variables: [String: String] = [
         "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME": "env-value",
         "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD": "env-value",
-      ])
-    _ = try AdminBasicAuthenticator(
-      host: "https://api.example.com", username: nil, password: nil,
-      environment: [
+      ]
+      _ = try PetStoreBasicAuthenticator(
+        host: "https://api.example.com", username: nil, password: nil, environment: variables)
+      /* Leaving any one variable out is refused by its name, so each of them is read. */
+      for missing in variables.keys {
+        let error = #expect(throws: ConfigurationException.self) {
+          _ = try PetStoreBasicAuthenticator(
+            host: "https://api.example.com", username: nil, password: nil,
+            environment: variables.filter { $0.key != missing })
+        }
+        #expect(String(describing: error).contains(missing), "\(String(describing: error))")
+      }
+    }
+    do {
+      let variables: [String: String] = [
         "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME": "env-value",
         "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_PASSWORD": "env-value",
-      ])
-    _ = try ArchiveDigestAuthenticator(
-      host: "https://api.example.com", username: nil, password: nil,
-      environment: [
+      ]
+      _ = try AdminBasicAuthenticator(
+        host: "https://api.example.com", username: nil, password: nil, environment: variables)
+      /* Leaving any one variable out is refused by its name, so each of them is read. */
+      for missing in variables.keys {
+        let error = #expect(throws: ConfigurationException.self) {
+          _ = try AdminBasicAuthenticator(
+            host: "https://api.example.com", username: nil, password: nil,
+            environment: variables.filter { $0.key != missing })
+        }
+        #expect(String(describing: error).contains(missing), "\(String(describing: error))")
+      }
+    }
+    do {
+      let variables: [String: String] = [
         "SWAGGER_PETSTORE_OPEN_API_3_0_ARCHIVE_DIGEST_USERNAME": "env-value",
         "SWAGGER_PETSTORE_OPEN_API_3_0_ARCHIVE_DIGEST_PASSWORD": "env-value",
-      ])
-    _ = try PetStoreBearerAuthenticator(
-      host: "https://api.example.com", token: nil,
-      environment: ["SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN": "env-value"])
-    _ = try ServiceTokenAuthenticator(
-      host: "https://api.example.com", token: nil,
-      environment: ["SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN": "env-value"])
-    _ = try ApiKeyHeaderAuthenticator(
-      host: "https://api.example.com", apiKey: nil,
-      environment: ["SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY": "env-value"])
-    _ = try InternalApiKeyAuthenticator(
-      host: "https://api.example.com", apiKey: nil,
-      environment: ["SWAGGER_PETSTORE_OPEN_API_3_0_INTERNAL_API_KEY_API_KEY": "env-value"])
-    _ = try ApiKeyQueryAuthenticator(
-      host: "https://api.example.com", apiKey: nil,
-      environment: ["SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_QUERY_API_KEY": "env-value"])
-    _ = try SessionCookieAuthenticator(
-      host: "https://api.example.com", apiKey: nil,
-      environment: ["SWAGGER_PETSTORE_OPEN_API_3_0_SESSION_COOKIE_API_KEY": "env-value"])
-    _ = try ApiKeySchemeAuthenticator(
-      host: "https://api.example.com", apiKey: nil,
-      environment: ["SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_API_KEY": "env-value"])
-    _ = try MachineAuthClientCredentialsAuthenticator(
-      host: "https://api.example.com", clientId: nil, clientSecret: nil,
-      environment: [
+      ]
+      _ = try ArchiveDigestAuthenticator(
+        host: "https://api.example.com", username: nil, password: nil, environment: variables)
+      /* Leaving any one variable out is refused by its name, so each of them is read. */
+      for missing in variables.keys {
+        let error = #expect(throws: ConfigurationException.self) {
+          _ = try ArchiveDigestAuthenticator(
+            host: "https://api.example.com", username: nil, password: nil,
+            environment: variables.filter { $0.key != missing })
+        }
+        #expect(String(describing: error).contains(missing), "\(String(describing: error))")
+      }
+    }
+    do {
+      let variables: [String: String] = [
+        "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN": "env-value"
+      ]
+      _ = try PetStoreBearerAuthenticator(
+        host: "https://api.example.com", token: nil, environment: variables)
+      /* Leaving any one variable out is refused by its name, so each of them is read. */
+      for missing in variables.keys {
+        let error = #expect(throws: ConfigurationException.self) {
+          _ = try PetStoreBearerAuthenticator(
+            host: "https://api.example.com", token: nil,
+            environment: variables.filter { $0.key != missing })
+        }
+        #expect(String(describing: error).contains(missing), "\(String(describing: error))")
+      }
+    }
+    do {
+      let variables: [String: String] = [
+        "SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN": "env-value"
+      ]
+      _ = try ServiceTokenAuthenticator(
+        host: "https://api.example.com", token: nil, environment: variables)
+      /* Leaving any one variable out is refused by its name, so each of them is read. */
+      for missing in variables.keys {
+        let error = #expect(throws: ConfigurationException.self) {
+          _ = try ServiceTokenAuthenticator(
+            host: "https://api.example.com", token: nil,
+            environment: variables.filter { $0.key != missing })
+        }
+        #expect(String(describing: error).contains(missing), "\(String(describing: error))")
+      }
+    }
+    do {
+      let variables: [String: String] = [
+        "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY": "env-value"
+      ]
+      _ = try ApiKeyHeaderAuthenticator(
+        host: "https://api.example.com", apiKey: nil, environment: variables)
+      /* Leaving any one variable out is refused by its name, so each of them is read. */
+      for missing in variables.keys {
+        let error = #expect(throws: ConfigurationException.self) {
+          _ = try ApiKeyHeaderAuthenticator(
+            host: "https://api.example.com", apiKey: nil,
+            environment: variables.filter { $0.key != missing })
+        }
+        #expect(String(describing: error).contains(missing), "\(String(describing: error))")
+      }
+    }
+    do {
+      let variables: [String: String] = [
+        "SWAGGER_PETSTORE_OPEN_API_3_0_INTERNAL_API_KEY_API_KEY": "env-value"
+      ]
+      _ = try InternalApiKeyAuthenticator(
+        host: "https://api.example.com", apiKey: nil, environment: variables)
+      /* Leaving any one variable out is refused by its name, so each of them is read. */
+      for missing in variables.keys {
+        let error = #expect(throws: ConfigurationException.self) {
+          _ = try InternalApiKeyAuthenticator(
+            host: "https://api.example.com", apiKey: nil,
+            environment: variables.filter { $0.key != missing })
+        }
+        #expect(String(describing: error).contains(missing), "\(String(describing: error))")
+      }
+    }
+    do {
+      let variables: [String: String] = [
+        "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_QUERY_API_KEY": "env-value"
+      ]
+      _ = try ApiKeyQueryAuthenticator(
+        host: "https://api.example.com", apiKey: nil, environment: variables)
+      /* Leaving any one variable out is refused by its name, so each of them is read. */
+      for missing in variables.keys {
+        let error = #expect(throws: ConfigurationException.self) {
+          _ = try ApiKeyQueryAuthenticator(
+            host: "https://api.example.com", apiKey: nil,
+            environment: variables.filter { $0.key != missing })
+        }
+        #expect(String(describing: error).contains(missing), "\(String(describing: error))")
+      }
+    }
+    do {
+      let variables: [String: String] = [
+        "SWAGGER_PETSTORE_OPEN_API_3_0_SESSION_COOKIE_API_KEY": "env-value"
+      ]
+      _ = try SessionCookieAuthenticator(
+        host: "https://api.example.com", apiKey: nil, environment: variables)
+      /* Leaving any one variable out is refused by its name, so each of them is read. */
+      for missing in variables.keys {
+        let error = #expect(throws: ConfigurationException.self) {
+          _ = try SessionCookieAuthenticator(
+            host: "https://api.example.com", apiKey: nil,
+            environment: variables.filter { $0.key != missing })
+        }
+        #expect(String(describing: error).contains(missing), "\(String(describing: error))")
+      }
+    }
+    do {
+      let variables: [String: String] = [
+        "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_API_KEY": "env-value"
+      ]
+      _ = try ApiKeySchemeAuthenticator(
+        host: "https://api.example.com", apiKey: nil, environment: variables)
+      /* Leaving any one variable out is refused by its name, so each of them is read. */
+      for missing in variables.keys {
+        let error = #expect(throws: ConfigurationException.self) {
+          _ = try ApiKeySchemeAuthenticator(
+            host: "https://api.example.com", apiKey: nil,
+            environment: variables.filter { $0.key != missing })
+        }
+        #expect(String(describing: error).contains(missing), "\(String(describing: error))")
+      }
+    }
+    do {
+      let variables: [String: String] = [
         "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID": "env-value",
         "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET": "env-value",
-      ])
-    _ = try LegacyAuthPasswordAuthenticator(
-      host: "https://api.example.com", clientId: nil, clientSecret: nil, username: nil,
-      password: nil,
-      environment: [
+      ]
+      _ = try MachineAuthClientCredentialsAuthenticator(
+        host: "https://api.example.com", clientId: nil, clientSecret: nil, environment: variables)
+      /* Leaving any one variable out is refused by its name, so each of them is read. */
+      for missing in variables.keys {
+        let error = #expect(throws: ConfigurationException.self) {
+          _ = try MachineAuthClientCredentialsAuthenticator(
+            host: "https://api.example.com", clientId: nil, clientSecret: nil,
+            environment: variables.filter { $0.key != missing })
+        }
+        #expect(String(describing: error).contains(missing), "\(String(describing: error))")
+      }
+    }
+    do {
+      let variables: [String: String] = [
         "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_ID": "env-value",
         "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_SECRET": "env-value",
         "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_USERNAME": "env-value",
         "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_PASSWORD": "env-value",
-      ])
-    _ = try UserAuthAuthorizationCodeAuthenticator(
-      host: "https://api.example.com", clientId: nil, clientSecret: nil, redirectUri: nil,
-      environment: [
+      ]
+      _ = try LegacyAuthPasswordAuthenticator(
+        host: "https://api.example.com", clientId: nil, clientSecret: nil, username: nil,
+        password: nil, environment: variables)
+      /* Leaving any one variable out is refused by its name, so each of them is read. */
+      for missing in variables.keys {
+        let error = #expect(throws: ConfigurationException.self) {
+          _ = try LegacyAuthPasswordAuthenticator(
+            host: "https://api.example.com", clientId: nil, clientSecret: nil, username: nil,
+            password: nil, environment: variables.filter { $0.key != missing })
+        }
+        #expect(String(describing: error).contains(missing), "\(String(describing: error))")
+      }
+    }
+    do {
+      let variables: [String: String] = [
         "SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_ID": "env-value",
         "SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_SECRET": "env-value",
         "SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_REDIRECT_URI": "env-value",
-      ])
-    _ = try BrowserAuthImplicitAuthenticator(
-      host: "https://api.example.com", clientId: nil,
-      environment: ["SWAGGER_PETSTORE_OPEN_API_3_0_BROWSER_AUTH_CLIENT_ID": "env-value"])
-    _ = try DeviceAuthDeviceAuthorizationAuthenticator(
-      host: "https://api.example.com", clientId: nil,
-      environment: ["SWAGGER_PETSTORE_OPEN_API_3_0_DEVICE_AUTH_CLIENT_ID": "env-value"])
-    _ = try AdoptionAuthAuthorizationCodeAuthenticator(
-      host: "https://api.example.com", clientId: nil, clientSecret: nil, redirectUri: nil,
-      environment: [
+      ]
+      _ = try UserAuthAuthorizationCodeAuthenticator(
+        host: "https://api.example.com", clientId: nil, clientSecret: nil, redirectUri: nil,
+        environment: variables)
+      /* Leaving any one variable out is refused by its name, so each of them is read. */
+      for missing in variables.keys {
+        let error = #expect(throws: ConfigurationException.self) {
+          _ = try UserAuthAuthorizationCodeAuthenticator(
+            host: "https://api.example.com", clientId: nil, clientSecret: nil, redirectUri: nil,
+            environment: variables.filter { $0.key != missing })
+        }
+        #expect(String(describing: error).contains(missing), "\(String(describing: error))")
+      }
+    }
+    do {
+      let variables: [String: String] = [
+        "SWAGGER_PETSTORE_OPEN_API_3_0_BROWSER_AUTH_CLIENT_ID": "env-value"
+      ]
+      _ = try BrowserAuthImplicitAuthenticator(
+        host: "https://api.example.com", clientId: nil, environment: variables)
+      /* Leaving any one variable out is refused by its name, so each of them is read. */
+      for missing in variables.keys {
+        let error = #expect(throws: ConfigurationException.self) {
+          _ = try BrowserAuthImplicitAuthenticator(
+            host: "https://api.example.com", clientId: nil,
+            environment: variables.filter { $0.key != missing })
+        }
+        #expect(String(describing: error).contains(missing), "\(String(describing: error))")
+      }
+    }
+    do {
+      let variables: [String: String] = [
+        "SWAGGER_PETSTORE_OPEN_API_3_0_DEVICE_AUTH_CLIENT_ID": "env-value"
+      ]
+      _ = try DeviceAuthDeviceAuthorizationAuthenticator(
+        host: "https://api.example.com", clientId: nil, environment: variables)
+      /* Leaving any one variable out is refused by its name, so each of them is read. */
+      for missing in variables.keys {
+        let error = #expect(throws: ConfigurationException.self) {
+          _ = try DeviceAuthDeviceAuthorizationAuthenticator(
+            host: "https://api.example.com", clientId: nil,
+            environment: variables.filter { $0.key != missing })
+        }
+        #expect(String(describing: error).contains(missing), "\(String(describing: error))")
+      }
+    }
+    do {
+      let variables: [String: String] = [
         "SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_CLIENT_ID": "env-value",
         "SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_CLIENT_SECRET": "env-value",
         "SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_REDIRECT_URI": "env-value",
-      ])
-    _ = try PkceAuthAuthorizationCodeAuthenticator(
-      host: "https://api.example.com", clientId: nil, clientSecret: nil, redirectUri: nil,
-      environment: [
+      ]
+      _ = try AdoptionAuthAuthorizationCodeAuthenticator(
+        host: "https://api.example.com", clientId: nil, clientSecret: nil, redirectUri: nil,
+        environment: variables)
+      /* Leaving any one variable out is refused by its name, so each of them is read. */
+      for missing in variables.keys {
+        let error = #expect(throws: ConfigurationException.self) {
+          _ = try AdoptionAuthAuthorizationCodeAuthenticator(
+            host: "https://api.example.com", clientId: nil, clientSecret: nil, redirectUri: nil,
+            environment: variables.filter { $0.key != missing })
+        }
+        #expect(String(describing: error).contains(missing), "\(String(describing: error))")
+      }
+    }
+    do {
+      let variables: [String: String] = [
         "SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_ID": "env-value",
         "SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_SECRET": "env-value",
         "SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_REDIRECT_URI": "env-value",
-      ])
-    _ = try AdoptionClientAuthClientCredentialsAuthenticator(
-      host: "https://api.example.com", clientId: nil, clientSecret: nil,
-      environment: [
+      ]
+      _ = try PkceAuthAuthorizationCodeAuthenticator(
+        host: "https://api.example.com", clientId: nil, clientSecret: nil, redirectUri: nil,
+        environment: variables)
+      /* Leaving any one variable out is refused by its name, so each of them is read. */
+      for missing in variables.keys {
+        let error = #expect(throws: ConfigurationException.self) {
+          _ = try PkceAuthAuthorizationCodeAuthenticator(
+            host: "https://api.example.com", clientId: nil, clientSecret: nil, redirectUri: nil,
+            environment: variables.filter { $0.key != missing })
+        }
+        #expect(String(describing: error).contains(missing), "\(String(describing: error))")
+      }
+    }
+    do {
+      let variables: [String: String] = [
         "SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_ID": "env-value",
         "SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_SECRET": "env-value",
-      ])
-    _ = try SsoAuthAuthenticator(
-      host: "https://api.example.com", clientId: nil, clientSecret: nil, redirectUri: nil,
-      environment: [
+      ]
+      _ = try AdoptionClientAuthClientCredentialsAuthenticator(
+        host: "https://api.example.com", clientId: nil, clientSecret: nil, environment: variables)
+      /* Leaving any one variable out is refused by its name, so each of them is read. */
+      for missing in variables.keys {
+        let error = #expect(throws: ConfigurationException.self) {
+          _ = try AdoptionClientAuthClientCredentialsAuthenticator(
+            host: "https://api.example.com", clientId: nil, clientSecret: nil,
+            environment: variables.filter { $0.key != missing })
+        }
+        #expect(String(describing: error).contains(missing), "\(String(describing: error))")
+      }
+    }
+    do {
+      let variables: [String: String] = [
         "SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_ID": "env-value",
         "SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_SECRET": "env-value",
         "SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_REDIRECT_URI": "env-value",
-      ])
-    _ = try PartnerAuthClientCredentialsAuthenticator(
-      host: "https://api.example.com", clientId: nil, clientSecret: nil,
-      environment: [
+      ]
+      _ = try SsoAuthAuthenticator(
+        host: "https://api.example.com", clientId: nil, clientSecret: nil, redirectUri: nil,
+        environment: variables)
+      /* Leaving any one variable out is refused by its name, so each of them is read. */
+      for missing in variables.keys {
+        let error = #expect(throws: ConfigurationException.self) {
+          _ = try SsoAuthAuthenticator(
+            host: "https://api.example.com", clientId: nil, clientSecret: nil, redirectUri: nil,
+            environment: variables.filter { $0.key != missing })
+        }
+        #expect(String(describing: error).contains(missing), "\(String(describing: error))")
+      }
+    }
+    do {
+      let variables: [String: String] = [
         "SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_ID": "env-value",
         "SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_SECRET": "env-value",
-      ])
+      ]
+      _ = try PartnerAuthClientCredentialsAuthenticator(
+        host: "https://api.example.com", clientId: nil, clientSecret: nil, environment: variables)
+      /* Leaving any one variable out is refused by its name, so each of them is read. */
+      for missing in variables.keys {
+        let error = #expect(throws: ConfigurationException.self) {
+          _ = try PartnerAuthClientCredentialsAuthenticator(
+            host: "https://api.example.com", clientId: nil, clientSecret: nil,
+            environment: variables.filter { $0.key != missing })
+        }
+        #expect(String(describing: error).contains(missing), "\(String(describing: error))")
+      }
+    }
   }
 
   /* An explicit credential needs no environment at all. */
@@ -946,7 +1189,7 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
   }
 
   // bhv: lifecycle004
-  @Test("the API key authenticator in header mode rejects CRLF and non ASCII characters")
+  @Test("the API key authenticator in header mode rejects CRLF and non-ASCII characters")
   func testTheAPIKeyAuthenticatorInHeaderModeRejectsCRLFAndNonASCIICharacters() {
     for apiKey in ["abc\r\nInjected: yes", "kéy"] {
       #expect(throws: ConfigurationException.self) {
@@ -1405,7 +1648,7 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
   /* An operation declared without security never carries a credential, even
      when the client holds one for every scheme. */
   // bhv: auth021
-  @Test("a request with no credential is sent with no authorization header and is not refused")
+  @Test("a request with no credential is sent with no Authorization header and is not refused")
   func testARequestWithNoCredentialIsSentWithNoAuthorizationHeaderAndIsNotRefused() async throws {
     let server = try itemServer()
     defer { server.stop() }
@@ -1482,7 +1725,7 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
 
   /* A credential supplied for an operation's scheme replaces a default Authorization header set on the client. */
   // bhv: auth045
-  @Test("an operations scheme credential replaces the default authorization header")
+  @Test("an operations scheme credential replaces the default Authorization header")
   func testAnOperationsSchemeCredentialReplacesTheDefaultAuthorizationHeader() async throws {
     let server = try itemServer()
     defer { server.stop() }
@@ -1573,6 +1816,14 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
     defer { client.close() }
     #expect(client.pet.schemeAuthenticators.values.contains { ($0 as AnyObject) === held })
     #expect(client.store.schemeAuthenticators.values.contains { ($0 as AnyObject) === held })
+  }
+
+  // bhv: merged134
+  @Test("an injected transport is shared by every api group of a client")
+  func testAnInjectedTransportIsSharedByEveryAPIGroupOfAClient() throws {
+    let client = try schemeClient(host: "https://groups-134.example.com")
+    defer { client.close() }
+    #expect((client.pet.apiClient as AnyObject) === (client.store.apiClient as AnyObject))
   }
 
   /* The client provides a generated wrapper class for every security scheme the spec declares. */
@@ -1719,9 +1970,9 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
     #expect(hook.finishes == 1)
   }
 
-  // bhv: langswift077
-  @Test("a client built without a hook has none on any API")
-  func testAClientBuiltWithoutAHookHasNoneOnAnyAPI() throws {
+  // bhv: merged032
+  @Test("a client built without a call hook has none on any api group")
+  func testAClientBuiltWithoutACallHookHasNoneOnAnyApiGroup() throws {
     let client = try Client(authenticator: authenticator)
     defer { client.close() }
     #expect(client.adoptions.config.callHook == nil)
@@ -1734,9 +1985,9 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
     #expect(client.tasks.config.callHook == nil)
   }
 
-  // bhv: langswift023
-  @Test("every named client factory and the environment factory accept the call hook")
-  func testEveryNamedClientFactoryAndTheEnvironmentFactoryAcceptTheCallHook() throws {
+  // bhv: merged236
+  @Test("every client factory passes the call hook on to the client it builds")
+  func testEveryClientFactoryPassesTheCallHookOnToTheClientItBuilds() throws {
     let hook = ClientHook()
     let viaToken = try Client.withToken(
       host: "https://example.com", accessToken: "t", callHook: hook)
@@ -1766,8 +2017,13 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
 
   /* The request method sends the method, the path under the base URL and the headers it was given, and returns the status, the headers, the raw body and the decoded JSON of the response. */
   // bhv: options806
-  @Test("request sends the method and the path and the headers and returns the response")
-  func testRequestSendsTheMethodAndThePathAndTheHeadersAndReturnsTheResponse() async throws {
+  @Test(
+    "the request method sends the method, the path under the base URL and the headers it was given, and returns the status, the headers, the raw body and the decoded JSON of the response"
+  )
+  func
+    testTheRequestMethodSendsTheMethodThePathUnderTheBaseUrlAndTheHeadersItWasGivenAndReturnsTheStatusTheHeadersTheRawBodyAndTheDecodedJsonOfTheResponse()
+    async throws
+  {
     let server = try LoopbackServer.mount { _, _ in .ok("{\"id\":7,\"tags\":[\"a\"]}") }
     defer { server.stop() }
     let client = try Client(host: server.origin, accessToken: "t")
@@ -1789,8 +2045,13 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
 
   /* The request method sends a body as JSON with the content type application/json, repeats the key of a list query value, leaves out a null query value and sends no body for a null body. */
   // bhv: options807
-  @Test("request sends a body as JSON and repeats list query keys and leaves out null values")
-  func testRequestSendsABodyAsJSONAndRepeatsListQueryKeysAndLeavesOutNullValues() async throws {
+  @Test(
+    "the request method sends a body as JSON with the content type application/json, repeats the key of a list query value, leaves out a null query value and sends no body for a null body"
+  )
+  func
+    testTheRequestMethodSendsABodyAsJsonWithTheContentTypeApplicationJsonRepeatsTheKeyOfAListQueryValueLeavesOutANullQueryValueAndSendsNoBodyForANullBody()
+    async throws
+  {
     let server = try LoopbackServer.mount { _, _ in .ok() }
     defer { server.stop() }
     let client = try Client(host: server.origin, accessToken: "t")
@@ -1815,8 +2076,11 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
 
   /* The request method applies the authenticator, the default headers and the retries of the client as a documented call does, and a header it is given wins over a default header. */
   // bhv: options808
-  @Test("request applies the authenticator and the default headers and the retries of the client")
-  func testRequestAppliesTheAuthenticatorAndTheDefaultHeadersAndTheRetriesOfTheClient()
+  @Test(
+    "the request method applies the authenticator, the default headers and the retries of the client as a documented call does, and a header it is given wins over a default header"
+  )
+  func
+    testTheRequestMethodAppliesTheAuthenticatorTheDefaultHeadersAndTheRetriesOfTheClientAsADocumentedCallDoesAndAHeaderItIsGivenWinsOverADefaultHeader()
     async throws
   {
     let server = try LoopbackServer.mount { _, position in
@@ -1848,8 +2112,13 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
 
   /* The request method raises the typed error of the status for a non-2xx answer, the same type a documented call raises. */
   // bhv: options809
-  @Test("request raises the typed error of the status for a non 2xx answer")
-  func testRequestRaisesTheTypedErrorOfTheStatusForANon2xxAnswer() async throws {
+  @Test(
+    "the request method raises the typed error of the status for a non-2xx answer, the same type a documented call raises"
+  )
+  func
+    testTheRequestMethodRaisesTheTypedErrorOfTheStatusForANon2xxAnswerTheSameTypeADocumentedCallRaises()
+    async throws
+  {
     let server = try LoopbackServer.mount { _, _ in
       LoopbackResponse(status: 404, body: Data("no".utf8))
     }
@@ -1863,12 +2132,25 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
 
     #expect(error?.statusCode == 404)
     #expect(error?.responseBody == "no")
+
+    let documented = await #expect(throws: NotFoundException.self) {
+      _ = try await client.pet.getPetById(petId: 1)
+    }
+    #expect(documented?.statusCode == 404)
+    let raised = try #require(error)
+    let expected = try #require(documented)
+    #expect(type(of: raised) == type(of: expected))
   }
 
   /* The request method refuses an unknown HTTP method and a path that neither starts with a slash nor is an absolute URL before any request with the canonical message. */
   // bhv: options810
-  @Test("request refuses an unknown method and a bad path before any request")
-  func testRequestRefusesAnUnknownMethodAndABadPathBeforeAnyRequest() async throws {
+  @Test(
+    "the request method refuses an unknown HTTP method and a path that neither starts with a slash nor is an absolute URL before any request with the canonical message"
+  )
+  func
+    testTheRequestMethodRefusesAnUnknownHttpMethodAndAPathThatNeitherStartsWithASlashNorIsAnAbsoluteUrlBeforeAnyRequestWithTheCanonicalMessage()
+    async throws
+  {
     let server = try LoopbackServer.mount { _, _ in .ok() }
     defer { server.stop() }
     let client = try Client(host: server.origin, accessToken: "t")
@@ -1909,8 +2191,13 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
 
   /* The request method reports the call to the call hook with the operation id request and the path as the URL template. */
   // bhv: options811
-  @Test("request reports the call to the call hook with the operation id request and the path")
-  func testRequestReportsTheCallToTheCallHookWithTheOperationIdRequestAndThePath() async throws {
+  @Test(
+    "the request method reports the call to the call hook with the operation id request and the path as the URL template"
+  )
+  func
+    testTheRequestMethodReportsTheCallToTheCallHookWithTheOperationIdRequestAndThePathAsTheUrlTemplate()
+    async throws
+  {
     let server = try LoopbackServer.mount { _, _ in .ok() }
     defer { server.stop() }
     let hook = InfoHook()
@@ -1929,8 +2216,11 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
 
   /* The request method ends a call that was cancelled before or during the request with the cancellation error of the language, and a per-call timeout shorter than the answer raises the network timeout error. */
   // bhv: options812
-  @Test("request raises the cancellation error when cancelled and the timeout error when too slow")
-  func testRequestRaisesTheCancellationErrorWhenCancelledAndTheTimeoutErrorWhenTooSlow()
+  @Test(
+    "the request method ends a call that was cancelled before or during the request with the cancellation error of the language, and a per-call timeout shorter than the answer raises the network timeout error"
+  )
+  func
+    testTheRequestMethodEndsACallThatWasCancelledBeforeOrDuringTheRequestWithTheCancellationErrorOfTheLanguageAndAPerCallTimeoutShorterThanTheAnswerRaisesTheNetworkTimeoutError()
     async throws
   {
     let server = try LoopbackServer.mount { _, _ in LoopbackResponse(status: 200, delay: 5) }
@@ -1965,8 +2255,13 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
 
   /* The request method sends an absolute URL as it is, and a path with a query keeps it and appends the query it was given with an ampersand. */
   // bhv: options813
-  @Test("request sends an absolute URL as it is and appends the query to a path that has one")
-  func testRequestSendsAnAbsoluteURLAsItIsAndAppendsTheQueryToAPathThatHasOne() async throws {
+  @Test(
+    "the request method sends an absolute URL as it is, and a path with a query keeps it and appends the query it was given with an ampersand"
+  )
+  func
+    testTheRequestMethodSendsAnAbsoluteUrlAsItIsAndAPathWithAQueryKeepsItAndAppendsTheQueryItWasGivenWithAnAmpersand()
+    async throws
+  {
     let server = try LoopbackServer { _, _ in .ok() }
     let other = try LoopbackServer { _, _ in .ok() }
     defer {
@@ -1988,8 +2283,13 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
   }
   /* The request method sends an absolute URL on another origin than the base URL without the credential of the client, and never treats a URL that hides its host behind user information as the base URL. */
   // bhv: options950
-  @Test("request sends an absolute URL on another origin without the credential of the client")
-  func testRequestSendsAnAbsoluteURLOnAnotherOriginWithoutTheCredentialOfTheClient() async throws {
+  @Test(
+    "the request method sends an absolute url on another origin without the client credential, and never sends the credential to a url that hides its host behind user information"
+  )
+  func
+    testTheRequestMethodSendsAnAbsoluteUrlOnAnotherOriginWithoutTheClientCredentialAndNeverSendsTheCredentialToAUrlThatHidesItsHostBehindUserInformation()
+    async throws
+  {
     let server = try LoopbackServer { _, _ in .ok() }
     let other = try LoopbackServer { _, _ in .ok() }
     defer {
@@ -2014,8 +2314,10 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
   /* The request method sends the credential of the client to an absolute URL on the origin of the base URL and to the origins the call allows, and to no other. */
   // bhv: options951
   @Test(
-    "request sends the credential to the origin of the base URL and to the origins the call allows")
-  func testRequestSendsTheCredentialToTheOriginOfTheBaseURLAndToTheOriginsTheCallAllows()
+    "the request method sends the credential of the client to an absolute URL on the origin of the base URL and to the origins the call allows, and to no other"
+  )
+  func
+    testTheRequestMethodSendsTheCredentialOfTheClientToAnAbsoluteUrlOnTheOriginOfTheBaseUrlAndToTheOriginsTheCallAllowsAndToNoOther()
     async throws
   {
     let server = try LoopbackServer { _, _ in .ok() }
@@ -6643,4 +6945,96 @@ private func environmentClient(
     #expect(firstApiAuthenticator(of: client)?.host() == "https://only.example.com")
   }
 
+}
+
+extension ClientTests {
+  // bhv: merged035
+  @Test("a client that has not been closed still sends its requests")
+  func testAClientThatHasNotBeenClosedStillSendsItsRequests() async throws {
+    let server = try itemServer()
+    defer { server.stop() }
+    let client = try Client(host: server.origin, accessToken: "t")
+    defer { client.close() }
+
+    _ = try await client.pet.getPetById(petId: 1)
+
+    #expect(server.requests.count == 1)
+  }
+
+  // bhv: merged231
+  @Test("client sub accessors use short group names")
+  func testClientSubAccessorsUseShortGroupNames() throws {
+    let server = try itemServer()
+    defer { server.stop() }
+    let client = try Client(host: server.origin, accessToken: "t")
+    defer { client.close() }
+    let store: StoreApi = client.store
+    let pet: PetApi = client.pet
+    _ = (store, pet)
+  }
+
+  /// Records what the hook of a client is told about each call.
+  private final class FallbackInfoRecorder: CallHook, @unchecked Sendable {
+    private let lock = NSLock()
+    private var infos: [CallInfo] = []
+
+    var recorded: [CallInfo] { lock.withLock { infos } }
+
+    func start(info: CallInfo, headers: inout [String: String]) throws -> (any CallObserver)? {
+      lock.withLock { infos.append(info) }
+      return nil
+    }
+  }
+
+  // bhv: merged020
+  @Test("a call that names no spec operation falls back to the operation name and path")
+  func testACallThatNamesNoSpecOperationFallsBackToTheOperationNameAndPath() async throws {
+    let server = try LoopbackServer { _, _ in .ok() }
+    defer { server.stop() }
+    let recorder = FallbackInfoRecorder()
+    let client = try Client(
+      authenticator: try BearerAuthenticator(host: server.origin, token: "t"), callHook: recorder)
+    defer { client.close() }
+
+    _ = try await client.request(method: "GET", path: "/rel?a=b")
+
+    let info = try #require(recorder.recorded.first)
+    #expect(info.operationId == "request")
+    #expect(info.urlTemplate == "/rel?a=b")
+  }
+
+  // bhv: merged339
+  @Test("the url template of a request keeps the query written in its path")
+  func testTheUrlTemplateOfARequestKeepsTheQueryWrittenInItsPath() async throws {
+    let server = try LoopbackServer { _, _ in .ok() }
+    defer { server.stop() }
+    let recorder = FallbackInfoRecorder()
+    let client = try Client(
+      authenticator: try BearerAuthenticator(host: server.origin, token: "t"), callHook: recorder)
+    defer { client.close() }
+
+    _ = try await client.request(method: "GET", path: "/rel?a=b")
+
+    let info = try #require(recorder.recorded.first)
+    #expect(info.urlTemplate == "/rel?a=b")
+    #expect(info.url == server.origin + "/rel")
+  }
+
+  // bhv: merged319
+  @Test("the request method takes the retry limit of the call")
+  func testTheRequestMethodTakesTheRetryLimitOfTheCall() async throws {
+    let server = try LoopbackServer { _, _ in
+      LoopbackResponse(
+        status: 503, headers: ["Content-Type": "application/json"], body: Data("{}".utf8))
+    }
+    defer { server.stop() }
+    let client = try Client(authenticator: try BearerAuthenticator(host: server.origin, token: "t"))
+    defer { client.close() }
+
+    await #expect(throws: ServiceUnavailableException.self) {
+      _ = try await client.request(
+        method: "GET", path: "/busy", options: RequestOptions(maxRetries: 0))
+    }
+    #expect(server.hits == 1)
+  }
 }

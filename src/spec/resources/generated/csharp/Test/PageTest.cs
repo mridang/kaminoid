@@ -16,10 +16,10 @@ namespace Test;
 public class PageTest
 {
     [Fact(
-        DisplayName = "a page prints its item count, whether a next page follows and its status and never its items"
+        DisplayName = "the text form of a page shows its item count and status and never its items or body"
     )]
-    [Trait("bhv", "langcsharp098")]
-    public void APagePrintsItsItemCountWhetherANextPageFollowsAndItsStatusAndNeverItsItems()
+    [Trait("bhv", "merged336")]
+    public void TheTextFormOfAPageShowsItsItemCountAndStatusAndNeverItsItemsOrBody()
     {
         var result = new ApiResult<string>(
             200,

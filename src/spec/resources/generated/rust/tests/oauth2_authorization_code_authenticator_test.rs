@@ -387,6 +387,15 @@ async fn a_request_made_before_the_authorization_code_is_exchanged_fails() {
         "expected empty headers before exchange_code, got {:?}",
         headers
     );
+
+    let err = auth
+        .try_auth_headers()
+        .await
+        .expect_err("the request fails before the exchange");
+    assert_eq!(
+        Some(&OAuth2AuthorizationCodeException::CodeNotExchanged),
+        err.downcast_ref::<OAuth2AuthorizationCodeException>()
+    );
 }
 
 #[tokio::test]
@@ -453,7 +462,7 @@ async fn authorize_url_with_existing_query_string_uses_amp_separator() {
 
 #[test]
 /* bhv: authbasic006 */
-fn the_string_form_of_the_authenticator_masks_its_secret() {
+fn the_string_form_of_an_oauth_scheme_masks_the_client_secret() {
     let auth = create_authenticator();
     let debug = format!("{:?}", auth);
     assert!(!debug.contains("my-client-secret"));
@@ -705,6 +714,18 @@ async fn the_authorization_url_carries_a_pkce_s256_challenge_that_the_code_excha
     );
 }
 
+/* RFC 7636 appendix B: the S256 digest of the published verifier is the published challenge. */
+#[test]
+/* bhv: merged325 */
+fn the_s256_digest_of_the_rfc_7636_verifier_matches_the_published_challenge() {
+    use base64::Engine as _;
+    use sha2::{Digest, Sha256};
+
+    let digest = Sha256::digest(b"dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk");
+    let challenge = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(digest);
+    assert_eq!("E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM", challenge);
+}
+
 /* Every authorization URL starts a new PKCE pair. */
 #[tokio::test]
 /* bhv: authoauthtwoauthcode008 */
@@ -856,8 +877,7 @@ async fn the_authorization_code_exchange_body_uses_a_fixed_parameter_order() {
 /// The authorization URL separates scopes with `%20` and never with a plus sign.
 #[tokio::test]
 /* bhv: auth014 */
-async fn the_authorization_url_encodes_spaces_between_scopes_as_percent_20_and_never_as_a_plus_sign(
-) {
+async fn the_authorization_url_encodes_spaces_between_scopes_as_20_and_never_as_a_plus_sign() {
     let auth = create_authenticator();
 
     let url = auth.build_authorization_url("");
@@ -1124,7 +1144,8 @@ async fn a_generated_pkce_verifier_is_43_unreserved_characters_and_differs_on_ev
 
 #[tokio::test(flavor = "multi_thread")]
 /* bhv: authoauthtwoauthcode950 */
-async fn a_restored_token_needs_no_code_exchange_and_a_revoked_one_needs_a_new_exchange() {
+async fn a_restored_token_authenticates_without_an_exchange_and_a_revoked_one_needs_a_new_exchange()
+{
     let client = Arc::new(FakeApiClient::new());
     client.enqueue(
         r#"{"access_token":"tok2","refresh_token":"ref2","expires_in":3600}"#,

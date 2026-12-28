@@ -29,6 +29,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 
@@ -1556,7 +1557,7 @@ func decodeBodyByCharset(body []byte, contentType string) string {
 	charset := extractCharset(contentType)
 	switch charset {
 	case "", "utf-8", "utf8", "us-ascii", "ascii":
-		return string(body)
+		return decodeUtf8(body, contentType)
 	case "iso-8859-1", "latin1", "latin-1":
 		runes := make([]rune, len(body))
 		for i, b := range body {
@@ -1571,8 +1572,17 @@ func decodeBodyByCharset(body []byte, contentType string) string {
 		// A BOM-less utf-16 body defaults to big-endian per RFC 2781.
 		return decodeUtf16(body, true)
 	default:
+		return decodeUtf8(body, contentType)
+	}
+}
+
+// decodeUtf8 reads body as UTF-8, each invalid byte replaced by U+FFFD (D91).
+// A body with no Content-Type may be a file, so its bytes are kept.
+func decodeUtf8(body []byte, contentType string) string {
+	if contentType == "" || utf8.Valid(body) {
 		return string(body)
 	}
+	return string([]rune(string(body)))
 }
 
 // decodeUtf16 decodes UTF-16 byte sequences (with optional BOM) to a UTF-8

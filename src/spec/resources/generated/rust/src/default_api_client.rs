@@ -2244,7 +2244,7 @@ mod tests {
      * not reach a redirect refusal message. */
     #[test]
     /* bhv: errors077 */
-    fn a_diagnostic_url_drops_query_userinfo_and_fragment() {
+    fn a_url_written_into_diagnostics_keeps_only_scheme_host_port_and_path() {
         let url =
             reqwest::Url::parse("https://user:secret@api.example.com:8443/v1/items?api_key=k#frag")
                 .expect("valid url");
@@ -2298,6 +2298,72 @@ mod tests {
                 "{name} must survive a cross-origin hop"
             );
         }
+    }
+
+    /* A name the spec does not declare and that is not a credential by name is
+     * left alone when a redirect crosses origins. */
+    #[test]
+    /* bhv: merged074 */
+    fn a_header_name_that_no_spec_declares_is_not_treated_as_credential_bearing() {
+        for name in [
+            "X-Trace-Id",
+            "Accept-Language",
+            "X-Page-Size",
+            "Content-Language",
+        ] {
+            assert!(
+                !is_credential_header(name),
+                "{name} is not declared as a credential"
+            );
+            assert!(!SENSITIVE_HEADER_NAMES.contains(&name.to_ascii_lowercase().as_str()));
+        }
+    }
+
+    /* The list is compared with lower-cased names, so every entry must already be lower case. */
+    #[test]
+    /* bhv: merged323 */
+    fn the_sensitive_header_names_are_stored_in_lower_case() {
+        assert!(!SENSITIVE_HEADER_NAMES.is_empty());
+        for name in SENSITIVE_HEADER_NAMES {
+            assert_eq!(
+                *name,
+                name.to_ascii_lowercase(),
+                "{name} must be stored in lower case"
+            );
+        }
+    }
+
+    #[test]
+    /* bhv: merged342 */
+    fn two_urls_with_the_same_origin_are_recognised_as_the_same_origin() {
+        let a = reqwest::Url::parse("https://example.com/a?token=1").unwrap();
+        let b = reqwest::Url::parse("https://EXAMPLE.com/b#section").unwrap();
+        assert!(
+            same_origin(&a, &b),
+            "the same scheme, host and port are one origin"
+        );
+    }
+
+    #[test]
+    /* bhv: merged222 */
+    fn a_windows_1252_charset_label_decodes_the_body_with_that_code_page() {
+        let bytes = [0x63, 0x61, 0x66, 0xE9, 0x20, 0x80];
+        let text = decode_text_body(&bytes, "text/plain; charset=windows-1252");
+        assert_eq!(
+            text, "caf\u{e9} \u{20ac}",
+            "0x80 is the euro sign in windows-1252"
+        );
+    }
+
+    /* Exactly these five statuses are followed; every other code, including 300
+     * and 304, ends the chain with the response itself. */
+    #[test]
+    /* bhv: merged241 */
+    fn exactly_the_five_redirect_statuses_are_followed_and_no_other_status_is() {
+        let followed: Vec<u16> = (0u16..600)
+            .filter(|code| is_redirect_status(*code))
+            .collect();
+        assert_eq!(followed, vec![301, 302, 303, 307, 308]);
     }
 
     /* D13: a refusal carries the headers of the response that arrived, so the
@@ -2542,7 +2608,7 @@ mod tests {
     /* A 307 that downgrades HTTPS to HTTP with a PUT body is refused. */
     #[test]
     /* bhv: retries017 */
-    fn https_to_http_downgrade_refuses_body_replay_on_307() {
+    fn a_downgrade_from_https_to_http_with_a_body_to_replay_is_refused_on_a_307_redirect() {
         let https = reqwest::Url::parse("https://example.com/x").unwrap();
         let http = reqwest::Url::parse("http://example.com/x").unwrap();
         assert!(is_https_to_http_body_replay(
@@ -2595,7 +2661,7 @@ mod tests {
 
     #[test]
     /* bhv: redirects050 */
-    fn for_redirects_301_302_303_307_and_308_the_follow_up_method_and_body_match_rfc_9110() {
+    fn for_301_302_303_307_and_308_redirects_the_follow_up_method_and_body_match_the_rfc() {
         for status in [307u16, 308] {
             for m in ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"] {
                 assert_eq!(redirect_next_method(status, m), m);
@@ -2686,6 +2752,13 @@ mod tests {
     }
 
     #[test]
+    /* bhv: serializationwire036 */
+    fn a_file_extension_is_matched_to_its_media_type_without_regard_to_case() {
+        assert_eq!(mime_for_filename("IMAGE.PNG"), "image/png");
+        assert_eq!(mime_for_filename("Report.PDF"), "application/pdf");
+    }
+
+    #[test]
     /* bhv: langrust009 */
     fn document_file_extensions_map_to_their_standard_media_types() {
         assert_eq!(mime_for_filename("doc.pdf"), "application/pdf");
@@ -2708,7 +2781,7 @@ mod tests {
      * container would fail this test. */
     #[test]
     /* bhv: operations147 */
-    fn multipart_parts_are_sent_in_declaration_order() {
+    fn multipart_parts_are_built_and_sent_in_declaration_order() {
         let fields: [(String, MultipartValue); 3] = [
             ("z".to_string(), MultipartValue::Text("1".to_string())),
             ("a".to_string(), MultipartValue::Text("2".to_string())),
@@ -3351,14 +3424,14 @@ mod tests {
 
     #[test]
     /* bhv: serializationwire034 */
-    fn a_response_body_with_no_declared_charset_is_decoded_as_utf_8() {
+    fn a_response_body_with_no_declared_charset_is_decoded_with_the_utf_8_encoding() {
         let decoded = decode_text_body("héllo".as_bytes(), "text/plain");
         assert_eq!(decoded, "héllo");
     }
 
     #[test]
     /* bhv: serializationwire035 */
-    fn a_response_body_with_an_unknown_charset_is_decoded_as_utf_8() {
+    fn a_response_body_with_an_unknown_charset_is_decoded_with_the_utf_8_encoding() {
         /* Unknown charset must not panic and must fall back to UTF-8. */
         let decoded =
             decode_text_body("héllo".as_bytes(), "text/plain; charset=not-a-real-charset");
@@ -3474,7 +3547,7 @@ mod tests {
         );
     }
     #[test]
-    /* bhv: langrust095 */
+    /* bhv: merged086 */
     fn a_leading_byte_order_mark_stays_in_a_utf_8_text_body() {
         assert_eq!(
             decode_text_body(&[0xEF, 0xBB, 0xBF, b'h', b'i'], "text/plain"),
@@ -3583,7 +3656,7 @@ mod tests {
 
     #[test]
     /* bhv: serialization119 */
-    fn a_response_body_decodes_with_its_declared_charset_falling_back_to_utf_8() {
+    fn a_response_body_decodes_with_its_declared_charset_and_falls_back_to_utf_8_otherwise() {
         assert_eq!(
             decode_text_body(&[0x63, 0x61, 0x66, 0xE9], "text/plain; charset=ISO-8859-1"),
             "café"

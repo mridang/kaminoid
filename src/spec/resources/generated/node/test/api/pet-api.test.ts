@@ -148,8 +148,8 @@ describe("PetApi", () => {
     expect(result.name).toBeDefined();
   });
 
-  // bhv: langnode182
-  test("a pet with an int64 above 2^53 round-trips exactly through the request and the response", async () => {
+  // bhv: merged135
+  test("an integer above two to the power fifty three keeps its exact value.", async () => {
     let sentBody = "";
     const echoClient: ApiClient = {
       async sendRequest(
@@ -626,7 +626,7 @@ describe("PetApi", () => {
   // percent-encoded by the URL builder). We capture the outbound request URL and
   // assert the styled values are present and the debug form is absent.
   // bhv: operations068
-  test("getPetTag serializes optional array query params as styled values", async () => {
+  test("get pet tag serializes optional array query params as styled values", async () => {
     let capturedUrl: string | undefined;
     const serverUrl = mount((req, res) => {
       capturedUrl = req.url;
@@ -697,7 +697,7 @@ describe("PetApi", () => {
   });
 
   // bhv: operations061
-  test("getExternalPetInfo uses the per operation server", async () => {
+  test("get external pet info uses the per operation server", async () => {
     /* The operation's own server wins over the client's base URL: the
      * client points at a host that does not exist, the per-operation server at the mock. */
     class MockServer extends GetExternalPetInfoServer {
@@ -856,7 +856,7 @@ function createMockServer(
 
 describe("PetApi top-level byte responses", () => {
   // bhv: operations063
-  test("getPetAvatarThumbnail rejects malformed base64 with a SerializationError", async () => {
+  test("get pet avatar thumbnail rejects malformed base64 with a serialization error", async () => {
     const mockApi = createMockServer(
       200,
       "application/json",
@@ -952,7 +952,7 @@ describe("PetApi", () => {
 
   // bhv: serialization860
   test.each(['"dGVzdA=="', "[1,2,3]", "5", "true", "null"])(
-    "a binary result keeps the bytes of a JSON body and only a JSON string is decoded as base64: %s",
+    "a binary result keeps the bytes of a JSON body and only a JSON string is base64 decoded",
     async (body) => {
       const mockApi = createMockServer(200, "application/json", body);
       const streamed = await mockApi.getPetAvatar(1n);
@@ -1282,7 +1282,7 @@ describe("PetApi form-urlencoded body serialization", () => {
   });
 
   // bhv: serializationwire501
-  test("a form field whose encoding sets allowReserved keeps reserved characters literal", async () => {
+  test("a form field whose encoding sets allow reserved keeps reserved characters literal", async () => {
     const { api, getCapture } = captureFormBody();
     const options: SetPetPreferencesOptions = {
       nickname: "rex",
@@ -1601,7 +1601,7 @@ describe("PetApi request content-type selector", () => {
   // Over-correction guard: selecting multipart/form-data (the default) still
   // frames the body as a multipart/form-data envelope carrying the file part.
   // bhv: operations094
-  test("uploadPetDocument default selection still sends a multipart body", async () => {
+  test("upload pet document default selection still sends a multipart body", async () => {
     const { api, getCapture } = captureRawBody();
     const fileBytes = Buffer.from([
       0x25, 0x50, 0x44, 0x46, 0x00, 0x01, 0x02, 0xff,
@@ -1627,7 +1627,7 @@ describe("PetApi request content-type selector", () => {
   });
 
   // bhv: operations147
-  test("multipart parts are sent in declaration order", async () => {
+  test("multipart parts are built and sent in declaration order", async () => {
     const { api, getCapture } = captureRawBody();
     // The options are handed over in the reverse of the declared order.
     const options: UploadPetDocumentOptions = {
@@ -1647,7 +1647,7 @@ describe("PetApi request content-type selector", () => {
   });
 
   // bhv: operations077
-  test("setPetAvatarThumbnail still sends a byte body as a base64 json string", async () => {
+  test("set pet avatar thumbnail still sends a byte body as a base64 json string", async () => {
     const { api, getCapture } = captureRawBody();
     await api
       .setPetAvatarThumbnail(1n, Buffer.from([1, 2, 3, 4]))
@@ -1691,8 +1691,8 @@ describe("PetApi operation servers", () => {
     expect(server.getUrl()).toBe("https://staging.example.com/api/v2");
   });
 
-  // bhv: langnode010
-  test("a server variant documents itself with the operations server description", () => {
+  // bhv: merged191
+  test("a server variant documents itself with the operation server description.", () => {
     const source = fs.readFileSync(
       path.join(process.cwd(), "src/api/pet-api.ts"),
       "utf8",
@@ -1710,20 +1710,27 @@ describe("PetApi doc comments", () => {
     "utf8",
   );
 
-  // bhv: langnode011
-  test("a parameter description keeps quotes angle brackets and ampersands unescaped", () => {
+  // bhv: merged252
+  test("parameter description prose from the spec reaches the generated doc comment verbatim.", () => {
     expect(source).toContain(
       String.raw`* @param options.session Session token: \"a<b>\" & it's required (required)`,
     );
   });
 
-  // bhv: langnode012
-  test("no generated doc comment carries an HTML entity", () => {
+  // bhv: merged250
+  test("operation prose from the spec reaches the generated doc comment verbatim.", () => {
+    const start = source.lastIndexOf("/**", source.indexOf("  async addPet("));
+    const doc = source.slice(start, source.indexOf("  async addPet("));
+    expect(doc).toContain("   * Add a new pet to the store\n");
+  });
+
+  // bhv: merged242
+  test("generated documentation text carries no escaped characters", () => {
     expect(source).not.toMatch(/&(#\d+|#x[0-9a-f]+|[a-z]+);/i);
   });
 
-  // bhv: langnode013
-  test("an operations options argument is documented", () => {
+  // bhv: merged294
+  test("the options argument of an operation is documented in its generated doc comment.", () => {
     for (const [operation, line] of [
       [
         "deletePet",
@@ -1785,6 +1792,14 @@ describe("PetApi doc comments", () => {
         "@deprecated",
       );
     }
+  });
+
+  // bhv: merged147
+  test("an operation that is not deprecated carries no deprecation marker", () => {
+    const end = source.indexOf("  async getPetSummary(");
+    expect(source.slice(source.lastIndexOf("/**", end), end)).not.toContain(
+      "@deprecated",
+    );
   });
 });
 
@@ -1960,7 +1975,7 @@ describe("PetApi against a recording client", () => {
   });
 
   // bhv: operations064
-  test("getPetByName keeps a name that only contains dots", async () => {
+  test("get pet by name keeps a name that only contains dots", async () => {
     await recordingApi.getPetByName("a..b", {
       category: "sample",
       xCorrelationId: "sample-correlation",
@@ -1985,7 +2000,7 @@ describe("PetApi against a recording client", () => {
   });
 
   // bhv: serializationparam122
-  test("an allowReserved query value keeps its reserved characters literal on the wire", async () => {
+  test("an allow Reserved query value keeps its reserved characters literal on the wire", async () => {
     await recordingApi.getPetTag(5n, "sample", {
       revision: "v1.0/beta:rc1@x,y;z=1",
     });
@@ -1994,7 +2009,7 @@ describe("PetApi against a recording client", () => {
   });
 
   // bhv: operations066
-  test("an allowReserved tag value keeps reserved characters and percent encodes the hash sign", async () => {
+  test("an allow reserved tag value keeps reserved characters and percent encodes the hash sign", async () => {
     await recordingApi.getPetTag(5n, "sample", {
       revision: "v1.0/beta:rc1#frag",
     });
@@ -2002,8 +2017,8 @@ describe("PetApi against a recording client", () => {
     expect(recorded[0]!.url).toContain("revision=v1.0/beta:rc1%23frag");
   });
 
-  // bhv: operations059
-  test("get pet tag sends byte parameters as standard padded base64", async () => {
+  // bhv: merged012
+  test("a byte array parameter is sent as one padded base64 string", async () => {
     const cases: Array<[Buffer, string, string]> = [
       [Buffer.from("hi", "utf-8"), "fingerprint=aGk%3D", "aGk="],
       [Buffer.from([0xfb, 0xff]), "fingerprint=%2B%2F8%3D", "+/8="],
@@ -2021,7 +2036,7 @@ describe("PetApi against a recording client", () => {
   });
 
   // bhv: operations067
-  test("getPetTag sends object valued query and header parameters in their styles", async () => {
+  test("get pet tag sends object valued query and header parameters in their styles", async () => {
     const criteria = new PetCriteria({ breed: "lab", min_age: 3 });
 
     await recordingApi.getPetTag(5n, "sample", {
@@ -2052,7 +2067,7 @@ describe("PetApi against a recording client", () => {
   });
 
   // bhv: operations065
-  test("getPetByName sends the required query param on the wire", async () => {
+  test("get pet by name sends the required query param on the wire", async () => {
     await recordingApi.getPetByName("x", {
       category: "sample",
       xCorrelationId: "sample-correlation",
@@ -2101,7 +2116,7 @@ describe("PetApi against a recording client", () => {
   });
 
   // bhv: operations044
-  test("findPetsByStatus sends the deepObject filter as bracketed pairs", async () => {
+  test("find pets by status sends the deep object filter as bracketed pairs", async () => {
     await recordingApi
       .findPetsByStatus({ filter: { color: "blue", size: "large" } })
       .catch(() => undefined);
@@ -2165,7 +2180,7 @@ describe("PetApi against a recording client", () => {
   });
 
   // bhv: operations024
-  test("add pet treatment sends the chosen anyOf variant as the body", async () => {
+  test("add pet treatment sends the chosen any of variant as the body", async () => {
     const sent: {
       path?: string;
       body?: string | Uint8Array | Record<string, unknown> | BodySource | null;
@@ -2211,7 +2226,7 @@ describe("PetApi against a recording client", () => {
   });
 
   // bhv: operations095
-  test("uploadPetDocument sends primitive fields as plain text parts", async () => {
+  test("upload pet document sends primitive fields as plain text parts", async () => {
     const chunks: Buffer[] = [];
     const serverUrl = mount((req, res) => {
       req.on("data", (chunk: Buffer) => chunks.push(chunk));
@@ -2400,7 +2415,7 @@ describe("PetApi against a recording client", () => {
 
   // bhv: options800
   test.each(["a b", "a#b", "%zz", "caf\u00e9"])(
-    "a raw query of %j is refused before any request with the canonical message",
+    "a raw query holding a character that is not allowed in a URL query, or an incomplete percent-encoding, is refused before any request with the canonical message",
     async (rawQuery) => {
       const error = await recordingApi
         .findPetsByStatus({ status: "sold" }, { rawQuery })
@@ -2878,7 +2893,7 @@ describe("PetApi undocumented body fields", () => {
   });
 
   // bhv: options802
-  test("a raw body on a call with a JSON object body is merged after the documented properties in the order of the map and a key named like a documented property replaces its value in place", async () => {
+  test("a rawBody on a call with a JSON object body is merged after the documented properties in the order of the map, and a key named like a documented property replaces its value in place", async () => {
     await capturingApi.addPet(pet);
     await capturingApi.addPet(pet, {
       rawBody: { zeta: 1, name: "Renamed", alpha: true },
@@ -2897,7 +2912,7 @@ describe("PetApi undocumented body fields", () => {
   });
 
   // bhv: options803
-  test("a raw body on a call with no request body is the whole JSON body and an empty raw body adds nothing and creates no body", async () => {
+  test("a rawBody on a call with no request body is the whole JSON body with the content type application/json, and an empty rawBody adds nothing and creates no body", async () => {
     await capturingApi.deletePet(1n, undefined, {
       rawBody: { reason: "sold", tags: ["a", "b"] },
     });
@@ -2915,7 +2930,7 @@ describe("PetApi undocumented body fields", () => {
   });
 
   // bhv: options804
-  test("a raw body on a call whose request body is not a JSON object is refused before any request with the canonical message", async () => {
+  test("a rawBody on a call whose request body is not a JSON object is refused before any request with the canonical message", async () => {
     const calls = [
       capturingApi.addPetLabelForm(
         1n,
@@ -2940,7 +2955,7 @@ describe("PetApi undocumented body fields", () => {
   });
 
   // bhv: options805
-  test("a raw body value of null is sent as JSON null and nested maps and lists keep their shape and a raw body does not change the next call", async () => {
+  test("a rawBody value of null is sent as JSON null, nested maps and lists keep their shape, and a rawBody given to one call does not change the next call of the client", async () => {
     await capturingApi.addPet(pet);
     await capturingApi.addPet(pet, {
       rawBody: { gone: null, deep: { list: [1, { x: null }], text: 'a"b' } },
@@ -3049,7 +3064,7 @@ describe("PetApi request controls", () => {
     );
 
   // bhv: options960
-  test("a default header named in omitHeaders is left out of that call and its retries", async () => {
+  test("a default header named in omit headers is left out of that call and its retries and the next call sends it again", async () => {
     const server = recordPets(503);
     const petApi = controlled(server.url, { "X-Config": "c", "X-Kept": "k" });
 
@@ -3071,6 +3086,40 @@ describe("PetApi request controls", () => {
       server.seen[2]!.headers["x-config"],
       server.seen[2]!.headers["x-transport"],
     ]).toEqual(["c", "t"]);
+  });
+
+  // bhv: options960
+  test("a hand written transport still serves a call that omits a header", async () => {
+    const seen: Array<Record<string, string>> = [];
+    const handWritten = {
+      sendRequest: async (
+        _method: string,
+        _url: string,
+        headers: Record<string, string>,
+      ): Promise<ApiHttpResponse> => {
+        seen.push({ ...headers });
+        return {
+          statusCode: 200,
+          body: '{"id":7,"name":"rex","photoUrls":[]}',
+          headers: new ResponseHeaders({ "content-type": "application/json" }),
+        };
+      },
+    } as unknown as ApiClient;
+    const petApi = new PetApi(
+      handWritten,
+      new Configuration({
+        baseUrl: "https://api.example.test/v1",
+        defaultHeaders: { "X-Config": "c" },
+      }),
+    );
+
+    const pet = await petApi.getPetById(7n, undefined, {
+      omitHeaders: ["X-Config"],
+    });
+
+    expect(pet.name).toBe("rex");
+    expect(seen).toHaveLength(1);
+    expect(seen[0]!["X-Config"]).toBeUndefined();
   });
 
   // bhv: options961
@@ -3095,7 +3144,7 @@ describe("PetApi request controls", () => {
   });
 
   // bhv: options962
-  test("a call with a requestUrl is sent there and returns the typed model", async () => {
+  test("a call with a request url is sent there and returns the typed model", async () => {
     const server = recordPets();
     const petApi = controlled(server.url);
 
@@ -3142,7 +3191,7 @@ describe("PetApi request controls", () => {
   });
 
   // bhv: options963
-  test("a call with a requestUrl on another origin goes out without the credential", async () => {
+  test("a call with a request url on another origin goes out without the credential", async () => {
     const home = await recordOrigin();
     const other = await recordOrigin();
     const petApi = controlled(home.url);
@@ -3172,7 +3221,7 @@ describe("PetApi request controls", () => {
   });
 
   // bhv: options964
-  test("a requestUrl that is not an absolute http or https URL is refused before any request", async () => {
+  test("a request url that is not an absolute http or https url is refused with the canonical message before any request is sent", async () => {
     const server = recordPets();
     const petApi = controlled(server.url);
 
@@ -3197,7 +3246,7 @@ describe("PetApi request controls", () => {
   });
 
   // bhv: operations960
-  test("a file part takes its filename and media type from its body source", async () => {
+  test("an unnamed file part takes its filename and media type from its body source", async () => {
     const server = recordPets();
     const petApi = controlled(server.url);
     const source = BodySource.of(Buffer.from("data"));
@@ -3292,7 +3341,7 @@ describe("PetApi request controls", () => {
   });
 
   // bhv: operations962
-  test("the AsRequest method returns the request of the call and sends nothing", async () => {
+  test("the as request method returns the request of the call and sends nothing", async () => {
     const server = recordPets();
     let started = 0;
     const petApi = controlled(
@@ -3363,7 +3412,7 @@ describe("PetApi request controls", () => {
   });
 
   // bhv: operations963
-  test("the printed form of a built request shows no query and no header and no body", async () => {
+  test("the printed form of a built request shows its method and url without the query and never a header or the body", async () => {
     const built = await controlled("https://api.example.test").addPetAsRequest(
       newPet,
       { rawQuery: "key=secret" },
@@ -3445,7 +3494,7 @@ describe("operation metadata", () => {
   }
 
   // bhv: opmeta001
-  test("the call hook is told the tags summary deprecation security and extensions of the operation", async () => {
+  test("the call hook is told the tags, summary, deprecation, security and extensions of the operation", async () => {
     const info = await findPetsByStatusInfo();
 
     expect(info.operationId).toBe("findPetsByStatus");

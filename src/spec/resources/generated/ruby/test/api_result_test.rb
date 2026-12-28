@@ -16,7 +16,7 @@ describe Petstore::Client::ApiResult do
   parallelize_me!
 
   # bhv: results003
-  it 'exposes statusCode data rawBody and headers' do
+  it 'exposes status code data raw body and headers' do
     result = Petstore::Client::ApiResult.new(
       status_code: 200, data: nil, raw_body: '', headers: {}
     )
@@ -58,6 +58,14 @@ describe Petstore::Client::ApiResult do
     _(result.headers.get('Content-Type')).must_equal 'application/json'
   end
 
+  # bhv: merged108
+  it 'an api result cannot be changed after it is built' do
+    result = Petstore::Client::ApiResult.new(status_code: 200, data: nil, raw_body: '', headers: {})
+    %i[status_code data raw_body headers].each do |field|
+      _(result.respond_to?(:"#{field}=")).must_equal false
+    end
+  end
+
   # bhv: results006
   it 'the headers of an API result are a read only copy taken when the result is built' do
     result = Petstore::Client::ApiResult.new(
@@ -66,8 +74,8 @@ describe Petstore::Client::ApiResult do
     _(result.headers).must_be :frozen?
   end
 
-  # bhv: langruby109
-  it 'the response headers list their names in lower case in the order they arrived' do
+  # bhv: merged321
+  it 'the response headers list their names lower cased in the order they arrived' do
     headers = Petstore::Client::ResponseHeaders.new('X-Second' => 'b', 'Content-Type' => %w[a b])
 
     _(headers.names).must_equal %w[x-second content-type]
@@ -82,5 +90,35 @@ describe Petstore::Client::ApiResult do
     )
     _(headers).wont_be :frozen?
     _(result.headers).wont_be_same_as headers
+  end
+
+  # bhv: merged257
+  it 'response header names are lower cased whatever case the server sent' do
+    headers = Petstore::Client::ResponseHeaders.new('X-Trace-ID' => 'abc', 'Content-Type' => 'text/plain')
+    _(headers.names).must_equal %w[x-trace-id content-type]
+  end
+
+  # bhv: merged320
+  it 'the response headers give the first value of a header whatever the letter case of its name' do
+    headers = Petstore::Client::ResponseHeaders.new('Set-Cookie' => ['a=1', 'b=2'])
+    _(headers.get('SET-COOKIE')).must_equal 'a=1'
+    _(headers.get('set-cookie')).must_equal 'a=1'
+  end
+
+  # bhv: merged322
+  it 'the response headers say whether they are empty and give a copy without the named headers' do
+    _(Petstore::Client::ResponseHeaders.new({}).empty?).must_equal true
+    headers = Petstore::Client::ResponseHeaders.new('X-Keep' => '1', 'X-Drop' => '2')
+    _(headers.empty?).must_equal false
+    _(headers.without('x-drop').names).must_equal %w[x-keep]
+    _(headers.names).must_equal %w[x-keep x-drop]
+  end
+
+  # bhv: merged287
+  it 'the header collection matches names without regard to letter case' do
+    headers = Petstore::Client::ResponseHeaders.new('X-Ids' => %w[1 2])
+    _(headers.get_fields('x-IDS')).must_equal %w[1 2]
+    _(headers.get('X-IDS')).must_equal '1'
+    _(headers.without('X-ids').empty?).must_equal true
   end
 end

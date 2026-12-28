@@ -249,7 +249,7 @@ void main() {
       expect(hs.isJsonMime(null), isFalse);
     });
 
-    test('an empty media type is not a JSON media type', tags: ['headers014'], () {
+    test('returns false for empty string', tags: ['headers014'], () {
       final hs = HeaderSelector();
 
       expect(hs.isJsonMime(''), isFalse);
@@ -279,5 +279,11 @@ void main() {
       expect(hs.isJsonMime('application/vnd.api+json'), isTrue);
     });
   });
+  group('json media types', () {
+    test('a text plain media type is not a json media type', tags: ['merged198'], () {
+      expect(HeaderSelector().isJsonMime('text/plain'), isFalse);
+    });
+  });
+
 }
 {{/dartTests}}

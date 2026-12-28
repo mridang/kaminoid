@@ -220,7 +220,7 @@ public class OAuth2TokenManagerTest
 
     [Fact(DisplayName = "the token manager stores the refresh token from a token response")]
     [Trait("bhv", "authoauthtwotokenmgr028")]
-    public async global::System.Threading.Tasks.Task StoresRefreshToken()
+    public async global::System.Threading.Tasks.Task TheTokenManagerStoresTheRefreshTokenFromATokenResponse()
     {
         var client = new FakeApiClient();
         client.Enqueue(
@@ -269,7 +269,7 @@ public class OAuth2TokenManagerTest
 
     [Fact(DisplayName = "an expired token is fetched again on the next call")]
     [Trait("bhv", "authoauthtwotokenmgr021")]
-    public async global::System.Threading.Tasks.Task RefetchesTokenWhenExpired()
+    public async global::System.Threading.Tasks.Task AnExpiredTokenIsFetchedAgainOnTheNextCall()
     {
         var client = new FakeApiClient();
         // First token with a zero lifetime: stale the moment it arrives
@@ -346,9 +346,9 @@ public class OAuth2TokenManagerTest
         Assert.Equal("tok2", second);
     }
 
-    [Fact(DisplayName = "raises when no api client injected")]
+    [Fact(DisplayName = "a call without an injected api client raises an error")]
     [Trait("bhv", "authoauthtwotokenmgr030")]
-    public async global::System.Threading.Tasks.Task ThrowsWhenNoApiClientInjected()
+    public async global::System.Threading.Tasks.Task ACallWithoutAnInjectedApiClientRaisesAnError()
     {
         var manager = new OAuth2TokenManager();
 
@@ -426,7 +426,7 @@ public class OAuth2TokenManagerTest
 
     [Fact(DisplayName = "a token with a very short expires_in is not refetched on every call")]
     [Trait("bhv", "authoauthtwotokenmgr013")]
-    public async global::System.Threading.Tasks.Task ExpiresInShortLivedTokenDoesNotStorm()
+    public async global::System.Threading.Tasks.Task ATokenWithAVeryShortExpiresInIsNotRefetchedOnEveryCall()
     {
         // Gap CM: short-lived token (expires_in < 30s buffer) — a single
         // GetAccessTokenAsync call must produce exactly ONE network call.
@@ -443,6 +443,7 @@ public class OAuth2TokenManagerTest
         );
 
         Assert.Equal("short", token);
+        Assert.Equal(1, client.CallCount);
     }
 
     [Fact(DisplayName = "expires in long lived token applies full buffer")]
@@ -776,7 +777,7 @@ public class OAuth2TokenManagerTest
 
     [Fact(DisplayName = "a token response with a negative lifetime is not cached")]
     [Trait("bhv", "authoauthtwotokenmgr011")]
-    public async global::System.Threading.Tasks.Task ExpiresInNegativeSkipsCaching()
+    public async global::System.Threading.Tasks.Task ATokenResponseWithANegativeLifetimeIsNotCached()
     {
         // D1: a negative expires_in (e.g. -1) must mark the token as
         // immediately stale so the very next call refetches.
@@ -911,7 +912,7 @@ public class OAuth2TokenManagerTest
 
     [Fact(DisplayName = "a failed token request raises an error")]
     [Trait("bhv", "authoauthtwotokenmgr031")]
-    public async global::System.Threading.Tasks.Task ThrowsWhenTokenRequestFails()
+    public async global::System.Threading.Tasks.Task AFailedTokenRequestRaisesAnError()
     {
         var client = new FakeApiClient();
         client.Enqueue("{\"error\":\"invalid_client\"}", statusCode: 401);
@@ -931,7 +932,7 @@ public class OAuth2TokenManagerTest
 
     [Fact(DisplayName = "a 2xx token response that is not JSON raises the OAuth2 token error")]
     [Trait("bhv", "authoauthtwotokenmgr001")]
-    public async global::System.Threading.Tasks.Task A2xxTokenResponseThatIsNotJSONRaisesOAuth2TokenError()
+    public async global::System.Threading.Tasks.Task A2xxTokenResponseThatIsNotJsonRaisesTheOauth2TokenError()
     {
         // A 2xx answer whose body is not JSON is unusable: OAuth2TokenException,
         // never a raw JsonException.
@@ -1238,9 +1239,11 @@ public class OAuth2TokenManagerTest
         Assert.True(client.TokenRequestCancelled);
     }
 
-    [Fact(DisplayName = "a joined call outlives the cancellation of the call it joined")]
-    [Trait("bhv", "langcsharp076")]
-    public async global::System.Threading.Tasks.Task AJoinedCallOutlivesTheCancellationOfTheCallItJoined()
+    [Fact(
+        DisplayName = "a call waiting on a request in flight leaves when its own cancellation fires"
+    )]
+    [Trait("bhv", "merged022")]
+    public async global::System.Threading.Tasks.Task ACallWaitingOnARequestInFlightLeavesWhenItsOwnCancellationFires()
     {
         CancellationToken stop = TestContext.Current.CancellationToken;
         var client = new HeldApiClient();
@@ -1268,9 +1271,9 @@ public class OAuth2TokenManagerTest
         Assert.Equal(2, client.CallCount);
     }
 
-    [Fact(DisplayName = "a call that waited for a failed exchange is served by the kept session")]
-    [Trait("bhv", "langcsharp077")]
-    public async global::System.Threading.Tasks.Task ACallThatWaitedForAFailedExchangeIsServedByTheKeptSession()
+    [Fact(DisplayName = "a call that waited for a failed exchange is not failed by it")]
+    [Trait("bhv", "merged021")]
+    public async global::System.Threading.Tasks.Task ACallThatWaitedForAFailedExchangeIsNotFailedByIt()
     {
         CancellationToken stop = TestContext.Current.CancellationToken;
         var client = new HeldApiClient();
@@ -1467,7 +1470,7 @@ public class OAuth2TokenManagerTest
 
     [Fact(DisplayName = "a transport failure during the token request surfaces as a network error")]
     [Trait("bhv", "authoauthtwotokenmgr037")]
-    public async global::System.Threading.Tasks.Task TokenTransportFailurePropagatesNetworkException()
+    public async global::System.Threading.Tasks.Task ATransportFailureDuringTheTokenRequestSurfacesAsANetworkError()
     {
         // A transport failure on the token POST reaches the caller unchanged.
         var failure = new PetstoreClient.Errors.NetworkException(
@@ -1517,7 +1520,7 @@ public class OAuth2TokenManagerTest
 
     [Fact(DisplayName = "a token response without an access token raises the typed token error")]
     [Trait("bhv", "authoauthtwotokenmgr036")]
-    public async global::System.Threading.Tasks.Task TokenResponseMissingAccessTokenThrowsTypedError()
+    public async global::System.Threading.Tasks.Task ATokenResponseWithoutAnAccessTokenRaisesTheTypedTokenError()
     {
         var client = new FakeApiClient();
         client.Enqueue("{\"refresh_token\":\"x\"}");
@@ -1734,7 +1737,7 @@ public class OAuth2TokenManagerTest
         DisplayName = "an OAuth2 server exception message takes one of three forms by which fields the response carries"
     )]
     [Trait("bhv", "errors046")]
-    public void Oauth2ServerExceptionMessageHasThreeForms()
+    public void AnOauth2ServerExceptionMessageTakesOneOfThreeFormsByWhichFieldsTheResponseCarries()
     {
         Assert.Equal(
             "refresh token expired",
@@ -2381,10 +2384,10 @@ public class OAuth2TokenManagerTest
     }
 
     [Fact(
-        DisplayName = "a token endpoint request is sent once and not retried even when the server answers 503"
+        DisplayName = "a token endpoint request is sent once and not retried even when the server answers with a 503 status"
     )]
     [Trait("bhv", "misc172")]
-    public async global::System.Threading.Tasks.Task ATokenEndpointRequestIsSentOnceAndNotRetriedEvenWhenTheServerAnswers503()
+    public async global::System.Threading.Tasks.Task ATokenEndpointRequestIsSentOnceAndNotRetriedEvenWhenTheServerAnswersWithA503Status()
     {
         var handler = new UnavailableTokenHandler();
         var manager = new OAuth2TokenManager();
@@ -2450,10 +2453,10 @@ public class OAuth2TokenManagerTest
     }
 
     [Fact(
-        DisplayName = "a token restored while a token request is in flight is the session that is kept, and the answer of that request does not replace it"
+        DisplayName = "a token restored while a token request is in flight is kept, the in-flight call returns its own answer, and that answer does not replace the restored token"
     )]
     [Trait("bhv", "authoauthtwotokenmgr956")]
-    public async global::System.Threading.Tasks.Task ATokenRestoredWhileATokenRequestIsInFlightIsTheSessionThatIsKept()
+    public async global::System.Threading.Tasks.Task ATokenRestoredWhileATokenRequestIsInFlightIsKeptTheInFlightCallReturnsItsOwnAnswerAndThatAnswerDoesNotReplaceTheRestoredToken()
     {
         CancellationToken stop = TestContext.Current.CancellationToken;
         var client = new HeldApiClient();
@@ -2495,7 +2498,7 @@ public class OAuth2TokenManagerTest
         DisplayName = "a call that waited for a revocation does not refresh with the revoked refresh token"
     )]
     [Trait("bhv", "authoauthtwotokenmgr957")]
-    public async global::System.Threading.Tasks.Task ACallThatWaitedForARevocationDoesNotRefreshWithTheRevokedToken()
+    public async global::System.Threading.Tasks.Task ACallThatWaitedForARevocationDoesNotRefreshWithTheRevokedRefreshToken()
     {
         CancellationToken stop = TestContext.Current.CancellationToken;
         var client = new HeldApiClient();
@@ -2523,7 +2526,7 @@ public class OAuth2TokenManagerTest
         DisplayName = "a call that joined the token request of another call uses its token when the token listener of that call fails"
     )]
     [Trait("bhv", "authoauthtwotokenmgr953")]
-    public async global::System.Threading.Tasks.Task ACallThatJoinedATokenRequestUsesItsTokenWhenTheTokenListenerFails()
+    public async global::System.Threading.Tasks.Task ACallThatJoinedTheTokenRequestOfAnotherCallUsesItsTokenWhenTheTokenListenerOfThatCallFails()
     {
         CancellationToken stop = TestContext.Current.CancellationToken;
         var client = new HeldApiClient();
@@ -2544,10 +2547,10 @@ public class OAuth2TokenManagerTest
     private static readonly Uri RevocationUrl = new("https://auth.example.com/revoke");
 
     [Fact(
-        DisplayName = "the token parameters a caller sets are sent with every token request, refreshes included, after the fields of the grant, and never replace one of them"
+        DisplayName = "token parameters set by the caller are sent after the grant fields on each token and refresh request and do not replace grant fields"
     )]
     [Trait("bhv", "authoauthtwotokenmgr950")]
-    public async global::System.Threading.Tasks.Task TheTokenParametersAreSentWithEveryTokenRequestAndNeverReplaceAFieldOfTheGrant()
+    public async global::System.Threading.Tasks.Task TokenParametersSetByTheCallerAreSentAfterTheGrantFieldsOnEachTokenAndRefreshRequestAndDoNotReplaceGrantFields()
     {
         var client = new FakeApiClient();
         client.Enqueue("{\"access_token\":\"tok1\",\"refresh_token\":\"ref1\",\"expires_in\":0}");
@@ -2590,10 +2593,10 @@ public class OAuth2TokenManagerTest
     }
 
     [Fact(
-        DisplayName = "the token listener is given every token that a grant or a refresh obtains, with its refresh token and expiry, and is not told of a cached token"
+        DisplayName = "the token listener is given each token a grant or a refresh obtains with its refresh token and expiry, and no cached token"
     )]
     [Trait("bhv", "authoauthtwotokenmgr951")]
-    public async global::System.Threading.Tasks.Task TheTokenListenerIsGivenEveryTokenAGrantOrARefreshObtains()
+    public async global::System.Threading.Tasks.Task TheTokenListenerIsGivenEachTokenAGrantOrARefreshObtainsWithItsRefreshTokenAndExpiryAndNoCachedToken()
     {
         var time = new FakeTimeProvider();
         var start = time.GetUtcNow();
@@ -2635,10 +2638,10 @@ public class OAuth2TokenManagerTest
     }
 
     [Fact(
-        DisplayName = "a restored token is used without a token request until it expires, and its refresh token then obtains the next one"
+        DisplayName = "a restored token is used with no token request until it expires, then its refresh token obtains the next token"
     )]
     [Trait("bhv", "authoauthtwotokenmgr952")]
-    public async global::System.Threading.Tasks.Task ARestoredTokenIsUsedUntilItExpiresAndItsRefreshTokenThenObtainsTheNextOne()
+    public async global::System.Threading.Tasks.Task ARestoredTokenIsUsedWithNoTokenRequestUntilItExpiresThenItsRefreshTokenObtainsTheNextToken()
     {
         var time = new FakeTimeProvider();
         var client = new FakeApiClient { TimeProvider = time };
@@ -2677,10 +2680,10 @@ public class OAuth2TokenManagerTest
     }
 
     [Fact(
-        DisplayName = "an error of the token listener fails the call and keeps the token, and the original grant is not run again"
+        DisplayName = "an error of the token listener fails the call and keeps the token and the original grant is not run again"
     )]
     [Trait("bhv", "authoauthtwotokenmgr953")]
-    public async global::System.Threading.Tasks.Task AnErrorOfTheTokenListenerFailsTheCallAndKeepsTheToken()
+    public async global::System.Threading.Tasks.Task AnErrorOfTheTokenListenerFailsTheCallAndKeepsTheTokenAndTheOriginalGrantIsNotRunAgain()
     {
         var client = new FakeApiClient();
         client.Enqueue("{\"access_token\":\"tok2\",\"expires_in\":3600}");
@@ -2709,10 +2712,10 @@ public class OAuth2TokenManagerTest
     }
 
     [Fact(
-        DisplayName = "revoking posts the refresh token, or the access token when no refresh token is held, with the client authentication and forgets the session, and a refused revocation keeps it"
+        DisplayName = "revoking posts the refresh token, or the access token when none is held, and forgets the session, while a refused revocation keeps it"
     )]
     [Trait("bhv", "authoauthtwotokenmgr954")]
-    public async global::System.Threading.Tasks.Task RevokingPostsTheRefreshTokenOrTheAccessTokenAndForgetsTheSession()
+    public async global::System.Threading.Tasks.Task RevokingPostsTheRefreshTokenOrTheAccessTokenWhenNoneIsHeldAndForgetsTheSessionWhileARefusedRevocationKeepsIt()
     {
         var client = new FakeApiClient();
         client.Enqueue("{\"error\":\"temporarily_unavailable\"}", 503);
@@ -2750,7 +2753,7 @@ public class OAuth2TokenManagerTest
         DisplayName = "a revocation with no URL uses the one set on the authenticator, and an argument wins over it"
     )]
     [Trait("bhv", "authoauthtwotokenmgr958")]
-    public async global::System.Threading.Tasks.Task ARevocationWithNoUrlUsesTheOneSetAndAnArgumentWinsOverIt()
+    public async global::System.Threading.Tasks.Task ARevocationWithNoUrlUsesTheOneSetOnTheAuthenticatorAndAnArgumentWinsOverIt()
     {
         var client = new FakeApiClient();
         client.Enqueue("");
@@ -2799,10 +2802,10 @@ public class OAuth2TokenManagerTest
     }
 
     [Fact(
-        DisplayName = "a scope set shares the token parameters and the listener of its manager, and its token is saved, restored and revoked with its scopes"
+        DisplayName = "a scope set passes on the manager's token parameters and listener, saves its token with sorted scopes, and restores and revokes that token"
     )]
     [Trait("bhv", "authoauthtwotokenmgr955")]
-    public async global::System.Threading.Tasks.Task AScopeSetSharesTheTokenParametersAndTheListenerAndIsRestoredAndRevoked()
+    public async global::System.Threading.Tasks.Task AScopeSetPassesOnTheManagersTokenParametersAndListenerSavesItsTokenWithSortedScopesAndRestoresAndRevokesThatToken()
     {
         var client = new FakeApiClient();
         client.Enqueue("{\"access_token\":\"tok1\"}");
@@ -2952,10 +2955,10 @@ public class OAuth2TokenManagerTest
     }
 
     [Fact(
-        DisplayName = "a negative interval or expiry in a device authorization response is read as zero"
+        DisplayName = "a negative or malformed interval and lifetime of a device response are read as zero"
     )]
-    [Trait("bhv", "langcsharp094")]
-    public async global::System.Threading.Tasks.Task ANegativeIntervalOrExpiryInADeviceAuthorizationResponseIsReadAsZero()
+    [Trait("bhv", "merged112")]
+    public async global::System.Threading.Tasks.Task ANegativeOrMalformedIntervalAndLifetimeOfADeviceResponseAreReadAsZero()
     {
         var client = new FakeApiClient();
         client.Enqueue(
@@ -3059,12 +3062,14 @@ public class OAuth2TokenManagerTest
         Assert.Equal(SlowDownDelays.Select(seconds => TimeSpan.FromSeconds(seconds)), time.Sleeps);
     }
 
-    [Theory(DisplayName = "any other token error ends polling with the server error")]
+    [Theory(
+        DisplayName = "a refused grant or other token error ends polling with the oauth2 server error"
+    )]
     [Trait("bhv", "authoauthtwodevice704")]
     [InlineData("access_denied")]
     [InlineData("expired_token")]
     [InlineData("invalid_grant")]
-    public async global::System.Threading.Tasks.Task AnyOtherTokenErrorEndsPollingWithTheServerError(
+    public async global::System.Threading.Tasks.Task ARefusedGrantOrOtherTokenErrorEndsPollingWithTheOauth2ServerError(
         string code
     )
     {
@@ -3082,9 +3087,9 @@ public class OAuth2TokenManagerTest
         Assert.Equal(2, client.CallCount);
     }
 
-    [Fact(DisplayName = "polling past expires in is a token error")]
+    [Fact(DisplayName = "polling past expires in ends with the oauth2 token error")]
     [Trait("bhv", "authoauthtwodevice704")]
-    public async global::System.Threading.Tasks.Task PollingPastExpiresInIsATokenError()
+    public async global::System.Threading.Tasks.Task PollingPastExpiresInEndsWithTheOauth2TokenError()
     {
         var client = new FakeApiClient();
         client.Enqueue("{\"error\":\"authorization_pending\"}", 400);
@@ -3142,10 +3147,10 @@ public class OAuth2TokenManagerTest
     }
 
     [Fact(
-        DisplayName = "a restored token lets the device authorization authenticator authenticate without a poll, and a revoked one needs a new approval"
+        DisplayName = "a restored token authenticates without a poll and a revoked one needs a new approval"
     )]
     [Trait("bhv", "authoauthtwodevice950")]
-    public async global::System.Threading.Tasks.Task ARestoredTokenNeedsNoPollAndARevokedOneNeedsANewApproval()
+    public async global::System.Threading.Tasks.Task ARestoredTokenAuthenticatesWithoutAPollAndARevokedOneNeedsANewApproval()
     {
         var client = new FakeApiClient();
         client.Enqueue("");
@@ -3167,7 +3172,7 @@ public class OAuth2TokenManagerTest
     }
 
     [Fact(
-        DisplayName = "the generated device scheme wrapper passes the spec UR ls and scopes in declared order"
+        DisplayName = "the generated device scheme wrapper passes the spec urls and scopes in declared order"
     )]
     [Trait("bhv", "authoauthtwodevice706")]
     public async global::System.Threading.Tasks.Task TheGeneratedDeviceSchemeWrapperPassesTheSpecURLsAndScopesInDeclaredOrder()
@@ -3199,5 +3204,186 @@ public class OAuth2TokenManagerTest
             client.Urls
         );
         Assert.Equal("client_id=my-client&scope=pets%3Aread+pets%3Awrite", client.Bodies[0]);
+    }
+
+    [Fact(DisplayName = "a negative token lifetime is read as zero")]
+    [Trait("bhv", "merged113")]
+    public void ANegativeTokenLifetimeIsReadAsZero()
+    {
+        using var document = System.Text.Json.JsonDocument.Parse("-5");
+
+        Assert.Equal(0L, OAuth2TokenManager.ParseExpiresIn(document.RootElement));
+    }
+
+    [Fact(DisplayName = "an oversized lifetime is clamped rather than overflowing")]
+    [Trait("bhv", "merged149")]
+    public void AnOversizedLifetimeIsClampedRatherThanOverflowing()
+    {
+        using var integer = System.Text.Json.JsonDocument.Parse("99999999999999999999");
+        using var text = System.Text.Json.JsonDocument.Parse("\"1e30\"");
+
+        Assert.Equal(31_536_000L, OAuth2TokenManager.ParseExpiresIn(integer.RootElement));
+        Assert.Equal(0L, OAuth2TokenManager.ParseExpiresIn(text.RootElement));
+    }
+
+    [Fact(
+        DisplayName = "a token request body encodes non ascii form values in the utf character set"
+    )]
+    [Trait("bhv", "merged205")]
+    public async global::System.Threading.Tasks.Task ATokenRequestBodyEncodesNonAsciiFormValuesInTheUtfCharacterSet()
+    {
+        var client = new FakeApiClient();
+        client.Enqueue("{\"access_token\":\"tok\",\"expires_in\":3600}");
+        var manager = new OAuth2TokenManager();
+        manager.SetApiClient(client);
+
+        _ = await manager.GetAccessTokenAsync(
+            TokenUrl,
+            new Dictionary<string, string>
+            {
+                ["grant_type"] = "client_credentials",
+                ["client_secret"] = "caf\u00e9",
+            },
+            cancellationToken: TestContext.Current.CancellationToken
+        );
+
+        Assert.NotNull(client.LastBody);
+        Assert.Contains("client_secret=caf%C3%A9", client.LastBody, StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "a call waits as long as the token request in flight takes")]
+    [Trait("bhv", "merged023")]
+    public async global::System.Threading.Tasks.Task ACallWaitsAsLongAsTheTokenRequestInFlightTakes()
+    {
+        CancellationToken stop = TestContext.Current.CancellationToken;
+        var client = new HeldApiClient();
+        var manager = new OAuth2TokenManager();
+        manager.SetApiClient(client);
+
+        var caller = FetchAsync(manager, stop);
+        HeldRequest held = await client.NextAsync();
+        await global::System.Threading.Tasks.Task.Delay(TimeSpan.FromMilliseconds(1500), stop);
+        Assert.False(caller.IsCompleted);
+
+        held.Answer("{\"access_token\":\"slow-token\",\"expires_in\":3600}");
+        Assert.Equal("slow-token", await caller);
+        Assert.Equal(1, client.CallCount);
+    }
+
+    [Fact(DisplayName = "two exchanges at the same time run one after the other")]
+    [Trait("bhv", "merged341")]
+    public async global::System.Threading.Tasks.Task TwoExchangesAtTheSameTimeRunOneAfterTheOther()
+    {
+        CancellationToken stop = TestContext.Current.CancellationToken;
+        var client = new HeldApiClient();
+        var manager = new OAuth2TokenManager();
+        manager.SetApiClient(client);
+
+        var first = LogInAsync(manager, stop);
+        var second = LogInAsync(manager, stop);
+        HeldRequest one = await client.NextAsync();
+        await global::System.Threading.Tasks.Task.Delay(TimeSpan.FromMilliseconds(200), stop);
+        Assert.Equal(1, client.CallCount);
+
+        one.Answer("{\"access_token\":\"first-session\",\"refresh_token\":\"first-refresh\"}");
+        Assert.Equal("first-session", await first);
+        HeldRequest two = await client.NextAsync();
+        Assert.Equal(2, client.CallCount);
+
+        two.Answer("{\"access_token\":\"second-session\",\"refresh_token\":\"second-refresh\"}");
+        Assert.Equal("second-session", await second);
+    }
+
+    [Fact(DisplayName = "an invalidate during a refresh keeps the new token with its expiry")]
+    [Trait("bhv", "merged138")]
+    public async global::System.Threading.Tasks.Task AnInvalidateDuringARefreshKeepsTheNewTokenWithItsExpiry()
+    {
+        CancellationToken stop = TestContext.Current.CancellationToken;
+        var client = new HeldApiClient();
+        var manager = new OAuth2TokenManager();
+        manager.SetApiClient(client);
+
+        var refresh = FetchAsync(manager, stop);
+        HeldRequest held = await client.NextAsync();
+        manager.InvalidateAccessToken();
+
+        held.Answer("{\"access_token\":\"new-token\",\"expires_in\":3600}");
+        Assert.Equal("new-token", await refresh);
+        Assert.Equal("new-token", await FetchAsync(manager, stop));
+        Assert.Equal(1, client.CallCount);
+    }
+
+    [Theory(DisplayName = "a bearer token type is accepted in any letter case")]
+    [Trait("bhv", "merged004")]
+    [InlineData("Bearer")]
+    [InlineData("bearer")]
+    [InlineData("BEARER")]
+    public async global::System.Threading.Tasks.Task ABearerTokenTypeIsAcceptedInAnyLetterCase(
+        string tokenType
+    )
+    {
+        var client = new FakeApiClient();
+        client.Enqueue(
+            "{\"access_token\":\"login-token\",\"refresh_token\":\"login-refresh\",\"token_type\":\""
+                + tokenType
+                + "\"}"
+        );
+        var manager = new OAuth2TokenManager();
+        manager.SetApiClient(client);
+
+        string token = await manager.ExchangeAsync(
+            TokenUrl,
+            new Dictionary<string, string> { ["grant_type"] = "authorization_code" },
+            cancellationToken: TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal("login-token", token);
+        Assert.Equal("login-refresh", manager.RefreshToken);
+    }
+
+    [Theory(
+        DisplayName = "a negative or malformed device interval is five seconds and such a lifetime is zero"
+    )]
+    [Trait("bhv", "merged111")]
+    [InlineData("-1")]
+    [InlineData("\"soon\"")]
+    public async global::System.Threading.Tasks.Task ANegativeOrMalformedDeviceIntervalIsFiveSecondsAndSuchALifetimeIsZero(
+        string interval
+    )
+    {
+        var client = new FakeApiClient();
+        client.Enqueue(
+            "{\"device_code\":\"dc\",\"user_code\":\"UC-1\",\"verification_uri\":\"https://auth.example.com/activate\","
+                + "\"expires_in\":-600,\"interval\":"
+                + interval
+                + "}"
+        );
+        var auth = DeviceAuthenticator(client);
+
+        var authorization = await auth.RequestDeviceAuthorizationAsync(
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal(5L, authorization.Interval);
+        Assert.Equal(0L, authorization.ExpiresIn);
+    }
+
+    [Fact(DisplayName = "cancelling a device poll ends the wait with the cancelled error")]
+    [Trait("bhv", "merged228")]
+    public async global::System.Threading.Tasks.Task CancellingADevicePollEndsTheWaitWithTheCancelledError()
+    {
+        var client = new FakeApiClient();
+        var time = new FakeTimeProvider();
+        var auth = DeviceAuthenticator(client, time);
+        using var cts = new CancellationTokenSource();
+
+        global::System.Threading.Tasks.Task poll = auth.PollForTokenAsync(
+            DeviceCode(600, 5),
+            cts.Token
+        );
+        await cts.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => poll);
+        Assert.Equal(0, client.CallCount);
     }
 }

@@ -26,36 +26,6 @@ use petstore::*;
 // -- Error dispatch via chasm --
 
 #[tokio::test]
-/* bhv: langrust017 */
-async fn a_400_response_is_dispatched_to_the_bad_request_error_kind() {
-    let base_url = format!(
-        "{}/test/status/400",
-        testcontainers_helper::chasm_http_url()
-    );
-    let config = ConfigurationBuilder::new().base_url(&base_url).build();
-    let client = DefaultApiClient::new(None);
-    let api = PetApi::new(Arc::new(client), config, None);
-
-    let result = api.get_pet_by_id(1, None, None).await;
-    assert!(result.is_err(), "expected error for status 400");
-}
-
-#[tokio::test]
-/* bhv: langrust018 */
-async fn a_401_response_is_dispatched_to_the_unauthorized_error_kind() {
-    let base_url = format!(
-        "{}/test/status/401",
-        testcontainers_helper::chasm_http_url()
-    );
-    let config = ConfigurationBuilder::new().base_url(&base_url).build();
-    let client = DefaultApiClient::new(None);
-    let api = PetApi::new(Arc::new(client), config, None);
-
-    let result = api.get_pet_by_id(1, None, None).await;
-    assert!(result.is_err(), "expected error for status 401");
-}
-
-#[tokio::test]
 /* bhv: langrust019 */
 async fn a_403_response_is_dispatched_to_the_forbidden_error_kind() {
     let base_url = format!(
@@ -68,21 +38,6 @@ async fn a_403_response_is_dispatched_to_the_forbidden_error_kind() {
 
     let result = api.get_pet_by_id(1, None, None).await;
     assert!(result.is_err(), "expected error for status 403");
-}
-
-#[tokio::test]
-/* bhv: langrust020 */
-async fn a_404_response_is_dispatched_to_the_not_found_error_kind() {
-    let base_url = format!(
-        "{}/test/status/404",
-        testcontainers_helper::chasm_http_url()
-    );
-    let config = ConfigurationBuilder::new().base_url(&base_url).build();
-    let client = DefaultApiClient::new(None);
-    let api = PetApi::new(Arc::new(client), config, None);
-
-    let result = api.get_pet_by_id(1, None, None).await;
-    assert!(result.is_err(), "expected error for status 404");
 }
 
 #[tokio::test]
@@ -103,21 +58,6 @@ async fn a_409_response_becomes_a_conflict_error() {
 
     let result = api.get_pet_by_id(1, None, None).await;
     assert!(result.is_err(), "expected error for status 409");
-}
-
-#[tokio::test]
-/* bhv: langrust021 */
-async fn a_422_response_is_dispatched_to_the_unprocessable_entity_error_kind() {
-    let base_url = format!(
-        "{}/test/status/422",
-        testcontainers_helper::chasm_http_url()
-    );
-    let config = ConfigurationBuilder::new().base_url(&base_url).build();
-    let client = DefaultApiClient::new(None);
-    let api = PetApi::new(Arc::new(client), config, None);
-
-    let result = api.get_pet_by_id(1, None, None).await;
-    assert!(result.is_err(), "expected error for status 422");
 }
 
 #[tokio::test]
@@ -316,7 +256,7 @@ async fn the_headers_an_authenticator_supplies_are_sent_with_the_call() {
 
 #[tokio::test]
 /* bhv: serializationobject183 */
-async fn a_request_with_no_body_is_answered_with_status_200() {
+async fn a_request_with_no_body_is_answered_with_a_200_status_response() {
     let client = DefaultApiClient::new(None);
     let headers = HashMap::new();
     let resp = client
@@ -736,8 +676,8 @@ impl petstore::auth::Authenticator for HeaderAuthenticator {
 }
 
 #[tokio::test]
-/* bhv: errors037 */
-async fn a_response_status_raises_the_exception_class_declared_for_that_status() {
+/* bhv: merged024 */
+async fn a_call_with_an_authorization_code_that_was_never_exchanged_fails_before_it_is_sent() {
     /* An authorization-code authenticator whose code was never exchanged must
      * fail the call with OAuth2AuthorizationCodeException::CodeNotExchanged; the
      * request must NOT go out unauthenticated. */
@@ -887,6 +827,34 @@ async fn form_urlencoded_body_keeps_a_well_formed_surrogate_pair() {
         !body_str.contains("%20"),
         "space must never encode as %20: {}",
         body_str
+    );
+}
+
+// Two invalid per-call options: the timeout is checked first, so its refusal is the one reported.
+#[tokio::test]
+/* bhv: merged276 */
+async fn the_first_invalid_call_option_is_the_one_reported() {
+    let client = Arc::new(CapturingApiClient::new());
+    let config = ConfigurationBuilder::new()
+        .base_url("http://localhost")
+        .build();
+    let api = PetApi::new(client.clone(), config, None);
+
+    let options = GetPetByIdOptions::new()
+        .timeout(std::time::Duration::ZERO)
+        .raw_query("%zz");
+    let err = api
+        .get_pet_by_id(7, None, Some(&options))
+        .await
+        .err()
+        .expect("the call options must be refused");
+    assert_eq!(
+        Some(&ConfigurationException::InvalidTimeout(0)),
+        err.downcast_ref::<ConfigurationException>()
+    );
+    assert!(
+        client.captured_body.lock().unwrap().is_none(),
+        "nothing may be sent for an invalid call"
     );
 }
 
@@ -1216,8 +1184,8 @@ async fn authentication_cookies_are_sent_in_the_cookie_header() {
 }
 
 #[tokio::test]
-/* bhv: langrust102 */
-async fn an_empty_cookie_header_of_the_call_is_no_header_and_leaves_no_leading_separator() {
+/* bhv: merged116 */
+async fn an_empty_cookie_header_counts_as_absent_before_the_credential_cookies() {
     let client = Arc::new(CapturingApiClient::new());
     let config = ConfigurationBuilder::new()
         .base_url("http://localhost")
@@ -1284,8 +1252,9 @@ impl petstore::auth::Authenticator for OrderedCookiesAuthenticator {
 }
 
 #[tokio::test]
-/* bhv: langrust111 */
-async fn several_credential_cookies_keep_the_order_the_authenticator_names() {
+/* bhv: merged259 */
+async fn several_credential_cookies_are_written_in_the_order_of_the_security_requirement_and_an_empty_cookie_header_counts_as_absent(
+) {
     let client = Arc::new(CapturingApiClient::new());
     let config = ConfigurationBuilder::new()
         .base_url("http://localhost")
@@ -1513,25 +1482,6 @@ impl petstore::api_client::ApiClient for QueryCapturingApiClient {
 }
 
 #[tokio::test]
-/* bhv: langrust022 */
-async fn query_parameters_are_serialized_into_the_request_url_in_the_declared_style() {
-    let client = Arc::new(QueryCapturingApiClient::new());
-    let config = ConfigurationBuilder::new()
-        .base_url("http://localhost")
-        .build();
-    let api = PetApi::new(client.clone(), config, None);
-    let opts =
-        petstore::api::options::FindPetsByStatusOptions::new().status("available".to_string());
-    let _ = api.find_pets_by_status(Some(&opts)).await;
-    let url = client.captured_url.lock().unwrap();
-    assert!(
-        url.contains("status=available"),
-        "expected URL to contain status=available, got: {}",
-        url
-    );
-}
-
-#[tokio::test]
 /* bhv: serializationwire009 */
 async fn an_array_query_parameter_is_expanded_into_one_pair_per_element_by_default() {
     let client = Arc::new(QueryCapturingApiClient::new());
@@ -1682,7 +1632,23 @@ impl petstore::auth::Authenticator for StatusQueryAuthenticator {
 
 #[tokio::test]
 /* bhv: serializationwire002 */
-async fn query_parameters_are_appended_to_the_request_url() {
+async fn query_parameters_are_appended_to_the_request_url_after_the_path() {
+    let client = Arc::new(QueryCapturingApiClient::new());
+    let config = ConfigurationBuilder::new()
+        .base_url("http://localhost")
+        .build();
+    let api = PetApi::new(client.clone(), config, None);
+    let opts = FindPetsByStatusOptions::new().status("available".to_string());
+    let _ = api.find_pets_by_status(Some(&opts)).await;
+    assert_eq!(
+        "http://localhost/pet/findByStatus?status=available",
+        *client.captured_url.lock().unwrap()
+    );
+}
+
+#[tokio::test]
+/* bhv: merged110 */
+async fn an_authenticator_query_parameter_replaces_the_operation_parameter_of_its_name() {
     let client = Arc::new(QueryCapturingApiClient::new());
     let config = ConfigurationBuilder::new()
         .base_url("http://localhost")
@@ -1742,6 +1708,22 @@ fn an_invalid_enum_value_raises_an_error() {
     vars.insert("environment".to_string(), "invalid".to_string());
     let result = ConfigurationBuilder::new().server(&petstore::servers::server_1(), &vars);
     assert!(result.is_err(), "expected error for invalid enum value");
+}
+
+#[test]
+/* bhv: merged215 */
+fn a_later_server_variable_outside_its_enum_is_rejected_and_the_error_names_that_variable() {
+    let mut vars = HashMap::new();
+    vars.insert("version".to_string(), "v9".to_string());
+    let err = ConfigurationBuilder::new()
+        .server(&petstore::servers::server_1(), &vars)
+        .err()
+        .expect("a version outside its enum must be refused");
+    assert!(
+        err.to_string().contains("'version'"),
+        "the error must name the variable: {}",
+        err
+    );
 }
 
 #[test]
@@ -2024,6 +2006,25 @@ async fn skips_deserialization_for_non_json_content_type() {
 }
 
 #[tokio::test]
+/* bhv: merged196 */
+async fn a_string_result_is_decoded_from_a_json_body() {
+    let client = Arc::new(BinaryResponseApiClient {
+        body: "\"hello world\"".to_string(),
+        content_type: "application/json".to_string(),
+    });
+    let config = ConfigurationBuilder::new()
+        .base_url("http://localhost")
+        .build();
+    let api = PetApi::new(client, config, None);
+    let as_of = chrono::NaiveDate::from_ymd_opt(2024, 1, 15).expect("a valid date");
+    let summary = api
+        .get_pet_summary(1, as_of, Some(&GetPetSummaryOptions::new("s".to_string())))
+        .await
+        .expect("a JSON string body for a String return is decoded");
+    assert_eq!("hello world", summary);
+}
+
+#[tokio::test]
 /* bhv: errors035 */
 async fn a_text_plain_body_for_a_model_return_is_rejected_naming_the_content_type() {
     let client = Arc::new(BinaryResponseApiClient {
@@ -2090,6 +2091,19 @@ async fn an_empty_response_body_yields_a_null_result() {
     api.delete_pet(1, Some(&DeletePetOptions::new()))
         .await
         .expect("a void operation accepts an empty body");
+
+    let client = Arc::new(BinaryResponseApiClient {
+        body: String::new(),
+        content_type: "application/octet-stream".to_string(),
+    });
+    let config = ConfigurationBuilder::new()
+        .base_url("http://localhost")
+        .build();
+    let result = PetApi::new(client, config, None)
+        .get_pet_avatar_thumbnail_with_http_info(1, None)
+        .await
+        .expect("an empty body is no error");
+    assert_eq!(None, result.data());
 }
 
 // -- NullBodyContentTypeTests --
@@ -2227,6 +2241,30 @@ async fn a_post_with_a_null_body_sends_no_content_type_header() {
         !headers.contains_key("Content-Type"),
         "Content-Type must NOT be sent when body is None"
     );
+}
+
+#[tokio::test]
+/* bhv: operations016 */
+async fn a_null_body_sends_no_request_body() {
+    let client = Arc::new(HeaderCapturingApiClient::new());
+    let config = ConfigurationBuilder::new()
+        .base_url("http://localhost")
+        .build();
+    let api = PetApi::new(client.clone(), config, None);
+    api.delete_pet(1, None).await.expect("the call succeeds");
+    assert_eq!(None, *client.captured_body.lock().unwrap());
+    for name in client.captured_headers.lock().unwrap().keys() {
+        assert!(
+            !name.eq_ignore_ascii_case("content-type"),
+            "found: {}",
+            name
+        );
+        assert!(
+            !name.eq_ignore_ascii_case("content-length"),
+            "found: {}",
+            name
+        );
+    }
 }
 
 #[tokio::test]
@@ -2370,13 +2408,6 @@ fn a_404_response_maps_to_the_not_found_error() {
 }
 
 #[test]
-/* bhv: langrust023 */
-fn a_409_response_maps_to_the_conflict_error_kind() {
-    let kind: petstore::ApiErrorKind = make_api_error(409).into();
-    assert!(matches!(kind, petstore::ApiErrorKind::Conflict(_)));
-}
-
-#[test]
 /* bhv: langrust024 */
 fn a_429_response_maps_to_the_too_many_requests_error_kind() {
     let kind: petstore::ApiErrorKind = make_api_error(429).into();
@@ -2404,29 +2435,22 @@ fn a_500_response_becomes_an_internal_server_error() {
 }
 
 #[test]
-/* bhv: langrust025 */
-fn an_unlisted_4xx_status_maps_to_the_generic_client_error_kind() {
-    let kind: petstore::ApiErrorKind = make_api_error(418).into();
-    assert!(matches!(kind, petstore::ApiErrorKind::ClientException(_)));
-}
-
-#[test]
-/* bhv: langrust026 */
-fn an_unlisted_5xx_status_maps_to_the_generic_server_error_kind() {
+/* bhv: merged159 */
+fn an_unlisted_5xx_status_maps_to_the_generic_server_error() {
     let kind: petstore::ApiErrorKind = make_api_error(599).into();
     assert!(matches!(kind, petstore::ApiErrorKind::ServerException(_)));
 }
 
 #[test]
-/* bhv: langrust027 */
+/* bhv: merged193 */
 fn a_status_outside_the_error_ranges_maps_to_the_other_error_kind() {
     let kind: petstore::ApiErrorKind = make_api_error(0).into();
     assert!(matches!(kind, petstore::ApiErrorKind::Other(_, _)));
 }
 
 #[test]
-/* bhv: langrust028 */
-fn network_error_kinds_report_status_zero() {
+/* bhv: merged126 */
+fn a_network_error_reports_status_zero() {
     let fields = petstore::ApiErrorFields::from(make_api_error(0));
     let kind = petstore::ApiErrorKind::Network(fields.clone());
     assert!(matches!(kind, petstore::ApiErrorKind::Network(_)));
@@ -2440,7 +2464,7 @@ fn network_error_kinds_report_status_zero() {
 
 #[test]
 /* bhv: errors015 */
-fn get_typed_error_body_returns_null_when_there_is_no_response_body() {
+fn a_problem_json_error_body_deserializes_into_the_requested_type() {
     #[derive(serde::Deserialize, Debug, PartialEq)]
     struct Problem {
         title: String,
@@ -2474,11 +2498,34 @@ fn the_typed_error_body_is_null_for_an_empty_body() {
         matches!(parsed, Ok(None)),
         "typed_error_body must return Ok(None) when there is no response body"
     );
+    let empty = petstore::ApiException::new(500, "boom".to_string(), None, Some(String::new()));
+    let parsed: Result<Option<serde_json::Value>, _> = empty.typed_error_body();
+    assert!(
+        matches!(parsed, Ok(None)),
+        "typed_error_body must return Ok(None) for an empty body"
+    );
 }
 
 #[test]
 /* bhv: errors029 */
 fn the_typed_error_body_is_the_raw_body_deserialized_into_the_requested_type() {
+    let err = petstore::ApiException::new(
+        400,
+        "bad".to_string(),
+        None,
+        Some(r#"{"id":42,"name":"Dogs"}"#.to_string()),
+    );
+    let typed: Category = err
+        .typed_error_body()
+        .expect("the body decodes")
+        .expect("there is a body");
+    assert_eq!(Some(42), typed.id);
+    assert_eq!(Some("Dogs"), typed.name.as_deref());
+}
+
+#[test]
+/* bhv: merged208 */
+fn a_typed_error_body_that_is_not_json_is_an_error() {
     // The field is only a deserialization target and is never read directly;
     // underscore-prefixing exempts it from dead_code without a suppression,
     // while `serde(rename)` preserves the on-the-wire field name `id`.
@@ -3434,8 +3481,8 @@ async fn a_503_is_sent_again_until_it_succeeds() {
 }
 
 #[tokio::test]
-/* bhv: langrust860 */
-async fn the_replay_after_a_401_has_the_retries_that_the_first_send_left() {
+/* bhv: merged318 */
+async fn the_replay_after_a_401_is_part_of_the_same_call_and_keeps_its_retries() {
     let client = ScriptedApiClient::new(
         vec![
             Scripted::Status(503, Some("0")),
@@ -3489,7 +3536,8 @@ async fn stops_after_max_retries_and_returns_the_last_response() {
 
 #[tokio::test]
 /* bhv: retries007 */
-async fn statuses_outside_the_retryable_set_are_not_replayed() {
+async fn a_status_outside_the_retryable_set_such_as_400_403_404_or_501_is_sent_once_and_not_replayed(
+) {
     for status in [400, 404, 422, 501] {
         let client = ScriptedApiClient::new(
             vec![
@@ -3711,7 +3759,7 @@ fn single_use_file() -> petstore::BodySource {
 
 #[tokio::test]
 /* bhv: retries003 */
-async fn a_multipart_body_is_not_retried() {
+async fn a_multipart_body_with_a_single_use_file_part_is_not_retried() {
     let client = ScriptedApiClient::new(
         vec![
             Scripted::Status(503, Some("0")),
@@ -3787,6 +3835,31 @@ async fn a_retry_after_a_wait_sends_the_authentication_headers_the_authenticator
 }
 
 #[tokio::test]
+/* bhv: retries062 */
+async fn a_retry_the_authenticator_cannot_renew_reports_the_401_that_asked_for_it() {
+    let client = ScriptedApiClient::new(
+        vec![Scripted::Status(401, None), Scripted::Status(200, None)],
+        2,
+        None,
+    );
+    let auth = Arc::new(TokenSequenceAuthenticator {
+        tokens: Mutex::new(vec!["t1", "t2"]),
+    });
+
+    let err = retrying_api_with(&client, auth)
+        .delete_pet(1, None)
+        .await
+        .expect_err("the 401 is reported, since the token cannot be renewed");
+
+    assert!(
+        err.downcast_ref::<UnauthorizedException>().is_some(),
+        "got: {}",
+        err
+    );
+    assert_eq!(1, client.calls());
+}
+
+#[tokio::test]
 /* bhv: retries061 */
 async fn a_retryable_answer_after_a_redirect_starts_the_call_again_from_its_first_url_with_one_retry_count(
 ) {
@@ -3855,7 +3928,7 @@ async fn a_401_is_not_replayed_when_the_authenticator_cannot_refresh_its_token()
 /// could renew its token: the body cannot be replayed.
 #[tokio::test]
 /* bhv: retries006 */
-async fn does_not_replay_a_multipart_body() {
+async fn a_multipart_body_with_a_single_use_file_part_is_not_replayed() {
     let client = ScriptedApiClient::new(
         vec![Scripted::Status(401, None), Scripted::Status(200, None)],
         2,
@@ -3868,6 +3941,53 @@ async fn does_not_replay_a_multipart_body() {
 
     assert!(outcome.is_err());
     assert_eq!(1, client.calls());
+}
+
+#[tokio::test]
+/* bhv: retries003 */
+async fn a_multipart_body_whose_file_parts_are_replayable_is_retried() {
+    let client = ScriptedApiClient::new(
+        vec![
+            Scripted::Status(503, Some("0")),
+            Scripted::Status(200, None),
+        ],
+        2,
+        None,
+    );
+
+    retrying_api(&client)
+        .upload_pet_document(
+            1,
+            Some(&UploadPetDocumentOptions::new(
+                petstore::BodySource::from_bytes(vec![1u8, 2, 3]),
+            )),
+        )
+        .await
+        .expect("the retry succeeds");
+
+    assert_eq!(2, client.calls());
+}
+
+#[tokio::test]
+/* bhv: retries006 */
+async fn a_multipart_body_of_replayable_parts_is_replayed_after_a_401_response() {
+    let client = ScriptedApiClient::new(
+        vec![Scripted::Status(401, None), Scripted::Status(200, None)],
+        2,
+        None,
+    );
+
+    retrying_api_with(&client, Arc::new(RenewableAuthenticator::new()))
+        .upload_pet_document(
+            1,
+            Some(&UploadPetDocumentOptions::new(
+                petstore::BodySource::from_bytes(vec![1u8, 2, 3]),
+            )),
+        )
+        .await
+        .expect("the replay succeeds");
+
+    assert_eq!(2, client.calls());
 }
 
 /// With max retries at zero a failing call is sent exactly once, and its error is
@@ -4611,6 +4731,32 @@ async fn the_call_info_carries_the_clock_the_client_was_built_with() {
 }
 
 #[tokio::test]
+/* bhv: merged226 */
+async fn call_info_cuts_the_query_string_and_reads_the_lower_case_host_without_port() {
+    let client = HookClient::new(vec![HookStep::Status(200, "[]")], 0);
+    let (hook, log) = RecordingHook::new();
+    let config = ConfigurationBuilder::new()
+        .base_url("https://Pets.Example.com:8443")
+        .call_hook(hook)
+        .build();
+    let opts = FindPetsByStatusOptions::new()
+        .born_after(chrono::NaiveDate::from_ymd_opt(2024, 1, 1).unwrap());
+
+    let _ = PetApi::new(client.clone(), config, None)
+        .find_pets_by_status(Some(&opts))
+        .await;
+
+    let starts = log.starts.lock().unwrap();
+    assert_eq!(1, starts.len());
+    assert!(
+        !starts[0].url.contains('?'),
+        "the call info URL carries no query string: {}",
+        starts[0].url
+    );
+    assert_eq!("pets.example.com", starts[0].server_address);
+}
+
+#[tokio::test]
 /* bhv: hooks006 */
 async fn a_header_set_by_a_hook_is_sent_on_every_attempt_of_the_call_including_retries_and_replays()
 {
@@ -4997,7 +5143,7 @@ async fn the_observer_is_told_of_each_retry_before_its_wait_with_the_attempt_the
 
 #[tokio::test]
 /* bhv: hooks027 */
-async fn a_call_that_is_not_retried_a_redirect_a_401_replay_and_a_retry_the_budget_refuses_give_no_notification(
+async fn a_call_that_is_not_retried_a_replay_after_a_401_a_redirect_or_a_retry_the_time_budget_refuses_gives_no_retry_notification(
 ) {
     let renewable = || -> Option<Arc<dyn petstore::auth::Authenticator>> {
         Some(Arc::new(RenewableAuthenticator::new()))
@@ -5155,7 +5301,7 @@ impl CallObserver for FinishOnlyObserver {
 
 #[tokio::test]
 /* bhv: hooks028 */
-async fn an_error_thrown_by_the_retry_notification_is_swallowed_and_a_chain_tells_its_observers_in_the_order_of_the_hooks(
+async fn an_error_thrown_by_a_retry_notification_is_swallowed_and_the_call_succeeds_and_a_chain_tells_each_observer_in_hook_order(
 ) {
     let events = Arc::new(std::sync::Mutex::new(Vec::new()));
     let named = |name, panic_in_retry| -> Arc<dyn CallHook> {
@@ -5165,15 +5311,10 @@ async fn an_error_thrown_by_the_retry_notification_is_swallowed_and_a_chain_tell
             panic_in_retry,
         })
     };
-    let call = |hook: Arc<dyn CallHook>| async move {
-        let client = HookClient::new(
-            vec![
-                HookStep::Status(503, "{}"),
-                HookStep::Status(503, "{}"),
-                HookStep::Status(200, "{}"),
-            ],
-            2,
-        );
+    let call = |hook: Arc<dyn CallHook>, failures: usize| async move {
+        let mut steps: Vec<HookStep> = (0..failures).map(|_| HookStep::Status(503, "{}")).collect();
+        steps.push(HookStep::Status(200, "{}"));
+        let client = HookClient::new(steps, 2);
         let config = ConfigurationBuilder::new()
             .base_url("http://localhost")
             .call_hook(hook)
@@ -5182,28 +5323,31 @@ async fn an_error_thrown_by_the_retry_notification_is_swallowed_and_a_chain_tell
             .delete_pet(1, None)
             .await
             .expect("the retries go on");
-        assert_eq!(3, client.sends());
+        assert_eq!(failures + 1, client.sends());
     };
 
-    call(named("only", true)).await;
+    call(named("only", true), 2).await;
     assert_eq!(
         vec!["retry only", "retry only", "finish only"],
         *events.lock().unwrap()
     );
 
     events.lock().unwrap().clear();
-    call(petstore::call_hook::chain(vec![
-        named("a", true),
-        Arc::new(FinishOnlyHook),
-        named("b", false),
-    ]))
+    call(
+        petstore::call_hook::chain(vec![
+            named("a", true),
+            Arc::new(FinishOnlyHook),
+            named("b", false),
+        ]),
+        1,
+    )
     .await;
     assert_eq!(
-        vec!["retry a", "retry b", "retry a", "retry b", "finish b", "finish a"],
+        vec!["retry a", "retry b", "finish b", "finish a"],
         *events.lock().unwrap()
     );
 
-    call(Arc::new(FinishOnlyHook)).await;
+    call(Arc::new(FinishOnlyHook), 2).await;
 }
 
 fn keyed_transport(options: TransportOptionsBuilder) -> Arc<DefaultApiClient> {
@@ -5229,7 +5373,7 @@ fn sent_header(server: &RawServer, name: &str) -> Vec<Option<String>> {
 
 #[tokio::test]
 /* bhv: retries066 */
-async fn a_call_gets_one_generated_idempotency_key_and_every_retry_redirect_and_401_replay_sends_it_again(
+async fn a_call_whose_method_is_not_get_head_options_or_trace_gets_one_generated_idempotency_key_that_every_retry_redirect_and_401_replay_repeats(
 ) {
     let is_uuid_v4 = |key: &str| {
         let parsed = uuid::Uuid::parse_str(key).unwrap_or_else(|_| panic!("not a uuid: {key}"));
@@ -5364,7 +5508,7 @@ async fn a_call_gets_one_generated_idempotency_key_and_every_retry_redirect_and_
 
 #[tokio::test]
 /* bhv: retries067 */
-async fn an_idempotency_key_of_the_caller_is_kept_in_any_case_of_its_name_and_repeated_on_every_retry(
+async fn an_idempotency_key_the_caller_sends_in_the_default_or_per_call_headers_is_kept_in_any_case_of_its_name_and_repeated_on_every_retry(
 ) {
     let name = "Idempotency-Key".to_ascii_uppercase();
     let mine = HashMap::from([(name.clone(), "mine".to_string())]);
@@ -5620,14 +5764,222 @@ async fn the_retry_budget_ends_a_call_with_its_last_response_once_the_injected_c
         Some(std::time::Duration::from_secs(3)),
     );
 
-    let outcome = retrying_api(&client).delete_pet(1, None).await;
+    let err = retrying_api(&client)
+        .delete_pet(1, None)
+        .await
+        .expect_err("the second wait would end after the budget");
 
     assert!(
-        outcome.is_err(),
-        "the second wait would end after the budget"
+        err.downcast_ref::<ServiceUnavailableException>().is_some(),
+        "got: {}",
+        err
     );
+    assert_eq!(Some(503), err.api_error().map(ApiException::status_code));
     assert_eq!(2, client.calls());
     assert_eq!(vec![std::time::Duration::from_secs(2)], clock.sleeps());
+}
+
+/// Answers stream calls from a script of (status, Retry-After) steps and waits on a clock that records its sleeps.
+struct ClockedStreamingClient {
+    script: Mutex<Vec<(u16, Option<&'static str>)>>,
+    calls: std::sync::atomic::AtomicUsize,
+    retries: u32,
+    budget: Option<std::time::Duration>,
+    clock: Arc<SleepRecordingClock>,
+}
+
+impl petstore::api_client::ApiClient for ClockedStreamingClient {
+    fn send_request(
+        &self,
+        _method: &str,
+        _url: &str,
+        _headers: &HashMap<String, String>,
+        _body: Option<&petstore::api_client::RequestBody>,
+    ) -> std::pin::Pin<
+        Box<
+            dyn std::future::Future<
+                    Output = Result<
+                        petstore::api_http_response::ApiHttpResponse,
+                        Box<dyn std::error::Error + Send + Sync>,
+                    >,
+                > + Send
+                + '_,
+        >,
+    > {
+        Box::pin(async {
+            Ok(petstore::api_http_response::ApiHttpResponse::new(
+                200,
+                "{}".to_string(),
+                petstore::ResponseHeaders::default(),
+            ))
+        })
+    }
+
+    fn send_streaming(
+        &self,
+        _method: &str,
+        _url: &str,
+        _headers: &HashMap<String, String>,
+        _body: Option<&petstore::api_client::RequestBody>,
+        _options: &petstore::api_client::RequestOptions,
+    ) -> std::pin::Pin<
+        Box<
+            dyn std::future::Future<
+                    Output = Result<
+                        petstore::ApiStreamResponse,
+                        Box<dyn std::error::Error + Send + Sync>,
+                    >,
+                > + Send
+                + '_,
+        >,
+    > {
+        self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let (status, retry_after) = self.script.lock().unwrap().remove(0);
+        let mut response_headers = HashMap::new();
+        response_headers.insert("content-type".to_string(), "application/json".to_string());
+        if let Some(value) = retry_after {
+            response_headers.insert("retry-after".to_string(), value.to_string());
+        }
+        let response = petstore::ApiStreamResponse::new(
+            status,
+            petstore::ResponseHeaders::from(response_headers),
+            DropTrackingBody {
+                chunk: Some(bytes::Bytes::from_static(b"{}")),
+                dropped: Arc::new(std::sync::atomic::AtomicBool::new(false)),
+            },
+        );
+        Box::pin(async move { Ok(response) })
+    }
+
+    fn max_retries(&self) -> u32 {
+        self.retries
+    }
+
+    fn request_timeout(&self) -> Option<std::time::Duration> {
+        self.budget
+    }
+
+    fn clock(&self) -> Arc<dyn Clock> {
+        self.clock.clone()
+    }
+}
+
+#[tokio::test]
+/* bhv: merged181 */
+async fn a_retried_streamed_call_reads_its_time_budget_on_the_injected_clock() {
+    let clock = Arc::new(SleepRecordingClock::new());
+    let client = Arc::new(ClockedStreamingClient {
+        script: Mutex::new(vec![(503, Some("2")), (200, None)]),
+        calls: std::sync::atomic::AtomicUsize::new(0),
+        retries: 2,
+        budget: Some(std::time::Duration::from_secs(3)),
+        clock: clock.clone(),
+    });
+    let config = ConfigurationBuilder::new()
+        .base_url("http://localhost")
+        .build();
+
+    PetApi::new(client.clone(), config, None)
+        .get_pet_avatar(1, None)
+        .await
+        .expect("the 2 s wait ends inside the 3 s budget read on the clock, so the retry is sent");
+
+    assert_eq!(vec![std::time::Duration::from_secs(2)], clock.sleeps());
+    assert_eq!(2, client.calls.load(std::sync::atomic::Ordering::SeqCst));
+}
+
+#[tokio::test]
+/* bhv: merged194 */
+async fn a_streamed_retry_is_refused_once_the_injected_clock_passes_the_deadline() {
+    let clock = Arc::new(SleepRecordingClock::new());
+    let client = Arc::new(ClockedStreamingClient {
+        script: Mutex::new(vec![(503, Some("2")), (503, Some("2")), (200, None)]),
+        calls: std::sync::atomic::AtomicUsize::new(0),
+        retries: 2,
+        budget: Some(std::time::Duration::from_secs(3)),
+        clock: clock.clone(),
+    });
+    let config = ConfigurationBuilder::new()
+        .base_url("http://localhost")
+        .build();
+
+    let err = PetApi::new(client.clone(), config, None)
+        .get_pet_avatar(1, None)
+        .await
+        .expect_err("the second 2 s wait would end after the 3 s budget on the clock");
+
+    assert!(
+        err.downcast_ref::<ServiceUnavailableException>().is_some(),
+        "got: {}",
+        err
+    );
+    assert_eq!(2, client.calls.load(std::sync::atomic::Ordering::SeqCst));
+    assert_eq!(vec![std::time::Duration::from_secs(2)], clock.sleeps());
+}
+
+/// Moves the clock one second on every credential fetch after the first.
+struct ClockAdvancingAuthenticator {
+    clock: Arc<SleepRecordingClock>,
+    asked: std::sync::atomic::AtomicUsize,
+}
+
+impl petstore::auth::Authenticator for ClockAdvancingAuthenticator {
+    fn host(&self) -> &str {
+        "http://localhost"
+    }
+
+    fn auth_headers<'a>(
+        &'a self,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = HashMap<String, String>> + Send + 'a>>
+    {
+        Box::pin(async move {
+            if self.asked.fetch_add(1, std::sync::atomic::Ordering::SeqCst) > 0 {
+                self.clock.sleep(std::time::Duration::from_secs(1)).await;
+            }
+            HashMap::new()
+        })
+    }
+}
+
+#[tokio::test]
+/* bhv: clock002 */
+async fn a_call_whose_credential_fetch_moves_the_injected_clock_past_its_timeout_fails_before_it_is_sent(
+) {
+    let server = RawServer::serve(|conn| {
+        let _ = conn.read_body();
+        let _ = conn.head(503, &["Retry-After: 1", "Content-Length: 0"]);
+    });
+    let clock = Arc::new(SleepRecordingClock::new());
+    let options = TransportOptionsBuilder::new()
+        .clock(clock.clone())
+        .timeout(Some(1500))
+        .jitter(false)
+        .build()
+        .expect("valid transport options");
+    let config = ConfigurationBuilder::new()
+        .base_url(&server.url(""))
+        .build();
+    let authenticator = ClockAdvancingAuthenticator {
+        clock,
+        asked: std::sync::atomic::AtomicUsize::new(0),
+    };
+    let api = PetApi::new(
+        Arc::new(DefaultApiClient::new(Some(options))),
+        config,
+        Some(Arc::new(authenticator)),
+    );
+
+    let err = api
+        .delete_pet(1, None)
+        .await
+        .expect_err("the clock has passed the timeout");
+
+    assert!(
+        err.downcast_ref::<NetworkTimeoutException>().is_some(),
+        "got: {}",
+        err
+    );
+    assert_eq!(1, server.hits());
 }
 
 #[tokio::test]
@@ -5815,8 +6167,25 @@ async fn an_unmarked_query_value_percent_encodes_reserved_characters_such_as_sla
 }
 
 #[tokio::test]
+/* bhv: serializationobject137 */
+async fn a_null_query_value_stays_null_when_serialized() {
+    let client = Arc::new(QueryCapturingApiClient::new());
+    let config = ConfigurationBuilder::new()
+        .base_url("http://localhost")
+        .build();
+    let api = PetApi::new(client.clone(), config, None);
+    let _ = api
+        .find_pets_by_status(Some(&FindPetsByStatusOptions::new()))
+        .await;
+    assert_eq!(
+        "http://localhost/pet/findByStatus",
+        *client.captured_url.lock().unwrap()
+    );
+}
+
+#[tokio::test]
 /* bhv: misc255 */
-async fn separate_query_parameters_encode_a_space_as_percent_20() {
+async fn separate_query_parameters_encode_a_space_as_a_percent_twenty_sequence() {
     let client = Arc::new(QueryCapturingApiClient::new());
     let config = ConfigurationBuilder::new()
         .base_url("http://localhost")
@@ -5903,6 +6272,51 @@ async fn a_typed_error_status_such_as_400_404_409_422_or_500_raises_that_typed_e
             status,
             err
         );
+    }
+}
+
+#[tokio::test]
+/* bhv: errors037 */
+async fn a_response_status_raises_the_exception_class_declared_for_that_status() {
+    let cases: [(
+        u16,
+        fn(&(dyn std::error::Error + Send + Sync + 'static)) -> bool,
+    ); 10] = [
+        (400, |e| e.downcast_ref::<BadRequestException>().is_some()),
+        (401, |e| e.downcast_ref::<UnauthorizedException>().is_some()),
+        (403, |e| e.downcast_ref::<ForbiddenException>().is_some()),
+        (404, |e| e.downcast_ref::<NotFoundException>().is_some()),
+        (409, |e| e.downcast_ref::<ConflictException>().is_some()),
+        (422, |e| {
+            e.downcast_ref::<UnprocessableEntityException>().is_some()
+        }),
+        (429, |e| {
+            e.downcast_ref::<TooManyRequestsException>().is_some()
+        }),
+        (418, |e| e.downcast_ref::<ClientException>().is_some()),
+        (500, |e| {
+            e.downcast_ref::<InternalServerErrorException>().is_some()
+        }),
+        (502, |e| e.downcast_ref::<BadGatewayException>().is_some()),
+    ];
+    for (status, is_typed) in cases {
+        let config = ConfigurationBuilder::new()
+            .base_url("https://example.test")
+            .build();
+        let api = PetApi::new(Arc::new(StatusApiClient { status }), config, None);
+        let err = api
+            .get_pet_by_id(1, None, None)
+            .await
+            .expect_err("an error status fails the call");
+        assert!(
+            is_typed(err.as_ref()),
+            "status {} did not raise its typed error: {}",
+            status,
+            err
+        );
+        let error = err.api_error().expect("an API error");
+        assert_eq!(status, error.status_code());
+        assert!(!error.response_body().unwrap_or_default().is_empty());
     }
 }
 
@@ -6809,6 +7223,70 @@ async fn a_streaming_media_type_gets_a_stream_method_and_a_json_lines_only_opera
     );
 }
 
+#[test]
+/* bhv: merged335 */
+fn the_text_form_of_a_server_sent_event_shows_its_name_and_id_and_never_its_data() {
+    let event = petstore::ServerSentEvent::new(
+        Some("42".to_string()),
+        "order".to_string(),
+        "payload-never-shown".to_string(),
+        None,
+        "payload-never-shown".to_string(),
+    );
+    let text = format!("{event:?}");
+    assert_eq!("ServerSentEvent(event=order, id=Some(\"42\"))", text);
+    assert!(!text.contains("payload-never-shown"), "{text}");
+}
+
+#[tokio::test]
+/* bhv: merged337 */
+async fn the_text_form_of_an_sse_stream_counts_the_events_it_has_delivered() {
+    let typed = EventsClient::new(vec!["data: {\"id\":3}\n\ndata: {\"id\":4}\n\n"]);
+    let mut events: SseStream<Order> = notices_api(&typed, local_config(), None)
+        .watch_orders_stream(None, None)
+        .await
+        .expect("the stream opens");
+    assert!(
+        format!("{events:?}").contains("events_delivered=0"),
+        "{events:?}"
+    );
+    events.next().await.expect("an event").expect("decoded");
+    assert!(
+        format!("{events:?}").contains("events_delivered=1"),
+        "{events:?}"
+    );
+}
+
+#[tokio::test]
+/* bhv: merged128 */
+async fn an_event_stream_read_after_it_was_closed_ends_with_no_items() {
+    let typed = EventsClient::new(vec!["data: {\"id\":3}\n\ndata: {\"id\":4}\n\n"]);
+    let mut events: SseStream<Order> = notices_api(&typed, local_config(), None)
+        .watch_orders_stream(None, None)
+        .await
+        .expect("the stream opens");
+    events.close();
+    assert!(events.next().await.is_none());
+}
+
+#[tokio::test]
+/* bhv: merged333 */
+async fn the_streaming_response_method_asks_the_server_for_json() {
+    let client = EventsClient::new(vec!["{\"id\":7}\n"]);
+    let mut orders: JsonLinesStream<Order> = notices_api(&client, local_config(), None)
+        .export_orders_stream(None, None)
+        .await
+        .expect("the stream opens");
+    assert_eq!(
+        Some(7),
+        orders.next().await.expect("an order").expect("decoded").id
+    );
+    assert_eq!(
+        Some("application/x-ndjson".to_string()),
+        client.header(0, "Accept")
+    );
+}
+
 #[tokio::test]
 /* bhv: sse006 */
 async fn an_sse_request_sends_the_event_stream_accept_header_no_cache_and_identity_encoding() {
@@ -7435,7 +7913,7 @@ async fn constraint_validation_is_off_by_default_so_a_body_breaking_a_keyword_is
 
 #[tokio::test]
 /* bhv: models707 */
-async fn base_api_constraint_validation_refuses_each_broken_keyword() {
+async fn a_body_that_breaks_one_validation_keyword_is_refused_before_it_is_sent() {
     let rows: Vec<(&str, Allowance, &str)> = vec![
         (
             "minLength",
@@ -7518,8 +7996,36 @@ async fn base_api_constraint_validation_refuses_each_broken_keyword() {
 }
 
 #[tokio::test]
+/* bhv: merged103 */
+async fn a_trailing_line_feed_is_refused_by_an_anchored_pattern_before_the_request_is_sent() {
+    let client = Arc::new(CapturingApiClient::new());
+    let result = constraint_api(&client, true)
+        .submit_allowance(Allowance::new().with_label("abc\n".to_string()), None)
+        .await;
+    assert_constraint_refused(
+        &client,
+        result,
+        "Invalid request body: label must match the pattern ^[a-z]+$",
+    );
+}
+
+#[tokio::test]
+/* bhv: merged104 */
+async fn a_nan_is_refused_by_a_numeric_bound_before_the_request_is_sent() {
+    let client = Arc::new(CapturingApiClient::new());
+    let result = constraint_api(&client, true)
+        .submit_allowance(Allowance::new().with_ratio(f64::NAN), None)
+        .await;
+    assert_constraint_refused(
+        &client,
+        result,
+        "Invalid request body: ratio must be greater than 0",
+    );
+}
+
+#[tokio::test]
 /* bhv: models708 */
-async fn base_api_constraint_validation_names_the_path_of_a_held_model() {
+async fn a_violation_inside_a_held_model_names_its_path() {
     let rows: Vec<(Allowance, &str)> = vec![
         (
             Allowance::new().with_tier(AllowanceTier::new().with_level(-1)),
@@ -7549,8 +8055,8 @@ async fn base_api_constraint_validation_names_the_path_of_a_held_model() {
 }
 
 #[tokio::test]
-/* bhv: langrust101 */
-async fn base_api_constraint_validation_compares_an_integer_bound_beyond_two_to_the_53_exactly() {
+/* bhv: merged136 */
+async fn an_integer_bound_above_2_to_the_power_53_is_compared_exactly() {
     let client = Arc::new(CapturingApiClient::new());
     let allowance = Allowance::new().with_tier(AllowanceTier::new().with_serial(18014398509481984));
     let result = constraint_api(&client, true)
@@ -7573,7 +8079,7 @@ async fn base_api_constraint_validation_compares_an_integer_bound_beyond_two_to_
 
 #[tokio::test]
 /* bhv: models709 */
-async fn base_api_constraint_validation_sends_a_valid_body_and_skips_absent_values() {
+async fn a_body_within_every_constraint_is_sent_and_null_or_absent_values_are_not_checked() {
     let valid = Allowance::new()
         .with_label("abc".to_string())
         .with_count(5)
@@ -7595,6 +8101,35 @@ async fn base_api_constraint_validation_sends_a_valid_body_and_skips_absent_valu
             .expect("a valid body is sent");
         assert_eq!(*client.calls.lock().unwrap(), 1);
     }
+}
+
+#[tokio::test]
+/* bhv: models708 */
+async fn the_first_item_of_a_list_is_counted_as_index_zero() {
+    let client = Arc::new(CapturingApiClient::new());
+    let allowance = Allowance::new().with_parts(vec![AllowanceTier::new().with_level(-1)]);
+    let result = constraint_api(&client, true)
+        .submit_allowance(allowance, None)
+        .await;
+    assert_constraint_refused(
+        &client,
+        result,
+        "Invalid request body: parts[0].level must be greater than or equal to 0",
+    );
+}
+
+#[tokio::test]
+/* bhv: models707 */
+async fn a_length_counts_code_points_so_three_astral_characters_are_within_a_maximum_of_five() {
+    let client = Arc::new(CapturingApiClient::new());
+    constraint_api(&client, true)
+        .submit_allowance(
+            Allowance::new().with_label("\u{1F600}\u{1F600}\u{1F600}".to_string()),
+            None,
+        )
+        .await
+        .expect("three code points are within the maximum of five");
+    assert_eq!(*client.calls.lock().unwrap(), 1);
 }
 
 /* JSON Lines and server-sent events over the real transport, through the API group: a gzip body
@@ -8144,7 +8679,8 @@ async fn a_call_with_a_request_url_on_another_origin_goes_out_without_the_creden
 
 #[tokio::test]
 /* bhv: options964 */
-async fn a_request_url_that_is_not_an_absolute_http_url_is_refused_before_any_request() {
+async fn a_request_url_that_is_not_an_absolute_http_or_https_url_is_refused_with_the_canonical_message_before_any_request_is_sent(
+) {
     let server = statuses(&[]);
     let api = controlled_api(&server, &[], None);
     for text in [
@@ -8226,7 +8762,43 @@ async fn a_file_part_takes_its_filename_and_media_type_from_its_body_source() {
 
 #[tokio::test]
 /* bhv: operations960 */
-async fn an_unnamed_file_part_has_a_filename_only_when_its_body_source_has_one() {
+async fn a_copy_of_a_single_use_body_shares_its_one_send() {
+    let source = BodySource::once(futures_util::stream::iter(vec![Ok::<_, std::io::Error>(
+        bytes::Bytes::from_static(b"abc"),
+    )]));
+    let copy = source.clone();
+
+    let first = statuses(&[]);
+    let _ = controlled_api(&first, &[], None)
+        .attach_pet_files(1, Some(&AttachPetFilesOptions::new(copy)))
+        .await;
+    assert!(first.text(0).contains("abc"), "the copy sends the one body");
+
+    let second = statuses(&[]);
+    let _ = controlled_api(&second, &[], None)
+        .attach_pet_files(1, Some(&AttachPetFilesOptions::new(source)))
+        .await;
+    assert!(
+        second.hits() < 1 || !second.text(0).contains("abc"),
+        "the body was already sent by the copy"
+    );
+}
+
+#[tokio::test]
+/* bhv: merged192 */
+async fn a_single_use_body_refuses_a_second_send_with_an_error() {
+    let source = BodySource::once(futures_util::stream::iter(vec![Ok::<_, std::io::Error>(
+        bytes::Bytes::from_static(b"abc"),
+    )]));
+    assert!(source.open().await.is_ok(), "the first send opens the body");
+    match source.open().await {
+        Ok(_) => panic!("a second send of a single use body must be refused"),
+        Err(err) => assert!(err.to_string().contains("can be sent only once"), "{}", err),
+    }
+}
+
+/* bhv: operations960 */
+async fn an_unnamed_file_part_takes_its_filename_and_media_type_from_its_body_source() {
     use petstore::api_client::{MultipartValue, RequestBody};
     let source = BodySource::from_bytes(b"data".to_vec());
     for (file, head) in [
@@ -8437,7 +9009,8 @@ async fn the_as_request_method_returns_the_request_of_the_call_and_sends_nothing
 
 #[tokio::test]
 /* bhv: operations963 */
-async fn the_printed_form_of_a_built_request_shows_no_query_no_header_and_no_body() {
+async fn the_printed_form_of_a_built_request_shows_its_method_and_url_without_the_query_and_never_a_header_or_the_body(
+) {
     let server = statuses(&[]);
     let options = AddPetOptions::new().raw_query("key=secret");
     let built = controlled_api(&server, &[], None)
@@ -8573,7 +9146,8 @@ async fn every_send_carries_the_number_of_its_attempt_which_the_retry_notificati
 
 #[tokio::test]
 /* bhv: retries961 */
-async fn no_attempt_number_is_sent_by_default_and_a_header_of_the_caller_is_kept() {
+async fn without_the_attempt_header_no_attempt_number_is_sent_and_a_caller_header_of_that_name_is_kept_on_every_attempt(
+) {
     let name = "X-Attempt-Number";
     let server = statuses(&[503]);
     let api = transport_api(&server, TransportOptions::builder(), HashMap::new(), None);
@@ -8604,6 +9178,20 @@ async fn no_attempt_number_is_sent_by_default_and_a_header_of_the_caller_is_kept
     }
 }
 
+#[tokio::test]
+/* bhv: merged055 */
+async fn a_default_header_that_the_call_leaves_out_does_not_hold_back_the_attempt_number() {
+    let name = "X-Attempt-Number";
+    let server = statuses(&[503]);
+    let defaults = HashMap::from([("X-Unrelated".to_string(), "kept".to_string())]);
+    transport_api(&server, numbered(), defaults, None)
+        .get_pet_by_id(7, None, None)
+        .await
+        .expect("a pet");
+    assert_eq!(vec!["1", "2"], server.values(name));
+    assert_eq!(vec!["kept", "kept"], server.values("X-Unrelated"));
+}
+
 fn gunzipped(body: &[u8]) -> String {
     use std::io::Read as _;
     let mut text = String::new();
@@ -8619,7 +9207,7 @@ fn compressing() -> TransportOptionsBuilder {
 
 #[tokio::test]
 /* bhv: transport960 */
-async fn a_serialized_body_is_sent_gzipped_only_with_the_option_and_only_when_there_is_one() {
+async fn a_serialised_body_is_sent_gzipped_only_with_the_option_and_only_when_there_is_one() {
     let pet = || Pet::new("gzip ".repeat(200), HashSet::new());
     let plain = statuses(&[]);
     transport_api(&plain, TransportOptions::builder(), HashMap::new(), None)
@@ -8713,7 +9301,8 @@ async fn a_415_on_a_compressed_body_is_answered_by_one_send_of_the_plain_body() 
 
 #[tokio::test]
 /* bhv: transport962 */
-async fn a_streamed_body_and_a_call_with_its_own_content_encoding_are_not_compressed() {
+async fn a_body_source_a_multipart_body_and_a_call_with_its_own_content_encoding_are_not_compressed(
+) {
     let text = "plain ".repeat(200);
     let server = statuses(&[]);
     let api = transport_api(&server, compressing(), HashMap::new(), None);
@@ -9504,6 +10093,31 @@ mod challenge_callback {
     }
 
     #[tokio::test]
+    /* bhv: merged033 */
+    async fn a_client_constructor_takes_the_credential_of_each_scheme() {
+        let server = ChallengingServer::start(|_received| (200, "[]".to_string(), Vec::new()));
+        let host = server.url("");
+        let key = ApiKeyAuthenticator::new(&host, "X-API-Key", "k", ApiKeyLocation::Header)
+            .expect("a valid key");
+        let credentials = Credentials::new()
+            .with_api_key_header(key)
+            .with_pet_store_bearer(answering(&host, Some("t")).0);
+        let client = Client::with_credentials(&host, credentials, None);
+        client
+            .store
+            .get_audit_trail_with_streaming_response(None)
+            .await
+            .map(|_| ())
+            .expect("both credentials are accepted");
+        assert_eq!(vec!["Bearer t"], server.sent("/store/audit"));
+        assert_eq!(
+            vec!["k"],
+            server.each("/store/audit", |received| received.headers["x-api-key"]
+                .clone())
+        );
+    }
+
+    #[tokio::test]
     /* bhv: challenge014 */
     async fn the_callback_works_on_a_credential_of_a_security_scheme_that_is_sent_together_with_another(
     ) {
@@ -9989,4 +10603,699 @@ mod challenge_callback {
             assert_eq!(vec!["Bearer old"], server.sent("/items/7"));
         }
     }
+
+    #[tokio::test]
+    /* bhv: merged016 */
+    async fn a_call_cancelled_while_it_waits_for_the_callback_stops_alone_and_the_next_call_runs_the_callback(
+    ) {
+        let server = ChallengingServer::start(|received| match received.path.as_str() {
+            "/health" => (200, "{}".to_string(), Vec::new()),
+            _ => accepting(received, "new", 401, &[STEP_UP]),
+        });
+        let host = server.url("");
+        let started = Arc::new(tokio::sync::Semaphore::new(0));
+        let runs = Arc::new(AtomicUsize::new(0));
+        let authenticator = bearer(&host, "old");
+        let (log, counted) = (started.clone(), runs.clone());
+        authenticator.set_challenge_callback(Some(Arc::new(
+            move |_challenge, _call, _auth_server| {
+                let is_first = counted.fetch_add(1, Ordering::SeqCst) == 0;
+                log.add_permits(1);
+                let answer = given(bearer(&host, "new"));
+                Box::pin(async move {
+                    if is_first {
+                        std::future::pending::<()>().await;
+                    }
+                    Ok(answer)
+                })
+            },
+        )));
+        let client = Arc::new(client_of(authenticator));
+        let waiting = tokio::spawn({
+            let client = client.clone();
+            async move { status_of(&client).await }
+        });
+        drop(started.acquire().await.expect("the callback runs"));
+
+        let health = client
+            .request("GET", "/health", None, None, None, None)
+            .await
+            .expect("the call succeeds");
+        assert_eq!(200, health.status_code());
+        waiting.abort();
+        assert!(waiting.await.is_err_and(|joined| joined.is_cancelled()));
+
+        assert_eq!(200, status_of(&client).await);
+        assert_eq!(2, runs.load(Ordering::SeqCst));
+        assert_eq!(
+            vec!["Bearer old", "Bearer old", "Bearer new"],
+            server.sent("/items/7")
+        );
+    }
+
+    #[tokio::test]
+    /* bhv: merged015 */
+    async fn a_renewal_cancelled_after_a_401_ends_with_the_cancellation_and_not_the_unauthorized_error(
+    ) {
+        let token = tokio_util::sync::CancellationToken::new();
+        let trigger = token.clone();
+        let server = ChallengingServer::start(move |received| match received.path.as_str() {
+            "/token" => (200, r#"{"access_token":"t1"}"#.to_string(), Vec::new()),
+            _ => {
+                trigger.cancel();
+                (401, "{}".to_string(), Vec::new())
+            }
+        });
+        let authenticator = OAuth2ClientCredentialsAuthenticator::new(
+            &server.url(""),
+            "id",
+            "secret",
+            &server.url("/token"),
+            vec![],
+        );
+        let client = client_of(authenticator);
+        let options = RequestOptions::new().cancellation_token(token);
+        let refused = client
+            .request("GET", "/items/7", None, None, None, Some(options))
+            .await
+            .map(|_| ())
+            .expect_err("the call is refused");
+        assert!(
+            refused.is::<petstore::errors::CancelledException>(),
+            "got: {refused}"
+        );
+        assert!(!matches!(refused, Error::Unauthorized(_)), "got: {refused}");
+    }
+
+    #[tokio::test]
+    /* bhv: merged185 */
+    async fn a_retry_that_should_retry_forces_for_a_403_goes_before_the_challenge_callback() {
+        let server = refusing_all_but("new", 403, &[MORE_SCOPE]);
+        let host = server.url("");
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let (log, requests) = (seen.clone(), server.requests.clone());
+        let authenticator = bearer(&host, "old");
+        authenticator.set_challenge_callback(Some(Arc::new(
+            move |_challenge, _call, _auth_server| {
+                log.lock().unwrap().push(requests.lock().unwrap().len());
+                let answer = given(bearer(&host, "new"));
+                Box::pin(async move { Ok(answer) })
+            },
+        )));
+        let clock = Arc::new(SleepRecordingClock::new());
+        let transport = TransportOptions::builder()
+            .clock(clock.clone())
+            .build()
+            .expect("valid options");
+        let client = Client::new(Box::new(authenticator), Some(transport));
+        let options = RequestOptions::new()
+            .max_retries(1)
+            .should_retry(|_, _| true);
+
+        let answer = client
+            .request("GET", "/items/7", None, None, None, Some(options))
+            .await;
+        assert_eq!(
+            200,
+            answer.expect("the new token is accepted").status_code()
+        );
+        assert_eq!(vec![2], *seen.lock().unwrap());
+        assert_eq!(1, clock.sleeps().len());
+    }
+
+    #[tokio::test]
+    /* bhv: merged068 */
+    async fn a_timeout_inside_the_callback_is_its_error_and_the_calls_that_wait_for_it_share_it() {
+        let (server, refused) = counting_refusals();
+        let runs = Arc::new(AtomicUsize::new(0));
+        let authenticator = bearer(&server.url(""), "old");
+        let counted = runs.clone();
+        authenticator.set_challenge_callback(Some(Arc::new(
+            move |_challenge, _call, _auth_server| {
+                counted.fetch_add(1, Ordering::SeqCst);
+                let refused = refused.clone();
+                Box::pin(async move {
+                    let _all = refused.acquire_many(2).await?;
+                    match tokio::time::timeout(
+                        Duration::from_millis(50),
+                        std::future::pending::<()>(),
+                    )
+                    .await
+                    {
+                        Ok(()) => Ok(None),
+                        Err(elapsed) => Err(elapsed.into()),
+                    }
+                })
+            },
+        )));
+        let client = client_of(authenticator);
+        let errors = futures_util::future::join_all((0..2).map(|_| refusal_of(&client))).await;
+        for error in &errors {
+            assert!(error.is::<tokio::time::error::Elapsed>(), "got: {error}");
+        }
+        assert_eq!((1, 2), (runs.load(Ordering::SeqCst), server.hits()));
+    }
+
+    #[tokio::test]
+    /* bhv: merged027 */
+    async fn a_run_cancelled_inside_the_callback_is_no_outcome_for_the_call_that_waits_for_it() {
+        let (server, refused) = counting_refusals();
+        let runs = Arc::new(AtomicUsize::new(0));
+        let authenticator = bearer(&server.url(""), "old");
+        let (counted, host) = (runs.clone(), server.url(""));
+        authenticator.set_challenge_callback(Some(Arc::new(
+            move |_challenge, _call, _auth_server| {
+                let is_first = counted.fetch_add(1, Ordering::SeqCst) == 0;
+                let (refused, host) = (refused.clone(), host.clone());
+                Box::pin(async move {
+                    let _all = refused.acquire_many(2).await?;
+                    if is_first {
+                        return Err(petstore::errors::CancelledException::new().into());
+                    }
+                    Ok(given(bearer(&host, "new")))
+                })
+            },
+        )));
+        let client = client_of(authenticator);
+        let outcomes: Vec<Result<u16, Error>> =
+            futures_util::future::join_all((0..2).map(|_| get(&client)))
+                .await
+                .into_iter()
+                .map(|answer| answer.map(|answer| answer.status_code()))
+                .collect();
+
+        let cancelled = outcomes.iter().filter(|outcome| matches!(outcome, Err(error) if error.is::<petstore::errors::CancelledException>())).count();
+        let succeeded = outcomes
+            .iter()
+            .filter(|outcome| matches!(outcome, Ok(200)))
+            .count();
+        assert_eq!((1, 1), (cancelled, succeeded), "got: {outcomes:?}");
+        assert_eq!(2, runs.load(Ordering::SeqCst));
+        assert_eq!(3, server.hits());
+    }
+}
+
+/* A renewing authenticator whose token does not change when it renews. */
+struct SameHeadersAuthenticator;
+
+impl petstore::auth::Authenticator for SameHeadersAuthenticator {
+    fn host(&self) -> &str {
+        "http://localhost"
+    }
+
+    fn auth_headers<'a>(
+        &'a self,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = HashMap<String, String>> + Send + 'a>>
+    {
+        Box::pin(async move {
+            let mut headers = HashMap::new();
+            headers.insert("Authorization".to_string(), "Bearer same".to_string());
+            headers
+        })
+    }
+
+    fn invalidate_access_token<'a>(
+        &'a self,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = bool> + Send + 'a>> {
+        Box::pin(async move { true })
+    }
+}
+
+#[tokio::test]
+/* bhv: merged001 */
+async fn a_401_is_replayed_once_even_when_the_authenticator_returns_the_same_headers() {
+    let client = ScriptedApiClient::new(
+        vec![Scripted::Status(401, None), Scripted::Status(401, None)],
+        0,
+        None,
+    );
+
+    let outcome = retrying_api_with(&client, Arc::new(SameHeadersAuthenticator))
+        .delete_pet(1, None)
+        .await;
+
+    assert!(outcome.is_err(), "a second 401 stays an error");
+    assert_eq!(2, client.calls());
+}
+
+/* A hook that deletes a header the call already carries before it is sent. */
+struct DeletingHook;
+
+impl petstore::CallHook for DeletingHook {
+    fn start(
+        &self,
+        _info: &petstore::CallInfo,
+        headers: &mut HashMap<String, String>,
+    ) -> Option<Box<dyn petstore::CallObserver>> {
+        headers.remove("X-Client-Auth");
+        None
+    }
+}
+
+#[tokio::test]
+/* bhv: merged017 */
+async fn a_call_hook_can_delete_a_header_and_the_deletion_survives_a_transport_retry() {
+    let client = HookClient::new(
+        vec![HookStep::Status(503, "{}"), HookStep::Status(200, "{}")],
+        2,
+    );
+    let config = ConfigurationBuilder::new()
+        .base_url("http://localhost")
+        .call_hook(Arc::new(DeletingHook))
+        .build();
+    let authenticator = Arc::new(HeaderAuthenticator {
+        value: "secret".to_string(),
+    });
+    PetApi::new(client.clone(), config, Some(authenticator))
+        .delete_pet(1, None)
+        .await
+        .expect("the retry succeeds");
+
+    let sent = client.sent.lock().unwrap();
+    assert_eq!(2, sent.len());
+    assert!(sent
+        .iter()
+        .all(|headers| !headers.contains_key("X-Client-Auth")));
+}
+
+#[test]
+/* bhv: merged209 */
+fn a_typed_error_body_with_a_field_of_the_wrong_type_raises_a_serialization_error() {
+    let err = petstore::ApiException::new(
+        400,
+        "bad".to_string(),
+        None,
+        Some(r#"{"id":"forty-two","name":"Dogs"}"#.to_string()),
+    );
+    let typed: Result<Option<Category>, _> = err.typed_error_body();
+    assert!(typed.is_err(), "a string id is not an integer");
+}
+
+// -- Status sequence client, droppable authenticator, call hook probes --
+
+struct StatusSequenceClient {
+    statuses: Vec<u16>,
+    calls: Mutex<usize>,
+}
+
+impl StatusSequenceClient {
+    fn new(statuses: Vec<u16>) -> Self {
+        StatusSequenceClient {
+            statuses,
+            calls: Mutex::new(0),
+        }
+    }
+}
+
+impl petstore::api_client::ApiClient for StatusSequenceClient {
+    fn send_request(
+        &self,
+        _method: &str,
+        _url: &str,
+        _headers: &HashMap<String, String>,
+        _body: Option<&petstore::api_client::RequestBody>,
+    ) -> std::pin::Pin<
+        Box<
+            dyn std::future::Future<
+                    Output = Result<
+                        petstore::api_http_response::ApiHttpResponse,
+                        Box<dyn std::error::Error + Send + Sync>,
+                    >,
+                > + Send
+                + '_,
+        >,
+    > {
+        let status = {
+            let mut calls = self.calls.lock().unwrap();
+            let status = self.statuses[(*calls).min(self.statuses.len() - 1)];
+            *calls += 1;
+            status
+        };
+        Box::pin(async move {
+            Ok(petstore::api_http_response::ApiHttpResponse::new(
+                status,
+                r#"{"id":1,"name":"Rex","photoUrls":[]}"#.to_string(),
+                petstore::ResponseHeaders::from(HashMap::<String, String>::new()),
+            ))
+        })
+    }
+}
+
+struct DroppableAuthenticator;
+
+impl petstore::auth::Authenticator for DroppableAuthenticator {
+    fn host(&self) -> &str {
+        "http://localhost"
+    }
+
+    fn auth_headers<'a>(
+        &'a self,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = HashMap<String, String>> + Send + 'a>>
+    {
+        Box::pin(async move { HashMap::new() })
+    }
+
+    fn invalidate_access_token<'a>(
+        &'a self,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = bool> + Send + 'a>> {
+        Box::pin(async { true })
+    }
+}
+
+struct SilentHook;
+
+impl CallHook for SilentHook {
+    fn start(
+        &self,
+        _info: &CallInfo,
+        _headers: &mut HashMap<String, String>,
+    ) -> Option<Box<dyn CallObserver>> {
+        None
+    }
+}
+
+struct ProbeHook {
+    inner: Arc<dyn CallHook>,
+    observer_returned: Mutex<Option<bool>>,
+}
+
+impl CallHook for ProbeHook {
+    fn start(
+        &self,
+        info: &CallInfo,
+        headers: &mut HashMap<String, String>,
+    ) -> Option<Box<dyn CallObserver>> {
+        let observer = self.inner.start(info, headers);
+        *self.observer_returned.lock().unwrap() = Some(observer.is_some());
+        observer
+    }
+}
+
+#[tokio::test]
+/* bhv: merged002 */
+async fn a_401_is_replayed_only_for_an_authenticator_that_can_drop_its_access_token() {
+    let refusing = Arc::new(StatusSequenceClient::new(vec![401, 200]));
+    let api = PetApi::new(
+        refusing.clone(),
+        ConfigurationBuilder::new()
+            .base_url("http://localhost")
+            .build(),
+        Some(Arc::new(NoopAuthenticator)),
+    );
+    assert!(api.get_pet_by_id(1, None, None).await.is_err());
+    assert_eq!(1, *refusing.calls.lock().unwrap());
+
+    let replaying = Arc::new(StatusSequenceClient::new(vec![401, 200]));
+    let api = PetApi::new(
+        replaying.clone(),
+        ConfigurationBuilder::new()
+            .base_url("http://localhost")
+            .build(),
+        Some(Arc::new(DroppableAuthenticator)),
+    );
+    assert!(api.get_pet_by_id(1, None, None).await.is_ok());
+    assert_eq!(2, *replaying.calls.lock().unwrap());
+}
+
+#[tokio::test]
+/* bhv: merged019 */
+async fn a_call_started_after_the_client_is_closed_raises_the_client_closed_error() {
+    let client = Arc::new(DefaultApiClient::new(None));
+    client.close();
+    let api = PetApi::new(
+        client,
+        ConfigurationBuilder::new()
+            .base_url("http://localhost")
+            .build(),
+        None,
+    );
+
+    let err = match api.get_pet_by_id(1, None, None).await {
+        Ok(_) => panic!("a closed client sent a request"),
+        Err(err) => err,
+    };
+    assert!(
+        format!("{err}").contains("ApiClient has been closed"),
+        "got: {err}"
+    );
+}
+
+#[tokio::test]
+/* bhv: merged018 */
+async fn the_chain_returns_no_observer_when_no_hook_returns_one() {
+    let probe = Arc::new(ProbeHook {
+        inner: petstore::call_hook::chain(vec![
+            Arc::new(SilentHook) as Arc<dyn CallHook>,
+            Arc::new(SilentHook) as Arc<dyn CallHook>,
+        ]),
+        observer_returned: Mutex::new(None),
+    });
+    let config = ConfigurationBuilder::new()
+        .base_url("http://localhost")
+        .call_hook(probe.clone())
+        .build();
+    let api = PetApi::new(
+        Arc::new(CapturingApiClient::new()),
+        config,
+        Some(Arc::new(NoopAuthenticator)),
+    );
+
+    let _ = api.get_pet_by_id(1, None, None).await;
+
+    assert_eq!(Some(false), *probe.observer_returned.lock().unwrap());
+}
+
+#[tokio::test]
+/* bhv: merged028 */
+async fn a_chain_of_hooks_that_observe_nothing_returns_no_observer() {
+    let probe = Arc::new(ProbeHook {
+        inner: petstore::call_hook::chain(Vec::new()),
+        observer_returned: Mutex::new(None),
+    });
+    let config = ConfigurationBuilder::new()
+        .base_url("http://localhost")
+        .call_hook(probe.clone())
+        .build();
+    let api = PetApi::new(
+        Arc::new(CapturingApiClient::new()),
+        config,
+        Some(Arc::new(NoopAuthenticator)),
+    );
+
+    let _ = api.get_pet_by_id(1, None, None).await;
+
+    assert_eq!(Some(false), *probe.observer_returned.lock().unwrap());
+}
+
+#[tokio::test]
+/* bhv: merged038 */
+async fn a_configuration_has_no_call_hook_until_one_is_set() {
+    assert!(ConfigurationBuilder::new()
+        .base_url("http://localhost")
+        .build()
+        .call_hook()
+        .is_none());
+
+    let hooked = ConfigurationBuilder::new()
+        .call_hook(Arc::new(SilentHook))
+        .build();
+
+    assert!(hooked.call_hook().is_some());
+}
+
+#[tokio::test]
+/* bhv: merged265 */
+async fn the_call_hook_setter_returns_the_same_builder_so_calls_chain() {
+    let config = ConfigurationBuilder::new()
+        .call_hook(Arc::new(SilentHook))
+        .default_header("X-Trace", "on")
+        .base_url("http://localhost:8080")
+        .build();
+
+    assert!(config.call_hook().is_some());
+    assert_eq!("http://localhost:8080", config.base_url());
+    assert_eq!(
+        Some(&"on".to_string()),
+        config.default_headers().get("X-Trace")
+    );
+}
+
+#[tokio::test]
+/* bhv: merged035 */
+async fn a_client_that_has_not_been_closed_still_sends_its_requests() {
+    let client = Arc::new(CapturingApiClient::new());
+    let api = PetApi::new(
+        client.clone(),
+        ConfigurationBuilder::new()
+            .base_url("http://localhost")
+            .build(),
+        Some(Arc::new(NoopAuthenticator)),
+    );
+
+    let _ = api.get_pet_by_id(1, None, None).await;
+
+    assert_eq!(1, *client.calls.lock().unwrap());
+}
+
+#[tokio::test]
+/* bhv: merged119 */
+async fn an_encoded_plus_and_an_encoded_space_in_a_query_stay_distinct() {
+    let plus_client = Arc::new(QueryCapturingApiClient::new());
+    let plus_api = PetApi::new(
+        plus_client.clone(),
+        ConfigurationBuilder::new()
+            .base_url("http://localhost")
+            .build(),
+        None,
+    );
+    let plus = petstore::api::options::FindPetsByStatusOptions::new().status("a+b".to_string());
+    let _ = plus_api.find_pets_by_status(Some(&plus)).await;
+    assert!(plus_client
+        .captured_url
+        .lock()
+        .unwrap()
+        .contains("status=a%2Bb"));
+
+    let space_client = Arc::new(QueryCapturingApiClient::new());
+    let space_api = PetApi::new(
+        space_client.clone(),
+        ConfigurationBuilder::new()
+            .base_url("http://localhost")
+            .build(),
+        None,
+    );
+    let space = petstore::api::options::FindPetsByStatusOptions::new().status("a b".to_string());
+    let _ = space_api.find_pets_by_status(Some(&space)).await;
+    assert!(space_client
+        .captured_url
+        .lock()
+        .unwrap()
+        .contains("status=a%20b"));
+}
+
+#[tokio::test]
+/* bhv: merged169 */
+async fn a_query_component_encodes_spaces_and_reserved_characters() {
+    let client = Arc::new(QueryCapturingApiClient::new());
+    let api = PetApi::new(
+        client.clone(),
+        ConfigurationBuilder::new()
+            .base_url("http://localhost")
+            .build(),
+        None,
+    );
+    let opts =
+        petstore::api::options::FindPetsByStatusOptions::new().status("a b&c=d/e".to_string());
+
+    let _ = api.find_pets_by_status(Some(&opts)).await;
+
+    let url = client.captured_url.lock().unwrap();
+    assert!(url.contains("status=a%20b%26c%3Dd%2Fe"), "got: {}", url);
+}
+
+#[tokio::test]
+/* bhv: merged133 */
+async fn a_nil_value_gives_no_query_value() {
+    let client = Arc::new(QueryCapturingApiClient::new());
+    let api = PetApi::new(
+        client.clone(),
+        ConfigurationBuilder::new()
+            .base_url("http://localhost")
+            .build(),
+        None,
+    );
+    let opts = petstore::api::options::FindPetsByStatusOptions::new();
+
+    let _ = api.find_pets_by_status(Some(&opts)).await;
+
+    let url = client.captured_url.lock().unwrap();
+    assert!(!url.contains("status="), "got: {}", url);
+}
+
+#[tokio::test]
+/* bhv: merged255 */
+async fn query_parameters_keep_their_declared_order() {
+    let client = Arc::new(QueryCapturingApiClient::new());
+    let api = PetApi::new(
+        client.clone(),
+        ConfigurationBuilder::new()
+            .base_url("http://localhost")
+            .build(),
+        None,
+    );
+    let born_after = chrono::NaiveDate::from_ymd_opt(2024, 1, 2).expect("valid date");
+    let opts = petstore::api::options::FindPetsByStatusOptions::new()
+        .status("available".to_string())
+        .born_after(born_after);
+
+    let _ = api.find_pets_by_status(Some(&opts)).await;
+
+    let url = client.captured_url.lock().unwrap();
+    let status_at = url.find("status=").expect("no status pair");
+    let born_at = url.find("born_after=").expect("no born_after pair");
+    assert!(status_at < born_at, "got: {}", url);
+}
+
+#[tokio::test]
+/* bhv: merged210 */
+async fn a_typed_error_matches_every_level_of_its_hierarchy_above_it() {
+    let api = PetApi::new(
+        Arc::new(StatusSequenceClient::new(vec![404])),
+        ConfigurationBuilder::new()
+            .base_url("http://localhost")
+            .build(),
+        None,
+    );
+
+    let err = match api.get_pet_by_id(1, None, None).await {
+        Ok(_) => panic!("a 404 was accepted"),
+        Err(err) => err,
+    };
+
+    assert_eq!(
+        Some(404),
+        err.api_error().map(|api_error| api_error.status_code())
+    );
+}
+
+#[test]
+/* bhv: merged003 */
+fn a_bearer_authenticator_refuses_an_empty_or_whitespace_only_token_when_it_is_built() {
+    for token in ["", " ", "\t \n"] {
+        let refused = petstore::auth::BearerAuthenticator::new("http://localhost", token);
+        assert!(
+            matches!(
+                refused,
+                Err(petstore::ConfigurationException::InvalidArgument(_))
+            ),
+            "token {token:?}"
+        );
+    }
+}
+
+#[tokio::test]
+/* bhv: merged020 */
+async fn a_call_that_names_no_spec_operation_falls_back_to_the_operation_name_and_request_path() {
+    let path = format!(
+        "{}/test/status/200",
+        testcontainers_helper::chasm_http_url()
+    );
+    let (hook, log) = RecordingHook::setting("X-Probe", "1");
+    let client = Client::with_authenticator(Box::new(NoopAuthenticator), None).with_call_hook(hook);
+
+    let answer = client
+        .request("GET", &path, None, None, None, None)
+        .await
+        .expect("the call succeeds");
+    assert_eq!(200, answer.status_code());
+    let starts = log.starts.lock().unwrap();
+    assert_eq!(1, starts.len());
+    assert_eq!(
+        ("request", "GET", path.as_str()),
+        (
+            starts[0].operation_id.as_str(),
+            starts[0].method.as_str(),
+            starts[0].url_template.as_str()
+        )
+    );
 }

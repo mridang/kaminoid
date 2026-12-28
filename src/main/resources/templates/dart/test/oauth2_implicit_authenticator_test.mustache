@@ -47,7 +47,7 @@ void main() {
       expect(url, isNot(contains('state=')));
     });
 
-    test('builds authorization url with state', tags: ['authoauthtwoauthcode007'], () {
+    test('the authorization url carries the state value', tags: ['authoauthtwoauthcode007'], () {
       final auth = _createAuthenticator();
 
       final url = auth.buildAuthorizationUrl('my-state');
@@ -113,13 +113,13 @@ void main() {
       expect(error.toString(), isNot(contains('tok-')));
     });
 
-    test('get host returns configured host', tags: ['authoauthtwoauthcode014'], () {
+    test('the authenticator reports the host it was configured with', tags: ['authoauthtwoauthcode014'], () {
       final auth = _createAuthenticator();
 
       expect(auth.host(), equals('https://api.example.com'));
     });
 
-    test('the implicit authenticator hides its secrets when printed', tags: ['authbasic006'], () {
+    test('the string form of the implicit scheme masks the access token', tags: ['authbasic006'], () {
       final auth = _createAuthenticator();
       auth.setAccessToken('implicit-tok');
 
@@ -155,7 +155,7 @@ void main() {
       expect(() => auth.authHeaders(), throwsStateError);
     });
 
-    test('the implicit flow builds an exact authorize URL with response type token and scopes separated by %20', tags: ['auth049'], () {
+    test('the implicit flow builds an exact authorize URL with response type token and percent encoded scopes', tags: ['auth049'], () {
       expect(
         _createAuthenticator().buildAuthorizationUrl(),
         equals(
@@ -182,7 +182,7 @@ void main() {
       );
     });
 
-    test('generated scheme wrapper uses its spec url and scopes', tags: ['authoauthtwoimplicit006'], () {
+    test('a generated scheme wrapper builds its authorization url from the spec', tags: ['authoauthtwoimplicit006'], () {
       final auth = BrowserAuthImplicitAuthenticator(
         host: 'https://api.example.com',
         clientId: 'cid',

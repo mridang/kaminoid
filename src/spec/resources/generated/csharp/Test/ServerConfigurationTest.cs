@@ -305,7 +305,7 @@ public class ServerConfigurationTest
         DisplayName = "passing null for an enum variable is rejected with an error instead of being substituted"
     )]
     [Trait("bhv", "misc260")]
-    public void PassingNilForAnEnumVariableIsRejectedWithAnErrorInsteadOfBeingSubstituted()
+    public void PassingNullForAnEnumVariableIsRejectedWithAnErrorInsteadOfBeingSubstituted()
     {
         var server = new ServerConfiguration(
             "https://{env}.example.com",
@@ -679,5 +679,51 @@ public class ServerConfigurationTest
             server.GetUrl(new Dictionary<string, string> { ["env"] = "canary" })
         );
         Assert.Contains("'canary'", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact(
+        DisplayName = "a value outside the enum of a later server variable is rejected and the error names that variable"
+    )]
+    [Trait("bhv", "merged215")]
+    public void AValueOutsideTheEnumOfALaterServerVariableIsRejectedAndTheErrorNamesThatVariable()
+    {
+        var server = new ServerConfiguration(
+            "https://{env}.{region}.example.com",
+            null,
+            new Dictionary<string, ServerVariable>
+            {
+                ["env"] = new ServerVariable("api", null, ["api", "staging"]),
+                ["region"] = new ServerVariable("eu", null, ["eu", "us"]),
+            }
+        );
+
+        var ex = Assert.Throws<ArgumentException>(() =>
+            server.GetUrl(new Dictionary<string, string> { ["env"] = "api", ["region"] = "mars" })
+        );
+        Assert.Contains("'region'", ex.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("'env'", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact(
+        DisplayName = "changing the variables of a server configuration after it is built is refused"
+    )]
+    [Trait("bhv", "merged230")]
+    public void ChangingTheVariablesOfAServerConfigurationAfterItIsBuiltIsRefused()
+    {
+        var server = new ServerConfiguration(
+            "https://{env}.example.com",
+            null,
+            new Dictionary<string, ServerVariable>
+            {
+                ["env"] = new ServerVariable("api", null, ["api", "staging"]),
+            }
+        );
+        var variables = (IDictionary<string, ServerVariable>)server.Variables;
+
+        Assert.Throws<NotSupportedException>(() =>
+            variables["env"] = new ServerVariable("prod", null, ["prod"])
+        );
+        Assert.Throws<NotSupportedException>(() => variables.Remove("env"));
+        Assert.Equal("https://api.example.com", server.GetUrl());
     }
 }

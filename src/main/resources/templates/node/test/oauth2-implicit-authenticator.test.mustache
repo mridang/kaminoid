@@ -16,11 +16,12 @@ describe('OAuth2ImplicitAuthenticator', () => {
   });
 
   // bhv: auth049
-  test('the implicit flow builds an exact authorize URL with response type token and scopes separated by %20', () => {
-    const url = authenticator.buildAuthorizationUrl();
+  test('the implicit flow builds an exact authorize URL with response type token and percent encoded scopes', () => {
+    const url = authenticator.buildAuthorizationUrl('a b');
     expect(url).toContain('response_type=token');
     expect(url).toContain('scope=read%20write');
     expect(url).not.toContain('scope=read+write');
+    expect(url).toBe('https://auth.example.com/authorize?response_type=token&client_id=my-client-id&scope=read%20write&state=a%20b');
   });
 
   // bhv: authoauthtwoimplicit003
@@ -43,7 +44,7 @@ describe('OAuth2ImplicitAuthenticator', () => {
   });
 
   // bhv: authoauthtwoauthcode007
-  test('builds authorization url with state', () => {
+  test('the authorization url carries the state value', () => {
     const url = authenticator.buildAuthorizationUrl('my-state');
     expect(url).toContain('state=my-state');
   });
@@ -125,12 +126,12 @@ describe('OAuth2ImplicitAuthenticator', () => {
   });
 
   // bhv: authoauthtwoauthcode014
-  test('get host returns configured host', () => {
+  test('the authenticator reports the host it was configured with', () => {
     expect(authenticator.getHost()).toBe('https://api.example.com');
   });
 
   // bhv: authbasic006
-  it('the implicit authenticator hides its secrets when printed', () => {
+  it('the string form of the implicit scheme masks the access token', () => {
     authenticator.setAccessToken('implicit-tok');
     expect(util.inspect(authenticator)).not.toContain('implicit-tok');
     expect(JSON.stringify(authenticator)).not.toContain('implicit-tok');

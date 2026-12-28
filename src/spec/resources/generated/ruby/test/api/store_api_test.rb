@@ -117,7 +117,7 @@ describe Petstore::Client::Api::StoreApi do
 
   describe '#search_store content-encoded header' do
     # bhv: operations121
-    it 'searchStore sends the content header X Filter as the ObjectSerializer JSON' do
+    it 'search store sends the content header x filter as the object serializer JSON' do
       api, captured = capture_wire_request('[]')
       api.search_store(Petstore::Client::Api::Options::SearchStoreOptions.new(x_filter: { 'k' => 'v' }))
       _(captured.pop[:headers]['x-filter']).must_equal('{"k":"v"}')
@@ -306,6 +306,27 @@ describe Petstore::Client::Api::StoreApi do
       _(result).wont_be_nil
       _(result.id).wont_be_nil
     end
+
+    # bhv: merged025
+    it 'a call with a null body and an order still sends the json body' do
+      api, captured = capture_wire_request('{"id":1}')
+      order = Petstore::Client::Models::Order.new(
+        id: 1,
+        pet_id: 12_345,
+        quantity: 1,
+        ship_date: Time.now.utc.iso8601,
+        status: 'placed',
+        complete: false
+      )
+
+      api.place_order(order)
+
+      sent = captured.pop
+      _(sent[:headers]['content-type']).must_include 'application/json'
+      _(sent[:body]).wont_be_empty
+      _(JSON.parse(sent[:body])['id']).must_equal 1
+      _(JSON.parse(sent[:body])['complete']).must_equal false
+    end
   end
 
   describe '#get_inventory_with_http_info' do
@@ -444,7 +465,7 @@ describe Petstore::Client::Api::StoreApi do
     end
 
     # bhv: operations112
-    it 'getStockItem decodes the int enum and the nested arrays' do
+    it 'get stock item decodes the int enum and the nested arrays' do
       block = doc_block('get_stock_item')
       _(block.first).must_equal '# Returns a stock item exercising int-enum, non-lowercase enum and nested-container fields.'
       _(block.grep(/\A# @param options \[GetStockItemOptions\]/).size).must_equal 1
@@ -472,7 +493,7 @@ describe Petstore::Client::Api::StoreApi do
     end
 
     # bhv: operations107
-    it 'getBySwatch omits the optional query parameter and header when they are not set' do
+    it 'get by swatch omits the optional query parameter and header when they are not set' do
       api, captured = capture_wire_request('{"id":1,"name":"x"}')
       api.get_by_swatch(Petstore::Client::Models::Swatch::BLUE)
       request = captured.pop
@@ -496,7 +517,7 @@ describe Petstore::Client::Api::StoreApi do
     end
 
     # bhv: retries976
-    it 'an operation whose document turns retries off is sent once whatever max retries and should_retry say' do
+    it 'an operation whose document turns retries off is sent once whatever max retries and shouldRetry say' do
       store, server, hits = unavailable
       account = Petstore::Client::Models::Account.new(username: 'u', password: Petstore::Client::SecretString.new('p'))
       options = Petstore::Client::Api::Options::CreateAccountOptions.new(max_retries: 3, should_retry: ->(_retry, _by_default) { true })
@@ -508,7 +529,7 @@ describe Petstore::Client::Api::StoreApi do
     end
 
     # bhv: retries977
-    it 'the should_retry of the per call options decides for that call only' do
+    it 'the shouldRetry of the per call options decides for that call only' do
       store, server, hits = unavailable
       options = Petstore::Client::Api::Options::GetBySwatchOptions.new(should_retry: ->(_retry, _by_default) { false })
       blue = Petstore::Client::Models::Swatch::BLUE
@@ -524,7 +545,7 @@ describe Petstore::Client::Api::StoreApi do
 
   describe '#create_account' do
     # bhv: operations098
-    it 'createAccount sends the writeOnly password and decodes the readOnly id' do
+    it 'create account sends the write only password and decodes the read only id' do
       api, captured = capture_wire_request('{"id":9,"username":"ann"}')
       account = Petstore::Client::Models::Account.new(username: 'ann', password: Petstore::Client::SecretString.new('hunter2'))
       result = api.create_account(account)
@@ -548,7 +569,7 @@ describe Petstore::Client::Api::StoreApi do
 
   describe 'model responses' do
     # bhv: operations116
-    it 'getTree decodes the self recursive model' do
+    it 'get tree decodes the self recursive model' do
       api, = capture_wire_request('{"value":"root","child":{"value":"leaf"}}')
       tree = api.get_tree
 
@@ -557,7 +578,7 @@ describe Petstore::Client::Api::StoreApi do
     end
 
     # bhv: operations108
-    it 'getDepartment decodes the mutually recursive models' do
+    it 'get department decodes the mutually recursive models' do
       api, = capture_wire_request('{"name":"Eng","lead":{"name":"Ann","department":{"name":"Eng"}}}')
       department = api.get_department
 
@@ -566,7 +587,7 @@ describe Petstore::Client::Api::StoreApi do
     end
 
     # bhv: operations129
-    it 'a 200 response from reserveStock decodes as the existing reservation' do
+    it 'a 200 response from reserve stock decodes as the existing reservation' do
       api, = capture_wire_request('{"reservationId":31,"quantity":4}')
       result = api.reserve_stock
 
@@ -629,7 +650,7 @@ describe Petstore::Client::Api::StoreApi do
     end
 
     # bhv: operations120
-    it 'reserveStock decodes a 201 body as the new receipt' do
+    it 'reserve stock decodes a 201 body as the new receipt' do
       api, = capture_wire_request(
         '{"receiptCode":"R-1","expiresAt":"2030-01-01T00:00:00Z"}', status: 201
       )
@@ -652,19 +673,19 @@ describe Petstore::Client::Api::StoreApi do
 
   describe 'nested container responses' do
     # bhv: operations109
-    it 'getMatrix decodes an array of integer arrays' do
+    it 'get matrix decodes an array of integer arrays' do
       api, = capture_wire_request('[[1,2],[3]]')
       _(api.get_matrix).must_equal [[1, 2], [3]]
     end
 
     # bhv: operations114
-    it 'getSwatchGroups decodes enum leaves into Swatch' do
+    it 'get swatch groups decodes enum leaves into swatch' do
       api, = capture_wire_request('[{"a":"red"},{"b":"blue"}]')
       _(api.get_swatch_groups).must_equal [{ 'a' => 'red' }, { 'b' => 'blue' }]
     end
 
     # bhv: operations115
-    it 'getTimestampGroups decodes date time leaves into Date' do
+    it 'get timestamp groups decodes date time leaves into date' do
       api, = capture_wire_request('[{"t":"2024-01-01T00:00:00Z"}]')
       result = api.get_timestamp_groups
 
@@ -673,7 +694,7 @@ describe Petstore::Client::Api::StoreApi do
     end
 
     # bhv: operations113
-    it 'getSwatch decodes a bare enum' do
+    it 'get swatch decodes a bare enum' do
       api, = capture_wire_request('"red"')
       _(api.get_swatch).must_equal 'red'
     end
@@ -736,8 +757,8 @@ describe Petstore::Client::Api::StoreApi do
       _(trailing.x_labels).must_equal ['a', 'b', '']
     end
 
-    # bhv: langruby121
-    it 'a declared list header reads every line of a repeated header and keeps empty items' do
+    # bhv: merged054
+    it 'a declared list header reads every line of a repeated header.' do
       headers = Petstore::Client::Api::Options::GetMemoResponseHeaders.from_headers(
         Petstore::Client::ResponseHeaders.new({ 'X-Labels' => ['a', 'b, c,'] })
       )
@@ -837,7 +858,7 @@ describe Petstore::Client::Api::StoreApi do
     }
     constraint_cases.each do |keyword, (attributes, message)|
       # bhv: models707
-      it "refuses a body that breaks #{keyword} before it is sent" do
+      it 'a body that breaks one validation keyword is refused before it is sent' do
         api, client = new_validating_store_api
 
         error = _ { api.submit_allowance(Petstore::Client::Models::Allowance.new(**attributes)) }.must_raise ArgumentError
@@ -848,8 +869,28 @@ describe Petstore::Client::Api::StoreApi do
       end
     end
 
-    # bhv: langruby106
-    it 'a number that is not finite breaks every numeric keyword' do
+    # bhv: merged136
+    it 'an integer bound above 2 to the power 53 is compared exactly so a value one past it is refused' do
+      bound = 9_007_199_254_740_992 + 1
+      validator = Petstore::Client::ConstraintValidator
+
+      _(validator.send(:at_most?, bound, bound)).must_equal true
+      _(validator.send(:at_most?, bound + 1, bound)).must_equal false
+      _(validator.send(:at_most?, bound, 9_007_199_254_740_992.0)).must_equal false
+    end
+
+    # bhv: merged103
+    it 'an anchored pattern refuses a value with a line feed in it' do
+      api, client = new_validating_store_api
+
+      error = _ { api.submit_allowance(Petstore::Client::Models::Allowance.new(badges: Set.new([Petstore::Client::Models::AllowanceBadge.new(code: "ABC\n")]))) }.must_raise ArgumentError
+
+      _(error.message).must_equal 'Invalid request body: badges[0].code must match the pattern ^[A-Z]+$'
+      _(client.methods_sent).must_be_empty
+    end
+
+    # bhv: merged155
+    it 'a number that is not finite breaks every numeric constraint keyword.' do
       {
         Petstore::Client::Models::Allowance.new(ratio: Float::INFINITY) => 'ratio must be less than 1',
         Petstore::Client::Models::Allowance.new(fee: BigDecimal('NaN')) => 'fee must be less than or equal to 100',
@@ -876,7 +917,7 @@ describe Petstore::Client::Api::StoreApi do
     }
     tier_cases.each do |message, attributes|
       # bhv: models708
-      it "names the path of a violation inside a held model: #{message}" do
+      it 'a violation inside a held model names its path' do
         api, client = new_validating_store_api
 
         error = _ { api.submit_allowance(Petstore::Client::Models::Allowance.new(**attributes)) }.must_raise ArgumentError
@@ -887,8 +928,37 @@ describe Petstore::Client::Api::StoreApi do
       end
     end
 
+    # bhv: models708
+    it 'a violation inside a list of models names the item index' do
+      api, client = new_validating_store_api
+
+      error = _ { api.submit_allowance(Petstore::Client::Models::Allowance.new(parts: [Petstore::Client::Models::AllowanceTier.new(level: 0), Petstore::Client::Models::AllowanceTier.new(level: -1)])) }.must_raise ArgumentError
+
+      _(error.message).must_equal 'Invalid request body: parts[1].level must be greater than or equal to 0'
+      _(client.methods_sent).must_be_empty
+    end
+
+    # bhv: models708
+    it 'the first item of a list is counted as index zero' do
+      api, client = new_validating_store_api
+
+      error = _ { api.submit_allowance(Petstore::Client::Models::Allowance.new(parts: [Petstore::Client::Models::AllowanceTier.new(level: -1)])) }.must_raise ArgumentError
+
+      _(error.message).must_equal 'Invalid request body: parts[0].level must be greater than or equal to 0'
+      _(client.methods_sent).must_be_empty
+    end
+
     # bhv: models709
-    it 'sends a body within every constraint and does not check null or absent values' do
+    it 'null and absent values are not checked' do
+      api, client = new_validating_store_api
+
+      api.submit_allowance(Petstore::Client::Models::Allowance.new(label: nil, tier: Petstore::Client::Models::AllowanceTier.new))
+
+      _(client.methods_sent).must_equal %w[POST]
+    end
+
+    # bhv: models709
+    it 'a body within every constraint is sent' do
       api, client = new_validating_store_api
       valid = Petstore::Client::Models::Allowance.new(
         label: 'abc', count: 10, ratio: 0.5, step: 15, codes: %w[a b c], limits: { 'a' => 1, 'b' => 2 },

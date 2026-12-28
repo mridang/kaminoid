@@ -16,19 +16,19 @@ describe Petstore::Client::SecretString do
     _(secret.to_json).must_equal '"***"'
   end
 
-  # bhv: langruby103
-  it 'refuses to be marshalled so the value is never written' do
+  # bhv: merged293
+  it 'the native serialisation of a secret is refused so the value is never written.' do
     error = _(-> { Marshal.dump(Petstore::Client::SecretString.new('hunter2')) }).must_raise TypeError
     _(error.message).must_equal 'SecretString cannot be marshalled'
   end
 
   # bhv: secretstring002
-  it 'reveals the value only through the accessor' do
+  it 'only the accessor reveals the value' do
     _(Petstore::Client::SecretString.new('hunter2').expose).must_equal 'hunter2'
   end
 
   # bhv: secretstring003
-  it 'two secrets with the same value are equal' do
+  it 'a secret is built from a plain string and equality compares the values' do
     secret = Petstore::Client::SecretString
     _(secret.new('a')).must_equal secret.new('a')
     _(secret.new('a').hash).must_equal secret.new('a').hash
@@ -36,7 +36,23 @@ describe Petstore::Client::SecretString do
   end
 
   # bhv: secretstring003
-  it 'refuses a value that is not a string' do
+  it 'a copy keeps the value' do
+    secret = Petstore::Client::SecretString.new('hunter2')
+    _(secret.dup.expose).must_equal 'hunter2'
+    _(secret.clone.expose).must_equal 'hunter2'
+  end
+
+  # bhv: secretstring003
+  it 'a null value is refused' do
     _ { Petstore::Client::SecretString.new(nil) }.must_raise TypeError # steep:ignore ArgumentTypeMismatch
+  end
+
+  # bhv: merged189
+  it 'a secret held in a nested value prints as the placeholder at any depth' do
+    secret = Petstore::Client::SecretString.new('hunter2')
+    nested = { outer: [{ inner: secret }] }
+    _(nested.inspect).wont_include 'hunter2'
+    _(nested.inspect).must_include '***'
+    _(nested.to_s).wont_include 'hunter2'
   end
 end

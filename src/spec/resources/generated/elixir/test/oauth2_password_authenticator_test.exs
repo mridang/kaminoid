@@ -65,8 +65,8 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
 
     # The authenticator generated for the spec's password scheme passes its
     # token and refresh URLs to the flow in the right places.
-    @tag bhv: "langelixir018"
-    test "a password scheme authenticator keeps its credentials and the endpoint URLs declared" do
+    @tag bhv: "merged186"
+    test "a scheme authenticator keeps the credentials and urls the spec declares" do
       auth =
         PetstoreClient.Auth.OAuth.LegacyAuthPasswordAuthenticator.new(
           "https://api.example.com",
@@ -126,7 +126,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
     end
 
     @tag bhv: "authoauthtwoclientcred011"
-    test "the token request carries the client id and client secret" do
+    test "the token request sends the client id and secret" do
       fake_client =
         FakeApiClient.new([
           %PetstoreClient.ApiHttpResponse{
@@ -321,7 +321,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
     end
 
     @tag bhv: "authoauthtwopassword017"
-    test "the first grant goes to token Url and the refresh grant to refresh Url" do
+    test "the first grant goes to token url and the refresh grant to refresh url" do
       fake_client =
         FakeApiClient.new([
           %PetstoreClient.ApiHttpResponse{
@@ -678,7 +678,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
     end
 
     @tag bhv: "authbasic006"
-    test "the string form of the authenticator masks its secret" do
+    test "the string form of an oauth scheme masks the client secret" do
       auth = create_authenticator()
 
       refute inspect(auth) =~ "my-client-secret"
@@ -719,7 +719,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
     end
 
     @tag bhv: "authoauthtwopassword950"
-    test "the password authenticator sends its token parameters hands its token to the listener and revokes it with its own client authentication" do
+    test "the password authenticator sends its token parameters, hands its token to the listener and revokes it with its own client authentication" do
       fake_client =
         FakeApiClient.new([
           %PetstoreClient.ApiHttpResponse{

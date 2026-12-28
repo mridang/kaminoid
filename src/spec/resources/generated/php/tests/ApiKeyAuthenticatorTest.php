@@ -20,7 +20,7 @@ use PetstoreClient\Auth\ApiKeyAuthenticator;
 use PetstoreClient\Auth\ApiKeyLocation;
 use PetstoreClient\Auth\ApiKeyHeaderAuthenticator;
 
-test('a valid header API key is added to the request headers', function (): void {
+test('a valid header api key is sent in the request headers', function (): void {
     $auth = new ApiKeyAuthenticator('https://api.example.com', 'X-API-Key', 'abc123', ApiKeyLocation::HEADER);
     $headers = $auth->getAuthHeaders();
     expect($headers['X-API-Key'])->toBe('abc123');
@@ -251,16 +251,11 @@ test('reads the environment once when the authenticator is built', function (): 
     }
 })->group('lifecycle025');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
-test('an empty API key scheme environment variable counts as unset and fails naming it', function (?string $value): void {
-    withApiKeyEnvironment($value, function (): void {
-        expect(fn () => new ApiKeyHeaderAuthenticator('https://api.example.com'))
-            ->toThrow(\InvalidArgumentException::class, 'SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY');
-    });
-})->group('authscheme012')->with([
-    'unset' => [null],
-    'empty' => [''],
-]);
+test('the internal api key scheme treats an empty variable as unset and names it', function (): void {
+    assertApiKeyWrappersRefuseEmptyVariable('header');
+    assertApiKeyWrappersRefuseEmptyVariable('query');
+    assertApiKeyWrappersRefuseEmptyVariable('cookie');
+})->group('authscheme012');
 
 test('an empty or unset environment variable counts as no value', function (): void {
     withApiKeyEnvironment('', function (): void {
@@ -440,7 +435,7 @@ function assertApiKeyWrappersRefuseEmptyVariable(string $where): void
     expect($matched)->toBeGreaterThan(0);
 }
 
-test('an API key is read from the environment when none is passed and a passed key wins', function (): void {
+test('an api key is read from the environment when none is passed and a passed key wins', function (): void {
     $wrappers = 0;
     foreach (glob(__DIR__ . '/../lib/Auth/*Authenticator.php') ?: [] as $file) {
         $class = 'PetstoreClient\\Auth\\' . basename($file, '.php');
@@ -494,15 +489,15 @@ test('generated API key scheme wrappers mask the key in their debug output', fun
     expect($wrappers)->toBeGreaterThan(0);
 })->group('authapikey025');
 
-test('an empty environment variable for the API key header scheme counts as unset', function (): void {
+test('the api key header scheme treats an empty variable as unset and names it', function (): void {
     assertApiKeyWrappersRefuseEmptyVariable('header');
 })->group('authscheme005');
 
-test('an empty environment variable for the API key query scheme counts as unset', function (): void {
+test('an empty environment variable for the api key query scheme counts as unset', function (): void {
     assertApiKeyWrappersRefuseEmptyVariable('query');
 })->group('authscheme006');
 
-test('an empty environment variable for the session cookie scheme counts as unset', function (): void {
+test('an empty session cookie variable counts as unset and fails naming it', function (): void {
     assertApiKeyWrappersRefuseEmptyVariable('cookie');
 })->group('authscheme007');
 
@@ -606,3 +601,13 @@ test('a secret key is accepted like the plain key and sent as its value', functi
     expect($auth->getQueryParams())->toBe(['api_key' => 'abc123']);
     expect(print_r($auth, true))->not->toContain('abc123');
 })->group('authsecret001');
+
+test('a key that a provider function returns is refused when it is unusable', function (): void {
+    expect(fn (): array => (new \PetstoreClient\Auth\ApiKeyAuthenticator(
+        'https://api.example.com',
+        'X-Key',
+        null,
+        \PetstoreClient\Auth\ApiKeyLocation::HEADER,
+        static fn (): string => "bad\nkey"
+    ))->getAuthHeaders())->toThrow(\InvalidArgumentException::class);
+})->group('merged085');

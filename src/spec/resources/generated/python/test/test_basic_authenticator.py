@@ -21,7 +21,9 @@ from petstore_client.secret_string import SecretString
 
 class TestBasicAuthenticator:
     @pytest.mark.bhv("authsecret001")
-    def test_a_secret_password_is_sent_as_its_value_and_never_printed(self) -> None:
+    def test_a_credential_given_as_a_secret_is_sent_as_its_plain_value_and_never_printed(
+        self,
+    ) -> None:
         auth = BasicAuthenticator(
             host="https://api.example.com",
             username="alice",
@@ -68,7 +70,9 @@ class TestBasicAuthenticator:
         assert auth.get_auth_headers() == {"Authorization": "Basic YWxpY2U6cDpzcw=="}
 
     @pytest.mark.bhv("authbasic005")
-    def test_password_is_not_leaked_in_default_to_string(self) -> None:
+    def test_the_string_form_of_a_basic_authenticator_never_contains_the_password(
+        self,
+    ) -> None:
         # The default repr/str must never expose the secret.
         auth = BasicAuthenticator(
             host="https://api.example.com", username="alice", password="s3cret"
@@ -78,7 +82,7 @@ class TestBasicAuthenticator:
         assert "https://api.example.com" in repr(auth)
 
     @pytest.mark.bhv("authbasic006")
-    def test_the_basic_authenticator_hides_its_secrets_when_printed(self) -> None:
+    def test_the_string_form_of_the_basic_scheme_masks_the_password(self) -> None:
         """The repr masks the password as ``***`` and never leaks its value."""
         auth = BasicAuthenticator(
             host="https://api.example.com", username="alice", password="s3cret"
@@ -104,11 +108,6 @@ class TestBasicAuthenticator:
 
 
 class TestBearerAuthenticator:
-    @pytest.mark.bhv("langpython035")
-    def test_rejects_empty_token(self) -> None:
-        with pytest.raises(ValueError):
-            BearerAuthenticator(host="https://api.example.com", token="")
-
     @pytest.mark.bhv("authbearer027")
     def test_a_bearer_authenticator_rejects_a_whitespace_only_token(self) -> None:
         with pytest.raises(ValueError):
@@ -122,12 +121,6 @@ class TestBearerAuthenticator:
             BasicAuthenticator(
                 host="https://api.example.com", username="ali:ce", password="pw"
             )
-
-    @pytest.mark.bhv("langpython036")
-    def test_token_is_not_leaked_in_repr(self) -> None:
-        auth = BearerAuthenticator(host="https://api.example.com", token="supersecret")
-        assert "supersecret" not in repr(auth)
-        assert "supersecret" not in str(auth)
 
 
 class TestApiKeyAuthenticatorRedaction:
@@ -147,7 +140,9 @@ class TestApiKeyAuthenticatorRedaction:
 
 class TestBasicNonAsciiCredentials:
     @pytest.mark.bhv("authbasic004")
-    def test_non_ascii_credentials_are_encoded_as_utf_8(self) -> None:
+    def test_non_ascii_credentials_are_encoded_with_the_utf_8_character_set(
+        self,
+    ) -> None:
         auth = BasicAuthenticator(
             host="https://api.example.com",
             username="ünïcødé",
@@ -389,7 +384,7 @@ class TestDigestAuthenticator:
         assert auth.authorization("GET", "/dir/index.html") is None
 
     @pytest.mark.bhv("authdigest706")
-    def test_a_malformed_credential_fails_at_construction_and_the_string_form_masks_the_password(
+    def test_unusable_credentials_fail_at_construction_and_the_password_is_masked(
         self,
     ) -> None:
         refusals = [

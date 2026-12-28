@@ -413,7 +413,7 @@ class TestMetrics:
         assert dict(point.attributes or {}) == dict(span.attributes or {})
 
     @pytest.mark.bhv("clock001")
-    async def test_the_duration_is_measured_on_the_clock_the_client_was_built_with_and_not_the_system_clock(
+    async def test_a_call_hook_is_told_the_duration_measured_on_the_injected_clock(
         self, recorded: _Recorded, fake_clock: Any
     ) -> None:
         await recorded.api(_Ticking(fake_clock, seconds=2.5)).get()
@@ -478,3 +478,15 @@ class TestProviders:
 
         assert result.status_code == 200
         assert 'traceparent' not in transport.sent[0]
+
+
+class TestSharedMetricInstruments:
+    @pytest.mark.bhv("merged246")
+    async def test_metric_instruments_carry_a_name_and_a_unit_but_no_description(self, recorded: _Recorded) -> None:
+        await recorded.api(_Transport(_OK)).get()
+
+        for name in ('http.client.request.count', 'http.client.request.duration'):
+            _, metric = recorded.metric(name)
+            assert metric.name == name
+            assert metric.unit
+            assert not metric.description

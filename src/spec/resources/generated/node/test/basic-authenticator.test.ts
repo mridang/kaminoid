@@ -10,6 +10,7 @@
 import { SecretString } from "../src/secret-string.js";
 import * as util from "node:util";
 import { BasicAuthenticator } from "../src/auth/basic-authenticator.js";
+import { BearerAuthenticator } from "../src/auth/bearer-authenticator.js";
 import { DigestAuthenticator } from "../src/auth/digest-authenticator.js";
 
 describe("BasicAuthenticator", () => {
@@ -25,7 +26,7 @@ describe("BasicAuthenticator", () => {
   });
 
   // bhv: authbasic004
-  it("non-ASCII credentials are encoded as UTF-8", () => {
+  it("non-ASCII credentials are encoded with the UTF-8 character set", () => {
     const auth = new BasicAuthenticator(
       "https://api.example.com",
       "ünïcødé",
@@ -110,7 +111,7 @@ describe("BasicAuthenticator", () => {
   });
 
   // bhv: authbasic006
-  it("the basic authenticator hides its secrets when printed", () => {
+  it("the string form of the basic scheme masks the password", () => {
     // authenticator-secret-in-default-string-repr: the default inspect/JSON
     // representation must never expose the stored password.
     const auth = new BasicAuthenticator(
@@ -184,6 +185,24 @@ describe("BasicAuthenticator", () => {
         Authorization:
           "Basic " + Buffer.from("alice:pw-value").toString("base64"),
       });
+    });
+
+    // bhv: authbasic012
+    it("an empty variable counts as unset", () => {
+      process.env[userVariable] = "";
+      process.env[secretVariable] = "x";
+      expect(
+        () =>
+          new BasicAuthenticator(
+            "https://api.example.com",
+            undefined,
+            undefined,
+          ),
+      ).toThrow(
+        new TypeError(
+          `Basic auth username is required: pass it explicitly or set ${userVariable}`,
+        ),
+      );
     });
 
     // bhv: authbasic013
@@ -289,8 +308,8 @@ describe("DigestAuthenticator", () => {
     expect(auth.getAuthHeaders()).toEqual({});
   });
 
-  // bhv: authdigest701
-  it("the SHA 256 digest answer to the RFC 7616 example challenge has the expected response", () => {
+  // bhv: merged325
+  it("the sha256 digest matches the published known answers", () => {
     for (const [algorithm, response] of [
       [
         "SHA-256",
@@ -341,7 +360,7 @@ describe("DigestAuthenticator", () => {
   });
 
   // bhv: authdigest706
-  it("a malformed credential fails at construction and the string form masks the password", () => {
+  it("unusable credentials fail at construction and the password is masked", () => {
     expect(() => new DigestAuthenticator(host, "", secret)).toThrow(
       new TypeError("Digest username must not be empty"),
     );
@@ -369,7 +388,7 @@ describe("DigestAuthenticator", () => {
   });
 
   // bhv: authsecret001
-  it("a secret credential is accepted like the plain one and sent as its value", () => {
+  it("a credential given as a secret is sent as its plain value and never printed", () => {
     const auth = new BasicAuthenticator(
       "https://api.example.com",
       "alice",
@@ -379,5 +398,87 @@ describe("DigestAuthenticator", () => {
       "Basic YWxpY2U6czNjcmV0",
     );
     expect(util.inspect(auth)).not.toMatch(/s3cret|opaque-value|abc123/);
+  });
+});
+
+describe("BasicAuthenticator credential checks and printed output", () => {
+  // bhv: merged244
+  it("malformed basic credentials are rejected when the authenticator is built", () => {
+    expect(
+      () =>
+        new BasicAuthenticator("https://api.example.com", "ali:ce", "s3cret"),
+    ).toThrow(TypeError);
+    expect(
+      () =>
+        new BasicAuthenticator(
+          "https://api.example.com",
+          "alice",
+          "line\nbreak",
+        ),
+    ).toThrow(TypeError);
+    expect(
+      () =>
+        new BasicAuthenticator(
+          "https://api.example.com",
+          "alice\u0000",
+          "s3cret",
+        ),
+    ).toThrow(TypeError);
+  });
+
+  // bhv: merged297
+  it("the printed output of each authenticator hides its secret.", () => {
+    const basic = new BasicAuthenticator(
+      "https://api.example.com",
+      "alice",
+      "basic-secret-297",
+    );
+    const bearer = new BearerAuthenticator(
+      "https://api.example.com",
+      "bearer-secret-297",
+    );
+    for (const auth of [basic, bearer]) {
+      expect(util.inspect(auth, { depth: null })).not.toContain("secret-297");
+      expect(JSON.stringify(auth)).not.toContain("secret-297");
+      expect(`${String(auth)}`).not.toContain("secret-297");
+    }
+  });
+});
+
+describe("BasicAuthenticator shared checks", () => {
+  // bhv: merged244
+  it("malformed basic credentials are rejected when the authenticator is built", () => {
+    expect(
+      () => new BasicAuthenticator("https://api.example.com", "bad:user", "pw"),
+    ).toThrow(TypeError);
+    expect(
+      () =>
+        new BasicAuthenticator(
+          "https://api.example.com",
+          "user",
+          "pass\u0000word",
+        ),
+    ).toThrow(TypeError);
+    expect(
+      () =>
+        new BasicAuthenticator(
+          "https://api.example.com",
+          "user",
+          "pass\r\nX: y",
+        ),
+    ).toThrow(TypeError);
+  });
+
+  // bhv: merged297
+  it("the printed output of the basic authenticator shows its own name with its password redacted", () => {
+    const authenticator = new BasicAuthenticator(
+      "https://api.example.com",
+      "alice",
+      "hunter2-secret",
+    );
+    const printed = util.inspect(authenticator);
+    expect(printed).toContain("BasicAuthenticator(");
+    expect(printed).toContain("***");
+    expect(printed).not.toContain("hunter2-secret");
   });
 });

@@ -67,6 +67,33 @@ OAuth2AuthorizationCodeAuthenticator _createAuthenticator() {
 }
 
 void main() {
+  group('authorization code input', () {
+    test(
+      'an empty authorization code is refused with the canonical message',
+      tags: ['merged115'],
+      () async {
+        final auth = OAuth2AuthorizationCodeAuthenticator(
+          '/api/v3',
+          'client-id',
+          'client-secret',
+          'https://auth.example.test/authorize',
+          'https://auth.example.test/token',
+          'https://app.example.test/callback',
+          ['read'],
+        );
+        await expectLater(
+          auth.exchangeCode('   '),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              'Authorization code must not be empty',
+            ),
+          ),
+        );
+      },
+    );
+  });
   group('OAuth2AuthorizationCodeAuthenticator', () {
     test(
       'the configured authorization endpoint and redirect URI reach the URL exactly as configured',
@@ -123,7 +150,7 @@ void main() {
     );
 
     test(
-      'builds authorization url with state',
+      'the authorization url carries the state value',
       tags: ['authoauthtwoauthcode007'],
       () {
         final auth = _createAuthenticator();
@@ -520,6 +547,21 @@ void main() {
     );
 
     test(
+      'an oauth2 authorization code error is a plain error with no source',
+      tags: ['merged141'],
+      () {
+        final error = OAuth2TokenException('the code was already used');
+
+        expect(error, isA<OAuth2TokenException>());
+        expect(error.message, equals('the code was already used'));
+        expect(
+          error.toString(),
+          equals('OAuth2TokenException: the code was already used'),
+        );
+      },
+    );
+
+    test(
       'failed exchange keeps the previous session',
       tags: ['authoauthtwoauthcode013'],
       () async {
@@ -565,7 +607,7 @@ void main() {
     );
 
     test(
-      'get host returns configured host',
+      'the authenticator reports the host it was configured with',
       tags: ['authoauthtwoauthcode014'],
       () {
         final auth = _createAuthenticator();
@@ -737,7 +779,7 @@ void main() {
     );
 
     test(
-      'invalidateAccessToken drops the access token and keeps the refresh token',
+      'invalidate access token drops the access token and keeps the refresh token',
       tags: ['authoauthtwoauthcode016'],
       () async {
         final client = _FakeApiClient();
@@ -772,7 +814,7 @@ void main() {
 
   group('OAuth2AuthorizationCodeAuthenticator wire format', () {
     test(
-      'the authorize URL is exact and separates scopes with 20',
+      'the authorize URL is exact and separates its scopes with an encoded space',
       tags: ['langdart058'],
       () {
         expect(
@@ -821,7 +863,7 @@ void main() {
     );
 
     test(
-      'the code exchange goes to tokenUrl and the refresh grant to refreshUrl',
+      'the code exchange goes to token url and the refresh grant to refresh url',
       tags: ['authoauthtwoauthcode024'],
       () async {
         final client = _FakeApiClient();
@@ -855,7 +897,7 @@ void main() {
     );
 
     test(
-      'without a refreshUrl the refresh grant also goes to tokenUrl',
+      'without a refresh url the refresh grant also goes to token url',
       tags: ['authoauthtwopassword020'],
       () async {
         final client = _FakeApiClient();
@@ -1053,7 +1095,7 @@ void main() {
 
   group('OAuth2AuthorizationCodeAuthenticator saved tokens', () {
     test(
-      'a restored token lets the authorization code authenticator authenticate without a code exchange, and a revoked one needs a new exchange',
+      'a restored token authenticates without an exchange and a revoked one needs a new exchange',
       tags: ['authoauthtwoauthcode950'],
       () async {
         final client = _FakeApiClient()
@@ -1102,4 +1144,5 @@ void main() {
       },
     );
   });
+  group('an authorization code that was never exchanged', () {});
 }

@@ -14,6 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -29,7 +30,7 @@ class ConfigurationTest {
   @Test
   @Tag("config005")
   @DisplayName("a configuration built with no settings has the documented defaults")
-  void builderProducesCorrectDefaults() {
+  void configurationBuiltWithNoSettingsHasTheDocumentedDefaults() {
     Configuration config = Configuration.builder().build();
 
     assertEquals("/api/v3", config.getBaseUrl());
@@ -65,7 +66,7 @@ class ConfigurationTest {
   @Test
   @Tag("config011")
   @DisplayName("the base URL that is set is read back")
-  void builderSetsBaseUrl() {
+  void theBaseUrlThatIsSetIsReadBack() {
     Configuration config = Configuration.builder().baseUrl("https://custom.example.com").build();
 
     assertEquals("https://custom.example.com", config.getBaseUrl());
@@ -116,8 +117,8 @@ class ConfigurationTest {
 
   @Test
   @Tag("config010")
-  @DisplayName("the builder carries every field it was given onto the built object")
-  void builderSetsAllFields() {
+  @DisplayName("the builder carries every field that is set onto the built object")
+  void theBuilderCarriesEveryFieldThatIsSetOntoTheBuiltObject() {
     Configuration config =
         Configuration.builder()
             .baseUrl("https://api.example.com")
@@ -168,7 +169,7 @@ class ConfigurationTest {
   @Test
   @Tag("config016")
   @DisplayName("a server variable value outside its enum is refused")
-  void invalidServerVariableEnumValueThrows() {
+  void serverVariableValueOutsideItsEnumIsRefused() {
     ServerConfiguration server =
         new ServerConfiguration(
             "https://{env}.example.com",
@@ -183,7 +184,7 @@ class ConfigurationTest {
   @Test
   @Tag("config001")
   @DisplayName("a base URL set on the builder takes precedence over a chosen server")
-  void baseUrlOverridesServer() {
+  void baseUrlSetOnTheBuilderTakesPrecedenceOverAChosenServer() {
     ServerConfiguration server = new ServerConfiguration("https://api.example.com", null, Map.of());
 
     Configuration config =
@@ -235,7 +236,7 @@ class ConfigurationTest {
   @Test
   @Tag("config017")
   @DisplayName("a built configuration cannot be modified")
-  void configurationIsImmutable() {
+  void builtConfigurationCannotBeModified() {
     Configuration config = Configuration.builder().defaultHeader("X-Key", "value").build();
 
     assertThrows(
@@ -246,7 +247,7 @@ class ConfigurationTest {
   @Test
   @Tag("config006")
   @DisplayName("two objects built from one builder are separate instances")
-  void builderProducesIndependentInstances() {
+  void twoObjectsBuiltFromOneBuilderAreSeparateInstances() {
     Configuration.Builder builder = Configuration.builder().baseUrl("https://example.com");
     Configuration first = builder.build();
     Configuration second = builder.build();
@@ -257,8 +258,8 @@ class ConfigurationTest {
 
   @Test
   @Tag("config003")
-  @DisplayName("every builder setter returns the same builder so calls chain")
-  void builderIsFluent() {
+  @DisplayName("the call hook setter returns the same builder so calls chain")
+  void everyBuilderSetterReturnsTheSameBuilderSoCallsChain() {
     Configuration.Builder builder = Configuration.builder();
 
     assertSame(builder, builder.baseUrl("https://example.com"));
@@ -272,7 +273,7 @@ class ConfigurationTest {
   @Test
   @Tag("config018")
   @DisplayName("a default constructed or built configuration uses the base URL from the spec")
-  void defaultConstructedOrBuiltConfigurationUsesTheBaseURLFromTheSpec() {
+  void defaultConstructedOrBuiltConfigurationUsesTheBaseUrlFromTheSpec() {
     assertEquals("/api/v3", Configuration.builder().build().getBaseUrl());
     assertEquals("/api/v3", Configuration.defaultConfiguration().getBaseUrl());
   }
@@ -281,7 +282,7 @@ class ConfigurationTest {
   @Tag("config020")
   @DisplayName(
       "a configuration builder chain sets the base URL and default headers in one configuration")
-  void configurationBuilderChainSetsTheBaseURLAndDefaultHeadersInOneConfiguration() {
+  void configurationBuilderChainSetsTheBaseUrlAndDefaultHeadersInOneConfiguration() {
     Configuration config =
         Configuration.builder()
             .baseUrl("https://example.com/v2")
@@ -297,7 +298,7 @@ class ConfigurationTest {
   @Test
   @Tag("config021")
   @DisplayName("a server URL template resolves its variables to their defaults")
-  void serverURLTemplateResolvesItsVariablesToTheirDefaults() {
+  void serverUrlTemplateResolvesItsVariablesToTheirDefaults() {
     ServerConfiguration server =
         new ServerConfiguration(
             "https://{env}.example.com/api/{version}",
@@ -348,6 +349,31 @@ class ConfigurationTest {
   }
 
   @Test
+  @Tag("merged038")
+  @DisplayName("a configuration has no call hook unless one was set")
+  void aConfigurationHasNoCallHookUnlessOneWasSet() {
+    assertNull(Configuration.builder().build().getCallHook());
+  }
+
+  @Test
+  @Tag("merged253")
+  @DisplayName("passing null to the builder clears the call hook")
+  void passingNullToTheBuilderClearsTheCallHook() {
+    CallHook hook = (info, headers) -> null;
+
+    assertNull(Configuration.builder().callHook(hook).callHook(null).build().getCallHook());
+  }
+
+  @Test
+  @Tag("merged264")
+  @DisplayName("the builder stores the call hook on the configuration it builds")
+  void theBuilderStoresTheCallHookOnTheConfigurationItBuilds() {
+    CallHook hook = (info, headers) -> null;
+
+    assertSame(hook, Configuration.builder().callHook(hook).build().getCallHook());
+  }
+
+  @Test
   @Tag("hooks022")
   @DisplayName("the string form of a configuration does not print the call hook")
   void theStringFormOfAConfigurationDoesNotPrintTheCallHook() {
@@ -359,7 +385,7 @@ class ConfigurationTest {
   @Test
   @Tag("config026")
   @DisplayName("a configuration built through the builder returns the base URL set on the builder")
-  void configurationBuiltThroughTheBuilderReturnsTheBaseURLSetOnTheBuilder() {
+  void configurationBuiltThroughTheBuilderReturnsTheBaseUrlSetOnTheBuilder() {
     assertEquals(
         "https://api.example.com/v2",
         Configuration.builder().baseUrl("https://api.example.com/v2").build().getBaseUrl());
@@ -414,7 +440,7 @@ class ConfigurationTest {
   @Tag("options973")
   @DisplayName(
       "the text form of a configuration masks a default query parameter whose name is sensitive")
-  void theTextFormOfAConfigurationMasksASensitiveDefaultQueryParameter() {
+  void theTextFormOfAConfigurationMasksADefaultQueryParameterWhoseNameIsSensitive() {
     String text =
         Configuration.builder()
             .defaultQueryParams(
@@ -459,5 +485,17 @@ class ConfigurationTest {
     }
     assertFalse(config.getDefaultHeaders().containsKey("X-New"));
     assertEquals("yes", config.getDefaultHeaders().get("X-Keep"));
+  }
+
+  @Test
+  @Tag("merged288")
+  @DisplayName("the last base url set on the builder wins")
+  void theLastBaseUrlSetOnTheBuilderWins() {
+    Configuration config =
+        Configuration.builder()
+            .baseUrl("https://first.example.com")
+            .baseUrl("https://last.example.com")
+            .build();
+    assertEquals("https://last.example.com", config.getBaseUrl());
   }
 }

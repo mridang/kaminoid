@@ -10,6 +10,18 @@ from petstore_client.server_configuration import ServerConfiguration, ServerVari
 
 
 class TestConfigurationDefaults:
+    @pytest.mark.bhv("merged229")
+    def test_changing_a_builder_after_build_leaves_the_built_configuration_unchanged(
+        self,
+    ) -> None:
+        builder = Configuration.builder().base_url("https://first.example.test")
+        built = builder.build()
+
+        builder.base_url("https://second.example.test")
+
+        assert built.base_url == "https://first.example.test"
+        assert builder.build().base_url == "https://second.example.test"
+
     @pytest.mark.bhv("config018")
     def test_a_default_constructed_or_built_configuration_uses_the_base_url_from_the_spec(
         self,
@@ -20,7 +32,9 @@ class TestConfigurationDefaults:
         assert len(config.default_headers) == 0
 
     @pytest.mark.bhv("config005")
-    def test_builder_produces_correct_defaults(self) -> None:
+    def test_a_configuration_built_with_no_settings_has_the_documented_defaults(
+        self,
+    ) -> None:
         config = Configuration.builder().build()
 
         assert config.base_url == "/api/v3"
@@ -137,7 +151,7 @@ class TestConfigurationBuilder:
         assert config.default_headers["Authorization"] == "Bearer token"
 
     @pytest.mark.bhv("config006")
-    def test_builder_produces_independent_instances(self) -> None:
+    def test_two_objects_built_from_one_builder_are_separate_instances(self) -> None:
         builder = Configuration.builder().base_url("https://example.com")
         first = builder.build()
         second = builder.build()
@@ -145,8 +159,26 @@ class TestConfigurationBuilder:
         assert first is not second
         assert first.base_url == second.base_url
 
+    @pytest.mark.bhv("merged229")
+    def test_changing_a_builder_after_build_leaves_the_built_object_unchanged(
+        self,
+    ) -> None:
+        builder = (
+            Configuration.builder()
+            .base_url("https://example.com")
+            .default_header("X-First", "1")
+        )
+        built = builder.build()
+
+        builder.base_url("https://changed.example.com").default_header("X-Second", "2")
+
+        assert built.base_url == "https://example.com"
+        assert "X-Second" not in built.default_headers
+
     @pytest.mark.bhv("config010")
-    def test_builder_sets_all_fields(self) -> None:
+    def test_the_builder_carries_every_field_that_is_set_onto_the_built_object(
+        self,
+    ) -> None:
         config = (
             Configuration.builder()
             .base_url("https://api.example.com")
@@ -322,7 +354,7 @@ class TestConfigurationImmutability:
         assert "X-Mutated" not in config.default_headers
 
     @pytest.mark.bhv("config017")
-    def test_configuration_is_immutable(self) -> None:
+    def test_a_built_configuration_cannot_be_modified(self) -> None:
         config = Configuration.builder().default_header("X-Key", "value").build()
 
         assert isinstance(config.default_headers, MappingProxyType)
@@ -358,7 +390,7 @@ class TestConfigurationRepr:
         assert f"{name!r}: '***'" in repr(config)
 
     @pytest.mark.bhv("options973")
-    def test_the_text_form_masks_a_default_query_parameter_whose_name_is_sensitive(
+    def test_the_text_form_of_a_configuration_masks_a_default_query_parameter_whose_name_is_sensitive(
         self,
     ) -> None:
         config = (
@@ -404,13 +436,13 @@ class _Hook:
 
 
 class TestConfigurationCallHook:
-    @pytest.mark.bhv("langpython056")
-    def test_there_is_no_call_hook_by_default(self) -> None:
+    @pytest.mark.bhv("merged038")
+    def test_a_configuration_has_no_call_hook_until_one_is_set(self) -> None:
         assert Configuration().call_hook is None
         assert Configuration.builder().build().call_hook is None
 
-    @pytest.mark.bhv("langpython057")
-    def test_the_builder_sets_the_call_hook_and_the_configuration_reads_it_back(
+    @pytest.mark.bhv("merged264")
+    def test_the_builder_stores_the_call_hook_on_the_configuration_it_builds(
         self,
     ) -> None:
         hook = _Hook()
@@ -427,3 +459,24 @@ class TestConfigurationCallHook:
 
         assert "_Hook" not in repr(config)
         assert "call_hook" not in repr(config)
+
+
+class TestSharedBuilderLastWins:
+    @pytest.mark.bhv("merged288")
+    def test_the_last_base_url_set_on_the_builder_wins(self) -> None:
+        config = (
+            Configuration.builder()
+            .base_url("https://first.example.com")
+            .base_url("https://second.example.com")
+            .build()
+        )
+        assert config.base_url == "https://second.example.com"
+
+    @pytest.mark.bhv("merged253")
+    def test_passing_null_to_the_builder_clears_the_call_hook(self) -> None:
+        class _Hook:
+            def start(self, info: Any, headers: dict) -> Optional[Any]:
+                return None
+
+        config = Configuration.builder().call_hook(_Hook()).call_hook(None).build()
+        assert config.call_hook is None

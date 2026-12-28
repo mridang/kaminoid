@@ -2228,7 +2228,8 @@ public class BaseApi: @unchecked Sendable {
   static func sanitizeQuotedHeaderValue(_ value: String) throws -> String {
     for scalar in value.unicodeScalars {
       if scalar == "\r" || scalar == "\n" || scalar.value == 0 {
-        throw ConfigurationException.invalidArgument("value contains CR, LF, or NUL characters")
+        throw ConfigurationException.invalidArgument(
+          "value must not contain CR, LF, or NUL characters")
       }
     }
     var escaped = ""

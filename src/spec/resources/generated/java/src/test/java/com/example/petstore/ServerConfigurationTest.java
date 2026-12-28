@@ -290,7 +290,7 @@ class ServerConfigurationTest {
   @Test
   @Tag("servers015")
   @DisplayName("a null description is allowed")
-  void allowsANullDescription() {
+  void nullDescriptionIsAllowed() {
     ServerConfiguration config = new ServerConfiguration("https://api.example.com", null, Map.of());
 
     assertNull(config.getDescription());
@@ -331,7 +331,7 @@ class ServerConfigurationTest {
   @Tag("misc155")
   @DisplayName(
       "a server URL with an unset enum variable is refused naming the variable and its values")
-  void serverURLWithAnUnsetEnumVariableIsRefusedNamingTheVariableAndItsValues() {
+  void serverUrlWithAnUnsetEnumVariableIsRefusedNamingTheVariableAndItsValues() {
     IllegalArgumentException thrown =
         assertThrowsExactly(
             IllegalArgumentException.class,
@@ -364,7 +364,7 @@ class ServerConfigurationTest {
   @Test
   @Tag("misc157")
   @DisplayName("a server built with explicit variable values resolves those values into its URL")
-  void serverBuiltWithExplicitVariableValuesResolvesThoseValuesIntoItsURL() {
+  void serverBuiltWithExplicitVariableValuesResolvesThoseValuesIntoItsUrl() {
     ServerConfiguration config =
         new ServerConfiguration(
             "https://{env}.api.example.com/v{version}",
@@ -382,7 +382,7 @@ class ServerConfigurationTest {
   @Test
   @Tag("misc158")
   @DisplayName("a server built with a fixed URL reports exactly that URL unchanged")
-  void serverBuiltWithAFixedURLReportsExactlyThatURLUnchanged() {
+  void serverBuiltWithAFixedUrlReportsExactlyThatUrlUnchanged() {
     assertEquals(
         "https://example.com/api/v1",
         new ServerConfiguration("https://example.com/api/v1").getUrl());
@@ -392,7 +392,7 @@ class ServerConfigurationTest {
   @Tag("misc278")
   @DisplayName(
       "a templated server URL resolves from each variables default when no overrides are given")
-  void templatedServerURLResolvesFromEachVariablesDefaultWhenNoOverridesAreGiven() {
+  void templatedServerUrlResolvesFromEachVariablesDefaultWhenNoOverridesAreGiven() {
     ServerConfiguration config =
         new ServerConfiguration(
             "https://{env}.example.com/v{version}",
@@ -438,7 +438,9 @@ class ServerConfigurationTest {
 
   @Test
   @Tag("servers030")
-  @DisplayName("a value outside a server variables declared enum values is rejected with an error")
+  @DisplayName(
+      "a value outside the enum of a later server variable is rejected and the error names that"
+          + " variable.")
   void valueOutsideAServerVariablesDeclaredEnumValuesIsRejectedWithAnError() {
     ServerConfiguration config =
         new ServerConfiguration(
@@ -453,7 +455,7 @@ class ServerConfigurationTest {
   @Test
   @Tag("misc257")
   @DisplayName("a variable declared with an empty enum accepts any value and the URL uses it")
-  void variableDeclaredWithAnEmptyEnumAcceptsAnyValueAndTheURLUsesIt() {
+  void variableDeclaredWithAnEmptyEnumAcceptsAnyValueAndTheUrlUsesIt() {
     ServerConfiguration config =
         new ServerConfiguration(
             "https://{env}.example.com",
@@ -464,7 +466,7 @@ class ServerConfigurationTest {
 
   @Test
   @Tag("misc258")
-  @DisplayName("when no override is supplied for a variable its default value is used in the URL")
+  @DisplayName("a variable default value drives the substituted server url")
   void whenNoOverrideIsSuppliedForAVariableItsDefaultValueIsUsedInTheURL() {
     ServerConfiguration config =
         new ServerConfiguration(
@@ -477,7 +479,7 @@ class ServerConfigurationTest {
   @Test
   @Tag("misc259")
   @DisplayName("a placeholder with no declared variable stays in the URL exactly as written")
-  void placeholderWithNoDeclaredVariableStaysInTheURLExactlyAsWritten() {
+  void placeholderWithNoDeclaredVariableStaysInTheUrlExactlyAsWritten() {
     ServerConfiguration config =
         new ServerConfiguration(
             "https://{env}.{region}.example.com",
@@ -490,7 +492,7 @@ class ServerConfigurationTest {
   @Tag("misc260")
   @DisplayName(
       "passing null for an enum variable is rejected with an error instead of being substituted")
-  void passingNilForAnEnumVariableIsRejectedWithAnErrorInsteadOfBeingSubstituted() {
+  void passingNullForAnEnumVariableIsRejectedWithAnErrorInsteadOfBeingSubstituted() {
     ServerConfiguration config =
         new ServerConfiguration(
             "https://{env}.example.com",
@@ -504,7 +506,7 @@ class ServerConfigurationTest {
   @Test
   @Tag("misc261")
   @DisplayName("a value containing backslash sequences is inserted into the URL exactly as given")
-  void valueContainingBackslashSequencesIsInsertedIntoTheURLExactlyAsGiven() {
+  void valueContainingBackslashSequencesIsInsertedIntoTheUrlExactlyAsGiven() {
     ServerConfiguration config =
         new ServerConfiguration(
             "https://example.com/{path}",

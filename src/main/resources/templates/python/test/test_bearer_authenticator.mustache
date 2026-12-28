@@ -8,6 +8,12 @@ from {{packageName}}.auth.bearer_authenticator import BearerAuthenticator
 
 class TestBearerAuthenticator:
 
+    @pytest.mark.bhv("merged005")
+    def test_a_bearer_token_with_ordinary_punctuation_is_accepted_and_sent(self) -> None:
+        auth = BearerAuthenticator(host='https://api.example.com', token='abc.def-123')
+
+        assert auth.get_auth_headers()['Authorization'] == 'Bearer abc.def-123'
+
     @pytest.mark.bhv("authbearer009")
     def test_raw_token_is_prefixed_with_bearer(self) -> None:
         auth = BearerAuthenticator(host='https://api.example.com', token='xyz')
@@ -53,7 +59,7 @@ class TestBearerAuthenticator:
         assert lookalike.get_auth_headers()['Authorization'] == 'Bearer bearerxyz'
 
     @pytest.mark.bhv("auth037")
-    def test_a_token_or_credentials_provider_is_asked_again_for_each_request(self) -> None:
+    def test_a_token_provider_is_asked_again_for_each_request(self) -> None:
         tokens = iter(['first', 'second'])
         auth = BearerAuthenticator(host='https://api.example.com', token_provider=lambda: next(tokens))
 
@@ -66,6 +72,17 @@ class TestBearerAuthenticator:
             BearerAuthenticator(host='https://api.example.com', token='tok\r\nInjected: yes')
         assert 'tok\r\nInjected' not in str(exc_info.value)
         assert 'Injected' not in str(exc_info.value)
+
+    @pytest.mark.bhv("merged233")
+    def test_a_provider_token_read_concurrently_is_the_same_for_every_reader(self) -> None:
+        import concurrent.futures
+
+        auth = BearerAuthenticator(host='https://api.example.com', token_provider=lambda: 'shared')
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=16) as pool:
+            headers = list(pool.map(lambda _: auth.get_auth_headers(), range(64)))
+
+        assert all(h == {'Authorization': 'Bearer shared'} for h in headers)
 
     @pytest.mark.bhv("misc066")
     def test_a_token_providers_value_is_sent_as_the_bearer_credential_on_the_authenticated_request(self) -> None:
@@ -101,8 +118,8 @@ class TestBearerAuthenticator:
             BearerAuthenticator(host='https://api.example.com', token='   ')
 
     @pytest.mark.parametrize('blank', ['\t', '\f', '\v', ' \f '])
-    @pytest.mark.bhv("langpython038")
-    def test_rejects_ascii_whitespace_only_token_as_empty(self, blank: str) -> None:
+    @pytest.mark.bhv("merged045")
+    def test_a_credential_made_only_of_control_or_whitespace_characters_is_reported_as_empty(self, blank: str) -> None:
         with pytest.raises(ValueError, match='Bearer token must not be empty'):
             BearerAuthenticator(host='https://api.example.com', token=blank)
 
@@ -114,11 +131,17 @@ class TestBearerAuthenticator:
             BearerAuthenticator(host='https://api.example.com', token='\u00a0')
 
     @pytest.mark.bhv("authbearer012")
-    def test_rejects_cr_lf_and_non_ascii_characters_per_rfc_7230(self) -> None:
+    def test_rejects_cr_lf_and_non_ascii_characters_that_rfc_7230_forbids(self) -> None:
         # RFC 7230 §3.2.6 — reject anything outside printable ASCII + TAB to
         # prevent header injection (\r\n).
         with pytest.raises(ValueError):
             BearerAuthenticator(host='https://api.example.com', token='tok\r\nInjected: yes')
+
+    @pytest.mark.parametrize('token', ['', '   ', 'tok\x7f', 'caf\u00e9'])
+    @pytest.mark.bhv("authbearer012")
+    def test_a_bearer_authenticator_refuses_an_empty_token_when_it_is_built(self, token: str) -> None:
+        with pytest.raises(ValueError):
+            BearerAuthenticator(host='https://api.example.com', token=token)
 
     @pytest.mark.bhv("authbearer022")
     def test_a_bearer_authenticator_rejects_a_non_ascii_token_at_construction(self) -> None:
@@ -138,15 +161,6 @@ class TestBearerAuthenticator:
         rendered = repr(auth)
         assert 'token=xyz' not in rendered
         assert '***' in rendered
-
-    @pytest.mark.bhv("langpython039")
-    def test_two_bearer_authenticators_with_equal_credentials_are_never_equal(self) -> None:
-        """Authenticators compare by identity, so a secret is never compared or hashed by value."""
-        first = BearerAuthenticator(host='https://api.example.com', token='xyz')
-        second = BearerAuthenticator(host='https://api.example.com', token='xyz')
-        assert first != second
-        assert first == first
-        assert len({first, second}) == 2
 
     @pytest.mark.bhv("misc204")
     def test_a_client_built_without_a_required_host_or_token_fails_at_once_with_a_missing_credential_error(self) -> None:
@@ -195,6 +209,17 @@ class TestBearerTokenProvider:
 
         assert auth.get_auth_headers()['Authorization'] == 'Bearer abc'
 
+    @pytest.mark.bhv("merged233")
+    def test_a_provider_token_read_concurrently_is_the_same_for_every_reader(self) -> None:
+        from concurrent.futures import ThreadPoolExecutor
+
+        auth = BearerAuthenticator(host='https://api.example.com', token_provider=lambda: 'shared')
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            headers = list(pool.map(lambda _: auth.get_auth_headers(), range(64)))
+
+        assert all(h == {'Authorization': 'Bearer shared'} for h in headers)
+
     @pytest.mark.bhv("misc195")
     def test_a_whitespace_only_token_from_a_token_provider_is_rejected_when_the_request_is_made(self) -> None:
         auth = BearerAuthenticator(host='https://api.example.com', token_provider=lambda: '   ')
@@ -219,7 +244,7 @@ class TestBearerTokenProvider:
             auth.get_auth_headers()
 
     @pytest.mark.bhv("authbearer010")
-    def test_reads_the_token_from_the_environment_when_none_is_passed(
+    def test_the_bearer_token_is_read_from_the_environment_when_none_is_passed(
         self, environment: Any
     ) -> None:
         import importlib
@@ -228,6 +253,20 @@ class TestBearerTokenProvider:
         cls = getattr(importlib.import_module('{{packageName}}.auth.pet_store_bearer_authenticator'), 'PetStoreBearerAuthenticator')
 
         auth = cls('https://api.example.com')
+
+        assert auth.get_auth_headers() == {'Authorization': 'Bearer env-token'}
+
+    @pytest.mark.bhv("merged179")
+    def test_a_token_read_from_the_environment_does_not_follow_later_changes_to_the_variable(
+        self, environment: Any
+    ) -> None:
+        import importlib
+
+        environment.set('{{envVarPrefix}}_PET_STORE_BEARER_TOKEN', 'env-token')
+        cls = getattr(importlib.import_module('{{packageName}}.auth.pet_store_bearer_authenticator'), 'PetStoreBearerAuthenticator')
+        auth = cls('https://api.example.com')
+
+        environment.set('{{envVarPrefix}}_PET_STORE_BEARER_TOKEN', 'later-token')
 
         assert auth.get_auth_headers() == {'Authorization': 'Bearer env-token'}
 

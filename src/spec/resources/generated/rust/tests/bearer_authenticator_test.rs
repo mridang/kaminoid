@@ -97,7 +97,7 @@ fn a_bearer_token_containing_crlf_is_rejected_at_construction() {
 /// `ConfigurationException::InvalidArgument` (RFC 7230 section 3.2.6).
 #[test]
 /* bhv: authbearer012 */
-fn rejects_cr_lf_and_non_ascii_characters_per_rfc_7230() {
+fn rejects_cr_lf_and_non_ascii_characters_that_rfc_7230_forbids() {
     for token in ["tok\r\nInjected: yes", "ñoño"] {
         match BearerAuthenticator::new("https://api.example.com", token) {
             Err(ConfigurationException::InvalidArgument(reason)) => {
@@ -108,6 +108,25 @@ fn rejects_cr_lf_and_non_ascii_characters_per_rfc_7230() {
                 token, other
             ),
         }
+    }
+}
+
+/// An empty token is refused at construction, before any header is built.
+#[test]
+/* bhv: authbearer012 */
+fn an_empty_bearer_token_is_rejected_at_construction() {
+    match BearerAuthenticator::new("https://api.example.com", "") {
+        Err(ConfigurationException::InvalidArgument(reason)) => {
+            assert!(
+                reason.contains("Bearer token must not be empty"),
+                "{}",
+                reason
+            )
+        }
+        other => panic!(
+            "expected ConfigurationException::InvalidArgument for an empty token, got {:?}",
+            other
+        ),
     }
 }
 
@@ -204,6 +223,7 @@ fn the_string_form_of_a_bearer_authenticator_masks_the_token() {
     let auth = BearerAuthenticator::new("https://api.example.com", "xyz").unwrap();
     let debug = format!("{:?}", auth);
     assert!(!debug.contains("token: \"xyz\""));
+    assert!(!debug.contains("xyz"), "{}", debug);
     assert!(debug.contains("***"));
 }
 
@@ -331,6 +351,20 @@ async fn a_provider_result_is_validated_like_a_fixed_token() {
     assert!(auth.auth_headers().await.is_empty());
 }
 
+#[tokio::test(flavor = "multi_thread")]
+/* bhv: merged197 */
+async fn a_synchronous_token_provider_also_serves_the_synchronous_header_getter() {
+    let provider: petstore::auth::TokenProvider = std::sync::Arc::new(|| Ok("live".to_string()));
+    let auth = BearerAuthenticator::with_token_provider("https://api.example.com", provider);
+
+    let headers = auth.auth_headers().await;
+
+    assert_eq!(
+        headers.get("Authorization").map(|s| s.as_str()),
+        Some("Bearer live")
+    );
+}
+
 #[test]
 /* bhv: lifecycle005 */
 fn a_bearer_authenticator_refuses_an_empty_token() {
@@ -349,7 +383,7 @@ fn a_bearer_authenticator_refuses_an_empty_token() {
 
 #[test]
 /* bhv: lifecycle006 */
-fn the_bearer_authenticator_rejects_crlf_and_non_ascii_characters_per_rfc_7230() {
+fn the_bearer_authenticator_rejects_crlf_and_non_ascii_characters_that_rfc_7230_forbids() {
     for token in ["tok\r\n", "tokén"] {
         match BearerAuthenticator::new("https://api.example.com", token) {
             Err(ConfigurationException::InvalidArgument(reason)) => {
@@ -582,4 +616,18 @@ async fn a_secret_token_is_sent_as_its_value_and_never_printed() {
         Some("Bearer opaque-value")
     );
     assert!(!format!("{:?}", auth).contains("opaque-value"));
+}
+
+#[tokio::test]
+/* bhv: merged005 */
+async fn a_bearer_token_with_ordinary_punctuation_is_accepted_and_sent() {
+    let auth = BearerAuthenticator::new("https://api.example.com", "ab-._~+/=:@!$&*")
+        .expect("ordinary punctuation is a valid token");
+    assert_eq!(
+        auth.auth_headers()
+            .await
+            .get("Authorization")
+            .map(|s| s.as_str()),
+        Some("Bearer ab-._~+/=:@!$&*")
+    );
 }

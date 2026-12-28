@@ -43,7 +43,7 @@ class MetadataTest {
     @Test
     @Tag("models003")
     @DisplayName("an empty JSON object decodes to an empty model")
-    void deserializeEmptyObject() {
+    void anEmptyJsonObjectDecodesToAnEmptyModel() {
         String json = "{}";
 
         Metadata metadata = serializer.deserialize(json, METADATA_TYPE);
@@ -54,7 +54,7 @@ class MetadataTest {
     @Test
     @Tag("models030")
     @DisplayName("a schema named with dots, a hyphen and an accent is one model with a plain name")
-    void schemaNamedWithDotsAHyphenAndAnAccentIsOneModel() {
+    void schemaNamedWithDotsAHyphenAndAnAccentIsOneModelWithAPlainName() {
         String json = "{\"label\":\"x\"}";
 
         WarehouseStockEntryCafe model = Objects.requireNonNull(serializer.deserialize(json,
@@ -90,7 +90,7 @@ class MetadataTest {
     @Test
     @Tag("models011")
     @DisplayName("a round trip preserves the additional properties of a model")
-    void testRoundTripPreservesAdditionalProperties() {
+    void testARoundTripPreservesTheAdditionalPropertiesOfAModel() {
         Metadata metadata =
                 Metadata.builder()
                         .putAdditionalProperty("customField", "hello")
@@ -105,9 +105,9 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("langjava028")
-    @DisplayName("additional properties are set through the builder and the object has no setter for them")
-    void additionalPropertiesAreSetThroughTheBuilderAndTheObjectHasNoSetterForThem() {
+    @Tag("merged052")
+    @DisplayName("additional properties are written through the builder and the built object has no setter")
+    void additionalPropertiesAreWrittenThroughTheBuilderAndTheBuiltObjectHasNoSetter() {
         assertThat(java.util.Arrays.stream(Metadata.class.getMethods()).map(java.lang.reflect.Method::getName))
                 .doesNotContain("setAdditionalProperty");
         assertThat(java.util.Arrays.stream(Metadata.Builder.class.getMethods()).map(java.lang.reflect.Method::getName))
@@ -119,7 +119,7 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("langjava029")
+    @Tag("merged011")
     @DisplayName("a builder adds bulk adds removes and replaces additional properties")
     void builderAddsBulkAddsRemovesAndReplacesAdditionalProperties() {
         Metadata.Builder builder =
@@ -134,7 +134,7 @@ class MetadataTest {
 
     @Test
     @Tag("models023")
-    @DisplayName("undeclared keys named like the SD ks own methods are kept as additional properties")
+    @DisplayName("undeclared keys named like the SDKs own methods are kept as additional properties")
     void undeclaredKeysNamedLikeTheSDKsOwnMethodsAreKeptAsAdditionalProperties() {
         {{! The builder names its extra-property methods after JSON keys a payload may carry; with }}
         {{! the empty with-prefix they would otherwise read as properties and swallow the key. }}
@@ -266,7 +266,7 @@ class MetadataTest {
     @Test
     @Tag("models010")
     @DisplayName("a declared property wins over a colliding additional property")
-    void testDeclaredPropertyWinsOverCollidingAdditionalProperty() {
+    void testADeclaredPropertyWinsOverACollidingAdditionalProperty() {
         Metadata metadata =
                 Metadata.builder()
                         .createdAt(java.time.OffsetDateTime.parse("2024-01-01T00:00:00Z"))
@@ -281,7 +281,7 @@ class MetadataTest {
     @Test
     @Tag("models012")
     @DisplayName("the string form shows the fields and the additional properties map")
-    void toStringDumpsTheFieldsAndTheAdditionalPropertiesMap() {
+    void theStringFormShowsTheFieldsAndTheAdditionalPropertiesMap() {
         Metadata metadata = Metadata.builder().putAdditionalProperty("customField", "hello").build();
 
         assertThat(metadata.toString())
@@ -297,79 +297,15 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("langjava030")
-    @DisplayName("a builder seeded from an object copies it changes one property and keeps the rest")
-    void builderSeededFromAnObjectCopiesItChangesOnePropertyAndKeepsTheRest() {
-        java.time.OffsetDateTime first = java.time.OffsetDateTime.parse("2024-01-01T00:00:00Z");
-        java.time.OffsetDateTime second = java.time.OffsetDateTime.parse("2025-02-03T04:05:06Z");
-        Metadata original =
-                Metadata.builder()
-                        .createdAt(first)
-                        .putAdditionalProperty("customField", "hello")
-                        .build();
-
-        Metadata copy = original.toBuilder().createdAt(second).build();
-
-        assertThat(original.createdAt).isEqualTo(first);
-        assertThat(copy.createdAt).isEqualTo(second);
-        assertThat(copy.getAdditionalProperties()).containsEntry("customField", "hello");
-        assertThat(original.toBuilder().build()).isEqualTo(original);
-    }
-
-    @Test
-    @Tag("langjava031")
-    @DisplayName("changing a builder after build leaves the object it built unchanged")
-    void changingABuilderAfterBuildLeavesTheObjectItBuiltUnchanged() {
+    @Tag("merged229")
+    @DisplayName("changing a builder after build leaves the built object unchanged")
+    void changingABuilderAfterBuildLeavesTheBuiltObjectUnchanged() {
         Metadata.Builder builder = Metadata.builder().putAdditionalProperty("a", "1");
         Metadata built = builder.build();
 
         builder.putAdditionalProperty("b", "2");
 
         assertThat(built.getAdditionalProperties()).containsOnlyKeys("a");
-    }
-
-    @Test
-    @Tag("langjava032")
-    @DisplayName("a collection property is copied on construction and exposed as an unmodifiable view")
-    void collectionPropertyIsCopiedOnConstructionAndExposedAsAnUnmodifiableView() {
-        java.util.Set<String> urls = new java.util.LinkedHashSet<>(java.util.Set.of("u"));
-        Pet pet = new Pet("Rex", urls);
-
-        urls.add("later");
-
-        assertThat(pet.photoUrls).containsExactly("u");
-        assertThatThrownBy(() -> pet.photoUrls.add("x"))
-                .isInstanceOf(UnsupportedOperationException.class);
-    }
-
-    @Test
-    @Tag("langjava033")
-    @DisplayName("a builder refuses to build without a required property and names it in the error")
-    void builderRefusesToBuildWithoutARequiredPropertyAndNamesItInTheError() {
-        assertThatThrownBy(() -> Pet.builder().build())
-                .isInstanceOf(NullPointerException.class)
-                .hasMessage("name is required");
-    }
-
-    @Test
-    @Tag("langjava034")
-    @DisplayName("rebuilding from an existing object changes one property and keeps every other property")
-    void rebuildingFromAnExistingObjectChangesOnePropertyAndKeepsEveryOtherProperty() {
-        Pet original = Pet.builder().name("Rex").photoUrls(java.util.Set.of("u")).id(7L).build();
-
-        Pet renamed = original.toBuilder().name("Max").build();
-
-        assertThat(renamed.name).isEqualTo("Max");
-        assertThat(renamed.id).isEqualTo(7L);
-        assertThat(renamed.photoUrls).containsExactly("u");
-        assertThat(original.name).isEqualTo("Rex");
-    }
-
-    @Test
-    @Tag("langjava035")
-    @DisplayName("a property with a default keeps that default until it is set")
-    void propertyWithADefaultKeepsThatDefaultUntilItIsSet() {
-        assertThat(Order.builder().build().status).isEqualTo(Order.StatusEnum.PLACED);
     }
 
     @Test
@@ -403,7 +339,7 @@ class MetadataTest {
     @Test
     @Tag("serializationobject227")
     @DisplayName("a model external docs description is documented verbatim without HTML entities")
-    void modelExternalDocsDescriptionIsDocumentedVerbatimWithoutHTMLEntities() throws IOException {
+    void modelExternalDocsDescriptionIsDocumentedVerbatimWithoutHtmlEntities() throws IOException {
         java.util.List<Path> found;
         try (java.util.stream.Stream<Path> walk = Files.walk(Path.of("src/main"))) {
             found = walk.filter(f -> f.getFileName().toString().equals("Account.java"))
@@ -413,6 +349,19 @@ class MetadataTest {
         String source = Files.readString(found.get(0));
         assertThat(source).contains("\"notes\" it's here");
         assertThat(source).doesNotContainPattern("&(lt|gt|quot|#)");
+    }
+
+    @Test
+    @Tag("merged294")
+    @DisplayName("the options argument of an operation is documented in its generated doc comment")
+    void theOptionsArgumentOfAnOperationIsDocumentedInItsGeneratedDocComment() throws IOException {
+        java.util.List<Path> found;
+        try (java.util.stream.Stream<Path> walk = Files.walk(Path.of("src/main"))) {
+            found = walk.filter(f -> f.getFileName().toString().equals("PetApi.java"))
+                    .collect(java.util.stream.Collectors.toList());
+        }
+        assertThat(found).hasSize(1);
+        assertThat(Files.readString(found.get(0))).contains("@param options ");
     }
 
     @Test
@@ -432,9 +381,9 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("langjava036")
-    @DisplayName("the license name and URL in the project manifest come from the same license choice")
-    void theLicenseNameAndURLInTheProjectManifestComeFromTheSameLicenseChoice() throws IOException {
+    @Tag("merged289")
+    @DisplayName("the license name and url in the package manifest come from one license choice")
+    void theLicenseNameAndUrlInThePackageManifestComeFromOneLicenseChoice() throws IOException {
         {{! A literal MIT URL beside a configurable licenseId once mislabelled an }}
         {{! Apache-2.0 client; the name and the link are derived together. }}
         String contents = Files.readString(Path.of("pom.xml"));
@@ -466,9 +415,9 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("langjava037")
-    @DisplayName("every dependency a generated test imports is declared in the project manifest")
-    void everyDependencyAGeneratedTestImportsIsDeclaredInTheProjectManifest() throws IOException {
+    @Tag("merged237")
+    @DisplayName("every development dependency the generated tests use is declared in the project manifest")
+    void everyDevelopmentDependencyTheGeneratedTestsUseIsDeclaredInTheProjectManifest() throws IOException {
         {{! dev-dependency-drift: a generated test may import a package that only }}
         {{! the generator knows about, and every real client keep-lists its own }}
         {{! pom.xml, so the two silently drift apart and the suite dies at compile }}
@@ -587,7 +536,7 @@ class MetadataTest {
 
     @Test
     @Tag("misc092")
-    @DisplayName("properties are read and matched only by their wire name never by the SD ks attribute name")
+    @DisplayName("properties are read and matched only by their wire name never by the SDKs attribute name")
     void propertiesAreReadAndMatchedOnlyByTheirWireNameNeverByTheSDKsAttributeName() {
         Metadata metadata = serializer.deserialize("{\"createdAt\":\"2024-01-15T10:00:00Z\"}", METADATA_TYPE);
         assertEquals(java.time.OffsetDateTime.parse("2024-01-15T10:00:00Z"), metadata.createdAt);
@@ -603,5 +552,103 @@ class MetadataTest {
         assertTrue(json.contains("\"createdAt\":\"2024-01-15T10:00:00"), json);
         assertTrue(json.contains("\"404\":\"missing\""), json);
         assertTrue(json.contains("\"500\":\"failed\""), json);
+    }
+
+    @Test
+    @Tag("merged099")
+    @DisplayName("an additional property named like an unset declared property is not written")
+    void anAdditionalPropertyNamedLikeAnUnsetDeclaredPropertyIsNotWritten() {
+        Metadata metadata = Metadata.builder().putAdditionalProperty("createdAt", "2024-01-01").build();
+
+        String json = serializer.serialize(metadata);
+
+        assertThat(metadata.getAdditionalProperties()).doesNotContainKey("createdAt");
+        assertThat(json).doesNotContain("createdAt");
+    }
+
+    @Test
+    @Tag("merged166")
+    @DisplayName("a property is set only from the key whose letter case matches its wire name")
+    void aPropertyIsSetOnlyFromTheKeyWhoseLetterCaseMatchesItsWireName() {
+        String json = "{\"CreatedAt\":\"2024-01-01T00:00:00Z\"}";
+
+        Metadata metadata = Objects.requireNonNull(serializer.deserialize(json, METADATA_TYPE));
+
+        assertNull(metadata.createdAt);
+        assertThat(metadata.getAdditionalProperties()).containsEntry("CreatedAt", "2024-01-01T00:00:00Z");
+    }
+
+    @Test
+    @Tag("merged242")
+    @DisplayName("generated documentation text carries no escaped characters")
+    void generatedDocumentationTextCarriesNoEscapedCharacters() throws IOException {
+        java.util.List<Path> sources;
+        try (java.util.stream.Stream<Path> walk = Files.walk(Path.of("src"))) {
+            sources = walk.filter(Files::isRegularFile)
+                    .filter(f -> f.toString().endsWith(".java"))
+                    .collect(java.util.stream.Collectors.toList());
+        }
+        assertThat(sources).isNotEmpty();
+        for (Path source : sources) {
+            assertThat(Files.readString(source))
+                    .as("%s must hold no HTML character entity", source)
+                    .doesNotContainPattern("&(lt|gt|quot|amp|#[0-9]+);");
+        }
+    }
+
+    @Test
+    @Tag("merged291")
+    @DisplayName("the manifest declares the language version floor it requires")
+    void theManifestDeclaresTheLanguageVersionFloorItRequires() throws IOException {
+        String pom = Files.readString(Path.of("pom.xml"));
+        Matcher release = Pattern.compile("<release>(\\d+)</release>").matcher(pom);
+        assertThat(release.find()).as("pom.xml must declare a compiler release").isTrue();
+        Matcher readme = Pattern.compile("\\*\\*Java (\\d+)\\*\\*").matcher(Files.readString(Path.of("README.md")));
+        assertThat(readme.find()).as("README.md must name the Java version it requires").isTrue();
+        assertThat(release.group(1)).isEqualTo(readme.group(1));
+    }
+
+    @Test
+    @Tag("merged292")
+    @DisplayName("the manifest names the contact of the specification as its author")
+    void theManifestNamesTheContactOfTheSpecificationAsItsAuthor() throws IOException {
+        Matcher contact = Pattern.compile("(?m)^- \\*\\*Contact:\\*\\* (.+)$")
+                .matcher(Files.readString(Path.of("README.md")));
+        assertThat(contact.find()).as("README.md must name the contact").isTrue();
+        String pom = Files.readString(Path.of("pom.xml"));
+        assertThat(pom).containsPattern(
+                "<organization>\\s*<name>" + Pattern.quote(contact.group(1).trim()) + "</name>");
+    }
+
+    @Test
+    @Tag("merged295")
+    @DisplayName("the package manifest declares a valid package name")
+    void thePackageManifestDeclaresAValidPackageName() throws IOException {
+        String pom = Files.readString(Path.of("pom.xml"));
+        Matcher group = Pattern.compile("<groupId>([^<]+)</groupId>").matcher(pom);
+        Matcher artifact = Pattern.compile("<artifactId>([^<]+)</artifactId>").matcher(pom);
+        assertThat(group.find()).as("pom.xml must declare a groupId").isTrue();
+        assertThat(artifact.find()).as("pom.xml must declare an artifactId").isTrue();
+        assertThat(group.group(1)).matches("[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*");
+        assertThat(artifact.group(1)).matches("[a-z][a-z0-9_.-]*");
+    }
+
+    @Test
+    @Tag("merged298")
+    @DisplayName("the project link is declared in the package metadata and the readme")
+    void theProjectLinkIsDeclaredInThePackageMetadataAndTheReadme() throws IOException {
+        Matcher link = Pattern.compile("(?m)^- \\*\\*Contact URL:\\*\\* (\\S+)$")
+                .matcher(Files.readString(Path.of("README.md")));
+        assertThat(link.find()).as("README.md must name the contact URL").isTrue();
+        String pom = Files.readString(Path.of("pom.xml"));
+        assertThat(pom).containsPattern(
+                "<organization>\\s*<name>[^<]*</name>\\s*<url>" + Pattern.quote(link.group(1)) + "</url>");
+    }
+
+    @Test
+    @Tag("merged150")
+    @DisplayName("a nullable field with no value is unset")
+    void aNullableFieldWithNoValueIsUnset() {
+        assertNull(Metadata.builder().build().createdAt);
     }
 }

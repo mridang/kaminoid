@@ -37,13 +37,26 @@ class TransportOptionsTest {
         assertTrue(ex.cause is java.io.IOException)
     }
 
+    @Test
+    @Tag("merged088")
+    @DisplayName("a malformed ca certificate block is rejected when the client is built")
+    fun aMalformedCaCertificateBlockIsRejectedWhenTheClientIsBuilt() {
+        val file = java.io.File.createTempFile("malformed-ca", ".pem")
+        file.deleteOnExit()
+        file.writeText("-----BEGIN CERTIFICATE-----\n!!!not-base64!!!\n-----END CERTIFICATE-----\n")
+        val ex = assertThrows(IllegalArgumentException::class.java) { loadCaCertTrustManager(file.path) }
+
+        assertTrue(ex.message.orEmpty().contains("failed to parse CA certificate"), ex.message)
+        assertTrue(ex.message.orEmpty().contains(file.path), ex.message)
+    }
+
     @Nested
     @DisplayName("defaults")
     inner class Defaults {
         @Test
         @Tag("options043")
         @DisplayName("the verifySsl option defaults to true")
-        fun verifySslDefaultsToTrue() {
+        fun theVerifysslOptionDefaultsToTrue() {
             val opts = TransportOptions.builder().build()
             assertTrue(opts.verifySsl)
         }
@@ -51,7 +64,7 @@ class TransportOptionsTest {
         @Test
         @Tag("options018")
         @DisplayName("the CA certificate path is unset by default")
-        fun caCertPathDefaultsToNull() {
+        fun theCaCertificatePathIsUnsetByDefault() {
             val opts = TransportOptions.builder().build()
             assertNull(opts.caCertPath)
         }
@@ -59,7 +72,7 @@ class TransportOptionsTest {
         @Test
         @Tag("options052")
         @DisplayName("a proxy URL carrying credentials is accepted")
-        fun proxyUrlCarryingCredentialsIsAccepted() {
+        fun aProxyUrlCarryingCredentialsIsAccepted() {
             val proxy = "http://proxy-user:" + "not-a-real-secret" + "@proxy.example.com:3128"
             assertEquals(
                 proxy,
@@ -74,7 +87,7 @@ class TransportOptionsTest {
         @Test
         @Tag("misc056")
         @DisplayName("clearing the proxy with no value removes a proxy set earlier and an empty string is refused")
-        fun clearingTheProxyWithNullRemovesAnEarlierProxy() {
+        fun clearingTheProxyWithNoValueRemovesAProxySetEarlierAndAnEmptyStringIsRefused() {
             val opts =
                 TransportOptions
                     .builder()
@@ -88,7 +101,7 @@ class TransportOptionsTest {
         @Test
         @Tag("options032")
         @DisplayName("the proxy is unset by default")
-        fun proxyDefaultsToNull() {
+        fun theProxyIsUnsetByDefault() {
             val opts = TransportOptions.builder().build()
             assertNull(opts.proxy)
         }
@@ -96,7 +109,7 @@ class TransportOptionsTest {
         @Test
         @Tag("options038")
         @DisplayName("the timeout defaults to 60 seconds")
-        fun timeoutDefaultsToTenSeconds() {
+        fun theTimeoutDefaultsTo60Seconds() {
             val opts = TransportOptions.builder().build()
             assertEquals(60000L, opts.timeout)
         }
@@ -104,7 +117,7 @@ class TransportOptionsTest {
         @Test
         @Tag("options027")
         @DisplayName("max Retries is set by the builder and by the constructor 0 disabling retries")
-        fun maxRetriesSetByBuilderIsKept() {
+        fun maxRetriesIsSetByTheBuilderAndByTheConstructor0DisablingRetries() {
             assertEquals(
                 0,
                 TransportOptions
@@ -125,23 +138,23 @@ class TransportOptionsTest {
 
         @Test
         @Tag("options026")
-        @DisplayName("the retry limit defaults to 2")
-        fun maxRetriesDefaultsToTwo() {
+        @DisplayName("the retry limit defaults to two retries")
+        fun theRetryLimitDefaultsToTwoRetries() {
             assertEquals(2, TransportOptions.builder().build().maxRetries)
         }
 
         @Test
         @Tag("options020")
         @DisplayName("the followRedirects option defaults to true")
-        fun followRedirectsDefaultsToTrue() {
+        fun theFollowredirectsOptionDefaultsToTrue() {
             val opts = TransportOptions.builder().build()
             assertTrue(opts.followRedirects)
         }
 
         @Test
         @Tag("options025")
-        @DisplayName("the maxRedirects option defaults to null")
-        fun maxRedirectsDefaultsToNull() {
+        @DisplayName("the max redirects option is unset by default and reads back as null")
+        fun theMaxRedirectsOptionIsUnsetByDefaultAndReadsBackAsNull() {
             val opts = TransportOptions.builder().build()
             assertNull(opts.maxRedirects)
         }
@@ -149,7 +162,7 @@ class TransportOptionsTest {
         @Test
         @Tag("options041")
         @DisplayName("user Agent defaults to non empty string")
-        fun userAgentDefaultsToNonEmpty() {
+        fun userAgentDefaultsToNonEmptyString() {
             val opts = TransportOptions.builder().build()
             assertNotNull(opts.userAgent)
             assertTrue(opts.userAgent!!.isNotEmpty())
@@ -158,7 +171,7 @@ class TransportOptionsTest {
         @Test
         @Tag("options042")
         @DisplayName("user Agent defaults to the published artifact name version and language")
-        fun userAgentDefaultsToTheArtifactName() {
+        fun userAgentDefaultsToThePublishedArtifactNameVersionAndLanguage() {
             val opts = TransportOptions.builder().build()
             assertEquals("petstore-client/2.4.1 (kotlin)", opts.userAgent)
         }
@@ -174,7 +187,7 @@ class TransportOptionsTest {
         @Test
         @Tag("options019")
         @DisplayName("default Headers defaults to empty map")
-        fun defaultHeadersDefaultsToEmpty() {
+        fun defaultHeadersDefaultsToEmptyMap() {
             val opts = TransportOptions.builder().build()
             assertTrue(opts.defaultHeaders.isEmpty())
         }
@@ -194,7 +207,7 @@ class TransportOptionsTest {
         @Test
         @Tag("options021")
         @DisplayName("the followRedirects option defaults to true with a null maxRedirects")
-        fun followRedirectsDefaultsToTrueWithNullMaxRedirects() {
+        fun theFollowredirectsOptionDefaultsToTrueWithANullMaxredirects() {
             val opts =
                 TransportOptions
                     .builder()
@@ -211,8 +224,8 @@ class TransportOptionsTest {
     inner class SettingAllFields {
         @Test
         @Tag("config010")
-        @DisplayName("the builder carries every field it was given onto the built object")
-        fun builderSetsAllFields() {
+        @DisplayName("the builder carries every field that is set onto the built object")
+        fun theBuilderCarriesEveryFieldThatIsSetOntoTheBuiltObject() {
             val opts =
                 TransportOptions
                     .builder()
@@ -245,7 +258,7 @@ class TransportOptionsTest {
         @Test
         @Tag("options024")
         @DisplayName("an invalid proxy URL is refused")
-        fun invalidProxyUrlThrowsException() {
+        fun anInvalidProxyUrlIsRefused() {
             val ex =
                 assertThrowsExactly(IllegalArgumentException::class.java) {
                     TransportOptions.builder().proxy("not a valid url ^%$").build()
@@ -257,7 +270,7 @@ class TransportOptionsTest {
         @Test
         @Tag("options013")
         @DisplayName("an invalid proxy URL is rejected at build not in the setter")
-        fun invalidProxyUrlIsRejectedAtBuildNotInSetter() {
+        fun anInvalidProxyUrlIsRejectedAtBuildNotInTheSetter() {
             val builder = TransportOptions.builder().proxy("proxy:3128")
             assertThrowsExactly(IllegalArgumentException::class.java) { builder.build() }
         }
@@ -265,7 +278,7 @@ class TransportOptionsTest {
         @Test
         @Tag("options014")
         @DisplayName("an upper case proxy scheme is accepted")
-        fun upperCaseNonHttpProxySchemeIsRejected() {
+        fun anUpperCaseProxySchemeIsAccepted() {
             val ex =
                 assertThrowsExactly(IllegalArgumentException::class.java) {
                     TransportOptions.builder().proxy("FTP://proxy:3128").build()
@@ -276,7 +289,7 @@ class TransportOptionsTest {
         @Test
         @Tag("options011")
         @DisplayName("a proxy URL with no host is rejected")
-        fun proxyUrlWithoutHostIsRejected() {
+        fun aProxyUrlWithNoHostIsRejected() {
             for (proxy in listOf("http://@:3128", "http://user:pw@:3128", "http://:3128", "http://[]:3128", "http://")) {
                 val ex =
                     assertThrowsExactly(IllegalArgumentException::class.java) {
@@ -289,7 +302,7 @@ class TransportOptionsTest {
         @Test
         @Tag("options008")
         @DisplayName("a proxy URL error never carries the user info")
-        fun proxyUrlErrorMasksTheUserInfo() {
+        fun aProxyUrlErrorNeverCarriesTheUserInfo() {
             val cases =
                 mapOf(
                     "socks5://svc:s3cret@proxy:1080" to "Invalid proxy URL (must use http or https scheme): socks5://***@proxy:1080",
@@ -310,7 +323,7 @@ class TransportOptionsTest {
         @Test
         @Tag("options033")
         @DisplayName("rejects a non positive timeout with the canonical message")
-        fun nonPositiveTimeoutIsRejected() {
+        fun rejectsANonPositiveTimeoutWithTheCanonicalMessage() {
             for (invalid in listOf(-1L, 0L)) {
                 val ex =
                     assertThrowsExactly(IllegalArgumentException::class.java) {
@@ -330,7 +343,7 @@ class TransportOptionsTest {
         @Test
         @Tag("options047")
         @DisplayName("a negative timeout is rejected at configuration")
-        fun negativeTimeoutIsRejectedAtConfiguration() {
+        fun aNegativeTimeoutIsRejectedAtConfiguration() {
             val ex =
                 assertThrowsExactly(IllegalArgumentException::class.java) {
                     TransportOptions.builder().timeout(-1L)
@@ -341,7 +354,7 @@ class TransportOptionsTest {
         @Test
         @Tag("options045")
         @DisplayName("a negative max Redirects is rejected at configuration")
-        fun negativeMaxRedirectsIsRejected() {
+        fun aNegativeMaxRedirectsIsRejectedAtConfiguration() {
             val ex =
                 assertThrowsExactly(IllegalArgumentException::class.java) {
                     TransportOptions.builder().maxRedirects(-1)
@@ -360,7 +373,7 @@ class TransportOptionsTest {
         @Test
         @Tag("options071")
         @DisplayName("a negative idle timeout is refused on the options and for one stream call")
-        fun negativeIdleTimeoutIsRefused() {
+        fun aNegativeIdleTimeoutIsRefusedOnTheOptionsAndForOneStreamCall() {
             val text = "Invalid idleTimeout: must be a non-negative number of milliseconds (got -1)"
             assertEquals(
                 text,
@@ -377,7 +390,7 @@ class TransportOptionsTest {
         @Test
         @Tag("options007")
         @DisplayName("a negative max Retries is rejected")
-        fun negativeMaxRetriesIsRejected() {
+        fun aNegativeMaxRetriesIsRejected() {
             val ex =
                 assertThrowsExactly(IllegalArgumentException::class.java) {
                     TransportOptions.builder().maxRetries(-1)
@@ -404,7 +417,7 @@ class TransportOptionsTest {
         @Test
         @Tag("options010")
         @DisplayName("a proxy URL with an unterminated IPv6 literal is rejected")
-        fun proxyUrlWithAnUnterminatedIpv6LiteralIsRejected() {
+        fun aProxyUrlWithAnUnterminatedIpv6LiteralIsRejected() {
             for (proxy in listOf("http://[::1:3128", "http://user@[::1:3128")) {
                 val ex =
                     assertThrowsExactly(IllegalArgumentException::class.java) {
@@ -417,7 +430,7 @@ class TransportOptionsTest {
         @Test
         @Tag("options009")
         @DisplayName("a proxy URL with an IPv6 literal host is accepted and kept verbatim")
-        fun proxyUrlWithHostIsAccepted() {
+        fun aProxyUrlWithAnIpv6LiteralHostIsAcceptedAndKeptVerbatim() {
             for (proxy in listOf("http://user:pw@proxy:3128", "http://user@proxy", "http://[::1]:3128", "http://proxy:3128/path?q=1")) {
                 assertEquals(
                     proxy,
@@ -441,7 +454,7 @@ class TransportOptionsTest {
         @Test
         @Tag("options051")
         @DisplayName("a proxy URL with a scheme other than http or https is rejected")
-        fun nonHttpProxySchemeIsRejected() {
+        fun aProxyUrlWithASchemeOtherThanHttpOrHttpsIsRejected() {
             for (proxy in listOf("ftp://proxy:21", "socks5://proxy:1080")) {
                 val ex =
                     assertThrowsExactly(IllegalArgumentException::class.java) {
@@ -454,7 +467,7 @@ class TransportOptionsTest {
         @Test
         @Tag("options044")
         @DisplayName("the README names the builder setter that rejects a SOCKS proxy")
-        fun readmeNamesTheBuilderProxySetter() {
+        fun theReadmeNamesTheBuilderSetterThatRejectsASocksProxy() {
             val readme = java.io.File("README.md").readText()
             assertTrue(
                 readme.contains("`TransportOptions.builder().proxy(...)` accepts only `http://` and `https://` URLs."),
@@ -465,7 +478,7 @@ class TransportOptionsTest {
         @Test
         @Tag("options031")
         @DisplayName("a proxy URL is rejected with the canonical message")
-        fun schemelessProxyUrlIsRejected() {
+        fun aProxyUrlIsRejectedWithTheCanonicalMessage() {
             for (proxy in listOf("", "proxy:3128", "not a valid url ^%$")) {
                 val ex =
                     assertThrowsExactly(IllegalArgumentException::class.java) {
@@ -558,7 +571,7 @@ class TransportOptionsTest {
         @Test
         @Tag("config006")
         @DisplayName("two objects built from one builder are separate instances")
-        fun builderProducesIndependentInstances() {
+        fun twoObjectsBuiltFromOneBuilderAreSeparateInstances() {
             val builder = TransportOptions.builder().verifySsl(false)
             val first = builder.build()
             val second = builder.build()
@@ -574,7 +587,7 @@ class TransportOptionsTest {
         @Test
         @Tag("options039")
         @DisplayName("the timeout defaults to 60000 ms which is 60 seconds")
-        fun timeoutDefaultsToTenSeconds() {
+        fun theTimeoutDefaultsTo60000MsWhichIs60Seconds() {
             // Default timeout is 60 seconds (60000ms) for parity across SDKs.
             val opts = TransportOptions.builder().build()
             assertEquals(60000L, opts.timeout)
@@ -583,7 +596,7 @@ class TransportOptionsTest {
         @Test
         @Tag("options036")
         @DisplayName("a timeout that is set is read back")
-        fun settingTimeoutIsAccessible() {
+        fun aTimeoutThatIsSetIsReadBack() {
             val opts = TransportOptions.builder().timeout(5000L).build()
             assertEquals(5000L, opts.timeout)
         }
@@ -591,7 +604,7 @@ class TransportOptionsTest {
         @Test
         @Tag("options040")
         @DisplayName("timeout field is named exactly timeout")
-        fun timeoutFieldIsNamedTimeout() {
+        fun timeoutFieldIsNamedExactlyTimeout() {
             // Verify via the property that the field is named 'timeout'.
             val opts = TransportOptions.builder().timeout(1000L).build()
             assertNotNull(opts.timeout)
@@ -601,7 +614,7 @@ class TransportOptionsTest {
         @Test
         @Tag("options037")
         @DisplayName("timeout can be explicitly disabled")
-        fun timeoutCanBeNulledOut() {
+        fun timeoutCanBeExplicitlyDisabled() {
             val opts = TransportOptions.builder().timeout(null).build()
             assertNull(opts.timeout)
         }
@@ -613,7 +626,7 @@ class TransportOptionsTest {
         @Test
         @Tag("options035")
         @DisplayName("setting proxy URL is preserved on read back")
-        fun proxyUrlIsPreservedOnReadBack() {
+        fun settingProxyUrlIsPreservedOnReadBack() {
             val opts =
                 TransportOptions
                     .builder()
@@ -630,6 +643,8 @@ class TransportOptionsTest {
             assertDoesNotThrow {
                 TransportOptions.builder().proxy("http://proxy.example.com:8080").build()
             }
+            val options = TransportOptions.builder().proxy("http://proxy.example.com:8080").build()
+            assertEquals("http://proxy.example.com:8080", options.proxy)
         }
     }
 
@@ -639,7 +654,7 @@ class TransportOptionsTest {
         @Test
         @Tag("options058")
         @DisplayName("an injected HTTP client is none unless supplied and a supplied one is kept as the same instance")
-        fun httpClientIsKept() {
+        fun anInjectedHttpClientIsNoneUnlessSuppliedAndASuppliedOneIsKeptAsTheSameInstance() {
             assertNull(TransportOptions.builder().build().httpClient)
             val custom = HttpClient(FakeEngine { respondOk() }) { followRedirects = false }
             try {
@@ -659,7 +674,7 @@ class TransportOptionsTest {
         @Test
         @Tag("redirects045")
         @DisplayName("a transport that follows redirects on its own is refused since the SDK manages redirects")
-        fun httpClientThatFollowsRedirectsIsRefused() {
+        fun aTransportThatFollowsRedirectsOnItsOwnIsRefusedSinceTheSdkManagesRedirects() {
             val custom = HttpClient(FakeEngine { respondOk() })
             try {
                 assertThrowsExactly(IllegalArgumentException::class.java) {
@@ -742,7 +757,7 @@ class TransportOptionsTest {
         @Test
         @Tag("lifecycle024")
         @DisplayName("a supplied HTTP client conflicts with sdk proxy and tls settings")
-        fun httpClientConflictsWithSdkTransportSettings() {
+        fun aSuppliedHttpClientConflictsWithSdkProxyAndTlsSettings() {
             val custom = HttpClient(FakeEngine { respondOk() }) { followRedirects = false }
             try {
                 val proxy =
@@ -780,7 +795,7 @@ class TransportOptionsTest {
         @Test
         @Tag("options023")
         @DisplayName("inspect masks the proxy password and sensitive default headers")
-        fun toStringMasksProxyPasswordAndSensitiveHeaders() {
+        fun inspectMasksTheProxyPasswordAndSensitiveDefaultHeaders() {
             val options =
                 TransportOptions
                     .builder()
@@ -805,7 +820,7 @@ class TransportOptionsTest {
         @Test
         @Tag("options059")
         @DisplayName("a caller supplied transport hook is unset unless given and a supplied one is kept unchanged")
-        fun suppliedHttpClientIsKeptAsTheSameInstance() {
+        fun aCallerSuppliedTransportHookIsUnsetUnlessGivenAndASuppliedOneIsKeptUnchanged() {
             assertNull(TransportOptions.builder().build().httpClient)
             val client = HttpClient(FakeEngine { respondOk() }) { followRedirects = false }
             assertSame(
@@ -821,7 +836,7 @@ class TransportOptionsTest {
         @Test
         @Tag("options060")
         @DisplayName("the transport options builder entry point carries the values set on it and the same defaults")
-        fun builderEntryPointCarriesTheDefaults() {
+        fun theTransportOptionsBuilderEntryPointCarriesTheValuesSetOnItAndTheSameDefaults() {
             val built = TransportOptions.builder().build()
             assertTrue(built.verifySsl)
             assertNull(built.proxy)
@@ -831,7 +846,7 @@ class TransportOptionsTest {
         @Test
         @Tag("options061")
         @DisplayName("a user agent set on transport options is kept as given and none sends no User-Agent header")
-        fun userAgentIsKeptAsGivenOrUnset() {
+        fun aUserAgentSetOnTransportOptionsIsKeptAsGivenAndNoneSendsNoUserAgentHeader() {
             assertEquals(
                 "MyApp/2.0",
                 TransportOptions
@@ -852,7 +867,7 @@ class TransportOptionsTest {
         @Test
         @Tag("options063")
         @DisplayName("a built per call options object cannot have its fields changed")
-        fun builtOptionsHaveOnlyFinalFields() {
+        fun aBuiltPerCallOptionsObjectCannotHaveItsFieldsChanged() {
             val fields =
                 TransportOptions::class.java.declaredFields.filter {
                     !java.lang.reflect.Modifier
@@ -869,9 +884,20 @@ class TransportOptionsTest {
         }
 
         @Test
+        @Tag("merged229")
+        @DisplayName("changing a builder after build leaves the built object unchanged")
+        fun changingABuilderAfterBuildLeavesTheBuiltObjectUnchanged() {
+            val builder = TransportOptions.builder().maxRetries(3)
+            val built = builder.build()
+            builder.maxRetries(7)
+            assertEquals(3, built.maxRetries)
+            assertEquals(7, builder.build().maxRetries)
+        }
+
+        @Test
         @Tag("options064")
         @DisplayName("the printable form of transport options shows the configured maximum number of retries")
-        fun printableFormShowsMaxRetries() {
+        fun thePrintableFormOfTransportOptionsShowsTheConfiguredMaximumNumberOfRetries() {
             assertTrue(
                 TransportOptions
                     .builder()
@@ -885,7 +911,7 @@ class TransportOptionsTest {
         @Test
         @Tag("options065")
         @DisplayName("the printable transport options never show a proxy password or caller supplied hook values")
-        fun printableFormHidesProxyPassword() {
+        fun thePrintableTransportOptionsNeverShowAProxyPasswordOrCallerSuppliedHookValues() {
             val text =
                 TransportOptions
                     .builder()
@@ -898,7 +924,7 @@ class TransportOptionsTest {
         @Test
         @Tag("options066")
         @DisplayName("the printable transport options show a proxy URL with no credentials exactly as configured")
-        fun printableFormShowsPlainProxyUrl() {
+        fun thePrintableTransportOptionsShowAProxyUrlWithNoCredentialsExactlyAsConfigured() {
             val text =
                 TransportOptions
                     .builder()
@@ -911,7 +937,7 @@ class TransportOptionsTest {
         @Test
         @Tag("options067")
         @DisplayName("transport options built with a valid proxy URL keep it and with no proxy it is unset")
-        fun validProxyIsKeptAndNoProxyIsUnset() {
+        fun transportOptionsBuiltWithAValidProxyUrlKeepItAndWithNoProxyItIsUnset() {
             assertEquals(
                 "http://proxy.example.com:3128",
                 TransportOptions
@@ -977,8 +1003,8 @@ class TransportOptionsTest {
 
     @Test
     @Tag("retries069")
-    @DisplayName("an idempotency header name that is not a valid header name is refused")
-    fun anIdempotencyHeaderNameThatIsNotAValidHeaderNameIsRefused() {
+    @DisplayName("an idempotency header is off by default, and a name that is not a valid header name is refused when the transport options are built")
+    fun anIdempotencyHeaderIsOffByDefaultAndANameThatIsNotAValidHeaderNameIsRefusedWhenTheTransportOptionsAreBuilt() {
         assertNull(TransportOptions.builder().build().idempotencyHeader)
         val named = TransportOptions.builder().idempotencyHeader("Idempotency-Key").build()
         assertEquals("Idempotency-Key", named.idempotencyHeader)
@@ -1002,8 +1028,8 @@ class TransportOptionsTest {
 
     @Test
     @Tag("retries962")
-    @DisplayName("An attemptHeader that is not a valid header name is refused when the transport options are built")
-    fun anAttemptHeaderThatIsNotAValidHeaderNameIsRefused() {
+    @DisplayName("an attempt header is off by default and a name that is not a valid header name is refused")
+    fun anAttemptHeaderIsOffByDefaultAndANameThatIsNotAValidHeaderNameIsRefused() {
         val off = TransportOptions.builder().build()
         assertNull(off.attemptHeader)
         assertFalse(off.compressRequests)
@@ -1052,7 +1078,7 @@ class TransportOptionsTest {
     @Test
     @Tag("misc186")
     @DisplayName("a value that is not an HTTP connection, or a ready-made connection combined with a CA bundle, is refused when the options are built")
-    fun aNonConnectionHTTPConnectionValueOrOneWithACABundleIsRefusedWhenBuilt() {
+    fun aValueThatIsNotAnHttpConnectionOrAReadyMadeConnectionCombinedWithACaBundleIsRefusedWhenTheOptionsAreBuilt() {
         assertThrows(IllegalArgumentException::class.java) {
             TransportOptions
                 .builder()
@@ -1060,5 +1086,19 @@ class TransportOptionsTest {
                 .caCertPath("ca.pem")
                 .build()
         }
+    }
+
+    @Test
+    @Tag("merged168")
+    @DisplayName("a proxy user name that stands alone is masked in the printable transport options")
+    fun aProxyUserNameThatStandsAloneIsMaskedInThePrintableTransportOptions() {
+        assertEquals("http://***@proxy.example.com:8080", TransportOptions.maskUserInfo("http://alice@proxy.example.com:8080"))
+    }
+
+    @Test
+    @Tag("merged266")
+    @DisplayName("the cancellation handle is unset when none is supplied")
+    fun theCancellationHandleIsUnsetWhenNoneIsSupplied() {
+        assertNull(TransportOptions.builder().build().cancellationToken, "no cancellation handle is set when none is supplied")
     }
 }

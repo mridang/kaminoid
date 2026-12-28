@@ -100,8 +100,8 @@ describe("Web (portable) transport", () => {
     expect(() => new WebApiClient(transport)).toThrow(TypeError);
   });
 
-  // bhv: langnode103
-  it("plain requests are still honoured when maxRedirects is set", async () => {
+  // bhv: merged254
+  it("plain requests are still sent when max redirects is set", async () => {
     const transport = TransportOptions.builder().maxRedirects(3).build();
     const client = new WebApiClient(transport);
     const response = await client.sendRequest(

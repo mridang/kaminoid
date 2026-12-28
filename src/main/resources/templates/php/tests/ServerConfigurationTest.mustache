@@ -332,3 +332,20 @@ test('a server built with a fixed URL reports exactly that URL unchanged', funct
 
     expect($server->getUrl())->toBe('https://api.example.com/v1/fixed');
 })->group('misc158');
+
+test('an invalid value for an enum server variable names the allowed values as a bracketed list', function (): void {
+    $config = new \{{invokerPackage}}\ServerConfiguration(
+        'https://{region}.example.com',
+        null,
+        ['region' => new \{{invokerPackage}}\ServerVariable('eu', null, ['eu', 'us'])],
+    );
+
+    expect(fn () => $config->getUrl(['region' => 'asia']))
+        ->toThrow(\InvalidArgumentException::class, 'Allowed values: [eu, us]');
+})->group('merged139');
+
+test('changing the variables of a server configuration after it is built is refused', function (): void {
+    $config = new \{{invokerPackage}}\ServerConfiguration('https://example.com', null, []);
+
+    expect(fn () => $config->variables = [])->toThrow(\Error::class);
+})->group('merged230');

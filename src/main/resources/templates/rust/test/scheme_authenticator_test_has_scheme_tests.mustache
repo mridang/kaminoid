@@ -53,18 +53,46 @@ mod {{module}} {
 
 {{/rust.when.metadataUrlTest}}
 {{#rust.when.explicitWinsOnce}}
-    #[test]
+    #[tokio::test(flavor = "multi_thread")]
     /* bhv: authscheme009 */
-    fn a_credential_passed_explicitly_wins_over_its_environment_variable() {
+    async fn a_credential_passed_explicitly_wins_over_its_environment_variable() {
         let unusable: Vec<(&str, Option<&str>)> = vec![{{#envParams}}("{{envName}}", Some("bad\r\nvalue")), {{/envParams}}];
         with_variables(&unusable, || {
             assert!({{className}}::new({{{rust.explicitArgumentText}}}).is_ok());
         });
+
+        let expected = with_variables(&unset_all(), || {
+            {{className}}::new({{{rust.explicitArgumentText}}}).unwrap()
+        });
+        let (explicit, from_environment) = with_variables(&set_all(), || {
+            (
+                {{className}}::new({{{rust.explicitArgumentText}}}).unwrap(),
+                {{className}}::new({{{rust.bareArgumentText}}}).unwrap(),
+            )
+        });
+        assert_eq!(explicit.auth_headers().await, expected.auth_headers().await);
+        assert_eq!(explicit.query_params(), expected.query_params());
+        assert_eq!(explicit.cookie_params(), expected.cookie_params());
+        assert_ne!(
+            (explicit.auth_headers().await, explicit.query_params(), explicit.cookie_params()),
+            (from_environment.auth_headers().await, from_environment.query_params(), from_environment.cookie_params())
+        );
     }
 
     #[test]
     /* bhv: auth003 */
     fn an_empty_or_unset_environment_variable_counts_as_no_value() {
+        for variables in [empty_all(), unset_all()] {
+            with_variables(&variables, || {
+                let text = invalid_argument_text({{className}}::new({{{rust.bareArgumentText}}}));
+                assert!(text.contains("{{firstEnvName}}"), "{}", text);
+            });
+        }
+    }
+
+    #[test]
+    /* bhv: merged044 */
+    fn a_credential_given_in_code_is_used_when_the_environment_variable_is_empty() {
         with_variables(&empty_all(), || {
             assert!({{className}}::new({{{rust.explicitArgumentText}}}).is_ok());
         });
@@ -98,7 +126,7 @@ mod {{module}} {
 {{#rust.when.bearerIdOnce}}
     #[test]
     /* bhv: authscheme010 */
-    fn an_empty_bearer_scheme_environment_variable_counts_as_unset_and_fails_naming_it() {
+    fn the_pet_store_bearer_scheme_counts_an_empty_environment_variable_as_unset_and_fails_naming_it() {
         with_variables(&empty_all(), || {
             let text = invalid_argument_text({{className}}::new({{{rust.bareArgumentText}}}));
             assert!(text.contains("{{firstEnvName}}"), "{}", text);
@@ -107,13 +135,27 @@ mod {{module}} {
 {{/rust.when.bearerIdOnce}}
 
 {{#rust.when.commonBhvOnce}}
-    #[test]
+    #[tokio::test(flavor = "multi_thread")]
     /* bhv: authscheme001 */
-    fn a_scheme_reads_its_own_credential_variables_from_the_environment() {
-        with_variables(&unset_all(), || {
-            let text = invalid_argument_text({{className}}::new({{{rust.bareArgumentText}}}));
-            assert!(text.contains("{{firstEnvName}}"), "{}", text);
+    async fn a_scheme_reads_its_own_credential_variables_from_the_environment() {
+        let expected = with_variables(&unset_all(), || {
+            {{className}}::new("https://api.example.com", {{#envParams}}Some("value-{{name}}"), {{/envParams}}).unwrap()
         });
+        let from_environment = with_variables(&set_all(), || {
+            {{className}}::new({{{rust.bareArgumentText}}}).unwrap()
+        });
+        assert_eq!(from_environment.auth_headers().await, expected.auth_headers().await);
+        assert_eq!(from_environment.query_params(), expected.query_params());
+        assert_eq!(from_environment.cookie_params(), expected.cookie_params());
+
+        for missing in 0..set_all().len() {
+            let mut variables = set_all();
+            variables[missing].1 = None;
+            with_variables(&variables, || {
+                let text = invalid_argument_text({{className}}::new({{{rust.bareArgumentText}}}));
+                assert!(text.contains(variables[missing].0), "{}", text);
+            });
+        }
     }
 {{/rust.when.commonBhvOnce}}
 
@@ -173,7 +215,7 @@ mod {{module}} {
 
     #[test]
     /* bhv: authscheme003 */
-    fn a_scheme_authenticator_fails_at_construction_naming_its_variable_when_it_is_empty() {
+    fn the_pet_store_basic_scheme_fails_at_construction_naming_its_variable_when_it_is_empty() {
         with_variables(&empty_all(), || {
             let text = invalid_argument_text({{className}}::new({{{rust.bareArgumentText}}}));
             assert!(text.contains("{{firstEnvName}}"), "{}", text);
@@ -182,13 +224,22 @@ mod {{module}} {
 {{/rust.when.isBasic}}
 {{#rust.when.isApiKey}}
 
-    #[test]
+    #[tokio::test(flavor = "multi_thread")]
     /* bhv: serializationobject187 */
-    fn an_explicit_key_wins_over_the_environment() {
+    async fn an_explicit_key_wins_over_the_environment() {
         let unusable: Vec<(&str, Option<&str>)> = vec![{{#envParams}}("{{envName}}", Some("bad\r\nvalue")), {{/envParams}}];
         with_variables(&unusable, || {
             assert!({{className}}::new({{{rust.explicitArgumentText}}}).is_ok());
         });
+
+        let explicit = with_variables(&set_all(), || {
+            {{className}}::new({{{rust.explicitArgumentText}}}).unwrap()
+        });
+        let headers = explicit.auth_headers().await;
+        let query = explicit.query_params();
+        let cookies = explicit.cookie_params();
+        let sent: Vec<&str> = headers.values().chain(query.values()).chain(cookies.values()).map(String::as_str).collect();
+        assert_eq!(vec!["explicit-{{firstParam}}"], sent);
     }
 
     #[tokio::test(flavor = "multi_thread")]
@@ -346,8 +397,8 @@ mod {{module}} {
     }
 
     #[tokio::test(flavor = "multi_thread")]
-    /* bhv: langrust083 */
-    async fn a_token_provider_is_called_for_every_request_not_once_at_construction() {
+    /* bhv: merged203 */
+    async fn a_token_provider_is_asked_again_for_each_request() {
         let auth = {{className}}::with_token_provider(
             "https://api.example.com",
             std::sync::Arc::new(|| Ok("from-provider".to_string())),

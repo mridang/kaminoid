@@ -73,21 +73,29 @@ void main() {
       expect(headers.containsKey('tracestate'), isFalse);
     });
 
-    test('preserves Authorization header', tags: ['tracing010'], () {
-      final headers = {'Authorization': 'Bearer token123'};
+    test(
+      'adding trace context preserves the Authorization header',
+      tags: ['tracing010'],
+      () {
+        final headers = {'Authorization': 'Bearer token123'};
 
-      TraceContextUtil.injectTraceContext(headers);
+        TraceContextUtil.injectTraceContext(headers);
 
-      expect(headers['Authorization'], equals('Bearer token123'));
-    });
+        expect(headers['Authorization'], equals('Bearer token123'));
+      },
+    );
 
-    test('preserves Content-Type header', tags: ['tracing011'], () {
-      final headers = {'Content-Type': 'application/json'};
+    test(
+      'adding trace context preserves the Content-Type header',
+      tags: ['tracing011'],
+      () {
+        final headers = {'Content-Type': 'application/json'};
 
-      TraceContextUtil.injectTraceContext(headers);
+        TraceContextUtil.injectTraceContext(headers);
 
-      expect(headers['Content-Type'], equals('application/json'));
-    });
+        expect(headers['Content-Type'], equals('application/json'));
+      },
+    );
 
     test('preserves X Request ID header', tags: ['tracing012'], () {
       final headers = {'X-Request-ID': 'req-12345'};
@@ -97,19 +105,23 @@ void main() {
       expect(headers['X-Request-ID'], equals('req-12345'));
     });
 
-    test('preserves all existing headers', tags: ['tracing009'], () {
-      final headers = {
-        'Authorization': 'Bearer token',
-        'Content-Type': 'application/json',
-        'X-Request-ID': 'abc-123',
-      };
+    test(
+      'adding trace context preserves all existing headers',
+      tags: ['tracing009'],
+      () {
+        final headers = {
+          'Authorization': 'Bearer token',
+          'Content-Type': 'application/json',
+          'X-Request-ID': 'abc-123',
+        };
 
-      TraceContextUtil.injectTraceContext(headers);
+        TraceContextUtil.injectTraceContext(headers);
 
-      expect(headers['Authorization'], equals('Bearer token'));
-      expect(headers['Content-Type'], equals('application/json'));
-      expect(headers['X-Request-ID'], equals('abc-123'));
-    });
+        expect(headers['Authorization'], equals('Bearer token'));
+        expect(headers['Content-Type'], equals('application/json'));
+        expect(headers['X-Request-ID'], equals('abc-123'));
+      },
+    );
 
     test('injects traceparent when a span is active', tags: ['tracing006'], () {
       final exporter = _InMemorySpanExporter();

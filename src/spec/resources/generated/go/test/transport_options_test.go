@@ -78,7 +78,7 @@ func TestTransportOptions_RejectsANonPositiveTimeoutWithTheCanonicalMessage(t *t
 }
 
 // bhv: options026
-func TestTransportOptions_TheRetryLimitDefaultsTo2(t *testing.T) {
+func TestTransportOptions_TheRetryLimitDefaultsToTwoRetries(t *testing.T) {
 	t.Parallel()
 	defaults, err := petstore.NewTransportOptionsBuilder().Build()
 	if err != nil {
@@ -101,7 +101,7 @@ func TestTransportOptions_TheRetryLimitDefaultsTo2(t *testing.T) {
 }
 
 // bhv: options007
-func TestTransportOptions_ANegativeRetryLimitIsRefused(t *testing.T) {
+func TestTransportOptions_ANegativeMaxRetriesIsRejected(t *testing.T) {
 	t.Parallel()
 	_, err := petstore.NewTransportOptionsBuilder().MaxRetries(-1).Build()
 	if !errors.Is(err, petstore.ErrInvalidMaxRetries) {
@@ -140,7 +140,7 @@ func TestTransportOptions_TheFollowRedirectsOptionDefaultsToTrue(t *testing.T) {
 }
 
 // bhv: options025
-func TestTransportOptions_TheRedirectLimitIsUnsetByDefault(t *testing.T) {
+func TestTransportOptions_TheMaxRedirectsOptionIsUnsetByDefaultAndReadsBackAsNull(t *testing.T) {
 	t.Parallel()
 	opts, err := petstore.NewTransportOptionsBuilder().Build()
 	if err != nil {
@@ -193,32 +193,6 @@ func TestTransportOptions_UserAgentDefaultsToNonEmptyString(t *testing.T) {
 	}
 	if opts.UserAgent() == nil || *opts.UserAgent() == "" {
 		t.Errorf("expected a non-empty default UserAgent, got %v", opts.UserAgent())
-	}
-}
-
-// bhv: langgo102
-func TestTransportOptions_TransportOptionsUserAgentDefaultThenSet(t *testing.T) {
-	t.Parallel()
-	// The default carries the branded value; once set via the nullable setter
-	// it is applied and read back through the pointer.
-	preset, err := petstore.NewTransportOptionsBuilder().Build()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if preset.UserAgent() == nil || *preset.UserAgent() != "petstore/2.4.1 (go)" {
-		t.Errorf("expected branded default UserAgent, got %v", preset.UserAgent())
-	}
-
-	ua := "MyApp/1.0"
-	set, err := petstore.NewTransportOptionsBuilder().UserAgent(&ua).Build()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if set.UserAgent() == nil {
-		t.Fatal("expected non-nil UserAgent after setting it")
-	}
-	if *set.UserAgent() != "MyApp/1.0" {
-		t.Errorf("expected UserAgent 'MyApp/1.0', got %q", *set.UserAgent())
 	}
 }
 
@@ -615,7 +589,7 @@ func TestTransportOptions_SettingProxyIsSupportedOnAllPlatforms(t *testing.T) {
 // mistake just like a missing one: Build reports it, naming the file, instead of
 // the first request failing or silently falling back to the system trust store.
 // bhv: errors039
-func TestTransportOptions_ACACertificateFileThatIsNotPEMIsRefusedAtConstruction(t *testing.T) {
+func TestTransportOptions_GarbagePemCaCertPathRaisesArgumentErrorAtConstruction(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "ca.pem")
 	if err := os.WriteFile(path, []byte("this is not a certificate"), 0o600); err != nil {
@@ -1242,8 +1216,20 @@ func TestTransportOptions_ACancellationHandleGivenToTheBuilderIsStoredOnTheBuilt
 	}
 }
 
+// The cancellation handle stays unset when no context is supplied to the builder.
+// bhv: merged266
+func TestTransportOptions_TheCancellationHandleIsUnsetWhenNoneIsSupplied(t *testing.T) {
+	opts, err := petstore.NewTransportOptionsBuilder().Build()
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if opts.Context() != nil {
+		t.Errorf("expected no cancellation handle by default, got %v", opts.Context())
+	}
+}
+
 // bhv: retries069
-func TestTransportOptions_AnIdempotencyHeaderIsOffByDefaultAndANameThatIsNotAValidHeaderNameIsRefused(t *testing.T) {
+func TestTransportOptions_AnIdempotencyHeaderIsOffByDefaultAndANameThatIsNotAValidHeaderNameIsRefusedWhenTheTransportOptionsAreBuilt(t *testing.T) {
 	t.Parallel()
 	off, err := petstore.NewTransportOptionsBuilder().Build()
 	if err != nil {

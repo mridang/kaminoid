@@ -186,6 +186,12 @@ describe Petstore::Client::Paginator do
     server&.close
   end
 
+  # bhv: merged278
+  it 'the first rel parameter of a link header decides its relations, even when it is empty.' do
+    links = Petstore::Client::LinkHeader.parse('<https://api.example.com/pet/feed?page=1>; rel=""; rel="next"')
+    _(links.first.relations).must_equal []
+  end
+
   # bhv: pagination007
   it 'a Link header operation follows rel next and ends when it is absent' do
     server = same_origin_feed(3)
@@ -571,7 +577,7 @@ describe Petstore::Client::Paginator do
   end
 
   # bhv: pagination960
-  it 'a request url is the first page only and the next pages are found as the document says' do
+  it 'a request url on a pages method is the first page only, and the next pages are requested as the document says' do
     server = catalog_server(3, 1)
     paginator = pet_api_for(server).list_pet_catalog_pages(catalog_options(request_url: "#{server.url}/saved/list?cursor=c1"))
     # Every read starts again from the URL.
@@ -604,8 +610,8 @@ describe Petstore::Client::Paginator do
     _(store.public_method_defined?(:export_orders_stream)).must_equal true
   end
 
-  # bhv: langruby107
-  it 'the text form of a page shows the item count and the status and no item cursor or body' do
+  # bhv: merged336
+  it 'the text form of a page shows its item count and status and never its items or body' do
     result = Petstore::Client::ApiResult.new(status_code: 200, data: nil, raw_body: 'private-body', headers: {})
     page = Petstore::Client::Page.new(items: %w[private-a private-b], next_cursor: 'private-c', result: result)
 
@@ -613,12 +619,31 @@ describe Petstore::Client::Paginator do
     _(page.to_s).must_equal page.inspect
   end
 
-  # bhv: langruby110
+  # bhv: merged277
   it 'the first rel parameter of a link counts even when it is empty' do
     {
       '</items?page=2>; rel=""; rel="next"' => ['i1'],
       '</items?page=2>; rel="next"; rel="prev"' => %w[i1 i2],
       "</items?page=2>; rel=\"last\u000bnext\"" => %w[i1 i2]
+    }.each_case do |header, read|
+      asked = []
+      fetch = lambda do |url|
+        asked << url
+        links = url.nil? ? { 'Link' => header } : {}
+        Petstore::Client::ApiResult.new(status_code: 200, data: ["i#{asked.size}"], raw_body: '', headers: links)
+      end
+      pages = Petstore::Client::Paginator.of_link(base_url: 'http://localhost/items', fetch: fetch,
+                                                  items: :itself.to_proc, request_path: '/items')
+      _(pages.to_a).must_equal read
+    end
+  end
+
+  # bhv: merged317
+  it 'the relations of a link are split on any white space' do
+    {
+      "</items?page=2>; rel=\"prev\tnext\"" => %w[i1 i2],
+      '</items?page=2>; rel="prev   next"' => %w[i1 i2],
+      "</items?page=2>; rel=\"prev\u000bnext\"" => %w[i1 i2]
     }.each_case do |header, read|
       asked = []
       fetch = lambda do |url|

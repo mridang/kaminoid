@@ -51,7 +51,6 @@ class GoSchemeTestsViewTest {
       {"firstApiKey", "firstApiKeys"},
       {"firstEnvScheme", "firstEnvSchemes"},
       {"isBearer", "laterBearers"},
-      {"isApiKey", "laterApiKeys"},
     };
     for (final String[] entry : rows) {
       final String flag = entry[0];
@@ -110,7 +109,6 @@ class GoSchemeTestsViewTest {
   @Test
   void aFirstSchemeIsNotALaterOne() {
     assertThat(row(Map.of("isBearer", true, "firstBearer", true)).get("laterBearers")).isEqualTo(List.of());
-    assertThat(row(Map.of("isApiKey", true, "firstApiKey", true)).get("laterApiKeys")).isEqualTo(List.of());
   }
 
   @Test

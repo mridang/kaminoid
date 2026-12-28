@@ -471,8 +471,8 @@ async fn a_request_that_only_refuses_redirects_still_carries_the_transport_defau
 /// F1044: two spellings of one header are sent once, the later layer winning,
 /// and a caller's lower-case Accept-Encoding suppresses the SDK's own.
 #[tokio::test]
-/* bhv: serializationwire036 */
-async fn a_file_extension_is_matched_to_its_media_type_without_regard_to_case() {
+/* bhv: langrust912 */
+async fn a_header_spelled_twice_is_sent_once_and_the_later_layer_wins() {
     let (base_url, head) = start_head_capture_server();
     let transport = TransportOptionsBuilder::new()
         .default_header("accept", "text/plain")
@@ -1745,16 +1745,9 @@ async fn keeps_multi_value_response_headers_as_separate_values() {
         .await
         .expect("unexpected error");
     assert_eq!(resp.status_code(), 200);
-    let value = resp.headers().get("x-custom-value");
-    assert!(
-        value.is_some(),
-        "expected X-Custom-Value header to be present"
-    );
-    let val = value.unwrap();
-    assert!(
-        val.contains("val1") || val.contains("val2"),
-        "expected X-Custom-Value to contain val1 or val2, got: {}",
-        val
+    assert_eq!(
+        vec!["val1", "val2"],
+        resp.headers().get_all("x-custom-value")
     );
 }
 
@@ -2240,7 +2233,7 @@ async fn empty_gzip_body_passes_through_as_empty() {
 /// no status reached the caller for the failed call to report.
 #[tokio::test]
 /* bhv: errors038 */
-async fn a_body_truncated_after_the_headers_raises_network_error_with_status_0() {
+async fn a_body_truncated_after_the_headers_raises_networkerror_with_a_zero_status() {
     let base_url = start_truncated_body_server();
     let client = DefaultApiClient::new(None);
     let headers = HashMap::new();
@@ -2672,6 +2665,46 @@ async fn the_timeout_is_one_budget_for_every_redirect_hop() {
     );
 }
 
+/// A redirect chain that finishes inside the single timeout budget is followed to
+/// its end, and the final response is returned to the caller.
+#[tokio::test]
+/* bhv: merged173 */
+async fn a_redirect_chain_that_completes_inside_the_timeout_budget_returns_its_final_response() {
+    let listener = TcpListener::bind("127.0.0.1:0").expect("failed to bind");
+    let addr = listener.local_addr().expect("local addr");
+    thread::spawn(move || {
+        for (i, stream) in listener.incoming().enumerate().take(3) {
+            let mut stream = stream.unwrap();
+            let mut buf = [0u8; 4096];
+            let _ = stream.read(&mut buf);
+            let response = if i < 2 {
+                "HTTP/1.1 302 Found\r\nLocation: /next\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+            } else {
+                "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok"
+            };
+            let _ = std::io::Write::write_all(&mut stream, response.as_bytes());
+        }
+    });
+
+    let transport = TransportOptionsBuilder::new()
+        .follow_redirects(true)
+        .timeout(Some(5000))
+        .build()
+        .expect("valid transport options");
+    let client = DefaultApiClient::new(Some(transport));
+    let response = client
+        .send_request(
+            "GET",
+            &format!("http://{}/start", addr),
+            &HashMap::new(),
+            None,
+        )
+        .await
+        .expect("a chain that finishes inside the budget must succeed");
+
+    assert_eq!(200, response.status_code());
+}
+
 /// `timeout` is the one deadline the client arms, and reqwest applies it to
 /// the whole transfer: connect, headers and body alike. A response whose
 /// headers arrive inside the budget and whose body then stalls past it fails
@@ -2792,8 +2825,8 @@ async fn a_request_after_close_fails_with_the_closed_client_error_and_never_reac
 /// A header value with a CR, LF or NUL is refused with an argument error before
 /// anything is sent, whether it is a transport default or one the caller passes.
 #[tokio::test]
-/* bhv: langrust099 */
-async fn a_header_value_with_a_line_break_or_nul_is_refused_before_anything_is_sent() {
+/* bhv: merged076 */
+async fn a_header_value_with_a_line_break_or_nul_byte_is_refused_before_anything_is_sent() {
     for value in ["a\r\nInjected: 1", "a\0b"] {
         let listener = TcpListener::bind("127.0.0.1:0").expect("failed to bind");
         listener
@@ -2934,7 +2967,7 @@ async fn cancelling_an_in_flight_call_aborts_the_request_without_reporting_a_tim
 
 #[tokio::test]
 /* bhv: transport084 */
-async fn dropping_an_in_flight_call_stops_it_at_once() {
+async fn dropping_an_in_flight_call_stops_the_request_at_once() {
     let base_url = start_silent_server();
     let client = DefaultApiClient::new(None);
 
@@ -3488,7 +3521,7 @@ async fn the_http_client_of_the_transport_options_sends_the_requests() {
 /// `BaseApi` retries through a wrapping client's `send_request`, so the transport
 /// under it must not add its own retries to each of those attempts.
 #[tokio::test(flavor = "multi_thread")]
-/* bhv: langrust115 */
+/* bhv: merged176 */
 async fn a_request_sent_without_options_is_sent_once_whatever_the_retry_setting() {
     let sent = Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let counter = sent.clone();
@@ -4603,9 +4636,8 @@ async fn a_300_or_305_response_is_returned_as_it_is_even_when_it_carries_a_locat
 }
 
 #[tokio::test]
-/* bhv: langrust862 */
-async fn a_nested_multipart_part_keeps_the_property_order_and_ends_with_its_delimiter_and_a_blank_line(
-) {
+/* bhv: merged123 */
+async fn a_nested_multipart_part_keeps_its_property_order_and_ends_with_its_delimiter() {
     use petstore::api_client::{MultipartValue, NestedBody, RequestBody};
 
     let (tx, rx) = std::sync::mpsc::channel();
@@ -6044,9 +6076,8 @@ async fn a_silent_body_fails_once_the_idle_gap_has_passed_on_the_configured_cloc
 }
 
 #[tokio::test]
-/* bhv: clock002 */
-async fn a_call_whose_credential_fetch_moves_the_injected_clock_past_its_timeout_fails_before_it_is_sent(
-) {
+/* bhv: langrust901 */
+async fn a_spent_deadline_fails_the_transport_call_with_a_timeout() {
     let base_url = start_never_answering_server();
     let clock = Arc::new(StillClock::new());
     let options = TransportOptionsBuilder::new()
@@ -6665,6 +6696,615 @@ async fn a_body_is_replayed_across_a_307_or_308_from_https_to_http_only_when_it_
                 api_error.message()
             );
             assert_eq!(1, origin.hits() + plain.hits());
+        }
+    }
+}
+
+/* a PUT with a body that a 301 downgrades from https to http is refused rather than replayed. */
+#[tokio::test]
+/* bhv: merged007 */
+async fn a_put_with_a_body_that_a_301_downgrades_from_https_to_http_is_refused_rather_than_replayed(
+) {
+    let plain = RawServer::serve(|conn| {
+        let _ = conn.read_body();
+        let _ = conn.head(200, &["Content-Length: 0"]);
+    });
+    let origin = TlsServer::answer(301, vec![format!("Location: {}", plain.url("/plain"))]);
+    let transport = TransportOptionsBuilder::new()
+        .verify_ssl(false)
+        .follow_redirects(true)
+        .max_retries(0)
+        .build()
+        .expect("valid transport options");
+    let client = DefaultApiClient::new(Some(transport));
+
+    let err = client
+        .send_request(
+            "PUT",
+            &origin.url("/start"),
+            &HashMap::new(),
+            Some(&RequestBody::Bytes(b"payload".to_vec())),
+        )
+        .await
+        .expect_err("a non-empty PUT body is refused across the https to http redirect");
+    let api_error = err
+        .downcast_ref::<ApiException>()
+        .unwrap_or_else(|| panic!("got: {err}"));
+    assert!(
+        api_error
+            .message()
+            .starts_with("Refusing to replay request body across HTTPS->HTTP redirect"),
+        "got: {}",
+        api_error.message()
+    );
+    assert_eq!(0, plain.hits(), "the body is never sent to the http origin");
+    assert_eq!(1, origin.hits());
+}
+
+#[tokio::test]
+/* bhv: merged042 */
+async fn a_corrupt_compressed_body_raises_a_decoding_error_that_is_not_a_missing_library_error() {
+    let server = RawServer::serve(|conn| {
+        let _ = conn.head(
+            200,
+            &[
+                "Content-Type: application/octet-stream",
+                "Content-Encoding: gzip",
+                "Content-Length: 10",
+            ],
+        );
+        let _ = conn.write(b"not gzip!!");
+    });
+    let transport = TransportOptionsBuilder::new()
+        .max_retries(0)
+        .build()
+        .expect("valid transport options");
+
+    let err = DefaultApiClient::new(Some(transport))
+        .send_request("GET", &server.url("/items"), &HashMap::new(), None)
+        .await
+        .expect_err("a corrupt gzip body is refused");
+
+    let api_error = err
+        .downcast_ref::<ApiException>()
+        .unwrap_or_else(|| panic!("got: {err}"));
+    assert_eq!(200, api_error.status_code());
+    assert!(
+        api_error
+            .message()
+            .starts_with("Failed to decompress gzip response body"),
+        "got: {}",
+        api_error.message()
+    );
+    assert!(
+        !api_error.message().contains("library"),
+        "got: {}",
+        api_error.message()
+    );
+}
+
+#[tokio::test]
+/* bhv: merged043 */
+async fn a_corrupt_compressed_error_response_keeps_its_status() {
+    let server = RawServer::serve(|conn| {
+        let _ = conn.head(500, &["Content-Encoding: gzip", "Content-Length: 10"]);
+        let _ = conn.write(b"not gzip!!");
+    });
+    let transport = TransportOptionsBuilder::new()
+        .max_retries(0)
+        .build()
+        .expect("valid transport options");
+
+    let err = DefaultApiClient::new(Some(transport))
+        .send_request("GET", &server.url("/items"), &HashMap::new(), None)
+        .await
+        .expect_err("a corrupt gzip error body is refused");
+
+    let api_error = err
+        .downcast_ref::<ApiException>()
+        .unwrap_or_else(|| panic!("got: {err}"));
+    assert_eq!(500, api_error.status_code());
+}
+
+#[tokio::test]
+/* bhv: merged070 */
+async fn a_failure_with_no_response_has_no_response_headers() {
+    let refused = RefusedPort::bind();
+    let transport = TransportOptionsBuilder::new()
+        .max_retries(0)
+        .build()
+        .expect("valid transport options");
+
+    let err = DefaultApiClient::new(Some(transport))
+        .send_request("GET", &refused.url("/items"), &HashMap::new(), None)
+        .await
+        .expect_err("nothing listens on the port");
+
+    let network = err
+        .downcast_ref::<NetworkException>()
+        .unwrap_or_else(|| panic!("got: {err}"));
+    assert!(network.api_error().response_headers().is_none());
+}
+
+#[tokio::test]
+/* bhv: merged077 */
+async fn a_header_value_with_a_line_break_or_nul_is_refused_before_the_request_is_sent() {
+    let server = RawServer::serve(|conn| {
+        let _ = conn.head(200, &["Content-Length: 0"]);
+    });
+    let transport = TransportOptionsBuilder::new()
+        .max_retries(0)
+        .build()
+        .expect("valid transport options");
+    let client = DefaultApiClient::new(Some(transport));
+
+    for value in ["first\nsecond", "first\u{0}second"] {
+        let mut headers = HashMap::new();
+        headers.insert("X-Trace".to_string(), value.to_string());
+
+        let result = client
+            .send_request("GET", &server.url("/items"), &headers, None)
+            .await;
+
+        assert!(result.is_err(), "value {:?} was sent", value);
+    }
+    assert_eq!(0, server.hits());
+}
+
+#[tokio::test]
+/* bhv: merged241 */
+async fn exactly_the_five_redirect_statuses_are_followed_and_no_other_status_is() {
+    for status in [301u16, 302, 303, 307, 308] {
+        let (base_url, head) = start_redirect_server(status);
+        let transport = TransportOptionsBuilder::new()
+            .follow_redirects(true)
+            .build()
+            .expect("valid transport options");
+        let client = DefaultApiClient::new(Some(transport));
+
+        client
+            .send_request("GET", &format!("{}/start", base_url), &HashMap::new(), None)
+            .await
+            .expect("unexpected error");
+
+        let follow_up = head.recv().expect("no follow-up request captured");
+        assert!(
+            follow_up.starts_with("GET /next "),
+            "status {}: {}",
+            status,
+            follow_up
+        );
+    }
+    for status in [300u16, 304] {
+        let (base_url, head) = start_redirect_server(status);
+        let transport = TransportOptionsBuilder::new()
+            .follow_redirects(true)
+            .build()
+            .expect("valid transport options");
+        let client = DefaultApiClient::new(Some(transport));
+
+        let _ = client
+            .send_request("GET", &format!("{}/start", base_url), &HashMap::new(), None)
+            .await;
+
+        assert!(
+            head.recv_timeout(std::time::Duration::from_millis(300))
+                .is_err(),
+            "status {} was followed",
+            status
+        );
+    }
+}
+
+#[tokio::test]
+/* bhv: merged338 */
+async fn the_transport_keeps_no_cookies_between_requests() {
+    let server = RawServer::serve(|conn| {
+        let _ = conn.head(200, &["Set-Cookie: session=abc123", "Content-Length: 0"]);
+    });
+    let client = DefaultApiClient::new(None);
+
+    client
+        .send_request("GET", &server.url("/first"), &HashMap::new(), None)
+        .await
+        .expect("unexpected error");
+    client
+        .send_request("GET", &server.url("/second"), &HashMap::new(), None)
+        .await
+        .expect("unexpected error");
+
+    let heads = server.heads();
+    assert_eq!(2, heads.len());
+    assert_eq!(None, head_header(&heads[1], "cookie"), "got: {}", heads[1]);
+}
+
+#[tokio::test]
+/* bhv: merged254 */
+async fn plain_requests_are_still_sent_when_max_redirects_is_set() {
+    let server = RawServer::serve(|conn| {
+        let _ = conn.head(200, &["Content-Length: 0"]);
+    });
+    let transport = TransportOptionsBuilder::new()
+        .max_redirects(Some(3))
+        .build()
+        .expect("valid transport options");
+
+    let response = DefaultApiClient::new(Some(transport))
+        .send_request("GET", &server.url("/items"), &HashMap::new(), None)
+        .await
+        .expect("unexpected error");
+
+    assert_eq!(200, response.status_code());
+    assert_eq!(1, server.hits());
+}
+
+#[tokio::test]
+/* bhv: merged178 */
+async fn a_request_url_holding_non_ascii_text_is_percent_encoded_on_the_wire() {
+    let (base_url, head) = start_head_capture_server();
+    let client = DefaultApiClient::new(None);
+
+    client
+        .send_request(
+            "GET",
+            &format!("{}/caf\u{e9}", base_url),
+            &HashMap::new(),
+            None,
+        )
+        .await
+        .expect("unexpected error");
+
+    let captured = head.recv().expect("no request captured");
+    assert!(captured.starts_with("GET /caf%C3%A9 "), "got: {}", captured);
+}
+
+#[tokio::test]
+/* bhv: merged054 */
+async fn a_declared_list_header_reads_every_line_of_a_repeated_header() {
+    let server = RawServer::serve(|conn| {
+        let _ = conn.head(
+            200,
+            &["X-Items: alpha", "X-Items: beta", "Content-Length: 0"],
+        );
+    });
+    let transport = TransportOptionsBuilder::new()
+        .max_retries(0)
+        .build()
+        .expect("valid transport options");
+
+    let response = DefaultApiClient::new(Some(transport))
+        .send_request("GET", &server.url("/items"), &HashMap::new(), None)
+        .await
+        .expect("unexpected error");
+
+    assert_eq!(
+        vec!["alpha".to_string(), "beta".to_string()],
+        response.headers().get_all("x-items")
+    );
+}
+
+#[tokio::test]
+/* bhv: merged320 */
+async fn the_response_headers_give_the_first_value_of_a_header_whatever_the_case_of_its_name() {
+    let server = RawServer::serve(|conn| {
+        let _ = conn.head(
+            200,
+            &["X-Multi: first", "X-Multi: second", "Content-Length: 0"],
+        );
+    });
+
+    let response = DefaultApiClient::new(None)
+        .send_request("GET", &server.url("/items"), &HashMap::new(), None)
+        .await
+        .expect("unexpected error");
+
+    assert_eq!(Some("first".to_string()), response.headers().get("x-multi"));
+    assert_eq!(Some("first".to_string()), response.headers().get("X-MULTI"));
+}
+
+#[tokio::test]
+/* bhv: merged287 */
+async fn the_response_header_collection_matches_names_without_regard_to_letter_case() {
+    let server = RawServer::serve(|conn| {
+        let _ = conn.head(200, &["Content-Type: text/plain", "Content-Length: 0"]);
+    });
+
+    let response = DefaultApiClient::new(None)
+        .send_request("GET", &server.url("/items"), &HashMap::new(), None)
+        .await
+        .expect("unexpected error");
+
+    assert_eq!(
+        vec!["text/plain".to_string()],
+        response.headers().get_all("CoNtEnT-tYpE")
+    );
+    assert_eq!(
+        Some("text/plain".to_string()),
+        response.headers().get("content-TYPE")
+    );
+}
+
+#[tokio::test]
+/* bhv: merged232 */
+async fn closing_a_client_releases_its_transport_at_once() {
+    let server = RawServer::serve(|conn| {
+        let _ = conn.head(200, &["Content-Length: 0"]);
+    });
+    let client = DefaultApiClient::new(None);
+
+    client.close();
+
+    assert!(client.is_closed());
+    let err = client
+        .send_request("GET", &server.url("/items"), &HashMap::new(), None)
+        .await
+        .expect_err("a closed client sends nothing");
+    assert!(
+        format!("{err}").contains("ApiClient has been closed"),
+        "got: {err}"
+    );
+    assert_eq!(0, server.hits());
+}
+
+#[test]
+/* bhv: merged120 */
+fn an_error_built_directly_has_no_request_method_or_path() {
+    let error = ApiException::new(500, "boom".to_string(), None, None);
+
+    assert_eq!(None, error.request_method());
+    assert_eq!(None, error.request_path());
+}
+
+#[tokio::test]
+/* bhv: merged257 */
+async fn response_header_names_are_lower_cased_whatever_case_the_server_sent() {
+    let server = RawServer::serve(|conn| {
+        let _ = conn.head(200, &["X-Request-TRACE: abc", "Content-Length: 0"]);
+    });
+
+    let response = DefaultApiClient::new(None)
+        .send_request("GET", &server.url("/items"), &HashMap::new(), None)
+        .await
+        .expect("unexpected error");
+
+    let names: Vec<String> = response
+        .headers()
+        .iter()
+        .map(|(name, _)| name.to_string())
+        .collect();
+    assert!(
+        names.contains(&"x-request-trace".to_string()),
+        "got: {:?}",
+        names
+    );
+    assert!(
+        names.iter().all(|name| *name == name.to_lowercase()),
+        "got: {:?}",
+        names
+    );
+}
+
+/// Serves one connection per step, in order. A step marked unfinished writes its
+/// head and a partial body, then reports whether the client let its connection go.
+fn start_redirect_chain_server(
+    steps: Vec<(&'static str, bool)>,
+) -> (String, std::sync::mpsc::Receiver<bool>) {
+    let listener = TcpListener::bind("127.0.0.1:0").expect("failed to bind");
+    let addr = listener.local_addr().unwrap();
+    let (released_tx, released_rx) = std::sync::mpsc::channel();
+
+    thread::spawn(move || {
+        for (head, unfinished) in steps {
+            let Ok((mut stream, _)) = listener.accept() else {
+                return;
+            };
+            let mut buf = [0u8; 4096];
+            let _ = stream.read(&mut buf);
+            let _ = std::io::Write::write_all(&mut stream, head.as_bytes());
+            if unfinished {
+                let _ = stream.set_read_timeout(Some(std::time::Duration::from_secs(10)));
+                let released = match stream.read(&mut buf) {
+                    Ok(0) => true,
+                    Err(e) => !matches!(
+                        e.kind(),
+                        std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+                    ),
+                    Ok(_) => false,
+                };
+                let _ = released_tx.send(released);
+            }
+        }
+    });
+    (format!("http://{}", addr), released_rx)
+}
+
+/// Each redirect response in a chain that is followed to the end is released as
+/// soon as the client moves on, so no connection is left open behind it.
+#[tokio::test(flavor = "multi_thread")]
+/* bhv: merged238 */
+async fn every_intermediate_response_of_a_followed_redirect_chain_is_released() {
+    let (base_url, released) = start_redirect_chain_server(vec![
+        (
+            "HTTP/1.1 302 Found\r\nLocation: /b\r\nContent-Length: 1000\r\n\r\npartial",
+            true,
+        ),
+        (
+            "HTTP/1.1 302 Found\r\nLocation: /c\r\nContent-Length: 1000\r\n\r\npartial",
+            true,
+        ),
+        (
+            "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok",
+            false,
+        ),
+    ]);
+    let transport = TransportOptionsBuilder::new()
+        .follow_redirects(true)
+        .build()
+        .expect("valid transport options");
+    let client = DefaultApiClient::new(Some(transport));
+
+    let resp = client
+        .send_request("GET", &format!("{}/a", base_url), &HashMap::new(), None)
+        .await
+        .expect("the chain ends in a 200");
+    assert_eq!(resp.status_code(), 200);
+    assert_eq!(resp.body(), "ok");
+    for hop in 1..=2 {
+        assert!(
+            released
+                .recv_timeout(std::time::Duration::from_secs(10))
+                .expect("the server must see the connection end"),
+            "intermediate response {hop} of the chain must be released"
+        );
+    }
+}
+
+/// When the redirect budget runs out, the response that spent it and every one
+/// before it are released, so the refusal leaves no connection open.
+#[tokio::test(flavor = "multi_thread")]
+/* bhv: merged240 */
+async fn every_redirect_response_is_released_when_the_redirect_budget_runs_out() {
+    let (base_url, released) = start_redirect_chain_server(vec![
+        (
+            "HTTP/1.1 302 Found\r\nLocation: /b\r\nContent-Length: 1000\r\n\r\npartial",
+            true,
+        ),
+        (
+            "HTTP/1.1 302 Found\r\nLocation: /c\r\nContent-Length: 1000\r\n\r\npartial",
+            true,
+        ),
+    ]);
+    let transport = TransportOptionsBuilder::new()
+        .follow_redirects(true)
+        .max_redirects(Some(1))
+        .build()
+        .expect("valid transport options");
+    let client = DefaultApiClient::new(Some(transport));
+
+    let err = client
+        .send_request("GET", &format!("{}/a", base_url), &HashMap::new(), None)
+        .await
+        .expect_err("a chain longer than the budget must fail");
+    assert!(err.downcast_ref::<ApiException>().is_some(), "got: {}", err);
+    for hop in 1..=2 {
+        assert!(
+            released
+                .recv_timeout(std::time::Duration::from_secs(10))
+                .expect("the server must see the connection end"),
+            "redirect response {hop} must be released"
+        );
+    }
+}
+
+/// A transport failure with no response raises the SDK's own network error, not a
+/// raw transport error.
+#[tokio::test]
+/* bhv: merged207 */
+async fn a_transport_failure_raises_the_sdk_network_error() {
+    let refused = RefusedPort::bind();
+    let client = DefaultApiClient::new(None);
+
+    let err = client
+        .send_request("GET", &refused.url("/down"), &HashMap::new(), None)
+        .await
+        .expect_err("a refused connection must fail");
+    assert!(
+        err.downcast_ref::<NetworkException>().is_some(),
+        "expected NetworkException, got: {}",
+        err
+    );
+    assert!(
+        err.downcast_ref::<ApiException>().is_none(),
+        "the SDK error is not an ApiException: {}",
+        err
+    );
+}
+
+/// Setting a maximum redirect count does not stop a plain request from being sent.
+#[tokio::test]
+/* bhv: merged254 */
+async fn a_plain_request_is_still_sent_when_a_maximum_redirect_count_is_set() {
+    let base_url = start_echo_server();
+    let transport = TransportOptionsBuilder::new()
+        .follow_redirects(true)
+        .max_redirects(Some(3))
+        .build()
+        .expect("valid transport options");
+    let client = DefaultApiClient::new(Some(transport));
+
+    let resp = client
+        .send_request("GET", &format!("{}/plain", base_url), &HashMap::new(), None)
+        .await
+        .expect("a request with no redirect must be sent");
+    assert_eq!(resp.status_code(), 200);
+}
+
+/// A redirect whose response arrives after the call's deadline is not followed:
+/// the call fails at the deadline and the target of the redirect is never requested.
+#[tokio::test]
+/* bhv: merged172 */
+async fn a_redirect_answered_after_the_deadline_has_passed_is_not_followed() {
+    let listener = TcpListener::bind("127.0.0.1:0").expect("failed to bind");
+    let addr = listener.local_addr().unwrap();
+    let base_url = format!("http://{}", addr);
+    let (followed_tx, followed_rx) = std::sync::mpsc::channel();
+
+    thread::spawn(move || {
+        if let Some(stream) = listener.incoming().next() {
+            let mut stream = stream.unwrap();
+            let mut buf = [0u8; 4096];
+            let _ = stream.read(&mut buf);
+            thread::sleep(std::time::Duration::from_millis(600));
+            let head = "HTTP/1.1 302 Found\r\nLocation: /next\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+            let _ = std::io::Write::write_all(&mut stream, head.as_bytes());
+        }
+        /* Give the client a second chance to connect for the redirect target. */
+        let _ = listener.set_nonblocking(true);
+        thread::sleep(std::time::Duration::from_millis(1000));
+        let _ = followed_tx.send(listener.accept().is_ok());
+    });
+    let client = DefaultApiClient::new(None);
+
+    let options = RequestOptions::new().deadline(Some(
+        std::time::Instant::now() + std::time::Duration::from_millis(150),
+    ));
+    let result = client
+        .send_request_with_options(
+            "GET",
+            &format!("{}/start", base_url),
+            &HashMap::new(),
+            None,
+            &options,
+        )
+        .await;
+    assert!(
+        result.is_err(),
+        "a response that arrives after the deadline fails the call"
+    );
+    assert!(
+        !followed_rx
+            .recv_timeout(std::time::Duration::from_secs(5))
+            .expect("the server reports back"),
+        "the redirect target must not be requested"
+    );
+}
+
+#[test]
+/* bhv: merged324 */
+fn sensitive_header_comment_lists_names_without_a_dangling_separator() {
+    let source_path =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/default_api_client.rs");
+    let source = std::fs::read_to_string(&source_path)
+        .expect("failed to read the default api client source");
+    for line in source
+        .lines()
+        .filter(|line| line.trim_start().starts_with("///"))
+    {
+        for dangling in [", )", ",)", ", .", ",.", ", ;", ",;"] {
+            assert!(
+                !line.contains(dangling),
+                "a dangling separator in the doc comment: {line}"
+            );
         }
     }
 }

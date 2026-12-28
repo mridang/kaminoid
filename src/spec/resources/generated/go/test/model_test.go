@@ -32,8 +32,8 @@ import (
  * that the description stays in the same doc comment. hasDeprecatedParagraph is
  * shared with pet_api_test.go. */
 
-// bhv: langgo055
-func TestModel_ModelDeprecatedSchemaCarriesAdeprecatedParagraph(t *testing.T) {
+// bhv: merged058
+func TestModel_ADeprecatedSchemaIsFlaggedInItsGeneratedDocumentation(t *testing.T) {
 	t.Parallel()
 	path := "../pkg/models/tag.go"
 	file, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.ParseComments)
@@ -88,8 +88,8 @@ func TestModel_AModelExternalDocsDescriptionIsDocumentedVerbatimWithoutHTMLEntit
 	t.Fatalf("no type declared in %s", path)
 }
 
-// bhv: langgo056
-func TestModel_ModelDeprecatedFieldKeepsItsDescriptionAndStartsAdeprecatedParagraph(t *testing.T) {
+// bhv: merged056
+func TestModel_ADeprecatedFieldKeepsItsDescriptionAndGainsADeprecationNote(t *testing.T) {
 	t.Parallel()
 	path := "../pkg/models/pet.go"
 	file, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.ParseComments)
@@ -170,8 +170,8 @@ func TestModel_DecodingAPayloadWithoutThePropertyGivesTheDefault(t *testing.T) {
 	}
 }
 
-// bhv: langgo058
-func TestModel_ModelAvalueSentNextToAsiblingDefaultWinsOnDecode(t *testing.T) {
+// bhv: merged216
+func TestModel_AValueSentInThePayloadReplacesTheSchemaDefault(t *testing.T) {
 	t.Parallel()
 	var item models.StockItem
 	if err := json.Unmarshal([]byte(`{"priority":1,"availability":"Sold"}`), &item); err != nil {
@@ -318,8 +318,8 @@ func TestModel_ModelsWhoseDecimalFieldsAreNumericallyEqualCompareEqualWhateverTh
 	}
 }
 
-// bhv: langgo142
-func TestModel_TheStringFormMasksASecretOfANestedModelAndTheWireKeepsIt(t *testing.T) {
+// bhv: merged188
+func TestModel_ASecretHeldByANestedModelIsMaskedAtAnyDepth(t *testing.T) {
 	t.Parallel()
 	var held any = models.NewAccount("ann").WithPassword(secret.NewSecretString("hunter2"))
 	reading := models.Reading{Level: models.NewReadingLevelFromString("novice"), Nothing: &held}
@@ -876,21 +876,8 @@ func TestModel_AModelDecodedThroughJSONV2ReportsAMissingRequiredKeyAsEncodingJso
 	}
 }
 
-// A model decoded through JSON v2 matches keys exactly, so a mis-cased key does not fill the declared field.
-// bhv: langgo134
-func TestModel_AModelDecodedThroughJSONV2MatchesKeysExactlySoAMisCasedKeyIsNotFilled(t *testing.T) {
-	t.Parallel()
-	var category models.Category
-	if err := json.Unmarshal([]byte(`{"NAME":"Other"}`), &category); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if category.Name != nil {
-		t.Errorf("expected the mis-cased key to leave name unset, got %q", *category.Name)
-	}
-}
-
 // The zero value of a Nullable is unset and holds no value (D289).
-// bhv: langgo135
+// bhv: merged150
 func TestNullable_ZeroValueIsUnsetAndHoldsNothing(t *testing.T) {
 	t.Parallel()
 	var field models.Nullable[string]
@@ -927,8 +914,8 @@ func TestNullable_ANullablePropertyDecodedWithAValueHoldsThatValue(t *testing.T)
 }
 
 // Ptr returns a copy, so changing it leaves the field as it was.
-// bhv: langgo136
-func TestNullable_PtrReturnsACopyOfTheValue(t *testing.T) {
+// bhv: merged256
+func TestNullable_ReadingANullableValueGivesACopyThatCannotChangeTheField(t *testing.T) {
 	t.Parallel()
 	field := models.NewNullable("x")
 	*field.Ptr() = "y"
@@ -952,7 +939,7 @@ func TestNullable_ANullablePropertyThatHoldsNullIsWrittenAsNull(t *testing.T) {
 
 // A value is written as its JSON.
 // bhv: models715
-func TestNullable_MarshalsAValueAsItsJSON(t *testing.T) {
+func TestNullable_ANullablePropertyThatHoldsAValueIsWrittenAsTheJsonOfThatValue(t *testing.T) {
 	t.Parallel()
 	data, err := json.Marshal(models.NewNullable(5))
 	if err != nil {
@@ -960,6 +947,14 @@ func TestNullable_MarshalsAValueAsItsJSON(t *testing.T) {
 	}
 	if string(data) != "5" {
 		t.Errorf("expected 5, got %s", data)
+	}
+	var valued models.Defaults
+	if err := json.Unmarshal([]byte(`{"label":"kept"}`), &valued); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	encoded, err := json.Marshal(valued)
+	if err != nil || !strings.Contains(string(encoded), `"label":"kept"`) {
+		t.Errorf("expected the label to be written, got %s (%v)", encoded, err)
 	}
 }
 
@@ -993,7 +988,7 @@ func TestNullable_AnAbsentKeyStaysUnset(t *testing.T) {
 
 // A JSON value is read as the value of the field.
 // bhv: models718
-func TestNullable_UnmarshalsAValueAsTheValue(t *testing.T) {
+func TestNullable_AJsonValueDecodesToANullablePropertyThatHoldsThatValueAndEncodesBackUnchanged(t *testing.T) {
 	t.Parallel()
 	var field models.Nullable[string]
 	if err := json.Unmarshal([]byte(`"x"`), &field); err != nil {
@@ -1001,5 +996,109 @@ func TestNullable_UnmarshalsAValueAsTheValue(t *testing.T) {
 	}
 	if got, ok := field.Get(); !ok || got != "x" {
 		t.Errorf("expected the value x, got %q ok=%v", got, ok)
+	}
+	var decoded models.Defaults
+	if err := json.Unmarshal([]byte(`{"label":"kept"}`), &decoded); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got, ok := decoded.Label.Get(); !ok || got != "kept" {
+		t.Errorf("expected the label kept, got %q ok=%v", got, ok)
+	}
+	encoded, err := json.Marshal(decoded)
+	if err != nil || !strings.Contains(string(encoded), `"label":"kept"`) {
+		t.Errorf("expected the label to be written back, got %s (%v)", encoded, err)
+	}
+}
+
+// bhv: merged036
+func TestModel_ACollectionPassedIntoAModelKeepsTheSameInstanceItWasGiven(t *testing.T) {
+	t.Parallel()
+	photoUrls := []string{"a", "b"}
+	pet := models.NewPet("Test", photoUrls)
+	if len(pet.PhotoUrls) != 2 || &pet.PhotoUrls[0] != &photoUrls[0] {
+		t.Error("expected the model to hold the slice it was given")
+	}
+}
+
+// bhv: merged096
+func TestModel_AModelSurvivesASerializeAndDecodeRoundTrip(t *testing.T) {
+	t.Parallel()
+	m := models.NewMetadata().WithAdditionalProperties(map[string]string{"owner": "ana"})
+	b, err := json.Marshal(m)
+	if err != nil {
+		t.Fatalf("marshal failed: %v", err)
+	}
+	var back models.Metadata
+	if err := json.Unmarshal(b, &back); err != nil || !back.Equal(&m) {
+		t.Errorf("expected the same model after a round trip, got %s and %v", b, err)
+	}
+}
+
+// bhv: merged093
+func TestModel_AMissingDiscriminatorAndAnUnknownDiscriminatorValueAreEachRefusedWithOneMessageNamingTheModel(t *testing.T) {
+	t.Parallel()
+	var missing models.AdoptionResult
+	if err := json.Unmarshal([]byte(`{}`), &missing); err == nil || err.Error() != "missing discriminator property 'outcome' in AdoptionResult" {
+		t.Errorf("expected the missing discriminator message, got %v", err)
+	}
+	var unknown models.AdoptionResult
+	if err := json.Unmarshal([]byte(`{"outcome":"bogus"}`), &unknown); err == nil || err.Error() != "unknown discriminator value 'bogus' for AdoptionResult" {
+		t.Errorf("expected the unknown discriminator message, got %v", err)
+	}
+}
+
+// bhv: merged212
+func TestModel_AUnionThatHoldsNoInstanceIsRefusedWhenSerializedWithAnErrorNamingTheUnion(t *testing.T) {
+	t.Parallel()
+	_, err := json.Marshal(models.AdoptionResult{})
+	if err == nil || !strings.HasSuffix(err.Error(), "<nil> is not a variant of AdoptionResult") {
+		t.Errorf("expected the error to name AdoptionResult, got %v", err)
+	}
+}
+
+// bhv: merged163
+func TestModel_APayloadMatchingNoVariantIsReportedAsNoMatchWithoutRaising(t *testing.T) {
+	t.Parallel()
+	var r models.AuditShelvesResponse
+	if err := json.Unmarshal([]byte(`1`), &r); err == nil || err.Error() != "data does not match any oneOf schemas for AuditShelvesResponse" {
+		t.Errorf("expected the no match report, got %v", err)
+	}
+}
+
+// bhv: merged213
+func TestModel_AUniqueItemsArrayDecodesIntoASet(t *testing.T) {
+	t.Parallel()
+	var s models.Set[string]
+	if err := json.Unmarshal([]byte(`["b","a","b"]`), &s); err != nil {
+		t.Fatalf("decode failed: %v", err)
+	}
+	b, err := json.Marshal(s)
+	if err != nil || string(b) != `["a","b"]` {
+		t.Errorf("expected the set without repeats in sorted order, got %s and %v", b, err)
+	}
+}
+
+// bhv: merged218
+func TestModel_AValueTheCallerSetsReplacesTheSchemaDefaultWhenWritten(t *testing.T) {
+	t.Parallel()
+	retries := int32(7)
+	b, err := json.Marshal(models.Defaults{Retries: &retries})
+	if err != nil {
+		t.Fatalf("marshal failed: %v", err)
+	}
+	var fields map[string]any
+	if err := json.Unmarshal(b, &fields); err != nil || fields["retries"] != float64(7) {
+		t.Errorf("expected the caller value 7 to be written, got %s and %v", b, err)
+	}
+}
+
+// A genuine example that the spec declares on a property is still documented on
+// the generated field: the Thumbnail example of Pet passport is written as a doc line.
+// bhv: merged243
+func TestModel_GenuineSpecExamplesDeclaredInTheSpecAreStillDocumented(t *testing.T) {
+	t.Parallel()
+	source := readSourceFile(t, "../pkg/models/pet_passport.go")
+	if want := "// Example: dGVzdC10aHVtYm5haWw="; !strings.Contains(source, want) {
+		t.Errorf("expected the spec example %q on the Thumbnail field, got:\n%s", want, source)
 	}
 }

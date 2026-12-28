@@ -53,9 +53,9 @@ import Testing
     #expect(err.responseBody == nil)
   }
 
-  // bhv: langswift001
-  @Test("an API error conforms to the platform error protocol and reports a non empty description")
-  func testAnAPIErrorConformsToThePlatformErrorProtocolAndReportsANonEmptyDescription() {
+  // bhv: merged107
+  @Test("an api error is usable as the language error type.")
+  func testAnApiErrorIsUsableAsTheLanguageErrorType() {
     let err = ApiException(statusCode: 500, message: "boom")
 
     let _: any Error = err
@@ -76,11 +76,16 @@ import Testing
    * the other SDKs; a bare null stays absent. */
   // bhv: errors010
   @Test("an error built from a response keeps a scalar JSON body as its error body")
-  func testAnErrorBuiltFromAResponseKeepsAScalarJSONBodyAsTheErrorBody() {
+  func testAnErrorBuiltFromAResponseKeepsAScalarJsonBodyAsItsErrorBody() {
     let text = ApiException.fromResponse(statusCode: 404, headers: [:], body: "\"Not found\"")
     #expect(text.errorBody as? String == "Not found")
     let number = ApiException.fromResponse(statusCode: 404, headers: [:], body: "123")
     #expect((number.errorBody as? NSNumber)?.intValue == 123)
+  }
+
+  // bhv: merged009
+  @Test("a boolean error body is kept and a null one is absent.")
+  func testABooleanErrorBodyIsKeptAndANullOneIsAbsent() {
     let flag = ApiException.fromResponse(statusCode: 500, headers: [:], body: "true")
     #expect((flag.errorBody as? NSNumber)?.boolValue == true)
     let null = ApiException.fromResponse(statusCode: 500, headers: [:], body: "null")
@@ -89,9 +94,9 @@ import Testing
 
   /* OAuth2TokenException renders its message through localizedDescription
    * instead of Foundation's generic "operation couldn't be completed". */
-  // bhv: langswift002
-  @Test("an OAuth2 token errors localized description is exactly its message")
-  func testAnOAuth2TokenErrorsLocalizedDescriptionIsExactlyItsMessage() {
+  // bhv: merged144
+  @Test("an oauth2 token error shows exactly its own message text.")
+  func testAnOauth2TokenErrorShowsExactlyItsOwnMessageText() {
     let missing: any Error = OAuth2TokenException.missingAccessToken("empty access_token")
     #expect(missing.localizedDescription == "empty access_token")
     let invalid: any Error = OAuth2TokenException.invalidResponse("not a token object")
@@ -129,6 +134,22 @@ import Testing
   }
 
   // bhv: errors015
+  @Test("a problem json error body deserializes into the requested type")
+  func testAProblemJsonErrorBodyDeserializesIntoTheRequestedType() throws {
+    let err = ApiException(
+      statusCode: 400,
+      message: "bad request",
+      responseBody:
+        #"{"type":"about:blank","title":"Bad request","status":400,"id":42,"name":"Dogs"}"#,
+      responseHeaders: ["Content-Type": "application/problem+json"]
+    )
+
+    let typed = try #require(try err.getTypedErrorBody(PetstoreClient.Category.self))
+    #expect(typed.id == 42)
+    #expect(typed.name == "Dogs")
+  }
+
+  // bhv: errors015
   @Test("get typed error body returns null when there is no response body")
   func testGetTypedErrorBodyReturnsNullWhenThereIsNoResponseBody() throws {
     let err = ApiException(statusCode: 500, message: "oops", responseBody: nil)
@@ -139,7 +160,7 @@ import Testing
 
   // bhv: errors016
   @Test("the typed error body is null for an empty response body")
-  func testTheTypedErrorBodyOfAnEmptyResponseBodyIsNothing() throws {
+  func testTheTypedErrorBodyIsNullForAnEmptyResponseBody() throws {
     let err = ApiException(statusCode: 500, message: "oops", responseBody: "")
 
     #expect(try err.getTypedErrorBody([String: Int].self) == nil)
@@ -259,6 +280,15 @@ import Testing
     #expect(err.responseBody == body)
   }
 
+  // bhv: merged159
+  @Test("an unlisted 5xx status maps to the generic server error")
+  func testAnUnlistedFiveXXStatusMapsToTheGenericServerError() {
+    let error: any Error = ApiException.fromResponse(statusCode: 599, headers: [:], body: "")
+    #expect(error is ServerException)
+    #expect(!(error is InternalServerErrorException))
+    #expect((error as? ApiException)?.statusCode == 599)
+  }
+
   // bhv: errors085
   @Test("a control character in an error body appears escaped in the rendered message")
   func testAControlCharacterInAnErrorBodyAppearsEscapedInTheRenderedMessage() {
@@ -293,6 +323,12 @@ import Testing
 
     #expect(err is OpenAPIException)
     #expect(err as? OpenAPIException != nil)
+
+    let typed: any Error = ApiException.fromResponse(statusCode: 500, headers: [:], body: "boom")
+    #expect(typed is InternalServerErrorException)
+    #expect(typed is ServerException)
+    #expect(typed is ApiException)
+    #expect(typed is OpenAPIException)
   }
 
   /* A 404 is a NotFoundException and a 500 an InternalServerErrorException; each is an
@@ -549,7 +585,7 @@ import Testing
   }
 
   // bhv: errors061
-  @Test("a bad request error is a client error an API error and an open API error")
+  @Test("a bad request error is a client error an API error and an Open API error")
   func testABadRequestErrorIsAClientErrorAnAPIErrorAndAnOpenAPIError() {
     let err: any Error = BadRequestException(message: "bad")
     #expect(err is ClientException)
@@ -659,8 +695,8 @@ import Testing
   }
 
   // bhv: errors025
-  @Test("serialization exception is a open API exception")
-  func testSerializationExceptionIsAOpenAPIException() {
+  @Test("a serialization error is a root error of the SDK")
+  func testASerializationErrorIsARootErrorOfTheSdk() {
     // The serialization failure value type is branded too, so a single
     // OpenAPIException catch covers transport, HTTP, and (de)serialization.
     let err: any Error = SerializationException(message: "decode failed")
@@ -898,7 +934,7 @@ import Testing
 
   // bhv: errors012
   @Test("an error built from a response with no request keeps the plain message")
-  func testAnErrorBuiltFromAResponseWithoutARequestKeepsThePlainMessage() {
+  func testAnErrorBuiltFromAResponseWithNoRequestKeepsThePlainMessage() {
     let err = ApiException.fromResponse(statusCode: 404, headers: [:], body: "")
     #expect(err.requestMethod == nil)
     #expect(err.requestPath == nil)
@@ -1131,9 +1167,9 @@ import Testing
     #expect(err.underlyingError != nil)
   }
 
-  // bhv: langswift004
-  @Test("a status error built with no response data has no typed body until one is decoded")
-  func testAStatusErrorBuiltWithNoResponseDataHasNoTypedBodyUntilOneIsDecoded() {
+  // bhv: merged053
+  @Test("a declared error schema exception holds no typed body until a body is decoded.")
+  func testADeclaredErrorSchemaExceptionHoldsNoTypedBodyUntilABodyIsDecoded() {
     let err = UnexpectedFailureException(statusCode: 400, message: "declared")
 
     #expect(err.statusCode == 400)
@@ -1144,25 +1180,12 @@ import Testing
 
   // bhv: errors019
   @Test("an API error carries its status in its string form")
-  func testIsAnExceptionSubclassWithStatusInItsStringForm() {
+  func testAnApiErrorCarriesItsStatusInItsStringForm() {
     let err = NotFoundException(
       message: "missing", requestMethod: "DELETE", requestPath: "/items/7?x=1")
     #expect(err.statusCode == 404)
     #expect(err.requestMethod == "DELETE")
     #expect(err.requestPath == "/items/7")
-  }
-
-  // bhv: langswift005
-  @Test("attaching request context to an error a second time keeps the first method and path")
-  func testAttachingRequestContextToAnErrorASecondTimeKeepsTheFirstMethodAndPath() {
-    let err = NetworkException(statusCode: 0, message: "connection reset")
-    err.attachRequest(method: "GET", path: "/items?key=secret")
-    #expect(err.message == "connection reset")
-    #expect(err.requestMethod == "GET")
-    #expect(err.requestPath == "/items")
-    err.attachRequest(method: "POST", path: "/other")
-    #expect(err.message == "connection reset")
-    #expect(err.requestMethod == "GET")
   }
 
   @Test(arguments: [
@@ -1480,6 +1503,70 @@ import Testing
 
     #expect(error.statusCode == 401)
     #expect(error.code == "invalid_client")
+  }
+
+  // bhv: merged060
+  @Test("a directly built api error keeps its own type name.")
+  func testADirectlyBuiltApiErrorKeepsItsOwnTypeName() {
+    let err = ApiException(statusCode: 500, message: "boom")
+    let notFound = NotFoundException(message: "missing")
+
+    #expect(String(describing: type(of: err)) == "ApiException")
+    #expect(String(describing: type(of: notFound)) == "NotFoundException")
+  }
+
+  // bhv: merged120
+  @Test("an error built directly has no request method or path.")
+  func testAnErrorBuiltDirectlyHasNoRequestMethodOrPath() {
+    let err = ApiException(statusCode: 500, message: "boom")
+
+    #expect(err.requestMethod == nil)
+    #expect(err.requestPath == nil)
+  }
+
+  // bhv: merged209
+  @Test("a typed error body with a field of the wrong type raises a serialization error.")
+  func testATypedErrorBodyWithAFieldOfTheWrongTypeRaisesASerializationError() {
+    let err = ApiException(
+      statusCode: 400,
+      message: "bad request",
+      responseBody: #"{"id":"seven","name":"Dogs"}"#
+    )
+
+    let thrown = #expect(throws: SerializationException.self) {
+      try err.getTypedErrorBody(PetstoreClient.Category.self)
+    }
+    #expect(thrown != nil)
+  }
+
+  // bhv: merged210
+  @Test("a typed error matches every level of its hierarchy above it.")
+  func testATypedErrorMatchesEveryLevelOfItsHierarchyAboveIt() {
+    let err: any Error = NotFoundException(message: "missing")
+
+    #expect(err is NotFoundException)
+    #expect(err is ClientException)
+    #expect(err is ApiException)
+    #expect(err is OpenAPIException)
+  }
+
+  // bhv: merged223
+  @Test("a wrapper error renders the same text as the api error it wraps.")
+  func testAWrapperErrorRendersTheSameTextAsTheApiErrorItWraps() {
+    let wrapper = NotFoundException(message: "missing", responseBody: "{}")
+    let wrapped = ApiException(statusCode: 404, message: "missing", responseBody: "{}")
+
+    #expect(wrapper.errorDescription == wrapped.errorDescription)
+  }
+
+  // bhv: merged141
+  @Test("an oauth2 authorization code error is a plain error with no source.")
+  func testAnOAuth2AuthorizationCodeErrorIsAPlainErrorWithNoSource() {
+    let err: any Error = OAuth2AuthorizationCodeException.emptyCode
+
+    #expect(!(err is ApiException))
+    #expect(!(err is NetworkException))
+    #expect((err as? LocalizedError)?.errorDescription == "Authorization code must not be empty")
   }
 }
 

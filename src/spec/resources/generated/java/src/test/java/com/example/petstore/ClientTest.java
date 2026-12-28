@@ -14,6 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
@@ -43,7 +44,7 @@ class ClientTest {
   @Test
   @Tag("lifecycle012")
   @DisplayName("a client can be built with an authenticator alone")
-  void constructWithAuthenticatorOnly() throws ApiException {
+  void clientCanBeBuiltWithAnAuthenticatorAlone() throws ApiException {
     Client client = new Client(authenticator);
 
     assertNotNull(client);
@@ -52,8 +53,8 @@ class ClientTest {
   @Test
   @SuppressWarnings("NullAway")
   @Tag("lifecycle026")
-  @DisplayName("a null authenticator is refused at construction")
-  void nullAuthenticatorIsRefusedAtConstruction() {
+  @DisplayName("a client built with no credential at all is refused")
+  void clientBuiltWithNoCredentialAtAllIsRefused() {
     NullPointerException error =
         assertThrows(NullPointerException.class, () -> new Client((Authenticator) null));
     assertEquals("authenticator", error.getMessage());
@@ -275,7 +276,7 @@ class ClientTest {
   @Test
   @Tag("authbearer028")
   @DisplayName("a bearer token containing CRLF is rejected at construction")
-  void bearerTokenContainingCRLFIsRejectedAtConstruction() {
+  void bearerTokenContainingCrlfIsRejectedAtConstruction() {
     // RFC 7230 §3.2.6 — Bearer tokens commonly arrive with trailing
     // newlines from .env / file reads, which would CRLF-inject the
     // Authorization header. Also reject non-ASCII to avoid silent
@@ -290,8 +291,8 @@ class ClientTest {
 
   @Test
   @Tag("lifecycle005")
-  @DisplayName("a bearer authenticator refuses an empty token")
-  void bearerRejectsEmptyToken() {
+  @DisplayName("a bearer authenticator refuses an empty token when it is built")
+  void bearerAuthenticatorRefusesAnEmptyToken() {
     // bearer-no-empty-token-guard: an empty or whitespace-only token would
     // emit a bare "Authorization: Bearer " header and send the request
     // unauthenticated. It must be rejected, like the api-key empty guard.
@@ -308,7 +309,7 @@ class ClientTest {
   @Test
   @Tag("lifecycle002")
   @DisplayName("an API key in header mode rejects CRLF and non-ASCII characters")
-  void apiKeyHeaderRejectsCrlfAndNonAscii() {
+  void anApiKeyInHeaderModeRejectsCrlfAndNonAsciiCharacters() {
     // RFC 7230 §3.2.6 — header field-value is HTAB / SP / VCHAR.
     // ApiKeyAuthenticator's HEADER location must reject any value
     // outside printable ASCII + TAB to prevent both header injection
@@ -336,7 +337,7 @@ class ClientTest {
   @Test
   @Tag("lifecycle003")
   @DisplayName("the API key authenticator in query mode accepts non-ASCII characters")
-  void apiKeyQueryAcceptsNonAscii() {
+  void theApiKeyAuthenticatorInQueryModeAcceptsNonAsciiCharacters() {
     // The QUERY location is URL-encoded downstream, so it must accept a
     // non-ASCII key value verbatim and surface it through getQueryParams.
     assertEquals(
@@ -366,9 +367,48 @@ class ClientTest {
   }
 
   @Test
-  @Tag("langjava057")
-  @DisplayName("the project manifest declares a description")
-  void theProjectManifestDeclaresADescription() throws Exception {
+  @Tag("merged134")
+  @DisplayName("an injected transport is shared by every api group of a client")
+  void anInjectedTransportIsSharedByEveryAPIGroupOfAClient() throws ReflectiveOperationException {
+    java.lang.reflect.Field held =
+        com.example.petstore.api.BaseApi.class.getDeclaredField("apiClient");
+    held.setAccessible(true);
+    try (Client client =
+        Client.builder("/api/v3").transportOptions(TransportOptions.builder().build()).build()) {
+      assertSame(client.transport(), held.get(client.adoptions));
+      assertSame(client.transport(), held.get(client.documents));
+      assertSame(client.transport(), held.get(client.health));
+      assertSame(client.transport(), held.get(client.notices));
+      assertSame(client.transport(), held.get(client.pet));
+      assertSame(client.transport(), held.get(client.problems));
+      assertSame(client.transport(), held.get(client.store));
+      assertSame(client.transport(), held.get(client.tasks));
+    }
+  }
+
+  @Test
+  @Tag("merged032")
+  @DisplayName("a client built without a call hook has none on any API group")
+  void aClientBuiltWithoutACallHookHasNoneOnAnyAPIGroup() throws ReflectiveOperationException {
+    java.lang.reflect.Field held =
+        com.example.petstore.api.BaseApi.class.getDeclaredField("config");
+    held.setAccessible(true);
+    try (Client client = Client.builder("/api/v3").build()) {
+      assertNull(((Configuration) held.get(client.adoptions)).getCallHook());
+      assertNull(((Configuration) held.get(client.documents)).getCallHook());
+      assertNull(((Configuration) held.get(client.health)).getCallHook());
+      assertNull(((Configuration) held.get(client.notices)).getCallHook());
+      assertNull(((Configuration) held.get(client.pet)).getCallHook());
+      assertNull(((Configuration) held.get(client.problems)).getCallHook());
+      assertNull(((Configuration) held.get(client.store)).getCallHook());
+      assertNull(((Configuration) held.get(client.tasks)).getCallHook());
+    }
+  }
+
+  @Test
+  @Tag("merged296")
+  @DisplayName("the package manifest declares the metadata that the registry shows")
+  void thePackageManifestDeclaresTheMetadataThatTheRegistryShows() throws Exception {
     // Publish metadata parity: the generated pom.xml must carry a
     // non-empty <description> so the artifact has a description on
     // Maven Central, matching the python/ruby/dart manifests.
@@ -386,7 +426,7 @@ class ClientTest {
   @Test
   @Tag("lifecycle001")
   @DisplayName("the client exposes every API group")
-  void apiGroupsAreAccessible() throws ApiException {
+  void theClientExposesEveryApiGroup() throws ApiException {
     Client client = new Client(authenticator);
 
     assertNotNull(client.adoptions);
@@ -402,7 +442,7 @@ class ClientTest {
   @Test
   @Tag("lifecycle010")
   @DisplayName("a client can be built with an authenticator and null transport options")
-  void constructWithAuthenticatorAndNilTransportOptions() {
+  void clientCanBeBuiltWithAnAuthenticatorAndNullTransportOptions() {
     try (Client client = Client.withToken("/api/v3", "test-token", null)) {
       assertNotNull(client);
     }
@@ -462,7 +502,7 @@ class ClientTest {
   @Test
   @Tag("lifecycle017")
   @DisplayName("a client built with a token provider asks it for the token")
-  void withTokenTakesATokenProviderInsteadOfAToken() throws Exception {
+  void clientBuiltWithATokenProviderAsksItForTheToken() throws Exception {
     java.util.Iterator<String> tokens = List.of("one", "two").iterator();
     List<String> seen = new java.util.concurrent.CopyOnWriteArrayList<>();
     ChasmContainer.Mount server =
@@ -521,8 +561,9 @@ class ClientTest {
 
   @Test
   @Tag("lifecycle006")
-  @DisplayName("the bearer authenticator rejects CRLF and non ASCII characters per RFC 7230")
-  void theBearerAuthenticatorRejectsCRLFAndNonASCIICharactersPerRFC7230() {
+  @DisplayName(
+      "the bearer authenticator rejects CRLF and non ASCII characters that RFC 7230 forbids")
+  void theBearerAuthenticatorRejectsCrlfAndNonAsciiCharactersThatRfc7230Forbids() {
     for (String token : new String[] {"abc\r\ndef", "töken"}) {
       assertThrows(IllegalArgumentException.class, () -> new BearerAuthenticator("/api/v3", token));
     }
@@ -531,7 +572,7 @@ class ClientTest {
   @Test
   @Tag("auth025")
   @DisplayName("a credential that sends HTTP requests uses the clients transport")
-  void credentialThatSendsHTTPRequestsUsesTheClientsTransport() throws Exception {
+  void credentialThatSendsHttpRequestsUsesTheClientsTransport() throws Exception {
     // The credential has no transport of its own: the token request it sends must go
     // through the transport the client was built with, which reaches this server.
     ChasmContainer.Mount tokenServer =
@@ -1087,7 +1128,7 @@ class ClientTest {
   @Test
   @Tag("lifecycle042")
   @DisplayName("a client built with a caller supplied HTTP transport sends its requests through it")
-  void clientBuiltWithACallerSuppliedHTTPTransportSendsItsRequestsThroughIt() throws Exception {
+  void clientBuiltWithACallerSuppliedHttpTransportSendsItsRequestsThroughIt() throws Exception {
     java.util.concurrent.atomic.AtomicInteger hits =
         new java.util.concurrent.atomic.AtomicInteger();
     ChasmContainer.Mount server =
@@ -1191,7 +1232,7 @@ class ClientTest {
   @Tag("misc071")
   @DisplayName(
       "a client level credential that needs the HTTP transport receives the clients own transport")
-  void clientLevelCredentialThatNeedsTheHTTPTransportReceivesTheClientsOwnTransport()
+  void clientLevelCredentialThatNeedsTheHttpTransportReceivesTheClientsOwnTransport()
       throws Exception {
     // The credential has no transport of its own: the token request it sends must go
     // through the transport the client was built with, which reaches this server.
@@ -1285,7 +1326,7 @@ class ClientTest {
   @Tag("servers021")
   @DisplayName(
       "a server URL with special characters in its defaults and enum values resolves them raw")
-  void serverURLWithSpecialCharactersInItsDefaultsAndEnumValuesResolvesThemRaw() {
+  void serverUrlWithSpecialCharactersInItsDefaultsAndEnumValuesResolvesThemRaw() {
     ServerConfiguration server = Servers.SERVER_2;
 
     assertEquals("https://o'neil.example.com/api", server.getUrl());
@@ -1380,7 +1421,9 @@ class ClientTest {
       "the request method sends the method, the path under the base URL and the headers it was"
           + " given, and returns the status, the headers, the raw body and the decoded JSON of the"
           + " response")
-  void theRequestMethodSendsTheMethodThePathAndTheHeadersAndReturnsTheResponse() throws Exception {
+  void
+      theRequestMethodSendsTheMethodThePathUnderTheBaseUrlAndTheHeadersItWasGivenAndReturnsTheStatusTheHeadersTheRawBodyAndTheDecodedJsonOfTheResponse()
+          throws Exception {
     try (RequestServer server = new RequestServer()) {
       server.reply = "{\"ok\":true,\"items\":[1,2.5,null]}";
 
@@ -1411,8 +1454,9 @@ class ClientTest {
       "the request method sends a body as JSON with the content type application/json, repeats the"
           + " key of a list query value, leaves out a null query value and sends no body for a null"
           + " body")
-  void theRequestMethodSendsABodyAsJsonRepeatsListQueryKeysAndSendsNoBodyForNull()
-      throws Exception {
+  void
+      theRequestMethodSendsABodyAsJsonWithTheContentTypeApplicationJsonRepeatsTheKeyOfAListQueryValueLeavesOutANullQueryValueAndSendsNoBodyForANullBody()
+          throws Exception {
     try (RequestServer server = new RequestServer()) {
       java.util.Map<String, Object> query = new java.util.LinkedHashMap<>();
       query.put("tag", List.of("a", "b"));
@@ -1442,8 +1486,9 @@ class ClientTest {
       "the request method applies the authenticator, the default headers and the retries of the"
           + " client as a documented call does, and a header it is given wins over a default"
           + " header")
-  void theRequestMethodAppliesTheAuthenticatorTheDefaultHeadersAndTheRetriesOfTheClient()
-      throws Exception {
+  void
+      theRequestMethodAppliesTheAuthenticatorTheDefaultHeadersAndTheRetriesOfTheClientAsADocumentedCallDoesAndAHeaderItIsGivenWinsOverADefaultHeader()
+          throws Exception {
     try (RequestServer server = new RequestServer()) {
       server.firstStatus = 503;
       Client client = server.client();
@@ -1459,15 +1504,30 @@ class ClientTest {
       client.request("GET", "/retry", null, java.util.Map.of("User-Agent", "mine/1"), null, null);
 
       assertEquals("mine/1", server.headers.get("user-agent"));
+
+      try (Client configured =
+          new Client(
+              new BearerAuthenticator(server.url(), "test-token"),
+              TransportOptions.builder()
+                  .defaultHeader("X-Default", "d")
+                  .defaultHeader("X-Over", "client")
+                  .build())) {
+        configured.request("GET", "/retry", null, java.util.Map.of("X-Over", "call"), null, null);
+      }
+
+      assertEquals("d", server.headers.get("x-default"));
+      assertEquals("call", server.headers.get("x-over"));
     }
   }
 
   @Test
   @Tag("options809")
   @DisplayName(
-      "the request method raises the typed error of the status for a non 2xx answer, the same type"
+      "the request method raises the typed error of the status for a non-2xx answer, the same type"
           + " a documented call raises")
-  void theRequestMethodRaisesTheTypedErrorOfTheStatusForANon2xxAnswer() throws Exception {
+  void
+      theRequestMethodRaisesTheTypedErrorOfTheStatusForANon2xxAnswerTheSameTypeADocumentedCallRaises()
+          throws Exception {
     try (RequestServer server = new RequestServer()) {
       server.status = 404;
       server.firstStatus = 404;
@@ -1480,6 +1540,9 @@ class ClientTest {
               () -> server.client().request("GET", "/missing", null, null, null, once));
       assertEquals(com.example.petstore.errors.NotFoundException.class, notFound.getClass());
       assertEquals(404, notFound.getStatusCode());
+      ApiException documented =
+          assertThrows(ApiException.class, () -> server.client().pet.getPetById(1L));
+      assertEquals(documented.getClass(), notFound.getClass());
 
       server.status = 429;
       server.firstStatus = 429;
@@ -1496,7 +1559,9 @@ class ClientTest {
   @DisplayName(
       "the request method refuses an unknown HTTP method and a path that neither starts with a"
           + " slash nor is an absolute URL before any request with the canonical message")
-  void theRequestMethodRefusesAnUnknownMethodAndARelativePathBeforeAnyRequest() throws Exception {
+  void
+      theRequestMethodRefusesAnUnknownHttpMethodAndAPathThatNeitherStartsWithASlashNorIsAnAbsoluteUrlBeforeAnyRequestWithTheCanonicalMessage()
+          throws Exception {
     try (RequestServer server = new RequestServer()) {
       Client client = server.client();
 
@@ -1539,7 +1604,9 @@ class ClientTest {
   @DisplayName(
       "the request method reports the call to the call hook with the operation id request and the"
           + " path as the URL template")
-  void theRequestMethodReportsTheCallToTheCallHookWithTheOperationIdRequest() throws Exception {
+  void
+      theRequestMethodReportsTheCallToTheCallHookWithTheOperationIdRequestAndThePathAsTheUrlTemplate()
+          throws Exception {
     try (RequestServer server = new RequestServer()) {
       List<String> seen = new java.util.ArrayList<>();
       CallHook hook =
@@ -1556,13 +1623,33 @@ class ClientTest {
   }
 
   @Test
+  @Tag("merged339")
+  @DisplayName("the url template of a request keeps the query written in its path")
+  void theUrlTemplateOfARequestKeepsTheQueryWrittenInItsPath() throws Exception {
+    try (RequestServer server = new RequestServer()) {
+      List<String> seen = new java.util.ArrayList<>();
+      CallHook hook =
+          (info, headers) -> {
+            seen.add(info.urlTemplate());
+            return null;
+          };
+      try (Client client = Client.builder(server.url()).callHook(hook).build()) {
+        client.request("get", "/items?page=2", null, null, null, null);
+      }
+
+      assertEquals(List.of("/items?page=2"), seen);
+    }
+  }
+
+  @Test
   @Tag("options812")
   @DisplayName(
       "the request method ends a call that was cancelled before or during the request with the"
-          + " cancellation error of the language, and a per call timeout shorter than the answer"
+          + " cancellation error of the language, and a per-call timeout shorter than the answer"
           + " raises the network timeout error")
-  void theRequestMethodEndsACancelledCallWithTheCancellationErrorAndATimeoutWithTheTimeoutError()
-      throws Exception {
+  void
+      theRequestMethodEndsACallThatWasCancelledBeforeOrDuringTheRequestWithTheCancellationErrorOfTheLanguageAndAPerCallTimeoutShorterThanTheAnswerRaisesTheNetworkTimeoutError()
+          throws Exception {
     try (RequestServer server = new RequestServer()) {
       CancellationToken token = new CancellationToken();
       try (Client client =
@@ -1621,8 +1708,9 @@ class ClientTest {
   @DisplayName(
       "the request method sends an absolute URL as it is, and a path with a query keeps it and"
           + " appends the query it was given with an ampersand")
-  void theRequestMethodSendsAnAbsoluteUrlAsItIsAndAppendsTheQueryToAPathWithAQuery()
-      throws Exception {
+  void
+      theRequestMethodSendsAnAbsoluteUrlAsItIsAndAPathWithAQueryKeepsItAndAppendsTheQueryItWasGivenWithAnAmpersand()
+          throws Exception {
     try (RequestServer server = new RequestServer()) {
       try (Client client =
           new Client(new BearerAuthenticator("http://api.invalid", "test-token"))) {
@@ -1640,10 +1728,11 @@ class ClientTest {
   @Test
   @Tag("options950")
   @DisplayName(
-      "the request method sends an absolute URL on another origin without the credential of the"
-          + " client")
-  void theRequestMethodSendsAnAbsoluteUrlOnAnotherOriginWithoutTheCredentialOfTheClient()
-      throws Exception {
+      "the request method sends an absolute url on another origin without the client credential,"
+          + " and never sends the credential to a url that hides its host behind user information")
+  void
+      theRequestMethodSendsAnAbsoluteUrlOnAnotherOriginWithoutTheClientCredentialAndNeverSendsTheCredentialToAUrlThatHidesItsHostBehindUserInformation()
+          throws Exception {
     try (RequestServer server = new RequestServer();
         RequestServer other = new RequestServer()) {
       server
@@ -1673,10 +1762,11 @@ class ClientTest {
   @Test
   @Tag("options951")
   @DisplayName(
-      "the request method sends the credential to the origin of the base URL and to the origins the"
-          + " call allows")
-  void theRequestMethodSendsTheCredentialToTheOriginOfTheBaseUrlAndToTheOriginsTheCallAllows()
-      throws Exception {
+      "the request method sends the credential of the client to an absolute URL on the origin of"
+          + " the base URL and to the origins the call allows, and to no other")
+  void
+      theRequestMethodSendsTheCredentialOfTheClientToAnAbsoluteUrlOnTheOriginOfTheBaseUrlAndToTheOriginsTheCallAllowsAndToNoOther()
+          throws Exception {
     try (RequestServer server = new RequestServer();
         RequestServer other = new RequestServer()) {
       Client client = server.client();
@@ -1703,5 +1793,79 @@ class ClientTest {
       assertFalse(
           other.headers.containsKey("authorization"), "an origin that is not listed gets none");
     }
+  }
+
+  @Test
+  @Tag("merged035")
+  @DisplayName("a client that has not been closed still sends its requests")
+  void aClientThatHasNotBeenClosedStillSendsItsRequests() throws Exception {
+    try (RequestServer server = new RequestServer()) {
+      server.client().request("get", "/open", null, java.util.Map.of(), null, null);
+
+      assertEquals(1, server.count.get());
+      assertEquals("/open", server.target);
+    }
+  }
+
+  @Test
+  @Tag("merged231")
+  @DisplayName("client sub accessors use short group names")
+  void clientSubAccessorsUseShortGroupNames() {
+    java.util.Set<String> names = publicMethodNames(Client.class.getMethods());
+
+    assertTrue(names.contains("getPet"));
+    assertFalse(names.contains("getPetApi"));
+  }
+
+  @Test
+  @Tag("merged236")
+  @DisplayName("every client factory passes the call hook on to the client it builds")
+  void everyClientFactoryPassesTheCallHookOnToTheClientItBuilds() throws Exception {
+    java.util.concurrent.atomic.AtomicInteger starts =
+        new java.util.concurrent.atomic.AtomicInteger();
+    com.example.petstore.CallHook hook =
+        (info, headers) -> {
+          starts.incrementAndGet();
+          return null;
+        };
+    try (RequestServer server = new RequestServer()) {
+      Client client = Client.builder(server.url()).callHook(hook).build();
+      try {
+        client.request("get", "/hooked", null, java.util.Map.of(), null, null);
+      } finally {
+        client.close();
+      }
+
+      assertEquals(1, starts.get());
+    }
+  }
+
+  @Test
+  @Tag("merged239")
+  @DisplayName("every named client factory passes the default query parameters on")
+  void everyNamedClientFactoryPassesTheDefaultQueryParametersOn() throws Exception {
+    try (RequestServer server = new RequestServer()) {
+      Client client =
+          Client.builder(server.url())
+              .defaultQueryParams(java.util.Map.of("tenant", "acme"))
+              .build();
+      try {
+        client.request("get", "/listed", null, java.util.Map.of(), null, null);
+      } finally {
+        client.close();
+      }
+
+      assertTrue(server.target.contains("tenant=acme"), server.target);
+    }
+  }
+
+  @Test
+  @Tag("merged276")
+  @DisplayName("the first invalid call option is the one reported.")
+  void theFirstInvalidCallOptionIsTheOneReported() {
+    IllegalArgumentException thrown =
+        assertThrows(
+            IllegalArgumentException.class, () -> new RequestOptions().timeout(0).maxRetries(-1));
+    assertTrue(thrown.getMessage().startsWith("Invalid timeout"), thrown.getMessage());
   }
 }

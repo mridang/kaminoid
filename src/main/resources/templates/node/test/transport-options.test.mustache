@@ -50,22 +50,31 @@ describe('TransportOptions', () => {
   });
 
   // bhv: options025
-  test('the redirect limit is unset by default', () => {
+  test('the max redirects option is unset by default and reads back as null', () => {
     const opts = TransportOptions.builder().build();
     expect(opts.maxRedirects).toBeNull();
   });
 
   // bhv: options026
-  test('the retry limit defaults to 2', () => {
+  test('the retry limit defaults to two retries', () => {
     expect(TransportOptions.builder().build().maxRetries).toBe(2);
     expect(new TransportOptions({ ...directOptions }).maxRetries).toBe(2);
   });
 
   // bhv: options027
-  test('maxRetries is set by the builder and by the constructor 0 disabling retries', () => {
+  test('max Retries is set by the builder and by the constructor 0 disabling retries', () => {
     expect(TransportOptions.builder().maxRetries(5).build().maxRetries).toBe(5);
     expect(TransportOptions.builder().maxRetries(0).build().maxRetries).toBe(0);
     expect(new TransportOptions({ ...directOptions, maxRetries: 3 }).maxRetries).toBe(3);
+  });
+
+  // bhv: merged229
+  test('changing a builder after build leaves the object it built unchanged', () => {
+    const builder = TransportOptions.builder().maxRetries(2);
+    const built = builder.build();
+    builder.maxRetries(9);
+    expect(built.maxRetries).toBe(2);
+    expect(builder.build().maxRetries).toBe(9);
   });
 
   // bhv: options007
@@ -100,13 +109,13 @@ describe('TransportOptions', () => {
   });
 
   // bhv: options022
-  test('injectRequestId defaults to false', () => {
+  test('inject request ID defaults to false', () => {
     const opts = TransportOptions.builder().build();
     expect(opts.injectRequestId).toBe(false);
   });
 
   // bhv: retries069
-  test('an idempotency header name that is not a valid header name is refused', () => {
+  test('an idempotency header is off by default, and a name that is not a valid header name is refused when the transport options are built', () => {
     expect(TransportOptions.builder().build().idempotencyHeader).toBeNull();
     expect(TransportOptions.builder().idempotencyHeader(null).build().idempotencyHeader).toBeNull();
     expect(new TransportOptions(directOptions).idempotencyHeader).toBeNull();
@@ -140,7 +149,7 @@ describe('TransportOptions', () => {
   });
 
   // bhv: config010
-  test('builder sets all fields', () => {
+  test('the builder carries every field that is set onto the built object', () => {
     const opts = TransportOptions.builder()
       .verifySsl(false)
       .caCertPath('/path/to/ca.pem')
@@ -222,7 +231,7 @@ describe('TransportOptions', () => {
   });
 
   // bhv: options045
-  test('a negative maxRedirects is rejected at configuration', () => {
+  test('a negative max Redirects is rejected at configuration', () => {
     expect(() => TransportOptions.builder().maxRedirects(-1)).toThrow(TypeError);
     expect(() => new TransportOptions({ ...directOptions, maxRedirects: -1 })).toThrow(
       'Invalid maxRedirects: must be a non-negative integer (got -1)'
@@ -396,7 +405,7 @@ describe('TransportOptions', () => {
   });
 
   // bhv: config006
-  test('builder produces independent instances', () => {
+  test('two objects built from one builder are separate instances', () => {
     const builder = TransportOptions.builder().verifySsl(false);
     const first = builder.build();
     const second = builder.build();
@@ -446,9 +455,7 @@ describe('TransportOptions', () => {
   // bhv: options034
   test('setting proxy is supported on all platforms', () => {
     // Proxy configuration must not throw on any Node.js platform.
-    expect(() => {
-      TransportOptions.builder().proxy('http://proxy.example.com:8080').build();
-    }).not.toThrow();
+    expect(TransportOptions.builder().proxy('http://proxy.example.com:8080').build().proxy).toBe('http://proxy.example.com:8080');
   });
 
   describe('string representation', () => {
@@ -607,8 +614,8 @@ describe('TransportOptions builder refusals and proxy', () => {
 });
 
 describe('TransportOptions client-level cancellation token', () => {
-  // bhv: langnode053
-  test('the signal is undefined by default', () => {
+  // bhv: merged266
+  test('the cancellation handle is unset when none is supplied', () => {
     expect(TransportOptions.builder().build().cancellationToken).toBeNull();
   });
 
@@ -676,5 +683,14 @@ describe('TransportOptions contentDecoder', () => {
         new TypeError(`Invalid content decoder name: must be an HTTP token other than identity (got '${name}')`)
       );
     }
+  });
+});
+
+describe('TransportOptions printed output', () => {
+  // bhv: merged168
+  it('a proxy user name that stands alone is masked in the printable transport options', () => {
+    const options = TransportOptions.builder().proxy('http://alice@proxy.example.com:8080').build();
+    expect(options.toString()).not.toContain('alice');
+    expect(options.toString()).toContain('http://{{secretPlaceholder}}@proxy.example.com:8080');
   });
 });

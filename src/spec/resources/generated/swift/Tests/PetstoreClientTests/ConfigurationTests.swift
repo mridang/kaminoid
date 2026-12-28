@@ -71,6 +71,13 @@ import Testing
       .build()
 
     #expect(config.baseURL == "https://custom.example.com")
+
+    /* The last value set wins. */
+    let replaced = ConfigurationBuilder()
+      .baseURL("https://original.example.com")
+      .baseURL("https://override.example.com")
+      .build()
+    #expect(replaced.baseURL == "https://override.example.com")
   }
 
   /* Inspecting a configuration shows credential-bearing default headers as *** and
@@ -178,9 +185,11 @@ import Testing
 
   // bhv: config001
   @Test("a base URL set on the builder takes precedence over a chosen server")
-  func testBaseUrlOverridesServer() {
-    let config = ConfigurationBuilder()
-      .baseURL("https://original.example.com")
+  func testABaseUrlSetOnTheBuilderTakesPrecedenceOverAChosenServer() throws {
+    let server = ServerConfiguration(urlTemplate: "https://api.example.com")
+
+    let config = try ConfigurationBuilder()
+      .server(server)
       .baseURL("https://override.example.com")
       .build()
 
@@ -233,7 +242,7 @@ import Testing
   /* A built Configuration is immutable: a change made through the builder afterwards does not reach it. */
   // bhv: config017
   @Test("a built configuration cannot be modified")
-  func testConfigurationIsImmutable() {
+  func testABuiltConfigurationCannotBeModified() {
     let builder = ConfigurationBuilder().defaultHeader(name: "X-Test", value: "before")
     let config = builder.build()
     builder.defaultHeader(name: "X-Test", value: "after")
@@ -260,7 +269,7 @@ import Testing
 
   // bhv: config003
   @Test("every builder setter returns the same builder so calls chain")
-  func testBuilderIsFluent() throws {
+  func testEveryBuilderSetterReturnsTheSameBuilderSoCallsChain() throws {
     let builder = ConfigurationBuilder()
     let server = ServerConfiguration(urlTemplate: "https://example.com")
 
@@ -272,8 +281,8 @@ import Testing
   }
 
   // bhv: config006
-  @Test("two instances built separately are independent of each other")
-  func testTwoInstancesBuiltSeparatelyAreIndependentOfEachOther() {
+  @Test("two objects built from one builder are separate instances")
+  func testTwoObjectsBuiltFromOneBuilderAreSeparateInstances() {
     let builder = ConfigurationBuilder().baseURL("https://example.com")
     let first = builder.build()
     let second = builder.build()
@@ -284,11 +293,23 @@ import Testing
       "Build() should produce independent instances")
   }
 
+  // bhv: merged229
+  @Test("changing a builder after build leaves the object it built unchanged")
+  func testChangingABuilderAfterBuildLeavesTheObjectItBuiltUnchanged() {
+    let builder = ConfigurationBuilder().baseURL("https://example.com")
+    let built = builder.build()
+    _ = builder.baseURL("https://changed.example.com")
+
+    #expect(built.baseURL == "https://example.com")
+    #expect(builder.build().baseURL == "https://changed.example.com")
+  }
+
   // bhv: config005
   @Test("a configuration built with no settings has the documented defaults")
   func testAConfigurationBuiltWithNoSettingsHasTheDocumentedDefaults() {
     let config = Configuration.builder().build()
     #expect(config.defaultHeaders.isEmpty)
+    #expect(config.baseURL == "/api/v3")
     #expect(config.baseURL == Configuration.default().baseURL)
   }
 
@@ -305,8 +326,8 @@ import Testing
   }
 
   // bhv: config010
-  @Test("every field that is set is read back")
-  func testEveryFieldThatIsSetIsReadBack() {
+  @Test("the builder carries every field that is set onto the built object")
+  func testTheBuilderCarriesEveryFieldThatIsSetOntoTheBuiltObject() {
     let config = Configuration.builder()
       .baseURL("https://example.com")
       .defaultHeader(name: "X-A", value: "1")
@@ -322,15 +343,15 @@ import Testing
     }
   }
 
-  // bhv: langswift076
-  @Test("a default configuration has no call hook")
-  func testADefaultConfigurationHasNoCallHook() {
+  // bhv: merged038
+  @Test("a configuration has no call hook until one is set")
+  func testAConfigurationHasNoCallHookUntilOneIsSet() {
     #expect(Configuration.default().callHook == nil)
   }
 
-  // bhv: langswift017
-  @Test("the configuration builder sets the call hook and passing null clears it")
-  func testTheConfigurationBuilderSetsTheCallHookAndPassingNilClearsIt() {
+  // bhv: merged253
+  @Test("passing null to the builder clears the call hook")
+  func testPassingNullToTheBuilderClearsTheCallHook() {
     let builder = ConfigurationBuilder().callHook(NoopHook())
     #expect(builder.build().callHook != nil)
     #expect(builder.callHook(nil).build().callHook == nil)
@@ -413,5 +434,30 @@ import Testing
     var copy = config.defaultHeaders
     copy["X-Changed"] = "1"
     #expect(config.defaultHeaders["X-Changed"] == nil)
+  }
+
+  /// A call hook that does nothing, used to see which hook a configuration keeps.
+  private struct StoredHookProbe: CallHook {
+    func start(info: CallInfo, headers: inout [String: String]) throws -> (any CallObserver)? {
+      return nil
+    }
+  }
+
+  // bhv: merged264
+  @Test("the builder stores the call hook on the configuration it builds")
+  func testTheBuilderStoresTheCallHookOnTheConfigurationItBuilds() {
+    let config = ConfigurationBuilder().callHook(StoredHookProbe()).build()
+    #expect(config.callHook is StoredHookProbe)
+    #expect(ConfigurationBuilder().build().callHook == nil)
+  }
+
+  // bhv: merged288
+  @Test("the last base url set on the builder wins")
+  func testTheLastBaseURLSetOnTheBuilderWins() {
+    let config = ConfigurationBuilder()
+      .baseURL("https://first.example.com")
+      .baseURL("https://last.example.com")
+      .build()
+    #expect(config.baseURL == "https://last.example.com")
   }
 }

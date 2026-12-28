@@ -5,7 +5,7 @@ defmodule PetstoreClient.ApiResultTest do
 
   describe "ApiResult struct" do
     @tag bhv: "results003"
-    test "exposes status Code data raw Body and headers" do
+    test "exposes status code data raw body and headers" do
       result = %ApiResult{
         status_code: 200,
         data: %{"id" => 1},

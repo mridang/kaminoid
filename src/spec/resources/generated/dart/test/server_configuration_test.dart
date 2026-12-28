@@ -11,6 +11,35 @@ import 'package:test/test.dart';
 import 'package:petstore_client/petstore_client.dart';
 
 void main() {
+  group('server variable enum errors', () {
+    test(
+      'a value outside the enum of a later server variable is rejected and the error names that variable',
+      tags: ['merged215'],
+      () {
+        const config = ServerConfiguration(
+          urlTemplate: 'https://{env}.{region}.api.example.com',
+          variables: {
+            'env': ServerVariable(defaultValue: 'prod'),
+            'region': ServerVariable(
+              defaultValue: 'eu',
+              enumValues: ['eu', 'us'],
+            ),
+          },
+        );
+
+        expect(
+          () => config.url({'region': 'ap'}),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              contains("'region'"),
+            ),
+          ),
+        );
+      },
+    );
+  });
   group('ServerConfiguration', () {
     test(
       'a variable declared with an empty enum accepts any value and the URL uses it',
@@ -542,8 +571,8 @@ void main() {
     );
 
     test(
-      'a constant configuration rejects changes made through its variables',
-      tags: ['langdart078'],
+      'changing the variables of a server configuration after it is built is refused',
+      tags: ['merged230'],
       () {
         const config = ServerConfiguration(
           urlTemplate: 'https://{env}.example.com',

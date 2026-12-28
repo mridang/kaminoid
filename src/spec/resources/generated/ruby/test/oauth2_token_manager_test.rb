@@ -225,7 +225,7 @@ describe Petstore::Client::Auth::OAuth::OAuth2TokenManager do
   end
 
   # bhv: authoauthtwotokenmgr029
-  it 'the refresh grant goes to the refreshUrl' do
+  it 'the refresh grant goes to the refresh url' do
     client = FakeTokenClient.new([
                                    { status: 200, body: { 'access_token' => 'tok_one', 'refresh_token' => 'ref_one', 'expires_in' => 0 } },
                                    { status: 200, body: { 'access_token' => 'tok_two', 'expires_in' => 3600 } }
@@ -322,6 +322,23 @@ describe Petstore::Client::Auth::OAuth::OAuth2TokenManager do
     _(client.call_count).must_equal 2
   end
 
+  # bhv: merged224
+  it 'a token response with a zero lifetime is stale immediately so the next call fetches again' do
+    client = FakeTokenClient.new([
+                                   { status: 200, body: { 'access_token' => 'tok_first', 'expires_in' => 0 } },
+                                   { status: 200, body: { 'access_token' => 'tok_second', 'expires_in' => 3600 } }
+                                 ])
+    manager = Petstore::Client::Auth::OAuth::OAuth2TokenManager.new
+    manager.api_client = client
+
+    token1 = manager.get_access_token('https://auth.example.com/token', { 'grant_type' => 'client_credentials' })
+    _(token1).must_equal 'tok_first'
+
+    token2 = manager.get_access_token('https://auth.example.com/token', { 'grant_type' => 'client_credentials' })
+    _(token2).must_equal 'tok_second'
+    _(client.call_count).must_equal 2
+  end
+
   # bhv: authoauthtwotokenmgr026
   it 'set access token bypasses endpoint' do
     client = FakeTokenClient.new([])
@@ -353,7 +370,7 @@ describe Petstore::Client::Auth::OAuth::OAuth2TokenManager do
   end
 
   # bhv: authoauthtwotokenmgr030
-  it 'raises when no api client injected' do
+  it 'a call without an injected api client raises an error' do
     # A wrong call order is a programming error: the invalid-state
     # RuntimeError, not an SDK error.
     manager = Petstore::Client::Auth::OAuth::OAuth2TokenManager.new
@@ -376,6 +393,30 @@ describe Petstore::Client::Auth::OAuth::OAuth2TokenManager do
       manager.get_access_token('https://auth.example.com/token', { 'grant_type' => 'client_credentials' })
     end
     _(served).must_equal %w[tok1 tok1 tok2 tok2]
+  end
+
+  # bhv: merged138
+  it 'an invalidate during a refresh keeps the new token with its expiry' do
+    clock = FakeClock.new(1000.0)
+    client = FakeTokenClient.new([
+                                   { status: 200, body: { 'access_token' => 'old', 'expires_in' => 3600 } },
+                                   { status: 200, body: { 'access_token' => 'new', 'expires_in' => 60 } },
+                                   { status: 200, body: { 'access_token' => 'newer', 'expires_in' => 3600 } }
+                                 ], clock: clock)
+    manager = Petstore::Client::Auth::OAuth::OAuth2TokenManager.new
+    manager.api_client = client
+    params = { 'grant_type' => 'client_credentials' }
+
+    _(manager.get_access_token('https://auth.example.com/token', params)).must_equal 'old'
+    manager.invalidate_refused_token('old')
+    _(manager.get_access_token('https://auth.example.com/token', params)).must_equal 'new'
+    manager.invalidate_refused_token('old')
+    _(manager.get_access_token('https://auth.example.com/token', params)).must_equal 'new'
+    _(client.call_count).must_equal 2
+
+    clock.advance(31)
+    _(manager.get_access_token('https://auth.example.com/token', params)).must_equal 'newer'
+    _(client.call_count).must_equal 3
   end
 
   # bhv: authoauthtwotokenmgr027
@@ -512,6 +553,24 @@ describe Petstore::Client::Auth::OAuth::OAuth2TokenManager do
     _(manager.get_access_token('https://auth.example.com/token', { 'grant_type' => 'client_credentials' })).must_equal 'tok'
     _(seen).wont_include 'x-api-secret'
     _(seen['content-type']).must_equal 'application/x-www-form-urlencoded'
+  end
+
+  # bhv: merged205
+  it 'a token request body encodes non ascii form values in the utf character set' do
+    seen = nil
+    stubs = Faraday::Adapter::Test::Stubs.new do |stub|
+      stub.post('/token') do |env|
+        seen = env.body
+        [200, { 'content-type' => 'application/json' }, { 'access_token' => 'tok' }.to_json]
+      end
+    end
+    connection = Faraday.new('https://auth.example.com') { |f| f.adapter :test, stubs }
+    transport = Petstore::Client::TransportOptions.builder.connection(connection).build
+    manager = Petstore::Client::Auth::OAuth::OAuth2TokenManager.new
+    manager.api_client = Petstore::Client::DefaultApiClient.new(transport)
+
+    manager.get_access_token('https://auth.example.com/token', { 'grant_type' => 'client_credentials', 'scope' => 'café' })
+    _(seen).must_include 'scope=caf%C3%A9'
   end
 
   # bhv: authoauthtwotokenmgr032
@@ -1095,7 +1154,7 @@ describe Petstore::Client::Auth::OAuth::OAuth2TokenManager do
   end
 
   # bhv: authoauthtwotokenmgr950
-  it 'the token parameters a caller sets are sent with every token request, refreshes included, after the fields of the grant, and never replace one of them' do
+  it 'token parameters set by the caller are sent after the grant fields on each token and refresh request and do not replace grant fields' do
     client = FakeTokenClient.new([
                                    { status: 200, body: { 'access_token' => 'tok1', 'refresh_token' => 'ref1', 'expires_in' => 0 } },
                                    { status: 200, body: { 'access_token' => 'tok2', 'expires_in' => 3600 } }
@@ -1113,7 +1172,7 @@ describe Petstore::Client::Auth::OAuth::OAuth2TokenManager do
   end
 
   # bhv: authoauthtwotokenmgr951
-  it 'the token listener is given every token that a grant or a refresh obtains, with its refresh token and expiry, and is not told of a cached token' do
+  it 'the token listener is given each token a grant or a refresh obtains with its refresh token and expiry, and no cached token' do
     clock = FakeClock.new(1_700_000_000)
     client = FakeTokenClient.new([
                                    { status: 200, body: { 'access_token' => 'tok1', 'refresh_token' => 'ref1', 'expires_in' => 3600 } },
@@ -1136,7 +1195,7 @@ describe Petstore::Client::Auth::OAuth::OAuth2TokenManager do
   end
 
   # bhv: authoauthtwotokenmgr952
-  it 'a restored token is used without a token request until it expires, and its refresh token then obtains the next one' do
+  it 'a restored token is used with no token request until it expires, then its refresh token obtains the next token' do
     clock = FakeClock.new(1_700_000_000)
     client = FakeTokenClient.new([{ status: 200, body: { 'access_token' => 'tok2', 'expires_in' => 3600 } }], clock: clock)
     manager = Petstore::Client::Auth::OAuth::OAuth2TokenManager.new
@@ -1159,7 +1218,7 @@ describe Petstore::Client::Auth::OAuth::OAuth2TokenManager do
   end
 
   # bhv: authoauthtwotokenmgr953
-  it 'an error of the token listener fails the call and keeps the token, and the original grant is not run again' do
+  it 'an error of the token listener fails the call and keeps the token and the original grant is not run again' do
     client = FakeTokenClient.new([{ status: 200, body: { 'access_token' => 'tok2', 'expires_in' => 3600 } }])
     manager = Petstore::Client::Auth::OAuth::OAuth2TokenManager.new
     manager.api_client = client
@@ -1177,7 +1236,7 @@ describe Petstore::Client::Auth::OAuth::OAuth2TokenManager do
   end
 
   # bhv: authoauthtwotokenmgr954
-  it 'revoking posts the refresh token, or the access token when no refresh token is held, with the client authentication and forgets the session, and a refused revocation keeps it' do
+  it 'revoking posts the refresh token, or the access token when none is held, and forgets the session, while a refused revocation keeps it' do
     client = FakeTokenClient.new([
                                    { status: 503, body: { 'error' => 'temporarily_unavailable' } },
                                    { status: 200, body: '' }
@@ -1206,7 +1265,7 @@ describe Petstore::Client::Auth::OAuth::OAuth2TokenManager do
   end
 
   # bhv: authoauthtwotokenmgr955
-  it 'a scope set shares the token parameters and the listener of its manager, and its token is saved, restored and revoked with its scopes' do
+  it 'a scope set passes on the manager\'s token parameters and listener, saves its token with sorted scopes, and restores and revokes that token' do
     client = FakeTokenClient.new([{ status: 200, body: { 'access_token' => 'tok1' } }, { status: 200, body: '' }])
     manager = Petstore::Client::Auth::OAuth::OAuth2TokenManager.new
     manager.api_client = client
@@ -1234,7 +1293,7 @@ describe Petstore::Client::Auth::OAuth::OAuth2TokenManager do
   end
 
   # bhv: authoauthtwotokenmgr956
-  it 'a token restored while a token request is in flight is the session that is kept, and the answer of that request does not replace it' do
+  it 'a token restored while a token request is in flight is kept, the in-flight call returns its own answer, and that answer does not replace the restored token' do
     client = PausedTokenClient.new
     manager = Petstore::Client::Auth::OAuth::OAuth2TokenManager.new
     manager.api_client = client
@@ -1316,6 +1375,95 @@ describe Petstore::Client::Auth::OAuth::OAuth2TokenManager do
     _(client.call_count).must_equal 0
     _(manager.refresh_token).must_equal 'ref'
   end
+
+  # bhv: merged021
+  it 'a call that waited for a failed exchange is not failed by it' do
+    client = PausedTokenClient.new
+    manager = Petstore::Client::Auth::OAuth::OAuth2TokenManager.new
+    manager.api_client = client
+    manager.access_token = 'kept'
+    url = 'https://auth.example.com/token'
+
+    login = Thread.new do
+      manager.exchange(url, { 'grant_type' => 'authorization_code' })
+    rescue StandardError => e
+      e
+    end
+    client.entered.pop
+    waiter = Thread.new { manager.get_access_token(url, { 'grant_type' => 'client_credentials' }) }
+    sleep(0.05)
+
+    client.answers << 'not json'
+    _(login.value).must_be_kind_of Petstore::Client::Errors::OAuth2TokenException
+    _(waiter.value).must_equal 'kept'
+    _(client.entered.size).must_equal 0
+  end
+
+  # bhv: merged023
+  it 'a call waits as long as the token request in flight takes' do
+    client = PausedTokenClient.new
+    manager = Petstore::Client::Auth::OAuth::OAuth2TokenManager.new
+    manager.api_client = client
+    url = 'https://auth.example.com/token'
+    params = { 'grant_type' => 'client_credentials' }
+
+    first = Thread.new { manager.get_access_token(url, params) }
+    client.entered.pop
+    waiter = Thread.new { manager.get_access_token(url, params) }
+    sleep(0.3)
+    _(waiter.alive?).must_equal true
+
+    client.answers << { 'access_token' => 'slow-tok', 'expires_in' => 3600 }.to_json
+    _(first.value).must_equal 'slow-tok'
+    _(waiter.value).must_equal 'slow-tok'
+    _(client.entered.size).must_equal 0
+  end
+
+  # bhv: merged260
+  it 'shared authenticator state is safe under concurrent use' do
+    client = FakeTokenClient.new([
+                                   { status: 200, body: { 'access_token' => 'shared-tok', 'expires_in' => 3600 } }
+                                 ])
+    manager = Petstore::Client::Auth::OAuth::OAuth2TokenManager.new
+    manager.api_client = client
+    url = 'https://auth.example.com/token'
+    params = { 'grant_type' => 'client_credentials' }
+
+    results = Queue.new
+    threads = Array.new(8) do
+      Thread.new do
+        50.times do
+          results << manager.get_access_token(url, params)
+          manager.exchanged?
+        end
+      end
+    end
+    threads.each(&:join)
+
+    _(results.size).must_equal 400
+    _(Array.new(results.size) { results.pop }.uniq).must_equal ['shared-tok']
+  end
+
+  # bhv: merged341
+  it 'two exchanges at the same time run one after the other' do
+    client = PausedTokenClient.new
+    manager = Petstore::Client::Auth::OAuth::OAuth2TokenManager.new
+    manager.api_client = client
+    url = 'https://auth.example.com/token'
+    params = { 'grant_type' => 'authorization_code' }
+
+    first = Thread.new { manager.exchange(url, params) }
+    client.entered.pop
+    second = Thread.new { manager.exchange(url, params) }
+    sleep(0.1)
+    _(client.entered.size).must_equal 0
+
+    client.answers << { 'access_token' => 'one', 'expires_in' => 3600 }.to_json
+    _(first.value).must_equal 'one'
+    client.entered.pop
+    client.answers << { 'access_token' => 'two', 'expires_in' => 3600 }.to_json
+    _(second.value).must_equal 'two'
+  end
 end
 
 # A fake clock whose second wait is cut short by the cancellation of +token+.
@@ -1389,8 +1537,8 @@ describe Petstore::Client::Auth::OAuth::OAuth2DeviceAuthorizationAuthenticator d
     _(first.pretty_inspect).wont_include 'dev_code'
   end
 
-  # bhv: langruby116
-  it 'a negative or malformed interval or lifetime of a device response is zero' do
+  # bhv: merged112
+  it 'a negative or malformed interval and lifetime of a device response are read as zero' do
     { -1 => 0, -0.5 => 0, '-3' => 0, '3.' => 0, '.5' => 0, 'soon' => 0, '2.9' => 2 }.each_case do |sent, seconds|
       auth, pauses = device_authenticator(FakeTokenClient.new([
                                                                 { status: 200, body: { 'device_code' => 'd', 'user_code' => 'u', 'verification_uri' => 'https://v', 'expires_in' => sent, 'interval' => sent } },
@@ -1405,7 +1553,7 @@ describe Petstore::Client::Auth::OAuth::OAuth2DeviceAuthorizationAuthenticator d
     end
   end
 
-  # bhv: langruby111
+  # bhv: merged228
   it 'cancelling the token of a poll ends its wait with the cancelled error before another request' do
     token = Petstore::Client::CancellationToken.new
     client = FakeTokenClient.new([
@@ -1445,7 +1593,7 @@ describe Petstore::Client::Auth::OAuth::OAuth2DeviceAuthorizationAuthenticator d
   end
 
   # bhv: authoauthtwodevice701
-  it 'an unusable device authorization response fails with the exact error' do
+  it 'an unusable device authorization response is a token error and a non success answer is a server error' do
     cases = {
       'not json' => 'Device authorization response is not valid JSON',
       '[1]' => 'Device authorization response is not a JSON object',
@@ -1493,7 +1641,7 @@ describe Petstore::Client::Auth::OAuth::OAuth2DeviceAuthorizationAuthenticator d
   end
 
   # bhv: authoauthtwodevice704
-  it 'any other error ends polling and so does the expiry of the device code' do
+  it 'a refused grant or other token error ends polling with the oauth2 server error' do
     %w[access_denied expired_token].each do |code|
       auth, = device_authenticator(FakeTokenClient.new([{ status: 400, body: { 'error' => code } }]))
       err = assert_raises(Petstore::Client::Errors::OAuth2ServerException) { auth.poll_for_token(device_authorization) }
@@ -1507,6 +1655,17 @@ describe Petstore::Client::Auth::OAuth::OAuth2DeviceAuthorizationAuthenticator d
     _(err.message).must_equal 'Device authorization expired before the user approved it'
     _(pauses).must_equal [5, 5]
     _(client.call_count).must_equal 2
+  end
+
+  # bhv: authoauthtwodevice704
+  it 'polling past expires in ends with the oauth2 token error' do
+    client = FakeTokenClient.new([{ status: 400, body: { 'error' => 'authorization_pending' } }])
+    auth, pauses = device_authenticator(client)
+    err = assert_raises(Petstore::Client::Errors::OAuth2TokenException) do
+      auth.poll_for_token(device_authorization(expires_in: 12, interval: 5))
+    end
+    _(err.message).must_equal 'Device authorization expired before the user approved it'
+    _(pauses).must_equal [5, 5]
   end
 
   # bhv: authoauthtwodevice705
@@ -1532,7 +1691,7 @@ describe Petstore::Client::Auth::OAuth::OAuth2DeviceAuthorizationAuthenticator d
   end
 
   # bhv: authoauthtwodevice950
-  it 'a restored token lets the device authorization authenticator authenticate without a poll, and a revoked one needs a new approval' do
+  it 'a restored token authenticates without a poll and a revoked one needs a new approval' do
     client = FakeTokenClient.new([{ status: 200, body: '' }])
     auth, = device_authenticator(client)
     auth.restore_token(Petstore::Client::Auth::OAuth::OAuth2Token.new(access_token: Petstore::Client::SecretString.new('saved')))
@@ -1546,7 +1705,7 @@ describe Petstore::Client::Auth::OAuth::OAuth2DeviceAuthorizationAuthenticator d
   end
 
   # bhv: authoauthtwodevice706
-  it 'the generated device scheme wrapper passes the spec URLs and scopes in declared order' do
+  it 'the generated device scheme wrapper passes the spec urls and scopes in declared order' do
     require 'petstore/client/auth/oauth/device_auth_device_authorization_authenticator'
     client = FakeTokenClient.new([
                                    { status: 200, body: { 'device_code' => 'd', 'user_code' => 'u', 'verification_uri' => 'https://v', 'expires_in' => 600 } },
@@ -1560,5 +1719,26 @@ describe Petstore::Client::Auth::OAuth::OAuth2DeviceAuthorizationAuthenticator d
     _(client.last_body).must_equal "client_id=wrapper_id&scope=#{URI.encode_www_form_component(['pets:read', 'pets:write'].join(' '))}"
     auth.poll_for_token(authorization)
     _(client.last_url).must_equal 'https://auth.example.com/oauth/token'
+  end
+
+  # bhv: merged004
+  it 'a bearer token type is accepted in any letter case' do
+    client = FakeTokenClient.new([
+                                   { status: 200, body: { 'access_token' => 'upper', 'token_type' => 'BEARER', 'expires_in' => 0 } },
+                                   { status: 200, body: { 'access_token' => 'mixed', 'token_type' => 'BeArEr', 'expires_in' => 0 } }
+                                 ])
+    manager = Petstore::Client::Auth::OAuth::OAuth2TokenManager.new
+    manager.api_client = client
+    params = { 'grant_type' => 'client_credentials' }
+    _(manager.get_access_token('https://auth.example.com/token', params)).must_equal 'upper'
+    _(manager.get_access_token('https://auth.example.com/token', params)).must_equal 'mixed'
+  end
+
+  # bhv: merged113
+  it 'a negative token lifetime is read as zero' do
+    manager = Petstore::Client::Auth::OAuth::OAuth2TokenManager.new
+    _(manager.send(:lifetime_seconds, -30)).must_equal 0
+    _(manager.send(:lifetime_seconds, '-5')).must_equal 0
+    _(manager.send(:lifetime_seconds, '12.')).must_equal 0
   end
 end

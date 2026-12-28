@@ -174,7 +174,7 @@ describe 'scheme authenticators' do
   end
 
   # bhv: authbasic019
-  it 'generated basic scheme wrappers emit the same Basic header as the base authenticator' do
+  it 'generated basic scheme wrappers emit the same basic header as the base authenticator' do
     expected = Petstore::Client::Auth::BasicAuthenticator.new('https://api.example.com', 'alice', 's3cret').auth_headers
     wrappers_of(Petstore::Client::Auth::BasicAuthenticator).each do |klass|
       _(klass.new('https://api.example.com', 'alice', 's3cret').auth_headers).must_equal(expected, klass.name)
@@ -231,16 +231,20 @@ describe 'scheme authenticators' do
     environment_schemes.each { |name, _base, _credentials| _(scheme_class(name)).wont_be_nil }
   end
 
-  # bhv: authscheme001
-  it 'a scheme reads its own credential variables from the environment' do
+  # bhv: merged248
+  it 'no two security schemes share a credential environment variable' do
     _(every_variable.uniq).must_equal every_variable
   end
 
-  # bhv: langruby077
-  it 'each scheme wrapper is built from its own variables alone' do
+  # bhv: authscheme001
+  it 'a scheme reads its own credential variables from the environment' do
     environment_schemes.each do |name, _base, credentials|
       env = credentials.values.to_h { |variable| [variable, "value-#{variable}"] }
       _(scheme_class(name).new('https://api.example.com', env: env)).wont_be_nil
+      credentials.each_value do |missing|
+        error = _(-> { scheme_class(name).new('https://api.example.com', env: env.except(missing)) }).must_raise ArgumentError
+        _(error.message).must_include missing
+      end
     end
   end
 
@@ -266,22 +270,22 @@ describe 'scheme authenticators' do
   end
 
   # bhv: authscheme011
-  it 'an empty environment variable of a second bearer scheme counts as unset and fails naming it' do
+  it 'an empty environment variable for a bearer scheme counts as unset and fails naming it' do
     assert_empty_variable_fails_naming_it('ServiceTokenAuthenticator')
   end
 
   # bhv: authscheme012
-  it 'an empty API key scheme environment variable counts as unset and fails naming it' do
+  it 'the internal api key scheme treats an empty variable as unset and names it' do
     assert_empty_variable_fails_naming_it('InternalApiKeyAuthenticator')
   end
 
   # bhv: authscheme013
-  it 'an empty client credentials environment variable counts as unset and fails naming it' do
+  it 'an empty environment variable for the client credentials scheme counts as unset and fails naming it' do
     assert_empty_variable_fails_naming_it('MachineAuthClientCredentialsAuthenticator')
   end
 
   # bhv: authscheme014
-  it 'an empty password scheme environment variable counts as unset and fails naming it' do
+  it 'an empty password scheme variable counts as unset and fails naming it' do
     assert_empty_variable_fails_naming_it('LegacyAuthPasswordAuthenticator')
   end
 
@@ -290,9 +294,21 @@ describe 'scheme authenticators' do
     assert_empty_variable_fails_naming_it('UserAuthAuthorizationCodeAuthenticator')
   end
 
+  # bhv: authscheme003
+  it 'every scheme fails at construction naming its variable when it is empty' do
+    environment_schemes.each { |name, _base, _credentials| assert_empty_variable_fails_naming_it(name) }
+  end
+
   # bhv: authscheme016
-  it 'an empty implicit scheme environment variable counts as unset and fails naming it' do
+  it 'the implicit scheme counts an empty environment variable as unset and fails naming it' do
     assert_empty_variable_fails_naming_it('BrowserAuthImplicitAuthenticator')
+  end
+
+  # bhv: authscheme016
+  it 'every implicit scheme counts an empty environment variable as unset and fails naming it' do
+    environment_schemes.each do |name, _base, _credentials|
+      assert_empty_variable_fails_naming_it(name) if name.include?('Implicit')
+    end
   end
 
   # bhv: auth003
@@ -316,27 +332,27 @@ describe 'scheme authenticators' do
   end
 
   # bhv: authscheme004
-  it 'an empty environment variable for the admin basic scheme counts as unset' do
+  it 'an empty environment variable for the admin basic scheme counts as unset and fails naming it' do
     assert_empty_variable_is_unset_and_named
   end
 
   # bhv: authscheme005
-  it 'an empty environment variable for the API key header scheme counts as unset' do
+  it 'the api key header scheme treats an empty variable as unset and names it' do
     assert_empty_variable_is_unset_and_named
   end
 
   # bhv: authscheme006
-  it 'an empty environment variable for the API key query scheme counts as unset' do
+  it 'an empty environment variable for the api key query scheme counts as unset' do
     assert_empty_variable_is_unset_and_named
   end
 
   # bhv: authscheme007
-  it 'an empty environment variable for the session cookie scheme counts as unset' do
+  it 'an empty session cookie variable counts as unset and fails naming it' do
     assert_empty_variable_is_unset_and_named
   end
 
   # bhv: authscheme008
-  it 'an empty environment variable for the sso auth scheme counts as unset' do
+  it 'an empty sso auth credential variable makes construction fail and the error names it' do
     assert_empty_variable_is_unset_and_named
   end
 
@@ -346,7 +362,7 @@ describe 'scheme authenticators' do
   end
 
   # bhv: authscheme010
-  it 'an empty bearer scheme environment variable counts as unset and fails naming it' do
+  it 'every bearer scheme counts an empty environment variable as unset and fails naming it' do
     environment_schemes.each do |name, base, credentials|
       next unless base == 'BearerAuthenticator'
 
@@ -490,7 +506,7 @@ describe 'scheme authenticators' do
   end
 
   # bhv: authoauthtwoimplicit006
-  it 'generated scheme wrapper uses its spec url and scopes' do
+  it 'a generated scheme wrapper builds its authorization url from the spec' do
     wrappers_of(Petstore::Client::Auth::OAuth::OAuth2ImplicitAuthenticator).each do |klass|
       url = klass.new('https://api.example.com', 'wrapper_id').build_authorization_url
       _(url).must_match(%r{\Ahttps://}, klass.name)

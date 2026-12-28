@@ -28,21 +28,21 @@ describe 'README' do
     %w[install build test lint format analyze docs clean].each { |target| _(makefile).must_include "\n#{target}:" }
   end
 
-  # bhv: langruby068
-  it 'the README documents the schema constraints and uniqueItems ordering' do
+  # bhv: merged316
+  it 'the readme schema constraints section states the order of a unique items array' do
     _(readme).must_include '### Schema constraints'
     _(readme).must_include '`pattern`, `minLength`, `maxLength`, `minimum`, `maximum`,'
     _(readme).must_include 'A `uniqueItems` array is held in a `Set`'
   end
 
-  # bhv: langruby069
-  it 'the README makes no claim about how other SDKs handle a discriminator with no match' do
+  # bhv: merged311
+  it 'the readme makes no claim about how other sdks behave' do
     _(readme).must_include 'raises'
     _(readme).wont_include 'This matches Python'
   end
 
-  # bhv: langruby070
-  it 'the README lists unsupported features and states the order of a uniqueItems array' do
+  # bhv: merged310
+  it 'the readme lists the unsupported features by heading' do
     ['### XML bodies and `nodeType`', '### Link Objects', '### Mutual TLS security schemes'].each do |heading|
       _(readme).must_include heading
     end
@@ -50,15 +50,15 @@ describe 'README' do
     _(readme).must_include '## Development'
   end
 
-  # bhv: langruby071
-  it 'the README documents the retry option and does not say requests are never retried' do
+  # bhv: merged308
+  it 'the readme documents the retry option and does not say requests are never retried' do
     _(readme).must_include '### Automatic retries'
     _(readme).must_include 'max_retries(n)'
     _(readme).wont_include 'never retries'
   end
 
-  # bhv: langruby072
-  it 'the README documents per call options error request context and design notes' do
+  # bhv: merged305
+  it 'the readme documents per call options error request context and design notes' do
     ['### Per-call options', '### Errors', '`request_path`', '### Response compression', '### Logging',
      '### Streaming', '### Versioning', '### Credentials', '### Optional and nullable',
      '### Unknown enum values and discriminators', '### Response headers', '`get_fields(name)`',
@@ -76,8 +76,8 @@ describe 'README' do
     _(readme).must_include 'Every operation takes an optional Options object'
   end
 
-  # bhv: langruby074
-  it 'the README documents the credential per security scheme closing the client and cookie' do
+  # bhv: merged307
+  it 'the readme documents the credential per security scheme' do
 {{#rubySchemeClientBlocks}}
     _(readme).must_include '### Credentials per security scheme'
 {{#rubyClientSchemes}}
@@ -169,6 +169,7 @@ describe 'README' do
           _(['...', '# ...']).wont_include stripped, name
           _(stripped).wont_match(/\A<\w+>\z/, name)
           _(stripped).wont_match(/<[A-Z]\w*>/, name)
+          _(stripped).wont_match(/Models::\w+\.new(?:\(\s*\)|(?![\w(]))/, name)
         end
       end
     end
@@ -192,4 +193,151 @@ describe 'README' do
     end
   end
 {{/rubyExampleFileBlocks}}
+
+  # bhv: merged282
+  it 'the generated readme documents schema constraints and cancellation' do
+    _(readme).must_include "\n### Schema constraints\n"
+    _(readme).must_include "\n### Cancellation\n"
+  end
+
+  # bhv: merged285
+  it 'the generated usage notes import only from the published package' do
+    requires = readme.scan(/^\s*require ['"]([^'"]+)['"]/).flatten.uniq
+    _(requires).must_equal ['{{gemName}}']
+  end
+
+  # bhv: merged290
+  it 'the makefile carries a dependency audit target' do
+    makefile = File.read(File.expand_path('../Makefile', __dir__.to_s))
+    _(makefile).must_include "\naudit:"
+  end
+
+  # bhv: merged242
+  it 'generated documentation text carries no escaped characters' do
+    _(readme).wont_match(/&(quot|amp|lt|gt|#\d+);/)
+  end
+
+  # bhv: merged280
+  it 'the generated docs show how to stub the transport in tests' do
+    _(readme).must_include '### Custom HTTP client'
+    _(readme).must_include 'TransportOptions.builder.connection(faraday_connection)'
+    _(readme).must_include '### Testing your code'
+    _(readme).must_include 'a hand-written fake: no mocking library, no network.'
+  end
+
+  # bhv: merged283
+  it 'the generated readme lists the features that are not generated' do
+    unsupported = readme.split("\n## Not supported\n", 2).last.to_s
+    ['### Webhooks and callbacks', '### Link Objects', '### SOCKS proxies'].each do |heading|
+      _(unsupported).must_include heading
+    end
+  end
+
+  # bhv: merged284
+  it 'the generated readme opens with an installation and a usage section' do
+    _(readme.index("\n## Installation\n")).must_be :<, readme.index("\n## Usage\n")
+    _(readme).must_include 'bundle add {{gemName}}'
+  end
+
+  # bhv: merged286
+  it 'the generated usage notes show error handling with real arguments' do
+    _(readme).must_include 'rescue {{moduleName}}::Errors::OAuth2ServerException => e'
+    _(readme).must_include 'code = e.code'
+  end
+
+  # bhv: merged304
+  it 'the readme carries the usage subsections in the shared order' do
+    order = ['### Raw responses', '### Timeouts', '### Automatic retries', '### Cancellation',
+             '### Streaming', '### Pagination', '### Custom HTTP client', '### Testing your code']
+    positions = order.map { |heading| readme.index("\n#{heading}\n") }
+    _(positions).wont_include nil
+    _(positions).must_equal positions.sort
+  end
+
+  # bhv: merged303
+  it 'the readme carries its sections in the shared order' do
+    order = ['## API information', '## Requirements', '## Installation', '## Usage', '## Development',
+             '## Platform notes', '## Caveats', '## Not supported']
+    positions = order.map { |heading| readme.index("\n#{heading}\n") }
+    _(positions).wont_include nil
+    _(positions).must_equal positions.sort
+  end
+
+  # bhv: merged309
+  it 'the readme lists the license in the package section' do
+    {{#rubyLicenseLines}}
+    _(readme).must_include "- **License:** {{{name}}}"
+    {{/rubyLicenseLines}}
+  end
+
+  # bhv: merged313
+  it 'the readme names the request context that errors carry' do
+    ['`request_method`', '`request_path`', '`response_headers`', '`response_body`'].each do |name|
+      _(readme).must_include name
+    end
+  end
+
+  # bhv: merged247
+  it 'no generated doc comment carries an html entity.' do
+    root = File.expand_path('..', File.dirname(__FILE__))
+    Dir.glob(File.join(root, 'lib', '**', '*.rb')).each do |path|
+      _(File.read(path)).wont_match(/&(quot|amp|lt|gt|#\d+);/)
+    end
+  end
+
+
+  # bhv: merged298
+  it 'the project link is declared in the package metadata and the readme' do
+    gemspec = File.read(File.join(File.expand_path('..', File.dirname(__FILE__)), '{{gemName}}.gemspec'))
+    homepage = gemspec[/s\.homepage\s*=\s*'([^']+)'/, 1]
+    _(homepage).wont_be_nil
+    _(readme).must_include "- Homepage: #{homepage}"
+  end
+
+  # bhv: merged301
+  it 'the readme and the skills guide name the credential of each security scheme' do
+    skills = File.read(File.join(File.expand_path('..', File.dirname(__FILE__)), 'SKILLS.md'))
+    _(readme).must_include '### Credentials per security scheme'
+    _(skills).must_include '### Credentials per security scheme'
+  end
+
+  # bhv: merged302
+  it 'the readme and the skills guide use the manifest package name' do
+    skills = File.read(File.join(File.expand_path('..', File.dirname(__FILE__)), 'SKILLS.md'))
+    _(readme).must_include 'bundle add {{gemName}}'
+    _(skills).must_include 'bundle add {{gemName}}'
+  end
+
+  # bhv: merged300
+  it 'the readme and the skills guide describe a graceful close' do
+    skills = File.read(File.join(File.expand_path('..', File.dirname(__FILE__)), 'SKILLS.md'))
+    _(readme).must_include "\n### Closing the client\n"
+    _(skills).must_include "\n### Closing the client\n"
+    _(readme).must_include 'closing it twice does nothing more'
+    _(skills).must_include 'closing it twice does nothing more'
+  end
+
+  # bhv: merged306
+  it 'the readme documents the behaviours that most surprise callers' do
+    _(readme).must_include '### Automatic retries'
+    _(readme).must_include '### Expired tokens'
+    _(readme).must_include '### Cancellation'
+  end
+
+  # bhv: merged314
+  it 'the readme names the versioning policy the package follows' do
+    _(readme).must_include 'The package follows semantic versioning'
+  end
+
+  # bhv: merged237
+  it 'every development dependency the generated tests use is declared in the project manifest' do
+    root = File.expand_path('..', __dir__.to_s)
+    listed = File.read(File.join(root, '.openapi-generator', 'DEV-DEPENDENCIES')).lines
+                 .reject { |line| line.match?(/\A\s*(#|\z)/) }
+                 .map { |line| line.split.first }
+    gemfile = File.read(File.join(root, 'Gemfile'))
+    _(listed).wont_be_empty
+    listed.each { |name| _(gemfile).must_include "gem '#{name}'" }
+  end
+
 end

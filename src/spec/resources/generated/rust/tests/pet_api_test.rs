@@ -624,8 +624,7 @@ async fn a_binary_return_type_gets_the_raw_bytes_of_a_json_body() {
 
 #[tokio::test]
 /* bhv: serialization860 */
-async fn a_binary_result_keeps_the_bytes_of_a_json_body_and_only_a_json_string_is_decoded_as_base64(
-) {
+async fn a_binary_result_keeps_the_bytes_of_a_json_body_and_only_a_json_string_is_base64_decoded() {
     for (body, bytes) in [
         (r#""dGVzdA==""#, "test"),
         ("[1,2,3]", "[1,2,3]"),
@@ -1566,22 +1565,18 @@ async fn a_credential_is_sent_with_the_security_scheme_the_operation_declares_su
 /// credential is sent, never both.
 #[tokio::test]
 /* bhv: operations080 */
-async fn test_add_pet_uses_the_first_declared_scheme_the_client_holds_a_credential_for() {
+async fn test_test_add_pet_uses_the_first_declared_scheme_the_client_holds_a_credential_for() {
     let key = ApiKeyHeaderAuthenticator::new("http://localhost", Some("key-one")).unwrap();
     let credentials = Credentials::new()
         .with_api_key_header(key)
         .with_pet_store_bearer(bearer_auth());
     let request = add_pet_request_with(credentials).await;
-    let sent = [
-        request.contains("key-one"),
-        request.contains("bearer test-token"),
-    ];
-    assert_eq!(
-        1,
-        sent.iter().filter(|s| **s).count(),
+    assert!(
+        request.contains("x-api-key: key-one"),
         "request: {}",
         request
     );
+    assert!(!request.contains("authorization:"), "request: {}", request);
 }
 
 /// F857: a credential for a scheme the operation does not list is not sent.
@@ -1613,6 +1608,64 @@ async fn add_pet_uses_the_client_credentials_when_no_scheme_credential_is_held()
         request.contains("Bearer default-token"),
         "expected Configuration default-token when Options auth is omitted, got request: {}",
         request
+    );
+}
+
+/// An authenticator that records the OAuth scopes an operation asks it for.
+struct ScopeRecorder {
+    host: String,
+    asked: Arc<std::sync::Mutex<Vec<String>>>,
+}
+
+impl Authenticator for ScopeRecorder {
+    fn host(&self) -> &str {
+        &self.host
+    }
+
+    fn auth_headers<'a>(
+        &'a self,
+    ) -> Pin<Box<dyn Future<Output = HashMap<String, String>> + Send + 'a>> {
+        Box::pin(async move { HashMap::new() })
+    }
+
+    fn with_scopes(&self, scopes: &[&str]) -> Option<Arc<dyn Authenticator>> {
+        self.asked
+            .lock()
+            .unwrap()
+            .extend(scopes.iter().map(|scope| scope.to_string()));
+        Some(Arc::new(ScopeRecorder {
+            host: self.host.clone(),
+            asked: self.asked.clone(),
+        }))
+    }
+}
+
+#[tokio::test]
+/* bhv: merged046 */
+async fn a_custom_authenticator_receives_the_scopes_of_an_operation() {
+    let asked = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let host = "http://127.0.0.1:1";
+    let authenticator = ScopeRecorder {
+        host: host.to_string(),
+        asked: asked.clone(),
+    };
+    let config = ConfigurationBuilder::new().base_url(host).build();
+    let api = PetApi::new(
+        Arc::new(DefaultApiClient::new(None)),
+        config,
+        Some(Arc::new(authenticator)),
+    );
+    let pet = Pet::new(
+        "Rex".to_string(),
+        HashSet::from(["http://example.com/rex.jpg".to_string()]),
+    );
+    let _ = api.add_pet(pet, None).await;
+
+    let asked = asked.lock().unwrap();
+    assert!(
+        asked.iter().any(|scope| scope == "write:pets"),
+        "the scopes asked for were {:?}",
+        asked
     );
 }
 
@@ -1661,7 +1714,7 @@ async fn a_null_required_query_parameter_raises_the_languages_argument_error_nam
 
 #[tokio::test]
 /* bhv: misc050 */
-async fn per_call_headers_override_the_options_object_and_unset_falls_through() {
+async fn per_call_options_override_the_options_object_and_unset_ones_fall_through_to_its_value() {
     fn correlation_id(raw: &str) -> Option<String> {
         raw.lines()
             .find(|line| line.to_ascii_lowercase().starts_with("x-correlation-id:"))
@@ -1742,6 +1795,26 @@ async fn an_empty_required_path_parameter_is_refused() {
         err.downcast_ref::<ConfigurationException>(),
         Some(&ConfigurationException::InvalidArgument(
             "Missing the required parameter 'name' when calling PetApi.get_pet_by_name".to_string()
+        ))
+    );
+}
+
+/// An empty string is no path segment, so the call is refused before sending.
+#[tokio::test]
+/* bhv: serializationparam033 */
+async fn an_empty_string_path_parameter_is_refused() {
+    let config = ConfigurationBuilder::new()
+        .base_url("http://localhost")
+        .build();
+    let api = PetApi::new(Arc::new(DefaultApiClient::new(None)), config, None);
+    let err = api
+        .get_pet_tag(1, String::new(), None)
+        .await
+        .expect_err("an empty path parameter must be refused");
+    assert_eq!(
+        err.downcast_ref::<ConfigurationException>(),
+        Some(&ConfigurationException::InvalidArgument(
+            "Missing the required parameter 'tagName' when calling PetApi.get_pet_tag".to_string()
         ))
     );
 }
@@ -1923,6 +1996,29 @@ async fn get_pet_summary_refuses_an_empty_required_cookie_before_sending() {
         Some(&ConfigurationException::InvalidArgument(
             "Cookie value for 'session' contains characters outside the RFC 6265 cookie-octet set; percent-encode the value before passing it".to_string()
         ))
+    );
+}
+
+#[tokio::test]
+/* bhv: merged152 */
+async fn a_null_property_of_a_model_is_left_out_of_a_deep_object_query_parameter() {
+    let (api, rx, _) = new_pet_api_for_capture();
+    let mut criteria = PetCriteria::new();
+    criteria.breed = Some("lab".to_string());
+    let opts = GetPetTagOptions::new().criteria_deep(criteria);
+    let _ = api.get_pet_tag(5, "cute".to_string(), Some(&opts)).await;
+
+    let request = rx.recv().expect("expected a captured request");
+    let request_line = request.lines().next().unwrap_or("");
+    assert!(
+        request_line.contains("criteriaDeep%5Bbreed%5D=lab"),
+        "{}",
+        request_line
+    );
+    assert!(
+        !request_line.contains("criteriaDeep%5Bmin_age%5D"),
+        "{}",
+        request_line
     );
 }
 
@@ -2123,6 +2219,35 @@ async fn find_pets_by_status_explicit_empty_status_sends_status_key_in_query() {
     );
 }
 
+/// An empty object or array in a non-exploded query is sent as its key with an empty value.
+#[tokio::test]
+/* bhv: merged117 */
+async fn an_empty_non_exploded_object_or_array_in_a_query_is_sent_as_an_empty_value() {
+    let (api, rx, _) = new_pet_api_for_capture();
+    let opts = GetPetTagOptions::new()
+        .criteria_csv(PetCriteria::new())
+        .colors(Vec::new());
+    let _ = api.get_pet_tag(5, "cute".to_string(), Some(&opts)).await;
+
+    let request = rx.recv().expect("expected a captured request");
+    let request_line = request.lines().next().unwrap_or("");
+    let query = request_line
+        .split_once('?')
+        .map(|(_, rest)| rest.split(' ').next().unwrap_or(""))
+        .unwrap_or("");
+    let pairs: Vec<&str> = query.split('&').collect();
+    assert!(
+        pairs.contains(&"criteriaCsv="),
+        "empty object must send criteriaCsv=, got request line: {}",
+        request_line
+    );
+    assert!(
+        pairs.contains(&"colors="),
+        "empty array must send colors=, got request line: {}",
+        request_line
+    );
+}
+
 /// optional-array-param-styled-serialization (Wave D): `getPetTag` declares two
 /// OPTIONAL array query parameters — `colors` (style pipeDelimited) and `sizes`
 /// (style spaceDelimited). When the caller supplies multiple values, each array
@@ -2197,7 +2322,7 @@ async fn an_allow_reserved_tag_value_keeps_reserved_characters_and_percent_encod
 /// number array.
 #[tokio::test]
 /* bhv: operations059 */
-async fn get_pet_tag_sends_byte_parameters_as_standard_padded_base64() {
+async fn get_pet_tag_sends_byte_parameters_as_standard_padded_base64_text() {
     let (api, rx, _) = new_pet_api_for_capture();
     let opts = GetPetTagOptions::new()
         .fingerprint(b"hi".to_vec())
@@ -2534,6 +2659,18 @@ fn the_documentation_of_a_pre_release_operation_says_so() {
         .contains("Pre-release (beta): this operation can change or be removed without notice."));
 }
 
+#[test]
+/* bhv: merged294 */
+fn the_options_argument_of_an_operation_is_documented_in_its_generated_doc_comment() {
+    let source = include_str!("../src/api/pet_api.rs");
+    assert!(source.contains(
+        "/// * `options`: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision."
+    ));
+    assert!(source.contains(
+        "/// * `options`: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision."
+    ));
+}
+
 /* Every variant of a deprecated operation (the plain call and the
  * `_with_http_info` call) carries the deprecation marker. */
 #[test]
@@ -2551,6 +2688,17 @@ fn deprecation_markers_sit_on_every_variant_of_a_deprecated_operation() {
             "{signature} must carry #[deprecated(note = ...)]"
         );
     }
+}
+
+/* A deprecated property keeps its description and gains the deprecation note below it. */
+#[test]
+/* bhv: merged056 */
+fn a_deprecated_field_keeps_its_description_and_gains_a_deprecation_note() {
+    let pet = squash(include_str!("../src/models/pet.rs"));
+    assert!(
+        pet.contains("///petstatusinthestore#[deprecated(note=\"Thispropertyisdeprecated.\")]#[serde(rename=\"status\""),
+        "Pet.status must keep its description and then carry the deprecation note"
+    );
 }
 
 /* F1068: a matrix-style `format: date` path segment and a date-array query
@@ -2830,6 +2978,19 @@ fn the_generated_staging_server_variant_resolves_its_variables_into_the_request_
     }
 }
 
+#[test]
+/* bhv: merged191 */
+fn a_server_variant_documents_itself_with_the_operation_server_description() {
+    let source = include_str!("../src/api/pet_api.rs");
+    let squashed: String = source.split_whitespace().collect();
+    assert!(
+        squashed.contains(
+            "///Primary#[derive(Debug,Clone)]pubstructGetMultiServerPetInfoServerPrimary{}"
+        ),
+        "the Primary variant must carry the operation server description as its doc comment"
+    );
+}
+
 /* F1147: a Mirror server reaches the request as its host and path prefix. */
 #[tokio::test]
 /* bhv: operations084 */
@@ -2993,8 +3154,8 @@ fn no_operation_options_object_offers_a_per_call_authenticator() {
 /// written: no HTML entity, no leaked backslash-quote, and the angle brackets
 /// rustdoc reads as HTML tags are escaped so `cargo doc -D warnings` passes.
 #[test]
-/* bhv: langrust046 */
-fn operation_documentation_text_is_emitted_without_escaping() {
+/* bhv: merged250 */
+fn operation_prose_from_the_spec_reaches_the_generated_doc_comment_verbatim() {
     let source = include_str!("../src/api/pet_api.rs");
     let expected = "    /// Get a \\<plain\\> \"text\" summary & it's short\n    \
 /// Returns '''plain''' text for /pets/#{id} and \\<b\\> & \"c\" it's done\n";

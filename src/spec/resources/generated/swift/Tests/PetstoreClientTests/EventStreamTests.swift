@@ -197,7 +197,7 @@ import Testing
   /* A null item is refused in a JSON Lines line and in a JSON sequence record, whatever the item schema says. */
   // bhv: streaming801
   @Test(
-    "a null item of a JSON Lines or JSON sequence stream raises the serialization error naming its line or record"
+    "a null item of a json lines or json sequence stream raises the serialization error naming its line or record"
   )
   func
     testANullItemOfAJSONLinesOrJSONSequenceStreamRaisesTheSerializationErrorNamingItsLineOrRecord()
@@ -247,8 +247,11 @@ import Testing
 
   /* A JSON text sequence body with no record separator is a serialization error naming record 1. */
   // bhv: streaming038
-  @Test("a JSON sequence body with no record separator is a serialization error naming record 1")
-  func testAJSONSequenceBodyWithNoRecordSeparatorIsASerializationErrorNamingRecordOne() async throws
+  @Test(
+    "a JSON sequence body with no record separator is a serialization error naming the first record"
+  )
+  func testAJsonSequenceBodyWithNoRecordSeparatorIsASerializationErrorNamingTheFirstRecord()
+    async throws
   {
     let failure = await #expect(throws: SerializationException.self) {
       _ = try await records("{\"a\":1}\n")
@@ -293,9 +296,13 @@ import Testing
   }
 
   /* The first boundary parameter is used and a lone quote stays in the boundary. */
-  // bhv: langswift097
-  @Test("the first boundary parameter is used and a lone quote stays in the boundary")
-  func testTheFirstBoundaryParameterIsUsedAndALoneQuoteStaysInTheBoundary() async throws {
+  // bhv: merged275
+  @Test(
+    "the first boundary parameter of a multipart mixed response is used and a lone quote stays in the boundary"
+  )
+  func testTheFirstBoundaryParameterOfAMultipartMixedResponseIsUsedAndALoneQuoteStaysInTheBoundary()
+    async throws
+  {
     #expect(
       try await parts(
         "--A\n\na\n--A--\n--B\n\nb\n--B--\n", contentType: "multipart/mixed; boundary=A; boundary=B"
@@ -433,7 +440,7 @@ import Testing
 
   /* An SSE stream drops a leading byte order mark, accepts CR, LF and CRLF line ends and removes one space after the colon. */
   // bhv: sse003
-  @Test("an SSE stream drops a leading byte order mark and accepts CRLF and CRLF line ends")
+  @Test("an SSE stream drops a leading byte order mark and accepts CR LF and CRLF line ends")
   func testAnSSEStreamDropsALeadingByteOrderMarkAndAcceptsCRLFAndCRLFLineEnds() async throws {
     for end in ["\n", "\r", "\r\n"] {
       let events = try await parse("\u{FEFF}data: a\(end)data:  b\(end)\(end)")
@@ -490,7 +497,7 @@ import Testing
   @Test(
     "an SSE GET stream stops after five consecutive failed reconnects by default and raises the last failure"
   )
-  func testAnSSEGETStreamStopsAfterFiveFailedReconnectsByDefaultAndRaisesTheLastFailure()
+  func testAnSseGetStreamStopsAfterFiveConsecutiveFailedReconnectsByDefaultAndRaisesTheLastFailure()
     async throws
   {
     let script = Script([.body("")])
@@ -523,7 +530,9 @@ import Testing
   @Test(
     "an SSE stream does not reconnect after a 204, a 4xx status or a response that is not text/event-stream"
   )
-  func testAnSSEStreamDoesNotReconnectAfterA204A4xxOrANonEventStreamResponse() async throws {
+  func testAnSseStreamDoesNotReconnectAfterA204A4xxStatusOrAResponseThatIsNotTextEventStream()
+    async throws
+  {
     let none = Script([.stream(noContent())])
     #expect(try await data(of: try await sse(none)).isEmpty)
     #expect(none.lastIds.count == 1)
@@ -723,5 +732,47 @@ import Testing
     let events = try await parse("mystery: 1\ndata: x\nanother\n\n")
     #expect(events.count == 1)
     #expect(events.first?.data == "x")
+  }
+
+  // bhv: merged127
+  @Test("an event stream exposes the id of the last event it read")
+  func testAnEventStreamExposesTheIdOfTheLastEventItRead() async throws {
+    let stream = try await sse(Script([.body("id: 1\ndata: a\n\nid: 2\ndata: b\n\n")]))
+    #expect(stream.lastEventId == "")
+    #expect(try await data(of: stream) == ["a", "b"])
+    #expect(stream.lastEventId == "2")
+  }
+
+  // bhv: merged128
+  @Test("an event stream read after it was closed ends with no items")
+  func testAnEventStreamReadAfterItWasClosedEndsWithNoItems() async throws {
+    let stream = try await sse(Script([.body("data: a\n\ndata: b\n\n")]))
+    stream.close()
+    #expect(try await data(of: stream).isEmpty)
+  }
+
+  // bhv: merged335
+  @Test("the text form of an event shows its name and id and never its data")
+  func testTheTextFormOfAnEventShowsItsNameAndIdAndNeverItsData() {
+    let event = ServerSentEvent<String>(
+      id: "7", event: "tick", data: "secret payload", raw: "data: secret payload")
+    #expect(event.description == "ServerSentEvent(event: tick, id: 7)")
+    #expect(event.debugDescription == event.description)
+    #expect(!event.description.contains("secret"))
+  }
+
+  // bhv: merged337
+  @Test("the text form of a stream counts the items it has delivered")
+  func testTheTextFormOfAStreamCountsTheItemsItHasDelivered() async throws {
+    let stream = JsonLinesStream<String>(
+      source: bytes("a\nb\n"), decode: { (line: String) -> String in line }, maxLineBytes: 1024,
+      method: "GET", path: "/items")
+    #expect(stream.description == "JsonLinesStream(statusCode: 200, linesRead: 0)")
+    var items: [String] = []
+    for try await item in stream {
+      items.append(item)
+    }
+    #expect(items == ["a", "b"])
+    #expect(stream.description == "JsonLinesStream(statusCode: 200, linesRead: 2)")
   }
 }

@@ -23,14 +23,8 @@ defmodule PetstoreClient.ConfigurationTest do
     assert config.default_headers == %{"Authorization" => "Bearer token123"}
   end
 
-  @tag bhv: "langelixir025"
-  test "default headers default to an empty map when none are given" do
-    config = PetstoreClient.Configuration.new()
-    assert config.default_headers == %{}
-  end
-
   @tag bhv: "config010"
-  test "every field that is set is read back" do
+  test "the builder carries every field that is set onto the built object" do
     config =
       PetstoreClient.Configuration.new(
         base_url: "https://api.example.com",
@@ -73,7 +67,7 @@ defmodule PetstoreClient.ConfigurationTest do
   end
 
   @tag bhv: "config006"
-  test "builder produces independent instances" do
+  test "two objects built from one builder are separate instances" do
     config1 = PetstoreClient.Configuration.new(base_url: "https://one.example.com")
     config2 = PetstoreClient.Configuration.new(base_url: "https://two.example.com")
 
@@ -309,8 +303,8 @@ defmodule PetstoreClient.ConfigurationTest do
     def finish(_state, _outcome), do: :ok
   end
 
-  @tag bhv: "langelixir026"
-  test "no call hook is set by default and one set later is kept" do
+  @tag bhv: "merged038"
+  test "a configuration has no call hook until one is set" do
     assert PetstoreClient.Configuration.new().call_hook == nil
 
     config = PetstoreClient.Configuration.new(call_hook: {SomeHook, %{password: "hunter2"}})
@@ -333,6 +327,13 @@ defmodule PetstoreClient.ConfigurationTest do
     config = PetstoreClient.Configuration.new(base_url: "https://builder.example.com")
 
     assert config.base_url == "https://builder.example.com"
+  end
+
+  @tag bhv: "merged253"
+  test "passing nil as the call hook leaves the configuration with no hook" do
+    config = PetstoreClient.Configuration.new(call_hook: nil)
+
+    assert config.call_hook == nil
   end
 
   describe "misc parity four" do

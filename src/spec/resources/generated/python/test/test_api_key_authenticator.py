@@ -80,7 +80,7 @@ class TestApiKeyAuthenticator:
             )
 
     @pytest.mark.bhv("authapikey014")
-    def test_a_valid_header_api_key_is_accepted_at_construction(self) -> None:
+    def test_a_valid_header_api_key_is_sent_in_the_request_headers(self) -> None:
         auth = ApiKeyAuthenticator(
             host="https://api.example.com",
             key_param_name="X-API-Key",
@@ -259,7 +259,7 @@ class TestApiKeyAuthenticator:
         assert "abc123" not in rendered
         assert "***" in rendered
 
-    @pytest.mark.bhv("langpython007")
+    @pytest.mark.bhv("merged340")
     def test_two_api_key_authenticators_with_equal_credentials_are_never_equal(
         self,
     ) -> None:
@@ -506,8 +506,8 @@ class TestApiKeyBehaviours:
             {"name": "key-2"},
         ]
 
-    @pytest.mark.bhv("langpython229")
-    def test_a_key_and_a_key_provider_together_or_a_provider_that_returns_a_bad_key_are_refused(
+    @pytest.mark.bhv("merged085")
+    def test_a_key_that_a_provider_function_returns_is_refused_when_it_is_unusable(
         self,
     ) -> None:
         with pytest.raises(
@@ -540,8 +540,8 @@ class TestApiKeyBehaviours:
             assert "a\nb" not in str(refused.value)
 
     @pytest.mark.parametrize(("module", "name", "key_name", "where"), _API_KEY_WRAPPERS)
-    @pytest.mark.bhv("langpython230")
-    def test_a_generated_api_key_scheme_wrapper_takes_a_key_provider_in_place_of_the_environment(
+    @pytest.mark.bhv("merged044")
+    def test_a_credential_given_in_code_is_used_when_the_environment_variable_is_empty(
         self, module: str, name: str, key_name: str, where: str
     ) -> None:
         wrapper = _api_key_wrapper(module, name)

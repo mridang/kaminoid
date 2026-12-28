@@ -252,6 +252,18 @@ class _CountingAuth extends BaseAuthenticator {
 }
 
 void main() {
+  group('link header relations', () {
+    test(
+      'the relations of a link are split on any white space',
+      tags: ['merged317'],
+      () {
+        final links = LinkHeader.parse(
+          '<https://api.example.com/pets?page=2>; rel="next\tlast"',
+        );
+        expect(links.single.relations, equals(['next', 'last']));
+      },
+    );
+  });
   group('Paginator', () {
     test(
       'a paged operation reads no page until the first item or page is requested',
@@ -877,7 +889,7 @@ void main() {
     );
 
     test(
-      'an operation with ambiguous cursors several arrays or a non GET method gets no paged method',
+      'an operation with two candidate cursors, two array properties, a non-GET method or several 2xx bodies gets no paged method',
       tags: ['pagination024'],
       () {
         final source = io.File('lib/src/api/pet_api.dart').readAsStringSync();
@@ -1202,8 +1214,8 @@ void main() {
     );
 
     test(
-      'the text of a page shows its item count and status and never its content',
-      tags: ['langdart119'],
+      'the text form of a page shows its item count and status and never its items or body',
+      tags: ['merged336'],
       () {
         final page = Page<String, String>(
           const ['secret-item'],
@@ -1220,8 +1232,8 @@ void main() {
     );
 
     test(
-      'only the first rel of a link counts even when it is empty',
-      tags: ['langdart097'],
+      'the first rel parameter of a link counts even when it is empty',
+      tags: ['merged277'],
       () {
         expect(LinkHeader.next('</items?page=2>; rel=""; rel="next"'), isNull);
         expect(
@@ -1345,7 +1357,7 @@ void main() {
     );
 
     test(
-      'a request url is the first page only and the next pages are found as the document says',
+      'a request url on a pages method is the first page only, and the next pages are requested as the document says',
       tags: ['pagination960'],
       () async {
         final server = await _catalogServer(3, 1);

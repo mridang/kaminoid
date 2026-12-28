@@ -136,7 +136,7 @@ defmodule {{moduleName}}.EventStreamTest do
   end
 
   @tag bhv: "streaming038"
-  test "a JSON sequence body with no record separator is a serialization error naming record 1" do
+  test "a JSON sequence body with no record separator is a serialization error naming the first record" do
     error = assert_raise SerializationException, fn -> records(~s({"a":1}\n)) end
     assert error.message =~ "Record 1"
   end
@@ -196,6 +196,12 @@ defmodule {{moduleName}}.EventStreamTest do
     assert error.message =~ "no boundary"
   end
 
+  @tag bhv: "merged275"
+  test "the first boundary parameter of a multipart mixed response is used and a lone quote stays in the boundary" do
+    assert parts("--A\n\na\n--A--\n", "multipart/mixed; boundary=A; boundary=B") == ["a"]
+    assert parts("--\"\n\na\n--\"--\n", ~s(multipart/mixed; boundary=")) == ["a"]
+  end
+
   @tag bhv: "streaming045"
   test "a JSON stream is read in the framing of its response content type" do
     lines = "1\n2\n" |> bytes("application/jsonl") |> JsonLinesStream.from_source(& &1, 1024, true)
@@ -204,7 +210,7 @@ defmodule {{moduleName}}.EventStreamTest do
   end
 
   @tag bhv: "streaming801"
-  test "a null item of a JSON Lines or JSON sequence stream raises the serialization error naming its line or record" do
+  test "a null item of a json lines or json sequence stream raises the serialization error naming its line or record" do
     decoder = fn line ->
       {{moduleName}}.ObjectSerializer.deserialize(line, "%{String.t() => integer()}")
     end
@@ -234,7 +240,7 @@ defmodule {{moduleName}}.EventStreamTest do
     assert error.message == "Record 2 of the JSON sequence response does not decode: the item is null"
   end
 
-  @tag bhv: "langelixir097"
+  @tag bhv: "merged337"
   test "the debug text of a JSON Lines stream names its lines read and its status code" do
     stream = "1\n2\n" |> bytes() |> JsonLinesStream.from_source(& &1, 1024)
     assert Enum.count(stream, fn _item -> true end) == 2
@@ -272,7 +278,7 @@ defmodule {{moduleName}}.EventStreamTest do
     assert shown == ~s(#{{moduleName}}.ServerSentEvent<event: "tick", id: "7">)
   end
 
-  @tag bhv: "langelixir099"
+  @tag bhv: "merged335"
   test "the text form of an event shows its name and id and never its data" do
     event = %ServerSentEvent{id: "7", event: "tick", data: "secret-payload", raw: "secret-payload"}
 
@@ -385,8 +391,8 @@ defmodule {{moduleName}}.EventStreamTest do
     assert hd(ids(agent)) == "42"
   end
 
-  @tag bhv: "langelixir118"
-  test "an SSE stream exposes the last event id and its text form counts the events delivered" do
+  @tag bhv: "merged127"
+  test "an event stream exposes the id of the last event it read" do
     {stream, _agent} = sse(["id: 7\ndata: a\n\nid: 8\ndata: b\n\n", no_content()])
     parent = self()
 
@@ -559,8 +565,8 @@ defmodule {{moduleName}}.EventStreamTest do
     assert length(ids(agent)) == 1, "an error event is not reconnected"
   end
 
-  @tag bhv: "langelixir101"
-  test "an SSE stream read after it was closed ends with no items" do
+  @tag bhv: "merged128"
+  test "an event stream read after it was closed ends with no items" do
     {stream, _agent} = sse(["data: a\n\n", no_content()])
     assert SseStream.close(stream) == :ok
 

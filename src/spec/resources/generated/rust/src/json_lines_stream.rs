@@ -727,7 +727,7 @@ mod tests {
 
     #[tokio::test]
     /* bhv: streaming038 */
-    async fn a_json_sequence_body_with_no_record_separator_is_a_serialization_error_naming_record_1(
+    async fn a_json_sequence_body_with_no_record_separator_is_a_serialization_error_naming_the_first_record(
     ) {
         let mut stream = records("{\"a\":1}\n");
         let failure = stream

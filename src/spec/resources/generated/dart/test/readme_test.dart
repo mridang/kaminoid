@@ -14,6 +14,18 @@ import 'package:test/test.dart';
 String _readme() => io.File('README.md').readAsStringSync();
 
 void main() {
+  group('the generated readme package section', () {
+    test(
+      'the readme lists the license in the package section',
+      tags: ['merged309'],
+      () {
+        final readme = io.File(
+          '${Directory.current.path}/README.md',
+        ).readAsStringSync();
+        expect(readme, contains('- **License:** '));
+      },
+    );
+  });
   group('README', () {
     test(
       'the README has a Testing your code section that names the interfaces and shows a fake',
@@ -28,6 +40,191 @@ void main() {
             : readme.substring(start, end);
         expect(section, contains('AdoptionsApiInterface'));
         expect(section, contains('ClientInterface'));
+      },
+    );
+  });
+  group('the generated readme sections', () {
+    String readmeText() =>
+        io.File('${Directory.current.path}/README.md').readAsStringSync();
+
+    test(
+      'the cancellation section names the cancellation token of every operation options',
+      tags: ['merged279'],
+      () {
+        final readme = readmeText();
+        final start = readme.indexOf('\n### Cancellation\n');
+        expect(start, greaterThanOrEqualTo(0));
+        final end = readme.indexOf('\n### ', start + 4);
+        final section = end < 0
+            ? readme.substring(start)
+            : readme.substring(start, end);
+        expect(section, contains('`cancellationToken`'));
+      },
+    );
+
+    test(
+      'the license name and URL in the package manifest come from one license choice',
+      tags: ['merged289'],
+      () {
+        final manifest = io.File(
+          '${Directory.current.path}/pubspec.yaml',
+        ).readAsStringSync();
+        final licence = RegExp(
+          r'^# SPDX-License-Identifier: (\S+)$',
+          multiLine: true,
+        ).firstMatch(manifest);
+        expect(
+          licence,
+          isNotNull,
+          reason: 'the manifest names its license by SPDX identifier',
+        );
+        expect(
+          readmeText(),
+          contains('(https://spdx.org/licenses/${licence!.group(1)}.html)'),
+        );
+      },
+    );
+
+    test(
+      'the generated readme documents schema constraints uniqueItems order and cancellation',
+      tags: ['merged282'],
+      () {
+        final readme = readmeText();
+        expect(readme, contains('### Schema constraints'));
+        expect(readme, contains('uniqueItems'));
+        expect(readme, contains('### Cancellation'));
+      },
+    );
+
+    test(
+      'the generated readme lists the features that are not generated',
+      tags: ['merged283'],
+      () {
+        expect(readmeText(), contains('## Not supported'));
+      },
+    );
+
+    test(
+      'the generated readme opens with a quick start that installs the package by name',
+      tags: ['merged284'],
+      () {
+        final readme = readmeText();
+        expect(readme.indexOf('## Installation'), greaterThanOrEqualTo(0));
+        expect(
+          readme.indexOf('## Installation'),
+          lessThan(readme.indexOf('## Usage')),
+        );
+      },
+    );
+
+    test(
+      'the readme carries the shared sections in the shared order',
+      tags: ['merged304'],
+      () {
+        final readme = readmeText();
+        final positions = [
+          '## Requirements',
+          '## Installation',
+          '## Usage',
+          '## Development',
+          '## Platform notes',
+          '## Caveats',
+          '## Not supported',
+        ].map(readme.indexOf).toList();
+        expect(positions, everyElement(greaterThanOrEqualTo(0)));
+        expect(positions, equals(([...positions])..sort()));
+      },
+    );
+
+    test(
+      'the readme documents per call options error request context and design notes',
+      tags: ['merged305'],
+      () {
+        final readme = readmeText();
+        expect(readme, contains('### Per-call options'));
+        expect(readme, contains('### Errors'));
+        expect(readme, contains('### Request id'));
+      },
+    );
+
+    test(
+      'the readme documents the credential per security scheme closing the client and cookie',
+      tags: ['merged307'],
+      () {
+        final readme = readmeText();
+        expect(readme, contains('### Credentials per security scheme'));
+        expect(readme, contains('### Closing the client'));
+        expect(readme, contains('### Cookie parameters'));
+      },
+    );
+
+    test(
+      'the readme documents the retry option and does not say requests are never retried',
+      tags: ['merged308'],
+      () {
+        final readme = readmeText();
+        expect(readme, contains('### Automatic retries'));
+        expect(readme, isNot(contains('never happen')));
+      },
+    );
+
+    test(
+      'the readme lists unsupported features and states the order of a uniqueItems array',
+      tags: ['merged310'],
+      () {
+        final readme = readmeText();
+        expect(readme, contains('## Not supported'));
+        expect(readme, contains('uniqueItems'));
+      },
+    );
+
+    test(
+      'the readme makes no claim about how other sdks behave',
+      tags: ['merged311'],
+      () {
+        expect(readmeText(), isNot(contains('other SDKs')));
+      },
+    );
+
+    test(
+      'the readme names the request context that errors carry',
+      tags: ['merged313'],
+      () {
+        expect(readmeText(), contains('### Errors'));
+      },
+    );
+
+    test(
+      'the readme names the versioning policy the package follows',
+      tags: ['merged314'],
+      () {
+        expect(readmeText(), contains('### Versioning'));
+      },
+    );
+
+    test(
+      'the readme says every operation takes an options object',
+      tags: ['merged315'],
+      () {
+        expect(
+          readmeText(),
+          contains('Every operation takes an options object'),
+        );
+      },
+    );
+
+    test(
+      'the readme schema constraints section states the order of a unique items array',
+      tags: ['merged316'],
+      () {
+        final readme = readmeText();
+        expect(readme, contains('### Schema constraints'));
+        expect(
+          readme,
+          contains(
+            'uniqueItems` array is held in a `Set` and written in a defined order',
+          ),
+        );
       },
     );
   });

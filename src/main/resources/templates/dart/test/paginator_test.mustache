@@ -223,6 +223,12 @@ class _CountingAuth extends BaseAuthenticator {
 }
 
 void main() {
+  group('link header relations', () {
+    test('the relations of a link are split on any white space', tags: ['merged317'], () {
+      final links = LinkHeader.parse('<https://api.example.com/pets?page=2>; rel="next\tlast"');
+      expect(links.single.relations, equals(['next', 'last']));
+    });
+  });
   group('Paginator', () {
     test('a paged operation reads no page until the first item or page is requested', tags: ['pagination001'], () async {
       final server = await _catalogServer(2, 2);
@@ -593,7 +599,7 @@ void main() {
       }
     });
 
-    test('an operation with ambiguous cursors several arrays or a non GET method gets no paged method', tags: ['pagination024'], () {
+    test('an operation with two candidate cursors, two array properties, a non-GET method or several 2xx bodies gets no paged method', tags: ['pagination024'], () {
       final source = {{builtin.File}}('lib/src/api/pet_api.dart').readAsStringSync();
       final paged = RegExp(r'Paginator<[^>]*> (\w+Pages)\(')
           .allMatches(source)
@@ -793,7 +799,7 @@ void main() {
       expect(asked, equals([null, 'http://localhost/items?page=2']));
     });
 
-    test('the text of a page shows its item count and status and never its content', tags: ['langdart119'], () {
+    test('the text form of a page shows its item count and status and never its items or body', tags: ['merged336'], () {
       final page = Page<String, String>(
         const ['secret-item'],
         'secret-cursor',
@@ -802,7 +808,7 @@ void main() {
       expect(page.toString(), equals('Page(items: 1, statusCode: 200)'));
     });
 
-    test('only the first rel of a link counts even when it is empty', tags: ['langdart097'], () {
+    test('the first rel parameter of a link counts even when it is empty', tags: ['merged277'], () {
       expect(LinkHeader.next('</items?page=2>; rel=""; rel="next"'), isNull);
       expect(LinkHeader.next('</items?page=2>; rel="next"; rel="prev"'), equals('/items?page=2'));
       expect(LinkHeader.next('</items?page=2>; rel="last\tnext"'), equals('/items?page=2'));
@@ -876,7 +882,7 @@ void main() {
       }
     });
 
-    test('a request url is the first page only and the next pages are found as the document says', tags: ['pagination960'], () async {
+    test('a request url on a pages method is the first page only, and the next pages are requested as the document says', tags: ['pagination960'], () async {
       final server = await _catalogServer(3, 1);
       addTearDown(server.close);
       final catalog = _petApi(server).listPetCatalogPages(

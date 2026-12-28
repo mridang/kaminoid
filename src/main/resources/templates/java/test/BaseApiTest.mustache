@@ -448,8 +448,8 @@ public class BaseApiTest {
 
         @Test
         @Tag("retries062")
-        @DisplayName("a retry whose credential the SDK cannot renew reports the failure that asked for it")
-        void retryWhoseCredentialTheSdkCannotRenewReportsTheFailureThatAskedForIt() throws Exception {
+        @DisplayName("a retry whose authenticator fails reports the failure that asked for it")
+        void retryWhoseAuthenticatorFailsReportsTheFailureThatAskedForIt() throws Exception {
             ChasmContainer.Mount server = ChasmContainer.mount(exchange -> {
                 exchange.getResponseHeaders().set("Retry-After", "0");
                 exchange.sendResponseHeaders(503, -1);
@@ -496,7 +496,7 @@ public class BaseApiTest {
         @Tag("authintegration021")
         @DisplayName(
                 "a 401 replays with the token another call has renewed and drops only the refused one")
-        void a401ReplaysWithTheTokenAnotherCallHasRenewed() throws ApiException {
+        void a401ReplaysWithTheTokenAnotherCallHasRenewedAndDropsOnlyTheRefusedOne() throws ApiException {
             var client = new ScriptedApiClient(401, 200);
             var auth = new RenewedElsewhereAuthenticator();
             callWith(client, auth, "{}", "application/json");
@@ -566,8 +566,8 @@ public class BaseApiTest {
 
         @Test
         @Tag("retries006")
-        @DisplayName("a multipart body of replayable parts is replayed after a 401")
-        void multipartBodyOfReplayablePartsIsReplayedAfter401() throws ApiException {
+        @DisplayName("a multipart body of replayable parts is replayed after a 401 response")
+        void multipartBodyOfReplayablePartsIsReplayedAfterA401Response() throws ApiException {
             var client = new ScriptedApiClient(401, 200);
             var auth = new RotatingTokenAuthenticator(true);
             callWith(
@@ -579,9 +579,9 @@ public class BaseApiTest {
         }
 
         @Test
-        @Tag("langjava077")
-        @DisplayName("an authenticator that returns the same headers after a 401 is still replayed once and a second 401 stays")
-        void authenticatorThatReturnsTheSameHeadersAfterA401IsStillReplayedOnceAndASecond401Stays() {
+        @Tag("merged001")
+        @DisplayName("a 401 is replayed once even when the authenticator returns the same headers")
+        void a401IsReplayedOnceEvenWhenTheAuthenticatorReturnsTheSameHeaders() {
             var client = new ScriptedApiClient(401, 401);
             var auth = new RotatingTokenAuthenticator(false);
             assertThrowsExactly(
@@ -610,9 +610,9 @@ public class BaseApiTest {
         }
 
         @Test
-        @Tag("langjava860")
-        @DisplayName("the replay after a 401 runs in the time and with the retries the first send left")
-        void replayAfterA401RunsInTheTimeAndWithTheRetriesTheFirstSendLeft() throws Exception {
+        @Tag("merged318")
+        @DisplayName("the replay after a 401 is part of the same call and keeps its retries")
+        void theReplayAfterA401IsPartOfTheSameCallAndKeepsItsRetries() throws Exception {
             try (var server = new ScriptedServer(Map.of(), 503, 401, 503, 503, 200)) {
                 var api =
                         new TestableApi(
@@ -677,29 +677,30 @@ public class BaseApiTest {
         }
 
         @Test
-        @Tag("langjava084")
-        @DisplayName("a renewal that fails after a 401 leaves the 401 as it is")
-        void renewalThatFailsAfterA401LeavesThe401AsItIs() {
+        @Tag("merged015")
+        @DisplayName("a call cancelled during the token renewal after a 401 ends with the cancellation")
+        void aCallCancelledDuringTheTokenRenewalAfterA401EndsWithTheCancellation() {
             var client = new ScriptedApiClient(401, 200);
             var auth =
                     new RotatingTokenAuthenticator(true) {
                         @Override
                         public Map<String, String> getAuthHeaders() {
                             if (invalidations > 0) {
-                                throw new {{invokerPackage}}.errors.OAuth2TokenException("renewal failed");
+                                throw new java.util.concurrent.CancellationException("cancelled during the renewal");
                             }
                             return super.getAuthHeaders();
                         }
                     };
             assertThrowsExactly(
-                    UnauthorizedException.class, () -> callWith(client, auth, "{}", "application/json"));
+                    java.util.concurrent.CancellationException.class,
+                    () -> callWith(client, auth, "{}", "application/json"));
             assertEquals(1, client.sentHeaders.size());
         }
 
         @Test
-        @Tag("retries003")
-        @DisplayName("a multipart body with a single-use file part is not retried")
-        void multipartBodyWithASingleUseFilePartIsNotRetried() {
+        @Tag("retries006")
+        @DisplayName("a multipart body with a single use file part is not replayed")
+        void multipartBodyWithASingleUseFilePartIsNotReplayed() {
             var client = new ScriptedApiClient(401, 200);
             var auth = new RotatingTokenAuthenticator(true);
             assertThrowsExactly(
@@ -710,6 +711,15 @@ public class BaseApiTest {
                             Map.of("avatar", BodySource.once(new java.io.ByteArrayInputStream(new byte[] {1}))),
                             "multipart/form-data"));
             assertEquals(1, client.sentHeaders.size());
+        }
+
+        @Test
+        @Tag("merged192")
+        @DisplayName("a single use request body refuses a second send with an invalid state error")
+        void aSingleUseRequestBodyRefusesASecondSendWithAnInvalidStateError() throws java.io.IOException {
+            var body = BodySource.once(new java.io.ByteArrayInputStream(new byte[] {1}));
+            body.open().close();
+            assertThrowsExactly(IllegalStateException.class, body::open);
         }
 
         @Test
@@ -726,8 +736,8 @@ public class BaseApiTest {
 
         @Test
         @Tag("retries007")
-        @DisplayName("a status other than 401 is not replayed")
-        void doesNotReplayOtherStatuses() {
+        @DisplayName("a status outside the retryable set, such as 400, 403, 404 or 501, is sent once and not replayed")
+        void statusOutsideTheRetryableSetSuchAs400403404Or501IsSentOnceAndNotReplayed() {
             var client = new ScriptedApiClient(403, 200);
             var auth = new RotatingTokenAuthenticator(true);
             assertThrowsExactly(
@@ -738,8 +748,8 @@ public class BaseApiTest {
 
         @Test
         @Tag("retries002")
-        @DisplayName("a 401 is not replayed when the authenticator cannot refresh its token")
-        void bearerAuthenticatorNeverReplays() {
+        @DisplayName("a 401 is replayed only for an authenticator that can drop its token")
+        void a401IsNotReplayedWhenTheAuthenticatorCannotRefreshItsToken() {
             var client = new ScriptedApiClient(401, 200);
             var auth = new BearerAuthenticator("http://localhost", "static-token");
             assertThrowsExactly(
@@ -749,7 +759,7 @@ public class BaseApiTest {
 
         @Test
         @Tag("retries043")
-        @DisplayName("a request without an authenticator is not replayed on 401")
+        @DisplayName("an unauthorized response is returned after one request when no authenticator can refresh")
         void anUnauthorizedResponseIsReturnedAfterOneRequestWhenNoAuthenticatorCanRefresh() {
             var client = new ScriptedApiClient(401, 200);
             assertThrowsExactly(
@@ -1086,9 +1096,130 @@ public class BaseApiTest {
         }
 
         @Test
+        @Tag("merged016")
+        @DisplayName("a call cancelled while it waits for the challenge callback stops alone")
+        void aCallCancelledWhileItWaitsForTheChallengeCallbackStopsAlone() throws Exception {
+            var callbackEntered = new java.util.concurrent.CountDownLatch(1);
+            var neverAnswered = new java.util.concurrent.CountDownLatch(1);
+            try (var server = new ChallengingServer(received -> accepting(received, "new", 401, STEP_UP))) {
+                var authenticator = new BearerAuthenticator(server.url, "old");
+                authenticator.setChallengeCallback((challenge, call, authServer) -> {
+                    callbackEntered.countDown();
+                    neverAnswered.await();
+                    return new BearerAuthenticator(server.url, "new");
+                });
+                TestableApi api = api(server, authenticator);
+                Thread caller = new Thread(() -> {
+                    try {
+                        get(api);
+                    } catch (Throwable ignored) {
+                        // the outcome is asserted through the thread state below
+                    }
+                });
+                caller.start();
+                assertTrue(callbackEntered.await(30, java.util.concurrent.TimeUnit.SECONDS));
+                caller.interrupt();
+                caller.join(10_000);
+                assertFalse(caller.isAlive(), "the cancelled call must stop while it waits for the callback");
+                assertEquals(1, server.requests.size(), "the callback never answered, so nothing is replayed");
+            }
+        }
+
+        @Test
+        @Tag("merged027")
+        @DisplayName("a cancelled run of the challenge callback is no outcome for the calls that wait for it")
+        void aCancelledRunOfTheChallengeCallbackIsNoOutcomeForTheCallsThatWaitForIt() throws Exception {
+            var attempts = new java.util.concurrent.atomic.AtomicInteger();
+            try (var server = new ChallengingServer(received -> accepting(received, "new", 401, STEP_UP))) {
+                var authenticator = new BearerAuthenticator(server.url, "old");
+                authenticator.setChallengeCallback((challenge, call, authServer) -> {
+                    if (attempts.incrementAndGet() == 1) {
+                        throw new java.util.concurrent.CancellationException("the first run is cancelled");
+                    }
+                    return new BearerAuthenticator(server.url, "new");
+                });
+                TestableApi api = api(server, authenticator);
+                assertThrows(java.util.concurrent.CancellationException.class, () -> get(api));
+                assertEquals(
+                        200,
+                        get(api).statusCode(),
+                        "the cancelled run leaves nothing shared, so the next call asks again");
+                assertEquals(2, attempts.get());
+            }
+        }
+
+        @Test
+        @Tag("merged031")
+        @DisplayName("a callback that uses the client it answers for gets the error of the API")
+        void aCallbackThatUsesTheClientItAnswersForGetsTheErrorOfTheApi() throws Exception {
+            try (var server = new ChallengingServer(received -> accepting(received, "new", 401, STEP_UP))) {
+                var authenticator = new BearerAuthenticator(server.url, "old");
+                var innerFailure = new java.util.concurrent.atomic.AtomicReference<Throwable>();
+                TestableApi api = api(server, authenticator);
+                authenticator.setChallengeCallback((challenge, call, authServer) -> {
+                    try {
+                        get(api);
+                    } catch (Exception inner) {
+                        innerFailure.set(inner);
+                    }
+                    return null;
+                });
+                assertThrowsExactly(UnauthorizedException.class, () -> get(api));
+                assertInstanceOf(UnauthorizedException.class, innerFailure.get());
+                assertEquals(2, server.requests.size(), "the inner call is sent once and gets the error, never a replay");
+            }
+        }
+
+        @Test
+        @Tag("merged068")
+        @DisplayName("a failed run of the challenge callback is shared by the calls that wait for it")
+        void aFailedRunOfTheChallengeCallbackIsSharedByTheCallsThatWaitForIt() throws Exception {
+            int calls = 8;
+            int runsBefore = runs.get();
+            var refused = new java.util.concurrent.CountDownLatch(calls);
+            try (var server = new ChallengingServer(received -> {
+                var answer = accepting(received, "new", 401, STEP_UP);
+                if (answer.status() == 401) {
+                    refused.countDown();
+                }
+                return answer;
+            })) {
+                var authenticator = new BearerAuthenticator(server.url, "old");
+                authenticator.setChallengeCallback((challenge, call, authServer) -> {
+                    assertTrue(refused.await(30, java.util.concurrent.TimeUnit.SECONDS));
+                    runs.incrementAndGet();
+                    throw new IllegalStateException("callback failed");
+                });
+                TestableApi api = api(server, authenticator);
+                List<java.util.concurrent.Callable<String>> work =
+                        java.util.Collections.nCopies(calls, () -> {
+                            try {
+                                get(api);
+                                return "answered";
+                            } catch (Exception ex) {
+                                Throwable root = ex;
+                                while (root.getCause() != null) {
+                                    root = root.getCause();
+                                }
+                                return root.getClass().getName() + ":" + root.getMessage();
+                            }
+                        });
+                var threads = java.util.concurrent.Executors.newFixedThreadPool(calls);
+                try {
+                    for (var result : threads.invokeAll(work)) {
+                        assertEquals("java.lang.IllegalStateException:callback failed", result.get());
+                    }
+                } finally {
+                    threads.shutdownNow();
+                }
+                assertEquals(runsBefore + 1, runs.get());
+            }
+        }
+
+        @Test
         @Tag("challenge008")
         @DisplayName("a 403 challenge is answered and a refusal without a challenge is not")
-        void challengeOfA403IsAnsweredAndARefusalWithoutAChallengeIsNot() throws Exception {
+        void a403ChallengeIsAnsweredAndARefusalWithoutAChallengeIsNot() throws Exception {
             try (var server = new ChallengingServer(received -> accepting(received, "new", 403, MORE_SCOPE))) {
                 assertEquals(200, get(api(server, answering(server.url, "new"))).statusCode());
                 assertEquals(1, runs.get());
@@ -1106,7 +1237,7 @@ public class BaseApiTest {
         @Test
         @Tag("challenge009")
         @DisplayName("the callback is asked before a token is renewed and the token is renewed when it gives nothing")
-        void callbackIsAskedBeforeATokenIsRenewedAndTheTokenIsRenewedWhenItGivesNothing() throws Exception {
+        void theCallbackIsAskedBeforeATokenIsRenewedAndTheTokenIsRenewedWhenItGivesNothing() throws Exception {
             var issued = new java.util.concurrent.atomic.AtomicInteger();
             try (var server = new ChallengingServer(received ->
                     received.path().equals("/token")
@@ -1147,7 +1278,7 @@ public class BaseApiTest {
         @Test
         @Tag("challenge011")
         @DisplayName("an error of the callback ends the call and reaches the caller")
-        void errorOfTheCallbackEndsTheCallAndReachesTheCaller() throws Exception {
+        void anErrorOfTheCallbackEndsTheCallAndReachesTheCaller() throws Exception {
             try (var server = new ChallengingServer(received -> accepting(received, "new", 401, STEP_UP))) {
                 var authenticator = new BearerAuthenticator(server.url, "old");
                 var failure = new IllegalStateException("the user said no");
@@ -1195,7 +1326,7 @@ public class BaseApiTest {
         @Test
         @Tag("challenge012")
         @DisplayName("the time of the callback does not count against the timeout of the call")
-        void timeOfTheCallbackDoesNotCountAgainstTheTimeoutOfTheCall() throws Exception {
+        void theTimeOfTheCallbackDoesNotCountAgainstTheTimeoutOfTheCall() throws Exception {
             try (var server = new ChallengingServer(received -> accepting(received, "new", 401, STEP_UP))) {
                 var authenticator = new BearerAuthenticator(server.url, "old");
                 authenticator.setChallengeCallback((challenge, call, authServer) -> {
@@ -1230,7 +1361,7 @@ public class BaseApiTest {
         @Test
         @Tag("challenge014")
         @DisplayName("the callback works on a credential of a security scheme that is sent together with another")
-        void callbackWorksOnACredentialOfASecuritySchemeThatIsSentTogetherWithAnother() throws Exception {
+        void theCallbackWorksOnACredentialOfASecuritySchemeThatIsSentTogetherWithAnother() throws Exception {
             try (var server = new ChallengingServer(received -> accepting(received, "new", 401, STEP_UP))) {
                 var key = new ApiKeyAuthenticator(server.url, "X-Api-Key", "k", ApiKeyLocation.HEADER);
                 var api =
@@ -1252,7 +1383,7 @@ public class BaseApiTest {
         @Test
         @Tag("challenge015")
         @DisplayName("the client for the authorization server posts one form over the transport without its default headers")
-        void clientForTheAuthorizationServerPostsOneFormOverTheTransportWithoutItsDefaultHeaders() throws Exception {
+        void theClientForTheAuthorizationServerPostsOneFormOverTheTransportWithoutItsDefaultHeaders() throws Exception {
             try (var server = new ChallengingServer(received -> {
                 if (received.path().equals("/ok")) {
                     return new ChallengingServer.Answer(200, "{\"interval\":2,\"id\":\"a\"}");
@@ -1297,7 +1428,7 @@ public class BaseApiTest {
         @Test
         @Tag("challenge016")
         @DisplayName("the step up recipe of the README signs the user in again for more authentication and more scopes")
-        void stepUpRecipeOfTheReadmeSignsTheUserInAgain() throws Exception {
+        void theStepUpRecipeOfTheReadmeSignsTheUserInAgainForMoreAuthenticationAndMoreScopes() throws Exception {
             for (String challenge : List.of(STEP_UP, MORE_SCOPE, "Bearer error=\"invalid_token\"")) {
                 int status = challenge.equals(MORE_SCOPE) ? 403 : 401;
                 try (var server = new ChallengingServer(
@@ -1356,7 +1487,7 @@ public class BaseApiTest {
         @Test
         @Tag("challenge017")
         @DisplayName("the CIBA recipe of the README polls at the pace of the server and sends the call with the new token")
-        void cibaRecipeOfTheReadmePollsAtThePaceOfTheServerAndSendsTheCallWithTheNewToken() throws Exception {
+        void theCibaRecipeOfTheReadmePollsAtThePaceOfTheServerAndSendsTheCallWithTheNewToken() throws Exception {
             var clock = new ManualClock();
             try (var server = backchannelServer("authorization_pending", "slow_down", "token:approved");
                     var client = backchannelClient(server, clock)) {
@@ -1379,7 +1510,7 @@ public class BaseApiTest {
         @Test
         @Tag("challenge018")
         @DisplayName("the CIBA recipe of the README leaves the error of the API when the user does not answer in time")
-        void cibaRecipeOfTheReadmeLeavesTheErrorOfTheApiWhenTheUserDoesNotAnswerInTime() throws Exception {
+        void theCibaRecipeOfTheReadmeLeavesTheErrorOfTheApiWhenTheUserDoesNotAnswerInTime() throws Exception {
             try (var server = backchannelServer("authorization_pending", "expired_token", "access_denied");
                     var client = backchannelClient(server, new ManualClock())) {
                 assertThrowsExactly(
@@ -1393,6 +1524,26 @@ public class BaseApiTest {
                                 () -> client.request("GET", "/items/7", null, null, null, null));
                 assertEquals("access_denied", denied.getCode());
                 assertEquals(List.of("Bearer old", "Bearer old"), server.sent("/items/7"));
+            }
+        }
+
+        @Test
+        @Tag("merged017")
+        @DisplayName("a call hook can delete a header and the deletion survives a transport retry")
+        void aCallHookCanDeleteAHeaderAndTheDeletionSurvivesATransportRetry() throws Exception {
+            try (var server = new ChallengingServer(received -> accepting(received, "new", 401, STEP_UP))) {
+                var hook = new RecordingHook();
+                hook.edit = headers -> headers.remove("X-Trace");
+                var api =
+                        new TestableApi(
+                                new DefaultApiClient(instantRetries().build()),
+                                new Configuration(server.url, Map.of("X-Trace", "on"), hook),
+                                answering(server.url, "new"));
+                assertThrowsExactly(UnauthorizedException.class, () -> get(api));
+                assertEquals(2, server.requests.size());
+                for (var received : server.requests) {
+                    assertNull(received.headers().getFirst("X-Trace"), "a header the hook deleted must not be sent");
+                }
             }
         }
 
@@ -1460,6 +1611,28 @@ public class BaseApiTest {
             }
         }
 
+        @Test
+        @Tag("merged059")
+        @DisplayName("a digest authenticator given by the callback answers the nonce it remembers on the replay")
+        void aDigestAuthenticatorGivenByTheCallbackAnswersTheNonceItRemembersOnTheReplay() throws Exception {
+            try (var server = new ChallengingServer(received ->
+                    String.valueOf(received.authorization()).startsWith("Digest")
+                            ? new ChallengingServer.Answer(200, "{}")
+                            : new ChallengingServer.Answer(401, "{}", STEP_UP))) {
+                var given = new {{invokerPackage}}.auth.DigestAuthenticator(server.url, "ada", "secret");
+                assertTrue(given.acceptChallenge("Digest realm=\"items\", nonce=\"remembered\", qop=\"auth\""));
+                var authenticator = new BearerAuthenticator(server.url, "old");
+                authenticator.setChallengeCallback((challenge, call, authServer) -> given);
+                TestableApi api = api(server, authenticator);
+                assertEquals(200, get(api).statusCode());
+                List<String> sent = server.sent("/items/7");
+                assertEquals(2, sent.size(), sent.toString());
+                assertEquals("Bearer old", sent.get(0));
+                assertTrue(sent.get(1).startsWith("Digest"), sent.get(1));
+                assertTrue(sent.get(1).contains("nonce=\"remembered\""), sent.get(1));
+                assertTrue(sent.get(1).contains(", nc=00000001, "), sent.get(1));
+            }
+        }
 {{/decided.clientWhen.hasDigestAuth}}
         @Test
         @Tag("challenge023")
@@ -1494,6 +1667,26 @@ public class BaseApiTest {
         }
 
         @Test
+        @Tag("merged046")
+        @DisplayName("a custom authenticator receives the scopes of an operation")
+        void aCustomAuthenticatorReceivesTheScopesOfAnOperation() {
+            var receivedScopes = new java.util.concurrent.atomic.AtomicReference<List<String>>();
+            Authenticator custom = new RotatingTokenAuthenticator(false) {
+                @Override
+                public {{invokerPackage}}.auth.HttpAwareAuthenticator withScopes(List<String> scopes) {
+                    receivedScopes.set(scopes);
+                    return this;
+                }
+            };
+            var api = new TestableApi(
+                    new CapturingApiClient(),
+                    new Configuration("http://localhost", Map.of()),
+                    Map.of("custom", custom));
+            api.resolveSchemeAuth(Map.of("custom", List.of("items:read")), "custom");
+            assertEquals(List.of("items:read"), receivedScopes.get());
+        }
+
+        @Test
         @Tag("challenge024")
         @DisplayName("new credentials replace a default header of the same name and remove the header of the old ones")
         void newCredentialsReplaceADefaultHeaderOfTheSameNameAndRemoveTheHeaderOfTheOldOnes() throws Exception {
@@ -1522,7 +1715,7 @@ public class BaseApiTest {
         @Test
         @Tag("challenge025")
         @DisplayName("the replay takes the headers of new credentials only and a later call their query as well")
-        void replayTakesTheHeadersOfNewCredentialsOnlyAndALaterCallTheirQueryAsWell() throws Exception {
+        void theReplayTakesTheHeadersOfNewCredentialsOnlyAndALaterCallTheirQueryAsWell() throws Exception {
             var requests = new java.util.concurrent.atomic.AtomicInteger();
             try (var server = new ChallengingServer(received ->
                     requests.incrementAndGet() == 1
@@ -1559,7 +1752,7 @@ public class BaseApiTest {
         @Test
         @Tag("challenge019")
         @DisplayName("the string form of a challenge names its scheme and error and nothing else")
-        void stringFormOfAChallengeNamesItsSchemeAndErrorAndNothingElse() {
+        void theStringFormOfAChallengeNamesItsSchemeAndErrorAndNothingElse() {
             assertEquals(
                     "AuthenticationChallenge(scheme=Bearer, error=insufficient_user_authentication)",
                     {{invokerPackage}}.auth.AuthenticationChallenge.parse(STEP_UP).get(0).toString());
@@ -1592,7 +1785,7 @@ public class BaseApiTest {
         @MethodSource("statusToException")
         @Tag("errors037")
         @DisplayName("a response status raises the exception class declared for that status")
-        void throwsCorrectException(int status, Class<? extends ApiException> expected) {
+        void responseStatusRaisesTheExceptionClassDeclaredForThatStatus(int status, Class<? extends ApiException> expected) {
             var ex =
                     assertThrowsExactly(
                             expected,
@@ -1784,7 +1977,7 @@ public class BaseApiTest {
         @Test
         @Tag("errors048")
         @DisplayName("a 418 response raises the generic client error")
-        void a418ThrowsClientException() {
+        void a418ResponseRaisesTheGenericClientError() {
             var ex =
                     assertThrowsExactly(
                             ClientException.class,
@@ -1831,7 +2024,7 @@ public class BaseApiTest {
         @Test
         @Tag("errors033")
         @DisplayName("a not-found error is a client error and an API error")
-        void notFoundErrorIsClientErrorIsApiError() {
+        void notFoundErrorIsAClientErrorAndAnApiError() {
             var ex =
                     assertThrowsExactly(
                             NotFoundException.class,
@@ -1854,7 +2047,7 @@ public class BaseApiTest {
         @Test
         @Tag("errors031")
         @DisplayName("an internal server error is a server error")
-        void internalServerErrorExceptionIsAServerException() {
+        void anInternalServerErrorIsAServerError() {
             var ex =
                     assertThrowsExactly(
                             InternalServerErrorException.class,
@@ -1882,7 +2075,7 @@ public class BaseApiTest {
         @Test
         @Tag("errors034")
         @DisplayName("a JSON error body is parsed and kept as structured data on the error")
-        void parsesJSONErrorBody() {
+        void jsonErrorBodyIsParsedAndKeptAsStructuredDataOnTheError() {
             var ex =
                     assertThrows(
                             BadRequestException.class,
@@ -1908,7 +2101,7 @@ public class BaseApiTest {
         @Test
         @Tag("serializationwire004")
         @DisplayName("a JSON response body is deserialized into the declared return type")
-        void deserializesJSONResponse() throws ApiException {
+        void jsonResponseBodyIsDeserializedIntoTheDeclaredReturnType() throws ApiException {
             JsonNode result =
                     api().call(
                             "GET",
@@ -1968,7 +2161,7 @@ public class BaseApiTest {
         @Test
         @Tag("operations006")
         @DisplayName("the raw body is a string and never null even for an empty body")
-        void theRawBodyIsANonNilStringEvenForAnEmptyBody() throws ApiException {
+        void theRawBodyIsAStringAndNeverNullEvenForAnEmptyBody() throws ApiException {
             {{invokerPackage}}.ApiResult<JsonNode> result =
                     api().callForResult(
                             "GET",
@@ -2024,7 +2217,7 @@ public class BaseApiTest {
         @Test
         @Tag("operations015")
         @DisplayName("an operation with no return type returns nothing")
-        void returnsNilWhenTheReturnTypeIsNil() throws ApiException {
+        void anOperationWithNoReturnTypeReturnsNothing() throws ApiException {
             Object result =
                     api().call(
                             "GET",
@@ -2046,8 +2239,8 @@ public class BaseApiTest {
 
         @Test
         @Tag("serializationwire002")
-        @DisplayName("query parameters are appended to the request URL")
-        void appendsQueryParamsToURL() throws ApiException {
+        @DisplayName("query parameters are appended to the request URL after the path")
+        void queryParametersAreAppendedToTheRequestUrlAfterThePath() throws ApiException {
             Map<String, Object> queryParams = new HashMap<>();
             queryParams.put("foo", "bar");
             var client = new CapturingApiClient();
@@ -2089,7 +2282,7 @@ public class BaseApiTest {
         @Test
         @Tag("serializationwire009")
         @DisplayName("an array query parameter is expanded into one pair per element by default")
-        void expandsArrayQueryParams() throws ApiException {
+        void anArrayQueryParameterIsExpandedIntoOnePairPerElementByDefault() throws ApiException {
             var client = new CapturingApiClient();
             var testApi = new TestableApi(client, "http://localhost");
             Map<String, Object> queryParams = new HashMap<>();
@@ -2147,7 +2340,7 @@ public class BaseApiTest {
         @Test
         @Tag("serializationwire015")
         @DisplayName("a call with no query parameters sends no query string")
-        void handlesEmptyQueryParams() throws ApiException {
+        void callWithNoQueryParametersSendsNoQueryString() throws ApiException {
             var client = new CapturingApiClient();
             var testApi = new TestableApi(client, "http://localhost");
             testApi.call("GET", "/test/echo", new HashMap<>(), new HashMap<>(), null,
@@ -2159,7 +2352,7 @@ public class BaseApiTest {
         @Test
         @Tag("operations007")
         @DisplayName("a base URL with a trailing slash does not produce a double slash in the request URL")
-        void collapsesDoubleSlashWhenBaseUrlHasTrailingSlash() throws ApiException {
+        void baseUrlWithATrailingSlashDoesNotProduceADoubleSlashInTheRequestUrl() throws ApiException {
             // baseUrl='http://x/' + path='/v1/thing' must produce
             // 'http://x/v1/thing', not 'http://x//v1/thing' which most
             // servers route to 404.
@@ -2177,7 +2370,7 @@ public class BaseApiTest {
     class AllowEmptyValueQueryParams {
 
         @Test
-        @DisplayName("null options omit an allowEmptyValue query parameter")
+        @DisplayName("options with no value leave out the allowEmptyValue parameter")
         /* This regression test deliberately passes null to a @NonNull parameter
          * to assert the URL omits the param. Passing null is the exact thing
          * NullAway forbids, so the violation is intrinsic to what the test
@@ -2189,7 +2382,7 @@ public class BaseApiTest {
          * intentionally-null-passing test method. */
         @SuppressWarnings("NullAway")
         @Tag("options002")
-        void nullOptionsOmitsAllowEmptyValueParam() {
+        void optionsWithNoValueLeaveOutTheAllowemptyvalueParameter() {
             var client = new CapturingApiClient();
             var config = new Configuration("http://localhost", Map.of());
             var api = new PetApi(client, config);
@@ -2205,7 +2398,7 @@ public class BaseApiTest {
         @Test
         @Tag("serializationwire001")
         @DisplayName("an allowEmptyValue query parameter is omitted when its value is null")
-        void allowEmptyValueParamOmittedWhenValueIsNullInOptions() {
+        void anAllowemptyvalueQueryParameterIsOmittedWhenItsValueIsNull() {
             var client = new CapturingApiClient();
             var config = new Configuration("http://localhost", Map.of());
             var api = new PetApi(client, config);
@@ -2223,7 +2416,7 @@ public class BaseApiTest {
         @Test
         @Tag("operations003")
         @DisplayName("an allowEmptyValue query parameter is sent when its value is an empty string")
-        void allowEmptyValueParamIncludedWhenValueIsEmptyString() {
+        void anAllowemptyvalueQueryParameterIsSentWhenItsValueIsAnEmptyString() {
             var client = new CapturingApiClient();
             var config = new Configuration("http://localhost", Map.of());
             var api = new PetApi(client, config);
@@ -2292,7 +2485,7 @@ public class BaseApiTest {
         @Test
         @Tag("retries009")
         @DisplayName("a per-call timeout and max retries reach the transport")
-        void timeoutAndMaxRetriesReachTheTransport() {
+        void perCallTimeoutAndMaxRetriesReachTheTransport() {
             var client = new OverrideCapturingClient();
             try {
                 apiOver(client).findPetsByStatus(new FindPetsByStatusOptions().timeout(1500).maxRetries(0));
@@ -2305,21 +2498,8 @@ public class BaseApiTest {
         }
 
         @Test
-        @Tag("langjava043")
-        @DisplayName("without per-call settings the plain send is used")
-        void withoutPerCallSettingsACallUsesThePlainSendPathWithNoOverridesApplied() {
-            var client = new OverrideCapturingClient();
-            try {
-                apiOver(client).findPetsByStatus(new FindPetsByStatusOptions());
-            } catch (Exception ignored) {
-                // Response deserialization may fail; we only care about what the transport saw
-            }
-            assertFalse(client.overrideOverloadUsed);
-        }
-
-        @Test
         @Tag("operations158")
-        @DisplayName("headers are sent with the call")
+        @DisplayName("every null required nullable query parameter is sent as an empty value in declaration order")
         void everyNullRequiredNullableQueryParameterIsSentAsAnEmptyValueInDeclarationOrder() {
             var client = new CapturingApiClient();
             try {
@@ -2356,6 +2536,28 @@ public class BaseApiTest {
                 // Response deserialization may fail; we only care about the captured headers
             }
             assertEquals("call", client.capturedHeaders.get("X-Trace"));
+        }
+
+        @Test
+        @Tag("merged078")
+        @DisplayName("a header whose name differs only in letter case replaces the existing header")
+        void aHeaderWhoseNameDiffersOnlyInLetterCaseReplacesTheExistingHeader() {
+            var client = new CapturingApiClient();
+            var api =
+                    new PetApi(
+                            client,
+                            new Configuration("http://localhost", Map.of("X-Trace", "default")));
+            try {
+                api.findPetsByStatus(new FindPetsByStatusOptions().headers(Map.of("x-trace", "call")));
+            } catch (Exception ignored) {
+                // Response deserialization may fail; we only care about the captured headers
+            }
+            assertEquals(
+                    List.of("call"),
+                    client.capturedHeaders.entrySet().stream()
+                            .filter(entry -> entry.getKey().equalsIgnoreCase("X-Trace"))
+                            .map(Map.Entry::getValue)
+                            .toList());
         }
 
         @Test
@@ -2403,7 +2605,7 @@ public class BaseApiTest {
         @Test
         @Tag("operations503")
         @DisplayName("a call without a per call Accept sends every declared media type in order")
-        void thePlainMethodSendsEveryDeclaredSuccessMediaTypeInAcceptInDeclarationOrder() {
+        void callWithoutAPerCallAcceptSendsEveryDeclaredMediaTypeInOrder() {
             var client = new CapturingApiClient();
             try (var photo = apiOver(client).getPetPhoto(1L, 1L)) {
                 assertNotNull(photo);
@@ -2578,7 +2780,7 @@ public class BaseApiTest {
         @Test
         @Tag("errors032")
         @DisplayName("an invalid enum value raises an error")
-        void invalidEnumValueThrowsError() {
+        void anInvalidEnumValueRaisesAnError() {
             assertThrows(IllegalArgumentException.class, () ->
                     Configuration.builder()
                             .server(Servers.SERVER_1, Map.of("environment", "invalid"))
@@ -2621,7 +2823,7 @@ public class BaseApiTest {
         @Test
         @Tag("authintegration010")
         @DisplayName("the headers an authenticator supplies are sent with the call")
-        void forwardsAuthHeaders() throws Exception {
+        void theHeadersAnAuthenticatorSuppliesAreSentWithTheCall() throws Exception {
             var auth =
                     new TestAuthenticator(
                             Map.of("X-Custom", "auth-value"), Map.of(), Map.of());
@@ -2643,7 +2845,7 @@ public class BaseApiTest {
         @Test
         @Tag("authintegration017")
         @DisplayName("authentication cookies are sent in the Cookie header")
-        void setsCookieHeaderFromAuthCookies() throws Exception {
+        void authenticationCookiesAreSentInTheCookieHeader() throws Exception {
             var auth =
                     new TestAuthenticator(
                             Map.of(), Map.of(), Map.of("session", "abc123"));
@@ -2732,7 +2934,7 @@ public class BaseApiTest {
         @Test
         @Tag("authintegration002")
         @DisplayName("a per call HTTP aware authenticator is given the APIs client")
-        void perCallHTTPAwareAuthenticatorIsGivenTheAPIsClient() throws ApiException {
+        void perCallHttpAwareAuthenticatorIsGivenTheApisClient() throws ApiException {
             var client = new CapturingApiClient();
             var injected = new java.util.concurrent.atomic.AtomicReference<ApiClient>();
             var perCallAuth =
@@ -3099,9 +3301,30 @@ public class BaseApiTest {
         }
 
         @Test
-        @Tag("langjava861")
-        @DisplayName("credential cookies keep the order of the requirement and an empty Cookie header counts as absent")
-        void credentialCookiesKeepTheOrderOfTheRequirementAndAnEmptyCookieHeaderCountsAsAbsent() {
+        @Tag("merged177")
+        @DisplayName("a request signed by several schemes renews its cached token after a 401 and replays it")
+        void aRequestSignedByTwoSchemesRenewsItsTokenAfter401AndReplaysIt() {
+            var client = new ScriptedApiClient(401, 200);
+            var bearerAuth = new RotatingTokenAuthenticator(true);
+            var apiKeyAuth = new TestAuthenticator(Map.of("X-Key", "api-key-cred"), Map.of(), Map.of());
+            var config = new Configuration("http://localhost", Map.of());
+            var storeApi = new StoreApi(
+                    client, config, null,
+                    Map.of("petStoreBearer", bearerAuth, "apiKeyHeader", apiKeyAuth));
+            try {
+                storeApi.getAuditTrail();
+            } catch (Exception ignored) {
+                // Response shape is irrelevant; only the replayed headers are asserted.
+            }
+            assertEquals(2, client.sentHeaders.size());
+            assertEquals("Bearer t2", client.sentHeaders.get(1).get("Authorization"));
+            assertEquals("api-key-cred", client.sentHeaders.get(1).get("X-Key"));
+            assertEquals(1, bearerAuth.invalidations);
+        }
+
+        @Test
+        @DisplayName("an empty cookie header counts as absent before the credential cookies")
+        void severalCredentialCookiesAreWrittenInTheOrderOfTheSecurityRequirementAndAnEmptyCookieHeaderCountsAsAbsent() {
             var client = new CapturingApiClient();
             var first = new TestAuthenticator(Map.of(), Map.of(), Map.of("zCookie", "1"));
             var second = new TestAuthenticator(Map.of(), Map.of(), Map.of("aCookie", "2"));
@@ -3148,7 +3371,7 @@ public class BaseApiTest {
         @Test
         @Tag("operations016")
         @DisplayName("a null body sends no request body")
-        void sendsNoBodyWhenNull() throws ApiException {
+        void nullBodySendsNoRequestBody() throws ApiException {
             var client = new CapturingApiClient();
             var testApi = new TestableApi(client, "http://localhost");
             testApi.call(
@@ -3172,7 +3395,7 @@ public class BaseApiTest {
 
         @Test
         @Tag("serializationwire024")
-        @DisplayName("a text plain body is serialized as text")
+        @DisplayName("a plain text body that is not a string is written as its canonical text")
         void textPlainBodyIsSerializedAsText() throws ApiException {
             var client = new CapturingApiClient();
             var testApi = new TestableApi(client, "http://localhost");
@@ -3229,7 +3452,7 @@ public class BaseApiTest {
         @Test
         @Tag("serializationwire011")
         @DisplayName("an optional form field that is null is left out of the form body")
-        void formOptionalNullFieldIsOmitted() throws ApiException {
+        void anOptionalFormFieldThatIsNullIsLeftOutOfTheFormBody() throws ApiException {
             var client = new CapturingApiClient();
             var testApi = new TestableApi(client, "http://localhost");
             Map<String, Object> formParams = new LinkedHashMap<>();
@@ -3267,8 +3490,8 @@ public class BaseApiTest {
 
         @Test
         @Tag("serializationwire012")
-        @DisplayName("a form-urlencoded body encodes a space as a plus sign and never as %20")
-        void formUrlencodedBodyEncodesASpaceAsPlusNot20() throws ApiException {
+        @DisplayName("a form-urlencoded body encodes a space as a plus sign and never as percent twenty")
+        void formUrlencodedBodyEncodesASpaceAsAPlusSignAndNeverAsPercentTwenty() throws ApiException {
             // form-urlencoded-space-plus-vs-pct20: application/x-www-form-urlencoded
             // is defined by the WHATWG/HTML form-encoding standard, which mandates
             // '+' for a space (not RFC-3986 '%20'). URLEncoder.encode emits '+',
@@ -3340,7 +3563,7 @@ public class BaseApiTest {
         @Test
         @Tag("operations014")
         @DisplayName("a binary request body is sent as is")
-        void passesBinaryBodyAsIs() throws ApiException {
+        void binaryRequestBodyIsSentAsIs() throws ApiException {
             var client = new CapturingApiClient();
             var testApi = new TestableApi(client, "http://localhost");
             byte[] binaryData = new byte[] {0x01, 0x02, 0x03};
@@ -3358,6 +3581,43 @@ public class BaseApiTest {
     @Nested
     @DisplayName("content-type handling")
     class ContentTypeHandling {
+
+        @Test
+        @Tag("merged261")
+        @DisplayName("text xml and java script content types are text while PDF and PNG are not")
+        void textXmlAndJavaScriptContentTypesAreTextWhilePdfAndPngAreNot() throws ApiException {
+            var client = new CapturingApiClient() {
+                @Override
+                public ApiHttpResponse sendRequest(
+                        String method, String url, Map<String, String> headers, @Nullable Object body) {
+                    this.capturedUrl = url;
+                    this.capturedHeaders = headers;
+                    this.capturedBody = body;
+                    String payload = url.endsWith("/xml") ? "<a/>" : "var a = 1;";
+                    String type = url.endsWith("/xml") ? "text/xml" : "application/javascript";
+                    return new ApiHttpResponse(200, payload, ApiHttpResponse.ResponseHeaders.of(Map.of("Content-Type", java.util.List.of(type))));
+                }
+            };
+            var testApi = new TestableApi(client, "http://localhost");
+            String xml = testApi.call(
+                    "GET", "/test/xml",
+                    new HashMap<>(), new HashMap<>(),
+                    null,
+                    new String[] {"text/xml"},
+                    "text/xml",
+                    STRING_TYPE,
+                    null);
+            String js = testApi.call(
+                    "GET", "/test/js",
+                    new HashMap<>(), new HashMap<>(),
+                    null,
+                    new String[] {"application/javascript"},
+                    "application/javascript",
+                    STRING_TYPE,
+                    null);
+            assertEquals("<a/>", xml);
+            assertEquals("var a = 1;", js);
+        }
 
         @Test
         @Tag("serializationwire025")
@@ -3388,7 +3648,7 @@ public class BaseApiTest {
 
         @Test
         @Tag("serializationparam118")
-        @DisplayName("a content cookie value is encoded to the shared percent encoded bytes")
+        @DisplayName("a json content value in a cookie is fully percent encoded.")
         void contentCookieValueIsEncodedToTheSharedPercentEncodedBytes() {
             String encoded = TestableApi.encodeCookie("[1,\"x\"]");
             assertEquals("%5B1%2C%22x%22%5D", encoded);
@@ -3398,7 +3658,7 @@ public class BaseApiTest {
         @Test
         @Tag("serializationobject224")
         @DisplayName("a content cookie value is JSON percent encoded keeping only unreserved characters literal")
-        void contentCookieValueIsJSONPercentEncodedKeepingOnlyUnreservedCharactersLiteral() {
+        void contentCookieValueIsJsonPercentEncodedKeepingOnlyUnreservedCharactersLiteral() {
             String json = "{\"k\":\"a b~*é\"}";
             assertEquals("%7B%22k%22%3A%22a%20b~%2A%C3%A9%22%7D", TestableApi.encodeCookie(json));
             assertTrue(TestableApi.cookieValueValid(TestableApi.encodeCookie(json)));
@@ -3494,7 +3754,7 @@ public class BaseApiTest {
 
         @Test
         @Tag("misc178")
-        @DisplayName("a declared multipart content type other than form data reaches the transport unchanged")
+        @DisplayName("a multipart subtype other than form data keeps its content type")
         void declaredMultipartContentTypeOtherThanFormDataReachesTheTransportUnchanged() throws ApiException {
             var client = new CapturingApiClient();
             var testApi = new TestableApi(client, "http://localhost");
@@ -3589,7 +3849,7 @@ public class BaseApiTest {
 
         @Test
         @Tag("operations008")
-        @DisplayName("a default accept header from the configuration wins over the operation negotiated accept")
+        @DisplayName("a default Accept header from the configuration wins over the operation negotiated Accept")
         void defaultAcceptHeaderFromTheConfigurationWinsOverTheOperationNegotiatedAccept() throws ApiException {
             var client = new CapturingApiClient();
             var config = new Configuration("http://localhost", Map.of("Accept", "application/xml"));
@@ -3663,7 +3923,7 @@ public class BaseApiTest {
         @Test
         @Tag("serialization128")
         @DisplayName("a response declared as bytes or string is returned unchanged whatever its content type")
-        void responseDeclaredAsBytesIsReturnedUnchanged() throws ApiException {
+        void responseDeclaredAsBytesOrStringIsReturnedUnchangedWhateverItsContentType() throws ApiException {
             var client = new CapturingApiClient() {
                 @Override
                 public ApiHttpResponse sendRequest(
@@ -3734,7 +3994,7 @@ public class BaseApiTest {
         @Test
         @Tag("serializationwire006")
         @DisplayName("an empty binary response body yields no value")
-        void emptyBinaryBodyYieldsNull() throws ApiException {
+        void anEmptyBinaryResponseBodyYieldsNoValue() throws ApiException {
             var client = new CapturingApiClient() {
                 @Override
                 public ApiHttpResponse sendRequest(
@@ -3757,7 +4017,7 @@ public class BaseApiTest {
         @Test
         @Tag("serializationwire060")
         @DisplayName("a binary return type gets the raw bytes of a JSON body")
-        void binaryReturnTypeGetsTheRawBytesOfAJSONBody() throws ApiException {
+        void binaryReturnTypeGetsTheRawBytesOfAJsonBody() throws ApiException {
             var client = new CapturingApiClient() {
                 @Override
                 public ApiHttpResponse sendRequest(
@@ -3865,7 +4125,7 @@ public class BaseApiTest {
         @Test
         @Tag("operations010")
         @DisplayName("an empty response body yields a null result")
-        void emptyBodyYieldsNull() {
+        void anEmptyResponseBodyYieldsANullResult() {
             var client = new CapturingApiClient() {
                 @Override
                 public ApiHttpResponse sendRequest(
@@ -3873,6 +4133,12 @@ public class BaseApiTest {
                     return new ApiHttpResponse(200, "", ApiHttpResponse.ResponseHeaders.of(Map.of("Content-Type", java.util.List.of("application/octet-stream"))));
                 }
             };
+            var testApi = new TestableApi(client, "http://localhost");
+            byte[] result = testApi.<byte[]>call(
+                    "GET", "/api/binary/empty", new HashMap<>(), new HashMap<>(), null,
+                    new String[] {"application/octet-stream"}, "application/octet-stream", byte[].class, null);
+            assertNull(result);
+
             var rawResponse = client.sendRequest("GET", "/api/binary/empty", Map.of(), null);
             assertTrue(rawResponse.body().isEmpty(),
                     "Empty octet-stream body should be empty string");
@@ -3891,7 +4157,7 @@ public class BaseApiTest {
         @Test
         @Tag("serializationwire032")
         @DisplayName("a response body with a declared ISO-8859-1 charset is decoded to UTF-8 text")
-        void decodesIso88591BodyToUtf8WhenCharsetDeclared() throws Exception {
+        void responseBodyWithADeclaredIso88591CharsetIsDecodedToUtf8Text() throws Exception {
             // 0xE9 is "é" in ISO-8859-1 (would be invalid as UTF-8)
             byte[] bytes = new byte[] {(byte) 0xE9};
             String latin1 = new String(bytes, java.nio.charset.StandardCharsets.ISO_8859_1);
@@ -4114,7 +4380,7 @@ public class BaseApiTest {
         @Test
         @Tag("operations013")
         @DisplayName("a POST with a null body sends no Content-Type header")
-        void nullBodyPOSTDoesNotSendContentType() throws ApiException {
+        void postWithANullBodySendsNoContentTypeHeader() throws ApiException {
             var client = new CapturingApiClient() {
                 @Override
                 public ApiHttpResponse sendRequest(
@@ -4242,7 +4508,7 @@ public class BaseApiTest {
         @Test
         @Tag("errors029")
         @DisplayName("the typed error body is the raw body deserialized into the requested type")
-        void getTypedErrorBodyDeserializesTheRawBodyIntoTheRequestedType() {
+        void theTypedErrorBodyIsTheRawBodyDeserializedIntoTheRequestedType() {
             var ex =
                     new BadRequestException(
                             "boom", ApiHttpResponse.ResponseHeaders.empty(), "{\"id\":42,\"name\":\"Dogs\"}", null);
@@ -4338,14 +4604,14 @@ public class BaseApiTest {
     @Test
     @Tag("serialization007")
     @DisplayName("a literal plus sign is sent as %2B and non-ASCII text as percent-encoded UTF-8 bytes")
-    void literalPlusSignIsSentAs2BAndNonASCIITextAsPercentEncodedUTF8Bytes() throws Exception {
+    void literalPlusSignIsSentAs2bAndNonAsciiTextAsPercentEncodedUtf8Bytes() throws Exception {
         assertEquals("a%2Bb%20%C3%A9", encodeQueryComponent("a+b é"));
     }
 
     @Test
     @Tag("serialization008")
     @DisplayName("a content typed parameter is JSON encoded once then encoded by its location only as needed")
-    void contentTypedParameterIsJSONEncodedOnceThenEncodedByItsLocationOnlyAsNeeded() {
+    void contentTypedParameterIsJsonEncodedOnceThenEncodedByItsLocationOnlyAsNeeded() {
         assertEquals("%7B%22k%22%3A%22v%22%7D", TestableApi.encodeCookie("{\"k\":\"v\"}"));
     }
 
@@ -4438,7 +4704,7 @@ public class BaseApiTest {
         @Test
         @Tag("streaming017")
         @DisplayName("a stream call sends the same user agent, request id, trace context and authentication as a buffered call")
-        void streamingCallSendsTheSameUserAgentRequestIdTraceAndAuthHeadersAsBuffered() throws Exception {
+        void streamCallSendsTheSameUserAgentRequestIdTraceContextAndAuthenticationAsABufferedCall() throws Exception {
             try (DefaultApiClientUnitTest.RawServer server =
                     DefaultApiClientUnitTest.RawServer.serve(DefaultApiClientUnitTest::replyOk)) {
                 RecordingHook trace = new RecordingHook();
@@ -4585,7 +4851,7 @@ public class BaseApiTest {
         @Test
         @Tag("streaming028")
         @DisplayName("a streaming media type gets a stream method and a JSON Lines only operation gets no buffered one")
-        void streamingMediaTypeGetsAStreamMethodAndAJSONLinesOnlyOperationGetsNoBufferedOne() {
+        void streamingMediaTypeGetsAStreamMethodAndAJsonLinesOnlyOperationGetsNoBufferedOne() {
             java.util.Set<String> names = new java.util.TreeSet<>();
             for (java.lang.reflect.Method method : StoreApi.class.getDeclaredMethods()) {
                 names.add(method.getName());
@@ -4669,7 +4935,7 @@ public class BaseApiTest {
 
         @Test
         @Tag("sse020")
-        @DisplayName("an SSE reconnect sends Last-Event-ID only when the last event id is not empty")
+        @DisplayName("an SSE reconnect sends Last-Event ID only when the last event id is not empty")
         void anSSEReconnectSendsLastEventIDOnlyWhenTheLastEventIdIsNotEmpty() {
             var client = new EventStreamClient("data: a\n\n", "id: 5\ndata: b\n\n", "");
             drain(
@@ -4852,8 +5118,8 @@ public class BaseApiTest {
 
         @Test
         @Tag("retries066")
-        @DisplayName("a call that is not safe to repeat gets one generated idempotency key that every retry repeats")
-        void callThatIsNotSafeToRepeatGetsOneGeneratedIdempotencyKeyThatEveryRetryRepeats() throws Exception {
+        @DisplayName("a call whose method is not get, head, options or trace gets one generated idempotency key that every retry, redirect and 401 replay repeats")
+        void callWhoseMethodIsNotGetHeadOptionsOrTraceGetsOneGeneratedIdempotencyKeyThatEveryRetryRedirectAnd401ReplayRepeats() throws Exception {
             try (var target = new ScriptedServer(Map.of(), 503, 200);
                     var server = new ScriptedServer(
                             Map.of("Location", target.url + "/moved"), 503, 401, 307)) {
@@ -4895,8 +5161,8 @@ public class BaseApiTest {
 
         @Test
         @Tag("retries067")
-        @DisplayName("an idempotency key the caller sends is kept and repeated on every retry")
-        void anIdempotencyKeyTheCallerSendsIsKeptAndRepeatedOnEveryRetry() throws Exception {
+        @DisplayName("an idempotency key the caller sends in the default or per-call headers is kept in any case of its name and repeated on every retry")
+        void anIdempotencyKeyTheCallerSendsInTheDefaultOrPerCallHeadersIsKeptInAnyCaseOfItsNameAndRepeatedOnEveryRetry() throws Exception {
             Map<String, String> mine = Map.of(KEY.toLowerCase(java.util.Locale.ROOT), "mine");
             try (var server = new ScriptedServer(Map.of(), 503, 200, 503, 200, 503, 200)) {
                 post(instantRetries().idempotencyHeader(KEY).build(), server.url, Map.of(), mine);
@@ -4915,8 +5181,8 @@ public class BaseApiTest {
 
         @Test
         @Tag("retries068")
-        @DisplayName("no key is added without the option or for a safe method and a second call gets a new key")
-        void noKeyIsAddedWithoutTheOptionOrForASafeMethodAndASecondCallGetsANewKey() throws Exception {
+        @DisplayName("without the idempotency header option no key is added, a safe method gets none, and each call gets its own key")
+        void withoutTheIdempotencyHeaderOptionNoKeyIsAddedASafeMethodGetsNoneAndEachCallGetsItsOwnKey() throws Exception {
             try (var server = new ScriptedServer(Map.of(), 200)) {
                 post(instantRetries().build(), server.url, Map.of(), Map.of());
                 var api = new TestableApi(
@@ -4998,7 +5264,7 @@ public class BaseApiTest {
 
         @Test
         @Tag("retries960")
-        @DisplayName("With attemptHeader set every send carries the number of its attempt, 1 for the first, and it equals the number that the retry notification reports")
+        @DisplayName("every send carries the number of its attempt which the retry notification reports")
         void everySendCarriesTheNumberOfItsAttemptWhichTheRetryNotificationReports() throws Exception {
             for (boolean stream : new boolean[] {false, true}) {
                 List<RetryInfo> retries = new java.util.ArrayList<>();
@@ -5042,8 +5308,8 @@ public class BaseApiTest {
 
         @Test
         @Tag("retries961")
-        @DisplayName("Without attemptHeader no attempt number is sent, and a header of that name that the caller sends is kept on every attempt")
-        void noAttemptNumberIsSentByDefaultAndAHeaderOfTheCallerIsKept() throws Exception {
+        @DisplayName("without the attempt header no attempt number is sent, and a caller header of that name is kept on every attempt")
+        void withoutTheAttemptHeaderNoAttemptNumberIsSentAndACallerHeaderOfThatNameIsKeptOnEveryAttempt() throws Exception {
             try (var server = new ScriptedServer(Map.of(), 503, 200)) {
                 put(instantRetries().build(), server.url, null);
                 assertEquals(2, server.requests.size());
@@ -5063,7 +5329,7 @@ public class BaseApiTest {
 
         @Test
         @Tag("transport960")
-        @DisplayName("With compressRequests on a serialised body is sent gzipped with Content-Encoding gzip and holds the same text, and without the option or without a body nothing is compressed")
+        @DisplayName("a serialised body is sent gzipped only with the option and only when there is one")
         void serialisedBodyIsSentGzippedOnlyWithTheOptionAndOnlyWhenThereIsOne() throws Exception {
             Map<String, Object> body = Map.of("note", "gzip ".repeat(200));
             String plain = "{\"note\":\"" + "gzip ".repeat(200) + "\"}";
@@ -5099,8 +5365,8 @@ public class BaseApiTest {
 
         @Test
         @Tag("transport961")
-        @DisplayName("A 415 on a compressed body is answered by one more send of the plain body whatever the method and the retry limit, and a 415 on the plain body is the error of the call")
-        void refusedCompressedBodyIsAnsweredByOneSendOfThePlainBody() throws Exception {
+        @DisplayName("a 415 on a compressed body is answered by one send of the plain body")
+        void a415OnACompressedBodyIsAnsweredByOneSendOfThePlainBody() throws Exception {
             Map<String, Object> body = Map.of("name", "rex");
             for (boolean hooked : new boolean[] {false, true}) {
                 List<RetryInfo> retries = new java.util.ArrayList<>();
@@ -5148,8 +5414,8 @@ public class BaseApiTest {
 
         @Test
         @Tag("transport962")
-        @DisplayName("A BodySource, a multipart body and a call that carries its own Content-Encoding are not compressed")
-        void streamedBodyAndACallWithItsOwnContentEncodingAreNotCompressed() throws Exception {
+        @DisplayName("a body source, a multipart body and a call with its own content encoding are not compressed")
+        void bodySourceAMultipartBodyAndACallWithItsOwnContentEncodingAreNotCompressed() throws Exception {
             String text = "plain ".repeat(200);
             byte[] bytes = text.getBytes(java.nio.charset.StandardCharsets.UTF_8);
             try (var server = new ScriptedServer(Map.of(), 200)) {
@@ -5209,7 +5475,7 @@ public class BaseApiTest {
 
         @Test
         @Tag("hooks002")
-        @DisplayName("start is called once per call with the operation id method and URL without its query")
+        @DisplayName("start is called once per call with the operation id method and url without its query")
         void startIsCalledOncePerCallWithTheOperationIdMethodAndURLWithoutItsQuery() {
             var hook = new RecordingHook();
             var client = new FixedApiClient(200, "{}", JSON);
@@ -5226,9 +5492,28 @@ public class BaseApiTest {
         }
 
         @Test
+        @Tag("hooks002")
+        @DisplayName("the call info carries the clock the client was built with")
+        void theCallInfoCarriesTheClockTheClientWasBuiltWith() {
+            var hook = new RecordingHook();
+            var clock = new ManualClock();
+            var client =
+                    new ScriptedApiClient(200) {
+                        @Override
+                        public Clock clock() {
+                            return clock;
+                        }
+                    };
+            hookedCall(client, hook, "http://localhost", "/items/7", new HashMap<>());
+
+            assertEquals(1, hook.infos.size());
+            assertSame(clock, hook.infos.get(0).clock());
+        }
+
+        @Test
         @Tag("hooks003")
         @DisplayName("the server address is the host without the port and without the brackets of an IPv6 literal")
-        void serverAddressIsTheHostWithoutPortAndWithoutTheBracketsOfAnIPv6Literal() {
+        void theServerAddressIsTheHostWithoutThePortAndWithoutTheBracketsOfAnIpv6Literal() {
             var hook = new RecordingHook();
             hookedCall(new CapturingApiClient(), hook, "http://[::1]:8080", "/items/7", new HashMap<>());
             hookedCall(new CapturingApiClient(), hook, "https://API.Example.com:8443", "/items/7", new HashMap<>());
@@ -5396,7 +5681,7 @@ public class BaseApiTest {
         @Test
         @Tag("hooks013")
         @DisplayName("the finish hook gets status 0, no headers and the network error when no response arrived")
-        void finishGetsStatus0NullHeadersAndTheNetworkErrorWhenNoResponseArrived() {
+        void theFinishHookGetsStatus0NoHeadersAndTheNetworkErrorWhenNoResponseArrived() {
             var hook = new RecordingHook();
             var failure = new {{invokerPackage}}.errors.NetworkException("refused", new java.io.IOException("x"));
             var caught = assertThrows(
@@ -5427,7 +5712,7 @@ public class BaseApiTest {
         @Test
         @Tag("hooks015")
         @DisplayName("the finish hook gets the cancellation and the call raises it again, never as the timeout error")
-        void finishGetsTheCancellationAndTheCallRethrowsItNeverAsTheTimeoutError() {
+        void theFinishHookGetsTheCancellationAndTheCallRaisesItAgainNeverAsTheTimeoutError() {
             var hook = new RecordingHook();
             var failure = new java.util.concurrent.CancellationException("interrupted");
             var caught = assertThrows(
@@ -5532,8 +5817,36 @@ public class BaseApiTest {
 
         @Test
         @Tag("hooks026")
-        @DisplayName("the observer is told of each retry before its wait and before the call finishes")
-        void theObserverIsToldOfEachRetryBeforeItsWaitAndBeforeTheCallFinishes() throws Exception {
+        @DisplayName("the observer is told of each retry before its wait with the attempt the wait the status and the error")
+        void theObserverIsToldOfEachRetryBeforeItsWaitWithTheAttemptTheWaitTheStatusAndTheError() throws Exception {
+            try (var server = new ScriptedServer(Map.of("Retry-After-Ms", "1250"), 503, 0, 0, 200)) {
+                List<String> events = new java.util.ArrayList<>();
+                List<RetryInfo> retries = new java.util.ArrayList<>();
+                List<java.time.Instant> times = new java.util.ArrayList<>();
+                hookedCall(
+                        new DefaultApiClient(instantRetries().build()),
+                        retryRecorder("a", events, retries, times), server.url, "/items/7", new HashMap<>());
+
+                /* A dropped connection is replaced once within its attempt, so attempt 2 is two requests. */
+                assertEquals(4, server.requests.size());
+                assertEquals(List.of("retry a", "retry a", "finish a"), events);
+                assertEquals(
+                        new RetryInfo(1, java.time.Duration.ofMillis(1250), 503, null), retries.get(0));
+                RetryInfo dropped = retries.get(1);
+                assertEquals(2, dropped.attempt());
+                assertEquals(java.time.Duration.ofSeconds(1), dropped.delay());
+                assertEquals(0, dropped.statusCode());
+                assertInstanceOf({{invokerPackage}}.errors.NetworkException.class, dropped.error());
+                assertEquals(
+                        List.of(java.time.Instant.EPOCH, java.time.Instant.EPOCH.plusMillis(1250)), times,
+                        "each notification comes before its own wait");
+            }
+        }
+
+        @Test
+        @Tag("langjava908")
+        @DisplayName("a retry after a dropped connection is reported with status zero")
+        void retryAfterADroppedConnectionIsReportedWithStatusZero() throws Exception {
             try (var server = new ScriptedServer(Map.of("Retry-After-Ms", "1250"), 0, 0, 503, 200)) {
                 List<String> events = new java.util.ArrayList<>();
                 List<RetryInfo> retries = new java.util.ArrayList<>();
@@ -5560,8 +5873,8 @@ public class BaseApiTest {
 
         @Test
         @Tag("hooks027")
-        @DisplayName("a call that is not retried a replay a redirect and a refused retry give no retry notification")
-        void callThatIsNotRetriedAReplayARedirectAndARefusedRetryGiveNoRetryNotification() throws Exception {
+        @DisplayName("a call that is not retried, a replay after a 401, a redirect, or a retry the time budget refuses gives no retry notification")
+        void callThatIsNotRetriedAReplayAfterA401ARedirectOrARetryTheTimeBudgetRefusesGivesNoRetryNotification() throws Exception {
             List<RetryInfo> retries = new java.util.ArrayList<>();
             CallHook hook = retryRecorder(retries);
             try (var server = new ScriptedServer(Map.of(), 200)) {
@@ -5603,8 +5916,8 @@ public class BaseApiTest {
 
         @Test
         @Tag("hooks028")
-        @DisplayName("an error thrown by the retry notification is swallowed and chain tells the observers in order")
-        void anErrorThrownByTheRetryNotificationIsSwallowedAndChainTellsTheObserversInOrder() throws Exception {
+        @DisplayName("an error thrown by a retry notification is swallowed and the call succeeds, and a chain tells each observer in hook order")
+        void anErrorThrownByARetryNotificationIsSwallowedAndTheCallSucceedsAndAChainTellsEachObserverInHookOrder() throws Exception {
             CallHook broken = (info, headers) -> new CallObserver() {
                 @Override
                 public void finish(CallOutcome outcome) {
@@ -5805,7 +6118,7 @@ public class BaseApiTest {
     @Test
     @Tag("misc221")
     @DisplayName("a credential is sent with the security scheme the operation declares such as an API key header")
-    void credentialIsSentWithTheSecuritySchemeTheOperationDeclaresSuchAsAnAPIKeyHeader() throws ApiException {
+    void credentialIsSentWithTheSecuritySchemeTheOperationDeclaresSuchAsAnApiKeyHeader() throws ApiException {
         var client = new CapturingApiClient();
         Authenticator clientAuth =
                 new TestAuthenticator(Map.of("Authorization", "Bearer client-token"), Map.of(), Map.of());
@@ -5853,7 +6166,7 @@ public class BaseApiTest {
     @Test
     @Tag("misc202")
     @DisplayName("a text body sent with no declared content type goes out as JSON with no parameters")
-    void textBodySentWithNoDeclaredContentTypeGoesOutAsJSONWithNoParameters() throws ApiException {
+    void textBodySentWithNoDeclaredContentTypeGoesOutAsJsonWithNoParameters() throws ApiException {
         var client = new CapturingApiClient();
         new TestableApi(client, "http://localhost").call(
                 "POST", "/test/echo", new HashMap<>(), new HashMap<>(), "hello",
@@ -5903,7 +6216,7 @@ public class BaseApiTest {
     @Test
     @Tag("misc211")
     @DisplayName("a date-time inside a JSON query parameter keeps its wire date-time form")
-    void dateTimeInsideAJSONQueryParameterKeepsItsWireDateTimeForm() throws ApiException {
+    void dateTimeInsideAJsonQueryParameterKeepsItsWireDateTimeForm() throws ApiException {
         var client = new CapturingApiClient();
         var since = java.time.OffsetDateTime.of(2024, 1, 15, 10, 30, 0, 0, java.time.ZoneOffset.UTC);
         Map<String, Object> query = new HashMap<>();
@@ -5998,7 +6311,7 @@ public class BaseApiTest {
     @Test
     @Tag("clock002")
     @DisplayName("a call whose credential fetch moves the injected clock past its timeout fails before it is sent")
-    void theCallWhoseCredentialFetchMovesTheInjectedClockPastItsTimeoutFailsBeforeItIsSent() {
+    void callWhoseCredentialFetchMovesTheInjectedClockPastItsTimeoutFailsBeforeItIsSent() {
         java.util.concurrent.atomic.AtomicLong monotonic = new java.util.concurrent.atomic.AtomicLong();
         Clock clock = new Clock() {
             @Override
@@ -6167,8 +6480,8 @@ public class BaseApiTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("violations")
         @Tag("models707")
-        @DisplayName("with constraint validation on a body that breaks one keyword is refused before it is sent")
-        void bodyThatBreaksOneKeywordIsRefusedBeforeItIsSent(
+        @DisplayName("a body that breaks one validation keyword is refused before it is sent")
+        void bodyThatBreaksOneValidationKeywordIsRefusedBeforeItIsSent(
                 String keyword,
                 java.util.function.UnaryOperator<{{modelPackage}}.Allowance.Builder> breakIt,
                 String message) {
@@ -6184,9 +6497,20 @@ public class BaseApiTest {
         }
 
         @Test
+        @Tag("models707")
+        @DisplayName("a length counts code points so three astral characters are within a maximum of five characters")
+        void lengthCountsCodePointsSoThreeAstralCharactersAreWithinAMaximumOfFiveCharacters() {
+            ScriptedApiClient client = new ScriptedApiClient(204);
+            {{modelPackage}}.AllowanceTier astral =
+                    {{modelPackage}}.AllowanceTier.builder().level(1).name("\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00").build();
+            storeApi(client, true).submitAllowance(valid().tier(astral).build());
+            assertEquals(1, client.sentHeaders.size());
+        }
+
+        @Test
         @Tag("models708")
-        @DisplayName("with constraint validation on a violation inside a held model or a list of models names its path")
-        void violationInsideAHeldModelOrAListNamesItsPath() {
+        @DisplayName("a violation inside a list of models names the item index")
+        void violationInsideAListOfModelsNamesTheItemIndex() {
             ScriptedApiClient client = new ScriptedApiClient(204);
             {{modelPackage}}.AllowanceTier ok =
                     {{modelPackage}}.AllowanceTier.builder().level(1).name("ab").build();
@@ -6230,9 +6554,9 @@ public class BaseApiTest {
         }
 
         @Test
-        @Tag("langjava072")
-        @DisplayName("an integer bound above 2 to the power 53 is compared exactly so a value one past it is refused")
-        void anIntegerBoundAbove2ToThePower53IsComparedExactlySoAValueOnePastItIsRefused() {
+        @Tag("merged136")
+        @DisplayName("an integer bound above 2 to the power 53 is compared exactly")
+        void anIntegerBoundAbove2ToThePower53IsComparedExactly() {
             ScriptedApiClient client = new ScriptedApiClient(204);
             {{modelPackage}}.AllowanceTier within =
                     {{modelPackage}}.AllowanceTier.builder().level(1).serial(18014398509481983L).build();
@@ -6249,9 +6573,9 @@ public class BaseApiTest {
         }
 
         @Test
-        @Tag("langjava073")
-        @DisplayName("a number that is not a number fails a bound and is refused before the request is sent")
-        void numberThatIsNotANumberFailsABoundAndIsRefusedBeforeTheRequestIsSent() {
+        @Tag("merged104")
+        @DisplayName("a nan is refused by a numeric bound before the request is sent")
+        void nanIsRefusedByANumericBoundBeforeTheRequestIsSent() {
             ScriptedApiClient client = new ScriptedApiClient(204);
             IllegalArgumentException refused =
                     assertThrowsExactly(
@@ -6262,9 +6586,8 @@ public class BaseApiTest {
         }
 
         @Test
-        @Tag("langjava079")
-        @DisplayName("an end anchor in a pattern means the end of the whole value so a trailing line feed is refused")
-        void anEndAnchorInAPatternMeansTheEndOfTheWholeValueSoATrailingLineFeedIsRefused() {
+        @DisplayName("an anchored pattern refuses a value with a line feed in it.")
+        void patternEndAnchorMeansTheEndOfTheWholeValueSoATrailingLineFeedIsRefused() {
             ScriptedApiClient client = new ScriptedApiClient(204);
             storeApi(client, true)
                     .submitAllowance(valid().label("abc").build());
@@ -6288,8 +6611,8 @@ public class BaseApiTest {
 
         @Test
         @Tag("models709")
-        @DisplayName("with constraint validation on a body within every constraint is sent and a null value is not checked")
-        void bodyWithinEveryConstraintIsSentAndANullValueIsNotChecked() {
+        @DisplayName("a body within every constraint is sent and null or absent values are not checked")
+        void bodyWithinEveryConstraintIsSentAndNullOrAbsentValuesAreNotChecked() {
             ScriptedApiClient client = new ScriptedApiClient(204);
             StoreApi api = storeApi(client, true);
             api.submitAllowance(valid().build());
@@ -6301,5 +6624,140 @@ public class BaseApiTest {
                             .build());
             assertEquals(3, client.sentHeaders.size());
         }
+    }
+
+
+    @Test
+    @Tag("merged013")
+    @DisplayName("a byte field of a form urlencoded body is written as base64 text")
+    void aByteFieldOfAFormUrlencodedBodyIsWrittenAsBase64Text() throws ApiException {
+        CapturingApiClient client = new CapturingApiClient();
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("blob", new byte[] {1, 2, 3});
+
+        callWith(client, null, body, "application/x-www-form-urlencoded");
+
+        assertEquals("blob=AQID", String.valueOf(client.capturedBody));
+    }
+
+    @Test
+    @Tag("merged110")
+    @DisplayName("an authenticator query parameter replaces the operation parameter of its name")
+    void anAuthenticatorQueryParameterReplacesTheOperationParameterOfItsName() throws ApiException {
+        CapturingApiClient client = new CapturingApiClient();
+        TestAuthenticator auth = new TestAuthenticator(Map.of(), Map.of("api_key", "from-auth"), Map.of());
+        Map<String, Object> query = new LinkedHashMap<>();
+        query.put("api_key", "from-op");
+
+        new TestableApi(client, "http://localhost", auth).call(
+                "GET", "/items", query, new HashMap<>(), null,
+                new String[] {"application/json"}, "application/json", null, null);
+
+        assertTrue(client.capturedUrl.contains("api_key=from-auth"), client.capturedUrl);
+        assertFalse(client.capturedUrl.contains("from-op"), client.capturedUrl);
+    }
+
+    @Test
+    @Tag("merged164")
+    @DisplayName("a per-call cookie header is joined with the cookies of the authenticator")
+    void aPerCallCookieHeaderIsJoinedWithTheCookiesOfTheAuthenticator() throws ApiException {
+        CapturingApiClient client = new CapturingApiClient();
+        TestAuthenticator auth = new TestAuthenticator(Map.of(), Map.of(), Map.of("sid", "abc"));
+        Map<String, String> headers = new HashMap<>();
+        headers.put("Cookie", "theme=dark");
+
+        new TestableApi(client, "http://localhost", auth).call(
+                "GET", "/items", new HashMap<>(), headers, null,
+                new String[] {"application/json"}, "application/json", null, null);
+
+        String cookie = client.capturedHeaders.get("Cookie");
+        assertTrue(cookie.contains("sid=abc") && cookie.contains("theme=dark"), cookie);
+    }
+
+    @Test
+    @Tag("merged175")
+    @DisplayName("a request header value with a nul byte is refused before sending")
+    void aRequestHeaderValueWithANulByteIsRefusedBeforeSending() {
+        TestableApi api = new TestableApi("http://127.0.0.1:9");
+        Map<String, String> headers = new HashMap<>();
+        headers.put("X-Trace", "a\0b");
+
+        assertThrows(IllegalArgumentException.class, () -> api.call(
+                "GET", "/items", new HashMap<>(), headers, null,
+                new String[] {"application/json"}, "application/json", null, null));
+    }
+
+    @Test
+    @Tag("merged196")
+    @DisplayName("a string result is decoded from a json body")
+    void aStringResultIsDecodedFromAJsonBody() throws ApiException {
+        CapturingApiClient client = new CapturingApiClient() {
+            @Override
+            public ApiHttpResponse sendRequest(
+                    String method, String url, Map<String, String> headers, @Nullable Object body) {
+                return new ApiHttpResponse(
+                        200, "\"hello\"",
+                        ApiHttpResponse.ResponseHeaders.of(Map.of("content-type", List.of("application/json"))));
+            }
+        };
+
+        String result = new TestableApi(client, "http://localhost").call(
+                "GET", "/items", new HashMap<>(), new HashMap<>(), null,
+                new String[] {"application/json"}, "application/json", STRING_TYPE, null);
+
+        assertEquals("hello", result);
+    }
+
+    @Test
+    @Tag("merged245")
+    @DisplayName("merging header layers replaces every spelling of a header name that differs only by case")
+    void mergingHeaderLayersReplacesEverySpellingOfAHeaderNameThatDiffersOnlyByCase() throws ApiException {
+        CapturingApiClient client = new CapturingApiClient();
+        TestableApi api = new TestableApi(client, new Configuration("http://localhost", Map.of("X-Trace", "default")));
+        Map<String, String> headers = new HashMap<>();
+        headers.put("x-trace", "call");
+
+        api.call("GET", "/items", new HashMap<>(), headers, null,
+                new String[] {"application/json"}, "application/json", null, null);
+
+        List<String> values = new java.util.ArrayList<>();
+        for (Map.Entry<String, String> header : client.capturedHeaders.entrySet()) {
+            if (header.getKey().equalsIgnoreCase("x-trace")) {
+                values.add(header.getValue());
+            }
+        }
+        assertEquals(List.of("call"), values);
+    }
+
+    @Test
+    @Tag("merged263")
+    @DisplayName("the api key query wrapper joins its key with an ampersand when the path already has a query")
+    void theApiKeyQueryWrapperJoinsItsKeyWithAnAmpersandWhenThePathAlreadyHasAQuery() throws ApiException {
+        CapturingApiClient client = new CapturingApiClient();
+        ApiKeyAuthenticator auth =
+                new ApiKeyAuthenticator("http://localhost", "api_key", "secret", ApiKeyLocation.QUERY);
+
+        new TestableApi(client, "http://localhost", auth).call(
+                "GET", "/items?page=2", new HashMap<>(), new HashMap<>(), null,
+                new String[] {"application/json"}, "application/json", null, null);
+
+        assertTrue(client.capturedUrl.endsWith("/items?page=2&api_key=secret"), client.capturedUrl);
+    }
+
+    @Test
+    @Tag("merged255")
+    @DisplayName("query parameters keep their declared order before those of the authenticator")
+    void queryParametersKeepTheirDeclaredOrderBeforeThoseOfTheAuthenticator() throws ApiException {
+        CapturingApiClient client = new CapturingApiClient();
+        TestAuthenticator auth = new TestAuthenticator(Map.of(), Map.of("z", "auth"), Map.of());
+        Map<String, Object> query = new LinkedHashMap<>();
+        query.put("b", "2");
+        query.put("a", "1");
+
+        new TestableApi(client, "http://localhost", auth).call(
+                "GET", "/items", query, new HashMap<>(), null,
+                new String[] {"application/json"}, "application/json", null, null);
+
+        assertTrue(client.capturedUrl.endsWith("/items?b=2&a=1&z=auth"), client.capturedUrl);
     }
 }

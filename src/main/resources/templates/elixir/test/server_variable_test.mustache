@@ -40,7 +40,7 @@ defmodule {{moduleName}}.ServerVariableTest do
     end
 
     @tag bhv: "servers018"
-    test "enum Values are exposed for validation" do
+    test "enum values are exposed for validation" do
       variable = %ServerVariable{default_value: "prod", enum_values: ["prod", "staging"]}
 
       assert variable.enum_values == ["prod", "staging"]

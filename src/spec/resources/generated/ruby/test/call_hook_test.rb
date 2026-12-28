@@ -71,8 +71,8 @@ describe Petstore::Client::CallHook do
     _(second.seen_headers).must_equal [{ 'X-First' => '1' }]
   end
 
-  # bhv: langruby022
-  it 'every observer in a call hook chain runs even when one of them fails' do
+  # bhv: merged069
+  it 'a failing observer does not stop the other observers from finishing' do
     after = RecordingCallHook.new('after')
 
     Petstore::Client::CallHook.chain(after, FailingFinishCallHook.new).start(info, {}).finish(outcome)
@@ -141,5 +141,37 @@ describe Petstore::Client::CallHook do
     )
 
     _(out.string).must_equal "WARN rate_limit 1 0.5\n"
+  end
+
+  # bhv: merged018
+  it 'a call hook chain returns no observer when no hook returns one.' do
+    silent = Class.new do
+      def start(_info, _headers)
+        nil
+      end
+    end.new
+    chain = Petstore::Client::CallHook.chain(silent, silent)
+
+    _(chain.start(info, {})).must_be_nil
+  end
+
+  # bhv: merged028
+  it 'a chain of hooks that observe nothing returns no observer' do
+    silent = Class.new do
+      def start(_info, _headers)
+        nil
+      end
+    end.new
+    chain = Petstore::Client::CallHook.chain(silent, silent, silent)
+
+    _(chain.start(info, {})).must_be_nil
+  end
+
+  # bhv: merged029
+  it 'a chain of no hooks does nothing' do
+    observer = Petstore::Client::CallHook.chain.start(info, {})
+
+    _(observer).wont_be_nil
+    observer.finish(outcome)
   end
 end

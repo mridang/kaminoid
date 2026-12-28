@@ -69,6 +69,14 @@ describe("ApiException", () => {
       expect(err.errorBody).toBeNull();
     });
 
+    // bhv: merged009
+    test("a boolean error body is kept and a null one is absent", () => {
+      const flag = new ApiException(500, "boom", null, "true", true);
+      expect(flag.errorBody).toBe(true);
+      const absent = new ApiException(500, "boom", null, "null", null);
+      expect(absent.errorBody).toBeNull();
+    });
+
     // bhv: errors021
     test("an error with no headers and no body marks a transport failure with no response", () => {
       // apierror-responsebody-headers-nullable-split: null is distinct from
@@ -242,6 +250,11 @@ describe("ApiException", () => {
       const err = new ApiException(500, "boom");
       expect(err.name).toBe("ApiException");
       expect(err).toBeInstanceOf(Error);
+      const typed = ApiException.fromResponse(500, null, null);
+      expect(typed).toBeInstanceOf(InternalServerErrorException);
+      expect(typed).toBeInstanceOf(ApiException);
+      expect(typed).toBeInstanceOf(ServerException);
+      expect(typed).toBeInstanceOf(OpenAPIException);
     });
 
     // bhv: errors018
@@ -371,8 +384,8 @@ describe("ApiException", () => {
       expect(new NetworkException("no response").statusCode).toBe(0);
     });
 
-    // bhv: errors020
-    test("a network error is an API error with status zero", () => {
+    // bhv: merged126
+    test("a network error reports status zero", () => {
       const cause = new Error("socket hang up");
       const err = new NetworkTimeoutException("timed out", { cause });
       expect(err).toBeInstanceOf(NetworkException);
@@ -547,9 +560,25 @@ describe("ApiException", () => {
       expect(typed!.name).toBe("Dogs");
     });
 
+    // bhv: errors015
+    test("a problem json error body deserializes into the requested type", () => {
+      const err = ApiException.fromResponse(
+        400,
+        new ResponseHeaders({ "content-type": "application/problem+json" }),
+        '{"id":42,"name":"Dogs"}',
+      );
+      const typed = err.getTypedErrorBody(Category);
+      expect(typed).toBeInstanceOf(Category);
+      expect(typed!.name).toBe("Dogs");
+    });
+
     // bhv: errors010
     test("an error built from a response keeps a scalar JSON body as its error body", () => {
       expect(ApiException.fromResponse(400, null, "42").errorBody).toBe(42);
+      const text = ApiException.fromResponse(400, null, '"just a string"');
+      expect(text).toBeInstanceOf(BadRequestException);
+      expect(text.errorBody).toBe("just a string");
+      expect(text.responseBody).toBe('"just a string"');
     });
 
     // bhv: errors008
@@ -663,7 +692,7 @@ describe("ApiException", () => {
     });
 
     // bhv: errors045
-    test("the OAuth2 errors are rooted at the branded base not at ApiError", () => {
+    test("the OAuth2 errors are rooted at the branded base not at api error", () => {
       const server = new OAuth2ServerException(
         400,
         "invalid_grant",
@@ -841,8 +870,8 @@ describe("ApiException", () => {
         headers === null ? null : new ResponseHeaders(headers),
       );
 
-    // bhv: langnode003
-    test("reading an errors message property returns the rendered text", () => {
+    // bhv: merged183
+    test("a retry after header in seconds is read as that many seconds.", () => {
       for (const [, headers, expected] of [
         ["seconds", { "retry-after": "7" }, 7],
         ["fractional seconds", { "Retry-After": " 1.5 " }, 1.5],
@@ -870,8 +899,8 @@ describe("ApiException", () => {
       expect(seconds).toBeLessThanOrEqual(31);
     });
 
-    // bhv: clock007
-    test("the seconds left until an HTTP date are read on the clock the error was built with", () => {
+    // bhv: langnode903
+    test("the retry after value of an exception counts down on the injected clock", () => {
       const clock = new FakeClock(Date.UTC(2024, 0, 1, 0, 0, 0));
       const error = new TooManyRequestsException(
         "m",
@@ -887,8 +916,8 @@ describe("ApiException", () => {
       expect(error.retryAfter).toBe(20);
     });
 
-    // bhv: langnode004
-    test("an errors message is null when no message was given", () => {
+    // bhv: merged184
+    test("a retry after value that cannot be read is absent.", () => {
       for (const [, headers] of [
         ["no headers", null],
         ["no Retry-After", { "x-other": "1" }],
@@ -1082,6 +1111,30 @@ describe("ApiException", () => {
         'denied\nHTTP status code: 401\nResponse headers: {"authorization":"***","cookie":"***","proxy-authenticate":"***","proxy-authorization":"***","x-request-id":"abc"}',
       );
       expect(err.responseHeaders?.get("Authorization")).toBe("Bearer t-1");
+    });
+
+    // bhv: errors087
+    test("every set cookie line is masked in the rendered message and both lines are kept", () => {
+      const err = new ApiException(
+        401,
+        "denied",
+        new ResponseHeaders({
+          "Set-Cookie": [
+            "a=first; Path=/",
+            "b=second; Expires=Wed, 21 Oct 2015 07:28:00 GMT",
+          ],
+        }),
+        null,
+        null,
+      );
+
+      expect(err.toString()).toBe(
+        'denied\nHTTP status code: 401\nResponse headers: {"set-cookie":["***","***"]}',
+      );
+      expect(err.responseHeaders?.getAll("Set-Cookie")).toEqual([
+        "a=first; Path=/",
+        "b=second; Expires=Wed, 21 Oct 2015 07:28:00 GMT",
+      ]);
     });
 
     // bhv: errors088
@@ -1565,8 +1618,8 @@ describe("ApiException misc behaviours", () => {
     expect(err).toBeInstanceOf(ServerException);
   });
 
-  // bhv: misc023
-  test("a 5xx status with no specific class is a generic server error and any other status is a generic error", () => {
+  // bhv: merged159
+  test("an unlisted 5xx status maps to the generic server error", () => {
     expect(
       ApiException.fromResponse(599, new ResponseHeaders(), null),
     ).toBeInstanceOf(ServerException);
@@ -1585,6 +1638,15 @@ describe("ApiException misc status mapping", () => {
       "{}",
     );
     expect(err.responseHeaders?.get("x-trace")).toBe("trace-281");
+  });
+
+  // bhv: merged223
+  test("a wrapper error renders the same text as the api error it wraps", () => {
+    const wrapped = new ApiException(500, "boom", null, "[1", null);
+    const wrapper = new ApiException(500, "boom", null, "[1", null, {
+      cause: wrapped,
+    });
+    expect(wrapper.toString()).toBe(wrapped.toString());
   });
 
   // bhv: misc283
@@ -1623,7 +1685,7 @@ describe("ApiException misc status mapping", () => {
   });
 
   // bhv: misc284
-  test("a typed error status such as 400 404 409 422 or 500 raises that typed error", () => {
+  test("a typed error status such as 400, 404, 409, 422 or 500 raises that typed error", () => {
     for (const [status, cls] of [
       [400, BadRequestException],
       [403, ForbiddenException],
@@ -1651,5 +1713,111 @@ describe("ApiException misc status mapping", () => {
     );
     expect(err.statusCode).toBe(401);
     expect(err.code).toBe("invalid_client");
+  });
+});
+
+describe("ApiException shared statements", () => {
+  // bhv: merged053
+  test("a declared error schema exception holds no typed body until a body is decoded.", () => {
+    const err = new ApiException(
+      422,
+      "invalid",
+      new ResponseHeaders({ "content-type": "application/json" }),
+      '{"code":7}',
+      null,
+    );
+    expect(err.errorBody).toBeNull();
+    expect(err.responseBody).toBe('{"code":7}');
+  });
+
+  // bhv: merged060
+  test("a directly built api error keeps its own type name.", () => {
+    const err = new ApiException(500, "boom", null, null, null);
+    expect(err.constructor.name).toBe("ApiException");
+    expect(err.name).toBe("ApiException");
+  });
+
+  // bhv: merged107
+  test("an api error is usable as the language error type.", () => {
+    const err: unknown = new ApiException(500, "boom", null, null, null);
+    expect(err).toBeInstanceOf(Error);
+    expect((err as Error).message).toBe("boom");
+  });
+
+  // bhv: merged120
+  test("an error built directly has no request method or path.", () => {
+    const err = new ApiException(500, "boom", null, null, null);
+    expect(err.requestMethod).toBeFalsy();
+    expect(err.requestPath).toBeFalsy();
+  });
+});
+
+describe("ApiException error hierarchy and messages", () => {
+  // bhv: merged193
+  test("a status outside the error ranges maps to the other error kind", () => {
+    for (const status of [0, 199, 302, 399, 600]) {
+      const err = ApiException.fromResponse(status, null, null);
+      expect(err.constructor).toBe(ApiException);
+      expect(err).not.toBeInstanceOf(ClientException);
+      expect(err).not.toBeInstanceOf(ServerException);
+      expect(err.statusCode).toBe(status);
+    }
+  });
+
+  // bhv: merged208
+  test("a typed error body that is not json is an error", () => {
+    const err = ApiException.fromResponse(
+      400,
+      new ResponseHeaders(),
+      "not json at all",
+    );
+    expect(() => err.getTypedErrorBody(Category)).toThrow(
+      SerializationException,
+    );
+  });
+
+  // bhv: merged209
+  test("a typed error body with a field of the wrong type raises a serialization error.", () => {
+    const err = ApiException.fromResponse(
+      400,
+      new ResponseHeaders(),
+      '{"id":42,"name":5}',
+    );
+    expect(() => err.getTypedErrorBody(Category)).toThrow(
+      SerializationException,
+    );
+  });
+
+  // bhv: merged210
+  test("a typed error matches every level of its hierarchy above it.", () => {
+    const err = ApiException.fromResponse(404, new ResponseHeaders(), null);
+    expect(err).toBeInstanceOf(NotFoundException);
+    expect(err).toBeInstanceOf(ClientException);
+    expect(err).toBeInstanceOf(ApiException);
+    expect(err).toBeInstanceOf(OpenAPIException);
+    expect(err).toBeInstanceOf(Error);
+  });
+
+  // bhv: merged144
+  test("an oauth2 token error shows exactly its own message text.", () => {
+    const serverError = new OAuth2ServerException(
+      400,
+      "invalid_grant",
+      "Refresh token has been revoked",
+      null,
+      "",
+    );
+    expect(serverError.message).toBe("Refresh token has been revoked");
+    const tokenError = new OAuth2TokenException(
+      "Token response has no access token",
+    );
+    expect(tokenError.message).toBe("Token response has no access token");
+  });
+
+  // bhv: merged141
+  test("an oauth2 authorization code error is a plain error with no source.", () => {
+    const err = new OAuth2ServerException(400, "access_denied", null, null, "");
+    expect(err).toBeInstanceOf(Error);
+    expect(err.cause).toBeUndefined();
   });
 });

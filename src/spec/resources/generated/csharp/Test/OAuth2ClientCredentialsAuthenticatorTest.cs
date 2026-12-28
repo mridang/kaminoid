@@ -173,7 +173,7 @@ public class OAuth2ClientCredentialsAuthenticatorTest
 
     [Fact(DisplayName = "the token request sends the client id and secret")]
     [Trait("bhv", "authoauthtwoclientcred011")]
-    public async global::System.Threading.Tasks.Task SendsClientIdAndSecret()
+    public async global::System.Threading.Tasks.Task TheTokenRequestSendsTheClientIdAndSecret()
     {
         var client = new FakeApiClient();
         client.Enqueue("{\"access_token\":\"tok1\",\"expires_in\":3600}");
@@ -193,7 +193,7 @@ public class OAuth2ClientCredentialsAuthenticatorTest
 
     [Fact(DisplayName = "the token request sends the configured scopes")]
     [Trait("bhv", "authoauthtwoclientcred013")]
-    public async global::System.Threading.Tasks.Task SendsScopes()
+    public async global::System.Threading.Tasks.Task TheTokenRequestSendsTheConfiguredScopes()
     {
         var client = new FakeApiClient();
         client.Enqueue("{\"access_token\":\"tok1\",\"expires_in\":3600}");
@@ -206,9 +206,9 @@ public class OAuth2ClientCredentialsAuthenticatorTest
         Assert.Contains("scope=read+write", client.LastBody!, StringComparison.Ordinal);
     }
 
-    [Fact(DisplayName = "returns authorization bearer header")]
+    [Fact(DisplayName = "the access token is returned as a bearer authorization header")]
     [Trait("bhv", "authoauthtwoclientcred008")]
-    public async global::System.Threading.Tasks.Task ReturnsAuthorizationBearerHeader()
+    public async global::System.Threading.Tasks.Task TheAccessTokenIsReturnedAsABearerAuthorizationHeader()
     {
         var client = new FakeApiClient();
         client.Enqueue("{\"access_token\":\"tok-abc\",\"expires_in\":3600}");
@@ -259,7 +259,7 @@ public class OAuth2ClientCredentialsAuthenticatorTest
 
     [Fact(DisplayName = "a fetched token is reused across calls")]
     [Trait("bhv", "authoauthtwoclientcred003")]
-    public async global::System.Threading.Tasks.Task CachesTokenAcrossCalls()
+    public async global::System.Threading.Tasks.Task AFetchedTokenIsReusedAcrossCalls()
     {
         // The token manager caches the access token until expiry, so two
         // consecutive header requests must reuse the same token and issue only
@@ -333,9 +333,9 @@ public class OAuth2ClientCredentialsAuthenticatorTest
         );
     }
 
-    [Fact(DisplayName = "the authenticator host is the configured host")]
+    [Fact(DisplayName = "the authenticator reports the host it was configured with")]
     [Trait("bhv", "authoauthtwoauthcode014")]
-    public void GetHostReturnsConfiguredHost()
+    public void TheAuthenticatorReportsTheHostItWasConfiguredWith()
     {
         var auth = CreateAuthenticator();
 
@@ -478,7 +478,7 @@ public class OAuth2ClientCredentialsAuthenticatorTest
 
     [Trait("bhv", "authsecret001")]
     [Fact]
-    public async Task ASecretClientSecretIsSentAsItsValueAndNeverPrinted()
+    public async Task ACredentialGivenAsASecretIsSentAsItsPlainValueAndNeverPrinted()
     {
         var client = new FakeApiClient();
         client.Enqueue("{\"access_token\":\"tok1\",\"expires_in\":3600}");
@@ -501,7 +501,7 @@ public class OAuth2ClientCredentialsAuthenticatorTest
         DisplayName = "the client credentials authenticator sends its token parameters, hands its token to the listener and revokes it with its own client authentication"
     )]
     [Trait("bhv", "authoauthtwoclientcred950")]
-    public async global::System.Threading.Tasks.Task SendsItsTokenParametersHandsItsTokenToTheListenerAndRevokesIt()
+    public async global::System.Threading.Tasks.Task TheClientCredentialsAuthenticatorSendsItsTokenParametersHandsItsTokenToTheListenerAndRevokesItWithItsOwnClientAuthentication()
     {
         var client = new FakeApiClient();
         client.Enqueue("{\"access_token\":\"tok1\",\"expires_in\":3600}");
@@ -573,10 +573,10 @@ public class OAuth2ClientCredentialsAuthenticatorTest
     }
 
     [Fact(
-        DisplayName = "an error of the token listener on the renewal after a 401 reaches the caller and is not reported as the 401"
+        DisplayName = "an error from the token listener on renewal after a 401 reaches the caller unchanged"
     )]
     [Trait("bhv", "authintegration950")]
-    public async global::System.Threading.Tasks.Task AnErrorOfTheTokenListenerOnTheRenewalAfterA401ReachesTheCaller()
+    public async global::System.Threading.Tasks.Task AnErrorFromTheTokenListenerOnRenewalAfterA401ReachesTheCallerUnchanged()
     {
         using var handler = new RefusingHandler();
         var auth = new OAuth2ClientCredentialsAuthenticator(

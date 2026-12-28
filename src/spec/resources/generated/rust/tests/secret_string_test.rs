@@ -28,9 +28,77 @@ fn only_the_accessor_reveals_the_value() {
 
 #[test]
 /* bhv: secretstring003 */
-fn serde_reads_and_writes_the_plain_string() {
+fn a_json_string_is_read_and_written_as_a_secret_and_equality_compares_the_values() {
     let value: SecretString = serde_json::from_str(r#""abc""#).unwrap();
     assert_eq!(value, SecretString::from("abc"));
     assert_ne!(value, SecretString::from("abd"));
     assert_eq!(serde_json::to_string(&value).unwrap(), r#""abc""#);
+}
+
+#[test]
+/* bhv: secretstring003 */
+fn a_copy_keeps_the_value() {
+    let value = SecretString::new("hunter2");
+    let copy = value.clone();
+    assert_eq!(copy.expose(), "hunter2");
+    assert_eq!(copy, value);
+}
+
+#[test]
+/* bhv: secretstring003 */
+fn a_null_value_is_refused() {
+    assert!(serde_json::from_str::<SecretString>("null").is_err());
+}
+
+#[derive(Debug)]
+#[allow(dead_code)]
+struct SecretLeaf {
+    secret: SecretString,
+}
+
+#[derive(Debug)]
+#[allow(dead_code)]
+struct SecretBranch {
+    leaf: Option<Box<SecretLeaf>>,
+    list: Vec<SecretString>,
+}
+
+#[test]
+/* bhv: merged189 */
+fn a_secret_held_by_a_nested_struct_prints_as_the_placeholder_at_any_depth() {
+    let placeholder = format!("{}", SecretString::new("hunter2"));
+    let value = SecretBranch {
+        leaf: Some(Box::new(SecretLeaf {
+            secret: SecretString::new("hunter2"),
+        })),
+        list: vec![SecretString::new("hunter2")],
+    };
+    let debug = format!("{:?}", value);
+    assert!(!debug.contains("hunter2"), "{}", debug);
+    assert!(debug.contains(&placeholder), "{}", debug);
+}
+
+#[derive(serde::Serialize)]
+#[allow(dead_code)]
+struct WireLeaf {
+    secret: SecretString,
+}
+
+#[derive(serde::Serialize)]
+#[allow(dead_code)]
+struct WireBranch {
+    leaf: WireLeaf,
+}
+
+#[test]
+/* bhv: merged188 */
+fn a_secret_held_by_a_nested_model_is_masked_in_its_string_form_and_kept_on_the_wire() {
+    let value = WireBranch {
+        leaf: WireLeaf {
+            secret: SecretString::new("hunter2"),
+        },
+    };
+    assert!(!format!("{:?}", value.leaf.secret).contains("hunter2"));
+    let wire = serde_json::to_string(&value).expect("the nested model serializes");
+    assert_eq!(r#"{"leaf":{"secret":"hunter2"}}"#, wire);
 }

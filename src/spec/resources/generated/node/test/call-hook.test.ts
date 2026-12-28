@@ -115,8 +115,8 @@ describe("chain", () => {
     expect(seen).toBe("one");
   });
 
-  // bhv: langnode035
-  test("a failing observer does not stop the other observers", () => {
+  // bhv: merged069
+  test("a failing observer does not stop the other observers from finishing", () => {
     const finished: string[] = [];
     const failing: CallHook = {
       start: () => ({
@@ -134,6 +134,14 @@ describe("chain", () => {
     ).not.toThrow();
 
     expect(finished).toEqual(["recorded"]);
+  });
+
+  // bhv: merged029
+  test("a chain of no hooks does nothing", () => {
+    const headers: Record<string, string> = { Accept: "application/json" };
+    const observer = chain().start(info, headers);
+    expect(() => observer?.finish(outcome)).not.toThrow();
+    expect(headers).toEqual({ Accept: "application/json" });
   });
 
   // bhv: langnode036

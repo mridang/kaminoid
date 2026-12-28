@@ -96,7 +96,7 @@ class HeaderSelectorTest {
     @Test
     @Tag("headers015")
     @DisplayName("a null media type is not a JSON media type")
-    void returnsFalseForNil() {
+    void nullMediaTypeIsNotAJsonMediaType() {
       assertFalse(headerSelector.isJsonMime(null));
     }
 
@@ -125,7 +125,7 @@ class HeaderSelectorTest {
     @Test
     @Tag("headers023")
     @DisplayName("a single accept value is used as the Accept header")
-    void selectHeadersWithSingleAccept() {
+    void singleAcceptValueIsUsedAsTheAcceptHeader() {
       Map<String, String> headers =
           headerSelector.selectHeaders(new String[] {"application/xml"}, "application/json", false);
       assertEquals("application/xml", headers.get("Accept"));
@@ -188,7 +188,7 @@ class HeaderSelectorTest {
     @Test
     @Tag("headers002")
     @DisplayName("the Content-Type defaults to application/json when none is given")
-    void defaultsContentTypeToApplicationJsonWhenNil() {
+    void theContentTypeDefaultsToApplicationJsonWhenNoneIsGiven() {
       Map<String, String> headers =
           headerSelector.selectHeaders(new String[] {"application/json"}, null, false);
       assertEquals("application/json", headers.get("Content-Type"));
@@ -298,7 +298,7 @@ class HeaderSelectorTest {
 
   @Test
   @Tag("headers032")
-  @DisplayName("the accept header lists media types without quality weights")
+  @DisplayName("the Accept header lists media types without quality weights")
   void theAcceptHeaderListsMediaTypesWithoutQualityWeights() {
     String accept =
         new HeaderSelector()
@@ -307,5 +307,12 @@ class HeaderSelectorTest {
     assertNotNull(accept);
     assertTrue(accept.contains("application/json"));
     assertFalse(accept.contains("q="));
+  }
+
+  @Test
+  @Tag("merged198")
+  @DisplayName("a text plain media type is not a json media type")
+  void textPlainMediaTypeIsNotAJsonMediaType() {
+    assertFalse(headerSelector.isJsonMime("text/plain"));
   }
 }

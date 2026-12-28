@@ -48,7 +48,7 @@ func expectInvalidApiKey(t *testing.T, value string, location auth.ApiKeyLocatio
 }
 
 // bhv: authapikey014
-func TestApiKeyAuthenticator_AValidHeaderAPIKeyIsAccepted(t *testing.T) {
+func TestApiKeyAuthenticator_AValidHeaderApiKeyIsSentInTheRequestHeaders(t *testing.T) {
 	t.Parallel()
 	a := mustApiKey(t, "https://api.example.com", "X-API-Key", "abc123", auth.ApiKeyLocationHeader)
 	headers := a.AuthHeaders()
@@ -554,6 +554,23 @@ func TestApiKeyAuthenticator_AKeyFromAProviderFunctionIsObtainedAgainForEachRequ
 	}
 }
 
+// A key that a provider function returns is checked like a fixed key each time it is obtained: an unusable one is refused with ErrInvalidApiKey.
+// bhv: merged085
+func TestApiKeyAuthenticator_AKeyThatAProviderFunctionReturnsIsRefusedWhenItIsUnusable(t *testing.T) {
+	t.Parallel()
+	for _, key := range []string{"", "   ", "abc\r\ndef", "kéy"} {
+		key := key
+		provider := func(context.Context) (string, error) { return key, nil }
+		a, err := auth.NewApiKeyAuthenticatorWithProvider("https://api.example.com", "X-Key", provider, auth.ApiKeyLocationHeader)
+		if err != nil {
+			t.Fatalf("%q: unexpected error: %v", key, err)
+		}
+		if _, err := a.AuthHeadersOrErrorContext(context.Background()); !errors.Is(err, auth.ErrInvalidApiKey) {
+			t.Errorf("a provided key %q must be refused with ErrInvalidApiKey, got %v", key, err)
+		}
+	}
+}
+
 // bhv: authsecret001
 func TestApiKeyAuthenticator_ASecretKeyIsSentAsItsValueAndNeverPrinted(t *testing.T) {
 	t.Parallel()
@@ -566,5 +583,36 @@ func TestApiKeyAuthenticator_ASecretKeyIsSentAsItsValueAndNeverPrinted(t *testin
 	}
 	if strings.Contains(fmt.Sprintf("%v %+v %#v", a, a, a), "abc123") {
 		t.Errorf("the authenticator printed the key")
+	}
+}
+
+// bhv: merged170
+func TestApiKeyAuthenticator_AQueryKeyFromAProviderFunctionIsObtainedOncePerCall(t *testing.T) {
+	t.Parallel()
+	calls := 0
+	provider := func(ctx context.Context) (string, error) {
+		calls++
+		return "abc123", nil
+	}
+	a, err := auth.NewApiKeyAuthenticatorWithProvider("https://api.example.com", "api_key", provider, auth.ApiKeyLocationQuery)
+	if err != nil {
+		t.Fatalf("NewApiKeyAuthenticatorWithProvider failed: %v", err)
+	}
+	params, err := a.QueryParamsOrErrorContext(context.Background())
+	if err != nil || params["api_key"] != "abc123" {
+		t.Fatalf("expected the query key to be sent, got %v and %v", params, err)
+	}
+	if calls != 1 {
+		t.Errorf("expected one call to the provider for one request, got %d", calls)
+	}
+}
+
+// bhv: merged340
+func TestApiKeyAuthenticator_TwoAuthenticatorsWithEqualCredentialsAreNeverEqual(t *testing.T) {
+	t.Parallel()
+	a := mustApiKey(t, "https://api.example.com", "api_key", "abc123", auth.ApiKeyLocationQuery)
+	b := mustApiKey(t, "https://api.example.com", "api_key", "abc123", auth.ApiKeyLocationQuery)
+	if a == b {
+		t.Errorf("two authenticators built from equal credentials must be distinct values")
 	}
 }

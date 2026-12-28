@@ -248,8 +248,8 @@ describe("OpenTelemetryCallHook", () => {
     }
   });
 
-  // bhv: langnode205
-  test("the instruments and an error span carry no description", async () => {
+  // bhv: merged246
+  test("metric instruments carry a name and a unit but no description", async () => {
     const { hook, exporter, points } = telemetry();
 
     run(hook, {
@@ -481,6 +481,38 @@ describe("OpenTelemetryCallHook", () => {
 
     expect(headers).toEqual({
       "x-marker": exporter.getFinishedSpans()[0]!.spanContext().spanId,
+    });
+  });
+
+  // bhv: merged262
+  test("the adapter writes trace headers through the globally installed propagator", () => {
+    const exporter = new InMemorySpanExporter();
+    const marker: TextMapPropagator = {
+      inject: (from, carrier, setter) =>
+        setter.set(
+          carrier,
+          "x-global-marker",
+          trace.getSpanContext(from)!.spanId,
+        ),
+      extract: (from) => from,
+      fields: () => ["x-global-marker"],
+    };
+    const hook = createOpenTelemetryCallHook({
+      tracerProvider: new BasicTracerProvider({
+        spanProcessors: [new SimpleSpanProcessor(exporter)],
+      }),
+    });
+    const headers: Record<string, string> = {};
+
+    propagation.setGlobalPropagator(marker);
+    try {
+      run(hook, ok, headers);
+    } finally {
+      propagation.setGlobalPropagator(new W3CTraceContextPropagator());
+    }
+
+    expect(headers).toEqual({
+      "x-global-marker": exporter.getFinishedSpans()[0]!.spanContext().spanId,
     });
   });
 

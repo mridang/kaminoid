@@ -10,7 +10,7 @@ public class TransportOptionsTest
 {
     [Fact(DisplayName = "the verifySsl option defaults to true")]
     [Trait("bhv", "options043")]
-    public void VerifySslDefaultsToTrue()
+    public void TheVerifysslOptionDefaultsToTrue()
     {
         var opts = TransportOptions.Builder().Build();
         Assert.True(opts.VerifySsl);
@@ -18,7 +18,7 @@ public class TransportOptionsTest
 
     [Fact(DisplayName = "the CA certificate path is unset by default")]
     [Trait("bhv", "options018")]
-    public void CaCertPathDefaultsToNull()
+    public void TheCaCertificatePathIsUnsetByDefault()
     {
         var opts = TransportOptions.Builder().Build();
         Assert.Null(opts.CaCertPath);
@@ -26,7 +26,7 @@ public class TransportOptionsTest
 
     [Fact(DisplayName = "the proxy is unset by default")]
     [Trait("bhv", "options032")]
-    public void ProxyDefaultsToNull()
+    public void TheProxyIsUnsetByDefault()
     {
         var opts = TransportOptions.Builder().Build();
         Assert.Null(opts.Proxy);
@@ -58,21 +58,21 @@ public class TransportOptionsTest
 
     [Fact(DisplayName = "the followRedirects option defaults to true")]
     [Trait("bhv", "options020")]
-    public void FollowRedirectsDefaultsToTrue()
+    public void TheFollowredirectsOptionDefaultsToTrue()
     {
         var opts = TransportOptions.Builder().Build();
         Assert.True(opts.FollowRedirects);
     }
 
-    [Fact(DisplayName = "the maxRedirects option defaults to null")]
+    [Fact(DisplayName = "the max redirects option is unset by default and reads back as null")]
     [Trait("bhv", "options025")]
-    public void MaxRedirectsDefaultsToNull()
+    public void TheMaxRedirectsOptionIsUnsetByDefaultAndReadsBackAsNull()
     {
         var opts = TransportOptions.Builder().Build();
         Assert.Null(opts.MaxRedirects);
     }
 
-    [Fact(DisplayName = "user agent defaults to non empty string")]
+    [Fact(DisplayName = "user Agent defaults to non empty string")]
     [Trait("bhv", "options041")]
     public void UserAgentDefaultsToNonEmptyString()
     {
@@ -80,7 +80,7 @@ public class TransportOptionsTest
         Assert.Equal("{{{userAgentDefault}}}", opts.UserAgent);
     }
 
-    [Fact(DisplayName = "user agent defaults to the published artifact name version and language")]
+    [Fact(DisplayName = "user Agent defaults to the published artifact name version and language")]
     [Trait("bhv", "options042")]
     public void UserAgentDefaultsToThePublishedArtifactNameVersionAndLanguage()
     {
@@ -96,7 +96,7 @@ public class TransportOptionsTest
         Assert.Contains("/" + {{clientClassName}}.SdkVersion + " ", TransportOptions.Builder().Build().UserAgent, StringComparison.Ordinal);
     }
 
-    [Fact(DisplayName = "max retries is set by the builder and by the constructor 0 disabling retries")]
+    [Fact(DisplayName = "max Retries is set by the builder and by the constructor 0 disabling retries")]
     [Trait("bhv", "options027")]
     public void MaxRetriesIsSetByTheBuilderAndByTheConstructor0DisablingRetries()
     {
@@ -110,14 +110,14 @@ public class TransportOptionsTest
         Assert.Equal(3, fromConstructor.MaxRetries);
     }
 
-    [Theory(DisplayName = "an idempotency header name that is not a valid header name is refused")]
+    [Theory(DisplayName = "an idempotency header is off by default, and a name that is not a valid header name is refused when the transport options are built")]
     [Trait("bhv", "retries069")]
     [InlineData("")]
     [InlineData("Idempotency Key")]
     [InlineData("Idempotency:Key")]
     [InlineData("Key\r\nX-Other")]
     [InlineData("Cl\u00e9")]
-    public void AnIdempotencyHeaderNameThatIsNotAValidHeaderNameIsRefused(string name)
+    public void AnIdempotencyHeaderIsOffByDefaultAndANameThatIsNotAValidHeaderNameIsRefusedWhenTheTransportOptionsAreBuilt(string name)
     {
         var refused = Assert.Throws<ArgumentException>(
             () => TransportOptions.Builder().IdempotencyHeader(name).Build());
@@ -130,13 +130,13 @@ public class TransportOptionsTest
             TransportOptions.Builder().IdempotencyHeader("{{idempotency.exampleHeader}}").Build().IdempotencyHeader);
     }
 
-    [Theory(DisplayName = "an attempt header name that is not a valid header name is refused")]
+    [Theory(DisplayName = "an attempt header is off by default and a name that is not a valid header name is refused")]
     [Trait("bhv", "retries962")]
     [InlineData("")]
     [InlineData("Attempt Number")]
     [InlineData("Attempt:")]
     [InlineData("Attempt\r\nX-Evil")]
-    public void AnAttemptHeaderNameThatIsNotAValidHeaderNameIsRefused(string name)
+    public void AnAttemptHeaderIsOffByDefaultAndANameThatIsNotAValidHeaderNameIsRefused(string name)
     {
         var refused = Assert.Throws<ArgumentException>(
             () => TransportOptions.Builder().AttemptHeader(name).Build());
@@ -170,7 +170,7 @@ public class TransportOptionsTest
         Assert.Contains("X-Custom=value", text, StringComparison.Ordinal);
     }
 
-    [Fact(DisplayName = "default headers defaults to empty map")]
+    [Fact(DisplayName = "default Headers defaults to empty map")]
     [Trait("bhv", "options019")]
     public void DefaultHeadersDefaultsToEmptyMap()
     {
@@ -178,9 +178,9 @@ public class TransportOptionsTest
         Assert.Empty(opts.DefaultHeaders);
     }
 
-    [Fact(DisplayName = "the retry limit defaults to 2")]
+    [Fact(DisplayName = "the retry limit defaults to two retries")]
     [Trait("bhv", "options026")]
-    public void MaxRetriesDefaultsTo2()
+    public void TheRetryLimitDefaultsToTwoRetries()
     {
         Assert.Equal(2, TransportOptions.Builder().Build().MaxRetries);
         Assert.Equal(0, TransportOptions.Builder().MaxRetries(0).Build().MaxRetries);
@@ -195,7 +195,7 @@ public class TransportOptionsTest
         Assert.StartsWith("Invalid maxRetries: must be a non-negative integer (got -1)", refused.Message, StringComparison.Ordinal);
     }
 
-    [Fact(DisplayName = "inject request id defaults to false")]
+    [Fact(DisplayName = "inject request ID defaults to false")]
     [Trait("bhv", "options022")]
     public void InjectRequestIdDefaultsToFalse()
     {
@@ -203,9 +203,9 @@ public class TransportOptionsTest
         Assert.False(opts.InjectRequestId);
     }
 
-    [Fact(DisplayName = "the builder carries every field it was given onto the built object")]
+    [Fact(DisplayName = "the builder carries every field that is set onto the built object")]
     [Trait("bhv", "config010")]
-    public void BuilderSetsAllFields()
+    public void TheBuilderCarriesEveryFieldThatIsSetOntoTheBuiltObject()
     {
         var opts = TransportOptions.Builder()
             .VerifySsl(false)
@@ -232,7 +232,7 @@ public class TransportOptionsTest
 
     [Fact(DisplayName = "the followRedirects option defaults to true with a null maxRedirects")]
     [Trait("bhv", "options021")]
-    public void FollowRedirectsDefaultsToTrueWithNullMaxRedirects()
+    public void TheFollowredirectsOptionDefaultsToTrueWithANullMaxredirects()
     {
         var opts = TransportOptions.Builder()
             .FollowRedirects(true)
@@ -295,7 +295,7 @@ public class TransportOptionsTest
             StringComparison.Ordinal);
     }
 
-    [Fact(DisplayName = "a negative max redirects is rejected at configuration")]
+    [Fact(DisplayName = "a negative max Redirects is rejected at configuration")]
     [Trait("bhv", "options045")]
     public void ANegativeMaxRedirectsIsRejectedAtConfiguration()
     {
@@ -318,7 +318,7 @@ public class TransportOptionsTest
 
     [Fact(DisplayName = "an invalid proxy URL is refused")]
     [Trait("bhv", "options024")]
-    public void InvalidProxyURLThrowsError()
+    public void AnInvalidProxyUrlIsRefused()
     {
         var ex = Assert.Throws<ArgumentException>(() =>
             TransportOptions.Builder().Proxy("not a valid url").Build());
@@ -430,7 +430,7 @@ public class TransportOptionsTest
         Assert.Same(builder, builder.InjectRequestId(false));
     }
 
-    [Fact(DisplayName = "accumulates headers from default header calls")]
+    [Fact(DisplayName = "accumulates headers from default Header calls")]
     [Trait("bhv", "options012")]
     public void AccumulatesHeadersFromDefaultHeaderCalls()
     {
@@ -444,7 +444,7 @@ public class TransportOptionsTest
         Assert.Equal("two", opts.DefaultHeaders["X-Second"]);
     }
 
-    [Fact(DisplayName = "merges headers from default headers call")]
+    [Fact(DisplayName = "merges headers from default Headers call")]
     [Trait("bhv", "options028")]
     public void MergesHeadersFromDefaultHeadersCall()
     {
@@ -482,7 +482,7 @@ public class TransportOptionsTest
 
     [Fact(DisplayName = "two objects built from one builder are separate instances")]
     [Trait("bhv", "config006")]
-    public void BuilderProducesIndependentInstances()
+    public void TwoObjectsBuiltFromOneBuilderAreSeparateInstances()
     {
         var builder = TransportOptions.Builder().VerifySsl(false);
         var first = builder.Build();
@@ -496,7 +496,7 @@ public class TransportOptionsTest
 
     [Fact(DisplayName = "a timeout that is set is read back")]
     [Trait("bhv", "options036")]
-    public void SettingTimeoutTo5000IsAccessible()
+    public void ATimeoutThatIsSetIsReadBack()
     {
         var opts = TransportOptions.Builder().Timeout(5000).Build();
         Assert.Equal(5000, opts.Timeout);
@@ -529,16 +529,16 @@ public class TransportOptionsTest
     public void SettingProxyIsSupportedOnAllPlatforms()
     {
         // Proxy configuration must not throw on any .NET platform.
-        var exception = Record.Exception(() =>
-            TransportOptions.Builder().Proxy("http://proxy.example.com:8080").Build());
-        Assert.Null(exception);
+        var options = TransportOptions.Builder().Proxy("http://proxy.example.com:8080").Build();
+
+        Assert.Equal("http://proxy.example.com:8080", options.Proxy);
     }
 
     // Injected transport and cancellation
 
-    [Fact(DisplayName = "the cancellation token defaults to none when none is supplied")]
-    [Trait("bhv", "langcsharp057")]
-    public void TheCancellationTokenDefaultsToNoneWhenNoneIsSupplied()
+    [Fact(DisplayName = "the cancellation handle is unset when none is supplied")]
+    [Trait("bhv", "merged266")]
+    public void TheCancellationHandleIsUnsetWhenNoneIsSupplied()
     {
         Assert.Equal(CancellationToken.None, TransportOptions.Builder().Build().CancellationToken);
     }
@@ -696,7 +696,7 @@ public class TransportOptionsTest
         Assert.True(built.FollowRedirects);
     }
 
-    [Fact(DisplayName = "a user agent set on transport options is kept as given and none sends no user agent header")]
+    [Fact(DisplayName = "a user agent set on transport options is kept as given and none sends no User-Agent header")]
     [Trait("bhv", "options061")]
     public void AUserAgentSetOnTransportOptionsIsKeptAsGivenAndNoneSendsNoUserAgentHeader()
     {
@@ -739,9 +739,9 @@ public class TransportOptionsTest
         Assert.DoesNotContain("proxy-secret", withProxy, StringComparison.Ordinal);
     }
 
-    [Fact(DisplayName = "the printable transport options mask a proxy user name that stands alone")]
-    [Trait("bhv", "langcsharp084")]
-    public void ThePrintableTransportOptionsMaskAProxyUserNameThatStandsAlone()
+    [Fact(DisplayName = "a proxy user name that stands alone is masked in the printable transport options")]
+    [Trait("bhv", "merged168")]
+    public void AProxyUserNameThatStandsAloneIsMaskedInThePrintableTransportOptions()
     {
         string text = TransportOptions.Builder().Proxy("http://tok3n@proxy.example.com:8080").Build().ToString();
 
@@ -768,7 +768,7 @@ public class TransportOptionsTest
 
     [Fact(DisplayName = "a value that is not an HTTP connection, or a ready-made connection combined with a CA bundle, is refused when the options are built")]
     [Trait("bhv", "misc186")]
-    public void ANonConnectionHTTPConnectionValueOrOneWithACABundleIsRefusedWhenBuilt()
+    public void AValueThatIsNotAnHttpConnectionOrAReadyMadeConnectionCombinedWithACaBundleIsRefusedWhenTheOptionsAreBuilt()
     {
         var builder = TransportOptions.Builder().HttpClient(new HttpClient()).CaCertPath("/tmp/ca.pem");
 

@@ -46,7 +46,7 @@ import Testing
 
   // bhv: operations119
   @Test("place order with http info returns the full result with its status code")
-  func testPlaceOrderWithHttpInfo() async throws {
+  func testPlaceOrderWithHttpInfoReturnsTheFullResultWithItsStatusCode() async throws {
     let api = storeApiForIntegration()
 
     let order = Order()
@@ -68,7 +68,7 @@ import Testing
 
   // bhv: operations105
   @Test("get order by id with http info returns the full result with its status code")
-  func testGetOrderByIdWithHttpInfo() async throws {
+  func testGetOrderByIdWithHttpInfoReturnsTheFullResultWithItsStatusCode() async throws {
     let api = storeApiForIntegration()
 
     let result = try await api.getOrderByIdWithHTTPInfo(orderId: 1)
@@ -95,7 +95,7 @@ import Testing
 
   // bhv: operations103
   @Test("get inventory with http info returns the full result with its status code")
-  func testGetInventoryWithHttpInfo() async throws {
+  func testGetInventoryWithHttpInfoReturnsTheFullResultWithItsStatusCode() async throws {
     let api = storeApiForIntegration()
 
     let result = try await api.getInventoryWithHTTPInfo()
@@ -337,6 +337,18 @@ import Testing
     #expect(try ObjectSerializer.serialize(account).contains("\"password\":\"\(marker)\""))
   }
 
+  // bhv: merged188
+  @Test("a secret held by a nested model is masked at any depth")
+  func testASecretHeldByANestedModelIsMaskedAtAnyDepth() throws {
+    let marker = ["hid", "den"].joined()
+    let nested = [["account": Account(username: "u", password: SecretString(marker))]]
+    #expect(!String(describing: nested).contains(marker))
+    #expect(!String(reflecting: nested).contains(marker))
+    var dumped = ""
+    dump(nested, to: &dumped)
+    #expect(!dumped.contains(marker))
+  }
+
   // bhv: operations118
   @Test("placing an order that fails with a server error raises the server error")
   func testPlacingAnOrderThatFailsWithAServerErrorRaisesTheServerError() async throws {
@@ -374,7 +386,7 @@ import Testing
    * header, never as the case name or a type-qualified description. */
   // bhv: operations122
   @Test("get by swatch sends the enum wire value in the path, query and header")
-  func testTestGetBySwatchSendsTheEnumWireValueInPathQueryAndHeader() async throws {
+  func testGetBySwatchSendsTheEnumWireValueInThePathQueryAndHeader() async throws {
     let mockClient = MockApiClient()
     mockClient.responseBody = "{\"id\":1}"
     let config = ConfigurationBuilder().baseURL("https://example.com").build()
@@ -490,7 +502,7 @@ import Testing
 
   /* A date-time response header is read into Date, the SDK's date-time type. */
   // bhv: headers800
-  @Test("a date time response header is read into the date time type")
+  @Test("a date-time response header is read into the date-time type")
   func testADateTimeResponseHeaderIsReadIntoTheDateTimeType() throws {
     let headers = try GetMemoResponseHeaders.from(["x-expires-at": "2024-05-06T07:08:09.123+02:00"])
 
@@ -500,7 +512,7 @@ import Testing
 
   /* A date-time response header that is not RFC 3339 raises a SerializationException naming the header. */
   // bhv: headers801
-  @Test("a date time response header that is not rfc 3339 raises a serialization error")
+  @Test("a date-time response header that is not rfc3339 raises a serialization error")
   func testADateTimeResponseHeaderThatIsNotRfc3339RaisesASerializationError() throws {
     do {
       _ = try GetMemoResponseHeaders.from(["x-expires-at": "soon"])
@@ -515,7 +527,10 @@ import Testing
   @Test(
     "a header declared on a 404 response is read in its declared type whatever the case of its name, and an absent one stays empty"
   )
-  func testA404ResponseHeaderIsReadIntoThe404HeadersTypeLeavingAbsentOnesEmpty() throws {
+  func
+    testAHeaderDeclaredOnA404ResponseIsReadInItsDeclaredTypeWhateverTheCaseOfItsNameAndAnAbsentOneStaysEmpty()
+    throws
+  {
     let headers = try GetMemo404ResponseHeaders.from(["x-request-id": "r1", "RETRY-AFTER": "7"])
 
     #expect(headers.xRequestId == "r1")
@@ -531,7 +546,7 @@ import Testing
   @Test(
     "a header declared on a 5XX response is read in its declared type, and an absent one stays empty"
   )
-  func testA5XXResponseHeaderIsReadIntoTheServerHeadersTypeLeavingAbsentOnesEmpty() throws {
+  func testAHeaderDeclaredOnA5xxResponseIsReadInItsDeclaredTypeAndAnAbsentOneStaysEmpty() throws {
     let headers = try GetMemoServerResponseHeaders.from(["x-trace-id": "t1"])
 
     #expect(headers.xTraceId == "t1")

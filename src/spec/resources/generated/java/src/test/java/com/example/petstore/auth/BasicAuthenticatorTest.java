@@ -65,8 +65,8 @@ class BasicAuthenticatorTest {
 
   @Test
   @Tag("authbasic004")
-  @DisplayName("non-ASCII credentials are encoded as UTF-8")
-  void nonAsciiCredentialsAreEncodedAsUtf8() {
+  @DisplayName("non-ASCII credentials are encoded with the UTF-8 character set")
+  void nonAsciiCredentialsAreEncodedWithTheUtf8CharacterSet() {
     BasicAuthenticator auth =
         new BasicAuthenticator("https://api.example.com", "ünïcødé", "pässwörd");
     assertEquals(
@@ -103,7 +103,7 @@ class BasicAuthenticatorTest {
   @Test
   @Tag("authbasic005")
   @DisplayName("the string form of a basic authenticator never contains the password")
-  void passwordIsNotLeakedInDefaultToString() {
+  void theStringFormOfABasicAuthenticatorNeverContainsThePassword() {
     // authenticator-secret-in-default-string-repr: the default toString()
     // must never expose the stored password.
     BasicAuthenticator auth = new BasicAuthenticator("https://api.example.com", "alice", "s3cret");
@@ -116,8 +116,8 @@ class BasicAuthenticatorTest {
    */
   @Test
   @Tag("authbasic006")
-  @DisplayName("the string form of a basic authenticator masks the password")
-  void redactsSecret() {
+  @DisplayName("the string form of the basic scheme masks the password")
+  void theStringFormOfTheBasicSchemeMasksThePassword() {
     BasicAuthenticator auth = new BasicAuthenticator("https://api.example.com", "alice", "s3cret");
     String repr = auth.toString();
     assertFalse(repr.contains("s3cret"));
@@ -234,7 +234,7 @@ class BasicAuthenticatorTest {
   @Test
   @Tag("authdigest704")
   @DisplayName("a challenge without qop is answered in the RFC 2069 form")
-  void challengeWithoutQopIsAnsweredInTheRFC2069Form() {
+  void challengeWithoutQopIsAnsweredInTheRfc2069Form() {
     DigestAuthenticator plain = rfcDigest();
     assertTrue(
         plain.acceptChallenge(
@@ -292,8 +292,8 @@ class BasicAuthenticatorTest {
 
   @Test
   @Tag("authdigest706")
-  @DisplayName("refuses bad credentials at construction and masks the password")
-  void refusesBadCredentialsAtConstructionAndMasksThePassword() {
+  @DisplayName("unusable credentials fail at construction and the password is masked")
+  void unusableCredentialsFailAtConstructionAndThePasswordIsMasked() {
     String secret = String.join("", "s3", "cret");
     IllegalArgumentException empty =
         assertThrows(

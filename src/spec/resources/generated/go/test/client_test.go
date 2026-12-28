@@ -98,7 +98,7 @@ func TestClient_ConstructWithAuthenticatorAndTransportOptions(t *testing.T) {
 // forwards the Bearer constructor's ErrInvalidBearerToken for an empty,
 // whitespace-only, CRLF-bearing or non-ASCII token instead of panicking.
 // bhv: lifecycle017
-func TestClient_WithTokenTakesATokenProviderInsteadOfAToken(t *testing.T) {
+func TestClient_AClientBuiltWithATokenProviderAsksItForTheToken(t *testing.T) {
 	t.Parallel()
 	var seen []string
 	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -184,7 +184,7 @@ func TestClient_TheClientExposesEveryAPIGroup(t *testing.T) {
 // short group name (client.Pet, client.Store) to match the other SDKs, not the
 // type-suffixed name (client.PetApi). Pin the canonical accessors explicitly so
 // a regression in the field naming is caught regardless of the generic loop above.
-// bhv: langgo023
+// bhv: merged231
 func TestClient_ClientSubAccessorsUseShortGroupNames(t *testing.T) {
 	t.Parallel()
 	authenticator := mustBearer(t, "/api/v3", "test-token")
@@ -437,7 +437,7 @@ func TestClient_ABearerAuthenticatorRefusesAnEmptyToken(t *testing.T) {
 }
 
 // bhv: lifecycle006
-func TestClient_TheBearerAuthenticatorRejectsCRLFAndNonASCIICharactersPerRFC7230(t *testing.T) {
+func TestClient_TheBearerAuthenticatorRejectsCrlfAndNonAsciiCharactersThatRfc7230Forbids(t *testing.T) {
 	t.Parallel()
 	for _, bad := range []string{"tok\r\nInjected: yes", "ñoño"} {
 		if _, err := auth.NewBearerAuthenticator("/api/v3", bad); !errors.Is(err, auth.ErrInvalidBearerToken) {
@@ -705,6 +705,43 @@ func TestClient_TheCallHookReachesEveryAPIGroupOfTheClient(t *testing.T) {
 	}
 }
 
+// Every constructor and factory hands the configured call hook to the client it builds.
+// bhv: merged236
+func TestClient_EveryClientFactoryPassesTheCallHookOnToTheClientItBuilds(t *testing.T) {
+	t.Parallel()
+	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	factories := map[string]func(hook *hookRecorder) (*petstore.Client, error){
+		"New": func(hook *hookRecorder) (*petstore.Client, error) {
+			return petstore.NewClient(mustBearer(t, server.URL, "test-token"), nil, petstore.WithCallHook(hook)), nil
+		},
+		"WithToken": func(hook *hookRecorder) (*petstore.Client, error) {
+			return petstore.NewClientWithToken(server.URL, "test-token", nil, petstore.WithCallHook(hook))
+		},
+		"WithCredentials": func(hook *hookRecorder) (*petstore.Client, error) {
+			return petstore.NewClientWithCredentials(server.URL, petstore.Credentials{}, nil, petstore.WithCallHook(hook))
+		},
+		"WithAuthenticator": func(hook *hookRecorder) (*petstore.Client, error) {
+			return petstore.NewClientWithAuthenticator(mustBearer(t, server.URL, "test-token"), nil, petstore.WithCallHook(hook)), nil
+		},
+	}
+	for name, build := range factories {
+		hook := &hookRecorder{}
+		client, err := build(hook)
+		if err != nil {
+			t.Fatalf("%s: failed to build the client: %v", name, err)
+		}
+		if _, err := client.Request(context.Background(), "GET", "/", nil, nil, nil); err != nil {
+			t.Fatalf("%s: the call failed: %v", name, err)
+		}
+		if starts, _ := hook.counts(); starts != 1 {
+			t.Errorf("%s: expected the call hook to fire once on the built client, got %d starts", name, starts)
+		}
+		_ = client.Close()
+	}
+}
+
 // A token provider takes precedence over the same token read from the environment.
 // bhv: auth038
 func TestClient_APassedTokenProviderIsUsedEvenWhenTheEnvironmentHoldsAToken(t *testing.T) {
@@ -773,6 +810,30 @@ func (rt *lifecycleRoundTripper) RoundTrip(req *http.Request) (*http.Response, e
 		Body:       io.NopCloser(strings.NewReader(`{"id":1,"name":"Test","photoUrls":[]}`)),
 		Request:    req,
 	}, nil
+}
+
+// An injected transport is shared by every API group of a client.
+// bhv: merged134
+func TestClient_AnInjectedTransportIsSharedByEveryAPIGroupOfAClient(t *testing.T) {
+	t.Parallel()
+	rt := &lifecycleRoundTripper{}
+	opts, err := petstore.NewTransportOptionsBuilder().RoundTripper(rt).Build()
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	client, err := petstore.NewClientWithToken("https://api.example.com", "test-token", opts)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	defer func() { _ = client.Close() }()
+
+	if _, err := client.Pet.GetPetById(context.Background(), int64(1), nil); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	_, _ = client.Store.CountShelves(context.Background())
+	if got := rt.hits.Load(); got != 2 {
+		t.Errorf("expected the calls of both API groups to use the injected transport, got %d requests", got)
+	}
 }
 
 // A client built with a caller-supplied transport sends its requests through that transport.
@@ -977,7 +1038,7 @@ func TestClient_ClosingTheSDKClientDoesNotCloseAnHTTPClientOrSessionTheCallerSup
 
 // Cancelling a call through its own context stops that request at once.
 // bhv: transport084
-func TestClient_CancellingTheCallStopsTheRequestAtOnce(t *testing.T) {
+func TestClient_CancellingACallThroughItsOwnHandleStopsTheRequestAtOnce(t *testing.T) {
 	t.Parallel()
 	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		select {
@@ -1000,6 +1061,32 @@ func TestClient_CancellingTheCallStopsTheRequestAtOnce(t *testing.T) {
 	}
 	if !errors.Is(err, context.Canceled) {
 		t.Errorf("expected context.Canceled, got %v", err)
+	}
+}
+
+// A call cancelled while it waits to retry sends nothing more once it is cancelled.
+// bhv: transport084
+func TestClient_ACancelledCallWaitingToRetrySendsNothingMoreAfterTheCancel(t *testing.T) {
+	t.Parallel()
+	var hits atomic.Int32
+	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		w.Header().Set("Retry-After", "5")
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	client, err := petstore.NewClientWithToken(server.URL, "test-token", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = client.Close() }()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	time.AfterFunc(100*time.Millisecond, cancel)
+	_, _ = client.Pet.GetPetById(ctx, int64(1), nil)
+	after := hits.Load()
+	time.Sleep(200 * time.Millisecond)
+	if got := hits.Load(); got != after {
+		t.Errorf("expected no request after the cancel, got %d more", got-after)
 	}
 }
 
@@ -1752,6 +1839,25 @@ func TestClient_TheRequestMethodReportsTheCallToTheCallHookWithTheOperationIdReq
 	}
 }
 
+// The url template of a request keeps the query written in its path.
+// bhv: merged339
+func TestClient_TheURLTemplateOfARequestKeepsTheQueryWrittenInItsPath(t *testing.T) {
+	t.Parallel()
+	hook := &hookRecorder{}
+	client, _, _ := newUndocumentedClient(t, nil, answerJSON(`{}`), petstore.WithCallHook(hook))
+
+	if _, err := client.Request(context.Background(), "get", "/v1/things?sort=asc", nil, nil, nil); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	if len(hook.infos) != 1 {
+		t.Fatalf("expected one call to the call hook, got %d", len(hook.infos))
+	}
+	if got := hook.infos[0].URLTemplate; got != "/v1/things?sort=asc" {
+		t.Errorf("expected the url template to keep the query of the path, got %q", got)
+	}
+}
+
 // The request method ends a call that was cancelled before or during the request with the cancellation error of the language, and a per-call timeout shorter than the answer raises the network timeout error.
 // bhv: options812
 func TestClient_TheRequestMethodEndsACallThatWasCancelledBeforeOrDuringTheRequestWithTheCancellationErrorOfTheLanguageAndAPerCallTimeoutShorterThanTheAnswerRaisesTheNetworkTimeoutError(t *testing.T) {
@@ -1816,7 +1922,7 @@ func TestClient_TheRequestMethodSendsAnAbsoluteURLAsItIsAndAPathWithAQueryKeepsI
 
 // The request method sends an absolute URL on another origin than the base URL without the credential of the client, and never treats a URL that hides its host behind user information as the base URL.
 // bhv: options950
-func TestClient_TheRequestMethodSendsAnAbsoluteURLOnAnotherOriginWithoutTheCredentialOfTheClient(t *testing.T) {
+func TestClient_TheRequestMethodSendsAnAbsoluteUrlOnAnotherOriginWithoutTheClientCredentialAndNeverSendsTheCredentialToAUrlThatHidesItsHostBehindUserInformation(t *testing.T) {
 	t.Parallel()
 	client, calls, address := newUndocumentedClient(t, nil, answerJSON(`{}`))
 	_, otherCalls, otherAddress := newUndocumentedClient(t, nil, answerJSON(`{}`))
@@ -1843,7 +1949,7 @@ func TestClient_TheRequestMethodSendsAnAbsoluteURLOnAnotherOriginWithoutTheCrede
 
 // The request method sends the credential of the client to an absolute URL on the origin of the base URL and to the origins the call allows, and to no other.
 // bhv: options951
-func TestClient_TheRequestMethodSendsTheCredentialOfTheClientToTheOriginOfTheBaseURLAndToTheOriginsTheCallAllows(t *testing.T) {
+func TestClient_TheRequestMethodSendsTheCredentialOfTheClientToAnAbsoluteUrlOnTheOriginOfTheBaseUrlAndToTheOriginsTheCallAllowsAndToNoOther(t *testing.T) {
 	t.Parallel()
 	client, calls, address := newUndocumentedClient(t, nil, answerJSON(`{}`))
 	_, otherCalls, otherAddress := newUndocumentedClient(t, nil, answerJSON(`{}`))
@@ -1863,5 +1969,60 @@ func TestClient_TheRequestMethodSendsTheCredentialOfTheClientToTheOriginOfTheBas
 	got := otherCalls()
 	if len(got) != 2 || got[0].header.Get("Authorization") != "Bearer test-token" || got[1].header.Get("Authorization") != "" {
 		t.Errorf("expected the credential for the allowed origin only, got %+v", got)
+	}
+}
+
+// bhv: merged232
+func TestClient_ClosingAClientReleasesItsTransportAtOnce(t *testing.T) {
+	t.Parallel()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+	transport, err := petstore.NewTransportOptionsBuilder().Build()
+	if err != nil {
+		t.Fatalf("Build failed: %v", err)
+	}
+	client, err := petstore.NewClientWithToken(server.URL, "tok", transport)
+	if err != nil {
+		t.Fatalf("NewClientWithToken failed: %v", err)
+	}
+	if err := client.Close(); err != nil {
+		t.Fatalf("Close failed: %v", err)
+	}
+	if _, err := client.Request(context.Background(), "GET", "/", nil, nil, nil); !errors.Is(err, petstore.ErrClientClosed) {
+		t.Errorf("expected a call after Close to fail with ErrClientClosed, got %v", err)
+	}
+}
+
+// bhv: merged239
+func TestClient_EveryNamedClientFactoryPassesTheDefaultQueryParametersOn(t *testing.T) {
+	t.Parallel()
+	seen := make(chan string, 2)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seen <- r.URL.Query().Get("trace")
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+	transport, err := petstore.NewTransportOptionsBuilder().Build()
+	if err != nil {
+		t.Fatalf("Build failed: %v", err)
+	}
+	defaults := petstore.WithDefaultQueryParams(map[string]any{"trace": "1"})
+	tokenClient, err := petstore.NewClientWithToken(server.URL, "tok", transport, defaults)
+	if err != nil {
+		t.Fatalf("NewClientWithToken failed: %v", err)
+	}
+	providerClient, err := petstore.NewClientWithTokenProvider(server.URL, func(ctx context.Context) (string, error) { return "tok", nil }, transport, defaults)
+	if err != nil {
+		t.Fatalf("NewClientWithTokenProvider failed: %v", err)
+	}
+	for _, client := range []*petstore.Client{tokenClient, providerClient} {
+		if _, err := client.Request(context.Background(), "GET", "/", nil, nil, nil); err != nil {
+			t.Fatalf("Request failed: %v", err)
+		}
+		if got := <-seen; got != "1" {
+			t.Errorf("expected the default query parameter trace=1 on every request, got %q", got)
+		}
 	}
 }

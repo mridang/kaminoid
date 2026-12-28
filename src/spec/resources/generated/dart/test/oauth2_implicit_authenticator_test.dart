@@ -71,7 +71,7 @@ void main() {
     );
 
     test(
-      'builds authorization url with state',
+      'the authorization url carries the state value',
       tags: ['authoauthtwoauthcode007'],
       () {
         final auth = _createAuthenticator();
@@ -174,7 +174,7 @@ void main() {
     );
 
     test(
-      'get host returns configured host',
+      'the authenticator reports the host it was configured with',
       tags: ['authoauthtwoauthcode014'],
       () {
         final auth = _createAuthenticator();
@@ -184,7 +184,7 @@ void main() {
     );
 
     test(
-      'the implicit authenticator hides its secrets when printed',
+      'the string form of the implicit scheme masks the access token',
       tags: ['authbasic006'],
       () {
         final auth = _createAuthenticator();
@@ -232,7 +232,7 @@ void main() {
     );
 
     test(
-      'the implicit flow builds an exact authorize URL with response type token and scopes separated by %20',
+      'the implicit flow builds an exact authorize URL with response type token and percent encoded scopes',
       tags: ['auth049'],
       () {
         expect(
@@ -273,7 +273,7 @@ void main() {
     );
 
     test(
-      'generated scheme wrapper uses its spec url and scopes',
+      'a generated scheme wrapper builds its authorization url from the spec',
       tags: ['authoauthtwoimplicit006'],
       () {
         final auth = BrowserAuthImplicitAuthenticator(

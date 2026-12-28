@@ -232,7 +232,7 @@ class TestOpenIdConnectAuthenticator:
         assert headers["Authorization"] == "Bearer oidc-tok"
 
     @pytest.mark.bhv("authoauthtwotokenmgr030")
-    def test_raises_when_no_api_client_injected(self) -> None:
+    def test_a_call_without_an_injected_api_client_raises_an_error(self) -> None:
         auth = _create_authenticator()
 
         with pytest.raises(RuntimeError) as exc_info:
@@ -240,7 +240,7 @@ class TestOpenIdConnectAuthenticator:
         assert type(exc_info.value) is RuntimeError
 
     @pytest.mark.bhv("authoauthtwoauthcode014")
-    def test_get_host_returns_configured_host(self) -> None:
+    def test_the_authenticator_reports_the_host_it_was_configured_with(self) -> None:
         auth = _create_authenticator()
 
         assert auth.get_host() == "https://api.example.com"
@@ -510,8 +510,8 @@ class TestDiscoveryDocumentIsChecked:
         assert exc_info.value.__cause__ is None
         assert "leaked-body" not in str(exc_info.value)
 
-    @pytest.mark.bhv("langpython231")
-    def test_a_discovery_document_that_does_not_parse_has_one_text_with_no_parser_detail(
+    @pytest.mark.bhv("merged061")
+    def test_a_discovery_document_that_does_not_parse_raises_the_serialization_error_with_no_parser_detail(
         self,
     ) -> None:
         auth = _create_authenticator()
@@ -558,15 +558,6 @@ class TestDiscoveryDocumentIsChecked:
             match=f"OIDC discovery document '{field}' must be an https URL",
         ):
             auth.build_authorization_url()
-
-    @pytest.mark.bhv("langpython188")
-    def test_a_loopback_http_endpoint_is_accepted(self) -> None:
-        auth = self._authenticator_serving(
-            authorization_endpoint="http://localhost:8080/authorize"
-        )
-        assert auth.build_authorization_url().startswith(
-            "http://localhost:8080/authorize?"
-        )
 
     @pytest.mark.parametrize("issuer", [{}, {"issuer": None}, {"issuer": 7}])
     @pytest.mark.bhv("authoidc050")
@@ -737,7 +728,7 @@ class TestDiscoveryCacheLifetime:
         assert len(api_client.requests) == 2
 
     @pytest.mark.bhv("authoidc055")
-    def test_a_discovery_request_answered_with_503_is_sent_again_under_the_retry_settings_of_the_transport(
+    def test_a_discovery_request_answered_with_a_503_is_sent_again_under_the_transport_retry_settings_and_the_authorization_url_is_then_built(
         self,
     ) -> None:
         answers = [
@@ -1373,7 +1364,7 @@ class TestOidcIdTokenValidation:
 
 class TestSavedTokens:
     @pytest.mark.bhv("authoidc950")
-    def test_a_token_restored_before_the_first_discovery_lets_the_open_id_connect_authenticator_authenticate_without_a_code_exchange_and_a_revoked_one_needs_a_new_exchange(
+    def test_a_token_restored_before_discovery_authenticates_without_a_code_exchange_and_after_it_is_revoked_the_authenticator_raises_the_must_exchange_code_error(
         self,
     ) -> None:
         auth, api_client = _create_authenticator_with_discovery()

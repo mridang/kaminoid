@@ -117,6 +117,24 @@ async fn place_order_without_an_argument_sends_no_body() {
     );
 }
 
+#[tokio::test]
+/* bhv: merged025 */
+async fn a_null_optional_argument_alongside_an_order_still_sends_the_order_as_a_json_body() {
+    let client = Arc::new(RecordingApiClient::new());
+    let config = ConfigurationBuilder::new().base_url("http://localhost").build();
+    let api = StoreApi::new(client.clone(), config, None);
+    let _ = api.place_order_with_http_info(Some(Order::new()), None).await;
+    let headers = client.headers.lock().unwrap();
+    assert_eq!(
+        Some(&"application/json".to_string()),
+        headers.get("Content-Type"),
+        "an order is sent as JSON even when the other optional argument is absent"
+    );
+    let body = client.body.lock().unwrap();
+    let body = body.as_ref().expect("the order body must be sent");
+    assert!(body.starts_with(b"{"), "the order body must be a JSON object");
+}
+
 /// A `content: application/json` query parameter is written by the SDK
 /// serializer: compact JSON with `/`, `<` and non-ASCII left unescaped, then
 /// percent-encoded by the query encoder.
@@ -443,7 +461,7 @@ async fn get_tree_decodes_the_self_recursive_model() {
 /// Schema defaults apply to absent properties.
 #[tokio::test]
 /* bhv: operations123 */
-async fn test_get_defaults_applies_the_schema_defaults_to_missing_fields() {
+async fn test_test_get_defaults_applies_the_schema_defaults_to_missing_fields() {
     let api = new_store_api_for_mock(200, "application/json", "{}");
     let defaults = api.get_defaults(None).await.expect("get_defaults failed");
     assert_eq!(defaults.retries, Some(3));
@@ -574,7 +592,7 @@ async fn an_operation_without_parameters_or_security_takes_per_call_headers() {
  * hyphenated form, whichever case the caller's value was parsed from. */
 #[tokio::test]
 /* bhv: operations124 */
-async fn test_get_order_by_tracking_id_puts_the_lowercase_uuid_in_the_path() {
+async fn test_test_get_order_by_tracking_id_puts_the_lowercase_uuid_in_the_path() {
     let client = Arc::new(RecordingApiClient::new());
     let config = ConfigurationBuilder::new().base_url("http://localhost").build();
     let api = StoreApi::new(client.clone(), config, None);
@@ -642,8 +660,8 @@ fn a_group_constructs_with_no_arguments() {
 /// Operations that declare no alternative request content-type carry no comment
 /// about a request-content-type selector that is not generated.
 #[test]
-/* bhv: langrust050 */
-fn operations_without_a_body_do_not_mention_a_content_type_selector() {
+/* bhv: merged251 */
+fn operations_without_a_request_body_do_not_mention_a_request_content_type_selector_in_their_docs() {
     let source = include_str!("../src/api/store_api.rs");
     assert!(!source.contains("optional-request-content-type-selector"));
     assert!(!source.contains("as request content-types"));
@@ -653,8 +671,8 @@ fn operations_without_a_body_do_not_mention_a_content_type_selector() {
 /// Parameter prose keeps its backticks as code spans instead of the HTML
 /// entity a double-brace tag would emit for each one.
 #[test]
-/* bhv: langrust051 */
-fn parameter_description_text_keeps_its_backtick_markup() {
+/* bhv: merged252 */
+fn parameter_description_prose_from_the_spec_reaches_the_generated_doc_comment_verbatim() {
     let source = include_str!("../src/api/store_api.rs");
     assert!(source.contains(
         "    /// * `q`: JSON-encoded query parameter (OAS `content`, not `schema`) (optional)\n"

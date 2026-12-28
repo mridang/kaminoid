@@ -94,7 +94,7 @@ test('the token request sends the configured scopes', function (): void {
     expect($request['body'] ?? '')->toContain('scope=read+write');
 })->group('authoauthtwoclientcred013');
 
-test('the authenticator host is the configured host', function (): void {
+test('the authenticator reports the host it was configured with', function (): void {
     $authenticator = new OAuth2ClientCredentialsAuthenticator(
         'https://api.example.com',
         'my-client-id',
@@ -106,7 +106,7 @@ test('the authenticator host is the configured host', function (): void {
     expect($authenticator->getHost())->toBe('https://api.example.com');
 })->group('authoauthtwoauthcode014');
 
-test('returns authorization bearer header', function (): void {
+test('the access token is returned as a bearer authorization header', function (): void {
     $client = new MockTokenApiClient();
     $client->enqueueResponse(new ApiHttpResponse(200, (string) json_encode([
         'access_token' => 'cc-token',
@@ -447,7 +447,8 @@ test('scheme wrapper sends the spec scopes to the spec token url', function (): 
     expect($client->capturedRequests[0]['body'] ?? '')->toContain('scope=' . str_replace('%20', '+', rawurlencode(implode(' ', ['pets:read', 'pets:write']))));
 })->group('authoauthtwoclientcred009');
 
-test('an empty client credentials environment variable counts as unset and fails naming it', function (): void {
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
+test('an empty environment variable for the client credentials scheme counts as unset and fails naming it', function (): void {
     $wrappers = 0;
     foreach (glob(__DIR__ . '/../lib/Auth/OAuth/*.php') ?: [] as $file) {
         $class = 'PetstoreClient\\Auth\\OAuth\\' . basename($file, '.php');
@@ -480,6 +481,38 @@ test('an empty client credentials environment variable counts as unset and fails
     }
     expect($wrappers)->toBeGreaterThan(0);
 })->group('authscheme013');
+
+test('an OAuth2 credential read from the environment without a line break is accepted', function (): void {
+    $wrappers = 0;
+    foreach (glob(__DIR__ . '/../lib/Auth/OAuth/*.php') ?: [] as $file) {
+        $class = 'PetstoreClient\\Auth\\OAuth\\' . basename($file, '.php');
+        if (!is_subclass_of($class, OAuth2ClientCredentialsAuthenticator::class)) {
+            continue;
+        }
+        $wrappers++;
+        $constants = (new \ReflectionClass($class))->getConstant('ENV_VARS');
+        \assert(is_array($constants));
+        $variables = [];
+        foreach ($constants as $name) {
+            \assert(is_string($name));
+            $variables[] = $name;
+        }
+        $saved = [];
+        foreach ($variables as $variable) {
+            $saved[$variable] = getenv($variable);
+            putenv($variable . '=set-value');
+        }
+        try {
+            $authenticator = (new \ReflectionClass($class))->newInstance('https://api.example.com');
+            expect($authenticator)->toBeInstanceOf($class);
+        } finally {
+            foreach ($saved as $variable => $value) {
+                putenv($value === false ? $variable : $variable . '=' . $value);
+            }
+        }
+    }
+    expect($wrappers)->toBeGreaterThan(0);
+})->group('merged143');
 
 test('the client credentials grant posts the declared scopes joined by a plus to the token URL', function (): void {
     $client = new MockTokenApiClient();
@@ -551,7 +584,7 @@ test('a new client credentials grant without expires in clears the expiry of the
 })->group('misc198');
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
-test('the client credentials authenticator sends its token parameters hands its token to the listener and revokes it with its own client authentication', function (): void {
+test('the client credentials authenticator sends its token parameters, hands its token to the listener and revokes it with its own client authentication', function (): void {
     $client = new MockTokenApiClient();
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $client->enqueueResponse(new ApiHttpResponse(200, '{"access_token":"tok1","expires_in":3600}', new ResponseHeaders([])));
@@ -583,7 +616,7 @@ test('the client credentials authenticator sends its token parameters hands its 
     expect($revocation['headers']['Authorization'] ?? null)->toBe('Basic ' . base64_encode('my-client-id:my-client-secret'));
 })->group('authoauthtwoclientcred950');
 
-test('an error of the token listener on the renewal after a 401 reaches the caller', function (): void {
+test('an error from the token listener on renewal after a 401 reaches the caller unchanged', function (): void {
     $server = RawServer::serve(<<<'PHP'
         str_starts_with($head, 'POST /token')
             ? replyJson($socket, 200, '{"access_token":"tok' . $hit . '"}')
@@ -602,3 +635,14 @@ test('an error of the token listener on the renewal after a 401 reaches the call
     expect(fn () => $client->request('GET', '/v1/things'))->toThrow($failure);
     expect($server->hits())->toBe(3);
 })->group('authintegration950');
+
+test('a client credentials authenticator refuses a missing client id or secret', function (): void {
+    // The constructor takes the client id and the secret as required arguments: a call that
+    // leaves either out is refused by the language before any authenticator exists.
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect(fn () => new OAuth2ClientCredentialsAuthenticator('https://api.example.com', 'id', 'https://auth.example.com/token', []))
+        ->toThrow(\ArgumentCountError::class);
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect(fn () => new OAuth2ClientCredentialsAuthenticator('https://api.example.com', 'https://auth.example.com/token', []))
+        ->toThrow(\ArgumentCountError::class);
+})->group('merged034');

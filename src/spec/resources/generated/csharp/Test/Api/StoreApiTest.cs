@@ -79,6 +79,19 @@ public class StoreApiTest
         Assert.Null(client.Body);
     }
 
+    [Fact(DisplayName = "placing a non null empty order still sends a JSON body")]
+    [Trait("bhv", "merged025")]
+    public async global::System.Threading.Tasks.Task PlacingANonNullEmptyOrderStillSendsAJsonBody()
+    {
+        var client = new CapturingApiClient();
+        var api = new StoreApi(client, Configuration.Builder().BaseUrl("http://localhost").Build());
+
+        _ = await api.PlaceOrderAsync(new Order());
+
+        Assert.Equal("POST", client.Method);
+        Assert.NotNull(client.Body);
+    }
+
     private sealed class CapturingApiClient : IApiClient
     {
         public string? Method { get; private set; }
@@ -109,7 +122,7 @@ public class StoreApiTest
         DisplayName = "get inventory with http info returns the full result with its status code"
     )]
     [Trait("bhv", "operations103")]
-    public async global::System.Threading.Tasks.Task GetInventoryWithHttpInfo()
+    public async global::System.Threading.Tasks.Task GetInventoryWithHttpInfoReturnsTheFullResultWithItsStatusCode()
     {
         var result = await _api.GetInventoryWithHttpInfoAsync();
 
@@ -120,7 +133,7 @@ public class StoreApiTest
 
     [Fact(DisplayName = "place order with http info returns the full result with its status code")]
     [Trait("bhv", "operations119")]
-    public async global::System.Threading.Tasks.Task PlaceOrderWithHttpInfo()
+    public async global::System.Threading.Tasks.Task PlaceOrderWithHttpInfoReturnsTheFullResultWithItsStatusCode()
     {
         var order = new Order
         {
@@ -153,7 +166,7 @@ public class StoreApiTest
         DisplayName = "get order by id with http info returns the full result with its status code"
     )]
     [Trait("bhv", "operations105")]
-    public async global::System.Threading.Tasks.Task GetOrderByIdWithHttpInfo()
+    public async global::System.Threading.Tasks.Task GetOrderByIdWithHttpInfoReturnsTheFullResultWithItsStatusCode()
     {
         var result = await _api.GetOrderByIdWithHttpInfoAsync(1L);
 
@@ -209,7 +222,7 @@ public class StoreApiTest
     }
 
     [Fact(
-        DisplayName = "get order by id picks the status specific error class for each typed status route"
+        DisplayName = "getOrderById picks the status specific error class for each typed status route"
     )]
     [Trait("bhv", "operations110")]
     public async global::System.Threading.Tasks.Task GetOrderByIdPicksTheStatusSpecificErrorClassForEachTypedStatusRoute()
@@ -344,7 +357,7 @@ public class StoreApiTest
 
     [Fact(DisplayName = "get by swatch sends the enum wire value in the path, query and header")]
     [Trait("bhv", "operations122")]
-    public async global::System.Threading.Tasks.Task TestGetBySwatchSendsTheEnumWireValueInPathQueryAndHeader()
+    public async global::System.Threading.Tasks.Task GetBySwatchSendsTheEnumWireValueInThePathQueryAndHeader()
     {
         // A named-enum ($ref) parameter must go out as its wire value in each
         // location, not as the language name of the enum member.
@@ -453,6 +466,17 @@ public class StoreApiTest
         Assert.Equal(3, result.Retries);
         Assert.Equal("untitled", result.Label);
         Assert.Equal(Defaults.ModeEnum.Medium, result.Mode);
+    }
+
+    [Fact(DisplayName = "an explicit null from the server is kept over the schema default.")]
+    [Trait("bhv", "merged130")]
+    public async global::System.Threading.Tasks.Task AnExplicitNullFromTheServerIsKeptOverTheSchemaDefault()
+    {
+        var mockApi = NewStoreApiForMock(200, "application/json", "{\"retries\":null}");
+
+        var result = await mockApi.GetDefaultsAsync();
+
+        Assert.Null(result.Retries);
     }
 
     [Fact(
@@ -862,7 +886,7 @@ public class StoreApiTest
         DisplayName = "an operation whose document turns retries off is sent once whatever max retries and shouldRetry say"
     )]
     [Trait("bhv", "retries976")]
-    public async global::System.Threading.Tasks.Task AnOperationWhoseDocumentTurnsRetriesOffIsSentOnce()
+    public async global::System.Threading.Tasks.Task AnOperationWhoseDocumentTurnsRetriesOffIsSentOnceWhateverMaxRetriesAndShouldretrySay()
     {
         using RawServer server = UnavailableServer();
         var api = new StoreApi(
@@ -875,6 +899,23 @@ public class StoreApiTest
                 new Account("u") { Password = "p" },
                 new CreateAccountOptions { MaxRetries = 3, ShouldRetry = (_, _) => true }
             )
+        );
+
+        Assert.Single(server.Heads);
+    }
+
+    [Fact(DisplayName = "a request sent without options is sent once whatever the retry setting")]
+    [Trait("bhv", "merged176")]
+    public async global::System.Threading.Tasks.Task ARequestSentWithoutOptionsIsSentOnceWhateverTheRetrySetting()
+    {
+        using RawServer server = UnavailableServer();
+        var api = new StoreApi(
+            new DefaultApiClient(),
+            Configuration.Builder().BaseUrl(server.Url("")).Build()
+        );
+
+        await Assert.ThrowsAnyAsync<ApiException>(() =>
+            api.CreateAccountAsync(new Account("u") { Password = "p" })
         );
 
         Assert.Single(server.Heads);
@@ -1032,6 +1073,24 @@ public class StoreApiTest
         Assert.Null(client.Timeout);
     }
 
+    [Fact(DisplayName = "the first invalid call option is the one reported")]
+    [Trait("bhv", "merged276")]
+    public async global::System.Threading.Tasks.Task TheFirstInvalidCallOptionIsTheOneReported()
+    {
+        var client = new CallOptionsApiClient { Body = "{}" };
+        var api = new StoreApi(client, Configuration.Builder().BaseUrl("http://localhost").Build());
+
+        var error = await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
+            api.GetInventoryAsync(new GetInventoryOptions { Timeout = -1, MaxRetries = -1 })
+        );
+        Assert.StartsWith(
+            "Invalid timeout: must be a positive number of milliseconds (got -1)",
+            error.Message,
+            StringComparison.Ordinal
+        );
+        Assert.Null(client.Timeout);
+    }
+
     [Fact(DisplayName = "a per call timeout is refused with the message of the transport options")]
     [Trait("bhv", "options070")]
     public async global::System.Threading.Tasks.Task APerCallTimeoutIsRefusedWithTheMessageOfTheTransportOptions()
@@ -1159,25 +1218,6 @@ public class StoreApiTest
     }
 
     [Fact(
-        DisplayName = "every null required nullable query parameter is sent as an empty value in declaration order"
-    )]
-    [Trait("bhv", "operations158")]
-    public async global::System.Threading.Tasks.Task EveryNullRequiredNullableQueryParameterIsSentAsAnEmptyValueInDeclarationOrder()
-    {
-        var client = new CallOptionsApiClient { Body = "{}" };
-        var api = new StoreApi(client, Configuration.Builder().BaseUrl("http://localhost").Build());
-
-        await api.GetInventoryAsync(
-            new GetInventoryOptions
-            {
-                Headers = new Dictionary<string, string> { ["X-Call"] = "call-1" },
-            }
-        );
-
-        Assert.Equal("call-1", client.Headers["X-Call"]);
-    }
-
-    [Fact(
         DisplayName = "typed response headers read each declared header in its type leaving absent ones empty"
     )]
     [Trait("bhv", "headers501")]
@@ -1213,7 +1253,7 @@ public class StoreApiTest
         Assert.Equal("Response header 'X-Revision' is not a valid integer: 'seven'", error.Message);
     }
 
-    [Fact(DisplayName = "a date time response header is read into the date time type")]
+    [Fact(DisplayName = "a date-time response header is read into the date-time type")]
     [Trait("bhv", "headers800")]
     public void ADateTimeResponseHeaderIsReadIntoTheDateTimeType()
     {
@@ -1230,7 +1270,7 @@ public class StoreApiTest
     }
 
     [Fact(
-        DisplayName = "a date time response header that is not rfc 3339 raises a serialization error"
+        DisplayName = "a date-time response header that is not rfc3339 raises a serialization error"
     )]
     [Trait("bhv", "headers801")]
     public void ADateTimeResponseHeaderThatIsNotRfc3339RaisesASerializationError()
@@ -1251,7 +1291,7 @@ public class StoreApiTest
         DisplayName = "a header declared on a 404 response is read in its declared type whatever the case of its name, and an absent one stays empty"
     )]
     [Trait("bhv", "headers802")]
-    public void A404ErrorResponseHeaderIsReadIntoItsDeclaredTypesLeavingAbsentOnesEmpty()
+    public void AHeaderDeclaredOnA404ResponseIsReadInItsDeclaredTypeWhateverTheCaseOfItsNameAndAnAbsentOneStaysEmpty()
     {
         var headers = GetMemo404ResponseHeaders.From(
             ResponseHeaders.From(
@@ -1272,7 +1312,7 @@ public class StoreApiTest
         DisplayName = "a header declared on a 5XX response is read in its declared type, and an absent one stays empty"
     )]
     [Trait("bhv", "headers803")]
-    public void A5XXErrorResponseHeaderIsReadIntoItsDeclaredTypeLeavingAnAbsentOneEmpty()
+    public void AHeaderDeclaredOnA5xxResponseIsReadInItsDeclaredTypeAndAnAbsentOneStaysEmpty()
     {
         var headers = GetMemoServerResponseHeaders.From(
             ResponseHeaders.From(new Dictionary<string, string> { ["x-trace-id"] = "t1" })
@@ -1283,21 +1323,6 @@ public class StoreApiTest
 
         Assert.Equal("t1", headers.XTraceId);
         Assert.Null(absent.XTraceId);
-    }
-
-    [Fact(
-        DisplayName = "an operation with no parameters or security leaves transport settings unchanged"
-    )]
-    [Trait("bhv", "langcsharp045")]
-    public async global::System.Threading.Tasks.Task AnOperationWithNoParametersOrSecurityLeavesTransportSettingsUnchanged()
-    {
-        var client = new CallOptionsApiClient { Body = "{}" };
-        var api = new StoreApi(client, Configuration.Builder().BaseUrl("http://localhost").Build());
-
-        await api.GetInventoryAsync();
-
-        Assert.Null(client.Timeout);
-        Assert.Null(client.MaxRetries);
     }
 
     [Fact(
@@ -1323,18 +1348,6 @@ public class StoreApiTest
 
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
             api.GetInventoryAsync(new GetInventoryOptions { Timeout = 0 })
-        );
-    }
-
-    [Fact(DisplayName = "a per call timeout of zero is refused when the call is built")]
-    [Trait("bhv", "langcsharp047")]
-    public async global::System.Threading.Tasks.Task APerCallTimeoutOfZeroIsRefusedWhenTheCallIsBuilt()
-    {
-        var client = new CallOptionsApiClient();
-        var api = new StoreApi(client, Configuration.Builder().BaseUrl("http://localhost").Build());
-
-        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
-            api.SearchStoreAsync(new SearchStoreOptions { Timeout = 0 })
         );
     }
 

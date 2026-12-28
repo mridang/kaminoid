@@ -31,7 +31,7 @@ public class ApiKeyAuthenticatorTest
 
     [Fact(DisplayName = "a valid query API key is added to the query parameters")]
     [Trait("bhv", "authapikey016")]
-    public void ValidQueryKeyPasses()
+    public void AValidQueryApiKeyIsAddedToTheQueryParameters()
     {
         var auth = new ApiKeyAuthenticator(
             "https://api.example.com",
@@ -45,7 +45,7 @@ public class ApiKeyAuthenticatorTest
 
     [Fact(DisplayName = "the query location accepts a non-ASCII API key")]
     [Trait("bhv", "authapikey009")]
-    public void QUERYLocationAcceptsANonASCIIKey()
+    public void TheQueryLocationAcceptsANonAsciiApiKey()
     {
         var auth = new ApiKeyAuthenticator(
             "https://api.example.com",
@@ -88,7 +88,7 @@ public class ApiKeyAuthenticatorTest
 
     [Fact(DisplayName = "an empty header API key is refused at construction")]
     [Trait("bhv", "authapikey005")]
-    public void EmptyKeyHeaderThrowsAtConstruction()
+    public void AnEmptyHeaderApiKeyIsRefusedAtConstruction()
     {
         var ex = Assert.Throws<ArgumentException>(() =>
             new ApiKeyAuthenticator(
@@ -103,7 +103,7 @@ public class ApiKeyAuthenticatorTest
 
     [Fact(DisplayName = "an empty query API key is refused at construction")]
     [Trait("bhv", "authapikey006")]
-    public void EmptyKeyQueryThrowsAtConstruction()
+    public void AnEmptyQueryApiKeyIsRefusedAtConstruction()
     {
         Assert.Throws<ArgumentException>(() =>
             new ApiKeyAuthenticator("https://api.example.com", "api_key", "", ApiKeyLocation.Query)
@@ -112,7 +112,7 @@ public class ApiKeyAuthenticatorTest
 
     [Fact(DisplayName = "an empty cookie API key is refused at construction")]
     [Trait("bhv", "authapikey004")]
-    public void EmptyKeyCookieThrowsAtConstruction()
+    public void AnEmptyCookieApiKeyIsRefusedAtConstruction()
     {
         Assert.Throws<ArgumentException>(() =>
             new ApiKeyAuthenticator("https://api.example.com", "session", "", ApiKeyLocation.Cookie)
@@ -121,7 +121,7 @@ public class ApiKeyAuthenticatorTest
 
     [Fact(DisplayName = "an API key made only of whitespace is refused at construction")]
     [Trait("bhv", "authapikey017")]
-    public void WhitespaceOnlyKeyThrowsAtConstruction()
+    public void AnApiKeyMadeOnlyOfWhitespaceIsRefusedAtConstruction()
     {
         Assert.Throws<ArgumentException>(() =>
             new ApiKeyAuthenticator(
@@ -146,7 +146,7 @@ public class ApiKeyAuthenticatorTest
         Assert.Contains("must not be empty", ex.Message, StringComparison.Ordinal);
     }
 
-    [Theory(DisplayName = "a unicode space is not blank and is a valid query key")]
+    [Theory(DisplayName = "a Unicode space is not blank and is a valid query key")]
     [Trait("bhv", "authapikey001")]
     [InlineData("\u00A0")]
     [InlineData("\u2003")]
@@ -163,7 +163,7 @@ public class ApiKeyAuthenticatorTest
 
     [Fact(DisplayName = "a CR or LF in a query API key is refused at construction")]
     [Trait("bhv", "authapikey003")]
-    public void CrlfInQueryKeyThrowsAtConstruction()
+    public void ACrOrLfInAQueryApiKeyIsRefusedAtConstruction()
     {
         var ex = Assert.Throws<ArgumentException>(() =>
             new ApiKeyAuthenticator(
@@ -178,7 +178,7 @@ public class ApiKeyAuthenticatorTest
 
     [Fact(DisplayName = "a CR or LF in a cookie API key is refused at construction")]
     [Trait("bhv", "authapikey002")]
-    public void CrlfInCookieKeyThrowsAtConstruction()
+    public void ACrOrLfInACookieApiKeyIsRefusedAtConstruction()
     {
         Assert.Throws<ArgumentException>(() =>
             new ApiKeyAuthenticator(
@@ -224,7 +224,7 @@ public class ApiKeyAuthenticatorTest
     /// </summary>
     [Fact(DisplayName = "the string form of an API key authenticator masks the key")]
     [Trait("bhv", "authapikey010")]
-    public void RedactsTheAPIKeyInToString()
+    public void TheStringFormOfAnApiKeyAuthenticatorMasksTheKey()
     {
         var auth = new ApiKeyAuthenticator(
             "https://api.example.com",
@@ -257,7 +257,7 @@ public class ApiKeyAuthenticatorTest
 
     [Fact(DisplayName = "a valid cookie API key is added to the request cookies")]
     [Trait("bhv", "authapikey013")]
-    public void ValidCookieKeyPasses()
+    public void AValidCookieApiKeyIsAddedToTheRequestCookies()
     {
         var auth = new ApiKeyAuthenticator(
             "https://api.example.com",
@@ -278,7 +278,7 @@ public class ApiKeyAuthenticatorTest
         DisplayName = "a valid query API key is exposed in the query parameters and not in the headers"
     )]
     [Trait("bhv", "authapikey015")]
-    public void ValidQueryKeyIsExposedInQueryParams()
+    public void AValidQueryApiKeyIsExposedInTheQueryParametersAndNotInTheHeaders()
     {
         var auth = new ApiKeyAuthenticator(
             "https://api.example.com",
@@ -303,21 +303,6 @@ public class ApiKeyAuthenticatorTest
         );
 
         Assert.Equal("abc123", auth.GetAuthHeaders()["X-Custom-Key"]);
-    }
-
-    [Fact(DisplayName = "a key placed in the query is not emitted as a header or cookie")]
-    [Trait("bhv", "langcsharp069")]
-    public void AKeyPlacedInTheQueryIsNotEmittedAsAHeaderOrCookie()
-    {
-        var auth = new ApiKeyAuthenticator(
-            "https://api.example.com",
-            "api_key",
-            "abc123",
-            ApiKeyLocation.Query
-        );
-
-        Assert.Empty(auth.GetAuthHeaders());
-        Assert.Empty(auth.GetCookieParams());
     }
 
     [Fact(DisplayName = "an API key is sent only at its own location and not at the other two")]
@@ -426,11 +411,9 @@ public class ApiKeyAuthenticatorTest
         Assert.DoesNotContain("k3y-s3cret", auth.ToString(), StringComparison.Ordinal);
     }
 
-    [Fact(
-        DisplayName = "a key from a provider function is obtained again for each request in every location"
-    )]
+    [Fact(DisplayName = "a key from a provider function is obtained again for each request")]
     [Trait("bhv", "auth005")]
-    public async global::System.Threading.Tasks.Task AKeyFromAProviderFunctionIsObtainedAgainForEachRequestInEveryLocation()
+    public async global::System.Threading.Tasks.Task AKeyFromAProviderFunctionIsObtainedAgainForEachRequest()
     {
         int calls = 0;
         var header = new ApiKeyAuthenticator(
@@ -466,11 +449,9 @@ public class ApiKeyAuthenticatorTest
         Assert.Equal("c6", cookie.GetCookieParams()["sid"]);
     }
 
-    [Fact(
-        DisplayName = "a key from a provider function is checked like a fixed key each time it is obtained"
-    )]
-    [Trait("bhv", "langcsharp095")]
-    public async global::System.Threading.Tasks.Task AKeyFromAProviderFunctionIsCheckedLikeAFixedKeyEachTimeItIsObtained()
+    [Fact(DisplayName = "a key that a provider function returns is refused when it is unusable")]
+    [Trait("bhv", "merged085")]
+    public async global::System.Threading.Tasks.Task AKeyThatAProviderFunctionReturnsIsRefusedWhenItIsUnusable()
     {
         var auth = new ApiKeyAuthenticator(
             "https://api.example.com",

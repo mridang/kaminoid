@@ -14,6 +14,7 @@ package petstore_test
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 	"testing"
 
 	"petstore/pkg/secret"
@@ -58,7 +59,17 @@ func TestSecretString_OnlyTheAccessorRevealsTheValue(t *testing.T) {
 }
 
 // bhv: secretstring003
-func TestSecretString_ReadsAJSONStringAndEqualsByValue(t *testing.T) {
+func TestSecretString_ACopyKeepsTheValue(t *testing.T) {
+	t.Parallel()
+	original := secret.NewSecretString("hunter2")
+	copied := original
+	if got := copied.Expose(); got != "hunter2" {
+		t.Errorf("expected the copy to keep the value, got %q", got)
+	}
+}
+
+// bhv: secretstring003
+func TestSecretString_AJsonStringIsReadAsASecretAndEqualityComparesTheValues(t *testing.T) {
 	t.Parallel()
 	var value secret.SecretString
 	if err := json.Unmarshal([]byte(`"abc"`), &value); err != nil {
@@ -66,5 +77,36 @@ func TestSecretString_ReadsAJSONStringAndEqualsByValue(t *testing.T) {
 	}
 	if !value.Equal(secret.NewSecretString("abc")) || value.Equal(secret.NewSecretString("abd")) {
 		t.Errorf("expected equality to compare the values")
+	}
+}
+
+// bhv: merged099
+func TestSecretString_ASecretHeldInANestedValuePrintsAsThePlaceholderAtAnyDepth(t *testing.T) {
+	t.Parallel()
+	type inner struct {
+		Token secret.SecretString
+	}
+	type outer struct {
+		Inner inner
+		Items []inner
+	}
+	value := outer{Inner: inner{Token: secret.NewSecretString("hunter2")}, Items: []inner}
+	for _, verb := range []string{"%v", "%+v", "%#v"} {
+		printed := fmt.Sprintf(verb, value)
+		if strings.Contains(printed, "hunter2") {
+			t.Errorf("expected %s not to reveal the nested secret, got %q", verb, printed)
+		}
+	}
+}
+
+// bhv: merged100
+func TestSecretString_TheNativeSerialisationOfASecretNeverWritesTheValue(t *testing.T) {
+	t.Parallel()
+	data, err := json.Marshal(secret.NewSecretString("hunter2"))
+	if err != nil {
+		t.Fatalf("expected the placeholder to serialize, got %v", err)
+	}
+	if string(data) != `"***"` {
+		t.Errorf("expected the placeholder %q, got %s", "***", data)
 	}
 }

@@ -12,7 +12,7 @@ import (
 )
 
 // bhv: models008
-func TestMetadata_AModelWithNoFieldsSetSerializesWithoutError(t *testing.T) {
+func TestMetadata_SerializeEmptyMetadata(t *testing.T) {
 	t.Parallel()
 	original := models.NewMetadata()
 
@@ -60,8 +60,8 @@ func TestMetadata_ADeclaredPropertyWinsOverACollidingAdditionalProperty(t *testi
 	}
 }
 
-// bhv: langgo052
-func TestMetadata_MetadataDeserializeFromJson(t *testing.T) {
+// bhv: merged095
+func TestMetadata_AModelDeserializesFromItsJsonForm(t *testing.T) {
 	t.Parallel()
 	jsonData := []byte(`{"createdAt":"2024-01-15T10:30:00+00:00"}`)
 
@@ -238,7 +238,7 @@ func TestSensors_APatternPropertiesValueSchemaTypesTheExtraPropertiesAndAWrongTy
 }
 
 // bhv: models025
-func TestAnAdditionalPropertyWithTheWrongJSONTypeFailsTheDecodeAndExtrasAffectEquality(t *testing.T) {
+func TestAnAdditionalPropertyWithTheWrongJsonTypeFailsTheDecodeAndExtrasAffectEquality(t *testing.T) {
 	t.Parallel()
 	t.Run("wrongJsonTypeFailsTheDecode", func(t *testing.T) {
 		for _, body := range []string{`{"a":2.5}`, `{"a":"2"}`, `{"a":3000000000}`} {
@@ -356,7 +356,7 @@ func TestFreeform_AFreeFormAdditionalPropertiesKeepsAcceptingAndReturningAnyJSON
 	}
 }
 
-// bhv: langgo053
+// bhv: merged166
 func TestMetadata_MetadataMiscasedKeyIsAnAdditionalPropertyNotTheDeclaredField(t *testing.T) {
 	t.Parallel()
 	var metadata models.Metadata
@@ -412,6 +412,107 @@ func TestMetadata_NoGeneratedModelCarriesALiteralExampleNullDocLine(t *testing.T
 	}
 }
 
+// Generated doc comments carry the spec text as prose, never as HTML character entities.
+// bhv: merged242
+func TestMetadata_GeneratedDocCommentsCarryNoHTMLCharacterEntities(t *testing.T) {
+	t.Parallel()
+	files, err := filepath.Glob(filepath.Join("..", "pkg", "models", "*.go"))
+	if err != nil || len(files) == 0 {
+		t.Fatalf("failed to list the generated models: %v", err)
+	}
+	entities := []string{"&quot;", "&#39;", "&#34;", "&lt;", "&gt;", "&amp;"}
+	for _, file := range files {
+		source, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatalf("failed to read %s: %v", file, err)
+		}
+		for _, line := range strings.Split(string(source), "\n") {
+			trimmed := strings.TrimSpace(line)
+			if !strings.HasPrefix(trimmed, "//") {
+				continue
+			}
+			for _, entity := range entities {
+				if strings.Contains(trimmed, entity) {
+					t.Errorf("%s carries the HTML entity %q in a doc comment: %s", file, entity, trimmed)
+				}
+			}
+		}
+	}
+}
+
+// Every doc comment the generator writes, in the models, the operations and the options, is free of HTML entities.
+// bhv: merged247
+func TestMetadata_NoGeneratedDocCommentCarriesAnHTMLEntity(t *testing.T) {
+	t.Parallel()
+	var files []string
+	for _, pattern := range []string{"../pkg/*.go", "../pkg/*/*.go", "../pkg/*/*/*.go"} {
+		matches, err := filepath.Glob(pattern)
+		if err != nil {
+			t.Fatalf("failed to list %s: %v", pattern, err)
+		}
+		files = append(files, matches...)
+	}
+	if len(files) == 0 {
+		t.Fatal("expected generated package files under ../pkg")
+	}
+	entities := []string{"&quot;", "&#39;", "&#34;", "&lt;", "&gt;", "&amp;"}
+	for _, file := range files {
+		source, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatalf("failed to read %s: %v", file, err)
+		}
+		for _, line := range strings.Split(string(source), "\n") {
+			trimmed := strings.TrimSpace(line)
+			if !strings.HasPrefix(trimmed, "//") {
+				continue
+			}
+			for _, entity := range entities {
+				if strings.Contains(trimmed, entity) {
+					t.Errorf("%s carries the HTML entity %q in a doc comment: %s", file, entity, trimmed)
+				}
+			}
+		}
+	}
+}
+
+// An operation's summary and description reach the doc comment of its method verbatim, quotes and code literals included.
+// bhv: merged250
+func TestMetadata_OperationProseReachesTheDocCommentVerbatim(t *testing.T) {
+	t.Parallel()
+	source, err := os.ReadFile(filepath.Join("..", "pkg", "pet_api.go"))
+	if err != nil {
+		t.Fatalf("failed to read the generated pet api: %v", err)
+	}
+	for _, want := range []string{
+		`// GetPetSummary Get a <plain> "text" summary & it's short`,
+		`// Returns '''plain''' text for /pets/#{id} and <b> & "c" it's done`,
+	} {
+		if !strings.Contains(string(source), want) {
+			t.Errorf("expected the operation prose %q verbatim in its doc comment", want)
+		}
+	}
+}
+
+// A genuine example declared in the spec is still written out as an Example doc line.
+// bhv: merged243
+func TestMetadata_GenuineSpecExamplesAreStillDocumentedOnTheirModels(t *testing.T) {
+	t.Parallel()
+	files, err := filepath.Glob(filepath.Join("..", "pkg", "models", "*.go"))
+	if err != nil || len(files) == 0 {
+		t.Fatalf("failed to list the generated models: %v", err)
+	}
+	for _, file := range files {
+		source, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatalf("failed to read %s: %v", file, err)
+		}
+		if strings.Contains(string(source), "// Example: ") {
+			return
+		}
+	}
+	t.Error("expected a declared spec example to be documented as an Example doc line on its model")
+}
+
 // F1156: the file header prints the info description as prose, so the
 // backslash-escaped quotes of the string-literal form must not reach it.
 // bhv: models006
@@ -425,6 +526,37 @@ func TestMetadata_FileHeaderPrintsTheInfoDescriptionWithoutBackslashEscapedQuote
 	header, _, _ := strings.Cut(string(source), "\npackage ")
 	if strings.Contains(header, `\"`) {
 		t.Errorf("the file header of %s must not contain a backslash-escaped quote:\n%s", modelPath, header)
+	}
+}
+
+// Generated documentation text carries no escaped characters: no comment line in
+// the generated package holds an HTML entity.
+// bhv: merged242
+func TestMetadata_GeneratedDocumentationTextCarriesNoEscapedCharacters(t *testing.T) {
+	t.Parallel()
+	entities := []string{"&quot;", "&amp;", "&#39;", "&lt;", "&gt;"}
+	err := filepath.WalkDir(filepath.Join("..", "pkg"), func(path string, d os.DirEntry, walkErr error) error {
+		if walkErr != nil || d.IsDir() || !strings.HasSuffix(path, ".go") {
+			return walkErr
+		}
+		source, readErr := os.ReadFile(path)
+		if readErr != nil {
+			return readErr
+		}
+		for _, line := range strings.Split(string(source), "\n") {
+			if !strings.HasPrefix(strings.TrimSpace(line), "//") {
+				continue
+			}
+			for _, entity := range entities {
+				if strings.Contains(line, entity) {
+					t.Errorf("%s: documentation carries the HTML entity %s: %s", path, entity, strings.TrimSpace(line))
+				}
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("failed to walk the generated package: %v", err)
 	}
 }
 
@@ -556,5 +688,27 @@ func TestMetadata_DeclaresANonEmptyDescription(t *testing.T) {
 	}
 	if !described {
 		t.Errorf("expected a description under the package line, got %q", comment)
+	}
+}
+
+// bhv: merged011
+func TestMetadata_ABuilderAddsBulkAddsRemovesAndReplacesAdditionalProperties(t *testing.T) {
+	t.Parallel()
+	var m models.Metadata
+	m.AdditionalProperties = map[string]string{"a": "1"}
+	for key, value := range map[string]string{"b": "2", "c": "3"} {
+		m.AdditionalProperties[key] = value
+	}
+	delete(m.AdditionalProperties, "a")
+	m.AdditionalProperties["c"] = "4"
+
+	if got := len(m.AdditionalProperties); got != 2 {
+		t.Errorf("expected two additional properties, got %d", got)
+	}
+	if got := m.AdditionalProperties["c"]; got != "4" {
+		t.Errorf("expected c replaced with 4, got %q", got)
+	}
+	if _, ok := m.AdditionalProperties["a"]; ok {
+		t.Error("expected a removed")
 	}
 }

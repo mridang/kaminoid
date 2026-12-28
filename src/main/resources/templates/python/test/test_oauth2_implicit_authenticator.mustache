@@ -52,7 +52,7 @@ class TestOAuth2ImplicitAuthenticator:
         assert params['scope'] == ['read write']
 
     @pytest.mark.bhv("authoauthtwoauthcode007")
-    def test_builds_authorization_url_with_state(self) -> None:
+    def test_the_authorization_url_carries_the_state_value(self) -> None:
         auth = _create_authenticator()
 
         url = auth.build_authorization_url(state='my-state')
@@ -118,13 +118,13 @@ class TestOAuth2ImplicitAuthenticator:
         assert type(exc_info.value) is RuntimeError
 
     @pytest.mark.bhv("authoauthtwoauthcode014")
-    def test_get_host_returns_configured_host(self) -> None:
+    def test_the_authenticator_reports_the_host_it_was_configured_with(self) -> None:
         auth = _create_authenticator()
 
         assert auth.get_host() == 'https://api.example.com'
 
     @pytest.mark.bhv("authbasic006")
-    def test_the_implicit_authenticator_hides_its_secrets_when_printed(self) -> None:
+    def test_the_string_form_of_the_implicit_scheme_masks_the_access_token(self) -> None:
         """The repr masks the access token as ``***`` once set and never leaks it."""
         auth = _create_authenticator()
         auth.set_access_token('implicit-tok')
@@ -135,7 +135,7 @@ class TestOAuth2ImplicitAuthenticator:
 
 class TestImplicitAuthorizationUrl:
     @pytest.mark.bhv("auth049")
-    def test_the_implicit_flow_builds_an_exact_authorize_url_with_response_type_token_and_scopes_separated_by_percent_20(self) -> None:
+    def test_the_implicit_flow_builds_an_exact_authorize_url_with_response_type_token_and_percent_encoded_scopes(self) -> None:
         url = _create_authenticator().build_authorization_url(state="a b")
 
         assert url == (
@@ -197,7 +197,7 @@ class TestSetAccessTokenValidation:
 
 class TestBrowserAuthWrapper:
     @pytest.mark.bhv("authoauthtwoimplicit006")
-    def test_generated_scheme_wrapper_uses_its_spec_url_and_scopes(self) -> None:
+    def test_a_generated_scheme_wrapper_builds_its_authorization_url_from_the_spec(self) -> None:
         from {{packageName}}.auth.oauth.browser_auth_implicit_authenticator import (
             BrowserAuthImplicitAuthenticator,
         )

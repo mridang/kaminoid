@@ -26,8 +26,8 @@ class ApiKeyAuthenticatorTest {
 
   @Test
   @Tag("authapikey014")
-  @DisplayName("a valid header API key is added to the request headers")
-  void validHeaderKeyPasses() {
+  @DisplayName("a valid header api key is sent in the request headers")
+  void validHeaderApiKeyIsSentInTheRequestHeaders() {
     ApiKeyAuthenticator auth =
         new ApiKeyAuthenticator(
             "https://api.example.com", "X-API-Key", "abc123", ApiKeyLocation.HEADER);
@@ -38,7 +38,7 @@ class ApiKeyAuthenticatorTest {
   @Test
   @Tag("authapikey016")
   @DisplayName("a valid query API key is added to the query parameters")
-  void validQueryKeyPasses() {
+  void validQueryApiKeyIsAddedToTheQueryParameters() {
     ApiKeyAuthenticator auth =
         new ApiKeyAuthenticator(
             "https://api.example.com", "api_key", "abc123", ApiKeyLocation.QUERY);
@@ -49,7 +49,7 @@ class ApiKeyAuthenticatorTest {
   @Test
   @Tag("authapikey013")
   @DisplayName("a valid cookie API key is added to the request cookies")
-  void validCookieKeyPasses() {
+  void validCookieApiKeyIsAddedToTheRequestCookies() {
     ApiKeyAuthenticator auth =
         new ApiKeyAuthenticator(
             "https://api.example.com", "session", "abc123", ApiKeyLocation.COOKIE);
@@ -109,7 +109,7 @@ class ApiKeyAuthenticatorTest {
   @Test
   @Tag("authapikey009")
   @DisplayName("the query location accepts a non-ASCII API key")
-  void queryLocationAcceptsANonASCIIKey() {
+  void theQueryLocationAcceptsANonAsciiApiKey() {
     ApiKeyAuthenticator query =
         new ApiKeyAuthenticator("https://api.example.com", "api_key", "café", ApiKeyLocation.QUERY);
     ApiKeyAuthenticator cookie =
@@ -123,7 +123,7 @@ class ApiKeyAuthenticatorTest {
   @Test
   @Tag("authapikey005")
   @DisplayName("an empty header API key is refused at construction")
-  void emptyKeyHeaderThrowsAtConstruction() {
+  void anEmptyHeaderApiKeyIsRefusedAtConstruction() {
     IllegalArgumentException ex =
         assertThrows(
             IllegalArgumentException.class,
@@ -138,7 +138,7 @@ class ApiKeyAuthenticatorTest {
   @Test
   @Tag("authapikey006")
   @DisplayName("an empty query API key is refused at construction")
-  void emptyKeyQueryThrowsAtConstruction() {
+  void anEmptyQueryApiKeyIsRefusedAtConstruction() {
     assertThrows(
         IllegalArgumentException.class,
         () ->
@@ -149,7 +149,7 @@ class ApiKeyAuthenticatorTest {
   @Test
   @Tag("authapikey004")
   @DisplayName("an empty cookie API key is refused at construction")
-  void emptyKeyCookieThrowsAtConstruction() {
+  void anEmptyCookieApiKeyIsRefusedAtConstruction() {
     assertThrows(
         IllegalArgumentException.class,
         () ->
@@ -160,7 +160,7 @@ class ApiKeyAuthenticatorTest {
   @Test
   @Tag("authapikey017")
   @DisplayName("an API key made only of whitespace is refused at construction")
-  void whitespaceOnlyKeyThrowsAtConstruction() {
+  void anApiKeyMadeOnlyOfWhitespaceIsRefusedAtConstruction() {
     assertThrows(
         IllegalArgumentException.class,
         () ->
@@ -169,7 +169,7 @@ class ApiKeyAuthenticatorTest {
   }
 
   @Test
-  @Tag("langjava065")
+  @Tag("merged045")
   @DisplayName(
       "a key made only of control characters reports as empty not as a control character failure")
   void keyMadeOnlyOfControlCharactersReportsAsEmptyNotAsAControlCharacterFailure() {
@@ -187,11 +187,9 @@ class ApiKeyAuthenticatorTest {
   }
 
   @Test
-  @Tag("langjava074")
-  @DisplayName(
-      "a key from a provider function is obtained again for each request in every location and"
-          + " checked each time")
-  void keyFromAProviderFunctionIsObtainedAgainForEachRequestInEveryLocationAndCheckedEachTime() {
+  @Tag("auth005")
+  @DisplayName("a key from a provider function is obtained again for each request")
+  void keyFromAProviderFunctionIsObtainedAgainForEachRequest() {
     int[] calls = {0};
     ApiKeyAuthenticator header =
         new ApiKeyAuthenticator(
@@ -216,7 +214,7 @@ class ApiKeyAuthenticatorTest {
 
   @Test
   @Tag("authapikey001")
-  @DisplayName("a unicode space is not blank and is a valid query key")
+  @DisplayName("a Unicode space is not blank and is a valid query key")
   void unicodeSpaceIsNotBlankAndIsAValidQueryKey() {
     for (String key : new String[] {"\u00a0", "\u2003"}) {
       ApiKeyAuthenticator auth =
@@ -266,7 +264,7 @@ class ApiKeyAuthenticatorTest {
   @Test
   @Tag("authapikey003")
   @DisplayName("a CR or LF in a query API key is refused at construction")
-  void crlfInQueryKeyThrowsAtConstruction() {
+  void crOrLfInAQueryApiKeyIsRefusedAtConstruction() {
     IllegalArgumentException ex =
         assertThrows(
             IllegalArgumentException.class,
@@ -281,7 +279,7 @@ class ApiKeyAuthenticatorTest {
   @Test
   @Tag("authapikey002")
   @DisplayName("a CR or LF in a cookie API key is refused at construction")
-  void crlfInCookieKeyThrowsAtConstruction() {
+  void crOrLfInACookieApiKeyIsRefusedAtConstruction() {
     assertThrows(
         IllegalArgumentException.class,
         () ->
@@ -307,23 +305,19 @@ class ApiKeyAuthenticatorTest {
   @Test
   @Tag("authapikey010")
   @DisplayName("the string form of an API key authenticator masks the key")
-  void redactsTheAPIKeyInToString() {
+  void theStringFormOfAnApiKeyAuthenticatorMasksTheKey() {
     ApiKeyAuthenticator auth =
         new ApiKeyAuthenticator(
             "https://api.example.com", "X-API-Key", "abc123", ApiKeyLocation.HEADER);
     String repr = auth.toString();
     assertFalse(repr.contains("abc123"));
     assertTrue(repr.contains("***"));
-    assertEquals(
-        "ApiKeyAuthenticator(host=https://api.example.com, keyParamName=X-API-Key,"
-            + " apiKey=***, location=HEADER)",
-        repr);
   }
 
   @Test
   @Tag("authapikey015")
   @DisplayName("a valid query API key is exposed in the query parameters and not in the headers")
-  void validQueryKeyIsExposedInQueryParams() {
+  void validQueryApiKeyIsExposedInTheQueryParametersAndNotInTheHeaders() {
     ApiKeyAuthenticator auth =
         new ApiKeyAuthenticator(
             "https://api.example.com", "api_key", "abc123", ApiKeyLocation.QUERY);
@@ -345,7 +339,7 @@ class ApiKeyAuthenticatorTest {
   @Test
   @Tag("authapikey023")
   @DisplayName("a cookie key accepts a non ASCII value")
-  void cookieKeyAcceptsANonASCIIValue() {
+  void cookieKeyAcceptsANonAsciiValue() {
     ApiKeyAuthenticator auth =
         new ApiKeyAuthenticator(
             "https://api.example.com", "session", "café", ApiKeyLocation.COOKIE);
@@ -375,6 +369,10 @@ class ApiKeyAuthenticatorTest {
     assertTrue(repr.contains("keyParamName=X-API-Key"));
     assertFalse(repr.contains("abc123"));
     assertTrue(repr.contains("***"));
+    assertEquals(
+        "ApiKeyAuthenticator(host=https://api.example.com, keyParamName=X-API-Key,"
+            + " apiKey=***, location=HEADER)",
+        repr);
   }
 
   @Test
@@ -393,7 +391,7 @@ class ApiKeyAuthenticatorTest {
   @Test
   @Tag("auth032")
   @DisplayName(
-      "the session cookie authenticator sends the SESSIONID cookie with exact name and value")
+      "the session cookie authenticator sends the SESSION ID cookie with exact name and value")
   void theSessionCookieAuthenticatorSendsTheSESSIONIDCookieWithExactNameAndValue() {
     ApiKeyAuthenticator auth =
         new ApiKeyAuthenticator(
@@ -457,5 +455,18 @@ class ApiKeyAuthenticatorTest {
             ApiKeyLocation.HEADER);
     assertEquals("abc123", auth.getAuthHeaders().get("X-API-Key"));
     assertFalse(auth.toString().contains("abc123"));
+  }
+
+  @Test
+  @Tag("merged340")
+  @DisplayName("two authenticators with equal credentials are never equal")
+  void twoAuthenticatorsWithEqualCredentialsAreNeverEqual() {
+    ApiKeyAuthenticator first =
+        new ApiKeyAuthenticator(
+            "https://api.example.com", "X-API-Key", "abc123", ApiKeyLocation.HEADER);
+    ApiKeyAuthenticator second =
+        new ApiKeyAuthenticator(
+            "https://api.example.com", "X-API-Key", "abc123", ApiKeyLocation.HEADER);
+    org.junit.jupiter.api.Assertions.assertNotEquals(first, second);
   }
 }

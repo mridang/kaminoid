@@ -145,7 +145,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
     end
 
     @tag bhv: "authoauthtwoauthcode007"
-    test "the authorization URL carries the state value" do
+    test "the authorization url carries the state value" do
       auth = create_authenticator()
 
       url =
@@ -335,7 +335,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
     end
 
     @tag bhv: "authoauthtwoauthcode024"
-    test "the code exchange goes to token Url and the refresh grant to refresh Url" do
+    test "the code exchange goes to token url and the refresh grant to refresh url" do
       fake_client =
         FakeApiClient.new([
           %PetstoreClient.ApiHttpResponse{
@@ -384,7 +384,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
     end
 
     @tag bhv: "authoauthtwopassword020"
-    test "without a refresh Url the refresh grant also goes to token Url" do
+    test "without a refresh url the refresh grant also goes to token url" do
       fake_client =
         FakeApiClient.new([
           %PetstoreClient.ApiHttpResponse{
@@ -1106,7 +1106,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
     end
 
     @tag bhv: "authbasic006"
-    test "the string form of the authenticator masks its secret" do
+    test "the string form of an oauth scheme masks the client secret" do
       auth = create_authenticator()
 
       refute inspect(auth) =~ "my-client-secret"
@@ -1274,7 +1274,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
   end
 
   @tag bhv: "authoauthtwoauthcode950"
-  test "a restored token needs no code exchange and a revoked one needs a new one" do
+  test "a restored token authenticates without an exchange and a revoked one needs a new exchange" do
     fake_client =
       FakeApiClient.new([
         %PetstoreClient.ApiHttpResponse{
@@ -1350,6 +1350,27 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
         auth,
         "auth-code-xyz"
       )
+    end
+  end
+
+  @tag bhv: "merged141"
+  test "an oauth2 authorization code error is a plain error with no source." do
+    auth = create_authenticator()
+
+    unexchanged =
+      assert_raise RuntimeError, fn ->
+        PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticator.auth_headers(auth)
+      end
+
+    empty =
+      assert_raise ArgumentError, fn ->
+        PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticator.exchange_code(auth, "")
+      end
+
+    for error <- [unexchanged, empty] do
+      assert Exception.message(error) != ""
+      refute Map.has_key?(error, :cause)
+      refute PetstoreClient.Errors.OpenAPIException.open_api_error?(error)
     end
   end
 end

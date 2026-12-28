@@ -87,10 +87,18 @@ defmodule {{moduleName}}.ObjectSerializerTest do
 
   describe "model documentation" do
     @tag bhv: "serializationobject227"
-    test "a model external Docs description is documented verbatim without HTML entities" do
+    test "a model external docs description is documented verbatim without HTML entities" do
       {:docs_v1, _, _, _, %{"en" => moduledoc}, _, _} = Code.fetch_docs({{moduleName}}.Models.Account)
       assert moduledoc =~ ~s(Account <docs> & "notes" it's here)
       refute moduledoc =~ "&lt;"
+    end
+
+    @tag bhv: "merged243"
+    test "genuine examples declared in the spec are still documented" do
+      {:docs_v1, _, _, _, %{"en" => moduledoc}, _, _} = Code.fetch_docs({{moduleName}}.Models.Category)
+      assert moduledoc =~ "## Small breed"
+      assert moduledoc =~ "Chihuahua"
+      assert moduledoc =~ "## Any breed, as in */*"
     end
   end
 
@@ -378,7 +386,7 @@ defmodule {{moduleName}}.ObjectSerializerTest do
     end
 
     @tag bhv: "serialization028"
-    test "a JSON value of the wrong kind for a model list or map is refused with a serialization error" do
+    test "a JSON value of the wrong kind for a model, list or map is refused with a serialization error" do
       err =
         assert_raise {{moduleName}}.Errors.SerializationException, fn ->
           {{moduleName}}.ObjectSerializer.deserialize(~s("oops"), "Category")
@@ -550,20 +558,58 @@ defmodule {{moduleName}}.ObjectSerializerTest do
     end
   end
 
+  describe "tuple elements, empty input and whole number enum tokens" do
+    @tag bhv: "serializationobject012"
+    test "a null element of a tuple is refused" do
+      assert_raise {{moduleName}}.Errors.SerializationException, fn ->
+        {{moduleName}}.ObjectSerializer.deserialize(~s([null,2.5,"north"]), "GeoPoint")
+      end
+    end
+
+    @tag bhv: "serializationobject012"
+    test "a tuple keeps its value unchanged when an element has the wrong type" do
+      assert_raise {{moduleName}}.Errors.SerializationException, fn ->
+        {{moduleName}}.ObjectSerializer.deserialize(~s([1.5,2.5,1]), "GeoPoint")
+      end
+    end
+
+    @tag bhv: "serializationobject012"
+    test "a tuple writes string elements without html escaping" do
+      json = {1.5, 2.5, "<a&b>"} |> {{moduleName}}.Models.GeoPoint.serialize() |> Jason.encode!()
+
+      assert json == ~s([1.5,2.5,"<a&b>"])
+    end
+
+    @tag bhv: "serializationobject136"
+    test "stringifying null gives an empty string" do
+      assert {{moduleName}}.ObjectSerializer.stringify(nil) == ""
+    end
+
+    @tag bhv: "serializationobject851"
+    test "a number valued enum decodes a whole number token as its member" do
+      flags = {{moduleName}}.ObjectSerializer.deserialize(~s({"flag":true,"ratio":2}), "EnumFlags")
+
+      assert {{moduleName}}.ObjectSerializer.serialize(flags) =~ ~s("ratio":2)
+    end
+  end
+
   describe "an empty object in a union" do
     @tag bhv: "unions049"
-    test "matches a variant that can be built from it, in anyOf and oneOf" do
+    test "an empty object sent to a union decodes as the variant built from it" do
       assert %{{moduleName}}.Models.TracingConfiguration2{} =
                {{moduleName}}.ObjectSerializer.deserialize("{}", "TracingConfiguration")
+    end
 
+    @tag bhv: "langelixir911"
+    test "an empty object resolves to the variant of an anyOf or a oneOf built from it" do
       candidates = [fn _ -> %URI{} end]
 
       assert {{moduleName}}.ObjectSerializer.resolve_any_of(%{}, candidates) == %URI{}
       assert {{moduleName}}.ObjectSerializer.resolve_one_of(%{}, candidates) == %URI{}
     end
 
-    @tag bhv: "langelixir094"
-    test "an anyOf keeps a variant that decodes whatever keys it knows and a oneOf by shape refuses it" do
+    @tag bhv: "merged161"
+    test "a one of value refuses an object none of whose keys a variant knows" do
       candidates = [fn _ -> %URI{} end]
 
       assert {{moduleName}}.ObjectSerializer.resolve_any_of(%{"zzz" => 1}, candidates) == %URI{}
@@ -641,7 +687,7 @@ defmodule {{moduleName}}.ObjectSerializerTest do
     end
 
     @tag bhv: "serializationobject110"
-    test "null returns empty string when stringified" do
+    test "null returns an empty string when stringified" do
       assert {{moduleName}}.ObjectSerializer.stringify(nil) == ""
     end
 
@@ -656,7 +702,7 @@ defmodule {{moduleName}}.ObjectSerializerTest do
     end
 
     @tag bhv: "serializationobject091"
-    test "integer returns string representation" do
+    test "an integer is written as its decimal string" do
       assert {{moduleName}}.ObjectSerializer.stringify(42) == "42"
     end
 
@@ -696,7 +742,7 @@ defmodule {{moduleName}}.ObjectSerializerTest do
 
   describe "to_path_value/1" do
     @tag bhv: "serializationobject130"
-    test "returns empty string for null for a path value" do
+    test "a null path value is written as an empty string" do
       assert {{moduleName}}.ObjectSerializer.to_path_value(nil) == ""
     end
 
@@ -723,7 +769,7 @@ defmodule {{moduleName}}.ObjectSerializerTest do
 
   describe "to_query_value/2" do
     @tag bhv: "serializationobject137"
-    test "returns null for null" do
+    test "a null query value stays null when serialized" do
       assert {{moduleName}}.ObjectSerializer.to_query_value(nil) == nil
     end
 
@@ -748,12 +794,18 @@ defmodule {{moduleName}}.ObjectSerializerTest do
     end
 
     @tag bhv: "serializationobject168"
-    test "a list of strings is joined with commas for a comma-separated query value" do
-      assert {{moduleName}}.ObjectSerializer.to_query_value(["a", nil, "c"], :csv) == "a,,c"
+    test "a list of strings is joined with commas for a csv query value" do
+      assert {{moduleName}}.ObjectSerializer.to_query_value(["a", "b", "c"], :csv) == "a,b,c"
     end
 
     @tag bhv: "serializationobject169"
-    test "a list of strings is joined with spaces for a space-separated query value" do
+    test "a list of strings is joined with spaces for an ssv query value" do
+      assert {{moduleName}}.ObjectSerializer.to_query_value(["a", "b", "c"], :ssv) == "a b c"
+    end
+
+    @tag bhv: "langelixir912"
+    test "a nil element keeps an empty slot in a joined list" do
+      assert {{moduleName}}.ObjectSerializer.to_query_value(["a", nil, "c"], :csv) == "a,,c"
       assert {{moduleName}}.ObjectSerializer.to_query_value(["a", nil, "c"], :ssv) == "a  c"
     end
 
@@ -790,7 +842,7 @@ defmodule {{moduleName}}.ObjectSerializerTest do
 
   describe "to_header_value/1" do
     @tag bhv: "serializationobject130"
-    test "returns empty string for null for a header value" do
+    test "a null header value is written as an empty string" do
       assert {{moduleName}}.ObjectSerializer.to_header_value(nil) == ""
     end
 
@@ -817,7 +869,7 @@ defmodule {{moduleName}}.ObjectSerializerTest do
 
   describe "to_form_value/1" do
     @tag bhv: "serializationobject130"
-    test "returns empty string for null for a form value" do
+    test "a null form value is written as an empty string" do
       assert {{moduleName}}.ObjectSerializer.to_form_value(nil) == ""
     end
 
@@ -850,7 +902,7 @@ defmodule {{moduleName}}.ObjectSerializerTest do
     end
 
     @tag bhv: "serializationobject130"
-    test "returns empty string for null for a cookie value" do
+    test "a null cookie value is written as an empty string" do
       assert {{moduleName}}.ObjectSerializer.to_cookie_value(nil) == ""
     end
 
@@ -862,6 +914,99 @@ defmodule {{moduleName}}.ObjectSerializerTest do
     @tag bhv: "serializationobject036"
     test "converts integer to string for a cookie value" do
       assert {{moduleName}}.ObjectSerializer.to_cookie_value(42) == "42"
+    end
+  end
+
+  describe "scalar values at every location" do
+    @tag bhv: "serializationobject033"
+    test "converts false to the text false for a cookie value" do
+      assert {{moduleName}}.ObjectSerializer.to_cookie_value(false) == "false"
+    end
+
+    @tag bhv: "serializationobject033"
+    test "converts false to the text false for a header value" do
+      assert {{moduleName}}.ObjectSerializer.to_header_value(false) == "false"
+    end
+
+    @tag bhv: "serializationobject033"
+    test "converts false to the text false for every location" do
+      for value <- [
+            {{moduleName}}.ObjectSerializer.to_path_value(false),
+            {{moduleName}}.ObjectSerializer.to_query_value(false),
+            {{moduleName}}.ObjectSerializer.to_header_value(false),
+            {{moduleName}}.ObjectSerializer.to_form_value(false),
+            {{moduleName}}.ObjectSerializer.to_cookie_value(false)
+          ] do
+        assert value == "false"
+      end
+    end
+
+    @tag bhv: "serializationobject033"
+    test "converts false to the text false when stringified" do
+      assert {{moduleName}}.ObjectSerializer.stringify(false) == "false"
+    end
+
+    @tag bhv: "serializationobject036"
+    test "converts integer to string for every location" do
+      for value <- [
+            {{moduleName}}.ObjectSerializer.to_path_value(42),
+            {{moduleName}}.ObjectSerializer.to_query_value(42),
+            {{moduleName}}.ObjectSerializer.to_header_value(42),
+            {{moduleName}}.ObjectSerializer.to_form_value(42),
+            {{moduleName}}.ObjectSerializer.to_cookie_value(42)
+          ] do
+        assert value == "42"
+      end
+    end
+
+    @tag bhv: "serializationobject036"
+    test "converts integer to string when stringified" do
+      assert {{moduleName}}.ObjectSerializer.stringify(42) == "42"
+    end
+
+    @tag bhv: "serializationobject041"
+    test "converts true to the text true for a cookie value" do
+      assert {{moduleName}}.ObjectSerializer.to_cookie_value(true) == "true"
+    end
+
+    @tag bhv: "serializationobject041"
+    test "converts true to the text true for a header value" do
+      assert {{moduleName}}.ObjectSerializer.to_header_value(true) == "true"
+    end
+
+    @tag bhv: "serializationobject041"
+    test "converts true to the text true for every location" do
+      for value <- [
+            {{moduleName}}.ObjectSerializer.to_path_value(true),
+            {{moduleName}}.ObjectSerializer.to_query_value(true),
+            {{moduleName}}.ObjectSerializer.to_header_value(true),
+            {{moduleName}}.ObjectSerializer.to_form_value(true),
+            {{moduleName}}.ObjectSerializer.to_cookie_value(true)
+          ] do
+        assert value == "true"
+      end
+    end
+
+    @tag bhv: "serializationobject041"
+    test "converts true to the text true when stringified" do
+      assert {{moduleName}}.ObjectSerializer.stringify(true) == "true"
+    end
+
+    @tag bhv: "serializationobject130"
+    test "a null value is written as an empty string at every location" do
+      for value <- [
+            {{moduleName}}.ObjectSerializer.to_path_value(nil),
+            {{moduleName}}.ObjectSerializer.to_header_value(nil),
+            {{moduleName}}.ObjectSerializer.to_form_value(nil),
+            {{moduleName}}.ObjectSerializer.to_cookie_value(nil)
+          ] do
+        assert value == ""
+      end
+    end
+
+    @tag bhv: "serializationobject139"
+    test "returns the string for a string value when stringified" do
+      assert {{moduleName}}.ObjectSerializer.stringify("hello") == "hello"
     end
   end
 
@@ -897,7 +1042,7 @@ defmodule {{moduleName}}.ObjectSerializerTest do
     end
 
     @tag bhv: "serializationwire515"
-    test "a body of only white space is decoded and refused as a body, not read as no data" do
+    test "a success body of only white space is decoded and fails and only an empty body is no data" do
       for body <- ["\n", " \t\r\n"] do
         assert_raise {{moduleName}}.Errors.SerializationException, fn ->
           {{moduleName}}.ObjectSerializer.deserialize(body, "Pet")
@@ -939,6 +1084,14 @@ defmodule {{moduleName}}.ObjectSerializerTest do
 
       assert {{moduleName}}.ObjectSerializer.serialize(order) ==
                ~s({"id":1,"petId":2,"quantity":3,"shipDate":"2024-01-15T10:30:00.000+00:00","status":"approved","complete":true})
+    end
+
+    @tag bhv: "merged036"
+    test "a collection passed into a model keeps the same instance it was given" do
+      photo_urls = ["https://a.example/1.png", "https://a.example/2.png"]
+      pet = %{{moduleName}}.Models.Pet{name: "x", photo_urls: photo_urls}
+
+      assert pet.photo_urls === photo_urls
     end
 
     @tag bhv: "langelixir065"
@@ -1038,14 +1191,6 @@ defmodule {{moduleName}}.ObjectSerializerTest do
         {{moduleName}}.ObjectSerializer.convert_to_type(123, "ByteArray")
       end
     end
-
-    @tag bhv: "langelixir092"
-    test "a byte value survives a round trip through base64 encoding and decoding" do
-      original = <<1, 2, 3, 255, 0, 128>>
-      encoded = Base.encode64(original)
-      decoded = {{moduleName}}.ObjectSerializer.convert_to_type(encoded, "ByteArray")
-      assert decoded == original
-    end
   end
 
   describe "BinaryVault byte-array equality" do
@@ -1100,7 +1245,7 @@ defmodule {{moduleName}}.ObjectSerializerTest do
 
   describe "encode_base64_param/1" do
     @tag bhv: "serializationobject156"
-    test "stringify bytes is padded standard base64" do
+    test "stringify bytes is written as padded standard base64 text" do
       assert {{moduleName}}.ObjectSerializer.encode_base64_param("hi") == "aGk="
       assert {{moduleName}}.ObjectSerializer.encode_base64_param(<<0xFB, 0xFF>>) == "+/8="
     end
@@ -1163,13 +1308,6 @@ defmodule {{moduleName}}.ObjectSerializerTest do
                "550e8400-e29b-41d4-a716-446655440000"
     end
 
-    @tag bhv: "langelixir093"
-    test "a UUID whose segments have the wrong lengths is rejected on decode" do
-      assert_raise {{moduleName}}.Errors.SerializationException, fn ->
-        {{moduleName}}.ObjectSerializer.convert_to_type("550e8400-e29b-41d4-a716-44665544", "UUID")
-      end
-    end
-
     @tag bhv: "misc247"
     test "a UUID string with the wrong segment lengths is rejected" do
       assert_raise {{moduleName}}.Errors.SerializationException, fn ->
@@ -1177,8 +1315,8 @@ defmodule {{moduleName}}.ObjectSerializerTest do
       end
     end
 
-    @tag bhv: "langelixir067"
-    test "a non string payload is rejected with an error" do
+    @tag bhv: "merged083"
+    test "a json number given to a uuid field is refused on decode" do
       assert_raise {{moduleName}}.Errors.SerializationException, fn ->
         {{moduleName}}.ObjectSerializer.convert_to_type(42, "UUID")
       end
@@ -1209,7 +1347,7 @@ defmodule {{moduleName}}.ObjectSerializerTest do
     end
 
     @tag bhv: "serialization049"
-    test "a URI format value must be absolute and a relative empty or non URI string is refused" do
+    test "a URI-format value must be absolute, and a relative, empty or non-URI string is refused" do
       for bad <- ["/relative/path", "", "not a uri"] do
         assert_raise {{moduleName}}.Errors.SerializationException, fn ->
           {{moduleName}}.ObjectSerializer.convert_to_type(bad, "URI")
@@ -1217,8 +1355,8 @@ defmodule {{moduleName}}.ObjectSerializerTest do
       end
     end
 
-    @tag bhv: "langelixir068"
-    test "a value that is not a string is refused where a string payload is required" do
+    @tag bhv: "merged146"
+    test "a non string value given to a uri field is refused" do
       assert_raise {{moduleName}}.Errors.SerializationException, fn ->
         {{moduleName}}.ObjectSerializer.convert_to_type(42, "URI")
       end
@@ -1247,7 +1385,7 @@ defmodule {{moduleName}}.ObjectSerializerTest do
     end
 
     @tag bhv: "serializationobject064"
-    test "a time value keeps its time of day when decoded" do
+    test "a date-time or time value keeps its time of day, and its offset where it has one, when it is decoded" do
       dt = {{moduleName}}.ObjectSerializer.convert_to_type("2024-03-05T14:45:30+02:00", "DateTime")
       assert dt.day == 5
       assert dt.hour == 14
@@ -1256,7 +1394,7 @@ defmodule {{moduleName}}.ObjectSerializerTest do
     end
 
     @tag bhv: "serializationobject066"
-    test "invalid JSON raises a serialization error" do
+    test "deserializing invalid JSON text raises a serialization error" do
       err =
         assert_raise {{moduleName}}.Errors.SerializationException, fn ->
           {{moduleName}}.ObjectSerializer.deserialize(~s({"id": ), "Category")
@@ -1334,12 +1472,12 @@ defmodule {{moduleName}}.ObjectSerializerTest do
     end
 
     @tag bhv: "serializationobject136"
-    test "returns null for empty input" do
+    test "deserializing empty input returns null" do
       assert {{moduleName}}.ObjectSerializer.deserialize("", "Category") == nil
     end
 
     @tag bhv: "serializationobject138"
-    test "returns null for null input" do
+    test "deserializing a null input returns null without error" do
       assert {{moduleName}}.ObjectSerializer.deserialize(nil, "Category") == nil
     end
 
@@ -1356,6 +1494,11 @@ defmodule {{moduleName}}.ObjectSerializerTest do
       assert defaults.retries == 3
       assert defaults.mode == :medium
       assert defaults.label == "untitled"
+
+      # An explicit null is a provided value, so the default does not replace it.
+      preserved = {{moduleName}}.ObjectSerializer.deserialize(~s({"label":null,"retries":7}), "Defaults")
+      assert preserved.label == nil
+      assert preserved.retries == 7
 
       # A default of a format the language types apart from its string is the typed value.
       formats = {{moduleName}}.ObjectSerializer.serialize({{moduleName}}.ObjectSerializer.deserialize(~s({}), "FormatDefaults"))
@@ -1628,7 +1771,7 @@ defmodule {{moduleName}}.ObjectSerializerTest do
     end
 
     @tag bhv: "serializationobject165"
-    test "a null form value is written as an empty string" do
+    test "a null value passed to the form value converter gives an empty string" do
       assert {{moduleName}}.ObjectSerializer.to_form_value(nil) == ""
     end
 
@@ -2025,6 +2168,18 @@ defmodule {{moduleName}}.ObjectSerializerTest do
   describe "additionalProperties round-trip at the top level" do
     @tag bhv: "serializationobject058"
     test "deserialize rejects an undeclared key on a model that forbids unevaluated properties" do
+      error =
+        assert_raise {{moduleName}}.Errors.SerializationException, fn ->
+          {{moduleName}}.ObjectSerializer.deserialize(~s({"id":1,"name":"x","unexpected":true}), "StrictTag")
+        end
+
+      assert Exception.message(error) =~ "unexpected"
+      assert Exception.message(error) =~ "unevaluatedProperties:false"
+      assert {{moduleName}}.ObjectSerializer.deserialize(~s({"id":1,"name":"x"}), "StrictTag").name == "x"
+    end
+
+    @tag bhv: "langelixir913"
+    test "a model that allows additional properties keeps its undeclared keys" do
       json = ~s({"createdAt":"2024-01-01T00:00:00Z","region":"eu","weight":"42"})
       meta = {{moduleName}}.ObjectSerializer.deserialize(json, "Metadata")
       assert %{{moduleName}}.Models.Metadata{} = meta
@@ -2135,7 +2290,7 @@ defmodule {{moduleName}}.ObjectSerializerTest do
     end
 
     @tag bhv: "serializationobject026"
-    test "array of byte field round trips through base64" do
+    test "an array of byte fields round trips through base64 text" do
       raw_a = <<1, 2, 3>>
       raw_b = <<255, 0, 128>>
       passport = %{{moduleName}}.Models.PetPassport{scans: [raw_a, raw_b]}
@@ -2146,7 +2301,7 @@ defmodule {{moduleName}}.ObjectSerializerTest do
     end
 
     @tag bhv: "serializationobject079"
-    test "byte scalar and array fields round trip through base64" do
+    test "byte scalar and array fields round trip through base64 text" do
       thumb = <<0, 1, 2>>
       scan = <<3, 4, 5>>
       passport = %{{moduleName}}.Models.PetPassport{thumbnail: thumb, scans: [scan]}
@@ -2186,6 +2341,17 @@ defmodule {{moduleName}}.ObjectSerializerTest do
       result = {{moduleName}}.ObjectSerializer.deserialize(json, "PetFood")
       assert %{{moduleName}}.Models.DryFood{} = result
       assert result.weight_kg == 2.5
+    end
+
+    @tag bhv: "merged041"
+    test "a copy of a model keeps its concrete subtype when held through its base type" do
+      json = ~s({"foodType":"dry","weightKg":2.5})
+      held = {{moduleName}}.ObjectSerializer.deserialize(json, "PetFood")
+      copy = %{held | weight_kg: 3.0}
+
+      assert %{{moduleName}}.Models.DryFood{} = copy
+      assert copy.weight_kg == 3.0
+      assert held.weight_kg == 2.5
     end
 
     # Gap AU-residual: a PetFood payload missing the `foodType` discriminator
@@ -2342,8 +2508,8 @@ defmodule {{moduleName}}.ObjectSerializerTest do
       end
     end
 
-    @tag bhv: "langelixir074"
-    test "a payload that matches no variant of an any Of reports no match without raising" do
+    @tag bhv: "merged163"
+    test "a payload matching no variant is reported as no match without raising" do
       candidates = [fn _ -> raise "no match" end]
       assert {{moduleName}}.ObjectSerializer.match_any_of(%{}, candidates) == :no_match
     end
@@ -2368,7 +2534,7 @@ defmodule {{moduleName}}.ObjectSerializerTest do
     end
 
     @tag bhv: "serialization045"
-    test "a malformed time or duration string is refused with a serialization error not decoded wrongly" do
+    test "a malformed time or duration string is refused with a serialization error rather than decoded wrongly" do
       for {value, type} <- [
             {"not-a-date", "Date"},
             {"2024-13-45", "Date.t()"},
@@ -2393,7 +2559,7 @@ defmodule {{moduleName}}.ObjectSerializerTest do
   # floats are always finite), so NaN/Infinity-on-encode does not apply here.
   describe "canonical serde behaviours" do
     @tag bhv: "serializationobject067"
-    test "deserializes a literal null body to null" do
+    test "a literal null body deserializes to null" do
       assert {{moduleName}}.ObjectSerializer.deserialize("null", "Category") == nil
     end
 
@@ -2512,7 +2678,7 @@ defmodule {{moduleName}}.ObjectSerializerTest do
     end
 
     @tag bhv: "serializationobject103"
-    test "malformed UUID string raises serialization error on decode" do
+    test "malformed UUID string raises SerializationException on decode" do
       assert_raise {{moduleName}}.Errors.SerializationException, fn ->
         {{moduleName}}.ObjectSerializer.deserialize(~s({"trackingId":"not-a-uuid"}), "Order")
       end
@@ -2970,6 +3136,17 @@ defmodule {{moduleName}}.ObjectSerializerTest do
       assert data["ceiling"] == 9_000_000_000
     end
 
+    @tag bhv: "merged218"
+    test "a value the caller sets is written in place of the schema default" do
+      data =
+        Jason.decode!(
+          {{moduleName}}.ObjectSerializer.serialize(%{{moduleName}}.Models.Defaults{retries: 7, label: "rex"})
+        )
+
+      assert data["retries"] == 7
+      assert data["label"] == "rex"
+    end
+
     @tag bhv: "serialization022"
     test "a top-level body that is a JSON scalar decodes to a value of its own scalar type" do
       assert {{moduleName}}.ObjectSerializer.deserialize("5", "Integer") == 5
@@ -3085,7 +3262,7 @@ defmodule {{moduleName}}.ObjectSerializerTest do
     end
 
     @tag bhv: "serialization035"
-    test "the non standard Na N and Infinity literals are refused when a payload is decoded" do
+    test "the non standard na n and infinity literals are refused when a payload is decoded" do
       for literal <- ["NaN", "Infinity", "-Infinity"] do
         assert_raise {{moduleName}}.Errors.SerializationException, fn ->
           {{moduleName}}.ObjectSerializer.deserialize(literal, "float()")
@@ -3230,7 +3407,7 @@ defmodule {{moduleName}}.ObjectSerializerTest do
 
   describe "numbers" do
     @tag bhv: "serialization036"
-    test "a whole number floating point value is written with a decimal point so one is written 1 0" do
+    test "a whole number floating point value is written with a decimal point and a zero fraction" do
       assert {{moduleName}}.ObjectSerializer.serialize(1.0) == "1.0"
     end
   end
@@ -3629,7 +3806,7 @@ defmodule {{moduleName}}.ObjectSerializerTest do
     end
 
     @tag bhv: "serialization078"
-    test "a time of day is written as zero padded HH MM SS with a fraction only when non zero" do
+    test "a time of day is written as zero padded HHMMSS with a fraction only when non zero" do
       assert {{moduleName}}.ObjectSerializer.stringify(~T[09:05:03]) == "09:05:03"
       assert {{moduleName}}.ObjectSerializer.stringify(~T[09:05:03.250]) == "09:05:03.250"
     end
@@ -3885,7 +4062,7 @@ defmodule {{moduleName}}.ObjectSerializerTest do
     end
 
     @tag bhv: "serialization101"
-    test "an integer backed enum is written as a JSON number and decodes back to its member" do
+    test "an integer-backed enum is written as a JSON number and decodes back to its member" do
       assert {{moduleName}}.ObjectSerializer.convert_to_type(2, "TestPriority") == :high
       assert {{moduleName}}.ObjectSerializer.convert_to_type(1, "TestPriority") == :low
     end
@@ -4204,8 +4381,8 @@ defmodule {{moduleName}}.ObjectSerializerTest do
       assert Jason.decode!({{moduleName}}.ObjectSerializer.serialize(update)) == Jason.decode!(expected)
     end
 
-    @tag bhv: "langelixir129"
-    test "an absent or null property of a PATCH body is left out of a query parameter" do
+    @tag bhv: "merged152"
+    test "a null property of a model is left out of a query parameter" do
       update = %{{moduleName}}.Models.PetProfileUpdate{nickname: nil, weight: 4.5}
 
       assert {{moduleName}}.ValueSerializer.serialize_deep_object("filter", update) == [
@@ -4316,7 +4493,7 @@ defmodule {{moduleName}}.ObjectSerializerTest do
     end
 
     @tag bhv: "errors206"
-    test "a decode failure inside a nested value ends with the path of that value" do
+    test "a decode failure inside a nested value ends with the path of that value in parentheses" do
       for {name, json, type, path} <- [
             {"a property", ~s({"id":"x"}), "Category", "id"},
             {"a property of a nested model", ~s({"name":"a","photoUrls":[],"category":{"id":"x"}}), "Pet", "category.id"},
@@ -4363,7 +4540,7 @@ defmodule {{moduleName}}.ObjectSerializerTest do
     end
 
     @tag bhv: "errors207"
-    test "a name outside letters digits underscore and hyphen is a quoted key in the path" do
+    test "a map key or property name outside plain characters is written as a quoted key in the path of a decode error" do
       for {json, type, path} <- [
             {~S({"a.b":{"id":"x"}}), "%{String.t() => Tag}", ~S(["a.b"].id)},
             {~S({"scopes":{"a.b":{"c d":{"id":"x"}}}}), "NestedMapHolder", ~S(scopes["a.b"]["c d"].id)},
@@ -4409,5 +4586,343 @@ defmodule {{moduleName}}.ObjectSerializerTest do
       assert compact =~ ~s("readings":["high"])
       assert compact =~ ~s("measure":7)
     end
+  end
+
+  @tag bhv: "merged047"
+  test "a date time accepts every iso variant on input and writes only the canonical form" do
+    serializer = {{moduleName}}.ObjectSerializer
+
+    for text <- [
+          "2024-01-01T12:30:45Z",
+          "2024-01-01t12:30:45z",
+          "2024-01-01T12:30:45+00:00",
+          "2024-01-01T12:30:45-00:00",
+          "2024-01-01T12:30:45.000999Z",
+          "2024-01-01T12:30:45.000000000+00:00"
+        ] do
+      parsed = serializer.convert_to_type(text, "DateTime")
+
+      assert DateTime.to_unix(parsed) == 1_704_112_245, text
+      assert serializer.stringify(parsed) == "2024-01-01T12:30:45.000+00:00", text
+    end
+  end
+
+  @tag bhv: "merged048"
+  test "a date time is written in one canonical wire form in headers paths queries and bodies" do
+    serializer = {{moduleName}}.ObjectSerializer
+    instant = ~U[2024-01-01 12:30:45Z]
+    canonical = "2024-01-01T12:30:45.000+00:00"
+
+    assert serializer.to_path_value(instant) == canonical
+    assert serializer.to_header_value(instant) == canonical
+    assert serializer.to_query_value(instant) == canonical
+    assert serializer.to_form_value(instant) == canonical
+    assert serializer.serialize(%{"at" => instant}) == ~s({"at":"2024-01-01T12:30:45.000+00:00"})
+    assert serializer.serialize([instant]) == ~s(["2024-01-01T12:30:45.000+00:00"])
+  end
+
+  @tag bhv: "merged051"
+  test "a date value refuses a value that is not a calendar date" do
+    for value <- [20_240_115, true, %{}, [], "2024-01-15T00:00:00Z", "15/01/2024", ""] do
+      assert_raise {{moduleName}}.Errors.SerializationException, fn ->
+        {{moduleName}}.ObjectSerializer.convert_to_type(value, "Date")
+      end
+    end
+  end
+
+  @tag bhv: "merged217"
+  test "a value that is not a calendar date is refused." do
+    for text <- ["2024-02-30", "2023-02-29", "2024-13-01", "2024-04-31", "2024-00-10"] do
+      assert_raise {{moduleName}}.Errors.SerializationException, fn ->
+        {{moduleName}}.ObjectSerializer.deserialize(~s({"createdOn":"#{text}"}), "FormatDefaults")
+      end
+    end
+
+    built = {{moduleName}}.ObjectSerializer.deserialize(~s({"createdOn":"2024-02-29"}), "FormatDefaults")
+    assert built.created_on == ~D[2024-02-29]
+  end
+
+  @tag bhv: "merged063"
+  test "a duration given a non string value is refused with a serialization error" do
+    for json <- ["5", "1.5", "true", "[1]", "{}"] do
+      assert_raise {{moduleName}}.Errors.SerializationException, fn ->
+        {{moduleName}}.ObjectSerializer.deserialize(json, "Duration")
+      end
+    end
+  end
+
+  @tag bhv: "merged064"
+  test "a duration is written as a count of seconds with an s suffix." do
+    serializer = {{moduleName}}.ObjectSerializer
+
+    assert serializer.serialize(Duration.new!(second: 0)) == ~s("0s")
+    assert serializer.serialize(Duration.new!(hour: 1)) == ~s("3600s")
+    assert serializer.serialize(Duration.new!(minute: 1, second: 30)) == ~s("90s")
+    assert serializer.serialize(Duration.new!(second: -5)) == ~s("-5s")
+  end
+
+  @tag bhv: "merged065"
+  test "a duration round trips through its string form to the same value." do
+    serializer = {{moduleName}}.ObjectSerializer
+
+    for text <- ["0s", "1s", "5400s", "90000s", "-10800s", "1.500s", "3600.000001s"] do
+      parsed = serializer.convert_to_type(text, "Duration")
+
+      assert serializer.stringify(parsed) == text
+      assert serializer.convert_to_type(serializer.stringify(parsed), "Duration") == parsed
+    end
+  end
+
+  @tag bhv: "merged066"
+  test "a duration string with fractional seconds parses to the exact duration." do
+    parsed = {{moduleName}}.ObjectSerializer.convert_to_type("3600.250125s", "Duration")
+
+    assert parsed.second == 3600
+    assert parsed.microsecond == {250_125, 6}
+  end
+
+  @tag bhv: "merged090"
+  test "a map of int32 values decodes each value as an integer" do
+    decoded = {{moduleName}}.ObjectSerializer.deserialize(~s({"a":1,"b":-2147483648,"c":2147483647}), "%{String.t() => integer()}")
+
+    assert decoded === %{"a" => 1, "b" => -2_147_483_648, "c" => 2_147_483_647}
+    assert Enum.all?(Map.values(decoded), &is_integer/1)
+  end
+
+  @tag bhv: "merged091"
+  test "a map whose values are byte arrays is written with its keys in ascending order" do
+    blobs = %{{moduleName}}.Models.Blobs{label: "l", additional_properties: %{"zeta" => "z", "alpha" => "a", "mid" => "m"}}
+
+    assert {{moduleName}}.ObjectSerializer.serialize(blobs) ==
+             ~s({"label":"l","alpha":"YQ==","mid":"bQ==","zeta":"eg=="})
+  end
+
+  @tag bhv: "merged092"
+  test "a map whose values are byte arrays round trips to equal values" do
+    vault = %{{moduleName}}.Models.BinaryVault{labels: %{"one" => <<0, 255, 16>>, "two" => <<>>}}
+
+    decoded =
+      vault
+      |> {{moduleName}}.ObjectSerializer.serialize()
+      |> {{moduleName}}.ObjectSerializer.deserialize("BinaryVault")
+
+    assert decoded.labels == vault.labels
+  end
+
+  @tag bhv: "merged093"
+  test "a missing discriminator and an unknown discriminator value are each refused with one message naming the model" do
+    missing =
+      assert_raise {{moduleName}}.Errors.SerializationException, fn ->
+        {{moduleName}}.ObjectSerializer.deserialize(~s({"label":"x"}), "Shape")
+      end
+
+    unknown =
+      assert_raise {{moduleName}}.Errors.SerializationException, fn ->
+        {{moduleName}}.ObjectSerializer.deserialize(~s({"shapeType":"Hexagon"}), "Shape")
+      end
+
+    assert missing.message =~ "Shape"
+    assert unknown.message =~ "Shape"
+    assert unknown.message =~ "Hexagon"
+  end
+
+  @tag bhv: "merged135"
+  test "an integer above two to the power fifty three keeps its exact value." do
+    serializer = {{moduleName}}.ObjectSerializer
+
+    for text <- ["9007199254740993", "-9223372036854775807", "123456789012345678901234567890"] do
+      decoded = serializer.deserialize(text, "Integer")
+
+      assert decoded === String.to_integer(text)
+      assert serializer.serialize(decoded) == text
+      assert serializer.stringify(decoded) == text
+    end
+  end
+
+  @tag bhv: "merged136"
+  test "an integer bound above 2 to the power 53 is compared exactly" do
+    at_bound = %{{moduleName}}.Models.AllowanceTier{serial: 18_014_398_509_481_983}
+    past_bound = %{{moduleName}}.Models.AllowanceTier{serial: 18_014_398_509_481_984}
+
+    assert {{moduleName}}.ConstraintValidator.validate!(at_bound) == :ok
+
+    assert_raise ArgumentError, "Invalid request body: serial must be less than or equal to 18014398509481983", fn ->
+      {{moduleName}}.ConstraintValidator.validate!(past_bound)
+    end
+  end
+
+  @tag bhv: "merged137"
+  test "an integer map refuses a value that is quoted text" do
+    assert_raise {{moduleName}}.Errors.SerializationException, fn ->
+      {{moduleName}}.ObjectSerializer.deserialize(~s({"a":1,"b":"2"}), "%{String.t() => integer()}")
+    end
+  end
+
+  @tag bhv: "merged154"
+  test "a number read in exponent notation is written back in plain notation" do
+    serializer = {{moduleName}}.ObjectSerializer
+
+    for {text, plain} <- [{"1e3", "1000"}, {"2.5E+4", "25000"}, {"125e-5", "0.00125"}] do
+      decoded = serializer.deserialize(text, "Decimal")
+
+      assert serializer.serialize(decoded) == plain
+      assert serializer.stringify(decoded) == plain
+    end
+  end
+
+  @tag bhv: "merged156"
+  test "a number that is not finite is refused in every parameter location." do
+    for value <- [Decimal.new("NaN"), Decimal.new("Infinity"), Decimal.new("-Infinity")],
+        {location, style, explode} <- [{:path, "simple", false}, {:query, "form", true}, {:header, "simple", false}, {:cookie, "form", true}] do
+      assert_raise {{moduleName}}.Errors.SerializationException, ~r/finite number/, fn ->
+        {{moduleName}}.ValueSerializer.serialize_styled("amount", value, location, "Decimal", nil, style, explode)
+      end
+    end
+
+    for value <- [Decimal.new("NaN"), Decimal.new("Infinity")] do
+      assert_raise {{moduleName}}.Errors.SerializationException, ~r/finite number/, fn ->
+        {{moduleName}}.ObjectSerializer.to_form_value(value)
+      end
+    end
+  end
+
+  @tag bhv: "merged158"
+  test "an unknown enum value is refused with an error that names the value and the enum" do
+    error =
+      assert_raise {{moduleName}}.Errors.SerializationException, fn ->
+        {{moduleName}}.ObjectSerializer.deserialize(~s({"name":"a","photoUrls":[],"status":"mislaid"}), "Pet")
+      end
+
+    assert error.message =~ "Unexpected value 'mislaid' for enum status"
+  end
+
+  @tag bhv: "merged103"
+  test "an anchored pattern refuses a value with a line feed in it." do
+    pet = %{{moduleName}}.Models.Pet{name: "Rex", photo_urls: MapSet.new(), nickname: "re\nx"}
+
+    assert_raise ArgumentError, ~r/nickname must match the pattern/, fn ->
+      {{moduleName}}.ConstraintValidator.validate!(pet)
+    end
+  end
+
+  @tag bhv: "merged162"
+  test "a pattern end anchor means the end of the whole value so a trailing line feed is refused" do
+    pet = %{{moduleName}}.Models.Pet{name: "Rex", photo_urls: MapSet.new(), nickname: "rex"}
+
+    assert {{moduleName}}.ConstraintValidator.validate!(pet) == :ok
+
+    assert_raise ArgumentError, ~r/nickname must match the pattern/, fn ->
+      {{moduleName}}.ConstraintValidator.validate!(%{pet | nickname: "rex\n"})
+    end
+  end
+
+  @tag bhv: "merged114"
+  test "an element of a date array that is not a date is refused." do
+    for bad <- ["tomorrow", "2024-02-30", "", 5] do
+      assert_raise {{moduleName}}.Errors.SerializationException, fn ->
+        {{moduleName}}.ObjectSerializer.convert_to_type(["2024-01-01", bad], "[Date]")
+      end
+    end
+  end
+
+  @tag bhv: "merged200"
+  test "a time of day string with a fraction parses to the time." do
+    parsed = {{moduleName}}.ObjectSerializer.convert_to_type("13:45:30.250", "Time")
+
+    assert Time.compare(parsed, ~T[13:45:30.250]) == :eq
+    assert parsed.microsecond == {250_000, 3}
+  end
+
+  @tag bhv: "merged096"
+  test "a model survives a serialize and decode round trip" do
+    order = %{{moduleName}}.Models.Order{id: 9, pet_id: 4, quantity: 2, complete: true}
+
+    decoded =
+      order
+      |> {{moduleName}}.ObjectSerializer.serialize()
+      |> {{moduleName}}.ObjectSerializer.deserialize("Order")
+
+    assert {{moduleName}}.ObjectSerializer.equal?(decoded, order)
+  end
+
+  @tag bhv: "merged150"
+  test "a nullable field with no value is unset." do
+    update = %{{moduleName}}.Models.PetKennelUpdate{}
+
+    assert {{moduleName}}.PatchValue.absent?(update.address)
+    assert {{moduleName}}.PatchValue.absent?(update.doors)
+    assert {{moduleName}}.ObjectSerializer.serialize(update) == ~s({"kind":"kennel"})
+  end
+
+  @tag bhv: "merged188"
+  test "a secret held by a nested model is masked at any depth." do
+    account = %{{moduleName}}.Models.Account{password: {{moduleName}}.SecretString.new("hunter2-nested")}
+    holder = %{"accounts" => [{:first, [%{owner: account}]}]}
+
+    refute inspect(holder, limit: :infinity, printable_limit: :infinity) =~ "hunter2-nested"
+  end
+
+  @tag bhv: "merged216"
+  test "a value sent in the payload replaces the schema default." do
+    decoded = {{moduleName}}.ObjectSerializer.deserialize(~s({"retries":0,"label":"","enabled":false,"tags":[]}), "Defaults")
+
+    assert decoded.retries == 0
+    assert decoded.label == ""
+    assert decoded.enabled == false
+    assert decoded.tags == []
+  end
+
+  @tag bhv: "merged249"
+  test "object fields are keyed by their wire names and null fields are left out." do
+    pet = %{{moduleName}}.Models.Pet{name: "Rex", photo_urls: MapSet.new(["u"]), nickname: nil}
+
+    assert pet |> {{moduleName}}.ObjectSerializer.serialize() |> Jason.decode!() == %{"name" => "Rex", "photoUrls" => ["u"]}
+  end
+
+  describe "writing and reading values on the wire" do
+    @tag bhv: "merged049"
+    test "a date-time with an offset is written as the same instant in utc" do
+      model =
+        {{moduleName}}.ObjectSerializer.deserialize(
+          ~s({"createdAt":"2024-01-01T02:00:00+01:00"}),
+          "Metadata"
+        )
+
+      json = model |> {{moduleName}}.ObjectSerializer.serialize() |> Jason.decode!()
+
+      assert {:ok, instant, 0} = DateTime.from_iso8601(json["createdAt"])
+      assert instant == ~U[2024-01-01 01:00:00Z]
+      assert String.ends_with?(json["createdAt"], "Z")
+    end
+
+    @tag bhv: "merged087"
+    test "a list of strings is written as a json array text" do
+      assert {{moduleName}}.ObjectSerializer.serialize(["a", "b"]) == ~s(["a","b"])
+    end
+
+    @tag bhv: "merged180"
+    test "a response element of the wrong type raises a serialization error" do
+      assert_raise {{moduleName}}.Errors.SerializationException, fn ->
+        {{moduleName}}.ObjectSerializer.deserialize(~s([{"id":"seven"}]), "[Account]")
+      end
+    end
+
+    @tag bhv: "merged190"
+    test "a serialization error names the value it refused" do
+      pid = self()
+
+      error =
+        assert_raise {{moduleName}}.Errors.SerializationException, fn ->
+          {{moduleName}}.ObjectSerializer.stringify(pid)
+        end
+
+      assert error.message =~ inspect(pid)
+    end
+  end
+
+  @tag bhv: "merged206"
+  test "a top level date time given as a JSON string decodes to a date time" do
+    assert {{moduleName}}.ObjectSerializer.deserialize(~s("2024-03-05T14:45:30Z"), "DateTime") ==
+             ~U[2024-03-05 14:45:30Z]
   end
 end

@@ -37,14 +37,14 @@ test('builds authorization url with response type token', function (): void {
     expect($url)->toContain('response_type=token');
 })->group('authoauthtwoimplicit003');
 
-test('generated scheme wrapper uses its spec url and scopes', function (): void {
+test('the implicit authorize url percent encodes the configured scopes', function (): void {
     $authenticator = makeOAuth2ImplicitAuthenticator();
 
     $url = $authenticator->buildAuthorizationUrl();
 
     expect($url)->toStartWith('https://auth.example.com/authorize?');
     expect($url)->toContain('scope=read%20write');
-})->group('authoauthtwoimplicit006');
+})->group('langphp971');
 
 test('builds authorization url with client id', function (): void {
     $authenticator = makeOAuth2ImplicitAuthenticator();
@@ -62,7 +62,7 @@ test('builds authorization url with scopes', function (): void {
     expect($url)->toContain('scope=read%20write');
 })->group('authoauthtwoimplicit004');
 
-test('builds authorization url with state', function (): void {
+test('the authorization url carries the state value', function (): void {
     $authenticator = makeOAuth2ImplicitAuthenticator();
 
     $url = $authenticator->buildAuthorizationUrl('my-state');
@@ -103,7 +103,7 @@ test('an empty access token is refused', function (): void {
         ->toThrow(\LogicException::class, 'Must set the access token before making API requests');
 })->group('authoauthtwoimplicit013');
 
-test('the authenticator host is the configured host', function (): void {
+test('the authenticator reports the host it was configured with', function (): void {
     $authenticator = makeOAuth2ImplicitAuthenticator();
 
     expect($authenticator->getHost())->toBe('https://api.example.com');
@@ -114,7 +114,7 @@ test('the authenticator host is the configured host', function (): void {
  * __debugInfo(): once set, the literal token is absent and the masked
  * '***' placeholder is present.
  */
-test('the string form of an implicit authenticator masks the access token', function (): void {
+test('the string form of the implicit scheme masks the access token', function (): void {
     $authenticator = makeOAuth2ImplicitAuthenticator();
     $authenticator->setAccessToken('my-access-token');
 
@@ -179,7 +179,20 @@ test('the redacted repr shows the non secret fields', function (): void {
     expect($printR)->toContain('[accessToken] => ***');
 })->group('authoauthtwoauthcode025');
 
-test('an empty implicit scheme environment variable counts as unset and fails naming it', function (): void {
+test('a generated scheme wrapper builds its authorization url from the spec', function (): void {
+    $wrapper = new \PetstoreClient\Auth\OAuth\BrowserAuthImplicitAuthenticator(
+        'https://api.example.com',
+        'my-client-id'
+    );
+
+    expect($wrapper->buildAuthorizationUrl())->toBe(
+        'https://auth.example.com/authorize' . '?response_type=token&client_id=my-client-id'
+        . '&scope=' . rawurlencode('read')
+    );
+    expect($wrapper->getHost())->toBe('https://api.example.com');
+})->group('authoauthtwoimplicit006');
+
+test('every implicit scheme counts an empty environment variable as unset and fails naming it', function (): void {
     $wrappers = 0;
     foreach (glob(__DIR__ . '/../lib/Auth/OAuth/*.php') ?: [] as $file) {
         $class = 'PetstoreClient\\Auth\\OAuth\\' . basename($file, '.php');
@@ -214,7 +227,7 @@ test('an empty implicit scheme environment variable counts as unset and fails na
 })->group('authscheme016');
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
-test('the implicit flow builds an exact authorize URL with response type token and scopes separated by %20', function (): void {
+test('the implicit flow builds an exact authorize URL with response type token and percent encoded scopes', function (): void {
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $authenticator = new OAuth2ImplicitAuthenticator('https://api.example.com', 'my-client-id', 'https://auth.example.com/authorize', ['read', 'write']);
 

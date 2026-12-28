@@ -42,8 +42,8 @@ describe Petstore::Client::Auth::ApiKeyAuthenticator do
     end
   end
 
-  # bhv: langruby104
-  it 'an API key and a key provider passed together are refused and a provided key is checked' do
+  # bhv: merged085
+  it 'a key that a provider function returns is refused when it is unusable' do
     location = Petstore::Client::Auth::ApiKeyLocation::HEADER
     error = _(lambda do
       Petstore::Client::Auth::ApiKeyAuthenticator.new('https://api.example.com', 'X-Api-Key', 'given', location,
@@ -75,7 +75,7 @@ describe Petstore::Client::Auth::ApiKeyAuthenticator do
   end
 
   # bhv: authapikey014
-  it 'a valid header API key is accepted at construction' do
+  it 'a valid header api key is sent in the request headers' do
     auth = Petstore::Client::Auth::ApiKeyAuthenticator.new(
       'https://api.example.com', 'X-API-Key', 'abc123', Petstore::Client::Auth::ApiKeyLocation::HEADER
     )
@@ -273,7 +273,7 @@ describe Petstore::Client::Auth::ApiKeyAuthenticator do
   end
 
   # bhv: authapikey021
-  it 'an API key is read from the environment when none is passed and a passed key wins' do
+  it 'an api key is read from the environment when none is passed and a passed key wins' do
     prefix = Petstore::Client::Auth::BaseAuthenticator::ENV_PREFIX
     auth = Petstore::Client::Auth::ApiKeyAuthenticator.new(
       'https://api.example.com', 'X-Api-Key', nil, Petstore::Client::Auth::ApiKeyLocation::HEADER,
@@ -281,6 +281,11 @@ describe Petstore::Client::Auth::ApiKeyAuthenticator do
     )
 
     _(auth.auth_headers).must_equal({ 'X-Api-Key' => 'from-env' })
+    passed = Petstore::Client::Auth::ApiKeyAuthenticator.new(
+      'https://api.example.com', 'X-Api-Key', 'explicit', Petstore::Client::Auth::ApiKeyLocation::HEADER,
+      env: { "#{prefix}_API_KEY" => 'from-env' }
+    )
+    _(passed.auth_headers).must_equal({ 'X-Api-Key' => 'explicit' })
   end
 
   # bhv: serializationobject187
@@ -294,8 +299,8 @@ describe Petstore::Client::Auth::ApiKeyAuthenticator do
     _(auth.auth_headers).must_equal({ 'X-Api-Key' => 'explicit' })
   end
 
-  # bhv: langruby015
-  it 'an API key authenticator with no key and no environment key fails at construction' do
+  # bhv: merged072
+  it 'a generic authenticator with an empty environment variable fails naming that variable' do
     prefix = Petstore::Client::Auth::BaseAuthenticator::ENV_PREFIX
     error = _(lambda {
       Petstore::Client::Auth::ApiKeyAuthenticator.new(
@@ -316,6 +321,19 @@ describe Petstore::Client::Auth::ApiKeyAuthenticator do
     )
 
     _(auth.auth_headers).must_equal({ 'X-Api-Key' => 'from-other' })
+  end
+
+  # bhv: merged179
+  it 'a resolved credential does not follow later changes to the environment' do
+    prefix = Petstore::Client::Auth::BaseAuthenticator::ENV_PREFIX
+    env = { "#{prefix}_API_KEY" => 'first' }
+    auth = Petstore::Client::Auth::ApiKeyAuthenticator.new(
+      'https://api.example.com', 'X-Api-Key', nil, Petstore::Client::Auth::ApiKeyLocation::HEADER, env: env
+    )
+
+    env["#{prefix}_API_KEY"] = 'second'
+
+    _(auth.auth_headers).must_equal({ 'X-Api-Key' => 'first' })
   end
 
   # bhv: auth031
@@ -381,5 +399,18 @@ describe Petstore::Client::Auth::ApiKeyAuthenticator do
     )
     _(auth.query_params).must_equal({ 'api_key' => 'abc123' })
     _(auth.inspect).wont_include 'abc123'
+  end
+
+  # bhv: merged170
+  it 'a query key from a provider function is obtained once per call' do
+    calls = 0
+    auth = Petstore::Client::Auth::ApiKeyAuthenticator.new(
+      'https://api.example.com', 'api_key', nil, Petstore::Client::Auth::ApiKeyLocation::QUERY,
+      api_key_provider: -> { calls += 1; "key-#{calls}" }, env: {}
+    )
+
+    _(calls).must_equal 0
+    _(auth.query_params).must_equal({ 'api_key' => 'key-1' })
+    _(calls).must_equal 1
   end
 end

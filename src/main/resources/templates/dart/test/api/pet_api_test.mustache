@@ -366,7 +366,7 @@ void main() {
       await api.setPetAvatarJpeg(1, BodySource.of([0xFF, 0xD8, 0xFF, 0xE0]), null);
     });
 
-    test('setPetAvatarThumbnail still sends a byte body as a base64 json string', tags: ['operations077'], () async {
+    test('set pet avatar thumbnail still sends a byte body as a base64 json string', tags: ['operations077'], () async {
       String? requestBody;
       final serverUrl = await mount((request) async {
         requestBody = await utf8.decoder.bind(request).join();
@@ -650,7 +650,7 @@ void main() {
 
     /* A primitive multipart value is a text part with no part Content-Type
      * carrying the canonical stringify form; only objects are JSON parts. */
-    test('uploadPetDocument sends primitive fields as plain text parts', tags: ['operations095'], () async {
+    test('upload pet document sends primitive fields as plain text parts', tags: ['operations095'], () async {
       String body = '';
       final serverUrl = await mount((request) async {
         final builder = BytesBuilder();
@@ -705,7 +705,7 @@ void main() {
      * JSON-stringified form map. We capture the outgoing request against a
      * local mock (the same idiom as the setPetAvatar raw-bytes test) and
      * assert both the exact body bytes and the Content-Type header. */
-    test('multipart parts are sent in declaration order', tags: ['operations147'], () async {
+    test('multipart parts are built and sent in declaration order', tags: ['operations147'], () async {
       String body = '';
       final serverUrl = await mount((request) async {
         final builder = BytesBuilder();
@@ -787,7 +787,7 @@ void main() {
      * bytes embedded somewhere inside the multipart envelope (not as the whole
      * body). This guards against the raw-body fix collapsing the multipart
      * path. */
-    test('uploadPetDocument default selection still sends a multipart body', tags: ['operations094'], () async {
+    test('upload pet document default selection still sends a multipart body', tags: ['operations094'], () async {
       List<int>? capturedBody;
       String? capturedContentType;
       final serverUrl = await mount((request) async {
@@ -936,7 +936,7 @@ void main() {
       expect(result, isNotNull);
     });
 
-    test('getExternalPetInfo uses the per operation server', tags: ['operations061'], () async {
+    test('get external pet info uses the per operation server', tags: ['operations061'], () async {
       // The operation's own server wins over the client's base URL: the client
       // points at a host that does not exist, the per-operation server at the mock server.
       final config = ConfigurationBuilder()
@@ -949,7 +949,7 @@ void main() {
       expect(result, isNotNull);
     });
 
-    test('a binary result keeps the bytes of a JSON body and only a JSON string is decoded as base64', tags: ['serialization860'], () async {
+    test('a binary result keeps the bytes of a JSON body and only a JSON string is base64 decoded', tags: ['serialization860'], () async {
       for (final body in ['"dGVzdA=="', '[1,2,3]', '5', 'true', 'null']) {
         final serverUrl = await mount((request) {
           request.response
@@ -1538,7 +1538,7 @@ void main() {
       expect(bytes, equals(Uint8List.fromList(<int>[1, 2, 3])));
     });
 
-    test('an allowReserved tag value keeps reserved characters and percent encodes the hash sign', tags: ['operations066'], () async {
+    test('an allow reserved tag value keeps reserved characters and percent encodes the hash sign', tags: ['operations066'], () async {
       String? capturedQuery;
       final serverUrl = await mount((request) {
         capturedQuery = request.uri.query;
@@ -1568,7 +1568,7 @@ void main() {
      * deserialize failure (SerializationException) rather than silently handing
      * back the raw string. getPetById deserializes into Pet, so a garbage body
      * must surface loudly. */
-    test('getPetAvatarThumbnail rejects malformed base64 with a SerializationError', tags: ['operations063'], () async {
+    test('get pet avatar thumbnail rejects malformed base64 with a serialization error', tags: ['operations063'], () async {
       final serverUrl = await mount((request) {
         request.response
           ..statusCode = 200
@@ -1920,7 +1920,7 @@ void main() {
      * an explicit ArgumentError.checkNotNull enforcement point for parity.
      * The observable, reachable contract we assert here is that a supplied
      * category is REQUIRED to be present and is serialised onto the wire. */
-    test('getPetByName sends the required query param on the wire', tags: ['operations065'], () async {
+    test('get pet by name sends the required query param on the wire', tags: ['operations065'], () async {
       String? capturedQuery;
       final serverUrl = await mount((request) {
         capturedQuery = request.uri.query;
@@ -1956,7 +1956,7 @@ void main() {
      * reflects over any `List` element type, so the styled form is produced
      * correctly. We capture the outbound query against a local mock and assert
      * the styled values are present and the debug blob is absent. */
-    test('getPetTag serializes optional array query params as styled values', tags: ['operations068'], () async {
+    test('get pet tag serializes optional array query params as styled values', tags: ['operations068'], () async {
       String? capturedQuery;
       final serverUrl = await mount((request) {
         capturedQuery = request.uri.query;
@@ -2022,7 +2022,7 @@ void main() {
 
     /* A deepObject query parameter with an additionalProperties schema is sent
      * as one bracketed pair per entry. */
-    test('findPetsByStatus sends the deepObject filter as bracketed pairs', tags: ['operations044'], () async {
+    test('find pets by status sends the deep object filter as bracketed pairs', tags: ['operations044'], () async {
       String? capturedQuery;
       final serverUrl = await mount((request) {
         capturedQuery = request.uri.query;
@@ -2069,7 +2069,7 @@ void main() {
       expect(capturedPath, equals('/pet/;petId=5/tag/.cute'));
     });
 
-    test('add pet treatment sends the chosen anyOf variant as the body', tags: ['operations024'], () async {
+    test('add pet treatment sends the chosen any of variant as the body', tags: ['operations024'], () async {
       String? requestBody;
       String? requestPath;
       final serverUrl = await mount((request) async {
@@ -2106,7 +2106,7 @@ void main() {
      * form-exploded query carries one pair per property, the non-exploded form
      * a single comma-joined value, the deepObject a bracketed key per
      * property, and the simple-style header a comma-joined list. */
-    test('getPetTag sends object valued query and header parameters in their styles', tags: ['operations067'], () async {
+    test('get pet tag sends object valued query and header parameters in their styles', tags: ['operations067'], () async {
       String? capturedQuery;
       String? capturedHeader;
       final serverUrl = await mount((request) {
@@ -2148,7 +2148,7 @@ void main() {
      * `X-Fingerprint` header are `format: byte`, so bytes `hi` reach the wire
      * as `aGk=` and bytes FB FF as `+/8=` in the standard alphabet, and the
      * query value is percent-encoded. */
-    test('get pet tag sends byte parameters as standard padded base64', tags: ['operations059'], () async {
+    test('get pet tag sends byte parameters as standard padded base64 text', tags: ['operations059'], () async {
       for (final sample in <List<Object>>[
         [<int>[0x68, 0x69], 'aGk%3D', 'aGk='],
         [<int>[0xFB, 0xFF], '%2B%2F8%3D', '+/8='],
@@ -2228,7 +2228,7 @@ void main() {
       );
     });
 
-    test('getPetByName keeps a name that only contains dots', tags: ['operations064'], () async {
+    test('get pet by name keeps a name that only contains dots', tags: ['operations064'], () async {
       String? capturedPath;
       final serverUrl = await mount((request) {
         capturedPath = request.uri.path;
@@ -2484,6 +2484,23 @@ void main() {
       );
     });
 
+    test('a deprecated operation is marked on its interface type as it is on the class', tags: ['merged057'], () {
+      expect(
+        markers,
+        contains(
+          "$message')\n"
+          '  Future<List<Pet>> findPetsByStatus(',
+        ),
+      );
+      expect(
+        markers,
+        contains(
+          "$message')\n"
+          '  Future<ApiResult<List<Pet>>> findPetsByStatusWithHttpInfo(',
+        ),
+      );
+    });
+
     test('deprecated operations parameters and models carry the deprecation marker', tags: ['operations032'], () {
       final tag = {{builtin.File}}('${Directory.current.path}/lib/src/models/tag.dart')
           .readAsStringSync();
@@ -2497,7 +2514,27 @@ void main() {
       );
     });
 
-    test('the operation docs name the server argument and leave the examples of an option to its class', tags: ['langdart115'], () {
+    test('a deprecated field keeps its description and gains a deprecation note', tags: ['merged056'], () {
+      final pet = {{builtin.File}}('${Directory.current.path}/lib/src/models/pet.dart')
+          .readAsStringSync();
+      expect(
+        pet,
+        contains(
+          "  /// pet status in the store\n"
+          "  @Deprecated('This property is deprecated.')\n"
+          '  final PetStatusEnum? status;',
+        ),
+      );
+    });
+
+    test('an operation that is not deprecated carries no deprecation marker', tags: ['merged147'], () {
+      final declaration = source.indexOf('  Future<Pet> addPet(');
+      expect(declaration, greaterThan(0));
+      final start = source.lastIndexOf('\n\n', declaration);
+      expect(source.substring(start, declaration), isNot(contains('@Deprecated')));
+    });
+
+    test('the options argument of an operation is documented in its generated doc comment.', tags: ['merged294'], () {
       expect(
         source,
         contains(
@@ -2556,7 +2593,7 @@ void main() {
 
     /* Spec prose reaches the doc comment as written: no HTML entity and no
      * string-literal backslash before a quote. */
-    test('operation prose from the spec appears verbatim in the generated documentation', tags: ['langdart002'], () {
+    test('operation prose from the spec reaches the generated doc comment verbatim.', tags: ['merged250'], () {
       expect(
         source,
         contains("  /// Get a <plain> \"text\" summary & it's short\n"),
@@ -3066,7 +3103,7 @@ void main() {
           authenticator: BearerAuthenticator(host: url, token: 't0'),
         );
 
-    test('a default header named in omitHeaders is left out of that call and its retries', tags: ['options960'], () async {
+    test('a default header named in omit headers is left out of that call and its retries', tags: ['options960'], () async {
       final (url, seen) = await recordPets(statuses: [503]);
       final api = controlled(url, defaults: {'X-Config': 'c', 'X-Kept': 'k'});
 
@@ -3138,7 +3175,7 @@ void main() {
       expect(await credential('${home.replaceFirst('http', 'https')}/pet/7'), isNull);
     });
 
-    test('a request url that is not an absolute http or https url is refused before any request', tags: ['options964'], () async {
+    test('a request url that is not an absolute http or https url is refused with the canonical message before any request is sent', tags: ['options964'], () async {
       final (url, seen) = await recordPets();
       final api = controlled(url);
 
@@ -3195,7 +3232,7 @@ void main() {
       expect(seen, isEmpty);
     });
 
-    test('the AsRequest method returns the request of the call and sends nothing', tags: ['operations962'], () async {
+    test('the as request method returns the request of the call and sends nothing', tags: ['operations962'], () async {
       final (url, seen) = await recordPets();
       final hook = _CountingHook();
       final api = controlled(url, defaults: {'X-Config': 'c'}, hook: hook);
@@ -3243,7 +3280,16 @@ void main() {
       await expectLater(api.getPetByIdAsRequest(7, null, const GetPetByIdOptions(timeout: 0)), throwsArgumentError);
     });
 
-    test('the printed form of a built request shows no query and no header and no body', tags: ['operations963'], () async {
+    test('the streaming response method asks the server for json.', tags: ['merged333'], () async {
+      final (url, _) = await recordPets();
+      final store = StoreApi(apiClient: transport(), config: ConfigurationBuilder().baseUrl(url).build());
+
+      final exporting = await store.exportOrdersStreamAsRequest(null);
+
+      expect(exporting.headers['Accept'], contains('json'));
+    });
+
+    test('the printed form of a built request shows its method and url without the query and never a header or the body', tags: ['operations963'], () async {
       final built = await controlled('https://api.example.test')
           .addPetAsRequest(newPet, const AddPetOptions(rawQuery: 'key=secret'));
 

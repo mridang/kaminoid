@@ -2341,11 +2341,13 @@ func TestSchemeAuthenticator_EachPerSchemeAuthenticatorAfterTheFirstEnvironmentS
 
 // bhv: authbasic012
 func TestSchemeAuthenticator_PetStoreBasicAuthenticatorAnEmptyVariableCountsAsUnset(t *testing.T) {
+	schemePetStoreBasicAuthenticatorFailsNamingVariable(t)
 	schemePetStoreBasicAuthenticatorEmptyVariableIsUnset(t)
 }
 
 // bhv: auth003
 func TestSchemeAuthenticator_AdminBasicAuthenticatorAnEmptyOrUnsetEnvironmentVariableCountsAsNoValue(t *testing.T) {
+	schemeAdminBasicAuthenticatorFailsNamingVariable(t)
 	schemeAdminBasicAuthenticatorEmptyVariableIsUnset(t)
 }
 
@@ -2391,8 +2393,18 @@ func TestSchemeAuthenticator_EachPerSchemeAuthenticatorTreatsAnEmptyVariableAsUn
 }
 
 // bhv: authapikey019
-func TestSchemeAuthenticator_ApiKeyHeaderAuthenticatorWrappersRejectAnEmptyKeyAtConstruction(t *testing.T) {
-	schemeApiKeyHeaderAuthenticatorRejectsAnEmptyKey(t)
+func TestSchemeAuthenticator_WrappersRejectAnEmptyKeyAtConstruction(t *testing.T) {
+
+	t.Run("ApiKeyHeaderAuthenticator", schemeApiKeyHeaderAuthenticatorRejectsAnEmptyKey)
+
+	t.Run("InternalApiKeyAuthenticator", schemeInternalApiKeyAuthenticatorRejectsAnEmptyKey)
+
+	t.Run("ApiKeyQueryAuthenticator", schemeApiKeyQueryAuthenticatorRejectsAnEmptyKey)
+
+	t.Run("SessionCookieAuthenticator", schemeSessionCookieAuthenticatorRejectsAnEmptyKey)
+
+	t.Run("ApiKeySchemeAuthenticator", schemeApiKeySchemeAuthenticatorRejectsAnEmptyKey)
+
 }
 
 // With no key passed the environment supplies it, and a passed key wins over the environment.
@@ -2413,31 +2425,69 @@ func TestSchemeAuthenticator_ApiKeyHeaderAuthenticatorAnAPIKeyIsReadFromTheEnvir
 	requireSchemeApiKeyHeaderAuthenticatorCredentials(t, passed, schemeArgValue)
 }
 
-// The per-scheme wrapper never prints its key in its default string form.
+// No per-scheme wrapper prints its key in its default string form.
 // bhv: authapikey025
-func TestSchemeAuthenticator_ApiKeyHeaderAuthenticatorGeneratedAPIKeySchemeWrappersMaskTheKeyInTheirDebugOutput(t *testing.T) {
-	setSchemeEnvironment(t, schemeApiKeyHeaderAuthenticatorVariables, schemeApiKeyHeaderAuthenticatorFields, "", "")
+func TestSchemeAuthenticator_GeneratedAPIKeySchemeWrappersMaskTheKeyInTheirDebugOutput(t *testing.T) {
 
-	a, err := auth.NewApiKeyHeaderAuthenticator(schemeHost, "")
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	secret := schemeEnvValue("apiKey")
-	if s := a.String(); strings.Contains(s, secret) {
-		t.Errorf("expected the key to be masked, got %q", s)
-	}
-}
+	t.Run("ApiKeyHeaderAuthenticator", func(t *testing.T) {
+		setSchemeEnvironment(t, schemeApiKeyHeaderAuthenticatorVariables, schemeApiKeyHeaderAuthenticatorFields, "", "")
 
-// bhv: langgo116
-func TestSchemeAuthenticator_EachPerSchemeAuthenticatorRejectsAnEmptyKey(t *testing.T) {
+		a, err := auth.NewApiKeyHeaderAuthenticator(schemeHost, "")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if s := a.String(); strings.Contains(s, schemeEnvValue("apiKey")) {
+			t.Errorf("expected the key to be masked, got %q", s)
+		}
+	})
 
-	t.Run("InternalApiKeyAuthenticator", schemeInternalApiKeyAuthenticatorRejectsAnEmptyKey)
+	t.Run("InternalApiKeyAuthenticator", func(t *testing.T) {
+		setSchemeEnvironment(t, schemeInternalApiKeyAuthenticatorVariables, schemeInternalApiKeyAuthenticatorFields, "", "")
 
-	t.Run("ApiKeyQueryAuthenticator", schemeApiKeyQueryAuthenticatorRejectsAnEmptyKey)
+		a, err := auth.NewInternalApiKeyAuthenticator(schemeHost, "")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if s := a.String(); strings.Contains(s, schemeEnvValue("apiKey")) {
+			t.Errorf("expected the key to be masked, got %q", s)
+		}
+	})
 
-	t.Run("SessionCookieAuthenticator", schemeSessionCookieAuthenticatorRejectsAnEmptyKey)
+	t.Run("ApiKeyQueryAuthenticator", func(t *testing.T) {
+		setSchemeEnvironment(t, schemeApiKeyQueryAuthenticatorVariables, schemeApiKeyQueryAuthenticatorFields, "", "")
 
-	t.Run("ApiKeySchemeAuthenticator", schemeApiKeySchemeAuthenticatorRejectsAnEmptyKey)
+		a, err := auth.NewApiKeyQueryAuthenticator(schemeHost, "")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if s := a.String(); strings.Contains(s, schemeEnvValue("apiKey")) {
+			t.Errorf("expected the key to be masked, got %q", s)
+		}
+	})
+
+	t.Run("SessionCookieAuthenticator", func(t *testing.T) {
+		setSchemeEnvironment(t, schemeSessionCookieAuthenticatorVariables, schemeSessionCookieAuthenticatorFields, "", "")
+
+		a, err := auth.NewSessionCookieAuthenticator(schemeHost, "")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if s := a.String(); strings.Contains(s, schemeEnvValue("apiKey")) {
+			t.Errorf("expected the key to be masked, got %q", s)
+		}
+	})
+
+	t.Run("ApiKeySchemeAuthenticator", func(t *testing.T) {
+		setSchemeEnvironment(t, schemeApiKeySchemeAuthenticatorVariables, schemeApiKeySchemeAuthenticatorFields, "", "")
+
+		a, err := auth.NewApiKeySchemeAuthenticator(schemeHost, "")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if s := a.String(); strings.Contains(s, schemeEnvValue("apiKey")) {
+			t.Errorf("expected the key to be masked, got %q", s)
+		}
+	})
 
 }
 
@@ -2649,18 +2699,32 @@ func TestSchemeAuthenticator_PetStoreBasicAuthenticatorASchemeAuthenticatorFails
 
 // A per-scheme basic wrapper emits the same Authorization header as the base authenticator it wraps.
 // bhv: authbasic019
-func TestSchemeAuthenticator_PetStoreBasicAuthenticatorGeneratedBasicSchemeWrappersEmitTheSameBasicHeaderAsTheBaseAuthenticator(t *testing.T) {
-	a, err := auth.NewPetStoreBasicAuthenticator(schemeHost, schemeArgValue("username"), schemeArgValue("password"))
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
+func TestSchemeAuthenticator_GeneratedBasicSchemeWrappersEmitTheSameBasicHeaderAsTheBaseAuthenticator(t *testing.T) {
 	base, err := auth.NewBasicAuthenticator(schemeHost, schemeArgValue("username"), schemeArgValue("password"))
 	if err != nil {
 		t.Fatalf("unexpected error from NewBasicAuthenticator: %v", err)
 	}
-	if got, want := a.AuthHeaders()["Authorization"], base.AuthHeaders()["Authorization"]; got != want {
-		t.Errorf("expected the base Basic header %q, got %q", want, got)
-	}
+
+	t.Run("PetStoreBasicAuthenticator", func(t *testing.T) {
+		a, err := auth.NewPetStoreBasicAuthenticator(schemeHost, schemeArgValue("username"), schemeArgValue("password"))
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if got, want := a.AuthHeaders()["Authorization"], base.AuthHeaders()["Authorization"]; got != want {
+			t.Errorf("expected the base Basic header %q, got %q", want, got)
+		}
+	})
+
+	t.Run("AdminBasicAuthenticator", func(t *testing.T) {
+		a, err := auth.NewAdminBasicAuthenticator(schemeHost, schemeArgValue("username"), schemeArgValue("password"))
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if got, want := a.AuthHeaders()["Authorization"], base.AuthHeaders()["Authorization"]; got != want {
+			t.Errorf("expected the base Basic header %q, got %q", want, got)
+		}
+	})
+
 }
 
 // bhv: authscheme002
@@ -2714,7 +2778,17 @@ func TestSchemeAuthenticator_EachPerSchemeAuthenticatorReadsTheEnvironmentOnce(t
 }
 
 // bhv: auth004
-func TestSchemeAuthenticator_PetStoreBearerAuthenticator_WithProviderRejectsANilProvider(t *testing.T) {
+func TestSchemeAuthenticator_PetStoreBearerAuthenticatorAnAuthenticatorWithNoCredentialSourceIsRefusedAtConstruction(t *testing.T) {
+	setSchemeEnvironment(t, schemePetStoreBearerAuthenticatorVariables, schemePetStoreBearerAuthenticatorFields, "*", "")
+
+	unsourced, err := auth.NewPetStoreBearerAuthenticator(schemeHost, "")
+	if !errors.Is(err, auth.ErrInvalidBearerToken) {
+		t.Errorf("expected a missing token to match ErrInvalidBearerToken, got %v", err)
+	}
+	if unsourced != nil {
+		t.Error("expected no authenticator without a credential source")
+	}
+
 	a, err := auth.NewPetStoreBearerAuthenticatorWithProvider(schemeHost, nil)
 
 	if !errors.Is(err, auth.ErrInvalidBearerToken) {
@@ -2726,7 +2800,17 @@ func TestSchemeAuthenticator_PetStoreBearerAuthenticator_WithProviderRejectsANil
 }
 
 // bhv: langgo116
-func TestSchemeAuthenticator_ServiceTokenAuthenticator_WithProviderRejectsANilProvider(t *testing.T) {
+func TestSchemeAuthenticator_ServiceTokenAuthenticatorAnAuthenticatorWithNoCredentialSourceIsRefusedAtConstruction(t *testing.T) {
+	setSchemeEnvironment(t, schemeServiceTokenAuthenticatorVariables, schemeServiceTokenAuthenticatorFields, "*", "")
+
+	unsourced, err := auth.NewServiceTokenAuthenticator(schemeHost, "")
+	if !errors.Is(err, auth.ErrInvalidBearerToken) {
+		t.Errorf("expected a missing token to match ErrInvalidBearerToken, got %v", err)
+	}
+	if unsourced != nil {
+		t.Error("expected no authenticator without a credential source")
+	}
+
 	a, err := auth.NewServiceTokenAuthenticatorWithProvider(schemeHost, nil)
 
 	if !errors.Is(err, auth.ErrInvalidBearerToken) {

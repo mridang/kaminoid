@@ -18,7 +18,7 @@ class ServerVariableTest {
     @Test
     @Tag("servers017")
     @DisplayName("exposes the default value description and enum values")
-    fun exposesFields() {
+    fun exposesTheDefaultValueDescriptionAndEnumValues() {
         val variable = ServerVariable("v3", "API version", listOf("v2", "v3"))
         assertEquals("v3", variable.defaultValue)
         assertEquals("API version", variable.description)
@@ -43,7 +43,7 @@ class ServerVariableTest {
     @Test
     @Tag("servers015")
     @DisplayName("a null description is allowed")
-    fun allowsNullDescription() {
+    fun aNullDescriptionIsAllowed() {
         val variable = ServerVariable("api", null, emptyList())
         assertNull(variable.description)
         assertTrue(variable.enumValues.isEmpty())
@@ -52,7 +52,7 @@ class ServerVariableTest {
     @Test
     @Tag("servers027")
     @DisplayName("two server variables built with the same default description and allowed values are equal")
-    fun valueEquality() {
+    fun twoServerVariablesBuiltWithTheSameDefaultDescriptionAndAllowedValuesAreEqual() {
         val a = ServerVariable("v3", null, listOf("v2", "v3"))
         val b = ServerVariable("v3", null, listOf("v2", "v3"))
         assertEquals(a, b)
@@ -60,8 +60,8 @@ class ServerVariableTest {
     }
 
     @Test
-    @Tag("langkotlin047")
-    @DisplayName("a variable default value drives the substituted server URL")
+    @Tag("merged219")
+    @DisplayName("a variable default value drives the substituted server url")
     fun aVariableDefaultValueDrivesTheSubstitutedServerURL() {
         val server =
             ServerConfiguration(
@@ -74,7 +74,7 @@ class ServerVariableTest {
 
     @Test
     @Tag("servers018")
-    @DisplayName("enum Values are exposed for validation")
+    @DisplayName("enum values are exposed for validation")
     fun enumValuesAreExposedForValidation() {
         val variable = ServerVariable("prod", "deployment environment", listOf("prod", "staging"))
         assertEquals(listOf("prod", "staging"), variable.enumValues)

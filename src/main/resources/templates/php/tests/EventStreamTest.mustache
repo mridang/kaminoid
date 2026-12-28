@@ -193,7 +193,7 @@ test('a JSON Lines line that does not decode raises a serialization error naming
     expect($stream->valid())->toBeFalse();
 })->group('streaming004');
 
-test('a null item of a JSON Lines or JSON sequence stream raises the serialization error naming its line or record', function (): void {
+test('a null item of a json lines or json sequence stream raises the serialization error naming its line or record', function (): void {
     $decoder = static fn (string $text): mixed => json_decode($text, true, 512, JSON_THROW_ON_ERROR);
     $lines = EventStream::jsonLines(eventBytes("{\"a\":1}\nnull\n{\"b\":2}\n"), $decoder, 1024, 'GET', '/items');
     $seen = [];
@@ -251,7 +251,7 @@ test('a JSON sequence record that does not decode names its record number and en
     expect($stream->valid())->toBeFalse();
 })->group('streaming037');
 
-test('a JSON sequence body with no record separator is a serialization error naming record 1', function (): void {
+test('a JSON sequence body with no record separator is a serialization error naming the first record', function (): void {
     try {
         recordItems("{\"a\":1}\n");
         test()->fail('Expected a body without RS to raise');
@@ -365,6 +365,22 @@ test('an SSE stream drops a leading byte order mark and accepts CR LF and CRLF l
     }
     expect(parseEvents("data:x\n\n")[0]->data)->toBe('x');
 })->group('sse003');
+
+test('the text form of an SSE event shows its name and id and never its data', function (): void {
+    $event = new ServerSentEvent('7', 'tick', 'secret-payload', 250, 'secret-payload');
+
+    expect((string) $event)->toBe('ServerSentEvent{event=tick, id=7}');
+    expect((string) $event)->not->toContain('secret-payload');
+})->group('merged335');
+
+test('the text form of an SSE stream counts the events it has delivered', function (): void {
+    $ids = [];
+    $stream = openEvents(scriptedOpener(["data: one\n\ndata: two\n\n"], $ids));
+    expect((string) $stream)->toContain('eventsDelivered=0');
+
+    expect(iterator_count($stream->getIterator()))->toBe(2);
+    expect((string) $stream)->toContain('eventsDelivered=2');
+})->group('merged337');
 
 test('an SSE event with an empty data buffer is not delivered but its id is kept', function (): void {
     $parser = new EventStream(eventBytes("id: 9\n\n"), 1024);
@@ -550,7 +566,7 @@ test('an SSE event with an id and no data is not dispatched but updates the last
     expect(array_slice($ids, 0, 2))->toBe(['', '2']);
 })->group('sse017');
 
-test('an SSE stream reports the id of the last event so a caller can resume later', function (): void {
+test('an event stream exposes the id of the last event it read', function (): void {
     $ids = [];
     $stream = openEvents(
         scriptedOpener(["data: a\nid: 1\n\ndata: b\n\nid: 2\n\n", noContentStream()], $ids),
@@ -565,7 +581,7 @@ test('an SSE stream reports the id of the last event so a caller can resume late
 
     expect($seen)->toBe(['1', '1']);
     expect($stream->getLastEventId())->toBe('2');
-})->group('langphp092');
+})->group('merged127');
 
 test('an SSE event cut off by the end of the connection is discarded', function (): void {
     $events = parseEvents("data: whole\n\ndata: cut off\n");
@@ -631,3 +647,8 @@ test('a bounded read of a stream returns a buffered response with the status, th
     $binary = $refused('application/octet-stream', $aborted)->readBounded(4);
     expect($binary->body)->toBe(base64_encode('abcd'));
 })->group('langphp860');
+
+test('the first boundary parameter of a multipart mixed response is used and a lone quote stays in the boundary', function (): void {
+    expect(partItems("--XYZ\n\n1\n--XYZ--\n", 'multipart/mixed; boundary=XYZ; boundary=ABC'))->toBe(['1']);
+    expect(partItems("--\"XYZ\n\na\n--\"XYZ--\n", 'multipart/mixed; boundary="XYZ'))->toBe(['a']);
+})->group('merged275');

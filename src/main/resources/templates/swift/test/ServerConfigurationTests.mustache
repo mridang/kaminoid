@@ -81,7 +81,7 @@ import Testing
        substituted by the default. */
     // bhv: misc260
     @Test("passing null for an enum variable is rejected with an error instead of being substituted")
-    func testPassingNilForAnEnumVariableIsRejectedWithAnErrorInsteadOfBeingSubstituted() throws {
+    func testPassingNullForAnEnumVariableIsRejectedWithAnErrorInsteadOfBeingSubstituted() throws {
         let server = ServerConfiguration(
             urlTemplate: "https://{env}.api.example.com",
             variables: ["env": ServerVariable(defaultValue: "prod", enumValues: ["prod", "staging"])])
@@ -413,4 +413,24 @@ import Testing
         #expect(try server.url() == "https://api.example.com/v1")
     }
 
+
+    // bhv: merged215
+    @Test("a value outside the enum of a later server variable is rejected and the error names that variable")
+    func testAValueOutsideTheEnumOfALaterServerVariableIsRejectedAndTheErrorNamesThatVariable() {
+        let server = ServerConfiguration(
+            urlTemplate: "https://{region}.{tenant}.example.com",
+            variables: [
+                "region": ServerVariable(defaultValue: "eu", enumValues: ["eu", "us"]),
+                "tenant": ServerVariable(defaultValue: "acme", enumValues: ["acme", "beta"]),
+            ])
+        do {
+            _ = try server.url(variables: ["region": "us", "tenant": "gamma"])
+            Issue.record("a value outside the enum of the tenant variable was accepted")
+        } catch ConfigurationException.invalidServerVariable(let variable, let value, _) {
+            #expect(variable == "tenant")
+            #expect(value == "gamma")
+        } catch {
+            Issue.record("unexpected error: \(error)")
+        }
+    }
 }

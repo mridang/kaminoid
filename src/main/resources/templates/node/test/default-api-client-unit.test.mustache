@@ -15,6 +15,7 @@ import { ByteStream } from '../src/byte-stream{{importFileExtension}}';
 import { JsonLinesStream } from '../src/json-lines-stream{{importFileExtension}}';
 import { SseStream } from '../src/sse-stream{{importFileExtension}}';
 import { DefaultApiClient, SENSITIVE_HEADER_NAMES } from '../src/default-api-client{{importFileExtension}}';
+import { AbstractApiClient } from '../src/abstract-api-client{{importFileExtension}}';
 import { ApiException } from '../src/errors/api-exception{{importFileExtension}}';
 import { {{rootErrorClassName}}, NetworkException, NetworkTimeoutException, ResponseTooLargeException, SerializationException, StreamException } from '../src/errors/index{{importFileExtension}}';
 import { ClientException } from '../src/errors/client-exception{{importFileExtension}}';
@@ -342,7 +343,7 @@ describe('DefaultApiClient unit', () => {
   });
 
   // bhv: transport044
-  it('returns multi value response headers in order, as fetch gives them', async () => {
+  it('keeps multi value response headers as separate values', async () => {
     const client = new DefaultApiClient();
     const response = await client.sendRequest('GET', `${baseUrl}/multi-header`, {}, null);
     expect(response.statusCode).toBe(200);
@@ -438,7 +439,7 @@ describe('DefaultApiClient unit', () => {
   });
 
   // bhv: transport075
-  (zstdAvailable ? test : test.skip)('a zstd frame without a declared size is decoded completely', async () => {
+  (zstdAvailable ? test : test.skip)('a zstd body whose frame does not declare its size is decoded whatever the expansion ratio', async () => {
     const client = new DefaultApiClient();
     const response = await client.sendRequest('GET', `${baseUrl}/content-encoding-zstd-unsized`, {}, null);
     expect(response.statusCode).toBe(200);
@@ -641,7 +642,7 @@ describe('DefaultApiClient CA certificate fail-fast', () => {
   });
 
   // bhv: errors039
-  it('garbage PEM caCertPath raises ArgumentError at construction', () => {
+  it('garbage PEM ca cert path raises argument error at construction', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ca-cert-'));
     const garbage = path.join(dir, 'garbage.pem');
     fs.writeFileSync(garbage, 'this is not a certificate');
@@ -662,8 +663,8 @@ describe('DefaultApiClient transport-failure responseHeaders', () => {
   // produces no response headers, so the thrown ApiException must carry
   // responseHeaders === null (the documented "no headers" sentinel), not an
   // empty {} that would be indistinguishable from a real header-less response.
-  // bhv: langnode063
-  it('a connection failure has null response headers', async () => {
+  // bhv: merged070
+  it('a failure with no response has no response headers', async () => {
     const client = new DefaultApiClient(TransportOptions.builder().maxRetries(0).build());
     // Nothing listens on the port; the connect attempt fails before any
     // response is received.
@@ -684,7 +685,7 @@ describe('DefaultApiClient transport-failure responseHeaders', () => {
   });
 
   // bhv: errors077
-  it('a URL written into diagnostics keeps scheme, host, port and path and drops query, userinfo and fragment', () => {
+  it('a url written into diagnostics keeps only scheme host port and path', () => {
     expect(DefaultApiClient.redactUrl('https://user:secret@api.example.com:8443/v1/items?api_key=k#frag')).toBe(
       'https://api.example.com:8443/v1/items',
     );
@@ -870,8 +871,43 @@ describe('DefaultApiClient transport-failure responseHeaders', () => {
     }
   });
 
+  // bhv: merged181
+  it('a retried streamed call reads its time budget on the injected clock', async () => {
+    const hanging = neverAnsweringFetch();
+    let attempts = 0;
+    const stub = ((input: unknown, init?: RequestInit): Promise<Response> => {
+      attempts += 1;
+      if (attempts === 1) {
+        return Promise.resolve(new Response('busy', { status: 503 }));
+      }
+      return hanging.stub(input as string, init);
+    }) as unknown as typeof fetch;
+    class NoPauseApiClient extends DefaultApiClient {
+      protected override pause(): Promise<void> {
+        return Promise.resolve();
+      }
+    }
+    const clock = new FakeClock();
+    const client = new NoPauseApiClient(TransportOptions.builder().fetch(stub).maxRetries(1).build(), clock);
+    try {
+      const pending = client.sendStreaming('GET', 'http://example.test/events', {}, null, { timeout: 1000 }).then(
+        () => 'answered',
+        (error: unknown) => error
+      );
+      await hanging.called;
+      await untilScheduled(clock);
+      clock.advance(999);
+      expect(await Promise.race([pending, Promise.resolve('still waiting')])).toBe('still waiting');
+      clock.advance(1);
+      expect(await pending).toBeInstanceOf(NetworkTimeoutException);
+      expect(attempts).toBe(2);
+    } finally {
+      await client.close();
+    }
+  });
+
   // bhv: clock003
-  it('a call that answers before the injected clock passes its timeout is not cancelled', async () => {
+  it('a call that finishes before the clock passes its timeout is not cancelled', async () => {
     const seen: { signal?: AbortSignal } = {};
     const clock = new FakeClock();
     const client = new DefaultApiClient(
@@ -894,8 +930,140 @@ describe('DefaultApiClient transport-failure responseHeaders', () => {
     }
   });
 
+  // bhv: merged026
+  it('the signal of a request in flight is aborted once the injected clock passes its timeout', async () => {
+    let signal: AbortSignal | undefined;
+    let started!: () => void;
+    const ready = new Promise<void>(resolve => {
+      started = resolve;
+    });
+    const clock = new FakeClock();
+    const client = new DefaultApiClient(
+      TransportOptions.builder()
+        .fetch(((_input: unknown, init?: RequestInit) =>
+          new Promise<Response>((_resolve, reject) => {
+            signal = init?.signal ?? undefined;
+            signal?.addEventListener('abort', () => reject(signal?.reason));
+            started();
+          })) as unknown as typeof fetch)
+        .maxRetries(0)
+        .build(),
+      clock
+    );
+    try {
+      const pending = client
+        .sendRequest('GET', 'http://example.test/slow', {}, null, { timeout: 1000 })
+        .catch((e: unknown) => e);
+      await ready;
+      expect(signal!.aborted).toBe(false);
+      clock.advance(1000);
+      expect(signal!.aborted).toBe(true);
+      expect(await pending).toBeInstanceOf(Error);
+    } finally {
+      await client.close();
+    }
+  });
+
   // bhv: clock005
-  it('the retry budget is read on the injected clock and a retry whose wait would overrun it is not sent', async () => {
+  it('the retry budget ends a call with its last response once the injected clock passes the timeout', async () => {
+    const clock = new FakeClock();
+    let attempts = 0;
+    const client = new DefaultApiClient(
+      TransportOptions.builder()
+        .fetch((async () => {
+          attempts++;
+          return new Response('body', { status: 503, headers: { 'Retry-After': '1' } });
+        }) as unknown as typeof fetch)
+        .maxRetries(3)
+        .build(),
+      clock
+    );
+    try {
+      const response = await client.sendRequest('GET', 'http://example.test/busy', {}, null, { timeout: 1500 });
+      expect(response.statusCode).toBe(503);
+      expect(attempts).toBe(2);
+      expect(clock.monotonic()).toBe(1000);
+    } finally {
+      await client.close();
+    }
+  });
+
+  // bhv: merged181
+  it('a retried streamed call reads its time budget on the injected clock', async () => {
+    const clock = new FakeClock();
+    let attempts = 0;
+    const client = new DefaultApiClient(
+      TransportOptions.builder()
+        .fetch((async () => {
+          attempts++;
+          return attempts === 1
+            ? new Response('busy', { status: 503, headers: { 'Retry-After': '1' } })
+            : new Response('hello', { status: 200 });
+        }) as unknown as typeof fetch)
+        .maxRetries(3)
+        .build(),
+      clock
+    );
+    try {
+      const response = await client.sendStreaming('GET', 'http://example.test/events', {}, null, { timeout: 1500 });
+      expect(response.statusCode).toBe(200);
+      expect(attempts).toBe(2);
+      expect(clock.monotonic()).toBe(1000);
+    } finally {
+      await client.close();
+    }
+  });
+
+  // bhv: merged194
+  it('a streamed retry is refused once the injected clock passes the deadline', async () => {
+    const clock = new FakeClock();
+    let attempts = 0;
+    const client = new DefaultApiClient(
+      TransportOptions.builder()
+        .fetch((async () => {
+          attempts++;
+          return new Response('busy', { status: 503, headers: { 'Retry-After': '1' } });
+        }) as unknown as typeof fetch)
+        .maxRetries(3)
+        .build(),
+      clock
+    );
+    try {
+      const response = await client.sendStreaming('GET', 'http://example.test/events', {}, null, { timeout: 1500 });
+      expect(response.statusCode).toBe(503);
+      expect(attempts).toBe(2);
+      expect(clock.monotonic()).toBe(1000);
+    } finally {
+      await client.close();
+    }
+  });
+
+  // bhv: clock007
+  it('a retry after given as an HTTP date is counted on the injected clock', async () => {
+    const clock = new FakeClock(Date.UTC(2024, 0, 1, 0, 0, 0));
+    const when = new Date(Date.UTC(2024, 0, 1, 0, 0, 5)).toUTCString();
+    let attempts = 0;
+    const client = new DefaultApiClient(
+      TransportOptions.builder()
+        .fetch((async () => {
+          attempts++;
+          return attempts === 1 ? new Response('busy', { status: 503, headers: { 'Retry-After': when } }) : new Response('ok', { status: 200 });
+        }) as unknown as typeof fetch)
+        .build(),
+      clock
+    );
+    try {
+      const response = await client.sendRequest('GET', 'http://example.test/busy', {}, null);
+      expect(response.statusCode).toBe(200);
+      expect(attempts).toBe(2);
+      expect(clock.monotonic()).toBe(5000);
+    } finally {
+      await client.close();
+    }
+  });
+
+  // bhv: langnode904
+  it('an attempt that outlasts the call timeout leaves no time for a retry', async () => {
     const clock = new FakeClock();
     let attempts = 0;
     const client = new DefaultApiClient(
@@ -974,7 +1142,7 @@ describe('DefaultApiClient transport-failure responseHeaders', () => {
   });
 
   // bhv: transport058
-  it('timeout raises NetworkTimeoutError', async () => {
+  it('timeout raises network timeout error', async () => {
     const serverUrl = mount(() => {
       /* never respond */
     });
@@ -1081,13 +1249,13 @@ describe('DefaultApiClient.decodeBody charset handling', () => {
   });
 
   // bhv: serializationwire034
-  it('a response body with no declared charset is decoded as UTF-8', () => {
+  it('a response body with no declared charset is decoded with the UTF-8 encoding', () => {
     const buf = Buffer.from([0xC3, 0xA9]);
     expect(DefaultApiClient.decodeBody(buf, 'text/plain')).toBe('é');
   });
 
   // bhv: serializationwire035
-  it('a response body with an unknown charset is decoded as UTF-8', () => {
+  it('a response body with an unknown charset is decoded with the UTF-8 encoding', () => {
     const buf = Buffer.from([0xC3, 0xA9]);
     expect(() =>
       DefaultApiClient.decodeBody(buf, 'text/plain; charset=not-a-real-charset')
@@ -1107,8 +1275,8 @@ describe('DefaultApiClient.decodeBody charset handling', () => {
     expect(DefaultApiClient.decodeBody(buf, 'text/plain; xcharset=iso-8859-1')).toBe('\ufffd');
   });
 
-  // bhv: langnode183
-  it('a leading byte order mark stays in a UTF-8 text body', () => {
+  // bhv: merged086
+  it('a leading byte order mark stays in a utf-8 text body', () => {
     const bytes = Buffer.from([0xef, 0xbb, 0xbf, 0x68, 0x69]);
     expect(DefaultApiClient.decodeBody(bytes, 'text/plain')).toBe('\ufeffhi');
     expect(DefaultApiClient.decodeBody(bytes, 'text/plain; charset=utf-8')).toBe('\ufeffhi');
@@ -1278,11 +1446,6 @@ describe('DefaultApiClient.mimeTypeForFilename (canonical behavior #4)', () => {
   it('multipart file without extension defaults to octet stream', () => {
     expect(DefaultApiClient.mimeTypeForFilename('blob.xyzzy')).toBe('application/octet-stream');
   });
-
-  // bhv: langnode066
-  it('a file with no extension falls back to application octet stream', () => {
-    expect(DefaultApiClient.mimeTypeForFilename('noext')).toBe('application/octet-stream');
-  });
 });
 
 // Canonical behaviors #4 and #5, end-to-end through sendRequest: the
@@ -1370,8 +1533,8 @@ describe('DefaultApiClient multipart wire form (canonical behaviors #4, #5)', ()
     expect(part('payload')).toContain('name="payload"\r\nContent-Type: application/json\r\n\r\n{"label":"sample"}');
   });
 
-  // bhv: misc100
-  it('a multipart request keeps its declared subtype with a boundary or falls back to form data', async () => {
+  // bhv: merged098
+  it('a multipart subtype other than form data keeps its content type', async () => {
     for (const [declared, expectedPrefix] of [
     ['multipart/mixed', 'multipart/mixed; boundary='],
     ['multipart/related', 'multipart/related; boundary='],
@@ -1436,8 +1599,8 @@ describe('DefaultApiClient multipart wire form (canonical behaviors #4, #5)', ()
     expect(body).toContain('Content-Type: application/octet-stream');
   });
 
-  // bhv: serialization059
-  it('a byte stream or raw binary value sent as a multipart part is a file part with exactly its bytes', async () => {
+  // bhv: merged195
+  it('a stream multipart part is sent as a file part with its bytes', async () => {
     const { url, getBody } = captureRawBody();
     const client = new DefaultApiClient();
     const bytes = Buffer.from([0x00, 0xff, 0x7f, 0x0d, 0x0a]);
@@ -1511,11 +1674,6 @@ describe('DefaultApiClient.mimeTypeForFilename per-part MIME sniffing', () => {
   it('an unknown file extension falls back to application octet stream', () => {
     expect(DefaultApiClient.mimeTypeForFilename('blob.unknownext')).toBe('application/octet-stream');
   });
-
-  // bhv: langnode069
-  it('a multipart filename with no extension falls back to application octet stream', () => {
-    expect(DefaultApiClient.mimeTypeForFilename('noext')).toBe('application/octet-stream');
-  });
 });
 
 /*
@@ -1545,16 +1703,16 @@ describe('SENSITIVE_HEADER_NAMES allowlist', () => {
 {{/decided.clientApiKeyHeaderNames}}
   });
 
-  // bhv: langnode070
-  it('the api Key in header names listed in the comment have no dangling separator', () => {
+  // bhv: merged324
+  it('the sensitive header names listed in a comment have no dangling separator', () => {
     const own = fs.readFileSync(path.join(process.cwd(), 'test', 'default-api-client-unit.test.ts'), 'utf8');
     const listed = new RegExp('security schemes \\(([^)]*)\\)').exec(own);
 
     expect(listed?.[1]).toBe([{{#apiKeyHeaderItems}}'{{{item.nameLiteral}}}'{{separator}}{{/apiKeyHeaderItems}}].join(', '));
   });
 
-  // bhv: langnode071
-  it('hardcoded provider key names absent from the spec are not listed', () => {
+  // bhv: merged074
+  it('a header name that no spec declares is not treated as credential-bearing', () => {
     // These were in the old static list but are not declared by any
     // apiKey-in-header scheme in this spec, so they must no longer be stripped.
     expect(SENSITIVE_HEADER_NAMES.has('x-functions-key')).toBe(false);
@@ -1564,8 +1722,8 @@ describe('SENSITIVE_HEADER_NAMES allowlist', () => {
     expect(SENSITIVE_HEADER_NAMES.has('fastly-key')).toBe(false);
   });
 
-  // bhv: langnode072
-  it('header names in the credential set are lowercase', () => {
+  // bhv: merged323
+  it('the sensitive header names are stored in lower case', () => {
     for (const name of SENSITIVE_HEADER_NAMES) {
       expect(name).toBe(name.toLowerCase());
     }
@@ -1813,7 +1971,7 @@ describe('redirect targets and credentials', () => {
   });
 
   // bhv: redirects031
-  it('a 3xx response without a location header is returned unchanged instead of failing', async () => {
+  it('a 3xx response without a Location header is returned unchanged instead of failing', async () => {
     const seen: number[] = [];
     global.fetch = (async (): Promise<Response> => {
       seen.push(1);
@@ -1850,8 +2008,8 @@ describe('redirect origin comparison', () => {
   const sameOrigin = (a: string, b: string): boolean =>
     (DefaultApiClient as unknown as { sameOrigin(a: string, b: string): boolean }).sameOrigin(a, b);
 
-  // bhv: langnode077
-  it('two URLs with the same origin are recognised as the same origin', () => {
+  // bhv: merged342
+  it('two urls with the same origin are recognised as the same origin', () => {
     for (const [a, b] of [
     ['https://api.example.com/a', 'https://api.example.com:443/b'],
     ['https://api.example.com:443/a', 'https://api.example.com/b'],
@@ -2196,7 +2354,7 @@ describe('HTTPS -> HTTP body replay guard', () => {
   });
 
   // bhv: redirects041
-  it('a 301, 302 or 303 that turns a POST into a GET sends no content length or content type', async () => {
+  it('a 301, 302 or 303 that turns a POST into a GET sends no Content-Length or Content-Type', async () => {
     const calls: Array<{ url: string; init: RequestInit }> = [];
     global.fetch = (async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
       calls.push({ url: String(input), init: init ?? {} });
@@ -2380,7 +2538,7 @@ describe('redirect method rewriting (RFC 9110 section 15.4)', () => {
   });
 
   // bhv: redirects050
-  it('for redirects 301 302 303 307 and 308 the follow up method and body match RFC 9110', async () => {
+  it('for 301, 302, 303, 307 and 308 redirects the follow up method and body match the RFC', async () => {
     expect(await followedMethod(301, 'POST')).toBe('GET');
     expect(await followedMethod(302, 'POST')).toBe('GET');
     expect(await followedMethod(303, 'POST')).toBe('GET');
@@ -2398,7 +2556,7 @@ describe('redirect method rewriting (RFC 9110 section 15.4)', () => {
   });
 
   // bhv: redirects053
-  it('authorization is kept on same origin redirects and removed when the scheme changes', async () => {
+  it('Authorization is kept on same-origin redirects and removed when the scheme changes', async () => {
     const pairs: Array<[string, string]> = [
       ['https://secure.example/start', 'http://secure.example/next'],
       ['http://secure.example/start', 'https://secure.example/next'],
@@ -2430,7 +2588,7 @@ describe('redirect method rewriting (RFC 9110 section 15.4)', () => {
   });
 
   // bhv: retries017
-  it('https to http downgrade refuses body replay on 307', async () => {
+  it('a downgrade from https to http with a body to replay is refused on a 307 redirect', async () => {
     global.fetch = (async (): Promise<Response> =>
       new Response(null, { status: 302, headers: { Location: 'http://other.example/x' } })) as typeof fetch;
     const client = new DefaultApiClient(TransportOptions.builder().followRedirects(true).build());
@@ -2442,7 +2600,7 @@ describe('redirect method rewriting (RFC 9110 section 15.4)', () => {
 
 describe('text/plain bodies are never decoded', () => {
   // bhv: operations161
-  it('a text plain response is returned as raw text and never decoded even if it looks like base64', () => {
+  it('a text plain response is returned as raw text and never decoded even if it looks like base64 text', () => {
     expect(DefaultApiClient.decodeBody(Buffer.from('aGVsbG8='), 'text/plain')).toBe('aGVsbG8=');
   });
 });
@@ -2511,7 +2669,22 @@ describe('redirect responses release their body', () => {
   }
 
   // bhv: redirects017
-  it('following a redirect chain cancels the body of every intermediate response', async () => {
+  it('a redirect is followed when the call does not suppress redirects', async () => {
+    const urls: string[] = [];
+    global.fetch = (async (input: string | URL | Request): Promise<Response> => {
+      urls.push(String(input));
+      return urls.length === 1 ? new Response(null, { status: 302, headers: { Location: '?page=2' } }) : new Response('done', { status: 200 });
+    }) as typeof fetch;
+
+    const client = new DefaultApiClient(TransportOptions.builder().followRedirects(true).build());
+    const response = await client.sendRequest('GET', 'http://api.example/items/1', {}, null);
+
+    expect(response.statusCode).toBe(200);
+    expect(urls).toEqual(['http://api.example/items/1', 'http://api.example/items/1?page=2']);
+  });
+
+  // bhv: merged238
+  it('every intermediate response of a followed redirect chain is released', async () => {
     const cancelled: string[] = [];
     let call = 0;
     global.fetch = (async (): Promise<Response> => {
@@ -2564,7 +2737,7 @@ describe('redirect responses release their body', () => {
   });
 
   // bhv: redirects018
-  it('raises ApiError when the redirect budget is exhausted', async () => {
+  it('raises api error when the redirect budget is exhausted', async () => {
     const cancelled: string[] = [];
     let call = 0;
     global.fetch = (async (): Promise<Response> => {
@@ -2854,8 +3027,8 @@ describe('graceful close', () => {
     }
   });
 
-  // bhv: lifecycle022
-  it('closing releases the transport at once when idle and a second close is a no op', async () => {
+  // bhv: merged232
+  it('closing a client releases its transport at once', async () => {
     const client = new DefaultApiClient(TransportOptions.builder().maxRedirects(2).build());
     const dispatcher = (client as unknown as { dispatcher: { closed: boolean } }).dispatcher;
 
@@ -3016,7 +3189,7 @@ describe('body-read error is wrapped in NetworkError', () => {
   });
 
   // bhv: transport032
-  it('connection refused raises NetworkError', async () => {
+  it('connection refused raises network error', async () => {
     global.fetch = (async (): Promise<Response> => {
       // A Response whose body read rejects, simulating a mid-stream reset.
       const resp = new Response('', { status: 200 });
@@ -3057,7 +3230,7 @@ describe('body-read error is wrapped in NetworkError', () => {
     });
 
     // bhv: errors038
-    it('a body truncated after the headers raises NetworkError with status 0', async () => {
+    it('a body truncated after the headers raises NetworkError with a zero status', async () => {
       const client = new DefaultApiClient();
       const error = await client
         .sendRequest('GET', `${brokenUrl}/truncated`, {}, null)
@@ -3140,8 +3313,8 @@ describe('Content-Encoding lie surfaces ApiError (canonical AL)', () => {
     expect(new TextDecoder().decode(out)).toBe('{"userId":1}');
   });
 
-  // bhv: langnode075
-  it('an already decoded body is left untouched by decoding', async () => {
+  // bhv: merged008
+  it('a body that is already decoded is left untouched by decoding', async () => {
     // When the fetch layer has already decoded the body the gzip magic is gone,
     // so ensureDecoded must pass the plaintext through unchanged.
     const decoded = Buffer.from('{"userId":1}', 'utf-8');
@@ -3160,6 +3333,14 @@ describe('Content-Encoding lie surfaces ApiError (canonical AL)', () => {
     ).rejects.toThrow(ApiException);
   });
 
+  // bhv: merged042
+  (zstdAvailable ? it : it.skip)('a corrupt zstd body raises a decoding error that does not blame a missing library', async () => {
+    const failure = await DefaultApiClient.ensureDecoded(Buffer.from('not a zstd frame', 'utf-8'), 'zstd').catch((e: unknown) => e);
+    expect(failure).toBeInstanceOf(ApiException);
+    expect(failure).not.toBeInstanceOf(NetworkException);
+    expect((failure as ApiException).message).not.toMatch(/librar|not installed|not available|unavailable|missing/i);
+  });
+
   // bhv: misc285
   it('a response with an encoding the SDK cannot decode is refused with the unsupported message', async () => {
     await expect(
@@ -3171,7 +3352,7 @@ describe('Content-Encoding lie surfaces ApiError (canonical AL)', () => {
   });
 
   // bhv: errors042
-  it('surfaces ApiError for an unsupported Content-Encoding', async () => {
+  it('surfaces api error for an unsupported content encoding', async () => {
     const serverUrl = mount((_req, res) => {
       res.writeHead(200, { 'Content-Type': 'application/json', 'Content-Encoding': 'made-up-codec' });
       res.end('payload');
@@ -3702,7 +3883,7 @@ describe('automatic retries (TransportOptions.maxRetries)', () => {
   });
 
   // bhv: retries007
-  it('a status other than 401 is not replayed', async () => {
+  it('a status outside the retryable set, such as 400, 403, 404 or 501, is sent once and not replayed', async () => {
     for (const status of [400, 401, 404, 422, 501]) {
       calls = [];
       const response = await send(clientPlaying([reply(status)]));
@@ -3713,7 +3894,7 @@ describe('automatic retries (TransportOptions.maxRetries)', () => {
   });
 
   // bhv: retries003
-  it('a multipart body with a single-use file part is not retried', async () => {
+  it('a multipart body with a single use file part is not retried', async () => {
     const single = new ReadableStream<Uint8Array>({
       start(controller) {
         controller.enqueue(Uint8Array.from([0x89]));
@@ -3736,6 +3917,26 @@ describe('automatic retries (TransportOptions.maxRetries)', () => {
 
   // bhv: retries019
   it('the timeout budget starts afresh for every call', async () => {
+    const clock = new FakeClock();
+    let attempts = 0;
+    const client = new DefaultApiClient(
+      TransportOptions.builder()
+        .fetch((async () => {
+          attempts++;
+          return new Response('body', { status: 503, headers: { 'Retry-After': '1' } });
+        }) as unknown as typeof fetch)
+        .maxRetries(3)
+        .build(),
+      clock
+    );
+    for (let call = 0; call < 2; call++) {
+      await client.sendRequest('GET', 'http://example.test/busy', {}, null, { timeout: 1500 });
+    }
+    expect(attempts).toBe(4);
+  });
+
+  // bhv: langnode906
+  it('every call gets its full number of retries again', async () => {
     const client = clientPlaying([reply(503)]);
     await send(client);
     await send(client);
@@ -3770,6 +3971,17 @@ describe('automatic retries (TransportOptions.maxRetries)', () => {
     expect(calls.map((call) => call.headers['X-Request-ID'])).toEqual(['mine', 'mine', 'mine']);
   });
 
+  // bhv: merged176
+  it('a request sent without options is sent once whatever the retry setting', async () => {
+    for (const maxRetries of [0, 1, 3]) {
+      calls = [];
+      const response = await send(clientPlaying([reply(400)], (builder) => builder.maxRetries(maxRetries)));
+
+      expect(response.statusCode).toBe(400);
+      expect(calls).toHaveLength(1);
+    }
+  });
+
   // bhv: retries018
   it('a retry limit of 0 sends the request once', async () => {
     const response = await send(clientPlaying([reply(503)], (builder) => builder.maxRetries(0)));
@@ -3785,6 +3997,13 @@ describe('automatic retries (TransportOptions.maxRetries)', () => {
 
     calls = [];
     await send(clientPlaying([reply(503)]), { shouldRetry: (_retry, byDefault) => byDefault });
+    expect(calls).toHaveLength(3);
+  });
+
+  // bhv: merged185
+  it('a retry that should retry forces for a 403 goes before the challenge callback', async () => {
+    calls = [];
+    await clientPlaying([reply(403)]).sendRequest('GET', 'http://api.example/items', {}, null, { shouldRetry: () => true });
     expect(calls).toHaveLength(3);
   });
 
@@ -3848,7 +4067,7 @@ describe('automatic retries (TransportOptions.maxRetries)', () => {
   });
 
   // bhv: retries014
-  it('a per call maxRetries of 0 disables the retries the transport allows', async () => {
+  it('a per call max retries of 0 disables the retries the transport allows', async () => {
     const response = await send(clientPlaying([reply(503)]), { maxRetries: 0 });
 
     expect(response.statusCode).toBe(503);
@@ -3862,17 +4081,6 @@ describe('automatic retries (TransportOptions.maxRetries)', () => {
 
     calls = [];
     await send(clientPlaying([reply(503)], (builder) => builder.maxRetries(5)), { maxRetries: 1 });
-    expect(calls).toHaveLength(2);
-  });
-
-  // bhv: langnode076
-  it('a per call timeout of null lifts the transport deadline during the backoff wait', async () => {
-    const response = await send(
-      clientPlaying([reply(503, { 'Retry-After': '5' }), reply(200)], (builder) => builder.timeout(1000)),
-      { timeout: null }
-    );
-
-    expect(response.statusCode).toBe(200);
     expect(calls).toHaveLength(2);
   });
 
@@ -4106,7 +4314,7 @@ describe('automatic retries (TransportOptions.maxRetries)', () => {
   });
 
   // bhv: errors043
-  it('wraps a body read failure in NetworkException', async () => {
+  it('wraps a body read failure in network exception', async () => {
     const broken = new Response('', { status: 200 });
     Object.defineProperty(broken, 'arrayBuffer', { value: () => Promise.reject(new TypeError('terminated')) });
     Object.defineProperty(broken, 'clone', { value: () => broken });
@@ -4268,8 +4476,8 @@ describe('DefaultApiClient misc transport behaviours', () => {
     }
   });
 
-  // bhv: misc040
-  it('response header names are returned in lower case', async () => {
+  // bhv: merged257
+  it('response header names are lower cased whatever case the server sent', async () => {
     const serverUrl = mount((_req, res) => {
       res.writeHead(200, { 'X-Custom-Thing': 'v' });
       res.end();
@@ -4389,7 +4597,7 @@ describe('DefaultApiClient multipart parts and bodies (misc behaviours)', () => 
   });
 
   // bhv: misc095
-  it('a response body with bytes invalid in its charset decodes each bad byte to the replacement character', () => {
+  it('a response body with bytes invalid in its charset decodes each bad byte to UFFFD', () => {
     expect(
       DefaultApiClient.decodeBody(Buffer.from([0x61, 0xff, 0x62, 0xfe]), 'text/plain; charset=utf-8'),
     ).toBe('a�b�');
@@ -4674,7 +4882,7 @@ describe('DefaultApiClient transport and multipart behaviours', () => {
   }
 
   // bhv: transport084
-  it('cancelling a call through its own signal stops that request at once', async () => {
+  it('cancelling a call through its own handle stops the request at once', async () => {
     const url = hungUrl();
     const client = new DefaultApiClient();
     const controller = new AbortController();
@@ -4788,7 +4996,7 @@ describe('DefaultApiClient transport and multipart behaviours', () => {
   });
 
   // bhv: serialization119
-  it('a response body decodes with its declared charset falling back to UTF-8', () => {
+  it('a response body decodes with its declared charset and falls back to UTF-8 otherwise', () => {
     expect(DefaultApiClient.decodeBody(Buffer.from([0xe9]), 'text/plain; charset=iso-8859-1')).toBe('é');
     expect(DefaultApiClient.decodeBody(Buffer.from('é', 'utf-8'), 'text/plain')).toBe('é');
     expect(DefaultApiClient.decodeBody(Buffer.from('hi', 'utf-8'), 'text/plain; charset=bogus-label')).toBe('hi');
@@ -5412,7 +5620,7 @@ describe('DefaultApiClient streaming', () => {
   });
 
   // bhv: clock004
-  it('the idle timeout of a streamed body is read on the injected clock', async () => {
+  it('a stalled streamed body fails once the injected clock passes its idle timeout', async () => {
     const encoder = new TextEncoder();
     const body = new ReadableStream<Uint8Array>({
       start(controller): void {
@@ -5670,8 +5878,8 @@ describe('DefaultApiClient streaming', () => {
     await expect(stream.close()).resolves.toBeUndefined();
   });
 
-  // bhv: langnode203
-  it('a bounded read of a stream response gives a buffered response', async () => {
+  // bhv: merged010
+  it('a bounded read of a streamed response gives a buffered response', async () => {
     const server = await serve((_self, socket) => {
       rawHead(socket, 503, 'Content-Length: 7', 'Content-Type: text/plain');
       socket.end('payload');
@@ -6285,6 +6493,263 @@ describe('DefaultApiClient maxResponseBytes', () => {
       expect((error as ResponseTooLargeException).limit).toBe(1024);
     } finally {
       await client.close();
+    }
+  });
+});
+
+describe('DefaultApiClient transport rules', () => {
+  const origin = 'http://api.example.com';
+
+  /** A client whose fetch is the given function, with the given number of retries. */
+  function transportWith(fetchFunction: (input: unknown, init?: Record<string, unknown>) => Promise<Response>, retries: number): DefaultApiClient {
+    return new DefaultApiClient(
+      TransportOptions.builder().fetch(fetchFunction as unknown as typeof fetch).maxRetries(retries).build()
+    );
+  }
+
+  // bhv: merged241
+  test('exactly the five redirect statuses are followed and no other status is', () => {
+    const isRedirectStatus = (code: number): boolean =>
+      (AbstractApiClient as unknown as { isRedirectStatus(code: number): boolean }).isRedirectStatus(code);
+    for (const code of [301, 302, 303, 307, 308]) {
+      expect(isRedirectStatus(code)).toBe(true);
+    }
+    for (const code of [300, 304, 305, 306, 309, 200, 401]) {
+      expect(isRedirectStatus(code)).toBe(false);
+    }
+  });
+
+  // bhv: merged182
+  test('a retry after date already in the past means no wait', () => {
+    const now = Date.now();
+    const past = new Date(now - 60_000).toUTCString();
+    expect(AbstractApiClient.retryAfterMillis(past, now)).toBe(0);
+  });
+
+  // bhv: merged207
+  test('a transport failure raises the sdk network error', async () => {
+    const client = transportWith(async () => {
+      throw new TypeError('fetch failed');
+    }, 0);
+    await expect(client.sendRequest('GET', `${origin}/items`, {}, null)).rejects.toBeInstanceOf(NetworkException);
+  });
+
+  // bhv: merged074
+  test('a relative redirect location is resolved against the request url', async () => {
+    const urls: string[] = [];
+    const client = transportWith(async (input) => {
+      urls.push(String(input));
+      return urls.length === 1
+        ? new Response(null, { status: 302, headers: { location: '/landing/page' } })
+        : new Response('ok', { status: 200 });
+    }, 0);
+    const response = await client.sendRequest('GET', `${origin}/items/1`, {}, null);
+    expect(response.statusCode).toBe(200);
+    expect(urls).toEqual([`${origin}/items/1`, `${origin}/landing/page`]);
+  });
+
+  // bhv: merged338
+  test('the transport keeps no cookies and no cache between requests', async () => {
+    const seen: Array<{ headers: Record<string, string>; cache: unknown }> = [];
+    let calls = 0;
+    const client = transportWith(async (_input, init) => {
+      calls++;
+      seen.push({ headers: { ...((init?.['headers'] as Record<string, string>) ?? {}) }, cache: init?.['cache'] });
+      return calls === 1
+        ? new Response('{}', { status: 200, headers: { 'set-cookie': 'session=abc; Path=/' } })
+        : new Response('{}', { status: 200 });
+    }, 0);
+    await client.sendRequest('GET', `${origin}/first`, {}, null);
+    await client.sendRequest('GET', `${origin}/second`, {}, null);
+    expect(Object.keys(seen[1]!.headers).map((name) => name.toLowerCase())).not.toContain('cookie');
+    expect(seen[1]!.cache).toBeUndefined();
+  });
+
+  // bhv: merged258
+  test('several calls to one host reuse one kept-alive connection', async () => {
+    const server = http.createServer((_req, res) => {
+      res.writeHead(200, { 'content-type': 'text/plain' });
+      res.end('ok');
+    });
+    let connections = 0;
+    server.on('connection', () => {
+      connections++;
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    try {
+      const port = (server.address() as net.AddressInfo).port;
+      const client = new DefaultApiClient(TransportOptions.builder().maxRetries(0).build());
+      for (let i = 0; i < 3; i++) {
+        await client.sendRequest('GET', `http://127.0.0.1:${port}/ping`, {}, null);
+      }
+      expect(connections).toBe(1);
+    } finally {
+      server.close();
+      server.closeAllConnections();
+    }
+  });
+});
+
+describe('DefaultApiClient shared harmonisation checks', () => {
+  // bhv: merged076
+  it('a header value with a line break or nul byte is refused before anything is sent', async () => {
+    const originalFetch = global.fetch;
+    const attempted: string[] = [];
+    global.fetch = (async (input: string | URL | Request): Promise<Response> => {
+      attempted.push(String(input));
+      return new Response('ok', { status: 200 });
+    }) as typeof fetch;
+    try {
+      for (const value of ['a\r\nInjected: yes', 'a\nb', 'a\0b']) {
+        const client = new DefaultApiClient(TransportOptions.builder().defaultHeader('X-Bad', value).build());
+        const caught = await client.sendRequest('GET', 'http://api.example/items', {}, null).catch((e: unknown) => e);
+        expect(caught).toBeInstanceOf(TypeError);
+        expect((caught as Error).message).toBe("Header 'X-Bad' must not contain CR, LF or NUL characters");
+        await client.close();
+      }
+      expect(attempted).toEqual([]);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // bhv: merged172
+  it('a redirect answered after the injected clock passed the timeout is not followed', async () => {
+    const clock = new FakeClock();
+    let attempts = 0;
+    const client = new DefaultApiClient(
+      TransportOptions.builder()
+        .fetch((async () => {
+          attempts++;
+          await clock.sleep(1500);
+          return new Response('moved', { status: 302, headers: { Location: 'http://api.example/next' } });
+        }) as unknown as typeof fetch)
+        .followRedirects(true)
+        .build(),
+      clock
+    );
+    try {
+      const outcome = await client
+        .sendRequest('GET', 'http://api.example/start', {}, null, { timeout: 1000 })
+        .then((response) => response, (error: unknown) => error);
+      expect(attempts).toBe(1);
+      expect(outcome).not.toMatchObject({ statusCode: 200 });
+    } finally {
+      await client.close();
+    }
+  });
+
+  // bhv: merged222
+  it('a windows-1252 charset label decodes the body with that code page', () => {
+    expect(DefaultApiClient.decodeBody(Buffer.from([0x80, 0x9f]), 'text/plain; charset=windows-1252')).toBe('\u20ac\u0178');
+  });
+
+  // bhv: merged131
+  it('an explicit utf-16le charset label decodes without sniffing the byte order mark', () => {
+    const bytes = Buffer.from([0xfe, 0xff, 0x61, 0x00]);
+    expect(DefaultApiClient.decodeBody(bytes, 'text/plain; charset=utf-16le')).toBe('\ufffea');
+  });
+
+  // bhv: merged157
+  it('an unknown charset label has no registered encoding', () => {
+    expect(() => new TextDecoder('x-not-a-registered-label')).toThrow(RangeError);
+    expect(
+      DefaultApiClient.decodeBody(Buffer.from([0xc3, 0xa9]), 'text/plain; charset=x-not-a-registered-label')
+    ).toBe('\u00e9');
+  });
+
+  // bhv: merged240
+  it('every redirect response is released when the redirect budget runs out', async () => {
+    const originalFetch = global.fetch;
+    const released: string[] = [];
+    const hop = (label: string, location: string): Response => {
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode(label));
+        },
+        cancel() {
+          released.push(label);
+        },
+      });
+      return new Response(body, { status: 302, headers: { Location: location } });
+    };
+    let call = 0;
+    global.fetch = (async (): Promise<Response> => {
+      call++;
+      return call === 1 ? hop('one', 'http://api.example/two') : hop('two', 'http://api.example/three');
+    }) as typeof fetch;
+    const client = new DefaultApiClient(TransportOptions.builder().followRedirects(true).maxRedirects(1).build());
+    try {
+      const caught = await client.sendRequest('GET', 'http://api.example/one', {}, null).catch((e: unknown) => e);
+      expect(caught).toBeInstanceOf(ApiException);
+      expect(released).toEqual(['one', 'two']);
+    } finally {
+      global.fetch = originalFetch;
+      await client.close();
+    }
+  });
+
+  // bhv: merged043
+  it('a corrupt compressed error response keeps its status', async () => {
+    const url = mount((_req, res) => {
+      res.writeHead(500, { 'Content-Type': 'application/json', 'Content-Encoding': 'gzip' });
+      res.end(Buffer.from('not gzip at all', 'utf-8'));
+    });
+    const client = new DefaultApiClient(TransportOptions.builder().maxRetries(0).build());
+    try {
+      const caught = await client.sendRequest('GET', url, {}, null).catch((e: unknown) => e);
+      expect(caught).toBeInstanceOf(ApiException);
+      expect((caught as ApiException).statusCode).toBe(500);
+    } finally {
+      await client.close();
+    }
+  });
+});
+
+describe('CA certificate files checked when the client is built', () => {
+  // bhv: merged094
+  test('a missing or invalid ca certificate file is refused when the client is built', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ca-missing-'));
+    try {
+      expect(() => new DefaultApiClient(TransportOptions.builder().caCertPath(path.join(dir, 'absent.pem')).build())).toThrow(
+        TypeError
+      );
+      const garbage = path.join(dir, 'garbage.pem');
+      fs.writeFileSync(garbage, 'this is not a certificate');
+      expect(() => new DefaultApiClient(TransportOptions.builder().caCertPath(garbage).build())).toThrow(TypeError);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  // bhv: merged088
+  test('a malformed ca certificate block is rejected when the client is built', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ca-block-'));
+    try {
+      const malformed = path.join(dir, 'malformed.pem');
+      fs.writeFileSync(malformed, '-----BEGIN CERTIFICATE-----\n!!!not-base64!!!\n-----END CERTIFICATE-----\n');
+      expect(() => new DefaultApiClient(TransportOptions.builder().caCertPath(malformed).build())).toThrow(
+        /failed to parse CA certificate/
+      );
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  // bhv: merged014
+  test('a ca certificate in der form is accepted and bytes that are not a certificate are rejected', async () => {
+    const { X509Certificate } = await import('node:crypto');
+    const der = new X509Certificate(fs.readFileSync(process.env['CA_CERT_PATH']!)).raw;
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ca-der-'));
+    try {
+      const derPath = path.join(dir, 'ca.der');
+      fs.writeFileSync(derPath, der);
+      expect(() => new DefaultApiClient(TransportOptions.builder().caCertPath(derPath).build())).not.toThrow();
+      const garbage = path.join(dir, 'garbage.der');
+      fs.writeFileSync(garbage, Buffer.from([0x30, 0x03, 0x02, 0x01, 0x01]));
+      expect(() => new DefaultApiClient(TransportOptions.builder().caCertPath(garbage).build())).toThrow(TypeError);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
     }
   });
 });

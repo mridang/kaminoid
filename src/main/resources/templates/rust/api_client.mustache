@@ -459,8 +459,8 @@ mod tests {
     /* The later layer replaces an earlier spelling of the same header and
      * keeps its own spelling, so only one line reaches the wire. */
     #[test]
-    /* bhv: langrust002 */
-    fn inserting_a_header_replaces_an_existing_header_whose_name_differs_only_in_letter_case() {
+    /* bhv: merged078 */
+    fn a_header_whose_name_differs_only_in_letter_case_replaces_the_existing_header() {
         let mut headers = HashMap::new();
         headers.insert("accept".to_string(), "text/plain".to_string());
         headers.insert("X-Other".to_string(), "kept".to_string());

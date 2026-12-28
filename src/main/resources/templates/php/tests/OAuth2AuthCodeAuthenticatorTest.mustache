@@ -76,7 +76,7 @@ test('exchanges code with correct grant type', function (): void {
     expect($request['body'] ?? '')->toContain('client_secret=my-client-secret');
 })->group('authoauthtwoauthcode012');
 
-test('exchanging an empty authorization code is refused', function (): void {
+test('an empty authorization code is refused with the canonical message', function (): void {
     /* exchangeCode must reject an empty / whitespace-only authorization
      * code before issuing the token POST, surfacing the caller bug as a
      * catchable InvalidArgumentException rather than a server-side
@@ -102,7 +102,7 @@ test('exchanging an empty authorization code is refused', function (): void {
     })
         ->toThrow(\InvalidArgumentException::class);
     expect($client->capturedRequests)->toHaveCount(0);
-})->group('authoauthtwoauthcode010');
+})->group('authoauthtwoauthcode010', 'merged115');
 
 test('exchange code rejects whitespace only code', function (): void {
     /* oauth-exchangecode-no-empty-code-guard: a whitespace-only code is
@@ -198,7 +198,7 @@ test('the authorization code exchange body uses a fixed parameter order', functi
     );
 })->group('authoauthtwoauthcode032');
 
-test('asking for headers before the code is exchanged raises an error', function (): void {
+test('a request made before the authorization code is exchanged fails', function (): void {
     $client = makeOAuth2AuthCodeMockClient();
     $authenticator = new OAuth2AuthorizationCodeAuthenticator(
         'https://api.example.com',
@@ -219,7 +219,7 @@ test('asking for headers before the code is exchanged raises an error', function
         });
 })->group('authoauthtwoauthcode027');
 
-test('the authenticator host is the configured host', function (): void {
+test('the authenticator reports the host it was configured with', function (): void {
     $authenticator = new OAuth2AuthorizationCodeAuthenticator(
         'https://api.example.com',
         'my-client-id',
@@ -233,7 +233,7 @@ test('the authenticator host is the configured host', function (): void {
     expect($authenticator->getHost())->toBe('https://api.example.com');
 })->group('authoauthtwoauthcode014');
 
-test('builds authorization url with state', function (): void {
+test('the authorization url carries the state value', function (): void {
     $authenticator = new OAuth2AuthorizationCodeAuthenticator(
         'https://api.example.com',
         'my-client-id',
@@ -334,7 +334,7 @@ test('the string form of an authorization code authenticator masks the client se
     expect($printR)->toContain('{{secretPlaceholder}}');
 })->group('authbasic006');
 
-test('the code exchange goes to token Url and the refresh grant to refresh Url', function (?string $refreshUrl, string $expectedRefreshTarget): void {
+test('the code exchange goes to token url and the refresh grant to refresh url', function (?string $refreshUrl, string $expectedRefreshTarget): void {
     $client = new MockTokenApiClient();
     $client->enqueueResponse(new ApiHttpResponse(200, (string) json_encode([
         'access_token' => 'access1',
@@ -998,7 +998,7 @@ test('a generated PKCE verifier is 43 unreserved characters and differs on every
     expect($firstVerifier)->not->toBe($secondVerifier);
 })->group('misc077');
 
-test('a restored token needs no code exchange and a revoked one needs a new one', function (): void {
+test('a restored token authenticates without an exchange and a revoked one needs a new exchange', function (): void {
     $client = makeOAuth2AuthCodeMockClient('tok2', 'ref2');
     $client->enqueueResponse(new ApiHttpResponse(200, '', new ResponseHeaders([])));
     $authenticator = new OAuth2AuthorizationCodeAuthenticator(
@@ -1026,3 +1026,26 @@ test('a restored token needs no code exchange and a revoked one needs a new one'
     expect(fn () => $authenticator->getAuthHeaders())
         ->toThrow(new \LogicException('Must call exchangeCode() before making API requests'));
 })->group('authoauthtwoauthcode950');
+
+test('an expired token with no refresh token fails locally with no token request', function (): void {
+    $client = new MockTokenApiClient();
+    $authenticator = new OAuth2AuthorizationCodeAuthenticator(
+        'https://api.example.com',
+        'my-client-id',
+        'my-client-secret',
+        'https://auth.example.com/authorize',
+        'https://auth.example.com/token',
+        'https://app.example.com/callback',
+        []
+    );
+    $authenticator->setApiClient($client);
+    $authenticator->restoreToken(new OAuth2Token(
+        new {{secretTypeName}}('expired-token'),
+        null,
+        new \DateTimeImmutable('-1 hour'),
+    ));
+
+    expect(fn () => $authenticator->getAuthHeaders())
+        ->toThrow(OAuth2TokenException::class, 'The access token has expired and no refresh token is held');
+    expect($client->capturedRequests)->toHaveCount(0);
+})->group('merged129');

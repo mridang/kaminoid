@@ -764,15 +764,15 @@ test('an operation that is streamed is never also given a paged method', functio
     expect(methodsOf(StoreApi::class))->toContain('exportOrdersStream');
 })->group('pagination032');
 
-test('only the first rel of a link counts even when it is empty', function (string $line, array $relations): void {
+test('the first rel parameter of a link counts even when it is empty', function (string $line, array $relations): void {
     expect(\{{invokerPackage}}\LinkHeader::parse($line)[0]['relations'])->toBe($relations);
-})->group('langphp085')->with([
+})->group('merged277')->with([
     'an empty first rel' => ['<https://api.example.com/items?page=2>; rel=""; rel="next"', []],
     'a second rel' => ['<https://api.example.com/items?page=2>; rel="prev"; rel="next"', ['prev']],
     'one rel with two relations' => ['<https://api.example.com/items?page=2>; rel="next last"', ['next', 'last']],
 ]);
 
-test('a request url is the first page only and the next pages are found as the document says', function (): void {
+test('a request url on a pages method is the first page only, and the next pages are requested as the document says', function (): void {
     $server = catalogServer(3, 1);
     $options = new ListPetCatalogOptions(requestUrl: $server->url('/saved/list?cursor=c1'), omitHeaders: ['X-Team']);
     $pages = pagedApi($server, headers: ['X-Team' => 'core'])->listPetCatalogPages($options);
@@ -791,3 +791,15 @@ test('a request url is the first page only and the next pages are found as the d
     expect([$links->path(0), $links->path(1)])->toBe(['/saved/feed', '/pet/next']);
     expect([$links->query(0), $links->query(1)])->toBe([['p' => '1', 'extra' => '1'], ['p' => '2']]);
 })->group('pagination960');
+
+test('the first rel parameter of a link header decides its relations, even when it is empty.', function (): void {
+    expect(\{{invokerPackage}}\LinkHeader::next('<https://api.example.com/items?page=2>; rel=""; rel="next"'))->toBeNull();
+})->group('merged278');
+
+test('a link relation list is split on any white space, tabs and runs of spaces included', function (string $line, array $relations): void {
+    expect(\{{invokerPackage}}\LinkHeader::parse($line)[0]['relations'])->toBe($relations);
+})->group('merged317')->with([
+    'a tab between two relations' => ["<https://api.example.com/items?page=2>; rel=\"next\tlast\"", ['next', 'last']],
+    'a run of spaces between two relations' => ['<https://api.example.com/items?page=2>; rel="next   last"', ['next', 'last']],
+    'a tab after the last relation' => ["<https://api.example.com/items?page=2>; rel=\"prev\t\"", ['prev']],
+]);

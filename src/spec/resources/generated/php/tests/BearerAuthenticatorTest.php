@@ -55,24 +55,34 @@ test('a construction error for rejected credentials never includes the rejected 
     }
 })->group('misc017');
 
-test('rejects CR LF and non ASCII characters per RFC 7230', function (): void {
+test('rejects crlf and non ascii characters that rfc 7230 forbids', function (): void {
     expect(fn () => new BearerAuthenticator('https://api.example.com', "tok\r\nInjected: yes"))
         ->toThrow(\InvalidArgumentException::class);
 })->group('authbearer012');
+
+test('a bearer token that is empty or not printable is rejected at construction', function (string $token): void {
+    expect(fn () => new BearerAuthenticator('https://api.example.com', $token))
+        ->toThrow(\InvalidArgumentException::class);
+})->group('authbearer012')->with([
+    'empty' => [''],
+    'space only' => [' '],
+    'control character' => ["tok\x01"],
+    'non ASCII' => ['ñoño'],
+]);
 
 test('a bearer authenticator rejects a non ASCII token at construction', function (): void {
     expect(fn () => new BearerAuthenticator('https://api.example.com', 'ñoño'))
         ->toThrow(\InvalidArgumentException::class);
 })->group('authbearer022');
 
-test('empty token is rejected at construction', function (): void {
+test('a bearer authenticator refuses an empty token when it is built', function (): void {
     // An empty / whitespace-only token would emit "Authorization: Bearer "
     // (no credential), so it must be rejected at construction.
     expect(fn () => new BearerAuthenticator('https://api.example.com', ''))
         ->toThrow(\InvalidArgumentException::class, 'Bearer token must not be empty');
     expect(fn () => new BearerAuthenticator('https://api.example.com', '   '))
         ->toThrow(\InvalidArgumentException::class);
-})->group('authbearer005');
+})->group('authbearer005', 'merged003');
 
 test('whitespace only token is rejected at construction', function (string $token): void {
     expect(fn () => new BearerAuthenticator('https://api.example.com', $token))
@@ -207,7 +217,7 @@ test('a client built without a host or token takes each from the environment whe
 })->group('misc187');
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
-test('an empty bearer scheme environment variable counts as unset and fails naming it', function (?string $value): void {
+test('the pet store bearer scheme counts an empty environment variable as unset and fails naming it', function (?string $value): void {
     withBearerTokenEnvironment($value, function (): void {
         expect(fn () => new PetStoreBearerAuthenticator('https://api.example.com'))
             ->toThrow(\InvalidArgumentException::class, 'SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN');
@@ -229,14 +239,24 @@ test('an environment credential that is set but empty counts as unset and an emp
     });
 })->group('misc068');
 
-test('an empty environment variable of a second bearer scheme counts as unset and fails naming it', function (): void {
-    withBearerTokenEnvironment('', function (): void {
-        expect(fn () => new PetStoreBearerAuthenticator('https://api.example.com'))
-            ->toThrow(\InvalidArgumentException::class, 'SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN');
-    });
+test('an empty environment variable for a bearer scheme counts as unset and fails naming it', function (): void {
+    $wrappers = 0;
+    foreach (glob(__DIR__ . '/../lib/Auth/*Authenticator.php') ?: [] as $file) {
+        $class = 'PetstoreClient\\Auth\\' . basename($file, '.php');
+        if (!is_subclass_of($class, BearerAuthenticator::class) || $class === PetStoreBearerAuthenticator::class) {
+            continue;
+        }
+        $wrappers++;
+        $variable = bearerWrapperEnvVariable($class);
+        withBearerEnvValues([$variable => ''], function () use ($class, $variable): void {
+            expect(fn () => bearerWrapper($class, 'https://api.example.com'))
+                ->toThrow(\InvalidArgumentException::class, $variable);
+        });
+    }
+    expect($wrappers)->toBeGreaterThan(0);
 })->group('authscheme011');
 
-test('an explicit argument wins over the token provider which wins over the environment', function (): void {
+test('an argument passed in code wins over the environment variable', function (): void {
     withBearerTokenEnvironment('from-environment', function (): void {
         $explicit = new PetStoreBearerAuthenticator('https://api.example.com', 'explicit');
         expect($explicit->getAuthHeaders()['Authorization'])->toBe('Bearer explicit');
@@ -244,7 +264,7 @@ test('an explicit argument wins over the token provider which wins over the envi
         $fromEnvironment = new PetStoreBearerAuthenticator('https://api.example.com');
         expect($fromEnvironment->getAuthHeaders()['Authorization'])->toBe('Bearer from-environment');
     });
-})->group('auth022');
+})->group('auth022', 'merged109');
 
 test('a passed token provider is used even when the environment holds a token', function (): void {
     withBearerTokenEnvironment('from-environment', function (): void {
@@ -363,7 +383,7 @@ test('generated bearer scheme wrappers emit a Bearer header and keep their own n
     expect($wrappers)->toBeGreaterThan(0);
 })->group('authbearer023');
 
-test('the environment variable is read once at construction', function (): void {
+test('a resolved credential does not follow later changes to the environment.', function (): void {
     $wrappers = 0;
     foreach (glob(__DIR__ . '/../lib/Auth/*Authenticator.php') ?: [] as $file) {
         $class = 'PetstoreClient\\Auth\\' . basename($file, '.php');
@@ -379,7 +399,7 @@ test('the environment variable is read once at construction', function (): void 
         });
     }
     expect($wrappers)->toBeGreaterThan(0);
-})->group('authbearer025');
+})->group('authbearer025', 'merged179');
 
 test('a token and a token provider passed together are refused', function (): void {
     expect(fn () => new BearerAuthenticator('https://api.example.com', 'a', fn (): string => 'b'))
@@ -479,7 +499,7 @@ function bearerWrapperEnvVariable(string $class): string
     return $first;
 }
 
-test('a token or credentials provider is asked again for each request', function (): void {
+test('a token provider is asked again for each request', function (): void {
     $calls = 0;
     $auth = new BearerAuthenticator('https://api.example.com', null, function () use (&$calls): string {
         $calls++;
@@ -489,7 +509,7 @@ test('a token or credentials provider is asked again for each request', function
 
     expect($auth->getAuthHeaders()['Authorization'])->toBe('Bearer token-1');
     expect($auth->getAuthHeaders()['Authorization'])->toBe('Bearer token-2');
-})->group('auth037');
+})->group('auth037', 'merged203');
 
 test('a token providers value is sent as the bearer credential on the authenticated request', function (): void {
     $calls = 0;
@@ -521,3 +541,15 @@ test('a secret token is accepted like the plain token and sent as its value', fu
     expect($auth->getAuthHeaders())->toBe(['Authorization' => 'Bearer opaque-value']);
     expect(print_r($auth, true))->not->toContain('opaque-value');
 })->group('authsecret001');
+
+test('a bearer token with ordinary punctuation is accepted and sent', function (): void {
+    $auth = new BearerAuthenticator('https://api.example.com', 'abc.def-123');
+    expect($auth->getAuthHeaders())->toBe(['Authorization' => 'Bearer abc.def-123']);
+})->group('merged005');
+
+test('a credential given in code is used when the environment variable is empty', function (): void {
+    withBearerTokenEnvironment('', function (): void {
+        $auth = new BearerAuthenticator('https://api.example.com', 'from-code');
+        expect($auth->getAuthHeaders())->toBe(['Authorization' => 'Bearer from-code']);
+    });
+})->group('merged044');

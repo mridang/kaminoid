@@ -28,7 +28,7 @@ public class MetadataTest
 
     [Fact(DisplayName = "an empty JSON object decodes to an empty model")]
     [Trait("bhv", "models003")]
-    public void DeserializeEmptyObject()
+    public void AnEmptyJsonObjectDecodesToAnEmptyModel()
     {
         var json = "{}";
 
@@ -39,7 +39,7 @@ public class MetadataTest
 
     [Fact(DisplayName = "a schema named with dots, a hyphen and an accent is one model with a plain name")]
     [Trait("bhv", "models030")]
-    public void ASchemaNamedWithDotsAHyphenAndAnAccentIsOneModel()
+    public void ASchemaNamedWithDotsAHyphenAndAnAccentIsOneModelWithAPlainName()
     {
         var model = _serializer.Deserialize<WarehouseStockEntryCafe>("{\"label\":\"x\"}");
 
@@ -97,7 +97,7 @@ public class MetadataTest
 
     [Fact(DisplayName = "a round trip preserves the additional properties of a model")]
     [Trait("bhv", "models011")]
-    public void TestRoundTripPreservesAdditionalProperties()
+    public void ARoundTripPreservesTheAdditionalPropertiesOfAModel()
     {
         var metadata = new Metadata
         {
@@ -137,7 +137,7 @@ public class MetadataTest
         Assert.Throws<{{packageName}}.Errors.SerializationException>(() => _serializer.Deserialize<Sensors>("{\"s1\":\"three\"}"));
     }
 
-    [Theory(DisplayName = "an additional property with the wrong JSON type fails the decode and extras affect equality")]
+    [Theory(DisplayName = "an additional property with the wrong json type fails the decode and extras affect equality")]
     [Trait("bhv", "models025")]
     [InlineData("{\"a\":2.5}")]
     [InlineData("{\"a\":\"2\"}")]
@@ -197,9 +197,9 @@ public class MetadataTest
         Assert.True(freeform.AdditionalProperties.ContainsKey("d"));
     }
 
-    [Fact(DisplayName = "every dev dependency the test suite uses is declared in the project manifest")]
-    [Trait("bhv", "langcsharp031")]
-    public void EveryDevDependencyTheTestSuiteUsesIsDeclaredInTheProjectManifest()
+    [Fact(DisplayName = "every development dependency the generated tests use is declared in the project manifest")]
+    [Trait("bhv", "merged237")]
+    public void EveryDevelopmentDependencyTheGeneratedTestsUseIsDeclaredInTheProjectManifest()
     {
         // A generated test may reference a package that only the generator knows
         // about, and every real client keep-lists its own test project file, so
@@ -336,9 +336,22 @@ public class MetadataTest
         Assert.All(variables, name => Assert.Contains($"`{name}`", readme, StringComparison.Ordinal));
     }
 
+    [Fact(DisplayName = "no two security schemes share a credential environment variable")]
+    [Trait("bhv", "merged248")]
+    public void NoTwoSecuritySchemesShareACredentialEnvironmentVariable()
+    {
+        string[] variables =
+        [
+{{#decided.clientSecuritySchemeEnvVars}}
+            "{{envName}}",
+{{/decided.clientSecuritySchemeEnvVars}}
+        ];
+        Assert.Equal(variables.Length, variables.Distinct(StringComparer.Ordinal).Count());
+    }
+
     [Fact(DisplayName = "the README names the builder setter that rejects a SOCKS proxy")]
     [Trait("bhv", "options044")]
-    public void READMENamesTheBuilderSetterThatRejectsASOCKSProxy()
+    public void TheReadmeNamesTheBuilderSetterThatRejectsASocksProxy()
     {
         var readme = {{builtin.File}}.ReadAllText(Path.Combine(ProjectRoot().FullName, "README.md"));
 
@@ -347,6 +360,16 @@ public class MetadataTest
             readme,
             StringComparison.Ordinal);
         Assert.DoesNotContain("`TransportOptions.Proxy(...)`", readme, StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "genuine examples declared in the spec are still documented")]
+    [Trait("bhv", "merged243")]
+    public void GenuineExamplesDeclaredInTheSpecAreStillDocumented()
+    {
+        var order = {{builtin.File}}.ReadAllText(
+            Path.Combine(ProjectRoot().FullName, "src", "{{packageName}}", "Models", "Order.cs"));
+
+        Assert.Contains("/// <example>approved</example>", order, StringComparison.Ordinal);
     }
 
     [Fact(DisplayName = "a model external docs description is documented verbatim without HTML entities")]
@@ -380,8 +403,8 @@ public class MetadataTest
             "the packed README must exist at {{readmeRelativePath}}");
     }
 
-    [Theory(DisplayName = "the readme documents the behaviour that most surprises callers")]
-    [Trait("bhv", "langcsharp033")]
+    [Theory(DisplayName = "the readme documents the behaviours that most surprise callers")]
+    [Trait("bhv", "merged306")]
     [InlineData("### Per-call options")]
     [InlineData("### Errors")]
     [InlineData("### Models")]
@@ -394,14 +417,14 @@ public class MetadataTest
     [InlineData("### Response headers")]
     [InlineData("### Streaming")]
     [InlineData("### Configuration and transport options")]
-    public void TheReadmeDocumentsTheBehaviourThatMostSurprisesCallers(string heading)
+    public void TheReadmeDocumentsTheBehavioursThatMostSurpriseCallers(string heading)
     {
         var readme = {{builtin.File}}.ReadAllText(Path.Combine(ProjectRoot().FullName, "README.md"));
 
         Assert.Contains(heading, readme, StringComparison.Ordinal);
     }
 
-    [Fact(DisplayName = "the README has a testing your code section that names the interfaces and shows a fake")]
+    [Fact(DisplayName = "the README has a Testing your code section that names the interfaces and shows a fake")]
     [Trait("bhv", "mocking009")]
     public void TheREADMEHasATestingYourCodeSectionThatNamesTheInterfacesAndShowsAFake()
     {
@@ -418,7 +441,7 @@ public class MetadataTest
     }
 
     [Fact(DisplayName = "the readme names the versioning policy the package follows")]
-    [Trait("bhv", "langcsharp034")]
+    [Trait("bhv", "merged314")]
     public void TheReadmeNamesTheVersioningPolicyThePackageFollows()
     {
         var readme = {{builtin.File}}.ReadAllText(Path.Combine(ProjectRoot().FullName, "README.md"));
@@ -426,9 +449,9 @@ public class MetadataTest
         Assert.Contains("follows semantic versioning", readme, StringComparison.Ordinal);
     }
 
-    [Fact(DisplayName = "the skills model sample copies a model with a with expression instead of building one")]
-    [Trait("bhv", "langcsharp035")]
-    public void TheSkillsModelSampleCopiesAModelWithAWithExpressionInsteadOfBuildingOne()
+    [Fact(DisplayName = "the skills models sample builds or copies a valid model")]
+    [Trait("bhv", "merged332")]
+    public void TheSkillsModelsSampleBuildsOrCopiesAValidModel()
     {
         /* The first model has a required property, so a bare constructor call would
            not compile; the sample copies a model it is given with a with expression. */
@@ -439,7 +462,7 @@ public class MetadataTest
     }
 
     [Fact(DisplayName = "the makefile carries a dependency audit target")]
-    [Trait("bhv", "langcsharp036")]
+    [Trait("bhv", "merged290")]
     public void TheMakefileCarriesADependencyAuditTarget()
     {
         var makefile = {{builtin.File}}.ReadAllText(Path.Combine(ProjectRoot().FullName, "Makefile"));
@@ -474,6 +497,55 @@ public class MetadataTest
         Assert.Contains("OAuth2TokenException", skills, StringComparison.Ordinal);
     }
 
+    [Fact(DisplayName = "the error handling example defines a method taking the client and the operation")]
+    [Trait("bhv", "merged268")]
+    public void TheErrorHandlingExampleDefinesAMethodTakingTheClientAndTheOperation()
+    {
+        var skills = {{builtin.File}}.ReadAllText(Path.Combine(ProjectRoot().FullName, "SKILLS.md"));
+
+        Assert.Contains("OrReportAsync(global::{{packageName}}.{{clientClassName}} client", skills, StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "the error handling example ends with the base error arm")]
+    [Trait("bhv", "merged269")]
+    public void TheErrorHandlingExampleEndsWithTheBaseErrorArm()
+    {
+        var skills = {{builtin.File}}.ReadAllText(Path.Combine(ProjectRoot().FullName, "SKILLS.md"));
+
+        Assert.Matches(@"catch \({{rootErrorClassName}} e\)\s*\{\s*Console\.WriteLine\(\$""SDK error: \{e\.Message\}""\);\s*\}\s*\}\s*\}\s*```", skills);
+    }
+
+    [Fact(DisplayName = "the error handling example in the skills guide passes real arguments")]
+    [Trait("bhv", "merged270")]
+    public void TheErrorHandlingExampleInTheSkillsGuidePassesRealArguments()
+    {
+        var skills = {{builtin.File}}.ReadAllText(Path.Combine(ProjectRoot().FullName, "SKILLS.md"));
+
+        Assert.Matches(@"await client\.\w+\.\w+\(\S[^)]*\);", skills);
+    }
+
+    [Fact(DisplayName = "the error handling example leaves no undefined variable")]
+    [Trait("bhv", "merged271")]
+    public void TheErrorHandlingExampleLeavesNoUndefinedVariable()
+    {
+        var skills = {{builtin.File}}.ReadAllText(Path.Combine(ProjectRoot().FullName, "SKILLS.md"));
+        var block = skills.Substring(skills.IndexOf("public static class ErrorHandling", StringComparison.Ordinal));
+
+        Assert.DoesNotMatch(@"\$""[^""\n]*\{(?!e\.)", block);
+    }
+
+    [Fact(DisplayName = "the error handling example parses as written")]
+    [Trait("bhv", "merged272")]
+    public void TheErrorHandlingExampleParsesAsWritten()
+    {
+        var skills = {{builtin.File}}.ReadAllText(Path.Combine(ProjectRoot().FullName, "SKILLS.md"));
+        var start = skills.IndexOf("public static class ErrorHandling", StringComparison.Ordinal);
+        var block = skills.Substring(start, skills.IndexOf("```", start, StringComparison.Ordinal) - start);
+
+        Assert.Equal(block.Split('{').Length, block.Split('}').Length);
+        Assert.Equal(block.Split('(').Length, block.Split(')').Length);
+    }
+
     [Fact(DisplayName = "the skills guide documents the retries in its configuration section")]
     [Trait("bhv", "skills002")]
     public void TheSkillsGuideDocumentsTheRetriesInItsConfigurationSection()
@@ -490,6 +562,65 @@ public class MetadataTest
             PagingNames,
             name => Assert.Contains(name, skills, StringComparison.Ordinal)
         );
+    }
+
+    [Fact(DisplayName = "the error handling example in the skills guide defines a method that takes the client and the operation.")]
+    [Trait("bhv", "merged268")]
+
+    public void TheErrorHandlingExampleInTheSkillsGuideDefinesAMethodThatTakesTheClientAndTheOperation()
+    {
+        var skills = SkillsText();
+
+        var start = skills.IndexOf("\n## Error Handling\n", StringComparison.Ordinal);
+        Assert.True(start >= 0, "SKILLS.md has no Error Handling section");
+        var end = skills.IndexOf("\n## ", start + 1, StringComparison.Ordinal);
+        var section = end < 0 ? skills.Substring(start) : skills.Substring(start, end - start);
+
+        Assert.Matches(@"OrReportAsync\(global::[\w.]+ client, ", section);
+    }
+
+    [Fact(DisplayName = "the error handling example in the skills guide ends with the base error arm.")]
+    [Trait("bhv", "merged269")]
+
+    public void TheErrorHandlingExampleInTheSkillsGuideEndsWithTheBaseErrorArm()
+    {
+        var skills = SkillsText();
+
+        var start = skills.IndexOf("\n## Error Handling\n", StringComparison.Ordinal);
+        Assert.True(start >= 0, "SKILLS.md has no Error Handling section");
+        var end = skills.IndexOf("\n## ", start + 1, StringComparison.Ordinal);
+        var section = end < 0 ? skills.Substring(start) : skills.Substring(start, end - start);
+
+        var lastCatch = section.LastIndexOf("catch (", StringComparison.Ordinal);
+        Assert.True(lastCatch >= 0, "the error handling example has no catch arm");
+        Assert.StartsWith("catch ({{rootErrorClassName}} e)", section.Substring(lastCatch), StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "an operation summary reaches its generated doc comment verbatim.")]
+    [Trait("bhv", "merged250")]
+
+    public void AnOperationSummaryReachesItsGeneratedDocCommentVerbatim()
+    {
+        var api = {{builtin.File}}.ReadAllText(Path.Combine(ProjectRoot().FullName, "src", "{{packageName}}", "Api", "PetApi.cs"));
+
+        Assert.Contains("/// Add a new pet to the store", api, StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "an operation without a request body does not mention a content type selector in its docs.")]
+    [Trait("bhv", "merged251")]
+
+    public void AnOperationWithoutARequestBodyDoesNotMentionAContentTypeSelectorInItsDocs()
+    {
+        var api = {{builtin.File}}.ReadAllText(Path.Combine(ProjectRoot().FullName, "src", "{{packageName}}", "Api", "PetApi.cs"));
+
+        var call = api.IndexOf("DeletePetAsync(", StringComparison.Ordinal);
+        Assert.True(call > 0);
+        var docStart = api.LastIndexOf('}', call) + 1;
+        var docs = api.Substring(docStart, call - docStart);
+
+        Assert.Contains("/// Deletes a pet", docs, StringComparison.Ordinal);
+        Assert.DoesNotContain("content type", docs, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Content-Type", docs, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact(DisplayName = "equality includes additional properties")]
@@ -580,7 +711,7 @@ public class MetadataTest
 
     [Fact(DisplayName = "the string form shows the fields and the additional properties map")]
     [Trait("bhv", "models012")]
-    public void ToStringDumpsTheFieldsAndTheAdditionalPropertiesMap()
+    public void TheStringFormShowsTheFieldsAndTheAdditionalPropertiesMap()
     {
         var metadata = new Metadata
         {
@@ -594,7 +725,7 @@ public class MetadataTest
 
     [Fact(DisplayName = "a declared property wins over a colliding additional property")]
     [Trait("bhv", "models010")]
-    public void TestDeclaredPropertyWinsOverCollidingAdditionalProperty()
+    public void ADeclaredPropertyWinsOverACollidingAdditionalProperty()
     {
         var metadata = new Metadata
         {
@@ -610,7 +741,7 @@ public class MetadataTest
 
 
     [Fact(DisplayName = "an additional property named like an unset declared property is not written")]
-    [Trait("bhv", "langcsharp097")]
+    [Trait("bhv", "merged099")]
     public void AnAdditionalPropertyNamedLikeAnUnsetDeclaredPropertyIsNotWritten()
     {
         var metadata = new Metadata
@@ -678,7 +809,7 @@ public class MetadataTest
         Assert.NotNull(typeof(Metadata).GetProperty(nameof(Metadata.AdditionalProperties)));
     }
 
-    [Fact(DisplayName = "undeclared keys named like the SD ks own methods are kept as additional properties")]
+    [Fact(DisplayName = "undeclared keys named like the SDKs own methods are kept as additional properties")]
     [Trait("bhv", "models023")]
     public void UndeclaredKeysNamedLikeTheSDKsOwnMethodsAreKeptAsAdditionalProperties()
     {
@@ -818,6 +949,10 @@ public class MetadataTest
     [Trait("bhv", "examples005")]
     public void NoFenceTaggedWithTheSDKLanguageHoldsAPlaceholderLine()
     {
+        var models = typeof(Pet).Assembly.GetExportedTypes()
+            .Where(type => type.Namespace == typeof(Pet).Namespace)
+            .Select(type => Regex.Escape(type.Name));
+        var fromNothing = new Regex(@"new (" + string.Join('|', models) + @")(\(\)(?!\s*\{)| *\{ *\})");
         foreach (var name in new[] { "README.md", "SKILLS.md" })
         {
             foreach (var (_, body) in CSharpFences(ReadRootFile(name)))
@@ -829,6 +964,7 @@ public class MetadataTest
                     Assert.False(stripped.StartsWith('<') && stripped.EndsWith('>'), $"{name}: {line}");
                     Assert.False(line.Contains("default!", StringComparison.Ordinal), $"{name}: {line}");
                     Assert.False(line.Contains("SomeOperation", StringComparison.Ordinal), $"{name}: {line}");
+                    Assert.False(fromNothing.IsMatch(line), $"{name}: {line}");
                 }
             }
         }
@@ -862,4 +998,390 @@ public class MetadataTest
         }
     }
 {{/csExamples}}
+
+    [Fact(DisplayName = "generated documentation text carries no escaped characters")]
+    [Trait("bhv", "merged242")]
+
+    public void GeneratedDocumentationTextCarriesNoEscapedCharacters()
+    {
+        var src = Path.Combine(ProjectRoot().FullName, "src", "{{packageName}}");
+
+        foreach (var file in Directory.EnumerateFiles(src, "*.cs", SearchOption.AllDirectories))
+        {
+            var text = {{builtin.File}}.ReadAllText(file);
+            Assert.DoesNotContain("&lt;", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("&amp;", text, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact(DisplayName = "no generated doc comment carries an html entity.")]
+    [Trait("bhv", "merged247")]
+
+    public void NoGeneratedDocCommentCarriesAnHtmlEntity()
+    {
+        var src = Path.Combine(ProjectRoot().FullName, "src", "{{packageName}}");
+
+        foreach (var file in Directory.EnumerateFiles(src, "*.cs", SearchOption.AllDirectories))
+        {
+            Assert.DoesNotMatch(@"///.*&[a-z]+;", {{builtin.File}}.ReadAllText(file));
+        }
+    }
+
+    [Fact(DisplayName = "the configuration section lists its transport subsections in the shared order.")]
+    [Trait("bhv", "merged267")]
+
+    public void TheConfigurationSectionListsItsTransportSubsectionsInTheSharedOrder()
+    {
+        var skills = SkillsText();
+
+        Assert.True(IndexOfHeading(skills, "## Configuration") < IndexOfHeading(skills, "### Custom Transport Options"));
+        Assert.True(IndexOfHeading(skills, "### Custom Transport Options") < IndexOfHeading(skills, "### Retries"));
+    }
+
+    [Fact(DisplayName = "the generated docs show how to stub the transport in tests")]
+    [Trait("bhv", "merged280")]
+
+    public void TheGeneratedDocsShowHowToStubTheTransportInTests()
+    {
+        var readme = ReadmeText();
+
+        Assert.Contains("### Testing your code", readme, StringComparison.Ordinal);
+        Assert.Contains("IClient", readme, StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "the generated model sources are found on disk for documentation checks")]
+    [Trait("bhv", "merged281")]
+
+    public void TheGeneratedModelSourcesAreFoundOnDiskForDocumentationChecks()
+    {
+        var model = Path.Combine(ProjectRoot().FullName, "src", "{{packageName}}", "Models", "Metadata.cs");
+
+        Assert.True({{builtin.File}}.Exists(model));
+    }
+
+    [Fact(DisplayName = "the generated docs cancel through the per call token only")]
+    [Trait("bhv", "merged279")]
+    public void TheGeneratedDocsCancelThroughThePerCallTokenOnly()
+    {
+        var readme = ReadmeText();
+
+        Assert.Matches(@"await client\.\w+\.\w+\(cancellationToken: cts\.Token\);", readme);
+        Assert.DoesNotContain("CancellationToken(cts", readme, StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "the generated readme documents schema constraints and cancellation")]
+    [Trait("bhv", "merged282")]
+
+    public void TheGeneratedReadmeDocumentsSchemaConstraintsAndCancellation()
+    {
+        var readme = ReadmeText();
+
+        Assert.Contains("### Schema constraints", readme, StringComparison.Ordinal);
+        Assert.Contains("### Cancellation", readme, StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "the generated usage notes import only from the published package")]
+    [Trait("bhv", "merged285")]
+
+    public void TheGeneratedUsageNotesImportOnlyFromThePublishedPackage()
+    {
+        var readme = ReadmeText();
+
+        Assert.Contains("using {{packageName}};", readme, StringComparison.Ordinal);
+        Assert.DoesNotContain("using Test;", readme, StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "the generated usage notes show error handling with real arguments")]
+    [Trait("bhv", "merged286")]
+
+    public void TheGeneratedUsageNotesShowErrorHandlingWithRealArguments()
+    {
+        var readme = ReadmeText();
+
+        Assert.Contains("catch (OAuth2ServerException refusal)", readme, StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "the license name and url in the package manifest come from one license choice")]
+    [Trait("bhv", "merged289")]
+
+    public void TheLicenseNameAndUrlInThePackageManifestComeFromOneLicenseChoice()
+    {
+        var manifest = ManifestText();
+        var readme = ReadmeText();
+
+        Assert.Contains("<PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>", manifest, StringComparison.Ordinal);
+        Assert.Contains("**License:** Apache 2.0", readme, StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "the manifest declares the language version floor it requires")]
+    [Trait("bhv", "merged291")]
+
+    public void TheManifestDeclaresTheLanguageVersionFloorItRequires()
+    {
+        var manifest = ManifestText();
+
+        Assert.Matches(@"<TargetFramework>net\d+\.\d</TargetFramework>", manifest);
+        Assert.Matches(@"<LangVersion>\d+</LangVersion>", manifest);
+    }
+
+    [Fact(DisplayName = "the manifest names the contact of the specification as its author")]
+    [Trait("bhv", "merged292")]
+
+    public void TheManifestNamesTheContactOfTheSpecificationAsItsAuthor()
+    {
+        var author = Regex.Match(ManifestText(), @"<Authors>(.+?)</Authors>").Groups[1].Value;
+
+        Assert.Contains("- **Contact:** " + author, ReadmeText(), StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "the options argument of an operation is documented in its generated doc comment.")]
+    [Trait("bhv", "merged294")]
+
+    public void TheOptionsArgumentOfAnOperationIsDocumentedInItsGeneratedDocComment()
+    {
+        var api = {{builtin.File}}.ReadAllText(Path.Combine(ProjectRoot().FullName, "src", "{{packageName}}", "Api", "PetApi.cs"));
+
+        Assert.Contains("<param name=\"options\">", api, StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "the package manifest declares the metadata that the registry shows")]
+    [Trait("bhv", "merged296")]
+
+    public void ThePackageManifestDeclaresTheMetadataThatTheRegistryShows()
+    {
+        var manifest = ManifestText();
+
+        Assert.Contains("<Version>", manifest, StringComparison.Ordinal);
+        Assert.Contains("<Description>", manifest, StringComparison.Ordinal);
+        Assert.Contains("<Authors>", manifest, StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "the readme and the skills guide describe a graceful close")]
+    [Trait("bhv", "merged300")]
+
+    public void TheReadmeAndTheSkillsGuideDescribeAGracefulClose()
+    {
+        Assert.Contains("### Closing the client", ReadmeText(), StringComparison.Ordinal);
+        Assert.Contains("### Closing the client", SkillsText(), StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "the readme and the skills guide name the credential of each security scheme")]
+    [Trait("bhv", "merged301")]
+
+    public void TheReadmeAndTheSkillsGuideNameTheCredentialOfEachSecurityScheme()
+    {
+        Assert.Contains("### Credentials per security scheme", ReadmeText(), StringComparison.Ordinal);
+        Assert.Contains("### Credentials per security scheme", SkillsText(), StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "the readme and the skills guide use the manifest package name")]
+    [Trait("bhv", "merged302")]
+
+    public void TheReadmeAndTheSkillsGuideUseTheManifestPackageName()
+    {
+        Assert.Contains("dotnet add package {{packageName}}", ReadmeText(), StringComparison.Ordinal);
+        Assert.Contains("{{packageName}}", SkillsText(), StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "the readme carries its sections in the shared order")]
+    [Trait("bhv", "merged303")]
+
+    public void TheReadmeCarriesItsSectionsInTheSharedOrder()
+    {
+        var readme = ReadmeText();
+        string[] order = ["## API information", "## Requirements", "## Installation", "## Usage", "## Development", "## Platform notes", "## Caveats", "## Not supported"];
+
+        for (int i = 1; i < order.Length; i++)
+        {
+            Assert.True(IndexOfHeading(readme, order[i - 1]) < IndexOfHeading(readme, order[i]));
+        }
+    }
+
+    [Fact(DisplayName = "the readme documents per call options error request context and design notes")]
+    [Trait("bhv", "merged305")]
+
+    public void TheReadmeDocumentsPerCallOptionsErrorRequestContextAndDesignNotes()
+    {
+        var readme = ReadmeText();
+
+        Assert.Contains("### Per-call options", readme, StringComparison.Ordinal);
+        Assert.Contains("### Errors", readme, StringComparison.Ordinal);
+        Assert.Contains("## Caveats", readme, StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "the readme documents the retry option and does not say requests are never retried")]
+    [Trait("bhv", "merged308")]
+
+    public void TheReadmeDocumentsTheRetryOptionAndDoesNotSayRequestsAreNeverRetried()
+    {
+        var readme = ReadmeText();
+
+        Assert.Contains("### Automatic retries", readme, StringComparison.Ordinal);
+        Assert.DoesNotContain("never retried", readme, StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "the readme lists the unsupported features by heading")]
+    [Trait("bhv", "merged310")]
+
+    public void TheReadmeListsTheUnsupportedFeaturesByHeading()
+    {
+        var readme = ReadmeText();
+
+        Assert.Contains("## Not supported", readme, StringComparison.Ordinal);
+        Assert.Contains("### Webhooks and callbacks", readme, StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "the readme makes no claim about how other sdks behave")]
+    [Trait("bhv", "merged311")]
+
+    public void TheReadmeMakesNoClaimAboutHowOtherSdksBehave()
+    {
+        var readme = ReadmeText();
+
+        Assert.DoesNotMatch(@"(?i)other SDKs|Stainless|Speakeasy|openapi-generator", readme);
+    }
+
+    [Fact(DisplayName = "the readme names the authors")]
+    [Trait("bhv", "merged312")]
+
+    public void TheReadmeNamesTheAuthors()
+    {
+        var author = Regex.Match(ManifestText(), @"<Authors>(.+?)</Authors>").Groups[1].Value;
+
+        Assert.False(string.IsNullOrWhiteSpace(author));
+        Assert.Contains("**Contact:** " + author, ReadmeText(), StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "the readme names the request context that errors carry")]
+    [Trait("bhv", "merged313")]
+
+    public void TheReadmeNamesTheRequestContextThatErrorsCarry()
+    {
+        Assert.Contains("`RequestMethod` and `RequestPath`", ReadmeText(), StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "the readme says every operation takes an options object")]
+    [Trait("bhv", "merged315")]
+
+    public void TheReadmeSaysEveryOperationTakesAnOptionsObject()
+    {
+        Assert.Contains("Every operation takes an optional options object", ReadmeText(), StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "the readme schema constraints section states the order of a unique items array")]
+    [Trait("bhv", "merged316")]
+
+    public void TheReadmeSchemaConstraintsSectionStatesTheOrderOfAUniqueItemsArray()
+    {
+        var readme = ReadmeText();
+
+        Assert.Contains("### Schema constraints", readme, StringComparison.Ordinal);
+        Assert.Contains("A `uniqueItems` array is held in a `HashSet<T>`", readme, StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "the skill documents the environment variable of every credential.")]
+    [Trait("bhv", "merged327")]
+
+    public void TheSkillDocumentsTheEnvironmentVariableOfEveryCredential()
+    {
+        Assert.Contains("### Credentials from the environment", SkillsText(), StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "the skills configuration has the shared subsections in the shared order")]
+    [Trait("bhv", "merged328")]
+
+    public void TheSkillsConfigurationHasTheSharedSubsectionsInTheSharedOrder()
+    {
+        var skills = SkillsText();
+
+        Assert.True(IndexOfHeading(skills, "### Custom Transport Options") < IndexOfHeading(skills, "### Retries"));
+        Assert.True(IndexOfHeading(skills, "### Retries") < IndexOfHeading(skills, "### Streaming"));
+        Assert.True(IndexOfHeading(skills, "### Streaming") < IndexOfHeading(skills, "### Pagination"));
+    }
+
+    [Fact(DisplayName = "the skills guide documents every generated server")]
+    [Trait("bhv", "merged329")]
+
+    public void TheSkillsGuideDocumentsEveryGeneratedServer()
+    {
+        Assert.Contains("## Servers", SkillsText(), StringComparison.Ordinal);
+    }
+
+
+    private static string ReadmeText() => {{builtin.File}}.ReadAllText(Path.Combine(ProjectRoot().FullName, "README.md"));
+
+    private static string SkillsText() => {{builtin.File}}.ReadAllText(Path.Combine(ProjectRoot().FullName, "SKILLS.md"));
+
+    private static string ManifestText() => {{builtin.File}}.ReadAllText(
+        Path.Combine(ProjectRoot().FullName, "src", "{{packageName}}", "{{packageName}}.csproj"));
+
+    private static int IndexOfHeading(string text, string heading)
+    {
+        int index = text.IndexOf(heading, StringComparison.Ordinal);
+        Assert.True(index >= 0, "missing heading " + heading);
+        return index;
+    }
+
+    [Fact(DisplayName = "a builder adds bulk adds removes and replaces additional properties")]
+    [Trait("bhv", "merged011")]
+    public void ABuilderAddsBulkAddsRemovesAndReplacesAdditionalProperties()
+    {
+        var metadata = new Metadata();
+        foreach ((string key, string value) in new[] { ("a", "1"), ("b", "2"), ("c", "3") })
+        {
+            metadata.AdditionalProperties[key] = value;
+        }
+        metadata.AdditionalProperties.Remove("b");
+        metadata.AdditionalProperties["c"] = "replaced";
+
+        Assert.Equal(2, metadata.AdditionalProperties.Count);
+        Assert.Equal("1", metadata.AdditionalProperties["a"]);
+        Assert.Equal("replaced", metadata.AdditionalProperties["c"]);
+        Assert.False(metadata.AdditionalProperties.ContainsKey("b"));
+    }
+
+    [Fact(DisplayName = "additional properties are set through the builder and the object has no setter for them")]
+    [Trait("bhv", "merged052")]
+    public void AdditionalPropertiesAreSetThroughTheBuilderAndTheObjectHasNoSetterForThem()
+    {
+        System.Reflection.PropertyInfo property = typeof(Metadata).GetProperty("AdditionalProperties")!;
+        Type[] modifiers = property.SetMethod!.ReturnParameter.GetRequiredCustomModifiers();
+
+        Assert.Contains(typeof(System.Runtime.CompilerServices.IsExternalInit), modifiers);
+        var built = new Metadata { AdditionalProperties = { ["k"] = "v" } };
+        Assert.Equal("v", built.AdditionalProperties["k"]);
+    }
+
+    [Fact(DisplayName = "the package manifest declares a valid package name")]
+    [Trait("bhv", "merged295")]
+    public void ThePackageManifestDeclaresAValidPackageName()
+    {
+        var projectFolder = Path.Combine(ProjectRoot().FullName, "src", "{{packageName}}");
+        string name = Path.GetFileNameWithoutExtension("{{packageName}}.csproj");
+
+        Assert.Matches("^[A-Za-z][A-Za-z0-9._]*$", name);
+        Assert.True({{builtin.File}}.Exists(Path.Combine(projectFolder, name + ".csproj")));
+    }
+
+    [Fact(DisplayName = "the project link is declared in the package metadata and the readme")]
+    [Trait("bhv", "merged298")]
+    public void TheProjectLinkIsDeclaredInThePackageMetadataAndTheReadme()
+    {
+        var projectFolder = Path.Combine(ProjectRoot().FullName, "src", "{{packageName}}");
+        var manifest = {{builtin.File}}.ReadAllText(Path.Combine(projectFolder, "{{packageName}}.csproj"));
+        var readme = {{builtin.File}}.ReadAllText(Path.Combine(projectFolder, "{{readmeRelativePath}}"));
+
+        var link = Regex.Match(manifest, "<PackageProjectUrl>([^<]+)</PackageProjectUrl>");
+        Assert.True(link.Success);
+        Assert.Contains(link.Groups[1].Value, readme, StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "the skills guide names the authenticator seam of the language")]
+    [Trait("bhv", "merged330")]
+    public void TheSkillsGuideNamesTheAuthenticatorSeamOfTheLanguage()
+    {
+        var skills = ReadRootFile("SKILLS.md");
+
+        Assert.Contains("IAuthenticator", skills, StringComparison.Ordinal);
+    }
 }

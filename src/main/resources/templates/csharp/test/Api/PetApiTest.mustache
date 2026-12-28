@@ -52,7 +52,7 @@ public class PetApiTest
 
     [Fact(DisplayName = "adding a pet with a client level authenticator sends its credential")]
     [Trait("bhv", "operations081")]
-    public async {{builtin.Task}} TestAddPetUsingConfiguredCredentials()
+    public async {{builtin.Task}} AddingAPetWithAClientLevelAuthenticatorSendsItsCredential()
     {
         // The Options arg is optional: omitting it uses the credentials
         // configured on the client (the default Authorization header set in
@@ -67,6 +67,10 @@ public class PetApiTest
 
         Assert.NotNull(result);
         Assert.NotNull(result.Name);
+
+        using RecordingServer server = PetServer();
+        _ = await ControlledApi(server).AddPetAsync(pet);
+        Assert.Equal("Bearer t0", server.Seen[0].Header("Authorization"));
     }
 
     [Fact(DisplayName = "finding pets by status returns the matching pets")]
@@ -103,7 +107,7 @@ public class PetApiTest
 
     [Fact(DisplayName = "options with no value leave out the allowEmptyValue parameter")]
     [Trait("bhv", "options002")]
-    public async {{builtin.Task}} NullOptionsOmitsAllowEmptyValueParam()
+    public async {{builtin.Task}} OptionsWithNoValueLeaveOutTheAllowemptyvalueParameter()
     {
         var client = new QueryCapturingApiClient();
         var config = Configuration.Builder().BaseUrl("http://localhost").Build();
@@ -188,28 +192,6 @@ public class PetApiTest
             () => mockApi.FindPetsByStatusAsync(new FindPetsByStatusOptions { Status = "available" }));
     }
 
-    [Fact(DisplayName = "an operation whose parameters are all optional runs with no arguments and does not raise")]
-    [Trait("bhv", "langcsharp021")]
-    public async {{builtin.Task}} AnOperationWhoseParametersAreAllOptionalRunsWithNoArgumentsAndDoesNotThrow()
-    {
-        // L10 regression: findPetsByStatus has ONLY optional params, so the
-        // Options arg is generated as `FindPetsByStatusOptions? options = null`.
-        // The natural no-arg call must therefore work — the generated
-        // WithHttpInfoAsync must NOT call ArgumentNullException.ThrowIfNull on a
-        // deliberately-null Options. The old template emitted an unconditional
-        // throw whenever the op had any query/header/form param, so the no-arg
-        // call threw ArgumentNullException before reaching the transport.
-        var client = new QueryCapturingApiClient();
-        var config = Configuration.Builder().BaseUrl("http://localhost").Build();
-        var api = new PetApi(client, config);
-
-        var result = await api.FindPetsByStatusAsync();
-
-        Assert.NotNull(result);
-        // The omitted optional 'status' key must be absent from the wire.
-        Assert.DoesNotContain("status=", client.CapturedUrl!.AbsoluteUri, StringComparison.Ordinal);
-    }
-
     [Fact(DisplayName = "getting a pet by id returns that pet")]
     [Trait("bhv", "operations047")]
     public async {{builtin.Task}} GettingAPetByIdReturnsThatPet()
@@ -233,7 +215,7 @@ public class PetApiTest
 
     [Fact(DisplayName = "a null required query parameter raises the languages argument error naming the parameter")]
     [Trait("bhv", "operations125")]
-    public async {{builtin.Task}} ANilRequiredQueryParameterRaisesTheLanguagesArgumentErrorNamingTheParameter()
+    public async {{builtin.Task}} ANullRequiredQueryParameterRaisesTheLanguagesArgumentErrorNamingTheParameter()
     {
         // The 'category' query parameter is required by the spec. Passing a null
         // value for the required nested option must fail fast with an
@@ -250,7 +232,19 @@ public class PetApiTest
 
     [Fact(DisplayName = "an empty required path parameter is refused")]
     [Trait("bhv", "operations052")]
-    public async {{builtin.Task}} GetPetByNameThrowsWhenRequiredPathParamIsEmpty()
+    public async {{builtin.Task}} AnEmptyRequiredPathParameterIsRefused()
+    {
+        var ex = await Assert.ThrowsAsync<ArgumentException>(
+            () => _api.GetPetByNameAsync("", new GetPetByNameOptions { Category = "c", XCorrelationId = "r" }));
+        Assert.Contains(
+            "Missing the required parameter 'name' when calling PetApi.GetPetByName",
+            ex.Message,
+            StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "a null required form field is refused by its name")]
+    [Trait("bhv", "langcsharp908")]
+    public async {{builtin.Task}} ANullRequiredFormFieldIsRefusedByItsName()
     {
         var ex = await Assert.ThrowsAsync<ArgumentNullException>(
             () => _api.AddPetPhotosAsync(
@@ -293,7 +287,7 @@ public class PetApiTest
 
     [Fact(DisplayName = "get pet by name empty required string query param raises")]
     [Trait("bhv", "operations049")]
-    public async {{builtin.Task}} GetPetByNameEmptyRequiredStringQueryParamThrows()
+    public async {{builtin.Task}} GetPetByNameEmptyRequiredStringQueryParamRaises()
     {
         // The required 'category' query parameter is a string. An empty string is
         // treated as a missing value (parity with go/rust/swift/elixir) and must
@@ -346,18 +340,6 @@ public class PetApiTest
                 1L,
                 new DeletePetOptions { ApiKey = "abc\r\nInjected: yes" }));
         Assert.Contains("RFC 6265", ex.Message, StringComparison.Ordinal);
-    }
-
-    [Fact(DisplayName = "a cookie parameter with a control character is refused before any request is sent")]
-    [Trait("bhv", "langcsharp023")]
-    public async {{builtin.Task}} ACookieParameterWithAControlCharacterIsRefusedBeforeAnyRequestIsSent()
-    {
-        // A bare control character (not only CR/LF) in the operation cookie
-        // value is equally forbidden by RFC 6265 and must fail closed.
-        await Assert.ThrowsAsync<ArgumentException>(
-            () => _api.DeletePetAsync(
-                1L,
-                new DeletePetOptions { ApiKey = "abc\x07def" }));
     }
 
     [Theory(DisplayName = "delete pet cookie param with a character outside cookie octet fails before sending")]
@@ -641,7 +623,7 @@ public class PetApiTest
         Assert.IsType<{{builtin.Stream}}>(result, exactMatch: false);
     }
 
-    [Fact(DisplayName = "a per call accept header replaces the declared response media types on the wire")]
+    [Fact(DisplayName = "a per call Accept header replaces the declared response media types on the wire")]
     [Trait("bhv", "operations501")]
     public async {{builtin.Task}} APerCallAcceptHeaderReplacesTheDeclaredResponseMediaTypesOnTheWire()
     {
@@ -659,9 +641,9 @@ public class PetApiTest
         Assert.Equal("image/png", accept.Value);
     }
 
-    [Fact(DisplayName = "a jpeg variant of a photo operation sends only image jpeg as its accept header")]
+    [Fact(DisplayName = "a method named for a non primary media type sends only that type in Accept")]
     [Trait("bhv", "operations502")]
-    public async {{builtin.Task}} AJpegVariantOfAPhotoOperationSendsOnlyImageJpegAsItsAcceptHeader()
+    public async {{builtin.Task}} AMethodNamedForANonPrimaryMediaTypeSendsOnlyThatTypeInAccept()
     {
         var client = new StreamHeaderCapturingApiClient();
         var api = new PetApi(client, Configuration.Builder().BaseUrl("http://localhost").Build());
@@ -676,7 +658,7 @@ public class PetApiTest
 
     [Fact(DisplayName = "a call without a per call Accept sends every declared media type in order")]
     [Trait("bhv", "operations503")]
-    public async {{builtin.Task}} APhotoOperationWithoutAPerCallAcceptHeaderSendsEveryDeclaredMediaTypeInOrder()
+    public async {{builtin.Task}} ACallWithoutAPerCallAcceptSendsEveryDeclaredMediaTypeInOrder()
     {
         var client = new StreamHeaderCapturingApiClient();
         var api = new PetApi(client, Configuration.Builder().BaseUrl("http://localhost").Build());
@@ -730,7 +712,7 @@ public class PetApiTest
 
     [Fact(DisplayName = "get pet by id with http info returns the full result with its status code")]
     [Trait("bhv", "operations048")]
-    public async {{builtin.Task}} GetPetByIdWithHttpInfo()
+    public async {{builtin.Task}} GetPetByIdWithHttpInfoReturnsTheFullResultWithItsStatusCode()
     {
         var result = await _api.GetPetByIdWithHttpInfoAsync(1L);
 
@@ -742,7 +724,7 @@ public class PetApiTest
 
     [Fact(DisplayName = "add pet with http info returns the full result with its status code")]
     [Trait("bhv", "operations025")]
-    public async {{builtin.Task}} AddPetWithHttpInfo()
+    public async {{builtin.Task}} AddPetWithHttpInfoReturnsTheFullResultWithItsStatusCode()
     {
         var pet = new Pet("HttpInfoDog", new HashSet<string> { "http://example.com/photo.jpg" })
         {
@@ -759,7 +741,7 @@ public class PetApiTest
 
     [Fact(DisplayName = "update pet with http info returns the full result with its status code")]
     [Trait("bhv", "operations088")]
-    public async {{builtin.Task}} UpdatePetWithHttpInfo()
+    public async {{builtin.Task}} UpdatePetWithHttpInfoReturnsTheFullResultWithItsStatusCode()
     {
         var pet = new Pet("UpdatedDog", new HashSet<string> { "http://example.com/updated.jpg" })
         {
@@ -775,7 +757,7 @@ public class PetApiTest
 
     [Fact(DisplayName = "delete pet with http info returns the full result with its status code")]
     [Trait("bhv", "operations031")]
-    public async {{builtin.Task}} DeletePetWithHttpInfo()
+    public async {{builtin.Task}} DeletePetWithHttpInfoReturnsTheFullResultWithItsStatusCode()
     {
         var result = await _api.DeletePetWithHttpInfoAsync(1L, new DeletePetOptions());
 
@@ -785,7 +767,7 @@ public class PetApiTest
 
     [Fact(DisplayName = "find pets by status with http info returns the full result with its status code")]
     [Trait("bhv", "operations042")]
-    public async {{builtin.Task}} FindPetsByStatusWithHttpInfo()
+    public async {{builtin.Task}} FindPetsByStatusWithHttpInfoReturnsTheFullResultWithItsStatusCode()
     {
         var result = await _api.FindPetsByStatusWithHttpInfoAsync(new FindPetsByStatusOptions { Status = "available" });
 
@@ -795,7 +777,7 @@ public class PetApiTest
 
     [Fact(DisplayName = "get pet passport with http info returns the full result with its status code")]
     [Trait("bhv", "operations054")]
-    public async {{builtin.Task}} GetPetPassportWithHttpInfo()
+    public async {{builtin.Task}} GetPetPassportWithHttpInfoReturnsTheFullResultWithItsStatusCode()
     {
         var result = await _api.GetPetPassportWithHttpInfoAsync(1L);
 
@@ -1078,7 +1060,7 @@ public class PetApiTest
 
     [Fact(DisplayName = "add pet uses the credential of the scheme the spec requires")]
     [Trait("bhv", "operations079")]
-    public async {{builtin.Task}} TestAddPetUsesTheCredentialOfTheSchemeTheSpecRequires()
+    public async {{builtin.Task}} AddPetUsesTheCredentialOfTheSchemeTheSpecRequires()
     {
         // addPet accepts apiKeyHeader or petStoreBearer. The client holds a
         // credential per scheme, keyed by the scheme name, and the operation
@@ -1180,6 +1162,41 @@ public class PetApiTest
 
         Assert.True(client.CapturedHeaders.ContainsKey("Authorization"));
         Assert.Equal("Bearer applied-token", client.CapturedHeaders["Authorization"]);
+    }
+
+    [Fact(DisplayName = "a custom authenticator receives the scopes of the operation it signs")]
+    [Trait("bhv", "merged046")]
+    public async {{builtin.Task}} ACustomAuthenticatorReceivesTheScopesOfTheOperationItSigns()
+    {
+        var client = new HeaderCapturingApiClient();
+        var config = Configuration.Builder().BaseUrl("http://localhost").Build();
+        var authenticator = new ScopeRecordingAuthenticator();
+        var api = new PetApi(client, config, authenticator, new Dictionary<string, IAuthenticator>());
+
+        var pet = new Pet("SchemeDog", new HashSet<string> { "http://example.com/p.jpg" }) { Id = 1L };
+        await api.AddPetAsync(pet);
+
+        Assert.Equal(["write:pets"], authenticator.Scopes);
+    }
+
+    private sealed class ScopeRecordingAuthenticator : IHttpAwareAuthenticator
+    {
+        public IReadOnlyList<string> Scopes { get; private set; } = [];
+
+        public void SetApiClient(IApiClient apiClient)
+        {
+        }
+
+        public string GetHost() => "http://localhost";
+        public Dictionary<string, string> GetAuthHeaders() => [];
+        public Dictionary<string, string> GetQueryParams() => [];
+        public Dictionary<string, string> GetCookieParams() => [];
+
+        public IHttpAwareAuthenticator WithScopes(IReadOnlyList<string> scopes)
+        {
+            Scopes = [.. scopes];
+            return this;
+        }
     }
 
     [Fact(DisplayName = "a scheme credential wins over the client authenticator which is the fallback")]
@@ -1305,7 +1322,7 @@ public class PetApiTest
         Assert.False(client.CapturedHeaders.ContainsKey("Authorization"));
     }
 
-    [Fact(DisplayName = "an operations scheme credential replaces the default authorization header")]
+    [Fact(DisplayName = "an operations scheme credential replaces the default Authorization header")]
     [Trait("bhv", "auth045")]
     public async {{builtin.Task}} AnOperationsSchemeCredentialReplacesTheDefaultAuthorizationHeader()
     {
@@ -1408,7 +1425,7 @@ public class PetApiTest
 
     [Fact(DisplayName = "a call with a missing or null required parameter raises an argument error and sends nothing")]
     [Trait("bhv", "operations164")]
-    public async {{builtin.Task}} ACallWithAMissingOrNilRequiredParameterRaisesAnArgumentErrorAndSendsNothing()
+    public async {{builtin.Task}} ACallWithAMissingOrNullRequiredParameterRaisesAnArgumentErrorAndSendsNothing()
     {
         var client = new DateWireCapturingApiClient();
         var api = new PetApi(client, Configuration.Builder().BaseUrl("http://localhost").Build());
@@ -1451,7 +1468,7 @@ public class PetApiTest
 
     [Fact(DisplayName = "add pet uses the client credentials when no scheme credential is held")]
     [Trait("bhv", "operations078")]
-    public async {{builtin.Task}} TestAddPetUsesConfiguredCredentialsWhenNoSchemeCredentialIsHeld()
+    public async {{builtin.Task}} AddPetUsesTheClientCredentialsWhenNoSchemeCredentialIsHeld()
     {
         // When no per-call auth is supplied (Options omitted entirely), the
         // client falls back to the credentials configured on the Configuration
@@ -1468,26 +1485,6 @@ public class PetApiTest
         await api.AddPetAsync(pet);
 
         Assert.Equal("Bearer default-token", client.CapturedHeaders["Authorization"]);
-    }
-
-    [Fact(DisplayName = "each operation receives only the credential of the scheme it requires")]
-    [Trait("bhv", "langcsharp025")]
-    public async {{builtin.Task}} EachOperationReceivesOnlyTheCredentialOfTheSchemeItRequires()
-    {
-        // The client holds one credential per scheme, named after the scheme.
-        // addPet accepts apiKeyHeader or petStoreBearer, so the credential
-        // held for the bearer scheme is the one that reaches the wire.
-        using var handler = new CapturingHandler();
-        var transport = TransportOptions.Builder().HttpMessageHandler(handler).Build();
-        using var client = new {{clientClassName}}(
-            "http://localhost",
-            petStoreBearer: new PetStoreBearerAuthenticator("http://localhost", "scheme-token"),
-            transportOptions: transport);
-
-        var pet = new Pet("SchemeDog", new HashSet<string> { "http://example.com/p.jpg" }) { Id = 1L };
-        await client.Pet.AddPetAsync(pet);
-
-        Assert.Equal("Bearer scheme-token", handler.Authorization);
     }
 
     private sealed class MultipartCapturingHandler : HttpMessageHandler
@@ -1539,7 +1536,7 @@ public class PetApiTest
 
     [Fact(DisplayName = "no operation options object offers a per call authenticator")]
     [Trait("bhv", "operations082")]
-    public void TestNoOperationOptionsOffersAPerCallAuthenticator()
+    public void NoOperationOptionsObjectOffersAPerCallAuthenticator()
     {
         // There is no per-call scheme override: an operation uses the scheme
         // its spec requires, so a secured operation's options carry no Auth.
@@ -1629,11 +1626,11 @@ public class PetApiTest
         Assert.DoesNotContain("List%601", url, StringComparison.Ordinal);
     }
 
-    [Theory(DisplayName = "get pet tag sends byte parameters as standard padded base64")]
+    [Theory(DisplayName = "get pet tag sends byte parameters as standard padded base64 text")]
     [Trait("bhv", "operations059")]
     [InlineData("6869", "aGk%3D", "aGk=")]
     [InlineData("FBFF", "%2B%2F8%3D", "+/8=")]
-    public async {{builtin.Task}} GetPetTagSendsByteParametersAsStandardPaddedBase64(string hex, string query, string header)
+    public async {{builtin.Task}} GetPetTagSendsByteParametersAsStandardPaddedBase64Text(string hex, string query, string header)
     {
         byte[] bytes = Convert.FromHexString(hex);
         var client = new DateWireCapturingApiClient { ResponseBody = "{\"name\":\"x\",\"photoUrls\":[]}" };
@@ -1655,7 +1652,12 @@ public class PetApiTest
         await api.GetPetByNoteAsync(new GetPetByNoteOptions { Note = null, Rank = 3 });
 
         Assert.EndsWith("?note=&rank=3", client.CapturedUrl!.AbsoluteUri, StringComparison.Ordinal);
+    }
 
+    [Fact(DisplayName = "every null required nullable query parameter is sent as an empty value in declaration order")]
+    [Trait("bhv", "operations158")]
+    public async {{builtin.Task}} EveryNullRequiredNullableQueryParameterIsSentAsAnEmptyValueInDeclarationOrder()
+    {
         var bothNull = new DateWireCapturingApiClient { ResponseBody = "{\"name\":\"x\",\"photoUrls\":[]}" };
         var bothNullApi = new PetApi(bothNull, Configuration.Builder().BaseUrl("http://localhost").Build());
 
@@ -1752,9 +1754,9 @@ public class PetApiTest
         Assert.StartsWith("multipart/form-data", handler.ContentType, StringComparison.Ordinal);
     }
 
-    [Fact(DisplayName = "multipart parts are sent in declaration order")]
+    [Fact(DisplayName = "multipart parts are built and sent in declaration order")]
     [Trait("bhv", "operations147")]
-    public async {{builtin.Task}} MultipartPartsAreSentInDeclarationOrder()
+    public async {{builtin.Task}} MultipartPartsAreBuiltAndSentInDeclarationOrder()
     {
         using var handler = new MultipartCapturingHandler();
         var transport = TransportOptions.Builder().HttpMessageHandler(handler).Build();
@@ -1808,7 +1810,7 @@ public class PetApiTest
     [InlineData("a#b")]
     [InlineData("%zz")]
     [InlineData("caf\u00e9")]
-    public async {{builtin.Task}} ARawQueryWithACharacterNotAllowedInAQueryIsRefusedBeforeAnyRequest(string rawQuery)
+    public async {{builtin.Task}} ARawQueryHoldingACharacterThatIsNotAllowedInAUrlQueryOrAnIncompletePercentEncodingIsRefusedBeforeAnyRequestWithTheCanonicalMessage(string rawQuery)
     {
         var client = new QueryCapturingApiClient();
         var api = new PetApi(client, Configuration.Builder().BaseUrl("http://localhost").Build());
@@ -1839,7 +1841,7 @@ public class PetApiTest
 
     [Fact(DisplayName = "the default query parameters are added to every request after the parameters of the call and before its raw query")]
     [Trait("bhv", "options970")]
-    public async {{builtin.Task}} TheDefaultQueryParametersAreAddedToEveryRequest()
+    public async {{builtin.Task}} TheDefaultQueryParametersAreAddedToEveryRequestAfterTheParametersOfTheCallAndBeforeItsRawQuery()
     {
         using RawServer server = EmptyListServer();
         var defaults = new Dictionary<string, object?>
@@ -1863,7 +1865,7 @@ public class PetApiTest
 
     [Fact(DisplayName = "a default query parameter is left out when the call sends the same name as a parameter or in its raw query")]
     [Trait("bhv", "options971")]
-    public async {{builtin.Task}} ADefaultQueryParameterIsLeftOutWhenTheCallSendsTheSameName()
+    public async {{builtin.Task}} ADefaultQueryParameterIsLeftOutWhenTheCallSendsTheSameNameAsAParameterOrInItsRawQuery()
     {
         using RawServer server = EmptyListServer();
         var defaults = new Dictionary<string, object?> { ["status"] = "pending", ["tenant"] = "one" };
@@ -2098,7 +2100,7 @@ public class PetApiTest
 
     [Fact(DisplayName = "an empty body on an operation that returns a value raises an API error")]
     [Trait("bhv", "operations036")]
-    public async {{builtin.Task}} EmptyBodyOnABodyReturningOpThrowsApiError()
+    public async {{builtin.Task}} AnEmptyBodyOnAnOperationThatReturnsAValueRaisesAnApiError()
     {
         // convenience-empty-body-handling: a body-returning operation that
         // gets a 200 with an empty body must surface a typed, catchable
@@ -2188,14 +2190,14 @@ public class PetApiTest
         Assert.Equal("FAKE_BINARY_DATA", System.Text.Encoding.UTF8.GetString(await result.ReadAllAsync()));
     }
 
-    [Theory(DisplayName = "a binary result keeps the bytes of a JSON body and only a JSON string is decoded as base64")]
+    [Theory(DisplayName = "a binary result keeps the bytes of a JSON body and only a JSON string is base64 decoded")]
     [Trait("bhv", "serialization860")]
     [InlineData("\"dGVzdA==\"", "test")]
     [InlineData("[1,2,3]", "[1,2,3]")]
     [InlineData("5", "5")]
     [InlineData("true", "true")]
     [InlineData("null", "null")]
-    public async {{builtin.Task}} ABinaryResultKeepsTheBytesOfAJSONBodyAndOnlyAJSONStringIsDecodedAsBase64(string body, string expected)
+    public async {{builtin.Task}} ABinaryResultKeepsTheBytesOfAJsonBodyAndOnlyAJsonStringIsBase64Decoded(string body, string expected)
     {
         await using ByteStream streamed = await NewPetApiForMock(200, "application/json", body).GetPetAvatarAsync(1L);
         Assert.Equal(body, System.Text.Encoding.UTF8.GetString(await streamed.ReadAllAsync()));
@@ -2377,8 +2379,8 @@ public class PetApiTest
             handler.Body);
     }
 
-    [Fact(DisplayName = "a nested multipart part keeps the property order and ends with its delimiter and a blank line")]
-    [Trait("bhv", "langcsharp862")]
+    [Fact(DisplayName = "a nested multipart part keeps the property order and ends with its delimiter and a blank line.")]
+    [Trait("bhv", "merged125")]
     public async {{builtin.Task}} ANestedMultipartPartKeepsThePropertyOrderAndEndsWithItsDelimiterAndABlankLine()
     {
         using var handler = new MultipartCapturingHandler();
@@ -2406,7 +2408,7 @@ public class PetApiTest
 
     [Fact(DisplayName = "a multipart part whose encoding lists several content types is sent with the one the caller picks")]
     [Trait("bhv", "serializationwire504")]
-    public async {{builtin.Task}} AMultipartPartWhoseEncodingListsSeveralContentTypesIsSentWithThePickedOne()
+    public async {{builtin.Task}} AMultipartPartWhoseEncodingListsSeveralContentTypesIsSentWithTheOneTheCallerPicks()
     {
         using var handler = new MultipartCapturingHandler();
         var transport = TransportOptions.Builder().HttpMessageHandler(handler).Build();
@@ -2422,7 +2424,7 @@ public class PetApiTest
 
     [Fact(DisplayName = "a multipart part whose encoding lists several content types sends the SDK default when none is picked")]
     [Trait("bhv", "serializationwire505")]
-    public async {{builtin.Task}} AMultipartPartWhoseEncodingListsSeveralContentTypesIsSentWithTheDefaultWhenNoneIsPicked()
+    public async {{builtin.Task}} AMultipartPartWhoseEncodingListsSeveralContentTypesSendsTheSdkDefaultWhenNoneIsPicked()
     {
         using var handler = new MultipartCapturingHandler();
         var transport = TransportOptions.Builder().HttpMessageHandler(handler).Build();
@@ -2438,7 +2440,7 @@ public class PetApiTest
 
     [Fact(DisplayName = "a chosen content type outside the declared list is refused and nothing is sent")]
     [Trait("bhv", "serializationwire506")]
-    public async {{builtin.Task}} AMultipartPartContentTypeOutsideTheDeclaredListIsRefusedAndNothingIsSent()
+    public async {{builtin.Task}} AChosenContentTypeOutsideTheDeclaredListIsRefusedAndNothingIsSent()
     {
         using var handler = new MultipartCapturingHandler();
         var transport = TransportOptions.Builder().HttpMessageHandler(handler).Build();
@@ -2454,7 +2456,7 @@ public class PetApiTest
 
     [Fact(DisplayName = "a supplied part header with no fixed value is sent on its part after the fixed headers")]
     [Trait("bhv", "serializationwire507")]
-    public async {{builtin.Task}} ASuppliedPartHeaderWithNoFixedValueIsSentAfterTheFixedHeaders()
+    public async {{builtin.Task}} ASuppliedPartHeaderWithNoFixedValueIsSentOnItsPartAfterTheFixedHeaders()
     {
         using var handler = new MultipartCapturingHandler();
         var transport = TransportOptions.Builder().HttpMessageHandler(handler).Build();
@@ -2471,7 +2473,7 @@ public class PetApiTest
 
     [Fact(DisplayName = "a part header value holding a line break is refused and nothing is sent")]
     [Trait("bhv", "serializationwire508")]
-    public async {{builtin.Task}} ASuppliedPartHeaderValueHoldingALineBreakIsRefusedAndNothingIsSent()
+    public async {{builtin.Task}} APartHeaderValueHoldingALineBreakIsRefusedAndNothingIsSent()
     {
         using var handler = new MultipartCapturingHandler();
         var transport = TransportOptions.Builder().HttpMessageHandler(handler).Build();
@@ -2489,7 +2491,7 @@ public class PetApiTest
 
     [Fact(DisplayName = "a part header the caller does not supply is not sent and the fixed one still is")]
     [Trait("bhv", "serializationwire509")]
-    public async {{builtin.Task}} APartHeaderWithNoFixedValueThatIsNotSuppliedIsLeftOutAndTheFixedHeadersStillSent()
+    public async {{builtin.Task}} APartHeaderTheCallerDoesNotSupplyIsNotSentAndTheFixedOneStillIs()
     {
         using var handler = new MultipartCapturingHandler();
         var transport = TransportOptions.Builder().HttpMessageHandler(handler).Build();
@@ -2583,7 +2585,7 @@ public class PetApiTest
         }
     }
 
-    [Fact(DisplayName = "date format query and header parameters serialize as YYYYMMDD")]
+    [Fact(DisplayName = "date format query and header parameters serialize as YYYY MM DD")]
     [Trait("bhv", "operations069")]
     public async {{builtin.Task}} DateFormatQueryAndHeaderParametersSerializeAsYYYYMMDD()
     {
@@ -2615,7 +2617,7 @@ public class PetApiTest
         }
     }
 
-    [Fact(DisplayName = "a date only form field serializes as YYYYMMDD")]
+    [Fact(DisplayName = "a date only form field serializes as YYYY MM DD")]
     [Trait("bhv", "operations019")]
     public async {{builtin.Task}} ADateOnlyFormFieldSerializesAsYYYYMMDD()
     {
@@ -2698,7 +2700,7 @@ public class PetApiTest
         Assert.Equal(System.Text.Encoding.UTF8.GetBytes("test-image"), result);
     }
 
-    [Fact(DisplayName = "a date format path parameter serializes as YYYYMMDD")]
+    [Fact(DisplayName = "a date format path parameter serializes as YYYY MM DD")]
     [Trait("bhv", "operations043")]
     public async {{builtin.Task}} ADateFormatPathParameterSerializesAsYYYYMMDD()
     {
@@ -2772,8 +2774,19 @@ public class PetApiTest
         Assert.Contains("deprecated", marker!.Message, StringComparison.Ordinal);
     }
 
-    [Fact(DisplayName = "an operation that is not deprecated carries no deprecation marker")]
-    [Trait("bhv", "langcsharp028")]
+    [Fact(DisplayName = "a deprecated field keeps its description and gains a deprecation note.")]
+    [Trait("bhv", "merged056")]
+    public void ADeprecatedFieldKeepsItsDescriptionAndGainsADeprecationNote()
+    {
+        var marker = (ObsoleteAttribute?)Attribute.GetCustomAttribute(
+            typeof(Pet).GetProperty("Status")!, typeof(ObsoleteAttribute));
+
+        Assert.NotNull(marker);
+        Assert.Contains("deprecated", marker!.Message, StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "an operation that is not deprecated carries no deprecation marker.")]
+    [Trait("bhv", "merged147")]
     public void AnOperationThatIsNotDeprecatedCarriesNoDeprecationMarker()
     {
         var method = typeof(PetApi).GetMethods().First(m => m.Name == "AddPetAsync");
@@ -3054,7 +3067,7 @@ public class PetApiTest
             client, new Configuration(server.Url + "/v1", defaults, hook), new BearerAuthenticator(server.Url, "t0"));
     }
 
-    [Fact(DisplayName = "a default header named in OmitHeaders is left out of that call and its retries")]
+    [Fact(DisplayName = "a default header named in omit headers is left out of that call and its retries")]
     [Trait("bhv", "options960")]
     public async {{builtin.Task}} ADefaultHeaderNamedInOmitHeadersIsLeftOutOfThatCallAndItsRetries()
     {
@@ -3101,7 +3114,7 @@ public class PetApiTest
         }
     }
 
-    [Fact(DisplayName = "OmitHeaders keeps a header of the call itself and the credential")]
+    [Fact(DisplayName = "omitHeaders keeps a header of the call itself and the credential")]
     [Trait("bhv", "options961")]
     public async {{builtin.Task}} OmitHeadersKeepsAHeaderOfTheCallItselfAndTheCredential()
     {
@@ -3131,14 +3144,24 @@ public class PetApiTest
         Pet pet = await api.GetPetByIdAsync(
             1, options: new() { RequestUrl = server.Url + "/saved/link?token=a%2Fb%7E#part", RawQuery = "extra=1" });
         _ = await api.AddPetAsync(new Pet("tom", []), new() { RequestUrl = server.Url + "/saved" });
-        _ = await api.FindPetsByStatusWithStreamingResponseAsync(
-            new() { Status = "sold", RequestUrl = server.Url + "/caf\u00e9 x" });
 
         Assert.Equal("rex", pet.Name);
         Assert.Equal(
-            ["GET /saved/link?token=a%2Fb%7E&extra=1", "POST /saved", "GET /caf%C3%A9%20x"], server.Seen.Select(request => request.Line));
+            ["GET /saved/link?token=a%2Fb%7E&extra=1", "POST /saved"], server.Seen.Select(request => request.Line));
         Assert.Contains("\"name\":\"tom\"", server.Seen[1].Text, StringComparison.Ordinal);
         Assert.Equal("Bearer t0", server.Seen[0].Header("Authorization"));
+    }
+
+    [Fact(DisplayName = "a request url holding non ascii text is percent encoded on the wire.")]
+    [Trait("bhv", "merged178")]
+    public async {{builtin.Task}} ARequestUrlHoldingNonASCIITextIsPercentEncodedOnTheWire()
+    {
+        using RecordingServer server = PetServer();
+
+        _ = await ControlledApi(server).FindPetsByStatusWithStreamingResponseAsync(
+            new() { Status = "sold", RequestUrl = server.Url + "/caf\u00e9 x" });
+
+        Assert.Equal(["GET /caf%C3%A9%20x"], server.Seen.Select(request => request.Line));
     }
 
     [Fact(DisplayName = "a call with a request url on another origin goes out without the credential")]
@@ -3183,7 +3206,7 @@ public class PetApiTest
         }
     }
 
-    [Theory(DisplayName = "a request url that is not an absolute http url is refused before any request")]
+    [Theory(DisplayName = "a request url that is not an absolute http or https url is refused with the canonical message before any request is sent")]
     [Trait("bhv", "options964")]
     [InlineData("")]
     [InlineData("/pet/7")]
@@ -3192,7 +3215,7 @@ public class PetApiTest
     [InlineData("https://")]
     [InlineData("//example.test/a")]
     [InlineData("http://example.test/a\r\nX-Evil: 1")]
-    public async {{builtin.Task}} ARequestURLThatIsNotAnAbsoluteHTTPURLIsRefusedBeforeAnyRequest(string text)
+    public async {{builtin.Task}} ARequestUrlThatIsNotAnAbsoluteHttpOrHttpsUrlIsRefusedWithTheCanonicalMessageBeforeAnyRequestIsSent(string text)
     {
         using RecordingServer server = PetServer();
 
@@ -3234,6 +3257,18 @@ public class PetApiTest
         Assert.Throws<InvalidOperationException>(once.Open);
     }
 
+    [Fact(DisplayName = "a copy of a single use body shares its one send")]
+    [Trait("bhv", "operations960")]
+    public void ACopyOfASingleUseBodyShareItsOneSend()
+    {
+        using var stream = new MemoryStream([1]);
+        BodySource once = BodySource.Once(stream);
+
+        using (once.WithFilename("a.bin").Open()) { }
+
+        Assert.Throws<InvalidOperationException>(once.Open);
+    }
+
     [Theory(DisplayName = "a filename or a media type with a line break or NUL is refused before any request")]
     [Trait("bhv", "operations961")]
     [InlineData("a\rb")]
@@ -3265,7 +3300,7 @@ public class PetApiTest
         }
     }
 
-    [Fact(DisplayName = "the AsRequest method returns the request of the call and sends nothing")]
+    [Fact(DisplayName = "the as request method returns the request of the call and sends nothing")]
     [Trait("bhv", "operations962")]
     public async {{builtin.Task}} TheAsRequestMethodReturnsTheRequestOfTheCallAndSendsNothing()
     {
@@ -3342,9 +3377,9 @@ public class PetApiTest
         Assert.Empty(server.Seen);
     }
 
-    [Fact(DisplayName = "the printed form of a built request shows no query no header and no body")]
+    [Fact(DisplayName = "the printed form of a built request shows its method and url without the query and never a header or the body")]
     [Trait("bhv", "operations963")]
-    public async {{builtin.Task}} ThePrintedFormOfABuiltRequestShowsNoQueryNoHeaderAndNoBody()
+    public async {{builtin.Task}} ThePrintedFormOfABuiltRequestShowsItsMethodAndUrlWithoutTheQueryAndNeverAHeaderOrTheBody()
     {
         using RecordingServer server = PetServer();
 
@@ -3383,6 +3418,17 @@ public class PetApiTest
         Assert.Equal(PetReply, await reader.ReadToEndAsync());
     }
 
+    [Fact(DisplayName = "the streaming response method asks the server for JSON")]
+    [Trait("bhv", "merged333")]
+    public async {{builtin.Task}} TheStreamingResponseMethodAsksTheServerForJSON()
+    {
+        using RecordingServer server = PetServer();
+
+        await using ByteStream open = await ControlledApi(server).GetPetByIdWithStreamingResponseAsync(7);
+
+        Assert.Equal("application/json", Assert.Single(server.Seen).Header("Accept"));
+    }
+
     [Fact(DisplayName = "the WithStreamingResponse method raises the typed error of a status outside 2xx")]
     [Trait("bhv", "streaming961")]
     public async {{builtin.Task}} TheWithStreamingResponseMethodRaisesTheTypedErrorOfAStatusOutside2xx()
@@ -3416,7 +3462,7 @@ public class PetApiTest
 
     [Fact(DisplayName = "the call hook is told the tags, summary, deprecation, security and extensions of the operation")]
     [Trait("bhv", "opmeta001")]
-    public async {{builtin.Task}} TheCallHookIsToldTheMetadataOfTheOperation()
+    public async {{builtin.Task}} TheCallHookIsToldTheTagsSummaryDeprecationSecurityAndExtensionsOfTheOperation()
     {
         CallInfo info = await FindPetsByStatusInfoAsync();
 
@@ -3434,6 +3480,17 @@ public class PetApiTest
         Assert.Equal(
             "{\"version\":\"2.1\",\"date\":\"2026-01-15\",\"removalDate\":\"2027-01-31\"}",
             info.Extensions["x-ms-deprecation"]);
+    }
+
+    [Fact(DisplayName = "file upload parameters are typed as the file object the options require")]
+    [Trait("bhv", "merged331")]
+    public void FileUploadParametersAreTypedAsTheFileObjectTheOptionsRequire()
+    {
+        var parameters = typeof(PetApi).GetMethods()
+            .Where(method => method.Name == nameof(PetApi.UploadPetScanAsync))
+            .SelectMany(method => method.GetParameters());
+
+        Assert.Contains(parameters, parameter => parameter.ParameterType == typeof(BodySource));
     }
 
     [Fact(DisplayName = "the annotation of an operation method holds what the call hook is told")]

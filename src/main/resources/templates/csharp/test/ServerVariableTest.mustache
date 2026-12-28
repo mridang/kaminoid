@@ -23,7 +23,7 @@ public class ServerVariableTest
 
     [Fact(DisplayName = "a null description is allowed")]
     [Trait("bhv", "servers015")]
-    public void AllowsANullDescription()
+    public void ANullDescriptionIsAllowed()
     {
         var variable = new ServerVariable("api", null, ["api", "staging"]);
 

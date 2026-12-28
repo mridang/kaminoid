@@ -22,9 +22,32 @@ class CallHookTest {
         }
 
     @Test
+    @Tag("merged018")
+    @DisplayName("the chain returns no observer when no hook returns one")
+    fun theChainReturnsNoObserverWhenNoHookReturnsOne() {
+        val silent = CallHook { _, _ -> null }
+        assertNull(CallHook.chain(silent, CallHook { _, _ -> null }).start(info, mutableMapOf()))
+    }
+
+    @Test
+    @Tag("merged028")
+    @DisplayName("a chain of hooks that observe nothing returns no observer")
+    fun aChainOfHooksThatObserveNothingReturnsNoObserver() {
+        val silent = CallHook { _, _ -> null }
+        assertNull(CallHook.chain(silent, silent, silent).start(info, mutableMapOf()))
+    }
+
+    @Test
+    @Tag("merged029")
+    @DisplayName("a chain of no hooks does nothing")
+    fun aChainOfNoHooksDoesNothing() {
+        assertNull(CallHook.chain().start(info, mutableMapOf()))
+    }
+
+    @Test
     @Tag("hooks020")
     @DisplayName("chained hooks start in order finish their observers in reverse and skip a no op hook")
-    fun chainOrdersStartAndFinish() {
+    fun chainedHooksStartInOrderFinishTheirObserversInReverseAndSkipANoOpHook() {
         val log = mutableListOf<String>()
         val silent = CallHook { _, _ ->
             log.add("start silent")
@@ -41,8 +64,8 @@ class CallHookTest {
 
     @Test
     @Tag("hooks025")
-    @DisplayName("a later hook that refuses the call finishes the observers already started and the caller gets its error")
-    fun aLaterHookThatRefusesTheCallFinishesTheObserversAlreadyStartedAndTheCallerGetsItsError() {
+    @DisplayName("a later hook that refuses the call finishes the started observer with no duration")
+    fun aLaterHookThatRefusesTheCallFinishesTheStartedObserverWithNoDuration() {
         val log = mutableListOf<String>()
         val outcomes = mutableListOf<CallOutcome>()
         val watching = CallHook { _, _ -> CallObserver { outcomes.add(it) } }
@@ -62,9 +85,9 @@ class CallHookTest {
     }
 
     @Test
-    @Tag("langkotlin010")
-    @DisplayName("a failing observer does not stop the other observers from being told the outcome")
-    fun aFailingObserverDoesNotStopTheOtherObserversFromBeingToldTheOutcome() {
+    @Tag("merged069")
+    @DisplayName("a failing observer does not stop the other observers from finishing")
+    fun aFailingObserverDoesNotStopTheOtherObserversFromFinishing() {
         val log = mutableListOf<String>()
         val failing = CallHook { _, _ -> CallObserver { throw IllegalStateException("observer") } }
 

@@ -128,12 +128,39 @@ int _number(String text) {
 int? _nullableNumber(String text) => text == 'null' ? null : _number(text);
 
 void main() {
+  group('event stream ids', () {
+    test('an event stream exposes the id of the last event it read', tags: ['merged127'], () async {
+      final parser = SseParser(
+        Stream<List<int>>.value(utf8.encode('id: 7\ndata: first\n\nid: 8\ndata: second\n\n')),
+        1024,
+      );
+      expect(parser.lastEventId, isEmpty);
+
+      await parser.next();
+      expect(parser.lastEventId, equals('7'));
+
+      await parser.next();
+      expect(parser.lastEventId, equals('8'));
+    });
+  });
+  group('the text form of a server sent event', () {
+    test('the text form of an event shows its name and id and never its data', tags: ['merged335'], () {
+      const event = ServerSentEvent<String>(
+        id: '7',
+        event: 'tick',
+        data: 'secret-payload',
+        raw: 'raw-text',
+      );
+      expect(event.toString(), equals('ServerSentEvent(event: tick, id: 7)'));
+      expect(event.toString(), isNot(contains('secret-payload')));
+    });
+  });
   group('EventStream', () {
     test('a JSON Lines stream yields one decoded item per line and skips blank lines', tags: ['streaming002'], () async {
       expect(await _lines('a\n\n  \nb\nc\n'), equals(['a', 'b', 'c']));
     });
 
-    test('the text form of a stream counts what it delivered', tags: ['langdart106'], () async {
+    test('the text form of a stream counts the items it has delivered', tags: ['merged337'], () async {
       final bytes = _bytes('abc');
       expect('$bytes', equals('ByteStream(statusCode: 200, bytesDelivered: 0)'));
       await bytes.readAll();
@@ -173,7 +200,7 @@ void main() {
           reason: 'the stream ended at the bad line');
     });
 
-    test('a null item of a JSON Lines or JSON sequence stream raises the serialization error naming its line or record', tags: ['streaming801'], () async {
+    test('a null item of a json lines or json sequence stream raises the serialization error naming its line or record', tags: ['streaming801'], () async {
       final lines = JsonLinesStream<int?>(_bytes('1\nnull\n3\n'), _nullableNumber, 1024, 'GET', '/items');
       final lineReader = StreamIterator(lines);
       expect(await lineReader.moveNext(), isTrue);
@@ -224,7 +251,7 @@ void main() {
           reason: 'the stream ended at the bad record');
     });
 
-    test('a JSON sequence body with no record separator is a serialization error naming record 1', tags: ['streaming038'], () async {
+    test('a JSON sequence body with no record separator is a serialization error naming the first record', tags: ['streaming038'], () async {
       await expectLater(
         _records('{"a":1}\n'),
         throwsA(isA<SerializationException>()
@@ -279,6 +306,11 @@ void main() {
       );
     });
 
+    test('the first boundary parameter of a multipart mixed response is used and a lone quote stays in the boundary', tags: ['merged275'], () async {
+      expect(await _parts('--XYZ\n\na\n--XYZ--\n', 'multipart/mixed; boundary=XYZ; boundary=ABC'), equals(['a']));
+      expect(await _parts('--"\n\na\n--"--\n', 'multipart/mixed; boundary="'), equals(['a']));
+    });
+
     test('a JSON stream is read in the framing of its response content type', tags: ['streaming045'], () async {
       final stream = JsonLinesStream<String>(_multipartBytes('1\n2\n', 'application/jsonl'),
           (line) => line, 1024, 'GET', '/items', true);
@@ -305,6 +337,14 @@ void main() {
           reader.moveNext(),
           throwsA(isA<SerializationException>().having((e) => e.message, 'message',
               contains('An event of the stream is too long: A line is longer than 10 bytes'))));
+      expect(await reader.moveNext(), isFalse);
+    });
+
+    test('an SSE stream read after it was closed ends with no items', tags: ['merged128'], () async {
+      final events = await _sse<String>(_Script(['data: one\n\n']), _fast);
+      final reader = StreamIterator(events);
+      await reader.cancel();
+
       expect(await reader.moveNext(), isFalse);
     });
 

@@ -528,7 +528,42 @@ describe {{moduleName}}::DefaultApiClient do
     end
 
     # bhv: transport084
-    it 'dropping an in-flight call by killing its thread closes the request connection at once' do
+    it 'cancelling the call during a request raises cancelled' do
+      server, accepted, thread, url = hanging_server
+      token = {{moduleName}}::CancellationToken.new
+      options = {{moduleName}}::TransportOptions.builder.timeout(30_000).cancellation_token(token).build
+      client = {{moduleName}}::DefaultApiClient.new(options)
+      worker = Thread.new { client.send_request(:GET, url, {}, nil) }
+      worker.report_on_exception = false
+      accepted.pop
+      token.cancel
+
+      assert_raises({{moduleName}}::Errors::CancelledException) { worker.join(10) }
+    ensure
+      server&.close
+      thread&.join(2)
+    end
+
+    # bhv: transport084
+    it 'cancelling through a token or dropping the call sends nothing more' do
+      server, accepted, thread, url = hanging_server
+      token = {{moduleName}}::CancellationToken.new
+      options = {{moduleName}}::TransportOptions.builder.timeout(30_000).cancellation_token(token).build
+      client = {{moduleName}}::DefaultApiClient.new(options)
+      worker = Thread.new { client.send_request(:GET, url, {}, nil) }
+      worker.report_on_exception = false
+      accepted.pop
+      token.cancel
+      assert_raises({{moduleName}}::Errors::CancelledException) { worker.join(10) }
+
+      _(accepted.empty?).must_equal true
+    ensure
+      server&.close
+      thread&.join(2)
+    end
+
+    # bhv: transport084
+    it 'cancelling a call through its own handle stops the request at once' do
       server, accepted, thread, url = hanging_server
       client = {{moduleName}}::DefaultApiClient.new({{moduleName}}::TransportOptions.builder.timeout(30_000).build)
       worker = Thread.new { client.send_request(:GET, url, {}, nil) }
@@ -801,6 +836,15 @@ describe {{moduleName}}::DefaultApiClient do
     end
   end
 
+  describe 'a request with no body' do
+    # bhv: serializationobject183
+    it 'a request with no body is answered with a 200 status response' do
+      response = {{moduleName}}::DefaultApiClient.new.send_request(:GET, "#{ENV.fetch('CHASM_HTTP_URL')}/test/echo", {}, nil)
+
+      _(response.status_code).must_equal(200)
+    end
+  end
+
   describe 'default headers' do
     # bhv: transport011
     it 'includes transport level default headers' do
@@ -824,6 +868,7 @@ describe {{moduleName}}::DefaultApiClient do
 
       transport = {{moduleName}}::TransportOptions.builder
         .default_header('Accept', 'text/plain')
+        .default_header('X-Client', 'kept')
         .build
 
       client = {{moduleName}}::DefaultApiClient.new(transport)
@@ -835,6 +880,7 @@ describe {{moduleName}}::DefaultApiClient do
       _(response.status_code).must_equal(200)
       json = JSON.parse(response.body)
       _(json['headers']['accept']).must_equal('application/json')
+      _(json['headers']['x-client']).must_equal('kept')
     end
 
     # bhv: options004
@@ -907,6 +953,21 @@ describe {{moduleName}}::DefaultApiClient do
       json = JSON.parse(response.body)
       _(json['method']).must_equal('GET')
       _(json['body']).must_equal('')
+    end
+
+    # bhv: merged254
+    it 'a plain request is still sent when max redirects is set' do
+      chasm_url = ENV.fetch('CHASM_HTTP_URL')
+
+      transport = {{moduleName}}::TransportOptions.builder
+        .follow_redirects(true)
+        .max_redirects(5)
+        .build
+
+      client = {{moduleName}}::DefaultApiClient.new(transport)
+      response = client.send_request(:GET, "#{chasm_url}/test/echo", {}, nil)
+
+      _(response.status_code).must_equal(200)
     end
 
     # T-new-3: multipart bodies must be replayed across 307 redirects per
@@ -1105,7 +1166,7 @@ describe {{moduleName}}::DefaultApiClient do
 
   describe 'max redirects' do
     # bhv: redirects006
-    it 'respects maxRedirects limit' do
+    it 'respects max Redirects limit' do
       transport = {{moduleName}}::TransportOptions.builder
         .follow_redirects(true)
         .max_redirects(5)
@@ -1179,6 +1240,13 @@ describe {{moduleName}}::DefaultApiClient do
       assert_decodes('gzip')
     end
 
+    # bhv: merged008
+    it 'a body that is already decoded is left untouched by decoding' do
+      client = {{moduleName}}::DefaultApiClient.new
+      decoded = '{"title":"already decoded"}'
+      _(client.send(:decompress_body, decoded, nil, {})).must_equal(decoded)
+    end
+
     # bhv: transport005
     it 'decompresses gzip response' do
       assert_decodes('gzip')
@@ -1191,7 +1259,7 @@ describe {{moduleName}}::DefaultApiClient do
     end
 
     # bhv: transport006
-    it 'a zstd response body is decompressed' do
+    it 'a zstd response is decoded through a registered zstd decoder' do
       skip 'zstd-ruby gem not installed (optional group)' unless defined?(Zstd)
       assert_decodes('zstd')
     end
@@ -1329,8 +1397,8 @@ describe {{moduleName}}::DefaultApiClient do
       [server, thread, accepted, closed, "http://127.0.0.1:#{server.addr[1]}/items"]
     end
 
-    # bhv: langruby098
-    it 'several calls to one host share one kept alive socket' do
+    # bhv: merged258
+    it 'several calls to one host reuse one kept-alive connection' do
       server, thread, accepted, _closed, url = keep_alive_server
       client = {{moduleName}}::DefaultApiClient.new
       3.times { _(client.send_request(:GET, url, {}, nil).status_code).must_equal 200 }
@@ -1473,7 +1541,7 @@ describe {{moduleName}}::DefaultApiClient do
     end
 
     # bhv: redirects050
-    it 'for redirects 301 302 303 307 and 308 the follow up method and body match RFC 9110' do
+    it 'for 301, 302, 303, 307 and 308 redirects the follow up method and body match the RFC' do
       {
         301 => { 'POST' => 'GET', 'PUT' => 'PUT', 'PATCH' => 'PATCH', 'DELETE' => 'DELETE' },
         302 => { 'POST' => 'GET', 'PUT' => 'PUT', 'PATCH' => 'PATCH', 'DELETE' => 'DELETE' },
@@ -1566,7 +1634,7 @@ describe {{moduleName}}::DefaultApiClient do
     end
 
     # bhv: redirects053
-    it 'authorization is kept on same origin redirects and removed when the scheme changes' do
+    it 'Authorization is kept on same-origin redirects and removed when the scheme changes' do
       kept = []
       stubs = Faraday::Adapter::Test::Stubs.new do |stub|
         stub.get('http://localhost/same') { [302, { 'location' => 'http://localhost/final' }, ''] }

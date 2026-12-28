@@ -196,8 +196,33 @@ async function parts(
 }
 
 describe("the line splitter and the JSON Lines stream", () => {
-  // bhv: langnode204
-  test("a stream exposes its last event id and its text form carries its counter", async () => {
+  // bhv: merged337
+  test("the text form of a stream counts the items it has delivered", async () => {
+    const items = new JsonLinesStream<string>(
+      bytes("a\nb\n"),
+      (line) => line,
+      1024,
+      "GET",
+      "/items",
+    );
+    expect(String(items)).toBe("JsonLinesStream{statusCode=200, linesRead=0}");
+    await items.next();
+    expect(String(items)).toBe("JsonLinesStream{statusCode=200, linesRead=1}");
+    await items.close();
+  });
+
+  // bhv: merged128
+  test("an event stream read after it was closed ends with no items", async () => {
+    const events = await sse(new Script("data: a\n\n"), {
+      ...fast,
+      maxReconnects: 0,
+    });
+    await events.close();
+    expect((await events.next()).done).toBe(true);
+  });
+
+  // bhv: merged127
+  test("an event stream exposes the id of the last event it read", async () => {
     const items = new JsonLinesStream<string>(
       bytes("a\nb\n"),
       (line) => line,
@@ -273,7 +298,7 @@ describe("the line splitter and the JSON Lines stream", () => {
   });
 
   // bhv: streaming801
-  test("a null item of a JSON Lines or JSON sequence stream raises the serialization error naming its line or record", async () => {
+  test("a null item of a json lines or json sequence stream raises the serialization error naming its line or record", async () => {
     const decode = (text: string): unknown => JSON.parse(text);
     const lineStream = new JsonLinesStream<unknown>(
       bytes('{"a":1}\nnull\n'),
@@ -359,7 +384,7 @@ describe("the line splitter and the JSON Lines stream", () => {
   });
 
   // bhv: streaming038
-  test("a JSON sequence body with no record separator is a serialization error naming record 1", async () => {
+  test("a JSON sequence body with no record separator is a serialization error naming the first record", async () => {
     const failure = await records('{"a":1}\n').catch((error: unknown) => error);
 
     expect(failure).toBeInstanceOf(SerializationException);
@@ -422,6 +447,19 @@ describe("the line splitter and the JSON Lines stream", () => {
     expect((failure as SerializationException).message).toContain(
       "no boundary",
     );
+  });
+
+  // bhv: merged275
+  test("the first boundary parameter is used and a lone quote stays in the boundary", async () => {
+    expect(
+      await parts(
+        "--XYZ\n\na\n--XYZ--\n",
+        "multipart/mixed; boundary=XYZ; boundary=ABC",
+      ),
+    ).toEqual(["a"]);
+    expect(
+      await parts('--"\n\na\n--"--\n', 'multipart/mixed; boundary="'),
+    ).toEqual(["a"]);
   });
 
   // bhv: streaming045

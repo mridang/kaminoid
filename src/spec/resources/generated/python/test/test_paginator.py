@@ -282,7 +282,7 @@ def _next_url_server(raw_server: Any, pages: int) -> _PagedServer:
 
 class TestPagedLists:
     @pytest.mark.bhv("pagination960")
-    async def test_a_request_url_is_the_first_page_only_and_the_next_page_is_requested_as_the_document_says(
+    async def test_a_request_url_on_a_pages_method_is_the_first_page_only_and_the_next_pages_are_requested_as_the_document_says(
         self, raw_server: Any
     ) -> None:
         server = _catalog_server(raw_server, 3, 1)
@@ -878,8 +878,8 @@ class TestPagedLists:
         assert [item async for item in pages] == ["i1", "i2"]
         assert asked == [None, "http://localhost/items?page=2"]
 
-    @pytest.mark.bhv("langpython226")
-    async def test_the_first_rel_of_a_link_counts_even_when_it_is_empty_and_a_later_one_is_ignored(
+    @pytest.mark.bhv("merged277")
+    async def test_the_first_rel_parameter_of_a_link_counts_even_when_it_is_empty(
         self,
     ) -> None:
         for header, target in (
@@ -890,8 +890,8 @@ class TestPagedLists:
         ):
             assert next_link(header) == target, header
 
-    @pytest.mark.bhv("langpython227")
-    async def test_a_page_prints_its_item_count_and_status_and_never_the_items_or_the_body(
+    @pytest.mark.bhv("merged336")
+    async def test_the_text_form_of_a_page_shows_its_item_count_and_status_and_never_its_items_or_body(
         self,
     ) -> None:
         result = ApiResult(

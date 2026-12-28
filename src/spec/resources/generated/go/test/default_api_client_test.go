@@ -66,6 +66,45 @@ func TestDefaultApiClient_TheTimeoutIsOneBudgetForEveryRedirectHop(t *testing.T)
 	}
 }
 
+// A request with no redirect is still sent and answered when maxRedirects is set.
+// bhv: merged254
+func TestDefaultApiClient_APlainRequestIsStillSentWhenMaxRedirectsIsSet(t *testing.T) {
+	t.Parallel()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+	transport, buildErr := NewTransportOptionsBuilder().FollowRedirects(true).MaxRedirects(5).Build()
+	if buildErr != nil {
+		t.Fatal(buildErr)
+	}
+	resp, err := NewDefaultApiClient(transport).SendRequest("GET", server.URL+"/plain", map[string]string{}, nil)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		t.Errorf("expected the plain request to be answered with 200, got %d", resp.StatusCode)
+	}
+}
+
+// Response header names are looked up in lower case whatever case the server wrote them in.
+// bhv: merged257
+func TestDefaultApiClient_ResponseHeaderNamesAreLowerCasedWhateverCaseTheServerSent(t *testing.T) {
+	t.Parallel()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header()["X-MiXeD-Case"] = []string{"mixed"}
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+	resp, err := NewDefaultApiClient(nil).SendRequest("GET", server.URL+"/test", map[string]string{}, nil)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got := resp.Headers.Get("x-mixed-case"); got != "mixed" {
+		t.Errorf("expected the mixed case header under its lower-cased name, got %q", got)
+	}
+}
+
 // F1161: repeated response headers (Link) arrive as separate values, in order,
 // under their lower-cased names.
 // bhv: transport022
@@ -81,6 +120,57 @@ func TestDefaultApiClient_ARepeatedResponseHeaderIsReturnedAsThePlatformGivesItI
 	links := resp.Headers.Values("link")
 	if len(links) != 2 || !strings.Contains(links[0], "next") || !strings.Contains(links[1], "prev") {
 		t.Errorf("expected both Link entries as separate values in order, got %q", links)
+	}
+}
+
+// The transport keeps no cookies and no cache between requests.
+// bhv: merged338
+func TestDefaultApiClient_TheTransportKeepsNoCookiesAndNoCacheBetweenRequests(t *testing.T) {
+	t.Parallel()
+	var hits atomic.Int32
+	seenCookies := make(chan string, 2)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		seenCookies <- r.Header.Get("Cookie")
+		w.Header().Set("Set-Cookie", "session=abc; Path=/")
+		w.Header().Set("Cache-Control", "max-age=3600")
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+	client := NewDefaultApiClient(nil)
+	for i := 0; i < 2; i++ {
+		if _, err := client.SendRequest("GET", server.URL+"/cached", map[string]string{}, nil); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+	}
+	if got := hits.Load(); got != 2 {
+		t.Errorf("expected the second request to reach the server, got %d requests", got)
+	}
+	<-seenCookies
+	if second := <-seenCookies; second != "" {
+		t.Errorf("expected no cookie on the second request, got %q", second)
+	}
+}
+
+// Without per-call options a call sends no overrides, so the transport timeout applies.
+// bhv: merged343
+func TestDefaultApiClient_WithoutPerCallOptionsTheTransportDefaultsApply(t *testing.T) {
+	t.Parallel()
+	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-time.After(2 * time.Second):
+			w.WriteHeader(200)
+		case <-r.Context().Done():
+		}
+	}))
+	shortMs := 100
+	transport, buildErr := NewTransportOptionsBuilder().Timeout(&shortMs).Build()
+	if buildErr != nil {
+		t.Fatal(buildErr)
+	}
+	_, err := NewDefaultApiClient(transport).SendRequestWithOptions("GET", server.URL+"/slow", map[string]string{}, nil, nil)
+	if err == nil {
+		t.Errorf("expected the transport timeout of 100 ms to end the call, got no error")
 	}
 }
 
@@ -482,7 +572,7 @@ func TestDefaultApiClient_CallerHeadersOverrideTransportDefaults(t *testing.T) {
 }
 
 // bhv: redirects004
-func TestDefaultApiClient_FollowsRedirectsWhenEnabled(t *testing.T) {
+func TestDefaultApiClient_ARedirectResponseIsFollowedWhenRedirectsAreEnabled(t *testing.T) {
 	t.Parallel()
 	transport, buildErr := NewTransportOptionsBuilder().
 		FollowRedirects(true).
@@ -537,6 +627,42 @@ func TestDefaultApiClient_A3xxWhoseLocationIsAbsentOrUnparseableComesBackAsTheRe
 			if got := resp.Headers.Get("location"); got != tc.location {
 				t.Errorf("%s (follow=%v): expected the Location %q kept, got %q", tc.path, followRedirects, tc.location, got)
 			}
+		}
+	}
+}
+
+// Only 301, 302, 303, 307 and 308 are followed; every other 3xx comes back as it arrived.
+// bhv: merged241
+func TestDefaultApiClient_OnlyTheFiveRedirectStatusesAreFollowedAndNoOtherStatusIs(t *testing.T) {
+	t.Parallel()
+	for _, status := range []int{300, 304, 305, 306} {
+		s := status
+		var targetHits atomic.Int32
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == "/target" {
+				targetHits.Add(1)
+				w.WriteHeader(http.StatusOK)
+				return
+			}
+			w.Header().Set("Location", "/target")
+			w.WriteHeader(s)
+		}))
+		transport, err := NewTransportOptionsBuilder().FollowRedirects(true).Build()
+		if err != nil {
+			server.Close()
+			t.Fatal(err)
+		}
+		client := NewDefaultApiClient(transport)
+		resp, err := client.SendRequest("GET", server.URL+"/start", map[string]string{}, nil)
+		server.Close()
+		if err != nil {
+			t.Fatalf("status %d: expected the 3xx back, got %v", s, err)
+		}
+		if resp.StatusCode != s {
+			t.Errorf("status %d: expected the status returned unchanged, got %d", s, resp.StatusCode)
+		}
+		if n := targetHits.Load(); n != 0 {
+			t.Errorf("status %d: expected the Location never requested, got %d requests", s, n)
 		}
 	}
 }
@@ -704,72 +830,6 @@ func TestDefaultApiClient_A303RedirectSwitchesTheMethodToGETAndDropsTheBody(t *t
 	}
 }
 
-// F839 (RFC 9110 sec 15.4): on 301 and 302 only POST becomes GET, on 303 every
-// method except HEAD becomes GET, and 307 and 308 never change the method.
-// bhv: langgo031
-func TestDefaultApiClient_DefaultClientRedirectMethodRewriting(t *testing.T) {
-	t.Parallel()
-	cases := []struct {
-		status     int
-		method     string
-		wantMethod string
-		wantBody   string
-	}{
-		{301, "POST", "GET", ""},
-		{302, "POST", "GET", ""},
-		{301, "PUT", "PUT", "payload"},
-		{302, "PUT", "PUT", "payload"},
-		{301, "PATCH", "PATCH", "payload"},
-		{302, "DELETE", "DELETE", "payload"},
-		{303, "PUT", "GET", ""},
-		{303, "DELETE", "GET", ""},
-		{303, "POST", "GET", ""},
-		{303, "HEAD", "HEAD", ""},
-		{307, "PUT", "PUT", "payload"},
-		{308, "DELETE", "DELETE", "payload"},
-		{307, "POST", "POST", "payload"},
-	}
-	for _, tc := range cases {
-		t.Run(fmt.Sprintf("%d_%s", tc.status, tc.method), func(t *testing.T) {
-			t.Parallel()
-			var gotMethod, gotBody string
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if r.URL.Path == "/start" {
-					http.Redirect(w, r, "/end", tc.status)
-					return
-				}
-				b, _ := io.ReadAll(r.Body)
-				gotMethod, gotBody = r.Method, string(b)
-				w.WriteHeader(200)
-			}))
-			defer server.Close()
-			transport, buildErr := NewTransportOptionsBuilder().FollowRedirects(true).MaxRedirects(5).Build()
-			if buildErr != nil {
-				t.Fatal(buildErr)
-			}
-			client := NewDefaultApiClient(transport)
-			var body any
-			if tc.method != "HEAD" {
-				body = []byte("payload")
-			}
-			resp, err := client.SendRequest(tc.method, server.URL+"/start",
-				map[string]string{"Content-Type": "text/plain"}, body)
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
-			if resp.StatusCode != 200 {
-				t.Fatalf("expected 200 after the redirect, got %d", resp.StatusCode)
-			}
-			if gotMethod != tc.wantMethod {
-				t.Errorf("expected method %s, got %s", tc.wantMethod, gotMethod)
-			}
-			if gotBody != tc.wantBody {
-				t.Errorf("expected body %q, got %q", tc.wantBody, gotBody)
-			}
-		})
-	}
-}
-
 // T-new-3: multipart bodies must be replayed across 307 redirects per
 // RFC 7231 §6.4.7 / RFC 7538. Regression test: ensure the follow-up
 // request after a 307 still carries the multipart form parts.
@@ -925,7 +985,7 @@ func TestDefaultApiClient_ABrResponseIsDecodedWithTheSDKCodecWhereAvailableOrARe
 }
 
 // bhv: transport006
-func TestDefaultApiClient_AZstdResponseBodyIsDecompressed(t *testing.T) {
+func TestDefaultApiClient_AZstdResponseFromTheFixtureServerIsDecompressed(t *testing.T) {
 	t.Parallel()
 	assertDecompresses(t, "zstd")
 }
@@ -2781,7 +2841,7 @@ func TestDefaultApiClient_A307Or308RepeatsTheRequestWithTheSameMethodAndBodyAndR
 
 // For redirect statuses 301, 302, 303, 307 and 308 the follow-up method and body match RFC 9110.
 // bhv: redirects050
-func TestDefaultApiClient_ForRedirects301302303307And308TheFollowUpMethodAndBodyMatchRFC9110(t *testing.T) {
+func TestDefaultApiClient_For301302303307And308RedirectsTheFollowUpMethodAndBodyMatchTheRfc(t *testing.T) {
 	t.Parallel()
 	for _, status := range []int{301, 302, 303, 307, 308} {
 		for _, method := range []string{"POST", "PUT", "PATCH", "DELETE", "HEAD", "GET"} {
@@ -3005,6 +3065,45 @@ func TestDefaultApiClient_ARedirectChainPastTheTimeoutBudgetFailsWithATimeoutErr
 	var timeoutErr *pkgerrors.NetworkTimeoutException
 	if !errors.As(err, &timeoutErr) {
 		t.Errorf("expected a NetworkTimeoutException once the shared budget is spent, got %T: %v", err, err)
+	}
+}
+
+// A redirect answered after the timeout budget has run out is not followed: the second hop is never requested.
+// bhv: merged172
+func TestDefaultApiClient_ARedirectAnsweredAfterTheDeadlineHasPassedIsNotFollowed(t *testing.T) {
+	t.Parallel()
+	var thirdHopHits atomic.Int32
+	mux := http.NewServeMux()
+	mux.HandleFunc("/hop1", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Location", "/hop2")
+		w.WriteHeader(302)
+	})
+	mux.HandleFunc("/hop2", func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(800 * time.Millisecond)
+		w.Header().Set("Location", "/hop3")
+		w.WriteHeader(302)
+	})
+	mux.HandleFunc("/hop3", func(w http.ResponseWriter, r *http.Request) {
+		thirdHopHits.Add(1)
+		w.WriteHeader(200)
+	})
+	server := httptest.NewServer(mux)
+	defer server.Close()
+	budget := 700
+	opts, err := NewTransportOptionsBuilder().Timeout(&budget).Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := NewDefaultApiClient(opts)
+	defer func() { _ = client.Close() }()
+
+	_, err = client.SendRequest("GET", server.URL+"/hop1", nil, nil)
+	var timeoutErr *pkgerrors.NetworkTimeoutException
+	if !errors.As(err, &timeoutErr) {
+		t.Errorf("expected a NetworkTimeoutException once the budget is spent, got %T: %v", err, err)
+	}
+	if hits := thirdHopHits.Load(); hits != 0 {
+		t.Errorf("expected the redirect answered after the deadline not to be followed, got %d request(s) to the next hop", hits)
 	}
 }
 
@@ -3656,5 +3755,42 @@ func TestDefaultApiClient_AMultipartFormUploadSendsItsFilePartWithTheFileContent
 	}
 	if !strings.Contains(resp.Body, "hello-file") {
 		t.Errorf("expected the file content echoed back, got %q", resp.Body)
+	}
+}
+
+// bhv: merged035
+func TestDefaultApiClient_AClientThatHasNotBeenClosedStillSendsItsRequests(t *testing.T) {
+	t.Parallel()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(200)
+	}))
+	t.Cleanup(srv.Close)
+	client := NewDefaultApiClient(nil)
+	t.Cleanup(func() { _ = client.Close() })
+
+	resp, err := client.SendRequest("GET", srv.URL+"/test", map[string]string{}, nil)
+	if err != nil {
+		t.Fatalf("expected the request to be sent, got %v", err)
+	}
+	if resp == nil || resp.StatusCode != 200 {
+		t.Errorf("expected status 200, got %+v", resp)
+	}
+}
+
+// bhv: merged042
+func TestDefaultApiClient_ACorruptCompressedBodyRaisesADecodingErrorThatIsNotAMissingLibraryError(t *testing.T) {
+	t.Parallel()
+	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Encoding", "zstd")
+		w.Header().Set("Content-Type", "text/plain")
+		_, _ = w.Write([]byte("not a zstd frame"))
+	}))
+
+	_, err := NewDefaultApiClient(nil).SendRequest("GET", server.URL+"/codec", map[string]string{}, nil)
+	if err == nil {
+		t.Fatal("expected an error for a corrupt zstd body")
+	}
+	if strings.Contains(err.Error(), "library") {
+		t.Errorf("expected a decoding error, not a missing library error, got %v", err)
 	}
 }

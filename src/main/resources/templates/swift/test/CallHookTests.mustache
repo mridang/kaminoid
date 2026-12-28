@@ -133,9 +133,9 @@ import Testing
         #expect(told.error as? Refusal == .refused)
     }
 
-    // bhv: langswift080
-    @Test("a call hook chain finishes every observer even when one raises and raises the first error")
-    func testACallHookChainFinishesEveryObserverEvenWhenOneThrowsAndThrowsTheFirstError() throws {
+    // bhv: merged069
+    @Test("a failing observer does not stop the other observers from finishing")
+    func testAFailingObserverDoesNotStopTheOtherObserversFromFinishing() throws {
         let log = Log()
         let failing = LoggingHook("b", log: log)
         failing.finishError = Refusal.failed
@@ -150,9 +150,9 @@ import Testing
         #expect(log.entries.suffix(3) == ["c.finish", "b.finish", "a.finish"])
     }
 
-    // bhv: langswift081
-    @Test("call info cuts the query string and the fragment from the URL and reads the host")
-    func testCallInfoCutsTheQueryStringAndTheFragmentFromTheURLAndReadsTheHost() {
+    // bhv: merged226
+    @Test("call info cuts the query string and the fragment and reads the host")
+    func testCallInfoCutsTheQueryStringAndTheFragmentAndReadsTheHost() {
         let built = CallInfo(
             operationId: "listItems", method: "get", urlTemplate: "/items/{id}",
             target: "https://Example.com:8443/items/7?key=secret#top", clock: ManualClock())
@@ -170,8 +170,8 @@ import Testing
         ("http://user:pw@host.example:9/a", "host.example"),
         ("/relative/only", "")
     ])
-    // bhv: langswift082
-    func testCallInfoReadsTheLowerCaseHostWithoutPortUserinfoOrBrackets(target: String, host: String) {
+    // bhv: merged227
+    func testCallInfoReadsTheHostWithoutPortUserinfoOrBrackets(target: String, host: String) {
         let built = CallInfo(operationId: "o", method: "GET", urlTemplate: "/t", target: target, clock: ManualClock())
 
         #expect(built.serverAddress == host)
@@ -263,5 +263,34 @@ import Testing
         #expect(record.level == .warning)
         let names = ["{{callLog.retryReason}}", "{{callLog.retryAttempt}}", "{{callLog.retryDelay}}"]
         #expect(names.map { record.metadata[$0]?.description } == ["{{callLog.reasonRateLimit}}", "1", "0.5"])
+    }
+}
+
+extension CallHookTests {
+    // bhv: merged018
+    @Test("a call hook chain returns no observer when no hook returns one.")
+    func testACallHookChainReturnsNoObserverWhenNoHookReturnsOne() throws {
+        let log = Log()
+        let hook = CallHooks.chain(
+            LoggingHook("a", log: log, observes: false), LoggingHook("b", log: log, observes: false))
+        var headers: [String: String] = [:]
+        #expect(try hook.start(info: info, headers: &headers) == nil)
+    }
+
+    // bhv: merged028
+    @Test("a chain of hooks that observe nothing returns no observer")
+    func testAChainOfHooksThatObserveNothingReturnsNoObserver() throws {
+        let hook = CallHooks.chain(LoggingHook("a", log: Log(), observes: false))
+        var headers: [String: String] = [:]
+        #expect(try hook.start(info: info, headers: &headers) == nil)
+    }
+
+    // bhv: merged029
+    @Test("a chain of no hooks does nothing")
+    func testAChainOfNoHooksDoesNothing() throws {
+        let hook = CallHooks.chain([])
+        var headers: [String: String] = ["X-Keep": "1"]
+        #expect(try hook.start(info: info, headers: &headers) == nil)
+        #expect(headers == ["X-Keep": "1"])
     }
 }

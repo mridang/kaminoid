@@ -6,21 +6,34 @@ require 'test_helper'
 describe 'SKILLS' do
   parallelize_me!
 
+  def skills
+    File.read(File.join(File.expand_path('..', File.dirname(__FILE__)), 'SKILLS.md'))
+  end
+
   def error_handling_example
     skills = File.read(File.join(File.expand_path('..', File.dirname(__FILE__)), 'SKILLS.md'))
     section = skills.split('## Error Handling', 2).last.to_s
     section.match(/```ruby file\n(.*?)```/m)&.captures&.first.to_s
   end
 
-  # bhv: langruby080
-  it 'the skills document defines the error handling example as a method taking the operation' do
+  # bhv: merged268
+  it 'the error handling example defines a function taking the client and the operation.' do
     _(error_handling_example).must_include 'def create_adoption_or_report(client'
     _(error_handling_example).must_include '  client.adoptions.create_adoption('
   end
 
-  # bhv: langruby081
-  it 'the error handling example in the skills document leaves no undefined variable' do
+  # bhv: merged271
+  it 'the error handling example leaves no undefined variable.' do
     _(error_handling_example).wont_include '(request)'
+  end
+
+  # bhv: merged270
+  it 'the error handling example passes real arguments' do
+    signature = error_handling_example[/def \w+_or_report\(client([^)]*)\)/, 1].to_s
+    call = error_handling_example[/^  client\.\S+?\(([^)]*)\)\s*$/, 1].to_s
+    declared = signature.split(',').map(&:strip).reject(&:empty?)
+    passed = call.split(',').map(&:strip).reject(&:empty?)
+    _(passed).must_equal declared
   end
 
   # bhv: skills001
@@ -33,8 +46,8 @@ describe 'SKILLS' do
     _(section).must_include '::Petstore::Client::Errors::OpenAPIException'
   end
 
-  # bhv: langruby082
-  it 'the error handling example in the skills document rescues the root error type' do
+  # bhv: merged269
+  it 'the error handling example ends with the base error arm.' do
     _(error_handling_example).must_include 'rescue Petstore::Client::Errors::SerializationException => e'
     _(error_handling_example).must_include 'rescue ::Petstore::Client::Errors::OpenAPIException => e'
   end
@@ -49,8 +62,8 @@ describe 'SKILLS' do
     ['`offset`', '`page`', '`has_more`', '`next_url`'].each { |name| _(skills).must_include name }
   end
 
-  # bhv: langruby083
-  it 'the skills document lists transport subsections in canonical order' do
+  # bhv: merged267
+  it 'the configuration section lists its transport subsections in the shared order.' do
     skills = File.read(File.join(File.expand_path('..', File.dirname(__FILE__)), 'SKILLS.md'))
     section = skills.split('## Configuration', 2).last.to_s.split('## API Methods', 2).first.to_s
     headings = section.scan(/^### (.+)$/).flatten
@@ -58,13 +71,13 @@ describe 'SKILLS' do
     _(headings.select { |heading| wanted.include?(heading) }).must_equal wanted
   end
 
-  # bhv: langruby084
-  it 'the error handling example in the skills document parses' do
+  # bhv: merged272
+  it 'the error handling example parses as written.' do
     _(RubyVM::InstructionSequence.compile(error_handling_example)).wont_be_nil
   end
 
-  # bhv: langruby085
-  it 'the skills document names the environment variable of every credential and option' do
+  # bhv: merged327
+  it 'the skill documents the environment variable of every credential.' do
     skills = File.read(File.join(File.expand_path('..', File.dirname(__FILE__)), 'SKILLS.md'))
     _(skills).must_include '| `adminBasic` | `USERNAME` | `SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME` |'
     _(skills).must_include '| `adminBasic` | `PASSWORD` | `SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_PASSWORD` |'
@@ -107,8 +120,8 @@ describe 'SKILLS' do
     _(skills).must_include '### Per-call options'
   end
 
-  # bhv: langruby086
-  it 'the skills document documents credentials per security scheme closing the client and cookies' do
+  # bhv: merged326
+  it 'the skill documents the credential of each security scheme.' do
     skills = File.read(File.join(File.expand_path('..', File.dirname(__FILE__)), 'SKILLS.md'))
     _(skills).must_include '### Credentials per security scheme'
     _(skills).must_include '`pet_store_basic:`'
@@ -136,5 +149,40 @@ describe 'SKILLS' do
     _(skills).must_include 'A call already in flight finishes'
     _(skills).must_include '### Cookie parameters'
     _(skills).must_include 'RFC 6265 cookie-octet'
+  end
+
+  # bhv: merged328
+  it 'the skills configuration has the shared subsections in the shared order' do
+    section = skills.split("\n## Configuration\n", 2).last.to_s.split("\n## ", 2).first.to_s
+    order = ['### Custom Transport Options', '### Retries', '### Streaming', '### Pagination',
+             '### Custom HTTP client', '### Cancellation', '### Per-call options']
+    positions = order.map { |heading| section.index(heading) }
+    _(positions).wont_include nil
+    _(positions).must_equal positions.sort
+  end
+
+  # bhv: merged330
+  it 'the skills guide names the authenticator seam of the language' do
+    skills = File.read(File.join(File.expand_path('..', File.dirname(__FILE__)), 'SKILLS.md'))
+    _(skills).must_include 'All authentication is handled via `Authenticator` implementations'
+  end
+
+  # bhv: merged329
+  it 'the skills guide documents every generated server' do
+    skills = File.read(File.join(File.expand_path('..', File.dirname(__FILE__)), 'SKILLS.md'))
+    _(skills).must_include 'Servers::SERVER_0'
+    _(skills).must_include 'Servers.by_name'
+  end
+
+  # bhv: merged331
+  it 'the skills guide types multipart file parameters as the body source' do
+    skills = File.read(File.join(File.expand_path('..', File.dirname(__FILE__)), 'SKILLS.md'))
+    _(skills).must_include 'Multipart file parameters are typed as `BodySource`'
+  end
+
+  # bhv: merged332
+  it 'the skills models sample copies a model with with instead of building one' do
+    skills = File.read(File.join(File.expand_path('..', File.dirname(__FILE__)), 'SKILLS.md'))
+    _(skills).must_include 'model.with('
   end
 end

@@ -91,8 +91,8 @@ import Testing
   }
 
   // bhv: authoauthtwoclientcred011
-  @Test("the token request carries the client id and client secret")
-  func testTheTokenRequestCarriesTheClientIdAndClientSecret() async throws {
+  @Test("the token request sends the client id and secret")
+  func testTheTokenRequestSendsTheClientIdAndSecret() async throws {
     let client = MockApiClient()
     client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":3600}"))
 
@@ -454,8 +454,8 @@ import Testing
   }
 
   // bhv: authbasic006
-  @Test("the string form of the authenticator masks its secret")
-  func testTheStringFormOfTheAuthenticatorMasksItsSecret() async {
+  @Test("the string form of an oauth scheme masks the client secret")
+  func testTheStringFormOfAnOauthSchemeMasksTheClientSecret() async {
     let auth = createAuthenticator()
     let description = String(describing: auth)
     #expect(!description.contains("my-client-secret"))
@@ -522,9 +522,12 @@ import Testing
   /* The client credentials authenticator sends its token parameters, hands its token to the listener and revokes it with its own client authentication. */
   // bhv: authoauthtwoclientcred950
   @Test(
-    "the client credentials authenticator sends its token parameters and tells the listener and revokes"
+    "the client credentials authenticator sends its token parameters, hands its token to the listener and revokes it with its own client authentication"
   )
-  func testTheAuthenticatorSendsItsTokenParametersAndTellsTheListenerAndRevokes() async throws {
+  func
+    testTheClientCredentialsAuthenticatorSendsItsTokenParametersHandsItsTokenToTheListenerAndRevokesItWithItsOwnClientAuthentication()
+    async throws
+  {
     let client = MockApiClient()
     client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":3600}"))
     client.responses.append(makeResponse(body: ""))
@@ -554,8 +557,8 @@ import Testing
 
   /* An error of the token listener on the renewal after a 401 reaches the caller and is not reported as the 401. */
   // bhv: authintegration950
-  @Test("an error of the token listener on the renewal after a 401 reaches the caller")
-  func testAnErrorOfTheTokenListenerOnTheRenewalAfterA401ReachesTheCaller() async throws {
+  @Test("an error from the token listener on renewal after a 401 reaches the caller unchanged")
+  func testAnErrorFromTheTokenListenerOnRenewalAfterA401ReachesTheCallerUnchanged() async throws {
     let issued = SavedTokens()
     let server = try LoopbackServer.mount { request, _ in
       guard request.target == "/token" else { return LoopbackResponse(status: 401) }

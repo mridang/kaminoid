@@ -67,7 +67,7 @@ class OAuth2ClientCredentialsAuthenticatorTest {
   @Test
   @Tag("authoauthtwoclientcred011")
   @DisplayName("the token request sends the client id and secret")
-  void sendsClientIdAndSecret() {
+  void theTokenRequestSendsTheClientIdAndSecret() {
     AtomicReference<String> capturedBody = new AtomicReference<>();
     ApiClient client =
         (method, url, headers, body) -> {
@@ -92,7 +92,7 @@ class OAuth2ClientCredentialsAuthenticatorTest {
   @Test
   @Tag("authoauthtwoclientcred013")
   @DisplayName("the token request sends the configured scopes")
-  void sendsScopes() {
+  void theTokenRequestSendsTheConfiguredScopes() {
     AtomicReference<String> capturedBody = new AtomicReference<>();
     ApiClient client =
         (method, url, headers, body) -> {
@@ -141,7 +141,7 @@ class OAuth2ClientCredentialsAuthenticatorTest {
   @Tag("misc063")
   @DisplayName(
       "a per scheme wrapper sends its token request to the token URL its security scheme declares")
-  void perSchemeWrapperSendsItsTokenRequestToTheTokenURLItsSecuritySchemeDeclares() {
+  void perSchemeWrapperSendsItsTokenRequestToTheTokenUrlItsSecuritySchemeDeclares() {
     AtomicReference<String> capturedUrl = new AtomicReference<>();
     ApiClient client =
         (method, url, headers, body) -> {
@@ -272,8 +272,8 @@ class OAuth2ClientCredentialsAuthenticatorTest {
 
   @Test
   @Tag("authoauthtwoclientcred008")
-  @DisplayName("returns authorization bearer header")
-  void returnsAuthorizationBearerHeader() {
+  @DisplayName("the access token is returned as a bearer authorization header")
+  void theAccessTokenIsReturnedAsABearerAuthorizationHeader() {
     ApiClient client =
         (method, url, headers, body) ->
             new ApiHttpResponse(
@@ -313,8 +313,8 @@ class OAuth2ClientCredentialsAuthenticatorTest {
 
   @Test
   @Tag("authoauthtwoauthcode014")
-  @DisplayName("the authenticator host is the configured host")
-  void getHostReturnsConfiguredHost() {
+  @DisplayName("the authenticator reports the host it was configured with")
+  void theAuthenticatorReportsTheHostItWasConfiguredWith() {
     OAuth2ClientCredentialsAuthenticator auth = createAuthenticator();
 
     assertEquals("https://api.example.com", auth.getHost());
@@ -387,7 +387,7 @@ class OAuth2ClientCredentialsAuthenticatorTest {
   @Test
   @Tag("authoauthtwoclientcred003")
   @DisplayName("a fetched token is reused across calls")
-  void cachesTokenAcrossCalls() {
+  void fetchedTokenIsReusedAcrossCalls() {
     // The token manager caches the access token until expiry, so two
     // consecutive header requests must reuse the same token and issue only
     // a single token request to the endpoint.
@@ -550,8 +550,9 @@ class OAuth2ClientCredentialsAuthenticatorTest {
   @Test
   @Tag("authscheme013")
   @DisplayName(
-      "an empty client credentials environment variable counts as unset and fails naming it")
-  void anEmptyClientCredentialsEnvironmentVariableCountsAsUnsetAndFailsNamingIt() {
+      "an empty environment variable for the client credentials scheme counts as unset and fails"
+          + " naming it")
+  void anEmptyEnvironmentVariableForTheClientCredentialsSchemeCountsAsUnsetAndFailsNamingIt() {
     {
       IllegalArgumentException ex =
           assertThrows(
@@ -619,7 +620,7 @@ class OAuth2ClientCredentialsAuthenticatorTest {
   @Tag("auth054")
   @DisplayName(
       "a non success token response surfaces as an OAuth2 server error with status and body")
-  void nonSuccessTokenResponseSurfacesAsAnOAuth2ServerErrorWithStatusAndBody() {
+  void nonSuccessTokenResponseSurfacesAsAnOauth2ServerErrorWithStatusAndBody() {
     ApiClient client =
         (method, url, headers, body) ->
             new ApiHttpResponse(
@@ -689,8 +690,9 @@ class OAuth2ClientCredentialsAuthenticatorTest {
   @Tag("authoauthtwoclientcred950")
   @DisplayName(
       "the client credentials authenticator sends its token parameters, hands its token to the"
-          + " listener and revokes it")
-  void sendsItsTokenParametersHandsItsTokenToTheListenerAndRevokesIt() {
+          + " listener and revokes it with its own client authentication")
+  void
+      theClientCredentialsAuthenticatorSendsItsTokenParametersHandsItsTokenToTheListenerAndRevokesItWithItsOwnClientAuthentication() {
     List<String> sent = new java.util.ArrayList<>();
     ApiClient client =
         (method, url, headers, body) -> {
@@ -730,8 +732,9 @@ class OAuth2ClientCredentialsAuthenticatorTest {
 
   @Test
   @Tag("authintegration950")
-  @DisplayName("an error of the token listener on the renewal after a 401 reaches the caller")
-  void errorOfTheTokenListenerOnTheRenewalAfterA401ReachesTheCaller() throws Exception {
+  @DisplayName(
+      "an error from the token listener on renewal after a 401 reaches the caller unchanged")
+  void anErrorFromTheTokenListenerOnRenewalAfterA401ReachesTheCallerUnchanged() throws Exception {
     java.util.concurrent.atomic.AtomicInteger tokens =
         new java.util.concurrent.atomic.AtomicInteger();
     com.sun.net.httpserver.HttpServer server =

@@ -64,8 +64,8 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
 
   @Test
   @Tag("authoauthtwoauthcode007")
-  @DisplayName("builds authorization url with state")
-  void buildsAuthorizationUrlWithState() {
+  @DisplayName("the authorization url carries the state value")
+  void theAuthorizationUrlCarriesTheStateValue() {
     OAuth2AuthorizationCodeAuthenticator auth = createAuthenticator();
 
     String url = auth.buildAuthorizationUrl("csrf-state-123");
@@ -321,7 +321,7 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
   @Test
   @Tag("authoauthtwoauthcode002")
   @DisplayName("a rejected refresh surfaces OAuth2 server exception after one POST")
-  void rejectedRefreshSurfacesOAuth2ServerExceptionAfterOnePOST() {
+  void rejectedRefreshSurfacesOauth2ServerExceptionAfterOnePost() {
     AtomicReference<String> capturedBody = new AtomicReference<>();
     var calls =
         new Object() {
@@ -356,8 +356,8 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
 
   @Test
   @Tag("authoauthtwoauthcode027")
-  @DisplayName("asking for headers before the code is exchanged raises an error")
-  void throwsBeforeExchangeCodeCalled() {
+  @DisplayName("a call with an authorization code that was never exchanged fails before it is sent")
+  void requestMadeBeforeTheAuthorizationCodeIsExchangedFails() {
     OAuth2AuthorizationCodeAuthenticator auth = createAuthenticator();
 
     assertThrowsExactly(IllegalStateException.class, () -> auth.getAuthHeaders());
@@ -365,17 +365,28 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
 
   @Test
   @Tag("authoauthtwoauthcode014")
-  @DisplayName("the authenticator host is the configured host")
-  void getHostReturnsConfiguredHost() {
+  @DisplayName("the authenticator reports the host it was configured with")
+  void theAuthenticatorReportsTheHostItWasConfiguredWith() {
     OAuth2AuthorizationCodeAuthenticator auth = createAuthenticator();
 
     assertEquals("https://api.example.com", auth.getHost());
   }
 
   @Test
+  @Tag("merged141")
+  @DisplayName("an oauth2 authorization code error is a plain error with no source")
+  void anOAuth2AuthorizationCodeErrorIsAPlainErrorWithNoSource() {
+    OAuth2AuthorizationCodeAuthenticator auth = createAuthenticator();
+
+    IllegalArgumentException empty =
+        assertThrowsExactly(IllegalArgumentException.class, () -> auth.exchangeCode(""));
+    assertNull(empty.getCause());
+  }
+
+  @Test
   @Tag("authoauthtwoauthcode010")
-  @DisplayName("exchanging an empty authorization code is refused")
-  void exchangeCodeRejectsEmptyCode() {
+  @DisplayName("an empty authorization code is refused with the canonical message")
+  void exchangingAnEmptyAuthorizationCodeIsRefused() {
     OAuth2AuthorizationCodeAuthenticator auth = createAuthenticator();
     auth.setApiClient(
         (method, url, headers, body) ->
@@ -625,7 +636,7 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
   @Tag("auth014")
   @DisplayName(
       "the authorization URL encodes spaces between scopes as %20 and never as a plus sign")
-  void theAuthorizationURLEncodesSpacesBetweenScopesAs20NeverAsAPlusSign() {
+  void theAuthorizationUrlEncodesSpacesBetweenScopesAs20AndNeverAsAPlusSign() {
     String url = createAuthenticator().buildAuthorizationUrl(null);
 
     assertTrue(withoutPkce(url).endsWith("&scope=read%20write"), url);
@@ -809,7 +820,7 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
   @Tag("auth020")
   @DisplayName(
       "a PKCE code verifier is sent only with the first code exchange and never with a refresh")
-  void apkceCodeVerifierIsSentOnlyWithTheFirstCodeExchangeNeverWithARefresh() {
+  void pkceCodeVerifierIsSentOnlyWithTheFirstCodeExchangeAndNeverWithARefresh() {
     java.util.List<String> bodies = new java.util.ArrayList<>();
     ApiClient client =
         (method, url, headers, body) -> {
@@ -1031,7 +1042,7 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
   @Test
   @Tag("misc077")
   @DisplayName("a generated PKCE verifier is 43 unreserved characters and differs on every call")
-  void generatedPKCEVerifierIs43UnreservedCharactersAndDiffersOnEveryCall() {
+  void generatedPkceVerifierIs43UnreservedCharactersAndDiffersOnEveryCall() {
     String first = OAuth2AuthorizationCodeAuthenticator.newPkceVerifier();
     String second = OAuth2AuthorizationCodeAuthenticator.newPkceVerifier();
 
@@ -1042,8 +1053,9 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
 
   @Test
   @Tag("authoauthtwoauthcode950")
-  @DisplayName("a restored token needs no code exchange and a revoked one needs a new one")
-  void restoredTokenNeedsNoCodeExchangeAndARevokedOneNeedsANewOne() {
+  @DisplayName(
+      "a restored token authenticates without an exchange and a revoked one needs a new exchange")
+  void restoredTokenAuthenticatesWithoutAnExchangeAndARevokedOneNeedsANewExchange() {
     List<String> bodies = new java.util.ArrayList<>();
     ApiClient client =
         (method, url, headers, body) -> {

@@ -324,15 +324,11 @@ void main() {
       },
     );
 
-    test(
-      'an empty media type is not a JSON media type',
-      tags: ['headers014'],
-      () {
-        final hs = HeaderSelector();
+    test('returns false for empty string', tags: ['headers014'], () {
+      final hs = HeaderSelector();
 
-        expect(hs.isJsonMime(''), isFalse);
-      },
-    );
+      expect(hs.isJsonMime(''), isFalse);
+    });
 
     test('returns false for text html', tags: ['headers016'], () {
       final hs = HeaderSelector();
@@ -361,5 +357,14 @@ void main() {
 
       expect(hs.isJsonMime('application/vnd.api+json'), isTrue);
     });
+  });
+  group('json media types', () {
+    test(
+      'a text plain media type is not a json media type',
+      tags: ['merged198'],
+      () {
+        expect(HeaderSelector().isJsonMime('text/plain'), isFalse);
+      },
+    );
   });
 }

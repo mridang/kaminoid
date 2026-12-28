@@ -417,7 +417,6 @@ loop goSchemeTests.apiKey
 loop goSchemeTests.basic
 loop goSchemeTests.groups
 loop goSchemeTests.schemes
-loop laterApiKeys
 loop laterBearers
 loop metadataUrls
 loop neitherFirstBasicNorFirstEnv

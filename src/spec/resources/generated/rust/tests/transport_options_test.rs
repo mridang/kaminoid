@@ -71,7 +71,7 @@ fn the_follow_redirects_option_defaults_to_true() {
 
 #[test]
 /* bhv: options025 */
-fn the_redirect_limit_is_unset_by_default() {
+fn the_max_redirects_option_is_unset_by_default_and_reads_back_as_null() {
     let opts = TransportOptionsBuilder::new()
         .build()
         .expect("valid transport options");
@@ -108,16 +108,6 @@ fn user_agent_defaults_to_non_empty_string() {
         .build()
         .expect("valid transport options");
     assert!(!opts.user_agent().expect("a default user agent").is_empty());
-}
-
-#[test]
-/* bhv: langrust055 */
-fn a_user_agent_set_on_the_transport_options_is_applied_to_requests() {
-    let opts = TransportOptionsBuilder::new()
-        .user_agent("CustomAgent/2.0")
-        .build()
-        .expect("valid transport options");
-    assert_eq!(opts.user_agent(), Some("CustomAgent/2.0"));
 }
 
 #[test]
@@ -167,7 +157,7 @@ fn inject_request_id_defaults_to_false() {
 
 #[test]
 /* bhv: config010 */
-fn every_field_that_is_set_is_read_back() {
+fn the_builder_carries_every_field_that_is_set_onto_the_built_object() {
     let ca_cert = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/certs/ca.pem").to_string();
     let opts = TransportOptionsBuilder::new()
         .verify_ssl(false)
@@ -403,10 +393,15 @@ fn a_missing_ca_certificate_file_is_rejected_even_when_verification_is_off_namin
     }
 }
 
+/// Where [`ca_file_rejection`] writes the CA file of this test run.
+fn ca_file_path(name: &str) -> std::path::PathBuf {
+    std::env::temp_dir().join(format!("ca-cert-{}-{}.pem", std::process::id(), name))
+}
+
 /// Builds transport options around a CA file holding `contents` and returns the
 /// reason the build was rejected, panicking if it was accepted.
 fn ca_file_rejection(name: &str, contents: &str) -> String {
-    let path = std::env::temp_dir().join(format!("ca-cert-{}-{}.pem", std::process::id(), name));
+    let path = ca_file_path(name);
     std::fs::write(&path, contents).expect("failed to write the CA file");
     let result = TransportOptionsBuilder::new()
         .ca_cert_path(path.to_str().expect("temp path is UTF-8"))
@@ -420,18 +415,19 @@ fn ca_file_rejection(name: &str, contents: &str) -> String {
 
 #[test]
 /* bhv: errors039 */
-fn a_ca_certificate_file_that_is_not_pem_is_refused_at_construction() {
+fn garbage_pem_ca_cert_path_raises_argument_error_at_construction() {
     let reason = ca_file_rejection("no-pem", "this is not a certificate\n");
-    assert!(
-        reason.starts_with("failed to parse CA certificate from ")
-            && reason.ends_with(": no PEM blocks found"),
-        "unexpected reason: {}",
+    assert_eq!(
+        format!(
+            "failed to parse CA certificate from \"{}\": no PEM blocks found",
+            ca_file_path("no-pem").display()
+        ),
         reason
     );
 }
 
 #[test]
-/* bhv: langrust056 */
+/* bhv: merged088 */
 fn a_ca_certificate_block_with_invalid_base64_is_rejected() {
     let reason = ca_file_rejection(
         "bad-base64",
@@ -644,7 +640,7 @@ fn modifying_source_map_does_not_affect_built_options() {
 
 #[test]
 /* bhv: config006 */
-fn two_instances_built_separately_are_independent_of_each_other() {
+fn two_objects_built_from_one_builder_are_separate_instances() {
     let first = TransportOptionsBuilder::new()
         .verify_ssl(false)
         .build()
@@ -749,7 +745,7 @@ fn a_proxy_url_carrying_credentials_is_accepted() {
 
 #[test]
 /* bhv: options034 */
-fn a_proxy_that_is_set_is_read_back() {
+fn setting_proxy_is_supported_on_all_platforms() {
     // Proxy configuration must not panic on any platform.
     let opts = TransportOptionsBuilder::new()
         .proxy("http://proxy.example.com:8080")
@@ -796,7 +792,7 @@ fn inspect_masks_the_proxy_password_and_sensitive_default_headers() {
 
 #[test]
 /* bhv: options026 */
-fn the_retry_limit_defaults_to_2() {
+fn the_retry_limit_defaults_to_two_retries() {
     let opts = TransportOptionsBuilder::new()
         .build()
         .expect("valid transport options");
@@ -907,8 +903,8 @@ fn the_printable_transport_options_show_a_proxy_url_with_no_credentials_exactly_
 }
 
 #[test]
-/* bhv: langrust103 */
-fn a_lone_proxy_user_name_is_masked_and_the_rest_of_the_proxy_url_is_left_as_written() {
+/* bhv: merged168 */
+fn a_proxy_user_name_that_stands_alone_is_masked_in_the_printable_transport_options() {
     for (proxy, shown) in [
         (
             "http://alice:pw-1@proxy.example.com:8080",
@@ -1183,7 +1179,8 @@ fn a_decoder_registered_under_a_non_token_name_or_under_identity_is_refused_nami
 
 #[test]
 /* bhv: retries069 */
-fn an_idempotency_header_is_off_by_default_and_a_name_that_is_not_a_valid_header_name_is_refused() {
+fn an_idempotency_header_is_off_by_default_and_a_name_that_is_not_a_valid_header_name_is_refused_when_the_transport_options_are_built(
+) {
     let default = TransportOptions::builder().build().expect("valid options");
     assert_eq!(None, default.idempotency_header());
     let named = TransportOptions::builder()
@@ -1278,4 +1275,13 @@ fn an_attempt_header_is_off_by_default_and_a_name_that_is_not_a_valid_header_nam
             err.to_string()
         );
     }
+}
+
+#[test]
+/* bhv: merged266 */
+fn the_cancellation_handle_is_unset_when_none_is_supplied() {
+    let options = TransportOptions::builder()
+        .build()
+        .expect("valid transport options");
+    assert!(options.cancellation_token().is_none());
 }

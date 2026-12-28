@@ -762,7 +762,6 @@ collection goSchemeTests.apiKey
 collection goSchemeTests.basic
 collection goSchemeTests.groups
 collection goSchemeTests.schemes
-collection laterApiKeys
 collection laterBearers
 collection metadataUrls
 collection neitherFirstBasicNorFirstEnv

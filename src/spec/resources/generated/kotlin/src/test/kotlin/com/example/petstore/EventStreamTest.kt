@@ -153,7 +153,7 @@ class EventStreamTest {
 
     @Test
     @Tag("streaming801")
-    @DisplayName("a null item of a JSON Lines or JSON sequence stream raises the serialization error naming its line or record")
+    @DisplayName("a null item of a json lines or json sequence stream raises the serialization error naming its line or record")
     fun aNullItemOfAJsonLinesOrJsonSequenceStreamRaisesTheSerializationErrorNamingItsLineOrRecord() {
         val decodeNullable = { text: String -> if (text == "null") null else text }
         val lineStream = JsonLinesStream(bytes("{\"a\":1}\nnull\n"), decodeNullable, 1024, "GET", "/items")
@@ -181,21 +181,21 @@ class EventStreamTest {
     @Test
     @Tag("streaming035")
     @DisplayName("a JSON sequence record may span several lines")
-    fun ajsonSequenceStreamRecordMaySpanSeveralLines() {
+    fun aJsonSequenceRecordMaySpanSeveralLines() {
         assertEquals(listOf("{\"a\":\n1}", "[2,\n3]"), records("\u001e{\"a\":\n1}\n\u001e[2,\n3]\n"))
     }
 
     @Test
     @Tag("streaming036")
     @DisplayName("an empty JSON sequence record is skipped")
-    fun ajsonSequenceStreamEmptyRecordIsSkipped() {
+    fun anEmptyJsonSequenceRecordIsSkipped() {
         assertEquals(listOf("{\"a\":1}"), records("\u001e\n\u001e{\"a\":1}\n\u001e  \n"))
     }
 
     @Test
     @Tag("streaming037")
     @DisplayName("a JSON sequence record that does not decode names its record number and ends the stream")
-    fun ajsonSequenceStreamRecordThatDoesNotDecodeNamesItsRecordNumberAndEndsTheStream() {
+    fun aJsonSequenceRecordThatDoesNotDecodeNamesItsRecordNumberAndEndsTheStream() {
         val stream =
             JsonLinesStream(
                 bytes("\u001e1\n\u001e2\n\u001enope\n\u001e4\n"),
@@ -216,8 +216,8 @@ class EventStreamTest {
 
     @Test
     @Tag("streaming038")
-    @DisplayName("a JSON sequence body with no record separator is a serialization error naming record 1")
-    fun ajsonSequenceStreamBodyWithNoRecordSeparatorIsASerializationErrorNamingRecordOne() {
+    @DisplayName("a JSON sequence body with no record separator is a serialization error naming the first record")
+    fun aJsonSequenceBodyWithNoRecordSeparatorIsASerializationErrorNamingTheFirstRecord() {
         val failure = assertThrows(SerializationException::class.java) { records("{\"a\":1}\n") }
         assertTrue(failure.message!!.contains("Record 1"), failure.message)
     }
@@ -225,7 +225,7 @@ class EventStreamTest {
     @Test
     @Tag("streaming039")
     @DisplayName("a multipart/mixed stream yields one decoded item per part and ignores the preamble and the epilogue")
-    fun amultipartStreamYieldsOneDecodedItemPerPartAndIgnoresThePreambleAndTheEpilogue() {
+    fun aMultipartMixedStreamYieldsOneDecodedItemPerPartAndIgnoresThePreambleAndTheEpilogue() {
         assertEquals(
             listOf("a", "b"),
             parts(
@@ -238,14 +238,14 @@ class EventStreamTest {
     @Test
     @Tag("streaming040")
     @DisplayName("a multipart part may span several lines")
-    fun amultipartStreamPartMaySpanSeveralLines() {
+    fun aMultipartPartMaySpanSeveralLines() {
         assertEquals(listOf("{\"a\":\n1}"), parts("--XYZ\n\n{\"a\":\n1}\n--XYZ--\n", "multipart/mixed; boundary=\"XYZ\""))
     }
 
     @Test
-    @Tag("langkotlin056")
-    @DisplayName("the first boundary parameter is used and a lone quote stays in the boundary")
-    fun theFirstBoundaryParameterIsUsedAndALoneQuoteStaysInTheBoundary() {
+    @Tag("merged275")
+    @DisplayName("the first boundary parameter of a multipart mixed response is used and a lone quote stays in the boundary")
+    fun theFirstBoundaryParameterOfAMultipartMixedResponseIsUsedAndALoneQuoteStaysInTheBoundary() {
         assertEquals(
             listOf("a"),
             parts("--A\n\na\n--A--\n--B\n\nb\n--B--\n", "multipart/mixed; boundary=A; boundary=B"),
@@ -256,14 +256,14 @@ class EventStreamTest {
     @Test
     @Tag("streaming041")
     @DisplayName("an empty multipart part is skipped")
-    fun amultipartStreamEmptyPartIsSkipped() {
+    fun anEmptyMultipartPartIsSkipped() {
         assertEquals(listOf("a"), parts("--XYZ\n\n\n--XYZ\n\na\n--XYZ--\n", "multipart/mixed; boundary=XYZ"))
     }
 
     @Test
     @Tag("streaming042")
     @DisplayName("a multipart part that does not decode names its part number and ends the stream")
-    fun amultipartStreamPartThatDoesNotDecodeNamesItsPartNumberAndEndsTheStream() {
+    fun aMultipartPartThatDoesNotDecodeNamesItsPartNumberAndEndsTheStream() {
         val stream =
             JsonLinesStream(
                 bytes("--XYZ\n\n1\n--XYZ\n\n2\n--XYZ\n\nnope\n--XYZ\n\n4\n--XYZ--\n", contentType = "multipart/mixed; boundary=XYZ"),
@@ -284,14 +284,14 @@ class EventStreamTest {
     @Test
     @Tag("streaming043")
     @DisplayName("a multipart body whose last part has no closing delimiter is still decoded")
-    fun amultipartStreamLastPartWithoutClosingDelimiterIsStillDecoded() {
+    fun aMultipartBodyWhoseLastPartHasNoClosingDelimiterIsStillDecoded() {
         assertEquals(listOf("a", "b"), parts("--XYZ\n\na\n--XYZ\n\nb", "multipart/mixed; boundary=XYZ"))
     }
 
     @Test
     @Tag("streaming044")
     @DisplayName("a multipart/mixed response with no boundary is a serialization error")
-    fun amultipartStreamResponseWithNoBoundaryIsASerializationError() {
+    fun aMultipartMixedResponseWithNoBoundaryIsASerializationError() {
         val failure = assertThrows(SerializationException::class.java) { parts("--XYZ\n\na\n--XYZ--\n", "multipart/mixed") }
         assertTrue(failure.message!!.contains("no boundary"), failure.message)
     }
@@ -423,7 +423,7 @@ class EventStreamTest {
     @Test
     @Tag("sse009")
     @DisplayName("an SSE GET stream stops after five consecutive failed reconnects by default and raises the last failure")
-    fun anSSEGETStreamStopsAfterFiveFailedReconnectsByDefaultAndRaisesTheLastFailure() {
+    fun anSseGetStreamStopsAfterFiveConsecutiveFailedReconnectsByDefaultAndRaisesTheLastFailure() {
         runBlocking {
             val script = EventScript("")
             val stream = sse(script)
@@ -449,7 +449,7 @@ class EventStreamTest {
     @Test
     @Tag("sse011")
     @DisplayName("an SSE stream does not reconnect after a 204, a 4xx status or a response that is not text/event-stream")
-    fun anSSEStreamDoesNotReconnectAfterA204A4xxOrANonEventStreamResponse() {
+    fun anSseStreamDoesNotReconnectAfterA204A4xxStatusOrAResponseThatIsNotTextEventStream() {
         runBlocking {
             val none = EventScript(noContent())
             assertEquals(emptyList<String?>(), dataOf(sse(none)))
@@ -635,5 +635,41 @@ class EventStreamTest {
         val events = parse("mystery: 1\ndata: x\nanother\n\n")
         assertEquals(1, events.size)
         assertEquals("x", events[0].data)
+    }
+
+    @Test
+    @Tag("merged127")
+    @DisplayName("an event stream exposes the id of the last event it read")
+    fun anEventStreamExposesTheIdOfTheLastEventItRead() {
+        val stream = sse(EventScript("id: 7\ndata: a\n\nid: 9\ndata: b\n\n"))
+        assertEquals(listOf("a", "b"), dataOf(stream))
+        assertTrue(stream.toString().contains("lastEventId=9"), "the stream exposes the id of the last event it read: $stream")
+    }
+
+    @Test
+    @Tag("merged128")
+    @DisplayName("an event stream read after it was closed ends with no items")
+    fun anEventStreamReadAfterItWasClosedEndsWithNoItems() {
+        val stream = sse(EventScript("data: a\n\n"))
+        stream.close()
+        assertEquals(emptyList<String?>(), dataOf(stream), "a stream read after it was closed has no items")
+    }
+
+    @Test
+    @Tag("merged335")
+    @DisplayName("the text form of an event shows its name and id and never its data")
+    fun theTextFormOfAnEventShowsItsNameAndIdAndNeverItsData() {
+        val text = ServerSentEvent(id = "3", event = "tick", data = "secret").toString()
+        assertTrue(text.contains("event=tick") && text.contains("id=3"), "the text form names the event and its id: $text")
+        assertFalse(text.contains("secret"), "the text form never shows the data")
+    }
+
+    @Test
+    @Tag("merged337")
+    @DisplayName("the text form of a stream counts the items it has delivered")
+    fun theTextFormOfAStreamCountsTheItemsItHasDelivered() {
+        val stream = sse(EventScript("data: a\n\ndata: b\n\n"))
+        dataOf(stream)
+        assertTrue(stream.toString().contains("eventsDelivered=2"), "the text form counts the items delivered: $stream")
     }
 }

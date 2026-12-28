@@ -7,7 +7,7 @@ from petstore_client.servers import ALL, by_name
 
 class TestServerConfiguration:
     @pytest.mark.bhv("servers009")
-    def test_resolves_url_template_using_default_variable_values(self) -> None:
+    def test_a_variable_default_value_drives_the_substituted_server_url(self) -> None:
         config = ServerConfiguration(
             url_template="https://{env}.api.example.com/v{version}",
             description="primary server",
@@ -96,8 +96,10 @@ class TestServerConfiguration:
 
         assert list(config.variables) == ["env"]
 
-    @pytest.mark.bhv("langpython194")
-    def test_variables_are_read_only(self) -> None:
+    @pytest.mark.bhv("merged230")
+    def test_changing_the_variables_of_a_server_configuration_after_it_is_built_is_refused(
+        self,
+    ) -> None:
         config = ServerConfiguration(
             url_template="https://{env}.example.com",
             variables={"env": ServerVariable(default_value="prod")},
@@ -187,7 +189,7 @@ class TestServerVariableResolution:
         )
 
     @pytest.mark.bhv("servers012")
-    def test_the_rejection_names_the_value_the_variable_and_the_allowed_values(
+    def test_a_value_outside_the_enum_of_a_later_server_variable_is_rejected_and_the_error_names_that_variable(
         self,
     ) -> None:
         config = ServerConfiguration(
@@ -420,3 +422,22 @@ class TestFixedServerUrl:
     ) -> None:
         config = ServerConfiguration(url_template="https://fixed.example.com/v1/items")
         assert config.get_url() == "https://fixed.example.com/v1/items"
+
+
+class TestSharedServerVariableEnumMessage:
+    @pytest.mark.bhv("merged139")
+    def test_an_invalid_value_for_an_enum_server_variable_names_the_allowed_values_as_a_bracketed_list(
+        self,
+    ) -> None:
+        config = ServerConfiguration(
+            url_template="https://{env}.api.example.com",
+            description="primary server",
+            variables={
+                "env": ServerVariable(
+                    default_value="prod", enum_values=["prod", "staging"]
+                )
+            },
+        )
+
+        with pytest.raises(ValueError, match=r"Allowed values: \[prod, staging\]"):
+            config.get_url({"env": "dev"})

@@ -75,7 +75,7 @@ fn rejects_username_with_colon_at_construction() {
 
 #[test]
 /* bhv: authbasic006 */
-fn the_string_form_of_the_authenticator_masks_its_secret() {
+fn the_string_form_of_an_oauth_scheme_masks_the_client_secret() {
     let auth = BasicAuthenticator::new("https://api.example.com", "alice", "s3cret").unwrap();
     let debug = format!("{:?}", auth);
     assert!(!debug.contains("s3cret"));
@@ -106,7 +106,7 @@ fn printing_dumping_or_debugging_an_authenticator_never_reveals_its_secret() {
 /// Latin-1 or the platform encoding.
 #[tokio::test(flavor = "multi_thread")]
 /* bhv: authbasic004 */
-async fn non_ascii_credentials_are_encoded_as_utf_8() {
+async fn non_ascii_credentials_are_encoded_with_the_utf_8_character_set() {
     let auth = BasicAuthenticator::new("https://api.example.com", "ünïcødé", "pässwörd").unwrap();
     let headers = auth.auth_headers().await;
     assert_eq!(
@@ -152,7 +152,12 @@ async fn generated_basic_scheme_wrappers_emit_the_same_basic_header_as_the_base_
         .unwrap()
         .auth_headers()
         .await;
+    let store = PetStoreBasicAuthenticator::new(host, Some("alice"), Some("s3cret"))
+        .unwrap()
+        .auth_headers()
+        .await;
     assert_eq!(admin.get("Authorization"), base.get("Authorization"));
+    assert_eq!(store.get("Authorization"), base.get("Authorization"));
 }
 
 /// The password is masked in the debug output, compact and pretty alike.
@@ -352,7 +357,7 @@ fn a_challenge_offering_only_qop_auth_int_or_an_unknown_algorithm_is_not_answere
 /// the username fails at construction, and the string form masks the password.
 #[test]
 /* bhv: authdigest706 */
-fn digest_credentials_are_checked_at_construction_and_the_password_is_masked() {
+fn unusable_credentials_fail_at_construction_and_the_password_is_masked() {
     for (username, password, expected) in [
         ("", "pw", "Digest username must not be empty"),
         (

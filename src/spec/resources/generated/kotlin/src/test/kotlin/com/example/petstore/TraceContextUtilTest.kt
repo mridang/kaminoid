@@ -39,7 +39,7 @@ class TraceContextUtilTest {
     @Test
     @Tag("tracing007")
     @DisplayName("adding trace context does nothing when no tracer is active")
-    fun noOpWithoutTracer() {
+    fun addingTraceContextDoesNothingWhenNoTracerIsActive() {
         val headers = mutableMapOf<String, String>()
         assertDoesNotThrow { TraceContextUtil.injectTraceContext(headers) }
         assertTrue(headers.isEmpty())
@@ -74,7 +74,7 @@ class TraceContextUtilTest {
     @Test
     @Tag("tracing010")
     @DisplayName("adding trace context preserves the Authorization header")
-    fun preservesAuthorizationHeader() {
+    fun addingTraceContextPreservesTheAuthorizationHeader() {
         val headers = mutableMapOf("Authorization" to "Bearer token123")
         TraceContextUtil.injectTraceContext(headers)
         assertEquals("Bearer token123", headers["Authorization"])
@@ -83,7 +83,7 @@ class TraceContextUtilTest {
     @Test
     @Tag("tracing011")
     @DisplayName("adding trace context preserves the Content-Type header")
-    fun preservesContentTypeHeader() {
+    fun addingTraceContextPreservesTheContentTypeHeader() {
         val headers = mutableMapOf("Content-Type" to "application/json")
         TraceContextUtil.injectTraceContext(headers)
         assertEquals("application/json", headers["Content-Type"])
@@ -101,7 +101,7 @@ class TraceContextUtilTest {
     @Test
     @Tag("tracing009")
     @DisplayName("adding trace context preserves all existing headers")
-    fun preservesAllExistingHeaders() {
+    fun addingTraceContextPreservesAllExistingHeaders() {
         val headers =
             mutableMapOf(
                 "Authorization" to "Bearer token",
@@ -218,7 +218,7 @@ class TraceContextUtilTest {
     @Test
     @Tag("tracing006")
     @DisplayName("injects traceparent when a span is active")
-    fun injectsTraceparentWhenSpanActive() {
+    fun injectsTraceparentWhenASpanIsActive() {
         withTracing { exporter ->
             val headers = injectUnder(Context.root())
             assertEquals(
@@ -232,7 +232,7 @@ class TraceContextUtilTest {
     @Test
     @Tag("tracing005")
     @DisplayName("includes tracestate when present on the active span")
-    fun includesTracestateWhenPresent() {
+    fun includesTracestateWhenPresentOnTheActiveSpan() {
         withTracing {
             val headers =
                 injectUnder(
@@ -246,7 +246,7 @@ class TraceContextUtilTest {
     @Test
     @Tag("tracing008")
     @DisplayName("omits tracestate when empty on the active span")
-    fun omitsTracestateWhenEmpty() {
+    fun omitsTracestateWhenEmptyOnTheActiveSpan() {
         withTracing {
             val headers = injectUnder(remoteParent(TraceFlags.getSampled(), TraceState.getDefault()))
             assertTrue(headers.containsKey("traceparent"))
@@ -257,7 +257,7 @@ class TraceContextUtilTest {
     @Test
     @Tag("tracing004")
     @DisplayName("formats trace flags correctly on the active span")
-    fun formatsTraceFlagsCorrectly() {
+    fun formatsTraceFlagsCorrectlyOnTheActiveSpan() {
         withTracing {
             val sampled = injectUnder(remoteParent(TraceFlags.getSampled(), TraceState.getDefault()))
             val unsampled = injectUnder(remoteParent(TraceFlags.getDefault(), TraceState.getDefault()))

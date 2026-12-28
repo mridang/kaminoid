@@ -81,7 +81,7 @@ func TestBasicAuthenticator_RejectsUsernameWithColonAtConstruction(t *testing.T)
 }
 
 // bhv: authbasic006
-func TestBasicAuthenticator_TheStringFormOfTheAuthenticatorMasksItsSecret(t *testing.T) {
+func TestBasicAuthenticator_TheStringFormOfTheBasicSchemeMasksThePassword(t *testing.T) {
 	t.Parallel()
 	a := mustBasic(t, "https://api.example.com", "alice", "s3cret")
 	for _, s := range []string{a.String(), fmt.Sprintf("%v", a), fmt.Sprintf("%+v", a), fmt.Sprintf("%#v", a), fmt.Sprintf("%v", *a), fmt.Sprintf("%+v", *a), fmt.Sprintf("%#v", *a)} {
@@ -97,7 +97,7 @@ func TestBasicAuthenticator_TheStringFormOfTheAuthenticatorMasksItsSecret(t *tes
 // Credentials are encoded as UTF-8 before the base64 step (RFC 7617 §2.1), so a
 // non-ASCII pair yields the same header in every SDK.
 // bhv: authbasic004
-func TestBasicAuthenticator_NonASCIICredentialsAreEncodedAsUTF8(t *testing.T) {
+func TestBasicAuthenticator_NonAsciiCredentialsAreEncodedWithTheUtf8CharacterSet(t *testing.T) {
 	t.Parallel()
 	a := mustBasic(t, "https://api.example.com", "ünïcødé", "pässwörd")
 	headers := a.AuthHeaders()
@@ -322,7 +322,7 @@ func TestBasicAuthenticator_AChallengeOfferingOnlyQopAuthIntOrAnUnknownAlgorithm
 // An empty username, a line break or NUL in either field, or a double quote in
 // the username fails at construction, and the string form masks the password.
 // bhv: authdigest706
-func TestBasicAuthenticator_DigestCredentialsAreCheckedAtConstructionAndThePasswordIsMasked(t *testing.T) {
+func TestBasicAuthenticator_UnusableCredentialsFailAtConstructionAndThePasswordIsMasked(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		username, password string

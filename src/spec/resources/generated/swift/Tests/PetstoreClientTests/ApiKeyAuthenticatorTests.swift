@@ -19,6 +19,18 @@ import Testing
  * redaction guarantee. */
 @Suite final class ApiKeyAuthenticatorTests {
 
+  /* Two authenticators built from the same credentials are separate instances, and neither is the other. */
+  // bhv: merged340
+  @Test("two api key authenticators with equal credentials are never equal")
+  func testTwoAPIKeyAuthenticatorsWithEqualCredentialsAreNeverEqual() throws {
+    let first = try ApiKeyAuthenticator(
+      host: "https://example.com", keyParamName: "X-Api-Key", apiKey: "same-key", location: .header)
+    let second = try ApiKeyAuthenticator(
+      host: "https://example.com", keyParamName: "X-Api-Key", apiKey: "same-key", location: .header)
+    #expect(first !== second)
+    #expect(ObjectIdentifier(first) != ObjectIdentifier(second))
+  }
+
   /* A key supplied through a provider function is obtained again for each request, whichever location it is sent in. */
   // bhv: auth005
   @Test("a key from a provider function is obtained again for each request")
@@ -55,7 +67,7 @@ import Testing
   }
 
   /* A key is the argument, else the environment variable; one found in neither place fails at construction. */
-  // bhv: langswift111
+  // bhv: merged109
   @Test(
     "an API key comes from the argument else the environment and one found in neither names the variable"
   )
@@ -81,9 +93,20 @@ import Testing
     }
   }
 
+  // bhv: merged179
+  @Test("a resolved credential does not follow later changes to the environment")
+  func testAResolvedCredentialDoesNotFollowLaterChangesToTheEnvironment() async throws {
+    var env = ["SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY": "env-key"]
+    let auth = try ApiKeyAuthenticator.fromEnvironment(
+      host: "https://api.example.com", keyParamName: "X-API-Key", apiKey: nil, location: .header,
+      environment: env)
+    env["SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY"] = "changed-key"
+    #expect(await auth.authHeaders() == ["X-API-Key": "env-key"])
+  }
+
   // bhv: authapikey014
-  @Test("a valid header API key is accepted")
-  func testAValidHeaderAPIKeyIsAccepted() async throws {
+  @Test("a valid header api key is sent in the request headers")
+  func testAValidHeaderApiKeyIsSentInTheRequestHeaders() async throws {
     let auth = try ApiKeyAuthenticator(
       host: "https://api.example.com",
       keyParamName: "X-API-Key",
@@ -96,7 +119,7 @@ import Testing
 
   // bhv: authapikey016
   @Test("a valid query API key is added to the query parameters")
-  func testAValidQueryAPIKeyIsAccepted() throws {
+  func testAValidQueryApiKeyIsAddedToTheQueryParameters() throws {
     let auth = try ApiKeyAuthenticator(
       host: "https://api.example.com",
       keyParamName: "api_key",
@@ -108,7 +131,7 @@ import Testing
 
   // bhv: authapikey013
   @Test("a valid cookie API key is added to the request cookies")
-  func testAValidCookieAPIKeyIsAccepted() throws {
+  func testAValidCookieApiKeyIsAddedToTheRequestCookies() throws {
     let auth = try ApiKeyAuthenticator(
       host: "https://api.example.com",
       keyParamName: "session",
@@ -123,7 +146,7 @@ import Testing
    * `***` redaction marker. */
   // bhv: authapikey010
   @Test("the string form of an API key authenticator masks the key")
-  func testTheStringFormOfTheAPIKeyAuthenticatorMasksTheKey() async throws {
+  func testTheStringFormOfAnApiKeyAuthenticatorMasksTheKey() async throws {
     let auth = try ApiKeyAuthenticator(
       host: "https://api.example.com",
       keyParamName: "X-API-Key",
@@ -133,11 +156,6 @@ import Testing
     let description = String(describing: auth)
     #expect(!description.contains("abc123"))
     #expect(description.contains("***"))
-    /* Everything except the secret stays visible. */
-    #expect(
-      description
-        == "ApiKeyAuthenticator(host: https://api.example.com, keyParamName: X-API-Key, apiKey: ***, location: header)"
-    )
     #expect(String(reflecting: auth) == description)
   }
 
@@ -485,11 +503,16 @@ import Testing
     #expect(auth.description.contains("keyParamName: X-API-Key"))
     #expect(auth.description.contains("location: header"))
     #expect(!auth.description.contains("masked-key-value"))
+    /* Everything except the secret stays visible. */
+    #expect(
+      auth.description
+        == "ApiKeyAuthenticator(host: https://api.example.com, keyParamName: X-API-Key, apiKey: ***, location: header)"
+    )
   }
 
   // bhv: authapikey015
   @Test("a valid query API key is exposed in the query parameters and not in the headers")
-  func testAValidQueryAPIKeyIsExposedInTheQueryParameters() throws {
+  func testAValidQueryApiKeyIsExposedInTheQueryParametersAndNotInTheHeaders() throws {
     let auth = try ApiKeyAuthenticator(
       host: "https://api.example.com", keyParamName: "api_key", apiKey: "abc123", location: .query)
     #expect(auth.queryParams() == ["api_key": "abc123"])
@@ -557,7 +580,7 @@ import Testing
 
   /* A session cookie is sent as SESSION_ID with its value unchanged, and nowhere else. */
   // bhv: auth032
-  @Test("the session cookie authenticator sends the SESSIONID cookie with exact name and value")
+  @Test("the session cookie authenticator sends the SESSION ID cookie with exact name and value")
   func testTheSessionCookieAuthenticatorSendsTheSESSIONIDCookieWithExactNameAndValue() async throws
   {
     let auth = try ApiKeyAuthenticator(

@@ -27,7 +27,7 @@ describe Petstore::Client::Auth::OAuth::OAuth2ImplicitAuthenticator do
   end
 
   # bhv: auth049
-  it 'the implicit flow builds an exact authorize URL with response type token and scopes separated by %20' do
+  it 'the implicit flow builds an exact authorize URL with response type token and percent encoded scopes' do
     url = auth.build_authorization_url
     _(url.split('?').first).must_equal 'https://auth.example.com/authorize'
     _(url).must_include 'scope=read%20write'
@@ -54,7 +54,7 @@ describe Petstore::Client::Auth::OAuth::OAuth2ImplicitAuthenticator do
   end
 
   # bhv: authoauthtwoauthcode007
-  it 'builds authorization url with state' do
+  it 'the authorization url carries the state value' do
     url = auth.build_authorization_url('csrf_state_456')
     _(url).must_include 'state=csrf_state_456'
   end
@@ -90,12 +90,12 @@ describe Petstore::Client::Auth::OAuth::OAuth2ImplicitAuthenticator do
   end
 
   # bhv: authoauthtwoauthcode014
-  it 'get host returns configured host' do
+  it 'the authenticator reports the host it was configured with' do
     _(auth.host).must_equal 'https://api.example.com'
   end
 
   # bhv: authbasic006
-  it 'the implicit authenticator hides its secrets when printed' do
+  it 'the string form of the implicit scheme masks the access token' do
     auth = Petstore::Client::Auth::OAuth::OAuth2ImplicitAuthenticator.new(
       'https://api.example.com',
       'my_client_id',

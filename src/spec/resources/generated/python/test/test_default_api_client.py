@@ -374,6 +374,23 @@ class TestRedirectChainTimeoutIsOneBudget:
         assert response.status_code == 200
 
 
+class TestConnectionReuse:
+    @pytest.mark.bhv("merged258")
+    def test_several_calls_to_one_host_share_one_kept_alive_socket(
+        self, chasm_http_url: Any
+    ) -> None:
+        client = DefaultApiClient()
+
+        for _ in range(3):
+            response = client.send_request(
+                "GET", chasm_http_url + "/test/response-headers", {}, None
+            )
+            assert response.status_code == 200
+
+        pool = client._pool_manager.connection_from_url(chasm_http_url)
+        assert pool.num_connections == 1
+
+
 class TestMultiValueResponseHeaders:
     @pytest.mark.bhv("transport022")
     def test_a_repeated_response_header_is_returned_as_the_platform_gives_it_in_order(
@@ -537,7 +554,9 @@ class TestDefaultHeaders:
 
 class TestRedirectHandling:
     @pytest.mark.bhv("redirects004")
-    def test_follows_redirects_when_enabled(self, chasm_http_url: Any) -> None:
+    def test_a_redirect_response_is_followed_when_redirects_are_enabled(
+        self, chasm_http_url: Any
+    ) -> None:
         transport = TransportOptions.builder().follow_redirects(True).build()
         client = DefaultApiClient(transport)
         response = client.send_request(
@@ -921,7 +940,7 @@ class TestN1RedirectBodyReplayMatrix:
             assert pool.calls[1][2] in ('{"a":1}', b'{"a":1}')
 
     @pytest.mark.bhv("redirects050")
-    def test_for_redirects_301_302_303_307_and_308_the_follow_up_method_and_body_match_rfc_9110(
+    def test_for_301_302_303_307_and_308_redirects_the_follow_up_method_and_body_match_the_rfc(
         self,
     ) -> None:
         rows = [
@@ -1019,7 +1038,9 @@ class TestN1RedirectBodyReplayMatrix:
         assert len(pool.calls) == 1
 
     @pytest.mark.bhv("retries017")
-    def test_https_to_http_downgrade_refuses_body_replay_on_307(self) -> None:
+    def test_a_downgrade_from_https_to_http_with_a_body_to_replay_is_refused_on_a_307_redirect(
+        self,
+    ) -> None:
         from petstore_client.errors import ApiException
 
         transport = TransportOptions.builder().follow_redirects(True).build()
@@ -1361,7 +1382,9 @@ class TestHttpCompression:
         self._assert_decompresses(chasm_http_url, "br")
 
     @pytest.mark.bhv("transport006")
-    def test_a_zstd_response_body_is_decompressed(self, chasm_http_url: Any) -> None:
+    def test_a_zstd_response_from_the_fixture_server_is_decompressed(
+        self, chasm_http_url: Any
+    ) -> None:
         self._assert_decompresses(chasm_http_url, "zstd")
 
 
@@ -1559,7 +1582,7 @@ class TestCancellation:
         assert client._inflight == set()
 
     @pytest.mark.bhv("transport084")
-    async def test_a_request_cancelled_through_its_handle_ends_at_once(
+    async def test_cancelling_a_call_through_its_own_handle_stops_the_request_at_once(
         self, chasm_http_url: Any
     ) -> None:
         from petstore_client.default_api_client import RequestHandle
@@ -1582,6 +1605,34 @@ class TestCancellation:
         started = time.monotonic()
         handle.cancel()
         with pytest.raises(RuntimeError, match="cancelled"):
+            await task
+
+        assert time.monotonic() - started < 2
+
+    @pytest.mark.bhv("transport084")
+    async def test_dropping_an_in_flight_call_stops_the_request_at_once(
+        self, chasm_http_url: Any
+    ) -> None:
+        from petstore_client.default_api_client import RequestHandle
+
+        client = DefaultApiClient(TransportOptions.builder().timeout(20000).build())
+        handle = RequestHandle()
+        task = asyncio.ensure_future(
+            asyncio.to_thread(
+                client.send_request,
+                "GET",
+                chasm_http_url + "/test/slow",
+                {},
+                None,
+                False,
+                handle,
+            )
+        )
+        await asyncio.sleep(0.5)
+
+        started = time.monotonic()
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
             await task
 
         assert time.monotonic() - started < 2

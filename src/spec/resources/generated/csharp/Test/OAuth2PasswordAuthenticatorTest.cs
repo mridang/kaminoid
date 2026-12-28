@@ -86,7 +86,7 @@ public class OAuth2PasswordAuthenticatorTest
 
     [Fact(DisplayName = "the token request uses the password grant type")]
     [Trait("bhv", "authoauthtwopassword014")]
-    public async global::System.Threading.Tasks.Task SendsPasswordGrantType()
+    public async global::System.Threading.Tasks.Task TheTokenRequestUsesThePasswordGrantType()
     {
         var client = new FakeApiClient();
         client.Enqueue("{\"access_token\":\"tok1\",\"expires_in\":3600}");
@@ -102,7 +102,7 @@ public class OAuth2PasswordAuthenticatorTest
 
     [Fact(DisplayName = "the token request carries the username and password")]
     [Trait("bhv", "authoauthtwopassword016")]
-    public async global::System.Threading.Tasks.Task SendsUsernameAndPassword()
+    public async global::System.Threading.Tasks.Task TheTokenRequestCarriesTheUsernameAndPassword()
     {
         var client = new FakeApiClient();
         client.Enqueue("{\"access_token\":\"tok1\",\"expires_in\":3600}");
@@ -118,7 +118,7 @@ public class OAuth2PasswordAuthenticatorTest
 
     [Fact(DisplayName = "the token request sends the client id and secret")]
     [Trait("bhv", "authoauthtwoclientcred011")]
-    public async global::System.Threading.Tasks.Task SendsClientIdAndSecret()
+    public async global::System.Threading.Tasks.Task TheTokenRequestSendsTheClientIdAndSecret()
     {
         var client = new FakeApiClient();
         client.Enqueue("{\"access_token\":\"tok1\",\"expires_in\":3600}");
@@ -136,9 +136,9 @@ public class OAuth2PasswordAuthenticatorTest
         );
     }
 
-    [Fact(DisplayName = "returns authorization bearer header")]
+    [Fact(DisplayName = "the access token is returned as a bearer authorization header")]
     [Trait("bhv", "authoauthtwoclientcred008")]
-    public async global::System.Threading.Tasks.Task ReturnsAuthorizationBearerHeader()
+    public async global::System.Threading.Tasks.Task TheAccessTokenIsReturnedAsABearerAuthorizationHeader()
     {
         var client = new FakeApiClient();
         client.Enqueue("{\"access_token\":\"tok-pwd\",\"expires_in\":3600}");
@@ -201,9 +201,9 @@ public class OAuth2PasswordAuthenticatorTest
         Assert.Contains("grant_type=refresh_token", client.LastBody!, StringComparison.Ordinal);
     }
 
-    [Fact(DisplayName = "the authenticator host is the configured host")]
+    [Fact(DisplayName = "the authenticator reports the host it was configured with")]
     [Trait("bhv", "authoauthtwoauthcode014")]
-    public void GetHostReturnsConfiguredHost()
+    public void TheAuthenticatorReportsTheHostItWasConfiguredWith()
     {
         var auth = CreateAuthenticator();
 
@@ -253,10 +253,10 @@ public class OAuth2PasswordAuthenticatorTest
     /// must be present.
     /// </summary>
     [Fact(
-        DisplayName = "the string form of a password authenticator masks the client secret and the password"
+        DisplayName = "the string form of the password scheme masks the client secret and the password"
     )]
     [Trait("bhv", "authbasic006")]
-    public void RedactsSecret()
+    public void TheStringFormOfThePasswordSchemeMasksTheClientSecretAndThePassword()
     {
         var auth = CreateAuthenticator();
         string repr = auth.ToString();
@@ -516,7 +516,7 @@ public class OAuth2PasswordAuthenticatorTest
         DisplayName = "the password authenticator sends its token parameters, hands its token to the listener and revokes it with its own client authentication"
     )]
     [Trait("bhv", "authoauthtwopassword950")]
-    public async global::System.Threading.Tasks.Task SendsItsTokenParametersHandsItsTokenToTheListenerAndRevokesIt()
+    public async global::System.Threading.Tasks.Task ThePasswordAuthenticatorSendsItsTokenParametersHandsItsTokenToTheListenerAndRevokesItWithItsOwnClientAuthentication()
     {
         var client = new FakeApiClient();
         client.Enqueue("{\"access_token\":\"tok1\",\"expires_in\":3600}");
@@ -548,5 +548,39 @@ public class OAuth2PasswordAuthenticatorTest
             client.LastBody
         );
         Assert.False(client.LastHeaders.ContainsKey("Authorization"));
+    }
+
+    [Fact(
+        DisplayName = "a password scheme authenticator keeps its credentials and the endpoint URLs declared"
+    )]
+    [Trait("bhv", "merged186")]
+    public async global::System.Threading.Tasks.Task APasswordSchemeAuthenticatorKeepsItsCredentialsAndTheEndpointUrlsDeclared()
+    {
+        var client = new FakeApiClient();
+        client.Enqueue("{\"access_token\":\"tok1\",\"expires_in\":3600}");
+        var tokenUrl = new Uri("https://auth.example.com/token");
+        var auth = new OAuth2PasswordAuthenticator(
+            "https://api.example.com",
+            "my-client-id",
+            "my-client-secret",
+            tokenUrl,
+            "testuser",
+            "testpass",
+            Scopes
+        );
+        auth.SetApiClient(client);
+
+        Assert.Equal("https://api.example.com", auth.GetHost());
+        await auth.GetAuthHeadersAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(tokenUrl, client.LastUrl);
+        Assert.Contains("client_id=my-client-id", client.LastBody!, StringComparison.Ordinal);
+        Assert.Contains(
+            "client_secret=my-client-secret",
+            client.LastBody!,
+            StringComparison.Ordinal
+        );
+        Assert.Contains("username=testuser", client.LastBody!, StringComparison.Ordinal);
+        Assert.Contains("password=testpass", client.LastBody!, StringComparison.Ordinal);
     }
 }

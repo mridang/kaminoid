@@ -109,6 +109,25 @@ def _create_authenticator_with_client() -> tuple[
 
 
 class TestOAuth2ClientCredentialsAuthenticator:
+    @pytest.mark.bhv("merged034")
+    def test_a_client_credentials_authenticator_refuses_a_missing_client_id_or_secret(
+        self,
+    ) -> None:
+        with pytest.raises(ValueError):
+            OAuth2ClientCredentialsAuthenticator(
+                host="https://auth.example.test",
+                client_id=None,
+                client_secret="secret",
+                token_url="https://auth.example.test/token",
+            )
+        with pytest.raises(ValueError):
+            OAuth2ClientCredentialsAuthenticator(
+                host="https://auth.example.test",
+                client_id="client",
+                client_secret=None,
+                token_url="https://auth.example.test/token",
+            )
+
     @pytest.mark.bhv("authoauthtwoclientcred010")
     def test_sends_client_credentials_grant_type(self) -> None:
         auth, api_client = _create_authenticator_with_client()
@@ -120,7 +139,7 @@ class TestOAuth2ClientCredentialsAuthenticator:
         assert "grant_type=client_credentials" in body
 
     @pytest.mark.bhv("authoauthtwoclientcred011")
-    def test_sends_client_id_and_secret(self) -> None:
+    def test_the_token_request_sends_the_client_id_and_secret(self) -> None:
         auth, api_client = _create_authenticator_with_client()
 
         auth.get_auth_headers()
@@ -141,7 +160,9 @@ class TestOAuth2ClientCredentialsAuthenticator:
         assert body.endswith("&scope=read+write")
 
     @pytest.mark.bhv("authoauthtwoclientcred008")
-    def test_returns_authorization_bearer_header(self) -> None:
+    def test_the_access_token_is_returned_as_a_bearer_authorization_header(
+        self,
+    ) -> None:
         auth = _create_authenticator()
         api_client = _ScriptedApiClient(
             ApiHttpResponse(
@@ -171,7 +192,7 @@ class TestOAuth2ClientCredentialsAuthenticator:
         assert call_args.url == "https://auth.example.com/token"
 
     @pytest.mark.bhv("authoauthtwoauthcode014")
-    def test_get_host_returns_configured_host(self) -> None:
+    def test_the_authenticator_reports_the_host_it_was_configured_with(self) -> None:
         auth = _create_authenticator()
 
         assert auth.get_host() == "https://api.example.com"
@@ -360,17 +381,6 @@ class TestOAuth2ClientCredentialsImmutability:
         with pytest.raises(dataclasses.FrozenInstanceError):
             cast(Any, auth).token_url = "https://evil.example.com/token"
 
-    @pytest.mark.bhv("langpython105")
-    def test_two_client_credentials_authenticators_with_equal_credentials_are_never_equal(
-        self,
-    ) -> None:
-        first = _create_authenticator()
-        second = _create_authenticator()
-
-        assert first != second
-        assert first == first
-        assert len({first, second}) == 2
-
 
 def _reply_token() -> ApiHttpResponse:
     return ApiHttpResponse(
@@ -552,7 +562,7 @@ class TestSavedTokens:
         )
 
     @pytest.mark.bhv("authintegration950")
-    async def test_an_error_of_the_token_listener_on_the_renewal_after_a_401_reaches_the_caller_and_is_not_reported_as_the_401(
+    async def test_an_error_from_the_token_listener_on_renewal_after_a_401_reaches_the_caller_unchanged(
         self,
     ) -> None:
         failure = OSError("the disk is full")

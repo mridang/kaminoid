@@ -2055,7 +2055,9 @@ defmodule PetstoreClient.DefaultApiClient do
   # body is sent; any other content is written in place.
   defp render_part({disposition, content_type, headers, content}, boundary) do
     type_line =
-      if content_type, do: "Content-Type: #{part_header_text(content_type)}\r\n", else: ""
+      if content_type,
+        do: "Content-Type: #{part_header_text(content_type, "content type")}\r\n",
+        else: ""
 
     header_lines =
       Enum.map_join(headers, fn {name, value} ->
@@ -2070,12 +2072,12 @@ defmodule PetstoreClient.DefaultApiClient do
     end
   end
 
-  defp part_header_text(text) do
+  defp part_header_text(text, label \\ "part header") do
     text = to_string(text)
 
     if String.contains?(text, ["\r", "\n", <<0>>]) do
       raise ArgumentError,
-            "multipart part header must not contain CR, LF or NUL characters (got: #{inspect(text)})"
+            "multipart #{label} must not contain CR, LF, or NUL characters (got: #{inspect(text)})"
     end
 
     text
@@ -2186,7 +2188,7 @@ defmodule PetstoreClient.DefaultApiClient do
     str = to_string(name)
 
     if String.contains?(str, ["\r", "\n", <<0>>]) do
-      raise ArgumentError, "multipart field name must not contain CR, LF or NUL characters"
+      raise ArgumentError, "multipart field name must not contain CR, LF, or NUL characters"
     end
 
     escape_quoted(str)
@@ -2217,7 +2219,7 @@ defmodule PetstoreClient.DefaultApiClient do
 
   defp filename_directive(filename) do
     if String.contains?(filename, ["\r", "\n", <<0>>]) do
-      raise ArgumentError, "multipart file name must not contain CR, LF or NUL characters"
+      raise ArgumentError, "multipart filename must not contain CR, LF, or NUL characters"
     end
 
     if ascii?(filename) do

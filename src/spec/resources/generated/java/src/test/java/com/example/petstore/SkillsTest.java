@@ -10,6 +10,7 @@
 
 package com.example.petstore;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -49,9 +50,9 @@ class SkillsTest {
   }
 
   @Test
-  @Tag("langjava047")
-  @DisplayName("the error handling example in the skill ends with the API exception arm")
-  void theErrorHandlingExampleInTheSkillEndsWithTheAPIExceptionArm() throws IOException {
+  @Tag("merged269")
+  @DisplayName("the error handling example ends with the base error arm.")
+  void theErrorHandlingExampleEndsWithTheBaseErrorArm() throws IOException {
     String section = section("## Error Handling", "## Configuration");
     int example = section.indexOf("```java");
     assertTrue(example >= 0, "expected a java example in the Error Handling section");
@@ -78,11 +79,8 @@ class SkillsTest {
   }
 
   @Test
-  @Tag("langjava048")
-  @DisplayName(
-      "the configuration section of the skill has the shared subsections in the shared order")
-  void theConfigurationSectionOfTheSkillHasTheSharedSubsectionsInTheSharedOrder()
-      throws IOException {
+  @DisplayName("the skills configuration has the shared subsections in the shared order")
+  void theConfigurationSectionListsItsTransportSubsectionsInTheSharedOrder() throws IOException {
     String skills = skills();
     int position = -1;
     for (String heading :
@@ -101,8 +99,8 @@ class SkillsTest {
   }
 
   @Test
-  @Tag("langjava049")
-  @DisplayName("the skill documents the environment variable of every credential")
+  @Tag("merged327")
+  @DisplayName("the skill documents the environment variable of every credential.")
   void theSkillDocumentsTheEnvironmentVariableOfEveryCredential() throws IOException {
     String skills = skills();
     String[] rows = {
@@ -154,5 +152,114 @@ class SkillsTest {
     for (String row : rows) {
       assertTrue(skills.contains(row), "expected SKILLS.md to contain " + row);
     }
+  }
+
+  @Test
+  @Tag("merged268")
+  @DisplayName("the error handling example defines a function taking the client and the operation.")
+  void theErrorHandlingExampleDefinesAFunctionTakingTheClientAndTheOperation() throws IOException {
+    String section = section("## Error Handling", "## Configuration");
+    assertTrue(
+        section.contains("static void createAdoptionOrReport(Client client"),
+        "expected the example to define the function with the client parameter");
+  }
+
+  @Test
+  @Tag("merged271")
+  @DisplayName("the error handling example leaves no undefined variable.")
+  void theErrorHandlingExampleLeavesNoUndefinedVariable() throws IOException {
+    String section = section("## Error Handling", "## Configuration");
+    assertTrue(
+        section.contains(
+            "OrReport(Client client, Adoption adoption, CreateAdoptionOptions options)"),
+        "expected every argument of the call to be a parameter of the example function");
+    assertTrue(section.contains("System.out.println"), "expected the example to report its result");
+  }
+
+  @Test
+  @Tag("merged272")
+  @DisplayName("the error handling example parses as written.")
+  void theErrorHandlingExampleParsesAsWritten() throws IOException {
+    String section = section("## Error Handling", "## Configuration");
+    int open = section.indexOf("```java");
+    assertTrue(open >= 0, "expected a java example in the Error Handling section");
+    String code = section.substring(open, section.indexOf("```", open + 7));
+    long braces = code.chars().filter(c -> c == '{').count();
+    long closing = code.chars().filter(c -> c == '}').count();
+    long parens = code.chars().filter(c -> c == '(').count();
+    long closingParens = code.chars().filter(c -> c == ')').count();
+    assertEquals(braces, closing, "the braces of the example must balance");
+    assertEquals(parens, closingParens, "the parentheses of the example must balance");
+    assertFalse(code.contains("{{"), "the example must have no unrendered template token");
+  }
+
+  @Test
+  @Tag("merged326")
+  @DisplayName("the skill documents the credential of each security scheme.")
+  void theSkillDocumentsTheCredentialOfEachSecurityScheme() throws IOException {
+    String section =
+        section("### Credentials per security scheme", "### Credentials from the environment");
+    assertTrue(
+        section.contains("`Client.builder(host)`"),
+        "expected the builder that takes each credential");
+    assertTrue(
+        section.contains("named after the scheme"),
+        "expected the credential to be named after its scheme");
+  }
+
+  @Test
+  @Tag("merged270")
+  @DisplayName("the error handling example in the skills guide passes real arguments")
+  void theErrorHandlingExampleInTheSkillsGuidePassesRealArguments() throws IOException {
+    String errorHandling = section("## Error Handling", "## Configuration");
+    java.util.regex.Matcher call =
+        java.util.regex.Pattern.compile("client\\.\\w+\\.\\w+\\(\\w+(, \\w+)*\\)")
+            .matcher(errorHandling);
+    assertTrue(call.find(), "the error handling example must call an operation");
+    assertFalse(errorHandling.contains("..."), "the example must not hold a placeholder");
+  }
+
+  @Test
+  @Tag("merged330")
+  @DisplayName("the skills guide names the authenticator seam of the language")
+  void theSkillsGuideNamesTheAuthenticatorSeamOfTheLanguage() throws IOException {
+    assertTrue(skills().contains("`Authenticator` implementations"));
+  }
+
+  @Test
+  @Tag("merged332")
+  @DisplayName("the skills models sample builds or copies a valid model")
+  void theSkillsModelsSampleBuildsOrCopiesAValidModel() throws IOException {
+    java.util.regex.Matcher sample =
+        java.util.regex.Pattern.compile("\\w+\\.builder\\(\\)|\\.toBuilder\\(\\)")
+            .matcher(section("## Models", "## Binary / File Uploads"));
+    assertTrue(sample.find(), "the models sample must build or copy a model");
+  }
+
+  @Test
+  @Tag("merged331")
+  @DisplayName("the skills guide types multipart file parameters as the body source")
+  void theSkillsGuideTypesMultipartFileParametersAsTheBodySource() throws IOException {
+    String section = section("## Binary / File Uploads", "## Comment Style");
+    assertTrue(
+        section.contains("Multipart file parameters are typed as `BodySource`"),
+        "the skills guide must type a multipart file parameter as a BodySource");
+  }
+
+  @Test
+  @Tag("merged329")
+  @DisplayName("the skills guide documents every generated server")
+  void theSkillsGuideDocumentsEveryGeneratedServer() throws IOException {
+    String skills = skills();
+    int named = 0;
+    for (java.lang.reflect.Field field : com.example.petstore.Servers.class.getFields()) {
+      if (field.getName().startsWith("SERVER_")) {
+        named++;
+        assertTrue(
+            skills.contains("Servers." + field.getName()),
+            "the skills guide must document Servers." + field.getName());
+      }
+    }
+    assertTrue(named > 0, "the generated Servers class must expose at least one server constant");
   }
 }

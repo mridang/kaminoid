@@ -85,24 +85,3 @@ fn enum_does_not_contain_a_value_outside_the_allowed_set() {
 
     assert!(!variable.enum_values().contains(&"dev".to_string()));
 }
-
-#[test]
-/* bhv: langrust048 */
-fn accessors_return_the_state_the_value_was_constructed_with() {
-    // Two variables constructed from the same inputs must expose identical
-    // state through their accessors (value equality via accessor output).
-    let a = ServerVariable::new(
-        "v3".to_string(),
-        "API version".to_string(),
-        vec!["v2".to_string(), "v3".to_string()],
-    );
-    let b = ServerVariable::new(
-        "v3".to_string(),
-        "API version".to_string(),
-        vec!["v2".to_string(), "v3".to_string()],
-    );
-
-    assert_eq!(a.default_value(), b.default_value());
-    assert_eq!(a.description(), b.description());
-    assert_eq!(a.enum_values(), b.enum_values());
-}

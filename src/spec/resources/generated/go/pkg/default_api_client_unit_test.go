@@ -43,6 +43,7 @@ import (
 	pkgerrors "petstore/pkg/errors"
 	"petstore/pkg/models"
 	"petstore/pkg/secret"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -82,7 +83,7 @@ func TestDefaultApiClientUnit_ACustomUserAgentSetInTheTransportOptionsIsSentInTh
 }
 
 // bhv: streaming046
-func TestDefaultApiClientUnit_ANegativeBodyLengthIsRefusedWithOneText(t *testing.T) {
+func TestDefaultApiClientUnit_ANegativeBodyLengthIsRefusedWithOneTextAndTheArgumentError(t *testing.T) {
 	defer func() {
 		if got := recover(); got != "The length of a body cannot be negative" {
 			t.Errorf("expected the shared refusal, got %v", got)
@@ -308,6 +309,14 @@ func TestDefaultApiClientUnit_LetsACallerHeaderReplaceADefaultOfAnotherCase(t *t
 
 // bhv: serializationwire036
 func TestDefaultApiClientUnit_AFileExtensionIsMatchedToItsMediaTypeWithoutRegardToCase(t *testing.T) {
+	t.Parallel()
+	if got := mimeTypeForFilename("IMAGE.PNG"); got != "image/png" {
+		t.Errorf("expected image/png, got %q", got)
+	}
+}
+
+// bhv: langgo914
+func TestDefaultApiClientUnit_MergingAndRemovingAHeaderIgnoresTheCaseOfItsName(t *testing.T) {
 	t.Parallel()
 	dst := map[string]string{"content-type": "a", "X-Other": "keep"}
 	mergeHeaders(dst, map[string]string{"Content-Type": "b"})
@@ -536,6 +545,9 @@ func TestDefaultApiClientUnit_KeepsMultiValueResponseHeadersAsSeparateValues(t *
 	if !strings.Contains(found, "val1") {
 		t.Errorf("expected X-Custom-Value to contain val1, got %q", found)
 	}
+	if values := resp.Headers.Values("X-Custom-Value"); !slices.Equal(values, []string{"val1", "val2"}) {
+		t.Errorf("expected both values kept apart, got %q", values)
+	}
 }
 
 // ── Charset decoding ──
@@ -590,8 +602,29 @@ func TestDefaultApiClientUnit_AUTF16BodyWithoutABOMIsDecodedAsBigEndian(t *testi
 	}
 }
 
+// An explicit utf-16le charset label decodes little-endian without sniffing a byte order mark.
+// bhv: merged131
+func TestDefaultApiClientUnit_AnExplicitUtf16LeCharsetLabelDecodesWithoutSniffingTheByteOrderMark(t *testing.T) {
+	t.Parallel()
+	littleEndian := []byte{0x54, 0x00, 0x61, 0x00, 0x67, 0x00}
+	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-16le")
+		w.WriteHeader(200)
+		_, _ = w.Write(littleEndian)
+	}))
+
+	client := NewDefaultApiClient(nil)
+	resp, err := client.SendRequest("GET", server.URL+"/utf16le-label", map[string]string{}, nil)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if resp.Body != "Tag" {
+		t.Errorf("expected utf-16le label to decode little-endian to \"Tag\", got %q", resp.Body)
+	}
+}
+
 // bhv: serializationwire034
-func TestDefaultApiClientUnit_AResponseBodyWithNoDeclaredCharsetIsDecodedAsUTF8(t *testing.T) {
+func TestDefaultApiClientUnit_AResponseBodyWithNoDeclaredCharsetIsDecodedWithTheUtf8Encoding(t *testing.T) {
 	t.Parallel()
 	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain")
@@ -610,7 +643,7 @@ func TestDefaultApiClientUnit_AResponseBodyWithNoDeclaredCharsetIsDecodedAsUTF8(
 }
 
 // bhv: serializationwire035
-func TestDefaultApiClientUnit_AResponseBodyWithAnUnknownCharsetIsDecodedAsUTF8(t *testing.T) {
+func TestDefaultApiClientUnit_AResponseBodyWithAnUnknownCharsetIsDecodedWithTheUtf8Encoding(t *testing.T) {
 	t.Parallel()
 	/* Unknown charset must not panic and must fall back to UTF-8. */
 	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -837,7 +870,7 @@ func TestDefaultApiClientUnit_TheCharsetInAResponseContentTypeIsHonouredMatchedB
 	if got := decodeBodyByCharset(latin, "text/plain; Charset = ISO-8859-1"); got != "café" {
 		t.Errorf("expected the body decoded by its charset, got %q", got)
 	}
-	if got := decodeBodyByCharset(latin, "text/plain; x-charset=iso-8859-1"); got != string(latin) {
+	if got := decodeBodyByCharset(latin, "text/plain; x-charset=iso-8859-1"); got != "caf\uFFFD" {
 		t.Errorf("expected a suffix match ignored, got %q", got)
 	}
 }
@@ -1160,7 +1193,7 @@ func TestDefaultApiClientUnit_DefaultClientUnitValidateMultipartFieldNameRejects
 // downgrade. A malicious 307 from an HTTPS endpoint to its HTTP twin
 // would otherwise leak the form-encoded body in plaintext on the wire.
 // bhv: retries017
-func TestDefaultApiClientUnit_HttpsToHttpDowngradeRefusesBodyReplayOn307(t *testing.T) {
+func TestDefaultApiClientUnit_ADowngradeFromHttpsToHttpWithABodyToReplayIsRefusedOnA307Redirect(t *testing.T) {
 	t.Parallel()
 	plainServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(200)
@@ -1924,6 +1957,27 @@ func TestDefaultApiClientUnit_ARedirectIsFollowedWhenTheCallDoesNotSuppressRedir
 	tripper.assertEveryRedirectResponseWasClosed(t)
 }
 
+// Every 302 of a followed chain of three redirects is closed, not only the first.
+// bhv: merged238
+func TestDefaultApiClientUnit_EveryIntermediateResponseOfAFollowedRedirectChainIsReleased(t *testing.T) {
+	t.Parallel()
+	tripper := &redirectingTripper{location: "https://example.test/next", redirects: 3}
+	transport, err := NewTransportOptionsBuilder().FollowRedirects(true).RoundTripper(tripper).Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := NewDefaultApiClient(transport)
+	defer func() { _ = client.Close() }()
+
+	if _, err := client.SendRequest("GET", "https://example.test/start", map[string]string{}, nil); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(tripper.closes) != 3 {
+		t.Fatalf("expected three redirect responses in the chain, got %d", len(tripper.closes))
+	}
+	tripper.assertEveryRedirectResponseWasClosed(t)
+}
+
 // bhv: transport064
 func TestDefaultApiClientUnit_TheIntermediateResponseOfARefusedRedirectIsReleased(t *testing.T) {
 	t.Parallel()
@@ -1941,8 +1995,59 @@ func TestDefaultApiClientUnit_TheIntermediateResponseOfARefusedRedirectIsRelease
 	tripper.assertEveryRedirectResponseWasClosed(t)
 }
 
+// bhv: misc095
+func TestDefaultApiClientUnit_AResponseBodyWithBytesInvalidInItsCharsetDecodesEachBadByteToUFFFD(t *testing.T) {
+	t.Parallel()
+	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		_, _ = w.Write([]byte("a\xff\xfeb"))
+	}))
+	client := NewDefaultApiClient(nil)
+	defer func() { _ = client.Close() }()
+
+	response, err := client.SendRequest("GET", server.URL, map[string]string{}, nil)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if response.Body != "a\ufffd\ufffdb" {
+		t.Errorf("expected each invalid byte replaced by U+FFFD, got %q", response.Body)
+	}
+}
+
 // bhv: retries019
 func TestDefaultApiClientUnit_TheTimeoutBudgetStartsAfreshForEveryCall(t *testing.T) {
+	t.Parallel()
+	/* Odd requests succeed and even ones answer 503 with a two-second Retry-After, so
+	 * each call after the first sends one failing attempt, waits, and sends its retry.
+	 * The budget of 3000 ms covers one such wait, but not two. */
+	var hits atomic.Int32
+	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if hits.Add(1)%2 == 0 {
+			w.Header().Set("Retry-After", "2")
+			w.WriteHeader(http.StatusServiceUnavailable)
+		}
+	}))
+	budget := 3000
+	transport, err := NewTransportOptionsBuilder().Timeout(&budget).MaxRetries(5).Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := NewDefaultApiClient(transport)
+	defer func() { _ = client.Close() }()
+
+	for call := 1; call <= 3; call++ {
+		response, err := client.SendRequest("GET", server.URL, map[string]string{}, nil)
+		if err != nil || response.StatusCode != http.StatusOK {
+			t.Fatalf("call %d: expected 200 within its own budget, got %v (%v)", call, response, err)
+		}
+	}
+	if got := hits.Load(); got != 5 {
+		t.Errorf("expected each call's two-second wait to fit its own budget, got %d requests", got)
+	}
+}
+
+// bhv: merged240
+func TestDefaultApiClientUnit_EveryRedirectResponseIsReleasedWhenTheRedirectBudgetRunsOut(t *testing.T) {
 	t.Parallel()
 	tripper := &redirectingTripper{location: "https://example.test/again", redirects: -1}
 	transport, err := NewTransportOptionsBuilder().FollowRedirects(true).MaxRedirects(2).RoundTripper(tripper).Build()
@@ -2145,7 +2250,7 @@ func TestDefaultApiClientUnit_TheResponseHeaderDeadlineOfAStreamedCallIsReadOnTh
 // it bounds the request with a real deadline as well, so a transport that never
 // reads the clock is still cut off.
 // bhv: clock002
-func TestDefaultApiClientUnit_TheBufferedCallBudgetFiresWhenTheInjectedClockPassesIt(t *testing.T) {
+func TestDefaultApiClientUnit_ACallWhoseCredentialFetchMovesTheInjectedClockPastItsTimeoutFailsBeforeItIsSent(t *testing.T) {
 	t.Parallel()
 	clk := newTimerClock()
 	timeout := 3000
@@ -2194,7 +2299,7 @@ func (d releasedDoer) Do(req *http.Request) (*http.Response, error) {
 // cancelled: the clock moves on by less than the budget while the call is in
 // flight, and the call still returns its response without a timeout.
 // bhv: clock003
-func TestDefaultApiClientUnit_ACallThatFinishesBeforeTheInjectedClockPassesItsTimeoutIsNotCancelled(t *testing.T) {
+func TestDefaultApiClientUnit_ACallThatFinishesBeforeTheClockPassesItsTimeoutIsNotCancelled(t *testing.T) {
 	t.Parallel()
 	clk := newTimerClock()
 	timeout := 3000
@@ -2237,7 +2342,7 @@ func (d deadlineRecordingDoer) Do(req *http.Request) (*http.Response, error) {
 // body that stays silent for the idle timeout fails the read with a timeout, and
 // one that is still silent a second earlier does not.
 // bhv: clock004
-func TestDefaultApiClientUnit_TheStreamIdleTimeoutFiresWhenTheInjectedClockPassesIt(t *testing.T) {
+func TestDefaultApiClientUnit_AStalledStreamedBodyFailsOnceTheInjectedClockPassesItsIdleTimeout(t *testing.T) {
 	t.Parallel()
 	clk := newTimerClock()
 	timeout := 60000
@@ -3415,7 +3520,7 @@ func TestDefaultApiClientUnit_ACABundleFileTrustsEveryCertificateItContains(t *t
 // *NetworkException with status 0 and the read error kept as the cause, and not a
 // timeout, an *ApiException(200) or a body handed back truncated.
 // bhv: errors038
-func TestDefaultApiClientUnit_ABodyTruncatedAfterTheHeadersRaisesNetworkErrorWithStatus0(t *testing.T) {
+func TestDefaultApiClientUnit_ABodyTruncatedAfterTheHeadersRaisesNetworkerrorWithAZeroStatus(t *testing.T) {
 	t.Parallel()
 	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Length", "1024")
@@ -4159,6 +4264,20 @@ func TestDefaultApiClientUnit_EachCredentialFieldTakesItsPassedValueOrElseItsOwn
 	}
 }
 
+// A generic authenticator whose environment variable is empty fails, and the error names that variable.
+// bhv: merged072
+func TestDefaultApiClientUnit_AGenericAuthenticatorWithAnEmptyEnvironmentVariableFailsNamingIt(t *testing.T) {
+	t.Setenv("BHV_MERGED072_TOKEN", "")
+
+	_, err := auth.ResolveCredential("", "BHV_MERGED072_TOKEN", "token")
+	if !errors.Is(err, auth.ErrMissingCredential) {
+		t.Fatalf("expected ErrMissingCredential for an empty variable, got %v", err)
+	}
+	if !strings.Contains(err.Error(), "BHV_MERGED072_TOKEN") {
+		t.Errorf("expected the error to name the variable, got %q", err.Error())
+	}
+}
+
 // bhv: options058
 func TestDefaultApiClientUnit_AnInjectedHTTPClientIsNoneUnlessSuppliedAndASuppliedOneIsKeptAsTheSameInstance(t *testing.T) {
 	t.Parallel()
@@ -4200,7 +4319,7 @@ func TestDefaultApiClientUnit_ACallerSuppliedTransportHookIsUnsetUnlessGivenAndA
 }
 
 // bhv: errors077
-func TestDefaultApiClientUnit_DiagnosticUrlKeepsOnlySchemeHostPortAndPath(t *testing.T) {
+func TestDefaultApiClientUnit_AUrlWrittenIntoDiagnosticsKeepsOnlySchemeHostPortAndPath(t *testing.T) {
 	t.Parallel()
 	parsed, err := url.Parse("https://user:secret@api.example.com:8443/v1/items?api_key=k#frag")
 	if err != nil {
@@ -4215,7 +4334,7 @@ func TestDefaultApiClientUnit_DiagnosticUrlKeepsOnlySchemeHostPortAndPath(t *tes
 // A response body is decoded using its declared charset label, falling back to UTF-8 when the label
 // is absent or unknown, and BOM-less UTF-16 is read as big-endian.
 // bhv: serialization119
-func TestDefaultApiClient_AResponseBodyDecodesWithItsDeclaredCharsetFallingBackToUTF8(t *testing.T) {
+func TestDefaultApiClient_AResponseBodyDecodesWithItsDeclaredCharsetAndFallsBackToUtf8Otherwise(t *testing.T) {
 	t.Parallel()
 	if got := decodeBodyByCharset([]byte{0xe9}, "text/plain; charset=iso-8859-1"); got != "é" {
 		t.Errorf("expected the declared latin-1 charset, got %q", got)
@@ -4582,6 +4701,43 @@ func TestDefaultApiClientUnit_A300Or305ResponseIsReturnedAsItIsEvenWhenItCarries
 		}
 		if resp.StatusCode != status || len(tripper.urls) != 1 {
 			t.Errorf("status %d: expected it returned unfollowed, got %d after %d hops", status, resp.StatusCode, len(tripper.urls))
+		}
+	}
+}
+
+// Exactly the five redirect statuses trigger a follow-up request and no other status does.
+// bhv: merged241
+func TestDefaultApiClientUnit_ExactlyTheFiveRedirectStatusesTriggerAFollowUpRequestAndNoOtherStatusDoes(t *testing.T) {
+	t.Parallel()
+	redirects := []int{http.StatusMovedPermanently, http.StatusFound, http.StatusSeeOther,
+		http.StatusTemporaryRedirect, http.StatusPermanentRedirect}
+	others := []int{http.StatusMultipleChoices, http.StatusNotModified, http.StatusUseProxy, http.StatusOK}
+	for _, status := range redirects {
+		tripper := &hopScriptTripper{statuses: []int{status}, locations: []string{"http://other.example.test/landed"}}
+		transport, err := NewTransportOptionsBuilder().FollowRedirects(true).RoundTripper(tripper).Build()
+		if err != nil {
+			t.Fatal(err)
+		}
+		client := NewDefaultApiClient(transport)
+		if _, err := client.SendRequest("GET", "http://origin.example.test/start", nil, nil); err != nil {
+			t.Fatalf("status %d: unexpected error: %v", status, err)
+		}
+		if len(tripper.urls) != 2 {
+			t.Errorf("status %d: expected a follow-up request, got %d requests", status, len(tripper.urls))
+		}
+	}
+	for _, status := range others {
+		tripper := &hopScriptTripper{statuses: []int{status}, locations: []string{"http://other.example.test/landed"}}
+		transport, err := NewTransportOptionsBuilder().FollowRedirects(true).RoundTripper(tripper).Build()
+		if err != nil {
+			t.Fatal(err)
+		}
+		client := NewDefaultApiClient(transport)
+		if _, err := client.SendRequest("GET", "http://origin.example.test/start", nil, nil); err != nil {
+			t.Fatalf("status %d: unexpected error: %v", status, err)
+		}
+		if len(tripper.urls) != 1 {
+			t.Errorf("status %d: expected no follow-up request, got %d requests", status, len(tripper.urls))
 		}
 	}
 }
@@ -6315,8 +6471,8 @@ func multipartBytes(t *testing.T, source *BodySource) []byte {
 	return data
 }
 
-// bhv: authoidc055
-func TestDefaultApiClientUnit_ARequestSentDirectlyThroughTheTransportIsRetriedAndATokenRequestIsNot(t *testing.T) {
+// bhv: langgo901
+func TestDefaultApiClientUnit_AnAuthenticationGetIsRetriedAndAnAuthenticationPostIsSentOnce(t *testing.T) {
 	t.Parallel()
 	var hits atomic.Int32
 	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -6345,5 +6501,193 @@ func TestDefaultApiClientUnit_ARequestSentDirectlyThroughTheTransportIsRetriedAn
 	refused, err := adapter.SendRequest("POST", server.URL, nil, []byte("grant_type=client_credentials"))
 	if err != nil || refused.StatusCode != http.StatusServiceUnavailable || hits.Load() != 1 {
 		t.Fatalf("expected the token request to be sent once, got %v after %d requests (%v)", refused, hits.Load(), err)
+	}
+}
+
+// bhv: merged183
+func TestDefaultApiClient_ARetryAfterHeaderInSecondsIsReadAsThatManySeconds(t *testing.T) {
+	t.Parallel()
+	delay, ok := retryAfterDelay(NewResponseHeaders(map[string][]string{"Retry-After": {"7"}}), time.Now())
+	if !ok || delay != 7*time.Second {
+		t.Errorf("expected a seven second delay, got %v and %v", delay, ok)
+	}
+}
+
+// bhv: merged184
+func TestDefaultApiClient_ARetryAfterValueThatCannotBeReadIsAbsent(t *testing.T) {
+	t.Parallel()
+	if delay, ok := retryAfterDelay(NewResponseHeaders(map[string][]string{"Retry-After": {"soon"}}), time.Now()); ok {
+		t.Errorf("expected no retry delay for an unreadable Retry-After, got %v", delay)
+	}
+}
+
+// bhv: merged175
+func TestDefaultApiClient_ARequestHeaderValueWithANulByteIsRefusedBeforeSending(t *testing.T) {
+	t.Parallel()
+	hits := atomic.Int32{}
+	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		w.WriteHeader(http.StatusOK)
+	}))
+	opts, err := NewTransportOptionsBuilder().Build()
+	if err != nil {
+		t.Fatalf("Build failed: %v", err)
+	}
+	client := NewDefaultApiClient(opts)
+	if _, err := client.SendRequest("GET", server.URL+"/", map[string]string{"X-Test": "a\x00b"}, nil); err == nil {
+		t.Error("expected a header value with a nul byte to be refused")
+	}
+	if hits.Load() != 0 {
+		t.Errorf("expected nothing to be sent, the server was hit %d times", hits.Load())
+	}
+}
+
+// bhv: merged078
+func TestDefaultApiClient_AHeaderWhoseNameDiffersOnlyInLetterCaseReplacesTheExistingHeader(t *testing.T) {
+	t.Parallel()
+	got := make(chan []string, 1)
+	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got <- r.Header.Values("X-Test")
+		w.WriteHeader(http.StatusOK)
+	}))
+	opts, err := NewTransportOptionsBuilder().DefaultHeader("X-Test", "a").Build()
+	if err != nil {
+		t.Fatalf("Build failed: %v", err)
+	}
+	client := NewDefaultApiClient(opts)
+	if _, err := client.SendRequest("GET", server.URL+"/", map[string]string{"x-test": "b"}, nil); err != nil {
+		t.Fatalf("SendRequest failed: %v", err)
+	}
+	if values := <-got; len(values) != 1 || values[0] != "b" {
+		t.Errorf("expected only the request header value b, got %v", values)
+	}
+}
+
+// bhv: merged258
+func TestDefaultApiClient_SeveralCallsToOneHostReuseOneKeptAliveConnection(t *testing.T) {
+	t.Parallel()
+	peers := make(chan string, 3)
+	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		peers <- r.RemoteAddr
+		w.WriteHeader(http.StatusOK)
+	}))
+	opts, err := NewTransportOptionsBuilder().Build()
+	if err != nil {
+		t.Fatalf("Build failed: %v", err)
+	}
+	client := NewDefaultApiClient(opts)
+	for range 3 {
+		if _, err := client.SendRequest("GET", server.URL+"/", nil, nil); err != nil {
+			t.Fatalf("SendRequest failed: %v", err)
+		}
+	}
+	first := <-peers
+	for range 2 {
+		if peer := <-peers; peer != first {
+			t.Errorf("expected every call on one kept-alive connection from %s, got %s", first, peer)
+		}
+	}
+}
+
+// bhv: merged076
+func TestDefaultApiClient_AHeaderValueWithALineBreakOrNulByteIsRefusedBeforeAnythingIsSent(t *testing.T) {
+	t.Parallel()
+	for _, value := range []string{"a\nb", "a\rb", "a\x00b"} {
+		err := checkHeaderValues(map[string]string{"X-Probe": value})
+		if err == nil {
+			t.Errorf("expected header value %q to be refused", value)
+			continue
+		}
+		if !errors.Is(err, ErrInvalidRequest) {
+			t.Errorf("expected ErrInvalidRequest for %q, got %v", value, err)
+		}
+	}
+	if err := checkHeaderValues(map[string]string{"X-Probe": "plain value"}); err != nil {
+		t.Errorf("expected a plain value to be accepted, got %v", err)
+	}
+}
+
+// bhv: merged086
+func TestDefaultApiClient_ALeadingByteOrderMarkStaysInAUTF8TextBody(t *testing.T) {
+	t.Parallel()
+	body := []byte("\xef\xbb\xbfhi")
+	if got := decodeUtf8(body, "text/plain; charset=utf-8"); got != "\ufeffhi" {
+		t.Errorf("expected the byte order mark to stay in the body, got %q", got)
+	}
+}
+
+// bhv: merged222
+func TestDefaultApiClient_AWindows1252CharsetLabelDecodesTheBodyWithThatCodePage(t *testing.T) {
+	t.Parallel()
+	if got := decodeBodyByCharset([]byte{0x80}, `text/plain; charset="windows-1252"`); got != "\u20ac" {
+		t.Errorf("expected byte 0x80 to decode to the euro sign under windows-1252, got %q", got)
+	}
+}
+
+// bhv: merged323
+func TestDefaultApiClient_TheSensitiveHeaderNamesTheSDKMasksAreStoredLowercased(t *testing.T) {
+	t.Parallel()
+	for _, name := range sensitiveHeaderAllowlist {
+		if name != strings.ToLower(name) {
+			t.Errorf("expected the sensitive header name %q to be stored in lower case", name)
+		}
+	}
+}
+
+// bhv: merged342
+func TestDefaultApiClient_TwoURLsWithTheSameOriginAreRecognisedAsTheSameOrigin(t *testing.T) {
+	t.Parallel()
+	first, err := url.Parse("https://api.example.com/items?page=1")
+	if err != nil {
+		t.Fatalf("expected the first URL to parse, got %v", err)
+	}
+	second, err := url.Parse("https://API.example.com/owners")
+	if err != nil {
+		t.Fatalf("expected the second URL to parse, got %v", err)
+	}
+	if !sameOrigin(first, second) {
+		t.Errorf("expected the two URLs to share an origin")
+	}
+}
+
+// bhv: merged261
+func TestDefaultApiClient_TextXMLAndJavascriptContentTypesAreTextWhilePDFAndPNGAreNot(t *testing.T) {
+	t.Parallel()
+	for _, contentType := range []string{"text/xml", "text/javascript", "application/javascript"} {
+		if !isTextContentType(contentType) {
+			t.Errorf("expected %s to be a text content type", contentType)
+		}
+	}
+	for _, contentType := range []string{"application/pdf", "image/png"} {
+		if isTextContentType(contentType) {
+			t.Errorf("expected %s not to be a text content type", contentType)
+		}
+	}
+}
+
+// bhv: merged245
+func TestDefaultApiClient_MergingHeaderLayersReplacesEverySpellingOfAName(t *testing.T) {
+	t.Parallel()
+	dst := map[string]string{"Accept": "text/plain", "ACCEPT": "text/html"}
+	mergeHeaders(dst, map[string]string{"accept": "application/json"})
+	if len(dst) != 1 {
+		t.Errorf("expected one Accept header after the merge, got %v", dst)
+	}
+	if dst["accept"] != "application/json" {
+		t.Errorf("expected the merged Accept value, got %v", dst)
+	}
+}
+
+// bhv: merged182
+func TestDefaultApiClient_ARetryAfterDateAlreadyInThePastMeansNoWait(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
+	past := now.Add(-time.Hour).Format(http.TimeFormat)
+	delay, ok := retryAfterDelay(NewResponseHeaders(map[string][]string{"Retry-After": {past}}), now)
+	if !ok {
+		t.Fatalf("expected the Retry-After date %q to be read", past)
+	}
+	if delay != 0 {
+		t.Errorf("expected no wait for a date in the past, got %v", delay)
 	}
 }

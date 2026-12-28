@@ -38,7 +38,7 @@ class TestClient:
             BearerAuthenticator("/api/v3", "tok\r\nInjected: yes")
 
     @pytest.mark.bhv("lifecycle006")
-    def test_the_bearer_authenticator_rejects_crlf_and_non_ascii_characters_per_rfc_7230(
+    def test_the_bearer_authenticator_rejects_crlf_and_non_ascii_characters_that_rfc_7230_forbids(
         self,
     ) -> None:
         with pytest.raises(ValueError):
@@ -65,6 +65,10 @@ class TestClient:
             ApiKeyAuthenticator(
                 "/api/v3", "X-Api-Key", "abc\r\nInjected: yes", ApiKeyLocation.HEADER
             )
+        with pytest.raises(ValueError):
+            ApiKeyAuthenticator(
+                "/api/v3", "X-Api-Key", "k\u00e9y", ApiKeyLocation.HEADER
+            )
 
     @pytest.mark.bhv("lifecycle004")
     def test_the_api_key_authenticator_in_header_mode_rejects_cr_lf_and_non_ascii_characters(
@@ -82,7 +86,7 @@ class TestClient:
         assert auth.get_query_params() == {"api_key": "kéy"}
 
     @pytest.mark.bhv("lifecycle012")
-    def test_construct_with_authenticator_only(self) -> None:
+    def test_a_client_can_be_built_with_an_authenticator_alone(self) -> None:
         authenticator = BearerAuthenticator("/api/v3", "test-token")
 
         client = Client(authenticator)
@@ -182,7 +186,7 @@ class TestClientCredentials:
         assert _authorization(client) == "Bearer env-token"
 
     @pytest.mark.bhv("authbearer010")
-    def test_reads_the_token_from_the_environment_when_none_is_passed(
+    def test_the_bearer_token_is_read_from_the_environment_when_none_is_passed(
         self, environment: Any
     ) -> None:
         environment.set("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN", "first")
@@ -236,14 +240,20 @@ class TestClientCredentials:
         assert _authorization(client) == "Bearer arg-token"
 
     @pytest.mark.bhv("lifecycle017")
-    def test_a_client_built_with_a_token_provider_asks_it_for_the_token(self) -> None:
+    async def test_a_client_built_with_a_token_provider_asks_it_for_the_token(
+        self, mount: Any
+    ) -> None:
+        server = _Answering(mount, (204, {}, b""))
         tokens = iter(["one", "two"])
-        client = Client.with_token(
-            "https://arg.example.com", token_provider=lambda: next(tokens)
-        )
+        client = Client.with_token(server.url, token_provider=lambda: next(tokens))
 
-        assert _authorization(client) == "Bearer one"
-        assert _authorization(client) == "Bearer two"
+        await client.request("GET", "/items")
+        await client.request("GET", "/items")
+
+        assert [seen["headers"]["authorization"] for seen in server.requests] == [
+            "Bearer one",
+            "Bearer two",
+        ]
 
     @pytest.mark.bhv("lifecycle016")
     def test_with_token_fails_when_no_token_provider_or_environment_variable_gives_one(
@@ -282,20 +292,25 @@ class TestClientCredentials:
 
 
 class TestClientSchemeCredentials:
+    @pytest.mark.bhv("merged032")
+    def test_a_client_built_without_a_call_hook_has_none_on_any_api_group(self) -> None:
+        client = Client(BearerAuthenticator("https://default.example.com", "tok"))
+
+        assert client.adoptions._config.call_hook is None
+        assert client.documents._config.call_hook is None
+        assert client.health._config.call_hook is None
+        assert client.notices._config.call_hook is None
+        assert client.pet._config.call_hook is None
+        assert client.problems._config.call_hook is None
+        assert client.store._config.call_hook is None
+        assert client.tasks._config.call_hook is None
+
     """F857: one optional credential per security scheme, named after the scheme."""
 
     @pytest.mark.bhv("lifecycle026")
     def test_a_client_built_with_no_credential_at_all_is_refused(self) -> None:
         with pytest.raises(ValueError, match="At least one credential is required"):
             Client()
-
-    @pytest.mark.bhv("langpython046")
-    def test_the_default_authenticator_alone_is_enough(self) -> None:
-        client = Client(
-            authenticator=BearerAuthenticator("https://default.example.com", "tok")
-        )
-
-        assert _host(client) == "https://default.example.com"
 
     @pytest.mark.bhv("misc206")
     def test_a_client_built_with_only_a_default_authenticator_takes_its_host_from_that_authenticator(
@@ -308,9 +323,7 @@ class TestClientSchemeCredentials:
         assert _host(client) == "https://only-default.example.com"
 
     @pytest.mark.bhv("lifecycle015")
-    def test_takes_one_optional_keyword_credential_per_security_scheme_named_after_it(
-        self,
-    ) -> None:
+    def test_a_client_constructor_takes_the_credential_of_each_scheme(self) -> None:
         parameters = inspect.signature(Client.__init__).parameters
 
         assert list(parameters) == [
@@ -372,8 +385,10 @@ class TestClientSchemeCredentials:
             assert parameters[name].kind is inspect.Parameter.KEYWORD_ONLY
             assert parameters[name].default is None
 
-    @pytest.mark.bhv("langpython048")
-    def test_each_scheme_names_the_scheme_it_is_the_credential_of(self) -> None:
+    @pytest.mark.bhv("merged234")
+    def test_each_scheme_credential_is_stored_under_the_name_of_its_scheme(
+        self,
+    ) -> None:
         held = BearerAuthenticator("https://pet_store_basic.example.com", "tok")
 
         client = Client(pet_store_basic=held)
@@ -682,10 +697,8 @@ class TestClientClose:
 
         assert pool.clears == 1
 
-    @pytest.mark.bhv("langpython051")
-    def test_closing_with_nothing_in_flight_releases_the_transport_at_once(
-        self,
-    ) -> None:
+    @pytest.mark.bhv("merged232")
+    def test_closing_a_client_releases_its_transport_at_once(self) -> None:
         pool = _SlowPool()
 
         _owning(pool).close()
@@ -1468,7 +1481,7 @@ class TestRequest:
             assert sent["headers"]["x-over"] == "call"
 
     @pytest.mark.bhv("options960")
-    async def test_the_request_method_leaves_out_a_default_header_named_in_omit_headers(
+    async def test_a_default_header_named_in_omit_headers_is_left_out_of_that_call_and_its_retries(
         self, mount: Any
     ) -> None:
         server = _Answering(mount, (200, _JSON, b"{}"))
@@ -1606,7 +1619,7 @@ class TestRequest:
         ]
 
     @pytest.mark.bhv("options950")
-    async def test_the_request_method_sends_an_absolute_url_on_another_origin_than_the_base_url_without_the_credential_of_the_client_and_never_treats_a_url_that_hides_its_host_behind_user_information_as_the_base_url(
+    async def test_the_request_method_sends_an_absolute_url_on_another_origin_without_the_client_credential_and_never_sends_the_credential_to_a_url_that_hides_its_host_behind_user_information(
         self, own_server: Any
     ) -> None:
         base, other = _Answering(own_server), _Answering(own_server)
@@ -1648,3 +1661,126 @@ class TestRequest:
             None,
             None,
         ]
+
+
+def _shared_not_found(connection: Any) -> None:
+    connection.head(404, "Content-Length: 0")
+
+
+class _SharedCountingHook:
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def start(self, info: Any, headers: Any) -> None:
+        self.calls += 1
+        return None
+
+
+class TestSharedClientFactoriesHarmonised:
+    @pytest.mark.bhv("merged231")
+    def test_client_sub_accessors_use_short_group_names(self) -> None:
+        from petstore_client.client import Client
+
+        client = Client.with_token("https://api.example.com", "tok")
+        for group in (
+            "adoptions",
+            "documents",
+            "health",
+            "notices",
+            "pet",
+            "problems",
+            "store",
+            "tasks",
+        ):
+            assert hasattr(client, group), group
+
+    @pytest.mark.bhv("merged035")
+    def test_a_client_that_has_not_been_closed_still_sends_its_requests(
+        self, raw_server: Any
+    ) -> None:
+        import asyncio
+
+        from petstore_client.client import Client
+
+        server = raw_server(_shared_not_found)
+        client = Client.with_token(server.base_url, "tok")
+
+        async def call() -> None:
+            await client.pet.get_pet_by_id(1)
+
+        with pytest.raises(NotFoundException):
+            asyncio.run(call())
+        assert server.hits == 1
+
+    @pytest.mark.bhv("merged134")
+    def test_an_injected_transport_is_shared_by_every_api_group_of_a_client(
+        self,
+    ) -> None:
+        from petstore_client.client import Client
+
+        client = Client.with_token("https://api.example.com", "tok")
+        for group in (
+            client.adoptions,
+            client.documents,
+            client.health,
+            client.pet,
+            client.store,
+        ):
+            assert group._api_client is client._api_client
+
+    @pytest.mark.bhv("merged236")
+    def test_every_client_factory_passes_the_call_hook_on_to_the_client_it_builds(
+        self, raw_server: Any
+    ) -> None:
+        import asyncio
+
+        from petstore_client.auth.bearer_authenticator import BearerAuthenticator
+        from petstore_client.client import Client
+
+        server = raw_server(_shared_not_found)
+        hook = _SharedCountingHook()
+        clients = [
+            Client.with_token(server.base_url, "tok", call_hook=hook),
+            Client.with_authenticator(
+                BearerAuthenticator(server.base_url, "tok"), call_hook=hook
+            ),
+            Client(
+                authenticator=BearerAuthenticator(server.base_url, "tok"),
+                call_hook=hook,
+            ),
+        ]
+
+        async def call(client: Any) -> None:
+            await client.pet.get_pet_by_id(1)
+
+        for client in clients:
+            with pytest.raises(NotFoundException):
+                asyncio.run(call(client))
+        assert hook.calls == 3
+
+    @pytest.mark.bhv("merged239")
+    def test_every_named_client_factory_passes_the_default_query_parameters_on(
+        self, raw_server: Any
+    ) -> None:
+        import asyncio
+
+        from petstore_client.auth.bearer_authenticator import BearerAuthenticator
+        from petstore_client.client import Client
+
+        server = raw_server(_shared_not_found)
+        params = {"region": "eu"}
+        clients = [
+            Client.with_token(server.base_url, "tok", default_query_params=params),
+            Client.with_authenticator(
+                BearerAuthenticator(server.base_url, "tok"), default_query_params=params
+            ),
+        ]
+
+        async def call(client: Any) -> None:
+            await client.pet.get_pet_by_id(1)
+
+        for client in clients:
+            with pytest.raises(NotFoundException):
+                asyncio.run(call(client))
+            request_line = server.heads[-1].split("\r\n")[0]
+            assert "region=eu" in request_line, request_line

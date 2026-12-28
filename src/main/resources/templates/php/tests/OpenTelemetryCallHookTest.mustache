@@ -216,7 +216,7 @@ test('the request count is incremented once per call with the same attributes as
     expect($point->attributes->toArray())->toBe($exported[0]->getAttributes()->toArray());
 })->group('telemetry008');
 
-test('the duration histogram records one value in seconds per call with the spans attributes', function (): void {
+test('the duration histogram records the outcome duration in seconds', function (): void {
     [$tracer, $spans, $meter, $reader, $metrics] = HookTelemetry::providers();
     $headers = [];
 
@@ -234,7 +234,7 @@ test('the duration histogram records one value in seconds per call with the span
     expect($point->count)->toBe(1);
     expect($point->sum)->toBe(3.0);
     expect($point->attributes->toArray())->toBe($exported[0]->getAttributes()->toArray());
-})->group('telemetry009');
+})->group('telemetry009', 'clock001');
 
 test('the instrumentation scope is named after the published package and carries the SDK version', function (): void {
     [$tracer, $spans, $meter, $reader, $metrics] = HookTelemetry::providers();
@@ -281,7 +281,7 @@ test('a provider handed to the adapter is used instead of the global one', funct
     expect(HookTelemetry::metrics($globalReader, $globalMetrics))->toBe([]);
 })->group('telemetry011');
 
-test('a propagator handed to the adapter writes the trace headers instead of the global one', function (): void {
+test('the trace headers are written by the propagator the application configured', function (): void {
     [$tracer, $spans, $meter] = HookTelemetry::providers();
     $marker = new class () implements TextMapPropagatorInterface {
         /** @return list<string> */
@@ -311,7 +311,7 @@ test('a propagator handed to the adapter writes the trace headers instead of the
     );
 
     expect($headers)->toBe(['x-marker' => $exported[0]->getSpanId()]);
-})->group('telemetry040');
+})->group('telemetry040', 'telemetry006');
 
 test('with no provider configured the adapter does nothing and the call is unchanged', function (): void {
     $headers = ['X-Keep' => 'k'];

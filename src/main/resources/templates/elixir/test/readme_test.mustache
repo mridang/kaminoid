@@ -49,6 +49,12 @@ defmodule {{moduleName}}.ReadmeTest do
     refute readme =~ "TransportOptions.proxy()"
   end
 
+  @tag bhv: "merged331"
+  test "the skills guide types multipart file parameters as the body source" do
+    assert File.read!("SKILLS.md") =~
+             "Multipart file parameters are typed as `BodySource`"
+  end
+
   @tag bhv: "skills002"
   test "the skills guide documents the retries in its configuration section" do
     skills = File.read!("SKILLS.md")
@@ -147,4 +153,369 @@ defmodule {{moduleName}}.ReadmeTest do
     end
   end
 {{/elixirView.when.generateExamples}}
+
+  describe "shared readme and manifest facts" do
+    @tag bhv: "merged290"
+    test "the makefile carries a dependency audit target" do
+      makefile = File.read!("Makefile")
+
+      assert makefile =~ ~r/^audit:/m
+      assert makefile =~ "mix hex.audit"
+    end
+
+    @tag bhv: "merged298"
+    test "the project link is declared in the package metadata and the readme" do
+      links = {{moduleName}}.MixProject.project()[:package][:links]
+
+      assert is_binary(links["Repository"])
+      assert File.read!("README.md") =~ links["Repository"]
+    end
+
+    @tag bhv: "merged302"
+    test "the readme and the skills guide use the manifest package name" do
+      app = Atom.to_string({{moduleName}}.MixProject.project()[:app])
+
+      assert File.read!("README.md") =~ "{:#{app}, "
+      assert File.read!("SKILLS.md") =~ app
+    end
+
+    @tag bhv: "merged303"
+    test "the readme carries its sections in the shared order" do
+      readme = File.read!("README.md")
+
+      positions =
+        for heading <- ["## API information", "## Requirements", "## Installation", "## Usage"] do
+          {position, _length} = :binary.match(readme, heading)
+          position
+        end
+
+      assert positions == Enum.sort(positions)
+    end
+
+    @tag bhv: "merged312"
+    test "the readme names the authors" do
+      authors = Enum.join({{moduleName}}.MixProject.project()[:package][:maintainers], ", ")
+
+      assert File.read!("README.md") =~ "Authors: #{authors}"
+    end
+
+    @tag bhv: "merged314"
+    test "the readme names the versioning policy the package follows" do
+      assert File.read!("README.md") =~ "The package follows semantic versioning"
+    end
+
+    @tag bhv: "merged300"
+    test "the readme and the skills guide describe a graceful close" do
+      for name <- ["README.md", "SKILLS.md"] do
+        assert File.read!(name) =~ "PetstoreClient.Client.close(client)"
+        assert File.read!(name) =~ "closing it twice does nothing more"
+      end
+    end
+
+    @tag bhv: "merged301"
+    test "the readme and the skills guide name the credential of each security scheme" do
+      for name <- ["README.md", "SKILLS.md"] do
+        readme_or_skills = File.read!(name)
+
+        assert readme_or_skills =~ "`pet_store_bearer`"
+        assert readme_or_skills =~ "`api_key_header`"
+      end
+    end
+
+    @tag bhv: "merged242"
+    test "generated documentation text carries no escaped characters" do
+      for name <- ["README.md", "SKILLS.md", "REFERENCE.md"] do
+        text = File.read!(name)
+
+        for entity <- ["&quot;", "&amp;", "&lt;", "&gt;", "&#"] do
+          refute text =~ entity, "#{name} carries the escaped text #{entity}"
+        end
+      end
+    end
+
+    @tag bhv: "merged330"
+    test "the skills guide names the authenticator seam of the language" do
+      assert File.read!("SKILLS.md") =~ "The `Authenticator` behaviour is the seam"
+    end
+
+    @tag bhv: "merged332"
+    test "the skills models sample builds or copies a valid model" do
+      [_, from_models] = String.split(File.read!("SKILLS.md"), "\n## Models\n", parts: 2)
+      [models | _] = String.split(from_models, "\n## ", parts: 2)
+
+      assert models =~ "%{model | error: model.error}"
+    end
+  end
+
+  defp error_handling_fence do
+    [_, rest] = String.split(File.read!("SKILLS.md"), "\n## Error Handling\n", parts: 2)
+    [section | _] = String.split(rest, "\n## ", parts: 2)
+    [_, body] = Regex.run(~r/^```elixir file\n(.*?)^```/ms, section)
+    body
+  end
+
+  defp configuration_headings do
+    [_, rest] = String.split(File.read!("SKILLS.md"), "\n## Configuration\n", parts: 2)
+    [section | _] = String.split(rest, "\n## ", parts: 2)
+    ~r/^### (.+)$/m |> Regex.scan(section) |> Enum.map(fn [_, heading] -> heading end)
+  end
+
+  @tag bhv: "merged267"
+  test "the configuration section lists its transport subsections in the shared order." do
+    transport = ["Custom Transport Options", "Retries", "Streaming", "Pagination", "Custom HTTP client", "Cancellation"]
+
+    assert Enum.filter(configuration_headings(), &(&1 in transport)) == transport
+  end
+
+  @tag bhv: "merged328"
+  test "the skills configuration has the shared subsections in the shared order" do
+    assert configuration_headings() == [
+             "Custom Transport Options",
+             "Retries",
+             "Streaming",
+             "Pagination",
+             "Custom HTTP client",
+             "Cancellation",
+             "Per-call options",
+             "Undocumented fields and endpoints",
+             "Request controls",
+             "Raw responses, timeouts and the request id",
+             "Cookie parameters",
+             "Closing the client",
+             "Response compression, logging and versioning",
+             "Hooks and telemetry"
+           ]
+  end
+
+  @tag bhv: "merged268"
+  test "the error handling example defines a function taking the client and the operation." do
+    example = error_handling_fence()
+
+    assert example =~ "def create_adoption_or_report(client, adoption"
+    assert example =~ "{{moduleName}}.Api.AdoptionsApi.create_adoption(client.adoptions, adoption"
+  end
+
+  @tag bhv: "merged269"
+  test "the error handling example ends with the base error arm." do
+    arms = Regex.scan(~r/^      (\{:(?:ok|error),[^\n]*) ->$/m, error_handling_fence()) |> Enum.map(fn [_, arm] -> arm end)
+
+    assert List.last(arms) == "{:error, e}"
+    assert error_handling_fence() =~ "{{moduleName}}.Errors.OpenAPIException.open_api_error?(e)"
+  end
+
+  @tag bhv: "merged271"
+  test "the error handling example leaves no undefined variable." do
+    source = String.replace(error_handling_fence(), "defmodule ErrorHandling do", "defmodule {{moduleName}}.ReadmeTest.CompiledErrorHandling do")
+
+    {modules, diagnostics} = Code.with_diagnostics(fn -> Code.compile_string(source) end)
+
+    assert [{ {{moduleName}}.ReadmeTest.CompiledErrorHandling, _bytecode }] = modules
+    assert diagnostics == []
+  end
+
+  @tag bhv: "merged272"
+  test "the error handling example parses as written." do
+    assert {:ok, {:defmodule, _meta, [_name, [do: _body]]}} = Code.string_to_quoted(error_handling_fence())
+  end
+
+  @tag bhv: "merged286"
+  test "the generated usage notes show error handling with real arguments" do
+    example = error_handling_fence()
+
+    assert example =~ ~r/create_adoption\(client\.adoptions, adoption, options\)/
+    refute example =~ ~r/create_adoption\([^)]*(\.\.\.|\/\*|<)/
+  end
+
+  @tag bhv: "merged279"
+  test "the generated docs cancel through the per call option only" do
+    readme = File.read!("README.md")
+
+    assert readme =~ "search_documents(api, nil, cancellation_token: token)"
+
+    for name <- ["README.md", "SKILLS.md"] do
+      refute File.read!(name) =~ ~r/Configuration\.new\([^)]*cancellation_token/
+      refute File.read!(name) =~ ~r/Client\.\w+\([^)]*cancellation_token/
+    end
+  end
+
+  @tag bhv: "merged280"
+  test "the generated docs show how to stub the transport in tests" do
+    readme = File.read!("README.md")
+    [_, rest] = String.split(readme, "### Custom HTTP client", parts: 2)
+    [section | _] = String.split(rest, "\n### ", parts: 2)
+
+    assert section =~ "`:adapter`"
+    assert section =~ "TransportOptions.new(req_options: [...])"
+  end
+
+  @tag bhv: "merged282"
+  test "the generated readme documents schema constraints and cancellation" do
+    readme = File.read!("README.md")
+
+    assert readme =~ "### Schema constraints"
+    assert readme =~ "validated by the server"
+    assert readme =~ "### Cancellation"
+    assert readme =~ "{{moduleName}}.CancellationToken"
+  end
+
+  @tag bhv: "merged283"
+  test "the generated readme lists the features that are not generated" do
+    readme = File.read!("README.md")
+    [_, section] = String.split(readme, "\n## Not supported\n", parts: 2)
+
+    for heading <- ["### Webhooks and callbacks", "### XML bodies and `nodeType`", "### Link Objects", "### Mutual TLS"] do
+      assert section =~ heading
+    end
+  end
+
+  @tag bhv: "merged310"
+  test "the readme lists the unsupported features by heading" do
+    [_, section] = String.split(File.read!("README.md"), "\n## Not supported\n", parts: 2)
+    headings = ~r/^### (.+)$/m |> Regex.scan(section) |> Enum.map(fn [_, heading] -> heading end)
+
+    for heading <- [
+          "Webhooks and callbacks",
+          "XML bodies and `nodeType`",
+          "Link Objects",
+          "Mutual TLS security schemes",
+          "Conditional-required validation (`dependentRequired` / `dependentSchemas`)",
+          "SOCKS proxies",
+          "`LICENSE` file is not auto-emitted"
+        ] do
+      assert heading in headings, heading
+    end
+  end
+
+  @tag bhv: "merged284"
+  test "the generated readme opens with an installation and a usage section" do
+    headings = ~r/^## (.+)$/m |> Regex.scan(File.read!("README.md")) |> Enum.map(fn [_, heading] -> heading end)
+
+    assert Enum.take(headings, 4) == ["API information", "Requirements", "Installation", "Usage"]
+  end
+
+  @tag bhv: "merged304"
+  test "the readme carries the shared sections in the shared order" do
+    headings = ~r/^## (.+)$/m |> Regex.scan(File.read!("README.md")) |> Enum.map(fn [_, heading] -> heading end)
+
+    assert headings == [
+             "API information",
+             "Requirements",
+             "Installation",
+             "Usage",
+             "Development",
+             "Platform notes",
+             "Caveats",
+             "Not supported"
+           ]
+  end
+
+  @tag bhv: "merged285"
+  test "the generated usage notes import only from the published package" do
+    for name <- ["README.md", "SKILLS.md"],
+        [_, body] <- Regex.scan(~r/^```elixir[^\n]*\n(.*?)^```/ms, File.read!(name)),
+        [_, _directive, target] <- Regex.scan(~r/^\s*(alias|import|require|use) +([A-Za-z_][\w.]*)/m, body) do
+      assert String.starts_with?(target, "{{moduleName}}."), "#{name} imports #{target}"
+    end
+
+    assert File.read!("README.md") =~ "{{moduleName}}.{{clientClassName}}.with_token(host, token)"
+  end
+
+  @tag bhv: "merged305"
+  test "the readme documents per call options error request context and design notes" do
+    readme = File.read!("README.md")
+
+    for text <- ["### Per-call options", "### Errors", "`request_method`", "`request_path`", "## Caveats", "## Platform notes"] do
+      assert readme =~ text
+    end
+  end
+
+  @tag bhv: "merged307"
+  test "the readme documents the credential per security scheme" do
+    [_, rest] = String.split(File.read!("README.md"), "### Credentials per security scheme", parts: 2)
+    [section | _] = String.split(rest, "\n### ", parts: 2)
+
+{{#decided.clientSecuritySchemeEnvVars}}
+    assert File.read!("README.md") =~ "`{{envName}}`"
+{{/decided.clientSecuritySchemeEnvVars}}
+    for key <- ["pet_store_basic", "admin_basic", "archive_digest", "pet_store_bearer", "service_token", "api_key_header"] do
+      assert section =~ "`#{key}`"
+    end
+  end
+
+  @tag bhv: "merged308"
+  test "the readme documents the retry option and does not say requests are never retried" do
+    readme = File.read!("README.md")
+
+    assert readme =~ "`should_retry` in the per-call options"
+    assert readme =~ "up to `max_retries` times"
+    refute readme =~ ~r/never retried requests|requests are never retried/i
+  end
+
+  @tag bhv: "merged315"
+  test "the readme says every operation takes an options object" do
+    assert File.read!("README.md") =~ "Every operation takes an optional options struct"
+  end
+
+  @tag bhv: "merged316"
+  test "the readme schema constraints section states the order of a unique items array" do
+    [_, rest] = String.split(File.read!("README.md"), "### Schema constraints", parts: 2)
+    [section | _] = String.split(rest, "\n## ", parts: 2)
+
+    assert section =~ "A `uniqueItems` array is held in a `MapSet` and written in a defined order"
+    assert section =~ "strings in code point order and\nnumbers in numeric order"
+  end
+
+  @tag bhv: "merged326"
+  test "the skill documents the credential of each security scheme." do
+    skills = File.read!("SKILLS.md")
+    [_, rest] = String.split(skills, "### Credentials from the environment", parts: 2)
+    [section | _] = String.split(rest, "\n## ", parts: 2)
+
+    for scheme <- ["adminBasic", "adoptionAuth", "apiKeyHeader", "apiKeyQuery", "api_key", "archiveDigest", "browserAuth", "deviceAuth"] do
+      assert section =~ ~r/^\| `#{scheme}` \| `\w+` \|/m, scheme
+    end
+  end
+
+  @tag bhv: "merged327"
+  test "the skill documents the environment variable of every credential." do
+    skills = File.read!("SKILLS.md")
+
+{{#decided.clientSecuritySchemeEnvVars}}
+    assert skills =~ "| `{{envName}}` |"
+{{/decided.clientSecuritySchemeEnvVars}}
+  end
+
+  @tag bhv: "merged296"
+  test "the package manifest declares the metadata that the registry shows" do
+    project = {{moduleName}}.MixProject.project()
+    package = project[:package]
+
+    assert is_binary(project[:description]) and project[:description] != ""
+    assert package[:licenses] == ["Apache-2.0"]
+    assert package[:maintainers] != []
+    assert package[:links]["Repository"] =~ ~r/\Ahttps?:\/\//
+  end
+
+  @tag bhv: "merged309"
+  test "the readme lists the license in the package section" do
+    [_, package] = String.split(File.read!("README.md"), "### Package", parts: 2)
+    section = package |> String.split("\n##", parts: 2) |> hd()
+
+    assert section =~ "- License: "
+    assert section =~ "Apache-2.0"
+  end
+
+  @tag bhv: "merged311"
+  test "the readme makes no claim about how other SDKs handle a discriminator with no match" do
+    refute File.read!("README.md") =~ ~r/other (SDKs?|languages|clients)/i
+  end
+
+  @tag bhv: "merged306"
+  test "the readme documents the behaviours that most surprise callers in its caveats section" do
+    [_, rest] = String.split(File.read!("README.md"), "## Caveats", parts: 2)
+    [caveats | _] = String.split(rest, "\n## ", parts: 2)
+
+    assert caveats =~ "Building a struct never validates"
+    assert caveats =~ "### Unknown enum values and discriminators"
+  end
 end

@@ -3,7 +3,7 @@ defmodule PetstoreClient.Models.MetadataTest do
 
   describe "typed additional properties" do
     @tag bhv: "models008"
-    test "a model with no fields set serializes without error" do
+    test "serialize empty metadata" do
       metadata = %PetstoreClient.Models.Metadata{}
       json = PetstoreClient.ObjectSerializer.serialize(metadata)
 
@@ -45,7 +45,7 @@ defmodule PetstoreClient.Models.MetadataTest do
     end
 
     @tag bhv: "models704"
-    test "a pattern Properties value schema types the extra properties and a wrong type fails decoding" do
+    test "a pattern properties value schema types the extra properties and a wrong type fails decoding" do
       sensors =
         PetstoreClient.ObjectSerializer.deserialize(~s({"site":"north","s1":3,"s2":4}), "Sensors")
 
@@ -58,7 +58,7 @@ defmodule PetstoreClient.Models.MetadataTest do
     end
 
     @tag bhv: "models025"
-    test "an additional property with the wrong JSON type fails the decode and extras affect equality" do
+    test "an additional property with the wrong json type fails the decode and extras affect equality" do
       for body <- [~s({"a":2.5}), ~s({"a":"2"})] do
         assert_raise PetstoreClient.Errors.SerializationException, fn ->
           PetstoreClient.ObjectSerializer.deserialize(body, "Counters")
@@ -122,7 +122,7 @@ defmodule PetstoreClient.Models.MetadataTest do
     end
 
     @tag bhv: "models029"
-    test "a free form additional Properties keeps accepting and returning any JSON value" do
+    test "a free-form additionalProperties keeps accepting and returning any JSON value" do
       freeform =
         PetstoreClient.ObjectSerializer.deserialize(
           ~s({"a":1,"b":"x","c":[true],"d":null}),
@@ -167,7 +167,7 @@ defmodule PetstoreClient.Models.MetadataTest do
       assert data["other"] == "y"
     end
 
-    @tag bhv: "langelixir128"
+    @tag bhv: "merged099"
     test "an additional property named like an unset declared property is not written" do
       metadata = %PetstoreClient.Models.Metadata{
         additional_properties: %{"createdAt" => "x", "other" => "y"}
@@ -417,6 +417,70 @@ defmodule PetstoreClient.Models.MetadataTest do
       metadata = %PetstoreClient.Models.Metadata{}
 
       assert metadata.created_at == nil
+    end
+  end
+
+  describe "model structs and the project manifest" do
+    @tag bhv: "merged095"
+    test "a model deserializes from its JSON form" do
+      model =
+        PetstoreClient.ObjectSerializer.deserialize(
+          ~s({"createdAt":"2024-01-01T00:00:00Z"}),
+          "Metadata"
+        )
+
+      assert %PetstoreClient.Models.Metadata{} = model
+      assert DateTime.to_iso8601(model.created_at) == "2024-01-01T00:00:00Z"
+    end
+
+    @tag bhv: "merged166"
+    test "a property is set only from the key whose letter case matches its wire name" do
+      model =
+        PetstoreClient.ObjectSerializer.deserialize(
+          ~s({"CreatedAt":"2024-01-01T00:00:00Z"}),
+          "Metadata"
+        )
+
+      assert model.created_at == nil
+      assert model.additional_properties == %{"CreatedAt" => "2024-01-01T00:00:00Z"}
+    end
+
+    @tag bhv: "merged225"
+    test "building a model in code does not enforce schema constraints" do
+      model = %PetstoreClient.Models.Metadata{created_at: "not a date time"}
+
+      assert model.created_at == "not a date time"
+    end
+
+    @tag bhv: "merged237"
+    test "every development dependency the generated tests use is declared in the project manifest" do
+      mix_exs = File.read!("mix.exs")
+
+      names =
+        ".openapi-generator/DEV-DEPENDENCIES"
+        |> File.read!()
+        |> String.split("\n", trim: true)
+        |> Enum.reject(&String.starts_with?(&1, "#"))
+        |> Enum.map(fn line -> line |> String.split() |> hd() end)
+
+      assert names != []
+
+      for name <- names do
+        assert mix_exs =~ "{:#{name}, ",
+               "#{name} is used by the tests but not declared in mix.exs"
+      end
+    end
+
+    @tag bhv: "merged291"
+    test "the manifest declares the language version floor it requires" do
+      assert PetstoreClient.MixProject.project()[:elixir] == "~> 1.17"
+    end
+
+    @tag bhv: "merged295"
+    test "the package manifest declares a valid package name" do
+      app = Atom.to_string(PetstoreClient.MixProject.project()[:app])
+
+      assert app =~ ~r/^[a-z][a-z0-9_]*$/
     end
   end
 end

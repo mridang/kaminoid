@@ -33,7 +33,7 @@ import Testing
 
   // bhv: tracing003
   @Test("empty headers do not cause exception")
-  func testEmptyHeadersAreAccepted() {
+  func testEmptyHeadersDoNotCauseException() {
     var headers: [String: String] = [:]
 
     // Should not crash with empty headers dictionary
@@ -41,7 +41,7 @@ import Testing
   }
 
   // bhv: tracing001
-  @Test("does not inject traceparent without o tel")
+  @Test("does not inject traceparent without OTel")
   func testDoesNotInjectTraceparentWithoutOTel() {
     var headers: [String: String] = [:]
 
@@ -51,7 +51,7 @@ import Testing
   }
 
   // bhv: tracing002
-  @Test("does not inject tracestate without o tel")
+  @Test("does not inject tracestate without OTel")
   func testDoesNotInjectTracestateWithoutOTel() {
     var headers: [String: String] = [:]
 
@@ -62,7 +62,7 @@ import Testing
 
   // bhv: tracing010
   @Test("adding trace context preserves the Authorization header")
-  func testPreservesAuthorizationHeader() {
+  func testAddingTraceContextPreservesTheAuthorizationHeader() {
     var headers: [String: String] = ["Authorization": "Bearer token123"]
 
     TraceContextUtil.injectTraceContext(headers: &headers)
@@ -72,7 +72,7 @@ import Testing
 
   // bhv: tracing011
   @Test("adding trace context preserves the Content-Type header")
-  func testPreservesContentTypeHeader() {
+  func testAddingTraceContextPreservesTheContentTypeHeader() {
     var headers: [String: String] = ["Content-Type": "application/json"]
 
     TraceContextUtil.injectTraceContext(headers: &headers)
@@ -81,7 +81,7 @@ import Testing
   }
 
   // bhv: tracing012
-  @Test("preserves x request ID header")
+  @Test("preserves X Request ID header")
   func testPreservesXRequestIDHeader() {
     var headers: [String: String] = ["X-Request-ID": "req-12345"]
 
@@ -92,7 +92,7 @@ import Testing
 
   // bhv: tracing009
   @Test("adding trace context preserves all existing headers")
-  func testPreservesAllExistingHeaders() {
+  func testAddingTraceContextPreservesAllExistingHeaders() {
     var headers: [String: String] = [
       "Authorization": "Bearer token",
       "Content-Type": "application/json",

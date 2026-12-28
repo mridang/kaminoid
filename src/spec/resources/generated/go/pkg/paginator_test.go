@@ -1051,7 +1051,7 @@ func TestPaginator_AnOperationThatIsStreamedIsNeverAlsoGivenAPagedMethod(t *test
 }
 
 // bhv: pagination960
-func TestPaginator_ARequestURLIsTheFirstPageOnlyAndTheNextPagesAreFoundAsTheDocumentSays(t *testing.T) {
+func TestPaginator_ARequestUrlOnAPagesMethodIsTheFirstPageOnlyAndTheNextPagesAreRequestedAsTheDocumentSays(t *testing.T) {
 	t.Parallel()
 	server := catalogServer(t, 3, 1)
 	paginator := petApiFor(t, server, 0, nil).ListPetCatalogPages(context.Background(), nil, WithRequestURL(server.url("/saved/list?cursor=c1")))

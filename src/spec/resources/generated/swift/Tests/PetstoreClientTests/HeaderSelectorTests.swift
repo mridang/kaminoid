@@ -36,7 +36,7 @@ import Testing
   }
 
   // bhv: headers021
-  @Test("returns true for application/json in any case")
+  @Test("returns true for APPLICATION JSON in any case")
   func testReturnsTrueForAPPLICATIONJSONInAnyCase() {
     let hs = HeaderSelector()
 
@@ -45,7 +45,7 @@ import Testing
 
   // bhv: headers023
   @Test("a single accept value is used as the Accept header")
-  func testSelectHeadersWithSingleAccept() {
+  func testASingleAcceptValueIsUsedAsTheAcceptHeader() {
     let hs = HeaderSelector()
     let headers = hs.selectHeaders(
       accept: ["application/json"], contentType: "application/json", isMultipart: false)
@@ -56,17 +56,18 @@ import Testing
 
   /* An empty accept array yields the empty string for Accept, which means no Accept value is sent. */
   // bhv: headers027
-  @Test("an empty accept list yields an empty string")
-  func testAnEmptyAcceptListYieldsAnEmptyString() {
+  @Test("returns empty string for empty accept array")
+  func testReturnsEmptyStringForEmptyAcceptArray() {
     let hs = HeaderSelector()
     let headers = hs.selectHeaders(accept: [], contentType: "application/json", isMultipart: false)
 
     #expect((headers["Accept"] ?? "") == "")
+    #expect(hs.selectAcceptHeader([]) == "")
   }
 
   /* Entries that are all blank leave the Accept value empty, so no Accept value is sent. */
   // bhv: headers029
-  @Test("the accept header is empty when every entry is blank")
+  @Test("the Accept header is empty when every entry is blank")
   func testTheAcceptHeaderIsEmptyWhenEveryEntryIsBlank() {
     let hs = HeaderSelector()
     let headers = hs.selectHeaders(
@@ -79,14 +80,14 @@ import Testing
      defaults to application/json. */
   // bhv: headers002
   @Test("the Content-Type defaults to application/json when none is given")
-  func testDefaultsContentTypeToApplicationJsonWhenNil() {
+  func testTheContentTypeDefaultsToApplicationJsonWhenNoneIsGiven() {
     let headers = HeaderSelector().selectHeaders(accept: [], contentType: "", isMultipart: false)
     #expect(headers["Content-Type"] == "application/json")
   }
 
   /* A missing accept list cannot be passed; the empty list that stands for it sets no Accept header. */
   // bhv: headers005
-  @Test("does not set accept header for null accepts")
+  @Test("does not set Accept header for null accepts")
   func testDoesNotSetAcceptHeaderForNullAccepts() {
     let headers = HeaderSelector().selectHeaders(
       accept: [], contentType: "application/json", isMultipart: false)
@@ -95,13 +96,13 @@ import Testing
 
   /* A missing mime type cannot be passed; the empty one that stands for it is not JSON. */
   // bhv: headers015
-  @Test("returns false for null")
-  func testReturnsFalseForNil() {
+  @Test("a null media type is not a JSON media type")
+  func testANullMediaTypeIsNotAJsonMediaType() {
     #expect(!HeaderSelector().isJsonMime(""))
   }
 
   // bhv: headers004
-  @Test("does not set accept header for empty accepts")
+  @Test("does not set Accept header for empty accepts")
   func testDoesNotSetAcceptHeaderForEmptyAccepts() {
     let hs = HeaderSelector()
     let headers = hs.selectHeaders(accept: [], contentType: "application/json", isMultipart: false)
@@ -110,7 +111,7 @@ import Testing
   }
 
   // bhv: headers007
-  @Test("does not set content type header when multipart")
+  @Test("does not set Content-Type header when multipart")
   func testDoesNotSetContentTypeHeaderWhenMultipart() {
     let hs = HeaderSelector()
     let headers = hs.selectHeaders(
@@ -120,7 +121,7 @@ import Testing
   }
 
   // bhv: headers001
-  @Test("defaults content type to application json when empty")
+  @Test("defaults Content-Type to application json when empty")
   func testDefaultsContentTypeToApplicationJsonWhenEmpty() {
     let hs = HeaderSelector()
     let headers = hs.selectHeaders(
@@ -177,7 +178,7 @@ import Testing
 
   // bhv: headers010
   @Test("filters out empty entries")
-  func testEmptyEntriesAreDropped() {
+  func testFiltersOutEmptyEntries() {
     let hs = HeaderSelector()
     let headers = hs.selectHeaders(
       accept: ["", "image/png", "", "application/json"],
@@ -190,7 +191,7 @@ import Testing
 
   // bhv: headers008
   @Test("drops whitespace only entries")
-  func testWhitespaceOnlyEntriesAreDropped() {
+  func testDropsWhitespaceOnlyEntries() {
     let hs = HeaderSelector()
     let headers = hs.selectHeaders(
       accept: ["   ", "application/json"],
@@ -202,7 +203,7 @@ import Testing
   }
 
   // bhv: headers006
-  @Test("does not set accept header when all entries are blank")
+  @Test("does not set Accept header when all entries are blank")
   func testDoesNotSetAcceptHeaderWhenAllEntriesAreBlank() {
     let hs = HeaderSelector()
     let headers = hs.selectHeaders(
@@ -254,7 +255,7 @@ import Testing
   }
 
   // bhv: headers024
-  @Test("sets accept header when accepts provided")
+  @Test("sets Accept header when accepts provided")
   func testSetsAcceptHeaderWhenAcceptsProvided() {
     let headers = HeaderSelector().selectHeaders(
       accept: ["text/html"], contentType: "application/json", isMultipart: false)
@@ -263,7 +264,7 @@ import Testing
   }
 
   // bhv: headers025
-  @Test("sets content type header when not multipart")
+  @Test("sets Content-Type header when not multipart")
   func testSetsContentTypeHeaderWhenNotMultipart() {
     let headers = HeaderSelector().selectHeaders(
       accept: ["application/json"], contentType: "application/xml", isMultipart: false)
@@ -287,5 +288,21 @@ import Testing
       accept: ["", "  ", "image/png"], contentType: "application/json", isMultipart: false)
 
     #expect(headers["Accept"] == "image/png")
+  }
+
+  // bhv: merged098
+  @Test("a multipart subtype other than form data keeps its content type")
+  func testAMultipartSubtypeOtherThanFormDataKeepsItsContentType() {
+    #expect(BaseApi.multipartMediaType("multipart/mixed") == "multipart/mixed")
+    #expect(BaseApi.multipartMediaType("multipart/related") == "multipart/related")
+    #expect(BaseApi.multipartMediaType("multipart/form-data") == "multipart/form-data")
+  }
+
+  // bhv: merged198
+  @Test("a text plain media type is not a json media type")
+  func testATextPlainMediaTypeIsNotAJsonMediaType() {
+    let hs = HeaderSelector()
+    #expect(!hs.isJsonMime("text/plain"))
+    #expect(!hs.isJsonMime("text/plain; charset=utf-8"))
   }
 }

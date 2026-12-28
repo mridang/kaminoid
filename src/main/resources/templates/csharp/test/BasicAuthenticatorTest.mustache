@@ -59,7 +59,7 @@ public class BasicAuthenticatorTest
 
     [Fact(DisplayName = "the string form of a basic authenticator never contains the password")]
     [Trait("bhv", "authbasic005")]
-    public void PasswordIsNotLeakedInDefaultToString()
+    public void TheStringFormOfABasicAuthenticatorNeverContainsThePassword()
     {
         // authenticator-secret-in-default-string-repr: the default ToString()
         // must never expose the stored password.
@@ -71,9 +71,9 @@ public class BasicAuthenticatorTest
     /// ToString() must redact the password: the raw secret must be absent and
     /// the masked placeholder present.
     /// </summary>
-    [Fact(DisplayName = "the string form of a basic authenticator masks the password")]
+    [Fact(DisplayName = "the string form of the basic scheme masks the password")]
     [Trait("bhv", "authbasic006")]
-    public void RedactsSecret()
+    public void TheStringFormOfTheBasicSchemeMasksThePassword()
     {
         var auth = new BasicAuthenticator("https://api.example.com", "alice", "s3cret");
         string repr = auth.ToString();
@@ -92,9 +92,9 @@ public class BasicAuthenticatorTest
             auth.ToString());
     }
 
-    [Fact(DisplayName = "non-ASCII credentials are encoded as UTF-8")]
+    [Fact(DisplayName = "non-ASCII credentials are encoded with the UTF-8 character set")]
     [Trait("bhv", "authbasic004")]
-    public void NonAsciiCredentialsAreEncodedAsUtf8()
+    public void NonAsciiCredentialsAreEncodedWithTheUtf8CharacterSet()
     {
         var auth = new BasicAuthenticator(
             "https://api.example.com", "\u00fcn\u00efc\u00f8d\u00e9", "p\u00e4ssw\u00f6rd");
@@ -233,8 +233,8 @@ public class BasicAuthenticatorTest
         Assert.Null(unknown.Authorization("GET", "/dir/index.html"));
     }
 
-    [Theory(DisplayName = "a line break or nul in a credential fails at construction")]
-    [Trait("bhv", "authdigest706")]
+    [Theory(DisplayName = "malformed basic credentials are rejected when the authenticator is built")]
+    [Trait("bhv", "merged244")]
     [InlineData("ali\rce", "")]
     [InlineData("ali\nce", "")]
     [InlineData("ali\0ce", "")]

@@ -18,6 +18,7 @@ import type { ApiHttpResponse } from "../src/api-http-response.js";
 import { SecretString } from "../src/secret-string.js";
 import type { OAuth2Token } from "../src/auth/oauth/oauth2-token.js";
 import { FakeClock } from "./fake-clock.js";
+import { systemClock } from "../src/clock.js";
 import {
   OAuth2DeviceAuthorizationAuthenticator,
   type DeviceAuthorization,
@@ -90,7 +91,7 @@ describe("OAuth2TokenManager", () => {
   });
 
   // bhv: misc172
-  test("a token endpoint request is sent once and not retried even when the server answers 503", async () => {
+  test("a token endpoint request is sent once and not retried even when the server answers with a 503 status", async () => {
     mockClient.responseStatus = 503;
     mockClient.responseBody = "{}";
 
@@ -157,6 +158,65 @@ describe("OAuth2TokenManager", () => {
     clock.advance(2_000);
     await tokenManager.getAccessToken(url, grant);
     expect(mockClient.callCount).toBe(2);
+  });
+
+  // bhv: merged138
+  test("an invalidate during a refresh keeps the new token with its expiry", async () => {
+    const clock = new FakeClock();
+    const held: ((response: ApiHttpResponse) => void)[] = [];
+    const client = {
+      clock,
+      sendRequest: () =>
+        new Promise<ApiHttpResponse>((resolve) => held.push(resolve)),
+    };
+    const settle = async (): Promise<void> => {
+      for (let i = 0; i < 10; i += 1) {
+        await new Promise((resolve) => setImmediate(resolve));
+      }
+    };
+    const respond = (body: object): void =>
+      held.shift()!({
+        statusCode: 200,
+        body: JSON.stringify(body),
+        headers: new ResponseHeaders({ "content-type": "application/json" }),
+      });
+    const url = "https://auth.example.com/token";
+    const manager = new OAuth2TokenManager();
+    manager.setApiClient(client);
+
+    const first = manager.getAccessToken(url, {
+      grant_type: "client_credentials",
+    });
+    await settle();
+    respond({
+      access_token: "old-token",
+      refresh_token: "refresh-1",
+      expires_in: 60,
+    });
+    expect(await first).toBe("old-token");
+
+    clock.advance(3_600_000);
+    const refreshing = manager.getAccessToken(url, {
+      grant_type: "client_credentials",
+    });
+    await settle();
+    expect(held).toHaveLength(1);
+    manager.invalidateAccessToken();
+    respond({ access_token: "new-token", expires_in: 3600 });
+    expect(await refreshing).toBe("new-token");
+
+    clock.advance(1_000);
+    const cached = manager.getAccessToken(url, {
+      grant_type: "client_credentials",
+    });
+    await settle();
+    expect(await cached).toBe("new-token");
+    expect(held).toHaveLength(0);
+
+    clock.advance(3_600_000);
+    void manager.getAccessToken(url, { grant_type: "client_credentials" });
+    await settle();
+    expect(held).toHaveLength(1);
   });
 
   // bhv: authoauthtwotokenmgr025
@@ -229,7 +289,7 @@ describe("OAuth2TokenManager", () => {
   });
 
   // bhv: authoauthtwotokenmgr030
-  test("raises when no api client injected", async () => {
+  test("a call without an injected api client raises an error", async () => {
     // A wrong call order is a programming error: the invalid-state built-in
     // Error, not an SDK error.
     const manager = new OAuth2TokenManager();
@@ -1076,7 +1136,7 @@ describe("OAuth2TokenManager", () => {
   });
 
   // bhv: authoauthtwotokenmgr029
-  test("the refresh grant goes to the refreshUrl", async () => {
+  test("the refresh grant goes to the refresh url", async () => {
     const { client, urls } = scripted([
       {
         status: 200,
@@ -1488,8 +1548,8 @@ describe("OAuth2TokenManager", () => {
     ).toBe("no-type");
   });
 
-  // bhv: langnode093
-  test("a token type value is accepted", async () => {
+  // bhv: merged004
+  test("a bearer token type is accepted in any letter case", async () => {
     for (const [tokenType] of [["bearer"], ["Bearer"], ["BEARER"]]) {
       mockClient.responseBody = JSON.stringify({
         access_token: "tok",
@@ -1616,6 +1676,113 @@ describe("OAuth2TokenManager", () => {
     ).toBe("new-session");
     expect(manager.getRefreshToken()).toBe("new-refresh");
     expect(held).toHaveLength(2);
+  });
+
+  // bhv: merged341
+  test("two exchanges at the same time run one after the other", async () => {
+    const held: ((response: ApiHttpResponse) => void)[] = [];
+    const client: ApiClient = {
+      sendRequest: () =>
+        new Promise<ApiHttpResponse>((resolve) => held.push(resolve)),
+    };
+    const answer = (session: string): ApiHttpResponse => ({
+      statusCode: 200,
+      body: JSON.stringify({ access_token: `${session}-session` }),
+      headers: new ResponseHeaders({ "content-type": "application/json" }),
+    });
+    const settle = (): Promise<void> =>
+      new Promise((resolve) => setImmediate(resolve));
+    const url = "https://auth.example.com/token";
+    const manager = new OAuth2TokenManager();
+    manager.setApiClient(client);
+
+    const first = manager.exchange(url, { grant_type: "authorization_code" });
+    const second = manager.exchange(url, { grant_type: "authorization_code" });
+    await settle();
+    expect(held).toHaveLength(1);
+
+    held[0]!(answer("first"));
+    await first;
+    await settle();
+    expect(held).toHaveLength(2);
+
+    held[1]!(answer("second"));
+    await second;
+    expect(
+      await manager.getAccessToken(url, { grant_type: "client_credentials" }),
+    ).toBe("second-session");
+  });
+
+  // bhv: merged021
+  test("a call that waited for a failed exchange is not failed by it", async () => {
+    const held: ((response: ApiHttpResponse) => void)[] = [];
+    const client: ApiClient = {
+      sendRequest: () =>
+        new Promise<ApiHttpResponse>((resolve) => held.push(resolve)),
+    };
+    const answer = (status: number, body: string): ApiHttpResponse => ({
+      statusCode: status,
+      body,
+      headers: new ResponseHeaders({ "content-type": "application/json" }),
+    });
+    const settle = (): Promise<void> =>
+      new Promise((resolve) => setImmediate(resolve));
+    const url = "https://auth.example.com/token";
+    const manager = new OAuth2TokenManager();
+    manager.setApiClient(client);
+
+    const first = manager.getAccessToken(url, {
+      grant_type: "client_credentials",
+    });
+    await settle();
+    held[0]!(answer(200, JSON.stringify({ access_token: "kept-session" })));
+    expect(await first).toBe("kept-session");
+
+    const failing = manager.exchange(url, { grant_type: "authorization_code" });
+    await settle();
+    const waiting = manager.getAccessToken(url, {
+      grant_type: "client_credentials",
+    });
+    await settle();
+    expect(held).toHaveLength(2);
+
+    held[1]!(answer(400, JSON.stringify({ error: "invalid_grant" })));
+    await expect(failing).rejects.toBeDefined();
+    expect(await waiting).toBe("kept-session");
+  });
+
+  // bhv: merged023
+  test("a call waits as long as the token request in flight takes", async () => {
+    const held: ((response: ApiHttpResponse) => void)[] = [];
+    const client: ApiClient = {
+      sendRequest: () =>
+        new Promise<ApiHttpResponse>((resolve) => held.push(resolve)),
+    };
+    const settle = (): Promise<void> =>
+      new Promise((resolve) => setImmediate(resolve));
+    const url = "https://auth.example.com/token";
+    const manager = new OAuth2TokenManager();
+    manager.setApiClient(client);
+
+    let finished = false;
+    const waiting = manager
+      .getAccessToken(url, { grant_type: "client_credentials" })
+      .then((token) => {
+        finished = true;
+        return token;
+      });
+    for (let i = 0; i < 10; i += 1) {
+      await settle();
+    }
+    expect(finished).toBe(false);
+    expect(held).toHaveLength(1);
+
+    held[0]!({
+      statusCode: 200,
+      body: JSON.stringify({ access_token: "slow-session" }),
+      headers: new ResponseHeaders({ "content-type": "application/json" }),
+    });
+    expect(await waiting).toBe("slow-session");
   });
 
   // bhv: authoauthtwotokenmgr019
@@ -1829,34 +1996,50 @@ describe("OAuth2TokenManager", () => {
 
   // bhv: auth030
   test("token state set and read from several threads never shows a value that was not set", async () => {
-    let calls = 0;
     const client: ApiClient = {
       clock,
       async sendRequest(): Promise<ApiHttpResponse> {
-        calls++;
         return {
           statusCode: 200,
-          body: JSON.stringify({
-            access_token: `shared${calls}`,
-            expires_in: 3600,
-          }),
+          body: JSON.stringify({ access_token: "fetched", expires_in: 3600 }),
           headers: new ResponseHeaders({ "content-type": "application/json" }),
         };
       },
     };
     const manager = new OAuth2TokenManager();
     manager.setApiClient(client);
+    manager.setAccessToken("initial");
+    const read = (): Promise<string> =>
+      manager.getAccessToken("https://auth.example.com/token", {
+        grant_type: "client_credentials",
+      });
+    const write = async (index: number): Promise<void> => {
+      await Promise.resolve();
+      manager.setAccessToken(index % 2 === 0 ? "replaced" : "initial");
+    };
+    const reads: Array<Promise<string>> = [];
+    const writes: Array<Promise<void>> = [];
 
-    const tokens = await Promise.all(
-      [1, 2, 3].map(() =>
-        manager.getAccessToken("https://auth.example.com/token", {
-          grant_type: "client_credentials",
-        }),
-      ),
-    );
+    for (let index = 0; index < 200; index++) {
+      reads.push(read());
+      writes.push(write(index));
+    }
+    await Promise.all(writes);
+    const observed = await Promise.all(reads);
 
-    expect(calls).toBe(1);
-    expect(new Set(tokens)).toEqual(new Set(["shared1"]));
+    for (const token of observed) {
+      expect(["initial", "replaced"]).toContain(token);
+    }
+  });
+});
+
+describe("OAuth2TokenManager expiry clock", () => {
+  // bhv: merged273
+  test("the expiry clock never goes backwards between two reads", () => {
+    const reads = Array.from({ length: 50 }, () => systemClock.monotonic());
+    for (let index = 1; index < reads.length; index++) {
+      expect(reads[index]!).toBeGreaterThanOrEqual(reads[index - 1]!);
+    }
   });
 });
 
@@ -1914,7 +2097,7 @@ describe("OAuth2TokenManager saved tokens and revocation", () => {
   });
 
   // bhv: authoauthtwotokenmgr950
-  test("the token parameters a caller sets are sent with every token request refreshes included after the fields of the grant and never replace one of them", async () => {
+  test("token parameters set by the caller are sent after the grant fields on each token and refresh request and do not replace grant fields", async () => {
     manager.setTokenParams({
       audience: "https://api.example.com",
       grant_type: "ignored",
@@ -1934,7 +2117,7 @@ describe("OAuth2TokenManager saved tokens and revocation", () => {
   });
 
   // bhv: authoauthtwotokenmgr951
-  test("the token listener is given every token that a grant or a refresh obtains with its refresh token and expiry and is not told of a cached token", async () => {
+  test("the token listener is given each token a grant or a refresh obtains with its refresh token and expiry, and no cached token", async () => {
     const seen: Array<[string, string | undefined, number | undefined]> = [];
     manager.setTokenListener(async (token) => {
       await Promise.resolve();
@@ -1960,7 +2143,7 @@ describe("OAuth2TokenManager saved tokens and revocation", () => {
   });
 
   // bhv: authoauthtwotokenmgr952
-  test("a restored token is used without a token request until it expires and its refresh token then obtains the next one", async () => {
+  test("a restored token is used with no token request until it expires, then its refresh token obtains the next token", async () => {
     client.responseBody = '{"access_token":"tok2","expires_in":3600}';
     manager.restoreToken({
       accessToken: secret("saved"),
@@ -2017,7 +2200,7 @@ describe("OAuth2TokenManager saved tokens and revocation", () => {
   });
 
   // bhv: authoauthtwotokenmgr954
-  test("revoking posts the refresh token or the access token when no refresh token is held with the client authentication and forgets the session and a refused revocation keeps it", async () => {
+  test("revoking posts the refresh token, or the access token when none is held, and forgets the session, while a refused revocation keeps it", async () => {
     manager.setTokenParams({ audience: "a" });
     manager.restoreToken({
       accessToken: secret("acc"),
@@ -2087,7 +2270,7 @@ describe("OAuth2TokenManager saved tokens and revocation", () => {
   });
 
   // bhv: authoauthtwotokenmgr955
-  test("a scope set shares the token parameters and the listener of its manager and its token is saved restored and revoked with its scopes", async () => {
+  test("a scope set passes on the manager's token parameters and listener, saves its token with sorted scopes, and restores and revokes that token", async () => {
     const saved: OAuth2Token[] = [];
     const scoped = manager.forScopes(["write", "read"]);
     manager.setTokenParams({ audience: "a" });
@@ -2146,7 +2329,7 @@ describe("OAuth2TokenManager saved tokens and revocation", () => {
   };
 
   // bhv: authoauthtwotokenmgr956
-  test("a token restored while a token request is in flight is the session that is kept and the answer of that request does not replace it", async () => {
+  test("a token restored while a token request is in flight is kept, the in-flight call returns its own answer, and that answer does not replace the restored token", async () => {
     const paused = pausedClient();
     const told: string[] = [];
     manager.setTokenListener((token) => {
@@ -2352,7 +2535,7 @@ describe("OAuth2DeviceAuthorizationAuthenticator", () => {
   });
 
   // bhv: authoauthtwodevice701
-  test("an unusable device authorization response fails with the exact OAuth2 token error and a non-2xx answer with the server error", async () => {
+  test("an unusable device authorization response is a token error and a non success answer is a server error", async () => {
     const cases: Array<[string, string]> = [
       ["<html>", "Device authorization response is not valid JSON"],
       ['["device_code"]', "Device authorization response is not a JSON object"],
@@ -2420,7 +2603,7 @@ describe("OAuth2DeviceAuthorizationAuthenticator", () => {
   });
 
   // bhv: authoauthtwodevice704
-  test("a refused grant ends polling with the server error and an expired device code with the token error", async () => {
+  test("a refused grant or other token error ends polling with the oauth2 server error", async () => {
     for (const code of ["access_denied", "expired_token"]) {
       const auth = authenticator([
         pending,
@@ -2465,8 +2648,8 @@ describe("OAuth2DeviceAuthorizationAuthenticator", () => {
     );
   });
 
-  // bhv: langnode191
-  test("polling ends with the reason of its signal during a wait and before a request", async () => {
+  // bhv: merged228
+  test("cancelling a device poll ends the wait with the cancelled error", async () => {
     const sent: Sent[] = [];
     const auth = authenticator([pending, granted], sent);
     const controller = new AbortController();
@@ -2494,8 +2677,8 @@ describe("OAuth2DeviceAuthorizationAuthenticator", () => {
     expect(sent).toHaveLength(1);
   });
 
-  // bhv: langnode192
-  test("a negative or malformed interval is five seconds and such a lifetime is zero", async () => {
+  // bhv: merged111
+  test("a negative or malformed device interval is five seconds and such a lifetime is zero", async () => {
     const answer = (lifetime: string, interval: string): Answer => ({
       status: 200,
       body: `{"device_code":"d","user_code":"u","verification_uri":"https://x","expires_in":${lifetime},"interval":${interval}}`,
@@ -2537,7 +2720,7 @@ describe("OAuth2DeviceAuthorizationAuthenticator", () => {
   });
 
   // bhv: authoauthtwodevice950
-  test("a restored token lets the device authorization authenticator authenticate without a poll and a revoked one needs a new approval", async () => {
+  test("a restored token authenticates without a poll and a revoked one needs a new approval", async () => {
     const sent: Sent[] = [];
     const auth = authenticator([{ status: 200, body: "" }], sent);
     auth.restoreToken({ accessToken: new SecretString("saved") });
@@ -2556,7 +2739,7 @@ describe("OAuth2DeviceAuthorizationAuthenticator", () => {
   });
 
   // bhv: authoauthtwodevice706
-  test("the generated device scheme wrapper passes the spec URLs and scopes in declared order", async () => {
+  test("the generated device scheme wrapper passes the spec urls and scopes in declared order", async () => {
     const sent: Sent[] = [];
     const auth = new DeviceAuthDeviceAuthorizationAuthenticator(
       "https://api.example.com",
@@ -2587,5 +2770,112 @@ describe("OAuth2DeviceAuthorizationAuthenticator", () => {
     expect(new URLSearchParams(sent[0]!.body).get("scope")).toBe(
       "pets:read pets:write",
     );
+  });
+});
+
+describe("OAuth2TokenManager lifetimes and shared fetches", () => {
+  let tokenManager: OAuth2TokenManager;
+  let mockClient: MockApiClient;
+  let clock: FakeClock;
+  const tokenUrl = "https://auth.example.com/token";
+
+  beforeEach(() => {
+    tokenManager = new OAuth2TokenManager();
+    clock = new FakeClock();
+    mockClient = new MockApiClient(clock);
+    tokenManager.setApiClient(mockClient);
+  });
+
+  // bhv: merged113
+  test("a negative token lifetime is read as zero", () => {
+    expect(OAuth2TokenManager.parseExpiresIn(-3600)).toBe(0);
+    expect(OAuth2TokenManager.parseExpiresIn("-60")).toBe(0);
+  });
+
+  // bhv: merged112
+  test("a negative or malformed interval and lifetime of a device response are read as zero", () => {
+    expect(OAuth2TokenManager.parseExpiresIn(-1)).toBe(0);
+    expect(OAuth2TokenManager.parseExpiresIn("12abc")).toBe(0);
+    expect(OAuth2TokenManager.parseExpiresIn("0x10")).toBe(0);
+    expect(OAuth2TokenManager.parseSeconds(-5)).toBeNull();
+    expect(OAuth2TokenManager.parseSeconds("soon")).toBeNull();
+  });
+
+  // bhv: merged224
+  test("a zero or negative token lifetime is stale at once", async () => {
+    mockClient.responseBody = JSON.stringify({
+      access_token: "short-lived",
+      expires_in: -30,
+    });
+    await tokenManager.getAccessToken(tokenUrl, {
+      grant_type: "client_credentials",
+    });
+    await tokenManager.getAccessToken(tokenUrl, {
+      grant_type: "client_credentials",
+    });
+    expect(mockClient.callCount).toBe(2);
+  });
+
+  // bhv: merged149
+  test("an oversized lifetime is clamped rather than overflowing", async () => {
+    mockClient.responseBody = JSON.stringify({
+      access_token: "long-lived",
+      expires_in: "99999999999999999999",
+    });
+    await tokenManager.getAccessToken(tokenUrl, {
+      grant_type: "client_credentials",
+    });
+    clock.advance(3_600_000);
+    const again = await tokenManager.getAccessToken(tokenUrl, {
+      grant_type: "client_credentials",
+    });
+    expect(again).toBe("long-lived");
+    expect(mockClient.callCount).toBe(1);
+    clock.advance(400 * 86_400_000);
+    mockClient.responseBody = JSON.stringify({
+      access_token: "renewed",
+      expires_in: 3600,
+    });
+    const renewed = await tokenManager.getAccessToken(tokenUrl, {
+      grant_type: "client_credentials",
+    });
+    expect(renewed).toBe("renewed");
+    expect(mockClient.callCount).toBe(2);
+  });
+
+  // bhv: merged205
+  test("a token request body encodes non ascii form values in the utf character set", async () => {
+    mockClient.responseBody = JSON.stringify({
+      access_token: "utf8-token",
+      expires_in: 3600,
+    });
+    await tokenManager.getAccessToken(tokenUrl, {
+      grant_type: "client_credentials",
+      client_secret: "pässwörd",
+    });
+    const body = String(mockClient.lastBody);
+    expect(body).toContain("p%C3%A4ssw%C3%B6rd");
+    expect(body).not.toContain("pässwörd");
+  });
+
+  // bhv: merged233
+  test("concurrent reads of a token provider each receive the same token", async () => {
+    mockClient.responseBody = JSON.stringify({
+      access_token: "shared-token",
+      expires_in: 3600,
+    });
+    const tokens = await Promise.all([
+      tokenManager.getAccessToken(tokenUrl, {
+        grant_type: "client_credentials",
+      }),
+      tokenManager.getAccessToken(tokenUrl, {
+        grant_type: "client_credentials",
+      }),
+      tokenManager.getAccessToken(tokenUrl, {
+        grant_type: "client_credentials",
+      }),
+    ]);
+    expect(tokens).toEqual(["shared-token", "shared-token", "shared-token"]);
+    expect(mockClient.callCount).toBe(1);
   });
 });

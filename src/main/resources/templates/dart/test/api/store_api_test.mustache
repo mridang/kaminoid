@@ -218,7 +218,7 @@ void main() {
       expect(query!.split('&'), unorderedEquals(['labels=red', 'labels=blue']));
     });
 
-    test('searchStore sends the content header X Filter as the ObjectSerializer JSON', tags: ['operations121'], () async {
+    test('search store sends the content header x filter as the object serializer JSON', tags: ['operations121'], () async {
       String? header;
       final serverUrl = await mount((request) {
         header = request.headers.value('X-Filter');
@@ -327,7 +327,7 @@ void main() {
       expect(path, endsWith('/red'));
     });
 
-    test('getBySwatch omits the optional query parameter and header when they are not set', tags: ['operations107'], () async {
+    test('get by swatch omits the optional query parameter and header when they are not set', tags: ['operations107'], () async {
       String? query;
       String? header;
       final serverUrl = await mount((request) {
@@ -351,7 +351,7 @@ void main() {
       expect(header, isNull);
     });
 
-    test('createAccount sends the writeOnly password and decodes the readOnly id', tags: ['operations098'], () async {
+    test('create account sends the write only password and decodes the read only id', tags: ['operations098'], () async {
       String? requestBody;
       final serverUrl = await mount((request) async {
         requestBody = await utf8.decoder.bind(request).join();
@@ -467,6 +467,25 @@ void main() {
 
       expect(bodyLength, equals(0));
       expect(contentType, isNull);
+    });
+
+    test('a call with a null body and an order still sends the json body', tags: ['merged025'], () async {
+      var body = '';
+      String? contentType;
+      final serverUrl = await mount((request) async {
+        body = await utf8.decoder.bind(request).join();
+        contentType = request.headers.value('content-type');
+        request.response
+          ..statusCode = 200
+          ..headers.contentType = ContentType.json
+          ..write('{"id":1}')
+          ..close();
+      });
+
+      await _storeApiFor(serverUrl).placeOrder(Order(), null);
+
+      expect(contentType, startsWith('application/json'));
+      expect(jsonDecode(body), isA<Map<String, dynamic>>());
     });
 
     test('place order with http info returns the full result with its status code', tags: ['operations119'], () async {
@@ -740,7 +759,7 @@ void main() {
     /* recursive-container-deserialize: getMatrix returns List<List<int>>, a
      * nested array whose leaves are NOT maps. The top-level deserializer must
      * not hard-cast each outer element to a Map. */
-    test('getMatrix decodes an array of integer arrays', tags: ['operations109'], () async {
+    test('get matrix decodes an array of integer arrays', tags: ['operations109'], () async {
       final serverUrl = await mount((request) {
         request.response
           ..statusCode = 200
@@ -762,7 +781,7 @@ void main() {
     /* Strict containers: a container of primitives is checked element by
      * element like a single primitive; a quoted number, a fractional for an
      * integer or a null raises the SDK SerializationException. */
-    test('an array response with an element of the wrong type raises a serialization error', tags: ['langdart006'], () async {
+    test('an array response with an element of the wrong type raises a serialization error', tags: ['merged180'], () async {
       for (final bad in const [
         '{"available":"abc"}',
         '{"available":"5"}',
@@ -809,7 +828,7 @@ void main() {
     /* recursive-container-deserialize: getSwatchGroups returns
      * List<Map<String, Swatch>> — an enum leaf. The leaf must go through the
      * enum's String fromJson, not the model fromJson(Map) path. */
-    test('getSwatchGroups decodes enum leaves into Swatch', tags: ['operations114'], () async {
+    test('get swatch groups decodes enum leaves into swatch', tags: ['operations114'], () async {
       final serverUrl = await mount((request) {
         request.response
           ..statusCode = 200
@@ -832,7 +851,7 @@ void main() {
     /* recursive-container-deserialize: getTimestampGroups returns
      * List<Map<String, DateTime>> — a date-time leaf must be parsed into a
      * DateTime, not left as a raw String. */
-    test('getTimestampGroups decodes date time leaves into Date', tags: ['operations115'], () async {
+    test('get timestamp groups decodes date time leaves into date', tags: ['operations115'], () async {
       final serverUrl = await mount((request) {
         request.response
           ..statusCode = 200
@@ -853,12 +872,12 @@ void main() {
       expect(ts!.toUtc().year, equals(2020));
     });
 
-    test('getSwatch decodes a bare enum', tags: ['operations113'], () async {
+    test('get swatch decodes a bare enum', tags: ['operations113'], () async {
       final serverUrl = await _serveJson('"green"');
       expect(await _storeApiFor(serverUrl).getSwatch(null), equals(Swatch.green));
     });
 
-    test('getTree decodes the self recursive model', tags: ['operations116'], () async {
+    test('get tree decodes the self recursive model', tags: ['operations116'], () async {
       final serverUrl = await _serveJson(
           '{"value":"a","child":{"value":"b","child":{"value":"c"}}}');
       final tree = await _storeApiFor(serverUrl).getTree(null);
@@ -868,7 +887,7 @@ void main() {
       expect(tree.child?.child?.child, isNull);
     });
 
-    test('getDepartment decodes the mutually recursive models', tags: ['operations108'], () async {
+    test('get department decodes the mutually recursive models', tags: ['operations108'], () async {
       final serverUrl = await _serveJson(
           '{"name":"d","lead":{"name":"e","department":{"name":"d2"}}}');
       final department = await _storeApiFor(serverUrl).getDepartment(null);
@@ -897,7 +916,7 @@ void main() {
       expect(defaults.swatch, equals(Swatch.green));
     });
 
-    test('getStockItem decodes the int enum and the nested arrays', tags: ['operations112'], () async {
+    test('get stock item decodes the int enum and the nested arrays', tags: ['operations112'], () async {
       final serverUrl =
           await _serveJson('{"priority":2,"matrix":[[1,2],[3]]}');
       final item = await _storeApiFor(serverUrl).getStockItem(null);
@@ -962,7 +981,7 @@ void main() {
     });
 
     for (final (keyword, body, message) in _constraintRows) {
-      test('a body that breaks $keyword is refused before it is sent', tags: ['models707'], () async {
+      test('a body that breaks one validation keyword is refused before it is sent', tags: ['models707'], () async {
         final client = _RecordingApiClient();
 
         await expectLater(
@@ -986,16 +1005,26 @@ void main() {
       expect(client.methods, isEmpty);
     }
 
-    test('a NaN is refused by a bound', tags: ['langdart109'], () => expectRefusedByConstraint(const Allowance(ratio: double.nan), 'ratio must be greater than 0'));
+    test('a length counts code points so three astral characters are within a maximum of five characters', tags: ['models707'], () async {
+      final client = _RecordingApiClient();
 
-    test('an integer bound above 2^53 is compared exactly', tags: ['langdart110'], () => expectRefusedByConstraint(const Allowance(tier: AllowanceTier(serial: 18014398509481984)), 'tier.serial must be less than or equal to 18014398509481983'));
+      await _validatingStoreApi(client).submitAllowance(
+        const Allowance(tier: AllowanceTier(name: '\u{1F600}\u{1F600}\u{1F600}')),
+        null,
+      );
+      expect(client.methods, hasLength(1));
+    });
 
-    test('a trailing line feed breaks an anchored pattern', tags: ['langdart113'], () => expectRefusedByConstraint(const Allowance(label: 'abc\n'), r'label must match the pattern ^[a-z]+$'));
+    test('a number that is not finite breaks every numeric constraint keyword.', tags: ['merged155'], () => expectRefusedByConstraint(const Allowance(ratio: double.nan), 'ratio must be greater than 0'));
+
+    test('an integer above two to the power fifty three keeps its exact value.', tags: ['merged135'], () => expectRefusedByConstraint(const Allowance(tier: AllowanceTier(serial: 18014398509481984)), 'tier.serial must be less than or equal to 18014398509481983'));
+
+    test('a trailing line feed breaks an anchored pattern', tags: ['merged103'], () => expectRefusedByConstraint(const Allowance(label: 'abc\n'), r'label must match the pattern ^[a-z]+$'));
 
     test('a second line breaks an anchored pattern', tags: ['langdart121'], () => expectRefusedByConstraint(const Allowance(label: 'ab\nc'), r'label must match the pattern ^[a-z]+$'));
 
     for (final (body, message) in _nestedConstraintRows) {
-      test('a violation inside a held model names its path: $message', tags: ['models708'], () async {
+      test('a violation inside a held model names its path', tags: ['models708'], () async {
         final client = _RecordingApiClient();
 
         await expectLater(

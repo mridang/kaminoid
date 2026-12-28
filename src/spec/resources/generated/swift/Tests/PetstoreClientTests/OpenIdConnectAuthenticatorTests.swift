@@ -320,7 +320,7 @@ import Testing
 
   // bhv: authoidc010
   @Test("the OpenID Connect authenticator fetches the discovery document")
-  func testTheDiscoveryDocumentIsFetched() async throws {
+  func testTheOpenidConnectAuthenticatorFetchesTheDiscoveryDocument() async throws {
     let client = MockApiClient()
     client.responses.append(.success(makeResponse(body: Self.discoveryJSON)))
 
@@ -371,8 +371,8 @@ import Testing
   }
 
   // bhv: authoauthtwotokenmgr030
-  @Test("raises when no api client injected")
-  func testThrowsWhenNoApiClientInjected() async {
+  @Test("a call without an injected api client raises an error")
+  func testACallWithoutAnInjectedApiClientRaisesAnError() async {
     let auth = createAuthenticator()
 
     let error = await #expect(throws: ConfigurationException.self) {
@@ -433,7 +433,7 @@ import Testing
   // body and surface a misleading "invalid JSON" failure.
   // bhv: authoidc027
   @Test("a discovery response with a non-2xx status raises an error")
-  func testDiscoveryThatReturnsANon2xxStatusRaisesAnError() async {
+  func testADiscoveryResponseWithANon2xxStatusRaisesAnError() async {
     let client = MockApiClient()
     // A 500 with an HTML body that is NOT valid discovery JSON.
     client.responses.append(
@@ -749,8 +749,8 @@ import Testing
   }
 
   // bhv: authbasic006
-  @Test("the string form of the authenticator masks its secret")
-  func testTheStringFormOfTheAuthenticatorMasksItsSecret() async {
+  @Test("the string form of an oauth scheme masks the client secret")
+  func testTheStringFormOfAnOauthSchemeMasksTheClientSecret() async {
     let auth = createAuthenticator()
     let description = String(describing: auth)
     #expect(!description.contains("my-client-secret"))
@@ -765,7 +765,7 @@ import Testing
 
   // bhv: authoidc007
   @Test("a discovery response with status 404 raises the not found error")
-  func testA404FromTheDiscoveryEndpointRaisesANotFoundError() async throws {
+  func testADiscoveryResponseWithStatus404RaisesTheNotFoundError() async throws {
     let client = MockApiClient()
     client.responses.append(.success(makeResponse(body: "missing", statusCode: 404)))
     let auth = createAuthenticator()
@@ -871,8 +871,10 @@ import Testing
   /* A 503 on discovery is retried like any other idempotent request the transport sends. */
   // bhv: authoidc055
   @Test(
-    "a discovery request answered with 503 is sent again under the retry settings of the transport")
-  func testADiscoveryRequestAnsweredWith503IsSentAgainUnderTheRetrySettingsOfTheTransport()
+    "a discovery request answered with a 503 is sent again under the transport retry settings, and the authorization url is then built"
+  )
+  func
+    testADiscoveryRequestAnsweredWithA503IsSentAgainUnderTheTransportRetrySettingsAndTheAuthorizationUrlIsThenBuilt()
     async throws
   {
     var sent = 0
@@ -962,10 +964,11 @@ import Testing
   }
 
   /* A body that does not parse and a JSON value that is not an object each have one text, with no parser detail. */
-  // bhv: langswift104
+  // bhv: merged061
   @Test(
-    "a discovery body that does not parse and one that is not an object each have one fixed text")
-  func testADiscoveryBodyThatDoesNotParseAndOneThatIsNotAnObjectEachHaveOneFixedText() async throws
+    "a discovery document that does not parse raises the serialization error with no parser detail")
+  func testADiscoveryDocumentThatDoesNotParseRaisesTheSerializationErrorWithNoParserDetail()
+    async throws
   {
     let cases = [
       ("<html>", "OIDC discovery document is not valid JSON"),
@@ -1021,7 +1024,7 @@ import Testing
 
   /* The authorization URL carries an S256 PKCE challenge and a nonce. */
   // bhv: misc078
-  @Test("an open ID connect authorization URL carries an s 256 PKCE challenge and a nonce")
+  @Test("an Open ID Connect authorization URL carries an S256 PKCE challenge and a nonce")
   func testAnOpenIDConnectAuthorizationURLCarriesAnS256PKCEChallengeAndANonce() async throws {
     let client = MockApiClient()
     client.responses.append(.success(makeResponse(body: Self.discoveryJSON)))
@@ -1354,9 +1357,10 @@ import Testing
   /* A token restored before the first discovery lets the OpenID Connect authenticator authenticate without a code exchange, and a revoked one needs a new exchange. */
   // bhv: authoidc950
   @Test(
-    "a token restored before the first discovery needs no code exchange and a revoked one needs a new one"
+    "a token restored before discovery authenticates without a code exchange, and after it is revoked the authenticator raises the must-exchange-code error"
   )
-  func testATokenRestoredBeforeTheFirstDiscoveryNeedsNoCodeExchangeAndARevokedOneNeedsANewOne()
+  func
+    testATokenRestoredBeforeDiscoveryAuthenticatesWithoutACodeExchangeAndAfterItIsRevokedTheAuthenticatorRaisesTheMustExchangeCodeError()
     async throws
   {
     let client = MockApiClient()
@@ -1376,6 +1380,19 @@ import Testing
     )
     await #expect(throws: OAuth2AuthorizationCodeException.codeNotExchanged) {
       _ = try await auth.authHeaders()
+    }
+  }
+
+  // bhv: merged062
+  @Test("a discovery response with a failing status raises the matching error class")
+  func testADiscoveryResponseWithAFailingStatusRaisesTheMatchingErrorClass() async throws {
+    let client = MockApiClient()
+    client.responses.append(.success(makeResponse(body: "{}", statusCode: 404)))
+    let auth = createAuthenticator()
+    auth.setApiClient(client)
+
+    await #expect(throws: NotFoundException.self) {
+      _ = try await auth.buildAuthorizationURL(state: "my-state")
     }
   }
 }

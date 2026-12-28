@@ -9,8 +9,21 @@ import 'package:{{packageName}}/{{packageName}}.dart';
 String basic(String userinfo) => 'Basic ${base64Encode(utf8.encode(userinfo))}';
 
 void main() {
+  group('basic credentials validated at construction', () {
+    test('malformed basic credentials are rejected when the authenticator is built', tags: ['merged244'], () {
+      expect(
+        () => BasicAuthenticator(host: '{{{basePathLiteral}}}', username: 'us:er', password: 'pw'),
+        throwsA(isA<ArgumentError>().having(
+          (e) => e.message.toString(), 'message', contains("must not contain ':'"))),
+      );
+      expect(
+        () => BasicAuthenticator(host: '{{{basePathLiteral}}}', username: 'user', password: 'pw\nx'),
+        throwsA(isA<ArgumentError>()),
+      );
+    });
+  });
   group('BasicAuthenticator', () {
-    test('a password given as a secret is sent as the same bytes and never printed', tags: ['authsecret001'], () {
+    test('a credential given as a secret is sent as its plain value and never printed', tags: ['authsecret001'], () {
       final auth = BasicAuthenticator(
         host: 'https://api.example.com',
         username: 'alice',
@@ -235,7 +248,7 @@ void main() {
       expect(auth.toString(), isNot(contains('s3cret')));
     });
 
-    test('the basic authenticator hides its secrets when printed', tags: ['authbasic006'], () {
+    test('the string form of the basic scheme masks the password', tags: ['authbasic006'], () {
       final auth = BasicAuthenticator(
         host: 'https://api.example.com',
         username: 'alice',
@@ -247,7 +260,7 @@ void main() {
   });
 
   group('BasicAuthenticator encoding', () {
-    test('non-ASCII credentials are encoded as UTF-8', tags: ['authbasic004'], () {
+    test('non-ASCII credentials are encoded with the UTF-8 character set', tags: ['authbasic004'], () {
       final auth = BasicAuthenticator(
         host: 'https://api.example.com',
         username: 'ünïcødé',
@@ -318,7 +331,7 @@ void main() {
       });
     });
 
-    test('an empty environment variable for the admin basic scheme counts as unset', tags: ['authscheme004'], () {
+    test('an empty environment variable for the admin basic scheme counts as unset and fails naming it', tags: ['authscheme004'], () {
       expect(
         () => AdminBasicAuthenticator(
           host: 'https://api.example.com',
@@ -340,7 +353,7 @@ void main() {
       );
     });
 
-    test('generated basic scheme wrappers emit the same Basic header as the base authenticator', tags: ['authbasic019'], () {
+    test('generated basic scheme wrappers emit the same basic header as the base authenticator', tags: ['authbasic019'], () {
       final secret = ['s3', 'cret'].join();
       final base = BasicAuthenticator(
         host: 'https://api.example.com',
@@ -453,7 +466,7 @@ void main() {
       expect(auth.authorization('GET', '/'), isNull);
     });
 
-    test('unusable credentials are refused at construction and the password is masked', tags: ['authdigest706'], () {
+    test('unusable credentials fail at construction and the password is masked', tags: ['authdigest706'], () {
       final cases = [
         ('', 'pw', 'Digest username must not be empty'),
         ('al\nice', 'pw', 'Digest credentials must not contain a line break or NUL'),

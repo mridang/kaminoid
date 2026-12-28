@@ -141,6 +141,43 @@ int _number(String text) {
 int? _nullableNumber(String text) => text == 'null' ? null : _number(text);
 
 void main() {
+  group('event stream ids', () {
+    test(
+      'an event stream exposes the id of the last event it read',
+      tags: ['merged127'],
+      () async {
+        final parser = SseParser(
+          Stream<List<int>>.value(
+            utf8.encode('id: 7\ndata: first\n\nid: 8\ndata: second\n\n'),
+          ),
+          1024,
+        );
+        expect(parser.lastEventId, isEmpty);
+
+        await parser.next();
+        expect(parser.lastEventId, equals('7'));
+
+        await parser.next();
+        expect(parser.lastEventId, equals('8'));
+      },
+    );
+  });
+  group('the text form of a server sent event', () {
+    test(
+      'the text form of an event shows its name and id and never its data',
+      tags: ['merged335'],
+      () {
+        const event = ServerSentEvent<String>(
+          id: '7',
+          event: 'tick',
+          data: 'secret-payload',
+          raw: 'raw-text',
+        );
+        expect(event.toString(), equals('ServerSentEvent(event: tick, id: 7)'));
+        expect(event.toString(), isNot(contains('secret-payload')));
+      },
+    );
+  });
   group('EventStream', () {
     test(
       'a JSON Lines stream yields one decoded item per line and skips blank lines',
@@ -151,8 +188,8 @@ void main() {
     );
 
     test(
-      'the text form of a stream counts what it delivered',
-      tags: ['langdart106'],
+      'the text form of a stream counts the items it has delivered',
+      tags: ['merged337'],
       () async {
         final bytes = _bytes('abc');
         expect(
@@ -237,7 +274,7 @@ void main() {
     );
 
     test(
-      'a null item of a JSON Lines or JSON sequence stream raises the serialization error naming its line or record',
+      'a null item of a json lines or json sequence stream raises the serialization error naming its line or record',
       tags: ['streaming801'],
       () async {
         final lines = JsonLinesStream<int?>(
@@ -360,7 +397,7 @@ void main() {
     );
 
     test(
-      'a JSON sequence body with no record separator is a serialization error naming record 1',
+      'a JSON sequence body with no record separator is a serialization error naming the first record',
       tags: ['streaming038'],
       () async {
         await expectLater(
@@ -473,6 +510,24 @@ void main() {
     );
 
     test(
+      'the first boundary parameter of a multipart mixed response is used and a lone quote stays in the boundary',
+      tags: ['merged275'],
+      () async {
+        expect(
+          await _parts(
+            '--XYZ\n\na\n--XYZ--\n',
+            'multipart/mixed; boundary=XYZ; boundary=ABC',
+          ),
+          equals(['a']),
+        );
+        expect(
+          await _parts('--"\n\na\n--"--\n', 'multipart/mixed; boundary="'),
+          equals(['a']),
+        );
+      },
+    );
+
+    test(
       'a JSON stream is read in the framing of its response content type',
       tags: ['streaming045'],
       () async {
@@ -540,6 +595,18 @@ void main() {
             ),
           ),
         );
+        expect(await reader.moveNext(), isFalse);
+      },
+    );
+
+    test(
+      'an SSE stream read after it was closed ends with no items',
+      tags: ['merged128'],
+      () async {
+        final events = await _sse<String>(_Script(['data: one\n\n']), _fast);
+        final reader = StreamIterator(events);
+        await reader.cancel();
+
         expect(await reader.moveNext(), isFalse);
       },
     );

@@ -168,7 +168,7 @@ class DefaultApiClientTest {
     @Tag("misc033")
     @DisplayName(
         "a pinned CA file holding only a root accepts a server that also sends the intermediate")
-    void pinnedCAFileHoldingOnlyARootAcceptsAServerThatAlsoSendsTheIntermediate() throws Exception {
+    void pinnedCaFileHoldingOnlyARootAcceptsAServerThatAlsoSendsTheIntermediate() throws Exception {
       String pem = java.nio.file.Files.readString(java.nio.file.Path.of(CA_CERT_PATH));
       assertEquals(1, pem.split("BEGIN CERTIFICATE", -1).length - 1);
 
@@ -307,7 +307,7 @@ class DefaultApiClientTest {
     @Test
     @Tag("transport020")
     @DisplayName("a proxy URL with user and password in its userinfo carries proxy credentials")
-    void proxyURLWithUserAndPasswordInItsUserinfoCarriesProxyCredentials() throws Exception {
+    void proxyUrlWithUserAndPasswordInItsUserinfoCarriesProxyCredentials() throws Exception {
       TransportOptions transport =
           TransportOptions.builder().proxy("http://user:pass@127.0.0.1:3128").build();
       DefaultApiClient client = new DefaultApiClient(transport);
@@ -430,7 +430,8 @@ class DefaultApiClientTest {
 
     @Test
     @Tag("redirects002")
-    @DisplayName("a redirect chain inside the budget completes")
+    @DisplayName(
+        "a redirect chain that completes inside the timeout budget returns its final response.")
     void redirectChainInsideTheBudgetCompletes() {
       String chasmUrl = ChasmContainer.getBaseUrl();
       DefaultApiClient client =
@@ -452,7 +453,7 @@ class DefaultApiClientTest {
     @Tag("transport097")
     @DisplayName(
         "each Set-Cookie response line stays its own value, in order, and get returns the first")
-    void setCookieLinesStayUnjoinedInOrder() {
+    void eachSetCookieResponseLineStaysItsOwnValueInOrderAndGetReturnsTheFirst() {
       DefaultApiClient client = new DefaultApiClient();
       ApiHttpResponse response =
           client.sendRequest(
@@ -472,7 +473,7 @@ class DefaultApiClientTest {
     @Tag("transport003")
     @DisplayName(
         "a caller header in any letter case suppresses the injected User-Agent and X Request ID")
-    void callerHeaderInAnyLetterCaseSuppressesTheInjectedUserAgentAndXRequestID() {
+    void callerHeaderInAnyLetterCaseSuppressesTheInjectedUserAgentAndXRequestId() {
       DefaultApiClient client = new DefaultApiClient();
       ApiHttpResponse response =
           client.sendRequest(
@@ -491,7 +492,7 @@ class DefaultApiClientTest {
     @Test
     @Tag("transport012")
     @DisplayName("the configured User-Agent header is sent")
-    void injectsCustomUserAgentHeader() throws Exception {
+    void theConfiguredUserAgentHeaderIsSent() throws Exception {
       String chasmUrl = ChasmContainer.getBaseUrl();
 
       TransportOptions transport = TransportOptions.builder().userAgent("MyApp/1.0").build();
@@ -664,7 +665,7 @@ class DefaultApiClientTest {
     @Test
     @Tag("redirects004")
     @DisplayName("a redirect response is followed when redirects are enabled")
-    void followsRedirectsWhenEnabled() throws ApiException {
+    void redirectResponseIsFollowedWhenRedirectsAreEnabled() throws ApiException {
       String chasmUrl = ChasmContainer.getBaseUrl();
 
       TransportOptions transport = TransportOptions.builder().followRedirects(true).build();
@@ -715,7 +716,7 @@ class DefaultApiClientTest {
     @Test
     @Tag("redirects005")
     @DisplayName("a 303 redirect switches the method to GET and drops the body")
-    void redirect303SwitchesToGETAndDropsBody() throws Exception {
+    void a303RedirectSwitchesTheMethodToGetAndDropsTheBody() throws Exception {
       String chasmUrl = ChasmContainer.getBaseUrl();
 
       TransportOptions transport =
@@ -741,7 +742,7 @@ class DefaultApiClientTest {
     @Test
     @Tag("retries012")
     @DisplayName("a multipart body is replayed on a 307 redirect")
-    void multipartBodyReplayedOn307Redirect() throws Exception {
+    void multipartBodyIsReplayedOnA307Redirect() throws Exception {
       String chasmUrl = ChasmContainer.getBaseUrl();
 
       TransportOptions transport =
@@ -1114,7 +1115,7 @@ class DefaultApiClientTest {
     @Tag("transport004")
     @DisplayName(
         "a br response is decoded with the SDK codec where available or a registered br decoder")
-    void brResponseIsDecodedWithTheSDKCodecWhereAvailableOrARegisteredBrDecoder()
+    void brResponseIsDecodedWithTheSdkCodecWhereAvailableOrARegisteredBrDecoder()
         throws ApiException {
       DefaultApiClient client = new DefaultApiClient();
       HashMap<String, String> headers = new HashMap<>();
@@ -1127,8 +1128,8 @@ class DefaultApiClientTest {
 
     @Test
     @Tag("transport006")
-    @DisplayName("a zstd response body is decompressed")
-    void zstdResponseBodyIsDecompressed() throws ApiException {
+    @DisplayName("a zstd response from the fixture server is decompressed")
+    void zstdResponseFromTheFixtureServerIsDecompressed() throws ApiException {
       DefaultApiClient client = new DefaultApiClient();
       HashMap<String, String> headers = new HashMap<>();
       headers.put("Accept-Encoding", "zstd");
@@ -1322,7 +1323,7 @@ class DefaultApiClientTest {
     @Tag("misc268")
     @DisplayName(
         "a server certificate from a trusted CA is still rejected when the hostname does not match")
-    void serverCertificateFromATrustedCAIsStillRejectedWhenTheHostnameDoesNotMatch()
+    void serverCertificateFromATrustedCaIsStillRejectedWhenTheHostnameDoesNotMatch()
         throws Exception {
       int httpsPort = java.net.URI.create(ChasmContainer.getHttpsBaseUrl()).getPort();
       TransportOptions transport =
@@ -1358,9 +1359,8 @@ class DefaultApiClientTest {
 
     @Test
     @Tag("misc270")
-    @DisplayName(
-        "a missing CA certificate file is rejected even when verification is off naming the file")
-    void missingCACertificateFileIsRejectedEvenWhenVerificationIsOffNamingTheFile() {
+    @DisplayName("a missing or invalid ca certificate file is refused when the client is built")
+    void missingCaCertificateFileIsRejectedEvenWhenVerificationIsOffNamingTheFile() {
       TransportOptions transport =
           TransportOptions.builder().verifySsl(false).caCertPath("/nonexistent/ca.pem").build();
 
@@ -1475,7 +1475,7 @@ class DefaultApiClientTest {
   @Tag("misc285")
   @DisplayName(
       "a response with an encoding the SDK cannot decode is refused with the unsupported message")
-  void responseWithAnEncodingTheSDKCannotDecodeIsRefusedWithTheUnsupportedMessage()
+  void responseWithAnEncodingTheSdkCannotDecodeIsRefusedWithTheUnsupportedMessage()
       throws Exception {
     String message = "Unsupported Content-Encoding 'x-unknown'";
     ChasmContainer.Mount server =
@@ -1576,8 +1576,8 @@ class DefaultApiClientTest {
 
     @Test
     @Tag("transport084")
-    @DisplayName("cancelling a call through its thread handle stops the request at once")
-    void cancellingThroughTheHandleStopsTheRequest() throws Exception {
+    @DisplayName("cancelling a call through its own handle stops the request at once")
+    void cancellingACallThroughItsOwnHandleStopsTheRequestAtOnce() throws Exception {
       String chasmUrl = ChasmContainer.getBaseUrl();
       DefaultApiClient client =
           new DefaultApiClient(TransportOptions.builder().timeout(20000).build());
@@ -1634,7 +1634,7 @@ class DefaultApiClientTest {
     @Test
     @Tag("transport087")
     @DisplayName("a connection that cannot be established raises the SDKs network error")
-    void connectionThatCannotBeEstablishedRaisesTheSDKsNetworkError() throws Exception {
+    void connectionThatCannotBeEstablishedRaisesTheSdksNetworkError() throws Exception {
       try (java.net.Socket refusing = DefaultApiClientUnitTest.refusingPort()) {
         DefaultApiClient client = new DefaultApiClient();
         assertThrows(
@@ -1666,7 +1666,7 @@ class DefaultApiClientTest {
     @DisplayName(
         "a response whose Content-Encoding does not match its body raises the API error not a"
             + " crash")
-    void responseWhoseContentEncodingDoesNotMatchItsBodyRaisesTheAPIErrorNotACrash()
+    void responseWhoseContentEncodingDoesNotMatchItsBodyRaisesTheApiErrorNotACrash()
         throws Exception {
       ChasmContainer.Mount server =
           ChasmContainer.mount(
@@ -1715,7 +1715,7 @@ class DefaultApiClientTest {
     @Test
     @Tag("transport092")
     @DisplayName("a caller supplied HTTP client or connection pool receives the SDKs request")
-    void callerSuppliedHTTPClientOrConnectionPoolReceivesTheSDKsRequest() throws Exception {
+    void callerSuppliedHttpClientOrConnectionPoolReceivesTheSdksRequest() throws Exception {
       java.util.concurrent.atomic.AtomicInteger hits =
           new java.util.concurrent.atomic.AtomicInteger();
       com.sun.net.httpserver.HttpServer proxy =
@@ -1750,7 +1750,7 @@ class DefaultApiClientTest {
     @DisplayName(
         "a server certificate signed by another CA than the configured one is rejected as a network"
             + " error")
-    void serverCertificateSignedByAnotherCAThanTheConfiguredOneIsRejectedAsANetworkError()
+    void serverCertificateSignedByAnotherCaThanTheConfiguredOneIsRejectedAsANetworkError()
         throws Exception {
       javax.net.ssl.TrustManagerFactory factory =
           javax.net.ssl.TrustManagerFactory.getInstance(
@@ -1779,8 +1779,9 @@ class DefaultApiClientTest {
 
     @Test
     @Tag("serialization119")
-    @DisplayName("a response body decodes with its declared charset falling back to UTF-8")
-    void responseBodyDecodesWithItsDeclaredCharsetFallingBackToUTF8() throws Exception {
+    @DisplayName(
+        "a response body decodes with its declared charset and falls back to UTF-8 otherwise")
+    void responseBodyDecodesWithItsDeclaredCharsetAndFallsBackToUtf8Otherwise() throws Exception {
       assertEquals(
           "café",
           bodyWithContentType(

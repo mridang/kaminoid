@@ -304,6 +304,22 @@ func TestConfiguration_AServerURLTemplateResolvesItsVariablesToTheirDefaults(t *
 // bhv: config001
 func TestConfiguration_ABaseURLSetOnTheBuilderTakesPrecedenceOverAChosenServer(t *testing.T) {
 	t.Parallel()
+	server := {{packageName}}.NewServerConfiguration("https://api.example.com", "", nil)
+	builder, err := {{packageName}}.NewConfigurationBuilder().Server(server, nil)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	config := builder.BaseURL("https://override.example.com").Build()
+
+	if config.BaseURL() != "https://override.example.com" {
+		t.Errorf("expected the explicit base URL, got %q", config.BaseURL())
+	}
+}
+
+// bhv: merged288
+func TestConfiguration_TheLastBaseURLSetOnTheBuilderWins(t *testing.T) {
+	t.Parallel()
 	config := {{packageName}}.NewConfigurationBuilder().
 		BaseURL("https://original.example.com").
 		BaseURL("https://override.example.com").
@@ -311,6 +327,26 @@ func TestConfiguration_ABaseURLSetOnTheBuilderTakesPrecedenceOverAChosenServer(t
 
 	if config.BaseURL() != "https://override.example.com" {
 		t.Errorf("expected overridden base URL, got %q", config.BaseURL())
+	}
+}
+
+// Changing a builder after Build leaves the configuration it built unchanged.
+// bhv: merged229
+func TestConfiguration_ChangingABuilderAfterBuildLeavesTheBuiltConfigurationUnchanged(t *testing.T) {
+	t.Parallel()
+	builder := {{packageName}}.NewConfigurationBuilder().BaseURL("https://first.example.com").DefaultHeader("X-First", "1")
+	config := builder.Build()
+	builder.BaseURL("https://second.example.com").DefaultHeader("X-Later", "2")
+
+	if config.BaseURL() != "https://first.example.com" {
+		t.Errorf("expected base URL %q, got %q", "https://first.example.com", config.BaseURL())
+	}
+	headers := config.DefaultHeaders()
+	if _, found := headers["X-Later"]; found {
+		t.Error("expected the header set after Build to be absent from the built configuration")
+	}
+	if headers["X-First"] != "1" {
+		t.Errorf("expected the header set before Build, got %v", headers)
 	}
 }
 
@@ -442,8 +478,8 @@ func TestConfiguration_AConfigurationBuiltThroughTheBuilderReturnsTheBaseURLSetO
 	}
 }
 
-// bhv: langgo030
-func TestConfiguration_ConfigurationCallHookIsHeldByTheConfigurationAndUnsetByDefault(t *testing.T) {
+// bhv: merged264
+func TestConfiguration_TheBuilderStoresTheCallHookOnTheConfigurationItBuilds(t *testing.T) {
 	t.Parallel()
 	hook := {{packageName}}.CallHookFunc(func(ctx context.Context, info {{packageName}}.CallInfo, headers map[string]string) ({{packageName}}.CallObserver, error) {
 		return nil, nil
@@ -556,5 +592,37 @@ func TestConfiguration_TheTextFormOfAConfigurationMasksADefaultQueryParameterWho
 	config.DefaultQueryParams()["tenant"] = "changed"
 	if got := config.DefaultQueryParams()["tenant"]; got != "shown-value" {
 		t.Errorf("expected the held value to stay, got %v", got)
+	}
+}
+
+// bhv: merged038
+func TestConfiguration_AConfigurationHasNoCallHookUntilOneIsSet(t *testing.T) {
+	t.Parallel()
+	if hook := {{packageName}}.NewConfigurationBuilder().Build().CallHook(); hook != nil {
+		t.Errorf("expected no call hook on a fresh configuration, got %T", hook)
+	}
+}
+
+// bhv: merged253
+func TestConfiguration_PassingNullToTheBuilderClearsTheCallHook(t *testing.T) {
+	t.Parallel()
+	hook := {{packageName}}.CallHookFunc(func(ctx context.Context, info {{packageName}}.CallInfo, headers map[string]string) ({{packageName}}.CallObserver, error) {
+		return nil, nil
+	})
+	cleared := {{packageName}}.NewConfigurationBuilder().CallHook(hook).CallHook(nil).Build()
+	if cleared.CallHook() != nil {
+		t.Error("expected passing nil to the builder to clear the call hook")
+	}
+}
+
+// bhv: merged265
+func TestConfiguration_TheCallHookSetterReturnsTheSameBuilderSoCallsChain(t *testing.T) {
+	t.Parallel()
+	builder := {{packageName}}.NewConfigurationBuilder()
+	hook := {{packageName}}.CallHookFunc(func(ctx context.Context, info {{packageName}}.CallInfo, headers map[string]string) ({{packageName}}.CallObserver, error) {
+		return nil, nil
+	})
+	if builder.CallHook(hook) != builder {
+		t.Error("expected CallHook to return the same builder so the calls chain")
 	}
 }

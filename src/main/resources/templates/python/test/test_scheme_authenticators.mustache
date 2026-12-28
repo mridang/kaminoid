@@ -74,8 +74,16 @@ def _scheme_by_name(class_name: str) -> Tuple[str, str, List[Tuple[str, str]]]:
     raise AssertionError(class_name + ' is not a generated scheme authenticator')
 
 
+@pytest.mark.bhv("authscheme010")
+def test_every_scheme_counts_an_empty_environment_variable_as_unset_and_fails_naming_it(
+    environment: Any,
+) -> None:
+    for module, name, variables, _bearer, _basic, _api_key in SCHEMES:
+        _assert_each_empty_variable_is_unset(environment, module, name, variables)
+
+
 @pytest.mark.bhv("authscheme003")
-def test_a_scheme_authenticator_fails_at_construction_naming_its_variable_when_it_is_empty(
+def test_every_scheme_fails_at_construction_naming_its_variable_when_it_is_empty(
     environment: Any,
 ) -> None:
     for module, name, variables, _bearer, _basic, _api_key in SCHEMES:
@@ -83,7 +91,7 @@ def test_a_scheme_authenticator_fails_at_construction_naming_its_variable_when_i
 
 
 @pytest.mark.bhv("authscheme004")
-def test_an_empty_environment_variable_for_the_admin_basic_scheme_counts_as_unset(
+def test_an_empty_environment_variable_for_the_admin_basic_scheme_counts_as_unset_and_fails_naming_it(
     environment: Any,
 ) -> None:
     module, name, variables = _scheme_by_name('AdminBasicAuthenticator')
@@ -91,7 +99,7 @@ def test_an_empty_environment_variable_for_the_admin_basic_scheme_counts_as_unse
 
 
 @pytest.mark.bhv("authscheme005")
-def test_an_empty_environment_variable_for_the_api_key_header_scheme_counts_as_unset(
+def test_a_generic_authenticator_with_an_empty_environment_variable_fails_naming_that_variable(
     environment: Any,
 ) -> None:
     module, name, variables = _scheme_by_name('ApiKeyHeaderAuthenticator')
@@ -107,7 +115,7 @@ def test_an_empty_environment_variable_for_the_api_key_query_scheme_counts_as_un
 
 
 @pytest.mark.bhv("authscheme007")
-def test_an_empty_environment_variable_for_the_session_cookie_scheme_counts_as_unset(
+def test_an_empty_session_cookie_variable_counts_as_unset_and_fails_naming_it(
     environment: Any,
 ) -> None:
     module, name, variables = _scheme_by_name('SessionCookieAuthenticator')
@@ -115,7 +123,7 @@ def test_an_empty_environment_variable_for_the_session_cookie_scheme_counts_as_u
 
 
 @pytest.mark.bhv("authscheme008")
-def test_an_empty_environment_variable_for_the_sso_auth_scheme_counts_as_unset(
+def test_an_empty_sso_auth_credential_variable_makes_construction_fail_and_the_error_names_it(
     environment: Any,
 ) -> None:
     module, name, variables = _scheme_by_name('SsoAuthAuthenticator')
@@ -147,15 +155,6 @@ def test_the_client_provides_a_generated_wrapper_class_for_every_security_scheme
 @pytest.mark.parametrize('module,name,variables,bearer,basic,api_key', SCHEMES)
 class TestSchemeAuthenticatorEnvironment:
 
-    @pytest.mark.bhv("langpython189")
-    def test_it_builds_from_its_environment_variables_alone(
-        self, environment: Any, module: str, name: str,
-        variables: List[Tuple[str, str]], bearer: bool, basic: bool, api_key: bool,
-    ) -> None:
-        _set_all(environment, variables)
-
-        assert _scheme_class(module, name)(HOST) is not None
-
     @pytest.mark.bhv("authscheme002")
     def test_explicit_arguments_need_no_environment(
         self, environment: Any, module: str, name: str,
@@ -164,16 +163,6 @@ class TestSchemeAuthenticatorEnvironment:
         _clear(environment, variables)
 
         assert _scheme_class(module, name)(HOST, **_explicit(variables)) is not None
-
-    @pytest.mark.bhv("langpython190")
-    def test_a_missing_credential_names_its_variable(
-        self, environment: Any, module: str, name: str,
-        variables: List[Tuple[str, str]], bearer: bool, basic: bool, api_key: bool,
-    ) -> None:
-        _clear(environment, variables)
-
-        with pytest.raises(ValueError, match=variables[0][1]):
-            _scheme_class(module, name)(HOST)
 
     @pytest.mark.bhv("authbasic012")
     def test_an_empty_variable_counts_as_unset(
@@ -197,6 +186,17 @@ class TestSchemeAuthenticatorEnvironment:
 
             with pytest.raises(ValueError, match=missing):
                 _scheme_class(module, name)(HOST)
+
+        _set_all(environment, variables)
+        authenticator = _scheme_class(module, name)(HOST)
+        values = ['value-' + variable for _, variable in variables]
+        if bearer:
+            assert authenticator.get_auth_headers()['Authorization'] == 'Bearer ' + values[0]
+        if basic:
+            assert authenticator.username == values[0]
+            assert authenticator.password.{{secretAccessor}}() == values[1]
+        if api_key:
+            assert authenticator.api_key.{{secretAccessor}}() == values[0]
 
     @pytest.mark.bhv("misc208")
     def test_an_environment_variable_set_to_an_empty_value_is_treated_as_unset_by_the_implicit_authenticator(
@@ -233,18 +233,8 @@ class TestBearerSchemeAuthenticator:
 
         assert authenticator.get_auth_headers()['Authorization'] == 'Bearer explicit'
 
-    @pytest.mark.bhv("langpython191")
-    def test_the_environment_supplies_the_token(
-        self, environment: Any, module: str, name: str, variables: List[Tuple[str, str]]
-    ) -> None:
-        environment.set(variables[0][1], 'from-environment')
-
-        authenticator = _scheme_class(module, name)(HOST)
-
-        assert authenticator.get_auth_headers()['Authorization'] == 'Bearer from-environment'
-
     @pytest.mark.bhv("authscheme010")
-    def test_an_empty_bearer_scheme_environment_variable_counts_as_unset_and_fails_naming_it(
+    def test_every_bearer_scheme_counts_an_empty_environment_variable_as_unset_and_fails_naming_it(
         self, environment: Any, module: str, name: str, variables: List[Tuple[str, str]]
     ) -> None:
         environment.set(variables[0][1], '')
@@ -253,7 +243,7 @@ class TestBearerSchemeAuthenticator:
             _scheme_class(module, name)(HOST)
 
     @pytest.mark.bhv("authscheme011")
-    def test_an_empty_environment_variable_of_a_second_bearer_scheme_counts_as_unset_and_fails_naming_it(
+    def test_an_empty_environment_variable_for_a_bearer_scheme_counts_as_unset_and_fails_naming_it(
         self, environment: Any, module: str, name: str, variables: List[Tuple[str, str]]
     ) -> None:
         _assert_each_empty_variable_is_unset(environment, module, name, variables)
@@ -343,18 +333,6 @@ class TestBasicSchemeAuthenticator:
         assert authenticator.username == 'explicit-user'
         assert authenticator.password.{{secretAccessor}}() == 'explicit-pass'
 
-    @pytest.mark.bhv("langpython192")
-    def test_the_environment_supplies_the_username_and_password(
-        self, environment: Any, module: str, name: str, variables: List[Tuple[str, str]]
-    ) -> None:
-        _set_all(environment, variables)
-
-        authenticator = _scheme_class(module, name)(HOST)
-
-        assert authenticator.username == 'value-' + variables[0][1]
-        assert authenticator.password.{{secretAccessor}}() == 'value-' + variables[1][1]
-
-
     @pytest.mark.bhv("authbasic019")
     def test_generated_basic_scheme_wrappers_emit_the_same_basic_header_as_the_base_authenticator(
         self, environment: Any, module: str, name: str, variables: List[Tuple[str, str]]
@@ -393,17 +371,6 @@ class TestApiKeySchemeAuthenticator:
 
         assert authenticator.api_key.{{secretAccessor}}() == 'explicit'
 
-    @pytest.mark.bhv("langpython193")
-    def test_the_environment_supplies_the_key(
-        self, environment: Any, module: str, name: str, variables: List[Tuple[str, str]]
-    ) -> None:
-        environment.set(variables[0][1], 'from-environment')
-
-        authenticator = _scheme_class(module, name)(HOST)
-
-        assert authenticator.api_key.{{secretAccessor}}() == 'from-environment'
-
-
     @pytest.mark.bhv("authapikey021")
     def test_an_api_key_is_read_from_the_environment_when_none_is_passed_and_a_passed_key_wins(
         self, environment: Any, module: str, name: str,
@@ -415,7 +382,7 @@ class TestApiKeySchemeAuthenticator:
         assert _scheme_class(module, name)(HOST, 'explicit').api_key.{{secretAccessor}}() == 'explicit'
 
     @pytest.mark.bhv("authscheme012")
-    def test_an_empty_api_key_scheme_environment_variable_counts_as_unset_and_fails_naming_it(
+    def test_the_internal_api_key_scheme_treats_an_empty_variable_as_unset_and_names_it(
         self, environment: Any, module: str, name: str,
         variables: List[Tuple[str, str]],
     ) -> None:
@@ -449,7 +416,7 @@ IMPLICIT_SCHEMES = _with_flow('implicit')
 class TestClientCredentialsSchemeEnvironment:
 
     @pytest.mark.bhv("authscheme013")
-    def test_an_empty_client_credentials_environment_variable_counts_as_unset_and_fails_naming_it(
+    def test_an_empty_environment_variable_for_the_client_credentials_scheme_counts_as_unset_and_fails_naming_it(
         self, environment: Any, module: str, name: str, variables: List[Tuple[str, str]]
     ) -> None:
         _assert_each_empty_variable_is_unset(environment, module, name, variables)
@@ -459,7 +426,7 @@ class TestClientCredentialsSchemeEnvironment:
 class TestPasswordSchemeEnvironment:
 
     @pytest.mark.bhv("authscheme014")
-    def test_an_empty_password_scheme_environment_variable_counts_as_unset_and_fails_naming_it(
+    def test_an_empty_password_scheme_variable_counts_as_unset_and_fails_naming_it(
         self, environment: Any, module: str, name: str, variables: List[Tuple[str, str]]
     ) -> None:
         _assert_each_empty_variable_is_unset(environment, module, name, variables)
@@ -479,7 +446,7 @@ class TestAuthorizationCodeSchemeEnvironment:
 class TestImplicitSchemeEnvironment:
 
     @pytest.mark.bhv("authscheme016")
-    def test_an_empty_implicit_scheme_environment_variable_counts_as_unset_and_fails_naming_it(
+    def test_every_implicit_scheme_counts_an_empty_environment_variable_as_unset_and_fails_naming_it(
         self, environment: Any, module: str, name: str, variables: List[Tuple[str, str]]
     ) -> None:
         _assert_each_empty_variable_is_unset(environment, module, name, variables)

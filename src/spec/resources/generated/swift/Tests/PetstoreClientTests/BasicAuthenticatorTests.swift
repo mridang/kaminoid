@@ -19,7 +19,7 @@ import Testing
 
   // bhv: authbasic011
   @Test("valid credentials produce basic header")
-  func testValidCredentialsProduceABasicAuthorizationHeader() async throws {
+  func testValidCredentialsProduceBasicHeader() async throws {
     let auth = try BasicAuthenticator(
       host: "https://api.example.com",
       username: "alice",
@@ -58,8 +58,8 @@ import Testing
 
   /* Non-ASCII credentials are sent as their UTF-8 bytes. */
   // bhv: authbasic004
-  @Test("Non-ASCII credentials are encoded as UTF-8")
-  func testNonASCIICredentialsAreEncodedAsUTF8() async throws {
+  @Test("non-ASCII credentials are encoded with the UTF-8 character set")
+  func testNonAsciiCredentialsAreEncodedWithTheUtf8CharacterSet() async throws {
     let auth = try BasicAuthenticator(
       host: "https://api.example.com",
       username: "\u{FC}n\u{EF}c\u{F8}d\u{E9}",
@@ -115,7 +115,7 @@ import Testing
    * representation must never expose the stored password. */
   // bhv: authbasic005
   @Test("the string form of a basic authenticator never contains the password")
-  func testPasswordIsNotLeakedInDefaultToString() async throws {
+  func testTheStringFormOfABasicAuthenticatorNeverContainsThePassword() async throws {
     let auth = try BasicAuthenticator(
       host: "https://api.example.com",
       username: "alice",
@@ -125,8 +125,8 @@ import Testing
   }
 
   // bhv: authbasic006
-  @Test("the string form of the authenticator masks its secret")
-  func testTheStringFormOfTheAuthenticatorMasksItsSecret() async throws {
+  @Test("the string form of an oauth scheme masks the client secret")
+  func testTheStringFormOfAnOauthSchemeMasksTheClientSecret() async throws {
     let auth = try BasicAuthenticator(
       host: "https://api.example.com",
       username: "alice",
@@ -164,8 +164,8 @@ import Testing
     ("alice", XMLSafeArgument("NUL in password", "s3c\u{0}ret")),
     ("ali:ce", XMLSafeArgument("plain password, colon in username", "s3cret")),
   ])
-  // bhv: langswift016
-  func testBasicCredentialsThatCannotBeEncodedAreRejectedWhenTheAuthenticatorIsBuilt(
+  // bhv: merged244
+  func testMalformedBasicCredentialsAreRejectedWhenTheAuthenticatorIsBuilt(
     username: String, password: XMLSafeArgument
   ) {
     let error = #expect(throws: ConfigurationException.self) {
@@ -240,7 +240,7 @@ import Testing
     }
   }
 
-  /* Each basic authenticator reads its credentials from the environment when none are passed, and an explicit pair wins. */
+  /* Each basic authenticator reads its credentials from the environment when none are passed. */
   // bhv: authbasic001
   @Test("basic credentials are read from the environment when none are passed")
   func testBasicCredentialsAreReadFromTheEnvironmentWhenNoneArePassed() async throws {
@@ -253,14 +253,6 @@ import Testing
         ])
       let envEncoded = Data("env-username:env-password".utf8).base64EncodedString()
       #expect(await fromEnvironment.authHeaders() == ["Authorization": "Basic \(envEncoded)"])
-      let explicit = try PetStoreBasicAuthenticator(
-        host: "https://api.example.com", username: "alice", password: "explicit-value",
-        environment: [
-          "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME": "env-username",
-          "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD": "env-password",
-        ])
-      let explicitEncoded = Data("alice:explicit-value".utf8).base64EncodedString()
-      #expect(await explicit.authHeaders() == ["Authorization": "Basic \(explicitEncoded)"])
     }
     do {
       let fromEnvironment = try AdminBasicAuthenticator(
@@ -271,6 +263,24 @@ import Testing
         ])
       let envEncoded = Data("env-username:env-password".utf8).base64EncodedString()
       #expect(await fromEnvironment.authHeaders() == ["Authorization": "Basic \(envEncoded)"])
+    }
+  }
+
+  /* An explicit pair wins over the pair the environment holds. */
+  // bhv: authbasic013
+  @Test("explicit credentials win over the environment")
+  func testExplicitCredentialsWinOverTheEnvironment() async throws {
+    do {
+      let explicit = try PetStoreBasicAuthenticator(
+        host: "https://api.example.com", username: "alice", password: "explicit-value",
+        environment: [
+          "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME": "env-username",
+          "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD": "env-password",
+        ])
+      let explicitEncoded = Data("alice:explicit-value".utf8).base64EncodedString()
+      #expect(await explicit.authHeaders() == ["Authorization": "Basic \(explicitEncoded)"])
+    }
+    do {
       let explicit = try AdminBasicAuthenticator(
         host: "https://api.example.com", username: "alice", password: "explicit-value",
         environment: [
@@ -435,7 +445,7 @@ import Testing
 
   /* A Basic username may not contain a colon, because the colon separates it from the password. */
   // bhv: auth036
-  @Test("a basic authenticator rejects a username containing a colon with an error")
+  @Test("a Basic authenticator rejects a username containing a colon with an error")
   func testABasicAuthenticatorRejectsAUsernameContainingAColonWithAnError() {
     #expect(throws: ConfigurationException.self) {
       _ = try BasicAuthenticator(
@@ -446,7 +456,7 @@ import Testing
   /* The Basic and Bearer scheme authenticators send the same header as their base authenticators and reject invalid input the same way. */
   // bhv: misc193
   @Test(
-    "the basic and bearer scheme authenticators send the same header as their base authenticators")
+    "the Basic and Bearer scheme authenticators send the same header as their base authenticators")
   func testTheBasicAndBearerSchemeAuthenticatorsSendTheSameHeaderAsTheirBaseAuthenticators()
     async throws
   {
@@ -626,7 +636,7 @@ import Testing
     ),
   ])
   // bhv: authdigest706
-  func testDigestCredentialsAreCheckedAtConstruction(
+  func testUnusableCredentialsFailAtConstructionAndThePasswordIsMasked(
     username: String, password: XMLSafeArgument, message: String
   ) throws {
     #expect(throws: ConfigurationException.invalidArgument(message)) {

@@ -18,11 +18,20 @@ class SecretStringTest {
     @Test
     @Tag("secretstring001")
     @DisplayName("every default text form prints the placeholder and never the value")
-    fun everyDefaultFormPrintsThePlaceholder() {
+    fun everyDefaultTextFormPrintsThePlaceholderAndNeverTheValue() {
         val secret = SecretString("hunter2")
         assertEquals("***", secret.toString())
         assertEquals("***", "$secret")
         assertEquals("[***]", listOf(secret).toString())
+    }
+
+    @Test
+    @Tag("merged189")
+    @DisplayName("a secret held in a nested value prints as the placeholder at any depth")
+    fun aSecretHeldInANestedValuePrintsAsThePlaceholderAtAnyDepth() {
+        val secret = SecretString("hunter2")
+        assertEquals("[[***]]", listOf(listOf(secret)).toString())
+        assertFalse(mapOf("k" to listOf(mapOf("v" to secret))).toString().contains("hunter2"))
     }
 
     @Test
@@ -34,10 +43,31 @@ class SecretStringTest {
 
     @Test
     @Tag("secretstring003")
-    @DisplayName("equality compares the values")
-    fun equalityComparesTheValues() {
+    @DisplayName("a secret is built from a plain string and equality compares the values")
+    fun aSecretIsBuiltFromAPlainStringAndEqualityComparesTheValues() {
+        val secret = SecretString("hunter2")
+        assertEquals("hunter2", secret.expose())
+        assertEquals(SecretString("hunter2"), secret)
+        assertNotEquals(SecretString("hunter3"), secret)
+    }
+
+    @Test
+    @Tag("secretstring003")
+    @DisplayName("two secrets with the same value are equal")
+    fun twoSecretsWithTheSameValueAreEqual() {
         assertEquals(SecretString("a"), SecretString("a"))
         assertEquals(SecretString("a").hashCode(), SecretString("a").hashCode())
         assertNotEquals(SecretString("a"), SecretString("b"))
+    }
+
+    @Test
+    @Tag("merged293")
+    @DisplayName("the native serialisation of a secret is refused so the value is never written")
+    fun theNativeSerialisationOfASecretIsRefusedSoTheValueIsNeverWritten() {
+        val bytes = java.io.ByteArrayOutputStream()
+        assertThrows(java.io.NotSerializableException::class.java) {
+            java.io.ObjectOutputStream(bytes).use { it.writeObject(SecretString("hunter2")) }
+        }
+        assertFalse(bytes.toString(Charsets.ISO_8859_1).contains("hunter2"))
     }
 }

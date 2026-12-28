@@ -107,7 +107,7 @@ class OpenIdConnectAuthenticatorTest {
   @Test
   @Tag("authoidc010")
   @DisplayName("the OpenID Connect authenticator fetches the discovery document")
-  void fetchesDiscoveryDocument() {
+  void theOpenidConnectAuthenticatorFetchesTheDiscoveryDocument() {
     AtomicReference<String> capturedMethod = new AtomicReference<>();
     AtomicReference<String> capturedUrl = new AtomicReference<>();
     ApiClient client =
@@ -218,10 +218,11 @@ class OpenIdConnectAuthenticatorTest {
   @Test
   @Tag("authoidc055")
   @DisplayName(
-      "a discovery request answered with 503 is sent again under the retry settings of the"
-          + " transport")
-  void discoveryRequestAnsweredWith503IsSentAgainUnderTheRetrySettingsOfTheTransport()
-      throws Exception {
+      "a discovery request answered with a 503 is sent again under the transport retry settings,"
+          + " and the authorization url is then built")
+  void
+      discoveryRequestAnsweredWithA503IsSentAgainUnderTheTransportRetrySettingsAndTheAuthorizationUrlIsThenBuilt()
+          throws Exception {
     java.util.concurrent.atomic.AtomicInteger sent =
         new java.util.concurrent.atomic.AtomicInteger();
     com.sun.net.httpserver.HttpServer server =
@@ -345,8 +346,8 @@ class OpenIdConnectAuthenticatorTest {
 
   @Test
   @Tag("authoauthtwotokenmgr030")
-  @DisplayName("raises when no api client injected")
-  void throwsWhenNoApiClientInjected() {
+  @DisplayName("a call without an injected api client raises an error")
+  void callWithoutAnInjectedApiClientRaisesAnError() {
     OpenIdConnectAuthenticator auth = createAuthenticator();
 
     assertThrowsExactly(IllegalStateException.class, () -> auth.buildAuthorizationUrl(null));
@@ -354,8 +355,8 @@ class OpenIdConnectAuthenticatorTest {
 
   @Test
   @Tag("authoauthtwoauthcode014")
-  @DisplayName("the authenticator host is the configured host")
-  void getHostReturnsConfiguredHost() {
+  @DisplayName("the authenticator reports the host it was configured with")
+  void theAuthenticatorReportsTheHostItWasConfiguredWith() {
     OpenIdConnectAuthenticator auth = createAuthenticator();
 
     assertEquals("https://api.example.com", auth.getHost());
@@ -364,7 +365,7 @@ class OpenIdConnectAuthenticatorTest {
   @Test
   @Tag("authoidc027")
   @DisplayName("a discovery response with a non-2xx status raises an error")
-  void throwsWhenDiscoveryReturnsANon2xxStatus() {
+  void discoveryResponseWithANon2xxStatusRaisesAnError() {
     ApiClient client =
         (method, url, headers, body) ->
             new ApiHttpResponse(
@@ -386,7 +387,7 @@ class OpenIdConnectAuthenticatorTest {
   @Test
   @Tag("authoidc007")
   @DisplayName("a discovery response with status 404 raises the not found error")
-  void discovery404RaisesNotFoundException() {
+  void discoveryResponseWithStatus404RaisesTheNotFoundError() {
     ApiClient client =
         (method, url, headers, body) ->
             new ApiHttpResponse(404, "not found", ApiHttpResponse.ResponseHeaders.empty());
@@ -423,7 +424,7 @@ class OpenIdConnectAuthenticatorTest {
   @Test
   @Tag("authoidc024")
   @DisplayName("a discovery issuer that does not match the discovery URL is refused")
-  void throwsWhenDiscoveryIssuerDoesNotMatchTheDiscoveryUrl() {
+  void discoveryIssuerThatDoesNotMatchTheDiscoveryUrlIsRefused() {
     ApiClient client =
         (method, url, headers, body) ->
             new ApiHttpResponse(
@@ -651,7 +652,7 @@ class OpenIdConnectAuthenticatorTest {
   @Test
   @Tag("authoidc025")
   @DisplayName("a discovery document without an authorization endpoint is refused")
-  void throwsWhenDiscoveryMissingAuthorizationEndpoint() {
+  void discoveryDocumentWithoutAnAuthorizationEndpointIsRefused() {
     ApiClient client =
         (method, url, headers, body) ->
             new ApiHttpResponse(
@@ -674,7 +675,7 @@ class OpenIdConnectAuthenticatorTest {
   @Test
   @Tag("authoidc026")
   @DisplayName("a discovery document without a token endpoint is refused")
-  void throwsWhenDiscoveryMissingTokenEndpoint() {
+  void discoveryDocumentWithoutATokenEndpointIsRefused() {
     ApiClient client =
         (method, url, headers, body) ->
             new ApiHttpResponse(
@@ -794,8 +795,9 @@ class OpenIdConnectAuthenticatorTest {
 
   @Test
   @Tag("authscheme008")
-  @DisplayName("an empty environment variable for the sso auth scheme counts as unset")
-  void anEmptyEnvironmentVariableForTheSsoAuthSchemeCountsAsUnset() {
+  @DisplayName(
+      "an empty sso auth credential variable makes construction fail and the error names it")
+  void anEmptySsoAuthCredentialVariableMakesConstructionFailAndTheErrorNamesIt() {
     Map<String, String> environment =
         Map.of(
             "SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_ID", "",
@@ -851,7 +853,7 @@ class OpenIdConnectAuthenticatorTest {
         "X-Other|max-age=0|1"
       })
   @Tag("authoidc003")
-  @DisplayName("caches the discovery document for the cache control max age")
+  @DisplayName("caches the discovery document for the Cache-Control max age")
   void cachesTheDiscoveryDocumentForTheCacheControlMaxAge(
       String header, String value, int expectedFetches) {
     // The discovery document is cached for the Cache-Control max-age, and
@@ -1252,7 +1254,7 @@ class OpenIdConnectAuthenticatorTest {
   @Test
   @Tag("misc201")
   @DisplayName("a failed OIDC discovery request reports its request path without the query string")
-  void failedOIDCDiscoveryRequestReportsItsRequestPathWithoutTheQueryString() {
+  void failedOidcDiscoveryRequestReportsItsRequestPathWithoutTheQueryString() {
     ApiClient client =
         (method, url, headers, body) ->
             new ApiHttpResponse(500, "down", ApiHttpResponse.ResponseHeaders.empty());
@@ -1276,7 +1278,7 @@ class OpenIdConnectAuthenticatorTest {
   @DisplayName(
       "a discovery document that is not a JSON object raises a serialization error without the"
           + " body")
-  void discoveryDocumentThatIsNotAJSONObjectRaisesASerializationErrorWithoutTheBody() {
+  void discoveryDocumentThatIsNotAJsonObjectRaisesASerializationErrorWithoutTheBody() {
     ApiClient client =
         (method, url, headers, body) ->
             new ApiHttpResponse(200, "[\"leaked-body\"]", ApiHttpResponse.ResponseHeaders.empty());
@@ -1292,11 +1294,11 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
-  @Tag("langjava075")
+  @Tag("merged061")
   @DisplayName(
-      "a discovery document that is not valid JSON raises a serialization error with no parser"
+      "a discovery document that does not parse raises the serialization error with no parser"
           + " detail")
-  void discoveryDocumentThatIsNotValidJSONRaisesASerializationErrorWithNoParserDetail() {
+  void discoveryDocumentThatDoesNotParseRaisesTheSerializationErrorWithNoParserDetail() {
     ApiClient client =
         (method, url, headers, body) ->
             new ApiHttpResponse(200, "{leaked-body", ApiHttpResponse.ResponseHeaders.empty());
@@ -1312,7 +1314,7 @@ class OpenIdConnectAuthenticatorTest {
 
   @Test
   @Tag("misc078")
-  @DisplayName("an open ID connect authorization URL carries an s 256 PKCE challenge and a nonce")
+  @DisplayName("an Open ID Connect authorization URL carries an S256 PKCE challenge and a nonce")
   void anOpenIDConnectAuthorizationURLCarriesAnS256PKCEChallengeAndANonce() {
     ApiClient client =
         (method, url, headers, body) ->
@@ -1565,7 +1567,7 @@ class OpenIdConnectAuthenticatorTest {
   @Timeout(60)
   @Tag("authoidc042")
   @DisplayName("a caller waiting for discovery parks instead of blocking its thread")
-  void theCallerWaitingForDiscoveryParksItsThread() throws InterruptedException {
+  void callerWaitingForDiscoveryParksInsteadOfBlockingItsThread() throws InterruptedException {
     CountDownLatch entered = new CountDownLatch(1);
     CountDownLatch release = new CountDownLatch(1);
     ApiClient client =
@@ -1608,9 +1610,10 @@ class OpenIdConnectAuthenticatorTest {
   @Test
   @Tag("authoidc950")
   @DisplayName(
-      "a token restored before the first discovery needs no code exchange and a revoked one needs a"
-          + " new one")
-  void tokenRestoredBeforeTheFirstDiscoveryNeedsNoCodeExchangeAndARevokedOneNeedsANewOne() {
+      "a token restored before discovery authenticates without a code exchange, and after it is"
+          + " revoked the authenticator raises the must-exchange-code error")
+  void
+      tokenRestoredBeforeDiscoveryAuthenticatesWithoutACodeExchangeAndAfterItIsRevokedTheAuthenticatorRaisesTheMustExchangeCodeError() {
     List<String> bodies = new java.util.ArrayList<>();
     ApiClient client =
         (method, url, headers, body) -> {

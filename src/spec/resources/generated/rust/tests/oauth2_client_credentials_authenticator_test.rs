@@ -128,7 +128,7 @@ async fn sends_client_credentials_grant_type() {
 
 #[tokio::test(flavor = "multi_thread")]
 /* bhv: authoauthtwoclientcred011 */
-async fn the_token_request_carries_the_client_id_and_client_secret() {
+async fn the_token_request_sends_the_client_id_and_secret() {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue(r#"{"access_token":"tok1","expires_in":3600}"#, 200);
 
@@ -413,7 +413,7 @@ async fn basic_auth_url_encodes_client_id_and_secret() {
 
 #[test]
 /* bhv: authbasic006 */
-fn the_string_form_of_the_authenticator_masks_its_secret() {
+fn the_string_form_of_an_oauth_scheme_masks_the_client_secret() {
     let auth = create_authenticator();
     let debug = format!("{:?}", auth);
     assert!(!debug.contains("my-client-secret"));
@@ -774,7 +774,8 @@ async fn a_new_client_credentials_grant_without_expires_in_clears_the_expiry_of_
 
 #[tokio::test(flavor = "multi_thread")]
 /* bhv: authoauthtwoclientcred950 */
-async fn the_token_parameters_the_listener_and_the_revocation_reach_the_token_manager() {
+async fn the_client_credentials_authenticator_sends_its_token_parameters_hands_its_token_to_the_listener_and_revokes_it_with_its_own_client_authentication(
+) {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue(r#"{"access_token":"tok1","expires_in":3600}"#, 200);
     client.enqueue("", 200);
@@ -824,7 +825,7 @@ async fn the_token_parameters_the_listener_and_the_revocation_reach_the_token_ma
 
 #[tokio::test(flavor = "multi_thread")]
 /* bhv: authintegration950 */
-async fn an_error_of_the_token_listener_on_the_renewal_after_a_401_reaches_the_caller() {
+async fn an_error_from_the_token_listener_on_renewal_after_a_401_reaches_the_caller_unchanged() {
     let tokens = std::sync::atomic::AtomicUsize::new(0);
     let server = RawServer::serve(move |conn| {
         conn.read_body();

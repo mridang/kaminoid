@@ -45,7 +45,7 @@ describe("Metadata", () => {
       expect(pkg.description!.length).toBeGreaterThan(0);
     });
 
-    // bhv: langnode200
+    // bhv: merged292
     test("the manifest names the contact of the specification as its author", () => {
       const pkgPath = path.resolve(__dirname, "..", "package.json");
       const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf-8")) as {
@@ -57,7 +57,7 @@ describe("Metadata", () => {
     });
 
     // bhv: options940
-    test("one exported version constant is the version of the manifest and of the default user agent", () => {
+    test("the version constant is the version the default user agent names", () => {
       const pkgPath = path.resolve(__dirname, "..", "package.json");
       const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf-8")) as {
         name: string;
@@ -86,11 +86,19 @@ describe("Metadata", () => {
           "lint",
           "format",
           "analyze",
-          "audit",
           "docs",
           "clean",
         ]),
       );
+    });
+
+    // bhv: merged290
+    test("the makefile carries a dependency audit target", () => {
+      const makefile = fs.readFileSync(
+        path.resolve(__dirname, "..", "Makefile"),
+        "utf-8",
+      );
+      expect(makefile).toMatch(/^audit:/m);
     });
 
     // bhv: metadata001
@@ -164,7 +172,7 @@ describe("Metadata", () => {
     });
 
     // bhv: serializationobject227
-    test("a model externalDocs description is documented verbatim without HTML entities", () => {
+    test("a model external docs description is documented verbatim without HTML entities", () => {
       const source = fs.readFileSync(
         path.resolve(__dirname, "..", "src", "models", "account.ts"),
         "utf-8",
@@ -177,8 +185,8 @@ describe("Metadata", () => {
   });
 
   describe("schema constraints in model doc comments (documentation only)", () => {
-    // bhv: langnode083
-    test("a constrained property lists its pattern and bounds as doc tags", () => {
+    // bhv: merged039
+    test("a constrained property lists its constraints in its documentation", () => {
       const source = fs.readFileSync(
         path.resolve(__dirname, "..", "src", "models", "pet.ts"),
         "utf-8",
@@ -189,8 +197,8 @@ describe("Metadata", () => {
       expect(source).toMatch(/@pattern .*\(\?!admin\)/);
     });
 
-    // bhv: langnode084
-    test("schema constraints are not enforced at runtime", () => {
+    // bhv: merged225
+    test("building a model in code does not enforce schema constraints", () => {
       expect(
         () =>
           new Pet({
@@ -292,7 +300,7 @@ describe("Metadata", () => {
     });
 
     // bhv: models704
-    test("a patternProperties value schema types the extra properties and a wrong type fails decoding", () => {
+    test("a pattern properties value schema types the extra properties and a wrong type fails decoding", () => {
       const sensors = ObjectSerializer.deserialize(
         { site: "north", s1: 3, s2: 4 },
         Sensors,
@@ -305,7 +313,7 @@ describe("Metadata", () => {
     });
 
     // bhv: models025
-    test("an additional property with the wrong JSON type fails the decode and extras affect equality", () => {
+    test("an additional property with the wrong json type fails the decode and extras affect equality", () => {
       for (const body of [{ a: 2.5 }, { a: "2" }, { a: 3000000000 }]) {
         expect(() => ObjectSerializer.deserialize(body, Counters)).toThrow(
           SerializationException,
@@ -635,5 +643,150 @@ describe("Metadata misc free-form behaviours", () => {
       Freeform,
     ) as Freeform;
     expect(second.additionalProperties).toEqual({ labels: { a: 1, b: "x" } });
+  });
+});
+
+describe("Metadata shared statements", () => {
+  // bhv: merged052
+  test("additional properties are written through the builder and the built object has no setter", () => {
+    expect(
+      Object.getOwnPropertyDescriptor(
+        Metadata.prototype,
+        "additionalProperties",
+      )?.set,
+    ).toBeUndefined();
+  });
+});
+
+describe("package manifest and documented examples", () => {
+  // bhv: merged296
+  test("the package manifest declares the metadata that the registry shows", () => {
+    const pkg = JSON.parse(
+      fs.readFileSync(path.resolve(__dirname, "..", "package.json"), "utf-8"),
+    ) as Record<string, unknown>;
+    for (const field of [
+      "name",
+      "version",
+      "description",
+      "license",
+      "author",
+    ]) {
+      expect(typeof pkg[field]).toBe("string");
+      expect((pkg[field] as string).trim().length).toBeGreaterThan(0);
+    }
+  });
+
+  // bhv: merged243
+  test("genuine examples declared in the spec are still documented", () => {
+    const source = fs.readFileSync(
+      path.resolve(__dirname, "..", "src", "models", "category.ts"),
+      "utf-8",
+    );
+    expect(source).toContain("@example 1");
+  });
+});
+
+describe("Metadata shared manifest and decoding checks", () => {
+  // bhv: merged095
+  it("a model deserializes from its JSON form", () => {
+    const json = JSON.parse(
+      '{"createdAt":"2024-01-01T00:00:00Z","customField":"hello"}',
+    );
+    const metadata = ObjectSerializer.deserialize(json, Metadata);
+    expect(metadata).toBeInstanceOf(Metadata);
+    expect((metadata as Metadata).additionalProperties).toEqual({
+      customField: "hello",
+    });
+  });
+
+  // bhv: merged166
+  it("a property is set only from the key whose letter case matches its wire name", () => {
+    const metadata = ObjectSerializer.deserialize(
+      { CreatedAt: "2024-01-01T00:00:00Z" },
+      Metadata,
+    ) as Metadata;
+    expect(metadata.createdAt).toBeUndefined();
+    expect(metadata.additionalProperties).toEqual({
+      CreatedAt: "2024-01-01T00:00:00Z",
+    });
+  });
+
+  // bhv: merged237
+  it("every development dependency the generated tests use is declared in the project manifest", () => {
+    const pkg = JSON.parse(
+      fs.readFileSync(path.resolve(__dirname, "..", "package.json"), "utf-8"),
+    ) as {
+      dependencies?: Record<string, string>;
+      devDependencies?: Record<string, string>;
+      peerDependencies?: Record<string, string>;
+    };
+    const declared = new Set([
+      ...Object.keys(pkg.dependencies ?? {}),
+      ...Object.keys(pkg.devDependencies ?? {}),
+      ...Object.keys(pkg.peerDependencies ?? {}),
+    ]);
+    const used = new Set<string>();
+    for (const entry of fs.readdirSync(__dirname, {
+      recursive: true,
+      encoding: "utf-8",
+    })) {
+      if (!entry.endsWith(".ts")) continue;
+      const source = fs.readFileSync(path.resolve(__dirname, entry), "utf-8");
+      for (const [, specifier] of source.matchAll(/from '([^'.][^']*)'/g)) {
+        if (specifier.startsWith("node:")) continue;
+        const segments = specifier.split("/");
+        used.add(
+          specifier.startsWith("@")
+            ? segments.slice(0, 2).join("/")
+            : segments[0]!,
+        );
+      }
+    }
+    expect([...used].filter((name) => !declared.has(name))).toEqual([]);
+  });
+
+  // bhv: merged298
+  it("the project link is declared in the package metadata and the readme", () => {
+    const pkg = JSON.parse(
+      fs.readFileSync(path.resolve(__dirname, "..", "package.json"), "utf-8"),
+    ) as {
+      repository?: string | { url?: string };
+    };
+    const link =
+      typeof pkg.repository === "string" ? pkg.repository : pkg.repository?.url;
+    expect(typeof link).toBe("string");
+    expect(link!.length).toBeGreaterThan(0);
+    const readme = fs.readFileSync(
+      path.resolve(__dirname, "..", "README.md"),
+      "utf-8",
+    );
+    expect(readme).toContain(link!);
+  });
+
+  // bhv: merged312
+  it("the readme names the authors", () => {
+    const pkg = JSON.parse(
+      fs.readFileSync(path.resolve(__dirname, "..", "package.json"), "utf-8"),
+    ) as { author?: string };
+    const name = pkg.author!.split(" <")[0]!;
+    const readme = fs.readFileSync(
+      path.resolve(__dirname, "..", "README.md"),
+      "utf-8",
+    );
+    expect(readme).toContain(name);
+  });
+
+  // bhv: merged330
+  it("the skills guide names the authenticator seam of the language", () => {
+    const skills = fs.readFileSync(
+      path.resolve(__dirname, "..", "SKILLS.md"),
+      "utf-8",
+    );
+    expect(skills).toContain("Authenticator");
+    const seam = fs.readFileSync(
+      path.resolve(__dirname, "..", "src", "auth", "authenticator.ts"),
+      "utf-8",
+    );
+    expect(seam).toContain("export interface Authenticator");
   });
 });

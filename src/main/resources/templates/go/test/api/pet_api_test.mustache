@@ -1264,7 +1264,7 @@ func TestPetApi_APerCallAcceptHeaderReplacesTheDeclaredResponseMediaTypesOnTheWi
 
 // A call to the operation for image/jpeg sends only that media type as its Accept header.
 // bhv: operations502
-func TestPetApi_GetPetPhotoJpegSendsOnlyImageJpegAsTheAcceptHeader(t *testing.T) {
+func TestPetApi_AMethodNamedForANonPrimaryMediaTypeSendsOnlyThatTypeInAccept(t *testing.T) {
 	t.Parallel()
 	var accepts []string
 	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -1311,7 +1311,7 @@ func TestPetApi_ACallWithoutAPerCallAcceptSendsEveryDeclaredMediaTypeInOrder(t *
 // A format:byte query and header parameter is base64 (standard alphabet, with
 // padding) before the normal query and header encoding.
 // bhv: operations059
-func TestPetApi_GetPetTagSendsByteParametersAsStandardPaddedBase64(t *testing.T) {
+func TestPetApi_GetPetTagSendsByteParametersAsStandardPaddedBase64Text(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		name       string
@@ -1348,8 +1348,8 @@ func TestPetApi_GetPetTagSendsByteParametersAsStandardPaddedBase64(t *testing.T)
 }
 
 // An empty object in a non-exploded form query is sent as an empty value, like an empty array.
-// bhv: langgo163
-func TestPetApi_GetPetTagSendsAnEmptyObjectInANonExplodedFormQueryAsAnEmptyValue(t *testing.T) {
+// bhv: merged117
+func TestPetApi_AnEmptyNonExplodedObjectOrArrayInAQueryIsSentAsAnEmptyValue(t *testing.T) {
 	t.Parallel()
 	var query string
 	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -1930,8 +1930,8 @@ func TestPetApi_MultipartModelPartUsesWireKeys(t *testing.T) {
 // advertise a Content-Type derived from its filename extension (image/png for a
 // .png), with application/octet-stream as the fallback — matching the other 11
 // SDKs. AddPetPhotos uploads files as the "files" multipart part.
-// bhv: langgo002
-func TestPetApi_MultipartFilePartContentTypeFromExtension(t *testing.T) {
+// bhv: merged097
+func TestPetApi_AMultipartFilePartWithNoFilenameTakesItsFieldNameAsTheFilename(t *testing.T) {
 	t.Parallel()
 	var filePartContentType, filePartFileName string
 	var sawFilePart bool
@@ -2326,8 +2326,8 @@ func TestPetApi_AddPetUsesTheCredentialOfTheSchemeTheSpecRequires(t *testing.T) 
 
 // F857: an API group built on its own takes the per-scheme credentials as its
 // last constructor argument, like the client hands them to its groups.
-// bhv: langgo004
-func TestPetApi_NewTakesTheCredentialsOfEachScheme(t *testing.T) {
+// bhv: merged033
+func TestPetApi_AClientConstructorTakesTheCredentialOfEachScheme(t *testing.T) {
 	t.Parallel()
 	var gotAuth string
 	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -2512,7 +2512,7 @@ func TestPetApi_AClientWithNoHostOrAnEmptyTokenIsRefusedAtConstruction(t *testin
 // with a nil Auth) must fall back to the client's Configuration credentials. A
 // nil options pointer must not panic.
 // bhv: operations081
-func TestPetApi_AddingAPetUsesTheConfiguredCredentials(t *testing.T) {
+func TestPetApi_AddingAPetWithAClientLevelAuthenticatorSendsItsCredential(t *testing.T) {
 	t.Parallel()
 	var capturedAuth string
 	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -2760,8 +2760,8 @@ func TestPetApi_OperationDocCommentsAttachToTheMethod(t *testing.T) {
 // an apostrophe, an ampersand or an angle bracket. A positional parameter is
 // documented on the operation; a header, query, form or cookie parameter lives
 // on its Options struct and is documented there only.
-// bhv: langgo006
-func TestPetApi_ParameterDocsKeepTheSpecProseVerbatim(t *testing.T) {
+// bhv: merged252
+func TestPetApi_ParameterDescriptionProseFromTheSpecReachesTheGeneratedDocCommentVerbatim(t *testing.T) {
 	t.Parallel()
 	doc := declDoc(t, "../pkg/pet_api.go", "GetPetSummary")
 	if want := "param asOf: Summary date, sent as a matrix-style path segment"; !strings.Contains(doc, want) {
@@ -3926,8 +3926,8 @@ func TestPetApi_ARequiredCookieParameterIsSentInTheCookieHeaderWithItsValue(t *t
 	}
 }
 
-// bhv: langgo156
-func TestPetApi_ADeprecatedOperationIsMarkedOnTheInterfaceOfItsGroup(t *testing.T) {
+// bhv: merged057
+func TestPetApi_ADeprecatedOperationIsMarkedOnItsInterfaceTypeAsItIsOnTheClass(t *testing.T) {
 	t.Parallel()
 	file, err := parser.ParseFile(token.NewFileSet(), "../pkg/adoptions_api.go", nil, parser.ParseComments)
 	if err != nil {
@@ -4099,7 +4099,7 @@ func TestPetApi_ACallWithARequestURLOnAnotherOriginGoesOutWithoutTheCredential(t
 }
 
 // bhv: options964
-func TestPetApi_ARequestURLThatIsNotAnAbsoluteHTTPURLIsRefusedBeforeAnyRequest(t *testing.T) {
+func TestPetApi_ARequestUrlThatIsNotAnAbsoluteHttpOrHttpsUrlIsRefusedWithTheCanonicalMessageBeforeAnyRequestIsSent(t *testing.T) {
 	t.Parallel()
 	server := recordPets(t)
 	api := controlledPetApi(t, server, nil, nil)
@@ -4217,7 +4217,7 @@ func TestPetApi_TheAsRequestMethodReturnsTheRequestOfTheCallAndSendsNothing(t *t
 }
 
 // bhv: operations963
-func TestPetApi_ThePrintedFormOfABuiltRequestShowsNoQueryNoHeaderAndNoBody(t *testing.T) {
+func TestPetApi_ThePrintedFormOfABuiltRequestShowsItsMethodAndUrlWithoutTheQueryAndNeverAHeaderOrTheBody(t *testing.T) {
 	t.Parallel()
 	server := recordPets(t)
 	built, err := controlledPetApi(t, server, nil, nil).AddPetAsRequest(context.Background(),
@@ -4233,6 +4233,27 @@ func TestPetApi_ThePrintedFormOfABuiltRequestShowsNoQueryNoHeaderAndNoBody(t *te
 		if text != want {
 			t.Errorf("expected %q, got %q", want, text)
 		}
+	}
+}
+
+// The streaming response method asks the server for JSON.
+// bhv: merged333
+func TestPetApi_TheStreamingResponseMethodAsksTheServerForJSON(t *testing.T) {
+	t.Parallel()
+	var accept string
+	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		accept = r.Header.Get("Accept")
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(200)
+		_, _ = w.Write([]byte(`{"id":7,"name":"rex","photoUrls":[]}`))
+	}))
+	stream, err := newPetApiForMock(t, server.URL).GetPetByIdWithStreamingResponse(context.Background(), 7, nil)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	_ = stream.Close()
+	if !strings.Contains(accept, "application/json") {
+		t.Errorf("expected the streaming call to ask for application/json, got Accept %q", accept)
 	}
 }
 
@@ -4346,5 +4367,31 @@ func TestPetApi_ACallHookRefusesAnOperationByItsTagAndNothingIsSent(t *testing.T
 	}
 	if sent.Load() != 0 {
 		t.Errorf("expected nothing sent, got %d requests", sent.Load())
+	}
+}
+
+// A server variant documents itself with the operation server description.
+// bhv: merged191
+func TestPetApi_AServerVariantDocumentsItselfWithTheOperationServerDescription(t *testing.T) {
+	t.Parallel()
+	source, err := os.ReadFile("../pkg/pet_api.go")
+	if err != nil {
+		t.Fatalf("failed to read the generated pet api: %v", err)
+	}
+	want := "// CDN-backed read endpoint for pet details\ntype GetPetByIdServerCDNBackedReadEndpointForPetDetails struct {"
+	if !strings.Contains(string(source), want) {
+		t.Errorf("expected the server variant to carry the operation server description directly above its type")
+	}
+}
+
+// Operations without a request body do not mention a request content type selector in their docs.
+// bhv: merged251
+func TestPetApi_OperationsWithoutARequestBodyDoNotMentionARequestContentTypeSelector(t *testing.T) {
+	t.Parallel()
+	for _, name := range []string{"GetPetById", "FindPetsByStatus", "GetPetSummary"} {
+		doc := declDoc(t, "../pkg/pet_api.go", name)
+		if strings.Contains(doc, "WithRequestContentType") || strings.Contains(doc, "content type") {
+			t.Errorf("expected the doc of %s to mention no content type selector, got %q", name, doc)
+		}
 	}
 }

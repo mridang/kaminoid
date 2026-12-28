@@ -89,20 +89,23 @@ import Testing
   /* The implicit flow builds an exact authorize URL with response_type token and percent-encoded scopes. */
   // bhv: auth049
   @Test(
-    "the implicit flow builds an exact authorize URL with response type token and scopes separated by %20"
+    "the implicit flow builds an exact authorize URL with response type token and percent encoded scopes"
   )
-  func testTheImplicitFlowBuildsAnExactAuthorizeURLWithResponseTypeTokenAnd20Scopes() throws {
+  func testTheImplicitFlowBuildsAnExactAuthorizeUrlWithResponseTypeTokenAndPercentEncodedScopes()
+    throws
+  {
     let auth = createAuthenticator()
 
-    let url = try auth.buildAuthorizationURL()
+    let url = try auth.buildAuthorizationURL(state: "a b")
 
-    #expect(url.contains("response_type=token"))
-    #expect(url.contains("scope=read%20write"))
-    #expect(url.hasPrefix("https://auth.example.com/authorize?"))
+    #expect(
+      url
+        == "https://auth.example.com/authorize?response_type=token&client_id=my-client-id&scope=read%20write&state=a%20b"
+    )
   }
 
   // bhv: authoauthtwoauthcode007
-  @Test("the authorization URL carries the state value")
+  @Test("the authorization url carries the state value")
   func testTheAuthorizationURLCarriesTheStateValue() throws {
     let auth = createAuthenticator()
 
@@ -226,8 +229,8 @@ import Testing
   }
 
   // bhv: authbasic006
-  @Test("the string form of the authenticator masks its secret")
-  func testTheStringFormOfTheAuthenticatorMasksItsSecret() async throws {
+  @Test("the string form of an oauth scheme masks the client secret")
+  func testTheStringFormOfAnOauthSchemeMasksTheClientSecret() async throws {
     let auth = createAuthenticator()
     try auth.setAccessToken("implicit-tok")
     let description = String(describing: auth)
@@ -241,27 +244,13 @@ import Testing
     #expect(Mirror(reflecting: auth).children.isEmpty)
   }
 
-  /* The authorize URL parameters are emitted in the fixed cross-SDK order. */
-  // bhv: auth014
-  @Test("the authorization URL encodes spaces between scopes as %20 and never as a plus sign")
-  func testTheAuthorizationURLEncodesSpacesBetweenScopesAsPercent20AndNeverAsAPlusSign() throws {
-    let auth = createAuthenticator()
-
-    let url = try auth.buildAuthorizationURL(state: "s")
-
-    #expect(
-      url
-        == "https://auth.example.com/authorize?response_type=token&client_id=my-client-id&scope=read%20write&state=s"
-    )
-  }
-
   // MARK: - Generated scheme wrapper
 
   /* The implicit securityScheme's wrapper carries the spec's authorization
    * URL and scopes. */
   // bhv: authoauthtwoimplicit006
-  @Test("generated scheme wrapper uses its spec url and scopes")
-  func testGeneratedSchemeWrapperUsesItsSpecUrlAndScopes() throws {
+  @Test("a generated scheme wrapper builds its authorization url from the spec")
+  func testAGeneratedSchemeWrapperBuildsItsAuthorizationUrlFromTheSpec() throws {
     let auth = try BrowserAuthImplicitAuthenticator(
       host: "https://api.example.com", clientId: "cid")
     #expect(

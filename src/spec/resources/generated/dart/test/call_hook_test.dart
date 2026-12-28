@@ -158,8 +158,8 @@ void main() {
     );
 
     test(
-      'a failing observer does not stop the others and its error is rethrown afterwards',
-      tags: ['langdart026'],
+      'a failing observer does not stop the other observers from finishing',
+      tags: ['merged069'],
       () {
         final log = <String>[];
         final hook = chainCallHooks([
@@ -247,6 +247,42 @@ void main() {
           fields['retry.attempt'],
           fields['retry.delay'],
         ], equals(['rate_limit', 1, 0.5]));
+      },
+    );
+  });
+
+  group('chains of call hooks that observe nothing', () {
+    test(
+      'a chain of hooks that observe nothing returns no observer',
+      tags: ['merged028'],
+      () {
+        final log = <String>[];
+        final hook = chainCallHooks([
+          _Step('a', log, observes: false),
+          _Step('b', log, observes: false),
+        ]);
+
+        expect(hook.start(_info(), <String, String>{}), isNull);
+      },
+    );
+
+    test('a chain of no hooks does nothing', tags: ['merged029'], () {
+      final hook = chainCallHooks([]);
+
+      expect(hook.start(_info(), <String, String>{}), isNull);
+    });
+  });
+
+  group('a chain with one hook that observes nothing', () {
+    test(
+      'a call hook chain returns no observer when no hook returns one',
+      tags: ['merged018'],
+      () {
+        final log = <String>[];
+        final hook = chainCallHooks([_Step('a', log, observes: false)]);
+
+        expect(hook.start(_info(), <String, String>{}), isNull);
+        expect(log, equals(['start a']));
       },
     );
   });

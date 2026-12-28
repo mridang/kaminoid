@@ -231,7 +231,7 @@ public class EventStreamTest
     }
 
     [Fact(
-        DisplayName = "a null item of a JSON Lines or JSON sequence stream raises the serialization error naming its line or record"
+        DisplayName = "a null item of a json lines or json sequence stream raises the serialization error naming its line or record"
     )]
     [Trait("bhv", "streaming801")]
     public async global::System.Threading.Tasks.Task ANullItemOfAJSONLinesOrJSONSequenceStreamRaisesTheSerializationErrorNamingItsLineOrRecord()
@@ -352,10 +352,10 @@ public class EventStreamTest
     }
 
     [Fact(
-        DisplayName = "a JSON sequence body with no record separator is a serialization error naming record 1"
+        DisplayName = "a JSON sequence body with no record separator is a serialization error naming the first record"
     )]
     [Trait("bhv", "streaming038")]
-    public async global::System.Threading.Tasks.Task AJSONSequenceBodyWithNoRecordSeparatorIsASerializationErrorNamingRecordOne()
+    public async global::System.Threading.Tasks.Task AJsonSequenceBodyWithNoRecordSeparatorIsASerializationErrorNamingTheFirstRecord()
     {
         SerializationException failure = await Assert.ThrowsAsync<SerializationException>(() =>
             RecordsAsync("{\"a\":1}\n")
@@ -367,7 +367,7 @@ public class EventStreamTest
         DisplayName = "a multipart/mixed stream yields one decoded item per part and ignores the preamble and the epilogue"
     )]
     [Trait("bhv", "streaming039")]
-    public async global::System.Threading.Tasks.Task AMultipartStreamYieldsOneDecodedItemPerPartAndIgnoresThePreambleAndTheEpilogue()
+    public async global::System.Threading.Tasks.Task AMultipartMixedStreamYieldsOneDecodedItemPerPartAndIgnoresThePreambleAndTheEpilogue()
     {
         Assert.Equal(
             ["a", "b"],
@@ -389,10 +389,10 @@ public class EventStreamTest
     }
 
     [Fact(
-        DisplayName = "the first boundary parameter is used and a lone quote stays in the boundary"
+        DisplayName = "the first boundary parameter of a multipart mixed response is used and a lone quote stays in the boundary"
     )]
-    [Trait("bhv", "langcsharp078")]
-    public async global::System.Threading.Tasks.Task TheFirstBoundaryParameterIsUsedAndALoneQuoteStaysInTheBoundary()
+    [Trait("bhv", "merged275")]
+    public async global::System.Threading.Tasks.Task TheFirstBoundaryParameterOfAMultipartMixedResponseIsUsedAndALoneQuoteStaysInTheBoundary()
     {
         Assert.Equal(
             ["a"],
@@ -407,9 +407,9 @@ public class EventStreamTest
         );
     }
 
-    [Fact(DisplayName = "an SSE stream exposes the id of the last event it read")]
-    [Trait("bhv", "langcsharp085")]
-    public async global::System.Threading.Tasks.Task AnSSEStreamExposesTheIdOfTheLastEventItRead()
+    [Fact(DisplayName = "an event stream exposes the id of the last event it read")]
+    [Trait("bhv", "merged127")]
+    public async global::System.Threading.Tasks.Task AnEventStreamExposesTheIdOfTheLastEventItRead()
     {
         await using SseStream<string> stream = await SseAsync(
             new Script("id: 7\ndata: one\n\n"),
@@ -600,7 +600,7 @@ public class EventStreamTest
     }
 
     [Fact(
-        DisplayName = "an SSE stream drops a leading byte order mark and accepts CRLF and CRLF line ends"
+        DisplayName = "an SSE stream drops a leading byte order mark and accepts CR LF and CRLF line ends"
     )]
     [Trait("bhv", "sse003")]
     public async global::System.Threading.Tasks.Task AnSSEStreamDropsALeadingByteOrderMarkAndAcceptsCRLFAndCRLFLineEnds()
@@ -694,7 +694,7 @@ public class EventStreamTest
         DisplayName = "an SSE GET stream stops after five consecutive failed reconnects by default and raises the last failure"
     )]
     [Trait("bhv", "sse009")]
-    public async global::System.Threading.Tasks.Task AnSSEGETStreamStopsAfterFiveFailedReconnectsByDefaultAndRaisesTheLastFailure()
+    public async global::System.Threading.Tasks.Task AnSseGetStreamStopsAfterFiveConsecutiveFailedReconnectsByDefaultAndRaisesTheLastFailure()
     {
         Script script = new("");
         await using SseStream<string> stream = await SseAsync(script, Fast());
@@ -730,7 +730,7 @@ public class EventStreamTest
         DisplayName = "an SSE stream does not reconnect after a 204, a 4xx status or a response that is not text/event-stream"
     )]
     [Trait("bhv", "sse011")]
-    public async global::System.Threading.Tasks.Task AnSSEStreamDoesNotReconnectAfterA204A4xxOrANonEventStreamResponse()
+    public async global::System.Threading.Tasks.Task AnSseStreamDoesNotReconnectAfterA204A4xxStatusOrAResponseThatIsNotTextEventStream()
     {
         Script none = new(NoContent());
         await using (SseStream<string> stream = await SseAsync(none, Fast()))
@@ -1003,5 +1003,48 @@ public class EventStreamTest
 
         Assert.Single(events);
         Assert.Equal("x", events[0].Data);
+    }
+
+    [Fact(DisplayName = "an SSE stream read after it was closed ends with no items")]
+    [Trait("bhv", "merged128")]
+    public async global::System.Threading.Tasks.Task AnSseStreamReadAfterItWasClosedEndsWithNoItems()
+    {
+        var stream = await SseAsync(new Script("data: one\n\n"), Fast());
+        stream.Dispose();
+
+        Assert.Empty(await DataOfAsync(stream));
+    }
+
+    [Fact(DisplayName = "the text form of an event shows its name and id and never its data")]
+    [Trait("bhv", "merged335")]
+    public void TheTextFormOfAnEventShowsItsNameAndIdAndNeverItsData()
+    {
+        var sse = new ServerSentEvent<string>(
+            "7",
+            "tick",
+            "secret-payload",
+            null,
+            "secret-payload"
+        );
+
+        string text = sse.ToString();
+
+        Assert.Contains("Event=tick", text, StringComparison.Ordinal);
+        Assert.Contains("Id=7", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("secret-payload", text, StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "the text form of a stream counts the items it has delivered")]
+    [Trait("bhv", "merged337")]
+    public async global::System.Threading.Tasks.Task TheTextFormOfAStreamCountsTheItemsItHasDelivered()
+    {
+        await using SseStream<string> stream = await SseAsync(
+            new Script("data: one\n\ndata: two\n\n"),
+            Fast()
+        );
+
+        _ = await stream.AdvanceAsync(default);
+
+        Assert.Contains("EventsDelivered=1", stream.ToString(), StringComparison.Ordinal);
     }
 }

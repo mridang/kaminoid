@@ -49,7 +49,7 @@ test('a GET request is sent through the PSR 18 client and its response is return
     expect($stub->requests[0]->getMethod())->toBe('GET');
 })->group('langphp014');
 
-test('a JSON body is sent with a POST through the PSR 18 client with its content type set', function (): void {
+test('a json body is sent with its content type header set', function (): void {
     $stub = new StubPsr18Client(psr18Response(200, 'ok'));
     $client = newPsr18Client($stub);
 
@@ -63,16 +63,16 @@ test('a JSON body is sent with a POST through the PSR 18 client with its content
     expect($response->statusCode)->toBe(200);
     expect((string) $stub->requests[0]->getBody())->toBe('{"key":"value"}');
     expect($stub->requests[0]->getHeaderLine('Content-Type'))->toBe('application/json');
-})->group('langphp015');
+})->group('merged079');
 
-test('response header names are returned lowercased whatever case the server sent them in', function (): void {
+test('response header names are lower cased whatever case the server sent', function (): void {
     $stub = new StubPsr18Client(psr18Response(200, 'ok', ['X-Test-Header' => 'test-value']));
     $client = newPsr18Client($stub);
 
     $response = $client->sendRequest('GET', 'http://example.com/echo', [], null);
 
     expect($response->headers->getFirstHeader('x-test-header'))->toBe('test-value');
-})->group('langphp016');
+})->group('merged257');
 
 test('a non 2xx response is returned to the caller with its status code intact', function (): void {
     $stub = new StubPsr18Client(psr18Response(404, 'not found'));
@@ -158,7 +158,7 @@ test('lets a caller header replace a default of another case', function (): void
     expect($stub->requests[0]->getHeaderLine('Accept'))->toBe('application/json');
 })->group('transport047');
 
-test('a response body with no declared charset is decoded as UTF-8', function (): void {
+test('a response body with no declared charset is decoded with the UTF-8 encoding', function (): void {
     $stub = new StubPsr18Client(
         psr18Response(200, "\xE9", ['Content-Type' => 'text/plain; charset=ISO-8859-1'])
     );
@@ -227,7 +227,7 @@ test('a redirect is followed when the call does not suppress redirects', functio
 })->group('redirects017');
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
-test('a relative redirect Location is resolved against the request URL per RFC 3986', function (string $location, string $expected): void {
+test('a relative redirect location is resolved against the request url', function (string $location, string $expected): void {
     $stub = new StubPsr18Client(
         psr18Response(302, '', ['Location' => $location]),
         psr18Response(200, 'ok')
@@ -238,7 +238,7 @@ test('a relative redirect Location is resolved against the request URL per RFC 3
     $client->sendRequest('GET', 'https://h/v1/items/1?x=1', [], null);
 
     expect((string) $stub->requests[1]->getUri())->toBe($expected);
-})->group('langphp018')->with([
+})->group('merged174')->with([
     'query only' => ['?page=2', 'https://h/v1/items/1?page=2'],
     'parent segment' => ['../owners/9', 'https://h/v1/owners/9'],
     'current segment' => ['./a', 'https://h/v1/items/a'],
@@ -316,7 +316,7 @@ test('a HEAD request redirected with a 303 is followed as HEAD rather than conve
     expect($stub->requests[1]->getMethod())->toBe('HEAD');
 })->group('misc126');
 
-test('a PUT with a body that a 301 downgrades from https to http is refused rather than replayed', function (): void {
+test('a body is not replayed across a redirect from https to http', function (): void {
     $stub = new StubPsr18Client(
         psr18Response(301, '', ['Location' => 'http://insecure.example.com/sink'])
     );
@@ -325,7 +325,7 @@ test('a PUT with a body that a 301 downgrades from https to http is refused rath
 
     expect(fn (): mixed => $client->sendRequest('PUT', 'https://api.example.com/secret', [], 'k=v'))
         ->toThrow(ApiException::class);
-})->group('langphp020');
+})->group('merged007');
 
 test('exceeding the redirect limit raises an API error', function (): void {
     $loop = [];
@@ -399,7 +399,7 @@ test('after close a new request fails with a closed client error and never reach
         });
 })->group('lifecycle043');
 
-test('a transport failure raises the SDK network error type', function (): void {
+test('a transport failure raises the sdk network error', function (): void {
     // The stub throws a PSR-18 ClientExceptionInterface once it runs out of
     // canned responses: no HTTP response arrived.
     $client = newPsr18Client(new StubPsr18Client());
@@ -412,7 +412,7 @@ test('a transport failure raises the SDK network error type', function (): void 
         expect($e->getStatusCode())->toBe(0);
         expect($e->getPrevious())->toBeInstanceOf(ClientExceptionInterface::class);
     }
-})->group('langphp021');
+})->group('merged207');
 
 test('a connect deadline raises a network timeout error', function (): void {
     // Symfony's Psr18Client wraps its TimeoutException in a PSR-18
@@ -506,7 +506,7 @@ test('a body or multipart file that can no longer be read fails the call not sen
     expect($stub->requests)->toBe([]);
 })->group('misc101');
 
-test('a stream part is sent as a file part carrying the bytes of the stream', function (): void {
+test('a stream multipart part is sent as a file part with its bytes', function (): void {
     $stub = new StubPsr18Client(psr18Response(200, '{}'));
     $client = newPsr18Client($stub);
 
@@ -520,9 +520,9 @@ test('a stream part is sent as a file part carrying the bytes of the stream', fu
     $sent = (string) $stub->requests[0]->getBody();
     expect($sent)->toContain('stream-bytes');
     expect($sent)->toContain('filename="file"');
-})->group('langphp022');
+})->group('merged195');
 
-test('a raw bytes multipart part reuses its field name as filename with an octet stream type', function (): void {
+test('a raw bytes multipart part reuses its field name as filename', function (): void {
     /* A raw-bytes part with no explicit filename must reuse the field NAME as
      * the filename and emit a Content-Type guessed from that filename's
      * extension, falling back to application/octet-stream when there is none.
@@ -545,7 +545,7 @@ test('a raw bytes multipart part reuses its field name as filename with an octet
     $sent = (string) $stub->requests[0]->getBody();
     expect($sent)->toContain('Content-Disposition: form-data; name="file"; filename="file"');
     expect($sent)->toContain('Content-Type: application/octet-stream');
-})->group('langphp023');
+})->group('merged171');
 
 test('close never closes a caller supplied http client', function (): void {
     $stream = fopen('php://temp', 'w+');
@@ -563,7 +563,7 @@ test('close never closes a caller supplied http client', function (): void {
     }
 })->group('lifecycle020');
 
-test('a non-ASCII multipart field name is preserved as UTF-8 in the part header', function (): void {
+test('a non ASCII multipart field name is preserved as UTF-8 in the part header', function (): void {
     $fieldName = 'caféMénù';
     $stub = new StubPsr18Client(psr18Response(200, '{}'));
     $client = newPsr18Client($stub);
@@ -675,7 +675,7 @@ test('primitive multipart parts are plain text and only model parts are sent as 
     expect(substr_count($sent, 'Content-Type:'))->toBe(1);
 })->group('langphp024');
 
-test('an allow Reserved query value is sent exactly as supplied with no re encoding', function (): void {
+test('an allow reserved query value is sent exactly as supplied', function (): void {
     $stub = new StubPsr18Client(psr18Response(200, '{}'));
     $client = newPsr18Client($stub);
     $query = 'revision=' . \PetstoreClient\ValueSerializer::encodeQueryAllowingReserved("v1.0/beta:rc1[x]'y");
@@ -683,7 +683,7 @@ test('an allow Reserved query value is sent exactly as supplied with no re encod
     $client->sendRequest('GET', 'http://example.com/echo?' . $query, [], null);
 
     expect($stub->requests[0]->getUri()->getQuery())->toBe("revision=v1.0/beta:rc1%5Bx%5D'y");
-})->group('langphp025');
+})->group('merged101');
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a redirect chain past the configured limit raises a too many redirects error with the 3xx status', function (): void {
@@ -733,7 +733,7 @@ test('a 307 or 308 repeats the request with the same method and body and redirec
 })->group('redirects049');
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
-test('for redirects 301 302 303 307 and 308 the follow up method and body match RFC 9110', function (int $status, string $expected): void {
+test('for 301, 302, 303, 307 and 308 redirects the follow up method and body match the RFC', function (int $status, string $expected): void {
     $stub = new StubPsr18Client(
         psr18Response($status, '', ['Location' => 'https://api.example.com/moved']),
         psr18Response(200, 'ok')

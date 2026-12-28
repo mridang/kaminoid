@@ -29,7 +29,7 @@ defmodule PetstoreClient.Auth.ApiKeyAuthenticatorTest do
     end
 
     @tag bhv: "authapikey014"
-    test "a valid header API key is accepted" do
+    test "a valid header api key is sent in the request headers" do
       auth = ApiKeyAuthenticator.new("https://api.example.com", "X-Api-Key", "abc123", :header)
       headers = ApiKeyAuthenticator.auth_headers(auth)
       assert headers["X-Api-Key"] == "abc123"
@@ -59,20 +59,28 @@ defmodule PetstoreClient.Auth.ApiKeyAuthenticatorTest do
     end
 
     @tag bhv: "authapikey021"
-    test "an API key is read from the environment when none is passed and a passed key wins" do
+    test "an api key is read from the environment when none is passed and a passed key wins" do
       name = "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY"
       System.put_env(name, "from-env")
 
       auth = ApiKeyAuthenticator.new("https://api.example.com", "X-Api-Key", nil, :header)
       assert ApiKeyAuthenticator.auth_headers(auth)["X-Api-Key"] == "from-env"
 
-      System.put_env(name, "changed")
-      assert ApiKeyAuthenticator.auth_headers(auth)["X-Api-Key"] == "from-env"
-
       explicit =
         ApiKeyAuthenticator.new("https://api.example.com", "X-Api-Key", "abc123", :header)
 
       assert ApiKeyAuthenticator.auth_headers(explicit)["X-Api-Key"] == "abc123"
+    end
+
+    @tag bhv: "langelixir902"
+    test "an API key read from the environment is not read again later" do
+      name = "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY"
+      System.put_env(name, "from-env")
+
+      auth = ApiKeyAuthenticator.new("https://api.example.com", "X-Api-Key", nil, :header)
+      System.put_env(name, "changed")
+
+      assert ApiKeyAuthenticator.auth_headers(auth)["X-Api-Key"] == "from-env"
     end
 
     @tag bhv: "serializationobject187"
@@ -86,8 +94,8 @@ defmodule PetstoreClient.Auth.ApiKeyAuthenticatorTest do
       assert ApiKeyAuthenticator.auth_headers(auth)["X-Api-Key"] == "explicit-key"
     end
 
-    @tag bhv: "authscheme012"
-    test "an empty API key scheme environment variable counts as unset and fails naming it" do
+    @tag bhv: "merged072"
+    test "a generic authenticator with an empty environment variable fails naming that variable" do
       name = "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY"
 
       message =
@@ -581,6 +589,16 @@ defmodule PetstoreClient.Auth.ApiKeyAuthenticatorTest do
       assert_raise ArgumentError, ~r/must not be empty/, fn ->
         ApiKeyAuthenticator.new("https://api.example.com", "X-Api-Key", "", :header)
       end
+    end
+  end
+
+  @tag bhv: "merged085"
+  test "a key that a provider function returns is refused when it is unusable" do
+    for bad <- ["", "   ", "line\nfeed", "nul\0byte", "caf\u00E9"] do
+      auth =
+        ApiKeyAuthenticator.new("https://api.example.com", "X-Api-Key", fn -> bad end, :header)
+
+      assert_raise ArgumentError, ~r/X-Api-Key/, fn -> ApiKeyAuthenticator.auth_headers(auth) end
     end
   end
 end

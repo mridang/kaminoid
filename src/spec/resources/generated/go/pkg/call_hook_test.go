@@ -49,6 +49,36 @@ func (o orderObserver) Finish(outcome CallOutcome) {
 	*o.log = append(*o.log, "finish "+o.name)
 }
 
+// panickingObserver is an observer whose Finish fails.
+type panickingObserver struct{}
+
+func (panickingObserver) Finish(outcome CallOutcome) {
+	panic("observer failed")
+}
+
+// bhv: merged069
+func TestCallHook_AFailingObserverDoesNotStopTheOthersFromFinishing(t *testing.T) {
+	t.Parallel()
+	var log []string
+	chained := ChainCallHooks(
+		&orderHook{name: "a", log: &log, observe: true},
+		CallHookFunc(func(ctx context.Context, info CallInfo, headers map[string]string) (CallObserver, error) {
+			return panickingObserver{}, nil
+		}),
+		&orderHook{name: "c", log: &log, observe: true},
+	)
+
+	observer, err := chained.Start(context.Background(), CallInfo{}, map[string]string{})
+	if err != nil || observer == nil {
+		t.Fatalf("expected an observer, got %v, %v", observer, err)
+	}
+	observer.Finish(CallOutcome{})
+
+	if got, want := strings.Join(log, ","), "start a,start c,finish c,finish a"; got != want {
+		t.Errorf("expected %q, got %q", want, got)
+	}
+}
+
 // bhv: hooks020
 func TestCallHook_ChainedHooksStartInOrderFinishTheirObserversInReverseAndSkipANoOpHook(t *testing.T) {
 	t.Parallel()
@@ -92,18 +122,8 @@ func TestCallHook_AHookSeesTheHeadersAsEditedByTheHooksBeforeIt(t *testing.T) {
 	}
 }
 
-// bhv: langgo020
-func TestCallHook_CallHookChainOfHooksThatObserveNothingReturnsNoObserver(t *testing.T) {
-	t.Parallel()
-	var log []string
-	observer, err := ChainCallHooks(&orderHook{name: "a", log: &log}).Start(context.Background(), CallInfo{}, nil)
-	if observer != nil || err != nil {
-		t.Errorf("expected no observer and no error, got %v, %v", observer, err)
-	}
-}
-
 // bhv: hooks025
-func TestCallHook_CallHookChainFinishesTheObserversAlreadyStartedWhenAlaterHookFailsToStart(t *testing.T) {
+func TestCallHook_ALaterHookThatRefusesTheCallFinishesTheObserversAlreadyStartedAndTheCallerGetsItsError(t *testing.T) {
 	t.Parallel()
 	var log []string
 	refusal := errors.New("refused")
@@ -122,8 +142,8 @@ func TestCallHook_CallHookChainFinishesTheObserversAlreadyStartedWhenAlaterHookF
 	}
 }
 
-// bhv: langgo022
-func TestCallHook_ACallHookGetsCallInfoThatCutsTheQueryAndFragmentAndReadsTheHost(t *testing.T) {
+// bhv: merged226
+func TestCallHook_CallInfoCutsTheQueryStringAndTheFragmentAndReadsTheHost(t *testing.T) {
 	t.Parallel()
 	clk := &chainClock{now: time.Unix(1_700_000_000, 0)}
 	info := newCallInfo(operationMetadata{OperationID: "op", URLTemplate: "/items/{id}"}, "get", "https://Host.Example:8443/items/1?a=1#x", clk)
@@ -132,6 +152,22 @@ func TestCallHook_ACallHookGetsCallInfoThatCutsTheQueryAndFragmentAndReadsTheHos
 	}
 	if info.Clock != Clock(clk) {
 		t.Errorf("expected the info to carry the client clock, got %v", info.Clock)
+	}
+}
+
+// bhv: merged227
+func TestCallHook_CallInfoReadsTheLowerCaseHostWithoutPortUserinfoOrBrackets(t *testing.T) {
+	t.Parallel()
+	clk := &chainClock{now: time.Unix(1_700_000_000, 0)}
+	cases := map[string]string{
+		"https://user:secret@Host.Example:8443/items": "host.example",
+		"https://[::1]:8443/items":                    "::1",
+	}
+	for requestURL, want := range cases {
+		info := newCallInfo(operationMetadata{OperationID: "op", URLTemplate: "/items"}, "get", requestURL, clk)
+		if info.ServerAddress != want {
+			t.Errorf("for %s: expected server address %q, got %q", requestURL, want, info.ServerAddress)
+		}
 	}
 }
 
@@ -162,7 +198,7 @@ func (o durationRecorder) Finish(outcome CallOutcome) {
 // An observer that a chain started before a later hook refused the call is
 // finished with no duration: the chain never returned, so the time the refusing
 // hook took (250 ms here) is excluded like the time of any hook's start.
-func TestCallHook_AChainRefusedByALaterHookFinishesTheStartedObserverWithNoDuration(t *testing.T) {
+func TestCallHook_ALaterHookThatRefusesTheCallFinishesTheStartedObserverWithNoDuration(t *testing.T) {
 	t.Parallel()
 	clk := &chainClock{now: time.Unix(1_700_000_000, 0)}
 	var got CallOutcome
@@ -286,5 +322,15 @@ func TestCallHook_TheLoggingHookWritesOneWarningRecordForARetry(t *testing.T) {
 	got := fmt.Sprint(values["retry.reason"], values["retry.attempt"], values["retry.delay"])
 	if want := fmt.Sprint("rate_limit", 1, 0.5); got != want {
 		t.Errorf("expected %q, got %q", want, got)
+	}
+}
+
+// bhv: merged018
+func TestCallHook_ACallHookChainReturnsNoObserverWhenNoHookReturnsOne(t *testing.T) {
+	t.Parallel()
+	var log []string
+	observer, err := ChainCallHooks(&orderHook{name: "a", log: &log}).Start(context.Background(), CallInfo{}, nil)
+	if observer != nil || err != nil {
+		t.Errorf("expected no observer and no error, got %v, %v", observer, err)
 	}
 }

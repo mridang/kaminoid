@@ -31,8 +31,7 @@ class ReadmeTest {
     }
 
     @Test
-    @Tag("langjava038")
-    @DisplayName("the README carries the shared sections in the shared order")
+    @DisplayName("the readme carries its sections in the shared order")
     void theREADMECarriesTheSharedSectionsInTheSharedOrder() throws IOException {
         String readme = readme();
         int position = -1;
@@ -52,7 +51,7 @@ class ReadmeTest {
     @Test
     @Tag("options044")
     @DisplayName("the README names the builder setter that rejects a SOCKS proxy")
-    void readmeNamesTheBuilderSetterThatRejectsASOCKSProxy() throws IOException {
+    void theReadmeNamesTheBuilderSetterThatRejectsASocksProxy() throws IOException {
         String readme = flattened();
         assertTrue(readme.contains(
                 "`TransportOptions.builder().proxy(...)` accepts only `http://` and `https://` URLs."));
@@ -60,8 +59,8 @@ class ReadmeTest {
     }
 
     @Test
-    @Tag("langjava039")
-    @DisplayName("the README schema constraints section states the order of a unique items array")
+    @Tag("merged316")
+    @DisplayName("the readme schema constraints section states the order of a unique items array")
     void theREADMESchemaConstraintsSectionStatesTheOrderOfAUniqueItemsArray()
             throws IOException {
         String readme = flattened();
@@ -71,17 +70,17 @@ class ReadmeTest {
     }
 
     @Test
-    @Tag("langjava040")
-    @DisplayName("the README retries section documents the retry option without saying retries never happen")
-    void theREADMERetriesSectionDocumentsTheRetryOptionWithoutSayingRetriesNeverHappen() throws IOException {
+    @Tag("merged308")
+    @DisplayName("the readme documents the retry option and does not say requests are never retried")
+    void theReadmeDocumentsTheRetryOptionAndDoesNotSayRequestsAreNeverRetried() throws IOException {
         String readme = flattened();
         assertTrue(readme.contains("`TransportOptions.builder().maxRetries(n)`"));
         assertFalse(readme.contains("never retries"));
     }
 
     @Test
-    @Tag("langjava041")
-    @DisplayName("the README says every operation takes an options object")
+    @Tag("merged315")
+    @DisplayName("the readme says every operation takes an options object")
     void theREADMESaysEveryOperationTakesAnOptionsObject() throws IOException {
         String readme = flattened();
         assertTrue(readme.contains("### Per-call options"));
@@ -90,7 +89,7 @@ class ReadmeTest {
     }
     @Test
     @Tag("mocking009")
-    @DisplayName("the README has a testing your code section that names the interfaces and shows a fake")
+    @DisplayName("the README has a Testing your code section that names the interfaces and shows a fake")
     void theREADMEHasATestingYourCodeSectionThatNamesTheInterfacesAndShowsAFake() throws IOException {
         String readme = readme();
         int start = readme.indexOf("\n### Testing your code\n");
@@ -101,6 +100,18 @@ class ReadmeTest {
         assertTrue(section.contains("{{apiInterfaceName}}"));
 {{/javaFiles.firstGroups}}
         assertTrue(section.contains("{{clientInterfaceName}}"));
+    }
+
+    @Test
+    @Tag("merged280")
+    @DisplayName("the README shows how to stub the transport in tests with a custom HTTP client")
+    void theREADMEShowsHowToStubTheTransportInTestsWithACustomHttpClient() throws IOException {
+        String readme = flattened();
+        int start = readme.indexOf("### Custom HTTP client");
+        assertTrue(start >= 0, "expected the README to contain the heading ### Custom HTTP client");
+        int end = readme.indexOf("### ", start + 4);
+        String section = end < 0 ? readme.substring(start) : readme.substring(start, end);
+        assertTrue(section.contains("`TransportOptions.builder().httpClient(client)` makes the SDK send every request through your own `java.net.http.HttpClient`"));
     }
 {{#javaFiles.environmentTables}}
 
@@ -145,7 +156,7 @@ class ReadmeTest {
     @Test
     @Tag("examples001")
     @DisplayName("a generated SDK ships a quickstart example that builds a client and calls one operation")
-    void generatedSDKShipsAQuickstartExampleThatBuildsAClientAndCallsOneOperation() throws IOException {
+    void generatedSdkShipsAQuickstartExampleThatBuildsAClientAndCallsOneOperation() throws IOException {
         String quickstart = quickstart();
         assertTrue(quickstart.contains("public static void main(String[] args)"));
         assertTrue(quickstart.contains("{{clientClassName}}.withToken(host, token)"));
@@ -246,4 +257,135 @@ class ReadmeTest {
         }
     }
 {{/decided.clientWhen.generateExamples}}
+
+    @Test
+    @Tag("merged283")
+    @DisplayName("the generated readme lists the features that are not generated")
+    void theGeneratedReadmeListsTheFeaturesThatAreNotGenerated() throws IOException {
+        assertTrue(readme().contains("\n## Not supported\n"));
+    }
+
+    @Test
+    @Tag("merged310")
+    @DisplayName("the readme lists the unsupported features by heading")
+    void theReadmeListsTheUnsupportedFeaturesByHeading() throws IOException {
+        String readme = readme();
+        int notSupported = readme.indexOf("\n## Not supported\n");
+        assertTrue(notSupported >= 0);
+        assertTrue(readme.indexOf("\n### Webhooks and callbacks\n", notSupported) > notSupported);
+        assertTrue(readme.indexOf("\n### Link Objects\n", notSupported) > notSupported);
+    }
+
+    @Test
+    @Tag("merged305")
+    @DisplayName("the readme documents per call options error request context and design notes")
+    void theReadmeDocumentsPerCallOptionsErrorRequestContextAndDesignNotes() throws IOException {
+        String readme = readme();
+        assertTrue(readme.contains("\n### Timeouts\n"));
+        assertTrue(readme.contains("\n### Cancellation\n"));
+        assertTrue(readme.contains("\n### Request id\n"));
+        assertTrue(readme.contains("\n## Caveats\n"));
+    }
+
+    @Test
+    @Tag("merged279")
+    @DisplayName("the cancellation section says interrupting the calling thread cancels that one call")
+    void theCancellationSectionSaysInterruptingTheCallingThreadCancelsThatOneCall() throws IOException {
+        String readme = flattened();
+        assertTrue(readme.contains("Interrupt the calling thread (`Future.cancel(true)`, an executor shutdown, or `Thread.interrupt()`)."));
+        assertTrue(readme.contains("The call throws `java.util.concurrent.CancellationException`, with the `InterruptedException` as its cause"));
+    }
+
+    @Test
+    @Tag("merged311")
+    @DisplayName("the readme makes no claim about how other sdks behave")
+    void theReadmeMakesNoClaimAboutHowOtherSdksBehave() throws IOException {
+        assertFalse(flattened().toLowerCase(java.util.Locale.ROOT).contains("other sdk"));
+    }
+
+
+    @Test
+    @Tag("merged300")
+    @DisplayName("the readme and the skills guide describe a graceful close")
+    void theReadmeAndTheSkillsGuideDescribeAGracefulClose() throws IOException {
+        String skills = Files.readString(Path.of("SKILLS.md"));
+        for (String doc : new String[] {readme(), skills}) {
+            assertTrue(doc.contains("closing it twice does nothing more"));
+            assertTrue(doc.contains("Streams that are still open are cancelled"));
+        }
+    }
+
+    @Test
+    @Tag("merged301")
+    @DisplayName("the readme and the skills guide name the credential of each security scheme")
+    void theReadmeAndTheSkillsGuideNameTheCredentialOfEachSecurityScheme() throws IOException {
+        java.util.regex.Pattern scheme = java.util.regex.Pattern.compile("(?m)^- `[A-Za-z0-9_.-]+`: ");
+        assertTrue(scheme.matcher(readme()).find(), "README.md must name a credential per scheme");
+        assertTrue(scheme.matcher(Files.readString(Path.of("SKILLS.md"))).find(),
+                "SKILLS.md must name a credential per scheme");
+    }
+
+    @Test
+    @Tag("merged302")
+    @DisplayName("the readme and the skills guide use the manifest package name")
+    void theReadmeAndTheSkillsGuideUseTheManifestPackageName() throws IOException {
+        java.util.regex.Matcher artifact = java.util.regex.Pattern.compile("<artifactId>([^<]+)</artifactId>")
+                .matcher(Files.readString(Path.of("pom.xml")));
+        assertTrue(artifact.find(), "pom.xml must declare an artifactId");
+        assertTrue(readme().contains(artifact.group(1)), "README.md must use the package name");
+        assertTrue(Files.readString(Path.of("SKILLS.md")).contains(artifact.group(1)),
+                "SKILLS.md must use the package name");
+    }
+
+    @Test
+    @Tag("merged312")
+    @DisplayName("the readme names the authors")
+    void theReadmeNamesTheAuthors() throws IOException {
+        assertTrue(readme().contains("- **Contact:** "), "README.md must name the contact of the specification");
+    }
+
+    @Test
+    @Tag("merged314")
+    @DisplayName("the readme names the versioning policy the package follows")
+    void theReadmeNamesTheVersioningPolicyThePackageFollows() throws IOException {
+        String readme = readme();
+        assertTrue(readme.contains("### Versioning"));
+        assertTrue(readme.contains("The package follows semantic versioning"));
+    }
+
+    @Test
+    @Tag("merged285")
+    @DisplayName("the generated usage notes import only from the published package")
+    void theGeneratedUsageNotesImportOnlyFromThePublishedPackage() throws IOException {
+        String readme = readme();
+        int usage = readme.indexOf("\n## Usage\n");
+        assertTrue(usage >= 0, "expected the README to contain the heading ## Usage");
+        int open = readme.indexOf("\n```java statements\n", usage);
+        assertTrue(open >= 0, "expected the Usage section to hold a java statements fence");
+        int body = open + "\n```java statements\n".length();
+        String fence = readme.substring(body, readme.indexOf("\n```\n", body));
+        int imports = 0;
+        for (String line : fence.split("\n")) {
+            if (!line.startsWith("import ")) {
+                continue;
+            }
+            imports++;
+            assertTrue(line.startsWith("import {{invokerPackage}}.")
+                    || line.startsWith("import {{modelPackage}}.")
+                    || line.startsWith("import java."), line);
+        }
+        assertTrue(imports > 0, "expected the usage fence to import the client");
+    }
+
+    @Test
+    @Tag("merged309")
+    @DisplayName("the readme lists the license in the package section")
+    void theReadmeListsTheLicenseInThePackageSection() throws IOException {
+        String readme = readme();
+{{#javaDocs.licenses}}
+        assertTrue(readme.indexOf("\n- **License:** ") >= 0, "README.md must list the license");
+        assertTrue(readme.indexOf("\n- **License:** ") < readme.indexOf("\n## Requirements\n"),
+                "the license must sit in the package section");
+{{/javaDocs.licenses}}
+    }
 }

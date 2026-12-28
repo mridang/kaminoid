@@ -518,8 +518,7 @@ class TestIdIndexTest {
     assertThat(
             index.lookup(
                     suite,
-                    "a URL written into diagnostics keeps scheme, host, port and path and drops query,"
-                        + " userinfo and fragment[jvm]")
+                    "a url written into diagnostics keeps only scheme host port and path[jvm]")
                 .id())
         .contains("errors077");
     assertThat(

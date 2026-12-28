@@ -43,7 +43,7 @@ class TestTransportOptions:
         assert opts.follow_redirects is True
 
     @pytest.mark.bhv("options025")
-    def test_max_redirects_defaults_to_null(self) -> None:
+    def test_the_max_redirects_option_is_unset_by_default_and_reads_back_as_null(self) -> None:
         opts = TransportOptions.builder().build()
         assert opts.max_redirects is None
 
@@ -78,7 +78,7 @@ class TestTransportOptions:
         assert opts.inject_request_id is False
 
     @pytest.mark.bhv("options026")
-    def test_the_retry_limit_defaults_to_2(self) -> None:
+    def test_the_retry_limit_defaults_to_two_retries(self) -> None:
         assert TransportOptions.builder().build().max_retries == 2
         assert TransportOptions().max_retries == 2
 
@@ -101,7 +101,7 @@ class TestTransportOptions:
         assert str(direct.value) == message
 
     @pytest.mark.bhv("config010")
-    def test_builder_sets_all_fields(self) -> None:
+    def test_the_builder_carries_every_field_that_is_set_onto_the_built_object(self) -> None:
         opts = (
             TransportOptions.builder()
             .verify_ssl(False)
@@ -326,7 +326,7 @@ class TestTransportOptions:
         assert isinstance(opts.default_headers, MappingProxyType)
 
     @pytest.mark.bhv("config006")
-    def test_builder_produces_independent_instances(self) -> None:
+    def test_two_objects_built_from_one_builder_are_separate_instances(self) -> None:
         builder = TransportOptions.builder().verify_ssl(False)
         first = builder.build()
         second = builder.build()
@@ -348,7 +348,7 @@ class TestTransportOptions:
         assert opts.timeout is None
 
     @pytest.mark.bhv("options036")
-    def test_setting_timeout_to_5000_is_accessible(self) -> None:
+    def test_a_timeout_that_is_set_is_read_back(self) -> None:
         opts = TransportOptions.builder().timeout(5000).build()
         assert opts.timeout == 5000
 
@@ -567,7 +567,7 @@ class TestTransportOptionsBehaviours:
             assert str(direct.value) == message
 
     @pytest.mark.bhv("retries069")
-    def test_an_idempotency_header_is_off_by_default_and_a_name_that_is_not_a_valid_header_name_is_refused(self) -> None:
+    def test_an_idempotency_header_is_off_by_default_and_a_name_that_is_not_a_valid_header_name_is_refused_when_the_transport_options_are_built(self) -> None:
         assert TransportOptions.builder().build().idempotency_header is None
         assert TransportOptions().idempotency_header is None
 
@@ -639,3 +639,14 @@ def test_a_cancellation_handle_given_to_the_builder_is_stored_on_the_built_confi
 
     token = CancellationToken()
     assert TransportOptions.builder().cancellation_token(token).build().cancellation_token is token
+
+
+class TestSharedProxyMaskingHarmonised:
+
+    @pytest.mark.bhv("merged168")
+    def test_a_proxy_user_name_that_stands_alone_is_masked_in_the_printable_transport_options(self) -> None:
+        from {{packageName}}.transport_options import TransportOptions
+
+        options = TransportOptions.builder().proxy('http://alice-operator@proxy.example.com:3128').build()
+        assert 'alice-operator' not in repr(options)
+        assert 'proxy.example.com' in repr(options)

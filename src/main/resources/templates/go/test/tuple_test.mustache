@@ -71,7 +71,7 @@ func TestTuple8RoundTripsAJSONArrayOfEightElements(t *testing.T) {
 }
 
 // bhv: serializationobject012
-func TestTuple3WritesStringElementsWithoutHTMLEscaping(t *testing.T) {
+func TestATupleWritesStringElementsWithoutHtmlEscaping(t *testing.T) {
 	t.Parallel()
 	var buffer bytes.Buffer
 	encoder := json.NewEncoder(&buffer)
@@ -106,7 +106,7 @@ func TestTuple3RefusesAnArrayThatIsNotExactlyThreeElements(t *testing.T) {
 }
 
 // bhv: serializationobject012
-func TestTuple3KeepsTheReceiverUnchangedWhenAnElementIsWrongType(t *testing.T) {
+func TestATupleKeepsItsValueUnchangedWhenAnElementHasTheWrongType(t *testing.T) {
 	t.Parallel()
 	point := Tuple3[float64, float64, string]{V0: 1, V1: 2, V2: "keep"}
 	if err := json.Unmarshal([]byte(`[3,"not a number","x"]`), &point); err == nil {
@@ -127,7 +127,7 @@ func TestTuple3RefusesANullElementOfANonNullableType(t *testing.T) {
 }
 
 // bhv: serializationobject012
-func TestTuple2AcceptsANullForANilableElement(t *testing.T) {
+func TestATupleAcceptsNullForANilableElement(t *testing.T) {
 	t.Parallel()
 	var got Tuple2[*float64, string]
 	if err := json.Unmarshal([]byte(`[null,"x"]`), &got); err != nil {

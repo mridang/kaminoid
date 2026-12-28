@@ -10,6 +10,8 @@
 import { SecretString } from "../../src/secret-string.js";
 import { ResponseHeaders } from "../../src/response-headers.js";
 import * as http from "node:http";
+import * as fs from "node:fs";
+import * as path from "node:path";
 import { GetMemoServerMemos, StoreApi } from "../../src/api/store-api.js";
 import {
   GetAdoptionOptions,
@@ -158,8 +160,8 @@ describe("StoreApi", () => {
     ).toEqual(["a", "b", ""]);
   });
 
-  // bhv: langnode212
-  test("a declared list header reads every line of a repeated header", () => {
+  // bhv: merged054
+  test("a declared list header reads every line of a repeated header.", () => {
     const headers = GetMemoResponseHeaders.from(
       new ResponseHeaders({ "X-Labels": ["a", "b, c", ""] }),
     );
@@ -287,6 +289,34 @@ describe("StoreApi", () => {
     expect(sentBody ?? null).toBeNull();
   });
 
+  // bhv: merged025
+  test("placing an order with an order argument still sends the json body", async () => {
+    let sentBody: unknown = "unset";
+    const client = {
+      sendRequest: async (...args: unknown[]) => {
+        sentBody = args[3];
+        return {
+          statusCode: 200,
+          body: '{"id":1}',
+          headers: new ResponseHeaders({ "content-type": "application/json" }),
+        };
+      },
+    } as unknown as ApiClient;
+    const order = new Order({
+      id: 1n,
+      petId: 12345n,
+      quantity: 1,
+      shipDate: new Date(0),
+      status: OrderStatusEnum.Placed,
+      complete: false,
+    });
+
+    await new StoreApi(client, config).placeOrder(order);
+
+    expect(typeof sentBody).toBe("string");
+    expect(JSON.parse(sentBody as string)).toHaveProperty("quantity", 1);
+  });
+
   // bhv: operations103
   test("get inventory with http info returns the full result with its status code", async () => {
     const result = await api.getInventoryWithHttpInfo();
@@ -375,7 +405,7 @@ describe("StoreApi nested container deserialization", () => {
   });
 
   // bhv: operations109
-  test("getMatrix decodes an array of integer arrays", async () => {
+  test("get matrix decodes an array of integer arrays", async () => {
     // nested-container-deserialise: Array<Array<number>> — the leaves are not
     // maps, so the descent must not assume a map at any level.
     const body = "[[1,2],[3,4]]";
@@ -388,7 +418,7 @@ describe("StoreApi nested container deserialization", () => {
     expect(typeof result[0]![0]).toBe("number");
   });
 
-  // bhv: langnode017
+  // bhv: merged180
   test("a matrix parameter element of the wrong type is rejected", async () => {
     for (const [, body] of [
       ["a quoted number", '[[1,"2"]]'],
@@ -417,7 +447,7 @@ describe("StoreApi nested container deserialization", () => {
   });
 
   // bhv: operations114
-  test("getSwatchGroups decodes enum leaves into Swatch", async () => {
+  test("get swatch groups decodes enum leaves into swatch", async () => {
     // nested-container-deserialise: Array<Record<string, Swatch>> — an enum
     // leaf must be carried through as its enum value, not run through a model
     // class constructor.
@@ -430,7 +460,7 @@ describe("StoreApi nested container deserialization", () => {
   });
 
   // bhv: operations115
-  test("getTimestampGroups decodes date time leaves into Date", async () => {
+  test("get timestamp groups decodes date time leaves into date", async () => {
     // nested-container-deserialise: Array<Record<string, Date>> — a date-time
     // leaf must be parsed into a Date, not left as a raw string.
     const body = '[{"t":"2020-01-02T03:04:05Z"}]';
@@ -445,13 +475,13 @@ describe("StoreApi nested container deserialization", () => {
 
 describe("StoreApi response shapes", () => {
   // bhv: operations113
-  test("getSwatch decodes a bare enum", async () => {
+  test("get swatch decodes a bare enum", async () => {
     const mockApi = createMockServer(200, "application/json", '"green"');
     expect(await mockApi.getSwatch()).toBe(Swatch.Green);
   });
 
   // bhv: operations108
-  test("getDepartment decodes the mutually recursive models", async () => {
+  test("get department decodes the mutually recursive models", async () => {
     const body =
       '{"name":"eng","lead":{"name":"ann","department":{"name":"ops"}}}';
     const mockApi = createMockServer(200, "application/json", body);
@@ -462,7 +492,7 @@ describe("StoreApi response shapes", () => {
   });
 
   // bhv: operations116
-  test("getTree decodes the self recursive model", async () => {
+  test("get tree decodes the self recursive model", async () => {
     const body = '{"value":"a","child":{"value":"b","child":{"value":"c"}}}';
     const mockApi = createMockServer(200, "application/json", body);
     const result = await mockApi.getTree();
@@ -472,7 +502,7 @@ describe("StoreApi response shapes", () => {
   });
 
   // bhv: operations112
-  test("getStockItem decodes the int enum and the nested arrays", async () => {
+  test("get stock item decodes the int enum and the nested arrays", async () => {
     const body = '{"priority":2,"availability":"on-hold","matrix":[[1,2],[3]]}';
     const mockApi = createMockServer(200, "application/json", body);
     const result = await mockApi.getStockItem();
@@ -482,7 +512,7 @@ describe("StoreApi response shapes", () => {
   });
 
   // bhv: operations129
-  test("a 200 response from reserveStock decodes as the existing reservation", async () => {
+  test("a 200 response from reserve stock decodes as the existing reservation", async () => {
     const mockApi = createMockServer(
       200,
       "application/json",
@@ -581,7 +611,7 @@ describe("StoreApi response shapes", () => {
   });
 
   // bhv: operations120
-  test("reserveStock decodes a 201 body as the new receipt", async () => {
+  test("reserve stock decodes a 201 body as the new receipt", async () => {
     const mockApi = createMockServer(
       201,
       "application/json",
@@ -594,6 +624,19 @@ describe("StoreApi response shapes", () => {
 
   // bhv: operations123
   test("test get defaults applies the schema defaults to missing fields", async () => {
+    const mockApi = createMockServer(200, "application/json", "{}");
+    const result = await mockApi.getDefaults();
+    expect(result).toBeInstanceOf(Defaults);
+    expect(result.retries).toBe(3);
+    expect(result.label).toBe("untitled");
+    expect(result.ratio!.toString()).toBe("1.5");
+    expect(result.scale).toBe(0.25);
+    expect(result.weight).toBe(2);
+    expect(result.ceiling).toBe(9000000000n);
+  });
+
+  // bhv: merged130
+  test("an explicit null from the server is kept over the schema default.", async () => {
     const body = '{"label":null,"retries":7}';
     const mockApi = createMockServer(200, "application/json", body);
     const result = await mockApi.getDefaults();
@@ -614,7 +657,7 @@ describe("StoreApi response shapes", () => {
   });
 
   // bhv: operations098
-  test("createAccount sends the writeOnly password and decodes the readOnly id", async () => {
+  test("create account sends the write only password and decodes the read only id", async () => {
     let sentBody = "";
     const serverUrl = mount((req, res) => {
       const chunks: Buffer[] = [];
@@ -824,7 +867,7 @@ describe("StoreApi content-encoded query parameters", () => {
   });
 
   // bhv: operations121
-  test("searchStore sends the content header X Filter as the ObjectSerializer JSON", async () => {
+  test("search store sends the content header x filter as the object serializer JSON", async () => {
     let capturedHeader: string | string[] | undefined;
     const serverUrl = mount((req, res) => {
       capturedHeader = req.headers["x-filter"];
@@ -885,7 +928,7 @@ describe("StoreApi named-enum parameters", () => {
   });
 
   // bhv: operations107
-  test("getBySwatch omits the optional query parameter and header when they are not set", async () => {
+  test("get by swatch omits the optional query parameter and header when they are not set", async () => {
     let capturedUrl: string | undefined;
     let capturedHeader: string | string[] | undefined;
     const serverUrl = mount((req, res) => {
@@ -1119,6 +1162,18 @@ describe("StoreApi misc behaviours", () => {
           "https://memos.example.com/v1/store/memos/m1",
         ),
       ).toBe(true);
+    });
+
+    // bhv: merged251
+    test("operations without a request body do not mention a request content type selector in their docs", () => {
+      const source = fs.readFileSync(
+        path.resolve(__dirname, "..", "..", "src", "api", "store-api.ts"),
+        "utf-8",
+      );
+      const start = source.indexOf("   * The `getInventory` operation.");
+      expect(start).toBeGreaterThan(-1);
+      const docs = source.slice(start, source.indexOf("getInventory(", start));
+      expect(docs).not.toMatch(/content type/i);
     });
 
     // bhv: operations166

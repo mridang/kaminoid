@@ -91,7 +91,7 @@ func TestOAuth2ImplicitAuthenticator_ReplacingTheAccessTokenWhileOthersReadHeade
 
 // The per-scheme wrapper requests the scopes its security scheme declares.
 // bhv: authoauthtwoimplicit006
-func TestOAuth2ImplicitAuthenticator_GeneratedSchemeWrapperUsesItsSpecUrlAndScopes(t *testing.T) {
+func TestOAuth2ImplicitAuthenticator_AGeneratedSchemeWrapperBuildsItsAuthorizationUrlFromTheSpec(t *testing.T) {
 	t.Parallel()
 	auth, err := oauth.NewBrowserAuthImplicitAuthenticator("https://api.example.com", "my-client-id")
 	if err != nil {
@@ -199,7 +199,7 @@ func TestOAuth2ImplicitAuthenticator_AnEmptyAccessTokenIsRefused(t *testing.T) {
 }
 
 // bhv: authbasic006
-func TestOAuth2ImplicitAuthenticator_TheStringFormOfTheAuthenticatorMasksItsSecret(t *testing.T) {
+func TestOAuth2ImplicitAuthenticator_TheStringFormOfTheImplicitSchemeMasksTheAccessToken(t *testing.T) {
 	t.Parallel()
 	auth := createImplicitAuthenticator()
 	if err := auth.SetAccessToken("implicit-tok"); err != nil {
@@ -222,21 +222,6 @@ func TestOAuth2ImplicitAuthenticator_TheAuthenticatorReportsTheHostItWasConfigur
 
 	if auth.Host() != "https://api.example.com" {
 		t.Errorf("expected host 'https://api.example.com', got %q", auth.Host())
-	}
-}
-
-// The authorize URL is a URL, not a form body: a space between scopes is %20,
-// never a plus, which a strict server reads as a literal plus.
-// bhv: langgo061
-func TestOAuth2ImplicitAuthenticator_Oauth2ImplicitAuthenticatorAuthorizeUrlEncodesScopeSpacesAsPercent20(t *testing.T) {
-	t.Parallel()
-	url := createImplicitAuthenticator().BuildAuthorizationURL("")
-
-	if !strings.Contains(url, "scope=read%20write") {
-		t.Errorf("expected URL to contain scope=read%%20write, got %q", url)
-	}
-	if strings.Contains(url, "+") {
-		t.Errorf("expected no plus sign in the authorize URL, got %q", url)
 	}
 }
 
@@ -307,7 +292,7 @@ func TestOAuth2ImplicitAuthenticator_TheAuthorizationURLAndTokenRequestBodiesKee
 
 // The implicit flow builds an exact authorize URL with response_type token and the scopes percent-encoded as %20.
 // bhv: auth049
-func TestOAuth2ImplicitAuthenticator_TheImplicitFlowBuildsAnExactAuthorizeURLWithResponseTypeTokenAndScopesSeparatedByPercent20(t *testing.T) {
+func TestOAuth2ImplicitAuthenticator_TheImplicitFlowBuildsAnExactAuthorizeUrlWithResponseTypeTokenAndPercentEncodedScopes(t *testing.T) {
 	t.Parallel()
 	a := createImplicitAuthenticator()
 

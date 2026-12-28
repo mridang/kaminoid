@@ -46,7 +46,7 @@ defmodule PetstoreClient.HeaderSelectorTest do
     end
 
     @tag bhv: "headers015"
-    test "returns false for null" do
+    test "a null media type is not a JSON media type" do
       assert PetstoreClient.HeaderSelector.json_mime?(nil) == false
     end
 
@@ -55,8 +55,8 @@ defmodule PetstoreClient.HeaderSelectorTest do
       assert PetstoreClient.HeaderSelector.json_mime?("") == false
     end
 
-    @tag bhv: "langelixir088"
-    test "the header selector reports false for a plain text media type" do
+    @tag bhv: "merged198"
+    test "a text plain media type is not a json media type" do
       assert PetstoreClient.HeaderSelector.json_mime?("text/plain") == false
     end
 

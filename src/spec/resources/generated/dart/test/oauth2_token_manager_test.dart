@@ -222,6 +222,68 @@ final Matcher _cancelled = isA<CancelledException>()
     .having((e) => e.toString(), 'toString', 'The call was cancelled');
 
 void main() {
+  group('OAuth2 token lifetimes and refresh', () {
+    test(
+      'a bearer token type is accepted in any letter case',
+      tags: ['merged004'],
+      () async {
+        final client = _FakeApiClient();
+        client.enqueue(
+          '{"access_token":"mixed","token_type":"bEaReR","expires_in":3600}',
+        );
+        final manager = OAuth2TokenManager()..setApiClient(client);
+        expect(
+          await manager.getAccessToken('https://auth.example.com/token', {
+            'grant_type': 'client_credentials',
+          }),
+          equals('mixed'),
+        );
+      },
+    );
+
+    test('a negative token lifetime is read as zero', tags: ['merged113'], () {
+      expect(OAuth2TokenManager.lifetimeSeconds(-7), equals(0));
+      expect(OAuth2TokenManager.lifetimeSeconds('-7'), equals(0));
+    });
+
+    test(
+      'a negative or malformed interval and lifetime of a device response are read as zero',
+      tags: ['merged112'],
+      () {
+        expect(OAuth2TokenManager.lifetimeSeconds(-1), equals(0));
+        expect(OAuth2TokenManager.lifetimeSeconds('not a number'), equals(0));
+        expect(
+          OAuth2TokenManager.lifetimeSeconds(null, malformed: 0),
+          equals(0),
+        );
+      },
+    );
+
+    test(
+      'an expired token with no refresh token fails locally with no token request',
+      tags: ['merged129'],
+      () async {
+        final client = _FakeApiClient();
+        client.enqueue('{"access_token":"short","expires_in":0}');
+        final manager = OAuth2TokenManager()..setApiClient(client);
+        const tokenUrl = 'https://auth.example.com/token';
+        expect(
+          await manager.getAccessToken(tokenUrl, {
+            'grant_type': 'client_credentials',
+          }),
+          equals('short'),
+        );
+        await expectLater(
+          manager.getAccessToken(tokenUrl, {
+            'grant_type': 'refresh_token',
+            'refresh_token': '',
+          }),
+          throwsA(isA<OAuth2TokenException>()),
+        );
+        expect(client.requestCount, equals(1));
+      },
+    );
+  });
   group('OAuth2TokenManager', () {
     test(
       'extracts access token from response',
@@ -425,7 +487,7 @@ void main() {
     );
 
     test(
-      'raises when no api client injected',
+      'a call without an injected api client raises an error',
       tags: ['authoauthtwotokenmgr030'],
       () {
         final manager = OAuth2TokenManager();
@@ -507,8 +569,28 @@ void main() {
     );
 
     test(
-      'a call made during an exchange waits for it and gets the kept session',
-      tags: ['langdart087'],
+      'an invalidate during a refresh keeps the new token with its expiry',
+      tags: ['merged138'],
+      () async {
+        final client = _HeldApiClient();
+        final manager = OAuth2TokenManager();
+        manager.setApiClient(client);
+        const url = 'https://auth.example.com/token';
+        const grant = {'grant_type': 'client_credentials'};
+
+        final refresh = manager.getAccessToken(url, grant);
+        manager.invalidateAccessToken();
+        await client.answer(0, '{"access_token":"fresh","expires_in":3600}');
+
+        expect(await refresh, equals('fresh'));
+        expect(await manager.getAccessToken(url, grant), equals('fresh'));
+        expect(client.requests, hasLength(1));
+      },
+    );
+
+    test(
+      'a call that waited for a failed exchange is not failed by it',
+      tags: ['merged021'],
       () async {
         final client = _HeldApiClient();
         final manager = OAuth2TokenManager();
@@ -538,7 +620,7 @@ void main() {
 
     test(
       'two exchanges at the same time run one after the other',
-      tags: ['langdart088'],
+      tags: ['merged341'],
       () async {
         final client = _HeldApiClient();
         final manager = OAuth2TokenManager();
@@ -680,28 +762,6 @@ void main() {
         expect(first, equals('edge1'));
         expect(second, equals('edge1'));
         expect(client.requestCount, equals(1));
-      },
-    );
-
-    test(
-      'a re grant without expires in clears the earlier expiry',
-      tags: ['langdart063'],
-      () async {
-        // F911: no expires_in means no expiry, so the next call is cached.
-        final client = _FakeApiClient();
-        client.enqueue('{"access_token":"tok1","expires_in":0}');
-        client.enqueue('{"access_token":"tok2"}');
-
-        final manager = OAuth2TokenManager();
-        manager.setApiClient(client);
-
-        final params = {'grant_type': 'client_credentials'};
-        const tokenUrl = 'https://auth.example.com/token';
-
-        expect(await manager.getAccessToken(tokenUrl, params), equals('tok1'));
-        expect(await manager.getAccessToken(tokenUrl, params), equals('tok2'));
-        expect(await manager.getAccessToken(tokenUrl, params), equals('tok2'));
-        expect(client.requestCount, equals(2));
       },
     );
 
@@ -1288,6 +1348,24 @@ void main() {
     );
 
     test(
+      'a token request body encodes non ASCII form values in the UTF-8 character set',
+      tags: ['merged205'],
+      () async {
+        final client = _FakeApiClient();
+        client.enqueue('{"access_token":"tok","expires_in":3600}');
+        final manager = OAuth2TokenManager();
+        manager.setApiClient(client);
+
+        await manager.getAccessToken('https://auth.example.com/token', {
+          'grant_type': 'password',
+          'username': 'caf\u00e9',
+        });
+
+        expect(client.lastBody, contains('username=caf%C3%A9'));
+      },
+    );
+
+    test(
       'token post requests no redirect from transport',
       tags: ['authoauthtwotokenmgr034'],
       () async {
@@ -1381,7 +1459,7 @@ void main() {
     );
 
     test(
-      'the OAuth2 errors are rooted at the branded base not at ApiError',
+      'the OAuth2 errors are rooted at the branded base not at api error',
       tags: ['errors045'],
       () {
         final err = OAuth2ServerException(
@@ -1488,7 +1566,7 @@ void main() {
     );
 
     test(
-      'the refresh grant goes to the refreshUrl',
+      'the refresh grant goes to the refresh url',
       tags: ['authoauthtwotokenmgr029'],
       () async {
         final client = _FakeApiClient();
@@ -1788,6 +1866,10 @@ void main() {
           equals('API returned status code 502'),
         );
         expect(
+          OAuth2ServerException(502, null, null, null, 'oops').message,
+          equals('oops'),
+        );
+        expect(
           OAuth2ServerException(400, 'invalid_grant', null, null, '{}').message,
           equals('invalid_grant'),
         );
@@ -1838,7 +1920,7 @@ void main() {
     const client = {'client_id': 'id'};
 
     test(
-      'the token parameters a caller sets are sent with every token request, refreshes included, after the fields of the grant, and never replace one of them',
+      'token parameters set by the caller are sent after the grant fields on each token and refresh request and do not replace grant fields',
       tags: ['authoauthtwotokenmgr950'],
       () async {
         final api = _FakeApiClient()
@@ -1867,7 +1949,7 @@ void main() {
     );
 
     test(
-      'the token listener is given every token that a grant or a refresh obtains, with its refresh token and expiry, and is not told of a cached token',
+      'the token listener is given each token a grant or a refresh obtains with its refresh token and expiry, and no cached token',
       tags: ['authoauthtwotokenmgr951'],
       () async {
         final api = _FakeApiClient()
@@ -1908,7 +1990,7 @@ void main() {
     );
 
     test(
-      'a restored token is used without a token request until it expires, and its refresh token then obtains the next one',
+      'a restored token is used with no token request until it expires, then its refresh token obtains the next token',
       tags: ['authoauthtwotokenmgr952'],
       () async {
         final api = _FakeApiClient()
@@ -1936,7 +2018,36 @@ void main() {
     );
 
     test(
-      'an error of the token listener fails the call and keeps the token, and the original grant is not run again',
+      'token state set and read from several threads never shows a value that was not set',
+      tags: ['auth030'],
+      () async {
+        const tokenUrl = 'https://auth.example.com/token';
+        const grant = {'grant_type': 'client_credentials'};
+        final manager = OAuth2TokenManager()..setAccessToken('initial');
+        final observed = <String>[];
+
+        Future<void> read() async {
+          for (var i = 0; i < 300; i++) {
+            observed.add(await manager.getAccessToken(tokenUrl, grant));
+          }
+        }
+
+        Future<void> write() async {
+          for (var i = 0; i < 300; i++) {
+            manager.setAccessToken(i.isOdd ? 'replaced' : 'initial');
+            await Future<void>.value();
+          }
+        }
+
+        await Future.wait([read(), read(), read(), read(), write()]);
+
+        expect(observed, hasLength(1200));
+        expect(observed, everyElement(anyOf('initial', 'replaced')));
+      },
+    );
+
+    test(
+      'an error of the token listener fails the call and keeps the token and the original grant is not run again',
       tags: ['authoauthtwotokenmgr953'],
       () async {
         final api = _FakeApiClient()
@@ -1983,7 +2094,7 @@ void main() {
     );
 
     test(
-      'revoking posts the refresh token, or the access token when no refresh token is held, with the client authentication and forgets the session, and a refused revocation keeps it',
+      'revoking posts the refresh token, or the access token when none is held, and forgets the session, while a refused revocation keeps it',
       tags: ['authoauthtwotokenmgr954'],
       () async {
         final api = _FakeApiClient()
@@ -2104,7 +2215,7 @@ void main() {
     );
 
     test(
-      'a scope set shares the token parameters and the listener of its manager, and its token is saved, restored and revoked with its scopes',
+      'a scope set passes on the manager\'s token parameters and listener, saves its token with sorted scopes, and restores and revokes that token',
       tags: ['authoauthtwotokenmgr955'],
       () async {
         final api = _FakeApiClient()
@@ -2143,7 +2254,7 @@ void main() {
     );
 
     test(
-      'a token restored while a token request is in flight is the session that is kept, and the answer of that request does not replace it',
+      'a token restored while a token request is in flight is kept, the in-flight call returns its own answer, and that answer does not replace the restored token',
       tags: ['authoauthtwotokenmgr956'],
       () async {
         final api = _PausedApiClient();
@@ -2288,7 +2399,7 @@ void main() {
     );
 
     test(
-      'an unusable device authorization response fails with the exact error',
+      'an unusable device authorization response is a token error and a non success answer is a server error',
       tags: ['authoauthtwodevice701'],
       () async {
         final cases = <String, String>{
@@ -2369,7 +2480,7 @@ void main() {
     );
 
     test(
-      'any other error ends polling and so does the expiry of the device code',
+      'a refused grant or other token error ends polling with the oauth2 server error',
       tags: ['authoauthtwodevice704'],
       () async {
         for (final code in ['access_denied', 'expired_token']) {
@@ -2410,8 +2521,8 @@ void main() {
     );
 
     test(
-      'cancelling the poll ends the wait at once with the cancelled error',
-      tags: ['langdart103'],
+      'cancelling a device poll ends the wait with the cancelled error',
+      tags: ['merged228'],
       () async {
         final client = _FakeApiClient();
         final cancellation = CancellationToken();
@@ -2435,7 +2546,7 @@ void main() {
     );
 
     test(
-      'an expired token with no refresh token fails locally and sends no request',
+      'an expired device token with no refresh token fails locally and sends nothing',
       tags: ['authoauthtwodevice707'],
       () async {
         final client = _FakeApiClient()
@@ -2458,8 +2569,8 @@ void main() {
     );
 
     test(
-      'a negative or malformed interval is five seconds and such a lifetime is zero',
-      tags: ['langdart114'],
+      'a negative or malformed device interval is five seconds and such a lifetime is zero',
+      tags: ['merged111'],
       () async {
         for (final raw in ['-1', '"3600."', '".5"', '"abc"', 'true']) {
           final auth = _InstantDeviceAuthenticator()
@@ -2512,7 +2623,7 @@ void main() {
     );
 
     test(
-      'a restored token lets the device authorization authenticator authenticate without a poll, and a revoked one needs a new approval',
+      'a restored token authenticates without a poll and a revoked one needs a new approval',
       tags: ['authoauthtwodevice950'],
       () async {
         final client = _FakeApiClient()..enqueue('');
@@ -2548,7 +2659,7 @@ void main() {
     );
 
     test(
-      'the generated device scheme wrapper passes the spec URLs and scopes in declared order',
+      'the generated device scheme wrapper passes the spec urls and scopes in declared order',
       tags: ['authoauthtwodevice706'],
       () async {
         final client = _FakeApiClient()
@@ -2572,6 +2683,125 @@ void main() {
             'client_id=wrapper_id&scope=${Uri.encodeQueryComponent(['pets:read', 'pets:write'].join(' '))}',
           ),
         );
+      },
+    );
+  });
+
+  group('a call that waits on a token request in flight', () {
+    test(
+      'a call waiting on a request in flight leaves when its own cancellation fires',
+      tags: ['merged022'],
+      () async {
+        final client = _PausedApiClient();
+        final manager = OAuth2TokenManager();
+        manager.setApiClient(client);
+        final first = manager.getAccessToken('https://auth.example.com/token', {
+          'grant_type': 'client_credentials',
+        });
+        await Future<void>.delayed(Duration.zero);
+
+        final cancellation = CancellationToken();
+        final waiting = manager.getAccessToken(
+          'https://auth.example.com/token',
+          {'grant_type': 'client_credentials'},
+          const {},
+          null,
+          cancellation,
+        );
+        cancellation.cancel();
+
+        await expectLater(waiting, throwsA(isA<CancelledException>()));
+        expect(client.bodies, hasLength(1));
+        client.answer(
+          0,
+          200,
+          '{"access_token":"tok","token_type":"bearer","expires_in":3600}',
+        );
+        expect(await first, equals('tok'));
+      },
+    );
+
+    test(
+      'a call waits as long as the token request in flight takes',
+      tags: ['merged023'],
+      () async {
+        final client = _PausedApiClient();
+        final manager = OAuth2TokenManager();
+        manager.setApiClient(client);
+        final call = manager.getAccessToken('https://auth.example.com/token', {
+          'grant_type': 'client_credentials',
+        });
+        await Future<void>.delayed(Duration.zero);
+
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        expect(client.bodies, hasLength(1));
+        client.answer(
+          0,
+          200,
+          '{"access_token":"tok","token_type":"bearer","expires_in":3600}',
+        );
+        expect(await call, equals('tok'));
+      },
+    );
+  });
+
+  group('an oversized token lifetime', () {
+    test(
+      'an oversized lifetime is clamped rather than overflowing',
+      tags: ['merged149'],
+      () async {
+        final client = _FakeApiClient();
+        client.enqueue(
+          '{"access_token":"tok","token_type":"bearer","expires_in":9223372036854775807}',
+        );
+        final manager = OAuth2TokenManager();
+        manager.setApiClient(client);
+
+        expect(
+          await manager.getAccessToken('https://auth.example.com/token', {
+            'grant_type': 'client_credentials',
+          }),
+          equals('tok'),
+        );
+        expect(
+          await manager.getAccessToken('https://auth.example.com/token', {
+            'grant_type': 'client_credentials',
+          }),
+          equals('tok'),
+        );
+        expect(client.urls, hasLength(1));
+      },
+    );
+  });
+
+  group('a token response with no lifetime', () {
+    test(
+      'a zero or negative token lifetime is stale at once',
+      tags: ['merged224'],
+      () async {
+        final client = _FakeApiClient();
+        client.enqueue(
+          '{"access_token":"first","token_type":"bearer","expires_in":0}',
+        );
+        client.enqueue(
+          '{"access_token":"second","token_type":"bearer","expires_in":-5}',
+        );
+        final manager = OAuth2TokenManager();
+        manager.setApiClient(client);
+
+        expect(
+          await manager.getAccessToken('https://auth.example.com/token', {
+            'grant_type': 'client_credentials',
+          }),
+          equals('first'),
+        );
+        expect(
+          await manager.getAccessToken('https://auth.example.com/token', {
+            'grant_type': 'client_credentials',
+          }),
+          equals('second'),
+        );
+        expect(client.urls, hasLength(2));
       },
     );
   });

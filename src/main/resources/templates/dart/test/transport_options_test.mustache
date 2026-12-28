@@ -7,6 +7,12 @@ import 'package:{{packageName}}/{{packageName}}.dart';
 import 'package:{{packageName}}/src/cancellation_token.dart' as internal;
 
 void main() {
+  group('cancellation handle', () {
+    test('the cancellation handle is unset when none is supplied', tags: ['merged266'], () {
+      final options = TransportOptionsBuilder().build();
+      expect(options.cancellationToken, isNull);
+    });
+  });
   group('TransportOptions', () {
     test('a cancellation handle given to the builder is stored on the built configuration', tags: ['misc135'], () {
       final cancellation = CancellationToken();
@@ -17,7 +23,7 @@ void main() {
       expect(identical(options.cancellationToken, cancellation), isTrue);
     });
 
-    test('the cancellation future of a token is an internal helper that completes on cancel', tags: ['langdart091'], () async {
+    test('the public cancellation token exposes only cancel and a cancelled flag', tags: ['merged299'], () async {
       final cancellation = CancellationToken();
       var completed = false;
       final waiting = internal.whenCancelled(cancellation).then((_) => completed = true);
@@ -103,7 +109,7 @@ void main() {
       );
     });
 
-    test('the retry limit defaults to 2', tags: ['options026'], () {
+    test('the retry limit defaults to two retries', tags: ['options026'], () {
       expect(TransportOptionsBuilder().build().maxRetries, equals(2));
       expect(TransportOptionsBuilder().maxRetries(0).build().maxRetries, equals(0));
       expect(TransportOptionsBuilder().maxRetries(5).build().maxRetries, equals(5));
@@ -136,7 +142,7 @@ void main() {
       expect(opts.verifySsl, isTrue);
     });
 
-    test('caCertPath defaults to null', tags: ['options018'], () {
+    test('the CA certificate path is unset by default', tags: ['options018'], () {
       final opts = TransportOptionsBuilder().build();
       expect(opts.caCertPath, isNull);
     });
@@ -151,12 +157,12 @@ void main() {
       expect(opts.timeout, equals(60000));
     });
 
-    test('followRedirects defaults to true', tags: ['options020'], () {
+    test('the followRedirects option defaults to true', tags: ['options020'], () {
       final opts = TransportOptionsBuilder().build();
       expect(opts.followRedirects, isTrue);
     });
 
-    test('the redirect limit is unset by default', tags: ['options025'], () {
+    test('the max redirects option is unset by default and reads back as null', tags: ['options025'], () {
       final opts = TransportOptionsBuilder().build();
       expect(opts.maxRedirects, isNull);
     });
@@ -187,12 +193,12 @@ void main() {
       expect(opts.defaultHeaders, isEmpty);
     });
 
-    test('injectRequestId defaults to false', tags: ['options022'], () {
+    test('inject request ID defaults to false', tags: ['options022'], () {
       final opts = TransportOptionsBuilder().build();
       expect(opts.injectRequestId, isFalse);
     });
 
-    test('builder sets all fields', tags: ['config010'], () {
+    test('the builder carries every field that is set onto the built object', tags: ['config010'], () {
       final opts = TransportOptionsBuilder()
           .verifySsl(false)
           .caCertPath('/path/to/ca.pem')
@@ -226,7 +232,7 @@ void main() {
       expect(opts.maxRedirects, isNull);
     });
 
-    test('a negative maxRedirects is rejected at configuration', tags: ['options045'], () {
+    test('a negative max Redirects is rejected at configuration', tags: ['options045'], () {
       expect(
         () => TransportOptionsBuilder().maxRedirects(-1),
         throwsA(isA<ArgumentError>().having(
@@ -301,7 +307,7 @@ void main() {
       expect(text, isNot(contains('secret-token')));
     });
 
-    test('the printed options mask a proxy user name that stands alone', tags: ['langdart098'], () {
+    test('a proxy user name that stands alone is masked in the printable transport options', tags: ['merged168'], () {
       String shown(String proxy) => TransportOptionsBuilder().proxy(proxy).build().toString();
 
       expect(shown('http://tok3n@proxy.test:8080'), contains('proxy: http://***@proxy.test:8080,'));
@@ -309,7 +315,7 @@ void main() {
           contains('proxy: http://alice:***@proxy.test:8080,'));
     });
 
-    test('maxRetries is set by the builder and by the constructor 0 disabling retries', tags: ['options027'], () {
+    test('max Retries is set by the builder and by the constructor 0 disabling retries', tags: ['options027'], () {
       expect(TransportOptionsBuilder().maxRetries(5).build().maxRetries, equals(5));
       expect(TransportOptionsBuilder().maxRetries(0).build().maxRetries, equals(0));
     });
@@ -446,7 +452,7 @@ void main() {
       expect(original.containsKey('X-Mutated'), isFalse);
     });
 
-    test('builder produces independent instances', tags: ['config006'], () {
+    test('two objects built from one builder are separate instances', tags: ['config006'], () {
       final builder = TransportOptionsBuilder().verifySsl(false);
       final first = builder.build();
       final second = builder.build();
@@ -488,12 +494,11 @@ void main() {
 
     test('setting proxy is supported on all platforms', tags: ['options034'], () {
       // Proxy configuration must not throw on any Dart platform.
-      expect(
-        () => TransportOptionsBuilder()
-            .proxy('http://proxy.example.com:8080')
-            .build(),
-        returnsNormally,
-      );
+      final options = TransportOptionsBuilder()
+          .proxy('http://proxy.example.com:8080')
+          .build();
+
+      expect(options.proxy, equals('http://proxy.example.com:8080'));
     });
   });
 
@@ -685,7 +690,7 @@ void main() {
   });
 
   group('TransportOptions idempotencyHeader', () {
-    test('an idempotency header is off by default and a name that is not a valid header name is refused', tags: ['retries069'], () {
+    test('an idempotency header is off by default, and a name that is not a valid header name is refused when the transport options are built', tags: ['retries069'], () {
       expect(TransportOptionsBuilder().build().idempotencyHeader, isNull);
 
       final named = TransportOptionsBuilder().idempotencyHeader('{{{idempotency.exampleHeader}}}').build();

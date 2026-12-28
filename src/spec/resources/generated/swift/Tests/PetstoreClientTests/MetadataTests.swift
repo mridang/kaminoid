@@ -15,8 +15,8 @@ import Testing
 @Suite final class MetadataTests {
 
   // bhv: models008
-  @Test("a model with no fields set serializes without error")
-  func testAModelWithNoFieldsSetSerializesWithoutError() throws {
+  @Test("serialize empty metadata")
+  func testSerializeEmptyMetadata() throws {
     let original = Metadata()
 
     let data = try JSONEncoder().encode(original)
@@ -63,7 +63,7 @@ import Testing
 
   // bhv: models003
   @Test("an empty JSON object decodes to an empty model")
-  func testDeserializeEmptyObject() throws {
+  func testAnEmptyJsonObjectDecodesToAnEmptyModel() throws {
     let jsonData = Data("{}".utf8)
 
     let metadata = try ObjectSerializer.deserialize(jsonData, as: Metadata.self)
@@ -72,7 +72,7 @@ import Testing
 
   // bhv: models030
   @Test("a schema named with dots, a hyphen and an accent is one model with a plain name")
-  func testASchemaNamedWithDotsAHyphenAndAnAccentIsOneModel() throws {
+  func testASchemaNamedWithDotsAHyphenAndAnAccentIsOneModelWithAPlainName() throws {
     let jsonData = Data("{\"label\":\"x\"}".utf8)
 
     let model = try ObjectSerializer.deserialize(jsonData, as: WarehouseStockEntryCafe.self)
@@ -125,7 +125,7 @@ import Testing
   /* A value of the wrong JSON type fails the decode with the SDK's serialization error. */
   // bhv: models025
   @Test(
-    "an additional property with the wrong JSON type fails the decode and extras affect equality")
+    "an additional property with the wrong json type fails the decode and extras affect equality")
   func testAnAdditionalPropertyWithTheWrongJSONTypeFailsTheDecodeAndExtrasAffectEquality() {
     for body in ["{\"a\":2.5}", "{\"a\":\"2\"}"] {
       #expect(throws: SerializationException.self) {
@@ -184,7 +184,7 @@ import Testing
 
   /* A free-form additionalProperties keeps every JSON value as it arrives. */
   // bhv: models029
-  @Test("a free form additional properties keeps accepting and returning any JSON value")
+  @Test("a free-form additionalProperties keeps accepting and returning any JSON value")
   func testAFreeFormAdditionalPropertiesKeepsAcceptingAndReturningAnyJSONValue() throws {
     let jsonData = Data("{\"a\":1,\"b\":\"x\",\"c\":[true],\"d\":null}".utf8)
     let freeform = try #require(try ObjectSerializer.deserialize(jsonData, as: Freeform.self))
@@ -197,7 +197,7 @@ import Testing
   /* The description dumps the declared fields and the additionalProperties map. */
   // bhv: models012
   @Test("the string form shows the fields and the additional properties map")
-  func testToStringDumpsTheFieldsAndTheAdditionalPropertiesMap() {
+  func testTheStringFormShowsTheFieldsAndTheAdditionalPropertiesMap() {
     let metadata = Metadata(additionalProperties: ["customField": "hello"])
     let dump = String(describing: metadata)
     #expect(dump.contains("createdAt: nil"))
@@ -234,7 +234,7 @@ import Testing
   }
 
   /* An additional property named like a declared property that is not set is dropped, not written under the declared key. */
-  // bhv: langswift114
+  // bhv: merged099
   @Test("an additional property named like an unset declared property is not written")
   func testAnAdditionalPropertyNamedLikeAnUnsetDeclaredPropertyIsNotWritten() throws {
     let metadata = Metadata(additionalProperties: ["createdAt": "x"])
@@ -243,7 +243,7 @@ import Testing
 
   // bhv: models011
   @Test("a round trip preserves the additional properties of a model")
-  func testARoundTripPreservesAdditionalProperties() throws {
+  func testARoundTripPreservesTheAdditionalPropertiesOfAModel() throws {
     let original = Metadata(additionalProperties: ["customField": "hello", "anotherField": "world"])
 
     let data = try ObjectSerializer.serialize(original)
@@ -281,6 +281,42 @@ import Testing
           "\(file.lastPathComponent) contains a null example doc line: \(needle)")
       }
     }
+  }
+
+  // bhv: merged243
+  @Test("a genuine example declared in the spec is still documented on its property")
+  func testAGenuineExampleDeclaredInTheSpecIsStillDocumentedOnItsProperty() throws {
+    let file = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+      .appendingPathComponent("Sources/PetstoreClient/Models/Order.swift")
+    let source = try String(contentsOf: file, encoding: .utf8)
+    #expect(source.contains("/// Example: 10"))
+  }
+
+  // bhv: merged247
+  @Test("no generated doc comment carries an html entity")
+  func testNoGeneratedDocCommentCarriesAnHTMLEntity() throws {
+    let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+      .appendingPathComponent("Sources/PetstoreClient")
+    let entities = ["&amp;", "&lt;", "&gt;", "&quot;", "&#"]
+    var checked = 0
+    for directory in ["Api", "Models"] {
+      let files = try FileManager.default.contentsOfDirectory(
+        at: root.appendingPathComponent(directory), includingPropertiesForKeys: nil
+      ).filter { $0.pathExtension == "swift" }
+      for file in files {
+        let source = try String(contentsOf: file, encoding: .utf8)
+        for line in source.components(separatedBy: "\n")
+        where line.trimmingCharacters(in: .whitespaces).hasPrefix("///") {
+          checked += 1
+          for entity in entities {
+            #expect(
+              !line.contains(entity),
+              "\(file.lastPathComponent) doc comment carries \(entity): \(line)")
+          }
+        }
+      }
+    }
+    #expect(checked > 0)
   }
 
   // MARK: - Immutable models
@@ -425,15 +461,15 @@ import Testing
     "### Streaming",
     "### Configuration and transport options",
   ])
-  // bhv: langswift042
-  func testTheREADMEHasEachSectionTheGeneratedPackagePromises(heading: String) throws {
+  // bhv: merged306
+  func testTheReadmeDocumentsTheBehavioursThatMostSurpriseCallers(heading: String) throws {
     #expect(try readme().contains("\n\(heading)\n"))
   }
 
   /* The README has a section "Testing your code" that names the group interface and the top-level interface and
      shows a fake. */
   // bhv: mocking009
-  @Test("the README has a testing your code section that names the interfaces and shows a fake")
+  @Test("the README has a Testing your code section that names the interfaces and shows a fake")
   func testTheREADMEHasATestingYourCodeSectionThatNamesTheInterfacesAndShowsAFake() throws {
     let text = try readme()
     let start = try #require(text.range(of: "\n### Testing your code\n"))
@@ -444,8 +480,8 @@ import Testing
     #expect(section.contains("A fake conforms to the interface"))
   }
 
-  // bhv: langswift043
-  @Test("the README names the request context that errors carry")
+  // bhv: merged313
+  @Test("the readme names the request context that errors carry")
   func testTheREADMENamesTheRequestContextThatErrorsCarry() throws {
     let text = try readme()
     #expect(text.contains("`requestMethod` and `requestPath`"))
@@ -496,12 +532,42 @@ import Testing
     #expect(try readme().contains("`\(variable)`"))
   }
 
-  // bhv: langswift045
-  @Test("the README says every operation takes an options struct")
-  func testTheREADMESaysEveryOperationTakesAnOptionsStruct() throws {
+  // bhv: merged315
+  @Test("the readme says every operation takes an options object")
+  func testTheReadmeSaysEveryOperationTakesAnOptionsObject() throws {
     let text = try readme()
     #expect(text.contains("Every operation takes an options struct"))
     #expect(!text.contains("has no options struct yet"))
+  }
+
+  // bhv: merged284
+  @Test("the readme opens with an installation section that is followed by the usage section")
+  func testTheReadmeOpensWithAnInstallationSectionThatIsFollowedByTheUsageSection() throws {
+    let text = try readme()
+    let installation = try #require(text.range(of: "\n## Installation\n"))
+    let usage = try #require(text.range(of: "\n## Usage\n"))
+    #expect(installation.lowerBound < usage.lowerBound)
+    let between = String(text[installation.upperBound..<usage.lowerBound])
+    #expect(!between.contains("\n## "))
+    #expect(between.contains(".package(url:"))
+  }
+
+  // bhv: merged285
+  @Test("the readme usage notes import only Foundation and the published package")
+  func testTheReadmeUsageNotesImportOnlyFoundationAndThePublishedPackage() throws {
+    let text = try readme()
+    let usage = try #require(text.range(of: "\n## Usage\n"))
+    let rest = String(text[usage.upperBound...])
+    let section = rest.range(of: "\n## ").map { String(rest[..<$0.lowerBound]) } ?? rest
+    let fences = swiftFences(section)
+    #expect(!fences.isEmpty)
+    for fence in fences {
+      for line in fence.body.components(separatedBy: "\n")
+      where line.contains("import ") || line.contains("@testable") {
+        let trimmed = line.trimmingCharacters(in: .whitespaces)
+        #expect(trimmed == "import Foundation" || trimmed == "import PetstoreClient", "\(trimmed)")
+      }
+    }
   }
 
   // MARK: - SKILLS.md
@@ -510,6 +576,33 @@ import Testing
     let file = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
       .appendingPathComponent("SKILLS.md")
     return try String(contentsOf: file, encoding: .utf8)
+  }
+
+  /* The configuration subsections of the skills guide come in the shared order: transport options, retries, custom HTTP client, cancellation, then raw responses and the request id. */
+  // bhv: merged328
+  @Test("the skills configuration has the shared subsections in the shared order")
+  func testTheSkillsConfigurationHasTheSharedSubsectionsInTheSharedOrder() throws {
+    let text = try skillsGuide()
+    var position = text.startIndex
+    for heading in [
+      "### Custom Transport Options", "### Retries", "### Custom HTTP client", "### Cancellation",
+      "### Raw responses, timeouts and the request id",
+    ] {
+      let found = try #require(
+        text.range(of: "\n\(heading)\n", range: position..<text.endIndex),
+        "missing heading \(heading)")
+      position = found.lowerBound
+    }
+  }
+
+  /* The skills guide documents the server list: the Servers enum, the all array and lookup by name. */
+  // bhv: merged329
+  @Test("the skills guide documents every generated server")
+  func testTheSkillsGuideDocumentsEveryGeneratedServer() throws {
+    let text = try skillsGuide()
+    #expect(text.contains("`Servers.server0`"))
+    #expect(text.contains("`Servers.all`"))
+    #expect(text.contains("`Servers.byName(\"name\")`"))
   }
 
   // bhv: skills001
@@ -536,10 +629,152 @@ import Testing
     }
   }
 
-  // bhv: langswift046
-  @Test("the README lists the license in the package section")
+  private func errorHandlingExample() throws -> (info: String, body: String) {
+    let fences = swiftFences(try rootFile("SKILLS.md"))
+    return try #require(
+      fences.first(where: { $0.body.contains("catch let error as NotFoundException") }))
+  }
+
+  // bhv: merged270
+  @Test("the error handling example in the skills guide passes real arguments")
+  func testTheErrorHandlingExampleInTheSkillsGuidePassesRealArguments() throws {
+    let example = try errorHandlingExample()
+    let lines = example.body.components(separatedBy: "\n")
+    let signature = try #require(lines.first(where: { $0.hasPrefix("func ") }))
+    let call = try #require(lines.first(where: { $0.contains("try await client.") }))
+    let open = try #require(signature.firstIndex(of: "("))
+    let close = try #require(signature.range(of: ") async throws"))
+    let declared = signature[signature.index(after: open)..<close.lowerBound].components(
+      separatedBy: ", ")
+    for parameter in declared.dropFirst() {
+      let name = parameter.components(separatedBy: ":")[0]
+      #expect(call.contains("\(name): \(name)"), "the example does not pass \(name)")
+    }
+  }
+
+  // bhv: merged271
+  @Test("the error handling example in the skills guide leaves no undefined variable")
+  func testTheErrorHandlingExampleInTheSkillsGuideLeavesNoUndefinedVariable() throws {
+    let example = try errorHandlingExample()
+    #expect(example.body.contains("let result = try await client."))
+    #expect(example.body.contains("print(result)"))
+    #expect(example.body.contains("catch let error as"))
+    #expect(example.body.contains("(error)"))
+  }
+
+  // bhv: merged272
+  @Test("the error handling example in the skills guide parses as written")
+  func testTheErrorHandlingExampleInTheSkillsGuideParsesAsWritten() throws {
+    let body = try errorHandlingExample().body
+    #expect(body.filter({ $0 == "{" }).count == body.filter({ $0 == "}" }).count)
+    #expect(body.filter({ $0 == "(" }).count == body.filter({ $0 == ")" }).count)
+    #expect(body.contains("do {"))
+  }
+
+  // bhv: merged279
+  @Test("the skills guide cancels a call through the task that made it")
+  func testTheSkillsGuideCancelsACallThroughTheTaskThatMadeIt() throws {
+    let text = try skillsGuide()
+    let start = try #require(text.range(of: "\n### Cancellation\n"))
+    let rest = text[start.upperBound...]
+    let section = rest.range(of: "\n## ").map { String(rest[..<$0.lowerBound]) } ?? String(rest)
+    #expect(section.contains("that made the call and the call throws `CancellationError`"))
+  }
+
+  // bhv: merged268
+  @Test("the error handling example defines a function taking the client and the operation")
+  func testTheErrorHandlingExampleDefinesAFunctionTakingTheClientAndTheOperation() throws {
+    let text = try skillsGuide()
+    #expect(text.contains("func createAdoptionOrReport(client: Client"))
+  }
+
+  // bhv: merged309
+  @Test("the readme lists the license in the package section")
   func testTheREADMEListsTheLicenseInThePackageSection() throws {
     #expect(try readme().contains("- License: Apache-2.0"))
+  }
+
+  // bhv: merged289
+  @Test("the license name and URL in the project manifest come from the same license choice")
+  func testTheLicenseNameAndURLInTheProjectManifestComeFromTheSameLicenseChoice() throws {
+    let file = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+      .appendingPathComponent("Package.swift")
+    let manifest = try String(contentsOf: file, encoding: .utf8)
+    #expect(
+      manifest.contains("// SPDX-License-Identifier: Apache-2.0")
+        || manifest.contains("// License: Apache-2.0"))
+    #expect(try readme().contains("- License: Apache-2.0"))
+  }
+
+  // bhv: merged305
+  @Test("the readme has a caveats section that records the design notes behind the surprises")
+  func testTheReadmeHasACaveatsSectionThatRecordsTheDesignNotesBehindTheSurprises() throws {
+    let text = try readme()
+    #expect(text.contains("\n## Caveats\n"))
+    #expect(text.contains("### Decimal precision"))
+    #expect(text.contains("### Optional and nullable"))
+  }
+
+  // bhv: merged308
+  @Test("the readme documents the retry option and does not say requests are never retried")
+  func testTheREADMEDocumentsTheRetryOptionAndDoesNotSayRequestsAreNeverRetried() throws {
+    let text = try readme()
+    let start = try #require(text.range(of: "\n### Automatic retries\n"))
+    let rest = text[start.upperBound...]
+    let section = rest.range(of: "\n### ").map { String(rest[..<$0.lowerBound]) } ?? String(rest)
+    #expect(
+      section.contains(
+        "`TransportOptionsBuilder.maxRetries(_:)` sets how many times a failed call is"))
+    #expect(section.contains("(default 2; 0 disables retries)"))
+    #expect(!section.contains("Requests are never retried"))
+  }
+
+  // bhv: merged282
+  @Test(
+    "the readme cancellation section names the task that made the call and the error the call throws"
+  )
+  func testTheREADMECancellationSectionNamesTheTaskThatMadeTheCallAndTheErrorTheCallThrows() throws
+  {
+    let text = try readme()
+    let start = try #require(text.range(of: "\n### Cancellation\n"))
+    let rest = text[start.upperBound...]
+    let section = rest.range(of: "\n#").map { String(rest[..<$0.lowerBound]) } ?? String(rest)
+    #expect(section.contains("the call throwing `CancellationError`"))
+    #expect(section.contains("`CancellationToken`"))
+  }
+
+  // bhv: merged310
+  @Test("the readme lists the unsupported features by heading")
+  func testTheREADMEListsTheUnsupportedFeaturesByHeading() throws {
+    let text = try readme()
+    let start = try #require(text.range(of: "\n## Not supported\n"))
+    let rest = String(text[start.upperBound...])
+    #expect(rest.contains("\n### Webhooks and callbacks\n"))
+    #expect(rest.contains("\n### XML bodies and `nodeType`\n"))
+    #expect(rest.contains("\n### Link Objects\n"))
+  }
+
+  // bhv: merged311
+  @Test("the readme makes no claim about how other sdks behave")
+  func testTheREADMEMakesNoClaimAboutHowOtherSDKsBehave() throws {
+    let text = try readme()
+    let start = try #require(text.range(of: "\n### Unknown enum values and discriminators\n"))
+    let rest = text[start.upperBound...]
+    let section = rest.range(of: "\n### ").map { String(rest[..<$0.lowerBound]) } ?? String(rest)
+    #expect(section.contains("SerializationException"))
+    #expect(!section.lowercased().contains("other sdk"))
+    #expect(!section.lowercased().contains("other language"))
+  }
+
+  // bhv: merged316
+  @Test("the readme schema constraints section states the order of a unique items array")
+  func testTheREADMESchemaConstraintsSectionStatesTheOrderOfAUniqueItemsArray() throws {
+    let text = try readme()
+    let start = try #require(text.range(of: "\n### Schema constraints\n"))
+    let rest = text[start.upperBound...]
+    let section = rest.range(of: "\n## ").map { String(rest[..<$0.lowerBound]) } ?? String(rest)
+    #expect(section.contains("A `uniqueItems` array is held in a `Set`"))
+    #expect(section.contains("strings in code point order"))
   }
 
   // bhv: metadata001
@@ -779,7 +1014,7 @@ import Testing
 
   /* Undeclared keys named like the SDK's own methods are kept as additional properties. */
   // bhv: models023
-  @Test("undeclared keys named like the SD ks own methods are kept as additional properties")
+  @Test("undeclared keys named like the SDKs own methods are kept as additional properties")
   func testUndeclaredKeysNamedLikeTheSDKsOwnMethodsAreKeptAsAdditionalProperties() throws {
     let json = "{\"copy\":\"1\",\"description\":\"x\"}"
     let model = try #require(try ObjectSerializer.deserialize(Data(json.utf8), as: Metadata.self))
@@ -922,5 +1157,250 @@ import Testing
     let model = Metadata(additionalProperties: ["k": "v"])
     #expect(model == Metadata(additionalProperties: ["k": "v"]))
     #expect(model != Metadata(additionalProperties: ["k": "w"]))
+  }
+
+  /// Whether each heading occurs in the text after the one before it.
+  private func headingsInOrder(_ text: String, _ headings: [String]) -> Bool {
+    var position = text.startIndex
+    for heading in headings {
+      guard let found = text.range(of: heading, range: position..<text.endIndex) else {
+        return false
+      }
+      position = found.upperBound
+    }
+    return true
+  }
+
+  // bhv: merged242
+  @Test("generated documentation text carries no escaped characters")
+  func testGeneratedDocumentationTextCarriesNoEscapedCharacters() throws {
+    let entities = ["&quot;", "&amp;", "&lt;", "&gt;", "&#39;"]
+    for text in [try readme(), try skillsGuide()] {
+      for entity in entities {
+        #expect(!text.contains(entity), "\(entity) must not appear in the generated docs")
+      }
+    }
+  }
+
+  // bhv: merged291
+  @Test("the manifest declares the language version floor it requires")
+  func testTheManifestDeclaresTheLanguageVersionFloorItRequires() throws {
+    let file = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+      .appendingPathComponent("Package.swift")
+    let manifest = try String(contentsOf: file, encoding: .utf8)
+    #expect(manifest.contains("swift-tools-version: 6.0"))
+  }
+
+  // bhv: merged295
+  @Test("the package manifest declares a valid package name")
+  func testThePackageManifestDeclaresAValidPackageName() throws {
+    let file = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+      .appendingPathComponent("Package.swift")
+    let manifest = try String(contentsOf: file, encoding: .utf8)
+    #expect(manifest.contains("name: \"PetstoreClient\""))
+  }
+
+  // bhv: merged237
+  @Test("every development dependency the generated tests use is declared in the project manifest")
+  func testEveryDevelopmentDependencyTheTestsImportIsDeclaredInTheManifest() throws {
+    let file = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+      .appendingPathComponent("Package.swift")
+    let manifest = try String(contentsOf: file, encoding: .utf8)
+    let imported = [
+      "Logging", "TestcontainersCore", "OpenTelemetrySdk", "InMemoryExporter",
+      "NIOCore", "NIOPosix", "NIOHTTP1", "NIOSSL",
+    ]
+    for module in imported {
+      #expect(
+        manifest.contains(".product(name: \"\(module)\""),
+        "\(module) is imported by a test but not declared")
+    }
+  }
+
+  // bhv: merged300
+  @Test("the readme and the skills guide describe a graceful close")
+  func testTheReadmeAndTheSkillsGuideDescribeAGracefulClose() throws {
+    #expect(try readme().contains("### Closing the client"))
+    #expect(try readme().contains("client.close()"))
+    #expect(try skillsGuide().contains("### Closing the client"))
+  }
+
+  // bhv: merged301
+  @Test("the readme and the skills guide name the credential of each security scheme")
+  func testTheReadmeAndTheSkillsGuideNameTheCredentialOfEachSecurityScheme() throws {
+    #expect(try readme().contains("### Credentials per security scheme"))
+    #expect(try skillsGuide().contains("### Credentials per security scheme"))
+  }
+
+  // bhv: merged302
+  @Test("the readme and the skills guide use the manifest package name")
+  func testTheReadmeAndTheSkillsGuideUseTheManifestPackageName() throws {
+    #expect(try readme().contains("- Name: `PetstoreClient`"))
+    #expect(try skillsGuide().contains("import PetstoreClient"))
+  }
+
+  // bhv: merged303
+  @Test("the readme carries its sections in the shared order")
+  func testTheReadmeCarriesItsSectionsInTheSharedOrder() throws {
+    let headings = [
+      "## API information", "## Requirements", "## Installation", "## Usage",
+      "### Raw responses", "### Timeouts", "### Automatic retries", "### Cancellation",
+      "### Streaming", "### Pagination", "### Custom HTTP client", "### Testing your code",
+      "## Development", "## Platform notes", "## Caveats", "## Not supported",
+    ]
+    #expect(headingsInOrder(try readme(), headings))
+  }
+
+  // bhv: merged314
+  @Test("the readme names the versioning policy the package follows")
+  func testTheReadmeNamesTheVersioningPolicyThePackageFollows() throws {
+    let text = try readme()
+    #expect(text.contains("### Versioning"))
+    #expect(text.contains("The version of this package is `2.4.1`"))
+  }
+
+  // bhv: merged324
+  @Test("the sensitive header names listed in a comment have no dangling separator")
+  func testTheSensitiveHeaderNamesListedInACommentHaveNoDanglingSeparator() throws {
+    let file = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+      .appendingPathComponent("Sources/PetstoreClient/DefaultApiClient.swift")
+    let lines = try String(contentsOf: file, encoding: .utf8).components(separatedBy: "\n")
+    let declaration = try #require(
+      lines.firstIndex(where: { $0.contains("static let sensitiveRedirectHeaders") }))
+    let comment = lines[..<declaration].reversed().prefix {
+      $0.trimmingCharacters(in: .whitespaces).hasPrefix("///")
+    }
+    #expect(!comment.isEmpty)
+    for line in comment {
+      let text = line.trimmingCharacters(in: .whitespaces)
+      #expect(!text.hasSuffix(","), "a dangling comma in: \(text)")
+      #expect(
+        !text.hasSuffix(" and") && !text.hasSuffix(" or"), "a dangling conjunction in: \(text)")
+    }
+  }
+
+  // bhv: merged326
+  @Test("the skills document the credential of each security scheme.")
+  func testTheSkillsDocumentTheCredentialOfEachSecurityScheme() throws {
+    let text = try skillsGuide()
+    #expect(text.contains("### Credentials per security scheme"))
+    #expect(text.contains("### Closing the client"))
+    #expect(text.contains("### Cookie parameters"))
+  }
+
+  // bhv: merged330
+  @Test("the skills guide names the authenticator seam of the language")
+  func testTheSkillsGuideNamesTheAuthenticatorSeamOfTheLanguage() throws {
+    #expect(try skillsGuide().contains("The `Authenticator` protocol is the seam for tests"))
+  }
+
+  // bhv: merged331
+  @Test("the skills guide types multipart file parameters as the body source")
+  func testTheSkillsGuideTypesMultipartFileParametersAsTheBodySource() throws {
+    #expect(try skillsGuide().contains("A multipart file part is a `BodySource` too"))
+  }
+
+  // bhv: merged332
+  @Test("the skills models sample builds or copies a valid model")
+  func testTheSkillsModelsSampleBuildsOrCopiesAValidModel() throws {
+    #expect(try skillsGuide().contains("model.copy()"))
+  }
+
+  // bhv: merged267
+  @Test("the configuration section lists its transport subsections in the shared order.")
+  func testTheConfigurationSectionListsItsTransportSubsectionsInTheSharedOrder() throws {
+    let headings = [
+      "## Configuration", "### Custom Transport Options", "### Retries", "### Streaming",
+    ]
+    #expect(headingsInOrder(try skillsGuide(), headings))
+  }
+
+  // bhv: merged248
+  @Test("no two security schemes share a credential environment variable")
+  func testNoTwoSecuritySchemesShareACredentialEnvironmentVariable() {
+    let variables = [
+      "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME",
+      "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_PASSWORD",
+      "SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_CLIENT_ID",
+      "SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_CLIENT_SECRET",
+      "SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_REDIRECT_URI",
+      "SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_ID",
+      "SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_SECRET",
+      "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY",
+      "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_QUERY_API_KEY",
+      "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_API_KEY",
+      "SWAGGER_PETSTORE_OPEN_API_3_0_ARCHIVE_DIGEST_USERNAME",
+      "SWAGGER_PETSTORE_OPEN_API_3_0_ARCHIVE_DIGEST_PASSWORD",
+      "SWAGGER_PETSTORE_OPEN_API_3_0_BROWSER_AUTH_CLIENT_ID",
+      "SWAGGER_PETSTORE_OPEN_API_3_0_DEVICE_AUTH_CLIENT_ID",
+      "SWAGGER_PETSTORE_OPEN_API_3_0_INTERNAL_API_KEY_API_KEY",
+      "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_ID",
+      "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_SECRET",
+      "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_USERNAME",
+      "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_PASSWORD",
+      "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID",
+      "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET",
+      "SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_ID",
+      "SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_SECRET",
+      "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME",
+      "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD",
+      "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN",
+      "SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_ID",
+      "SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_SECRET",
+      "SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_REDIRECT_URI",
+      "SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN",
+      "SWAGGER_PETSTORE_OPEN_API_3_0_SESSION_COOKIE_API_KEY",
+      "SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_ID",
+      "SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_SECRET",
+      "SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_REDIRECT_URI",
+      "SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_ID",
+      "SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_SECRET",
+      "SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_REDIRECT_URI",
+    ]
+    #expect(Set(variables).count == variables.count)
+  }
+
+  // bhv: merged327
+  @Test(arguments: [
+    "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME",
+    "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_PASSWORD",
+    "SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_CLIENT_ID",
+    "SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_CLIENT_SECRET",
+    "SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_REDIRECT_URI",
+    "SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_ID",
+    "SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_SECRET",
+    "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY",
+    "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_QUERY_API_KEY",
+    "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_API_KEY",
+    "SWAGGER_PETSTORE_OPEN_API_3_0_ARCHIVE_DIGEST_USERNAME",
+    "SWAGGER_PETSTORE_OPEN_API_3_0_ARCHIVE_DIGEST_PASSWORD",
+    "SWAGGER_PETSTORE_OPEN_API_3_0_BROWSER_AUTH_CLIENT_ID",
+    "SWAGGER_PETSTORE_OPEN_API_3_0_DEVICE_AUTH_CLIENT_ID",
+    "SWAGGER_PETSTORE_OPEN_API_3_0_INTERNAL_API_KEY_API_KEY",
+    "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_ID",
+    "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_SECRET",
+    "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_USERNAME",
+    "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_PASSWORD",
+    "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID",
+    "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET",
+    "SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_ID",
+    "SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_SECRET",
+    "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME",
+    "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD",
+    "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN",
+    "SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_ID",
+    "SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_SECRET",
+    "SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_REDIRECT_URI",
+    "SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN",
+    "SWAGGER_PETSTORE_OPEN_API_3_0_SESSION_COOKIE_API_KEY",
+    "SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_ID",
+    "SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_SECRET",
+    "SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_REDIRECT_URI",
+    "SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_ID",
+    "SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_SECRET",
+    "SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_REDIRECT_URI",
+  ])
+  func testTheSkillDocumentsTheEnvironmentVariableOfEveryCredential(variable: String) throws {
+    #expect(try skillsGuide().contains("`\(variable)`"))
   }
 }

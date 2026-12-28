@@ -72,7 +72,7 @@ test('a basic authenticator masks the password in its debug output', function ()
  * __debugInfo(): the literal secret is absent and the masked '***'
  * placeholder is present.
  */
-test('the string form of a basic authenticator masks the password', function (): void {
+test('the string form of the basic scheme masks the password', function (): void {
     $auth = new BasicAuthenticator('https://api.example.com', 'alice', 's3cret');
 
     $printR = print_r($auth, true);
@@ -102,7 +102,7 @@ test('a secret constructor parameter is marked sensitive and hidden from traces 
     }
 })->group('langphp048');
 
-test('non-ASCII credentials are encoded as UTF-8', function (): void {
+test('non-ASCII credentials are encoded with the UTF-8 character set', function (): void {
     $auth = new BasicAuthenticator('https://api.example.com', 'ünïcødé', 'pässwörd');
 
     expect($auth->getAuthHeaders()['Authorization'])->toBe('Basic w7xuw69jw7hkw6k6cMOkc3N3w7ZyZA==');
@@ -285,7 +285,7 @@ test('a basic password may contain a colon', function (): void {
     expect($auth->getAuthHeaders())->toBe(['Authorization' => 'Basic ' . base64_encode('alice:pa:ss:word')]);
 })->group('authbasic018');
 
-test('generated basic scheme wrappers emit the same Basic header as the base authenticator', function (): void {
+test('generated basic scheme wrappers emit the same basic header as the base authenticator', function (): void {
     $expected = ['Authorization' => 'Basic ' . base64_encode('wrapper-user:wrapper-pass')];
     expect((new BasicAuthenticator('https://api.example.com', 'wrapper-user', 'wrapper-pass'))->getAuthHeaders())
         ->toBe($expected);
@@ -303,11 +303,11 @@ test('generated basic scheme wrappers emit the same Basic header as the base aut
     expect($wrappers)->toBeGreaterThan(0);
 })->group('authbasic019');
 
-test('a scheme authenticator fails at construction naming its variable when it is empty', function (): void {
+test('the basic wrapper schemes fail at construction naming their variable when it is empty', function (): void {
     assertBasicWrappersRefuseEmptyVariable('username', '', 'wrapper-pass');
 })->group('authscheme003');
 
-test('an empty environment variable for the admin basic scheme counts as unset', function (): void {
+test('an empty environment variable for the admin basic scheme counts as unset and fails naming it', function (): void {
     assertBasicWrappersRefuseEmptyVariable('password', 'wrapper-user', '');
 })->group('authscheme004');
 
@@ -459,7 +459,7 @@ test('a challenge offering only qop auth int or an unknown algorithm is not answ
     expect($auth->authorization('GET', '/dir/index.html'))->toBeNull();
 })->group('authdigest705');
 
-test('a malformed credential fails at construction and the string form masks the password', function (): void {
+test('unusable credentials fail at construction and the password is masked', function (): void {
     $secret = implode(' ', ['Circle', 'of', 'Life']);
     $refusals = [
         ['', $secret, 'Digest username must not be empty'],
@@ -491,3 +491,12 @@ test('a secret password is accepted like the plain password and sent as its valu
     expect($auth->getAuthHeaders()['Authorization'])->toBe('Basic YWxpY2U6czNjcmV0');
     expect(print_r($auth, true))->not->toContain('s3cret');
 })->group('authsecret001');
+
+test('malformed basic credentials are rejected when the authenticator is built', function (): void {
+    expect(fn () => new \PetstoreClient\Auth\BasicAuthenticator('https://api.example.com', 'user:name', 'secret'))
+        ->toThrow(\InvalidArgumentException::class);
+    expect(fn () => new \PetstoreClient\Auth\BasicAuthenticator('https://api.example.com', "user\nname", 'secret'))
+        ->toThrow(\InvalidArgumentException::class);
+    expect(fn () => new \PetstoreClient\Auth\BasicAuthenticator('https://api.example.com', 'user', "sec\x00ret"))
+        ->toThrow(\InvalidArgumentException::class);
+})->group('merged244');

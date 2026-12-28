@@ -1738,7 +1738,7 @@ module Petstore::Client
       return encoding&.content_type || sniff_part_mime(filename) if chosen.nil?
       return chosen unless chosen.match?(/[\r\n\0]/)
 
-      raise ArgumentError, "multipart part Content-Type must not contain CR, LF, or NUL bytes: #{chosen.inspect}"
+      raise ArgumentError, "multipart part Content-Type must not contain CR, LF, or NUL characters: #{chosen.inspect}"
     end
 
     def multipart_part(name, value, boundary, encoding = nil)
@@ -1832,7 +1832,7 @@ module Petstore::Client
       str = name.to_s
       if str.match?(/[\r\n\0]/)
         raise ArgumentError,
-              "multipart field name must not contain CR, LF, or NUL bytes: #{str.inspect}"
+              "multipart field name must not contain CR, LF, or NUL characters: #{str.inspect}"
       end
       str.gsub(/([\\"])/) { |c| "\\#{c}" }
     end
@@ -1854,7 +1854,7 @@ module Petstore::Client
       fname = filename.to_s
       if fname.match?(/[\r\n\0]/)
         raise ArgumentError,
-              "multipart filename must not contain CR, LF, or NUL bytes: #{fname.inspect}"
+              "multipart filename must not contain CR, LF, or NUL characters: #{fname.inspect}"
       end
 
       text = fname.dup.force_encoding(Encoding::UTF_8)

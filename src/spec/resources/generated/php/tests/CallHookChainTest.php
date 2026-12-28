@@ -35,8 +35,7 @@ test('chained hooks start in order finish their observers in reverse and skip a 
     expect($log->getArrayCopy())->toBe(['start:a', 'start:b', 'start:c', 'finish:c', 'finish:b', 'finish:a']);
 })->group('hooks020');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
-test('a later hook that refuses the call finishes the observers already started and the caller gets its error', function (): void {
+test('a later hook that refuses the call finishes the started observer with no duration', function (): void {
     /** @var \ArrayObject<int, string> $log */
     $log = new \ArrayObject();
     $refusal = new \RuntimeException('refused');
@@ -75,13 +74,13 @@ test('a hook that returns no observer is skipped while the other hooks still fin
     expect($log->getArrayCopy())->toBe(['start:a', 'start:silent', 'start:z', 'finish:z', 'finish:a']);
 })->group('langphp068');
 
-test('the chain returns no observer when no hook returns one', function (): void {
+test('a chain of hooks that observe nothing returns no observer', function (): void {
     $headers = [];
 
     $observer = CallHookChain::chain(new RecordingCallHook(observe: false))->start(chainTestInfo(), $headers);
 
     expect($observer)->toBeNull();
-})->group('langphp069');
+})->group('merged018', 'merged028');
 
 test('a hook sees the headers as edited by the hooks before it', function (): void {
     $addOne = new RecordingCallHook(edit: static fn (array $headers): array => $headers + ['X-One' => '1']);
@@ -168,3 +167,27 @@ test('the logging hook writes one warning record for a retry', function (): void
     expect([$context['retry.reason'], $context['retry.attempt'], $context['retry.delay']])
         ->toBe(['rate_limit', 1, 0.5]);
 })->group('logging003');
+
+test('a chain of no hooks does nothing', function (): void {
+    $headers = [];
+
+    $observer = CallHookChain::chain()->start(chainTestInfo(), $headers);
+
+    expect($observer)->toBeNull();
+    expect($headers)->toBe([]);
+})->group('merged029');
+
+test('a failing observer does not stop the other observers from finishing', function (): void {
+    /** @var \ArrayObject<int, string> $log */
+    $log = new \ArrayObject();
+    $first = new RecordingCallHook(name: 'a', log: $log);
+    $failing = new RecordingCallHook(failOnFinish: new \RuntimeException('observer'), name: 'b', log: $log);
+    $last = new RecordingCallHook(name: 'c', log: $log);
+    $headers = [];
+
+    $observer = (new CallHookChain($first, $failing, $last))->start(chainTestInfo(), $headers);
+    $observer?->finish(new CallOutcome(200, new ResponseHeaders([]), null, new PreciseDuration()));
+
+    expect($log->getArrayCopy())->toContain('finish:c');
+    expect($log->getArrayCopy())->toContain('finish:a');
+})->group('merged069');

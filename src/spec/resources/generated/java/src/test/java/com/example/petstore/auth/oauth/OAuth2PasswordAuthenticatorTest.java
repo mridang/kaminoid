@@ -42,7 +42,7 @@ class OAuth2PasswordAuthenticatorTest {
   @Test
   @Tag("authoauthtwopassword014")
   @DisplayName("the token request uses the password grant type")
-  void sendsPasswordGrantType() {
+  void theTokenRequestUsesThePasswordGrantType() {
     AtomicReference<String> capturedBody = new AtomicReference<>();
     ApiClient client =
         (method, url, headers, body) -> {
@@ -66,7 +66,7 @@ class OAuth2PasswordAuthenticatorTest {
   @Test
   @Tag("authoauthtwopassword016")
   @DisplayName("the token request carries the username and password")
-  void sendsUsernameAndPassword() {
+  void theTokenRequestCarriesTheUsernameAndPassword() {
     AtomicReference<String> capturedBody = new AtomicReference<>();
     ApiClient client =
         (method, url, headers, body) -> {
@@ -91,7 +91,7 @@ class OAuth2PasswordAuthenticatorTest {
   @Test
   @Tag("authoauthtwoclientcred011")
   @DisplayName("the token request sends the client id and secret")
-  void sendsClientIdAndSecret() {
+  void theTokenRequestSendsTheClientIdAndSecret() {
     AtomicReference<String> capturedBody = new AtomicReference<>();
     ApiClient client =
         (method, url, headers, body) -> {
@@ -115,8 +115,8 @@ class OAuth2PasswordAuthenticatorTest {
 
   @Test
   @Tag("authoauthtwoclientcred008")
-  @DisplayName("returns authorization bearer header")
-  void returnsAuthorizationBearerHeader() {
+  @DisplayName("the access token is returned as a bearer authorization header")
+  void theAccessTokenIsReturnedAsABearerAuthorizationHeader() {
     ApiClient client =
         (method, url, headers, body) ->
             new ApiHttpResponse(
@@ -338,8 +338,8 @@ class OAuth2PasswordAuthenticatorTest {
 
   @Test
   @Tag("authoauthtwoauthcode014")
-  @DisplayName("the authenticator host is the configured host")
-  void getHostReturnsConfiguredHost() {
+  @DisplayName("the authenticator reports the host it was configured with")
+  void theAuthenticatorReportsTheHostItWasConfiguredWith() {
     OAuth2PasswordAuthenticator auth = createAuthenticator();
 
     assertEquals("https://api.example.com", auth.getHost());
@@ -596,9 +596,8 @@ class OAuth2PasswordAuthenticatorTest {
    */
   @Test
   @Tag("authbasic006")
-  @DisplayName(
-      "the string form of a password authenticator masks the client secret and the password")
-  void redactsSecret() {
+  @DisplayName("the string form of the password scheme masks the client secret and the password")
+  void theStringFormOfThePasswordSchemeMasksTheClientSecretAndThePassword() {
     OAuth2PasswordAuthenticator auth = createAuthenticator();
     String repr = auth.toString();
     assertFalse(repr.contains("my-client-secret"));
@@ -712,8 +711,8 @@ class OAuth2PasswordAuthenticatorTest {
 
   @Test
   @Tag("authscheme014")
-  @DisplayName("an empty password scheme environment variable counts as unset and fails naming it")
-  void anEmptyPasswordSchemeEnvironmentVariableCountsAsUnsetAndFailsNamingIt() {
+  @DisplayName("an empty password scheme variable counts as unset and fails naming it")
+  void anEmptyPasswordSchemeVariableCountsAsUnsetAndFailsNamingIt() {
     Map<String, String> environment =
         Map.of("SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_USERNAME", "");
     IllegalArgumentException ex =
@@ -771,8 +770,9 @@ class OAuth2PasswordAuthenticatorTest {
   @Tag("authoauthtwopassword950")
   @DisplayName(
       "the password authenticator sends its token parameters, hands its token to the listener and"
-          + " revokes it")
-  void sendsItsTokenParametersHandsItsTokenToTheListenerAndRevokesIt() {
+          + " revokes it with its own client authentication")
+  void
+      thePasswordAuthenticatorSendsItsTokenParametersHandsItsTokenToTheListenerAndRevokesItWithItsOwnClientAuthentication() {
     List<String> sent = new java.util.ArrayList<>();
     ApiClient client =
         (method, url, headers, body) -> {

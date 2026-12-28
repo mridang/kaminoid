@@ -58,7 +58,7 @@ public class TraceContextUtilTest
 
     [Fact(DisplayName = "adding trace context does nothing when no tracer is active")]
     [Trait("bhv", "tracing007")]
-    public void NoOpWithoutTracer()
+    public void AddingTraceContextDoesNothingWhenNoTracerIsActive()
     {
         Activity.Current = null;
 
@@ -184,7 +184,7 @@ public class TraceContextUtilTest
         Assert.Empty(headers);
     }
 
-    [Fact(DisplayName = "does not inject traceparent without o tel")]
+    [Fact(DisplayName = "does not inject traceparent without OTel")]
     [Trait("bhv", "tracing001")]
     public void DoesNotInjectTraceparentWithoutOTel()
     {
@@ -196,7 +196,7 @@ public class TraceContextUtilTest
         Assert.False(headers.ContainsKey("traceparent"));
     }
 
-    [Fact(DisplayName = "does not inject tracestate without o tel")]
+    [Fact(DisplayName = "does not inject tracestate without OTel")]
     [Trait("bhv", "tracing002")]
     public void DoesNotInjectTracestateWithoutOTel()
     {
@@ -210,7 +210,7 @@ public class TraceContextUtilTest
 
     [Fact(DisplayName = "adding trace context preserves the Authorization header")]
     [Trait("bhv", "tracing010")]
-    public void PreservesAuthorizationHeader()
+    public void AddingTraceContextPreservesTheAuthorizationHeader()
     {
         Activity.Current = null;
 
@@ -222,7 +222,7 @@ public class TraceContextUtilTest
 
     [Fact(DisplayName = "adding trace context preserves the Content-Type header")]
     [Trait("bhv", "tracing011")]
-    public void PreservesContentTypeHeader()
+    public void AddingTraceContextPreservesTheContentTypeHeader()
     {
         Activity.Current = null;
 
@@ -232,7 +232,7 @@ public class TraceContextUtilTest
         Assert.Equal("application/json", headers["Content-Type"]);
     }
 
-    [Fact(DisplayName = "preserves x request ID header")]
+    [Fact(DisplayName = "preserves X Request ID header")]
     [Trait("bhv", "tracing012")]
     public void PreservesXRequestIDHeader()
     {
@@ -246,7 +246,7 @@ public class TraceContextUtilTest
 
     [Fact(DisplayName = "adding trace context preserves all existing headers")]
     [Trait("bhv", "tracing009")]
-    public void PreservesAllExistingHeaders()
+    public void AddingTraceContextPreservesAllExistingHeaders()
     {
         Activity.Current = null;
 

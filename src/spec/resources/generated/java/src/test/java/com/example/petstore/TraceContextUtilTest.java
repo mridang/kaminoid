@@ -48,7 +48,7 @@ class TraceContextUtilTest {
   @Test
   @Tag("tracing007")
   @DisplayName("adding trace context does nothing when no tracer is active")
-  void noOpWithoutTracer() {
+  void addingTraceContextDoesNothingWhenNoTracerIsActive() {
     GlobalOpenTelemetry.resetForTest();
     try {
       Map<String, String> headers = new HashMap<>();
@@ -103,7 +103,7 @@ class TraceContextUtilTest {
   @Test
   @Tag("tracing010")
   @DisplayName("adding trace context preserves the Authorization header")
-  void preservesAuthorizationHeader() {
+  void addingTraceContextPreservesTheAuthorizationHeader() {
     GlobalOpenTelemetry.resetForTest();
     try {
       Map<String, String> headers = new HashMap<>();
@@ -118,7 +118,7 @@ class TraceContextUtilTest {
   @Test
   @Tag("tracing011")
   @DisplayName("adding trace context preserves the Content-Type header")
-  void preservesContentTypeHeader() {
+  void addingTraceContextPreservesTheContentTypeHeader() {
     GlobalOpenTelemetry.resetForTest();
     try {
       Map<String, String> headers = new HashMap<>();
@@ -148,7 +148,7 @@ class TraceContextUtilTest {
   @Test
   @Tag("tracing009")
   @DisplayName("adding trace context preserves all existing headers")
-  void preservesAllExistingHeaders() {
+  void addingTraceContextPreservesAllExistingHeaders() {
     GlobalOpenTelemetry.resetForTest();
     try {
       Map<String, String> headers = new HashMap<>();

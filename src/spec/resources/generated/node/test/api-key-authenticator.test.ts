@@ -20,7 +20,7 @@ import {
 
 describe("ApiKeyAuthenticator", () => {
   // bhv: authapikey014
-  it("a valid header API key is accepted at construction", () => {
+  it("a valid header api key is sent in the request headers", () => {
     const auth = new ApiKeyAuthenticator(
       "https://api.example.com",
       "X-Api-Key",
@@ -420,8 +420,8 @@ describe("ApiKeyAuthenticator", () => {
     }
   });
 
-  // bhv: langnode008
-  it("a key location rejects an empty or whitespace only key with a fixed message", () => {
+  // bhv: merged045
+  it("a credential made only of control or whitespace characters is reported as empty", () => {
     for (const [location, name] of [
       [ApiKeyLocation.HEADER, "X-Api-Key"],
       [ApiKeyLocation.QUERY, "api_key"],
@@ -532,8 +532,8 @@ describe("ApiKeyAuthenticator", () => {
     }
   });
 
-  // bhv: langnode185
-  it("a key from a provider function is checked before it is sent and never printed", async () => {
+  // bhv: merged085
+  it("a key that a provider function returns is refused when it is unusable", async () => {
     for (const key of ["", "  ", "k\r\nInjected: yes", "kéy"]) {
       const auth = new ApiKeyAuthenticator(
         "https://api.example.com",
@@ -574,7 +574,7 @@ describe("ApiKeyAuthenticator", () => {
     });
 
     // bhv: authapikey021
-    it("an API key is read from the environment when none is passed and a passed key wins", () => {
+    it("an api key is read from the environment when none is passed and a passed key wins", () => {
       process.env[variable] = "from-env";
       const auth = new ApiKeyAuthenticator(
         "https://api.example.com",
@@ -583,6 +583,13 @@ describe("ApiKeyAuthenticator", () => {
         ApiKeyLocation.HEADER,
       );
       expect(auth.getAuthHeaders()).toEqual({ "X-Api-Key": "from-env" });
+      const passed = new ApiKeyAuthenticator(
+        "https://api.example.com",
+        "X-Api-Key",
+        "explicit",
+        ApiKeyLocation.HEADER,
+      );
+      expect(passed.getAuthHeaders()).toEqual({ "X-Api-Key": "explicit" });
     });
 
     // bhv: serializationobject187
@@ -704,7 +711,7 @@ describe("API key authenticator misc behaviours", () => {
   });
 
   // bhv: authsecret001
-  it("a secret credential is accepted like the plain one and sent as its value", () => {
+  it("a credential given as a secret is sent as its plain value and never printed", () => {
     const auth = new ApiKeyAuthenticator(
       "https://api.example.com",
       "api_key",
@@ -713,5 +720,31 @@ describe("API key authenticator misc behaviours", () => {
     );
     expect(auth.getQueryParams()).toEqual({ api_key: "abc123" });
     expect(util.inspect(auth)).not.toMatch(/s3cret|opaque-value|abc123/);
+  });
+});
+
+describe("ApiKeyAuthenticator environment fallback", () => {
+  // bhv: merged072
+  test("a generic authenticator with an empty environment variable fails naming that variable", () => {
+    const name = "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY";
+    const previous = process.env[name];
+    process.env[name] = "";
+    try {
+      expect(
+        () =>
+          new ApiKeyAuthenticator(
+            "https://api.example.com",
+            "X-Api-Key",
+            undefined,
+            ApiKeyLocation.HEADER,
+          ),
+      ).toThrow(new RegExp(name));
+    } finally {
+      if (previous === undefined) {
+        delete process.env[name];
+      } else {
+        process.env[name] = previous;
+      }
+    }
   });
 });

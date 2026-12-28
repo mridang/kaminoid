@@ -72,8 +72,8 @@ defmodule PetstoreClient.PaginatorUnitTest do
              ["first", "http://localhost/items?page=2"]
   end
 
-  @tag bhv: "langelixir115"
-  test "the first rel parameter of a link names its relations even when it is empty" do
+  @tag bhv: "merged277"
+  test "the first rel parameter of a link counts even when it is empty" do
     fetch = fn url ->
       links =
         if is_nil(url), do: %{"link" => [~s(</items?page=2>; rel=""; rel="next")]}, else: %{}
@@ -91,7 +91,7 @@ defmodule PetstoreClient.PaginatorUnitTest do
     assert pages |> PetstoreClient.Paginator.items() |> Enum.to_list() == ["first"]
   end
 
-  @tag bhv: "langelixir116"
+  @tag bhv: "merged317"
   test "the relations of a link are split on any white space" do
     fetch = fn url ->
       links =

@@ -222,8 +222,8 @@ mod tests {
     }
 
     #[test]
-    /* bhv: langrust003 */
-    fn a_date_time_accepts_every_iso_8601_variant_on_input_and_writes_only_the_canonical_form() {
+    /* bhv: merged047 */
+    fn a_date_time_accepts_every_iso_variant_on_input_and_writes_only_the_canonical_form() {
         for text in [
             "2024-01-01T12:30:45Z",
             "2024-01-01T12:30:45+00:00",
@@ -324,7 +324,7 @@ mod tests {
     /// The wire form must be canonical in every position, not only direct
     /// struct fields: this is the reason the type owns its serde impls.
     #[test]
-    /* bhv: langrust005 */
+    /* bhv: merged048 */
     fn every_scalar_is_written_in_one_canonical_wire_form_in_headers_paths_queries_and_bodies() {
         const CANONICAL: &str = "2024-01-01T12:30:45.000+00:00";
         let value = instant("2024-01-01T12:30:45Z");

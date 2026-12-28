@@ -147,7 +147,7 @@ public sealed class OpenTelemetryCallHookTest : IDisposable
         DisplayName = "a 2xx response sets the method, URL template, server address and status code on the span and leaves the span status unset"
     )]
     [Trait("bhv", "telemetry002")]
-    public void A2xxResponseSetsTheMethodURLTemplateServerAddressAndStatusCodeSpanUnset()
+    public void A2xxResponseSetsTheMethodUrlTemplateServerAddressAndStatusCodeOnTheSpanAndLeavesTheSpanStatusUnset()
     {
         using var hook = new OpenTelemetryCallHook();
 
@@ -382,9 +382,9 @@ public sealed class OpenTelemetryCallHookTest : IDisposable
         Assert.Equal(TagsOf(Assert.Single(_stopped)), duration.Tags);
     }
 
-    [Fact(DisplayName = "the duration histogram records the duration of the outcome in seconds")]
+    [Fact(DisplayName = "the duration histogram records the outcome duration in seconds")]
     [Trait("bhv", "clock001")]
-    public void TheDurationHistogramRecordsTheDurationOfTheOutcomeInSeconds()
+    public void TheDurationHistogramRecordsTheOutcomeDurationInSeconds()
     {
         using var hook = new OpenTelemetryCallHook();
 
@@ -466,6 +466,33 @@ public sealed class OpenTelemetryCallHookTest : IDisposable
         );
     }
 
+    [Fact(DisplayName = "the trace headers are written through the globally installed propagator")]
+    [Trait("bhv", "merged262")]
+    public void TheTraceHeadersAreWrittenThroughTheGloballyInstalledPropagator()
+    {
+        DistributedContextPropagator previous = DistributedContextPropagator.Current;
+        DistributedContextPropagator.Current = new MarkerPropagator();
+        try
+        {
+            using var hook = new OpenTelemetryCallHook();
+            var headers = new Dictionary<string, string>();
+
+            Run(hook, new CallOutcome(200, NoHeaders, null, TimeSpan.Zero), headers);
+
+            Assert.Equal(
+                new Dictionary<string, string>
+                {
+                    ["x-marker"] = Assert.Single(_stopped).SpanId.ToString(),
+                },
+                headers
+            );
+        }
+        finally
+        {
+            DistributedContextPropagator.Current = previous;
+        }
+    }
+
     private sealed class RecordingMeterFactory : IMeterFactory
     {
         public List<Meter> Created { get; } = [];
@@ -525,7 +552,7 @@ public sealed class OpenTelemetryCallHookTest : IDisposable
 
     [Fact(DisplayName = "the span ends exactly once, also when the call fails")]
     [Trait("bhv", "telemetry013")]
-    public async global::System.Threading.Tasks.Task TheSpanEndsExactlyOnceAlsoWhenTheCallThrows()
+    public async global::System.Threading.Tasks.Task TheSpanEndsExactlyOnceAlsoWhenTheCallFails()
     {
         using var hook = new OpenTelemetryCallHook();
 

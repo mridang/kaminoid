@@ -153,8 +153,8 @@ describe Petstore::Client::ServerConfiguration do
     _(config.variables).must_equal variables
   end
 
-  # bhv: langruby079
-  it 'a server configuration is immutable and freezes its variables map' do
+  # bhv: merged230
+  it 'changing the variables of a server configuration after it is built is refused' do
     config = Petstore::Client::ServerConfiguration.new(
       url_template: 'https://api.example.com',
       variables: { 'env' => Petstore::Client::ServerVariable.new(default_value: 'prod') }
@@ -340,5 +340,15 @@ describe Petstore::Client::ServerConfiguration, 'variables are not shared with t
   it 'a server built with a fixed URL reports exactly that URL unchanged' do
     config = Petstore::Client::ServerConfiguration.new(url_template: 'https://fixed.example.com/v1/items')
     _(config.url).must_equal 'https://fixed.example.com/v1/items'
+  end
+
+  # bhv: merged139
+  it 'an invalid value for an enum server variable names the allowed values as a bracketed list' do
+    server = Petstore::Client::ServerConfiguration.new(
+      url_template: 'https://{env}.example.com',
+      variables: { 'env' => Petstore::Client::ServerVariable.new(default_value: 'prod', enum_values: %w[prod staging]) }
+    )
+    error = _ { server.url('env' => 'dev') }.must_raise ArgumentError
+    _(error.message).must_include 'Allowed values: [prod, staging]'
   end
 end

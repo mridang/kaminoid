@@ -138,7 +138,7 @@ describe 'Petstore::Client::EventStream' do
   end
 
   # bhv: streaming038
-  it 'a JSON sequence body with no record separator is a serialization error naming record 1' do
+  it 'a JSON sequence body with no record separator is a serialization error naming the first record' do
     failure = assert_raises(Petstore::Client::Errors::SerializationException) { records("{\"a\":1}\n") }
     _(failure.message).must_include 'Record 1'
   end
@@ -147,6 +147,12 @@ describe 'Petstore::Client::EventStream' do
   it 'a multipart/mixed stream yields one decoded item per part and ignores the preamble and the epilogue' do
     body = "preamble\r\n--XYZ\r\nContent-Type: application/json\r\n\r\na\r\n--XYZ\r\n\r\nb\r\n--XYZ--\r\nepilogue\r\n"
     _(parts(body)).must_equal %w[a b]
+  end
+
+  # bhv: merged275
+  it 'the first boundary parameter of a multipart mixed response is used and a lone quote stays in the boundary' do
+    _(parts("--XYZ\n\na\n", content_type: 'multipart/mixed; boundary=XYZ; boundary=ABC')).must_equal %w[a]
+    _(parts("--\"XYZ\n\na\n", content_type: 'multipart/mixed; boundary="XYZ')).must_equal %w[a]
   end
 
   # bhv: streaming040
@@ -196,7 +202,7 @@ describe 'Petstore::Client::EventStream' do
   end
 
   # bhv: streaming801
-  it 'a null item of a JSON Lines or JSON sequence stream raises the serialization error naming its line or record' do
+  it 'a null item of a json lines or json sequence stream raises the serialization error naming its line or record' do
     decoder = ->(text) { JSON.parse(text) }
     lines_stream = Petstore::Client::JsonLinesStream.new(source: bytes("{\"a\":1}\nnull\n"), decoder: decoder,
                                                          max_line_bytes: 1024, method: 'GET', path: '/items')
@@ -249,8 +255,15 @@ describe 'Petstore::Client::EventStream' do
     _(event.raw).must_equal 'one'
   end
 
-  # bhv: langruby108
-  it 'the last event id of an SSE stream can be read to resume later' do
+  # bhv: merged128
+  it 'an SSE stream read after it was closed ends with no items' do
+    stream = sse(script("data: one\n\ndata: two\n\n"), fast)
+    stream.close
+    _(stream.to_a).must_equal []
+  end
+
+  # bhv: merged127
+  it 'an event stream exposes the id of the last event it read' do
     stream = sse(script("id: 7\ndata: one\n\ndata: two\n\n"), Petstore::Client::StreamOptions.new(last_event_id: '3', max_reconnects: 0))
     _(stream.last_event_id).must_equal '3'
     _(stream.to_a.length).must_equal 2
@@ -449,5 +462,35 @@ describe 'Petstore::Client::EventStream' do
     events = parse("mystery: 1\ndata: x\nanother\n\n")
     _(events.size).must_equal 1
     _(events[0].data).must_equal 'x'
+  end
+
+  # bhv: merged335
+  it 'the text form of an event shows its name and id and never its data' do
+    event = Petstore::Client::ServerSentEvent.new(id: 'e-1', event: 'price', data: 'private-data', retry: nil,
+                                                  raw: 'private-raw')
+
+    _(event.to_s).must_equal '#<Petstore::Client::ServerSentEvent event=price id=e-1>'
+    _(event.inspect).must_equal event.to_s
+  end
+
+  # bhv: merged337
+  it 'the text form of a JSON Lines stream counts the lines it has read' do
+    stream = Petstore::Client::JsonLinesStream.new(source: bytes("a\nb\n"), decoder: nil, max_line_bytes: 1024,
+                                                   method: 'GET', path: '/items')
+    stream.to_a
+
+    _(stream.to_s).must_equal '#<Petstore::Client::JsonLinesStream status_code=200 lines_read=2>'
+  end
+
+  # bhv: merged335
+  it 'the text form of an event shows its name and id and never its data' do
+    stream = sse(script("id: 7\nevent: tick\ndata: secret-payload\n\n"), fast)
+    event = stream.first
+    stream.close
+
+    _(event.to_s).must_include 'tick'
+    _(event.to_s).must_include '7'
+    _(event.to_s).wont_include 'secret-payload'
+    _(event.inspect).wont_include 'secret-payload'
   end
 end

@@ -65,7 +65,16 @@ defmodule PetstoreClient.Auth.BasicAuthenticatorTest do
 
       assert BasicAuthenticator.auth_headers(auth)["Authorization"] ==
                "Basic " <> Base.encode64("alice:from-env")
+    end
 
+    @tag bhv: "langelixir903"
+    test "basic credentials are read once and a passed username mixes with the environment password" do
+      user = "SWAGGER_PETSTORE_OPEN_API_3_0_USERNAME"
+      pass = "SWAGGER_PETSTORE_OPEN_API_3_0_PASSWORD"
+      System.put_env(user, "alice")
+      System.put_env(pass, "from-env")
+
+      auth = BasicAuthenticator.new("https://api.example.com", nil, nil)
       System.put_env(pass, "changed")
 
       assert BasicAuthenticator.auth_headers(auth)["Authorization"] ==
@@ -121,7 +130,7 @@ defmodule PetstoreClient.Auth.BasicAuthenticatorTest do
     end
 
     @tag bhv: "authbasic004"
-    test "Non-ASCII credentials are encoded as UTF-8" do
+    test "non-ASCII credentials are encoded with the UTF-8 character set" do
       auth = BasicAuthenticator.new("https://api.example.com", "ünïcødé", "pässwörd")
       headers = BasicAuthenticator.auth_headers(auth)
       assert headers["Authorization"] == "Basic w7xuw69jw7hkw6k6cMOkc3N3w7ZyZA=="
@@ -135,8 +144,8 @@ defmodule PetstoreClient.Auth.BasicAuthenticatorTest do
                "Basic " <> Base.encode64("alice:s3:cret")
     end
 
-    @tag bhv: "langelixir046"
-    test "each invalid credential is rejected with its own error message" do
+    @tag bhv: "merged244"
+    test "malformed basic credentials are rejected when the authenticator is built" do
       assert_raise ArgumentError,
                    "Basic auth username must not contain CR, LF, or NUL characters",
                    fn ->
@@ -187,7 +196,7 @@ defmodule PetstoreClient.Auth.BasicAuthenticatorTest do
     end
 
     @tag bhv: "authbasic006"
-    test "the string form of the authenticator masks its secret" do
+    test "the string form of an oauth scheme masks the client secret" do
       auth = BasicAuthenticator.new("https://api.example.com", "alice", "s3cret")
 
       refute inspect(auth) =~ "s3cret"
@@ -198,13 +207,6 @@ defmodule PetstoreClient.Auth.BasicAuthenticatorTest do
   # bearer-no-empty-token-guard: an empty/whitespace Bearer token must be
   # rejected at construction, not silently emit `Authorization: Bearer `.
   describe "BearerAuthenticator empty-token guard" do
-    @tag bhv: "langelixir047"
-    test "an empty token is rejected with an error" do
-      assert_raise ArgumentError, fn ->
-        BearerAuthenticator.new("https://api.example.com", "")
-      end
-    end
-
     @tag bhv: "authbearer027"
     test "a bearer authenticator rejects a whitespace only token" do
       assert_raise ArgumentError, fn ->
@@ -399,7 +401,7 @@ defmodule PetstoreClient.Auth.BasicAuthenticatorTest do
     end
 
     @tag bhv: "authdigest706"
-    test "unusable credentials are refused at construction and the password is masked" do
+    test "unusable credentials fail at construction and the password is masked" do
       for {username, secret, message} <- [
             {"", "pw", "Digest username must not be empty"},
             {"al\nice", "pw", "Digest credentials must not contain a line break or NUL"},

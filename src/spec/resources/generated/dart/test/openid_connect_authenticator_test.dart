@@ -788,8 +788,8 @@ void main() {
     );
 
     test(
-      'a discovery document that is not JSON is refused with no parser detail',
-      tags: ['langdart101'],
+      'a discovery document that does not parse raises the serialization error with no parser detail',
+      tags: ['merged061'],
       () async {
         final auth = _createAuthenticator()
           ..setApiClient(_FakeApiClient()..enqueue('<html>not json</html>'));
@@ -810,7 +810,7 @@ void main() {
     );
 
     test(
-      'discovery is retried under the retry settings of the transport',
+      'a discovery request answered with a 503 is sent again under the transport retry settings, and the authorization url is then built',
       tags: ['authoidc055'],
       () async {
         final client = _RetryingClient()
@@ -841,7 +841,7 @@ void main() {
     );
 
     test(
-      'raises when no api client injected',
+      'a call without an injected api client raises an error',
       tags: ['authoauthtwotokenmgr030'],
       () {
         final auth = _createAuthenticator();
@@ -851,7 +851,7 @@ void main() {
     );
 
     test(
-      'get host returns configured host',
+      'the authenticator reports the host it was configured with',
       tags: ['authoauthtwoauthcode014'],
       () {
         final auth = _createAuthenticator();
@@ -1508,7 +1508,7 @@ void main() {
 
   group('OpenIdConnectAuthenticator saved tokens', () {
     test(
-      'a token restored before the first discovery lets the OpenID Connect authenticator authenticate without a code exchange, and a revoked one needs a new exchange',
+      'a token restored before discovery authenticates without a code exchange, and after it is revoked the authenticator raises the must-exchange-code error',
       tags: ['authoidc950'],
       () async {
         final client = _FakeApiClient()
@@ -1555,6 +1555,31 @@ void main() {
             ),
           ),
         );
+      },
+    );
+  });
+  group('a discovery response that fails', () {
+    test(
+      'a discovery response with a failing status raises the matching error class',
+      tags: ['merged062'],
+      () async {
+        for (final (status, errorClass) in [
+          (404, isA<NotFoundException>()),
+          (500, isA<InternalServerErrorException>()),
+        ]) {
+          final client = _FakeApiClient();
+          client.enqueue('{}', statusCode: status);
+          final auth = _createAuthenticator();
+          auth.setApiClient(client);
+
+          await expectLater(
+            auth.buildAuthorizationUrl(),
+            throwsA(
+              errorClass.having((e) => e.statusCode, 'statusCode', status),
+            ),
+            reason: '$status',
+          );
+        }
       },
     );
   });

@@ -253,6 +253,22 @@ async fn a_bearer_or_absent_token_type_is_accepted() {
     }
 }
 
+#[test]
+/* bhv: merged273 */
+fn the_expiry_clock_never_goes_backwards_between_two_reads() {
+    let clock = SystemClock;
+    let first = clock.instant();
+    let second = clock.instant();
+    assert!(second >= first, "{second:?} is before {first:?}");
+}
+
+#[test]
+/* bhv: merged274 */
+fn the_token_manager_can_be_read_from_several_threads_at_once() {
+    fn assert_shared_across_threads<T: Send + Sync>() {}
+    assert_shared_across_threads::<OAuth2TokenManager>();
+}
+
 /// A 60 second token is reused on every call until it nears expiry, rather than
 /// being fetched again on each call.
 /// An injected clock decides when a cached token expires: a 60 s token is served
@@ -509,11 +525,43 @@ async fn invalidate_access_token_forces_refetch() {
     assert_eq!("tok2", second);
 }
 
+#[tokio::test(flavor = "multi_thread")]
+/* bhv: merged138 */
+async fn an_invalidate_before_a_refetch_keeps_the_new_token_with_its_expiry() {
+    let client = Arc::new(FakeApiClient::new());
+    client.enqueue(r#"{"access_token":"tok1","expires_in":3600}"#, 200);
+    client.enqueue(r#"{"access_token":"tok2","expires_in":3600}"#, 200);
+
+    let manager = OAuth2TokenManager::new();
+    manager.set_api_client(client.clone());
+
+    let mut params = HashMap::new();
+    params.insert("grant_type".to_string(), "client_credentials".to_string());
+
+    manager
+        .get_access_token("https://auth.example.com/token", &params)
+        .await
+        .expect("should succeed");
+    manager.invalidate_access_token().await;
+    let second = manager
+        .get_access_token("https://auth.example.com/token", &params)
+        .await
+        .expect("should succeed");
+    let third = manager
+        .get_access_token("https://auth.example.com/token", &params)
+        .await
+        .expect("should succeed");
+
+    assert_eq!("tok2", second);
+    assert_eq!("tok2", third);
+    assert_eq!(2, client.requests().len(), "{:?}", client.requests());
+}
+
 /// A token requested before the ApiClient is injected is a wrong call order:
 /// `ConfigurationException::InvalidState`, never a panic.
 #[tokio::test(flavor = "multi_thread")]
 /* bhv: authoauthtwotokenmgr030 */
-async fn raises_when_no_api_client_injected() {
+async fn a_call_without_an_injected_api_client_raises_an_error() {
     let manager = OAuth2TokenManager::new();
 
     let mut params = HashMap::new();
@@ -798,6 +846,89 @@ async fn an_exchange_waits_for_a_refresh_in_flight_and_its_session_is_kept() {
     assert_eq!("new-session", token.expect("the token is cached"));
 }
 
+/* A login that the server refuses holds the exchange until it is released; every other request is answered at once. */
+struct HeldFailingExchangeApiClient {
+    sessions: Mutex<Vec<&'static str>>,
+    arrived: tokio::sync::Notify,
+    release: tokio::sync::Notify,
+}
+
+impl ApiClient for HeldFailingExchangeApiClient {
+    fn send_request(
+        &self,
+        _method: &str,
+        _url: &str,
+        _headers: &HashMap<String, String>,
+        body: Option<&RequestBody>,
+    ) -> Pin<Box<dyn Future<Output = Result<ApiHttpResponse, BoxError>> + Send + '_>> {
+        let is_login = matches!(body, Some(RequestBody::Bytes(form))
+            if String::from_utf8_lossy(form).contains("authorization_code"));
+        Box::pin(async move {
+            if is_login {
+                self.sessions.lock().unwrap().push("login");
+                self.arrived.notify_one();
+                self.release.notified().await;
+                return Ok(ApiHttpResponse::new(
+                    400,
+                    r#"{"error":"invalid_grant"}"#.to_string(),
+                    petstore::ResponseHeaders::default(),
+                ));
+            }
+            self.sessions.lock().unwrap().push("old");
+            Ok(ApiHttpResponse::new(
+                200,
+                r#"{"access_token":"old-session","expires_in":3600}"#.to_string(),
+                petstore::ResponseHeaders::default(),
+            ))
+        })
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+/* bhv: merged021 */
+async fn a_call_that_waited_for_a_failed_exchange_is_served_the_kept_session_and_is_not_failed() {
+    let client = Arc::new(HeldFailingExchangeApiClient {
+        sessions: Mutex::new(Vec::new()),
+        arrived: tokio::sync::Notify::new(),
+        release: tokio::sync::Notify::new(),
+    });
+    let manager = Arc::new(OAuth2TokenManager::new());
+    manager.set_api_client(client.clone());
+    let url = "https://auth.example.com/token";
+    let grant = |name: &str| HashMap::from([("grant_type".to_string(), name.to_string())]);
+
+    let first = manager
+        .get_access_token(url, &grant("client_credentials"))
+        .await;
+    assert_eq!("old-session", first.expect("the first token is fetched"));
+
+    let exchanging = manager.clone();
+    let code = grant("authorization_code");
+    let login = tokio::spawn(async move { exchanging.exchange(url, &code, &HashMap::new()).await });
+    client.arrived.notified().await;
+    let waiting = manager.clone();
+    let params = grant("client_credentials");
+    let waiter = tokio::spawn(async move { waiting.get_access_token(url, &params).await });
+    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+
+    client.release.notify_one();
+    let waited = waiter.await.expect("task should not panic");
+    assert_eq!(
+        "old-session",
+        waited.expect("the waiting call is served the kept session, not the failed exchange")
+    );
+    let exchanged = login.await.expect("task should not panic");
+    assert!(
+        exchanged.is_err(),
+        "the refused exchange fails its own call"
+    );
+    assert_eq!(
+        vec!["old", "login"],
+        *client.sessions.lock().unwrap(),
+        "the waiting call sent no request of its own"
+    );
+}
+
 #[tokio::test(flavor = "multi_thread")]
 /* bhv: authoauthtwotokenmgr013 */
 async fn a_token_with_a_very_short_expires_in_is_not_refetched_on_every_call() {
@@ -1041,8 +1172,8 @@ async fn an_expires_in_beyond_one_year_is_clamped_to_one_year() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-/* bhv: langrust041 */
-async fn an_oversized_expires_in_string_is_clamped_rather_than_overflowing() {
+/* bhv: merged149 */
+async fn an_oversized_lifetime_is_clamped_rather_than_overflowing() {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue(
         r#"{"access_token":"huge-str","expires_in":"99999999999999999999"}"#,
@@ -1135,7 +1266,8 @@ async fn stopping_a_token_manager_twice_is_a_no_op_and_a_later_token_request_fai
 /// which a retrying call would repeat.
 #[tokio::test(flavor = "multi_thread")]
 /* bhv: misc172 */
-async fn a_token_endpoint_request_is_sent_once_and_not_retried_even_when_the_server_answers_503() {
+async fn a_token_endpoint_request_is_sent_once_and_not_retried_even_when_the_server_answers_with_a_503_status(
+) {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue("", 503);
     client.enqueue("", 503);
@@ -1469,7 +1601,7 @@ async fn invalidate_access_token_triggers_single_refetch_under_concurrency() {
 /// `Send` and `Sync` follow from the fields, so the type needs no `unsafe impl`
 /// that would assert them regardless of what the fields hold.
 #[test]
-/* bhv: langrust042 */
+/* bhv: merged260 */
 fn the_oauth2_token_manager_is_safe_to_share_across_threads() {
     fn assert_send_sync<T: Send + Sync>() {}
     assert_send_sync::<OAuth2TokenManager>();
@@ -2157,6 +2289,51 @@ async fn a_cancelled_token_refresh_is_rethrown_and_the_original_grant_is_not_run
     );
 }
 
+#[tokio::test(flavor = "multi_thread")]
+/* bhv: merged022 */
+async fn a_call_waiting_on_a_request_in_flight_leaves_when_its_own_cancellation_fires() {
+    let client = Arc::new(CountingApiClient::new(
+        r#"{"access_token":"late","expires_in":3600}"#,
+        400,
+    ));
+    let manager = Arc::new(OAuth2TokenManager::new());
+    manager.set_api_client(client.clone());
+    let params = HashMap::from([("grant_type".to_string(), "client_credentials".to_string())]);
+
+    let first = {
+        let manager = manager.clone();
+        let params = params.clone();
+        tokio::spawn(async move {
+            manager
+                .get_access_token("https://auth.example.com/token", &params)
+                .await
+        })
+    };
+    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    let joined = tokio::time::timeout(
+        std::time::Duration::from_millis(100),
+        manager.get_access_token("https://auth.example.com/token", &params),
+    )
+    .await;
+
+    assert!(
+        joined.is_err(),
+        "the joined call must leave when its own timeout fires"
+    );
+    assert_eq!(
+        1,
+        client.calls(),
+        "the joined call must not send a request of its own"
+    );
+    assert_eq!(
+        "late",
+        first
+            .await
+            .expect("the first call finishes")
+            .expect("the first call gets its token")
+    );
+}
+
 /// Answers each request with a head capture: the token request is sent without the transport's default headers.
 #[tokio::test(flavor = "multi_thread")]
 /* bhv: auth010 */
@@ -2450,7 +2627,7 @@ fn recording_listener() -> (TokenListener, Arc<Mutex<Vec<OAuth2Token>>>) {
 
 #[tokio::test(flavor = "multi_thread")]
 /* bhv: authoauthtwotokenmgr950 */
-async fn the_token_parameters_are_sent_with_every_token_request_and_never_replace_a_field_of_the_grant(
+async fn token_parameters_set_by_the_caller_are_sent_after_the_grant_fields_on_each_token_and_refresh_request_and_do_not_replace_grant_fields(
 ) {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue(
@@ -2493,7 +2670,8 @@ async fn the_token_parameters_are_sent_with_every_token_request_and_never_replac
 
 #[tokio::test(flavor = "multi_thread")]
 /* bhv: authoauthtwotokenmgr951 */
-async fn the_token_listener_is_given_every_token_a_grant_or_a_refresh_obtains_and_no_cached_one() {
+async fn the_token_listener_is_given_each_token_a_grant_or_a_refresh_obtains_with_its_refresh_token_and_expiry_and_no_cached_token(
+) {
     let clock = Arc::new(FakeClock::new());
     let start = clock.now();
     let client = Arc::new(FakeApiClient::with_clock(clock.clone()));
@@ -2533,8 +2711,8 @@ async fn the_token_listener_is_given_every_token_a_grant_or_a_refresh_obtains_an
 
 #[tokio::test(flavor = "multi_thread")]
 /* bhv: authoauthtwotokenmgr952 */
-async fn a_restored_token_is_used_until_it_expires_and_its_refresh_token_then_obtains_the_next_one()
-{
+async fn a_restored_token_is_used_with_no_token_request_until_it_expires_then_its_refresh_token_obtains_the_next_token(
+) {
     let clock = Arc::new(FakeClock::new());
     let client = Arc::new(FakeApiClient::with_clock(clock.clone()));
     client.enqueue(r#"{"access_token":"tok2","expires_in":3600}"#, 200);
@@ -2572,7 +2750,8 @@ async fn a_restored_token_is_used_until_it_expires_and_its_refresh_token_then_ob
 
 #[tokio::test(flavor = "multi_thread")]
 /* bhv: authoauthtwotokenmgr953 */
-async fn an_error_of_the_token_listener_fails_the_call_and_keeps_the_token() {
+async fn an_error_of_the_token_listener_fails_the_call_and_keeps_the_token_and_the_original_grant_is_not_run_again(
+) {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue(r#"{"access_token":"tok2","expires_in":3600}"#, 200);
     let manager = OAuth2TokenManager::new();
@@ -2690,7 +2869,8 @@ async fn the_authenticator_of_a_scheme_that_declares_x_revocation_url_revokes_th
 
 #[tokio::test(flavor = "multi_thread")]
 /* bhv: authoauthtwotokenmgr954 */
-async fn revoking_posts_the_refresh_token_or_the_access_token_and_forgets_the_session() {
+async fn revoking_posts_the_refresh_token_or_the_access_token_when_none_is_held_and_forgets_the_session_while_a_refused_revocation_keeps_it(
+) {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue(r#"{"error":"temporarily_unavailable"}"#, 503);
     client.enqueue("", 200);
@@ -2747,7 +2927,8 @@ async fn revoking_posts_the_refresh_token_or_the_access_token_and_forgets_the_se
 
 #[tokio::test(flavor = "multi_thread")]
 /* bhv: authoauthtwotokenmgr955 */
-async fn a_scope_set_shares_the_token_parameters_and_the_listener_and_is_restored_and_revoked() {
+async fn a_scope_set_passes_on_the_managers_token_parameters_and_listener_saves_its_token_with_sorted_scopes_and_restores_and_revokes_that_token(
+) {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue(r#"{"access_token":"tok1"}"#, 200);
     client.enqueue("", 200);
@@ -2809,7 +2990,8 @@ fn held_client() -> Arc<HeldRefreshApiClient> {
 
 #[tokio::test(flavor = "multi_thread")]
 /* bhv: authoauthtwotokenmgr956 */
-async fn a_token_restored_while_a_token_request_is_in_flight_is_the_session_that_is_kept() {
+async fn a_token_restored_while_a_token_request_is_in_flight_is_kept_the_in_flight_call_returns_its_own_answer_and_that_answer_does_not_replace_the_restored_token(
+) {
     let client = held_client();
     let manager = OAuth2TokenManager::new();
     manager.set_api_client(client.clone());
@@ -2837,6 +3019,41 @@ async fn a_token_restored_while_a_token_request_is_in_flight_is_the_session_that
             .expect("the restored token is used")
     );
     assert_eq!("", manager.refresh_token().await);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+/* bhv: authoauthtwotokenmgr953 */
+async fn a_call_that_joined_the_token_request_of_another_call_uses_its_token_when_the_token_listener_of_that_call_fails(
+) {
+    let client = held_client();
+    let manager = OAuth2TokenManager::new();
+    manager.set_api_client(client.clone());
+    manager.set_token_listener(Some(Arc::new(|_| {
+        Box::pin(async { Err("the disk is full".into()) })
+    })));
+    let url = "https://auth.example.com/token";
+    let grant = client_credentials_form();
+
+    let (first, (joined, ())) = tokio::join!(manager.get_access_token(url, &grant), async {
+        client.arrived.notified().await;
+        tokio::join!(manager.get_access_token(url, &grant), async {
+            client.release.notify_one()
+        })
+    });
+
+    assert!(
+        first.is_err(),
+        "the call that fetched the token fails with its listener's error"
+    );
+    assert_eq!(
+        "old-session",
+        joined.expect("the joined call uses the token")
+    );
+    assert_eq!(
+        vec!["old"],
+        *client.sessions.lock().unwrap(),
+        "the token request is made once"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -2994,7 +3211,8 @@ async fn the_device_authorization_request_posts_the_client_id_and_space_separate
 /// message, and a non-2xx answer is an OAuth2ServerException.
 #[tokio::test(flavor = "multi_thread")]
 /* bhv: authoauthtwodevice701 */
-async fn unusable_device_authorization_responses_are_typed() {
+async fn an_unusable_device_authorization_response_is_a_token_error_and_a_non_success_answer_is_a_server_error(
+) {
     let cases = [
         (
             "<html>ok</html>",
@@ -3048,6 +3266,34 @@ async fn unusable_device_authorization_responses_are_typed() {
         .unwrap_or_else(|| panic!("expected OAuth2ServerException, got: {}", err));
     assert_eq!(401, typed.status_code());
     assert_eq!(Some("invalid_client"), typed.code());
+}
+
+/// Cancelling a device poll ends the wait with the cancelled error, and no
+/// further poll is sent after it.
+#[tokio::test(start_paused = true)]
+/* bhv: merged228 */
+async fn cancelling_a_device_poll_ends_the_wait_with_the_cancelled_error_and_sends_no_further_poll()
+{
+    let client = Arc::new(FakeApiClient::new());
+    client.enqueue_error(Box::new(petstore::errors::CancelledException));
+    client.enqueue(r#"{"access_token":"device-token"}"#, 200);
+    let authenticator = device_authenticator(client.clone(), vec![]);
+
+    let err = authenticator
+        .poll_for_token(&device_authorization(600, 5))
+        .await
+        .expect_err("a cancelled poll must fail");
+
+    assert!(
+        err.is::<petstore::errors::CancelledException>(),
+        "the poll must end with the cancelled error: {}",
+        err
+    );
+    assert_eq!(
+        1,
+        client.requests().len(),
+        "no poll may be sent after the cancellation"
+    );
 }
 
 /// Polling posts the device code grant to the token URL and keeps polling while
@@ -3107,7 +3353,7 @@ async fn a_slow_down_answer_adds_five_seconds_to_the_polling_interval() {
 /// past expires_in ends with an OAuth2TokenException.
 #[tokio::test(start_paused = true)]
 /* bhv: authoauthtwodevice704 */
-async fn polling_ends_on_other_errors_and_on_expiry() {
+async fn a_refused_grant_or_other_token_error_ends_polling_with_the_oauth2_server_error() {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue(r#"{"error":"authorization_pending"}"#, 400);
     client.enqueue(r#"{"error":"access_denied"}"#, 400);
@@ -3203,7 +3449,7 @@ async fn an_expired_device_token_with_no_refresh_token_fails_locally_and_sends_n
 /// revoked one needs a new approval.
 #[tokio::test(flavor = "multi_thread")]
 /* bhv: authoauthtwodevice950 */
-async fn a_restored_token_needs_no_poll_and_a_revoked_one_needs_a_new_approval() {
+async fn a_restored_token_authenticates_without_a_poll_and_a_revoked_one_needs_a_new_approval() {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue("", 200);
     let authenticator = device_authenticator(client.clone(), vec![]);
@@ -3236,6 +3482,21 @@ async fn a_restored_token_needs_no_poll_and_a_revoked_one_needs_a_new_approval()
         Some(&OAuth2AuthorizationCodeException::DeviceTokenNotPolled),
         error.downcast_ref::<OAuth2AuthorizationCodeException>()
     );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+/* bhv: merged112 */
+async fn a_negative_interval_or_expiry_in_a_device_authorization_response_is_read_as_zero() {
+    let client = Arc::new(FakeApiClient::new());
+    client.enqueue(
+        r#"{"device_code":"dev-3","user_code":"QRST","verification_uri":"https://auth.example.com/activate","expires_in":-60,"interval":-7}"#,
+        200,
+    );
+    let authorization = device_authenticator(client.clone(), vec![])
+        .request_device_authorization()
+        .await
+        .expect("a usable answer");
+    assert_eq!((0, 0), (authorization.expires_in, authorization.interval));
 }
 
 /// The per-scheme wrapper passes the spec's device authorization URL, token URL
@@ -3277,4 +3538,208 @@ async fn the_generated_device_scheme_wrapper_passes_the_spec_urls_and_scopes_in_
         requests[0]
     );
     assert_eq!("https://auth.example.com/oauth/token", requests[1].0);
+}
+
+#[tokio::test]
+/* bhv: merged004 */
+async fn a_bearer_token_type_is_accepted_in_any_letter_case() {
+    for kind in ["BEARER", "BeArEr"] {
+        let client = Arc::new(FakeApiClient::new());
+        let body = r#"{"access_token":"tok","token_type":""#.to_string()
+            + kind
+            + r#"","expires_in":3600}"#;
+        client.enqueue(&body, 200);
+        let manager = OAuth2TokenManager::new();
+        manager.set_api_client(client);
+        let mut params = HashMap::new();
+        params.insert("grant_type".to_string(), "client_credentials".to_string());
+
+        let token = manager
+            .get_access_token("https://auth.example.com/token", &params)
+            .await
+            .expect("a bearer token type is accepted in any letter case");
+
+        assert_eq!("tok", token, "{}", kind);
+    }
+}
+
+#[tokio::test]
+/* bhv: merged224 */
+async fn a_zero_or_negative_token_lifetime_is_stale_at_once() {
+    for expires_in in ["0", "-30"] {
+        let client = Arc::new(FakeApiClient::new());
+        client.enqueue(r#"{"access_token":"first","expires_in":EXPIRES}"#.replace("EXPIRES", expires_in).as_str(), 200);
+        client.enqueue(r#"{"access_token":"second","expires_in":EXPIRES}"#.replace("EXPIRES", expires_in).as_str(), 200);
+        let manager = OAuth2TokenManager::new();
+        manager.set_api_client(client.clone());
+        let mut params = HashMap::new();
+        params.insert("grant_type".to_string(), "client_credentials".to_string());
+        let url = "https://auth.example.com/token";
+
+        let first = manager
+            .get_access_token(url, &params)
+            .await
+            .expect("should succeed");
+        let second = manager
+            .get_access_token(url, &params)
+            .await
+            .expect("should succeed");
+
+        assert_eq!("first", first, "expires_in {}", expires_in);
+        assert_eq!("second", second, "expires_in {}", expires_in);
+        assert_eq!(2, client.requests().len(), "expires_in {}", expires_in);
+    }
+}
+
+#[tokio::test]
+/* bhv: merged113 */
+async fn a_negative_token_lifetime_is_read_as_zero() {
+    let clock = Arc::new(FakeClock::new());
+    let client = Arc::new(FakeApiClient::with_clock(clock.clone()));
+    client.enqueue(r#"{"access_token":"first","expires_in":-5}"#, 200);
+    client.enqueue(r#"{"access_token":"second","expires_in":-5}"#, 200);
+    let manager = OAuth2TokenManager::new();
+    manager.set_api_client(client.clone());
+    let mut params = HashMap::new();
+    params.insert("grant_type".to_string(), "client_credentials".to_string());
+
+    manager
+        .get_access_token("https://auth.example.com/token", &params)
+        .await
+        .expect("should succeed");
+    clock.advance(std::time::Duration::from_millis(1));
+    let next = manager
+        .get_access_token("https://auth.example.com/token", &params)
+        .await
+        .expect("should succeed");
+
+    assert_eq!("second", next);
+    assert_eq!(2, client.requests().len());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+/* bhv: merged233 */
+async fn concurrent_reads_of_a_token_provider_each_receive_the_same_token() {
+    let client = Arc::new(CountingApiClient::new(
+        r#"{"access_token":"shared","expires_in":3600}"#,
+        100,
+    ));
+    let manager = Arc::new(OAuth2TokenManager::new());
+    manager.set_api_client(client.clone());
+    let mut params = HashMap::new();
+    params.insert("grant_type".to_string(), "client_credentials".to_string());
+    manager
+        .get_access_token("https://auth.example.com/token", &params)
+        .await
+        .expect("token fetch should succeed");
+
+    let mut handles = Vec::new();
+    for _ in 0..8 {
+        let manager = manager.clone();
+        let params = params.clone();
+        handles.push(tokio::spawn(async move {
+            manager
+                .get_access_token("https://auth.example.com/token", &params)
+                .await
+                .expect("cached token should be served")
+        }));
+    }
+    for handle in handles {
+        assert_eq!("shared", handle.await.expect("task should not panic"));
+    }
+
+    assert_eq!(1, client.calls());
+}
+
+/// Counts the requests in flight at the same time and keeps the most of them, answering
+/// each request with the next body in turn.
+struct OverlapApiClient {
+    active: Arc<std::sync::atomic::AtomicUsize>,
+    peak: Arc<std::sync::atomic::AtomicUsize>,
+    bodies: Mutex<Vec<String>>,
+}
+
+impl ApiClient for OverlapApiClient {
+    fn send_request(
+        &self,
+        _method: &str,
+        _url: &str,
+        _headers: &HashMap<String, String>,
+        _body: Option<&RequestBody>,
+    ) -> Pin<
+        Box<
+            dyn Future<Output = Result<ApiHttpResponse, Box<dyn std::error::Error + Send + Sync>>>
+                + Send
+                + '_,
+        >,
+    > {
+        use std::sync::atomic::Ordering;
+        let now = self.active.fetch_add(1, Ordering::SeqCst) + 1;
+        self.peak.fetch_max(now, Ordering::SeqCst);
+        let body = self.bodies.lock().unwrap().remove(0);
+        let active = self.active.clone();
+        Box::pin(async move {
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+            active.fetch_sub(1, Ordering::SeqCst);
+            Ok(ApiHttpResponse::new(
+                200,
+                body,
+                petstore::ResponseHeaders::default(),
+            ))
+        })
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+/* bhv: merged341 */
+async fn two_exchanges_at_the_same_time_run_one_after_the_other() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let client = Arc::new(OverlapApiClient {
+        active: Arc::new(AtomicUsize::new(0)),
+        peak: Arc::new(AtomicUsize::new(0)),
+        bodies: Mutex::new(vec![
+            r#"{"access_token":"first","expires_in":3600}"#.to_string(),
+            r#"{"access_token":"second","expires_in":3600}"#.to_string(),
+        ]),
+    });
+    let manager = Arc::new(OAuth2TokenManager::new());
+    manager.set_api_client(client.clone());
+    let params = HashMap::from([("grant_type".to_string(), "client_credentials".to_string())]);
+
+    let (first, second) = tokio::join!(
+        manager.exchange("https://auth.example.com/token", &params, &HashMap::new()),
+        manager.exchange("https://auth.example.com/token", &params, &HashMap::new()),
+    );
+    let mut tokens = vec![
+        first.expect("the first exchange"),
+        second.expect("the second exchange"),
+    ];
+    tokens.sort();
+    assert_eq!(vec!["first".to_string(), "second".to_string()], tokens);
+    assert_eq!(1, client.peak.load(Ordering::SeqCst));
+}
+
+#[tokio::test]
+/* bhv: merged023 */
+async fn a_call_waits_for_the_token_request_in_flight_for_as_long_as_it_takes() {
+    let client = Arc::new(CountingApiClient::new(
+        r#"{"access_token":"patient","expires_in":3600}"#,
+        300,
+    ));
+    let manager = OAuth2TokenManager::new();
+    manager.set_api_client(client.clone());
+    let params = HashMap::from([("grant_type".to_string(), "client_credentials".to_string())]);
+
+    let started = std::time::Instant::now();
+    let token = manager
+        .get_access_token("https://auth.example.com/token", &params)
+        .await
+        .expect("the token arrives");
+    assert_eq!("patient", token);
+    assert!(
+        started.elapsed() >= std::time::Duration::from_millis(300),
+        "waited {:?}",
+        started.elapsed()
+    );
+    assert_eq!(1, client.calls());
 }

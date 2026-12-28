@@ -22,9 +22,9 @@ public class DefaultApiClientTest
         _fixture = fixture;
     }
 
-    [Fact(DisplayName = "a request with no body is answered with status 200")]
+    [Fact(DisplayName = "a request with no body is answered with a 200 status response")]
     [Trait("bhv", "serializationobject183")]
-    public async {{builtin.Task}} HandlesNull()
+    public async {{builtin.Task}} ARequestWithNoBodyIsAnsweredWithA200StatusResponse()
     {
         var client = new DefaultApiClient();
 
@@ -111,7 +111,7 @@ public class DefaultApiClientTest
 
     [Fact(DisplayName = "a repeated response header is returned as the platform gives it, in order")]
     [Trait("bhv", "transport022")]
-    public async {{builtin.Task}} RepeatedResponseHeadersAreKeptAsSeparateValuesInOrder()
+    public async {{builtin.Task}} ARepeatedResponseHeaderIsReturnedAsThePlatformGivesItInOrder()
     {
         var client = new DefaultApiClient();
 
@@ -132,7 +132,7 @@ public class DefaultApiClientTest
 
     [Fact(DisplayName = "each Set-Cookie response line stays its own value, in order, and get returns the first")]
     [Trait("bhv", "transport097")]
-    public async {{builtin.Task}} SetCookieLinesStayUnjoinedInOrder()
+    public async {{builtin.Task}} EachSetCookieResponseLineStaysItsOwnValueInOrderAndGetReturnsTheFirst()
     {
         var client = new DefaultApiClient();
 
@@ -683,7 +683,7 @@ public class DefaultApiClientTest
 
     [Fact(DisplayName = "the configured User-Agent header is sent")]
     [Trait("bhv", "transport012")]
-    public async {{builtin.Task}} InjectsCustomUserAgentHeader()
+    public async {{builtin.Task}} TheConfiguredUserAgentHeaderIsSent()
     {
         var transport = TransportOptions.Builder()
             .UserAgent("MyApp/1.0")
@@ -705,7 +705,7 @@ public class DefaultApiClientTest
 
     // -- X-Request-ID injection --
 
-    [Fact(DisplayName = "the request id header carries a UUIDv4 when enabled and is omitted when disabled")]
+    [Fact(DisplayName = "the request id header carries a UUID v4 when enabled and is omitted when disabled")]
     [Trait("bhv", "misc273")]
     public async {{builtin.Task}} TheRequestIdHeaderCarriesAUUIDV4WhenEnabledAndIsOmittedWhenDisabled()
     {
@@ -905,7 +905,7 @@ public class DefaultApiClientTest
 
     [Fact(DisplayName = "a redirect response is followed when redirects are enabled")]
     [Trait("bhv", "redirects004")]
-    public async {{builtin.Task}} FollowsRedirectsWhenEnabled()
+    public async {{builtin.Task}} ARedirectResponseIsFollowedWhenRedirectsAreEnabled()
     {
         var transport = TransportOptions.Builder()
             .FollowRedirects(true)
@@ -926,7 +926,7 @@ public class DefaultApiClientTest
 
     [Fact(DisplayName = "a redirect response is returned to the caller when following redirects is disabled")]
     [Trait("bhv", "redirects008")]
-    public async {{builtin.Task}} ReturnsRedirectWhenDisabled()
+    public async {{builtin.Task}} ARedirectResponseIsReturnedToTheCallerWhenFollowingRedirectsIsDisabled()
     {
         var transport = TransportOptions.Builder()
             .FollowRedirects(false)
@@ -948,7 +948,7 @@ public class DefaultApiClientTest
     /// </summary>
     [Fact(DisplayName = "a 303 redirect switches the method to GET and drops the body")]
     [Trait("bhv", "redirects005")]
-    public async {{builtin.Task}} Redirect303SwitchesToGETAndDropsBody()
+    public async {{builtin.Task}} A303RedirectSwitchesTheMethodToGetAndDropsTheBody()
     {
         var transport = TransportOptions.Builder()
             .FollowRedirects(true)
@@ -996,7 +996,7 @@ public class DefaultApiClientTest
         Assert.Single(handler.Requests);
     }
 
-    [Theory(DisplayName = "for redirects 301302303307 and 308 the follow up method and body match RFC 9110")]
+    [Theory(DisplayName = "for 301, 302, 303, 307 and 308 redirects the follow up method and body match the RFC")]
     [Trait("bhv", "redirects050")]
     [InlineData(301, "POST", "GET", false)]
     [InlineData(302, "POST", "GET", false)]
@@ -1008,7 +1008,7 @@ public class DefaultApiClientTest
     [InlineData(303, "HEAD", "HEAD", false)]
     [InlineData(307, "PUT", "PUT", true)]
     [InlineData(308, "DELETE", "DELETE", true)]
-    public async {{builtin.Task}} ForRedirects301302303307And308TheFollowUpMethodAndBodyMatchRFC9110(
+    public async {{builtin.Task}} For301302303307And308RedirectsTheFollowUpMethodAndBodyMatchTheRfc(
         int status, string method, string expectedMethod, bool expectedBody)
     {
         var handler = new DowngradeRedirectHandler(
@@ -1088,7 +1088,7 @@ public class DefaultApiClientTest
 
     // -- Max redirects --
 
-    [Fact(DisplayName = "respects max redirects limit")]
+    [Fact(DisplayName = "respects max Redirects limit")]
     [Trait("bhv", "redirects006")]
     public void RespectsMaxRedirectsLimit()
     {
@@ -1100,6 +1100,45 @@ public class DefaultApiClientTest
         var client = new DefaultApiClient(transport);
         Assert.NotNull(client);
         Assert.Equal(5, transport.MaxRedirects);
+    }
+
+    [Fact(DisplayName = "several calls to one host share one kept alive socket")]
+    [Trait("bhv", "merged258")]
+    public async {{builtin.Task}} SeveralCallsToOneHostShareOneKeptAliveSocket()
+    {
+        int connections = 0;
+        using var handler = new SocketsHttpHandler
+        {
+            ConnectCallback = async (context, cancellationToken) =>
+            {
+                System.Threading.Interlocked.Increment(ref connections);
+                var socket = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
+                try
+                {
+                    await socket.ConnectAsync(context.DnsEndPoint, cancellationToken).ConfigureAwait(false);
+                }
+                catch
+                {
+                    socket.Dispose();
+                    throw;
+                }
+                return new NetworkStream(socket, ownsSocket: true);
+            },
+        };
+        var client = new DefaultApiClient(new HttpClient(handler), TransportOptions.Builder().Build());
+
+        for (var i = 0; i < 3; i++)
+        {
+            var response = await client.SendRequestAsync(
+                "GET",
+                new {{builtin.Uri}}(_fixture.BaseUrl + "/test/echo"),
+                new Dictionary<string, string>(),
+                null
+            );
+            Assert.Equal(200, response.StatusCode);
+        }
+
+        Assert.Equal(1, connections);
     }
 
     /*
@@ -1288,7 +1327,7 @@ public class DefaultApiClientTest
         Assert.Contains("userId", response.Body, StringComparison.Ordinal);
     }
 
-    [Fact(DisplayName = "a decoded body drops the content encoding and content length headers")]
+    [Fact(DisplayName = "a decoded body drops the Content-Encoding and Content-Length headers")]
     [Trait("bhv", "transport027")]
     public async {{builtin.Task}} ADecodedBodyDropsTheContentEncodingAndContentLengthHeaders()
     {
@@ -1352,7 +1391,7 @@ public class DefaultApiClientTest
      * Cookie header is not present on a follow-up request after a
      * Set-Cookie response.
      */
-    [Fact(DisplayName = "does not replay a set cookie response header on the next request")]
+    [Fact(DisplayName = "does not replay a Set-Cookie response header on the next request")]
     [Trait("bhv", "retries015")]
     public async {{builtin.Task}} DoesNotReplayASetCookieResponseHeaderOnTheNextRequest()
     {
@@ -1512,9 +1551,9 @@ public class DefaultApiClientTest
             TransportOptions.Builder().Proxy("http://proxy.invalid").Proxy("").Build());
         Assert.StartsWith("Invalid proxy URL: ", refused.Message, StringComparison.Ordinal);
     }
-    [Fact(DisplayName = "a cancelled call stops the request at once")]
+    [Fact(DisplayName = "cancelling a call through its own handle stops the request at once")]
     [Trait("bhv", "transport084")]
-    public async {{builtin.Task}} ACancelledCallStopsTheRequestAtOnce()
+    public async {{builtin.Task}} CancellingACallThroughItsOwnHandleStopsTheRequestAtOnce()
     {
         var client = new DefaultApiClient(TransportOptions.Builder().Timeout(30000).Build());
         using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));
@@ -1553,7 +1592,7 @@ public class DefaultApiClientTest
         Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(10));
     }
 
-    [Fact(DisplayName = "a connection that cannot be established raises the SD ks network error")]
+    [Fact(DisplayName = "a connection that cannot be established raises the SDKs network error")]
     [Trait("bhv", "transport087")]
     public async {{builtin.Task}} AConnectionThatCannotBeEstablishedRaisesTheSDKsNetworkError()
     {
@@ -1568,6 +1607,21 @@ public class DefaultApiClientTest
                 null
             )
         );
+    }
+
+    [Fact(DisplayName = "a plain request is still honoured when max redirects is set")]
+    [Trait("bhv", "merged254")]
+    public async {{builtin.Task}} APlainRequestIsStillHonouredWhenMaxRedirectsIsSet()
+    {
+        var client = new DefaultApiClient(TransportOptions.Builder().MaxRedirects(3).Build());
+        var response = await client.SendRequestAsync(
+            "GET",
+            new {{builtin.Uri}}(_fixture.BaseUrl + "/test/echo"),
+            new Dictionary<string, string>(),
+            null
+        );
+
+        Assert.Equal(200, response.StatusCode);
     }
 
     [Fact(DisplayName = "a response body that is validly gzip encoded is decoded before it is returned")]

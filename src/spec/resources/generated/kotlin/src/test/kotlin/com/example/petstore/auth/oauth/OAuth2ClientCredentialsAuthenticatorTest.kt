@@ -16,6 +16,7 @@ import com.example.petstore.FakeEngine
 import com.example.petstore.ResponseHeaders
 import com.example.petstore.TransportOptions
 import com.example.petstore.auth.CredentialEnvironment
+import com.example.petstore.auth.oauth.AdoptionClientAuthClientCredentialsAuthenticator
 import com.example.petstore.respond
 import io.ktor.client.HttpClient
 import io.ktor.http.HttpStatusCode
@@ -106,7 +107,7 @@ class OAuth2ClientCredentialsAuthenticatorTest {
     @Test
     @Tag("authoauthtwoclientcred011")
     @DisplayName("the token request sends the client id and secret")
-    fun sendsClientIdAndSecret() {
+    fun theTokenRequestSendsTheClientIdAndSecret() {
         val client = FakeApiClient()
         client.enqueue("""{"access_token":"tok1","expires_in":3600}""")
 
@@ -122,7 +123,7 @@ class OAuth2ClientCredentialsAuthenticatorTest {
     @Test
     @Tag("authoauthtwoclientcred013")
     @DisplayName("the token request sends the configured scopes")
-    fun sendsScopes() {
+    fun theTokenRequestSendsTheConfiguredScopes() {
         val client = FakeApiClient()
         client.enqueue("""{"access_token":"tok1","expires_in":3600}""")
 
@@ -137,8 +138,8 @@ class OAuth2ClientCredentialsAuthenticatorTest {
 
     @Test
     @Tag("authoauthtwoclientcred008")
-    @DisplayName("returns authorization bearer header")
-    fun returnsAuthorizationBearerHeader() {
+    @DisplayName("the access token is returned as a bearer authorization header")
+    fun theAccessTokenIsReturnedAsABearerAuthorizationHeader() {
         val client = FakeApiClient()
         client.enqueue("""{"access_token":"tok-abc","expires_in":3600}""")
 
@@ -167,8 +168,8 @@ class OAuth2ClientCredentialsAuthenticatorTest {
 
     @Test
     @Tag("authoauthtwoauthcode014")
-    @DisplayName("the authenticator host is the configured host")
-    fun getHostReturnsConfiguredHost() {
+    @DisplayName("the authenticator reports the host it was configured with")
+    fun theAuthenticatorReportsTheHostItWasConfiguredWith() {
         val auth = createAuthenticator()
 
         assertEquals("https://api.example.com", auth.getHost())
@@ -230,7 +231,7 @@ class OAuth2ClientCredentialsAuthenticatorTest {
     @Test
     @Tag("authoauthtwoclientcred003")
     @DisplayName("a fetched token is reused across calls")
-    fun cachesTokenAcrossCalls() {
+    fun aFetchedTokenIsReusedAcrossCalls() {
         // The token manager caches the access token until expiry, so two
         // consecutive header requests reuse the same token and issue only a
         // single token request. Only one response is enqueued; a second token
@@ -306,6 +307,31 @@ class OAuth2ClientCredentialsAuthenticatorTest {
                 "clientSecret=***, tokenUrl=https://auth.example.com/token, scopes=[read, write], " +
                 "clientAuthMethod=BODY)",
             createAuthenticator().toString(),
+        )
+    }
+
+    @Test
+    @Tag("merged205")
+    @DisplayName("a token request body encodes non ASCII form values in the UTF-8 character set")
+    fun aTokenRequestBodyEncodesNonAsciiFormValuesInTheUtf8CharacterSet() {
+        val client = FakeApiClient()
+        client.enqueue("""{"access_token":"at","expires_in":3600}""")
+        val auth =
+            OAuth2ClientCredentialsAuthenticator(
+                host = "https://api.example.com",
+                clientId = "caf\u00e9",
+                clientSecret = "s\u00e9cret",
+                tokenUrl = "https://auth.example.com/token",
+                scopes = listOf("read"),
+                clientAuthMethod = ClientAuthMethod.BODY,
+            )
+        auth.setApiClient(client)
+
+        runBlocking { auth.getAuthHeaders() }
+
+        assertTrue(
+            client.lastBody!!.contains("client_id=caf%C3%A9&client_secret=s%C3%A9cret"),
+            client.lastBody,
         )
     }
 
@@ -434,14 +460,14 @@ class OAuth2ClientCredentialsAuthenticatorTest {
     @Test
     @Tag("authscheme700")
     @DisplayName("a scheme that declares a metadata URL exposes it as a constant on its wrapper")
-    fun schemeWrapperExposesTheDeclaredMetadataUrl() {
+    fun aSchemeThatDeclaresAMetadataUrlExposesItAsAConstantOnItsWrapper() {
         assertEquals("https://auth.example.com/.well-known/oauth-authorization-server", com.example.petstore.auth.oauth.MachineAuthClientCredentialsAuthenticator.METADATA_URL)
     }
 
     @Test
     @Tag("authscheme701")
     @DisplayName("the authenticator of a scheme that declares x-revocation-url revokes there without an argument")
-    fun schemeWithADeclaredRevocationUrlRevokesThereWithoutAnArgument() {
+    fun theAuthenticatorOfASchemeThatDeclaresXRevocationUrlRevokesThereWithoutAnArgument() {
         run {
             val client = FakeApiClient()
             client.enqueue("")
@@ -474,7 +500,7 @@ class OAuth2ClientCredentialsAuthenticatorTest {
     @Test
     @Tag("authscheme001")
     @DisplayName("a scheme reads its own credential variables from the environment")
-    fun generatedSchemeWrapperReadsItsCredentialsFromItsOwnVariables() {
+    fun aSchemeReadsItsOwnCredentialVariablesFromTheEnvironment() {
         val client = FakeApiClient()
         client.enqueue("""{"access_token":"from-env","expires_in":3600}""")
         val env =
@@ -488,25 +514,6 @@ class OAuth2ClientCredentialsAuthenticatorTest {
 
         assertEquals("Bearer from-env", runBlocking { auth.getAuthHeaders() }["Authorization"])
         assertTrue(client.lastBody!!.contains("client_id=env-id"), client.lastBody)
-    }
-
-    @Test
-    @Tag("langkotlin034")
-    @DisplayName("a generated OAuth2 client credentials wrapper prefers its argument to its variable")
-    fun aGeneratedOAuth2ClientCredentialsWrapperPrefersItsArgumentToItsVariable() {
-        val client = FakeApiClient()
-        client.enqueue("""{"access_token":"explicit","expires_in":3600}""")
-        val env =
-            mapOf(
-                "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID" to "env-id",
-                "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET" to "env-" + "secret",
-            )
-        val auth =
-            withEnvironment(env) { MachineAuthClientCredentialsAuthenticator("https://api.example.com", "arg-id") }
-        auth.setApiClient(client)
-
-        runBlocking { auth.getAuthHeaders() }
-        assertTrue(client.lastBody!!.contains("client_id=arg-id"), client.lastBody)
     }
 
     @Test
@@ -531,12 +538,12 @@ class OAuth2ClientCredentialsAuthenticatorTest {
     @Test
     @Tag("auth040")
     @DisplayName("an environment variable that is set but empty is treated as unset")
-    fun anEnvironmentVariableThatIsSetButEmptyIsTreatedAsUnset() = generatedSchemeWrapperTreatsAnEmptyVariableAsUnsetAndNamesTheMissingOne()
+    fun anEnvironmentVariableThatIsSetButEmptyIsTreatedAsUnset() = anEmptyEnvironmentVariableForTheClientCredentialsSchemeCountsAsUnsetAndFailsNamingIt()
 
     @Test
     @Tag("authscheme013")
-    @DisplayName("an empty client credentials environment variable counts as unset and fails naming it")
-    fun generatedSchemeWrapperTreatsAnEmptyVariableAsUnsetAndNamesTheMissingOne() {
+    @DisplayName("an empty environment variable for the client credentials scheme counts as unset and fails naming it")
+    fun anEmptyEnvironmentVariableForTheClientCredentialsSchemeCountsAsUnsetAndFailsNamingIt() {
         val env =
             mapOf(
                 "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID" to "env-id",
@@ -575,7 +582,7 @@ class OAuth2ClientCredentialsAuthenticatorTest {
     @Test
     @Tag("authoauthtwoclientcred016")
     @DisplayName("the client credentials token request body uses a fixed parameter order")
-    fun tokenBodyUsesAFixedParameterOrder() {
+    fun theClientCredentialsTokenRequestBodyUsesAFixedParameterOrder() {
         val client = FakeApiClient()
         client.enqueue("""{"access_token":"tok1","expires_in":3600}""")
         val auth = createAuthenticator()
@@ -590,7 +597,7 @@ class OAuth2ClientCredentialsAuthenticatorTest {
     @Test
     @Tag("auth002")
     @DisplayName("invalidating the token before any exchange raises nothing and sends no request")
-    fun invalidateBeforeAnyExchangeSendsNoRequest() {
+    fun invalidatingTheTokenBeforeAnyExchangeRaisesNothingAndSendsNoRequest() {
         val client = FakeApiClient()
         val auth = createAuthenticator()
         auth.setApiClient(client)
@@ -602,7 +609,7 @@ class OAuth2ClientCredentialsAuthenticatorTest {
     @Test
     @Tag("auth019")
     @DisplayName("the authorization URL and token request bodies keep one fixed parameter order and encoding")
-    fun tokenRequestBodyListsParametersInFixedOrder() {
+    fun theAuthorizationUrlAndTokenRequestBodiesKeepOneFixedParameterOrderAndEncoding() {
         val client = FakeApiClient()
         client.enqueue("""{"access_token":"at","expires_in":3600}""")
         val auth = createAuthenticator()
@@ -619,7 +626,7 @@ class OAuth2ClientCredentialsAuthenticatorTest {
     @Test
     @Tag("authoauthtwoclientcred950")
     @DisplayName("the client credentials authenticator sends its token parameters, hands its token to the listener and revokes it with its own client authentication")
-    fun sendsItsTokenParametersHandsItsTokenToTheListenerAndRevokesIt() =
+    fun theClientCredentialsAuthenticatorSendsItsTokenParametersHandsItsTokenToTheListenerAndRevokesItWithItsOwnClientAuthentication() =
         runBlocking<Unit> {
             val client = FakeApiClient()
             client.enqueue("""{"access_token":"tok1","expires_in":3600}""")
@@ -657,8 +664,8 @@ class OAuth2ClientCredentialsAuthenticatorTest {
 
     @Test
     @Tag("authintegration950")
-    @DisplayName("an error of the token listener on the renewal after a 401 reaches the caller and is not reported as the 401")
-    fun anErrorOfTheTokenListenerOnTheRenewalAfterA401ReachesTheCaller() {
+    @DisplayName("an error from the token listener on renewal after a 401 reaches the caller unchanged")
+    fun anErrorFromTheTokenListenerOnRenewalAfterA401ReachesTheCallerUnchanged() {
         var tokens = 0
         val engine =
             FakeEngine { request ->
@@ -678,5 +685,20 @@ class OAuth2ClientCredentialsAuthenticatorTest {
             }
 
         assertEquals("the disk is full", raised.message)
+    }
+
+    @Test
+    @Tag("merged034")
+    @DisplayName("a client credentials authenticator refuses a missing client id or secret")
+    fun aClientCredentialsAuthenticatorRefusesAMissingClientIdOrSecret() {
+        val saved = CredentialEnvironment.lookup
+        try {
+            CredentialEnvironment.lookup = { null }
+            assertThrows(IllegalArgumentException::class.java) { AdoptionClientAuthClientCredentialsAuthenticator("https://api.example.com") }
+            CredentialEnvironment.lookup = { name -> if (name.endsWith("CLIENT_ID")) "client" else null }
+            assertThrows(IllegalArgumentException::class.java) { AdoptionClientAuthClientCredentialsAuthenticator("https://api.example.com") }
+        } finally {
+            CredentialEnvironment.lookup = saved
+        }
     }
 }

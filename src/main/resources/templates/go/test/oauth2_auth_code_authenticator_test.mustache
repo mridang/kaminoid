@@ -89,23 +89,6 @@ func TestOAuth2AuthorizationCodeAuthenticator_BuildsAuthorizationUrlWithRequired
 	}
 }
 
-// The per-scheme wrapper requests the scopes its security scheme declares.
-// bhv: langgo059
-func TestOAuth2AuthorizationCodeAuthenticator_TheOAuth2AuthorizationCodeWrappersAuthorizationURLCarriesTheDeclaredScopes(t *testing.T) {
-	t.Parallel()
-	auth, err := oauth.NewUserAuthAuthorizationCodeAuthenticator(
-		"https://api.example.com", "my-client-id", "my-client-secret", "https://app.example.com/callback")
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-
-	url := auth.BuildAuthorizationURL("")
-
-	if !strings.Contains(url, "scope=pets%3Aread%20pets%3Awrite") {
-		t.Errorf("expected URL to carry the declared scopes, got %q", url)
-	}
-}
-
 // bhv: authoauthtwoauthcode007
 func TestOAuth2AuthorizationCodeAuthenticator_TheAuthorizationURLCarriesTheStateValue(t *testing.T) {
 	t.Parallel()
@@ -121,8 +104,8 @@ func TestOAuth2AuthorizationCodeAuthenticator_TheAuthorizationURLCarriesTheState
 // ExchangeCode runs on a callback goroutine while requests read the exchanged
 // flag on others. Run under the race detector (make test), this fails when the
 // flag is a plain bool.
-// bhv: langgo060
-func TestOAuth2AuthorizationCodeAuthenticator_Oauth2AuthorizationCodeAuthenticatorExchangeCodeIsSafeAgainstConcurrentRequests(t *testing.T) {
+// bhv: merged260
+func TestOAuth2AuthorizationCodeAuthenticator_SharedAuthenticatorStateIsSafeUnderConcurrentUse(t *testing.T) {
 	t.Parallel()
 	client := &fakeAuthCodeClient{
 		responses: []fakeAuthCodeResponse{
@@ -261,7 +244,7 @@ func TestOAuth2AuthorizationCodeAuthenticator_ARequestMadeBeforeTheAuthorization
 	// AuthHeaders (interface method) must NOT panic if ExchangeCode was
 	// never called -- it now soft-fails to an empty map so the resulting
 	// request surfaces as a 401 instead of crashing the process. Callers
-	// that want a precise error use AuthHeadersOrError.
+	// that want a precise error use AuthHeadersOrError, which the client uses.
 	defer func() {
 		if r := recover(); r != nil {
 			t.Fatalf("AuthHeaders must not panic before ExchangeCode, got: %v", r)
@@ -271,6 +254,9 @@ func TestOAuth2AuthorizationCodeAuthenticator_ARequestMadeBeforeTheAuthorization
 	headers := authObj.AuthHeaders()
 	if len(headers) != 0 {
 		t.Errorf("expected empty headers before ExchangeCode, got %v", headers)
+	}
+	if _, err := authObj.AuthHeadersOrError(); !errors.Is(err, oauth.ErrAuthCodeNotExchanged) {
+		t.Errorf("expected ErrAuthCodeNotExchanged, got %v", err)
 	}
 }
 
@@ -377,7 +363,7 @@ func TestOAuth2AuthorizationCodeAuthenticator_AuthorizeUrlWithExistingQueryStrin
 // The authorize URL is a URL, not a form body: a space between scopes is %20,
 // never a plus, which a strict server reads as a literal plus.
 // bhv: auth014
-func TestOAuth2AuthorizationCodeAuthenticator_TheAuthorizationURLEncodesSpacesBetweenScopesAsPercent20AndNeverAsAPlusSign(t *testing.T) {
+func TestOAuth2AuthorizationCodeAuthenticator_TheAuthorizationUrlEncodesSpacesBetweenScopesAs20AndNeverAsAPlusSign(t *testing.T) {
 	t.Parallel()
 	url := createAuthCodeAuthenticator().BuildAuthorizationURL("")
 
@@ -698,6 +684,27 @@ func TestOAuth2AuthorizationCodeAuthenticator_ACodeExchangeWithoutABuiltAuthoriz
 	}
 	if strings.Contains(client.requests[0].body, "code_verifier") {
 		t.Errorf("expected no verifier without an authorization URL, got %q", client.requests[0].body)
+	}
+}
+
+// An authorization code the server refuses is a plain *OAuth2ServerException with no underlying source.
+// bhv: merged141
+func TestOAuth2AuthorizationCodeAuthenticator_AnOAuth2AuthorizationCodeErrorIsAPlainErrorWithNoSource(t *testing.T) {
+	t.Parallel()
+	client := &recordingTokenClient{responses: []fakeResponse{
+		{body: `{"error":"invalid_grant"}`, statusCode: 400},
+	}}
+	authObj := createAuthCodeAuthenticator()
+	authObj.SetApiClient(client)
+
+	err := authObj.ExchangeCode("C")
+
+	var serverErr *apierrors.OAuth2ServerException
+	if !errors.As(err, &serverErr) {
+		t.Fatalf("expected *OAuth2ServerException, got %T: %v", err, err)
+	}
+	if cause := errors.Unwrap(err); cause != nil {
+		t.Errorf("expected no underlying cause, got %v", cause)
 	}
 }
 
@@ -1034,7 +1041,7 @@ func TestOAuth2AuthorizationCodeAuthenticator_AGeneratedPKCEVerifierIs43Unreserv
 
 // A restored token lets the authorization code authenticator authenticate without a code exchange, and a revoked one needs a new exchange.
 // bhv: authoauthtwoauthcode950
-func TestOAuth2AuthorizationCodeAuthenticator_ARestoredTokenNeedsNoCodeExchangeAndARevokedOneNeedsANewOne(t *testing.T) {
+func TestOAuth2AuthorizationCodeAuthenticator_ARestoredTokenAuthenticatesWithoutAnExchangeAndARevokedOneNeedsANewExchange(t *testing.T) {
 	t.Parallel()
 	client := &recordingTokenClient{responses: []fakeResponse{
 		{body: `{"access_token":"tok2","refresh_token":"ref2","expires_in":3600}`, statusCode: 200},
@@ -1061,5 +1068,14 @@ func TestOAuth2AuthorizationCodeAuthenticator_ARestoredTokenNeedsNoCodeExchangeA
 	}
 	if _, err := authObj.AuthHeadersOrError(); !errors.Is(err, oauth.ErrAuthCodeNotExchanged) {
 		t.Errorf("expected ErrAuthCodeNotExchanged, got %v", err)
+	}
+}
+
+// bhv: merged024
+func TestOAuth2AuthorizationCodeAuthenticator_ACallWithAnAuthorizationCodeThatWasNeverExchangedFailsBeforeItIsSent(t *testing.T) {
+	t.Parallel()
+	authObj := createAuthCodeAuthenticator()
+	if _, err := authObj.AuthHeadersOrError(); !errors.Is(err, oauth.ErrAuthCodeNotExchanged) {
+		t.Errorf("expected ErrAuthCodeNotExchanged before the exchange, got %v", err)
 	}
 }
