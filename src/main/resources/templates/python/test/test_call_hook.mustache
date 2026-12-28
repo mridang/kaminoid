@@ -114,8 +114,10 @@ class TestChain:
 
     @pytest.mark.bhv("merged029")
     def test_a_chain_of_no_hooks_does_nothing(self) -> None:
-        # No hook gives an observer, so the chain gives none (merged018).
-        assert chain().start(_INFO, {}) is None
+        observer = chain().start(_INFO, {})
+
+        assert observer is not None
+        observer.finish(CallOutcome(status_code=0, headers=None, error=None, duration=timedelta()))
 
     @pytest.mark.bhv("langpython041")
     def test_a_chain_is_a_call_hook(self) -> None:

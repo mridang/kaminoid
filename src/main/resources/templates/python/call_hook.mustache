@@ -172,8 +172,7 @@ class _ChainedHook:
                 raise
             if observer is not None:
                 observers.append(observer)
-        # No hook returned an observer, so the call has none (the chain is skipped).
-        return _ChainedObserver(observers) if observers else None
+        return _ChainedObserver(observers)
 
 
 def chain(*hooks: CallHook) -> CallHook:

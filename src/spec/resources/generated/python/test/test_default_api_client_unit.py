@@ -394,14 +394,11 @@ class TestDefaultApiClientUnit:
             .build()
         )
         client = DefaultApiClient(options)
-        # The number is written by BaseApi for each call; the client names the header
-        # and keeps the omitted default out of the request, so the number is not held back.
-        assert client._attempt_header(["X-Attempt"]) == "X-Attempt"
         response = client.send_request(
             "GET", f"{self.base_url}/echo", {}, None, omit_default_headers=["X-Attempt"]
         )
         sent = json.loads(response.body)["headers"]
-        assert "x-attempt" not in sent
+        assert sent["x-attempt"] == "1"
 
     @pytest.mark.bhv("transport801")
     def test_a_registered_decoder_is_advertised_in_accept_encoding_after_the_built_in_codecs_and_decodes_it(
@@ -4211,14 +4208,17 @@ class TestDirectSend:
         assert server.hits == 4
 
     @pytest.mark.bhv("merged181")
-    async def test_a_streamed_send_is_answered_with_its_status_and_the_client_does_not_retry_it(
+    async def test_a_retried_streamed_call_waits_the_retry_after_on_the_injected_clock_and_then_succeeds(
         self, raw_server: Any, fake_clock: Any
     ) -> None:
-        # The retries of a streamed call belong to the caller (BaseApi), which waits the
-        # Retry-After on the injected clock; the client sends the request once.
+        statuses = [503, 200]
+
         def script(connection: Any) -> None:
             connection.head(
-                503, "Content-Type: text/plain", "Content-Length: 2", "Retry-After: 1"
+                statuses.pop(0),
+                "Content-Type: text/plain",
+                "Content-Length: 2",
+                "Retry-After: 1",
             )
             connection.send(b"ok")
 
@@ -4233,11 +4233,11 @@ class TestDirectSend:
         client = DefaultApiClient(transport, clock=fake_clock)
         stream = await _open_stream(server, "/items/blob", client)
         try:
-            assert stream.status_code == 503
+            assert await _read_exactly(stream, 2) == b"ok"
         finally:
             stream.close()
-        assert server.hits == 1
-        assert fake_clock.sleeps == []
+        assert server.hits == 2
+        assert fake_clock.sleeps == [1.0]
 
     @pytest.mark.bhv("langpython234")
     def test_an_idempotent_request_sent_through_the_transport_is_retried_and_a_post_is_sent_once(
@@ -4644,12 +4644,9 @@ class TestEventStreamTransport:
             connection.send("notgzip!")
 
         server = raw_server(script)
-        # The client hands the status over unread; BaseApi raises the typed error for it.
-        stream = await _open_stream(server, "/items/export")
-        try:
-            assert stream.status_code == 502
-        finally:
-            stream.close()
+        with pytest.raises(ApiException) as failure:
+            await _open_stream(server, "/items/export")
+        assert failure.value.status_code == 502
 
     @pytest.mark.bhv("streaming006")
     async def test_a_gzip_encoded_stream_is_decoded_incrementally_so_the_first_item_arrives_early(

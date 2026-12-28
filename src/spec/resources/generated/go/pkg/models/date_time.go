@@ -37,9 +37,8 @@ const dateTimeLayout = "2006-01-02T15:04:05.000-07:00"
 // RFC 3339 with "Z" for UTC and a variable-width fraction, which is not the
 // canonical form. Convert with time.Time(d) and DateTime(t).
 //
-// The wire form is the instant in UTC, so a value in +05:30 renders as its
-// UTC time with "+00:00"; the offset is kept in memory. Reading is lenient:
-// see UnmarshalText.
+// The original offset is preserved when formatting, so a value in +05:30
+// renders with "+05:30". Reading is lenient: see UnmarshalText.
 type DateTime time.Time
 
 // Time returns the value as a time.Time.
@@ -47,11 +46,11 @@ func (d DateTime) Time() time.Time {
 	return time.Time(d)
 }
 
-// String formats the value in the canonical wire form, the instant in UTC,
-// e.g. "2024-01-01T12:30:45.000+00:00". It is the single source of truth for every
+// String formats the value in the canonical wire form, e.g.
+// "2024-01-01T12:30:45.000+00:00". It is the single source of truth for every
 // date-time the generated code writes, including the parameter path.
 func (d DateTime) String() string {
-	return time.Time(d).UTC().Format(dateTimeLayout)
+	return time.Time(d).Format(dateTimeLayout)
 }
 
 // MarshalText implements encoding.TextMarshaler. It returns an error for a

@@ -59,15 +59,6 @@ class OAuth2ClientCredentialsAuthenticator(BaseAuthenticator, HttpAwareAuthentic
     )
 
     def __post_init__(self) -> None:
-        # A missing or empty credential is refused when the authenticator is built.
-        if not self.client_id:
-            raise ValueError(
-                "Missing the credential 'client_id': pass a non-empty client ID"
-            )
-        if not self.client_secret:
-            raise ValueError(
-                "Missing the credential 'client_secret': pass a non-empty client secret"
-            )
         # Normalise scopes to a tuple so the frozen instance holds an immutable
         # sequence. object.__setattr__ is required to assign on a frozen
         # dataclass.
