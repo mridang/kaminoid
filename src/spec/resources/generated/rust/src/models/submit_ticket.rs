@@ -48,9 +48,9 @@ impl<'de> serde::Deserialize<'de> for SubmitTicketReplyChannelsEnum {
 
 /// Serde default for the optional `reply_channels` field: when the property is
 /// ABSENT from the wire payload the schema's `default` applies, so an
-/// omitted `reply_channels` deserializes to `Some(vec![SubmitTicketReplyChannelsEnum::Audio])`,
-/// the schema default. An explicit `null` still maps to `None`, and a present
-/// value is taken as-is.
+/// omitted `reply_channels` deserializes to the schema default, the value that
+/// `default_reply_channels` returns. An explicit `null` still maps to `None`, and
+/// a present value is taken as-is.
 fn default_reply_channels() -> Option<Vec<SubmitTicketReplyChannelsEnum>> {
     Some(vec![SubmitTicketReplyChannelsEnum::Audio])
 }

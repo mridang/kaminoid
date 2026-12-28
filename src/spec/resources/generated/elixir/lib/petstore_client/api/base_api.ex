@@ -1181,8 +1181,17 @@ defmodule PetstoreClient.Api.BaseApi do
         do: Map.put(headers, "Content-Type", selected["Content-Type"]),
         else: headers
 
-    headers = Map.merge(headers, without_omitted(state.config.default_headers, call))
-    headers = Map.merge(headers, header_params)
+    # A header of a later layer replaces the one of an earlier layer whatever the case of its name.
+    headers =
+      Enum.reduce(without_omitted(state.config.default_headers, call), headers, fn {name, value},
+                                                                                   acc ->
+        put_header(acc, to_string(name), value)
+      end)
+
+    headers =
+      Enum.reduce(header_params, headers, fn {name, value}, acc ->
+        put_header(acc, to_string(name), value)
+      end)
 
     headers =
       case auth_credentials(step.credentials, :auth_headers, auth_context(state, call)) do

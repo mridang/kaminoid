@@ -6732,8 +6732,8 @@ test('a null element of a tuple is refused', function (): void {
 })->group('serializationobject012');
 
 test('a tuple keeps its value unchanged when an element has the wrong type', function (): void {
-    $point = ObjectSerializer::deserialize('[1.5,-2.25]', GeoPoint::class);
-    expect(fn (): mixed => ObjectSerializer::deserialize('["a",2.5]', GeoPoint::class))
+    $point = ObjectSerializer::deserialize('[1.5,-2.25,"north"]', GeoPoint::class);
+    expect(fn (): mixed => ObjectSerializer::deserialize('["a",2.5,"north"]', GeoPoint::class))
         ->toThrow(SerializationException::class);
     expect(ObjectSerializer::serialize($point))->toContain('1.5');
 })->group('serializationobject012');
@@ -6765,11 +6765,11 @@ function roundTripEquals(mixed $first, mixed $second): bool
     return $first === $second;
 }
 
-test('a date-time with an offset is written as the same instant in utc', function (): void {
+test('a date-time with an offset is written as the same instant', function (): void {
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    expect(ObjectSerializer::stringify(new \DateTimeImmutable('2024-01-01T12:30:45+05:30')))->toBe('2024-01-01T07:00:45.000+00:00');
+    expect(ObjectSerializer::stringify(new \DateTimeImmutable('2024-01-01T12:30:45+05:30')))->toBe('2024-01-01T12:30:45.000+05:30');
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    expect(ObjectSerializer::stringify(new \DateTimeImmutable('2024-01-01T12:30:45-08:00')))->toBe('2024-01-01T20:30:45.000+00:00');
+    expect(ObjectSerializer::stringify(new \DateTimeImmutable('2024-01-01T12:30:45-08:00')))->toBe('2024-01-01T12:30:45.000-08:00');
 })->group('merged049');
 
 test('a duration given a non string value is refused with a serialization error', function (): void {

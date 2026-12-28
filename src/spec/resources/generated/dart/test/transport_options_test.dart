@@ -665,7 +665,10 @@ void main() {
             .proxy('http://proxy.example.com:8080')
             .build();
 
-        expect(options.proxy, equals('http://proxy.example.com:8080'));
+        expect(
+          options.proxy.toString(),
+          equals('http://proxy.example.com:8080'),
+        );
       },
     );
   });

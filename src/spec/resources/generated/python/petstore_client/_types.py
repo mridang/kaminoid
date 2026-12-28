@@ -232,14 +232,7 @@ def _wire_key(value: Any) -> Any:
     if isinstance(value, Enum):
         return value.value
     if isinstance(value, datetime.datetime):
-        aware = (
-            value
-            if value.tzinfo is not None
-            else value.replace(tzinfo=datetime.timezone.utc)
-        )
-        return aware.astimezone(datetime.timezone.utc).isoformat(
-            timespec="milliseconds"
-        )
+        return value.isoformat(timespec="milliseconds")
     if isinstance(value, datetime.date):
         return value.isoformat()
     if isinstance(value, datetime.time):
@@ -636,9 +629,7 @@ OffsetDateTime = Annotated[
     AwareDatetime,
     BeforeValidator(_reject_non_string_date_time),
     PlainSerializer(
-        lambda value: value.astimezone(datetime.timezone.utc).isoformat(
-            timespec="milliseconds"
-        ),
+        lambda value: value.isoformat(timespec="milliseconds"),
         return_type=str,
         when_used="json",
     ),

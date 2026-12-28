@@ -5259,7 +5259,7 @@ class AbstractBetterCodegenTest {
         unique.setUniqueItems(true);
         assertAll(
                 () -> assertEquals("Status.active", dart.schemaDefaults().formatEnumDefault("Status", "active")),
-                () -> assertEquals("DateTime.parse('2024-01-02')",
+                () -> assertEquals("DateTime.parse('2024-01-02T00:00:00Z')",
                         dart.schemaDefaults().formatDateDefault(java.time.LocalDate.of(2024, 1, 2))),
                 () -> assertEquals("DateTime.parse('2024-01-02T03:04Z')",
                         dart.schemaDefaults().formatDateTimeDefault(java.time.OffsetDateTime.of(2024, 1, 2, 3, 4, 0, 0,

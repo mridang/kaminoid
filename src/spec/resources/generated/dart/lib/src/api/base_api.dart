@@ -584,6 +584,14 @@ class BaseApi {
     final given = challenged.given;
     if (answered) {
       prepared.credentials = _currentCredentials(challenged.configured);
+      /* A Digest authenticator the callback gave has not seen this challenge yet:
+       * it takes the challenge, so the replay carries its answer (D192). */
+      final current = prepared.credentials;
+      if (current is DigestAuthenticator) {
+        current.acceptChallenge(
+          response.headers.values('www-authenticate').join(', '),
+        );
+      }
     } else if (response.statusCode == 401 && given != null) {
       challenged.responder.forget(given);
     }
@@ -594,7 +602,11 @@ class BaseApi {
   /// (query parameters, headers, cookies) is built afresh, so a replay or a
   /// retry is a new request that carries current authentication, never a copy
   /// of the previous one. [number] is the number of the attempt.
-  Future<_Attempt> _buildAttempt(_PreparedCall prepared, int number) async {
+  Future<_Attempt> _buildAttempt(
+    _PreparedCall prepared,
+    int number, [
+    Map<String, String>? renewed,
+  ]) async {
     final _PreparedCall(:call, :tokens, :credentials, auth: effectiveAuth) =
         prepared;
     final OperationCall(:queryParams, :headerParams, :callHeaders, :body) =
@@ -645,10 +657,19 @@ class BaseApi {
          credentials, password, authorization-code) perform their token fetch
          and contribute a real Authorization header; non-token schemes fall
          through to the synchronous authHeaders via the default implementation. */
-      final authHeaders = await raceCancellation(
-        credentials.authHeadersAsync(cancellationToken: call.cancellationToken),
-        tokens,
-      );
+      /* A replay after a 401 already obtained its credentials (see the renewal
+       * in the send loop), so they are used rather than fetched a second time. */
+      final Map<String, String> authHeaders;
+      if (renewed != null) {
+        authHeaders = renewed;
+      } else {
+        authHeaders = await raceCancellation(
+          credentials.authHeadersAsync(
+            cancellationToken: call.cancellationToken,
+          ),
+          tokens,
+        );
+      }
       _mergeHeaders(headers, authHeaders);
       authNames.addAll(authHeaders.keys.map((name) => name.toLowerCase()));
       /* HTTP Digest (D192): the answer to the remembered challenge, for
@@ -827,10 +848,14 @@ class BaseApi {
     var answered = false;
     /* The failure that led to a retry or a replay, null for the first attempt. */
     ApiException? earlier;
+    /* The credentials a 401 replay obtained, used by the next attempt only. */
+    Map<String, String>? renewed;
     Future<ApiHttpResponse> sendOnce() async {
       final _Attempt built;
       try {
-        built = await _buildAttempt(prepared, attempt);
+        final replayWith = renewed;
+        renewed = null;
+        built = await _buildAttempt(prepared, attempt, replayWith);
       } on OpenAPIException {
         /* A failed re-authentication before a retry leaves the failure that
          * led to it as the answer. An error that is not one of the SDK is
@@ -1033,7 +1058,7 @@ class BaseApi {
             earlier = refused;
             _dropRefusedToken(invalidating, sentHeaders);
             try {
-              await raceCancellation(
+              renewed = await raceCancellation(
                 effectiveAuth!.authHeadersAsync(
                   cancellationToken: cancellationToken,
                 ),

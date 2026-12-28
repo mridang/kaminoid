@@ -8725,6 +8725,50 @@ class TestBinaryStreams:
             await result.data.read_all()
         assert server.hits == 1, "the default of two retries does not apply to a body"
 
+    @pytest.mark.bhv("merged181")
+    async def test_a_retried_streamed_call_reads_its_time_budget_on_the_injected_clock(
+        self, raw_server: Any, fake_clock: Any
+    ) -> None:
+        def script(connection: Any) -> None:
+            connection.head(503, "Retry-After: 1", "Content-Length: 4")
+            connection.send("nope")
+
+        server = raw_server(script)
+        transport = (
+            TransportOptions.builder()
+            .timeout(1500)
+            .max_retries(5)
+            .jitter(False)
+            .build()
+        )
+        api = _stream_api(
+            DefaultApiClient(transport, clock=fake_clock), base_url=server.base_url
+        )
+
+        with pytest.raises(ServerException) as failure:
+            await api.stream("GET", "/items/blob")
+
+        assert failure.value.status_code == 503
+        assert fake_clock.sleeps == [1.0]
+        assert server.hits == 2
+
+    @pytest.mark.bhv("merged043")
+    async def test_a_corrupt_compressed_error_response_keeps_its_status(
+        self, raw_server: Any
+    ) -> None:
+        def script(connection: Any) -> None:
+            connection.head(502, "Content-Encoding: gzip", "Content-Length: 8")
+            connection.send("notgzip!")
+
+        server = raw_server(script)
+        transport = TransportOptions.builder().max_retries(0).build()
+        api = _stream_api(DefaultApiClient(transport), base_url=server.base_url)
+
+        with pytest.raises(ApiException) as failure:
+            await api.stream("GET", "/items/export")
+
+        assert failure.value.status_code == 502
+
     @pytest.mark.bhv("streaming014")
     async def test_a_streaming_call_retries_a_503_before_the_headers_and_then_streams_the_retried_response(
         self, raw_server: Any

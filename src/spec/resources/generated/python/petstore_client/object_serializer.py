@@ -697,10 +697,7 @@ class ObjectSerializer:
         elif isinstance(obj, cls._PRIMITIVE_TYPES):
             return obj
         elif isinstance(obj, datetime.datetime):
-            # The wire form is the instant in UTC (`+00:00`), whatever offset the value holds.
-            dt = (
-                obj if obj.tzinfo is not None else obj.replace(tzinfo=timezone.utc)
-            ).astimezone(timezone.utc)
+            dt = obj if obj.tzinfo is not None else obj.replace(tzinfo=timezone.utc)
             # Emit with millisecond precision so a sub-second instant is not
             # silently truncated to whole seconds on the wire. The decode path
             # accepts the fraction, so dropping it on
@@ -1108,7 +1105,7 @@ class ObjectSerializer:
                 value
                 if value.tzinfo is not None
                 else value.replace(tzinfo=timezone.utc)
-            ).astimezone(timezone.utc)
+            )
             # Preserve millisecond precision on the parameter path (query / path
             # / header / form) for the same reason as the JSON-body path above:
             # the decoder accepts the fraction, so truncating it here would make

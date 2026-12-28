@@ -13,9 +13,9 @@ use super::QuotaRolesValue;
 
 /// Serde default for the optional `history` field: when the property is
 /// ABSENT from the wire payload the schema's `default` applies, so an
-/// omitted `history` deserializes to `Some(vec![])`,
-/// the schema default. An explicit `null` still maps to `None`, and a present
-/// value is taken as-is.
+/// omitted `history` deserializes to the schema default, the value that
+/// `default_history` returns. An explicit `null` still maps to `None`, and
+/// a present value is taken as-is.
 fn default_history() -> Option<Vec<Quota>> {
     Some(vec![])
 }

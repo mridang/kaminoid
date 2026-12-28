@@ -2664,7 +2664,8 @@ class PetApiTest {
                 "src/main/java", "com.example.petstore.models".replace('.', '/'), "Pet.java"));
     assertThat(
             java.util.regex.Pattern.compile(
-                    "pet status in the store\\s+\\*\\s+@deprecated This property is deprecated\\.")
+                    "pet status in the store\\s+\\*\\s+\\*\\s+@deprecated This property is"
+                        + " deprecated\\.")
                 .matcher(source)
                 .find())
         .isTrue();

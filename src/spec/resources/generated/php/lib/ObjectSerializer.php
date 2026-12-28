@@ -1692,6 +1692,10 @@ class ObjectSerializer
                 }
             }
             if (is_string($data) && $data !== '') {
+                /* A full RFC 3339 date-time is read as the same instant as a date-time field (D57). */
+                if (preg_match('/^\d{4}-\d{2}-\d{2}[Tt]/', $data) === 1) {
+                    return \DateTimeImmutable::createFromInterface(self::parseRfc3339($data));
+                }
                 return self::parseTime($data);
             }
             return null;
@@ -1878,6 +1882,19 @@ class ObjectSerializer
             return $built;
         }
 
+        /* A password value is a JSON string, read as the secret it holds (D288). */
+        if (ltrim($class, '\\') === SecretString::class) {
+            $text = !$decoded && is_string($data)
+                ? json_decode($data, true, self::JSON_DECODE_DEPTH)
+                : $data;
+            if (!is_string($text)) {
+                throw new \InvalidArgumentException(
+                    sprintf('Expected a JSON string for a secret, got %s', get_debug_type($text))
+                );
+            }
+            return new SecretString($text);
+        }
+
         /* Only a raw body is JSON text. A container element is already a decoded
          * value, so a string element is never parsed again into an object. */
         if (!$decoded && is_string($data)) {
@@ -2004,6 +2021,11 @@ class ObjectSerializer
     private static function decodeFailureMessage(\Throwable $e, mixed $payload): string
     {
         $message = 'Failed to deserialize JSON: ' . $e->getMessage();
+        /* A value outside a backed enum is named, as every SDK names the value it refused. */
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
+        if ($e instanceof NotNormalizableValueException && is_string($payload) && str_contains($e->getMessage(), 'backed enumeration')) {
+            return $message . sprintf(", got '%s'", $payload);
+        }
         if (!($e instanceof NotNormalizableValueException) || !is_array($payload)) {
             return $message;
         }

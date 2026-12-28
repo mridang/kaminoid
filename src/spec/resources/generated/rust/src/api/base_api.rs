@@ -1116,11 +1116,11 @@ impl BaseApi {
             security: params.metadata.security,
             extensions: params.metadata.extensions,
         };
-        let before_hook = challenged
-            .as_ref()
-            .and(hook)
-            .map(|_| headers.clone())
-            .unwrap_or_default();
+        let before_hook = if hook.is_some() {
+            headers.clone()
+        } else {
+            HashMap::new()
+        };
         scope.begin(hook, &mut headers, &clock, call_info);
         let hooked = scope.is_hooked();
         if let Some(challenged) = &mut challenged {
@@ -1143,6 +1143,13 @@ impl BaseApi {
             })
             .map(|(name, value)| (name.clone(), Some(value.clone())))
             .collect();
+        /* A header the hook removed stays removed on a retry, even one the authenticator sets: a
+         * renewed credential replaces a header the hook set, never one it removed. */
+        kept_headers.extend(
+            hook_changes(&before_hook, &headers)
+                .into_iter()
+                .filter(|(_, value)| value.is_none()),
+        );
 
         /* Serialize body. For multipart/form-data we hand the structured
          * fields to the API client as `RequestBody::Multipart`; the client's
@@ -1155,7 +1162,7 @@ impl BaseApi {
          * the client install the boundary-bearing value. */
         let serialized_body: Option<RequestBody> = if let Some(fields) = params.multipart {
             remove_header(&mut headers, "Content-Type");
-            /* A declared multipart type other than form-data (multipart/mixed, ...)
+            /* A declared multipart type other than form-data (such as multipart/mixed)
              * is handed on so the client keeps the subtype; it appends the boundary. */
             if params.content_type != "multipart/form-data"
                 && params.content_type.starts_with("multipart/")

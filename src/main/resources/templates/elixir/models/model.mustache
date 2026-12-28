@@ -95,14 +95,19 @@ defmodule {{moduleName}}.Models.{{classname}} do
   end
 
   @doc """
-  Decodes a JSON array into the tuple. An array of any other length raises `SerializationException`, and so does a value that is not an array.
+  Decodes a JSON array into the tuple. An array of any other length raises `SerializationException`, and so does a value that is not an array or an element that is null.
   """
   @spec build(term()) :: t()
   def build(data) when is_list(data) and length(data) == {{arity}} do
     data
     |> Enum.zip(Enum.with_index(element_types()))
-    |> Enum.map(fn {item, {type, index}} ->
-      {{moduleName}}.ObjectSerializer.decode_at(index, fn -> {{moduleName}}.ObjectSerializer.convert_to_type(item, type) end)
+    |> Enum.map(fn
+      {nil, {_type, index}} ->
+        raise {{moduleName}}.Errors.SerializationException,
+              message: "Expected a value for element #{index} of {{classname}}, got null"
+
+      {item, {type, index}} ->
+        {{moduleName}}.ObjectSerializer.decode_at(index, fn -> {{moduleName}}.ObjectSerializer.convert_to_type(item, type) end)
     end)
     |> List.to_tuple()
   end

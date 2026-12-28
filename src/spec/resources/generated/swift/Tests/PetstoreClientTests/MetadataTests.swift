@@ -1210,9 +1210,11 @@ import Testing
       "Logging", "TestcontainersCore", "OpenTelemetrySdk", "InMemoryExporter",
       "NIOCore", "NIOPosix", "NIOHTTP1", "NIOSSL",
     ]
+    // The manifest may wrap a `.product(` call over several lines, so compare without whitespace.
+    let flat = manifest.filter { !$0.isWhitespace }
     for module in imported {
       #expect(
-        manifest.contains(".product(name: \"\(module)\""),
+        flat.contains(".product(name:\"\(module)\""),
         "\(module) is imported by a test but not declared")
     }
   }

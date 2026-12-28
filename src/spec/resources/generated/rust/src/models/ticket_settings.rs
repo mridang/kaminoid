@@ -17,9 +17,9 @@ use super::TicketSettingsPace;
 
 /// Serde default for the optional `pace` field: when the property is
 /// ABSENT from the wire payload the schema's `default` applies, so an
-/// omitted `pace` deserializes to `Some(TicketSettingsPace::TicketMood(TicketMood::Calm))`,
-/// the schema default. An explicit `null` still maps to `None`, and a present
-/// value is taken as-is.
+/// omitted `pace` deserializes to the schema default, the value that
+/// `default_pace` returns. An explicit `null` still maps to `None`, and
+/// a present value is taken as-is.
 fn default_pace() -> Option<TicketSettingsPace> {
     Some(TicketSettingsPace::TicketMood(TicketMood::Calm))
 }

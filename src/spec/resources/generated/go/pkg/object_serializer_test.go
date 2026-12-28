@@ -1423,22 +1423,22 @@ func TestObjectSerializer_SerializedDatetimeStringEndsWithANumericOffsetNeverZ(t
 }
 
 // bhv: serializationobject116
-func TestObjectSerializer_PositiveOffsetIsWrittenInUTCInSerializedString(t *testing.T) {
+func TestObjectSerializer_PositiveOffsetPreservedInSerializedString(t *testing.T) {
 	t.Parallel()
 	loc := time.FixedZone("IST", 5*60*60+30*60)
 	ts := time.Date(2024, 1, 1, 12, 30, 45, 0, loc)
-	if got := stringify(models.DateTime(ts)); got != "2024-01-01T07:00:45.000+00:00" {
-		t.Errorf("expected '2024-01-01T07:00:45.000+00:00', got %q", got)
+	if got := stringify(models.DateTime(ts)); got != "2024-01-01T12:30:45.000+05:30" {
+		t.Errorf("expected '2024-01-01T12:30:45.000+05:30', got %q", got)
 	}
 }
 
 // bhv: serializationobject107
-func TestObjectSerializer_NegativeOffsetIsWrittenInUTCInSerializedString(t *testing.T) {
+func TestObjectSerializer_NegativeOffsetPreservedInSerializedString(t *testing.T) {
 	t.Parallel()
 	loc := time.FixedZone("PST", -8*60*60)
 	ts := time.Date(2024, 1, 1, 12, 30, 45, 0, loc)
-	if got := stringify(models.DateTime(ts)); got != "2024-01-01T20:30:45.000+00:00" {
-		t.Errorf("expected '2024-01-01T20:30:45.000+00:00', got %q", got)
+	if got := stringify(models.DateTime(ts)); got != "2024-01-01T12:30:45.000-08:00" {
+		t.Errorf("expected '2024-01-01T12:30:45.000-08:00', got %q", got)
 	}
 }
 
@@ -1456,9 +1456,8 @@ func TestObjectSerializer_ADateTimeOrTimeValueKeepsItsTimeOfDayAndItsOffsetWhere
 		t.Errorf("expected the offset +05:30, got %d seconds", offset)
 	}
 	data, err := serialize(order)
-	// The offset is held in memory; the wire carries the same instant in UTC.
-	if err != nil || !strings.Contains(string(data), `"shipDate":"2024-01-01T04:30:00.000+00:00"`) {
-		t.Errorf("expected the instant written in UTC, got %s (%v)", data, err)
+	if err != nil || !strings.Contains(string(data), `"shipDate":"2024-01-01T10:00:00.000+05:30"`) {
+		t.Errorf("expected the offset to survive, got %s (%v)", data, err)
 	}
 }
 
@@ -1892,8 +1891,8 @@ func TestObjectSerializer_SerializedDatetimeStringContainsOffset(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if string(data) != `{"at":"2024-01-01T07:00:45.000+00:00"}` {
-		t.Errorf("expected the instant written in UTC in the serialized date-time, got %s", data)
+	if string(data) != `{"at":"2024-01-01T12:30:45.000+05:30"}` {
+		t.Errorf("expected the offset in the serialized date-time, got %s", data)
 	}
 }
 
@@ -4716,7 +4715,7 @@ func TestObjectSerializer_AStrictModelRejectsAnUndeclaredKeyWithAnErrorWhereAPla
 	}
 }
 
-// A date-time with a non-UTC offset is written as the same instant in UTC, and a Z timestamp decodes to the same instant.
+// A date-time with a non-UTC offset keeps its offset on the wire, and a Z timestamp decodes to the same instant.
 // bhv: serialization102
 func TestObjectSerializer_ADateTimeKeepsANonUTCOffsetOnTheWireAndAZTimestampDecodesToTheSameInstant(t *testing.T) {
 	t.Parallel()
@@ -4725,8 +4724,8 @@ func TestObjectSerializer_ADateTimeKeepsANonUTCOffsetOnTheWireAndAZTimestampDeco
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if !strings.Contains(string(data), `"expiresAt":"2026-01-02T03:04:05.000+00:00"`) {
-		t.Errorf("expected the instant written in UTC on the wire, got %s", data)
+	if !strings.Contains(string(data), `"expiresAt":"2026-01-02T08:34:05.000+05:30"`) {
+		t.Errorf("expected the offset kept on the wire, got %s", data)
 	}
 	var edge models.EdgeCases
 	if err := deserialize([]byte(`{"expiresAt":"2026-01-02T03:04:05Z"}`), &edge); err != nil {
@@ -9290,15 +9289,15 @@ func TestObjectSerializer_ADecodeFailureOfTheWholeBodyCarriesNoPathAndKeepsItsTe
 }
 
 // bhv: merged049
-func TestObjectSerializer_ADateTimeWithAnOffsetIsWrittenAsTheSameInstantInUTC(t *testing.T) {
+func TestObjectSerializer_ADateTimeWithAnOffsetIsWrittenAsTheSameInstant(t *testing.T) {
 	t.Parallel()
 	local := models.DateTime(time.Date(2024, 1, 1, 14, 30, 45, 0, time.FixedZone("plus-two", 2*60*60)))
 	data, err := serialize(local)
 	if err != nil {
 		t.Fatalf("serialize failed: %v", err)
 	}
-	if !strings.Contains(string(data), "2024-01-01T12:30:45.000+00:00") {
-		t.Errorf("expected the instant written in UTC, got %s", data)
+	if !strings.Contains(string(data), "2024-01-01T14:30:45.000+02:00") {
+		t.Errorf("expected the instant written with its offset, got %s", data)
 	}
 }
 
@@ -9426,8 +9425,8 @@ func TestObjectSerializer_ADateTimeAcceptsEveryISOVariantOnInputAndWritesOnlyThe
 	if err := fraction.UnmarshalText([]byte("2024-01-02T03:04:05.5+01:00")); err != nil {
 		t.Fatalf("expected a fraction and an offset to be accepted, got %v", err)
 	}
-	if got := fraction.String(); got != "2024-01-02T02:04:05.500+00:00" {
-		t.Errorf("expected the canonical form with milliseconds in UTC, got %q", got)
+	if got := fraction.String(); got != "2024-01-02T03:04:05.500+01:00" {
+		t.Errorf("expected the canonical form with milliseconds, got %q", got)
 	}
 }
 

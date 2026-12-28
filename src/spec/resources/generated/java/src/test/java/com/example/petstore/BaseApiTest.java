@@ -1915,7 +1915,9 @@ public class BaseApiTest {
                 new DefaultApiClient(instantRetries().build()),
                 new Configuration(server.url, Map.of("X-Trace", "on"), hook),
                 answering(server.url, "new"));
-        assertThrowsExactly(UnauthorizedException.class, () -> get(api));
+        // The first send is refused with a challenge; the callback answers with the new
+        // credential and the replay succeeds, so both sends go out without the hook's header.
+        org.junit.jupiter.api.Assertions.assertDoesNotThrow(() -> get(api));
         assertEquals(2, server.requests.size());
         for (var received : server.requests) {
           assertNull(

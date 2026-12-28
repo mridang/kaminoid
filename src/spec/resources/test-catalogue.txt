@@ -3388,7 +3388,7 @@ merged045 | A credential made only of control or whitespace characters is report
 merged046 | A custom authenticator receives the scopes of an operation
 merged047 | A date time accepts every iso variant on input and writes only the canonical form
 merged048 | A date time is written in one canonical wire form in headers paths queries and bodies
-merged049 | A date-time with an offset is written as the same instant in utc
+merged049 | A date-time with an offset is written as the same instant
 merged050 | A date value is reduced to its utc calendar date
 merged051 | A date value refuses a value that is not a calendar date
 merged052 | Additional properties are written through the builder and the built object has no setter

@@ -5078,14 +5078,14 @@ public static class ObjectSerializerTest
 
         [Fact(DisplayName = "the instant of a wall clock time at a positive offset is kept and written in UTC")]
         [Trait("bhv", "merged049")]
-        public void TheInstantOfAWallClockTimeAtAPositiveOffsetIsKeptAndWrittenInUtc()
+        public void TheInstantOfAWallClockTimeAtAPositiveOffsetIsKept()
         {
             var local = DateTimeOffset.Parse("2026-01-02T03:04:05+02:00", System.Globalization.CultureInfo.InvariantCulture);
 
             string json = _serializer.Serialize(new List<DateTimeOffset> { local });
             var read = _serializer.Deserialize<List<DateTimeOffset>>(json);
 
-            Assert.Contains("\"2026-01-02T01:04:05.000+00:00\"", json, StringComparison.Ordinal);
+            Assert.Contains("\"2026-01-02T03:04:05.000+02:00\"", json, StringComparison.Ordinal);
             Assert.Equal(local.UtcDateTime, read![0].UtcDateTime);
         }
 

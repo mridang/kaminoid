@@ -34,16 +34,21 @@ defmodule PetstoreClient.Models.LetterRoute do
   end
 
   @doc """
-  Decodes a JSON array into the tuple. An array of any other length raises `SerializationException`, and so does a value that is not an array.
+  Decodes a JSON array into the tuple. An array of any other length raises `SerializationException`, and so does a value that is not an array or an element that is null.
   """
   @spec build(term()) :: t()
   def build(data) when is_list(data) and length(data) == 2 do
     data
     |> Enum.zip(Enum.with_index(element_types()))
-    |> Enum.map(fn {item, {type, index}} ->
-      PetstoreClient.ObjectSerializer.decode_at(index, fn ->
-        PetstoreClient.ObjectSerializer.convert_to_type(item, type)
-      end)
+    |> Enum.map(fn
+      {nil, {_type, index}} ->
+        raise PetstoreClient.Errors.SerializationException,
+          message: "Expected a value for element #{index} of LetterRoute, got null"
+
+      {item, {type, index}} ->
+        PetstoreClient.ObjectSerializer.decode_at(index, fn ->
+          PetstoreClient.ObjectSerializer.convert_to_type(item, type)
+        end)
     end)
     |> List.to_tuple()
   end

@@ -40,18 +40,16 @@ class TestDateTimeOffsetPreservation:
         assert "+00:00" in result or result.endswith("Z")
 
     @pytest.mark.bhv("serializationobject116")
-    def test_positive_offset_is_written_in_utc(self) -> None:
-        # The instant is written in UTC, so the offset is not kept on the wire (merged049).
+    def test_positive_offset_preserved_in_serialized_string(self) -> None:
         dt = datetime.datetime.fromisoformat("2024-01-01T12:30:45+05:30")
         result = ObjectSerializer.stringify(dt)
-        assert result == "2024-01-01T07:00:45.000+00:00"
+        assert "+05:30" in result
 
     @pytest.mark.bhv("serializationobject107")
-    def test_negative_offset_is_written_in_utc(self) -> None:
-        # The instant is written in UTC, so the offset is not kept on the wire (merged049).
+    def test_negative_offset_preserved_in_serialized_string(self) -> None:
         dt = datetime.datetime.fromisoformat("2024-01-01T12:30:45-08:00")
         result = ObjectSerializer.stringify(dt)
-        assert result == "2024-01-01T20:30:45.000+00:00"
+        assert "-08:00" in result
 
     @pytest.mark.bhv("misc121")
     def test_an_object_with_no_declared_schema_is_written_as_a_json_object_of_its_properties(
@@ -8259,7 +8257,7 @@ class TestSharedWireValueRules:
         assert model.unique_ids == {"a", "b"}
 
     @pytest.mark.bhv("merged049")
-    def test_the_instant_of_a_wall_clock_time_at_a_positive_offset_is_kept_and_written_in_utc(
+    def test_the_instant_of_a_wall_clock_time_at_a_positive_offset_is_kept(
         self,
     ) -> None:
         from petstore_client.models.format_defaults import FormatDefaults
@@ -8270,7 +8268,7 @@ class TestSharedWireValueRules:
         wire = json.loads(
             ObjectSerializer().serialize(FormatDefaults(createdAt=local))
         )["createdAt"]
-        assert wire.endswith("+00:00")
+        assert wire == "2024-01-01T10:00:00.000+02:00"
         assert datetime.datetime.fromisoformat(wire) == local
 
     @pytest.mark.bhv("merged063")

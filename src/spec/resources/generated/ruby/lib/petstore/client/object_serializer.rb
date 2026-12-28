@@ -488,8 +488,7 @@ module Petstore::Client
       when TrueClass, FalseClass
         value ? 'true' : 'false'
       when Time, DateTime
-        # The wire form is the instant in UTC, whatever offset the value holds.
-        value.to_time.getutc.strftime(DEFAULT_DATETIME_FORMAT)
+        value.strftime(DEFAULT_DATETIME_FORMAT)
       when Tod::TimeOfDay
         # 4.8: format: time → HH:MM:SS, plus .SSS when the milliseconds are not zero.
         format_time_of_day(value)
@@ -606,7 +605,7 @@ module Petstore::Client
       when Time, DateTime
         # Before the Date arm: DateTime is a Date subclass and would otherwise
         # be sent as Date#to_s without the canonical fractional seconds.
-        object.to_time.getutc.strftime(DEFAULT_DATETIME_FORMAT)
+        object.strftime(DEFAULT_DATETIME_FORMAT)
       when Date
         # Date#to_s emits ISO-8601 calendar form.
         object.to_s

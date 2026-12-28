@@ -1365,13 +1365,13 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
   @tag bhv: "merged240"
   test "every redirect response is released when the redirect budget runs out" do
     server =
-      RawServer.start(fn server, socket, _hit, _head ->
-        RawServer.head(socket, 302, [
-          "Location: #{RawServer.url(server, "/second")}",
+      __MODULE__.RawServer.start(fn server, socket, _hit, _head ->
+        __MODULE__.RawServer.head(socket, 302, [
+          "Location: #{__MODULE__.RawServer.url(server, "/second")}",
           "Content-Length: 0"
         ])
 
-        RawServer.watch(server, socket)
+        __MODULE__.RawServer.watch(server, socket)
       end)
 
     assert_raise PetstoreClient.Errors.ApiException, ~r/Too many redirects/, fn ->
@@ -1384,17 +1384,17 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
   @tag bhv: "merged238"
   test "every intermediate response of a followed redirect chain is released" do
     server =
-      RawServer.start(fn server, socket, hit, _head ->
+      __MODULE__.RawServer.start(fn server, socket, hit, _head ->
         if hit == 1 do
-          RawServer.head(socket, 302, [
-            "Location: #{RawServer.url(server, "/second")}",
+          __MODULE__.RawServer.head(socket, 302, [
+            "Location: #{__MODULE__.RawServer.url(server, "/second")}",
             "Content-Length: 0"
           ])
 
-          RawServer.watch(server, socket)
+          __MODULE__.RawServer.watch(server, socket)
         else
-          RawServer.head(socket, 200, ["Content-Length: 2"])
-          RawServer.body(socket, "ok")
+          __MODULE__.RawServer.head(socket, 200, ["Content-Length: 2"])
+          __MODULE__.RawServer.body(socket, "ok")
         end
       end)
 
@@ -1404,7 +1404,7 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
       PetstoreClient.DefaultApiClient.send_request(
         client,
         :get,
-        RawServer.url(server, "/first"),
+        __MODULE__.RawServer.url(server, "/first"),
         %{},
         nil
       )
@@ -3816,7 +3816,7 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
     DefaultApiClient.send_streaming(
       stream_client(transport_options),
       :get,
-      RawServer.url(server, path),
+      __MODULE__.RawServer.url(server, path),
       headers,
       nil,
       opts
@@ -3836,7 +3836,7 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
   defp trickle(_socket, 0), do: :ok
 
   defp trickle(socket, left) do
-    case RawServer.body(socket, "x") do
+    case __MODULE__.RawServer.body(socket, "x") do
       :ok ->
         Process.sleep(100)
         trickle(socket, left - 1)
@@ -3849,8 +3849,8 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
   @tag bhv: "transport094"
   test "a per call timeout bounds the whole call including the body and a trickling body fails in budget" do
     server =
-      RawServer.start(fn _server, socket, _hit, _head ->
-        RawServer.head(socket, 200, [
+      __MODULE__.RawServer.start(fn _server, socket, _hit, _head ->
+        __MODULE__.RawServer.head(socket, 200, [
           "Content-Type: application/octet-stream",
           "Content-Length: 100000"
         ])
@@ -3864,7 +3864,12 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
     started = System.monotonic_time(:millisecond)
 
     assert_raise PetstoreClient.Errors.NetworkTimeoutException, fn ->
-      DefaultApiClient.send_request(client, :get, RawServer.url(server, "/items/blob"), %{}, nil,
+      DefaultApiClient.send_request(
+        client,
+        :get,
+        __MODULE__.RawServer.url(server, "/items/blob"),
+        %{},
+        nil,
         timeout: 500
       )
     end
@@ -4112,16 +4117,16 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
   @tag bhv: "streaming001"
   test "a binary stream call delivers the bytes in order and returns before the body has ended" do
     server =
-      RawServer.start(fn server, socket, _hit, _head ->
-        RawServer.head(socket, 200, [
+      __MODULE__.RawServer.start(fn server, socket, _hit, _head ->
+        __MODULE__.RawServer.head(socket, 200, [
           "Content-Type: application/octet-stream",
           "Transfer-Encoding: chunked"
         ])
 
-        RawServer.chunk(socket, "first-")
-        RawServer.hold(server)
-        RawServer.chunk(socket, "second")
-        RawServer.finish(socket)
+        __MODULE__.RawServer.chunk(socket, "first-")
+        __MODULE__.RawServer.hold(server)
+        __MODULE__.RawServer.chunk(socket, "second")
+        __MODULE__.RawServer.finish(socket)
       end)
 
     response = stream_from(server, "/items/blob")
@@ -4131,7 +4136,7 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
     assert Enum.take(response.body, 1) == ["first-"],
            "the call returned while the body was unfinished"
 
-    RawServer.release(server)
+    __MODULE__.RawServer.release(server)
 
     assert Enum.to_list(response.body) == ["second"], "then the rest, in order"
   end
@@ -4139,12 +4144,12 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
   @tag bhv: "streaming010"
   test "the call timeout bounds only the wait for the response headers not the body" do
     server =
-      RawServer.start(fn _server, socket, _hit, _head ->
-        RawServer.head(socket, 200, ["Transfer-Encoding: chunked"])
-        RawServer.chunk(socket, "ab")
+      __MODULE__.RawServer.start(fn _server, socket, _hit, _head ->
+        __MODULE__.RawServer.head(socket, 200, ["Transfer-Encoding: chunked"])
+        __MODULE__.RawServer.chunk(socket, "ab")
         Process.sleep(4_500)
-        RawServer.chunk(socket, "cd")
-        RawServer.finish(socket)
+        __MODULE__.RawServer.chunk(socket, "cd")
+        __MODULE__.RawServer.finish(socket)
       end)
 
     response = stream_from(server, "/items/blob", %{}, timeout: 3_000, idle_timeout: nil)
@@ -4169,10 +4174,10 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
     assert error.message =~ "Invalid idleTimeout"
 
     server =
-      RawServer.start(fn server, socket, _hit, _head ->
-        RawServer.head(socket, 200, ["Transfer-Encoding: chunked"])
-        RawServer.chunk(socket, "ab")
-        RawServer.hold(server)
+      __MODULE__.RawServer.start(fn server, socket, _hit, _head ->
+        __MODULE__.RawServer.head(socket, 200, ["Transfer-Encoding: chunked"])
+        __MODULE__.RawServer.chunk(socket, "ab")
+        __MODULE__.RawServer.hold(server)
       end)
 
     response = stream_from(server, "/items/blob", %{}, [], idle_timeout: 300)
@@ -4191,7 +4196,7 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
     assert System.monotonic_time(:millisecond) - started < 5_000,
            "the stall ended by the idle timeout and not by the server"
 
-    assert RawServer.hits(server) == 1, "a stalled body is not retried"
+    assert __MODULE__.RawServer.hits(server) == 1, "a stalled body is not retried"
   end
 
   @tag bhv: "clock004"
@@ -4199,10 +4204,10 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
     start_supervised!(%{id: FakeClock, start: {FakeClock, :start, []}})
 
     server =
-      RawServer.start(fn server, socket, _hit, _head ->
-        RawServer.head(socket, 200, ["Transfer-Encoding: chunked"])
-        RawServer.chunk(socket, "ab")
-        RawServer.hold(server)
+      __MODULE__.RawServer.start(fn server, socket, _hit, _head ->
+        __MODULE__.RawServer.head(socket, 200, ["Transfer-Encoding: chunked"])
+        __MODULE__.RawServer.chunk(socket, "ab")
+        __MODULE__.RawServer.hold(server)
       end)
 
     token = PetstoreClient.CancellationToken.new()
@@ -4243,7 +4248,9 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
     start_supervised!(%{id: FakeClock, start: {FakeClock, :start, []}})
 
     server =
-      RawServer.start(fn server, socket, _hit, _head -> RawServer.watch(server, socket) end)
+      __MODULE__.RawServer.start(fn server, socket, _hit, _head ->
+        __MODULE__.RawServer.watch(server, socket)
+      end)
 
     token = PetstoreClient.CancellationToken.new()
 
@@ -4280,9 +4287,9 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
   @tag bhv: "streaming013"
   test "a body shorter than its Content-Length raises a network error never a silent short success" do
     server =
-      RawServer.start(fn _server, socket, _hit, _head ->
-        RawServer.head(socket, 200, ["Content-Length: 10"])
-        RawServer.body(socket, "abcd")
+      __MODULE__.RawServer.start(fn _server, socket, _hit, _head ->
+        __MODULE__.RawServer.head(socket, 200, ["Content-Length: 10"])
+        __MODULE__.RawServer.body(socket, "abcd")
       end)
 
     stream = server |> stream_from("/items/blob") |> byte_stream()
@@ -4295,15 +4302,15 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
   @tag bhv: "streaming016"
   test "a streaming call follows a redirect before the body and strips credentials across origins" do
     target =
-      RawServer.start(fn _server, socket, _hit, _head ->
-        RawServer.head(socket, 200, ["Content-Length: 6"])
-        RawServer.body(socket, "landed")
+      __MODULE__.RawServer.start(fn _server, socket, _hit, _head ->
+        __MODULE__.RawServer.head(socket, 200, ["Content-Length: 6"])
+        __MODULE__.RawServer.body(socket, "landed")
       end)
 
     origin =
-      RawServer.start(fn _server, socket, _hit, _head ->
-        RawServer.head(socket, 302, [
-          "Location: #{RawServer.url(target, "/items/final")}",
+      __MODULE__.RawServer.start(fn _server, socket, _hit, _head ->
+        __MODULE__.RawServer.head(socket, 302, [
+          "Location: #{__MODULE__.RawServer.url(target, "/items/final")}",
           "Content-Length: 0"
         ])
       end)
@@ -4317,8 +4324,8 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
     response = stream_from(origin, "/items/blob", headers)
 
     assert Enum.join(response.body) == "landed"
-    [sent_to_origin] = origin |> RawServer.heads() |> Enum.map(&String.downcase/1)
-    [sent_to_target] = target |> RawServer.heads() |> Enum.map(&String.downcase/1)
+    [sent_to_origin] = origin |> __MODULE__.RawServer.heads() |> Enum.map(&String.downcase/1)
+    [sent_to_target] = target |> __MODULE__.RawServer.heads() |> Enum.map(&String.downcase/1)
     assert sent_to_origin =~ "authorization: bearer secret-token"
     refute sent_to_target =~ "authorization", "the credential stays on its origin"
     refute sent_to_target =~ "cookie", "the cookie stays on its origin"
@@ -4328,9 +4335,9 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
   @tag bhv: "streaming019"
   test "closing a stream twice is safe and aborts the connection" do
     server =
-      RawServer.start(fn server, socket, _hit, _head ->
-        RawServer.head(socket, 200, ["Transfer-Encoding: chunked"])
-        RawServer.endless(server, socket)
+      __MODULE__.RawServer.start(fn server, socket, _hit, _head ->
+        __MODULE__.RawServer.head(socket, 200, ["Transfer-Encoding: chunked"])
+        __MODULE__.RawServer.endless(server, socket)
       end)
 
     response = stream_from(server, "/items/blob")
@@ -4354,13 +4361,15 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
   @tag bhv: "streaming020"
   test "cancelling the call aborts the stream and is never raised as a timeout" do
     silent =
-      RawServer.start(fn server, socket, _hit, _head -> RawServer.watch(server, socket) end)
+      __MODULE__.RawServer.start(fn server, socket, _hit, _head ->
+        __MODULE__.RawServer.watch(server, socket)
+      end)
 
     stalled =
-      RawServer.start(fn server, socket, _hit, _head ->
-        RawServer.head(socket, 200, ["Transfer-Encoding: chunked"])
-        RawServer.chunk(socket, "ab")
-        RawServer.watch(server, socket)
+      __MODULE__.RawServer.start(fn server, socket, _hit, _head ->
+        __MODULE__.RawServer.head(socket, 200, ["Transfer-Encoding: chunked"])
+        __MODULE__.RawServer.chunk(socket, "ab")
+        __MODULE__.RawServer.watch(server, socket)
       end)
 
     before_headers =
@@ -4389,10 +4398,10 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
   @tag bhv: "streaming800"
   test "cancelling the client cancellation token mid stream aborts the next read with the cancellation error" do
     stalled =
-      RawServer.start(fn server, socket, _hit, _head ->
-        RawServer.head(socket, 200, ["Transfer-Encoding: chunked"])
-        RawServer.chunk(socket, "ab")
-        RawServer.watch(server, socket)
+      __MODULE__.RawServer.start(fn server, socket, _hit, _head ->
+        __MODULE__.RawServer.head(socket, 200, ["Transfer-Encoding: chunked"])
+        __MODULE__.RawServer.chunk(socket, "ab")
+        __MODULE__.RawServer.watch(server, socket)
       end)
 
     token = PetstoreClient.CancellationToken.new()
@@ -4418,7 +4427,7 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
 
   defp wait_for_hits(server, tries \\ 200) do
     cond do
-      RawServer.hits(server) > 0 ->
+      __MODULE__.RawServer.hits(server) > 0 ->
         :ok
 
       tries == 0 ->
@@ -4433,9 +4442,13 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
   @tag bhv: "streaming022"
   test "the string form of a stream hides credentials the query and the data" do
     server =
-      RawServer.start(fn _server, socket, _hit, _head ->
-        RawServer.head(socket, 200, ["Content-Length: 7", "Set-Cookie: sid=secret-cookie"])
-        RawServer.body(socket, "payload")
+      __MODULE__.RawServer.start(fn _server, socket, _hit, _head ->
+        __MODULE__.RawServer.head(socket, 200, [
+          "Content-Length: 7",
+          "Set-Cookie: sid=secret-cookie"
+        ])
+
+        __MODULE__.RawServer.body(socket, "payload")
       end)
 
     response =
@@ -4462,9 +4475,9 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
     payload = for i <- 0..99_999, into: <<>>, do: <<rem(i * 31, 256)>>
 
     server =
-      RawServer.start(fn _server, socket, _hit, _head ->
-        RawServer.head(socket, 200, ["Content-Length: #{byte_size(payload)}"])
-        RawServer.body(socket, payload)
+      __MODULE__.RawServer.start(fn _server, socket, _hit, _head ->
+        __MODULE__.RawServer.head(socket, 200, ["Content-Length: #{byte_size(payload)}"])
+        __MODULE__.RawServer.body(socket, payload)
       end)
 
     stream = server |> stream_from("/items/blob") |> byte_stream()
@@ -4480,10 +4493,10 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
   @tag bhv: "streaming031"
   test "closing a live endless stream returns promptly without waiting for the server to finish" do
     server =
-      RawServer.start(fn server, socket, _hit, _head ->
-        RawServer.head(socket, 200, ["Transfer-Encoding: chunked"])
-        RawServer.chunk(socket, "tick")
-        RawServer.hold(server)
+      __MODULE__.RawServer.start(fn server, socket, _hit, _head ->
+        __MODULE__.RawServer.head(socket, 200, ["Transfer-Encoding: chunked"])
+        __MODULE__.RawServer.chunk(socket, "tick")
+        __MODULE__.RawServer.hold(server)
       end)
 
     response = stream_from(server, "/items/events")
@@ -4499,17 +4512,17 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
   @tag bhv: "streaming032"
   test "a reset or truncation after the headers raises a stream error which is a network error" do
     reset =
-      RawServer.start(fn _server, socket, _hit, _head ->
-        RawServer.head(socket, 200, ["Transfer-Encoding: chunked"])
-        RawServer.chunk(socket, "ab")
+      __MODULE__.RawServer.start(fn _server, socket, _hit, _head ->
+        __MODULE__.RawServer.head(socket, 200, ["Transfer-Encoding: chunked"])
+        __MODULE__.RawServer.chunk(socket, "ab")
         Process.sleep(100)
-        RawServer.reset(socket)
+        __MODULE__.RawServer.reset(socket)
       end)
 
     cut =
-      RawServer.start(fn _server, socket, _hit, _head ->
-        RawServer.head(socket, 200, ["Content-Length: 10"])
-        RawServer.body(socket, "abcd")
+      __MODULE__.RawServer.start(fn _server, socket, _hit, _head ->
+        __MODULE__.RawServer.head(socket, 200, ["Content-Length: 10"])
+        __MODULE__.RawServer.body(socket, "abcd")
       end)
 
     for server <- [reset, cut] do
@@ -4528,9 +4541,9 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
   @tag bhv: "streaming033"
   test "stopping a stream early without reading it to the end releases the connection" do
     server =
-      RawServer.start(fn server, socket, _hit, _head ->
-        RawServer.head(socket, 200, ["Transfer-Encoding: chunked"])
-        RawServer.endless(server, socket)
+      __MODULE__.RawServer.start(fn server, socket, _hit, _head ->
+        __MODULE__.RawServer.head(socket, 200, ["Transfer-Encoding: chunked"])
+        __MODULE__.RawServer.endless(server, socket)
       end)
 
     stream = server |> stream_from("/items/events") |> byte_stream()
@@ -4548,12 +4561,16 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
     :ok = :zlib.close(zstream)
 
     server =
-      RawServer.start(fn server, socket, _hit, _head ->
-        RawServer.head(socket, 200, ["Content-Encoding: gzip", "Transfer-Encoding: chunked"])
-        RawServer.chunk(socket, first)
-        RawServer.hold(server)
-        RawServer.chunk(socket, last)
-        RawServer.finish(socket)
+      __MODULE__.RawServer.start(fn server, socket, _hit, _head ->
+        __MODULE__.RawServer.head(socket, 200, [
+          "Content-Encoding: gzip",
+          "Transfer-Encoding: chunked"
+        ])
+
+        __MODULE__.RawServer.chunk(socket, first)
+        __MODULE__.RawServer.hold(server)
+        __MODULE__.RawServer.chunk(socket, last)
+        __MODULE__.RawServer.finish(socket)
       end)
 
     response = stream_from(server, "/items/export")
@@ -4566,15 +4583,15 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
     assert Enum.take(lines, 1) == ["line1"],
            "the first item arrived while the server still held the body"
 
-    RawServer.release(server)
+    __MODULE__.RawServer.release(server)
   end
 
   @tag bhv: "streaming007"
   test "a corrupt compressed stream raises an API error with the real status and is not retried" do
     server =
-      RawServer.start(fn _server, socket, _hit, _head ->
-        RawServer.head(socket, 200, ["Content-Encoding: gzip", "Content-Length: 19"])
-        RawServer.body(socket, "this is not gzip!!")
+      __MODULE__.RawServer.start(fn _server, socket, _hit, _head ->
+        __MODULE__.RawServer.head(socket, 200, ["Content-Encoding: gzip", "Content-Length: 19"])
+        __MODULE__.RawServer.body(socket, "this is not gzip!!")
       end)
 
     lines =
@@ -4588,7 +4605,7 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
     assert error.status_code == 200
     assert error.cause != nil
     Process.sleep(200)
-    assert RawServer.hits(server) == 1
+    assert __MODULE__.RawServer.hits(server) == 1
   end
 
   @tag bhv: "merged006"

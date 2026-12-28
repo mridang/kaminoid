@@ -53,9 +53,13 @@ public record LetterRoute(String item0, Integer item1) {
       }
       return new LetterRoute(
           LetterRoute.<String>readElement(
-              ctxt, node, 0, new com.fasterxml.jackson.core.type.TypeReference<String>() {}),
+              ctxt, node, 0, false, new com.fasterxml.jackson.core.type.TypeReference<String>() {}),
           LetterRoute.<Integer>readElement(
-              ctxt, node, 1, new com.fasterxml.jackson.core.type.TypeReference<Integer>() {}));
+              ctxt,
+              node,
+              1,
+              false,
+              new com.fasterxml.jackson.core.type.TypeReference<Integer>() {}));
     }
   }
 
@@ -64,8 +68,13 @@ public record LetterRoute(String item0, Integer item1) {
       com.fasterxml.jackson.databind.DeserializationContext ctxt,
       com.fasterxml.jackson.databind.JsonNode node,
       int index,
+      boolean nullable,
       com.fasterxml.jackson.core.type.TypeReference<E> type)
       throws java.io.IOException {
+    if (!nullable && node.get(index).isNull()) {
+      throw com.fasterxml.jackson.databind.JsonMappingException.from(
+          ctxt, "element " + index + " of LetterRoute must not be null");
+    }
     try {
       return ctxt.readTreeAsValue(node.get(index), ctxt.getTypeFactory().constructType(type));
     } catch (java.io.IOException | RuntimeException failure) {
