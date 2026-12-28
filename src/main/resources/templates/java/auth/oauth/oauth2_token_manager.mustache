@@ -293,11 +293,24 @@ public class OAuth2TokenManager {
      * @throws IllegalStateException if no API client has been injected
      */
     public String getAccessToken(String tokenUrl, Map<String, String> params) {
-        lock.lock();
+        lockForCaller();
         try {
             return getAccessToken(tokenUrl, params, Collections.emptyMap());
         } finally {
             lock.unlock();
+        }
+    }
+
+    /**
+     * Takes the lock for a caller. A caller waiting for the request in flight leaves when its thread
+     * is interrupted, which is how Java cancels a call, so the wait is interruptible.
+     */
+    private void lockForCaller() {
+        try {
+            lock.lockInterruptibly();
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new java.util.concurrent.CancellationException("the call was cancelled while it waited for its token");
         }
     }
 

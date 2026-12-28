@@ -8749,7 +8749,9 @@ class ObjectSerializerTest {
             "{\"shipDate\":\"2024-01-02T03:04:05Z\"}", com.example.petstore.models.Order.class);
     assertEquals(
         OffsetDateTime.parse("2024-01-02T03:04:05Z").toInstant(), utc.shipDate.toInstant());
-    assertTrue(serializer.serialize(utc).contains("\"shipDate\":\"2024-01-02T03:04:05Z\""));
+    // D57: every date-time is written as the same instant in UTC with a fixed three-digit fraction.
+    assertTrue(
+        serializer.serialize(utc).contains("\"shipDate\":\"2024-01-02T03:04:05.000+00:00\""));
     com.example.petstore.models.Order offset =
         serializer.deserialize(
             "{\"shipDate\":\"2024-01-02T04:04:05+01:00\"}",
