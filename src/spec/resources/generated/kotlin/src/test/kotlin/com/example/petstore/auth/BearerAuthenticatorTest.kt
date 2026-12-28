@@ -10,6 +10,7 @@
 package com.example.petstore.auth
 
 import com.example.petstore.SecretString
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.DisplayName
@@ -493,7 +494,7 @@ class BearerAuthenticatorTest {
                 )
             val headers =
                 kotlinx.coroutines.coroutineScope {
-                    (1..20).map { kotlinx.coroutines.async { auth.getAuthHeaders()["Authorization"] } }.map { it.await() }
+                    (1..20).map { async { auth.getAuthHeaders()["Authorization"] } }.map { it.await() }
                 }
             assertEquals(List(20) { "Bearer shared-token" }, headers)
         }

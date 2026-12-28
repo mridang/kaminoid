@@ -1859,7 +1859,6 @@ class DefaultApiClientUnitTest {
         }
 
         @Test
-        @Test
         @Tag("merged254")
         @DisplayName("plain requests are still sent when max redirects is set")
         fun plainRequestsAreStillSentWhenMaxRedirectsIsSet() {

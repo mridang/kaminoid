@@ -23,7 +23,6 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
-import java.time.Instant
 import java.util.LinkedList
 
 class OAuth2AuthorizationCodeAuthenticatorTest {
@@ -738,7 +737,7 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
     @DisplayName("shared authenticator state is safe under concurrent use")
     fun sharedAuthenticatorStateIsSafeUnderConcurrentUse() {
         val auth = AdoptionAuthAuthorizationCodeAuthenticator("https://api.example.com", "client", "secret", "https://app.example.com/callback")
-        auth.restoreToken(OAuth2Token(accessToken = SecretString("t"), refreshToken = null, expiresAt = Instant.now().plusSeconds(3600)))
+        auth.restoreToken(OAuth2Token(accessToken = SecretString("t"), refreshToken = null, expiresAt = kotlin.time.Instant.fromEpochMilliseconds(System.currentTimeMillis() + 3_600_000)))
         val headers =
             runBlocking {
                 (1..50).map { async(Dispatchers.Default) { auth.getAuthHeaders()["Authorization"] } }.awaitAll()

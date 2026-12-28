@@ -217,7 +217,25 @@ class ClientTest {
     @Test
     @Tag("lifecycle043")
     @DisplayName("after close a new request fails with a closed client error and never reaches the network")
-    fun afterCloseANewRequestFailsWithAClosedClientErrorAndNeverReachesTheNetwork() = aRequestAfterCloseFailsWithTheClosedClientErrorAndNeverReachesTheTransport()
+    fun afterCloseANewRequestFailsWithAClosedClientErrorAndNeverReachesTheNetwork() {
+        var reached = 0
+        val engine =
+            FakeEngine { _ ->
+                reached += 1
+                respond("{}")
+            }
+        val transport = HttpClient(engine) { followRedirects = false }
+        val client = Client(authenticator, TransportOptions.builder().httpClient(transport).build())
+        client.close()
+
+        val ex =
+            assertThrows(IllegalStateException::class.java) {
+                runBlocking { client.pet.getPetById(1L) }
+            }
+        assertEquals("ApiClient has been closed and can no longer send requests", ex.message)
+        assertEquals(0, reached)
+        transport.close()
+    }
 
     @Test
     @Tag("lifecycle038")

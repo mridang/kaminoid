@@ -2239,7 +2239,7 @@ class OAuth2TokenManagerTest {
         client.enqueue("""{"access_token":"device-token","expires_in":3600}""")
         val auth = deviceAuthenticator(client)
         runBlocking {
-            val poll = kotlinx.coroutines.async { auth.pollForToken(deviceCode(600, 60)) }
+            val poll = async { auth.pollForToken(deviceCode(600, 60)) }
             while (client.bodies.isEmpty()) kotlinx.coroutines.yield()
             poll.cancel()
             val outcome = runCatching { poll.await() }.exceptionOrNull()

@@ -6756,7 +6756,7 @@ class ObjectSerializerTest {
     fun aMapOfInt32ValuesDecodesEachValueAsAnInteger() {
         val decoded = serializer.deserialize<Map<String, Int>>("{\"a\":1,\"b\":2}")
         assertEquals(mapOf("a" to 1, "b" to 2), decoded)
-        assertEquals(Int::class, decoded.values.first()::class)
+        assertEquals(Int::class, decoded!!.values.first()::class)
     }
 
     @Test
@@ -6773,8 +6773,8 @@ class ObjectSerializerTest {
     fun aMapWhoseValuesAreByteArraysRoundTripsToEqualValues() {
         val original = mapOf("first" to byteArrayOf(1, 2, 3), "second" to byteArrayOf(4))
         val back = serializer.deserialize<Map<String, ByteArray>>(serializer.serialize(original))
-        assertEquals(original.keys, back.keys)
-        original.forEach { (key, value) -> assertArrayEquals(value, back[key]!!, "the value of $key round trips") }
+        assertEquals(original.keys, back!!.keys)
+        original.forEach { (key, value) -> assertArrayEquals(value, back!![key]!!, "the value of $key round trips") }
     }
 
     @Test
@@ -6793,9 +6793,9 @@ class ObjectSerializerTest {
     @DisplayName("a property is set only from the key whose letter case matches its wire name")
     fun aPropertyIsSetOnlyFromTheKeyWhoseLetterCaseMatchesItsWireName() {
         val category = serializer.deserialize<com.example.petstore.models.Category>("{\"ID\":7}")
-        assertNull(category.id, "a key that differs in letter case from the wire name sets nothing")
+        assertNull(category!!.id, "a key that differs in letter case from the wire name sets nothing")
         val exact = serializer.deserialize<com.example.petstore.models.Category>("{\"id\":7}")
-        assertEquals(7L, exact.id)
+        assertEquals(7L, exact!!.id)
     }
 
     @Test
