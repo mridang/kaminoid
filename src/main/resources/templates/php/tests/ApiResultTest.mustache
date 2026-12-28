@@ -55,8 +55,8 @@ test('an api result cannot be changed after it is built', function (): void {
 test('the response headers give the first value of a header in any letter case', function (): void {
     $headers = new ResponseHeaders(['X-Trace' => ['first', 'second']]);
 
-    expect($headers->header('x-trace', 0))->toBe('first');
-    expect($headers->header('X-TRACE', 0))->toBe('first');
+    expect($headers->getFirstHeader('x-trace'))->toBe('first');
+    expect($headers->getFirstHeader('X-TRACE'))->toBe('first');
 })->group('merged320');
 
 test('the response headers list their names lower cased in the order they arrived', function (): void {

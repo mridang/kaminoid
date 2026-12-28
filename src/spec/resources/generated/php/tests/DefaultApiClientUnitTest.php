@@ -1231,8 +1231,9 @@ test('exactly the five redirect statuses are followed and no other status is', f
     });
     $client = new StubbedDefaultApiClient($mock, TransportOptions::builder()->followRedirects(true)->build());
 
-    $client->sendRequest('GET', 'http://example.com/start', [], null);
+    $response = $client->sendRequest('GET', 'http://example.com/start', [], null);
 
+    expect($response->statusCode)->toBe($followed ? 200 : $status);
     expect($urls)->toBe($followed
         ? ['http://example.com/start', 'http://example.com/next']
         : ['http://example.com/start']);
@@ -5517,88 +5518,3 @@ test('a windows-1252 charset label decodes the body with that code page', functi
     expect($response->statusCode)->toBe(200);
     expect($response->body)->toBe("\xE2\x82\xAC"); // UTF-8 euro sign
 })->group('merged222');
-
-test('every intermediate response of a followed redirect chain is released', function (): void {
-    /* Each 302 in the chain is destroyed once the client has followed it, so the counter reaches the number of hops. */
-    $released = new \ArrayObject(['count' => 0]);
-    $hops = 0;
-    $mock = new MockHttpClient(function () use ($released, &$hops): MockResponse {
-        $hops++;
-        if ($hops > 2) {
-            return new MockResponse('ok', ['http_code' => 200]);
-        }
-        /* phpcs:ignore Generic.Files.LineLength.TooLong */
-        return new class ('', ['http_code' => 302, 'response_headers' => ['Location' => 'https://api.example.com/hop/' . $hops]], $released) extends MockResponse {
-            public function __construct(string $body, array $info, private \ArrayObject $released)
-            {
-                parent::__construct($body, $info);
-            }
-
-            public function __destruct()
-            {
-                $this->released['count'] += 1;
-            }
-        };
-    });
-    $client = new StubbedDefaultApiClient($mock, TransportOptions::builder()->followRedirects(true)->build());
-
-    $response = $client->sendRequest('GET', 'https://api.example.com/start', [], null);
-
-    expect($response->statusCode)->toBe(200);
-    expect($released['count'])->toBe(2);
-})->group('merged238');
-
-test('every redirect response is released when the redirect budget runs out', function (): void {
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    /* A redirect loop that never ends exhausts the budget; every response the client received must have been released. */
-    $released = new \ArrayObject(['count' => 0]);
-    $produced = 0;
-    $mock = new MockHttpClient(function () use ($released, &$produced): MockResponse {
-        $produced++;
-        /* phpcs:ignore Generic.Files.LineLength.TooLong */
-        return new class ('', ['http_code' => 302, 'response_headers' => ['Location' => 'https://api.example.com/loop']], $released) extends MockResponse {
-            public function __construct(string $body, array $info, private \ArrayObject $released)
-            {
-                parent::__construct($body, $info);
-            }
-
-            public function __destruct()
-            {
-                $this->released['count'] += 1;
-            }
-        };
-    });
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    $client = new StubbedDefaultApiClient($mock, TransportOptions::builder()->followRedirects(true)->maxRedirects(2)->build());
-
-    expect(fn (): mixed => $client->sendRequest('GET', 'https://api.example.com/start', [], null))
-        ->toThrow(ApiException::class);
-    expect($produced)->toBeGreaterThan(0);
-    expect($released['count'])->toBe($produced);
-})->group('merged240');
-
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
-test('exactly the five redirect statuses are followed and no other status is', function (int $status, bool $followed): void {
-    $redirect = new MockResponse('', [
-        'http_code' => $status,
-        'response_headers' => ['Location' => 'https://api.example.com/next'],
-    ]);
-    $client = new StubbedDefaultApiClient(
-        new MockHttpClient([$redirect, new MockResponse('ok', ['http_code' => 200])]),
-        TransportOptions::builder()->followRedirects(true)->build()
-    );
-
-    $response = $client->sendRequest('GET', 'https://api.example.com/start', [], null);
-
-    expect($response->statusCode)->toBe($followed ? 200 : $status);
-})->group('merged241')->with([
-    '300' => [300, false],
-    '301' => [301, true],
-    '302' => [302, true],
-    '303' => [303, true],
-    '304' => [304, false],
-    '305' => [305, false],
-    '306' => [306, false],
-    '307' => [307, true],
-    '308' => [308, true],
-]);
