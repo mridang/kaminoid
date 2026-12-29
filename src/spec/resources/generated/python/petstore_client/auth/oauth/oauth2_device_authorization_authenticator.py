@@ -230,7 +230,7 @@ class OAuth2DeviceAuthorizationAuthenticator(BaseAuthenticator, HttpAwareAuthent
                 )
             fields[name] = value
         complete = data.get("verification_uri_complete")
-        interval = data.get("interval")
+        interval = OAuth2TokenManager._parse_seconds(data.get("interval"))
         return DeviceAuthorization(
             device_code=fields["device_code"],
             user_code=fields["user_code"],
@@ -239,11 +239,7 @@ class OAuth2DeviceAuthorizationAuthenticator(BaseAuthenticator, HttpAwareAuthent
             if isinstance(complete, str) and complete
             else None,
             expires_in=OAuth2TokenManager._parse_expires_in(data.get("expires_in")),
-            interval=(
-                _DEFAULT_INTERVAL_S
-                if interval is None
-                else OAuth2TokenManager._parse_expires_in(interval)
-            ),
+            interval=_DEFAULT_INTERVAL_S if interval is None else interval,
         )
 
     def poll_for_token(

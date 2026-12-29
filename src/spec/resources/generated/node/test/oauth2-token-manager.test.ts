@@ -2681,7 +2681,7 @@ describe("OAuth2TokenManager lifetimes and shared fetches", () => {
   });
 
   // bhv: merged112
-  test("a negative or malformed interval and lifetime of a device response are read as zero", () => {
+  test("a negative or malformed lifetime of a device response is read as zero", () => {
     expect(OAuth2TokenManager.parseExpiresIn(-1)).toBe(0);
     expect(OAuth2TokenManager.parseExpiresIn("12abc")).toBe(0);
     expect(OAuth2TokenManager.parseExpiresIn("0x10")).toBe(0);

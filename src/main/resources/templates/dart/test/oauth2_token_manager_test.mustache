@@ -219,7 +219,7 @@ void main() {
       expect(OAuth2TokenManager.lifetimeSeconds('-7'), equals(0));
     });
 
-    test('a negative or malformed interval and lifetime of a device response are read as zero', tags: ['merged112'], () {
+    test('a negative or malformed lifetime of a device response is read as zero', tags: ['merged112'], () {
       expect(OAuth2TokenManager.lifetimeSeconds(-1), equals(0));
       expect(OAuth2TokenManager.lifetimeSeconds('not a number'), equals(0));
       expect(OAuth2TokenManager.lifetimeSeconds(null, malformed: 0), equals(0));

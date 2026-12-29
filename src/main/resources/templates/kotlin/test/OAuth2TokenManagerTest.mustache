@@ -2026,8 +2026,8 @@ class OAuth2TokenManagerTest {
 
     @Test
     @Tag("merged112")
-    @DisplayName("a negative or malformed interval and lifetime of a device response are read as zero")
-    fun aNegativeOrMalformedIntervalAndLifetimeOfADeviceResponseAreReadAsZero() {
+    @DisplayName("a negative or malformed lifetime of a device response is read as zero")
+    fun aNegativeOrMalformedLifetimeOfADeviceResponseIsReadAsZero() {
         val client = FakeApiClient()
         client.enqueue(
             """{"device_code":"dc","user_code":"UC-1","verification_uri":"https://auth.example.com/activate",""" +
@@ -2038,7 +2038,26 @@ class OAuth2TokenManagerTest {
         val authorization = runBlocking { auth.requestDeviceAuthorization() }
 
         assertEquals(0L, authorization.expiresIn, "a negative expires_in is read as zero")
-        assertEquals(0L, authorization.interval, "a malformed interval is read as zero")
+        assertEquals(5L, authorization.interval, "a malformed interval is the default of five seconds")
+    }
+
+    @Test
+    @Tag("merged111")
+    @DisplayName("a negative or malformed device interval is five seconds and such a lifetime is zero")
+    fun aNegativeOrMalformedDeviceIntervalIsFiveSecondsAndSuchALifetimeIsZero() {
+        for (value in listOf("-1", "-0.5", "\"-1\"", "\"3600.\"", "\".5\"", "\"soon\"")) {
+            val client = FakeApiClient()
+            client.enqueue(
+                """{"device_code":"dc","user_code":"UC-1","verification_uri":"https://auth.example.com/activate",""" +
+                    """"expires_in":$value,"interval":$value}""",
+            )
+            val auth = deviceAuthenticator(client)
+
+            val authorization = runBlocking { auth.requestDeviceAuthorization() }
+
+            assertEquals(5L, authorization.interval, "interval $value")
+            assertEquals(0L, authorization.expiresIn, "expires_in $value")
+        }
     }
 
     @Test

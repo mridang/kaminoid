@@ -3339,7 +3339,7 @@ async fn a_restored_token_authenticates_without_a_poll_and_a_revoked_one_needs_a
 
 #[tokio::test(flavor = "multi_thread")]
 /* bhv: merged112 */
-async fn a_negative_interval_or_expiry_in_a_device_authorization_response_is_read_as_zero() {
+async fn a_negative_or_malformed_lifetime_of_a_device_response_is_read_as_zero() {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue(
         r#"{"device_code":"dev-3","user_code":"QRST","verification_uri":"https://auth.example.com/activate","expires_in":-60,"interval":-7}"#,
@@ -3349,7 +3349,30 @@ async fn a_negative_interval_or_expiry_in_a_device_authorization_response_is_rea
         .request_device_authorization()
         .await
         .expect("a usable answer");
-    assert_eq!((0, 0), (authorization.expires_in, authorization.interval));
+    assert_eq!((0, 5), (authorization.expires_in, authorization.interval));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+/* bhv: merged111 */
+async fn a_negative_or_malformed_device_interval_is_five_seconds_and_such_a_lifetime_is_zero() {
+    for value in ["-1", "-0.5", "\"-1\"", "\"3600.\"", "\".5\"", "\"soon\""] {
+        let client = Arc::new(FakeApiClient::new());
+        client.enqueue(
+            &format!(
+                r#"{{"device_code":"d","user_code":"u","verification_uri":"v","expires_in":{value},"interval":{value}}}"#
+            ),
+            200,
+        );
+        let authorization = device_authenticator(client.clone(), vec![])
+            .request_device_authorization()
+            .await
+            .expect("a usable answer");
+        assert_eq!(
+            (5, 0),
+            (authorization.interval, authorization.expires_in),
+            "{value}"
+        );
+    }
 }
 
 /// The per-scheme wrapper passes the spec's device authorization URL, token URL

@@ -264,6 +264,7 @@ The generated test suite round-trips every model in the specification (D220). Ea
 - A header sent on several lines is joined with `, `, except `Set-Cookie`: `get` returns its first line and `all` returns every line.
 - The SDK writes no logs unless you add `LoggingCallHook` (D1123). To see each send, install the Ktor `Logging` plugin on your own `HttpClient`.
 - No `LICENSE` file is generated.
+- Connections are not reused: the Ktor CIO engine opens a new one for each call, where the other SDKs keep them alive.
 - An optional and nullable property has no third state: an absent value and an explicit `null` are the same, by decision D112. The `threeStateOptional` option adds one for PATCH bodies (D460).
 - Operations are asynchronous only, as `suspend` functions, by decision D111. There is no blocking variant of an operation, because each SDK follows the style of its own language. Call it from your language's async machinery.
 - An `integer` with no format is 64 bits, the same as `int64`, by decision D113 ([#159](https://github.com/mridang/kaminoid/issues/159)). A value above 2^31, such as a large identifier, decodes exactly.

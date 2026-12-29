@@ -162,10 +162,8 @@ public class OAuth2DeviceAuthorizationAuthenticator extends BaseAuthenticator im
                 completeNode != null && completeNode.isTextual() && !completeNode.asText().isEmpty()
                         ? completeNode.asText() : null;
         long expiresIn = OAuth2TokenManager.parseExpiresIn(json.get("expires_in"));
-        JsonNode intervalNode = json.get("interval");
-        long interval = intervalNode == null || intervalNode.isNull()
-                ? DEFAULT_INTERVAL_SECONDS
-                : OAuth2TokenManager.parseExpiresIn(intervalNode);
+        Long parsedInterval = OAuth2TokenManager.parseSeconds(json.get("interval"));
+        long interval = parsedInterval == null ? DEFAULT_INTERVAL_SECONDS : parsedInterval;
         return new DeviceAuthorization(deviceCode, userCode, verificationUri,
                 verificationUriComplete, expiresIn, interval);
     }

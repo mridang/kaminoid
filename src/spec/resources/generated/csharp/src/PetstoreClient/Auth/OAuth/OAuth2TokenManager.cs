@@ -1028,23 +1028,33 @@ public sealed class OAuth2TokenManager
     /// </summary>
     internal static long ParseExpiresIn(JsonElement element)
     {
+        return ParseSeconds(element) ?? 0L;
+    }
+
+    /// <summary>
+    /// <see cref="ParseExpiresIn"/> that tells a value that cannot be read, a
+    /// missing, malformed or negative one, from a real zero: <c>null</c> for
+    /// the former.
+    /// </summary>
+    internal static long? ParseSeconds(JsonElement element)
+    {
         switch (element.ValueKind)
         {
             case JsonValueKind.Number:
                 if (element.TryGetInt64(out long asInt))
                 {
-                    return Math.Clamp(asInt, 0L, MaxExpiresInSeconds);
+                    return asInt < 0L ? null : Math.Min(asInt, MaxExpiresInSeconds);
                 }
-                if (element.TryGetDouble(out double asDouble))
+                if (element.TryGetDouble(out double asDouble) && asDouble >= 0)
                 {
                     return ClampExpiresIn(asDouble);
                 }
-                return 0L;
+                return null;
             case JsonValueKind.String:
                 string? text = element.GetString()?.Trim();
                 if (string.IsNullOrEmpty(text) || !IsPlainDecimal(text))
                 {
-                    return 0L;
+                    return null;
                 }
                 if (
                     double.TryParse(
@@ -1057,7 +1067,7 @@ public sealed class OAuth2TokenManager
                 {
                     return ClampExpiresIn(parsed);
                 }
-                return 0L;
+                return null;
             case JsonValueKind.Undefined:
             case JsonValueKind.Object:
             case JsonValueKind.Array:
@@ -1065,7 +1075,7 @@ public sealed class OAuth2TokenManager
             case JsonValueKind.False:
             case JsonValueKind.Null:
             default:
-                return 0L;
+                return null;
         }
     }
 

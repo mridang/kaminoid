@@ -3154,7 +3154,7 @@ merged108 | An api result cannot be changed after it is built
 merged109 | An argument passed in code wins over the environment variable
 merged110 | An authenticator query parameter replaces the operation parameter of its name
 merged111 | A negative or malformed device interval is five seconds and such a lifetime is zero
-merged112 | A negative or malformed interval and lifetime of a device response are read as zero
+merged112 | A negative or malformed lifetime of a device response is read as zero
 merged113 | A negative token lifetime is read as zero
 merged114 | An element of a date array that is not a date is refused.
 merged115 | An empty authorization code is refused with the canonical message

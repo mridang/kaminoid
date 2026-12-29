@@ -731,18 +731,25 @@ public final class OAuth2TokenManager: @unchecked Sendable {
   /// and parses digit strings (e.g. `"3600"` from Salesforce). Any value
   /// above ``maxExpiresInSeconds`` is clamped to it.
   static func parseExpiresIn(_ raw: Any?) -> Int {
-    guard let raw = raw else { return 0 }
+    parseSeconds(raw) ?? 0
+  }
+
+  /// ``parseExpiresIn(_:)`` that tells a value that cannot be read, a
+  /// missing, malformed or negative one, from a real zero: `nil` for the
+  /// former.
+  static func parseSeconds(_ raw: Any?) -> Int? {
+    guard let raw = raw else { return nil }
     if let n = raw as? Int {
-      return max(0, min(n, maxExpiresInSeconds))
+      return n < 0 ? nil : min(n, maxExpiresInSeconds)
     }
     if let n = raw as? Int64 {
-      return Int(max(0, min(n, Int64(maxExpiresInSeconds))))
+      return n < 0 ? nil : Int(min(n, Int64(maxExpiresInSeconds)))
     }
     if let d = raw as? Double {
-      return clampedSeconds(d)
+      return d < 0 ? nil : clampedSeconds(d)
     }
     if let n = raw as? NSNumber {
-      return clampedSeconds(n.doubleValue)
+      return n.doubleValue < 0 ? nil : clampedSeconds(n.doubleValue)
     }
     if let s = raw as? String {
       /* Plain decimal digits with an optional fraction only: Swift's
@@ -751,12 +758,12 @@ public final class OAuth2TokenManager: @unchecked Sendable {
       let trimmed = s.trimmingCharacters(in: .whitespacesAndNewlines)
       guard trimmed.range(of: "^[0-9]+(\\.[0-9]+)?$", options: .regularExpression) != nil,
         let d = Double(trimmed)
-      else { return 0 }
+      else { return nil }
       /* Digits only, so an infinite parse is a number too long for a
          Double: clamp it like any other over-large lifetime. */
       return d.isFinite ? clampedSeconds(d) : maxExpiresInSeconds
     }
-    return 0
+    return nil
   }
 
   /// Floors a floating-point lifetime into whole seconds, clamped to

@@ -141,10 +141,9 @@ public class OAuth2DeviceAuthorizationAuthenticator
             ? OAuth2TokenManager.ParseExpiresIn(expiresElement)
             : 0L;
         long interval =
-            root.TryGetProperty("interval", out JsonElement intervalElement)
-            && intervalElement.ValueKind != JsonValueKind.Null
-                ? OAuth2TokenManager.ParseExpiresIn(intervalElement)
-                : DefaultIntervalSeconds;
+            (root.TryGetProperty("interval", out JsonElement intervalElement)
+                ? OAuth2TokenManager.ParseSeconds(intervalElement)
+                : null) ?? DefaultIntervalSeconds;
         return new DeviceAuthorization(deviceCode, userCode, verificationUri, verificationUriComplete, expiresIn, interval);
     }
 

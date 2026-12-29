@@ -2942,11 +2942,9 @@ public class OAuth2TokenManagerTest
         Assert.DoesNotContain("dc2", second.ToString(), StringComparison.Ordinal);
     }
 
-    [Fact(
-        DisplayName = "a negative or malformed interval and lifetime of a device response are read as zero"
-    )]
+    [Fact(DisplayName = "a negative or malformed lifetime of a device response is read as zero")]
     [Trait("bhv", "merged112")]
-    public async global::System.Threading.Tasks.Task ANegativeOrMalformedIntervalAndLifetimeOfADeviceResponseAreReadAsZero()
+    public async global::System.Threading.Tasks.Task ANegativeOrMalformedLifetimeOfADeviceResponseIsReadAsZero()
     {
         var client = new FakeApiClient();
         client.Enqueue(
@@ -2960,7 +2958,7 @@ public class OAuth2TokenManagerTest
         );
 
         Assert.Equal(0L, authorization.ExpiresIn);
-        Assert.Equal(0L, authorization.Interval);
+        Assert.Equal(5L, authorization.Interval);
     }
 
     [Theory(DisplayName = "an unusable device authorization response is a token error")]

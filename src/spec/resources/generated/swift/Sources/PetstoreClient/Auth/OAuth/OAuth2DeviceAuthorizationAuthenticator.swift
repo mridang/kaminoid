@@ -220,10 +220,7 @@ public class OAuth2DeviceAuthorizationAuthenticator: BaseAuthenticator, HttpAwar
     let complete = (fields["verification_uri_complete"] as? String).flatMap {
       $0.isEmpty ? nil : $0
     }
-    let rawInterval = fields["interval"]
-    let interval =
-      rawInterval == nil || rawInterval is NSNull
-      ? 5 : OAuth2TokenManager.parseExpiresIn(rawInterval)
+    let interval = OAuth2TokenManager.parseSeconds(fields["interval"]) ?? 5
     return DeviceAuthorization(
       deviceCode: deviceCode,
       userCode: userCode,

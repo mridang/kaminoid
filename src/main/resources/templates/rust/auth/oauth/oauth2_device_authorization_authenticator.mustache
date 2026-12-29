@@ -11,7 +11,7 @@ use crate::api_client::ApiClient;
 use crate::auth::http_aware_authenticator::HttpAwareAuthenticator;
 use crate::auth::oauth::oauth2_token::{OAuth2Token, TokenListener};
 use crate::auth::oauth::oauth2_token_manager::{
-    parse_expires_in, OAuth2TokenManager, MAX_EXPIRES_IN_SECONDS,
+    parse_expires_in, parse_seconds, OAuth2TokenManager, MAX_EXPIRES_IN_SECONDS,
 };
 use crate::auth::{Authenticator, ChallengeCallback, ChallengeResponder};
 use crate::errors::oauth2_authorization_code_exception::OAuth2AuthorizationCodeException;
@@ -268,10 +268,9 @@ fn parse_device_authorization(
     let device_code = required("device_code")?;
     let user_code = required("user_code")?;
     let verification_uri = required("verification_uri")?;
-    let interval = match fields.get("interval") {
-        None | Some(serde_json::Value::Null) => DEFAULT_POLL_INTERVAL_SECONDS,
-        Some(value) => parse_expires_in(Some(value)).min(MAX_EXPIRES_IN_SECONDS),
-    };
+    let interval = parse_seconds(fields.get("interval"))
+        .unwrap_or(DEFAULT_POLL_INTERVAL_SECONDS)
+        .min(MAX_EXPIRES_IN_SECONDS);
     Ok(DeviceAuthorization {
         device_code,
         user_code,

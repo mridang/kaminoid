@@ -1902,18 +1902,28 @@ class TestOAuth2DeviceAuthorizationAuthenticator:
         assert len(client.requests) == 1
 
     @pytest.mark.bhv("merged112")
-    def test_a_negative_or_malformed_interval_and_lifetime_of_a_device_response_are_read_as_zero(self, fake_clock: Any) -> None:
+    def test_a_negative_or_malformed_lifetime_of_a_device_response_is_read_as_zero(self, fake_clock: Any) -> None:
         answer = (
             '{"device_code":"d","user_code":"u","verification_uri":"https://v","expires_in":%s,"interval":%s}'
         )
         for raw in ('-1', '-0.5', '"-1"'):
             auth = _device_authenticator(_replies((200, answer % (raw, raw)), clock=fake_clock))
             authorization = auth.request_device_authorization()
-            assert (authorization.expires_in, authorization.interval) == (0, 0)
+            assert (authorization.expires_in, authorization.interval) == (0, 5)
 
         auth = _device_authenticator(_replies((200, answer % (600, -1)), _GRANTED, clock=fake_clock))
         auth.poll_for_token(auth.request_device_authorization())
-        assert fake_clock.sleeps == [0]
+        assert fake_clock.sleeps == [5]
+
+    @pytest.mark.bhv("merged111")
+    def test_a_negative_or_malformed_device_interval_is_five_seconds_and_such_a_lifetime_is_zero(self, fake_clock: Any) -> None:
+        answer = (
+            '{"device_code":"d","user_code":"u","verification_uri":"https://v","expires_in":%s,"interval":%s}'
+        )
+        for raw in ('-1', '-0.5', '"-1"', '"3600."', '".5"', '"soon"'):
+            auth = _device_authenticator(_replies((200, answer % (raw, raw)), clock=fake_clock))
+            authorization = auth.request_device_authorization()
+            assert (authorization.interval, authorization.expires_in) == (5, 0), raw
 
     @pytest.mark.bhv("authoauthtwodevice705")
     def test_before_polling_completes_the_authenticator_refuses_and_afterwards_sends_the_token(self, fake_clock: Any) -> None:

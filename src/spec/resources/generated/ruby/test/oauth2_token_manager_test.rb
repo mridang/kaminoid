@@ -1447,18 +1447,37 @@ describe Petstore::Client::Auth::OAuth::OAuth2DeviceAuthorizationAuthenticator d
   end
 
   # bhv: merged112
-  it 'a negative or malformed interval and lifetime of a device response are read as zero' do
-    { -1 => 0, -0.5 => 0, '-3' => 0, '3.' => 0, '.5' => 0, 'soon' => 0, '2.9' => 2 }.each_case do |sent, seconds|
-      auth, pauses = device_authenticator(FakeTokenClient.new([
-                                                                { status: 200, body: { 'device_code' => 'd', 'user_code' => 'u', 'verification_uri' => 'https://v', 'expires_in' => sent, 'interval' => sent } },
-                                                                { status: 200, body: { 'access_token' => 'device_tok' } }
-                                                              ]))
+  it 'a negative or malformed lifetime of a device response is read as zero' do
+    body = { 'device_code' => 'd', 'user_code' => 'u', 'verification_uri' => 'https://v' }
+    [-1, -0.5, '-3', '3.', '.5', 'soon'].each do |sent|
+      auth, = device_authenticator(FakeTokenClient.new([
+                                                         { status: 200, body: body.merge('expires_in' => sent, 'interval' => sent) }
+                                                       ]))
 
       answer = auth.request_device_authorization
-      _(answer.interval).must_equal seconds
-      _(answer.expires_in).must_equal seconds
-      auth.poll_for_token(answer)
-      _(pauses).must_equal [seconds]
+      _(answer.interval).must_equal 5
+      _(answer.expires_in).must_equal 0
+    end
+
+    auth, pauses = device_authenticator(FakeTokenClient.new([
+                                                              { status: 200, body: body.merge('expires_in' => '600.9', 'interval' => '2.9') },
+                                                              { status: 200, body: { 'access_token' => 'device_tok' } }
+                                                            ]))
+    auth.poll_for_token(auth.request_device_authorization)
+    _(pauses).must_equal [2]
+  end
+
+  # bhv: merged111
+  it 'a negative or malformed device interval is five seconds and such a lifetime is zero' do
+    [-1, -0.5, '-1', '3600.', '.5', 'soon'].each do |sent|
+      auth, = device_authenticator(FakeTokenClient.new([
+                                                         { status: 200, body: { 'device_code' => 'd', 'user_code' => 'u', 'verification_uri' => 'https://v', 'expires_in' => sent, 'interval' => sent } }
+                                                       ]))
+
+      answer = auth.request_device_authorization
+
+      _(answer.interval).must_equal 5
+      _(answer.expires_in).must_equal 0
     end
   end
 

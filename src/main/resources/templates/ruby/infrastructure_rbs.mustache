@@ -1480,6 +1480,7 @@
         def exchange: (String, Hash[String, String], ?Hash[String, String]) ?{ (String?) -> void } -> String
         def post_form: (String, Hash[String, String]) -> String
         def lifetime_seconds: (untyped) -> Integer
+        def seconds: (untyped) -> Integer?
         def access_token=: (String) -> void
         def token_params=: (Hash[String, String]) -> void
         def token_listener=: ((^(OAuth2Token) -> untyped)?) -> void
@@ -1517,7 +1518,7 @@
         def require_api_client: () -> ApiClient
         def apply_token_response: (Hash[String, untyped]) -> void
         def parse_expires_in: (untyped) -> Integer
-        def parse_raw_expires_in: (untyped) -> Integer
+        def parse_raw_expires_in: (untyped) -> Integer?
       end
     end
 {{/rubyAnyOAuthBlocks}}

@@ -260,11 +260,7 @@ defmodule {{moduleName}}.Auth.OAuth.OAuth2DeviceAuthorizationAuthenticator do
           _ -> nil
         end,
       expires_in: OAuth2TokenManager.lifetime_seconds(parsed["expires_in"]),
-      interval:
-        case parsed["interval"] do
-          nil -> @default_interval_s
-          value -> OAuth2TokenManager.lifetime_seconds(value)
-        end
+      interval: OAuth2TokenManager.seconds(parsed["interval"]) || @default_interval_s
     }
   end
 

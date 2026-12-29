@@ -712,39 +712,32 @@ impl OAuth2TokenManager {
 /// or non-positive. Accepts integers, floors floats, and parses digit strings
 /// (e.g. `"3600"` from Salesforce).
 pub(crate) fn parse_expires_in(value: Option<&serde_json::Value>) -> u64 {
-    let value = match value {
-        Some(v) => v,
-        None => return 0,
-    };
+    parse_seconds(value).unwrap_or(0)
+}
+
+/// [`parse_expires_in`] that tells a value that cannot be read, a missing,
+/// malformed or negative one, from a real zero: `None` for the former.
+pub(crate) fn parse_seconds(value: Option<&serde_json::Value>) -> Option<u64> {
+    let value = value?;
     if let Some(n) = value.as_u64() {
-        return n;
+        return Some(n);
     }
-    if let Some(n) = value.as_i64() {
-        if n <= 0 {
-            return 0;
-        }
-        return n as u64;
+    if value.as_i64().is_some() {
+        return None;
     }
     if let Some(f) = value.as_f64() {
-        if !f.is_finite() || f <= 0.0 {
-            return 0;
-        }
-        return f.floor() as u64;
+        return (f.is_finite() && f >= 0.0).then(|| f.floor() as u64);
     }
-    if let Some(s) = value.as_str() {
-        /* Only ASCII whitespace pads the value, and only a plain decimal
-         * (digits with at most one dot) is a lifetime: `1e3`, `0x10` and `NaN`
-         * are not, so the token is not cached. */
-        let trimmed = s.trim_matches(|c: char| matches!(c, ' ' | '\t' | '\n' | '\r' | '\x0c' | '\x0b'));
-        if is_plain_decimal(trimmed) {
-            if let Ok(f) = trimmed.parse::<f64>() {
-                if f.is_finite() && f > 0.0 {
-                    return f.floor() as u64;
-                }
-            }
-        }
+    /* Only ASCII whitespace pads the value, and only a plain decimal
+     * (digits with at most one dot) is a lifetime: `1e3`, `0x10` and `NaN`
+     * are not, so the token is not cached. */
+    let trimmed = value
+        .as_str()?
+        .trim_matches(|c: char| matches!(c, ' ' | '\t' | '\n' | '\r' | '\x0c' | '\x0b'));
+    if !is_plain_decimal(trimmed) {
+        return None;
     }
-    0
+    trimmed.parse::<f64>().ok().filter(|f| f.is_finite()).map(|f| f.floor() as u64)
 }
 
 /// True when `s` is ASCII digits with, optionally, one dot and more digits

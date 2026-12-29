@@ -5568,6 +5568,16 @@ public static class ObjectSerializerTest
             Assert.Throws<SerializationException>(() =>
                 _serializer.Deserialize<Order>("{\"status\":\"PLACED\"}")
             );
+
+            /* A native enum holds no unknown wire value: a number cast into it has
+             * no text to write, so it is refused on the way out too. */
+            var cast = new Pet("Rex", new HashSet<string>()) { Status = (Pet.StatusEnum)999 };
+            var refused = Assert.Throws<SerializationException>(() => _serializer.Serialize(cast));
+            Assert.Contains(
+                "Unexpected value '999' for enum",
+                refused.Message,
+                StringComparison.Ordinal
+            );
         }
 
         [Fact(
@@ -9943,15 +9953,6 @@ public static class ObjectSerializerTest
 
             Assert.Contains("\"2026-01-02T03:04:05.000+02:00\"", json, StringComparison.Ordinal);
             Assert.Equal(local.UtcDateTime, read![0].UtcDateTime);
-        }
-
-        [Fact(DisplayName = "a kept unknown enum value is written to the wire as given")]
-        [Trait("bhv", "merged084")]
-        public void AKeptUnknownEnumValueIsWrittenToTheWireAsGiven()
-        {
-            var pet = new Pet("Rex", new HashSet<string>()) { Status = (Pet.StatusEnum)999 };
-
-            Assert.Contains("\"status\":999", _serializer.Serialize(pet), StringComparison.Ordinal);
         }
     }
 

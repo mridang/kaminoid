@@ -630,6 +630,12 @@ class OAuth2TokenManager {
     internal fun parseLifetime(element: JsonElement?): Long = minOf(parseExpiresIn(element), MAX_EXPIRES_IN_SECONDS)
 
     /**
+     * [parseLifetime] that tells a value that cannot be read, a missing, malformed or
+     * negative one, from a real zero: `null` for the former.
+     */
+    internal fun parseSeconds(element: JsonElement?): Long? = readSeconds(element)?.let { minOf(it, MAX_EXPIRES_IN_SECONDS) }
+
+    /**
      * Defensive parse of the `expires_in` field per RFC 6749 §5.1.
      *
      * Returns `0` (caller skips caching) when the value is missing,
@@ -639,23 +645,19 @@ class OAuth2TokenManager {
      * @param element the JSON element holding `expires_in`
      * @return the parsed lifetime in seconds, or `0` when unusable
      */
-    private fun parseExpiresIn(element: JsonElement?): Long {
-        if (element == null || element is JsonNull) {
-            return 0L
-        }
-        if (element !is JsonPrimitive) {
-            return 0L
+    private fun parseExpiresIn(element: JsonElement?): Long = readSeconds(element) ?: 0L
+
+    private fun readSeconds(element: JsonElement?): Long? {
+        if (element == null || element is JsonNull || element !is JsonPrimitive) {
+            return null
         }
         val raw = element.content.trim()
-        if (raw.isEmpty()) {
-            return 0L
-        }
         if (element.isString && !PLAIN_DECIMAL.matches(raw)) {
-            return 0L
+            return null
         }
-        val asDouble = raw.toDoubleOrNull() ?: return 0L
-        if (asDouble.isNaN() || asDouble.isInfinite() || asDouble <= 0.0) {
-            return 0L
+        val asDouble = raw.toDoubleOrNull() ?: return null
+        if (asDouble.isNaN() || asDouble.isInfinite() || asDouble < 0.0) {
+            return null
         }
         return floor(asDouble).toLong()
     }

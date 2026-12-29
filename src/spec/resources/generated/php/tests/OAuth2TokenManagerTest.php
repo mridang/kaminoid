@@ -1614,7 +1614,7 @@ test('an unusable device authorization response is a token error', function (str
 ]);
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
-test('a negative or malformed interval and lifetime of a device response are read as zero', function (string $expiresIn, string $interval): void {
+test('a negative or malformed lifetime of a device response is read as zero', function (string $expiresIn, string $interval): void {
     $client = new MockTokenApiClient();
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $client->enqueueResponse(deviceAnswer(200, '{"device_code":"D","user_code":"U","verification_uri":"https://v","expires_in":' . $expiresIn . ',"interval":' . $interval . '}'));
@@ -1622,13 +1622,25 @@ test('a negative or malformed interval and lifetime of a device response are rea
     $answer = deviceAuthenticator($client)->requestDeviceAuthorization();
 
     expect($answer->expiresIn)->toBe(0);
-    expect($answer->interval)->toBe(0);
+    expect($answer->interval)->toBe(5);
 })->group('merged112')->with([
     'negative integers' => ['-600', '-1'],
     'negative floats' => ['-0.5', '-1.5'],
     'a negative string' => ['"-600"', '"-1"'],
     'a string with no digit on one side of the point' => ['"3600."', '".5"'],
 ]);
+
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
+test('a negative or malformed device interval is five seconds and such a lifetime is zero', function (string $value): void {
+    $client = new MockTokenApiClient();
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    $client->enqueueResponse(deviceAnswer(200, '{"device_code":"D","user_code":"U","verification_uri":"https://v","expires_in":' . $value . ',"interval":' . $value . '}'));
+
+    $answer = deviceAuthenticator($client)->requestDeviceAuthorization();
+
+    expect($answer->interval)->toBe(5);
+    expect($answer->expiresIn)->toBe(0);
+})->group('merged111')->with(['-1', '-0.5', '"-1"', '"3600."', '".5"', '"soon"']);
 
 test('cancelling a device poll ends the wait with the cancelled error', function (): void {
     $client = new MockTokenApiClient();

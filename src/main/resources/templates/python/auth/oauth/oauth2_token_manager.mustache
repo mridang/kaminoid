@@ -581,25 +581,34 @@ class OAuth2TokenManager:
         unparseable, or non-positive. Accepts ints, floors floats, and
         parses digit strings (e.g. ``"3600"`` from Salesforce).
         """
+        seconds = OAuth2TokenManager._parse_seconds(raw)
+        return 0 if seconds is None else seconds
+
+    @staticmethod
+    def _parse_seconds(raw: object) -> Optional[int]:
+        """:meth:`_parse_expires_in` that tells a value that cannot be read from a real zero.
+
+        Returns ``None`` when the value is missing, malformed or negative.
+        """
         if isinstance(raw, bool):
             # bool is a subclass of int in Python; reject it explicitly.
-            return 0
+            return None
         if isinstance(raw, int):
-            return max(raw, 0)
+            return raw if raw >= 0 else None
         if isinstance(raw, float):
             import math
-            if math.isnan(raw) or math.isinf(raw):
-                return 0
-            return max(int(math.floor(raw)), 0)
+            if math.isnan(raw) or math.isinf(raw) or raw < 0:
+                return None
+            return int(math.floor(raw))
         if isinstance(raw, str):
             trimmed = raw.strip()
             # Only a plain decimal (digits, optionally a fraction) is a lifetime.
             # float() would also read '1e4' and '1_000', which are not decimal
             # numbers, so they must not be cached as a lifetime.
             if not re.fullmatch(r'[0-9]+(?:\.[0-9]+)?', trimmed):
-                return 0
+                return None
             return int(trimmed.partition('.')[0])
-        return 0
+        return None
 
     @property
     def refresh_token(self) -> Optional[str]:

@@ -1919,6 +1919,24 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
+    @Tag("merged111")
+    @DisplayName("a negative or malformed device interval is five seconds and such a lifetime is zero")
+    void negativeOrMalformedDeviceIntervalIsFiveSecondsAndSuchALifetimeIsZero() {
+        for (String value : java.util.List.of("-1", "-0.5", "\"-1\"", "\"3600.\"", "\".5\"", "\"soon\"")) {
+            String body = "{\"device_code\":\"d\",\"user_code\":\"u\",\"verification_uri\":\"v\",\"expires_in\":"
+                    + value + ",\"interval\":" + value + "}";
+            OAuth2DeviceAuthorizationAuthenticator auth = deviceAuthenticator(
+                    sequenceClient(new java.util.ArrayList<>(), new java.util.ArrayList<>(), answer(200, body)),
+                    new java.util.ArrayList<>());
+
+            OAuth2DeviceAuthorizationAuthenticator.DeviceAuthorization read = auth.requestDeviceAuthorization();
+
+            assertEquals(5L, read.interval(), value);
+            assertEquals(0L, read.expiresIn(), value);
+        }
+    }
+
+    @Test
     @Tag("authoauthtwodevice701")
     @DisplayName("a non success device authorization answer is a server error")
     void nonSuccessDeviceAuthorizationAnswerIsAServerError() {

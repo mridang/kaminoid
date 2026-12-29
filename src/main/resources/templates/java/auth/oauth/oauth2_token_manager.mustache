@@ -701,34 +701,45 @@ public class OAuth2TokenManager {
      * @return the parsed lifetime in seconds, or {@code 0} when unusable
      */
     static long parseExpiresIn(@Nullable JsonNode node) {
+        Long seconds = parseSeconds(node);
+        return seconds == null ? 0L : seconds;
+    }
+
+    /**
+     * {@link #parseExpiresIn} that tells a value that cannot be read, a missing, malformed or
+     * negative one, from a real zero.
+     *
+     * @param node the JSON node holding a number of seconds
+     * @return the seconds, or {@code null} when unusable
+     */
+    static @Nullable Long parseSeconds(@Nullable JsonNode node) {
         if (node == null || node.isNull()) {
-            return 0L;
+            return null;
         }
         if (node.isIntegralNumber()) {
-            if (!node.canConvertToLong()) {
-                return node.bigIntegerValue().signum() > 0 ? MAX_EXPIRES_IN_SECONDS : 0L;
+            if (node.bigIntegerValue().signum() < 0) {
+                return null;
             }
-            return Math.min(node.longValue(), MAX_EXPIRES_IN_SECONDS);
+            return node.canConvertToLong()
+                    ? Math.min(node.longValue(), MAX_EXPIRES_IN_SECONDS)
+                    : MAX_EXPIRES_IN_SECONDS;
         }
         if (node.isFloatingPointNumber()) {
             double d = node.doubleValue();
-            if (Double.isNaN(d) || Double.isInfinite(d)) {
-                return 0L;
+            if (Double.isNaN(d) || Double.isInfinite(d) || d < 0) {
+                return null;
             }
             return Math.min((long) Math.floor(d), MAX_EXPIRES_IN_SECONDS);
         }
         if (node.isTextual()) {
             String text = node.textValue().trim();
-            if (text.isEmpty()) {
-                return 0L;
-            }
             /* Decimal digits with an optional fraction only: Double.parseDouble
              * would also take a type suffix ("3600d"), an exponent or "NaN". */
             if (!text.matches("\\d+(\\.\\d+)?")) {
-                return 0L;
+                return null;
             }
             return Math.min((long) Math.floor(Double.parseDouble(text)), MAX_EXPIRES_IN_SECONDS);
         }
-        return 0L;
+        return null;
     }
 }
