@@ -1977,6 +1977,24 @@ async fn cancelling_one_call_over_http2_leaves_a_call_beside_it_to_succeed() {
 }
 
 #[tokio::test]
+/* bhv: alpn014 */
+async fn calls_over_the_stream_limit_of_an_http2_connection_all_succeed() {
+    let base_url = testcontainers_helper::http2_url();
+    let client = alpn_client(alpn_options());
+    protocol_of(&client, base_url).await;
+    let url = format!("{}/test/slow", base_url);
+    let headers = HashMap::new();
+    /* nginx takes 128 concurrent streams on a connection. */
+    let responses = futures_util::future::join_all(
+        (0..140).map(|_| client.send_request("GET", &url, &headers, None)),
+    )
+    .await;
+    for response in responses {
+        assert_eq!(200, response.expect("the call succeeds").status_code());
+    }
+}
+
+#[tokio::test]
 /* bhv: alpn011 */
 async fn a_streamed_request_body_arrives_whole_over_http2() {
     let client = alpn_client(alpn_options());

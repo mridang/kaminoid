@@ -2693,8 +2693,35 @@ public final class DefaultApiClient implements ApiClient {
    * {@link HttpRequest#timeout()} stops counting once the response headers arrive, so a server that
    * sends headers and then stalls the body would otherwise block {@code send} indefinitely; the
    * timeout documented as end-to-end must cover the body read as well.
+   *
+   * <p>The JDK keeps one HTTP/2 connection to a server and refuses a call over the server's limit
+   * of concurrent streams instead of queuing it or opening a second connection. It refuses before
+   * anything is sent, so the client the SDK built sends that call over HTTP/1.1, whatever its
+   * method and body.
    */
   private <T> HttpResponse<T> sendBounded(HttpRequest request, HttpResponse.BodyHandler<T> handler)
+      throws IOException, InterruptedException {
+    try {
+      return sendOnce(request, handler);
+    } catch (IOException e) {
+      if (callerOwnsClient || !"too many concurrent streams".equals(e.getMessage())) {
+        throw e;
+      }
+      return sendOnce(overHttp1(request), handler);
+    }
+  }
+
+  /** The same request, to be sent over HTTP/1.1. */
+  private static HttpRequest overHttp1(HttpRequest request) {
+    if (request instanceof BodylessRequest bodyless) {
+      return new BodylessRequest(overHttp1(bodyless.request));
+    }
+    return HttpRequest.newBuilder(request, (name, value) -> true)
+        .version(HttpClient.Version.HTTP_1_1)
+        .build();
+  }
+
+  private <T> HttpResponse<T> sendOnce(HttpRequest request, HttpResponse.BodyHandler<T> handler)
       throws IOException, InterruptedException {
     java.util.Optional<Duration> timeout = request.timeout();
     if (timeout.isEmpty()) {

@@ -332,10 +332,14 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
             return;
         }
 
-        HttpClientHandler handler = new()
+        /* SocketsHttpHandler, the handler under HttpClientHandler, because only
+           it can open a further HTTP/2 connection when the calls outnumber the
+           streams the server allows on one; without that the later calls wait. */
+        SocketsHttpHandler handler = new()
         {
+            EnableMultipleHttp2Connections = true,
             AutomaticDecompression = DecompressionMethods.None,
-            CheckCertificateRevocationList = true,
+            SslOptions = { CertificateRevocationCheckMode = X509RevocationMode.Online },
             /* Disable the default per-handler cookie jar so that a
                Set-Cookie returned by one request is not silently
                replayed on the next request. The other 11 SDKs are
@@ -395,13 +399,18 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
             }
             if (transportOptions.VerifySsl)
             {
-                handler.ServerCertificateCustomValidationCallback = PinnedRootsValidator(caCerts);
+                handler.SslOptions.RemoteCertificateValidationCallback = PinnedRootsValidator(
+                    caCerts
+                );
             }
         }
         if (!transportOptions.VerifySsl)
         {
-            handler.ServerCertificateCustomValidationCallback =
-                HttpClientHandler.DangerousAcceptAnyServerCertificateValidator;
+            /* The opt-out the caller asked for, as the validator .NET names for it. */
+            /* Read outside the lambda, where the platform analyzer still knows this is not the browser. */
+            var acceptAny = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator;
+            handler.SslOptions.RemoteCertificateValidationCallback = (_, cert, chain, errors) =>
+                acceptAny(null!, cert as X509Certificate2, chain, errors);
         }
 
         if (transportOptions.Proxy != null)
@@ -2436,16 +2445,12 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
     /// The server certificate check of a custom CA bundle: the certificate must chain to one of its roots.
     /// </summary>
     [System.Runtime.Versioning.UnsupportedOSPlatform("browser")]
-    private static Func<
-        HttpRequestMessage,
-        X509Certificate2?,
-        X509Chain?,
-        System.Net.Security.SslPolicyErrors,
-        bool
-    > PinnedRootsValidator(X509Certificate2Collection caCerts)
+    private static System.Net.Security.RemoteCertificateValidationCallback PinnedRootsValidator(
+        X509Certificate2Collection caCerts
+    )
     {
         return (_, cert, serverChain, sslPolicyErrors) =>
-            IsTrustedByPinnedRoots(cert, serverChain, sslPolicyErrors, caCerts);
+            IsTrustedByPinnedRoots(cert as X509Certificate2, serverChain, sslPolicyErrors, caCerts);
     }
 
     /// <summary>

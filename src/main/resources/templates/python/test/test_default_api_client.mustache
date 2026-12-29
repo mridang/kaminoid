@@ -1453,6 +1453,19 @@ class TestHttp2:
         assert await _protocol_of(client, http2_url) == 'HTTP/2.0'
         client.close()
 
+    @pytest.mark.bhv("alpn014")
+    async def test_calls_over_the_stream_limit_of_an_http2_connection_all_succeed(
+        self, http2_url: str, ca_cert_path: str
+    ) -> None:
+        client = HttpxApiClient(_alpn_options(ca_cert_path).build())
+        await _protocol_of(client, http2_url)
+        # nginx takes 128 concurrent streams on a connection.
+        responses = await asyncio.gather(
+            *(client._send_async('GET', http2_url + '/test/slow', {}, None, None) for _ in range(140))
+        )
+        assert [response.status_code for response in responses] == [200] * 140
+        client.close()
+
     @pytest.mark.bhv("alpn011")
     async def test_a_streamed_request_body_arrives_whole_over_http2(
         self, http2_url: str, ca_cert_path: str

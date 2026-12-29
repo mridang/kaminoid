@@ -3833,7 +3833,8 @@ alpn009 | A retryable status received over HTTP/2 is retried.
 alpn010 | A server-sent event stream is read over HTTP/2.
 alpn011 | A streamed request body arrives whole over HTTP/2.
 alpn012 | A call through an HTTP proxy to a server that offers HTTP/2 succeeds.
-alpn013 | http1Only combined with a caller-supplied HTTP client is refused at construction.
+alpn013 | http1Only combined with a caller-supplied HTTP client is refused at construction. | multi
+alpn014 | Calls over the concurrent-stream limit of an HTTP/2 connection all succeed.
 langelixir881 | Elixir sends a large request body, of known and of unknown length, over HTTP/2, and it arrives whole.
 langelixir882 | Elixir shares one HTTP/2 connection between concurrent calls, and opens another when the server takes no more streams.
 langelixir883 | Elixir ends a call over HTTP/2 with an error status that comes before its large request body has been sent.

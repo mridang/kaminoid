@@ -1582,6 +1582,22 @@ describe("HTTP/2", () => {
     await client.close();
   }, 30000);
 
+  // bhv: alpn014
+  test("calls over the concurrent-stream limit of an HTTP/2 connection all succeed", async () => {
+    const client = new DefaultApiClient(transport().build());
+    await protocolOf(client, env("HTTP2_URL"));
+    // nginx takes 128 concurrent streams on a connection.
+    const responses = await Promise.all(
+      Array.from({ length: 140 }, () =>
+        client.sendRequest("GET", `${env("HTTP2_URL")}/test/slow`, {}, null),
+      ),
+    );
+    expect(responses.map((response) => response.statusCode)).toEqual(
+      Array(140).fill(200),
+    );
+    await client.close();
+  }, 30000);
+
   // bhv: alpn011
   test("a streamed request body arrives whole over HTTP/2", async () => {
     const client = new DefaultApiClient(transport().build());

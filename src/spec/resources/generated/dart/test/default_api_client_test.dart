@@ -1555,6 +1555,26 @@ Future<void> main(List<String> args) async {
     );
 
     test(
+      'calls over the concurrent-stream limit of an HTTP/2 connection all succeed',
+      tags: ['alpn014'],
+      () async {
+        final client = alpnClient();
+        await protocolOf(client, http2Url);
+        // nginx takes 128 concurrent streams on a connection.
+        final responses = await Future.wait(
+          List.generate(
+            140,
+            (_) => client.sendRequest('GET', '$http2Url/test/slow', {}, null),
+          ),
+        );
+        expect(
+          responses.map((r) => r.statusCode),
+          equals(List.filled(140, 200)),
+        );
+      },
+    );
+
+    test(
       'a streamed request body arrives whole over HTTP/2',
       tags: ['alpn011'],
       () async {

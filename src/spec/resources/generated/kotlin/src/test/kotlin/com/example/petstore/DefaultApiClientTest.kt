@@ -1916,6 +1916,26 @@ class DefaultApiClientTest {
             }
 
         @Test
+        @Tag("alpn014")
+        @DisplayName("calls over the concurrent-stream limit of an HTTP/2 connection all succeed")
+        fun callsOverTheStreamLimitOfAnHTTP2ConnectionAllSucceed() =
+            runBlocking<Unit> {
+                DefaultApiClient(pinned().build()).use { client ->
+                    val url = ChasmContainer.getHttp2Url()
+                    protocolOf(client, url)
+                    // nginx takes 128 concurrent streams on a connection.
+                    val statuses =
+                        (1..140)
+                            .map {
+                                async(kotlinx.coroutines.Dispatchers.IO) {
+                                    client.sendRequest("GET", "$url/test/slow", emptyMap(), null).statusCode
+                                }
+                            }.map { it.await() }
+                    assertEquals(List(140) { 200 }, statuses)
+                }
+            }
+
+        @Test
         @Tag("alpn011")
         @DisplayName("a streamed request body arrives whole over HTTP/2")
         fun aStreamedRequestBodyArrivesWholeOverHTTP2() =

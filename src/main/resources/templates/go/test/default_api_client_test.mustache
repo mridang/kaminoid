@@ -3770,6 +3770,29 @@ func TestDefaultApiClient_CancellingOneCallOverHTTP2LeavesACallBesideItToSucceed
 	protocolOf(t, client, http2URL)
 }
 
+// bhv: alpn014
+func TestDefaultApiClient_CallsOverTheStreamLimitOfAnHTTP2ConnectionAllSucceed(t *testing.T) {
+	t.Parallel()
+	client := NewDefaultApiClient(alpnTransport(t, nil))
+	protocolOf(t, client, http2URL)
+	// nginx takes 128 concurrent streams on a connection.
+	results := make(chan error, 140)
+	for range 140 {
+		go func() {
+			resp, err := client.SendRequest("GET", http2URL+"/test/slow", map[string]string{}, nil)
+			if err == nil && resp.StatusCode != 200 {
+				err = fmt.Errorf("status %d", resp.StatusCode)
+			}
+			results <- err
+		}()
+	}
+	for range 140 {
+		if err := <-results; err != nil {
+			t.Errorf("a call over the limit failed: %v", err)
+		}
+	}
+}
+
 // bhv: alpn011
 func TestDefaultApiClient_AStreamedRequestBodyArrivesWholeOverHTTP2(t *testing.T) {
 	t.Parallel()

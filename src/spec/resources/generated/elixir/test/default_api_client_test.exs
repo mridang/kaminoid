@@ -1690,6 +1690,23 @@ defmodule PetstoreClient.DefaultApiClientTest do
     assert response.status_code == 404
   end
 
+  @tag bhv: "alpn014"
+  test "calls over the concurrent-stream limit of an HTTP/2 connection all succeed" do
+    client = alpn_client()
+    url = System.fetch_env!("HTTP2_URL")
+    assert protocol_of(client, url) == "HTTP/2.0"
+
+    # nginx takes 128 concurrent streams on a connection.
+    slow = fn _ ->
+      PetstoreClient.DefaultApiClient.send_request(client, :get, url <> "/test/slow", %{}, nil).status_code
+    end
+
+    statuses =
+      1..140 |> Task.async_stream(slow, max_concurrency: 140, timeout: 30_000) |> Enum.to_list()
+
+    assert statuses == List.duplicate({:ok, 200}, 140)
+  end
+
   @tag bhv: "alpn012"
   test "a call through an HTTP proxy to a server that offers HTTP/2 succeeds" do
     client = alpn_client(proxy: System.fetch_env!("PROXY_URL"))

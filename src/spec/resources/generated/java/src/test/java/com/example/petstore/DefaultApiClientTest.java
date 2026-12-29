@@ -1953,6 +1953,29 @@ class DefaultApiClientTest {
     }
 
     @Test
+    @Tag("alpn014")
+    @DisplayName("calls over the concurrent-stream limit of an HTTP/2 connection all succeed")
+    void callsOverTheStreamLimitOfAnHTTP2ConnectionAllSucceed() throws Exception {
+      try (DefaultApiClient client = new DefaultApiClient(pinned().build());
+          java.util.concurrent.ExecutorService calls =
+              java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
+        String url = ChasmContainer.getHttp2Url();
+        protocolOf(client, url);
+        /* nginx takes 128 concurrent streams on a connection. */
+        java.util.List<java.util.concurrent.Callable<Integer>> slow =
+            java.util.Collections.nCopies(
+                140,
+                () ->
+                    client
+                        .sendRequest("GET", url + "/test/slow", new HashMap<>(), null)
+                        .statusCode());
+        for (java.util.concurrent.Future<Integer> status : calls.invokeAll(slow)) {
+          assertEquals(200, status.get());
+        }
+      }
+    }
+
+    @Test
     @Tag("alpn011")
     @DisplayName("a streamed request body arrives whole over HTTP/2")
     void streamedRequestBodyArrivesWholeOverHTTP2() throws ApiException {

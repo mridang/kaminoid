@@ -1167,6 +1167,23 @@ test('cancelling one call over HTTP/2 leaves a call that runs beside it to succe
     expect(alpnProtocol($client, $url))->toBe('HTTP/2.0');
 })->group('alpn008');
 
+test('calls over the concurrent-stream limit of an HTTP/2 connection all succeed', function (): void {
+    $url = getenv('HTTP2_URL') ?: '';
+    $client = new DefaultApiClient(alpnOptions()->build());
+    $payload = str_repeat('0123456789abcdef', 4096);
+    /* PHP makes one blocking call at a time, so the calls are streamed responses that are all
+     * held open before any is read. nginx takes 128 concurrent streams on a connection. */
+    $calls = [];
+    foreach (range(1, 140) as $ignored) {
+        $calls[] = $client->sendStreaming('POST', $url . '/test/echo', ALPN_OCTETS, $payload);
+    }
+
+    foreach ($calls as $call) {
+        expect($call->headers->getFirstHeader('x-protocol'))->toBe('HTTP/2.0');
+        expect($call->readAll())->toContain($payload);
+    }
+})->group('alpn014');
+
 test('a streamed request body arrives whole over HTTP/2', function (): void {
     $client = new DefaultApiClient(alpnOptions()->build());
     $payload = str_repeat('0123456789abcdef', 4096);

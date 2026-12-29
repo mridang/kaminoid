@@ -2006,6 +2006,32 @@ public class DefaultApiClientTest
         Assert.Equal("HTTP/2.0", await ProtocolOfAsync(client, _fixture.Http2Url));
     }
 
+    [Fact(
+        DisplayName = "calls over the concurrent-stream limit of an HTTP/2 connection all succeed"
+    )]
+    [Trait("bhv", "alpn014")]
+    public async global::System.Threading.Tasks.Task CallsOverTheStreamLimitOfAnHTTP2ConnectionAllSucceed()
+    {
+        using var client = new DefaultApiClient(AlpnOptions().Build());
+        _ = await ProtocolOfAsync(client, _fixture.Http2Url);
+
+        /* nginx takes 128 concurrent streams on a connection. */
+        var responses = await global::System.Threading.Tasks.Task.WhenAll(
+            Enumerable
+                .Range(0, 140)
+                .Select(_ =>
+                    SlowAsync(
+                        client,
+                        _fixture.Http2Url,
+                        null,
+                        TestContext.Current.CancellationToken
+                    )
+                )
+        );
+
+        Assert.All(responses, response => Assert.Equal(200, response.StatusCode));
+    }
+
     [Fact(DisplayName = "a streamed request body arrives whole over HTTP/2")]
     [Trait("bhv", "alpn011")]
     public async global::System.Threading.Tasks.Task AStreamedRequestBodyArrivesWholeOverHTTP2()

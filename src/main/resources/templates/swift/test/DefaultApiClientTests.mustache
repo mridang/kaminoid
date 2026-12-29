@@ -2533,6 +2533,24 @@ private final class HopCounter: @unchecked Sendable {
         _ = try await protocolOf(client, http2Url)
     }
 
+    // bhv: alpn014
+    @Test("calls over the concurrent-stream limit of an HTTP/2 connection all succeed", .enabled(if: testCaTrusted))
+    func testCallsOverTheStreamLimitOfAnHTTP2ConnectionAllSucceed() async throws {
+        let client = try client()
+        _ = try await protocolOf(client, http2Url)
+        // nginx takes 128 concurrent streams on a connection.
+        let statuses = try await withThrowingTaskGroup(of: Int.self) { group in
+            for _ in 0..<140 {
+                group.addTask {
+                    try await client.sendRequest(method: "GET", url: http2Url + "/test/slow", headers: [:], body: nil)
+                        .statusCode
+                }
+            }
+            return try await group.reduce(into: []) { $0.append($1) }
+        }
+        #expect(statuses == Array(repeating: 200, count: 140))
+    }
+
     // bhv: alpn011
     @Test("a streamed request body arrives whole over HTTP/2", .enabled(if: testCaTrusted))
     func testAStreamedRequestBodyArrivesWholeOverHTTP2() async throws {

@@ -539,7 +539,7 @@ Test: `BetterPHPCodegenTest` (every-operation flag, which fields read the enviro
 Rule: `DefaultApiClient` leaves Symfony's `http_version` unset, so the cURL transport asks for HTTP/2 through ALPN on `https` (with fallback to HTTP/1.1) and sends plain `http` as HTTP/1.1 with no `Upgrade: h2c`. Never set `'2.0'`: Symfony applies it to plain `http` too and it is the HTTP/2 request mode, not a fallback preference. `http1Only` sets `'1.1'`. `Client::withHttpClient()` refuses it in a check of its own. A supplied `ApiClient` given to the constructor owns its settings, as it does for proxy and TLS. A libcurl without HTTP/2, and Symfony's `NativeHttpClient` (chosen on Windows when no CA file is known), stay on HTTP/1.1.
 Why: ALPN with fallback is Symfony's default. PHP makes one blocking call at a time, so alpn007 and alpn008 use a response stream that stays open on the connection as the call beside the failing one.
 Where: `default_api_client.mustache`, `transport_options.mustache`, `transport_options_builder.mustache`, `client.mustache`.
-Test: catalogue ids `alpn001` to `alpn013`, in `DefaultApiClientTest`, `BaseApiTest` and `ClientTest`; the standalone HTTP/2 front is started by `tests/bootstrap.php`.
+Test: catalogue ids `alpn001` to `alpn014`, in `DefaultApiClientTest`, `BaseApiTest` and `ClientTest`; the standalone HTTP/2 front is started by `tests/bootstrap.php`.
 
 ## Compiled examples (#111)
 

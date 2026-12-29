@@ -310,6 +310,18 @@ describe Petstore::Client::DefaultApiClient do
       _(client.send_request(:GET, "#{url}/test/echo", {}, nil).status_code).must_equal(200)
     end
 
+    # bhv: alpn014
+    it 'calls over the concurrent-stream limit of an HTTP/2 connection all succeed' do
+      client = alpn_client
+      url = ENV.fetch('HTTP2_URL')
+      client.send_request(:GET, "#{url}/test/echo", {}, nil)
+
+      # nginx takes 128 concurrent streams on a connection.
+      calls = Array.new(140) { Thread.new { client.send_request(:GET, "#{url}/test/slow", {}, nil).status_code } }
+
+      _(calls.map(&:value)).must_equal([200] * 140)
+    end
+
     # bhv: alpn011
     it 'a streamed request body arrives whole over HTTP/2' do
       payload = '0123456789abcdef' * 4096

@@ -367,3 +367,4 @@ swift | opmeta002 | Swift cannot carry an annotation on a method, so the metadat
 dart | opmeta002 | Dart cannot carry an annotation on a method, so the metadata is in the call information and the documentation only (D1140).
 ruby | opmeta002 | Ruby cannot carry an annotation on a method, so the metadata is in the call information and the documentation only (D1140).
 swift | alpn004 | URLSession has no setting for the HTTP protocol version, on the Apple platforms or on Linux, so http1Only cannot keep a call on HTTP/1.1 and build() refuses it (D1151)
+swift | alpn012 | URLSession on Linux cannot use a proxy, so the test is compiled for the Apple platforms only and does not run in CI.
