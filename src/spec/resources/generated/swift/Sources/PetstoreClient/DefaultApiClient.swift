@@ -655,8 +655,13 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
       var next = request
       var followed = 0
       while true {
-        let task = transfer.start(
-          next, in: streamSession, hops: followed, onTask: !ownsSession, source: streamed)
+        let outgoing = next
+        let hops = followed
+        let onTask = !ownsSession
+        let task = await SessionCalls.start {
+          transfer.start(
+            outgoing, in: streamSession, hops: hops, onTask: onTask, source: streamed)
+        }
         let received = try await transfer.awaitResponse()
         if let refusal = policy.takeRedirectError(for: task) {
           throw refusal
@@ -1972,21 +1977,25 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
       }
 
       func cancel() {
-        let current: URLSessionTask? = lock.withLock {
+        lock.withLock {
           cancelled = true
-          return finished ? nil : task
         }
+        SessionCalls.control { self.cancelUnfinished() }
+      }
+
+      /// Checked when the cancel is made, not when it was asked for.
+      private func cancelUnfinished() {
+        let current: URLSessionTask? = lock.withLock { finished ? nil : task }
         current?.cancel()
       }
 
       /// The deadline passed: cancel the task and remember why.
       func expire() {
-        let current: URLSessionTask? = lock.withLock {
+        lock.withLock {
           expired = true
           cancelled = true
-          return finished ? nil : task
         }
-        current?.cancel()
+        SessionCalls.control { self.cancelUnfinished() }
       }
 
       var didExpire: Bool {
@@ -2013,60 +2022,63 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
       return try await withTaskCancellationHandler {
         try await withCheckedThrowingContinuation {
           (continuation: CheckedContinuation<(Data, URLResponse, URLSessionTask), Error>) in
-          let complete: @Sendable (Data?, URLResponse?, Error?) -> Void = { data, response, error in
-            box.finish()
-            if let error = error {
-              /* A body URLSession could not decode arrived with a
-                 response; keep that response so the caller can
-                 report its real status code. */
-              if let urlError = error as? URLError,
-                urlError.code == .cannotDecodeContentData
-                  || urlError.code == .cannotDecodeRawData,
-                let http = (response ?? box.current?.response) as? HTTPURLResponse
-              {
-                continuation.resume(throwing: UndecodableBody(response: http, urlError: urlError))
+          SessionCalls.later {
+            let complete: @Sendable (Data?, URLResponse?, Error?) -> Void = {
+              data, response, error in
+              box.finish()
+              if let error = error {
+                /* A body URLSession could not decode arrived with a
+                   response; keep that response so the caller can
+                   report its real status code. */
+                if let urlError = error as? URLError,
+                  urlError.code == .cannotDecodeContentData
+                    || urlError.code == .cannotDecodeRawData,
+                  let http = (response ?? box.current?.response) as? HTTPURLResponse
+                {
+                  continuation.resume(throwing: UndecodableBody(response: http, urlError: urlError))
+                  return
+                }
+                continuation.resume(throwing: error)
                 return
               }
-              continuation.resume(throwing: error)
-              return
+              guard let data = data, let response = response, let task = box.current else {
+                continuation.resume(throwing: URLError(.badServerResponse))
+                return
+              }
+              continuation.resume(returning: (data, response, task))
             }
-            guard let data = data, let response = response, let task = box.current else {
-              continuation.resume(throwing: URLError(.badServerResponse))
-              return
-            }
-            continuation.resume(returning: (data, response, task))
-          }
-          /* With a response size limit the body is read by the bounded
-             delegate, chunk by chunk, instead of by the completion
-             handler, which would hold all of it first. */
-          let task: URLSessionDataTask
-          if let bounded = bounded {
-            task = session.dataTask(with: request)
-            bounded.track(task, completion: complete)
-          } else {
-            task = session.dataTask(with: request, completionHandler: complete)
-          }
-          /* A caller-supplied session has no SDK delegate of its own, so
-             the SDK's redirect rules ride on the task itself. */
-          if let taskDelegate = taskDelegate {
-            task.delegate = taskDelegate
-          }
-          redirects?.remember(
-            body: request.httpBody, source: source, hops: redirectsFollowed, for: task)
-          /* A task that is never resumed never calls its completion
-             handler, so resuming the continuation here is the only
-             resume on this path. */
-          guard box.install(task) else {
-            continuation.resume(throwing: CancellationError())
-            return
-          }
-          #if canImport(FoundationNetworking)
-            /* Foundation on Linux hands the body to the delegate of the session only. */
+            /* With a response size limit the body is read by the bounded
+               delegate, chunk by chunk, instead of by the completion
+               handler, which would hold all of it first. */
+            let task: URLSessionDataTask
             if let bounded = bounded {
-              (session.delegate as? SessionDelegate)?.route(task, to: bounded)
+              task = session.dataTask(with: request)
+              bounded.track(task, completion: complete)
+            } else {
+              task = session.dataTask(with: request, completionHandler: complete)
             }
-          #endif
-          task.resume()
+            /* A caller-supplied session has no SDK delegate of its own, so
+               the SDK's redirect rules ride on the task itself. */
+            if let taskDelegate = taskDelegate {
+              task.delegate = taskDelegate
+            }
+            redirects?.remember(
+              body: request.httpBody, source: source, hops: redirectsFollowed, for: task)
+            /* A task that is never resumed never calls its completion
+               handler, so resuming the continuation here is the only
+               resume on this path. */
+            guard box.install(task) else {
+              continuation.resume(throwing: CancellationError())
+              return
+            }
+            #if canImport(FoundationNetworking)
+              /* Foundation on Linux hands the body to the delegate of the session only. */
+              if let bounded = bounded {
+                (session.delegate as? SessionDelegate)?.route(task, to: bounded)
+              }
+            #endif
+            task.resume()
+          }
         }
       } onCancel: {
         box.cancel()
