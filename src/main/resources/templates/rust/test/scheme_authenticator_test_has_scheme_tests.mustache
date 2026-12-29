@@ -162,7 +162,7 @@ mod {{module}} {
 {{#rust.when.emptyVariableBhv}}
     #[test]
     /* bhv: {{emptyVariableToken}} */
-    fn an_empty_variable_is_unset_and_fails_naming_it() {
+    fn {{emptyVariableFn}}() {
         with_variables(&empty_all(), || {
             let text = invalid_argument_text({{className}}::new({{{rust.bareArgumentText}}}));
             assert!(text.contains("{{firstEnvName}}"), "{}", text);
@@ -192,7 +192,7 @@ mod {{module}} {
 
     #[test]
     /* bhv: authscheme003 */
-    fn the_pet_store_basic_scheme_fails_at_construction_naming_its_variable_when_it_is_empty() {
+    fn a_scheme_authenticator_fails_at_construction_naming_its_variable_when_it_is_empty() {
         with_variables(&empty_all(), || {
             let text = invalid_argument_text({{className}}::new({{{rust.bareArgumentText}}}));
             assert!(text.contains("{{firstEnvName}}"), "{}", text);

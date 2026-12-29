@@ -561,7 +561,7 @@ async fn a_token_from_a_token_provider_is_sent_under_the_same_bearer_prefix_rule
 
 #[tokio::test(flavor = "multi_thread")]
 /* bhv: authsecret001 */
-async fn a_secret_token_is_sent_as_its_value_and_never_printed() {
+async fn a_credential_given_as_a_secret_is_sent_as_its_plain_value_and_never_printed() {
     use petstore::SecretString;
 
     let auth =

@@ -613,7 +613,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
     end
 
     @tag bhv: "authbasic006"
-    test "the string form of an oauth scheme masks the client secret" do
+    test "the string form of the password scheme masks the client secret and the password" do
       auth = create_authenticator()
 
       refute inspect(auth) =~ "my-client-secret"

@@ -522,7 +522,7 @@ class OAuth2ClientCredentialsAuthenticatorTest {
 
   @Test
   @Tag("authsecret001")
-  @DisplayName("a client secret held as a SecretString is sent as its value and never printed")
+  @DisplayName("a credential given as a secret is sent as its plain value and never printed")
   void secretClientSecretIsSentAsItsValueAndNeverPrinted() {
     AtomicReference<String> capturedBody = new AtomicReference<>();
     ApiClient client =

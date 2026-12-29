@@ -208,7 +208,7 @@ import Testing
     }
 
     // bhv: authbasic006
-    @Test("the string form of an oauth scheme masks the client secret")
+    @Test("the string form of the implicit scheme masks the access token")
     func testTheStringFormOfAnOauthSchemeMasksTheClientSecret() async throws {
         let auth = createAuthenticator()
         try auth.setAccessToken("implicit-tok")

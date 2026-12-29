@@ -278,7 +278,7 @@ test('generated basic scheme wrappers emit the same basic header as the base aut
     expect($wrappers)->toBeGreaterThan(0);
 })->group('authbasic019');
 
-test('the basic wrapper schemes fail at construction naming their variable when it is empty', function (): void {
+test('a scheme authenticator fails at construction naming its variable when it is empty', function (): void {
     assertBasicWrappersRefuseEmptyVariable('username', '', 'wrapper-pass');
 })->group('authscheme003');
 
@@ -458,7 +458,7 @@ test('unusable credentials fail at construction and the password is masked', fun
 })->group('authdigest706');
 {{/phpSupport.digests}}
 
-test('a secret password is accepted like the plain password and sent as its value', function (): void {
+test('a credential given as a secret is sent as its plain value and never printed', function (): void {
     $auth = new BasicAuthenticator('https://api.example.com', 'alice', new \{{invokerPackage}}\{{secretTypeName}}('s3cret'));
     expect($auth->getAuthHeaders()['Authorization'])->toBe('Basic YWxpY2U6czNjcmV0');
     expect(print_r($auth, true))->not->toContain('s3cret');

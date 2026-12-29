@@ -129,7 +129,7 @@ void main() {
     );
 
     test(
-      'every scheme counts an empty environment variable as unset and fails naming it',
+      'every bearer scheme counts an empty environment variable as unset and fails naming it',
       tags: ['authscheme010'],
       () {
         expect(
@@ -1645,7 +1645,7 @@ void main() {
     );
 
     test(
-      'the admin basic scheme fails at construction naming its variable when it is empty',
+      'a scheme authenticator fails at construction naming its variable when it is empty',
       tags: ['authscheme003'],
       () {
         expect(
@@ -2208,7 +2208,7 @@ void main() {
     );
 
     test(
-      'an empty environment variable for the authorization code scheme credential is treated as unset and fails naming the variable',
+      'an empty authorization code environment variable counts as unset and fails naming it',
       tags: ['authscheme015'],
       () {
         expect(
@@ -2233,7 +2233,7 @@ void main() {
       },
     );
     test(
-      'an empty environment variable for the client credentials scheme credential is treated as unset and fails naming the variable',
+      'an empty environment variable for the client credentials scheme counts as unset and fails naming it',
       tags: ['authscheme013'],
       () {
         expect(
@@ -2259,7 +2259,7 @@ void main() {
       },
     );
     test(
-      'an empty environment variable for the implicit scheme credential is treated as unset and fails naming the variable',
+      'every implicit scheme counts an empty environment variable as unset and fails naming it',
       tags: ['authscheme016'],
       () {
         expect(
@@ -2280,7 +2280,7 @@ void main() {
       },
     );
     test(
-      'an empty environment variable for the password scheme credential is treated as unset and fails naming the variable',
+      'an empty password scheme variable counts as unset and fails naming it',
       tags: ['authscheme014'],
       () {
         expect(
@@ -2305,7 +2305,7 @@ void main() {
       },
     );
     test(
-      'an empty environment variable for the client credentials scheme credential is treated as unset and fails naming the variable',
+      'an empty environment variable for the client credentials scheme counts as unset and fails naming it',
       tags: ['authscheme013'],
       () {
         expect(
@@ -2329,7 +2329,7 @@ void main() {
       },
     );
     test(
-      'an empty environment variable for the client credentials scheme credential is treated as unset and fails naming the variable',
+      'an empty environment variable for the client credentials scheme counts as unset and fails naming it',
       tags: ['authscheme013'],
       () {
         expect(
@@ -2353,7 +2353,7 @@ void main() {
       },
     );
     test(
-      'an empty environment variable for the authorization code scheme credential is treated as unset and fails naming the variable',
+      'an empty authorization code environment variable counts as unset and fails naming it',
       tags: ['authscheme015'],
       () {
         expect(
@@ -2376,7 +2376,7 @@ void main() {
       },
     );
     test(
-      'the SsoAuthAuthenticator treats an empty environment variable as unset and names it',
+      'an empty sso auth credential variable makes construction fail and the error names it',
       tags: ['authscheme008'],
       () {
         expect(
@@ -2399,7 +2399,7 @@ void main() {
       },
     );
     test(
-      'an empty environment variable for the authorization code scheme credential is treated as unset and fails naming the variable',
+      'an empty authorization code environment variable counts as unset and fails naming it',
       tags: ['authscheme015'],
       () {
         expect(

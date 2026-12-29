@@ -427,7 +427,7 @@ class BearerAuthenticatorTest {
 
   @Test
   @Tag("authsecret001")
-  @DisplayName("a secret token is sent as its value and never printed")
+  @DisplayName("a credential given as a secret is sent as its plain value and never printed")
   void secretTokenIsSentAsTheSameHeader() {
     BearerAuthenticator auth = new BearerAuthenticator(HOST, new SecretString("tok-1"));
     assertEquals("Bearer tok-1", auth.getAuthHeaders().get("Authorization"));

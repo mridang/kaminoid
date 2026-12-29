@@ -2436,27 +2436,27 @@ func TestSchemeAuthenticator_PetStoreBearerAuthenticatorAnEmptyEnvironmentTokenC
 }
 
 // bhv: authscheme004
-func TestSchemeAuthenticator_AdminBasicAuthenticator_FailsNamingAVariableThatIsEmptyOrUnset(t *testing.T) {
+func TestSchemeAuthenticator_AdminBasicAuthenticator_AnEmptyEnvironmentVariableForTheAdminBasicSchemeCountsAsUnsetAndFailsNamingIt(t *testing.T) {
 	schemeAdminBasicAuthenticatorFailsNamingVariable(t)
 }
 
 // bhv: authscheme005
-func TestSchemeAuthenticator_ApiKeyHeaderAuthenticator_FailsNamingAVariableThatIsEmptyOrUnset(t *testing.T) {
+func TestSchemeAuthenticator_ApiKeyHeaderAuthenticator_TheApiKeyHeaderSchemeTreatsAnEmptyVariableAsUnsetAndNamesIt(t *testing.T) {
 	schemeApiKeyHeaderAuthenticatorFailsNamingVariable(t)
 }
 
 // bhv: authscheme006
-func TestSchemeAuthenticator_ApiKeyQueryAuthenticator_FailsNamingAVariableThatIsEmptyOrUnset(t *testing.T) {
+func TestSchemeAuthenticator_ApiKeyQueryAuthenticator_AnEmptyEnvironmentVariableForTheApiKeyQuerySchemeCountsAsUnset(t *testing.T) {
 	schemeApiKeyQueryAuthenticatorFailsNamingVariable(t)
 }
 
 // bhv: authscheme007
-func TestSchemeAuthenticator_SessionCookieAuthenticator_FailsNamingAVariableThatIsEmptyOrUnset(t *testing.T) {
+func TestSchemeAuthenticator_SessionCookieAuthenticator_AnEmptySessionCookieVariableCountsAsUnsetAndFailsNamingIt(t *testing.T) {
 	schemeSessionCookieAuthenticatorFailsNamingVariable(t)
 }
 
 // bhv: authscheme008
-func TestSchemeAuthenticator_SsoAuthAuthenticator_FailsNamingAVariableThatIsEmptyOrUnset(t *testing.T) {
+func TestSchemeAuthenticator_SsoAuthAuthenticator_AnEmptySsoAuthCredentialVariableMakesConstructionFailAndTheErrorNamesIt(t *testing.T) {
 	schemeSsoAuthAuthenticatorFailsNamingVariable(t)
 }
 
@@ -2492,52 +2492,52 @@ func TestSchemeAuthenticator_EachPerSchemeAuthenticatorFailsNamingAVariableThatI
 }
 
 // bhv: authscheme011
-func TestSchemeAuthenticator_ServiceTokenAuthenticator_FailsNamingAVariableThatIsEmptyOrUnsetByIdentifier(t *testing.T) {
+func TestSchemeAuthenticator_ServiceTokenAuthenticator_AnEmptyEnvironmentVariableForASecondBearerSchemeCountsAsUnsetAndFailsNamingIt(t *testing.T) {
 	schemeServiceTokenAuthenticatorFailsByIdentifier(t)
 }
 
 // bhv: authscheme012
-func TestSchemeAuthenticator_InternalApiKeyAuthenticator_FailsNamingAVariableThatIsEmptyOrUnsetByIdentifier(t *testing.T) {
+func TestSchemeAuthenticator_InternalApiKeyAuthenticator_TheInternalApiKeySchemeTreatsAnEmptyVariableAsUnsetAndNamesIt(t *testing.T) {
 	schemeInternalApiKeyAuthenticatorFailsByIdentifier(t)
 }
 
 // bhv: authscheme013
-func TestSchemeAuthenticator_MachineAuthClientCredentialsAuthenticator_FailsNamingAVariableThatIsEmptyOrUnsetByIdentifier(t *testing.T) {
+func TestSchemeAuthenticator_MachineAuthClientCredentialsAuthenticator_AnEmptyEnvironmentVariableForTheClientCredentialsSchemeCountsAsUnsetAndFailsNamingIt(t *testing.T) {
 	schemeMachineAuthClientCredentialsAuthenticatorFailsByIdentifier(t)
 }
 
 // bhv: authscheme014
-func TestSchemeAuthenticator_LegacyAuthPasswordAuthenticator_FailsNamingAVariableThatIsEmptyOrUnsetByIdentifier(t *testing.T) {
+func TestSchemeAuthenticator_LegacyAuthPasswordAuthenticator_AnEmptyPasswordSchemeVariableCountsAsUnsetAndFailsNamingIt(t *testing.T) {
 	schemeLegacyAuthPasswordAuthenticatorFailsByIdentifier(t)
 }
 
 // bhv: authscheme015
-func TestSchemeAuthenticator_UserAuthAuthorizationCodeAuthenticator_FailsNamingAVariableThatIsEmptyOrUnsetByIdentifier(t *testing.T) {
+func TestSchemeAuthenticator_UserAuthAuthorizationCodeAuthenticator_AnEmptyAuthorizationCodeEnvironmentVariableCountsAsUnsetAndFailsNamingIt(t *testing.T) {
 	schemeUserAuthAuthorizationCodeAuthenticatorFailsByIdentifier(t)
 }
 
 // bhv: authscheme016
-func TestSchemeAuthenticator_BrowserAuthImplicitAuthenticator_FailsNamingAVariableThatIsEmptyOrUnsetByIdentifier(t *testing.T) {
+func TestSchemeAuthenticator_BrowserAuthImplicitAuthenticator_EveryImplicitSchemeCountsAnEmptyEnvironmentVariableAsUnsetAndFailsNamingIt(t *testing.T) {
 	schemeBrowserAuthImplicitAuthenticatorFailsByIdentifier(t)
 }
 
 // bhv: authscheme015
-func TestSchemeAuthenticator_AdoptionAuthAuthorizationCodeAuthenticator_FailsNamingAVariableThatIsEmptyOrUnsetByIdentifier(t *testing.T) {
+func TestSchemeAuthenticator_AdoptionAuthAuthorizationCodeAuthenticator_AnEmptyAuthorizationCodeEnvironmentVariableCountsAsUnsetAndFailsNamingIt(t *testing.T) {
 	schemeAdoptionAuthAuthorizationCodeAuthenticatorFailsByIdentifier(t)
 }
 
 // bhv: authscheme015
-func TestSchemeAuthenticator_PkceAuthAuthorizationCodeAuthenticator_FailsNamingAVariableThatIsEmptyOrUnsetByIdentifier(t *testing.T) {
+func TestSchemeAuthenticator_PkceAuthAuthorizationCodeAuthenticator_AnEmptyAuthorizationCodeEnvironmentVariableCountsAsUnsetAndFailsNamingIt(t *testing.T) {
 	schemePkceAuthAuthorizationCodeAuthenticatorFailsByIdentifier(t)
 }
 
 // bhv: authscheme013
-func TestSchemeAuthenticator_AdoptionClientAuthClientCredentialsAuthenticator_FailsNamingAVariableThatIsEmptyOrUnsetByIdentifier(t *testing.T) {
+func TestSchemeAuthenticator_AdoptionClientAuthClientCredentialsAuthenticator_AnEmptyEnvironmentVariableForTheClientCredentialsSchemeCountsAsUnsetAndFailsNamingIt(t *testing.T) {
 	schemeAdoptionClientAuthClientCredentialsAuthenticatorFailsByIdentifier(t)
 }
 
 // bhv: authscheme013
-func TestSchemeAuthenticator_PartnerAuthClientCredentialsAuthenticator_FailsNamingAVariableThatIsEmptyOrUnsetByIdentifier(t *testing.T) {
+func TestSchemeAuthenticator_PartnerAuthClientCredentialsAuthenticator_AnEmptyEnvironmentVariableForTheClientCredentialsSchemeCountsAsUnsetAndFailsNamingIt(t *testing.T) {
 	schemePartnerAuthClientCredentialsAuthenticatorFailsByIdentifier(t)
 }
 
@@ -2567,7 +2567,7 @@ func TestSchemeAuthenticator_EachPerSchemeAuthenticatorFailsNamingItsIdentifierV
 }
 
 // bhv: authscheme010
-func TestSchemeAuthenticator_PetStoreBearerAuthenticatorAnEmptyBearerSchemeEnvironmentVariableCountsAsUnsetAndFailsNamingIt(t *testing.T) {
+func TestSchemeAuthenticator_PetStoreBearerAuthenticator_EveryBearerSchemeCountsAnEmptyEnvironmentVariableAsUnsetAndFailsNamingIt(t *testing.T) {
 	schemePetStoreBearerAuthenticatorFailsByMode(t)
 }
 
@@ -2616,7 +2616,7 @@ func TestSchemeAuthenticator_EachPerSchemeAuthenticatorFailsNamingTheVariableOfI
 
 // An empty environment variable fails construction without arguments, and the error names that variable.
 // bhv: authscheme003
-func TestSchemeAuthenticator_PetStoreBasicAuthenticatorASchemeAuthenticatorFailsAtConstructionNamingItsVariableWhenItIsEmpty(t *testing.T) {
+func TestSchemeAuthenticator_PetStoreBasicAuthenticator_ASchemeAuthenticatorFailsAtConstructionNamingItsVariableWhenItIsEmpty(t *testing.T) {
 	for i, variable := range schemePetStoreBasicAuthenticatorVariables {
 		t.Run(schemePetStoreBasicAuthenticatorFields[i], func(t *testing.T) {
 			setSchemeEnvironment(t, schemePetStoreBasicAuthenticatorVariables, schemePetStoreBasicAuthenticatorFields, variable, "empty")

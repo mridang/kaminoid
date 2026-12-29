@@ -198,7 +198,7 @@ public sealed class SchemeAuthenticatorTest
         }
     }
 
-    [Fact(DisplayName = "the pet store bearer scheme counts an empty environment variable as unset and fails naming it")]
+    [Fact(DisplayName = "every bearer scheme counts an empty environment variable as unset and fails naming it")]
     [Trait("bhv", "authscheme010")]
     public void ThePetStoreBearerSchemeCountsAnEmptyEnvironmentVariableAsUnsetAndFailsNamingIt()
     {
@@ -362,7 +362,7 @@ public sealed class SchemeAuthenticatorTest
 
 {{#schemeAuthTests}}
 {{#csEmptyVariableTests}}
-    [Fact(DisplayName = "{{className}} treats an empty variable as unset")]
+    [Fact(DisplayName = "{{emptyVariableName}}")]
     [Trait("bhv", "{{emptyVariableBhv}}")]
     public void {{className}}TreatsAnEmptyVariableAsUnset()
     {
@@ -438,7 +438,7 @@ public sealed class SchemeAuthenticatorTest
 {{/schemeAuthTests}}
     }
 
-    [Fact(DisplayName = "the implicit scheme counts an empty environment variable as unset and fails naming it")]
+    [Fact(DisplayName = "every implicit scheme counts an empty environment variable as unset and fails naming it")]
     [Trait("bhv", "authscheme016")]
     public void TheImplicitSchemeCountsAnEmptyEnvironmentVariableAsUnsetAndFailsNamingIt()
     {
@@ -574,7 +574,7 @@ public sealed class SchemeAuthenticatorTest
 {{#schemeAuthTests}}
 {{#csPasswordFlows}}
 
-    [Fact(DisplayName = "{{className}} scheme wrapper sends the spec scopes and urls")]
+    [Fact(DisplayName = "the password scheme wrapper sends the spec scopes and urls")]
     [Trait("bhv", "authoauthtwoauthcode020")]
     public async {{builtin.Task}} {{className}}SchemeWrapperSendsTheSpecScopesAndUrls()
     {
@@ -594,7 +594,7 @@ public sealed class SchemeAuthenticatorTest
 {{/csPasswordFlows}}
 {{#csClientCredentialsFlows}}
 
-    [Fact(DisplayName = "{{className}} scheme wrapper sends the spec scopes to the spec token url")]
+    [Fact(DisplayName = "scheme wrapper sends the spec scopes to the spec token url")]
     [Trait("bhv", "authoauthtwoclientcred009")]
     public async {{builtin.Task}} {{className}}SchemeWrapperSendsTheSpecScopesToTheSpecTokenUrl()
     {
@@ -614,7 +614,7 @@ public sealed class SchemeAuthenticatorTest
 {{/csClientCredentialsFlows}}
 {{#csAuthorizationCodeFlows}}
 
-    [Fact(DisplayName = "{{className}} scheme wrapper sends the spec scopes and urls")]
+    [Fact(DisplayName = "the authorization code scheme wrapper sends the spec scopes and urls")]
     [Trait("bhv", "authoauthtwoauthcode020")]
     public void {{className}}SchemeWrapperSendsTheSpecScopesAndUrls()
     {
@@ -632,7 +632,7 @@ public sealed class SchemeAuthenticatorTest
 {{/csAuthorizationCodeFlows}}
 {{#csImplicitFlows}}
 
-    [Fact(DisplayName = "{{className}} generated scheme wrapper uses its spec url and scopes")]
+    [Fact(DisplayName = "a generated scheme wrapper builds its authorization url from the spec")]
     [Trait("bhv", "authoauthtwoimplicit006")]
     public void {{className}}GeneratedSchemeWrapperUsesItsSpecUrlAndScopes()
     {

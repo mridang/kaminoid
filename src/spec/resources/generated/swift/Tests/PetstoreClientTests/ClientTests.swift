@@ -1277,7 +1277,7 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
   }
 
   // bhv: authscheme003
-  @Test("PetStoreBasicAuthenticator treats an empty variable as unset")
+  @Test("a scheme authenticator fails at construction naming its variable when it is empty")
   func testPetStoreBasicAuthenticatorTreatsAnEmptyVariableAsUnset() {
     let missing = ConfigurationException.invalidArgument(
       "Missing the credential 'username': pass it, or set the SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME environment variable"
@@ -1292,7 +1292,8 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
     }
   }
   // bhv: authscheme004
-  @Test("AdminBasicAuthenticator treats an empty variable as unset")
+  @Test(
+    "an empty environment variable for the admin basic scheme counts as unset and fails naming it")
   func testAdminBasicAuthenticatorTreatsAnEmptyVariableAsUnset() {
     let missing = ConfigurationException.invalidArgument(
       "Missing the credential 'username': pass it, or set the SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME environment variable"
@@ -1307,7 +1308,7 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
     }
   }
   // bhv: authscheme010
-  @Test("PetStoreBearerAuthenticator treats an empty variable as unset")
+  @Test("every bearer scheme counts an empty environment variable as unset and fails naming it")
   func testPetStoreBearerAuthenticatorTreatsAnEmptyVariableAsUnset() {
     let missing = ConfigurationException.invalidArgument(
       "Missing the credential 'token': pass it, or set the SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN environment variable"
@@ -1319,7 +1320,8 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
     }
   }
   // bhv: authscheme011
-  @Test("ServiceTokenAuthenticator treats an empty variable as unset")
+  @Test(
+    "an empty environment variable for a second bearer scheme counts as unset and fails naming it")
   func testServiceTokenAuthenticatorTreatsAnEmptyVariableAsUnset() {
     let missing = ConfigurationException.invalidArgument(
       "Missing the credential 'token': pass it, or set the SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN environment variable"
@@ -1331,7 +1333,7 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
     }
   }
   // bhv: authscheme005
-  @Test("ApiKeyHeaderAuthenticator treats an empty variable as unset")
+  @Test("the api key header scheme treats an empty variable as unset and names it")
   func testApiKeyHeaderAuthenticatorTreatsAnEmptyVariableAsUnset() {
     let missing = ConfigurationException.invalidArgument(
       "Missing the credential 'apiKey': pass it, or set the SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY environment variable"
@@ -1343,7 +1345,7 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
     }
   }
   // bhv: authscheme012
-  @Test("InternalApiKeyAuthenticator treats an empty variable as unset")
+  @Test("the internal api key scheme treats an empty variable as unset and names it")
   func testInternalApiKeyAuthenticatorTreatsAnEmptyVariableAsUnset() {
     let missing = ConfigurationException.invalidArgument(
       "Missing the credential 'apiKey': pass it, or set the SWAGGER_PETSTORE_OPEN_API_3_0_INTERNAL_API_KEY_API_KEY environment variable"
@@ -1355,7 +1357,7 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
     }
   }
   // bhv: authscheme006
-  @Test("ApiKeyQueryAuthenticator treats an empty variable as unset")
+  @Test("an empty environment variable for the api key query scheme counts as unset")
   func testApiKeyQueryAuthenticatorTreatsAnEmptyVariableAsUnset() {
     let missing = ConfigurationException.invalidArgument(
       "Missing the credential 'apiKey': pass it, or set the SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_QUERY_API_KEY environment variable"
@@ -1367,7 +1369,7 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
     }
   }
   // bhv: authscheme007
-  @Test("SessionCookieAuthenticator treats an empty variable as unset")
+  @Test("an empty session cookie variable counts as unset and fails naming it")
   func testSessionCookieAuthenticatorTreatsAnEmptyVariableAsUnset() {
     let missing = ConfigurationException.invalidArgument(
       "Missing the credential 'apiKey': pass it, or set the SWAGGER_PETSTORE_OPEN_API_3_0_SESSION_COOKIE_API_KEY environment variable"
@@ -1379,7 +1381,9 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
     }
   }
   // bhv: authscheme013
-  @Test("MachineAuthClientCredentialsAuthenticator treats an empty variable as unset")
+  @Test(
+    "an empty environment variable for the client credentials scheme counts as unset and fails naming it"
+  )
   func testMachineAuthClientCredentialsAuthenticatorTreatsAnEmptyVariableAsUnset() {
     let missing = ConfigurationException.invalidArgument(
       "Missing the credential 'clientId': pass it, or set the SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID environment variable"
@@ -1394,7 +1398,7 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
     }
   }
   // bhv: authscheme014
-  @Test("LegacyAuthPasswordAuthenticator treats an empty variable as unset")
+  @Test("an empty password scheme variable counts as unset and fails naming it")
   func testLegacyAuthPasswordAuthenticatorTreatsAnEmptyVariableAsUnset() {
     let missing = ConfigurationException.invalidArgument(
       "Missing the credential 'clientId': pass it, or set the SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_ID environment variable"
@@ -1412,7 +1416,7 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
     }
   }
   // bhv: authscheme015
-  @Test("UserAuthAuthorizationCodeAuthenticator treats an empty variable as unset")
+  @Test("an empty authorization code environment variable counts as unset and fails naming it")
   func testUserAuthAuthorizationCodeAuthenticatorTreatsAnEmptyVariableAsUnset() {
     let missing = ConfigurationException.invalidArgument(
       "Missing the credential 'clientId': pass it, or set the SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_ID environment variable"
@@ -1428,7 +1432,7 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
     }
   }
   // bhv: authscheme016
-  @Test("BrowserAuthImplicitAuthenticator treats an empty variable as unset")
+  @Test("every implicit scheme counts an empty environment variable as unset and fails naming it")
   func testBrowserAuthImplicitAuthenticatorTreatsAnEmptyVariableAsUnset() {
     let missing = ConfigurationException.invalidArgument(
       "Missing the credential 'clientId': pass it, or set the SWAGGER_PETSTORE_OPEN_API_3_0_BROWSER_AUTH_CLIENT_ID environment variable"
@@ -1440,7 +1444,7 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
     }
   }
   // bhv: authscheme008
-  @Test("SsoAuthAuthenticator treats an empty variable as unset")
+  @Test("an empty sso auth credential variable makes construction fail and the error names it")
   func testSsoAuthAuthenticatorTreatsAnEmptyVariableAsUnset() {
     let missing = ConfigurationException.invalidArgument(
       "Missing the credential 'clientId': pass it, or set the SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_ID environment variable"

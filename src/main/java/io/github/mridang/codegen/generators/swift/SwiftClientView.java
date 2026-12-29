@@ -436,6 +436,7 @@ public final class SwiftClientView {
             wrappers.add(Map.of(
                     "className", Objects.toString(entry.get("className"), ""),
                     "envVars", variables,
+                    "emptyVariableName", Objects.toString(entry.get("emptyVariableName"), ""),
                     "firstEnvVars", variables.isEmpty() ? List.of() : OptionalBlock.of(variables.getFirst()),
                     "metadataUrlTests", OptionalBlock.of(OptionalBlock.isSet(entry.get("metadataUrlTest"))
                             ? literalOf(entry.get("oauth2MetadataUrl"))

@@ -370,7 +370,7 @@ func TestBearerAuthenticator_ABearerTokenWithAnInnerSpaceOrTabIsSentAsItIs(t *te
 }
 
 // bhv: authsecret001
-func TestBearerAuthenticator_ASecretTokenIsSentAsItsValueAndNeverPrinted(t *testing.T) {
+func TestBearerAuthenticator_ACredentialGivenAsASecretIsSentAsItsPlainValueAndNeverPrinted(t *testing.T) {
 	t.Parallel()
 	a, err := auth.NewBearerAuthenticatorFromSecret("https://api.example.com", secret.NewSecretString("opaque-value"))
 	if err != nil {

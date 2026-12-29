@@ -223,7 +223,7 @@ class TestOAuth2ClientCredentialsAuthenticator:
         assert decoded == "id%2Bwith%2Fspecial:secret%26with%3Dstuff"
 
     @pytest.mark.bhv("authbasic006")
-    def test_the_client_credentials_authenticator_hides_its_secrets_when_printed(
+    def test_the_string_form_of_a_client_credentials_authenticator_masks_the_client_secret(
         self,
     ) -> None:
         """The repr masks the client_secret as ``***`` and never leaks it."""

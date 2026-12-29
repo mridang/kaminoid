@@ -932,9 +932,7 @@ class TestOAuth2TokenManager:
 
     @pytest.mark.parametrize("token_type", ["bearer", "Bearer", "BEARER", None])
     @pytest.mark.bhv("authoauthtwotokenmgr002")
-    def test_a_bearer_token_type_is_accepted_in_any_letter_case(
-        self, token_type: Any
-    ) -> None:
+    def test_a_bearer_or_absent_token_type_is_accepted(self, token_type: Any) -> None:
         manager = OAuth2TokenManager()
         api_client = _ScriptedApiClient()
         payload: dict[str, Any] = {"access_token": "tok", "expires_in": 3600}
@@ -1222,7 +1220,7 @@ class TestRefreshGrant:
         ],
     )
     @pytest.mark.bhv("authoauthtwotokenmgr005")
-    def test_an_oversized_lifetime_is_clamped_rather_than_overflowing(
+    def test_an_expires_in_beyond_one_year_is_clamped_to_one_year(
         self, expires_in: str, expected_fetches: int
     ) -> None:
         # A server-supplied lifetime too large for date arithmetic is clamped to
@@ -2283,7 +2281,7 @@ class TestOAuth2DeviceAuthorizationAuthenticator:
         assert "device-token" not in repr(auth)
 
     @pytest.mark.bhv("authoauthtwodevice707")
-    def test_an_expired_token_with_no_refresh_token_fails_locally_with_no_token_request(
+    def test_an_expired_device_token_with_no_refresh_token_fails_locally_and_sends_nothing(
         self, fake_clock: Any
     ) -> None:
         client = _replies(
@@ -2322,7 +2320,7 @@ class TestOAuth2DeviceAuthorizationAuthenticator:
         )
 
     @pytest.mark.bhv("authoauthtwodevice706")
-    def test_DeviceAuthDeviceAuthorizationAuthenticator_the_generated_device_scheme_wrapper_passes_the_spec_urls_and_scopes_in_declared_order(
+    def test_the_generated_device_scheme_wrapper_passes_the_spec_urls_and_scopes_in_declared_order(
         self, fake_clock: Any
     ) -> None:
         from petstore_client.auth.oauth.device_auth_device_authorization_authenticator import (

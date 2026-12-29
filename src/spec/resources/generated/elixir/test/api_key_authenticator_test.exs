@@ -15,7 +15,7 @@ defmodule PetstoreClient.Auth.ApiKeyAuthenticatorTest do
 
   describe "ApiKeyAuthenticator" do
     @tag bhv: "authsecret001"
-    test "a secret key is sent as its value and never printed" do
+    test "a credential given as a secret is sent as its plain value and never printed" do
       auth =
         ApiKeyAuthenticator.new(
           "https://api.example.com",

@@ -184,7 +184,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2ImplicitAuthenticatorTest do
     end
 
     @tag bhv: "authbasic006"
-    test "the string form of an oauth scheme masks the client secret" do
+    test "the string form of the implicit scheme masks the access token" do
       auth = create_authenticator()
 
       auth =

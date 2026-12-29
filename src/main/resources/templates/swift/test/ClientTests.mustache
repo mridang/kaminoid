@@ -589,7 +589,7 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
 {{#swiftClient.schemeWrappers}}
 {{#emptyVariableTests}}
     // bhv: {{.}}
-    @Test("{{className}} treats an empty variable as unset")
+    @Test("{{emptyVariableName}}")
     func test{{className}}TreatsAnEmptyVariableAsUnset() {
 {{#firstEnvVars}}
         let missing = ConfigurationException.invalidArgument(

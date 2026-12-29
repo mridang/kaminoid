@@ -621,7 +621,7 @@ describe("SchemeAuthenticators", () => {
       .map(([name]) => name);
 
   // bhv: authscheme003
-  it("every scheme fails at construction naming its variable when it is empty", () => {
+  it("a scheme authenticator fails at construction naming its variable when it is empty", () => {
     for (const [, cls, variables] of environmentSchemes) {
       withVariables(
         variables,

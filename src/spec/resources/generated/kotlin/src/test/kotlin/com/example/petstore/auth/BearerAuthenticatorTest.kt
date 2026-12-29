@@ -474,7 +474,7 @@ class BearerAuthenticatorTest {
 
     @Test
     @Tag("authsecret001")
-    @DisplayName("a secret token is sent as its value and never printed")
+    @DisplayName("a credential given as a secret is sent as its plain value and never printed")
     fun aSecretTokenIsSentAsTheSameHeader() =
         runBlocking {
             val auth = BearerAuthenticator("https://api.example.com", SecretString("tok-1"))

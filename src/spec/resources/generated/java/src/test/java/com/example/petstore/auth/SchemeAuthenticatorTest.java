@@ -591,7 +591,7 @@ class SchemeAuthenticatorTest {
 
   @Test
   @Tag("authscheme003")
-  @DisplayName("the admin basic scheme fails at construction naming its variable when it is empty")
+  @DisplayName("a scheme authenticator fails at construction naming its variable when it is empty")
   void theAdminBasicSchemeFailsAtConstructionNamingItsVariableWhenItIsEmpty() {
     {
       IllegalArgumentException ex =

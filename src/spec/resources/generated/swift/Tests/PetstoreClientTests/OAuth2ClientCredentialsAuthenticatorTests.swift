@@ -356,7 +356,7 @@ import Testing
   }
 
   // bhv: authbasic006
-  @Test("the string form of an oauth scheme masks the client secret")
+  @Test("the string form of a client credentials authenticator masks the client secret")
   func testTheStringFormOfAnOauthSchemeMasksTheClientSecret() async {
     let auth = createAuthenticator()
     let description = String(describing: auth)

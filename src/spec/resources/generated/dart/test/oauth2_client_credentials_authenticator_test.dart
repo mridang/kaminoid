@@ -261,7 +261,7 @@ void main() {
     );
 
     test(
-      'the client credentials authenticator hides its secrets when printed',
+      'the string form of a client credentials authenticator masks the client secret',
       tags: ['authbasic006'],
       () {
         final auth = _createAuthenticator();

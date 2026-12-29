@@ -944,7 +944,7 @@ public sealed class SchemeAuthenticatorTest
     }
 
     [Fact(
-        DisplayName = "the pet store bearer scheme counts an empty environment variable as unset and fails naming it"
+        DisplayName = "every bearer scheme counts an empty environment variable as unset and fails naming it"
     )]
     [Trait("bhv", "authscheme010")]
     public void ThePetStoreBearerSchemeCountsAnEmptyEnvironmentVariableAsUnsetAndFailsNamingIt()
@@ -1943,7 +1943,9 @@ public sealed class SchemeAuthenticatorTest
         }
     }
 
-    [Fact(DisplayName = "PetStoreBasicAuthenticator treats an empty variable as unset")]
+    [Fact(
+        DisplayName = "a scheme authenticator fails at construction naming its variable when it is empty"
+    )]
     [Trait("bhv", "authscheme003")]
     public void PetStoreBasicAuthenticatorTreatsAnEmptyVariableAsUnset()
     {
@@ -1967,7 +1969,9 @@ public sealed class SchemeAuthenticatorTest
         }
     }
 
-    [Fact(DisplayName = "AdminBasicAuthenticator treats an empty variable as unset")]
+    [Fact(
+        DisplayName = "an empty environment variable for the admin basic scheme counts as unset and fails naming it"
+    )]
     [Trait("bhv", "authscheme004")]
     public void AdminBasicAuthenticatorTreatsAnEmptyVariableAsUnset()
     {
@@ -1991,7 +1995,33 @@ public sealed class SchemeAuthenticatorTest
         }
     }
 
-    [Fact(DisplayName = "ApiKeyHeaderAuthenticator treats an empty variable as unset")]
+    [Fact(
+        DisplayName = "an empty environment variable for a second bearer scheme counts as unset and fails naming it"
+    )]
+    [Trait("bhv", "authscheme011")]
+    public void ServiceTokenAuthenticatorTreatsAnEmptyVariableAsUnset()
+    {
+        foreach (string variable in ServiceTokenAuthenticatorVariables)
+        {
+            WithEnvironment(
+                Complete(
+                    ServiceTokenAuthenticatorVariables,
+                    ServiceTokenAuthenticatorFields,
+                    variable,
+                    ""
+                ),
+                () =>
+                {
+                    var ex = Assert.Throws<InvalidOperationException>(() =>
+                        new PetstoreClient.Auth.ServiceTokenAuthenticator(Host)
+                    );
+                    Assert.Contains(variable, ex.Message, StringComparison.Ordinal);
+                }
+            );
+        }
+    }
+
+    [Fact(DisplayName = "the api key header scheme treats an empty variable as unset and names it")]
     [Trait("bhv", "authscheme005")]
     public void ApiKeyHeaderAuthenticatorTreatsAnEmptyVariableAsUnset()
     {
@@ -2015,7 +2045,9 @@ public sealed class SchemeAuthenticatorTest
         }
     }
 
-    [Fact(DisplayName = "ApiKeyQueryAuthenticator treats an empty variable as unset")]
+    [Fact(
+        DisplayName = "an empty environment variable for the api key query scheme counts as unset"
+    )]
     [Trait("bhv", "authscheme006")]
     public void ApiKeyQueryAuthenticatorTreatsAnEmptyVariableAsUnset()
     {
@@ -2039,7 +2071,7 @@ public sealed class SchemeAuthenticatorTest
         }
     }
 
-    [Fact(DisplayName = "SessionCookieAuthenticator treats an empty variable as unset")]
+    [Fact(DisplayName = "an empty session cookie variable counts as unset and fails naming it")]
     [Trait("bhv", "authscheme007")]
     public void SessionCookieAuthenticatorTreatsAnEmptyVariableAsUnset()
     {
@@ -2063,7 +2095,9 @@ public sealed class SchemeAuthenticatorTest
         }
     }
 
-    [Fact(DisplayName = "SsoAuthAuthenticator treats an empty variable as unset")]
+    [Fact(
+        DisplayName = "an empty sso auth credential variable makes construction fail and the error names it"
+    )]
     [Trait("bhv", "authscheme008")]
     public void SsoAuthAuthenticatorTreatsAnEmptyVariableAsUnset()
     {
@@ -2257,7 +2291,7 @@ public sealed class SchemeAuthenticatorTest
     }
 
     [Fact(
-        DisplayName = "the implicit scheme counts an empty environment variable as unset and fails naming it"
+        DisplayName = "every implicit scheme counts an empty environment variable as unset and fails naming it"
     )]
     [Trait("bhv", "authscheme016")]
     public void TheImplicitSchemeCountsAnEmptyEnvironmentVariableAsUnsetAndFailsNamingIt()
@@ -2881,9 +2915,7 @@ public sealed class SchemeAuthenticatorTest
         }
     }
 
-    [Fact(
-        DisplayName = "MachineAuthClientCredentialsAuthenticator scheme wrapper sends the spec scopes to the spec token url"
-    )]
+    [Fact(DisplayName = "scheme wrapper sends the spec scopes to the spec token url")]
     [Trait("bhv", "authoauthtwoclientcred009")]
     public async global::System.Threading.Tasks.Task MachineAuthClientCredentialsAuthenticatorSchemeWrapperSendsTheSpecScopesToTheSpecTokenUrl()
     {
@@ -2909,9 +2941,7 @@ public sealed class SchemeAuthenticatorTest
         }
     }
 
-    [Fact(
-        DisplayName = "LegacyAuthPasswordAuthenticator scheme wrapper sends the spec scopes and urls"
-    )]
+    [Fact(DisplayName = "the password scheme wrapper sends the spec scopes and urls")]
     [Trait("bhv", "authoauthtwoauthcode020")]
     public async global::System.Threading.Tasks.Task LegacyAuthPasswordAuthenticatorSchemeWrapperSendsTheSpecScopesAndUrls()
     {
@@ -2939,9 +2969,7 @@ public sealed class SchemeAuthenticatorTest
         }
     }
 
-    [Fact(
-        DisplayName = "UserAuthAuthorizationCodeAuthenticator scheme wrapper sends the spec scopes and urls"
-    )]
+    [Fact(DisplayName = "the authorization code scheme wrapper sends the spec scopes and urls")]
     [Trait("bhv", "authoauthtwoauthcode020")]
     public void UserAuthAuthorizationCodeAuthenticatorSchemeWrapperSendsTheSpecScopesAndUrls()
     {
@@ -2962,9 +2990,7 @@ public sealed class SchemeAuthenticatorTest
         }
     }
 
-    [Fact(
-        DisplayName = "BrowserAuthImplicitAuthenticator generated scheme wrapper uses its spec url and scopes"
-    )]
+    [Fact(DisplayName = "a generated scheme wrapper builds its authorization url from the spec")]
     [Trait("bhv", "authoauthtwoimplicit006")]
     public void BrowserAuthImplicitAuthenticatorGeneratedSchemeWrapperUsesItsSpecUrlAndScopes()
     {
@@ -2983,9 +3009,7 @@ public sealed class SchemeAuthenticatorTest
         }
     }
 
-    [Fact(
-        DisplayName = "AdoptionAuthAuthorizationCodeAuthenticator scheme wrapper sends the spec scopes and urls"
-    )]
+    [Fact(DisplayName = "the authorization code scheme wrapper sends the spec scopes and urls")]
     [Trait("bhv", "authoauthtwoauthcode020")]
     public void AdoptionAuthAuthorizationCodeAuthenticatorSchemeWrapperSendsTheSpecScopesAndUrls()
     {
@@ -3006,9 +3030,7 @@ public sealed class SchemeAuthenticatorTest
         }
     }
 
-    [Fact(
-        DisplayName = "PkceAuthAuthorizationCodeAuthenticator scheme wrapper sends the spec scopes and urls"
-    )]
+    [Fact(DisplayName = "the authorization code scheme wrapper sends the spec scopes and urls")]
     [Trait("bhv", "authoauthtwoauthcode020")]
     public void PkceAuthAuthorizationCodeAuthenticatorSchemeWrapperSendsTheSpecScopesAndUrls()
     {
@@ -3029,9 +3051,7 @@ public sealed class SchemeAuthenticatorTest
         }
     }
 
-    [Fact(
-        DisplayName = "AdoptionClientAuthClientCredentialsAuthenticator scheme wrapper sends the spec scopes to the spec token url"
-    )]
+    [Fact(DisplayName = "scheme wrapper sends the spec scopes to the spec token url")]
     [Trait("bhv", "authoauthtwoclientcred009")]
     public async global::System.Threading.Tasks.Task AdoptionClientAuthClientCredentialsAuthenticatorSchemeWrapperSendsTheSpecScopesToTheSpecTokenUrl()
     {
@@ -3057,9 +3077,7 @@ public sealed class SchemeAuthenticatorTest
         }
     }
 
-    [Fact(
-        DisplayName = "PartnerAuthClientCredentialsAuthenticator scheme wrapper sends the spec scopes to the spec token url"
-    )]
+    [Fact(DisplayName = "scheme wrapper sends the spec scopes to the spec token url")]
     [Trait("bhv", "authoauthtwoclientcred009")]
     public async global::System.Threading.Tasks.Task PartnerAuthClientCredentialsAuthenticatorSchemeWrapperSendsTheSpecScopesToTheSpecTokenUrl()
     {

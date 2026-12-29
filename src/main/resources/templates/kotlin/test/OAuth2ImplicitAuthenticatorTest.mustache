@@ -239,7 +239,7 @@ class OAuth2ImplicitAuthenticatorTest {
 
     @Test
     @Tag("authscheme016")
-    @DisplayName("the implicit scheme counts an empty environment variable as unset and fails naming it")
+    @DisplayName("every implicit scheme counts an empty environment variable as unset and fails naming it")
     fun theImplicitSchemeCountsAnEmptyEnvironmentVariableAsUnsetAndFailsNamingIt() {
         val saved = CredentialEnvironment.lookup
         CredentialEnvironment.lookup = { name -> if (name == "{{envVarPrefix}}_BROWSER_AUTH_CLIENT_ID") "" else null }

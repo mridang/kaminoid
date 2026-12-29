@@ -321,7 +321,7 @@ describe 'BearerAuthenticator', 'token refusal at construction' do
   end
 
   # bhv: authsecret001
-  it 'a secret token is sent as its value and never printed' do
+  it 'a credential given as a secret is sent as its plain value and never printed' do
     auth = Petstore::Client::Auth::BearerAuthenticator.new('https://api.example.com', Petstore::Client::SecretString.new('opaque-value'))
     _(auth.auth_headers).must_equal({ 'Authorization' => 'Bearer opaque-value' })
     _(auth.inspect).wont_include 'opaque-value'

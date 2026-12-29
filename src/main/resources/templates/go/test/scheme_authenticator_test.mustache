@@ -412,7 +412,7 @@ func TestSchemeAuthenticator_{{className}}AnEmptyEnvironmentTokenCountsAsUnsetAn
 {{#goSchemeTests.schemes}}{{#failsNamingIds}}
 
 // bhv: {{.}}
-func TestSchemeAuthenticator_{{className}}_FailsNamingAVariableThatIsEmptyOrUnset(t *testing.T) {
+func TestSchemeAuthenticator_{{className}}_{{failsNamingSchemeName}}(t *testing.T) {
 	scheme{{className}}FailsNamingVariable(t)
 }
 {{/failsNamingIds}}{{/goSchemeTests.schemes}}
@@ -428,7 +428,7 @@ func TestSchemeAuthenticator_EachPerSchemeAuthenticatorFailsNamingAVariableThatI
 {{#goSchemeTests.schemes}}{{#failsIds}}
 
 // bhv: {{.}}
-func TestSchemeAuthenticator_{{className}}_FailsNamingAVariableThatIsEmptyOrUnsetByIdentifier(t *testing.T) {
+func TestSchemeAuthenticator_{{className}}_{{failsNamingName}}(t *testing.T) {
 	scheme{{className}}FailsByIdentifier(t)
 }
 {{/failsIds}}{{/goSchemeTests.schemes}}
@@ -444,7 +444,7 @@ func TestSchemeAuthenticator_EachPerSchemeAuthenticatorFailsNamingItsIdentifierV
 {{#goSchemeTests.schemes}}{{#firstBearers}}
 
 // bhv: authscheme010
-func TestSchemeAuthenticator_{{className}}AnEmptyBearerSchemeEnvironmentVariableCountsAsUnsetAndFailsNamingIt(t *testing.T) {
+func TestSchemeAuthenticator_{{className}}_EveryBearerSchemeCountsAnEmptyEnvironmentVariableAsUnsetAndFailsNamingIt(t *testing.T) {
 	scheme{{className}}FailsByMode(t)
 }
 {{/firstBearers}}{{/goSchemeTests.schemes}}
@@ -461,7 +461,7 @@ func TestSchemeAuthenticator_EachPerSchemeAuthenticatorFailsNamingTheVariableOfI
 
 // An empty environment variable fails construction without arguments, and the error names that variable.
 // bhv: authscheme003
-func TestSchemeAuthenticator_{{className}}ASchemeAuthenticatorFailsAtConstructionNamingItsVariableWhenItIsEmpty(t *testing.T) {
+func TestSchemeAuthenticator_{{className}}_ASchemeAuthenticatorFailsAtConstructionNamingItsVariableWhenItIsEmpty(t *testing.T) {
 	for i, variable := range scheme{{className}}Variables {
 		t.Run(scheme{{className}}Fields[i], func(t *testing.T) {
 			setSchemeEnvironment(t, scheme{{className}}Variables, scheme{{className}}Fields, variable, "empty")

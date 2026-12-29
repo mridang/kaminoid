@@ -926,6 +926,8 @@ public class BetterGoCodegen extends AbstractBetterCodegen {
                         && claimFirstScheme("metadata_url", spec));
         entry.put("oauth2MetadataUrl", ctx.get("oauth2MetadataUrl"));
         entry.put("failsNamingId", nullIfEmpty(FAILS_NAMING_IDS.getOrDefault((String) entry.get("className"), "")));
+        entry.put("failsNamingSchemeName", camelName(emptyVariableTestName(
+                FAILS_NAMING_IDS.getOrDefault((String) entry.get("className"), ""))));
         entry.put("package", spec.isOAuth() ? "oauth" : "auth");
         final boolean isBasic = spec.kind() == SchemeKind.BASIC;
         entry.put("isBasic", isBasic);
@@ -968,7 +970,14 @@ public class BetterGoCodegen extends AbstractBetterCodegen {
         entry.put(
                 "failsId",
                 nullIfEmpty(failsNamingId(spec.baseClass(), isBearer && bearersBefore == 1, isApiKey && apiKeysBefore == 1)));
+        entry.put("failsNamingName", camelName(emptyVariableTestName(
+                Objects.toString(entry.get("failsId"), ""))));
         schemeAuthTests.add(entry);
+    }
+
+    /** A test sentence as the CamelCase tail of a Go test name. */
+    private static String camelName(final String sentence) {
+        return NamingConvention.PASCAL_CASE.apply(sentence.replace(' ', '_'));
     }
 
     /** Null for an absent id, so the template's section tests a real id and not an empty string. */

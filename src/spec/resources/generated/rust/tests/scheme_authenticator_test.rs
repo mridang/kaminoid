@@ -351,7 +351,7 @@ mod pet_store_basic_authenticator {
 
     #[test]
     /* bhv: authscheme003 */
-    fn the_pet_store_basic_scheme_fails_at_construction_naming_its_variable_when_it_is_empty() {
+    fn a_scheme_authenticator_fails_at_construction_naming_its_variable_when_it_is_empty() {
         with_variables(&empty_all(), || {
             let text = invalid_argument_text(PetStoreBasicAuthenticator::new(
                 "https://api.example.com",
@@ -409,7 +409,8 @@ mod admin_basic_authenticator {
 
     #[test]
     /* bhv: authscheme004 */
-    fn an_empty_variable_is_unset_and_fails_naming_it() {
+    fn an_empty_environment_variable_for_the_admin_basic_scheme_counts_as_unset_and_fails_naming_it(
+    ) {
         with_variables(&empty_all(), || {
             let text = invalid_argument_text(AdminBasicAuthenticator::new(
                 "https://api.example.com",
@@ -448,6 +449,22 @@ mod pet_store_bearer_authenticator {
             "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN",
             Some(""),
         )]
+    }
+
+    #[test]
+    /* bhv: authscheme010 */
+    fn every_bearer_scheme_counts_an_empty_environment_variable_as_unset_and_fails_naming_it() {
+        with_variables(&empty_all(), || {
+            let text = invalid_argument_text(PetStoreBearerAuthenticator::new(
+                "https://api.example.com",
+                None,
+            ));
+            assert!(
+                text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN"),
+                "{}",
+                text
+            );
+        });
     }
 
     /// An explicitly passed empty token is kept and refused by the authenticator, not replaced by the environment.
@@ -545,7 +562,8 @@ mod service_token_authenticator {
 
     #[test]
     /* bhv: authscheme011 */
-    fn an_empty_variable_is_unset_and_fails_naming_it() {
+    fn an_empty_environment_variable_for_a_second_bearer_scheme_counts_as_unset_and_fails_naming_it(
+    ) {
         with_variables(&empty_all(), || {
             let text = invalid_argument_text(ServiceTokenAuthenticator::new(
                 "https://api.example.com",
@@ -587,7 +605,7 @@ mod api_key_header_authenticator {
 
     #[test]
     /* bhv: authscheme005 */
-    fn an_empty_variable_is_unset_and_fails_naming_it() {
+    fn the_api_key_header_scheme_treats_an_empty_variable_as_unset_and_names_it() {
         with_variables(&empty_all(), || {
             let text = invalid_argument_text(ApiKeyHeaderAuthenticator::new(
                 "https://api.example.com",
@@ -668,7 +686,7 @@ mod internal_api_key_authenticator {
 
     #[test]
     /* bhv: authscheme012 */
-    fn an_empty_variable_is_unset_and_fails_naming_it() {
+    fn the_internal_api_key_scheme_treats_an_empty_variable_as_unset_and_names_it() {
         with_variables(&empty_all(), || {
             let text = invalid_argument_text(InternalApiKeyAuthenticator::new(
                 "https://api.example.com",
@@ -710,7 +728,7 @@ mod api_key_query_authenticator {
 
     #[test]
     /* bhv: authscheme006 */
-    fn an_empty_variable_is_unset_and_fails_naming_it() {
+    fn an_empty_environment_variable_for_the_api_key_query_scheme_counts_as_unset() {
         with_variables(&empty_all(), || {
             let text = invalid_argument_text(ApiKeyQueryAuthenticator::new(
                 "https://api.example.com",
@@ -752,7 +770,7 @@ mod session_cookie_authenticator {
 
     #[test]
     /* bhv: authscheme007 */
-    fn an_empty_variable_is_unset_and_fails_naming_it() {
+    fn an_empty_session_cookie_variable_counts_as_unset_and_fails_naming_it() {
         with_variables(&empty_all(), || {
             let text = invalid_argument_text(SessionCookieAuthenticator::new(
                 "https://api.example.com",
@@ -821,7 +839,8 @@ mod machine_auth_client_credentials_authenticator {
 
     #[test]
     /* bhv: authscheme013 */
-    fn an_empty_variable_is_unset_and_fails_naming_it() {
+    fn an_empty_environment_variable_for_the_client_credentials_scheme_counts_as_unset_and_fails_naming_it(
+    ) {
         with_variables(&empty_all(), || {
             let text = invalid_argument_text(MachineAuthClientCredentialsAuthenticator::new(
                 "https://api.example.com",
@@ -900,7 +919,7 @@ mod legacy_auth_password_authenticator {
 
     #[test]
     /* bhv: authscheme014 */
-    fn an_empty_variable_is_unset_and_fails_naming_it() {
+    fn an_empty_password_scheme_variable_counts_as_unset_and_fails_naming_it() {
         with_variables(&empty_all(), || {
             let text = invalid_argument_text(LegacyAuthPasswordAuthenticator::new(
                 "https://api.example.com",
@@ -972,7 +991,7 @@ mod user_auth_authorization_code_authenticator {
 
     #[test]
     /* bhv: authscheme015 */
-    fn an_empty_variable_is_unset_and_fails_naming_it() {
+    fn an_empty_authorization_code_environment_variable_counts_as_unset_and_fails_naming_it() {
         with_variables(&empty_all(), || {
             let text = invalid_argument_text(UserAuthAuthorizationCodeAuthenticator::new(
                 "https://api.example.com",
@@ -1016,7 +1035,7 @@ mod browser_auth_implicit_authenticator {
 
     #[test]
     /* bhv: authscheme016 */
-    fn an_empty_variable_is_unset_and_fails_naming_it() {
+    fn every_implicit_scheme_counts_an_empty_environment_variable_as_unset_and_fails_naming_it() {
         with_variables(&empty_all(), || {
             let text = invalid_argument_text(BrowserAuthImplicitAuthenticator::new(
                 "https://api.example.com",
@@ -1079,7 +1098,7 @@ mod sso_auth_authenticator {
 
     #[test]
     /* bhv: authscheme008 */
-    fn an_empty_variable_is_unset_and_fails_naming_it() {
+    fn an_empty_sso_auth_credential_variable_makes_construction_fail_and_the_error_names_it() {
         with_variables(&empty_all(), || {
             let text = invalid_argument_text(SsoAuthAuthenticator::new(
                 "https://api.example.com",

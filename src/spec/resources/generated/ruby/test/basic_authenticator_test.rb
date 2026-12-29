@@ -16,7 +16,7 @@ describe Petstore::Client::Auth::BasicAuthenticator do
   parallelize_me!
 
   # bhv: authsecret001
-  it 'a secret password is accepted like the plain password and sent as its value' do
+  it 'a credential given as a secret is sent as its plain value and never printed' do
     auth = Petstore::Client::Auth::BasicAuthenticator.new('https://api.example.com', 'alice', Petstore::Client::SecretString.new('s3cret'))
     _(auth.auth_headers['Authorization']).must_equal 'Basic YWxpY2U6czNjcmV0'
     _(auth.inspect).wont_include 's3cret'

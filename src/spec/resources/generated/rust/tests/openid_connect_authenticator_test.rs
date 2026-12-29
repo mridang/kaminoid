@@ -799,7 +799,7 @@ fn the_authenticator_reports_the_host_it_was_configured_with() {
 
 #[test]
 /* bhv: authbasic006 */
-fn the_string_form_of_an_oauth_scheme_masks_the_client_secret() {
+fn the_string_form_of_an_openid_connect_authenticator_masks_the_client_secret() {
     let auth = create_authenticator();
     let debug = format!("{:?}", auth);
     assert!(!debug.contains("my-client-secret"));

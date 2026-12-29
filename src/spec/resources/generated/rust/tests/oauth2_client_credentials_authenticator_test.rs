@@ -332,7 +332,7 @@ async fn basic_auth_url_encodes_client_id_and_secret() {
 
 #[test]
 /* bhv: authbasic006 */
-fn the_string_form_of_an_oauth_scheme_masks_the_client_secret() {
+fn the_string_form_of_a_client_credentials_authenticator_masks_the_client_secret() {
     let auth = create_authenticator();
     let debug = format!("{:?}", auth);
     assert!(!debug.contains("my-client-secret"));

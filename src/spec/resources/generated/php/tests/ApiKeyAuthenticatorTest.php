@@ -517,7 +517,7 @@ test('an API key configured for one location is never sent at another location',
     expect($auth->getCookieParams())->toBe([]);
 })->group('misc057');
 
-test('a secret key is accepted like the plain key and sent as its value', function (): void {
+test('a credential given as a secret is sent as its plain value and never printed', function (): void {
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $auth = new ApiKeyAuthenticator('https://api.example.com', 'api_key', new \PetstoreClient\SecretString('abc123'), ApiKeyLocation::QUERY);
     expect($auth->getQueryParams())->toBe(['api_key' => 'abc123']);

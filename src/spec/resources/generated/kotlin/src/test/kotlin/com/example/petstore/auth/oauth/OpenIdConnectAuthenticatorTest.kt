@@ -363,7 +363,7 @@ class OpenIdConnectAuthenticatorTest {
 
     @Test
     @Tag("authoidc016")
-    @DisplayName("a discovery document that does not parse raises the serialization error with no parser detail")
+    @DisplayName("malformed discovery document raises serialization exception")
     fun malformedDiscoveryDocumentRaisesSerializationException() {
         val client = FakeApiClient()
         client.enqueue("{not json")

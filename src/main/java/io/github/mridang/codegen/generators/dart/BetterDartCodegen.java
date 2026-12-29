@@ -968,42 +968,32 @@ public class BetterDartCodegen extends AbstractBetterCodegen implements BarrelFi
         final String baseClass = String.valueOf(fields.getFirst().get("baseClass"));
         final String id;
         final String emptyField;
-        final String description;
         switch (baseClass) {
             case "OpenIdConnectAuthenticator" -> {
                 id = "008";
                 emptyField = "clientId";
-                description = "the " + className
-                        + " treats an empty environment variable as unset and names it";
             }
             case "OAuth2ClientCredentialsAuthenticator" -> {
                 id = "013";
                 emptyField = "clientSecret";
-                description = "an empty environment variable for the client credentials scheme"
-                        + " credential is treated as unset and fails naming the variable";
             }
             case "OAuth2PasswordAuthenticator" -> {
                 id = "014";
                 emptyField = "username";
-                description = "an empty environment variable for the password scheme credential"
-                        + " is treated as unset and fails naming the variable";
             }
             case "OAuth2AuthorizationCodeAuthenticator" -> {
                 id = "015";
                 emptyField = "clientId";
-                description = "an empty environment variable for the authorization code scheme"
-                        + " credential is treated as unset and fails naming the variable";
             }
             case "OAuth2ImplicitAuthenticator" -> {
                 id = "016";
                 emptyField = "clientId";
-                description = "an empty environment variable for the implicit scheme credential"
-                        + " is treated as unset and fails naming the variable";
             }
             default -> {
                 return null;
             }
         }
+        final String description = AbstractBetterCodegen.emptyVariableTestName("authscheme" + id);
         String emptyName = null;
         for (final Map<String, Object> field : fields) {
             if (emptyField.equals(field.get("field"))) {

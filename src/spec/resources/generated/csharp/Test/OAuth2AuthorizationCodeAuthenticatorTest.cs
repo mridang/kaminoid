@@ -428,7 +428,9 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
         Assert.Same(failure, ex);
     }
 
-    [Fact(DisplayName = "a request made before the authorization code is exchanged fails")]
+    [Fact(
+        DisplayName = "a call with an authorization code that was never exchanged fails before it is sent"
+    )]
     [Trait("bhv", "authoauthtwoauthcode027")]
     public async global::System.Threading.Tasks.Task ARequestMadeBeforeTheAuthorizationCodeIsExchangedFails()
     {

@@ -354,7 +354,7 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
 
   @Test
   @Tag("authoauthtwoauthcode010")
-  @DisplayName("an empty authorization code is refused with the canonical message")
+  @DisplayName("exchanging an empty authorization code is refused")
   void exchangingAnEmptyAuthorizationCodeIsRefused() {
     OAuth2AuthorizationCodeAuthenticator auth = createAuthenticator();
     auth.setApiClient(

@@ -627,7 +627,7 @@ class ApiKeyAuthenticatorTest {
 
     @Test
     @Tag("authsecret001")
-    @DisplayName("a key given as a secret is sent as the same value and never printed")
+    @DisplayName("a credential given as a secret is sent as its plain value and never printed")
     fun aSecretKeyIsSentAsTheSameValue() =
         runBlocking {
             val auth =

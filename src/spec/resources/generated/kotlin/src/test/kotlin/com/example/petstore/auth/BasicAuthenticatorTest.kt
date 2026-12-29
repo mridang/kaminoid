@@ -123,7 +123,7 @@ class BasicAuthenticatorTest {
 
     @Test
     @Tag("authscheme003")
-    @DisplayName("the pet store basic scheme fails at construction naming its variable when it is empty")
+    @DisplayName("a scheme authenticator fails at construction naming its variable when it is empty")
     fun thePetStoreBasicSchemeFailsAtConstructionNamingItsVariableWhenItIsEmpty() {
         val env =
             mapOf(
@@ -279,7 +279,7 @@ class BasicAuthenticatorTest {
 
     @Test
     @Tag("authscheme003")
-    @DisplayName("the admin basic scheme fails at construction naming its variable when it is empty")
+    @DisplayName("a scheme authenticator fails at construction naming its variable when it is empty")
     fun theAdminBasicSchemeFailsAtConstructionNamingItsVariableWhenItIsEmpty() {
         val env =
             mapOf(
@@ -295,7 +295,7 @@ class BasicAuthenticatorTest {
 
     @Test
     @Tag("authscheme003")
-    @DisplayName("the basic wrapper schemes fail at construction naming their variable when it is empty")
+    @DisplayName("a scheme authenticator fails at construction naming its variable when it is empty")
     fun theBasicWrapperSchemesFailAtConstructionNamingTheirVariableWhenItIsEmpty() {
         val env =
             mapOf(
@@ -310,8 +310,8 @@ class BasicAuthenticatorTest {
     }
 
     @Test
-    @Tag("authscheme010")
-    @DisplayName("every scheme counts an empty environment variable as unset and fails naming it")
+    @Tag("authscheme003")
+    @DisplayName("a scheme authenticator fails at construction naming its variable when it is empty")
     fun everySchemeCountsAnEmptyEnvironmentVariableAsUnsetAndFailsNamingIt() {
         val env =
             mapOf(
@@ -485,7 +485,7 @@ class BasicAuthenticatorTest {
 
     @Test
     @Tag("authsecret001")
-    @DisplayName("a password given as a secret is sent as the same bytes and never printed")
+    @DisplayName("a credential given as a secret is sent as its plain value and never printed")
     fun aSecretPasswordIsSentAsTheSameBytes() =
         runBlocking {
             val auth = BasicAuthenticator("https://api.example.com", "alice", SecretString("s3cret"))

@@ -225,6 +225,30 @@ public abstract class AbstractBetterCodegen extends DefaultCodegen {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(AbstractBetterCodegen.class);
 
+    /**
+     * The one test name of each empty-variable case of a scheme authenticator, by catalogue id, so
+     * the twelve generated suites call one behaviour by one name.
+     */
+    private static final Map<String, String> EMPTY_VARIABLE_TEST_NAMES = Map.ofEntries(
+            Map.entry("authscheme003", "a scheme authenticator fails at construction naming its variable when it is empty"),
+            Map.entry("authscheme004", "an empty environment variable for the admin basic scheme counts as unset and fails naming it"),
+            Map.entry("authscheme005", "the api key header scheme treats an empty variable as unset and names it"),
+            Map.entry("authscheme006", "an empty environment variable for the api key query scheme counts as unset"),
+            Map.entry("authscheme007", "an empty session cookie variable counts as unset and fails naming it"),
+            Map.entry("authscheme008", "an empty sso auth credential variable makes construction fail and the error names it"),
+            Map.entry("authscheme010", "every bearer scheme counts an empty environment variable as unset and fails naming it"),
+            Map.entry("authscheme011", "an empty environment variable for a second bearer scheme counts as unset and fails naming it"),
+            Map.entry("authscheme012", "the internal api key scheme treats an empty variable as unset and names it"),
+            Map.entry("authscheme013", "an empty environment variable for the client credentials scheme counts as unset and fails naming it"),
+            Map.entry("authscheme014", "an empty password scheme variable counts as unset and fails naming it"),
+            Map.entry("authscheme015", "an empty authorization code environment variable counts as unset and fails naming it"),
+            Map.entry("authscheme016", "every implicit scheme counts an empty environment variable as unset and fails naming it"));
+
+    /** The test name of the empty-variable case with this catalogue id, or empty for none. */
+    public static String emptyVariableTestName(final String id) {
+        return EMPTY_VARIABLE_TEST_NAMES.getOrDefault(id, "");
+    }
+
     /** The literal kind of an enum kind: the raw type a descriptor declares is keyed by it. */
     private static Literal.Kind literalKind(final EnumValueKind kind, final boolean isLong) {
         switch (kind) {

@@ -328,7 +328,7 @@ describe Petstore::Client::Auth::ApiKeyAuthenticator do
   end
 
   # bhv: authsecret001
-  it 'a secret key is accepted like the plain key and sent as its value' do
+  it 'a credential given as a secret is sent as its plain value and never printed' do
     auth = Petstore::Client::Auth::ApiKeyAuthenticator.new(
       'https://api.example.com', 'api_key', Petstore::Client::SecretString.new('abc123'), Petstore::Client::Auth::ApiKeyLocation::QUERY
     )

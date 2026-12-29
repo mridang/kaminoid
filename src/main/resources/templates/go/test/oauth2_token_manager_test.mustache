@@ -476,7 +476,7 @@ func TestOAuth2TokenManager_OnlyTheRefusedTokenIsDroppedAndANewerOneIsKept(t *te
 }
 
 // bhv: authoauthtwotokenmgr030
-func TestOAuth2TokenManager_ThrowsWhenNoApiClientInjected(t *testing.T) {
+func TestOAuth2TokenManager_ACallWithoutAnInjectedApiClientRaisesAnError(t *testing.T) {
 	t.Parallel()
 	manager := oauth.NewOAuth2TokenManager()
 

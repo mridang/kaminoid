@@ -427,7 +427,7 @@ test('when a token provider raises an error the request fails with that same err
     expect(fn () => $auth->getAuthHeaders())->toThrow(\RuntimeException::class, 'provider boom');
 })->group('misc067');
 
-test('a secret token is accepted like the plain token and sent as its value', function (): void {
+test('a credential given as a secret is sent as its plain value and never printed', function (): void {
     $auth = new BearerAuthenticator('https://api.example.com', new \PetstoreClient\SecretString('opaque-value'));
     expect($auth->getAuthHeaders())->toBe(['Authorization' => 'Bearer opaque-value']);
     expect(print_r($auth, true))->not->toContain('opaque-value');

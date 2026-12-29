@@ -771,6 +771,7 @@ public class BetterSwiftCodegen extends AbstractBetterCodegen {
         entry.put("isFirstBearerScheme", spec.kind() == SchemeKind.BEARER
                 && perSchemeAuthEntries.stream().noneMatch(e -> Boolean.TRUE.equals(e.get("isBearerScheme"))));
         entry.put("emptyVariableBhv", EMPTY_VARIABLE_BHV.getOrDefault(className, ""));
+        entry.put("emptyVariableName", emptyVariableTestName(EMPTY_VARIABLE_BHV.getOrDefault(className, "")));
         /* A scheme without its own empty-variable id (the device flow) gets no such test: a
          * test without a catalogue id fails the parity check. */
         entry.put("hasEmptyVariableBhv", EMPTY_VARIABLE_BHV.containsKey(className));

@@ -229,7 +229,7 @@ public class BasicAuthenticatorTest
         Assert.StartsWith("Digest credentials must not contain a line break or NUL", ex.Message, StringComparison.Ordinal);
     }
 
-    [Fact(DisplayName = "an empty username or a double quote fails at construction and the password is masked")]
+    [Fact(DisplayName = "unusable credentials fail at construction and the password is masked")]
     [Trait("bhv", "authdigest706")]
     public void AnEmptyUsernameOrADoubleQuoteFailsAtConstructionAndThePasswordIsMasked()
     {

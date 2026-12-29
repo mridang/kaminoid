@@ -158,16 +158,18 @@ defmodule {{moduleName}}.SchemeAuthenticatorTest do
 
 
 
-  @tag bhv: "authscheme010"
-  test "every scheme counts an empty environment variable as unset and fails naming it" do
-    each_scheme(fn module, vars ->
-      [{_arg, env} | _] = vars
-      System.put_env(env, "")
+  describe "every scheme by its first credential" do
+    @tag bhv: "authscheme003"
+    test "a scheme authenticator fails at construction naming its variable when it is empty" do
+      each_scheme(fn module, vars ->
+        [{_arg, env} | _] = vars
+        System.put_env(env, "")
 
-      error = assert_raise ArgumentError, fn -> build(module, [@host]) end
+        error = assert_raise ArgumentError, fn -> build(module, [@host]) end
 
-      assert Exception.message(error) =~ env
-    end)
+        assert Exception.message(error) =~ env
+      end)
+    end
   end
 
   @tag bhv: "authscheme002"
@@ -223,26 +225,34 @@ defmodule {{moduleName}}.SchemeAuthenticatorTest do
     end
   end
 
-  @tag bhv: "authscheme003"
-  test "every scheme fails at construction naming its variable when it is empty" do
-    Enum.each(@schemes, fn {module, _vars} -> assert_empty_variables_are_named(module) end)
+  describe "every scheme" do
+    @tag bhv: "authscheme003"
+    test "a scheme authenticator fails at construction naming its variable when it is empty" do
+      Enum.each(@schemes, fn {module, _vars} -> assert_empty_variables_are_named(module) end)
+    end
   end
 
-  @tag bhv: "authscheme003"
-  test "the admin basic scheme fails at construction naming its variable when it is empty" do
-    assert_empty_variables_are_named({{moduleName}}.Auth.AdminBasicAuthenticator)
+  describe "the admin basic scheme" do
+    @tag bhv: "authscheme003"
+    test "a scheme authenticator fails at construction naming its variable when it is empty" do
+      assert_empty_variables_are_named({{moduleName}}.Auth.AdminBasicAuthenticator)
+    end
   end
 
-  @tag bhv: "authscheme003"
-  test "the basic wrapper schemes fail at construction naming their variable when it is empty" do
-    for {module, _user_env, _pass_env} <- @basic_schemes, do: assert_empty_variables_are_named(module)
+  describe "the basic wrapper schemes" do
+    @tag bhv: "authscheme003"
+    test "a scheme authenticator fails at construction naming its variable when it is empty" do
+      for {module, _user_env, _pass_env} <- @basic_schemes, do: assert_empty_variables_are_named(module)
+    end
   end
 
 
-  @tag bhv: "authscheme003"
-  test "the pet store basic scheme fails at construction naming its variable when it is empty" do
-    [{module, _user_env, _pass_env} | _] = @basic_schemes
-    assert_empty_variables_are_named(module)
+  describe "the pet store basic scheme" do
+    @tag bhv: "authscheme003"
+    test "a scheme authenticator fails at construction naming its variable when it is empty" do
+      [{module, _user_env, _pass_env} | _] = @basic_schemes
+      assert_empty_variables_are_named(module)
+    end
   end
 
   @tag bhv: "authscheme004"
@@ -296,9 +306,11 @@ defmodule {{moduleName}}.SchemeAuthenticatorTest do
     assert_empty_variables_are_named({{moduleName}}.Auth.OAuth.BrowserAuthImplicitAuthenticator)
   end
 
-  @tag bhv: "authscheme016"
-  test "the implicit scheme counts an empty environment variable as unset and fails naming it" do
-    assert_empty_variables_are_named({{moduleName}}.Auth.OAuth.BrowserAuthImplicitAuthenticator)
+  describe "the browser implicit scheme" do
+    @tag bhv: "authscheme016"
+    test "every implicit scheme counts an empty environment variable as unset and fails naming it" do
+      assert_empty_variables_are_named({{moduleName}}.Auth.OAuth.BrowserAuthImplicitAuthenticator)
+    end
   end
 
   # The variables a generic authenticator once fell back to are set, and are not read.

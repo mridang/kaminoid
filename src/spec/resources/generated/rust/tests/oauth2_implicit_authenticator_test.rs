@@ -202,7 +202,7 @@ fn the_authenticator_reports_the_host_it_was_configured_with() {
 
 #[test]
 /* bhv: authbasic006 */
-fn the_string_form_of_an_oauth_scheme_masks_the_client_secret() {
+fn the_string_form_of_the_implicit_scheme_masks_the_access_token() {
     let auth = create_authenticator();
     auth.set_access_token("implicit-tok").unwrap();
     let debug = format!("{:?}", auth);

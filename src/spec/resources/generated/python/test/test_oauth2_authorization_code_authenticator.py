@@ -117,9 +117,7 @@ class TestOAuth2AuthorizationCodeAuthenticator:
             auth.get_auth_headers()
 
     @pytest.mark.bhv("authoauthtwoauthcode010")
-    def test_an_empty_authorization_code_is_refused_with_the_canonical_message(
-        self,
-    ) -> None:
+    def test_exchanging_an_empty_authorization_code_is_refused(self) -> None:
         auth = _create_authenticator()
         auth.set_api_client(_ScriptedApiClient())
         with pytest.raises(ValueError, match="^Authorization code must not be empty$"):
@@ -606,7 +604,9 @@ class TestAuthorizationCodeSession:
 
 class TestUserAuthWrapper:
     @pytest.mark.bhv("authoauthtwoauthcode020")
-    def test_the_password_scheme_wrapper_sends_the_spec_scopes_and_urls(self) -> None:
+    def test_the_authorization_code_scheme_wrapper_sends_the_spec_scopes_and_urls(
+        self,
+    ) -> None:
         from petstore_client.auth.oauth.user_auth_authorization_code_authenticator import (
             UserAuthAuthorizationCodeAuthenticator,
         )

@@ -340,7 +340,7 @@ func TestOpenIdConnectAuthenticator_GetAuthHeadersReturnsBearerAfterExchange(t *
 }
 
 // bhv: authoauthtwotokenmgr030
-func TestOpenIdConnectAuthenticator_ThrowsWhenNoApiClientInjected(t *testing.T) {
+func TestOpenIdConnectAuthenticator_ACallWithoutAnInjectedApiClientRaisesAnError(t *testing.T) {
 	t.Parallel()
 	authObj := createOpenIdConnectAuthenticator()
 
@@ -805,7 +805,7 @@ func TestOpenIdConnectAuthenticator_TheAuthenticatorReportsTheHostItWasConfigure
 }
 
 // bhv: authbasic006
-func TestOpenIdConnectAuthenticator_TheStringFormOfTheAuthenticatorMasksItsSecret(t *testing.T) {
+func TestOpenIdConnectAuthenticator_TheStringFormOfAnOpenIDConnectAuthenticatorMasksTheClientSecret(t *testing.T) {
 	t.Parallel()
 	authObj := createOpenIdConnectAuthenticator()
 	for _, s := range []string{authObj.String(), fmt.Sprintf("%v", authObj), fmt.Sprintf("%+v", authObj), fmt.Sprintf("%#v", authObj)} {

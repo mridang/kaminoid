@@ -81,7 +81,8 @@ public class BetterCSharpCodegen extends AbstractBetterCodegen {
             "ApiKeyHeaderAuthenticator", "authscheme005",
             "ApiKeyQueryAuthenticator", "authscheme006",
             "SessionCookieAuthenticator", "authscheme007",
-            "SsoAuthAuthenticator", "authscheme008");
+            "SsoAuthAuthenticator", "authscheme008",
+            "ServiceTokenAuthenticator", "authscheme011");
 
     protected String sourceFolder = "src";
     protected String packageName = "OpenApi";
@@ -717,6 +718,7 @@ public class BetterCSharpCodegen extends AbstractBetterCodegen {
         final String emptyVariableBhv = EMPTY_VARIABLE_BHV.getOrDefault((String) entry.get("className"), "");
         entry.put("emptyVariableBhv", emptyVariableBhv);
         entry.put("hasEmptyVariableBhv", !emptyVariableBhv.isEmpty());
+        entry.put("emptyVariableName", emptyVariableTestName(emptyVariableBhv));
         entry.put("authNamespace", authNamespace(spec));
         entry.put("isBasic", spec.kind() == SchemeKind.BASIC);
         entry.put("isBearer", spec.kind() == SchemeKind.BEARER);

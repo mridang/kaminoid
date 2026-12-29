@@ -329,7 +329,7 @@ async fn authorize_url_with_existing_query_string_uses_amp_separator() {
 
 #[test]
 /* bhv: authbasic006 */
-fn the_string_form_of_an_oauth_scheme_masks_the_client_secret() {
+fn the_string_form_of_an_authorization_code_authenticator_masks_the_client_secret() {
     let auth = create_authenticator();
     let debug = format!("{:?}", auth);
     assert!(!debug.contains("my-client-secret"));

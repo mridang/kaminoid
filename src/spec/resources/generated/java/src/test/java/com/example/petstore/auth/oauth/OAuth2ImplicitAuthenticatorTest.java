@@ -232,7 +232,7 @@ class OAuth2ImplicitAuthenticatorTest {
   @Test
   @Tag("authscheme016")
   @DisplayName(
-      "the implicit scheme counts an empty environment variable as unset and fails naming it")
+      "every implicit scheme counts an empty environment variable as unset and fails naming it")
   void theImplicitSchemeCountsAnEmptyEnvironmentVariableAsUnsetAndFailsNamingIt() {
     Map<String, String> environment =
         Map.of("SWAGGER_PETSTORE_OPEN_API_3_0_BROWSER_AUTH_CLIENT_ID", "");

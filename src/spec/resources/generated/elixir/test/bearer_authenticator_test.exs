@@ -19,7 +19,7 @@ defmodule PetstoreClient.Auth.BearerAuthenticatorTest do
 
   describe "BearerAuthenticator" do
     @tag bhv: "authsecret001"
-    test "a secret token is sent as its value and never printed" do
+    test "a credential given as a secret is sent as its plain value and never printed" do
       auth =
         BearerAuthenticator.new(
           "https://api.example.com",

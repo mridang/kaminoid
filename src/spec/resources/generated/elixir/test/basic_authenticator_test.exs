@@ -183,7 +183,7 @@ defmodule PetstoreClient.Auth.BasicAuthenticatorTest do
     end
 
     @tag bhv: "authbasic006"
-    test "the string form of an oauth scheme masks the client secret" do
+    test "the string form of the basic scheme masks the password" do
       auth = BasicAuthenticator.new("https://api.example.com", "alice", "s3cret")
 
       refute inspect(auth) =~ "s3cret"

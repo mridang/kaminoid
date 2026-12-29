@@ -82,7 +82,7 @@ void main() {
 
 
 
-    test('every scheme counts an empty environment variable as unset and fails naming it', tags: ['authscheme010'], () {
+    test('every bearer scheme counts an empty environment variable as unset and fails naming it', tags: ['authscheme010'], () {
 {{#credentialSchemes}}
       expect(
         () => {{className}}(
@@ -340,7 +340,7 @@ void main() {
 {{/credentialSchemes}}
     });
 
-    test('the admin basic scheme fails at construction naming its variable when it is empty', tags: ['authscheme003'], () {
+    test('a scheme authenticator fails at construction naming its variable when it is empty', tags: ['authscheme003'], () {
 {{#credentialSchemes}}
       expect(
         () => {{className}}(

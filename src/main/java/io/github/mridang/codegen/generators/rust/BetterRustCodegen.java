@@ -117,6 +117,7 @@ public class BetterRustCodegen extends AbstractBetterCodegen implements BarrelFi
     /* Catalogue id of the empty-variable test, keyed by the scheme module it belongs to. */
     private static final Map<String, String> EMPTY_VARIABLE_BHV_IDS =
             Map.ofEntries(
+                    Map.entry("pet_store_bearer_authenticator", "authscheme010"),
                     Map.entry("admin_basic_authenticator", "authscheme004"),
                     Map.entry("api_key_header_authenticator", "authscheme005"),
                     Map.entry("api_key_query_authenticator", "authscheme006"),
@@ -1026,6 +1027,8 @@ public class BetterRustCodegen extends AbstractBetterCodegen implements BarrelFi
         final String emptyVariableBhv = EMPTY_VARIABLE_BHV_IDS.get(stem);
         entry.put("emptyVariableBhv", emptyVariableBhv != null);
         entry.put("emptyVariableToken", emptyVariableBhv == null ? "" : emptyVariableBhv);
+        entry.put("emptyVariableFn", emptyVariableBhv == null
+                ? "" : emptyVariableTestName(emptyVariableBhv).replace(' ', '_'));
         entry.put("firstParam", envParams.isEmpty() ? "" : envParams.getFirst().get("name"));
         entry.put("credentialParams", credentialParams);
         /* A scheme with two or more credential fields also gets a mixed call (catalogue auth024):

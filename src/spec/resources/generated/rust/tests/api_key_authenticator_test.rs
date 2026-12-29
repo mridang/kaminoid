@@ -416,7 +416,7 @@ async fn an_api_key_configured_for_one_location_is_never_sent_at_another_locatio
 
 #[tokio::test(flavor = "multi_thread")]
 /* bhv: authsecret001 */
-async fn a_secret_key_is_sent_as_its_value_and_never_printed() {
+async fn a_credential_given_as_a_secret_is_sent_as_its_plain_value_and_never_printed() {
     use petstore::SecretString;
 
     let auth = ApiKeyAuthenticator::new(

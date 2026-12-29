@@ -321,9 +321,7 @@ public class BasicAuthenticatorTest
         );
     }
 
-    [Fact(
-        DisplayName = "an empty username or a double quote fails at construction and the password is masked"
-    )]
+    [Fact(DisplayName = "unusable credentials fail at construction and the password is masked")]
     [Trait("bhv", "authdigest706")]
     public void AnEmptyUsernameOrADoubleQuoteFailsAtConstructionAndThePasswordIsMasked()
     {

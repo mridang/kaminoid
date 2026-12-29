@@ -245,7 +245,7 @@ func TestOAuth2AuthorizationCodeAuthenticator_TheAuthenticatorReportsTheHostItWa
 }
 
 // bhv: authbasic006
-func TestOAuth2AuthorizationCodeAuthenticator_TheStringFormOfTheAuthenticatorMasksItsSecret(t *testing.T) {
+func TestOAuth2AuthorizationCodeAuthenticator_TheStringFormOfAnAuthorizationCodeAuthenticatorMasksTheClientSecret(t *testing.T) {
 	t.Parallel()
 	authObj := createAuthCodeAuthenticator()
 	for _, s := range []string{authObj.String(), fmt.Sprintf("%v", authObj), fmt.Sprintf("%+v", authObj), fmt.Sprintf("%#v", authObj)} {
