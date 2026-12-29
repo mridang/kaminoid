@@ -951,9 +951,9 @@ func TestEventStream_TheTextFormOfAStreamCountsTheItemsItHasDelivered(t *testing
 	shows(lines, "JsonLinesStream{statusCode=200, linesRead=0}")
 	nextLine, stopLines := iter.Pull2(lines.All())
 	defer stopLines()
-	nextLine()
+	_, _, _ = nextLine()
 	shows(lines, "JsonLinesStream{statusCode=200, linesRead=1}")
-	nextLine()
+	_, _, _ = nextLine()
 	shows(lines, "JsonLinesStream{statusCode=200, linesRead=2}")
 
 	settings := withReconnects(fast(), 0)
@@ -962,9 +962,9 @@ func TestEventStream_TheTextFormOfAStreamCountsTheItemsItHasDelivered(t *testing
 	shows(events, "SseStream{statusCode=200, eventsDelivered=0, lastEventID=3}")
 	nextEvent, stopEvents := iter.Pull2(events.All())
 	defer stopEvents()
-	nextEvent()
+	_, _, _ = nextEvent()
 	shows(events, "SseStream{statusCode=200, eventsDelivered=1, lastEventID=7}")
-	nextEvent()
+	_, _, _ = nextEvent()
 	shows(events, "SseStream{statusCode=200, eventsDelivered=2, lastEventID=7}")
 }
 

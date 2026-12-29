@@ -2762,8 +2762,8 @@ func TestBaseApiUnit_ACallbackThatUsesTheClientItAnswersForGetsTheErrorOfTheAPI(
 		_, nestedErr = api.invokeApiForResult(params)
 		return nil, nil
 	})
-	expectUnauthorized(t, getItem(api))
-	expectUnauthorized(t, nestedErr)
+	_ = expectUnauthorized(t, getItem(api))
+	_ = expectUnauthorized(t, nestedErr)
 	if runs.Load() != 1 {
 		t.Errorf("expected the callback to run once, ran %d times", runs.Load())
 	}

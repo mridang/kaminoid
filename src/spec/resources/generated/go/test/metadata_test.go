@@ -430,7 +430,7 @@ func TestMetadata_GeneratedDocCommentsCarryNoHTMLCharacterEntities(t *testing.T)
 	if err != nil || len(files) == 0 {
 		t.Fatalf("failed to list the generated models: %v", err)
 	}
-	entities := []string{"&quot;", "&#39;", "&#34;", "&lt;", "&gt;", "&amp;"}
+	entities := []string{"&" + "quot;", "&" + "#39;", "&" + "#34;", "&" + "lt;", "&" + "gt;", "&" + "amp;"}
 	for _, file := range files {
 		source, err := os.ReadFile(file)
 		if err != nil {
@@ -465,7 +465,7 @@ func TestMetadata_NoGeneratedDocCommentCarriesAnHTMLEntity(t *testing.T) {
 	if len(files) == 0 {
 		t.Fatal("expected generated package files under ../pkg")
 	}
-	entities := []string{"&quot;", "&#39;", "&#34;", "&lt;", "&gt;", "&amp;"}
+	entities := []string{"&" + "quot;", "&" + "#39;", "&" + "#34;", "&" + "lt;", "&" + "gt;", "&" + "amp;"}
 	for _, file := range files {
 		source, err := os.ReadFile(file)
 		if err != nil {
@@ -486,6 +486,7 @@ func TestMetadata_NoGeneratedDocCommentCarriesAnHTMLEntity(t *testing.T) {
 }
 
 // An operation's summary and description reach the doc comment of its method verbatim, quotes and code literals included.
+// gofmt writes a pair of apostrophes in a doc comment as a closing double quotation mark.
 // bhv: merged250
 func TestMetadata_OperationProseReachesTheDocCommentVerbatim(t *testing.T) {
 	t.Parallel()
@@ -495,7 +496,7 @@ func TestMetadata_OperationProseReachesTheDocCommentVerbatim(t *testing.T) {
 	}
 	for _, want := range []string{
 		`// GetPetSummary Get a <plain> "text" summary & it's short`,
-		`// Returns '''plain''' text for /pets/#{id} and <b> & "c" it's done`,
+		`// Returns ”'plain”' text for /pets/#{id} and <b> & "c" it's done`,
 	} {
 		if !strings.Contains(string(source), want) {
 			t.Errorf("expected the operation prose %q verbatim in its doc comment", want)
@@ -544,7 +545,7 @@ func TestMetadata_FileHeaderPrintsTheInfoDescriptionWithoutBackslashEscapedQuote
 // bhv: merged242
 func TestMetadata_GeneratedDocumentationTextCarriesNoEscapedCharacters(t *testing.T) {
 	t.Parallel()
-	entities := []string{"&quot;", "&amp;", "&#39;", "&lt;", "&gt;"}
+	entities := []string{"&" + "quot;", "&" + "amp;", "&" + "#39;", "&" + "lt;", "&" + "gt;"}
 	err := filepath.WalkDir(filepath.Join("..", "pkg"), func(path string, d os.DirEntry, walkErr error) error {
 		if walkErr != nil || d.IsDir() || !strings.HasSuffix(path, ".go") {
 			return walkErr

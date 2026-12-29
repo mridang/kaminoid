@@ -2695,7 +2695,7 @@ func TestPetApi_ParameterDescriptionProseFromTheSpecReachesTheGeneratedDocCommen
 		t.Errorf("expected the options-struct parameters to be documented on the struct only, got %q", doc)
 	}
 	options := readSourceFile(t, "../pkg/options/get_pet_summary_options.go")
-	want := `Session token: \"a<b>\" & it's required`
+	want := `Session token: "a<b>" & it's required`
 	if !strings.Contains(options, want) {
 		t.Errorf("expected the options struct to contain %q, got %q", want, options)
 	}

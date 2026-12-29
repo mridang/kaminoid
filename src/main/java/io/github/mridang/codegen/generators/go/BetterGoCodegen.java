@@ -636,7 +636,8 @@ public class BetterGoCodegen extends AbstractBetterCodegen {
         param.put("goReaderFields", OptionalBlock.when(!required && reader));
         param.put("goPointerFields", OptionalBlock.when(!required && !reader));
         final Object description = param.get("description");
-        param.put("goDescriptions", OptionalBlock.of(OptionalBlock.isSet(description) ? description : null));
+        param.put("goDescriptions", OptionalBlock.of(OptionalBlock.isSet(description)
+                ? DocText.Unescape.DOUBLE_QUOTED.apply(String.valueOf(description)) : null));
         param.put("goDeprecations", OptionalBlock.when(OptionalBlock.isSet(param.get("deprecated"))));
         param.put("goDeprecationSeparators",
                 OptionalBlock.when(OptionalBlock.isSet(param.get("deprecated")) && OptionalBlock.isSet(description)));

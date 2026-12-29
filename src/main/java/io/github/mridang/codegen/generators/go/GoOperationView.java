@@ -382,7 +382,7 @@ public final class GoOperationView {
     /** The sentence that describes the paging method: the summary of the operation, or what the method does. */
     public String pageSummary() {
         final String summary = text(op.summary);
-        return summary != null ? summary
+        return summary != null ? doc.comment(summary)
                 : "lists " + Objects.toString(op.operationId, "")
                         + " one page at a time";
     }
@@ -446,7 +446,8 @@ public final class GoOperationView {
 
     /** The summary of the operation, when it has one. */
     public List<String> summaries() {
-        return OptionalBlock.of(text(op.summary));
+        final String summary = text(op.summary);
+        return OptionalBlock.of(summary == null ? null : doc.comment(summary));
     }
 
     private List<?> metadataRows(String key) {
@@ -472,6 +473,11 @@ public final class GoOperationView {
             out.add(doc.singleLine(String.valueOf(line)));
         }
         return out;
+    }
+
+    /** The summary of the method that returns the full result, as a comment. */
+    public String httpInfoSummary() {
+        return doc.comment(OperationProse.withHttpInfo(op.summary, op.operationId));
     }
 
     /** The notes of the operation as a comment, when it has them. */
@@ -513,7 +519,8 @@ public final class GoOperationView {
         for (final CodegenParameter p : parameters) {
             final String description = text(p.description);
             if (description != null) {
-                rows.add(Map.of("paramName", p.paramName, "line", doc.line(description) + OperationProse.parameterNote(p)));
+                rows.add(Map.of("paramName", p.paramName, "line",
+                        doc.line(DocText.Unescape.DOUBLE_QUOTED.apply(description)) + OperationProse.parameterNote(p)));
             }
         }
         return rows;

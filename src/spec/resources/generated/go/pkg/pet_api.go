@@ -4518,7 +4518,7 @@ var metadataPetApiGetPetById = operationMetadata{
 // Returns a single pet
 //
 // param ctx: Context for cancellation and deadlines; cancelling it aborts the request.
-// param petId: ID of pet to return # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds \"\"\" triple quotes. (required)
+// param petId: ID of pet to return # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds """ triple quotes. (required)
 // param server: The server to send the request to, or nil for the default.
 // param callOptions: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. (WithTimeout, WithMaxRetries, WithHeaders, WithRawQuery, WithRawBody, WithOmitHeaders, WithRequestURL, WithShouldRetry)
 // Example for `petId` — Small breed ID (A common small-breed pet identifier): 1
@@ -5877,7 +5877,7 @@ var metadataPetApiGetPetSummary = operationMetadata{
 	Extensions:  extensionValues{},
 }
 
-// GetPetSummary Get a <plain> \"text\" summary & it's short
+// GetPetSummary Get a <plain> "text" summary & it's short
 // Returns ”'plain”' text for /pets/#{id} and <b> & "c" it's done
 //
 // param ctx: Context for cancellation and deadlines; cancelling it aborts the request.
@@ -5912,7 +5912,7 @@ func (a *PetApi) GetPetSummary(ctx context.Context, petId int64, asOf civil.Date
 	return *result.Data, nil
 }
 
-// GetPetSummaryWithHTTPInfo Get a <plain> \"text\" summary & it's short, with its status code, headers and body.
+// GetPetSummaryWithHTTPInfo Get a <plain> "text" summary & it's short, with its status code, headers and body.
 //
 //   - Tags: pet
 //   - Security: petStoreBasic or petStoreBearer
