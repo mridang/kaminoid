@@ -239,6 +239,8 @@ public class OAuth2DeviceAuthorizationAuthenticator: BaseAuthenticator, HttpAwar
                     "Device authorization expired before the user approved it")
             }
             try await clock.sleep(for: .seconds(interval))
+            /* A clock that a caller supplies may return from a cancelled wait. */
+            try {{builtin.Task}}.checkCancellation()
             do {
                 try await tokenManager.exchange(tokenURL: tokenURL, params: params)
                 return

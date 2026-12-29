@@ -1542,7 +1542,16 @@ import Testing
     #expect(sentToTarget.contains("x-trace: kept"), "other headers go with the redirect")
   }
 
-  /* Each response of a followed chain is released when the next hop starts, so a hop whose body never ends holds no connection. */
+  /* A redirect body larger than one read, sent to its end; the script then waits until the client closes the connection. */
+  private static func sendRedirectBody(_ connection: RawConnection) {
+    for _ in 0..<64 {
+      connection.chunk(String(repeating: "x", count: 4096))
+    }
+    connection.end()
+    connection.awaitClientClose()
+  }
+
+  /* Each response of a followed chain is released when the next hop starts, so no hop keeps a connection open. The bodies end, as URLSession on Linux reads the whole body of a redirect before it follows it. */
   // bhv: merged238
   @Test("every intermediate response of a followed redirect chain is released")
   func testEveryIntermediateResponseOfAFollowedRedirectChainIsReleased() async throws {
@@ -1553,18 +1562,12 @@ import Testing
     defer { target.stop() }
     let middle = try RawServer { connection, _, _ in
       connection.head(302, "Location: \(target.url("/items/final"))", "Transfer-Encoding: chunked")
-      while connection.chunk(String(repeating: "x", count: 4096)) {
-        Foundation.Thread.sleep(forTimeInterval: 0.005)
-      }
-      connection.server.markClientGone()
+      Self.sendRedirectBody(connection)
     }
     defer { middle.stop() }
     let origin = try RawServer { connection, _, _ in
       connection.head(302, "Location: \(middle.url("/items/hop"))", "Transfer-Encoding: chunked")
-      while connection.chunk(String(repeating: "x", count: 4096)) {
-        Foundation.Thread.sleep(forTimeInterval: 0.005)
-      }
-      connection.server.markClientGone()
+      Self.sendRedirectBody(connection)
     }
     defer { origin.stop() }
     let response = try await DefaultApiClient().sendStreaming(
@@ -1581,18 +1584,12 @@ import Testing
   func testEveryRedirectResponseIsReleasedWhenTheRedirectBudgetRunsOut() async throws {
     let beyond = try RawServer { connection, _, _ in
       connection.head(302, "Location: http://127.0.0.1:9/never", "Transfer-Encoding: chunked")
-      while connection.chunk(String(repeating: "x", count: 4096)) {
-        Foundation.Thread.sleep(forTimeInterval: 0.005)
-      }
-      connection.server.markClientGone()
+      Self.sendRedirectBody(connection)
     }
     defer { beyond.stop() }
     let first = try RawServer { connection, _, _ in
       connection.head(302, "Location: \(beyond.url("/items/hop"))", "Transfer-Encoding: chunked")
-      while connection.chunk(String(repeating: "x", count: 4096)) {
-        Foundation.Thread.sleep(forTimeInterval: 0.005)
-      }
-      connection.server.markClientGone()
+      Self.sendRedirectBody(connection)
     }
     defer { first.stop() }
     let tight = try TransportOptionsBuilder().followRedirects(true).maxRedirects(1).build()

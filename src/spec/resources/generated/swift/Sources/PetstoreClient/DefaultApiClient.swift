@@ -1660,6 +1660,10 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
   static func decodeText(_ data: Data, contentType: String?) -> String {
     var encoding = encodingForContentType(contentType)
     var bytes = data
+    /* Foundation drops a leading byte order mark when it decodes UTF-8, and the text keeps it. */
+    if encoding == .utf8 {
+      return String(decoding: data, as: UTF8.self)
+    }
     if charsetLabel(contentType) == "utf-16", data.count >= 2 {
       let first = data[data.startIndex]
       let second = data[data.startIndex + 1]
@@ -2020,9 +2024,7 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
               /* A body URLSession could not decode arrived with a
                  response; keep that response so the caller can
                  report its real status code. */
-              if let urlError = error as? URLError,
-                urlError.code == .cannotDecodeContentData
-                  || urlError.code == .cannotDecodeRawData,
+              if let urlError = error as? URLError, StreamTransfer.isUndecodable(urlError),
                 let http = (response ?? box.current?.response) as? HTTPURLResponse
               {
                 continuation.resume(throwing: UndecodableBody(response: http, urlError: urlError))

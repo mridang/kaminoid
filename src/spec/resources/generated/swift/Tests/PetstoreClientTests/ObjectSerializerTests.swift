@@ -55,7 +55,8 @@ import Testing
   @Test("a map of sets decodes each set as a set")
   func testAMapOfSetsDecodesEachSetAsASet() throws {
     struct Bag: Codable { let sets: [String: Set<Int>] }
-    let bag = try #require(try ObjectSerializer.deserialize("{\"a\":[1,2,2]}", as: Bag.self))
+    let bag = try #require(
+      try ObjectSerializer.deserialize("{\"sets\":{\"a\":[1,2,2]}}", as: Bag.self))
     #expect(bag.sets["a"] == [1, 2])
     let json = try ObjectSerializer.serialize(bag)
     #expect(try ObjectSerializer.deserialize(json, as: Bag.self)?.sets["a"] == [1, 2])

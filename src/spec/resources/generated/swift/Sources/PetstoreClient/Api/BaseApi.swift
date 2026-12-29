@@ -1153,7 +1153,7 @@ public class BaseApi: @unchecked Sendable {
      * from every other layer, whatever its casing. */
     if let perCall = params.requestHeaders {
       var overriding = perCall
-      // A per-call Cookie header is joined with the cookies already set, as in every SDK, and replaces nothing.
+      /* A per-call Cookie header is joined with the cookies already set, as in every SDK, and replaces nothing. */
       if let cookieName = perCall.keys.first(where: {
         $0.caseInsensitiveCompare("Cookie") == .orderedSame
       }),

@@ -317,7 +317,7 @@ final class StreamTransfer: NSObject, URLSessionDataDelegate, StreamFlowControl,
   /// Whether a failure after the headers is the decoder's: Apple reports
   /// `cannotDecodeContentData` or `cannotDecodeRawData`, and libcurl on Linux an
   /// unnamed error whose text names the unencoding of the content.
-  private static func isUndecodable(_ error: URLError) -> Bool {
+  static func isUndecodable(_ error: URLError) -> Bool {
     switch error.code {
     case .cannotDecodeContentData, .cannotDecodeRawData:
       return true

@@ -565,7 +565,12 @@ import Testing
       for line in fence.body.components(separatedBy: "\n")
       where line.contains("import ") || line.contains("@testable") {
         let trimmed = line.trimmingCharacters(in: .whitespaces)
-        #expect(trimmed == "import Foundation" || trimmed == "import PetstoreClient", "\(trimmed)")
+        /* The telemetry recipe is code the reader copies, built on an API the package does not depend on. */
+        let isRecipeImport =
+          trimmed == "import OpenTelemetryApi" && fence.body.contains("class OpenTelemetryCallHook")
+        #expect(
+          trimmed == "import Foundation" || trimmed == "import PetstoreClient" || isRecipeImport,
+          "\(trimmed)")
       }
     }
   }

@@ -2052,6 +2052,13 @@ import Testing
       lock.withLock { _waits }
     }
 
+    /// Whether a wait cancels the task that waits and then returns as if nothing had happened.
+    private let cancelsWaiter: Bool
+
+    init(cancelsWaiter: Bool = false) {
+      self.cancelsWaiter = cancelsWaiter
+    }
+
     func now() -> Date {
       Date(timeIntervalSince1970: lock.withLock { _now })
     }
@@ -2065,6 +2072,9 @@ import Testing
       lock.withLock {
         _waits.append(seconds)
         _now += TimeInterval(seconds)
+      }
+      if cancelsWaiter {
+        withUnsafeCurrentTask { $0?.cancel() }
       }
     }
   }
@@ -2470,16 +2480,16 @@ extension OAuth2TokenManagerTests {
     client.responses.append(
       makeResponse(body: "{\"error\":\"authorization_pending\"}", statusCode: 400))
     client.responses.append(makeResponse(body: "{\"access_token\":\"device-token\"}"))
-    let auth = makeDeviceAuthenticator(client: client)
+    let auth = makeDeviceAuthenticator(client: client, clock: FakeDeviceClock(cancelsWaiter: true))
     let poll = _Concurrency.Task {
       try await auth.pollForToken(
         DeviceAuthorization(
           deviceCode: "dev-1", userCode: "u", verificationURI: "v", expiresIn: 600, interval: 5))
     }
-    poll.cancel()
 
     await #expect(throws: CancellationError.self) {
       try await poll.value
     }
+    #expect(client.requests.isEmpty)
   }
 }

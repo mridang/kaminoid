@@ -16,7 +16,7 @@ internal enum ValueSerializer {
         if schemaType == "date[]", let items = value as? [String] {
             return items.map { calendarDateValue($0, schemaType: "date") as? String ?? $0 }
         }
-        // A Date is read as its UTC calendar date, so the wire form does not depend on the time zone.
+        /* A Date is read as its UTC calendar date, so the wire form does not depend on the time zone. */
         if schemaType == "date", let date = value as? Date {
             var utc = Calendar(identifier: .gregorian)
             utc.timeZone = TimeZone(identifier: "UTC") ?? .current

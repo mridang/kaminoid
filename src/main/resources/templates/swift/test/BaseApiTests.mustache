@@ -2034,22 +2034,24 @@ import Testing
     @Test("a digest authenticator given by the callback answers the nonce it remembers on the replay")
     func testADigestAuthenticatorGivenByTheCallbackAnswersTheNonceItRemembersOnTheReplay() async throws {
         let server = try LoopbackServer.mount { request, _ in
-            let authorization = request.header("Authorization") ?? ""
-            return authorization.hasPrefix("Digest")
+            (request.header("Authorization") ?? "").hasPrefix("Digest")
                 ? .ok("{}")
-                : Self.accepting(request, "never", 401, "Digest realm=\"items\", nonce=\"remembered\", qop=\"auth\"")
+                : LoopbackResponse(status: 401, body: Data("{}".utf8), challenges: [Self.stepUp])
         }
         defer { server.stop() }
         let host = server.origin
+        let given = try DigestAuthenticator(host: host, username: "ada", password: "secret")
+        #expect(given.acceptChallenge("Digest realm=\"items\", nonce=\"remembered\", qop=\"auth\""))
         let authenticator = try BearerAuthenticator(host: host, token: "old")
-        authenticator.setChallengeCallback { challenge, _, _ in
-            challenge.error == nil ? nil : try DigestAuthenticator(host: host, username: "ada", password: "secret")
-        }
+        authenticator.setChallengeCallback { _, _, _ in given }
         let api = try observedApi(server, authenticator: authenticator)
-        _ = try await api.invokeAPI(item())
+        #expect(try await api.invokeAPI(item()).statusCode == 200)
         let answers = sent(server, "/items/7")
         #expect(answers.count == 2)
+        #expect(answers.first == "Bearer old")
+        #expect(answers.last?.hasPrefix("Digest") == true)
         #expect(answers.last?.contains("nonce=\"remembered\"") == true)
+        #expect(answers.last?.contains(", nc=00000001, ") == true)
     }
 
 {{/decided.clientWhen.hasDigestAuth}}
