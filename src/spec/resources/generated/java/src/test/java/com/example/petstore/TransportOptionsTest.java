@@ -62,6 +62,24 @@ class TransportOptionsTest {
   }
 
   @Test
+  @Tag("alpn013")
+  @DisplayName("http1Only combined with a caller-supplied HTTP client is refused at construction")
+  void http1OnlyCombinedWithACallerSuppliedHTTPClientIsRefusedAtConstruction() {
+    try (java.net.http.HttpClient supplied =
+        java.net.http.HttpClient.newBuilder()
+            .followRedirects(java.net.http.HttpClient.Redirect.NEVER)
+            .build()) {
+      IllegalArgumentException error =
+          assertThrows(
+              IllegalArgumentException.class,
+              () -> TransportOptions.builder().httpClient(supplied).http1Only(true).build());
+      assertEquals(
+          "A supplied HttpClient owns its protocol settings; do not combine it with http1Only",
+          error.getMessage());
+    }
+  }
+
+  @Test
   @Tag("redirects045")
   @DisplayName("a caller-supplied HttpClient that follows redirects is rejected")
   void transportThatFollowsRedirectsOnItsOwnIsRefusedSinceTheSDKManagesRedirects() {

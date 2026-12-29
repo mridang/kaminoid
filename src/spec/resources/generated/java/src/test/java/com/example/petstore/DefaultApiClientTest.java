@@ -1806,4 +1806,183 @@ class DefaultApiClientTest {
                 "POST", ChasmContainer.getBaseUrl() + "/test/echo", new HashMap<>(), formFields);
     assertTrue(response.body().contains("file content"), response.body());
   }
+
+  @Nested
+  @DisplayName("HTTP/2")
+  class Http2 {
+
+    /** Options that pin the test CA, so that TLS runs the normal verification path. */
+    private TransportOptions.Builder pinned() {
+      return TransportOptions.builder().caCertPath(CA_CERT_PATH);
+    }
+
+    /**
+     * Sends a GET and returns the protocol the front saw, after checking that the echo of the mock
+     * server names the same one.
+     */
+    private String protocolOf(DefaultApiClient client, String url) throws ApiException {
+      ApiHttpResponse response =
+          client.sendRequest("GET", url + "/test/echo", new HashMap<>(), null);
+      assertEquals(200, response.statusCode());
+      String protocol = response.headers().firstValue("x-protocol").orElseThrow();
+      assertTrue(response.body().contains("\"x-protocol\":\"" + protocol + "\""), response.body());
+      return protocol;
+    }
+
+    @Test
+    @Tag("alpn001")
+    @DisplayName("a call to a server that offers HTTP/2 over TLS uses HTTP/2")
+    void callToAServerThatOffersHTTP2OverTLSUsesHTTP2() throws ApiException {
+      try (DefaultApiClient client = new DefaultApiClient(pinned().build())) {
+        assertEquals("HTTP/2.0", protocolOf(client, ChasmContainer.getHttp2Url()));
+      }
+    }
+
+    @Test
+    @Tag("alpn002")
+    @DisplayName("a call to a server that offers only HTTP/1.1 over TLS uses HTTP/1.1 and succeeds")
+    void callToAServerThatOffersOnlyHTTP11OverTLSUsesHTTP11AndSucceeds() throws ApiException {
+      try (DefaultApiClient client = new DefaultApiClient(pinned().build())) {
+        assertEquals("HTTP/1.1", protocolOf(client, ChasmContainer.getHttp1TlsUrl()));
+      }
+    }
+
+    @Test
+    @Tag("alpn003")
+    @DisplayName("a plain http call uses HTTP/1.1")
+    void plainHttpCallUsesHTTP11() throws ApiException {
+      /* The front cannot upgrade a connection, so a server that records the headers shows
+       * that no upgrade to HTTP/2 is offered either. */
+      java.util.concurrent.atomic.AtomicReference<String> upgrade =
+          new java.util.concurrent.atomic.AtomicReference<>("not called");
+      try (DefaultApiClient client = new DefaultApiClient();
+          ChasmContainer.Mount server =
+              ChasmContainer.mount(
+                  exchange -> {
+                    upgrade.set(exchange.getRequestHeaders().getFirst("Upgrade"));
+                    exchange.sendResponseHeaders(204, -1);
+                    exchange.close();
+                  })) {
+        assertEquals("HTTP/1.1", protocolOf(client, ChasmContainer.getHttp2PlainUrl()));
+        client.sendRequest("GET", server.url(), new HashMap<>(), null);
+        org.junit.jupiter.api.Assertions.assertNull(upgrade.get());
+      }
+    }
+
+    @Test
+    @Tag("alpn004")
+    @DisplayName("with http1Only set a call to a server that offers HTTP/2 uses HTTP/1.1")
+    void withHttp1OnlySetACallToAServerThatOffersHTTP2UsesHTTP11() throws ApiException {
+      try (DefaultApiClient client = new DefaultApiClient(pinned().http1Only(true).build())) {
+        assertEquals("HTTP/1.1", protocolOf(client, ChasmContainer.getHttp2Url()));
+      }
+    }
+
+    @Test
+    @Tag("alpn005")
+    @DisplayName("a header of an HTTP/2 response is found by its name in any case")
+    void headerOfAnHTTP2ResponseIsFoundByItsNameInAnyCase() throws ApiException {
+      try (DefaultApiClient client = new DefaultApiClient(pinned().build())) {
+        ApiHttpResponse response =
+            client.sendRequest(
+                "GET", ChasmContainer.getHttp2Url() + "/test/echo", new HashMap<>(), null);
+        for (String name : new String[] {"x-protocol", "X-Protocol", "X-PROTOCOL"}) {
+          assertEquals("HTTP/2.0", response.headers().firstValue(name).orElse(null), name);
+        }
+        assertFalse(
+            response.headers().names().stream().anyMatch(name -> name.startsWith(":")),
+            response.headers().names().toString());
+      }
+    }
+
+    @Test
+    @Tag("alpn007")
+    @DisplayName(
+        "a call that exceeds its timeout over HTTP/2 fails alone and a call that runs beside it"
+            + " succeeds")
+    void callThatExceedsItsTimeoutOverHTTP2FailsAlone() throws Exception {
+      try (DefaultApiClient client = new DefaultApiClient(pinned().maxRetries(0).build())) {
+        String url = ChasmContainer.getHttp2Url();
+        protocolOf(client, url);
+        java.util.concurrent.atomic.AtomicReference<Throwable> failure =
+            new java.util.concurrent.atomic.AtomicReference<>();
+        Thread slow =
+            new Thread(
+                () -> {
+                  try {
+                    client.sendRequest("GET", url + "/test/slow", new HashMap<>(), null, 500, null);
+                  } catch (RuntimeException e) {
+                    failure.set(e);
+                  }
+                });
+        slow.start();
+        assertEquals("HTTP/2.0", protocolOf(client, url));
+        slow.join();
+        assertInstanceOf(com.example.petstore.errors.NetworkTimeoutException.class, failure.get());
+        assertEquals("HTTP/2.0", protocolOf(client, url));
+      }
+    }
+
+    @Test
+    @Tag("alpn008")
+    @DisplayName("cancelling one call over HTTP/2 leaves a call that runs beside it to succeed")
+    void cancellingOneCallOverHTTP2LeavesACallBesideItToSucceed() throws Exception {
+      try (DefaultApiClient client = new DefaultApiClient(pinned().build())) {
+        String url = ChasmContainer.getHttp2Url();
+        protocolOf(client, url);
+        java.util.concurrent.atomic.AtomicReference<Throwable> failure =
+            new java.util.concurrent.atomic.AtomicReference<>();
+        Thread slow =
+            new Thread(
+                () -> {
+                  try {
+                    client.sendRequest("GET", url + "/test/slow", new HashMap<>(), null);
+                  } catch (RuntimeException e) {
+                    failure.set(e);
+                  }
+                });
+        slow.start();
+        slow.join(300);
+        assertTrue(slow.isAlive(), "the slow call must still be running");
+        assertEquals("HTTP/2.0", protocolOf(client, url));
+        slow.interrupt();
+        slow.join();
+        assertInstanceOf(java.util.concurrent.CancellationException.class, failure.get());
+        assertEquals("HTTP/2.0", protocolOf(client, url));
+      }
+    }
+
+    @Test
+    @Tag("alpn011")
+    @DisplayName("a streamed request body arrives whole over HTTP/2")
+    void streamedRequestBodyArrivesWholeOverHTTP2() throws ApiException {
+      String payload = "0123456789abcdef".repeat(4096);
+      BodySource body =
+          BodySource.once(
+              new java.io.ByteArrayInputStream(
+                  payload.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+      try (DefaultApiClient client = new DefaultApiClient(pinned().build())) {
+        ApiHttpResponse response =
+            client.sendRequest(
+                "POST",
+                ChasmContainer.getHttp2Url() + "/test/echo",
+                new HashMap<>(Map.of("Content-Type", "application/octet-stream")),
+                body);
+        assertEquals("HTTP/2.0", response.headers().firstValue("x-protocol").orElse(null));
+        assertTrue(
+            response.body().contains("\"body\":\"" + payload + "\""),
+            "the body did not arrive whole");
+      }
+    }
+
+    @Test
+    @Tag("alpn012")
+    @DisplayName("a call through an HTTP proxy to a server that offers HTTP/2 succeeds")
+    void callThroughAnHTTPProxyToAServerThatOffersHTTP2Succeeds() throws ApiException {
+      try (DefaultApiClient client =
+          new DefaultApiClient(pinned().proxy(SquidContainer.getProxyUrl()).build())) {
+        assertEquals("HTTP/2.0", protocolOf(client, ChasmContainer.getHttp2InternalUrl()));
+      }
+    }
+  }
 }

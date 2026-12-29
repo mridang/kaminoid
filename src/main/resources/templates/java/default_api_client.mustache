@@ -279,6 +279,12 @@ public final class DefaultApiClient implements ApiClient {
         try {
             HttpClient.Builder builder = HttpClient.newBuilder();
 
+            /* The JDK client offers HTTP/2 through ALPN by default and falls back
+             * to HTTP/1.1, so the version is set only to switch HTTP/2 off. */
+            if (transportOptions.isHttp1Only()) {
+                builder.version(HttpClient.Version.HTTP_1_1);
+            }
+
             if (transportOptions.getProxy() != null) {
                 URI proxyUri = URI.create(transportOptions.getProxy());
                 int port = proxyUri.getPort();
@@ -1686,7 +1692,7 @@ public final class DefaultApiClient implements ApiClient {
         }
 
         HttpRequest.Builder builder =
-                HttpRequest.newBuilder(URI.create(url)).method(method, bodyPublisher);
+                requestBuilder(URI.create(url)).method(method, bodyPublisher);
 
         /* The timeout is one end-to-end budget for the whole call: every
          * redirect hop draws from the same deadline. */
@@ -1973,7 +1979,7 @@ public final class DefaultApiClient implements ApiClient {
                 }
 
                 HttpRequest.Builder redirectBuilder =
-                        HttpRequest.newBuilder(redirectUri).method(nextMethod, nextBody);
+                        requestBuilder(redirectUri).method(nextMethod, nextBody);
                 if (timeoutMillis != null) {
                     long remainingNanos = deadlineNanos - clock().nanoTime();
                     if (remainingNanos <= 0) {
@@ -2111,7 +2117,7 @@ public final class DefaultApiClient implements ApiClient {
     @Nullable
     private HttpRequest buildAttempt(PreparedCall call, Map<String, String> headers) {
         HttpRequest.Builder builder =
-                HttpRequest.newBuilder(URI.create(call.url)).method(call.method, call.bodyPublisher);
+                requestBuilder(URI.create(call.url)).method(call.method, call.bodyPublisher);
         if (call.timeoutMillis != null) {
             long remainingNanos = call.deadlineNanos - clock().nanoTime();
             if (remainingNanos <= 0L) {
@@ -2167,6 +2173,19 @@ public final class DefaultApiClient implements ApiClient {
         return jitter()
                 ? java.util.concurrent.ThreadLocalRandom.current().nextDouble()
                 : 0.0;
+    }
+
+    /**
+     * Starts a request. On a plain {@code http} URL the client the SDK built is kept on HTTP/1.1,
+     * because the JDK would otherwise offer the server an upgrade to HTTP/2 ({@code Upgrade: h2c}).
+     * A supplied client keeps its own protocol settings.
+     */
+    private HttpRequest.Builder requestBuilder(URI uri) {
+        HttpRequest.Builder builder = HttpRequest.newBuilder(uri);
+        if (!callerOwnsClient && "http".equalsIgnoreCase(uri.getScheme())) {
+            builder.version(HttpClient.Version.HTTP_1_1);
+        }
+        return builder;
     }
 
     /** Build the request, without a body publisher when the method declares no empty body. */
@@ -2776,9 +2795,14 @@ public final class DefaultApiClient implements ApiClient {
                 || mediaType.endsWith("+xml");
     }
 
-    /** Copies the transport headers: every repeated line kept, in order, under its lower-cased name. */
+    /**
+     * Copies the transport headers: every repeated line kept, in order, under its lower-cased name.
+     * Over HTTP/2 the JDK also lists the {@code :status} pseudo-header, which is not a header.
+     */
     private static ApiHttpResponse.ResponseHeaders copyResponseHeaders(java.net.http.HttpHeaders headers) {
-        return ApiHttpResponse.ResponseHeaders.of(headers.map());
+        Map<String, List<String>> lines = new HashMap<>(headers.map());
+        lines.keySet().removeIf(name -> name.startsWith(":"));
+        return ApiHttpResponse.ResponseHeaders.of(lines);
     }
 
     /**

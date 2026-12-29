@@ -61,6 +61,12 @@ Why: every SDK generator compared (OpenAI, Stainless, Speakeasy, Fern, Azure, St
 Where: `client.mustache`, `default_api_client.mustache`, `transport_options.mustache` (`TransportOptions.builder().httpClient(...)`). Landed.
 Test: `ClientTest`, `DefaultApiClientUnitTest` (add rows there).
 
+### HTTP/2 (D1151)
+Rule: the JDK `HttpClient` defaults to HTTP/2 with ALPN and falls back to HTTP/1.1, so the SDK never pins `HTTP_2`; `http1Only(true)` pins `HTTP_1_1` and is refused together with a supplied `HttpClient`. On a plain `http` URL the client the SDK built pins the REQUEST to `HTTP_1_1` (`DefaultApiClient.requestBuilder`), because a `HTTP_2` client otherwise sends `Upgrade: h2c`; a supplied client is left alone. `copyResponseHeaders` drops the `:status` pseudo-header, which the JDK lists in `HttpResponse.headers()` over HTTP/2.
+Why: `http` stays on HTTP/1.1 in every SDK, and response header names must not differ by protocol.
+Where: `default_api_client.mustache`, `transport_options.mustache`.
+Test: catalogue ids `alpn001` to `alpn013`; the standalone HTTP/2 front is `ChasmContainer.Front`.
+
 ### Cancellation is the platform's interrupt (S7, 2026-11-16)
 Rule: java has no new parameter; a thread interrupt during a request surfaces as `CancellationException` ("The call was cancelled") and is never rewrapped as `NetworkTimeoutException`. D202: the SDK-owned `CancellationToken` on `TransportOptions` cancels every call of the client by interrupting the thread making it; `DefaultApiClient.withClientCancellation` registers the thread for the call and clears an interrupt it caused when the call ends.
 Why: the interrupt is what Java callers already use; a shared `RequestOptions` wrapper is less natural than the native handle.
