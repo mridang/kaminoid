@@ -9389,3 +9389,85 @@ class TestConstraintValidation:
 
         assert error is None
         assert sends == 1
+
+
+def _alpn_client(ca_cert_path: str, max_retries: int = 0) -> DefaultApiClient:
+    from petstore_client._httpx_api_client import HttpxApiClient
+
+    options = (
+        TransportOptions.builder().async_transport(True).ca_cert_path(ca_cert_path)
+    )
+    return HttpxApiClient(options.max_retries(max_retries).build())
+
+
+class _RetryCounter(CallHook):
+    """Counts the retries of the calls it observes."""
+
+    def __init__(self) -> None:
+        self.retries = 0
+
+    def start(self, info: CallInfo, headers: Dict[str, str]) -> Optional[CallObserver]:
+        return self
+
+    def finish(self, outcome: CallOutcome) -> None:
+        pass
+
+    def retry(self, info: RetryInfo) -> None:
+        self.retries += 1
+
+
+class TestHttp2:
+    @pytest.mark.bhv("alpn006")
+    async def test_an_error_status_over_http2_raises_the_same_api_error_with_its_status_code(
+        self, http2_url: str, ca_cert_path: str
+    ) -> None:
+        client = _alpn_client(ca_cert_path)
+        api = PetApi(
+            client,
+            Configuration.builder().base_url(http2_url + "/alpn/missing").build(),
+        )
+        with pytest.raises(ApiException) as raised:
+            await api.get_pet_by_id(1)
+        assert raised.value.status_code == 404
+        assert raised.value.response_headers is not None
+        assert raised.value.response_headers.get("x-protocol") == "HTTP/2.0"
+        client.close()
+
+    @pytest.mark.bhv("alpn009")
+    async def test_a_retryable_status_received_over_http2_is_retried(
+        self, http2_url: str, ca_cert_path: str
+    ) -> None:
+        hook = _RetryCounter()
+        client = _alpn_client(ca_cert_path, max_retries=1)
+        config = (
+            Configuration.builder()
+            .base_url(http2_url + "/alpn/unavailable")
+            .call_hook(hook)
+            .build()
+        )
+        with pytest.raises(ApiException) as raised:
+            await PetApi(client, config).get_pet_by_id(1)
+        assert raised.value.status_code == 503
+        assert raised.value.response_headers is not None
+        assert raised.value.response_headers.get("x-protocol") == "HTTP/2.0"
+        assert hook.retries == 1
+        client.close()
+
+    @pytest.mark.bhv("alpn010")
+    async def test_a_server_sent_event_stream_is_read_over_http2(
+        self, http2_url: str, ca_cert_path: str
+    ) -> None:
+        client = _alpn_client(ca_cert_path)
+        api = StoreApi(
+            client, Configuration.builder().base_url(http2_url + "/alpn/events").build()
+        )
+        stream = await api.watch_notices_stream()
+        assert stream.headers.get("x-protocol") == "HTTP/2.0"
+        notices = []
+        async for event in stream:
+            notices.append(event.data)
+            if len(notices) == 2:
+                break
+        stream.close()
+        assert notices == ["one", "two"]
+        client.close()

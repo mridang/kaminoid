@@ -321,6 +321,10 @@ redirect policy) and never closes what you supply. Combining a supplied
 transport with `Proxy`, `CACertPath` or `VerifySsl(false)` is rejected by
 `Build()` with `ErrTransportConflict`: configure those on your own transport.
 
+### HTTP/2
+
+An `https` URL uses HTTP/2 when the server offers it, and HTTP/1.1 otherwise. A plain `http` URL uses HTTP/1.1. `TransportOptionsBuilder.Http1Only(true)` keeps every call on HTTP/1.1. A supplied HTTP client chooses its own protocol, so it cannot be combined with `Http1Only`.
+
 ### Testing your code
 
 Every API group has an interface (`{{#goDocs.firstApis}}{{apiInterfaceName}}{{/goDocs.firstApis}}`) and the client has one (`{{clientClassName}}`, a struct whose group fields are typed as those interfaces), so a test can replace the SDK with a hand-written fake: no mocking library, no network.

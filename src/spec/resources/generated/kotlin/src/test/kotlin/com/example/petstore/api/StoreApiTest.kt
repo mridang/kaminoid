@@ -55,6 +55,22 @@ class StoreApiTest {
         }
     }
 
+    @Test
+    @Tag("alpn010")
+    @DisplayName("a server-sent event stream is read over HTTP/2")
+    fun aServerSentEventStreamIsReadOverHTTP2() =
+        runBlocking<Unit> {
+            val config = Configuration.builder().baseUrl("${ChasmContainer.getHttp2Url()}/alpn/events").build()
+            val transport = TransportOptions.builder().caCertPath("/app/src/test/resources/certs/ca.pem").build()
+            DefaultApiClient(transport).use { client ->
+                StoreApi(client, config).watchNoticesStream(null, null).use { stream ->
+                    assertEquals("HTTP/2.0", stream.headers["x-protocol"])
+                    assertEquals("one", stream.next()?.data)
+                    assertEquals("two", stream.next()?.data)
+                }
+            }
+        }
+
     @Nested
     @DisplayName("Integration tests")
     inner class IntegrationTests {

@@ -43,8 +43,8 @@ export class DefaultApiClient extends AbstractApiClient {
   /**
    * Create a client configured from the given {@link TransportOptions}.
    *
-   * Applies proxy, custom CA certificate, TLS verification, timeout,
-   * and redirect settings to the underlying dispatcher.
+   * Applies proxy, custom CA certificate, TLS verification and protocol
+   * settings to the underlying dispatcher.
    *
    * @param transportOptions transport configuration to apply
    */
@@ -65,10 +65,11 @@ export class DefaultApiClient extends AbstractApiClient {
 
   /**
    * Build an undici dispatcher from the given transport options, applying
-   * proxy routing, custom CA certificate, TLS verification, and redirect
-   * settings. Returns `undefined` when no special dispatcher is required
-   * (i.e. plain TLS verification against the system trust store with no
-   * proxy and no redirect cap).
+   * proxy routing, custom CA certificate, TLS verification and the protocol
+   * setting. Returns `undefined` when no special dispatcher is required
+   * (i.e. plain TLS verification against the system trust store, no proxy and
+   * HTTP/2 allowed): the global `fetch` of Node.js then negotiates HTTP/2
+   * through ALPN by itself.
    *
    * Exposed so that out-of-band HTTP calls made outside the request path
    * (e.g. OpenID discovery during authenticator construction) honour the
@@ -127,31 +128,34 @@ export class DefaultApiClient extends AbstractApiClient {
       }
     }
 
+    /* undici 8 offers h2 and http/1.1 through ALPN by default, so only the
+     * opt-out has to be said, on every dispatcher built here. */
+    const protocol = transportOptions.http1Only ? { allowH2: false } : {};
     if (transportOptions.proxy) {
+      /* proxyTunnel keeps a CONNECT tunnel for http:// targets too; by default
+       * undici 8 forwards those to the proxy instead. */
       const proxyOpts: Record<string, unknown> = {
         uri: transportOptions.proxy,
+        proxyTunnel: true,
+        ...protocol,
       };
       if (tlsOptions) {
         proxyOpts.requestTls = tlsOptions;
       }
-      if (transportOptions.maxRedirects != null) {
-        proxyOpts.maxRedirections = transportOptions.maxRedirects;
+      if (transportOptions.http1Only) {
+        /* The connection to an https proxy negotiates a protocol of its own. */
+        proxyOpts.proxyTls = protocol;
       }
       return new ProxyAgent(
         proxyOpts as unknown as ConstructorParameters<typeof ProxyAgent>[0],
       );
-    } else if (needsTls) {
-      const agentOpts: Record<string, unknown> = {
-        connect: tlsOptions,
-      };
-      if (transportOptions.maxRedirects != null) {
-        agentOpts.maxRedirections = transportOptions.maxRedirects;
+    }
+    if (needsTls || transportOptions.http1Only) {
+      const agentOpts: Record<string, unknown> = { ...protocol };
+      if (tlsOptions) {
+        agentOpts.connect = tlsOptions;
       }
       return new Agent(agentOpts as ConstructorParameters<typeof Agent>[0]);
-    } else if (transportOptions.maxRedirects != null) {
-      return new Agent({
-        maxRedirections: transportOptions.maxRedirects,
-      } as ConstructorParameters<typeof Agent>[0]);
     }
     return undefined;
   }

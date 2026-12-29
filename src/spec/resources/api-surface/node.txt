@@ -4071,7 +4071,7 @@ TrackEntry.static readonly __requiredNullableFields: ReadonlySet<string>
 TrackEntry.static readonly __stringDecimalFields: ReadonlySet<string>
 TrackEntry.static readonly __uuidFields: ReadonlySet<string>
 TrackEntry.with(patch: Partial<TrackEntry>): TrackEntry
-TransportOptions.constructor(options: { verifySsl: boolean; caCertPath: string | null; proxy: string | null; timeout: number | null; followRedirects: boolean; maxRedirects: number | null; maxRetries?: number; jitter?: boolean; idleTimeout?: number | null; maxResponseBytes?: number | null; contentDecoders?: ReadonlyMap<string, ContentDecoder>; userAgent: string | null; defaultHeaders: Record<string, string>; injectRequestId: boolean; idempotencyHeader?: string | null; attemptHeader?: string | null; compressRequests?: boolean; fetch?: typeof fetch | null; fetchOptions?: Record<string, unknown> | null; cancellationToken?: AbortSignal | null; })
+TransportOptions.constructor(options: { verifySsl: boolean; caCertPath: string | null; proxy: string | null; http1Only?: boolean; timeout: number | null; followRedirects: boolean; maxRedirects: number | null; maxRetries?: number; jitter?: boolean; idleTimeout?: number | null; maxResponseBytes?: number | null; contentDecoders?: ReadonlyMap<string, ContentDecoder>; userAgent: string | null; defaultHeaders: Record<string, string>; injectRequestId: boolean; idempotencyHeader?: string | null; attemptHeader?: string | null; compressRequests?: boolean; fetch?: typeof fetch | null; fetchOptions?: Record<string, unknown> | null; cancellationToken?: AbortSignal | null; })
 TransportOptions.readonly attemptHeader: string | null
 TransportOptions.readonly caCertPath: string | null
 TransportOptions.readonly cancellationToken: AbortSignal | null
@@ -4081,6 +4081,7 @@ TransportOptions.readonly defaultHeaders: Readonly<Record<string, string>>
 TransportOptions.readonly fetch: ((input: string | URL | Request, init?: RequestInit) => Promise<Response>) | null
 TransportOptions.readonly fetchOptions: Readonly<Record<string, unknown>> | null
 TransportOptions.readonly followRedirects: boolean
+TransportOptions.readonly http1Only: boolean
 TransportOptions.readonly idempotencyHeader: string | null
 TransportOptions.readonly idleTimeout: number | null
 TransportOptions.readonly injectRequestId: boolean
@@ -4106,6 +4107,7 @@ TransportOptionsBuilder.defaultHeaders(headers: Record<string, string>): this
 TransportOptionsBuilder.fetch(fetchFunction: typeof fetch | null): this
 TransportOptionsBuilder.fetchOptions(fetchOptions: Record<string, unknown> | null): this
 TransportOptionsBuilder.followRedirects(followRedirects: boolean): this
+TransportOptionsBuilder.http1Only(http1Only: boolean): this
 TransportOptionsBuilder.idempotencyHeader(idempotencyHeader: string | null): this
 TransportOptionsBuilder.idleTimeout(idleTimeout: number | null): this
 TransportOptionsBuilder.injectRequestId(injectRequestId: boolean): this

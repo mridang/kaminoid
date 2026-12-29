@@ -1182,6 +1182,7 @@ langjava085 | A cleared user agent leaves the User-Agent header of the SDK out o
 langjava860 | The replay after a 401 is part of the call: it runs in the time and with the retries that the first send left.
 langjava861 | Several credential cookies are written in the order of the security requirement, and an empty Cookie header counts as absent.
 langjava862 | A nested multipart part keeps the property order, and ends with its closing delimiter and a blank line.
+langjava863 | A header value outside ASCII is refused without showing the value, because the JDK client cannot send it as UTF-8
 langkotlin001 | The generated scheme wrapper reads each of its credentials from its own environment variable
 langkotlin002 | A generated scheme wrapper with no credential of its own falls back to the authenticator it was built with
 langkotlin003 | An API key containing a line break or a NUL character is refused when the authenticator is built
@@ -1251,6 +1252,11 @@ langkotlin871 | A cancelled run of the challenge callback is no outcome for the 
 langkotlin873 | A Digest authenticator that the challenge callback gives answers the nonce it remembers on the replay
 langkotlin874 | A header of the refused credentials that the new credentials do not have is not sent again
 langkotlin877 | A timeout inside the challenge callback is its error, and the calls that wait for it share it
+langkotlin880 | A call through a proxy that requires credentials reaches an https server with the credentials of the proxy URL
+langkotlin881 | A 503 that says Retry-After 0 is sent again only by the retry rules of the SDK
+langkotlin882 | A header value outside ASCII is sent as UTF-8 bytes
+langkotlin883 | A header value with a control character is refused without showing the value
+langkotlin884 | A supplied OkHttp client refuses a header value outside ASCII without showing the value
 langnode001 | An HTTP date in Retry-After is read as the seconds left until that moment
 langnode002 | An error constructor accepts an optional cause
 langnode003 | Reading an error's message property returns the rendered text
@@ -1800,7 +1806,7 @@ langpython254 | Cancelling the task or the client token drops the connection of 
 langpython255 | The client token ends an open stream of the async transport.
 langpython256 | Closing a client with the async transport ends its streams and lets a running call finish.
 langpython257 | The async transport is off by default and chosen with the transport options.
-langpython258 | Choosing the async transport without httpx names the extra to install.
+langpython258 | Choosing the async transport without httpx2 names the extra to install.
 langpython259 | Two readers of one stream of the async transport take turns.
 langpython260 | A blocking read of an async transport body works on a thread and is refused on the loop.
 langpython262 | A dict that does not fit its model is refused before anything is sent, and the message does not quote its values.
@@ -1811,6 +1817,7 @@ langpython266 | The dict form of a model requires the keys the schema requires.
 langpython267 | A method that takes a model also takes its dict form, sends the same body and returns a model.
 langpython870 | A challenge callback that uses the client it answers for gets the error of the API instead of waiting for itself
 langpython871 | A cancelled run of the challenge callback is no outcome for the calls that wait for it
+langpython872 | HTTP/2 calls that time out do not use up the streams of the calls that follow.
 langruby001 | The generated YARD documentation shows operation prose without literal escape sequences
 langruby002 | The generated YARD options documentation shows prose without literal escape sequences
 langruby003 | A generated server class built from enum-valued variables resolves its URL from those values
@@ -3815,3 +3822,20 @@ unions972 | Match on a union that holds no declared variant fails and names the 
 opmeta001 | The call hook is told the tags, summary, deprecation, security requirements and vendor extensions of the operation, each extension value as JSON text.
 opmeta002 | The annotation of an operation method, read at run time, holds what the call hook is told.
 opmeta003 | A call hook refuses an operation by one of its tags and nothing is sent.
+alpn001 | A call to a server that offers HTTP/2 over TLS uses HTTP/2.
+alpn002 | A call to a server that offers only HTTP/1.1 over TLS uses HTTP/1.1 and succeeds.
+alpn003 | A plain http call uses HTTP/1.1.
+alpn004 | With http1Only set, a call to a server that offers HTTP/2 uses HTTP/1.1.
+alpn005 | A header of an HTTP/2 response is found by its name in any case.
+alpn006 | An error status over HTTP/2 raises the same API error with its status code as over HTTP/1.1.
+alpn007 | A call that exceeds its timeout over HTTP/2 fails alone, and a call that runs beside it succeeds.
+alpn008 | Cancelling one call over HTTP/2 leaves a call that runs beside it to succeed.
+alpn009 | A retryable status received over HTTP/2 is retried.
+alpn010 | A server-sent event stream is read over HTTP/2.
+alpn011 | A streamed request body arrives whole over HTTP/2.
+alpn012 | A call through an HTTP proxy to a server that offers HTTP/2 succeeds.
+alpn013 | http1Only combined with a caller-supplied HTTP client is refused at construction. | multi
+alpn014 | Calls over the concurrent-stream limit of an HTTP/2 connection all succeed.
+langelixir881 | Elixir sends a large request body, of known and of unknown length, over HTTP/2, and it arrives whole.
+langelixir882 | Elixir shares one HTTP/2 connection between concurrent calls, and opens another when the server takes no more streams.
+langelixir883 | Elixir ends a call over HTTP/2 with an error status that comes before its large request body has been sent.

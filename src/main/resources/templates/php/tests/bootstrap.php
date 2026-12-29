@@ -189,6 +189,28 @@ function safeGetMappedPort(StartedGenericContainer $container, int $port): int
 }
 
 /**
+ * Waits until the HTTP/2 front forwards to the mock server.
+ */
+function awaitHttp2Front(string $url): void
+{
+    $deadline = microtime(true) + 60.0;
+    do {
+        $ch = curl_init($url . '/test/echo');
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_PROXY, '');
+        curl_setopt($ch, CURLOPT_TIMEOUT, 5);
+        curl_exec($ch);
+        $status = curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+        if ($status === 200) {
+            return;
+        }
+        usleep(100_000);
+    } while (microtime(true) < $deadline);
+
+    throw new \RuntimeException("The HTTP/2 front did not serve $url within 60 seconds (last status $status)");
+}
+
+/**
  * Waits until Squid serves this port. The port is open before that, so readiness is an answer
  * from the proxy itself: 400 for a request that names no target.
  */
@@ -347,6 +369,29 @@ try {
 foreach ($squidUrls as $squidUrl) {
     awaitSquid($squidUrl);
 }
+/* The HTTP/2 front of the mock server (tests/fixtures/http2/nginx.conf). nginx resolves "chasm" as it
+ * starts, and the container joins the network only after it was started, so it waits for the name. */
+$nginx = exposingContainer('nginx:1.29-alpine')
+    ->withExposedPorts(8443, 8444, 8080)
+    ->withMount($hostAppPath . '/tests/fixtures/http2/nginx.conf', '/etc/nginx/conf.d/default.conf')
+    ->withMount($chasmCertPath, '/certs/cert.pem')
+    ->withMount($chasmKeyPath, '/certs/key.pem')
+    ->withCommand(['sh', '-c', 'until getent hosts chasm; do sleep 0.1; done; exec nginx -g "daemon off;"'])
+    ->start();
+
+dockerApiRequest($socketPath, "/networks/$networkName/connect", 'POST', [
+    'Container' => $nginx->getId(),
+    'EndpointConfig' => ['Aliases' => ['h2front']],
+]);
+
+$nginxHost = $nginx->getHost();
+putenv('HTTP2_URL=https://' . $nginxHost . ':' . safeGetMappedPort($nginx, 8443));
+putenv('HTTP1_TLS_URL=https://' . $nginxHost . ':' . safeGetMappedPort($nginx, 8444));
+$plainUrl = 'http://' . $nginxHost . ':' . safeGetMappedPort($nginx, 8080);
+putenv('HTTP2_PLAIN_URL=' . $plainUrl);
+putenv('HTTP2_INTERNAL_URL=https://h2front:8443');
+awaitHttp2Front($plainUrl);
+
 if ($startupLock !== false) {
     flock($startupLock, LOCK_UN);
     fclose($startupLock);
@@ -354,13 +399,18 @@ if ($startupLock !== false) {
 
 putenv('CA_CERT_PATH=' . getcwd() . '/tests/fixtures/certs/ca.pem');
 
-register_shutdown_function(function () use ($chasm, $squid, $networkName, $socketPath): void {
+register_shutdown_function(function () use ($chasm, $squid, $nginx, $networkName, $socketPath): void {
     // Each cleanup step is wrapped because paratest's worker processes
     // run their own bootstrap and treat any non-zero exit during
     // shutdown as a "Worker crashed" — failing the whole run. When the
     // PHP runtime is already tearing down, container.stop() can hit a
     // dead docker socket and throw; swallow each failure so the worker
     // exits cleanly.
+    try {
+        $nginx->stop();
+    } catch (\Throwable) {
+        // ignored
+    }
     try {
         $squid->stop();
     } catch (\Throwable) {

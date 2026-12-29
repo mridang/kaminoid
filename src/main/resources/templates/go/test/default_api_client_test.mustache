@@ -3646,3 +3646,185 @@ func TestDefaultApiClient_AMultipartFormUploadSendsItsFilePartWithTheFileContent
 		t.Errorf("expected the file content echoed back, got %q", resp.Body)
 	}
 }
+
+// alpnTransport pins the test CA, so that TLS runs the normal verification path.
+func alpnTransport(t *testing.T, configure func(*TransportOptionsBuilder)) *TransportOptions {
+	t.Helper()
+	builder := NewTransportOptionsBuilder().CACertPath(caCertPath)
+	if configure != nil {
+		configure(builder)
+	}
+	transport, err := builder.Build()
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	return transport
+}
+
+// protocolOf sends a GET to url and returns the protocol the front saw, after
+// checking that the mock server's echo names the same one.
+func protocolOf(t *testing.T, client *DefaultApiClient, url string) string {
+	t.Helper()
+	resp, err := client.SendRequest("GET", url+"/test/echo", map[string]string{}, nil)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	protocol := resp.Headers.Get("x-protocol")
+	if !strings.Contains(resp.Body, `"x-protocol":"`+protocol+`"`) {
+		t.Fatalf("the echo does not name protocol %q: %q", protocol, resp.Body)
+	}
+	return protocol
+}
+
+// bhv: alpn001
+func TestDefaultApiClient_ACallToAServerThatOffersHTTP2OverTLSUsesHTTP2(t *testing.T) {
+	t.Parallel()
+	client := NewDefaultApiClient(alpnTransport(t, nil))
+	if got := protocolOf(t, client, http2URL); got != "HTTP/2.0" {
+		t.Errorf("expected HTTP/2.0, got %q", got)
+	}
+}
+
+// bhv: alpn002
+func TestDefaultApiClient_ACallToAServerThatOffersOnlyHTTP11OverTLSUsesHTTP11AndSucceeds(t *testing.T) {
+	t.Parallel()
+	client := NewDefaultApiClient(alpnTransport(t, nil))
+	if got := protocolOf(t, client, http1TLSURL); got != "HTTP/1.1" {
+		t.Errorf("expected HTTP/1.1, got %q", got)
+	}
+}
+
+// bhv: alpn003
+func TestDefaultApiClient_APlainHTTPCallUsesHTTP11(t *testing.T) {
+	t.Parallel()
+	client := NewDefaultApiClient(nil)
+	if got := protocolOf(t, client, http2PlainURL); got != "HTTP/1.1" {
+		t.Errorf("expected HTTP/1.1, got %q", got)
+	}
+}
+
+// bhv: alpn004
+func TestDefaultApiClient_WithHTTP1OnlySetACallToAServerThatOffersHTTP2UsesHTTP11(t *testing.T) {
+	t.Parallel()
+	client := NewDefaultApiClient(alpnTransport(t, func(b *TransportOptionsBuilder) { b.Http1Only(true) }))
+	if got := protocolOf(t, client, http2URL); got != "HTTP/1.1" {
+		t.Errorf("expected HTTP/1.1, got %q", got)
+	}
+}
+
+// bhv: alpn005
+func TestDefaultApiClient_AHeaderOfAnHTTP2ResponseIsFoundByItsNameInAnyCase(t *testing.T) {
+	t.Parallel()
+	client := NewDefaultApiClient(alpnTransport(t, nil))
+	resp, err := client.SendRequest("GET", http2URL+"/test/echo", map[string]string{}, nil)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	for _, name := range []string{"x-protocol", "X-Protocol", "X-PROTOCOL"} {
+		if got := resp.Headers.Get(name); got != "HTTP/2.0" {
+			t.Errorf("Get(%q) = %q, want HTTP/2.0", name, got)
+		}
+	}
+}
+
+// bhv: alpn007
+func TestDefaultApiClient_ACallThatExceedsItsTimeoutOverHTTP2FailsAloneAndACallBesideItSucceeds(t *testing.T) {
+	t.Parallel()
+	client := NewDefaultApiClient(alpnTransport(t, nil))
+	protocolOf(t, client, http2URL)
+	timeout := 500 * time.Millisecond
+	slow := make(chan error, 1)
+	go func() {
+		_, err := client.SendRequestWithOptions("GET", http2URL+"/test/slow", map[string]string{}, nil, &RequestOptions{Timeout: &timeout})
+		slow <- err
+	}()
+	if got := protocolOf(t, client, http2URL); got != "HTTP/2.0" {
+		t.Errorf("expected HTTP/2.0, got %q", got)
+	}
+	var timeoutErr *pkgerrors.NetworkTimeoutException
+	if err := <-slow; !errors.As(err, &timeoutErr) {
+		t.Fatalf("expected *NetworkTimeoutException, got %T: %v", err, err)
+	}
+	protocolOf(t, client, http2URL)
+}
+
+// bhv: alpn008
+func TestDefaultApiClient_CancellingOneCallOverHTTP2LeavesACallBesideItToSucceed(t *testing.T) {
+	t.Parallel()
+	client := NewDefaultApiClient(alpnTransport(t, nil))
+	protocolOf(t, client, http2URL)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	slow := make(chan error, 1)
+	go func() {
+		_, err := client.SendRequestWithOptions("GET", http2URL+"/test/slow", map[string]string{}, nil, &RequestOptions{Context: ctx})
+		slow <- err
+	}()
+	time.AfterFunc(300*time.Millisecond, cancel)
+	if got := protocolOf(t, client, http2URL); got != "HTTP/2.0" {
+		t.Errorf("expected HTTP/2.0, got %q", got)
+	}
+	if err := <-slow; !errors.Is(err, context.Canceled) {
+		t.Fatalf("expected a cancellation, got %T: %v", err, err)
+	}
+	protocolOf(t, client, http2URL)
+}
+
+// bhv: alpn014
+func TestDefaultApiClient_CallsOverTheStreamLimitOfAnHTTP2ConnectionAllSucceed(t *testing.T) {
+	t.Parallel()
+	client := NewDefaultApiClient(alpnTransport(t, nil))
+	protocolOf(t, client, http2URL)
+	// nginx takes 128 concurrent streams on a connection.
+	results := make(chan error, 140)
+	for range 140 {
+		go func() {
+			resp, err := client.SendRequest("GET", http2URL+"/test/slow", map[string]string{}, nil)
+			if err == nil && resp.StatusCode != 200 {
+				err = fmt.Errorf("status %d", resp.StatusCode)
+			}
+			results <- err
+		}()
+	}
+	for range 140 {
+		if err := <-results; err != nil {
+			t.Errorf("a call over the limit failed: %v", err)
+		}
+	}
+}
+
+// bhv: alpn011
+func TestDefaultApiClient_AStreamedRequestBodyArrivesWholeOverHTTP2(t *testing.T) {
+	t.Parallel()
+	client := NewDefaultApiClient(alpnTransport(t, nil))
+	payload := strings.Repeat("0123456789abcdef", 4096)
+	resp, err := client.SendRequest("POST", http2URL+"/test/echo", map[string]string{"Content-Type": "application/octet-stream"}, BodyFromReader(strings.NewReader(payload)))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got := resp.Headers.Get("x-protocol"); got != "HTTP/2.0" {
+		t.Errorf("expected HTTP/2.0, got %q", got)
+	}
+	if !strings.Contains(resp.Body, `"body":"`+payload+`"`) {
+		t.Errorf("the body did not arrive whole (%d bytes echoed back)", len(resp.Body))
+	}
+}
+
+// bhv: alpn012
+func TestDefaultApiClient_ACallThroughAnHTTPProxyToAServerThatOffersHTTP2Succeeds(t *testing.T) {
+	t.Parallel()
+	client := NewDefaultApiClient(alpnTransport(t, func(b *TransportOptionsBuilder) { b.Proxy(proxyURL) }))
+	if got := protocolOf(t, client, http2InternalURL); got != "HTTP/2.0" {
+		t.Errorf("expected HTTP/2.0, got %q", got)
+	}
+}
+
+// bhv: alpn013
+func TestDefaultApiClient_HTTP1OnlyCombinedWithACallerSuppliedHTTPClientIsRefusedAtConstruction(t *testing.T) {
+	t.Parallel()
+	_, err := NewTransportOptionsBuilder().HttpClient(http.DefaultClient).Http1Only(true).Build()
+	if !errors.Is(err, ErrTransportConflict) {
+		t.Fatalf("expected ErrTransportConflict, got %v", err)
+	}
+}
+

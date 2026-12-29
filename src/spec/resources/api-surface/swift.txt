@@ -7726,6 +7726,7 @@ PetstoreClient.TransportOptions: let clock: any SDKClock
 PetstoreClient.TransportOptions: let compressRequests: Bool
 PetstoreClient.TransportOptions: let contentDecoders: [String: TransportOptions.ContentDecoder]
 PetstoreClient.TransportOptions: let followRedirects: Bool
+PetstoreClient.TransportOptions: let http1Only: Bool
 PetstoreClient.TransportOptions: let idempotencyHeader: String?
 PetstoreClient.TransportOptions: let idleTimeout: Int?
 PetstoreClient.TransportOptions: let injectRequestID: Bool
@@ -7752,6 +7753,7 @@ PetstoreClient.TransportOptionsBuilder: @discardableResult func contentDecoder(_
 PetstoreClient.TransportOptionsBuilder: @discardableResult func defaultHeader(name: String, value: String) -> TransportOptionsBuilder
 PetstoreClient.TransportOptionsBuilder: @discardableResult func defaultHeaders(_: [String: String]) -> TransportOptionsBuilder
 PetstoreClient.TransportOptionsBuilder: @discardableResult func followRedirects(_: Bool) -> TransportOptionsBuilder
+PetstoreClient.TransportOptionsBuilder: @discardableResult func http1Only(_: Bool) -> TransportOptionsBuilder
 PetstoreClient.TransportOptionsBuilder: @discardableResult func idempotencyHeader(_: String?) -> TransportOptionsBuilder
 PetstoreClient.TransportOptionsBuilder: @discardableResult func idleTimeout(_: Int?) -> TransportOptionsBuilder
 PetstoreClient.TransportOptionsBuilder: @discardableResult func injectRequestID(_: Bool) -> TransportOptionsBuilder

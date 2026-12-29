@@ -35,7 +35,7 @@ public class DartApiSurfaceSpec extends AbstractApiSurfaceSpec implements DartSp
     /* The extractor ends a signature with "[uses <package>:<Type>, ...]" for every type of
      * another package it names, and lists a re-exported declaration as "export <name> from
      * <uri>". */
-    String deps = "(http|http_parser|decimal|collection|mime|opentelemetry)";
+    String deps = "(http|http2|http_parser|decimal|collection|mime|opentelemetry)";
     return List.of(
         Pattern.compile("\\[uses [^\\]]*\\b" + deps + ":"),
         Pattern.compile("^export \\S+ from package:" + deps + "/"));

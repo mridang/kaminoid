@@ -7,14 +7,9 @@ import inspect
 import json
 import os
 import re
-import sys
+import tomllib
 
 import pytest
-
-if sys.version_info >= (3, 11):
-    import tomllib
-else:
-    import tomli as tomllib
 
 from petstore_client.errors import SerializationException
 from petstore_client.object_serializer import ObjectSerializer

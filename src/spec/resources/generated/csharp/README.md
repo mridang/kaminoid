@@ -354,6 +354,10 @@ TLS and connection pool, so combining it with `Proxy`, `CaCertPath` or
 `VerifySsl(false)` fails in `Build()` with an `ArgumentException`, and so does
 a stock handler with `AllowAutoRedirect` turned on.
 
+### HTTP/2
+
+An `https` URL uses HTTP/2 when the server offers it, and HTTP/1.1 otherwise. A plain `http` URL uses HTTP/1.1. `TransportOptionsBuilder.Http1Only(true)` keeps every call on HTTP/1.1. A supplied HTTP client chooses its own protocol, so it cannot be combined with `Http1Only`. In the browser (Blazor WebAssembly) `fetch` chooses the protocol, so `Http1Only` changes nothing there.
+
 ### Testing your code
 
 Every API group has an interface (`IAdoptionsApi`) and the client has one (`IClient`), so a test can replace the SDK with a hand-written fake: no mocking library, no network.

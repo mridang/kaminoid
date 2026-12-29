@@ -52,6 +52,42 @@ nonisolated(unsafe) var chasmHttpsUrl: String = ""
 nonisolated(unsafe) var chasmInternalHttpUrl: String = ""
 nonisolated(unsafe) var chasmInternalHttpsUrl: String = ""
 nonisolated(unsafe) var caCertPath: String = ""
+/* The HTTP/2 front of the mock server (Tests/Fixtures/http2/nginx.conf). */
+nonisolated(unsafe) var http2Url: String = ""
+nonisolated(unsafe) var http1TlsUrl: String = ""
+nonisolated(unsafe) var http2PlainUrl: String = ""
+nonisolated(unsafe) var http2InternalUrl: String = ""
+
+/* URLSession on Linux cannot be given a CA certificate, so there the tests that call the HTTP/2
+ * front over TLS run only when the fixture CA (Tests/Fixtures/certs/ca.pem) is in the system
+ * certificate directory: copy it to /etc/ssl/certs/sdk-test-ca.pem, run `openssl rehash
+ * /etc/ssl/certs`, and remove it again afterwards. The Apple platforms are given the CA through
+ * `caCertPath`. */
+let testCaTrusted: Bool = {
+  #if os(Linux)
+    func body(_ path: String) -> String? {
+      let text = try? String(contentsOfFile: path, encoding: .utf8)
+      return text?.split(whereSeparator: \.isNewline).filter { !$0.hasPrefix("-----") }.joined()
+    }
+    let root = FileManager.default.currentDirectoryPath
+    let directory = "/etc/ssl/certs"
+    guard let ca = body(root + "/Tests/Fixtures/certs/ca.pem"),
+      let names = try? FileManager.default.contentsOfDirectory(atPath: directory)
+    else { return false }
+    return names.contains { $0.hasSuffix(".pem") && body(directory + "/" + $0) == ca }
+  #else
+    return true
+  #endif
+}()
+
+/// A builder that trusts the fixture CA, so that TLS runs the normal verification path.
+func alpnBuilder() -> TransportOptionsBuilder {
+  let builder = TransportOptionsBuilder()
+  #if !os(Linux)
+    builder.caCertPath(caCertPath)
+  #endif
+  return builder
+}
 
 /* Whether the Docker-based tests can run here. testcontainers-swift needs Docker and Process, which
  * iOS, tvOS and watchOS lack, so the package manifest leaves it out of the test target there. The
@@ -66,6 +102,7 @@ nonisolated(unsafe) var caCertPath: String = ""
 #if canImport(TestcontainersCore)
   nonisolated(unsafe) private var squidContainer: DockerContainer?
   nonisolated(unsafe) private var chasmContainer: DockerContainer?
+  nonisolated(unsafe) private var frontContainer: DockerContainer?
   nonisolated(unsafe) private var sharedNetwork: TestcontainersCore.Network?
 
   /// Serialization guard so multiple parallel @Suite inits race-free.
@@ -138,6 +175,10 @@ nonisolated(unsafe) var caCertPath: String = ""
       chasmHttpsUrl = environment["CHASM_HTTPS_URL"] ?? ""
       chasmInternalHttpUrl = environment["CHASM_INTERNAL_HTTP_URL"] ?? ""
       chasmInternalHttpsUrl = environment["CHASM_INTERNAL_HTTPS_URL"] ?? ""
+      http2Url = environment["HTTP2_URL"] ?? ""
+      http1TlsUrl = environment["HTTP1_TLS_URL"] ?? ""
+      http2PlainUrl = environment["HTTP2_PLAIN_URL"] ?? ""
+      http2InternalUrl = environment["HTTP2_INTERNAL_URL"] ?? ""
       return
     }
 
@@ -220,9 +261,35 @@ nonisolated(unsafe) var caCertPath: String = ""
     chasmHttpsUrl = "https://\(chasmHost):\(chasmHttpsPort)"
     chasmInternalHttpUrl = "http://chasm:4010"
     chasmInternalHttpsUrl = "https://chasm:8443"
+
+    /* The HTTP/2 front, which reaches Chasm by its alias. */
+    let front = DockerContainer("nginx:1.29-alpine")
+      .withExposedPorts([8443, 8444, 8080])
+      .withCopyIntoContainer(
+        .path(fixturesPath.appendingPathComponent("http2/nginx.conf")),
+        "/etc/nginx/conf.d/default.conf"
+      )
+      .withCopyIntoContainer(.path(chasmCertPath), "/certs/cert.pem")
+      .withCopyIntoContainer(.path(chasmKeyPath), "/certs/key.pem")
+      .withNetwork(network)
+      .withNetworkAliases(["h2front"])
+      /* The plain port answers as soon as nginx serves all three. */
+    .waitingFor(HttpWaitStrategy(port: 8080, path: "/test/echo"))
+
+    try await front.start()
+    frontContainer = front
+
+    let frontHost = try await front.containerHostIp()
+    http2Url = "https://\(frontHost):\(try await front.exposedPort(8443))"
+    http1TlsUrl = "https://\(frontHost):\(try await front.exposedPort(8444))"
+    http2PlainUrl = "http://\(frontHost):\(try await front.exposedPort(8080))"
+    http2InternalUrl = "https://h2front:8443"
   }
 
   func tearDownContainers() async throws {
+    if let front = frontContainer {
+      try await front.stop()
+    }
     if let chasm = chasmContainer {
       try await chasm.stop()
     }

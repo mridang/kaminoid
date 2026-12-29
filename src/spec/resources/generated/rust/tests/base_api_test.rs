@@ -9990,3 +9990,106 @@ mod challenge_callback {
         }
     }
 }
+
+/* The transport of the HTTP/2 front, with the test CA pinned. */
+fn alpn_client(max_retries: u32) -> Arc<DefaultApiClient> {
+    let transport = TransportOptionsBuilder::new()
+        .ca_cert_path(testcontainers_helper::ca_cert_path())
+        .max_retries(max_retries)
+        .build()
+        .expect("valid transport options");
+    Arc::new(DefaultApiClient::new(Some(transport)))
+}
+
+/* Counts the retries of the calls it observes. */
+struct RetryCounter(Arc<std::sync::atomic::AtomicU32>);
+
+impl CallHook for RetryCounter {
+    fn start(
+        &self,
+        _info: &CallInfo,
+        _headers: &mut HashMap<String, String>,
+    ) -> Option<Box<dyn CallObserver>> {
+        Some(Box::new(RetryCounter(self.0.clone())))
+    }
+}
+
+impl CallObserver for RetryCounter {
+    fn retry(&mut self, _info: &RetryInfo<'_>) {
+        self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    fn finish(self: Box<Self>, _outcome: &CallOutcome<'_>) {}
+}
+
+#[tokio::test]
+/* bhv: alpn006 */
+async fn an_error_status_over_http2_raises_the_same_api_error_with_its_status_code() {
+    let base_url = format!("{}/alpn/missing", testcontainers_helper::http2_url());
+    let config = ConfigurationBuilder::new().base_url(&base_url).build();
+    let api = PetApi::new(alpn_client(0), config, None);
+
+    let err = api
+        .get_pet_by_id(1, None, None)
+        .await
+        .expect_err("a 404 is an error");
+    assert!(matches!(err, petstore::Error::NotFound(_)), "got: {}", err);
+    let api_error = err.api_error().expect("an HTTP error");
+    assert_eq!(404, api_error.status_code());
+    let protocol = api_error
+        .response_headers()
+        .and_then(|headers| headers.get("x-protocol"));
+    assert_eq!(Some("HTTP/2.0".to_string()), protocol);
+}
+
+#[tokio::test]
+/* bhv: alpn009 */
+async fn a_retryable_status_received_over_http2_is_retried() {
+    let retries = Arc::new(std::sync::atomic::AtomicU32::new(0));
+    let base_url = format!("{}/alpn/unavailable", testcontainers_helper::http2_url());
+    let config = ConfigurationBuilder::new()
+        .base_url(&base_url)
+        .call_hook(Arc::new(RetryCounter(retries.clone())))
+        .build();
+    let api = PetApi::new(alpn_client(1), config, None);
+
+    let err = api
+        .get_pet_by_id(1, None, None)
+        .await
+        .expect_err("a 503 is an error");
+    let api_error = err.api_error().expect("an HTTP error");
+    assert_eq!(503, api_error.status_code());
+    let protocol = api_error
+        .response_headers()
+        .and_then(|headers| headers.get("x-protocol"));
+    assert_eq!(Some("HTTP/2.0".to_string()), protocol);
+    assert_eq!(1, retries.load(std::sync::atomic::Ordering::SeqCst));
+}
+
+#[tokio::test]
+/* bhv: alpn010 */
+async fn a_server_sent_event_stream_is_read_over_http2() {
+    let base_url = format!("{}/alpn/events", testcontainers_helper::http2_url());
+    let config = ConfigurationBuilder::new().base_url(&base_url).build();
+    let api = StoreApi::new(alpn_client(0), config, None);
+
+    let mut stream = api
+        .watch_notices_stream(None, None)
+        .await
+        .expect("the stream opens");
+    assert_eq!(
+        Some("HTTP/2.0".to_string()),
+        stream.headers().get("x-protocol")
+    );
+    for expected in ["one", "two"] {
+        assert_eq!(
+            expected,
+            stream
+                .next()
+                .await
+                .expect("an event")
+                .expect("decoded")
+                .data
+        );
+    }
+}

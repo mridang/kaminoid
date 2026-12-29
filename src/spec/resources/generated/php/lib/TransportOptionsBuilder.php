@@ -28,6 +28,7 @@ use Psr\Clock\ClockInterface;
  * - idempotencyHeader: null (no key is added)
  * - attemptHeader: null (no attempt number is sent)
  * - compressRequests: false
+ * - http1Only: false
  * - timeout: 60000 (60 seconds)
  * - idleTimeout: 60000 (60 seconds)
  * - maxResponseBytes: null (no limit)
@@ -78,6 +79,9 @@ final class TransportOptionsBuilder
 
     /** @var bool Whether the serialised request bodies are sent gzipped. */
     private bool $compressRequests = false;
+
+    /** @var bool Whether every call stays on HTTP/1.1. */
+    private bool $http1Only = false;
 
     /** @var int Maximum number of automatic retries (0 disables). */
     private int $maxRetries = 2;
@@ -271,6 +275,22 @@ final class TransportOptionsBuilder
     }
 
     /**
+     * Set whether every call stays on HTTP/1.1.
+     *
+     * By default an `https` URL uses HTTP/2 when the server offers it and HTTP/1.1 otherwise, and a
+     * plain `http` URL uses HTTP/1.1. A supplied PSR-18 client chooses its own protocol, so
+     * `withHttpClient()` refuses options that set this.
+     *
+     * @param bool $http1Only true to keep every call on HTTP/1.1
+     * @return self this builder
+     */
+    public function http1Only(bool $http1Only): self
+    {
+        $this->http1Only = $http1Only;
+        return $this;
+    }
+
+    /**
      * Set the maximum number of automatic retries.
      *
      * A request is retried after a network error that happened before a
@@ -425,6 +445,7 @@ final class TransportOptionsBuilder
             idempotencyHeader: $this->idempotencyHeader,
             attemptHeader: $this->attemptHeader,
             compressRequests: $this->compressRequests,
+            http1Only: $this->http1Only,
         );
     }
 }

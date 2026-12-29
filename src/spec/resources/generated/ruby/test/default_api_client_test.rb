@@ -213,6 +213,139 @@ describe Petstore::Client::DefaultApiClient do
     end
   end
 
+  # The HTTP/2 front of the mock server (D1151) names the protocol it saw in the
+  # X-Protocol response header.
+  describe 'HTTP protocol' do
+    def protocol_of(base_url, builder = Petstore::Client::TransportOptions.builder)
+      transport = builder.ca_cert_path(ENV.fetch('CA_CERT_PATH')).build
+      client = Petstore::Client::DefaultApiClient.new(transport)
+      response = client.send_request(:GET, "#{base_url}/test/echo", {}, nil)
+
+      _(response.status_code).must_equal(200)
+      response.headers.get('x-protocol')
+    end
+
+    def alpn_client(builder = Petstore::Client::TransportOptions.builder)
+      Petstore::Client::DefaultApiClient.new(builder.ca_cert_path(ENV.fetch('CA_CERT_PATH')).build)
+    end
+
+    # bhv: alpn001
+    it 'a call to a server that offers HTTP/2 over TLS uses HTTP/2' do
+      _(protocol_of(ENV.fetch('HTTP2_URL'))).must_equal('HTTP/2.0')
+    end
+
+    # bhv: alpn002
+    it 'a call to a server that offers only HTTP/1.1 over TLS uses HTTP/1.1 and succeeds' do
+      _(protocol_of(ENV.fetch('HTTP1_TLS_URL'))).must_equal('HTTP/1.1')
+    end
+
+    # bhv: alpn003
+    it 'a plain http call uses HTTP/1.1' do
+      _(protocol_of(ENV.fetch('HTTP2_PLAIN_URL'))).must_equal('HTTP/1.1')
+
+      # An interim response before the final one is read past.
+      server = RawServer.serve do |_self_server, socket, _hit, _head|
+        socket.write("HTTP/1.1 103 Early Hints\r\nLink: </a.css>\r\n\r\n")
+        socket.flush
+        RawHttp.head(socket, 200, 'Content-Length: 2')
+        socket.write('ok')
+      end
+      response = Petstore::Client::DefaultApiClient.new.send_request(:GET, server.url('/items'), {}, nil)
+      _([response.status_code, response.body, response.headers.get('link')]).must_equal([200, 'ok', nil])
+    ensure
+      server&.close
+    end
+
+    # bhv: alpn004
+    it 'with http1Only set a call to a server that offers HTTP/2 uses HTTP/1.1' do
+      builder = Petstore::Client::TransportOptions.builder.http1_only(true)
+
+      _(protocol_of(ENV.fetch('HTTP2_URL'), builder)).must_equal('HTTP/1.1')
+    end
+
+    # bhv: alpn012
+    it 'a call through an HTTP proxy to a server that offers HTTP/2 succeeds' do
+      builder = Petstore::Client::TransportOptions.builder.proxy(ENV.fetch('PROXY_URL'))
+
+      _(protocol_of(ENV.fetch('HTTP2_INTERNAL_URL'), builder)).must_equal('HTTP/2.0')
+    end
+
+    # bhv: alpn005
+    it 'a header of an HTTP/2 response is found by its name in any case' do
+      response = alpn_client.send_request(:GET, "#{ENV.fetch('HTTP2_URL')}/test/echo", {}, nil)
+
+      %w[x-protocol X-Protocol X-PROTOCOL].each do |name|
+        _(response.headers.get(name)).must_equal('HTTP/2.0')
+      end
+      _(response.headers.get(':status')).must_be_nil
+    end
+
+    # bhv: alpn007
+    it 'a call that exceeds its timeout over HTTP/2 fails alone and a call that runs beside it succeeds' do
+      client = alpn_client
+      url = ENV.fetch('HTTP2_URL')
+      slow = Thread.new { client.send_request(:GET, "#{url}/test/slow", {}, nil, timeout: 500) }
+      slow.report_on_exception = false
+
+      _(client.send_request(:GET, "#{url}/test/echo", {}, nil).headers.get('x-protocol')).must_equal('HTTP/2.0')
+      assert_raises(Petstore::Client::Errors::NetworkTimeoutException) { slow.value }
+      _(client.send_request(:GET, "#{url}/test/echo", {}, nil).status_code).must_equal(200)
+    end
+
+    # bhv: alpn008
+    it 'cancelling one call over HTTP/2 leaves a call that runs beside it to succeed' do
+      client = alpn_client
+      url = ENV.fetch('HTTP2_URL')
+      token = Petstore::Client::CancellationToken.new
+      slow = Thread.new { client.send_request(:GET, "#{url}/test/slow", {}, nil, cancellation_token: token) }
+      slow.report_on_exception = false
+      canceller = Thread.new do
+        sleep(0.3)
+        token.cancel
+      end
+
+      _(client.send_request(:GET, "#{url}/test/echo", {}, nil).headers.get('x-protocol')).must_equal('HTTP/2.0')
+      assert_raises(Petstore::Client::Errors::CancelledException) { slow.value }
+      canceller.join
+      _(client.send_request(:GET, "#{url}/test/echo", {}, nil).status_code).must_equal(200)
+    end
+
+    # bhv: alpn014
+    it 'calls over the concurrent-stream limit of an HTTP/2 connection all succeed' do
+      client = alpn_client
+      url = ENV.fetch('HTTP2_URL')
+      client.send_request(:GET, "#{url}/test/echo", {}, nil)
+
+      # nginx takes 128 concurrent streams on a connection.
+      calls = Array.new(140) { Thread.new { client.send_request(:GET, "#{url}/test/slow", {}, nil).status_code } }
+
+      _(calls.map(&:value)).must_equal([200] * 140)
+    end
+
+    # bhv: alpn011
+    it 'a streamed request body arrives whole over HTTP/2' do
+      payload = '0123456789abcdef' * 4096
+      body = Petstore::Client::BodySource.once(StringIO.new(payload))
+
+      response = alpn_client.send_request(:POST, "#{ENV.fetch('HTTP2_URL')}/test/echo",
+                                          { 'Content-Type' => 'application/octet-stream' }, body)
+
+      _(response.headers.get('x-protocol')).must_equal('HTTP/2.0')
+      _(JSON.parse(response.body)['body']).must_equal(payload)
+    end
+
+    # bhv: alpn013
+    it 'http1Only combined with a caller supplied HTTP client is refused at construction' do
+      builder = Petstore::Client::TransportOptions.builder.connection(Faraday.new).http1_only(true)
+
+      error = assert_raises(ArgumentError) { builder.build }
+
+      _(error.message).must_equal(
+        'A supplied Faraday::Connection owns its protocol settings; do not combine it with http1_only'
+      )
+    end
+  end
+
   describe 'proxy with credentials' do
     # The fixture proxy's second port answers 407 unless the request carries
     # Proxy-Authorization, so these two prove the credentials in the proxy URL

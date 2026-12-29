@@ -1,15 +1,11 @@
 import dataclasses
 import os
-import sys
+import tomllib
 
 import pytest
 from types import MappingProxyType
 from typing import Any
 
-if sys.version_info >= (3, 11):
-    import tomllib
-else:
-    import tomli as tomllib
 
 from {{packageName}} import __version__
 from {{packageName}}.errors import {{rootErrorClassName}}

@@ -13,6 +13,7 @@ import 'dart:io';
 import 'dart:io' as io;
 import 'dart:typed_data';
 
+import 'package:http/http.dart' as http;
 import 'package:test/test.dart';
 import 'package:petstore_client/petstore_client.dart';
 
@@ -1433,5 +1434,195 @@ Future<void> main(List<String> args) async {
         throwsA(isA<StateError>()),
       );
     });
+  });
+
+  group('DefaultApiClient over HTTP/2', () {
+    DefaultApiClient alpnClient([
+      TransportOptionsBuilder Function(TransportOptionsBuilder)? configure,
+    ]) {
+      final builder = TransportOptionsBuilder().caCertPath(caCertPath);
+      final client = DefaultApiClient(
+        transportOptions: (configure?.call(builder) ?? builder).build(),
+      );
+      addTearDown(client.close);
+      return client;
+    }
+
+    /* The protocol the front saw, as it names it in the response. */
+    Future<String?> protocolOf(DefaultApiClient client, String baseUrl) async {
+      final resp = await client.sendRequest(
+        'GET',
+        '$baseUrl/test/echo',
+        {},
+        null,
+      );
+      expect(resp.statusCode, equals(200));
+      return resp.headers.value('x-protocol');
+    }
+
+    test(
+      'a call to a server that offers HTTP/2 over TLS uses HTTP/2',
+      tags: ['alpn001'],
+      () async {
+        expect(await protocolOf(alpnClient(), http2Url), equals('HTTP/2.0'));
+      },
+    );
+
+    test(
+      'a call to a server that offers only HTTP/1.1 over TLS uses HTTP/1.1 and succeeds',
+      tags: ['alpn002'],
+      () async {
+        final client = alpnClient();
+        expect(await protocolOf(client, http1TlsUrl), equals('HTTP/1.1'));
+        expect(await protocolOf(client, http1TlsUrl), equals('HTTP/1.1'));
+      },
+    );
+
+    test('a plain http call uses HTTP/1.1', tags: ['alpn003'], () async {
+      expect(await protocolOf(alpnClient(), http2PlainUrl), equals('HTTP/1.1'));
+    });
+
+    test(
+      'with http1Only set, a call to a server that offers HTTP/2 uses HTTP/1.1',
+      tags: ['alpn004'],
+      () async {
+        final client = alpnClient((b) => b.http1Only(true));
+        expect(await protocolOf(client, http2Url), equals('HTTP/1.1'));
+      },
+    );
+
+    test(
+      'a header of an HTTP/2 response is found by its name in any case',
+      tags: ['alpn005'],
+      () async {
+        final resp = await alpnClient().sendRequest(
+          'GET',
+          '$http2Url/test/echo',
+          {},
+          null,
+        );
+        for (final name in ['x-protocol', 'X-Protocol', 'X-PROTOCOL']) {
+          expect(resp.headers.value(name), equals('HTTP/2.0'), reason: name);
+        }
+        expect(resp.headers.value(':status'), isNull);
+      },
+    );
+
+    test(
+      'a call that exceeds its timeout over HTTP/2 fails alone, and a call that runs beside it succeeds',
+      tags: ['alpn007'],
+      () async {
+        final client = alpnClient();
+        await protocolOf(client, http2Url);
+        final slow = expectLater(
+          client.sendRequest(
+            'GET',
+            '$http2Url/test/slow',
+            {},
+            null,
+            timeout: 500,
+          ),
+          throwsA(isA<NetworkTimeoutException>()),
+        );
+        expect(await protocolOf(client, http2Url), equals('HTTP/2.0'));
+        await slow;
+        await protocolOf(client, http2Url);
+      },
+    );
+
+    test(
+      'cancelling one call over HTTP/2 leaves a call that runs beside it to succeed',
+      tags: ['alpn008'],
+      () async {
+        final client = alpnClient();
+        await protocolOf(client, http2Url);
+        final token = CancellationToken();
+        final slow = expectLater(
+          client.sendRequest(
+            'GET',
+            '$http2Url/test/slow',
+            {},
+            null,
+            cancellationToken: token,
+          ),
+          throwsA(isA<CancelledException>()),
+        );
+        Timer(const Duration(milliseconds: 300), token.cancel);
+        expect(await protocolOf(client, http2Url), equals('HTTP/2.0'));
+        await slow;
+        await protocolOf(client, http2Url);
+      },
+    );
+
+    test(
+      'calls over the concurrent-stream limit of an HTTP/2 connection all succeed',
+      tags: ['alpn014'],
+      () async {
+        final client = alpnClient();
+        await protocolOf(client, http2Url);
+        // nginx takes 128 concurrent streams on a connection.
+        final responses = await Future.wait(
+          List.generate(
+            140,
+            (_) => client.sendRequest('GET', '$http2Url/test/slow', {}, null),
+          ),
+        );
+        expect(
+          responses.map((r) => r.statusCode),
+          equals(List.filled(140, 200)),
+        );
+      },
+    );
+
+    test(
+      'a streamed request body arrives whole over HTTP/2',
+      tags: ['alpn011'],
+      () async {
+        const chunk = '0123456789abcdef';
+        final payload = chunk * 4096;
+        final resp = await alpnClient().sendRequest(
+          'POST',
+          '$http2Url/test/echo',
+          {'Content-Type': 'application/octet-stream'},
+          BodySource.once(
+            Stream.fromIterable(List.generate(4096, (_) => utf8.encode(chunk))),
+          ),
+        );
+        expect(resp.headers.value('x-protocol'), equals('HTTP/2.0'));
+        final echoed = (jsonDecode(resp.body) as Map<String, dynamic>)['body'];
+        expect(echoed, equals(payload));
+      },
+    );
+
+    test(
+      'a call through an HTTP proxy to a server that offers HTTP/2 succeeds',
+      tags: ['alpn012'],
+      () async {
+        final client = alpnClient((b) => b.proxy(proxyUrl));
+        expect(await protocolOf(client, http2InternalUrl), equals('HTTP/2.0'));
+      },
+    );
+
+    test(
+      'http1Only combined with a caller-supplied HTTP client is refused at construction',
+      tags: ['alpn013'],
+      () {
+        final supplied = http.Client();
+        addTearDown(supplied.close);
+        expect(
+          () => TransportOptionsBuilder()
+              .httpClient(supplied)
+              .http1Only(true)
+              .build(),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => '${e.message}',
+              'message',
+              contains('do not combine it with http1Only'),
+            ),
+          ),
+        );
+      },
+    );
   });
 }

@@ -66,6 +66,7 @@ function assertFetchCompatible(options: {
   proxy: string | null;
   caCertPath: string | null;
   verifySsl: boolean;
+  http1Only?: boolean;
 }): void {
   if (options.fetch == null) {
     return;
@@ -81,6 +82,11 @@ function assertFetchCompatible(options: {
     throw new TypeError(
       "A supplied fetch owns its proxy and TLS settings; " +
         "do not combine it with proxy, caCertPath or verifySsl(false)",
+    );
+  }
+  if (options.http1Only) {
+    throw new TypeError(
+      "A supplied fetch owns its protocol settings; do not combine it with http1Only",
     );
   }
 }
@@ -279,6 +285,16 @@ export class TransportOptions {
   public readonly proxy: string | null;
 
   /**
+   * Whether every call stays on HTTP/1.1; `false` by default.
+   *
+   * By default an `https` URL uses HTTP/2 when the server offers it (negotiated
+   * through ALPN) and HTTP/1.1 otherwise; a plain `http` URL always uses
+   * HTTP/1.1. A supplied `fetch` chooses its own protocol, so it cannot be
+   * combined with this setting. Only the Node transport can apply it.
+   */
+  public readonly http1Only: boolean;
+
+  /**
    * End-to-end request timeout in milliseconds.
    *
    * Covers the entire request lifecycle: connection, TLS handshake, sending
@@ -440,6 +456,7 @@ export class TransportOptions {
     verifySsl: boolean;
     caCertPath: string | null;
     proxy: string | null;
+    http1Only?: boolean;
     timeout: number | null;
     followRedirects: boolean;
     maxRedirects: number | null;
@@ -486,6 +503,7 @@ export class TransportOptions {
     this.verifySsl = options.verifySsl;
     this.caCertPath = options.caCertPath;
     this.proxy = options.proxy;
+    this.http1Only = options.http1Only ?? false;
     this.timeout = options.timeout;
     this.followRedirects = options.followRedirects;
     this.maxRedirects = options.maxRedirects;
@@ -529,6 +547,7 @@ export class TransportOptions {
       verifySsl: this.verifySsl,
       caCertPath: this.caCertPath,
       proxy: this.proxy === null ? null : redactedProxy(this.proxy),
+      http1Only: this.http1Only,
       timeout: this.timeout,
       followRedirects: this.followRedirects,
       maxRedirects: this.maxRedirects,
@@ -567,6 +586,7 @@ export class TransportOptions {
  *
  * All fields have sensible defaults:
  * - `verifySsl` -- `true`
+ * - `http1Only` -- `false` (HTTP/2 when the server offers it)
  * - `followRedirects` -- `true`
  * - `maxRetries` -- `2` (`0` disables retries)
  * - `injectRequestId` -- `false`
@@ -585,6 +605,7 @@ export class TransportOptionsBuilder {
   private _verifySsl: boolean = true;
   private _caCertPath: string | null = null;
   private _proxy: string | null = null;
+  private _http1Only: boolean = false;
   private _timeout: number | null = 60000;
   private _followRedirects: boolean = true;
   private _maxRedirects: number | null = null;
@@ -634,6 +655,17 @@ export class TransportOptionsBuilder {
    */
   proxy(proxy: string | null): this {
     this._proxy = proxy;
+    return this;
+  }
+
+  /**
+   * Keep every call on HTTP/1.1.
+   *
+   * @param http1Only true to never negotiate HTTP/2; the default is false
+   * @returns this builder
+   */
+  http1Only(http1Only: boolean): this {
+    this._http1Only = http1Only;
     return this;
   }
 
@@ -888,6 +920,7 @@ export class TransportOptionsBuilder {
       verifySsl: this._verifySsl,
       caCertPath: this._caCertPath,
       proxy: this._proxy,
+      http1Only: this._http1Only,
       timeout: this._timeout,
       followRedirects: this._followRedirects,
       maxRedirects: this._maxRedirects,

@@ -282,6 +282,12 @@ public final class DefaultApiClient implements ApiClient {
     try {
       HttpClient.Builder builder = HttpClient.newBuilder();
 
+      /* The JDK client offers HTTP/2 through ALPN by default and falls back
+       * to HTTP/1.1, so the version is set only to switch HTTP/2 off. */
+      if (transportOptions.isHttp1Only()) {
+        builder.version(HttpClient.Version.HTTP_1_1);
+      }
+
       if (transportOptions.getProxy() != null) {
         URI proxyUri = URI.create(transportOptions.getProxy());
         int port = proxyUri.getPort();
@@ -1851,8 +1857,7 @@ public final class DefaultApiClient implements ApiClient {
       bodyPublisher = HttpRequest.BodyPublishers.ofString(body.toString());
     }
 
-    HttpRequest.Builder builder =
-        HttpRequest.newBuilder(URI.create(url)).method(method, bodyPublisher);
+    HttpRequest.Builder builder = requestBuilder(URI.create(url)).method(method, bodyPublisher);
 
     /* The timeout is one end-to-end budget for the whole call: every
      * redirect hop draws from the same deadline. */
@@ -2144,7 +2149,7 @@ public final class DefaultApiClient implements ApiClient {
         }
 
         HttpRequest.Builder redirectBuilder =
-            HttpRequest.newBuilder(redirectUri).method(nextMethod, nextBody);
+            requestBuilder(redirectUri).method(nextMethod, nextBody);
         if (timeoutMillis != null) {
           long remainingNanos = deadlineNanos - clock().nanoTime();
           if (remainingNanos <= 0) {
@@ -2289,7 +2294,7 @@ public final class DefaultApiClient implements ApiClient {
   @Nullable
   private HttpRequest buildAttempt(PreparedCall call, Map<String, String> headers) {
     HttpRequest.Builder builder =
-        HttpRequest.newBuilder(URI.create(call.url)).method(call.method, call.bodyPublisher);
+        requestBuilder(URI.create(call.url)).method(call.method, call.bodyPublisher);
     if (call.timeoutMillis != null) {
       long remainingNanos = call.deadlineNanos - clock().nanoTime();
       if (remainingNanos <= 0L) {
@@ -2314,6 +2319,14 @@ public final class DefaultApiClient implements ApiClient {
             "Header '"
                 + header.getKey()
                 + "' contains a line break or NUL byte; the value is not shown");
+      }
+      /* The JDK client writes U+0080 to U+00FF as '?' over HTTP/1.1 and as ISO 8859-1 over
+       * HTTP/2, and it takes no byte beyond them, so no such value can arrive as UTF-8. */
+      if (value.chars().anyMatch(character -> character > 0x7F)) {
+        throw new IllegalArgumentException(
+            "Header '"
+                + header.getKey()
+                + "' contains a character outside visible ASCII; the value is not shown");
       }
       try {
         builder.header(header.getKey(), value);
@@ -2343,6 +2356,19 @@ public final class DefaultApiClient implements ApiClient {
 
   private double jitterSample() {
     return jitter() ? java.util.concurrent.ThreadLocalRandom.current().nextDouble() : 0.0;
+  }
+
+  /**
+   * Starts a request. On a plain {@code http} URL the client the SDK built is kept on HTTP/1.1,
+   * because the JDK would otherwise offer the server an upgrade to HTTP/2 ({@code Upgrade: h2c}). A
+   * supplied client keeps its own protocol settings.
+   */
+  private HttpRequest.Builder requestBuilder(URI uri) {
+    HttpRequest.Builder builder = HttpRequest.newBuilder(uri);
+    if (!callerOwnsClient && "http".equalsIgnoreCase(uri.getScheme())) {
+      builder.version(HttpClient.Version.HTTP_1_1);
+    }
+    return builder;
   }
 
   /** Build the request, without a body publisher when the method declares no empty body. */
@@ -2675,8 +2701,35 @@ public final class DefaultApiClient implements ApiClient {
    * {@link HttpRequest#timeout()} stops counting once the response headers arrive, so a server that
    * sends headers and then stalls the body would otherwise block {@code send} indefinitely; the
    * timeout documented as end-to-end must cover the body read as well.
+   *
+   * <p>The JDK keeps one HTTP/2 connection to a server and refuses a call over the server's limit
+   * of concurrent streams instead of queuing it or opening a second connection. It refuses before
+   * anything is sent, so the client the SDK built sends that call over HTTP/1.1, whatever its
+   * method and body.
    */
   private <T> HttpResponse<T> sendBounded(HttpRequest request, HttpResponse.BodyHandler<T> handler)
+      throws IOException, InterruptedException {
+    try {
+      return sendOnce(request, handler);
+    } catch (IOException e) {
+      if (callerOwnsClient || !"too many concurrent streams".equals(e.getMessage())) {
+        throw e;
+      }
+      return sendOnce(overHttp1(request), handler);
+    }
+  }
+
+  /** The same request, to be sent over HTTP/1.1. */
+  private static HttpRequest overHttp1(HttpRequest request) {
+    if (request instanceof BodylessRequest bodyless) {
+      return new BodylessRequest(overHttp1(bodyless.request));
+    }
+    return HttpRequest.newBuilder(request, (name, value) -> true)
+        .version(HttpClient.Version.HTTP_1_1)
+        .build();
+  }
+
+  private <T> HttpResponse<T> sendOnce(HttpRequest request, HttpResponse.BodyHandler<T> handler)
       throws IOException, InterruptedException {
     java.util.Optional<Duration> timeout = request.timeout();
     if (timeout.isEmpty()) {
@@ -2958,10 +3011,13 @@ public final class DefaultApiClient implements ApiClient {
 
   /**
    * Copies the transport headers: every repeated line kept, in order, under its lower-cased name.
+   * Over HTTP/2 the JDK also lists the {@code :status} pseudo-header, which is not a header.
    */
   private static ApiHttpResponse.ResponseHeaders copyResponseHeaders(
       java.net.http.HttpHeaders headers) {
-    return ApiHttpResponse.ResponseHeaders.of(headers.map());
+    Map<String, List<String>> lines = new HashMap<>(headers.map());
+    lines.keySet().removeIf(name -> name.startsWith(":"));
+    return ApiHttpResponse.ResponseHeaders.of(lines);
   }
 
   /**

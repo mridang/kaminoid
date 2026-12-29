@@ -104,7 +104,7 @@ kotlin {
         val jvmMain by getting {
             kotlin.srcDirs("src/jvmMain/kotlin")
             dependencies {
-                implementation("io.ktor:ktor-client-cio:3.5.0")
+                implementation("io.ktor:ktor-client-okhttp:3.5.0")
                 // Optional: the trace util reaches OpenTelemetry via GlobalOpenTelemetry
                 // and catches LinkageError when it is absent, so compileOnly lets a
                 // consumer omit it (matching the java SDK). The br/zstd codecs need no

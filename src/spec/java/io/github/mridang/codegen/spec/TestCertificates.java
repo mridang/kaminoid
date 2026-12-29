@@ -24,7 +24,7 @@ final class TestCertificates {
   /* Every name a test reaches the mock server under. The IP address of the container is left out
    * on purpose: the hostname-mismatch test needs an address the certificate does not list. */
   private static final String SAN =
-      "san=dns:chasm,dns:wiremock,dns:localhost,dns:host.docker.internal,ip:127.0.0.1";
+      "san=dns:chasm,dns:h2front,dns:wiremock,dns:localhost,dns:host.docker.internal,ip:127.0.0.1";
 
   private static final String PASSWORD = "changeit";
 

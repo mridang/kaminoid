@@ -68,11 +68,15 @@ import io.ktor.client.plugins.pluginOrNull
  *   is sent gzipped with `Content-Encoding: gzip`; `false` by default. A [BodySource], a multipart
  *   body, an empty body and a call that carries its own `Content-Encoding` are sent as they are. When
  *   the server answers 415, the request is sent once more, at once, with the plain body.
+ * @property http1Only Whether every call is kept on HTTP/1.1; `false` by default. An `https` URL
+ *   then uses HTTP/2 when the server offers it (ALPN) and HTTP/1.1 otherwise; a plain `http` URL
+ *   always uses HTTP/1.1. It cannot be combined with a supplied [httpClient], which chooses its
+ *   own protocol.
  * @property httpClient Optional caller-supplied Ktor [HttpClient]. When set, the SDK sends every
  *   request through it, keeps its own timeout, redirect, user-agent and header defaults applied on
  *   top, and never closes it: the caller owns its lifecycle. It cannot be combined with
- *   [proxy], [caCertPath] or `verifySsl(false)`; configure those on the supplied client instead.
- *   `null` makes the SDK build its own client.
+ *   [proxy], [caCertPath], `verifySsl(false)` or [http1Only]; configure those on the supplied
+ *   client instead. `null` makes the SDK build its own client.
  * @property maxRetries How many times a failed request is sent again after the first attempt:
  *   `2` by default, `0` turns retries off. A request is retried after a network error that
  *   happened before a response arrived and after a 408, 409, 429 or 5xx (except 501) answer,
@@ -118,6 +122,7 @@ class TransportOptions private constructor(
     val idempotencyHeader: String?,
     val attemptHeader: String?,
     val compressRequests: Boolean,
+    val http1Only: Boolean,
     val httpClient: HttpClient?,
     val maxRetries: Int,
     val idleTimeout: Long?,
@@ -156,6 +161,7 @@ class TransportOptions private constructor(
      * - `idempotencyHeader` - `null` (no key is sent)
      * - `attemptHeader` - `null` (no attempt number is sent)
      * - `compressRequests` - `false`
+     * - `http1Only` - `false`
      * - `timeout` - `60000` (60 seconds)
      * - `maxRetries` - `2`
      * - `idleTimeout` - `60000` (60 seconds)
@@ -177,6 +183,7 @@ class TransportOptions private constructor(
         private var idempotencyHeader: String? = null
         private var attemptHeader: String? = null
         private var compressRequests: Boolean = false
+        private var http1Only: Boolean = false
         private var httpClient: HttpClient? = null
         private var maxRetries: Int = 2
         private var idleTimeout: Long? = 60_000L
@@ -380,12 +387,21 @@ class TransportOptions private constructor(
         fun compressRequests(compressRequests: Boolean): Builder = apply { this.compressRequests = compressRequests }
 
         /**
+         * Keep every call on HTTP/1.1. See [TransportOptions.http1Only].
+         *
+         * @param http1Only `true` to speak HTTP/1.1 only, `false` to use HTTP/2 when the server
+         *   offers it (default)
+         * @return this builder
+         */
+        fun http1Only(http1Only: Boolean): Builder = apply { this.http1Only = http1Only }
+
+        /**
          * Use a caller-supplied Ktor [HttpClient] as the transport.
          *
          * The SDK layers its timeout, redirect policy, user agent and default
          * headers on top of it and never closes it. It conflicts with
-         * [proxy], [caCertPath] and `verifySsl(false)`, which configure the
-         * SDK's own client: [build] rejects the combination.
+         * [proxy], [caCertPath], `verifySsl(false)` and [http1Only], which
+         * configure the SDK's own client: [build] rejects the combination.
          *
          * @param httpClient the client to send requests through, or `null` for the SDK's own
          * @return this builder
@@ -486,14 +502,17 @@ class TransportOptions private constructor(
          *
          * @return the configured transport options
          * @throws IllegalArgumentException if the proxy URL is not a valid http or https URL, or if
-         *   a custom [httpClient] is combined with a proxy, a CA certificate path or
-         *   `verifySsl(false)`, or if it follows redirects itself
+         *   a custom [httpClient] is combined with a proxy, a CA certificate path,
+         *   `verifySsl(false)` or [http1Only], or if it follows redirects itself
          */
         fun build(): TransportOptions {
             val canonical = canonicalProxy(proxy)
             require(httpClient == null || (canonical == null && caCertPath == null && verifySsl)) {
                 "A supplied HttpClient owns its proxy and TLS settings; " +
                     "do not combine it with proxy, caCertPath or verifySsl(false)"
+            }
+            require(httpClient == null || !http1Only) {
+                "A supplied HttpClient owns its protocol settings; do not combine it with http1Only"
             }
             require(httpClient?.pluginOrNull(HttpRedirect) == null) {
                 "A custom httpClient must not follow redirects: build it with followRedirects = false, " +
@@ -512,6 +531,7 @@ class TransportOptions private constructor(
                 idempotencyHeader,
                 attemptHeader,
                 compressRequests,
+                http1Only,
                 httpClient,
                 maxRetries,
                 idleTimeout,
@@ -541,7 +561,7 @@ class TransportOptions private constructor(
             "followRedirects=$followRedirects, maxRedirects=$maxRedirects, userAgent=$userAgent, " +
             "defaultHeaders=$headers, injectRequestId=$injectRequestId, " +
             "idempotencyHeader=$idempotencyHeader, attemptHeader=$attemptHeader, " +
-            "compressRequests=$compressRequests, maxRetries=$maxRetries, " +
+            "compressRequests=$compressRequests, http1Only=$http1Only, maxRetries=$maxRetries, " +
             "idleTimeout=$idleTimeout, maxResponseBytes=$maxResponseBytes, " +
             "contentDecoders=${contentDecoders.keys})"
     }

@@ -139,6 +139,24 @@ class DefaultApiClientTest {
         }
 
         @Test
+        @Tag("transport062")
+        @DisplayName("with TLS verification disabled a certificate that fails validation is accepted")
+        fun withTLSVerificationDisabledACertificateThatFailsValidationIsAccepted() =
+            runBlocking<Unit> {
+            /* Reach the mock server by its IP address, which the certificate
+             * does not name, so the host name check would fail if it ran. */
+                val base = java.net.URI.create(ChasmContainer.getHttpsBaseUrl())
+                val address =
+                    java.net.InetAddress
+                        .getByName(base.host)
+                        .hostAddress
+                val host = if (address.contains(":")) "[$address]" else address
+                val client = DefaultApiClient(TransportOptions.builder().verifySsl(false).build())
+                val response = client.sendRequest("GET", "https://$host:${base.port}/test/echo", emptyMap(), null)
+                assertEquals(200, response.statusCode)
+            }
+
+        @Test
         @Tag("misc269")
         @DisplayName("a self signed endpoint is reached when certificate verification is off and rejected when on")
         fun aSelfSignedEndpointIsReachedWhenCertificateVerificationIsOffAndRejectedWhenOn() =
@@ -155,10 +173,7 @@ class DefaultApiClientTest {
         /**
          * Reaches the mock server through Squid by its IP address on the proxy
          * network, which the fixture certificate does not carry (it names
-         * chasm, localhost, host.docker.internal and 127.0.0.1). The CIO engine
-         * checks the certificate against the reverse-resolved host name, so the
-         * resolved address of host.docker.internal would pass as that name; the
-         * proxy-network address has no reverse entry here.
+         * chasm, localhost, host.docker.internal and 127.0.0.1).
          */
         private fun mismatchUrl(): String = "${ChasmContainer.getInternalHttpsAddressUrl()}/test/echo"
 
@@ -215,15 +230,9 @@ class DefaultApiClientTest {
                     runBlocking { client.sendRequest("GET", mismatchUrl(), emptyMap(), null) }
                 }
             assertEquals(0, ex.statusCode)
-            val address = java.net.URI(mismatchUrl()).host
             assertTrue(
-                causes(ex).any {
-                    it is io.ktor.network.tls.TLSException &&
-                        it.message.orEmpty().let { text ->
-                            text.startsWith("No server host: ") && text.contains(" in the server certificate")
-                        }
-                },
-                "the host name check must reject $address (the shared proxy may name it by container), got ${causes(ex)}",
+                causes(ex).any { it is javax.net.ssl.SSLPeerUnverifiedException },
+                "the host name check must reject the address, got ${causes(ex)}",
             )
         }
 
@@ -362,8 +371,8 @@ class DefaultApiClientTest {
     @DisplayName("proxy with credentials")
     inner class ProxyWithCredentials {
         /*
-         * Gap AK: Ktor's CIO engine has no API for proxy basic-auth, so
-         * userinfo embedded in the proxy URL is silently dropped. We assert
+         * Gap AK: the engine takes a proxy as a host and a port, so userinfo
+         * embedded in the proxy URL would be dropped. We assert
          * that the constructed client has extracted `alice:s3cret` into a
          * Basic Proxy-Authorization header value.
          */
@@ -382,7 +391,7 @@ class DefaultApiClientTest {
 
         /*
          * Gap AK (canonical): a proxy URL `http://user:pass@127.0.0.1:3128`
-         * must carry the embedded credentials. Ktor's CIO engine drops proxy
+         * must carry the embedded credentials. The engine takes no proxy
          * userinfo, so the SDK extracts it once at construction into a
          * `Basic <base64(user:pass)>` Proxy-Authorization value. Kotlin is not
          * buggy here -- this asserts the credentials are honoured, not dropped.
@@ -1721,8 +1730,8 @@ class DefaultApiClientTest {
          * Regression: POST/PUT/PATCH with body == null must emit an explicit
          * Content-Length: 0. Some servers / WAFs reject body-bearing verbs
          * with no Content-Length (411 Length Required). Kotlin attaches
-         * an empty ByteArray(0) on the body-bearing verbs so Ktor's CIO
-         * engine emits the header.
+         * an empty ByteArray(0) on the body-bearing verbs so the engine
+         * emits the header.
          */
         @Test
         @Tag("transport019")
@@ -1766,5 +1775,205 @@ class DefaultApiClientTest {
                 "expected a closed-client message, got ${thrown.message}",
             )
         }
+    }
+
+    @Nested
+    @DisplayName("HTTP/2")
+    inner class Http2 {
+        /** Options that pin the test CA, so that TLS runs the normal verification path. */
+        private fun pinned() = TransportOptions.builder().caCertPath(caCertPath)
+
+        /**
+         * Sends a GET and returns the protocol the front saw, after checking that the echo of the
+         * mock server names the same one.
+         */
+        private suspend fun protocolOf(
+            client: DefaultApiClient,
+            url: String,
+        ): String? {
+            val response = client.sendRequest("GET", "$url/test/echo", emptyMap(), null)
+            assertEquals(200, response.statusCode)
+            val protocol = response.headers["x-protocol"]
+            assertTrue(response.body.contains("\"x-protocol\":\"$protocol\""), response.body)
+            return protocol
+        }
+
+        @Test
+        @Tag("alpn001")
+        @DisplayName("a call to a server that offers HTTP/2 over TLS uses HTTP/2")
+        fun aCallToAServerThatOffersHTTP2OverTLSUsesHTTP2() =
+            runBlocking<Unit> {
+                DefaultApiClient(pinned().build()).use { client ->
+                    assertEquals("HTTP/2.0", protocolOf(client, ChasmContainer.getHttp2Url()))
+                }
+            }
+
+        @Test
+        @Tag("alpn002")
+        @DisplayName("a call to a server that offers only HTTP/1.1 over TLS uses HTTP/1.1 and succeeds")
+        fun aCallToAServerThatOffersOnlyHTTP11OverTLSUsesHTTP11AndSucceeds() =
+            runBlocking<Unit> {
+                DefaultApiClient(pinned().build()).use { client ->
+                    assertEquals("HTTP/1.1", protocolOf(client, ChasmContainer.getHttp1TlsUrl()))
+                }
+            }
+
+        @Test
+        @Tag("alpn003")
+        @DisplayName("a plain http call uses HTTP/1.1")
+        fun aPlainHttpCallUsesHTTP11() =
+            runBlocking<Unit> {
+                // The front cannot upgrade a connection, so a server that records the headers shows
+                // that no upgrade to HTTP/2 is offered either.
+                var upgrade: String? = "not called"
+                val handler =
+                    com.sun.net.httpserver.HttpHandler { exchange ->
+                        upgrade = exchange.requestHeaders.getFirst("Upgrade")
+                        exchange.sendResponseHeaders(204, -1)
+                        exchange.close()
+                    }
+                ChasmContainer.mount(handler).use { server ->
+                    DefaultApiClient().use { client ->
+                        assertEquals("HTTP/1.1", protocolOf(client, ChasmContainer.getHttp2PlainUrl()))
+                        client.sendRequest("GET", server.url, emptyMap(), null)
+                        assertNull(upgrade)
+                    }
+                }
+            }
+
+        @Test
+        @Tag("alpn004")
+        @DisplayName("with http1Only set a call to a server that offers HTTP/2 uses HTTP/1.1")
+        fun withHttp1OnlySetACallToAServerThatOffersHTTP2UsesHTTP11() =
+            runBlocking<Unit> {
+                DefaultApiClient(pinned().http1Only(true).build()).use { client ->
+                    assertEquals("HTTP/1.1", protocolOf(client, ChasmContainer.getHttp2Url()))
+                }
+            }
+
+        @Test
+        @Tag("alpn005")
+        @DisplayName("a header of an HTTP/2 response is found by its name in any case")
+        fun aHeaderOfAnHTTP2ResponseIsFoundByItsNameInAnyCase() =
+            runBlocking<Unit> {
+                DefaultApiClient(pinned().build()).use { client ->
+                    val response = client.sendRequest("GET", "${ChasmContainer.getHttp2Url()}/test/echo", emptyMap(), null)
+                    for (name in listOf("x-protocol", "X-Protocol", "X-PROTOCOL")) {
+                        assertEquals("HTTP/2.0", response.headers[name], name)
+                    }
+                    assertTrue(response.headers.names().none { it.startsWith(":") }, response.headers.names().toString())
+                }
+            }
+
+        @Test
+        @Tag("alpn007")
+        @DisplayName("a call that exceeds its timeout over HTTP/2 fails alone and a call that runs beside it succeeds")
+        fun aCallThatExceedsItsTimeoutOverHTTP2FailsAlone() =
+            runBlocking<Unit> {
+                DefaultApiClient(pinned().maxRetries(0).build()).use { client ->
+                    val url = ChasmContainer.getHttp2Url()
+                    protocolOf(client, url)
+                    val beside =
+                        async(kotlinx.coroutines.Dispatchers.IO) {
+                            client.sendRequest("GET", "$url/test/slow", emptyMap(), null)
+                        }
+                    val failure =
+                        runCatching {
+                            kotlinx.coroutines.withContext(CallSettings(500L, null)) {
+                                client.sendRequest("GET", "$url/test/slow", emptyMap(), null)
+                            }
+                        }.exceptionOrNull()
+                    assertInstanceOf(com.example.petstore.errors.NetworkTimeoutException::class.java, failure)
+                    assertEquals("HTTP/2.0", beside.await().headers["x-protocol"])
+                    assertEquals("HTTP/2.0", protocolOf(client, url))
+                }
+            }
+
+        @Test
+        @Tag("alpn008")
+        @DisplayName("cancelling one call over HTTP/2 leaves a call that runs beside it to succeed")
+        fun cancellingOneCallOverHTTP2LeavesACallThatRunsBesideItToSucceed() =
+            runBlocking<Unit> {
+                DefaultApiClient(pinned().build()).use { client ->
+                    val url = ChasmContainer.getHttp2Url()
+                    protocolOf(client, url)
+                    val cancelled =
+                        async(kotlinx.coroutines.Dispatchers.IO) {
+                            client.sendRequest("GET", "$url/test/slow", emptyMap(), null)
+                        }
+                    val beside =
+                        async(kotlinx.coroutines.Dispatchers.IO) {
+                            client.sendRequest("GET", "$url/test/slow", emptyMap(), null)
+                        }
+                    delay(1000)
+                    assertTrue(cancelled.isActive, "the slow call must still be running")
+                    cancelled.cancel()
+                    cancelled.join()
+                    assertTrue(cancelled.isCancelled)
+                    assertEquals("HTTP/2.0", beside.await().headers["x-protocol"])
+                    assertEquals("HTTP/2.0", protocolOf(client, url))
+                }
+            }
+
+        @Test
+        @Tag("alpn014")
+        @DisplayName("calls over the concurrent-stream limit of an HTTP/2 connection all succeed")
+        fun callsOverTheStreamLimitOfAnHTTP2ConnectionAllSucceed() =
+            runBlocking<Unit> {
+                DefaultApiClient(pinned().build()).use { client ->
+                    val url = ChasmContainer.getHttp2Url()
+                    protocolOf(client, url)
+                    // nginx takes 128 concurrent streams on a connection.
+                    val statuses =
+                        (1..140)
+                            .map {
+                                async(kotlinx.coroutines.Dispatchers.IO) {
+                                    client.sendRequest("GET", "$url/test/slow", emptyMap(), null).statusCode
+                                }
+                            }.map { it.await() }
+                    assertEquals(List(140) { 200 }, statuses)
+                }
+            }
+
+        @Test
+        @Tag("alpn011")
+        @DisplayName("a streamed request body arrives whole over HTTP/2")
+        fun aStreamedRequestBodyArrivesWholeOverHTTP2() =
+            runBlocking<Unit> {
+                val payload = "0123456789abcdef".repeat(4096)
+                val body = BodySource.once(payload.toByteArray().inputStream())
+                DefaultApiClient(pinned().build()).use { client ->
+                    val response =
+                        client.sendRequest(
+                            "POST",
+                            "${ChasmContainer.getHttp2Url()}/test/echo",
+                            mapOf("Content-Type" to "application/octet-stream"),
+                            body,
+                        )
+                    assertEquals("HTTP/2.0", response.headers["x-protocol"])
+                    assertTrue(response.body.contains("\"body\":\"$payload\""), "the body did not arrive whole")
+                }
+            }
+
+        @Test
+        @Tag("langkotlin880")
+        @DisplayName("a call through a proxy that requires credentials reaches an https server with the credentials of the proxy URL")
+        fun aCallThroughAProxyThatRequiresCredentialsReachesAnHttpsServer() =
+            runBlocking<Unit> {
+                val proxy = "http://user:pass@" + SquidContainer.getAuthProxyUrl().removePrefix("http://")
+                DefaultApiClient(pinned().proxy(proxy).build()).use { client ->
+                    assertEquals("HTTP/2.0", protocolOf(client, ChasmContainer.getHttp2InternalUrl()))
+                }
+            }
+
+        @Test
+        @Tag("alpn012")
+        @DisplayName("a call through an HTTP proxy to a server that offers HTTP/2 succeeds")
+        fun aCallThroughAnHTTPProxyToAServerThatOffersHTTP2Succeeds() =
+            runBlocking<Unit> {
+                DefaultApiClient(pinned().proxy(SquidContainer.getProxyUrl()).build()).use { client ->
+                    assertEquals("HTTP/2.0", protocolOf(client, ChasmContainer.getHttp2InternalUrl()))
+                }
+            }
     }
 }

@@ -193,11 +193,12 @@
     attr_reader max_retries: Integer
     attr_reader jitter: bool
     attr_reader connection: untyped
+    attr_reader http1_only: bool
     attr_reader idle_timeout: (Integer | Float)?
     attr_reader max_response_bytes: Integer?
     attr_reader content_decoders: Hash[String, _ContentDecoder]
     attr_reader cancellation_token: CancellationToken?
-    def initialize: (verify_ssl: bool, ca_cert_path: String?, proxy: String?, timeout: Numeric?, follow_redirects: bool, max_redirects: Integer?, user_agent: String?, default_headers: Hash[String, String], inject_request_id: bool, ?max_retries: Integer, ?jitter: bool, ?connection: untyped, ?idle_timeout: (Integer | Float)?, ?max_response_bytes: Integer?, ?content_decoders: Hash[String, _ContentDecoder], ?cancellation_token: CancellationToken?, ?idempotency_header: String?, ?attempt_header: String?, ?compress_requests: bool) -> void
+    def initialize: (verify_ssl: bool, ca_cert_path: String?, proxy: String?, timeout: Numeric?, follow_redirects: bool, max_redirects: Integer?, user_agent: String?, default_headers: Hash[String, String], inject_request_id: bool, ?max_retries: Integer, ?jitter: bool, ?connection: untyped, ?idle_timeout: (Integer | Float)?, ?max_response_bytes: Integer?, ?content_decoders: Hash[String, _ContentDecoder], ?cancellation_token: CancellationToken?, ?idempotency_header: String?, ?attempt_header: String?, ?compress_requests: bool, ?http1_only: bool) -> void
     def self.builder: () -> TransportOptions::Builder
     def self.follows_redirects?: (untyped) -> bool
     def self.validate_proxy!: (String?) -> void
@@ -214,6 +215,7 @@
     def self.validate_omit_headers!: (untyped) -> Array[String]?
     def self.validate_content_decoders!: (Hash[String, _ContentDecoder]) -> Hash[String, _ContentDecoder]
     def self.validate_connection!: (untyped, bool, String?, String?) -> void
+    def self.validate_http1_only!: (untyped, bool) -> void
     def self.redact_headers: (Hash[String, untyped]) -> Hash[String, untyped]
     def self.redact_url: (String?) -> String?
     def self.mask_userinfo: (String) -> String
@@ -238,6 +240,7 @@
       def max_retries: (Integer) -> Builder
       def jitter: (bool) -> Builder
       def connection: (untyped) -> Builder
+      def http1_only: (bool) -> Builder
       def idle_timeout: ((Integer | Float)?) -> Builder
       def max_response_bytes: (Integer?) -> Builder
       def content_decoder: (String, _ContentDecoder) -> Builder
@@ -829,6 +832,85 @@
 
   def self.clock_of: (untyped) -> untyped
 
+  class HttpAdapter < Faraday::Adapter
+    RAW_HEAD_KEY: Symbol
+    POOL_SIZE: Integer
+    POOL_TIMEOUT_S: Integer
+    IDLE_TIMEOUT_S: Integer
+    SOCKET_TIMEOUT_S: Integer
+    UNBOUNDED_S: Integer
+    DEFAULT_HEADERS: Hash[String, String]
+    SESSION_CLASS: untyped
+    PROXY_SESSION_CLASS: untyped
+
+    module Hooks
+      module RequestMethods
+        attr_accessor on_head: (^(untyped) -> void)?
+        attr_reader used_connection: untyped
+        def connection=: (untyped) -> void
+        def response=: (untyped) -> void
+      end
+
+      module ResponseBodyMethods
+        attr_accessor sink: (^(String) -> void)?
+        def write: (String) -> Integer
+      end
+    end
+
+    class InterimAwareHTTP1 < ::HTTPX::Connection::HTTP1
+      @parser: untyped
+      @requests: Array[untyped]
+      def on_headers: (untyped) -> void
+    end
+
+    class BodyReader
+      CHUNK: Integer
+      @io: untyped
+      def initialize: (untyped) -> void
+      def bytesize: () -> Float
+      def each: () { (String) -> void } -> void
+      def read: (?Integer) -> String?
+    end
+
+    class Lease
+      attr_accessor session: untyped
+      attr_accessor key: String
+      attr_accessor connection: untyped
+      attr_accessor idle_since: Float
+      def initialize: (untyped, String, ?untyped, ?Float) -> void
+    end
+
+    @http1_only: bool
+    @closed: bool
+    @pid: Integer
+    @lock: Thread::Mutex
+    @idle: Array[Lease]
+    @permits: Thread::Queue
+
+    def initialize: (?untyped, ?http1_only: bool) -> void
+    def call: (untyped) -> untyped
+    def close: () -> void
+
+    private def reset_pool: () -> void
+    private def exchange: (untyped) -> void
+    private def converse: (untyped, Lease) -> void
+    private def checkout: (untyped) -> Lease
+    private def stale?: (Lease) -> bool
+    private def expired?: (Lease) -> bool
+    private def release: (Lease, bool) -> void
+    private def checkin: (Lease) -> void
+    private def discard: (Lease) -> void
+    private def abort_lease: (Lease) -> void
+    private def build_session: (untyped, bool) -> untyped
+    private def ssl_options: (untyped) -> Hash[Symbol, untyped]
+    private def proxy_options: (untyped) -> Hash[Symbol, String]
+    private def perform: (untyped, Lease) { (String) -> void } -> void
+    private def wire_body: (untyped) -> untyped
+    private def send_headers: (untyped, untyped) -> void
+    private def save_head: (untyped, untyped) -> void
+    private def translate: (untyped) -> untyped
+  end
+
   class DefaultApiClient < ApiClient
     EXTRA_SENSITIVE_HEADER_NAMES: Array[String]
     IDEMPOTENT_METHODS: Array[String]
@@ -850,13 +932,6 @@
     class StreamSpec
       attr_reader idle_ms: (Integer | Float)?
       def initialize: ((Integer | Float)?) -> void
-    end
-    module HeadSignal
-      RAW_HEAD_KEY: Symbol
-      def request: (untyped, ?untyped) ?{ (untyped) -> untyped } -> untyped
-    end
-    module StrictEof
-      def connection_for: (untyped) ?{ (untyped) -> untyped } -> untyped
     end
     module QueryParamsEncoder
       RAW_QUERY_KEY: String

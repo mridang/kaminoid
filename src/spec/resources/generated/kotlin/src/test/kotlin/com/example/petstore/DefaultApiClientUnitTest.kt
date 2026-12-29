@@ -3061,9 +3061,106 @@ class DefaultApiClientUnitTest {
         }
 
         @Test
+        @Tag("langkotlin881")
+        @DisplayName("a 503 that says Retry-After 0 is sent again only by the retry rules of the SDK")
+        fun a503ThatSaysRetryAfter0IsSentAgainOnlyByTheRetryRulesOfTheSDK() {
+            val requests =
+                java.util.concurrent.atomic
+                    .AtomicInteger()
+            withServer({ exchange ->
+                requests.incrementAndGet()
+                exchange.responseHeaders.add("Retry-After", "0")
+                exchange.sendResponseHeaders(503, -1)
+            }) { port ->
+                DefaultApiClient(TransportOptions.builder().maxRetries(0).build()).use { apiClient ->
+                    val response =
+                        runBlocking { apiClient.sendRequest("POST", "http://127.0.0.1:$port/busy", emptyMap(), "x") }
+                    assertEquals(503, response.statusCode)
+                    assertEquals("0", response.headers["retry-after"])
+                }
+                assertEquals(1, requests.get())
+            }
+        }
+
+        @Test
+        @Tag("langkotlin882")
+        @DisplayName("a header value outside ASCII is sent as UTF-8 bytes")
+        fun aHeaderValueOutsideASCIIIsSentAsUTF8Bytes() {
+            val received =
+                java.util.concurrent.atomic
+                    .AtomicReference<String>()
+            withServer({ exchange ->
+                // The server reads each header byte as one ISO 8859-1 character.
+                received.set(
+                    String(
+                        exchange.requestHeaders.getFirst("X-Name").toByteArray(Charsets.ISO_8859_1),
+                        Charsets.UTF_8,
+                    ),
+                )
+                exchange.sendResponseHeaders(204, -1)
+            }) { port ->
+                DefaultApiClient(TransportOptions.builder().build()).use { apiClient ->
+                    runBlocking {
+                        apiClient.sendRequest("GET", "http://127.0.0.1:$port/", mapOf("X-Name" to "caf\u00e9 \u20ac"), null)
+                    }
+                }
+            }
+            assertEquals("caf\u00e9 \u20ac", received.get())
+        }
+
+        @Test
+        @Tag("langkotlin883")
+        @DisplayName("a header value with a control character is refused without showing the value")
+        fun aHeaderValueWithAControlCharacterIsRefusedWithoutShowingTheValue() {
+            DefaultApiClient(TransportOptions.builder().build()).use { apiClient ->
+                for (bad in listOf("s3cret\u0001", "s3cret\u007f")) {
+                    val refused =
+                        assertThrows(IllegalArgumentException::class.java) {
+                            runBlocking {
+                                apiClient.sendRequest("GET", "http://127.0.0.1:1/", mapOf("X-Name" to bad), null)
+                            }
+                        }
+                    assertEquals("Invalid value for header 'X-Name'", refused.message)
+                }
+            }
+        }
+
+        @Test
+        @Tag("langkotlin884")
+        @DisplayName("a supplied OkHttp client refuses a header value outside ASCII without showing the value")
+        fun aSuppliedOkHttpClientRefusesAHeaderValueOutsideASCIIWithoutShowingTheValue() {
+            io.ktor.client.HttpClient(io.ktor.client.engine.okhttp.OkHttp) { followRedirects = false }.use { http ->
+                DefaultApiClient(TransportOptions.builder().httpClient(http).build()).use { apiClient ->
+                    val refused =
+                        assertThrows(IllegalArgumentException::class.java) {
+                            runBlocking {
+                                apiClient.sendRequest(
+                                    "GET",
+                                    "http://127.0.0.1:1/",
+                                    mapOf("X-Name" to "s3cret\u00e9"),
+                                    null,
+                                )
+                            }
+                        }
+                    assertEquals(
+                        "Header 'X-Name' contains a character outside visible ASCII; the value is not shown",
+                        refused.message,
+                    )
+                }
+            }
+        }
+
+        @Test
         @Tag("transport046")
         @DisplayName("leaves proxy auth header null when no proxy configured")
-        fun ambientProxySelectorIsConsultedWhenNoProxyIsConfigured() {
+        fun leavesProxyAuthHeaderNullWhenNoProxyConfigured() {
+            assertNull(DefaultApiClient(TransportOptions.builder().build()).proxyAuthHeader)
+        }
+
+        @Test
+        @Tag("transport009")
+        @DisplayName("ignores ambient proxy environment variables when no proxy is configured")
+        fun ignoresAmbientProxySettingsWhenNoProxyIsConfigured() {
             val savedSelector = java.net.ProxySelector.getDefault()
             var selectorConsulted = false
             // The ambient proxy refuses connections, so a request sent through it fails.
@@ -3077,7 +3174,8 @@ class DefaultApiClientUnitTest {
                     java.net.ProxySelector.setDefault(
                         object : java.net.ProxySelector() {
                             override fun select(uri: java.net.URI?): List<java.net.Proxy> {
-                                selectorConsulted = true
+                                // A plain socket asks too, for a SOCKS proxy under the scheme "socket".
+                                selectorConsulted = selectorConsulted || uri?.scheme?.startsWith("http") == true
                                 return listOf(
                                     java.net.Proxy(java.net.Proxy.Type.HTTP, refusingProxy.localSocketAddress),
                                 )
@@ -3092,17 +3190,12 @@ class DefaultApiClientUnitTest {
                             }
                         },
                     )
-                    val apiClient = DefaultApiClient(TransportOptions.builder().maxRetries(0).build())
-                    // The Ktor CIO engine asks the JVM default ProxySelector when no proxy is configured and
-                    // has no way to say "direct" (it rejects Proxy.NO_PROXY), so the other SDKs' rule that
-                    // ambient proxy settings are ignored cannot hold here. This pins the behaviour so a Ktor
-                    // change that lifts the limit is noticed.
-                    assertThrows(
-                        com.example.petstore.errors.NetworkException::class.java,
-                        { runBlocking { apiClient.sendRequest("GET", "http://127.0.0.1:$port/direct", emptyMap(), null) } },
-                    )
-                    apiClient.close()
-                    assertTrue(selectorConsulted, "the JVM default ProxySelector is expected to be consulted")
+                    DefaultApiClient(TransportOptions.builder().maxRetries(0).build()).use { apiClient ->
+                        val response =
+                            runBlocking { apiClient.sendRequest("GET", "http://127.0.0.1:$port/direct", emptyMap(), null) }
+                        assertEquals(200, response.statusCode)
+                    }
+                    assertFalse(selectorConsulted, "no HTTP proxy is asked of the JVM default ProxySelector")
                 } finally {
                     java.net.ProxySelector.setDefault(savedSelector)
                     refusingProxy.close()

@@ -25,8 +25,15 @@ late String chasmInternalHttpUrl;
 late String chasmInternalHttpsUrl;
 late String caCertPath;
 
+/* The HTTP/2 front of the mock server (fixtures/http2/nginx.conf). */
+late String http2Url;
+late String http1TlsUrl;
+late String http2PlainUrl;
+late String http2InternalUrl;
+
 late DockerContainer _squidContainer;
 late DockerContainer _chasmContainer;
+late DockerContainer _frontContainer;
 late Network _network;
 bool _external = false;
 
@@ -45,6 +52,10 @@ Future<void> setUpContainers() async {
     chasmHttpsUrl = env['CHASM_HTTPS_URL']!;
     chasmInternalHttpUrl = env['CHASM_INTERNAL_HTTP_URL']!;
     chasmInternalHttpsUrl = env['CHASM_INTERNAL_HTTPS_URL']!;
+    http2Url = env['HTTP2_URL']!;
+    http1TlsUrl = env['HTTP1_TLS_URL']!;
+    http2PlainUrl = env['HTTP2_PLAIN_URL']!;
+    http2InternalUrl = env['HTTP2_INTERNAL_URL']!;
     return;
   }
 
@@ -137,12 +148,44 @@ Future<void> setUpContainers() async {
   chasmHttpsUrl = 'https://$chasmHost:$chasmHttpsPort';
   chasmInternalHttpUrl = 'http://chasm:4010';
   chasmInternalHttpsUrl = 'https://chasm:8443';
+
+  /* The HTTP/2 front reaches Chasm by its alias, so it starts after it. */
+  _frontContainer = DockerContainer('nginx:1.29-alpine')
+      .withExposedPorts([8443, 8444, 8080])
+      .withCopyIntoContainer(
+        PathTransferable(io.File('${fixtures.path}/http2/nginx.conf')),
+        '/etc/nginx/conf.d/default.conf',
+        0x1A4,
+      )
+      .withCopyIntoContainer(
+        PathTransferable(chasmCertFile),
+        '/certs/cert.pem',
+        0x1A4,
+      )
+      .withCopyIntoContainer(
+        PathTransferable(chasmKeyFile),
+        '/certs/key.pem',
+        0x1A4,
+      )
+      .withNetwork(_network)
+      .withNetworkAliases(['h2front'])
+      .waitingFor(LogMessageWaitStrategy(RegExp(r'start worker process')));
+
+  await _frontContainer.start();
+
+  final frontHost = await _frontContainer.containerHostIp();
+  http2Url = 'https://$frontHost:${await _frontContainer.exposedPort(8443)}';
+  http1TlsUrl = 'https://$frontHost:${await _frontContainer.exposedPort(8444)}';
+  http2PlainUrl =
+      'http://$frontHost:${await _frontContainer.exposedPort(8080)}';
+  http2InternalUrl = 'https://h2front:8443';
 }
 
 Future<void> tearDownContainers() async {
   if (_external) {
     return;
   }
+  await _frontContainer.stop();
   await _chasmContainer.stop();
   await _squidContainer.stop();
   await _network.remove();

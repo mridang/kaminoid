@@ -79,6 +79,7 @@ public final class TransportOptions {
   @Nullable private final String idempotencyHeader;
   @Nullable private final String attemptHeader;
   private final boolean compressRequests;
+  private final boolean http1Only;
 
   TransportOptions(
       boolean verifySsl,
@@ -115,6 +116,7 @@ public final class TransportOptions {
         true,
         null,
         null,
+        false,
         false);
   }
 
@@ -138,7 +140,8 @@ public final class TransportOptions {
       boolean jitter,
       @Nullable String idempotencyHeader,
       @Nullable String attemptHeader,
-      boolean compressRequests) {
+      boolean compressRequests,
+      boolean http1Only) {
     Builder.validateProxy(proxy);
     Builder.validateMaxResponseBytes(maxResponseBytes);
     Builder.validateHeaderName("idempotencyHeader", idempotencyHeader);
@@ -169,6 +172,7 @@ public final class TransportOptions {
     this.idempotencyHeader = idempotencyHeader;
     this.attemptHeader = attemptHeader;
     this.compressRequests = compressRequests;
+    this.http1Only = http1Only;
   }
 
   /**
@@ -209,6 +213,8 @@ public final class TransportOptions {
         + attemptHeader
         + ", compressRequests="
         + compressRequests
+        + ", http1Only="
+        + http1Only
         + ", idleTimeout="
         + idleTimeout
         + ", maxResponseBytes="
@@ -497,6 +503,15 @@ public final class TransportOptions {
   }
 
   /**
+   * Whether every call is kept on HTTP/1.1. See {@link Builder#http1Only(boolean)}.
+   *
+   * @return {@code true} if HTTP/2 is switched off, {@code false} by default
+   */
+  public boolean isHttp1Only() {
+    return http1Only;
+  }
+
+  /**
    * Builder for creating immutable {@link TransportOptions} instances.
    *
    * <p>All fields have sensible defaults:
@@ -510,6 +525,7 @@ public final class TransportOptions {
    *   <li>{@code idempotencyHeader} — {@code null} (no key is added)
    *   <li>{@code attemptHeader} — {@code null} (no attempt number is sent)
    *   <li>{@code compressRequests} — {@code false}
+   *   <li>{@code http1Only} — {@code false}
    *   <li>{@code jitter} — {@code true}
    *   <li>{@code clock} — {@link SystemClock}
    *   <li>{@code idleTimeout} — {@code 60000} (60 seconds)
@@ -540,6 +556,7 @@ public final class TransportOptions {
     @Nullable private String idempotencyHeader = null;
     @Nullable private String attemptHeader = null;
     private boolean compressRequests = false;
+    private boolean http1Only = false;
 
     /**
      * See {@link TransportOptions#getCancellationToken()}.
@@ -609,9 +626,10 @@ public final class TransportOptions {
      * <p>The SDK keeps its own wrapper and applies its defaults (request timeout, retries, user
      * agent, redirect policy) on top, but never closes the supplied client. Proxy, TLS verification
      * and CA certificate settings belong to the supplied client, so combining it with {@link
-     * #proxy}, {@link #caCertPath} or {@code verifySsl(false)} makes {@link #build()} fail. The
-     * supplied client must not follow redirects itself (its redirect policy must be {@link
-     * java.net.http.HttpClient.Redirect#NEVER}), because the SDK drives the redirect loop.
+     * #proxy}, {@link #caCertPath}, {@code verifySsl(false)} or {@code http1Only(true)} makes
+     * {@link #build()} fail. The supplied client must not follow redirects itself (its redirect
+     * policy must be {@link java.net.http.HttpClient.Redirect#NEVER}), because the SDK drives the
+     * redirect loop.
      *
      * @param httpClient the client to send requests through, or {@code null} for the default
      * @return this builder
@@ -884,6 +902,20 @@ public final class TransportOptions {
     }
 
     /**
+     * Keep every call on HTTP/1.1. By default an {@code https} URL uses HTTP/2 when the server
+     * offers it, and HTTP/1.1 otherwise; a plain {@code http} URL always uses HTTP/1.1. A supplied
+     * {@link java.net.http.HttpClient} chooses its own protocol, so {@link #build()} refuses to
+     * combine it with {@code http1Only(true)}.
+     *
+     * @param http1Only {@code true} to speak HTTP/1.1 only (default {@code false})
+     * @return this builder
+     */
+    public Builder http1Only(boolean http1Only) {
+      this.http1Only = http1Only;
+      return this;
+    }
+
+    /**
      * Check the header name an option holds: {@code null} or an HTTP token.
      *
      * @param option the name of the option, for the message
@@ -942,6 +974,11 @@ public final class TransportOptions {
               "A supplied HttpClient owns its proxy and TLS settings; "
                   + "do not combine it with proxy, caCertPath or verifySsl(false)");
         }
+        if (http1Only) {
+          throw new IllegalArgumentException(
+              "A supplied HttpClient owns its protocol settings; "
+                  + "do not combine it with http1Only");
+        }
         if (httpClient.followRedirects() != java.net.http.HttpClient.Redirect.NEVER) {
           throw new IllegalArgumentException(
               "A caller-supplied HttpClient must use Redirect.NEVER; "
@@ -968,7 +1005,8 @@ public final class TransportOptions {
           jitter,
           idempotencyHeader,
           attemptHeader,
-          compressRequests);
+          compressRequests,
+          http1Only);
     }
   }
 }

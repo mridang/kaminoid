@@ -415,6 +415,9 @@ module Petstore::Client
     sig { returns(T.untyped) }
     attr_reader :connection
 
+    sig { returns(T::Boolean) }
+    attr_reader :http1_only
+
     sig { returns(T.nilable(T.any(Integer, Float))) }
     attr_reader :idle_timeout
 
@@ -447,10 +450,11 @@ module Petstore::Client
         cancellation_token: T.nilable(CancellationToken),
         idempotency_header: T.nilable(String),
         attempt_header: T.nilable(String),
-        compress_requests: T::Boolean
+        compress_requests: T::Boolean,
+        http1_only: T::Boolean
       ).void
     end
-    def initialize(verify_ssl:, ca_cert_path:, proxy:, timeout:, follow_redirects:, max_redirects:, user_agent:, default_headers:, inject_request_id:, max_retries: T.unsafe(nil), jitter: T.unsafe(nil), connection: T.unsafe(nil), idle_timeout: T.unsafe(nil), max_response_bytes: T.unsafe(nil), content_decoders: T.unsafe(nil), cancellation_token: T.unsafe(nil), idempotency_header: T.unsafe(nil), attempt_header: T.unsafe(nil), compress_requests: T.unsafe(nil)); end
+    def initialize(verify_ssl:, ca_cert_path:, proxy:, timeout:, follow_redirects:, max_redirects:, user_agent:, default_headers:, inject_request_id:, max_retries: T.unsafe(nil), jitter: T.unsafe(nil), connection: T.unsafe(nil), idle_timeout: T.unsafe(nil), max_response_bytes: T.unsafe(nil), content_decoders: T.unsafe(nil), cancellation_token: T.unsafe(nil), idempotency_header: T.unsafe(nil), attempt_header: T.unsafe(nil), compress_requests: T.unsafe(nil), http1_only: T.unsafe(nil)); end
 
     sig { returns(TransportOptions::Builder) }
     def self.builder; end
@@ -496,6 +500,9 @@ module Petstore::Client
 
     sig { params(arg0: T.untyped, arg1: T::Boolean, arg2: T.nilable(String), arg3: T.nilable(String)).void }
     def self.validate_connection!(arg0, arg1, arg2, arg3); end
+
+    sig { params(arg0: T.untyped, arg1: T::Boolean).void }
+    def self.validate_http1_only!(arg0, arg1); end
 
     sig { params(arg0: T::Hash[String, T.untyped]).returns(T::Hash[String, T.untyped]) }
     def self.redact_headers(arg0); end
@@ -563,6 +570,9 @@ module Petstore::Client
 
       sig { params(arg0: T.untyped).returns(Builder) }
       def connection(arg0); end
+
+      sig { params(arg0: T::Boolean).returns(Builder) }
+      def http1_only(arg0); end
 
       sig { params(arg0: T.nilable(T.any(Integer, Float))).returns(Builder) }
       def idle_timeout(arg0); end
@@ -2106,29 +2116,6 @@ module Petstore::Client
 
       sig { params(arg0: T.nilable(T.any(Integer, Float))).void }
       def initialize(arg0); end
-    end
-
-    module HeadSignal
-      RAW_HEAD_KEY = T.let(T.unsafe(nil), Symbol)
-
-      sig do
-        params(
-          arg0: T.untyped,
-          arg1: T.untyped,
-          blk: T.nilable(T.proc.params(arg0: T.untyped).returns(T.untyped))
-        ).returns(T.untyped)
-      end
-      def request(arg0, arg1 = T.unsafe(nil), &blk); end
-    end
-
-    module StrictEof
-      sig do
-        params(
-          arg0: T.untyped,
-          blk: T.nilable(T.proc.params(arg0: T.untyped).returns(T.untyped))
-        ).returns(T.untyped)
-      end
-      def connection_for(arg0, &blk); end
     end
 
     module QueryParamsEncoder

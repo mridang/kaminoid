@@ -444,6 +444,8 @@ def make_client(authenticator: Authenticator) -> Client:
 
 The SDK applies its timeout, user agent, redirect policy and request id on top of the pool manager, and never closes it: you own its lifecycle. Combining it with `proxy`, `ca_cert_path` or `verify_ssl(False)` raises `ValueError`; configure those on the pool manager instead.
 
+An `https` URL uses HTTP/2 when the server offers it, and HTTP/1.1 otherwise. A plain `http` URL uses HTTP/1.1. `TransportOptionsBuilder.http1_only(True)` keeps every call on HTTP/1.1. A supplied HTTP client chooses its own protocol, so it cannot be combined with `http1_only`. In Python only the async transport (`async_transport(True)`) with the `http2` extra installed (`pip install "petstore-client[http2]"`) speaks HTTP/2; the default urllib3 transport always uses HTTP/1.1.
+
 ### Cancellation
 
 Cancelling the asyncio task awaiting an operation aborts that request. A `CancellationToken` set with `TransportOptions.builder().cancellation_token(token)` cancels every call of the client: `token.cancel()` aborts the calls in flight and refuses the later ones with a `RuntimeError` ("The call was cancelled"). It covers a streamed body for its whole life: cancelling it while the body is open aborts the connection, and the next read raises the same error.

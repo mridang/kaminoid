@@ -1099,6 +1099,25 @@ class DefaultApiClientUnitTest {
   }
 
   @Test
+  @Tag("langjava863")
+  @DisplayName("a header value outside ASCII is refused without showing the value")
+  void headerValueOutsideAsciiIsRefusedWithoutShowingTheValue() {
+    RecordingHttpClient transport = new RecordingHttpClient();
+    DefaultApiClient client =
+        new DefaultApiClient(TransportOptions.builder().httpClient(transport).build());
+    for (String value : new String[] {"s3cret é", "s3cret €"}) {
+      IllegalArgumentException refused =
+          assertThrows(
+              IllegalArgumentException.class,
+              () -> client.sendRequest("GET", baseUrl + "/echo", Map.of("X-Name", value), null));
+      assertEquals(
+          "Header 'X-Name' contains a character outside visible ASCII; the value is not shown",
+          refused.getMessage());
+    }
+    assertTrue(transport.requests.isEmpty(), "nothing may be sent for a refused header");
+  }
+
+  @Test
   @Tag("serialization010")
   @DisplayName(
       "a body is sent with exactly the content type the caller declared with no charset added")

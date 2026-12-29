@@ -12,7 +12,7 @@
 use std::path::PathBuf;
 use std::sync::OnceLock;
 
-use testcontainers::core::{ContainerPort, Mount, WaitFor};
+use testcontainers::core::{ContainerPort, Host, Mount, WaitFor};
 use testcontainers::runners::SyncRunner;
 use testcontainers::{GenericImage, ImageExt, ReuseDirective};
 
@@ -26,6 +26,11 @@ struct TestContainers {
     chasm_internal_http_url: String,
     chasm_internal_https_url: String,
     ca_cert_path: String,
+    /* The HTTP/2 front of the mock server (fixtures/http2/nginx.conf). */
+    http2_url: String,
+    http1_tls_url: String,
+    http2_plain_url: String,
+    http2_internal_url: String,
 }
 
 /// The outcome of the one initialisation attempt. A failure is kept as its
@@ -255,6 +260,11 @@ fn init_containers_inner() -> TestContainers {
                 .to_str()
                 .unwrap()
                 .to_string(),
+            http2_url: std::env::var("HTTP2_URL").expect("HTTP2_URL is not set"),
+            http1_tls_url: std::env::var("HTTP1_TLS_URL").expect("HTTP1_TLS_URL is not set"),
+            http2_plain_url: std::env::var("HTTP2_PLAIN_URL").expect("HTTP2_PLAIN_URL is not set"),
+            http2_internal_url: std::env::var("HTTP2_INTERNAL_URL")
+                .expect("HTTP2_INTERNAL_URL is not set"),
         };
     }
     with_creation_lock(|| {
@@ -262,33 +272,6 @@ fn init_containers_inner() -> TestContainers {
         let squid_conf_path = fixtures.join("proxy").join("squid.conf");
         let spec_path = fixtures.join("openapi.yaml");
         let ca_cert = fixtures.join("certs").join("ca.pem");
-
-        // Start Squid
-        let squid_log_dir = writable_log_dir();
-        let squid = GenericImage::new("ubuntu/squid", "6.10-24.10_beta")
-            .with_exposed_port(ContainerPort::Tcp(3128))
-            .with_exposed_port(ContainerPort::Tcp(3129))
-            .with_label("io.openapi-generator.fixture", "squid")
-            .with_reuse(ReuseDirective::Always)
-            .with_copy_to("/etc/squid/squid.conf", squid_conf_path)
-            // See writable_log_dir: widens /var/log/squid before the tmpfs
-            // below is mounted over it.
-            .with_copy_to("/var/log/squid", squid_log_dir)
-            // ubuntu/squid declares VOLUME /var/log/squid and
-            // /var/spool/squid, so every proxy container would otherwise
-            // leave two anonymous volumes behind. tmpfs mounts satisfy the
-            // VOLUME declarations without any volume being created.
-            .with_mount(Mount::tmpfs_mount("/var/log/squid"))
-            .with_mount(Mount::tmpfs_mount("/var/spool/squid"))
-            .with_startup_timeout(std::time::Duration::from_secs(120))
-            .start()
-            .expect("Failed to start Squid container");
-
-        let squid_host = resolve_host(&squid);
-        let squid_address = when_proxy_answers(&squid_host, port_when_mapped(&squid, 3128, "Squid"));
-        // 3129 is the same proxy but answers 407 unless the request carries
-        // Proxy-Authorization credentials.
-        let squid_auth_address = when_proxy_answers(&squid_host, port_when_mapped(&squid, 3129, "Squid (auth)"));
 
         // Start Chasm
         let chasm_cert_path = fixtures.join("certs").join("server.pem");
@@ -319,6 +302,60 @@ fn init_containers_inner() -> TestContainers {
         let chasm_port = port_when_mapped(&chasm, 4010, "Chasm");
         let chasm_https_port = port_when_mapped(&chasm, 8443, "Chasm HTTPS");
 
+        // Start the HTTP/2 front. testcontainers 0.24 has no network aliases, so it
+        // finds Chasm by a hosts entry, and Squid finds the front the same way. The
+        // labels keep a reused container from pointing at a replaced one.
+        let front = GenericImage::new("nginx", "1.29-alpine")
+            .with_exposed_port(ContainerPort::Tcp(8443))
+            .with_exposed_port(ContainerPort::Tcp(8444))
+            .with_exposed_port(ContainerPort::Tcp(8080))
+            .with_wait_for(WaitFor::message_on_stderr("start worker processes"))
+            .with_label("io.openapi-generator.fixture", "h2front")
+            .with_label("io.openapi-generator.upstream", chasm_bridge_ip.to_string())
+            .with_reuse(ReuseDirective::Always)
+            .with_host("chasm", Host::Addr(chasm_bridge_ip))
+            .with_copy_to("/etc/nginx/conf.d/default.conf", fixtures.join("http2").join("nginx.conf"))
+            .with_copy_to("/certs/cert.pem", fixtures.join("certs").join("server.pem"))
+            .with_copy_to("/certs/key.pem", fixtures.join("certs").join("server-key.pem"))
+            .with_startup_timeout(std::time::Duration::from_secs(120))
+            .start()
+            .expect("Failed to start the HTTP/2 front");
+
+        let front_host = resolve_host(&front);
+        let front_bridge_ip = front.get_bridge_ip_address().expect("failed to get the front bridge IP");
+        let http2_port = port_when_mapped(&front, 8443, "HTTP/2 front");
+        let http1_tls_port = port_when_mapped(&front, 8444, "HTTP/1.1 front");
+        let http2_plain_port = port_when_mapped(&front, 8080, "plain front");
+
+        // Start Squid
+        let squid_log_dir = writable_log_dir();
+        let squid = GenericImage::new("ubuntu/squid", "6.10-24.10_beta")
+            .with_exposed_port(ContainerPort::Tcp(3128))
+            .with_exposed_port(ContainerPort::Tcp(3129))
+            .with_label("io.openapi-generator.fixture", "squid")
+            .with_label("io.openapi-generator.h2front", front_bridge_ip.to_string())
+            .with_host("h2front", Host::Addr(front_bridge_ip))
+            .with_reuse(ReuseDirective::Always)
+            .with_copy_to("/etc/squid/squid.conf", squid_conf_path)
+            // See writable_log_dir: widens /var/log/squid before the tmpfs
+            // below is mounted over it.
+            .with_copy_to("/var/log/squid", squid_log_dir)
+            // ubuntu/squid declares VOLUME /var/log/squid and
+            // /var/spool/squid, so every proxy container would otherwise
+            // leave two anonymous volumes behind. tmpfs mounts satisfy the
+            // VOLUME declarations without any volume being created.
+            .with_mount(Mount::tmpfs_mount("/var/log/squid"))
+            .with_mount(Mount::tmpfs_mount("/var/spool/squid"))
+            .with_startup_timeout(std::time::Duration::from_secs(120))
+            .start()
+            .expect("Failed to start Squid container");
+
+        let squid_host = resolve_host(&squid);
+        let squid_address = when_proxy_answers(&squid_host, port_when_mapped(&squid, 3128, "Squid"));
+        // 3129 is the same proxy but answers 407 unless the request carries
+        // Proxy-Authorization credentials.
+        let squid_auth_address = when_proxy_answers(&squid_host, port_when_mapped(&squid, 3129, "Squid (auth)"));
+
         // Keep the containers alive for the lifetime of this test binary: the
         // handles are locals, and dropping them would remove the very
         // containers the tests are about to talk to — and, now that they are
@@ -329,11 +366,12 @@ fn init_containers_inner() -> TestContainers {
         // start its own Squid and Chasm and then strand them, leaving fifty-odd
         // containers behind and starving the daemon partway through the run,
         // which surfaced as unrelated tests failing to reach a port. The
-        // reuse directive above makes the first binary create the pair and
+        // reuse directive above makes the first binary create them and
         // every later one attach to it, matched on the fixture label, so a
-        // whole run now leaves exactly two.
+        // whole run now leaves exactly three.
         std::mem::forget(squid);
         std::mem::forget(chasm);
+        std::mem::forget(front);
 
         TestContainers {
             proxy_url: format!("http://{}", squid_address),
@@ -344,6 +382,10 @@ fn init_containers_inner() -> TestContainers {
             chasm_internal_http_url: format!("http://{}:4010", chasm_bridge_ip),
             chasm_internal_https_url: format!("https://{}:8443", chasm_bridge_ip),
             ca_cert_path: ca_cert.to_str().unwrap().to_string(),
+            http2_url: format!("https://{}:{}", front_host, http2_port),
+            http1_tls_url: format!("https://{}:{}", front_host, http1_tls_port),
+            http2_plain_url: format!("http://{}:{}", front_host, http2_plain_port),
+            http2_internal_url: "https://h2front:8443".to_string(),
         }
     })
 }
@@ -378,4 +420,20 @@ pub fn chasm_internal_https_url() -> &'static str {
 
 pub fn ca_cert_path() -> &'static str {
     &init_containers().ca_cert_path
+}
+
+pub fn http2_url() -> &'static str {
+    &init_containers().http2_url
+}
+
+pub fn http1_tls_url() -> &'static str {
+    &init_containers().http1_tls_url
+}
+
+pub fn http2_plain_url() -> &'static str {
+    &init_containers().http2_plain_url
+}
+
+pub fn http2_internal_url() -> &'static str {
+    &init_containers().http2_internal_url
 }

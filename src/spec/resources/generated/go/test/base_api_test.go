@@ -6483,3 +6483,91 @@ func TestBaseApi_TheCIBARecipeOfTheReadmeLeavesTheErrorOfTheAPIWhenTheUserDoesNo
 		t.Errorf("unexpected credentials %q", server.sent)
 	}
 }
+
+// alpnBuilder pins the test CA, so that TLS runs the normal verification path.
+func alpnBuilder() *petstore.TransportOptionsBuilder {
+	return petstore.NewTransportOptionsBuilder().CACertPath(caCertPath)
+}
+
+func alpnClient(t *testing.T, builder *petstore.TransportOptionsBuilder) *petstore.DefaultApiClient {
+	t.Helper()
+	transport, err := builder.Build()
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	client := petstore.NewDefaultApiClient(transport)
+	t.Cleanup(func() { _ = client.Close() })
+	return client
+}
+
+// retryCounter counts the retries of the calls it observes.
+type retryCounter struct{ retries *atomic.Int32 }
+
+func (c retryCounter) Finish(petstore.CallOutcome) {}
+
+func (c retryCounter) Retry(petstore.RetryInfo) { c.retries.Add(1) }
+
+// bhv: alpn006
+func TestBaseApi_AnErrorStatusOverHTTP2RaisesTheSameAPIErrorWithItsStatusCode(t *testing.T) {
+	t.Parallel()
+	config := petstore.NewConfigurationBuilder().BaseURL(http2URL + "/alpn/missing").Build()
+	api := petstore.NewPetApi(alpnClient(t, alpnBuilder().MaxRetries(0)), config, nil, petstore.Credentials{})
+	_, err := api.GetPetById(context.Background(), int64(1), nil)
+	var apiErr *apierrors.ApiException
+	if !errors.As(err, &apiErr) {
+		t.Fatalf("expected *ApiException, got %T: %v", err, err)
+	}
+	if apiErr.StatusCode() != 404 || apiErr.ResponseHeaders().Get("x-protocol") != "HTTP/2.0" {
+		t.Errorf("got status %d over %q", apiErr.StatusCode(), apiErr.ResponseHeaders().Get("x-protocol"))
+	}
+}
+
+// bhv: alpn009
+func TestBaseApi_ARetryableStatusReceivedOverHTTP2IsRetried(t *testing.T) {
+	t.Parallel()
+	var retries atomic.Int32
+	hook := petstore.CallHookFunc(func(context.Context, petstore.CallInfo, map[string]string) (petstore.CallObserver, error) {
+		return retryCounter{&retries}, nil
+	})
+	config := petstore.NewConfigurationBuilder().BaseURL(http2URL + "/alpn/unavailable").CallHook(hook).Build()
+	api := petstore.NewPetApi(alpnClient(t, alpnBuilder().MaxRetries(1)), config, nil, petstore.Credentials{})
+	_, err := api.GetPetById(context.Background(), int64(1), nil)
+	var apiErr *apierrors.ApiException
+	if !errors.As(err, &apiErr) {
+		t.Fatalf("expected *ApiException, got %T: %v", err, err)
+	}
+	if apiErr.StatusCode() != 503 || apiErr.ResponseHeaders().Get("x-protocol") != "HTTP/2.0" {
+		t.Errorf("got status %d over %q", apiErr.StatusCode(), apiErr.ResponseHeaders().Get("x-protocol"))
+	}
+	if retries.Load() != 1 {
+		t.Errorf("expected one retry, got %d", retries.Load())
+	}
+}
+
+// bhv: alpn010
+func TestBaseApi_AServerSentEventStreamIsReadOverHTTP2(t *testing.T) {
+	t.Parallel()
+	config := petstore.NewConfigurationBuilder().BaseURL(http2URL + "/alpn/events").Build()
+	api := petstore.NewStoreApi(alpnClient(t, alpnBuilder()), config, nil, petstore.Credentials{})
+	stream, err := api.WatchNoticesStream(context.Background())
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	defer func() { _ = stream.Close() }()
+	if got := stream.Headers().Get("x-protocol"); got != "HTTP/2.0" {
+		t.Errorf("expected HTTP/2.0, got %q", got)
+	}
+	var notices []string
+	for event, err := range stream.All() {
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		notices = append(notices, event.Data)
+		if len(notices) == 2 {
+			break
+		}
+	}
+	if len(notices) != 2 || notices[0] != "one" || notices[1] != "two" {
+		t.Errorf("got %q", notices)
+	}
+}
