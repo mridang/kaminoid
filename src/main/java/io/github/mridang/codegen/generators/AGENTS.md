@@ -492,6 +492,12 @@ Test: `AbstractBetterCodegenTest`, `BetterPHPCodegenTest`, `BetterRubyCodegenTes
 | D77 | `timeout` is null or a positive number of milliseconds, at least one: `Invalid timeout: must be a positive number of milliseconds (got N)`, whether it is set on the builder, on a public constructor or on one call (go lower-case behind `ErrInvalidTimeout`). A value that is not a finite number is refused with the same text. The other limits follow the same form and keep the camelCase name in every language, as D138 does: `Invalid maxRetries: must be a non-negative integer (got N)`, `Invalid maxRedirects: must be a non-negative integer (got N)` and `Invalid idleTimeout: must be a non-negative number of milliseconds (got N)`. The transport options, the options of one call and the options of a stream use the same check and the same text; Go starts it in lower case (`ErrInvalidMaxRetries`, `ErrInvalidMaxRedirects`, `ErrInvalidIdleTimeout`), and Rust has no text where the type is unsigned (#646; `options007`, `options045`, `options071`). | Same error family as a bad proxy; one setting has one message (#593). Test: `options033`, `options047`, `options057`, `options070`. |
 | D79 | Proxy: `Invalid proxy URL: <url>`, `Invalid proxy URL (must use http or https scheme): <url>`, `Invalid proxy URL (missing host): <url>`; CA: `failed to read CA certificate from "<path>": <cause>`, `failed to parse CA certificate from "<path>": <cause or no PEM blocks found>`; userinfo is shown as `***@`. | go: lowercase, sentinel wrapped. |
 
+### HTTP/2 (D1151)
+
+| Id | Rule | Why / forced exceptions |
+|---|---|---|
+| D1151 | The platform's HTTP client negotiates h2 through ALPN and falls back to HTTP/1.1; plain http stays HTTP/1.1; never an h2-only or prior-knowledge mode. `TransportOptions.http1Only` (idiomatic spelling), default false, keeps calls on HTTP/1.1 and is refused together with a caller-supplied HTTP client. Tests alpn001 to alpn013 run against the nginx front (`fixtures/http2/nginx.conf`: 8443 h2, 8444 HTTP/1.1 only, 8080 plain; `HTTP2_URL`, `HTTP1_TLS_URL`, `HTTP2_PLAIN_URL` in a shared run), which names the protocol in the `X-Protocol` request and response header. | #1085. Ruby has no official h2 client and always speaks HTTP/1.1. |
+
 ### Serialization and wire edge cases (D84-D103)
 
 | Id | Rule | Why / forced exceptions |

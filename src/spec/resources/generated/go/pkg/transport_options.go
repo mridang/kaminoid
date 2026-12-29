@@ -125,6 +125,7 @@ var ErrTransportConflict = errors.New("conflicting transport options")
 //	}
 type TransportOptions struct {
 	verifySsl         bool
+	http1Only         bool
 	caCertPath        string
 	caCertPool        *x509.CertPool // certificates read from caCertPath by Build; nil when none
 	proxy             *url.URL
@@ -194,6 +195,9 @@ func NewTransportOptionsBuilder() *TransportOptionsBuilder {
 // Returns true if the client verifies server certificates (default), false to
 // accept any certificate.
 func (t *TransportOptions) VerifySsl() bool { return t.verifySsl }
+
+// Http1Only reports whether every call is kept on HTTP/1.1.
+func (t *TransportOptions) Http1Only() bool { return t.http1Only }
 
 // CACertPath returns the path to a custom CA certificate bundle for TLS verification.
 //
@@ -337,6 +341,7 @@ func (t *TransportOptions) Context() context.Context { return t.ctx }
 // TransportOptionsBuilder builds immutable TransportOptions instances.
 type TransportOptionsBuilder struct {
 	verifySsl         bool
+	http1Only         bool
 	caCertPath        string
 	proxy             *url.URL
 	proxyErr          error
@@ -386,6 +391,15 @@ func (b *TransportOptionsBuilder) RoundTripper(rt http.RoundTripper) *TransportO
 // Pass true to verify (default), false to skip.
 func (b *TransportOptionsBuilder) VerifySsl(val bool) *TransportOptionsBuilder {
 	b.verifySsl = val
+	return b
+}
+
+// Http1Only keeps every call on HTTP/1.1. By default an https URL uses HTTP/2
+// when the server offers it, and HTTP/1.1 otherwise; a plain http URL always
+// uses HTTP/1.1. A supplied HttpClient or RoundTripper chooses its own
+// protocol, so Build refuses to combine it with Http1Only(true).
+func (b *TransportOptionsBuilder) Http1Only(val bool) *TransportOptionsBuilder {
+	b.http1Only = val
 	return b
 }
 
@@ -684,6 +698,13 @@ func (b *TransportOptionsBuilder) Build() (*TransportOptions, error) {
 			}
 			return nil, fmt.Errorf("%w: A supplied %s owns its proxy and TLS settings; do not combine it with Proxy, CACertPath or VerifySsl(false)", ErrTransportConflict, supplied)
 		}
+		if b.http1Only {
+			supplied := "HttpClient"
+			if b.roundTripper != nil {
+				supplied = "RoundTripper"
+			}
+			return nil, fmt.Errorf("%w: A supplied %s owns its protocol settings; do not combine it with Http1Only", ErrTransportConflict, supplied)
+		}
 	}
 	var caCertPool *x509.CertPool
 	if b.caCertPath != "" {
@@ -721,6 +742,7 @@ func (b *TransportOptionsBuilder) Build() (*TransportOptions, error) {
 	}
 	return &TransportOptions{
 		verifySsl:         b.verifySsl,
+		http1Only:         b.http1Only,
 		caCertPath:        b.caCertPath,
 		caCertPool:        caCertPool,
 		proxy:             b.proxy,
@@ -756,8 +778,8 @@ func defaultTransportOptions() *TransportOptions {
 // secrets held in the default headers, so credentials never leak into logs.
 func (t TransportOptions) String() string {
 	return fmt.Sprintf(
-		"TransportOptions{verifySsl: %t, caCertPath: %q, proxy: %s, followRedirects: %t, defaultHeaders: %s, injectRequestID: %t, idempotencyHeader: %q, attemptHeader: %q, compressRequests: %t, maxRetries: %d, maxResponseBytes: %s, contentDecoders: %v}",
-		t.verifySsl, t.caCertPath, redactedProxy(t.proxy), t.followRedirects, redactedHeaders(t.defaultHeaders), t.injectRequestID, t.idempotencyHeader, t.attemptHeader, t.compressRequests, t.maxRetries, shownMaxResponseBytes(t.maxResponseBytes), t.decoderNames,
+		"TransportOptions{verifySsl: %t, http1Only: %t, caCertPath: %q, proxy: %s, followRedirects: %t, defaultHeaders: %s, injectRequestID: %t, idempotencyHeader: %q, attemptHeader: %q, compressRequests: %t, maxRetries: %d, maxResponseBytes: %s, contentDecoders: %v}",
+		t.verifySsl, t.http1Only, t.caCertPath, redactedProxy(t.proxy), t.followRedirects, redactedHeaders(t.defaultHeaders), t.injectRequestID, t.idempotencyHeader, t.attemptHeader, t.compressRequests, t.maxRetries, shownMaxResponseBytes(t.maxResponseBytes), t.decoderNames,
 	)
 }
 

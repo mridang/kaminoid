@@ -13,12 +13,13 @@ import org.testcontainers.containers.wait.strategy.WaitAllStrategy;
 import org.testcontainers.utility.MountableFile;
 
 /**
- * Starts the Chasm mock server and the Squid proxy once per Maven run on the shared network, so
- * the twelve generated SDK test suites reuse them instead of each starting their own pair. The
+ * Starts the Chasm mock server, the Squid proxy and the nginx HTTP/2 front once per run on the
+ * shared network, so the twelve generated SDK test suites reuse them instead of each starting
+ * their own. The
  * addresses reach every runtime container as environment variables; a generated fixture that finds
  * them uses these instances, and starts its own containers otherwise (a standalone SDK).
  *
- * <p>Both servers are stateless, and the OpenAPI document and squid.conf are byte-identical in all
+ * <p>The servers are stateless, and the OpenAPI document, squid.conf and nginx.conf are byte-identical in all
  * twelve SDKs, so one instance serves every language. The TLS certificates are generated for the
  * run by {@link TestCertificates}; no private key is committed.
  */
@@ -94,6 +95,25 @@ final class SharedHelperContainers {
     squid.start();
     started.add(squid);
 
+    GenericContainer<?> nginx =
+        new GenericContainer<>("nginx:1.29-alpine")
+            .withExposedPorts(8443, 8444, 8080)
+            .withCopyFileToContainer(
+                MountableFile.forHostPath(fixtures.resolve("http2/nginx.conf")),
+                "/etc/nginx/conf.d/default.conf")
+            .withCopyFileToContainer(
+                MountableFile.forHostPath(certs.resolve("server.pem")), "/certs/cert.pem")
+            .withCopyFileToContainer(
+                MountableFile.forHostPath(certs.resolve("server-key.pem")), "/certs/key.pem")
+            .withNetwork(network)
+            .withNetworkAliases("h2front")
+            .waitingFor(Wait.forListeningPort())
+            .withStartupTimeout(Duration.ofMinutes(2))
+            .withLabel("com.mridang.openapi.testcontainer", "true")
+            .withLabel("com.mridang.openapi.workdir", workdir);
+    nginx.start();
+    started.add(nginx);
+
     String chasmHttp = "http://" + HOST + ":" + chasm.getMappedPort(4010);
     Map<String, String> values = new LinkedHashMap<>();
     values.put("API_BASE_URL", chasmHttp);
@@ -110,6 +130,11 @@ final class SharedHelperContainers {
     values.put("PROXY_URL", "http://" + HOST + ":" + squid.getMappedPort(3128));
     values.put("PROXY_AUTH_HOST_PORT", HOST + ":" + squid.getMappedPort(3129));
     values.put("PROXY_AUTH_URL", "http://" + HOST + ":" + squid.getMappedPort(3129));
+    /* The HTTP/2 front (D1151). HTTP2_URL offers h2 and http/1.1, HTTP1_TLS_URL only http/1.1. */
+    values.put("HTTP2_URL", "https://" + HOST + ":" + nginx.getMappedPort(8443));
+    values.put("HTTP1_TLS_URL", "https://" + HOST + ":" + nginx.getMappedPort(8444));
+    values.put("HTTP2_PLAIN_URL", "http://" + HOST + ":" + nginx.getMappedPort(8080));
+    values.put("HTTP2_INTERNAL_URL", "https://h2front:8443");
     env = Map.copyOf(values);
     logger.info("Shared helper containers started: {}", env);
     return env;

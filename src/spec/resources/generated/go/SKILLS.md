@@ -561,6 +561,8 @@ func newTransport() (*petstore.TransportOptions, error) {
 
 The SDK sends every request through your client (anything with a `Do(*http.Request)` method; `RoundTripper(rt)` wraps an `http.RoundTripper`) and never closes it. Combining it with `Proxy`, `CACertPath` or `VerifySsl(false)` fails at `Build()` with `ErrTransportConflict`.
 
+An `https` URL uses HTTP/2 when the server offers it, and HTTP/1.1 otherwise. A plain `http` URL uses HTTP/1.1. `TransportOptionsBuilder.Http1Only(true)` keeps every call on HTTP/1.1. A supplied HTTP client chooses its own protocol, so it cannot be combined with `Http1Only`.
+
 ### Cancellation
 
 Every operation takes a `ctx context.Context` as its first parameter; cancelling it aborts the request and the error satisfies `errors.Is(err, context.Canceled)`. It is never reported as `NetworkTimeoutException`. `NewTransportOptionsBuilder().Context(ctx)` sets a client-level context, merged with the call context: cancelling it cancels every call of the client in flight and refuses the later ones. It covers a streamed body for its whole life: cancelling it while the body is open aborts the connection, and the next read returns the same error.
