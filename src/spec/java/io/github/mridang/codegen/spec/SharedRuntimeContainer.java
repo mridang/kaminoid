@@ -13,6 +13,7 @@ import org.testcontainers.containers.BindMode;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.Network;
 import org.testcontainers.containers.output.Slf4jLogConsumer;
+import org.testcontainers.utility.MountableFile;
 
 /**
  * Maintains a static pool of long-lived Docker containers keyed by generator name. Each container
@@ -243,6 +244,12 @@ final class SharedRuntimeContainer {
              * working copy means every report under /work/.out comes from
              * a command of this run. */
             container.execInContainer("sh", "-c", "cp -a /app /work && rm -rf /work/.out");
+
+            spec.getContainerFiles()
+                .forEach(
+                    (resource, path) ->
+                        container.copyFileToContainer(
+                            MountableFile.forClasspathResource(resource), path));
 
             List<String> setupCommands = spec.getSetupCommands();
             for (String command : setupCommands) {

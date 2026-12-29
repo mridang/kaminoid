@@ -2,7 +2,6 @@ package io.github.mridang.codegen.spec.kotlin;
 
 import io.github.mridang.codegen.spec.DockerImageSpec;
 import io.github.mridang.codegen.spec.LanguageSpec;
-import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Tag;
 import org.testcontainers.utility.DockerImageName;
@@ -35,17 +34,8 @@ interface KotlinSpec extends LanguageSpec, DockerImageSpec {
     }
 
     @Override
-    default List<String> getSetupCommands() {
-        /* Maven Central answers some downloads with 429, so an init script puts Google's mirror ahead
-         * of the repositories the generated build declares, which stay as the fallback. */
-        return List.of(
-                """
-                mkdir -p "$GRADLE_USER_HOME/init.d" && cat > "$GRADLE_USER_HOME/init.d/mirror.gradle" <<'GRADLE'
-                def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
-                beforeSettings { it.pluginManagement.repositories { maven { url = mirror } } }
-                allprojects { repositories { maven { url = mirror } } }
-                GRADLE
-                """);
+    default Map<String, String> getContainerFiles() {
+        return Map.of("mirror/mirror.gradle", "/root/.cache/kotlin/gradle/init.d/mirror.gradle");
     }
 
     @Override

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Maven Central answers some downloads with 429, so Google's mirror is tried first. A profile rather
+     than a mirrorOf entry, so that Central stays the fallback. -->
+<settings>
+  <profiles>
+    <profile>
+      <id>mirror</id>
+      <repositories>
+        <repository>
+          <id>google-central</id>
+          <url>https://maven-central.storage-download.googleapis.com/maven2/</url>
+        </repository>
+      </repositories>
+      <pluginRepositories>
+        <pluginRepository>
+          <id>google-central</id>
+          <url>https://maven-central.storage-download.googleapis.com/maven2/</url>
+        </pluginRepository>
+      </pluginRepositories>
+    </profile>
+  </profiles>
+  <activeProfiles>
+    <activeProfile>mirror</activeProfile>
+  </activeProfiles>
+</settings>
