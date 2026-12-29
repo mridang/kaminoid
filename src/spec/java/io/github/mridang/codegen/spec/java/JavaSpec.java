@@ -10,6 +10,21 @@ import org.testcontainers.utility.DockerImageName;
 @Tag("java")
 interface JavaSpec extends LanguageSpec, DockerImageSpec {
 
+  /* Maven Central answers some downloads with 429, so the containers try Google's mirror first. A
+   * profile rather than a mirrorOf entry, so that Central stays the fallback. */
+  String MIRROR_SETTINGS_COMMAND =
+      """
+      mkdir -p /root/.m2 && cat > /root/.m2/settings.xml <<'XML'
+      <settings>
+        <profiles><profile><id>mirror</id>
+          <repositories><repository><id>google-central</id><url>https://maven-central.storage-download.googleapis.com/maven2/</url></repository></repositories>
+          <pluginRepositories><pluginRepository><id>google-central</id><url>https://maven-central.storage-download.googleapis.com/maven2/</url></pluginRepository></pluginRepositories>
+        </profile></profiles>
+        <activeProfiles><activeProfile>mirror</activeProfile></activeProfiles>
+      </settings>
+      XML
+      """;
+
   @Override
   default String getGeneratorName() {
     return "java-plus";
@@ -31,6 +46,7 @@ interface JavaSpec extends LanguageSpec, DockerImageSpec {
      * docs target needs. Installed once with the shared container, with
      * retries because the package mirror is flaky on CI runners. */
     return List.of(
+        MIRROR_SETTINGS_COMMAND,
         "for i in 1 2 3 4 5; do apk add --no-cache make && break;"
             + " echo \"apk attempt $i failed; retrying\" >&2; sleep 3; done;"
             + " command -v make > /dev/null || { echo \"make missing after retries\" >&2; exit 1; }");

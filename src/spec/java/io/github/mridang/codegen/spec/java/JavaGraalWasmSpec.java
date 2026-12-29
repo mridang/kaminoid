@@ -99,6 +99,7 @@ public class JavaGraalWasmSpec extends AbstractWasmSpec implements JavaSpec {
   @Override
   public List<String> getSetupCommands() {
     return List.of(
+        MIRROR_SETTINGS_COMMAND,
         "for i in 1 2 3 4 5; do microdnf -y install maven && break;"
             + " echo \"microdnf attempt $i failed; retrying\" >&2; sleep 3; done;"
             + " command -v mvn > /dev/null || { echo \"mvn missing after retries\" >&2; exit 1; }");
