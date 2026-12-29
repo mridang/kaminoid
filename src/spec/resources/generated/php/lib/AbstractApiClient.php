@@ -482,13 +482,17 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
             $mergedHeaders['X-Request-ID'] = $this->generateUuid();
         }
 
-        /* A CR, LF or NUL in a header value would end the header line early and let
-         * the rest be read as a forged header, so it is refused before the transport
-         * is touched. The value is never echoed: only the header name is named. */
+        /* A header value must be visible ASCII, spaces or tabs, and any other is refused
+         * before the transport is touched: CR, LF and NUL would end the header line early
+         * and let the rest be read as a forged header. The value is never echoed: only the
+         * header name is named. */
         foreach ($mergedHeaders as $headerName => $headerValue) {
-            if (preg_match("/[\r\n\0]/", $headerValue) === 1) {
+            if (preg_match('/[\x00-\x08\x0A-\x1F\x7F]/', $headerValue) === 1) {
+                throw new \InvalidArgumentException("Invalid value for header '$headerName'");
+            }
+            if (preg_match('/[\x80-\xFF]/', $headerValue) === 1) {
                 throw new \InvalidArgumentException(
-                    "Header '$headerName' must not contain CR, LF, or NUL characters"
+                    "Header '$headerName' contains a character outside visible ASCII; the value is not shown"
                 );
             }
         }

@@ -275,17 +275,18 @@ defmodule PetstoreClient.Api.BaseApi do
   end
 
   defp validate_call_setting({:headers, headers}) when is_map(headers) or is_list(headers) do
-    if Enum.all?(headers, &match?({_name, _value}, &1)) do
+    if Enum.all?(headers, fn
+         {_name, value} -> String.Chars.impl_for(value) != nil
+         _ -> false
+       end) do
       {:headers, Map.new(headers, fn {name, value} -> {to_string(name), to_string(value)} end)}
     else
-      raise ArgumentError,
-            "Invalid headers: must be a map of header names to values (got #{inspect(headers)})"
+      raise ArgumentError, "Invalid headers: must be a map of header names to values"
     end
   end
 
   defp validate_call_setting({:headers, headers}) do
-    raise ArgumentError,
-          "Invalid headers: must be a map of header names to values (got #{inspect(headers)})"
+    raise ArgumentError, "Invalid headers: must be a map of header names to values"
   end
 
   # Sets one header, replacing any header of the same name in any casing, so a

@@ -3929,22 +3929,48 @@ class TestDirectSend:
             assert client(retries).send_request(method, server.url('/token'), {}, 'a=b').status_code == 503
             assert server.hits == 1, method
 
-    @pytest.mark.bhv("langpython235")
-    @pytest.mark.parametrize('forbidden', ['\r\nInjected: 1', '\n folded', '\r', '\x00'])
-    def test_a_line_break_or_nul_in_any_header_value_is_refused_before_anything_is_sent(
-        self, raw_server: Any, forbidden: str
-    ) -> None:
-        server = self._scripted(raw_server, 200)
-        defaults = TransportOptions.builder().default_headers({'X-Trace': 'a' + forbidden}).build()
-        refusal = "^Header 'X-Trace' must not contain CR, LF, or NUL characters$"
+    @staticmethod
+    def _refused(raw_server: Any, value: str, message: str) -> None:
+        server = TestDirectSend._scripted(raw_server, 200)
+        defaults = TransportOptions.builder().default_headers({'X-Name': value}).build()
 
-        with pytest.raises(ValueError, match=refusal):
+        with pytest.raises(ValueError) as from_default:
             DefaultApiClient(defaults).send_request('GET', server.url('/document'), {})
-        with pytest.raises(ValueError, match=refusal):
-            DefaultApiClient().send_request('GET', server.url('/document'), {'X-Trace': 'a' + forbidden})
-        with pytest.raises(ValueError, match=refusal):
-            DefaultApiClient().send_streaming('GET', server.url('/document'), {'X-Trace': 'a' + forbidden})
+        with pytest.raises(ValueError) as from_call:
+            DefaultApiClient().send_request('GET', server.url('/document'), {'X-Name': value})
+
+        assert str(from_default.value) == message
+        assert str(from_call.value) == message
         assert server.hits == 0
+
+    @pytest.mark.bhv("headers031")
+    def test_a_request_header_value_with_a_carriage_return_or_line_feed_is_refused_before_sending(
+        self, raw_server: Any
+    ) -> None:
+        self._refused(raw_server, 'secret\r\nvalue', "Invalid value for header 'X-Name'")
+
+    @pytest.mark.bhv("headers811")
+    def test_a_header_value_with_a_control_character_other_than_a_tab_is_refused_without_showing_it(
+        self, raw_server: Any
+    ) -> None:
+        for value in ('secret\u0000value', 'secret\u0001value', 'secret\u007fvalue'):
+            self._refused(raw_server, value, "Invalid value for header 'X-Name'")
+
+        server = self._scripted(raw_server, 200)
+        defaults = TransportOptions.builder().default_headers({'X-Name': 'a\tb'}).build()
+        DefaultApiClient(defaults).send_request('GET', server.url('/document'), {})
+        DefaultApiClient().send_request('GET', server.url('/document'), {'X-Name': 'a\tb'})
+
+        assert server.hits == 2
+        assert all('\r\nX-Name: a\tb\r\n' in head for head in server.heads)
+
+    @pytest.mark.bhv("headers812")
+    def test_a_header_value_outside_ascii_is_refused_without_showing_it(self, raw_server: Any) -> None:
+        for value in ('secret\u00e9', 'secret\u20ac', 'secret\u0080', 'secret\U0001f600'):
+            self._refused(
+                raw_server, value, "Header 'X-Name' contains a character outside visible ASCII; the value is not shown"
+            )
+        self._refused(raw_server, 'secret\u00e9\u0001', "Invalid value for header 'X-Name'")
 
     @pytest.mark.bhv("langpython236")
     def test_a_streamed_response_read_with_a_bound_is_a_buffered_response_and_its_body_is_closed(

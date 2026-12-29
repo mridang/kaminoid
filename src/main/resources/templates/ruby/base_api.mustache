@@ -1276,7 +1276,7 @@ module {{moduleName}}
       # same name whatever its casing (RFC 9110 section 5.1).
       def merge_call_headers(headers, extra)
         unless extra.is_a?(Hash) && extra.all? { |name, value| name.is_a?(String) && value.is_a?(String) }
-          raise ArgumentError, "Invalid headers: must be a Hash of String names to String values (got #{extra.inspect})"
+          raise ArgumentError, 'Invalid headers: must be a Hash of String names to String values'
         end
 
         extra.each { |name, value| replace_header(headers, name, value) }

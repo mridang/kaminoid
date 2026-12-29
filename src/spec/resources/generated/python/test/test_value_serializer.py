@@ -1112,19 +1112,6 @@ class TestEncodeContent:
     def test_header_value_is_sent_verbatim(self) -> None:
         assert ValueSerializer.encode_content("h", '{"a":1}', "header") == '{"a":1}'
 
-    @pytest.mark.bhv("headers031")
-    def test_a_request_header_value_with_a_carriage_return_or_line_feed_is_refused_before_sending(
-        self,
-    ) -> None:
-        for forbidden in ("\n", "\r", "\x00"):
-            with pytest.raises(
-                ValueError,
-                match="Header 'h' must not contain CR, LF, or NUL characters",
-            ):
-                ValueSerializer.encode_content(
-                    "h", '{"a":"x' + forbidden + 'y"}', "header"
-                )
-
     @pytest.mark.bhv("langpython200")
     def test_query_value_is_left_for_the_query_builder(self) -> None:
         assert ValueSerializer.encode_content("q", '{"a":1}', "query") == '{"a":1}'

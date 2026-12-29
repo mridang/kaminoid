@@ -451,12 +451,21 @@ def _retry_delay(
     return base * (1.0 - 0.25 * (random.random() if jitter is None else jitter))
 
 
-def _refuse_line_breaks(headers: Mapping[str, str]) -> None:
-    """Refuse a header value that would end its line early, whatever set it, before anything is sent."""
+_HEADER_CONTROL_CHARACTER = re.compile(r"[\x00-\x08\x0a-\x1f\x7f]")
+
+
+def _refuse_unsafe_header_values(headers: Mapping[str, str]) -> None:
+    """Refuse a header value that is not visible ASCII, spaces or tabs, whatever set it, before anything is sent.
+
+    The error names the header and never shows the value, which may be a secret.
+    """
     for name, value in headers.items():
-        if any(char in str(value) for char in "\r\n\x00"):
+        text = str(value)
+        if _HEADER_CONTROL_CHARACTER.search(text):
+            raise ValueError(f"Invalid value for header '{name}'")
+        if not text.isascii():
             raise ValueError(
-                f"Header '{name}' must not contain CR, LF, or NUL characters"
+                f"Header '{name}' contains a character outside visible ASCII; the value is not shown"
             )
 
 
@@ -1822,7 +1831,7 @@ class DefaultApiClient:
             if not _has_header(merged_headers, "Content-Length"):
                 merged_headers["Content-Length"] = "0"
 
-        _refuse_line_breaks(merged_headers)
+        _refuse_unsafe_header_values(merged_headers)
 
         # --- Timeout ---
         # The timeout is one end-to-end budget: every redirect hop draws from

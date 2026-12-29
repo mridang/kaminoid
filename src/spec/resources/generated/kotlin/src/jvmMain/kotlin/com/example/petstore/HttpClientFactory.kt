@@ -12,11 +12,9 @@ package com.example.petstore
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.ProxyBuilder
 import io.ktor.client.engine.okhttp.OkHttp
-import io.ktor.client.engine.okhttp.OkHttpEngine
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.api.Send
 import io.ktor.client.plugins.api.createClientPlugin
-import io.ktor.client.plugins.pluginOrNull
 import io.ktor.http.HttpMethod
 import io.ktor.http.Url
 import io.ktor.http.content.OutgoingContent
@@ -30,7 +28,6 @@ import java.io.FileInputStream
 import java.security.KeyStore
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
-import java.util.Base64
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLContext
 import javax.net.ssl.TrustManagerFactory
@@ -75,50 +72,6 @@ private val REFUSE_BODY_ON_GET =
             }
             proceed(request)
         }
-    }
-
-// The name a header value outside ASCII travels under inside Ktor, see [carryNonAscii].
-private const val UTF8_HEADER = "X-Sdk-Utf8-"
-
-/*
- * Ktor's OkHttp engine takes only ASCII in a header value, and its error can quote the value. Any
- * other value is carried past the engine in Base64 and written back below it, so it goes out as
- * UTF-8 bytes.
- */
-private val carryNonAscii =
-    createClientPlugin("CarryNonAscii") {
-        on(Send) { request ->
-            val names =
-                request.headers.names().filter { name ->
-                    request.headers
-                        .getAll(name)
-                        .orEmpty()
-                        .any { value -> value.any { it > '~' } }
-                }
-            for (name in names) {
-                val values = request.headers.getAll(name).orEmpty()
-                request.headers.remove(name)
-                for (value in values) {
-                    request.headers.append(UTF8_HEADER + name, Base64.getEncoder().encodeToString(value.toByteArray()))
-                }
-            }
-            proceed(request)
-        }
-    }
-
-private val restoreNonAscii =
-    Interceptor { chain ->
-        val request = chain.request()
-        val headers = request.headers.newBuilder()
-        for (carried in request.headers.names().filter { it.startsWith(UTF8_HEADER, ignoreCase = true) }) {
-            val name = carried.substring(UTF8_HEADER.length)
-            headers.removeAll(carried)
-            headers.removeAll(name)
-            for (value in request.headers(carried)) {
-                headers.addUnsafeNonAscii(name, String(Base64.getDecoder().decode(value), Charsets.UTF_8))
-            }
-        }
-        chain.proceed(request.newBuilder().headers(headers.build()).build())
     }
 
 /*
@@ -187,7 +140,6 @@ private fun buildOkHttpClient(options: TransportOptions): OkHttpClient {
             .writeTimeout(0, TimeUnit.MILLISECONDS)
             // With no proxy the call goes direct: the JVM and system proxy settings are ignored.
             .proxy(options.proxy?.let { ProxyBuilder.http(Url(it)) } ?: java.net.Proxy.NO_PROXY)
-            .addInterceptor(restoreNonAscii)
             .addInterceptor(restoreImmediateRetry)
             .addNetworkInterceptor(wireRules(options.proxy != null))
     if (options.http1Only) {
@@ -248,19 +200,12 @@ internal actual fun buildPlatformHttpClient(options: TransportOptions): HttpClie
             }
         }
         install(REFUSE_BODY_ON_GET)
-        install(carryNonAscii)
 
         // Redirects are ALWAYS handled manually in DefaultApiClient.sendRequest
         // so that sensitive headers (Authorization, Cookie, Proxy-Authorization)
         // are stripped on cross-origin hops. Ktor's stock HttpRedirect plugin does
         // not strip credentials cross-origin, so we never install it here.
     }
-}
-
-// An OkHttp engine without the SDK's own carrying of non-ASCII values quotes them in its error.
-internal actual fun quotesRefusedHeaders(client: HttpClient): Boolean {
-    val carries = client.pluginOrNull(carryNonAscii) != null
-    return client.engine is OkHttpEngine && !carries
 }
 
 /**

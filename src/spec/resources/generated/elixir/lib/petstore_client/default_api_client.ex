@@ -536,20 +536,41 @@ defmodule PetstoreClient.DefaultApiClient do
         {serialized_body, merged}
       end
 
+    check_header_characters!(merged)
+
     {merged, serialized_body}
   end
 
-  # A CR, LF or NUL in a header would split the request on the wire, whichever header it is in and
-  # wherever it came from (a default header, a per-call header, a header parameter), so every
-  # merged header is checked before anything is sent. The value is not shown.
+  # A header value must be visible ASCII, spaces or tabs, as in every SDK. CR, LF and NUL would
+  # split the request on the wire, and Mint refuses some of the rest over HTTP/1.1 with an error
+  # that quotes the value. Every header that is sent is checked, whichever layer it came from (a
+  # default header, a per-call header, a header parameter, an authenticator), before anything is
+  # sent. The value is not shown.
   @spec check_header_characters!(map()) :: :ok
   defp check_header_characters!(headers) do
     Enum.each(headers, fn {name, value} ->
-      if String.contains?(to_string(name) <> to_string(value), ["\r", "\n", <<0>>]) do
-        raise ArgumentError, "Header '#{name}' must not contain CR, LF or NUL characters"
+      cond do
+        control_character?(to_string(name)) or control_character?(to_string(value)) ->
+          raise ArgumentError, "Invalid value for header '#{name}'"
+
+        outside_ascii?(to_string(value)) ->
+          raise ArgumentError,
+                "Header '#{name}' contains a character outside visible ASCII; the value is not shown"
+
+        true ->
+          :ok
       end
     end)
   end
+
+  defp control_character?(text) do
+    text
+    |> :binary.bin_to_list()
+    |> Enum.any?(fn byte -> (byte < 0x20 and byte != ?\t) or byte == 0x7F end)
+  end
+
+  defp outside_ascii?(text),
+    do: text |> :binary.bin_to_list() |> Enum.any?(fn byte -> byte > 0x7F end)
 
   # Only advertise "br" when the optional :brotli NIF is actually loaded, and
   # "zstd" when Erlang/OTP ships the :zstd module (OTP 28); otherwise a server

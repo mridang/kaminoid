@@ -1614,10 +1614,13 @@ A C# `anyOf` also has a typed factory per variant (`ReadingLevel.FromLong`), as 
 | A call that used up its end-to-end timeout | `Request timed out after <n> ms` (`<n>` is the timeout in milliseconds; no class name, no cause, no `API` prefix) |
 | An OIDC discovery document that does not parse | `The discovery document is not valid JSON` |
 | An OIDC discovery document that is JSON but not an object | `The discovery document is not a JSON object` |
-| A request header value with CR, LF or NUL, from any source (a transport default, a per-call header or a header parameter), refused before anything is sent | `Header '<name>' must not contain CR, LF or NUL characters` (the argument error of the language; the value is never shown) |
+| A request header value with a control character other than tab (CR, LF and NUL included), from any source (a transport default, a per-call header, a header parameter or an authenticator), refused before anything is sent | `Invalid value for header '<name>'` (the argument error of the language; the value is never shown) |
+| Any other request header value with a character above U+007F, refused the same way | `Header '<name>' contains a character outside visible ASCII; the value is not shown` |
 | A `rawBody` given to an operation whose request body is not a JSON object, refused before anything is sent (D405) | `rawBody can only be added to a JSON object body` (the argument error of the language; Go in lower case) |
 | A `request` call with a method outside GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS and TRACE (D405) | `Unsupported HTTP method '<method>'` |
 | A `request` call with a path that neither starts with `/` nor is an absolute http or https URL (D405) | `The path must start with '/' or be an absolute URL` |
+
+A header value must be visible ASCII, spaces or tabs. Any other value is refused before the request is sent, and the error names the header but never shows the value.
 
 No text carries parser detail or the name of a class of the platform.
 

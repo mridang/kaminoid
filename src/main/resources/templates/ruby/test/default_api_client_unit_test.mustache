@@ -2760,6 +2760,40 @@ describe 'DefaultApiClientUnit' do
     _(accept_encoding_sent({ 'accept-encoding' => 'gzip' })).must_equal 'gzip'
   end
 
+  # A loopback server that records the X-Name header line of every request it gets.
+  def with_header_server
+    server = TCPServer.new('127.0.0.1', 0) # steep:ignore UnexpectedPositionalArgument
+    received = []
+    thread = Thread.new do
+      loop do
+        socket = server.accept
+        while (line = socket.gets) && line != "\r\n"
+          name, value = line.chomp("\r\n").split(': ', 2)
+          received << value if name.casecmp?('X-Name')
+        end
+        socket.print("HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n")
+        socket.close
+      end
+    end
+    yield "http://127.0.0.1:#{server.addr[1]}/", received
+  ensure
+    thread&.kill
+    server&.close
+  end
+
+  # The two ways a value reaches a request: as a default header, then as a per-call header.
+  def header_sends(value)
+    defaults = {{moduleName}}::TransportOptions.builder.default_header('X-Name', value).build
+    [[{{moduleName}}::DefaultApiClient.new(defaults), {}], [{{moduleName}}::DefaultApiClient.new, { 'X-Name' => value }]]
+  end
+
+  def assert_header_refused(url, value, message)
+    header_sends(value).each do |client, headers|
+      error = assert_raises(ArgumentError) { client.send_request(:GET, url, headers, nil) }
+      _(error.message).must_equal message
+    end
+  end
+
   # ── a body that fails after the response head arrived ──
   # Serves one connection on a loopback port: reads the request head, then lets
   # the block write whatever the scenario needs before the socket is closed.
@@ -3938,23 +3972,34 @@ describe 'DefaultApiClientUnit' do
 
   # bhv: headers031
   it 'a request header value with a carriage return or line feed is refused before sending' do
-    sent = false
-    stubs = Faraday::Adapter::Test::Stubs.new do |stub|
-      stub.get('/echo') do
-        sent = true
-        [200, {}, 'ok']
-      end
+    with_header_server do |url, received|
+      assert_header_refused(url, "secret\r\nvalue", "Invalid value for header 'X-Name'")
+      _(received).must_be_empty
     end
-    client = {{moduleName}}::DefaultApiClient.new(with_connection(stub_connection(stubs)))
-    ["a\r\nInjected: b", "a\nb", "a\rb", "a\0b"].each do |value|
-      assert_raises(ArgumentError) do
-        client.send_request(:GET, 'http://localhost/echo', { 'X-Trace' => value }, nil)
+  end
+
+  # bhv: headers811
+  it 'a header value with a control character other than a tab is refused without showing it' do
+    with_header_server do |url, received|
+      ["secret\u0000value", "secret\u0001value", "secret\u007fvalue"].each do |value|
+        assert_header_refused(url, value, "Invalid value for header 'X-Name'")
       end
-      defaults = {{moduleName}}::TransportOptions.builder.default_header('X-Trace', value).build
-      with_default = {{moduleName}}::DefaultApiClient.new(with_connection(stub_connection(stubs), defaults))
-      assert_raises(ArgumentError) { with_default.send_request(:GET, 'http://localhost/echo', {}, nil) }
+      _(received).must_be_empty
+
+      header_sends("a\tb").each { |client, headers| client.send_request(:GET, url, headers, nil) }
+      _(received).must_equal ["a\tb", "a\tb"]
     end
-    _(sent).must_equal false
+  end
+
+  # bhv: headers812
+  it 'a header value outside ascii is refused without showing it' do
+    with_header_server do |url, received|
+      ["secret\u00e9", "secret\u20ac", "secret\u0080", "secret\u{1F600}"].each do |value|
+        assert_header_refused(url, value, "Header 'X-Name' contains a character outside visible ASCII; the value is not shown")
+      end
+      assert_header_refused(url, "secret\u00e9\u0001", "Invalid value for header 'X-Name'")
+      _(received).must_be_empty
+    end
   end
 
   # bhv: lifecycle037

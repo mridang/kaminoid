@@ -2310,23 +2310,23 @@ public final class DefaultApiClient implements ApiClient {
   private static void applyHeaders(
       HttpRequest.Builder builder, Map<String, String> headers, boolean noBody) {
     for (Map.Entry<String, String> header : headers.entrySet()) {
-      if (noBody && "content-type".equalsIgnoreCase(header.getKey())) {
-        continue;
-      }
       String value = header.getValue();
-      if (value.indexOf('\r') >= 0 || value.indexOf('\n') >= 0 || value.indexOf('\0') >= 0) {
-        throw new IllegalArgumentException(
-            "Header '"
-                + header.getKey()
-                + "' contains a line break or NUL byte; the value is not shown");
+      /* CR, LF and NUL would split the request, and the JDK client refuses or accepts the
+       * other control characters with a message that quotes the value. */
+      if (value
+          .chars()
+          .anyMatch(character -> (character < ' ' && character != '\t') || character == 0x7F)) {
+        throw new IllegalArgumentException("Invalid value for header '" + header.getKey() + "'");
       }
-      /* The JDK client writes U+0080 to U+00FF as '?' over HTTP/1.1 and as ISO 8859-1 over
-       * HTTP/2, and it takes no byte beyond them, so no such value can arrive as UTF-8. */
+      /* A header value must be visible ASCII, spaces or tabs, as in every SDK. */
       if (value.chars().anyMatch(character -> character > 0x7F)) {
         throw new IllegalArgumentException(
             "Header '"
                 + header.getKey()
                 + "' contains a character outside visible ASCII; the value is not shown");
+      }
+      if (noBody && "content-type".equalsIgnoreCase(header.getKey())) {
+        continue;
       }
       try {
         builder.header(header.getKey(), value);

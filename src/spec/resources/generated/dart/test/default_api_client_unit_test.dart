@@ -171,6 +171,64 @@ final Matcher _cancelled = isA<CancelledException>()
     .having((e) => e.message, 'message', 'The call was cancelled')
     .having((e) => e.toString(), 'toString', 'The call was cancelled');
 
+/// A loopback server that records the `X-Name` header of every request it gets.
+class _HeaderServer {
+  _HeaderServer._(this._server);
+
+  final HttpServer _server;
+  final List<String?> received = <String?>[];
+
+  static Future<_HeaderServer> start() async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final recorder = _HeaderServer._(server);
+    server.listen((request) {
+      recorder.received.add(request.headers.value('X-Name'));
+      request.response.statusCode = 204;
+      request.response.close();
+    });
+    return recorder;
+  }
+
+  /// Sends [value] as a default header, then as a per-call header.
+  Future<void> send(String value) async {
+    final url = 'http://127.0.0.1:${_server.port}/';
+    final defaulted = DefaultApiClient(
+      transportOptions: TransportOptionsBuilder()
+          .defaultHeader('X-Name', value)
+          .build(),
+    );
+    await defaulted.sendRequest('GET', url, {}, null);
+    await DefaultApiClient().sendRequest('GET', url, {'X-Name': value}, null);
+  }
+
+  /// Checks that [value] is refused with [message] as a default header and as a per-call header.
+  Future<void> expectRefused(String value, String message) async {
+    final url = 'http://127.0.0.1:${_server.port}/';
+    final defaulted = DefaultApiClient(
+      transportOptions: TransportOptionsBuilder()
+          .defaultHeader('X-Name', value)
+          .build(),
+    );
+    for (final sending in [
+      () => defaulted.sendRequest('GET', url, {}, null),
+      () => DefaultApiClient().sendRequest('GET', url, {'X-Name': value}, null),
+    ]) {
+      await expectLater(
+        sending(),
+        throwsA(
+          isA<ArgumentError>().having(
+            (e) => e.message,
+            'message',
+            equals(message),
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> close() => _server.close(force: true);
+}
+
 void main() {
   group('DefaultApiClientUnit', () {
     test(
@@ -3004,28 +3062,60 @@ void main() {
       'a request header value with a carriage return or line feed is refused before sending',
       tags: ['headers031'],
       () async {
-        final client = DefaultApiClient();
-        await expectLater(
-          client.sendRequest('GET', 'http://api.invalid/x', {
-            'X-Bad': 'a\r\nInjected: yes',
-          }, null),
-          throwsA(isA<ArgumentError>()),
+        final server = await _HeaderServer.start();
+        await server.expectRefused(
+          'secret\r\nvalue',
+          "Invalid value for header 'X-Name'",
         );
-        final withDefault = DefaultApiClient(
-          transportOptions: TransportOptionsBuilder()
-              .defaultHeader('X-Bad', 'a\x00b')
-              .build(),
+        expect(server.received, isEmpty);
+        await server.close();
+      },
+    );
+
+    test(
+      'a header value with a control character other than a tab is refused without showing it',
+      tags: ['headers811'],
+      () async {
+        final server = await _HeaderServer.start();
+        for (final value in [
+          'secret\u0000value',
+          'secret\u0001value',
+          'secret\u007fvalue',
+        ]) {
+          await server.expectRefused(
+            value,
+            "Invalid value for header 'X-Name'",
+          );
+        }
+        expect(server.received, isEmpty);
+        await server.send('a\tb');
+        expect(server.received, equals(['a\tb', 'a\tb']));
+        await server.close();
+      },
+    );
+
+    test(
+      'a header value outside ascii is refused without showing it',
+      tags: ['headers812'],
+      () async {
+        final server = await _HeaderServer.start();
+        for (final value in [
+          'secret\u00e9',
+          'secret\u20ac',
+          'secret\u0080',
+          'secret\u{1F600}',
+        ]) {
+          await server.expectRefused(
+            value,
+            "Header 'X-Name' contains a character outside visible ASCII; the value is not shown",
+          );
+        }
+        await server.expectRefused(
+          'secret\u00e9\u0001',
+          "Invalid value for header 'X-Name'",
         );
-        await expectLater(
-          withDefault.sendRequest('GET', 'http://api.invalid/x', {}, null),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              "Header 'X-Bad' must not contain CR, LF or NUL characters",
-            ),
-          ),
-        );
+        expect(server.received, isEmpty);
+        await server.close();
       },
     );
 
@@ -3043,9 +3133,7 @@ void main() {
                 .having(
                   (e) => e.message,
                   'message',
-                  equals(
-                    "Header 'Authorization' must not contain CR, LF or NUL characters",
-                  ),
+                  equals("Invalid value for header 'Authorization'"),
                 )
                 .having((e) => e.invalidValue, 'invalidValue', isNull)
                 .having(

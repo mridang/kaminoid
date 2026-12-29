@@ -582,6 +582,8 @@ headers801 | A declared date-time response header whose value is not an RFC 3339
 headers802 | A header declared on an error response is read through the headers type named for the operation and the status, such as a 404, in its declared type, whatever the case of the header name, and leaves an absent header empty
 headers803 | A header declared on a status range response, such as 5XX, is read through the headers type named for the operation and the class of the range, Server for 5XX
 headers810 | A GET without a body carries no Content-Length header, and a POST without one declares a length of zero
+headers811 | A request header value containing a control character other than a tab is refused before the request is sent, and the error does not show the value.
+headers812 | A request header value outside ASCII is refused before the request is sent, and the error does not show the value.
 hooks001 | Without a hook set a call sends the same headers and returns the same result as before
 hooks002 | start is called once per operation call with the spec operation id, the upper-case method, the url template and the url without its query string | multi
 hooks003 | The server address is the host without the port and without the brackets of an IPv6 literal
@@ -1161,7 +1163,6 @@ langjava064 | A null path parameter beside a null required options object is the
 langjava065 | A key made only of control characters reports as empty, not as a control-character failure.
 langjava066 | A client credentials wrapper reads both of its credentials from its own environment variables when none are passed.
 langjava067 | The first boundary parameter of a multipart/mixed response is used and a lone quote stays in the boundary.
-langjava068 | A line break or NUL byte in a transport default header or a per-call header is refused with one text, naming the header and not its value, before anything is sent.
 langjava069 | Serializing an anyOf union that holds no instance is refused with the serialization error naming the union, as for a oneOf union.
 langjava070 | A union prints the value it holds, with a model printing its own masked form, instead of a class name and an identity hash.
 langjava071 | An event stream exposes the id of the last event it saw, empty until an event carries one.
@@ -1182,7 +1183,6 @@ langjava085 | A cleared user agent leaves the User-Agent header of the SDK out o
 langjava860 | The replay after a 401 is part of the call: it runs in the time and with the retries that the first send left.
 langjava861 | Several credential cookies are written in the order of the security requirement, and an empty Cookie header counts as absent.
 langjava862 | A nested multipart part keeps the property order, and ends with its closing delimiter and a blank line.
-langjava863 | A header value outside ASCII is refused without showing the value, because the JDK client cannot send it as UTF-8
 langkotlin001 | The generated scheme wrapper reads each of its credentials from its own environment variable
 langkotlin002 | A generated scheme wrapper with no credential of its own falls back to the authenticator it was built with
 langkotlin003 | An API key containing a line break or a NUL character is refused when the authenticator is built
@@ -1254,9 +1254,6 @@ langkotlin874 | A header of the refused credentials that the new credentials do 
 langkotlin877 | A timeout inside the challenge callback is its error, and the calls that wait for it share it
 langkotlin880 | A call through a proxy that requires credentials reaches an https server with the credentials of the proxy URL
 langkotlin881 | A 503 that says Retry-After 0 is sent again only by the retry rules of the SDK
-langkotlin882 | A header value outside ASCII is sent as UTF-8 bytes
-langkotlin883 | A header value with a control character is refused without showing the value
-langkotlin884 | A supplied OkHttp client refuses a header value outside ASCII without showing the value
 langnode001 | An HTTP date in Retry-After is read as the seconds left until that moment
 langnode002 | An error constructor accepts an optional cause
 langnode003 | Reading an error's message property returns the rendered text
@@ -1781,7 +1778,6 @@ langpython231 | A discovery document that is not JSON has one error text with no
 langpython232 | Cancelling the token given to the device poll ends the wait with the cancelled error, and nothing more is sent.
 langpython233 | A negative interval or lifetime in a device authorization response counts as zero.
 langpython234 | An idempotent request sent directly through the transport is retried and a POST is sent once.
-langpython235 | A line break or NUL in a default header or a per-call header is refused before anything is sent.
 langpython236 | A streamed response read with a bound is a buffered response, and its body is closed.
 langpython237 | A deprecated operation is marked on the protocol as it is on the class.
 langpython238 | An empty object in a non-exploded form query is sent as an empty value.
@@ -2019,8 +2015,6 @@ langrust095 | A leading byte order mark stays in a UTF-8 text body.
 langrust096 | An unknown enum value fails the decode with a text that names the value and the enum
 langrust097 | A lifetime written as a string is digits with an optional fraction after a dot, and any other text is no lifetime
 langrust098 | The first rel parameter of a Link header decides the relation types of its link, even when it is empty
-langrust099 | A transport default header value with a carriage return, line feed or NUL is refused with an argument error before anything is sent
-langrust100 | A request header value with a NUL byte is refused with an argument error before anything is sent
 langrust101 | An integer bound beyond 2^53 is compared exactly, so a value one above it is refused
 langrust102 | An empty Cookie header of the call counts as no header, so a credential cookie follows no leading separator
 langrust103 | The printable transport options mask a proxy password as user:***@, a lone proxy user name as ***@, and change nothing else in the URL
@@ -2129,7 +2123,6 @@ langswift098 | The properties of a nested multipart part follow the declaration 
 langswift099 | A renewal that fails with an error of the SDK after a 401 leaves the 401 as the answer.
 langswift100 | A cancelled renewal after a 401 is a cancellation and not the 401.
 langswift101 | An empty cookie header is treated as absent when a credential cookie is added.
-langswift102 | A default header and a per-call header that hold a line break or a NUL byte are refused before the request is sent.
 langswift103 | The first rel parameter of a link counts even when it is empty and its relation types are split on any white space.
 langswift104 | A discovery body that does not parse and one that is not a JSON object each give one fixed text with no parser detail.
 langswift105 | A negative lifetime or interval reads as zero and a string with a bare trailing point is not a number.
