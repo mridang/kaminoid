@@ -187,9 +187,9 @@ Swift is the one place the platform joins repeated lines before the SDK sees the
 
 ## D131: The Ruby client keeps connections alive
 
-**Decision.** The Ruby client sends every call through Faraday with the `faraday-net_http_persistent` adapter, so connections to a host are pooled and reused instead of opened per call, and `close` on the client shuts the pool.
+**Decision.** The Ruby client sends every call through Faraday with a pooling adapter of its own over `httpx` (at first the `faraday-net_http_persistent` adapter, replaced for HTTP/2, D1151), so connections to a host are pooled and reused instead of opened per call, and `close` on the client shuts the pool.
 
-**Consequences.** The gem gains one runtime dependency. Every other SDK already reuses connections through its HTTP library, so this brings Ruby in line rather than adding a difference.
+**Consequences.** The gem has one runtime dependency for it, `httpx`. Every other SDK already reuses connections through its HTTP library, so this brings Ruby in line rather than adding a difference.
 
 ## D132: Swift and Elixir keep escaping reserved names
 
@@ -2480,7 +2480,7 @@ The logging call hook (D1123) writes `operation.tags`, the tags joined with comm
 
 **Context.** [#1085](https://github.com/mridang/kaminoid/issues/1085): most SDKs spoke HTTP/1.1 only, because a default or a setting switched HTTP/2 off.
 
-**Decision.** Every SDK uses the HTTP/2 that the HTTP client of the platform offers, and where the platform has none, an optional package that the user installed. No SDK implements ALPN: the transport negotiates h2 or http/1.1 during the TLS handshake and falls back to HTTP/1.1 when the server offers no h2. A plain `http://` URL stays on HTTP/1.1. No SDK uses a mode that speaks only HTTP/2. The transport options of all twelve have one new setting, `http1Only` (in each language's spelling), `false` by default, which keeps every call on HTTP/1.1. It is a transport setting like the proxy and the TLS settings, so it cannot be combined with a caller-supplied HTTP client, which owns its own protocol: construction fails. Ruby has no official HTTP/2 client, so the Ruby SDK always speaks HTTP/1.1 and the setting changes nothing there unless a supplied adapter does. Swift's `URLSession` has no setting for the protocol, so the Swift SDK has the setting and refuses `true` when it is built, instead of ignoring it.
+**Decision.** Every SDK uses the HTTP/2 that the HTTP client of the platform offers, and where the platform has none, an optional package that the user installed. No SDK implements ALPN: the transport negotiates h2 or http/1.1 during the TLS handshake and falls back to HTTP/1.1 when the server offers no h2. A plain `http://` URL stays on HTTP/1.1. No SDK uses a mode that speaks only HTTP/2. The transport options of all twelve have one new setting, `http1Only` (in each language's spelling), `false` by default, which keeps every call on HTTP/1.1. It is a transport setting like the proxy and the TLS settings, so it cannot be combined with a caller-supplied HTTP client, which owns its own protocol: construction fails. Ruby's standard library has no HTTP/2 client, so the Ruby SDK uses the pure Ruby `httpx` gem, under a Faraday adapter of its own, as a runtime dependency. Swift's `URLSession` has no setting for the protocol, so the Swift SDK has the setting and refuses `true` when it is built, instead of ignoring it.
 
 **Consequences.** Over HTTP/2 there is no status reason text and header names are lower-case; no SDK depends on either. Retries and timeouts apply to each call, not to the shared connection, and cancelling a call ends its stream only. Finch, under Req, has no pool that does both HTTP/2 with flow control and the HTTP/1.1 fallback, so the Elixir SDK holds its HTTP/2 connections itself, on Mint, which negotiates ALPN. The Node SDK needs Node 26 and `undici` 8 for this: the `fetch` of Node 24 is undici 7, which speaks only HTTP/1.1 by default and rejects an undici 8 dispatcher.
 

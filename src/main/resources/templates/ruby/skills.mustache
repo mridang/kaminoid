@@ -415,7 +415,7 @@ A list whose page body carries the next URL in a property (a next URL list) is f
 
 ### Custom HTTP client
 
-Supply your own `Faraday::Connection` to control the adapter or middleware. The SDK still applies its timeouts, user agent, redirect policy and query encoding on top, and never closes a connection you supplied. The SDK's own connection keeps up to 100 sockets alive between calls through `faraday-net_http_persistent`, closing each after 5 seconds idle. A connection you supply can use any Faraday adapter, and its pool is yours to manage. Combining it with `proxy`, `ca_cert_path` or `verify_ssl(false)` raises `ArgumentError`; configure those on the connection instead.
+Supply your own `Faraday::Connection` to control the adapter or middleware. The SDK still applies its timeouts, user agent, redirect policy and query encoding on top, and never closes a connection you supplied. The SDK's own connection runs on the `httpx` gem and keeps the connections of up to 100 concurrent calls alive between calls, closing each after 5 seconds idle. A connection you supply can use any Faraday adapter, and its pool is yours to manage. Combining it with `proxy`, `ca_cert_path` or `verify_ssl(false)` raises `ArgumentError`; configure those on the connection instead.
 
 ```ruby file
 require '{{gemName}}'
@@ -428,7 +428,7 @@ def client_with_connection(authenticator)
 end
 ```
 
-The SDK's own connection uses HTTP/1.1 for `https` and `http` URLs alike, because Ruby has no official HTTP/2 client. `TransportOptions.builder.http1_only(true)` keeps every call on HTTP/1.1. A supplied HTTP client chooses its own protocol, so it cannot be combined with `http1_only`.
+An `https` URL uses HTTP/2 when the server offers it, and HTTP/1.1 otherwise. A plain `http` URL uses HTTP/1.1. `TransportOptions.builder.http1_only(true)` keeps every call on HTTP/1.1. A supplied HTTP client chooses its own protocol, so it cannot be combined with `http1_only`.
 
 ### Cancellation
 

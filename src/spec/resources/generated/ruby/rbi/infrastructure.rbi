@@ -2092,6 +2092,89 @@ module Petstore::Client
   sig { params(arg0: T.untyped).returns(T.untyped) }
   def self.clock_of(arg0); end
 
+  class HttpAdapter < Faraday::Adapter
+    RAW_HEAD_KEY = T.let(T.unsafe(nil), Symbol)
+    POOL_SIZE = T.let(T.unsafe(nil), Integer)
+    POOL_TIMEOUT_S = T.let(T.unsafe(nil), Integer)
+    IDLE_TIMEOUT_S = T.let(T.unsafe(nil), Integer)
+    SOCKET_TIMEOUT_S = T.let(T.unsafe(nil), Integer)
+    UNBOUNDED_S = T.let(T.unsafe(nil), Integer)
+    DEFAULT_HEADERS = T.let(T.unsafe(nil), T::Hash[String, String])
+    SESSION_CLASS = T.let(T.unsafe(nil), T.untyped)
+    PROXY_SESSION_CLASS = T.let(T.unsafe(nil), T.untyped)
+
+    module Hooks
+      module RequestMethods
+        sig { returns(T.nilable(T.proc.params(arg0: T.untyped).void)) }
+        attr_accessor :on_head
+
+        sig { returns(T.untyped) }
+        attr_reader :used_connection
+
+        sig { params(arg0: T.untyped).void }
+        def connection=(arg0); end
+
+        sig { params(arg0: T.untyped).void }
+        def response=(arg0); end
+      end
+
+      module ResponseBodyMethods
+        sig { returns(T.nilable(T.proc.params(arg0: String).void)) }
+        attr_accessor :sink
+
+        sig { params(arg0: String).returns(Integer) }
+        def write(arg0); end
+      end
+    end
+
+    class InterimAwareHTTP1 < ::HTTPX::Connection::HTTP1
+      sig { params(arg0: T.untyped).void }
+      def on_headers(arg0); end
+    end
+
+    class BodyReader
+      CHUNK = T.let(T.unsafe(nil), Integer)
+
+      sig { params(arg0: T.untyped).void }
+      def initialize(arg0); end
+
+      sig { returns(Float) }
+      def bytesize; end
+
+      sig { params(blk: T.proc.params(arg0: String).void).void }
+      def each(&blk); end
+
+      sig { params(arg0: Integer).returns(T.nilable(String)) }
+      def read(arg0 = T.unsafe(nil)); end
+    end
+
+    class Lease
+      sig { returns(T.untyped) }
+      attr_accessor :session
+
+      sig { returns(String) }
+      attr_accessor :key
+
+      sig { returns(T.untyped) }
+      attr_accessor :connection
+
+      sig { returns(Float) }
+      attr_accessor :idle_since
+
+      sig { params(arg0: T.untyped, arg1: String, arg2: T.untyped, arg3: Float).void }
+      def initialize(arg0, arg1, arg2 = T.unsafe(nil), arg3 = T.unsafe(nil)); end
+    end
+
+    sig { params(arg0: T.untyped, http1_only: T::Boolean).void }
+    def initialize(arg0 = T.unsafe(nil), http1_only: T.unsafe(nil)); end
+
+    sig { params(arg0: T.untyped).returns(T.untyped) }
+    def call(arg0); end
+
+    sig { void }
+    def close; end
+  end
+
   class DefaultApiClient < ApiClient
     EXTRA_SENSITIVE_HEADER_NAMES = T.let(T.unsafe(nil), T::Array[String])
     IDEMPOTENT_METHODS = T.let(T.unsafe(nil), T::Array[String])
@@ -2116,29 +2199,6 @@ module Petstore::Client
 
       sig { params(arg0: T.nilable(T.any(Integer, Float))).void }
       def initialize(arg0); end
-    end
-
-    module HeadSignal
-      RAW_HEAD_KEY = T.let(T.unsafe(nil), Symbol)
-
-      sig do
-        params(
-          arg0: T.untyped,
-          arg1: T.untyped,
-          blk: T.nilable(T.proc.params(arg0: T.untyped).returns(T.untyped))
-        ).returns(T.untyped)
-      end
-      def request(arg0, arg1 = T.unsafe(nil), &blk); end
-    end
-
-    module StrictEof
-      sig do
-        params(
-          arg0: T.untyped,
-          blk: T.nilable(T.proc.params(arg0: T.untyped).returns(T.untyped))
-        ).returns(T.untyped)
-      end
-      def connection_for(arg0, &blk); end
     end
 
     module QueryParamsEncoder

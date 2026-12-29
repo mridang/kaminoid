@@ -151,9 +151,9 @@ module {{moduleName}}
     # @return [Faraday::Connection, nil]
     attr_reader :connection
 
-    # Whether every call is kept on HTTP/1.1. The SDK's own connection always
-    # uses HTTP/1.1, since Ruby has no official HTTP/2 client, so the value
-    # changes nothing on the wire. It cannot be combined with {#connection},
+    # Whether every call is kept on HTTP/1.1. The SDK's own connection otherwise
+    # uses HTTP/2 for an +https+ URL whose server offers it by ALPN, and
+    # HTTP/1.1 for every other one. It cannot be combined with {#connection},
     # which chooses its own protocol.
     # @return [Boolean] +false+ by default
     attr_reader :http1_only

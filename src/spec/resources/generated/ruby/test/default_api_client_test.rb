@@ -225,6 +225,15 @@ describe Petstore::Client::DefaultApiClient do
       response.headers.get('x-protocol')
     end
 
+    def alpn_client(builder = Petstore::Client::TransportOptions.builder)
+      Petstore::Client::DefaultApiClient.new(builder.ca_cert_path(ENV.fetch('CA_CERT_PATH')).build)
+    end
+
+    # bhv: alpn001
+    it 'a call to a server that offers HTTP/2 over TLS uses HTTP/2' do
+      _(protocol_of(ENV.fetch('HTTP2_URL'))).must_equal('HTTP/2.0')
+    end
+
     # bhv: alpn002
     it 'a call to a server that offers only HTTP/1.1 over TLS uses HTTP/1.1 and succeeds' do
       _(protocol_of(ENV.fetch('HTTP1_TLS_URL'))).must_equal('HTTP/1.1')
@@ -233,6 +242,18 @@ describe Petstore::Client::DefaultApiClient do
     # bhv: alpn003
     it 'a plain http call uses HTTP/1.1' do
       _(protocol_of(ENV.fetch('HTTP2_PLAIN_URL'))).must_equal('HTTP/1.1')
+
+      # An interim response before the final one is read past.
+      server = RawServer.serve do |_self_server, socket, _hit, _head|
+        socket.write("HTTP/1.1 103 Early Hints\r\nLink: </a.css>\r\n\r\n")
+        socket.flush
+        RawHttp.head(socket, 200, 'Content-Length: 2')
+        socket.write('ok')
+      end
+      response = Petstore::Client::DefaultApiClient.new.send_request(:GET, server.url('/items'), {}, nil)
+      _([response.status_code, response.body, response.headers.get('link')]).must_equal([200, 'ok', nil])
+    ensure
+      server&.close
     end
 
     # bhv: alpn004
@@ -246,7 +267,59 @@ describe Petstore::Client::DefaultApiClient do
     it 'a call through an HTTP proxy to a server that offers HTTP/2 succeeds' do
       builder = Petstore::Client::TransportOptions.builder.proxy(ENV.fetch('PROXY_URL'))
 
-      _(protocol_of(ENV.fetch('HTTP2_INTERNAL_URL'), builder)).must_equal('HTTP/1.1')
+      _(protocol_of(ENV.fetch('HTTP2_INTERNAL_URL'), builder)).must_equal('HTTP/2.0')
+    end
+
+    # bhv: alpn005
+    it 'a header of an HTTP/2 response is found by its name in any case' do
+      response = alpn_client.send_request(:GET, "#{ENV.fetch('HTTP2_URL')}/test/echo", {}, nil)
+
+      %w[x-protocol X-Protocol X-PROTOCOL].each do |name|
+        _(response.headers.get(name)).must_equal('HTTP/2.0')
+      end
+      _(response.headers.get(':status')).must_be_nil
+    end
+
+    # bhv: alpn007
+    it 'a call that exceeds its timeout over HTTP/2 fails alone and a call that runs beside it succeeds' do
+      client = alpn_client
+      url = ENV.fetch('HTTP2_URL')
+      slow = Thread.new { client.send_request(:GET, "#{url}/test/slow", {}, nil, timeout: 500) }
+      slow.report_on_exception = false
+
+      _(client.send_request(:GET, "#{url}/test/echo", {}, nil).headers.get('x-protocol')).must_equal('HTTP/2.0')
+      assert_raises(Petstore::Client::Errors::NetworkTimeoutException) { slow.value }
+      _(client.send_request(:GET, "#{url}/test/echo", {}, nil).status_code).must_equal(200)
+    end
+
+    # bhv: alpn008
+    it 'cancelling one call over HTTP/2 leaves a call that runs beside it to succeed' do
+      client = alpn_client
+      url = ENV.fetch('HTTP2_URL')
+      token = Petstore::Client::CancellationToken.new
+      slow = Thread.new { client.send_request(:GET, "#{url}/test/slow", {}, nil, cancellation_token: token) }
+      slow.report_on_exception = false
+      canceller = Thread.new do
+        sleep(0.3)
+        token.cancel
+      end
+
+      _(client.send_request(:GET, "#{url}/test/echo", {}, nil).headers.get('x-protocol')).must_equal('HTTP/2.0')
+      assert_raises(Petstore::Client::Errors::CancelledException) { slow.value }
+      canceller.join
+      _(client.send_request(:GET, "#{url}/test/echo", {}, nil).status_code).must_equal(200)
+    end
+
+    # bhv: alpn011
+    it 'a streamed request body arrives whole over HTTP/2' do
+      payload = '0123456789abcdef' * 4096
+      body = Petstore::Client::BodySource.once(StringIO.new(payload))
+
+      response = alpn_client.send_request(:POST, "#{ENV.fetch('HTTP2_URL')}/test/echo",
+                                          { 'Content-Type' => 'application/octet-stream' }, body)
+
+      _(response.headers.get('x-protocol')).must_equal('HTTP/2.0')
+      _(JSON.parse(response.body)['body']).must_equal(payload)
     end
 
     # bhv: alpn013
