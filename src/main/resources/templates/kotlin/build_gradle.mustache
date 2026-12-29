@@ -213,10 +213,8 @@ tasks.named<Test>("jvmTest") {
     maxHeapSize = "1024m"
     // Run test classes in parallel JVM forks. Each fork is its own JVM
     // so testcontainers (Chasm, Squid) and Ktor clients live
-    // in isolation per fork — no shared-state races possible. Cap at
-    // half the CPU count to leave headroom for the Docker daemon and
-    // the host build.
-    maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceAtLeast(1)
+    // in isolation per fork — no shared-state races possible. One fork per CPU.
+    maxParallelForks = Runtime.getRuntime().availableProcessors()
     reports.junitXml.outputLocation.set(file(".out/reports"))
     // The suite talks to live containers, so a result restored from the
     // build cache would report tests that never ran in this build.
