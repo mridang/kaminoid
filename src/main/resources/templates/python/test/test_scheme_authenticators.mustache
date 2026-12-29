@@ -74,15 +74,6 @@ def _scheme_by_name(class_name: str) -> Tuple[str, str, List[Tuple[str, str]]]:
     raise AssertionError(class_name + ' is not a generated scheme authenticator')
 
 
-class TestEveryScheme:
-    @pytest.mark.bhv("authscheme003")
-    def test_a_scheme_authenticator_fails_at_construction_naming_its_variable_when_it_is_empty(
-        self, environment: Any,
-    ) -> None:
-        for module, name, variables, _bearer, _basic, _api_key in SCHEMES:
-            _assert_each_empty_variable_is_unset(environment, module, name, variables)
-
-
 @pytest.mark.bhv("authscheme003")
 def test_a_scheme_authenticator_fails_at_construction_naming_its_variable_when_it_is_empty(
     environment: Any,
