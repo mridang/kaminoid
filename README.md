@@ -336,7 +336,7 @@ These features are the same in all twelve languages:
 | Language | Compressed responses it can read | OpenTelemetry | Proxy and own CA |
 |---|---|---|---|
 | Java | gzip, deflate; br and zstd with an optional library | Adapter | Yes |
-| Kotlin | gzip, deflate; br and zstd with an optional library | Adapter | Yes. Without a proxy setting, it uses the one of the JVM. |
+| Kotlin | gzip, deflate; br and zstd with an optional library | Adapter | Yes |
 | C# | gzip, deflate, br | Adapter | Yes, but not in a browser |
 | PHP | gzip, deflate; br and zstd with an extension | Adapter | Yes |
 | Python | gzip, deflate; br and zstd with the extra `compression` | Adapter | Yes |

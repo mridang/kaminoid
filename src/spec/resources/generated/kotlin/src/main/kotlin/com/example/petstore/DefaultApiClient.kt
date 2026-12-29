@@ -53,6 +53,7 @@ import kotlin.time.TimeMark
 class DefaultApiClient internal constructor(
     private val httpClient: HttpClient,
     private val transportOptions: TransportOptions,
+    private val ownsTransport: Boolean = false,
 ) : ApiClient {
     internal companion object {
         /** What a read of a stream that [close] cancelled, and a new call after it, is told. */
@@ -79,6 +80,9 @@ class DefaultApiClient internal constructor(
                 "x-legacy'n&key",
             )
 
+        /** The methods OkHttp cannot send a body with. */
+        private val BODYLESS_METHODS = setOf("GET", "HEAD")
+
         /**
          * Whether a header carries a credential and must not follow a cross-origin
          * redirect: a name in [SENSITIVE_HEADER_NAMES], or any name that contains
@@ -95,10 +99,10 @@ class DefaultApiClient internal constructor(
     }
 
     /*
-     * Ktor's CIO engine has no API for proxy basic-auth credentials, so
-     * userinfo embedded in the proxy URL (`http://user:pass@host:port`) is
-     * silently dropped. Extract it once at construction and inject it as a
-     * Proxy-Authorization header on every outbound request below.
+     * The credentials in the userinfo of the proxy URL (`http://user:pass@host:port`).
+     * A request to an http URL carries them to the proxy as a Proxy-Authorization
+     * header. For an https URL the header would travel inside the tunnel to the
+     * origin, so the engine sends them when it opens the tunnel instead.
      */
     internal val proxyAuthHeader: String? = buildProxyAuthHeader(transportOptions.proxy)
 
@@ -172,6 +176,7 @@ class DefaultApiClient internal constructor(
     constructor(transportOptions: TransportOptions) : this(
         resolveHttpClient(transportOptions),
         transportOptions,
+        transportOptions.httpClient == null,
     )
 
     /**
@@ -354,6 +359,9 @@ class DefaultApiClient internal constructor(
         if (released.compareAndSet(false, true)) {
             streamScope.cancel()
             httpClient.close()
+            if (bodiedGetClient.isInitialized()) {
+                bodiedGetClient.value.close()
+            }
         }
     }
 
@@ -597,7 +605,9 @@ class DefaultApiClient internal constructor(
              * advertises only the built-in codecs. */
             mergedHeaders["Accept-Encoding"] = if (stream) builtInEncodings() else supportedEncodings()
         }
-        if (proxyAuthHeader != null) {
+        // CIO opens a tunnel with the request's own header, OkHttp with its proxy authenticator.
+        val cio = transportFor(method, body) !== httpClient
+        if (proxyAuthHeader != null && (cio || !url.startsWith("https:", ignoreCase = true))) {
             mergedHeaders["Proxy-Authorization"] = proxyAuthHeader
         }
         for ((key, value) in mergedHeaders) {
@@ -610,7 +620,7 @@ class DefaultApiClient internal constructor(
         // is never started once the budget is spent.
         var hop =
             try {
-                execute(stream, url, budget) {
+                execute(transportFor(method, body), stream, url, budget) {
                     this.method = HttpMethod(method)
                     for ((key, value) in mergedHeaders) {
                         if (body == null && key.equals("Content-Type", ignoreCase = true)) {
@@ -758,7 +768,7 @@ class DefaultApiClient internal constructor(
 
                     hop =
                         try {
-                            execute(stream, currentUrl, budget) {
+                            execute(transportFor(currentMethod, nextBody), stream, currentUrl, budget) {
                                 this.method = HttpMethod(currentMethod)
                                 for ((key, value) in redirectHeaders) {
                                     if (nextBody == null && key.equals("Content-Type", ignoreCase = true)) {
@@ -1040,6 +1050,23 @@ class DefaultApiClient internal constructor(
             else -> false
         }
 
+    /*
+     * The transport of a GET or HEAD that has a body, made when the first one is sent. A client
+     * of the caller sends every request itself.
+     */
+    private val bodiedGetClient =
+        lazy { buildBodiedGetHttpClient(transportOptions) }
+
+    private fun transportFor(
+        method: String,
+        body: Any?,
+    ): HttpClient =
+        if (body != null && ownsTransport && method.uppercase() in BODYLESS_METHODS) {
+            bodiedGetClient.value
+        } else {
+            httpClient
+        }
+
     /**
      * Closes the Ktor [HttpClient] this SDK built and releases its connection
      * pool / engine threads. A client supplied through
@@ -1063,6 +1090,7 @@ class DefaultApiClient internal constructor(
 
     /** Sends one request. A stream keeps the response open in a coroutine of [streamScope]. */
     private suspend fun execute(
+        client: HttpClient,
         stream: Boolean,
         url: String,
         budget: TimeoutBudget,
@@ -1073,7 +1101,7 @@ class DefaultApiClient internal constructor(
         val capped = !stream && transportOptions.maxResponseBytes != null
         if (!stream && !capped) {
             return Hop(
-                httpClient.request(url) {
+                client.request(url) {
                     budget.applyTo(this)
                     configure()
                 },
@@ -1085,12 +1113,12 @@ class DefaultApiClient internal constructor(
         val job =
             streamScope.launch {
                 try {
-                    httpClient
+                    client
                         .prepareRequest(url) {
                             if (capped) {
                                 budget.applyTo(this)
                             } else {
-                                budget.applyToStream(this, httpClient)
+                                budget.applyToStream(this, client)
                             }
                             configure()
                         }.execute { response ->
@@ -1561,7 +1589,7 @@ internal class CallBudget {
 
 /**
  * The content of a request that has no body. ktor's own empty content declares a length of zero,
- * which its CIO engine writes on a DELETE; this one declares no length, so no header is sent.
+ * which would be written on a DELETE; this one declares no length, so no header is sent.
  */
 private object NoBody : OutgoingContent.NoContent()
 
@@ -2763,3 +2791,6 @@ internal fun resolveHttpClient(options: TransportOptions): HttpClient {
 
 /** Platform-specific [HttpClient] factory; configured with engine, TLS, proxy, and common plugins. */
 internal expect fun buildPlatformHttpClient(options: TransportOptions): HttpClient
+
+/** The transport of a GET or HEAD that has a body, which [buildPlatformHttpClient]'s engine cannot send. */
+internal expect fun buildBodiedGetHttpClient(options: TransportOptions): HttpClient

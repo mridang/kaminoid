@@ -1240,7 +1240,7 @@ class BaseApiTest {
                 assertTrue(gunzip(server.bodies[3]).startsWith("note=gzip+gzip+"), "a form is compressed too")
 
                 // An HttpClient of the caller is a transport like the one the SDK builds.
-                HttpClient(io.ktor.client.engine.cio.CIO) { followRedirects = false }.use { http ->
+                HttpClient(io.ktor.client.engine.okhttp.OkHttp) { followRedirects = false }.use { http ->
                     send(compressing().httpClient(http).build(), configured(server), "PUT", body)
                 }
                 assertEquals(plain, gunzip(server.bodies[4]))
@@ -3455,6 +3455,15 @@ class BaseApiTest {
             }
             assertEquals(200, response.statusCode)
             assertTrue(response.body.contains("\"method\""))
+
+            // Through a tunnel the credential goes to the proxy and not to the origin.
+            val tunnelled = runBlocking {
+                DefaultApiClient(TransportOptions.builder().proxy(authenticatedProxy).verifySsl(false).build())
+                    .sendRequest("GET", "${ChasmContainer.getInternalHttpsUrl()}/test/echo", emptyMap(), null)
+            }
+            assertEquals(200, tunnelled.statusCode)
+            assertFalse(tunnelled.body.contains("proxy-authorization", ignoreCase = true),
+                "the origin must not receive the proxy credential")
         }
 
         @Test

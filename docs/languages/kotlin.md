@@ -53,7 +53,8 @@ A `prefixItems` tuple, such as `[number, number, string]`, is generated as a dat
 | Dependency | Why |
 |---|---|
 | `ktor-client-core`, `ktor-http` 3.5.0 | the HTTP client API and the `Url` type |
-| `ktor-client-cio` 3.5.0 (JVM source set) | the default HTTP engine |
+| `ktor-client-okhttp` 3.5.0, `okhttp` 5.3.2 (JVM source set) | the default HTTP engine: it keeps connections for reuse, speaks HTTP/2 and runs on the JVM and Android |
+| `ktor-client-cio` 3.5.0 (JVM source set) | sends a GET or HEAD that has a body, which OkHttp cannot |
 | `kotlinx-serialization-json` 1.11.0 | JSON encoding and decoding |
 | `kotlinx-coroutines-core` 1.11.0 | every operation is a `suspend` function |
 | `opentelemetry-api` 1.62.0 (compile only) | W3C trace context when OpenTelemetry is on the class path, and the `OpenTelemetryCallHook` adapter in the JVM source set |
@@ -255,16 +256,14 @@ The generated test suite round-trips every model in the specification (D220). Ea
 - An array or object `default` is applied when the key is absent, its elements written as D225 describes (strings, numbers, booleans, enum members, dates, models); a union element is applied when its value matches exactly one branch (D235), and an element the generator cannot write leaves the property unset.
 - A JSON, text or form request body and a JSON, text or form response body are held in memory. A multipart body streams its file parts (see Uploads). A raw binary request body (`BodySource`), a binary response (`ByteStream`), JSON Lines, JSON text sequences and server-sent events are streamed.
 - Date, time and decimal types are `java.time` and `java.math` types, so the generated code compiles only for the JVM target even though the project uses the Multiplatform plugin.
-- When no proxy is configured, the Ktor CIO engine asks the JVM's default `ProxySelector`, so `http.proxyHost` and the system proxy settings apply. Set your own `ProxySelector` to override this.
+- A GET or HEAD that has a body (a `rawBody` on an operation without a request body) is sent by the Ktor CIO engine, because OkHttp cannot send it. It opens a new connection, asks the JVM `ProxySelector` when no proxy is configured, and checks the host name even with `verifySsl(false)`.
 - Schema constraints are not checked on the client by default; the model layer checks only JSON types and required fields. `Configuration.builder().validateConstraints(true)` turns on the opt-in check of request bodies (D189).
 - `dependentRequired` and `dependentSchemas` are not enforced.
 - Webhooks and callbacks, XML bodies, Link Objects and `mutualTLS` security schemes are not generated.
 - Only `http://` and `https://` proxies are accepted; SOCKS is rejected.
-- `verifySsl(false)` does not skip the host name check on the Ktor CIO engine: a certificate whose host name does not match the address is still refused, because the engine checks it in its own TLS code and no trust manager can turn that off.
 - A header sent on several lines is joined with `, `, except `Set-Cookie`: `get` returns its first line and `all` returns every line.
 - The SDK writes no logs unless you add `LoggingCallHook` (D1123). To see each send, install the Ktor `Logging` plugin on your own `HttpClient`.
 - No `LICENSE` file is generated.
-- Connections are not reused: the Ktor CIO engine opens a new one for each call, where the other SDKs keep them alive.
 - An optional and nullable property has no third state: an absent value and an explicit `null` are the same, by decision D112. The `threeStateOptional` option adds one for PATCH bodies (D460).
 - Operations are asynchronous only, as `suspend` functions, by decision D111. There is no blocking variant of an operation, because each SDK follows the style of its own language. Call it from your language's async machinery.
 - An `integer` with no format is 64 bits, the same as `int64`, by decision D113 ([#159](https://github.com/mridang/kaminoid/issues/159)). A value above 2^31, such as a large identifier, decodes exactly.

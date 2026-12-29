@@ -811,14 +811,6 @@ The package has no `audit` target, because the toolchain has no audit command of
 
 ## Platform notes
 
-**Ambient proxy settings.**
-
-`TransportOptions.builder().proxy(...)` is the way to configure a proxy, but it is not the
-only source on the JVM: when no proxy is configured, the Ktor CIO engine asks the JVM's
-default `ProxySelector`, so `http.proxyHost` and the system proxy settings apply. The engine
-offers no way to ask for a direct connection, so the SDKs' rule that ambient proxy settings
-are ignored cannot hold here; set a `ProxySelector` of your own if you need to override it.
-
 **Android.**
 
 The SDK runs on Android 8.0 (API level 26) and newer; add the dependency as in any Gradle

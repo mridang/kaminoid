@@ -31,3 +31,8 @@
 
 # OpenTelemetry is optional, and the SDK works without it.
 -dontwarn io.opentelemetry.**
+
+# The HTTP engine looks for these optional TLS providers and works without them.
+-dontwarn org.conscrypt.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.openjsse.**

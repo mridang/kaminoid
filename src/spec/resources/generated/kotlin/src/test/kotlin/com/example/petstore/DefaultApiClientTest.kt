@@ -122,6 +122,26 @@ class DefaultApiClientTest {
         }
 
         @Test
+        @Tag("transport062")
+        @DisplayName("with TLS verification disabled a certificate that fails validation is accepted")
+        fun withTlsVerificationDisabledACertificateThatFailsValidationIsAccepted() =
+            runBlocking<Unit> {
+                // Reached through Squid by an address the certificate does not name, so the
+                // host name check would fail if it ran.
+                val transport =
+                    TransportOptions
+                        .builder()
+                        .proxy(SquidContainer.getProxyUrl())
+                        .verifySsl(false)
+                        .maxRetries(0)
+                        .build()
+                val response =
+                    DefaultApiClient(transport)
+                        .sendRequest("GET", "${ChasmContainer.getInternalHttpsAddressUrl()}/test/echo", emptyMap(), null)
+                assertEquals(200, response.statusCode)
+            }
+
+        @Test
         @Tag("misc269")
         @DisplayName("a self signed endpoint is reached when certificate verification is off and rejected when on")
         fun aSelfSignedEndpointIsReachedWhenCertificateVerificationIsOffAndRejectedWhenOn() =
@@ -138,10 +158,7 @@ class DefaultApiClientTest {
         /**
          * Reaches the mock server through Squid by its IP address on the proxy
          * network, which the fixture certificate does not carry (it names
-         * chasm, localhost, host.docker.internal and 127.0.0.1). The CIO engine
-         * checks the certificate against the reverse-resolved host name, so the
-         * resolved address of host.docker.internal would pass as that name; the
-         * proxy-network address has no reverse entry here.
+         * chasm, localhost, host.docker.internal and 127.0.0.1).
          */
         private fun mismatchUrl(): String = "${ChasmContainer.getInternalHttpsAddressUrl()}/test/echo"
 
@@ -168,10 +185,8 @@ class DefaultApiClientTest {
             val address = java.net.URI(mismatchUrl()).host
             assertTrue(
                 causes(ex).any {
-                    it is io.ktor.network.tls.TLSException &&
-                        it.message.orEmpty().let { text ->
-                            text.startsWith("No server host: ") && text.contains(" in the server certificate")
-                        }
+                    it is javax.net.ssl.SSLPeerUnverifiedException &&
+                        it.message.orEmpty().startsWith("Hostname $address not verified")
                 },
                 "the host name check must reject $address (the shared proxy may name it by container), got ${causes(ex)}",
             )
@@ -1425,8 +1440,8 @@ class DefaultApiClientTest {
          * Regression: POST/PUT/PATCH with body == null must emit an explicit
          * Content-Length: 0. Some servers / WAFs reject body-bearing verbs
          * with no Content-Length (411 Length Required). Kotlin attaches
-         * an empty ByteArray(0) on the body-bearing verbs so Ktor's CIO
-         * engine emits the header.
+         * an empty ByteArray(0) on the body-bearing verbs so the engine
+         * emits the header.
          */
         @Test
         @Tag("transport019")

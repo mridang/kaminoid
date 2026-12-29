@@ -2755,7 +2755,8 @@ class DefaultApiClientUnitTest {
                     java.net.ProxySelector.setDefault(
                         object : java.net.ProxySelector() {
                             override fun select(uri: java.net.URI?): List<java.net.Proxy> {
-                                selectorConsulted = true
+                                // A plain socket asks for its SOCKS proxy here; only an HTTP ask counts.
+                                if (uri?.scheme == "http") selectorConsulted = true
                                 return listOf(
                                     java.net.Proxy(java.net.Proxy.Type.HTTP, refusingProxy.localSocketAddress),
                                 )
@@ -2771,18 +2772,49 @@ class DefaultApiClientUnitTest {
                         },
                     )
                     val apiClient = DefaultApiClient(TransportOptions.builder().maxRetries(0).build())
-                    // The Ktor CIO engine asks the JVM default ProxySelector when no proxy is configured and
-                    // has no way to say "direct" (it rejects Proxy.NO_PROXY), so the other SDKs' rule that
-                    // ambient proxy settings are ignored cannot hold here. This pins the behaviour so a Ktor
-                    // change that lifts the limit is noticed.
-                    assertThrows(
-                        com.example.petstore.errors.NetworkException::class.java,
-                        { runBlocking { apiClient.sendRequest("GET", "http://127.0.0.1:$port/direct", emptyMap(), null) } },
-                    )
+                    val response =
+                        runBlocking {
+                            apiClient.sendRequest("GET", "http://127.0.0.1:$port/direct", emptyMap(), null)
+                        }
+                    assertEquals("direct", response.body)
+                    assertNull(apiClient.proxyAuthHeader)
                     apiClient.close()
-                    assertTrue(selectorConsulted, "the JVM default ProxySelector is expected to be consulted")
+                    assertFalse(selectorConsulted, "the JVM default ProxySelector is not asked for an HTTP proxy")
                 } finally {
                     java.net.ProxySelector.setDefault(savedSelector)
+                    refusingProxy.close()
+                }
+            }
+        }
+
+        @Test
+        @Tag("transport009")
+        @DisplayName("ignores ambient proxy environment variables when no proxy is configured")
+        fun ignoresAmbientProxyEnvironmentVariablesWhenNoProxyIsConfigured() {
+            // The JVM settings an HTTP_PROXY variable is passed on as. The proxy refuses connections.
+            val keys = listOf("http.proxyHost", "http.proxyPort", "http.nonProxyHosts")
+            val saved = keys.associateWith { System.getProperty(it) }
+            val refusingProxy = refusingPort()
+            withServer({ exchange ->
+                val bytes = "direct".toByteArray()
+                exchange.sendResponseHeaders(200, bytes.size.toLong())
+                exchange.responseBody.write(bytes)
+            }) { port ->
+                try {
+                    System.setProperty("http.proxyHost", "127.0.0.1")
+                    System.setProperty("http.proxyPort", refusingProxy.localPort.toString())
+                    System.setProperty("http.nonProxyHosts", "")
+                    val apiClient = DefaultApiClient(TransportOptions.builder().maxRetries(0).build())
+                    val response =
+                        runBlocking {
+                            apiClient.sendRequest("GET", "http://127.0.0.1:$port/direct", emptyMap(), null)
+                        }
+                    assertEquals("direct", response.body)
+                    apiClient.close()
+                } finally {
+                    saved.forEach { (key, value) ->
+                        if (value == null) System.clearProperty(key) else System.setProperty(key, value)
+                    }
                     refusingProxy.close()
                 }
             }
@@ -3056,6 +3088,20 @@ class DefaultApiClientUnitTest {
                 val response = runBlocking { apiClient.sendRequest("GET", "http://127.0.0.1:$port/items", emptyMap(), null) }
                 assertEquals(200, response.statusCode)
                 assertEquals(2, served)
+            }
+            // The engine does not resend on its own what says to retry at once.
+            var refused = 0
+            withServer({ exchange ->
+                refused++
+                exchange.responseHeaders.set("Retry-After", "0")
+                exchange.sendResponseHeaders(503, -1)
+            }) { port ->
+                val apiClient = DefaultApiClient(TransportOptions.builder().maxRetries(0).build())
+                val response = runBlocking { apiClient.sendRequest("GET", "http://127.0.0.1:$port/busy", emptyMap(), null) }
+                assertEquals(503, response.statusCode)
+                assertEquals("0", response.headers["retry-after"])
+                assertEquals(1, refused)
+                apiClient.close()
             }
         }
     }

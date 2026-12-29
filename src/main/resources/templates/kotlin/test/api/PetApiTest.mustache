@@ -46,7 +46,7 @@ class PetApiTest {
         private fun getBaseUrl(): String = ChasmContainer.getBaseUrl()
 
         // Shared DefaultApiClient + PetApi across all integration tests in
-        // this class. Each ktor CIO HttpClient holds connection pools and
+        // this class. Each HttpClient holds a connection pool and
         // file descriptors; creating a fresh client per test (24+ instances
         // in this suite) exhausts Chasm's connection limits and causes
         // EOFException / Connection refused cascades.
@@ -2916,6 +2916,34 @@ class PetApiTest {
             assertEquals("application/json", sent[0].first?.substringBefore(';'))
             assertEquals("""{"b":2,"a":null}""", sent[0].second)
             assertEquals(listOf<Pair<String?, String>>(null to "", null to ""), sent.drop(1))
+
+            // findPetsByStatus is a GET: the body must also reach a real server.
+            var received = ""
+            val server =
+                com.sun.net.httpserver.HttpServer.create(
+                    java.net.InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), 0), 0,
+                )
+            server.createContext("/") { exchange ->
+                received = exchange.requestMethod + " " + String(exchange.requestBody.readAllBytes(), Charsets.UTF_8)
+                val answer = "[]".toByteArray()
+                exchange.responseHeaders.set("Content-Type", "application/json")
+                exchange.sendResponseHeaders(200, answer.size.toLong())
+                exchange.responseBody.write(answer)
+                exchange.close()
+            }
+            server.start()
+            try {
+                val configuration = Configuration.builder().baseUrl("http://127.0.0.1:${server.address.port}").build()
+                DefaultApiClient().use { transport ->
+                    runBlocking {
+                        PetApi(transport, configuration)
+                            .findPetsByStatus(FindPetsByStatusOptions(rawBody = linkedMapOf("b" to 2)))
+                    }
+                }
+            } finally {
+                server.stop(0)
+            }
+            assertEquals("""GET {"b":2}""", received)
         }
 
         @Test

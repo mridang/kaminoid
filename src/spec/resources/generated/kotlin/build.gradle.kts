@@ -104,7 +104,11 @@ kotlin {
         val jvmMain by getting {
             kotlin.srcDirs("src/jvmMain/kotlin")
             dependencies {
+                // The HTTP engine: it keeps connections for reuse and runs on the JVM and Android.
+                // CIO sends only what OkHttp cannot: a GET or HEAD that has a body.
                 implementation("io.ktor:ktor-client-cio:3.5.0")
+                implementation("io.ktor:ktor-client-okhttp:3.5.0")
+                implementation("com.squareup.okhttp3:okhttp:5.3.2")
                 // Optional: the trace util reaches OpenTelemetry via GlobalOpenTelemetry
                 // and catches LinkageError when it is absent, so compileOnly lets a
                 // consumer omit it (matching the java SDK). The br/zstd codecs need no
