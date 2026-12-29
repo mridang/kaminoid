@@ -5996,3 +5996,58 @@ test('a challenge callback that returns something other than an authenticator is
     expect(fn () => $api->callOperation('getItem', '/items/{id}', 'GET', '/items/7'))
         ->toThrow(\TypeError::class, 'Authenticator');
 })->group('merged030');
+
+// -- HTTP/2 (D1151) --
+
+/** A configuration for the HTTP/2 front under $prefix, with the given hook. */
+function alpnConfiguration(string $prefix, ?RecordingCallHook $hook = null): Configuration
+{
+    return Configuration::builder()->baseUrl((getenv('HTTP2_URL') ?: '') . $prefix)->callHook($hook)->build();
+}
+
+/** The default transport with the test CA pinned, so TLS runs the normal verification path. */
+function alpnTransport(int $maxRetries = 0): DefaultApiClient
+{
+    return new DefaultApiClient(
+        TransportOptions::builder()->caCertPath(getenv('CA_CERT_PATH') ?: null)->maxRetries($maxRetries)->build()
+    );
+}
+
+test('an error status over HTTP/2 raises the same API error with its status code as over HTTP/1.1 does', function (): void {
+    $api = new PetApi(alpnTransport(), alpnConfiguration('/alpn/missing'));
+
+    $caught = cancellationOutcome(static fn (): mixed => $api->getPetById(1));
+
+    assert($caught instanceof \{{invokerPackage}}\Errors\ApiException);
+    expect($caught->getStatusCode())->toBe(404);
+    expect($caught->getResponseHeaders()?->getFirstHeader('x-protocol'))->toBe('HTTP/2.0');
+})->group('alpn006');
+
+test('a retryable status received over HTTP/2 is retried', function (): void {
+    $hook = new RecordingCallHook();
+    $api = new PetApi(alpnTransport(1), alpnConfiguration('/alpn/unavailable', $hook));
+
+    $caught = cancellationOutcome(static fn (): mixed => $api->getPetById(1));
+
+    assert($caught instanceof \{{invokerPackage}}\Errors\ApiException);
+    expect($caught->getStatusCode())->toBe(503);
+    expect($caught->getResponseHeaders()?->getFirstHeader('x-protocol'))->toBe('HTTP/2.0');
+    expect($hook->retries)->toHaveCount(1);
+})->group('alpn009');
+
+test('an HTTP/2 connection delivers the events of a server-sent event stream', function (): void {
+    $api = new StoreApi(alpnTransport(), alpnConfiguration('/alpn/events'));
+
+    $stream = $api->watchNoticesStream();
+    expect($stream->getHeaders()->getFirstHeader('x-protocol'))->toBe('HTTP/2.0');
+    $notices = [];
+    foreach ($stream as $event) {
+        $notices[] = $event->data;
+        if (count($notices) === 2) {
+            break;
+        }
+    }
+    $stream->close();
+
+    expect($notices)->toBe(['one', 'two']);
+})->group('alpn010');

@@ -84,6 +84,24 @@ class StoreApiTest {
   }
 
   @Test
+  @Tag("alpn010")
+  @DisplayName("an HTTP/2 connection delivers the events of a server-sent event stream")
+  void serverSentEventStreamIsReadOverHTTP2() {
+    Configuration config =
+        Configuration.builder().baseUrl(ChasmContainer.getHttp2Url() + "/alpn/events").build();
+    try (DefaultApiClient client =
+            new DefaultApiClient(
+                com.example.petstore.TransportOptions.builder()
+                    .caCertPath("/app/src/test/resources/certs/ca.pem")
+                    .build());
+        var stream = new StoreApi(client, config).watchNoticesStream(null, null)) {
+      assertThat(stream.getHeaders().firstValue("x-protocol")).contains("HTTP/2.0");
+      assertThat(stream.next().data()).isEqualTo("one");
+      assertThat(stream.next().data()).isEqualTo("two");
+    }
+  }
+
+  @Test
   @Tag("operations102")
   @DisplayName("getting the inventory returns the counts by status")
   void gettingTheInventoryReturnsTheCountsByStatus() throws Exception {

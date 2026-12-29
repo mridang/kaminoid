@@ -2954,8 +2954,8 @@ describe("README and manifest shared statements", () => {
   // bhv: merged291
   test("the manifest declares the language version floor it requires", () => {
     const manifest = JSON.parse(readOf("package.json"));
-    expect(manifest.engines.node).toBe(">=22");
-    expect(readOf("README.md")).toContain("(`engines.node >= 22`)");
+    expect(manifest.engines.node).toBe(">=26");
+    expect(readOf("README.md")).toContain("(`engines.node >= 26`)");
   });
 
   // bhv: merged289

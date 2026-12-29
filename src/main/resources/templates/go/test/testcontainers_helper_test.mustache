@@ -29,6 +29,12 @@ var (
 	chasmInternalHTTPURL  string
 	chasmInternalHTTPSURL string
 	caCertPath       string
+
+	// The HTTP/2 front of the mock server (fixtures/http2/nginx.conf).
+	http2URL         string
+	http1TLSURL      string
+	http2PlainURL    string
+	http2InternalURL string
 )
 
 // refusingTransport is a real http.Transport whose dialer refuses every connection with the
@@ -153,6 +159,10 @@ func TestMain(m *testing.M) {
 		chasmHTTPSURL = os.Getenv("CHASM_HTTPS_URL")
 		chasmInternalHTTPURL = os.Getenv("CHASM_INTERNAL_HTTP_URL")
 		chasmInternalHTTPSURL = os.Getenv("CHASM_INTERNAL_HTTPS_URL")
+		http2URL = os.Getenv("HTTP2_URL")
+		http1TLSURL = os.Getenv("HTTP1_TLS_URL")
+		http2PlainURL = os.Getenv("HTTP2_PLAIN_URL")
+		http2InternalURL = os.Getenv("HTTP2_INTERNAL_URL")
 		os.Exit(m.Run())
 	}
 
@@ -253,10 +263,40 @@ func TestMain(m *testing.M) {
 	chasmInternalHTTPURL = "http://chasm:4010"
 	chasmInternalHTTPSURL = "https://chasm:8443"
 
+	// Start the HTTP/2 front, which reaches Chasm by its alias
+	front, err := testcontainers.GenericContainer(ctx, testcontainers.GenericContainerRequest{
+		ContainerRequest: testcontainers.ContainerRequest{
+			Image:        "nginx:1.29-alpine",
+			ExposedPorts: []string{"8443/tcp", "8444/tcp", "8080/tcp"},
+			Files: []testcontainers.ContainerFile{
+				{HostFilePath: filepath.Join(fixturesDir, "http2", "nginx.conf"), ContainerFilePath: "/etc/nginx/conf.d/default.conf", FileMode: 0o644},
+				{HostFilePath: chasmCertPath, ContainerFilePath: "/certs/cert.pem", FileMode: 0o644},
+				{HostFilePath: chasmKeyPath, ContainerFilePath: "/certs/key.pem", FileMode: 0o644},
+			},
+			Networks:       []string{networkName},
+			NetworkAliases: map[string][]string{networkName: {"h2front"}},
+			WaitingFor:     wait.ForListeningPort("8443/tcp").WithStartupTimeout(120 * time.Second),
+		},
+		Started: true,
+	})
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "failed to start the HTTP/2 front: %v\n", err)
+		os.Exit(1)
+	}
+	frontHost, _ := front.Host(ctx)
+	h2Port, _ := front.MappedPort(ctx, "8443/tcp")
+	h1Port, _ := front.MappedPort(ctx, "8444/tcp")
+	plainPort, _ := front.MappedPort(ctx, "8080/tcp")
+	http2URL = fmt.Sprintf("https://%s:%s", frontHost, h2Port.Port())
+	http1TLSURL = fmt.Sprintf("https://%s:%s", frontHost, h1Port.Port())
+	http2PlainURL = fmt.Sprintf("http://%s:%s", frontHost, plainPort.Port())
+	http2InternalURL = "https://h2front:8443"
+
 	// Run tests
 	code := m.Run()
 
 	// Cleanup
+	_ = front.Terminate(ctx)
 	_ = chasmContainer.Terminate(ctx)
 	_ = squidContainer.Terminate(ctx)
 	_ = sharedNetwork.Remove(ctx)

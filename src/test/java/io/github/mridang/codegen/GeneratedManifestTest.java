@@ -68,6 +68,12 @@ class GeneratedManifestTest {
     assertThat(JSON.readTree(read("node/package.json")).get("description").asText()).isEqualTo(description);
   }
 
+  @Test
+  void thePhpManifestIgnoresTheAdvisoryThatBlocksTheTestLibraries() throws Exception {
+    assertThat(JSON.readTree(read("php/composer.json")).at("/config/audit/ignore").has("PKSA-qy5v-gxdx-fbz2"))
+        .isTrue();
+  }
+
   /** A TOML basic string and a double-quoted YAML scalar spell these characters the way a JSON string does. */
   @Test
   void theTomlAndYamlManifestsHoldTheDescriptionOfTheDocument() throws Exception {

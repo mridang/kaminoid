@@ -2031,6 +2031,7 @@ method (*petstore/pkg.TransportOptions).ContentDecoders() map[string]petstore/pk
 method (*petstore/pkg.TransportOptions).Context() context.Context
 method (*petstore/pkg.TransportOptions).DefaultHeaders() map[string]string
 method (*petstore/pkg.TransportOptions).FollowRedirects() bool
+method (*petstore/pkg.TransportOptions).Http1Only() bool
 method (*petstore/pkg.TransportOptions).IdempotencyHeader() string
 method (*petstore/pkg.TransportOptions).IdleTimeout() *int
 method (*petstore/pkg.TransportOptions).InjectRequestID() bool
@@ -2052,6 +2053,7 @@ method (*petstore/pkg.TransportOptionsBuilder).Context(context.Context) *petstor
 method (*petstore/pkg.TransportOptionsBuilder).DefaultHeader(string, string) *petstore/pkg.TransportOptionsBuilder
 method (*petstore/pkg.TransportOptionsBuilder).DefaultHeaders(map[string]string) *petstore/pkg.TransportOptionsBuilder
 method (*petstore/pkg.TransportOptionsBuilder).FollowRedirects(bool) *petstore/pkg.TransportOptionsBuilder
+method (*petstore/pkg.TransportOptionsBuilder).Http1Only(bool) *petstore/pkg.TransportOptionsBuilder
 method (*petstore/pkg.TransportOptionsBuilder).HttpClient(petstore/pkg.HttpDoer) *petstore/pkg.TransportOptionsBuilder
 method (*petstore/pkg.TransportOptionsBuilder).IdempotencyHeader(string) *petstore/pkg.TransportOptionsBuilder
 method (*petstore/pkg.TransportOptionsBuilder).IdleTimeout(*int) *petstore/pkg.TransportOptionsBuilder

@@ -7,7 +7,7 @@ class NodeReservedWordsSpec extends AbstractReservedWordsSpec implements NodeSpe
 
   @Override
   public String getDockerImage() {
-    return "node:24-slim";
+    return "node:26-slim";
   }
 
   @Override

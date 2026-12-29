@@ -1886,6 +1886,209 @@ public class DefaultApiClientTest
             System.IO.File.Delete(caPath);
         }
     }
+
+    /* The test CA is pinned, so TLS runs the normal verification path. */
+    private static TransportOptionsBuilder AlpnOptions() =>
+        TransportOptions
+            .Builder()
+            .CaCertPath(
+                Path.Combine(
+                    Directory.GetCurrentDirectory(),
+                    "Test",
+                    "Resources",
+                    "certs",
+                    "ca.pem"
+                )
+            );
+
+    /* Sends a GET and returns the protocol the front saw, after checking that the mock server's
+       echo names the same one. */
+    private static async global::System.Threading.Tasks.Task<string> ProtocolOfAsync(
+        DefaultApiClient client,
+        string url
+    )
+    {
+        var response = await client.SendRequestAsync(
+            "GET",
+            new Uri(url + "/test/echo"),
+            new Dictionary<string, string>(),
+            null
+        );
+        string protocol = Assert.Single(response.Headers.GetValues("x-protocol"));
+        Assert.Contains(
+            "\"x-protocol\":\"" + protocol + "\"",
+            response.Body,
+            StringComparison.Ordinal
+        );
+        return protocol;
+    }
+
+    private static global::System.Threading.Tasks.Task<ApiHttpResponse> SlowAsync(
+        DefaultApiClient client,
+        string url,
+        int? timeout,
+        CancellationToken cancellationToken
+    ) =>
+        client.SendRequestAsync(
+            "GET",
+            new Uri(url + "/test/slow"),
+            new Dictionary<string, string>(),
+            null,
+            false,
+            null,
+            timeout,
+            0,
+            cancellationToken
+        );
+
+    [Fact(
+        DisplayName = "a call to a server that offers HTTP/2 over TLS uses HTTP/2 for the request"
+    )]
+    [Trait("bhv", "alpn001")]
+    public async global::System.Threading.Tasks.Task ACallToAServerThatOffersHTTP2OverTLSUsesHTTP2ForTheRequest()
+    {
+        using var client = new DefaultApiClient(AlpnOptions().Build());
+
+        Assert.Equal("HTTP/2.0", await ProtocolOfAsync(client, _fixture.Http2Url));
+    }
+
+    [Fact(
+        DisplayName = "a call to a server that offers only HTTP/1.1 over TLS uses HTTP/1.1 and succeeds"
+    )]
+    [Trait("bhv", "alpn002")]
+    public async global::System.Threading.Tasks.Task ACallToAServerThatOffersOnlyHTTP11OverTLSUsesHTTP11AndSucceeds()
+    {
+        using var client = new DefaultApiClient(AlpnOptions().Build());
+
+        Assert.Equal("HTTP/1.1", await ProtocolOfAsync(client, _fixture.Http1TlsUrl));
+    }
+
+    [Fact(DisplayName = "a plain http call uses HTTP/1.1 for the request")]
+    [Trait("bhv", "alpn003")]
+    public async global::System.Threading.Tasks.Task APlainHttpCallUsesHTTP11ForTheRequest()
+    {
+        using var client = new DefaultApiClient();
+
+        Assert.Equal("HTTP/1.1", await ProtocolOfAsync(client, _fixture.Http2PlainUrl));
+    }
+
+    [Fact(
+        DisplayName = "with http1Only set a call to a server that offers HTTP/2 uses HTTP/1.1 for the request"
+    )]
+    [Trait("bhv", "alpn004")]
+    public async global::System.Threading.Tasks.Task WithHttp1OnlySetACallToAServerThatOffersHTTP2UsesHTTP11ForTheRequest()
+    {
+        using var client = new DefaultApiClient(AlpnOptions().Http1Only(true).Build());
+
+        Assert.Equal("HTTP/1.1", await ProtocolOfAsync(client, _fixture.Http2Url));
+    }
+
+    [Fact(DisplayName = "a header of an HTTP/2 response is found by its name in any case")]
+    [Trait("bhv", "alpn005")]
+    public async global::System.Threading.Tasks.Task AHeaderOfAnHTTP2ResponseIsFoundByItsNameInAnyCase()
+    {
+        using var client = new DefaultApiClient(AlpnOptions().Build());
+
+        var response = await client.SendRequestAsync(
+            "GET",
+            new Uri(_fixture.Http2Url + "/test/echo"),
+            new Dictionary<string, string>(),
+            null
+        );
+
+        foreach (string name in new[] { "x-protocol", "X-Protocol", "X-PROTOCOL" })
+        {
+            Assert.Equal("HTTP/2.0", response.Headers.FirstValue(name));
+        }
+    }
+
+    [Fact(
+        DisplayName = "a call that exceeds its timeout over HTTP/2 fails alone and a call that runs beside it succeeds"
+    )]
+    [Trait("bhv", "alpn007")]
+    public async global::System.Threading.Tasks.Task ACallThatExceedsItsTimeoutOverHTTP2FailsAloneAndACallThatRunsBesideItSucceeds()
+    {
+        var client = new DefaultApiClient(AlpnOptions().Build());
+        _ = await ProtocolOfAsync(client, _fixture.Http2Url);
+
+        var slow = SlowAsync(client, _fixture.Http2Url, 500, TestContext.Current.CancellationToken);
+
+        Assert.Equal("HTTP/2.0", await ProtocolOfAsync(client, _fixture.Http2Url));
+        _ = await Assert.ThrowsAsync<PetstoreClient.Errors.NetworkTimeoutException>(() => slow);
+        Assert.Equal("HTTP/2.0", await ProtocolOfAsync(client, _fixture.Http2Url));
+    }
+
+    [Fact(
+        DisplayName = "cancelling one call over HTTP/2 leaves a call that runs beside it to succeed"
+    )]
+    [Trait("bhv", "alpn008")]
+    public async global::System.Threading.Tasks.Task CancellingOneCallOverHTTP2LeavesACallThatRunsBesideItToSucceed()
+    {
+        var client = new DefaultApiClient(AlpnOptions().Build());
+        _ = await ProtocolOfAsync(client, _fixture.Http2Url);
+        var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));
+
+        var slow = SlowAsync(client, _fixture.Http2Url, null, cancellation.Token);
+
+        Assert.Equal("HTTP/2.0", await ProtocolOfAsync(client, _fixture.Http2Url));
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => slow);
+        Assert.Equal("HTTP/2.0", await ProtocolOfAsync(client, _fixture.Http2Url));
+    }
+
+    [Fact(
+        DisplayName = "calls over the concurrent-stream limit of an HTTP/2 connection all succeed"
+    )]
+    [Trait("bhv", "alpn014")]
+    public async global::System.Threading.Tasks.Task CallsOverTheConcurrentStreamLimitOfAnHTTP2ConnectionAllSucceed()
+    {
+        using var client = new DefaultApiClient(AlpnOptions().Build());
+        _ = await ProtocolOfAsync(client, _fixture.Http2Url);
+
+        /* nginx takes 128 concurrent streams on a connection. */
+        var responses = await global::System.Threading.Tasks.Task.WhenAll(
+            Enumerable
+                .Range(0, 140)
+                .Select(_ =>
+                    SlowAsync(
+                        client,
+                        _fixture.Http2Url,
+                        null,
+                        TestContext.Current.CancellationToken
+                    )
+                )
+        );
+
+        Assert.All(responses, response => Assert.Equal(200, response.StatusCode));
+    }
+
+    [Fact(DisplayName = "a streamed request body sent over HTTP/2 arrives whole")]
+    [Trait("bhv", "alpn011")]
+    public async global::System.Threading.Tasks.Task AStreamedRequestBodySentOverHTTP2ArrivesWhole()
+    {
+        using var client = new DefaultApiClient(AlpnOptions().Build());
+        string payload = string.Concat(Enumerable.Repeat("0123456789abcdef", 4096));
+        using var stream = new MemoryStream(System.Text.Encoding.ASCII.GetBytes(payload));
+
+        /* No length is given, so the body is sent as it is read. */
+        var response = await client.SendRequestAsync(
+            "POST",
+            new Uri(_fixture.Http2Url + "/test/echo"),
+            new Dictionary<string, string> { { "Content-Type", "application/octet-stream" } },
+            BodySource.Once(stream)
+        );
+
+        Assert.Equal("HTTP/2.0", response.Headers.FirstValue("x-protocol"));
+        Assert.Contains("\"body\":\"" + payload + "\"", response.Body, StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "a call through an HTTP proxy to a server that offers HTTP/2 succeeds")]
+    [Trait("bhv", "alpn012")]
+    public async global::System.Threading.Tasks.Task ACallThroughAnHTTPProxyToAServerThatOffersHTTP2Succeeds()
+    {
+        using var client = new DefaultApiClient(AlpnOptions().Proxy(_fixture.ProxyUrl).Build());
+
+        Assert.Equal("HTTP/2.0", await ProtocolOfAsync(client, _fixture.Http2InternalUrl));
+    }
 }
 
 /* HttpClient.DefaultProxy belongs to the whole process, so these tests never run beside another one. */

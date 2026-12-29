@@ -5328,6 +5328,7 @@ TransportOptions::final String? userAgent
 TransportOptions::final Uri? proxy
 TransportOptions::final bool compressRequests
 TransportOptions::final bool followRedirects
+TransportOptions::final bool http1Only
 TransportOptions::final bool injectRequestId
 TransportOptions::final bool jitter
 TransportOptions::final bool verifySsl
@@ -5346,6 +5347,7 @@ TransportOptionsBuilder::TransportOptionsBuilder contentDecoder(String encoding,
 TransportOptionsBuilder::TransportOptionsBuilder defaultHeader(String name, String value)
 TransportOptionsBuilder::TransportOptionsBuilder defaultHeaders(Map<String, String> headers)
 TransportOptionsBuilder::TransportOptionsBuilder followRedirects(bool val)
+TransportOptionsBuilder::TransportOptionsBuilder http1Only(bool val)
 TransportOptionsBuilder::TransportOptionsBuilder httpClient(Client? val) [uses http:Client]
 TransportOptionsBuilder::TransportOptionsBuilder idempotencyHeader(String? val)
 TransportOptionsBuilder::TransportOptionsBuilder idleTimeout(int? val)

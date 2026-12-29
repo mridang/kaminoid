@@ -25,7 +25,7 @@ export { SENSITIVE_HEADER_NAMES } from "./abstract-api-client.js";
  * and the `maxRedirects` cap are inherited unchanged from
  * {@link AbstractApiClient}. The only capabilities it cannot provide are the
  * ones that require a Node dispatcher: proxy routing, a custom CA certificate,
- * and disabling TLS verification. Requesting any of those throws a
+ * disabling TLS verification and forcing HTTP/1.1. Requesting any of those throws a
  * `TypeError` at construction rather than silently ignoring the setting;
  * configure them on a Node deployment (or your platform's own egress
  * controls) instead.
@@ -40,8 +40,9 @@ export class DefaultApiClient extends AbstractApiClient {
    * Create a client configured from the given {@link TransportOptions}.
    *
    * @param transportOptions transport configuration to apply
-   * @throws TypeError when proxy routing, a custom CA certificate, or disabled
-   *   TLS verification is requested, since the Fetch API cannot express them
+   * @throws TypeError when proxy routing, a custom CA certificate, disabled
+   *   TLS verification or `http1Only` is requested, since the Fetch API cannot
+   *   express them
    */
   constructor(transportOptions: TransportOptions);
 
@@ -59,6 +60,11 @@ export class DefaultApiClient extends AbstractApiClient {
         "proxy routing, a custom CA certificate, and disabling TLS verification require a " +
           "Node.js runtime; this build is running on a runtime without undici. Configure " +
           "these on a Node deployment or via your platform's egress controls instead.",
+      );
+    }
+    if (options.http1Only) {
+      throw new TypeError(
+        "http1Only requires a Node.js runtime; on this runtime the platform chooses the protocol.",
       );
     }
   }

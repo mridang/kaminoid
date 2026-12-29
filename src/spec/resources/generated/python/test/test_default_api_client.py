@@ -1,4 +1,5 @@
 import asyncio
+import io
 import json
 import socket
 import time
@@ -9,11 +10,18 @@ from urllib3._collections import HTTPHeaderDict
 from typing import Any
 from urllib.parse import urlsplit
 
+from petstore_client._httpx_api_client import HttpxApiClient
 from petstore_client.api.base_api import BaseApi, _ApiCall
+from petstore_client.body_source import BodySource
+from petstore_client.client import Client
 from petstore_client.configuration import Configuration
 from petstore_client.default_api_client import DefaultApiClient
-from petstore_client.errors import ApiException, NetworkException
-from petstore_client.transport_options import TransportOptions
+from petstore_client.errors import (
+    ApiException,
+    NetworkException,
+    NetworkTimeoutException,
+)
+from petstore_client.transport_options import TransportOptions, TransportOptionsBuilder
 
 
 class TestTlsVerificationDisabled:
@@ -1411,3 +1419,202 @@ class TestDefaultConfigurationRequests:
         )
 
         assert response.status_code == 200
+
+
+def _alpn_options(ca_cert_path: str) -> TransportOptionsBuilder:
+    """The async transport, the one that speaks HTTP/2, with the test CA pinned."""
+    return (
+        TransportOptions.builder()
+        .async_transport(True)
+        .ca_cert_path(ca_cert_path)
+        .max_retries(0)
+    )
+
+
+async def _protocol_of(client: DefaultApiClient, url: str) -> str:
+    """The protocol the front saw for a GET of ``url``, which the echo of the mock server names too."""
+    response = await client._send_async("GET", url + "/test/echo", {}, None, None)
+    assert response.status_code == 200
+    protocol = response.headers.get("x-protocol")
+    assert protocol is not None
+    echoed = {
+        name.lower(): value
+        for name, value in json.loads(response.body)["headers"].items()
+    }
+    assert echoed["x-protocol"] == protocol
+    return str(protocol)
+
+
+class TestHttp2:
+    @pytest.mark.bhv("alpn001")
+    async def test_a_call_to_a_server_that_offers_http2_over_tls_uses_http2_for_the_request(
+        self, http2_url: str, ca_cert_path: str
+    ) -> None:
+        client = HttpxApiClient(_alpn_options(ca_cert_path).build())
+        assert await _protocol_of(client, http2_url) == "HTTP/2.0"
+        client.close()
+
+    @pytest.mark.bhv("alpn002")
+    async def test_a_call_to_a_server_that_offers_only_http11_over_tls_uses_http11_and_succeeds(
+        self, http1_tls_url: str, ca_cert_path: str
+    ) -> None:
+        client = HttpxApiClient(_alpn_options(ca_cert_path).build())
+        assert await _protocol_of(client, http1_tls_url) == "HTTP/1.1"
+        client.close()
+
+    @pytest.mark.bhv("alpn003")
+    async def test_a_plain_http_call_uses_http11_for_the_request(
+        self, http2_plain_url: str
+    ) -> None:
+        for client in (
+            DefaultApiClient(),
+            HttpxApiClient(TransportOptions.builder().build()),
+        ):
+            assert await _protocol_of(client, http2_plain_url) == "HTTP/1.1"
+            client.close()
+
+    @pytest.mark.bhv("alpn004")
+    async def test_with_http1_only_set_a_call_to_a_server_that_offers_http2_uses_http11_for_the_request(
+        self, http2_url: str, ca_cert_path: str
+    ) -> None:
+        client = HttpxApiClient(_alpn_options(ca_cert_path).http1_only(True).build())
+        assert await _protocol_of(client, http2_url) == "HTTP/1.1"
+        client.close()
+
+    @pytest.mark.bhv("alpn005")
+    async def test_a_header_of_an_http2_response_is_found_by_its_name_in_any_case(
+        self, http2_url: str, ca_cert_path: str
+    ) -> None:
+        client = HttpxApiClient(_alpn_options(ca_cert_path).build())
+        response = await client._send_async(
+            "GET", http2_url + "/test/echo", {}, None, None
+        )
+        for name in ("x-protocol", "X-Protocol", "X-PROTOCOL"):
+            assert response.headers.get(name) == "HTTP/2.0"
+        assert not [name for name in response.headers if name.startswith(":")]
+        client.close()
+
+    @pytest.mark.bhv("alpn007")
+    async def test_a_call_that_exceeds_its_timeout_over_http2_fails_alone_and_a_call_that_runs_beside_it_succeeds(
+        self, http2_url: str, ca_cert_path: str
+    ) -> None:
+        client = HttpxApiClient(_alpn_options(ca_cert_path).build())
+        await _protocol_of(client, http2_url)
+        slow = asyncio.ensure_future(
+            client._send_async(
+                "GET", http2_url + "/test/slow", {}, None, time.monotonic() + 0.5
+            )
+        )
+        assert await _protocol_of(client, http2_url) == "HTTP/2.0"
+        with pytest.raises(NetworkTimeoutException):
+            await slow
+        assert await _protocol_of(client, http2_url) == "HTTP/2.0"
+        client.close()
+
+        # More unanswered calls than one connection has streams for.
+        options = (
+            TransportOptions.builder()
+            .async_transport(True)
+            .max_retries(0)
+            .ca_cert_path(ca_cert_path)
+        )
+        abandoning = HttpxApiClient(options.build())
+        for _ in range(2):
+            outcomes = await asyncio.gather(
+                *(
+                    abandoning._send_async(
+                        "GET", http2_url + "/test/slow", {}, None, time.monotonic() + 1
+                    )
+                    for _ in range(100)
+                ),
+                return_exceptions=True,
+            )
+            assert {type(outcome) for outcome in outcomes} == {NetworkTimeoutException}
+
+        response = await abandoning._send_async(
+            "GET", http2_url + "/test/echo", {}, None, None
+        )
+
+        assert (response.status_code, response.headers.get("x-protocol")) == (
+            200,
+            "HTTP/2.0",
+        )
+        abandoning.close()
+
+    @pytest.mark.bhv("alpn008")
+    async def test_cancelling_one_call_over_http2_leaves_a_call_that_runs_beside_it_to_succeed(
+        self, http2_url: str, ca_cert_path: str
+    ) -> None:
+        client = HttpxApiClient(_alpn_options(ca_cert_path).build())
+        await _protocol_of(client, http2_url)
+        slow = asyncio.ensure_future(
+            client._send_async("GET", http2_url + "/test/slow", {}, None, None)
+        )
+        await asyncio.sleep(0.3)
+        beside = asyncio.ensure_future(_protocol_of(client, http2_url))
+        slow.cancel()
+        assert await beside == "HTTP/2.0"
+        with pytest.raises(asyncio.CancelledError):
+            await slow
+        assert await _protocol_of(client, http2_url) == "HTTP/2.0"
+        client.close()
+
+    @pytest.mark.bhv("alpn014")
+    async def test_calls_over_the_concurrent_stream_limit_of_an_http2_connection_all_succeed(
+        self, http2_url: str, ca_cert_path: str
+    ) -> None:
+        client = HttpxApiClient(_alpn_options(ca_cert_path).build())
+        await _protocol_of(client, http2_url)
+        # nginx takes 128 concurrent streams on a connection.
+        responses = await asyncio.gather(
+            *(
+                client._send_async("GET", http2_url + "/test/slow", {}, None, None)
+                for _ in range(140)
+            )
+        )
+        assert [response.status_code for response in responses] == [200] * 140
+        client.close()
+
+    @pytest.mark.bhv("alpn011")
+    async def test_a_streamed_request_body_sent_over_http2_arrives_whole(
+        self, http2_url: str, ca_cert_path: str
+    ) -> None:
+        client = HttpxApiClient(_alpn_options(ca_cert_path).build())
+        payload = "0123456789abcdef" * 4096
+        response = await client._send_async(
+            "POST",
+            http2_url + "/test/echo",
+            {"Content-Type": "application/octet-stream"},
+            BodySource.once(io.BytesIO(payload.encode())),
+            None,
+        )
+        assert response.headers.get("x-protocol") == "HTTP/2.0"
+        assert json.loads(response.body)["body"] == payload
+        client.close()
+
+    @pytest.mark.bhv("alpn012")
+    async def test_a_call_through_an_http_proxy_to_a_server_that_offers_http2_succeeds(
+        self, http2_internal_url: str, proxy_url: str, ca_cert_path: str
+    ) -> None:
+        client = HttpxApiClient(_alpn_options(ca_cert_path).proxy(proxy_url).build())
+        assert await _protocol_of(client, http2_internal_url) == "HTTP/2.0"
+        client.close()
+
+    @pytest.mark.bhv("alpn013")
+    def test_http1_only_combined_with_a_caller_supplied_http_client_is_refused_at_construction(
+        self,
+    ) -> None:
+        refused = "A supplied PoolManager owns its protocol settings; do not combine it with http1_only"
+        with pytest.raises(ValueError) as built:
+            TransportOptions.builder().pool_manager(urllib3.PoolManager()).http1_only(
+                True
+            ).build()
+        assert str(built.value) == refused
+        with pytest.raises(ValueError) as made:
+            Client.with_token(
+                "https://api.example.com",
+                "token",
+                TransportOptions.builder().http1_only(True).build(),
+                urllib3.PoolManager(),
+            )
+        assert str(made.value) == refused

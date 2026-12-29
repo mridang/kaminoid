@@ -9941,7 +9941,8 @@ public abstract class AbstractBetterCodegen extends DefaultCodegen {
         }
 
         final String[] fixtures = {
-            "proxy/squid.conf"
+            "proxy/squid.conf",
+            "http2/nginx.conf"
         };
         final Path fixturesBase = outputDir.resolve(getTestFixturesDir());
         for (final String fixture : fixtures) {

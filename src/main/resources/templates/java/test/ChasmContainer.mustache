@@ -129,6 +129,92 @@ public final class ChasmContainer {
         return "https://chasm:8443";
     }
 
+    /**
+     * The HTTP/2 front of the mock server (fixtures/http2/nginx.conf), which names the protocol it
+     * saw in {@code X-Protocol}. When HTTP2_URL is set, an already-running front is used.
+     */
+    private static final class Front {
+
+        static final GenericContainer<?> INSTANCE = start();
+
+        private static GenericContainer<?> start() {
+            /* The front resolves the mock server by its alias, so that one starts first. */
+            Network network = proxyNetwork();
+            GenericContainer<?> instance = new GenericContainer<>("nginx:1.29-alpine")
+                .withExposedPorts(8443, 8444, 8080)
+                .withCopyFileToContainer(
+                    MountableFile.forHostPath(Path.of("/app/src/test/resources/http2/nginx.conf")),
+                    "/etc/nginx/conf.d/default.conf")
+                .withCopyFileToContainer(
+                    MountableFile.forHostPath(Path.of("/app/src/test/resources/certs/server.pem")),
+                    "/certs/cert.pem")
+                .withCopyFileToContainer(
+                    MountableFile.forHostPath(Path.of("/app/src/test/resources/certs/server-key.pem")),
+                    "/certs/key.pem")
+                .withNetwork(network)
+                .withNetworkAliases("h2front")
+                .waitingFor(Wait.forListeningPort())
+                .withStartupTimeout(Duration.ofMinutes(2))
+                .withLabel("com.mridang.openapi.testcontainer", "true");
+            instance.start();
+            Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+                if (instance.isRunning()) {
+                    instance.stop();
+                }
+            }));
+            return instance;
+        }
+    }
+
+    private static String front(String variable, String scheme, int port) {
+        String external = System.getenv(variable);
+        if (external != null) {
+            return external;
+        }
+        return scheme + "://" + Front.INSTANCE.getHost() + ":" + Front.INSTANCE.getMappedPort(port);
+    }
+
+    /**
+     * Returns the TLS URL that offers HTTP/2 and HTTP/1.1.
+     *
+     * @return the URL
+     */
+    public static String getHttp2Url() {
+        return front("HTTP2_URL", "https", 8443);
+    }
+
+    /**
+     * Returns the TLS URL that offers only HTTP/1.1.
+     *
+     * @return the URL
+     */
+    public static String getHttp1TlsUrl() {
+        return front("HTTP1_TLS_URL", "https", 8444);
+    }
+
+    /**
+     * Returns the plain HTTP URL of the front.
+     *
+     * @return the URL
+     */
+    public static String getHttp2PlainUrl() {
+        return front("HTTP2_PLAIN_URL", "http", 8080);
+    }
+
+    /**
+     * Returns the HTTP/2 URL as the proxy reaches it, on the network of the containers.
+     *
+     * @return the URL
+     */
+    public static String getHttp2InternalUrl() {
+        String external = System.getenv("HTTP2_INTERNAL_URL");
+        if (external != null) {
+            return external;
+        }
+        java.util.Objects.requireNonNull(Front.INSTANCE);
+        return "https://h2front:8443";
+    }
+
     /** One in-process server for every test in this JVM, started on first use. */
     private static final class InProcess {
 

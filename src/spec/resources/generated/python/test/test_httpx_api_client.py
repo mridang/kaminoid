@@ -1,7 +1,7 @@
-"""The async transport: the calls the default transport sends, made on the event loop with httpx.
+"""The async transport: the calls the default transport sends, made on the event loop with httpx2.
 
 The rules of a call are shared by the two transports and tested with the default one. These tests
-cover what httpx does itself, and that both put the same bytes on the wire.
+cover what httpx2 does itself, and that both put the same bytes on the wire.
 """
 
 import asyncio
@@ -578,13 +578,13 @@ class TestLifecycle:
             )
 
     @pytest.mark.bhv("langpython258")
-    def test_choosing_the_async_transport_without_httpx_names_the_extra_to_install(
+    def test_choosing_the_async_transport_without_httpx2_names_the_extra_to_install(
         self,
     ) -> None:
-        # An interpreter of its own, in which httpx cannot be imported.
+        # An interpreter of its own, in which httpx2 cannot be imported.
         program = (
             "import sys\n"
-            "sys.modules['httpx'] = None\n"
+            "sys.modules['httpx2'] = None\n"
             "from petstore_client.client import Client\n"
             "from petstore_client.transport_options import TransportOptions\n"
             "url = 'https://api.example.com'\n"
@@ -598,5 +598,5 @@ class TestLifecycle:
         )
         assert run.returncode == 1
         assert "the default transport works" in run.stdout
-        assert "ImportError: async_transport needs httpx" in run.stderr
-        assert "[httpx]" in run.stderr
+        assert "ImportError: async_transport needs httpx2" in run.stderr
+        assert "[httpx2]" in run.stderr

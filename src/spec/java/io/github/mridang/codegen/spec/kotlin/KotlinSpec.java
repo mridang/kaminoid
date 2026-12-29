@@ -34,6 +34,11 @@ interface KotlinSpec extends LanguageSpec, DockerImageSpec {
     }
 
     @Override
+    default Map<String, String> getContainerFiles() {
+        return Map.of("mirror/mirror.gradle", "/root/.cache/kotlin/gradle/init.d/mirror.gradle");
+    }
+
+    @Override
     default Map<String, String> getCacheEnv() {
         /* GRADLE_USER_HOME owns the daemon, wrapper distros, resolved
          * dependency cache, and the per-task build-cache. Pair it with

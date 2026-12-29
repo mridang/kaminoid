@@ -97,6 +97,69 @@ class PetApiTest {
                 .isEqualTo("AdminBasicAuthenticator(host=" + baseUrl + ", username=admin, password={{secretPlaceholder}})");
     }
 
+    /** Counts the retries of the calls it observes. */
+    private static final class RetryCounter implements {{invokerPackage}}.CallObserver {
+
+        private final java.util.concurrent.atomic.AtomicInteger retries;
+
+        RetryCounter(java.util.concurrent.atomic.AtomicInteger retries) {
+            this.retries = retries;
+        }
+
+        @Override
+        public void finish({{invokerPackage}}.CallOutcome outcome) {
+            /* Only the retries are counted. */
+        }
+
+        @Override
+        public void retry({{invokerPackage}}.RetryInfo retry) {
+            retries.incrementAndGet();
+        }
+    }
+
+    /** A client that pins the test CA, so that TLS runs the normal verification path. */
+    private DefaultApiClient pinnedClient(int maxRetries) {
+        return new DefaultApiClient(TransportOptions.builder()
+                .caCertPath("/app/src/test/resources/certs/ca.pem")
+                .maxRetries(maxRetries)
+                .build());
+    }
+
+    @Test
+    @Tag("alpn006")
+    @DisplayName("an error status over HTTP/2 raises the same API error with its status code as over HTTP/1.1 does")
+    void errorStatusOverHTTP2RaisesTheSameAPIErrorWithItsStatusCodeAsOverHTTP11Does() {
+        Configuration config = Configuration.builder()
+                .baseUrl(ChasmContainer.getHttp2Url() + "/alpn/missing")
+                .build();
+        try (DefaultApiClient client = pinnedClient(0)) {
+            assertThatThrownBy(() -> new PetApi(client, config).getPetById(1L))
+                    .isInstanceOfSatisfying({{invokerPackage}}.errors.NotFoundException.class, error -> {
+                        assertThat(error.getStatusCode()).isEqualTo(404);
+                        assertThat(error.getResponseHeaders().firstValue("x-protocol")).contains("HTTP/2.0");
+                    });
+        }
+    }
+
+    @Test
+    @Tag("alpn009")
+    @DisplayName("a retryable status received over HTTP/2 is retried")
+    void retryableStatusReceivedOverHTTP2IsRetried() {
+        java.util.concurrent.atomic.AtomicInteger retries = new java.util.concurrent.atomic.AtomicInteger();
+        Configuration config = Configuration.builder()
+                .baseUrl(ChasmContainer.getHttp2Url() + "/alpn/unavailable")
+                .callHook((info, headers) -> new RetryCounter(retries))
+                .build();
+        try (DefaultApiClient client = pinnedClient(1)) {
+            assertThatThrownBy(() -> new PetApi(client, config).getPetById(1L))
+                    .isInstanceOfSatisfying({{invokerPackage}}.errors.ApiException.class, error -> {
+                        assertThat(error.getStatusCode()).isEqualTo(503);
+                        assertThat(error.getResponseHeaders().firstValue("x-protocol")).contains("HTTP/2.0");
+                    });
+        }
+        assertThat(retries).hasValue(1);
+    }
+
     @Test
     @Tag("operations022")
     @DisplayName("adding a pet sends the pet and returns the stored pet")

@@ -81,3 +81,35 @@ module Faraday
     def proxy=: ((String | Hash[Symbol, untyped])?) -> void
   end
 end
+
+# The parts of httpx the connection of the SDK uses.
+module HTTPX
+  class Error < StandardError
+  end
+
+  class TimeoutError < Error
+  end
+
+  class Connection
+    class HTTP1
+      def on_headers: (untyped) -> void
+    end
+  end
+
+  class Session
+    def self.plugin: (Module | Symbol) -> void
+    def self.new: (?Hash[Symbol, untyped]) -> untyped
+  end
+
+  S: singleton(Session)
+
+  class Response
+    def status: () -> Integer
+    def body: () -> untyped
+    def headers: () -> untyped
+  end
+
+  class ErrorResponse
+    def error: () -> untyped
+  end
+end

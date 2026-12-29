@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace PetstoreClient\Test;
 
 use PetstoreClient\BodySource;
+use PetstoreClient\CancellationScope;
+use PetstoreClient\CancellationToken;
 use PetstoreClient\DefaultApiClient;
 use PetstoreClient\TransportOptions;
 
@@ -925,3 +927,144 @@ test('with no proxy configured the client connects directly even when a proxy va
 
     expect($response->statusCode)->toBe(200);
 })->group('misc271');
+
+// -- HTTP/2 (D1151) --
+
+const ALPN_OCTETS = ['Content-Type' => 'application/octet-stream'];
+
+/** Options for the HTTP/2 front: the test CA is pinned, so TLS runs the normal verification path. */
+function alpnOptions(): \PetstoreClient\TransportOptionsBuilder
+{
+    return TransportOptions::builder()->caCertPath(getenv('CA_CERT_PATH') ?: null);
+}
+
+/**
+ * Sends a GET to the echo endpoint of $url and returns the protocol the front saw, after checking
+ * that the echo of the mock server names the same one.
+ */
+function alpnProtocol(DefaultApiClient $client, string $url): ?string
+{
+    $response = $client->sendRequest('GET', $url . '/test/echo', [], null);
+    $protocol = $response->headers->getFirstHeader('x-protocol');
+    /** @var array{headers: array<string, string>} $json */
+    $json = json_decode($response->body, true);
+    expect($json['headers']['x-protocol'])->toBe($protocol);
+
+    return $protocol;
+}
+
+test('a call to a server that offers HTTP/2 over TLS uses HTTP/2 for the request', function (): void {
+    $client = new DefaultApiClient(alpnOptions()->build());
+
+    expect(alpnProtocol($client, getenv('HTTP2_URL') ?: ''))->toBe('HTTP/2.0');
+})->group('alpn001');
+
+test('a call to a server that offers only HTTP/1.1 over TLS uses HTTP/1.1 and succeeds', function (): void {
+    $client = new DefaultApiClient(alpnOptions()->build());
+
+    expect(alpnProtocol($client, getenv('HTTP1_TLS_URL') ?: ''))->toBe('HTTP/1.1');
+})->group('alpn002');
+
+test('a plain http call uses HTTP/1.1 for the request', function (): void {
+    $client = new DefaultApiClient();
+    $url = getenv('HTTP2_PLAIN_URL') ?: '';
+
+    expect(alpnProtocol($client, $url))->toBe('HTTP/1.1');
+    /* No upgrade to h2c is offered either. */
+    /** @var array{headers: array<string, string>} $json */
+    $json = json_decode($client->sendRequest('GET', $url . '/test/echo', [], null)->body, true);
+    expect($json['headers'])->not->toHaveKey('upgrade');
+})->group('alpn003');
+
+test('with http1Only set, a call to a server that offers HTTP/2 uses HTTP/1.1 for the request', function (): void {
+    $client = new DefaultApiClient(alpnOptions()->http1Only(true)->build());
+
+    expect(alpnProtocol($client, getenv('HTTP2_URL') ?: ''))->toBe('HTTP/1.1');
+})->group('alpn004');
+
+test('a header of an HTTP/2 response is found by its name in any case', function (): void {
+    $client = new DefaultApiClient(alpnOptions()->build());
+    $response = $client->sendRequest('GET', (getenv('HTTP2_URL') ?: '') . '/test/echo', [], null);
+
+    foreach (['x-protocol', 'X-Protocol', 'X-PROTOCOL'] as $name) {
+        expect($response->headers->getFirstHeader($name))->toBe('HTTP/2.0');
+    }
+    expect($response->headers->getFirstHeader(':status'))->toBeNull();
+})->group('alpn005');
+
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
+test('a call that exceeds its timeout over HTTP/2 fails alone, and a call that runs beside it succeeds', function (): void {
+    $url = getenv('HTTP2_URL') ?: '';
+    $client = new DefaultApiClient(alpnOptions()->timeout(2000)->maxRetries(0)->build());
+    $payload = str_repeat('0123456789abcdef', 4096);
+    /* PHP makes one blocking call at a time: the call beside the slow one is a response that stays
+     * open on the same connection while the slow one fails. */
+    $beside = $client->sendStreaming('POST', $url . '/test/echo', ALPN_OCTETS, $payload);
+
+    expect(fn () => $client->sendRequest('GET', $url . '/test/slow', [], null))
+        ->toThrow(\PetstoreClient\Errors\NetworkTimeoutException::class);
+
+    expect($beside->headers->getFirstHeader('x-protocol'))->toBe('HTTP/2.0');
+    expect($beside->readAll())->toContain($payload);
+    expect(alpnProtocol($client, $url))->toBe('HTTP/2.0');
+})->group('alpn007');
+
+test('cancelling one call over HTTP/2 leaves a call that runs beside it to succeed', function (): void {
+    $url = getenv('HTTP2_URL') ?: '';
+    $client = new DefaultApiClient(alpnOptions()->maxRetries(0)->build());
+    $payload = str_repeat('0123456789abcdef', 4096);
+    $beside = $client->sendStreaming('POST', $url . '/test/echo', ALPN_OCTETS, $payload);
+    $token = new CancellationToken();
+    CancellationScope::cancelAfter($token, 300);
+
+    expect(fn () => CancellationScope::run($token, fn () => $client->sendRequest('GET', $url . '/test/slow', [], null)))
+        ->toThrow(\PetstoreClient\Errors\CancelledException::class);
+
+    expect($beside->headers->getFirstHeader('x-protocol'))->toBe('HTTP/2.0');
+    expect($beside->readAll())->toContain($payload);
+    expect(alpnProtocol($client, $url))->toBe('HTTP/2.0');
+})->group('alpn008');
+
+test('calls over the concurrent-stream limit of an HTTP/2 connection all succeed', function (): void {
+    $url = getenv('HTTP2_URL') ?: '';
+    $client = new DefaultApiClient(alpnOptions()->build());
+    $payload = str_repeat('0123456789abcdef', 4096);
+    /* PHP makes one blocking call at a time, so the calls are streamed responses that are all
+     * held open before any is read. nginx takes 128 concurrent streams on a connection. */
+    $calls = [];
+    foreach (range(1, 140) as $ignored) {
+        $calls[] = $client->sendStreaming('POST', $url . '/test/echo', ALPN_OCTETS, $payload);
+    }
+
+    foreach ($calls as $call) {
+        expect($call->headers->getFirstHeader('x-protocol'))->toBe('HTTP/2.0');
+        expect($call->readAll())->toContain($payload);
+    }
+})->group('alpn014');
+
+test('a streamed request body sent over HTTP/2 arrives whole', function (): void {
+    $client = new DefaultApiClient(alpnOptions()->build());
+    $payload = str_repeat('0123456789abcdef', 4096);
+    $stream = fopen('php://memory', 'w+');
+    assert($stream !== false);
+    fwrite($stream, $payload);
+    rewind($stream);
+
+    $response = $client->sendRequest(
+        'POST',
+        (getenv('HTTP2_URL') ?: '') . '/test/echo',
+        ALPN_OCTETS,
+        BodySource::once($stream)
+    );
+
+    expect($response->headers->getFirstHeader('x-protocol'))->toBe('HTTP/2.0');
+    /** @var array{body: string} $json */
+    $json = json_decode($response->body, true);
+    expect($json['body'])->toBe($payload);
+})->group('alpn011');
+
+test('a call through an HTTP proxy to a server that offers HTTP/2 succeeds', function (): void {
+    $client = new DefaultApiClient(alpnOptions()->proxy(getenv('PROXY_URL') ?: null)->build());
+
+    expect(alpnProtocol($client, getenv('HTTP2_INTERNAL_URL') ?: ''))->toBe('HTTP/2.0');
+})->group('alpn012');

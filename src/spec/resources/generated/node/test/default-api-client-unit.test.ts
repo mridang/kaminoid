@@ -3535,7 +3535,7 @@ describe("graceful close", () => {
   it("closing during in flight requests releases resources only after the last one finishes", async () => {
     const slow = await slowServer();
     const client = new DefaultApiClient(
-      TransportOptions.builder().maxRetries(0).maxRedirects(2).build(),
+      TransportOptions.builder().maxRetries(0).http1Only(true).build(),
     );
     const dispatcher = (
       client as unknown as { dispatcher: { closed: boolean } }
@@ -3559,7 +3559,7 @@ describe("graceful close", () => {
   // bhv: merged232
   it("closing a client releases its transport at once", async () => {
     const client = new DefaultApiClient(
-      TransportOptions.builder().maxRedirects(2).build(),
+      TransportOptions.builder().http1Only(true).build(),
     );
     const dispatcher = (
       client as unknown as { dispatcher: { closed: boolean } }

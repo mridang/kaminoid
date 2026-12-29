@@ -576,8 +576,8 @@ class Client implements \PetstoreClient\ClientInterface
      * @param CallHook|null           $callHook         Optional hook called once around every operation call.
      * @param array<string, mixed> $defaultQueryParams Optional query parameters added to every request.
      * @return self Configured client instance.
-     * @throws \InvalidArgumentException when $transportOptions sets a proxy, a CA bundle or disables TLS
-     *                                   verification, which the supplied client owns.
+     * @throws \InvalidArgumentException when $transportOptions sets a proxy, a CA bundle, http1Only or
+     *                                   disables TLS verification, which the supplied client owns.
      */
     public static function withHttpClient(
         Authenticator $authenticator,
@@ -596,6 +596,11 @@ class Client implements \PetstoreClient\ClientInterface
             throw new \InvalidArgumentException(
                 'A supplied ClientInterface owns its proxy and TLS settings; '
                 . 'do not combine it with proxy, caCertPath or verifySsl(false)'
+            );
+        }
+        if ($transportOptions->http1Only) {
+            throw new \InvalidArgumentException(
+                'A supplied ClientInterface owns its protocol settings; do not combine it with http1Only'
             );
         }
 

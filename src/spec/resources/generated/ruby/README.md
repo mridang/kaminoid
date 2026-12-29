@@ -229,7 +229,11 @@ The generator finds a paged operation by its names and shape. The operation must
 
 ### Custom HTTP client
 
-`TransportOptions.builder.connection(faraday_connection)` supplies your own `Faraday::Connection`. The SDK keeps applying its timeout, user agent, redirect policy and query encoding, and never closes a connection you supplied. The SDK's own connection keeps up to 100 sockets alive between calls through `faraday-net_http_persistent`, closing each after 5 seconds idle. A connection you supply can use any Faraday adapter, and its pool is yours to manage.
+`TransportOptions.builder.connection(faraday_connection)` supplies your own `Faraday::Connection`. The SDK keeps applying its timeout, user agent, redirect policy and query encoding, and never closes a connection you supplied. The SDK's own connection runs on the `httpx` gem and keeps the connections of up to 100 concurrent calls alive between calls, closing each after 5 seconds idle. A connection you supply can use any Faraday adapter, and its pool is yours to manage.
+
+### HTTP/2
+
+An `https` URL uses HTTP/2 when the server offers it, and HTTP/1.1 otherwise. A plain `http` URL uses HTTP/1.1. `TransportOptions.builder.http1_only(true)` keeps every call on HTTP/1.1. A supplied HTTP client chooses its own protocol, so it cannot be combined with `http1_only`.
 
 ### Testing your code
 

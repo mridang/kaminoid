@@ -237,7 +237,7 @@ function rawDecimal(text: string): unknown {
 /**
  * #270 — write an int64 bigint as a bare JSON number: its own digits (no quotes, no
  * exponent) through JSON.rawJSON, which the serialize replacer returns and JSON.stringify
- * writes verbatim. Node 21 or newer provides it; the SDK floor is Node 22.
+ * writes verbatim. Node 21 or newer provides it; the SDK floor is Node 26.
  */
 function rawInt64(value: bigint): unknown {
   const rawJson = (JSON as unknown as { rawJSON?: (t: string) => unknown }).rawJSON;

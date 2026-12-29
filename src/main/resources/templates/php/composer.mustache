@@ -44,7 +44,12 @@
 {{/phpSupport.unitTests}}
             "php-http/discovery": false,
             "tbachert/spi": false
-        }
+        }{{#phpSupport.integrationTests}},
+        "audit": {
+            "ignore": {
+                "PKSA-qy5v-gxdx-fbz2": "php-http/message 1.x reaches the tests only through testcontainers"
+            }
+        }{{/phpSupport.integrationTests}}
     },
     "suggest": {
         "ext-brotli": "For brotli response decompression",

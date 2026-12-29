@@ -450,6 +450,7 @@ com.example.petstore.TransportOptions$Builder: public com.example.petstore.Trans
 com.example.petstore.TransportOptions$Builder: public com.example.petstore.TransportOptions$Builder defaultHeader(java.lang.String, java.lang.String)
 com.example.petstore.TransportOptions$Builder: public com.example.petstore.TransportOptions$Builder defaultHeaders(java.util.Map<java.lang.String, java.lang.String>)
 com.example.petstore.TransportOptions$Builder: public com.example.petstore.TransportOptions$Builder followRedirects(boolean)
+com.example.petstore.TransportOptions$Builder: public com.example.petstore.TransportOptions$Builder http1Only(boolean)
 com.example.petstore.TransportOptions$Builder: public com.example.petstore.TransportOptions$Builder httpClient(java.net.http.HttpClient)
 com.example.petstore.TransportOptions$Builder: public com.example.petstore.TransportOptions$Builder idempotencyHeader(java.lang.String)
 com.example.petstore.TransportOptions$Builder: public com.example.petstore.TransportOptions$Builder idleTimeout(java.lang.Integer)
@@ -465,6 +466,7 @@ com.example.petstore.TransportOptions$Builder: public com.example.petstore.Trans
 com.example.petstore.TransportOptions$ContentDecoder: public abstract byte[] decode(byte[]) throws java.io.IOException
 com.example.petstore.TransportOptions: public boolean isCompressRequests()
 com.example.petstore.TransportOptions: public boolean isFollowRedirects()
+com.example.petstore.TransportOptions: public boolean isHttp1Only()
 com.example.petstore.TransportOptions: public boolean isInjectRequestId()
 com.example.petstore.TransportOptions: public boolean isJitter()
 com.example.petstore.TransportOptions: public boolean isVerifySsl()

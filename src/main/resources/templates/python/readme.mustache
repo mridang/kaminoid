@@ -28,7 +28,7 @@ Auto-generated Python SDK client for the {{{appNameMarkdown}}} API.
 {{/decided.clientWhen.hasInfoBlock}}
 ## Requirements
 
-- Python 3.10+
+- Python 3.11+
 - `pip`
 
 ## Installation
@@ -266,6 +266,10 @@ user agent, request id, default headers) are applied on top of it, and the SDK
 never closes it: you own its lifecycle. Combining it with a proxy, a CA bundle
 or `verify_ssl(False)` in `TransportOptions` raises `ValueError`, because those
 settings belong to the pool manager you built.
+
+### HTTP/2
+
+An `https` URL uses HTTP/2 when the server offers it, and HTTP/1.1 otherwise. A plain `http` URL uses HTTP/1.1. `TransportOptionsBuilder.http1_only(True)` keeps every call on HTTP/1.1. A supplied HTTP client chooses its own protocol, so it cannot be combined with `http1_only`. In Python only the async transport (`async_transport(True)`) with the `http2` extra installed (`pip install "{{projectName}}[http2]"`) speaks HTTP/2; the default urllib3 transport always uses HTTP/1.1.
 
 ### Testing your code
 
@@ -675,7 +679,7 @@ offset.
 
 **Async transport.** By default a call is sent with urllib3 on a worker thread, so the thread
 pool of the event loop bounds how many calls run at once. For many calls at the same time,
-install the `httpx` extra (`pip install "{{projectName}}[httpx]"`) and turn on `async_transport`,
+install the `httpx2` extra (`pip install "{{projectName}}[httpx2]"`) and turn on `async_transport`,
 which sends on the event loop itself. Everything else of the SDK stays the same.
 
 ```python statements

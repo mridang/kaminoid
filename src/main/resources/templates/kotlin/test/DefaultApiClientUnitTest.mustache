@@ -35,6 +35,25 @@ internal data class WireNamedFixture(
     val n2fa: Boolean? = null,
 )
 
+private fun withServer(
+    handler: (com.sun.net.httpserver.HttpExchange) -> Unit,
+    body: (Int) -> Unit,
+) {
+    val server = com.sun.net.httpserver.HttpServer.create(
+        java.net.InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), 0), 0,
+    )
+    server.createContext("/") { exchange ->
+        handler(exchange)
+        exchange.close()
+    }
+    server.start()
+    try {
+        body(server.address.port)
+    } finally {
+        server.stop(0)
+    }
+}
+
 /** A port that refuses every connection: bound, so no other process gets it, and never listening. */
 private fun refusingPort(): java.net.Socket =
     java.net.Socket().apply {
@@ -482,6 +501,68 @@ class DefaultApiClientUnitTest {
                 }
             }
             assertFalse(sent, "a request with a bad header value reached the transport")
+            aHeaderValueOutsideASCIIIsSentAsUTF8Bytes()
+            aHeaderValueWithAControlCharacterIsRefusedWithoutShowingTheValue()
+            aSuppliedOkHttpClientRefusesAHeaderValueOutsideASCIIWithoutShowingTheValue()
+        }
+
+        private fun aHeaderValueOutsideASCIIIsSentAsUTF8Bytes() {
+            val received =
+                java.util.concurrent.atomic
+                    .AtomicReference<String>()
+            withServer({ exchange ->
+                // The server reads each header byte as one ISO 8859-1 character.
+                received.set(
+                    String(
+                        exchange.requestHeaders.getFirst("X-Name").toByteArray(Charsets.ISO_8859_1),
+                        Charsets.UTF_8,
+                    ),
+                )
+                exchange.sendResponseHeaders(204, -1)
+            }) { port ->
+                DefaultApiClient(TransportOptions.builder().build()).use { apiClient ->
+                    runBlocking {
+                        apiClient.sendRequest("GET", "http://127.0.0.1:$port/", mapOf("X-Name" to "caf\u00e9 \u20ac"), null)
+                    }
+                }
+            }
+            assertEquals("caf\u00e9 \u20ac", received.get())
+        }
+
+        private fun aHeaderValueWithAControlCharacterIsRefusedWithoutShowingTheValue() {
+            DefaultApiClient(TransportOptions.builder().build()).use { apiClient ->
+                for (bad in listOf("s3cret\u0001", "s3cret\u007f")) {
+                    val refused =
+                        assertThrows(IllegalArgumentException::class.java) {
+                            runBlocking {
+                                apiClient.sendRequest("GET", "http://127.0.0.1:1/", mapOf("X-Name" to bad), null)
+                            }
+                        }
+                    assertEquals("Invalid value for header 'X-Name'", refused.message)
+                }
+            }
+        }
+
+        private fun aSuppliedOkHttpClientRefusesAHeaderValueOutsideASCIIWithoutShowingTheValue() {
+            io.ktor.client.HttpClient(io.ktor.client.engine.okhttp.OkHttp) { followRedirects = false }.use { http ->
+                DefaultApiClient(TransportOptions.builder().httpClient(http).build()).use { apiClient ->
+                    val refused =
+                        assertThrows(IllegalArgumentException::class.java) {
+                            runBlocking {
+                                apiClient.sendRequest(
+                                    "GET",
+                                    "http://127.0.0.1:1/",
+                                    mapOf("X-Name" to "s3cret\u00e9"),
+                                    null,
+                                )
+                            }
+                        }
+                    assertEquals(
+                        "Header 'X-Name' contains a character outside visible ASCII; the value is not shown",
+                        refused.message,
+                    )
+                }
+            }
         }
 
         @Test
@@ -2568,25 +2649,6 @@ class DefaultApiClientUnitTest {
     @DisplayName("ambient proxy selector and per-call timeout against a real socket")
     inner class RealSocket {
 
-        private fun withServer(
-            handler: (com.sun.net.httpserver.HttpExchange) -> Unit,
-            body: (Int) -> Unit,
-        ) {
-            val server = com.sun.net.httpserver.HttpServer.create(
-                java.net.InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), 0), 0,
-            )
-            server.createContext("/") { exchange ->
-                handler(exchange)
-                exchange.close()
-            }
-            server.start()
-            try {
-                body(server.address.port)
-            } finally {
-                server.stop(0)
-            }
-        }
-
         @Test
         @Tag("transport046")
         @DisplayName("leaves proxy auth header null when no proxy configured")
@@ -2887,6 +2949,26 @@ class DefaultApiClientUnitTest {
                 assertEquals("0", response.headers["retry-after"])
                 assertEquals(1, refused)
                 apiClient.close()
+            }
+            a503ThatSaysRetryAfter0IsSentAgainOnlyByTheRetryRulesOfTheSDK()
+        }
+
+        private fun a503ThatSaysRetryAfter0IsSentAgainOnlyByTheRetryRulesOfTheSDK() {
+            val requests =
+                java.util.concurrent.atomic
+                    .AtomicInteger()
+            withServer({ exchange ->
+                requests.incrementAndGet()
+                exchange.responseHeaders.add("Retry-After", "0")
+                exchange.sendResponseHeaders(503, -1)
+            }) { port ->
+                DefaultApiClient(TransportOptions.builder().maxRetries(0).build()).use { apiClient ->
+                    val response =
+                        runBlocking { apiClient.sendRequest("POST", "http://127.0.0.1:$port/busy", emptyMap(), "x") }
+                    assertEquals(503, response.statusCode)
+                    assertEquals("0", response.headers["retry-after"])
+                }
+                assertEquals(1, requests.get())
             }
         }
     }

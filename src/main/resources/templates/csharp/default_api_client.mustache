@@ -77,6 +77,13 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
     }
 
     private readonly HttpClient _httpClient;
+
+    /* HttpClient.SendAsync reads the version of the request message, not the client's
+       default, so every message is stamped with these. HTTP/2 with RequestVersionOrLower
+       offers h2 and http/1.1 through ALPN and stays on HTTP/1.1 for plain http (D1151). */
+    private readonly global::System.Version _requestVersion = global::System.Net.HttpVersion.Version20;
+    private readonly global::System.Net.Http.HttpVersionPolicy _versionPolicy =
+        global::System.Net.Http.HttpVersionPolicy.RequestVersionOrLower;
     private readonly TransportOptions _transportOptions;
 
     /// <inheritdoc/>
@@ -222,6 +229,10 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
     {
         ArgumentNullException.ThrowIfNull(transportOptions);
         _transportOptions = transportOptions;
+        if (transportOptions.Http1Only)
+        {
+            _requestVersion = global::System.Net.HttpVersion.Version11;
+        }
 
         if (transportOptions.Timeout is <= 0)
         {
@@ -237,6 +248,9 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
                headers, redirect policy and cancellation still apply in
                SendRequestAsync. */
             _httpClient = transportOptions.HttpClient;
+            /* The supplied client chooses the protocol. */
+            _requestVersion = _httpClient.DefaultRequestVersion;
+            _versionPolicy = _httpClient.DefaultVersionPolicy;
             _ownsHttpClient = false;
             ProxyAuthorizationHeader = null;
             return;
@@ -282,10 +296,14 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
             return;
         }
 
-        HttpClientHandler handler = new()
+        /* SocketsHttpHandler, the handler under HttpClientHandler, because only
+           it can open a further HTTP/2 connection when the calls outnumber the
+           streams the server allows on one; without that the later calls wait. */
+        SocketsHttpHandler handler = new()
         {
+            EnableMultipleHttp2Connections = true,
             AutomaticDecompression = DecompressionMethods.None,
-            CheckCertificateRevocationList = true,
+            SslOptions = { CertificateRevocationCheckMode = X509RevocationMode.Online },
             /* Disable the default per-handler cookie jar so that a
                Set-Cookie returned by one request is not silently
                replayed on the next request. The other 11 SDKs are
@@ -341,13 +359,16 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
             }
             if (transportOptions.VerifySsl)
             {
-            handler.ServerCertificateCustomValidationCallback = PinnedRootsValidator(caCerts);
+            handler.SslOptions.RemoteCertificateValidationCallback = PinnedRootsValidator(caCerts);
             }
         }
         if (!transportOptions.VerifySsl)
         {
-            handler.ServerCertificateCustomValidationCallback =
-                HttpClientHandler.DangerousAcceptAnyServerCertificateValidator;
+            /* The opt-out the caller asked for, as the validator .NET names for it. */
+            /* Read outside the lambda, where the platform analyzer still knows this is not the browser. */
+            var acceptAny = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator;
+            handler.SslOptions.RemoteCertificateValidationCallback = (_, cert, chain, errors) =>
+                acceptAny(null!, cert as X509Certificate2, chain, errors);
         }
 
         if (transportOptions.Proxy != null)
@@ -411,7 +432,10 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
     /// <param name="httpClient">The HTTP client to use.</param>
     internal DefaultApiClient(HttpClient httpClient)
     {
+        ArgumentNullException.ThrowIfNull(httpClient);
         _httpClient = httpClient;
+        _requestVersion = httpClient.DefaultRequestVersion;
+        _versionPolicy = httpClient.DefaultVersionPolicy;
         _ownsHttpClient = false;
         _transportOptions = TransportOptions.Builder().Build();
         ProxyAuthorizationHeader = null;
@@ -426,8 +450,11 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
     /// <param name="transportOptions">Transport configuration to apply.</param>
     internal DefaultApiClient(HttpClient httpClient, TransportOptions transportOptions)
     {
+        ArgumentNullException.ThrowIfNull(httpClient);
         ArgumentNullException.ThrowIfNull(transportOptions);
         _httpClient = httpClient;
+        _requestVersion = httpClient.DefaultRequestVersion;
+        _versionPolicy = httpClient.DefaultVersionPolicy;
         _ownsHttpClient = false;
         _transportOptions = transportOptions;
         ProxyAuthorizationHeader = BuildProxyAuthorizationHeader(transportOptions.Proxy);
@@ -1211,7 +1238,7 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
             }
         }
 
-        using HttpRequestMessage request = new(new HttpMethod(method), url);
+        using HttpRequestMessage request = NewRequest(method, url);
 
         string? contentType = null;
         foreach (KeyValuePair<string, string> header in mergedHeaders)
@@ -1439,7 +1466,7 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
                             singleUseHeaders);
                     }
 
-                    HttpRequestMessage next = new(new HttpMethod(nextMethod), nextUrl);
+                    HttpRequestMessage next = NewRequest(nextMethod, nextUrl);
                     Dictionary<string, string> redirectHeaders = new(StringComparer.OrdinalIgnoreCase);
                     foreach (KeyValuePair<string, string> header in currentHeaders)
                     {
@@ -1544,6 +1571,9 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
 
         return response;
     }
+
+    private HttpRequestMessage NewRequest(string method, {{builtin.Uri}} url) =>
+        new(new HttpMethod(method), url) { Version = _requestVersion, VersionPolicy = _versionPolicy };
 
     /* .NET keeps Content-Encoding with the body and refuses it among the request headers, so it is
        set once the body is there. A redirect that drops the body drops it as well (D963). */
@@ -2171,16 +2201,11 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
     /// The server certificate check of a custom CA bundle: the certificate must chain to one of its roots.
     /// </summary>
     [System.Runtime.Versioning.UnsupportedOSPlatform("browser")]
-    private static Func<
-        HttpRequestMessage,
-        X509Certificate2?,
-        X509Chain?,
-        System.Net.Security.SslPolicyErrors,
-        bool
-    > PinnedRootsValidator(X509Certificate2Collection caCerts)
+    private static System.Net.Security.RemoteCertificateValidationCallback PinnedRootsValidator(
+        X509Certificate2Collection caCerts)
     {
         return (_, cert, serverChain, sslPolicyErrors) =>
-            IsTrustedByPinnedRoots(cert, serverChain, sslPolicyErrors, caCerts);
+            IsTrustedByPinnedRoots(cert as X509Certificate2, serverChain, sslPolicyErrors, caCerts);
     }
 
     /// <summary>

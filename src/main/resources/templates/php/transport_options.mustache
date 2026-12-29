@@ -109,6 +109,10 @@ final class TransportOptions
      *                                               `Content-Encoding` header of its own are never
      *                                               compressed. When the server answers {{{requestControls.plainBodyStatus}}}, the body is
      *                                               sent once more as it is; that is not a retry
+     * @param bool                  $http1Only      Whether every call stays on HTTP/1.1. By default
+     *                                               (`false`) an `https` URL uses HTTP/2 when the server
+     *                                               offers it and HTTP/1.1 otherwise; a plain `http` URL
+     *                                               always uses HTTP/1.1
      */
     public function __construct(
         public readonly bool $verifySsl = true,
@@ -131,6 +135,7 @@ final class TransportOptions
         public readonly ?string $idempotencyHeader = null,
         public readonly ?string $attemptHeader = null,
         public readonly bool $compressRequests = false,
+        public readonly bool $http1Only = false,
     ) {
         self::assertValidProxy($proxy);
         if ($timeout !== null && $timeout <= 0) {
@@ -281,6 +286,7 @@ final class TransportOptions
             'idempotencyHeader' => $this->idempotencyHeader,
             'attemptHeader' => $this->attemptHeader,
             'compressRequests' => $this->compressRequests,
+            'http1Only' => $this->http1Only,
             'maxRetries' => $this->maxRetries,
             'jitter' => $this->jitter,
             'idleTimeout' => $this->idleTimeout,

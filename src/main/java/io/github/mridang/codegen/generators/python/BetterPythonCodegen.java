@@ -61,7 +61,7 @@ import org.openapitools.codegen.model.ModelsMap;
 import org.openapitools.codegen.model.OperationsMap;
 
 /**
- * Generates a Python 3.10+ API client that uses urllib3 for
+ * Generates a Python 3.11+ API client that uses urllib3 for
  * HTTP transport and Pydantic v2 for model serialization.
  * All identifiers follow snake_case conventions enforced by
  * the Ruff formatter. Variable names, operation IDs, and

@@ -451,6 +451,8 @@ The generator finds a paged operation by its names and shape. The operation must
 
 `TransportOptions.Builder().HttpClient(httpClient)` or `.HttpMessageHandler(handler)` carries requests on your own transport. SDK defaults (timeout, user agent, default headers, redirect policy) still apply, the SDK never disposes it, and combining it with `Proxy`, `CaCertPath` or `VerifySsl(false)` throws `ArgumentException` in `Build()`.
 
+An `https` URL uses HTTP/2 when the server offers it, and HTTP/1.1 otherwise. A plain `http` URL uses HTTP/1.1. `TransportOptionsBuilder.Http1Only(true)` keeps every call on HTTP/1.1. A supplied HTTP client chooses its own protocol, so it cannot be combined with `Http1Only`. In the browser (Blazor WebAssembly) `fetch` chooses the protocol, so `Http1Only` changes nothing there.
+
 ### Cancellation
 
 Every operation takes a trailing `CancellationToken cancellationToken = default`. Cancelling it raises `OperationCanceledException` (not `NetworkTimeoutException`). `TransportOptions.Builder().CancellationToken(token)` adds a client-level token linked with each call's token. It covers a streamed body for its whole life: cancelling it while the body is open aborts the connection, and the next read raises the same error.

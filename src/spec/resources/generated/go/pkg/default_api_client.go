@@ -1217,8 +1217,9 @@ func newOwnedTransport(opts *TransportOptions) *http.Transport {
 	 * zero-value Transport, which has no idle-connection timeout, no dial or
 	 * TLS-handshake timeout and no TCP keep-alive. Built literally (not cloned
 	 * from http.DefaultTransport) so a replaced global cannot change it. There is
-	 * no environment proxy and no HTTP/2 upgrade: a proxy is opt-in through the
-	 * transport options and the transport stays HTTP/1.1. */
+	 * no environment proxy: a proxy is opt-in through the transport options.
+	 * A custom TLSClientConfig or dialer would switch HTTP/2 off, so it is
+	 * forced back on; net/http then lets ALPN pick h2 or HTTP/1.1 (D1151). */
 	transport := &http.Transport{
 		DialContext: (&net.Dialer{
 			Timeout:   30 * time.Second,
@@ -1229,6 +1230,7 @@ func newOwnedTransport(opts *TransportOptions) *http.Transport {
 		IdleConnTimeout:       90 * time.Second,
 		TLSHandshakeTimeout:   10 * time.Second,
 		ExpectContinueTimeout: 1 * time.Second,
+		ForceAttemptHTTP2:     !opts.Http1Only(),
 	}
 
 	tlsConfig := &tls.Config{}

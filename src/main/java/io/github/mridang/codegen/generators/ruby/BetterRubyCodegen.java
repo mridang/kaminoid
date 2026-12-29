@@ -50,7 +50,7 @@ import org.openapitools.codegen.model.ModelsMap;
 import org.openapitools.codegen.model.OperationsMap;
 
 /**
- * Generates a Ruby API client that uses Net::HTTP for transport
+ * Generates a Ruby API client that uses Faraday over httpx for transport
  * and Dry::Struct for model deserialization. All identifiers use
  * snake_case per Ruby convention, and the output directory layout
  * follows Zeitwerk autoloading rules so that the generated gem
@@ -348,6 +348,7 @@ public class BetterRubyCodegen extends AbstractBetterCodegen implements WithType
             filePlan.add("link_header.mustache", libPath, "link_header.rb");
             filePlan.add("paginator.mustache", libPath, "paginator.rb");
             filePlan.add("api_client.mustache", libPath, "api_client.rb");
+            filePlan.add("http_adapter.mustache", libPath, "http_adapter.rb");
             filePlan.add("default_api_client.mustache", libPath, "default_api_client.rb");
             filePlan.add("base_api.mustache", Path.of(libPath, "api").toString(), "base_api.rb");
             filePlan.add("authenticator.mustache", Path.of(libPath, "auth").toString(), "authenticator.rb");

@@ -41,7 +41,7 @@ def _new_api_client(
     pool_manager: Optional[Any],
     clock: Optional[Clock],
 ) -> DefaultApiClient:
-    """The transport the options ask for: urllib3, or httpx when ``async_transport`` is on."""
+    """The transport the options ask for: urllib3, or httpx2 when ``async_transport`` is on."""
     if not transport_options.async_transport:
         return DefaultApiClient(transport_options, pool_manager, clock)
     if pool_manager is not None or transport_options.pool_manager is not None:
@@ -52,7 +52,7 @@ def _new_api_client(
         from petstore_client._httpx_api_client import HttpxApiClient
     except ImportError as error:
         raise ImportError(
-            'async_transport needs httpx: install it with pip install "petstore-client[httpx]"'
+            'async_transport needs httpx2: install it with pip install "petstore-client[httpx2]"'
         ) from error
     return HttpxApiClient(transport_options, clock)
 
@@ -270,7 +270,7 @@ class Client:
 
         Raises:
             ValueError: If no credential is given at all.
-            ImportError: If ``async_transport`` is on and httpx is not installed.
+            ImportError: If ``async_transport`` is on and httpx2 is not installed.
         """
         schemes: Dict[str, Authenticator] = {}
         if pet_store_basic is not None:

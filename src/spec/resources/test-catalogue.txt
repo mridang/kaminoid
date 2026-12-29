@@ -1125,7 +1125,7 @@ langpython253 | A streamed body on the async transport that falls silent raises 
 langpython254 | Cancelling the task or the client token drops the connection of the async transport.
 langpython256 | Closing a client with the async transport ends its streams and lets a running call finish.
 langpython257 | The async transport is off by default and chosen with the transport options.
-langpython258 | Choosing the async transport without httpx names the extra to install.
+langpython258 | Choosing the async transport without httpx2 names the extra to install.
 langpython259 | Two readers of one stream of the async transport take turns.
 langpython260 | A blocking read of an async transport body works on a thread and is refused on the loop.
 langpython262 | A dict that does not fit its model is refused before anything is sent, and the message does not quote its values.
@@ -2956,6 +2956,20 @@ unions972 | Match on a union that holds no declared variant fails and names the 
 opmeta001 | The call hook is told the tags, summary, deprecation, security requirements and vendor extensions of the operation, each extension value as JSON text.
 opmeta002 | The annotation of an operation method, read at run time, holds what the call hook is told.
 opmeta003 | A call hook refuses an operation by one of its tags and nothing is sent.
+alpn001 | A call to a server that offers HTTP/2 over TLS uses HTTP/2.
+alpn002 | A call to a server that offers only HTTP/1.1 over TLS uses HTTP/1.1 and succeeds.
+alpn003 | A plain http call uses HTTP/1.1.
+alpn004 | With http1Only set, a call to a server that offers HTTP/2 uses HTTP/1.1.
+alpn005 | A header of an HTTP/2 response is found by its name in any case.
+alpn006 | An error status over HTTP/2 raises the same API error with its status code as over HTTP/1.1.
+alpn007 | A call that exceeds its timeout over HTTP/2 fails alone, and a call that runs beside it succeeds.
+alpn008 | Cancelling one call over HTTP/2 leaves a call that runs beside it to succeed.
+alpn009 | A retryable status received over HTTP/2 is retried.
+alpn010 | A server-sent event stream is read over HTTP/2.
+alpn011 | A streamed request body arrives whole over HTTP/2.
+alpn012 | A call through an HTTP proxy to a server that offers HTTP/2 succeeds.
+alpn013 | http1Only combined with a caller-supplied HTTP client is refused at construction. | multi
+alpn014 | Calls over the concurrent-stream limit of an HTTP/2 connection all succeed.
 langcsharp901 | The duration converter refuses text that is not a protobuf duration
 langcsharp902 | Deserialize keeps an undeclared key of an open model
 langcsharp903 | Deserializing a map of pets keeps every field of each value

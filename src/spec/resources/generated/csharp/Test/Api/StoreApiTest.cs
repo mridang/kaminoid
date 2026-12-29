@@ -24,10 +24,12 @@ namespace Test.Api;
 public class StoreApiTest
 {
     private readonly StoreApi _api;
+    private readonly string _http2Url;
 
     public StoreApiTest(Test.ChasmFixture chasm)
     {
         var baseUrl = chasm.BaseUrl;
+        _http2Url = chasm.Http2Url;
         var config = Configuration
             .Builder()
             .BaseUrl(baseUrl)
@@ -1416,5 +1418,40 @@ public class StoreApiTest
                 new PetstoreClient.ApiHttpResponse(204, "", ResponseHeaders.Empty)
             );
         }
+    }
+
+    [Fact(DisplayName = "an HTTP/2 connection delivers the events of a server-sent event stream")]
+    [Trait("bhv", "alpn010")]
+    public async global::System.Threading.Tasks.Task AnHTTP2ConnectionDeliversTheEventsOfAServerSentEventStream()
+    {
+        using var client = new DefaultApiClient(
+            TransportOptions
+                .Builder()
+                .CaCertPath(
+                    Path.Combine(
+                        Directory.GetCurrentDirectory(),
+                        "Test",
+                        "Resources",
+                        "certs",
+                        "ca.pem"
+                    )
+                )
+                .Build()
+        );
+        var api = new StoreApi(client, new Configuration(_http2Url + "/alpn/events"));
+
+        await using var stream = await api.WatchNoticesStreamAsync();
+
+        Assert.Equal("HTTP/2.0", stream.Headers.FirstValue("x-protocol"));
+        var notices = new List<string?>();
+        await foreach (var notice in stream)
+        {
+            notices.Add(notice.Data);
+            if (notices.Count == 2)
+            {
+                break;
+            }
+        }
+        Assert.Equal(["one", "two"], notices);
     }
 }

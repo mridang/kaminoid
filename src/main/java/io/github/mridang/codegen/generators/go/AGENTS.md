@@ -95,6 +95,9 @@ Why: equal sets must give equal bytes in all twelve; the rule and its history ar
 Where: `models/set.mustache`, `readme.mustache`.
 Test: catalogue ids `misc111` and `serializationobject015`.
 
+### HTTP/2 (D1151)
+The transport the SDK owns sets `ForceAttemptHTTP2`, because a custom TLS config and dialer would otherwise switch HTTP/2 off; `Http1Only(true)` clears it. A supplied `HttpClient` or `RoundTripper` is refused together with `Http1Only`.
+
 ### Cancellation (S7)
 Rule: every operation takes `ctx context.Context` as its FIRST parameter, before the path parameters, body, options and server. Cancelling that context cancels the call and returns `the call was cancelled: context.Canceled`, never `*NetworkTimeoutException`. The client owns no base context any more: `Close()` is graceful and cancels nothing. Landed in batch 4. D202: `NewTransportOptionsBuilder().Context(ctx)` is the client-level cancellation; `DefaultApiClient.withClientContext` merges it into the call context (`context.AfterFunc`), so either one cancels the call; a stream's request context derives from the merged one, so cancelling it aborts an open body too.
 Why: `ctx` first is the Go convention and what every go caller already passes; a wrapper handle would be less natural. F228 was open for go before batch 4.

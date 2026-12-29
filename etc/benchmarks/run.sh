@@ -345,7 +345,7 @@ profile() {
       SMOKE_RUN="ruby -Ilib /smoke/ruby.rb"
       ;;
     node)
-      IMAGE="node:24-alpine"
+      IMAGE="node:26-alpine"
       SETUP="npm install"
       # tsconfig.jest.json belongs to the generated tests; type-check it only when it exists.
       BUILD="export NODE_OPTIONS=--max-old-space-size=8192; npx tsc --noEmit && if [ -f tsconfig.jest.json ]; then npx tsc -p tsconfig.jest.json; fi"

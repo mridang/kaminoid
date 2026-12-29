@@ -447,6 +447,8 @@ const transport = TransportOptions.builder()
 
 `TransportOptions.builder().fetch(myFetch).fetchOptions({ keepalive: true })` sends every request through your own `fetch`. SDK defaults (timeout, user agent, redirect policy) still apply; the SDK never closes what you supply, and a custom `fetch` combined with `proxy`, `caCertPath` or `verifySsl(false)` throws a `TypeError`.
 
+An `https` URL uses HTTP/2 when the server offers it, and HTTP/1.1 otherwise. A plain `http` URL uses HTTP/1.1. `TransportOptionsBuilder.http1Only(true)` keeps every call on HTTP/1.1. A supplied HTTP client chooses its own protocol, so it cannot be combined with `http1Only`. On runtimes other than Node.js the runtime chooses the protocol, and `http1Only` throws a `TypeError` there.
+
 ### Cancellation
 
 Every operation takes a trailing `RequestOptions` object (`{ signal?: AbortSignal }` plus the per-call options above). A client-level signal goes on the transport options (`TransportOptions.builder().cancellationToken(controller.signal)`) and is merged with the per-call signal; either one cancels the call, a streamed body that is still open included. Cancellation rejects with the signal's reason (an `AbortError` by default), never `NetworkTimeoutException`.

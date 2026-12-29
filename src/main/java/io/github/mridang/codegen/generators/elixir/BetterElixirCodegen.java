@@ -790,6 +790,8 @@ public class BetterElixirCodegen extends AbstractBetterCodegen {
             filePlan.add("api_client.mustache", libDir, "api_client.ex");
             filePlan.add("default_api_client.mustache", libDir, "default_api_client.ex");
             filePlan.add("response_headers.mustache", libDir, "response_headers.ex");
+            filePlan.add("http2_adapter.mustache", libDir, "http2_adapter.ex");
+            filePlan.add("http2_connection.mustache", libDir, "http2_connection.ex");
             filePlan.add("base_api.mustache", Path.of(libDir, "api").toString(), "base_api.ex");
             filePlan.add("authenticator.mustache", Path.of(libDir, "auth").toString(), "authenticator.ex");
             filePlan.add("main_module.mustache", "lib", pkg + ".ex");

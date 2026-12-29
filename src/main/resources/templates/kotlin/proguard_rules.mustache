@@ -32,7 +32,8 @@
 # OpenTelemetry is optional, and the SDK works without it.
 -dontwarn io.opentelemetry.**
 
-# The HTTP engine looks for these optional TLS providers and works without them.
--dontwarn org.conscrypt.**
+# OkHttp names TLS providers that an app need not have. Its Android artifact silences them; these lines
+# do the same for a build that shrinks the plain jar.
 -dontwarn org.bouncycastle.**
+-dontwarn org.conscrypt.**
 -dontwarn org.openjsse.**

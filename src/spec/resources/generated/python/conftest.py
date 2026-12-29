@@ -191,6 +191,81 @@ def squid_container(proxy_network):
 
 
 @pytest.fixture(scope="session")
+def h2front_container(chasm_container, proxy_network):
+    """The nginx front of the mock server that speaks HTTP/2 (fixtures/http2/nginx.conf)."""
+    if _EXTERNAL:
+        yield None
+        return
+    import docker
+    from testcontainers.core.container import DockerContainer
+    from testcontainers.core.wait_strategies import LogMessageWaitStrategy
+
+    host_app_path = os.environ.get("HOST_APP_PATH", os.getcwd())
+    fixtures = os.path.join(host_app_path, "test", "fixtures")
+
+    # nginx looks up "chasm" as it starts, so it joins the network when it is created and not after.
+    alias = docker.from_env().api.create_endpoint_config(aliases=["h2front"])
+    container = (
+        DockerContainer("nginx:1.29-alpine")
+        .with_exposed_ports(8443, 8444, 8080)
+        .with_volume_mapping(
+            os.path.join(fixtures, "http2", "nginx.conf"),
+            "/etc/nginx/conf.d/default.conf",
+            "ro",
+        )
+        .with_volume_mapping(
+            os.path.join(fixtures, "certs", "server.pem"), "/certs/cert.pem", "ro"
+        )
+        .with_volume_mapping(
+            os.path.join(fixtures, "certs", "server-key.pem"), "/certs/key.pem", "ro"
+        )
+        .with_kwargs(
+            network=proxy_network.name, networking_config={proxy_network.name: alias}
+        )
+        .waiting_for(LogMessageWaitStrategy("start worker process"))
+    )
+    container.start()
+    yield container
+    container.stop()
+
+
+def _front_url(container, scheme, port):
+    return f"{scheme}://{container.get_container_host_ip()}:{container.get_exposed_port(port)}"
+
+
+@pytest.fixture(scope="session")
+def http2_url(h2front_container):
+    """A TLS URL of the front that offers h2 and http/1.1."""
+    if _EXTERNAL:
+        return os.environ["HTTP2_URL"]
+    return _front_url(h2front_container, "https", 8443)
+
+
+@pytest.fixture(scope="session")
+def http1_tls_url(h2front_container):
+    """A TLS URL of the front that offers http/1.1 only."""
+    if _EXTERNAL:
+        return os.environ["HTTP1_TLS_URL"]
+    return _front_url(h2front_container, "https", 8444)
+
+
+@pytest.fixture(scope="session")
+def http2_plain_url(h2front_container):
+    """A plain http URL of the front."""
+    if _EXTERNAL:
+        return os.environ["HTTP2_PLAIN_URL"]
+    return _front_url(h2front_container, "http", 8080)
+
+
+@pytest.fixture(scope="session")
+def http2_internal_url(h2front_container):
+    """The front as another container of the network reaches it."""
+    if _EXTERNAL:
+        return os.environ["HTTP2_INTERNAL_URL"]
+    return "https://h2front:8443"
+
+
+@pytest.fixture(scope="session")
 def proxy_url(squid_container):
     if _EXTERNAL:
         return os.environ["PROXY_URL"]

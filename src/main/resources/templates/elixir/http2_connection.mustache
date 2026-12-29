@@ -1,0 +1,422 @@
+{{>api_info}}
+
+defmodule {{moduleName}}.Http2Connection do
+  @moduledoc false
+  # One HTTP/2 connection, shared by concurrent calls. Mint does the protocol:
+  # it offers h2 and http/1.1 through ALPN, directly or through a proxy tunnel,
+  # and this process writes each request body as the server's flow control allows
+  # and hands every response to the process that made the request.
+  #
+  # Finch's pools cannot do this: the one that falls back to HTTP/1.1 writes a
+  # body without waiting for flow-control credit and sends one request per
+  # connection, and the HTTP/2-only one has no fallback and ignores the proxy.
+
+  use GenServer, restart: :temporary
+
+  @registry {{moduleName}}.Http2Registry
+
+  # How long an origin that chose HTTP/1.1 is remembered, in milliseconds.
+  @http1_memory 300_000
+
+  # How long a failed connection answers the calls that were waiting for it.
+  @failure_linger 100
+
+  # Mint's own connect timeout.
+  @connect_timeout 30_000
+
+  # The connection for `key`, started if there is none. The processes live
+  # under the supervisor Req has for the pools it starts.
+  @spec checkout(binary(), non_neg_integer(), {String.t(), :inet.port_number()}, keyword()) ::
+          pid()
+  def checkout(key, index, origin, options) do
+    _ =
+      if Process.whereis(@registry) == nil do
+        DynamicSupervisor.start_child(
+          Req.FinchSupervisor,
+          {Registry, keys: :unique, name: @registry}
+        )
+      end
+
+    case Registry.lookup(@registry, {key, index}) do
+      [{pid, _value}] ->
+        if Process.alive?(pid), do: pid, else: start(key, index, origin, options)
+
+      [] ->
+        start(key, index, origin, options)
+    end
+  end
+
+  defp start(key, index, origin, options) do
+    case DynamicSupervisor.start_child(
+           Req.FinchSupervisor,
+           {__MODULE__, { {key, index}, origin, options}}
+         ) do
+      {:ok, pid} -> pid
+      {:error, {:already_started, pid}} -> pid
+    end
+  end
+
+  @spec start_link({term(), {String.t(), :inet.port_number()}, keyword()}) :: GenServer.on_start()
+  def start_link({name, _origin, _options} = argument) do
+    GenServer.start_link(__MODULE__, argument, name: {:via, Registry, {@registry, name}})
+  end
+
+  @impl GenServer
+  def init({name, origin, options}) do
+    # So that terminate/2 runs, and tells the calls, when the supervisor stops.
+    _ = Process.flag(:trap_exit, true)
+    state = %{name: name, conn: nil, failure: nil, requests: %{}, tags: %{}}
+    {:ok, state, {:continue, {:connect, origin, options}}}
+  end
+
+  @impl GenServer
+  def handle_continue({:connect, {host, port}, options}, state) do
+    case connect(host, port, options) do
+      {:ok, conn} ->
+        {:noreply, %{state | conn: conn}}
+
+      :http1 ->
+        _ = Process.send_after(self(), :forget, @http1_memory)
+        {:noreply, %{state | failure: :http1}}
+
+      {:error, exception} ->
+        :ok = Registry.unregister(@registry, state.name)
+        {:noreply, %{state | failure: {:error, exception}}, @failure_linger}
+    end
+  end
+
+  defp connect(host, port, options) do
+    timeout = Keyword.get(options, :timeout, @connect_timeout)
+    inet6 = if String.contains?(host, ":"), do: [inet6: true], else: []
+
+    transport_options =
+      Keyword.merge([timeout: timeout] ++ inet6, Keyword.get(options, :transport_opts, []))
+
+    client_settings = Keyword.put(Keyword.get(options, :client_settings, []), :enable_push, false)
+
+    mint_options =
+      options
+      |> Keyword.take([:hostname, :proxy, :proxy_headers])
+      |> Keyword.merge(
+        protocols: [:http1, :http2],
+        mode: :passive,
+        transport_opts: transport_options,
+        client_settings: client_settings
+      )
+
+    case Mint.HTTP.connect(:https, host, port, mint_options) do
+      {:ok, conn} -> negotiated(conn, Mint.HTTP.protocol(conn), timeout)
+      {:error, error} -> {:error, exception(error)}
+    end
+  rescue
+    error -> {:error, error}
+  end
+
+  defp negotiated(conn, :http1, _timeout) do
+    _ = Mint.HTTP.close(conn)
+    :http1
+  end
+
+  # The server's SETTINGS come first; its limits hold from the first request.
+  defp negotiated(conn, :http2, timeout) do
+    with {:ok, conn, _responses} <- Mint.HTTP2.recv(conn, 0, timeout),
+         {:ok, conn} <- Mint.HTTP2.set_mode(conn, :active) do
+      {:ok, conn}
+    else
+      {:error, conn, error, _responses} ->
+        _ = Mint.HTTP2.close(conn)
+        {:error, exception(error)}
+
+      {:error, error} ->
+        {:error, exception(error)}
+    end
+  end
+
+  # The exception Req's own adapter raises for the same failure.
+  defp exception(%Mint.TransportError{reason: reason}), do: %Req.TransportError{reason: reason}
+
+  defp exception(%Mint.HTTPError{module: module, reason: reason}) do
+    protocol = if module == Mint.HTTP2, do: :http2, else: :http1
+    %Req.HTTPError{protocol: protocol, reason: reason}
+  end
+
+  defp exception(error), do: error
+
+  @impl GenServer
+  def handle_call(
+        {:request, _tag, _method, _path, _headers, _body?},
+        _from,
+        %{failure: :http1} = state
+      ) do
+    {:reply, :http1, state}
+  end
+
+  def handle_call(
+        {:request, _tag, _method, _path, _headers, _body?},
+        _from,
+        %{failure: {:error, _} = failure} = state
+      ) do
+    {:reply, failure, state, @failure_linger}
+  end
+
+  def handle_call({:request, tag, method, path, headers, body?}, {pid, _}, state) do
+    cond do
+      # A call that was given up while the connection was being opened.
+      not Process.alive?(pid) -> {:reply, :closed, state}
+      not Mint.HTTP2.open?(state.conn, :write) -> reply(:closed, state)
+      full?(state) -> {:reply, :full, state}
+      true -> request(state, {tag, pid}, method, path, headers, body?)
+    end
+  end
+
+  def handle_call({:cancel, tag}, _from, state), do: reply(:ok, drop(state, tag))
+
+  defp full?(state) do
+    map_size(state.requests) > 0 and
+      Mint.HTTP2.open_request_count(state.conn) >=
+        Mint.HTTP2.get_server_setting(state.conn, :max_concurrent_streams)
+  end
+
+  defp request(state, {tag, pid}, method, path, headers, body?) do
+    case Mint.HTTP2.request(state.conn, method, path, headers, if(body?, do: :stream)) do
+      {:ok, conn, ref} ->
+        request = %{
+          tag: tag,
+          pid: pid,
+          monitor: Process.monitor(pid),
+          pending: nil,
+          sending?: body?
+        }
+
+        requests = Map.put(state.requests, ref, request)
+        reply(:ok, %{state | conn: conn, requests: requests, tags: Map.put(state.tags, tag, ref)})
+
+      {:error, conn, %Mint.HTTPError{reason: reason}}
+      when reason in [:closed, :closed_for_writing] ->
+        reply(:closed, %{state | conn: conn})
+
+      {:error, conn, error} ->
+        reply({:error, exception(error)}, %{state | conn: conn})
+    end
+  end
+
+  @impl GenServer
+  def handle_cast({:body, tag, data}, state) do
+    with %{^tag => ref} <- state.tags,
+         %{^ref => %{sending?: true}} <- state.requests do
+      state |> put_in([:requests, ref, :pending], data) |> write(ref) |> noreply()
+    else
+      _ended -> {:noreply, state}
+    end
+  end
+
+  @impl GenServer
+  def handle_info(:forget, state), do: {:stop, :normal, state}
+
+  def handle_info(:timeout, state), do: {:stop, :normal, state}
+
+  def handle_info({:DOWN, monitor, :process, _pid, _reason}, state) do
+    case Enum.find(state.requests, fn {_ref, request} -> request.monitor == monitor end) do
+      {_ref, request} -> state |> drop(request.tag) |> noreply()
+      nil -> {:noreply, state}
+    end
+  end
+
+  def handle_info(_message, %{conn: nil} = state), do: {:noreply, state}
+
+  def handle_info(message, state) do
+    case Mint.HTTP2.stream(state.conn, message) do
+      {:ok, conn, responses} ->
+        state = Enum.reduce(responses, %{state | conn: conn}, &handle_response/2)
+
+        # A WINDOW_UPDATE or SETTINGS may have given the waiting bodies room.
+        state.requests |> Map.keys() |> Enum.reduce(state, &write(&2, &1)) |> noreply()
+
+      {:error, conn, error, responses} ->
+        state = Enum.reduce(responses, %{state | conn: conn}, &handle_response/2)
+
+        if Mint.HTTP2.open?(conn, :read),
+          do: noreply(state),
+          else: {:stop, :normal, fail_all(state, exception(error))}
+
+      :unknown ->
+        {:noreply, state}
+    end
+  end
+
+  # A redirect or an error status that comes before the request body has been
+  # sent ends the body there, as Go and curl do: a server that refuses a body
+  # need not grant the window to send it, and may hold its answer until the
+  # body has ended.
+  defp handle_response({:status, ref, status}, state) do
+    case state.requests do
+      %{^ref => %{sending?: true}} when status >= 300 ->
+        state |> relay(ref, {:status, status}) |> end_body(ref)
+
+      _ ->
+        relay(state, ref, {:status, status})
+    end
+  end
+
+  defp handle_response({kind, ref, value}, state) when kind in [:headers, :data] do
+    relay(state, ref, {kind, value})
+  end
+
+  # A response that ends before the request body does resets the stream.
+  defp handle_response({:done, ref}, state) do
+    case state.requests do
+      %{^ref => request} ->
+        _ = send(request.pid, {request.tag, :done})
+        state = if request.sending?, do: reset(state, ref), else: state
+        forget(state, ref)
+
+      _ ->
+        state
+    end
+  end
+
+  defp handle_response({:error, ref, error}, state), do: fail(state, ref, exception(error))
+
+  defp handle_response(_response, state), do: state
+
+  defp relay(state, ref, response) do
+    case state.requests do
+      %{^ref => request} ->
+        _ = send(request.pid, {request.tag, response})
+        state
+
+      _ ->
+        state
+    end
+  end
+
+  defp end_body(state, ref) do
+    request = state.requests[ref]
+    _ = send(request.pid, { {:upload, request.tag}, :stop})
+    state = put_in(state, [:requests, ref], %{request | pending: nil, sending?: false})
+
+    # The stream may be over already, when the whole response came at once: it
+    # is in the messages that follow, so an error here says nothing.
+    case Mint.HTTP2.stream_request_body(state.conn, ref, :eof) do
+      {:ok, conn} -> %{state | conn: conn}
+      {:error, conn, _error} -> %{state | conn: conn}
+    end
+  end
+
+  # Writes as much of the waiting piece of a body as the connection's and the
+  # stream's windows allow.
+  defp write(state, ref) do
+    case state.requests do
+      %{^ref => %{pending: :eof}} ->
+        case Mint.HTTP2.stream_request_body(state.conn, ref, :eof) do
+          {:ok, conn} -> sent(%{state | conn: conn}, ref, false)
+          {:error, conn, error} -> fail(%{state | conn: conn}, ref, exception(error))
+        end
+
+      %{^ref => %{pending: data}} when is_binary(data) ->
+        window =
+          min(
+            Mint.HTTP2.get_window_size(state.conn, :connection),
+            Mint.HTTP2.get_window_size(state.conn, {:request, ref})
+          )
+
+        write_piece(state, ref, data, min(window, byte_size(data)))
+
+      _ ->
+        state
+    end
+  end
+
+  defp write_piece(state, _ref, _data, size) when size <= 0, do: state
+
+  defp write_piece(state, ref, data, size) do
+    <<piece::binary-size(^size), rest::binary>> = data
+
+    case Mint.HTTP2.stream_request_body(state.conn, ref, piece) do
+      {:ok, conn} when rest == "" ->
+        sent(%{state | conn: conn}, ref, true)
+
+      {:ok, conn} ->
+        request = state.requests[ref]
+        _ = send(request.pid, { {:upload, request.tag}, :progress})
+        write(put_in(%{state | conn: conn}, [:requests, ref, :pending], rest), ref)
+
+      {:error, conn, error} ->
+        fail(%{state | conn: conn}, ref, exception(error))
+    end
+  end
+
+  defp sent(state, ref, sending?) do
+    request = state.requests[ref]
+    _ = send(request.pid, { {:upload, request.tag}, :sent})
+    put_in(state, [:requests, ref], %{request | pending: nil, sending?: sending?})
+  end
+
+  defp fail(state, ref, exception) do
+    case state.requests do
+      %{^ref => request} ->
+        _ = send(request.pid, {request.tag, {:error, exception}})
+        forget(state, ref)
+
+      _ ->
+        state
+    end
+  end
+
+  defp fail_all(state, exception) do
+    state.requests |> Map.keys() |> Enum.reduce(state, &fail(&2, &1, exception))
+  end
+
+  defp forget(state, ref) do
+    {request, requests} = Map.pop(state.requests, ref)
+    _ = Process.demonitor(request.monitor, [:flush])
+    _ = if request.sending?, do: send(request.pid, { {:upload, request.tag}, :stop})
+    %{state | requests: requests, tags: Map.delete(state.tags, request.tag)}
+  end
+
+  # A call that is over before its stream is.
+  defp drop(state, tag) do
+    case state.tags do
+      %{^tag => ref} -> state |> reset(ref) |> forget(ref)
+      _ -> state
+    end
+  end
+
+  defp reset(state, ref) do
+    case Mint.HTTP2.cancel_request(state.conn, ref) do
+      {:ok, conn} -> %{state | conn: conn}
+      {:error, conn, _error} -> %{state | conn: conn}
+    end
+  end
+
+  # After GOAWAY, or once the socket is gone, no new call comes here, and the
+  # process ends when the last one does.
+  defp reply(result, state) do
+    case settle(state) do
+      {:noreply, state} -> {:reply, result, state}
+      {:stop, reason, state} -> {:stop, reason, result, state}
+    end
+  end
+
+  defp noreply(state), do: settle(state)
+
+  defp settle(%{conn: nil} = state), do: {:noreply, state}
+
+  defp settle(state) do
+    if Mint.HTTP2.open?(state.conn, :write) do
+      {:noreply, state}
+    else
+      :ok = Registry.unregister(@registry, state.name)
+
+      if Mint.HTTP2.open?(state.conn, :read) and map_size(state.requests) > 0,
+        do: {:noreply, state},
+        else: {:stop, :normal, fail_all(state, %Req.TransportError{reason: :closed})}
+    end
+  end
+
+  @impl GenServer
+  def terminate(_reason, state) do
+    _ = fail_all(state, %Req.TransportError{reason: :closed})
+    :ok
+  end
+end

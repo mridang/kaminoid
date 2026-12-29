@@ -130,7 +130,7 @@ impl DefaultApiClient {
     /// # Errors
     ///
     /// Returns [`ConfigurationException::InvalidArgument`] when `transport_options`
-    /// sets a proxy, a CA certificate or `verify_ssl(false)`: those are
+    /// sets a proxy, a CA certificate, `verify_ssl(false)` or `http1_only(true)`: those are
     /// properties of the HTTP client itself, which the SDK cannot change on a
     /// client it did not build, so the conflict is reported instead of ignored.
     pub fn with_client(
@@ -142,6 +142,7 @@ impl DefaultApiClient {
             opts.proxy().is_some(),
             opts.ca_cert_path().is_some(),
             opts.verify_ssl(),
+            opts.http1_only(),
         )?;
         Ok(Self {
             transport_options: opts,

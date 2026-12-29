@@ -1959,8 +1959,8 @@ describe 'DefaultApiClientUnit' do
   end
 
   # A configured CA pins trust to that CA alone: the connection gets an empty
-  # certificate store, because faraday-net_http would otherwise seed an unset
-  # one with the system roots and accept public CAs as well.
+  # certificate store, because an unset one would be filled with the system
+  # roots and accept public CAs as well.
   # bhv: transport065
   it 'a configured CA bundle replaces the system trust store instead of adding to it' do
     key = OpenSSL::PKey::RSA.new(2048)

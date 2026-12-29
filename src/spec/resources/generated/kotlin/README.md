@@ -310,6 +310,10 @@ it: you own its lifecycle. It cannot be combined with `proxy`, `caCertPath` or
 `verifySsl(false)`; `build()` rejects the combination, so configure proxy and
 TLS on the client you supply.
 
+### HTTP/2
+
+An `https` URL uses HTTP/2 when the server offers it, and HTTP/1.1 otherwise. A plain `http` URL uses HTTP/1.1. `TransportOptions.builder().http1Only(true)` keeps every call on HTTP/1.1. A supplied HTTP client chooses its own protocol, so it cannot be combined with `http1Only`.
+
 ### Testing your code
 
 Every API group has an interface (`AdoptionsApiInterface`) and the client has one (`ClientInterface`), so a test can replace the SDK with a hand-written fake: no mocking library, no network.

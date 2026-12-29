@@ -45,6 +45,11 @@ interface JavaSpec extends LanguageSpec, DockerImageSpec {
   }
 
   @Override
+  default Map<String, String> getContainerFiles() {
+    return Map.of("mirror/settings.xml", "/root/.m2/settings.xml");
+  }
+
+  @Override
   default Map<String, String> getCacheEnv() {
     /* Maven reads its local repository path from -Dmaven.repo.local; routing
      * it under /root keeps resolved JARs around across JavaBuildSpec →

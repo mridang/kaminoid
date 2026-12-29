@@ -223,6 +223,9 @@ class GeneratedFileLayoutTest {
         "RequestOptions is the one per-call options type of every operation, declared in"
             + " api-client.ts, and request() takes it as it is (D405)");
     allow(ALLOWED_EXTRA, "java", "paginatorfactory", "the package-private factories of Paginator, beside the API groups that call them, because Java has no access level that spans the two packages (D1031)");
+    allow(ALLOWED_EXTRA, "elixir", "http2adapter", "the Req adapter for HTTP/2 (D1151), because Finch's pool for both protocols does not wait for flow control");
+    allow(ALLOWED_EXTRA, "elixir", "http2connection", "the process that owns one HTTP/2 connection (D1151)");
+    allow(ALLOWED_EXTRA, "ruby", "httpadapter", "the Faraday adapter over httpx (D1151), because Net::HTTP speaks only HTTP/1.1");
     allow(ALLOWED_EXTRA, "elixir", "streambody", "the process that owns an open response body, because Req can be read only by the process that sent the request");
     allow(ALLOWED_EXTRA, "ruby", "streambody", "the open response body fed by the producer thread that runs the Faraday request");
     allow(
