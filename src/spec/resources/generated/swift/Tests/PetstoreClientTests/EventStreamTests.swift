@@ -859,6 +859,7 @@ import Testing
     events.close()
   }
 
+  // bhv: streaming047
   @Test("closing an SSE stream ends a read that is in progress")
   func testClosingAnSSEStreamEndsAReadThatIsInProgress() async throws {
     let stream = try await sse(Script([.body("data: a\n\ndata: b\n\n")]))

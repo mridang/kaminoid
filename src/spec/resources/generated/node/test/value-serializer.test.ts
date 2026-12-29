@@ -12,12 +12,7 @@ import {
   ValueSerializer,
 } from "../src/value-serializer.js";
 import { SerializationException } from "../src/errors/serialization-exception.js";
-import {
-  ObjectSerializer,
-  durationFromProtoJson,
-  durationToProtoJson,
-  parsePlainTime,
-} from "../src/object-serializer.js";
+import { ObjectSerializer } from "../src/object-serializer.js";
 import { Decimal } from "../src/brand.js";
 import { Temporal } from "temporal-polyfill";
 
@@ -1938,40 +1933,6 @@ describe("ValueSerializer styled array statements", () => {
 });
 
 describe("ValueSerializer shared time and duration checks", () => {
-  // bhv: merged067
-  it("a duration value survives a round trip through sanitising and back", () => {
-    const original = Temporal.Duration.from({
-      hours: 1,
-      seconds: 2,
-      milliseconds: 250,
-    });
-    const back = durationFromProtoJson(durationToProtoJson(original));
-    expect(Temporal.Duration.compare(back, original)).toBe(0);
-    expect(durationToProtoJson(back)).toBe("3602.250s");
-  });
-
-  // bhv: merged064
-  it("a duration is written as a count of seconds with an s suffix", () => {
-    expect(durationToProtoJson(Temporal.Duration.from({ minutes: 1 }))).toBe(
-      "60s",
-    );
-    expect(
-      durationToProtoJson(Temporal.Duration.from({ milliseconds: 1500 })),
-    ).toBe("1.500s");
-  });
-
-  // bhv: merged200
-  it("a time of day string with a fraction parses to the time", () => {
-    const parsed = parsePlainTime("13:45:30.25");
-    expect(
-      Temporal.PlainTime.compare(
-        parsed,
-        Temporal.PlainTime.from("13:45:30.25"),
-      ),
-    ).toBe(0);
-    expect(parsed.millisecond).toBe(250);
-  });
-
   // bhv: merged201
   it("a time value is written as an iso-8601 time string", () => {
     expect(

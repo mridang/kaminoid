@@ -393,30 +393,6 @@ describe("BasicAuthenticator credential checks and printed output", () => {
           "s3cret",
         ),
     ).toThrow(TypeError);
-  });
-
-  // bhv: merged297
-  it("the printed output of each authenticator hides its secret.", () => {
-    const basic = new BasicAuthenticator(
-      "https://api.example.com",
-      "alice",
-      "basic-secret-297",
-    );
-    const bearer = new BearerAuthenticator(
-      "https://api.example.com",
-      "bearer-secret-297",
-    );
-    for (const auth of [basic, bearer]) {
-      expect(util.inspect(auth, { depth: null })).not.toContain("secret-297");
-      expect(JSON.stringify(auth)).not.toContain("secret-297");
-      expect(`${String(auth)}`).not.toContain("secret-297");
-    }
-  });
-});
-
-describe("BasicAuthenticator shared checks", () => {
-  // bhv: merged244
-  it("malformed basic credentials are rejected when the authenticator is built", () => {
     expect(
       () => new BasicAuthenticator("https://api.example.com", "bad:user", "pw"),
     ).toThrow(TypeError);
@@ -436,5 +412,23 @@ describe("BasicAuthenticator shared checks", () => {
           "pass\r\nX: y",
         ),
     ).toThrow(TypeError);
+  });
+
+  // bhv: merged297
+  it("the printed output of each authenticator hides its secret.", () => {
+    const basic = new BasicAuthenticator(
+      "https://api.example.com",
+      "alice",
+      "basic-secret-297",
+    );
+    const bearer = new BearerAuthenticator(
+      "https://api.example.com",
+      "bearer-secret-297",
+    );
+    for (const auth of [basic, bearer]) {
+      expect(util.inspect(auth, { depth: null })).not.toContain("secret-297");
+      expect(JSON.stringify(auth)).not.toContain("secret-297");
+      expect(`${String(auth)}`).not.toContain("secret-297");
+    }
   });
 });

@@ -57,15 +57,6 @@ test('a bearer authenticator rejects a non ASCII token at construction', functio
     }
 })->group('authbearer022');
 
-test('a bearer authenticator refuses an empty token when it is built', function (): void {
-    // An empty / whitespace-only token would emit "Authorization: Bearer "
-    // (no credential), so it must be rejected at construction.
-    expect(fn () => new BearerAuthenticator('https://api.example.com', ''))
-        ->toThrow(\InvalidArgumentException::class, 'Bearer token must not be empty');
-    expect(fn () => new BearerAuthenticator('https://api.example.com', '   '))
-        ->toThrow(\InvalidArgumentException::class);
-})->group('authbearer005', 'merged003');
-
 test('whitespace only token is rejected at construction', function (): void {
     foreach (["   ", "\t", "\f", "\v", " \f ", " \t\n\v\f\r", " \t\r\n\f\v ", " ", "\n", "\r", "  \n"] as $token) {
         expect(fn () => new BearerAuthenticator('https://api.example.com', $token))
@@ -312,7 +303,7 @@ test('a resolved credential does not follow later changes to the environment.', 
         });
     }
     expect($wrappers)->toBeGreaterThan(0);
-})->group('authbearer025', 'merged179');
+})->group('merged179');
 
 test('a bearer token with an inner space or tab is sent as it is', function (): void {
     $auth = new BearerAuthenticator('https://api.example.com', "abc def\tghi");
@@ -381,7 +372,7 @@ function bearerWrapperEnvVariable(string $class): string
     return $first;
 }
 
-test('a token provider is asked again for each request', function (): void {
+test('a token or credentials provider is asked again for each request', function (): void {
     $calls = 0;
     $auth = new BearerAuthenticator('https://api.example.com', null, function () use (&$calls): string {
         $calls++;
@@ -391,7 +382,7 @@ test('a token provider is asked again for each request', function (): void {
 
     expect($auth->getAuthHeaders()['Authorization'])->toBe('Bearer token-1');
     expect($auth->getAuthHeaders()['Authorization'])->toBe('Bearer token-2');
-})->group('auth037', 'merged203');
+})->group('auth037');
 
 test('a token providers value is sent as the bearer credential on the authenticated request', function (): void {
     $calls = 0;

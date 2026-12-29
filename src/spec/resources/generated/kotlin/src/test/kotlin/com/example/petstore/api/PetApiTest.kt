@@ -2343,6 +2343,7 @@ class PetApiTest {
             assertEquals("nickname=rex&aliases=a+b%7Cc", capturedBody)
         }
 
+        @Tag("merged124")
         @Test
         @DisplayName("a nested multipart part keeps the property order and ends with its closing delimiter and a blank line")
         fun aNestedMultipartPartKeepsThePropertyOrderAndEndsWithItsDelimiterAndABlankLine() {

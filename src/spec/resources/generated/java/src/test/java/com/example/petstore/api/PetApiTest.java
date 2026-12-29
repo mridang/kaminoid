@@ -1349,6 +1349,7 @@ class PetApiTest {
     }
   }
 
+  @Tag("merged124")
   @Test
   @DisplayName(
       "a nested multipart part keeps the property order and ends with its closing delimiter and a"

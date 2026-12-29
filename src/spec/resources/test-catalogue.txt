@@ -611,92 +611,57 @@ hooks026 | The observer of a call hook is told of each retry before its wait wit
 hooks027 | A call that is not retried, the replay after a 401 and a redirect give no retry notification, and a retry the time budget refuses gives none
 hooks028 | An error thrown by the retry notification is swallowed and the call goes on, and chain tells the observers of a retry in the order of the hooks
 hooks029 | finish gets the size of the encoded request body in bytes, not in characters
-langcsharp001 | Constructing a model with an unknown enum value keeps that value without throwing
-langcsharp002 | Malformed JSON raises the library serialization error and no native parser error escapes
-langcsharp003 | A null in a free-form field stays null after decoding
-langcsharp004 | An optional field on a model body accepts an explicit null value
-langcsharp005 | Several unknown properties in a body are skipped without error
-langcsharp006 | An unknown nested object inside a body is skipped without error
 langcsharp007 | A duration round trip keeps both its day and its time components
 langcsharp008 | A duration with a nanosecond fraction parses to the exact amount
-langcsharp009 | A duration survives a full round trip through the object serializer
-langcsharp010 | A duration beyond the protobuf bound is refused as a serialization error
-langcsharp011 | A malformed uuid inside a model fails decoding with the serialization error
-langcsharp012 | A string enum with non-lowercase wire values deserializes from its exact wire casing
-langcsharp013 | A hyphenated string enum wire value deserializes to its member
 langcsharp014 | An array of integer arrays round trips to the same values
 langcsharp015 | The string form of a model shows collection and byte contents rather than identities
 langcsharp016 | An inline enum member keeps its exact wire value through a round trip
 langcsharp018 | A duplicate key inside a nested object keeps the last value
 langcsharp019 | A copy with changed fields keeps every other field of the source model
-langcsharp021 | An operation whose parameters are all optional runs with no arguments and does not throw
 langcsharp022 | A missing options object names the first required field of the operation
-langcsharp023 | A cookie parameter with a control character is refused before any request is sent
 langcsharp024 | A per-operation server with variables sends its request to the resolved URL
-langcsharp025 | Each operation receives only the credential of the scheme it requires
 langcsharp026 | A JSON null body from an operation that returns a collection raises the API error
 langcsharp027 | A date-time form field is written in its canonical string form
-langcsharp029 | A new model starts with an empty additional properties collection and never a null one
 langcsharp030 | An additional property entry is written flat at the top level of the body
 langcsharp032 | The project file writes the documentation file and packs the readme and symbols
 langcsharp037 | An enum query parameter is sent as its wire value
 langcsharp038 | An enum header parameter is sent as its wire value
-langcsharp039 | A set query parameter with a multi collection format expands to one entry per value
-langcsharp040 | A null element in a multi query array keeps an empty entry
 langcsharp042 | A cross-origin redirect drops any header whose name looks like a credential
 langcsharp043 | A 307 redirect replays a byte array body with its content type
 langcsharp044 | A 307 redirect replays a text body with a bare content type
-langcsharp045 | An operation with no parameters or security leaves transport settings unchanged
 langcsharp046 | An operation with no parameters or security has no auth field in its options
-langcsharp047 | A per-call timeout of zero is refused when the call is built
 langcsharp050 | The configured authorization endpoint is kept verbatim in the authorization url
 langcsharp053 | A call hook chain refuses a null hook list
-langcsharp054 | A rendered error body is capped in length and names how many characters were hidden
 langcsharp056 | The response factory that cannot be used directly is not part of the public surface
-langcsharp058 | A supplied cancellation token is kept when the options are read back
 langcsharp059 | Supplying both a client and a handler together fails fast
 langcsharp060 | A non-finite expires_in value skips caching of the token
-langcsharp061 | The access token field can be read safely across threads
 langcsharp062 | The configured authorization endpoint is kept verbatim in the implicit authorization url
 langcsharp063 | A scheme authenticator with a missing credential fails at construction and names the variable
 langcsharp064 | A scheme authenticator given a token provider uses it over the environment variable
 langcsharp065 | Cancelling the client-level token aborts a slow endpoint and reports the cancellation
-langcsharp068 | A header-located key rejects control characters and non-ASCII text at construction
-langcsharp069 | A key placed in the query is not emitted as a header or cookie
 langcsharp070 | Null server variable overrides are refused when the url is built
 langcsharp071 | A oneOf without a discriminator throws when no member matches
-langcsharp073 | A typed value carries its data unchanged
-langcsharp074 | Every HTTP status maps to the exception class for that status
 langcsharp080 | An unknown enum value is refused with the one message every SDK uses
 langcsharp081 | A multipart field name with a line break or NUL is refused with the field name text
-langcsharp093 | A multipart request sends its boundary unquoted and an ordered body keeps its boundary under a declared subtype
-langcsharp100 | A key from a provider function is obtained again for each request a client makes.
 langdart001 | a path or query value holding reserved punctuation is refused before any request is sent
 langdart003 | a server variant substitutes each of its variables into the URL when selected
 langdart004 | a query array with unique items is sent as repeated key pairs in the order given
 langdart005 | a model built without arguments serializes its default enum value
 langdart007 | a map of arrays response with an element of the wrong type raises a serialization error
-langdart009 | an API key header value with CR, LF or non-ASCII characters is refused
-langdart010 | each failing status is dispatched to the error type declared for it
 langdart011 | an API exception exposes its response body and headers as nullable values
 langdart013 | a multipart model part is sent with wire property names and ISO date-time values
 langdart014 | an unknown charset in a response falls back to UTF-8 without raising an error
 langdart015 | a 503 response is sent again once after about half a second
-langdart016 | 408, 409, 429 and 502 responses are retried
 langdart017 | 400, 404, 422 and 501 responses are never retried
 langdart020 | a model property is checked against the integer width of its declared format
 langdart021 | a rejected username never appears in the construction error
-langdart022 | an authenticator built with no token from any source fails at construction
 langdart023 | a bearer authenticator with no token names the environment variable it was missing
 langdart024 | the scheme name in each generated bearer authenticator test identifies the scheme under test
-langdart025 | an unset environment variable with no other source fails at construction
 langdart029 | a discriminator set to null in a variant payload is refused
 langdart030 | a composed variant round trips through its JSON constructor
 langdart031 | a status-keyed result exposes its variant through typed accessors
 langdart032 | typed constructors and accessors of a composed type name the variant
 langdart033 | composed unions decoded from identical JSON compare equal
-langdart034 | the configuration builder is reachable as a static entry point
-langdart039 | a too-many-redirects refusal is reported on the request that caused it
 langdart040 | a response in a content coding that cannot be decoded is refused
 langdart042 | a server that never answers raises a network timeout exception
 langdart043 | a scalar multipart field is sent as a single part
@@ -706,45 +671,28 @@ langdart047 | the homepage link is declared in the package metadata and the READ
 langdart048 | the issue tracker link is declared in the package metadata and the README
 langdart049 | the documentation link is declared in the package metadata and the README
 langdart054 | the internal no-auth sentinel is hidden from the public API
-langdart056 | instances that differ only in additional properties are not equal
 langdart057 | the synchronous header accessor raises after the exchange instead of returning no credentials
 langdart058 | the authorize URL is exact and separates scopes with %20
 langdart059 | the synchronous header accessor raises instead of returning no credentials | multi
 langdart060 | a server error without a JSON body keeps the raw body in the error
 langdart061 | a rejected access token never appears in the construction error
-langdart063 | a re-grant without expires_in clears the earlier expiry
 langdart064 | a finite double decodes
-langdart065 | a raw JSON string decodes into a map
 langdart066 | a JSON nesting depth over the limit is refused during deserialization
-langdart067 | a form value of an integer is written as its digits
-langdart068 | a microsecond component is cut to a fixed three-digit fraction
-langdart069 | a null element of a nested int32 array raises a serialization error
-langdart070 | optional fields are written when they are set explicitly
 langdart071 | a protobuf duration truncates digits finer than a microsecond toward zero
-langdart072 | a partial-time string in HH:MM:SS form is accepted
 langdart073 | unknown fields read from JSON are not written back on serialization
 langdart074 | an RFC 3339 date-time with any fraction and offset is accepted
 langdart075 | a URI that is not absolute is refused
 langdart077 | a cleartext authorization endpoint is refused
 langdart079 | the default client exposes the retry policy of its options
 langdart080 | a date-only string is preserved as written
-langdart081 | a literal plus sign in a value is percent-encoded as %2B
 langdart083 | a byte-valued union decoded from identical wire JSON compares equal to its twin
 langdart084 | an array-valued union decoded from identical wire JSON compares equal to its twin
-langdart085 | two unions with differing byte values compare unequal
-langdart086 | a deflate content coding over a body that is not deflate data surfaces as an API error, not a crash
-langdart090 | The instant of a wall clock time at a negative offset is kept and written in UTC
-langdart120 | A response content type parameter whose name only ends in charset is not the charset parameter.
 langdart121 | A second line in a value breaks an anchored pattern, as a trailing line feed does
 langelixir001 | A server variable keeps its declared enum values after construction, so they can be checked later.
 langelixir002 | A server variable must declare a default value, and omitting it is an error.
 langelixir003 | An array body where an object is expected raises a serialization error rather than an access error.
 langelixir004 | A deprecated schema is flagged in its generated documentation rather than on each function.
-langelixir005 | A typed view of an error body is built from the body's own fields.
-langelixir007 | Network and OAuth failures are recognised as SDK errors by the family checks.
 langelixir008 | An exception that the SDK did not raise is not classified as an SDK error.
-langelixir009 | Extra transport options default to an empty list when none are given.
-langelixir010 | Extra transport options given by the caller are passed through to the request.
 langelixir011 | Extra transport options must be a keyword list, and anything else is refused.
 langelixir012 | Connection options are accepted when the SDK sets no proxy or TLS option of its own.
 langelixir013 | A parameter with a null style falls back to the default style for its location.
@@ -752,33 +700,23 @@ langelixir014 | Exchanging a code on a copy of the authenticator readies the cop
 langelixir015 | A scheme authenticator keeps the endpoint URLs the spec declares.
 langelixir016 | Exchanging a code readies the authenticator without relying on the return value.
 langelixir017 | A scheme authenticator keeps the scopes the spec declares.
-langelixir021 | Closing a client works when its authenticator holds no resources to release.
-langelixir022 | A credential keyed to a name that is not a declared security scheme is refused with an argument error.
 langelixir023 | Closing a client releases the authenticator and each scheme credential exactly once.
-langelixir025 | Default headers default to an empty map when none are given.
 langelixir027 | A wall clock timeout is enforced while the call is waiting for its task to yield.
-langelixir028 | An auth cookie containing a character RFC 6265 forbids raises an argument error.
 langelixir030 | An auth cookie with a space, quote, comma, semicolon, backslash, control or non-ASCII character is refused.
-langelixir031 | Query parameters are appended to the request URL.
 langelixir032 | A multipart filename containing a carriage return or line feed raises an argument error.
-langelixir033 | A multipart filename containing a NUL byte raises an argument error.
 langelixir034 | Text decoded as UTF-16 without a byte order mark is read as big-endian.
 langelixir035 | A response body defaults to an empty string, not nil, when none is received.
-langelixir036 | A per-call timeout bounds that call, and a Retry-After longer than it is not waited for.
 langelixir037 | Call settings are read from the options struct, with explicit options winning and nil values left out.
 langelixir038 | Each 2xx status decodes as the response type declared for that status.
 langelixir039 | A 2xx status that no response row names decodes as the union type.
 langelixir040 | A Retry-After header given in seconds is read as a delay in milliseconds.
 langelixir044 | A credential that is not found in any source raises an error that names its variable.
 langelixir045 | The parameters of an authorization URL are written in a fixed order.
-langelixir047 | An empty token is rejected with an error.
 langelixir048 | The Basic and Bearer scheme authenticators delegate to the base authenticators.
 langelixir049 | A redirect from HTTPS to HTTP is the only change flagged as a downgrade.
-langelixir051 | An ISO 8601 time string is parsed into a time value under its bare type key.
 langelixir056 | The default transport implements the close operation.
 langelixir057 | The headers of a result default to an empty map.
 langelixir058 | A model without its own serialisation function is passed through unchanged as a body.
-langelixir059 | A model part in a multipart body is serialised through the configured serialiser under its wire names.
 langelixir060 | A value a standard library call cannot read raises a serialization error that carries its cause.
 langelixir061 | A string where a set is expected raises an error instead of passing the raw string through.
 langelixir062 | A list where a string-keyed map is expected raises an error.
@@ -786,111 +724,74 @@ langelixir063 | Every integer element of a map and of a nested grid decodes.
 langelixir064 | An inline enum value is serialised to its name.
 langelixir065 | Nested models and list elements keep their declaration order.
 langelixir066 | Each element of a list or set is encoded, and nil stays nil.
-langelixir069 | A time value is written as hours, minutes and seconds.
 langelixir070 | A zero fractional part of a time value is dropped when it is written.
 langelixir071 | A wire-cased property name is mapped back to its member name when decoded.
 langelixir072 | Each wire value is inverted to its typed value when converted.
 langelixir073 | A nested integer grid is written back out in the same shape.
 langelixir075 | An inline enum of a model exposes its declared members.
 langelixir076 | Each enum of a model exposes its declared members, including when two models share a name.
-langelixir077 | A property with the wrong type fails when the model is decoded.
 langelixir078 | Building a subtype without its discriminator value raises an error.
 langelixir080 | A model's external documentation text reaches its module docs verbatim.
 langelixir081 | An operation with no servers rejects a server option at call time.
-langelixir082 | A misspelt content type option is rejected rather than ignored.
-langelixir083 | A per-operation server variant resolves a value that is inside the variable's enum.
 langelixir084 | A string path parameter is percent-encoded exactly once, with no double encoding.
-langelixir086 | A 404 error names the request that failed.
 langelixir087 | Both variants of a generated operation call the hook once, with the operation's id.
-langelixir089 | An error response names the request that produced it.
-langelixir090 | A credential held by a scheme is used in preference to the client-level authenticator.
-langelixir091 | A mis-cased enum value raises rather than matching case-insensitively.
-langelixir092 | A byte value survives a round trip through base64 encoding and decoding.
-langelixir093 | A UUID whose segments have the wrong lengths is rejected on decode.
-langelixir095 | Closing an SSE stream frees its table and ends a read that is in progress
 langelixir098 | A later hook of a chain that exits or throws from start is reported to the observers already started as an exit or throw tuple
 langelixir100 | The helper modules of the SDK are hidden from the documentation of its public surface.
 langelixir104 | The properties of a nested multipart part are written in the declaration order of the model and are not sorted.
-langelixir105 | A line break in the name of a property of a nested multipart part is refused with the argument error.
 langelixir113 | An anyOf keeps every variant that decodes, even when the payload shares no key with it.
-langelixir119 | The text form of a JSON Lines stream counts the lines it read.
 langelixir121 | The factory of a multipart body is hidden from the documentation of BodySource.
 langelixir130 | A generic OAuth 2 authenticator requires its credentials and reads no environment variable.
 langgo001 | Multipart model part uses wire keys.
 langgo003 | Upload field accepts an io reader.
 langgo005 | Operation doc comments attach to the method.
 langgo007 | Operation doc ends with the method and path.
-langgo008 | Nested container operations decode typed leaves.
 langgo011 | Result holds struct data.
 langgo012 | Base http response public type name and fields.
 langgo013 | Base error dispatch.
-langgo014 | The response factory returns the class declared for a status with no call made
 langgo015 | Base form urlencoded wire format.
 langgo017 | Base retries anetwork error that happened before aresponse.
 langgo018 | Base per call timeout longer than the clients lets aslow response through.
 langgo019 | Base attach request context is kept once and ignores other errors.
 langgo024 | Client with token fails when acredential cannot be resolved.
 langgo025 | Composed schema food constructed from apointer stores the variant by value.
-langgo026 | Composed schema dry food null discriminator property is still rejected.
-langgo027 | Composed schema treatment marshal rejects avalue that is not avariant.
 langgo028 | Composed schema set avatar thumbnail request typed constructors name their variants.
 langgo029 | Composed schema model with returns acopy and leaves the receiver alone.
-langgo031 | Default client redirect method rewriting.
 langgo032 | Default client unit validate multipart field name rejects crlf.
-langgo033 | Default client unit drops303 content length on coerced get.
-langgo034 | Default client unit demoted get drops entity headers.
 langgo035 | Default client unit build httpclient transport has standard timeouts and no implicit proxy.
 langgo036 | Header selector is text mime.
 langgo037 | Header selector media type strips parameters and lowercases.
 langgo039 | Iso8601 marshal duration proto json hours minutes.
 langgo040 | Iso8601 marshal duration proto json seconds only.
-langgo041 | Iso8601 marshal duration proto json fractional seconds.
 langgo042 | Iso8601 marshal duration proto json nanos.
 langgo043 | Iso8601 marshal duration proto json negative.
-langgo045 | Iso8601 unmarshal duration proto json negative.
 langgo046 | Iso8601 unmarshal duration proto json rejects overflow.
 langgo048 | Iso8601 format time of day midnight.
 langgo050 | Iso8601 parse time of day invalid.
 langgo051 | Iso8601 time of day round trip.
 langgo054 | Metadata exact key wins over miscased duplicate.
 langgo057 | Model enums expose their allowed values.
-langgo059 | Oauth2 authorization code authenticator user auth wrapper authorization url carries declared scopes.
-langgo061 | Oauth2 implicit authenticator authorize url encodes scope spaces as percent20.
 langgo062 | Oauth2 token manager redacts stored tokens.
 langgo063 | Object serializer serialize nested model strings are not htmlescaped.
 langgo064 | Object serializer serialize additional properties are not htmlescaped.
 langgo065 | Object serializer serialize any of merged variants are not htmlescaped.
 langgo066 | Object serializer serialize set items are not htmlescaped.
 langgo067 | Object serializer serialize invalid type.
-langgo068 | Object serializer to path value nil.
 langgo069 | Object serializer to query value string slice tsv.
 langgo070 | Object serializer to query value string slice pipes.
 langgo071 | Object serializer stringify time.
 langgo072 | Object serializer stringify string pointer.
 langgo073 | Object serializer stringify nil string pointer.
 langgo074 | Object serializer stringify nil scalar pointers.
-langgo075 | Object serializer serialization error is catchable via errors as.
-langgo076 | Object serializer serialize declared enum value is written.
 langgo078 | Object serializer model equal different.
-langgo079 | Object serializer model equal map bearing model.
-langgo080 | Object serializer serialize nil emits null.
 langgo081 | Object serializer is jsonnull.
 langgo082 | Object serializer looks like jsondocument.
-langgo083 | Object serializer date time returns iso8601 string.
 langgo084 | Readme lint note names only the linters the config runs.
 langgo085 | Readme lint command checks the generated sources.
 langgo087 | Readme cancellation section describes the context parameter.
-langgo092 | Request option new call settings rejects anegative retry limit.
 langgo094 | Server configuration accessors expose immutable state.
-langgo095 | Server variable constructor copies enum slice.
-langgo096 | Skills upload parameters are documented as io reader.
 langgo099 | Trace context util concurrent set and inject is race free.
-langgo100 | Trace context util registered propagator is used.
 langgo101 | Trace context util propagator reads the span from the call context.
-langgo102 | Transport options user agent default then set.
 langgo103 | Value serializer serialize styled optional scalar pointers send their value.
-langgo104 | Value serializer serialize styled simple scalar path encodes slash.
-langgo105 | Value serializer serialize styled no style path encodes slash.
 langgo106 | Value serializer serialize styled pipe delimited pointer to slice.
 langgo107 | Value serializer serialize styled space delimited pointer to slice.
 langgo108 | Value serializer serialize styled form explode pointer to slice returns list.
@@ -902,96 +803,59 @@ langgo113 | Value serializer to string slice nil pointer is not array.
 langgo114 | Value serializer to string slice typed enum slice.
 langgo116 | Each per-scheme authenticator behaves the same way for its scheme | multi
 langgo133 | A model decoded straight through encoding/json reports a missing required key with the same error as the SDK deserializer
-langgo134 | A model decoded straight through encoding/json matches keys exactly, so a mis-cased key does not fill the declared field
 langgo137 | A Nullable field whose key is absent from the JSON stays unset
 langgo140 | A call that waits for the discovery request of another call leaves when its own context ends, and the session is read and changed without waiting for that request
-langgo155 | The package exposes the version of the SDK, and the telemetry scope carries it.
-langgo159 | A binary result keeps the bytes of a body that is sent as JSON.
 langgo971 | br and zstd are neither advertised nor decoded until the package codecs is imported
-langjava001 | Closing a client leaves a transport the caller injected open, so another client can reuse it.
 langjava002 | A default header the caller sets wins over the SDK header of the same name, whatever the case of the name.
 langjava004 | The https-to-http body refusal applies only to a downgrade; same-scheme and upgrading redirects are not refused.
 langjava005 | A non-ASCII multipart filename gets an RFC 5987 filename star that percent-encodes all but unreserved characters.
 langjava006 | An interrupted caller thread surfaces as a cancellation exception, never as an SDK error.
 langjava007 | Only idempotent methods, including QUERY, are replayable on a dropped connection; POST and PATCH are not.
-langjava008 | A POST whose connection drops before any response is sent once and raises a network error
-langjava009 | A GET whose connection drops before any response is replayed exactly once before a network error is raised.
 langjava010 | A connection closed after the headers raises a network exception that keeps the original cause.
 langjava013 | A request sent without default headers carries only the headers the caller passed for that request.
 langjava014 | An empty service token is rejected when the authenticator is built, before any request is made.
 langjava016 | A control character in a credential read from the environment is rejected when the authenticator is built.
 langjava017 | Each wrapper authenticator emits its key at the location its security scheme declares.
 langjava018 | Each wrapper kind reads only its own environment variable, so one kind never sees another kind's value.
-langjava019 | JSON request content is written literally, with its characters such as angle brackets and ampersands left as they are.
 langjava020 | A JSON number of the wrong kind for its field, such as a float for an integer field, is refused naming the value it saw.
 langjava021 | A whole number beyond the exact range of a double still decodes exactly into an integer field.
-langjava022 | An unset optional array field is left out of the serialized JSON rather than sent as null.
-langjava023 | An empty optional array in the JSON decodes to an unset field.
 langjava024 | A duration keeps all nine fractional digits when its nanoseconds need them.
 langjava025 | A duration drops the trailing zeros of its fractional seconds.
-langjava030 | A builder seeded from an existing object copies it with one property changed and every other kept.
-langjava032 | A collection property is copied on construction and exposed as an unmodifiable view.
-langjava033 | A builder refuses to build without a required property and names it in the error.
-langjava034 | Rebuilding from an existing object changes one property and keeps every other property.
-langjava035 | A property with a default keeps that default until it is set.
-langjava043 | Without per-call settings a call uses the plain send path with no overrides applied.
 langjava045 | An unknown response charset falls back to UTF-8 decoding.
 langjava046 | An optional array query parameter is serialized in the style its specification declares.
-langjava051 | The client routes each scheme's credential only to the operations that require that scheme.
 langjava052 | A tilde in a path parameter is left unencoded in the request path.
 langjava053 | A credential made only of control characters, such as a newline, reports as empty, not as a control-character failure.
 langjava054 | A token provider's result that already carries the bearer prefix keeps it exactly once.
-langjava055 | An equals sign in a path value is written unencoded.
 langjava058 | A composed schema with no matching branch throws a deserialization error.
 langjava061 | A failed first token exchange leaves no session behind and is not repeated.
-langjava062 | An API key built from the environment alone reads the key from its variable when none is passed.
 langjava063 | A 3xx response with an unusable or missing Location is returned to the caller untouched.
 langjava064 | A null path parameter beside a null required options object is the first violation reported.
 langjava066 | A client credentials wrapper reads both of its credentials from its own environment variables when none are passed.
 langjava078 | A Basic authenticator with no user name or no password is refused at construction instead of sending an empty credential.
 langjava081 | A NaN or an infinity in a path, query, header, cookie or form parameter is refused before anything is sent, with the text a JSON body gives.
-langjava084 | A renewal that fails after a 401 leaves the 401 as the answer instead of raising the renewal error.
 langkotlin001 | The generated scheme wrapper reads each of its credentials from its own environment variable
-langkotlin003 | An API key containing a line break or a NUL character is refused when the authenticator is built
 langkotlin004 | Two result values with equal fields compare equal and hash alike
 langkotlin005 | A transport failure raised end to end carries the request method and path that were sent
-langkotlin006 | A void operation ignores a success body that is JSON but not an object
 langkotlin007 | A generated basic scheme wrapper reads its user and password from its own variables
-langkotlin009 | A generated bearer scheme wrapper reads its token from its own environment variable
-langkotlin013 | A missing CA certificate file is rejected even when certificate verification is disabled
-langkotlin014 | A CA certificate file that holds no valid certificate raises an illegal argument error
 langkotlin015 | The built artifact declares a stable module name for consumers to depend on
 langkotlin017 | A composed wrapper serialises and deserialises back to an equal value
 langkotlin018 | A composed model missing a required property throws on decode
-langkotlin019 | A factory for a second variant wraps that variant and answers only its own accessor
-langkotlin020 | A union with no variant answers nothing from any accessor
 langkotlin022 | A redirect with an empty Location header returns the redirect response itself
 langkotlin023 | A redirect whose Location header cannot be parsed returns the redirect response itself
-langkotlin024 | A 3xx status outside the redirect set is returned without following its Location
-langkotlin026 | A timeout raised by the structured-concurrency timeout helper is not wrapped again
 langkotlin027 | A cancelled job surfaces its own cancellation and is not wrapped in an SDK error
 langkotlin029 | A model additional properties are read and written through its own accessor
 langkotlin030 | The additional properties constructor parameter is kept when the model is copied
 langkotlin031 | The spec directory of the generated project is compiled, run and linted by its own build
-langkotlin034 | A generated OAuth2 client credentials wrapper prefers its argument to its variable
 langkotlin035 | A generated OAuth2 password wrapper reads every credential from its own variable
-langkotlin036 | A non-finite expires_in value leaves the token stale
-langkotlin037 | A string value is serialised and deserialised as a plain string
 langkotlin038 | A null optional field is left out of the serialised object
 langkotlin039 | A bare number where a string field is declared throws on decode
-langkotlin040 | A quoted number where a long field is declared throws on decode
-langkotlin041 | A quoted number where an int field is declared throws on decode
 langkotlin042 | A float literal too large for its type is refused when a payload is decoded
 langkotlin043 | Undeclared keys are kept as additional properties inside a container element
 langkotlin044 | A strict JSON reader without the SDK module does not decode a contextual serializer
 langkotlin045 | A strict JSON reader with the SDK module decodes a contextual serializer
-langkotlin046 | Decimal values with different scales but equal value compare equal
-langkotlin048 | Two values with equal content compare equal
-langkotlin049 | A simple string parameter is sent without percent encoding
 langkotlin051 | A query value carries the raw JSON text
 langkotlin052 | The client routes each operation to the first declared scheme it holds a credential for
 langkotlin053 | A partial time value is sent in its shortened form
-langkotlin054 | A password grant wrapper whose refresh is rejected falls back to the original grant
 langkotlin062 | The artifact ships shrinker rules for every member the serializer reads by name
 langnode001 | An HTTP date in Retry-After is read as the seconds left until that moment
 langnode002 | An error constructor accepts an optional cause
@@ -1004,7 +868,6 @@ langnode015 | A cookie value that cannot be sent is refused before the request g
 langnode016 | A set parameter is expanded like an array in a query
 langnode018 | An inventory parameter element of the wrong type is rejected
 langnode019 | Binary request content is sent as raw bytes under the octet-stream media type
-langnode020 | An operation that requires security still sends the configured credential
 langnode021 | A request body missing a required field does not compile
 langnode023 | A fractional number in an integer map is rejected
 langnode025 | Either the client-level or the per-call signal cancels the merged request
@@ -1012,28 +875,20 @@ langnode027 | A request is never replayed for a scheme that has no replay suppor
 langnode029 | A scheme name never resolves to an Object.prototype member
 langnode031 | A token provider is used in place of the environment variable
 langnode033 | An asynchronous token provider is refused by the synchronous header getter
-langnode036 | An error thrown by start propagates unchanged
 langnode037 | A client built with an authenticator, default transport and a client-level signal works
 langnode039 | An operation uses the credential of the scheme its spec names
-langnode040 | A request already running finishes after close
 langnode042 | Generated usage notes import only values the entry point exports
-langnode049 | An empty API key is rejected at construction
 langnode050 | A discriminated oneOf variant with a wrong-typed field is rejected
 langnode051 | An anyOf composite is a constructable class
 langnode052 | An anyOf variant with a wrong-typed field is rejected
 langnode054 | The printable form of a configuration omits the signal
 langnode058 | A credential falls back to the environment when no value is passed
 langnode059 | A missing credential error names the variable when nothing supplies the value
-langnode062 | An empty CA certificate path file fails to parse
 langnode064 | A client used after close throws an invalid-state error
 langnode065 | Dot-jpg and dot-jpeg extensions map to image/jpeg
-langnode066 | A file with no extension falls back to application/octet-stream
-langnode067 | An unknown file extension falls back to application/octet-stream
 langnode068 | Dot-jpg and dot-jpeg extensions map to image/jpeg in a multipart form
-langnode069 | A multipart filename with no extension falls back to application/octet-stream
 langnode073 | Non-credential headers are not in the credential set
 langnode074 | A running request is cancelled through its own signal only
-langnode076 | A per-call timeout of null lifts the transport deadline during the backoff wait
 langnode078 | Two URLs with different origins are recognised as different origins
 langnode079 | A redirect status follows with the stated method and keeps or drops the body
 langnode080 | A maxRetries value of the wrong type is rejected
@@ -1044,33 +899,22 @@ langnode086 | Undeclared wire keys survive deserialization
 langnode087 | A constructed instance exposes its undeclared keys
 langnode088 | The undeclared-keys map is typed like an index signature
 langnode089 | The undeclared-keys map is not serialised as a data key
-langnode090 | The synchronous header getter throws rather than returning unauthenticated headers
 langnode091 | setAccessToken rejects a token containing a forbidden character
 langnode092 | The token request is form-encoded and asks for JSON
 langnode095 | The openid scope is always requested
-langnode097 | A discovery issuer that differs only by a trailing slash is accepted
 langnode098 | Discovery accepts loopback endpoints
 langnode099 | A scheme wrapper fails when built with a variable unset
 langnode100 | A scheme class is exported from the package entry point and extends its base
 langnode101 | The builder stores the supplied fetch and fetchOptions
 langnode102 | A plain request is performed via the global fetch
 langnode104 | SerializationError extends the generated error root and Error
-langnode105 | A Decimal field is emitted unquoted in a plain request body
 langnode106 | A numeric-looking string in a free-form map nested in a model stays a string
 langnode107 | A plain Decimal literal nested in a plain body is emitted unquoted
 langnode108 | A nested null field inside an object is omitted
 langnode109 | A valid nested tree decodes into model instances
-langnode110 | A wrong-typed field on a nested single model is rejected
-langnode111 | A wrong-typed field on a model inside an array is rejected
-langnode112 | Required-field checks apply to a nested model
-langnode113 | The unknown-enum check applies to a nested model
-langnode114 | A non-string element of a string set is rejected
 langnode115 | A non-string element of a string set on a nested model is rejected
-langnode116 | A set of numbers serializes in numeric order
 langnode117 | A nested uniqueItems array collapses into a set and keeps decimals as strings
 langnode118 | A nested type:number field decodes losslessly
-langnode119 | A quoted string for a type:number field is rejected
-langnode120 | A quoted string for a nested type:number field is rejected
 langnode121 | An integral JSON number is accepted for an integer field
 langnode122 | A model constructor keeps an int32 outside the range and decoding rejects it
 langnode123 | A non-Buffer thumbnail is rejected when decoded
@@ -1084,20 +928,11 @@ langnode132 | A PlainTime in a path value serializes to its ISO string
 langnode133 | A Duration from another Temporal implementation is recognised structurally
 langnode134 | A bare number without an s suffix is rejected as a duration
 langnode135 | More than nine fractional digits in a duration is rejected
-langnode136 | Each enum member keeps its exact wire casing on serialize
-langnode137 | Multiple extra properties all land at the top level
 langnode138 | A model constructor ignores an own __proto__ key in its data
 langnode139 | A model built from wrong-typed values raises nothing
 langnode140 | A model built without required fields raises nothing
-langnode141 | A model built with an unknown enum string keeps the string
-langnode142 | A model decoded from a valid payload carries the coerced values
-langnode143 | A required field of a copy is checked when the copy is decoded
-langnode144 | A string is returned exactly as given
-langnode146 | A date leaf keeps a null so a nullable container is not corrupted
-langnode147 | A double leaf accepts a finite number
 langnode148 | A double leaf refuses an overflowing number
 langnode149 | A null double leaf is refused unless the element is nullable
-langnode150 | An array is matched element by element
 langnode151 | A model enum accepts its literal wire values and keeps member access
 langnode152 | An array of models rejects a value of the wrong kind
 langnode153 | An element of an array of models rejects a wrong kind
@@ -1112,10 +947,7 @@ langnode161 | Decoding a malformed value fails with a serialization error
 langnode162 | A plain date value is accepted
 langnode163 | A non-plain-date value is not accepted as a plain date
 langnode165 | A date leaf refuses a wrong-kind value
-langnode166 | An availability enum value round-trips through its member
 langnode167 | An enum wire value decodes to a member and re-encodes
-langnode168 | A null value returns undefined
-langnode171 | A simple-style path value of the wrong kind is rejected
 langnode173 | Each style with each explode setting serializes as defined
 langnode176 | A whole number written with an exponent or a trailing zero is refused like a fraction
 langnode177 | An int64 bigint is written back as a bare JSON number with every digit
@@ -1127,7 +959,6 @@ langnode184 | A bearer token from a provider function is obtained again for each
 langnode199 | A line break in a multipart name is refused at every depth
 langnode213 | A plain number query parameter is an exact Decimal.
 langnode214 | A null in an object literal body is written where the model writes it.
-langnode875 | A call that carries its own Authorization header is left alone when it is challenged
 langphp001 | An object without a string form is stringified through its fallback rather than failing.
 langphp002 | A forward slash in a serialized string is written without escaping.
 langphp003 | A string leaf inside a container keeps its text and is never parsed as JSON again.
@@ -1141,16 +972,12 @@ langphp011 | A model container leaf given as an object deserializes into the mod
 langphp012 | A byte field rejects base64 that is not strict RFC 4648 text.
 langphp013 | A byte list element rejects base64 that is not strict RFC 4648 text.
 langphp014 | A GET request is sent through the PSR-18 client and its response is returned to the caller.
-langphp017 | No request-id header is sent when request ids are disabled.
 langphp024 | Primitive multipart parts are plain text and only model parts are sent as JSON.
 langphp026 | Data methods declare the language's native return type rather than a generic one.
 langphp028 | A binary response is returned as decoded bytes and not as a base64 string.
 langphp029 | A date-only query parameter is sent without a time component.
-langphp030 | A required cookie parameter is sent when a value is supplied.
 langphp032 | The OpenID Connect authenticator masks its client secret in debug output.
-langphp033 | A third global server keeps its URL, description and variable through a round trip.
 langphp034 | A multipart text part carries only a Content-Disposition header.
-langphp035 | The retry backoff doubles from half a second up to a cap of eight seconds.
 langphp036 | A date-only cookie value is written as yyyy-mm-dd.
 langphp037 | Each date in a query array is written as yyyy-mm-dd.
 langphp038 | A date-time query value keeps its time when no date marker is present.
@@ -1161,7 +988,6 @@ langphp044 | The test runner configuration runs the hand written spec directory 
 langphp048 | A secret constructor parameter is marked sensitive so its value is hidden from stack traces and dumps.
 langphp049 | An explicit API key takes precedence over the environment variable and a key provider.
 langphp050 | The base authenticator class reads no environment variable.
-langphp051 | The printable form of a bearer authenticator never shows its token.
 langphp052 | An operation with no security sends no API key even when one is configured.
 langphp053 | A typed error is caught by a catch of the SDK base exception class.
 langphp054 | A bare path or query-only target reduces to the path.
@@ -1169,27 +995,19 @@ langphp058 | A composite authenticator applies the headers, query parameters and
 langphp059 | A composite authenticator takes its host from its first member.
 langphp060 | A composite authenticator with no members is refused.
 langphp061 | An anyOf variant with only numeric additional properties serializes as an object.
-langphp063 | A result carries its payload, headers and status together.
 langphp064 | A configured CA certificate is the only trust anchor, so an unrelated CA rejects the server.
-langphp066 | A server variable exposes its default value.
 langphp067 | Non-ASCII text in a serialized string is written literally and never as unicode escapes.
 langphp068 | A hook that returns no observer is skipped while the other hooks still finish.
-langphp077 | A format byte model field holding malformed base64 fails decoding with a serialization error.
-langphp078 | A format byte list element of a model holding malformed base64 fails decoding with a serialization error.
 langphp079 | A format byte model field holding url-safe base64 fails decoding with a serialization error.
 langphp084 | Two union variants of one type have a factory, a test and a reader each, the second set numbered from 2.
 langphp091 | An operation sends a path value percent-encoded exactly once.
-langphp860 | A bounded read of a stream returns the buffered response: the status, the headers, and the text or the base64 text of a binary body.
-langphp861 | The replay after a 401 is part of the call: it has the retries that the first send left.
 langpython002 | Path parameter doc carries the required label.
 langpython003 | Every constructor chains the given cause.
 langpython006 | An incomplete request attachment is ignored.
 langpython009 | Empty headers pass through as empty dict not none.
 langpython010 | Present headers pass through.
-langpython011 | Status 201 decodes the second schema even when the body fits both.
 langpython012 | With http info keeps the status and the decoded union.
 langpython013 | A query parameter name with reserved characters is percent encoded.
-langpython014 | Non ascii query text is sent as percent encoded utf8.
 langpython015 | Non ascii form text is sent as percent encoded utf8.
 langpython016 | Get auth headers runs off the event loop thread.
 langpython017 | Sentinel is identity distinct from none.
@@ -1198,39 +1016,25 @@ langpython019 | The first credential the client holds is returned.
 langpython020 | A scheme credential is given the apis transport when it needs one.
 langpython022 | Non form data multipart body stays a parts dict.
 langpython023 | Form bool field serializes lowercase.
-langpython024 | Unexpected content type names the operation.
 langpython025 | Operation has no base url parameter.
-langpython026 | Format date path param is date only.
 langpython027 | Control characters fail closed before the transport.
 langpython029 | Templated variant substitutes every variable.
 langpython030 | Multi server operation offers each server.
 langpython031 | Request goes to the regional server of a multi server operation.
-langpython032 | A retryable status is sent again.
 langpython033 | The backoff waits before the retry.
 langpython034 | A basic authenticator compares by identity, so two instances with equal credentials are unequal and hash apart.
-langpython035 | Rejects empty token.
-langpython036 | Token is not leaked in repr.
-langpython037 | A refused password is named as the fault.
-langpython039 | A bearer authenticator compares by identity, so two instances with equal tokens are unequal and hash apart.
 langpython041 | A chain is a call hook.
-langpython044 | No response means no headers rather than an empty map.
 langpython045 | A token and a token provider together are rejected.
-langpython046 | The default authenticator alone is enough.
 langpython047 | The scheme credentials are keyword only.
 langpython050 | The transport is released when the last of several requests ends.
 langpython052 | The variant tuple follows the declaration.
 langpython053 | Second variant match returns value.
 langpython054 | The positional form takes exactly one argument.
-langpython055 | Repr keeps the base url and other header values.
-langpython059 | The environment fills a value that was not passed.
 langpython060 | Strips credential named headers on a cross origin hop.
 langpython061 | Extracts charset parameter.
-langpython062 | Emoji name gets a single underscore.
 langpython063 | Text mode file is rejected not silently reencoded.
 langpython064 | Explicit str tuple content is rejected.
-langpython065 | 308 downgrade with body raises.
 langpython066 | A pool manager that does not follow redirects is accepted.
-langpython067 | 302 post to get drops content length.
 langpython068 | 302 bodyless post to get drops the zero content length.
 langpython069 | Parent segment is removed.
 langpython070 | Current segment is removed.
@@ -1240,11 +1044,9 @@ langpython073 | Absolute url is returned verbatim.
 langpython074 | Unparseable location resolves to none.
 langpython075 | Direct pool keeps ten connections per host.
 langpython076 | Proxy pool keeps ten connections per host.
-langpython077 | Close is idempotent.
 langpython079 | Frame with content size decodes.
 langpython080 | Close clears the pool manager the client created.
 langpython081 | These statuses are not retried.
-langpython083 | An exhausted deadline times out without sending.
 langpython084 | An unrelated connection failure is not a timeout.
 langpython086 | Field name kwargs bucket is spread not nested.
 langpython088 | Make test runs the configured testpaths not only the test directory.
@@ -1256,20 +1058,16 @@ langpython101 | The options object carries the per call settings.
 langpython102 | Instances differing only in additional properties are not equal.
 langpython103 | Omitting the token url raises.
 langpython104 | Credentials cannot be reassigned. | multi
-langpython105 | A client-credentials OAuth2 authenticator compares by identity, so equal settings never compare equal.
 langpython106 | Omitting the token url username and password raises.
 langpython107 | Omitting only the password raises.
-langpython109 | A password OAuth2 authenticator compares by identity, so equal settings never compare equal.
 langpython110 | Container datetime accepts a long fraction.
 langpython111 | Awaredatetime alias rejects naive.
 langpython112 | List of datetime rejects naive element.
 langpython113 | Line and paragraph separators DEL slash angle brackets and ampersand are written literally in a bare string
-langpython114 | A quoted number is refused for a numeric field
 langpython115 | Host only url keeps no trailing slash.
 langpython116 | Default port and host case preserved.
 langpython117 | Encode writes every digit unquoted.
 langpython118 | A list of models keeps the exact digits.
-langpython119 | Decode rejects a quoted number.
 langpython120 | Constructor rejects a string.
 langpython121 | Frozenset serializes as json array.
 langpython122 | Top level set serializes as json array.
@@ -1277,14 +1075,9 @@ langpython123 | Sanitize set returns list.
 langpython124 | List of models emits bytes as base64.
 langpython125 | Keeps empty slot for null array element in pipes.
 langpython126 | Keeps empty slot for null array element in multi.
-langpython127 | The strict flag does not leak onto other models.
-langpython128 | Undeclared keys are kept on each value of a map.
 langpython129 | A free form null stays null.
-langpython130 | Serialize nan raises.
 langpython131 | Serialize infinity raises.
 langpython132 | Serialize negative infinity raises.
-langpython133 | Deserialize infinity raises.
-langpython134 | Model double field is frozen and still rejects a non finite value.
 langpython135 | A non finite double never reaches the wire.
 langpython136 | Serialize non finite decimal number raises.
 langpython137 | Serialize decimal number beyond double range is exact.
@@ -1292,30 +1085,17 @@ langpython138 | An unknown enum string is kept as given.
 langpython140 | The attribute name and the wire name both work when a value is kept.
 langpython142 | A required argument left out raises a type error.
 langpython143 | The other values of a model with a kept value are unchanged.
-langpython144 | A model with a kept value is still frozen and hashable.
 langpython145 | A map model keeps a wrong value and the unknown keys.
 langpython146 | Model validate still validates.
 langpython147 | A composed wrapper is frozen and hashable.
 langpython148 | Stringify time drops a sub millisecond part.
-langpython149 | Stringify duration with days.
 langpython150 | Serialize duration in dict.
 langpython151 | Bare integer duration is rejected.
 langpython152 | Non ascii digits are rejected.
 langpython153 | Member value is an int.
-langpython154 | Deserialize yields correct member.
 langpython155 | Scalar byte serializes to base64.
-langpython156 | Scalar byte decodes from base64 string.
-langpython157 | Constructing with bytes that look like base64 keeps them.
-langpython158 | Copying the decoded value is stable.
-langpython159 | Serializing base64 encodes the raw bytes.
-langpython160 | Pet passport thumbnail and scans round trip.
 langpython161 | Malformed base64 is rejected inside an array and a map.
 langpython162 | Non string constructor value is rejected.
-langpython163 | String wire value is still accepted.
-langpython164 | Integral value coerced to float.
-langpython165 | Fractional value still parses.
-langpython166 | Nested array round trips.
-langpython167 | Nested array of integers rejects a quoted leaf.
 langpython168 | Integers are still accepted.
 langpython169 | Scalar response rejects a value of another type.
 langpython170 | Known referenced enum value accepted.
@@ -1331,28 +1111,14 @@ langpython179 | Direct validation still accepts the attribute name for an extras
 langpython180 | Decoding a response with the deprecated field does not warn.
 langpython181 | Serializing the deprecated field does not warn.
 langpython182 | The whole models package imports with the look around pattern.
-langpython183 | Repr still masks the password.
 langpython184 | Matching value is accepted on construction.
 langpython185 | Non matching value is accepted on decode (D210).
 langpython186 | Non matching value is kept by the constructor.
-langpython187 | A payload nested past the depth limit is refused.
-langpython188 | A loopback http endpoint is accepted.
-langpython189 | It builds from its environment variables alone.
-langpython190 | A missing credential names its variable.
-langpython191 | The environment supplies the token.
-langpython192 | The environment supplies the username and password.
-langpython193 | The environment supplies the key.
 langpython195 | All is an immutable tuple.
-langpython196 | Repr keeps other default header values.
 langpython197 | A datetime for a styled date parameter sends only the date.
-langpython200 | Query value is left for the query builder.
-langpython201 | Simple exploded assigns each property.
-langpython203 | A hook that returns nothing is skipped when the call finishes.
 langpython204 | A cancelled call is recorded with the cancelled error type.
-langpython205 | An unknown parameter style falls back to the plain value form.
 langpython206 | A date value is written as year, month and day with no time part.
 langpython207 | Each model property is written under its own name as the key.
-langpython208 | A nested object used as a leaf value is a serialization error.
 langpython216 | Python accepts a value outside the declared constraints at decode (D210).
 langpython218 | A refused token is dropped on a worker thread, so the event loop never waits for a token request of another call
 langpython222 | An anyOf value equals another that writes the same JSON through a different number of variants, and their hashes are equal.
@@ -1370,7 +1136,6 @@ langpython251 | The async transport stops reading a body that passes the size li
 langpython252 | The timeout of the async transport covers the headers and the body.
 langpython253 | A streamed body on the async transport that falls silent raises the idle timeout.
 langpython254 | Cancelling the task or the client token drops the connection of the async transport.
-langpython255 | The client token ends an open stream of the async transport.
 langpython256 | Closing a client with the async transport ends its streams and lets a running call finish.
 langpython257 | The async transport is off by default and chosen with the transport options.
 langpython258 | Choosing the async transport without httpx names the extra to install.
@@ -1387,15 +1152,12 @@ langruby005 | A form-urlencoded body omits optional properties that the caller d
 langruby007 | A deprecated parameter is marked on its generated options class
 langruby008 | The generated YARD documentation declares a binary download as a StringIO
 langruby009 | The generated RBS signatures declare a binary download as a StringIO
-langruby010 | A server URL with explicit enum variable values forms the templated URL from the chosen values
-langruby011 | A Set of labels expands into one query pair per element when sent as a query
 langruby012 | The generated Options object carries only the per-call settings and no transport state
 langruby013 | An operation with no parameters still takes no argument at all
 langruby014 | A nil required account is refused before the request is sent
 langruby016 | A result object does not freeze the hash the caller passed in
 langruby019 | ISO-8859-1 basic credentials are transcoded to UTF-8 before they are encoded
 langruby020 | Each validation rejection names the offending part
-langruby021 | The token is redacted from inspect and to_s output
 langruby023 | The values describing a call are exposed as frozen values
 langruby024 | Each library file path names exactly the constant it declares
 langruby026 | A composed-schema variant can be built through its typed factory and another type is rejected
@@ -1411,7 +1173,6 @@ langruby040 | A retryable status response is returned once the retries are spent
 langruby041 | A status response that is not retryable is not retried
 langruby042 | The generated gem does not declare the faraday follow_redirects gem
 langruby043 | The runtime's default gems are declared in the gemspec
-langruby046 | An access token that is missing, empty or of the wrong type is reported as missing
 langruby048 | A bare epoch number is rejected as a date-time
 langruby049 | An array body where an object model is expected raises a serialization error
 langruby050 | An array where a nested model is expected raises a serialization error
@@ -1423,26 +1184,20 @@ langruby055 | Enum constants are frozen strings
 langruby056 | The VALUES list of an enum contains every constant and is frozen
 langruby057 | Serializing positive infinity raises
 langruby058 | Serializing negative infinity raises
-langruby059 | Stringifying a time of day emits HH:MM:SS
 langruby060 | A time of day value passes through type conversion unchanged
 langruby061 | An ISO8601 duration value passes through type conversion unchanged
-langruby062 | A known value of a referenced enum field is accepted
 langruby063 | A free-form number is kept as a float
 langruby065 | A present value for a nullable property is decoded as given
 langruby066 | An out-of-range duration string is refused
 langruby075 | The generated authenticators can be found in the gem
 langruby076 | Scheme authenticators take positional arguments like their base authenticators
 langruby078 | A Bearer scheme wrapper takes its token provider after the variable
-langruby087 | A supplied connection is kept as the transport connection
-langruby088 | Transport options default to no connection
 langruby089 | A value that is not a connection object is rejected as a connection
-langruby090 | A password refused at construction for containing a NUL byte names the password in its error
 langruby097 | The SHA-256 implementation is loaded with the authorization code authenticator, because loading it on first use races between threads
 langruby099 | Closing the client closes the kept-alive socket it holds.
 langruby100 | A body shorter than its Content-Length on a kept-alive connection is a network error, not a short success.
 langruby101 | The gemspec does not depend on the set gem, because Set is a core class.
 langruby117 | Cancelling the client-level cancellation token ends the wait of a device flow poll.
-langruby118 | A binary return type gets a JSON string, array or scalar body as the bytes that arrived.
 langrust001 | A body that is already serialized JSON text is sent without being serialized a second time
 langrust004 | Date-time values convert to and from the standard date library type without losing the instant
 langrust006 | A date-time path parameter is written as its canonical string
@@ -1453,22 +1208,12 @@ langrust010 | A charset parameter is read from a content-type value, including q
 langrust012 | An optional map of byte arrays is written with its keys in ascending order when present
 langrust014 | Deep-object query pairs follow model declaration order and map keys sort ascending
 langrust015 | A JSON object decodes into a map of its values
-langrust016 | Taking the data out of a result consumes the result and returns the payload
-langrust017 | A 400 response is dispatched to the bad request error kind
-langrust018 | A 401 response is dispatched to the unauthorized error kind
 langrust019 | A 403 response is dispatched to the forbidden error kind
-langrust020 | A 404 response is dispatched to the not found error kind
-langrust021 | A 422 response is dispatched to the unprocessable entity error kind
-langrust022 | Query parameters are serialized into the request URL in the declared style
-langrust023 | A 409 response maps to the conflict error kind
 langrust024 | A 429 response maps to the too many requests error kind
-langrust025 | An unlisted 4xx status maps to the generic client error kind
 langrust029 | Typed error wrappers expose their payload only through accessors
 langrust030 | All retry attempts of one call share a single deadline
-langrust031 | A string enum displays its wire value
 langrust032 | A subtype's default discriminator value is its mapped value
 langrust033 | A variant with a default value serializes with that default
-langrust034 | A content-encoded property is written as base64 on the wire
 langrust035 | A client built around a caller-supplied transport sends its requests through that transport
 langrust036 | Reserved characters in an allow-reserved query value stay literal on the wire
 langrust037 | A redirect to a non-HTTP scheme is reported as an error carrying the status
@@ -1477,16 +1222,13 @@ langrust040 | The authorization code scheme wrapper sends each grant to its decl
 langrust043 | A cancelled code exchange keeps the discovered delegate for later calls
 langrust044 | The OpenID Connect authenticator is safe to share across threads
 langrust045 | A text plain reply is returned as text
-langrust048 | Accessors return the state the value was constructed with
 langrust049 | A group constructs with no arguments
 langrust052 | The creation lock is released when the guarded work panics
 langrust053 | The creation lock is released when the guarded work returns
 langrust054 | A panic payload is reported whether it is a string or an owned string
-langrust055 | A user agent set on the transport options is applied to requests
 langrust057 | A CA certificate block with invalid DER content is rejected
 langrust058 | A CA certificate block that is not an X.509 certificate is rejected
 langrust059 | A CA certificate block without an end line is rejected
-langrust060 | The client reports its retry budget to each call
 langrust061 | An API error exposes the parsed error body of the response
 langrust062 | An API error reports its kind as the open API error variant
 langrust063 | A server error is an API error and chains to it
@@ -1504,21 +1246,16 @@ langrust077 | Generic error wrappers refuse a status that does not belong to the
 langrust078 | The operation error resolves every HTTP variant to its API error
 langrust079 | The operation error has no API error for any other variant
 langrust080 | The operation error and its kind view can be matched by variant
-langrust082 | The explicit token is the one sent, never one read from the environment
 langrust094 | The operation error sorts a boxed error into the variant that names its type, and any other error into Other with its text kept
 langrust097 | A lifetime written as a string is digits with an optional fraction after a dot, and any other text is no lifetime
 langrust105 | The SDK version is a public constant and is the version of the package
 langrust110 | A token supplied through a provider function is obtained again for each request.
 langrust113 | ApiStreamResponse.readBounded is public and returns an ApiHttpResponse with the status, the headers and the text it read, like every other SDK.
 langrust114 | The HTTP client the transport options carry sends the requests.
-langswift003 | A refused loopback connection with no response raises a network error with status zero that keeps the transport error
-langswift005 | Attaching request context to an error a second time does not replace the first request's method and path
 langswift006 | A filename with a character outside the Basic Multilingual Plane becomes one underscore in the ASCII fallback and four UTF-8 bytes encoded
 langswift009 | When one header layer holds two spellings of a name the same value wins on every merge
 langswift010 | An allow-reserved query value keeps reserved characters but percent-encodes hash and brackets
-langswift011 | A per-call timeout of zero is rejected with a configuration error
 langswift012 | A success response with an empty body and a status other than 200 has no data but keeps its status
-langswift013 | A failing token provider fails the request with its own error rather than sending an empty credential
 langswift014 | A bearer authenticator built from a token provider does not show the token in its description
 langswift015 | A debugger dump of a basic authenticator does not reveal the password
 langswift019 | A type-erased value holding a dictionary compares and hashes independently of key order
@@ -1526,7 +1263,6 @@ langswift020 | The spec directory is part of the test target so its files ship w
 langswift021 | A token provider is called before every request and takes precedence over the environment token
 langswift022 | An environment variable supplies the credential when none is passed explicitly
 langswift024 | A media type is JSON when it is application/json or uses a structured JSON suffix
-langswift025 | A redirect is followed to its target when redirects are enabled
 langswift026 | A multipart form body with a text field and a file part is sent as multipart form data
 langswift027 | Scalar multipart parts of every numeric width are sent as text
 langswift028 | A response body with bytes that are not valid UTF-8 decodes without failing
@@ -1537,7 +1273,6 @@ langswift036 | A streamed body whose original is empty is treated as an empty bo
 langswift037 | A caller-supplied session still applies the redirect rules
 langswift041 | Copying a recursive model keeps its child and can clear it
 langswift049 | A request made before the code is exchanged fails with the canonical message
-langswift055 | A non-exploded array query value joined with pipes separates its elements with vertical bars
 langswift056 | A list of strings converts to a list of strings unchanged
 langswift057 | A boundary date-time string passes through decode and encode unchanged
 langswift058 | A fractional number in a 64-bit integer field is rejected at decode
@@ -1547,24 +1282,17 @@ langswift061 | Number-looking text inside a string value is kept as text and not
 langswift063 | A duration string without its seconds suffix is rejected
 langswift064 | A duration string with a unit designator such as days is rejected
 langswift065 | A value that construction accepts but that is not an absolute URI is refused when decoded
-langswift066 | An integer beyond the 64-bit range is rejected at decode
 langswift067 | A nested array of integers with a wrongly typed element is rejected
 langswift068 | A server configuration description defaults to an empty string
-langswift069 | A server variable stores its default value
-langswift071 | A caller-supplied session is kept by the transport options
-langswift072 | A nil proxy clears a proxy set earlier and an empty proxy string is rejected
 langswift074 | Each documentation comment in the generated sources is one contiguous block above its attributes
 langswift078 | A hook given to the client fires with a supplied transport
 langswift083 | A per-call max retries replaces the transport limit
 langswift084 | EncodeCookieValue keeps only the unreserved set literal
-langswift085 | An ipv4 or ipv6 address parameter is written as its text unchanged
 langswift092 | A header is sensitive when its name is on the list or contains key, token or secret, and Accept, User-Agent and X-Request-ID are not
 langswift094 | A positive offset keeps the instant and is written in UTC
-langswift099 | A renewal that fails with an error of the SDK after a 401 leaves the 401 as the answer.
 langswift107 | A union built from a value that is not one of its variants is nil.
 langswift109 | A bearer token comes from the argument, else the environment variable, and one found in neither names the variable.
 langswift110 | Basic credentials come from the arguments, else their environment variables, and one found in neither names the variable.
-langswift112 | A binary return type gets the raw bytes of a JSON body that is an array or a scalar.
 langswift119 | The redirect settings of the options apply to a caller-supplied session.
 langswift120 | A streamed call that times out as its connection closes ends with the timeout and never aborts the process.
 lifecycle001 | The client exposes every API group
@@ -3037,6 +2765,7 @@ streaming043 | A multipart body whose last part has no closing delimiter is stil
 streaming044 | A multipart/mixed response with no boundary is a serialization error
 streaming045 | A JSON stream is read in the framing of its response Content-Type, and in the declared one when the type names none
 streaming046 | A negative length given to a request body is refused with one text and the argument error of the language.
+streaming047 | Closing an SSE stream ends a read that is in progress
 streaming800 | Cancelling the client-level cancellation token while a streamed body is open aborts the next read with the cancellation error, never a timeout
 streaming801 | A null item of a JSON Lines or JSON sequence stream raises the serialization error naming its line or record | multi
 streaming960 | The WithStreamingResponse method of a JSON operation returns when the headers arrive with the status, the headers and the unread body
@@ -3245,31 +2974,22 @@ langcsharp902 | Deserialize keeps an undeclared key of an open model
 langcsharp903 | Deserializing a map of pets keeps every field of each value
 langcsharp906 | A call hook can replace the idempotency key and every retry repeats it
 langcsharp908 | A null required form field is refused by its name
-langcsharp909 | A header set on an inventory call is sent with it
 langdart901 | A retry that never answers ends in a timeout on the injected clock
 langdart902 | The query scheme wrapper exposes its key only as a query parameter
-langdart903 | The response factory picks the exception class by the status
 langdart904 | The query parameters of the client authenticator reach a secured call
-langdart908 | Copy with an explicit null clears a nullable field
-langdart909 | An undeclared key on a model that permits it is ignored
-langdart910 | An enum fromJson call refuses an unknown value and reads a known one
 langelixir901 | The exception list of the SDK holds the typed errors
 langelixir902 | An API key read from the environment is not read again later
 langelixir903 | Basic credentials are read once, and a passed username mixes with the environment password
-langelixir904 | An empty environment variable of the generic bearer authenticator is refused
 langelixir906 | The retryable status check refuses statuses outside the retryable set
 langelixir911 | An empty object resolves to the variant of an anyOf or a oneOf built from it
 langelixir912 | A nil element keeps an empty slot in a joined list
 langelixir913 | A model that allows additional properties keeps its undeclared keys
 langelixir914 | Credential origins given as a plain string are refused with an argument error
 langgo901 | An authentication GET is retried under the transport retry settings and an authentication POST is sent once
-langgo902 | A typed not found error is the branded root and exposes its status code
 langgo905 | The message of an error built from invalid bytes shows each as U+FFFD
 langgo909 | Nil options of an operation with a required query parameter are refused before any request
 langgo914 | Merging and removing a header ignores the case of its name
 langgo915 | A float is stringified with its sign and fraction
-langgo916 | A date-time is stringified with its time of day
-langgo917 | A nil path value serializes to an empty string
 langjava900 | A serialization error is a runtime error under the root error of the SDK
 langjava901 | A duration with one nanosecond keeps nine fraction digits on the wire
 langjava902 | A bearer token provider is called for every read of the headers
@@ -3285,16 +3005,11 @@ langjava913 | A boolean given to a string field is refused on decode
 langkotlin906 | A Retry-After date is counted from the clock when the response arrives, so time already spent shortens the wait
 langkotlin908 | A quoted value given to a boolean field is rejected on decode
 langkotlin910 | A missing API key with no environment value fails naming the variable
-langkotlin911 | A dot segment value in the simple path style is refused
 langkotlin913 | A union wrapper built from a Medication holds a Medication
 langkotlin907 | A number given to a boolean field is rejected on decode
-langnode901 | A client built from an empty token variable is refused
-langnode902 | Concurrent reads of a cold token manager share one token request
 langnode903 | The retry after value of an exception counts down on the injected clock
 langnode904 | An attempt that outlasts the call timeout leaves no time for a retry
 langnode906 | Every call gets its full number of retries again
-langnode910 | Serializing a null value writes the JSON literal null
-langnode911 | A null status in a plain object is left off the wire
 langnode912 | A required field missing deep in a tree is named with its path
 langnode913 | A plain time is written as its wire text in a query value
 langnode914 | A whole hour duration is written in seconds
@@ -3304,19 +3019,13 @@ langnode918 | Reattaching additional properties keeps only the undeclared keys
 langnode919 | A free form object field keeps its entries on decode
 langnode920 | A serialized byte scalar is one base64 string not a list
 langphp971 | The implicit authorize URL percent-encodes the configured scopes
-langphp972 | An empty environment token of the first bearer scheme fails naming its variable
-langphp973 | An unset or empty environment key of the header API key scheme fails naming its variable
 langphp976 | A first attempt that uses up the whole retry budget is not retried
-langphp977 | A redirect of a streamed call past the header deadline is not followed
-langphp978 | A body that claims gzip and is not gzip raises an API error
 langphp979 | A model copied with a null property holds null
 langphp980 | A lenient model drops undeclared keys from the decoded object
 langphp981 | A base64 string decodes into the bytes it stands for
 langphp983 | A null element of a typed container is rejected on decode
 langphp984 | A null element of a multi query array becomes an empty value
-langphp985 | A null value serializes to the JSON text null
 langphp986 | A set query parameter in csv format is joined with commas
-langphp987 | Building an anyOf model from unmatched data raises a value error
 langpython904 | An allowReserved object wraps each of its values
 langpython905 | A model with additional properties keeps an undeclared key
 langpython906 | A time inside a map is written as a clock time
@@ -3325,17 +3034,11 @@ langpython908 | A timedelta is written as a number of seconds
 langpython909 | A duration of one extra microsecond keeps six fraction digits
 langruby901 | The faraday follow_redirects middleware is never loaded
 langruby902 | A Retry-After longer than the timeout budget is not attempted
-langruby904 | Deserializing a missing body yields no model
 langruby905 | A joined response header line keeps both of its parts
-langruby907 | A bare date serializes as an ISO 8601 date string
 langrust901 | A spent deadline fails a transport call with a timeout
 langrust905 | Serializing no body yields no bytes
-langrust908 | An allowReserved value encodes a space and keeps a colon
-langrust909 | An empty array joins to an empty string
 langrust912 | A header spelled twice is sent once and the later layer wins
 langrust913 | A missing value converts to empty query text
-langswift900 | The credential helper prefers an explicit value over the environment
-langswift901 | The implicit authorization URL keeps the fixed parameter order with state
 langswift904 | A documented call that is refused gives a typed error body
 langswift906 | A buffered call whose headers never come is ended by the injected clock
 langswift909 | The charset parameter name is read without regard to case
@@ -3580,7 +3283,7 @@ merged237 | Every development dependency the generated tests use is declared in 
 merged238 | Every intermediate response of a followed redirect chain is released
 merged239 | Every named client factory passes the default query parameters on
 merged240 | Every redirect response is released when the redirect budget runs out
-merged241 | Exactly the five redirect statuses are followed and no other status is
+merged241 | Exactly the five redirect statuses are followed and no other status is | multi
 merged242 | Generated documentation text carries no escaped characters
 merged243 | Genuine examples declared in the spec are still documented
 merged244 | Malformed basic credentials are rejected when the authenticator is built

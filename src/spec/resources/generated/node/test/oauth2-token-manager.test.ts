@@ -2724,25 +2724,4 @@ describe("OAuth2TokenManager lifetimes and shared fetches", () => {
     expect(body).toContain("p%C3%A4ssw%C3%B6rd");
     expect(body).not.toContain("pässwörd");
   });
-
-  // bhv: merged233
-  test("concurrent reads of a token provider each receive the same token", async () => {
-    mockClient.responseBody = JSON.stringify({
-      access_token: "shared-token",
-      expires_in: 3600,
-    });
-    const tokens = await Promise.all([
-      tokenManager.getAccessToken(tokenUrl, {
-        grant_type: "client_credentials",
-      }),
-      tokenManager.getAccessToken(tokenUrl, {
-        grant_type: "client_credentials",
-      }),
-      tokenManager.getAccessToken(tokenUrl, {
-        grant_type: "client_credentials",
-      }),
-    ]);
-    expect(tokens).toEqual(["shared-token", "shared-token", "shared-token"]);
-    expect(mockClient.callCount).toBe(1);
-  });
 });

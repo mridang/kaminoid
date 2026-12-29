@@ -752,6 +752,7 @@ class EventStreamTest {
         }
     }
 
+    @Tag("streaming047")
     @Test
     @DisplayName("closing an SSE stream ends a read that is in progress")
     fun closingAnSSEStreamEndsAReadThatIsInProgress() {

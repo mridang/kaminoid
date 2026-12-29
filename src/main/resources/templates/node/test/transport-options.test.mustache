@@ -48,15 +48,6 @@ describe('TransportOptions', () => {
     expect(new TransportOptions({ ...directOptions, maxRetries: 3 }).maxRetries).toBe(3);
   });
 
-  // bhv: merged229
-  test('changing a builder after build leaves the object it built unchanged', () => {
-    const builder = TransportOptions.builder().maxRetries(2);
-    const built = builder.build();
-    builder.maxRetries(9);
-    expect(built.maxRetries).toBe(2);
-    expect(builder.build().maxRetries).toBe(9);
-  });
-
   // bhv: options007
   test('a negative max Retries is rejected', () => {
     for (const value of [-1, 0.5, Number.NaN, Number.POSITIVE_INFINITY]) {

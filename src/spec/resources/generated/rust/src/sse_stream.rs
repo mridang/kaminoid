@@ -1365,6 +1365,7 @@ mod tests {
         );
     }
 
+    /* bhv: streaming047 */
     #[tokio::test]
     async fn closing_an_sse_stream_ends_a_read_that_is_in_progress() {
         let (opener, _) = script(vec![Connection::Text("data: a\n\ndata: b\n\n")]);

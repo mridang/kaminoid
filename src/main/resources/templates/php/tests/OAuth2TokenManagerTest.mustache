@@ -657,7 +657,7 @@ test('token type other than bearer is refused without echoing it', function (mix
     'number' => [5],
 ]);
 
-test('a bearer token type is accepted in any letter case', function (array $extra): void {
+test('a bearer or absent token type is accepted', function (array $extra): void {
     $client = new MockTokenApiClient();
     $client->enqueueResponse(new ApiHttpResponse(
         200,
@@ -670,7 +670,7 @@ test('a bearer token type is accepted in any letter case', function (array $extr
 
     expect($manager->getAccessToken('https://auth.example.com/token', ['grant_type' => 'client_credentials']))
         ->toBe('at');
-})->group('authoauthtwotokenmgr002', 'merged004')->with([
+})->group('authoauthtwotokenmgr002')->with([
     'absent' => [[]],
     'null' => [['token_type' => null]],
     'lower case' => [['token_type' => 'bearer']],

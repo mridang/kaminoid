@@ -4,8 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.google.common.base.Splitter;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -131,14 +129,21 @@ class TestIdIndexSuitesTest {
     assertMatchesPending("language-only", found);
   }
 
-  private static void assertMatchesPending(String rule, Set<String> found) throws IOException {
-    TreeSet<String> listed = new TreeSet<>();
-    for (String line : Files.readAllLines(PENDING, StandardCharsets.UTF_8)) {
-      List<String> parts = Splitter.on('|').trimResults().splitToList(line);
-      if (!line.startsWith("#") && parts.size() == 2 && parts.get(0).equals(rule)) {
-        listed.add(parts.get(1));
+  @Test
+  void everyBehaviourOfOneLanguageHasATest() throws IOException {
+    TestCatalogue catalogue =
+        TestCatalogue.load(Path.of("src/spec/resources/test-catalogue.txt"));
+    TreeSet<String> orphaned = new TreeSet<>();
+    for (TestCatalogue.Behaviour behaviour : catalogue.all()) {
+      if (behaviour.id().startsWith("lang") && !SUITES.containsKey(behaviour.id())) {
+        orphaned.add(behaviour.id());
       }
     }
+    assertThat(orphaned).as("catalogue lines of one language that no test carries").isEmpty();
+  }
+
+  private static void assertMatchesPending(String rule, Set<String> found) throws IOException {
+    TreeSet<String> listed = new TreeSet<>(TestStandardisationPending.load(PENDING).ids(rule));
     TreeSet<String> added = new TreeSet<>(found);
     added.removeAll(listed);
     TreeSet<String> stale = new TreeSet<>(listed);

@@ -1790,21 +1790,6 @@ public class DefaultApiClientTest
         );
     }
 
-    [Fact(DisplayName = "a plain request is still honoured when max redirects is set")]
-    [Trait("bhv", "merged254")]
-    public async global::System.Threading.Tasks.Task APlainRequestIsStillHonouredWhenMaxRedirectsIsSet()
-    {
-        var client = new DefaultApiClient(TransportOptions.Builder().MaxRedirects(3).Build());
-        var response = await client.SendRequestAsync(
-            "GET",
-            new Uri(_fixture.BaseUrl + "/test/echo"),
-            new Dictionary<string, string>(),
-            null
-        );
-
-        Assert.Equal(200, response.StatusCode);
-    }
-
     [Fact(
         DisplayName = "a response body that is validly gzip encoded is decoded before it is returned"
     )]

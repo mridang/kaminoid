@@ -346,7 +346,7 @@ test('a client constructor takes the credential of each scheme.', function (): v
 
     $property = (new \ReflectionClass(\PetstoreClient\Api\BaseApi::class))->getProperty('schemeAuthenticators');
     expect($property->getValue($client->adoptions))->toBe(['petStoreBasic' => $credential]);
-})->group('lifecycle015', 'merged033');
+})->group('lifecycle015');
 
 test('a caller supplied HTTP client is the one every request is sent through unchanged', function (): void {
     $factory = new Psr17Factory();
@@ -1299,6 +1299,8 @@ test('every client factory passes the call hook on to the client it builds', fun
             $transport,
             $hook
         ),
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
+        Client::withHttpClient($this->authenticator, new StubPsr18Client(), new Psr17Factory(), new Psr17Factory(), null, $hook),
     ];
     foreach ($clients as $client) {
         $configs = [];
@@ -1604,43 +1606,3 @@ test('the error handling example parses as written.', function (): void {
     unlink($file);
     expect($status)->toBe(0);
 })->group('merged272');
-
-test('the factory with an injected http client passes the call hook on to every api group', function (): void {
-    $hook = new RecordingCallHook();
-    $factory = new Psr17Factory();
-    $client = Client::withHttpClient($this->authenticator, new StubPsr18Client(), $factory, $factory, null, $hook);
-
-    $configs = [];
-    $configs[] = (new \ReflectionClass(\PetstoreClient\Api\AdoptionsApi::class))
-        ->getProperty('config')
-        ->getValue($client->adoptions);
-    $configs[] = (new \ReflectionClass(\PetstoreClient\Api\DocumentsApi::class))
-        ->getProperty('config')
-        ->getValue($client->documents);
-    $configs[] = (new \ReflectionClass(\PetstoreClient\Api\HealthApi::class))
-        ->getProperty('config')
-        ->getValue($client->health);
-    $configs[] = (new \ReflectionClass(\PetstoreClient\Api\NoticesApi::class))
-        ->getProperty('config')
-        ->getValue($client->notices);
-    $configs[] = (new \ReflectionClass(\PetstoreClient\Api\PetApi::class))
-        ->getProperty('config')
-        ->getValue($client->pet);
-    $configs[] = (new \ReflectionClass(\PetstoreClient\Api\ProblemsApi::class))
-        ->getProperty('config')
-        ->getValue($client->problems);
-    $configs[] = (new \ReflectionClass(\PetstoreClient\Api\StoreApi::class))
-        ->getProperty('config')
-        ->getValue($client->store);
-    $configs[] = (new \ReflectionClass(\PetstoreClient\Api\TasksApi::class))
-        ->getProperty('config')
-        ->getValue($client->tasks);
-
-    expect($configs)->not->toBe([]);
-    foreach ($configs as $config) {
-        expect($config)->toBeInstanceOf(\PetstoreClient\Configuration::class);
-        if ($config instanceof \PetstoreClient\Configuration) {
-            expect($config->getCallHook())->toBe($hook);
-        }
-    }
-})->group('merged236');

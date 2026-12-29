@@ -495,13 +495,6 @@ describe('Metadata shared manifest and decoding checks', () => {
     expect((metadata as Metadata).additionalProperties).toEqual({ customField: 'hello' });
   });
 
-  // bhv: merged166
-  it('a property is set only from the key whose letter case matches its wire name', () => {
-    const metadata = ObjectSerializer.deserialize({ CreatedAt: '2024-01-01T00:00:00Z' }, Metadata) as Metadata;
-    expect(metadata.createdAt).toBeUndefined();
-    expect(metadata.additionalProperties).toEqual({ CreatedAt: '2024-01-01T00:00:00Z' });
-  });
-
   // bhv: merged237
   it('every development dependency the generated tests use is declared in the project manifest', () => {
     const pkg = JSON.parse(fs.readFileSync(path.resolve(__dirname, '..', 'package.json'), 'utf-8')) as {

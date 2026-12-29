@@ -4682,19 +4682,6 @@ describe("automatic retries (TransportOptions.maxRetries)", () => {
     expect(calls).toHaveLength(3);
   });
 
-  // bhv: merged185
-  it("a retry that should retry forces for a 403 goes before the challenge callback", async () => {
-    calls = [];
-    await clientPlaying([reply(403)]).sendRequest(
-      "GET",
-      "http://api.example/items",
-      {},
-      null,
-      { shouldRetry: () => true },
-    );
-    expect(calls).toHaveLength(3);
-  });
-
   // bhv: retries972
   it("a shouldRetry that answers true retries a status the SDK would not up to max retries", async () => {
     await clientPlaying([reply(423)]).sendRequest(
@@ -4717,6 +4704,18 @@ describe("automatic retries (TransportOptions.maxRetries)", () => {
       },
     );
     expect(calls).toHaveLength(1);
+
+    {
+      calls = [];
+      await clientPlaying([reply(403)]).sendRequest(
+        "GET",
+        "http://api.example/items",
+        {},
+        null,
+        { shouldRetry: () => true },
+      );
+      expect(calls).toHaveLength(3);
+    }
   });
 
   // bhv: retries973
@@ -7836,7 +7835,7 @@ describe("DefaultApiClient transport rules", () => {
     ).rejects.toBeInstanceOf(NetworkException);
   });
 
-  // bhv: merged074
+  // bhv: merged174
   test("a relative redirect location is resolved against the request url", async () => {
     const urls: string[] = [];
     const client = transportWith(async (input) => {

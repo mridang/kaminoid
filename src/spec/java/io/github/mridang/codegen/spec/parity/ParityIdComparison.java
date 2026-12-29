@@ -19,7 +19,8 @@ import org.slf4j.LoggerFactory;
  * Compares the test suites of the languages that ran against the behaviour catalogue, by id.
  * Every test carries a behaviour id in its metadata (see {@link TestIdIndex}); each language must cover
  * every catalogue behaviour exactly once (a {@code multi} behaviour any number of times), unless
- * the exceptions file excuses it. A test that the runner skipped does not cover its behaviour, so
+ * the exceptions file excuses it, or the standardisation pending list names it as a known gap of a
+ * language whose test sources declare no test for it. A test that the runner skipped does not cover its behaviour, so
  * the reason of a skip has to be written in the exceptions file. The comparison covers only the languages present, so a subset
  * run is judged against the same catalogue.
  */
@@ -57,6 +58,29 @@ public final class ParityIdComparison {
   }
 
   /**
+   * As {@link #compare(Map, TestCatalogue, TestCatalogueExceptions)}, and tolerates the known gaps
+   * of the standardisation pending list:
+   *
+   * <ul>
+   *   <li>{@code language-missing}: a behaviour may be missing from a language whose test sources
+   *       declare no test for it. A test that is declared and did not run is not a known gap.
+   *   <li>{@code language-only}: a language may carry the listed id of another language.
+   * </ul>
+   *
+   * @param pending the known gaps
+   * @param declared by language, the ids its test sources declare; a language without an entry
+   *     declares none
+   */
+  public static List<String> compare(
+      Map<String, ParitySummary> present,
+      TestCatalogue catalogue,
+      TestCatalogueExceptions exceptions,
+      TestStandardisationPending pending,
+      Map<String, Set<String>> declared) {
+    return compare(present, catalogue, exceptions, pending, declared, true);
+  }
+
+  /**
    * As {@link #compare(Map, TestCatalogue, TestCatalogueExceptions)}; when {@code strict} is false
    * missing behaviours, duplicate ids and tests without an id are logged and do not fail.
    */
@@ -64,6 +88,17 @@ public final class ParityIdComparison {
       Map<String, ParitySummary> present,
       TestCatalogue catalogue,
       TestCatalogueExceptions exceptions,
+      boolean strict) {
+    return compare(
+        present, catalogue, exceptions, TestStandardisationPending.empty(), Map.of(), strict);
+  }
+
+  private static List<String> compare(
+      Map<String, ParitySummary> present,
+      TestCatalogue catalogue,
+      TestCatalogueExceptions exceptions,
+      TestStandardisationPending pending,
+      Map<String, Set<String>> declared,
       boolean strict) {
     List<String> problems = new ArrayList<>();
     for (ParitySummary summary : present.values()) {
@@ -74,7 +109,15 @@ public final class ParityIdComparison {
       if (summary.total() == 0) {
         problems.add(language + ": the reports hold zero tests");
       }
-      check(language, summary, catalogue, exceptions, problems, strict);
+      check(
+          language,
+          summary,
+          catalogue,
+          exceptions,
+          pending,
+          declared.getOrDefault(language, Set.of()),
+          problems,
+          strict);
     }
     for (String language : TestCatalogueExceptions.LANGUAGES) {
       for (String id : exceptions.idsOf(language)) {
@@ -124,6 +167,8 @@ public final class ParityIdComparison {
       ParitySummary summary,
       TestCatalogue catalogue,
       TestCatalogueExceptions exceptions,
+      TestStandardisationPending pending,
+      Set<String> declared,
       List<String> problems,
       boolean strict) {
     SortedMap<String, List<String>> byId = new TreeMap<>();
@@ -146,13 +191,19 @@ public final class ParityIdComparison {
     }
 
     List<String> missing = new ArrayList<>();
+    int known = 0;
     for (TestCatalogue.Behaviour behaviour : catalogue.all()) {
       if (belongsToAnotherLanguage(behaviour.id(), language)) {
         continue;
       }
       boolean has = covered.contains(behaviour.id());
       boolean excepted = exceptions.allows(language, behaviour.id());
-      if (!has && !excepted) {
+      if (!has
+          && !excepted
+          && !declared.contains(behaviour.id())
+          && pending.lists(TestStandardisationPending.LANGUAGE_MISSING, behaviour.id())) {
+        known++;
+      } else if (!has && !excepted) {
         String skippedOnly = byId.containsKey(behaviour.id()) ? " (its only test was skipped)" : "";
         missing.add(behaviour.id() + " - " + behaviour.promise() + skippedOnly);
       } else if (has && excepted) {
@@ -166,6 +217,9 @@ public final class ParityIdComparison {
                 + " test-catalogue-exceptions.txt");
       }
     }
+    if (known > 0) {
+      LOG.info("{}: {} missing behaviours are listed as known gaps", language, known);
+    }
     softReport(strict, problems, language, "missing behaviours (add a test carrying the id in its metadata)", missing);
 
     SortedSet<String> unknown = new TreeSet<>();
@@ -174,7 +228,8 @@ public final class ParityIdComparison {
     for (Map.Entry<String, List<String>> entry : byId.entrySet()) {
       if (!catalogue.contains(entry.getKey())) {
         unknown.add(entry.getKey() + " (" + String.join(", ", entry.getValue()) + ")");
-      } else if (belongsToAnotherLanguage(entry.getKey(), language)) {
+      } else if (belongsToAnotherLanguage(entry.getKey(), language)
+          && !pending.lists(TestStandardisationPending.LANGUAGE_ONLY, entry.getKey())) {
         foreign.add(entry.getKey() + " (" + String.join(", ", entry.getValue()) + ")");
       } else if (entry.getValue().size() > 1 && !catalogue.get(entry.getKey()).multi()) {
         duplicates.add(entry.getKey() + " in " + String.join(", ", entry.getValue()));

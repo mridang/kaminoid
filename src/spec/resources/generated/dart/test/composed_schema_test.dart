@@ -320,20 +320,6 @@ void main() {
     );
 
     test(
-      'a union wrapper prints the value it holds rather than its type name and an identity hash',
-      tags: ['merged211'],
-      () {
-        final text = PetFood(DryFood(weightKg: 2.5)).toString();
-
-        expect(
-          text,
-          startsWith('PetFood(DryFood(foodType: dry, weightKg: 2.5'),
-        );
-        expect(text, isNot(contains('Instance of')));
-      },
-    );
-
-    test(
       'a factory wraps its variant and only its is accessor answers true',
       tags: ['unions001'],
       () {
@@ -1181,6 +1167,14 @@ void main() {
           equals('PetTreatUpdate(treat)'),
         );
         expect(PetTreatUpdate.int(0).toString(), equals('PetTreatUpdate(0)'));
+
+        final text = PetFood(DryFood(weightKg: 2.5)).toString();
+
+        expect(
+          text,
+          startsWith('PetFood(DryFood(foodType: dry, weightKg: 2.5'),
+        );
+        expect(text, isNot(contains('Instance of')));
       },
     );
 

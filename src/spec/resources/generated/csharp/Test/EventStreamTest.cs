@@ -1205,6 +1205,7 @@ public class EventStreamTest
         Shows("SseStream", "(StatusCode=200, EventsDelivered=2, LastEventId=7)", events);
     }
 
+    [Trait("bhv", "streaming047")]
     [Fact(DisplayName = "closing an SSE stream ends a read that is in progress")]
     public async global::System.Threading.Tasks.Task ClosingAnSSEStreamEndsAReadThatIsInProgress()
     {

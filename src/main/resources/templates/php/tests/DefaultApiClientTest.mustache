@@ -231,7 +231,7 @@ test('a redirect chain that completes inside the timeout budget returns its fina
     $response = $client->sendRequest('GET', $chasmUrl . '/test/redirect/chain/1', [], null);
 
     expect($response->statusCode)->toBe(200);
-})->group('redirects002', 'merged173');
+})->group('redirects002');
 
 test('times out on slow endpoint', function (): void {
     $chasmUrl = getenv('CHASM_HTTP_URL') ?: '';

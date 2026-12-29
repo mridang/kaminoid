@@ -570,6 +570,7 @@ describe 'Petstore::Client::EventStream' do
     stream.close
   end
 
+  # bhv: streaming047
   it 'closing an SSE stream ends a read that is in progress' do
     stream = sse(script("data: a\n\ndata: b\n\n"), fast)
     seen = []

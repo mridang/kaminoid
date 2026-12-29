@@ -66,6 +66,7 @@ internal object LinkHeader {
         from: Int,
     ): Pair<List<String>, Int> {
         val relations = mutableListOf<String>()
+        var relRead = false
         var i = from
         var more = true
         while (more) {
@@ -78,7 +79,8 @@ internal object LinkHeader {
             } else {
                 val (name, value, end) = parameter(header, i + 1)
                 i = end
-                if (name == "rel" && relations.isEmpty()) {
+                if (name == "rel" && !relRead) {
+                    relRead = true
                     relations.addAll(
                         value
                             .trim()

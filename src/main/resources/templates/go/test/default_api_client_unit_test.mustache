@@ -4168,6 +4168,39 @@ func TestDefaultApiClientUnit_ExactlyTheFiveRedirectStatusesTriggerAFollowUpRequ
 			t.Errorf("status %d: expected no follow-up request, got %d requests", status, len(tripper.urls))
 		}
 	}
+
+ {
+   for _, status := range []int{300, 304, 305, 306} {
+   	s := status
+   	var targetHits atomic.Int32
+   	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+   		if r.URL.Path == "/target" {
+   			targetHits.Add(1)
+   			w.WriteHeader(http.StatusOK)
+   			return
+   		}
+   		w.Header().Set("Location", "/target")
+   		w.WriteHeader(s)
+   	}))
+   	transport, err := NewTransportOptionsBuilder().FollowRedirects(true).Build()
+   	if err != nil {
+   		server.Close()
+   		t.Fatal(err)
+   	}
+   	client := NewDefaultApiClient(transport)
+   	resp, err := client.SendRequest("GET", server.URL+"/start", map[string]string{}, nil)
+   	server.Close()
+   	if err != nil {
+   		t.Fatalf("status %d: expected the 3xx back, got %v", s, err)
+   	}
+   	if resp.StatusCode != s {
+   		t.Errorf("status %d: expected the status returned unchanged, got %d", s, resp.StatusCode)
+   	}
+   	if n := targetHits.Load(); n != 0 {
+   		t.Errorf("status %d: expected the Location never requested, got %d requests", s, n)
+   	}
+   }
+ }
 }
 
 // bhv: misc175

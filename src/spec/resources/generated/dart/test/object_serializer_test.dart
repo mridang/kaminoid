@@ -4737,18 +4737,6 @@ void main() {
     );
 
     test(
-      'a value the caller sets is written in place of the schema default',
-      tags: ['merged218'],
-      () {
-        final parsed =
-            jsonDecode(serialize(const Defaults(retries: 7)))
-                as Map<String, dynamic>;
-
-        expect(parsed['retries'], equals(7));
-      },
-    );
-
-    test(
       'a field the caller leaves unset is written with its schema default value',
       tags: ['serialization020'],
       () {

@@ -2,7 +2,6 @@
 # The list only shrinks: add nothing to it.
 # rule | behaviour id
 vague-name | merged205
-vague-name | merged291
 vague-name | retries006
 name-differs | authbasic006
 name-differs | authoauthtwodevice701
@@ -59,7 +58,6 @@ name-differs | merged063
 name-differs | merged064
 name-differs | merged068
 name-differs | merged069
-name-differs | merged074
 name-differs | merged079
 name-differs | merged087
 name-differs | merged088
@@ -121,7 +119,6 @@ name-differs | merged236
 name-differs | merged237
 name-differs | merged239
 name-differs | merged241
-name-differs | merged242
 name-differs | merged243
 name-differs | merged245
 name-differs | merged246
@@ -139,7 +136,6 @@ name-differs | merged262
 name-differs | merged263
 name-differs | merged267
 name-differs | merged268
-name-differs | merged269
 name-differs | merged270
 name-differs | merged271
 name-differs | merged272
@@ -272,7 +268,6 @@ name-differs | unions044
 language-missing | auth006
 language-missing | auth022
 language-missing | auth023
-language-missing | auth037
 language-missing | auth038
 language-missing | auth039
 language-missing | auth040
@@ -307,7 +302,6 @@ language-missing | authoauthtwoclientcred015
 language-missing | authoauthtwopassword014
 language-missing | authoauthtwopassword016
 language-missing | authoauthtwotokenmgr001
-language-missing | authoauthtwotokenmgr002
 language-missing | authoauthtwotokenmgr007
 language-missing | authoauthtwotokenmgr010
 language-missing | authoauthtwotokenmgr012
@@ -326,10 +320,8 @@ language-missing | config017
 language-missing | config021
 language-missing | config023
 language-missing | config025
-language-missing | errors017
 language-missing | errors018
 language-missing | errors020
-language-missing | errors021
 language-missing | errors025
 language-missing | errors034
 language-missing | errors038
@@ -368,7 +360,6 @@ language-missing | hooks025
 language-missing | lifecycle004
 language-missing | lifecycle006
 language-missing | lifecycle011
-language-missing | lifecycle015
 language-missing | lifecycle016
 language-missing | lifecycle018
 language-missing | lifecycle019
@@ -534,7 +525,6 @@ language-missing | merged176
 language-missing | merged177
 language-missing | merged178
 language-missing | merged179
-language-missing | merged180
 language-missing | merged181
 language-missing | merged182
 language-missing | merged183
@@ -585,7 +575,6 @@ language-missing | merged235
 language-missing | merged238
 language-missing | merged239
 language-missing | merged240
-language-missing | merged242
 language-missing | merged243
 language-missing | merged244
 language-missing | merged245
@@ -647,7 +636,6 @@ language-missing | merged321
 language-missing | merged324
 language-missing | merged325
 language-missing | merged326
-language-missing | merged328
 language-missing | merged334
 language-missing | merged336
 language-missing | merged340
@@ -686,7 +674,6 @@ language-missing | misc097
 language-missing | misc098
 language-missing | misc099
 language-missing | misc100
-language-missing | misc110
 language-missing | misc117
 language-missing | misc124
 language-missing | misc153
@@ -840,7 +827,6 @@ language-missing | serializationobject187
 language-missing | serializationobject199
 language-missing | serializationobject212
 language-missing | serializationobject230
-language-missing | serializationobject401
 language-missing | serializationparam002
 language-missing | serializationparam005
 language-missing | serializationparam011
@@ -890,8 +876,6 @@ language-missing | servers028
 language-missing | servers029
 language-missing | servers030
 language-missing | sse006
-language-missing | streaming007
-language-missing | telemetry009
 language-missing | telemetry040
 language-missing | tracing007
 language-missing | tracing011
@@ -920,7 +904,6 @@ language-missing | transport065
 language-missing | transport068
 language-missing | transport069
 language-missing | transport073
-language-missing | transport074
 language-missing | transport078
 language-missing | transport084
 language-missing | transport087
@@ -932,7 +915,6 @@ language-missing | unions018
 language-missing | unions019
 language-missing | unions024
 language-missing | unions035
-language-only | langcsharp003
 language-only | langcsharp007
 language-only | langcsharp008
 language-only | langcsharp014
@@ -1065,7 +1047,6 @@ language-only | langelixir080
 language-only | langelixir081
 language-only | langelixir084
 language-only | langelixir087
-language-only | langelixir095
 language-only | langelixir098
 language-only | langelixir100
 language-only | langelixir104

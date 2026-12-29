@@ -3590,6 +3590,7 @@ public class BaseApiTest {
       assertEquals(1, bearerAuth.invalidations);
     }
 
+    @Tag("merged259")
     @Test
     @DisplayName("an empty cookie header counts as absent before the credential cookies")
     void
@@ -7441,6 +7442,7 @@ public class BaseApiTest {
       assertEquals(0, client.sentHeaders.size());
     }
 
+    @Tag("merged103")
     @Test
     @DisplayName("an anchored pattern refuses a value with a line feed in it.")
     void patternEndAnchorMeansTheEndOfTheWholeValueSoATrailingLineFeedIsRefused() {

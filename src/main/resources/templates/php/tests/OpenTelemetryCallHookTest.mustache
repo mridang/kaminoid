@@ -234,7 +234,7 @@ test('the duration histogram records the outcome duration in seconds', function 
     expect($point->count)->toBe(1);
     expect($point->sum)->toBe(3.0);
     expect($point->attributes->toArray())->toBe($exported[0]->getAttributes()->toArray());
-})->group('telemetry009', 'clock001');
+})->group('telemetry009');
 
 test('the instrumentation scope is named after the published package and carries the SDK version', function (): void {
     [$tracer, $spans, $meter, $reader, $metrics] = HookTelemetry::providers();
@@ -311,7 +311,7 @@ test('the trace headers are written by the propagator the application configured
     );
 
     expect($headers)->toBe(['x-marker' => $exported[0]->getSpanId()]);
-})->group('telemetry040', 'telemetry006');
+})->group('telemetry006');
 
 test('with no provider configured the adapter does nothing and the call is unchanged', function (): void {
     $headers = ['X-Keep' => 'k'];

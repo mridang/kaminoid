@@ -78,6 +78,7 @@ class SkillsTest {
     }
   }
 
+  @Tag("merged328")
   @Test
   @DisplayName("the skills configuration has the shared subsections in the shared order")
   void theConfigurationSectionListsItsTransportSubsectionsInTheSharedOrder() throws IOException {

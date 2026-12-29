@@ -243,20 +243,6 @@ defmodule PetstoreClient.SchemeAuthenticatorTest do
     end
   end
 
-  describe "every scheme by its first credential" do
-    @tag bhv: "authscheme003"
-    test "a scheme authenticator fails at construction naming its variable when it is empty" do
-      each_scheme(fn module, vars ->
-        [{_arg, env} | _] = vars
-        System.put_env(env, "")
-
-        error = assert_raise ArgumentError, fn -> build(module, [@host]) end
-
-        assert Exception.message(error) =~ env
-      end)
-    end
-  end
-
   @tag bhv: "authscheme002"
   test "explicit arguments need no environment" do
     each_scheme(fn module, vars ->
@@ -339,29 +325,6 @@ defmodule PetstoreClient.SchemeAuthenticatorTest do
     end
   end
 
-  describe "the admin basic scheme" do
-    @tag bhv: "authscheme003"
-    test "a scheme authenticator fails at construction naming its variable when it is empty" do
-      assert_empty_variables_are_named(PetstoreClient.Auth.AdminBasicAuthenticator)
-    end
-  end
-
-  describe "the basic wrapper schemes" do
-    @tag bhv: "authscheme003"
-    test "a scheme authenticator fails at construction naming its variable when it is empty" do
-      for {module, _user_env, _pass_env} <- @basic_schemes,
-          do: assert_empty_variables_are_named(module)
-    end
-  end
-
-  describe "the pet store basic scheme" do
-    @tag bhv: "authscheme003"
-    test "a scheme authenticator fails at construction naming its variable when it is empty" do
-      [{module, _user_env, _pass_env} | _] = @basic_schemes
-      assert_empty_variables_are_named(module)
-    end
-  end
-
   @tag bhv: "authscheme004"
   test "an empty environment variable for the admin basic scheme counts as unset and fails naming it" do
     assert_empty_variables_are_named(PetstoreClient.Auth.AdminBasicAuthenticator)
@@ -414,13 +377,6 @@ defmodule PetstoreClient.SchemeAuthenticatorTest do
   @tag bhv: "authscheme016"
   test "every implicit scheme counts an empty environment variable as unset and fails naming it" do
     assert_empty_variables_are_named(PetstoreClient.Auth.OAuth.BrowserAuthImplicitAuthenticator)
-  end
-
-  describe "the browser implicit scheme" do
-    @tag bhv: "authscheme016"
-    test "every implicit scheme counts an empty environment variable as unset and fails naming it" do
-      assert_empty_variables_are_named(PetstoreClient.Auth.OAuth.BrowserAuthImplicitAuthenticator)
-    end
   end
 
   # The variables a generic authenticator once fell back to are set, and are not read.

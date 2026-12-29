@@ -68,7 +68,7 @@ test('a failure with no response has no response headers', function (): void {
 
     expect($ex->getResponseHeaders())->toBeNull();
     expect($ex->getResponseBody())->toBeNull();
-})->group('errors021', 'merged070');
+})->group('errors021');
 
 test('an API error carries its status in its string form', function (): void {
     // getMessage() stays the detail message the exception was constructed
@@ -612,7 +612,7 @@ test('a typed error body that is not json is an error', function (): void {
 
     expect(fn () => $ex->getTypedErrorBody(Category::class))
         ->toThrow(SerializationException::class);
-})->group('errors017', 'merged208');
+})->group('errors017');
 
 test('renders the message status headers and body', function (): void {
     $ex = new ApiException(404, 'not found', new ResponseHeaders(['x-request-id' => 'abc']), '{"code":7}');

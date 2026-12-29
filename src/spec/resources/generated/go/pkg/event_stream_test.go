@@ -978,6 +978,7 @@ func TestEventStream_TheTextFormOfAStreamCountsTheItemsItHasDelivered(t *testing
 	shows(events, "SseStream{statusCode=200, eventsDelivered=2, lastEventID=7}")
 }
 
+// bhv: streaming047
 func TestEventStream_ClosingAnSSEStreamEndsAReadThatIsInProgress(t *testing.T) {
 	t.Parallel()
 	stream := sseOf(t, scripted("data: a\n\ndata: b\n\n").open, fast())

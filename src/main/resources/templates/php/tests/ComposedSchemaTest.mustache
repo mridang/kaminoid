@@ -247,7 +247,7 @@ test('an anyOf value is written with its variants and their properties in declar
     expect($instances[0])->toBeInstanceOf(Surgery::class);
     expect($instances[1])->toBeInstanceOf(Medication::class);
     expect($result->getActualInstance())->toBe($instances[0]);
-})->group('unions005', 'merged106');
+})->group('unions005');
 
 test('a shared property keeps the value of the later declared variant emitted once', function (): void {
     $surgery = new Surgery('Spay', notes: 'from-surgery');

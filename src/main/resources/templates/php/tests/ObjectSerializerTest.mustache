@@ -1076,7 +1076,7 @@ test('a duration string with fractional seconds parses to the exact duration.', 
     expect($result->s)->toBe(3600);
     expect(round($result->f, 9))->toBe(0.000000001);
     expect(ObjectSerializer::formatProtobufDuration($result))->toBe('3600.000000001s');
-})->group('serializationobject054', 'merged066');
+})->group('merged066');
 
 test('a negative duration is parsed', function (): void {
     /** @var \DateInterval|null $result */
@@ -1100,7 +1100,7 @@ test('a duration is written as a count of seconds with an s suffix.', function (
     // into seconds and ->y/->m are ignored.
     $interval = new \DateInterval('P1DT2H');
     expect(ObjectSerializer::formatProtobufDuration($interval))->toBe('93600s');
-})->group('serialization048', 'merged064');
+})->group('merged064');
 
 test('a zero duration is written as 0s', function (): void {
     $interval = new \DateInterval('PT0S');
@@ -1135,7 +1135,7 @@ test('a very small duration is written as fixed-point digits, never in scientifi
     $interval->invert = $invert;
 
     expect(ObjectSerializer::formatProtobufDuration($interval))->toBe($wire);
-})->group('serializationobject212', 'merged220')->with([
+})->group('merged220')->with([
     'sub ten thousandth' => [0.00005, 0, '0.000050s'],
     'negative sub ten thousandth' => [0.00005, 1, '-0.000050s'],
     'one microsecond' => [0.000001, 0, '0.000001s'],
@@ -1179,7 +1179,7 @@ test('a protobuf duration string is parsed into a duration value', function (): 
     /** @var \DateInterval $retryAfter */
     $retryAfter = $model->retryAfter;
     expect(ObjectSerializer::formatProtobufDuration($retryAfter))->toBe('3600s');
-})->group('serialization117', 'merged167');
+})->group('serialization117');
 
 test('a duration value survives a round trip through sanitising and back', function (): void {
     $interval = new \DateInterval('PT45M');
@@ -1191,7 +1191,7 @@ test('a duration value survives a round trip through sanitising and back', funct
     expect($deserialized)->toBeInstanceOf(\DateInterval::class);
     // The wire→interval→wire round-trip preserves the canonical string.
     expect(ObjectSerializer::stringify($deserialized))->toBe('2700s');
-})->group('serializationobject073', 'merged067');
+})->group('merged067');
 
 test('a duration round trips through its string form to the same value.', function (): void {
     /* PreciseDuration carries the nanosecond fraction that a stock
@@ -1204,7 +1204,7 @@ test('a duration round trips through its string form to the same value.', functi
     $deserialized = ObjectSerializer::deserialize('"' . $stringified . '"', 'DateInterval');
     expect(round($deserialized->f, 9))->toBe(0.000000001);
     expect(ObjectSerializer::stringify($deserialized))->toBe('0.000000001s');
-})->group('serializationobject145', 'merged065');
+})->group('merged065');
 
 test('a malformed time or duration string is refused with a serialization error rather than decoded wrongly', function (): void {
     // ISO-8601 "PT1H" is no longer accepted — protobuf-JSON only.
@@ -1429,7 +1429,7 @@ test('building a model in code does not enforce schema constraints', function ()
 
     expect($item->availability)->toBeNull();
     expect($item->matrix?->count())->toBe(0);
-})->group('serializationobject029', 'merged225');
+})->group('merged225');
 
 test('a reference property with a sibling default starts at that default', function (): void {
     $item = new StockItem(Priority::NUMBER_2);
@@ -1985,7 +1985,7 @@ test('a byte array parameter is sent as one padded base64 string.', function ():
     \assert($back instanceof SetPetAvatarRequest);
     expect($back->data)->toBe("\x01\x02");
     expect($back->mimeType)->toBe('image/png');
-})->group('serialization063', 'merged012');
+})->group('merged012');
 
 test('base64 byte values decode only as strict RFC 4648 text including inside arrays and maps', function (): void {
     expect(fn () => ObjectSerializer::deserialize('{"data":"!!!","mimeType":"image/png"}', SetPetAvatarRequest::class))
@@ -2487,7 +2487,7 @@ test('a date value refuses a value that is not a calendar date', function (strin
         ->toThrow(\{{invokerPackage}}\Errors\SerializationException::class);
     expect(fn () => ObjectSerializer::deserialize('{"dates":["' . $text . '"]}', \{{modelPackage}}\Defaults::class))
         ->toThrow(\{{invokerPackage}}\Errors\SerializationException::class);
-})->group('serializationobject401', 'merged051')->with([
+})->group('serializationobject401')->with([
     '2024-02-30',
     '2024-1-5',
     '2024-01-15T10:00:00Z',
@@ -3311,7 +3311,7 @@ test('decoding an object validates its nested objects with the same rules as the
 test('an element of a date array that is not a date is refused.', function (): void {
     expect(fn () => ObjectSerializer::deserialize('["2020-01-01","nope"]', 'Ds\Vector<DateTime>'))
         ->toThrow(\{{invokerPackage}}\Errors\SerializationException::class);
-})->group('misc110', 'merged114');
+})->group('misc110');
 
 test('a collection of unique strings or numbers is written in sorted order', function (): void {
     expect(ObjectSerializer::serialize(new \Ds\Set(['b', 'B', 'a'])))->toBe('["B","a","b"]');

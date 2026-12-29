@@ -370,6 +370,13 @@ public final class TestIdIndex {
     return entries.size();
   }
 
+  /** The ids the tests declare. */
+  public Set<String> ids() {
+    Set<String> ids = new TreeSet<>();
+    entries.forEach(entry -> ids.add(entry.id()));
+    return ids;
+  }
+
   /** Every test that carries an id, in the order they were read. */
   List<Entry> entries() {
     return entries;

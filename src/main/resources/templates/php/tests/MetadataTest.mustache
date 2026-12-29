@@ -486,7 +486,7 @@ test('generated documentation text carries no escaped characters', function (): 
     foreach ($files as $file) {
         expect((string) file_get_contents($file))->not->toMatch('/&(#\d+|#x[0-9a-f]+|quot|amp|lt|gt|apos);/i');
     }
-})->group('merged242', 'merged247');
+})->group('merged242');
 
 test('the manifest declares the language version floor it requires', function (): void {
     /** @var array<string, mixed> $composer */

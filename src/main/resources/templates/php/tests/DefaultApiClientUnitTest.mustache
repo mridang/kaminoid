@@ -1679,7 +1679,7 @@ test('closing a client releases its transport at once', function (): void {
 
     expect(fn (): mixed => $client->sendRequest('GET', 'http://example.com/x', [], null))
         ->toThrow(\LogicException::class);
-})->group('lifecycle022', 'merged232');
+})->group('lifecycle022');
 
 test('a missing or invalid ca certificate file is refused when the client is built', function (): void {
     /* ca-cert-fail-fast: an explicitly configured CA certificate path that
@@ -1693,7 +1693,7 @@ test('a missing or invalid ca certificate file is refused when the client is bui
             expect($e::class)->toBe(\InvalidArgumentException::class);
             expect($e)->not->toBeInstanceOf(\{{invokerPackage}}\Errors\{{rootErrorClassName}}::class);
         });
-})->group('errors041', 'merged094');
+})->group('merged094');
 
 test('a malformed request URL raises an invalid argument error', function (): void {
     /* parse_url() accepts an unterminated IPv6 literal, so the SDK checks the host itself and refuses
@@ -2057,7 +2057,7 @@ test('a body in a codec whose library is missing raises an error naming that lib
     exec($command . ' -r ' . escapeshellarg($code) . ' 2>&1', $output);
 
     expect(implode("\n", $output))->toBe(ApiException::class . ' 200');
-})->group('transport074', 'merged006')->with([
+})->group('transport074')->with([
     'br without ext-brotli' => ['br', 'brotli_uncompress'],
     'zstd without ext-zstd' => ['zstd', 'zstd_uncompress'],
 ]);
@@ -2161,7 +2161,7 @@ test('a malformed ca certificate block is rejected when the client is built', fu
         error_reporting($previousLevel);
         unlink($path);
     }
-})->group('errors039', 'merged088')->with([
+})->group('merged088')->with([
     'plain text' => ['this is not a certificate'],
     'pem armor around garbage' => ["-----BEGIN CERTIFICATE-----\nbm90IGEgY2VydGlmaWNhdGU=\n-----END CERTIFICATE-----\n"],
     'empty file' => [''],
@@ -2587,7 +2587,7 @@ test('a retry after header in seconds is read as that many seconds.', function (
 
     expect($response->statusCode)->toBe(200);
     expect($client->pauses)->toBe([1.0]);
-})->group('retries026', 'merged183');
+})->group('retries026');
 
 test('a Retry-After header given as an HTTP date is honoured', function (): void {
     /** @var \ArrayObject<int, string> $log */
@@ -3871,7 +3871,7 @@ test('a multipart subtype other than form data keeps its content type', function
     expect($value)->toStartWith('multipart/form-data; boundary=');
     /* The boundary is a lower-case UUID with dashes, as in every SDK. */
     expect($value)->toMatch('/^multipart\/form-data; boundary=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/');
-})->group('misc100', 'merged098');
+})->group('misc100');
 
 test('all attempts and their waits stay within the callers timeout and an overrunning wait is skipped', function (): void {
     /** @var \ArrayObject<int, string> $log */
@@ -4935,7 +4935,7 @@ test('a corrupt compressed error response keeps its status', function (): void {
     }
 
     expect($server->hits())->toBe(1);
-})->group('streaming007', 'merged043');
+})->group('streaming007');
 
 test('an SSE stream reconnects after the connection drops and sends the last event id', function (): void {
     $server = RawServer::serve(<<<'PHP'

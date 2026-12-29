@@ -828,6 +828,7 @@ class EventStreamTest {
         assertEquals("SseStream{statusCode=200, eventsDelivered=2, lastEventId=7}", events.toString());
     }
 
+    @Tag("streaming047")
     @Test
     @DisplayName("closing an SSE stream ends a read that is in progress")
     void closingAnSSEStreamEndsAReadThatIsInProgress() {

@@ -567,6 +567,7 @@ class TestSseStream:
         assert repr(events) == "SseStream(status_code=200, events_delivered=2, last_event_id='7')"
         events.close()
 
+    @pytest.mark.bhv("streaming047")
     async def test_closing_an_sse_stream_ends_a_read_that_is_in_progress(self) -> None:
         stream = await _sse(_Script('data: a\n\ndata: b\n\n'), _fast())
         seen: list[Any] = []

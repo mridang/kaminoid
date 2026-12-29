@@ -657,7 +657,7 @@ void main() {
       await reader.cancel();
     });
 
-    test('closing an SSE stream ends a read that is in progress', () async {
+    test('closing an SSE stream ends a read that is in progress', tags: ['streaming047'], () async {
       final stream = await _sse<String>(_Script(['data: a\n\ndata: b\n\n']), _fast);
       final seen = <String>[];
       await for (final event in stream) {

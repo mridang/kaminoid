@@ -9,18 +9,6 @@ from petstore_client.server_configuration import ServerConfiguration, ServerVari
 
 
 class TestConfigurationDefaults:
-    @pytest.mark.bhv("merged229")
-    def test_changing_a_builder_after_build_leaves_the_built_configuration_unchanged(
-        self,
-    ) -> None:
-        builder = Configuration.builder().base_url("https://first.example.test")
-        built = builder.build()
-
-        builder.base_url("https://second.example.test")
-
-        assert built.base_url == "https://first.example.test"
-        assert builder.build().base_url == "https://second.example.test"
-
     @pytest.mark.bhv("config018")
     def test_a_default_constructed_or_built_configuration_uses_the_base_url_from_the_spec(
         self,
@@ -152,6 +140,7 @@ class TestConfigurationBuilder:
 
         assert built.base_url == "https://example.com"
         assert "X-Second" not in built.default_headers
+        assert builder.build().base_url == "https://changed.example.com"
 
     @pytest.mark.bhv("config010")
     def test_the_builder_carries_every_field_that_is_set_onto_the_built_object(

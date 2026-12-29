@@ -907,6 +907,7 @@ describe("the server-sent events parser and stream", () => {
     await events.close();
   });
 
+  // bhv: streaming047
   test("closing an SSE stream ends a read that is in progress", async () => {
     const stream = await sse(new Script("data: a\n\ndata: b\n\n"), fast);
     const seen: string[] = [];

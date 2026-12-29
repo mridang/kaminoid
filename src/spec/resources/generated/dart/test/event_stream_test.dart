@@ -1179,32 +1179,36 @@ void main() {
       },
     );
 
-    test('closing an SSE stream ends a read that is in progress', () async {
-      final stream = await _sse<String>(
-        _Script(['data: a\n\ndata: b\n\n']),
-        _fast,
-      );
-      final seen = <String>[];
-      await for (final event in stream) {
-        seen.add(event.data);
+    test(
+      'closing an SSE stream ends a read that is in progress',
+      tags: ['streaming047'],
+      () async {
+        final stream = await _sse<String>(
+          _Script(['data: a\n\ndata: b\n\n']),
+          _fast,
+        );
+        final seen = <String>[];
+        await for (final event in stream) {
+          seen.add(event.data);
+          await stream.close();
+        }
+        expect(seen, equals(['a']));
         await stream.close();
-      }
-      expect(seen, equals(['a']));
-      await stream.close();
 
-      final script = _Script(['data: c\n\n']);
-      SseStream<String>? holder;
-      holder = await SseStream.open<String>(
-        opener: (lastEventId) async {
-          await holder?.close();
-          return script.call(lastEventId);
-        },
-        options: _fast,
-        method: 'GET',
-        path: '/events',
-      );
-      expect(await _dataOf(holder), equals(['c']));
-      expect(script.lastIds, hasLength(2));
-    });
+        final script = _Script(['data: c\n\n']);
+        SseStream<String>? holder;
+        holder = await SseStream.open<String>(
+          opener: (lastEventId) async {
+            await holder?.close();
+            return script.call(lastEventId);
+          },
+          options: _fast,
+          method: 'GET',
+          path: '/events',
+        );
+        expect(await _dataOf(holder), equals(['c']));
+        expect(script.lastIds, hasLength(2));
+      },
+    );
   });
 }

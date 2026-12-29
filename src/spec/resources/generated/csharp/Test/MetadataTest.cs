@@ -713,13 +713,19 @@ public class MetadataTest
     [Trait("bhv", "merged269")]
     public void TheErrorHandlingExampleEndsWithTheBaseErrorArm()
     {
-        var skills = global::System.IO.File.ReadAllText(
-            Path.Combine(ProjectRoot().FullName, "SKILLS.md")
-        );
+        var skills = SkillsText();
 
-        Assert.Matches(
-            @"catch \(OpenAPIException e\)\s*\{\s*Console\.WriteLine\(\$""SDK error: \{e\.Message\}""\);\s*\}\s*\}\s*\}\s*```",
-            skills
+        var start = skills.IndexOf("\n## Error Handling\n", StringComparison.Ordinal);
+        Assert.True(start >= 0, "SKILLS.md has no Error Handling section");
+        var end = skills.IndexOf("\n## ", start + 1, StringComparison.Ordinal);
+        var section = end < 0 ? skills.Substring(start) : skills.Substring(start, end - start);
+
+        var lastCatch = section.LastIndexOf("catch (", StringComparison.Ordinal);
+        Assert.True(lastCatch >= 0, "the error handling example has no catch arm");
+        Assert.StartsWith(
+            "catch (OpenAPIException e)",
+            section.Substring(lastCatch),
+            StringComparison.Ordinal
         );
     }
 
@@ -782,28 +788,6 @@ public class MetadataTest
 
         Assert.Contains("### Retries", section, StringComparison.Ordinal);
         Assert.All(PagingNames, name => Assert.Contains(name, skills, StringComparison.Ordinal));
-    }
-
-    [Fact(
-        DisplayName = "the error handling example in the skills guide ends with the base error arm."
-    )]
-    [Trait("bhv", "merged269")]
-    public void TheErrorHandlingExampleInTheSkillsGuideEndsWithTheBaseErrorArm()
-    {
-        var skills = SkillsText();
-
-        var start = skills.IndexOf("\n## Error Handling\n", StringComparison.Ordinal);
-        Assert.True(start >= 0, "SKILLS.md has no Error Handling section");
-        var end = skills.IndexOf("\n## ", start + 1, StringComparison.Ordinal);
-        var section = end < 0 ? skills.Substring(start) : skills.Substring(start, end - start);
-
-        var lastCatch = section.LastIndexOf("catch (", StringComparison.Ordinal);
-        Assert.True(lastCatch >= 0, "the error handling example has no catch arm");
-        Assert.StartsWith(
-            "catch (OpenAPIException e)",
-            section.Substring(lastCatch),
-            StringComparison.Ordinal
-        );
     }
 
     [Fact(DisplayName = "an operation summary reaches its generated doc comment verbatim.")]

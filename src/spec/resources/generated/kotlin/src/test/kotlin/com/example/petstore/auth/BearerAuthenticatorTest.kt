@@ -346,17 +346,6 @@ class BearerAuthenticatorTest {
     }
 
     @Test
-    @Tag("authscheme010")
-    @DisplayName("every bearer scheme counts an empty environment variable as unset and fails naming it")
-    fun everyBearerSchemeCountsAnEmptyEnvironmentVariableAsUnsetAndFailsNamingIt() {
-        val ex =
-            withEnvironment(mapOf("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN" to "")) {
-                assertThrows(IllegalArgumentException::class.java) { PetStoreBearerAuthenticator("https://api.example.com") }
-            }
-        assertTrue(ex.message!!.contains("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN"), ex.message)
-    }
-
-    @Test
     @Tag("auth004")
     @DisplayName("an authenticator with no credential source is refused at construction")
     fun anAuthenticatorWithNoCredentialSourceIsRefusedAtConstruction() {

@@ -495,11 +495,6 @@ describe Petstore::Client::ValueSerializer do
       _(Petstore::Client::ValueSerializer.serialize('~', :path, 'string')).must_equal('~')
     end
 
-    # bhv: merged199
-    it 'a tilde in each element of a styled array is kept literal' do
-      _(Petstore::Client::ValueSerializer.serialize(['a~b', '~'], :path, 'string')).must_equal('a~b,~')
-    end
-
     # The OAS path sub-delimiters and the unreserved ~ stay literal, one
     # character per row so a dropped one names itself.
     # bhv: serializationparam071
@@ -922,6 +917,7 @@ describe Petstore::Client::ValueSerializer do
 
   # bhv: merged199
   it 'a tilde in each element of a styled array is kept literal' do
+    _(Petstore::Client::ValueSerializer.serialize(['a~b', '~'], :path, 'string')).must_equal('a~b,~')
     _(Petstore::Client::ValueSerializer.serialize_styled('list', ['a~b', '~'], :path, 'array', nil, 'simple', false)).must_equal('a~b,~')
     _(Petstore::Client::ValueSerializer.serialize_styled('list', ['~a', 'b~'], :path, 'array', nil, 'label', true)).must_equal('.~a.b~')
   end

@@ -3391,12 +3391,7 @@ class DefaultApiClientUnitTest {
         fun aShouldretryThatAnswersTrueRetriesAStatusTheSdkWouldNotUpToMaxRetries() {
             assertEquals(3, sentWith("POST", 423) { _, _ -> true })
             assertEquals(1, sentWith("POST", 423) { _, byDefault -> byDefault })
-        }
 
-        @Test
-        @Tag("merged185")
-        @DisplayName("a shouldRetry that answers true retries a 403 the SDK would not retry")
-        fun aShouldretryThatAnswersTrueRetriesA403TheSdkWouldNotRetry() {
             assertEquals(3, sentWith("GET", 403) { _, _ -> true })
             assertEquals(1, sentWith("GET", 403) { _, byDefault -> byDefault })
         }

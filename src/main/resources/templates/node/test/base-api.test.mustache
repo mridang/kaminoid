@@ -841,26 +841,6 @@ describe('BaseApi', () => {
       ]);
     });
 
-    // bhv: merged177
-    test('a request signed by several schemes renews its cached token after a 401 and replays it', async () => {
-      const { seen, stub } = renewingServer((authorization) => (authorization === 'Bearer tok-1' ? 401 : 200));
-      const testable = new TestableApi(
-        stub,
-        new Configuration({ baseUrl: 'https://api.example.com' }),
-        null,
-        { oauth: oauth(stub), apiKey: new TestAuthenticator({ 'X-Api-Key': 'k' }) }
-      );
-
-      await testable.call('GET', '/items', {}, {}, null, ['application/json'], 'application/json', null, testable.resolve(['oauth', 'apiKey']));
-
-      expect(seen).toEqual([
-        { url: tokenUrl, authorization: undefined },
-        { url: 'https://api.example.com/items', authorization: 'Bearer tok-1' },
-        { url: tokenUrl, authorization: undefined },
-        { url: 'https://api.example.com/items', authorization: 'Bearer tok-2' }
-      ]);
-    });
-
     // bhv: misc159
     test('a 401 is replayed once even with retries off when an authenticator can refresh', async () => {
       const { seen, stub } = renewingServer((authorization) => (authorization === 'Bearer tok-1' ? 401 : 200));

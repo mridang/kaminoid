@@ -1812,6 +1812,7 @@ class TestExcludeNoneOnSerialize:
 
 
 class TestDeserialize:
+    @pytest.mark.bhv("merged047")
     def test_a_date_time_accepts_every_iso_variant_on_input_and_writes_only_the_canonical_form(self) -> None:
         variants = [
             '2024-01-01T12:30:45Z',
@@ -4118,24 +4119,6 @@ class TestDictFormOfModels:
 
 
 class TestSharedSerializerDatesAndNumbersHarmonised:
-
-    @pytest.mark.bhv("merged047")
-    def test_a_date_time_accepts_every_iso_variant_on_input_and_writes_only_the_canonical_form(self) -> None:
-        import re
-
-        from {{modelPackage}}.metadata import Metadata
-
-        for text in (
-            '2024-01-01T00:00:00Z',
-            '2024-01-01T00:00:00+00:00',
-            '2024-01-01T00:00:00.5Z',
-            '2024-01-01T02:00:00+02:00',
-        ):
-            metadata = ObjectSerializer().deserialize(json.dumps({'createdAt': text}), 'Metadata')
-            assert isinstance(metadata, Metadata)
-            assert metadata.created_at is not None
-            written = json.loads(ObjectSerializer().serialize(metadata))['createdAt']
-            assert re.fullmatch(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}[+-]\d{2}:\d{2}', written), written
 
     @pytest.mark.bhv("merged048")
     def test_a_date_time_is_written_in_one_canonical_wire_form_in_headers_paths_queries_and_bodies(self) -> None:

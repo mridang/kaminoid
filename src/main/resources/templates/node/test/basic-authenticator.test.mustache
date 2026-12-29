@@ -254,6 +254,9 @@ describe('BasicAuthenticator credential checks and printed output', () => {
     expect(() => new BasicAuthenticator('https://api.example.com', 'ali:ce', 's3cret')).toThrow(TypeError);
     expect(() => new BasicAuthenticator('https://api.example.com', 'alice', 'line\nbreak')).toThrow(TypeError);
     expect(() => new BasicAuthenticator('https://api.example.com', 'alice\u0000', 's3cret')).toThrow(TypeError);
+    expect(() => new BasicAuthenticator('https://api.example.com', 'bad:user', 'pw')).toThrow(TypeError);
+    expect(() => new BasicAuthenticator('https://api.example.com', 'user', 'pass\u0000word')).toThrow(TypeError);
+    expect(() => new BasicAuthenticator('https://api.example.com', 'user', 'pass\r\nX: y')).toThrow(TypeError);
   });
 
   // bhv: merged297
@@ -266,14 +269,4 @@ describe('BasicAuthenticator credential checks and printed output', () => {
       expect(`${String(auth)}`).not.toContain('secret-297');
     }
   });
-});
-
-describe('BasicAuthenticator shared checks', () => {
-  // bhv: merged244
-  it('malformed basic credentials are rejected when the authenticator is built', () => {
-    expect(() => new BasicAuthenticator('https://api.example.com', 'bad:user', 'pw')).toThrow(TypeError);
-    expect(() => new BasicAuthenticator('https://api.example.com', 'user', 'pass\u0000word')).toThrow(TypeError);
-    expect(() => new BasicAuthenticator('https://api.example.com', 'user', 'pass\r\nX: y')).toThrow(TypeError);
-  });
-
 });

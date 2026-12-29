@@ -689,4 +689,4 @@ test('closing an SSE stream ends a read that is in progress', function (): void 
     });
     expect(eventData($holder))->toBe(['c']);
     expect($requests)->toHaveCount(2);
-});
+})->group('streaming047');

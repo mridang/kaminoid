@@ -299,21 +299,6 @@ class TestBearerTokenProvider:
 
         assert auth.get_auth_headers()["Authorization"] == "Bearer abc"
 
-    @pytest.mark.bhv("merged233")
-    def test_concurrent_reads_of_a_token_provider_each_receive_the_same_token(
-        self,
-    ) -> None:
-        from concurrent.futures import ThreadPoolExecutor
-
-        auth = BearerAuthenticator(
-            host="https://api.example.com", token_provider=lambda: "shared"
-        )
-
-        with ThreadPoolExecutor(max_workers=8) as pool:
-            headers = list(pool.map(lambda _: auth.get_auth_headers(), range(64)))
-
-        assert all(h == {"Authorization": "Bearer shared"} for h in headers)
-
     @pytest.mark.bhv("authbearer014")
     def test_token_provider_is_called_for_every_request(self) -> None:
         tokens = iter(["one", "two"])

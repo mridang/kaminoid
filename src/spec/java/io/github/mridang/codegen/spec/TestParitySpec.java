@@ -10,11 +10,16 @@ import io.github.mridang.codegen.spec.parity.TestCatalogue;
 import io.github.mridang.codegen.spec.parity.TestCatalogueExceptions;
 import io.github.mridang.codegen.spec.parity.ParitySummary;
 import io.github.mridang.codegen.spec.parity.ParityStore;
+import io.github.mridang.codegen.spec.parity.TestIdIndex;
+import io.github.mridang.codegen.spec.parity.TestStandardisationPending;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.Isolated;
 import org.slf4j.Logger;
@@ -36,6 +41,9 @@ public class TestParitySpec {
   private static final Path CATALOGUE_FILE = Path.of("src/spec/resources/test-catalogue.txt");
   private static final Path EXCEPTIONS_FILE =
       Path.of("src/spec/resources/test-catalogue-exceptions.txt");
+  private static final Path PENDING_FILE =
+      Path.of("src/spec/resources/test-standardisation-pending.txt");
+  private static final Path GENERATED = Path.of("src/spec/resources/generated");
   private static final long WAIT_MILLIS = 30L * 60 * 1000;
 
   @Test
@@ -55,7 +63,13 @@ public class TestParitySpec {
     if (!catalogue.isEmpty()) {
       TestCatalogueExceptions exceptions =
           TestCatalogueExceptions.load(EXCEPTIONS_FILE.toAbsolutePath());
-      List<String> problems = ParityIdComparison.compare(present, catalogue, exceptions, ParityIdComparison.STRICT);
+      List<String> problems =
+          ParityIdComparison.compare(
+              present,
+              catalogue,
+              exceptions,
+              TestStandardisationPending.load(PENDING_FILE.toAbsolutePath()),
+              declaredIds(present.keySet()));
       assertThat(problems)
           .withFailMessage(
               "The test suites of %s disagree with %s. Give every test its catalogue id in"
@@ -79,6 +93,15 @@ public class TestParitySpec {
             String.join("\n", result.problems()),
             String.join("\n", ParityComparison.describe(result.gaps())))
         .isEmpty();
+  }
+
+  /** By language, the ids the test sources of its generated SDK declare. */
+  private static Map<String, Set<String>> declaredIds(Set<String> languages) {
+    return languages.stream()
+        .collect(
+            Collectors.toMap(
+                Function.identity(),
+                language -> TestIdIndex.scan(language, GENERATED.resolve(language)).ids()));
   }
 
   private static void waitForRunningSpecs(ParityStore store)

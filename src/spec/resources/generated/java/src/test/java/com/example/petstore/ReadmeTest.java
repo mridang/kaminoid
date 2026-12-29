@@ -36,6 +36,7 @@ class ReadmeTest {
     return readme().replaceAll("\\s+", " ");
   }
 
+  @Tag("merged303")
   @Test
   @DisplayName("the readme carries its sections in the shared order")
   void theREADMECarriesTheSharedSectionsInTheSharedOrder() throws IOException {

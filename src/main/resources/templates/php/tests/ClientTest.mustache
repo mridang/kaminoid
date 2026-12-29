@@ -305,7 +305,7 @@ test('a client constructor takes the credential of each scheme.', function (): v
     $property = (new \ReflectionClass(\{{apiPackage}}\BaseApi::class))->getProperty('schemeAuthenticators');
     expect($property->getValue($client->{{clientPropertyName}}))->toBe([{{{schemeLiteral}}} => $credential]);
 {{/phpSupport.firstGroups}}
-})->group('lifecycle015', 'merged033');
+})->group('lifecycle015');
 
 {{/phpSupport.firstSchemeCredentials}}
 test('a caller supplied HTTP client is the one every request is sent through unchanged', function (): void {
@@ -983,6 +983,7 @@ test('every client factory passes the call hook on to the client it builds', fun
             $transport,
             $hook
         ),
+        {{clientClassName}}::withHttpClient($this->authenticator, new StubPsr18Client(), new Psr17Factory(), new Psr17Factory(), null, $hook),
     ];
     foreach ($clients as $client) {
         $configs = [];
@@ -1247,28 +1248,3 @@ test('the error handling example parses as written.', function (): void {
     unlink($file);
     expect($status)->toBe(0);
 })->group('merged272');
-
-test('the factory with an injected http client passes the call hook on to every api group', function (): void {
-    $hook = new RecordingCallHook();
-    $factory = new Psr17Factory();
-    $client = {{clientClassName}}::withHttpClient($this->authenticator, new StubPsr18Client(), $factory, $factory, null, $hook);
-
-    $configs = [];
-{{#apiInfo}}
-{{#apis}}
-{{#operations}}
-    $configs[] = (new \ReflectionClass(\{{apiPackage}}\{{classname}}::class))
-        ->getProperty('config')
-        ->getValue($client->{{clientPropertyName}});
-{{/operations}}
-{{/apis}}
-{{/apiInfo}}
-
-    expect($configs)->not->toBe([]);
-    foreach ($configs as $config) {
-        expect($config)->toBeInstanceOf(\{{invokerPackage}}\Configuration::class);
-        if ($config instanceof \{{invokerPackage}}\Configuration) {
-            expect($config->getCallHook())->toBe($hook);
-        }
-    }
-})->group('merged236');

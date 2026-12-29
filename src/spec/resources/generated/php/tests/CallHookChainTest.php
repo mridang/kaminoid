@@ -55,7 +55,7 @@ test('a chain of hooks that observe nothing returns no observer', function (): v
     $observer = CallHookChain::chain(new RecordingCallHook(observe: false))->start(chainTestInfo(), $headers);
 
     expect($observer)->toBeNull();
-})->group('merged018', 'merged028');
+})->group('merged018');
 
 test('a hook sees the headers as edited by the hooks before it', function (): void {
     $addOne = new RecordingCallHook(edit: static fn (array $headers): array => $headers + ['X-One' => '1']);

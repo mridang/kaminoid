@@ -1590,7 +1590,7 @@ test('a nested multipart part keeps its property order and ends with its delimit
         "\r\n\r\n--{$inner}\r\nContent-Disposition: form-data; name=\"drugName\"\r\n\r\n1\r\n"
         . "--{$inner}\r\nContent-Disposition: form-data; name=\"dosage\"\r\n\r\n2\r\n--{$inner}--\r\n\r\n--"
     );
-})->group('merged124', 'merged123', 'merged125');
+})->group('merged124');
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a multipart part whose encoding lists several content types is sent with the one the caller picks', function (): void {
@@ -2533,7 +2533,7 @@ test('an empty cookie header counts as absent before the credential cookies', fu
     $api->call('GET', '/items', [], ['Cookie' => ''], null, ['application/json'], null, 'object', $auth);
 
     expect($client->capturedHeaders['Cookie'])->toBe('zCookie=v; aCookie=v');
-})->group('merged259', 'merged116');
+})->group('merged259');
 
 test('reports a second 401 as Unauthorized after exactly one replay', function (): void {
     /** @var \ArrayObject<int, array{url: string, headers: array<string, string>}> $requests */
@@ -2698,7 +2698,7 @@ test('a per-call cookie header is joined with the cookies of the authenticator',
     expect($result)->toBeArray();
     /** @var array{headers: array<string, string>} $result */
     expect($result['headers']['cookie'])->toBe('theme=dark; session=abc123');
-})->group('authintegration004', 'merged164');
+})->group('merged164');
 
 test('has no per call authenticator on any Options object', function (string $class): void {
     expect(property_exists($class, 'authenticator'))->toBeFalse();
@@ -4676,7 +4676,7 @@ test('the built request of an event stream has the headers that every event stre
     expect(sentHeaderCount($chosen, 'Cache-Control'))->toBe(1);
     expect(sentHeader($chosen, 'Accept-Encoding'))->toBe('gzip');
     expect(sentHeaderCount($chosen, 'Accept-Encoding'))->toBe(1);
-})->group('sse006', 'operations962');
+})->group('operations962');
 
 test('an SSE stream sends the initial last event id of the call on its first request', function (): void {
     $client = eventStreamTransport(["data: a\n\n", '']);

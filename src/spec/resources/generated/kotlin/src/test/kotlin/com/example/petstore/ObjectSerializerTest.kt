@@ -1215,6 +1215,20 @@ class ObjectSerializerTest {
             val map = edge!!.freeFormAny as Map<String, Any?>
             assertNull(map["a"], "nested JSON null must decode to a real Kotlin null, not \"null\"")
             assertEquals("x", map["b"])
+
+            run {
+                val edge =
+                    serializer.deserialize<com.example.petstore.models.EdgeCases>(
+                        "{\"freeFormAny\":[1,null,2]}",
+                    )
+                assertNotNull(edge)
+                @Suppress("UNCHECKED_CAST")
+                val list = edge!!.freeFormAny as List<Any?>
+                assertEquals(3, list.size)
+                assertEquals(1L, list[0])
+                assertNull(list[1], "null array element must decode to a real Kotlin null, not \"null\"")
+                assertEquals(2L, list[2])
+            }
         }
 
         @Test
@@ -1226,23 +1240,6 @@ class ObjectSerializerTest {
                 com.example.petstore.ValueSerializer
                     .serialize(null, "form", "string", null),
             )
-        }
-
-        @Test
-        @Tag("langcsharp003")
-        @DisplayName("a null in a free form array stays null after decoding")
-        fun aNullInAFreeFormArrayStaysNullAfterDecoding() {
-            val edge =
-                serializer.deserialize<com.example.petstore.models.EdgeCases>(
-                    "{\"freeFormAny\":[1,null,2]}",
-                )
-            assertNotNull(edge)
-            @Suppress("UNCHECKED_CAST")
-            val list = edge!!.freeFormAny as List<Any?>
-            assertEquals(3, list.size)
-            assertEquals(1L, list[0])
-            assertNull(list[1], "null array element must decode to a real Kotlin null, not \"null\"")
-            assertEquals(2L, list[2])
         }
 
         @Test

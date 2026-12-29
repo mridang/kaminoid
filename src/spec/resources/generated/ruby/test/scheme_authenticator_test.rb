@@ -276,11 +276,6 @@ describe 'scheme authenticators' do
 
   # bhv: authscheme016
   it 'every implicit scheme counts an empty environment variable as unset and fails naming it' do
-    assert_empty_variable_fails_naming_it('BrowserAuthImplicitAuthenticator')
-  end
-
-  # bhv: authscheme016
-  it 'every implicit scheme counts an empty environment variable as unset and fails naming it' do
     environment_schemes.each do |name, _base, _credentials|
       assert_empty_variable_fails_naming_it(name) if name.include?('Implicit')
     end

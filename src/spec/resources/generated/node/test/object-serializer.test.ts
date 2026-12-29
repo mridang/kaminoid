@@ -9772,6 +9772,17 @@ describe("ObjectSerializer decoding and encoding rules", () => {
     )!;
     expect(exact.id).toBe(5n);
     expect(exact.name).toBe("Dogs");
+
+    {
+      const metadata = ObjectSerializer.deserialize(
+        { CreatedAt: "2024-01-01T00:00:00Z" },
+        Metadata,
+      ) as Metadata;
+      expect(metadata.createdAt).toBeUndefined();
+      expect(metadata.additionalProperties).toEqual({
+        CreatedAt: "2024-01-01T00:00:00Z",
+      });
+    }
   });
 
   // bhv: merged218
@@ -9793,6 +9804,15 @@ describe("ObjectSerializer decoding and encoding rules", () => {
     expect(durationToProtoJson(Temporal.Duration.from({ seconds: 0 }))).toBe(
       "0s",
     );
+
+    {
+      expect(durationToProtoJson(Temporal.Duration.from({ minutes: 1 }))).toBe(
+        "60s",
+      );
+      expect(
+        durationToProtoJson(Temporal.Duration.from({ milliseconds: 1500 })),
+      ).toBe("1.500s");
+    }
   });
 
   // bhv: merged067
@@ -9809,6 +9829,17 @@ describe("ObjectSerializer decoding and encoding rules", () => {
         Temporal.Duration.from({ seconds: 1, milliseconds: 500 }),
       ),
     ).toBe(0);
+
+    {
+      const original = Temporal.Duration.from({
+        hours: 1,
+        seconds: 2,
+        milliseconds: 250,
+      });
+      const back = durationFromProtoJson(durationToProtoJson(original));
+      expect(Temporal.Duration.compare(back, original)).toBe(0);
+      expect(durationToProtoJson(back)).toBe("3602.250s");
+    }
   });
 
   // bhv: merged200
@@ -9816,6 +9847,17 @@ describe("ObjectSerializer decoding and encoding rules", () => {
     const time = parsePlainTime("12:30:45.25");
     expect(time.toString()).toBe("12:30:45.25");
     expect(time.millisecond).toBe(250);
+
+    {
+      const parsed = parsePlainTime("13:45:30.25");
+      expect(
+        Temporal.PlainTime.compare(
+          parsed,
+          Temporal.PlainTime.from("13:45:30.25"),
+        ),
+      ).toBe(0);
+      expect(parsed.millisecond).toBe(250);
+    }
   });
 
   // bhv: merged092

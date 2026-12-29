@@ -726,7 +726,7 @@ defmodule PetstoreClient.EventStreamTest do
            ]
   end
 
-  @tag bhv: "langelixir095"
+  @tag bhv: "streaming047"
   test "closing an SSE stream ends a read that is in progress" do
     {read, _agent} = sse(["data: a\n\n", no_content()])
     assert data_of(read) == ["a"]

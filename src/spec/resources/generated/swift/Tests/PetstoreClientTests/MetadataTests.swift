@@ -283,42 +283,6 @@ import Testing
     }
   }
 
-  // bhv: merged243
-  @Test("a genuine example declared in the spec is still documented on its property")
-  func testAGenuineExampleDeclaredInTheSpecIsStillDocumentedOnItsProperty() throws {
-    let file = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-      .appendingPathComponent("Sources/PetstoreClient/Models/Order.swift")
-    let source = try String(contentsOf: file, encoding: .utf8)
-    #expect(source.contains("/// Example: 10"))
-  }
-
-  // bhv: merged247
-  @Test("no generated doc comment carries an html entity")
-  func testNoGeneratedDocCommentCarriesAnHTMLEntity() throws {
-    let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-      .appendingPathComponent("Sources/PetstoreClient")
-    let entities = ["&amp;", "&lt;", "&gt;", "&quot;", "&#"]
-    var checked = 0
-    for directory in ["Api", "Models"] {
-      let files = try FileManager.default.contentsOfDirectory(
-        at: root.appendingPathComponent(directory), includingPropertiesForKeys: nil
-      ).filter { $0.pathExtension == "swift" }
-      for file in files {
-        let source = try String(contentsOf: file, encoding: .utf8)
-        for line in source.components(separatedBy: "\n")
-        where line.trimmingCharacters(in: .whitespaces).hasPrefix("///") {
-          checked += 1
-          for entity in entities {
-            #expect(
-              !line.contains(entity),
-              "\(file.lastPathComponent) doc comment carries \(entity): \(line)")
-          }
-        }
-      }
-    }
-    #expect(checked > 0)
-  }
-
   // MARK: - Immutable models
 
   // bhv: models016

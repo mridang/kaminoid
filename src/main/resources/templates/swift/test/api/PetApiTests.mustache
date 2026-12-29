@@ -128,25 +128,42 @@ final class PetApiTests {
     }
 
     // bhv: merged250
-    @Test("an operation summary reaches its doc comment verbatim")
-    func testAnOperationSummaryReachesItsDocCommentVerbatim() throws {
+    @Test("operation prose from the spec reaches the generated doc comment verbatim")
+    func testOperationProseFromTheSpecReachesTheGeneratedDocCommentVerbatim() throws {
         let block = try leadingDocBlock(before: "public func uploadPetScan(", in: "PetApi.swift")
         #expect(block.contains(
             "/// Accepts the scan in any image format and returns the processed scan in whatever format the server chooses."))
+
+        do {
+          let block = try leadingDocBlock(before: "public func getPetById(", in: "PetApi.swift")
+          #expect(block.contains("/// Find pet by ID"))
+          #expect(block.contains("/// Returns a single pet"))
+        }
     }
 
     // bhv: merged251
-    @Test("an operation without a request body does not mention a request content type in its docs")
-    func testAnOperationWithoutARequestBodyDoesNotMentionARequestContentTypeInItsDocs() throws {
+    @Test("operations without a request body do not mention a request content type selector in their docs")
+    func testOperationsWithoutARequestBodyDoNotMentionARequestContentTypeSelectorInTheirDocs() throws {
         let block = try leadingDocBlock(before: "public func getPetById(", in: "PetApi.swift")
         #expect(!block.contains(where: { $0.contains("requestContentType") || $0.contains("Content-Type") }))
+
+        do {
+          let block = try leadingDocBlock(before: "public func getPetById(", in: "PetApi.swift")
+          #expect(!block.contains { $0.contains("requestContentType") || $0.contains("content type") })
+        }
     }
 
     // bhv: merged252
-    @Test("a parameter description keeps backslashes and comment markers unescaped")
-    func testAParameterDescriptionKeepsBackslashesAndCommentMarkersUnescaped() throws {
+    @Test("parameter description prose from the spec reaches the generated doc comment verbatim")
+    func testParameterDescriptionProseFromTheSpecReachesTheGeneratedDocCommentVerbatim() throws {
         let block = try leadingDocBlock(before: "public func getPetById(", in: "PetApi.swift")
         #expect(block.contains("/// An id read from C:\\users\\Nina, whatever the type */* is"))
+
+        do {
+          let block = try leadingDocBlock(before: "public func getPetById(", in: "PetApi.swift")
+          #expect(block.contains { $0.contains("///   - petId: ID of pet to return # A line that starts with a hash mark") })
+          #expect(block.contains { $0.contains("and one that holds \"\"\" triple quotes. (required)") })
+        }
     }
 
     // bhv: merged147
@@ -209,29 +226,6 @@ final class PetApiTests {
             block.contains(
                 "///   - options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision."
             ))
-    }
-
-    // bhv: merged250
-    @Test("the operation summary and description reach its doc comment verbatim")
-    func testTheOperationSummaryAndDescriptionReachItsDocCommentVerbatim() throws {
-        let block = try leadingDocBlock(before: "public func getPetById(", in: "PetApi.swift")
-        #expect(block.contains("/// Find pet by ID"))
-        #expect(block.contains("/// Returns a single pet"))
-    }
-
-    // bhv: merged251
-    @Test("an operation without a request body does not mention a content type selector in its docs")
-    func testAnOperationWithoutARequestBodyDoesNotMentionAContentTypeSelectorInItsDocs() throws {
-        let block = try leadingDocBlock(before: "public func getPetById(", in: "PetApi.swift")
-        #expect(!block.contains { $0.contains("requestContentType") || $0.contains("content type") })
-    }
-
-    // bhv: merged252
-    @Test("a parameter description reaches the doc comment with its quotes and escapes kept as written")
-    func testAParameterDescriptionReachesTheDocCommentWithItsQuotesAndEscapesKeptAsWritten() throws {
-        let block = try leadingDocBlock(before: "public func getPetById(", in: "PetApi.swift")
-        #expect(block.contains { $0.contains("///   - petId: ID of pet to return # A line that starts with a hash mark") })
-        #expect(block.contains { $0.contains("and one that holds \"\"\" triple quotes. (required)") })
     }
 
     // MARK: - Transport failures

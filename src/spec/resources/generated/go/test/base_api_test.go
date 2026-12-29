@@ -1213,17 +1213,6 @@ func TestBaseApi_AnAuthenticatorQueryParameterReplacesTheOperationParameterOfIts
 	}
 }
 
-func TestBaseApi_GetPetByNameSendsTheRequiredQueryParamOnTheWire(t *testing.T) {
-	t.Parallel()
-	client := &queryCapturingApiClient{}
-	config := petstore.NewConfigurationBuilder().BaseURL("http://localhost").Build()
-	api := petstore.NewPetApi(client, config, nil, petstore.Credentials{})
-	_, _ = api.GetPetByName(context.Background(), "rex", &options.GetPetByNameOptions{Category: "dog", XCorrelationId: "c-1"})
-	if !strings.Contains(client.capturedURL, "category=dog") {
-		t.Errorf("expected URL to contain category=dog, got %q", client.capturedURL)
-	}
-}
-
 // A path parameter of exactly "." or ".." would become a dot segment and
 // re-route the request, so it is rejected before any HTTP call.
 // bhv: operations051
@@ -3072,7 +3061,7 @@ func TestBaseApi_AStatusOutsideTheRetryableSetSuchAs400403404Or501IsSentOnceAndN
 	}
 }
 
-// merged185
+// bhv: merged185
 func TestBaseApi_AShouldRetryThatForcesARetryOfA403IsAskedBeforeTheChallengeAndSendsAgain(t *testing.T) {
 	t.Parallel()
 	srv := newScriptedServer(t, scriptedReply{status: 403}, scriptedReply{status: 200})

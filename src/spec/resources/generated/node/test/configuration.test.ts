@@ -9,6 +9,7 @@
 
 import * as util from "node:util";
 import { Configuration, ConfigurationBuilder } from "../src/configuration.js";
+import { TransportOptions } from "../src/transport-options.js";
 import {
   ServerConfiguration,
   ServerVariable,
@@ -40,6 +41,14 @@ describe("Configuration", () => {
     builder.baseUrl("https://second.example.com");
 
     expect(config.baseUrl).toBe("https://first.example.com");
+
+    {
+      const builder = TransportOptions.builder().maxRetries(2);
+      const built = builder.build();
+      builder.maxRetries(9);
+      expect(built.maxRetries).toBe(2);
+      expect(builder.build().maxRetries).toBe(9);
+    }
   });
 
   // bhv: config011

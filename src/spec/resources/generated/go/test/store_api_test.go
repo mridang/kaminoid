@@ -467,7 +467,7 @@ func TestStoreApi_GetMatrixDecodesAnArrayOfIntegerArrays(t *testing.T) {
 	}
 }
 
-// merged180
+// bhv: merged180
 func TestStoreApi_AnArrayResponseWithAnElementOfTheWrongTypeRaisesASerializationError(t *testing.T) {
 	t.Parallel()
 	server := jsonStoreServer(t, `[[1,"x"]]`, func(*http.Request) {})
@@ -1155,7 +1155,7 @@ func TestStoreApi_AnOperationWhoseDocumentTurnsRetriesOffIsSentOnceWhateverMaxRe
 	}
 }
 
-// merged176
+// bhv: merged176
 func TestStoreApi_ARequestSentWithoutOptionsToAnOperationWhoseDocumentTurnsRetriesOffIsSentOnce(t *testing.T) {
 	t.Parallel()
 	api, hits := newUnavailableStoreApi(t)

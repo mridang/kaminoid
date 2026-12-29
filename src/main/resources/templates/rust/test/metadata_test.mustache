@@ -939,6 +939,12 @@ fn the_license_name_in_the_package_manifest_and_the_readme_come_from_one_license
     let license = manifest_value(&manifest, "license");
     assert!(!license.is_empty(), "the manifest names a license");
     assert!(readme.contains(&format!("- License: {license}\n")), "the README package section names {license}");
+
+    {
+        let manifest = read_root_file("Cargo.toml");
+        let license_lines = manifest.lines().filter(|line| line.starts_with("license")).count();
+        assert!(license_lines <= 1, "the manifest names {license_lines} licenses");
+    }
 }
 
 #[test]
@@ -957,6 +963,11 @@ fn the_manifest_declares_the_language_version_floor_it_requires() {
     let parts: Vec<u32> = floor.split('.').map(|p| p.parse().expect("a numeric version part")).collect();
     assert_eq!(parts.len(), 2, "the floor is a major.minor version, got {floor}");
     assert!(read_root_file("README.md").contains(&format!("- MSRV: `{floor}`")), "the README names the same floor");
+
+    {
+        let manifest = read_root_file("Cargo.toml");
+        assert!(manifest.contains("rust-version = \"1.89\""), "the manifest has no rust-version floor");
+    }
 }
 
 #[test]
@@ -1054,6 +1065,12 @@ fn the_readme_names_the_versioning_policy_the_package_follows() {
     let readme = read_root_file("README.md");
     assert!(readme.contains("\n### Versioning\n"), "the README has a versioning section");
     assert!(readme.contains("follows semantic versioning"), "the versioning section names semantic versioning");
+
+    {
+        let readme = read_root_file("README.md");
+        assert!(readme.contains("### Versioning"), "the readme has no versioning section");
+        assert!(readme.contains("The version of this package is"), "the versioning section names no policy");
+    }
 }
 
 #[test]
@@ -1069,6 +1086,16 @@ fn generated_documentation_text_carries_no_escaped_characters() {
     for doc in ["README.md", "SKILLS.md"] {
         let text = read_root_file(doc);
         assert!(!text.contains("\\\""), "{doc} carries an escaped quote");
+    }
+
+    {
+        let mut sources = Vec::new();
+        read_rust_sources(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut sources);
+        for (path, text) in &sources {
+            for line in text.lines().filter(|line| line.trim_start().starts_with("///")) {
+                assert!(!line.contains("\\\""), "{} escapes a quote: {line}", path.display());
+            }
+        }
     }
 }
 
@@ -1108,6 +1135,13 @@ fn every_crate_the_generated_tests_import_is_declared_in_the_manifest() {
             || manifest.contains(&format!("dependencies.{dashed}]"))
             || manifest.contains(&format!("dependencies.{name}]"));
         assert!(declared, "the test imports {name}, which the manifest does not declare");
+    }
+
+    {
+        let manifest = read_root_file("Cargo.toml");
+        let dev = manifest.split("[dev-dependencies]").nth(1).expect("the manifest has no dev-dependencies table");
+        assert!(dev.contains("tokio"), "tokio is not a dev dependency");
+        assert!(manifest.contains("futures-util = "), "futures-util is not declared");
     }
 }
 
@@ -1220,30 +1254,6 @@ fn read_rust_sources(dir: &std::path::Path, out: &mut Vec<(std::path::PathBuf, S
 }
 
 #[test]
-/* bhv: merged237 */
-fn every_development_dependency_the_generated_tests_use_is_declared_in_the_manifest() {
-    let manifest = read_root_file("Cargo.toml");
-    let dev = manifest.split("[dev-dependencies]").nth(1).expect("the manifest has no dev-dependencies table");
-    assert!(dev.contains("tokio"), "tokio is not a dev dependency");
-    assert!(manifest.contains("futures-util = "), "futures-util is not declared");
-}
-
-#[test]
-/* bhv: merged291 */
-fn the_manifest_pins_the_rust_version_to_1_89() {
-    let manifest = read_root_file("Cargo.toml");
-    assert!(manifest.contains("rust-version = \"1.89\""), "the manifest has no rust-version floor");
-}
-
-#[test]
-/* bhv: merged314 */
-fn the_readme_versioning_section_states_the_version_policy() {
-    let readme = read_root_file("README.md");
-    assert!(readme.contains("### Versioning"), "the readme has no versioning section");
-    assert!(readme.contains("The version of this package is"), "the versioning section names no policy");
-}
-
-#[test]
 /* bhv: merged315 */
 fn the_readme_says_every_operation_takes_an_options_object() {
     let readme = read_root_file("README.md");
@@ -1321,14 +1331,6 @@ fn the_skills_guide_types_multipart_file_parameters_as_the_body_source() {
 }
 
 #[test]
-/* bhv: merged289 */
-fn the_license_in_the_package_manifest_comes_from_one_license_choice() {
-    let manifest = read_root_file("Cargo.toml");
-    let license_lines = manifest.lines().filter(|line| line.starts_with("license")).count();
-    assert!(license_lines <= 1, "the manifest names {license_lines} licenses");
-}
-
-#[test]
 /* bhv: merged281 */
 fn the_generated_model_sources_are_found_on_disk_for_documentation_checks() {
     let models = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src").join("models");
@@ -1338,18 +1340,6 @@ fn the_generated_model_sources_are_found_on_disk_for_documentation_checks() {
         .filter(|entry| entry.path().extension().is_some_and(|ext| ext == "rs"))
         .count();
     assert!(found > 0, "no model sources in {}", models.display());
-}
-
-#[test]
-/* bhv: merged242 */
-fn rust_doc_comments_carry_no_escaped_characters() {
-    let mut sources = Vec::new();
-    read_rust_sources(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut sources);
-    for (path, text) in &sources {
-        for line in text.lines().filter(|line| line.trim_start().starts_with("///")) {
-            assert!(!line.contains("\\\""), "{} escapes a quote: {line}", path.display());
-        }
-    }
 }
 
 #[test]

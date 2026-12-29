@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import org.junit.jupiter.api.Test;
@@ -483,5 +484,85 @@ class ParityIdComparisonTest {
             ParityIdComparison.withoutInputValues(
                 "a value (for example) is rejected(status: 400)"))
         .isEqualTo("a value (for example) is rejected");
+  }
+
+  @Test
+  void shouldAcceptAListedGapOfALanguageThatDeclaresNoTestForIt() {
+    Map<String, ParitySummary> present = Map.of("go", summary("go", "TestRetries | transport014"));
+    TestStandardisationPending pending =
+        TestStandardisationPending.parse(
+            """
+            # rule | behaviour id
+            language-missing | retries007
+            language-missing | authoauth031
+            """);
+
+    assertThat(
+            ParityIdComparison.compare(
+                present,
+                CATALOGUE,
+                TestCatalogueExceptions.empty(),
+                pending,
+                Map.of("go", Set.of("transport014"))))
+        .isEmpty();
+  }
+
+  @Test
+  void shouldFailAGapThatIsNotListed() {
+    Map<String, ParitySummary> present = Map.of("go", summary("go", "TestRetries | transport014"));
+    TestStandardisationPending pending =
+        TestStandardisationPending.parse(
+            "language-missing | retries007\nlanguage-only | authoauth031");
+
+    assertThat(
+            ParityIdComparison.compare(
+                present, CATALOGUE, TestCatalogueExceptions.empty(), pending, Map.of()))
+        .singleElement()
+        .asString()
+        .contains("go: missing behaviours")
+        .contains("authoauth031")
+        .doesNotContain("retries007");
+  }
+
+  @Test
+  void shouldFailAListedGapWhoseDeclaredTestDidNotRun() {
+    Map<String, ParitySummary> present = Map.of("go", summary("go", "TestRetries | transport014"));
+    TestStandardisationPending pending =
+        TestStandardisationPending.parse(
+            "language-missing | retries007\nlanguage-missing | authoauth031");
+
+    assertThat(
+            ParityIdComparison.compare(
+                present,
+                CATALOGUE,
+                TestCatalogueExceptions.empty(),
+                pending,
+                Map.of("go", Set.of("retries007"))))
+        .singleElement()
+        .asString()
+        .contains("go: missing behaviours")
+        .contains("retries007")
+        .doesNotContain("authoauth031");
+  }
+
+  @Test
+  void shouldAcceptOnlyTheListedIdsOfAnotherLanguage() {
+    TestCatalogue catalogue =
+        TestCatalogue.parse("langrust084 | Sees the headers\nlangrust085 | Sees the body\n");
+    Map<String, ParitySummary> present =
+        Map.of("php", summary("php", "headers | langrust084", "body | langrust085"));
+
+    assertThat(
+            ParityIdComparison.compare(
+                present,
+                catalogue,
+                TestCatalogueExceptions.empty(),
+                TestStandardisationPending.parse("language-only | langrust084"),
+                Map.of()))
+        .singleElement()
+        .asString()
+        .contains("php: ids of another language")
+        .contains("langrust085")
+        .doesNotContain("langrust084");
   }
 }

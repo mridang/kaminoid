@@ -67,7 +67,7 @@ test('exchanges code with correct grant type', function (): void {
     expect($request['body'] ?? '')->toContain('client_secret=my-client-secret');
 })->group('authoauthtwoauthcode012');
 
-test('an empty authorization code is refused with the canonical message', function (): void {
+test('exchanging an empty authorization code is refused', function (): void {
     /* exchangeCode must reject an empty / whitespace-only authorization
      * code before issuing the token POST, surfacing the caller bug as a
      * catchable InvalidArgumentException rather than a server-side
@@ -93,7 +93,7 @@ test('an empty authorization code is refused with the canonical message', functi
     })
         ->toThrow(\InvalidArgumentException::class);
     expect($client->capturedRequests)->toHaveCount(0);
-})->group('authoauthtwoauthcode010', 'merged115');
+})->group('authoauthtwoauthcode010');
 
 test('includes refresh token on refresh', function (): void {
     $client = new MockTokenApiClient();
