@@ -3083,6 +3083,74 @@ class DefaultApiClientUnitTest {
         }
 
         @Test
+        @Tag("langkotlin882")
+        @DisplayName("a header value outside ASCII is sent as UTF-8 bytes")
+        fun aHeaderValueOutsideASCIIIsSentAsUTF8Bytes() {
+            val received =
+                java.util.concurrent.atomic
+                    .AtomicReference<String>()
+            withServer({ exchange ->
+                // The server reads each header byte as one ISO 8859-1 character.
+                received.set(
+                    String(
+                        exchange.requestHeaders.getFirst("X-Name").toByteArray(Charsets.ISO_8859_1),
+                        Charsets.UTF_8,
+                    ),
+                )
+                exchange.sendResponseHeaders(204, -1)
+            }) { port ->
+                DefaultApiClient(TransportOptions.builder().build()).use { apiClient ->
+                    runBlocking {
+                        apiClient.sendRequest("GET", "http://127.0.0.1:$port/", mapOf("X-Name" to "caf\u00e9 \u20ac"), null)
+                    }
+                }
+            }
+            assertEquals("caf\u00e9 \u20ac", received.get())
+        }
+
+        @Test
+        @Tag("langkotlin883")
+        @DisplayName("a header value with a control character is refused without showing the value")
+        fun aHeaderValueWithAControlCharacterIsRefusedWithoutShowingTheValue() {
+            DefaultApiClient(TransportOptions.builder().build()).use { apiClient ->
+                for (bad in listOf("s3cret\u0001", "s3cret\u007f")) {
+                    val refused =
+                        assertThrows(IllegalArgumentException::class.java) {
+                            runBlocking {
+                                apiClient.sendRequest("GET", "http://127.0.0.1:1/", mapOf("X-Name" to bad), null)
+                            }
+                        }
+                    assertEquals("Invalid value for header 'X-Name'", refused.message)
+                }
+            }
+        }
+
+        @Test
+        @Tag("langkotlin884")
+        @DisplayName("a supplied OkHttp client refuses a header value outside ASCII without showing the value")
+        fun aSuppliedOkHttpClientRefusesAHeaderValueOutsideASCIIWithoutShowingTheValue() {
+            io.ktor.client.HttpClient(io.ktor.client.engine.okhttp.OkHttp) { followRedirects = false }.use { http ->
+                DefaultApiClient(TransportOptions.builder().httpClient(http).build()).use { apiClient ->
+                    val refused =
+                        assertThrows(IllegalArgumentException::class.java) {
+                            runBlocking {
+                                apiClient.sendRequest(
+                                    "GET",
+                                    "http://127.0.0.1:1/",
+                                    mapOf("X-Name" to "s3cret\u00e9"),
+                                    null,
+                                )
+                            }
+                        }
+                    assertEquals(
+                        "Header 'X-Name' contains a character outside visible ASCII; the value is not shown",
+                        refused.message,
+                    )
+                }
+            }
+        }
+
+        @Test
         @Tag("transport046")
         @DisplayName("leaves proxy auth header null when no proxy configured")
         fun leavesProxyAuthHeaderNullWhenNoProxyConfigured() {

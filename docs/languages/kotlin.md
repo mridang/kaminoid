@@ -257,8 +257,8 @@ The generated test suite round-trips every model in the specification (D220). Ea
 - An array or object `default` is applied when the key is absent, its elements written as D225 describes (strings, numbers, booleans, enum members, dates, models); a union element is applied when its value matches exactly one branch (D235), and an element the generator cannot write leaves the property unset.
 - A JSON, text or form request body and a JSON, text or form response body are held in memory. A multipart body streams its file parts (see Uploads). A raw binary request body (`BodySource`), a binary response (`ByteStream`), JSON Lines, JSON text sequences and server-sent events are streamed.
 - Date, time and decimal types are `java.time` and `java.math` types, so the generated code compiles only for the JVM target even though the project uses the Multiplatform plugin.
-- A `GET` or `HEAD` request cannot carry a body: OkHttp forbids one, so the SDK's own client raises `IllegalArgumentException`.
-- A header value outside visible ASCII (and tab) raises `IllegalArgumentException`.
+- A `GET` or `HEAD` request cannot carry a body: OkHttp has no way to send one, so the SDK's own client raises `IllegalArgumentException`. A supplied `HttpClient` with the OkHttp engine drops the body; one with another engine sends it.
+- A header value outside ASCII is sent as UTF-8. A control character other than tab raises `IllegalArgumentException`. A supplied `HttpClient` with the OkHttp engine accepts only visible ASCII and tab, and the SDK refuses the rest before the engine can quote the value in its error.
 - Schema constraints are not checked on the client by default; the model layer checks only JSON types and required fields. `Configuration.builder().validateConstraints(true)` turns on the opt-in check of request bodies (D189).
 - `dependentRequired` and `dependentSchemas` are not enforced.
 - Webhooks and callbacks, XML bodies, Link Objects and `mutualTLS` security schemes are not generated.

@@ -1253,6 +1253,9 @@ langkotlin874 | A header of the refused credentials that the new credentials do 
 langkotlin877 | A timeout inside the challenge callback is its error, and the calls that wait for it share it
 langkotlin880 | A call through a proxy that requires credentials reaches an https server with the credentials of the proxy URL
 langkotlin881 | A 503 that says Retry-After 0 is sent again only by the retry rules of the SDK
+langkotlin882 | A header value outside ASCII is sent as UTF-8 bytes
+langkotlin883 | A header value with a control character is refused without showing the value
+langkotlin884 | A supplied OkHttp client refuses a header value outside ASCII without showing the value
 langnode001 | An HTTP date in Retry-After is read as the seconds left until that moment
 langnode002 | An error constructor accepts an optional cause
 langnode003 | Reading an error's message property returns the rendered text
