@@ -81,6 +81,12 @@ describe('Web (portable) transport', () => {
     expect(() => new WebApiClient(transport)).toThrow(TypeError);
   });
 
+  // bhv: alpn013
+  it('the portable transport refuses http1Only because the platform chooses its protocol', () => {
+    const transport = TransportOptions.builder().http1Only(true).build();
+    expect(() => new WebApiClient(transport)).toThrow(TypeError);
+  });
+
   // bhv: langnode103
   it('plain requests are still honoured when maxRedirects is set', async () => {
     const transport = TransportOptions.builder().maxRedirects(3).build();

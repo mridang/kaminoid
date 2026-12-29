@@ -8070,3 +8070,68 @@ describe("nested multipart parts", () => {
     await client.close();
   });
 });
+
+describe("BaseApi over HTTP/2", () => {
+  const transport = () =>
+    TransportOptions.builder().caCertPath(process.env["CA_CERT_PATH"]!);
+  const config = (prefix: string, callHook?: CallHook) =>
+    new Configuration({
+      baseUrl: `${process.env["HTTP2_URL"]!}${prefix}`,
+      callHook,
+    });
+
+  async function petByIdError(
+    client: DefaultApiClient,
+    configuration: Configuration,
+  ): Promise<ApiException> {
+    const error = await new PetApi(client, configuration)
+      .getPetById(1n)
+      .catch((e: unknown) => e);
+    await client.close();
+    expect(error).toBeInstanceOf(ApiException);
+    return error as ApiException;
+  }
+
+  // bhv: alpn006
+  it("an error status over HTTP/2 raises the same API error with its status code as over HTTP/1.1", async () => {
+    const client = new DefaultApiClient(transport().maxRetries(0).build());
+    const error = await petByIdError(client, config("/alpn/missing"));
+    expect(error).toBeInstanceOf(NotFoundException);
+    expect(error.statusCode).toBe(404);
+    expect(error.responseHeaders!.get("x-protocol")).toBe("HTTP/2.0");
+  }, 30000);
+
+  // bhv: alpn009
+  it("a retryable status received over HTTP/2 is retried", async () => {
+    const retries: RetryInfo[] = [];
+    const hook: CallHook = {
+      start: () => ({
+        finish: () => undefined,
+        retry: (info) => void retries.push(info),
+      }),
+    };
+    const client = new InstantRetryClient(transport().maxRetries(1).build());
+    const error = await petByIdError(client, config("/alpn/unavailable", hook));
+    expect(error.statusCode).toBe(503);
+    expect(error.responseHeaders!.get("x-protocol")).toBe("HTTP/2.0");
+    expect(retries).toHaveLength(1);
+  }, 30000);
+
+  // bhv: alpn010
+  it("a server sent event stream is read over HTTP/2", async () => {
+    const client = new DefaultApiClient(transport().build());
+    const stream = await new StoreApi(
+      client,
+      config("/alpn/events"),
+    ).watchNoticesStream();
+    expect(stream.headers.get("x-protocol")).toBe("HTTP/2.0");
+    const notices: unknown[] = [];
+    for await (const event of stream) {
+      notices.push(event.data);
+      if (notices.length === 2) break;
+    }
+    expect(notices).toEqual(["one", "two"]);
+    await stream.close();
+    await client.close();
+  }, 30000);
+});

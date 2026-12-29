@@ -294,7 +294,7 @@ the page with all details of that language.
 | [PHP](docs/languages/php.md) | `php-plus` | PHP 8.3 | Symfony HTTP client | Blocking |
 | [Python](docs/languages/python.md) | `python-plus` | Python 3.10 | urllib3, or httpx | `async` |
 | [Ruby](docs/languages/ruby.md) | `ruby-plus` | Ruby 4.0 | Faraday | Blocking |
-| [Node.js / TypeScript](docs/languages/node.md) | `node-plus` | Node.js 22 | `fetch` | `Promise` |
+| [Node.js / TypeScript](docs/languages/node.md) | `node-plus` | Node.js 26 | `fetch` | `Promise` |
 | [Dart](docs/languages/dart.md) | `dart-plus` | Dart 3.11 | `package:http` | `Future` |
 | [Go](docs/languages/go.md) | `go-plus` | Go 1.26 | `net/http` | Blocking |
 | [Rust](docs/languages/rust.md) | `rust-plus` | Rust 1.89 | reqwest | `async` |

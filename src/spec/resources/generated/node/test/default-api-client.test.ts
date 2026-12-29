@@ -1475,3 +1475,145 @@ describe("DefaultApiClient retry misc behaviours", () => {
     ).toThrow(TypeError);
   });
 });
+
+describe("HTTP/2", () => {
+  /* The test CA is pinned, so TLS runs the normal verification path. */
+  const transport = () =>
+    TransportOptions.builder().caCertPath(process.env["CA_CERT_PATH"]!);
+  const env = (name: string): string => process.env[name]!;
+
+  /* A GET through the HTTP/2 front, which names the protocol it saw in a
+   * response header and to the mock server, whose echo returns it. */
+  async function protocolOf(
+    client: DefaultApiClient,
+    base: string,
+  ): Promise<string> {
+    const response = await client.sendRequest(
+      "GET",
+      `${base}/test/echo`,
+      {},
+      null,
+    );
+    const protocol = response.headers.get("x-protocol")!;
+    expect(response.body).toContain(`"x-protocol":"${protocol}"`);
+    return protocol;
+  }
+
+  // bhv: alpn001
+  test("a call to a server that offers HTTP/2 over TLS uses HTTP/2", async () => {
+    const client = new DefaultApiClient(transport().build());
+    expect(await protocolOf(client, env("HTTP2_URL"))).toBe("HTTP/2.0");
+    await client.close();
+  }, 30000);
+
+  // bhv: alpn002
+  test("a call to a server that offers only HTTP/1.1 over TLS uses HTTP/1.1 and succeeds", async () => {
+    const client = new DefaultApiClient(transport().build());
+    expect(await protocolOf(client, env("HTTP1_TLS_URL"))).toBe("HTTP/1.1");
+    await client.close();
+  }, 30000);
+
+  // bhv: alpn003
+  test("a plain http call uses HTTP/1.1", async () => {
+    const client = new DefaultApiClient();
+    expect(await protocolOf(client, env("HTTP2_PLAIN_URL"))).toBe("HTTP/1.1");
+    await client.close();
+  }, 30000);
+
+  // bhv: alpn004
+  test("with http1Only set a call to a server that offers HTTP/2 uses HTTP/1.1", async () => {
+    const client = new DefaultApiClient(transport().http1Only(true).build());
+    expect(await protocolOf(client, env("HTTP2_URL"))).toBe("HTTP/1.1");
+    await client.close();
+    const throughProxy = new DefaultApiClient(
+      transport().http1Only(true).proxy(env("PROXY_URL")).build(),
+    );
+    expect(await protocolOf(throughProxy, env("HTTP2_INTERNAL_URL"))).toBe(
+      "HTTP/1.1",
+    );
+    await throughProxy.close();
+  }, 30000);
+
+  // bhv: alpn005
+  test("a header of an HTTP/2 response is found by its name in any case", async () => {
+    const client = new DefaultApiClient(transport().build());
+    const response = await client.sendRequest(
+      "GET",
+      `${env("HTTP2_URL")}/test/echo`,
+      {},
+      null,
+    );
+    for (const name of ["x-protocol", "X-Protocol", "X-PROTOCOL"]) {
+      expect(response.headers.get(name)).toBe("HTTP/2.0");
+    }
+    await client.close();
+  }, 30000);
+
+  // bhv: alpn007
+  test("a call that exceeds its timeout over HTTP/2 fails alone and a call that runs beside it succeeds", async () => {
+    const client = new DefaultApiClient(transport().build());
+    await protocolOf(client, env("HTTP2_URL"));
+    const slow = client
+      .sendRequest("GET", `${env("HTTP2_URL")}/test/slow`, {}, null, {
+        timeout: 500,
+      })
+      .catch((e: unknown) => e);
+    expect(await protocolOf(client, env("HTTP2_URL"))).toBe("HTTP/2.0");
+    expect(await slow).toBeInstanceOf(NetworkTimeoutException);
+    expect(await protocolOf(client, env("HTTP2_URL"))).toBe("HTTP/2.0");
+    await client.close();
+  }, 30000);
+
+  // bhv: alpn008
+  test("cancelling one call over HTTP/2 leaves a call that runs beside it to succeed", async () => {
+    const client = new DefaultApiClient(transport().build());
+    await protocolOf(client, env("HTTP2_URL"));
+    const controller = new AbortController();
+    const slow = client
+      .sendRequest("GET", `${env("HTTP2_URL")}/test/slow`, {}, null, {
+        signal: controller.signal,
+      })
+      .catch((e: unknown) => e);
+    const timer = setTimeout(() => controller.abort(), 300);
+    expect(await protocolOf(client, env("HTTP2_URL"))).toBe("HTTP/2.0");
+    expect(((await slow) as Error).name).toBe("AbortError");
+    clearTimeout(timer);
+    expect(await protocolOf(client, env("HTTP2_URL"))).toBe("HTTP/2.0");
+    await client.close();
+  }, 30000);
+
+  // bhv: alpn011
+  test("a streamed request body arrives whole over HTTP/2", async () => {
+    const client = new DefaultApiClient(transport().build());
+    const payload = "0123456789abcdef".repeat(4096);
+    const response = await client.sendRequest(
+      "POST",
+      `${env("HTTP2_URL")}/test/echo`,
+      { "Content-Type": "application/octet-stream" },
+      BodySource.once(Readable.from([Buffer.from(payload)])),
+    );
+    expect(response.headers.get("x-protocol")).toBe("HTTP/2.0");
+    expect(response.body).toContain(`"body":"${payload}"`);
+    await client.close();
+  }, 30000);
+
+  // bhv: alpn012
+  test("a call through an HTTP proxy to a server that offers HTTP/2 succeeds", async () => {
+    const client = new DefaultApiClient(
+      transport().proxy(env("PROXY_URL")).build(),
+    );
+    expect(await protocolOf(client, env("HTTP2_INTERNAL_URL"))).toBe(
+      "HTTP/2.0",
+    );
+    await client.close();
+  }, 30000);
+
+  // bhv: alpn013
+  test("http1Only combined with a caller supplied HTTP client is refused at construction", () => {
+    const builder = TransportOptions.builder().fetch(fetch).http1Only(true);
+    expect(() => builder.build()).toThrow(TypeError);
+    expect(() => builder.build()).toThrow(
+      "A supplied fetch owns its protocol settings; do not combine it with http1Only",
+    );
+  });
+});
