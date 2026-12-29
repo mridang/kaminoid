@@ -4,8 +4,6 @@ require 'test_helper'
 
 # Guards that the SKILLS.md examples can be run as written.
 describe 'SKILLS' do
-  parallelize_me!
-
   def error_handling_example
     skills = File.read(File.join(File.expand_path('..', File.dirname(__FILE__)), 'SKILLS.md'))
     section = skills.split('## Error Handling', 2).last.to_s

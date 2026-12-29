@@ -129,8 +129,6 @@ module {{moduleName}}
 end
 
 describe {{moduleName}}::ObjectSerializer do
-  parallelize_me!
-
   describe 'PasswordParameter' do
     # bhv: secretparam001
     it 'a password parameter is sent as its plain value and shows the placeholder in its text' do
@@ -3219,8 +3217,6 @@ describe {{moduleName}}::ObjectSerializer do
 end
 
 describe {{moduleName}}::ObjectSerializer, 'wire contract for scalars, containers and models' do
-  parallelize_me!
-
   # bhv: serialization001
   it 'the text form of an enum member is exactly its declared wire value' do
     _({{moduleName}}::Models::Availability::ON_HOLD.to_s).must_equal('on-hold')
@@ -3652,8 +3648,6 @@ describe {{moduleName}}::ObjectSerializer, 'wire contract for scalars, container
 end
 
 describe {{moduleName}}::ObjectSerializer, 'schema defaults, nullable values, duration bounds and wire names' do
-  parallelize_me!
-
   # bhv: serialization020
   it 'a field the caller leaves unset is written with its schema default value' do
     model = {{moduleName}}::Models::TestDefaultsModel.new({})
@@ -3850,8 +3844,6 @@ describe {{moduleName}}::ObjectSerializer, 'schema defaults, nullable values, du
 end
 
 describe {{moduleName}}::ObjectSerializer, 'tuple models' do
-  parallelize_me!
-
   # bhv: serializationobject012
   it 'a tuple encodes as a JSON array of its elements in index order' do
     tuple = {{moduleName}}::Models::TestTupleModel.new(1.5, -2.25, 'north')
@@ -3896,8 +3888,6 @@ ROUND_TRIP_MODELS = %w[
 ].freeze
 
 describe {{moduleName}}::ObjectSerializer, 'three states of a PATCH body' do
-  parallelize_me!
-
   # bhv: threestate001
   it 'a PATCH body property that is left out is not written and takes no schema default' do
     _({{moduleName}}::ObjectSerializer.serialize({{moduleName}}::Models::PetProfileUpdate.new)).must_equal '{}'
@@ -3961,8 +3951,6 @@ describe {{moduleName}}::ObjectSerializer, 'three states of a PATCH body' do
 end
 
 describe {{moduleName}}::ObjectSerializer, 'round trip of every model' do
-  parallelize_me!
-
   # bhv: serialization851
   it 'a nullable property with a default that is null is written as null and reads back as null' do
     decoded = {{moduleName}}::ObjectSerializer.deserialize('{"label":null}', 'Defaults')
@@ -3990,8 +3978,6 @@ describe {{moduleName}}::ObjectSerializer, 'round trip of every model' do
 end
 
 describe {{moduleName}}::ObjectSerializer, 'union defaults' do
-  parallelize_me!
-
   # bhv: serialization852
   it 'a union value in a list and a union default serialise to the branch wire value' do
     json = {{moduleName}}::ObjectSerializer.serialize({{moduleName}}::ObjectSerializer.deserialize('{}', 'Defaults'))

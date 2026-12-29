@@ -3,8 +3,6 @@
 require 'test_helper'
 
 describe Petstore::Client::Configuration do
-  parallelize_me!
-
   # bhv: config005
   it 'a configuration built with no settings has the documented defaults' do
     config = Petstore::Client::Configuration.builder.build

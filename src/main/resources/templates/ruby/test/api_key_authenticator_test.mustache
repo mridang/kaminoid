@@ -6,8 +6,6 @@ require 'minitest/autorun'
 require '{{gemName}}'
 
 describe {{moduleName}}::Auth::ApiKeyAuthenticator do
-  parallelize_me!
-
   # bhv: misc205
   it 'when a credential is found nowhere the error names the variable that should supply it' do
     prefix = {{moduleName}}::Auth::BaseAuthenticator::ENV_PREFIX

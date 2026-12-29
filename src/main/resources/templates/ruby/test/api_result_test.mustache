@@ -6,8 +6,6 @@ require 'minitest/autorun'
 require '{{gemName}}'
 
 describe {{moduleName}}::ApiResult do
-  parallelize_me!
-
   # bhv: results003
   it 'exposes statusCode data rawBody and headers' do
     result = {{moduleName}}::ApiResult.new(

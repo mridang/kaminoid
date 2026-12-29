@@ -4,8 +4,6 @@ require 'test_helper'
 
 # Guards the claims the README makes about the SDK's own API.
 describe 'README' do
-  parallelize_me!
-
   def readme
     File.read(File.join(File.expand_path('..', File.dirname(__FILE__)), 'README.md'))
   end

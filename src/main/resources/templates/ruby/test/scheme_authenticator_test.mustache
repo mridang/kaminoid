@@ -55,8 +55,6 @@ class SchemeRefreshingClient
 end
 
 describe 'scheme authenticators' do
-  parallelize_me!
-
   def authenticator_classes
     modules = [{{moduleName}}::Auth, {{moduleName}}::Auth::OAuth]
     modules.flat_map { |mod| mod.constants.map { |name| mod.const_get(name) } }

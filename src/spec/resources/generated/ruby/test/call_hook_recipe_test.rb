@@ -182,8 +182,6 @@ class RecipeTelemetry
 end
 
 describe TelemetryCallHook do
-  parallelize_me!
-
   def api_for(client, hook)
     config = Petstore::Client::Configuration.builder.base_url('https://api.example.com').call_hook(hook).build
     RecipeApi.new(client, config)

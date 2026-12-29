@@ -63,8 +63,6 @@ class FakePetApi
 end
 
 describe Petstore::Client::Api::PetApi do
-  parallelize_me!
-
   before do
     @api = Petstore::Client::Api::PetApi.new(nil, TEST_CONFIGURATION)
     @base_url = ENV['API_BASE_URL'] || 'http://localhost:4010'

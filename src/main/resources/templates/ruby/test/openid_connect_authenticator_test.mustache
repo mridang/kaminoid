@@ -72,8 +72,6 @@ class SlowDiscoveryClient
 end
 
 describe {{moduleName}}::Auth::OAuth::OpenIdConnectAuthenticator do
-  parallelize_me!
-
   let(:discovery_response) do
     {
       status: 200,

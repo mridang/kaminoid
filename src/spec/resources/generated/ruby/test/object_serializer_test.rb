@@ -129,8 +129,6 @@ module Petstore::Client
 end
 
 describe Petstore::Client::ObjectSerializer do
-  parallelize_me!
-
   describe 'PasswordParameter' do
     # bhv: secretparam001
     it 'a password parameter is sent as its plain value and shows the placeholder in its text' do
@@ -3213,8 +3211,6 @@ describe Petstore::Client::ObjectSerializer do
 end
 
 describe Petstore::Client::ObjectSerializer, 'wire contract for scalars, containers and models' do
-  parallelize_me!
-
   # bhv: serialization001
   it 'the text form of an enum member is exactly its declared wire value' do
     _(Petstore::Client::Models::Availability::ON_HOLD.to_s).must_equal('on-hold')
@@ -3645,8 +3641,6 @@ describe Petstore::Client::ObjectSerializer, 'wire contract for scalars, contain
 end
 
 describe Petstore::Client::ObjectSerializer, 'schema defaults, nullable values, duration bounds and wire names' do
-  parallelize_me!
-
   # bhv: serialization020
   it 'a field the caller leaves unset is written with its schema default value' do
     model = Petstore::Client::Models::TestDefaultsModel.new({})
@@ -3839,8 +3833,6 @@ describe Petstore::Client::ObjectSerializer, 'schema defaults, nullable values, 
 end
 
 describe Petstore::Client::ObjectSerializer, 'tuple models' do
-  parallelize_me!
-
   # bhv: serializationobject012
   it 'a tuple encodes as a JSON array of its elements in index order' do
     tuple = Petstore::Client::Models::TestTupleModel.new(1.5, -2.25, 'north')
@@ -6723,8 +6715,6 @@ ROUND_TRIP_MODELS = %w[
 ].freeze
 
 describe Petstore::Client::ObjectSerializer, 'three states of a PATCH body' do
-  parallelize_me!
-
   # bhv: threestate001
   it 'a PATCH body property that is left out is not written and takes no schema default' do
     _(Petstore::Client::ObjectSerializer.serialize(Petstore::Client::Models::PetProfileUpdate.new)).must_equal '{}'
@@ -6788,8 +6778,6 @@ describe Petstore::Client::ObjectSerializer, 'three states of a PATCH body' do
 end
 
 describe Petstore::Client::ObjectSerializer, 'round trip of every model' do
-  parallelize_me!
-
   # bhv: serialization851
   it 'a nullable property with a default that is null is written as null and reads back as null' do
     decoded = Petstore::Client::ObjectSerializer.deserialize('{"label":null}', 'Defaults')
@@ -6817,8 +6805,6 @@ describe Petstore::Client::ObjectSerializer, 'round trip of every model' do
 end
 
 describe Petstore::Client::ObjectSerializer, 'union defaults' do
-  parallelize_me!
-
   # bhv: serialization852
   it 'a union value in a list and a union default serialise to the branch wire value' do
     json = Petstore::Client::ObjectSerializer.serialize(Petstore::Client::ObjectSerializer.deserialize('{}', 'Defaults'))

@@ -62,8 +62,6 @@ class SchemeRefreshingClient
 end
 
 describe 'scheme authenticators' do
-  parallelize_me!
-
   def authenticator_classes
     modules = [Petstore::Client::Auth, Petstore::Client::Auth::OAuth]
     modules.flat_map { |mod| mod.constants.map { |name| mod.const_get(name) } }

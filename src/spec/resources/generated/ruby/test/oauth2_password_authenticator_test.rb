@@ -38,8 +38,6 @@ class FakePasswordClient
 end
 
 describe Petstore::Client::Auth::OAuth::OAuth2PasswordAuthenticator do
-  parallelize_me!
-
   # bhv: authoauthtwopassword014
   it 'the token request uses the password grant type' do
     client = FakePasswordClient.new([

@@ -140,8 +140,6 @@ class NumberingSlowTokenClient
 end
 
 describe Petstore::Client::Auth::OAuth::OAuth2TokenManager do
-  parallelize_me!
-
   # bhv: authoauthtwotokenmgr014
   it 'extracts access token from response' do
     client = FakeTokenClient.new([
@@ -1332,8 +1330,6 @@ class CancellingClock < FakeClock
 end
 
 describe Petstore::Client::Auth::OAuth::OAuth2DeviceAuthorizationAuthenticator do
-  parallelize_me!
-
   # A device authenticator on +client+. Its polls wait on the fake clock the client carries,
   # so the waits are recorded in the returned list instead of sleeping.
   def device_authenticator(client, scopes = %w[read write])
