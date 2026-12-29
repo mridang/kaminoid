@@ -664,7 +664,10 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManager do
   # a value past one year is one year.
   @spec lifetime_seconds(term()) :: non_neg_integer()
   def lifetime_seconds(value) do
-    seconds(value) || 0
+    case seconds(value) do
+      nil -> 0
+      number -> number
+    end
   end
 
   @doc false
