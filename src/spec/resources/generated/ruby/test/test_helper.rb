@@ -65,6 +65,14 @@ require 'minitest/pride'
 # FIRST), detaching the container before PROXY_NETWORK.remove is invoked.
 Minitest.parallel_executor = Minitest::Parallel::Executor.new(Etc.nprocessors)
 
+# Runs the tests of a class one after the other, on the thread of the class.
+module Sequential
+  def run_one_method(klass, method_name, reporter)
+    reporter.prerecord(klass, method_name)
+    reporter.record(Minitest.run_one_method(klass, method_name))
+  end
+end
+
 # Every test class runs in parallel. A block that changes something the whole
 # process shares calls `sequential!`: it then runs alone, on the main thread.
 class Minitest::Test
@@ -72,10 +80,7 @@ class Minitest::Test
 
   def self.sequential!
     i_suck_and_my_tests_are_order_dependent!
-    define_singleton_method(:run_one_method) do |klass, method_name, reporter|
-      reporter.prerecord(klass, method_name)
-      reporter.record(Minitest.run_one_method(klass, method_name))
-    end
+    extend Sequential
   end
 end
 
