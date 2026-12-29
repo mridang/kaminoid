@@ -56,4 +56,9 @@ public interface LanguageSpec {
   default Map<String, String> getCacheEnv() {
     return Map.of();
   }
+
+  /** Classpath resources copied into the runtime container before setup, by their container path. */
+  default Map<String, String> getContainerFiles() {
+    return Map.of();
+  }
 }
