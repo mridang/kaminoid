@@ -2320,6 +2320,14 @@ public final class DefaultApiClient implements ApiClient {
                 + header.getKey()
                 + "' contains a line break or NUL byte; the value is not shown");
       }
+      /* The JDK client writes U+0080 to U+00FF as '?' over HTTP/1.1 and as ISO 8859-1 over
+       * HTTP/2, and it takes no byte beyond them, so no such value can arrive as UTF-8. */
+      if (value.chars().anyMatch(character -> character > 0x7F)) {
+        throw new IllegalArgumentException(
+            "Header '"
+                + header.getKey()
+                + "' contains a character outside visible ASCII; the value is not shown");
+      }
       try {
         builder.header(header.getKey(), value);
       } catch (IllegalArgumentException refused) {

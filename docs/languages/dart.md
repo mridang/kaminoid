@@ -45,7 +45,7 @@ A tuple schema (`prefixItems`) maps to a Dart 3 record with one positional field
 
 Runtime dependencies are `collection` (`^1.18.0`), `decimal` (`^2.3.3`, for `format: decimal`; held on 2.x so the dependency set resolves alongside the `junitreport` dev dependency), `http` (`^1.5.0`, the first version with abortable requests, which cancellation is built on), and `http_parser` (`^4.0.0`). JSON handling is `dart:convert`. The SDK keeps the dependency list this short on purpose, which is why `UuidValue` is its own class rather than a dependency on `package:uuid`.
 
-`http2` (`^3.2.1`, published by dart.dev) frames HTTP/2, which `dart:io` does not speak (D1151). Only the `dart:io` transport imports it; Pub has no optional dependency, so it is always installed.
+`http2` (`^3.2.1`, published by dart.dev) frames HTTP/2, which `dart:io` does not speak (D1151). Only the `dart:io` transport imports it. This is an exception to the dependency rules, under which HTTP/2 support that the platform lacks is optional: pub has no optional dependencies, so `package:http2` is always installed.
 
 `logging` (`^1.3.0`) holds the logger of `LoggingCallHook` (D1123); Pub has no optional dependency.
 

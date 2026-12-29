@@ -68,6 +68,11 @@ Where: `default_api_client.mustache`, `transport_options.mustache`.
 Rule: on the client the SDK built, `DefaultApiClient.sendBounded` sends a call that failed with the message `too many concurrent streams` once more with the request pinned to `HTTP_1_1`, outside the retry count. Why: the JDK keeps one HTTP/2 connection per server and throws that in `Http2Connection.reserveStream` before it writes anything, so every method and body is safe to send again, and a request version of 1.1 keeps the same proxy and TLS settings. A supplied client is left alone.
 Test: catalogue ids `alpn001` to `alpn014`; the standalone HTTP/2 front is `ChasmContainer.Front`.
 
+### A header value outside ASCII is refused
+Rule: `DefaultApiClient.applyHeaders` refuses a header value with a character above U+007F before anything is sent, with `Header '<name>' contains a character outside visible ASCII; the value is not shown`, over either protocol and with a supplied client.
+Why: the JDK client writes U+0080 to U+00FF as `?` over HTTP/1.1 (`Http1Request.headers` encodes US-ASCII) and as ISO 8859-1 over HTTP/2 (`hpack.ISO_8859_1`), and `Utils.isValidValue` refuses anything above U+00FF, so it cannot send UTF-8. The protocol is chosen by ALPN after the request is built. This is forced by the platform.
+Test: `langjava863`.
+
 ### Cancellation is the platform's interrupt (S7, 2026-11-16)
 Rule: java has no new parameter; a thread interrupt during a request surfaces as `CancellationException` ("The call was cancelled") and is never rewrapped as `NetworkTimeoutException`. D202: the SDK-owned `CancellationToken` on `TransportOptions` cancels every call of the client by interrupting the thread making it; `DefaultApiClient.withClientCancellation` registers the thread for the call and clears an interrupt it caused when the call ends.
 Why: the interrupt is what Java callers already use; a shared `RequestOptions` wrapper is less natural than the native handle.
