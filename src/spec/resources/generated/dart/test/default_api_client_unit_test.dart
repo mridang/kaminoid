@@ -18,6 +18,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:test/test.dart';
 import 'package:petstore_client/petstore_client.dart';
+import 'package:petstore_client/src/api/base_api.dart';
 
 import 'fake_clock.dart';
 import 'testcontainers_helper.dart';
@@ -34,6 +35,26 @@ class _ProxyCredentialClient extends AbstractApiClient {
 
   @override
   Uint8List decompressBytes(Uint8List bytes, String contentEncoding) => bytes;
+}
+
+/// A [BaseApi] that makes one streaming call over [client].
+class _StreamingApi extends BaseApi {
+  _StreamingApi(ApiClient client)
+    : super(
+        apiClient: client,
+        config: ConfigurationBuilder()
+            .baseUrl('https://api.example.com')
+            .build(),
+      );
+
+  Future<ApiResult<ByteStream>> stream({required int timeout}) =>
+      invokeApiForStream(
+        method: 'GET',
+        path: '/feed',
+        accepts: ['application/octet-stream'],
+        contentType: 'application/json',
+        timeout: timeout,
+      );
 }
 
 class _OwnedTransportClient extends AbstractApiClient {
@@ -5870,12 +5891,15 @@ void main() {
             .build();
         final client = DefaultApiClient(transportOptions: transport);
 
+        final headers = {'Content-Type': 'application/json'};
+        final body = Uint8List.fromList(utf8.encode('hello-body'));
+
         await expectLater(
           client.sendRequest(
             'POST',
             'https://example.com/secret',
-            {'Content-Type': 'application/json'},
-            Uint8List.fromList(utf8.encode('hello-body')),
+            headers,
+            body,
           ),
           throwsA(
             isA<ApiException>().having((e) => e.statusCode, 'statusCode', 307),
@@ -6130,6 +6154,8 @@ void main() {
       },
     );
 
+    /* Retries live in BaseApi, so these two go through a streaming call of it
+     * over the real transport. */
     test(
       'a retried streamed call reads its time budget on the injected clock',
       tags: ['merged181'],
@@ -6142,6 +6168,7 @@ void main() {
                 MockClient.streaming((request, _) {
                   sent++;
                   if (sent == 1) {
+                    clock.advance(const Duration(milliseconds: 200));
                     return Future.value(
                       http.StreamedResponse(
                         const Stream<List<int>>.empty(),
@@ -6157,22 +6184,27 @@ void main() {
               .build(),
           clock: clock,
         );
-
-        final failure = expectLater(
-          client.sendStreaming(
-            'GET',
-            'https://api.example.com/feed',
-            {},
-            null,
-            timeout: 300,
-          ),
-          throwsA(isA<NetworkTimeoutException>()),
-        );
+        Object? failure;
+        final call = _StreamingApi(client)
+            .stream(timeout: 300)
+            .then<void>((_) {}, onError: (Object error) => failure = error);
         await Future<void>.delayed(Duration.zero);
         expect(sent, equals(2));
-        clock.advance(const Duration(milliseconds: 300));
 
-        await failure;
+        clock.advance(const Duration(milliseconds: 99));
+        await Future<void>.delayed(Duration.zero);
+        expect(failure, isNull, reason: '1 ms of the budget is left');
+        clock.advance(const Duration(milliseconds: 1));
+
+        await call;
+        expect(
+          failure,
+          isA<NetworkTimeoutException>().having(
+            (e) => e.message,
+            'message',
+            'Request timed out after 300 ms',
+          ),
+        );
       },
     );
 
@@ -6196,21 +6228,24 @@ void main() {
                   );
                 }),
               )
-              .maxRetries(2)
+              .maxRetries(3)
               .build(),
           clock: clock,
         );
 
-        final response = await client.sendStreaming(
-          'GET',
-          'https://api.example.com/feed',
-          {},
-          null,
-          timeout: 500,
+        await expectLater(
+          _StreamingApi(client).stream(timeout: 1500),
+          throwsA(
+            isA<ServerException>().having(
+              (e) => e.statusCode,
+              'statusCode',
+              503,
+            ),
+          ),
         );
 
-        expect(response.statusCode, equals(503));
-        expect(sent, equals(1));
+        expect(sent, equals(2));
+        expect(clock.elapsed(), equals(const Duration(milliseconds: 1000)));
       },
     );
 
