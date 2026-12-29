@@ -1015,7 +1015,7 @@ class DefaultApiClientUnitTest {
   @Test
   @Tag("headers031")
   @DisplayName("a request header value with a carriage return or line feed is refused before sending")
-  void aRequestHeaderValueWithACarriageReturnOrLineFeedIsRefusedBeforeSending() throws Exception {
+  void requestHeaderValueWithACarriageReturnOrLineFeedIsRefusedBeforeSending() throws Exception {
     try (HeaderServer server = new HeaderServer()) {
       server.assertRefused("secret\r\nvalue", "Invalid value for header 'X-Name'");
       assertEquals(List.of(), server.received);
@@ -1025,7 +1025,7 @@ class DefaultApiClientUnitTest {
   @Test
   @Tag("headers811")
   @DisplayName("a header value with a control character other than a tab is refused without showing it")
-  void aHeaderValueWithAControlCharacterOtherThanATabIsRefusedWithoutShowingIt() throws Exception {
+  void headerValueWithAControlCharacterOtherThanATabIsRefusedWithoutShowingIt() throws Exception {
     try (HeaderServer server = new HeaderServer()) {
       for (String value : List.of("secret\0value", "secret\1value", "secret\177value")) {
         server.assertRefused(value, "Invalid value for header 'X-Name'");
@@ -1040,13 +1040,13 @@ class DefaultApiClientUnitTest {
   @Test
   @Tag("headers812")
   @DisplayName("a header value outside ascii is refused without showing it")
-  void aHeaderValueOutsideASCIIIsRefusedWithoutShowingIt() throws Exception {
+  void headerValueOutsideAsciiIsRefusedWithoutShowingIt() throws Exception {
     try (HeaderServer server = new HeaderServer()) {
-      for (String value : List.of("secret\u00e9", "secret\u20ac", "secret\u0080", "secret\ud83d\ude00")) {
+      for (String value : List.of("secret" + Character.toString(0xE9), "secret" + Character.toString(0x20AC), "secret" + Character.toString(0x80), "secret" + Character.toString(0x1F600))) {
         server.assertRefused(
             value, "Header 'X-Name' contains a character outside visible ASCII; the value is not shown");
       }
-      server.assertRefused("secret\u00e9\1", "Invalid value for header 'X-Name'");
+      server.assertRefused("secret" + Character.toString(0xE9) + "\1", "Invalid value for header 'X-Name'");
       assertEquals(List.of(), server.received);
     }
   }

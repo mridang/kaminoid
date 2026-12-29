@@ -285,7 +285,7 @@ defmodule PetstoreClient.Api.BaseApi do
     end
   end
 
-  defp validate_call_setting({:headers, headers}) do
+  defp validate_call_setting({:headers, _headers}) do
     raise ArgumentError, "Invalid headers: must be a map of header names to values"
   end
 

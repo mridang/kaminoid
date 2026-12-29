@@ -23,6 +23,7 @@ use {{invokerPackage}}\SseStream;
 use {{invokerPackage}}\StreamOptions;
 use {{invokerPackage}}\TransportOptions;
 use {{invokerPackage}}\TransportOptionsBuilder;
+use Closure;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
@@ -118,7 +119,8 @@ function assertHeaderRefused(string $url, string $value, string $message): void
 {
     foreach (headerSends($value) as [$client, $headers]) {
         expect(fn () => $client->sendRequest('GET', $url, $headers, null))
-            ->toThrow(function (\InvalidArgumentException $e) use ($message): void {
+            ->toThrow(function (\Throwable $e) use ($message): void {
+                expect($e)->toBeInstanceOf(\InvalidArgumentException::class);
                 expect($e->getMessage())->toBe($message);
             });
     }

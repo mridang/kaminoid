@@ -4251,7 +4251,7 @@ import Testing
   /* The two ways a value reaches a request: as a default header, then as a per-call header. */
   private func headerSends(_ value: String) throws -> [(DefaultApiClient, [String: String])] {
     let defaults = try TransportOptionsBuilder().defaultHeader(name: "X-Name", value: value).build()
-    return [
+    return try [
       (DefaultApiClient(transportOptions: defaults), [:]), (DefaultApiClient(), ["X-Name": value]),
     ]
   }
