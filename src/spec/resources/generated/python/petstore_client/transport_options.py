@@ -238,6 +238,20 @@ def _assert_pool_manager_compatible(
         )
 
 
+def _assert_pool_manager_protocol(
+    pool_manager: Optional[Any], http1_only: bool
+) -> None:
+    """Reject ``http1_only`` beside a supplied pool manager, which owns its protocol (D1151).
+
+    Raises:
+        ValueError: If a pool manager comes with ``http1_only``.
+    """
+    if pool_manager is not None and http1_only:
+        raise ValueError(
+            "A supplied PoolManager owns its protocol settings; do not combine it with http1_only"
+        )
+
+
 _CONTROL_CHARACTER = re.compile(r"[\x00-\x1f\x7f]")
 
 _RAW_QUERY = re.compile(r"(?:[A-Za-z0-9\-._~!$&'()*+,;=:@/?]|%[0-9A-Fa-f]{2})*")
@@ -579,12 +593,13 @@ class TransportOptions:
     """
 
     async_transport: bool = False
-    """Whether calls are sent on the event loop with httpx instead of with urllib3 on worker threads.
+    """Whether calls are sent on the event loop with httpx2 instead of with urllib3 on worker threads.
 
     With ``False`` (the default) a call occupies a worker thread until its response is read, so
     the thread pool of the event loop bounds how many calls run at once. With ``True`` a call
-    waits on the event loop, and only the connections bound it. It needs httpx, which
-    ``pip install petstore-client[httpx]`` adds. A call behaves the same with both. It is
+    waits on the event loop, and only the connections bound it. It needs httpx2, which
+    ``pip install petstore-client[httpx2]`` adds. A call behaves the same with both, except
+    that only this one can speak HTTP/2 (see :attr:`http1_only`). It is
     read by :class:`Client` and cannot be combined with its ``pool_manager``.
     """
 
@@ -605,12 +620,23 @@ class TransportOptions:
     the body is sent once more as it is, whatever the method; that is not a retry.
     """
 
+    http1_only: bool = False
+    """Whether every call stays on HTTP/1.1.
+
+    With ``False`` (the default) an ``https`` call of the :attr:`async_transport` uses HTTP/2
+    when h2 is installed (``pip install petstore-client[http2]``) and the server offers it, and
+    HTTP/1.1 otherwise. A plain ``http`` URL, and every call of the default urllib3
+    transport, uses HTTP/1.1. A supplied ``pool_manager`` owns its protocol settings, so
+    combining it with ``True`` raises :class:`ValueError`.
+    """
+
     def __post_init__(self) -> None:
         """Validate the proxy, the supplied pool manager, the timeout, the retry count, the redirect budget, the body limit, the names of the idempotency and attempt headers and the content decoder names, and make default_headers and content_decoders immutable MappingProxyTypes."""
         _assert_valid_proxy(self.proxy)
         _assert_pool_manager_compatible(
             self.pool_manager, self.proxy, self.ca_cert_path, self.verify_ssl
         )
+        _assert_pool_manager_protocol(self.pool_manager, self.http1_only)
         _assert_valid_timeout(self.timeout)
         _assert_valid_max_retries(self.max_retries)
         _assert_valid_idle_timeout(self.idle_timeout)
@@ -648,7 +674,8 @@ class TransportOptions:
             f"max_response_bytes={self.max_response_bytes!r}, "
             f"content_decoders={list(self.content_decoders)!r}, "
             f"idempotency_header={self.idempotency_header!r}, async_transport={self.async_transport!r}, "
-            f"attempt_header={self.attempt_header!r}, compress_requests={self.compress_requests!r})"
+            f"attempt_header={self.attempt_header!r}, compress_requests={self.compress_requests!r}, "
+            f"http1_only={self.http1_only!r})"
         )
 
     @classmethod
@@ -711,6 +738,7 @@ class TransportOptionsBuilder:
         self._pool_manager: Optional[Any] = None
         self._attempt_header: Optional[str] = None
         self._compress_requests: bool = False
+        self._http1_only: bool = False
 
     def verify_ssl(self, verify_ssl: bool) -> "TransportOptionsBuilder":
         """Enable or disable TLS certificate verification.
@@ -980,11 +1008,11 @@ class TransportOptionsBuilder:
         return self
 
     def async_transport(self, async_transport: bool) -> "TransportOptionsBuilder":
-        """Set whether calls are sent on the event loop with httpx.
+        """Set whether calls are sent on the event loop with httpx2.
 
         Args:
-            async_transport: ``True`` sends with httpx, which
-                ``pip install petstore-client[httpx]`` adds; ``False`` (the default)
+            async_transport: ``True`` sends with httpx2, which
+                ``pip install petstore-client[httpx2]`` adds; ``False`` (the default)
                 sends with urllib3 on worker threads.
 
         Returns:
@@ -1026,6 +1054,19 @@ class TransportOptionsBuilder:
         self._compress_requests = compress_requests
         return self
 
+    def http1_only(self, http1_only: bool) -> "TransportOptionsBuilder":
+        """Keep every call on HTTP/1.1 (see :attr:`TransportOptions.http1_only`).
+
+        Args:
+            http1_only: ``True`` to never use HTTP/2, ``False`` (the default) to use it
+                when the server offers it.
+
+        Returns:
+            This builder.
+        """
+        self._http1_only = http1_only
+        return self
+
     def build(self) -> TransportOptions:
         """Build and return an immutable :class:`TransportOptions` instance.
 
@@ -1034,7 +1075,7 @@ class TransportOptionsBuilder:
 
         Raises:
             ValueError: If a supplied pool manager is combined with a proxy, a
-                CA bundle or disabled TLS verification.
+                CA bundle, disabled TLS verification or ``http1_only``.
         """
         return TransportOptions(
             verify_ssl=self._verify_ssl,
@@ -1057,4 +1098,5 @@ class TransportOptionsBuilder:
             async_transport=self._async_transport,
             attempt_header=self._attempt_header,
             compress_requests=self._compress_requests,
+            http1_only=self._http1_only,
         )

@@ -504,6 +504,10 @@ function clientWithHttpClient(
 
 The SDK sends every request through your client and never closes it. Combining a supplied client with `proxy`, `caCertPath` or `verifySsl(false)` throws `InvalidArgumentException`.
 
+### HTTP/2
+
+An `https` URL uses HTTP/2 when the server offers it, and HTTP/1.1 otherwise. A plain `http` URL uses HTTP/1.1. `TransportOptions::builder()->http1Only(true)` keeps every call on HTTP/1.1. A supplied HTTP client chooses its own protocol, so it cannot be combined with `http1Only`. A libcurl built without HTTP/2 support stays on HTTP/1.1.
+
 ### Cancellation
 
 Pass a `CancellationToken` in the options of a call (`cancellationToken:`) or to the transport (`TransportOptions::builder()->cancellationToken($token)`); the two are linked and either one cancels the call. `cancel()` makes the call raise `CancelledException`, never `NetworkTimeoutException` and never an `{{rootErrorClassName}}`; `isCancelled()` reads the state. An already cancelled token refuses the call before any request, a token request included. The bundled Symfony transport aborts a request in flight, a stream at its next read for as long as its body is open, or a paged iteration; a PSR-18 client is checked before each request only, and a custom `ApiClient` when the call starts. An authenticator receives the token of the call it authenticates as the argument of `getAuthHeaders()`.

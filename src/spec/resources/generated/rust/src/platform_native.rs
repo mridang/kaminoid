@@ -49,6 +49,7 @@ pub(crate) fn unsupported_setting(
     _has_proxy: bool,
     _has_ca_certificate: bool,
     _verify_ssl: bool,
+    _http1_only: bool,
 ) -> Option<&'static str> {
     None
 }
@@ -80,6 +81,13 @@ pub(crate) fn build_http_client(opts: &TransportOptions) -> Client {
      * settings, silently routing traffic through a proxy the caller never
      * configured. The explicit proxy, when set, is added below. */
     let mut builder = ClientBuilder::new().no_proxy();
+
+    /* reqwest offers h2 and http/1.1 through ALPN (the `http2` feature), falls
+     * back to HTTP/1.1 when the server picks no h2, and speaks HTTP/1.1 on a
+     * plain `http` URL (D1151). */
+    if opts.http1_only() {
+        builder = builder.http1_only();
+    }
 
     /* F-W5-5: response bodies are decompressed by `decompress_body` after the
      * raw bytes are read, not by reqwest, so a body that arrived but cannot be

@@ -79,6 +79,12 @@ Why: Faraday is the ecosystem's standard client; the other SDKs' standard client
 Where: `transport_options.mustache` (`connection`, line about `respond_to?(:run_request)`), `default_api_client.mustache`.
 Test: `transport_options_test.mustache`, `default_api_client_test.mustache`.
 
+### HTTP/2 (D1151)
+Rule: the SDK's own connection stays on HTTP/1.1. `http1_only` exists, defaults to `false` and changes nothing on the wire; with a supplied `connection` it is refused by `validate_http1_only!`, a check of its own so the proxy and TLS message stays as it was. No HTTP/2 gem is a dependency.
+Why: Ruby has no official HTTP/2 client or Faraday adapter (#1096); revisit when one exists. A user can supply a connection with their own adapter (`docs/languages/ruby.md` says which were tried).
+Where: `transport_options.mustache`; the nginx front is started by `test/test_helper.mustache`, which joins it to the proxy network at creation because nginx resolves `chasm` when it starts.
+Test: `alpn002` to `alpn004`, `alpn012` and `alpn013` in `test/default_api_client_test.mustache`; the rest need a response over HTTP/2 and are in `test-catalogue-exceptions.txt`.
+
 ### Content parameters use the SDK serializer (S2, D80, D50)
 Rule: `content: application/json` parameters in query, header, path and cookie go through `::<Module>::ObjectSerializer.serialize`, not `JSON.generate`.
 Why: one byte-identical encoder in all twelve (wire names, `.SSS+00:00` date-times, null fields omitted, NaN rejected).

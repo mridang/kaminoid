@@ -328,6 +328,10 @@ follow from PSR-18 being a deliberately minimal, send-only contract:
   you build it. The options still honoured are the request-data ones: default
   headers, User-Agent, and X-Request-ID.
 
+### HTTP/2
+
+An `https` URL uses HTTP/2 when the server offers it, and HTTP/1.1 otherwise. A plain `http` URL uses HTTP/1.1. `TransportOptions::builder()->http1Only(true)` keeps every call on HTTP/1.1. A supplied HTTP client chooses its own protocol, so it cannot be combined with `http1Only`. A libcurl built without HTTP/2 support stays on HTTP/1.1.
+
 ### Testing your code
 
 Every API group has an interface (`{{#phpSupport.firstGroups}}{{apiInterfaceName}}{{/phpSupport.firstGroups}}`) and the client has one (`{{clientInterfaceName}}`), so a test can replace the SDK with a hand-written fake: no mocking library, no network.

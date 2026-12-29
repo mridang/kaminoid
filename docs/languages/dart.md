@@ -45,6 +45,8 @@ A tuple schema (`prefixItems`) maps to a Dart 3 record with one positional field
 
 Runtime dependencies are `collection` (`^1.18.0`), `decimal` (`^2.3.3`, for `format: decimal`; held on 2.x so the dependency set resolves alongside the `junitreport` dev dependency), `http` (`^1.5.0`, the first version with abortable requests, which cancellation is built on), and `http_parser` (`^4.0.0`). JSON handling is `dart:convert`. The SDK keeps the dependency list this short on purpose, which is why `UuidValue` is its own class rather than a dependency on `package:uuid`.
 
+`http2` (`^3.2.1`, published by dart.dev) frames HTTP/2, which `dart:io` does not speak (D1151). Only the `dart:io` transport imports it; Pub has no optional dependency, so it is always installed.
+
 `logging` (`^1.3.0`) holds the logger of `LoggingCallHook` (D1123); Pub has no optional dependency.
 
 Development dependencies are `lints`, `test`, `coverage`, `junitreport`, `opentelemetry` and `testcontainers_core`.
@@ -89,6 +91,8 @@ The twelve generators register these options once and read them the same way (D1
 | `generationThreads` | the number of processors | number of threads for the work that is independent per file |
 
 ## Idiom notes
+
+- **HTTP/2 (D1151).** `dart:io`'s `HttpClient` speaks only HTTP/1.1, so the SDK opens `https` connections itself, offers `h2` and `http/1.1` through ALPN and frames HTTP/2 with `package:http2`. A server that picks `http/1.1` is remembered for the life of the client and served by `HttpClient`; the first call to it costs one extra TLS handshake. Plain `http` is always HTTP/1.1, and a proxy is reached with `CONNECT`. `TransportOptions.builder().http1Only(true)` turns HTTP/2 off; it is refused with a supplied `http.Client`, and on the web, where the browser chooses the protocol. On Android and iOS, the official `cronet_http` and `cupertino_http` clients, supplied through `httpClient(...)`, use the HTTP stack of the platform instead.
 
 - **Sharing a client (D201).** One `Client` (and the `DefaultApiClient` under it) is meant to be shared: build it once and run as many calls at once as you like (`Future.wait`), and each call gets the response to its own request. An isolate has its own client; clients are not passed between isolates.
 - Models are plain classes with a `fromJson` factory, `toJson`, `==` and `hashCode` through `DeepCollectionEquality`, and a `toString` that lists the fields.

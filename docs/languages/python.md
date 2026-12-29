@@ -4,9 +4,9 @@ The `python-plus` generator produces a Python package built on pydantic v2 model
 
 ## Versions and support policy
 
-The generated `pyproject.toml` declares `requires-python = ">=3.10"`, and the mypy setting `python_version = "3.10"` checks the SDK's own code against that floor, so a standard-library call that only exists on a newer Python fails the type check instead of failing on a user's machine. The generator's own tests run in the `python:3.14-alpine` image. The image is pinned because a floating tag moved to a release for which `zstandard` had no wheel.
+The generated `pyproject.toml` declares `requires-python = ">=3.11"`, and the mypy setting `python_version = "3.11"` checks the SDK's own code against that floor, so a standard-library call that only exists on a newer Python fails the type check instead of failing on a user's machine. The generator's own tests run in the `python:3.14-alpine` image. The image is pinned because a floating tag moved to a release for which `zstandard` had no wheel.
 
-The policy behind the floor is the oldest Python release that still receives security fixes. A review of the type mapping (see "Under review") found that Python 3.10 reached end of life on 2026-10-01, so the floor is now behind that policy. Whether to raise it is not settled.
+The policy behind the floor is the oldest Python release that still receives security fixes. Python 3.10 reached end of life on 2026-10-01, and `httpx2`, which the optional async transport is built on, needs 3.11.
 
 ## Type mapping
 
@@ -43,7 +43,7 @@ A `prefixItems` tuple (for example `GeoPoint`, a number, a number and a string) 
 
 Runtime dependencies are `urllib3` (2.8 or newer, below 3), `pydantic` (2.11 or newer, below 3) and `pydantic-core` (2.33.0 or newer, below 3). The SDK imports two names from `pydantic-core`, so it declares it; each `pydantic` release pins its own exact version, so nothing more is installed. The HTTP transport is a synchronous urllib3 `PoolManager`, called from the async API through `asyncio.to_thread`.
 
-The async transport is an optional extra: `pip install <project-name>[httpx]` installs `httpx` (0.28 or newer, below 1). Only `<package>/_httpx_api_client.py` imports it, and only when `TransportOptions.async_transport` is on; see [Async transport](#async-transport).
+The async transport is an optional extra: `pip install <project-name>[httpx2]` installs `httpx2` (2.18 or newer, below 3). Only `<package>/_httpx_api_client.py` imports it, and only when `TransportOptions.async_transport` is on; see [Async transport](#async-transport). HTTP/2 on that transport is a second extra, `pip install <project-name>[http2]`, which adds `h2` through `httpx2[http2]`; the SDK looks for it at run time.
 
 Response decompression for `br` and `zstd` is an optional extra: `pip install <project-name>[compression]` installs `brotli` (1.0.0 or newer) and `zstandard` (0.23.0 or newer). The client imports them inside `try`/`except ImportError` and offers a codec in `Accept-Encoding` only when its package is installed. Without them the client still handles gzip and deflate.
 
@@ -166,7 +166,7 @@ A multipart part whose Encoding Object lists several content types or a range ta
 
 ## Async transport
 
-The operations are `async`, and by default each one is sent with urllib3 on a worker thread. `TransportOptions.builder().async_transport(True)` sends them on the event loop with httpx instead ([D982](../decisions.md#d982-python-can-send-on-the-event-loop-with-httpx)). It is off by default, so the SDK needs nothing but urllib3 and pydantic.
+The operations are `async`, and by default each one is sent with urllib3 on a worker thread. `TransportOptions.builder().async_transport(True)` sends them on the event loop with httpx2 instead ([D982](../decisions.md#d982-python-can-send-on-the-event-loop-with-httpx)). It is off by default, so the SDK needs nothing but urllib3 and pydantic.
 
 ```python
 options = TransportOptions.builder().async_transport(True).build()
@@ -174,11 +174,13 @@ client = Client.with_token("https://api.example.com", "token", options)
 ```
 
 - **What it changes.** A call that waits holds no thread. On a machine with 4 cores, 300 calls of half a second each took 19 seconds with the default transport and 1.1 seconds with this one.
-- **What stays.** The operations, their options, the errors, the retries, the redirect rules, the timeouts, cancellation, the streams and the bytes on the wire. `DefaultApiClient` holds the rules of a call as steps, and each transport only performs them. HTTP/2 is off in both.
+- **What stays.** The operations, their options, the errors, the retries, the redirect rules, the timeouts, cancellation, the streams and the bytes on the wire over HTTP/1.1. `DefaultApiClient` holds the rules of a call as steps, and each transport only performs them.
+- **HTTP/2 (D1151).** Only this transport speaks it, when `h2` is installed: ALPN picks `h2` or `http/1.1` during the TLS handshake, a plain `http` URL stays on HTTP/1.1, and `http1_only(True)` keeps every call on HTTP/1.1. The default urllib3 transport and the token requests of the authenticators always use HTTP/1.1.
 - **Event loops.** A connection belongs to the loop that opened it. One client can be used from several loops, each with its own connections. Close the client while its loop still runs, so put `with` inside the coroutine you pass to `asyncio.run` and not around it. After the loop has ended, the sockets are closed when Python frees them, and it can report them as unclosed.
-- **Limits.** The number of connections in use has none, so bound your own concurrency when the server needs it. Up to 100 idle connections are kept for each loop.
+- **Limits.** The number of HTTP/1.1 connections in use has none, so bound your own concurrency when the server needs it. Up to 100 idle connections are kept for each loop. Over HTTP/2 one connection carries at most 100 calls at once, fewer when the server says so; `httpcore2` opens no second one, so a further call waits for a stream, and the wait counts against its timeout.
+- **A call given up over HTTP/2.** `httpcore2` sends no stream reset for a call that timed out or was cancelled, or for a body closed before its end, so such a stream would keep using up the connection. The SDK therefore opens a new connection for the next call and closes the old one once the calls still on it have finished.
 - **Worker threads that remain.** `get_auth_headers` of an authenticator, which may fetch a token with urllib3, the reads of a file or stream request body, and the decoding of a response body over 64 KiB.
-- **Refused.** `pool_manager` together with `async_transport` is a `ValueError`, and `async_transport` without httpx is an `ImportError` that names the extra. Both are raised when the client is built.
+- **Refused.** `pool_manager` together with `async_transport` is a `ValueError`, and `async_transport` without httpx2 is an `ImportError` that names the extra. Both are raised when the client is built.
 
 ## Recipes
 
@@ -290,7 +292,7 @@ The generated test suite round-trips every model in the specification (D220). Ea
 
 These are ideas from a review of the type mapping against current Python. None is decided, and none changes what the SDK does today.
 
-- Raise the floor to Python 3.11, because 3.10 is past end of life. That would allow `enum.StrEnum` in place of the `str, Enum` classes, `datetime.UTC` and the standard `tomllib` for the tests.
+- Use `enum.StrEnum` in place of the `str, Enum` classes, and `datetime.UTC`, both possible since the floor is 3.11.
 - Write annotations with built-in generics and `X | None` instead of `List`, `Dict`, `Set` and `Optional`. This works on 3.10 and does not change the floor.
 - Use `frozenset` for `uniqueItems` so frozen models hash without the helper that freezes sets today. This needs a test of pydantic strict JSON handling.
 - Type free-form objects as `Any` rather than `object`, so mypy allows attribute access.

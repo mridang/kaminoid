@@ -563,6 +563,8 @@ fn new_client(authenticator: Box<dyn Authenticator>) -> Result<{{clientClassName
 
 The SDK sends every request through your `reqwest::Client` and never shuts it down. Combining it with `proxy`, `ca_cert_path` or `verify_ssl(false)` fails with `ConfigurationException::InvalidArgument`.
 
+An `https` URL uses HTTP/2 when the server offers it, and HTTP/1.1 otherwise. A plain `http` URL uses HTTP/1.1. `TransportOptionsBuilder::http1_only(true)` keeps every call on HTTP/1.1. A supplied HTTP client chooses its own protocol, so it cannot be combined with `http1_only`. In a WebAssembly build the browser chooses the protocol, so `http1_only(true)` is refused when the transport options are built.
+
 ### Cancellation
 
 Drop the future to cancel a call, or wrap it in `tokio::time::timeout` or `tokio::select!`. A `CancellationToken` set with `TransportOptionsBuilder::cancellation_token` cancels every call of the client (`RequestOptions::cancellation_token` sets one for a single transport request): the call fails with `CancelledException` ("The call was cancelled"). It covers a streamed body for its whole life: cancelling it while the body is open aborts the connection, and the next read raises the same error. `TransportOptions::timeout` bounds a call and fails with `NetworkTimeoutException`; cancellation is never reported as one.

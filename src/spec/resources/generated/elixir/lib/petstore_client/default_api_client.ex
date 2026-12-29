@@ -1327,6 +1327,18 @@ defmodule PetstoreClient.DefaultApiClient do
     "x-legacy'n&key"
   ]
 
+  # The longest request body that is sent where HTTP/2 may be negotiated. Finch's pool that
+  # falls back to HTTP/1.1 writes a body without waiting for HTTP/2 flow-control credit, so a
+  # body over the 65,535-byte initial window fails there. Half of it is always free on a reused
+  # connection, because a server replenishes a window once half of it is used.
+  @http2_body_limit 32_768
+
+  # The options of one hop that differ from the client's own.
+  #
+  # An https:// target offers both protocols through ALPN (Req's default is HTTP/1.1 only), unless
+  # `http1_only` is set, the caller supplied the HTTP client, or the body is too long or of
+  # unknown length.
+  #
   # Mint forwards an http:// target through the connection to the proxy and
   # reads only the proxy tuple's options for it, and Finch receives
   # synchronously, so that connection must be passive. An https:// target
@@ -1334,23 +1346,55 @@ defmodule PetstoreClient.DefaultApiClient do
   #
   # A per-call timeout replaces the transport's connect and idle deadlines for
   # this request, so a call may be given more time than the client default.
-  defp proxy_request_options(client, url, call_timeout) do
-    connect_options = Map.get(client.base_req.options, :connect_options, [])
+  defp hop_options(client, url, call_timeout, body, headers) do
+    base = Map.get(client.base_req.options, :connect_options, [])
 
     {timeout_options, connect_options} =
       if call_timeout,
-        do:
-          {[receive_timeout: call_timeout], Keyword.put(connect_options, :timeout, call_timeout)},
-        else: {[], connect_options}
+        do: {[receive_timeout: call_timeout], Keyword.put(base, :timeout, call_timeout)},
+        else: {[], base}
 
-    case {URI.parse(url).scheme, Keyword.get(connect_options, :proxy)} do
-      {"http", {scheme, host, port, proxy_opts}} ->
-        proxy = {scheme, host, port, Keyword.put(proxy_opts, :mode, :passive)}
-        timeout_options ++ [connect_options: Keyword.put(connect_options, :proxy, proxy)]
+    connect_options =
+      case {URI.parse(url).scheme, Keyword.get(connect_options, :proxy)} do
+        {"http", {scheme, host, port, proxy_opts}} ->
+          Keyword.put(
+            connect_options,
+            :proxy,
+            {scheme, host, port, Keyword.put(proxy_opts, :mode, :passive)}
+          )
 
-      _ ->
-        if call_timeout, do: timeout_options ++ [connect_options: connect_options], else: []
-    end
+        {"https", _proxy} ->
+          if negotiate_http2?(client.transport_options, body, headers),
+            do: Keyword.put(connect_options, :protocols, [:http1, :http2]),
+            else: connect_options
+
+        _ ->
+          connect_options
+      end
+
+    if connect_options == base,
+      do: timeout_options,
+      else: timeout_options ++ [connect_options: connect_options]
+  end
+
+  defp negotiate_http2?(options, body, headers) do
+    not options.http1_only and
+      not PetstoreClient.TransportOptions.supplied_client?(options.req_options) and
+      short_body?(body, headers)
+  end
+
+  defp short_body?(nil, _headers), do: true
+  defp short_body?(body, _headers) when is_binary(body), do: byte_size(body) <= @http2_body_limit
+
+  defp short_body?(body, _headers) when is_list(body),
+    do: IO.iodata_length(body) <= @http2_body_limit
+
+  # A body that is read as it is sent has the length its `Content-Length` header states.
+  defp short_body?(_stream, headers) do
+    Enum.any?(headers, fn {name, value} ->
+      String.downcase(to_string(name)) == "content-length" and
+        String.to_integer(to_string(value)) <= @http2_body_limit
+    end)
   end
 
   # One request of the redirect loop. A buffered hop reads the whole response
@@ -1374,7 +1418,7 @@ defmodule PetstoreClient.DefaultApiClient do
              url: url,
              headers: Enum.map(headers, fn {k, v} -> {k, v} end),
              body: body
-           ] ++ bounded ++ proxy_request_options(client, url, call_timeout)
+           ] ++ bounded ++ hop_options(client, url, call_timeout, body, headers)
          )}
       rescue
         exception -> {:raised, exception, __STACKTRACE__}
@@ -1409,7 +1453,11 @@ defmodule PetstoreClient.DefaultApiClient do
         headers: Enum.map(headers, fn {k, v} -> {k, v} end),
         body: body
       ] ++
-        Keyword.put(proxy_request_options(client, url, call_timeout), :receive_timeout, :infinity)
+        Keyword.put(
+          hop_options(client, url, call_timeout, body, headers),
+          :receive_timeout,
+          :infinity
+        )
 
     spec = %{
       req: client.base_req,

@@ -325,6 +325,10 @@ shuts it down. Setting a proxy, a CA certificate or `verify_ssl(false)` on
 `ConfigurationException::InvalidArgument`, because those belong to the client you
 built.
 
+### HTTP/2
+
+An `https` URL uses HTTP/2 when the server offers it, and HTTP/1.1 otherwise. A plain `http` URL uses HTTP/1.1. `TransportOptionsBuilder::http1_only(true)` keeps every call on HTTP/1.1. A supplied HTTP client chooses its own protocol, so it cannot be combined with `http1_only`. In a WebAssembly build the browser chooses the protocol, so `http1_only(true)` is refused when the transport options are built.
+
 ### Testing your code
 
 Every API group has an interface (`{{#rustClient.firstGroups}}{{apiInterfaceName}}{{/rustClient.firstGroups}}`) and the client has one (`{{clientInterfaceName}}`), so a test can replace the SDK with a hand-written fake: no mocking library, no network.
@@ -698,7 +702,8 @@ cargo deny check
 browser's `fetch`. It is not run in a browser by any test, and the retry and
 timeout code uses `std::time::Instant` and `tokio::time`, which do not work on
 that target yet. In the browser `fetch` owns proxies, TLS roots, redirects and
-content decoding, so a proxy, a custom CA certificate or `verify_ssl(false)` is
+content decoding and chooses the protocol, so a proxy, a custom CA certificate, `verify_ssl(false)` or
+`http1_only(true)` is
 refused when the transport options are built, redirects are followed by the
 browser, a request body is read into memory before it is sent, and opening a
 file body fails. `wasm32-wasip1` is not supported.

@@ -136,7 +136,8 @@ unless shared_helpers
   # Register the network removal hook BEFORE the container stop hooks so it
   # runs LAST in Minitest's LIFO after_run order — otherwise the network
   # removal fails with 403 Forbidden because containers are still connected.
-  PROXY_NETWORK = Docker::Network.create("proxy-test-network-#{SecureRandom.hex(4)}")
+  PROXY_NETWORK_NAME = "proxy-test-network-#{SecureRandom.hex(4)}".freeze
+  PROXY_NETWORK = Docker::Network.create(PROXY_NETWORK_NAME)
   Minitest.after_run { PROXY_NETWORK.remove }
 
   PROXY_NETWORK.connect(CHASM._container.id, {}, { 'EndpointConfig' => { 'Aliases' => ['chasm'] } })
@@ -199,6 +200,50 @@ unless shared_helpers
   ENV['PROXY_URL'] = "http://#{squid_host}:#{SQUID.mapped_port(3128)}"
   # host:port of the fixture proxy port that requires Basic proxy credentials.
   ENV['PROXY_AUTH_HOST_PORT'] = "#{squid_host}:#{SQUID.mapped_port(3129)}"
+
+  # The HTTP/2 front of the mock server (D1151). nginx resolves "chasm" when it
+  # starts, so it joins the network as it is created, which testcontainers-core
+  # 0.2 has no setter for.
+  module FrontNetwork
+    def _container_create_options
+      options = super
+      options['HostConfig'] = (options['HostConfig'] || {}).merge('NetworkMode' => PROXY_NETWORK_NAME)
+      options['NetworkingConfig'] = { 'EndpointsConfig' => { PROXY_NETWORK_NAME => { 'Aliases' => ['h2front'] } } }
+      options
+    end
+  end
+
+  front_conf_path = File.join(host_app_path, 'test', 'fixtures', 'http2', 'nginx.conf')
+
+  FRONT = Testcontainers::DockerContainer.new('nginx:1.29-alpine')
+  FRONT.singleton_class.prepend(FrontNetwork)
+  FRONT.with_exposed_ports(8443, 8444, 8080)
+  FRONT.with_filesystem_binds([
+                                "#{front_conf_path}:/etc/nginx/conf.d/default.conf:ro",
+                                "#{chasm_cert_path}:/certs/cert.pem:ro",
+                                "#{chasm_key_path}:/certs/key.pem:ro"
+                              ])
+
+  FRONT.start
+  # Registered last, so it stops first and leaves the network removable.
+  Minitest.after_run { FRONT.stop }
+
+  front_host = ENV['TESTCONTAINERS_HOST_OVERRIDE'] || FRONT.host
+  # The port is open before nginx serves, so readiness is an answer from it.
+  deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 60
+  begin
+    Net::HTTP.start(front_host, FRONT.mapped_port(8080), nil, open_timeout: 5, read_timeout: 5) { |http| http.get('/') }
+  rescue IOError, SystemCallError, Timeout::Error => e
+    raise "The HTTP/2 front did not serve within 60 seconds: #{e.class}" if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+
+    sleep 0.1
+    retry
+  end
+
+  ENV['HTTP2_URL'] = "https://#{front_host}:#{FRONT.mapped_port(8443)}"
+  ENV['HTTP1_TLS_URL'] = "https://#{front_host}:#{FRONT.mapped_port(8444)}"
+  ENV['HTTP2_PLAIN_URL'] = "http://#{front_host}:#{FRONT.mapped_port(8080)}"
+  ENV['HTTP2_INTERNAL_URL'] = 'https://h2front:8443'
 end
 
 ENV['CA_CERT_PATH'] = File.join(Dir.pwd, 'test', 'fixtures', 'certs', 'ca.pem')

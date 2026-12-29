@@ -1466,3 +1466,164 @@ async fn with_no_ca_certificate_configured_certificates_are_verified_against_the
         .expect_err("the platform trust store must not accept the fixture CA");
     assert!(err.downcast_ref::<NetworkException>().is_some(), "got: {}", err);
 }
+
+/* The HTTP/2 front of the mock server (fixtures/http2/nginx.conf), trusted through the
+ * test CA so that TLS runs the normal verification path. */
+fn alpn_options() -> TransportOptionsBuilder {
+    TransportOptionsBuilder::new().ca_cert_path(testcontainers_helper::ca_cert_path())
+}
+
+fn alpn_client(builder: TransportOptionsBuilder) -> DefaultApiClient {
+    DefaultApiClient::new(Some(builder.build().expect("valid transport options")))
+}
+
+/* Sends a GET and returns the protocol the front saw, after checking that the mock
+ * server's echo names the same one. */
+async fn protocol_of(client: &DefaultApiClient, base_url: &str) -> String {
+    let response = client
+        .send_request("GET", &format!("{}/test/echo", base_url), &HashMap::new(), None)
+        .await
+        .expect("the request succeeds");
+    let protocol = response.headers().get("x-protocol").expect("the front names the protocol");
+    let echo: serde_json::Value = serde_json::from_str(response.body()).expect("invalid json");
+    assert_eq!(Some(protocol.as_str()), echo["headers"]["x-protocol"].as_str());
+    protocol
+}
+
+#[tokio::test]
+/* bhv: alpn001 */
+async fn a_call_to_a_server_that_offers_http2_over_tls_uses_http2() {
+    let client = alpn_client(alpn_options());
+    assert_eq!("HTTP/2.0", protocol_of(&client, testcontainers_helper::http2_url()).await);
+}
+
+#[tokio::test]
+/* bhv: alpn002 */
+async fn a_call_to_a_server_that_offers_only_http11_over_tls_uses_http11_and_succeeds() {
+    let client = alpn_client(alpn_options());
+    assert_eq!("HTTP/1.1", protocol_of(&client, testcontainers_helper::http1_tls_url()).await);
+}
+
+#[tokio::test]
+/* bhv: alpn003 */
+async fn a_plain_http_call_uses_http11() {
+    let client = DefaultApiClient::new(None);
+    let base_url = testcontainers_helper::http2_plain_url();
+    assert_eq!("HTTP/1.1", protocol_of(&client, base_url).await);
+    let response = client
+        .send_request("GET", &format!("{}/test/echo", base_url), &HashMap::new(), None)
+        .await
+        .expect("the request succeeds");
+    let echo: serde_json::Value = serde_json::from_str(response.body()).expect("invalid json");
+    assert!(echo["headers"]["upgrade"].is_null(), "no h2c upgrade may be offered: {}", response.body());
+}
+
+#[tokio::test]
+/* bhv: alpn004 */
+async fn with_http1only_set_a_call_to_a_server_that_offers_http2_uses_http11() {
+    let client = alpn_client(alpn_options().http1_only(true));
+    assert_eq!("HTTP/1.1", protocol_of(&client, testcontainers_helper::http2_url()).await);
+}
+
+#[tokio::test]
+/* bhv: alpn005 */
+async fn a_header_of_an_http2_response_is_found_by_its_name_in_any_case() {
+    let client = alpn_client(alpn_options());
+    let response = client
+        .send_request("GET", &format!("{}/test/echo", testcontainers_helper::http2_url()), &HashMap::new(), None)
+        .await
+        .expect("the request succeeds");
+    for name in ["x-protocol", "X-Protocol", "X-PROTOCOL"] {
+        assert_eq!(Some("HTTP/2.0".to_string()), response.headers().get(name), "{}", name);
+    }
+    assert!(response.headers().iter().all(|(name, _)| !name.starts_with(':')), "no pseudo-header");
+}
+
+#[tokio::test]
+/* bhv: alpn007 */
+async fn a_call_that_exceeds_its_timeout_over_http2_fails_alone_and_a_call_beside_it_succeeds() {
+    let base_url = testcontainers_helper::http2_url();
+    let client = alpn_client(alpn_options());
+    protocol_of(&client, base_url).await;
+    let options = {{packageName}}::api_client::RequestOptions::new()
+        .deadline(Some(std::time::Instant::now() + std::time::Duration::from_millis(500)));
+    let url = format!("{}/test/slow", base_url);
+    let headers = HashMap::new();
+    let (slow, protocol) = tokio::join!(
+        client.send_request_with_options("GET", &url, &headers, None, &options),
+        protocol_of(&client, base_url),
+    );
+    assert_eq!("HTTP/2.0", protocol);
+    let err = slow.expect_err("the slow call times out");
+    assert!(err.downcast_ref::<NetworkTimeoutException>().is_some(), "got: {}", err);
+    protocol_of(&client, base_url).await;
+}
+
+#[tokio::test]
+/* bhv: alpn008 */
+async fn cancelling_one_call_over_http2_leaves_a_call_beside_it_to_succeed() {
+    let base_url = testcontainers_helper::http2_url();
+    let client = alpn_client(alpn_options());
+    protocol_of(&client, base_url).await;
+    let token = tokio_util::sync::CancellationToken::new();
+    let options = {{packageName}}::api_client::RequestOptions::new().cancellation_token(Some(token.clone()));
+    let url = format!("{}/test/slow", base_url);
+    let headers = HashMap::new();
+    let (slow, protocol, ()) = tokio::join!(
+        client.send_request_with_options("GET", &url, &headers, None, &options),
+        protocol_of(&client, base_url),
+        async {
+            tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+            token.cancel();
+        },
+    );
+    assert_eq!("HTTP/2.0", protocol);
+    let err = slow.expect_err("the call was cancelled");
+    assert!(err.downcast_ref::<CancelledException>().is_some(), "got: {}", err);
+    protocol_of(&client, base_url).await;
+}
+
+#[tokio::test]
+/* bhv: alpn011 */
+async fn a_streamed_request_body_arrives_whole_over_http2() {
+    let client = alpn_client(alpn_options());
+    let payload = "0123456789abcdef".repeat(4096);
+    let chunks: Vec<std::io::Result<bytes::Bytes>> = payload
+        .as_bytes()
+        .chunks(1024)
+        .map(|chunk| Ok(bytes::Bytes::copy_from_slice(chunk)))
+        .collect();
+    let body = {{packageName}}::api_client::RequestBody::Source({{packageName}}::body_source::BodySource::once(
+        futures_util::stream::iter(chunks),
+    ));
+    let headers = HashMap::from([("Content-Type".to_string(), "application/octet-stream".to_string())]);
+    let response = client
+        .send_request("POST", &format!("{}/test/echo", testcontainers_helper::http2_url()), &headers, Some(&body))
+        .await
+        .expect("the request succeeds");
+    assert_eq!(Some("HTTP/2.0".to_string()), response.headers().get("x-protocol"));
+    let echo: serde_json::Value = serde_json::from_str(response.body()).expect("invalid json");
+    assert!(echo["body"].as_str() == Some(payload.as_str()), "the body did not arrive whole");
+}
+
+#[tokio::test]
+/* bhv: alpn012 */
+async fn a_call_through_an_http_proxy_to_a_server_that_offers_http2_succeeds() {
+    let client = alpn_client(alpn_options().proxy(testcontainers_helper::proxy_url()));
+    assert_eq!("HTTP/2.0", protocol_of(&client, testcontainers_helper::http2_internal_url()).await);
+}
+
+#[test]
+/* bhv: alpn013 */
+fn http1only_combined_with_a_caller_supplied_http_client_is_refused_at_construction() {
+    let expected = "A supplied reqwest::Client owns its protocol settings; do not combine it with http1_only";
+    match TransportOptionsBuilder::new().http_client(reqwest::Client::new()).http1_only(true).build() {
+        Err(ConfigurationException::InvalidArgument(message)) => assert_eq!(expected, message),
+        other => panic!("expected InvalidArgument, got {:?}", other.map(|_| "options")),
+    }
+    let options = TransportOptionsBuilder::new().http1_only(true).build().expect("valid transport options");
+    match DefaultApiClient::with_client(reqwest::Client::new(), Some(options)) {
+        Err(ConfigurationException::InvalidArgument(message)) => assert_eq!(expected, message),
+        other => panic!("expected InvalidArgument, got {:?}", other.map(|_| "client")),
+    }
+}

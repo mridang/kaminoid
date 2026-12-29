@@ -213,6 +213,54 @@ describe Petstore::Client::DefaultApiClient do
     end
   end
 
+  # The HTTP/2 front of the mock server (D1151) names the protocol it saw in the
+  # X-Protocol response header.
+  describe 'HTTP protocol' do
+    def protocol_of(base_url, builder = Petstore::Client::TransportOptions.builder)
+      transport = builder.ca_cert_path(ENV.fetch('CA_CERT_PATH')).build
+      client = Petstore::Client::DefaultApiClient.new(transport)
+      response = client.send_request(:GET, "#{base_url}/test/echo", {}, nil)
+
+      _(response.status_code).must_equal(200)
+      response.headers.get('x-protocol')
+    end
+
+    # bhv: alpn002
+    it 'a call to a server that offers only HTTP/1.1 over TLS uses HTTP/1.1 and succeeds' do
+      _(protocol_of(ENV.fetch('HTTP1_TLS_URL'))).must_equal('HTTP/1.1')
+    end
+
+    # bhv: alpn003
+    it 'a plain http call uses HTTP/1.1' do
+      _(protocol_of(ENV.fetch('HTTP2_PLAIN_URL'))).must_equal('HTTP/1.1')
+    end
+
+    # bhv: alpn004
+    it 'with http1Only set a call to a server that offers HTTP/2 uses HTTP/1.1' do
+      builder = Petstore::Client::TransportOptions.builder.http1_only(true)
+
+      _(protocol_of(ENV.fetch('HTTP2_URL'), builder)).must_equal('HTTP/1.1')
+    end
+
+    # bhv: alpn012
+    it 'a call through an HTTP proxy to a server that offers HTTP/2 succeeds' do
+      builder = Petstore::Client::TransportOptions.builder.proxy(ENV.fetch('PROXY_URL'))
+
+      _(protocol_of(ENV.fetch('HTTP2_INTERNAL_URL'), builder)).must_equal('HTTP/1.1')
+    end
+
+    # bhv: alpn013
+    it 'http1Only combined with a caller supplied HTTP client is refused at construction' do
+      builder = Petstore::Client::TransportOptions.builder.connection(Faraday.new).http1_only(true)
+
+      error = assert_raises(ArgumentError) { builder.build }
+
+      _(error.message).must_equal(
+        'A supplied Faraday::Connection owns its protocol settings; do not combine it with http1_only'
+      )
+    end
+  end
+
   describe 'proxy with credentials' do
     # The fixture proxy's second port answers 407 unless the request carries
     # Proxy-Authorization, so these two prove the credentials in the proxy URL

@@ -158,15 +158,23 @@ module Petstore::Client
     # @return [Faraday::Connection, nil]
     attr_reader :connection
 
+    # Whether every call is kept on HTTP/1.1. The SDK's own connection always
+    # uses HTTP/1.1, since Ruby has no official HTTP/2 client, so the value
+    # changes nothing on the wire. It cannot be combined with {#connection},
+    # which chooses its own protocol.
+    # @return [Boolean] +false+ by default
+    attr_reader :http1_only
+
     # @api private
     def initialize(verify_ssl:, ca_cert_path:, proxy:, timeout:,
                    follow_redirects:, max_redirects:, user_agent:,
                    default_headers:, inject_request_id:, max_retries: 2, jitter: true, connection: nil,
                    idle_timeout: 60_000, max_response_bytes: nil, content_decoders: {}, cancellation_token: nil,
-                   idempotency_header: nil, attempt_header: nil, compress_requests: false)
+                   idempotency_header: nil, attempt_header: nil, compress_requests: false, http1_only: false)
       self.class.validate_proxy!(proxy)
       self.class.validate_max_redirects!(max_redirects)
       self.class.validate_connection!(connection, verify_ssl, ca_cert_path, proxy)
+      self.class.validate_http1_only!(connection, http1_only)
       self.class.validate_timeout!(timeout)
       @verify_ssl = verify_ssl
       @ca_cert_path = ca_cert_path
@@ -187,6 +195,7 @@ module Petstore::Client
       @idempotency_header = self.class.validate_idempotency_header!(idempotency_header)
       @attempt_header = self.class.validate_attempt_header!(attempt_header)
       @compress_requests = compress_requests ? true : false
+      @http1_only = http1_only ? true : false
       freeze
     end
 
@@ -400,6 +409,21 @@ module Petstore::Client
             'do not combine it with proxy, ca_cert_path or verify_ssl(false)'
     end
 
+    # Fail fast when a caller-supplied connection is combined with
+    # {#http1_only}: the connection owns its protocol, so the SDK would ignore
+    # the setting silently.
+    # @api private
+    # @param connection [Faraday::Connection, nil] the supplied connection, or +nil+
+    # @param http1_only [Boolean] the protocol setting
+    # @return [void]
+    # @raise [ArgumentError] if both are set
+    def self.validate_http1_only!(connection, http1_only)
+      return if connection.nil? || !http1_only
+
+      raise ArgumentError,
+            'A supplied Faraday::Connection owns its protocol settings; do not combine it with http1_only'
+    end
+
     # Whether +connection+ carries a Faraday middleware that follows redirects
     # on its own, which would bypass the SDK's redirect policy.
     # @api private
@@ -457,7 +481,7 @@ module Petstore::Client
         "attempt_header=#{@attempt_header.inspect} compress_requests=#{@compress_requests.inspect} max_retries=#{@max_retries.inspect} " \
         "jitter=#{@jitter.inspect} " \
         "idle_timeout=#{@idle_timeout.inspect} max_response_bytes=#{@max_response_bytes.inspect} " \
-        "content_decoders=#{@content_decoders.keys.inspect}>"
+        "content_decoders=#{@content_decoders.keys.inspect} http1_only=#{@http1_only.inspect}>"
     end
     alias to_s inspect
 
@@ -470,6 +494,7 @@ module Petstore::Client
     # - +idempotency_header+ -- +nil+ (no key is added)
     # - +attempt_header+ -- +nil+ (no attempt number is sent)
     # - +compress_requests+ -- +false+
+    # - +http1_only+ -- +false+
     # - +timeout+ -- +60_000+ (60 seconds)
     # - +max_retries+ -- +2+
     # - +idle_timeout+ -- +60_000+ (60 seconds)
@@ -498,17 +523,27 @@ module Petstore::Client
         @content_decoders = {} # : Hash[String, _ContentDecoder]
         @connection = nil
         @cancellation_token = nil
+        @http1_only = false
       end
 
       # Use a caller-supplied Faraday connection as the transport. The SDK keeps
       # applying its timeouts, user agent, redirect policy and query encoding on
       # top, and never closes the connection: the caller owns its lifecycle.
-      # Combining it with {#proxy}, {#ca_cert_path} or +verify_ssl(false)+ is
-      # rejected by {#build}, since the connection carries its own.
+      # Combining it with {#proxy}, {#ca_cert_path}, +verify_ssl(false)+ or
+      # +http1_only(true)+ is rejected by {#build}, since the connection carries
+      # its own.
       # @param val [Faraday::Connection, nil] the connection, or +nil+ for the SDK's own
       # @return [self]
       def connection(val)
         @connection = val
+        self
+      end
+
+      # Keep every call on HTTP/1.1 (see {TransportOptions#http1_only}).
+      # @param val [Boolean] +true+ to stay on HTTP/1.1; +false+ (default)
+      # @return [self]
+      def http1_only(val)
+        @http1_only = val ? true : false
         self
       end
 
@@ -707,7 +742,8 @@ module Petstore::Client
           cancellation_token: @cancellation_token,
           idempotency_header: @idempotency_header,
           attempt_header: @attempt_header,
-          compress_requests: @compress_requests
+          compress_requests: @compress_requests,
+          http1_only: @http1_only
         )
       end
     end

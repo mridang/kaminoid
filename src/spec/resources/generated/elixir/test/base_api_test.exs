@@ -20,6 +20,7 @@ defmodule PetstoreClient.Api.BaseApiTest do
   alias __MODULE__.RecordingClock
   alias __MODULE__.RecordingHook
   alias __MODULE__.RefusedStreamApiClient
+  alias __MODULE__.RetryCountingHook
   alias __MODULE__.ScriptedApiClient
   alias __MODULE__.TestAuthenticator
   alias __MODULE__.TokenAndApiClient
@@ -192,6 +193,19 @@ defmodule PetstoreClient.Api.BaseApiTest do
   end
 
   # A transport that is torn down mid-call, as a caller's process is.
+  # Tells the test process of every retry of the calls it observes.
+  defmodule RetryCountingHook do
+    @behaviour PetstoreClient.CallHook
+
+    def start(_info, headers), do: {headers, nil}
+
+    def start(_info, headers, test), do: {headers, test}
+
+    def finish(_test, _outcome), do: :ok
+
+    def retry(test, _info), do: send(test, :retried)
+  end
+
   defmodule ExitingApiClient do
     def send_request(_method, _url, _headers, _body), do: exit(:shutdown)
   end
@@ -211,6 +225,59 @@ defmodule PetstoreClient.Api.BaseApiTest do
       count = Agent.get_and_update(counter, fn n -> {n + 1, n + 1} end)
       %{"X-Attempt" => "n#{count}"}
     end
+  end
+
+  # The petstore calls over the HTTP/2 front of the mock server (test/fixtures/http2/nginx.conf).
+  # The test CA is pinned, so TLS runs the normal verification path.
+  defp alpn_api(module, path, transport_options \\ [], config_options \\ []) do
+    transport =
+      PetstoreClient.TransportOptions.new(
+        [ca_cert_path: System.fetch_env!("CA_CERT_PATH")] ++ transport_options
+      )
+
+    config =
+      PetstoreClient.Configuration.new(
+        [base_url: System.fetch_env!("HTTP2_URL") <> path] ++ config_options
+      )
+
+    module.new(
+      PetstoreClient.DefaultApiClient.new(transport),
+      config,
+      BearerAuthenticator.new("http://localhost", "test-token")
+    )
+  end
+
+  @tag bhv: "alpn006"
+  test "an error status over HTTP/2 raises the same API error with its status code as over HTTP/1.1" do
+    api = alpn_api(PetstoreClient.Api.PetApi, "/alpn/missing", max_retries: 0)
+
+    assert {:error, %PetstoreClient.Errors.NotFoundException{} = error} =
+             PetstoreClient.Api.PetApi.get_pet_by_id(api, 1)
+
+    assert error.status_code == 404
+    assert PetstoreClient.ResponseHeaders.get(error.response_headers, "x-protocol") == "HTTP/2.0"
+  end
+
+  @tag bhv: "alpn009"
+  test "a retryable status received over HTTP/2 is retried" do
+    api =
+      alpn_api(PetstoreClient.Api.PetApi, "/alpn/unavailable", [max_retries: 1],
+        call_hook: {RetryCountingHook, self()}
+      )
+
+    assert {:error, %{status_code: 503} = error} = PetstoreClient.Api.PetApi.get_pet_by_id(api, 1)
+    assert PetstoreClient.ResponseHeaders.get(error.response_headers, "x-protocol") == "HTTP/2.0"
+    assert_received :retried
+    refute_received :retried
+  end
+
+  @tag bhv: "alpn010"
+  test "a server-sent event stream is read over HTTP/2" do
+    api = alpn_api(PetstoreClient.Api.StoreApi, "/alpn/events")
+
+    assert {:ok, stream} = PetstoreClient.Api.StoreApi.watch_notices_stream(api)
+    assert PetstoreClient.ResponseHeaders.get(stream.headers, "x-protocol") == "HTTP/2.0"
+    assert Enum.map(Enum.take(stream, 2), & &1.data) == ["one", "two"]
   end
 
   setup do

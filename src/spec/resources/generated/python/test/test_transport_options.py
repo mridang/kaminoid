@@ -1,15 +1,10 @@
 import dataclasses
 import os
-import sys
+import tomllib
 
 import pytest
 from types import MappingProxyType
 from typing import Any
-
-if sys.version_info >= (3, 11):
-    import tomllib
-else:
-    import tomli as tomllib
 
 from petstore_client import __version__
 from petstore_client.errors import OpenAPIException

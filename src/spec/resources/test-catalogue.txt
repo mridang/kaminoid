@@ -1251,6 +1251,8 @@ langkotlin871 | A cancelled run of the challenge callback is no outcome for the 
 langkotlin873 | A Digest authenticator that the challenge callback gives answers the nonce it remembers on the replay
 langkotlin874 | A header of the refused credentials that the new credentials do not have is not sent again
 langkotlin877 | A timeout inside the challenge callback is its error, and the calls that wait for it share it
+langkotlin880 | A call through a proxy that requires credentials reaches an https server with the credentials of the proxy URL
+langkotlin881 | A 503 that says Retry-After 0 is sent again only by the retry rules of the SDK
 langnode001 | An HTTP date in Retry-After is read as the seconds left until that moment
 langnode002 | An error constructor accepts an optional cause
 langnode003 | Reading an error's message property returns the rendered text
@@ -1800,7 +1802,7 @@ langpython254 | Cancelling the task or the client token drops the connection of 
 langpython255 | The client token ends an open stream of the async transport.
 langpython256 | Closing a client with the async transport ends its streams and lets a running call finish.
 langpython257 | The async transport is off by default and chosen with the transport options.
-langpython258 | Choosing the async transport without httpx names the extra to install.
+langpython258 | Choosing the async transport without httpx2 names the extra to install.
 langpython259 | Two readers of one stream of the async transport take turns.
 langpython260 | A blocking read of an async transport body works on a thread and is refused on the loop.
 langpython262 | A dict that does not fit its model is refused before anything is sent, and the message does not quote its values.
@@ -1811,6 +1813,7 @@ langpython266 | The dict form of a model requires the keys the schema requires.
 langpython267 | A method that takes a model also takes its dict form, sends the same body and returns a model.
 langpython870 | A challenge callback that uses the client it answers for gets the error of the API instead of waiting for itself
 langpython871 | A cancelled run of the challenge callback is no outcome for the calls that wait for it
+langpython872 | HTTP/2 calls that time out do not use up the streams of the calls that follow.
 langruby001 | The generated YARD documentation shows operation prose without literal escape sequences
 langruby002 | The generated YARD options documentation shows prose without literal escape sequences
 langruby003 | A generated server class built from enum-valued variables resolves its URL from those values
@@ -3828,3 +3831,4 @@ alpn010 | A server-sent event stream is read over HTTP/2.
 alpn011 | A streamed request body arrives whole over HTTP/2.
 alpn012 | A call through an HTTP proxy to a server that offers HTTP/2 succeeds.
 alpn013 | http1Only combined with a caller-supplied HTTP client is refused at construction.
+langelixir881 | Elixir sends a request body over 32768 bytes over HTTP/1.1, and it arrives whole.

@@ -48,11 +48,13 @@ pub(crate) const BUILT_IN_ENCODINGS: &[&str] = &[];
 
 /// The reason a transport setting cannot be honoured on this platform, or
 /// `None`. `fetch` cannot route through a proxy, trust a chosen CA or skip the
-/// certificate check, so asking for one is refused instead of ignored.
+/// certificate check, and it chooses the protocol itself, so asking for one is
+/// refused instead of ignored.
 pub(crate) fn unsupported_setting(
     has_proxy: bool,
     has_ca_certificate: bool,
     verify_ssl: bool,
+    http1_only: bool,
 ) -> Option<&'static str> {
     if has_proxy || has_ca_certificate || !verify_ssl {
         Some(
@@ -60,6 +62,8 @@ pub(crate) fn unsupported_setting(
              require a native runtime; this build is running on the web (fetch). \
              Configure these on a native deployment or via your platform instead.",
         )
+    } else if http1_only {
+        Some("http1_only requires a native runtime; on the web the browser chooses the protocol.")
     } else {
         None
     }

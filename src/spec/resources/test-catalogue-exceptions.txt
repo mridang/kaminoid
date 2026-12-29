@@ -6,7 +6,6 @@ dart | serialization129 | Dart Duration stops at microseconds, so a nanosecond-p
 node | transport049 | Node fetch (undici) decodes a headerless raw DEFLATE body under Content-Encoding: deflate without error, so the SDK never receives a decode failure to wrap as ApiError
 node | serializationobject107 | A JS Date is an absolute instant with no zone, so the input offset (-08:00) is not kept; stringify always writes +00:00 (the UTC pin in ObjectSerializer.stringify)
 node | serializationobject116 | A JS Date is an absolute instant with no zone, so the input offset (+05:30) is not kept; stringify always writes +00:00 (the UTC pin in ObjectSerializer.stringify)
-kotlin | transport009 | The Ktor CIO engine asks the JVM default ProxySelector when no proxy is configured and has no way to say direct, so ambient proxy settings are not ignored; the pinned behaviour is bhv transport 046
 rust | authintegration011 | Rust operations take no per-call authenticator and the Options structs are plain data with no authenticator field, a shape the type system enforces at compile time, so no run-time test can observe its absence
 rust | options007 | max_retries takes a u32, so a negative count cannot be passed and the compiler rejects it before the builder runs
 rust | headers002 | selectHeaders takes a &str content type, so a nil Content-Type cannot be passed; the empty-string default is covered by bhv headers 001
@@ -51,7 +50,6 @@ elixir | transport064 | Req buffers each intermediate response in full (raw: tru
 go | serializationobject223 | Go's time.Duration is int64 nanoseconds, about 292 years (9223372036 s), so the protobuf bound of 315576000000 s cannot be stored and every value past about 292 years is refused as out of range
 java | transport064 | java.net.http reads every response body into a byte[] (BodyHandlers.ofByteArray) before the redirect is judged, so an intermediate response holds no connection or stream and there is nothing to release
 kotlin | servers024 | D206 (owner decision of 2026-11-29, docs/decisions.md): defensive copies of collections stay as they are in this SDK; ServerVariable is a data class whose enumValues is the List the caller passed, and a frozen copy would turn it into a regular class with hand-written equals, hashCode and copy, a public API change
-kotlin | transport062 | kotlin: the Ktor CIO engine verifies the certificate host name in its own TLS code even when certificate verification is turned off, and no trust manager or setting can skip that check
 ruby | transport064 | Net::HTTP reads each response body in full before Faraday hands it to the SDK, so a refused redirect never holds an intermediate connection or body the SDK has to release
 rust | servers020 | the per-operation server variable is a Rust enum (GetStagingPetInfoServerEnvironment), so a value outside its enum cannot be constructed; the compiler rejects it before the call
 swift | transport062 | libcurl on Linux takes its CA bundle from fixed system paths and swift-corelibs-foundation reads URLSessionCertificateAuthorityInfoFile only on Android and raises no server-trust challenge, so a CA file or disabled verification cannot be applied there and the SDK refuses both at construction (D72); no CA can be pinned or trusted in the Linux suite
@@ -368,3 +366,12 @@ rust | opmeta002 | Rust cannot carry an annotation on a method, so the metadata 
 swift | opmeta002 | Swift cannot carry an annotation on a method, so the metadata is in the call information and the documentation only (D1140).
 dart | opmeta002 | Dart cannot carry an annotation on a method, so the metadata is in the call information and the documentation only (D1140).
 ruby | opmeta002 | Ruby cannot carry an annotation on a method, so the metadata is in the call information and the documentation only (D1140).
+ruby | alpn001 | Ruby has no official HTTP/2 client, so the Ruby SDK's own connection always speaks HTTP/1.1 and no response of it arrives over HTTP/2 (D1151)
+ruby | alpn005 | Ruby has no official HTTP/2 client, so the Ruby SDK's own connection always speaks HTTP/1.1 and no response of it arrives over HTTP/2 (D1151)
+ruby | alpn006 | Ruby has no official HTTP/2 client, so the Ruby SDK's own connection always speaks HTTP/1.1 and no response of it arrives over HTTP/2 (D1151)
+ruby | alpn007 | Ruby has no official HTTP/2 client, so the Ruby SDK's own connection always speaks HTTP/1.1 and no response of it arrives over HTTP/2 (D1151)
+ruby | alpn008 | Ruby has no official HTTP/2 client, so the Ruby SDK's own connection always speaks HTTP/1.1 and no response of it arrives over HTTP/2 (D1151)
+ruby | alpn009 | Ruby has no official HTTP/2 client, so the Ruby SDK's own connection always speaks HTTP/1.1 and no response of it arrives over HTTP/2 (D1151)
+ruby | alpn010 | Ruby has no official HTTP/2 client, so the Ruby SDK's own connection always speaks HTTP/1.1 and no response of it arrives over HTTP/2 (D1151)
+ruby | alpn011 | Ruby has no official HTTP/2 client, so the Ruby SDK's own connection always speaks HTTP/1.1 and no response of it arrives over HTTP/2 (D1151)
+swift | alpn004 | URLSession has no setting for the HTTP protocol version, on the Apple platforms or on Linux, so http1Only cannot keep a call on HTTP/1.1 and build() refuses it (D1151)

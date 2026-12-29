@@ -57,6 +57,7 @@ from petstore_client.errors import (
 from petstore_client.transport_options import (
     TransportOptions,
     _assert_pool_manager_compatible,
+    _assert_pool_manager_protocol,
     _is_sensitive_header,
 )
 
@@ -117,7 +118,7 @@ _Steps = Generator[Union[_Exchange, _Drain], Any, Any]
 """The header phase of a call as the steps it needs a transport for.
 
 The rules of a call (its headers, its redirects, its errors) are written once, and a transport
-only performs the steps: urllib3 on the calling thread, or httpx on the event loop.
+only performs the steps: urllib3 on the calling thread, or httpx2 on the event loop.
 """
 
 
@@ -1060,6 +1061,7 @@ class DefaultApiClient:
                 transport_options.ca_cert_path,
                 transport_options.verify_ssl,
             )
+            _assert_pool_manager_protocol(pool_manager, transport_options.http1_only)
             self._pool_manager = pool_manager
         else:
             # urllib3's default `maxsize=1` keeps a single connection per host,

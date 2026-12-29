@@ -78,7 +78,7 @@ java -cp codegen-plus-1.10.0.jar:openapi-generator-cli-7.28.0.jar \
 ## Usage
 
 This example writes a Python client for the public Swagger Petstore API and calls
-it. You need Docker, Python 3.10 or newer and `curl`, on Linux or macOS.
+it. You need Docker, Python 3.11 or newer and `curl`, on Linux or macOS.
 
 ```sh
 mkdir kaminoid-demo && cd kaminoid-demo
@@ -292,7 +292,7 @@ the page with all details of that language.
 | [Kotlin](docs/languages/kotlin.md) | `kotlin-plus` | Kotlin 2.2 on JVM 17, or Android 8.0 | Ktor | `suspend` |
 | [C#](docs/languages/csharp.md) | `csharp-plus` | .NET 10, C# 14 | `HttpClient` | `Task` |
 | [PHP](docs/languages/php.md) | `php-plus` | PHP 8.3 | Symfony HTTP client | Blocking |
-| [Python](docs/languages/python.md) | `python-plus` | Python 3.10 | urllib3, or httpx | `async` |
+| [Python](docs/languages/python.md) | `python-plus` | Python 3.11 | urllib3, or httpx2 | `async` |
 | [Ruby](docs/languages/ruby.md) | `ruby-plus` | Ruby 4.0 | Faraday | Blocking |
 | [Node.js / TypeScript](docs/languages/node.md) | `node-plus` | Node.js 26 | `fetch` | `Promise` |
 | [Dart](docs/languages/dart.md) | `dart-plus` | Dart 3.11 | `package:http` | `Future` |

@@ -428,6 +428,8 @@ def client_with_connection(authenticator)
 end
 ```
 
+The SDK's own connection uses HTTP/1.1 for `https` and `http` URLs alike, because Ruby has no official HTTP/2 client. `TransportOptions.builder.http1_only(true)` keeps every call on HTTP/1.1. A supplied HTTP client chooses its own protocol, so it cannot be combined with `http1_only`.
+
 ### Cancellation
 
 Ruby's native mechanisms (`Timeout`, raising into or killing the thread) cancel a call. A `CancellationToken` set with `TransportOptions.builder.cancellation_token(token)` cancels every call of the client: `token.cancel` aborts the calls in flight and refuses the later ones with `Errors::CancelledException` ("The call was cancelled"). It covers a streamed body for its whole life: cancelling it while the body is open aborts the connection, and the next read raises the same error.

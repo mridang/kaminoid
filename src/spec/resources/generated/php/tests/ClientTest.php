@@ -975,6 +975,17 @@ test('supplying your own HTTP client with SDK proxy or TLS settings is a conflic
     'tls verification off' => [TransportOptions::builder()->verifySsl(false)->build()],
 ]);
 
+test('http1Only combined with a caller-supplied HTTP client is refused at construction', function (): void {
+    $factory = new Psr17Factory();
+    $options = TransportOptions::builder()->http1Only(true)->build();
+
+    expect(fn () => Client::withHttpClient($this->authenticator, new StubPsr18Client(), $factory, $factory, $options))
+        ->toThrow(
+            \InvalidArgumentException::class,
+            'A supplied ClientInterface owns its protocol settings; do not combine it with http1Only'
+        );
+})->group('alpn013');
+
 test('a custom HTTP connection with TLS verification disabled is refused when options are built', function (): void {
     $factory = new Psr17Factory();
     $stub = new StubPsr18Client();

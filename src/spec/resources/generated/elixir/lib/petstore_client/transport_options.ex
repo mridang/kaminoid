@@ -38,6 +38,12 @@ defmodule PetstoreClient.TransportOptions do
   * `proxy` - HTTP or HTTPS proxy URL for all outbound requests (e.g.
     `"http://proxy.corp.example.com:3128"`). `nil` means direct connections (no
     proxy).
+  * `http1_only` - Whether every call is kept on HTTP/1.1. When `false` (the
+    default), an `https` URL uses HTTP/2 when the server offers it, and
+    HTTP/1.1 otherwise; a plain `http` URL always uses HTTP/1.1. A request body
+    that is longer than 32,768 bytes, or whose length is not known, is sent
+    over HTTP/1.1. A supplied Req connection, adapter or plug chooses its own
+    protocol, so it cannot be combined with `http1_only: true`.
   * `timeout` - End-to-end request timeout in milliseconds. Covers the entire
     request lifecycle: connection, TLS handshake, sending the request body, and
     reading the response. Defaults to 60 seconds. Set to `nil` to disable the
@@ -130,6 +136,7 @@ defmodule PetstoreClient.TransportOptions do
           verify_ssl: boolean(),
           ca_cert_path: String.t() | nil,
           proxy: String.t() | nil,
+          http1_only: boolean(),
           timeout: non_neg_integer() | nil,
           follow_redirects: boolean(),
           max_redirects: non_neg_integer() | nil,
@@ -159,6 +166,7 @@ defmodule PetstoreClient.TransportOptions do
   defstruct verify_ssl: true,
             ca_cert_path: nil,
             proxy: nil,
+            http1_only: false,
             timeout: 60_000,
             follow_redirects: true,
             max_redirects: nil,
@@ -278,6 +286,7 @@ defmodule PetstoreClient.TransportOptions do
     * `:verify_ssl` - Whether TLS certificate verification is enabled.
     * `:ca_cert_path` - Path to a custom CA certificate bundle for TLS verification.
     * `:proxy` - HTTP or HTTPS proxy URL for all outbound requests.
+    * `:http1_only` - Whether every call is kept on HTTP/1.1 (`false` by default).
     * `:timeout` - End-to-end request timeout in milliseconds, or `nil` for no timeout.
     * `:follow_redirects` - Whether the client follows HTTP 3xx redirects.
     * `:max_redirects` - Maximum number of consecutive redirects to follow, or `nil` for the client default.
@@ -298,7 +307,7 @@ defmodule PetstoreClient.TransportOptions do
 
     `ArgumentError` if `:max_retries` is not a non-negative integer, if `:idle_timeout` is negative or not an integer or `nil`, if the proxy URL is not a valid URL with an http or https scheme and a host,
     if `:timeout` is not a positive integer or `nil`, if `:max_response_bytes` is not a positive integer or `nil`, if a `:content_decoders` name is not an HTTP token or is `identity`, if `:req_options` is not a keyword list, if it carries `redirect: true`
-    (the SDK manages redirects itself), or if it carries `:connect_options` or `:finch` while `proxy`, `ca_cert_path` or `verify_ssl: false` is set, if `:cancellation_token` is not a `CancellationToken` or `nil`, if `:idempotency_header` or `:attempt_header` is not a valid HTTP header name or `nil`, or if `:compress_requests` is not a boolean.
+    (the SDK manages redirects itself), or if it carries `:connect_options` or `:finch` while `proxy`, `ca_cert_path` or `verify_ssl: false` is set, if it carries `:connect_options`, `:finch`, `:adapter` or `:plug` while `http1_only: true` is set, if `:http1_only` is not a boolean, if `:cancellation_token` is not a `CancellationToken` or `nil`, if `:idempotency_header` or `:attempt_header` is not a valid HTTP header name or `nil`, or if `:compress_requests` is not a boolean.
 
   """
   @spec new(keyword()) :: t()
@@ -316,6 +325,11 @@ defmodule PetstoreClient.TransportOptions do
     unless is_boolean(result.compress_requests) do
       raise ArgumentError,
             "Invalid compressRequests: must be a boolean (got #{inspect(result.compress_requests)})"
+    end
+
+    unless is_boolean(result.http1_only) do
+      raise ArgumentError,
+            "Invalid http1Only: must be a boolean (got #{inspect(result.http1_only)})"
     end
 
     unless is_atom(result.clock) and not is_nil(result.clock) do
@@ -436,6 +450,13 @@ defmodule PetstoreClient.TransportOptions do
     String.downcase(text)
   end
 
+  @doc false
+  # Whether req_options bring an HTTP client of their own, which then chooses its protocol.
+  @spec supplied_client?(keyword()) :: boolean()
+  def supplied_client?(req_options) do
+    Enum.any?([:connect_options, :finch, :adapter, :plug], &Keyword.has_key?(req_options, &1))
+  end
+
   defp validate_req_options!(%__MODULE__{req_options: req_options} = result) do
     unless Keyword.keyword?(req_options) do
       raise ArgumentError, "Invalid req_options (must be a keyword list): #{inspect(req_options)}"
@@ -455,6 +476,12 @@ defmodule PetstoreClient.TransportOptions do
       raise ArgumentError,
             "A supplied Req connection owns its proxy and TLS settings; " <>
               "do not combine it with proxy, ca_cert_path or verify_ssl: false"
+    end
+
+    if result.http1_only and supplied_client?(req_options) do
+      raise ArgumentError,
+            "A supplied Req connection owns its protocol settings; " <>
+              "do not combine it with http1_only"
     end
 
     :ok

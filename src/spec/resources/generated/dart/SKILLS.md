@@ -508,6 +508,8 @@ TransportOptions newTransport(http.Client myHttpClient) {
 }
 ```
 
+An `https` URL uses HTTP/2 when the server offers it, and HTTP/1.1 otherwise. A plain `http` URL uses HTTP/1.1. `TransportOptionsBuilder.http1Only(true)` keeps every call on HTTP/1.1. A supplied HTTP client chooses its own protocol, so it cannot be combined with `http1Only`. On the web the browser chooses the protocol, so `http1Only(true)` is refused there.
+
 ### Cancellation
 
 Every operation's options take a `cancellationToken` (a `CancellationToken`, with `cancel()` and `isCancelled`). A client-level token goes in `TransportOptions.builder().cancellationToken(token)` and is merged with the per-call token; either one cancels the call. Cancelling aborts the request in flight, the token request it started, the page request of a paged list and the body of a stream, and raises `CancelledException` (message `The call was cancelled`, outside the `ApiException` tree, never retried), never `NetworkTimeoutException`. The client-level token covers a stream for its whole life: cancelling it while the body is open makes the next read raise `CancelledException`. A request that the `http.Client` aborts itself raises `CancelledException` too, with `package:http`'s `RequestAbortedException` as its `cause`. A call whose token is already cancelled sends nothing. Closing the client (`client.close()`) makes the next call raise `StateError`. Streams that are still open are cancelled.
