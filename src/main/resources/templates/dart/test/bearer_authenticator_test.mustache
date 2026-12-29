@@ -299,6 +299,17 @@ void main() {
     });
 
 
+    test('an empty environment variable for a second bearer scheme counts as unset and fails naming it', tags: ['authscheme011'], () {
+      expect(
+        () => ServiceTokenAuthenticator(
+          host: '{{{basePathLiteral}}}',
+          environment: const {'{{envVarPrefix}}_SERVICE_TOKEN_TOKEN': ''},
+        ),
+        throwsA(isA<ArgumentError>().having((e) => e.message, 'message',
+            contains('{{envVarPrefix}}_SERVICE_TOKEN_TOKEN'))),
+      );
+    });
+
     test('generated bearer scheme wrappers emit a Bearer header and keep their own name', tags: ['authbearer023'], () {
       builders.forEach((name, build) {
         expect(build('xyz').authHeaders(), equals({'Authorization': 'Bearer xyz'}));

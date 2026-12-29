@@ -833,6 +833,28 @@ void main() {
     );
 
     test(
+      'an empty environment variable for a second bearer scheme counts as unset and fails naming it',
+      tags: ['authscheme011'],
+      () {
+        expect(
+          () => ServiceTokenAuthenticator(
+            host: '/api/v3',
+            environment: const {
+              'SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN': '',
+            },
+          ),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              contains('SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN'),
+            ),
+          ),
+        );
+      },
+    );
+
+    test(
       'generated bearer scheme wrappers emit a Bearer header and keep their own name',
       tags: ['authbearer023'],
       () {

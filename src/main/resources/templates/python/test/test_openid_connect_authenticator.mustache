@@ -115,6 +115,13 @@ def _create_authenticator_with_discovery() -> tuple[OpenIdConnectAuthenticator, 
 
 class TestOpenIdConnectAuthenticator:
 
+    @pytest.mark.bhv("authbasic006")
+    def test_the_string_form_of_an_openid_connect_authenticator_masks_the_client_secret(self) -> None:
+        rendered = repr(_create_authenticator())
+
+        assert 'oidc_secret' not in rendered
+        assert '***' in rendered
+
     @pytest.mark.bhv("authoidc002")
     def test_builds_authorization_url_from_discovery(self) -> None:
         auth, api_client = _create_authenticator_with_discovery()

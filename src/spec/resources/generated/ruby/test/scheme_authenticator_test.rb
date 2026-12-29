@@ -249,6 +249,11 @@ describe 'scheme authenticators' do
     end
   end
 
+  # bhv: authscheme011
+  it 'an empty environment variable for a second bearer scheme counts as unset and fails naming it' do
+    assert_empty_variable_fails_naming_it('ServiceTokenAuthenticator')
+  end
+
   # bhv: authscheme012
   it 'the internal api key scheme treats an empty variable as unset and names it' do
     assert_empty_variable_fails_naming_it('InternalApiKeyAuthenticator')

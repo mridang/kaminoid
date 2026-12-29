@@ -290,7 +290,7 @@ describe("OAuth2AuthorizationCodeAuthenticator", () => {
     expect(headers["Authorization"]).toBe("Bearer access-token-789");
   });
 
-  // bhv: merged024
+  // bhv: authoauthtwoauthcode027
   test("a call with an authorization code that was never exchanged fails before it is sent", async () => {
     // Requesting a token before the code exchange is a wrong call order: the
     // invalid-state built-in Error, not an SDK error.
@@ -348,6 +348,13 @@ describe("OAuth2AuthorizationCodeAuthenticator", () => {
     expect(mockClient.lastBody).toMatch(
       /^grant_type=authorization_code&code=C&client_id=my-client-id&client_secret=my-client-secret&redirect_uri=https%3A%2F%2Fmyapp\.example\.com%2Fcallback&code_verifier=[A-Za-z0-9_-]{43}$/,
     );
+  });
+
+  // bhv: authoauthtwoauthcode010
+  test("exchanging an empty authorization code is refused", async () => {
+    await expect(authenticator.exchangeCode("")).rejects.toThrow(TypeError);
+    await expect(authenticator.exchangeCode("   ")).rejects.toThrow(TypeError);
+    expect(mockClient.lastMethod).toBe("");
   });
 
   // bhv: merged115
@@ -588,6 +595,13 @@ describe("OAuth2AuthorizationCodeAuthenticator", () => {
     expect(mockClient.calls).toHaveLength(2);
     expect(mockClient.calls[1]!.params.get("grant_type")).toBe("refresh_token");
     expect(mockClient.calls[1]!.params.get("refresh_token")).toBe("ref1");
+  });
+
+  // bhv: authbasic006
+  test("the string form of an authorization code authenticator masks the client secret", () => {
+    expect(util.inspect(authenticator)).not.toContain("my-client-secret");
+    expect(JSON.stringify(authenticator)).not.toContain("my-client-secret");
+    expect(util.inspect(authenticator)).toContain("***");
   });
 
   // bhv: authoauthtwoauthcode025

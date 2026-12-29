@@ -320,6 +320,14 @@ def test_an_empty_environment_variable_for_the_admin_basic_scheme_counts_as_unse
     _assert_each_empty_variable_is_unset(environment, module, name, variables)
 
 
+@pytest.mark.bhv("authscheme005")
+def test_the_api_key_header_scheme_treats_an_empty_variable_as_unset_and_names_it(
+    environment: Any,
+) -> None:
+    module, name, variables = _scheme_by_name("ApiKeyHeaderAuthenticator")
+    _assert_each_empty_variable_is_unset(environment, module, name, variables)
+
+
 @pytest.mark.bhv("authscheme006")
 def test_an_empty_environment_variable_for_the_api_key_query_scheme_counts_as_unset(
     environment: Any,
@@ -456,6 +464,15 @@ API_KEY_SCHEMES = [
 
 @pytest.mark.parametrize("module,name,variables", BEARER_SCHEMES)
 class TestBearerSchemeAuthenticator:
+    @pytest.mark.bhv("authscheme010")
+    def test_every_bearer_scheme_counts_an_empty_environment_variable_as_unset_and_fails_naming_it(
+        self, environment: Any, module: str, name: str, variables: List[Tuple[str, str]]
+    ) -> None:
+        environment.set(variables[0][1], "")
+
+        with pytest.raises(ValueError, match=variables[0][1]):
+            _scheme_class(module, name)(HOST)
+
     @pytest.mark.bhv("authbearer023")
     def test_generated_bearer_scheme_wrappers_emit_a_bearer_header_and_keep_their_own_name(
         self, environment: Any, module: str, name: str, variables: List[Tuple[str, str]]
@@ -469,6 +486,12 @@ class TestBearerSchemeAuthenticator:
 
         assert auth.get_auth_headers() == base.get_auth_headers()
         assert repr(auth).startswith(name + "(")
+
+    @pytest.mark.bhv("authscheme011")
+    def test_an_empty_environment_variable_for_a_second_bearer_scheme_counts_as_unset_and_fails_naming_it(
+        self, environment: Any, module: str, name: str, variables: List[Tuple[str, str]]
+    ) -> None:
+        _assert_each_empty_variable_is_unset(environment, module, name, variables)
 
     @pytest.mark.bhv("auth039")
     def test_passing_both_a_token_and_a_token_provider_is_rejected_with_an_error(

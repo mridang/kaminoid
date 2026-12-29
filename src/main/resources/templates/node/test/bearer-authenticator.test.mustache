@@ -309,6 +309,14 @@ describe('BearerAuthenticator token provider results', () => {
     expect(await auth.getAuthHeadersAsync()).toEqual({ Authorization: 'Bearer live' });
   });
 
+  // bhv: authbearer014
+  it('token provider is called for every request', async () => {
+    let calls = 0;
+    const auth = new BearerAuthenticator('https://api.example.com', () => `t${++calls}`);
+    expect(await auth.getAuthHeadersAsync()).toEqual({ Authorization: 'Bearer t1' });
+    expect(await auth.getAuthHeadersAsync()).toEqual({ Authorization: 'Bearer t2' });
+  });
+
   // bhv: misc067
   it('when a token provider raises an error the request fails with that same error', async () => {
     const failure = new Error('provider boom');

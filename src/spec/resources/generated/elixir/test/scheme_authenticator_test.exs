@@ -350,6 +350,11 @@ defmodule PetstoreClient.SchemeAuthenticatorTest do
     assert_empty_variables_are_named(PetstoreClient.Auth.OAuth.SsoAuthAuthenticator)
   end
 
+  @tag bhv: "authscheme011"
+  test "an empty environment variable for a second bearer scheme counts as unset and fails naming it" do
+    assert_empty_variables_are_named(PetstoreClient.Auth.ServiceTokenAuthenticator)
+  end
+
   @tag bhv: "authscheme012"
   test "the internal api key scheme treats an empty variable as unset and names it" do
     assert_empty_variables_are_named(PetstoreClient.Auth.InternalApiKeyAuthenticator)

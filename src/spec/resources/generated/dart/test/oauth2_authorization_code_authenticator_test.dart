@@ -525,6 +525,25 @@ void main() {
     );
 
     test(
+      'a call with an authorization code that was never exchanged fails before it is sent',
+      tags: ['authoauthtwoauthcode027'],
+      () {
+        final auth = _createAuthenticator();
+
+        expect(
+          () => auth.authHeaders(),
+          throwsA(
+            isA<StateError>().having(
+              (e) => e,
+              'not an SDK exception',
+              isNot(isA<OpenAPIException>()),
+            ),
+          ),
+        );
+      },
+    );
+
+    test(
       'the authenticator reports the host it was configured with',
       tags: ['authoauthtwoauthcode014'],
       () {
@@ -825,6 +844,16 @@ void main() {
             'https://auth.example.com/token',
           ]),
         );
+      },
+    );
+
+    test(
+      'the string form of an authorization code authenticator masks the client secret',
+      tags: ['authbasic006'],
+      () {
+        final rendered = _createAuthenticator().toString();
+        expect(rendered, isNot(contains('my-client-secret')));
+        expect(rendered, contains('***'));
       },
     );
 

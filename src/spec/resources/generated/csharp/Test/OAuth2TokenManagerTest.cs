@@ -2511,7 +2511,7 @@ public class OAuth2TokenManagerTest
     }
 
     [Fact(
-        DisplayName = "a call that joined the token request of another call uses its token when the token listener of that call fails"
+        DisplayName = "an error of the token listener fails the call and keeps the token and the original grant is not run again"
     )]
     [Trait("bhv", "authoauthtwotokenmgr953")]
     public async global::System.Threading.Tasks.Task ACallThatJoinedTheTokenRequestOfAnotherCallUsesItsTokenWhenTheTokenListenerOfThatCallFails()

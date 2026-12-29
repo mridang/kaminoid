@@ -2417,7 +2417,7 @@ describe("OAuth2DeviceAuthorizationAuthenticator", () => {
   });
 
   // bhv: authoauthtwodevice701
-  test("an unusable device authorization response is a token error and a non success answer is a server error", async () => {
+  test("an unusable device authorization response is a token error", async () => {
     const cases: Array<[string, string]> = [
       ["<html>", "Device authorization response is not valid JSON"],
       ['["device_code"]', "Device authorization response is not a JSON object"],
@@ -2441,7 +2441,10 @@ describe("OAuth2DeviceAuthorizationAuthenticator", () => {
       expect((error as Error).constructor).toBe(OAuth2TokenException);
       expect((error as Error).message).toBe(message);
     }
+  });
 
+  // bhv: authoauthtwodevice701
+  test("a non success device authorization answer is a server error", async () => {
     const refused = await authenticator([
       { status: 400, body: '{"error":"invalid_client"}' },
     ])
@@ -2498,7 +2501,10 @@ describe("OAuth2DeviceAuthorizationAuthenticator", () => {
       expect((error as Error).constructor).toBe(OAuth2ServerException);
       expect((error as OAuth2ServerException).code).toBe(code);
     }
+  });
 
+  // bhv: authoauthtwodevice704
+  test("polling past expires in ends with the oauth2 token error", async () => {
     const sent: Sent[] = [];
     const expiring = authenticator([pending, pending, pending], sent);
     fakeTime(expiring);

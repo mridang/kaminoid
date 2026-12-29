@@ -1852,7 +1852,7 @@ class OAuth2TokenManagerTest {
 
     @Test
     @Tag("authoauthtwotokenmgr953")
-    @DisplayName("a call that joined the token request of another call uses its token when the token listener of that call fails")
+    @DisplayName("an error of the token listener fails the call and keeps the token and the original grant is not run again")
     fun aCallThatJoinedTheTokenRequestOfAnotherCallUsesItsTokenWhenTheTokenListenerOfThatCallFails() =
         runBlocking<Unit> {
             val networkCalls = AtomicInteger(0)

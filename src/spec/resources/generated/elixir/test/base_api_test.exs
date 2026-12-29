@@ -9050,7 +9050,7 @@ defmodule PetstoreClient.Api.BaseApiTest do
     end
   end
 
-  @tag bhv: "merged024"
+  @tag bhv: "authoauthtwoauthcode027"
   test "a call with an authorization code that was never exchanged fails before it is sent" do
     client = answering(200)
 

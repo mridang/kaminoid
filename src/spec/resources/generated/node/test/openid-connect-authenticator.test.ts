@@ -82,6 +82,14 @@ describe("OpenIdConnectAuthenticator", () => {
     freshAuthenticator();
   });
 
+  // bhv: authbasic006
+  test("the string form of an OpenID Connect authenticator masks the client secret", () => {
+    freshAuthenticator();
+    expect(util.inspect(authenticator)).not.toContain("my-client-secret");
+    expect(JSON.stringify(authenticator)).not.toContain("my-client-secret");
+    expect(util.inspect(authenticator)).toContain("***");
+  });
+
   // bhv: auth001
   test("a synchronous header call on a credential that needs an async step raises an error", () => {
     expect(() => authenticator.getAuthHeaders()).toThrow(

@@ -1127,6 +1127,21 @@ describe Petstore::Client::Auth::OAuth::OAuth2TokenManager do
     _(err).must_be_same_as failure
     _(manager.get_access_token('https://auth.example.com/token', grant)).must_equal 'tok2'
     _(client.call_count).must_equal 1
+
+    # A call that joined the request uses the token: the error belongs to the call that sent it.
+    slow = SlowCountingTokenClient.new({ 'access_token' => 'tok1', 'expires_in' => 3600 })
+    shared = Petstore::Client::Auth::OAuth::OAuth2TokenManager.new
+    shared.api_client = slow
+    shared.token_listener = ->(_token) { raise failure }
+    outcomes = Array.new(2) do
+      Thread.new do
+        shared.get_access_token('https://auth.example.com/token', grant)
+      rescue Petstore::Client::Errors::OAuth2TokenException => e
+        e.message
+      end
+    end.map(&:value)
+    _(outcomes.sort).must_equal ['the disk is full', 'tok1']
+    _(slow.call_count).must_equal 1
   end
 
   # bhv: authoauthtwotokenmgr954
@@ -1487,7 +1502,7 @@ describe Petstore::Client::Auth::OAuth::OAuth2DeviceAuthorizationAuthenticator d
   end
 
   # bhv: authoauthtwodevice701
-  it 'an unusable device authorization response is a token error and a non success answer is a server error' do
+  it 'an unusable device authorization response is a token error' do
     cases = {
       'not json' => 'Device authorization response is not valid JSON',
       '[1]' => 'Device authorization response is not a JSON object',
@@ -1500,6 +1515,10 @@ describe Petstore::Client::Auth::OAuth::OAuth2DeviceAuthorizationAuthenticator d
       err = assert_raises(Petstore::Client::Errors::OAuth2TokenException) { auth.request_device_authorization }
       _(err.message).must_equal message
     end
+  end
+
+  # bhv: authoauthtwodevice701
+  it 'a non success device authorization answer is a server error' do
     auth, = device_authenticator(FakeTokenClient.new([{ status: 400, body: { 'error' => 'invalid_client' } }]))
     err = assert_raises(Petstore::Client::Errors::OAuth2ServerException) { auth.request_device_authorization }
     _(err.status_code).must_equal 400

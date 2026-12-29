@@ -1751,6 +1751,64 @@ public sealed class ClientTest : IDisposable
     }
 
     [Fact(
+        DisplayName = "an explicitly passed empty credential is refused and not replaced by the environment value"
+    )]
+    [Trait("bhv", "auth023")]
+    public void AnExplicitlyPassedEmptyCredentialIsRefusedAndNotReplacedByTheEnvironmentValue()
+    {
+        WithEnvironment(
+            "http://localhost",
+            "env-token",
+            () =>
+            {
+                Assert.Throws<ArgumentException>(() => Client.FromEnvironment(token: ""));
+            }
+        );
+    }
+
+    [Fact(
+        DisplayName = "an explicitly passed empty value is rejected by its own validation not the environment"
+    )]
+    [Trait("bhv", "auth042")]
+    public void AnExplicitlyPassedEmptyValueIsRejectedByItsOwnValidationNotTheEnvironment()
+    {
+        WithEnvironment(
+            "http://localhost",
+            "env-value",
+            () =>
+            {
+                var ex = Assert.Throws<ArgumentException>(() => Client.FromEnvironment(token: ""));
+                Assert.DoesNotContain("environment", ex.Message, StringComparison.Ordinal);
+            }
+        );
+    }
+
+    [Fact(DisplayName = "passing both a token and a token provider is rejected with an error")]
+    [Trait("bhv", "auth039")]
+    public void PassingBothATokenAndATokenProviderIsRejectedWithAnError()
+    {
+        WithEnvironment(
+            "http://localhost",
+            "env-token",
+            () =>
+            {
+                var ex = Assert.Throws<ArgumentException>(() =>
+                    Client.FromEnvironment(
+                        token: "static-token",
+                        tokenProvider: _ =>
+                            global::System.Threading.Tasks.Task.FromResult("provided-token")
+                    )
+                );
+                Assert.Contains(
+                    "Pass either token or tokenProvider, not both",
+                    ex.Message,
+                    StringComparison.Ordinal
+                );
+            }
+        );
+    }
+
+    [Fact(
         DisplayName = "generated bearer scheme wrappers emit a Bearer header and keep their own name"
     )]
     [Trait("bhv", "authbearer023")]

@@ -562,6 +562,15 @@ describe Petstore::Client::Auth::OAuth::OpenIdConnectAuthenticator do
     _(discovery_requests(client).length).must_equal 1
   end
 
+  # bhv: authbasic006
+  it 'the string form of an OpenID Connect authenticator masks the client secret' do
+    auth = oidc_authenticator(FakeOidcClient.new([]))
+
+    _(auth.inspect).wont_include 'my_client_secret'
+    _(auth.to_s).wont_include 'my_client_secret'
+    _(auth.inspect).must_include '***'
+  end
+
   # bhv: authoidc001
   it 'a max age beyond one year is clamped to one year' do
     huge = discovery_response.merge(headers: { 'cache-control' => "max-age=#{'9' * 400}" })

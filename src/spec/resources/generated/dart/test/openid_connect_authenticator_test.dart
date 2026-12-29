@@ -160,6 +160,16 @@ OpenIdConnectAuthenticator _createAuthenticator([
 void main() {
   group('OpenIdConnectAuthenticator', () {
     test(
+      'the string form of an OpenID Connect authenticator masks the client secret',
+      tags: ['authbasic006'],
+      () {
+        final rendered = _createAuthenticator().toString();
+        expect(rendered, isNot(contains('my-client-secret')));
+        expect(rendered, contains('***'));
+      },
+    );
+
+    test(
       'omits an empty state from the authorization url',
       tags: ['authoauthtwoauthcode018'],
       () async {

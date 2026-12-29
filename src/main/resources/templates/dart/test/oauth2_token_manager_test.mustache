@@ -1701,7 +1701,7 @@ void main() {
       expect(second.interval, equals(5));
     });
 
-    test('an unusable device authorization response is a token error and a non success answer is a server error', tags: ['authoauthtwodevice701'], () async {
+    test('an unusable device authorization response is a token error', tags: ['authoauthtwodevice701'], () async {
       final cases = <String, String>{
         'not json': 'Device authorization response is not valid JSON',
         '[1]': 'Device authorization response is not a JSON object',
@@ -1721,6 +1721,9 @@ void main() {
               .having((e) => e.message, 'message', equals(entry.value))),
         );
       }
+    });
+
+    test('a non success device authorization answer is a server error', tags: ['authoauthtwodevice701'], () async {
       final auth = _InstantDeviceAuthenticator()
         ..setApiClient(_FakeApiClient()..enqueue('{"error":"invalid_client"}', statusCode: 400));
       await expectLater(
@@ -1769,6 +1772,9 @@ void main() {
           throwsA(isA<OAuth2ServerException>().having((e) => e.code, 'code', equals(code))),
         );
       }
+    });
+
+    test('polling past expires in ends with the oauth2 token error', tags: ['authoauthtwodevice704'], () async {
       final client = _FakeApiClient()
         ..enqueue('{"error":"authorization_pending"}', statusCode: 400)
         ..enqueue('{"error":"authorization_pending"}', statusCode: 400);

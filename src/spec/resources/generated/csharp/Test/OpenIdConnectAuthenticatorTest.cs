@@ -427,6 +427,33 @@ public class OpenIdConnectAuthenticatorTest
         );
     }
 
+    [Fact(
+        DisplayName = "a cached discovery document is fetched again once its max age has elapsed"
+    )]
+    [Trait("bhv", "authoidc031")]
+    public async global::System.Threading.Tasks.Task ACachedDiscoveryDocumentIsFetchedAgainOnceItsMaxAgeHasElapsed()
+    {
+        var client = new FakeApiClient();
+        client.EnqueueWithCacheControl(Discovery("authorize-1"), "max-age=1");
+        client.EnqueueWithCacheControl(Discovery("authorize-2"), "max-age=1");
+
+        var auth = CreateAuthenticator();
+        auth.SetApiClient(client);
+
+        await auth.BuildAuthorizationUrlAsync();
+        await global::System.Threading.Tasks.Task.Delay(
+            TimeSpan.FromMilliseconds(1100),
+            TestContext.Current.CancellationToken
+        );
+        Uri second = await auth.BuildAuthorizationUrlAsync();
+
+        Assert.StartsWith(
+            "https://auth.example.com/authorize-2?",
+            second.AbsoluteUri,
+            StringComparison.Ordinal
+        );
+    }
+
     [Theory(DisplayName = "a discovered endpoint that is not https is rejected")]
     [Trait("bhv", "authoidc032")]
     [InlineData("http://auth.example.com/token", "https://auth.example.com/authorize")]

@@ -391,6 +391,25 @@ describe("SchemeAuthenticators", () => {
     }
   };
 
+  // bhv: authscheme010
+  test("every bearer scheme counts an empty environment variable as unset and fails naming it", () => {
+    const bearers = environmentSchemes.filter(([name]) =>
+      name.endsWith("BearerAuthenticator"),
+    );
+    expect(bearers.length).toBeGreaterThan(0);
+    for (const [, cls, variables] of bearers) {
+      withVariables(
+        variables,
+        variables.map(() => ""),
+        () => {
+          expect(() => new cls("https://api.example.com")).toThrow(
+            variables[0],
+          );
+        },
+      );
+    }
+  });
+
   // bhv: authscheme001
   it("a scheme reads its own credential variables from the environment", () => {
     type HeaderSource = {
@@ -658,6 +677,17 @@ describe("SchemeAuthenticators", () => {
   // bhv: authscheme008
   it("an empty sso auth credential variable makes construction fail and the error names it", () => {
     const names = schemeClassesOf("OpenIdConnectAuthenticator").filter((name) =>
+      environmentSchemes.some(([known]) => known === name),
+    );
+    expect(names.length).toBeGreaterThan(0);
+    for (const name of names) {
+      expectEmptyVariableNamed(name);
+    }
+  });
+
+  // bhv: authscheme011
+  it("an empty environment variable for a second bearer scheme counts as unset and fails naming it", () => {
+    const names = schemeClassesOf("BearerAuthenticator").filter((name) =>
       environmentSchemes.some(([known]) => known === name),
     );
     expect(names.length).toBeGreaterThan(0);

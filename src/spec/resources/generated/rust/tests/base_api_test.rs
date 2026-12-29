@@ -605,7 +605,7 @@ impl petstore::auth::Authenticator for HeaderAuthenticator {
 }
 
 #[tokio::test]
-/* bhv: merged024 */
+/* bhv: authoauthtwoauthcode027 */
 async fn a_call_with_an_authorization_code_that_was_never_exchanged_fails_before_it_is_sent() {
     /* An authorization-code authenticator whose code was never exchanged must
      * fail the call with OAuth2AuthorizationCodeException::CodeNotExchanged; the

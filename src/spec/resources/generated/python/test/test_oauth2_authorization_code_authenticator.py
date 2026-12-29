@@ -634,6 +634,15 @@ class TestUserAuthWrapper:
 
 
 class TestAuthorizationCodeRedactedRepr:
+    @pytest.mark.bhv("authbasic006")
+    def test_the_string_form_of_an_authorization_code_authenticator_masks_the_client_secret(
+        self,
+    ) -> None:
+        rendered = repr(_create_authenticator())
+
+        assert "my_secret" not in rendered
+        assert "***" in rendered
+
     @pytest.mark.bhv("authoauthtwoauthcode025")
     def test_the_redacted_repr_shows_the_non_secret_fields(self) -> None:
         assert repr(_create_authenticator()) == (

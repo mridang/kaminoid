@@ -186,6 +186,19 @@ describe('DigestAuthenticator', () => {
     expect(auth.getAuthHeaders()).toEqual({});
   });
 
+  // bhv: authdigest701
+  it('the SHA 256 digest answer to the RFC 7616 example challenge has the expected response', () => {
+    for (const [algorithm, response] of [
+      ['SHA-256', '753927fa0e85d155564e2e272a28d1802ca10daf4496794697cf8db5856cb6c1'],
+      ['MD5-sess', 'e783283f46242139c486a698fec7211d'],
+      ['SHA-256-sess', '2fd51b3a77ad75bad6afad6003e818d767133c46d9e2749e7f5232ae1ea3efd7']
+    ] as const) {
+      const auth = mufasa();
+      expect(auth.acceptChallenge(challenge(algorithm))).toBe(true);
+      expect(auth.authorization('GET', '/dir/index.html')).toBe(expected(algorithm, response));
+    }
+  });
+
   // bhv: merged325
   it('the sha256 digest matches the published known answers', () => {
     for (const [algorithm, response] of [

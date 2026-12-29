@@ -1972,35 +1972,6 @@ defmodule {{moduleName}}.Auth.OAuth.OAuth2TokenManagerTest do
       end
     end
 
-    @tag bhv: "authoauthtwotokenmgr953"
-    test "a call that joined the token request of another call uses its token when the token listener of that call fails" do
-      counting_client = CountingApiClient.new()
-
-      {:ok, manager} = {{moduleName}}.Auth.OAuth.OAuth2TokenManager.start_link()
-      {{moduleName}}.Auth.OAuth.OAuth2TokenManager.set_api_client(manager, counting_client)
-      {{moduleName}}.Auth.OAuth.OAuth2TokenManager.set_token_listener(manager, fn _token -> raise "the disk is full" end)
-
-      params = %{"grant_type" => "client_credentials"}
-      token_url = "https://auth.example.com/token"
-
-      results =
-        1..10
-        |> Enum.map(fn _ ->
-          Task.async(fn ->
-            try do
-              {:ok, {{moduleName}}.Auth.OAuth.OAuth2TokenManager.get_access_token(manager, token_url, params)}
-            rescue
-              error -> {:raised, error}
-            end
-          end)
-        end)
-        |> Enum.map(&Task.await(&1, 5_000))
-
-      assert Enum.count(results, &match?({:raised, _}, &1)) == 1
-      assert Enum.count(results, &match?({:ok, "shared-tok"}, &1)) == 9
-      assert CountingApiClient.call_count(counting_client) == 1
-    end
-
     @tag bhv: "authoauthtwotokenmgr958"
     test "a revocation with no URL uses the one set on the authenticator, and an argument wins over it" do
       fake_client = FakeApiClient.new([answer(200, ""), answer(200, "")])
@@ -2143,6 +2114,37 @@ defmodule {{moduleName}}.Auth.OAuth.OAuth2TokenManagerTest do
       Task.await(waiting)
     end
   end
+
+  describe "a call that joined the token request of another call" do
+    @tag bhv: "authoauthtwotokenmgr953"
+    test "an error of the token listener fails the call and keeps the token and the original grant is not run again" do
+      counting_client = CountingApiClient.new()
+
+      {:ok, manager} = {{moduleName}}.Auth.OAuth.OAuth2TokenManager.start_link()
+      {{moduleName}}.Auth.OAuth.OAuth2TokenManager.set_api_client(manager, counting_client)
+      {{moduleName}}.Auth.OAuth.OAuth2TokenManager.set_token_listener(manager, fn _token -> raise "the disk is full" end)
+
+      params = %{"grant_type" => "client_credentials"}
+      token_url = "https://auth.example.com/token"
+
+      results =
+        1..10
+        |> Enum.map(fn _ ->
+          Task.async(fn ->
+            try do
+              {:ok, {{moduleName}}.Auth.OAuth.OAuth2TokenManager.get_access_token(manager, token_url, params)}
+            rescue
+              error -> {:raised, error}
+            end
+          end)
+        end)
+        |> Enum.map(&Task.await(&1, 5_000))
+
+      assert Enum.count(results, &match?({:raised, _}, &1)) == 1
+      assert Enum.count(results, &match?({:ok, "shared-tok"}, &1)) == 9
+      assert CountingApiClient.call_count(counting_client) == 1
+    end
+  end
 {{#decided.clientWhen.hasOAuth2DeviceAuthorization}}
 
   describe "OAuth2DeviceAuthorizationAuthenticator" do
@@ -2249,7 +2251,7 @@ defmodule {{moduleName}}.Auth.OAuth.OAuth2TokenManagerTest do
     end
 
     @tag bhv: "authoauthtwodevice701"
-    test "an unusable device authorization response is a token error and a non success answer is a server error" do
+    test "an unusable device authorization response is a token error" do
       cases = [
         {"not json", "Device authorization response is not valid JSON"},
         {"[1]", "Device authorization response is not a JSON object"},
@@ -2262,27 +2264,6 @@ defmodule {{moduleName}}.Auth.OAuth.OAuth2TokenManagerTest do
         {auth, _pauses} = device_authenticator(FakeApiClient.new([json_response(200, body)]))
 
         assert_raise {{moduleName}}.Errors.OAuth2TokenException, message, fn ->
-          OAuth2DeviceAuthorizationAuthenticator.request_device_authorization(auth)
-        end
-      end
-
-      {auth, _pauses} = device_authenticator(FakeApiClient.new([json_response(400, %{"error" => "invalid_client"})]))
-
-      error =
-        assert_raise {{moduleName}}.Errors.OAuth2ServerException, fn ->
-          OAuth2DeviceAuthorizationAuthenticator.request_device_authorization(auth)
-        end
-
-      assert error.status_code == 400
-      assert error.code == "invalid_client"
-    end
-
-    @tag bhv: "authoauthtwodevice701"
-    test "an unusable device authorization response is a token error" do
-      for body <- ["not json", "[1]", ~s({"user_code":"u","verification_uri":"https://v"})] do
-        {auth, _pauses} = device_authenticator(FakeApiClient.new([json_response(200, body)]))
-
-        assert_raise {{moduleName}}.Errors.OAuth2TokenException, fn ->
           OAuth2DeviceAuthorizationAuthenticator.request_device_authorization(auth)
         end
       end

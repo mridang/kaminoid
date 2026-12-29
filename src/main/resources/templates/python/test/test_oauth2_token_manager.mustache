@@ -1599,6 +1599,29 @@ class TestSavedTokens:
         assert manager.get_access_token(_TOKEN_URL, {'grant_type': 'client_credentials'}) == 'tok2'
         assert len(api_client.requests) == 1
 
+        # A call that joined the request uses the token: the error belongs to the call that sent it.
+        def slow(*_args: Any) -> ApiHttpResponse:
+            time.sleep(0.05)
+            return _token_reply(access_token='tok1', expires_in=3600)
+
+        shared, shared_client = _manager_replying(slow)
+        shared.set_token_listener(fail)
+        outcomes: List[str] = []
+
+        def call() -> None:
+            try:
+                outcomes.append(shared.get_access_token(_TOKEN_URL, {'grant_type': 'client_credentials'}))
+            except OSError as error:
+                outcomes.append(str(error))
+
+        threads = [threading.Thread(target=call) for _ in range(2)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        assert sorted(outcomes) == ['the disk is full', 'tok1']
+        assert len(shared_client.requests) == 1
+
     @pytest.mark.bhv("authoauthtwotokenmgr954")
     def test_revoking_posts_the_refresh_token_or_the_access_token_when_none_is_held_and_forgets_the_session_while_a_refused_revocation_keeps_it(
         self,

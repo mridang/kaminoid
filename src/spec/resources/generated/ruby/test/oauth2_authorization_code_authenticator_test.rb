@@ -446,6 +446,13 @@ describe Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
     _(client.last_body).must_include 'client_secret=secret~%2A%21%27%28%29'
   end
 
+  # bhv: authbasic006
+  it 'the string form of an authorization code authenticator masks the client secret' do
+    _(auth.inspect).wont_include 'my_client_secret'
+    _(auth.to_s).wont_include 'my_client_secret'
+    _(auth.inspect).must_include '***'
+  end
+
   # bhv: authoauthtwoauthcode025
   it 'the redacted repr shows the non secret fields' do
     _(auth.inspect).must_equal(
@@ -535,7 +542,7 @@ describe Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
     _(err.message).must_equal 'Must call exchange_code() before making API requests'
   end
 
-  # bhv: merged024
+  # bhv: authoauthtwoauthcode027
   it 'a call with an authorization code that was never exchanged fails before it is sent' do
     client = RefusingAuthCodeClient.new
     auth.api_client = client

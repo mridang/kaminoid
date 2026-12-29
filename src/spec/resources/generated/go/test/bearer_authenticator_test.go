@@ -339,6 +339,15 @@ func TestBearerAuthenticator_ABearerAuthenticatorRejectsANonASCIITokenAtConstruc
 	}
 }
 
+// bhv: auth042
+func TestBearerAuthenticator_AnExplicitlyPassedEmptyValueIsRejectedByItsOwnValidationNotTheEnvironment(t *testing.T) {
+	t.Setenv("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN", "env-token")
+	_, err := auth.NewBearerAuthenticator("https://api.example.com", "")
+	if err == nil || strings.Contains(err.Error(), "SWAGGER_PETSTORE_OPEN_API_3_0") {
+		t.Errorf("expected the empty token to be refused by its own validation, got %v", err)
+	}
+}
+
 // bhv: auth023
 func TestBearerAuthenticator_AnExplicitlyPassedEmptyCredentialIsRefusedAndNotReplacedByTheEnvironmentValue(t *testing.T) {
 	t.Parallel()

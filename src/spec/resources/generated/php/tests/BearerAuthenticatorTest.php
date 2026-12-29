@@ -199,6 +199,34 @@ test('a client built without a host or token takes each from the environment whe
 })->group('misc187');
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
+test('every bearer scheme counts an empty environment variable as unset and fails naming it', function (?string $value): void {
+    withBearerTokenEnvironment($value, function (): void {
+        expect(fn () => new PetStoreBearerAuthenticator('https://api.example.com'))
+            ->toThrow(\InvalidArgumentException::class, 'SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN');
+    });
+})->group('authscheme010')->with([
+    'unset' => [null],
+    'empty' => [''],
+]);
+
+test('an empty environment variable for a second bearer scheme counts as unset and fails naming it', function (): void {
+    $wrappers = 0;
+    foreach (glob(__DIR__ . '/../lib/Auth/*Authenticator.php') ?: [] as $file) {
+        $class = 'PetstoreClient\\Auth\\' . basename($file, '.php');
+        if (!is_subclass_of($class, BearerAuthenticator::class) || $class === PetStoreBearerAuthenticator::class) {
+            continue;
+        }
+        $wrappers++;
+        $variable = bearerWrapperEnvVariable($class);
+        withBearerEnvValues([$variable => ''], function () use ($class, $variable): void {
+            expect(fn () => bearerWrapper($class, 'https://api.example.com'))
+                ->toThrow(\InvalidArgumentException::class, $variable);
+        });
+    }
+    expect($wrappers)->toBeGreaterThan(0);
+})->group('authscheme011');
+
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('an environment credential that is set but empty counts as unset and an empty value is refused', function (): void {
     withBearerTokenEnvironment('', function (): void {
         expect(fn () => new PetStoreBearerAuthenticator('https://api.example.com'))
@@ -209,6 +237,19 @@ test('an environment credential that is set but empty counts as unset and an emp
             ->toThrow(\InvalidArgumentException::class);
     });
 })->group('misc068');
+
+test('a token or credentials provider is asked again for each request', function (): void {
+    $calls = 0;
+    $auth = new BearerAuthenticator('https://api.example.com', null, function () use (&$calls): string {
+        $calls++;
+
+        return 'provided-' . $calls;
+    });
+
+    expect($auth->getAuthHeaders())->toBe(['Authorization' => 'Bearer provided-1']);
+    expect($auth->getAuthHeaders())->toBe(['Authorization' => 'Bearer provided-2']);
+    expect($auth->getAuthHeaders())->toBe(['Authorization' => 'Bearer provided-3']);
+})->group('auth037');
 
 test('token provider is called for every request', function (): void {
     $calls = 0;

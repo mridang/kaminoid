@@ -2439,26 +2439,31 @@ async fn a_token_restored_while_a_token_request_is_in_flight_is_kept_the_in_flig
     assert_eq!("", manager.refresh_token().await);
 }
 
-#[tokio::test(flavor = "multi_thread")]
-/* bhv: authoauthtwotokenmgr953 */
-async fn a_call_that_joined_the_token_request_of_another_call_uses_its_token_when_the_token_listener_of_that_call_fails() {
-    let client = held_client();
-    let manager = OAuth2TokenManager::new();
-    manager.set_api_client(client.clone());
-    manager.set_token_listener(Some(Arc::new(|_| {
-        Box::pin(async { Err("the disk is full".into()) })
-    })));
-    let url = "https://auth.example.com/token";
-    let grant = client_credentials_form();
+/// A call that joined the token request of another call uses its token.
+mod joined_call {
+    use super::*;
 
-    let (first, (joined, ())) = tokio::join!(manager.get_access_token(url, &grant), async {
-        client.arrived.notified().await;
-        tokio::join!(manager.get_access_token(url, &grant), async { client.release.notify_one() })
-    });
+    #[tokio::test(flavor = "multi_thread")]
+    /* bhv: authoauthtwotokenmgr953 */
+    async fn an_error_of_the_token_listener_fails_the_call_and_keeps_the_token_and_the_original_grant_is_not_run_again() {
+        let client = held_client();
+        let manager = OAuth2TokenManager::new();
+        manager.set_api_client(client.clone());
+        manager.set_token_listener(Some(Arc::new(|_| {
+            Box::pin(async { Err("the disk is full".into()) })
+        })));
+        let url = "https://auth.example.com/token";
+        let grant = client_credentials_form();
 
-    assert!(first.is_err(), "the call that fetched the token fails with its listener's error");
-    assert_eq!("old-session", joined.expect("the joined call uses the token"));
-    assert_eq!(vec!["old"], *client.sessions.lock().unwrap(), "the token request is made once");
+        let (first, (joined, ())) = tokio::join!(manager.get_access_token(url, &grant), async {
+            client.arrived.notified().await;
+            tokio::join!(manager.get_access_token(url, &grant), async { client.release.notify_one() })
+        });
+
+        assert!(first.is_err(), "the call that fetched the token fails with its listener's error");
+        assert_eq!("old-session", joined.expect("the joined call uses the token"));
+        assert_eq!(vec!["old"], *client.sessions.lock().unwrap(), "the token request is made once");
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -2601,7 +2606,7 @@ async fn the_device_authorization_request_posts_the_client_id_and_space_separate
 /// message, and a non-2xx answer is an OAuth2ServerException.
 #[tokio::test(flavor = "multi_thread")]
 /* bhv: authoauthtwodevice701 */
-async fn an_unusable_device_authorization_response_is_a_token_error_and_a_non_success_answer_is_a_server_error() {
+async fn an_unusable_device_authorization_response_is_a_token_error() {
     let cases = [
         ("<html>ok</html>", "Device authorization response is not valid JSON"),
         (r#"["a"]"#, "Device authorization response is not a JSON object"),
@@ -2638,6 +2643,11 @@ async fn an_unusable_device_authorization_response_is_a_token_error_and_a_non_su
             .unwrap_or_else(|| panic!("{}: expected OAuth2TokenException, got: {}", body, err));
         assert_eq!(message, typed.message(), "{}", body);
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+/* bhv: authoauthtwodevice701 */
+async fn a_non_success_device_authorization_answer_is_a_server_error() {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue(r#"{"error":"invalid_client"}"#, 401);
     let err = device_authenticator(client, vec![])
@@ -2739,7 +2749,11 @@ async fn a_refused_grant_or_other_token_error_ends_polling_with_the_oauth2_serve
         .downcast_ref::<OAuth2ServerException>()
         .unwrap_or_else(|| panic!("expected OAuth2ServerException, got: {}", err));
     assert_eq!(Some("access_denied"), typed.code());
+}
 
+#[tokio::test(start_paused = true)]
+/* bhv: authoauthtwodevice704 */
+async fn polling_past_expires_in_ends_with_the_oauth2_token_error() {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue(r#"{"error":"authorization_pending"}"#, 400);
     client.enqueue(r#"{"error":"authorization_pending"}"#, 400);

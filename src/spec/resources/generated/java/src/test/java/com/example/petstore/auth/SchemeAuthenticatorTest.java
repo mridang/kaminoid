@@ -296,6 +296,47 @@ class SchemeAuthenticatorTest {
     }
 
     @Test
+    @Tag("authscheme010")
+    @DisplayName(
+        "every bearer scheme counts an empty environment variable as unset and fails naming it")
+    void everyBearerSchemeCountsAnEmptyEnvironmentVariableAsUnsetAndFailsNamingIt() {
+      IllegalArgumentException ex =
+          assertThrows(
+              IllegalArgumentException.class,
+              () -> new PetStoreBearerAuthenticator(HOST, null, Map.of(TOKEN_VARIABLE, "")));
+      assertTrue(
+          java.util.Objects.requireNonNull(ex.getMessage()).contains(TOKEN_VARIABLE),
+          ex.getMessage());
+    }
+
+    @Test
+    @Tag("authscheme009")
+    @DisplayName("a credential passed explicitly wins over its environment variable")
+    void credentialPassedExplicitlyWinsOverItsEnvironmentVariable() {
+      PetStoreBearerAuthenticator auth =
+          new PetStoreBearerAuthenticator(HOST, "explicit", Map.of(TOKEN_VARIABLE, "env-token"));
+      assertEquals("Bearer explicit", auth.getAuthHeaders().get("Authorization"));
+    }
+
+    @Test
+    @Tag("authscheme011")
+    @DisplayName(
+        "an empty environment variable for a second bearer scheme counts as unset and fails naming"
+            + " it")
+    void anEmptyEnvironmentVariableForASecondBearerSchemeCountsAsUnsetAndFailsNamingIt() {
+      Map<String, String> environment =
+          Map.of("SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN", "");
+      IllegalArgumentException ex =
+          assertThrows(
+              IllegalArgumentException.class,
+              () -> new ServiceTokenAuthenticator(HOST, null, environment));
+      assertTrue(
+          java.util.Objects.requireNonNull(ex.getMessage())
+              .contains("SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN"),
+          ex.getMessage());
+    }
+
+    @Test
     @Tag("authbearer025")
     @DisplayName("the environment variable is read once at construction")
     void theEnvironmentVariableIsReadOnceAtConstruction() {

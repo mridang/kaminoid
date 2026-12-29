@@ -15,6 +15,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -2208,6 +2209,30 @@ func TestOAuth2TokenManager_AnErrorOfTheTokenListenerFailsTheCallAndKeepsTheToke
 	if err != nil || token != "tok2" || client.index != 1 {
 		t.Errorf("expected the kept token after one request, got %q after %d (%v)", token, client.index, err)
 	}
+
+	/* A call that joined the request uses the token: the error belongs to the call that sent it. */
+	slow := &slowFakeTokenClient{body: `{"access_token":"tok1","expires_in":3600}`, delay: 50 * time.Millisecond}
+	shared := oauth.NewOAuth2TokenManager()
+	shared.SetApiClient(slow)
+	shared.SetTokenListener(func(context.Context, oauth.OAuth2Token) error { return failure })
+	outcomes := make([]string, 2)
+	var wg sync.WaitGroup
+	for i := range outcomes {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			token, err := shared.GetAccessToken("https://auth.example.com/token", grant)
+			if errors.Is(err, failure) {
+				token = "failed"
+			}
+			outcomes[i] = token
+		}()
+	}
+	wg.Wait()
+	slices.Sort(outcomes)
+	if !slices.Equal(outcomes, []string{"failed", "tok1"}) || atomic.LoadInt32(&slow.callCount) != 1 {
+		t.Errorf("expected one failure and one token from one request, got %v", outcomes)
+	}
 }
 
 // Revoking posts the refresh token, or the access token when no refresh token is held, with the client authentication and forgets the session, and a refused revocation keeps it.
@@ -2518,7 +2543,7 @@ func TestOAuth2TokenManager_TheDeviceAuthorizationRequestPostsTheClientIdAndSpac
 // An unusable device authorization answer is an *OAuth2TokenException with a fixed
 // message, and a non-2xx answer is an *OAuth2ServerException.
 // bhv: authoauthtwodevice701
-func TestOAuth2TokenManager_AnUnusableDeviceAuthorizationResponseIsATokenErrorAndANonSuccessAnswerIsAServerError(t *testing.T) {
+func TestOAuth2TokenManager_AnUnusableDeviceAuthorizationResponseIsATokenError(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		body string
@@ -2544,6 +2569,11 @@ func TestOAuth2TokenManager_AnUnusableDeviceAuthorizationResponseIsATokenErrorAn
 			t.Errorf("%q: expected message %q, got %q", tc.body, tc.want, typed.Error())
 		}
 	}
+}
+
+// bhv: authoauthtwodevice701
+func TestOAuth2TokenManager_ANonSuccessDeviceAuthorizationAnswerIsAServerError(t *testing.T) {
+	t.Parallel()
 	authObj := newDeviceAuthenticator(newFakeTokenClient(fakeResponse{body: `{"error":"invalid_client"}`, statusCode: 401}), nil)
 	_, err := authObj.RequestDeviceAuthorization()
 	var serverErr *apierrors.OAuth2ServerException
@@ -2625,13 +2655,19 @@ func TestOAuth2TokenManager_ARefusedGrantOrOtherTokenErrorEndsPollingWithTheOaut
 		if !errors.As(err, &serverErr) || serverErr.Code() != "access_denied" {
 			t.Fatalf("expected the access_denied *OAuth2ServerException, got %T: %v", err, err)
 		}
+	})
+}
 
+// bhv: authoauthtwodevice704
+func TestOAuth2TokenManager_PollingPastExpiresInEndsWithTheOauth2TokenError(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
 		client := &recordingTokenClient{responses: []fakeResponse{
 			{body: `{"error":"authorization_pending"}`, statusCode: 400},
 			{body: `{"error":"authorization_pending"}`, statusCode: 400},
 		}}
 		expiring := newDeviceAuthenticator(client, nil)
-		err = expiring.PollForToken(oauth.DeviceAuthorization{DeviceCode: "dev-1", UserCode: "u", VerificationURI: "v", ExpiresIn: 12, Interval: 5})
+		err := expiring.PollForToken(oauth.DeviceAuthorization{DeviceCode: "dev-1", UserCode: "u", VerificationURI: "v", ExpiresIn: 12, Interval: 5})
 		var tokenErr *apierrors.OAuth2TokenException
 		if !errors.As(err, &tokenErr) {
 			t.Fatalf("expected *OAuth2TokenException, got %T: %v", err, err)

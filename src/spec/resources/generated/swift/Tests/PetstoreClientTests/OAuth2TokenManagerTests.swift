@@ -2144,12 +2144,8 @@ import Testing
 
   /* An unusable device authorization answer is an OAuth2TokenException with a fixed message, and a non-2xx answer is an OAuth2ServerException. */
   // bhv: authoauthtwodevice701
-  @Test(
-    "an unusable device authorization response is a token error and a non success answer is a server error"
-  )
-  func testAnUnusableDeviceAuthorizationResponseIsATokenErrorAndANonSuccessAnswerIsAServerError()
-    async throws
-  {
+  @Test("an unusable device authorization response is a token error")
+  func testAnUnusableDeviceAuthorizationResponseIsATokenError() async throws {
     let cases: [(String, String)] = [
       ("<html>ok</html>", "Device authorization response is not valid JSON"),
       ("[\"a\"]", "Device authorization response is not a JSON object"),
@@ -2184,6 +2180,11 @@ import Testing
       #expect(error == .invalidResponse(message), "\(body)")
       #expect(error?.localizedDescription == message)
     }
+  }
+
+  // bhv: authoauthtwodevice701
+  @Test("a non success device authorization answer is a server error")
+  func testANonSuccessDeviceAuthorizationAnswerIsAServerError() async throws {
     let client = MockApiClient()
     client.responses.append(makeResponse(body: "{\"error\":\"invalid_client\"}", statusCode: 401))
     let auth = makeDeviceAuthenticator(client: client)
@@ -2252,7 +2253,11 @@ import Testing
           deviceCode: "dev-1", userCode: "u", verificationURI: "v", expiresIn: 600, interval: 5))
     }
     #expect(serverError?.code == "access_denied")
+  }
 
+  // bhv: authoauthtwodevice704
+  @Test("polling past expires in ends with the oauth2 token error")
+  func testPollingPastExpiresInEndsWithTheOauth2TokenError() async throws {
     let client = MockApiClient()
     client.responses.append(
       makeResponse(body: "{\"error\":\"authorization_pending\"}", statusCode: 400))

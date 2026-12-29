@@ -2216,7 +2216,7 @@ void main() {
     );
 
     test(
-      'an unusable device authorization response is a token error and a non success answer is a server error',
+      'an unusable device authorization response is a token error',
       tags: ['authoauthtwodevice701'],
       () async {
         final cases = <String, String>{
@@ -2243,6 +2243,13 @@ void main() {
             ),
           );
         }
+      },
+    );
+
+    test(
+      'a non success device authorization answer is a server error',
+      tags: ['authoauthtwodevice701'],
+      () async {
         final auth = _InstantDeviceAuthenticator()
           ..setApiClient(
             _FakeApiClient()
@@ -2316,6 +2323,13 @@ void main() {
             ),
           );
         }
+      },
+    );
+
+    test(
+      'polling past expires in ends with the oauth2 token error',
+      tags: ['authoauthtwodevice704'],
+      () async {
         final client = _FakeApiClient()
           ..enqueue('{"error":"authorization_pending"}', statusCode: 400)
           ..enqueue('{"error":"authorization_pending"}', statusCode: 400);

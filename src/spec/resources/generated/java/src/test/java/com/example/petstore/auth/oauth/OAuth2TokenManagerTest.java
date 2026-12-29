@@ -562,6 +562,30 @@ class OAuth2TokenManagerTest {
   }
 
   @Test
+  @Tag("authoauthtwotokenmgr012")
+  @DisplayName("expires in of zero is stale at once")
+  void expiresInOfZeroIsStaleAtOnce() {
+    AtomicInteger callCount = new AtomicInteger(0);
+    ApiClient client =
+        (method, url, headers, body) -> {
+          callCount.incrementAndGet();
+          return new ApiHttpResponse(
+              200,
+              "{\"access_token\":\"stale\",\"expires_in\":0}",
+              ApiHttpResponse.ResponseHeaders.empty());
+        };
+    OAuth2TokenManager manager = new OAuth2TokenManager();
+    manager.setApiClient(client);
+
+    Map<String, String> params = new HashMap<>();
+    params.put("grant_type", "client_credentials");
+    manager.getAccessToken("https://auth.example.com/token", params);
+    manager.getAccessToken("https://auth.example.com/token", params);
+
+    assertEquals(2, callCount.get());
+  }
+
+  @Test
   @Tag("authoauthtwotokenmgr013")
   @DisplayName("a token with a very short expires_in is not refetched on every call")
   void tokenWithAVeryShortExpiresInIsNotRefetchedOnEveryCall() {
@@ -1155,6 +1179,25 @@ class OAuth2TokenManagerTest {
     assertEquals("invalid_grant", serverError.getCode());
     assertEquals("refresh token expired", serverError.getDescription());
     assertEquals("https://docs.example.com/errors/invalid_grant", serverError.getUri());
+  }
+
+  @Test
+  @Tag("authoauthtwotokenmgr042")
+  @DisplayName("a token server error shows the words of the server as its message")
+  void tokenServerErrorShowsTheWordsOfTheServerAsItsMessage() {
+    OAuth2TokenManager manager = new OAuth2TokenManager();
+    manager.setApiClient(
+        fakeClient(
+            400, "{\"error\":\"invalid_grant\",\"error_description\":\"refresh token expired\"}"));
+
+    Map<String, String> params = new HashMap<>();
+    params.put("grant_type", "client_credentials");
+
+    OAuth2ServerException serverError =
+        assertThrowsExactly(
+            OAuth2ServerException.class,
+            () -> manager.getAccessToken("https://auth.example.com/token", params));
+    assertEquals("refresh token expired", serverError.getMessage());
   }
 
   @Test
@@ -2765,6 +2808,48 @@ class OAuth2TokenManagerTest {
             IllegalStateException.class, () -> manager.getAccessToken(TOKEN_URL, grant)));
     assertEquals("tok2", manager.getAccessToken(TOKEN_URL, grant));
     assertEquals(1, bodies.size());
+
+    /* A call that joined the request uses the token: the error belongs to the call that sent it. */
+    AtomicInteger sends = new AtomicInteger();
+    OAuth2TokenManager shared = new OAuth2TokenManager();
+    shared.setApiClient(
+        (method, url, headers, body) -> {
+          sends.incrementAndGet();
+          try {
+            Thread.sleep(50);
+          } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+          }
+          return new ApiHttpResponse(
+              200,
+              "{\"access_token\":\"tok1\",\"expires_in\":3600}",
+              ApiHttpResponse.ResponseHeaders.empty());
+        });
+    shared.setTokenListener(
+        token -> {
+          throw failure;
+        });
+    java.util.List<String> outcomes = new java.util.concurrent.CopyOnWriteArrayList<>();
+    Runnable call =
+        () -> {
+          try {
+            outcomes.add(shared.getAccessToken(TOKEN_URL, grant));
+          } catch (IllegalStateException e) {
+            outcomes.add(e.getMessage());
+          }
+        };
+    Thread first = new Thread(call);
+    Thread second = new Thread(call);
+    first.start();
+    second.start();
+    assertDoesNotThrow(
+        () -> {
+          first.join();
+          second.join();
+        });
+    assertEquals(
+        java.util.List.of("the disk is full", "tok1"), outcomes.stream().sorted().toList());
+    assertEquals(1, sends.get());
   }
 
   @Test
