@@ -5884,9 +5884,8 @@ defmodule PetstoreClient.Api.BaseApiTest do
           {[timeout: 1.5],
            "Invalid timeout: must be a positive number of milliseconds (got 1.5)"},
           {[max_retries: -1], "Invalid maxRetries: must be a non-negative integer (got -1)"},
-          {[headers: "x"],
-           "Invalid headers: must be a map of header names to values (got \"x\")"},
-          {[headers: [:a]], "Invalid headers: must be a map of header names to values (got [:a])"}
+          {[headers: "x"], "Invalid headers: must be a map of header names to values"},
+          {[headers: [:a]], "Invalid headers: must be a map of header names to values"}
         ] do
       err =
         assert_raise ArgumentError, fn -> PetstoreClient.Api.BaseApi.call_settings(nil, opts) end

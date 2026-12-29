@@ -1271,7 +1271,7 @@ module Petstore::Client
       # Adds the headers of one call to +headers+; a name replaces one of the
       # same name whatever its casing (RFC 9110 section 5.1).
       def merge_call_headers(headers, extra)
-        raise ArgumentError, "Invalid headers: must be a Hash of String names to String values (got #{extra.inspect})" unless extra.is_a?(Hash) && extra.all? { |name, value| name.is_a?(String) && value.is_a?(String) }
+        raise ArgumentError, 'Invalid headers: must be a Hash of String names to String values' unless extra.is_a?(Hash) && extra.all? { |name, value| name.is_a?(String) && value.is_a?(String) }
 
         extra.each { |name, value| replace_header(headers, name, value) }
       end

@@ -3552,26 +3552,102 @@ public class DefaultApiClientUnitTest
         Assert.Equal(200, response.StatusCode);
     }
 
+    private static async global::System.Threading.Tasks.Task RefusedHeaderAsync(
+        string value,
+        string message
+    )
+    {
+        using RecordingServer server = new();
+        using DefaultApiClient defaulting = new(
+            TransportOptions.Builder().DefaultHeader("X-Name", value).Build()
+        );
+        using DefaultApiClient client = new();
+
+        ArgumentException fromDefault = await Assert.ThrowsAsync<ArgumentException>(() =>
+            defaulting.SendRequestAsync(
+                "GET",
+                new Uri(server.Url + "/things"),
+                new Dictionary<string, string>(),
+                null
+            )
+        );
+        ArgumentException fromCall = await Assert.ThrowsAsync<ArgumentException>(() =>
+            client.SendRequestAsync(
+                "GET",
+                new Uri(server.Url + "/things"),
+                new Dictionary<string, string> { ["X-Name"] = value },
+                null
+            )
+        );
+
+        Assert.Equal(message, fromDefault.Message);
+        Assert.Equal(message, fromCall.Message);
+        Assert.Empty(server.Seen);
+    }
+
     [Fact(
         DisplayName = "a request header value with a carriage return or line feed is refused before sending"
     )]
     [Trait("bhv", "headers031")]
     public async global::System.Threading.Tasks.Task ARequestHeaderValueWithACarriageReturnOrLineFeedIsRefusedBeforeSending()
     {
-        var handler = new ScriptedRedirectHandler([]);
-        var client = new DefaultApiClient(new HttpClient(handler));
+        await RefusedHeaderAsync("secret\r\nvalue", "Invalid value for header 'X-Name'");
+    }
 
-        var ex = await Assert.ThrowsAsync<ArgumentException>(() =>
-            client.SendRequestAsync(
-                "GET",
-                new Uri("https://secure.example.com/start"),
-                new Dictionary<string, string> { ["X-Custom"] = "ok\r\nInjected: yes" },
-                null
-            )
+    [Fact(
+        DisplayName = "a header value with a control character other than a tab is refused without showing it"
+    )]
+    [Trait("bhv", "headers811")]
+    public async global::System.Threading.Tasks.Task AHeaderValueWithAControlCharacterOtherThanATabIsRefusedWithoutShowingIt()
+    {
+        foreach (
+            string value in new[] { "secret\u0000value", "secret\u0001value", "secret\u007fvalue" }
+        )
+        {
+            await RefusedHeaderAsync(value, "Invalid value for header 'X-Name'");
+        }
+
+        using RecordingServer server = new();
+        using DefaultApiClient defaulting = new(
+            TransportOptions.Builder().DefaultHeader("X-Name", "a\tb").Build()
+        );
+        using DefaultApiClient client = new();
+        _ = await defaulting.SendRequestAsync(
+            "GET",
+            new Uri(server.Url + "/things"),
+            new Dictionary<string, string>(),
+            null
+        );
+        _ = await client.SendRequestAsync(
+            "GET",
+            new Uri(server.Url + "/things"),
+            new Dictionary<string, string> { ["X-Name"] = "a\tb" },
+            null
         );
 
-        Assert.Contains("X-Custom", ex.Message, StringComparison.Ordinal);
-        Assert.Empty(handler.Requests);
+        Assert.Equal(["a\tb", "a\tb"], server.Values("X-Name"));
+    }
+
+    [Fact(DisplayName = "a header value outside ascii is refused without showing it")]
+    [Trait("bhv", "headers812")]
+    public async global::System.Threading.Tasks.Task AHeaderValueOutsideAsciiIsRefusedWithoutShowingIt()
+    {
+        foreach (
+            string value in new[]
+            {
+                "secret\u00e9",
+                "secret\u20ac",
+                "secret\u0080",
+                "secret\ud83d\ude00",
+            }
+        )
+        {
+            await RefusedHeaderAsync(
+                value,
+                "Header 'X-Name' contains a character outside visible ASCII; the value is not shown"
+            );
+        }
+        await RefusedHeaderAsync("secret\u00e9\u0001", "Invalid value for header 'X-Name'");
     }
 
     [Fact(

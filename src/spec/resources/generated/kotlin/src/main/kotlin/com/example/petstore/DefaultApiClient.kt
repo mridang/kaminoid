@@ -600,16 +600,13 @@ class DefaultApiClient internal constructor(
         if (proxyAuthHeader != null) {
             mergedHeaders["Proxy-Authorization"] = proxyAuthHeader
         }
-        val asciiOnly = quotesRefusedHeaders(httpClient)
         for ((key, value) in mergedHeaders) {
-            if (value.any { it == '\r' || it == '\n' || it == '\u0000' }) {
-                throw IllegalArgumentException("Header '$key' contains a line break or NUL byte; the value is not shown")
-            }
-            // The engine refuses these too, but its message can quote the value.
+            // CR, LF and NUL would split the request. The engine refuses the other control characters
+            // too, but its message can quote the value.
             if (value.any { (it < ' ' && it != '\t') || it == '\u007f' }) {
                 throw IllegalArgumentException("Invalid value for header '$key'")
             }
-            if (asciiOnly && value.any { it > '~' }) {
+            if (value.any { it > '\u007f' }) {
                 throw IllegalArgumentException(
                     "Header '$key' contains a character outside visible ASCII; the value is not shown",
                 )
@@ -2773,6 +2770,3 @@ internal fun resolveHttpClient(options: TransportOptions): HttpClient {
 
 /** Platform-specific [HttpClient] factory; configured with engine, TLS, proxy, and common plugins. */
 internal expect fun buildPlatformHttpClient(options: TransportOptions): HttpClient
-
-/** Whether [client] refuses a header value outside ASCII with an error that quotes it. */
-internal expect fun quotesRefusedHeaders(client: HttpClient): Boolean

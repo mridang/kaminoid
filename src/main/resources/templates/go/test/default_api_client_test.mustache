@@ -2475,31 +2475,78 @@ func TestDefaultApiClient_ARequestWithNoCredentialIsSentWithNoAuthorizationHeade
 	}
 }
 
-// bhv: headers031
-func TestDefaultApiClient_ARequestHeaderValueWithACarriageReturnOrLineFeedIsRefusedBeforeSending(t *testing.T) {
-	t.Parallel()
+// refusedHeader sends value as a default header and then as a per-call header.
+func refusedHeader(t *testing.T, value, message string) {
+	t.Helper()
 	var hits int32
 	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		atomic.AddInt32(&hits, 1)
 		w.WriteHeader(http.StatusOK)
 	}))
+	defaults, err := NewTransportOptionsBuilder().DefaultHeaders(map[string]string{"X-Name": value}).Build()
+	if err != nil {
+		t.Fatal(err)
+	}
 
-	for _, value := range []string{"a\r\nX-Evil: 1", "a\nb", "a\rb", "a\x00b"} {
-		defaults, err := NewTransportOptionsBuilder().DefaultHeaders(map[string]string{"X-Injected": value}).Build()
-		if err != nil {
-			t.Fatal(err)
-		}
-		_, fromCall := NewDefaultApiClient(nil).SendRequest("GET", server.URL+"/items", map[string]string{"X-Injected": value}, nil)
-		_, fromDefault := NewDefaultApiClient(defaults).SendRequest("GET", server.URL+"/items", nil, nil)
-		for source, err := range map[string]error{"call": fromCall, "default": fromDefault} {
-			if !errors.Is(err, ErrInvalidRequest) || err.Error() != "Header 'X-Injected' must not contain CR, LF or NUL characters" {
-				t.Errorf("%s header %q: expected a refusal that names the header, got %v", source, value, err)
-			}
+	_, fromDefault := NewDefaultApiClient(defaults).SendRequest("GET", server.URL+"/items", nil, nil)
+	_, fromCall := NewDefaultApiClient(nil).SendRequest("GET", server.URL+"/items", map[string]string{"X-Name": value}, nil)
+
+	for _, err := range []error{fromDefault, fromCall} {
+		if !errors.Is(err, ErrInvalidRequest) || err.Error() != message {
+			t.Errorf("%q: expected %q, got %v", value, message, err)
 		}
 	}
 	if got := atomic.LoadInt32(&hits); got != 0 {
 		t.Errorf("expected no request to be sent, got %d", got)
 	}
+}
+
+// bhv: headers031
+func TestDefaultApiClient_ARequestHeaderValueWithACarriageReturnOrLineFeedIsRefusedBeforeSending(t *testing.T) {
+	t.Parallel()
+	refusedHeader(t, "secret\r\nvalue", "Invalid value for header 'X-Name'")
+}
+
+// bhv: headers811
+func TestDefaultApiClient_AHeaderValueWithAControlCharacterOtherThanATabIsRefusedWithoutShowingIt(t *testing.T) {
+	t.Parallel()
+	for _, value := range []string{"secret\u0000value", "secret\u0001value", "secret\u007fvalue"} {
+		refusedHeader(t, value, "Invalid value for header 'X-Name'")
+	}
+
+	received := make(chan string, 2)
+	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		received <- r.Header.Get("X-Name")
+		w.WriteHeader(http.StatusOK)
+	}))
+	defaults, err := NewTransportOptionsBuilder().DefaultHeaders(map[string]string{"X-Name": "a\tb"}).Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := NewDefaultApiClient(defaults).SendRequest("GET", server.URL+"/items", nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := NewDefaultApiClient(nil).SendRequest("GET", server.URL+"/items", map[string]string{"X-Name": "a\tb"}, nil); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(received) != 2 {
+		t.Fatalf("expected two requests, got %d", len(received))
+	}
+	for range 2 {
+		if got := <-received; got != "a\tb" {
+			t.Errorf("X-Name arrived as %q", got)
+		}
+	}
+}
+
+// bhv: headers812
+func TestDefaultApiClient_AHeaderValueOutsideAsciiIsRefusedWithoutShowingIt(t *testing.T) {
+	t.Parallel()
+	for _, value := range []string{"secret\u00e9", "secret\u20ac", "secret\u0080", "secret\U0001f600"} {
+		refusedHeader(t, value, "Header 'X-Name' contains a character outside visible ASCII; the value is not shown")
+	}
+	refusedHeader(t, "secret\u00e9\u0001", "Invalid value for header 'X-Name'")
 }
 
 // bhv: retries043

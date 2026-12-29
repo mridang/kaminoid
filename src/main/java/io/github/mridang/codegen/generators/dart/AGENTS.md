@@ -652,3 +652,7 @@ Rule: an enum constant named `index`, `name`, `values`, `hashCode`, `runtimeType
 Why: the Svix spec has an enum with the value `index`; the Dart analyzer reported a static and instance member clash.
 Where: `enumMemberClashes` in `DartModelDescriptor`, applied by the shared `toEnumVarName`.
 Test: `BetterDartCodegenTest.anEnumConstantNamedLikeAnInheritedMemberGetsASuffix`.
+
+## Header values
+
+- Header values (#1102): `AbstractApiClient` refuses a control character other than tab (`Invalid value for header '<name>'`), then any code unit above 0x7F (`Header '<name>' contains a character outside visible ASCII; the value is not shown`), with `ArgumentError(message)`, never the value-carrying constructor. All twelve SDKs refuse the same values with the same text. Tests: `headers031`, `headers811`, `headers812`.

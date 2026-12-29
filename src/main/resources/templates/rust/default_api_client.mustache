@@ -1322,19 +1322,29 @@ pub(crate) fn redacted_url(url: &reqwest::Url) -> String {
     redacted.to_string()
 }
 
-/// A header value with a CR, LF or NUL would split or corrupt the request head, so
-/// a merged header that holds one is refused before anything is sent. The error is
-/// the argument error, not a network failure, and it does not show the value.
-fn refuse_unsafe_headers(headers: &HashMap<String, String>) -> Result<(), ConfigurationException> {
-    for (name, value) in headers {
-        if value.contains(['\r', '\n', '\0']) {
-            return Err(ConfigurationException::InvalidArgument(format!(
-                "header '{}' must not contain CR, LF or NUL characters",
-                name
-            )));
-        }
+/// A header value that is not visible ASCII, spaces or tabs is refused before
+/// anything is sent. The error is a configuration error, not a network failure,
+/// and it does not show the value.
+pub(crate) fn refuse_unsafe_header(name: &str, value: &str) -> Result<(), ConfigurationException> {
+    if value.chars().any(|c| (c < ' ' && c != '\t') || c == '\u{7f}') {
+        return Err(ConfigurationException::InvalidHeaderValue(format!(
+            "Invalid value for header '{}'",
+            name
+        )));
+    }
+    if !value.is_ascii() {
+        return Err(ConfigurationException::InvalidHeaderValue(format!(
+            "Header '{}' contains a character outside visible ASCII; the value is not shown",
+            name
+        )));
     }
     Ok(())
+}
+
+fn refuse_unsafe_headers(headers: &HashMap<String, String>) -> Result<(), ConfigurationException> {
+    headers
+        .iter()
+        .try_for_each(|(name, value)| refuse_unsafe_header(name, value))
 }
 
 /// Returns true when `headers` holds `name` under ASCII case-folding.

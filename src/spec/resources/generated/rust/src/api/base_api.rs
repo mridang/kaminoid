@@ -896,18 +896,13 @@ impl BaseApi {
                 params.content_type,
             )?),
         };
-        /* A header value with a CR, LF or NUL would split the request head; refuse it before anything is sent. */
+        /* A header value that cannot be sent is refused before anything is. */
         for (name, value) in params
             .header_params
             .iter()
             .chain(params.call.headers.iter())
         {
-            if value.contains(['\r', '\n', '\0']) {
-                return Err(Box::new(ConfigurationException::InvalidArgument(format!(
-                    "header '{}' must not contain CR, LF or NUL characters",
-                    name
-                ))));
-            }
+            crate::default_api_client::refuse_unsafe_header(name, value)?;
         }
         let mut request_url = self.request_url_of(params.path);
 
@@ -4133,48 +4128,6 @@ mod tests {
     }
 
     #[tokio::test]
-    /* bhv: headers031 */
-    async fn a_request_header_value_with_a_carriage_return_or_line_feed_is_refused_before_sending()
-    {
-        let client = ScriptedClient::new(200);
-        let api = api_for(client.clone());
-        let mut params = call_params(CallOptions::default());
-        params
-            .header_params
-            .insert("X-Bad".to_string(), "a\r\nInjected: yes".to_string());
-
-        let result = api.invoke_api(params).await;
-
-        assert!(
-            result.is_err(),
-            "a CR or LF in a header value must be refused"
-        );
-        assert_eq!(0, client.calls(), "nothing may be sent");
-    }
-
-    #[tokio::test]
-    /* bhv: langrust100 */
-    async fn a_request_header_value_with_a_nul_byte_is_refused_before_sending() {
-        let client = ScriptedClient::new(200);
-        let api = api_for(client.clone());
-        let mut params = call_params(CallOptions::default());
-        params
-            .header_params
-            .insert("X-Bad".to_string(), "a\0b".to_string());
-
-        let err = api
-            .invoke_api(params)
-            .await
-            .expect_err("a NUL in a header value must be refused");
-
-        assert_eq!(
-            "invalid argument: header 'X-Bad' must not contain CR, LF or NUL characters",
-            err.to_string()
-        );
-        assert_eq!(0, client.calls(), "nothing may be sent");
-    }
-
-    #[tokio::test]
     /* bhv: transport070 */
     async fn a_per_call_timeout_is_passed_to_the_transport_and_never_exceeded_by_the_request_deadline(
     ) {
@@ -5226,6 +5179,108 @@ mod tests {
                 let _ = std::io::Write::write_all(&mut stream, response.as_bytes());
             }
         });
+    }
+
+    async fn refused_header(value: &str, message: &str) {
+        use crate::api_client::ApiClient as _;
+        let (listener, url) = bind_local_server();
+        listener
+            .set_nonblocking(true)
+            .expect("non-blocking listener");
+        let transport = crate::transport_options::TransportOptionsBuilder::new()
+            .default_header("X-Name", value)
+            .build()
+            .expect("valid options");
+        let defaulting = crate::default_api_client::DefaultApiClient::new(Some(transport));
+        let client = crate::default_api_client::DefaultApiClient::new(None);
+        let headers = HashMap::from([("X-Name".to_string(), value.to_string())]);
+
+        let from_default = defaulting
+            .send_request("GET", &url, &HashMap::new(), None)
+            .await;
+        let from_call = client.send_request("GET", &url, &headers, None).await;
+
+        assert_eq!(
+            message,
+            from_default
+                .expect_err("the default header must be refused")
+                .to_string()
+        );
+        assert_eq!(
+            message,
+            from_call
+                .expect_err("the header of the call must be refused")
+                .to_string()
+        );
+        assert_eq!(
+            std::io::ErrorKind::WouldBlock,
+            listener.accept().expect_err("nothing was sent").kind()
+        );
+    }
+
+    #[tokio::test]
+    /* bhv: headers031 */
+    async fn a_request_header_value_with_a_carriage_return_or_line_feed_is_refused_before_sending()
+    {
+        refused_header("secret\r\nvalue", "Invalid value for header 'X-Name'").await;
+    }
+
+    #[tokio::test]
+    /* bhv: headers811 */
+    async fn a_header_value_with_a_control_character_other_than_a_tab_is_refused_without_showing_it(
+    ) {
+        use crate::api_client::ApiClient as _;
+        for value in ["secret\u{0}value", "secret\u{1}value", "secret\u{7f}value"] {
+            refused_header(value, "Invalid value for header 'X-Name'").await;
+        }
+
+        let (listener, url) = bind_local_server();
+        let log = Arc::new(std::sync::Mutex::new(Vec::new()));
+        serve_scripted(
+            listener,
+            vec![empty_ok_response(), empty_ok_response()],
+            log.clone(),
+        );
+        let transport = crate::transport_options::TransportOptionsBuilder::new()
+            .default_header("X-Name", "a\tb")
+            .build()
+            .expect("valid options");
+        let defaulting = crate::default_api_client::DefaultApiClient::new(Some(transport));
+        let client = crate::default_api_client::DefaultApiClient::new(None);
+        let headers = HashMap::from([("X-Name".to_string(), "a\tb".to_string())]);
+
+        defaulting
+            .send_request("GET", &url, &HashMap::new(), None)
+            .await
+            .expect("sent");
+        client
+            .send_request("GET", &url, &headers, None)
+            .await
+            .expect("sent");
+
+        let heads = log.lock().unwrap().clone();
+        assert_eq!(2, heads.len());
+        assert!(
+            heads
+                .iter()
+                .all(|head| head.contains("\r\nx-name: a\tb\r\n")),
+            "{heads:?}"
+        );
+    }
+
+    #[tokio::test]
+    /* bhv: headers812 */
+    async fn a_header_value_outside_ascii_is_refused_without_showing_it() {
+        for value in [
+            "secret\u{e9}",
+            "secret\u{20ac}",
+            "secret\u{80}",
+            "secret\u{1f600}",
+        ] {
+            refused_header(value, "Header 'X-Name' contains a character outside visible ASCII; the value is not shown")
+                .await;
+        }
+        refused_header("secret\u{e9}\u{1}", "Invalid value for header 'X-Name'").await;
     }
 
     fn empty_ok_response() -> String {

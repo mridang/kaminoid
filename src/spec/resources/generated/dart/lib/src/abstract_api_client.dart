@@ -938,9 +938,17 @@ abstract class AbstractApiClient
           RegExp(r"[^!#$%&'*+\-.^_`|~0-9A-Za-z]").hasMatch(name)) {
         throw ArgumentError('Invalid header name');
       }
-      if (RegExp(r'[\r\n\x00]').hasMatch(value)) {
+      /* Only a tab is allowed among the control characters: CR, LF and NUL
+       * would split the request, and dart:io and package:http2 differ on the
+       * rest. */
+      if (value.codeUnits.any((c) => (c < 0x20 && c != 0x09) || c == 0x7F)) {
+        throw ArgumentError("Invalid value for header '$name'");
+      }
+      /* A header value must be visible ASCII, spaces or tabs, as in every
+       * SDK. */
+      if (value.codeUnits.any((c) => c > 0x7F)) {
         throw ArgumentError(
-          "Header '$name' must not contain CR, LF or NUL characters",
+          "Header '$name' contains a character outside visible ASCII; the value is not shown",
         );
       }
     });

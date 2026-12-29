@@ -237,6 +237,7 @@ The generated test suite round-trips every model in the specification (D220). Ea
 
 ## Known limits
 
+- A header value must be visible ASCII, spaces or tabs. Any other value is refused before the request is sent, and the error names the header but never shows the value.
 - Model names: a schema key is named by the shared rule in all twelve SDKs: the whole key in PascalCase, accents removed, `Model` and a hash when no letter or digit is left, and at most 128 characters (D296, [comparison](../comparisons/model-names.md)).
 - A model file that would be named `index.ts` (a schema `Index`) is named `index_.ts`, because `index.ts` is the barrel of the models folder. The type name is unchanged.
 - A schema named like a branded scalar (`Email`, `UUID`, `URI`, `Decimal`) or like `Error` or `Result` is generated as `Model<Name>` (for example `ModelEmail`), and every reference to it names that class, not the brand. An enum that the same operation declares under several tags is declared once, by the first API file that carries it, so the barrel exports one copy.

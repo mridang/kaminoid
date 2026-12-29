@@ -23,6 +23,7 @@ use PetstoreClient\SseStream;
 use PetstoreClient\StreamOptions;
 use PetstoreClient\TransportOptions;
 use PetstoreClient\TransportOptionsBuilder;
+use Closure;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
@@ -61,6 +62,68 @@ function collectDefaultApiClientRequestBody(mixed $body): string
         return $buffer;
     }
     return '';
+}
+
+/**
+ * Runs a loopback server in a process of its own, because a call blocks this one, and hands the
+ * test its URL and a reader of the X-Name header lines it got.
+ *
+ * @param Closure(string, Closure(): list<string>): void $test
+ */
+function withHeaderServer(Closure $test): void
+{
+    $script = <<<'SERVER'
+        $server = stream_socket_server('tcp://127.0.0.1:0');
+        echo stream_socket_get_name($server, false), "\n";
+        while ($connection = stream_socket_accept($server, 30)) {
+            while (($line = fgets($connection)) !== false && $line !== "\r\n") {
+                if (stripos($line, 'X-Name: ') === 0) {
+                    file_put_contents($argv[1], bin2hex(substr($line, 8, -2)) . "\n", FILE_APPEND);
+                }
+            }
+            fwrite($connection, "HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n");
+            fclose($connection);
+        }
+        SERVER;
+    $log = (string) tempnam(sys_get_temp_dir(), 'headers');
+    $process = proc_open([PHP_BINARY, '-r', $script, $log], [1 => ['pipe', 'w']], $pipes);
+    assert(is_resource($process));
+    try {
+        $url = 'http://' . trim((string) fgets($pipes[1])) . '/';
+        $test($url, static fn (): array => array_map(
+            static fn (string $line): string => (string) hex2bin($line),
+            file($log, FILE_IGNORE_NEW_LINES) ?: []
+        ));
+    } finally {
+        fclose($pipes[1]);
+        proc_terminate($process);
+        proc_close($process);
+        unlink($log);
+    }
+}
+
+/**
+ * The two ways a value reaches a request: as a default header, then as a per-call header.
+ *
+ * @return list<array{DefaultApiClient, array<string, string>}>
+ */
+function headerSends(string $value): array
+{
+    return [
+        [new DefaultApiClient(new TransportOptions(defaultHeaders: ['X-Name' => $value])), []],
+        [new DefaultApiClient(), ['X-Name' => $value]],
+    ];
+}
+
+function assertHeaderRefused(string $url, string $value, string $message): void
+{
+    foreach (headerSends($value) as [$client, $headers]) {
+        expect(fn () => $client->sendRequest('GET', $url, $headers, null))
+            ->toThrow(function (\Exception $e) use ($message): void {
+                expect($e)->toBeInstanceOf(\InvalidArgumentException::class);
+                expect($e->getMessage())->toBe($message);
+            });
+    }
 }
 
 test('a negative body length is refused with one text and the argument error', function (): void {
@@ -3909,25 +3972,37 @@ test('closing a client a second time raises no error and releases nothing furthe
         ->toThrow(\LogicException::class);
 })->group('lifecycle036');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
-test('a request header value with a carriage return or line feed is refused before sending', function (string $value): void {
-    $client = new DefaultApiClient();
+test('a request header value with a carriage return or line feed is refused before sending', function (): void {
+    withHeaderServer(function (string $url, Closure $received): void {
+        assertHeaderRefused($url, "secret\r\nvalue", "Invalid value for header 'X-Name'");
+        expect($received())->toBe([]);
+    });
+})->group('headers031');
 
-    expect(fn () => $client->sendRequest('GET', 'http://example.com/echo', ['X-Bad' => $value], null))
-        ->toThrow(\InvalidArgumentException::class, 'X-Bad');
+test('a header value with a control character other than a tab is refused without showing it', function (): void {
+    withHeaderServer(function (string $url, Closure $received): void {
+        foreach (["secret\u{0}value", "secret\u{1}value", "secret\u{7f}value"] as $value) {
+            assertHeaderRefused($url, $value, "Invalid value for header 'X-Name'");
+        }
+        expect($received())->toBe([]);
 
-    /* The default headers and the user agent of the transport are checked like the headers of a call. */
-    $defaults = new DefaultApiClient(new TransportOptions(defaultHeaders: ['X-Default' => $value]));
-    expect(fn () => $defaults->sendRequest('GET', 'http://example.com/echo', [], null))
-        ->toThrow(\InvalidArgumentException::class, 'X-Default');
-    $agent = new DefaultApiClient(new TransportOptions(userAgent: $value));
-    expect(fn () => $agent->sendRequest('GET', 'http://example.com/echo', [], null))
-        ->toThrow(\InvalidArgumentException::class, 'User-Agent');
-})->group('headers031')->with([
-    'a NUL byte' => ["a\0b"],
-    'a line feed' => ["a\nInjected: yes"],
-    'a carriage return and line feed' => ["a\r\nInjected: yes"],
-]);
+        foreach (headerSends("a\tb") as [$client, $headers]) {
+            $client->sendRequest('GET', $url, $headers, null);
+        }
+        expect($received())->toBe(["a\tb", "a\tb"]);
+    });
+})->group('headers811');
+
+test('a header value outside ascii is refused without showing it', function (): void {
+    withHeaderServer(function (string $url, Closure $received): void {
+        foreach (["secret\u{e9}", "secret\u{20ac}", "secret\u{80}", "secret\u{1f600}"] as $value) {
+            /* phpcs:ignore Generic.Files.LineLength.TooLong */
+            assertHeaderRefused($url, $value, "Header 'X-Name' contains a character outside visible ASCII; the value is not shown");
+        }
+        assertHeaderRefused($url, "secret\u{e9}\u{1}", "Invalid value for header 'X-Name'");
+        expect($received())->toBe([]);
+    });
+})->group('headers812');
 
 test('a CA certificate path that does not exist fails construction naming the certificate', function (): void {
     $transport = TransportOptions::builder()->caCertPath('/nonexistent/ca.pem')->build();

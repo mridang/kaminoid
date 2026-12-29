@@ -282,6 +282,7 @@ The generated test suite round-trips every model in the specification (D220). Ea
 
 ## Known limits
 
+- A header value must be visible ASCII, spaces or tabs. Any other value is refused before the request is sent, and the error names the header but never shows the value.
 - Model names: a schema key is named by the shared rule in all twelve SDKs: the whole key in PascalCase, accents removed, `Model` and a hash when no letter or digit is left, and at most 128 characters (D296, [comparison](../comparisons/model-names.md)).
 - `typeMappings` and `importMappings` are not supported (D221): a type you put in place of a schema cannot be tested by the generated suite or kept the same in all twelve SDKs. The generator logs one warning when either option is set, and the generated SDK may not build or round-trip with it.
 - A `date` or `date-time` default, alone or inside an array or object default, is applied when a payload leaves the key out but not by the constructor (D225): a Dart parameter default must be a compile-time constant, and `DateTime` has no const constructor.

@@ -244,6 +244,7 @@ The generated test suite round-trips every model in the specification (D220). Ea
 
 ## Known limits
 
+- A header value must be visible ASCII, spaces or tabs. Any other value is refused before the request is sent, and the error names the header but never shows the value.
 - Model names: a schema key is named by the shared rule in all twelve SDKs: the whole key in PascalCase, accents removed, `Model` and a hash when no letter or digit is left, and at most 128 characters (D296, [comparison](../comparisons/model-names.md)).
 - `typeMappings` and `importMappings` are not supported (D221): a type you put in place of a schema cannot be tested by the generated suite or kept the same in all twelve SDKs. The generator logs one warning when either option is set, and the generated SDK may not build or round-trip with it.
 - A request body and a JSON, text or form response body are read whole into memory. Only a binary, a JSON Lines or JSON text sequence and a server-sent events response is a stream. A stream call on a `URLSession` you supplied uses that session's own timeouts and delegate rules. Apple's `URLSession` does not fail on a compressed body it cannot decode but hands it over as it arrived, so a corrupt compressed JSON Lines body ends with a `SerializationException` at its first line there, and with an `ApiException` carrying the real status on Linux.

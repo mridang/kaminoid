@@ -35,6 +35,65 @@ internal data class WireNamedFixture(
     val n2fa: Boolean? = null,
 )
 
+/** A loopback server that records the X-Name header of every request it gets, byte for byte. */
+private class HeaderServer : AutoCloseable {
+    private val socket = java.net.ServerSocket(0, 50, java.net.InetAddress.getLoopbackAddress())
+    val received = java.util.concurrent.CopyOnWriteArrayList<String>()
+    private val url = "http://127.0.0.1:${socket.localPort}/"
+
+    init {
+        Thread {
+            while (!socket.isClosed) {
+                runCatching {
+                    socket.accept().use { connection ->
+                        val reader = connection.getInputStream().bufferedReader(Charsets.ISO_8859_1)
+                        generateSequence(reader::readLine)
+                            .takeWhile { it.isNotEmpty() }
+                            .filter { it.startsWith("X-Name: ", ignoreCase = true) }
+                            .forEach { received.add(it.substring("X-Name: ".length)) }
+                        connection.getOutputStream().write(
+                            "HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n".toByteArray(),
+                        )
+                    }
+                }
+            }
+        }.apply { isDaemon = true }.start()
+    }
+
+    // The two ways a value reaches a request: as a default header, then as a per-call header.
+    private fun sends(value: String): List<suspend () -> Unit> =
+        listOf(
+            suspend {
+                DefaultApiClient(TransportOptions.builder().defaultHeader("X-Name", value).build()).use {
+                    it.sendRequest("GET", url, emptyMap(), null)
+                }
+                Unit
+            },
+            suspend {
+                DefaultApiClient(TransportOptions.builder().build()).use {
+                    it.sendRequest("GET", url, mapOf("X-Name" to value), null)
+                }
+                Unit
+            },
+        )
+
+    fun send(value: String) {
+        for (sending in sends(value)) runBlocking { sending() }
+    }
+
+    fun assertRefused(
+        value: String,
+        message: String,
+    ) {
+        for (sending in sends(value)) {
+            val refused = assertThrows(IllegalArgumentException::class.java) { runBlocking { sending() } }
+            assertEquals(message, refused.message)
+        }
+    }
+
+    override fun close() = socket.close()
+}
+
 /** A port that refuses every connection: bound, so no other process gets it, and never listening. */
 private fun refusingPort(): java.net.Socket =
     java.net.Socket().apply {
@@ -561,23 +620,41 @@ class DefaultApiClientUnitTest {
         @Tag("headers031")
         @DisplayName("a request header value with a carriage return or line feed is refused before sending")
         fun aRequestHeaderValueWithACarriageReturnOrLineFeedIsRefusedBeforeSending() {
-            var sent = false
-            val engine =
-                FakeEngine { _ ->
-                    sent = true
-                    respond(
-                        content = "{}",
-                        status = HttpStatusCode.OK,
-                        headers = headersOf("Content-Type", "application/json"),
+            HeaderServer().use { server ->
+                server.assertRefused("secret\r\nvalue", "Invalid value for header 'X-Name'")
+                assertEquals(emptyList<String>(), server.received)
+            }
+        }
+
+        @Test
+        @Tag("headers811")
+        @DisplayName("a header value with a control character other than a tab is refused without showing it")
+        fun aHeaderValueWithAControlCharacterOtherThanATabIsRefusedWithoutShowingIt() {
+            HeaderServer().use { server ->
+                for (value in listOf("secret\u0000value", "secret\u0001value", "secret\u007fvalue")) {
+                    server.assertRefused(value, "Invalid value for header 'X-Name'")
+                }
+                assertEquals(emptyList<String>(), server.received)
+
+                server.send("a\tb")
+                assertEquals(listOf("a\tb", "a\tb"), server.received)
+            }
+        }
+
+        @Test
+        @Tag("headers812")
+        @DisplayName("a header value outside ascii is refused without showing it")
+        fun aHeaderValueOutsideASCIIIsRefusedWithoutShowingIt() {
+            HeaderServer().use { server ->
+                for (value in listOf("secret\u00e9", "secret\u20ac", "secret\u0080", "secret\ud83d\ude00")) {
+                    server.assertRefused(
+                        value,
+                        "Header 'X-Name' contains a character outside visible ASCII; the value is not shown",
                     )
                 }
-            val apiClient = DefaultApiClient(HttpClient(engine) { followRedirects = false })
-            for (bad in listOf("a\rb", "a\nb", "a\r\nX-Injected: yes")) {
-                assertThrows(IllegalArgumentException::class.java) {
-                    runBlocking { apiClient.sendRequest("GET", "http://localhost/test", mapOf("X-Test" to bad), null) }
-                }
+                server.assertRefused("secret\u00e9\u0001", "Invalid value for header 'X-Name'")
+                assertEquals(emptyList<String>(), server.received)
             }
-            assertFalse(sent, "a request with a bad header value reached the transport")
         }
 
         @Test
@@ -2892,74 +2969,6 @@ class DefaultApiClientUnitTest {
                     assertEquals("0", response.headers["retry-after"])
                 }
                 assertEquals(1, requests.get())
-            }
-        }
-
-        @Test
-        @Tag("langkotlin882")
-        @DisplayName("a header value outside ASCII is sent as UTF-8 bytes")
-        fun aHeaderValueOutsideASCIIIsSentAsUTF8Bytes() {
-            val received =
-                java.util.concurrent.atomic
-                    .AtomicReference<String>()
-            withServer({ exchange ->
-                // The server reads each header byte as one ISO 8859-1 character.
-                received.set(
-                    String(
-                        exchange.requestHeaders.getFirst("X-Name").toByteArray(Charsets.ISO_8859_1),
-                        Charsets.UTF_8,
-                    ),
-                )
-                exchange.sendResponseHeaders(204, -1)
-            }) { port ->
-                DefaultApiClient(TransportOptions.builder().build()).use { apiClient ->
-                    runBlocking {
-                        apiClient.sendRequest("GET", "http://127.0.0.1:$port/", mapOf("X-Name" to "caf\u00e9 \u20ac"), null)
-                    }
-                }
-            }
-            assertEquals("caf\u00e9 \u20ac", received.get())
-        }
-
-        @Test
-        @Tag("langkotlin883")
-        @DisplayName("a header value with a control character is refused without showing the value")
-        fun aHeaderValueWithAControlCharacterIsRefusedWithoutShowingTheValue() {
-            DefaultApiClient(TransportOptions.builder().build()).use { apiClient ->
-                for (bad in listOf("s3cret\u0001", "s3cret\u007f")) {
-                    val refused =
-                        assertThrows(IllegalArgumentException::class.java) {
-                            runBlocking {
-                                apiClient.sendRequest("GET", "http://127.0.0.1:1/", mapOf("X-Name" to bad), null)
-                            }
-                        }
-                    assertEquals("Invalid value for header 'X-Name'", refused.message)
-                }
-            }
-        }
-
-        @Test
-        @Tag("langkotlin884")
-        @DisplayName("a supplied OkHttp client refuses a header value outside ASCII without showing the value")
-        fun aSuppliedOkHttpClientRefusesAHeaderValueOutsideASCIIWithoutShowingTheValue() {
-            io.ktor.client.HttpClient(io.ktor.client.engine.okhttp.OkHttp) { followRedirects = false }.use { http ->
-                DefaultApiClient(TransportOptions.builder().httpClient(http).build()).use { apiClient ->
-                    val refused =
-                        assertThrows(IllegalArgumentException::class.java) {
-                            runBlocking {
-                                apiClient.sendRequest(
-                                    "GET",
-                                    "http://127.0.0.1:1/",
-                                    mapOf("X-Name" to "s3cret\u00e9"),
-                                    null,
-                                )
-                            }
-                        }
-                    assertEquals(
-                        "Header 'X-Name' contains a character outside visible ASCII; the value is not shown",
-                        refused.message,
-                    )
-                }
             }
         }
 
