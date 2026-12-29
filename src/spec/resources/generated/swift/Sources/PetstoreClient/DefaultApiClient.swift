@@ -1998,6 +1998,18 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
         SessionCalls.control { self.cancelUnfinished() }
       }
 
+      var isCancelled: Bool {
+        lock.withLock { cancelled }
+      }
+
+      /// The response came after the deadline, ahead of the timer or its cancel.
+      func overran() {
+        lock.withLock {
+          expired = true
+          cancelled = true
+        }
+      }
+
       var didExpire: Bool {
         lock.withLock { expired }
       }
@@ -2007,6 +2019,7 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
       }
     }
     let box = TaskBox()
+    let started = ContinuousClock.now
     /* One end-to-end deadline for the whole call, redirect hops included.
        Darwin's `timeoutIntervalForResource` already behaves that way, but
        Foundation on Linux restarts its timers on every redirect hop, so
@@ -2026,6 +2039,16 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
             let complete: @Sendable (Data?, URLResponse?, Error?) -> Void = {
               data, response, error in
               box.finish()
+              /* A fake clock decides for itself when the deadline passed. */
+              if let limit = deadline, !(clock is DeadlineClock),
+                started.duration(to: .now) >= .seconds(limit)
+              {
+                box.overran()
+              }
+              if box.isCancelled {
+                continuation.resume(throwing: URLError(.cancelled))
+                return
+              }
               if let error = error {
                 /* A body URLSession could not decode arrived with a
                    response; keep that response so the caller can
