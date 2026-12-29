@@ -55,8 +55,9 @@ defmodule {{moduleName}}.DefaultApiClient do
 
   If no transport options are provided, defaults are used. A `Req.Request`
   struct is built once with all static transport settings (proxy, TLS,
-  timeouts, redirect policy) so the underlying Finch connection pool is
-  reused across requests instead of being torn down per call.
+  timeouts, redirect policy) so the underlying connections, Finch's pool for
+  HTTP/1.1 and the shared HTTP/2 connections, are reused across requests
+  instead of being torn down per call.
   """
   @spec new({{moduleName}}.TransportOptions.t() | nil) :: t()
   def new(transport_options \\ nil) do
@@ -1269,17 +1270,12 @@ defmodule {{moduleName}}.DefaultApiClient do
     "{{{nameLowerLiteral}}}"{{comma}}{{/ex.apiKeyHeaderNames}}
   ]
 
-  # The longest request body that is sent where HTTP/2 may be negotiated. Finch's pool that
-  # falls back to HTTP/1.1 writes a body without waiting for HTTP/2 flow-control credit, so a
-  # body over the 65,535-byte initial window fails there. Half of it is always free on a reused
-  # connection, because a server replenishes a window once half of it is used.
-  @http2_body_limit 32_768
-
   # The options of one hop that differ from the client's own.
   #
-  # An https:// target offers both protocols through ALPN (Req's default is HTTP/1.1 only), unless
-  # `http1_only` is set, the caller supplied the HTTP client, or the body is too long or of
-  # unknown length.
+  # An https:// target goes to `{{moduleName}}.Http2Adapter`, which offers both
+  # protocols through ALPN and shares an HTTP/2 connection between calls, unless
+  # `http1_only` is set or the caller supplied the HTTP client. Every other
+  # request keeps Req's default, HTTP/1.1.
   #
   # Mint forwards an http:// target through the connection to the proxy and
   # reads only the proxy tuple's options for it, and Finch receives
@@ -1288,7 +1284,7 @@ defmodule {{moduleName}}.DefaultApiClient do
   #
   # A per-call timeout replaces the transport's connect and idle deadlines for
   # this request, so a call may be given more time than the client default.
-  defp hop_options(client, url, call_timeout, body, headers) do
+  defp hop_options(client, url, call_timeout) do
     base = Map.get(client.base_req.options, :connect_options, [])
 
     {timeout_options, connect_options} =
@@ -1296,41 +1292,34 @@ defmodule {{moduleName}}.DefaultApiClient do
         do: {[receive_timeout: call_timeout], Keyword.put(base, :timeout, call_timeout)},
         else: {[], base}
 
-    connect_options =
-      case {URI.parse(url).scheme, Keyword.get(connect_options, :proxy)} do
-        {"http", {scheme, host, port, proxy_opts}} ->
-          Keyword.put(connect_options, :proxy, {scheme, host, port, Keyword.put(proxy_opts, :mode, :passive)})
+    scheme = URI.parse(url).scheme
 
-        {"https", _proxy} ->
-          if negotiate_http2?(client.transport_options, body, headers),
-            do: Keyword.put(connect_options, :protocols, [:http1, :http2]),
-            else: connect_options
+    connect_options =
+      case {scheme, Keyword.get(connect_options, :proxy)} do
+        {"http", {proxy_scheme, host, port, proxy_opts}} ->
+          Keyword.put(
+            connect_options,
+            :proxy,
+            {proxy_scheme, host, port, Keyword.put(proxy_opts, :mode, :passive)}
+          )
 
         _ ->
           connect_options
       end
 
+    adapter =
+      if scheme == "https" and negotiate_http2?(client.transport_options),
+        do: [adapter: {{moduleName}}.Http2Adapter],
+        else: []
+
     if connect_options == base,
-      do: timeout_options,
-      else: timeout_options ++ [connect_options: connect_options]
+      do: adapter ++ timeout_options,
+      else: adapter ++ timeout_options ++ [connect_options: connect_options]
   end
 
-  defp negotiate_http2?(options, body, headers) do
+  defp negotiate_http2?(options) do
     not options.http1_only and
-      not {{moduleName}}.TransportOptions.supplied_client?(options.req_options) and
-      short_body?(body, headers)
-  end
-
-  defp short_body?(nil, _headers), do: true
-  defp short_body?(body, _headers) when is_binary(body), do: byte_size(body) <= @http2_body_limit
-  defp short_body?(body, _headers) when is_list(body), do: IO.iodata_length(body) <= @http2_body_limit
-
-  # A body that is read as it is sent has the length its `Content-Length` header states.
-  defp short_body?(_stream, headers) do
-    Enum.any?(headers, fn {name, value} ->
-      String.downcase(to_string(name)) == "content-length" and
-        String.to_integer(to_string(value)) <= @http2_body_limit
-    end)
+      not {{moduleName}}.TransportOptions.supplied_client?(options.req_options)
   end
 
   # One request of the redirect loop. A buffered hop reads the whole response
@@ -1354,7 +1343,7 @@ defmodule {{moduleName}}.DefaultApiClient do
              url: url,
              headers: Enum.map(headers, fn {k, v} -> {k, v} end),
              body: body
-           ] ++ bounded ++ hop_options(client, url, call_timeout, body, headers)
+           ] ++ bounded ++ hop_options(client, url, call_timeout)
          )}
       rescue
         exception -> {:raised, exception, __STACKTRACE__}
@@ -1380,7 +1369,7 @@ defmodule {{moduleName}}.DefaultApiClient do
         url: url,
         headers: Enum.map(headers, fn {k, v} -> {k, v} end),
         body: body
-      ] ++ Keyword.put(hop_options(client, url, call_timeout, body, headers), :receive_timeout, :infinity)
+      ] ++ Keyword.put(hop_options(client, url, call_timeout), :receive_timeout, :infinity)
 
     spec = %{
       req: client.base_req,

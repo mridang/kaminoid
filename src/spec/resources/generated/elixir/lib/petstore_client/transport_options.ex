@@ -40,10 +40,10 @@ defmodule PetstoreClient.TransportOptions do
     proxy).
   * `http1_only` - Whether every call is kept on HTTP/1.1. When `false` (the
     default), an `https` URL uses HTTP/2 when the server offers it, and
-    HTTP/1.1 otherwise; a plain `http` URL always uses HTTP/1.1. A request body
-    that is longer than 32,768 bytes, or whose length is not known, is sent
-    over HTTP/1.1. A supplied Req connection, adapter or plug chooses its own
-    protocol, so it cannot be combined with `http1_only: true`.
+    HTTP/1.1 otherwise; a plain `http` URL always uses HTTP/1.1. Concurrent
+    calls to a server share one HTTP/2 connection. A supplied Req connection,
+    adapter or plug chooses its own protocol, so it cannot be combined with
+    `http1_only: true`.
   * `timeout` - End-to-end request timeout in milliseconds. Covers the entire
     request lifecycle: connection, TLS handshake, sending the request body, and
     reading the response. Defaults to 60 seconds. Set to `nil` to disable the

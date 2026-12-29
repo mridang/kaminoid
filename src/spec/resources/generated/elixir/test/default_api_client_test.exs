@@ -1606,18 +1606,88 @@ defmodule PetstoreClient.DefaultApiClientTest do
   end
 
   @tag bhv: "langelixir881"
-  test "a request body over 32768 bytes is sent over HTTP/1.1 and arrives whole" do
-    url = System.fetch_env!("HTTP2_URL") <> "/test/echo"
-    payload = String.duplicate("0123456789abcdef", 8192)
+  test "a large request body, of known and of unknown length, is sent over HTTP/2 and arrives whole" do
+    # Well over the 65,535 bytes of HTTP/2's initial flow-control window.
+    piece = String.duplicate("0123456789abcdef", 4096)
+    payload = String.duplicate(piece, 16)
     headers = %{"Content-Type" => "application/octet-stream"}
-    client = alpn_client()
 
-    for body <- [PetstoreClient.BodySource.of(payload), PetstoreClient.BodySource.once([payload])] do
-      response = PetstoreClient.DefaultApiClient.send_request(client, :post, url, headers, body)
+    for {client, url} <- [
+          {alpn_client(), System.fetch_env!("HTTP2_URL")},
+          {alpn_client(proxy: System.fetch_env!("PROXY_URL")),
+           System.fetch_env!("HTTP2_INTERNAL_URL")}
+        ],
+        body <- [
+          payload,
+          PetstoreClient.BodySource.of(payload),
+          PetstoreClient.BodySource.once(Stream.map(1..16, fn _ -> piece end))
+        ] do
+      response =
+        PetstoreClient.DefaultApiClient.send_request(
+          client,
+          :post,
+          url <> "/test/echo",
+          headers,
+          body
+        )
 
-      assert PetstoreClient.ResponseHeaders.get(response.headers, "x-protocol") == "HTTP/1.1"
+      assert PetstoreClient.ResponseHeaders.get(response.headers, "x-protocol") == "HTTP/2.0"
       assert Jason.decode!(response.body)["body"] == payload
     end
+  end
+
+  @tag bhv: "langelixir882"
+  test "concurrent calls share one HTTP/2 connection, and another is opened when the server takes no more streams" do
+    url = System.fetch_env!("HTTP2_URL")
+    port = URI.parse(url).port
+    # A CA file of its own gives this test connections no other client uses.
+    ca = Path.join(System.tmp_dir!(), "alpn-ca-#{System.unique_integer([:positive])}.pem")
+    File.cp!(System.fetch_env!("CA_CERT_PATH"), ca)
+    on_exit(fn -> File.rm(ca) end)
+
+    client =
+      PetstoreClient.DefaultApiClient.new(PetstoreClient.TransportOptions.new(ca_cert_path: ca))
+
+    connections = fn ->
+      Enum.filter(Port.list(), fn socket ->
+        match?({:ok, {_address, ^port}}, :inet.peername(socket))
+      end)
+    end
+
+    concurrently = fn calls, path ->
+      1..calls
+      |> Task.async_stream(fn _ -> protocol_of(client, url <> path) end,
+        max_concurrency: calls,
+        timeout: 30_000
+      )
+      |> Enum.map(fn {:ok, protocol} -> protocol end)
+      |> Enum.uniq()
+    end
+
+    before = connections.()
+    assert concurrently.(50, "") == ["HTTP/2.0"]
+    assert length(connections.() -- before) == 1
+
+    # nginx takes 128 concurrent streams on a connection.
+    slow = fn _ ->
+      PetstoreClient.DefaultApiClient.send_request(client, :get, url <> "/test/slow", %{}, nil).status_code
+    end
+
+    assert 1..200 |> Task.async_stream(slow, max_concurrency: 200, timeout: 30_000) |> Enum.uniq() ==
+             [ok: 200]
+
+    assert length(connections.() -- before) == 2
+  end
+
+  @tag bhv: "langelixir883"
+  test "an error status that comes before a large request body is sent ends the call with that status" do
+    url = System.fetch_env!("HTTP2_URL") <> "/alpn/missing/upload"
+    payload = String.duplicate("0123456789abcdef", 262_144)
+
+    response =
+      PetstoreClient.DefaultApiClient.send_request(alpn_client(), :post, url, %{}, payload)
+
+    assert response.status_code == 404
   end
 
   @tag bhv: "alpn012"

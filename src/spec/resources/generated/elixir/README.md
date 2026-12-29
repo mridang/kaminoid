@@ -296,7 +296,7 @@ Pass Req options such as an `:adapter` or a `:plug` through `TransportOptions.ne
 
 ### HTTP/2
 
-An `https` URL uses HTTP/2 when the server offers it, and HTTP/1.1 otherwise. A plain `http` URL uses HTTP/1.1. `TransportOptions.new(http1_only: true)` keeps every call on HTTP/1.1. A supplied HTTP client chooses its own protocol, so it cannot be combined with `http1_only`. A request body that is longer than 32,768 bytes, or whose length is not known, is sent over HTTP/1.1, because Req's pool that falls back to HTTP/1.1 cannot wait for HTTP/2 flow control.
+An `https` URL uses HTTP/2 when the server offers it, and HTTP/1.1 otherwise. A plain `http` URL uses HTTP/1.1. `TransportOptions.new(http1_only: true)` keeps every call on HTTP/1.1. A supplied HTTP client chooses its own protocol, so it cannot be combined with `http1_only`.
 
 ### Testing your code
 
