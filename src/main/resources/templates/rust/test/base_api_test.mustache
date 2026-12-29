@@ -621,7 +621,7 @@ async fn the_first_invalid_call_option_is_the_one_reported() {
     let api = PetApi::new(client.clone(), config, None);
 
     let options = GetPetByIdOptions::new().timeout(std::time::Duration::ZERO).raw_query("%zz");
-    let err = api.get_pet_by_id(7, None, Some(&options)).await.err().expect("the call options must be refused");
+    let err = api.get_pet_by_id(7, None, Some(&options)).await.expect_err("the call options must be refused");
     assert_eq!(Some(&ConfigurationException::InvalidTimeout(0)), err.downcast_ref::<ConfigurationException>());
     assert!(client.captured_body.lock().unwrap().is_none(), "nothing may be sent for an invalid call");
 }

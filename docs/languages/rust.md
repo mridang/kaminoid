@@ -83,7 +83,7 @@ The twelve generators register these options once and read them the same way (D1
 | `homepageUrl` | `repositoryUrl` | URL of the project home page, written to the same places |
 | `documentationUrl` | none | URL of the documentation, written to the same places |
 | `issueTrackerUrl` | none | URL of the issue tracker, written to the same places |
-| `authors` | the contact of the document, where the manifest has an author | names of the authors, separated by commas |
+| `authors` | the contact of the document, which the manifest and the README name as the author | names of the authors, separated by commas |
 | `licenseId` | the license of the document, else `MIT` | SPDX identifier of the package license; it is also read under the name `license` |
 | `licenseUrl` | the one of the document, else derived from `licenseId` | URL of the license text |
 | `clientClassName` | `Client` | name of the client facade |

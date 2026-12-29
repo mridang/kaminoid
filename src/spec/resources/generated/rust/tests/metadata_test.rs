@@ -1499,8 +1499,7 @@ fn the_error_handling_example_ends_with_the_base_error_arm() {
         .expect("the guide has the error handling example");
     let last_arm = body
         .lines()
-        .filter(|line| line.trim_start().starts_with("Err("))
-        .last()
+        .rfind(|line| line.trim_start().starts_with("Err("))
         .expect("the example has an error arm");
     assert!(
         last_arm.trim_start().starts_with("Err(e) => match"),
@@ -1850,4 +1849,14 @@ fn genuine_examples_declared_in_the_spec_are_still_documented() {
 fn the_repository_link_is_declared_in_the_manifest_and_the_readme() {
     let readme = read_root_file("README.md");
     let manifest = read_root_file("Cargo.toml");
+    let declared = manifest
+        .lines()
+        .find_map(|line| line.strip_prefix("repository = \"")?.strip_suffix('"'));
+    let listed = readme
+        .lines()
+        .find_map(|line| line.strip_prefix("- Repository: <")?.strip_suffix('>'));
+    assert_eq!(
+        declared, listed,
+        "the manifest and the README name different repositories"
+    );
 }

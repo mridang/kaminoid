@@ -1611,20 +1611,16 @@ async fn a_custom_authenticator_receives_the_scopes_of_an_operation() {
         asked: asked.clone(),
     };
     let config = ConfigurationBuilder::new().base_url(host).build();
-    let api = PetApi::new(
+    let api = AdoptionsApi::new(
         Arc::new(DefaultApiClient::new(None)),
         config,
         Some(Arc::new(authenticator)),
     );
-    let pet = Pet::new(
-        "Rex".to_string(),
-        HashSet::from(["http://example.com/rex.jpg".to_string()]),
-    );
-    let _ = api.add_pet(pet, None).await;
+    let _ = api.get_adoption(uuid::Uuid::nil(), None).await;
 
     let asked = asked.lock().unwrap();
     assert!(
-        asked.iter().any(|scope| scope == "write:pets"),
+        asked.iter().eq(["adoptions:read"]),
         "the scopes asked for were {:?}",
         asked
     );

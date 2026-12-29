@@ -11,7 +11,7 @@
 
 use std::collections::HashMap;
 
-use petstore::{ConfigurationBuilder, ConfigurationException, ServerConfiguration, ServerVariable};
+use petstore::{ConfigurationException, ServerConfiguration, ServerVariable};
 
 fn server_with_vars() -> ServerConfiguration {
     let mut variables = HashMap::new();

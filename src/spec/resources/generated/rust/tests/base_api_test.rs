@@ -775,8 +775,7 @@ async fn the_first_invalid_call_option_is_the_one_reported() {
     let err = api
         .get_pet_by_id(7, None, Some(&options))
         .await
-        .err()
-        .expect("the call options must be refused");
+        .expect_err("the call options must be refused");
     assert_eq!(
         Some(&ConfigurationException::InvalidTimeout(0)),
         err.downcast_ref::<ConfigurationException>()

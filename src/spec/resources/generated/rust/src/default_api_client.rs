@@ -596,6 +596,9 @@ impl DefaultApiClient {
                 if let Some(payload) = &next_body {
                     redirect_builder = attach_payload(redirect_builder, payload).await?;
                 }
+                /* The answered hop is released before the next one is sent, so an
+                 * unread redirect body never holds its connection open. */
+                drop(response);
                 response = send_hop(redirect_builder, deadline, streaming, clock.as_ref()).await?;
                 current_url = Some(next_url);
                 current_method = next_method;
