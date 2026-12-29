@@ -119,7 +119,7 @@ function assertHeaderRefused(string $url, string $value, string $message): void
 {
     foreach (headerSends($value) as [$client, $headers]) {
         expect(fn () => $client->sendRequest('GET', $url, $headers, null))
-            ->toThrow(function (\Throwable $e) use ($message): void {
+            ->toThrow(function (\Exception $e) use ($message): void {
                 expect($e)->toBeInstanceOf(\InvalidArgumentException::class);
                 expect($e->getMessage())->toBe($message);
             });
