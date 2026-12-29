@@ -19,12 +19,14 @@ public class PetApiTest
     private readonly PetApi _api;
     private readonly IAuthenticator _auth;
     private readonly string _baseUrl;
+    private readonly string _http2Url;
     private readonly Configuration _config;
 
     public PetApiTest(Test.ChasmFixture chasm)
     {
         var baseUrl = chasm.BaseUrl;
         _baseUrl = baseUrl;
+        _http2Url = chasm.Http2Url;
         _auth = new BearerAuthenticator(baseUrl, "test-token");
         var config = Configuration.Builder()
             .BaseUrl(baseUrl)
@@ -3481,5 +3483,55 @@ public class PetApiTest
 
         Assert.Same(refusal, thrown);
         Assert.Null(client.CapturedUrl);
+    }
+
+    private static PetApi AlpnApi(DefaultApiClient client, string baseUrl, ICallHook? hook = null) =>
+        new(client, new Configuration(baseUrl, null, hook));
+
+    /* The test CA is pinned, so TLS runs the normal verification path. */
+    private static DefaultApiClient AlpnClient(int maxRetries) =>
+        new(TransportOptions.Builder()
+            .CaCertPath(Path.Combine(Directory.GetCurrentDirectory(), "Test", "Resources", "certs", "ca.pem"))
+            .MaxRetries(maxRetries)
+            .Build());
+
+    /* Counts the retries of the calls it observes. */
+    private sealed class RetryCounter : ICallHook, ICallObserver
+    {
+        public int Retries { get; private set; }
+
+        public ICallObserver? Start(CallInfo info, IDictionary<string, string> headers) => this;
+
+        public void Retry(RetryInfo info) => Retries++;
+
+        public void Finish(CallOutcome outcome) { }
+    }
+
+    [Fact(DisplayName = "an error status over HTTP/2 raises the same API error with its status code as over HTTP/1.1")]
+    [Trait("bhv", "alpn006")]
+    public async {{builtin.Task}} AnErrorStatusOverHTTP2RaisesTheSameAPIErrorWithItsStatusCodeAsOverHTTP11()
+    {
+        using DefaultApiClient client = AlpnClient(0);
+
+        var ex = await Assert.ThrowsAsync<{{packageName}}.Errors.NotFoundException>(
+            () => AlpnApi(client, _http2Url + "/alpn/missing").GetPetByIdAsync(1));
+
+        Assert.Equal(404, ex.StatusCode);
+        Assert.Equal("HTTP/2.0", ex.ResponseHeaders!.FirstValue("x-protocol"));
+    }
+
+    [Fact(DisplayName = "a retryable status received over HTTP/2 is retried")]
+    [Trait("bhv", "alpn009")]
+    public async {{builtin.Task}} ARetryableStatusReceivedOverHTTP2IsRetried()
+    {
+        using DefaultApiClient client = AlpnClient(1);
+        var counter = new RetryCounter();
+
+        var ex = await Assert.ThrowsAnyAsync<ApiException>(
+            () => AlpnApi(client, _http2Url + "/alpn/unavailable", counter).GetPetByIdAsync(1));
+
+        Assert.Equal(503, ex.StatusCode);
+        Assert.Equal("HTTP/2.0", ex.ResponseHeaders!.FirstValue("x-protocol"));
+        Assert.Equal(1, counter.Retries);
     }
 }

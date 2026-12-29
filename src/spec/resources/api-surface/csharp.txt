@@ -6112,6 +6112,7 @@ PetstoreClient.TransportOptions: public System.Threading.CancellationToken Cance
 PetstoreClient.TransportOptions: public System.TimeProvider TimeProvider { get; }
 PetstoreClient.TransportOptions: public bool CompressRequests { get; }
 PetstoreClient.TransportOptions: public bool FollowRedirects { get; }
+PetstoreClient.TransportOptions: public bool Http1Only { get; }
 PetstoreClient.TransportOptions: public bool InjectRequestId { get; }
 PetstoreClient.TransportOptions: public bool Jitter { get; }
 PetstoreClient.TransportOptions: public bool VerifySsl { get; }
@@ -6137,6 +6138,7 @@ PetstoreClient.TransportOptionsBuilder: public PetstoreClient.TransportOptionsBu
 PetstoreClient.TransportOptionsBuilder: public PetstoreClient.TransportOptionsBuilder DefaultHeader(string name, string value)
 PetstoreClient.TransportOptionsBuilder: public PetstoreClient.TransportOptionsBuilder DefaultHeaders(System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<string, string>> headers)
 PetstoreClient.TransportOptionsBuilder: public PetstoreClient.TransportOptionsBuilder FollowRedirects(bool followRedirects)
+PetstoreClient.TransportOptionsBuilder: public PetstoreClient.TransportOptionsBuilder Http1Only(bool http1Only)
 PetstoreClient.TransportOptionsBuilder: public PetstoreClient.TransportOptionsBuilder HttpClient(System.Net.Http.HttpClient? httpClient)
 PetstoreClient.TransportOptionsBuilder: public PetstoreClient.TransportOptionsBuilder HttpMessageHandler(System.Net.Http.HttpMessageHandler? httpMessageHandler)
 PetstoreClient.TransportOptionsBuilder: public PetstoreClient.TransportOptionsBuilder IdempotencyHeader(string? idempotencyHeader)
