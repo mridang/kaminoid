@@ -4,8 +4,6 @@ require 'test_helper'
 require 'json'
 
 describe 'Metadata' do
-  parallelize_me!
-
   # bhv: misc092
   it 'properties are read and matched only by their wire name never by the SDKs attribute name' do
     metadata = Petstore::Client::ObjectSerializer.deserialize('{"createdAt":"2024-01-15T10:00:00Z"}', 'Metadata')
@@ -118,8 +116,6 @@ describe 'Metadata' do
 end
 
 describe 'Metadata', 'typed additional properties' do
-  parallelize_me!
-
   serializer = Petstore::Client::ObjectSerializer
   failure = Petstore::Client::Errors::SerializationException
 
@@ -191,8 +187,6 @@ describe 'Metadata', 'typed additional properties' do
 end
 
 describe 'Metadata', 'with' do
-  parallelize_me!
-
   # bhv: models012
   it 'the string form shows the fields and the additional properties map' do
     metadata = Petstore::Client::Models::Metadata.new(
@@ -220,8 +214,6 @@ describe 'Metadata', 'with' do
 end
 
 describe 'Metadata', 'round-trip and constants' do
-  parallelize_me!
-
   # bhv: models011
   it 'a round trip preserves the additional properties of a model' do
     metadata = Petstore::Client::Models::Metadata.new(
@@ -254,8 +246,6 @@ describe 'Metadata', 'round-trip and constants' do
 end
 
 describe 'Department', 'value equality' do
-  parallelize_me!
-
   build = lambda do |lead_name|
     Petstore::Client::Models::Department.new(
       name: 'Ops',
@@ -305,8 +295,6 @@ describe 'Department', 'value equality' do
 end
 
 describe 'generated file header' do
-  parallelize_me!
-
   # bhv: models006
   it 'file header prints the info description without backslash escaped quotes' do
     path = String(Object.const_source_location(Petstore::Client::Models::Metadata.name)&.first)
@@ -316,8 +304,6 @@ describe 'generated file header' do
 end
 
 describe 'gem manifest' do
-  parallelize_me!
-
   # manifest-description-missing: the published gemspec must carry a
   # non-empty description (wired from the spec's appDescription, with a
   # generated fallback) so the gem does not publish with an empty
@@ -377,8 +363,6 @@ describe 'gem manifest' do
 end
 
 describe 'Metadata', 'copy, equality and enum contract' do
-  parallelize_me!
-
   # bhv: models013
   it 'a newly built models additional properties start as an empty collection never null' do
     _(Petstore::Client::Models::Metadata.new.additional_properties).must_equal({})
@@ -468,8 +452,6 @@ describe 'Metadata', 'copy, equality and enum contract' do
 end
 
 describe 'Metadata', 'copies and equality' do
-  parallelize_me!
-
   # bhv: misc139
   it 'a collection passed into a model is copied so later source changes do not reach it' do
     source = { 'owner' => 'team-a' }

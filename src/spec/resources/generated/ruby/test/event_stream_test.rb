@@ -30,8 +30,6 @@ end
 # The line splitter, the server-sent events parser and the two stream types
 # over canned bytes.
 describe 'Petstore::Client::EventStream' do
-  parallelize_me!
-
   def bytes(text, status: 200, headers: { 'content-type' => 'text/event-stream' })
     Petstore::Client::ByteStream.new(status_code: status, headers: headers, source: StringIO.new(text))
   end

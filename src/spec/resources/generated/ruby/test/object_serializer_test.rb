@@ -129,8 +129,6 @@ module Petstore::Client
 end
 
 describe Petstore::Client::ObjectSerializer do
-  parallelize_me!
-
   describe 'PasswordParameter' do
     # bhv: secretparam001
     it 'a password parameter is sent as its plain value and shows the placeholder in its text' do
@@ -3213,8 +3211,6 @@ describe Petstore::Client::ObjectSerializer do
 end
 
 describe Petstore::Client::ObjectSerializer, 'wire contract for scalars, containers and models' do
-  parallelize_me!
-
   # bhv: serialization001
   it 'the text form of an enum member is exactly its declared wire value' do
     _(Petstore::Client::Models::Availability::ON_HOLD.to_s).must_equal('on-hold')
@@ -3645,8 +3641,6 @@ describe Petstore::Client::ObjectSerializer, 'wire contract for scalars, contain
 end
 
 describe Petstore::Client::ObjectSerializer, 'schema defaults, nullable values, duration bounds and wire names' do
-  parallelize_me!
-
   # bhv: serialization020
   it 'a field the caller leaves unset is written with its schema default value' do
     model = Petstore::Client::Models::TestDefaultsModel.new({})

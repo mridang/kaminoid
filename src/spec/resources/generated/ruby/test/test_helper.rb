@@ -57,13 +57,32 @@ Minitest::Reporters.use! [
 require 'minitest/autorun'
 require 'minitest/pride'
 
-# Run parallelizable test classes (those that call `parallelize_me!`) across
+# Run the test classes across
 # all available CPU cores. The previous attempt at this failed because rake
 # exited 1: Minitest.after_run hooks were running in the wrong order (network
 # removal before container stops). That ordering is now fixed below — the
 # CHASM.stop re-registration runs LAST (so via Minitest's LIFO it fires
 # FIRST), detaching the container before PROXY_NETWORK.remove is invoked.
 Minitest.parallel_executor = Minitest::Parallel::Executor.new(Etc.nprocessors)
+
+# Runs the tests of a class one after the other, on the thread of the class.
+module Sequential
+  def run_one_method(klass, method_name, reporter)
+    reporter.prerecord(klass, method_name)
+    reporter.record(Minitest.run_one_method(klass, method_name))
+  end
+end
+
+# Every test class runs in parallel. A block that changes something the whole
+# process shares calls `sequential!`: it then runs alone, on the main thread.
+class Minitest::Test
+  parallelize_me!
+
+  def self.sequential!
+    i_suck_and_my_tests_are_order_dependent!
+    extend Sequential
+  end
+end
 
 require 'testcontainers'
 require 'docker'

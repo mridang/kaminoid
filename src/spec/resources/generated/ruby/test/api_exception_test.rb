@@ -15,8 +15,6 @@ class TaggedErrorFactory
 end
 
 describe Petstore::Client::Errors::ApiException do
-  parallelize_me!
-
   # bhv: errors004
   it 'exposes status code message body headers error body' do
     err = Petstore::Client::Errors::ApiException.new(

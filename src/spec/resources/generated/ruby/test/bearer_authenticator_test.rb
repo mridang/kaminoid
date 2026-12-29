@@ -13,8 +13,6 @@ require 'minitest/autorun'
 require 'petstore_client'
 
 describe Petstore::Client::Auth::BearerAuthenticator do
-  parallelize_me!
-
   # bhv: misc017
   it 'a construction error for rejected credentials never includes the rejected value' do
     secret = 'bad-token-value-42'
@@ -367,8 +365,6 @@ describe Petstore::Client::Auth::BearerAuthenticator do
 end
 
 describe 'BearerAuthenticator', 'token refusal at construction' do
-  parallelize_me!
-
   # bhv: auth009
   it 'an empty or control character key or token is refused however it is supplied' do
     _(lambda {

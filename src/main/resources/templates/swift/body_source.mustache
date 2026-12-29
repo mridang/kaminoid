@@ -470,6 +470,46 @@ final class StreamChunks: BodyChunks, @unchecked Sendable {
     }
 }
 
+/// Makes the URLSession calls that wait for a session's work queue, away from
+/// Swift's cooperative threads. On Linux every session shares one serial queue,
+/// and that queue waits inside a streamed upload until the next chunk is there.
+/// A cooperative thread may be what has to produce it, so none may wait here.
+enum SessionCalls {
+  private static let starts = DispatchQueue(label: "session-starts")
+  private static let controls = DispatchQueue(label: "session-controls")
+
+  /// Creates and starts a task.
+  static func start<T: Sendable>(_ work: @escaping @Sendable () -> T) async -> T {
+    await withCheckedContinuation { continuation in
+      starts.async { continuation.resume(returning: work()) }
+    }
+  }
+
+  /// Creates a task whose creator does not wait for it.
+  static func later(_ work: @escaping @Sendable () -> Void) {
+    starts.async(execute: work)
+  }
+
+  /// Resumes, suspends or cancels a task, in the order asked.
+  static func control(_ work: @escaping @Sendable () -> Void) {
+    controls.async(execute: work)
+  }
+}
+
+#if !canImport(Darwin)
+  /// Runs the caller's `AsyncSequence` off Swift's cooperative threads, so that
+  /// an upload gets its next chunk even when all of them are busy or blocked.
+  private final class SourceExecutor: TaskExecutor {
+    static let shared = SourceExecutor()
+    private let queue = DispatchQueue(label: "body-source", attributes: .concurrent)
+
+    func enqueue(_ job: consuming ExecutorJob) {
+      let pending = UnownedJob(job)
+      queue.async { pending.runSynchronously(on: self.asUnownedTaskExecutor()) }
+    }
+  }
+#endif
+
 /// Reads an `AsyncSequence` of `Data` one chunk at a time, on demand, so that
 /// the sequence is never read ahead of the connection.
 final class SequenceChunks: BodyChunks, @unchecked Sendable {
@@ -487,7 +527,7 @@ final class SequenceChunks: BodyChunks, @unchecked Sendable {
         let done = DispatchSemaphore(value: 0)
         let outcome = ChunkOutcome()
         let advance = self.advance
-        let task = {{builtin.Task}} {
+        let work: @Sendable () async -> Void = {
             do {
                 outcome.set(.success(try await advance()))
             } catch {
@@ -495,6 +535,11 @@ final class SequenceChunks: BodyChunks, @unchecked Sendable {
             }
             done.signal()
         }
+        #if canImport(Darwin)
+          let task = {{builtin.Task}}(operation: work)
+        #else
+          let task = {{builtin.Task}}(executorPreference: SourceExecutor.shared, operation: work)
+        #endif
         let stopped: Bool = lock.withLock {
             current = task
             return cancelled

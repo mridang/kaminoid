@@ -13,8 +13,6 @@ require 'minitest/autorun'
 require 'petstore_client'
 
 describe Petstore::Client::ServerVariable do
-  parallelize_me!
-
   # bhv: servers017
   it 'exposes the default value description and enum values' do
     var = Petstore::Client::ServerVariable.new(default_value: 'prod')
@@ -69,8 +67,6 @@ describe Petstore::Client::ServerVariable do
 end
 
 describe Petstore::Client::ServerVariable, 'allowed values are not shared with the caller' do
-  parallelize_me!
-
   # bhv: servers026
   it 'changing the allowed values a server variable was built from does not change them' do
     allowed = %w[eu us]

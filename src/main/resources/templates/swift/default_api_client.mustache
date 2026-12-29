@@ -634,8 +634,13 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
             var next = request
             var followed = 0
             while true {
-                let task = transfer.start(
-                    next, in: streamSession, hops: followed, onTask: !ownsSession, source: streamed)
+                let outgoing = next
+                let hops = followed
+                let onTask = !ownsSession
+                let task = await SessionCalls.start {
+                    transfer.start(
+                      outgoing, in: streamSession, hops: hops, onTask: onTask, source: streamed)
+                }
                 let received = try await transfer.awaitResponse()
                 if let refusal = policy.takeRedirectError(for: task) {
                     throw refusal
@@ -1909,21 +1914,37 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
             }
 
             func cancel() {
-                let current: URLSessionTask? = lock.withLock {
+                lock.withLock {
                     cancelled = true
-                    return finished ? nil : task
                 }
+                SessionCalls.control { self.cancelUnfinished() }
+            }
+
+            /// Checked when the cancel is made, not when it was asked for.
+            private func cancelUnfinished() {
+                let current: URLSessionTask? = lock.withLock { finished ? nil : task }
                 current?.cancel()
             }
 
             /// The deadline passed: cancel the task and remember why.
             func expire() {
-                let current: URLSessionTask? = lock.withLock {
+                lock.withLock {
                     expired = true
                     cancelled = true
-                    return finished ? nil : task
                 }
-                current?.cancel()
+                SessionCalls.control { self.cancelUnfinished() }
+            }
+
+            var isCancelled: Bool {
+              lock.withLock { cancelled }
+            }
+
+            /// The response came after the deadline, ahead of the timer or its cancel.
+            func overran() {
+              lock.withLock {
+                expired = true
+                cancelled = true
+              }
             }
 
             var didExpire: Bool {
@@ -1935,6 +1956,7 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
             }
         }
         let box = TaskBox()
+        let started = ContinuousClock.now
         /* One end-to-end deadline for the whole call, redirect hops included.
            Darwin's `timeoutIntervalForResource` already behaves that way, but
            Foundation on Linux restarts its timers on every redirect hop, so
@@ -1950,8 +1972,19 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
             return try await withTaskCancellationHandler {
                 try await withCheckedThrowingContinuation {
                     (continuation: CheckedContinuation<(Data, URLResponse, URLSessionTask), Error>) in
+                  SessionCalls.later {
                     let complete: @Sendable (Data?, URLResponse?, Error?) -> Void = { data, response, error in
                         box.finish()
+                        /* A fake clock decides for itself when the deadline passed. */
+                        if let limit = deadline, !(clock is DeadlineClock),
+                          started.duration(to: .now) >= .seconds(limit)
+                        {
+                          box.overran()
+                        }
+                        if box.isCancelled {
+                          continuation.resume(throwing: URLError(.cancelled))
+                          return
+                        }
                         if let error = error {
                             /* A body URLSession could not decode arrived with a
                                response; keep that response so the caller can
@@ -2003,6 +2036,7 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
                     }
 #endif
                     task.resume()
+                  }
                 }
             } onCancel: {
                 box.cancel()

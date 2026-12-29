@@ -4,8 +4,6 @@ require 'test_helper'
 require 'petstore/client/secret_string'
 
 describe Petstore::Client::SecretString do
-  parallelize_me!
-
   # bhv: secretstring001
   it 'every default text form prints the placeholder and never the value' do
     secret = Petstore::Client::SecretString.new('hunter2')

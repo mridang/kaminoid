@@ -129,8 +129,6 @@ module {{moduleName}}
 end
 
 describe {{moduleName}}::ObjectSerializer do
-  parallelize_me!
-
   describe 'PasswordParameter' do
     # bhv: secretparam001
     it 'a password parameter is sent as its plain value and shows the placeholder in its text' do
@@ -3219,8 +3217,6 @@ describe {{moduleName}}::ObjectSerializer do
 end
 
 describe {{moduleName}}::ObjectSerializer, 'wire contract for scalars, containers and models' do
-  parallelize_me!
-
   # bhv: serialization001
   it 'the text form of an enum member is exactly its declared wire value' do
     _({{moduleName}}::Models::Availability::ON_HOLD.to_s).must_equal('on-hold')
@@ -3652,8 +3648,6 @@ describe {{moduleName}}::ObjectSerializer, 'wire contract for scalars, container
 end
 
 describe {{moduleName}}::ObjectSerializer, 'schema defaults, nullable values, duration bounds and wire names' do
-  parallelize_me!
-
   # bhv: serialization020
   it 'a field the caller leaves unset is written with its schema default value' do
     model = {{moduleName}}::Models::TestDefaultsModel.new({})

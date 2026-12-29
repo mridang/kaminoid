@@ -1,5 +1,5 @@
 defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManagerTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   # A clock the test moves forward itself. Its state is the named agent `FakeClock`, started per
   # test, so the module is not run concurrently.

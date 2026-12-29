@@ -75,8 +75,6 @@ class ReleaseRecordingApiClient < Petstore::Client::DefaultApiClient
 end
 
 describe 'DefaultApiClientUnit' do
-  parallelize_me!
-
   def stub_connection(stubs, klass = Faraday::Connection)
     klass.new('http://localhost') { |f| f.adapter :test, stubs }
   end

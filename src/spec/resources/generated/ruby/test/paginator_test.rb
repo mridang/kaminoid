@@ -22,8 +22,6 @@ end
 # The lists that come one page at a time, read from an in-process server that answers
 # by the cursor it is asked for.
 describe Petstore::Client::Paginator do
-  parallelize_me!
-
   def pet_json(name)
     %({"id":1,"name":"#{name}","photoUrls":[]})
   end

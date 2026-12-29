@@ -489,6 +489,7 @@ Where the id, offset and page-number runtime lives: `ofCursor(..., hasMore:)`, `
 - `etc/ci-local.sh check Swift`
 - `etc/ci-local.sh check --quick Swift` (no integration specs)
 - `./gradlew verify -Pgroups=swift`
+- On Linux every `URLSession` shares one serial queue, which waits inside a streamed upload until the next chunk is there. Never create, resume or cancel a task on a cooperative thread: go through `SessionCalls` (`body_source.mustache`). Only `DefaultApiClientUnitTests` stays `.serialized`, because its timeout tests measure real time and its upload tests stall that queue.
 - Inside a generated client: `swift build`, `swift-format lint --strict --recursive Sources Tests`, `swift test --parallel --enable-swift-testing --disable-xctest`.
 
 ## Gate lessons (what broke the gate and how to avoid it)

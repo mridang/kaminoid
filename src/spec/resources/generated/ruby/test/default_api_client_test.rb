@@ -8,8 +8,6 @@ require 'timeout'
 require 'test_helper'
 
 describe Petstore::Client::DefaultApiClient do
-  parallelize_me!
-
   describe 'TLS verification disabled' do
     # bhv: misc266
     it 'default headers the caller supplies replace the SDK user agent and request id on the wire' do
@@ -1869,6 +1867,8 @@ end
 # These tests change the environment of the whole process, so they are not
 # parallelized: Minitest runs them before any test that is.
 describe Petstore::Client::DefaultApiClient, 'with proxy variables in the environment' do
+  sequential!
+
   # bhv: misc271
   it 'with no proxy configured the client connects directly even when a proxy variable is set' do
     chasm_url = ENV.fetch('CHASM_HTTP_URL')

@@ -4,8 +4,6 @@ require 'minitest/autorun'
 require 'petstore_client'
 
 describe Petstore::Client::TransportOptions do
-  parallelize_me!
-
   # bhv: misc180
   it 'the inspect form shows the values of default headers whose names are not sensitive' do
     options = Petstore::Client::TransportOptions.builder
@@ -608,8 +606,6 @@ describe Petstore::Client::TransportOptions do
 end
 
 describe Petstore::Client::TransportOptions, 'builder entry point and printable form' do
-  parallelize_me!
-
   # bhv: options058
   it 'an injected HTTP client is none unless supplied and a supplied one is kept as the same instance' do
     conn = Faraday.new('http://localhost')

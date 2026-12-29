@@ -15,8 +15,6 @@ require 'json'
 require 'petstore_client'
 
 describe Petstore::Client::Auth::OAuth::OAuth2ImplicitAuthenticator do
-  parallelize_me!
-
   let(:auth) do
     Petstore::Client::Auth::OAuth::OAuth2ImplicitAuthenticator.new(
       'https://api.example.com',

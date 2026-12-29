@@ -39,8 +39,6 @@ class FakeAuthCodeClient
 end
 
 describe Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
-  parallelize_me!
-
   let(:auth) do
     Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator.new(
       'https://api.example.com',

@@ -13,8 +13,6 @@ require 'minitest/autorun'
 require 'petstore_client'
 
 describe Petstore::Client::Auth::BasicAuthenticator do
-  parallelize_me!
-
   # bhv: authsecret001
   it 'a secret password is accepted like the plain password and sent as its value' do
     auth = Petstore::Client::Auth::BasicAuthenticator.new('https://api.example.com', 'alice', Petstore::Client::SecretString.new('s3cret'))
@@ -130,8 +128,6 @@ describe Petstore::Client::Auth::BasicAuthenticator do
 end
 
 describe Petstore::Client::Auth::BearerAuthenticator do
-  parallelize_me!
-
   # bearer-no-empty-token-guard
 
   # bhv: authbearer027
@@ -150,8 +146,6 @@ describe Petstore::Client::Auth::BearerAuthenticator do
 end
 
 describe Petstore::Client::Auth::ApiKeyAuthenticator do
-  parallelize_me!
-
   # authenticator-secret-in-default-string-repr
   # bhv: authapikey026
   it 'an API key authenticator does not leak its key in its default debug output' do
@@ -195,8 +189,6 @@ describe Petstore::Client::Auth::ApiKeyAuthenticator do
 end
 
 describe Petstore::Client::Auth::BasicAuthenticator, 'refusal names the offending part' do
-  parallelize_me!
-
   # bhv: errors081
   it 'a credential refused at construction names whether the username or password is wrong' do
     error = assert_raises(ArgumentError) do
@@ -229,8 +221,6 @@ describe Petstore::Client::Auth::BasicAuthenticator, 'refusal names the offendin
 end
 
 describe Petstore::Client::Auth::DigestAuthenticator do
-  parallelize_me!
-
   # The example of RFC 7616 section 3.9.1.
   def rfc_nonce
     '7ypf/xlj9XXwfDPEoM4URrv/xwf94BcCAzFZH4GiTo0v'

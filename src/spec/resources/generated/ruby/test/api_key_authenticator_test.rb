@@ -13,8 +13,6 @@ require 'minitest/autorun'
 require 'petstore_client'
 
 describe Petstore::Client::Auth::ApiKeyAuthenticator do
-  parallelize_me!
-
   # bhv: misc205
   it 'when a credential is found nowhere the error names the variable that should supply it' do
     prefix = Petstore::Client::Auth::BaseAuthenticator::ENV_PREFIX
