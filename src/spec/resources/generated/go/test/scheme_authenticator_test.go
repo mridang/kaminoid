@@ -2633,7 +2633,7 @@ func TestSchemeAuthenticator_PetStoreBasicAuthenticatorASchemeAuthenticatorFails
 
 // A per-scheme basic wrapper emits the same Authorization header as the base authenticator it wraps.
 // bhv: authbasic019
-func TestSchemeAuthenticator_GeneratedBasicSchemeWrappersEmitTheSameBasicHeaderAsTheBaseAuthenticator(t *testing.T) {
+func TestSchemeWrapper_GeneratedBasicSchemeWrappersEmitTheSameBasicHeaderAsTheBaseAuthenticator(t *testing.T) {
 	base, err := auth.NewBasicAuthenticator(schemeHost, schemeArgValue("username"), schemeArgValue("password"))
 	if err != nil {
 		t.Fatalf("unexpected error from NewBasicAuthenticator: %v", err)

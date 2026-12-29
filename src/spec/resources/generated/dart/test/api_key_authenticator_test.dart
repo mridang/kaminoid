@@ -137,7 +137,7 @@ void main() {
     );
 
     test(
-      'a key from a provider function that is unusable is refused when the request gets it',
+      'a key that a provider function returns is refused when it is unusable',
       tags: ['merged085'],
       () {
         var calls = 0;

@@ -59,7 +59,7 @@ class TestBearerAuthenticator:
         assert lookalike.get_auth_headers()['Authorization'] == 'Bearer bearerxyz'
 
     @pytest.mark.bhv("auth037")
-    def test_a_token_provider_is_asked_again_for_each_request(self) -> None:
+    def test_a_token_or_credentials_provider_is_asked_again_for_each_request(self) -> None:
         tokens = iter(['first', 'second'])
         auth = BearerAuthenticator(host='https://api.example.com', token_provider=lambda: next(tokens))
 
@@ -74,7 +74,7 @@ class TestBearerAuthenticator:
         assert 'Injected' not in str(exc_info.value)
 
     @pytest.mark.bhv("merged233")
-    def test_a_provider_token_read_concurrently_is_the_same_for_every_reader(self) -> None:
+    def test_concurrent_reads_of_a_token_provider_each_receive_the_same_token(self) -> None:
         import concurrent.futures
 
         auth = BearerAuthenticator(host='https://api.example.com', token_provider=lambda: 'shared')
@@ -106,16 +106,16 @@ class TestBearerAuthenticator:
 
     @pytest.mark.bhv("authbearer005")
     def test_empty_token_is_rejected_at_construction(self) -> None:
-        # bearer-no-empty-token-guard: an empty token would emit a bare
-        # "Authorization: Bearer " header and send the request unauthenticated,
-        # so construction must reject it.
-        with pytest.raises(ValueError, match='Bearer token must not be empty'):
-            BearerAuthenticator(host='https://api.example.com', token='')
+        with pytest.raises(ValueError) as error:
+            BearerAuthenticator(host="https://api.example.com", token="")
+        assert str(error.value) == "Bearer token must not be empty"
 
     @pytest.mark.bhv("authbearer017")
     def test_whitespace_only_token_is_rejected_at_construction(self) -> None:
-        with pytest.raises(ValueError):
-            BearerAuthenticator(host='https://api.example.com', token='   ')
+        for token in ["   ", "\t", "\f", "\v", " \f ", " \t\n\v\f\r", " \t\r\n\f\v ", " ", "\n", "\r", "  \n"]:
+            with pytest.raises(ValueError) as error:
+                BearerAuthenticator(host="https://api.example.com", token=token)
+            assert str(error.value) == "Bearer token must not be empty"
 
     @pytest.mark.parametrize('blank', ['\t', '\f', '\v', ' \f '])
     @pytest.mark.bhv("merged045")
@@ -131,22 +131,18 @@ class TestBearerAuthenticator:
             BearerAuthenticator(host='https://api.example.com', token='\u00a0')
 
     @pytest.mark.bhv("authbearer012")
-    def test_rejects_cr_lf_and_non_ascii_characters_that_rfc_7230_forbids(self) -> None:
-        # RFC 7230 §3.2.6 — reject anything outside printable ASCII + TAB to
-        # prevent header injection (\r\n).
-        with pytest.raises(ValueError):
-            BearerAuthenticator(host='https://api.example.com', token='tok\r\nInjected: yes')
-
-    @pytest.mark.parametrize('token', ['', '   ', 'tok\x7f', 'caf\u00e9'])
-    @pytest.mark.bhv("authbearer012")
-    def test_a_bearer_authenticator_refuses_an_empty_token_when_it_is_built(self, token: str) -> None:
-        with pytest.raises(ValueError):
-            BearerAuthenticator(host='https://api.example.com', token=token)
+    def test_rejects_crlf_and_non_ascii_characters_that_rfc_7230_forbids(self) -> None:
+        for token in ["abc\r\ndef", "abc\rdef", "töken", "tok\r\nInjected: yes", "ñoño", "ab\x01cd", "tok\x7f", "café", "t\nok", "toké", "tok\r\nX-Injected: yes", "tok\x01", "tok\x7fen", " 　"]:
+            with pytest.raises(ValueError) as error:
+                BearerAuthenticator(host="https://api.example.com", token=token)
+            assert str(error.value) == "Bearer token must contain only printable ASCII characters (RFC 7230 §3.2.6)"
 
     @pytest.mark.bhv("authbearer022")
     def test_a_bearer_authenticator_rejects_a_non_ascii_token_at_construction(self) -> None:
-        with pytest.raises(ValueError):
-            BearerAuthenticator(host='https://api.example.com', token='ñoño')
+        for token in ["ñoño", "töken", "tökén", "café-token", "abc\x7fdef", "abc\x00def", "abc\rdef"]:
+            with pytest.raises(ValueError) as error:
+                BearerAuthenticator(host="https://api.example.com", token=token)
+            assert str(error.value) == "Bearer token must contain only printable ASCII characters (RFC 7230 §3.2.6)"
 
     @pytest.mark.bhv("auth033")
     def test_printing_dumping_or_debugging_an_authenticator_never_reveals_its_secret(self) -> None:
@@ -210,7 +206,7 @@ class TestBearerTokenProvider:
         assert auth.get_auth_headers()['Authorization'] == 'Bearer abc'
 
     @pytest.mark.bhv("merged233")
-    def test_a_provider_token_read_concurrently_is_the_same_for_every_reader(self) -> None:
+    def test_concurrent_reads_of_a_token_provider_each_receive_the_same_token(self) -> None:
         from concurrent.futures import ThreadPoolExecutor
 
         auth = BearerAuthenticator(host='https://api.example.com', token_provider=lambda: 'shared')
@@ -238,7 +234,7 @@ class TestBearerTokenProvider:
             auth.get_auth_headers()
 
     @pytest.mark.bhv("authbearer010")
-    def test_the_bearer_token_is_read_from_the_environment_when_none_is_passed(
+    def test_a_client_built_without_a_token_reads_it_from_the_environment(
         self, environment: Any
     ) -> None:
         import importlib
@@ -250,8 +246,22 @@ class TestBearerTokenProvider:
 
         assert auth.get_auth_headers() == {'Authorization': 'Bearer env-token'}
 
+    @pytest.mark.bhv("authbearer025")
+    def test_the_environment_variable_is_read_once_at_construction(
+        self, environment: Any
+    ) -> None:
+        import importlib
+
+        environment.set('{{envVarPrefix}}_PET_STORE_BEARER_TOKEN', 'first')
+        cls = getattr(importlib.import_module('{{packageName}}.auth.pet_store_bearer_authenticator'), 'PetStoreBearerAuthenticator')
+        auth = cls('https://api.example.com')
+
+        environment.set('{{envVarPrefix}}_PET_STORE_BEARER_TOKEN', 'second')
+
+        assert auth.get_auth_headers() == {'Authorization': 'Bearer first'}
+
     @pytest.mark.bhv("merged179")
-    def test_a_token_read_from_the_environment_does_not_follow_later_changes_to_the_variable(
+    def test_a_resolved_credential_does_not_follow_later_changes_to_the_environment(
         self, environment: Any
     ) -> None:
         import importlib

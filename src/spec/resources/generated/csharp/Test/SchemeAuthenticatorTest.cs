@@ -987,6 +987,44 @@ public sealed class SchemeAuthenticatorTest
         }
     }
 
+    [Fact(DisplayName = "the environment variable is read once at construction")]
+    [Trait("bhv", "authbearer025")]
+    public async global::System.Threading.Tasks.Task TheEnvironmentVariableIsReadOnceAtConstruction()
+    {
+        foreach (string variable in PetStoreBearerAuthenticatorVariables)
+        {
+            var previous = global::System.Environment.GetEnvironmentVariable(variable);
+            try
+            {
+                global::System.Environment.SetEnvironmentVariable(variable, "first");
+                var auth = new PetstoreClient.Auth.PetStoreBearerAuthenticator(Host);
+                global::System.Environment.SetEnvironmentVariable(variable, "second");
+                var headers = await auth.GetAuthHeadersAsync(TestContext.Current.CancellationToken);
+                Assert.Equal("Bearer first", headers["Authorization"]);
+            }
+            finally
+            {
+                global::System.Environment.SetEnvironmentVariable(variable, previous);
+            }
+        }
+        foreach (string variable in ServiceTokenAuthenticatorVariables)
+        {
+            var previous = global::System.Environment.GetEnvironmentVariable(variable);
+            try
+            {
+                global::System.Environment.SetEnvironmentVariable(variable, "first");
+                var auth = new PetstoreClient.Auth.ServiceTokenAuthenticator(Host);
+                global::System.Environment.SetEnvironmentVariable(variable, "second");
+                var headers = await auth.GetAuthHeadersAsync(TestContext.Current.CancellationToken);
+                Assert.Equal("Bearer first", headers["Authorization"]);
+            }
+            finally
+            {
+                global::System.Environment.SetEnvironmentVariable(variable, previous);
+            }
+        }
+    }
+
     private static readonly string[] PetStoreBasicAuthenticatorVariables =
     [
         "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME",

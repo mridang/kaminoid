@@ -161,7 +161,7 @@ class ApiKeyAuthenticatorTest {
   @Tag("merged045")
   @DisplayName(
       "a key made only of control characters reports as empty not as a control character failure")
-  void keyMadeOnlyOfControlCharactersReportsAsEmptyNotAsAControlCharacterFailure() {
+  void credentialMadeOnlyOfControlOrWhitespaceCharactersIsReportedAsEmpty() {
     for (ApiKeyLocation location : ApiKeyLocation.values()) {
       for (String blank : new String[] {"\n", "\r\n", "\t", "\013", "\f"}) {
         IllegalArgumentException ex =

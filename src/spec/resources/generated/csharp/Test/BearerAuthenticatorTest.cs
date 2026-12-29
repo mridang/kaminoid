@@ -65,37 +65,77 @@ public class BearerAuthenticatorTest
     [Trait("bhv", "authbearer012")]
     public void RejectsCrlfAndNonAsciiCharactersThatRfc7230Forbids()
     {
-        // auth-validation-timing: the token is validated eagerly at
-        // construction (matching the 10-SDK majority), so a malformed token
-        // throws when the authenticator is created, not at first use.
-        Assert.Throws<ArgumentException>(() =>
-            new BearerAuthenticator("https://api.example.com", "tok\r\nInjected: yes")
-        );
-        Assert.Throws<ArgumentException>(() =>
-            new BearerAuthenticator("https://api.example.com", "ñoño")
-        );
+        foreach (
+            var token in new[]
+            {
+                "abc\r\ndef",
+                "abc\rdef",
+                "töken",
+                "tok\r\nInjected: yes",
+                "ñoño",
+                "ab\u0001cd",
+                "tok\u007f",
+                "café",
+                "t\nok",
+                "toké",
+                "tok\r\nX-Injected: yes",
+                "tok\u0001",
+                "tok\u007fen",
+                " 　",
+            }
+        )
+        {
+            var ex = Assert.Throws<ArgumentException>(() =>
+                new BearerAuthenticator("https://api.example.com", token)
+            );
+            Assert.StartsWith(
+                "Bearer token must contain only printable ASCII characters (RFC 7230 §3.2.6)",
+                ex.Message,
+                StringComparison.Ordinal
+            );
+        }
     }
 
     [Fact(DisplayName = "empty token is rejected at construction")]
     [Trait("bhv", "authbearer005")]
     public void EmptyTokenIsRejectedAtConstruction()
     {
-        // bearer-no-empty-token-guard: an empty/whitespace token would emit a
-        // bare "Authorization: Bearer " header, sending the request
-        // unauthenticated. It must be rejected like the api-key empty guard.
         var ex = Assert.Throws<ArgumentException>(() =>
             new BearerAuthenticator("https://api.example.com", "")
         );
-        Assert.Contains("Bearer token must not be empty", ex.Message, StringComparison.Ordinal);
+        Assert.StartsWith("Bearer token must not be empty", ex.Message, StringComparison.Ordinal);
     }
 
     [Fact(DisplayName = "whitespace only token is rejected at construction")]
     [Trait("bhv", "authbearer017")]
     public void WhitespaceOnlyTokenIsRejectedAtConstruction()
     {
-        Assert.Throws<ArgumentException>(() =>
-            new BearerAuthenticator("https://api.example.com", "   ")
-        );
+        foreach (
+            var token in new[]
+            {
+                "   ",
+                "\t",
+                "\f",
+                "\v",
+                " \f ",
+                " \t\n\v\f\r",
+                " \t\r\n\f\v ",
+                " ",
+                "\n",
+                "\r",
+                "  \n",
+            }
+        )
+        {
+            var ex = Assert.Throws<ArgumentException>(() =>
+                new BearerAuthenticator("https://api.example.com", token)
+            );
+            Assert.StartsWith(
+                "Bearer token must not be empty",
+                ex.Message,
+                StringComparison.Ordinal
+            );
+        }
     }
 
     [Fact(DisplayName = "unicode space is not blank so the printable ascii check rejects it")]
@@ -300,9 +340,28 @@ public class BearerAuthenticatorTest
     [Trait("bhv", "authbearer022")]
     public void ABearerAuthenticatorRejectsANonASCIITokenAtConstruction()
     {
-        Assert.Throws<ArgumentException>(() =>
-            new BearerAuthenticator("https://api.example.com", "ñoño")
-        );
+        foreach (
+            var token in new[]
+            {
+                "ñoño",
+                "töken",
+                "tökén",
+                "café-token",
+                "abc\u007fdef",
+                "abc\0def",
+                "abc\rdef",
+            }
+        )
+        {
+            var ex = Assert.Throws<ArgumentException>(() =>
+                new BearerAuthenticator("https://api.example.com", token)
+            );
+            Assert.StartsWith(
+                "Bearer token must contain only printable ASCII characters (RFC 7230 §3.2.6)",
+                ex.Message,
+                StringComparison.Ordinal
+            );
+        }
     }
 
     [Fact(
@@ -337,9 +396,9 @@ public class BearerAuthenticatorTest
         );
     }
 
-    [Fact(DisplayName = "reads the token from the environment when none is passed")]
+    [Fact(DisplayName = "a client built without a token reads it from the environment")]
     [Trait("bhv", "authbearer010")]
-    public void ReadsTheTokenFromTheEnvironmentWhenNoneIsPassed()
+    public void AClientBuiltWithoutATokenReadsItFromTheEnvironment()
     {
         Assert.Throws<ArgumentNullException>(() =>
             new BearerAuthenticator(
@@ -460,9 +519,9 @@ public class BearerAuthenticatorTest
         Assert.False(first.Equals(second));
     }
 
-    [Fact(DisplayName = "a token provider may return a promise")]
+    [Fact(DisplayName = "a token provider may return its value asynchronously")]
     [Trait("bhv", "merged204")]
-    public async global::System.Threading.Tasks.Task ATokenProviderMayReturnAPromise()
+    public async global::System.Threading.Tasks.Task ATokenProviderMayReturnItsValueAsynchronously()
     {
         var auth = new BearerAuthenticator(
             "https://api.example.com",

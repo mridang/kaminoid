@@ -153,7 +153,7 @@ describe("Client", () => {
     });
 
     // bhv: authbearer010
-    test("the bearer token is read from the environment when none is passed", () => {
+    test("a client built without a token reads it from the environment", () => {
       process.env[variable] = "from-env";
 
       expect(Client.withToken("/api/v3")).toBeDefined();

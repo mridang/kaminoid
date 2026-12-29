@@ -56,23 +56,20 @@ test('a construction error for rejected credentials never includes the rejected 
 })->group('misc017');
 
 test('rejects crlf and non ascii characters that rfc 7230 forbids', function (): void {
-    expect(fn () => new BearerAuthenticator('https://api.example.com', "tok\r\nInjected: yes"))
-        ->toThrow(\InvalidArgumentException::class);
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    foreach (["abc\r\ndef", "abc\rdef", "töken", "tok\r\nInjected: yes", "ñoño", "ab\x01cd", "tok\x7f", "café", "t\nok", "toké", "tok\r\nX-Injected: yes", "tok\x01", "tok\x7fen", " 　"] as $token) {
+        expect(fn () => new BearerAuthenticator('https://api.example.com', $token))
+            /* phpcs:ignore Generic.Files.LineLength.TooLong */
+            ->toThrow(\InvalidArgumentException::class, 'Bearer token must contain only printable ASCII characters (RFC 7230 §3.2.6)');
+    }
 })->group('authbearer012');
 
-test('a bearer token that is empty or not printable is rejected at construction', function (string $token): void {
-    expect(fn () => new BearerAuthenticator('https://api.example.com', $token))
-        ->toThrow(\InvalidArgumentException::class);
-})->group('authbearer012')->with([
-    'empty' => [''],
-    'space only' => [' '],
-    'control character' => ["tok\x01"],
-    'non ASCII' => ['ñoño'],
-]);
-
 test('a bearer authenticator rejects a non ASCII token at construction', function (): void {
-    expect(fn () => new BearerAuthenticator('https://api.example.com', 'ñoño'))
-        ->toThrow(\InvalidArgumentException::class);
+    foreach (["ñoño", "töken", "tökén", "café-token", "abc\x7fdef", "abc\0def", "abc\rdef"] as $token) {
+        expect(fn () => new BearerAuthenticator('https://api.example.com', $token))
+            /* phpcs:ignore Generic.Files.LineLength.TooLong */
+            ->toThrow(\InvalidArgumentException::class, 'Bearer token must contain only printable ASCII characters (RFC 7230 §3.2.6)');
+    }
 })->group('authbearer022');
 
 test('a bearer authenticator refuses an empty token when it is built', function (): void {
@@ -84,17 +81,17 @@ test('a bearer authenticator refuses an empty token when it is built', function 
         ->toThrow(\InvalidArgumentException::class);
 })->group('authbearer005', 'merged003');
 
-test('whitespace only token is rejected at construction', function (string $token): void {
-    expect(fn () => new BearerAuthenticator('https://api.example.com', $token))
+test('whitespace only token is rejected at construction', function (): void {
+    foreach (["   ", "\t", "\f", "\v", " \f ", " \t\n\v\f\r", " \t\r\n\f\v ", " ", "\n", "\r", "  \n"] as $token) {
+        expect(fn () => new BearerAuthenticator('https://api.example.com', $token))
+            ->toThrow(\InvalidArgumentException::class, 'Bearer token must not be empty');
+    }
+})->group('authbearer017');
+
+test('empty token is rejected at construction', function (): void {
+    expect(fn () => new BearerAuthenticator('https://api.example.com', ""))
         ->toThrow(\InvalidArgumentException::class, 'Bearer token must not be empty');
-})->group('authbearer017')->with([
-    'space' => [' '],
-    'tab' => ["\t"],
-    'line feed' => ["\n"],
-    'carriage return' => ["\r"],
-    'form feed' => ["\f"],
-    'vertical tab' => ["\v"],
-]);
+})->group('authbearer005');
 
 test('unicode space is not blank so the printable ascii check rejects it', function (string $token): void {
     /* A Unicode space is not blank by the ASCII rule, so it reaches the
@@ -194,6 +191,14 @@ test('a client built without a token reads it from the environment', function ()
         expect($auth->getAuthHeaders()['Authorization'])->toBe('Bearer from-environment');
     });
 })->group('authbearer010');
+
+test('the environment variable is read once at construction', function (): void {
+    withBearerTokenEnvironment('first', function (): void {
+        $auth = new PetStoreBearerAuthenticator('https://api.example.com');
+        putenv('SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN=second');
+        expect($auth->getAuthHeaders()['Authorization'])->toBe('Bearer first');
+    });
+})->group('authbearer025');
 
 test('a client built without a host or token takes each from the environment when not passed', function (): void {
     withBearerTokenEnvironment('from-env', function (): void {

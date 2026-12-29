@@ -102,7 +102,7 @@ void main() {
       expect(cookie.cookieParams(), equals({'X-Api-Key': 'key2'}));
     });
 
-    test('a key from a provider function that is unusable is refused when the request gets it', tags: ['merged085'], () {
+    test('a key that a provider function returns is refused when it is unusable', tags: ['merged085'], () {
       var calls = 0;
       final auth = ApiKeyAuthenticator(
         host: '{{{basePathLiteral}}}',

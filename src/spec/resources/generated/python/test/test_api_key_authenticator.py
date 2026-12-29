@@ -237,9 +237,7 @@ class TestApiKeyAuthenticator:
             )
 
     @pytest.mark.bhv("merged340")
-    def test_two_api_key_authenticators_with_equal_credentials_are_never_equal(
-        self,
-    ) -> None:
+    def test_two_authenticators_with_equal_credentials_are_never_equal(self) -> None:
         """Authenticators compare by identity, so a secret is never compared or hashed by value."""
         first = ApiKeyAuthenticator(
             host="https://api.example.com",

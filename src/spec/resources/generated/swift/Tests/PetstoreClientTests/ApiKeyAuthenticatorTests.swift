@@ -21,8 +21,8 @@ import Testing
 
   /* Two authenticators built from the same credentials are separate instances, and neither is the other. */
   // bhv: merged340
-  @Test("two api key authenticators with equal credentials are never equal")
-  func testTwoAPIKeyAuthenticatorsWithEqualCredentialsAreNeverEqual() throws {
+  @Test("two authenticators with equal credentials are never equal")
+  func testTwoAuthenticatorsWithEqualCredentialsAreNeverEqual() throws {
     let first = try ApiKeyAuthenticator(
       host: "https://example.com", keyParamName: "X-Api-Key", apiKey: "same-key", location: .header)
     let second = try ApiKeyAuthenticator(
@@ -293,9 +293,7 @@ import Testing
 
   /* The first API-key scheme reads its key from the environment when none is passed, and a passed key wins. */
   // bhv: authapikey021
-  @Test(
-    "ApiKeyHeaderAuthenticator an API key is read from the environment when none is passed and a passed key wins"
-  )
+  @Test("an API key is read from the environment when none is passed and a passed key wins")
   func
     testApiKeyHeaderAuthenticatorAnAPIKeyIsReadFromTheEnvironmentWhenNoneIsPassedAndAPassedKeyWins()
     async throws

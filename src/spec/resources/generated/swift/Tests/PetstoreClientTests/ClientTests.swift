@@ -1087,8 +1087,8 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
   }
 
   // bhv: authbasic003
-  @Test("missing credentials fail at construction for every scheme")
-  func testMissingCredentialsFailAtConstructionForEveryScheme() {
+  @Test("missing or empty credentials fail at construction")
+  func testMissingOrEmptyCredentialsFailAtConstructionForEveryScheme() {
     do {
       let missing = ConfigurationException.invalidArgument(
         "Missing the credential 'username': pass it, or set the SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME environment variable"

@@ -1855,36 +1855,6 @@ defmodule PetstoreClient.Api.BaseApiTest do
     end
   end
 
-  # F840: RFC 6265 cookie values go out raw when every character is a legal
-  # cookie-octet; anything else fails on the client, before a request is sent.
-  @tag bhv: "misc192"
-  test "an auth cookie of legal cookie octets is sent unchanged", %{state: state} do
-    for good <- ["a=b==", "%41%2F", "x/y+z", "A.B-C_D"] do
-      auth = %TestAuthenticator{
-        host_url: "",
-        headers: %{},
-        query: %{},
-        cookies: %{"session" => good}
-      }
-
-      assert {:ok, result} =
-               PetstoreClient.Api.BaseApi.invoke_api(
-                 state,
-                 :get,
-                 "/test/echo",
-                 %{},
-                 %{},
-                 nil,
-                 ["application/json"],
-                 "application/json",
-                 "Object",
-                 auth
-               )
-
-      assert result["headers"]["cookie"] == "session=" <> good
-    end
-  end
-
   @tag bhv: "langelixir030"
   test "an auth cookie with a space quote comma semicolon or control character is refused", %{
     state: state

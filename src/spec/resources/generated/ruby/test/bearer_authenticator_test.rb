@@ -64,18 +64,18 @@ describe Petstore::Client::Auth::BearerAuthenticator do
     _(auth.auth_headers['Authorization']).must_equal 'Bearer Bearer xyz'
   end
 
-  # bearer-no-empty-token-guard: an empty/whitespace token would emit a bare
-  # "Authorization: Bearer " header, sending the request unauthenticated, so
-  # the constructor must reject it.
   # bhv: authbearer005
   it 'empty token is rejected at construction' do
     error = _(-> { Petstore::Client::Auth::BearerAuthenticator.new('https://api.example.com', '') }).must_raise ArgumentError
-    _(error.message).must_include 'Bearer token must not be empty'
+    _(error.message).must_equal 'Bearer token must not be empty'
   end
 
   # bhv: authbearer017
   it 'whitespace only token is rejected at construction' do
-    _(-> { Petstore::Client::Auth::BearerAuthenticator.new('https://api.example.com', '   ') }).must_raise ArgumentError
+    ['   ', "\t", "\f", "\v", " \f ", " \t\n\v\f\r", " \t\r\n\f\v ", ' ', "\n", "\r", "  \n"].each do |token|
+      error = _(-> { Petstore::Client::Auth::BearerAuthenticator.new('https://api.example.com', token) }).must_raise ArgumentError
+      _(error.message).must_equal 'Bearer token must not be empty'
+    end
   end
 
   # A Unicode space is not ASCII blank, so the printable-ASCII rule rejects it
@@ -88,14 +88,12 @@ describe Petstore::Client::Auth::BearerAuthenticator do
     _(error.message).must_equal 'Bearer token must contain only printable ASCII characters (RFC 7230 §3.2.6)'
   end
 
-  # RFC 7230 §3.2.6 — Bearer tokens commonly arrive with trailing newlines
-  # from .env / file reads, which would CRLF-inject the Authorization header.
-  # Also reject non-ASCII.
   # bhv: authbearer012
   it 'rejects crlf and non ascii characters that rfc 7230 forbids' do
-    _(lambda {
-      Petstore::Client::Auth::BearerAuthenticator.new('https://api.example.com', "tok\r\nInjected: yes")
-    }).must_raise ArgumentError
+    ["abc\r\ndef", "abc\rdef", 'töken', "tok\r\nInjected: yes", 'ñoño', "ab\x01cd", "tok\x7f", 'café', "t\nok", 'toké', "tok\r\nX-Injected: yes", "tok\x01", "tok\x7fen", ' 　'].each do |token|
+      error = _(-> { Petstore::Client::Auth::BearerAuthenticator.new('https://api.example.com', token) }).must_raise ArgumentError
+      _(error.message).must_equal 'Bearer token must contain only printable ASCII characters (RFC 7230 §3.2.6)'
+    end
   end
 
   # bhv: authbearer029
@@ -106,9 +104,10 @@ describe Petstore::Client::Auth::BearerAuthenticator do
 
   # bhv: authbearer022
   it 'a bearer authenticator rejects a non ASCII token at construction' do
-    _(lambda {
-      Petstore::Client::Auth::BearerAuthenticator.new('https://api.example.com', 'ñoño')
-    }).must_raise ArgumentError
+    ['ñoño', 'töken', 'tökén', 'café-token', "abc\x7fdef", "abc\0def", "abc\rdef"].each do |token|
+      error = _(-> { Petstore::Client::Auth::BearerAuthenticator.new('https://api.example.com', token) }).must_raise ArgumentError
+      _(error.message).must_equal 'Bearer token must contain only printable ASCII characters (RFC 7230 §3.2.6)'
+    end
   end
 
   # authenticator-secret-in-default-string-repr: the default object
@@ -131,19 +130,6 @@ describe Petstore::Client::Auth::BearerAuthenticator do
     _(auth.inspect).must_include 'host='
   end
 
-  # bhv: authbearer012
-  it 'a bearer token that is empty or not printable is rejected at construction' do
-    cases = {
-      '' => 'Bearer token must not be empty',
-      "tok\r\nInjected: yes" => 'Bearer token must contain only printable ASCII characters (RFC 7230 §3.2.6)',
-      'ñoño' => 'Bearer token must contain only printable ASCII characters (RFC 7230 §3.2.6)'
-    }
-    cases.each do |token, message|
-      err = _(-> { Petstore::Client::Auth::BearerAuthenticator.new('https://api.example.com', token) }).must_raise ArgumentError
-      _(err.message).must_equal message
-    end
-  end
-
   # bhv: authbearer001
   it 'the bearer authenticator names itself with the token masked' do
     auth = Petstore::Client::Auth::BearerAuthenticator.new('https://api.example.com', 'super-secret-token')
@@ -158,7 +144,7 @@ describe Petstore::Client::Auth::BearerAuthenticator do
   end
 
   # bhv: merged045
-  it 'a token made only of form feeds or other whitespace is rejected as empty' do
+  it 'a credential made only of control or whitespace characters is reported as empty' do
     ["\f\f", " \t\v\r\n"].each do |blank|
       err = assert_raises(ArgumentError) do
         Petstore::Client::Auth::BearerAuthenticator.new('https://api.example.com', blank)
@@ -303,6 +289,15 @@ describe Petstore::Client::Auth::BearerAuthenticator do
     auth = Petstore::Client::Auth::BearerAuthenticator.new('https://api.example.com', token_provider: -> { "bad\ntoken" })
 
     _(-> { auth.auth_headers }).must_raise ArgumentError
+  end
+
+  # bhv: authbearer025
+  it 'the environment variable is read once at construction' do
+    variable = "#{Petstore::Client::Auth::BaseAuthenticator::ENV_PREFIX}_TOKEN"
+    env = { variable => 'first' }
+    auth = Petstore::Client::Auth::BearerAuthenticator.new('https://api.example.com', env: env)
+    env[variable] = 'second'
+    _(auth.auth_headers).must_equal({ 'Authorization' => 'Bearer first' })
   end
 end
 

@@ -571,8 +571,8 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
 
 
     // bhv: authbasic003
-    @Test("missing credentials fail at construction for every scheme")
-    func testMissingCredentialsFailAtConstructionForEveryScheme() {
+    @Test("missing or empty credentials fail at construction")
+    func testMissingOrEmptyCredentialsFailAtConstructionForEveryScheme() {
 {{#swiftClient.schemeWrappers}}
         do {
 {{#firstEnvVars}}

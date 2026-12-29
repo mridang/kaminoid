@@ -15,6 +15,18 @@ async fn raw_token_is_prefixed_with_bearer() {
     );
 }
 
+/* bhv: authbearer025 */
+#[tokio::test(flavor = "multi_thread")]
+async fn the_environment_variable_is_read_once_at_construction() {
+    let variable = "{{envVarPrefix}}_SERVICE_TOKEN_TOKEN";
+    std::env::set_var(variable, "first");
+    let auth = ServiceTokenAuthenticator::new("https://api.example.com", None).unwrap();
+    std::env::set_var(variable, "second");
+    let headers = auth.auth_headers().await;
+    std::env::remove_var(variable);
+    assert_eq!(headers.get("Authorization").map(|s| s.as_str()), Some("Bearer first"));
+}
+
 #[tokio::test(flavor = "multi_thread")]
 /* bhv: authbearer003 */
 async fn already_prefixed_token_is_not_doubled() {
@@ -48,71 +60,50 @@ async fn mixed_case_bearer_prefix_is_stripped() {
     );
 }
 
-/// An empty bearer token fails closed with `ConfigurationException::InvalidArgument`
-/// at construction, never a panic, so no bare `Authorization: Bearer ` header
-/// is emitted (bearer-no-empty-token-guard).
-#[test]
 /* bhv: authbearer005 */
+#[test]
 fn empty_token_is_rejected_at_construction() {
     match BearerAuthenticator::new("https://api.example.com", "") {
-        Err(ConfigurationException::InvalidArgument(reason)) => {
-            assert!(reason.contains("Bearer token must not be empty"), "{}", reason)
-        }
+        Err(ConfigurationException::InvalidArgument(reason)) => assert_eq!(reason, "Bearer token must not be empty"),
         other => panic!(
-            "expected ConfigurationException::InvalidArgument for an empty token, got {:?}",
-            other
+            "expected ConfigurationException::InvalidArgument, got {:?}",
+            other.map(|_| ())
         ),
     }
 }
 
 
-/// Bearer tokens with CR/LF would CRLF-inject the Authorization header and
-/// non-ASCII bytes are mangled, so both fail closed with
-/// `ConfigurationException::InvalidArgument` (RFC 7230 section 3.2.6).
-#[test]
 /* bhv: authbearer012 */
-fn rejects_cr_lf_and_non_ascii_characters_that_rfc_7230_forbids() {
-    for token in ["tok\r\nInjected: yes", "ñoño"] {
+#[test]
+fn rejects_crlf_and_non_ascii_characters_that_rfc_7230_forbids() {
+    for token in ["abc\r\ndef", "abc\rdef", "töken", "tok\r\nInjected: yes", "ñoño", "ab\u{1}cd", "tok\u{7f}", "café", "t\nok", "toké", "tok\r\nX-Injected: yes", "tok\u{1}", "tok\u{7f}en", " 　"] {
         match BearerAuthenticator::new("https://api.example.com", token) {
             Err(ConfigurationException::InvalidArgument(reason)) => {
-                assert!(reason.contains("printable ASCII"), "{}", reason)
+                assert_eq!(reason, "Bearer token must contain only printable ASCII characters (RFC 7230 §3.2.6)", "token {:?}", token)
             }
             other => panic!(
                 "expected ConfigurationException::InvalidArgument for {:?}, got {:?}",
-                token, other
+                token,
+                other.map(|_| ())
             ),
         }
     }
 }
 
-/// An empty token is refused at construction, before any header is built.
-#[test]
-/* bhv: authbearer012 */
-fn an_empty_bearer_token_is_rejected_at_construction() {
-    match BearerAuthenticator::new("https://api.example.com", "") {
-        Err(ConfigurationException::InvalidArgument(reason)) => {
-            assert!(reason.contains("Bearer token must not be empty"), "{}", reason)
-        }
-        other => panic!(
-            "expected ConfigurationException::InvalidArgument for an empty token, got {:?}",
-            other
-        ),
-    }
-}
-
-/// A whitespace-only token is rejected at construction, the same way as an
-/// empty one, so it never produces a bare `Authorization: Bearer ` header.
-#[test]
 /* bhv: authbearer017 */
+#[test]
 fn whitespace_only_token_is_rejected_at_construction() {
-    match BearerAuthenticator::new("https://api.example.com", "   ") {
-        Err(ConfigurationException::InvalidArgument(reason)) => {
-            assert!(reason.contains("Bearer token must not be empty"), "{}", reason)
+    for token in ["   ", "\t", "\u{c}", "\u{b}", " \u{c} ", " \t\n\u{b}\u{c}\r", " \t\r\n\u{c}\u{b} ", " ", "\n", "\r", "  \n"] {
+        match BearerAuthenticator::new("https://api.example.com", token) {
+            Err(ConfigurationException::InvalidArgument(reason)) => {
+                assert_eq!(reason, "Bearer token must not be empty", "token {:?}", token)
+            }
+            other => panic!(
+                "expected ConfigurationException::InvalidArgument for {:?}, got {:?}",
+                token,
+                other.map(|_| ())
+            ),
         }
-        other => panic!(
-            "expected ConfigurationException::InvalidArgument for a whitespace token, got {:?}",
-            other
-        ),
     }
 }
 
@@ -191,15 +182,20 @@ fn the_bearer_authenticator_names_itself_with_the_token_masked() {
     assert!(debug.contains("***"), "{}", debug);
 }
 
-/// A token outside printable ASCII is refused when the authenticator is built.
-#[test]
 /* bhv: authbearer022 */
+#[test]
 fn a_bearer_authenticator_rejects_a_non_ascii_token_at_construction() {
-    match BearerAuthenticator::new("https://api.example.com", "tökén") {
-        Err(ConfigurationException::InvalidArgument(reason)) => {
-            assert!(reason.contains("printable ASCII"), "{}", reason)
+    for token in ["ñoño", "töken", "tökén", "café-token", "abc\u{7f}def", "abc\0def", "abc\rdef"] {
+        match BearerAuthenticator::new("https://api.example.com", token) {
+            Err(ConfigurationException::InvalidArgument(reason)) => {
+                assert_eq!(reason, "Bearer token must contain only printable ASCII characters (RFC 7230 §3.2.6)", "token {:?}", token)
+            }
+            other => panic!(
+                "expected ConfigurationException::InvalidArgument for {:?}, got {:?}",
+                token,
+                other.map(|_| ())
+            ),
         }
-        other => panic!("expected ConfigurationException::InvalidArgument, got {:?}", other.map(|_| ())),
     }
 }
 

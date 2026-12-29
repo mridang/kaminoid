@@ -206,7 +206,7 @@ class ClientTest {
 
     @Test
     @Tag("lifecycle005")
-    @DisplayName("a bearer authenticator refuses an empty token when it is built")
+    @DisplayName("a bearer authenticator refuses an empty token")
     void bearerAuthenticatorRefusesAnEmptyToken() {
         // bearer-no-empty-token-guard: an empty or whitespace-only token would
         // emit a bare "Authorization: Bearer " header and send the request

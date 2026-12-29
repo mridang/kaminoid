@@ -54,44 +54,49 @@ describe('BearerAuthenticator', () => {
 
 
   // bhv: authbearer012
-  it('rejects crlf and non ascii characters that rfc 7230 forbids', () => {
-    expect(() => new BearerAuthenticator('https://api.example.com', 'tok\r\nInjected: yes')).toThrow(TypeError);
-    expect(() => new BearerAuthenticator('https://api.example.com', 'ñoño')).toThrow(TypeError);
-    expect(() => new BearerAuthenticator('https://api.example.com', 'ñoño')).toThrow(
-      'Bearer token must contain only printable ASCII characters (RFC 7230 §3.2.6)'
-    );
+  it("rejects crlf and non ascii characters that rfc 7230 forbids", () => {
+    for (const token of ["abc\r\ndef", "abc\rdef", "töken", "tok\r\nInjected: yes", "ñoño", "ab\u0001cd", "tok\x7f", "café", "t\nok", "toké", "tok\r\nX-Injected: yes", "tok\u0001", "tok\x7fen", " 　"]) {
+      expect(() => new BearerAuthenticator("https://api.example.com", token)).toThrow(
+        TypeError,
+      );
+      expect(() => new BearerAuthenticator("https://api.example.com", token)).toThrow(
+        "Bearer token must contain only printable ASCII characters (RFC 7230 §3.2.6)",
+      );
+    }
   });
 
   // bhv: authbearer017
-  it('whitespace only token is rejected at construction', () => {
-    // bearer-no-empty-token-guard: an empty/whitespace token would emit a
-    // bare "Authorization: Bearer " header that silently fails auth.
-    expect(() => new BearerAuthenticator('https://api.example.com', '')).toThrow(TypeError);
-    expect(() => new BearerAuthenticator('https://api.example.com', '')).toThrow('Bearer token must not be empty');
-    expect(() => new BearerAuthenticator('https://api.example.com', '   ')).toThrow(TypeError);
-    expect(() => new BearerAuthenticator('https://api.example.com', ' \t\n\v\f\r')).toThrow('Bearer token must not be empty');
+  it("whitespace only token is rejected at construction", () => {
+    for (const token of ["   ", "\t", "\f", "\v", " \f ", " \t\n\v\f\r", " \t\r\n\f\v ", " ", "\n", "\r", "  \n"]) {
+      expect(() => new BearerAuthenticator("https://api.example.com", token)).toThrow(
+        TypeError,
+      );
+      expect(() => new BearerAuthenticator("https://api.example.com", token)).toThrow(
+        "Bearer token must not be empty",
+      );
+    }
   });
 
   // bhv: authbearer022
-  it('a bearer authenticator rejects a non ASCII token at construction', () => {
-    expect(() => new BearerAuthenticator('https://api.example.com', 'ñoño')).toThrow(TypeError);
-    expect(() => new BearerAuthenticator('https://api.example.com', 'ñoño')).toThrow(
-      'Bearer token must contain only printable ASCII characters (RFC 7230 §3.2.6)'
-    );
+  it("a bearer authenticator rejects a non ASCII token at construction", () => {
+    for (const token of ["ñoño", "töken", "tökén", "café-token", "abc\x7fdef", "abc\0def", "abc\rdef"]) {
+      expect(() => new BearerAuthenticator("https://api.example.com", token)).toThrow(
+        TypeError,
+      );
+      expect(() => new BearerAuthenticator("https://api.example.com", token)).toThrow(
+        "Bearer token must contain only printable ASCII characters (RFC 7230 §3.2.6)",
+      );
+    }
   });
 
 
   // bhv: authbearer005
-  it('empty token is rejected at construction', () => {
-    expect(() => new BearerAuthenticator('https://api.example.com', '')).toThrow(TypeError);
-    expect(() => new BearerAuthenticator('https://api.example.com', '')).toThrow('Bearer token must not be empty');
-  });
-
-  // bhv: authbearer012
-  it('a bearer token that is empty or not printable is rejected at construction', () => {
-    expect(() => new BearerAuthenticator('https://api.example.com', '')).toThrow('Bearer token must not be empty');
-    expect(() => new BearerAuthenticator('https://api.example.com', 'ab\u0001cd')).toThrow(
-      'Bearer token must contain only printable ASCII characters (RFC 7230 §3.2.6)'
+  it("empty token is rejected at construction", () => {
+    expect(() => new BearerAuthenticator("https://api.example.com", "")).toThrow(
+      TypeError,
+    );
+    expect(() => new BearerAuthenticator("https://api.example.com", "")).toThrow(
+      "Bearer token must not be empty",
     );
   });
 
@@ -138,10 +143,18 @@ describe('BearerAuthenticator', () => {
     });
 
     // bhv: authbearer010
-    it('the bearer token is read from the environment when none is passed', () => {
+    it('a client built without a token reads it from the environment', () => {
       process.env[variable] = 'from-env';
       const auth = new BearerAuthenticator('https://api.example.com');
       expect(auth.getAuthHeaders()).toEqual({ Authorization: 'Bearer from-env' });
+    });
+
+    // bhv: authbearer025
+    it('the environment variable is read once at construction', () => {
+      process.env[variable] = 'first';
+      const auth = new BearerAuthenticator('https://api.example.com');
+      process.env[variable] = 'second';
+      expect(auth.getAuthHeaders()).toEqual({ Authorization: 'Bearer first' });
     });
 
 

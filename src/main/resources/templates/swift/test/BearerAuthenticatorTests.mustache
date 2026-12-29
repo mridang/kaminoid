@@ -96,22 +96,11 @@ import Testing
         #expect(Mirror(reflecting: auth).children.isEmpty)
     }
 
-    /* An empty or whitespace-only token would emit a bare
-     * `Authorization: Bearer ` header, and CR/LF or non-ASCII bytes would
-     * inject or mangle it: each is rejected at construction with
-     * ConfigurationException.invalidArgument, never a trap. */
-    @Test(arguments: ["", "   ", "tok\r\nInjected: yes", "ñoño"])
     // bhv: authbearer005
-    func testEmptyTokenIsRejectedAtConstruction(token: String) {
-        let error = #expect(throws: ConfigurationException.self) {
-            _ = try BearerAuthenticator(host: "https://api.example.com", token: token)
-        }
-        guard case .invalidArgument(let message)? = error else {
-            Issue.record("expected ConfigurationException.invalidArgument, got \(String(describing: error))")
-            return
-        }
-        if token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            #expect(message.contains("Bearer token must not be empty"))
+    @Test("empty token is rejected at construction")
+    func testEmptyTokenIsRejectedAtConstruction() {
+        #expect(throws: ConfigurationException.invalidArgument("Bearer token must not be empty")) {
+            _ = try BearerAuthenticator(host: "https://api.example.com", token: "")
         }
     }
 
@@ -121,23 +110,6 @@ import Testing
     func testAnEmptyOrControlCharacterKeyOrTokenIsRefusedHoweverItIsSupplied() {
         #expect(throws: ConfigurationException.self) {
             _ = try BearerAuthenticator(host: "https://api.example.com", token: "tok\u{0}en")
-        }
-    }
-
-    /* Each rejection branch reports its own exact message. A token of Unicode
-     * spaces only is blank to a reader but not to the empty guard, so it is
-     * refused by the printable ASCII rule. */
-    @Test(arguments: [
-        ("", "Bearer token must not be empty"),
-        ("  \n", "Bearer token must not be empty"),
-        ("tok\r\nInjected: yes", "Bearer token must contain only printable ASCII characters (RFC 7230 \u{A7}3.2.6)"),
-        ("ñoño", "Bearer token must contain only printable ASCII characters (RFC 7230 \u{A7}3.2.6)"),
-        ("\u{2003}\u{3000}", "Bearer token must contain only printable ASCII characters (RFC 7230 \u{A7}3.2.6)"),
-    ])
-    // bhv: authbearer012
-    func testABearerTokenThatIsEmptyOrNotPrintableIsRejectedAtConstruction(token: String, message: String) {
-        #expect(throws: ConfigurationException.invalidArgument(message)) {
-            _ = try BearerAuthenticator(host: "https://api.example.com", token: token)
         }
     }
 
@@ -246,7 +218,7 @@ import Testing
 {{#swiftClient.firstBearerSchemes}}
     /* The variable is read once at construction, under the behaviour id of the first bearer scheme. */
     // bhv: authbearer025
-    @Test("{{className}} the environment variable is read once at construction")
+    @Test("the environment variable is read once at construction")
     func test{{className}}TheEnvironmentVariableIsReadOnceAtConstruction() async throws {
         var environment = [{{#envVars}}"{{envName}}": "first", {{/envVars}}]
         let auth = try {{className}}(host: "https://api.example.com", token: nil, environment: environment)
@@ -264,10 +236,10 @@ import Testing
 
 
     // bhv: authbearer012
-    @Test("rejects crlf and non ascii characters that rfc 7230 forbids")
-    func testRejectsCrlfAndNonAsciiCharactersThatRfc7230Forbids() {
+    @Test("rejects crlf and non ascii characters that rfc 7230 forbids", arguments: ["abc\r\ndef", "abc\rdef", "töken", "tok\r\nInjected: yes", "ñoño", "ab\u{1}cd", "tok\u{7F}", "café", "t\nok", "toké", "tok\r\nX-Injected: yes", "tok\u{1}", "tok\u{7F}en", " 　"])
+    func testRejectsCrlfAndNonAsciiCharactersThatRfc7230Forbids(token: String) {
         #expect(throws: ConfigurationException.invalidArgument("Bearer token must contain only printable ASCII characters (RFC 7230 \u{A7}3.2.6)")) {
-            _ = try BearerAuthenticator(host: "https://api.example.com", token: "tok\r\nInjected: yes")
+            _ = try BearerAuthenticator(host: "https://api.example.com", token: token)
         }
     }
 
@@ -305,19 +277,18 @@ import Testing
     }
 
     // bhv: authbearer017
-    @Test("whitespace only token is rejected at construction")
-    func testWhitespaceOnlyTokenIsRejectedAtConstruction() {
+    @Test("whitespace only token is rejected at construction", arguments: ["   ", "\t", "\u{C}", "\u{B}", " \u{C} ", " \t\n\u{B}\u{C}\r", " \t\r\n\u{C}\u{B} ", " ", "\n", "\r", "  \n"])
+    func testWhitespaceOnlyTokenIsRejectedAtConstruction(token: String) {
         #expect(throws: ConfigurationException.invalidArgument("Bearer token must not be empty")) {
-            _ = try BearerAuthenticator(host: "https://api.example.com", token: "   ")
+            _ = try BearerAuthenticator(host: "https://api.example.com", token: token)
         }
     }
 
-    /* A non-ASCII token is refused at construction, before any request is sent. */
     // bhv: authbearer022
-    @Test("a bearer authenticator rejects a non ASCII token at construction")
-    func testABearerAuthenticatorRejectsANonASCIITokenAtConstruction() {
+    @Test("a bearer authenticator rejects a non ASCII token at construction", arguments: ["ñoño", "töken", "tökén", "café-token", "abc\u{7F}def", "abc\0def", "abc\rdef"])
+    func testABearerAuthenticatorRejectsANonASCIITokenAtConstruction(token: String) {
         #expect(throws: ConfigurationException.invalidArgument("Bearer token must contain only printable ASCII characters (RFC 7230 \u{A7}3.2.6)")) {
-            _ = try BearerAuthenticator(host: "https://api.example.com", token: "caf\u{E9}-token")
+            _ = try BearerAuthenticator(host: "https://api.example.com", token: token)
         }
     }
 

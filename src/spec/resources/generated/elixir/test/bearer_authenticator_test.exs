@@ -78,42 +78,67 @@ defmodule PetstoreClient.Auth.BearerAuthenticatorTest do
       assert headers["Authorization"] == "Bearer xyz"
     end
 
-    # bearer-no-empty-token-guard: an empty/whitespace token would emit a
-    # bare "Authorization: Bearer " header, sending the request
-    # unauthenticated, so new/2 must reject it.
     @tag bhv: "authbearer005"
     test "empty token is rejected at construction" do
-      assert_raise ArgumentError, ~r/Bearer token must not be empty/, fn ->
-        BearerAuthenticator.new("https://api.example.com", "")
-      end
+      error =
+        assert_raise ArgumentError, fn ->
+          BearerAuthenticator.new("https://api.example.com", "")
+        end
+
+      assert error.message ==
+               "Bearer token must not be empty"
     end
 
     @tag bhv: "authbearer017"
     test "whitespace only token is rejected at construction" do
-      assert_raise ArgumentError, fn ->
-        BearerAuthenticator.new("https://api.example.com", "   ")
+      for token <- [
+            "   ",
+            "\t",
+            "\f",
+            "\v",
+            " \f ",
+            " \t\n\v\f\r",
+            " \t\r\n\f\v ",
+            " ",
+            "\n",
+            "\r",
+            "  \n"
+          ] do
+        error =
+          assert_raise ArgumentError, fn ->
+            BearerAuthenticator.new("https://api.example.com", token)
+          end
+
+        assert error.message ==
+                 "Bearer token must not be empty"
       end
     end
 
-    # RFC 7230 §3.2.6 — field-value is HTAB / SP / VCHAR / obs-text. Reject
-    # CR/LF (header injection) and non-ASCII (silent UTF-8 mangling).
     @tag bhv: "authbearer012"
     test "rejects crlf and non ascii characters that rfc 7230 forbids" do
-      assert_raise ArgumentError, fn ->
-        BearerAuthenticator.new("https://api.example.com", "tok\r\nInjected: yes")
-      end
+      for token <- [
+            "abc\r\ndef",
+            "abc\rdef",
+            "töken",
+            "tok\r\nInjected: yes",
+            "ñoño",
+            "ab\x01cd",
+            "tok\x7F",
+            "café",
+            "t\nok",
+            "toké",
+            "tok\r\nX-Injected: yes",
+            "tok\x01",
+            "tok\x7Fen",
+            " 　"
+          ] do
+        error =
+          assert_raise ArgumentError, fn ->
+            BearerAuthenticator.new("https://api.example.com", token)
+          end
 
-      assert_raise ArgumentError, fn ->
-        BearerAuthenticator.new("https://api.example.com", "ñoño")
-      end
-    end
-
-    @tag bhv: "authbearer012"
-    test "a bearer token that is empty or not printable is rejected at construction" do
-      for token <- ["", "tok\u0001", "ñoño"] do
-        assert_raise ArgumentError, fn ->
-          BearerAuthenticator.new("https://api.example.com", token)
-        end
+        assert error.message ==
+                 "Bearer token must contain only printable ASCII characters (RFC 7230 §3.2.6)"
       end
     end
 
@@ -180,6 +205,14 @@ defmodule PetstoreClient.Auth.BearerAuthenticatorTest do
       assert BearerAuthenticator.auth_headers(auth)["Authorization"] == "Bearer env-token"
     end
 
+    @tag bhv: "authbearer025"
+    test "the environment variable is read once at construction" do
+      System.put_env("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN", "first")
+      auth = BearerAuthenticator.new("https://api.example.com", nil)
+      System.put_env("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN", "second")
+      assert BearerAuthenticator.auth_headers(auth)["Authorization"] == "Bearer first"
+    end
+
     @tag bhv: "authbearer014"
     test "token provider is called for every request" do
       {:ok, counter} = Agent.start_link(fn -> 0 end)
@@ -244,13 +277,15 @@ defmodule PetstoreClient.Auth.BearerAuthenticatorTest do
 
     @tag bhv: "authbearer022"
     test "a bearer authenticator rejects a non ASCII token at construction" do
-      error =
-        assert_raise ArgumentError, fn ->
-          BearerAuthenticator.new("https://api.example.com", "ñoño")
-        end
+      for token <- ["ñoño", "töken", "tökén", "café-token", "abc\x7Fdef", "abc\0def", "abc\rdef"] do
+        error =
+          assert_raise ArgumentError, fn ->
+            BearerAuthenticator.new("https://api.example.com", token)
+          end
 
-      assert error.message ==
-               "Bearer token must contain only printable ASCII characters (RFC 7230 §3.2.6)"
+        assert error.message ==
+                 "Bearer token must contain only printable ASCII characters (RFC 7230 §3.2.6)"
+      end
     end
 
     @tag bhv: "authbearer011"

@@ -296,6 +296,17 @@ class SchemeAuthenticatorTest {
     }
 
     @Test
+    @Tag("authbearer025")
+    @DisplayName("the environment variable is read once at construction")
+    void theEnvironmentVariableIsReadOnceAtConstruction() {
+      java.util.Map<String, String> environment =
+          new java.util.HashMap<>(Map.of(TOKEN_VARIABLE, "first"));
+      PetStoreBearerAuthenticator auth = new PetStoreBearerAuthenticator(HOST, null, environment);
+      environment.put(TOKEN_VARIABLE, "second");
+      assertEquals("Bearer first", auth.getAuthHeaders().get("Authorization"));
+    }
+
+    @Test
     @Tag("misc187")
     @DisplayName(
         "a client built without a host or token takes each from the environment when not passed")

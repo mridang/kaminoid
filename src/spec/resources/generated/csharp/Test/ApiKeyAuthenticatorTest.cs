@@ -15,9 +15,9 @@ namespace Test;
 
 public class ApiKeyAuthenticatorTest
 {
-    [Fact(DisplayName = "a valid header API key is added to the request headers")]
+    [Fact(DisplayName = "a valid header api key is sent in the request headers")]
     [Trait("bhv", "authapikey014")]
-    public void ValidHeaderKeyPasses()
+    public void AValidHeaderApiKeyIsSentInTheRequestHeaders()
     {
         var auth = new ApiKeyAuthenticator(
             "https://api.example.com",

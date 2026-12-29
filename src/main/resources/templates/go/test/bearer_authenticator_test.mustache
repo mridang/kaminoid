@@ -98,37 +98,20 @@ func TestBearerAuthenticator_UnicodeSpaceIsNotBlankSoThePrintableAsciiCheckRejec
 	}
 }
 
-// bearer-no-empty-token-guard: an empty or whitespace-only Bearer token would
-// emit the literal `Authorization: Bearer ` header and send the request
-// unauthenticated. RFC 7230 §3.2.6 — Bearer tokens commonly arrive with
-// trailing newlines from .env / file reads; CRLF would inject the
-// Authorization header, and non-ASCII bytes are silently mangled per HTTP lib.
-// The constructor returns ErrInvalidBearerToken for all of them, never panics.
 // bhv: authbearer005
 func TestBearerAuthenticator_EmptyTokenIsRejectedAtConstruction(t *testing.T) {
 	t.Parallel()
-	for _, bad := range []string{"", "   ", "\t", "\f", "\v", "tok\r\nInjected: yes", "ñoño"} {
-		a, err := auth.NewBearerAuthenticator("https://api.example.com", bad)
+	for _, token := range []string{""} {
+		a, err := auth.NewBearerAuthenticator("https://api.example.com", token)
 		if !errors.Is(err, auth.ErrInvalidBearerToken) {
-			t.Errorf("expected ErrInvalidBearerToken for %q, got %v", bad, err)
+			t.Fatalf("token %q: expected ErrInvalidBearerToken, got %v", token, err)
 		}
 		if a != nil {
-			t.Errorf("expected a nil authenticator for %q", bad)
+			t.Errorf("token %q: expected a nil authenticator", token)
 		}
-	}
-	// The rejection reads as the canonical sentence the other SDKs use, only
-	// lowercased as staticcheck ST1005 requires.
-	if _, err := auth.NewBearerAuthenticator("https://api.example.com", ""); err == nil ||
-		err.Error() != "bearer token must not be empty" {
-		t.Errorf("empty token: expected %q, got %v", "bearer token must not be empty", err)
-	}
-	if _, err := auth.NewBearerAuthenticator("https://api.example.com", "\f"); err == nil ||
-		err.Error() != "bearer token must not be empty" {
-		t.Errorf("form-feed token: expected %q, got %v", "bearer token must not be empty", err)
-	}
-	if _, err := auth.NewBearerAuthenticator("https://api.example.com", "ñoño"); err == nil ||
-		err.Error() != "bearer token must contain only printable ASCII characters (RFC 7230 §3.2.6)" {
-		t.Errorf("non-ASCII token: unexpected message %v", err)
+		if err.Error() != "bearer token must not be empty" {
+			t.Errorf("token %q: expected %q, got %q", token, "bearer token must not be empty", err.Error())
+		}
 	}
 }
 
@@ -231,18 +214,19 @@ func TestBearerAuthenticator_GeneratedSchemeWrapperEmitsABearerHeaderAndMasksThe
 	}
 }
 
-// A token with a control or non-ASCII character is refused whichever it is, so
-// CR/LF cannot inject a header and non-ASCII bytes are never mangled.
 // bhv: authbearer012
-func TestBearerAuthenticator_RejectsCRLFAndNonASCIICharactersThatRFC7230Forbids(t *testing.T) {
+func TestBearerAuthenticator_RejectsCrlfAndNonAsciiCharactersThatRfc7230Forbids(t *testing.T) {
 	t.Parallel()
-	for _, token := range []string{"tok\r\nX-Injected: yes", "t\nok", "toké"} {
+	for _, token := range []string{"abc\r\ndef", "abc\rdef", "töken", "tok\r\nInjected: yes", "ñoño", "ab\x01cd", "tok\x7f", "café", "t\nok", "toké", "tok\r\nX-Injected: yes", "tok\x01", "tok\x7fen", " 　"} {
 		a, err := auth.NewBearerAuthenticator("https://api.example.com", token)
 		if !errors.Is(err, auth.ErrInvalidBearerToken) {
-			t.Errorf("token %q: expected ErrInvalidBearerToken, got %v", token, err)
+			t.Fatalf("token %q: expected ErrInvalidBearerToken, got %v", token, err)
 		}
 		if a != nil {
 			t.Errorf("token %q: expected a nil authenticator", token)
+		}
+		if err.Error() != "bearer token must contain only printable ASCII characters (RFC 7230 §3.2.6)" {
+			t.Errorf("token %q: expected %q, got %q", token, "bearer token must contain only printable ASCII characters (RFC 7230 §3.2.6)", err.Error())
 		}
 	}
 }
@@ -288,7 +272,7 @@ func TestBearerAuthenticator_ASynchronousTokenProviderAlsoServesTheSynchronousHe
 // A token provider may return its value after a wait: this one blocks on a
 // channel that another goroutine fills.
 // bhv: merged204
-func TestBearerAuthenticator_ATokenProviderMayReturnItsValueAfterAWait(t *testing.T) {
+func TestBearerAuthenticator_ATokenProviderMayReturnItsValueAsynchronously(t *testing.T) {
 	t.Parallel()
 	ready := make(chan string, 1)
 	go func() { ready <- "late-token" }()
@@ -312,32 +296,37 @@ func TestBearerAuthenticator_ATokenProviderMayReturnItsValueAfterAWait(t *testin
 	}
 }
 
-// A whitespace-only token of any ASCII blank kind is rejected when the
-// authenticator is constructed.
 // bhv: authbearer017
 func TestBearerAuthenticator_WhitespaceOnlyTokenIsRejectedAtConstruction(t *testing.T) {
 	t.Parallel()
-	for _, token := range []string{"   ", " \t\r\n\f\v "} {
+	for _, token := range []string{"   ", "\t", "\f", "\v", " \f ", " \t\n\v\f\r", " \t\r\n\f\v ", " ", "\n", "\r", "  \n"} {
 		a, err := auth.NewBearerAuthenticator("https://api.example.com", token)
 		if !errors.Is(err, auth.ErrInvalidBearerToken) {
-			t.Errorf("token %q: expected ErrInvalidBearerToken, got %v", token, err)
+			t.Fatalf("token %q: expected ErrInvalidBearerToken, got %v", token, err)
 		}
 		if a != nil {
 			t.Errorf("token %q: expected a nil authenticator", token)
 		}
+		if err.Error() != "bearer token must not be empty" {
+			t.Errorf("token %q: expected %q, got %q", token, "bearer token must not be empty", err.Error())
+		}
 	}
 }
 
-// A token outside printable ASCII is refused at construction with ErrInvalidBearerToken.
 // bhv: authbearer022
 func TestBearerAuthenticator_ABearerAuthenticatorRejectsANonASCIITokenAtConstruction(t *testing.T) {
 	t.Parallel()
-	a, err := auth.NewBearerAuthenticator("https://api.example.com", "tök"+"én")
-	if !errors.Is(err, auth.ErrInvalidBearerToken) {
-		t.Errorf("expected ErrInvalidBearerToken, got %v", err)
-	}
-	if a != nil {
-		t.Error("expected a nil authenticator")
+	for _, token := range []string{"ñoño", "töken", "tökén", "café-token", "abc\x7fdef", "abc\x00def", "abc\rdef"} {
+		a, err := auth.NewBearerAuthenticator("https://api.example.com", token)
+		if !errors.Is(err, auth.ErrInvalidBearerToken) {
+			t.Fatalf("token %q: expected ErrInvalidBearerToken, got %v", token, err)
+		}
+		if a != nil {
+			t.Errorf("token %q: expected a nil authenticator", token)
+		}
+		if err.Error() != "bearer token must contain only printable ASCII characters (RFC 7230 §3.2.6)" {
+			t.Errorf("token %q: expected %q, got %q", token, "bearer token must contain only printable ASCII characters (RFC 7230 §3.2.6)", err.Error())
+		}
 	}
 }
 

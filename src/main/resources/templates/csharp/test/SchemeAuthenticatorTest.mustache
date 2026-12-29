@@ -216,6 +216,32 @@ public sealed class SchemeAuthenticatorTest
 {{/schemeAuthTests}}
     }
 
+    [Fact(DisplayName = "the environment variable is read once at construction")]
+    [Trait("bhv", "authbearer025")]
+    public async {{builtin.Task}} TheEnvironmentVariableIsReadOnceAtConstruction()
+    {
+    {{#schemeAuthTests}}
+    {{#csBearers}}
+        foreach (string variable in {{className}}Variables)
+        {
+            var previous = {{{builtin.Environment}}}.GetEnvironmentVariable(variable);
+            try
+            {
+                {{{builtin.Environment}}}.SetEnvironmentVariable(variable, "first");
+                var auth = new {{qualifiedAuthenticator}}(Host);
+                {{{builtin.Environment}}}.SetEnvironmentVariable(variable, "second");
+                var headers = await auth.GetAuthHeadersAsync(TestContext.Current.CancellationToken);
+                Assert.Equal("Bearer first", headers["Authorization"]);
+            }
+            finally
+            {
+                {{{builtin.Environment}}}.SetEnvironmentVariable(variable, previous);
+            }
+        }
+    {{/csBearers}}
+    {{/schemeAuthTests}}
+    }
+
 {{#schemeAuthTests}}
 
     private static readonly string[] {{className}}Variables = [{{{variableNames}}}];

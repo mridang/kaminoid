@@ -530,35 +530,55 @@ void main() {
     });
 
     test(
-      'rejects crlf and non ascii characters that rfc 7230 forbids',
-      tags: ['authbearer012'],
+      'the environment variable is read once at construction',
+      tags: ['authbearer025'],
       () {
-        expect(
-          () => BearerAuthenticator(
-            host: '/api/v3',
-            token: 'tok\r\nInjected: yes',
-          ),
-          throwsArgumentError,
+        final environment = <String, String>{
+          BearerAuthenticator.defaultEnvironmentVariable: 'first',
+        };
+        final auth = BearerAuthenticator(
+          host: 'https://api.example.com',
+          environment: environment,
         );
-        expect(
-          () => BearerAuthenticator(host: '/api/v3', token: 'ñoño'),
-          throwsArgumentError,
-        );
+        environment[BearerAuthenticator.defaultEnvironmentVariable] = 'second';
+        expect(auth.authHeaders(), equals({'Authorization': 'Bearer first'}));
       },
     );
 
     test(
-      'a bearer token that is empty or not printable is rejected at construction',
+      'rejects crlf and non ascii characters that rfc 7230 forbids',
       tags: ['authbearer012'],
       () {
-        expect(
-          () => BearerAuthenticator(host: '/api/v3', token: ''),
-          throwsArgumentError,
-        );
-        expect(
-          () => BearerAuthenticator(host: '/api/v3', token: 'tok\x7fen'),
-          throwsArgumentError,
-        );
+        for (final token in [
+          'abc\r\ndef',
+          'abc\rdef',
+          'töken',
+          'tok\r\nInjected: yes',
+          'ñoño',
+          'ab\x01cd',
+          'tok\x7f',
+          'café',
+          't\nok',
+          'toké',
+          'tok\r\nX-Injected: yes',
+          'tok\x01',
+          'tok\x7fen',
+          ' 　',
+        ]) {
+          expect(
+            () => BearerAuthenticator(
+              host: 'https://api.example.com',
+              token: token,
+            ),
+            throwsA(
+              isA<ArgumentError>().having(
+                (e) => e.message,
+                'message',
+                'Bearer token must contain only printable ASCII characters (RFC 7230 §3.2.6)',
+              ),
+            ),
+          );
+        }
       },
     );
 
@@ -566,10 +586,29 @@ void main() {
       'a bearer authenticator rejects a non ASCII token at construction',
       tags: ['authbearer022'],
       () {
-        expect(
-          () => BearerAuthenticator(host: '/api/v3', token: 'ñoño'),
-          throwsArgumentError,
-        );
+        for (final token in [
+          'ñoño',
+          'töken',
+          'tökén',
+          'café-token',
+          'abc\x7fdef',
+          'abc\x00def',
+          'abc\rdef',
+        ]) {
+          expect(
+            () => BearerAuthenticator(
+              host: 'https://api.example.com',
+              token: token,
+            ),
+            throwsA(
+              isA<ArgumentError>().having(
+                (e) => e.message,
+                'message',
+                'Bearer token must contain only printable ASCII characters (RFC 7230 §3.2.6)',
+              ),
+            ),
+          );
+        }
       },
     );
 
@@ -577,33 +616,33 @@ void main() {
       'whitespace only token is rejected at construction',
       tags: ['authbearer017'],
       () {
-        // bearer-no-empty-token-guard: an empty / whitespace-only token would
-        // emit a bare "Authorization: Bearer " header and send the request
-        // unauthenticated, so the constructor must reject it.
-        expect(
-          () => BearerAuthenticator(host: '/api/v3', token: ''),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              contains('Bearer token must not be empty'),
+        for (final token in [
+          '   ',
+          '\t',
+          '\f',
+          '\v',
+          ' \f ',
+          ' \t\n\v\f\r',
+          ' \t\r\n\f\v ',
+          ' ',
+          '\n',
+          '\r',
+          '  \n',
+        ]) {
+          expect(
+            () => BearerAuthenticator(
+              host: 'https://api.example.com',
+              token: token,
             ),
-          ),
-        );
-        expect(
-          () => BearerAuthenticator(host: '/api/v3', token: '   '),
-          throwsArgumentError,
-        );
-        expect(
-          () => BearerAuthenticator(host: '/api/v3', token: ' \t\n\r\f\v '),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              contains('Bearer token must not be empty'),
+            throwsA(
+              isA<ArgumentError>().having(
+                (e) => e.message,
+                'message',
+                'Bearer token must not be empty',
+              ),
             ),
-          ),
-        );
+          );
+        }
       },
     );
 
@@ -763,6 +802,16 @@ void main() {
       'empty token is rejected at construction',
       tags: ['authbearer005'],
       () {
+        expect(
+          () => BearerAuthenticator(host: 'https://api.example.com', token: ''),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              'Bearer token must not be empty',
+            ),
+          ),
+        );
         builders.forEach((name, build) {
           expect(() => build(''), throwsArgumentError, reason: name);
         });

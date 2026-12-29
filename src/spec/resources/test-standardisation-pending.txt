@@ -1,20 +1,10 @@
 # What the generated test suites do not meet yet; see TestIdIndexSuitesTest.
 # The list only shrinks: add nothing to it.
 # rule | behaviour id
-vague-name | authbasic019
 vague-name | merged205
 vague-name | merged291
 vague-name | retries006
-name-differs | auth037
-name-differs | authapikey014
-name-differs | authapikey021
-name-differs | authbasic003
 name-differs | authbasic006
-name-differs | authbasic019
-name-differs | authbearer005
-name-differs | authbearer010
-name-differs | authbearer012
-name-differs | authbearer025
 name-differs | authdigest706
 name-differs | authoauthtwoauthcode010
 name-differs | authoauthtwoauthcode020
@@ -57,7 +47,6 @@ name-differs | errors077
 name-differs | errors087
 name-differs | headers025
 name-differs | hooks002
-name-differs | lifecycle005
 name-differs | lifecycle015
 name-differs | lifecycle022
 name-differs | merged001
@@ -98,7 +87,6 @@ name-differs | merged068
 name-differs | merged069
 name-differs | merged074
 name-differs | merged079
-name-differs | merged085
 name-differs | merged087
 name-differs | merged088
 name-differs | merged089
@@ -136,7 +124,6 @@ name-differs | merged170
 name-differs | merged173
 name-differs | merged176
 name-differs | merged177
-name-differs | merged179
 name-differs | merged180
 name-differs | merged181
 name-differs | merged184
@@ -145,7 +132,6 @@ name-differs | merged186
 name-differs | merged188
 name-differs | merged189
 name-differs | merged192
-name-differs | merged204
 name-differs | merged205
 name-differs | merged208
 name-differs | merged211
@@ -157,7 +143,6 @@ name-differs | merged226
 name-differs | merged227
 name-differs | merged228
 name-differs | merged229
-name-differs | merged233
 name-differs | merged236
 name-differs | merged237
 name-differs | merged239
@@ -236,7 +221,6 @@ name-differs | merged333
 name-differs | merged334
 name-differs | merged338
 name-differs | merged339
-name-differs | merged340
 name-differs | merged343
 name-differs | misc040
 name-differs | misc054
@@ -245,7 +229,6 @@ name-differs | misc100
 name-differs | misc110
 name-differs | misc170
 name-differs | misc178
-name-differs | misc192
 name-differs | misc258
 name-differs | misc270
 name-differs | mocking009
@@ -327,11 +310,9 @@ language-missing | authapikey025
 language-missing | authapikey026
 language-missing | authbasic005
 language-missing | authbasic010
-language-missing | authbearer005
 language-missing | authbearer014
 language-missing | authbearer018
 language-missing | authbearer019
-language-missing | authbearer025
 language-missing | authbearer026
 language-missing | authbearer027
 language-missing | authbearer028

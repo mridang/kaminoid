@@ -148,7 +148,7 @@ class TestClientCredentials:
         assert _authorization(client) == "Bearer env-token"
 
     @pytest.mark.bhv("authbearer010")
-    def test_the_bearer_token_is_read_from_the_environment_when_none_is_passed(
+    def test_a_client_built_without_a_token_reads_it_from_the_environment(
         self, environment: Any
     ) -> None:
         environment.set("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN", "first")

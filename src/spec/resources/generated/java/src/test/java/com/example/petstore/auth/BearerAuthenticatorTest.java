@@ -77,9 +77,7 @@ class BearerAuthenticatorTest {
         assertThrows(
             IllegalArgumentException.class,
             () -> new BearerAuthenticator("https://api.example.com", ""));
-    assertTrue(
-        java.util.Objects.requireNonNull(ex.getMessage())
-            .contains("Bearer token must not be empty"));
+    assertEquals("Bearer token must not be empty", ex.getMessage());
   }
 
   // No null-token test: the token parameter is @NonNull, so NullAway
@@ -91,9 +89,26 @@ class BearerAuthenticatorTest {
   @Tag("authbearer017")
   @DisplayName("whitespace only token is rejected at construction")
   void whitespaceOnlyTokenIsRejectedAtConstruction() {
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> new BearerAuthenticator("https://api.example.com", "   "));
+    for (String token :
+        new String[] {
+          "   ",
+          "\t",
+          "\f",
+          "\013",
+          " \f ",
+          " \t\n\013\f\r",
+          " \t\r\n\f\013 ",
+          " ",
+          "\n",
+          "\r",
+          "  \n"
+        }) {
+      IllegalArgumentException ex =
+          assertThrows(
+              IllegalArgumentException.class,
+              () -> new BearerAuthenticator("https://api.example.com", token));
+      assertEquals("Bearer token must not be empty", ex.getMessage());
+    }
   }
 
   @Test
@@ -127,7 +142,10 @@ class BearerAuthenticatorTest {
   @Tag("authbearer022")
   @DisplayName("a bearer authenticator rejects a non ASCII token at construction")
   void bearerAuthenticatorRejectsANonAsciiTokenAtConstruction() {
-    for (String token : new String[] {"töken", "abc\u007fdef", "abc\0def", "abc\rdef"}) {
+    for (String token :
+        new String[] {
+          "ñoño", "töken", "tökén", "café-token", "abc\u007fdef", "abc\0def", "abc\rdef"
+        }) {
       IllegalArgumentException ex =
           assertThrows(
               IllegalArgumentException.class,
@@ -285,14 +303,30 @@ class BearerAuthenticatorTest {
   @Tag("authbearer012")
   @DisplayName("rejects crlf and non ascii characters that rfc 7230 forbids")
   void rejectsCrlfAndNonAsciiCharactersThatRfc7230Forbids() {
-    for (String token : new String[] {"abc\r\ndef", "abc\rdef", "töken"}) {
+    for (String token :
+        new String[] {
+          "abc\r\ndef",
+          "abc\rdef",
+          "töken",
+          "tok\r\nInjected: yes",
+          "ñoño",
+          "ab\001cd",
+          "tok\u007f",
+          "café",
+          "t\nok",
+          "toké",
+          "tok\r\nX-Injected: yes",
+          "tok\001",
+          "tok\u007fen",
+          " 　"
+        }) {
       IllegalArgumentException ex =
           assertThrows(
               IllegalArgumentException.class,
               () -> new BearerAuthenticator("https://api.example.com", token));
-      assertTrue(
-          java.util.Objects.requireNonNull(ex.getMessage())
-              .contains("printable ASCII characters (RFC 7230 §3.2.6)"));
+      assertEquals(
+          "Bearer token must contain only printable ASCII characters (RFC 7230 §3.2.6)",
+          ex.getMessage());
     }
   }
 
@@ -309,7 +343,7 @@ class BearerAuthenticatorTest {
 
   @Test
   @Tag("auth037")
-  @DisplayName("a token provider is asked again for each request")
+  @DisplayName("a token or credentials provider is asked again for each request")
   void tokenOrCredentialsProviderIsAskedAgainForEachRequest() {
     java.util.concurrent.atomic.AtomicInteger calls =
         new java.util.concurrent.atomic.AtomicInteger();
