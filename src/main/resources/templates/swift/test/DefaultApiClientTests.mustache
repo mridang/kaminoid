@@ -2438,3 +2438,141 @@ private final class HopCounter: @unchecked Sendable {
         #expect(decision.followUp?.value(forHTTPHeaderField: "Authorization") == "Bearer secret-token")
     }
 }
+
+/* The calls go to the HTTP/2 front of the mock server, which names the protocol of each request in
+   X-Protocol, both in the response and in the request the mock server echoes (D1151). */
+@Suite(.serialized, .enabled(if: containersSupported)) final class DefaultApiClientHttp2Tests {
+
+    init() async throws {
+        if chasmUrl.isEmpty {
+            try await setUpContainers()
+        }
+    }
+
+    private func client(_ builder: TransportOptionsBuilder = alpnBuilder()) throws -> DefaultApiClient {
+        return try DefaultApiClient(transportOptions: builder.build())
+    }
+
+    /// Sends a GET to `url` and returns the protocol the front saw, after checking that the mock
+    /// server's echo names the same one.
+    private func protocolOf(_ client: DefaultApiClient, _ url: String) async throws -> String {
+        let response = try await client.sendRequest(method: "GET", url: url + "/test/echo", headers: [:], body: nil)
+        let seen = try #require(response.headers.value(forName: "x-protocol"))
+        let echo = try #require(try JSONSerialization.jsonObject(with: Data(response.body.utf8)) as? [String: Any])
+        #expect((echo["headers"] as? [String: Any])?["x-protocol"] as? String == seen)
+        return seen
+    }
+
+    // bhv: alpn001
+    @Test("a call to a server that offers HTTP/2 over TLS uses HTTP/2", .enabled(if: testCaTrusted))
+    func testACallToAServerThatOffersHTTP2OverTLSUsesHTTP2() async throws {
+        #expect(try await protocolOf(client(), http2Url) == "HTTP/2.0")
+    }
+
+    // bhv: alpn002
+    @Test(
+        "a call to a server that offers only HTTP/1.1 over TLS uses HTTP/1.1 and succeeds",
+        .enabled(if: testCaTrusted))
+    func testACallToAServerThatOffersOnlyHTTP11OverTLSUsesHTTP11AndSucceeds() async throws {
+        #expect(try await protocolOf(client(), http1TlsUrl) == "HTTP/1.1")
+    }
+
+    // bhv: alpn003
+    @Test("a plain http call uses HTTP/1.1")
+    func testAPlainHttpCallUsesHTTP11() async throws {
+        #expect(try await protocolOf(DefaultApiClient(), http2PlainUrl) == "HTTP/1.1")
+    }
+
+    // bhv: alpn005
+    @Test("a header of an HTTP/2 response is found by its name in any case", .enabled(if: testCaTrusted))
+    func testAHeaderOfAnHTTP2ResponseIsFoundByItsNameInAnyCase() async throws {
+        let response = try await client().sendRequest(
+            method: "GET", url: http2Url + "/test/echo", headers: [:], body: nil)
+        for name in ["x-protocol", "X-Protocol", "X-PROTOCOL"] {
+            #expect(response.headers.value(forName: name) == "HTTP/2.0")
+        }
+        /* The status of HTTP/2 is a pseudo-header, which is not a header of the response. */
+        #expect(response.headers.value(forName: ":status") == nil)
+    }
+
+    // bhv: alpn007
+    @Test(
+        "a call that exceeds its timeout over HTTP/2 fails alone, and a call that runs beside it succeeds",
+        .enabled(if: testCaTrusted))
+    func testACallThatExceedsItsTimeoutOverHTTP2FailsAloneAndACallBesideItSucceeds() async throws {
+        let client = try client(alpnBuilder().maxRetries(0))
+        _ = try await protocolOf(client, http2Url)
+        let slow = _Concurrency.Task {
+            try await client.sendRequest(
+                method: "GET", url: http2Url + "/test/slow", headers: [:], body: nil, noRedirect: false,
+                refreshHeaders: nil, timeout: 500)
+        }
+        #expect(try await protocolOf(client, http2Url) == "HTTP/2.0")
+        await #expect(throws: NetworkTimeoutException.self) {
+            _ = try await slow.value
+        }
+        _ = try await protocolOf(client, http2Url)
+    }
+
+    // bhv: alpn008
+    @Test(
+        "cancelling one call over HTTP/2 leaves a call that runs beside it to succeed",
+        .enabled(if: testCaTrusted))
+    func testCancellingOneCallOverHTTP2LeavesACallBesideItToSucceed() async throws {
+        let client = try client()
+        _ = try await protocolOf(client, http2Url)
+        let slow = _Concurrency.Task {
+            try await client.sendRequest(method: "GET", url: http2Url + "/test/slow", headers: [:], body: nil)
+        }
+        try await _Concurrency.Task.sleep(nanoseconds: 300_000_000)
+        slow.cancel()
+        #expect(try await protocolOf(client, http2Url) == "HTTP/2.0")
+        await #expect(throws: CancellationError.self) {
+            _ = try await slow.value
+        }
+        _ = try await protocolOf(client, http2Url)
+    }
+
+    // bhv: alpn011
+    @Test("a streamed request body arrives whole over HTTP/2", .enabled(if: testCaTrusted))
+    func testAStreamedRequestBodyArrivesWholeOverHTTP2() async throws {
+        let payload = String(repeating: "0123456789abcdef", count: 4096)
+        let response = try await client().sendRequest(
+            method: "POST", url: http2Url + "/test/echo",
+            headers: ["Content-Type": "application/octet-stream"],
+            body: BodySource.once(InputStream(data: Data(payload.utf8))))
+        #expect(response.headers.value(forName: "x-protocol") == "HTTP/2.0")
+        let echo = try #require(try JSONSerialization.jsonObject(with: Data(response.body.utf8)) as? [String: Any])
+        #expect(echo["body"] as? String == payload)
+    }
+
+    #if !os(Linux)
+    /* URLSession on Linux cannot use a proxy, so this runs on the Apple platforms. */
+    // bhv: alpn012
+    @Test("a call through an HTTP proxy to a server that offers HTTP/2 succeeds")
+    func testACallThroughAnHTTPProxyToAServerThatOffersHTTP2Succeeds() async throws {
+        let client = try client(alpnBuilder().proxy(proxyUrl))
+        #expect(try await protocolOf(client, http2InternalUrl) == "HTTP/2.0")
+    }
+    #endif
+
+    // bhv: alpn013
+    @Test("http1Only combined with a caller-supplied HTTP client is refused at construction")
+    func testHttp1OnlyCombinedWithACallerSuppliedHTTPClientIsRefusedAtConstruction() throws {
+        let session = URLSession(configuration: .ephemeral)
+        defer { session.invalidateAndCancel() }
+        #expect(
+            throws: ConfigurationException.invalidArgument(
+                "A supplied URLSession owns its protocol settings; do not combine it with http1Only")
+        ) {
+            try TransportOptionsBuilder().session(session).http1Only(true).build()
+        }
+        /* Without a session the option is refused too: URLSession has no setting for the protocol. */
+        #expect(
+            throws: ConfigurationException.invalidArgument(
+                "http1Only is not supported: URLSession has no setting for the HTTP protocol")
+        ) {
+            try TransportOptionsBuilder().http1Only(true).build()
+        }
+    }
+}

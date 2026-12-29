@@ -462,6 +462,10 @@ Pagination covers the token cursor, id cursor, offset, page number, `Link` heade
 
 To send requests through your own `URLSession`, pass it to `TransportOptions.builder().session(mySession)`. The SDK keeps its timeout, user agent and headers on top and never invalidates the session; combining it with `proxy`, `caCertPath` or `verifySsl(false)` throws a `ConfigurationException`.
 
+### HTTP/2
+
+An `https` URL uses HTTP/2 when the server offers it, and HTTP/1.1 otherwise. A plain `http` URL uses HTTP/1.1. URLSession has no setting for the protocol, so `TransportOptionsBuilder.http1Only(true)` cannot keep calls on HTTP/1.1 and `build()` refuses it. A supplied HTTP client chooses its own protocol, so it cannot be combined with `http1Only`.
+
 ### Cancellation
 
 Cancel the Swift `_Concurrency.Task` that made the call and the call throws `CancellationError`. A `CancellationToken` set with `TransportOptions.builder().cancellationToken(token)` cancels every call of the client: `token.cancel()` cancels the calls in flight, an open streamed body included, and refuses the later ones before anything is sent, with the same `CancellationError` (the standard library's type, which carries no message). `NetworkTimeoutException` is only for the SDK's own `TransportOptions` timeout.

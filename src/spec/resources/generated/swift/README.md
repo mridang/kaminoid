@@ -312,6 +312,10 @@ cannot be combined with the SDK's own `proxy`, `caCertPath` or `verifySsl(false)
 because those are properties of the session itself; `build()` throws a
 `ConfigurationException`. The SDK's redirect settings apply to a session you supply.
 
+### HTTP/2
+
+An `https` URL uses HTTP/2 when the server offers it, and HTTP/1.1 otherwise. A plain `http` URL uses HTTP/1.1. URLSession has no setting for the protocol, so `TransportOptionsBuilder.http1Only(true)` cannot keep calls on HTTP/1.1 and `build()` refuses it. A supplied HTTP client chooses its own protocol, so it cannot be combined with `http1Only`.
+
 ### Testing your code
 
 Every API group has an interface (`AdoptionsApiProtocol`) and the client has one (`ClientProtocol`), so a test can replace the SDK with a hand-written fake: no mocking library, no network.
