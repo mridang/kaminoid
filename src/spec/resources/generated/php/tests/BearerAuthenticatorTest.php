@@ -428,18 +428,6 @@ function bearerWrapperEnvVariable(string $class): string
     return $first;
 }
 
-test('a token or credentials provider is asked again for each request', function (): void {
-    $calls = 0;
-    $auth = new BearerAuthenticator('https://api.example.com', null, function () use (&$calls): string {
-        $calls++;
-
-        return 'token-' . $calls;
-    });
-
-    expect($auth->getAuthHeaders()['Authorization'])->toBe('Bearer token-1');
-    expect($auth->getAuthHeaders()['Authorization'])->toBe('Bearer token-2');
-})->group('auth037');
-
 test('a token providers value is sent as the bearer credential on the authenticated request', function (): void {
     $calls = 0;
     $auth = new BearerAuthenticator('https://api.example.com', null, function () use (&$calls): string {

@@ -561,6 +561,9 @@ test('a bearer or absent token type is accepted', function (array $body): void {
 })->group('authoauthtwotokenmgr002')->with([
     'bearer' => [['access_token' => 'at', 'token_type' => 'bearer', 'expires_in' => 3600]],
     'absent' => [['access_token' => 'at', 'expires_in' => 3600]],
+    'null' => [['access_token' => 'at', 'token_type' => null, 'expires_in' => 3600]],
+    'mixed case' => [['access_token' => 'at', 'token_type' => 'Bearer', 'expires_in' => 3600]],
+    'upper case' => [['access_token' => 'at', 'token_type' => 'BEARER', 'expires_in' => 3600]],
 ]);
 
 test('token without expires in is cached indefinitely', function (): void {
@@ -690,27 +693,6 @@ test('token type other than bearer is refused without echoing it', function (mix
     'mac' => ['mac'],
     'empty string' => [''],
     'number' => [5],
-]);
-
-test('a bearer or absent token type is accepted', function (array $extra): void {
-    $client = new MockTokenApiClient();
-    $client->enqueueResponse(new ApiHttpResponse(
-        200,
-        (string) json_encode(['access_token' => 'at', 'expires_in' => 3600] + $extra),
-        new ResponseHeaders(['Content-Type' => 'application/json'])
-    ));
-
-    $manager = new OAuth2TokenManager();
-    $manager->setApiClient($client);
-
-    expect($manager->getAccessToken('https://auth.example.com/token', ['grant_type' => 'client_credentials']))
-        ->toBe('at');
-})->group('authoauthtwotokenmgr002')->with([
-    'absent' => [[]],
-    'null' => [['token_type' => null]],
-    'lower case' => [['token_type' => 'bearer']],
-    'mixed case' => [['token_type' => 'Bearer']],
-    'upper case' => [['token_type' => 'BEARER']],
 ]);
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */

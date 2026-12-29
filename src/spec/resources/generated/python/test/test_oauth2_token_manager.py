@@ -1874,7 +1874,7 @@ class TestSavedTokens:
         assert len(api_client.requests) == 1
 
         # A call that joined the request uses the token: the error belongs to the call that sent it.
-        def slow(*_args: Any) -> ApiHttpResponse:
+        def slow(*_args: Any, **_kwargs: Any) -> ApiHttpResponse:
             time.sleep(0.05)
             return _token_reply(access_token="tok1", expires_in=3600)
 
