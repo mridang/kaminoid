@@ -504,8 +504,6 @@ function clientWithHttpClient(
 
 The SDK sends every request through your client and never closes it. Combining a supplied client with `proxy`, `caCertPath` or `verifySsl(false)` throws `InvalidArgumentException`.
 
-### HTTP/2
-
 An `https` URL uses HTTP/2 when the server offers it, and HTTP/1.1 otherwise. A plain `http` URL uses HTTP/1.1. `TransportOptions::builder()->http1Only(true)` keeps every call on HTTP/1.1. A supplied HTTP client chooses its own protocol, so it cannot be combined with `http1Only`. A libcurl built without HTTP/2 support stays on HTTP/1.1.
 
 ### Cancellation

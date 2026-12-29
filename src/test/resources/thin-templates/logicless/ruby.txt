@@ -108,6 +108,7 @@ template ruby/gemspec.mustache
 template ruby/gitattributes.mustache
 template ruby/gitignore.mustache
 template ruby/header_selector.mustache
+template ruby/http_adapter.mustache
 template ruby/infrastructure_rbs.mustache
 template ruby/json_lines_stream.mustache
 template ruby/link_header.mustache

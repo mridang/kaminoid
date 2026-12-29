@@ -366,6 +366,25 @@ class SubclassedBufferedClient < Petstore::Client::ApiClient
 end
 
 # A call hook that puts a trace context on the call.
+# Records the status of every retry of a call.
+class RetryRecordingHook
+  attr_reader :retries
+
+  def initialize
+    @retries = []
+  end
+
+  def start(_info, _headers)
+    self
+  end
+
+  def retry(info)
+    @retries << info.status_code
+  end
+
+  def finish(_outcome); end
+end
+
 class TraceContextHook
   def start(_info, headers)
     headers['traceparent'] = '00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01'
@@ -4290,19 +4309,14 @@ data: b
 
     # bhv: alpn009
     it 'a retryable status received over HTTP/2 is retried' do
-      retries = []
-      observer = Object.new
-      observer.define_singleton_method(:retry) { |info| retries << info.status_code }
-      observer.define_singleton_method(:finish) { |_outcome| nil }
-      hook = Object.new
-      hook.define_singleton_method(:start) { |_info, _headers| observer }
+      hook = RetryRecordingHook.new
       api = alpn_api(Petstore::Client::Api::PetApi, '/alpn/unavailable', max_retries: 1, call_hook: hook)
 
       error = assert_raises(Petstore::Client::Errors::ApiException) { api.get_pet_by_id(1) }
 
       _(error.status_code).must_equal(503)
       _(error.response_headers.get('x-protocol')).must_equal('HTTP/2.0')
-      _(retries).must_equal([503])
+      _(hook.retries).must_equal([503])
     end
 
     # bhv: alpn010

@@ -88,6 +88,8 @@ template elixir/formatter_exs.mustache
 template elixir/gitattributes.mustache
 template elixir/gitignore.mustache
 template elixir/header_selector.mustache
+template elixir/http2_adapter.mustache
+template elixir/http2_connection.mustache
 template elixir/json_lines_stream.mustache
 template elixir/main_module.mustache
 template elixir/makefile.mustache
