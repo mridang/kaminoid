@@ -40,6 +40,11 @@ public sealed class TransportOptions
     public bool VerifySsl { get; }
 
     /// <summary>
+    /// Whether every call is kept on HTTP/1.1 (see <see cref="TransportOptionsBuilder.Http1Only"/>).
+    /// </summary>
+    public bool Http1Only { get; }
+
+    /// <summary>
     /// Path to a custom CA certificate bundle for TLS verification.
     /// When set together with <see cref="VerifySsl"/>=<c>true</c>, the client trusts
     /// only certificates that chain to the certificates in this file: it replaces the
@@ -215,6 +220,7 @@ public sealed class TransportOptions
     /// </summary>
     internal TransportOptions(
         bool verifySsl,
+        bool http1Only,
         string? caCertPath,
         string? proxy,
         int? timeout,
@@ -256,6 +262,7 @@ public sealed class TransportOptions
         HttpClient = httpClient;
         HttpMessageHandler = httpMessageHandler;
         VerifySsl = verifySsl;
+        Http1Only = http1Only;
         CaCertPath = caCertPath;
         Proxy = proxy;
         Timeout = timeout;
@@ -286,7 +293,7 @@ public sealed class TransportOptions
     /// </summary>
     public override string ToString()
     {
-        return $"{GetType().Name}(VerifySsl={VerifySsl}, Proxy={RedactProxy(Proxy)}, DefaultHeaders={RedactHeaders(DefaultHeaders)}, MaxRetries={MaxRetries}, IdempotencyHeader={IdempotencyHeader}, AttemptHeader={AttemptHeader}, CompressRequests={CompressRequests}, IdleTimeout={IdleTimeout}, MaxResponseBytes={MaxResponseBytes}, ContentDecoders=[{string.Join(", ", ContentDecoders.Keys)}])";
+        return $"{GetType().Name}(VerifySsl={VerifySsl}, Http1Only={Http1Only}, Proxy={RedactProxy(Proxy)}, DefaultHeaders={RedactHeaders(DefaultHeaders)}, MaxRetries={MaxRetries}, IdempotencyHeader={IdempotencyHeader}, AttemptHeader={AttemptHeader}, CompressRequests={CompressRequests}, IdleTimeout={IdleTimeout}, MaxResponseBytes={MaxResponseBytes}, ContentDecoders=[{string.Join(", ", ContentDecoders.Keys)}])";
     }
 
     /// <summary>
@@ -341,6 +348,7 @@ public sealed class TransportOptions
 /// All fields have sensible defaults:
 /// <list type="bullet">
 ///   <item><description><c>VerifySsl</c> -- <c>true</c></description></item>
+///   <item><description><c>Http1Only</c> -- <c>false</c></description></item>
 ///   <item><description><c>FollowRedirects</c> -- <c>true</c></description></item>
 ///   <item><description><c>InjectRequestId</c> -- <c>false</c></description></item>
 ///   <item><description><c>IdempotencyHeader</c> -- <c>null</c> (no key)</description></item>
@@ -358,6 +366,7 @@ public sealed class TransportOptions
 public sealed class TransportOptionsBuilder
 {
     private bool _verifySsl = true;
+    private bool _http1Only;
     private string? _caCertPath;
     private string? _proxy;
     private int? _timeout = 60000;
@@ -385,6 +394,21 @@ public sealed class TransportOptionsBuilder
     public TransportOptionsBuilder VerifySsl(bool verifySsl)
     {
         _verifySsl = verifySsl;
+        return this;
+    }
+
+    /// <summary>
+    /// Keep every call on HTTP/1.1. By default an <c>https</c> URL uses HTTP/2 when the server
+    /// offers it, and HTTP/1.1 otherwise; a plain <c>http</c> URL uses HTTP/1.1. A supplied
+    /// <see cref="System.Net.Http.HttpClient"/> or <see cref="System.Net.Http.HttpMessageHandler"/>
+    /// chooses its own protocol, so <see cref="Build"/> refuses to combine it with
+    /// <c>Http1Only(true)</c>. In the browser <c>fetch</c> chooses the protocol.
+    /// </summary>
+    /// <param name="http1Only"><c>true</c> for HTTP/1.1 only, <c>false</c> to negotiate (default).</param>
+    /// <returns>This builder.</returns>
+    public TransportOptionsBuilder Http1Only(bool http1Only)
+    {
+        _http1Only = http1Only;
         return this;
     }
 
@@ -723,8 +747,8 @@ public sealed class TransportOptionsBuilder
     /// <returns>The configured transport options.</returns>
     /// <exception cref="ArgumentException">
     /// Thrown when the proxy URL is not valid, when a supplied client or
-    /// handler is combined with the SDK's own proxy or TLS settings, or when a
-    /// supplied handler follows redirects itself.
+    /// handler is combined with the SDK's own proxy, TLS or protocol settings, or
+    /// when a supplied handler follows redirects itself.
     /// </exception>
     public TransportOptions Build()
     {
@@ -741,6 +765,12 @@ public sealed class TransportOptionsBuilder
             {
                 throw new ArgumentException(
                     $"A supplied {supplied} owns its proxy and TLS settings; do not combine it with Proxy, CaCertPath or VerifySsl(false)"
+                );
+            }
+            if (_http1Only)
+            {
+                throw new ArgumentException(
+                    $"A supplied {supplied} owns its protocol settings; do not combine it with Http1Only"
                 );
             }
             /* The browser follows redirects itself, so a supplied handler's setting is not read there. */
@@ -785,6 +815,7 @@ public sealed class TransportOptionsBuilder
         }
         return new TransportOptions(
             verifySsl: _verifySsl,
+            http1Only: _http1Only,
             caCertPath: _caCertPath,
             proxy: _proxy,
             timeout: _timeout,

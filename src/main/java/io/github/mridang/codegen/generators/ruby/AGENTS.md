@@ -79,6 +79,20 @@ Why: Faraday is the ecosystem's standard client; the other SDKs' standard client
 Where: `transport_options.mustache` (`connection`, line about `respond_to?(:run_request)`), `default_api_client.mustache`.
 Test: `transport_options_test.mustache`, `default_api_client_test.mustache`.
 
+### HTTP/2 (D1151)
+Rule: the SDK's own connection is the Faraday adapter `HttpAdapter` (`http_adapter.mustache`) over `httpx`. It offers `h2` and `http/1.1` by ALPN (`http1_only` offers `http/1.1` alone); plain `http` stays HTTP/1.1, and no h2c or prior-knowledge plugin is loaded. A supplied `connection` is refused with `http1_only` by `validate_http1_only!`.
+Why `httpx`: it is pure Ruby (with `http-2`), negotiates by ALPN with a 1.1 fallback and takes TLS, proxy and timeout settings per session. `Net::HTTP` has no HTTP/2, and `async-http` brings a reactor and more gems. It replaces `faraday-net_http_persistent`.
+Why our own adapter: the adapter `httpx` ships decompresses the response but keeps `Content-Encoding`, so the SDK decodes twice and fails; it builds one session from the first request and has no hook for the response head.
+Settled, do not undo:
+- A session belongs to one call at a time (pool keyed by origin and timeout kind, at most 100 calls, 5 s idle). No multiplexing: a timeout or cancellation closes only its own connection, and a server's stream limit never applies.
+- A call that did not complete closes the socket and drops the session; `close` on the session could send the request again. An idle connection that is readable is not reused.
+- `decompress_response_body` and `compress_request_body` stay off, `resolver_class: :system`, `debug_redact: true`.
+- Sessions are built on `HTTPX::S`, so `HTTP_PROXY` and its like are never read.
+- A proxy URL is spoken to in clear text even when it says `https`, as `net-http-persistent` did. TLS to the proxy would need `openssl` >= 4.1.
+- `InterimAwareHTTP1` skips `103 Early Hints`, on which `httpx` 1.10.0 raises `NoMethodError` over HTTP/1.1. Check it when `httpx` is upgraded, together with the other overrides in `Hooks`.
+- `User-Agent: Ruby` and `Accept: */*` are sent when the request names none, as `Net::HTTP` does.
+Test: `alpn001` to `alpn013` in `test/default_api_client_test.mustache` and `test/base_api_test.mustache`.
+
 ### Content parameters use the SDK serializer (S2, D80, D50)
 Rule: `content: application/json` parameters in query, header, path and cookie go through `::<Module>::ObjectSerializer.serialize`, not `JSON.generate`.
 Why: one byte-identical encoder in all twelve (wire names, `.SSS+00:00` date-times, null fields omitted, NaN rejected).
@@ -307,7 +321,7 @@ Test: `RubyRbiTypesTest`, `RubyRbiFileTest`, `test/client_test.mustache` (mockin
 - Webhooks, callbacks, XML bodies, Link Objects and mutual TLS are out of scope (S11, closed issues #53, #70, #78, #88, #90); the README says so.
 - OpenAPI 3.2 and 3.1 features are tracked in epics #49 and #96; 3.2 documents load through the shared parser extension (D150).
 - A `BigDecimal` keeps no trailing zero, so `parse_json` reads through `ScaledDecimal` and `parse_decimal_string` through `scaled_decimal`, which record the decimal places of the text in `WRITTEN_SCALE` (an `ObjectSpace::WeakMap`, identity keys); `decimal_to_plain` pads back to them, so `12.50` stays `12.50` (misc088).
-- Connection reuse is open for ruby: Faraday's default `net_http` adapter opens a connection per request; keep-alive would need `net_http_persistent`, an owner decision. The misleading code comment was removed.
+- Connection reuse: `HttpAdapter` keeps connections alive (D131, see "HTTP/2 (D1151)").
 - `ruby` models do no type or enum validation on construction beyond dry-types `Any` for untyped fields (parked).
 - An overflowing double literal such as `1e400` decodes to Infinity (parked).
 - Docs build (`yard --fail-on-warning`) is shipped in the Makefile but run by no spec (deferred).
@@ -518,9 +532,9 @@ Test: `skills_test`.
 F926 (token error sentences), F933 (depth and serialize sentences), F1065 (IPv6 proxy), F1073 and F1074 (bearer), F1112 (BinaryVault equality), F1124 (nickname, slug), F1137 (jpg, jpeg, gif, json parts), F1161 (response headers, empty body, typed status routes), F1167 (default User-Agent), F1170 (no body, no `Content-Type`).
 
 ### Not done in ruby, with the reason
-- F229: keep-alive needs a new adapter dependency (#127); only the false code comment was corrected.
-- F912: Faraday's `net_http` read timeout bounds one read; an end-to-end deadline over a trickled body needs a streaming reader (a stream call has one: the idle timeout, see "Streaming: binary responses").
-- F1140: Faraday buffers each hop and `net_http` finishes the exchange, so an intermediate 3xx holds no connection to release.
+- F229: connections are reused by `HttpAdapter` (#127).
+- F912: a `net_http` read timeout of a supplied connection bounds one read; an end-to-end deadline over a trickled body needs a streaming reader (a stream call has one: the idle timeout, see "Streaming: binary responses").
+- F1140: Faraday buffers each hop and `HttpAdapter` finishes the exchange, so an intermediate 3xx holds no connection to release.
 - F855 and F1180 are conforming since batch 9 (public `invalidate_access_token`, replay in `base_api.mustache`).
 
 ## Decisions taken in wave 2
@@ -550,8 +564,8 @@ Every item of the wave-2 work list and of the owner decisions of 2026-11-17, wit
 ### Forced, or not reachable from ruby
 
 - **F1154 (S8 server before options).** The server is the keyword argument `server:`, after the Options object by Ruby's own rule for optional keywords; there is no positional order to assert. The apiKey-name escaping test exists (`BetterRubyCodegenTest`).
-- **F1140 (intermediate 3xx released).** Faraday buffers each hop and `net_http` finishes the exchange before returning it, so there is no response object left to close.
-- **F229 (connection reuse).** The `net_http` adapter opens a socket per request. Keep-alive needs `faraday-net_http_persistent` and its pool, a new dependency whose timeout, TLS and `close` behaviour cannot be verified without a dedicated gate; the false comment was corrected in batch 10. Open: #127.
+- **F1140 (intermediate 3xx released).** Faraday buffers each hop and `HttpAdapter` finishes the exchange before returning it, so there is no response object left to close.
+- **F229 (connection reuse).** Closed: `HttpAdapter` keeps connections alive (D131, D1151).
 
 
 
@@ -622,10 +636,10 @@ Model helper kept in `BetterRubyCodegen`: `postProcessAllModels` only reads the 
 - Never `# rubocop:disable all` and never leave an unneeded disable (Lint/RedundantCopDisableDirective); block disables need a matching enable. A removed inline disable moves to `rubocop.mustache` with the reason written down, and keep `Minitest/MultipleAssertions` disabled there.
 - Run Ruby with `-w`: overlapping regex ranges and redundant `_` placeholders print warnings. Duplicate keys in a JSON literal raise a `json` duplicate-key warning on new Ruby; build the hash without repeating a key.
 - One public class or constant per lib file, required by full path, or Zeitwerk raises `uninitialized constant` (do not fold `ServerVariable` into `server_configuration.rb`; the convention test enforces it). Anchor constants with `::` in module-wrapped templates so a nested `Client` does not shadow the top-level one.
-- Faraday limits: `net_http` read timeout bounds one read, not the whole exchange; it buffers each hop; a connect timeout surfaces as a connection failure and must be classified explicitly; it re-encodes query spaces (see the query encoding decision). Keep-alive needs a new adapter dependency.
-- Retry tests: the default 60 s budget (D137) ends retrying before a 60 s Retry-After, so give the test a 300 s budget. Never use a 1 ms total timeout (use 1000 ms) and do not assert an absent User-Agent (Net::HTTP injects one).
+- Faraday limits: it buffers each hop; a connect timeout of a supplied adapter can surface as a connection failure and is classified explicitly; it re-encodes query spaces (see the query encoding decision).
+- Retry tests: the default 60 s budget (D137) ends retrying before a 60 s Retry-After, so give the test a 300 s budget. Never use a 1 ms total timeout (use 1000 ms) and do not assert an absent User-Agent (`HttpAdapter` sends `Ruby`, as Net::HTTP does).
 - Test classes run in parallel by default (`test_helper.mustache`). Do not add `parallelize_me!`; a block that changes something the whole process shares calls `sequential!`.
-- A test that needs a plain HTTP answer mounts its handler on the shared server with `mount` (`test_helper.mustache`); `RawServer` is for a scripted socket or an origin of its own and `with_refused_url` for a refused connection; never use a fixed or a released port. A test that writes `ENV` goes in a `describe` without `parallelize_me!`: Minitest runs those before the parallel ones.
+- A test that needs a plain HTTP answer mounts its handler on the shared server with `mount` (`test_helper.mustache`); `RawServer` is for a scripted socket or an origin of its own and `with_refused_url` for a refused connection; never use a fixed or a released port. A test that writes `ENV` goes in a `describe` that calls `sequential!`.
 - A local formatter exit 17 or 55 unformatted files is a Docker gem-fetch network timeout; grep the regen log for `failed after` and rerun instead of editing code. Keep-list the house `Rakefile`, `Steepfile` and `.rubocop.yml` or regeneration clobbers them.
 - Check `docker ps -q | wc -l` before a run; leaked chasm or squid containers cause exit 137 and setup flakes. A flake (`apk add`, `bundle install`) is rerun, not patched.
 
@@ -641,12 +655,12 @@ Where: `api_client.mustache`, `api_stream_response.mustache`, `base_api.mustache
 Test: `default_api_client_unit_test` (`bhv_streaming_001` and the rest), `base_api_test` (008, 017, 018, 030), `client_test` (021), golden `pet_api_test` (009).
 
 ### One header phase for both paths
-Rule: `transmit_with_retries`, `transmit` and `run_hop` take an optional `StreamSpec` (nil for a buffered call). The header merge, the retry loop, the redirect loop and the deadline are shared; only `run_hop` differs: for a stream it calls `open_hop`, which runs the Faraday request on a producer thread (`StreamBody#start`) and returns the `StreamBody` as soon as the status and headers are known, so the response that the retry and redirect code looks at has `status` and `headers` like a Faraday response and a hop that is retried or followed is closed (`abort_hop`). The call `timeout` is the wait for that head, so it stops at the headers. A stream call advertises `gzip, deflate` only. The head is reported by `DefaultApiClient::HeadSignal`, mixed into the SDK's own `Net::HTTP` object through the adapter block; a supplied connection has no such hook, so its head is reported with the first body chunk (or at the end of an empty body).
+Rule: `transmit_with_retries`, `transmit` and `run_hop` take an optional `StreamSpec` (nil for a buffered call). The header merge, the retry loop, the redirect loop and the deadline are shared; only `run_hop` differs: for a stream it calls `open_hop`, which runs the Faraday request on a producer thread (`StreamBody#start`) and returns the `StreamBody` as soon as the status and headers are known, so the response that the retry and redirect code looks at has `status` and `headers` like a Faraday response and a hop that is retried or followed is closed (`abort_hop`). The call `timeout` is the wait for that head, so it stops at the headers. A stream call advertises `gzip, deflate` only. The head is reported by `HttpAdapter`; a supplied connection has no such hook, so its head is reported with the first body chunk (or at the end of an empty body).
 Where: `default_api_client.mustache`.
 Test: every existing `default_api_client_unit_test` row, `bhv_streaming_010`, `014`, `016`.
 
 ### The body: idle timeout, truncation, decoding, cancellation
-Rule: the producer pushes the head, the chunks (`on_data`) and the end through a `SizedQueue` of 8, so a slow reader makes it wait. A read waits on the queue for at most `idle_timeout` (`Queue#pop(timeout:)`, which is why the floor of Ruby 3.2 matters) and raises `NetworkTimeoutException`; the producer's own read timeout is set to a year, since the SDK bounds the wait itself. A producer failure after the head is raised from the read as `StreamException` (`NetworkTimeoutException` for a Faraday timeout, an `ApiException` with the real status for a gzip or deflate body that does not decode), and `net_http` already raises when a body ends before its `Content-Length` (`ignore_eof = false`). `close` and `cancel` stop the producer thread, which closes the socket without draining the body, and close the queue to wake a blocked reader; an exception raised into a reading thread (a cancel) aborts the stream and propagates as it is, never as a timeout. A stream that is not closed and not read to its end keeps its producer thread and socket until the process ends.
+Rule: the producer pushes the head, the chunks (`on_data`) and the end through a `SizedQueue` of 8, so a slow reader makes it wait. A read waits on the queue for at most `idle_timeout` (`Queue#pop(timeout:)`, which is why the floor of Ruby 3.2 matters) and raises `NetworkTimeoutException`; the producer's own read timeout is set to a year, since the SDK bounds the wait itself. A producer failure after the head is raised from the read as `StreamException` (`NetworkTimeoutException` for a Faraday timeout, an `ApiException` with the real status for a gzip or deflate body that does not decode), and the adapter raises when a body ends before its `Content-Length`. `close` and `cancel` stop the producer thread, which closes the socket without draining the body, and close the queue to wake a blocked reader; an exception raised into a reading thread (a cancel) aborts the stream and propagates as it is, never as a timeout. A stream that is not closed and not read to its end keeps its producer thread and socket until the process ends.
 Where: `stream_body.mustache`, `default_api_client.mustache`, `transport_options.mustache` (`idle_timeout`, milliseconds, default 60000, `0` or `nil` disables), `errors/stream_error.mustache`.
 Test: `default_api_client_unit_test` (`bhv_streaming_011`, `012`, `013`, `015`, `019`, `020`, `031`, `032`, `033`).
 
@@ -692,7 +706,7 @@ Where: `value_serializer` (`part_content_type`, `part_headers`), `api/operation_
 Test: `pet_api_test` (`serializationwire504` to `509` against a local recording server, `attach_pet_image`).
 
 ### A raw binary request body is a `BodySource`
-Rule: `DecidedBody.retypeStreamedUpload` (before the shared pass, so the signature arguments copy it) sets the body type of an operation whose body is `format: binary`, not multipart, to `BodySource`, which `toRbsApiType` qualifies as `::<Module>::BodySource`. `BodySource` (`body_source.mustache`) is replayable (`of`, `of_file`, `from_factory`) or single use (`once`); `BaseApi#serialize_body` hands it through untouched. `DefaultApiClient#dispatch` opens the source for one send, frames it (`Content-Length` for a known length, chunked otherwise, a `String` for bytes) and `release`s what the SDK opened; a retry, a 307 or 308 and a 401 replay open it again when it is replayable, and a single-use source is never retried and refuses a 307 or 308 with `Refusing to replay a streamed request body` (`ApiException`). `HeadSignal#request` turns Net::HTTP's own retry off for a streamed request. `SseStream.open(single_use_body: true)` never reconnects.
+Rule: `DecidedBody.retypeStreamedUpload` (before the shared pass, so the signature arguments copy it) sets the body type of an operation whose body is `format: binary`, not multipart, to `BodySource`, which `toRbsApiType` qualifies as `::<Module>::BodySource`. `BodySource` (`body_source.mustache`) is replayable (`of`, `of_file`, `from_factory`) or single use (`once`); `BaseApi#serialize_body` hands it through untouched. `DefaultApiClient#dispatch` opens the source for one send, frames it (`Content-Length` for a known length, chunked otherwise, a `String` for bytes) and `release`s what the SDK opened; a retry, a 307 or 308 and a 401 replay open it again when it is replayable, and a single-use source is never retried and refuses a 307 or 308 with `Refusing to replay a streamed request body` (`ApiException`). `HttpAdapter` never sends a request a second time. `SseStream.open(single_use_body: true)` never reconnects.
 Where: `body_source.mustache`, `default_api_client.mustache`, `base_api.mustache`, `sse_stream.mustache`, `BetterRubyCodegen`.
 Test: `default_api_client_unit_test` (`bhv_streaming_023` to `027`), `event_stream_test` (`bhv_sse_016`), golden `pet_api_test` (the avatar rows).
 

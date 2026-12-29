@@ -31,6 +31,23 @@ class TransportOptionsTest {
         assertTrue(ex.cause is java.io.IOException)
     }
 
+    @Test
+    @Tag("alpn013")
+    @DisplayName("http1Only combined with a caller-supplied HTTP client is refused at construction")
+    fun http1OnlyCombinedWithACallerSuppliedHTTPClientIsRefusedAtConstruction() {
+        HttpClient { followRedirects = false }.use { supplied ->
+            val error =
+                assertThrows(IllegalArgumentException::class.java) {
+                    TransportOptions
+                        .builder()
+                        .httpClient(supplied)
+                        .http1Only(true)
+                        .build()
+                }
+            assertEquals("A supplied HttpClient owns its protocol settings; do not combine it with http1Only", error.message)
+        }
+    }
+
     @Nested
     @DisplayName("defaults")
     inner class Defaults {

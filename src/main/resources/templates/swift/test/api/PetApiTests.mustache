@@ -3161,6 +3161,72 @@ final class PetApiTests {
         #expect(client.lastURL == "")
     }
 
+
+    // MARK: - HTTP/2
+
+    /* The HTTP/2 front (Tests/Fixtures/http2/nginx.conf) answers these paths itself. */
+
+    // bhv: alpn006
+    @Test(
+        "an error status over HTTP/2 raises the same API error with its status code as over HTTP/1.1",
+        .enabled(if: testCaTrusted))
+    func testAnErrorStatusOverHTTP2RaisesTheSameAPIErrorWithItsStatusCode() async throws {
+        let config = ConfigurationBuilder().baseURL(http2Url + "/alpn/missing").build()
+        let client = try DefaultApiClient(transportOptions: alpnBuilder().maxRetries(0).build())
+        let error = await #expect(throws: ApiException.self) {
+            _ = try await PetApi(apiClient: client, config: config).getPetById(petId: 1)
+        }
+        #expect(error?.statusCode == 404)
+        #expect(error?.responseHeaders?.value(forName: "x-protocol") == "HTTP/2.0")
+    }
+
+    // bhv: alpn009
+    @Test("a retryable status received over HTTP/2 is retried", .enabled(if: testCaTrusted))
+    func testARetryableStatusReceivedOverHTTP2IsRetried() async throws {
+        let counter = Http2RetryCounter()
+        let config = ConfigurationBuilder().baseURL(http2Url + "/alpn/unavailable").callHook(counter).build()
+        let client = try DefaultApiClient(transportOptions: alpnBuilder().maxRetries(1).build())
+        let error = await #expect(throws: ApiException.self) {
+            _ = try await PetApi(apiClient: client, config: config).getPetById(petId: 1)
+        }
+        #expect(error?.statusCode == 503)
+        #expect(error?.responseHeaders?.value(forName: "x-protocol") == "HTTP/2.0")
+        #expect(counter.retries == 1)
+    }
+
+    // bhv: alpn010
+    @Test("a server-sent event stream is read over HTTP/2", .enabled(if: testCaTrusted))
+    func testAServerSentEventStreamIsReadOverHTTP2() async throws {
+        let config = ConfigurationBuilder().baseURL(http2Url + "/alpn/events").build()
+        let client = try DefaultApiClient(transportOptions: alpnBuilder().build())
+        let stream = try await StoreApi(apiClient: client, config: config).watchNoticesStream()
+        defer { stream.close() }
+        #expect(stream.headers.value(forName: "x-protocol") == "HTTP/2.0")
+        var notices: [String] = []
+        for try await event in stream {
+            notices.append(event.data)
+            if notices.count == 2 {
+                break
+            }
+        }
+        #expect(notices == ["one", "two"])
+    }
+}
+
+/// Counts the retries of the calls it observes.
+private final class Http2RetryCounter: CallHook, CallObserver, @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+
+    var retries: Int { lock.withLock { count } }
+
+    func start(info: CallInfo, headers: inout [String: String]) throws -> (any CallObserver)? { self }
+
+    func finish(_ outcome: CallOutcome) throws {}
+
+    func retry(_ info: RetryInfo) throws {
+        lock.withLock { count += 1 }
+    }
 }
 
 

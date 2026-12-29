@@ -122,7 +122,10 @@ final class RubyRbiFile {
 
     private boolean leavesOut(final Matcher scope) {
         final String name = scope.group(2);
+        /* A class on a class of the HTTP libraries is private to the SDK, and Sorbet cannot resolve its
+         * superclass without the definitions of that library. */
         return "interface".equals(scope.group(1))
+                || scope.group(3).contains("< Faraday::")
                 || (scopes.isEmpty() && !name.equals(rootModule) && !name.startsWith(rootModule + "::"));
     }
 

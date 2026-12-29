@@ -233,6 +233,10 @@ A list whose page body carries the next URL in a property (a next URL list) is f
 
 Pass Req options such as an `:adapter` or a `:plug` through `TransportOptions.new(req_options: [...])`. The SDK's own settings win and the SDK never closes a transport you supply.
 
+### HTTP/2
+
+An `https` URL uses HTTP/2 when the server offers it, and HTTP/1.1 otherwise. A plain `http` URL uses HTTP/1.1. `TransportOptions.new(http1_only: true)` keeps every call on HTTP/1.1. A supplied HTTP client chooses its own protocol, so it cannot be combined with `http1_only`.
+
 ### Testing your code
 
 Every API group has an interface (`{{#ex.firstGroups}}{{moduleName}}.Api.{{apiInterfaceName}}{{/ex.firstGroups}}`) and the client has one (`{{moduleName}}.{{clientInterfaceName}}`), so a test can replace the SDK with a hand-written fake module: no mocking library, no network.

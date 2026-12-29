@@ -14,7 +14,7 @@ Everything runs in Docker against the committed golden SDKs in `src/spec/resourc
 |---|---|---|
 | `go/` | golang:1.26-alpine | `encoding/json`, `encoding/json/v2`, easyjson on mirror structs |
 | `java/` | maven:3.9-eclipse-temurin-21 | Jackson Blackbird, Afterburner, a hand-written streaming codec (one JVM each) |
-| `node/` | node:24-alpine | native JSON plus a hand-written mapper |
+| `node/` | node:26-alpine | native JSON plus a hand-written mapper |
 | `python/` | python:3.14-alpine | pydantic called directly, `json` plus a mapper, orjson plus a mapper |
 | `rust/` | rust:1-slim | `serde_json`, simd-json, sonic-rs (builds a reduced crate: the object serializer, models and their helpers) |
 | `php/` | composer:2 (PHP 8.5, opcache and JIT on) | `json_decode` plus a hand-written mapper |

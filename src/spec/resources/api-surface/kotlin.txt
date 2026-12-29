@@ -401,6 +401,7 @@ com/example/petstore/TransportOptions$Builder: public final fun contentDecoder (
 com/example/petstore/TransportOptions$Builder: public final fun defaultHeader (Ljava/lang/String;Ljava/lang/String;)Lcom/example/petstore/TransportOptions$Builder;
 com/example/petstore/TransportOptions$Builder: public final fun defaultHeaders (Ljava/util/Map;)Lcom/example/petstore/TransportOptions$Builder;
 com/example/petstore/TransportOptions$Builder: public final fun followRedirects (Z)Lcom/example/petstore/TransportOptions$Builder;
+com/example/petstore/TransportOptions$Builder: public final fun http1Only (Z)Lcom/example/petstore/TransportOptions$Builder;
 com/example/petstore/TransportOptions$Builder: public final fun httpClient (Lio/ktor/client/HttpClient;)Lcom/example/petstore/TransportOptions$Builder;
 com/example/petstore/TransportOptions$Builder: public final fun idempotencyHeader (Ljava/lang/String;)Lcom/example/petstore/TransportOptions$Builder;
 com/example/petstore/TransportOptions$Builder: public final fun idleTimeout (Ljava/lang/Long;)Lcom/example/petstore/TransportOptions$Builder;
@@ -423,6 +424,7 @@ com/example/petstore/TransportOptions: public final fun getCompressRequests ()Z
 com/example/petstore/TransportOptions: public final fun getContentDecoders ()Ljava/util/Map;
 com/example/petstore/TransportOptions: public final fun getDefaultHeaders ()Ljava/util/Map;
 com/example/petstore/TransportOptions: public final fun getFollowRedirects ()Z
+com/example/petstore/TransportOptions: public final fun getHttp1Only ()Z
 com/example/petstore/TransportOptions: public final fun getHttpClient ()Lio/ktor/client/HttpClient;
 com/example/petstore/TransportOptions: public final fun getIdempotencyHeader ()Ljava/lang/String;
 com/example/petstore/TransportOptions: public final fun getIdleTimeout ()Ljava/lang/Long;

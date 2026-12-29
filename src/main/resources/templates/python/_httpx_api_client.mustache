@@ -1,13 +1,16 @@
 {{>api_info}}
 
-"""The transport that sends on the event loop with httpx, chosen with ``TransportOptions.async_transport``.
+"""The transport that sends on the event loop with httpx2, chosen with ``TransportOptions.async_transport``.
 
-httpx is optional (``pip install {{projectName}}[httpx]``) and only this module imports it. The
-module is internal: the client builds the transport, and nothing else of the SDK changes with it.
+httpx2 is optional (``pip install {{projectName}}[httpx2]``) and only this module imports it. An
+``https`` call uses HTTP/2 when h2 is installed too (``pip install {{projectName}}[http2]``) and
+the server offers it. The module is internal: the client builds the transport, and nothing else of
+the SDK changes with it.
 """
 
 import asyncio
 import contextlib
+import importlib.util
 import ssl
 import zlib
 from typing import (
@@ -28,7 +31,7 @@ from typing import (
 from urllib.parse import unquote, urlsplit
 from weakref import WeakKeyDictionary
 
-import httpx
+import httpx2
 import urllib3
 import urllib3.exceptions
 from urllib3.util import parse_url
@@ -71,6 +74,9 @@ _INLINE_BODY = 65536
 _KEEP_ALIVE_CONNECTIONS = 100
 """How many idle connections one event loop keeps. The number in use has no limit."""
 
+_HTTP2 = importlib.util.find_spec('h2') is not None
+"""Whether the optional h2 package is installed; without it every call is HTTP/1.1."""
+
 _background: Set['asyncio.Task[None]'] = set()
 """The closings under way; the event loop itself holds a task only weakly."""
 
@@ -103,7 +109,7 @@ def _on_loop(loop: asyncio.AbstractEventLoop, action: Callable[..., object], *ar
 
 def _failure(error: Exception) -> NetworkException:
     """A transport failure as the SDK error, with the TLS error as its cause when there is one."""
-    if isinstance(error, httpx.TimeoutException):
+    if isinstance(error, httpx2.TimeoutException):
         return NetworkTimeoutException(message=str(error) or 'Request timed out')
     cause: Optional[BaseException] = error
     while cause is not None and not isinstance(cause, ssl.SSLError):
@@ -157,11 +163,31 @@ class _Decoder:
             data = self._codec.unused_data if self._codec.eof else self._codec.unconsumed_tail
 
 
-class _Response:
-    """A response of httpx in the shape the shared rules of a call read."""
+class _Pool:
+    """The connections of one event loop, and how many calls hold them.
 
-    def __init__(self, response: httpx.Response) -> None:
+    httpcore2 does not reset an HTTP/2 stream that a call gives up on: the server goes on sending
+    on it, the flow control window of the connection is never given back, and the stream counts
+    against the concurrent streams of the connection for as long as the server leaves it open. So
+    such a pool is retired: the next call opens a new one, and this one is closed, which ends its
+    streams, when the last call on it has finished.
+    """
+
+    def __init__(self, transport: httpx2.AsyncHTTPTransport) -> None:
+        self.transport = transport
+        self.loop = asyncio.get_running_loop()
+        self.calls = 0
+        self.retired = False
+
+
+class _Response:
+    """A response of httpx2 in the shape the shared rules of a call read."""
+
+    def __init__(self, response: httpx2.Response, release: Callable[[bool], None]) -> None:
         self._stream = response.stream
+        self._release: Optional[Callable[[bool], None]] = release
+        self._multiplexed = response.extensions.get('http_version') == b'HTTP/2'
+        self._ended = False
         self._loop = asyncio.get_running_loop()
         self.status = response.status_code
         self.headers = urllib3.HTTPHeaderDict()
@@ -170,14 +196,20 @@ class _Response:
 
     async def chunks(self) -> AsyncIterator[bytes]:
         """The body as it arrives, not decoded."""
-        assert isinstance(self._stream, httpx.AsyncByteStream)
+        assert isinstance(self._stream, httpx2.AsyncByteStream)
         async for chunk in self._stream:
             yield chunk
+        self._ended = True
 
     async def aclose(self) -> None:
         """Give the connection back when the body was read to its end, and drop it otherwise."""
-        assert isinstance(self._stream, httpx.AsyncByteStream)
-        await self._stream.aclose()
+        assert isinstance(self._stream, httpx2.AsyncByteStream)
+        try:
+            await self._stream.aclose()
+        finally:
+            release, self._release = self._release, None
+            if release is not None:
+                release(self._multiplexed and not self._ended)
 
     def close(self) -> None:
         """:meth:`aclose` for a caller that cannot wait."""
@@ -304,7 +336,7 @@ class _HttpxStreamBody:
         return True
 
     def _read_failure(self, error: BaseException) -> Exception:
-        if isinstance(error, (httpx.TransportError, OSError)):
+        if isinstance(error, (httpx2.TransportError, OSError)):
             return StreamException(message=str(error) or type(error).__name__)
         # The body arrived but its Content-Encoding is corrupt: a response problem with the real
         # status, as for a buffered call, never a lost connection.
@@ -353,7 +385,7 @@ class _HttpxStreamBody:
 
 
 class HttpxApiClient(DefaultApiClient):
-    """Sends the calls of the API on the event loop with httpx.
+    """Sends the calls of the API on the event loop with httpx2.
 
     The headers, the redirects, the decoding and the errors of a call come from
     :class:`DefaultApiClient`, which the two transports share, so a call behaves the same on both.
@@ -374,9 +406,8 @@ class HttpxApiClient(DefaultApiClient):
         """
         super().__init__(transport_options, None, clock)
         self._ssl_context = self._new_ssl_context()
-        self._transports: MutableMapping[asyncio.AbstractEventLoop, httpx.AsyncHTTPTransport] = (
-            WeakKeyDictionary()
-        )
+        self._pools: MutableMapping[asyncio.AbstractEventLoop, _Pool] = WeakKeyDictionary()
+        self._retired: Set[_Pool] = set()
 
     def _new_ssl_context(self) -> ssl.SSLContext:
         """The TLS settings urllib3 uses, with the trust of the transport options."""
@@ -391,47 +422,69 @@ class HttpxApiClient(DefaultApiClient):
             context.load_default_certs()
         return context
 
-    def _new_transport(self) -> httpx.AsyncHTTPTransport:
-        proxy: Optional[httpx.Proxy] = None
+    def _new_transport(self) -> httpx2.AsyncHTTPTransport:
+        proxy: Optional[httpx2.Proxy] = None
         if self._transport_options.proxy:
             parts = urlsplit(self._transport_options.proxy)
             host = parts.netloc.rpartition('@')[2]
-            proxy = httpx.Proxy(
+            proxy = httpx2.Proxy(
                 f'{parts.scheme}://{host}',
                 auth=(unquote(parts.username), unquote(parts.password or ''))
                 if parts.username is not None
                 else None,
-                ssl_context=self._ssl_context if parts.scheme.lower() == 'https' else None,
+                # A context of its own: httpcore2 sets the ALPN protocols on the context of each
+                # handshake, and the proxy is offered HTTP/1.1 only.
+                ssl_context=self._new_ssl_context() if parts.scheme.lower() == 'https' else None,
             )
-        return httpx.AsyncHTTPTransport(
+        return httpx2.AsyncHTTPTransport(
             verify=self._ssl_context,
             proxy=proxy,
             # Only the proxy of the transport options counts, never one of the environment (D74).
             trust_env=False,
-            limits=httpx.Limits(
+            # ALPN picks h2 or http/1.1 during the handshake; plain http stays HTTP/1.1.
+            http2=_HTTP2 and not self._transport_options.http1_only,
+            limits=httpx2.Limits(
                 max_connections=None, max_keepalive_connections=_KEEP_ALIVE_CONNECTIONS
             ),
         )
 
-    def _transport(self) -> httpx.AsyncHTTPTransport:
+    def _acquire(self) -> _Pool:
+        """The pool of the running loop, held until :meth:`_done`."""
         loop = asyncio.get_running_loop()
         with self._lock:
-            transport = self._transports.get(loop)
-            if transport is None:
-                transport = self._transports[loop] = self._new_transport()
-            return transport
+            pool = self._pools.get(loop)
+            if pool is None:
+                pool = self._pools[loop] = _Pool(self._new_transport())
+            pool.calls += 1
+            return pool
+
+    def _done(self, pool: _Pool, abandoned: bool) -> None:
+        """Let go of a pool; ``abandoned`` is a call that gave up an HTTP/2 stream on it."""
+        with self._lock:
+            pool.calls -= 1
+            if abandoned:
+                pool.retired = True
+                if self._pools.get(pool.loop) is pool:
+                    del self._pools[pool.loop]
+                self._retired.add(pool)
+            unused = pool.retired and pool.calls == 0
+            if unused:
+                self._retired.discard(pool)
+        if unused:
+            _on_loop(pool.loop, _in_background, pool.transport.aclose)
 
     def _release(self) -> None:
         super()._release()
         with self._lock:
-            transports = dict(self._transports)
-            self._transports.clear()
-        for loop, transport in transports.items():
-            if loop.is_running():
-                _on_loop(loop, _in_background, transport.aclose)
-            elif not loop.is_closed():
+            pools = [*self._pools.values(), *self._retired]
+            self._pools.clear()
+            self._retired.clear()
+        for pool in pools:
+            if pool.loop.is_running():
+                _on_loop(pool.loop, _in_background, pool.transport.aclose)
+            elif not pool.loop.is_closed():
                 with contextlib.suppress(RuntimeError):
-                    loop.run_until_complete(transport.aclose())
+                    pool.loop.run_until_complete(pool.transport.aclose())
 
     async def _run_steps(self, steps: _Steps) -> _Response:
         """Perform the steps of a call and return its response, with the body unread."""
@@ -453,28 +506,42 @@ class HttpxApiClient(DefaultApiClient):
             await self._read_body(step.response, step.deadline)
             return None
         request = self._request(step)
+        multiplexed = False
+
+        async def trace(event: str, info: Dict[str, Any]) -> None:
+            nonlocal multiplexed
+            # A call that fails after this has opened an HTTP/2 stream.
+            multiplexed = multiplexed or event == 'http2.send_request_headers.started'
+
+        request.extensions['trace'] = trace
+        pool = self._acquire()
+        answered = False
         try:
             response = await asyncio.wait_for(
-                self._transport().handle_async_request(request), step.timeout
+                pool.transport.handle_async_request(request), step.timeout
             )
+            answered = True
         except (asyncio.TimeoutError, TimeoutError) as error:
             raise NetworkTimeoutException(
                 message='Request timed out: the timeout budget was used up before the response arrived'
             ) from error
-        except httpx.TransportError as error:
+        except httpx2.TransportError as error:
             raise _failure(error)
-        return _Response(response)
+        finally:
+            if not answered:
+                self._done(pool, multiplexed)
+        return _Response(response, lambda abandoned: self._done(pool, abandoned))
 
-    def _request(self, step: _Exchange) -> httpx.Request:
+    def _request(self, step: _Exchange) -> httpx2.Request:
         # urllib3 parses and escapes the URL for both transports, so the same text is refused and the
-        # same bytes are sent: httpx leaves an escaped URL as it is.
+        # same bytes are sent: httpx2 leaves an escaped URL as it is.
         target = parse_url(step.url)
         if target.scheme not in ('http', 'https'):
             raise urllib3.exceptions.URLSchemeUnknown(str(target.scheme))
         if target.host is None:
             raise urllib3.exceptions.LocationValueError('No host specified.')
         origin = f'{target.scheme}://{target.host}' + (f':{target.port}' if target.port else '')
-        # The marker is how urllib3 is told to send no User-Agent of its own; httpx sends none.
+        # The marker is how urllib3 is told to send no User-Agent of its own; httpx2 sends none.
         skipped = str(getattr(urllib3.util, 'SKIP_HEADER'))
         headers: Dict[str, str] = {
             name: str(value) for name, value in step.headers.items() if value != skipped
@@ -485,7 +552,7 @@ class HttpxApiClient(DefaultApiClient):
         body = self._wire_body(step.body, step.opened)
         if isinstance(body, bytes) and not _has_header(headers, 'Content-Length'):
             headers['Content-Length'] = str(len(body))
-        return httpx.Request(
+        return httpx2.Request(
             step.method,
             origin + target.request_uri,
             headers=[(name.encode('latin-1'), value.encode('latin-1')) for name, value in headers.items()],
@@ -522,7 +589,7 @@ class HttpxApiClient(DefaultApiClient):
             raise NetworkTimeoutException(
                 message='Request timed out: the timeout budget was used up while the response body was read'
             ) from error
-        except httpx.TransportError as error:
+        except httpx2.TransportError as error:
             raise _failure(error)
         finally:
             await response.aclose()

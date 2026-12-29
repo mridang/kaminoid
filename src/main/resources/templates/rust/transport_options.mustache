@@ -42,6 +42,10 @@ pub struct TransportOptions {
     /// verifies server certificates; `false` accepts any certificate.
     verify_ssl: bool,
 
+    /// Whether every call is kept on HTTP/1.1. See the builder method of the
+    /// same name.
+    http1_only: bool,
+
     /// Path to a custom CA certificate bundle for TLS verification.
     ///
     /// When set together with `verify_ssl` enabled, the client trusts only
@@ -165,11 +169,19 @@ pub(crate) fn check_supplied_client(
     has_proxy: bool,
     has_ca_cert: bool,
     verify_ssl: bool,
+    http1_only: bool,
 ) -> Result<(), ConfigurationException> {
     if has_proxy || has_ca_cert || !verify_ssl {
         return Err(ConfigurationException::InvalidArgument(
             "A supplied reqwest::Client owns its proxy and TLS settings; \
              do not combine it with proxy, ca_cert_path or verify_ssl(false)"
+                .to_string(),
+        ));
+    }
+    if http1_only {
+        return Err(ConfigurationException::InvalidArgument(
+            "A supplied reqwest::Client owns its protocol settings; \
+             do not combine it with http1_only"
                 .to_string(),
         ));
     }
@@ -253,6 +265,7 @@ impl std::fmt::Debug for TransportOptions {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("TransportOptions")
             .field("verify_ssl", &self.verify_ssl)
+            .field("http1_only", &self.http1_only)
             .field("ca_cert_path", &self.ca_cert_path)
             .field("proxy", &self.proxy.as_deref().map(redact_proxy))
             .field("timeout", &self.timeout)
@@ -285,6 +298,11 @@ impl TransportOptions {
     /// Whether TLS certificate verification is enabled.
     pub fn verify_ssl(&self) -> bool {
         self.verify_ssl
+    }
+
+    /// Whether every call is kept on HTTP/1.1.
+    pub fn http1_only(&self) -> bool {
+        self.http1_only
     }
 
     /// Path to a custom CA certificate bundle for TLS verification.
@@ -409,6 +427,7 @@ impl TransportOptions {
 ///
 /// All fields have sensible defaults:
 /// - `verify_ssl`: `true`
+/// - `http1_only`: `false` (HTTP/2 when the server offers it)
 /// - `follow_redirects`: `true`
 /// - `inject_request_id`: `false`
 /// - `idempotency_header`: `None` (no key)
@@ -422,6 +441,7 @@ impl TransportOptions {
 /// - all other fields: `None` or empty
 pub struct TransportOptionsBuilder {
     verify_ssl: bool,
+    http1_only: bool,
     ca_cert_path: Option<String>,
     proxy: Option<String>,
     proxy_error: Option<ConfigurationException>,
@@ -450,6 +470,7 @@ impl TransportOptionsBuilder {
     pub fn new() -> Self {
         Self {
             verify_ssl: true,
+            http1_only: false,
             ca_cert_path: None,
             proxy: None,
             proxy_error: None,
@@ -480,6 +501,18 @@ impl TransportOptionsBuilder {
     /// Enables or disables TLS certificate verification (`true` to verify by default, `false` to skip).
     pub fn verify_ssl(mut self, val: bool) -> Self {
         self.verify_ssl = val;
+        self
+    }
+
+    /// Keeps every call on HTTP/1.1 (`false` by default).
+    ///
+    /// By default an `https` URL uses HTTP/2 when the server offers it, and
+    /// HTTP/1.1 otherwise; a plain `http` URL always uses HTTP/1.1. A supplied
+    /// `http_client` chooses its own protocol, so `build` refuses to combine it
+    /// with `http1_only(true)`. A web build refuses it too: the browser's
+    /// `fetch` chooses the protocol.
+    pub fn http1_only(mut self, val: bool) -> Self {
+        self.http1_only = val;
         self
     }
 
@@ -705,7 +738,8 @@ impl TransportOptionsBuilder {
     /// handling on top of it and never shuts it down. Build it with
     /// `reqwest::redirect::Policy::none()` so the SDK's own redirect handling
     /// stays in charge. It owns its proxy and TLS settings: combining it with
-    /// `proxy`, `ca_cert_path` or `verify_ssl(false)` fails in `build`.
+    /// `proxy`, `ca_cert_path`, `verify_ssl(false)` or `http1_only(true)` fails
+    /// in `build`.
     pub fn http_client(mut self, val: reqwest::Client) -> Self {
         self.http_client = Some(val);
         self
@@ -735,6 +769,7 @@ impl TransportOptionsBuilder {
             self.proxy.is_some() || self.proxy_error.is_some(),
             self.ca_cert_path.is_some(),
             self.verify_ssl,
+            self.http1_only,
         ) {
             return Err(ConfigurationException::InvalidArgument(reason.to_string()));
         }
@@ -743,7 +778,12 @@ impl TransportOptionsBuilder {
             return Err(e);
         }
         if self.http_client.is_some() {
-            check_supplied_client(self.proxy.is_some(), self.ca_cert_path.is_some(), self.verify_ssl)?;
+            check_supplied_client(
+                self.proxy.is_some(),
+                self.ca_cert_path.is_some(),
+                self.verify_ssl,
+                self.http1_only,
+            )?;
         }
         if let Some(ms) = self.timeout {
             if ms <= 0 {
@@ -796,6 +836,7 @@ Some(pem)
     fn assemble(self, ca_cert_pem: Option<Vec<u8>>) -> TransportOptions {
         TransportOptions {
             verify_ssl: self.verify_ssl,
+            http1_only: self.http1_only,
             ca_cert_path: self.ca_cert_path,
             ca_cert_pem,
             proxy: self.proxy,

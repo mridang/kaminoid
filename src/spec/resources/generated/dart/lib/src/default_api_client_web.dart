@@ -27,7 +27,8 @@ export 'abstract_api_client.dart';
 /// All redirect handling, multipart encoding, charset decoding, and header
 /// injection are inherited from [AbstractApiClient]. The only capabilities it
 /// cannot provide are the ones that require a `dart:io` [HttpClient]: proxy
-/// routing, a custom CA certificate, and disabling TLS verification. Requesting
+/// routing, a custom CA certificate, disabling TLS verification and forcing
+/// HTTP/1.1 (the browser negotiates HTTP/2 itself). Requesting
 /// any of those throws an [ArgumentError] at construction rather than silently
 /// ignoring the setting; configure them on a native deployment (or your
 /// platform's own egress controls) instead.
@@ -51,6 +52,12 @@ class DefaultApiClient extends AbstractApiClient {
         'verification require a native (dart:io) runtime; this build is '
         'running on the web (BrowserClient). Configure these on a native '
         'deployment or via your platform instead.',
+      );
+    }
+    if (options.http1Only) {
+      throw ArgumentError(
+        'http1Only requires a native (dart:io) runtime; this build is running '
+        'on the web, where the browser chooses the protocol.',
       );
     }
     return DefaultApiClient._(

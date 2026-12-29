@@ -10,6 +10,16 @@ module Faraday
   def self.new: (?String? url, ?Hash[Symbol, untyped] options) ?{ (Connection) -> void } -> Connection
 
   class Error < StandardError
+    def initialize: (?untyped exception, ?untyped response) -> void
+  end
+
+  class Adapter
+    def initialize: (?untyped app, ?Hash[Symbol, untyped] opts) -> void
+    def call: (untyped env) -> untyped
+
+    @app: untyped
+
+    private def save_response: (untyped env, Integer? status, untyped body, ?untyped headers, ?untyped reason_phrase, ?finished: bool) ?{ (untyped) -> void } -> untyped
   end
 
   class ClientException < Error
@@ -29,7 +39,7 @@ module Faraday
 
   class Connection
     def ssl: () -> SSLOptions
-    def adapter: (Symbol, *untyped) ?{ (untyped) -> void } -> void
+    def adapter: (Symbol | Class, *untyped, **untyped) ?{ (untyped) -> void } -> void
     def options: () -> RequestOptions
     def builder: () -> untyped
   end

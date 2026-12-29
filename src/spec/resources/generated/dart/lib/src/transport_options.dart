@@ -121,6 +121,14 @@ class TransportOptions {
   /// the combination.
   final http.Client? httpClient;
 
+  /// Whether every call stays on HTTP/1.1; false by default.
+  ///
+  /// When false, an `https` URL uses HTTP/2 when the server offers it through
+  /// ALPN, and HTTP/1.1 otherwise. A plain `http` URL uses HTTP/1.1. It cannot
+  /// be combined with [httpClient], which chooses its own protocol, and it is
+  /// refused on the web, where the browser chooses.
+  final bool http1Only;
+
   /// How many times a failed request is sent again, besides the first send.
   ///
   /// Defaults to 2; 0 disables retries. A request is retried after a network
@@ -216,6 +224,7 @@ class TransportOptions {
     required Map<String, String> defaultHeaders,
     required this.injectRequestId,
     required this.httpClient,
+    required this.http1Only,
     required this.maxRetries,
     required this.jitter,
     required this.idleTimeout,
@@ -245,7 +254,8 @@ class TransportOptions {
         'proxy: ${_redactedProxy()}, timeout: $timeout, '
         'followRedirects: $followRedirects, maxRedirects: $maxRedirects, '
         'userAgent: $userAgent, defaultHeaders: $shownHeaders, '
-        'injectRequestId: $injectRequestId, maxRetries: $maxRetries, '
+        'injectRequestId: $injectRequestId, http1Only: $http1Only, '
+        'maxRetries: $maxRetries, '
         'idleTimeout: $idleTimeout, maxResponseBytes: $maxResponseBytes, '
         'contentDecoders: ${contentDecoders.keys.toList()}, '
         'idempotencyHeader: $idempotencyHeader, '
@@ -285,6 +295,7 @@ class TransportOptions {
 /// - `verifySsl` -- true
 /// - `followRedirects` -- true
 /// - `injectRequestId` -- false
+/// - `http1Only` -- false (HTTP/2 when the server offers it)
 /// - `maxRetries` -- 2
 /// - `timeout` -- 60000 (60 seconds)
 /// - `idleTimeout` -- 60000 (60 seconds)
@@ -316,6 +327,7 @@ class TransportOptionsBuilder {
   final Map<String, String> _defaultHeaders = {};
   bool _injectRequestId = false;
   http.Client? _httpClient;
+  bool _http1Only = false;
   int _maxRetries = 2;
   bool _jitter = true;
   int? _idleTimeout = 60000;
@@ -447,6 +459,16 @@ class TransportOptionsBuilder {
     return this;
   }
 
+  /// Keep every call on HTTP/1.1.
+  ///
+  /// Pass true to never offer HTTP/2, false (the default) to use it when the
+  /// server offers it. [build] throws [ArgumentError] when true is combined
+  /// with [httpClient]. See [TransportOptions.http1Only].
+  TransportOptionsBuilder http1Only(bool val) {
+    _http1Only = val;
+    return this;
+  }
+
   /// Set how many times a failed request is sent again.
   ///
   /// Pass 0 to disable retries; the default is 2. Throws [ArgumentError] for
@@ -560,14 +582,20 @@ class TransportOptionsBuilder {
   /// Build and return an immutable [TransportOptions] instance.
   ///
   /// Throws [ArgumentError] if the proxy URL is invalid, or if a custom
-  /// [httpClient] is combined with a proxy, a custom CA certificate or
-  /// disabled TLS verification.
+  /// [httpClient] is combined with a proxy, a custom CA certificate,
+  /// disabled TLS verification or [http1Only].
   TransportOptions build() {
     if (_httpClient != null &&
         ((_proxy != null) || _caCertPath != null || !_verifySsl)) {
       throw ArgumentError(
         'A supplied http.Client owns its proxy and TLS settings; '
         'do not combine it with proxy, caCertPath or verifySsl(false)',
+      );
+    }
+    if (_httpClient != null && _http1Only) {
+      throw ArgumentError(
+        'A supplied http.Client owns its protocol settings; '
+        'do not combine it with http1Only',
       );
     }
     Uri? proxy;
@@ -599,6 +627,7 @@ class TransportOptionsBuilder {
       defaultHeaders: Map<String, String>.from(_defaultHeaders),
       injectRequestId: _injectRequestId,
       httpClient: _httpClient,
+      http1Only: _http1Only,
       maxRetries: _maxRetries,
       jitter: _jitter,
       idleTimeout: _idleTimeout,

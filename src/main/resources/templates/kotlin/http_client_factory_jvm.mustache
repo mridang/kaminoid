@@ -2,104 +2,228 @@
 
 package {{invokerPackage}}
 
-import {{invokerPackage}}.errors.ApiException
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.ProxyBuilder
-import io.ktor.client.engine.cio.CIO
+import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.client.engine.okhttp.OkHttpEngine
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.api.Send
+import io.ktor.client.plugins.api.createClientPlugin
+import io.ktor.client.plugins.pluginOrNull
+import io.ktor.http.HttpMethod
 import io.ktor.http.Url
+import io.ktor.http.content.OutgoingContent
+import kotlinx.coroutines.Dispatchers
+import okhttp3.ConnectionPool
+import okhttp3.Dispatcher
+import okhttp3.Interceptor
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
 import java.io.FileInputStream
 import java.security.KeyStore
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
-import java.net.Socket
-import javax.net.ssl.SSLEngine
+import java.util.Base64
+import java.util.concurrent.TimeUnit
+import javax.net.ssl.SSLContext
 import javax.net.ssl.TrustManagerFactory
-import javax.net.ssl.X509ExtendedTrustManager
 import javax.net.ssl.X509TrustManager
 
-/*
- * When verifySsl=false we must skip BOTH certificate-chain
- * validation AND hostname identification (curl -k semantics). Ktor's
- * CIO engine unconditionally calls
- * `SSLEngine.setEndpointIdentificationAlgorithm("HTTPS")`, which
- * triggers hostname verification inside the JSSE handshake — and the
- * JSSE hostname check is only skipped when the trust manager is an
- * `X509ExtendedTrustManager` whose extended `checkServerTrusted`
- * overloads (the ones taking an `SSLEngine` / `Socket`) are no-ops.
- * Subclassing `X509TrustManager` alone causes JSSE to wrap us in an
- * adapter that still performs hostname verification, defeating the
- * "trust all" intent. So we extend the extended variant and override
- * every overload.
- */
+/* How many calls wait for their response headers at once, in all and to one host. OkHttp's own
+ * defaults of 64 and 5 would queue the sixth call to a server. */
+private const val MAX_CALLS = 1000
+private const val MAX_CALLS_PER_HOST = 100
+
+// The name a `Retry-After: 0` of a 503 travels under inside OkHttp, see [hideImmediateRetry].
+private const val HELD_RETRY_AFTER = "X-Sdk-Held-Retry-After"
+
+// Accepts every certificate, which is the point of verifySsl=false.
 private val TRUST_ALL_MANAGER =
-    object : X509ExtendedTrustManager() {
+    object : X509TrustManager {
         override fun checkClientTrusted(
             chain: Array<X509Certificate>,
             authType: String,
         ) {
-            // Accepts every certificate, which is the point of verifySsl=false.
-        }
-
-        override fun checkClientTrusted(
-            chain: Array<X509Certificate>,
-            authType: String,
-            socket: Socket?,
-        ) {
-            // Accepts every certificate, which is the point of verifySsl=false.
-        }
-
-        override fun checkClientTrusted(
-            chain: Array<X509Certificate>,
-            authType: String,
-            engine: SSLEngine?,
-        ) {
-            // Accepts every certificate, which is the point of verifySsl=false.
+            // Accepts every certificate.
         }
 
         override fun checkServerTrusted(
             chain: Array<X509Certificate>,
             authType: String,
         ) {
-            // Accepts every certificate, which is the point of verifySsl=false.
-        }
-
-        override fun checkServerTrusted(
-            chain: Array<X509Certificate>,
-            authType: String,
-            socket: Socket?,
-        ) {
-            // Accepts every certificate, which is the point of verifySsl=false.
-        }
-
-        override fun checkServerTrusted(
-            chain: Array<X509Certificate>,
-            authType: String,
-            engine: SSLEngine?,
-        ) {
-            // Accepts every certificate, which is the point of verifySsl=false.
+            // Accepts every certificate.
         }
 
         override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
     }
 
-internal actual fun buildPlatformHttpClient(options: TransportOptions): HttpClient =
-    HttpClient(CIO) {
-        followRedirects = false
-        engine {
-            if (options.proxy != null) {
-                proxy = ProxyBuilder.http(Url(options.proxy!!))
+// OkHttp drops a body from a GET or HEAD, so one is refused instead of being lost without a word.
+private val REFUSE_BODY_ON_GET =
+    createClientPlugin("RefuseBodyOnGet") {
+        on(Send) { request ->
+            val content = request.body as? OutgoingContent
+            val bodiless = request.method == HttpMethod.Get || request.method == HttpMethod.Head
+            require(!bodiless || content == null || content is OutgoingContent.NoContent || content.contentLength == 0L) {
+                "A ${request.method.value} request cannot carry a body"
             }
-            https {
-                // A configured CA bundle is always read, so an unreadable path is
-                // rejected even when verifySsl is false (where it is then unused).
-                val caTrustManager = options.caCertPath?.let { loadCaCertTrustManager(it) }
-                if (!options.verifySsl) {
-                    trustManager = TRUST_ALL_MANAGER
-                } else if (caTrustManager != null) {
-                    trustManager = caTrustManager
+            proceed(request)
+        }
+    }
+
+// The name a header value outside ASCII travels under inside Ktor, see [carryNonAscii].
+private const val UTF8_HEADER = "X-Sdk-Utf8-"
+
+/*
+ * Ktor's OkHttp engine takes only ASCII in a header value, and its error can quote the value. Any
+ * other value is carried past the engine in Base64 and written back below it, so it goes out as
+ * UTF-8 bytes.
+ */
+private val carryNonAscii =
+    createClientPlugin("CarryNonAscii") {
+        on(Send) { request ->
+            val names =
+                request.headers.names().filter { name ->
+                    request.headers
+                        .getAll(name)
+                        .orEmpty()
+                        .any { value -> value.any { it > '~' } }
+                }
+            for (name in names) {
+                val values = request.headers.getAll(name).orEmpty()
+                request.headers.remove(name)
+                for (value in values) {
+                    request.headers.append(UTF8_HEADER + name, Base64.getEncoder().encodeToString(value.toByteArray()))
                 }
             }
+            proceed(request)
+        }
+    }
+
+private val restoreNonAscii =
+    Interceptor { chain ->
+        val request = chain.request()
+        val headers = request.headers.newBuilder()
+        for (carried in request.headers.names().filter { it.startsWith(UTF8_HEADER, ignoreCase = true) }) {
+            val name = carried.substring(UTF8_HEADER.length)
+            headers.removeAll(carried)
+            headers.removeAll(name)
+            for (value in request.headers(carried)) {
+                headers.addUnsafeNonAscii(name, String(Base64.getDecoder().decode(value), Charsets.UTF_8))
+            }
+        }
+        chain.proceed(request.newBuilder().headers(headers.build()).build())
+    }
+
+/*
+ * OkHttp sends a request a second time by itself when a 503 carries `Retry-After: 0`, which no
+ * setting stops. The header is renamed below OkHttp's retry step and restored above it, so the
+ * SDK alone decides what is sent again.
+ */
+private val restoreImmediateRetry =
+    Interceptor { chain ->
+        val response = chain.proceed(chain.request())
+        val held = response.header(HELD_RETRY_AFTER) ?: return@Interceptor response
+        response
+            .newBuilder()
+            .removeHeader(HELD_RETRY_AFTER)
+            .header("Retry-After", held)
+            .build()
+    }
+
+private fun hideImmediateRetry(response: okhttp3.Response): okhttp3.Response {
+    val retryAfter = response.header("Retry-After")
+    if (response.code != 503 || retryAfter.isNullOrEmpty() || retryAfter.any { it != '0' }) {
+        return response
+    }
+    return response
+        .newBuilder()
+        .removeHeader("Retry-After")
+        .header(HELD_RETRY_AFTER, retryAfter)
+        .build()
+}
+
+// The last step before the wire, after OkHttp has added its own headers.
+private fun wireRules(usesProxy: Boolean) =
+    Interceptor { chain ->
+        val request = chain.request()
+        val outgoing = request.newBuilder()
+        /* Over https the proxy reads its credentials from the CONNECT request, see
+         * proxyAuthenticator; on the request itself they would reach the origin. */
+        if (usesProxy && request.isHttps) {
+            outgoing.removeHeader("Proxy-Authorization")
+        }
+        // A DELETE, OPTIONS or TRACE with no body declares no length, as in the other SDKs.
+        if (request.method !in setOf("POST", "PUT", "PATCH") && request.body?.contentLength() == 0L) {
+            outgoing.removeHeader("Content-Length")
+        }
+        hideImmediateRetry(chain.proceed(outgoing.build()))
+    }
+
+/**
+ * The OkHttp client under the SDK's own Ktor client. On an `https` URL it offers HTTP/2 and
+ * HTTP/1.1 through ALPN, or HTTP/1.1 alone when [TransportOptions.http1Only] is set; a plain
+ * `http` URL is always HTTP/1.1.
+ */
+private fun buildOkHttpClient(options: TransportOptions): OkHttpClient {
+    val builder =
+        OkHttpClient
+            .Builder()
+            .dispatcher(
+                Dispatcher().apply {
+                    maxRequests = MAX_CALLS
+                    maxRequestsPerHost = MAX_CALLS_PER_HOST
+                },
+            ).connectionPool(ConnectionPool())
+            // The SDK's own timeouts are set per call; OkHttp's 10 s defaults must not cut in.
+            .connectTimeout(0, TimeUnit.MILLISECONDS)
+            .readTimeout(0, TimeUnit.MILLISECONDS)
+            .writeTimeout(0, TimeUnit.MILLISECONDS)
+            // With no proxy the call goes direct: the JVM and system proxy settings are ignored.
+            .proxy(options.proxy?.let { ProxyBuilder.http(Url(it)) } ?: java.net.Proxy.NO_PROXY)
+            .addInterceptor(restoreNonAscii)
+            .addInterceptor(restoreImmediateRetry)
+            .addNetworkInterceptor(wireRules(options.proxy != null))
+    if (options.http1Only) {
+        builder.protocols(listOf(Protocol.HTTP_1_1))
+    }
+    buildProxyAuthHeader(options.proxy)?.let { credentials ->
+        builder.proxyAuthenticator { _, response ->
+            if (response.request.header("Proxy-Authorization") != null) {
+                null
+            } else {
+                response.request
+                    .newBuilder()
+                    .header("Proxy-Authorization", credentials)
+                    .build()
+            }
+        }
+    }
+    // A configured CA bundle is always read, so an unreadable path is rejected even when
+    // verifySsl is false (where it is then unused).
+    val caTrustManager = options.caCertPath?.let { loadCaCertTrustManager(it) }
+    val trustManager = if (options.verifySsl) caTrustManager else TRUST_ALL_MANAGER
+    if (trustManager != null) {
+        val context = SSLContext.getInstance("TLS")
+        context.init(null, arrayOf(trustManager), null)
+        builder.sslSocketFactory(context.socketFactory, trustManager)
+    }
+    if (!options.verifySsl) {
+        builder.hostnameVerifier { _, _ -> true }
+    }
+    return builder.build()
+}
+
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+internal actual fun buildPlatformHttpClient(options: TransportOptions): HttpClient {
+    val transport = buildOkHttpClient(options)
+    return HttpClient(OkHttp) {
+        followRedirects = false
+        engine {
+            preconfigured = transport
+            // A response body is read by a blocking read, which holds a thread.
+            dispatcher = Dispatchers.IO.limitedParallelism(MAX_CALLS)
+            // One call is one send: the SDK's own retry rules decide what is sent again.
+            config { retryOnConnectionFailure(false) }
         }
 
         // Response bodies are decoded by DefaultApiClient itself, not by
@@ -116,12 +240,21 @@ internal actual fun buildPlatformHttpClient(options: TransportOptions): HttpClie
                 socketTimeoutMillis = options.timeout.toLong()
             }
         }
+        install(REFUSE_BODY_ON_GET)
+        install(carryNonAscii)
 
         // Redirects are ALWAYS handled manually in DefaultApiClient.sendRequest
         // so that sensitive headers (Authorization, Cookie, Proxy-Authorization)
         // are stripped on cross-origin hops. Ktor's stock HttpRedirect plugin does
         // not strip credentials cross-origin, so we never install it here.
     }
+}
+
+// An OkHttp engine without the SDK's own carrying of non-ASCII values quotes them in its error.
+internal actual fun quotesRefusedHeaders(client: HttpClient): Boolean {
+    val carries = client.pluginOrNull(carryNonAscii) != null
+    return client.engine is OkHttpEngine && !carries
+}
 
 /**
  * Loads every certificate in a PEM bundle (a root plus intermediates, or two roots

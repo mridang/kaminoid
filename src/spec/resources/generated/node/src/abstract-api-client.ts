@@ -2188,7 +2188,7 @@ export abstract class AbstractApiClient implements ApiClient {
       /* gzip magic: 0x1F 0x8B. Absent => already decoded by the fetch layer => leave. */
       if (buf.length >= 2 && buf[0] === 0x1f && buf[1] === 0x8b) {
         try {
-          const stream = new Blob([buf])
+          const stream = new Blob([buf as Uint8Array<ArrayBuffer>])
             .stream()
             .pipeThrough(new DecompressionStream("gzip"));
           return await collect(stream);
@@ -2216,7 +2216,7 @@ export abstract class AbstractApiClient implements ApiClient {
         ((buf[0]! << 8) | buf[1]!) % 31 === 0
       ) {
         try {
-          const stream = new Blob([buf])
+          const stream = new Blob([buf as Uint8Array<ArrayBuffer>])
             .stream()
             .pipeThrough(new DecompressionStream("deflate"));
           return await collect(stream);

@@ -64,6 +64,11 @@ Why: adding security must never move an argument; owner confirmation is still pe
 Where: `BetterSwiftCodegen.serverPlacement` (`operation/ServerPlacement`).
 Test: `BetterSwiftCodegenTest` (`serverComesBeforeOptions`, `listsWithoutBothAreUnchanged`, `alreadyOrderedListIsUnchanged`).
 
+### HTTP/2 (D1151)
+Rule: `URLSession` negotiates HTTP/2 itself (CFNetwork on Apple, the libcurl of the system on Linux, whose default is HTTP/2 over TLS only, so plain http sends no `Upgrade: h2c`); the SDK sets nothing. `TransportOptionsBuilder.http1Only(_:)` exists, but `build()` throws `ConfigurationException.invalidArgument` for `true`: with a supplied session the text is `A supplied URLSession owns its protocol settings; do not combine it with http1Only`, without one `http1Only is not supported: URLSession has no setting for the HTTP protocol`.
+Why: neither `URLSessionConfiguration` nor `URLRequest` can turn HTTP/2 off, and FoundationNetworking does not set `CURLOPT_HTTP_VERSION`. Accepting the option and ignoring it would claim a behaviour the SDK does not have; AsyncHTTPClient would be a dependency on every platform, because an SDK is one package (Linux negotiates HTTP/2 already).
+Tests: the suite `DefaultApiClientHttp2Tests` and three tests in `PetApiTests` (catalogue exception: alpn004). Linux cannot give URLSession a CA certificate (`URLSessionCertificateAuthorityInfoFile` is read on Android only), so the tests over TLS are enabled there only when the fixture CA is in the system certificate directory; `SwiftClientSpec` adds it for a second, filtered run and removes it again, because other tests check that it is refused. alpn012 needs a proxy, which Linux URLSession does not support, so it runs on the Apple platforms only.
+
 ### Injected URLSession (S9, 2026-11-16)
 Rule: `TransportOptions.session(_:)` takes a caller-owned `URLSession`; the SDK keeps applying its defaults, applies `followRedirects` and `maxRedirects` through its own task delegate, never invalidates it, and fails fast on a proxy, a CA path or `verifySsl(false)` (D421).
 Why: every major generated SDK accepts the platform's standard client.

@@ -14,8 +14,8 @@ Pets, owners and orders for integration tests
 
 ## Requirements
 
-- **Node.js**: 22 LTS or newer (`engines.node >= 22`)
-- **Package manager**: npm 10.x (bundled with Node 22) or pnpm
+- **Node.js**: 26 or newer (`engines.node >= 26`)
+- **Package manager**: npm 11.x (bundled with Node 26) or pnpm
 - **TypeScript**: 5.7 or newer (installed as a devDependency)
 
 ## Installation
@@ -348,6 +348,10 @@ timeout, user agent, redirect policy and header handling on top, and never
 closes anything you supply. Combining a custom `fetch` with `proxy`,
 `caCertPath` or `verifySsl(false)` throws a `TypeError` at `build()`, because
 those belong on the `fetch` you provide.
+
+### HTTP/2
+
+An `https` URL uses HTTP/2 when the server offers it, and HTTP/1.1 otherwise. A plain `http` URL uses HTTP/1.1. `TransportOptionsBuilder.http1Only(true)` keeps every call on HTTP/1.1. A supplied HTTP client chooses its own protocol, so it cannot be combined with `http1Only`. On runtimes other than Node.js the runtime chooses the protocol, and `http1Only` throws a `TypeError` there.
 
 ### Testing your code
 
@@ -873,8 +877,8 @@ package's [subpath imports](https://nodejs.org/api/packages.html#subpath-imports
 charset decoding, and header injection are identical everywhere:
 
 - **Node.js** resolves to the `undici`-backed transport, with full support for
-  proxy routing, custom CA certificates, and TLS-verification toggling. `undici`
-  is an `optionalDependency` — installed on Node, skipped elsewhere.
+  proxy routing, custom CA certificates, TLS-verification toggling and HTTP/2.
+  `undici` is a normal dependency of the package.
 - **Deno, Bun, and edge runtimes** (Cloudflare Workers, Vercel Edge) resolve to a
   portable transport that uses only the Fetch API and imports no `undici` or
   `node:*` module, so the package loads on runtimes that provide `fetch` but no

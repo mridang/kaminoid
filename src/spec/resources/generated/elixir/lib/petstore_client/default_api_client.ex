@@ -63,8 +63,9 @@ defmodule PetstoreClient.DefaultApiClient do
 
   If no transport options are provided, defaults are used. A `Req.Request`
   struct is built once with all static transport settings (proxy, TLS,
-  timeouts, redirect policy) so the underlying Finch connection pool is
-  reused across requests instead of being torn down per call.
+  timeouts, redirect policy) so the underlying connections, Finch's pool for
+  HTTP/1.1 and the shared HTTP/2 connections, are reused across requests
+  instead of being torn down per call.
   """
   @spec new(PetstoreClient.TransportOptions.t() | nil) :: t()
   def new(transport_options \\ nil) do
@@ -1327,6 +1328,13 @@ defmodule PetstoreClient.DefaultApiClient do
     "x-legacy'n&key"
   ]
 
+  # The options of one hop that differ from the client's own.
+  #
+  # An https:// target goes to `PetstoreClient.Http2Adapter`, which offers both
+  # protocols through ALPN and shares an HTTP/2 connection between calls, unless
+  # `http1_only` is set or the caller supplied the HTTP client. Every other
+  # request keeps Req's default, HTTP/1.1.
+  #
   # Mint forwards an http:// target through the connection to the proxy and
   # reads only the proxy tuple's options for it, and Finch receives
   # synchronously, so that connection must be passive. An https:// target
@@ -1334,23 +1342,42 @@ defmodule PetstoreClient.DefaultApiClient do
   #
   # A per-call timeout replaces the transport's connect and idle deadlines for
   # this request, so a call may be given more time than the client default.
-  defp proxy_request_options(client, url, call_timeout) do
-    connect_options = Map.get(client.base_req.options, :connect_options, [])
+  defp hop_options(client, url, call_timeout) do
+    base = Map.get(client.base_req.options, :connect_options, [])
 
     {timeout_options, connect_options} =
       if call_timeout,
-        do:
-          {[receive_timeout: call_timeout], Keyword.put(connect_options, :timeout, call_timeout)},
-        else: {[], connect_options}
+        do: {[receive_timeout: call_timeout], Keyword.put(base, :timeout, call_timeout)},
+        else: {[], base}
 
-    case {URI.parse(url).scheme, Keyword.get(connect_options, :proxy)} do
-      {"http", {scheme, host, port, proxy_opts}} ->
-        proxy = {scheme, host, port, Keyword.put(proxy_opts, :mode, :passive)}
-        timeout_options ++ [connect_options: Keyword.put(connect_options, :proxy, proxy)]
+    scheme = URI.parse(url).scheme
 
-      _ ->
-        if call_timeout, do: timeout_options ++ [connect_options: connect_options], else: []
-    end
+    connect_options =
+      case {scheme, Keyword.get(connect_options, :proxy)} do
+        {"http", {proxy_scheme, host, port, proxy_opts}} ->
+          Keyword.put(
+            connect_options,
+            :proxy,
+            {proxy_scheme, host, port, Keyword.put(proxy_opts, :mode, :passive)}
+          )
+
+        _ ->
+          connect_options
+      end
+
+    adapter =
+      if scheme == "https" and negotiate_http2?(client.transport_options),
+        do: [adapter: PetstoreClient.Http2Adapter],
+        else: []
+
+    if connect_options == base,
+      do: adapter ++ timeout_options,
+      else: adapter ++ timeout_options ++ [connect_options: connect_options]
+  end
+
+  defp negotiate_http2?(options) do
+    not options.http1_only and
+      not PetstoreClient.TransportOptions.supplied_client?(options.req_options)
   end
 
   # One request of the redirect loop. A buffered hop reads the whole response
@@ -1374,7 +1401,7 @@ defmodule PetstoreClient.DefaultApiClient do
              url: url,
              headers: Enum.map(headers, fn {k, v} -> {k, v} end),
              body: body
-           ] ++ bounded ++ proxy_request_options(client, url, call_timeout)
+           ] ++ bounded ++ hop_options(client, url, call_timeout)
          )}
       rescue
         exception -> {:raised, exception, __STACKTRACE__}
@@ -1408,8 +1435,7 @@ defmodule PetstoreClient.DefaultApiClient do
         url: url,
         headers: Enum.map(headers, fn {k, v} -> {k, v} end),
         body: body
-      ] ++
-        Keyword.put(proxy_request_options(client, url, call_timeout), :receive_timeout, :infinity)
+      ] ++ Keyword.put(hop_options(client, url, call_timeout), :receive_timeout, :infinity)
 
     spec = %{
       req: client.base_req,

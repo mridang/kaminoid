@@ -52,7 +52,7 @@ class PetApiTest {
         private fun getBaseUrl(): String = ChasmContainer.getBaseUrl()
 
         // Shared DefaultApiClient + PetApi across all integration tests in
-        // this class. Each ktor CIO HttpClient holds connection pools and
+        // this class. Each ktor HttpClient holds connection pools and
         // file descriptors; creating a fresh client per test (24+ instances
         // in this suite) exhausts Chasm's connection limits and causes
         // EOFException / Connection refused cascades.
@@ -117,6 +117,61 @@ class PetApiTest {
     // null arriving across the Java/Kotlin interop boundary. Used to exercise
     // the runtime required-parameter guards in the generated API methods.
     private fun <T> forceNull(): T = null as T
+
+    /** A client that pins the test CA, so that TLS runs the normal verification path. */
+    private fun pinnedClient(maxRetries: Int): DefaultApiClient =
+        DefaultApiClient(
+            TransportOptions
+                .builder()
+                .caCertPath("/app/src/test/resources/certs/ca.pem")
+                .maxRetries(maxRetries)
+                .build(),
+        )
+
+    @Test
+    @Tag("alpn006")
+    @DisplayName("an error status over HTTP/2 raises the same API error with its status code as over HTTP/1.1")
+    fun anErrorStatusOverHTTP2RaisesTheSameAPIErrorWithItsStatusCode() {
+        val config = Configuration.builder().baseUrl("${ChasmContainer.getHttp2Url()}/alpn/missing").build()
+        pinnedClient(0).use { client ->
+            val error =
+                assertThrows(com.example.petstore.errors.NotFoundException::class.java) {
+                    runBlocking { PetApi(client, config).getPetById(1L) }
+                }
+            assertEquals(404, error.statusCode)
+            assertEquals("HTTP/2.0", error.responseHeaders?.get("x-protocol"))
+        }
+    }
+
+    @Test
+    @Tag("alpn009")
+    @DisplayName("a retryable status received over HTTP/2 is retried")
+    fun aRetryableStatusReceivedOverHTTP2IsRetried() {
+        var retries = 0
+        val config =
+            Configuration
+                .builder()
+                .baseUrl("${ChasmContainer.getHttp2Url()}/alpn/unavailable")
+                .callHook(
+                    CallHook { _, _ ->
+                        object : CallObserver {
+                            override fun finish(outcome: CallOutcome) {
+                                // Only the retries are counted.
+                            }
+
+                            override fun retry(info: RetryInfo) {
+                                retries++
+                            }
+                        }
+                    },
+                ).build()
+        pinnedClient(1).use { client ->
+            val error = assertThrows(ApiException::class.java) { runBlocking { PetApi(client, config).getPetById(1L) } }
+            assertEquals(503, error.statusCode)
+            assertEquals("HTTP/2.0", error.responseHeaders?.get("x-protocol"))
+        }
+        assertEquals(1, retries)
+    }
 
     @Nested
     @DisplayName("Integration tests")

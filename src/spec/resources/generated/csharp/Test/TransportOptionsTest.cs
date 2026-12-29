@@ -117,6 +117,7 @@ public class TransportOptionsTest
         var fromBuilder = TransportOptions.Builder().MaxRetries(0).Build();
         var fromConstructor = new TransportOptions(
             true,
+            false,
             null,
             null,
             10000,
@@ -1007,5 +1008,30 @@ public class TransportOptionsTest
                 StringComparison.Ordinal
             );
         }
+    }
+
+    [Fact(
+        DisplayName = "http1Only combined with a caller-supplied HTTP client is refused at construction"
+    )]
+    [Trait("bhv", "alpn013")]
+    public void Http1OnlyCombinedWithACallerSuppliedHTTPClientIsRefusedAtConstruction()
+    {
+        using var client = new HttpClient();
+        using var handler = new HttpClientHandler { AllowAutoRedirect = false };
+
+        var ex = Assert.Throws<ArgumentException>(() =>
+            TransportOptions.Builder().HttpClient(client).Http1Only(true).Build()
+        );
+        Assert.Equal(
+            "A supplied HttpClient owns its protocol settings; do not combine it with Http1Only",
+            ex.Message
+        );
+        ex = Assert.Throws<ArgumentException>(() =>
+            TransportOptions.Builder().HttpMessageHandler(handler).Http1Only(true).Build()
+        );
+        Assert.Equal(
+            "A supplied HttpMessageHandler owns its protocol settings; do not combine it with Http1Only",
+            ex.Message
+        );
     }
 }

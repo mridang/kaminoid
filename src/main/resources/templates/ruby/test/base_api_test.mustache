@@ -368,6 +368,25 @@ class SubclassedBufferedClient < {{moduleName}}::ApiClient
 end
 
 # A call hook that puts a trace context on the call.
+# Records the status of every retry of a call.
+class RetryRecordingHook
+  attr_reader :retries
+
+  def initialize
+    @retries = []
+  end
+
+  def start(_info, _headers)
+    self
+  end
+
+  def retry(info)
+    @retries << info.status_code
+  end
+
+  def finish(_outcome); end
+end
+
 class TraceContextHook
   def start(_info, headers)
     headers['traceparent'] = '00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01'
@@ -4193,6 +4212,51 @@ data: b
 
       _(challenge.to_s).must_equal expected
       _(challenge.inspect).must_equal expected
+    end
+  end
+
+  # The HTTP/2 front of the mock server (D1151) answers these paths itself.
+  describe 'over HTTP/2' do
+    def alpn_api(api_class, path, max_retries: 0, call_hook: nil)
+      transport = {{moduleName}}::TransportOptions.builder
+                                                  .ca_cert_path(ENV.fetch('CA_CERT_PATH'))
+                                                  .max_retries(max_retries)
+                                                  .build
+      config = {{moduleName}}::Configuration.builder.base_url("#{ENV.fetch('HTTP2_URL')}#{path}")
+      config = config.call_hook(call_hook) if call_hook
+      api_class.new({{moduleName}}::DefaultApiClient.new(transport), config.build)
+    end
+
+    # bhv: alpn006
+    it 'an error status over HTTP/2 raises the same API error with its status code as over HTTP/1.1' do
+      api = alpn_api({{moduleName}}::Api::PetApi, '/alpn/missing')
+
+      error = assert_raises({{moduleName}}::Errors::ApiException) { api.get_pet_by_id(1) }
+
+      _(error.status_code).must_equal(404)
+      _(error.response_headers.get('x-protocol')).must_equal('HTTP/2.0')
+    end
+
+    # bhv: alpn009
+    it 'a retryable status received over HTTP/2 is retried' do
+      hook = RetryRecordingHook.new
+      api = alpn_api({{moduleName}}::Api::PetApi, '/alpn/unavailable', max_retries: 1, call_hook: hook)
+
+      error = assert_raises({{moduleName}}::Errors::ApiException) { api.get_pet_by_id(1) }
+
+      _(error.status_code).must_equal(503)
+      _(error.response_headers.get('x-protocol')).must_equal('HTTP/2.0')
+      _(hook.retries).must_equal([503])
+    end
+
+    # bhv: alpn010
+    it 'a server sent event stream is read over HTTP/2' do
+      stream = alpn_api({{moduleName}}::Api::StoreApi, '/alpn/events').watch_notices_stream
+
+      _(stream.headers.get('x-protocol')).must_equal('HTTP/2.0')
+      _(stream.first(2).map(&:data)).must_equal(%w[one two])
+    ensure
+      stream&.close
     end
   end
 end

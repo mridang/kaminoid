@@ -144,6 +144,14 @@ public final class TransportOptions: Sendable {
   /// ``TransportOptionsBuilder/build()`` rejects that combination.
   public let session: URLSession?
 
+  /// Whether every call is kept on HTTP/1.1. Always false.
+  ///
+  /// An `https` URL uses HTTP/2 when the server offers it, and HTTP/1.1
+  /// otherwise; a plain `http` URL uses HTTP/1.1. URLSession has no setting
+  /// for the protocol, so ``TransportOptionsBuilder/build()`` refuses
+  /// `http1Only(true)`.
+  public let http1Only: Bool
+
   /// Maximum number of automatic retries after the first attempt.
   ///
   /// Defaults to 2; 0 disables retries. A request is retried after a network
@@ -219,6 +227,7 @@ public final class TransportOptions: Sendable {
     attemptHeader: String?,
     compressRequests: Bool,
     session: URLSession?,
+    http1Only: Bool,
     maxRetries: Int,
     idleTimeout: Int?,
     maxResponseBytes: Int?,
@@ -240,6 +249,7 @@ public final class TransportOptions: Sendable {
     self.attemptHeader = attemptHeader
     self.compressRequests = compressRequests
     self.session = session
+    self.http1Only = http1Only
     self.maxRetries = maxRetries
     self.idleTimeout = idleTimeout
     self.maxResponseBytes = maxResponseBytes
@@ -274,6 +284,7 @@ public final class TransportOptions: Sendable {
 /// - `idempotencyHeader`: `nil` (no key is added)
 /// - `attemptHeader`: `nil` (no attempt number is sent)
 /// - `compressRequests`: `false`
+/// - `http1Only`: `false`
 /// - `timeout`: `60000` (60 seconds)
 /// - `maxRetries`: `2`
 /// - `idleTimeout`: `60000` (60 seconds)
@@ -296,6 +307,7 @@ public final class TransportOptionsBuilder {
   private var attemptHeader: String? = nil
   private var compressRequests: Bool = false
   private var session: URLSession? = nil
+  private var http1Only: Bool = false
   private var maxRetries: Int = 2
   private var idleTimeout: Int? = 60000
   private var maxResponseBytes: Int? = nil
@@ -430,6 +442,17 @@ public final class TransportOptionsBuilder {
     return self
   }
 
+  /// Keep every call on HTTP/1.1. `false`, the default, lets an `https` URL
+  /// use HTTP/2 when the server offers it.
+  ///
+  /// URLSession has no setting for the protocol, so ``build()`` refuses
+  /// `true`, with or without a supplied ``session(_:)``.
+  @discardableResult
+  public func http1Only(_ val: Bool) -> TransportOptionsBuilder {
+    self.http1Only = val
+    return self
+  }
+
   /// Set the maximum number of automatic retries (0 disables them).
   ///
   /// A negative value is rejected by ``build()``.
@@ -524,7 +547,8 @@ public final class TransportOptionsBuilder {
   ///   ``ConfigurationException/invalidArgument(_:)`` if `maxRetries`
   ///   is negative, and
   ///   ``ConfigurationException/invalidArgument(_:)`` if a supplied session is
-  ///   combined with a proxy, a CA certificate or disabled TLS verification.
+  ///   combined with a proxy, a CA certificate, disabled TLS verification or
+  ///   `http1Only`, or if `http1Only` is set, which URLSession cannot do.
   public func build() throws -> TransportOptions {
     if let timeout = timeout, timeout <= 0 {
       throw ConfigurationException.invalidTimeout(timeout)
@@ -574,6 +598,14 @@ public final class TransportOptionsBuilder {
         "A supplied URLSession owns its proxy and TLS settings; "
           + "do not combine it with proxy, caCertPath or verifySsl(false)")
     }
+    if session != nil, http1Only {
+      throw ConfigurationException.invalidArgument(
+        "A supplied URLSession owns its protocol settings; do not combine it with http1Only")
+    }
+    if http1Only {
+      throw ConfigurationException.invalidArgument(
+        "http1Only is not supported: URLSession has no setting for the HTTP protocol")
+    }
     return assemble(proxy: parsedProxy)
   }
 
@@ -592,6 +624,7 @@ public final class TransportOptionsBuilder {
       attemptHeader: attemptHeader,
       compressRequests: compressRequests,
       session: session,
+      http1Only: http1Only,
       maxRetries: maxRetries,
       idleTimeout: idleTimeout == 0 ? nil : idleTimeout,
       maxResponseBytes: maxResponseBytes,

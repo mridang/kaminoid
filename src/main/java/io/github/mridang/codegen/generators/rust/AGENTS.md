@@ -310,6 +310,11 @@ Why: reqwest reads the environment by default; the other SDKs ignore ambient set
 Where: `default_api_client.mustache`.
 Test: the `NO_PROXY` rows in `test/default_api_client_unit_test.mustache`.
 
+### HTTP/2 (D1151)
+Rule: the native build keeps reqwest's `http2` and `rustls` features, so ALPN offers `h2` and `http/1.1` (also inside a proxy tunnel) and plain `http` stays HTTP/1.1 with no `Upgrade: h2c`. `http1_only(true)` calls `ClientBuilder::http1_only`; never `http2_prior_knowledge`. A supplied `reqwest::Client` is refused with it, as its own check after the proxy and TLS one. The web build refuses it in `platform::unsupported_setting`, since `fetch` chooses the protocol and reqwest's web builder has no such setting.
+Why: #1092. Beside the SDK's retries, reqwest's default retry policy resends a request that the server refused unprocessed (`REFUSED_STREAM`, or `GOAWAY` with `NO_ERROR`) when its body can be cloned; it is left on.
+Tests: the `alpn0xx` behaviours in `test/default_api_client_test.mustache` and `test/base_api_test.mustache`. testcontainers 0.24 has no network aliases, so `test/testcontainers_helper.mustache` gives the front `chasm`, and Squid `h2front`, as hosts entries, and labels each with that address so a stale reused container is not picked up.
+
 ### Brotli is advertised and decoded
 Rule: `Accept-Encoding` is `gzip, deflate, br, zstd`, less the codecs whose Cargo feature (`gzip`, `brotli`, `zstd`, on by default, D1131) is off, and `decompress_body` has a `"br"` arm (`brotli::Decompressor`); an unsupported or chained `Content-Encoding` raises an `ApiException` with the status, and an empty body passes through for any coding. A decoder registered with `TransportOptions::builder().content_decoder(name, decoder)` (D205) is looked up first, by lower-case name, on a buffered call only (`&[u8]` in, `Vec<u8>` out), and its name is appended to the `Accept-Encoding` of a buffered call; a streamed call advertises only the built-in codecs. Response headers drop `Content-Encoding` and `Content-Length` when the body was decoded.
 Why: rust was the only codec-capable SDK not advertising `br`; passing encoded bytes through is a silent failure.

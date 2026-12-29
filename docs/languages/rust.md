@@ -182,6 +182,7 @@ HTTP Digest (D192) is `DigestAuthenticator::new(host, username, password)`, whic
 A multipart part whose Encoding Object lists several content types, or a range such as `image/*`, takes an optional `<part>_content_type` field in its Options struct (D297), which is checked against that list and sent as the part's Content-Type. A multipart part header with no fixed value takes an optional `<part>_<header>` field in its Options struct (D298), which is sent after the fixed headers when it is set.
 
 Ordered multipart bodies (OpenAPI 3.2, D287). A multipart request body whose schema is an array, or that declares `itemSchema`, takes one ordered `Vec` argument typed by the item schema, with no wrapper type. Part `i` is sent with the Content-Type and headers of `prefixEncoding[i]`, and every later part with `itemEncoding`. A part has no `name` in its Content-Disposition. An encoding one level inside a part is supported: the part is sent as a multipart body of its own, a named body as its JSON form with each property under its declared encoding and a positional body as an ordered list, and a binary property of a named nested body is sent as base64 text in that JSON form.
+- An `https` URL negotiates HTTP/2 through ALPN, also inside a proxy tunnel, and falls back to HTTP/1.1; plain `http` stays on HTTP/1.1. Calls beyond the server's concurrent-stream limit wait on the shared connection for a free stream. `TransportOptions::builder().http1_only(true)` forces HTTP/1.1; a WebAssembly build refuses it, because the browser's `fetch` chooses the protocol ([D1151](../decisions.md)).
 
 ## Credentials per security scheme
 
@@ -189,7 +190,7 @@ Ordered multipart bodies (OpenAPI 3.2, D287). A multipart request body whose sch
 
 ## Closing the client
 
-Supply your own `reqwest::Client` with `TransportOptionsBuilder::http_client(client)`, or with `Client::with_http_client`. It owns its proxy and TLS settings, so combining it with `proxy`, `ca_cert_path` or `verify_ssl(false)` fails with `ConfigurationException::InvalidArgument` when the options are built, or when the client is made if you pass it there (D421, D1000).
+Supply your own `reqwest::Client` with `TransportOptionsBuilder::http_client(client)`, or with `Client::with_http_client`. It owns its proxy, TLS and protocol settings, so combining it with `proxy`, `ca_cert_path`, `verify_ssl(false)` or `http1_only(true)` fails with `ConfigurationException::InvalidArgument` when the options are built, or when the client is made if you pass it there (D421, D1000).
 
 `close()` is graceful and can be called more than once. A request already in flight finishes. A request started afterwards fails with `ConfigurationException::InvalidState("ApiClient has been closed and can no longer send requests")`. Only the transport the SDK built is released; a `reqwest::Client` you supplied is never closed. Cancel one call by dropping its future.
 

@@ -42,6 +42,7 @@ async function assertTestDependenciesInstalled(): Promise<void> {
 declare global {
   var __CHASM_CONTAINER__: StartedTestContainer | undefined;
   var __SQUID_CONTAINER__: StartedTestContainer | undefined;
+  var __NGINX_CONTAINER__: StartedTestContainer | undefined;
   var __PROXY_NETWORK__: StartedNetwork | undefined;
 }
 
@@ -80,6 +81,10 @@ export default async function globalSetup() {
       chasmInternalHttpsUrl: process.env.CHASM_INTERNAL_HTTPS_URL,
       proxyUrl: process.env.PROXY_URL,
       proxyAuthHostPort: process.env.PROXY_AUTH_HOST_PORT,
+      http2Url: process.env.HTTP2_URL,
+      http1TlsUrl: process.env.HTTP1_TLS_URL,
+      http2PlainUrl: process.env.HTTP2_PLAIN_URL,
+      http2InternalUrl: process.env.HTTP2_INTERNAL_URL,
       caCertPath: path.join(process.cwd(), 'test', 'fixtures', 'certs', 'ca.pem'),
     }));
     return;
@@ -147,6 +152,22 @@ export default async function globalSetup() {
       .withStartupTimeout(120000)
       .start());
 
+  /* The HTTP/2 front of the mock server, which it reaches by the alias chasm. */
+  const nginxConfPath = path.join(hostAppPath, 'test', 'fixtures', 'http2', 'nginx.conf');
+  const nginx = await startWithRetry('nginx', () =>
+    new GenericContainer('nginx:1.29-alpine')
+      .withExposedPorts(8443, 8444, 8080)
+      .withBindMounts([
+        { source: nginxConfPath, target: '/etc/nginx/conf.d/default.conf', mode: 'ro' },
+        { source: chasmCertPath, target: '/certs/cert.pem', mode: 'ro' },
+        { source: chasmKeyPath, target: '/certs/key.pem', mode: 'ro' },
+      ])
+      .withNetwork(proxyNetwork)
+      .withNetworkAliases('h2front')
+      .withWaitStrategy(Wait.forListeningPorts())
+      .withStartupTimeout(120000)
+      .start());
+
   const chasmHost = chasm.getHost();
   const chasmHttpUrl = `http://${chasmHost}:${chasm.getMappedPort(4010)}`;
   const chasmHttpsUrl = `https://${chasmHost}:${chasm.getMappedPort(8443)}`;
@@ -158,6 +179,10 @@ export default async function globalSetup() {
   // host:port of the fixture proxy port that requires Basic proxy credentials.
   const proxyAuthHostPort = `${squid.getHost()}:${squid.getMappedPort(3129)}`;
   const caCertPath = path.join(process.cwd(), 'test', 'fixtures', 'certs', 'ca.pem');
+  const http2Url = `https://${nginx.getHost()}:${nginx.getMappedPort(8443)}`;
+  const http1TlsUrl = `https://${nginx.getHost()}:${nginx.getMappedPort(8444)}`;
+  const http2PlainUrl = `http://${nginx.getHost()}:${nginx.getMappedPort(8080)}`;
+  const http2InternalUrl = 'https://h2front:8443';
 
   fs.writeFileSync('/tmp/chasm-config.json', JSON.stringify({
     baseUrl,
@@ -167,10 +192,15 @@ export default async function globalSetup() {
     chasmInternalHttpsUrl,
     proxyUrl,
     proxyAuthHostPort,
+    http2Url,
+    http1TlsUrl,
+    http2PlainUrl,
+    http2InternalUrl,
     caCertPath,
   }));
 
   globalThis.__CHASM_CONTAINER__ = chasm;
   globalThis.__SQUID_CONTAINER__ = squid;
+  globalThis.__NGINX_CONTAINER__ = nginx;
   globalThis.__PROXY_NETWORK__ = proxyNetwork;
 }

@@ -114,6 +114,60 @@ object ChasmContainer {
             "https://${INSTANCE.containerInfo.networkSettings.networks.values.first().ipAddress}:8443"
         }
 
+    /**
+     * The HTTP/2 front of the mock server (fixtures/http2/nginx.conf), which names the protocol it
+     * saw in `X-Protocol`.
+     */
+    private val FRONT: GenericContainer<*> by lazy {
+        // The front resolves the mock server by its alias, so that one starts first.
+        check(INSTANCE.isRunning)
+        val front =
+            GenericContainer("nginx:1.29-alpine")
+                .withExposedPorts(8443, 8444, 8080)
+                .withCopyFileToContainer(
+                    MountableFile.forHostPath(Path.of("/app/src/test/resources/http2/nginx.conf")),
+                    "/etc/nginx/conf.d/default.conf",
+                ).withCopyFileToContainer(
+                    MountableFile.forHostPath(Path.of("/app/src/test/resources/certs/server.pem")),
+                    "/certs/cert.pem",
+                ).withCopyFileToContainer(
+                    MountableFile.forHostPath(Path.of("/app/src/test/resources/certs/server-key.pem")),
+                    "/certs/key.pem",
+                ).withNetwork(PROXY_NETWORK)
+                .withNetworkAliases("h2front")
+                .waitingFor(Wait.forListeningPort())
+                .withStartupTimeout(java.time.Duration.ofMinutes(2))
+                .withLabel("com.mridang.openapi.testcontainer", "true")
+        front.start()
+        Runtime.getRuntime().addShutdownHook(Thread { if (front.isRunning) front.stop() })
+        front
+    }
+
+    private fun front(
+        variable: String,
+        scheme: String,
+        port: Int,
+    ): String = System.getenv(variable) ?: "$scheme://${FRONT.host}:${FRONT.getMappedPort(port)}"
+
+    /** The TLS URL that offers HTTP/2 and HTTP/1.1. */
+    fun getHttp2Url(): String = front("HTTP2_URL", "https", 8443)
+
+    /** The TLS URL that offers only HTTP/1.1. */
+    fun getHttp1TlsUrl(): String = front("HTTP1_TLS_URL", "https", 8444)
+
+    /** The plain HTTP URL of the front. */
+    fun getHttp2PlainUrl(): String = front("HTTP2_PLAIN_URL", "http", 8080)
+
+    /** The HTTP/2 URL as the proxy reaches it, on the network of the containers. */
+    fun getHttp2InternalUrl(): String {
+        val external = System.getenv("HTTP2_INTERNAL_URL")
+        if (external != null) {
+            return external
+        }
+        check(FRONT.isRunning)
+        return "https://h2front:8443"
+    }
+
     /** One in-process server for every test in this JVM, started on first use. */
     private val IN_PROCESS: HttpServer by lazy {
         val server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)

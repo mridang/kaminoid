@@ -183,6 +183,35 @@ final Matcher _cancelled = isA<CancelledException>()
     .having((e) => e.message, 'message', 'The call was cancelled')
     .having((e) => e.toString(), 'toString', 'The call was cancelled');
 
+/* A PetApi on the HTTP/2 front, under the given path prefix of it. */
+PetApi _petApiOverHttp2(String prefix, int maxRetries, [CallHook? hook]) {
+  final config = ConfigurationBuilder()
+      .baseUrl('$http2Url$prefix')
+      .callHook(hook)
+      .build();
+  final client = DefaultApiClient(
+      transportOptions: TransportOptionsBuilder()
+          .caCertPath(caCertPath)
+          .maxRetries(maxRetries)
+          .build());
+  addTearDown(client.close);
+  return PetApi(apiClient: client, config: config);
+}
+
+/// Counts the retries of the calls it is told of.
+class _RetryCounter implements CallHook, RetryObserver {
+  int retries = 0;
+
+  @override
+  CallObserver? start(CallInfo info, Map<String, String> headers) => this;
+
+  @override
+  void retry(RetryInfo info) => retries++;
+
+  @override
+  void finish(CallOutcome outcome) {}
+}
+
 void main() {
   setUpAll(() async {
     await setUpContainers();
@@ -3319,6 +3348,32 @@ void main() {
 
       await expectLater(PetApi(apiClient: client, config: config).findPetsByStatus(null), throwsA(same(refusal)));
       expect(client.urls, isEmpty);
+    });
+  });
+
+  group('PetApi over HTTP/2', () {
+    test('an error status over HTTP/2 raises the same API error with its status code as over HTTP/1.1', tags: ['alpn006'], () async {
+      final api = _petApiOverHttp2('/alpn/missing', 0);
+      await expectLater(
+        api.getPetById(1, null, null),
+        throwsA(isA<ApiException>()
+            .having((e) => e.statusCode, 'statusCode', 404)
+            .having((e) => e.responseHeaders?.value('x-protocol'), 'protocol',
+                'HTTP/2.0')),
+      );
+    });
+
+    test('a retryable status received over HTTP/2 is retried', tags: ['alpn009'], () async {
+      final counter = _RetryCounter();
+      final api = _petApiOverHttp2('/alpn/unavailable', 1, counter);
+      await expectLater(
+        api.getPetById(1, null, null),
+        throwsA(isA<ApiException>()
+            .having((e) => e.statusCode, 'statusCode', 503)
+            .having((e) => e.responseHeaders?.value('x-protocol'), 'protocol',
+                'HTTP/2.0')),
+      );
+      expect(counter.retries, equals(1));
     });
   });
 }

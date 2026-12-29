@@ -4,11 +4,11 @@ The `node-plus` generator produces a TypeScript package built on the Fetch API, 
 
 ## Versions and support policy
 
-The generated `package.json` sets `engines.node` to `>=22`. The package targets ES2024 with `strict: true`, and the TypeScript dependency is `^5.7`. The generator's tests and formatters run in the `node:24` image.
+The generated `package.json` sets `engines.node` to `>=26`. The package targets ES2024 with `strict: true`, and the TypeScript dependency is `^5.7`. The generator's tests and formatters run in the `node:26` image (the formatter in `node:24`).
 
-The policy is the oldest Node line that is not end of life. A review of the type mapping (see "Under review") found that Node 22 is that line today, in maintenance until 2027-04-30, so the floor matches the policy for now.
+The floor is Node 26, the first line whose bundled undici is version 8 (D1151). The global `fetch` of Node 24 is undici 7: it speaks only HTTP/1.1 by default and rejects a dispatcher of the undici 8 package (`invalid onRequestStart method`), which the SDK needs for a proxy, a custom CA and `http1Only`. undici 8 itself needs only Node 22.19, so the floor comes from the `fetch` of Node and not from the package. This raises the floor above the oldest Node line that is not end of life (22, until 2027-04-30).
 
-The package runs on Node and on runtimes that have only `fetch`: Deno, Bun, Cloudflare Workers and Vercel Edge. An import map entry named `#transport` selects the HTTP client. On Node it resolves to a client built on `fetch` plus an undici dispatcher, which provides proxy and custom TLS. On other runtimes it resolves to a client that uses only web-standard APIs and throws a `TypeError` at construction if you ask for a proxy, a custom CA or disabled TLS verification.
+The package runs on Node and on runtimes that have only `fetch`: Deno, Bun, Cloudflare Workers and Vercel Edge. An import map entry named `#transport` selects the HTTP client. On Node it resolves to a client built on `fetch` plus an undici dispatcher, which provides proxy and custom TLS. On other runtimes it resolves to a client that uses only web-standard APIs and throws a `TypeError` at construction if you ask for a proxy, a custom CA or disabled TLS verification, or for `http1Only`.
 
 ## Type mapping
 
@@ -16,13 +16,13 @@ The package runs on Node and on runtimes that have only `fetch`: Deno, Bun, Clou
 |---|---|---|
 | `integer`, `int32`, `number` with `format: float` or `double`, and an unformatted `integer` | `number` | A JavaScript number is a double, so an integer above 2^53 - 1 is rounded by `JSON.parse`. An unformatted `integer` stays a `number` by decision D252, so it is not exact above 2^53; its default is a number literal (`0`), never a `bigint` literal (`0n`). The generated README documents this. |
 | `integer` with `format: int64` | `bigint` | Exact at any value in the int64 range. Decoding reads the number's digits from its source text (the `JSON.parse` reviver, Node 21 and newer); a fraction, a quoted number or a value out of range is refused. Encoding writes a bare JSON number through `JSON.rawJSON`. Decision D252. |
-| `number` with no format, `format: decimal` (number- or string-shaped) | `Decimal` from `decimal.js` | Exact arithmetic (`plus`, `times`, `eq`). Decoding builds the value from the source text of the number, which the `JSON.parse` reviver reads (Node 22 floor), never from a double, and keeps every digit and the decimal places it was written with (`12.50` is written back as `12.50`); a value you build or compute is written with the places it needs. Encoding writes plain notation, never an exponent: a bare JSON number through `JSON.rawJSON`, or a JSON string for a `type: string` decimal, which is read from a JSON string holding a plain decimal number only (a bare number or other text is refused). A `format: decimal` parameter is a `Decimal` too (D135), and so is an element of an array or map of decimals and a response body that is one decimal or a list of them, each read from its own source text (#187). Every digit is kept on the way in and on the way out, in a model, a list and a body built from maps and lists (D204). The decimal library is always a dependency, whether or not the specification uses `format: decimal` (D204). |
+| `number` with no format, `format: decimal` (number- or string-shaped) | `Decimal` from `decimal.js` | Exact arithmetic (`plus`, `times`, `eq`). Decoding builds the value from the source text of the number, which the `JSON.parse` reviver reads, never from a double, and keeps every digit and the decimal places it was written with (`12.50` is written back as `12.50`); a value you build or compute is written with the places it needs. Encoding writes plain notation, never an exponent: a bare JSON number through `JSON.rawJSON`, or a JSON string for a `type: string` decimal, which is read from a JSON string holding a plain decimal number only (a bare number or other text is refused). A `format: decimal` parameter is a `Decimal` too (D135), and so is an element of an array or map of decimals and a response body that is one decimal or a list of them, each read from its own source text (#187). Every digit is kept on the way in and on the way out, in a model, a list and a body built from maps and lists (D204). The decimal library is always a dependency, whether or not the specification uses `format: decimal` (D204). |
 | `boolean` | `boolean` | |
 | `string` | `string` | |
 | `string` with `format: date` | `string` | A plain `YYYY-MM-DD` string, because a `Date` would carry a time and a zone the wire value never had. |
 | `string` with `format: date-time` | `Date` | Millisecond precision. A wire value that is not an RFC 3339 date-time with an offset fails when the response is decoded. |
 | `string` with `format: time` | `Temporal.PlainTime` | From `temporal-polyfill`. |
-| `string` with `format: duration` | `Temporal.Duration` | From `temporal-polyfill`, the documented fallback: Node has no standard library duration type at the Node 22 floor (D145). The wire form is the protobuf-JSON form such as `3600s`. |
+| `string` with `format: duration` | `Temporal.Duration` | From `temporal-polyfill`, the documented fallback: Node has no standard library duration type on every runtime the package targets (D145). The wire form is the protobuf-JSON form such as `3600s`. |
 | `string` with `format: uuid` | `UUID` (a branded string) | Decoding validates the canonical 8-4-4-4-12 form. |
 | `string` with `format: uri` | `URI` (a branded string) | Absolute URIs only. `uri-reference` and `uri-template` stay `string`. |
 | `string` with `format: email` | `Email` (a branded string) | |
@@ -42,7 +42,7 @@ A branded string is a `string` with a compile-time tag, so a plain string does n
 
 ## Dependencies
 
-Runtime dependencies are `class-transformer` (`^0.5`), `decimal.js` (`^10.6`), `reflect-metadata` (`^0.2`), `temporal-polyfill` (`^1.0`) and `undici` (`^6`). The Node transport imports `undici` when it loads; the fetch-only transport of the other runtimes does not import it. `@opentelemetry/api` (`^1.0.0`) is an optional peer dependency, used for trace propagation and by the OpenTelemetry adapter when you install it.
+Runtime dependencies are `class-transformer` (`^0.5`), `decimal.js` (`^10.6`), `reflect-metadata` (`^0.2`), `temporal-polyfill` (`^1.0`) and `undici` (`^8`). The Node transport imports `undici` when it loads; the fetch-only transport of the other runtimes does not import it. `@opentelemetry/api` (`^1.0.0`) is an optional peer dependency, used for trace propagation and by the OpenTelemetry adapter when you install it.
 
 The package uses legacy `experimentalDecorators`, because class-transformer needs them. It leaves `emitDecoratorMetadata` off, because turning it on causes temporal-dead-zone errors when models import each other in a cycle.
 
@@ -89,6 +89,7 @@ The twelve generators register these options once and read them the same way (D1
 
 ## Idiom notes
 
+- **HTTP/2 ([D1151](../decisions.md)).** An `https` URL negotiates HTTP/2 through ALPN and falls back to HTTP/1.1; plain `http` stays on HTTP/1.1. The global `fetch` of Node 26 does this by itself, and so do the SDK's own dispatchers for a proxy, a custom CA or disabled verification. `TransportOptions.builder().http1Only(true)` builds a dispatcher with `allowH2: false`. It cannot be combined with a supplied `fetch`, and the fetch-only transport of the other runtimes refuses it, because there the runtime chooses the protocol. A proxy is always used through a `CONNECT` tunnel, plain `http` targets included.
 - **Sharing a client (D201).** One `Client` (and the `DefaultApiClient` under it) is meant to be shared: build it once and run as many calls at once as you like (`Promise.all`), and each call gets the response to its own request. Per-call state lives in the call and the undici agent pools the connections.
 - **Tuples (D188).** A `prefixItems` schema is a type alias to the positional TypeScript tuple, for example `export type GeoPoint = [number, number, string];`, with no class behind it. The model that holds it names the alias, and the value is the JSON array as decoded, so its elements keep their JSON types; a tuple of models holds plain objects. A tuple or a plain union alias also exports a constant of the same name, which only names the alias for the decoder; a tuple response of the wrong length raises `SerializationException`.
 - `Configuration` and `TransportOptions` take one options object and also have a fluent builder.
@@ -271,7 +272,7 @@ The SDK already depends on `temporal-polyfill` and uses it for `format: time` an
 
 - Map `format: date` to `Temporal.PlainDate`. It needs `@Transform` wiring like the one for `PlainTime`, serializer and README changes, and a golden regeneration. It changes the public type of every date field, so it is an API change.
 - For `format: date-time`, `Date` stays the least surprising choice with class-transformer. `Temporal.Instant` would keep nanoseconds and `Temporal.ZonedDateTime` would keep the offset, but only if sub-millisecond or offset fidelity is wanted.
-- Native Temporal arrives in Node 26 (on by default), but Node 22 and Node 24 lack it. So `temporal-polyfill` would have to stay until Node 24 is end of life (2028-04-30) at the earliest, and the web transport needs it as well because browsers do not all ship Temporal. The review does not suggest raising `engines.node`.
+- Node 26, the floor, has native Temporal (on by default). `temporal-polyfill` stays because the web transport runs on runtimes and browsers that do not all ship Temporal.
 
 ### Other ideas
 

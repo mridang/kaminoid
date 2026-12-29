@@ -22,12 +22,21 @@ public class ChasmFixture : IAsyncLifetime
     private INetwork? _network;
     private IContainer? _chasm;
     private IContainer? _squid;
+    private IContainer? _front;
 
     public string BaseUrl { get; private set; } = string.Empty;
     public string HttpsBaseUrl { get; private set; } = string.Empty;
     public string InternalHttpUrl { get; } = "http://chasm:4010";
     public string InternalHttpsUrl { get; } = "https://chasm:8443";
     public string ProxyUrl { get; private set; } = string.Empty;
+
+    /* The HTTP/2 front of the mock server (Test/Resources/http2/nginx.conf, D1151). Http2Url
+       offers h2 and http/1.1 over TLS, Http1TlsUrl only http/1.1, Http2PlainUrl is plain http,
+       and Http2InternalUrl is the first one as the proxy reaches it. */
+    public string Http2Url { get; private set; } = string.Empty;
+    public string Http1TlsUrl { get; private set; } = string.Empty;
+    public string Http2PlainUrl { get; private set; } = string.Empty;
+    public string Http2InternalUrl { get; private set; } = string.Empty;
 
     /// <summary>
     /// URL of the proxy port that answers 407 unless the request carries Basic
@@ -48,6 +57,12 @@ public class ChasmFixture : IAsyncLifetime
             AuthProxyUrl =
                 "http://"
                 + global::System.Environment.GetEnvironmentVariable("PROXY_AUTH_HOST_PORT");
+            Http2Url = global::System.Environment.GetEnvironmentVariable("HTTP2_URL")!;
+            Http1TlsUrl = global::System.Environment.GetEnvironmentVariable("HTTP1_TLS_URL")!;
+            Http2PlainUrl = global::System.Environment.GetEnvironmentVariable("HTTP2_PLAIN_URL")!;
+            Http2InternalUrl = global::System.Environment.GetEnvironmentVariable(
+                "HTTP2_INTERNAL_URL"
+            )!;
             global::System.Environment.SetEnvironmentVariable("API_BASE_URL", BaseUrl);
             return;
         }
@@ -59,6 +74,8 @@ public class ChasmFixture : IAsyncLifetime
         var certPath = Path.Combine(hostAppPath, "Test", "Resources", "certs", "server.pem");
         var keyPath = Path.Combine(hostAppPath, "Test", "Resources", "certs", "server-key.pem");
         var squidConfPath = Path.Combine(hostAppPath, "Test", "Resources", "proxy", "squid.conf");
+
+        var nginxConfPath = Path.Combine(hostAppPath, "Test", "Resources", "http2", "nginx.conf");
 
         _network = new NetworkBuilder().Build();
         await _network.CreateAsync();
@@ -121,6 +138,25 @@ public class ChasmFixture : IAsyncLifetime
             .Build();
         await _squid.StartAsync();
 
+        /* The HTTP/2 front reaches Chasm by its alias. */
+        _front = new ContainerBuilder("nginx:1.29-alpine")
+            .WithPortBinding(8443, true)
+            .WithPortBinding(8444, true)
+            .WithPortBinding(8080, true)
+            .WithBindMount(nginxConfPath, "/etc/nginx/conf.d/default.conf", AccessMode.ReadOnly)
+            .WithBindMount(certPath, "/certs/cert.pem", AccessMode.ReadOnly)
+            .WithBindMount(keyPath, "/certs/key.pem", AccessMode.ReadOnly)
+            .WithNetwork(_network)
+            .WithNetworkAliases("h2front")
+            .WithWaitStrategy(Wait.ForUnixContainer().UntilInternalTcpPortIsAvailable(8443))
+            .Build();
+        await _front.StartAsync();
+
+        Http2Url = $"https://{_front.Hostname}:{_front.GetMappedPublicPort(8443)}";
+        Http1TlsUrl = $"https://{_front.Hostname}:{_front.GetMappedPublicPort(8444)}";
+        Http2PlainUrl = $"http://{_front.Hostname}:{_front.GetMappedPublicPort(8080)}";
+        Http2InternalUrl = "https://h2front:8443";
+
         BaseUrl = $"http://{_chasm.Hostname}:{_chasm.GetMappedPublicPort(4010)}";
         HttpsBaseUrl = $"https://{_chasm.Hostname}:{_chasm.GetMappedPublicPort(8443)}";
         ProxyUrl = $"http://{_squid.Hostname}:{_squid.GetMappedPublicPort(3128)}";
@@ -130,6 +166,8 @@ public class ChasmFixture : IAsyncLifetime
 
     public async ValueTask DisposeAsync()
     {
+        if (_front != null)
+            await _front.DisposeAsync();
         if (_squid != null)
             await _squid.DisposeAsync();
         if (_chasm != null)

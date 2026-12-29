@@ -1403,7 +1403,7 @@ class BaseApiTest {
                 assertTrue(gunzip(server.bodies[3]).startsWith("note=gzip+gzip+"), "a form is compressed too")
 
                 // An HttpClient of the caller is a transport like the one the SDK builds.
-                HttpClient(io.ktor.client.engine.cio.CIO) { followRedirects = false }.use { http ->
+                HttpClient(io.ktor.client.engine.okhttp.OkHttp) { followRedirects = false }.use { http ->
                     send(compressing().httpClient(http).build(), configured(server), "PUT", body)
                 }
                 assertEquals(plain, gunzip(server.bodies[4]))

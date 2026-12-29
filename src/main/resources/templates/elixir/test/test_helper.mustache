@@ -222,6 +222,7 @@ spec_path = Path.join([host_app_path, "test", "fixtures", "openapi.yaml"])
 chasm_cert_path = Path.join([host_app_path, "test", "fixtures", "certs", "server.pem"])
 chasm_key_path = Path.join([host_app_path, "test", "fixtures", "certs", "server-key.pem"])
 squid_conf_path = Path.join([host_app_path, "test", "fixtures", "proxy", "squid.conf"])
+nginx_conf_path = Path.join([host_app_path, "test", "fixtures", "http2", "nginx.conf"])
 
 System.put_env("CA_CERT_PATH", Path.join([File.cwd!(), "test", "fixtures", "certs", "ca.pem"]))
 
@@ -334,12 +335,35 @@ unless System.get_env("CHASM_HTTP_URL") && System.get_env("PROXY_URL") do
     end)
   end
 
+  # The HTTP/2 front of the mock server, which it reaches by its alias. Docker resolves a
+  # container by its name too, which is how Squid finds the front.
+  front_config =
+    Testcontainers.Container.new("nginx:1.29-alpine")
+    |> Testcontainers.Container.with_exposed_ports([8443, 8444, 8080])
+    |> Testcontainers.Container.with_bind_mount(nginx_conf_path, "/etc/nginx/conf.d/default.conf", "ro")
+    |> Testcontainers.Container.with_bind_mount(chasm_cert_path, "/certs/cert.pem", "ro")
+    |> Testcontainers.Container.with_bind_mount(chasm_key_path, "/certs/key.pem", "ro")
+    |> Testcontainers.Container.with_network(network_name)
+    |> Testcontainers.Container.with_name("h2front")
+    |> Testcontainers.Container.with_waiting_strategy(
+      Testcontainers.LogWaitStrategy.new(~r/start worker process/, 120_000)
+    )
+
+  {:ok, front} = Testcontainers.start_container(front_config)
+
+  front_host = System.get_env("TESTCONTAINERS_HOST_OVERRIDE") || Testcontainers.get_host()
+  System.put_env("HTTP2_URL", "https://#{front_host}:#{Testcontainers.Container.mapped_port(front, 8443)}")
+  System.put_env("HTTP1_TLS_URL", "https://#{front_host}:#{Testcontainers.Container.mapped_port(front, 8444)}")
+  System.put_env("HTTP2_PLAIN_URL", "http://#{front_host}:#{Testcontainers.Container.mapped_port(front, 8080)}")
+  System.put_env("HTTP2_INTERNAL_URL", "https://h2front:8443")
+
   # Ryuk (the testcontainers reaper) is disabled above, so nothing tears the
   # chasm/squid containers or the shared network down when the suite ends.
   # Without this they leak as running containers that keep holding their host
   # ports, so the next `mix test` run hangs waiting to bind. Stop them
   # explicitly after the suite finishes (runs on pass or failure).
   ExUnit.after_suite(fn _results ->
+    Testcontainers.stop_container(front.container_id)
     Testcontainers.stop_container(squid.container_id)
     Testcontainers.stop_container(chasm.container_id)
 

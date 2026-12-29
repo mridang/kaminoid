@@ -1441,4 +1441,29 @@ void main() {
       },
     );
   });
+
+  group('StoreApi over HTTP/2', () {
+    test(
+      'a server-sent event stream is read over HTTP/2',
+      tags: ['alpn010'],
+      () async {
+        final client = DefaultApiClient(
+          transportOptions: TransportOptionsBuilder()
+              .caCertPath(caCertPath)
+              .build(),
+        );
+        addTearDown(client.close);
+        final api = StoreApi(
+          apiClient: client,
+          config: ConfigurationBuilder()
+              .baseUrl('$http2Url/alpn/events')
+              .build(),
+        );
+        final stream = await api.watchNoticesStream(null);
+        expect(stream.headers.value('x-protocol'), equals('HTTP/2.0'));
+        final notices = await stream.take(2).map((e) => e.data).toList();
+        expect(notices, equals(['one', 'two']));
+      },
+    );
+  });
 }

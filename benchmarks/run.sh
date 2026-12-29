@@ -19,7 +19,7 @@ for lang in "${langs[@]}"; do
     go) docker run --rm "${common[@]}" -v "$golden" -v "$mine" -v bench-gomod:/go/pkg/mod golang:1.26-alpine \
           sh -c 'apk add -q --no-cache bash git >/dev/null; bash /bench/run.sh' ;;
     java) docker run --rm "${common[@]}" -v "$golden" -v "$mine" -v bench-m2:/root/.m2 maven:3.9-eclipse-temurin-21 bash /bench/run.sh ;;
-    node) docker run --rm "${common[@]}" -v "$golden" -v "$mine" node:24-alpine \
+    node) docker run --rm "${common[@]}" -v "$golden" -v "$mine" node:26-alpine \
           sh -c 'apk add -q --no-cache bash >/dev/null; bash /bench/run.sh' ;;
     python) docker run --rm "${common[@]}" -v "$golden" -v "$mine" python:3.14-alpine \
           sh -c 'apk add -q --no-cache bash >/dev/null; bash /bench/run.sh' ;;

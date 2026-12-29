@@ -1,0 +1,6 @@
+// Maven Central answers some downloads with 429, so Google's mirror is tried first. The repositories
+// the generated build declares stay as the fallback.
+def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+
+beforeSettings { it.pluginManagement.repositories { maven { url = mirror } } }
+allprojects { repositories { maven { url = mirror } } }

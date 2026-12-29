@@ -1474,4 +1474,260 @@ defmodule PetstoreClient.DefaultApiClientTest do
       )
     end
   end
+
+  # The nginx front of the mock server (test/fixtures/http2/nginx.conf) names the protocol of a
+  # request in X-Protocol. The test CA is pinned, so TLS runs the normal verification path.
+  defp alpn_client(options \\ []) do
+    transport =
+      PetstoreClient.TransportOptions.new(
+        [ca_cert_path: System.fetch_env!("CA_CERT_PATH")] ++ options
+      )
+
+    PetstoreClient.DefaultApiClient.new(transport)
+  end
+
+  # Sends a GET and returns the protocol the front saw, after checking that the mock server's
+  # echo names the same one.
+  defp protocol_of(client, url) do
+    response =
+      PetstoreClient.DefaultApiClient.send_request(client, :get, url <> "/test/echo", %{}, nil)
+
+    protocol = PetstoreClient.ResponseHeaders.get(response.headers, "x-protocol")
+    assert response.body =~ ~s("x-protocol":"#{protocol}")
+    protocol
+  end
+
+  @tag bhv: "alpn001"
+  test "a call to a server that offers HTTP/2 over TLS uses HTTP/2" do
+    assert protocol_of(alpn_client(), System.fetch_env!("HTTP2_URL")) == "HTTP/2.0"
+  end
+
+  @tag bhv: "alpn002"
+  test "a call to a server that offers only HTTP/1.1 over TLS uses HTTP/1.1 and succeeds" do
+    assert protocol_of(alpn_client(), System.fetch_env!("HTTP1_TLS_URL")) == "HTTP/1.1"
+  end
+
+  @tag bhv: "alpn003"
+  test "a plain http call uses HTTP/1.1" do
+    client = PetstoreClient.DefaultApiClient.new()
+    assert protocol_of(client, System.fetch_env!("HTTP2_PLAIN_URL")) == "HTTP/1.1"
+  end
+
+  @tag bhv: "alpn004"
+  test "with http1Only set, a call to a server that offers HTTP/2 uses HTTP/1.1" do
+    assert protocol_of(alpn_client(http1_only: true), System.fetch_env!("HTTP2_URL")) ==
+             "HTTP/1.1"
+  end
+
+  @tag bhv: "alpn005"
+  test "a header of an HTTP/2 response is found by its name in any case" do
+    url = System.fetch_env!("HTTP2_URL") <> "/test/echo"
+    response = PetstoreClient.DefaultApiClient.send_request(alpn_client(), :get, url, %{}, nil)
+
+    for name <- ["x-protocol", "X-Protocol", "X-PROTOCOL"] do
+      assert PetstoreClient.ResponseHeaders.get(response.headers, name) == "HTTP/2.0"
+    end
+
+    # The :status pseudo-header of HTTP/2 is not a header of the response.
+    assert PetstoreClient.ResponseHeaders.get(response.headers, ":status") == nil
+  end
+
+  @tag bhv: "alpn007"
+  test "a call that exceeds its timeout over HTTP/2 fails alone, and a call that runs beside it succeeds" do
+    url = System.fetch_env!("HTTP2_URL")
+    client = alpn_client()
+    protocol_of(client, url)
+
+    slow =
+      Task.async(fn ->
+        assert_raise PetstoreClient.Errors.NetworkTimeoutException, fn ->
+          PetstoreClient.DefaultApiClient.send_request(
+            client,
+            :get,
+            url <> "/test/slow",
+            %{},
+            nil,
+            timeout: 500
+          )
+        end
+      end)
+
+    assert protocol_of(client, url) == "HTTP/2.0"
+    Task.await(slow, 10_000)
+    assert protocol_of(client, url) == "HTTP/2.0"
+  end
+
+  @tag bhv: "alpn008"
+  test "cancelling one call over HTTP/2 leaves a call that runs beside it to succeed" do
+    url = System.fetch_env!("HTTP2_URL")
+    client = alpn_client()
+    protocol_of(client, url)
+    token = PetstoreClient.CancellationToken.new()
+
+    slow =
+      Task.async(fn ->
+        assert_raise PetstoreClient.Errors.CancelledException, fn ->
+          PetstoreClient.DefaultApiClient.send_request(
+            client,
+            :get,
+            url <> "/test/slow",
+            %{},
+            nil,
+            cancellation_token: token
+          )
+        end
+      end)
+
+    Process.sleep(300)
+    PetstoreClient.CancellationToken.cancel(token)
+    assert protocol_of(client, url) == "HTTP/2.0"
+    Task.await(slow, 10_000)
+    assert protocol_of(client, url) == "HTTP/2.0"
+  end
+
+  @tag bhv: "alpn011"
+  test "a streamed request body arrives whole over HTTP/2" do
+    url = System.fetch_env!("HTTP2_URL") <> "/test/echo"
+    chunk = String.duplicate("0123456789abcdef", 256)
+    payload = String.duplicate(chunk, 8)
+    body = PetstoreClient.BodySource.once(Stream.map(1..8, fn _ -> chunk end), byte_size(payload))
+
+    response =
+      PetstoreClient.DefaultApiClient.send_request(
+        alpn_client(),
+        :post,
+        url,
+        %{"Content-Type" => "application/octet-stream"},
+        body
+      )
+
+    assert PetstoreClient.ResponseHeaders.get(response.headers, "x-protocol") == "HTTP/2.0"
+    assert Jason.decode!(response.body)["body"] == payload
+  end
+
+  @tag bhv: "langelixir881"
+  test "a large request body, of known and of unknown length, is sent over HTTP/2 and arrives whole" do
+    # Well over the 65,535 bytes of HTTP/2's initial flow-control window.
+    piece = String.duplicate("0123456789abcdef", 4096)
+    payload = String.duplicate(piece, 16)
+    headers = %{"Content-Type" => "application/octet-stream"}
+
+    for {client, url} <- [
+          {alpn_client(), System.fetch_env!("HTTP2_URL")},
+          {alpn_client(proxy: System.fetch_env!("PROXY_URL")),
+           System.fetch_env!("HTTP2_INTERNAL_URL")}
+        ],
+        body <- [
+          payload,
+          PetstoreClient.BodySource.of(payload),
+          PetstoreClient.BodySource.once(Stream.map(1..16, fn _ -> piece end))
+        ] do
+      response =
+        PetstoreClient.DefaultApiClient.send_request(
+          client,
+          :post,
+          url <> "/test/echo",
+          headers,
+          body
+        )
+
+      assert PetstoreClient.ResponseHeaders.get(response.headers, "x-protocol") == "HTTP/2.0"
+      assert Jason.decode!(response.body)["body"] == payload
+    end
+  end
+
+  @tag bhv: "langelixir882"
+  test "concurrent calls share one HTTP/2 connection, and another is opened when the server takes no more streams" do
+    url = System.fetch_env!("HTTP2_URL")
+    port = URI.parse(url).port
+    # A CA file of its own gives this test connections no other client uses.
+    ca = Path.join(System.tmp_dir!(), "alpn-ca-#{System.unique_integer([:positive])}.pem")
+    File.cp!(System.fetch_env!("CA_CERT_PATH"), ca)
+    on_exit(fn -> File.rm(ca) end)
+
+    client =
+      PetstoreClient.DefaultApiClient.new(PetstoreClient.TransportOptions.new(ca_cert_path: ca))
+
+    connections = fn ->
+      Enum.filter(Port.list(), fn socket ->
+        match?({:ok, {_address, ^port}}, :inet.peername(socket))
+      end)
+    end
+
+    concurrently = fn calls, path ->
+      1..calls
+      |> Task.async_stream(fn _ -> protocol_of(client, url <> path) end,
+        max_concurrency: calls,
+        timeout: 30_000
+      )
+      |> Enum.map(fn {:ok, protocol} -> protocol end)
+      |> Enum.uniq()
+    end
+
+    before = connections.()
+    assert concurrently.(50, "") == ["HTTP/2.0"]
+    assert length(connections.() -- before) == 1
+
+    # nginx takes 128 concurrent streams on a connection.
+    slow = fn _ ->
+      PetstoreClient.DefaultApiClient.send_request(client, :get, url <> "/test/slow", %{}, nil).status_code
+    end
+
+    assert 1..200 |> Task.async_stream(slow, max_concurrency: 200, timeout: 30_000) |> Enum.uniq() ==
+             [ok: 200]
+
+    assert length(connections.() -- before) == 2
+  end
+
+  @tag bhv: "langelixir883"
+  test "an error status that comes before a large request body is sent ends the call with that status" do
+    url = System.fetch_env!("HTTP2_URL") <> "/alpn/missing/upload"
+    payload = String.duplicate("0123456789abcdef", 262_144)
+
+    response =
+      PetstoreClient.DefaultApiClient.send_request(alpn_client(), :post, url, %{}, payload)
+
+    assert response.status_code == 404
+  end
+
+  @tag bhv: "alpn014"
+  test "calls over the concurrent-stream limit of an HTTP/2 connection all succeed" do
+    client = alpn_client()
+    url = System.fetch_env!("HTTP2_URL")
+    assert protocol_of(client, url) == "HTTP/2.0"
+
+    # nginx takes 128 concurrent streams on a connection.
+    slow = fn _ ->
+      PetstoreClient.DefaultApiClient.send_request(client, :get, url <> "/test/slow", %{}, nil).status_code
+    end
+
+    statuses =
+      1..140 |> Task.async_stream(slow, max_concurrency: 140, timeout: 30_000) |> Enum.to_list()
+
+    assert statuses == List.duplicate({:ok, 200}, 140)
+  end
+
+  @tag bhv: "alpn012"
+  test "a call through an HTTP proxy to a server that offers HTTP/2 succeeds" do
+    client = alpn_client(proxy: System.fetch_env!("PROXY_URL"))
+    assert protocol_of(client, System.fetch_env!("HTTP2_INTERNAL_URL")) == "HTTP/2.0"
+  end
+
+  @tag bhv: "alpn013"
+  test "http1Only combined with a caller-supplied HTTP client is refused at construction" do
+    adapter = fn request -> {request, Req.Response.new(status: 200)} end
+
+    for supplied <- [
+          [adapter: adapter],
+          [plug: {Req.Test, :alpn}],
+          [finch: [name: MyFinch]],
+          [connect_options: []]
+        ] do
+      assert_raise ArgumentError,
+                   ~r/owns its protocol settings; do not combine it with http1_only/,
+                   fn ->
+                     PetstoreClient.TransportOptions.new(req_options: supplied, http1_only: true)
+                   end
+    end
+  end
 end

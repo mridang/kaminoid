@@ -276,6 +276,10 @@ closes the client: you own its lifecycle. Because the client carries its own
 proxy and TLS settings, combining it with `proxy`, `caCertPath` or
 `verifySsl(false)` is rejected when the options are built.
 
+### HTTP/2
+
+An `https` URL uses HTTP/2 when the server offers it, and HTTP/1.1 otherwise. A plain `http` URL uses HTTP/1.1. `TransportOptionsBuilder.http1Only(true)` keeps every call on HTTP/1.1. A supplied HTTP client chooses its own protocol, so it cannot be combined with `http1Only`. On the web the browser chooses the protocol, so `http1Only(true)` is refused there.
+
 ### Testing your code
 
 Every API group has an interface (`{{#dartFirstApiGroups}}{{apiInterfaceName}}{{/dartFirstApiGroups}}`) and the client has one (`{{clientInterfaceName}}`), so a test can replace the SDK with a hand-written fake: no mocking library, no network.
@@ -584,7 +588,8 @@ encoding, decompression, charset decoding, and header injection are identical
 everywhere:
 
 - **Native** (Dart VM, Flutter mobile/desktop, server) uses a `dart:io`
-  `HttpClient` via `IOClient`, with full support for proxy routing, custom CA
+  `HttpClient` via `IOClient` (and `package:http2` for HTTP/2), with full
+  support for proxy routing, custom CA
   certificates, and TLS-verification toggling.
 - **Flutter Web** (and any `dart2js`/`wasm` target) uses `package:http`'s
   `BrowserClient`, importing no `dart:io`, so the package compiles and runs in
