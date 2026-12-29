@@ -339,7 +339,17 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
         #expect(try await auth.authHeaders() == ["Authorization": "Bearer explicit-token"])
     }
 
-
+    // bhv: authbearer019
+    @Test("an empty environment token counts as unset and construction fails naming the variable")
+    func testAnEmptyEnvironmentTokenCountsAsUnsetAndConstructionFailsNamingTheVariable() {
+        #expect(throws: ConfigurationException.invalidArgument(
+            "No credential: pass token or tokenProvider, or set the {{envTokenVariable}} environment variable")
+        ) {
+            _ = try environmentClient(environment: [
+                "{{envBaseUrlVariable}}": "https://env.example.com", "{{envTokenVariable}}": "",
+            ])
+        }
+    }
 
     // bhv: lifecycle026
     @Test("a client built with no credential at all is refused")
@@ -482,6 +492,27 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
             nil, name: "token", variable: "EXAMPLE_TOKEN",
             environment: ["EXAMPLE_TOKEN": "env-value"])
         #expect(value == "env-value")
+    }
+
+    /* An explicitly passed value wins over the environment variable of the same name. */
+    // bhv: auth041
+    @Test("a value passed to a constructor takes precedence over the same environment variable")
+    func testAValuePassedToAConstructorTakesPrecedenceOverTheSameEnvironmentVariable() throws {
+        let value = try BaseAuthenticator.credential(
+            "explicit-value", name: "token", variable: "EXAMPLE_TOKEN",
+            environment: ["EXAMPLE_TOKEN": "env-value"])
+        #expect(value == "explicit-value")
+    }
+
+    /* An environment variable that is set but empty counts as unset, so the missing-credential error is raised. */
+    // bhv: auth040
+    @Test("an environment variable that is set but empty is treated as unset")
+    func testAnEnvironmentVariableThatIsSetButEmptyIsTreatedAsUnset() {
+        #expect(throws: ConfigurationException.invalidArgument(
+            "Missing the credential 'token': pass it, or set the EXAMPLE_TOKEN environment variable")) {
+            _ = try BaseAuthenticator.credential(
+                nil, name: "token", variable: "EXAMPLE_TOKEN", environment: ["EXAMPLE_TOKEN": ""])
+        }
     }
 
 

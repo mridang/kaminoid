@@ -1984,6 +1984,16 @@ test('get pet summary refuses an empty required cookie before sending', function
     expect($captured->url)->toBe('');
 })->group('operations056');
 
+test('an API key authenticator does not leak its key in its default debug output', function (): void {
+    $dump = dumpForRedaction(
+        new ApiKeyAuthenticator('https://api.example.com', 'X-Api-Key', 'super-secret-key', ApiKeyLocation::HEADER)
+    );
+
+    expect($dump)->not->toContain('super-secret-key');
+    expect($dump)->toContain('***');
+    expect($dump)->toContain('X-Api-Key');
+})->group('authapikey026');
+
 // -- Authenticator secret redaction in debug dumps (#2, #3) --
 //
 // Every authenticator that holds a secret implements __debugInfo() so PHP's

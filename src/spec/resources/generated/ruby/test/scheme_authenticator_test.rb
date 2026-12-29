@@ -113,6 +113,26 @@ describe 'scheme authenticators' do
     end
   end
 
+  # bhv: authapikey025
+  it 'generated API key scheme wrappers mask the key in their debug output' do
+    wrappers_of(Petstore::Client::Auth::ApiKeyAuthenticator).each do |klass|
+      auth = klass.new('https://api.example.com', 'wrapper-key')
+      _(auth.inspect).wont_include 'wrapper-key', klass.name
+      _(auth.to_s).wont_include 'wrapper-key', klass.name
+      _(auth.inspect).must_include '***', klass.name
+    end
+  end
+
+  # bhv: auth006
+  it 'an API key in a header is sent under the header name the spec declares' do
+    emitted = wrappers_of(Petstore::Client::Auth::ApiKeyAuthenticator).flat_map do |klass|
+      klass.new('https://api.example.com', 'wrapper-key').auth_headers.keys
+    end
+    _(emitted).must_include 'X-API-Key'
+    _(emitted).must_include 'X-Internal-Key'
+    _(emitted).must_include 'X-Legacy\'n&Key'
+  end
+
   # bhv: authbearer006
   it 'generated scheme wrapper emits a bearer header and masks the token' do
     wrappers_of(Petstore::Client::Auth::BearerAuthenticator).each do |klass|
@@ -341,6 +361,16 @@ describe 'scheme authenticators' do
         error = _(-> { scheme_class(name).new('https://api.example.com', env: env) }).must_raise(ArgumentError, name)
         _(error.message).must_include empty, name
       end
+    end
+  end
+
+  # bhv: auth041
+  it 'a value passed to a constructor takes precedence over the same environment variable' do
+    environment_schemes.each do |name, base, credentials|
+      env = credentials.values.to_h { |variable| [variable, "value-#{variable}"] }
+      next unless base == 'BearerAuthenticator'
+
+      _(scheme_class(name).new('https://api.example.com', 'given', env: env).auth_headers).must_equal({ 'Authorization' => 'Bearer given' }, name)
     end
   end
 

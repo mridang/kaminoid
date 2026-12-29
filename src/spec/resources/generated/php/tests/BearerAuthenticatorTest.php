@@ -160,6 +160,13 @@ test('generated scheme wrapper emits a bearer header and masks the token', funct
     expect($wrappers)->toBeGreaterThan(0);
 })->group('authbearer006');
 
+test('an explicit token wins over the environment', function (): void {
+    withBearerTokenEnvironment('from-environment', function (): void {
+        $auth = new PetStoreBearerAuthenticator('https://api.example.com', 'explicit');
+        expect($auth->getAuthHeaders()['Authorization'])->toBe('Bearer explicit');
+    });
+})->group('authbearer018');
+
 /**
  * phpcs:ignore Generic.Files.LineLength.TooLong
  * Runs $body with the token environment variable of PetStoreBearerAuthenticator set to $value (null unsets it), then restores it.
@@ -238,6 +245,14 @@ test('an environment credential that is set but empty counts as unset and an emp
     });
 })->group('misc068');
 
+test('a passed token provider is used even when the environment holds a token', function (): void {
+    withBearerTokenEnvironment('from-environment', function (): void {
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
+        $fromProvider = new PetStoreBearerAuthenticator('https://api.example.com', null, fn (): string => 'from-provider');
+        expect($fromProvider->getAuthHeaders()['Authorization'])->toBe('Bearer from-provider');
+    });
+})->group('auth038');
+
 test('a token or credentials provider is asked again for each request', function (): void {
     $calls = 0;
     $auth = new BearerAuthenticator('https://api.example.com', null, function () use (&$calls): string {
@@ -306,6 +321,23 @@ test('the bearer authenticator names itself with the token masked', function ():
     }
     expect($wrappers)->toBeGreaterThan(0);
 })->group('authbearer001');
+
+test('an empty environment token counts as unset and construction fails naming the variable', function (): void {
+    $wrappers = 0;
+    foreach (glob(__DIR__ . '/../lib/Auth/*Authenticator.php') ?: [] as $file) {
+        $class = 'PetstoreClient\\Auth\\' . basename($file, '.php');
+        if (!is_subclass_of($class, BearerAuthenticator::class)) {
+            continue;
+        }
+        $wrappers++;
+        $variable = bearerWrapperEnvVariable($class);
+        withBearerEnvValues([$variable => ''], function () use ($class, $variable): void {
+            expect(fn () => bearerWrapper($class, 'https://api.example.com'))
+                ->toThrow(\InvalidArgumentException::class, $variable);
+        });
+    }
+    expect($wrappers)->toBeGreaterThan(0);
+})->group('authbearer019');
 
 /**
  * Runs $body with each variable of $values set (null unsets it), then restores the previous values.

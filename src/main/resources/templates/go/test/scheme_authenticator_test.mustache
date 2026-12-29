@@ -390,6 +390,29 @@ func TestSchemeAuthenticator_{{className}}AnAPIKeyIsReadFromTheEnvironmentWhenNo
 	requireScheme{{className}}Credentials(t, passed, schemeArgValue)
 }
 {{/firstApiKeys}}{{/goSchemeTests.schemes}}
+
+{{#goSchemeTests.apiKey}}
+{{#goSchemeTests.groups}}
+// No per-scheme wrapper prints its key in its default string form.
+// bhv: authapikey025
+func TestSchemeAuthenticator_GeneratedAPIKeySchemeWrappersMaskTheKeyInTheirDebugOutput(t *testing.T) {
+{{#schemes}}{{#apiKeys}}
+	t.Run("{{className}}", func(t *testing.T) {
+		setSchemeEnvironment(t, scheme{{className}}Variables, scheme{{className}}Fields, "", "")
+
+		a, err := {{package}}.New{{className}}(schemeHost{{{blankArguments}}})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if s := a.String(); strings.Contains(s, schemeEnvValue("apiKey")) {
+			t.Errorf("expected the key to be masked, got %q", s)
+		}
+	})
+{{/apiKeys}}{{/schemes}}
+}
+{{/goSchemeTests.groups}}
+{{/goSchemeTests.apiKey}}
+
 {{#goSchemeTests.apiKey}}
 {{#goSchemeTests.groups}}
 

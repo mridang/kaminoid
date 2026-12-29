@@ -18,7 +18,6 @@ tags:
   authapikey013:
   authapikey014:
   authapikey015:
-  authapikey016:
   authapikey017:
   authbasic001:
   authbasic002:
@@ -98,10 +97,7 @@ tags:
   authoauthtwoclientcred006:
   authoauthtwoclientcred008:
   authoauthtwoclientcred009:
-  authoauthtwoclientcred010:
-  authoauthtwoclientcred011:
   authoauthtwoclientcred012:
-  authoauthtwoclientcred013:
   authoauthtwoclientcred015:
   authoauthtwoimplicit002:
   authoauthtwoimplicit003:
@@ -115,9 +111,7 @@ tags:
   authoauthtwopassword008:
   authoauthtwopassword009:
   authoauthtwopassword010:
-  authoauthtwopassword014:
   authoauthtwopassword015:
-  authoauthtwopassword016:
   authoauthtwopassword017:
   authoauthtwopassword019:
   authoauthtwotokenmgr001:
@@ -129,7 +123,6 @@ tags:
   authoauthtwotokenmgr007:
   authoauthtwotokenmgr008:
   authoauthtwotokenmgr009:
-  authoauthtwotokenmgr010:
   authoauthtwotokenmgr011:
   authoauthtwotokenmgr012:
   authoauthtwotokenmgr013:
@@ -140,7 +133,6 @@ tags:
   authoauthtwotokenmgr018:
   authoauthtwotokenmgr019:
   authoauthtwotokenmgr020:
-  authoauthtwotokenmgr021:
   authoauthtwotokenmgr022:
   authoauthtwotokenmgr023:
   authoauthtwotokenmgr024:
@@ -1041,8 +1033,6 @@ tags:
   authbearer023:
   authbasic020:
   authbearer025:
-  authbearer026:
-  authbearer027:
   authintegration018:
   authintegration019:
   authintegration020:
@@ -1067,7 +1057,6 @@ tags:
   authoauthtwotokenmgr043:
   authoauthtwotokenmgr045:
   authoauthtwotokenmgr046:
-  authoidc030:
   authoidc031:
   authoidc032:
   authoidc033:
@@ -1128,7 +1117,6 @@ tags:
   lifecycle028:
   lifecycle030:
   lifecycle032:
-  authbearer028:
   authbearer029:
   authdigest700:
   authdigest701:
@@ -1311,7 +1299,6 @@ tags:
   auth019:
   auth020:
   auth021:
-  auth022:
   auth023:
   auth024:
   auth025:

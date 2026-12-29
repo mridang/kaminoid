@@ -227,6 +227,39 @@ import Testing
     #expect(try await auth.authHeaders() == ["Authorization": "Bearer provided-3"])
   }
 
+  /* An explicit token wins over the environment, whatever the variable holds. */
+  // bhv: authbearer018
+  @Test("an explicit token wins over the environment")
+  func testAnExplicitTokenWinsOverTheEnvironment() async throws {
+    do {
+      let auth = try PetStoreBearerAuthenticator(
+        host: "https://api.example.com", token: "explicit-token",
+        environment: ["SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN": "from-environment"])
+      #expect(try await auth.authHeaders() == ["Authorization": "Bearer explicit-token"])
+    }
+    do {
+      let auth = try ServiceTokenAuthenticator(
+        host: "https://api.example.com", token: "explicit-token",
+        environment: ["SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN": "from-environment"])
+      #expect(try await auth.authHeaders() == ["Authorization": "Bearer explicit-token"])
+    }
+  }
+
+  /* A token provider that is passed is used even when the environment variable holds a token. */
+  // bhv: auth038
+  @Test("a passed token provider is used even when the environment holds a token")
+  func testAPassedTokenProviderIsUsedEvenWhenTheEnvironmentHoldsAToken() async throws {
+    let name = "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN"
+    let previous = ProcessInfo.processInfo.environment[name]
+    setenv(name, "from-env", 1)
+    defer {
+      if let previous { setenv(name, previous, 1) } else { unsetenv(name) }
+    }
+    let auth = PetStoreBearerAuthenticator(
+      host: "https://api.example.com", tokenProvider: { "from-provider" })
+    #expect(try await auth.authHeaders()["Authorization"] == "Bearer from-provider")
+  }
+
   /* The variable is read once, when the authenticator is built: a later change to
      the environment does not reach a token that is already held. */
 

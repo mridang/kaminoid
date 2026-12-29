@@ -112,6 +112,20 @@ import Testing
     #expect(auth.description.contains("tokenExchanged: true"))
   }
 
+  // bhv: authoauthtwoauthcode006
+  @Test("builds authorization url with required params")
+  func testBuildsAuthorizationUrlWithRequiredParams() throws {
+    let auth = createAuthenticator()
+
+    let url = try auth.buildAuthorizationURL()
+
+    #expect(url.contains("response_type=code"))
+    #expect(url.contains("client_id=my-client-id"))
+    #expect(url.contains("redirect_uri="))
+    #expect(url.contains("scope=read%20write"))
+    #expect(url.hasPrefix("https://auth.example.com/authorize?"))
+  }
+
   /* The authorization-code flow builds the authorize URL and exchanges the code at the declared token URL with the declared scopes. */
   // bhv: auth048
   @Test("the authorization code flow builds the exact authorize URL with the declared scopes")
@@ -278,6 +292,23 @@ import Testing
     #expect(fields.contains("redirect_uri=https%3A%2F%2Fapp.example.com%2Fcallback"))
   }
 
+  // bhv: authoauthtwoauthcode030
+  @Test("auth headers before the code exchange fail naming the exchange call to make first")
+  func testAuthHeadersBeforeTheCodeExchangeFailNamingTheExchangeCallToMakeFirst() async {
+    let auth = createAuthenticator()
+
+    var message = ""
+    do {
+      _ = try await auth.authHeadersOrThrow()
+      Issue.record("expected authHeadersOrThrow to throw before exchangeCode")
+    } catch {
+      message = error.localizedDescription
+    }
+    #expect(
+      message.contains("exchangeCode()"),
+      "the error must name the exchange call to make first, got: \(message)")
+  }
+
   // bhv: authoauthtwoauthcode003
   @Test("auth headers before exchange returns recoverable error")
   func testAuthHeadersBeforeExchangeReturnsRecoverableError() async {
@@ -341,6 +372,18 @@ import Testing
     #expect(
       OAuth2AuthorizationCodeException.codeNotExchanged.localizedDescription
         == "Must call exchangeCode() before making API requests")
+  }
+
+  // bhv: authoauthtwoauthcode011
+  @Test("exchange code rejects whitespace only code")
+  func testExchangeCodeRejectsWhitespaceOnlyCode() async {
+    let client = MockApiClient()
+    let auth = createAuthenticator()
+    auth.setApiClient(client)
+
+    await #expect(throws: OAuth2AuthorizationCodeException.emptyCode) {
+      try await auth.exchangeCode("   ")
+    }
   }
 
   // bhv: authoauthtwoauthcode014

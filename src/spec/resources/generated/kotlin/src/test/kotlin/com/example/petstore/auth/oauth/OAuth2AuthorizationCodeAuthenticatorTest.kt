@@ -67,6 +67,22 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
         assertNotEquals(first, second)
     }
 
+    @Test
+    @Tag("authoauthtwoauthcode006")
+    @DisplayName("builds authorization url with required params")
+    fun buildsAuthorizationUrlWithRequiredParams() {
+        val auth = createAuthenticator()
+
+        val url = auth.buildAuthorizationUrl()
+
+        assertTrue(url.contains("response_type=code"))
+        assertTrue(url.contains("client_id=my-client-id"))
+        assertTrue(url.contains("redirect_uri="))
+        assertTrue(url.contains("scope=read%20write"), url)
+        assertFalse(url.contains("scope=read+write"), url)
+        assertTrue(url.startsWith("https://auth.example.com/authorize?"))
+    }
+
     private fun createAuthenticator(): OAuth2AuthorizationCodeAuthenticator =
         OAuth2AuthorizationCodeAuthenticator(
             host = "https://api.example.com",
@@ -259,6 +275,24 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
         assertEquals("Authorization code must not be empty", empty.message)
         // No token request should have been dispatched.
         assertNull(client.lastBody, "no token request should be sent for an empty code")
+    }
+
+    @Test
+    @Tag("authoauthtwoauthcode011")
+    @DisplayName("exchange code rejects whitespace only code")
+    fun exchangeCodeRejectsWhitespaceOnlyCode() {
+        // oauth-exchangecode-no-empty-code-guard: a whitespace-only code is
+        // distinct from the empty-string case and must also be rejected before
+        // the token POST (isNotBlank guard), with no request sent.
+        val client = FakeApiClient()
+        val auth = createAuthenticator()
+        auth.setApiClient(client)
+
+        assertThrowsExactly(IllegalArgumentException::class.java) {
+            runBlocking { auth.exchangeCode("   ") }
+        }
+        // No token request should have been dispatched.
+        assertNull(client.lastBody, "no token request should be sent for a whitespace-only code")
     }
 
     @Test
@@ -662,6 +696,16 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
         assertThrows(com.example.petstore.errors.OAuth2ServerException::class.java) {
             runBlocking { auth.exchangeCode("bad-code") }
         }
+        val ex = assertThrows(IllegalStateException::class.java) { runBlocking { auth.getAuthHeaders() } }
+        assertEquals("Must call exchangeCode() before making API requests", ex.message)
+    }
+
+    @Test
+    @Tag("authoauthtwoauthcode030")
+    @DisplayName("auth headers before the code exchange fail naming the exchange call to make first")
+    fun authHeadersBeforeTheCodeExchangeFailNamingTheExchangeCallToMakeFirst() {
+        val auth = createAuthenticator()
+        auth.setApiClient(FakeApiClient())
         val ex = assertThrows(IllegalStateException::class.java) { runBlocking { auth.getAuthHeaders() } }
         assertEquals("Must call exchangeCode() before making API requests", ex.message)
     }

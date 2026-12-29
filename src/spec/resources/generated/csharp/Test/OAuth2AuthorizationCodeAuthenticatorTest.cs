@@ -86,6 +86,22 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
         Assert.Contains(typeof(IsVolatile), field.GetRequiredCustomModifiers());
     }
 
+    [Fact(DisplayName = "builds authorization url with required params")]
+    [Trait("bhv", "authoauthtwoauthcode006")]
+    public void BuildsAuthorizationUrlWithRequiredParams()
+    {
+        var auth = CreateAuthenticator();
+
+        Uri url = auth.BuildAuthorizationUrl();
+
+        string urlStr = url.ToString();
+        Assert.Contains("response_type=code", urlStr, StringComparison.Ordinal);
+        Assert.Contains("client_id=my-client-id", urlStr, StringComparison.Ordinal);
+        Assert.Contains("redirect_uri=", urlStr, StringComparison.Ordinal);
+        Assert.Contains("scope=read%20write", url.OriginalString, StringComparison.Ordinal);
+        Assert.StartsWith("https://auth.example.com/authorize?", urlStr, StringComparison.Ordinal);
+    }
+
     [Fact(DisplayName = "the authorization url carries the state value")]
     [Trait("bhv", "authoauthtwoauthcode007")]
     public void TheAuthorizationUrlCarriesTheStateValue()

@@ -114,6 +114,19 @@ describe Petstore::Client::Auth::BasicAuthenticator do
     _(auth.to_s).wont_include 's3cret'
     _(auth.inspect).must_include 'host='
   end
+
+  # bhv: authbasic010
+  it 'the redacted repr shows host and username and masks the password' do
+    auth = Petstore::Client::Auth::BasicAuthenticator.new('https://api.example.com', 'alice', 's3cret')
+    _(auth.inspect).must_equal "#<#{auth.class.name} host=\"https://api.example.com\" username=\"alice\" password=\"***\">"
+  end
+
+  # bhv: authbasic005
+  it 'the string form of a basic authenticator never contains the password' do
+    auth = Petstore::Client::Auth::BasicAuthenticator.new('https://api.example.com', 'alice', 's3cret')
+    _(auth.to_s).wont_include 's3cret'
+    _(auth.to_s).wont_include 's3cret'
+  end
 end
 
 describe Petstore::Client::Auth::BearerAuthenticator do
@@ -124,6 +137,17 @@ end
 
 describe Petstore::Client::Auth::ApiKeyAuthenticator do
   parallelize_me!
+
+  # authenticator-secret-in-default-string-repr
+  # bhv: authapikey026
+  it 'an API key authenticator does not leak its key in its default debug output' do
+    auth = Petstore::Client::Auth::ApiKeyAuthenticator.new(
+      'https://api.example.com', 'X-Api-Key', 'super-secret-key', Petstore::Client::Auth::ApiKeyLocation::HEADER
+    )
+    _(auth.inspect).wont_include 'super-secret-key'
+    _(auth.to_s).wont_include 'super-secret-key'
+    _(auth.to_s).wont_include 'super-secret-key'
+  end
 
   # bhv: authbasic001
   it 'basic credentials are read from the environment when none are passed' do

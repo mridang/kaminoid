@@ -42,6 +42,27 @@ function makeOAuth2AuthCodeMockClient(
     return $client;
 }
 
+test('builds authorization url with required params', function (): void {
+    $authenticator = new OAuth2AuthorizationCodeAuthenticator(
+        'https://api.example.com',
+        'my-client-id',
+        'my-client-secret',
+        'https://auth.example.com/authorize',
+        'https://auth.example.com/token',
+        'https://app.example.com/callback',
+        ['read', 'write']
+    );
+
+    $url = $authenticator->buildAuthorizationUrl('csrf-state');
+
+    expect($url)->toContain('https://auth.example.com/authorize?');
+    expect($url)->toContain('response_type=code');
+    expect($url)->toContain('client_id=my-client-id');
+    expect($url)->toContain('redirect_uri=' . urlencode('https://app.example.com/callback'));
+    expect($url)->toContain('scope=read%20write');
+    expect($url)->toContain('state=csrf-state');
+})->group('authoauthtwoauthcode006');
+
 test('exchanges code with correct grant type', function (): void {
     $client = makeOAuth2AuthCodeMockClient();
     $authenticator = new OAuth2AuthorizationCodeAuthenticator(
@@ -66,6 +87,29 @@ test('exchanges code with correct grant type', function (): void {
     expect($request['body'] ?? '')->toContain('client_id=my-client-id');
     expect($request['body'] ?? '')->toContain('client_secret=my-client-secret');
 })->group('authoauthtwoauthcode012');
+
+test('exchange code rejects whitespace only code', function (): void {
+    /* oauth-exchangecode-no-empty-code-guard: a whitespace-only code is
+     * distinct from the empty-string case and must also be rejected before
+     * issuing the token POST (trim($code) === '' guard). */
+    $client = makeOAuth2AuthCodeMockClient();
+    $authenticator = new OAuth2AuthorizationCodeAuthenticator(
+        'https://api.example.com',
+        'my-client-id',
+        'my-client-secret',
+        'https://auth.example.com/authorize',
+        'https://auth.example.com/token',
+        'https://app.example.com/callback',
+        []
+    );
+    $authenticator->setApiClient($client);
+
+    expect(function () use ($authenticator): void {
+        $authenticator->exchangeCode('   ');
+    })
+        ->toThrow(\InvalidArgumentException::class);
+    expect($client->capturedRequests)->toHaveCount(0);
+})->group('authoauthtwoauthcode011');
 
 test('exchanging an empty authorization code is refused', function (): void {
     /* exchangeCode must reject an empty / whitespace-only authorization
@@ -129,6 +173,22 @@ test('includes refresh token on refresh', function (): void {
     expect($refreshRequest['body'] ?? '')->toContain('grant_type=refresh_token');
     expect($headers['Authorization'])->toBe('Bearer access2');
 })->group('authoauthtwoauthcode015');
+
+test('auth headers before the code exchange fail naming the exchange call to make first', function (): void {
+    $authenticator = new OAuth2AuthorizationCodeAuthenticator(
+        'https://api.example.com',
+        'my-client-id',
+        'my-client-secret',
+        'https://auth.example.com/authorize',
+        'https://auth.example.com/token',
+        'https://app.example.com/callback',
+        []
+    );
+    $authenticator->setApiClient(makeOAuth2AuthCodeMockClient());
+
+    expect(fn () => $authenticator->getAuthHeaders())
+        ->toThrow(\LogicException::class, 'Must call exchangeCode() before making API requests');
+})->group('authoauthtwoauthcode030');
 
 test('the authorization code exchange body uses a fixed parameter order', function (): void {
     $client = makeOAuth2AuthCodeMockClient();

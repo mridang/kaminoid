@@ -656,6 +656,19 @@ describe("OAuth2TokenManager", () => {
     ).rejects.toBeInstanceOf(OAuth2ServerException);
   });
 
+  // bhv: authoauthtwotokenmgr001
+  test("a 2xx token response that is not JSON raises the OAuth2 token error", async () => {
+    mockClient.responseStatus = 200;
+    mockClient.responseBody = "<html>not json</html>";
+
+    const error = await tokenManager
+      .getAccessToken("https://auth.example.com/token", {
+        grant_type: "client_credentials",
+      })
+      .catch((e: unknown) => e);
+    expect((error as Error).constructor).toBe(OAuth2TokenException);
+  });
+
   // bhv: authoauthtwotokenmgr041
   test("a 2xx token response that is not a JSON object is refused and its body is not echoed", async () => {
     mockClient.responseStatus = 200;
@@ -1277,6 +1290,25 @@ describe("OAuth2TokenManager", () => {
     ]);
   });
 
+  // bhv: authoauthtwotokenmgr020
+  test("non string refresh token is ignored", async () => {
+    mockClient.responseBody = JSON.stringify({
+      access_token: "num-ref",
+      refresh_token: 12345,
+      expires_in: 3600,
+    });
+
+    const token = await tokenManager.getAccessToken(
+      "https://auth.example.com/token",
+      {
+        grant_type: "authorization_code",
+      },
+    );
+
+    expect(token).toBe("num-ref");
+    expect(tokenManager.getRefreshToken()).toBeNull();
+  });
+
   // bhv: authoauthtwotokenmgr037
   test("a transport failure during the token request surfaces as a network error", async () => {
     const failure = new NetworkException("connection refused");
@@ -1359,6 +1391,36 @@ describe("OAuth2TokenManager", () => {
     for (const expiresIn of [30, 60, 90]) {
       await reusedOnce(expiresIn);
     }
+  });
+
+  // bhv: authoauthtwotokenmgr007
+  test("expires in applies one margin capped at half the lifetime", async () => {
+    let n = 0;
+    const stepClient: ApiClient = {
+      clock,
+      async sendRequest(): Promise<ApiHttpResponse> {
+        n++;
+        return {
+          statusCode: 200,
+          body: JSON.stringify({ access_token: `half${n}`, expires_in: 60 }),
+          headers: new ResponseHeaders({ "content-type": "application/json" }),
+        };
+      },
+    };
+    const manager = new OAuth2TokenManager();
+    manager.setApiClient(stepClient);
+
+    await manager.getAccessToken("https://auth.example.com/token", {
+      grant_type: "client_credentials",
+    });
+    clock.advance(31_000);
+    const second = await manager.getAccessToken(
+      "https://auth.example.com/token",
+      {
+        grant_type: "client_credentials",
+      },
+    );
+    expect(second).toBe("half2");
   });
 
   // bhv: authoauthtwotokenmgr005

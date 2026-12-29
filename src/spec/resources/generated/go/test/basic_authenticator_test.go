@@ -105,6 +105,31 @@ func TestBasicAuthenticator_NonAsciiCredentialsAreEncodedWithTheUtf8CharacterSet
 	}
 }
 
+// The password is masked in every default string form, including the value form.
+// bhv: authbasic005
+func TestBasicAuthenticator_TheStringFormOfABasicAuthenticatorNeverContainsThePassword(t *testing.T) {
+	t.Parallel()
+	a := mustBasic(t, "https://api.example.com", "alice", "s3cret")
+
+	for _, s := range []string{a.String(), fmt.Sprint(a), fmt.Sprint(*a)} {
+		if strings.Contains(s, "s3cret") {
+			t.Errorf("expected the password not to appear in the default string form, got %q", s)
+		}
+	}
+}
+
+// The printed form shows the non-secret fields, host and username, and masks
+// only the password.
+// bhv: authbasic010
+func TestBasicAuthenticator_TheRedactedReprShowsHostAndUsernameAndMasksThePassword(t *testing.T) {
+	t.Parallel()
+	a := mustBasic(t, "https://api.example.com", "alice", "s3cret")
+	want := `BasicAuthenticator{host: "https://api.example.com", username: "alice", password: ***}`
+	if got := a.String(); got != want {
+		t.Errorf("expected %q, got %q", want, got)
+	}
+}
+
 // Each per-scheme wrapper is a Basic authenticator under its own name: it emits
 // the same Authorization header, refuses the same malformed credentials, and
 // prints its own name with the password masked.

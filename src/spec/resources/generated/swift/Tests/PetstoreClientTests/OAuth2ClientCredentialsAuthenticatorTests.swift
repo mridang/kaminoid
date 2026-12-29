@@ -198,6 +198,20 @@ import Testing
     #expect(headers["Authorization"] == "Bearer tok-abc")
   }
 
+  // bhv: authoauthtwoclientcred012
+  @Test("sends request to token url")
+  func testSendsRequestToTokenUrl() async throws {
+    let client = MockApiClient()
+    client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":3600}"))
+
+    let auth = createAuthenticator()
+    auth.setApiClient(client)
+
+    _ = try await auth.authHeaders()
+
+    #expect(client.lastURL == "https://auth.example.com/token")
+  }
+
   /* Invalidating the token drops the cached one, so the next call asks the
    * token endpoint again and sends the fresh token. */
   // bhv: authoauthtwoclientcred005
@@ -296,6 +310,27 @@ import Testing
 
     #expect(headers1["Authorization"] == "Bearer cached-cc-token")
     #expect(headers2["Authorization"] == "Bearer cached-cc-token")
+  }
+
+  // oauth-cc-authheaders-error-swallow: a failed client-credentials token
+  // exchange must surface to the caller as a thrown error — NOT be swallowed
+  // into an empty header map that would send the API request
+  // unauthenticated and produce a confusing downstream 401.
+  // bhv: authoauthtwoclientcred015
+  @Test("token fetch error is surfaced not swallowed")
+  func testTokenFetchErrorIsSurfacedNotSwallowed() async {
+    let client = MockApiClient()
+    // Token endpoint returns a 500 — getAccessToken throws.
+    client.responses.append(makeResponse(body: "internal error", statusCode: 500))
+
+    let auth = createAuthenticator()
+    auth.setApiClient(client)
+
+    let error = await #expect(throws: OAuth2ServerException.self) {
+      _ = try await auth.authHeaders()
+    }
+    #expect(error?.statusCode == 500)
+    #expect(error?.rawBody == "internal error")
   }
 
   /* RFC 6749 section 2.3.1: only letters, digits and - . _ ~ stay literal

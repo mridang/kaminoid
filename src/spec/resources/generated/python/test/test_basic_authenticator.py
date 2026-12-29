@@ -11,6 +11,8 @@ from typing import Any
 
 import pytest
 
+from petstore_client.auth.api_key_authenticator import ApiKeyAuthenticator
+from petstore_client.auth.api_key_location import ApiKeyLocation
 from petstore_client.auth.basic_authenticator import BasicAuthenticator
 from petstore_client.auth.digest_authenticator import DigestAuthenticator
 from petstore_client.secret_string import SecretString
@@ -66,6 +68,18 @@ class TestBasicAuthenticator:
 
         assert auth.get_auth_headers() == {"Authorization": "Basic YWxpY2U6cDpzcw=="}
 
+    @pytest.mark.bhv("authbasic005")
+    def test_the_string_form_of_a_basic_authenticator_never_contains_the_password(
+        self,
+    ) -> None:
+        # The default repr/str must never expose the secret.
+        auth = BasicAuthenticator(
+            host="https://api.example.com", username="alice", password="s3cret"
+        )
+        assert "s3cret" not in repr(auth)
+        assert "s3cret" not in str(auth)
+        assert "https://api.example.com" in repr(auth)
+
     @pytest.mark.bhv("authbasic006")
     def test_the_string_form_of_the_basic_scheme_masks_the_password(self) -> None:
         """The repr masks the password as ``***`` and never leaks its value."""
@@ -103,6 +117,21 @@ class TestBearerAuthenticator:
             )
 
 
+class TestApiKeyAuthenticatorRedaction:
+    @pytest.mark.bhv("authapikey026")
+    def test_an_api_key_authenticator_does_not_leak_its_key_in_its_default_debug_output(
+        self,
+    ) -> None:
+        auth = ApiKeyAuthenticator(
+            host="https://api.example.com",
+            key_param_name="X-API-Key",
+            api_key="topsecretkey",
+            location=ApiKeyLocation.HEADER,
+        )
+        assert "topsecretkey" not in repr(auth)
+        assert "topsecretkey" not in str(auth)
+
+
 class TestBasicNonAsciiCredentials:
     @pytest.mark.bhv("authbasic004")
     def test_non_ascii_credentials_are_encoded_with_the_utf_8_character_set(
@@ -120,6 +149,19 @@ class TestBasicNonAsciiCredentials:
 
 
 class TestBasicRedactedRepr:
+    @pytest.mark.bhv("authbasic010")
+    def test_the_redacted_repr_shows_host_and_username_and_masks_the_password(
+        self,
+    ) -> None:
+        auth = BasicAuthenticator(
+            host="https://api.example.com", username="alice", password="s3cret"
+        )
+
+        assert repr(auth) == (
+            "BasicAuthenticator(host='https://api.example.com', "
+            "username='alice', password='***')"
+        )
+
     @pytest.mark.bhv("authbasic020")
     def test_a_basic_authenticator_masks_the_password_in_its_debug_output(self) -> None:
         auth = BasicAuthenticator(

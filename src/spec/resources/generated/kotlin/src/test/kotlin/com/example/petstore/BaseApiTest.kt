@@ -2246,6 +2246,20 @@ class BaseApiTest {
         }
 
         @Test
+        @Tag("authintegration019")
+        @DisplayName("an invalid auth cookie fails the call before any request is sent")
+        fun anInvalidAuthCookieFailsTheCallBeforeAnyRequestIsSent() {
+            val client = CapturingApiClient()
+            val auth = TestAuthenticator(emptyMap(), emptyMap(), mapOf("session" to "a;b"))
+            val ex =
+                assertThrows(IllegalArgumentException::class.java) {
+                    runBlocking { TestableApiWithClient(client, "http://localhost").call("GET", "/test/echo", auth = auth) }
+                }
+            assertTrue(ex.message!!.contains("session"), ex.message)
+            assertEquals("", client.capturedUrl)
+        }
+
+        @Test
         @Tag("serializationparam107")
         @DisplayName("a query value keeps only unreserved characters literal and percent encodes sub delimiters")
         fun aQueryValueKeepsOnlyUnreservedCharactersLiteralAndPercentEncodesSubDelimiters() {
@@ -2359,6 +2373,25 @@ class BaseApiTest {
                 testApi.call("GET", "/test/echo", auth = perCallAuth)
             }
             assertEquals("per-call-token", client.capturedHeaders["X-Client-Auth"])
+        }
+
+        @Test
+        @Tag("authintegration014")
+        @DisplayName("resolves the credential of the first listed scheme the client holds")
+        fun resolvesTheCredentialOfTheFirstListedSchemeTheClientHolds() {
+            val first = TestAuthenticator(mapOf("X" to "first"), emptyMap(), emptyMap())
+            val second = TestAuthenticator(mapOf("X" to "second"), emptyMap(), emptyMap())
+            val api =
+                TestableApiWithSchemes(
+                    CapturingApiClient(),
+                    "http://localhost",
+                    null,
+                    mapOf("a" to first, "b" to second),
+                )
+            assertSame(second, api.pick("c", "b", "a"))
+            assertSame(first, api.pick("a", "b"))
+            assertNull(api.pick("c", "d"))
+            assertNull(api.pick())
         }
 
         @Test

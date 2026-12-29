@@ -31,6 +31,15 @@ class BearerAuthenticatorTest {
     }
 
     @Test
+    @Tag("auth038")
+    @DisplayName("a passed token provider is used even when the environment holds a token")
+    fun aPassedTokenProviderIsUsedEvenWhenTheEnvironmentHoldsAToken() {
+        val env = mapOf("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN" to "from-env")
+        val auth = withEnvironment(env) { BearerAuthenticator("https://api.example.com", tokenProvider = { "from-provider" }) }
+        assertEquals("Bearer from-provider", runBlocking { auth.getAuthHeaders() }["Authorization"])
+    }
+
+    @Test
     @Tag("authbearer009")
     @DisplayName("raw token is prefixed with bearer")
     fun rawTokenIsPrefixedWithBearer() =
@@ -295,6 +304,28 @@ class BearerAuthenticatorTest {
     }
 
     @Test
+    @Tag("authbearer018")
+    @DisplayName("an explicit token wins over the environment")
+    fun anExplicitTokenWinsOverTheEnvironment() {
+        val auth =
+            withEnvironment(mapOf("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN" to "from-env")) {
+                BearerAuthenticator("https://api.example.com", "explicit")
+            }
+        assertEquals("Bearer explicit", runBlocking { auth.getAuthHeaders()["Authorization"] })
+    }
+
+    @Test
+    @Tag("authbearer019")
+    @DisplayName("an empty environment token counts as unset and construction fails naming the variable")
+    fun anEmptyEnvironmentTokenCountsAsUnsetAndConstructionFailsNamingTheVariable() {
+        val ex =
+            withEnvironment(mapOf("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN" to "")) {
+                assertThrows(IllegalArgumentException::class.java) { BearerAuthenticator("https://api.example.com") }
+            }
+        assertTrue(ex.message!!.contains("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN"), ex.message)
+    }
+
+    @Test
     @Tag("authscheme011")
     @DisplayName("an empty environment variable for a second bearer scheme counts as unset and fails naming it")
     fun anEmptyEnvironmentVariableForASecondBearerSchemeCountsAsUnsetAndFailsNamingIt() {
@@ -441,9 +472,11 @@ class BearerAuthenticatorTest {
     @Tag("auth039")
     @DisplayName("passing both a token and a token provider is rejected with an error")
     fun passingBothATokenAndATokenProviderIsRejectedWithAnError() {
-        assertThrows(IllegalArgumentException::class.java) {
-            BearerAuthenticator("https://api.example.com", "tok", tokenProvider = { "tok2" })
-        }
+        val ex =
+            assertThrows(IllegalArgumentException::class.java) {
+                BearerAuthenticator("https://api.example.com", "tok", tokenProvider = { "tok2" })
+            }
+        assertEquals("Pass either token or tokenProvider, not both", ex.message)
     }
 
     @Test

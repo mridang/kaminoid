@@ -1855,6 +1855,30 @@ class TestAuthInjection:
         )
         assert result["headers"]["x-api-key"] == "key-value-456"
 
+    @pytest.mark.bhv("authintegration019")
+    async def test_an_invalid_auth_cookie_fails_the_call_before_any_request_is_sent(
+        self,
+    ) -> None:
+        client = CapturingApiClient()
+        auth = StubAuthenticator(cookies={"session": "a;b"})
+        stub = StubApi(
+            api_client=client,
+            config=Configuration(base_url="http://localhost"),
+            authenticator=auth,
+        )
+        with pytest.raises(ValueError, match="cookie-octet"):
+            await stub.call(
+                "GET",
+                "/test/echo",
+                {},
+                {},
+                None,
+                ["application/json"],
+                "application/json",
+                None,
+            )
+        assert client.captured_url == ""
+
     @pytest.mark.bhv("authintegration013")
     async def test_a_per_call_auth_option_overrides_the_client_level_authenticator(
         self,
@@ -2268,6 +2292,23 @@ class TestSchemeCredentials:
         bare = JsonReplyApiClient(_PET_REPLY)
         await self._api(bare, scheme_authenticators={}).add_pet(self._pet())
         assert "Authorization" not in bare.captured_headers
+
+    @pytest.mark.bhv("authintegration014")
+    async def test_resolves_the_credential_of_the_first_listed_scheme_the_client_holds(
+        self,
+    ) -> None:
+        # add_pet lists apiKeyHeader before petStoreBearer; the order of the
+        # mapping the caller built is irrelevant.
+        schemes = {
+            "petStoreBearer": self._token("Bearer b"),
+            "apiKeyHeader": StubAuthenticator(headers={"X-API-Key": "k"}),
+        }
+        client = JsonReplyApiClient(_PET_REPLY)
+
+        await self._api(client, scheme_authenticators=schemes).add_pet(self._pet())
+
+        assert client.captured_headers["X-API-Key"] == "k"
+        assert "Authorization" not in client.captured_headers
 
     @pytest.mark.bhv("misc074")
     async def test_an_alternative_whose_requirement_names_two_schemes_sends_the_credentials_of_both(

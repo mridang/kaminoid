@@ -544,6 +544,18 @@ import Testing
     )
   }
 
+  /* One margin of min(60 s, half of expires_in rounded up) is taken off the
+   * lifetime when the token is stored and none when it is read, so a 1 s
+   * token is never reused, a 60 s token is reused for 30 s and a 3600 s
+   * token for 3540 s. */
+  @Test(arguments: [(1, 0.0), (30, 15.0), (60, 30.0), (90, 45.0), (120, 60.0), (3600, 3540.0)])
+  // bhv: authoauthtwotokenmgr007
+  func testExpiresInAppliesOneMarginCappedAtHalfTheLifetime(expiresIn: Int, reusableFor: Double) {
+    let now: TimeInterval = 1_000_000
+    let expiry = OAuth2TokenManager.expiry(for: expiresIn, now: now)
+    #expect(expiry - now == reusableFor)
+  }
+
   /* F1054: expiry is read off a clock that a wall-clock change does not
    * move: it never runs backwards and it ticks in real time. */
   // bhv: merged273
@@ -892,6 +904,38 @@ import Testing
     #expect(manager.refreshToken == "old_refresh")
   }
 
+  /* A refresh_token of any non-string JSON type (boolean, array) is ignored, so the stored one is kept. */
+  // bhv: authoauthtwotokenmgr020
+  @Test("non string refresh token is ignored")
+  func testNonStringRefreshTokenIsIgnored() async throws {
+    let client = MockApiClient()
+    client.responses.append(
+      makeResponse(
+        body: "{\"access_token\":\"old_access\",\"refresh_token\":\"old_refresh\",\"expires_in\":0}"
+      ))
+    client.responses.append(
+      makeResponse(
+        body: "{\"access_token\":\"new_access\",\"expires_in\":0,\"refresh_token\":true}"))
+    client.responses.append(
+      makeResponse(
+        body: "{\"access_token\":\"newer_access\",\"expires_in\":3600,\"refresh_token\":[\"x\"]}"))
+
+    let manager = OAuth2TokenManager()
+    manager.setApiClient(client)
+
+    let params = ["grant_type": "authorization_code"]
+    let tokenURL = "https://auth.example.com/token"
+
+    _ = try await manager.getAccessToken(tokenURL: tokenURL, params: params)
+    #expect(manager.refreshToken == "old_refresh")
+
+    _ = try await manager.getAccessToken(tokenURL: tokenURL, params: params)
+    #expect(manager.refreshToken == "old_refresh")
+
+    _ = try await manager.getAccessToken(tokenURL: tokenURL, params: params)
+    #expect(manager.refreshToken == "old_refresh")
+  }
+
   // bhv: authoauthtwotokenmgr009
   @Test("expires in as json string is accepted")
   func testExpiresInAsJsonStringIsAccepted() async throws {
@@ -1209,6 +1253,35 @@ import Testing
       Issue.record("Expected OAuth2TokenException for \(body)")
     } catch {
       #expect(String(describing: error).contains(names))
+    }
+  }
+
+  /// A 2xx response whose body is not a token JSON object must surface as
+  /// OAuth2TokenException.invalidResponse, not a foreign DecodingError.
+  // bhv: authoauthtwotokenmgr001
+  @Test("a 2xx token response that is not JSON raises the OAuth2 token error")
+  func testA2xxTokenResponseThatIsNotJSONRaisesTheOAuth2TokenError() async {
+    let client = MockApiClient()
+    client.responses.append(makeResponse(body: "<html>not json</html>"))
+
+    let manager = OAuth2TokenManager()
+    manager.setApiClient(client)
+
+    do {
+      _ = try await manager.getAccessToken(
+        tokenURL: "https://auth.example.com/token",
+        params: ["grant_type": "client_credentials"]
+      )
+      Issue.record("Expected OAuth2TokenException for a non-JSON token response")
+    } catch let error as OAuth2TokenException {
+      switch error {
+      case .invalidResponse(let message):
+        #expect(message == "Token response is not valid JSON")
+      default:
+        Issue.record("expected .invalidResponse, got \(error)")
+      }
+    } catch {
+      Issue.record("expected OAuth2TokenException, got \(error)")
     }
   }
 

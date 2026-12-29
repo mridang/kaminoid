@@ -108,6 +108,16 @@ test('non-ASCII credentials are encoded with the UTF-8 character set', function 
     expect($auth->getAuthHeaders()['Authorization'])->toBe('Basic w7xuw69jw7hkw6k6cMOkc3N3w7ZyZA==');
 })->group('authbasic004');
 
+test('the redacted repr shows host and username and masks the password', function (): void {
+    $auth = new BasicAuthenticator('https://api.example.com', 'alice', 's3cret');
+
+    $printR = print_r($auth, true);
+
+    expect($printR)->toContain('[host] => https://api.example.com');
+    expect($printR)->toContain('[username] => alice');
+    expect($printR)->toContain('[password] => ***');
+})->group('authbasic010');
+
 test('generated scheme wrapper emits a basic header and masks the password', function (): void {
     $wrappers = 0;
     foreach (glob(__DIR__ . '/../lib/Auth/*Authenticator.php') ?: [] as $file) {
@@ -218,6 +228,13 @@ test('the base authenticator class reads no environment variable', function (): 
         putenv($bearerPrevious === false ? $bearerName : $bearerName . '=' . $bearerPrevious);
     }
 })->group('langphp050');
+
+test('the string form of a basic authenticator never contains the password', function (): void {
+    $auth = new BasicAuthenticator('https://api.example.com', 'alice', 's3cret-pass');
+    expect(json_encode($auth))->not->toContain('s3cret-pass');
+    expect(print_r($auth, true))->not->toContain('s3cret-pass');
+    expect(print_r($auth, true))->toContain('https://api.example.com');
+})->group('authbasic005');
 
 /**
  * Runs $body with each variable of $values set (null unsets it), then restores the previous values.

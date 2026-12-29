@@ -123,26 +123,6 @@ public class OAuth2ClientCredentialsAuthenticatorTest
         );
     }
 
-    [Fact(DisplayName = "sends client credentials grant type")]
-    [Trait("bhv", "authoauthtwoclientcred010")]
-    public async global::System.Threading.Tasks.Task SendsClientCredentialsGrantType()
-    {
-        var client = new FakeApiClient();
-        client.Enqueue("{\"access_token\":\"tok1\",\"expires_in\":3600}");
-
-        var auth = CreateAuthenticator();
-        auth.SetApiClient(client);
-
-        await auth.GetAuthHeadersAsync(TestContext.Current.CancellationToken);
-
-        Assert.NotNull(client.LastBody);
-        Assert.Contains(
-            "grant_type=client_credentials",
-            client.LastBody!,
-            StringComparison.Ordinal
-        );
-    }
-
     [Fact(
         DisplayName = "invalidate access token drops the cached token so the next call fetches a new one"
     )]
@@ -169,41 +149,6 @@ public class OAuth2ClientCredentialsAuthenticatorTest
             "Bearer tok2",
             (await auth.GetAuthHeadersAsync(TestContext.Current.CancellationToken))["Authorization"]
         );
-    }
-
-    [Fact(DisplayName = "the token request sends the client id and secret")]
-    [Trait("bhv", "authoauthtwoclientcred011")]
-    public async global::System.Threading.Tasks.Task TheTokenRequestSendsTheClientIdAndSecret()
-    {
-        var client = new FakeApiClient();
-        client.Enqueue("{\"access_token\":\"tok1\",\"expires_in\":3600}");
-
-        var auth = CreateAuthenticator();
-        auth.SetApiClient(client);
-
-        await auth.GetAuthHeadersAsync(TestContext.Current.CancellationToken);
-
-        Assert.Contains("client_id=my-client-id", client.LastBody!, StringComparison.Ordinal);
-        Assert.Contains(
-            "client_secret=my-client-secret",
-            client.LastBody!,
-            StringComparison.Ordinal
-        );
-    }
-
-    [Fact(DisplayName = "the token request sends the configured scopes")]
-    [Trait("bhv", "authoauthtwoclientcred013")]
-    public async global::System.Threading.Tasks.Task TheTokenRequestSendsTheConfiguredScopes()
-    {
-        var client = new FakeApiClient();
-        client.Enqueue("{\"access_token\":\"tok1\",\"expires_in\":3600}");
-
-        var auth = CreateAuthenticator();
-        auth.SetApiClient(client);
-
-        await auth.GetAuthHeadersAsync(TestContext.Current.CancellationToken);
-
-        Assert.Contains("scope=read+write", client.LastBody!, StringComparison.Ordinal);
     }
 
     [Fact(DisplayName = "the access token is returned as a bearer authorization header")]

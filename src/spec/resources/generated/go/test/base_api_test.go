@@ -500,6 +500,28 @@ func TestBaseApi_AppendsAuthCookiesToACookieHeaderTheOperationAlreadySet(t *test
 	}
 }
 
+// An authenticator cookie containing characters RFC 6265 forbids is a caller
+// mistake: the request is refused with ErrInvalidCookie, never a panic.
+// bhv: authintegration019
+func TestBaseApi_AnInvalidAuthCookieFailsTheCallBeforeAnyRequestIsSent(t *testing.T) {
+	t.Parallel()
+	client := &queryCapturingApiClient{}
+	config := petstore.NewConfigurationBuilder().BaseURL("http://localhost").Build()
+	auth := &baseApiAuth{
+		headers: map[string]string{},
+		query:   map[string]string{},
+		cookies: map[string]string{"session": "a;b"},
+	}
+	api := petstore.NewPetApi(client, config, auth, petstore.Credentials{})
+	_, err := api.AddPet(context.Background(), *models.NewPet("Test", []string{}), nil)
+	if !errors.Is(err, petstore.ErrInvalidCookie) {
+		t.Fatalf("expected ErrInvalidCookie, got %v", err)
+	}
+	if client.capturedURL != "" {
+		t.Errorf("expected no HTTP call with an invalid cookie, got URL %q", client.capturedURL)
+	}
+}
+
 // ── Configured authenticator is actually applied (AUTH-APPLIED) ──
 
 // auth-applied-regression-guard: a client constructed with a configured
@@ -3770,6 +3792,29 @@ func TestBaseApi_ACallWithNoSchemeCredentialFallsBackToTheClientLevelAuthenticat
 	}
 	if got, ok := client.headers["Authorization"]; ok {
 		t.Errorf("a credential of a scheme the operation does not accept must not be sent, got %q", got)
+	}
+}
+
+// When the client holds credentials for several schemes the operation accepts,
+// the one listed first in the spec is used.
+// bhv: authintegration014
+func TestBaseApi_ResolvesTheCredentialOfTheFirstListedSchemeTheClientHolds(t *testing.T) {
+	t.Parallel()
+	client := &authHeaderCapturingClient{}
+	config := petstore.NewConfigurationBuilder().BaseURL("http://localhost").Build()
+	credentials := petstore.Credentials{
+		ApiKeyHeader:   headerCredential("X-API-Key", "key-value"),
+		PetStoreBearer: headerCredential("Authorization", "Bearer bearer-token"),
+	}
+	api := petstore.NewPetApi(client, config, nil, credentials)
+	pet := *models.NewPet("AuthTest", []string{})
+	_, _ = api.AddPet(context.Background(), pet, nil)
+
+	if got := client.headers["X-API-Key"]; got != "key-value" {
+		t.Errorf("expected the first listed scheme's credential, got %q", got)
+	}
+	if got, ok := client.headers["Authorization"]; ok {
+		t.Errorf("the second listed scheme's credential must not be sent, got %q", got)
 	}
 }
 

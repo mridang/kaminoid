@@ -185,12 +185,62 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticatorTest do
       assert headers["Authorization"] == "Bearer tok-abc"
     end
 
+    @tag bhv: "authoauthtwoclientcred012"
+    test "sends request to token url" do
+      fake_client =
+        FakeApiClient.new([
+          %PetstoreClient.ApiHttpResponse{
+            status_code: 200,
+            body: Jason.encode!(%{"access_token" => "tok1", "expires_in" => 3600})
+          }
+        ])
+
+      auth = create_authenticator()
+
+      auth =
+        PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator.set_api_client(
+          auth,
+          fake_client
+        )
+
+      PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator.auth_headers(auth)
+
+      assert FakeApiClient.last_url(fake_client) == "https://auth.example.com/token"
+    end
+
     @tag bhv: "authoauthtwoauthcode014"
     test "the authenticator reports the host it was configured with" do
       auth = create_authenticator()
 
       assert PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator.host(auth) ==
                "https://api.example.com"
+    end
+
+    @tag bhv: "authoauthtwoclientcred015"
+    test "token fetch error is surfaced not swallowed" do
+      # oauth-cc-authheaders-error-swallow: a failed client-credentials token
+      # exchange must surface to the caller as a raised error — NOT be
+      # swallowed into an empty header map that would send the API request
+      # unauthenticated and produce a confusing downstream 401.
+      fake_client =
+        FakeApiClient.new([
+          %PetstoreClient.ApiHttpResponse{
+            status_code: 401,
+            body: Jason.encode!(%{"error" => "invalid_client"})
+          }
+        ])
+
+      auth = create_authenticator()
+
+      auth =
+        PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator.set_api_client(
+          auth,
+          fake_client
+        )
+
+      assert_raise PetstoreClient.Errors.OAuth2ServerException, fn ->
+        PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator.auth_headers(auth)
+      end
     end
 
     @tag bhv: "authoauthtwoclientcred003"

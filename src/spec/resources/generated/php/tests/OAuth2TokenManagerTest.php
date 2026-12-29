@@ -186,6 +186,22 @@ test('an injected clock decides when a cached token expires', function (): void 
     expect($calls)->toBe(2);
 })->group('authoauthtwotokenmgr800');
 
+test('expires in applies one margin capped at half the lifetime', function (): void {
+    // One margin of min(60 s, expires_in / 2): a 30 s token is cached.
+    $client = new MockTokenApiClient();
+    $client->enqueueResponse(makeOAuth2TokenManagerResponse('edge1', 30));
+
+    $manager = new OAuth2TokenManager();
+    $manager->setApiClient($client);
+
+    $first = $manager->getAccessToken('https://auth.example.com/token', ['grant_type' => 'client_credentials']);
+    $second = $manager->getAccessToken('https://auth.example.com/token', ['grant_type' => 'client_credentials']);
+
+    expect($first)->toBe('edge1');
+    expect($second)->toBe('edge1');
+    expect($client->capturedRequests)->toHaveCount(1);
+})->group('authoauthtwotokenmgr007');
+
 test('expires in of zero is stale at once', function (): void {
     $client = new MockTokenApiClient();
     $client->enqueueResponse(makeOAuth2TokenManagerResponse('zero1', 0));
@@ -400,6 +416,21 @@ test('a failed token request raises an error', function (): void {
             expect($e)->toBeInstanceOf(\PetstoreClient\Errors\OpenAPIException::class);
         });
 })->group('authoauthtwotokenmgr031');
+
+test('a 2xx token response that is not JSON raises the OAuth2 token error', function (): void {
+    // A 2xx answer whose body is not JSON is unusable: OAuth2TokenException.
+    $client = new MockTokenApiClient();
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    $client->enqueueResponse(new ApiHttpResponse(200, '<html>not json</html>', new ResponseHeaders(['Content-Type' => 'text/html'])));
+
+    $manager = new OAuth2TokenManager();
+    $manager->setApiClient($client);
+
+    expect(fn () => $manager->getAccessToken('https://auth.example.com/token', ['grant_type' => 'client_credentials']))
+        ->toThrow(function (\Exception $e): void {
+            expect($e::class)->toBe(OAuth2TokenException::class);
+        });
+})->group('authoauthtwotokenmgr001');
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a token endpoint request is sent once and not retried even when the server answers with a 503 status', function (): void {
@@ -620,6 +651,27 @@ test('a refresh response without expires in clears the stale expiry', function (
     expect($third)->toBe('new');
     expect($client->capturedRequests)->toHaveCount(2);
 })->group('authoauthtwotokenmgr003');
+
+test('non string refresh token is ignored', function (mixed $refreshToken): void {
+    $client = new MockTokenApiClient();
+    $client->enqueueResponse(new ApiHttpResponse(
+        200,
+        (string) json_encode(['access_token' => 'at', 'expires_in' => 3600, 'refresh_token' => $refreshToken]),
+        new ResponseHeaders(['Content-Type' => 'application/json'])
+    ));
+
+    $manager = new OAuth2TokenManager();
+    $manager->setApiClient($client);
+
+    $manager->getAccessToken('https://auth.example.com/token', ['grant_type' => 'client_credentials']);
+
+    expect($manager->getRefreshToken())->toBeNull();
+})->group('authoauthtwotokenmgr020')->with([
+    'integer' => [12345],
+    'boolean' => [true],
+    'array' => [['x']],
+    'null' => [null],
+]);
 
 test('a 2xx token response that is not a JSON object is refused and its body is not echoed', function (
     string $body,

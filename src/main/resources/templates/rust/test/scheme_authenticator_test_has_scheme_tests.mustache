@@ -159,6 +159,19 @@ mod {{module}} {
     }
 {{/rust.when.commonBhvOnce}}
 
+{{#rust.when.explicitNotOverriddenTest}}
+    #[test]
+    /* bhv: auth041 */
+    fn a_value_passed_to_a_constructor_takes_precedence_over_the_same_environment_variable() {
+        /* The variables hold values no authenticator accepts, so the call can
+         * only succeed when they were never consulted. */
+        let unusable: Vec<(&str, Option<&str>)> = vec![{{#envParams}}("{{envName}}", Some("bad\r\nvalue")), {{/envParams}}];
+        with_variables(&unusable, || {
+            assert!({{className}}::new({{{rust.explicitArgumentText}}}).is_ok());
+        });
+    }
+{{/rust.when.explicitNotOverriddenTest}}
+
 {{#rust.when.emptyVariableBhv}}
     #[test]
     /* bhv: {{emptyVariableToken}} */
@@ -229,6 +242,35 @@ mod {{module}} {
         );
     }
 {{/rust.when.isApiKey}}
+
+{{#rust.when.bearerIdOnce}}
+    /// A token provider takes the place of the token the environment would supply, so the provider's value is sent.
+    #[tokio::test(flavor = "multi_thread")]
+    /* bhv: auth038 */
+    async fn a_passed_token_provider_is_used_even_when_the_environment_holds_a_token() {
+        let auth = with_variables(&set_all(), || {
+            {{className}}::with_token_provider(
+                "https://api.example.com",
+                std::sync::Arc::new(|| Ok("from-provider".to_string())),
+            )
+        });
+        let headers = auth.auth_headers().await;
+        assert_eq!(headers.get("Authorization").map(|s| s.as_str()), Some("Bearer from-provider"));
+    }
+{{/rust.when.bearerIdOnce}}
+
+{{#rust.when.bearerIdOnce}}
+    /// An environment variable that is set but empty counts as unset, and the refusal names it.
+    #[test]
+    /* bhv: auth040 */
+    fn an_environment_variable_that_is_set_but_empty_is_treated_as_unset() {
+        with_variables(&empty_all(), || {
+            let text = invalid_argument_text({{className}}::new({{{rust.bareArgumentText}}}));
+            assert!(text.contains("{{firstEnvName}}"), "{}", text);
+        });
+    }
+{{/rust.when.bearerIdOnce}}
+
 {{#rust.when.bearerIdOnce}}
 
 
@@ -240,6 +282,28 @@ mod {{module}} {
         with_variables(&set_all(), || {
             let text = invalid_argument_text({{className}}::new("https://api.example.com", Some("")));
             assert!(!text.contains("{{firstEnvName}}"), "{}", text);
+        });
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    /* bhv: authbearer018 */
+    async fn an_explicit_token_wins_over_the_environment() {
+        let auth = with_variables(&set_all(), || {
+            {{className}}::new({{{rust.explicitArgumentText}}}).unwrap()
+        });
+        let headers = auth.auth_headers().await;
+        assert_eq!(
+            headers.get("Authorization").map(|s| s.as_str()),
+            Some("Bearer explicit-{{firstParam}}")
+        );
+    }
+
+    #[test]
+    /* bhv: authbearer019 */
+    fn an_empty_environment_token_counts_as_unset_and_construction_fails_naming_the_variable() {
+        with_variables(&empty_all(), || {
+            let text = invalid_argument_text({{className}}::new({{{rust.bareArgumentText}}}));
+            assert!(text.contains("{{firstEnvName}}"), "{}", text);
         });
     }
 

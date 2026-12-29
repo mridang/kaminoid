@@ -36,6 +36,23 @@ class TestResolveCredential:
         with pytest.raises(ValueError, match=VARIABLE):
             resolve_credential(None, VARIABLE, "token")
 
+    @pytest.mark.bhv("auth040")
+    def test_an_environment_variable_that_is_set_but_empty_is_treated_as_unset(
+        self, environment: Any
+    ) -> None:
+        environment.set(VARIABLE, "")
+
+        with pytest.raises(ValueError, match=VARIABLE):
+            resolve_credential(None, VARIABLE, "token")
+
+    @pytest.mark.bhv("auth041")
+    def test_a_value_passed_to_a_constructor_takes_precedence_over_the_same_environment_variable(
+        self, environment: Any
+    ) -> None:
+        environment.set(VARIABLE, "from-environment")
+
+        assert resolve_credential("explicit", VARIABLE, "token") == "explicit"
+
     @pytest.mark.bhv("auth042")
     def test_an_explicitly_passed_empty_value_is_rejected_by_its_own_validation_not_the_environment(
         self, environment: Any

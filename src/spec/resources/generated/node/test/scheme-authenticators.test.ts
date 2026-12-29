@@ -480,6 +480,27 @@ describe("SchemeAuthenticators", () => {
     }
   });
 
+  // bhv: auth041
+  it("a value passed to a constructor takes precedence over the same environment variable", () => {
+    for (const [, cls, variables] of environmentSchemes) {
+      const invalid = "bad\r\nvalue";
+      withVariables(
+        variables,
+        variables.map(() => invalid),
+        () => {
+          expect(() => new cls("https://api.example.com")).toThrow(TypeError);
+          expect(
+            () =>
+              new cls(
+                "https://api.example.com",
+                ...variables.map(() => "explicit"),
+              ),
+          ).not.toThrow();
+        },
+      );
+    }
+  });
+
   // bhv: authscheme002
   it("explicit arguments need no environment", () => {
     for (const [, cls, variables] of environmentSchemes) {

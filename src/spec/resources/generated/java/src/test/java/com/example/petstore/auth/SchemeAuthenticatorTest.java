@@ -319,6 +319,30 @@ class SchemeAuthenticatorTest {
     }
 
     @Test
+    @Tag("auth041")
+    @DisplayName(
+        "a value passed to a constructor takes precedence over the same environment variable")
+    void valuePassedToAConstructorTakesPrecedenceOverTheSameEnvironmentVariable() {
+      PetStoreBearerAuthenticator auth =
+          new PetStoreBearerAuthenticator(
+              HOST, "from-argument", Map.of(TOKEN_VARIABLE, "from-environment"));
+      assertEquals("Bearer from-argument", auth.getAuthHeaders().get("Authorization"));
+    }
+
+    @Test
+    @Tag("auth040")
+    @DisplayName("an environment variable that is set but empty is treated as unset")
+    void anEnvironmentVariableThatIsSetButEmptyIsTreatedAsUnset() {
+      IllegalArgumentException ex =
+          assertThrows(
+              IllegalArgumentException.class,
+              () -> new PetStoreBearerAuthenticator(HOST, null, Map.of(TOKEN_VARIABLE, "")));
+      assertTrue(
+          java.util.Objects.requireNonNull(ex.getMessage()).contains(TOKEN_VARIABLE),
+          ex.getMessage());
+    }
+
+    @Test
     @Tag("authscheme011")
     @DisplayName(
         "an empty environment variable for a second bearer scheme counts as unset and fails naming"
@@ -358,6 +382,15 @@ class SchemeAuthenticatorTest {
     }
 
     @Test
+    @Tag("authbearer018")
+    @DisplayName("an explicit token wins over the environment")
+    void anExplicitTokenWinsOverTheEnvironment() {
+      PetStoreBearerAuthenticator auth =
+          new PetStoreBearerAuthenticator(HOST, "explicit", Map.of(TOKEN_VARIABLE, "env-token"));
+      assertEquals("Bearer explicit", auth.getAuthHeaders().get("Authorization"));
+    }
+
+    @Test
     @Tag("auth042")
     @DisplayName(
         "an explicitly passed empty value is rejected by its own validation not the environment")
@@ -374,6 +407,20 @@ class SchemeAuthenticatorTest {
               "https://explicit.example.com", "explicit", Map.of(TOKEN_VARIABLE, "env-token"));
       assertEquals("https://explicit.example.com", auth.getHost());
       assertEquals("Bearer explicit", auth.getAuthHeaders().get("Authorization"));
+    }
+
+    @Test
+    @Tag("authbearer019")
+    @DisplayName(
+        "an empty environment token counts as unset and construction fails naming the variable")
+    void anEmptyEnvironmentTokenCountsAsUnsetAndConstructionFailsNamingTheVariable() {
+      IllegalArgumentException ex =
+          assertThrows(
+              IllegalArgumentException.class,
+              () -> new PetStoreBearerAuthenticator(HOST, null, Map.of(TOKEN_VARIABLE, "")));
+      assertTrue(
+          java.util.Objects.requireNonNull(ex.getMessage()).contains(TOKEN_VARIABLE),
+          ex.getMessage());
     }
 
     @Test
@@ -528,6 +575,23 @@ class SchemeAuthenticatorTest {
           new ApiKeyHeaderAuthenticator(
               "https://api.example.com", "explicit", Map.of(API_KEY_VARIABLE, "from-env"));
       assertEquals("explicit", passed.getAuthHeaders().get("X-API-Key"));
+    }
+
+    @Test
+    @Tag("authapikey025")
+    @DisplayName("generated API key scheme wrappers mask the key in their debug output")
+    void generatedAPIKeySchemeWrappersMaskTheKeyInTheirDebugOutput() {
+      String host = "https://api.example.com";
+      String[] reprs = {
+        new ApiKeyHeaderAuthenticator(host, "header-secret").toString(),
+        new InternalApiKeyAuthenticator(host, "internal-secret").toString(),
+        new ApiKeyQueryAuthenticator(host, "query-secret").toString(),
+        new SessionCookieAuthenticator(host, "cookie-secret").toString(),
+      };
+      for (String repr : reprs) {
+        assertTrue(repr.contains("apiKey=***"), repr);
+        assertFalse(repr.contains("-secret"), repr);
+      }
     }
 
     @Test
@@ -827,6 +891,17 @@ class SchemeAuthenticatorTest {
       ServiceTokenAuthenticator service =
           new ServiceTokenAuthenticator("https://api.example.com", null, environment);
       assertEquals("Bearer service-token", service.getAuthHeaders().get("Authorization"));
+    }
+  }
+
+  @Test
+  @Tag("auth038")
+  @DisplayName("a passed token provider is used even when the environment holds a token")
+  void passedTokenProviderIsUsedEvenWhenTheEnvironmentHoldsAToken() {
+    {
+      PetStoreBearerAuthenticator auth =
+          new PetStoreBearerAuthenticator("https://api.example.com", () -> "from-provider");
+      assertEquals("Bearer from-provider", auth.getAuthHeaders().get("Authorization"));
     }
   }
 

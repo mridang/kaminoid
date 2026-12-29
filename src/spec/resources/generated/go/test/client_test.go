@@ -638,6 +638,61 @@ func TestClient_EveryClientFactoryPassesTheCallHookOnToTheClientItBuilds(t *test
 	}
 }
 
+// A token provider takes precedence over the same token read from the environment.
+// bhv: auth038
+func TestClient_APassedTokenProviderIsUsedEvenWhenTheEnvironmentHoldsAToken(t *testing.T) {
+	t.Setenv("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN", "env-token")
+	var seen string
+	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seen = r.Header.Get("Authorization")
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"id":1,"name":"Test","photoUrls":[]}`))
+	}))
+	provider := func(context.Context) (string, error) { return "provider-token", nil }
+	client, err := petstore.NewClientWithTokenProvider(server.URL, provider, nil)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	defer func() { _ = client.Close() }()
+
+	_, _ = client.Pet.GetPetById(context.Background(), int64(1), nil)
+	if seen != "Bearer provider-token" {
+		t.Errorf("expected the provider token, got %q", seen)
+	}
+}
+
+// An environment variable that is set but empty counts as unset.
+// bhv: auth040
+func TestClient_AnEnvironmentVariableThatIsSetButEmptyIsTreatedAsUnset(t *testing.T) {
+	t.Setenv("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN", "")
+	client, err := petstore.NewClientWithToken("/api/v3", "", nil)
+	if !errors.Is(err, petstore.ErrMissingCredential) || client != nil {
+		t.Errorf("expected ErrMissingCredential and no client, got %v %v", client, err)
+	}
+}
+
+// A token passed to the constructor takes precedence over the same environment variable.
+// bhv: auth041
+func TestClient_AValuePassedToAConstructorTakesPrecedenceOverTheSameEnvironmentVariable(t *testing.T) {
+	t.Setenv("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN", "env-token")
+	var seen string
+	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seen = r.Header.Get("Authorization")
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"id":1,"name":"Test","photoUrls":[]}`))
+	}))
+	client, err := petstore.NewClientWithToken(server.URL, "explicit-token", nil)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	defer func() { _ = client.Close() }()
+
+	_, _ = client.Pet.GetPetById(context.Background(), int64(1), nil)
+	if seen != "Bearer explicit-token" {
+		t.Errorf("expected the explicit token, got %q", seen)
+	}
+}
+
 // lifecycleRoundTripper answers every request itself and counts them.
 type lifecycleRoundTripper struct {
 	hits atomic.Int32

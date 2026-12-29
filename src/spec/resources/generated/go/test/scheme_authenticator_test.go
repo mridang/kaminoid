@@ -2425,6 +2425,72 @@ func TestSchemeAuthenticator_ApiKeyHeaderAuthenticatorAnAPIKeyIsReadFromTheEnvir
 	requireSchemeApiKeyHeaderAuthenticatorCredentials(t, passed, schemeArgValue)
 }
 
+// No per-scheme wrapper prints its key in its default string form.
+// bhv: authapikey025
+func TestSchemeAuthenticator_GeneratedAPIKeySchemeWrappersMaskTheKeyInTheirDebugOutput(t *testing.T) {
+
+	t.Run("ApiKeyHeaderAuthenticator", func(t *testing.T) {
+		setSchemeEnvironment(t, schemeApiKeyHeaderAuthenticatorVariables, schemeApiKeyHeaderAuthenticatorFields, "", "")
+
+		a, err := auth.NewApiKeyHeaderAuthenticator(schemeHost, "")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if s := a.String(); strings.Contains(s, schemeEnvValue("apiKey")) {
+			t.Errorf("expected the key to be masked, got %q", s)
+		}
+	})
+
+	t.Run("InternalApiKeyAuthenticator", func(t *testing.T) {
+		setSchemeEnvironment(t, schemeInternalApiKeyAuthenticatorVariables, schemeInternalApiKeyAuthenticatorFields, "", "")
+
+		a, err := auth.NewInternalApiKeyAuthenticator(schemeHost, "")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if s := a.String(); strings.Contains(s, schemeEnvValue("apiKey")) {
+			t.Errorf("expected the key to be masked, got %q", s)
+		}
+	})
+
+	t.Run("ApiKeyQueryAuthenticator", func(t *testing.T) {
+		setSchemeEnvironment(t, schemeApiKeyQueryAuthenticatorVariables, schemeApiKeyQueryAuthenticatorFields, "", "")
+
+		a, err := auth.NewApiKeyQueryAuthenticator(schemeHost, "")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if s := a.String(); strings.Contains(s, schemeEnvValue("apiKey")) {
+			t.Errorf("expected the key to be masked, got %q", s)
+		}
+	})
+
+	t.Run("SessionCookieAuthenticator", func(t *testing.T) {
+		setSchemeEnvironment(t, schemeSessionCookieAuthenticatorVariables, schemeSessionCookieAuthenticatorFields, "", "")
+
+		a, err := auth.NewSessionCookieAuthenticator(schemeHost, "")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if s := a.String(); strings.Contains(s, schemeEnvValue("apiKey")) {
+			t.Errorf("expected the key to be masked, got %q", s)
+		}
+	})
+
+	t.Run("ApiKeySchemeAuthenticator", func(t *testing.T) {
+		setSchemeEnvironment(t, schemeApiKeySchemeAuthenticatorVariables, schemeApiKeySchemeAuthenticatorFields, "", "")
+
+		a, err := auth.NewApiKeySchemeAuthenticator(schemeHost, "")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if s := a.String(); strings.Contains(s, schemeEnvValue("apiKey")) {
+			t.Errorf("expected the key to be masked, got %q", s)
+		}
+	})
+
+}
+
 // bhv: authbasic003
 func TestSchemeAuthenticator_PetStoreBasicAuthenticatorMissingOrEmptyCredentialsFailAtConstruction(t *testing.T) {
 	schemePetStoreBasicAuthenticatorFailsNamingVariable(t)

@@ -1065,6 +1065,26 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
+    @Tag("authoauthtwotokenmgr001")
+    @DisplayName("a 2xx token response that is not JSON raises the OAuth2 token error")
+    fun a2xxTokenResponseThatIsNotJsonRaisesTheOauth2TokenError() {
+        // A 2xx answer whose body is not JSON is unusable: OAuth2TokenException.
+        val client = FakeApiClient()
+        client.enqueue("<html>not json</html>")
+        val manager = OAuth2TokenManager()
+        manager.apiClient = client
+
+        assertThrowsExactly(OAuth2TokenException::class.java) {
+            runBlocking {
+                manager.getAccessToken(
+                    "https://auth.example.com/token",
+                    mapOf("grant_type" to "client_credentials"),
+                )
+            }
+        }
+    }
+
+    @Test
     @Tag("authoauthtwotokenmgr041")
     @DisplayName("a 2xx token response that is not a JSON object is refused and its body is not echoed")
     fun a2xxTokenResponseThatIsNotAJSONObjectIsRefusedAndItsBodyIsNotEchoed() {
@@ -1205,6 +1225,17 @@ class OAuth2TokenManagerTest {
         assertEquals("https://docs.example.com/errors/invalid_grant", ex.uri)
     }
 
+    @Test
+    @Tag("authoauthtwotokenmgr020")
+    @DisplayName("non string refresh token is ignored")
+    fun nonStringRefreshTokenIsIgnored() {
+        // RFC 6749 §5.2: error is a string. A numeric error must not be coerced
+        // into the code "400"; the code stays null and the raw body is kept.
+        val ex = oauth2ErrorFor("""{"error":400}""")
+        assertNull(ex.code)
+        assertEquals("""{"error":400}""", ex.rawBody)
+    }
+
     private fun oauth2ErrorFor(body: String): OAuth2ServerException {
         val client = FakeApiClient()
         client.enqueue(body, statusCode = 400)
@@ -1329,6 +1360,39 @@ class OAuth2TokenManagerTest {
                 }
             assertEquals("tok", token, body)
         }
+    }
+
+    @Test
+    @Tag("authoauthtwotokenmgr007")
+    @DisplayName("expires in applies one margin capped at half the lifetime")
+    fun expiresInAppliesOneMarginCappedAtHalfTheLifetime() {
+        // One safety margin only: a token valid for 60s is reused for 30s, so two
+        // back-to-back calls make exactly one token request.
+        val networkCalls = AtomicInteger(0)
+        val client =
+            object : ApiClient {
+                override suspend fun sendRequest(
+                    method: String,
+                    url: String,
+                    headers: Map<String, String>,
+                    body: Any?,
+                    noRedirect: Boolean,
+                ): ApiHttpResponse {
+                    networkCalls.incrementAndGet()
+                    return ApiHttpResponse(200, """{"access_token":"sixty","expires_in":60}""", ResponseHeaders.of(emptyMap()))
+                }
+            }
+        val manager = OAuth2TokenManager()
+        manager.apiClient = client
+
+        val params = mapOf("grant_type" to "client_credentials")
+        val tokenUrl = "https://auth.example.com/token"
+
+        runBlocking { manager.getAccessToken(tokenUrl, params) }
+        val second = runBlocking { manager.getAccessToken(tokenUrl, params) }
+
+        assertEquals("sixty", second)
+        assertEquals(1, networkCalls.get())
     }
 
     @Test

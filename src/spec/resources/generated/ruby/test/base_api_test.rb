@@ -870,6 +870,15 @@ describe Petstore::Client::Api::BaseApi do
       # Response handling is irrelevant; the assertions read the captured request.
     end
 
+    # bhv: authintegration014
+    it 'resolves the credential of the first listed scheme the client holds' do
+      api, client = api_with({ 'petStoreBearer' => credential('bearer'), 'apiKeyHeader' => credential('key') })
+
+      add_pet(api)
+
+      _(client.captured_headers['X-Credential']).must_equal 'key'
+    end
+
     # bhv: operations148
     it 'an operation uses the first scheme of its security requirement that the client holds' do
       api, client = api_with({ 'petStoreBearer' => credential('bearer'), 'apiKeyHeader' => credential('key') })
@@ -1122,6 +1131,16 @@ describe Petstore::Client::Api::BaseApi do
     test_api = TestableApi.new(client, config, client_auth)
     test_api.call('GET', '/test/echo', {}, {}, nil, ['application/json'], 'application/json', nil)
     _(client.captured_headers['X-Api-Key']).must_equal 'configured-key'
+  end
+
+  # bhv: authintegration019
+  it 'an invalid auth cookie fails the call before any request is sent' do
+    client = CapturingApiClient.new
+    config = Petstore::Client::Configuration.builder.base_url('http://localhost').build
+    test_api = TestableApi.new(client, config)
+    auth = TestAuthenticator.new(cookies: { 'session' => "abc\n" })
+    _(-> { test_api.call('GET', '/test/echo', {}, {}, nil, ['application/json'], 'application/json', nil, auth) }).must_raise ArgumentError
+    _(client.captured_url).must_be_nil
   end
 
   # bhv: authintegration012

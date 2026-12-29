@@ -126,6 +126,13 @@ class TestClientCredentials:
         assert _host(client) == 'https://env.example.com'
         assert _authorization(client) == 'Bearer env-token'
 
+    @pytest.mark.bhv("authbearer019")
+    def test_an_empty_environment_token_counts_as_unset_and_construction_fails_naming_the_variable(self, environment: Any) -> None:
+        environment.set('{{envTokenVariable}}', '')
+
+        with pytest.raises(ValueError, match='{{envTokenVariable}}'):
+            {{clientClassName}}.with_token('https://arg.example.com')
+
     @pytest.mark.bhv("authbearer010")
     def test_a_client_built_without_a_token_reads_it_from_the_environment(self, environment: Any) -> None:
         environment.set('{{envTokenVariable}}', 'first')

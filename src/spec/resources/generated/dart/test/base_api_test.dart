@@ -1119,6 +1119,36 @@ void main() {
     );
 
     test(
+      'an invalid auth cookie fails the call before any request is sent',
+      tags: ['authintegration019'],
+      () async {
+        var requests = 0;
+        final serverUrl = await mount((request) {
+          requests++;
+          request.response
+            ..statusCode = 200
+            ..close();
+        });
+
+        final config = ConfigurationBuilder().baseUrl(serverUrl).build();
+        final api = PetApi(
+          apiClient: DefaultApiClient(),
+          config: config,
+          authenticator: _BaseApiAuth(cookies: {'session': 'bad value'}),
+        );
+
+        await expectLater(
+          api.addPet(
+            Pet(name: 'Fido', photoUrls: <String>{}),
+            const AddPetOptions(),
+          ),
+          throwsA(isA<ArgumentError>()),
+        );
+        expect(requests, equals(0));
+      },
+    );
+
+    test(
       'an auth cookie with a character RFC 6265 forbids raises an argument error not an API error',
       tags: ['misc191'],
       () async {
@@ -7328,6 +7358,35 @@ void main() {
 
         expect(seen['POST /pet'], equals('Bearer scheme'));
         expect(seen['DELETE /pet/1'], equals('Bearer fallback'));
+      },
+    );
+
+    test(
+      'resolves the credential of the first listed scheme the client holds',
+      tags: ['authintegration014'],
+      () async {
+        String? sent;
+        final transport = MockClient((request) async {
+          sent = request.headers['authorization'];
+          return http.Response(
+            '{"id":1,"name":"x","photoUrls":[]}',
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        });
+        final client = Client(
+          petStoreBearer: BearerAuthenticator(
+            host: 'http://api.test',
+            token: 'held',
+          ),
+          transportOptions: TransportOptionsBuilder()
+              .httpClient(transport)
+              .build(),
+        );
+
+        await client.pet.addPet(Pet(name: 'x', photoUrls: <String>{}), null);
+
+        expect(sent, equals('Bearer held'));
       },
     );
 

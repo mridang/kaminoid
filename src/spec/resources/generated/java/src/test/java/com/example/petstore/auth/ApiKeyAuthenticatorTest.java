@@ -213,6 +213,16 @@ class ApiKeyAuthenticatorTest {
   }
 
   @Test
+  @Tag("auth006")
+  @DisplayName("an API key in a header is sent under the header name the spec declares")
+  void anAPIKeyInAHeaderIsSentUnderTheHeaderNameTheSpecDeclares() {
+    ApiKeyAuthenticator auth =
+        new ApiKeyAuthenticator(
+            "https://api.example.com", "X-API-KEY", "key-value", ApiKeyLocation.HEADER);
+    assertEquals("key-value", auth.getAuthHeaders().get("X-API-KEY"));
+  }
+
+  @Test
   @Tag("auth016")
   @DisplayName(
       "every debug or repr form of an authenticator masks its secrets and names its own type")
@@ -277,6 +287,22 @@ class ApiKeyAuthenticatorTest {
                 "https://api.example.com", "X-API-Key", "abc\rdef", ApiKeyLocation.HEADER));
   }
 
+  /**
+   * The default {@code toString()} must mask the stored API key: the secret value must be absent
+   * and a {@code ***} redaction marker present.
+   */
+  @Test
+  @Tag("authapikey010")
+  @DisplayName("the string form of an API key authenticator masks the key")
+  void theStringFormOfAnApiKeyAuthenticatorMasksTheKey() {
+    ApiKeyAuthenticator auth =
+        new ApiKeyAuthenticator(
+            "https://api.example.com", "X-API-Key", "abc123", ApiKeyLocation.HEADER);
+    String repr = auth.toString();
+    assertFalse(repr.contains("abc123"));
+    assertTrue(repr.contains("***"));
+  }
+
   @Test
   @Tag("authapikey015")
   @DisplayName("a valid query API key is exposed in the query parameters and not in the headers")
@@ -308,6 +334,16 @@ class ApiKeyAuthenticatorTest {
             "https://api.example.com", "session", "café", ApiKeyLocation.COOKIE);
     assertEquals(Map.of("session", "café"), auth.getCookieParams());
     assertEquals(Map.of(), auth.getAuthHeaders());
+  }
+
+  @Test
+  @Tag("authapikey026")
+  @DisplayName("an API key authenticator does not leak its key in its default debug output")
+  void anAPIKeyAuthenticatorDoesNotLeakItsKeyInItsDefaultDebugOutput() {
+    ApiKeyAuthenticator auth =
+        new ApiKeyAuthenticator(
+            "https://api.example.com", "X-API-Key", "abc123", ApiKeyLocation.HEADER);
+    assertFalse(auth.toString().contains("abc123"));
   }
 
   @Test

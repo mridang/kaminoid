@@ -408,6 +408,31 @@ mod admin_basic_authenticator {
     }
 
     #[test]
+    /* bhv: auth041 */
+    fn a_value_passed_to_a_constructor_takes_precedence_over_the_same_environment_variable() {
+        /* The variables hold values no authenticator accepts, so the call can
+         * only succeed when they were never consulted. */
+        let unusable: Vec<(&str, Option<&str>)> = vec![
+            (
+                "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME",
+                Some("bad\r\nvalue"),
+            ),
+            (
+                "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_PASSWORD",
+                Some("bad\r\nvalue"),
+            ),
+        ];
+        with_variables(&unusable, || {
+            assert!(AdminBasicAuthenticator::new(
+                "https://api.example.com",
+                Some("explicit-username"),
+                Some("explicit-password")
+            )
+            .is_ok());
+        });
+    }
+
+    #[test]
     /* bhv: authscheme004 */
     fn an_empty_environment_variable_for_the_admin_basic_scheme_counts_as_unset_and_fails_naming_it(
     ) {
@@ -467,6 +492,40 @@ mod pet_store_bearer_authenticator {
         });
     }
 
+    /// A token provider takes the place of the token the environment would supply, so the provider's value is sent.
+    #[tokio::test(flavor = "multi_thread")]
+    /* bhv: auth038 */
+    async fn a_passed_token_provider_is_used_even_when_the_environment_holds_a_token() {
+        let auth = with_variables(&set_all(), || {
+            PetStoreBearerAuthenticator::with_token_provider(
+                "https://api.example.com",
+                std::sync::Arc::new(|| Ok("from-provider".to_string())),
+            )
+        });
+        let headers = auth.auth_headers().await;
+        assert_eq!(
+            headers.get("Authorization").map(|s| s.as_str()),
+            Some("Bearer from-provider")
+        );
+    }
+
+    /// An environment variable that is set but empty counts as unset, and the refusal names it.
+    #[test]
+    /* bhv: auth040 */
+    fn an_environment_variable_that_is_set_but_empty_is_treated_as_unset() {
+        with_variables(&empty_all(), || {
+            let text = invalid_argument_text(PetStoreBearerAuthenticator::new(
+                "https://api.example.com",
+                None,
+            ));
+            assert!(
+                text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN"),
+                "{}",
+                text
+            );
+        });
+    }
+
     /// An explicitly passed empty token is kept and refused by the authenticator, not replaced by the environment.
     #[test]
     /* bhv: auth042 */
@@ -478,6 +537,36 @@ mod pet_store_bearer_authenticator {
             ));
             assert!(
                 !text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN"),
+                "{}",
+                text
+            );
+        });
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    /* bhv: authbearer018 */
+    async fn an_explicit_token_wins_over_the_environment() {
+        let auth = with_variables(&set_all(), || {
+            PetStoreBearerAuthenticator::new("https://api.example.com", Some("explicit-token"))
+                .unwrap()
+        });
+        let headers = auth.auth_headers().await;
+        assert_eq!(
+            headers.get("Authorization").map(|s| s.as_str()),
+            Some("Bearer explicit-token")
+        );
+    }
+
+    #[test]
+    /* bhv: authbearer019 */
+    fn an_empty_environment_token_counts_as_unset_and_construction_fails_naming_the_variable() {
+        with_variables(&empty_all(), || {
+            let text = invalid_argument_text(PetStoreBearerAuthenticator::new(
+                "https://api.example.com",
+                None,
+            ));
+            assert!(
+                text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN"),
                 "{}",
                 text
             );

@@ -181,6 +181,16 @@ defmodule {{moduleName}}.Auth.BasicAuthenticatorTest do
   # appear in the authenticator's default Inspect representation.
   describe "secret redaction in default inspect" do
 
+    @tag bhv: "authbasic005"
+    test "the string form of a basic authenticator never contains the password" do
+      auth =
+        BasicAuthenticator.new("https://api.example.com", "alice", "super-secret-pw")
+
+      refute inspect(auth) =~ "super-secret-pw"
+      assert inspect(auth) =~ "alice"
+      assert inspect(auth) =~ ~s(password: "***")
+    end
+
     @tag bhv: "authbasic020"
     test "a basic authenticator masks the password in its debug output" do
       secret = Enum.join(["super", "secret", "pw"], "-")
@@ -188,6 +198,26 @@ defmodule {{moduleName}}.Auth.BasicAuthenticatorTest do
 
       refute inspect(auth) =~ secret
       assert inspect(auth) =~ ~s(password: "***")
+    end
+
+    @tag bhv: "authbasic010"
+    test "the redacted repr shows host and username and masks the password" do
+      auth = BasicAuthenticator.new("https://api.example.com", "alice", "super-secret-pw")
+
+      assert inspect(auth) =~ ~s(host: "https://api.example.com")
+      assert inspect(auth) =~ ~s(username: "alice")
+      assert inspect(auth) =~ ~s(password: "***")
+    end
+
+    @tag bhv: "authapikey026"
+    test "an API key authenticator does not leak its key in its default debug output" do
+      auth =
+        ApiKeyAuthenticator.new(
+          "https://api.example.com", "X-Api-Key", "super-secret-key", :header)
+
+      refute inspect(auth) =~ "super-secret-key"
+      assert inspect(auth) =~ ~s(key_param_name: "X-Api-Key")
+      assert inspect(auth) =~ "location: :header"
     end
 
 

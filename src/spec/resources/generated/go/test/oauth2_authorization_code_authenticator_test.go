@@ -75,6 +75,30 @@ func createAuthCodeAuthenticator() *oauth.OAuth2AuthorizationCodeAuthenticator {
 	)
 }
 
+// bhv: authoauthtwoauthcode006
+func TestOAuth2AuthorizationCodeAuthenticator_BuildsAuthorizationUrlWithRequiredParams(t *testing.T) {
+	t.Parallel()
+	auth := createAuthCodeAuthenticator()
+
+	url := auth.BuildAuthorizationURL("")
+
+	if !strings.Contains(url, "response_type=code") {
+		t.Error("expected URL to contain response_type=code")
+	}
+	if !strings.Contains(url, "client_id=my-client-id") {
+		t.Error("expected URL to contain client_id=my-client-id")
+	}
+	if !strings.Contains(url, "redirect_uri=") {
+		t.Error("expected URL to contain redirect_uri")
+	}
+	if !strings.Contains(url, "scope=read") {
+		t.Error("expected URL to contain scope with read")
+	}
+	if !strings.HasPrefix(url, "https://auth.example.com/authorize?") {
+		t.Errorf("expected URL to start with authorization endpoint, got %q", url)
+	}
+}
+
 // bhv: authoauthtwoauthcode007
 func TestOAuth2AuthorizationCodeAuthenticator_TheAuthorizationURLCarriesTheStateValue(t *testing.T) {
 	t.Parallel()
@@ -140,6 +164,22 @@ func TestOAuth2AuthorizationCodeAuthenticator_ExchangingAnEmptyAuthorizationCode
 		if want := "authorization code must not be empty"; err.Error() != want {
 			t.Errorf("expected message %q for code %q, got %q", want, bad, err.Error())
 		}
+	}
+}
+
+// bhv: authoauthtwoauthcode011
+func TestOAuth2AuthorizationCodeAuthenticator_ExchangeCodeRejectsWhitespaceOnlyCode(t *testing.T) {
+	t.Parallel()
+	// oauth-exchangecode-no-empty-code-guard: a whitespace-only code is distinct
+	// from the empty-string case and must also be rejected (TrimSpace guard)
+	// before any token POST is issued.
+	authObj := createAuthCodeAuthenticator()
+	err := authObj.ExchangeCode("   ")
+	if err == nil {
+		t.Fatalf("expected error for whitespace-only code")
+	}
+	if !errors.Is(err, oauth.ErrAuthCodeEmpty) {
+		t.Errorf("expected ErrAuthCodeEmpty for whitespace-only code, got %v", err)
 	}
 }
 
@@ -231,6 +271,22 @@ func TestOAuth2AuthorizationCodeAuthenticator_AuthHeadersBeforeExchangeReturnsRe
 	// Caller continues normally after catching -- no process crash.
 	if authObj.Host() != "https://api.example.com" {
 		t.Errorf("expected host 'https://api.example.com', got %q", authObj.Host())
+	}
+}
+
+// Auth headers requested before the code exchange fail with an error that names
+// ExchangeCode, the call the caller has to make first.
+// bhv: authoauthtwoauthcode030
+func TestOAuth2AuthorizationCodeAuthenticator_AuthHeadersBeforeTheCodeExchangeFailNamingTheExchangeCallToMakeFirst(t *testing.T) {
+	t.Parallel()
+	authObj := createAuthCodeAuthenticator()
+
+	_, err := authObj.AuthHeadersOrError()
+	if err == nil {
+		t.Fatal("expected AuthHeadersOrError to fail before ExchangeCode")
+	}
+	if !strings.Contains(err.Error(), "ExchangeCode") {
+		t.Errorf("expected the error to name ExchangeCode, got %q", err.Error())
 	}
 }
 

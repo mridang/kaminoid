@@ -111,6 +111,19 @@ import Testing
     }
   }
 
+  /* authenticator-secret-in-default-string-repr: the default string
+   * representation must never expose the stored password. */
+  // bhv: authbasic005
+  @Test("the string form of a basic authenticator never contains the password")
+  func testTheStringFormOfABasicAuthenticatorNeverContainsThePassword() async throws {
+    let auth = try BasicAuthenticator(
+      host: "https://api.example.com",
+      username: "alice",
+      password: "s3cret"
+    )
+    #expect(!String(describing: auth).contains("s3cret"))
+  }
+
   // bhv: authbasic006
   @Test("the string form of the basic scheme masks the password")
   func testTheStringFormOfAnOauthSchemeMasksTheClientSecret() async throws {
@@ -384,6 +397,16 @@ import Testing
     let auth = try BasicAuthenticator(
       host: "https://api.example.com", username: "alice", password: "debug-password-value")
     #expect(!String(reflecting: auth).contains("debug-password-value"))
+  }
+
+  // bhv: authbasic010
+  @Test("the redacted repr shows host and username and masks the password")
+  func testTheRedactedReprShowsHostAndUsernameAndMasksThePassword() throws {
+    let auth = try BasicAuthenticator(
+      host: "https://api.example.com", username: "alice", password: "masked-password-value")
+    #expect(auth.description.contains("host: https://api.example.com"))
+    #expect(auth.description.contains("username: alice"))
+    #expect(!auth.description.contains("masked-password-value"))
   }
 
   // MARK: - Behaviour catalogue: credential resolution

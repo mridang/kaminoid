@@ -151,11 +151,40 @@ class TestOAuth2ClientCredentialsAuthenticator:
 
         assert headers["Authorization"] == "Bearer tok-abc"
 
+    @pytest.mark.bhv("authoauthtwoclientcred012")
+    def test_sends_request_to_token_url(self) -> None:
+        auth, api_client = _create_authenticator_with_client()
+
+        auth.get_auth_headers()
+
+        call_args = api_client.requests[-1]
+        assert call_args.url == "https://auth.example.com/token"
+
     @pytest.mark.bhv("authoauthtwoauthcode014")
     def test_the_authenticator_reports_the_host_it_was_configured_with(self) -> None:
         auth = _create_authenticator()
 
         assert auth.get_host() == "https://api.example.com"
+
+    @pytest.mark.bhv("authoauthtwoclientcred015")
+    def test_token_fetch_error_is_surfaced_not_swallowed(self) -> None:
+        # oauth-cc-authheaders-error-swallow: a failed client-credentials token
+        # exchange must surface to the caller as a raised error — NOT be
+        # swallowed into an empty header map that would send the API request
+        # unauthenticated and produce a confusing downstream 401.
+        auth = _create_authenticator()
+        api_client = _ScriptedApiClient(
+            ApiHttpResponse(
+                status_code=401,
+                body=json.dumps({"error": "invalid_client"}),
+                headers=ResponseHeaders({"content-type": "application/json"}),
+            )
+        )
+        auth.set_api_client(api_client)
+
+        with pytest.raises(OAuth2ServerException) as exc_info:
+            auth.get_auth_headers()
+        assert exc_info.value.status_code == 401
 
     @pytest.mark.bhv("auth054")
     def test_a_non_success_token_response_surfaces_as_an_oauth2_server_error_with_status_and_body(

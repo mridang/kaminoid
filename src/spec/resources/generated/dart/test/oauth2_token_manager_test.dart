@@ -647,6 +647,30 @@ void main() {
     );
 
     test(
+      'expires in applies one margin capped at half the lifetime',
+      tags: ['authoauthtwotokenmgr007'],
+      () async {
+        // A two-second token is still served from cache: an uncapped margin
+        // would expire it before the second call.
+        final client = _FakeApiClient();
+        client.enqueue('{"access_token":"short","expires_in":2}');
+        client.enqueue('{"access_token":"fresh","expires_in":2}');
+        final manager = OAuth2TokenManager();
+        manager.setApiClient(client);
+
+        final params = {'grant_type': 'client_credentials'};
+        const tokenUrl = 'https://auth.example.com/token';
+
+        final first = await manager.getAccessToken(tokenUrl, params);
+        final second = await manager.getAccessToken(tokenUrl, params);
+
+        expect(first, equals('short'));
+        expect(second, equals('short'));
+        expect(client.requestCount, equals(1));
+      },
+    );
+
+    test(
       'a token with a 60 second lifetime is reused and not fetched on every call',
       tags: ['authoauthtwotokenmgr004'],
       () async {
@@ -1030,6 +1054,31 @@ void main() {
               (e) => e.message,
               'message',
               'Token response is not a JSON object',
+            ),
+          ),
+        );
+      },
+    );
+
+    test(
+      'a 2xx token response that is not JSON raises the OAuth2 token error',
+      tags: ['authoauthtwotokenmgr001'],
+      () async {
+        final client = _FakeApiClient();
+        client.enqueue('<html>not json</html>');
+
+        final manager = OAuth2TokenManager();
+        manager.setApiClient(client);
+
+        await expectLater(
+          () => manager.getAccessToken('https://auth.example.com/token', {
+            'grant_type': 'client_credentials',
+          }),
+          throwsA(
+            isA<OAuth2TokenException>().having(
+              (e) => e.runtimeType,
+              'runtimeType',
+              OAuth2TokenException,
             ),
           ),
         );
@@ -1590,6 +1639,27 @@ void main() {
             ),
           );
         }
+      },
+    );
+
+    test(
+      'non string refresh token is ignored',
+      tags: ['authoauthtwotokenmgr020'],
+      () async {
+        final client = _FakeApiClient();
+        client.enqueue(
+          '{"access_token":"tok1","refresh_token":"ref1","expires_in":0}',
+        );
+        client.enqueue(
+          '{"access_token":"tok2","refresh_token":12345,"expires_in":3600}',
+        );
+        final manager = OAuth2TokenManager();
+        manager.setApiClient(client);
+
+        await manager.getAccessToken(tokenUrl, original);
+        await manager.getAccessToken(tokenUrl, original);
+
+        expect(manager.refreshToken, equals('ref1'));
       },
     );
 

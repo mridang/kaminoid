@@ -78,6 +78,16 @@ describe Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
     _(url).must_include 'scope=read%20write'
   end
 
+  # bhv: authoauthtwoauthcode006
+  it 'builds authorization url with required params' do
+    url = auth.build_authorization_url
+    _(url).must_include 'https://auth.example.com/authorize?'
+    _(url).must_include 'response_type=code'
+    _(url).must_include 'client_id=my_client_id'
+    _(url).must_include 'redirect_uri='
+    _(url).must_include 'scope=read%20write'
+  end
+
   # bhv: authoauthtwoauthcode007
   it 'the authorization url carries the state value' do
     url = auth.build_authorization_url('csrf_state_123')
@@ -354,6 +364,12 @@ describe Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
     _(err.message).must_equal 'connection reset'
   end
 
+  # bhv: authoauthtwoauthcode030
+  it 'auth headers before the code exchange fail naming the exchange call to make first' do
+    err = assert_raises(RuntimeError) { auth.auth_headers }
+    _(err.message).must_equal 'Must call exchange_code() before making API requests'
+  end
+
   # oauth-exchangecode-no-empty-code-guard: an empty/blank authorization
   # code must be rejected before issuing the token POST.
   # bhv: authoauthtwoauthcode010
@@ -368,6 +384,12 @@ describe Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
     auth.api_client = FakeAuthCodeClient.new([{ status: 400, body: { 'error' => 'invalid_grant' } }])
     err = assert_raises(Petstore::Client::Errors::OAuth2ServerException) { auth.exchange_code('abc') }
     _(err.cause).must_be_nil
+  end
+
+  # bhv: authoauthtwoauthcode011
+  it 'exchange code rejects whitespace only code' do
+    auth.api_client = FakeAuthCodeClient.new([{ status: 200, body: {} }])
+    _(-> { auth.exchange_code('   ') }).must_raise ArgumentError
   end
 
   # bhv: authoauthtwoauthcode003

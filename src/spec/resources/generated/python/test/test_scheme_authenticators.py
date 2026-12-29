@@ -454,6 +454,16 @@ API_KEY_SCHEMES = [
 
 @pytest.mark.parametrize("module,name,variables", BEARER_SCHEMES)
 class TestBearerSchemeAuthenticator:
+    @pytest.mark.bhv("authbearer018")
+    def test_an_explicit_token_wins_over_the_environment(
+        self, environment: Any, module: str, name: str, variables: List[Tuple[str, str]]
+    ) -> None:
+        environment.set(variables[0][1], "from-environment")
+
+        authenticator = _scheme_class(module, name)(HOST, "explicit")
+
+        assert authenticator.get_auth_headers()["Authorization"] == "Bearer explicit"
+
     @pytest.mark.bhv("authscheme010")
     def test_every_bearer_scheme_counts_an_empty_environment_variable_as_unset_and_fails_naming_it(
         self, environment: Any, module: str, name: str, variables: List[Tuple[str, str]]
@@ -476,6 +486,16 @@ class TestBearerSchemeAuthenticator:
 
         assert auth.get_auth_headers() == base.get_auth_headers()
         assert repr(auth).startswith(name + "(")
+
+    @pytest.mark.bhv("auth038")
+    def test_a_passed_token_provider_is_used_even_when_the_environment_holds_a_token(
+        self, environment: Any, module: str, name: str, variables: List[Tuple[str, str]]
+    ) -> None:
+        environment.set(variables[0][1], "from-environment")
+
+        authenticator = _scheme_class(module, name)(HOST, token_provider=lambda: "live")
+
+        assert authenticator.get_auth_headers()["Authorization"] == "Bearer live"
 
     @pytest.mark.bhv("authscheme011")
     def test_an_empty_environment_variable_for_a_second_bearer_scheme_counts_as_unset_and_fails_naming_it(

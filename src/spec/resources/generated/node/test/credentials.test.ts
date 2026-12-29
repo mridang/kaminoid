@@ -37,6 +37,12 @@ describe("credentials", () => {
     );
   });
 
+  // bhv: auth040
+  it("an environment variable that is set but empty is treated as unset", () => {
+    process.env[TOKEN_VARIABLE] = "";
+    expect(readEnvCredential(TOKEN_VARIABLE)).toBeUndefined();
+  });
+
   // bhv: authscheme009
   it("a credential passed explicitly wins over its environment variable", () => {
     process.env[TOKEN_VARIABLE] = "from-env";

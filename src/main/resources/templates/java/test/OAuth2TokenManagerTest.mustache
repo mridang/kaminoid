@@ -490,6 +490,21 @@ class OAuth2TokenManagerTest {
         assertEquals("at", absent.getAccessToken("https://auth.example.com/token", params));
     }
 
+    @Test
+    @Tag("authoauthtwotokenmgr020")
+    @DisplayName("non string refresh token is ignored")
+    void nonStringRefreshTokenIsIgnored() {
+        OAuth2TokenManager manager = new OAuth2TokenManager();
+        manager.setApiClient(fakeClient(
+                "{\"access_token\":\"at\",\"refresh_token\":true,\"expires_in\":3600}"));
+
+        Map<String, String> params = new HashMap<>();
+        params.put("grant_type", "client_credentials");
+        manager.getAccessToken("https://auth.example.com/token", params);
+
+        assertNull(manager.getRefreshToken());
+    }
+
 
     @Test
     @Tag("authoauthtwotokenmgr004")
@@ -992,6 +1007,22 @@ class OAuth2TokenManagerTest {
         assertEquals(
                 "Bad Gateway", ex.getMessage());
         assertEquals("Bad Gateway", ex.getRawBody());
+    }
+
+    @Test
+    @Tag("authoauthtwotokenmgr001")
+    @DisplayName("a 2xx token response that is not JSON raises the OAuth2 token error")
+    void a2xxTokenResponseThatIsNotJsonRaisesTheOauth2TokenError() {
+        // A 2xx answer whose body is not JSON is unusable: OAuth2TokenException,
+        // never a raw parser exception or a wrapping RuntimeException.
+        OAuth2TokenManager manager = new OAuth2TokenManager();
+        manager.setApiClient(fakeClient(200, "<html>not json</html>"));
+
+        Map<String, String> params = new HashMap<>();
+        params.put("grant_type", "client_credentials");
+
+        assertThrowsExactly(OAuth2TokenException.class, () ->
+                manager.getAccessToken("https://auth.example.com/token", params));
     }
 
 

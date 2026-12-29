@@ -144,11 +144,46 @@ async fn the_access_token_is_returned_as_a_bearer_authorization_header() {
     assert_eq!("Bearer tok-abc", headers.get("Authorization").unwrap());
 }
 
+#[tokio::test(flavor = "multi_thread")]
+/* bhv: authoauthtwoclientcred012 */
+async fn sends_request_to_token_url() {
+    let client = Arc::new(FakeApiClient::new());
+    client.enqueue(r#"{"access_token":"tok1","expires_in":3600}"#, 200);
+
+    let mut auth = create_authenticator();
+    auth.set_api_client(client.clone());
+
+    auth.auth_headers().await;
+
+    let url = client.last_url().expect("should have url");
+    assert_eq!("https://auth.example.com/token", url);
+}
+
 #[test]
 /* bhv: authoauthtwoauthcode014 */
 fn the_authenticator_reports_the_host_it_was_configured_with() {
     let auth = create_authenticator();
     assert_eq!("https://api.example.com", auth.host());
+}
+
+/// oauth-cc-authheaders-error-swallow: a token-endpoint failure must be
+/// PROPAGATED via `try_auth_headers`, not swallowed into an empty header map
+/// that sends the request unauthenticated.
+#[tokio::test(flavor = "multi_thread")]
+/* bhv: authoauthtwoclientcred015 */
+async fn token_fetch_error_is_surfaced_not_swallowed() {
+    let client = Arc::new(FakeApiClient::new());
+    // Token endpoint rejects the request (e.g. invalid_client).
+    client.enqueue(r#"{"error":"invalid_client"}"#, 401);
+
+    let mut auth = create_authenticator();
+    auth.set_api_client(client.clone());
+
+    let result = auth.try_auth_headers().await;
+    assert!(
+        result.is_err(),
+        "a non-2xx token response must surface as an error, not an empty header map"
+    );
 }
 
 /// The infallible trait method still collapses the same failure to an empty

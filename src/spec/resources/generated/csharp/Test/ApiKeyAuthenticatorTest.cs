@@ -175,6 +175,25 @@ public class ApiKeyAuthenticatorTest
         );
     }
 
+    /// <summary>
+    /// The default ToString() must mask the stored API key: the secret value
+    /// must be absent and a *** redaction marker present.
+    /// </summary>
+    [Fact(DisplayName = "the string form of an API key authenticator masks the key")]
+    [Trait("bhv", "authapikey010")]
+    public void TheStringFormOfAnApiKeyAuthenticatorMasksTheKey()
+    {
+        var auth = new ApiKeyAuthenticator(
+            "https://api.example.com",
+            "X-API-Key",
+            "abc123",
+            ApiKeyLocation.Header
+        );
+        string repr = auth.ToString();
+        Assert.DoesNotContain("abc123", repr, StringComparison.Ordinal);
+        Assert.Contains("***", repr, StringComparison.Ordinal);
+    }
+
     [Fact(DisplayName = "the redacted repr shows the non secret fields and masks the key")]
     [Trait("bhv", "authapikey012")]
     public void TheRedactedReprShowsTheNonSecretFieldsAndMasksTheKey()
@@ -220,13 +239,27 @@ public class ApiKeyAuthenticatorTest
     {
         var auth = new ApiKeyAuthenticator(
             "https://api.example.com",
-            "X-API-Key",
+            "api_key",
+            "abc123",
+            ApiKeyLocation.Query
+        );
+
+        Assert.Equal("abc123", auth.GetQueryParams()["api_key"]);
+        Assert.Empty(auth.GetAuthHeaders());
+    }
+
+    [Fact(DisplayName = "an API key in a header is sent under the header name the spec declares")]
+    [Trait("bhv", "auth006")]
+    public void AnAPIKeyInAHeaderIsSentUnderTheHeaderNameTheSpecDeclares()
+    {
+        var auth = new ApiKeyAuthenticator(
+            "https://api.example.com",
+            "X-Custom-Key",
             "abc123",
             ApiKeyLocation.Header
         );
 
-        Assert.Empty(auth.GetCookieParams());
-        Assert.Empty(auth.GetQueryParams());
+        Assert.Equal("abc123", auth.GetAuthHeaders()["X-Custom-Key"]);
     }
 
     [Fact(DisplayName = "an API key is sent only at its own location and not at the other two")]
@@ -270,6 +303,22 @@ public class ApiKeyAuthenticatorTest
         );
         Assert.Empty(cookie.GetAuthHeaders());
         Assert.Empty(cookie.GetQueryParams());
+    }
+
+    [Fact(
+        DisplayName = "an API key authenticator does not leak its key in its default debug output"
+    )]
+    [Trait("bhv", "authapikey026")]
+    public void AnAPIKeyAuthenticatorDoesNotLeakItsKeyInItsDefaultDebugOutput()
+    {
+        var auth = new ApiKeyAuthenticator(
+            "https://api.example.com",
+            "X-API-Key",
+            "abc123",
+            ApiKeyLocation.Header
+        );
+
+        Assert.DoesNotContain("abc123", auth.ToString(), StringComparison.Ordinal);
     }
 
     [Fact(DisplayName = "a cookie key accepts a non ASCII value")]

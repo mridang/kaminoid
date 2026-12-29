@@ -1421,6 +1421,32 @@ public class BaseApiTest
         Assert.Throws<SerializationException>(() => api.ContentParameter(unserializable, location));
     }
 
+    [Fact(DisplayName = "an invalid auth cookie fails the call before any request is sent")]
+    [Trait("bhv", "authintegration019")]
+    public async global::System.Threading.Tasks.Task AnInvalidAuthCookieFailsTheCallBeforeAnyRequestIsSent()
+    {
+        var client = new CapturingApiClient();
+        var testApi = new TestableApi(client, "http://localhost");
+        var auth = new TestAuthenticator(
+            cookies: new Dictionary<string, string> { { "session", "a;b" } }
+        );
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            testApi.CallAsync<object>(
+                "GET",
+                "/test/echo",
+                new Dictionary<string, object?>(),
+                new Dictionary<string, string>(),
+                null,
+                ["application/json"],
+                "application/json",
+                auth
+            )
+        );
+
+        Assert.Null(client.CapturedUrl);
+    }
+
     private static ActivityListener RecordAllActivities()
     {
         var listener = new ActivityListener

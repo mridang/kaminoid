@@ -2271,6 +2271,30 @@ describe("BaseApi", () => {
       (result as { headers: Record<string, string> }).headers["authorization"],
     ).toBe("Bearer client-token-456");
   });
+
+  // bhv: authintegration019
+  test("an invalid auth cookie fails the call before any request is sent", async () => {
+    const capturing = new CapturingApiClient();
+    const auth = new TestAuthenticator({}, {}, { session: "a;b" });
+    const error = await new TestableApi(
+      capturing,
+      new Configuration({ baseUrl: "https://api.example.com" }),
+    )
+      .call(
+        "GET",
+        "/items",
+        {},
+        {},
+        null,
+        ["application/json"],
+        "application/json",
+        null,
+        auth,
+      )
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(TypeError);
+    expect(capturing.capturedUrl).toBe("");
+  });
 });
 
 describe("BaseApi", () => {
@@ -3332,6 +3356,17 @@ describe("BaseApi WithHTTPInfo variant", () => {
 describe("BaseApi scheme credentials", () => {
   const bearer = new TestAuthenticator({ Authorization: "Bearer b" });
   const apiKey = new TestAuthenticator({ "X-Api-Key": "k" });
+
+  // bhv: authintegration014
+  test("resolves the credential of the first listed scheme the client holds", () => {
+    const testApi = new TestableApi(undefined, undefined, null, {
+      bearer,
+      apiKey,
+    });
+
+    expect(testApi.resolve(["basic", "apiKey", "bearer"])).toBe(apiKey);
+    expect(testApi.resolve(["bearer", "apiKey"])).toBe(bearer);
+  });
 
   // bhv: auth021
   test("a request with no credential is sent with no Authorization header and is not refused", () => {

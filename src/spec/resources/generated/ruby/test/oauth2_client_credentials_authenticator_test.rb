@@ -103,6 +103,12 @@ describe Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator do
     _(headers['Authorization']).must_equal 'Bearer cc_tok_abc'
   end
 
+  # bhv: authoauthtwoclientcred012
+  it 'sends request to token url' do
+    auth.auth_headers
+    _(client.last_url).must_equal 'https://auth.example.com/token'
+  end
+
   # bhv: authoauthtwoauthcode014
   it 'the authenticator reports the host it was configured with' do
     _(auth.host).must_equal 'https://api.example.com'
@@ -145,6 +151,31 @@ describe Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator do
 
     _(grant_auth.auth_headers).must_equal({ 'Authorization' => 'Bearer expiring-cc-token' })
     _(grant_auth.auth_headers).must_equal({ 'Authorization' => 'Bearer open-cc-token' })
+  end
+
+  # bhv: authoauthtwoclientcred015
+  it 'token fetch error is surfaced not swallowed' do
+    # oauth-cc-authheaders-error-swallow: a failed client-credentials token
+    # exchange must surface to the caller as a raised error — NOT be
+    # swallowed into an empty header map that would send the API request
+    # unauthenticated and produce a confusing downstream 401.
+    error_client = ConfigurableClientCredentialsClient.new([
+                                                             { status: 401, body: { 'error' => 'invalid_client' } }
+                                                           ])
+    error_auth = Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator.new(
+      'https://api.example.com',
+      'my_client_id',
+      'my_client_secret',
+      'https://auth.example.com/token',
+      %w[read write]
+    )
+    error_auth.api_client = error_client
+
+    # The failed token exchange surfaces as the typed OAuth2ServerException,
+    # which subclasses the SDK's branded root, not ApiException.
+    error = _(-> { error_auth.auth_headers }).must_raise ::Petstore::Client::Errors::OpenAPIException
+    _(error).must_be_kind_of Petstore::Client::Errors::OAuth2ServerException
+    _(error).wont_be_kind_of Petstore::Client::Errors::ApiException
   end
 
   # bhv: authoauthtwoclientcred003

@@ -3367,6 +3367,28 @@ func backchannelSignIn(
     #expect(mockClient.lastHeaders["Cookie"] == "session=abc123")
   }
 
+  /* An authenticator cookie holding characters RFC 6265 forbids is a caller
+   * mistake: ConfigurationException.invalidArgument before any request is sent. */
+  // bhv: authintegration019
+  @Test("an invalid auth cookie fails the call before any request is sent")
+  func testAnInvalidAuthCookieFailsTheCallBeforeAnyRequestIsSent() async throws {
+    let mockClient = MockApiClient()
+    let config = ConfigurationBuilder().baseURL("https://example.com").build()
+    let auth = MockAuth(cookies: ["session": "a;b"])
+    let api = PetApi(apiClient: mockClient, config: config, authenticator: auth)
+
+    let pet = Pet(name: "TestPet", photoUrls: [])
+    let error = await #expect(throws: ConfigurationException.self) {
+      _ = try await api.addPet(pet: pet)
+    }
+    guard case .invalidArgument? = error else {
+      Issue.record(
+        "expected ConfigurationException.invalidArgument, got \(String(describing: error))")
+      return
+    }
+    #expect(mockClient.lastURL.isEmpty, "transport must NOT be called")
+  }
+
   // MARK: - Constraint validation (D189)
 
   /// A store API over the mock transport, with constraint validation on or off.
@@ -4368,6 +4390,17 @@ func backchannelSignIn(
     _ = try await api.invokeAPI(params)
 
     #expect(mockClient.lastHeaders["Authorization"] == "Bearer per-call")
+  }
+
+  // bhv: authintegration014
+  @Test("resolves the credential of the first listed scheme the client holds")
+  func testResolvesTheCredentialOfTheFirstListedSchemeTheClientHolds() async throws {
+    let headers = try await addPetHeaders(schemes: [
+      "petStoreBearer": MockAuth(headers: ["Authorization": "Bearer second"]),
+      "apiKeyHeader": MockAuth(headers: ["X-API-Key": "first"]),
+    ])
+    #expect(headers["X-API-Key"] == "first")
+    #expect(headers["Authorization"] == nil)
   }
 
   // bhv: operations020

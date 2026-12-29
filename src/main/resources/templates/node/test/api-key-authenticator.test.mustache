@@ -112,7 +112,11 @@ describe('ApiKeyAuthenticator', () => {
     }
   });
 
-
+  // bhv: auth006
+  it('an API key in a header is sent under the header name the spec declares', () => {
+    const auth = new ApiKeyHeaderAuthenticator('https://api.example.com', 'abc123');
+    expect(Object.keys(auth.getAuthHeaders())).toEqual(['X-API-Key']);
+  });
 
   // bhv: authapikey022
   it('an API key is sent only at its own location and not at the other two', () => {
@@ -146,6 +150,28 @@ describe('ApiKeyAuthenticator', () => {
       expect(util.inspect(auth)).not.toContain('topsecret');
       expect(util.inspect(auth)).toContain('***');
     }
+  });
+
+  // bhv: authapikey025
+  it('generated API key scheme wrappers mask the key in their debug output', () => {
+    for (const [Wrapper, keyName] of [
+      [ApiKeyHeaderAuthenticator, 'X-API-Key'],
+      [InternalApiKeyAuthenticator, 'X-Internal-Key'],
+      [ApiKeyQueryAuthenticator, 'api_key'],
+      [SessionCookieAuthenticator, 'SESSION_ID'],
+    ] as const) {
+      const auth = new Wrapper('https://api.example.com', 'topsecret-025');
+      expect(util.inspect(auth)).toContain(keyName);
+      expect(util.inspect(auth)).toContain('***');
+      expect(util.inspect(auth)).not.toContain('topsecret-025');
+    }
+  });
+
+  // bhv: authapikey026
+  it('an API key authenticator does not leak its key in its default debug output', () => {
+    const auth = new ApiKeyAuthenticator('https://api.example.com', 'X-Api-Key', 'key-secret-026', ApiKeyLocation.HEADER);
+    expect(util.inspect(auth)).not.toContain('key-secret-026');
+    expect(String(auth)).not.toContain('key-secret-026');
   });
 
 
@@ -217,6 +243,16 @@ describe('ApiKeyAuthenticator', () => {
       apiKey: '***',
       location: 'header'
     });
+  });
+
+  // bhv: authapikey010
+  it('the string form of an API key authenticator masks the key', () => {
+    // authenticator-secret-in-default-string-repr: console.log / util.inspect
+    // / JSON.stringify must never leak the live credential.
+    const auth = new ApiKeyAuthenticator('https://api.example.com', 'X-Api-Key', 'key-secret-xyz', ApiKeyLocation.HEADER);
+    expect(util.inspect(auth)).not.toContain('key-secret-xyz');
+    expect(JSON.stringify(auth)).not.toContain('key-secret-xyz');
+    expect(util.inspect(auth)).toContain('***');
   });
 
 

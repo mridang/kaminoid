@@ -1750,6 +1750,31 @@ public sealed class ClientTest : IDisposable
         );
     }
 
+    [Fact(DisplayName = "a passed token provider is used even when the environment holds a token")]
+    [Trait("bhv", "auth038")]
+    public async global::System.Threading.Tasks.Task APassedTokenProviderIsUsedEvenWhenTheEnvironmentHoldsAToken()
+    {
+        using var handler = new RecordingHandler();
+        var transport = TransportOptions.Builder().HttpMessageHandler(handler).Build();
+        Client? client = null;
+        WithEnvironment(
+            "http://localhost",
+            "from-environment",
+            () =>
+                client = Client.FromEnvironment(
+                    tokenProvider: _ =>
+                        global::System.Threading.Tasks.Task.FromResult("from-provider"),
+                    transportOptions: transport
+                )
+        );
+        using (client)
+        {
+            _ = await client!.Store.GetOrderByIdAsync(1);
+        }
+
+        Assert.Equal("Bearer from-provider", handler.Authorization);
+    }
+
     [Fact(
         DisplayName = "an explicitly passed empty credential is refused and not replaced by the environment value"
     )]
@@ -1806,6 +1831,57 @@ public sealed class ClientTest : IDisposable
                 );
             }
         );
+    }
+
+    [Fact(DisplayName = "an environment variable that is set but empty is treated as unset")]
+    [Trait("bhv", "auth040")]
+    public async global::System.Threading.Tasks.Task AnEnvironmentVariableThatIsSetButEmptyIsTreatedAsUnset()
+    {
+        using var handler = new RecordingHandler();
+        var transport = TransportOptions.Builder().HttpMessageHandler(handler).Build();
+        Client? client = null;
+        WithEnvironment(
+            "http://localhost",
+            "",
+            () =>
+                client = Client.FromEnvironment(
+                    tokenProvider: _ =>
+                        global::System.Threading.Tasks.Task.FromResult("provided-token"),
+                    transportOptions: transport
+                )
+        );
+        using (client)
+        {
+            _ = await client!.Store.GetOrderByIdAsync(1);
+        }
+
+        Assert.Equal("Bearer provided-token", handler.Authorization);
+    }
+
+    [Fact(
+        DisplayName = "a value passed to a constructor takes precedence over the same environment variable"
+    )]
+    [Trait("bhv", "auth041")]
+    public async global::System.Threading.Tasks.Task AValuePassedToAConstructorTakesPrecedenceOverTheSameEnvironmentVariable()
+    {
+        using var handler = new RecordingHandler();
+        var transport = TransportOptions.Builder().HttpMessageHandler(handler).Build();
+        Client? client = null;
+        WithEnvironment(
+            "http://localhost",
+            "env-value",
+            () =>
+                client = Client.FromEnvironment(
+                    token: "argument-value",
+                    transportOptions: transport
+                )
+        );
+        using (client)
+        {
+            _ = await client!.Store.GetOrderByIdAsync(1);
+        }
+
+        Assert.Equal("Bearer argument-value", handler.Authorization);
     }
 
     [Fact(

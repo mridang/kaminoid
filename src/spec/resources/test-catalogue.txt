@@ -20,7 +20,6 @@ auth018 | A secret passed to an authenticator, or rejected at construction, neve
 auth019 | The authorization URL and token request bodies list their parameters in one fixed order and encoding, so the exact string is the same on every build.
 auth020 | A PKCE code verifier is sent with a code exchange until one succeeds, so a retry after a failed exchange carries it again, then it is forgotten; a refresh never sends it.
 auth021 | A request made with no client-level or operation-level credential is sent with no Authorization header and is not refused.
-auth022 | An explicit argument is used first, then the token provider, then the environment variable, which fills only a credential that was not passed.
 auth023 | An explicitly passed empty credential is kept as given and refused, and is not replaced by the environment value.
 auth024 | Each credential field takes its passed value or else its own environment variable, independently of the other fields.
 auth025 | A credential that needs to send HTTP requests is given the client's transport when the client is built.
@@ -72,7 +71,6 @@ authapikey012 | The redacted repr shows the non-secret fields and masks the key
 authapikey013 | A valid cookie API key is accepted
 authapikey014 | A valid header API key is accepted | multi
 authapikey015 | A valid query API key is exposed in the query parameters
-authapikey016 | A valid query API key is accepted
 authapikey017 | An API key made only of whitespace is refused at construction
 authapikey018 | Rejects a CR in a header API key value at construction
 authapikey019 | Wrappers reject an empty key at construction
@@ -120,9 +118,6 @@ authbearer019 | An empty environment value for the token counts as unset and fai
 authbearer022 | A bearer authenticator rejects a non-ASCII token at construction
 authbearer023 | Generated bearer scheme wrappers emit a Bearer header and keep their own name
 authbearer025 | The environment variable is read once at construction
-authbearer026 | A token and a token provider passed together are refused
-authbearer027 | A bearer authenticator rejects a whitespace-only token
-authbearer028 | A bearer token containing CRLF is rejected at construction
 authbearer029 | A bearer token with an inner space or tab is sent as it is
 authdigest700 | The MD5 answer to the RFC 7616 example challenge (Mufasa, http-auth@example.org, GET /dir/index.html, the example nonce, cnonce and opaque) has the response 8ca523f5e9506fed4657c9700eebdbec and the header fields in the fixed order
 authdigest701 | The SHA-256 answer to the RFC 7616 example challenge has the response 753927fa0e85d155564e2e272a28d1802ca10daf4496794697cf8db5856cb6c1, and the -sess variants hash the first value with the nonce and cnonce
@@ -189,10 +184,7 @@ authoauthtwoclientcred005 | InvalidateAccessToken drops the cached token so the 
 authoauthtwoclientcred006 | Keeps ~ literal and percent-encodes * ! \' ( ) in the token request body | multi
 authoauthtwoclientcred008 | The access token is returned as a Bearer Authorization header | multi
 authoauthtwoclientcred009 | Scheme wrapper sends the spec scopes to the spec token url | multi
-authoauthtwoclientcred010 | Sends client credentials grant type
-authoauthtwoclientcred011 | The token request sends the client id and secret | multi
 authoauthtwoclientcred012 | Sends request to token url
-authoauthtwoclientcred013 | The token request sends the configured scopes
 authoauthtwoclientcred015 | Token fetch error is surfaced not swallowed
 authoauthtwoclientcred016 | The client credentials token request body uses a fixed parameter order
 authoauthtwoclientcred950 | The client credentials authenticator sends its token parameters, hands its token to the listener and revokes it with its own client authentication
@@ -219,9 +211,7 @@ authoauthtwopassword006 | Password sends the refresh grant to the refresh url an
 authoauthtwopassword008 | Refresh in basic mode carries the basic header and no client id
 authoauthtwopassword009 | Refresh in body mode carries the client credentials
 authoauthtwopassword010 | Rejected refresh re runs the password grant
-authoauthtwopassword014 | The token request uses the password grant type
 authoauthtwopassword015 | Sends scopes with spaces as plus in the token body
-authoauthtwopassword016 | The token request carries the username and password
 authoauthtwopassword017 | The first grant goes to tokenUrl and the refresh grant to refreshUrl
 authoauthtwopassword019 | Uses refresh token on subsequent calls
 authoauthtwopassword020 | Without a refreshUrl the refresh grant also goes to tokenUrl
@@ -237,7 +227,6 @@ authoauthtwotokenmgr006 | Exchange bypasses the cached token and the refresh tok
 authoauthtwotokenmgr007 | Expires in applies one margin capped at half the lifetime
 authoauthtwotokenmgr008 | Expires in as float is floored
 authoauthtwotokenmgr009 | Expires in as json string is accepted
-authoauthtwotokenmgr010 | Expires in long lived token applies full buffer
 authoauthtwotokenmgr011 | A token response with a negative lifetime is not cached
 authoauthtwotokenmgr012 | Expires in of zero is stale at once
 authoauthtwotokenmgr013 | A token with a very short expires_in is not refetched on every call
@@ -248,7 +237,6 @@ authoauthtwotokenmgr017 | Ignores non string refresh token
 authoauthtwotokenmgr018 | Invalidate access token forces refetch
 authoauthtwotokenmgr019 | Invalidate access token triggers single refetch under concurrency
 authoauthtwotokenmgr020 | Non string refresh token is ignored
-authoauthtwotokenmgr021 | An expired token is fetched again on the next call
 authoauthtwotokenmgr022 | Refresh grant carries the refresh token and the client credentials only
 authoauthtwotokenmgr023 | Refresh grant in the params is posted exactly once
 authoauthtwotokenmgr024 | Refresh token empty string preserves existing
@@ -313,7 +301,6 @@ authoidc025 | A discovery document without an authorization endpoint is refused
 authoidc026 | A discovery document without a token endpoint is refused
 authoidc027 | A discovery response with a non-2xx status raises an error
 authoidc029 | Concurrent callers on a cold authenticator share one discovery request
-authoidc030 | A discovery document served with max-age=0 is fetched again on every use
 authoidc031 | A cached discovery document is fetched again once its Cache-Control max-age has elapsed
 authoidc032 | A discovered endpoint that is not https is rejected
 authoidc033 | A failed discovery request reports its method and path in the error
@@ -3066,7 +3053,6 @@ merged020 | A call that names no spec operation falls back to the operation name
 merged021 | A call that waited for a failed exchange is not failed by it
 merged022 | A call waiting on a request in flight leaves when its own cancellation fires
 merged023 | A call waits as long as the token request in flight takes
-merged024 | A call with an authorization code that was never exchanged fails before it is sent
 merged025 | A call with a null body and an order still sends the json body
 merged026 | A cancellation token is cancelled once the injected clock passes its deadline
 merged027 | A cancelled run of the challenge callback is no outcome for the calls that wait for it

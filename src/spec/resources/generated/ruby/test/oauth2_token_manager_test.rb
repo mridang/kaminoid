@@ -458,6 +458,18 @@ describe Petstore::Client::Auth::OAuth::OAuth2TokenManager do
     _(err.message).must_equal 'Token response is not a JSON object'
   end
 
+  # bhv: authoauthtwotokenmgr001
+  it 'a 2xx token response that is not JSON raises the OAuth2 token error' do
+    client = FakeTokenClient.new([{ status: 200, body: '<html>not json</html>' }])
+    manager = Petstore::Client::Auth::OAuth::OAuth2TokenManager.new
+    manager.api_client = client
+
+    err = assert_raises(Petstore::Client::Errors::OAuth2TokenException) do
+      manager.get_access_token('https://auth.example.com/token', { 'grant_type' => 'client_credentials' })
+    end
+    _(err).must_be_instance_of Petstore::Client::Errors::OAuth2TokenException
+  end
+
   # bhv: authoauthtwotokenmgr040
   it 'unusable token response has the canonical message and no cause' do
     client = FakeTokenClient.new([{ status: 200, body: 'access_token=gho_SECRET123&token_type=bearer' }])
@@ -615,6 +627,19 @@ describe Petstore::Client::Auth::OAuth::OAuth2TokenManager do
     clock.advance(2)
     _(manager.get_access_token('https://auth.example.com/token', params)).must_equal 'second'
     _(client.call_count).must_equal 2
+  end
+
+  # bhv: authoauthtwotokenmgr007
+  it 'expires in applies one margin capped at half the lifetime' do
+    short = Petstore::Client::Auth::OAuth::OAuth2TokenManager.new
+    short.api_client = FakeTokenClient.new([{ status: 200, body: { 'access_token' => 'short', 'expires_in' => 40 } }])
+    short.get_access_token('https://auth.example.com/token', { 'grant_type' => 'client_credentials' })
+    _(short.instance_variable_get(:@token_margin)).must_equal 20.0
+
+    long = Petstore::Client::Auth::OAuth::OAuth2TokenManager.new
+    long.api_client = FakeTokenClient.new([{ status: 200, body: { 'access_token' => 'long', 'expires_in' => 3600 } }])
+    long.get_access_token('https://auth.example.com/token', { 'grant_type' => 'client_credentials' })
+    _(long.instance_variable_get(:@token_margin)).must_equal 60
   end
 
   # bhv: authoauthtwotokenmgr013
@@ -958,6 +983,18 @@ describe Petstore::Client::Auth::OAuth::OAuth2TokenManager do
   it 'ignores non string refresh token' do
     client = FakeTokenClient.new([
                                    { status: 200, body: { 'access_token' => 'tok', 'refresh_token' => 12_345, 'expires_in' => 3600 } }
+                                 ])
+    manager = Petstore::Client::Auth::OAuth::OAuth2TokenManager.new
+    manager.api_client = client
+
+    manager.get_access_token('https://auth.example.com/token', { 'grant_type' => 'client_credentials' })
+    _(manager.refresh_token).must_be_nil
+  end
+
+  # bhv: authoauthtwotokenmgr020
+  it 'non string refresh token is ignored' do
+    client = FakeTokenClient.new([
+                                   { status: 200, body: { 'access_token' => 'tok', 'refresh_token' => %w[not a string], 'expires_in' => 3600 } }
                                  ])
     manager = Petstore::Client::Auth::OAuth::OAuth2TokenManager.new
     manager.api_client = client

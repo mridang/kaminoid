@@ -271,6 +271,20 @@ test('an authenticator reads only the environment variables it is told to read',
     });
 })->group('auth007');
 
+test('an environment variable that is set but empty is treated as unset', function (): void {
+    withApiKeyEnvironment('', function (): void {
+        expect(fn () => new ApiKeyHeaderAuthenticator('https://api.example.com'))
+            ->toThrow(\InvalidArgumentException::class, 'SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY');
+        expect(sentApiKeys(new ApiKeyHeaderAuthenticator('https://api.example.com', 'explicit')))->toBe(['explicit']);
+    });
+})->group('auth040');
+
+test('a value passed to a constructor takes precedence over the same environment variable', function (): void {
+    withApiKeyEnvironment('from-environment', function (): void {
+        expect(sentApiKeys(new ApiKeyHeaderAuthenticator('https://api.example.com', 'explicit')))->toBe(['explicit']);
+    });
+})->group('auth041');
+
 test('an explicitly passed empty value is rejected by its own validation not the environment', function (): void {
     withApiKeyEnvironment('from-environment', function (): void {
         expect(fn () => new ApiKeyHeaderAuthenticator('https://api.example.com', ''))
@@ -316,6 +330,12 @@ test('supplying both an API key and an API key provider is refused', function ()
         fn (): string => 'b'
     ))->toThrow(\InvalidArgumentException::class, 'Pass either apiKey or apiKeyProvider, not both');
 })->group('misc060');
+
+test('the string form of an API key authenticator masks the key', function (): void {
+    $auth = new ApiKeyAuthenticator('https://api.example.com', 'X-Api-Key', 'key-secret-xyz', ApiKeyLocation::HEADER);
+    expect(json_encode($auth))->not->toContain('key-secret-xyz');
+    expect(print_r($auth, true))->not->toContain('key-secret-xyz');
+})->group('authapikey010');
 
 test('a valid query API key is exposed in the query parameters and not in the headers', function (): void {
     $auth = new ApiKeyAuthenticator('https://api.example.com', 'api_key', 'abc123', ApiKeyLocation::QUERY);
@@ -421,6 +441,23 @@ test('a cookie key accepts a non ASCII value', function (): void {
     expect($auth->getQueryParams())->toBe([]);
 })->group('authapikey023');
 
+test('generated API key scheme wrappers mask the key in their debug output', function (): void {
+    $wrappers = 0;
+    foreach (glob(__DIR__ . '/../lib/Auth/*Authenticator.php') ?: [] as $file) {
+        $class = 'PetstoreClient\\Auth\\' . basename($file, '.php');
+        if (!is_subclass_of($class, ApiKeyAuthenticator::class)) {
+            continue;
+        }
+        $wrappers++;
+        $auth = newApiKeyWrapper($class, 'https://api.example.com', 'wrapper-key-3');
+
+        expect(print_r($auth, true))->toContain('***');
+        expect(print_r($auth, true))->not->toContain('wrapper-key-3');
+        expect(json_encode($auth))->not->toContain('wrapper-key-3');
+    }
+    expect($wrappers)->toBeGreaterThan(0);
+})->group('authapikey025');
+
 test('the api key header scheme treats an empty variable as unset and names it', function (): void {
     assertApiKeyWrappersRefuseEmptyVariable('header');
 })->group('authscheme005');
@@ -432,6 +469,11 @@ test('an empty environment variable for the api key query scheme counts as unset
 test('an empty session cookie variable counts as unset and fails naming it', function (): void {
     assertApiKeyWrappersRefuseEmptyVariable('cookie');
 })->group('authscheme007');
+
+test('an API key in a header is sent under the header name the spec declares', function (): void {
+    $auth = new ApiKeyAuthenticator('https://api.example.com', 'X-Custom-Key', 'abc123', ApiKeyLocation::HEADER);
+    expect($auth->getAuthHeaders())->toBe(['X-Custom-Key' => 'abc123']);
+})->group('auth006');
 
 test('an authenticator with no credential source is refused at construction', function (): void {
     expect(fn () => new ApiKeyAuthenticator('https://api.example.com', 'X-API-Key', null, ApiKeyLocation::HEADER))

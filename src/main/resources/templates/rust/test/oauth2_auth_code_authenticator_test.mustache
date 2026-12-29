@@ -84,6 +84,19 @@ fn create_authenticator() -> OAuth2AuthorizationCodeAuthenticator {
     )
 }
 
+#[tokio::test]
+/* bhv: authoauthtwoauthcode006 */
+async fn builds_authorization_url_with_required_params() {
+    let auth = create_authenticator();
+
+    let url = auth.build_authorization_url("");
+
+    assert!(url.starts_with("https://auth.example.com/authorize?"));
+    assert!(url.contains("response_type=code"));
+    assert!(url.contains("client_id=my-client-id"));
+    assert!(url.contains("redirect_uri="));
+    assert!(url.contains("&scope=read%20write"), "authorization url: {}", url);
+}
 
 /// The authorization URL writes a space as `%20` and encodes every character
 /// outside `-._~` in the scope, the state and the redirect URI.
@@ -249,6 +262,36 @@ async fn exchanging_an_empty_authorization_code_is_refused() {
     assert!(
         client.last_body().is_none(),
         "no token request must be issued for an empty code"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+/* bhv: authoauthtwoauthcode011 */
+async fn exchange_code_rejects_whitespace_only_code() {
+    // oauth-exchangecode-no-empty-code-guard: a whitespace-only code is
+    // distinct from the empty-string case and must also be rejected before the
+    // token POST (code.trim().is_empty() guard).
+    let client = Arc::new(FakeApiClient::new());
+    // No response enqueued: if the guard fails and a POST is attempted, the
+    // FakeApiClient would panic on the empty queue — proving no request issued.
+    let mut auth = create_authenticator();
+    auth.set_api_client(client.clone());
+
+    let err = auth
+        .exchange_code("   ")
+        .await
+        .expect_err("whitespace-only code must be rejected before the token POST");
+    assert_eq!(
+        err.downcast_ref::<OAuth2AuthorizationCodeException>(),
+        Some(&OAuth2AuthorizationCodeException::EmptyCode),
+        "expected OAuth2AuthorizationCodeException::EmptyCode, got {:?}",
+        err
+    );
+    assert_eq!("Authorization code must not be empty", err.to_string());
+
+    assert!(
+        client.last_body().is_none(),
+        "no token request must be issued for a whitespace-only code"
     );
 }
 
@@ -591,6 +634,21 @@ async fn the_code_exchange_body_keeps_tilde_literal_and_percent_encodes_reserved
     assert!(body.split('&').any(|pair| pair == "code=a~b%2A%21%27%28%29"), "{}", body);
 }
 
+/// Headers requested before the code is exchanged fail with the canonical
+/// message, which names the exchange call the caller must make first.
+#[tokio::test(flavor = "multi_thread")]
+/* bhv: authoauthtwoauthcode030 */
+async fn auth_headers_before_the_code_exchange_fail_naming_the_exchange_call_to_make_first() {
+    let auth = create_authenticator();
+    let err = auth.try_auth_headers().await.expect_err("headers need an exchanged code");
+    assert!(
+        err.downcast_ref::<OAuth2AuthorizationCodeException>()
+            == Some(&OAuth2AuthorizationCodeException::CodeNotExchanged),
+        "expected OAuth2AuthorizationCodeException::CodeNotExchanged, got {:?}",
+        err
+    );
+    assert_eq!("Must call exchange_code() before making API requests", err.to_string());
+}
 
 /// The code exchange body is written in the canonical key order on every run.
 #[tokio::test(flavor = "multi_thread")]

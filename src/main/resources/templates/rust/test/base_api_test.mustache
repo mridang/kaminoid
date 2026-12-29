@@ -943,6 +943,31 @@ async fn appends_auth_cookies_to_a_cookie_header_the_operation_already_set() {
     );
 }
 
+/// An authenticator cookie holding characters RFC 6265 forbids is a caller
+/// mistake: `ConfigurationException::InvalidArgument` before any request is sent,
+/// never a panic.
+#[tokio::test]
+/* bhv: authintegration019 */
+async fn an_invalid_auth_cookie_fails_the_call_before_any_request_is_sent() {
+    let client = Arc::new(QueryCapturingApiClient::new());
+    let config = ConfigurationBuilder::new().base_url("http://localhost").build();
+    let api = PetApi::new(client.clone(), config, Some(Arc::new(InvalidCookieAuthenticator)));
+    let pet = Pet::new("TestPet".to_string(), HashSet::new());
+    let err = api
+        .add_pet(pet, Some(&AddPetOptions::new()))
+        .await
+        .expect_err("an invalid auth cookie must fail the call");
+    assert!(
+        matches!(
+            err.downcast_ref::<{{packageName}}::ConfigurationException>(),
+            Some({{packageName}}::ConfigurationException::InvalidArgument(_))
+        ),
+        "expected ConfigurationException::InvalidArgument, got: {}",
+        err
+    );
+    assert!(client.captured_url.lock().unwrap().is_empty(), "no request may be sent");
+}
+
 struct InvalidCookieAuthenticator;
 
 impl {{packageName}}::auth::Authenticator for InvalidCookieAuthenticator {

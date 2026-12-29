@@ -1887,6 +1887,18 @@ defmodule PetstoreClient.Api.BaseApiTest do
     end
   end
 
+  # F857: scheme_auth/2 picks the credential of the first scheme, in the order
+  # the operation lists them, that the client holds.
+  @tag bhv: "authintegration014"
+  test "resolves the credential of the first listed scheme the client holds" do
+    first = %TestAuthenticator{host_url: "https://one.invalid"}
+    second = %TestAuthenticator{host_url: "https://two.invalid"}
+    api = %{scheme_authenticators: %{"first" => first, "second" => second}}
+
+    assert PetstoreClient.Api.BaseApi.scheme_auth(api, ["missing", "second", "first"]) == second
+    assert PetstoreClient.Api.BaseApi.scheme_auth(api, ["first", "second"]) == first
+  end
+
   @tag bhv: "misc074"
   test "an alternative whose requirement names two schemes sends the credentials of both" do
     bearer = %TestAuthenticator{
@@ -3138,6 +3150,38 @@ defmodule PetstoreClient.Api.BaseApiTest do
     refute String.contains?(url, "#"),
            "A raw hash would truncate the query as a fragment, got: #{url}"
 
+    Agent.stop(name)
+  end
+
+  @tag bhv: "authintegration019"
+  test "an invalid auth cookie fails the call before any request is sent" do
+    {:ok, name} = UrlCapturingApiClient.start()
+    config = PetstoreClient.Configuration.new(base_url: "http://localhost")
+    state = %{config: config, api_client: UrlCapturingApiClient}
+
+    auth = %TestAuthenticator{
+      host_url: "",
+      headers: %{},
+      query: %{},
+      cookies: %{"session" => "a;b"}
+    }
+
+    assert_raise ArgumentError, ~r/RFC 6265/, fn ->
+      PetstoreClient.Api.BaseApi.invoke_api(
+        state,
+        :get,
+        "/test/echo",
+        %{},
+        %{},
+        nil,
+        ["application/json"],
+        "application/json",
+        nil,
+        auth
+      )
+    end
+
+    assert UrlCapturingApiClient.captured_url(name) == ""
     Agent.stop(name)
   end
 

@@ -182,6 +182,21 @@ class ApiKeyAuthenticatorTest {
         }
     }
 
+    /**
+     * The default toString() must mask the stored API key: the secret value
+     * must be absent and a {{secretPlaceholder}} redaction marker present.
+     */
+    @Test
+    @Tag("authapikey010")
+    @DisplayName("the string form of an API key authenticator masks the key")
+    fun theStringFormOfAnApiKeyAuthenticatorMasksTheKey() {
+        val auth = ApiKeyAuthenticator(
+            "https://api.example.com", "X-API-Key", "abc123", ApiKeyLocation.HEADER
+        )
+        val repr = auth.toString()
+        assertFalse(repr.contains("abc123"))
+        assertTrue(repr.contains("{{secretPlaceholder}}"))
+    }
 
     @Test
     @Tag("authapikey012")
@@ -282,6 +297,38 @@ class ApiKeyAuthenticatorTest {
     fun aCookieKeyAcceptsANonASCIIValue() {
         val auth = ApiKeyAuthenticator("https://api.example.com", "SESSION_ID", "clé-é", ApiKeyLocation.COOKIE)
         assertEquals(mapOf("SESSION_ID" to "clé-é"), auth.getCookieParams())
+    }
+
+    @Test
+    @Tag("authapikey025")
+    @DisplayName("generated API key scheme wrappers mask the key in their debug output")
+    fun generatedAPIKeySchemeWrappersMaskTheKeyInTheirDebugOutput() {
+        assertEquals(
+            "ApiKeyHeaderAuthenticator(host=https://api.example.com, keyParamName=X-API-Key, apiKey={{secretPlaceholder}}, location=HEADER)",
+            ApiKeyHeaderAuthenticator("https://api.example.com", "k1").toString(),
+        )
+        assertEquals(
+            "ApiKeyQueryAuthenticator(host=https://api.example.com, keyParamName=api_key, apiKey={{secretPlaceholder}}, location=QUERY)",
+            ApiKeyQueryAuthenticator("https://api.example.com", "k3").toString(),
+        )
+        val others = listOf(
+            InternalApiKeyAuthenticator("https://api.example.com", "internal-secret").toString(),
+            SessionCookieAuthenticator("https://api.example.com", "cookie-secret").toString(),
+        )
+        for (rendered in others) {
+            assertTrue(rendered.contains("apiKey={{secretPlaceholder}}"), rendered)
+            assertFalse(rendered.contains("-secret"), rendered)
+        }
+    }
+
+    @Test
+    @Tag("authapikey026")
+    @DisplayName("an API key authenticator does not leak its key in its default debug output")
+    fun anAPIKeyAuthenticatorDoesNotLeakItsKeyInItsDefaultDebugOutput() {
+        val secret = "sec" + "ret-" + "key"
+        val auth = ApiKeyAuthenticator("https://api.example.com", "X-API-Key", secret, ApiKeyLocation.HEADER)
+        assertFalse("$auth".contains(secret))
+        assertFalse(listOf(auth).toString().contains(secret))
     }
 
 
@@ -449,6 +496,15 @@ class ApiKeyAuthenticatorTest {
         assertTrue(ex.message!!.contains("{{envVarPrefix}}_API_KEY_HEADER_API_KEY"), ex.message)
     }
 
+    @Test
+    @Tag("auth006")
+    @DisplayName("an API key in a header is sent under the header name the spec declares")
+    fun anApiKeyInAHeaderIsSentUnderTheHeaderNameTheSpecDeclares() = runBlocking {
+        val auth = ApiKeyAuthenticator(
+            "https://api.example.com", "X-Declared-Key", "k-42", ApiKeyLocation.HEADER
+        )
+        assertEquals(mapOf("X-Declared-Key" to "k-42"), auth.getAuthHeaders())
+    }
 
     @Test
     @Tag("auth031")

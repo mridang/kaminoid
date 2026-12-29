@@ -137,6 +137,21 @@ void main() {
     );
 
     test(
+      'an API key in a header is sent under the header name the spec declares',
+      tags: ['auth006'],
+      () {
+        final auth = ApiKeyAuthenticator(
+          host: '/api/v3',
+          keyParamName: 'X-Api-Key',
+          apiKey: 'abc123',
+          location: ApiKeyLocation.header,
+        );
+        final headers = auth.authHeaders();
+        expect(headers['X-Api-Key'], equals('abc123'));
+      },
+    );
+
+    test(
       'a key that a provider function returns is refused when it is unusable',
       tags: ['merged085'],
       () {
@@ -194,6 +209,23 @@ void main() {
           location: ApiKeyLocation.query,
         );
         expect(queryAuth.queryParams(), equals({'api_key': 'kéy'}));
+      },
+    );
+
+    test(
+      'the string form of an API key authenticator masks the key',
+      tags: ['authapikey010'],
+      () {
+        // authenticator-secret-in-default-string-repr: the default toString()
+        // must never expose the stored API key.
+        final auth = ApiKeyAuthenticator(
+          host: '/api/v3',
+          keyParamName: 'X-Api-Key',
+          apiKey: 'abc123',
+          location: ApiKeyLocation.header,
+        );
+        expect(auth.toString(), isNot(contains('abc123')));
+        expect(auth.toString(), contains('***'));
       },
     );
   });
@@ -294,6 +326,24 @@ void main() {
             ),
           ),
         );
+      },
+    );
+
+    test(
+      'a value passed to a constructor takes precedence over the same environment variable',
+      tags: ['auth041'],
+      () {
+        final auth = ApiKeyAuthenticator(
+          host: '/api/v3',
+          keyParamName: 'api_key',
+          apiKey: 'explicit',
+          location: ApiKeyLocation.query,
+          environment: {
+            ApiKeyAuthenticator.defaultEnvironmentVariable: 'fromenv',
+          },
+        );
+
+        expect(auth.queryParams(), equals({'api_key': 'explicit'}));
       },
     );
 
@@ -672,6 +722,34 @@ void main() {
           expect(repr, contains('apiKey: ***'), reason: name);
           expect(repr, isNot(contains('abc123')), reason: name);
         });
+      },
+    );
+
+    test(
+      'generated API key scheme wrappers mask the key in their debug output',
+      tags: ['authapikey025'],
+      () {
+        builders.forEach((name, build) {
+          final repr = build('abc123').toString();
+          expect(repr, startsWith('$name('));
+          expect(repr, isNot(contains('abc123')));
+        });
+      },
+    );
+
+    test(
+      'an API key authenticator does not leak its key in its default debug output',
+      tags: ['authapikey026'],
+      () {
+        final auth = ApiKeyAuthenticator(
+          host: '/api/v3',
+          keyParamName: 'X-Api-Key',
+          apiKey: 'abc123',
+          location: ApiKeyLocation.header,
+        );
+
+        expect(auth.toString(), isNot(contains('abc123')));
+        expect('$auth', isNot(contains('abc123')));
       },
     );
 

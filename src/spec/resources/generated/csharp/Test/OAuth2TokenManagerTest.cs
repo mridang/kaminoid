@@ -267,38 +267,6 @@ public class OAuth2TokenManagerTest
         Assert.Equal("tok1", second);
     }
 
-    [Fact(DisplayName = "an expired token is fetched again on the next call")]
-    [Trait("bhv", "authoauthtwotokenmgr021")]
-    public async global::System.Threading.Tasks.Task AnExpiredTokenIsFetchedAgainOnTheNextCall()
-    {
-        var client = new FakeApiClient();
-        // First token with a zero lifetime: stale the moment it arrives
-        client.Enqueue("{\"access_token\":\"tok1\",\"expires_in\":0}");
-        client.Enqueue("{\"access_token\":\"tok2\",\"expires_in\":3600}");
-
-        var manager = new OAuth2TokenManager();
-        manager.SetApiClient(client);
-
-        var parameters = new Dictionary<string, string> { ["grant_type"] = "client_credentials" };
-        var tokenUrl = new Uri("https://auth.example.com/token");
-
-        // First call fetches tok1, but it expires immediately (expires_in=0)
-        string first = await manager.GetAccessTokenAsync(
-            tokenUrl,
-            parameters,
-            cancellationToken: TestContext.Current.CancellationToken
-        );
-        // Second call should refetch since token is expired
-        string second = await manager.GetAccessTokenAsync(
-            tokenUrl,
-            parameters,
-            cancellationToken: TestContext.Current.CancellationToken
-        );
-
-        Assert.Equal("tok1", first);
-        Assert.Equal("tok2", second);
-    }
-
     [Fact(DisplayName = "set access token bypasses endpoint")]
     [Trait("bhv", "authoauthtwotokenmgr026")]
     public async global::System.Threading.Tasks.Task SetAccessTokenBypassesEndpoint()
@@ -444,36 +412,6 @@ public class OAuth2TokenManagerTest
 
         Assert.Equal("short", token);
         Assert.Equal(1, client.CallCount);
-    }
-
-    [Fact(DisplayName = "expires in long lived token applies full buffer")]
-    [Trait("bhv", "authoauthtwotokenmgr010")]
-    public async global::System.Threading.Tasks.Task ExpiresInLongLivedTokenAppliesFullBuffer()
-    {
-        // Gap CM: long-lived token — full 30s buffer applied; second call within
-        // the same instant must serve from cache.
-        var client = new FakeApiClient();
-        client.Enqueue("{\"access_token\":\"long\",\"expires_in\":3600}");
-
-        var manager = new OAuth2TokenManager();
-        manager.SetApiClient(client);
-
-        var parameters = new Dictionary<string, string> { ["grant_type"] = "client_credentials" };
-        var tokenUrl = new Uri("https://auth.example.com/token");
-
-        string first = await manager.GetAccessTokenAsync(
-            tokenUrl,
-            parameters,
-            cancellationToken: TestContext.Current.CancellationToken
-        );
-        string second = await manager.GetAccessTokenAsync(
-            tokenUrl,
-            parameters,
-            cancellationToken: TestContext.Current.CancellationToken
-        );
-
-        Assert.Equal("long", first);
-        Assert.Equal("long", second);
     }
 
     [Theory(

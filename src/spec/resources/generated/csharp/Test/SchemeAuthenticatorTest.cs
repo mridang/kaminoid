@@ -565,6 +565,111 @@ public sealed class SchemeAuthenticatorTest
         );
     }
 
+    [Fact(DisplayName = "generated API key scheme wrappers mask the key in their debug output")]
+    [Trait("bhv", "authapikey025")]
+    public void GeneratedAPIKeySchemeWrappersMaskTheKeyInTheirDebugOutput()
+    {
+        {
+            var masked = new PetstoreClient.Auth.ApiKeyHeaderAuthenticator(
+                Host,
+                ExplicitValue("apiKey")
+            );
+            Assert.DoesNotContain(
+                ExplicitValue("apiKey"),
+                masked.ToString(),
+                StringComparison.Ordinal
+            );
+        }
+        {
+            var masked = new PetstoreClient.Auth.InternalApiKeyAuthenticator(
+                Host,
+                ExplicitValue("apiKey")
+            );
+            Assert.DoesNotContain(
+                ExplicitValue("apiKey"),
+                masked.ToString(),
+                StringComparison.Ordinal
+            );
+        }
+        {
+            var masked = new PetstoreClient.Auth.ApiKeyQueryAuthenticator(
+                Host,
+                ExplicitValue("apiKey")
+            );
+            Assert.DoesNotContain(
+                ExplicitValue("apiKey"),
+                masked.ToString(),
+                StringComparison.Ordinal
+            );
+        }
+        {
+            var masked = new PetstoreClient.Auth.SessionCookieAuthenticator(
+                Host,
+                ExplicitValue("apiKey")
+            );
+            Assert.DoesNotContain(
+                ExplicitValue("apiKey"),
+                masked.ToString(),
+                StringComparison.Ordinal
+            );
+        }
+        {
+            var masked = new PetstoreClient.Auth.ApiKeySchemeAuthenticator(
+                Host,
+                ExplicitValue("apiKey")
+            );
+            Assert.DoesNotContain(
+                ExplicitValue("apiKey"),
+                masked.ToString(),
+                StringComparison.Ordinal
+            );
+        }
+    }
+
+    [Fact(
+        DisplayName = "an empty environment token counts as unset and construction fails naming the variable"
+    )]
+    [Trait("bhv", "authbearer019")]
+    public void AnEmptyEnvironmentTokenCountsAsUnsetAndConstructionFailsNamingTheVariable()
+    {
+        foreach (string variable in PetStoreBearerAuthenticatorVariables)
+        {
+            WithEnvironment(
+                Complete(
+                    PetStoreBearerAuthenticatorVariables,
+                    PetStoreBearerAuthenticatorFields,
+                    variable,
+                    ""
+                ),
+                () =>
+                {
+                    var ex = Assert.Throws<InvalidOperationException>(() =>
+                        new PetstoreClient.Auth.PetStoreBearerAuthenticator(Host)
+                    );
+                    Assert.Contains(variable, ex.Message, StringComparison.Ordinal);
+                }
+            );
+        }
+        foreach (string variable in ServiceTokenAuthenticatorVariables)
+        {
+            WithEnvironment(
+                Complete(
+                    ServiceTokenAuthenticatorVariables,
+                    ServiceTokenAuthenticatorFields,
+                    variable,
+                    ""
+                ),
+                () =>
+                {
+                    var ex = Assert.Throws<InvalidOperationException>(() =>
+                        new PetstoreClient.Auth.ServiceTokenAuthenticator(Host)
+                    );
+                    Assert.Contains(variable, ex.Message, StringComparison.Ordinal);
+                }
+            );
+        }
+    }
+
     [Fact(DisplayName = "a credential passed explicitly wins over its environment variable")]
     [Trait("bhv", "authscheme009")]
     public void ACredentialPassedExplicitlyWinsOverItsEnvironmentVariable()
@@ -1570,6 +1675,44 @@ public sealed class SchemeAuthenticatorTest
                     );
                     Assert.Equal(
                         BasicHeader(ExplicitValue("username"), ExplicitValue("password")),
+                        auth.GetAuthHeaders()["Authorization"]
+                    );
+                }
+            );
+        }
+    }
+
+    [Fact(DisplayName = "an explicit token wins over the environment")]
+    [Trait("bhv", "authbearer018")]
+    public void AnExplicitTokenWinsOverTheEnvironment()
+    {
+        {
+            WithEnvironment(
+                Complete(PetStoreBearerAuthenticatorVariables, PetStoreBearerAuthenticatorFields),
+                () =>
+                {
+                    var auth = new PetstoreClient.Auth.PetStoreBearerAuthenticator(
+                        Host,
+                        token: ExplicitValue("token")
+                    );
+                    Assert.Equal(
+                        "Bearer " + ExplicitValue("token"),
+                        auth.GetAuthHeaders()["Authorization"]
+                    );
+                }
+            );
+        }
+        {
+            WithEnvironment(
+                Complete(ServiceTokenAuthenticatorVariables, ServiceTokenAuthenticatorFields),
+                () =>
+                {
+                    var auth = new PetstoreClient.Auth.ServiceTokenAuthenticator(
+                        Host,
+                        token: ExplicitValue("token")
+                    );
+                    Assert.Equal(
+                        "Bearer " + ExplicitValue("token"),
                         auth.GetAuthHeaders()["Authorization"]
                     );
                 }

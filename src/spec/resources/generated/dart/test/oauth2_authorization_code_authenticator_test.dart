@@ -112,6 +112,22 @@ void main() {
     );
 
     test(
+      'builds authorization url with required params',
+      tags: ['authoauthtwoauthcode006'],
+      () {
+        final auth = _createAuthenticator();
+
+        final url = auth.buildAuthorizationUrl();
+
+        expect(url, contains('response_type=code'));
+        expect(url, contains('client_id=my-client-id'));
+        expect(url, contains('redirect_uri='));
+        expect(url, contains('scope=read%20write'));
+        expect(url, startsWith('https://auth.example.com/authorize?'));
+      },
+    );
+
+    test(
       'omits an empty state from the authorization url',
       tags: ['authoauthtwoauthcode018'],
       () {
@@ -361,6 +377,41 @@ void main() {
         auth.setApiClient(client);
 
         await expectLater(auth.exchangeCode('the-code'), throwsA(same(cause)));
+      },
+    );
+
+    test(
+      'auth headers before the code exchange fail naming the exchange call to make first',
+      tags: ['authoauthtwoauthcode030'],
+      () {
+        final auth = _createAuthenticator();
+        expect(
+          () => auth.authHeaders(),
+          throwsA(
+            isA<StateError>().having(
+              (e) => e.message,
+              'message',
+              'Must call exchangeCode() before making API requests',
+            ),
+          ),
+        );
+      },
+    );
+
+    test(
+      'exchange code rejects whitespace only code',
+      tags: ['authoauthtwoauthcode011'],
+      () async {
+        // oauth-exchangecode-no-empty-code-guard: a whitespace-only code is
+        // distinct from the empty-string case and must also be rejected before
+        // any token POST is issued (code.trim().isEmpty guard).
+        final auth = _createAuthenticator();
+        auth.setApiClient(_FakeApiClient());
+
+        await expectLater(
+          auth.exchangeCode('   '),
+          throwsA(isA<ArgumentError>()),
+        );
       },
     );
 

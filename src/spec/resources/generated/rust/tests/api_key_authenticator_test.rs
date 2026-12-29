@@ -90,6 +90,23 @@ fn an_empty_or_control_character_key_or_token_is_refused_however_it_is_supplied(
     }
 }
 
+/// The default Debug representation must mask the stored API key: the secret
+/// value must be absent and a `***` redaction marker present.
+#[test]
+/* bhv: authapikey010 */
+fn the_string_form_of_an_api_key_authenticator_masks_the_key() {
+    let auth = ApiKeyAuthenticator::new(
+        "https://api.example.com",
+        "X-API-Key",
+        "abc123",
+        ApiKeyLocation::Header,
+    )
+    .unwrap();
+    let debug = format!("{:?}", auth);
+    assert!(!debug.contains("abc123"));
+    assert!(debug.contains("***"));
+}
+
 /// The redacted representation shows the non-secret fields (host, parameter
 /// name and location) and masks only the key.
 #[test]
@@ -186,6 +203,29 @@ fn wrappers_reject_an_empty_key_at_construction() {
     }
 }
 
+/// Every wrapper prints its own name around the redacted inner authenticator.
+#[test]
+/* bhv: authapikey025 */
+fn generated_api_key_scheme_wrappers_mask_the_key_in_their_debug_output() {
+    let host = "https://api.example.com";
+    assert_eq!(
+        "ApiKeyHeaderAuthenticator(ApiKeyAuthenticator { host: \"https://api.example.com\", key_param_name: \"X-API-Key\", api_key: \"***\", location: Header })",
+        format!("{:?}", ApiKeyHeaderAuthenticator::new(host, Some("secret-1")).unwrap())
+    );
+    assert_eq!(
+        "InternalApiKeyAuthenticator(ApiKeyAuthenticator { host: \"https://api.example.com\", key_param_name: \"X-Internal-Key\", api_key: \"***\", location: Header })",
+        format!("{:?}", InternalApiKeyAuthenticator::new(host, Some("secret-2")).unwrap())
+    );
+    assert_eq!(
+        "ApiKeyQueryAuthenticator(ApiKeyAuthenticator { host: \"https://api.example.com\", key_param_name: \"api_key\", api_key: \"***\", location: Query })",
+        format!("{:?}", ApiKeyQueryAuthenticator::new(host, Some("secret-3")).unwrap())
+    );
+    assert_eq!(
+        "SessionCookieAuthenticator(ApiKeyAuthenticator { host: \"https://api.example.com\", key_param_name: \"SESSION_ID\", api_key: \"***\", location: Cookie })",
+        format!("{:?}", SessionCookieAuthenticator::new(host, Some("secret-4")).unwrap())
+    );
+}
+
 /// A key is emitted only at the location it was declared for, and nowhere else.
 #[tokio::test(flavor = "multi_thread")]
 /* bhv: authapikey022 */
@@ -234,6 +274,22 @@ fn a_cookie_key_accepts_a_non_ascii_value() {
         auth.cookie_params().get("SESSION_ID"),
         Some(&"clé-ünïcødé".to_string())
     );
+}
+
+/// The key does not appear in the default debug output, neither compact nor pretty.
+#[test]
+/* bhv: authapikey026 */
+fn an_api_key_authenticator_does_not_leak_its_key_in_its_default_debug_output() {
+    let auth = ApiKeyAuthenticator::new(
+        "https://api.example.com",
+        "X-API-Key",
+        "s3cret-key",
+        ApiKeyLocation::Header,
+    )
+    .unwrap();
+    for text in [format!("{:?}", auth), format!("{:#?}", auth)] {
+        assert!(!text.contains("s3cret-key"), "{}", text);
+    }
 }
 
 /// Only ASCII whitespace counts as blank: a Unicode space is a valid key.
@@ -334,6 +390,25 @@ fn a_valid_query_api_key_is_exposed_in_the_query_parameters_and_not_in_the_heade
 /* bhv: authapikey017 */
 fn an_api_key_made_only_of_whitespace_is_refused_at_construction() {
     assert!(refusal_reason("   ", ApiKeyLocation::Cookie).contains("must not be empty"));
+}
+
+/// A key sent in a header is emitted under the header name the spec declares, and under no other name.
+#[tokio::test(flavor = "multi_thread")]
+/* bhv: auth006 */
+async fn an_api_key_in_a_header_is_sent_under_the_header_name_the_spec_declares() {
+    let auth = ApiKeyAuthenticator::new(
+        "https://api.example.com",
+        "X-Declared-Key",
+        "abc123",
+        ApiKeyLocation::Header,
+    )
+    .unwrap();
+    let headers = auth.auth_headers().await;
+    assert_eq!(
+        headers.get("X-Declared-Key").map(|s| s.as_str()),
+        Some("abc123")
+    );
+    assert!(!headers.contains_key("X-API-Key"));
 }
 
 /// A refused key is never echoed back: the error's debug form does not show the key text.

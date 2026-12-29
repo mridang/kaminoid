@@ -98,6 +98,22 @@ void main() {
     );
 
     test(
+      'an explicit token wins over the environment',
+      tags: ['authbearer018'],
+      () {
+        final auth = BearerAuthenticator(
+          host: '/api/v3',
+          token: 'explicit',
+          environment: {
+            BearerAuthenticator.defaultEnvironmentVariable: 'fromenv',
+          },
+        );
+
+        expect(auth.authHeaders()['Authorization'], equals('Bearer explicit'));
+      },
+    );
+
+    test(
       'an explicit host and token win over the environment',
       tags: ['lifecycle028'],
       () {
@@ -125,6 +141,46 @@ void main() {
         );
 
         expect(auth.authHeaders()['Authorization'], equals('Bearer other'));
+      },
+    );
+
+    test(
+      'an environment variable that is set but empty is treated as unset',
+      tags: ['auth040'],
+      () {
+        expect(
+          () => BearerAuthenticator(
+            host: '/api/v3',
+            environment: {BearerAuthenticator.defaultEnvironmentVariable: ''},
+          ),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              contains(BearerAuthenticator.defaultEnvironmentVariable),
+            ),
+          ),
+        );
+      },
+    );
+
+    test(
+      'an empty environment token counts as unset and construction fails naming the variable',
+      tags: ['authbearer019'],
+      () {
+        expect(
+          () => BearerAuthenticator(
+            host: '/api/v3',
+            environment: {BearerAuthenticator.defaultEnvironmentVariable: ''},
+          ),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              contains(BearerAuthenticator.defaultEnvironmentVariable),
+            ),
+          ),
+        );
       },
     );
 
@@ -2521,6 +2577,25 @@ void main() {
 
       expect('$auth', isNot(contains('secretvalue')));
       expect(auth.toString(), contains('BearerAuthenticator'));
+    },
+  );
+
+  test(
+    'a passed token provider is used even when the environment holds a token',
+    tags: ['auth038'],
+    () {
+      final auth = BearerAuthenticator(
+        host: '/api/v3',
+        environment: {
+          BearerAuthenticator.defaultEnvironmentVariable: 'from-env',
+        },
+        tokenProvider: () => 'from-provider',
+      );
+
+      expect(
+        auth.authHeaders()['Authorization'],
+        equals('Bearer from-provider'),
+      );
     },
   );
 

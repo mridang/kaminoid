@@ -280,6 +280,21 @@ void main() {
     );
 
     test(
+      'the string form of a basic authenticator never contains the password',
+      tags: ['authbasic005'],
+      () {
+        // authenticator-secret-in-default-string-repr: the default toString()
+        // must never expose the stored password.
+        final auth = BasicAuthenticator(
+          host: 'https://api.example.com',
+          username: 'alice',
+          password: 's3cret',
+        );
+        expect(auth.toString(), isNot(contains('s3cret')));
+      },
+    );
+
+    test(
       'the string form of the basic scheme masks the password',
       tags: ['authbasic006'],
       () {
@@ -308,6 +323,25 @@ void main() {
         expect(
           auth.authHeaders()['Authorization'],
           equals(basic('ünïcødé:pässwörd')),
+        );
+      },
+    );
+
+    test(
+      'the redacted repr shows host and username and masks the password',
+      tags: ['authbasic010'],
+      () {
+        final auth = BasicAuthenticator(
+          host: 'https://api.example.com',
+          username: 'alice',
+          password: 's3cret',
+        );
+
+        expect(
+          auth.toString(),
+          equals(
+            'BasicAuthenticator(host: https://api.example.com, username: alice, password: ***)',
+          ),
         );
       },
     );

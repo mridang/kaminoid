@@ -65,6 +65,14 @@ fn rejects_username_with_colon_at_construction() {
 }
 
 #[test]
+/* bhv: authbasic005 */
+fn the_string_form_of_a_basic_authenticator_never_contains_the_password() {
+    let auth = BasicAuthenticator::new("https://api.example.com", "alice", "s3cret").unwrap();
+    let text = format!("{:?}", auth);
+    assert!(!text.contains("s3cret"), "{}", text);
+}
+
+#[test]
 /* bhv: authbasic006 */
 fn the_string_form_of_the_basic_scheme_masks_the_password() {
     let auth = BasicAuthenticator::new("https://api.example.com", "alice", "s3cret").unwrap();
@@ -94,6 +102,18 @@ async fn non_ascii_credentials_are_encoded_with_the_utf_8_character_set() {
     assert_eq!(
         headers.get("Authorization").map(|s| s.as_str()),
         Some("Basic w7xuw69jw7hkw6k6cMOkc3N3w7ZyZA==")
+    );
+}
+
+/// The redacted representation shows the host and username and masks only the
+/// password.
+#[test]
+/* bhv: authbasic010 */
+fn the_redacted_repr_shows_host_and_username_and_masks_the_password() {
+    let auth = BasicAuthenticator::new("https://api.example.com", "alice", "s3cret").unwrap();
+    assert_eq!(
+        "BasicAuthenticator { host: \"https://api.example.com\", username: \"alice\", password: \"***\" }",
+        format!("{:?}", auth)
     );
 }
 

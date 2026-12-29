@@ -3128,6 +3128,31 @@ public class BaseApiTest {
     }
 
     @Test
+    @Tag("authintegration019")
+    @DisplayName("an invalid auth cookie fails the call before any request is sent")
+    void anInvalidAuthCookieFailsTheCallBeforeAnyRequestIsSent() throws Exception {
+      var auth = new TestAuthenticator(Map.of(), Map.of(), Map.of("session", "a;b"));
+      IllegalArgumentException error =
+          assertThrowsExactly(
+              IllegalArgumentException.class,
+              () ->
+                  api()
+                      .call(
+                          "GET",
+                          "/test/echo",
+                          new HashMap<>(),
+                          new HashMap<>(),
+                          null,
+                          new String[] {"application/json"},
+                          "application/json",
+                          JSON_NODE_TYPE,
+                          auth));
+      String message = error.getMessage();
+      assertNotNull(message);
+      assertTrue(message.contains("RFC 6265"), message);
+    }
+
+    @Test
     @Tag("authintegration009")
     @DisplayName("falls back to client level authenticator when no per call auth is supplied")
     void fallsBackToClientLevelAuthenticatorWhenNoPerCallAuthIsSupplied() throws ApiException {
@@ -3539,6 +3564,31 @@ public class BaseApiTest {
         // Response shape is irrelevant; only the outbound headers are asserted.
       }
       assertEquals("basic-cred", client.capturedHeaders.get("X-Credential"));
+    }
+
+    @Test
+    @Tag("authintegration014")
+    @DisplayName("resolves the credential of the first listed scheme the client holds")
+    void resolvesTheCredentialOfTheFirstListedSchemeTheClientHolds() {
+      var client = new CapturingApiClient();
+      var apiKeyAuth =
+          new TestAuthenticator(Map.of("X-Credential", "api-key-cred"), Map.of(), Map.of());
+      var bearerAuth =
+          new TestAuthenticator(Map.of("X-Credential", "bearer-cred"), Map.of(), Map.of());
+      var config = new Configuration("http://localhost", Map.of());
+      var petApi =
+          new PetApi(
+              client,
+              config,
+              null,
+              Map.of("petStoreBearer", bearerAuth, "apiKeyHeader", apiKeyAuth));
+      try {
+        petApi.addPet(
+            new com.example.petstore.models.Pet("rex", java.util.Set.of("https://x.invalid/rex")));
+      } catch (Exception ignored) {
+        // Response shape is irrelevant; only the outbound headers are asserted.
+      }
+      assertEquals("api-key-cred", client.capturedHeaders.get("X-Credential"));
     }
 
     @Test

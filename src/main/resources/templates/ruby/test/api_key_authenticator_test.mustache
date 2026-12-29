@@ -177,6 +177,19 @@ describe {{moduleName}}::Auth::ApiKeyAuthenticator do
     _(auth.query_params).must_equal({ 'api_key' => 'kéy' })
   end
 
+  # authenticator-secret-in-default-string-repr: the default object
+  # representation must mask the stored API key — the secret value must be
+  # absent and a *** redaction marker present.
+  # bhv: authapikey010
+  it 'the string form of an API key authenticator masks the key' do
+    auth = {{moduleName}}::Auth::ApiKeyAuthenticator.new(
+      'https://api.example.com', 'X-Api-Key', 'super-secret-key', {{moduleName}}::Auth::ApiKeyLocation::HEADER
+    )
+    _(auth.inspect).wont_include 'super-secret-key'
+    _(auth.to_s).wont_include 'super-secret-key'
+    _("#{auth}").wont_include 'super-secret-key'
+    _(auth.inspect).must_include '***'
+  end
 
   # bhv: auth012
   it 'each rejected credential raises a message that states why it was refused' do

@@ -4120,6 +4120,21 @@ mod tests {
         assert_eq!(None, host_for("oauth2"));
     }
 
+    /* The first listed scheme the client holds supplies the credential. */
+    #[test]
+    /* bhv: authintegration014 */
+    fn resolves_the_credential_of_the_first_listed_scheme_the_client_holds() {
+        let config = ConfigurationBuilder::new().base_url("http://localhost").build();
+        let mut schemes: HashMap<String, Arc<dyn crate::auth::Authenticator>> = HashMap::new();
+        schemes.insert("b".to_string(), Arc::new(NamedAuthenticator("b")));
+        schemes.insert("c".to_string(), Arc::new(NamedAuthenticator("c")));
+        let api = BaseApi::new(ScriptedClient::new(200), config, None).with_scheme_authenticators(schemes);
+
+        let host_for = |schemes: &[&str]| api.authenticator_for(schemes).map(|a| a.host().to_string());
+
+        assert_eq!(Some("b".to_string()), host_for(&["a", "b", "c"]));
+        assert_eq!(Some("c".to_string()), host_for(&["a", "c", "b"]));
+    }
 
     #[test]
     /* bhv: serialization006 */
