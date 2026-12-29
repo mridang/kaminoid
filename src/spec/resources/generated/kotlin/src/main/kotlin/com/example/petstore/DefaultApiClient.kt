@@ -95,10 +95,10 @@ class DefaultApiClient internal constructor(
     }
 
     /*
-     * Ktor's CIO engine has no API for proxy basic-auth credentials, so
-     * userinfo embedded in the proxy URL (`http://user:pass@host:port`) is
-     * silently dropped. Extract it once at construction and inject it as a
-     * Proxy-Authorization header on every outbound request below.
+     * The engine takes a proxy as a host and a port, so userinfo embedded in the
+     * proxy URL (`http://user:pass@host:port`) is extracted once at construction
+     * and sent as a Proxy-Authorization header on every outbound request below.
+     * For an https target the engine moves it to the CONNECT request.
      */
     internal val proxyAuthHeader: String? = buildProxyAuthHeader(transportOptions.proxy)
 
@@ -603,6 +603,12 @@ class DefaultApiClient internal constructor(
         for ((key, value) in mergedHeaders) {
             if (value.any { it == '\r' || it == '\n' || it == '\u0000' }) {
                 throw IllegalArgumentException("Header '$key' contains a line break or NUL byte; the value is not shown")
+            }
+            // The engine refuses these too, but its message can quote the value.
+            if (value.any { it != '\t' && it !in ' '..'~' }) {
+                throw IllegalArgumentException(
+                    "Header '$key' contains a character outside visible ASCII; the value is not shown",
+                )
             }
         }
 
@@ -1561,7 +1567,7 @@ internal class CallBudget {
 
 /**
  * The content of a request that has no body. ktor's own empty content declares a length of zero,
- * which its CIO engine writes on a DELETE; this one declares no length, so no header is sent.
+ * which a DELETE must not declare; this one declares no length.
  */
 private object NoBody : OutgoingContent.NoContent()
 
