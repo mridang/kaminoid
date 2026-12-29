@@ -2584,7 +2584,7 @@ defmodule PetstoreClient.Api.BaseApi do
   # "ApiClient has not been injected". It is handed the client's transport
   # here, like the client-level authenticator is.
   defp inject_api_client(%{__struct__: mod} = auth, api_client) when is_map(api_client) do
-    if function_exported?(mod, :set_api_client, 2) do
+    if Code.ensure_loaded?(mod) and function_exported?(mod, :set_api_client, 2) do
       mod.set_api_client(auth, api_client)
     else
       auth
@@ -2614,6 +2614,10 @@ defmodule PetstoreClient.Api.BaseApi do
        when is_map(effective_auth) and is_atom(callback) do
     case effective_auth do
       %{__struct__: mod} ->
+        # `function_exported?/3` is false for a module that is not loaded yet, and
+        # building a struct map does not load it.
+        _ = Code.ensure_loaded(mod)
+
         # Real authenticators are behaviour structs: the credential providers
         # are CALLBACK FUNCTIONS on the module, dispatched via the struct's
         # module (guarded so a struct that doesn't implement the callback
@@ -2938,7 +2942,7 @@ defmodule PetstoreClient.Auth.AllOfAuthenticator do
   end
 
   defp auth_headers_of(%{__struct__: mod} = part, context) do
-    if function_exported?(mod, :auth_headers, 2),
+    if Code.ensure_loaded?(mod) and function_exported?(mod, :auth_headers, 2),
       do: mod.auth_headers(part, context),
       else: call(part, :auth_headers)
   end
@@ -2972,7 +2976,9 @@ defmodule PetstoreClient.Auth.AllOfAuthenticator do
 
   @doc false
   def call(%{__struct__: mod} = part, callback) do
-    if function_exported?(mod, callback, 1), do: apply(mod, callback, [part]), else: nil
+    if Code.ensure_loaded?(mod) and function_exported?(mod, callback, 1),
+      do: apply(mod, callback, [part]),
+      else: nil
   end
 
   def call(part, callback), do: Map.get(part, callback)
@@ -3029,7 +3035,7 @@ defmodule PetstoreClient.Auth.AllOfTokenAuthenticator do
   end
 
   defp each_part(%{__struct__: mod} = part, function, args) do
-    if function_exported?(mod, function, length(args) + 1) do
+    if Code.ensure_loaded?(mod) and function_exported?(mod, function, length(args) + 1) do
       result = apply(mod, function, [part | args])
       if function == :set_api_client, do: result, else: part
     else

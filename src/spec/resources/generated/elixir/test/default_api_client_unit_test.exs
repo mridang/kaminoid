@@ -4888,14 +4888,22 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
       end)
 
     transport = PetstoreClient.TransportOptions.new(max_retries: 1, clock: FakeClock)
-    client = DefaultApiClient.new(transport)
 
-    assert %PetstoreClient.ApiHttpResponse{status_code: 200} =
-             DefaultApiClient.send_request(
-               client,
+    state = %{
+      config: PetstoreClient.Configuration.new(base_url: __MODULE__.RawServer.url(server, "")),
+      api_client: DefaultApiClient.new(transport)
+    }
+
+    assert {:ok, _} =
+             PetstoreClient.Api.BaseApi.invoke_api(
+               state,
                :get,
-               __MODULE__.RawServer.url(server, "/items"),
+               "/items",
                %{},
+               %{},
+               nil,
+               ["application/json"],
+               "application/json",
                nil
              )
 

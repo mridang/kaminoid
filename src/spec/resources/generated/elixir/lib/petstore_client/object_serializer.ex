@@ -147,7 +147,7 @@ defmodule PetstoreClient.ObjectSerializer do
   @spec parse_json(binary(), :floats | :decimals) ::
           {:ok, term()} | {:error, String.t() | Jason.DecodeError.t()}
   def parse_json(data, :decimals) when is_binary(data) do
-    case parse_json_with(data, :decimals) do
+    case parse_json_with(keep_scale(data), :decimals) do
       {:error, %Jason.DecodeError{}} = error ->
         case parse_json_with(data, :floats) do
           {:ok, _} = floats -> floats
@@ -160,6 +160,21 @@ defmodule PetstoreClient.ObjectSerializer do
   end
 
   def parse_json(data, :floats) when is_binary(data), do: parse_json_with(data, :floats)
+
+  # Jason reads an exponent without a fraction (`125e-5`) as `125.0e-5`, which
+  # gives the decimal a digit the sender did not write. The same number with the
+  # point moved one digit to the left (`12.5e-4`) reads with exactly the digits
+  # written. Text inside a string is left as it is.
+  @exponent_without_fraction ~r/"(?:[^"\\]++|\\.)*+"(*SKIP)(*FAIL)|(?<![0-9.])(0|[1-9][0-9]*+)[eE]([+-]?[0-9]+)/s
+
+  defp keep_scale(data) do
+    Regex.replace(@exponent_without_fraction, data, fn _number, digits, exponent ->
+      {head, last} = String.split_at(digits, -1)
+      head = if head == "", do: "0", else: head
+
+      "#{head}.#{last}e#{String.to_integer(exponent) + 1}"
+    end)
+  end
 
   defp parse_json_with(data, floats) do
     # RFC 8259 §8.1 forbids a UTF-8 BOM at the start of JSON text, but

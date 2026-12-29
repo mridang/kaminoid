@@ -278,7 +278,7 @@ defmodule PetstoreClient.EventStreamTest do
     assert error.message == "Line 2 of the JSON Lines response does not decode: the item is null"
 
     record_stream =
-      "\x1e{\"a\":1}\n\x1enull\n\x1e{\"b\":2}\n"
+      ~s(\x1e{"a":1}\n\x1enull\n\x1e{"b":2}\n)
       |> bytes()
       |> JsonLinesStream.from_source(decoder, 1024, true)
 
