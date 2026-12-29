@@ -3850,6 +3850,8 @@ describe {{moduleName}}::ObjectSerializer, 'schema defaults, nullable values, du
 end
 
 describe {{moduleName}}::ObjectSerializer, 'tuple models' do
+  parallelize_me!
+
   # bhv: serializationobject012
   it 'a tuple encodes as a JSON array of its elements in index order' do
     tuple = {{moduleName}}::Models::TestTupleModel.new(1.5, -2.25, 'north')
@@ -3894,6 +3896,8 @@ ROUND_TRIP_MODELS = %w[
 ].freeze
 
 describe {{moduleName}}::ObjectSerializer, 'three states of a PATCH body' do
+  parallelize_me!
+
   # bhv: threestate001
   it 'a PATCH body property that is left out is not written and takes no schema default' do
     _({{moduleName}}::ObjectSerializer.serialize({{moduleName}}::Models::PetProfileUpdate.new)).must_equal '{}'
@@ -3957,6 +3961,8 @@ describe {{moduleName}}::ObjectSerializer, 'three states of a PATCH body' do
 end
 
 describe {{moduleName}}::ObjectSerializer, 'round trip of every model' do
+  parallelize_me!
+
   # bhv: serialization851
   it 'a nullable property with a default that is null is written as null and reads back as null' do
     decoded = {{moduleName}}::ObjectSerializer.deserialize('{"label":null}', 'Defaults')
@@ -3984,6 +3990,8 @@ describe {{moduleName}}::ObjectSerializer, 'round trip of every model' do
 end
 
 describe {{moduleName}}::ObjectSerializer, 'union defaults' do
+  parallelize_me!
+
   # bhv: serialization852
   it 'a union value in a list and a union default serialise to the branch wire value' do
     json = {{moduleName}}::ObjectSerializer.serialize({{moduleName}}::ObjectSerializer.deserialize('{}', 'Defaults'))
