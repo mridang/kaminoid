@@ -93,6 +93,9 @@ jobs:
 
       - name: Optional end-to-end run of one language
         if: ${{ env.GROUPS_TO_RUN != '' }}
+        # A failing spec must not stop the caches from being saved: the path and Docker
+        # caches save only when the job succeeds.
+        continue-on-error: true
         run: gradle integrationTest -Pgroups="$GROUPS_TO_RUN" --no-daemon --console=plain
 
       - name: Report what was written during this run
