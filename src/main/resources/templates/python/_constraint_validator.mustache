@@ -58,9 +58,14 @@ def _join(prefix: str, name: str) -> str:
 def _is_number(value: Any) -> bool:
     """Whether a value is a number the bounds apply to.
 
-    A NaN is neither above nor below a bound, so it passes here and the serializer refuses it.
+    A NaN is a number here: it fails every bound with the message of that bound.
     """
-    return isinstance(value, (int, float, Decimal)) and not isinstance(value, bool) and not math.isnan(value)
+    return isinstance(value, (int, float, Decimal)) and not isinstance(value, bool)
+
+
+def _is_nan(value: Any) -> bool:
+    """Whether a number is a NaN; a bound check refuses it, because it is neither above nor below any bound."""
+    return bool(math.isnan(value))
 
 
 def _size(value: Any) -> int:

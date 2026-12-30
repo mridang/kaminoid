@@ -2474,8 +2474,8 @@ class BaseApi
         }
 
         if ($contentType === 'text/plain') {
-            assert(is_string($body));
-            return $body;
+            /* The shared stringify writes a bool as `true` and a date and a number in their canonical form. */
+            return $body === null ? '' : ObjectSerializer::stringify($body);
         }
 
         if ($contentType === 'application/x-www-form-urlencoded') {

@@ -184,13 +184,8 @@ open class OAuth2DeviceAuthorizationAuthenticator(
         val complete = json["verification_uri_complete"] as? JsonPrimitive
         val verificationUriComplete =
             if (complete != null && complete.isString && complete.content.isNotEmpty()) complete.content else null
-        val intervalElement: JsonElement? = json["interval"]
-        val interval =
-            if (intervalElement == null || intervalElement is JsonNull) {
-                DEFAULT_INTERVAL_SECONDS
-            } else {
-                tokenManager.parseLifetime(intervalElement)
-            }
+        // A missing, negative or malformed interval is the default of 5 seconds (D403).
+        val interval = tokenManager.parseSeconds(json["interval"]) ?: DEFAULT_INTERVAL_SECONDS
         return DeviceAuthorization(
             deviceCode,
             userCode,

@@ -320,6 +320,8 @@ func {{operationId}}OrReport(client: {{clientClassName}}{{#arguments}}, {{{decid
         print("Token request refused with status \(error.statusCode): \(error)")
     } catch let error as OAuth2TokenException {
         print("Unusable token response: \(error)")
+    } catch let error as {{rootErrorClassName}} {
+        print("SDK error: \(error)")
     }
 }
 ```{{/swiftClient.firstOperations}}

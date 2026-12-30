@@ -932,38 +932,38 @@ public sealed class OAuth2TokenManager
     /// non-positive. Accepts integers, floors floats, and parses digit strings
     /// (e.g. <c>"3600"</c> from Salesforce).
     /// </summary>
-    internal static long ParseExpiresIn(JsonElement element)
+    internal static long ParseExpiresIn(JsonElement element) => ParseSeconds(element) ?? 0L;
+
+    /// <summary>
+    /// Reads a number of seconds: an integer, a floored float or a plain decimal string, where a
+    /// value past one year is one year.
+    /// </summary>
+    /// <param name="element">The JSON element holding the value.</param>
+    /// <returns>The seconds, or <c>null</c> when the value is negative or malformed.</returns>
+    internal static long? ParseSeconds(JsonElement element)
     {
         switch (element.ValueKind)
         {
             case JsonValueKind.Number:
                 if (element.TryGetInt64(out long asInt))
                 {
-                    return Math.Clamp(asInt, 0L, MaxExpiresInSeconds);
+                    return asInt < 0 ? null : Math.Min(asInt, MaxExpiresInSeconds);
                 }
-                if (element.TryGetDouble(out double asDouble))
-                {
-                    return ClampExpiresIn(asDouble);
-                }
-                return 0L;
+                return element.TryGetDouble(out double asDouble) ? ClampSeconds(asDouble) : null;
             case JsonValueKind.String:
                 string? text = element.GetString()?.Trim();
                 if (string.IsNullOrEmpty(text) || !IsPlainDecimal(text))
                 {
-                    return 0L;
+                    return null;
                 }
-                if (
-                    double.TryParse(
-                        text,
-                        System.Globalization.NumberStyles.Float,
-                        System.Globalization.CultureInfo.InvariantCulture,
-                        out double parsed
-                    )
+                return double.TryParse(
+                    text,
+                    System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    out double parsed
                 )
-                {
-                    return ClampExpiresIn(parsed);
-                }
-                return 0L;
+                    ? ClampSeconds(parsed)
+                    : null;
             case JsonValueKind.Undefined:
             case JsonValueKind.Object:
             case JsonValueKind.Array:
@@ -971,15 +971,10 @@ public sealed class OAuth2TokenManager
             case JsonValueKind.False:
             case JsonValueKind.Null:
             default:
-                return 0L;
+                return null;
         }
     }
 
-    /// <summary>
-    /// Floors a fractional <c>expires_in</c> and caps it at
-    /// <see cref="MaxExpiresInSeconds"/>. NaN and infinity carry no lifetime,
-    /// so they give <c>0</c> (the token is treated as stale).
-    /// </summary>
     /* The string form of expires_in is a plain decimal: digits, optionally one
      * point with digits on both sides. Exponents, hex, signs, digit separators
      * and a bare trailing point are refused, so the token is not cached. */
@@ -1006,13 +1001,17 @@ public sealed class OAuth2TokenManager
         return digits > 0 && points <= 1;
     }
 
-    private static long ClampExpiresIn(double seconds)
+    /// <summary>
+    /// Floors a fractional number of seconds and caps it at <see cref="MaxExpiresInSeconds"/>. NaN,
+    /// infinity and a negative value carry no lifetime, so they give <c>null</c>.
+    /// </summary>
+    private static long? ClampSeconds(double seconds)
     {
-        if (double.IsNaN(seconds) || double.IsInfinity(seconds))
+        if (double.IsNaN(seconds) || double.IsInfinity(seconds) || seconds < 0)
         {
-            return 0L;
+            return null;
         }
-        return seconds >= MaxExpiresInSeconds ? MaxExpiresInSeconds : Math.Max(0L, (long)Math.Floor(seconds));
+        return seconds >= MaxExpiresInSeconds ? MaxExpiresInSeconds : (long)Math.Floor(seconds);
     }
 
     /// <summary>Gets the refresh token returned by the token endpoint, if any.</summary>

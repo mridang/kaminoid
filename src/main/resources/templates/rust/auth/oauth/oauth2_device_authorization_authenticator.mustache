@@ -268,10 +268,9 @@ fn parse_device_authorization(
     let device_code = required("device_code")?;
     let user_code = required("user_code")?;
     let verification_uri = required("verification_uri")?;
-    let interval = match fields.get("interval") {
-        None | Some(serde_json::Value::Null) => DEFAULT_POLL_INTERVAL_SECONDS,
-        Some(value) => parse_expires_in(Some(value)).min(MAX_EXPIRES_IN_SECONDS),
-    };
+    /* A missing, negative or malformed interval is the default of 5 seconds (D403). */
+    let interval = parse_seconds(fields.get("interval"))
+        .map_or(DEFAULT_POLL_INTERVAL_SECONDS, |seconds| seconds.min(MAX_EXPIRES_IN_SECONDS));
     Ok(DeviceAuthorization {
         device_code,
         user_code,

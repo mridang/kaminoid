@@ -260,7 +260,8 @@ module {{moduleName}}
             verification_uri: codes[2],
             verification_uri_complete: complete.is_a?(String) && !complete.empty? ? complete : nil,
             expires_in: @token_manager.lifetime_seconds(parsed['expires_in']),
-            interval: interval.nil? ? DEFAULT_INTERVAL_S : @token_manager.lifetime_seconds(interval)
+            # A missing, negative or malformed interval is the default of 5 seconds (D403).
+            interval: @token_manager.parse_seconds(interval) || DEFAULT_INTERVAL_S
           )
         end
       end
