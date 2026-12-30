@@ -5866,8 +5866,8 @@ defmodule PetstoreClient.Api.PetApiTest do
         head =
           "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nX-Rate: 9\r\nConnection: close\r\n\r\n"
 
-        :ok = :gen_tcp.send(socket, head <> ~s({"id":7,))
         Process.register(self(), :unread_body_server)
+        :ok = :gen_tcp.send(socket, head <> ~s({"id":7,))
 
         receive do
           :release -> :gen_tcp.send(socket, ~s("name":"rex","photoUrls":[]}))
