@@ -1,0 +1,18 @@
+#!/bin/sh
+# SwiftPM and swiftc call `clang` to link and to compile C targets. This shim hands the link step to
+# the system gcc and drops the flags only clang understands, so the toolchain does not ship its own
+# 137 MB clang. It cannot compile C that depends on clang semantics (swift-nio's CNIOAtomics does):
+# a package with such a target needs the `full` profile.
+set -- "$@"
+out=""; skip=0
+for a in "$@"; do
+  if [ "$skip" = 1 ]; then skip=0; continue; fi
+  case "$a" in
+    -target) skip=1; continue;;
+    --target=*|-fblocks|-fmodules|-fmodule-name=*|-fmodules-cache-path=*|-fmodule-map-file=*|\
+    -fcolor-diagnostics|-fno-color-diagnostics|-Wno-unknown-warning-option|-fuse-ld=lld) continue;;
+    @*) f="${a#@}"; t="$(mktemp)"; grep -vE '^"?(--target=|-fuse-ld=lld|-fblocks)' "$f" > "$t" 2>/dev/null; a="@$t";;
+  esac
+  out="$out '$(printf %s "$a" | sed "s/'/'\\\\''/g")'"
+done
+eval exec gcc -fuse-ld=gold -D_Nonnull= -D_Nullable= -D_Null_unspecified= -Wno-attributes -Wno-unknown-pragmas $out
