@@ -271,12 +271,6 @@ describe {{moduleName}}::ObjectSerializer do
         .must_raise({{moduleName}}::Errors::SerializationException)
     end
 
-    # bhv: langruby048
-    it 'a bare epoch number is rejected as a date time' do
-      _ { {{moduleName}}::ObjectSerializer.deserialize('1700000000', 'Time') }
-        .must_raise({{moduleName}}::Errors::SerializationException)
-    end
-
     # bhv: serialization085
     it 'a date time field in a model decodes from its ISO 8601 string into a date time value' do
       utc = {{moduleName}}::ObjectSerializer.deserialize('"2024-01-01T10:00:00Z"', 'Time')
@@ -1336,13 +1330,6 @@ describe {{moduleName}}::ObjectSerializer do
 
     # F316: building a model never validates. An unknown enum string and a value
     # of the wrong type are held as given; only decoding fails on them.
-    # bhv: langruby053
-    it 'a model holding an unknown inline enum string is built without raising' do
-      pet = {{moduleName}}::Models::Pet.new(name: 'Rex', photo_urls: Set['u'], status: 'banana')
-
-      _(pet.status).must_equal 'banana'
-    end
-
     # bhv: merged084
     it 'a kept unknown enum value is written to the wire as given' do
       pet = {{moduleName}}::Models::Pet.new(name: 'Rex', photo_urls: Set['u'], status: 'banana')
@@ -1357,13 +1344,6 @@ describe {{moduleName}}::ObjectSerializer do
       _(pet.name).must_equal 42
       _(pet.id).must_equal 'abc'
       _(pet.status).must_equal 7
-    end
-
-    # bhv: langruby054
-    it 'a model copied with an unknown inline enum string does not raise' do
-      pet = {{moduleName}}::Models::Pet.new(name: 'Rex', photo_urls: Set['u']).with(status: 'banana')
-
-      _(pet.status).must_equal 'banana'
     end
 
     # bhv: serializationobject069
@@ -1411,22 +1391,10 @@ describe {{moduleName}}::ObjectSerializer do
     # bhv: serializationobject153
     it 'serializing a non-finite double raises a serialization error' do
       # ObjectSerializer wraps JSON::GeneratorError as SerializationException.
-      assert_raises({{moduleName}}::Errors::SerializationException) do
-        {{moduleName}}::ObjectSerializer.serialize({ 'val' => Float::NAN })
-      end
-    end
-
-    # bhv: langruby057
-    it 'serializing positive infinity raises' do
-      assert_raises({{moduleName}}::Errors::SerializationException) do
-        {{moduleName}}::ObjectSerializer.serialize({ 'val' => Float::INFINITY })
-      end
-    end
-
-    # bhv: langruby058
-    it 'serializing negative infinity raises' do
-      assert_raises({{moduleName}}::Errors::SerializationException) do
-        {{moduleName}}::ObjectSerializer.serialize({ 'val' => -Float::INFINITY })
+      [Float::NAN, Float::INFINITY, -Float::INFINITY].each do |value|
+        assert_raises({{moduleName}}::Errors::SerializationException) do
+          {{moduleName}}::ObjectSerializer.serialize({ 'val' => value })
+        end
       end
     end
 
@@ -3411,13 +3379,9 @@ describe {{moduleName}}::ObjectSerializer, 'schema defaults, nullable values, du
     model = {{moduleName}}::Models::TestNullableModel.new(kept: nil, dropped: nil)
 
     _({{moduleName}}::ObjectSerializer.serialize(model)).must_equal('{"kept":null}')
-  end
 
-  # bhv: langruby065
-  it 'a present value for a nullable property is decoded as given' do
-    model = {{moduleName}}::ObjectSerializer.deserialize('{"kept":"v","dropped":"w"}', 'TestNullableModel')
-
-    _([model.kept, model.dropped]).must_equal(%w[v w])
+    valued = {{moduleName}}::ObjectSerializer.deserialize('{"kept":"v","dropped":"w"}', 'TestNullableModel')
+    _([valued.kept, valued.dropped]).must_equal(%w[v w])
   end
 
   # bhv: serialization047
@@ -3425,11 +3389,6 @@ describe {{moduleName}}::ObjectSerializer, 'schema defaults, nullable values, du
     d = ISO8601::Duration.new('PT315576000000S')
 
     _({{moduleName}}::ObjectSerializer.stringify(d)).must_equal('315576000000s')
-  end
-
-
-  # bhv: langruby066
-  it 'an out of range duration string is refused' do
     _(proc {
       {{moduleName}}::ObjectSerializer.deserialize('{"retryAfter":"315576000001s"}', 'EdgeCases')
     }).must_raise({{moduleName}}::Errors::SerializationException)

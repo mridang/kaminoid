@@ -1496,15 +1496,6 @@ void main() {
           expect(result, equals('2024-01-15'));
         },
       );
-
-      test(
-        'a date only string is preserved as written',
-        tags: ['langdart080'],
-        () {
-          // Sanity check: stringify must not reformat date-only strings.
-          expect(stringify('2024-01-15'), equals('2024-01-15'));
-        },
-      );
     });
 
     test(
@@ -1882,6 +1873,7 @@ void main() {
       'a date only or time string is passed through exactly as given without reformatting',
       tags: ['serialization042'],
       () {
+        expect(stringify('2024-01-15'), equals('2024-01-15'));
         expect(stringifyDate(DateTime.utc(2024, 1, 2)), equals('2024-01-02'));
       },
     );

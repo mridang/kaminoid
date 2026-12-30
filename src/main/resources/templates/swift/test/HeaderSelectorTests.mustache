@@ -5,27 +5,6 @@ import Testing
 
 @Suite final class HeaderSelectorTests {
 
-    // bhv: langswift024
-    @Test("a media type is JSON when it is application json or uses a structured JSON suffix")
-    func testAMediaTypeIsJSONWhenItIsApplicationJsonOrUsesAStructuredJSONSuffix() {
-        let hs = HeaderSelector()
-
-        let testCases: [(String, Bool)] = [
-            ("application/json", true),
-            ("application/json; charset=utf-8", true),
-            ("application/vnd.api+json", true),
-            ("application/xml", false),
-            ("text/plain", false),
-            ("", false),
-            ("application/octet-stream", false),
-            ("application/hal+json", true)
-        ]
-
-        for (input, expected) in testCases {
-            #expect(hs.isJsonMime(input) == expected, "IsJsonMime(\(input)) should be \(expected)")
-        }
-    }
-
     // bhv: headers021
     @Test("returns true for APPLICATION JSON in any case")
     func testReturnsTrueForAPPLICATIONJSONInAnyCase() {

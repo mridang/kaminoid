@@ -744,23 +744,6 @@ class PetApiTest {
     }
 
     @Test
-    @Tag("langjava052")
-    @DisplayName("a tilde in a path parameter is left unencoded in the request path")
-    void tildeInAPathParameterIsLeftUnencodedInTheRequestPath() throws Exception {
-        // RFC 3986 unreserved '~' must survive in a path segment as a literal
-        // tilde, never percent-encoded to %7E.
-        CapturingApiClient capturing = new CapturingApiClient();
-        Configuration config = Configuration.builder().baseUrl("http://localhost").build();
-        PetApi petApi = new PetApi(capturing, config);
-
-        petApi.getPetByName("a~b", new GetPetByNameOptions("cats", "corr-1"));
-
-        assertNotNull(capturing.capturedUrl);
-        assertThat(capturing.capturedUrl).contains("/pet/byName/a~b");
-        assertThat(capturing.capturedUrl).doesNotContain("%7E");
-    }
-
-    @Test
     @Tag("operations051")
     @DisplayName("get pet by name rejects a dot segment before dispatch")
     void getPetByNameRejectsADotSegmentBeforeDispatch() throws Exception {

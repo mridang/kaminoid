@@ -91,6 +91,7 @@ test('a date time query or path parameter keeps its full time and offset not jus
     expect($result)->toBeString();
     expect($result)->toContain('2024-01-15');
     expect($result)->toContain('10');
+    expect(ValueSerializer::serialize($dt, 'query', '\\DateTime'))->toContain('10:30:45');
 })->group('serialization118');
 
 // -- query location --
@@ -149,6 +150,7 @@ test('single element array returns single value', function (): void {
 
 test('a null array element keeps its empty slot', function (): void {
     expect(ValueSerializer::serialize([1, null, 3], 'query', 'array', 'csv'))->toBe('1,,3');
+    expect(ValueSerializer::serialize([1, null, 3], 'query', 'array', 'multi'))->toBe(['1', '', '3']);
 })->group('serializationparam001');
 
 test('array of integers stringifies elements', function (): void {
@@ -563,11 +565,6 @@ test('the time of a date time parameter that is not a date format is kept', func
     expect(ValueSerializer::serialize($dates, 'query', 'array', 'csv'))->toBe('2024-01-15T10:30:45.000+00:00');
 })->group('serializationparam048');
 
-test('a date time query value keeps its time when no date marker is present', function (): void {
-    $dt = new \DateTime('2024-01-01T10:30:45+00:00');
-    expect(ValueSerializer::serialize($dt, 'query', '\\DateTime'))->toContain('10:30:45');
-})->group('langphp038');
-
 test('a time query parameter keeps its fractional seconds when non zero', function (string $input, string $expected): void {
     $time = new \DateTimeImmutable($input);
     expect(ValueSerializer::serialize($time, 'query', 'time'))->toBe($expected);
@@ -631,12 +628,9 @@ test('a value is marked allow-reserved only when the parameter allows reserved c
     expect(ValueSerializer::encodeQueryAllowingReserved(''))->toBe('');
 })->group('serializationparam060');
 
-test('a set query parameter in csv format is joined with commas', function (): void {
-    expect(ValueSerializer::serialize(new \Ds\Set(['red', 'blue']), 'query', 'array', 'csv'))->toBe('red,blue');
-})->group('langphp986');
-
 test('a set parameter is expanded like a list', function (): void {
     expect(ValueSerializer::serialize(new \Ds\Set(['red', 'blue']), 'query', 'array', 'multi'))->toBe(['red', 'blue']);
+    expect(ValueSerializer::serialize(new \Ds\Set(['red', 'blue']), 'query', 'array', 'csv'))->toBe('red,blue');
 })->group('serializationparam083');
 
 test('an exploded styled form set expands to repeated values', function (): void {

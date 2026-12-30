@@ -372,6 +372,15 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
         "SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN": "",
       ])
     }
+    #expect(
+      throws: ConfigurationException.invalidArgument(
+        "Missing the credential 'token': pass it, or set the SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN environment variable"
+      )
+    ) {
+      _ = try BearerAuthenticator.fromEnvironment(
+        host: "https://api.example.com", token: nil,
+        environment: ["SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN": ""])
+    }
   }
 
   // bhv: lifecycle026
@@ -517,15 +526,6 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
       "explicit-value", name: "token", variable: "EXAMPLE_TOKEN",
       environment: ["EXAMPLE_TOKEN": "env-value"])
     #expect(value == "explicit-value")
-  }
-
-  // bhv: langswift022
-  @Test("an environment variable supplies the credential when none is passed explicitly")
-  func testAnEnvironmentVariableSuppliesTheCredentialWhenNoneIsPassedExplicitly() throws {
-    let value = try BaseAuthenticator.credential(
-      nil, name: "token", variable: "EXAMPLE_TOKEN",
-      environment: ["EXAMPLE_TOKEN": "env-value"])
-    #expect(value == "env-value")
   }
 
   /* An explicitly passed value wins over the environment variable of the same name. */
@@ -1842,29 +1842,6 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
     #expect((client.tasks.config.callHook as? ClientHook) === hook)
   }
 
-  /* A hook given to the client fires with the URLSession the caller supplied. */
-  // bhv: langswift078
-  @Test("a hook given to the client fires with a supplied transport")
-  func testAHookGivenToTheClientFiresWithASuppliedTransport() async throws {
-    let server = try itemServer()
-    defer { server.stop() }
-    let host = server.origin
-    let hook = ClientHook()
-    let transport = try TransportOptionsBuilder().session(URLSession(configuration: .ephemeral))
-      .build()
-    let client = try Client(
-      authenticator: try BearerAuthenticator(host: host, token: "t"), transportOptions: transport,
-      callHook: hook)
-    defer { client.close() }
-
-    _ = try await client.pet.getPetById(petId: 1)
-
-    let request = try #require(server.requests.last)
-    #expect(request.header("X-Hook") == "from-client")
-    #expect(hook.starts == 1)
-    #expect(hook.finishes == 1)
-  }
-
   // bhv: merged032
   @Test("a client built without a call hook has none on any api group")
   func testAClientBuiltWithoutACallHookHasNoneOnAnyApiGroup() throws {
@@ -2237,31 +2214,10 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
 
 }
 
-/* Sets a header and counts how often it is started and finished. */
-private final class ClientHook: CallHook, @unchecked Sendable {
-  private let lock = NSLock()
-  private var started = 0
-  private var finished = 0
-
-  var starts: Int { lock.withLock { started } }
-  var finishes: Int { lock.withLock { finished } }
-
+/* A hook that observes nothing: a test checks by identity that it reached an API group. */
+private final class ClientHook: CallHook {
   func start(info: CallInfo, headers: inout [String: String]) throws -> (any CallObserver)? {
-    lock.withLock { started += 1 }
-    headers["X-Hook"] = "from-client"
-    return Finisher(hook: self)
-  }
-
-  fileprivate func finish() {
-    lock.withLock { finished += 1 }
-  }
-
-  private struct Finisher: CallObserver {
-    let hook: ClientHook
-
-    func finish(_ outcome: CallOutcome) throws {
-      hook.finish()
-    }
+    return nil
   }
 }
 

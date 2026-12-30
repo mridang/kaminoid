@@ -28,40 +28,6 @@ import (
 	"petstore/pkg/models"
 )
 
-// An optional integer, number or boolean parameter is a pointer in the Options
-// struct; the query, header and cookie paths must send its value, not the
-// pointer address.
-// bhv: langgo103
-func TestValueSerializer_ValueSerializerSerializeStyledOptionalScalarPointersSendTheirValue(t *testing.T) {
-	t.Parallel()
-	limit := int64(5)
-	ratio := 1.5
-	flag := true
-	cases := []struct {
-		location string
-		style    string
-		value    any
-		want     string
-	}{
-		{"query", "form", &limit, "5"},
-		{"query", "form", &ratio, "1.5"},
-		{"query", "form", &flag, "true"},
-		{"header", "simple", &limit, "5"},
-		{"header", "simple", &ratio, "1.5"},
-		{"header", "simple", &flag, "true"},
-		{"cookie", "form", &limit, "5"},
-		{"cookie", "form", &flag, "true"},
-		{"query", "", &limit, "5"},
-		{"header", "", &flag, "true"},
-	}
-	for _, tc := range cases {
-		got := serializeStyled("p", tc.value, tc.location, "integer", "", tc.style, false)
-		if got != tc.want {
-			t.Errorf("%s/%q %T: got %v, want %q", tc.location, tc.style, tc.value, got, tc.want)
-		}
-	}
-}
-
 // ── SerializeValue by location ──
 
 // bhv: serializationparam096
@@ -1590,6 +1556,23 @@ func TestValueSerializer_ASetOptionalScalarParameterSendsItsValueInEveryLocation
 	}
 	if got := fmt.Sprint(toQueryValue(value, "")); got != "7" {
 		t.Errorf("expected query value 7, got %q", got)
+	}
+
+	// An optional scalar is a pointer in the Options struct; every style must
+	// send its value, not the pointer address.
+	limit, ratio, flag := int64(5), 1.5, true
+	for _, tc := range []struct{ location, style string }{
+		{"query", "form"},
+		{"query", ""},
+		{"header", "simple"},
+		{"header", ""},
+		{"cookie", "form"},
+	} {
+		for want, scalar := range map[string]any{"5": &limit, "1.5": &ratio, "true": &flag} {
+			if got := serializeStyled("p", scalar, tc.location, "integer", "", tc.style, false); got != want {
+				t.Errorf("%s/%q: got %v, want %q", tc.location, tc.style, got, want)
+			}
+		}
 	}
 }
 

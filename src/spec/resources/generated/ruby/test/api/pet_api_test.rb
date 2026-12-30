@@ -982,16 +982,6 @@ describe Petstore::Client::Api::PetApi do
   end
 
   describe 'per-operation server variables' do
-    # bhv: langruby003
-    it 'a server class built from enum valued variables resolves its URL from those values' do
-      server = Petstore::Client::Api::GetStagingPetInfoServerStagingServer.new(
-        environment: Petstore::Client::Api::GetStagingPetInfoServerEnvironment::SANDBOX,
-        version: Petstore::Client::Api::GetStagingPetInfoServerVersion::V3
-      )
-
-      _(server.url).must_equal('https://sandbox.example.com/api/v3')
-    end
-
     # bhv: servers020
     it 'a per operation server variable value outside its enum is rejected' do
       err = _(lambda {
@@ -1681,19 +1671,6 @@ describe Petstore::Client::Api::PetApi do
       _(sent).must_include "\r\n\r\nhello\r\n"
     end
 
-    # Canonical behavior 2 — optional `tags`/`note` left absent are omitted
-    # from the body entirely; only the required `nickname` is sent.
-    # bhv: langruby005
-    it 'a form urlencoded body omits optional properties that the caller did not set' do
-      api, captured = capture_request_body
-      options = Petstore::Client::Api::Options::SetPetPreferencesOptions.new(nickname: 'Rex')
-      api.set_pet_preferences(1, options)
-      sent = captured.pop
-      _(sent).must_equal 'nickname=Rex'
-      _(sent).wont_include 'tags'
-      _(sent).wont_include 'note'
-    end
-
     # Case 14 — a `format: date` form field serializes date-only (YYYY-MM-DD),
     # never as a date-time.
     # bhv: operations019
@@ -1708,6 +1685,9 @@ describe Petstore::Client::Api::PetApi do
       _(sent).wont_include '2024-01-01T'
       _(sent).wont_include '2024-01-01%20'
       _(sent).wont_include '00%3A00'
+      # The optional `tags` and `note` were not set, so they are left out.
+      _(sent).wont_include 'tags'
+      _(sent).wont_include 'note'
     end
 
     # bhv: operations075
@@ -1789,16 +1769,12 @@ describe Petstore::Client::Api::PetApi do
       end
     end
 
-    # bhv: langruby007
-    it 'a deprecated parameter is marked deprecated in options' do
-      path = String(Object.const_source_location(Petstore::Client::Api::Options::FindPetsByStatusOptions.name)&.first)
-      _(File.read(path)).must_include '# @deprecated This parameter is deprecated.'
-    end
-
     # bhv: operations032
     it 'deprecated operations parameters and models carry the deprecation marker' do
       path = String(Object.const_source_location(Petstore::Client::Models::Tag.name)&.first)
       _(File.read(path)).must_include '# @deprecated This schema is deprecated.'
+      options_path = String(Object.const_source_location(Petstore::Client::Api::Options::FindPetsByStatusOptions.name)&.first)
+      _(File.read(options_path)).must_include '# @deprecated This parameter is deprecated.'
     end
 
     # bhv: merged056

@@ -223,152 +223,6 @@ describe("ApiException", () => {
 
     // bhv: errors003
     test("every status specific error accepts an optional cause", () => {
-      const inner = new Error("inner");
-      expect(
-        new BadRequestException("boom", null, null, null, { cause: inner })
-          .cause,
-      ).toBe(inner);
-      expect(
-        new NotFoundException("boom", null, null, null, { cause: inner }).cause,
-      ).toBe(inner);
-      expect(
-        new TooManyRequestsException("boom", null, null, null, { cause: inner })
-          .cause,
-      ).toBe(inner);
-      expect(new BadRequestException("boom").cause).toBeUndefined();
-    });
-
-    // bhv: errors019
-    test("an API error carries its status in its string form", () => {
-      const err = new ApiException(500, "boom");
-      expect(err).toBeInstanceOf(Error);
-      expect(err.toString()).toContain("HTTP status code: 500");
-    });
-
-    // bhv: errors047
-    test("a typed internal server error is an API error a server error and the branded root", () => {
-      const err = new ApiException(500, "boom");
-      expect(err.name).toBe("ApiException");
-      expect(err).toBeInstanceOf(Error);
-      const typed = ApiException.fromResponse(500, null, null);
-      expect(typed).toBeInstanceOf(InternalServerErrorException);
-      expect(typed).toBeInstanceOf(ApiException);
-      expect(typed).toBeInstanceOf(ServerException);
-      expect(typed).toBeInstanceOf(OpenAPIException);
-    });
-  });
-
-  describe("unified exception hierarchy", () => {
-    // bhv: errors094
-    test("every SDK error including serialization network and OAuth errors is the root error", () => {
-      const raised = [
-        new ApiException(0, "no response"),
-        ApiException.fromResponse(404, new ResponseHeaders(), null),
-        new NetworkException("connection refused"),
-        new SerializationException("boom"),
-        new OAuth2TokenException("no access_token"),
-        new OAuth2ServerException(400, "invalid_grant", null, null, "{}"),
-      ];
-      for (const err of raised) {
-        expect(err).toBeInstanceOf(OpenAPIException);
-      }
-    });
-
-    // bhv: errors095
-    test("a typed error for a 4xx or 5xx status is found by its status class family check", () => {
-      expect(new NotFoundException("gone")).toBeInstanceOf(ClientException);
-      expect(new InternalServerErrorException("boom")).toBeInstanceOf(
-        ServerException,
-      );
-      expect(new NotFoundException("gone")).not.toBeInstanceOf(ServerException);
-    });
-
-    // The full extends chain a BadRequestException must satisfy:
-    //   BadRequestException -> ClientException -> ApiException -> OpenAPIException -> Error
-    // bhv: errors076
-    test("an error the SDK did not raise is not classified as one of its own even when wrapped", () => {
-      const wrapped = new Error("outer", {
-        cause: new ApiException(500, "inner"),
-      });
-      expect(wrapped).not.toBeInstanceOf(ApiException);
-      expect(wrapped).not.toBeInstanceOf(OpenAPIException);
-    });
-
-    // bhv: errors080
-    test("a typed HTTP error is caught by a handler for the SDK root error and keeps its status code", () => {
-      try {
-        throw ApiException.fromResponse(404, new ResponseHeaders(), null);
-      } catch (e) {
-        expect(e).toBeInstanceOf(OpenAPIException);
-        expect(e).toBeInstanceOf(ClientException);
-        expect((e as ApiException).statusCode).toBe(404);
-      }
-    });
-
-    // bhv: errors055
-    test("status error constructors default the response context to null", () => {
-      const bad = new BadRequestException();
-      expect(bad.statusCode).toBe(400);
-      expect(bad.message).toBe("");
-      expect(bad.responseHeaders).toBeNull();
-      expect(bad.responseBody).toBeNull();
-      expect(bad.errorBody).toBeNull();
-      expect(new NotFoundException("gone").responseHeaders).toBeNull();
-      const client = new ClientException(418, "teapot");
-      expect(client.statusCode).toBe(418);
-      expect(client.responseHeaders).toBeNull();
-      expect(client.responseBody).toBeNull();
-      expect(client.errorBody).toBeNull();
-      expect(new ServerException(503, "down").responseHeaders).toBeNull();
-    });
-
-    // bhv: errors006
-    test("from response maps every status to its exception", () => {
-      for (const [status, expected] of [
-        [400, BadRequestException],
-        [401, UnauthorizedException],
-        [403, ForbiddenException],
-        [404, NotFoundException],
-        [409, ConflictException],
-        [422, UnprocessableEntityException],
-        [429, TooManyRequestsException],
-        [402, PaymentRequiredException],
-        [405, MethodNotAllowedException],
-        [408, RequestTimeoutException],
-        [410, GoneException],
-        [413, PayloadTooLargeException],
-        [415, UnsupportedMediaTypeException],
-        [423, LockedException],
-        [501, NotImplementedException],
-        [502, BadGatewayException],
-        [503, ServiceUnavailableException],
-        [504, GatewayTimeoutException],
-        [500, InternalServerErrorException],
-        [599, ServerException],
-        [418, ClientException],
-        [302, ApiException],
-      ] as const) {
-        expect(ApiException.fromResponse(status, null, null).constructor).toBe(
-          expected,
-        );
-      }
-    });
-
-    // bhv: merged126
-    test("a network error reports status zero", () => {
-      const cause = new Error("socket hang up");
-      const err = new NetworkTimeoutException("timed out", { cause });
-      expect(err).toBeInstanceOf(NetworkException);
-      expect(err).toBeInstanceOf(ApiException);
-      expect(err).toBeInstanceOf(OpenAPIException);
-      expect(err.statusCode).toBe(0);
-      expect(err.cause).toBe(cause);
-      expect(err.name).toBe("NetworkTimeoutException");
-      expect(new NetworkException("refused").statusCode).toBe(0);
-    });
-
-    // bhv: langnode002
-    test("an error constructor accepts an optional cause", () => {
       for (const [, build, status] of [
         [
           "BadRequestException",
@@ -509,6 +363,136 @@ describe("ApiException", () => {
         expect(err.cause).toBe(cause);
         expect(err.statusCode).toBe(status);
       }
+      expect(new BadRequestException("boom").cause).toBeUndefined();
+    });
+
+    // bhv: errors019
+    test("an API error carries its status in its string form", () => {
+      const err = new ApiException(500, "boom");
+      expect(err).toBeInstanceOf(Error);
+      expect(err.toString()).toContain("HTTP status code: 500");
+    });
+
+    // bhv: errors047
+    test("a typed internal server error is an API error a server error and the branded root", () => {
+      const err = new ApiException(500, "boom");
+      expect(err.name).toBe("ApiException");
+      expect(err).toBeInstanceOf(Error);
+      const typed = ApiException.fromResponse(500, null, null);
+      expect(typed).toBeInstanceOf(InternalServerErrorException);
+      expect(typed).toBeInstanceOf(ApiException);
+      expect(typed).toBeInstanceOf(ServerException);
+      expect(typed).toBeInstanceOf(OpenAPIException);
+    });
+  });
+
+  describe("unified exception hierarchy", () => {
+    // bhv: errors094
+    test("every SDK error including serialization network and OAuth errors is the root error", () => {
+      const raised = [
+        new ApiException(0, "no response"),
+        ApiException.fromResponse(404, new ResponseHeaders(), null),
+        new NetworkException("connection refused"),
+        new SerializationException("boom"),
+        new OAuth2TokenException("no access_token"),
+        new OAuth2ServerException(400, "invalid_grant", null, null, "{}"),
+      ];
+      for (const err of raised) {
+        expect(err).toBeInstanceOf(OpenAPIException);
+      }
+    });
+
+    // bhv: errors095
+    test("a typed error for a 4xx or 5xx status is found by its status class family check", () => {
+      expect(new NotFoundException("gone")).toBeInstanceOf(ClientException);
+      expect(new InternalServerErrorException("boom")).toBeInstanceOf(
+        ServerException,
+      );
+      expect(new NotFoundException("gone")).not.toBeInstanceOf(ServerException);
+    });
+
+    // The full extends chain a BadRequestException must satisfy:
+    //   BadRequestException -> ClientException -> ApiException -> OpenAPIException -> Error
+    // bhv: errors076
+    test("an error the SDK did not raise is not classified as one of its own even when wrapped", () => {
+      const wrapped = new Error("outer", {
+        cause: new ApiException(500, "inner"),
+      });
+      expect(wrapped).not.toBeInstanceOf(ApiException);
+      expect(wrapped).not.toBeInstanceOf(OpenAPIException);
+    });
+
+    // bhv: errors080
+    test("a typed HTTP error is caught by a handler for the SDK root error and keeps its status code", () => {
+      try {
+        throw ApiException.fromResponse(404, new ResponseHeaders(), null);
+      } catch (e) {
+        expect(e).toBeInstanceOf(OpenAPIException);
+        expect(e).toBeInstanceOf(ClientException);
+        expect((e as ApiException).statusCode).toBe(404);
+      }
+    });
+
+    // bhv: errors055
+    test("status error constructors default the response context to null", () => {
+      const bad = new BadRequestException();
+      expect(bad.statusCode).toBe(400);
+      expect(bad.message).toBe("");
+      expect(bad.responseHeaders).toBeNull();
+      expect(bad.responseBody).toBeNull();
+      expect(bad.errorBody).toBeNull();
+      expect(new NotFoundException("gone").responseHeaders).toBeNull();
+      const client = new ClientException(418, "teapot");
+      expect(client.statusCode).toBe(418);
+      expect(client.responseHeaders).toBeNull();
+      expect(client.responseBody).toBeNull();
+      expect(client.errorBody).toBeNull();
+      expect(new ServerException(503, "down").responseHeaders).toBeNull();
+    });
+
+    // bhv: errors006
+    test("from response maps every status to its exception", () => {
+      for (const [status, expected] of [
+        [400, BadRequestException],
+        [401, UnauthorizedException],
+        [403, ForbiddenException],
+        [404, NotFoundException],
+        [409, ConflictException],
+        [422, UnprocessableEntityException],
+        [429, TooManyRequestsException],
+        [402, PaymentRequiredException],
+        [405, MethodNotAllowedException],
+        [408, RequestTimeoutException],
+        [410, GoneException],
+        [413, PayloadTooLargeException],
+        [415, UnsupportedMediaTypeException],
+        [423, LockedException],
+        [501, NotImplementedException],
+        [502, BadGatewayException],
+        [503, ServiceUnavailableException],
+        [504, GatewayTimeoutException],
+        [500, InternalServerErrorException],
+        [599, ServerException],
+        [418, ClientException],
+        [302, ApiException],
+      ] as const) {
+        expect(ApiException.fromResponse(status, null, null).constructor).toBe(
+          expected,
+        );
+      }
+    });
+
+    // bhv: merged126
+    test("a network error reports status zero", () => {
+      const cause = new Error("socket hang up");
+      const err = new NetworkTimeoutException("timed out", { cause });
+      expect(err).toBeInstanceOf(NetworkException);
+      expect(err).toBeInstanceOf(ApiException);
+      expect(err).toBeInstanceOf(OpenAPIException);
+      expect(err.statusCode).toBe(0);
+      expect(err.cause).toBe(cause);
+      expect(err.name).toBe("NetworkTimeoutException");
+      expect(new NetworkException("refused").statusCode).toBe(0);
     });
   });
 
@@ -778,15 +762,6 @@ describe("ApiException", () => {
       }
     });
 
-    // bhv: langnode001
-    test("an HTTP date in Retry-After is read as the seconds left until that moment", () => {
-      const seconds = tooMany({
-        "retry-after": new Date(Date.now() + 30_000).toUTCString(),
-      }).retryAfter;
-      expect(seconds).toBeGreaterThanOrEqual(28);
-      expect(seconds).toBeLessThanOrEqual(31);
-    });
-
     // bhv: langnode903
     test("the retry after value of an exception counts down on the injected clock", () => {
       const clock = new FakeClock(Date.UTC(2024, 0, 1, 0, 0, 0));
@@ -919,24 +894,20 @@ describe("ApiException", () => {
       expect(err.requestMethod).toBe("DELETE");
       expect(err.requestPath).toBe("/items/7");
       expect(err.message).toBe("API returned status code 404");
-    });
-
-    // bhv: langnode006
-    test("a fallback error built from a response records the request it answers", () => {
       for (const [status, expected] of [
         [418, ClientException],
         [599, ServerException],
         [200, ApiException],
       ] as const) {
-        const err = ApiException.fromResponse(
+        const fallback = ApiException.fromResponse(
           status,
           new ResponseHeaders(),
           null,
           { method: "POST", path: "/items" },
         );
-        expect(err.constructor).toBe(expected);
-        expect(err.requestMethod).toBe("POST");
-        expect(err.requestPath).toBe("/items");
+        expect(fallback.constructor).toBe(expected);
+        expect(fallback.requestMethod).toBe("POST");
+        expect(fallback.requestPath).toBe("/items");
       }
     });
 

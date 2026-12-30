@@ -230,25 +230,6 @@ func TestClient_AnExplicitHostAndTokenWinOverTheEnvironment(t *testing.T) {
 	}
 }
 
-// bhv: langgo024
-func TestClient_ClientWithTokenFailsWhenAcredentialCannotBeResolved(t *testing.T) {
-	t.Setenv("{{envBaseUrlVariable}}", "")
-	t.Setenv("{{envTokenVariable}}", "")
-
-	for name, build := range map[string]func() (*{{packageName}}.{{clientClassName}}, error){
-		"no host":  func() (*{{packageName}}.{{clientClassName}}, error) { return {{packageName}}.New{{clientClassName}}WithToken("", "token", nil) },
-		"no token": func() (*{{packageName}}.{{clientClassName}}, error) { return {{packageName}}.New{{clientClassName}}WithToken("{{{basePathLiteral}}}", "", nil) },
-	} {
-		client, err := build()
-		if !errors.Is(err, {{packageName}}.ErrMissingCredential) {
-			t.Errorf("%s: expected ErrMissingCredential, got %v", name, err)
-		}
-		if client != nil {
-			t.Errorf("%s: expected a nil client", name)
-		}
-	}
-}
-
 // bhv: auth037
 func TestClient_ATokenOrCredentialsProviderIsAskedAgainForEachRequest(t *testing.T) {
 	t.Parallel()

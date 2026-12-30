@@ -508,9 +508,9 @@ public sealed class SchemeAuthenticatorTest
     }
 
 
-    [Fact(DisplayName = "a scheme authenticator with a missing credential fails at construction naming the variable")]
-    [Trait("bhv", "langcsharp063")]
-    public void ASchemeAuthenticatorWithAMissingCredentialFailsAtConstructionNamingTheVariable()
+    [Fact(DisplayName = "when a credential is found nowhere, the missing-credential error names the variable that should have supplied it")]
+    [Trait("bhv", "misc205")]
+    public void WhenACredentialIsFoundNowhereTheMissingCredentialErrorNamesTheVariableThatShouldHaveSuppliedIt()
     {
 {{#schemeAuthTests}}
         {
@@ -523,25 +523,6 @@ public sealed class SchemeAuthenticatorTest
                 });
             }
         }
-{{/schemeAuthTests}}
-    }
-
-    [Fact(DisplayName = "a scheme authenticator given a token provider uses it over the environment variable")]
-    [Trait("bhv", "langcsharp064")]
-    public async {{builtin.Task}} ASchemeAuthenticatorGivenATokenProviderUsesItOverTheEnvironmentVariable()
-    {
-{{#schemeAuthTests}}
-{{#csBearers}}
-        {
-            {{packageName}}.Auth.IAuthenticator? auth = null;
-            WithEnvironment(Complete({{className}}Variables, {{className}}Fields), () =>
-                auth = new {{qualifiedAuthenticator}}(Host, _ => {{builtin.Task}}.FromResult("provided-token")));
-
-            Dictionary<string, string> headers = await auth!.GetAuthHeadersAsync(TestContext.Current.CancellationToken);
-
-            Assert.Equal("Bearer provided-token", headers["Authorization"]);
-        }
-{{/csBearers}}
 {{/schemeAuthTests}}
     }
 

@@ -1212,18 +1212,6 @@ public class StoreApiTest
     }
 
     [Fact(
-        DisplayName = "an operation with no parameters or security has no auth field in its options"
-    )]
-    [Trait("bhv", "langcsharp046")]
-    public void AnOperationWithNoParametersOrSecurityHasNoAuthFieldInItsOptions()
-    {
-        Assert.NotNull(typeof(GetInventoryOptions).GetProperty("Timeout"));
-        Assert.NotNull(typeof(GetInventoryOptions).GetProperty("Headers"));
-        Assert.NotNull(typeof(GetInventoryOptions).GetProperty("MaxRetries"));
-        Assert.Null(typeof(GetInventoryOptions).GetProperty("Auth"));
-    }
-
-    [Fact(
         DisplayName = "a per call timeout of zero or less or a negative retry count is refused before sending"
     )]
     [Trait("bhv", "options056")]

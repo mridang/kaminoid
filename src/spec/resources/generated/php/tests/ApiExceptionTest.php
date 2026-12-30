@@ -113,24 +113,6 @@ test('a control character in an error body appears escaped in the rendered messa
     expect((string) $ex)->toContain('Response body: one\x0D\x0Atwo');
 })->group('errors085');
 
-test('a typed error is caught by a catch of the SDK base exception class', function (): void {
-    /* Full chain: UnauthorizedException → ClientException → ApiException
-     * → OpenAPIException → \Exception. Catching the root must catch the
-     * 401 typed error. */
-    $caught = null;
-    try {
-        throw new \PetstoreClient\Errors\UnauthorizedException('unauthorized');
-    } catch (OpenAPIException $e) {
-        $caught = $e;
-    }
-
-    expect($caught)->toBeInstanceOf(\PetstoreClient\Errors\UnauthorizedException::class);
-    expect($caught)->toBeInstanceOf(ApiException::class);
-    expect($caught)->toBeInstanceOf(OpenAPIException::class);
-    assert($caught instanceof ApiException);
-    expect($caught->getStatusCode())->toBe(401);
-})->group('langphp053');
-
 test('every status specific error accepts an optional cause', function (string $class): void {
     $cause = new \RuntimeException('root cause');
 
@@ -194,7 +176,9 @@ test('a typed HTTP error is caught by a handler for the SDK root error and keeps
 
     foreach ($typed as $ex) {
         expect($ex)->toBeInstanceOf(ApiException::class);
+        expect($ex)->toBeInstanceOf(OpenAPIException::class);
     }
+    expect($typed[1]->getStatusCode())->toBe(401);
 })->group('errors080');
 
 test('a typed client error is caught by a base API error handler and chains to the root', function (): void {

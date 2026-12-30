@@ -181,6 +181,9 @@ defmodule PetstoreClient.ValueSerializerTest do
       assert PetstoreClient.ValueSerializer.serialize([1, nil, 3], :query, "array",
                collection_format: :csv
              ) == "1,,3"
+
+      assert PetstoreClient.ObjectSerializer.to_query_value(["a", nil, "c"], :csv) == "a,,c"
+      assert PetstoreClient.ObjectSerializer.to_query_value(["a", nil, "c"], :ssv) == "a  c"
     end
 
     @tag bhv: "serializationparam032"
@@ -703,22 +706,6 @@ defmodule PetstoreClient.ValueSerializerTest do
                ) ==
                  expected
       end
-    end
-
-    @tag bhv: "langelixir013"
-    test "a parameter with a null style falls back to the default style for its location" do
-      result =
-        PetstoreClient.ValueSerializer.serialize_styled(
-          "id",
-          "5",
-          :path,
-          "string",
-          nil,
-          nil,
-          false
-        )
-
-      assert result == "5"
     end
 
     @tag bhv: "serializationparam109"
@@ -1627,11 +1614,6 @@ defmodule PetstoreClient.ValueSerializerTest do
       decomposed = "é"
 
       assert PetstoreClient.ValueSerializer.serialize(decomposed, :path, "string") == "e%CC%81"
-    end
-
-    @tag bhv: "serialization109"
-    test "a string path parameter is percent encoded exactly once in the final request URL" do
-      assert PetstoreClient.ValueSerializer.encode_path_segment("a b/c") == "a%20b%2Fc"
     end
   end
 

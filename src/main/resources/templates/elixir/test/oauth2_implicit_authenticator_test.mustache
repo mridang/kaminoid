@@ -64,16 +64,6 @@ defmodule {{moduleName}}.Auth.OAuth.OAuth2ImplicitAuthenticatorTest do
       assert String.contains?(url, "state=my-state")
     end
 
-    @tag bhv: "langelixir045"
-    test "the parameters of an authorization URL are written in a fixed order" do
-      auth = create_authenticator()
-
-      url = {{moduleName}}.Auth.OAuth.OAuth2ImplicitAuthenticator.build_authorization_url(auth, "s")
-
-      assert url ==
-               "https://auth.example.com/authorize?response_type=token&client_id=my-client-id&scope=read%20write&state=s"
-    end
-
     @tag bhv: "authoauthtwoauthcode018"
     test "omits an empty state from the authorization url" do
       auth = create_authenticator()

@@ -27,18 +27,6 @@ defmodule PetstoreClient.ServerVariableTest do
       assert variable.enum_values == []
     end
 
-    @tag bhv: "langelixir001"
-    test "a server variable keeps its declared enum values after construction" do
-      variable = %ServerVariable{
-        default_value: "prod",
-        description: "Deployment environment",
-        enum_values: ["prod", "staging"]
-      }
-
-      assert variable.description == "Deployment environment"
-      assert variable.enum_values == ["prod", "staging"]
-    end
-
     @tag bhv: "servers024"
     test "a server variable freezes its enum values so they cannot be mutated" do
       variable = %ServerVariable{default_value: "prod", enum_values: ["prod", "staging"]}

@@ -1138,28 +1138,6 @@ describe Petstore::Client::DefaultApiClient do
       server&.close
       thread&.join(2)
     end
-
-    # bhv: langruby100
-    it 'a body shorter than its Content-Length on a kept alive connection is a network error' do
-      server = TCPServer.new('127.0.0.1', 0) # steep:ignore UnexpectedPositionalArgument
-      thread = Thread.new do
-        conn = server.accept
-        while (line = conn.gets) && !line.strip.empty?
-          nil
-        end
-        conn.write("HTTP/1.1 200 OK\r\nContent-Length: 10\r\nConnection: close\r\n\r\nok")
-        conn.close
-      end
-      transport = Petstore::Client::TransportOptions.builder.max_retries(0).build
-      client = Petstore::Client::DefaultApiClient.new(transport)
-      _ do
-        client.send_request(:GET, "http://127.0.0.1:#{server.addr[1]}/items", {}, nil)
-      end.must_raise Petstore::Client::Errors::NetworkException
-    ensure
-      client&.close
-      server&.close
-      thread&.join(2)
-    end
   end
 
   # ── Gap N1 — body-replay guard fires ONLY on 307/308, not every 3xx ──

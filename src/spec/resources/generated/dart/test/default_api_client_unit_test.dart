@@ -4164,6 +4164,7 @@ void main() {
         await client.sendRequest('POST', '$serverUrl/upload', {}, {
           'tags': ['alpha', 'beta', 'gamma'],
           'counts': [7, true],
+          'note': 'hello',
         });
         expect(RegExp('name="tags"').allMatches(body), hasLength(3));
         expect(body, contains('\r\n\r\nalpha\r\n'));
@@ -4174,6 +4175,8 @@ void main() {
         expect(RegExp('name="counts"').allMatches(body), hasLength(2));
         expect(body, contains('\r\n\r\n7\r\n'));
         expect(body, contains('\r\n\r\ntrue\r\n'));
+        expect(RegExp('name="note"').allMatches(body), hasLength(1));
+        expect(body, contains('\r\n\r\nhello\r\n'));
       },
     );
 
@@ -4268,27 +4271,6 @@ void main() {
           RegExp('content-type: application/json').allMatches(lower),
           hasLength(1),
         );
-      },
-    );
-
-    test(
-      'a scalar multipart field is sent as a single part',
-      tags: ['langdart043'],
-      () async {
-        String body = '';
-        final serverUrl = await mount((request) async {
-          body = await readBodyAsLatin1(request);
-          request.response
-            ..statusCode = 200
-            ..close();
-        });
-
-        final client = DefaultApiClient();
-        await client.sendRequest('POST', '$serverUrl/upload', {}, {
-          'note': 'hello',
-        });
-        expect(RegExp('name="note"').allMatches(body), hasLength(1));
-        expect(body, contains('\r\n\r\nhello\r\n'));
       },
     );
 
@@ -5737,29 +5719,34 @@ void main() {
       'a response with an encoding the SDK cannot decode is refused with the unsupported message',
       tags: ['misc285'],
       () async {
-        final transport = TransportOptionsBuilder()
-            .httpClient(
-              MockClient(
-                (request) async => http.Response.bytes(
-                  [1, 2, 3],
-                  200,
-                  headers: {'content-encoding': 'br'},
+        for (final coding in ['br', 'zstd']) {
+          final transport = TransportOptionsBuilder()
+              .httpClient(
+                MockClient(
+                  (request) async => http.Response.bytes(
+                    [1, 2, 3],
+                    200,
+                    headers: {'content-encoding': coding},
+                  ),
                 ),
-              ),
-            )
-            .build();
-        final client = DefaultApiClient(transportOptions: transport);
+              )
+              .build();
+          final client = DefaultApiClient(transportOptions: transport);
 
-        await expectLater(
-          client.sendRequest('GET', 'http://custom.test/encoded', {}, null),
-          throwsA(
-            isA<ApiException>().having(
-              (e) => e.message,
-              'message',
-              equals("Unsupported Content-Encoding 'br'"),
+          await expectLater(
+            client.sendRequest('GET', 'http://custom.test/encoded', {}, null),
+            throwsA(
+              isA<ApiException>()
+                  .having((e) => e.statusCode, 'statusCode', 200)
+                  .having(
+                    (e) => e.message,
+                    'message',
+                    equals("Unsupported Content-Encoding '$coding'"),
+                  ),
             ),
-          ),
-        );
+            reason: coding,
+          );
+        }
       },
     );
 

@@ -123,10 +123,6 @@ test('a string is written as itself in a query value', function (): void {
     expect(ObjectSerializer::toQueryValue('abc'))->toBe('abc');
 })->group('serializationobject167');
 
-test('a null element of a multi query array becomes an empty value', function (): void {
-    expect(ObjectSerializer::toQueryValue([1, null, 3], 'multi'))->toBe(['1', '', '3']);
-})->group('langphp984');
-
 // -- UUID serialization --
 
 test('UUID returns string representation', function (): void {
@@ -403,10 +399,6 @@ test('non ASCII text in a serialized string is written literally and never as un
 test('request JSON writes U 2028 U 2029 and DEL literally and escapes only quote and backslash', function (): void {
     expect(ObjectSerializer::serialize("a\u{2028}b\u{2029}c"))->toBe("\"a\u{2028}b\u{2029}c\"");
 })->group('serializationobject124');
-
-test('a forward slash in a serialized string is written without escaping', function (): void {
-    expect(ObjectSerializer::serialize('a/b'))->toBe('"a/b"');
-})->group('langphp002');
 
 test('slash angle brackets ampersand and non ASCII text are written literally in serialized output', function (): void {
     $category = new Category(1, 'https://x/y café');
@@ -903,17 +895,6 @@ test('a boolean path value is written as true or false', function (): void {
     expect(ObjectSerializer::toPathValue(false))->toBe('false');
 })->group('serializationobject166');
 
-test('a null element of a typed container is rejected', function (string $json, string $class): void {
-    expect(fn (): mixed => ObjectSerializer::deserialize($json, $class))
-        ->toThrow(\PetstoreClient\Errors\SerializationException::class, 'Null is not a valid');
-})->group('langphp983')->with([
-    'int map' => ['{"a":null}', 'Ds\Map<int>'],
-    'nested int vector' => ['[[1,null]]', 'Ds\Vector<Ds\Vector<int>>'],
-    'typed int array' => ['[null]', 'int[]'],
-    'float vector' => ['[null]', 'Ds\Vector<float>'],
-    'bool vector' => ['[null]', 'Ds\Vector<bool>'],
-]);
-
 test('rejects a null value in a map of models', function (): void {
     expect(fn (): mixed => ObjectSerializer::deserialize('{"a":null}', 'Ds\Map<Pet>'))
         ->toThrow(\PetstoreClient\Errors\SerializationException::class, 'Null is not a valid');
@@ -922,11 +903,6 @@ test('rejects a null value in a map of models', function (): void {
 test('raises serialization error for a scalar where a nested model is expected', function (): void {
     expect(ObjectSerializer::deserialize('["a",null]', 'string[]'))->toBe(['a', null]);
 })->group('serializationobject118');
-
-test('a string leaf inside a container keeps its text and is never parsed as JSON again', function (): void {
-    expect(ObjectSerializer::deserialize('["true","null","5","1.5"]', 'string[]'))
-        ->toBe(['true', 'null', '5', '1.5']);
-})->group('langphp003');
 
 test('stringify bytes is written as padded standard base64 text', function (): void {
     expect(ObjectSerializer::stringify(ObjectSerializer::encodeBase64Param('hi')))->toBe('aGk=');
@@ -960,6 +936,9 @@ test('a null element of a map of int32 or of a nested int32 array is rejected', 
     'null value in int map' => ['{"a":null}', 'Ds\Map<int>', 'int', 'null'],
     'null in nested int vector' => ['[[1,null]]', 'Ds\Vector<Ds\Vector<int>>', 'int', 'null'],
     'null in top level int vector' => ['[1,null]', 'Ds\Vector<int>', 'int', 'null'],
+    'null in typed int array' => ['[null]', 'int[]', 'int', 'null'],
+    'null in float vector' => ['[null]', 'Ds\Vector<float>', 'float', 'null'],
+    'null in bool vector' => ['[null]', 'Ds\Vector<bool>', 'bool', 'null'],
 ]);
 
 test('a required nullable property that has a value is written as given', function (): void {
@@ -1366,15 +1345,6 @@ test('an anyOf value with no matching variant raises a serialization error', fun
         ->toThrow(\UnexpectedValueException::class);
 })->group('serializationobject127');
 
-test('an any Of value that matches no variant raises an error', function (): void {
-    $candidates = [
-        fn (mixed $data): mixed => throw new \RuntimeException('no match'),
-        fn (mixed $data): mixed => throw new \RuntimeException('still no match'),
-    ];
-    expect(fn (): mixed => ObjectSerializer::resolveAnyOfAll([], $candidates))
-        ->toThrow(\UnexpectedValueException::class);
-})->group('langphp004');
-
 test('a model copy replaces the given fields and leaves the original unchanged', function (): void {
     $original = new Category(id: 1, name: 'Dogs');
 
@@ -1446,12 +1416,6 @@ test('an explicit JSON null decodes to null', function (): void {
 
     expect($decoded->note)->toBeNull();
 })->group('serializationobject049');
-
-test('a model copied with a null property holds null', function (): void {
-    $item = (new StockItem(Priority::NUMBER_2))->withAvailability(null);
-
-    expect($item->availability)->toBeNull();
-})->group('langphp979');
 
 test('an unknown integer enum value is rejected on decode', function (): void {
     expect(fn (): mixed => ObjectSerializer::deserialize('{"priority":99}', StockItem::class))
@@ -1598,11 +1562,6 @@ test('an array of byte values encodes each element to base64 in the wire array',
     \assert(is_array($data));
     expect($data['scans'])->toBe([base64_encode("scan-A\x00\xff"), base64_encode('scan-B')]);
 })->group('serializationobject222');
-
-test('a byte model field holding url safe base64 fails decoding with a serialization error', function (): void {
-    expect(fn () => ObjectSerializer::deserialize('{"seal":"-_-_"}', BinaryVault::class))
-        ->toThrow(\PetstoreClient\Errors\SerializationException::class);
-})->group('langphp079');
 
 test('a content Encoding base64 field round trips as bytes', function (): void {
     $passport = new PetPassport(biometricChip: "chip\x00\xff");
@@ -1971,6 +1930,12 @@ test('a byte array parameter is sent as one padded base64 string.', function ():
 test('base64 byte values decode only as strict RFC 4648 text including inside arrays and maps', function (): void {
     expect(fn () => ObjectSerializer::deserialize('{"data":"!!!","mimeType":"image/png"}', SetPetAvatarRequest::class))
         ->toThrow(\PetstoreClient\Errors\SerializationException::class);
+    expect(fn () => ObjectSerializer::deserialize('{"scans":["dGVzdA==","dGVzdA"]}', PetPassport::class))
+        ->toThrow(\PetstoreClient\Errors\SerializationException::class);
+    foreach (['dGVzdA', 'dGVz dA==', "dGVz\ndA==", '-_8=', '!!!!'] as $value) {
+        expect(fn () => ObjectSerializer::deserialize((string) json_encode($value), 'byte'))
+            ->toThrow(\PetstoreClient\Errors\SerializationException::class);
+    }
 })->group('serialization090');
 
 // -- unevaluatedProperties:false is enforced inside deserialize --
@@ -2030,19 +1995,6 @@ test('deserialize rejects an undeclared key on a model that forbids unevaluated 
     expect($tag->name)->toBe('x');
 })->group('serializationobject058');
 
-test('a lenient model drops undeclared keys from the decoded object', function (): void {
-    $category = ObjectSerializer::deserialize(
-        '{"id":42,"name":"Dogs","unexpectedField":{"nested":[1,2]},"another":"x"}',
-        Category::class
-    );
-
-    expect($category)->toBeInstanceOf(Category::class);
-    assert($category instanceof Category);
-    expect($category->id)->toBe(42);
-    expect($category->name)->toBe('Dogs');
-    expect(property_exists($category, 'unexpectedField'))->toBeFalse();
-})->group('langphp980');
-
 test('a strict model exposes no separate public method for its unknown key check', function (): void {
     expect((new \ReflectionMethod(StrictTag::class, 'assertNoUnknownProperties'))->isPublic())->toBeFalse();
 })->group('serialization051');
@@ -2096,13 +2048,6 @@ test('an extra key survives a full deserialize then serialize round trip', funct
 
     expect($back->additionalProperties->get('region'))->toBe('emea');
 })->group('serializationobject205');
-
-test('numeric additional properties beside named fields stay members of the same object', function (): void {
-    /** @var \Ds\Map<string, string> $extra */
-    $extra = new \Ds\Map(['0' => 'x']);
-    $meta = (new Metadata(new \DateTime('2024-01-01T00:00:00+00:00')))->withAdditionalProperties($extra);
-    expect(ObjectSerializer::serialize($meta))->toBe('{"createdAt":"2024-01-01T00:00:00.000+00:00","0":"x"}');
-})->group('langphp007');
 
 // -- Canonical #7: a nested container deep-round-trips to typed leaves --
 //
@@ -2358,6 +2303,8 @@ test('a container element holding JSON text is taken as its own value and never 
     $body = json_encode(['"' . $literal . '"'], JSON_THROW_ON_ERROR);
     expect(fn (): mixed => ObjectSerializer::deserialize($body, $leafType . '[]'))
         ->toThrow(\PetstoreClient\Errors\SerializationException::class);
+    expect(ObjectSerializer::deserialize('["true","null","5","1.5"]', 'string[]'))
+        ->toBe(['true', 'null', '5', '1.5']);
 })->group('misc086')->with([
     'DateTime' => ['DateTime', '2024-01-15T10:00:00Z'],
     'DateTimeImmutable' => ['DateTimeImmutable', '2024-01-15T10:00:00Z'],
@@ -2628,25 +2575,6 @@ test('a date time without an offset is rejected', function (string $zone): void 
 
 // -- format: byte decode is strict RFC 4648 --
 
-test('a byte field rejects base64 that is not strict RFC 4648 text', function (string $value): void {
-    $json = (string) json_encode(['thumbnail' => $value]);
-    expect(fn () => ObjectSerializer::deserialize($json, PetPassport::class))
-        ->toThrow(\PetstoreClient\Errors\SerializationException::class);
-    expect(fn () => ObjectSerializer::deserialize((string) json_encode($value), 'byte'))
-        ->toThrow(\PetstoreClient\Errors\SerializationException::class);
-})->group('langphp012')->with([
-    'unpadded' => ['dGVzdA'],
-    'embedded space' => ['dGVz dA=='],
-    'embedded newline' => ["dGVz\ndA=="],
-    'url safe alphabet' => ['-_8='],
-    'not base64' => ['!!!!'],
-]);
-
-test('a byte list element rejects base64 that is not strict RFC 4648 text', function (): void {
-    expect(fn () => ObjectSerializer::deserialize('{"scans":["dGVzdA==","dGVzdA"]}', PetPassport::class))
-        ->toThrow(\PetstoreClient\Errors\SerializationException::class);
-})->group('langphp013');
-
 test('a non standard base64 value is rejected on decode', function (string $value): void {
     $json = (string) json_encode(['thumbnail' => $value]);
 
@@ -2655,6 +2583,7 @@ test('a non standard base64 value is rejected on decode', function (string $valu
 })->group('serializationobject207')->with([
     'unpadded' => ['dGVzdA'],
     'embedded space' => ['dGVz dA=='],
+    'embedded newline' => ["dGVz\ndA=="],
     'url safe alphabet' => ['-_8='],
     'not base64' => ['!!!!'],
 ]);
@@ -3588,10 +3517,6 @@ test('an enum value outside the declared members including a wrong case match ra
 test('a parameter with no declared style uses the default style for its location', function (): void {
     expect(rawurlencode(ObjectSerializer::toPathValue('hello world')))->toBe('hello%20world');
 })->group('serialization108');
-
-test('a string path parameter is percent encoded exactly once in the final request URL', function (): void {
-    expect(rawurlencode(ObjectSerializer::toPathValue('a%b')))->toBe('a%25b');
-})->group('serialization109');
 
 test('an absent or null value is sent as null in the query and as an empty value elsewhere', function (): void {
     expect(ObjectSerializer::toPathValue(null))->toBe('');

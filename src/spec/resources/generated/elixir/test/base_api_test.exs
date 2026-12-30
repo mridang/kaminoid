@@ -1107,28 +1107,17 @@ defmodule PetstoreClient.Api.BaseApiTest do
   end
 
   @tag bhv: "merged124"
-  test "a nested multipart part ends with its closing delimiter and the line break of the part" do
+  test "a nested multipart part keeps the property order and ends with its closing delimiter and a blank line" do
+    fields = %PetstoreClient.Models.Medication{drug_name: "1", dosage: "2"}
     nested = PetstoreClient.ValueSerializer.nested_encoding(%{}, [], nil)
-
-    part =
-      PetstoreClient.ValueSerializer.encoded_part(%{"a" => "1"}, "multipart/mixed", [], nested)
-
+    part = PetstoreClient.ValueSerializer.encoded_part(fields, "multipart/mixed", [], nested)
     body = PetstoreClient.DefaultApiClient.build_multipart_body([{"meta", part}], "BOUNDARY")
 
     assert [_, inner] = Regex.run(~r/boundary=([0-9a-f-]{36})\r\n/, body)
     assert body =~ "--#{inner}--\r\n\r\n--BOUNDARY--\r\n"
-  end
 
-  @tag bhv: "langelixir104"
-  test "the properties of a nested multipart part follow the declaration order of the model" do
-    category = %PetstoreClient.Models.Category{id: 2, name: "c"}
-    pet = %PetstoreClient.Models.Pet{id: 1, name: "x", category: category, photo_urls: []}
-    nested = PetstoreClient.ValueSerializer.nested_encoding(%{}, [], nil)
-    part = PetstoreClient.ValueSerializer.encoded_part(pet, "multipart/mixed", [], nested)
-    body = PetstoreClient.DefaultApiClient.build_multipart_body([{"meta", part}], "BOUNDARY")
-
-    {first, _length} = :binary.match(body, "name=\"id\"")
-    {second, _length} = :binary.match(body, "name=\"category\"")
+    {first, _length} = :binary.match(body, "name=\"drugName\"")
+    {second, _length} = :binary.match(body, "name=\"dosage\"")
     assert first < second
   end
 
@@ -2566,19 +2555,6 @@ defmodule PetstoreClient.Api.BaseApiTest do
     end
   end
 
-  @tag bhv: "langelixir032"
-  test "a multipart filename containing a carriage return or line feed raises an argument error" do
-    error =
-      assert_raise ArgumentError, fn ->
-        PetstoreClient.DefaultApiClient.build_content_disposition(
-          "file",
-          "a\r\nX-Injected: yes"
-        )
-      end
-
-    assert error.message == "multipart filename must not contain CR, LF, or NUL characters"
-  end
-
   @tag bhv: "serializationwire061"
   test "a multipart filename with an embedded quote is backslash escaped" do
     disposition =
@@ -2637,33 +2613,6 @@ defmodule PetstoreClient.Api.BaseApiTest do
            ) == "é"
 
     assert PetstoreClient.DefaultApiClient.decode_text_body("é", "text/plain") == "é"
-  end
-
-  # WAVE F: a BOM-less utf-16 response body must decode as big-endian per
-  # RFC 2781. The bytes 00 50 00 65 00 74 are "Pet" in UTF-16BE; the same
-  # bytes read little-endian would be a different (CJK) string, so decoding
-  # to exactly "Pet" proves the big-endian default. Erlang's bare :utf16
-  # encoding atom is {:utf16, :big}, so this SDK already honours the rule.
-  @tag bhv: "langelixir034"
-  test "text decoded as UTF 16 without a byte order mark is read as big endian" do
-    bytes = <<0x00, 0x50, 0x00, 0x65, 0x00, 0x74>>
-
-    result =
-      PetstoreClient.DefaultApiClient.decode_text_body(
-        bytes,
-        "text/plain; charset=utf-16"
-      )
-
-    assert result == "Pet"
-
-    # Prove the choice: the same bytes read little-endian are NOT "Pet".
-    little =
-      PetstoreClient.DefaultApiClient.decode_text_body(
-        bytes,
-        "text/plain; charset=utf-16le"
-      )
-
-    refute little == "Pet"
   end
 
   @tag bhv: "serializationwire008"
@@ -3577,16 +3526,6 @@ defmodule PetstoreClient.Api.BaseApiTest do
                      "Category"
                    )
                  end
-  end
-
-  # apiresponse-body-nullable-elixir: ApiHttpResponse.body is non-null (a
-  # guaranteed string, defaulting to ""), matching the other 11 SDKs —
-  # callers never need to nil-check it.
-  @tag bhv: "langelixir035"
-  test "a response body defaults to an empty string not null when none is received" do
-    resp = %PetstoreClient.ApiHttpResponse{status_code: 204, headers: %{}}
-    assert resp.body == ""
-    assert is_binary(resp.body)
   end
 
   # Typed error body accessor (item #7)
@@ -4863,7 +4802,9 @@ defmodule PetstoreClient.Api.BaseApiTest do
       assert PetstoreClient.Api.BaseApi.retryable_status?(status)
     end
 
-    refute PetstoreClient.Api.BaseApi.retryable_status?(501)
+    for status <- [200, 301, 400, 401, 404, 422, 501, 600] do
+      refute PetstoreClient.Api.BaseApi.retryable_status?(status)
+    end
   end
 
   @tag bhv: "retries024"
@@ -5148,6 +5089,16 @@ defmodule PetstoreClient.Api.BaseApiTest do
     assert settings[:timeout] == 1000
     assert settings[:max_retries] == 4
     assert settings[:headers] == %{"X-Client" => "kept"}
+
+    assert PetstoreClient.Api.BaseApi.call_settings(%{timeout: 5, other: 1}, timeout: 9) == [
+             timeout: 9
+           ]
+
+    assert PetstoreClient.Api.BaseApi.call_settings(nil, []) == []
+
+    assert PetstoreClient.Api.BaseApi.call_settings(nil, headers: [{:"x-a", 1}]) == [
+             headers: %{"x-a" => "1"}
+           ]
   end
 
   @tag bhv: "misc052"
@@ -5228,20 +5179,6 @@ defmodule PetstoreClient.Api.BaseApiTest do
 
       assert options.message == call.message
     end
-  end
-
-  @tag bhv: "langelixir037"
-  test "call settings are read from the options with explicit options winning" do
-    options = %{timeout: 5, headers: %{"a" => "1"}, max_retries: nil, other: 1}
-
-    assert Enum.sort(PetstoreClient.Api.BaseApi.call_settings(options, timeout: 9)) ==
-             [headers: %{"a" => "1"}, timeout: 9]
-
-    assert PetstoreClient.Api.BaseApi.call_settings(nil, []) == []
-
-    assert PetstoreClient.Api.BaseApi.call_settings(nil, headers: [{:"x-a", 1}]) == [
-             headers: %{"x-a" => "1"}
-           ]
   end
 
   @tag bhv: "retries009"
@@ -5331,21 +5268,13 @@ defmodule PetstoreClient.Api.BaseApiTest do
     )
   end
 
-  @tag bhv: "langelixir038"
-  test "each 2xx status decodes as the response type declared for that status" do
+  @tag bhv: "misc079"
+  test "operations declaring different body types per success status decode each by its own status" do
     return_type = {"Tag", [{"200", "Category"}, {"201", "Tag"}, {"2XX", "Category"}]}
 
     assert {:ok, %PetstoreClient.Models.Category{id: 1, name: "x"}} = decode_as(return_type, 200)
     assert {:ok, %PetstoreClient.Models.Tag{id: 1, name: "x"}} = decode_as(return_type, 201)
     assert {:ok, %PetstoreClient.Models.Category{id: 1, name: "x"}} = decode_as(return_type, 202)
-  end
-
-  @tag bhv: "langelixir039"
-  test "a 2xx status that no response row names decodes as the union type" do
-    return_type = {"Tag", [{"200", "Category"}]}
-
-    assert {:ok, %PetstoreClient.Models.Category{}} = decode_as(return_type, 200)
-    assert {:ok, %PetstoreClient.Models.Tag{}} = decode_as(return_type, 201)
   end
 
   @tag bhv: "unions036"
@@ -5380,13 +5309,6 @@ defmodule PetstoreClient.Api.BaseApiTest do
                send_thing(retry_state([status, 200], clock: RecordingClock), :get)
 
       assert [_only] = attempts()
-    end
-  end
-
-  @tag bhv: "langelixir906"
-  test "the retryable status check refuses statuses outside the retryable set" do
-    for status <- [200, 301, 400, 401, 404, 422, 501, 600] do
-      refute PetstoreClient.Api.BaseApi.retryable_status?(status)
     end
   end
 

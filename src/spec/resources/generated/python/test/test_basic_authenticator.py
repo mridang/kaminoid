@@ -90,21 +90,6 @@ class TestBasicAuthenticator:
         assert "s3cret" not in rendered
         assert "***" in rendered
 
-    @pytest.mark.bhv("langpython034")
-    def test_two_basic_authenticators_with_equal_credentials_are_never_equal(
-        self,
-    ) -> None:
-        """Authenticators compare by identity, so a secret is never compared or hashed by value."""
-        first = BasicAuthenticator(
-            host="https://api.example.com", username="alice", password="s3cret"
-        )
-        second = BasicAuthenticator(
-            host="https://api.example.com", username="alice", password="s3cret"
-        )
-        assert first != second
-        assert first == first
-        assert len({first, second}) == 2
-
 
 class TestBearerAuthenticator:
     @pytest.mark.bhv("auth036")

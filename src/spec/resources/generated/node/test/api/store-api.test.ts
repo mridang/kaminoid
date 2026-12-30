@@ -419,7 +419,7 @@ describe("StoreApi nested container deserialization", () => {
   });
 
   // bhv: merged180
-  test("a matrix parameter element of the wrong type is rejected", async () => {
+  test("a response element of the wrong type raises a serialization error", async () => {
     for (const [, body] of [
       ["a quoted number", '[[1,"2"]]'],
       ["a fractional number", "[[1,2.5]]"],
@@ -430,10 +430,6 @@ describe("StoreApi nested container deserialization", () => {
         SerializationException,
       );
     }
-  });
-
-  // bhv: langnode018
-  test("an inventory parameter element of the wrong type is rejected", async () => {
     for (const [, body] of [
       ["a quoted number", '{"available":"5"}'],
       ["a fractional number", '{"available":5.5}'],
@@ -733,17 +729,6 @@ describe("StoreApi content-encoded query parameters", () => {
       "labels",
       "at",
     ]);
-  });
-
-  // bhv: langnode016
-  test("a set parameter is expanded like an array in a query", async () => {
-    const url = await captureRequest((s) =>
-      s.searchStore({ labels: new Set(["red", "blue"]) }),
-    );
-
-    expect(
-      new URL(url, "http://localhost").searchParams.getAll("labels").sort(),
-    ).toEqual(["blue", "red"]);
   });
 
   // bhv: misc241

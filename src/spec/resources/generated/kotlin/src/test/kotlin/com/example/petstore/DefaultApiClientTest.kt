@@ -598,9 +598,9 @@ class DefaultApiClientTest {
         }
 
         @Test
-        @Tag("langkotlin023")
-        @DisplayName("a redirect whose Location header cannot be parsed returns the redirect response itself")
-        fun aRedirectWhoseLocationHeaderCannotBeParsedReturnsTheRedirectResponseItself() {
+        @Tag("redirects010")
+        @DisplayName("a 3xx whose location is absent or unparseable comes back as the redirect response")
+        fun a3xxWhoseLocationIsAbsentOrUnparseableComesBackAsTheRedirectResponse() {
             val chasmUrl = ChasmContainer.getBaseUrl()
             val transport =
                 TransportOptions

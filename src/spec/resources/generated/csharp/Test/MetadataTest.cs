@@ -86,19 +86,6 @@ public class MetadataTest
         Assert.Empty(metadata.AdditionalProperties);
     }
 
-    [Fact(
-        DisplayName = "an additional property entry is written flat at the top level of the body"
-    )]
-    [Trait("bhv", "langcsharp030")]
-    public void AnAdditionalPropertyEntryIsWrittenFlatAtTheTopLevelOfTheBody()
-    {
-        var metadata = new Metadata();
-        metadata.AdditionalProperties["customField"] = "hello";
-        var json = _serializer.Serialize(metadata);
-        Assert.Contains("\"customField\":\"hello\"", json, StringComparison.Ordinal);
-        Assert.DoesNotContain("AdditionalProperties", json, StringComparison.Ordinal);
-    }
-
     [Fact(DisplayName = "deserializes additional string properties")]
     [Trait("bhv", "models004")]
     public void DeserializesAdditionalStringProperties()

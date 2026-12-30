@@ -1531,24 +1531,22 @@ describe {{moduleName}}::Auth::OAuth::OAuth2DeviceAuthorizationAuthenticator do
       auth.poll_for_token(device_authorization, cancellation_token: token)
     end
     _(client.bodies.length).must_equal 1
-  end
 
-  # bhv: langruby117
-  it 'cancelling the client level token ends the wait of a device poll' do
-    token = {{moduleName}}::CancellationToken.new
-    transport = {{moduleName}}::TransportOptions.builder.cancellation_token(token).build
-    auth = {{moduleName}}::Auth::OAuth::OAuth2DeviceAuthorizationAuthenticator.new(
+    # The token of the client ends the wait of a poll in the same way.
+    client_token = {{moduleName}}::CancellationToken.new
+    transport = {{moduleName}}::TransportOptions.builder.cancellation_token(client_token).build
+    waiting = {{moduleName}}::Auth::OAuth::OAuth2DeviceAuthorizationAuthenticator.new(
       'https://api.example.com', 'device_client', 'https://auth.example.com/device', 'https://auth.example.com/token', []
     )
-    auth.api_client = {{moduleName}}::DefaultApiClient.new(transport)
+    waiting.api_client = {{moduleName}}::DefaultApiClient.new(transport)
     failure = nil
     poller = Thread.new do
-      auth.poll_for_token(device_authorization(interval: 60))
+      waiting.poll_for_token(device_authorization(interval: 60))
     rescue {{moduleName}}::Errors::CancelledException => e
       failure = e
     end
     sleep 0.01 until poller.status == 'sleep'
-    token.cancel
+    client_token.cancel
     poller.join(5)
     _(failure).must_be_kind_of {{moduleName}}::Errors::CancelledException
   end

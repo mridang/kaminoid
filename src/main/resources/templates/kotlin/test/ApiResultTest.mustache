@@ -43,16 +43,6 @@ class ApiResultTest {
     }
 
     @Test
-    @Tag("langkotlin004")
-    @DisplayName("two result values with equal fields compare equal and hash alike")
-    fun twoResultValuesWithEqualFieldsCompareEqualAndHashAlike() {
-        val a = ApiResult(200, "x", "raw", ResponseHeaders.of(mapOf("h" to listOf("v"))))
-        val b = ApiResult(200, "x", "raw", ResponseHeaders.of(mapOf("h" to listOf("v"))))
-        assertEquals(a, b)
-        assertEquals(a.hashCode(), b.hashCode())
-    }
-
-    @Test
     @Tag("serialization079")
     @DisplayName("copying a model with named changes returns a new instance with only those fields changed")
     fun copyingAModelWithNamedChangesReturnsANewInstanceWithOnlyThoseFieldsChanged() {

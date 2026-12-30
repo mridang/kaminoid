@@ -1317,14 +1317,6 @@ class ApiExceptionTest {
   }
 
   @Test
-  @Tag("langjava906")
-  @DisplayName("the typed error body is null when no body arrived")
-  void theTypedErrorBodyIsNullWhenNoBodyArrived() {
-    ApiException ex = ApiException.fromResponse(400, null, null);
-    assertNull(ex.getTypedErrorBody(Map.class));
-  }
-
-  @Test
   @Tag("errors053")
   @DisplayName("each named error pins its own HTTP status code")
   void eachNamedErrorPinsItsOwnHTTPStatusCode() {

@@ -1484,6 +1484,17 @@ describe("ValueSerializer", () => {
       expect(
         ValueSerializer.stringifyDates(new Set(["2024-01-15", "2024-02-01"])),
       ).toEqual(["2024-01-15", "2024-02-01"]);
+      expect(
+        ValueSerializer.serializeStyled(
+          "labels",
+          new Set(["red", "blue"]),
+          "query",
+          "array",
+          null,
+          "form",
+          true,
+        ),
+      ).toEqual(["red", "blue"]);
     });
 
     // bhv: serialization044

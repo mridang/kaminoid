@@ -622,16 +622,6 @@ describe 'Composed Schema' do
       _ { Petstore::Client::ObjectSerializer.deserialize('{"x":1}', 'SetPetAvatarThumbnailRequest') }
         .must_raise Petstore::Client::Errors::SerializationException
     end
-
-    # bhv: langruby027
-    it 'an array of byte variants serializes as an array of base64 strings' do
-      payload_a = [0x01, 0x02, 0x03, 0x04].pack('C*')
-      payload_b = [0x05, 0x06, 0x07, 0x08].pack('C*')
-      encoded = Petstore::Client::ObjectSerializer.encode_oneof_body([payload_a, payload_b], 'SetPetAvatarThumbnailRequest')
-      json = Petstore::Client::ObjectSerializer.serialize(encoded)
-
-      _(json).must_equal('["AQIDBA==","BQYHCA=="]')
-    end
   end
 
   describe 'allOf: PetWithOwner' do

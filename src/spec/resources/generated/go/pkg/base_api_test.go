@@ -279,7 +279,7 @@ func TestBaseApi_AModelSentAsAMultipartPartUsesItsWirePropertyNamesAndTheSDKDate
 // bhv: serialization123
 func TestBaseApi_AMultipartNameWithACarriageReturnLineFeedOrNULIsRefusedAndAQuoteIsEscaped(t *testing.T) {
 	t.Parallel()
-	for _, name := range []string{"a\r\nb", "a\x00b"} {
+	for _, name := range []string{"a\r\nb", "a\rb", "a\nb", "a\x00b"} {
 		if err := validateMultipartFieldName(name); err == nil {
 			t.Errorf("field name %q: expected rejection", name)
 		}

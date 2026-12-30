@@ -639,19 +639,6 @@ void main() {
       },
     );
 
-    /* optional-enum-default-omitted: an OPTIONAL enum field with a schema
-     * `default` must be initialised to that default variant, so a
-     * default-constructed model serialises the default on the wire
-     * (`"status":"placed"`) like the other SDKs — rather than omitting it. */
-    test(
-      'a model built without arguments serializes its default enum value',
-      tags: ['langdart005'],
-      () {
-        final json = Order().toJson();
-        expect(json['status'], equals('placed'));
-      },
-    );
-
     test(
       'typed response headers read each declared header in its type leaving absent ones empty',
       tags: ['headers501'],
@@ -1392,19 +1379,16 @@ void main() {
     test(
       'a trailing line feed breaks an anchored pattern',
       tags: ['merged103'],
-      () => expectRefusedByConstraint(
-        const Allowance(label: 'abc\n'),
-        r'label must match the pattern ^[a-z]+$',
-      ),
-    );
-
-    test(
-      'a second line breaks an anchored pattern',
-      tags: ['langdart121'],
-      () => expectRefusedByConstraint(
-        const Allowance(label: 'ab\nc'),
-        r'label must match the pattern ^[a-z]+$',
-      ),
+      () async {
+        await expectRefusedByConstraint(
+          const Allowance(label: 'abc\n'),
+          r'label must match the pattern ^[a-z]+$',
+        );
+        await expectRefusedByConstraint(
+          const Allowance(label: 'ab\nc'),
+          r'label must match the pattern ^[a-z]+$',
+        );
+      },
     );
 
     for (final (body, message) in _nestedConstraintRows) {

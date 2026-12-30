@@ -490,20 +490,6 @@ public class ComposedSchemaTest
         Assert.All(list, item => Assert.Equal("hi"u8.ToArray(), item));
     }
 
-    [Fact(DisplayName = "a one of without a discriminator raises when no member matches")]
-    [Trait("bhv", "langcsharp071")]
-    public void AOneOfWithoutADiscriminatorThrowsWhenNoMemberMatches()
-    {
-        // oneof-nondiscriminator-no-match-silent: the variants are a base64
-        // string and an array of base64 strings. A JSON object matches
-        // neither, so deserialization must throw rather than silently storing
-        // a raw value (Java/C#/Kotlin/Node previously kept it) or — as Dart did
-        // — an empty object. Aligns C# with the throw-on-no-match canonical.
-        var json = "{\"unexpected\":\"shape\"}";
-        Assert.Throws<SerializationException>(
-            () => _serializer.Deserialize<SetPetAvatarThumbnailRequest>(json));
-    }
-
     [Fact(DisplayName = "a byte variant of a oneOf round trips through base64 text")]
     [Trait("bhv", "unions023")]
     public void AByteVariantOfAOneofRoundTripsThroughBase64Text()

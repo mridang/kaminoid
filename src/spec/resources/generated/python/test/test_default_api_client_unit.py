@@ -1872,6 +1872,14 @@ class TestContentLengthStrippedOnRedirect:
         )
         assert not any(k.lower() == "content-type" for k in followup_headers)
 
+        for status in (301, 302, 303):
+            calls = self._redirect_once(status, "POST")
+            assert calls[0][2]["Content-Length"] == "0"
+            assert calls[1][0] == "GET"
+            assert not any(
+                k.lower() in ("content-length", "content-type") for k in calls[1][2]
+            )
+
     def _redirect_once(self, status: int, method: str) -> list[Any]:
         class _Pool:
             headers = HTTPHeaderDict()
@@ -1893,17 +1901,6 @@ class TestContentLengthStrippedOnRedirect:
             method, "https://example.com/start", {"Content-Type": "application/json"}
         )
         return pool.calls
-
-    @pytest.mark.bhv("langpython068")
-    def test_status_302_bodyless_post_to_get_drops_the_zero_content_length(
-        self,
-    ) -> None:
-        calls = self._redirect_once(302, "POST")
-        assert calls[0][2]["Content-Length"] == "0"
-        assert calls[1][0] == "GET"
-        assert not any(k.lower() == "content-length" for k in calls[1][2]), (
-            f"a demoted GET must not send Content-Length; got {calls[1][2]!r}"
-        )
 
     @pytest.mark.bhv("redirects042")
     def test_a_307_redirect_of_a_bodyless_post_stays_a_post_and_sends_content_length_zero(
@@ -2278,9 +2275,31 @@ class TestRedirectLocationResolution:
             == "FILE:///etc/passwd"
         )
 
-    @pytest.mark.bhv("langpython074")
-    def test_unparseable_location_resolves_to_none(self) -> None:
+    @pytest.mark.bhv("redirects010")
+    def test_a_3xx_whose_location_is_absent_or_unparseable_comes_back_as_the_redirect_response(
+        self,
+    ) -> None:
         assert DefaultApiClient._resolve_url(self.BASE, "http://[bad") is None
+
+        class _Pool:
+            headers = HTTPHeaderDict()
+
+            def __init__(self, reply: dict[str, str]) -> None:
+                self.reply = reply
+                self.calls = 0
+
+            def request(self, method: str, url: str, **kwargs: Any) -> Any:
+                self.calls += 1
+                return _FakeResp(302, self.reply)
+
+        for reply in ({}, {"location": "http://[bad"}):
+            pool = _Pool(reply)
+            transport = TransportOptions.builder().follow_redirects(True).build()
+            response = DefaultApiClient(transport, pool_manager=pool).send_request(
+                "GET", self.BASE, {}, None
+            )
+            assert response.status_code == 302
+            assert pool.calls == 1
 
 
 class TestConnectionPoolSizing:
@@ -3539,22 +3558,20 @@ class TestInjectedPoolManager:
     def teardown_class(cls) -> None:
         cls.server.shutdown()
 
-    @pytest.mark.bhv("langpython261")
-    def test_the_pool_manager_of_the_transport_options_sends_the_requests(self) -> None:
-        pool = _RecordingPool()
-        client = DefaultApiClient(TransportOptions.builder().pool_manager(pool).build())
-
-        response = client.send_request("GET", f"{self.base_url}/echo", {}, None)
-
-        assert response.status_code == 200
-        assert pool.requests == [f"{self.base_url}/echo"]
-
     @pytest.mark.bhv("transport092")
     def test_a_caller_supplied_http_client_or_connection_pool_receives_the_sdks_request(
         self,
     ) -> None:
         pool = _RecordingPool()
         client = DefaultApiClient(pool_manager=pool)
+
+        response = client.send_request("GET", f"{self.base_url}/echo", {}, None)
+
+        assert response.status_code == 200
+        assert pool.requests == [f"{self.base_url}/echo"]
+
+        pool = _RecordingPool()
+        client = DefaultApiClient(TransportOptions.builder().pool_manager(pool).build())
 
         response = client.send_request("GET", f"{self.base_url}/echo", {}, None)
 
@@ -3622,11 +3639,8 @@ class TestRetryPolicy:
     @pytest.mark.bhv("retries021")
     def test_retries_exactly_the_retryable_statuses(self, status: int) -> None:
         assert _is_retryable_status(status) is True
-
-    @pytest.mark.parametrize("status", [200, 301, 400, 401, 403, 404, 422, 501, 600])
-    @pytest.mark.bhv("langpython081")
-    def test_these_statuses_are_not_retried(self, status: int) -> None:
-        assert _is_retryable_status(status) is False
+        for other in (200, 301, 400, 401, 403, 404, 422, 501, 600):
+            assert _is_retryable_status(other) is False
 
     @pytest.mark.parametrize(
         ("attempt", "expected"),
@@ -3995,21 +4009,6 @@ class TestDeadlineAndCancellationClassification:
     def test_a_deadline_that_expires_during_connection_or_body_send_raises_the_timeout_error_not_a_connection_error(
         self,
     ) -> None:
-        from petstore_client.errors import NetworkTimeoutException
-
-        class _Pool:
-            headers = HTTPHeaderDict()
-
-            def request(self, *args: Any, **kwargs: Any) -> Any:
-                raise urllib3.exceptions.ConnectTimeoutError(None, "connect timed out")
-
-        with pytest.raises(NetworkTimeoutException):
-            DefaultApiClient(pool_manager=_Pool()).send_request(
-                "GET", "https://example.com/x", {}, None
-            )
-
-    @pytest.mark.bhv("langpython084")
-    def test_an_unrelated_connection_failure_is_not_a_timeout(self) -> None:
         from urllib3.connection import HTTPConnection
 
         from petstore_client.errors import NetworkException, NetworkTimeoutException
@@ -4017,13 +4016,27 @@ class TestDeadlineAndCancellationClassification:
         class _Pool:
             headers = HTTPHeaderDict()
 
-            def request(self, *args: Any, **kwargs: Any) -> Any:
-                raise urllib3.exceptions.NewConnectionError(
-                    HTTPConnection("example.com"), "connection refused"
-                )
+            def __init__(self, failure: Exception) -> None:
+                self.failure = failure
 
+            def request(self, *args: Any, **kwargs: Any) -> Any:
+                raise self.failure
+
+        timed_out = _Pool(
+            urllib3.exceptions.ConnectTimeoutError(None, "connect timed out")
+        )
+        with pytest.raises(NetworkTimeoutException):
+            DefaultApiClient(pool_manager=timed_out).send_request(
+                "GET", "https://example.com/x", {}, None
+            )
+
+        refused = _Pool(
+            urllib3.exceptions.NewConnectionError(
+                HTTPConnection("example.com"), "connection refused"
+            )
+        )
         with pytest.raises(NetworkException) as excinfo:
-            DefaultApiClient(pool_manager=_Pool()).send_request(
+            DefaultApiClient(pool_manager=refused).send_request(
                 "GET", "https://example.com/x", {}, None
             )
 

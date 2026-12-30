@@ -473,9 +473,9 @@ class ApiKeyAuthenticatorTest {
         }
 
     @Test
-    @Tag("langkotlin910")
-    @DisplayName("a missing API key with no environment value fails naming the variable")
-    fun aMissingAPIKeyWithNoEnvironmentValueFailsNamingTheVariable() {
+    @Tag("misc205")
+    @DisplayName("when a credential is found nowhere, the missing-credential error names the variable that should have supplied it")
+    fun whenACredentialIsFoundNowhereTheMissingCredentialErrorNamesTheVariableThatShouldHaveSuppliedIt() {
         val ex =
             withEnvironment(emptyMap()) {
                 assertThrows(IllegalArgumentException::class.java) {
@@ -550,25 +550,6 @@ class ApiKeyAuthenticatorTest {
             ApiKeyAuthenticator("https://api.example.com", "k", "x", ApiKeyLocation.HEADER, { "y" })
         }
     }
-
-    @Test
-    @Tag("langkotlin001")
-    @DisplayName("the generated scheme wrapper reads each of its credentials from its own variable")
-    fun theGeneratedSchemeWrapperReadsEachOfItsCredentialsFromItsOwnVariable() =
-        runBlocking {
-            val env = mapOf("SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY" to "from-env")
-            val auth =
-                withEnvironment(env) { ApiKeyHeaderAuthenticator("https://api.example.com") }
-            assertEquals("from-env", auth.getAuthHeaders()["X-API-Key"])
-            val explicit =
-                withEnvironment(env) { ApiKeyHeaderAuthenticator("https://api.example.com", "explicit") }
-            assertEquals("explicit", explicit.getAuthHeaders()["X-API-Key"])
-            val other =
-                withEnvironment(env) {
-                    assertThrows(IllegalArgumentException::class.java) { InternalApiKeyAuthenticator("https://api.example.com") }
-                }
-            assertTrue(other.message!!.contains("SWAGGER_PETSTORE_OPEN_API_3_0_INTERNAL_API_KEY_API_KEY"), other.message)
-        }
 
     @Test
     @Tag("merged044")

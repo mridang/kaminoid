@@ -119,24 +119,23 @@ void main() {
   });
 
   group('package links', () {
-{{#dartRepositoryUrl}}
-    test('the repository link is declared in the package metadata and the README', tags: ['merged298'], () {
+    test('the project link is declared in the package metadata and the readme', tags: ['merged298'], () {
       final root = Directory.current.path;
-      expect({{builtin.File}}('$root/pubspec.yaml').readAsStringSync(),
-          contains('repository: "{{{.}}}"'));
-      expect({{builtin.File}}('$root/README.md').readAsStringSync(),
-          contains('- Repository: <{{{.}}}>'));
-    });
+      final pubspec = {{builtin.File}}('$root/pubspec.yaml').readAsStringSync();
+      final readme = {{builtin.File}}('$root/README.md').readAsStringSync();
+      final links = <String, String>{
+{{#dartRepositoryUrl}}
+        'repository: "{{{.}}}"': '- Repository: <{{{.}}}>',
 {{/dartRepositoryUrl}}
 {{#dartHomepageUrl}}
-    test('the homepage link is declared in the package metadata and the README', tags: ['langdart047'], () {
-      final root = Directory.current.path;
-      expect({{builtin.File}}('$root/pubspec.yaml').readAsStringSync(),
-          contains('homepage: "{{{.}}}"'));
-      expect({{builtin.File}}('$root/README.md').readAsStringSync(),
-          contains('- Homepage: <{{{.}}}>'));
-    });
+        'homepage: "{{{.}}}"': '- Homepage: <{{{.}}}>',
 {{/dartHomepageUrl}}
+      };
+      links.forEach((declared, listed) {
+        expect(pubspec, contains(declared));
+        expect(readme, contains(listed));
+      });
+    });
 {{#dartIssueTrackerUrl}}
     test('the issue tracker link is declared in the package metadata and the README', tags: ['langdart048'], () {
       final root = Directory.current.path;

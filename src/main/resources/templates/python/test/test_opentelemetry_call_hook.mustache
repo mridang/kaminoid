@@ -267,8 +267,6 @@ class TestSpan:
         assert (span.attributes or {})['error.type'] == expected
         assert span.status.status_code == StatusCode.ERROR
 
-    @pytest.mark.bhv("langpython204")
-    async def test_a_cancelled_call_is_cancelled(self, recorded: _Recorded) -> None:
         transport = _Transport(_OK)
         transport.blocking = True
         task = asyncio.ensure_future(recorded.api(transport).get())
@@ -282,9 +280,9 @@ class TestSpan:
         finally:
             transport.release.set()
 
-        (span,) = recorded.finished()
-        assert (span.attributes or {})['error.type'] == 'cancelled'
-        assert span.status.status_code == StatusCode.ERROR
+        (_, cancelled) = recorded.finished()
+        assert (cancelled.attributes or {})['error.type'] == 'cancelled'
+        assert cancelled.status.status_code == StatusCode.ERROR
 
     @pytest.mark.bhv("telemetry005")
     async def test_a_call_with_no_response_sets_no_status_code_on_the_span(

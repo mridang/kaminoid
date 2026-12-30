@@ -148,15 +148,6 @@ describe('SchemeAuthenticators', () => {
     expect(new Set(names).size).toBe(names.length);
   });
 
-  // bhv: langnode099
-  it('a scheme wrapper fails when built with a variable unset', () => {
-    for (const [, cls, variables] of environmentSchemes) {
-      withVariables(variables, variables.map(() => undefined), () => {
-        expect(() => new cls('https://api.example.com')).toThrow(variables[0]);
-      });
-    }
-  });
-
   // bhv: auth041
   it('a value passed to a constructor takes precedence over the same environment variable', () => {
     for (const [, cls, variables] of environmentSchemes) {

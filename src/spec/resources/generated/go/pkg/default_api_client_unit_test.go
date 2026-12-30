@@ -287,20 +287,6 @@ func TestDefaultApiClientUnit_AFileExtensionIsMatchedToItsMediaTypeWithoutRegard
 	}
 }
 
-// bhv: langgo914
-func TestDefaultApiClientUnit_MergingAndRemovingAHeaderIgnoresTheCaseOfItsName(t *testing.T) {
-	t.Parallel()
-	dst := map[string]string{"content-type": "a", "X-Other": "keep"}
-	mergeHeaders(dst, map[string]string{"Content-Type": "b"})
-	if len(dst) != 2 || dst["Content-Type"] != "b" || dst["X-Other"] != "keep" {
-		t.Errorf("unexpected merge result: %v", dst)
-	}
-	removeHeader(dst, "CONTENT-TYPE")
-	if _, ok := dst["Content-Type"]; ok || len(dst) != 1 {
-		t.Errorf("expected every spelling removed, got %v", dst)
-	}
-}
-
 // bhv: transport007
 func TestDefaultApiClientUnit_SendsADifferentRequestIdWithEveryRequest(t *testing.T) {
 	t.Parallel()
@@ -999,18 +985,6 @@ func TestDefaultApiClientUnit_AMultipartFilenameWithACROrLFIsRefusedBeforeSendin
 	}
 	if err := validateMultipartFilename("file.png"); err != nil {
 		t.Errorf("ASCII filename must be accepted, got: %v", err)
-	}
-}
-
-// Gap W2: multipart field names containing CR/LF/NUL must be rejected to
-// prevent Content-Disposition header injection.
-// bhv: langgo032
-func TestDefaultApiClientUnit_DefaultClientUnitValidateMultipartFieldNameRejectsCrlf(t *testing.T) {
-	t.Parallel()
-	for _, bad := range []string{"a\rb", "a\nb", "a\r\nInjected: yes", "a\x00b"} {
-		if err := validateMultipartFieldName(bad); err == nil {
-			t.Errorf("expected error rejecting %q, got nil", bad)
-		}
 	}
 }
 
@@ -4486,9 +4460,18 @@ func TestDefaultApiClientUnit_CallingCloseOnAClientThatIsAlreadyClosedDoesNothin
 func TestDefaultApiClientUnit_AClientBuiltWithoutARequiredHostOrTokenFailsAtOnceWithAMissingCredentialError(t *testing.T) {
 	t.Setenv("SWAGGER_PETSTORE_OPEN_API_3_0_BASE_URL", "")
 	t.Setenv("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN", "")
-	_, err := NewClientWithToken("", "", nil)
-	if !errors.Is(err, auth.ErrMissingCredential) {
-		t.Errorf("expected ErrMissingCredential, got %v", err)
+	for _, tc := range []struct{ name, host, token string }{
+		{"no host or token", "", ""},
+		{"no host", "", "token"},
+		{"no token", "https://api.example.com", ""},
+	} {
+		client, err := NewClientWithToken(tc.host, tc.token, nil)
+		if !errors.Is(err, auth.ErrMissingCredential) {
+			t.Errorf("%s: expected ErrMissingCredential, got %v", tc.name, err)
+		}
+		if client != nil {
+			t.Errorf("%s: expected a nil client", tc.name)
+		}
 	}
 }
 

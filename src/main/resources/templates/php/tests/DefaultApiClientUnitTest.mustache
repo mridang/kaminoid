@@ -752,11 +752,12 @@ test('a multipart part has no Content-Transfer-Encoding and a text part only its
             'POST',
             'http://example.com/upload',
             [],
-            ['file' => new \SplFileObject($tmp), 'raw' => fopen('data://text/plain,bytes', 'r')]
+            ['file' => new \SplFileObject($tmp), 'raw' => fopen('data://text/plain,bytes', 'r'), 'ratio' => 1.0]
         );
 
         expect($capturedBody)->toContain('payload');
         expect($capturedBody)->toContain('bytes');
+        expect($capturedBody)->toContain("Content-Disposition: form-data; name=\"ratio\"\r\n\r\n1.0\r\n");
         expect($capturedBody)->not->toContain('Content-Transfer-Encoding');
     } finally {
         @unlink($tmp);
@@ -868,30 +869,6 @@ test('a caller supplied stream is left open after the request body is sent', fun
 })->group('transport061');
 
 // -- Canonical behavior #5: non-ASCII multipart field name preserved as UTF-8 --
-
-test('a multipart text part carries only a Content-Disposition header', function (): void {
-    $capturedBody = '';
-    $mockClient = new MockHttpClient(
-        function (string $method, string $url, array $options) use (&$capturedBody): MockResponse {
-            $capturedBody = collectDefaultApiClientRequestBody($options['body'] ?? '');
-            return new MockResponse('{}', ['http_code' => 200]);
-        }
-    );
-
-    $client = new StubbedDefaultApiClient($mockClient);
-    $client->sendRequest(
-        'POST',
-        'http://example.com/upload',
-        [],
-        ['yes' => true, 'count' => 7, 'ratio' => 1.0]
-    );
-
-    expect($capturedBody)->toContain("name=\"yes\"\r\n\r\ntrue\r\n");
-    expect($capturedBody)->toContain("name=\"count\"\r\n\r\n7\r\n");
-    expect($capturedBody)->toContain("name=\"ratio\"\r\n\r\n1.0\r\n");
-    expect($capturedBody)->not->toContain('Content-Transfer-Encoding');
-    expect($capturedBody)->not->toContain('Content-Type');
-})->group('langphp034');
 
 test('the charset in a response content type is honoured matched by parameter name only', function (): void {
     $body = "\xE9rreur"; // ISO-8859-1 'érreur'

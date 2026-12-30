@@ -13,6 +13,7 @@ import pytest
 
 from petstore_client.auth.api_key_authenticator import ApiKeyAuthenticator
 from petstore_client.auth.api_key_location import ApiKeyLocation
+from petstore_client.auth.basic_authenticator import BasicAuthenticator
 
 
 class TestApiKeyAuthenticator:
@@ -267,6 +268,16 @@ class TestApiKeyAuthenticator:
         assert first != second
         assert first == first
         assert len({first, second}) == 2
+
+        alice = BasicAuthenticator(
+            host="https://api.example.com", username="alice", password="s3cret"
+        )
+        same = BasicAuthenticator(
+            host="https://api.example.com", username="alice", password="s3cret"
+        )
+        assert alice != same
+        assert alice == alice
+        assert len({alice, same}) == 2
 
 
 class TestApiKeyRedactedRepr:

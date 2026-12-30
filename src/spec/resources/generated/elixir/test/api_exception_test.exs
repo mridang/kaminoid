@@ -998,11 +998,13 @@ defmodule PetstoreClient.ApiExceptionTest do
       end
     end
 
-    @tag bhv: "langelixir008"
-    test "an exception the SDK did not raise is not classified as an SDK error" do
-      refute PetstoreClient.Errors.OpenAPIException.open_api_error?(%RuntimeError{
-               message: "unrelated"
-             })
+    @tag bhv: "errors076"
+    test "an error the SDK did not raise is not classified as one of its own even when wrapped" do
+      inner = %RuntimeError{message: "not ours"}
+      wrapped = %ErlangError{original: inner}
+
+      refute PetstoreClient.Errors.OpenAPIException.open_api_error?(wrapped)
+      refute PetstoreClient.Errors.OpenAPIException.open_api_error?(wrapped.original)
 
       refute PetstoreClient.Errors.OpenAPIException.open_api_error?(%ArgumentError{
                message: "unrelated"

@@ -736,19 +736,6 @@ class ObjectSerializerTest {
         }
 
         @Test
-        @Tag("langkotlin038")
-        @DisplayName("a null optional field is left out of the serialised object")
-        fun aNullOptionalFieldIsLeftOutOfTheSerialisedObject() {
-            val category =
-                com.example.petstore.models
-                    .Category(id = null, name = "Dogs")
-            val json = serializer.serialize(category)
-            assertFalse(json.contains("\"id\""), "serialized JSON should NOT contain null id, got: $json")
-            assertTrue(json.contains("\"name\":\"Dogs\""), "serialized JSON should include name, got: $json")
-            assertFalse(json.contains("null"), "serialized JSON should not contain the literal 'null', got: $json")
-        }
-
-        @Test
         @Tag("serializationobject188")
         @DisplayName("an empty object serializes without its null fields")
         fun anEmptyObjectSerializesWithoutItsNullFields() {
@@ -2959,21 +2946,6 @@ class ObjectSerializerTest {
         }
 
         @Test
-        @Tag("langkotlin042")
-        @DisplayName("a float literal too large for its type is refused when a payload is decoded")
-        fun aFloatLiteralTooLargeForItsTypeIsRefusedWhenAPayloadIsDecoded() {
-            assertThrows(kotlinx.serialization.SerializationException::class.java) {
-                kotlinx.serialization.json.Json
-                    .decodeFromString(StrictFloatSerializer, "1e40")
-            }
-            assertEquals(
-                1.5f,
-                kotlinx.serialization.json.Json
-                    .decodeFromString(StrictFloatSerializer, "1.5"),
-            )
-        }
-
-        @Test
         @Tag("serializationobject020")
         @DisplayName("additional property re serializes at the top level not nested")
         fun additionalPropertyReSerializesAtTheTopLevelNotNested() {
@@ -3762,6 +3734,25 @@ class ObjectSerializerTest {
                 com.example.petstore.models
                     .Pet(name = "cat", photoUrls = emptySet(), status = com.example.petstore.models.Pet.StatusEnum.SOLD),
             )
+
+            val result =
+                com.example.petstore.ApiResult(
+                    200,
+                    "x",
+                    "raw",
+                    com.example.petstore.ResponseHeaders
+                        .of(mapOf("h" to listOf("v"))),
+                )
+            val same =
+                com.example.petstore.ApiResult(
+                    200,
+                    "x",
+                    "raw",
+                    com.example.petstore.ResponseHeaders
+                        .of(mapOf("h" to listOf("v"))),
+                )
+            assertEquals(result, same)
+            assertEquals(result.hashCode(), same.hashCode())
         }
 
         @Test

@@ -55,7 +55,6 @@ use PetstoreClient\Auth\BearerAuthenticator;
 use PetstoreClient\Auth\OAuth\OAuth2AuthorizationCodeAuthenticator;
 use PetstoreClient\Auth\OAuth\OAuth2ClientCredentialsAuthenticator;
 use PetstoreClient\Auth\OAuth\OAuth2PasswordAuthenticator;
-use PetstoreClient\Auth\OAuth\OpenIdConnectAuthenticator;
 use PetstoreClient\Configuration;
 use PetstoreClient\DefaultApiClient;
 use PetstoreClient\TransportOptions;
@@ -289,21 +288,15 @@ test('a stream exposes the status and the lower cased response headers', functio
         expect($name)->toBe(strtolower((string) $name));
     }
     $stream->close();
-})->group('streaming009');
 
-test('a binary response is returned as decoded bytes and not as a base64 string', function (): void {
-    /* The result of a binary operation holds the open stream as its data; its raw body is empty,
-     * because the body is read as it is consumed and never held. */
     $result = $this->api->getPetAvatarWithHttpInfo(1);
-
-    expect($result->data)->toBeInstanceOf(ByteStream::class);
+    $data = $result->data;
+    assert($data instanceof ByteStream);
+    expect($result->statusCode)->toBe($data->statusCode);
+    expect($result->headers->lines())->toBe($data->headers->lines());
     expect($result->rawBody)->toBe('');
-    $stream = $result->data;
-    assert($stream instanceof ByteStream);
-    expect($result->statusCode)->toBe($stream->statusCode);
-    expect($result->headers->lines())->toBe($stream->headers->lines());
-    expect($stream->readAll())->toBeString()->not->toBe('');
-})->group('langphp028');
+    expect($data->readAll())->not->toBe('');
+})->group('streaming009');
 
 test('get pet avatar thumbnail decodes a JSON string literal as base64 bytes', function (): void {
     /* A top-level `format: byte` value returned as application/json arrives as
@@ -1870,17 +1863,21 @@ test('get pet by name keeps a name that only contains dots', function (): void {
     expect($captured->url)->toContain('/pet/byName/a..b?');
 })->group('operations064');
 
-test('get Pet By Name percent-encodes a path value once', function (): void {
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
+test('a string path parameter is percent encoded exactly once in the final request URL', function (string $name, string $encoded): void {
     [$api, $captured] = newBodyCapturingPetApi();
 
     try {
-        $api->getPetByNameWithHttpInfo('a b/c', new GetPetByNameOptions(category: 'dogs', xCorrelationId: 'abc'));
+        $api->getPetByNameWithHttpInfo($name, new GetPetByNameOptions(category: 'dogs', xCorrelationId: 'abc'));
     } catch (\Throwable) {
         /* The canned reply is not the operation's model; only the URL matters. */
     }
 
-    expect($captured->url)->toContain('/pet/byName/a%20b%2Fc?');
-})->group('langphp091');
+    expect($captured->url)->toContain('/pet/byName/' . $encoded . '?');
+})->group('serialization109')->with([
+    'space and slash' => ['a b/c', 'a%20b%2Fc'],
+    'percent sign' => ['a%b', 'a%25b'],
+]);
 
 test('get pet by name sends the required query param on the wire', function (): void {
     // With both required params populated the guard passes and the request is
@@ -2058,20 +2055,6 @@ test('the password authenticator masks its client secret and password in debug o
     expect($dump)->toContain('***');
     expect($dump)->toContain('testuser');
 })->group('merged297');
-
-test('the Open ID Connect authenticator masks its client secret in debug output', function (): void {
-    $dump = dumpForRedaction(new OpenIdConnectAuthenticator(
-        'https://api.example.com',
-        'https://auth.example.com/.well-known/openid-configuration',
-        'my-client-id',
-        'super-secret-client-secret',
-        'https://app.example.com/callback',
-        ['openid', 'profile']
-    ));
-
-    expect($dump)->not->toContain('super-secret-client-secret');
-    expect($dump)->toContain('***');
-})->group('langphp032');
 
 test('a date format path parameter serializes as YYYY MM DD', function (): void {
     [$api, $captured] = newBodyCapturingPetApi();

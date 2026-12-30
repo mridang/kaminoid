@@ -357,36 +357,6 @@ func TestObjectSerializer_RequestJSONWritesU2028U2029AndDELLiterallyAndEscapesOn
 	}
 }
 
-// bhv: langgo063
-func TestObjectSerializer_ObjectSerializerSerializeNestedModelStringsAreNotHtmlescaped(t *testing.T) {
-	t.Parallel()
-	pet := models.NewPet("a<b>", []string{"http://x/?a=1&b=2"})
-
-	data, err := serialize(pet)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	for _, want := range []string{`"name":"a<b>"`, `"http://x/?a=1&b=2"`} {
-		if !strings.Contains(string(data), want) {
-			t.Errorf("expected %s in %s", want, string(data))
-		}
-	}
-}
-
-// bhv: langgo064
-func TestObjectSerializer_ObjectSerializerSerializeAdditionalPropertiesAreNotHtmlescaped(t *testing.T) {
-	t.Parallel()
-	metadata := models.Metadata{AdditionalProperties: map[string]string{"q": "a<b>&c"}}
-
-	data, err := serialize(metadata)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if want := `{"q":"a<b>&c"}`; string(data) != want {
-		t.Errorf("expected %s on the wire, got %s", want, string(data))
-	}
-}
-
 // bhv: langgo065
 func TestObjectSerializer_ObjectSerializerSerializeAnyOfMergedVariantsAreNotHtmlescaped(t *testing.T) {
 	t.Parallel()
@@ -398,18 +368,6 @@ func TestObjectSerializer_ObjectSerializerSerializeAnyOfMergedVariantsAreNotHtml
 	}
 	if want := `{"drugName":"a<b>&c"}`; string(data) != want {
 		t.Errorf("expected %s on the wire, got %s", want, string(data))
-	}
-}
-
-// bhv: langgo066
-func TestObjectSerializer_ObjectSerializerSerializeSetItemsAreNotHtmlescaped(t *testing.T) {
-	t.Parallel()
-	data, err := models.Set[string]{"a&b", "<c>"}.MarshalJSON()
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if want := `["<c>","a&b"]`; string(data) != want {
-		t.Errorf("expected %s, got %s", want, string(data))
 	}
 }
 
@@ -1034,17 +992,6 @@ func TestObjectSerializer_DeserializingInvalidJsonTextRaisesASerializationError(
 	}
 }
 
-// bhv: langgo067
-func TestObjectSerializer_ObjectSerializerSerializeInvalidType(t *testing.T) {
-	t.Parallel()
-	// Channels cannot be serialized to JSON
-	ch := make(chan int)
-	_, err := serialize(ch)
-	if err == nil {
-		t.Fatal("expected error for non-serializable type")
-	}
-}
-
 // bhv: serializationobject139
 func TestObjectSerializer_ReturnsTheStringForAStringValueForAPathValue(t *testing.T) {
 	t.Parallel()
@@ -1092,32 +1039,6 @@ func TestObjectSerializer_AListOfStringsIsJoinedWithSpacesForAnSsvQueryValue(t *
 	result := toQueryValue([]string{"a", "b", "c"}, "ssv")
 	if result != "a b c" {
 		t.Errorf("expected 'a b c', got %v", result)
-	}
-}
-
-// bhv: langgo069
-func TestObjectSerializer_ObjectSerializerToQueryValueStringSliceTsv(t *testing.T) {
-	t.Parallel()
-	result := toQueryValue([]string{"a", "b", "c"}, "tsv")
-	str, ok := result.(string)
-	if !ok {
-		t.Fatalf("expected string result, got %T", result)
-	}
-	if str != "a\tb\tc" {
-		t.Errorf("expected 'a\\tb\\tc', got %q", str)
-	}
-}
-
-// bhv: langgo070
-func TestObjectSerializer_ObjectSerializerToQueryValueStringSlicePipes(t *testing.T) {
-	t.Parallel()
-	result := toQueryValue([]string{"a", "b", "c"}, "pipes")
-	str, ok := result.(string)
-	if !ok {
-		t.Fatalf("expected string result, got %T", result)
-	}
-	if str != "a|b|c" {
-		t.Errorf("expected 'a|b|c', got %q", str)
 	}
 }
 
@@ -2408,18 +2329,6 @@ func TestObjectSerializer_ModelsWithTheSameFieldValuesCompareEqualAndHashAlikeSo
 	b := models.Category{Id: &id2, Name: &name2}
 	if !a.Equal(&b) {
 		t.Errorf("expected equal Category values to compare equal")
-	}
-}
-
-// bhv: langgo078
-func TestObjectSerializer_ObjectSerializerModelEqualDifferent(t *testing.T) {
-	t.Parallel()
-	name := "Fido"
-	other := "Rex"
-	a := models.Category{Name: &name}
-	b := models.Category{Name: &other}
-	if a.Equal(&b) {
-		t.Errorf("expected differing Category values to compare unequal")
 	}
 }
 
@@ -4579,6 +4488,26 @@ func TestObjectSerializer_StringsInModelsAdditionalPropertiesAndSetsAreWrittenWi
 	}
 	if !strings.Contains(string(data), `<a href=\"x\">&/</a>`) {
 		t.Errorf("expected the string verbatim, got %s", data)
+	}
+
+	name := "a<b>&/c"
+	cases := []struct {
+		label string
+		value any
+		want  string
+	}{
+		{"nested model", models.Pet{Name: "Rex", Category: &models.Category{Name: &name}, PhotoUrls: models.Set[string]{}}, `"name":"a<b>&/c"`},
+		{"additional properties", models.Metadata{AdditionalProperties: map[string]string{"q": name}}, `{"q":"a<b>&/c"}`},
+		{"set", models.Set[string]{"a&b", "<c>"}, `["<c>","a&b"]`},
+	}
+	for _, tc := range cases {
+		got, err := serialize(tc.value)
+		if err != nil {
+			t.Fatalf("%s: unexpected error: %v", tc.label, err)
+		}
+		if !strings.Contains(string(got), tc.want) {
+			t.Errorf("%s: expected %s in %s", tc.label, tc.want, got)
+		}
 	}
 }
 

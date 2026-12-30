@@ -520,9 +520,10 @@ class DefaultApiClientTest {
       "/test/redirect/malformed-location, malformed",
       "/test/redirect/no-location, no-location"
     })
-    @Tag("langjava063")
-    @DisplayName("an unusable or missing Location returns the 3xx untouched")
-    void a3xxResponseWithAnUnusableOrMissingLocationIsReturnedToTheCallerUntouched(
+    @Tag("redirects010")
+    @DisplayName(
+        "a 3xx whose Location is absent or unparseable comes back as the redirect response")
+    void a3xxWhoseLocationIsAbsentOrUnparseableComesBackAsTheRedirectResponse(
         String path, String marker) throws Exception {
       String chasmUrl = ChasmContainer.getBaseUrl();
 
@@ -1125,6 +1126,21 @@ class DefaultApiClientTest {
       JsonNode echoed = new ObjectMapper().readTree(response.body()).get("headers");
       assertEquals("caller-agent", echoed.get("user-agent").asText());
       assertEquals("caller-id", echoed.get("x-request-id").asText());
+
+      DefaultApiClient withDefaults =
+          new DefaultApiClient(
+              TransportOptions.builder()
+                  .injectRequestId(true)
+                  .defaultHeader("user-agent", "default-agent")
+                  .defaultHeader("x-request-id", "default-id")
+                  .build());
+      ApiHttpResponse fromDefaults =
+          withDefaults.sendRequest(
+              "GET", ChasmContainer.getBaseUrl() + "/test/echo", new HashMap<>(), null);
+
+      JsonNode replaced = new ObjectMapper().readTree(fromDefaults.body()).get("headers");
+      assertEquals("default-agent", replaced.get("user-agent").asText());
+      assertEquals("default-id", replaced.get("x-request-id").asText());
     }
 
     @Test

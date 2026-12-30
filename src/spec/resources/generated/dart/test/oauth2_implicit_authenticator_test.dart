@@ -150,30 +150,6 @@ void main() {
     );
 
     test(
-      'a rejected access token never appears in the construction error',
-      tags: ['langdart061'],
-      () {
-        final auth = _createAuthenticator();
-        Object? thrown;
-        try {
-          auth.setAccessToken('tok-\r\nInjected: yes');
-        } on ArgumentError catch (e) {
-          thrown = e;
-        }
-        final error = thrown as ArgumentError;
-        expect(
-          error.message,
-          equals(
-            'Access token must contain only printable ASCII characters '
-            '(RFC 7230 §3.2.6)',
-          ),
-        );
-        expect(error.invalidValue, isNull);
-        expect(error.toString(), isNot(contains('tok-')));
-      },
-    );
-
-    test(
       'the authenticator reports the host it was configured with',
       tags: ['authoauthtwoauthcode014'],
       () {
@@ -206,13 +182,16 @@ void main() {
         expect(
           () => auth.setAccessToken('tök'),
           throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              equals(
-                'Access token must contain only printable ASCII characters (RFC 7230 §3.2.6)',
-              ),
-            ),
+            isA<ArgumentError>()
+                .having(
+                  (e) => e.message,
+                  'message',
+                  equals(
+                    'Access token must contain only printable ASCII characters (RFC 7230 §3.2.6)',
+                  ),
+                )
+                .having((e) => e.invalidValue, 'invalidValue', isNull)
+                .having((e) => e.toString(), 'text', isNot(contains('tök'))),
           ),
         );
       },

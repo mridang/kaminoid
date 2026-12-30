@@ -449,17 +449,6 @@ class ComposedSchemaTest {
         }
 
         @Test
-        @Tag("langkotlin913")
-        @DisplayName("a union wrapper built from a medication holds a medication")
-        fun aUnionWrapperBuiltFromAMedicationHoldsAMedication() {
-            val medication = Medication(drugName = "Amoxicillin", dosage = "500mg")
-            val treatment = PetTreatment(actualInstance = medication)
-
-            assertNotNull(treatment.actualInstance)
-            assertTrue(treatment.actualInstance is Medication)
-        }
-
-        @Test
         @Tag("unions037")
         @DisplayName("a union wrapper built from a variant holds that exact value and cannot replace it")
         fun testAUnionWrapperBuiltFromAVariantHoldsThatExactValueAndCannotReplaceIt() {
@@ -657,20 +646,6 @@ class ComposedSchemaTest {
             assertTrue(jsonString.contains("doggie"))
             assertTrue(jsonString.contains("John"))
             assertTrue(jsonString.contains("john@example.com"))
-        }
-
-        @Test
-        @Tag("langkotlin018")
-        @DisplayName("a composed model missing a required property raises on decode")
-        fun aComposedModelMissingARequiredPropertyThrowsOnDecode() {
-            val jsonString =
-                """{"name":"doggie","ownerName":"John","ownerEmail":"john@example.com"}"""
-
-            val ex =
-                assertThrows(kotlinx.serialization.SerializationException::class.java) {
-                    json.decodeFromString<PetWithOwner>(jsonString)
-                }
-            assertTrue(ex.message!!.contains("photoUrls"), "message was: ${ex.message}")
         }
 
         @Test

@@ -342,23 +342,6 @@ void main() {
     });
 
     test(
-      'the synchronous header accessor raises instead of returning no credentials',
-      tags: ['langdart059'],
-      () {
-        expect(
-          () => _createAuthenticator().authHeaders(),
-          throwsA(
-            isA<StateError>().having(
-              (e) => e.message,
-              'message',
-              'OAuth2 authenticators require async token exchange; use authHeadersAsync() instead.',
-            ),
-          ),
-        );
-      },
-    );
-
-    test(
       'get auth headers returns bearer after exchange',
       tags: ['authoidc013'],
       () async {
@@ -377,6 +360,16 @@ void main() {
         final headers = await auth.authHeadersAsync();
 
         expect(headers['Authorization'], equals('Bearer oidc-tok'));
+        expect(
+          () => auth.authHeaders(),
+          throwsA(
+            isA<StateError>().having(
+              (e) => e.message,
+              'message',
+              'OAuth2 authenticators require async token exchange; use authHeadersAsync() instead.',
+            ),
+          ),
+        );
       },
     );
 

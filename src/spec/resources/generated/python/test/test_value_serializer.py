@@ -4,6 +4,7 @@ from decimal import Decimal
 import pytest
 
 from petstore_client.errors.serialization_exception import SerializationException
+from petstore_client.object_serializer import ObjectSerializer
 from petstore_client.value_serializer import AllowReservedValue, ValueSerializer
 
 
@@ -225,6 +226,7 @@ class TestValueSerializerHeader:
     @pytest.mark.bhv("serializationparam001")
     def test_a_null_array_element_keeps_its_empty_slot(self) -> None:
         assert ValueSerializer.serialize(["a", None, "b"], "header", "array") == "a,,b"
+        assert ObjectSerializer.to_query_value([1, None, 3], "multi") == ["1", "", "3"]
 
     @pytest.mark.bhv("serializationparam013")
     def test_array_of_integers_stringifies_and_joins(self) -> None:
@@ -601,6 +603,8 @@ class TestAllowReserved:
         fields = ValueSerializer.maybe_allow_reserved(
             {"a": "v1/beta", "b": "x:y"}, True
         )
+        assert isinstance(fields, dict)
+        assert isinstance(fields["a"], AllowReservedValue)
         assert ValueSerializer.serialize(fields["a"], "query", "string") == "v1/beta"
         assert ValueSerializer.serialize(fields["b"], "query", "string") == "x:y"
 
@@ -851,12 +855,6 @@ class TestValueSerializerFormatDatePath:
             ValueSerializer.serialize([moment, moment], location, "date[]")
             == "2024-01-15,2024-01-15"
         )
-
-    @pytest.mark.bhv("langpython197")
-    def test_a_datetime_for_a_styled_date_parameter_sends_only_the_date(self) -> None:
-        moment = datetime.datetime(
-            2024, 1, 15, 13, 45, 30, tzinfo=datetime.timezone.utc
-        )
         assert (
             ValueSerializer.serialize_styled(
                 "asOf", moment, "path", "date", None, "matrix", False
@@ -875,10 +873,13 @@ class TestValueSerializerFormatDatePath:
         assert isinstance(rendered, str)
         assert rendered.startswith("2024-01-15T13:45:30")
 
-    @pytest.mark.bhv("langpython206")
-    def test_a_date_time_value_given_for_a_date_parameter_is_written_as_yyyy_mm_dd(
-        self,
-    ) -> None:
+    @pytest.mark.bhv("misc236")
+    def test_a_date_only_value_is_written_as_yyyy_mm_dd_with_no_time(self) -> None:
+        for location in ("query", "header", "cookie"):
+            assert (
+                ValueSerializer.serialize(datetime.date(2024, 1, 1), location, "date")
+                == "2024-01-01"
+            )
         moment = datetime.datetime(2024, 1, 1, 10, 30, 45, tzinfo=datetime.timezone.utc)
         assert ValueSerializer.serialize(moment, "query", "date") == "2024-01-01"
         assert (
@@ -1174,12 +1175,6 @@ class TestObjectValuedParameters:
             ValueSerializer.encode_query_allowing_reserved("\u00e9/\u00fc")
             == "%C3%A9/%C3%BC"
         )
-
-    @pytest.mark.bhv("langpython904")
-    def test_an_allow_reserved_object_wraps_each_of_its_values(self) -> None:
-        wrapped = ValueSerializer.maybe_allow_reserved({"a": "x/y"}, True)
-        assert isinstance(wrapped, dict)
-        assert isinstance(wrapped["a"], AllowReservedValue)
 
 
 class TestValueSerializerBehaviours:

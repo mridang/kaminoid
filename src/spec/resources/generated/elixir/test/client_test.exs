@@ -366,6 +366,16 @@ defmodule PetstoreClient.ClientTest do
     assert_received {:released, nil}
     assert PetstoreClient.Client.close(client) == :ok
     refute_received {:released, _label}
+
+    default = %ClosingAuthenticator{notify: self(), label: :default}
+    credential = %ClosingAuthenticator{notify: self(), label: :scheme}
+    with_scheme = PetstoreClient.Client.new(default, nil, pet_store_basic: credential)
+
+    assert PetstoreClient.Client.close(with_scheme) == :ok
+    assert PetstoreClient.Client.close(with_scheme) == :ok
+    assert_received {:released, :default}
+    assert_received {:released, :scheme}
+    refute_received {:released, _label}
   end
 
   @tag bhv: "lifecycle037"
@@ -489,20 +499,6 @@ defmodule PetstoreClient.ClientTest do
     assert_raise ArgumentError, ~r/At least one credential is required/, fn ->
       PetstoreClient.Client.new(nil, nil, pet_store_basic: nil)
     end
-  end
-
-  @tag bhv: "langelixir023"
-  test "closing a client releases the authenticator and each scheme credential exactly once" do
-    default = %ClosingAuthenticator{notify: self(), label: :default}
-    credential = %ClosingAuthenticator{notify: self(), label: :scheme}
-    client = PetstoreClient.Client.new(default, nil, pet_store_basic: credential)
-
-    assert PetstoreClient.Client.close(client) == :ok
-    assert PetstoreClient.Client.close(client) == :ok
-
-    assert_received {:released, :default}
-    assert_received {:released, :scheme}
-    refute_received {:released, _label}
   end
 
   @tag bhv: "lifecycle002"

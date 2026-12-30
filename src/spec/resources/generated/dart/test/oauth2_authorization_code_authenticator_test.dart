@@ -152,31 +152,6 @@ void main() {
     );
 
     test(
-      'the synchronous header accessor raises after the exchange instead of returning nothing',
-      tags: ['langdart057'],
-      () async {
-        final client = _FakeApiClient();
-        client.enqueue(
-          '{"access_token":"tok1","refresh_token":"ref1","expires_in":3600}',
-        );
-        final auth = _createAuthenticator();
-        auth.setApiClient(client);
-        await auth.exchangeCode('auth-code-xyz');
-
-        expect(
-          () => auth.authHeaders(),
-          throwsA(
-            isA<StateError>().having(
-              (e) => e.message,
-              'message',
-              'OAuth2 authenticators require async token exchange; use authHeadersAsync() instead.',
-            ),
-          ),
-        );
-      },
-    );
-
-    test(
       'the authorization code exchange body uses a fixed parameter order',
       tags: ['authoauthtwoauthcode032'],
       () async {
@@ -216,6 +191,16 @@ void main() {
         expect(client.lastBody!, contains('code=auth-code-xyz'));
         expect(client.lastBody!, contains('client_id=my-client-id'));
         expect(client.lastBody!, contains('client_secret=my-client-secret'));
+        expect(
+          () => auth.authHeaders(),
+          throwsA(
+            isA<StateError>().having(
+              (e) => e.message,
+              'message',
+              'OAuth2 authenticators require async token exchange; use authHeadersAsync() instead.',
+            ),
+          ),
+        );
       },
     );
 
@@ -257,7 +242,16 @@ void main() {
         final auth = _createAuthenticator();
         auth.setApiClient(client);
 
-        expect(auth.buildAuthorizationUrl(), contains('scope=read%20write'));
+        expect(
+          auth.buildAuthorizationUrl(),
+          matches(
+            RegExp(
+              r'^https://auth\.example\.com/authorize\?response_type=code&client_id=my-client-id'
+              r'&redirect_uri=https%3A%2F%2Fapp\.example\.com%2Fcallback&scope=read%20write'
+              r'&code_challenge=[A-Za-z0-9_-]{43}&code_challenge_method=S256$',
+            ),
+          ),
+        );
         await auth.exchangeCode('code-a');
 
         expect(client.urls, equals(['https://auth.example.com/token']));
@@ -790,23 +784,6 @@ void main() {
   });
 
   group('OAuth2AuthorizationCodeAuthenticator wire format', () {
-    test(
-      'the authorize URL is exact and separates its scopes with an encoded space',
-      tags: ['langdart058'],
-      () {
-        expect(
-          _createAuthenticator().buildAuthorizationUrl(),
-          matches(
-            RegExp(
-              r'^https://auth\.example\.com/authorize\?response_type=code&client_id=my-client-id'
-              r'&redirect_uri=https%3A%2F%2Fapp\.example\.com%2Fcallback&scope=read%20write'
-              r'&code_challenge=[A-Za-z0-9_-]{43}&code_challenge_method=S256$',
-            ),
-          ),
-        );
-      },
-    );
-
     test(
       'the authorization URL percent encodes reserved punctuation and keeps tilde literal',
       tags: ['authoauthtwoauthcode004'],

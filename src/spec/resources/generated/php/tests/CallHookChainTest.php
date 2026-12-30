@@ -25,29 +25,17 @@ test('chained hooks start in order finish their observers in reverse and skip a 
     $log = new \ArrayObject();
     $first = new RecordingCallHook(name: 'a', log: $log);
     $second = new RecordingCallHook(name: 'b', log: $log);
+    $silent = new RecordingCallHook(observe: false, name: 'silent', log: $log);
     $third = new RecordingCallHook(name: 'c', log: $log);
     $headers = [];
 
-    $observer = CallHookChain::chain($first, $second, $third)->start(chainTestInfo(), $headers);
+    $observer = CallHookChain::chain($first, $second, $silent, $third)->start(chainTestInfo(), $headers);
     expect($observer)->not->toBeNull();
     $observer?->finish(new CallOutcome(200, new ResponseHeaders([]), null, new PreciseDuration()));
 
-    expect($log->getArrayCopy())->toBe(['start:a', 'start:b', 'start:c', 'finish:c', 'finish:b', 'finish:a']);
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect($log->getArrayCopy())->toBe(['start:a', 'start:b', 'start:silent', 'start:c', 'finish:c', 'finish:b', 'finish:a']);
 })->group('hooks020');
-
-test('a hook that returns no observer is skipped while the other hooks still finish', function (): void {
-    /** @var \ArrayObject<int, string> $log */
-    $log = new \ArrayObject();
-    $first = new RecordingCallHook(name: 'a', log: $log);
-    $silent = new RecordingCallHook(observe: false, name: 'silent', log: $log);
-    $last = new RecordingCallHook(name: 'z', log: $log);
-    $headers = [];
-
-    $observer = (new CallHookChain($first, $silent, $last))->start(chainTestInfo(), $headers);
-    $observer?->finish(new CallOutcome(200, new ResponseHeaders([]), null, new PreciseDuration()));
-
-    expect($log->getArrayCopy())->toBe(['start:a', 'start:silent', 'start:z', 'finish:z', 'finish:a']);
-})->group('langphp068');
 
 test('a chain of hooks that observe nothing returns no observer', function (): void {
     $headers = [];

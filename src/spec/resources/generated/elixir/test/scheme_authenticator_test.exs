@@ -256,8 +256,8 @@ defmodule PetstoreClient.SchemeAuthenticatorTest do
     end)
   end
 
-  @tag bhv: "langelixir044"
-  test "a credential found in no source raises an error that names its variable" do
+  @tag bhv: "misc205"
+  test "when a credential is found nowhere, the missing-credential error names the variable that should have supplied it" do
     each_scheme(fn module, vars ->
       for {arg, env} <- vars do
         Enum.each(vars, fn {other, other_env} ->

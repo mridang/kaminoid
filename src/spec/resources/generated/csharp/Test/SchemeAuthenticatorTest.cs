@@ -2462,10 +2462,10 @@ public sealed class SchemeAuthenticatorTest
     }
 
     [Fact(
-        DisplayName = "a scheme authenticator with a missing credential fails at construction naming the variable"
+        DisplayName = "when a credential is found nowhere, the missing-credential error names the variable that should have supplied it"
     )]
-    [Trait("bhv", "langcsharp063")]
-    public void ASchemeAuthenticatorWithAMissingCredentialFailsAtConstructionNamingTheVariable()
+    [Trait("bhv", "misc205")]
+    public void WhenACredentialIsFoundNowhereTheMissingCredentialErrorNamesTheVariableThatShouldHaveSuppliedIt()
     {
         {
             foreach (string variable in PetStoreBasicAuthenticatorVariables)
@@ -2880,48 +2880,6 @@ public sealed class SchemeAuthenticatorTest
                     }
                 );
             }
-        }
-    }
-
-    [Fact(
-        DisplayName = "a scheme authenticator given a token provider uses it over the environment variable"
-    )]
-    [Trait("bhv", "langcsharp064")]
-    public async global::System.Threading.Tasks.Task ASchemeAuthenticatorGivenATokenProviderUsesItOverTheEnvironmentVariable()
-    {
-        {
-            PetstoreClient.Auth.IAuthenticator? auth = null;
-            WithEnvironment(
-                Complete(PetStoreBearerAuthenticatorVariables, PetStoreBearerAuthenticatorFields),
-                () =>
-                    auth = new PetstoreClient.Auth.PetStoreBearerAuthenticator(
-                        Host,
-                        _ => global::System.Threading.Tasks.Task.FromResult("provided-token")
-                    )
-            );
-
-            Dictionary<string, string> headers = await auth!.GetAuthHeadersAsync(
-                TestContext.Current.CancellationToken
-            );
-
-            Assert.Equal("Bearer provided-token", headers["Authorization"]);
-        }
-        {
-            PetstoreClient.Auth.IAuthenticator? auth = null;
-            WithEnvironment(
-                Complete(ServiceTokenAuthenticatorVariables, ServiceTokenAuthenticatorFields),
-                () =>
-                    auth = new PetstoreClient.Auth.ServiceTokenAuthenticator(
-                        Host,
-                        _ => global::System.Threading.Tasks.Task.FromResult("provided-token")
-                    )
-            );
-
-            Dictionary<string, string> headers = await auth!.GetAuthHeadersAsync(
-                TestContext.Current.CancellationToken
-            );
-
-            Assert.Equal("Bearer provided-token", headers["Authorization"]);
         }
     }
 

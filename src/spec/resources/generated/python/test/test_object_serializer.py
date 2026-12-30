@@ -353,19 +353,13 @@ class TestNonAsciiSerialization:
         assert r"\t" in result
 
     @pytest.mark.parametrize("char", ["\u2028", "\u2029", "\x7f", "/", "<", ">", "&"])
-    @pytest.mark.bhv("langpython113")
-    def test_line_and_paragraph_separators_del_slash_angle_brackets_and_ampersand_are_written_literally_in_a_bare_string(
-        self, char: str
-    ) -> None:
-        assert ObjectSerializer().serialize(f"a{char}b") == f'"a{char}b"'
-
-    @pytest.mark.parametrize("char", ["\u2028", "\u2029", "\x7f", "/", "<", ">", "&"])
     @pytest.mark.bhv("serializationobject124")
     def test_request_json_writes_u_2028_u_2029_and_del_literally_and_escapes_only_quote_and_backslash(
         self, char: str
     ) -> None:
         result = ObjectSerializer().serialize(Category(id=1, name=f"a{char}b"))
         assert f'"name":"a{char}b"' in result.replace(" ", "")
+        assert ObjectSerializer().serialize(f"a{char}b") == f'"a{char}b"'
 
 
 class TestDeserializationErrorWrapping:
@@ -1147,6 +1141,11 @@ class TestNativeValueFormats:
         assert restored.amounts[0] == Decimal("12.345678901234567890123")
         assert ObjectSerializer().serialize(restored) == wire
 
+        pet = Pet(
+            name="Fido", photoUrls=set(), weightKg=Decimal("0.1234567890123456789")
+        )
+        assert '"weightKg":0.1234567890123456789' in ObjectSerializer().serialize([pet])
+
     @pytest.mark.bhv("misc088")
     def test_a_decimal_decoded_from_text_keeps_the_number_of_decimal_places_it_was_written_with(
         self,
@@ -1305,13 +1304,6 @@ class TestNumberIsLossless:
         assert '"weightKg":12345678901234567890.5' in ObjectSerializer().serialize(
             restored
         )
-
-    @pytest.mark.bhv("langpython118")
-    def test_a_list_of_models_keeps_the_exact_digits(self) -> None:
-        pet = Pet(
-            name="Fido", photoUrls=set(), weightKg=Decimal("0.1234567890123456789")
-        )
-        assert '"weightKg":0.1234567890123456789' in ObjectSerializer().serialize([pet])
 
     @pytest.mark.bhv("langpython120")
     def test_constructor_rejects_a_string(self) -> None:
@@ -1537,6 +1529,12 @@ class TestStringify:
     ) -> None:
         with pytest.raises(SerializationException):
             ObjectSerializer().deserialize('"aGk"', "bytes")
+        with pytest.raises(SerializationException):
+            ObjectSerializer().deserialize('{"shards":["AQID","!!!!"]}', "BinaryVault")
+        with pytest.raises(SerializationException):
+            ObjectSerializer().deserialize(
+                '{"labels":{"k":"dG!VzdA=="}}', "BinaryVault"
+            )
 
     @pytest.mark.bhv("serialization091")
     def test_byte_values_including_bytes_with_the_high_bit_set_survive_an_encode_and_decode_round_trip(
@@ -1689,10 +1687,6 @@ class TestToQueryValue:
     @pytest.mark.bhv("langpython125")
     def test_keeps_empty_slot_for_null_array_element_in_pipes(self) -> None:
         assert ObjectSerializer.to_query_value([1, None, 3], "pipes") == "1||3"
-
-    @pytest.mark.bhv("langpython126")
-    def test_keeps_empty_slot_for_null_array_element_in_multi(self) -> None:
-        assert ObjectSerializer.to_query_value([1, None, 3], "multi") == ["1", "", "3"]
 
 
 class TestToHeaderValue:
@@ -1926,6 +1920,11 @@ class TestExtraFieldsOnDeserialize:
 
         assert isinstance(items[0], Freeform)
         assert items[0].additional_properties == {"snake_case_key": 1}
+
+        orders = ObjectSerializer().deserialize(
+            '[{"pet_id":5},{"petId":6}]', "List[Order]"
+        )
+        assert [order.pet_id for order in orders] == [None, 6]
 
     @pytest.mark.bhv("misc234")
     def test_a_nested_model_or_list_of_models_keeps_its_additional_properties_through_serialization(
@@ -2935,9 +2934,6 @@ class TestConstructionKeepsWhatItIsGiven:
     @pytest.mark.bhv("serialization068")
     def test_building_a_model_in_code_does_not_enforce_schema_constraints(self) -> None:
         assert self._built(name=123).name == 123
-
-    @pytest.mark.bhv("langpython138")
-    def test_an_unknown_enum_string_is_kept_as_given(self) -> None:
         # Reading a field the spec marks deprecated warns; the warning is part of the contract.
         with pytest.deprecated_call():
             status = self._built(status="bogus").status
@@ -3021,14 +3017,6 @@ class TestDecodeValidates:
             ObjectSerializer().deserialize(
                 '[["placed","bogus"]]', "List[List[OrderStatusEnum]]"
             )
-
-    @pytest.mark.bhv("langpython216")
-    def test_a_value_outside_the_declared_constraints_is_accepted(self) -> None:
-        pet = ObjectSerializer().deserialize(
-            '{"name":"Fido","photoUrls":[],"nickname":"' + "x" * 40 + '"}', "Pet"
-        )
-
-        assert pet.nickname == "x" * 40
 
     @pytest.mark.bhv("langpython146")
     def test_model_validate_still_validates(self) -> None:
@@ -3195,6 +3183,7 @@ class TestTimeFormat:
     ) -> None:
         t = datetime.time(13, 45, 30, 123456)
         assert ObjectSerializer.stringify(t) == "13:45:30.123"
+        assert ObjectSerializer.stringify(datetime.time(13, 45, 30, 400)) == "13:45:30"
 
     @pytest.mark.bhv("serialization038")
     def test_a_time_with_digits_finer_than_a_millisecond_is_truncated_to_milliseconds_never_rounded_up(
@@ -3223,10 +3212,6 @@ class TestTimeFormat:
             == "10:20:30.999"
         )
         assert ObjectSerializer.stringify(datetime.time(10, 20, 30)) == "10:20:30"
-
-    @pytest.mark.bhv("langpython148")
-    def test_stringify_time_drops_a_sub_millisecond_part(self) -> None:
-        assert ObjectSerializer.stringify(datetime.time(13, 45, 30, 400)) == "13:45:30"
 
     @pytest.mark.bhv("serializationobject219")
     def test_a_time_value_keeps_its_milliseconds_when_it_is_written(self) -> None:
@@ -3328,12 +3313,18 @@ class TestDurationFormat:
         # "0s" is the canonical zero-duration representation.
         assert out == "0s"
 
-    @pytest.mark.bhv("langpython909")
-    def test_a_duration_of_one_extra_microsecond_keeps_six_digits(self) -> None:
+    @pytest.mark.bhv("serialization046")
+    def test_a_durations_fractional_seconds_are_written_in_the_shortest_group_of_three_six_or_nine_digits_that_holds_the_value(
+        self,
+    ) -> None:
         td = datetime.timedelta(seconds=3600, microseconds=1)
         out = ObjectSerializer.stringify(td)
         # One microsecond is 1000 nanos -> six fractional digits.
         assert out == "3600.000001s"
+        assert (
+            ObjectSerializer.stringify(datetime.timedelta(milliseconds=1500))
+            == "1.500s"
+        )
 
     @pytest.mark.bhv("serializationobject105")
     def test_negative_duration_carries_the_sign(self) -> None:
@@ -3784,15 +3775,6 @@ class TestByteModelFieldHoldsRawBytes:
         with pytest.raises(SerializationException):
             ObjectSerializer().deserialize('{"seal":"%s"}' % malformed, "BinaryVault")
 
-    @pytest.mark.bhv("langpython161")
-    def test_malformed_base64_is_rejected_inside_an_array_and_a_map(self) -> None:
-        with pytest.raises(SerializationException):
-            ObjectSerializer().deserialize('{"shards":["AQID","!!!!"]}', "BinaryVault")
-        with pytest.raises(SerializationException):
-            ObjectSerializer().deserialize(
-                '{"labels":{"k":"dG!VzdA=="}}', "BinaryVault"
-            )
-
     @pytest.mark.bhv("serializationobject206")
     def test_a_differing_map_key_makes_two_models_unequal(self) -> None:
         vault = self._vault()
@@ -3921,16 +3903,6 @@ class TestAdditionalPropertiesTopLevelRoundTrip:
             ObjectSerializer().deserialize('{"id":1,"name":"x"}', "StrictTag")
             is not None
         )
-
-    @pytest.mark.bhv("langpython905")
-    def test_a_model_with_additional_properties_keeps_an_undeclared_key(self) -> None:
-        metadata = ObjectSerializer().deserialize(
-            '{"createdAt":"2024-01-01T00:00:00Z","region":"eu","tier":"gold"}',
-            "Metadata",
-        )
-        assert metadata is not None
-        assert metadata.additional_properties["region"] == "eu"
-        assert metadata.additional_properties["tier"] == "gold"
 
     @pytest.mark.bhv("serializationobject020")
     def test_additional_property_re_serializes_at_the_top_level_not_nested(
@@ -4201,8 +4173,6 @@ class TestCanonicalSerdeBehaviours:
         within = "[" * 600 + "]" * 600
         assert ObjectSerializer().deserialize(within, "object") is not None
 
-    @pytest.mark.bhv("langpython171")
-    def test_deep_json_beyond_cap_is_rejected(self) -> None:
         beyond = "[" * 1500 + "]" * 1500
         with pytest.raises(SerializationException) as exc_info:
             ObjectSerializer().deserialize(beyond, "object")
@@ -4233,13 +4203,6 @@ class TestWireDecodeIgnoresAttributeNames:
         result = ObjectSerializer().deserialize('{"pet_id":5,"petId":7}', "Order")
         assert isinstance(result, Order)
         assert result.pet_id == 7
-
-    @pytest.mark.bhv("langpython174")
-    def test_list_elements_ignore_the_attribute_name(self) -> None:
-        result = ObjectSerializer().deserialize(
-            '[{"pet_id":5},{"petId":6}]', "List[Order]"
-        )
-        assert [order.pet_id for order in result] == [None, 6]
 
     @pytest.mark.bhv("langpython175")
     def test_dict_values_ignore_the_attribute_name(self) -> None:

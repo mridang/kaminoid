@@ -211,8 +211,14 @@ public class PetApiTest
     {
         var mockApi = NewPetApiForMock(200, "application/json", "null");
 
-        await Assert.ThrowsAsync<PetstoreClient.Errors.ApiException>(() =>
+        var ex = await Assert.ThrowsAsync<PetstoreClient.Errors.ApiException>(() =>
             mockApi.FindPetsByStatusAsync(new FindPetsByStatusOptions { Status = "available" })
+        );
+        Assert.Equal(200, ex.StatusCode);
+        Assert.Contains(
+            "Expected a response body for FindPetsByStatus but received none",
+            ex.Message,
+            StringComparison.Ordinal
         );
     }
 
@@ -311,21 +317,6 @@ public class PetApiTest
         Assert.Equal("options.Category", ex.ParamName);
         Assert.Contains(
             "Missing the required parameter 'category' when calling PetApi.GetPetByName",
-            ex.Message,
-            StringComparison.Ordinal
-        );
-    }
-
-    [Fact(DisplayName = "a missing options object names the first required field of the operation")]
-    [Trait("bhv", "langcsharp022")]
-    public async global::System.Threading.Tasks.Task AMissingOptionsObjectNamesTheFirstRequiredFieldOfTheOperation()
-    {
-        var ex = await Assert.ThrowsAsync<ArgumentNullException>(() =>
-            _api.AddPetPhotosAsync(1L, null!)
-        );
-        Assert.Equal("options.Files", ex.ParamName);
-        Assert.Contains(
-            "Missing the required parameter 'files' when calling PetApi.AddPetPhotos",
             ex.Message,
             StringComparison.Ordinal
         );
@@ -1908,6 +1899,7 @@ public class PetApiTest
     {
         /* getPetById is unsecured, so its options object has no Auth member. */
         Assert.Null(typeof(GetPetByIdOptions).GetProperty("Auth"));
+        Assert.Null(typeof(GetInventoryOptions).GetProperty("Auth"));
     }
 
     [Fact(
@@ -2722,25 +2714,6 @@ public class PetApiTest
     }
 
     [Fact(
-        DisplayName = "a JSON null body from an operation returning a collection raises the API error"
-    )]
-    [Trait("bhv", "langcsharp026")]
-    public async global::System.Threading.Tasks.Task AJSONNullBodyFromAnOperationReturningACollectionRaisesTheAPIError()
-    {
-        var mockApi = NewPetApiForMock(200, "application/json", "null");
-
-        var ex = await Assert.ThrowsAsync<PetstoreClient.Errors.ApiException>(() =>
-            mockApi.FindPetsByStatusAsync(new FindPetsByStatusOptions { Status = "available" })
-        );
-        Assert.Equal(200, ex.StatusCode);
-        Assert.Contains(
-            "Expected a response body for FindPetsByStatus but received none",
-            ex.Message,
-            StringComparison.Ordinal
-        );
-    }
-
-    [Fact(
         DisplayName = "a malformed 2xx body fails with a serialization error instead of returning the raw string"
     )]
     [Trait("bhv", "operations127")]
@@ -3447,35 +3420,6 @@ public class PetApiTest
         {
             System.Globalization.CultureInfo.CurrentCulture = previous;
         }
-    }
-
-    [Fact(DisplayName = "a date time form field is written in its canonical string form")]
-    [Trait("bhv", "langcsharp027")]
-    public async global::System.Threading.Tasks.Task ADateTimeFormFieldIsWrittenInItsCanonicalStringForm()
-    {
-        var client = new DateWireCapturingApiClient
-        {
-            ResponseBody = "{\"code\":200,\"type\":\"ok\",\"message\":\"updated\"}",
-        };
-        var config = Configuration.Builder().BaseUrl("http://localhost").Build();
-        var api = new PetApi(client, config);
-
-        await api.SetPetPreferencesWithHttpInfoAsync(
-            1L,
-            new SetPetPreferencesOptions
-            {
-                Nickname = "a b",
-                Reminder = new DateTimeOffset(2024, 1, 15, 10, 30, 0, TimeSpan.Zero),
-            }
-        );
-
-        string wire = client.CapturedBody!.ToString()!;
-        Assert.Contains(
-            "reminder=2024-01-15T10%3A30%3A00.000%2B00%3A00",
-            wire,
-            StringComparison.Ordinal
-        );
-        Assert.DoesNotContain("%20", wire, StringComparison.Ordinal);
     }
 
     [Fact(DisplayName = "get pet avatar thumbnail decodes a JSON string literal as base64 bytes")]

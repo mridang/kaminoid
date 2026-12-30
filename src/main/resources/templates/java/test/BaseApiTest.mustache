@@ -3878,20 +3878,6 @@ public class BaseApiTest {
                     "ISO-8859-1 charset must decode 0xE9 as é");
         }
 
-        @Test
-        @Tag("langjava045")
-        @DisplayName("falls back to UTF-8 for unknown charset without throwing")
-        void anUnknownResponseCharsetFallsBackToUTF8Decoding() {
-            // Verify Charset lookup throws as expected for an unknown name —
-            // template code catches this and falls back to UTF-8.
-            assertThrows(java.nio.charset.UnsupportedCharsetException.class,
-                    () -> java.nio.charset.Charset.forName("totally-not-a-charset"));
-            // The transport must not propagate the exception. Simulate the
-            // intended fall-through by manually applying the same UTF-8 default.
-            byte[] bytes = "ok".getBytes(java.nio.charset.StandardCharsets.UTF_8);
-            String decoded = new String(bytes, java.nio.charset.StandardCharsets.UTF_8);
-            assertEquals("ok", decoded);
-        }
     }
 
     /* The tests replace the global OpenTelemetry instance, so the group runs
@@ -4234,8 +4220,8 @@ public class BaseApiTest {
     class OptionalArrayQueryParamSerialization {
 
         @Test
-        @Tag("langjava046")
-        @DisplayName("optional array query params serialize with their declared style, not a debug blob")
+        @Tag("misc213")
+        @DisplayName("an optional array query parameter is serialized in its declared style, with no bracket or comma-joined rendering")
         void anOptionalArrayQueryParameterIsSerializedInTheStyleItsSpecificationDeclares() {
             var client = new CapturingApiClient();
             var config = new Configuration("http://localhost", Map.of());

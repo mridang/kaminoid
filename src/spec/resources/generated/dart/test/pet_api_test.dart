@@ -3156,13 +3156,6 @@ void main() {
           GetExternalPetInfoServerServer0().getUrl(),
           equals('https://external-api.example.com/v1'),
         );
-      },
-    );
-
-    test(
-      'a server variant substitutes each of its variables into the URL when selected',
-      tags: ['langdart003'],
-      () {
         expect(
           GetStagingPetInfoServerStagingServer(
             GetStagingPetInfoServerEnvironment.SANDBOX,

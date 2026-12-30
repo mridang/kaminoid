@@ -26,11 +26,46 @@ defmodule PetstoreClient.Auth.BasicAuthenticatorTest do
 
     @tag bhv: "misc193"
     test "the Basic and Bearer scheme authenticators send the same header as their base authenticators" do
-      auth = BasicAuthenticator.new("https://api.example.com", "alice", "s3cret")
-      assert BasicAuthenticator.auth_headers(auth)["Authorization"] == "Basic YWxpY2U6czNjcmV0"
+      basic = BasicAuthenticator.new("https://api.example.com", "alice", "s3cret")
+
+      admin =
+        PetstoreClient.Auth.AdminBasicAuthenticator.new(
+          "https://api.example.com",
+          "alice",
+          "s3cret"
+        )
+
+      assert BasicAuthenticator.auth_headers(basic) == %{
+               "Authorization" => "Basic YWxpY2U6czNjcmV0"
+             }
+
+      assert BasicAuthenticator.auth_headers(admin) == BasicAuthenticator.auth_headers(basic)
+      refute inspect(admin) =~ "s3cret"
+
+      bearer = BearerAuthenticator.new("https://api.example.com", "xyz")
+
+      pet_store =
+        PetstoreClient.Auth.PetStoreBearerAuthenticator.new("https://api.example.com", "xyz")
+
+      assert BearerAuthenticator.auth_headers(pet_store) ==
+               BearerAuthenticator.auth_headers(bearer)
+
+      refute inspect(pet_store) =~ "xyz"
 
       assert_raise ArgumentError, fn ->
         BasicAuthenticator.new("https://api.example.com", nil, "s3cret")
+      end
+
+      assert_raise ArgumentError, fn ->
+        PetstoreClient.Auth.AdminBasicAuthenticator.new(
+          "https://api.example.com",
+          "ali:ce",
+          "s3cret"
+        )
+      end
+
+      assert_raise ArgumentError, fn ->
+        PetstoreClient.Auth.PetStoreBearerAuthenticator.new("https://api.example.com", "")
       end
     end
 

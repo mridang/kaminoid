@@ -671,17 +671,6 @@ describe("PetApi", () => {
     expect((error as Error).name).toBe("AbortError");
   });
 
-  // bhv: langnode009
-  test("an operation called without an options object still applies the per call settings", async () => {
-    const result = await api.getPetPassport(1n, {
-      timeout: 5000,
-      maxRetries: 0,
-      headers: { "X-Trace-Id": "abc" },
-    });
-
-    expect(result.pet).toBeDefined();
-  });
-
   // bhv: operations053
   test("getting a pet passport returns the passport with its fields", async () => {
     const result = await api.getPetPassport(1n);
@@ -970,13 +959,6 @@ describe("PetApi", () => {
     await expect(
       api.deletePet(1n, { apiKey: "abc\r\nInjected: yes" }),
     ).rejects.toThrow(
-      "Cookie value for 'api_key' contains characters outside the RFC 6265 cookie-octet set; percent-encode the value before passing it",
-    );
-  });
-
-  // bhv: operations028
-  test("delete pet cookie param with a character outside cookie octet fails before sending", async () => {
-    await expect(api.deletePet(1n, { apiKey: "abc\x00def" })).rejects.toThrow(
       "Cookie value for 'api_key' contains characters outside the RFC 6265 cookie-octet set; percent-encode the value before passing it",
     );
   });
@@ -2400,9 +2382,18 @@ describe("PetApi against a recording client", () => {
     }
   });
 
-  // bhv: langnode015
-  test("a cookie value that cannot be sent is refused before the request goes out", async () => {
-    for (const value of ["a b", "a;b", "a,b", 'a"b', "a\\b", "café", "a\tb"]) {
+  // bhv: operations028
+  test("delete pet cookie param with a character outside cookie octet fails before sending", async () => {
+    for (const value of [
+      "a b",
+      "a;b",
+      "a,b",
+      'a"b',
+      "a\\b",
+      "café",
+      "a\tb",
+      "abc\x00def",
+    ]) {
       const error = await recordingApi
         .deletePet(1n, { apiKey: value })
         .catch((e: unknown) => e);

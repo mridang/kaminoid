@@ -1414,8 +1414,8 @@ describe("DefaultApiClient transport-failure responseHeaders", () => {
     expect(elapsed).toBeLessThan(3000);
   });
 
-  // bhv: langnode064
-  it("a client used after close raises an invalid state error", async () => {
+  // bhv: lifecycle023
+  it("a request sent after the client is closed raises the invalid state error", async () => {
     // A wrong call order is a programming error, not an SDK error.
     const client = new DefaultApiClient();
     await client.close();
@@ -3011,8 +3011,24 @@ describe("redirect method rewriting (RFC 9110 section 15.4)", () => {
     global.fetch = originalFetch;
   });
 
-  // bhv: langnode079
-  test("a redirect status follows with the stated method and keeps or drops the body", async () => {
+  // bhv: redirects029
+  it("a redirect rewrites the method only as RFC 9110 section 15 4 allows", async () => {
+    expect(await followedMethod(307, "PUT")).toBe("PUT");
+    expect(await followedMethod(303, "PUT")).toBe("GET");
+  });
+
+  // bhv: redirects048
+  it("a 301 or 302 turns a POST follow-up into a GET with no body, and other methods keep theirs", async () => {
+    for (const status of [301, 302]) {
+      expect(await followedMethod(status, "POST")).toBe("GET");
+    }
+    for (const method of ["PUT", "PATCH", "DELETE", "HEAD", "GET"]) {
+      expect(await followedMethod(301, method)).toBe(method);
+    }
+  });
+
+  // bhv: redirects050
+  it("for 301, 302, 303, 307 and 308 redirects the follow up method and body match the RFC", async () => {
     for (const [status, method, expectedMethod, bodyKept] of [
       [301, "POST", "GET", false],
       [302, "POST", "GET", false],
@@ -3023,7 +3039,10 @@ describe("redirect method rewriting (RFC 9110 section 15.4)", () => {
       [303, "PUT", "GET", false],
       [303, "DELETE", "GET", false],
       [303, "HEAD", "HEAD", false],
+      [307, "POST", "POST", true],
       [307, "PUT", "PUT", true],
+      [308, "POST", "POST", true],
+      [308, "PUT", "PUT", true],
       [308, "DELETE", "DELETE", true],
     ] as const) {
       const calls: Array<{ method: unknown; body: unknown }> = [];
@@ -3062,34 +3081,6 @@ describe("redirect method rewriting (RFC 9110 section 15.4)", () => {
         expect(calls[1].body ?? null).toBeNull();
       }
     }
-  });
-
-  // bhv: redirects029
-  it("a redirect rewrites the method only as RFC 9110 section 15 4 allows", async () => {
-    expect(await followedMethod(307, "PUT")).toBe("PUT");
-    expect(await followedMethod(303, "PUT")).toBe("GET");
-  });
-
-  // bhv: redirects048
-  it("a 301 or 302 turns a POST follow-up into a GET with no body, and other methods keep theirs", async () => {
-    for (const status of [301, 302]) {
-      expect(await followedMethod(status, "POST")).toBe("GET");
-    }
-    for (const method of ["PUT", "PATCH", "DELETE", "HEAD", "GET"]) {
-      expect(await followedMethod(301, method)).toBe(method);
-    }
-  });
-
-  // bhv: redirects050
-  it("for 301, 302, 303, 307 and 308 redirects the follow up method and body match the RFC", async () => {
-    expect(await followedMethod(301, "POST")).toBe("GET");
-    expect(await followedMethod(302, "POST")).toBe("GET");
-    expect(await followedMethod(303, "POST")).toBe("GET");
-    expect(await followedMethod(307, "POST")).toBe("POST");
-    expect(await followedMethod(308, "POST")).toBe("POST");
-    expect(await followedMethod(307, "PUT")).toBe("PUT");
-    expect(await followedMethod(308, "PUT")).toBe("PUT");
-    expect(await followedMethod(303, "HEAD")).toBe("HEAD");
   });
 
   // bhv: redirects053

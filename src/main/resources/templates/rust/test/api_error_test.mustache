@@ -444,27 +444,6 @@ fn an_error_body_that_starts_with_a_bom_is_parsed() {
 }
 
 #[test]
-/* bhv: langrust061 */
-fn an_api_error_exposes_the_parsed_error_body_of_the_response() {
-    let err = ApiException::new(
-        404,
-        "not found".to_string(),
-        None,
-        Some(r#"{"id":7,"name":"missing"}"#.to_string()),
-    );
-
-    let body = err.error_body().expect("a JSON body must be exposed");
-    assert!(body.is_object());
-    let fields = {{packageName}}::ApiErrorKind::from(err);
-    let from_fields = fields
-        .fields()
-        .expect("a 404 carries fields")
-        .error_body()
-        .expect("a JSON body must be exposed on the fields too");
-    assert_eq!(from_fields, body);
-}
-
-#[test]
 /* bhv: errors005 */
 fn from_response_leaves_the_error_body_null_when_the_body_is_not_json() {
     let no_body = ApiException::new(500, "boom".to_string(), None, None);
@@ -686,8 +665,15 @@ fn an_oauth2_authorization_code_error_is_a_plain_error_with_no_source() {
 }
 
 #[test]
-/* bhv: langrust071 */
-fn network_errors_are_api_errors() {
+/* bhv: errors020 */
+fn a_network_error_reports_status_zero() {
+    let transport = ApiException::new(0, "connection refused".to_string(), None, None);
+    let network = NetworkException::try_from(transport).expect("status 0");
+    assert_eq!(0, network.api_error().status_code());
+    let timeout = NetworkTimeoutException::from(network);
+    assert_eq!(0, timeout.network_error().api_error().status_code());
+    assert!(is_a::<NetworkException>(&timeout));
+    assert!(is_a::<ApiException>(&timeout));
     assert_type_is_{{errorPrefixSnake}}_error::<NetworkException>();
     assert_type_is_{{errorPrefixSnake}}_error::<NetworkTimeoutException>();
     assert_type_is_{{errorPrefixSnake}}_error::<{{packageName}}::StreamException>();
@@ -913,43 +899,6 @@ fn the_request_method_and_path_appear_on_their_own_line_and_never_carry_the_quer
         "gone\nHTTP status code: 404\nRequest: GET /items\nResponse headers: {\"x-trace\":\"abc\"}\nResponse body: gone",
         err.to_string()
     );
-}
-
-#[test]
-/* bhv: langrust073 */
-fn the_package_root_exports_the_whole_error_tree() {
-    assert_type_is_{{errorPrefixSnake}}_error::<{{packageName}}::ApiException>();
-    assert_type_is_{{errorPrefixSnake}}_error::<{{packageName}}::ApiErrorKind>();
-    assert_type_is_{{errorPrefixSnake}}_error::<{{packageName}}::ClientException>();
-    assert_type_is_{{errorPrefixSnake}}_error::<{{packageName}}::BadRequestException>();
-    assert_type_is_{{errorPrefixSnake}}_error::<{{packageName}}::UnauthorizedException>();
-    assert_type_is_{{errorPrefixSnake}}_error::<{{packageName}}::ForbiddenException>();
-    assert_type_is_{{errorPrefixSnake}}_error::<{{packageName}}::NotFoundException>();
-    assert_type_is_{{errorPrefixSnake}}_error::<{{packageName}}::ConflictException>();
-    assert_type_is_{{errorPrefixSnake}}_error::<{{packageName}}::UnprocessableEntityException>();
-    assert_type_is_{{errorPrefixSnake}}_error::<{{packageName}}::TooManyRequestsException>();
-    assert_type_is_{{errorPrefixSnake}}_error::<{{packageName}}::PaymentRequiredException>();
-    assert_type_is_{{errorPrefixSnake}}_error::<{{packageName}}::MethodNotAllowedException>();
-    assert_type_is_{{errorPrefixSnake}}_error::<{{packageName}}::RequestTimeoutException>();
-    assert_type_is_{{errorPrefixSnake}}_error::<{{packageName}}::GoneException>();
-    assert_type_is_{{errorPrefixSnake}}_error::<{{packageName}}::PayloadTooLargeException>();
-    assert_type_is_{{errorPrefixSnake}}_error::<{{packageName}}::UnsupportedMediaTypeException>();
-    assert_type_is_{{errorPrefixSnake}}_error::<{{packageName}}::LockedException>();
-    assert_type_is_{{errorPrefixSnake}}_error::<{{packageName}}::NotImplementedException>();
-    assert_type_is_{{errorPrefixSnake}}_error::<{{packageName}}::BadGatewayException>();
-    assert_type_is_{{errorPrefixSnake}}_error::<{{packageName}}::ServiceUnavailableException>();
-    assert_type_is_{{errorPrefixSnake}}_error::<{{packageName}}::GatewayTimeoutException>();
-    assert_type_is_{{errorPrefixSnake}}_error::<{{packageName}}::ServerException>();
-    assert_type_is_{{errorPrefixSnake}}_error::<{{packageName}}::InternalServerErrorException>();
-    assert_type_is_{{errorPrefixSnake}}_error::<{{packageName}}::NetworkException>();
-    assert_type_is_{{errorPrefixSnake}}_error::<{{packageName}}::NetworkTimeoutException>();
-    assert_type_is_{{errorPrefixSnake}}_error::<{{packageName}}::StreamException>();
-    assert_type_is_{{errorPrefixSnake}}_error::<{{packageName}}::ResponseTooLargeException>();
-    assert_type_is_{{errorPrefixSnake}}_error::<{{packageName}}::SerializationException>();
-    assert_type_is_{{errorPrefixSnake}}_error::<{{packageName}}::OAuth2ServerException>();
-    assert_type_is_{{errorPrefixSnake}}_error::<{{packageName}}::OAuth2TokenException>();
-    let _: fn(&{{packageName}}::ConfigurationException) = |_| {};
-    let _: fn(&{{packageName}}::OAuth2AuthorizationCodeException) = |_| {};
 }
 
 /// Every per-status wrapper renders the wrapped ApiException's text (message, status
@@ -1445,6 +1394,8 @@ fn an_error_built_from_a_response_exposes_the_decoded_error_body_alongside_the_r
         serde_json::from_str(&body.to_json_string().unwrap()).unwrap();
     assert_eq!(parsed["a"], serde_json::json!(1));
     assert_eq!(Some(raw), err.response_body());
+    let kind = ApiErrorKind::from(err);
+    assert_eq!(Some(body), kind.fields().expect("a 400 carries fields").error_body());
 }
 
 #[test]
@@ -1635,7 +1586,7 @@ fn headers_from_a_received_response_are_copied_onto_the_error_raised_for_that_re
 #[test]
 /* bhv: misc283 */
 fn the_packages_root_module_re_exports_every_error_type_in_the_error_tree() {
-    fn exported<T: ?Sized>() {}
+    fn exported<T: {{rootErrorClassName}}>() {}
     exported::<{{packageName}}::ApiException>();
     exported::<{{packageName}}::ClientException>();
     exported::<{{packageName}}::ServerException>();
@@ -1654,7 +1605,18 @@ fn the_packages_root_module_re_exports_every_error_type_in_the_error_tree() {
     exported::<{{packageName}}::BadGatewayException>();
     exported::<{{packageName}}::ServiceUnavailableException>();
     exported::<{{packageName}}::GatewayTimeoutException>();
+    exported::<{{packageName}}::PaymentRequiredException>();
+    exported::<{{packageName}}::MethodNotAllowedException>();
+    exported::<{{packageName}}::RequestTimeoutException>();
+    exported::<{{packageName}}::GoneException>();
+    exported::<{{packageName}}::PayloadTooLargeException>();
+    exported::<{{packageName}}::UnsupportedMediaTypeException>();
+    exported::<{{packageName}}::LockedException>();
+    exported::<{{packageName}}::NotImplementedException>();
+    exported::<{{packageName}}::ApiErrorKind>();
+    exported::<{{packageName}}::SerializationException>();
     exported::<{{packageName}}::OAuth2ServerException>();
+    exported::<{{packageName}}::OAuth2TokenException>();
 }
 
 

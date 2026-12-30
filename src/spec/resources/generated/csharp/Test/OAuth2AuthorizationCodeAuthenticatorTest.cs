@@ -545,33 +545,33 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
         string url = auth.BuildAuthorizationUrl().ToString();
 
         Assert.Contains(expected, url, StringComparison.Ordinal);
-    }
 
-    /// <summary>
-    /// The authorization endpoint must reach the authorize URL exactly as
-    /// configured: no default port dropped and no host lower-casing.
-    /// </summary>
-    [Fact(
-        DisplayName = "the configured authorization endpoint is kept verbatim in the authorization url"
-    )]
-    [Trait("bhv", "langcsharp050")]
-    public void TheConfiguredAuthorizationEndpointIsKeptVerbatimInTheAuthorizationUrl()
-    {
-        var auth = new OAuth2AuthorizationCodeAuthenticator(
+        /* The endpoint is kept as configured too: no default port dropped, no host lower-cased. */
+        var endpoint = new Uri("https://Auth.Example.com:443/authorize");
+        var code = new OAuth2AuthorizationCodeAuthenticator(
             "https://api.example.com",
             "my-client-id",
             "my-client-secret",
-            new Uri("https://Auth.Example.com:443/authorize"),
+            endpoint,
             new Uri("https://auth.example.com/token"),
-            new Uri("https://app.example.com/callback"),
+            new Uri(redirect),
             Scopes
         );
-
-        string url = auth.BuildAuthorizationUrl().OriginalString;
-
         Assert.StartsWith(
             "https://Auth.Example.com:443/authorize?response_type=code&",
-            url,
+            code.BuildAuthorizationUrl().OriginalString,
+            StringComparison.Ordinal
+        );
+
+        var browser = new OAuth2ImplicitAuthenticator(
+            "https://api.example.com",
+            "my-client-id",
+            endpoint,
+            Scopes
+        );
+        Assert.StartsWith(
+            "https://Auth.Example.com:443/authorize?response_type=token&",
+            browser.BuildAuthorizationUrl().OriginalString,
             StringComparison.Ordinal
         );
     }

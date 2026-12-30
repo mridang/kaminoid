@@ -802,15 +802,6 @@ void main() {
       },
     );
 
-    test('a finite double decodes', tags: ['langdart064'], () {
-      final pet = deserialize<Pet>(
-        '{"name":"a","photoUrls":[],"weightKg":1.5e300}',
-        Pet.fromJson,
-      );
-
-      expect(pet!.weightKg, equals(1.5e300));
-    });
-
     test(
       'a model copy replaces the given fields and leaves the original unchanged',
       tags: ['serializationobject209'],
@@ -1096,8 +1087,8 @@ void main() {
     );
 
     test(
-      'a JSON nesting depth over the limit is refused during deserialization',
-      tags: ['langdart066'],
+      'JSON nested deeper than the allowed depth is refused with a fixed error before parsing begins',
+      tags: ['serialization071'],
       () {
         final deep = '[' * 1001 + ']' * 1001;
         expect(
@@ -3741,21 +3732,6 @@ void main() {
     );
 
     test(
-      'an RFC 3339 date time with any fraction and offset is accepted',
-      tags: ['langdart074'],
-      () {
-        expect(
-          parseDateTime('2024-01-01T10:00:00Z'),
-          equals(DateTime.utc(2024, 1, 1, 10)),
-        );
-        expect(
-          parseDateTime('2024-01-01T10:00:00.123456789+05:30'),
-          equals(DateTime.utc(2024, 1, 1, 4, 30, 0, 123, 456)),
-        );
-      },
-    );
-
-    test(
       'a non standard base64 value is rejected on decode',
       tags: ['serializationobject207'],
       () {
@@ -4266,6 +4242,7 @@ void main() {
         expect(readDouble(0.1), equals(0.1));
         expect(readDouble(3), equals(3.0));
         expect(readDouble(-2.5), equals(-2.5));
+        expect(readDouble(1.5e300), equals(1.5e300));
       },
     );
 
@@ -4433,6 +4410,10 @@ void main() {
             reason: text,
           );
         }
+        expect(
+          parseDateTime('2024-01-01T10:00:00.123456789+05:30').toUtc(),
+          equals(DateTime.utc(2024, 1, 1, 4, 30, 0, 123, 456)),
+        );
         expect(
           parseDateTime('2024-01-01T05:30:00+05:30').toUtc(),
           equals(DateTime.utc(2024, 1, 1)),

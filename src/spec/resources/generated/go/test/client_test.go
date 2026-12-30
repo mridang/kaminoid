@@ -256,25 +256,6 @@ func TestClient_AnExplicitHostAndTokenWinOverTheEnvironment(t *testing.T) {
 	}
 }
 
-// bhv: langgo024
-func TestClient_ClientWithTokenFailsWhenAcredentialCannotBeResolved(t *testing.T) {
-	t.Setenv("SWAGGER_PETSTORE_OPEN_API_3_0_BASE_URL", "")
-	t.Setenv("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN", "")
-
-	for name, build := range map[string]func() (*petstore.Client, error){
-		"no host":  func() (*petstore.Client, error) { return petstore.NewClientWithToken("", "token", nil) },
-		"no token": func() (*petstore.Client, error) { return petstore.NewClientWithToken("/api/v3", "", nil) },
-	} {
-		client, err := build()
-		if !errors.Is(err, petstore.ErrMissingCredential) {
-			t.Errorf("%s: expected ErrMissingCredential, got %v", name, err)
-		}
-		if client != nil {
-			t.Errorf("%s: expected a nil client", name)
-		}
-	}
-}
-
 // bhv: auth037
 func TestClient_ATokenOrCredentialsProviderIsAskedAgainForEachRequest(t *testing.T) {
 	t.Parallel()

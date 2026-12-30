@@ -378,22 +378,6 @@ void main() {
       },
     );
 
-    test(
-      'typed constructors and accessors of a composed type name the variant',
-      tags: ['langdart032'],
-      () {
-        final surgery = PetTreatment.surgery(
-          Surgery(procedureName: 'Spay', durationMinutes: 45),
-        );
-
-        expect(surgery.isSurgery, isTrue);
-        expect(surgery.isMedication, isFalse);
-        expect(surgery.asSurgery!.procedureName, equals('Spay'));
-        expect(surgery.asMedication, isNull);
-        expect(surgery.matchedInstances, hasLength(1));
-      },
-    );
-
     // anyOf without discriminator: PetTreatment
 
     test(
@@ -592,31 +576,6 @@ void main() {
           a,
           isNot(
             equals(PetTreatment.fromJson(<String, dynamic>{'drugName': 'X'})),
-          ),
-        );
-      },
-    );
-
-    test(
-      'composed unions decoded from identical JSON compare equal',
-      tags: ['langdart033'],
-      () {
-        final json = <String, dynamic>{'foodType': 'dry', 'weightKg': 2.5};
-
-        final a = PetFood.fromJson(json);
-        final b = PetFood.fromJson(json);
-
-        expect(a, equals(b));
-        expect(a.hashCode, equals(b.hashCode));
-        expect(
-          a,
-          isNot(
-            equals(
-              PetFood.fromJson(<String, dynamic>{
-                'foodType': 'dry',
-                'weightKg': 3.5,
-              }),
-            ),
           ),
         );
       },
@@ -1155,6 +1114,16 @@ void main() {
         expect(food.isWetFood, isFalse);
         expect(food.asDryFood?.weightKg, equals(2.5));
         expect(food.asWetFood, isNull);
+
+        final surgery = PetTreatment.surgery(
+          Surgery(procedureName: 'Spay', durationMinutes: 45),
+        );
+
+        expect(surgery.isSurgery, isTrue);
+        expect(surgery.isMedication, isFalse);
+        expect(surgery.asSurgery?.procedureName, equals('Spay'));
+        expect(surgery.asMedication, isNull);
+        expect(surgery.matchedInstances, hasLength(1));
       },
     );
 

@@ -154,6 +154,20 @@ fn a_subtype_whose_discriminator_key_is_absent_is_filled_with_the_mapping_defaul
         serde_json::to_string(&dry).expect("failed to encode DryFood"),
         r#"{"foodType":"dry","weightKg":2.5}"#
     );
+    assert_eq!(
+        DryFood {
+            weight_kg: 1.0,
+            ..std::default::Default::default()
+        },
+        DryFood::new(1.0)
+    );
+    assert_eq!(
+        WetFood {
+            volume_ml: 400,
+            ..std::default::Default::default()
+        },
+        wet
+    );
 }
 
 #[test]
@@ -182,30 +196,6 @@ fn a_one_of_with_a_byte_string_variant_round_trips_through_base64_and_a_non_list
     assert!(
         serde_json::from_str::<SetPetAvatarThumbnailRequest>("7").is_err(),
         "a non-list, non-string value matches no variant and must be rejected"
-    );
-}
-
-#[test]
-/* bhv: langrust032 */
-fn a_subtypes_default_discriminator_value_is_its_mapped_value() {
-    /* Struct-update syntax over `Default::default()` must keep the discriminator
-     * `new()` promises, so the payload still routes through the parent oneOf. */
-    let dry = DryFood {
-        weight_kg: 1.0,
-        ..std::default::Default::default()
-    };
-    assert_eq!(dry.food_type, "dry");
-    assert_eq!(dry, DryFood::new(1.0));
-    let wet = WetFood {
-        volume_ml: 400,
-        ..std::default::Default::default()
-    };
-    assert_eq!(wet.food_type, "wet");
-    assert_eq!(wet, WetFood::new(400));
-    let data = serde_json::to_string(&dry).expect("failed to serialize DryFood");
-    assert!(
-        data.contains(r#""foodType":"dry""#),
-        "expected the discriminator on the wire, got: {data}"
     );
 }
 

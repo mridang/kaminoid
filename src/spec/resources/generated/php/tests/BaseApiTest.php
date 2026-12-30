@@ -959,20 +959,6 @@ test('an operation with empty security suppresses a configured API key authentic
     expect($client->capturedUrl)->not->toContain('secret-api-key');
 })->group('authintegration015');
 
-test('an operation with no security sends no API key even when one is configured', function (): void {
-    $client = new CapturingApiClient();
-    $config = new Configuration('http://localhost');
-    $auth = new ApiKeyAuthenticator('http://localhost', 'api_key', 'secret-api-key', ApiKeyLocation::QUERY);
-    $api = new StoreApi($client, $config, $auth);
-    try {
-        $api->getInventoryWithHttpInfo();
-    } catch (\Exception) {
-        // Response deserialization may fail; we only care about the captured request
-    }
-    expect($client->capturedUrl)->not->toContain('api_key=');
-    expect($client->capturedUrl)->not->toContain('secret-api-key');
-})->group('langphp052');
-
 test('an operation that declares no security requirement sends no credential on the wire', function (): void {
     $client = new CapturingApiClient();
     $config = new Configuration('http://localhost');
@@ -3733,13 +3719,15 @@ test('per call headers are a read only copy that later changes to the callers ma
 test('an operation that declares no security never sends the clients default credential', function (): void {
     $client = new CapturingApiClient();
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    $api = new StoreApi($client, new Configuration('http://localhost'), new TestAuthenticator(headers: ['X-Default' => 'default']));
+    $api = new StoreApi($client, new Configuration('http://localhost'), new TestAuthenticator(headers: ['X-Default' => 'default'], queryParams: ['api_key' => 'secret-api-key']));
     try {
         $api->getInventoryWithHttpInfo();
     } catch (\Exception) {
         // Response deserialization may fail; we only care about the captured request
     }
     expect($client->capturedHeaders)->not->toHaveKey('X-Default');
+    expect($client->capturedUrl)->not->toContain('api_key=');
+    expect($client->capturedUrl)->not->toContain('secret-api-key');
 })->group('misc064');
 
 test('scheme credentials are copied when the API is built so later map changes do not reach it', function (): void {

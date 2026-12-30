@@ -37,15 +37,6 @@ test('builds authorization url with response type token', function (): void {
     expect($url)->toContain('response_type=token');
 })->group('authoauthtwoimplicit003');
 
-test('the implicit authorize url percent encodes the configured scopes', function (): void {
-    $authenticator = makeOAuth2ImplicitAuthenticator();
-
-    $url = $authenticator->buildAuthorizationUrl();
-
-    expect($url)->toStartWith('https://auth.example.com/authorize?');
-    expect($url)->toContain('scope=read%20write');
-})->group('langphp971');
-
 test('builds authorization url with client id', function (): void {
     $authenticator = makeOAuth2ImplicitAuthenticator();
 

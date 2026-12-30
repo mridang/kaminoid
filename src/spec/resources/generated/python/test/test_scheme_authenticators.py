@@ -17,6 +17,7 @@ import pytest
 
 from petstore_client.api_http_response import ApiHttpResponse, ResponseHeaders
 from petstore_client.auth.oauth.oauth2_token import OAuth2Token
+from petstore_client.client import Client
 from petstore_client.secret_string import SecretString
 
 # (module, class name, [(parameter, environment variable)], bearer, basic, api key)
@@ -511,6 +512,10 @@ class TestBearerSchemeAuthenticator:
             ValueError, match="Pass either token or token_provider, not both"
         ):
             _scheme_class(module, name)(HOST, "explicit", token_provider=lambda: "live")
+        with pytest.raises(
+            ValueError, match="Pass either token or token_provider, not both"
+        ):
+            Client.with_token(HOST, "explicit", token_provider=lambda: "live")
 
     @pytest.mark.bhv("auth023")
     def test_an_explicitly_passed_empty_credential_is_refused_and_not_replaced_by_the_environment_value(

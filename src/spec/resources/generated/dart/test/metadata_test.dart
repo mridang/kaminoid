@@ -199,37 +199,22 @@ void main() {
 
   group('package links', () {
     test(
-      'the repository link is declared in the package metadata and the README',
+      'the project link is declared in the package metadata and the readme',
       tags: ['merged298'],
       () {
         final root = Directory.current.path;
-        expect(
-          io.File('$root/pubspec.yaml').readAsStringSync(),
-          contains(
-            'repository: "https://git.example.com/acme/petstore-client.git"',
-          ),
-        );
-        expect(
-          io.File('$root/README.md').readAsStringSync(),
-          contains(
-            '- Repository: <https://git.example.com/acme/petstore-client.git>',
-          ),
-        );
-      },
-    );
-    test(
-      'the homepage link is declared in the package metadata and the README',
-      tags: ['langdart047'],
-      () {
-        final root = Directory.current.path;
-        expect(
-          io.File('$root/pubspec.yaml').readAsStringSync(),
-          contains('homepage: "https://acme.example.com/petstore"'),
-        );
-        expect(
-          io.File('$root/README.md').readAsStringSync(),
-          contains('- Homepage: <https://acme.example.com/petstore>'),
-        );
+        final pubspec = io.File('$root/pubspec.yaml').readAsStringSync();
+        final readme = io.File('$root/README.md').readAsStringSync();
+        final links = <String, String>{
+          'repository: "https://git.example.com/acme/petstore-client.git"':
+              '- Repository: <https://git.example.com/acme/petstore-client.git>',
+          'homepage: "https://acme.example.com/petstore"':
+              '- Homepage: <https://acme.example.com/petstore>',
+        };
+        links.forEach((declared, listed) {
+          expect(pubspec, contains(declared));
+          expect(readme, contains(listed));
+        });
       },
     );
     test(

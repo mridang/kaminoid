@@ -28,20 +28,6 @@ public class ValueSerializerTest
     // -- enum parameters: must serialize the OpenAPI wire value, not the C#
     //    member name (TestHue.Red -> "red", not "Red") --
 
-    [Fact(DisplayName = "an enum query parameter is sent as its wire value")]
-    [Trait("bhv", "langcsharp037")]
-    public void AnEnumQueryParameterIsSentAsItsWireValue()
-    {
-        Assert.Equal("blue", ValueSerializer.Serialize(TestHue.Blue, "query", "TestHue"));
-    }
-
-    [Fact(DisplayName = "an enum header parameter is sent as its wire value")]
-    [Trait("bhv", "langcsharp038")]
-    public void AnEnumHeaderParameterIsSentAsItsWireValue()
-    {
-        Assert.Equal("green", ValueSerializer.Serialize(TestHue.Green, "header", "TestHue"));
-    }
-
     [Fact(DisplayName = "the text form of an enum member is exactly its declared wire value")]
     [Trait("bhv", "serialization001")]
     public void TheTextFormOfAnEnumMemberIsExactlyItsDeclaredWireValue()

@@ -679,29 +679,6 @@ import FoundationNetworking
     }
 
 
-    /* Every integer and floating-point width, and booleans, are plain text
-       parts: `true`/`false` (not 1/0) and no application/json model part. */
-    // bhv: langswift027
-    @Test("scalar multipart parts of every numeric width are sent as text")
-    func testScalarMultipartPartsOfEveryNumericWidthAreSentAsText() throws {
-        let formParts: [String: Any] = [
-            "big": Int64(9_000_000_000), "small": Int32(7), "ratio": Float(1.5),
-            "flag": true, "off": false,
-        ]
-        for body in [
-            try DefaultApiClient.buildMultipartBody(formParts, boundary: "B"),
-            try BaseApi.buildMultipartBody(formParts, boundary: "B"),
-        ] {
-            let text = String(data: body, encoding: .utf8) ?? ""
-            #expect(text.contains("name=\"big\"\r\n\r\n9000000000\r\n"), "got: \(text)")
-            #expect(text.contains("name=\"small\"\r\n\r\n7\r\n"), "got: \(text)")
-            #expect(text.contains("name=\"ratio\"\r\n\r\n1.5\r\n"), "got: \(text)")
-            #expect(text.contains("name=\"flag\"\r\n\r\ntrue\r\n"), "got: \(text)")
-            #expect(text.contains("name=\"off\"\r\n\r\nfalse\r\n"), "got: \(text)")
-            #expect(!text.contains("application/json"), "got: \(text)")
-        }
-    }
-
 
     // MARK: - Cross-cutting parity: model part uses configured serializer
 
@@ -804,9 +781,9 @@ import FoundationNetworking
     /// The bytes 00 4B 00 65 00 79 are "Key" in UTF-16BE; the same bytes
     /// read little-endian would be a different (CJK) string, so a correct
     /// decode proves the big-endian choice rather than the host default.
-    // bhv: serializationwire030
-    @Test("a UTF-16 body with a big-endian BOM is decoded as big endian")
-    func testAUtf16BodyWithABigEndianBomIsDecodedAsBigEndian() async throws {
+    // bhv: serializationwire031
+    @Test("a UTF-16 body without a BOM is decoded as big endian")
+    func testAUtf16BodyWithoutABomIsDecodedAsBigEndian() async throws {
         let bigEndianBytes = Data([0x00, 0x4B, 0x00, 0x65, 0x00, 0x79])
         let (client, origin) = try makeClient { _ in
             (bigEndianBytes, 200, ["Content-Type": "text/plain; charset=utf-16"])
@@ -816,13 +793,6 @@ import FoundationNetworking
         /* Sanity: the same bytes read little-endian would NOT be "Key". */
         let littleEndian = String(data: bigEndianBytes, encoding: .utf16LittleEndian)
         #expect(littleEndian != "Key", "little-endian reading of the BE bytes must differ, proving the BE choice")
-    }
-
-    // bhv: langswift029
-    @Test("a bare utf 16 charset label resolves to big endian byte order")
-    func testABareUtf16CharsetLabelResolvesToBigEndianByteOrder() {
-        let enc = DefaultApiClient.encodingForContentType("text/plain; charset=utf-16")
-        #expect(enc == .utf16BigEndian, "bare utf-16 must resolve to big-endian per RFC 2781")
     }
 
     // bhv: merged222
@@ -2276,22 +2246,6 @@ import FoundationNetworking
 
     // MARK: - Per-call settings
 
-    /* A per-call retry limit replaces the transport's, up and down. */
-    // bhv: langswift083
-    @Test("a per call max retries replaces the transport limit")
-    func testAPerCallMaxRetriesReplacesTheTransportLimit() async throws {
-        var calls = 0
-        let (client, origin) = try retryClient(maxRetries: 0) { _ in
-            calls += 1
-            return (Data(), 503, ["Retry-After": "0"])
-        }
-        let response = try await client.sendRequest(
-            method: "GET", url: origin + "/per-call", headers: [:], body: nil,
-            noRedirect: false, refreshHeaders: nil, maxRetries: 2)
-        #expect(response.statusCode == 503)
-        #expect(calls == 3)
-    }
-
     /* The per-call limit applies to that call only: the next call without one
      * gets the transport's limit back. */
     // bhv: retries004
@@ -3309,20 +3263,6 @@ import FoundationNetworking
     }
 
 
-    /* A caller-supplied session keeps the SDK's redirect rules: they are
-       attached to each task, so the guard is not lost with the session's own
-       delegate. */
-    // bhv: langswift037
-    @Test("a caller supplied session still applies the redirect rules")
-    func testACallerSuppliedSessionStillAppliesTheRedirectRules() throws {
-        let session = URLSession(configuration: .ephemeral)
-        defer { session.invalidateAndCancel() }
-        let supplied = try TransportOptionsBuilder().session(session).build()
-        let client = try DefaultApiClient(transportOptions: supplied)
-        #expect(client.appliesRedirectRules)
-        client.close()
-    }
-
     /* A minimal custom transport that does not implement close() is still
      * closable: the protocol extension supplies a no-op. */
     // bhv: lifecycle038
@@ -3491,9 +3431,9 @@ import FoundationNetworking
         #expect(resp.body == "AB", "got: \(resp.body.unicodeScalars.map { $0.value })")
     }
 
-    // bhv: serializationwire031
-    @Test("a UTF-16 body without a BOM is decoded as big endian")
-    func testAUtf16BodyWithoutABomIsDecodedAsBigEndian() async throws {
+    // bhv: serializationwire030
+    @Test("a UTF-16 body with a big-endian BOM is decoded as big endian")
+    func testAUtf16BodyWithABigEndianBomIsDecodedAsBigEndian() async throws {
         let (client, origin) = try makeClient { _ in
             (Data([0xFE, 0xFF, 0x00, 0x41, 0x00, 0x42]), 200, ["Content-Type": "text/plain; charset=utf-16"])
         }

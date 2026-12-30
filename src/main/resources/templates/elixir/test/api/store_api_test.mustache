@@ -145,8 +145,8 @@ defmodule {{moduleName}}.Api.StoreApiTest do
   test "a success status no declared response names decodes as the operations union return type" do
     accepted = new_store_api_for_mock(202, "application/json", ~s({"reservationId":7,"quantity":2}))
 
-    assert {:ok, result} = {{moduleName}}.Api.StoreApi.reserve_stock(accepted)
-    refute is_nil(result)
+    assert {:ok, %{{moduleName}}.Models.Reservation{reservation_id: 7, quantity: 2}} =
+             {{moduleName}}.Api.StoreApi.reserve_stock(accepted)
   end
 
 

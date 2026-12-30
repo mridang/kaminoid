@@ -2521,6 +2521,19 @@ import Testing
 
         #expect(hook.infos.count == 1)
         #expect(transport.lastHeaders["X-Hook"] == "yes")
+
+        /* The same holds for a URLSession the caller supplied. */
+        let server = try LoopbackServer.mount { _, _ in .ok("{\"id\":1,\"name\":\"x\",\"photoUrls\":[]}") }
+        defer { server.stop() }
+        let options = try TransportOptionsBuilder().session(URLSession(configuration: .ephemeral)).build()
+        let client = try DefaultApiClient(transportOptions: options)
+        defer { client.close() }
+
+        _ = try await hookedApi(hook, transport: client, baseURL: server.origin).getPetById(petId: 1)
+
+        #expect(server.requests.last?.header("X-Hook") == "yes")
+        #expect(hook.infos.count == 2)
+        #expect(hook.outcomes.count == 2)
     }
 
     // bhv: clock001
@@ -3444,16 +3457,6 @@ import Testing
             fields: [(name: "breed", value: "pug"), (name: "limit", value: "1")], failure: nil)
         let query = BaseApi.buildQueryString(["criteria": criteria, "limit": 2])
         #expect(query == "breed=pug&limit=1&limit=2", "got: \(query)")
-    }
-
-    // '#', '[' and ']' are percent-encoded by the encoder itself, so the bytes
-    // it produces are the bytes the HTTP client sends.
-    // bhv: langswift010
-    @Test("an allow reserved query value keeps reserved characters but encodes hash and brackets")
-    func testAnAllowReservedQueryValueKeepsReservedCharactersButEncodesHashAndBrackets() {
-        let encoded = BaseApi.buildQueryString(
-            ["revision": ValueSerializer.AllowReservedValue(value: "a'b[c]#d")])
-        #expect(encoded == "revision=a'b%5Bc%5D%23d", "got: \(encoded)")
     }
 
     // Non-ASCII characters are percent-encoded even when the parameter allows
@@ -4406,6 +4409,23 @@ import Testing
             bodyStr.contains(
                 "Content-Disposition: form-data; name=\"meta\"\r\nContent-Type: application/json\r\n\r\n{"))
         #expect(bodyStr.components(separatedBy: "Content-Type:").count == 2)
+
+        /* Every numeric width and both booleans are plain text, whichever builder writes the body. */
+        let scalars: [String: Any] = [
+            "big": Int64(9_000_000_000), "small": Int32(7), "ratio": Float(1.5), "flag": true, "off": false,
+        ]
+        for data in [
+            try DefaultApiClient.buildMultipartBody(scalars, boundary: "B"),
+            try BaseApi.buildMultipartBody(scalars, boundary: "B"),
+        ] {
+            let text = String(data: data, encoding: .utf8) ?? ""
+            #expect(text.contains("name=\"big\"\r\n\r\n9000000000\r\n"), "got: \(text)")
+            #expect(text.contains("name=\"small\"\r\n\r\n7\r\n"), "got: \(text)")
+            #expect(text.contains("name=\"ratio\"\r\n\r\n1.5\r\n"), "got: \(text)")
+            #expect(text.contains("name=\"flag\"\r\n\r\ntrue\r\n"), "got: \(text)")
+            #expect(text.contains("name=\"off\"\r\n\r\nfalse\r\n"), "got: \(text)")
+            #expect(!text.contains("application/json"), "got: \(text)")
+        }
     }
 
     // MARK: - Request context on errors

@@ -499,10 +499,13 @@ describe Petstore::Client::TransportOptions do
       _(error.message).must_include 'follow redirects'
     end
 
-    # bhv: langruby089
-    it 'a value that is not a connection object is rejected as a connection' do
+    # bhv: misc186
+    it 'a non connection value or a ready made connection with a CA bundle is refused when options are built' do
       error = assert_raises(ArgumentError) { Petstore::Client::TransportOptions.builder.connection(Object.new).build }
       _(error.message).must_include 'Faraday::Connection'
+
+      conn = Faraday.new('http://localhost')
+      _(-> { Petstore::Client::TransportOptions.builder.connection(conn).ca_cert_path('/tmp/ca.pem').build }).must_raise ArgumentError
     end
   end
 end

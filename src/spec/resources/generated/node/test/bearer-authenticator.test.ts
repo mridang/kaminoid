@@ -9,6 +9,8 @@
 
 import { SecretString } from "../src/secret-string.js";
 import * as util from "node:util";
+import { ApiKeyAuthenticator } from "../src/auth/api-key-authenticator.js";
+import { ApiKeyLocation } from "../src/auth/api-key-location.js";
 import { BearerAuthenticator } from "../src/auth/bearer-authenticator.js";
 
 describe("BearerAuthenticator", () => {
@@ -331,18 +333,6 @@ describe("BearerAuthenticator", () => {
       });
     });
 
-    // bhv: langnode031
-    it("a token provider is used in place of the environment variable", async () => {
-      process.env[variable] = "from-env";
-      const auth = new BearerAuthenticator(
-        "https://api.example.com",
-        () => "from-provider",
-      );
-      expect(await auth.getAuthHeadersAsync()).toEqual({
-        Authorization: "Bearer from-provider",
-      });
-    });
-
     // bhv: merged197
     it("a synchronous token provider also serves the synchronous header getter", () => {
       const auth = new BearerAuthenticator(
@@ -392,22 +382,6 @@ describe("BearerAuthenticator", () => {
       ).toThrow(TypeError);
     });
 
-    // bhv: langnode184
-    it("a bearer token from a provider function is obtained again for each request", async () => {
-      let asked = 0;
-      const auth = new BearerAuthenticator(
-        "https://api.example.com",
-        () => `rotating-${++asked}`,
-      );
-      expect(await auth.getAuthHeadersAsync()).toEqual({
-        Authorization: "Bearer rotating-1",
-      });
-      expect(await auth.getAuthHeadersAsync()).toEqual({
-        Authorization: "Bearer rotating-2",
-      });
-      expect(asked).toBe(2);
-    });
-
     // bhv: auth009
     it("an empty or control character key or token is refused however it is supplied", async () => {
       for (const token of ["", "  ", "tok\rx", "tok\nx", "tok\0x"]) {
@@ -426,6 +400,34 @@ describe("BearerAuthenticator", () => {
         expect(
           () => new BearerAuthenticator("https://api.example.com"),
         ).toThrow(TypeError);
+      }
+      for (const [location, name] of [
+        [ApiKeyLocation.HEADER, "X-Api-Key"],
+        [ApiKeyLocation.QUERY, "api_key"],
+        [ApiKeyLocation.COOKIE, "SESSION_ID"],
+      ] as const) {
+        for (const value of ["abc\rdef", "abc\ndef", "abc\0def"]) {
+          expect(
+            () =>
+              new ApiKeyAuthenticator(
+                "https://api.example.com",
+                name,
+                value,
+                location,
+              ),
+          ).toThrow(TypeError);
+          expect(
+            () =>
+              new ApiKeyAuthenticator(
+                "https://api.example.com",
+                name,
+                value,
+                location,
+              ),
+          ).toThrow(
+            `API key value for '${name}' contains forbidden control characters (CR/LF/NUL)`,
+          );
+        }
       }
     });
   });

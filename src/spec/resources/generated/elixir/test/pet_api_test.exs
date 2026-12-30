@@ -362,15 +362,6 @@ defmodule PetstoreClient.Api.PetApiTest do
     end
   end
 
-  @tag bhv: "langelixir080"
-  test "a models external documentation text reaches its module docs verbatim" do
-    {:docs_v1, _anno, _lang, _format, %{"en" => moduledoc}, _metadata, _docs} =
-      Code.fetch_docs(PetstoreClient.Models.Account)
-
-    assert moduledoc =~
-             ~S|See [Account <docs> & "notes" it's here](https://example.com/docs/account)|
-  end
-
   # An operation reads only the opts keys it supports; any other key is an
   # error instead of being silently dropped (a `:server` on an operation without
   # servers would otherwise go to the default server, a misspelt `:content_type`
@@ -607,8 +598,10 @@ defmodule PetstoreClient.Api.PetApiTest do
     Agent.stop(name)
   end
 
-  @tag bhv: "langelixir084"
-  test "a string path parameter is percent encoded exactly once with no double encoding" do
+  @tag bhv: "serialization109"
+  test "a string path parameter is percent encoded exactly once in the final request URL" do
+    assert PetstoreClient.ValueSerializer.encode_path_segment("a b/c") == "a%20b%2Fc"
+
     {:ok, name} = PathCapturingApiClient.start()
     config = PetstoreClient.Configuration.new(base_url: "http://localhost")
     api = PetstoreClient.Api.PetApi.new(PathCapturingApiClient, config)
@@ -622,10 +615,7 @@ defmodule PetstoreClient.Api.PetApiTest do
       )
 
     url = PathCapturingApiClient.captured_url(name)
-    # get_pet_tag declares tagName with `style: label`, so the segment is
-    # rendered as `.a%20b` (leading dot). This test verifies single-encoding
-    # of the space, so assert the encoded form appears (a%20b) and is never
-    # double-encoded (a%2520b) — style-agnostic.
+
     assert String.contains?(url, "a%20b"),
            "Expected single-encoded space (%20) in path, got: #{url}"
 
@@ -2238,6 +2228,7 @@ defmodule PetstoreClient.Api.PetApiTest do
     assert {:ok, result} = PetstoreClient.Api.PetApi.delete_pet_with_http_info(api, 1)
     assert is_binary(result.raw_body)
     refute is_nil(result.raw_body)
+    assert %PetstoreClient.ApiHttpResponse{status_code: 204, headers: %{}}.body == ""
   end
 
   @tag bhv: "operations125"

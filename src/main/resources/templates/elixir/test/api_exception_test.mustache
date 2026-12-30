@@ -864,10 +864,13 @@ defmodule {{moduleName}}.ApiExceptionTest do
       end
     end
 
+    @tag bhv: "errors076"
+    test "an error the SDK did not raise is not classified as one of its own even when wrapped" do
+      inner = %RuntimeError{message: "not ours"}
+      wrapped = %ErlangError{original: inner}
 
-    @tag bhv: "langelixir008"
-    test "an exception the SDK did not raise is not classified as an SDK error" do
-      refute {{moduleName}}.Errors.{{rootErrorClassName}}.{{errorPrefixSnake}}_error?(%RuntimeError{message: "unrelated"})
+      refute {{moduleName}}.Errors.{{rootErrorClassName}}.{{errorPrefixSnake}}_error?(wrapped)
+      refute {{moduleName}}.Errors.{{rootErrorClassName}}.{{errorPrefixSnake}}_error?(wrapped.original)
       refute {{moduleName}}.Errors.{{rootErrorClassName}}.{{errorPrefixSnake}}_error?(%ArgumentError{message: "unrelated"})
       refute {{moduleName}}.Errors.{{rootErrorClassName}}.{{errorPrefixSnake}}_error?(:not_an_exception)
       refute {{moduleName}}.Errors.{{rootErrorClassName}}.{{errorPrefixSnake}}_error?(%{message: "plain map"})

@@ -100,7 +100,9 @@ defmodule PetstoreClient.ObjectSerializerTest do
       {:docs_v1, _, _, _, %{"en" => moduledoc}, _, _} =
         Code.fetch_docs(PetstoreClient.Models.Account)
 
-      assert moduledoc =~ ~s(Account <docs> & "notes" it's here)
+      assert moduledoc =~
+               ~S|See [Account <docs> & "notes" it's here](https://example.com/docs/account)|
+
       refute moduledoc =~ "&lt;"
     end
 
@@ -335,31 +337,6 @@ defmodule PetstoreClient.ObjectSerializerTest do
       end
     end
 
-    # A payload the converter does not check for fails inside a stdlib call (a
-    # JSON object cannot be turned into the text of an enum member); it still surfaces
-    # as a SerializationException that carries the original exception as its cause.
-    # A date-time is checked first, so its error needs no cause.
-    @tag bhv: "langelixir060"
-    test "a value a standard library call cannot read raises a serialization error that carries its cause" do
-      enum_err =
-        assert_raise PetstoreClient.Errors.SerializationException, fn ->
-          PetstoreClient.ObjectSerializer.deserialize(~s({"status":{"a":1}}), "Order")
-        end
-
-      assert %Protocol.UndefinedError{protocol: String.Chars} = enum_err.cause
-
-      assert enum_err.message ==
-               "Failed to convert to Order: " <>
-                 Exception.message(enum_err.cause) <> " (at status)"
-
-      err =
-        assert_raise PetstoreClient.Errors.SerializationException, fn ->
-          PetstoreClient.ObjectSerializer.deserialize(~s({"shipDate":{"a":1}}), "Order")
-        end
-
-      assert err.message =~ "date-time"
-    end
-
     @tag bhv: "serialization028"
     test "a JSON value of the wrong kind for a model, list or map is refused with a serialization error" do
       err =
@@ -487,6 +464,26 @@ defmodule PetstoreClient.ObjectSerializerTest do
         e in PetstoreClient.Errors.SerializationException ->
           assert e.message != nil and e.message != ""
       end
+
+      # A JSON object cannot be turned into the text of an enum member, so a stdlib call raises.
+      enum_err =
+        assert_raise PetstoreClient.Errors.SerializationException, fn ->
+          PetstoreClient.ObjectSerializer.deserialize(~s({"status":{"a":1}}), "Order")
+        end
+
+      assert %Protocol.UndefinedError{protocol: String.Chars} = enum_err.cause
+
+      assert enum_err.message ==
+               "Failed to convert to Order: " <>
+                 Exception.message(enum_err.cause) <> " (at status)"
+
+      # A date-time is checked before any stdlib call, so its error needs no cause.
+      date_err =
+        assert_raise PetstoreClient.Errors.SerializationException, fn ->
+          PetstoreClient.ObjectSerializer.deserialize(~s({"shipDate":{"a":1}}), "Order")
+        end
+
+      assert date_err.message =~ "date-time"
     end
   end
 
@@ -568,12 +565,8 @@ defmodule PetstoreClient.ObjectSerializerTest do
     test "an empty object sent to a union decodes as the variant built from it" do
       assert %PetstoreClient.Models.TracingConfiguration2{} =
                PetstoreClient.ObjectSerializer.deserialize("{}", "TracingConfiguration")
-    end
 
-    @tag bhv: "langelixir911"
-    test "an empty object resolves to the variant of an anyOf or a oneOf built from it" do
       candidates = [fn _ -> %URI{} end]
-
       assert PetstoreClient.ObjectSerializer.resolve_any_of(%{}, candidates) == %URI{}
       assert PetstoreClient.ObjectSerializer.resolve_one_of(%{}, candidates) == %URI{}
     end
@@ -702,12 +695,6 @@ defmodule PetstoreClient.ObjectSerializerTest do
     @tag bhv: "serializationobject169"
     test "a list of strings is joined with spaces for an ssv query value" do
       assert PetstoreClient.ObjectSerializer.to_query_value(["a", "b", "c"], :ssv) == "a b c"
-    end
-
-    @tag bhv: "langelixir912"
-    test "a nil element keeps an empty slot in a joined list" do
-      assert PetstoreClient.ObjectSerializer.to_query_value(["a", nil, "c"], :csv) == "a,,c"
-      assert PetstoreClient.ObjectSerializer.to_query_value(["a", nil, "c"], :ssv) == "a  c"
     end
 
     @tag bhv: "serializationobject097"
@@ -885,18 +872,6 @@ defmodule PetstoreClient.ObjectSerializerTest do
       end
 
       assert PetstoreClient.ObjectSerializer.deserialize("", "Pet") == nil
-    end
-
-    @tag bhv: "errors076"
-    test "an error the SDK did not raise is not classified as one of its own even when wrapped" do
-      item = %PetstoreClient.Models.StockItem{priority: :bogus}
-
-      err =
-        assert_raise PetstoreClient.Errors.SerializationException, fn ->
-          PetstoreClient.ObjectSerializer.serialize(item)
-        end
-
-      assert err.message == "Unexpected value 'bogus' for enum Priority"
     end
 
     @tag bhv: "langelixir064"
@@ -1084,6 +1059,9 @@ defmodule PetstoreClient.ObjectSerializerTest do
     test "stringify bytes is written as padded standard base64 text" do
       assert PetstoreClient.ObjectSerializer.encode_base64_param("hi") == "aGk="
       assert PetstoreClient.ObjectSerializer.encode_base64_param(<<0xFB, 0xFF>>) == "+/8="
+      assert PetstoreClient.ObjectSerializer.encode_base64_param(["hi", "yo"]) == ["aGk=", "eW8="]
+      assert PetstoreClient.ObjectSerializer.encode_base64_param(MapSet.new(["hi"])) == ["aGk="]
+      assert PetstoreClient.ObjectSerializer.encode_base64_param(nil) == nil
     end
 
     @tag bhv: "serialization063"
@@ -1093,13 +1071,6 @@ defmodule PetstoreClient.ObjectSerializerTest do
 
       assert data["seal"] == "AQI="
       assert data["shards"] == ["Aw=="]
-    end
-
-    @tag bhv: "langelixir066"
-    test "each element of a list or set is encoded and null stays null" do
-      assert PetstoreClient.ObjectSerializer.encode_base64_param(["hi", "yo"]) == ["aGk=", "eW8="]
-      assert PetstoreClient.ObjectSerializer.encode_base64_param(MapSet.new(["hi"])) == ["aGk="]
-      assert PetstoreClient.ObjectSerializer.encode_base64_param(nil) == nil
     end
   end
 
@@ -2030,15 +2001,6 @@ defmodule PetstoreClient.ObjectSerializerTest do
                "x"
     end
 
-    @tag bhv: "langelixir913"
-    test "a model that allows additional properties keeps its undeclared keys" do
-      json = ~s({"createdAt":"2024-01-01T00:00:00Z","region":"eu","weight":"42"})
-      meta = PetstoreClient.ObjectSerializer.deserialize(json, "Metadata")
-      assert %PetstoreClient.Models.Metadata{} = meta
-      assert meta.additional_properties["region"] == "eu"
-      assert meta.additional_properties["weight"] == "42"
-    end
-
     @tag bhv: "serialization112"
     test "a password property is masked in the string and debug forms of a model" do
       account = %PetstoreClient.Models.Account{username: "ann", password: "hunter2"}
@@ -2864,14 +2826,6 @@ defmodule PetstoreClient.ObjectSerializerTest do
       phase = PetstoreClient.Models.EdgeCases.PhaseEnum
       assert phase.value(:on_hold) == "on-hold"
       assert phase.value(:out_of_stock) == "OUT_OF_STOCK"
-    end
-
-    @tag bhv: "langelixir075"
-    test "an inline enum of a model exposes its declared members" do
-      mode = PetstoreClient.Models.Defaults.ModeEnum
-      assert mode.all_values() == [:low, :medium, :high]
-      assert mode.value(:high) == "high"
-      assert mode.from_value("nope") == {:error, "nope"}
     end
 
     @tag bhv: "serializationobject022"
@@ -3947,6 +3901,15 @@ defmodule PetstoreClient.ObjectSerializerTest do
     assert_raise PetstoreClient.Errors.SerializationException, fn ->
       PetstoreClient.ObjectSerializer.convert_to_type("Available", "TestEnumStatus")
     end
+
+    item = %PetstoreClient.Models.StockItem{priority: :bogus}
+
+    err =
+      assert_raise PetstoreClient.Errors.SerializationException, fn ->
+        PetstoreClient.ObjectSerializer.serialize(item)
+      end
+
+    assert err.message == "Unexpected value 'bogus' for enum Priority"
   end
 
   @tag bhv: "serialization082"

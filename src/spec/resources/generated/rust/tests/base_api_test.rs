@@ -26,8 +26,8 @@ use petstore::*;
 // -- Error dispatch via chasm --
 
 #[tokio::test]
-/* bhv: langrust019 */
-async fn a_403_response_is_dispatched_to_the_forbidden_error_kind() {
+/* bhv: errors059 */
+async fn a_403_response_maps_to_the_forbidden_error() {
     let base_url = format!(
         "{}/test/status/403",
         testcontainers_helper::chasm_http_url()
@@ -36,8 +36,15 @@ async fn a_403_response_is_dispatched_to_the_forbidden_error_kind() {
     let client = DefaultApiClient::new(None);
     let api = PetApi::new(Arc::new(client), config, None);
 
-    let result = api.get_pet_by_id(1, None, None).await;
-    assert!(result.is_err(), "expected error for status 403");
+    let err = api
+        .get_pet_by_id(1, None, None)
+        .await
+        .expect_err("a 403 fails the call");
+    assert!(
+        err.downcast_ref::<ForbiddenException>().is_some(),
+        "got: {}",
+        err
+    );
 }
 
 // -- Error body parsing --
@@ -2118,10 +2125,16 @@ fn make_api_error(code: u16) -> petstore::ApiException {
 }
 
 #[test]
-/* bhv: langrust024 */
-fn a_429_response_maps_to_the_too_many_requests_error_kind() {
+/* bhv: errors066 */
+fn a_429_response_becomes_a_too_many_requests_error_that_is_a_client_error() {
     let kind: petstore::ApiErrorKind = make_api_error(429).into();
     assert!(matches!(kind, petstore::ApiErrorKind::TooManyRequests(_)));
+    let err = TooManyRequestsException::try_from(
+        ClientException::try_from(make_api_error(429)).expect("a 429 is a client error"),
+    )
+    .expect("the status matches");
+    let source = std::error::Error::source(&err).expect("the error chains to its parent");
+    assert!(source.is::<ClientException>(), "got: {}", source);
 }
 
 #[test]
@@ -3381,29 +3394,6 @@ async fn the_retries_never_extend_the_end_to_end_timeout() {
         "waited {:?}",
         started.elapsed()
     );
-}
-
-#[tokio::test]
-/* bhv: langrust030 */
-async fn all_retry_attempts_of_one_call_share_a_single_deadline() {
-    let client = ScriptedApiClient::new(
-        vec![
-            Scripted::Status(503, Some("0")),
-            Scripted::Status(200, None),
-        ],
-        2,
-        Some(std::time::Duration::from_secs(30)),
-    );
-
-    retrying_api(&client)
-        .delete_pet(1, None)
-        .await
-        .expect("the retry succeeds");
-
-    let deadlines = client.deadlines.lock().unwrap();
-    assert_eq!(2, deadlines.len());
-    assert!(deadlines[0].is_some());
-    assert_eq!(deadlines[0], deadlines[1]);
 }
 
 /// A file part that is a single-use stream: a multipart body that carries it is
@@ -5265,6 +5255,26 @@ async fn all_attempts_and_their_waits_stay_within_the_callers_timeout_and_an_ove
         started.elapsed() < std::time::Duration::from_secs(10),
         "waited {:?}",
         started.elapsed()
+    );
+
+    let client = ScriptedApiClient::new(
+        vec![
+            Scripted::Status(503, Some("0")),
+            Scripted::Status(200, None),
+        ],
+        2,
+        Some(std::time::Duration::from_secs(30)),
+    );
+    retrying_api(&client)
+        .delete_pet(1, None)
+        .await
+        .expect("the retry succeeds");
+    let deadlines = client.deadlines.lock().unwrap();
+    assert_eq!(2, deadlines.len());
+    assert!(deadlines[0].is_some());
+    assert_eq!(
+        deadlines[0], deadlines[1],
+        "every attempt shares the one deadline"
     );
 }
 

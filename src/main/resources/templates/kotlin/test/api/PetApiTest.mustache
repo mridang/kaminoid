@@ -1989,6 +1989,29 @@ class PetApiTest {
 
             assertEquals("key-1", captured.apiKey)
             assertNull(captured.authorization)
+
+            // A scheme credential given to the client itself reaches the operation too.
+            var authorization: String? = null
+            val engine =
+                FakeEngine { request ->
+                    authorization = request.headers["Authorization"]
+                    respond(
+                        content = """{"id":1,"name":"x","photoUrls":[]}""",
+                        status = HttpStatusCode.OK,
+                        headers = headersOf("Content-Type", "application/json"),
+                    )
+                }
+            val transport = TransportOptions.builder().httpClient(HttpClient(engine) { followRedirects = false }).build()
+            val client =
+                {{clientClassName}}(
+                    "http://localhost",
+                    petStoreBearer = PetStoreBearerAuthenticator("http://localhost", "scheme-token"),
+                    transportOptions = transport,
+                )
+
+            runBlocking { client.pet.addPet(Pet(name = "RoutedDog", photoUrls = setOf("http://example.com/p.jpg"))) }
+
+            assertEquals("Bearer scheme-token", authorization)
         }
 
         @Test
@@ -2052,33 +2075,6 @@ class PetApiTest {
             runBlocking { api.getInventory() }
 
             assertNull(authorization)
-        }
-
-        @Test
-        @Tag("langkotlin052")
-        @DisplayName("the client routes each operation to the first declared scheme it holds a credential for")
-        fun theClientRoutesEachOperationToTheFirstDeclaredSchemeItHoldsACredentialFor() {
-            var authorization: String? = null
-            val engine =
-                FakeEngine { request ->
-                    authorization = request.headers["Authorization"]
-                    respond(
-                        content = """{"id":1,"name":"x","photoUrls":[]}""",
-                        status = HttpStatusCode.OK,
-                        headers = headersOf("Content-Type", "application/json"),
-                    )
-                }
-            val transport = TransportOptions.builder().httpClient(HttpClient(engine) { followRedirects = false }).build()
-            val client =
-                {{clientClassName}}(
-                    "http://localhost",
-                    petStoreBearer = PetStoreBearerAuthenticator("http://localhost", "scheme-token"),
-                    transportOptions = transport,
-                )
-
-            runBlocking { client.pet.addPet(Pet(name = "RoutedDog", photoUrls = setOf("http://example.com/p.jpg"))) }
-
-            assertEquals("Bearer scheme-token", authorization)
         }
 
         @Test

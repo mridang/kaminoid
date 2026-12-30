@@ -164,8 +164,8 @@ defmodule PetstoreClient.Api.StoreApiTest do
     accepted =
       new_store_api_for_mock(202, "application/json", ~s({"reservationId":7,"quantity":2}))
 
-    assert {:ok, result} = PetstoreClient.Api.StoreApi.reserve_stock(accepted)
-    refute is_nil(result)
+    assert {:ok, %PetstoreClient.Models.Reservation{reservation_id: 7, quantity: 2}} =
+             PetstoreClient.Api.StoreApi.reserve_stock(accepted)
   end
 
   @tag bhv: "serialization861"

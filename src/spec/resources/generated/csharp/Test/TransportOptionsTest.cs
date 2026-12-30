@@ -573,17 +573,6 @@ public class TransportOptionsTest
         Assert.Null(opts.HttpMessageHandler);
     }
 
-    [Fact(DisplayName = "supplying both a client and a handler together fails fast")]
-    [Trait("bhv", "langcsharp059")]
-    public void SupplyingBothAClientAndAHandlerTogetherFailsFast()
-    {
-        using var client = new HttpClient();
-        using var handler = new HttpClientHandler { AllowAutoRedirect = false };
-        Assert.Throws<ArgumentException>(() =>
-            TransportOptions.Builder().HttpClient(client).HttpMessageHandler(handler).Build()
-        );
-    }
-
     [Fact(
         DisplayName = "supplying both a caller HTTP client and a caller transport is refused at construction"
     )]

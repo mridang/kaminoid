@@ -165,20 +165,6 @@ class SchemeAuthenticatorTest {
     }
 
     @Test
-    @Tag("langjava904")
-    @DisplayName("explicit empty basic arguments are refused while the environment is set")
-    void explicitEmptyBasicArgumentsAreRefusedWhileTheEnvironmentIsSet() {
-      assertThrows(
-          IllegalArgumentException.class,
-          () ->
-              new AdminBasicAuthenticator(
-                  "https://api.example.com",
-                  "",
-                  "",
-                  Map.of(USERNAME_VARIABLE, "alice", SECRET_VARIABLE, "from-env")));
-    }
-
-    @Test
     @Tag("auth003")
     @DisplayName("an empty or unset environment variable counts as no value")
     void anEmptyOrUnsetEnvironmentVariableCountsAsNoValue() {
@@ -203,6 +189,20 @@ class SchemeAuthenticatorTest {
       assertThrows(
           IllegalArgumentException.class,
           () -> new PetStoreBasicAuthenticator("https://api.example.com", null, null, Map.of()));
+      for (IllegalArgumentException ex :
+          new IllegalArgumentException[] {
+            assertThrows(
+                IllegalArgumentException.class,
+                () -> new BasicAuthenticator("https://api.example.com", null, (String) null)),
+            assertThrows(
+                IllegalArgumentException.class,
+                () -> new BasicAuthenticator("https://api.example.com", "alice", (String) null)),
+            assertThrows(
+                IllegalArgumentException.class,
+                () -> new BasicAuthenticator("https://api.example.com", null, "secret"))
+          }) {
+        assertEquals("Basic auth needs both a username and a password", ex.getMessage());
+      }
     }
 
     @Test
@@ -274,16 +274,6 @@ class SchemeAuthenticatorTest {
           "PetStoreBearerAuthenticator(host=https://api.example.com, token=***)", store.toString());
       assertEquals(
           "ServiceTokenAuthenticator(host=https://api.example.com, token=***)", service.toString());
-    }
-
-    @Test
-    @Tag("langjava014")
-    @DisplayName(
-        "an empty service token is rejected when the authenticator is built before any request")
-    void anEmptyServiceTokenIsRejectedWhenTheAuthenticatorIsBuiltBeforeAnyRequest() {
-      assertThrows(
-          IllegalArgumentException.class,
-          () -> new ServiceTokenAuthenticator("https://api.example.com", ""));
     }
 
     @Test
@@ -451,28 +441,6 @@ class SchemeAuthenticatorTest {
         "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY";
 
     @Test
-    @Tag("langjava017")
-    @DisplayName(
-        "each wrapper authenticator emits its key at the location its security scheme declares")
-    void eachWrapperAuthenticatorEmitsItsKeyAtTheLocationItsSecuritySchemeDeclares() {
-      String host = "https://api.example.com";
-      ApiKeyHeaderAuthenticator header = new ApiKeyHeaderAuthenticator(host, "k1");
-      InternalApiKeyAuthenticator internal = new InternalApiKeyAuthenticator(host, "k2");
-      ApiKeyQueryAuthenticator query = new ApiKeyQueryAuthenticator(host, "k3");
-      SessionCookieAuthenticator cookie = new SessionCookieAuthenticator(host, "k4");
-
-      assertEquals(Map.of("X-API-Key", "k1"), header.getAuthHeaders());
-      assertEquals(Map.of("X-Internal-Key", "k2"), internal.getAuthHeaders());
-      assertEquals(Map.of("api_key", "k3"), query.getQueryParams());
-      assertEquals(Map.of("SESSION_ID", "k4"), cookie.getCookieParams());
-      assertEquals(Map.of(), header.getQueryParams());
-      assertEquals(Map.of(), internal.getCookieParams());
-      assertEquals(Map.of(), query.getAuthHeaders());
-      assertEquals(Map.of(), cookie.getAuthHeaders());
-      assertEquals(host, cookie.getHost());
-    }
-
-    @Test
     @Tag("authapikey020")
     @DisplayName("every API key wrapper validates eagerly and redacts the key")
     void everyAPIKeyWrapperValidatesEagerlyAndRedactsTheKey() {
@@ -546,20 +514,6 @@ class SchemeAuthenticatorTest {
           java.util.Objects.requireNonNull(ex.getMessage())
               .contains("SWAGGER_PETSTORE_OPEN_API_3_0_INTERNAL_API_KEY_API_KEY"),
           ex.getMessage());
-    }
-
-    @Test
-    @Tag("langjava018")
-    @DisplayName(
-        "each wrapper kind reads only its own environment variable never another kinds value")
-    void eachWrapperKindReadsOnlyItsOwnEnvironmentVariableNeverAnotherKindsValue() {
-      Map<String, String> environment = Map.of(API_KEY_VARIABLE, "header-key");
-      assertThrows(
-          IllegalArgumentException.class,
-          () -> new InternalApiKeyAuthenticator("https://api.example.com", null, environment));
-      assertThrows(
-          IllegalArgumentException.class,
-          () -> new SessionCookieAuthenticator("https://api.example.com", null, environment));
     }
 
     @Test
@@ -645,11 +599,21 @@ class SchemeAuthenticatorTest {
     void generatedSchemeWrappersEmitTheirKeyAtTheirSpecLocation() {
       ApiKeyHeaderAuthenticator header =
           new ApiKeyHeaderAuthenticator("https://api.example.com", "k1", Map.of());
+      InternalApiKeyAuthenticator internal =
+          new InternalApiKeyAuthenticator("https://api.example.com", "k2", Map.of());
       ApiKeyQueryAuthenticator query =
-          new ApiKeyQueryAuthenticator("https://api.example.com", "k2", Map.of());
-      assertEquals("k1", header.getAuthHeaders().get("X-API-Key"));
-      assertEquals("k2", query.getQueryParams().get("api_key"));
-      assertFalse(query.getAuthHeaders().containsKey("api_key"));
+          new ApiKeyQueryAuthenticator("https://api.example.com", "k3", Map.of());
+      SessionCookieAuthenticator cookie =
+          new SessionCookieAuthenticator("https://api.example.com", "k4", Map.of());
+      assertEquals(Map.of("X-API-Key", "k1"), header.getAuthHeaders());
+      assertEquals(Map.of(), header.getQueryParams());
+      assertEquals(Map.of("X-Internal-Key", "k2"), internal.getAuthHeaders());
+      assertEquals(Map.of(), internal.getCookieParams());
+      assertEquals(Map.of("api_key", "k3"), query.getQueryParams());
+      assertEquals(Map.of(), query.getAuthHeaders());
+      assertEquals(Map.of("SESSION_ID", "k4"), cookie.getCookieParams());
+      assertEquals(Map.of(), cookie.getAuthHeaders());
+      assertEquals("https://api.example.com", cookie.getHost());
     }
   }
 
@@ -892,6 +856,16 @@ class SchemeAuthenticatorTest {
           new ServiceTokenAuthenticator("https://api.example.com", null, environment);
       assertEquals("Bearer service-token", service.getAuthHeaders().get("Authorization"));
     }
+    {
+      Map<String, String> environment =
+          Map.of("SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY", "header-key");
+      assertThrows(
+          IllegalArgumentException.class,
+          () -> new InternalApiKeyAuthenticator("https://api.example.com", null, environment));
+      assertThrows(
+          IllegalArgumentException.class,
+          () -> new SessionCookieAuthenticator("https://api.example.com", null, environment));
+    }
   }
 
   @Test
@@ -910,6 +884,20 @@ class SchemeAuthenticatorTest {
   @DisplayName(
       "an explicitly passed empty credential is refused and not replaced by the environment value")
   void anExplicitlyPassedEmptyCredentialIsRefusedAndNotReplacedByTheEnvironmentValue() {
+    {
+      assertThrows(
+          IllegalArgumentException.class,
+          () ->
+              new AdminBasicAuthenticator(
+                  "https://api.example.com",
+                  "",
+                  "",
+                  Map.of(
+                      "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME",
+                      "alice",
+                      "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_PASSWORD",
+                      "from-env")));
+    }
     {
       assertThrows(
           IllegalArgumentException.class,
@@ -962,11 +950,13 @@ class SchemeAuthenticatorTest {
   }
 
   @Test
-  @Tag("langjava016")
-  @DisplayName(
-      "a control character in a credential read from the environment is rejected at construction")
-  void controlCharacterInACredentialReadFromTheEnvironmentIsRejectedAtConstruction() {
+  @Tag("auth009")
+  @DisplayName("an empty or control character key or token is refused however it is supplied")
+  void anEmptyOrControlCharacterKeyOrTokenIsRefusedHoweverItIsSupplied() {
     {
+      assertThrows(
+          IllegalArgumentException.class,
+          () -> new ServiceTokenAuthenticator("https://api.example.com", ""));
       assertThrows(
           IllegalArgumentException.class,
           () ->

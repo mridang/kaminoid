@@ -125,10 +125,34 @@ describe('ApiException', () => {
 
     // bhv: errors003
     test('every status specific error accepts an optional cause', () => {
-      const inner = new Error('inner');
-      expect(new BadRequestException('boom', null, null, null, { cause: inner }).cause).toBe(inner);
-      expect(new NotFoundException('boom', null, null, null, { cause: inner }).cause).toBe(inner);
-      expect(new TooManyRequestsException('boom', null, null, null, { cause: inner }).cause).toBe(inner);
+      for (const [, build, status] of [
+      ['BadRequestException', (c: Error) => new BadRequestException('m', null, null, null, { cause: c }), 400],
+      ['UnauthorizedException', (c: Error) => new UnauthorizedException('m', null, null, null, { cause: c }), 401],
+      ['ForbiddenException', (c: Error) => new ForbiddenException('m', null, null, null, { cause: c }), 403],
+      ['NotFoundException', (c: Error) => new NotFoundException('m', null, null, null, { cause: c }), 404],
+      ['ConflictException', (c: Error) => new ConflictException('m', null, null, null, { cause: c }), 409],
+      ['UnprocessableEntityException', (c: Error) => new UnprocessableEntityException('m', null, null, null, { cause: c }), 422],
+      ['TooManyRequestsException', (c: Error) => new TooManyRequestsException('m', null, null, null, { cause: c }), 429],
+      ['PaymentRequiredException', (c: Error) => new PaymentRequiredException('m', null, null, null, { cause: c }), 402],
+      ['MethodNotAllowedException', (c: Error) => new MethodNotAllowedException('m', null, null, null, { cause: c }), 405],
+      ['RequestTimeoutException', (c: Error) => new RequestTimeoutException('m', null, null, null, { cause: c }), 408],
+      ['GoneException', (c: Error) => new GoneException('m', null, null, null, { cause: c }), 410],
+      ['PayloadTooLargeException', (c: Error) => new PayloadTooLargeException('m', null, null, null, { cause: c }), 413],
+      ['UnsupportedMediaTypeException', (c: Error) => new UnsupportedMediaTypeException('m', null, null, null, { cause: c }), 415],
+      ['LockedException', (c: Error) => new LockedException('m', null, null, null, { cause: c }), 423],
+      ['NotImplementedException', (c: Error) => new NotImplementedException('m', null, null, null, { cause: c }), 501],
+      ['BadGatewayException', (c: Error) => new BadGatewayException('m', null, null, null, { cause: c }), 502],
+      ['ServiceUnavailableException', (c: Error) => new ServiceUnavailableException('m', null, null, null, { cause: c }), 503],
+      ['GatewayTimeoutException', (c: Error) => new GatewayTimeoutException('m', null, null, null, { cause: c }), 504],
+      ['InternalServerErrorException', (c: Error) => new InternalServerErrorException('m', null, null, null, { cause: c }), 500],
+      ['ClientException', (c: Error) => new ClientException(418, 'm', null, null, null, { cause: c }), 418],
+      ['ServerException', (c: Error) => new ServerException(503, 'm', null, null, null, { cause: c }), 503],
+    ] as const) {
+        const cause = new Error('root cause');
+        const err = build(cause);
+        expect(err.cause).toBe(cause);
+        expect(err.statusCode).toBe(status);
+      }
       expect(new BadRequestException('boom').cause).toBeUndefined();
     });
 
@@ -259,37 +283,6 @@ describe('ApiException', () => {
       expect(new NetworkException('refused').statusCode).toBe(0);
     });
 
-    // bhv: langnode002
-    test('an error constructor accepts an optional cause', () => {
-      for (const [, build, status] of [
-      ['BadRequestException', (c: Error) => new BadRequestException('m', null, null, null, { cause: c }), 400],
-      ['UnauthorizedException', (c: Error) => new UnauthorizedException('m', null, null, null, { cause: c }), 401],
-      ['ForbiddenException', (c: Error) => new ForbiddenException('m', null, null, null, { cause: c }), 403],
-      ['NotFoundException', (c: Error) => new NotFoundException('m', null, null, null, { cause: c }), 404],
-      ['ConflictException', (c: Error) => new ConflictException('m', null, null, null, { cause: c }), 409],
-      ['UnprocessableEntityException', (c: Error) => new UnprocessableEntityException('m', null, null, null, { cause: c }), 422],
-      ['TooManyRequestsException', (c: Error) => new TooManyRequestsException('m', null, null, null, { cause: c }), 429],
-      ['PaymentRequiredException', (c: Error) => new PaymentRequiredException('m', null, null, null, { cause: c }), 402],
-      ['MethodNotAllowedException', (c: Error) => new MethodNotAllowedException('m', null, null, null, { cause: c }), 405],
-      ['RequestTimeoutException', (c: Error) => new RequestTimeoutException('m', null, null, null, { cause: c }), 408],
-      ['GoneException', (c: Error) => new GoneException('m', null, null, null, { cause: c }), 410],
-      ['PayloadTooLargeException', (c: Error) => new PayloadTooLargeException('m', null, null, null, { cause: c }), 413],
-      ['UnsupportedMediaTypeException', (c: Error) => new UnsupportedMediaTypeException('m', null, null, null, { cause: c }), 415],
-      ['LockedException', (c: Error) => new LockedException('m', null, null, null, { cause: c }), 423],
-      ['NotImplementedException', (c: Error) => new NotImplementedException('m', null, null, null, { cause: c }), 501],
-      ['BadGatewayException', (c: Error) => new BadGatewayException('m', null, null, null, { cause: c }), 502],
-      ['ServiceUnavailableException', (c: Error) => new ServiceUnavailableException('m', null, null, null, { cause: c }), 503],
-      ['GatewayTimeoutException', (c: Error) => new GatewayTimeoutException('m', null, null, null, { cause: c }), 504],
-      ['InternalServerErrorException', (c: Error) => new InternalServerErrorException('m', null, null, null, { cause: c }), 500],
-      ['ClientException', (c: Error) => new ClientException(418, 'm', null, null, null, { cause: c }), 418],
-      ['ServerException', (c: Error) => new ServerException(503, 'm', null, null, null, { cause: c }), 503],
-    ] as const) {
-        const cause = new Error('root cause');
-        const err = build(cause);
-        expect(err.cause).toBe(cause);
-        expect(err.statusCode).toBe(status);
-      }
-    });
   });
 
   describe('getTypedErrorBody', () => {
@@ -511,13 +504,6 @@ describe('ApiException', () => {
       }
     });
 
-    // bhv: langnode001
-    test('an HTTP date in Retry-After is read as the seconds left until that moment', () => {
-      const seconds = tooMany({ 'retry-after': new Date(Date.now() + 30_000).toUTCString() }).retryAfter;
-      expect(seconds).toBeGreaterThanOrEqual(28);
-      expect(seconds).toBeLessThanOrEqual(31);
-    });
-
     // bhv: langnode903
     test('the retry after value of an exception counts down on the injected clock', () => {
       const clock = new FakeClock(Date.UTC(2024, 0, 1, 0, 0, 0));
@@ -633,19 +619,15 @@ describe('ApiException', () => {
       expect(err.requestMethod).toBe('DELETE');
       expect(err.requestPath).toBe('/items/7');
       expect(err.message).toBe('API returned status code 404');
-    });
-
-    // bhv: langnode006
-    test('a fallback error built from a response records the request it answers', () => {
       for (const [status, expected] of [
       [418, ClientException],
       [599, ServerException],
       [200, ApiException]
     ] as const) {
-        const err = ApiException.fromResponse(status, new ResponseHeaders(), null, { method: 'POST', path: '/items' });
-        expect(err.constructor).toBe(expected);
-        expect(err.requestMethod).toBe('POST');
-        expect(err.requestPath).toBe('/items');
+        const fallback = ApiException.fromResponse(status, new ResponseHeaders(), null, { method: 'POST', path: '/items' });
+        expect(fallback.constructor).toBe(expected);
+        expect(fallback.requestMethod).toBe('POST');
+        expect(fallback.requestPath).toBe('/items');
       }
     });
 

@@ -37,24 +37,6 @@ import (
 	"{{packageName}}/pkg/options"
 )
 
-// response-type-name: the public transport-response wrapper is named
-// ApiHttpResponse in the Go SDK because the petstore spec defines an `ApiResponse`
-// model that is dot-imported into the API package; a package-level `ApiResponse`
-// wrapper would collide with that dot-imported model. This test references the
-// public type and its fields directly.
-// bhv: langgo012
-func TestBaseApi_BaseHttpResponsePublicTypeNameAndFields(t *testing.T) {
-	t.Parallel()
-	resp := {{packageName}}.ApiHttpResponse{
-		StatusCode: 200,
-		Body:       "{}",
-		Headers:    {{packageName}}.NewResponseHeaders(map[string][]string{"content-type": {"application/json"}}),
-	}
-	if resp.StatusCode != 200 || resp.Body != "{}" {
-		t.Errorf("unexpected ApiHttpResponse contents: %+v", resp)
-	}
-}
-
 // baseApiAuth implements Authenticator for base API tests.
 type baseApiAuth struct {
 	headers map[string]string
@@ -75,11 +57,6 @@ func newBaseApiAuth() *baseApiAuth {
 	}
 }
 
-func chasmApi() *{{packageName}}.PetApi {
-	config := {{packageName}}.NewConfigurationBuilder().BaseURL(chasmHTTPURL).Build()
-	return {{packageName}}.NewPetApi({{packageName}}.NewDefaultApiClient(nil), config, nil, {{packageName}}.Credentials{})
-}
-
 // noRetryTransport is the default transport with retries disabled, for the tests
 // that expect exactly one failing request.
 func noRetryTransport(t *testing.T) *{{packageName}}.TransportOptions {
@@ -92,42 +69,6 @@ func noRetryTransport(t *testing.T) *{{packageName}}.TransportOptions {
 }
 
 // ── Exception dispatch ──
-
-// bhv: langgo013
-func TestBaseApi_BaseErrorDispatch(t *testing.T) {
-	t.Parallel()
-	testCases := []struct {
-		status  int
-		errType string
-	}{
-		{400, "BadRequestException"},
-		{401, "UnauthorizedException"},
-		{403, "ForbiddenException"},
-		{404, "NotFoundException"},
-		{409, "ConflictException"},
-		{422, "UnprocessableEntityException"},
-		{500, "InternalServerErrorException"},
-		{502, "BadGatewayException"},
-	}
-
-	for _, tc := range testCases {
-		t.Run(strings.ReplaceAll(tc.errType, "Error", ""), func(t *testing.T) {
-			// Use the DefaultApiClient directly to call chasm status endpoints
-			client := {{packageName}}.NewDefaultApiClient(nil)
-			resp, err := client.SendRequest("GET", chasmHTTPURL+"/test/status/"+strings.TrimSpace(
-				func() string { return strings.ReplaceAll(strings.ReplaceAll(strings.ReplaceAll(strings.ReplaceAll(strings.ReplaceAll(strings.ReplaceAll(strings.ReplaceAll(strings.ReplaceAll(tc.errType, "BadRequestException", "400"), "UnauthorizedException", "401"), "ForbiddenException", "403"), "NotFoundException", "404"), "ConflictException", "409"), "UnprocessableEntityException", "422"), "InternalServerErrorException", "500"), "BadGatewayException", "502") }()),
-				map[string]string{}, nil)
-
-			// The raw client returns the response; BaseApi would dispatch the error
-			if err != nil {
-				t.Fatalf("unexpected transport error: %v", err)
-			}
-			if resp.StatusCode != tc.status {
-				t.Errorf("expected status %d, got %d", tc.status, resp.StatusCode)
-			}
-		})
-	}
-}
 
 // bhv: errors037
 func TestBaseApi_AResponseStatusRaisesTheExceptionClassDeclaredForThatStatus(t *testing.T) {
@@ -906,42 +847,6 @@ func TestBaseApi_AnArrayFormFieldEmitsRepeatedKeys(t *testing.T) {
 	}
 }
 
-// form-array-repeated-keys / form-optional-omit / form-urlencoded-space-plus:
-// an application/x-www-form-urlencoded body must serialise array fields as
-// repeated keys (tags=x&tags=y, never a single bracketed/joined value), omit
-// absent optional fields entirely, and encode a space as '+' (HTML
-// form-encoding) rather than %20 — byte-identical to the other 11 SDKs.
-// bhv: langgo015
-func TestBaseApi_BaseFormUrlencodedWireFormat(t *testing.T) {
-	t.Parallel()
-	client := &capturingApiClient{}
-	config := {{packageName}}.NewConfigurationBuilder().BaseURL("http://localhost").Build()
-	api := {{packageName}}.NewPetApi(client, config, nil, {{packageName}}.Credentials{})
-
-	tags := []string{"x", "y"}
-	// note is left nil so the optional field must be omitted from the wire body.
-	_, _ = api.SetPetPreferences(context.Background(), int64(1), &options.SetPetPreferencesOptions{
-		Nickname: "a b",
-		Tags:     &tags,
-	})
-
-	b, ok := client.capturedBody.([]byte)
-	if !ok {
-		t.Fatalf("expected []byte body, got %T", client.capturedBody)
-	}
-	wire := string(b)
-	// The pairs follow the spec declaration order, nickname before tags.
-	if wire != "nickname=a+b&tags=x&tags=y" {
-		t.Errorf("expected wire body %q, got %q", "nickname=a+b&tags=x&tags=y", wire)
-	}
-	if strings.Contains(wire, "%20") {
-		t.Errorf("space must encode as '+' not %%20, got %q", wire)
-	}
-	if strings.Contains(wire, "note") {
-		t.Errorf("absent optional field 'note' must be omitted, got %q", wire)
-	}
-}
-
 // bhv: operations075
 func TestBaseApi_ADateTimeFormFieldIsSerialisedInItsCanonicalForm(t *testing.T) {
 	t.Parallel()
@@ -1103,30 +1008,6 @@ func TestBaseApi_OptionsWithNoValueLeaveOutTheAllowEmptyValueParameter(t *testin
 
 	if client.capturedURL == "" || strings.Contains(client.capturedURL, "status=") {
 		t.Errorf("expected a request with no status parameter, got %q", client.capturedURL)
-	}
-}
-
-// required-nested-param-validation: getPetByName has a REQUIRED query param
-// `category`, so an entirely nil options object means the caller omitted a
-// required parameter. That must surface a clear missing-required error before
-// any HTTP call, not silently send the zero value. The error is the single
-// per-operation nil-options guard, which reports that required options are
-// missing rather than naming one specific field.
-// bhv: langgo909
-func TestBaseApi_NilOptionsOfARequiredQueryParameterAreRefused(t *testing.T) {
-	t.Parallel()
-	client := &queryCapturingApiClient{}
-	config := {{packageName}}.NewConfigurationBuilder().BaseURL("http://localhost").Build()
-	api := {{packageName}}.NewPetApi(client, config, nil, {{packageName}}.Credentials{})
-	_, err := api.GetPetByName(context.Background(), "rex", nil)
-	if err == nil {
-		t.Fatal("expected error for nil options with a required query param, got nil")
-	}
-	if !errors.Is(err, {{packageName}}.ErrMissingRequiredParameter) {
-		t.Errorf("expected ErrMissingRequiredParameter, got %v", err)
-	}
-	if client.capturedURL != "" {
-		t.Errorf("expected no HTTP call when required param is missing, got URL %q", client.capturedURL)
 	}
 }
 
@@ -3375,38 +3256,6 @@ func TestBaseApi_ARetryAsksTheAuthenticatorForTheHeadersAgain(t *testing.T) {
 	}
 }
 
-// bhv: langgo017
-func TestBaseApi_BaseRetriesAnetworkErrorThatHappenedBeforeAresponse(t *testing.T) {
-	t.Parallel()
-	var hits atomic.Int32
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if hits.Add(1) == 1 {
-			conn, _, err := w.(http.Hijacker).Hijack()
-			if err == nil {
-				_ = conn.Close()
-			}
-			return
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"id":1,"name":"Test","photoUrls":[]}`))
-	}))
-	defer server.Close()
-	transport, err := {{packageName}}.NewTransportOptionsBuilder().Build()
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	config := {{packageName}}.NewConfigurationBuilder().BaseURL(server.URL).Build()
-	client := {{packageName}}.NewDefaultApiClient(transport)
-	defer func() { _ = client.Close() }()
-
-	if err := getPetCall({{packageName}}.NewPetApi(client, config, nil, {{packageName}}.Credentials{})); err != nil {
-		t.Fatalf("expected the retry after the dropped connection to succeed, got %v", err)
-	}
-	if got := hits.Load(); got != 2 {
-		t.Errorf("expected 2 requests, got %d", got)
-	}
-}
-
 // ── Request context on errors ──
 
 // failingApiClient answers every request with a fixed status or transport error.
@@ -3624,30 +3473,6 @@ func TestBaseApi_ARequestThatExceedsItsTimeoutFailsWithTheNetworkTimeoutErrorWit
 	}
 	if timeout.Msg() != "Request timed out after 80 ms" {
 		t.Errorf("unexpected message %q", timeout.Msg())
-	}
-}
-
-// bhv: langgo018
-func TestBaseApi_BasePerCallTimeoutLongerThanTheClientsLetsAslowResponseThrough(t *testing.T) {
-	t.Parallel()
-	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		time.Sleep(250 * time.Millisecond)
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"id":1,"name":"Test","photoUrls":[]}`))
-	}))
-	shortMs := 60
-	transport, err := {{packageName}}.NewTransportOptionsBuilder().Timeout(&shortMs).MaxRetries(0).Build()
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	config := {{packageName}}.NewConfigurationBuilder().BaseURL(server.URL).Build()
-	api := {{packageName}}.NewPetApi({{packageName}}.NewDefaultApiClient(transport), config, nil, {{packageName}}.Credentials{})
-
-	if _, err := api.GetPetById(context.Background(), int64(1), nil); err == nil {
-		t.Fatal("expected the client's 60 ms timeout to fail the call")
-	}
-	if _, err := api.GetPetById(context.Background(), int64(1), nil, {{packageName}}.WithTimeout(5*time.Second)); err != nil {
-		t.Errorf("expected the per-call timeout to replace the client's, got %v", err)
 	}
 }
 

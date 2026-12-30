@@ -267,12 +267,6 @@ describe Petstore::Client::ObjectSerializer do
         .must_raise(Petstore::Client::Errors::SerializationException)
     end
 
-    # bhv: langruby048
-    it 'a bare epoch number is rejected as a date time' do
-      _ { Petstore::Client::ObjectSerializer.deserialize('1700000000', 'Time') }
-        .must_raise(Petstore::Client::Errors::SerializationException)
-    end
-
     # bhv: serialization085
     it 'a date time field in a model decodes from its ISO 8601 string into a date time value' do
       utc = Petstore::Client::ObjectSerializer.deserialize('"2024-01-01T10:00:00Z"', 'Time')
@@ -1291,13 +1285,6 @@ describe Petstore::Client::ObjectSerializer do
 
     # F316: building a model never validates. An unknown enum string and a value
     # of the wrong type are held as given; only decoding fails on them.
-    # bhv: langruby053
-    it 'a model holding an unknown inline enum string is built without raising' do
-      pet = Petstore::Client::Models::Pet.new(name: 'Rex', photo_urls: Set['u'], status: 'banana')
-
-      _(pet.status).must_equal 'banana'
-    end
-
     # bhv: merged084
     it 'a kept unknown enum value is written to the wire as given' do
       pet = Petstore::Client::Models::Pet.new(name: 'Rex', photo_urls: Set['u'], status: 'banana')
@@ -1312,13 +1299,6 @@ describe Petstore::Client::ObjectSerializer do
       _(pet.name).must_equal 42
       _(pet.id).must_equal 'abc'
       _(pet.status).must_equal 7
-    end
-
-    # bhv: langruby054
-    it 'a model copied with an unknown inline enum string does not raise' do
-      pet = Petstore::Client::Models::Pet.new(name: 'Rex', photo_urls: Set['u']).with(status: 'banana')
-
-      _(pet.status).must_equal 'banana'
     end
 
     # bhv: serializationobject069
@@ -1366,22 +1346,10 @@ describe Petstore::Client::ObjectSerializer do
     # bhv: serializationobject153
     it 'serializing a non-finite double raises a serialization error' do
       # ObjectSerializer wraps JSON::GeneratorError as SerializationException.
-      assert_raises(Petstore::Client::Errors::SerializationException) do
-        Petstore::Client::ObjectSerializer.serialize({ 'val' => Float::NAN })
-      end
-    end
-
-    # bhv: langruby057
-    it 'serializing positive infinity raises' do
-      assert_raises(Petstore::Client::Errors::SerializationException) do
-        Petstore::Client::ObjectSerializer.serialize({ 'val' => Float::INFINITY })
-      end
-    end
-
-    # bhv: langruby058
-    it 'serializing negative infinity raises' do
-      assert_raises(Petstore::Client::Errors::SerializationException) do
-        Petstore::Client::ObjectSerializer.serialize({ 'val' => -Float::INFINITY })
+      [Float::NAN, Float::INFINITY, -Float::INFINITY].each do |value|
+        assert_raises(Petstore::Client::Errors::SerializationException) do
+          Petstore::Client::ObjectSerializer.serialize({ 'val' => value })
+        end
       end
     end
 
@@ -3339,13 +3307,9 @@ describe Petstore::Client::ObjectSerializer, 'schema defaults, nullable values, 
     model = Petstore::Client::Models::TestNullableModel.new(kept: nil, dropped: nil)
 
     _(Petstore::Client::ObjectSerializer.serialize(model)).must_equal('{"kept":null}')
-  end
 
-  # bhv: langruby065
-  it 'a present value for a nullable property is decoded as given' do
-    model = Petstore::Client::ObjectSerializer.deserialize('{"kept":"v","dropped":"w"}', 'TestNullableModel')
-
-    _([model.kept, model.dropped]).must_equal(%w[v w])
+    valued = Petstore::Client::ObjectSerializer.deserialize('{"kept":"v","dropped":"w"}', 'TestNullableModel')
+    _([valued.kept, valued.dropped]).must_equal(%w[v w])
   end
 
   # bhv: serialization047
@@ -3353,10 +3317,6 @@ describe Petstore::Client::ObjectSerializer, 'schema defaults, nullable values, 
     d = ISO8601::Duration.new('PT315576000000S')
 
     _(Petstore::Client::ObjectSerializer.stringify(d)).must_equal('315576000000s')
-  end
-
-  # bhv: langruby066
-  it 'an out of range duration string is refused' do
     _(proc {
       Petstore::Client::ObjectSerializer.deserialize('{"retryAfter":"315576000001s"}', 'EdgeCases')
     }).must_raise(Petstore::Client::Errors::SerializationException)

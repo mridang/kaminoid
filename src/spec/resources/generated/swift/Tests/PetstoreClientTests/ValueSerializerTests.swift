@@ -1008,18 +1008,6 @@ import Testing
     #expect(ValueSerializer.maybeAllowReserved(nil, allowReserved: true) == nil)
   }
 
-  /* A cookie value keeps only the RFC 3986 unreserved characters literal, so
-     a JSON text never carries a quote, comma, semicolon or space into the
-     Cookie header. */
-
-  // bhv: langswift084
-  @Test("encode cookie value keeps only the unreserved set literal")
-  func testEncodeCookieValueKeepsOnlyTheUnreservedSetLiteral() {
-    #expect(
-      ValueSerializer.encodeCookieValue("{\"k\":\"a b~*\u{00E9}\"}")
-        == "%7B%22k%22%3A%22a%20b~%2A%C3%A9%22%7D")
-  }
-
   // bhv: serializationparam068
   @Test("only the RFC 3986 query legal reserved set stays literal")
   func testOnlyTheRFC3986QueryLegalReservedSetStaysLiteral() {

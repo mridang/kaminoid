@@ -16,7 +16,13 @@ declare(strict_types=1);
 
 namespace PetstoreClient\Test;
 
+use PetstoreClient\Auth\ApiKeyAuthenticator;
+use PetstoreClient\Auth\BasicAuthenticator;
 use PetstoreClient\Auth\BearerAuthenticator;
+use PetstoreClient\Auth\OAuth\OAuth2AuthorizationCodeAuthenticator;
+use PetstoreClient\Auth\OAuth\OAuth2ClientCredentialsAuthenticator;
+use PetstoreClient\Auth\OAuth\OAuth2PasswordAuthenticator;
+use PetstoreClient\Auth\OAuth\OpenIdConnectAuthenticator;
 use PetstoreClient\Auth\PetStoreBearerAuthenticator;
 
 test('raw token is prefixed with bearer', function (): void {
@@ -130,6 +136,25 @@ test('a secret passed to an authenticator never appears in a stack trace error m
     }
     expect($trace)->not->toBe('');
     expect($trace)->not->toContain('SECRET');
+
+    $expected = [
+        BasicAuthenticator::class => ['password'],
+        BearerAuthenticator::class => ['token'],
+        ApiKeyAuthenticator::class => ['apiKey'],
+        OAuth2PasswordAuthenticator::class => ['clientSecret', 'password'],
+        OAuth2ClientCredentialsAuthenticator::class => ['clientSecret'],
+        OAuth2AuthorizationCodeAuthenticator::class => ['clientSecret'],
+        OpenIdConnectAuthenticator::class => ['clientSecret'],
+    ];
+    foreach ($expected as $class => $names) {
+        $sensitive = [];
+        foreach ((new \ReflectionMethod($class, '__construct'))->getParameters() as $param) {
+            if ($param->getAttributes(\SensitiveParameter::class) !== []) {
+                $sensitive[] = $param->getName();
+            }
+        }
+        expect($sensitive)->toBe($names);
+    }
 })->group('auth018');
 
 test('the redacted repr shows the host and masks the token', function (): void {

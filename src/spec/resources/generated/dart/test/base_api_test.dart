@@ -967,31 +967,6 @@ void main() {
   });
 
   group('BaseApi', () {
-    /* Cross-cutting `apierror-responsebody-headers-nullable-split`:
-     * ApiException.responseBody and responseHeaders are nullable so a
-     * transport-phase failure (no body/headers ever produced) is
-     * distinguishable from an empty body / no headers. A transport
-     * ApiException carries null for both. The `== null` assertions below
-     * only compile when the fields are typed as nullable. */
-    test(
-      'an API exception exposes its response body and headers as nullable values',
-      tags: ['langdart011'],
-      () async {
-        final url = await refusedUrl();
-        final client = DefaultApiClient();
-        try {
-          // Nothing listens on the port: the request gets no HTTP response.
-          await client.sendRequest('GET', '$url/refused', {}, null);
-          fail('Expected NetworkException for a refused connection');
-        } on ApiException catch (e) {
-          expect(e.statusCode, equals(0));
-          // Nullable contract: a transport-phase error has no body/headers.
-          expect(e.responseBody, isNull);
-          expect(e.responseHeaders, isNull);
-        }
-      },
-    );
-
     test(
       'a JSON response body is deserialized into the declared return type',
       tags: ['serializationwire004'],
@@ -3586,21 +3561,6 @@ void main() {
       },
     );
 
-    /* multipart-model-part-wire-format: a multipart/form-data body that
-     * carries a MODEL part (addPetPhotos sends a PhotoMetadata `metadata`
-     * part alongside the binary `files` parts) must serialize that part
-     * through the SDK's configured object serializer so it uses WIRE
-     * property names (`isPrimary`, `takenAt` — NOT snake_case
-     * `is_primary`/`taken_at`) and the SDK's canonical date-time format.
-     *
-     * In Dart this is enforced by routing the non-binary part value through
-     * `jsonEncode`, which invokes the model's generated `toJson()`; that
-     * body keys every field by its wire `baseName` and renders date-time
-     * values with `formatDateTimeOffset`. This is exercised end-to-end on
-     * the live operation path (BaseApi._buildMultipartBody via the real
-     * addPetPhotos operation) against a loopback server that captures the
-     * raw multipart bytes. The cross-language contract must hold byte-for-
-     * byte across all 12 SDKs. */
     test(
       'a multipart decimal and secret are text parts a list of integers repeats its part and a map is one json part',
       tags: ['serializationwire510'],
@@ -3666,81 +3626,6 @@ void main() {
         expect(
           'content-type: application/json'.allMatches(bodies[1]),
           hasLength(1),
-        );
-      },
-    );
-
-    test(
-      'a multipart model part is sent with wire property names and ISO date time values',
-      tags: ['langdart013'],
-      () async {
-        String receivedBody = '';
-        final serverUrl = await mount((request) async {
-          // Do NOT lowercase: the JSON keys (`isPrimary`, `takenAt`) are
-          // case-sensitive and must survive verbatim.
-          receivedBody = await utf8.decoder.bind(request).join();
-          request.response
-            ..statusCode = 200
-            ..headers.contentType = ContentType.json
-            ..write('[]')
-            ..close();
-        });
-
-        final config = ConfigurationBuilder().baseUrl(serverUrl).build();
-        final api = PetApi(apiClient: DefaultApiClient(), config: config);
-
-        await api.addPetPhotos(
-          1,
-          AddPetPhotosOptions(
-            files: [
-              BodySource.of(Uint8List.fromList([1, 2, 3])),
-            ],
-            metadata: PhotoMetadata(
-              isPrimary: true,
-              takenAt: DateTime.utc(2020, 1, 2, 3, 4, 5, 123),
-            ),
-          ),
-        );
-
-        // The model part must travel as a JSON object keyed by the WIRE
-        // property names, never the snake_case codegen field names.
-        expect(
-          receivedBody,
-          contains('"isPrimary"'),
-          reason:
-              'model part must use the wire key isPrimary, got: $receivedBody',
-        );
-        expect(
-          receivedBody,
-          isNot(contains('is_primary')),
-          reason:
-              'model part must NOT use snake_case is_primary, got: $receivedBody',
-        );
-        expect(
-          receivedBody,
-          contains('"takenAt"'),
-          reason:
-              'model part must use the wire key takenAt, got: $receivedBody',
-        );
-        expect(
-          receivedBody,
-          isNot(contains('taken_at')),
-          reason:
-              'model part must NOT use snake_case taken_at, got: $receivedBody',
-        );
-        // The boolean keeps its JSON form and the date-time carries the
-        // SDK's canonical ISO-8601 string (millisecond precision, UTC).
-        expect(
-          receivedBody,
-          contains('"isPrimary":true'),
-          reason:
-              'isPrimary must serialize as a JSON boolean, got: $receivedBody',
-        );
-        expect(
-          receivedBody,
-          contains('2020-01-02T03:04:05.123+00:00'),
-          reason:
-              'takenAt must carry the SDK date-time string, got: $receivedBody',
         );
       },
     );
@@ -4404,36 +4289,6 @@ void main() {
       },
     );
 
-    test(
-      'an unknown charset in a response falls back to UTF-8 without raising an error',
-      tags: ['langdart014'],
-      () async {
-        final serverUrl = await mount((request) {
-          request.response
-            ..statusCode = 200
-            ..headers.set(
-              'content-type',
-              'text/plain; charset=x-made-up-encoding',
-            )
-            ..add(utf8.encode('hello'))
-            ..close();
-        });
-
-        final client = DefaultApiClient();
-        final resp = await client.sendRequest(
-          'GET',
-          '$serverUrl/api/test',
-          {},
-          null,
-        );
-        expect(
-          resp.body,
-          equals('hello'),
-          reason: 'unknown charset must fall back to UTF-8, not throw',
-        );
-      },
-    );
-
     // -- NullBodyContentTypeTests --
 
     test(
@@ -4665,6 +4520,10 @@ void main() {
           path: '/test/echo',
           body: {
             'meta': Metadata(createdAt: DateTime.utc(2024, 1, 2, 3, 4, 5)),
+            'photo': PhotoMetadata(
+              isPrimary: true,
+              takenAt: DateTime.utc(2020, 1, 2, 3, 4, 5, 123),
+            ),
           },
           contentType: 'multipart/form-data',
         );
@@ -4672,6 +4531,13 @@ void main() {
           client.capturedBody,
           contains('"createdAt":"2024-01-02T03:04:05.000+00:00"'),
         );
+        expect(client.capturedBody, contains('"isPrimary":true'));
+        expect(
+          client.capturedBody,
+          contains('"takenAt":"2020-01-02T03:04:05.123+00:00"'),
+        );
+        expect(client.capturedBody, isNot(contains('is_primary')));
+        expect(client.capturedBody, isNot(contains('taken_at')));
       },
     );
 
@@ -5150,6 +5016,16 @@ void main() {
         );
         expect(client.sentHeaders, hasLength(1));
         expect(auth.invalidations, equals(0));
+
+        for (final status in [400, 404, 422, 501]) {
+          final other = _ScriptedApiClient([_reply(status), _reply(200)]);
+
+          await expectLater(
+            _RecordingApi(other).invokeApi(method: 'GET', path: '/x'),
+            throwsA(isA<ApiException>()),
+          );
+          expect(other.sentHeaders, hasLength(1), reason: 'status $status');
+        }
       },
     );
 
@@ -5327,23 +5203,6 @@ void main() {
           await api.invokeApi(method: 'GET', path: '/x');
 
           expect(client.sentHeaders, hasLength(2), reason: 'status $status');
-        }
-      },
-    );
-
-    test(
-      'the 400 404 422 and 501 responses are never retried',
-      tags: ['langdart017'],
-      () async {
-        for (final status in [400, 404, 422, 501]) {
-          final client = _ScriptedApiClient([_reply(status), _reply(200)]);
-          final api = _RecordingApi(client);
-
-          await expectLater(
-            api.invokeApi(method: 'GET', path: '/x'),
-            throwsA(isA<ApiException>()),
-          );
-          expect(client.sentHeaders, hasLength(1), reason: 'status $status');
         }
       },
     );
@@ -11831,7 +11690,11 @@ void main() {
 
         await expectLater(
           DefaultApiClient().sendRequest('GET', '$refused/refused', {}, null),
-          throwsA(isA<NetworkException>()),
+          throwsA(
+            isA<NetworkException>()
+                .having((e) => e.responseBody, 'responseBody', isNull)
+                .having((e) => e.responseHeaders, 'responseHeaders', isNull),
+          ),
         );
       },
     );

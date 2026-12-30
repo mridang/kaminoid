@@ -546,27 +546,6 @@ fn an_error_body_that_starts_with_a_bom_is_parsed() {
 }
 
 #[test]
-/* bhv: langrust061 */
-fn an_api_error_exposes_the_parsed_error_body_of_the_response() {
-    let err = ApiException::new(
-        404,
-        "not found".to_string(),
-        None,
-        Some(r#"{"id":7,"name":"missing"}"#.to_string()),
-    );
-
-    let body = err.error_body().expect("a JSON body must be exposed");
-    assert!(body.is_object());
-    let fields = petstore::ApiErrorKind::from(err);
-    let from_fields = fields
-        .fields()
-        .expect("a 404 carries fields")
-        .error_body()
-        .expect("a JSON body must be exposed on the fields too");
-    assert_eq!(from_fields, body);
-}
-
-#[test]
 /* bhv: errors005 */
 fn from_response_leaves_the_error_body_null_when_the_body_is_not_json() {
     let no_body = ApiException::new(500, "boom".to_string(), None, None);
@@ -825,8 +804,15 @@ fn an_oauth2_authorization_code_error_is_a_plain_error_with_no_source() {
 }
 
 #[test]
-/* bhv: langrust071 */
-fn network_errors_are_api_errors() {
+/* bhv: errors020 */
+fn a_network_error_reports_status_zero() {
+    let transport = ApiException::new(0, "connection refused".to_string(), None, None);
+    let network = NetworkException::try_from(transport).expect("status 0");
+    assert_eq!(0, network.api_error().status_code());
+    let timeout = NetworkTimeoutException::from(network);
+    assert_eq!(0, timeout.network_error().api_error().status_code());
+    assert!(is_a::<NetworkException>(&timeout));
+    assert!(is_a::<ApiException>(&timeout));
     assert_type_is_open_api_error::<NetworkException>();
     assert_type_is_open_api_error::<NetworkTimeoutException>();
     assert_type_is_open_api_error::<petstore::StreamException>();
@@ -1161,43 +1147,6 @@ fn the_request_method_and_path_appear_on_their_own_line_and_never_carry_the_quer
         "gone\nHTTP status code: 404\nRequest: GET /items\nResponse headers: {\"x-trace\":\"abc\"}\nResponse body: gone",
         err.to_string()
     );
-}
-
-#[test]
-/* bhv: langrust073 */
-fn the_package_root_exports_the_whole_error_tree() {
-    assert_type_is_open_api_error::<petstore::ApiException>();
-    assert_type_is_open_api_error::<petstore::ApiErrorKind>();
-    assert_type_is_open_api_error::<petstore::ClientException>();
-    assert_type_is_open_api_error::<petstore::BadRequestException>();
-    assert_type_is_open_api_error::<petstore::UnauthorizedException>();
-    assert_type_is_open_api_error::<petstore::ForbiddenException>();
-    assert_type_is_open_api_error::<petstore::NotFoundException>();
-    assert_type_is_open_api_error::<petstore::ConflictException>();
-    assert_type_is_open_api_error::<petstore::UnprocessableEntityException>();
-    assert_type_is_open_api_error::<petstore::TooManyRequestsException>();
-    assert_type_is_open_api_error::<petstore::PaymentRequiredException>();
-    assert_type_is_open_api_error::<petstore::MethodNotAllowedException>();
-    assert_type_is_open_api_error::<petstore::RequestTimeoutException>();
-    assert_type_is_open_api_error::<petstore::GoneException>();
-    assert_type_is_open_api_error::<petstore::PayloadTooLargeException>();
-    assert_type_is_open_api_error::<petstore::UnsupportedMediaTypeException>();
-    assert_type_is_open_api_error::<petstore::LockedException>();
-    assert_type_is_open_api_error::<petstore::NotImplementedException>();
-    assert_type_is_open_api_error::<petstore::BadGatewayException>();
-    assert_type_is_open_api_error::<petstore::ServiceUnavailableException>();
-    assert_type_is_open_api_error::<petstore::GatewayTimeoutException>();
-    assert_type_is_open_api_error::<petstore::ServerException>();
-    assert_type_is_open_api_error::<petstore::InternalServerErrorException>();
-    assert_type_is_open_api_error::<petstore::NetworkException>();
-    assert_type_is_open_api_error::<petstore::NetworkTimeoutException>();
-    assert_type_is_open_api_error::<petstore::StreamException>();
-    assert_type_is_open_api_error::<petstore::ResponseTooLargeException>();
-    assert_type_is_open_api_error::<petstore::SerializationException>();
-    assert_type_is_open_api_error::<petstore::OAuth2ServerException>();
-    assert_type_is_open_api_error::<petstore::OAuth2TokenException>();
-    let _: fn(&petstore::ConfigurationException) = |_| {};
-    let _: fn(&petstore::OAuth2AuthorizationCodeException) = |_| {};
 }
 
 /// Every per-status wrapper renders the wrapped ApiException's text (message, status
@@ -1952,6 +1901,11 @@ fn an_error_built_from_a_response_exposes_the_decoded_error_body_alongside_the_r
     let parsed: serde_json::Value = serde_json::from_str(&body.to_json_string().unwrap()).unwrap();
     assert_eq!(parsed["a"], serde_json::json!(1));
     assert_eq!(Some(raw), err.response_body());
+    let kind = ApiErrorKind::from(err);
+    assert_eq!(
+        Some(body),
+        kind.fields().expect("a 400 carries fields").error_body()
+    );
 }
 
 #[test]
@@ -2211,7 +2165,7 @@ fn headers_from_a_received_response_are_copied_onto_the_error_raised_for_that_re
 #[test]
 /* bhv: misc283 */
 fn the_packages_root_module_re_exports_every_error_type_in_the_error_tree() {
-    fn exported<T: ?Sized>() {}
+    fn exported<T: OpenAPIException>() {}
     exported::<petstore::ApiException>();
     exported::<petstore::ClientException>();
     exported::<petstore::ServerException>();
@@ -2230,7 +2184,18 @@ fn the_packages_root_module_re_exports_every_error_type_in_the_error_tree() {
     exported::<petstore::BadGatewayException>();
     exported::<petstore::ServiceUnavailableException>();
     exported::<petstore::GatewayTimeoutException>();
+    exported::<petstore::PaymentRequiredException>();
+    exported::<petstore::MethodNotAllowedException>();
+    exported::<petstore::RequestTimeoutException>();
+    exported::<petstore::GoneException>();
+    exported::<petstore::PayloadTooLargeException>();
+    exported::<petstore::UnsupportedMediaTypeException>();
+    exported::<petstore::LockedException>();
+    exported::<petstore::NotImplementedException>();
+    exported::<petstore::ApiErrorKind>();
+    exported::<petstore::SerializationException>();
     exported::<petstore::OAuth2ServerException>();
+    exported::<petstore::OAuth2TokenException>();
 }
 
 #[test]

@@ -266,36 +266,6 @@ describe('Metadata', () => {
     });
   });
 
-  describe('Metadata additionalProperties round-trip (H11)', () => {
-    // bhv: langnode086
-    test('undeclared wire keys survive deserialization', () => {
-      // H11: Metadata declares `additionalProperties: {type: string}`, so keys
-      // beyond the declared `createdAt` are free-form data that must SURVIVE a
-      // round-trip. plainToInstance(excludeExtraneousValues) drops every key
-      // without an @Expose decorator — the index signature is not exposed — so
-      // without the re-attach those extras are silently lost (data corruption).
-      const wire = {
-        createdAt: '2020-01-02T03:04:05.000Z',
-        region: 'eu-west',
-        tier: 'gold',
-      };
-      const restored = ObjectSerializer.deserialize(wire, Metadata) as Metadata &
-        Record<string, unknown>;
-
-      expect(restored.createdAt).toBeInstanceOf(Date);
-      expect(restored.region).toBe('eu-west');
-      expect(restored.tier).toBe('gold');
-
-      // And they survive a full serialize -> parse -> deserialize round-trip.
-      const roundTripped = ObjectSerializer.deserialize(
-        ObjectSerializer.parseJson(ObjectSerializer.serialize(restored)),
-        Metadata,
-      ) as Metadata & Record<string, unknown>;
-      expect(roundTripped.region).toBe('eu-west');
-      expect(roundTripped.tier).toBe('gold');
-    });
-  });
-
   describe('Metadata additionalProperties accessor', () => {
     // bhv: models010
     test('a declared property wins over a colliding additional property', () => {
@@ -308,11 +278,25 @@ describe('Metadata', () => {
 
     // bhv: models001
     test('undeclared keys are captured into additional properties', () => {
-      const metadata = ObjectSerializer.deserialize(
-        { createdAt: '2024-01-01T00:00:00Z', customField: 'hello' },
+      const wire = {
+        createdAt: '2020-01-02T03:04:05.000Z',
+        region: 'eu-west',
+        tier: 'gold',
+      };
+      const restored = ObjectSerializer.deserialize(wire, Metadata) as Metadata &
+        Record<string, unknown>;
+
+      expect(restored.additionalProperties).toEqual({ region: 'eu-west', tier: 'gold' });
+      expect(restored.createdAt).toBeInstanceOf(Date);
+      expect(restored.region).toBe('eu-west');
+      expect(restored.tier).toBe('gold');
+
+      const roundTripped = ObjectSerializer.deserialize(
+        ObjectSerializer.parseJson(ObjectSerializer.serialize(restored)),
         Metadata,
-      ) as Metadata;
-      expect(metadata.additionalProperties).toEqual({ customField: 'hello' });
+      ) as Metadata & Record<string, unknown>;
+      expect(roundTripped.region).toBe('eu-west');
+      expect(roundTripped.tier).toBe('gold');
     });
 
     // bhv: models023

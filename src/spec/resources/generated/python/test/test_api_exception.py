@@ -1243,12 +1243,10 @@ class TestErrorBehaviours:
         assert error.request_method == "GET"
         assert error.request_path == "/pets"
 
-    @pytest.mark.bhv("langpython006")
-    def test_an_incomplete_request_attachment_is_ignored(self) -> None:
-        error = ApiException(status_code=500)._with_request("", "/pets")
+        incomplete = ApiException(status_code=500)._with_request("", "/pets")
 
-        assert error.request_method is None
-        assert error.request_path is None
+        assert incomplete.request_method is None
+        assert incomplete.request_path is None
 
     @pytest.mark.bhv("errors080")
     def test_a_typed_http_error_is_caught_by_a_handler_for_the_sdk_root_error_and_keeps_its_status_code(

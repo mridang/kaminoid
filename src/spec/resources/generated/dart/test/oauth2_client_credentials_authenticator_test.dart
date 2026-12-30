@@ -68,23 +68,6 @@ OAuth2ClientCredentialsAuthenticator _createAuthenticator() {
 void main() {
   group('OAuth2ClientCredentialsAuthenticator', () {
     test(
-      'the synchronous header accessor raises instead of returning no credentials',
-      tags: ['langdart059'],
-      () {
-        expect(
-          () => _createAuthenticator().authHeaders(),
-          throwsA(
-            isA<StateError>().having(
-              (e) => e.message,
-              'message',
-              'OAuth2 authenticators require async token exchange; use authHeadersAsync() instead.',
-            ),
-          ),
-        );
-      },
-    );
-
-    test(
       'the client credentials token request body uses a fixed parameter order',
       tags: ['authoauthtwoclientcred016'],
       () async {
@@ -118,6 +101,16 @@ void main() {
         final headers = await auth.authHeadersAsync();
 
         expect(headers['Authorization'], equals('Bearer tok-abc'));
+        expect(
+          () => auth.authHeaders(),
+          throwsA(
+            isA<StateError>().having(
+              (e) => e.message,
+              'message',
+              'OAuth2 authenticators require async token exchange; use authHeadersAsync() instead.',
+            ),
+          ),
+        );
       },
     );
 

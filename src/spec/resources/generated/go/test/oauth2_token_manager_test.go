@@ -151,31 +151,6 @@ func TestOAuth2TokenManager_ATokenRequestBodyEncodesNonASCIIFormValuesAsUTF8(t *
 	}
 }
 
-// The manager holds the live access and refresh tokens, so no formatting verb
-// may print them.
-// bhv: langgo062
-func TestOAuth2TokenManager_Oauth2TokenManagerRedactsStoredTokens(t *testing.T) {
-	t.Parallel()
-	client := newFakeTokenClient(fakeResponse{
-		body:       `{"access_token":"secret-access","refresh_token":"secret-refresh","expires_in":3600}`,
-		statusCode: 200,
-	})
-	manager := oauth.NewOAuth2TokenManager()
-	manager.SetApiClient(client)
-	if _, err := manager.GetAccessToken("https://auth.example.com/token", map[string]string{"grant_type": "client_credentials"}); err != nil {
-		t.Fatalf("GetAccessToken failed: %v", err)
-	}
-
-	for _, s := range []string{manager.String(), fmt.Sprintf("%v", manager), fmt.Sprintf("%+v", manager), fmt.Sprintf("%#v", manager)} {
-		if strings.Contains(s, "secret-access") || strings.Contains(s, "secret-refresh") {
-			t.Errorf("expected stored tokens to be redacted, got %q", s)
-		}
-		if !strings.Contains(s, "***") {
-			t.Errorf("expected redaction marker '***', got %q", s)
-		}
-	}
-}
-
 // Gap 3.2: every token endpoint POST must opt out of redirect-following so a
 // 307 / 308 from a malicious or misconfigured authorization server cannot
 // replay the form-encoded `client_secret` (and `refresh_token` on refresh

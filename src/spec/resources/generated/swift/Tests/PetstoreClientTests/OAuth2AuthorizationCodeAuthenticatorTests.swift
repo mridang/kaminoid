@@ -327,6 +327,7 @@ import Testing
       Issue.record("expected OAuth2AuthorizationCodeException, got \(error)")
     }
     #expect(caught == .codeNotExchanged)
+    #expect(caught?.localizedDescription == "Must call exchangeCode() before making API requests")
 
     // Caller continues normally after catching -- no process crash.
     #expect(auth.host() == "https://api.example.com")
@@ -363,15 +364,6 @@ import Testing
     #expect(
       OAuth2AuthorizationCodeException.emptyCode.localizedDescription
         == "Authorization code must not be empty")
-  }
-
-  /* D09: the precondition text names the method with its parentheses. */
-  // bhv: langswift049
-  @Test("a request made before the code is exchanged fails with the canonical message")
-  func testARequestMadeBeforeTheCodeIsExchangedFailsWithTheCanonicalMessage() {
-    #expect(
-      OAuth2AuthorizationCodeException.codeNotExchanged.localizedDescription
-        == "Must call exchangeCode() before making API requests")
   }
 
   // bhv: authoauthtwoauthcode011

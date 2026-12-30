@@ -393,7 +393,16 @@ test('primitive multipart parts are sent as plain text and only model parts are 
         'POST',
         'http://example.com/upload',
         [],
-        ['yes' => true, 'no' => false, 'count' => 7, 'ratio' => 1.0]
+        [
+            'yes' => true,
+            'no' => false,
+            'count' => 7,
+            'ratio' => 1.0,
+            'at' => new \DateTime('2024-01-15T10:30:00Z'),
+            'choice' => WireValueProbeEnum::Open,
+            'id' => \Symfony\Component\Uid\Uuid::fromString('E621E1F8-C36C-495A-93FC-0C247A3E6E5F'),
+            'model' => new MultipartModelPart(isEnabled: true),
+        ]
     );
 
     $sent = (string) $stub->requests[0]->getBody();
@@ -401,6 +410,11 @@ test('primitive multipart parts are sent as plain text and only model parts are 
     expect($sent)->toContain("name=\"no\"\r\n\r\nfalse\r\n");
     expect($sent)->toContain("name=\"count\"\r\n\r\n7\r\n");
     expect($sent)->toContain("name=\"ratio\"\r\n\r\n1.0\r\n");
+    expect($sent)->toContain("name=\"at\"\r\n\r\n2024-01-15T10:30:00.000+00:00\r\n");
+    expect($sent)->toContain("name=\"choice\"\r\n\r\nopen-wire\r\n");
+    expect($sent)->toContain("name=\"id\"\r\n\r\ne621e1f8-c36c-495a-93fc-0c247a3e6e5f\r\n");
+    expect($sent)->toContain("name=\"model\"\r\nContent-Type: application/json\r\n\r\n{\"isEnabled\":true}\r\n");
+    expect(substr_count($sent, 'Content-Type:'))->toBe(1);
 })->group('serialization127');
 
 /*
@@ -446,36 +460,6 @@ test('multipart model part uses wire property names and date time format', funct
      * precision (DateTime::RFC3339_EXTENDED). */
     expect($sent)->toContain('"recordedAt":"2020-01-02T03:04:05.123+00:00"');
 })->group('serializationwire045');
-
-test('primitive multipart parts are plain text and only model parts are sent as JSON', function (): void {
-    $stub = new StubPsr18Client(psr18Response(200, '{}'));
-    $client = newPsr18Client($stub);
-
-    $client->sendRequest(
-        'POST',
-        'http://example.com/upload',
-        [],
-        [
-            'flag' => true,
-            'total' => 3,
-            'at' => new \DateTime('2024-01-15T10:30:00Z'),
-            'choice' => WireValueProbeEnum::Open,
-            'id' => \Symfony\Component\Uid\Uuid::fromString('E621E1F8-C36C-495A-93FC-0C247A3E6E5F'),
-            'model' => new MultipartModelPart(isEnabled: true),
-        ]
-    );
-
-    $sent = (string) $stub->requests[0]->getBody();
-    expect($sent)->toContain("Content-Disposition: form-data; name=\"flag\"\r\n\r\ntrue\r\n");
-    expect($sent)->toContain("Content-Disposition: form-data; name=\"total\"\r\n\r\n3\r\n");
-    expect($sent)->toContain("Content-Disposition: form-data; name=\"at\"\r\n\r\n2024-01-15T10:30:00.000+00:00\r\n");
-    expect($sent)->toContain("Content-Disposition: form-data; name=\"choice\"\r\n\r\nopen-wire\r\n");
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    expect($sent)->toContain("Content-Disposition: form-data; name=\"id\"\r\n\r\ne621e1f8-c36c-495a-93fc-0c247a3e6e5f\r\n");
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    expect($sent)->toContain("Content-Disposition: form-data; name=\"model\"\r\nContent-Type: application/json\r\n\r\n{\"isEnabled\":true}\r\n");
-    expect(substr_count($sent, 'Content-Type:'))->toBe(1);
-})->group('langphp024');
 
 test('an allow reserved query value is sent exactly as supplied', function (): void {
     $stub = new StubPsr18Client(psr18Response(200, '{}'));

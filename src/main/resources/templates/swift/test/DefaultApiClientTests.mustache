@@ -209,6 +209,8 @@ import FoundationNetworking
             headers: [:], body: formFields)
         #expect(capturedContentType?.hasPrefix("multipart/form-data") ?? false)
         #expect(capturedBody?.contains("Content-Disposition: form-data") ?? false)
+        #expect(capturedBody?.contains("name=\"description\"\r\n\r\ntest\r\n") ?? false)
+        #expect(capturedBody?.contains("content") ?? false)
     }
 
 
@@ -1117,23 +1119,6 @@ private final class HopCounter: @unchecked Sendable {
         #expect(response.statusCode == 200)
     }
 
-    // bhv: langswift026
-    @Test("a multipart form body with a text field and a file part is sent as multipart form data")
-    func testAMultipartFormBodyWithATextFieldAndAFilePartIsSentAsMultipartFormData() async throws {
-        let client = DefaultApiClient()
-        let formFields: [String: Any] = [
-            "description": "A test file", "file": Data("file content".utf8),
-        ]
-        let response = try await client.sendRequest(
-            method: "POST", url: chasmHttpUrl + "/test/echo", headers: [:], body: formFields)
-        #expect(response.statusCode == 200)
-        let contentType = try #require(try echoedHeaders(response)["content-type"] as? String)
-        #expect(contentType.hasPrefix("multipart/form-data"))
-        let echoed = try #require(try echo(response)["body"] as? String)
-        #expect(echoed.contains("Content-Disposition: form-data; name=\"description\""))
-        #expect(echoed.contains("file content"))
-    }
-
     // bhv: serializationwire026
     @Test("multipart field name with crlf rejected on string value")
     func testMultipartFieldNameWithCrlfRejectedOnStringValue() async throws {
@@ -1866,16 +1851,11 @@ private final class HopCounter: @unchecked Sendable {
             headers: ["Authorization": "Bearer secret"], builder: follow().session(session)
         ) { _, other in other.origin + "/landing" }
         #expect(absent("Authorization", from: landed))
-    }
+        #expect(try client(follow().session(session)).appliesRedirectRules)
 
-    /* The redirect settings of the options apply to the requests a caller-supplied session carries. */
-    // bhv: langswift119
-    @Test("the redirect settings of the options apply to a caller supplied session")
-    func testTheRedirectSettingsOfTheOptionsApplyToACallerSuppliedSession() async throws {
+        /* The redirect settings of the options apply to it as well. */
         let server = try LoopbackServer { _, _ in .redirect(302, to: "/loop") }
         defer { server.stop() }
-        let session = URLSession(configuration: .ephemeral)
-        defer { session.invalidateAndCancel() }
         let returned = try await client(TransportOptionsBuilder().session(session).followRedirects(false)).sendRequest(
             method: "GET", url: server.origin + "/start", headers: [:], body: nil)
         #expect(returned.statusCode == 302)

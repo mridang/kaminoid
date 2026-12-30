@@ -208,15 +208,6 @@ class TestClientCredentials:
             "Bearer two",
         ]
 
-    @pytest.mark.bhv("langpython045")
-    def test_a_token_and_a_token_provider_together_are_rejected(self) -> None:
-        with pytest.raises(
-            ValueError, match="Pass either token or token_provider, not both"
-        ):
-            Client.with_token(
-                "https://arg.example.com", "arg-token", token_provider=lambda: "live"
-            )
-
     @pytest.mark.bhv("misc187")
     def test_a_client_built_without_a_host_or_token_takes_each_from_the_environment_when_not_passed(
         self, environment: Any

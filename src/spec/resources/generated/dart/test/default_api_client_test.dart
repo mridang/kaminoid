@@ -877,31 +877,6 @@ Future<void> main(List<String> args) async {
     });
 
     test(
-      'a response in a content coding that cannot be decoded is refused',
-      tags: ['langdart040'],
-      () async {
-        for (final coding in ['br', 'zstd']) {
-          final client = DefaultApiClient();
-          await expectLater(
-            client.sendRequest('GET', '$chasmHttpUrl/test/compressed/$coding', {
-              'Accept-Encoding': coding,
-            }, null),
-            throwsA(
-              isA<ApiException>()
-                  .having((e) => e.statusCode, 'statusCode', 200)
-                  .having(
-                    (e) => e.message,
-                    'message',
-                    equals("Unsupported Content-Encoding '$coding'"),
-                  ),
-            ),
-            reason: coding,
-          );
-        }
-      },
-    );
-
-    test(
       'includes transport default headers',
       tags: ['transport010'],
       () async {

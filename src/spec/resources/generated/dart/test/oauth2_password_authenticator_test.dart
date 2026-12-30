@@ -68,23 +68,6 @@ OAuth2PasswordAuthenticator _createAuthenticator() {
 void main() {
   group('OAuth2PasswordAuthenticator', () {
     test(
-      'the synchronous header accessor raises instead of returning no credentials',
-      tags: ['langdart059'],
-      () {
-        expect(
-          () => _createAuthenticator().authHeaders(),
-          throwsA(
-            isA<StateError>().having(
-              (e) => e.message,
-              'message',
-              'OAuth2 authenticators require async token exchange; use authHeadersAsync() instead.',
-            ),
-          ),
-        );
-      },
-    );
-
-    test(
       'the password grant token request body uses a fixed parameter order',
       tags: ['authoauthtwopassword021'],
       () async {
@@ -118,6 +101,16 @@ void main() {
         final headers = await auth.authHeadersAsync();
 
         expect(headers['Authorization'], equals('Bearer tok-pwd'));
+        expect(
+          () => auth.authHeaders(),
+          throwsA(
+            isA<StateError>().having(
+              (e) => e.message,
+              'message',
+              'OAuth2 authenticators require async token exchange; use authHeadersAsync() instead.',
+            ),
+          ),
+        );
       },
     );
 

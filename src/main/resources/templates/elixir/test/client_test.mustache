@@ -308,6 +308,18 @@ defmodule {{moduleName}}.ClientTest do
     assert_received {:released, nil}
     assert {{moduleName}}.{{clientClassName}}.close(client) == :ok
     refute_received {:released, _label}
+{{#decided.clientWhen.hasClientSchemes}}
+
+    default = %ClosingAuthenticator{notify: self(), label: :default}
+    credential = %ClosingAuthenticator{notify: self(), label: :scheme}
+    with_scheme = {{moduleName}}.{{clientClassName}}.new(default, nil, {{elixirFirstSchemeName}}: credential)
+
+    assert {{moduleName}}.{{clientClassName}}.close(with_scheme) == :ok
+    assert {{moduleName}}.{{clientClassName}}.close(with_scheme) == :ok
+    assert_received {:released, :default}
+    assert_received {:released, :scheme}
+    refute_received {:released, _label}
+{{/decided.clientWhen.hasClientSchemes}}
   end
 
   @tag bhv: "lifecycle037"
@@ -426,20 +438,6 @@ defmodule {{moduleName}}.ClientTest do
     assert_raise ArgumentError, ~r/At least one credential is required/, fn ->
       {{moduleName}}.{{clientClassName}}.new(nil, nil, {{elixirFirstSchemeName}}: nil)
     end
-  end
-
-  @tag bhv: "langelixir023"
-  test "closing a client releases the authenticator and each scheme credential exactly once" do
-    default = %ClosingAuthenticator{notify: self(), label: :default}
-    credential = %ClosingAuthenticator{notify: self(), label: :scheme}
-    client = {{moduleName}}.{{clientClassName}}.new(default, nil, {{elixirFirstSchemeName}}: credential)
-
-    assert {{moduleName}}.{{clientClassName}}.close(client) == :ok
-    assert {{moduleName}}.{{clientClassName}}.close(client) == :ok
-
-    assert_received {:released, :default}
-    assert_received {:released, :scheme}
-    refute_received {:released, _label}
   end
 
 {{/decided.clientWhen.hasClientSchemes}}

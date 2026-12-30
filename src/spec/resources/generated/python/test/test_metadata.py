@@ -102,6 +102,16 @@ class TestMetadataTypedAdditionalProperties:
         with pytest.raises(SerializationException):
             ObjectSerializer().deserialize('{"a":3}', "Metadata")
 
+        first = ObjectSerializer().deserialize(
+            '{"createdAt":"2024-01-01T00:00:00Z","origin":"a"}', "Metadata"
+        )
+        second = ObjectSerializer().deserialize(
+            '{"createdAt":"2024-01-01T00:00:00Z","origin":"b"}', "Metadata"
+        )
+
+        assert first.created_at == second.created_at
+        assert first != second
+
     @pytest.mark.bhv("models026")
     def test_a_typed_additional_property_decodes_to_its_model_and_undeclared_keys_survive_a_round_trip(
         self,
@@ -824,6 +834,7 @@ class TestOptionsPerCallSettings:
     def test_a_per_call_retry_budget_of_zero_is_accepted_and_a_negative_or_fractional_budget_is_refused(
         self, max_retries: Any
     ) -> None:
+        assert self._options()(max_retries=0).max_retries == 0
         with pytest.raises(ValueError, match="Invalid maxRetries"):
             self._options()(max_retries=max_retries)
         with pytest.raises(ValueError, match="Invalid shouldRetry"):
@@ -843,10 +854,6 @@ class TestOptionsPerCallSettings:
     def test_the_first_invalid_per_call_option_is_the_one_reported(self) -> None:
         with pytest.raises(ValueError, match="Invalid timeout"):
             self._options()(timeout=0, max_retries=-1)
-
-    @pytest.mark.bhv("langpython100")
-    def test_zero_retries_is_allowed(self) -> None:
-        assert self._options()(max_retries=0).max_retries == 0
 
     @pytest.mark.bhv("misc054")
     def test_a_header_map_given_to_an_option_is_copied_when_the_option_is_built(
@@ -1812,16 +1819,6 @@ class TestMetadataEquality:
         from petstore_client.models.defaults import Defaults
 
         assert Defaults(ratio=Decimal("1.5")) == Defaults(ratio=Decimal("1.50"))
-
-    @pytest.mark.bhv("langpython102")
-    def test_instances_differing_only_in_additional_properties_are_not_equal(
-        self,
-    ) -> None:
-        first = self._decode('{"createdAt":"2024-01-01T00:00:00Z","origin":"a"}')
-        second = self._decode('{"createdAt":"2024-01-01T00:00:00Z","origin":"b"}')
-
-        assert first.created_at == second.created_at
-        assert first != second
 
 
 class TestMetadataBehaviours:

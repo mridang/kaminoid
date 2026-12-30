@@ -162,34 +162,6 @@ async fn the_code_exchange_goes_to_token_url_and_the_refresh_grant_to_refresh_ur
     }
 }
 
-/// The scheme wrapper sends the code exchange and the refresh grant to the URLs
-/// its security scheme declares.
-#[tokio::test(flavor = "multi_thread")]
-/* bhv: langrust040 */
-async fn the_authorization_code_scheme_wrapper_sends_each_grant_to_its_declared_url() {
-    let client = Arc::new(FakeApiClient::new());
-    client.enqueue(r#"{"access_token":"tok1","refresh_token":"ref1","expires_in":0}"#, 200);
-    client.enqueue(r#"{"access_token":"tok2","expires_in":3600}"#, 200);
-    let mut auth = UserAuthAuthorizationCodeAuthenticator::new(
-        "https://api.example.com",
-        Some("id"),
-        Some("secret"),
-        Some("https://app.example.com/callback"),
-    ).unwrap();
-    auth.as_http_aware_mut().expect("http aware").set_api_client(client.clone());
-
-    auth.exchange_code("auth-code-xyz").await.expect("should succeed");
-    auth.auth_headers().await;
-
-    assert_eq!(
-        vec![
-            "https://auth.example.com/oauth/token".to_string(),
-            "https://auth.example.com/oauth/refresh".to_string()
-        ],
-        client.urls()
-    );
-}
-
 /// The redacted representation shows every non-secret field.
 #[test]
 /* bhv: authoauthtwoauthcode025 */
@@ -379,10 +351,15 @@ fn the_string_form_of_an_authorization_code_authenticator_masks_the_client_secre
     assert!(debug.contains("***"));
 }
 
-#[test]
+/// The scheme wrapper sends the scopes its security scheme declares, and the code
+/// exchange and the refresh grant go to the URLs it declares.
+#[tokio::test(flavor = "multi_thread")]
 /* bhv: authoauthtwoauthcode020 */
-fn the_authorization_code_scheme_wrapper_sends_the_spec_scopes_and_urls() {
-    let auth = UserAuthAuthorizationCodeAuthenticator::new(
+async fn the_authorization_code_scheme_wrapper_sends_the_spec_scopes_and_urls() {
+    let client = Arc::new(FakeApiClient::new());
+    client.enqueue(r#"{"access_token":"tok1","refresh_token":"ref1","expires_in":0}"#, 200);
+    client.enqueue(r#"{"access_token":"tok2","expires_in":3600}"#, 200);
+    let mut auth = UserAuthAuthorizationCodeAuthenticator::new(
         "https://api.example.com",
         Some("id"),
         Some("secret"),
@@ -395,6 +372,18 @@ fn the_authorization_code_scheme_wrapper_sends_the_spec_scopes_and_urls() {
         url.split(['?', '&']).any(|pair| pair == "scope=pets%3Aread%20pets%3Awrite"),
         "authorization url: {}",
         url
+    );
+
+    auth.as_http_aware_mut().expect("http aware").set_api_client(client.clone());
+    auth.exchange_code("auth-code-xyz").await.expect("should succeed");
+    auth.auth_headers().await;
+
+    assert_eq!(
+        vec![
+            "https://auth.example.com/oauth/token".to_string(),
+            "https://auth.example.com/oauth/refresh".to_string()
+        ],
+        client.urls()
     );
 }
 

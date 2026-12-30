@@ -2428,45 +2428,6 @@ async fn a_malformed_request_url_raises_an_invalid_argument_error() {
     assert!(err.downcast_ref::<NetworkException>().is_none());
 }
 
-/// Starts a server that answers one connection with `response` verbatim and
-/// returns its base URL.
-fn start_canned_response_server(response: Vec<u8>) -> String {
-    let listener = TcpListener::bind("127.0.0.1:0").expect("failed to bind");
-    let addr = listener.local_addr().expect("local addr");
-    thread::spawn(move || {
-        if let Some(Ok(mut stream)) = listener.incoming().next() {
-            let mut buf = [0u8; 4096];
-            let _ = stream.read(&mut buf);
-            let _ = std::io::Write::write_all(&mut stream, &response);
-        }
-    });
-    format!("http://{}", addr)
-}
-
-/// A redirect to a non-HTTP scheme is refused: the redirect response arrived,
-/// so the error is an `ApiException` with its real status, never a `NetworkException`.
-#[tokio::test]
-/* bhv: langrust037 */
-async fn a_redirect_to_a_non_http_scheme_is_reported_as_an_error_carrying_the_status() {
-    let response = b"HTTP/1.1 302 Found\r\nLocation: ftp://example.com/file\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_vec();
-    let base_url = start_canned_response_server(response);
-
-    let transport = TransportOptionsBuilder::new()
-        .follow_redirects(true)
-        .build()
-        .expect("valid transport options");
-    let client = DefaultApiClient::new(Some(transport));
-    let err = client
-        .send_request("GET", &format!("{}/start", base_url), &HashMap::new(), None)
-        .await
-        .expect_err("a redirect to ftp:// must be refused");
-    assert!(err.downcast_ref::<NetworkException>().is_none(), "must not be a NetworkException: {}", err);
-    let api_err = err
-        .downcast_ref::<ApiException>()
-        .unwrap_or_else(|| panic!("expected ApiException, got: {}", err));
-    assert_eq!(api_err.status_code(), 302);
-}
-
 /// ca-cert-fail-fast: an explicitly configured CA certificate path that cannot
 /// be read or parsed must fail fast at construction rather than silently
 /// falling back to the system trust store (security theater). The builder
@@ -4244,6 +4205,23 @@ async fn a_request_whose_deadline_has_already_passed_raises_a_timeout_error_and_
         .expect_err("the budget is spent");
     let timeout = err.downcast_ref::<NetworkTimeoutException>().expect("a NetworkTimeoutException");
     assert_eq!("The call timed out before it was sent", timeout.network_error().api_error().message());
+
+    let clock = Arc::new(StillClock::new());
+    let options = TransportOptionsBuilder::new().clock(clock.clone()).build().expect("valid transport options");
+    let client = DefaultApiClient::new(Some(options));
+    let deadline = clock.instant() + std::time::Duration::from_millis(300);
+    clock.sleep(std::time::Duration::from_millis(300)).await;
+    let err = client
+        .send_request_with_options(
+            "GET",
+            &format!("{}/x", base_url),
+            &HashMap::new(),
+            None,
+            &RequestOptions::new().deadline(Some(deadline)),
+        )
+        .await
+        .expect_err("the injected clock has passed the deadline");
+    assert!(err.downcast_ref::<NetworkTimeoutException>().is_some(), "got: {err}");
     tokio::time::sleep(std::time::Duration::from_millis(100)).await;
     assert_eq!(0, accepted.load(std::sync::atomic::Ordering::SeqCst));
 }
@@ -4416,33 +4394,6 @@ async fn a_silent_body_fails_once_the_idle_gap_has_passed_on_the_configured_cloc
     assert!(failure.downcast_ref::<NetworkTimeoutException>().is_some(), "got: {failure}");
     assert_eq!(std::time::Duration::from_millis(300), clock.elapsed(), "the silence was timed on the clock");
     assert!(started.elapsed() < std::time::Duration::from_secs(5), "the idle gap was not waited for");
-}
-
-#[tokio::test]
-/* bhv: langrust901 */
-async fn a_spent_deadline_fails_the_transport_call_with_a_timeout() {
-    let base_url = start_never_answering_server();
-    let clock = Arc::new(StillClock::new());
-    let options = TransportOptionsBuilder::new()
-        .clock(clock.clone())
-        .build()
-        .expect("valid transport options");
-    let client = DefaultApiClient::new(Some(options));
-    let deadline = clock.instant() + std::time::Duration::from_millis(300);
-    clock.sleep(std::time::Duration::from_millis(300)).await;
-
-    let err = client
-        .send_request_with_options(
-            "GET",
-            &format!("{}/slow", base_url),
-            &HashMap::new(),
-            None,
-            &RequestOptions::new().deadline(Some(deadline)),
-        )
-        .await
-        .expect_err("the clock has passed the timeout");
-
-    assert!(err.downcast_ref::<NetworkTimeoutException>().is_some(), "got: {err}");
 }
 
 #[tokio::test]

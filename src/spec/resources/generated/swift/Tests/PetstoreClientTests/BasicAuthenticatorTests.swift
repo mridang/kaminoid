@@ -29,33 +29,6 @@ import Testing
     #expect(headers["Authorization"] == "Basic YWxpY2U6czNjcmV0")
   }
 
-  /* Each credential is the argument, else its environment variable; one found in neither place fails at construction. */
-  // bhv: langswift110
-  @Test(
-    "basic credentials come from the arguments else the environment and one found in neither names the variable"
-  )
-  func testBasicCredentialsComeFromTheArgumentsElseTheEnvironment() async throws {
-    let env = [
-      "SWAGGER_PETSTORE_OPEN_API_3_0_USERNAME": "alice",
-      "SWAGGER_PETSTORE_OPEN_API_3_0_PASSWORD": "s3cret",
-    ]
-    let fromEnvironment = try BasicAuthenticator.fromEnvironment(
-      host: "https://api.example.com", username: nil, password: nil, environment: env)
-    #expect(await fromEnvironment.authHeaders() == ["Authorization": "Basic YWxpY2U6czNjcmV0"])
-    let mixed = try BasicAuthenticator.fromEnvironment(
-      host: "https://api.example.com", username: "bob", password: nil, environment: env)
-    #expect(await mixed.authHeaders() == ["Authorization": "Basic Ym9iOnMzY3JldA=="])
-    #expect(
-      throws: ConfigurationException.invalidArgument(
-        "Missing the credential 'password': pass it, or set the SWAGGER_PETSTORE_OPEN_API_3_0_PASSWORD environment variable"
-      )
-    ) {
-      _ = try BasicAuthenticator.fromEnvironment(
-        host: "https://api.example.com", username: "alice", password: nil,
-        environment: ["SWAGGER_PETSTORE_OPEN_API_3_0_USERNAME": "alice"])
-    }
-  }
-
   /* Non-ASCII credentials are sent as their UTF-8 bytes. */
   // bhv: authbasic004
   @Test("non-ASCII credentials are encoded with the UTF-8 character set")
@@ -140,20 +113,6 @@ import Testing
       description
         == "BasicAuthenticator(host: https://api.example.com, username: alice, password: ***)")
     #expect(String(reflecting: auth) == description)
-  }
-
-  /* dump(_:) and Mirror(reflecting:) walk the stored properties, private ones
-   * included, so the redacted description is not enough: the reflection
-   * must hide the secret too. */
-  // bhv: langswift015
-  @Test("a debugger dump of a basic authenticator does not reveal the password")
-  func testADebuggerDumpOfABasicAuthenticatorDoesNotRevealThePassword() async throws {
-    let auth = try BasicAuthenticator(
-      host: "https://api.example.com", username: "alice", password: "dump-secret-pass")
-    var dumped = ""
-    dump(auth, to: &dumped)
-    #expect(!dumped.contains("dump-secret-pass"), "dump leaked the secret: \(dumped)")
-    #expect(Mirror(reflecting: auth).children.isEmpty)
   }
 
   /* Malformed credentials would corrupt the Authorization header (RFC 7617
@@ -397,6 +356,10 @@ import Testing
     let auth = try BasicAuthenticator(
       host: "https://api.example.com", username: "alice", password: "debug-password-value")
     #expect(!String(reflecting: auth).contains("debug-password-value"))
+    var dumped = ""
+    dump(auth, to: &dumped)
+    #expect(!dumped.contains("debug-password-value"), "dump leaked the secret: \(dumped)")
+    #expect(Mirror(reflecting: auth).children.isEmpty)
   }
 
   // bhv: authbasic010
@@ -424,7 +387,7 @@ import Testing
   /* Each credential field takes its own environment variable, independently of the other fields. */
   // bhv: auth024
   @Test("each credential field takes its passed value or else its own environment variable")
-  func testEachCredentialFieldTakesItsPassedValueOrElseItsOwnEnvironmentVariable() throws {
+  func testEachCredentialFieldTakesItsPassedValueOrElseItsOwnEnvironmentVariable() async throws {
     let environment = ["EXAMPLE_USERNAME": "alice", "EXAMPLE_PASSWORD": "s3cret"]
     let username = try BaseAuthenticator.credential(
       nil, name: "username", variable: "EXAMPLE_USERNAME", environment: environment)
@@ -432,6 +395,26 @@ import Testing
       nil, name: "password", variable: "EXAMPLE_PASSWORD", environment: environment)
     #expect(username == "alice")
     #expect(password == "s3cret")
+
+    let variables = [
+      "SWAGGER_PETSTORE_OPEN_API_3_0_USERNAME": "alice",
+      "SWAGGER_PETSTORE_OPEN_API_3_0_PASSWORD": "s3cret",
+    ]
+    let fromEnvironment = try BasicAuthenticator.fromEnvironment(
+      host: "https://api.example.com", username: nil, password: nil, environment: variables)
+    #expect(await fromEnvironment.authHeaders() == ["Authorization": "Basic YWxpY2U6czNjcmV0"])
+    let mixed = try BasicAuthenticator.fromEnvironment(
+      host: "https://api.example.com", username: "bob", password: nil, environment: variables)
+    #expect(await mixed.authHeaders() == ["Authorization": "Basic Ym9iOnMzY3JldA=="])
+    #expect(
+      throws: ConfigurationException.invalidArgument(
+        "Missing the credential 'password': pass it, or set the SWAGGER_PETSTORE_OPEN_API_3_0_PASSWORD environment variable"
+      )
+    ) {
+      _ = try BasicAuthenticator.fromEnvironment(
+        host: "https://api.example.com", username: "alice", password: nil,
+        environment: ["SWAGGER_PETSTORE_OPEN_API_3_0_USERNAME": "alice"])
+    }
   }
 
   /* A Basic username may not contain a colon, because the colon separates it from the password. */

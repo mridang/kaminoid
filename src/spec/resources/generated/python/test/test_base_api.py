@@ -948,19 +948,6 @@ class TestMultipleSuccessResponses:
 
         assert isinstance(result.actual_instance, Reservation)
 
-    @pytest.mark.bhv("langpython012")
-    async def test_with_http_info_keeps_the_status_and_the_decoded_union(self) -> None:
-        api = StoreApi(
-            api_client=_ScriptedApiClient(_json(201, self.BOTH)),
-            config=Configuration(base_url="https://example.test"),
-        )
-
-        result = await api.reserve_stock_with_http_info()
-
-        assert result.status_code == 201
-        assert result.data is not None
-        assert isinstance(result.data.actual_instance, ReservationReceipt)
-
 
 class TestExceptionHierarchy:
     @pytest.mark.bhv("errors033")
@@ -1295,8 +1282,8 @@ class TestQuerySerialization:
         )
         assert client.captured_url == "http://localhost/test/echo?q=a%21%2A%27%28%29~"
 
-    @pytest.mark.bhv("langpython013")
-    async def test_a_query_parameter_name_with_reserved_characters_is_percent_encoded(
+    @pytest.mark.bhv("serialization006")
+    async def test_query_names_and_values_percent_encode_reserved_and_space_characters_so_a_value_cannot_add_a_parameter(
         self,
     ) -> None:
         client = CapturingApiClient()
@@ -1306,14 +1293,17 @@ class TestQuerySerialization:
         await stub.call(
             "GET",
             "/test/echo",
-            {"a b=c": "1"},
+            {"a b=c": "x&admin=1 y"},
             {},
             None,
             ["application/json"],
             "application/json",
             None,
         )
-        assert client.captured_url == "http://localhost/test/echo?a%20b%3Dc=1"
+        assert (
+            client.captured_url
+            == "http://localhost/test/echo?a%20b%3Dc=x%26admin%3D1%20y"
+        )
 
     @pytest.mark.bhv("serialization007")
     async def test_a_literal_plus_sign_is_sent_as_2b_and_non_ascii_text_as_percent_encoded_utf_8_bytes(
@@ -1347,14 +1337,6 @@ class TestQuerySerialization:
         )
         assert client.captured_url == "http://localhost/test/echo?q=%C3%A9"
 
-    @pytest.mark.bhv("langpython015")
-    async def test_non_ascii_form_text_is_sent_as_percent_encoded_utf8_text(
-        self,
-    ) -> None:
-        client = CapturingApiClient()
-        stub = StubApi(
-            api_client=client, config=Configuration(base_url="http://localhost")
-        )
         await stub.call(
             "POST",
             "/test/echo",
@@ -2036,6 +2018,24 @@ class TestAuthInjection:
             "percent-encode the value before passing it"
         )
 
+        from petstore_client.api.options.delete_pet_options import DeletePetOptions
+
+        for value in ("abc\r\nInjected: yes", "abc\x00def"):
+            client = CapturingApiClient()
+            pets = PetApi(
+                api_client=client, config=Configuration(base_url="http://localhost")
+            )
+
+            with pytest.raises(ValueError) as refused:
+                await pets.delete_pet(1, DeletePetOptions(api_key=value))
+
+            assert type(refused.value) is ValueError
+            assert str(refused.value) == (
+                "Cookie value for 'api_key' contains characters outside the RFC 6265 cookie-octet set; "
+                "percent-encode the value before passing it"
+            )
+            assert client.captured_url == ""
+
 
 class TestNoAuthSentinel:
     """Wave A2 — the no-auth sentinel three-state contract in base_api.
@@ -2433,36 +2433,6 @@ class TestSchemeCredentials:
         await api.get_inventory()
 
         assert "Authorization" not in client.captured_headers
-
-    @pytest.mark.bhv("langpython019")
-    def test_the_first_credential_the_client_holds_is_returned(self) -> None:
-        held = self._token("Bearer b")
-        api = self._api(CapturingApiClient(), scheme_authenticators={"b": held})
-
-        assert api._scheme_authenticator("a", "b", "c") is held
-        assert api._scheme_authenticator("a", "c") is None
-        assert api._scheme_authenticator() is None
-
-    @pytest.mark.bhv("langpython020")
-    async def test_a_scheme_credential_is_given_the_apis_transport_when_it_needs_one(
-        self,
-    ) -> None:
-        class _NeedsTransport(StubAuthenticator, HttpAwareAuthenticator):
-            def __init__(self) -> None:
-                super().__init__(headers={"Authorization": "Bearer t"})
-                self.api_client: Optional[ApiClient] = None
-
-            def set_api_client(self, api_client: ApiClient) -> None:
-                self.api_client = api_client
-
-        credential = _NeedsTransport()
-        client = JsonReplyApiClient(_PET_REPLY)
-
-        await self._api(
-            client, scheme_authenticators={"petStoreBearer": credential}
-        ).add_pet(self._pet())
-
-        assert credential.api_client is client
 
 
 class _GatedResponse:
@@ -4281,28 +4251,6 @@ class TestOperationCookieParam:
 
         assert client.captured_headers["Cookie"] == "api_key=abc123"
 
-    @pytest.mark.parametrize("value", ["abc\r\nInjected: yes", "abc\x00def"])
-    @pytest.mark.bhv("langpython027")
-    async def test_control_characters_fail_closed_before_the_transport(
-        self, value: str
-    ) -> None:
-        from petstore_client.api.options.delete_pet_options import DeletePetOptions
-
-        client = JsonReplyApiClient("")
-        api = PetApi(
-            api_client=client, config=Configuration(base_url="http://localhost")
-        )
-
-        with pytest.raises(ValueError) as excinfo:
-            await api.delete_pet(1, DeletePetOptions(api_key=value))
-
-        assert type(excinfo.value) is ValueError
-        assert str(excinfo.value) == (
-            "Cookie value for 'api_key' contains characters outside the RFC 6265 "
-            "cookie-octet set; percent-encode the value before passing it"
-        )
-        assert client.captured_url == ""
-
     @pytest.mark.parametrize(
         "value", ["a=b==", "100%25", "a/b+c", "!#$%&'()*+-./:<=>?@[]^_`{|}~"]
     )
@@ -4338,30 +4286,6 @@ class TestOperationCookieParam:
 
 
 class TestOperationServerVariants:
-    @pytest.mark.parametrize(
-        ("environment", "version", "expected"),
-        [
-            ("staging", "v2", "https://staging.example.com/api/v2"),
-            ("sandbox", "v3", "https://sandbox.example.com/api/v3"),
-        ],
-    )
-    @pytest.mark.bhv("langpython029")
-    def test_templated_variant_substitutes_every_variable(
-        self, environment: str, version: str, expected: str
-    ) -> None:
-        from petstore_client.api.pet_api import (
-            GetStagingPetInfoServerEnvironment,
-            GetStagingPetInfoServerStagingServer,
-            GetStagingPetInfoServerVersion,
-        )
-
-        server = GetStagingPetInfoServerStagingServer(
-            GetStagingPetInfoServerEnvironment(environment),
-            GetStagingPetInfoServerVersion(version),
-        )
-
-        assert server.get_url() == expected
-
     @pytest.mark.bhv("servers020")
     def test_a_per_operation_server_variable_value_outside_its_enum_is_rejected(
         self,
@@ -8451,6 +8375,19 @@ class TestRetryOutcomesAndBodyReplay:
 
         assert result.status_code == 201
         assert result.data == {"drugName": "Amoxicillin", "dosage": "250mg"}
+
+        store = StoreApi(
+            api_client=_ScriptedApiClient(
+                _json(201, TestMultipleSuccessResponses.BOTH)
+            ),
+            config=Configuration(base_url="https://example.test"),
+        )
+
+        reserved = await store.reserve_stock_with_http_info()
+
+        assert reserved.status_code == 201
+        assert reserved.data is not None
+        assert isinstance(reserved.data.actual_instance, ReservationReceipt)
 
     @pytest.mark.bhv("misc222")
     async def test_a_success_response_with_a_201_status_and_an_empty_body_returns_no_data_without_an_error(

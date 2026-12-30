@@ -1014,10 +1014,6 @@ describe("generated documentation", () => {
     expect(new Set(imports.map((m) => m[3]))).toEqual(
       new Set(["petstore-client"]),
     );
-  });
-
-  // bhv: langnode042
-  test("generated usage notes import only values the entry point exports", () => {
     const exported = new Set(Object.keys(entryPoint));
     const missing: string[] = [];
     for (const [, typeOnly, names] of imports) {

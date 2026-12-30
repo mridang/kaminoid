@@ -3309,34 +3309,6 @@ class DefaultApiClientUnitTest {
         }
 
         @Test
-        @Tag("langkotlin027")
-        @DisplayName("a cancelled job surfaces its own cancellation and is not wrapped in an SDK error")
-        fun aCancelledJobSurfacesItsOwnCancellationAndIsNotWrappedInAnSDKError() {
-            val engine = FakeEngine { _ ->
-                kotlinx.coroutines.delay(5_000)
-                respond("late", HttpStatusCode.OK)
-            }
-            val apiClient = DefaultApiClient(HttpClient(engine) { followRedirects = false })
-            var caught: Throwable? = null
-            runBlocking {
-                val job = launch {
-                    try {
-                        apiClient.sendRequest("GET", "http://localhost/slow", emptyMap(), null)
-                    } catch (e: Throwable) {
-                        caught = e
-                        throw e
-                    }
-                }
-                kotlinx.coroutines.delay(50)
-                job.cancel()
-                job.join()
-            }
-            assertInstanceOf(kotlinx.coroutines.CancellationException::class.java, caught)
-            assertFalse(caught is ApiException, "cancellation must not be rewrapped, was: $caught")
-        }
-
-
-        @Test
         @Tag("transport083")
         @DisplayName("a cancellation supplied at client level aborts a request that is already in flight")
         fun aCancellationSuppliedAtClientLevelAbortsARequestThatIsAlreadyInFlight() {
@@ -3989,35 +3961,6 @@ class DefaultApiClientUnitTest {
 
             assertEquals(2, answers)
             assertTrue(sleeps.all { it == 0L }, "a date in the past must not wait: $sleeps")
-        }
-
-        @Test
-        @Tag("langkotlin906")
-        @DisplayName("a retry after date wait shrinks by the time the clock already spent")
-        fun aRetryAfterDateWaitShrinksByTheTimeTheClockAlreadySpent() {
-            val now = java.time.Instant.ofEpochMilli(fakeClock.now().toEpochMilliseconds())
-            val date = java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME.format(
-                java.time.ZonedDateTime.ofInstant(now, java.time.ZoneOffset.UTC).plusSeconds(60),
-            )
-            var answers = 0
-            val engine = FakeEngine { _ ->
-                answers++
-                if (answers == 1) {
-                    fakeClock.advance(20.seconds)
-                    respond("{}", HttpStatusCode.ServiceUnavailable, headersOf("Retry-After" to listOf(date)))
-                } else {
-                    respond("{}", HttpStatusCode.OK, headersOf("Content-Type", "application/json"))
-                }
-            }
-            val apiClient = DefaultApiClient(
-                HttpClient(engine) { followRedirects = false },
-                TransportOptions.builder().timeout(null).clock(fakeClock).jitter(false).build(),
-            )
-
-            assertEquals(200, get(apiClient).statusCode)
-
-            assertEquals(2, answers)
-            assertTrue(sleeps.single() in 39_000L..40_000L, "the wait must be the time left on the injected clock: $sleeps")
         }
 
         @Test

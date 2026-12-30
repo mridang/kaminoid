@@ -1323,38 +1323,6 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
            "API-key header #{api_key_header} leaked on cross-origin redirect"
   end
 
-  @tag bhv: "langelixir049"
-  test "a redirect from HTTPS to HTTP is the only change flagged as a downgrade" do
-    # Direct unit test against the predicate. TLS endpoints aren't practical
-    # to stand up in a hermetic unit test, so we drive the predicate that
-    # the redirect loop uses to make the abort decision.
-    assert PetstoreClient.DefaultApiClient.downgrade?(
-             "https://api.example.com/x",
-             "http://attacker.example/y"
-           )
-
-    refute PetstoreClient.DefaultApiClient.downgrade?(
-             "https://api.example.com/x",
-             "https://api.example.com/y"
-           )
-
-    refute PetstoreClient.DefaultApiClient.downgrade?(
-             "http://api.example.com/x",
-             "http://api.example.com/y"
-           )
-
-    refute PetstoreClient.DefaultApiClient.downgrade?(
-             "http://api.example.com/x",
-             "https://api.example.com/y"
-           )
-
-    # Case-insensitive scheme comparison.
-    assert PetstoreClient.DefaultApiClient.downgrade?(
-             "HTTPS://api.example.com/x",
-             "HTTP://api.example.com/y"
-           )
-  end
-
   @tag bhv: "retries046"
   test "a request body is resent unchanged when a 307 redirect keeps the same scheme" do
     https = "https://api.example.com/x"
@@ -1601,7 +1569,7 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
 
   @tag bhv: "serializationwire031"
   test "a UTF-16 body without a BOM is decoded as big endian" do
-    body = <<0xFE, 0xFF, 0x00, 0x41, 0x00, 0x42>>
+    body = <<0x00, 0x41, 0x00, 0x42>>
 
     assert PetstoreClient.DefaultApiClient.decode_text_body(body, "text/plain; charset=utf-16") ==
              "AB"
@@ -1609,7 +1577,7 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
 
   @tag bhv: "serializationwire030"
   test "a UTF-16 body with a big-endian BOM is decoded as big endian" do
-    body = <<0x00, 0x41, 0x00, 0x42>>
+    body = <<0xFE, 0xFF, 0x00, 0x41, 0x00, 0x42>>
 
     assert PetstoreClient.DefaultApiClient.decode_text_body(body, "text/plain; charset=utf-16") ==
              "AB"
@@ -2106,6 +2074,27 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
     end
 
     assert [_first] = collect_hops()
+
+    # Only HTTPS to HTTP is a downgrade, and the scheme comparison ignores case.
+    assert PetstoreClient.DefaultApiClient.downgrade?(
+             "HTTPS://api.example.com/x",
+             "HTTP://api.example.com/y"
+           )
+
+    refute PetstoreClient.DefaultApiClient.downgrade?(
+             "https://api.example.com/x",
+             "https://api.example.com/y"
+           )
+
+    refute PetstoreClient.DefaultApiClient.downgrade?(
+             "http://api.example.com/x",
+             "http://api.example.com/y"
+           )
+
+    refute PetstoreClient.DefaultApiClient.downgrade?(
+             "http://api.example.com/x",
+             "https://api.example.com/y"
+           )
   end
 
   @tag bhv: "misc128"
@@ -3129,9 +3118,11 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
   @tag bhv: "serializationwire043"
   test "a multipart filename with a CR or LF is refused before sending" do
     for bad <- ["a\rb.pdf", "a\nb.pdf", "a\r\nb.pdf"] do
-      assert_raise ArgumentError, fn ->
-        PetstoreClient.DefaultApiClient.build_content_disposition("file", bad)
-      end
+      assert_raise ArgumentError,
+                   "multipart filename must not contain CR, LF, or NUL characters",
+                   fn ->
+                     PetstoreClient.DefaultApiClient.build_content_disposition("file", bad)
+                   end
     end
 
     # ASCII filename does not raise.

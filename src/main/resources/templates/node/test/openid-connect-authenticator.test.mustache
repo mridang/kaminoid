@@ -231,22 +231,38 @@ describe('OpenIdConnectAuthenticator', () => {
 
   // bhv: authoidc022
   test('the authorization url always requests the openid scope once', async () => {
-    mockClient.responses = [
-      {
-        statusCode: 200,
-        body: JSON.stringify({
-          issuer: 'https://auth.example.com',
-          authorization_endpoint: 'https://auth.example.com/authorize',
-          token_endpoint: 'https://auth.example.com/token'
-        }),
-        headers: new ResponseHeaders({ 'content-type': 'application/json' })
-      }
-    ];
+    for (const [scopes, expected] of [
+    [[], 'openid'],
+    [['profile'], 'openid profile'],
+    [['openid'], 'openid'],
+    [['OpenID'], 'openid OpenID']
+  ] as Array<[string[], string]>) {
+      mockClient.callCount = 0;
+      const oidc = new OpenIdConnectAuthenticator(
+        'https://api.example.com',
+        'https://auth.example.com/.well-known/openid-configuration',
+        'my-client-id',
+        'my-client-secret',
+        'https://myapp.example.com/callback',
+        scopes
+      );
+      mockClient.responses = [
+        {
+          statusCode: 200,
+          body: JSON.stringify({
+            issuer: 'https://auth.example.com',
+            authorization_endpoint: 'https://auth.example.com/authorize',
+            token_endpoint: 'https://auth.example.com/token'
+          }),
+          headers: new ResponseHeaders({ 'content-type': 'application/json' })
+        }
+      ];
+      oidc.setApiClient(mockClient);
 
-    const url = await authenticator.buildAuthorizationUrl();
-    const scopes = (new URL(url).searchParams.get('scope') ?? '').split(' ');
+      const url = await oidc.buildAuthorizationUrl();
 
-    expect(scopes.filter((scope) => scope === 'openid')).toHaveLength(1);
+      expect(new URL(url).searchParams.get('scope')).toBe(expected);
+    }
   });
 
   describe('PKCE and token renewal', () => {
@@ -329,42 +345,6 @@ describe('OpenIdConnectAuthenticator', () => {
       expect(params.get('grant_type')).toBe('refresh_token');
       expect(params.get('refresh_token')).toBe('ref1');
     });
-  });
-
-  // bhv: langnode095
-  test('the openid scope is always requested', async () => {
-    for (const [scopes, expected] of [
-    [[], 'openid'],
-    [['profile'], 'openid profile'],
-    [['openid'], 'openid'],
-    [['OpenID'], 'openid OpenID']
-  ] as Array<[string[], string]>) {
-      mockClient.callCount = 0;
-      const oidc = new OpenIdConnectAuthenticator(
-        'https://api.example.com',
-        'https://auth.example.com/.well-known/openid-configuration',
-        'my-client-id',
-        'my-client-secret',
-        'https://myapp.example.com/callback',
-        scopes
-      );
-      mockClient.responses = [
-        {
-          statusCode: 200,
-          body: JSON.stringify({
-            issuer: 'https://auth.example.com',
-            authorization_endpoint: 'https://auth.example.com/authorize',
-            token_endpoint: 'https://auth.example.com/token'
-          }),
-          headers: new ResponseHeaders({ 'content-type': 'application/json' })
-        }
-      ];
-      oidc.setApiClient(mockClient);
-
-      const url = await oidc.buildAuthorizationUrl();
-
-      expect(new URL(url).searchParams.get('scope')).toBe(expected);
-    }
   });
 
   // bhv: authoidc010
@@ -785,30 +765,6 @@ describe('OpenIdConnectAuthenticator', () => {
     }
   });
 
-  // bhv: langnode098
-  test('discovery accepts loopback endpoints', async () => {
-    for (const origin of ['http://localhost:9000', 'http://127.0.0.1:9000', 'http://[::1]:9000']) {
-        const fresh = new OpenIdConnectAuthenticator(
-          'https://api.example.com',
-          'https://auth.example.com/.well-known/openid-configuration',
-          'my-client-id',
-          'my-client-secret',
-          'https://myapp.example.com/callback',
-          []
-        );
-        fresh.setApiClient(mockClient);
-        mockClient.callCount = 0;
-        mockClient.responses = discoveryDocument({
-          issuer: 'https://auth.example.com',
-          authorization_endpoint: `${origin}/authorize`,
-          token_endpoint: `${origin}/token`
-        });
-
-        const url = await fresh.buildAuthorizationUrl();
-        expect(url.startsWith(`${origin}/authorize?`)).toBe(true);
-    }
-  });
-
   const authenticatorAt = (discoveryUrl: string): OpenIdConnectAuthenticator => {
     const built = new OpenIdConnectAuthenticator(
       'https://api.example.com',
@@ -873,6 +829,14 @@ describe('OpenIdConnectAuthenticator', () => {
 
       if (accepted.includes(host)) {
         expect(await url).toContain('https://auth.example.com/authorize?');
+        mockClient.callCount = 0;
+        mockClient.responses = discoveryDocument({
+          issuer: 'https://auth.example.com',
+          authorization_endpoint: `http://${host}:9000/authorize`,
+          token_endpoint: `http://${host}:9000/token`
+        });
+        const loopback = await authenticatorAt('https://auth.example.com/.well-known/openid-configuration').buildAuthorizationUrl();
+        expect(loopback.startsWith(`http://${host}:9000/authorize?`)).toBe(true);
       } else {
         await expect(url).rejects.toThrow(
           new SerializationException("OIDC discovery document 'token_endpoint' must be an https URL")

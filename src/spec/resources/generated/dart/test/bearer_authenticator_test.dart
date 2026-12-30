@@ -1444,8 +1444,8 @@ void main() {
     );
 
     test(
-      'a bearer authenticator with no token names the environment variable it was missing',
-      tags: ['langdart023'],
+      'when a credential is found nowhere, the missing-credential error names the variable that should have supplied it',
+      tags: ['misc205'],
       () {
         expect(
           () => AdminBasicAuthenticator(host: '/api/v3', environment: const {}),

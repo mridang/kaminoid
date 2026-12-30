@@ -509,34 +509,6 @@ public class OAuth2TokenManagerTest
         Assert.Equal("huge", second);
     }
 
-    [Theory(DisplayName = "a non finite expires in value skips caching of the token")]
-    [Trait("bhv", "langcsharp060")]
-    [InlineData("\"Infinity\"")]
-    [InlineData("\"NaN\"")]
-    [InlineData("\"1e400\"")]
-    [InlineData("1e400")]
-    public async {{builtin.Task}} ANonFiniteExpiresInValueSkipsCachingOfTheToken(string expiresIn)
-    {
-        // A non-finite lifetime, or one that overflows a double, carries no
-        // expiry: the token is stale and the next call refetches. It never
-        // escapes as a runtime exception.
-        var client = new FakeApiClient();
-        client.Enqueue("{\"access_token\":\"inf1\",\"expires_in\":" + expiresIn + "}");
-        client.Enqueue("{\"access_token\":\"inf2\",\"expires_in\":3600}");
-
-        var manager = new OAuth2TokenManager();
-        manager.SetApiClient(client);
-
-        var parameters = new Dictionary<string, string> { ["grant_type"] = "client_credentials" };
-        var tokenUrl = new {{builtin.Uri}}("https://auth.example.com/token");
-
-        string first = await manager.GetAccessTokenAsync(tokenUrl, parameters, cancellationToken: TestContext.Current.CancellationToken);
-        string second = await manager.GetAccessTokenAsync(tokenUrl, parameters, cancellationToken: TestContext.Current.CancellationToken);
-
-        Assert.Equal("inf1", first);
-        Assert.Equal("inf2", second);
-    }
-
     [Fact(DisplayName = "a token response with a negative lifetime is not cached")]
     [Trait("bhv", "authoauthtwotokenmgr011")]
     public async {{builtin.Task}} ATokenResponseWithANegativeLifetimeIsNotCached()

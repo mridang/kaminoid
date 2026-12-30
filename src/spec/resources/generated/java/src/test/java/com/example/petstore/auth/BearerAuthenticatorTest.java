@@ -112,20 +112,6 @@ class BearerAuthenticatorTest {
   }
 
   @Test
-  @Tag("langjava053")
-  @DisplayName(
-      "a credential made only of control characters reports as empty not as a control error")
-  void credentialMadeOnlyOfControlCharactersReportsAsEmptyNotAsAControlError() {
-    for (String blank : new String[] {"\n", "\r\n", "\013", "\f"}) {
-      IllegalArgumentException ex =
-          assertThrows(
-              IllegalArgumentException.class,
-              () -> new BearerAuthenticator("https://api.example.com", blank));
-      assertEquals("Bearer token must not be empty", ex.getMessage());
-    }
-  }
-
-  @Test
   @Tag("auth035")
   @DisplayName("a header value with a control or non ASCII character is rejected with an error")
   void headerValueWithAControlOrNonAsciiCharacterIsRejectedWithAnError() {
@@ -231,27 +217,6 @@ class BearerAuthenticatorTest {
 
     BearerAuthenticator control = new BearerAuthenticator(HOST, null, () -> "abc\ndef");
     assertThrows(IllegalArgumentException.class, control::getAuthHeaders);
-  }
-
-  @Test
-  @Tag("langjava054")
-  @DisplayName(
-      "a token provider result that already carries the bearer prefix keeps it exactly once")
-  void tokenProviderResultThatAlreadyCarriesTheBearerPrefixKeepsItExactlyOnce() {
-    BearerAuthenticator auth = new BearerAuthenticator(HOST, () -> "Bearer xyz");
-    assertEquals("Bearer xyz", auth.getAuthHeaders().get("Authorization"));
-  }
-
-  @Test
-  @Tag("langjava902")
-  @DisplayName("a bearer token provider is called for every header read")
-  void bearerTokenProviderIsCalledForEveryHeaderRead() {
-    int[] calls = {0};
-    BearerAuthenticator auth = new BearerAuthenticator(HOST, () -> "t" + ++calls[0]);
-    auth.getAuthHeaders();
-    auth.getAuthHeaders();
-    assertEquals(2, calls[0]);
-    assertEquals("Bearer t3", auth.getAuthHeaders().get("Authorization"));
   }
 
   @Test
@@ -362,6 +327,12 @@ class BearerAuthenticatorTest {
   void tokenFromATokenProviderIsSentUnderTheSameBearerPrefixRuleAsAStaticToken() {
     BearerAuthenticator auth = new BearerAuthenticator("https://api.example.com", () -> "tok-123");
     assertEquals("Bearer tok-123", auth.getAuthHeaders().get("Authorization"));
+    for (String token :
+        new String[] {"Bearer xyz", "bearer abc", "BEARER xyz", "Bearer Bearer xyz", "bearerxyz"}) {
+      assertEquals(
+          new BearerAuthenticator("https://api.example.com", token).getAuthHeaders(),
+          new BearerAuthenticator("https://api.example.com", () -> token).getAuthHeaders());
+    }
   }
 
   @Test

@@ -484,19 +484,6 @@ public class BaseApiTest
         Assert.Equal(retried.Keys[0], Assert.Single(hook.SeenHeaders)["Idempotency-Key"]);
     }
 
-    [Fact(DisplayName = "a call hook can replace the idempotency key and every retry repeats it")]
-    [Trait("bhv", "langcsharp906")]
-    public async global::System.Threading.Tasks.Task ACallHookCanReplaceTheIdempotencyKeyAndEveryRetryRepeatsIt()
-    {
-        var replaced = new StepHandler(503, 200);
-        var replacing = new RecordingHook
-        {
-            Edit = headers => headers["Idempotency-Key"] = "from-hook",
-        };
-        _ = await Hooked(Keyed(replaced), replacing).CallAsync<object>("/items/7", method: "POST");
-        Assert.Equal(["from-hook", "from-hook"], replaced.Keys);
-    }
-
     [Theory(
         DisplayName = "an idempotency key the caller sends in the default or per-call headers is kept in any case of its name and repeated on every retry"
     )]
@@ -4567,6 +4554,15 @@ public class BaseApiTest
 
         Assert.Equal(3, client.Sent.Count);
         Assert.All(client.Sent, sent => Assert.Equal("yes", sent["X-Hook"]));
+
+        /* The generated idempotency key is such a header: a replaced key is the one every retry repeats. */
+        var replaced = new StepHandler(503, 200);
+        var replacing = new RecordingHook
+        {
+            Edit = headers => headers["Idempotency-Key"] = "from-hook",
+        };
+        _ = await Hooked(Keyed(replaced), replacing).CallAsync<object>("/items/7", method: "POST");
+        Assert.Equal(["from-hook", "from-hook"], replaced.Keys);
     }
 
     [Fact(

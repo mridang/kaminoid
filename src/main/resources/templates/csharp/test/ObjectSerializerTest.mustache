@@ -819,7 +819,7 @@ public static class ObjectSerializerTest
             var ex = Assert.Throws<SerializationException>(
                 () => _serializer.Deserialize<Pet>("{\"name\":\"Rex\",\"photoUrls\":[],\"status\":\"nonsense\"}"));
 
-            Assert.Contains("'nonsense'", ex.Message, StringComparison.Ordinal);
+            Assert.Contains("Unexpected value 'nonsense' for enum ", ex.Message, StringComparison.Ordinal);
             Assert.Contains("StatusEnum", ex.Message, StringComparison.Ordinal);
         }
 
@@ -1229,13 +1229,17 @@ public static class ObjectSerializerTest
             Assert.Equal(Order.StatusEnum.Delivered, order!.Status);
         }
 
-        [Fact(DisplayName = "an inline enum round trips its non identifier wire values")]
+        [Theory(DisplayName = "an inline enum round trips its non identifier wire values")]
         [Trait("bhv", "serializationobject022")]
-        public void AnInlineEnumRoundTripsItsNonIdentifierWireValues()
+        [InlineData("In-Stock", EdgeCases.PhaseEnum.InStock)]
+        [InlineData("on-hold", EdgeCases.PhaseEnum.OnHold)]
+        [InlineData("OUT_OF_STOCK", EdgeCases.PhaseEnum.OUTOFSTOCK)]
+        public void AnInlineEnumRoundTripsItsNonIdentifierWireValues(string wire, EdgeCases.PhaseEnum member)
         {
-            var order = _serializer.Deserialize<Order>("{\"status\":\"placed\"}");
-            var back = _serializer.Serialize(order);
-            Assert.Contains("\"status\":\"placed\"", back, StringComparison.Ordinal);
+            EdgeCases? decoded = _serializer.Deserialize<EdgeCases>("{\"phase\":\"" + wire + "\"}");
+
+            Assert.Equal(member, decoded!.Phase);
+            Assert.Contains("\"phase\":\"" + wire + "\"", _serializer.Serialize(decoded), StringComparison.Ordinal);
         }
 
         [Fact(DisplayName = "deserialize applies schema default for absent field")]
@@ -1391,33 +1395,6 @@ public static class ObjectSerializerTest
             var map = new Dictionary<string, int> { ["a"] = 1 };
 
             Assert.Equal("{\"a\":1}", _serializer.Serialize(map));
-        }
-
-        [Fact(DisplayName = "deserializing a map of pets keeps every field of each value")]
-        [Trait("bhv", "langcsharp903")]
-        public void DeserializingAMapOfPetsKeepsEveryFieldOfEachValue()
-        {
-            var json = "{"
-                + "\"fido\":{\"id\":1,\"name\":\"Fido\",\"photoUrls\":[\"https://example.com/fido.jpg\"]},"
-                + "\"whiskers\":{\"id\":2,\"name\":\"Whiskers\",\"photoUrls\":[\"https://example.com/whiskers.jpg\"]}"
-                + "}";
-
-            var map = _serializer.Deserialize<Dictionary<string, Pet>>(json);
-
-            Assert.NotNull(map);
-            Assert.Equal(2, map!.Count);
-
-            var fido = map["fido"];
-            Assert.IsType<Pet>(fido);
-            Assert.Equal(1L, fido.Id);
-            Assert.Equal("Fido", fido.Name);
-            Assert.Contains("https://example.com/fido.jpg", fido.PhotoUrls);
-
-            var whiskers = map["whiskers"];
-            Assert.IsType<Pet>(whiskers);
-            Assert.Equal(2L, whiskers.Id);
-            Assert.Equal("Whiskers", whiskers.Name);
-            Assert.Contains("https://example.com/whiskers.jpg", whiskers.PhotoUrls);
         }
 
         [Fact(DisplayName = "deserializing a map of models returns a model instance for each value")]
@@ -1621,17 +1598,6 @@ public static class ObjectSerializerTest
             Assert.Equal(original, parsed);
         }
 
-        [Fact(DisplayName = "a duration round trip keeps both its day and its time components")]
-        [Trait("bhv", "langcsharp007")]
-        public void ADurationRoundTripKeepsBothItsDayAndItsTimeComponents()
-        {
-            // 3d4h5m6s → 273906 seconds → "273906s"
-            var original = new TimeSpan(3, 4, 5, 6);
-            string formatted = ProtobufDurationConverter.Format(original);
-            Assert.Equal("273906s", formatted);
-            Assert.Equal(original, ProtobufDurationConverter.Parse(formatted));
-        }
-
         [Fact(DisplayName = "duration round trips through a model body")]
         [Trait("bhv", "serializationobject073")]
         public void DurationRoundTripsThroughAModelBody()
@@ -1660,18 +1626,6 @@ public static class ObjectSerializerTest
         {
             TimeSpan parsed = ProtobufDurationConverter.Parse("1.5s");
             Assert.Equal(TimeSpan.FromMilliseconds(1500), parsed);
-        }
-
-        [Fact(DisplayName = "a duration with a nanosecond fraction parses to the exact amount")]
-        [Trait("bhv", "langcsharp008")]
-        public void ADurationWithANanosecondFractionParsesToTheExactAmount()
-        {
-            // "3600.000000001s" rounds to 0 ticks of fraction (100ns resolution).
-            TimeSpan parsed = ProtobufDurationConverter.Parse("3600.000000001s");
-            Assert.Equal(TimeSpan.FromHours(1), parsed);
-            // "3600.000000100s" is exactly one tick beyond an hour.
-            TimeSpan parsedTick = ProtobufDurationConverter.Parse("3600.000000100s");
-            Assert.Equal(TimeSpan.FromHours(1) + TimeSpan.FromTicks(1), parsedTick);
         }
 
         [Fact(DisplayName = "deserializing invalid JSON text raises a serialization error")]
@@ -1794,6 +1748,8 @@ public static class ObjectSerializerTest
             Assert.Equal(
                 TimeSpan.FromSeconds(2) + TimeSpan.FromTicks(1),
                 ProtobufDurationConverter.Parse("2.000000100s"));
+            /* A TimeSpan holds 100 ns ticks, so a smaller fraction rounds to none. */
+            Assert.Equal(TimeSpan.FromHours(1), ProtobufDurationConverter.Parse("3600.000000001s"));
         }
 
         [Fact(DisplayName = "a duration is written as a protobuf seconds string with a fraction only when non zero")]
@@ -2288,14 +2244,21 @@ public static class ObjectSerializerTest
             Assert.Equal("x", _serializer.Deserialize<StrictTag>("{\"id\":1,\"name\":\"x\"}")!.Name);
         }
 
-        [Fact(DisplayName = "deserialize keeps an undeclared key of an open model")]
-        [Trait("bhv", "langcsharp902")]
-        public void DeserializeKeepsAnUndeclaredKeyOfAnOpenModel()
+        [Fact(DisplayName = "undeclared keys are kept as additional properties on every nested model and every list or map element")]
+        [Trait("bhv", "serialization052")]
+        public void UndeclaredKeysAreKeptAsAdditionalPropertiesOnEveryNestedModelAndEveryListOrMapElement()
         {
             var meta = _serializer.Deserialize<Metadata>("{\"createdAt\":\"2024-01-01T00:00:00Z\",\"region\":\"emea\"}");
             Assert.NotNull(meta);
             Assert.NotNull(meta!.AdditionalProperties);
-            Assert.Equal("emea", meta.AdditionalProperties!["region"].ToString());
+            Assert.Equal("emea", meta.AdditionalProperties!["region"]);
+
+            var items = _serializer.Deserialize<List<Metadata>>("[{\"region\":\"emea\"},{\"region\":\"apac\"}]");
+            Assert.Equal("emea", items![0].AdditionalProperties["region"]);
+            Assert.Equal("apac", items[1].AdditionalProperties["region"]);
+
+            var byName = _serializer.Deserialize<Dictionary<string, Metadata>>("{\"a\":{\"region\":\"emea\"}}");
+            Assert.Equal("emea", byName!["a"].AdditionalProperties["region"]);
         }
 
         [Fact(DisplayName = "an absent optional array field decodes to null not to an empty list")]
@@ -2405,15 +2368,6 @@ public static class ObjectSerializerTest
             Assert.Equal(new List<int> { 3, 4, 5 }, item.Matrix[1]);
             // Leaves are real ints, not boxed JsonElement.
             Assert.IsType<int>(item.Matrix[0][0]);
-        }
-
-        [Fact(DisplayName = "an array of integer arrays round trips to the same values")]
-        [Trait("bhv", "langcsharp014")]
-        public void AnArrayOfIntegerArraysRoundTripsToTheSameValues()
-        {
-            var item = _serializer.Deserialize<StockItem>("{\"priority\":2,\"matrix\":[[7,8],[9]]}");
-            var json = _serializer.Serialize(item);
-            Assert.Contains("\"matrix\":[[7,8],[9]]", json, StringComparison.Ordinal);
         }
     }
 
@@ -2730,17 +2684,6 @@ public static class ObjectSerializerTest
         {
             Assert.NotNull(vault.Labels);
             return vault.Labels!;
-        }
-
-        [Fact(DisplayName = "the string form of a model shows collection and byte contents rather than identities")]
-        [Trait("bhv", "langcsharp015")]
-        public void TheStringFormOfAModelShowsCollectionAndByteContentsRatherThanIdentities()
-        {
-            var text = VaultOf().ToString();
-
-            Assert.Contains("Shards=[BAU=, Bg==]", text, StringComparison.Ordinal);
-            Assert.Contains("Labels={first=Bwg=}", text, StringComparison.Ordinal);
-            Assert.DoesNotContain("System.Collections", text, StringComparison.Ordinal);
         }
 
         [Fact(DisplayName = "instances holding equal content are equal though every array is distinct")]
@@ -3085,19 +3028,6 @@ public static class ObjectSerializerTest
     public class FixtureEdgeCaseTests
     {
         private readonly ObjectSerializer _serializer = new();
-
-        [Theory(DisplayName = "an inline enum member keeps its exact wire value through a round trip")]
-        [Trait("bhv", "langcsharp016")]
-        [InlineData("In-Stock", EdgeCases.PhaseEnum.InStock)]
-        [InlineData("on-hold", EdgeCases.PhaseEnum.OnHold)]
-        [InlineData("OUT_OF_STOCK", EdgeCases.PhaseEnum.OUTOFSTOCK)]
-        public void AnInlineEnumMemberKeepsItsExactWireValueThroughARoundTrip(string wire, EdgeCases.PhaseEnum member)
-        {
-            EdgeCases? decoded = _serializer.Deserialize<EdgeCases>("{\"phase\":\"" + wire + "\"}");
-
-            Assert.Equal(member, decoded!.Phase);
-            Assert.Contains("\"phase\":\"" + wire + "\"", _serializer.Serialize(decoded), StringComparison.Ordinal);
-        }
 
         [Fact(DisplayName = "edge Cases slug accepts a value matching its pattern")]
         [Trait("bhv", "serializationobject074")]
@@ -4074,14 +4004,6 @@ public static class ObjectSerializerTest
             Assert.Contains("Tier", ex.Message, StringComparison.Ordinal);
         }
 
-        [Fact(DisplayName = "an unknown enum value is refused with the one message every SDK uses")]
-        [Trait("bhv", "langcsharp080")]
-        public void AnUnknownEnumValueIsRefusedWithTheOneMessageEverySdkUses()
-        {
-            var ex = Assert.Throws<SerializationException>(() => _serializer.Deserialize<Subscription>("{\"rank\":1,\"tier\":\"xl\"}"));
-            Assert.Contains("Unexpected value 'xl' for enum Tier", ex.Message, StringComparison.Ordinal);
-        }
-
         [Fact(DisplayName = "a member with a description carries it as a one line doc comment directly above it")]
         [Trait("bhv", "enums009")]
         public void AMemberWithADescriptionCarriesItAsAOneLineDocCommentDirectlyAboveIt()
@@ -4364,9 +4286,17 @@ public static class ObjectSerializerTest
         [Trait("bhv", "misc113")]
         public void AModelsStringFormShowsTheContentsOfItsListMapAndByteFields()
         {
-            var text = ObjectSerializer.Describe(new List<byte[]> { new byte[] { 4, 5 }, new byte[] { 6 } });
+            var text = new BinaryVault
+            {
+                Seal = new byte[] { 1, 2, 3 },
+                Shards = new List<byte[]> { new byte[] { 4, 5 }, new byte[] { 6 } },
+                Labels = new Dictionary<string, byte[]> { ["first"] = new byte[] { 7, 8 } },
+            }.ToString();
 
-            Assert.Equal("[BAU=, Bg==]", text);
+            Assert.Contains("AQID", text, StringComparison.Ordinal);
+            Assert.Contains("Shards=[BAU=, Bg==]", text, StringComparison.Ordinal);
+            Assert.Contains("Labels={first=Bwg=}", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("System.Collections", text, StringComparison.Ordinal);
         }
 
         [Fact(DisplayName = "serializing a bare string value yields a quoted JSON string")]

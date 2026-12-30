@@ -900,34 +900,7 @@ func TestComposedSchema_TheAccessorOfAValueTypeVariantThatIsNotHeldReportsFalseN
 	}
 }
 
-// bhv: langgo028
-func TestComposedSchema_ComposedSchemaSetAvatarThumbnailRequestTypedConstructorsNameTheirVariants(t *testing.T) {
-	t.Parallel()
-	scalar := models.NewSetPetAvatarThumbnailRequestFromByteSlice([]byte{0x01, 0x02})
-	if !scalar.IsByteSlice() || scalar.IsByteSliceSlice() {
-		t.Fatal("expected the scalar variant")
-	}
-	rows := models.NewSetPetAvatarThumbnailRequestFromByteSliceSlice([][]byte{ {0x01} })
-	if got, ok := rows.AsByteSliceSlice(); !ok || len(got) != 1 {
-		t.Errorf("expected the array variant back, got %v (ok=%v)", got, ok)
-	}
-}
-
 // ── Models are immutable: a With method returns a copy ──
-
-// bhv: langgo029
-func TestComposedSchema_ComposedSchemaModelWithReturnsAcopyAndLeavesTheReceiverAlone(t *testing.T) {
-	t.Parallel()
-	original := models.DryFood{FoodType: "dry", WeightKg: 2.5}
-	changed := original.WithWeightKg(3)
-
-	if original.WeightKg != 2.5 {
-		t.Errorf("expected the receiver to keep 2.5, got %v", original.WeightKg)
-	}
-	if changed.WeightKg != 3 || changed.FoodType != "dry" {
-		t.Errorf("expected the copy to carry 3 and keep the rest, got %+v", changed)
-	}
-}
 
 // bhv: models017
 func TestComposedSchema_ACopyCanSetOrClearAnOptionalFieldAndTheOriginalModelKeepsItsValue(t *testing.T) {

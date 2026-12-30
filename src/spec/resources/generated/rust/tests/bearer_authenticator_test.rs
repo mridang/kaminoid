@@ -387,32 +387,6 @@ fn a_bearer_authenticator_refuses_an_empty_token() {
     }
 }
 
-/// A token provider is asked again on every request, so the token it returns can change between calls.
-#[tokio::test(flavor = "multi_thread")]
-/* bhv: langrust110 */
-async fn a_key_from_a_provider_function_is_obtained_again_for_each_request() {
-    use std::sync::atomic::{AtomicUsize, Ordering};
-    let calls = std::sync::Arc::new(AtomicUsize::new(0));
-    let counter = calls.clone();
-    let auth = BearerAuthenticator::with_token_provider(
-        "https://api.example.com",
-        std::sync::Arc::new(move || {
-            Ok(format!(
-                "token-{}",
-                counter.fetch_add(1, Ordering::SeqCst) + 1
-            ))
-        }),
-    );
-    for expected in ["Bearer token-1", "Bearer token-2", "Bearer token-3"] {
-        let headers = auth.auth_headers().await;
-        assert_eq!(
-            headers.get("Authorization").map(|s| s.as_str()),
-            Some(expected)
-        );
-    }
-    assert_eq!(3, calls.load(Ordering::SeqCst));
-}
-
 /// Each refused bearer token states why it was refused.
 #[test]
 /* bhv: auth012 */

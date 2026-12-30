@@ -604,19 +604,14 @@ import Testing
 
     /* A date-time written with an offset keeps its instant: the zone is not kept, the value is written in UTC. */
     // bhv: merged049
-    @Test("a negative offset keeps the instant and is written in UTC")
-    func testANegativeOffsetKeepsTheInstantAndIsWrittenInUTC() throws {
+    @Test("a date-time with an offset is written as the same instant")
+    func testADateTimeWithAnOffsetIsWrittenAsTheSameInstant() throws {
         let order = try #require(
             try ObjectSerializer.deserialize("{\"shipDate\":\"2024-01-15T13:00:00-08:00\"}", as: Order.self))
         #expect(try ObjectSerializer.serialize(order).contains("2024-01-15T21:00:00.000+00:00"))
-    }
-
-    // bhv: langswift094
-    @Test("a positive offset keeps the instant and is written in UTC")
-    func testAPositiveOffsetKeepsTheInstantAndIsWrittenInUTC() throws {
-        let order = try #require(
+        let ahead = try #require(
             try ObjectSerializer.deserialize("{\"shipDate\":\"2024-01-15T13:00:00+05:30\"}", as: Order.self))
-        #expect(try ObjectSerializer.serialize(order).contains("2024-01-15T07:30:00.000+00:00"))
+        #expect(try ObjectSerializer.serialize(ahead).contains("2024-01-15T07:30:00.000+00:00"))
     }
 
     /* A duration is written in the protobuf-JSON string form in a typed model. */
@@ -2420,14 +2415,6 @@ import Testing
         }
     }
 
-    // bhv: langswift064
-    @Test("a duration string with a unit designator such as days is rejected")
-    func testADurationStringWithAUnitDesignatorSuchAsDaysIsRejected() {
-        #expect(throws: (any Error).self) {
-            try ObjectSerializer.decodeDuration("P2D")
-        }
-    }
-
 
     // bhv: serializationobject081
     @Test("a whole-second duration is written without a fraction")
@@ -3596,6 +3583,11 @@ import Testing
     // bhv: serializationparam104
     @Test("a content cookie keeps only unreserved characters literal and encodes the dot too")
     func testAContentCookieKeepsOnlyUnreservedCharactersLiteralAndEncodesTheDotToo() throws {
+        #expect(ValueSerializer.encodeCookieValue("AZaz09-_~") == "AZaz09-_~")
+        #expect(ValueSerializer.encodeCookieValue(".") == "%2E")
+        #expect(
+            ValueSerializer.encodeCookieValue("{\"k\":\"a b~*\u{00E9}\"}")
+                == "%7B%22k%22%3A%22a%20b~%2A%C3%A9%22%7D")
         #expect(try ObjectSerializer.encodeDuration(.seconds(3600)) == "3600s")
     }
 
@@ -4027,6 +4019,9 @@ import Testing
     func testADurationStringWithADayDesignatorIsRejected() throws {
         #expect(throws: (any Error).self) {
             _ = try ObjectSerializer.decodeDuration("1d")
+        }
+        #expect(throws: (any Error).self) {
+            _ = try ObjectSerializer.decodeDuration("P2D")
         }
     }
 

@@ -1578,9 +1578,9 @@ class BaseApiTest {
         }
 
         @Test
-        @Tag("langkotlin005")
-        @DisplayName("a transport failure raised end to end carries the request method and path that were sent")
-        fun aTransportFailureRaisedEndToEndCarriesTheRequestMethodAndPathThatWereSent() {
+        @Tag("errors092")
+        @DisplayName("every request error including network and timeout failures carries method and path")
+        fun everyRequestErrorIncludingNetworkAndTimeoutFailuresCarriesMethodAndPath() {
             val client =
                 object : CapturingApiClient() {
                     override suspend fun sendRequest(
@@ -1598,6 +1598,7 @@ class BaseApiTest {
             assertEquals("POST", ex.requestMethod)
             assertEquals("/items", ex.requestPath)
             assertEquals(0, ex.statusCode)
+            assertTrue(ex.toString().contains("\nRequest: POST /items"), ex.toString())
         }
 
         @Test

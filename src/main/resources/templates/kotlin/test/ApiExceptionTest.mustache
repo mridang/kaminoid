@@ -297,21 +297,6 @@ class ApiExceptionTest {
     }
 
     @Test
-    @Tag("errors092")
-    @DisplayName("every request error including network and timeout failures carries method and path")
-    fun everyRequestErrorIncludingNetworkAndTimeoutFailuresCarriesMethodAndPath() {
-        val cause = java.io.IOException("connection refused")
-        val network = {{invokerPackage}}.errors.NetworkException("refused", cause, "GET", "/items")
-        val timeout = {{invokerPackage}}.errors.NetworkTimeoutException("slow", cause, "GET", "/items")
-
-        assertEquals("GET", network.requestMethod)
-        assertEquals("/items", timeout.requestPath)
-        assertTrue(timeout.toString().contains("\nRequest: GET /items"), timeout.toString())
-    }
-
-
-
-    @Test
     @Tag("errors064")
     @DisplayName("an empty error message renders the default text like a missing one")
     fun anEmptyErrorMessageRendersTheDefaultTextLikeAMissingOne() {

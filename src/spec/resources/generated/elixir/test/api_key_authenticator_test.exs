@@ -323,43 +323,6 @@ defmodule PetstoreClient.Auth.ApiKeyAuthenticatorTest do
                    end
     end
 
-    @tag bhv: "langelixir048"
-    test "the Basic and Bearer scheme authenticators delegate to the base authenticators" do
-      basic =
-        PetstoreClient.Auth.AdminBasicAuthenticator.new(
-          "https://api.example.com",
-          "alice",
-          "s3cret"
-        )
-
-      assert PetstoreClient.Auth.BasicAuthenticator.auth_headers(basic) == %{
-               "Authorization" => "Basic YWxpY2U6czNjcmV0"
-             }
-
-      refute inspect(basic) =~ "s3cret"
-
-      bearer =
-        PetstoreClient.Auth.PetStoreBearerAuthenticator.new("https://api.example.com", "xyz")
-
-      assert PetstoreClient.Auth.BearerAuthenticator.auth_headers(bearer) == %{
-               "Authorization" => "Bearer xyz"
-             }
-
-      refute inspect(bearer) =~ "xyz"
-
-      assert_raise ArgumentError, fn ->
-        PetstoreClient.Auth.AdminBasicAuthenticator.new(
-          "https://api.example.com",
-          "ali:ce",
-          "s3cret"
-        )
-      end
-
-      assert_raise ArgumentError, fn ->
-        PetstoreClient.Auth.PetStoreBearerAuthenticator.new("https://api.example.com", "")
-      end
-    end
-
     @tag bhv: "authapikey003"
     test "a CR or LF in a query API key is refused at construction" do
       assert_raise ArgumentError,

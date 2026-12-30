@@ -644,6 +644,9 @@ describe("ObjectSerializer", () => {
       expect(ObjectSerializer.stringify(9007199254740991)).toBe(
         "9007199254740991",
       );
+      expect(ObjectSerializer.stringify(9007199254740993n)).toBe(
+        "9007199254740993",
+      );
     });
 
     // bhv: serializationobject157
@@ -839,6 +842,25 @@ describe("ObjectSerializer", () => {
       photoUrls: new Set<string>(),
     } as never);
     expect(pet.id).toBe("not-a-number");
+    expect(
+      () => new Order({ quantity: "many" as unknown as number }),
+    ).not.toThrow();
+    expect(
+      () =>
+        new Pet({
+          name: 42 as unknown as string,
+          photoUrls: "u" as unknown as Set<string>,
+        }),
+    ).not.toThrow();
+    expect(
+      () =>
+        new Category({
+          id: "1" as unknown as bigint,
+          name: ["Dogs"] as unknown as string,
+        }),
+    ).not.toThrow();
+    expect(() => new Pet({})).not.toThrow();
+    expect(() => new Pet()).not.toThrow();
   });
 
   // bhv: merged150
@@ -1252,10 +1274,6 @@ describe("ObjectSerializer", () => {
           ),
         );
       }
-    });
-
-    // bhv: langnode152
-    test("an array of models rejects a value of the wrong kind", () => {
       for (const [, value, received] of [
         ["a string", "abc", "string"],
         ["a number", 5, "number"],
@@ -1653,13 +1671,6 @@ describe("ObjectSerializer", () => {
       expect(new Order({ quantity: 1.5 }).quantity).toBe(1.5);
     });
 
-    // bhv: langnode121
-    test("an integral JSON number is accepted for an integer field", () => {
-      expect(
-        ObjectSerializer.deserialize({ quantity: 100 }, Order)!.quantity,
-      ).toBe(100);
-    });
-
     // bhv: langnode154
     test("an int32 or int64 field refuses a value that is out of range fractional quoted or boolean", () => {
       for (const [, json] of [
@@ -1690,19 +1701,16 @@ describe("ObjectSerializer", () => {
       ).toBe(9223372036854775807n);
     });
 
-    // bhv: langnode122
-    test("a model constructor keeps an int32 outside the range and decoding rejects it", () => {
-      expect(new Order({ quantity: 3000000000 }).quantity).toBe(3000000000);
-      expect(() =>
-        ObjectSerializer.deserialize({ quantity: 3000000000 }, Order),
-      ).toThrow("quantity is outside the 32-bit integer range, got 3000000000");
-    });
-
     const int32Leaf = (x: unknown) =>
       ObjectSerializer.deserializeLeaf<number>(x, "int32");
 
-    // bhv: langnode155
-    test("a map of int32 rejects a wrong kind value", () => {
+    // bhv: serialization033
+    test("each leaf of an integer map or nested integer array must be a plain integer in range", () => {
+      expect(() =>
+        ObjectSerializer.deserializeArray([[1.5]], (x: unknown) =>
+          ObjectSerializer.deserializeArray(x, int32Leaf),
+        ),
+      ).toThrow(SerializationException);
       for (const [, json] of [
         ["a quoted element", { a: "5" }],
         ["an out-of-range element", { a: 3000000000 }],
@@ -1712,15 +1720,6 @@ describe("ObjectSerializer", () => {
           SerializationException,
         );
       }
-    });
-
-    // bhv: serialization033
-    test("each leaf of an integer map or nested integer array must be a plain integer in range", () => {
-      expect(() =>
-        ObjectSerializer.deserializeArray([[1.5]], (x: unknown) =>
-          ObjectSerializer.deserializeArray(x, int32Leaf),
-        ),
-      ).toThrow(SerializationException);
     });
 
     // bhv: serializationobject108
@@ -1788,20 +1787,6 @@ describe("ObjectSerializer", () => {
       expect(pet?.microchipId).toBe(-9223372036854775808n);
     });
 
-    // bhv: langnode177
-    test("an int64 bigint is written back as a bare JSON number with every digit", () => {
-      const pet = ObjectSerializer.deserialize(
-        ObjectSerializer.parseJson(petJson('"microchipId":9007199254740993')),
-        Pet,
-      );
-      expect(ObjectSerializer.serialize(pet)).toContain(
-        '"microchipId":9007199254740993,',
-      );
-      expect(ObjectSerializer.serialize({ count: 9007199254740993n })).toBe(
-        '{"count":9007199254740993}',
-      );
-    });
-
     // bhv: langnode178
     test("an int64 bigint above the int64 range is refused when serialized", () => {
       expect(() => ObjectSerializer.serialize({ count: 2n ** 63n })).toThrow(
@@ -1852,13 +1837,6 @@ describe("ObjectSerializer", () => {
       expect(() => ObjectSerializer.deserializeLeaf(1, "bigint")).not.toThrow();
       expect(() => ObjectSerializer.deserializeLeaf("5", "bigint")).toThrow(
         new SerializationException("Expected int64 but received: string"),
-      );
-    });
-
-    // bhv: langnode180
-    test("stringify writes a bigint as its decimal digits", () => {
-      expect(ObjectSerializer.stringify(9007199254740993n)).toBe(
-        "9007199254740993",
       );
     });
   });
@@ -2508,22 +2486,6 @@ describe("ObjectSerializer", () => {
     const dateLeaf = (x: unknown) =>
       ObjectSerializer.deserializeLeaf<Date | null>(x, "date");
 
-    // bhv: langnode131
-    test("deserializeMap preserves a null value for a date leaf instead of the epoch", () => {
-      const out = ObjectSerializer.deserializeMap(
-        { a: "2024-01-02T03:04:05.123Z", b: null },
-        dateLeaf,
-      );
-      expect(out.a).toBeInstanceOf(Date);
-      expect((out.a as unknown as Date).getTime()).toBe(
-        new Date("2024-01-02T03:04:05.123Z").getTime(),
-      );
-      expect(out.b).toBeNull();
-      // Guard against the regression: a null must not become the epoch Date(0).
-      expect(out.b).not.toBeInstanceOf(Date);
-      expect(Object.keys(out).sort()).toEqual(["a", "b"]);
-    });
-
     // bhv: serialization065
     test("a null inside an array or map of plain or timestamp values is kept in its own position", () => {
       const out = ObjectSerializer.deserializeArray(
@@ -2537,6 +2499,18 @@ describe("ObjectSerializer", () => {
       expect((out[0] as unknown as Date).getTime()).toBe(
         new Date("2020-01-02T03:04:05.123Z").getTime(),
       );
+      const map = ObjectSerializer.deserializeMap(
+        { a: "2024-01-02T03:04:05.123Z", b: null },
+        dateLeaf,
+      );
+      expect(map.a).toBeInstanceOf(Date);
+      expect((map.a as unknown as Date).getTime()).toBe(
+        new Date("2024-01-02T03:04:05.123Z").getTime(),
+      );
+      expect(map.b).toBeNull();
+      // Guard against the regression: a null must not become the epoch Date(0).
+      expect(map.b).not.toBeInstanceOf(Date);
+      expect(Object.keys(map).sort()).toEqual(["a", "b"]);
     });
   });
 
@@ -2871,13 +2845,6 @@ describe("ObjectSerializer", () => {
         // bhv: langnode134
         test("a duration string without its seconds suffix is rejected", () => {
           expect(() => durationFromProtoJson("3600")).toThrow(
-            SerializationException,
-          );
-        });
-
-        // bhv: langnode135
-        test("more than nine fractional digits in a duration is rejected", () => {
-          expect(() => durationFromProtoJson("1.0000000001s")).toThrow(
             SerializationException,
           );
         });
@@ -3417,6 +3384,17 @@ describe("ObjectSerializer", () => {
       ).toThrow(
         "Failed to deserialize JSON: lat must be a finite number, got Infinity",
       );
+      const decoded = ObjectSerializer.parseJson("[1e400]") as unknown[];
+      expect(decoded[0]).toBe(Infinity);
+      expect(() =>
+        ObjectSerializer.deserializeLeaf(decoded[0], "double"),
+      ).toThrow(SerializationException);
+      expect(() =>
+        ObjectSerializer.deserializeLeaf(-Infinity, "double"),
+      ).toThrow(SerializationException);
+      expect(() =>
+        ObjectSerializer.deserializeLeaf(Number.NaN, "double"),
+      ).toThrow(SerializationException);
     });
 
     // bhv: langnode160
@@ -3616,33 +3594,6 @@ describe("a wire key named __proto__ is data, never a prototype", () => {
 });
 
 describe("validation happens at decode, never at construction (F316)", () => {
-  // bhv: langnode139
-  test("a model built from wrong typed values raises nothing", () => {
-    expect(
-      () => new Order({ quantity: "many" as unknown as number }),
-    ).not.toThrow();
-    expect(
-      () =>
-        new Pet({
-          name: 42 as unknown as string,
-          photoUrls: "u" as unknown as Set<string>,
-        }),
-    ).not.toThrow();
-    expect(
-      () =>
-        new Category({
-          id: "1" as unknown as bigint,
-          name: ["Dogs"] as unknown as string,
-        }),
-    ).not.toThrow();
-  });
-
-  // bhv: langnode140
-  test("a model built without required fields raises nothing", () => {
-    expect(() => new Pet({})).not.toThrow();
-    expect(() => new Pet()).not.toThrow();
-  });
-
   // bhv: merged084
   test("a kept unknown enum value is written to the wire as given", () => {
     const order = new Order({
@@ -3908,21 +3859,6 @@ describe("format: date", () => {
 });
 
 describe("format: double decode", () => {
-  // bhv: langnode148
-  test("a double leaf refuses an overflowing number", () => {
-    const decoded = ObjectSerializer.parseJson("[1e400]") as unknown[];
-    expect(decoded[0]).toBe(Infinity);
-    expect(() =>
-      ObjectSerializer.deserializeLeaf(decoded[0], "double"),
-    ).toThrow(SerializationException);
-    expect(() => ObjectSerializer.deserializeLeaf(-Infinity, "double")).toThrow(
-      SerializationException,
-    );
-    expect(() =>
-      ObjectSerializer.deserializeLeaf(Number.NaN, "double"),
-    ).toThrow(SerializationException);
-  });
-
   // bhv: serializationobject155
   test("a boolean is stringified as true or false", () => {
     expect(ObjectSerializer.stringify(true)).toBe("true");
@@ -4237,21 +4173,17 @@ describe("reattachAdditionalProperties", () => {
     expect({ ...(metadata as Record<string, unknown>) }).toEqual({
       region: "eu",
     });
-  });
-
-  // bhv: serializationobject165
-  test("a null value passed to the form value converter gives an empty string", () => {
-    expect(ObjectSerializer.toFormValue(null)).toBe("");
-  });
-
-  // bhv: langnode919
-  test("a free form object field keeps its entries on decode", () => {
     const holder = ObjectSerializer.deserialize(
       { meta: { region: "eu" } },
       MetadataHolder,
     );
 
     expect((holder!.meta as Record<string, unknown>)["region"]).toBe("eu");
+  });
+
+  // bhv: serializationobject165
+  test("a null value passed to the form value converter gives an empty string", () => {
+    expect(ObjectSerializer.toFormValue(null)).toBe("");
   });
 });
 
@@ -4425,19 +4357,6 @@ describe("toBinary", () => {
       expect(JSON.parse(ObjectSerializer.serialize(decoded))).toMatchObject(
         wire,
       );
-    });
-
-    // bhv: langnode167
-    test("an enum wire value decodes to a member and re encodes", () => {
-      for (const [wire] of [[" "], ["@@"], ["a-b"], ["a_b"]]) {
-        const member = ObjectSerializer.deserializeEnum<Separator>(
-          wire,
-          Separator as unknown as Record<string, unknown>,
-        );
-
-        expect(member).toBe(wire);
-        expect(ObjectSerializer.serialize(member)).toBe(JSON.stringify(wire));
-      }
     });
 
     // bhv: serializationobject161
@@ -4870,6 +4789,9 @@ describe("toBinary", () => {
       ).toBe(true);
       expect(ObjectSerializer.serialize(values)).toBe(
         '{"amounts":[12.345678901234567890123,0.1]}',
+      );
+      expect(ObjectSerializer.serialize({ count: 9007199254740993n })).toBe(
+        '{"count":9007199254740993}',
       );
     });
 

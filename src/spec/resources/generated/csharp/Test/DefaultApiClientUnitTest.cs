@@ -1135,6 +1135,9 @@ public class DefaultApiClientUnitTest
     [Trait("bhv", "redirects025")]
     [InlineData("Cookie")]
     [InlineData("Proxy-Authorization")]
+    [InlineData("X-Tenant-Token")]
+    [InlineData("X-Custom-Auth-Key")]
+    [InlineData("X-Client-Secret")]
     public async global::System.Threading.Tasks.Task StripsCredentialNamedHeadersAndKeepsTheOtherDefaultHeadersOnACrossOriginRedirect(
         string credentialHeader
     )
@@ -1167,39 +1170,6 @@ public class DefaultApiClientUnitTest
         Assert.True(handler.Requests[1].Headers.Contains("X-Tenant"));
         Assert.True(handler.Requests[0].Headers.Contains("X-Default-Token"));
         Assert.False(handler.Requests[1].Headers.Contains("X-Default-Token"));
-    }
-
-    [Theory(
-        DisplayName = "a cross origin redirect drops any header whose name looks like a credential"
-    )]
-    [Trait("bhv", "langcsharp042")]
-    [InlineData("X-Tenant-Token")]
-    [InlineData("X-Custom-Auth-Key")]
-    [InlineData("X-Client-Secret")]
-    public async global::System.Threading.Tasks.Task ACrossOriginRedirectDropsAnyHeaderWhoseNameLooksLikeACredential(
-        string credentialHeader
-    )
-    {
-        var handler = new RedirectingHandler(
-            firstStatus: HttpStatusCode.RedirectKeepVerb,
-            location: new Uri("http://other.example.com/landed")
-        );
-        var client = new DefaultApiClient(new HttpClient(handler));
-        await client.SendRequestAsync(
-            "GET",
-            new Uri("http://origin.example.com/start"),
-            new Dictionary<string, string>
-            {
-                { credentialHeader, "secret" },
-                { "X-Trace", "keep" },
-            },
-            null
-        );
-
-        Assert.Equal(2, handler.Requests.Count);
-        Assert.True(handler.Requests[0].Headers.Contains(credentialHeader));
-        Assert.False(handler.Requests[1].Headers.Contains(credentialHeader));
-        Assert.True(handler.Requests[1].Headers.Contains("X-Trace"));
     }
 
     [Theory(
@@ -1493,28 +1463,20 @@ public class DefaultApiClientUnitTest
         Assert.Equal(2, handler.Requests.Count);
         Assert.Equal(payload, handler.Bodies[1]);
         Assert.Equal("application/octet-stream", handler.ContentTypes[1]);
-    }
 
-    [Fact(DisplayName = "a 307 redirect replays a byte array body with its content type")]
-    [Trait("bhv", "langcsharp043")]
-    public async global::System.Threading.Tasks.Task A307RedirectReplaysAByteArrayBodyWithItsContentType()
-    {
-        var handler = new RedirectingHandler(
+        var temporary = new RedirectingHandler(
             firstStatus: HttpStatusCode.RedirectKeepVerb,
             location: new Uri("http://origin.example.com/landed")
         );
-        var client = new DefaultApiClient(new HttpClient(handler));
-        byte[] payload = [9, 8, 7];
-
-        await client.SendRequestAsync(
+        await new DefaultApiClient(new HttpClient(temporary)).SendRequestAsync(
             "POST",
             new Uri("http://origin.example.com/upload"),
             new Dictionary<string, string> { { "Content-Type", "image/png" } },
             payload
         );
 
-        Assert.Equal(payload, handler.Bodies[1]);
-        Assert.Equal("image/png", handler.ContentTypes[1]);
+        Assert.Equal(payload, temporary.Bodies[1]);
+        Assert.Equal("image/png", temporary.ContentTypes[1]);
     }
 
     [Fact(DisplayName = "a 307 redirect replays a text body with a bare content type")]

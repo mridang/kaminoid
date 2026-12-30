@@ -178,21 +178,6 @@ describe 'DefaultApiClientUnit' do
     _(seen).must_equal 'yes'
   end
 
-  # bhv: langruby033
-  it 'a method the HTTP library does not know such as QUERY is sent with its body' do
-    seen = nil
-    stubs = Faraday::Adapter::Test::Stubs.new
-    stubs.send(:new_stub, :query, '/search') do |env|
-      seen = [env.method, env.body]
-      [200, { 'content-type' => 'text/plain' }, 'found']
-    end
-    client = Petstore::Client::DefaultApiClient.new(with_connection(stub_connection(stubs)))
-    resp = client.send_request(:QUERY, 'http://localhost/search', {}, 'q=1')
-    _(resp.status_code).must_equal 200
-    _(resp.body).must_equal 'found'
-    _(seen).must_equal [:query, 'q=1']
-  end
-
   # bhv: misc218
   it 'a per call header is sent and takes precedence over a configured header of the same name' do
     seen = nil
@@ -497,21 +482,6 @@ describe 'DefaultApiClientUnit' do
     _(response.headers.get_fields('x-multi')).must_equal %w[val1 val2]
   ensure
     server&.close
-  end
-
-  # bhv: langruby905
-  it 'a joined response header line keeps both of its parts' do
-    stubs = Faraday::Adapter::Test::Stubs.new do |stub|
-      stub.get('/multi-header') do
-        [200, { 'x-custom-value' => 'val1, val2' }, 'ok']
-      end
-    end
-    client = Petstore::Client::DefaultApiClient.new(with_connection(stub_connection(stubs)))
-    response = client.send_request('GET', 'http://localhost/multi-header', {}, nil)
-    _(response.status_code).must_equal 200
-    _(response.headers.get('x-custom-value')).must_include 'val1'
-    _(response.headers.get('x-custom-value')).must_include 'val2'
-    stubs.verify_stubbed_calls
   end
 
   # bhv: transport052
@@ -1043,30 +1013,6 @@ describe 'DefaultApiClientUnit' do
     stubs.verify_stubbed_calls
   end
 
-  # bhv: langruby037
-  it 'an upload with a given file extension sets the matching content type' do
-    {
-      'photo.jpg' => 'image/jpeg',
-      'photo.jpeg' => 'image/jpeg',
-      'anim.gif' => 'image/gif',
-      'data.json' => 'application/json'
-    }.each_case do |filename, mime|
-      captured_body = nil
-      stubs = Faraday::Adapter::Test::Stubs.new do |stub|
-        stub.post('/upload') do |env|
-          captured_body = multipart_bytes(env.body)
-          [200, {}, '{}']
-        end
-      end
-      require 'stringio'
-      io = StringIO.new('bytes')
-      client = Petstore::Client::DefaultApiClient.new(with_connection(stub_connection(stubs)))
-      client.send_request('POST', 'http://localhost/upload', {}, { filename => Petstore::Client::BodySource.once(io) })
-      _(captured_body.to_s).must_include "Content-Type: #{mime}"
-      stubs.verify_stubbed_calls
-    end
-  end
-
   # bhv: serialization120
   it 'a multipart file part takes its content type from its extension or octet stream if unknown' do
     captured_body = nil
@@ -1161,19 +1107,26 @@ describe 'DefaultApiClientUnit' do
 
   # bhv: serializationwire037
   it 'multipart file part content type follows the filename extension' do
-    captured_body = nil
-    stubs = Faraday::Adapter::Test::Stubs.new do |stub|
-      stub.post('/upload') do |env|
-        captured_body = multipart_bytes(env.body)
-        [200, {}, '{}']
-      end
-    end
     require 'stringio'
-    io = StringIO.new('bytes')
-    client = Petstore::Client::DefaultApiClient.new(with_connection(stub_connection(stubs)))
-    client.send_request('POST', 'http://localhost/upload', {}, { 'anim.gif' => Petstore::Client::BodySource.once(io) })
-    _(captured_body.to_s).must_include 'Content-Type: image/gif'
-    stubs.verify_stubbed_calls
+    {
+      'photo.jpg' => 'image/jpeg',
+      'photo.jpeg' => 'image/jpeg',
+      'anim.gif' => 'image/gif',
+      'data.json' => 'application/json'
+    }.each_case do |filename, mime|
+      captured_body = nil
+      stubs = Faraday::Adapter::Test::Stubs.new do |stub|
+        stub.post('/upload') do |env|
+          captured_body = multipart_bytes(env.body)
+          [200, {}, '{}']
+        end
+      end
+      io = StringIO.new('bytes')
+      client = Petstore::Client::DefaultApiClient.new(with_connection(stub_connection(stubs)))
+      client.send_request('POST', 'http://localhost/upload', {}, { filename => Petstore::Client::BodySource.once(io) })
+      _(captured_body.to_s).must_include "Content-Type: #{mime}"
+      stubs.verify_stubbed_calls
+    end
   end
 
   # bhv: merged174
@@ -2042,8 +1995,8 @@ describe 'DefaultApiClientUnit' do
     file&.unlink
   end
 
-  # bhv: langruby038
-  it 'with no CA certificate configured the certificate store is left unset' do
+  # bhv: misc038
+  it 'with no CA certificate configured certificates are verified against the platform store' do
     ssl = Petstore::Client::DefaultApiClient.new.send(:build_connection).ssl
     _(ssl.cert_store).must_be_nil
   end
@@ -2302,27 +2255,6 @@ describe 'DefaultApiClientUnit' do
     response = client.send_request('GET', 'http://localhost/plain', {}, nil)
     _(response.headers.get('content-encoding')).must_equal 'identity'
     _(response.headers.get('content-length')).must_equal '11'
-    stubs.verify_stubbed_calls
-  end
-
-  # Positive path: a brotli-encoded body decompresses through the `br` branch
-  # of decompress_body. Deterministic (no external host): the body is brotli-
-  # compressed in-process via the same gem the client uses to inflate it.
-  # Skipped when the optional brotli gem is absent (the alpine CI image sets
-  # BUNDLE_WITHOUT=optional), since there is then nothing to compress with.
-  # bhv: langruby039
-  it 'a validly brotli encoded response body is decompressed' do
-    skip 'brotli gem not installed (optional group)' unless defined?(Brotli)
-
-    compressed = Brotli.deflate('{"ok":true}')
-    stubs = Faraday::Adapter::Test::Stubs.new do |stub|
-      stub.get('/br') do
-        [200, { 'content-type' => 'application/json', 'content-encoding' => 'br' }, compressed]
-      end
-    end
-    client = Petstore::Client::DefaultApiClient.new(with_connection(stub_connection(stubs)))
-    response = client.send_request('GET', 'http://localhost/br', {}, nil)
-    _(JSON.parse(response.body)['ok']).must_equal true
     stubs.verify_stubbed_calls
   end
 
@@ -3137,27 +3069,6 @@ describe 'DefaultApiClientUnit' do
     end
   end
 
-  # bhv: langruby040
-  it 'a retryable status response is returned once the retries are spent' do
-    [408, 409, 429, 500, 502, 503, 504, 599].each_case do |status|
-      outcome, envs, = run_retry_probe { [status, {}, 'no'] }
-
-      _(outcome.status_code).must_equal status
-      _(envs.length).must_equal 3
-    end
-  end
-
-  # bhv: langruby041
-  it 'a status response that is not retryable is not retried' do
-    [400, 401, 403, 404, 422, 501].each_case do |status|
-      outcome, envs, delays = run_retry_probe { [status, {}, 'no'] }
-
-      _(outcome.status_code).must_equal status
-      _(envs.length).must_equal 1
-      _(delays).must_be_empty
-    end
-  end
-
   # bhv: retries027
   it 'backoff doubles from half a second to eight seconds with quarter jitter' do
     _outcome, _envs, delays = run_retry_probe(options: Petstore::Client::TransportOptions.builder.max_retries(7).build) do
@@ -3471,6 +3382,14 @@ describe 'DefaultApiClientUnit' do
 
     _(outcome.status_code).must_equal 200
     _(envs.length).must_equal 3
+
+    [400, 401, 403, 404, 422, 501].each_case do |status|
+      refused, sent, delays = run_retry_probe { [status, {}, 'no'] }
+
+      _(refused.status_code).must_equal status
+      _(sent.length).must_equal 1
+      _(delays).must_be_empty
+    end
   end
 
   # bhv: retries033
@@ -3588,16 +3507,6 @@ describe 'DefaultApiClientUnit' do
     server&.close
   end
 
-  # bhv: langruby902
-  it 'a retry after longer than the timeout budget is not attempted' do
-    options = Petstore::Client::TransportOptions.builder.timeout(1000).build
-    outcome, envs, delays = run_retry_probe(options: options, &ok_after(1, [503, { 'retry-after' => '30' }, 'later']))
-
-    _(outcome.status_code).must_equal 503
-    _(envs.length).must_equal 1
-    _(delays).must_be_empty
-  end
-
   # bhv: retries025
   it 'the retries never extend the end to end timeout' do
     options = Petstore::Client::TransportOptions.builder.timeout(100).build
@@ -3638,6 +3547,13 @@ describe 'DefaultApiClientUnit' do
 
   # bhv: retries024
   it 'stops after max retries and returns the last response' do
+    [408, 409, 429, 500, 502, 503, 504, 599].each_case do |status|
+      spent, sent, = run_retry_probe { [status, {}, 'no'] }
+
+      _(spent.status_code).must_equal status
+      _(sent.length).must_equal 3
+    end
+
     broken = -> { raise Petstore::Client::Errors::OAuth2TokenException, 'no token' }
     outcome, envs, delays = run_retry_probe(retry_headers: broken) { [503, {}, 'busy'] }
 

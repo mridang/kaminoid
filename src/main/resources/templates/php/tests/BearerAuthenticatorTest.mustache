@@ -2,7 +2,13 @@
 
 namespace {{invokerPackage}}\Test;
 
+use {{invokerPackage}}\Auth\ApiKeyAuthenticator;
+use {{invokerPackage}}\Auth\BasicAuthenticator;
 use {{invokerPackage}}\Auth\BearerAuthenticator;
+use {{invokerPackage}}\Auth\OAuth\OAuth2AuthorizationCodeAuthenticator;
+use {{invokerPackage}}\Auth\OAuth\OAuth2ClientCredentialsAuthenticator;
+use {{invokerPackage}}\Auth\OAuth\OAuth2PasswordAuthenticator;
+use {{invokerPackage}}\Auth\OAuth\OpenIdConnectAuthenticator;
 {{#phpSupport.bearerSchemes}}
 use {{invokerPackage}}\Auth\{{className}};
 {{/phpSupport.bearerSchemes}}
@@ -115,6 +121,25 @@ test('a secret passed to an authenticator never appears in a stack trace error m
     }
     expect($trace)->not->toBe('');
     expect($trace)->not->toContain('SECRET');
+
+    $expected = [
+        BasicAuthenticator::class => ['password'],
+        BearerAuthenticator::class => ['token'],
+        ApiKeyAuthenticator::class => ['apiKey'],
+        OAuth2PasswordAuthenticator::class => ['clientSecret', 'password'],
+        OAuth2ClientCredentialsAuthenticator::class => ['clientSecret'],
+        OAuth2AuthorizationCodeAuthenticator::class => ['clientSecret'],
+        OpenIdConnectAuthenticator::class => ['clientSecret'],
+    ];
+    foreach ($expected as $class => $names) {
+        $sensitive = [];
+        foreach ((new \ReflectionMethod($class, '__construct'))->getParameters() as $param) {
+            if ($param->getAttributes(\SensitiveParameter::class) !== []) {
+                $sensitive[] = $param->getName();
+            }
+        }
+        expect($sensitive)->toBe($names);
+    }
 })->group('auth018');
 
 test('the redacted repr shows the host and masks the token', function (): void {

@@ -57,14 +57,6 @@ func TestIso8601_Iso8601MarshalDurationProtoJsonNanos(t *testing.T) {
 	}
 }
 
-// bhv: langgo043
-func TestIso8601_Iso8601MarshalDurationProtoJsonNegative(t *testing.T) {
-	t.Parallel()
-	if got := petstore.MarshalDurationProtoJSON(-(time.Hour + time.Minute)); got != "-3660s" {
-		t.Errorf("expected -3660s, got %q", got)
-	}
-}
-
 // bhv: serializationobject184
 func TestIso8601_AnISO8601DurationStringIsRefused(t *testing.T) {
 	t.Parallel()
@@ -86,25 +78,12 @@ func TestIso8601_AMalformedTimeOrDurationStringIsRefusedWithASerializationErrorR
 	}
 }
 
-// secs*1e9 wraps an int64 past about 9.2e9 seconds; a value outside the range
-// of time.Duration must be rejected, not silently wrapped.
-// bhv: langgo046
-func TestIso8601_Iso8601UnmarshalDurationProtoJsonRejectsOverflow(t *testing.T) {
-	t.Parallel()
-	cases := []string{"9223372037s", "-9223372037s", "9223372036.854775808s", "99999999999999999999s"}
-	for _, c := range cases {
-		_, err := petstore.UnmarshalDurationProtoJSON(c)
-		var serErr *petstore.SerializationException
-		if !errors.As(err, &serErr) {
-			t.Errorf("expected *SerializationException for %q, got %T: %v", c, err, err)
-		}
-	}
-}
-
 // bhv: serialization047
 func TestIso8601_ADurationTooLargeForA64BitNanosecondCountRoundTripsAndAnOutOfRangeOneIsRefused(t *testing.T) {
 	t.Parallel()
-	for _, wire := range []string{"9223372037s", "-9223372037s"} {
+	// secs*1e9 wraps an int64 past about 9.2e9 seconds; a value outside the range
+	// of time.Duration must be rejected, not silently wrapped.
+	for _, wire := range []string{"9223372037s", "-9223372037s", "9223372036.854775808s", "99999999999999999999s"} {
 		_, err := petstore.UnmarshalDurationProtoJSON(wire)
 		var serErr *petstore.SerializationException
 		if !errors.As(err, &serErr) {

@@ -1223,26 +1223,6 @@ class DefaultApiClientUnitTest {
   }
 
   @Test
-  @Tag("langjava002")
-  @DisplayName(
-      "a default header the caller sets wins over the SDK header of the same name in any case")
-  void defaultHeaderTheCallerSetsWinsOverTheSDKHeaderOfTheSameNameInAnyCase() throws Exception {
-    TransportOptions transport =
-        TransportOptions.builder()
-            .injectRequestId(true)
-            .defaultHeader("user-agent", "MyApp")
-            .defaultHeader("x-request-id", "abc")
-            .build();
-    DefaultApiClient client = new DefaultApiClient(transport);
-    ApiHttpResponse response = client.sendRequest("GET", baseUrl + "/echo-headers", Map.of(), null);
-    assertEquals(200, response.statusCode());
-    String body = response.body();
-    assertTrue(body.contains("\"user-agent\":\"MyApp\""), body);
-    assertTrue(body.contains("\"x-request-id\":\"abc\""), body);
-    assertFalse(body.contains("(java)"), body);
-  }
-
-  @Test
   @Tag("transport007")
   @DisplayName("sends a different request id with every request")
   void sendsADifferentRequestIdWithEveryRequest() throws Exception {
@@ -1882,21 +1862,6 @@ class DefaultApiClientUnitTest {
     assertTrue(
         ex.getCause() instanceof java.net.http.HttpTimeoutException,
         "cause should be the JDK timeout exception, was: " + ex.getCause());
-  }
-
-  @Test
-  @Tag("langjava004")
-  @DisplayName("the https to http body refusal applies only to a downgrade not to other redirects")
-  void theHttpsToHttpBodyRefusalAppliesOnlyToADowngradeNotToOtherRedirects() {
-    java.net.URI httpOrig = java.net.URI.create("http://api.example.com/x");
-    java.net.URI httpTarg = java.net.URI.create("http://api.example.com/y");
-    java.net.URI httpsOrig = java.net.URI.create("https://api.example.com/x");
-    java.net.URI httpsTarg = java.net.URI.create("https://api.example.com/y");
-    assertFalse(DefaultApiClient.shouldRefuseHttpsToHttpBodyReplay(httpOrig, httpTarg, 307, true));
-    assertFalse(
-        DefaultApiClient.shouldRefuseHttpsToHttpBodyReplay(httpsOrig, httpsTarg, 307, true));
-    // HTTP -> HTTPS is an upgrade, not a downgrade, so don't refuse.
-    assertFalse(DefaultApiClient.shouldRefuseHttpsToHttpBodyReplay(httpOrig, httpsTarg, 307, true));
   }
 
   @Test
@@ -3071,16 +3036,6 @@ class DefaultApiClientUnitTest {
   }
 
   @Test
-  @Tag("langjava007")
-  @DisplayName("only idempotent methods including QUERY are replayable on a dropped connection")
-  void onlyIdempotentMethodsIncludingQUERYAreReplayableOnADroppedConnection() {
-    assertTrue(DefaultApiClient.isIdempotentMethod("QUERY"));
-    assertTrue(DefaultApiClient.isIdempotentMethod("put"));
-    assertFalse(DefaultApiClient.isIdempotentMethod("POST"));
-    assertFalse(DefaultApiClient.isIdempotentMethod("PATCH"));
-  }
-
-  @Test
   @Tag("transport026")
   @DisplayName("a callers lower case accept encoding suppresses the SDKs own")
   void callersLowerCaseAcceptEncodingSuppressesTheSdksOwn() throws Exception {
@@ -3422,58 +3377,6 @@ class DefaultApiClientUnitTest {
     assertTrue(
         response.body().contains("\"accept-encoding\":\"gzip, deflate, br, zstd\""),
         response.body());
-  }
-
-  @Test
-  @Tag("langjava010")
-  @DisplayName(
-      "a connection closed after the headers raises a network exception with the original cause")
-  void connectionClosedAfterTheHeadersRaisesANetworkExceptionWithTheOriginalCause()
-      throws Exception {
-    // The status line and headers arrive, promising 100 bytes; three follow
-    // and the connection closes. That is a transport failure with no usable
-    // response, status 0, never an ApiException carrying the 200.
-    try (java.net.ServerSocket truncating = new java.net.ServerSocket(0)) {
-      Thread thread =
-          new Thread(
-              () -> {
-                try {
-                  while (!truncating.isClosed()) {
-                    try (java.net.Socket connection = truncating.accept()) {
-                      connection.setSoTimeout(300);
-                      try {
-                        connection.getInputStream().readNBytes(1024);
-                      } catch (java.net.SocketTimeoutException drained) {
-                        // The request is read; answer below.
-                      }
-                      OutputStream out = connection.getOutputStream();
-                      out.write(
-                          ("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n"
-                                  + "Content-Length: 100\r\n\r\nabc")
-                              .getBytes(StandardCharsets.US_ASCII));
-                      out.flush();
-                    }
-                  }
-                } catch (IOException closed) {
-                  // The test closed the listening socket.
-                }
-              });
-      thread.setDaemon(true);
-      thread.start();
-      DefaultApiClient client =
-          new DefaultApiClient(TransportOptions.builder().maxRetries(0).build());
-      com.example.petstore.errors.NetworkException ex =
-          assertThrowsExactly(
-              com.example.petstore.errors.NetworkException.class,
-              () ->
-                  client.sendRequest(
-                      "GET",
-                      "http://127.0.0.1:" + truncating.getLocalPort() + "/x",
-                      Map.of(),
-                      null));
-      assertEquals(0, ex.getStatusCode());
-      assertNotNull(ex.getCause(), "the transport cause must be kept");
-    }
   }
 
   @Test

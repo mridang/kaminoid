@@ -252,30 +252,24 @@ void main() {
         );
         expect(error.invalidValue, isNull);
         expect(error.toString(), isNot(contains('s3c')));
-      },
-    );
 
-    test(
-      'a rejected username never appears in the construction error',
-      tags: ['langdart021'],
-      () {
-        Object? thrown;
-        try {
-          BasicAuthenticator(
+        expect(
+          () => BasicAuthenticator(
             host: 'https://api.example.com',
             username: 'ali:ce',
             password: 's3cret',
-          );
-        } on ArgumentError catch (e) {
-          thrown = e;
-        }
-        final error = thrown as ArgumentError;
-        expect(
-          error.message,
-          equals("Basic auth username must not contain ':' (RFC 7617 §2)"),
+          ),
+          throwsA(
+            isA<ArgumentError>()
+                .having(
+                  (e) => e.message,
+                  'message',
+                  "Basic auth username must not contain ':' (RFC 7617 §2)",
+                )
+                .having((e) => e.invalidValue, 'invalidValue', isNull)
+                .having((e) => e.toString(), 'text', isNot(contains('ali:ce'))),
+          ),
         );
-        expect(error.invalidValue, isNull);
-        expect(error.toString(), isNot(contains('ali:ce')));
       },
     );
 

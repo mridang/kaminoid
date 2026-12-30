@@ -1483,84 +1483,6 @@ describe('BaseApi', () => {
     }
     expect(pngClient.capturedHeaders['Content-Type']).toBe('image/png');
   });
-
-  // Octet-stream raw-body parity. uploadPetDocument declares TWO request
-  // content-types: multipart/form-data AND application/octet-stream. The
-  // multipart variant carries the binary file plus scalar companion fields
-  // (documentType, notes); the octet-stream variant is a single raw binary
-  // body. Selecting application/octet-stream MUST send the file's RAW bytes
-  // with Content-Type: application/octet-stream — never a multipart envelope,
-  // never a boundary, never base64. The bug this guards against: the operation
-  // always assembled a formBody Record, and the transport turns any plain
-  // object into multipart regardless of the chosen Content-Type, so an
-  // octet-stream selection silently degraded to multipart/form-data. The
-  // CapturingApiClient records exactly what BaseApi hands the transport, so we
-  // assert on the body's runtime type (Buffer vs Record) and the header.
-  // bhv: langnode019
-  test('binary request content is sent as raw bytes under the octet stream media type', async () => {
-    const payload = Buffer.from([0x25, 0x50, 0x44, 0x46, 0x2d]); // "%PDF-"
-
-    // (1) application/octet-stream -> RAW bytes, octet-stream Content-Type.
-    const rawClient = new CapturingApiClient();
-    const rawApi = new PetApi(
-      rawClient,
-      new Configuration({ baseUrl: 'http://localhost' }),
-    );
-    await rawApi.uploadPetDocumentOctet(1n, BodySource.of(payload));
-    // The wire body is the caller's BodySource, whose bytes are the raw
-    // payload byte-for-byte — not a Record, not multipart, not base64.
-    const capturedBody: unknown = rawClient.capturedBody;
-    expect(capturedBody).toBeInstanceOf(BodySource);
-    const opened = await (capturedBody as BodySource).open();
-    const sent = opened.content as Uint8Array;
-    await opened.close();
-    expect(Buffer.from(sent)).toEqual(payload);
-    // The declared octet-stream Content-Type reaches the transport intact.
-    expect(rawClient.capturedHeaders['Content-Type']).toBe(
-      'application/octet-stream',
-    );
-    // Hard negative: no multipart envelope leaked through. A multipart body
-    // would arrive as a plain Record (object), and the per-part boundary
-    // markers / Content-Disposition lines would appear once encoded.
-    const rawAsText = Buffer.from(sent).toString('latin1');
-    expect(rawAsText).not.toContain('Content-Disposition');
-    expect(rawAsText).not.toContain('boundary');
-    expect(rawAsText).not.toContain('form-data');
-
-    // (2) Over-correction guard: the plain uploadPetDocument (multipart/form-data,
-    // the first declared type) must still build a multipart body. At the BaseApi
-    // boundary that is a plain Record of the form fields; the transport encodes
-    // it into a multipart envelope with a generated boundary downstream.
-    const multipartClient = new CapturingApiClient();
-    const multipartApi = new PetApi(
-      multipartClient,
-      new Configuration({ baseUrl: 'http://localhost' }),
-    );
-    await multipartApi.uploadPetDocument(1n, {
-      file: BodySource.of(payload),
-      documentType: 'health_certificate',
-      notes: 'annual',
-    });
-    expect(multipartClient.capturedBody instanceof Uint8Array).toBe(false);
-    expect(typeof multipartClient.capturedBody).toBe('object');
-    const multipartBody = multipartClient.capturedBody as Record<
-      string,
-      unknown
-    >;
-    expect(multipartBody['file']).toBeDefined();
-    expect(multipartBody['documentType']).toBe('health_certificate');
-    expect(multipartBody['notes']).toBe('annual');
-
-    // (3) Default (selector omitted) -> first declared type, also multipart.
-    const defaultClient = new CapturingApiClient();
-    const defaultApi = new PetApi(
-      defaultClient,
-      new Configuration({ baseUrl: 'http://localhost' }),
-    );
-    await defaultApi.uploadPetDocument(1n, { file: BodySource.of(payload) });
-    expect(defaultClient.capturedBody instanceof Uint8Array).toBe(false);
-    expect(typeof defaultClient.capturedBody).toBe('object');
-  });
 });
 
 describe('BaseApi content-type deserialization guard', () => {
@@ -2324,17 +2246,18 @@ describe('request cancellation against the slow endpoint', () => {
     expect(error).not.toBeInstanceOf(NetworkTimeoutException);
   }, 15000);
 
-  // bhv: langnode025
-  test('either the client level or the per call signal cancels the merged request', async () => {
-    const clientController = new AbortController();
-    const callController = new AbortController();
-    const transport = TransportOptions.builder().cancellationToken(clientController.signal).build();
-    const testApi = new TestableApi(new DefaultApiClient(transport), Configuration.defaultConfiguration());
-    const pending = slow(testApi, { signal: callController.signal });
-    setTimeout(() => callController.abort(), 100);
-    const error = await pending;
-    expect((error as Error).name).toBe('AbortError');
-    expect(clientController.signal.aborted).toBe(false);
+  // bhv: misc153
+  test('a cancel signal set on the client or on a call cancels the same in flight request', async () => {
+    for (const source of ['client', 'call'] as const) {
+      const controllers = { client: new AbortController(), call: new AbortController() };
+      const transport = TransportOptions.builder().cancellationToken(controllers.client.signal).build();
+      const testApi = new TestableApi(new DefaultApiClient(transport), Configuration.defaultConfiguration());
+      const pending = slow(testApi, { signal: controllers.call.signal });
+      setTimeout(() => controllers[source].abort(), 100);
+      const error = await pending;
+      expect((error as Error).name).toBe('AbortError');
+      expect(controllers[source === 'client' ? 'call' : 'client'].signal.aborted).toBe(false);
+    }
   }, 15000);
 
   // bhv: transport086
