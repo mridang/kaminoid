@@ -566,16 +566,6 @@ pub fn stringify_param<T: Serialize + 'static>(
     style: &str,
     explode: bool,
 ) -> Result<String, SerializationException> {
-    /* serde_json writes a NaN or an infinity as null, which would send an empty value. */
-    if value.serialize(FiniteFloatCheck).is_err() {
-        return Err(SerializationException::new(
-            format!(
-                "Non-finite number in parameter '{}' is not permitted by RFC 8259",
-                param_name
-            ),
-            None,
-        ));
-    }
     match object_param_pairs(param_name, value)? {
         None => Ok(stringify(value)),
         Some(pairs) => {

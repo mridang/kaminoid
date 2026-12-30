@@ -388,12 +388,6 @@ internal partial class ObjectSerializer
     /// </summary>
     private static string FormatRealNumber(double value, string formatted)
     {
-        if (!double.IsFinite(value))
-        {
-            /* NaN and the infinities are no value of a parameter, as they are none of a JSON body. */
-            throw new SerializationException(
-                $"Non-finite double value '{formatted}' is not permitted by RFC 8259");
-        }
         if (double.IsFinite(value)
             && !formatted.Contains('.', StringComparison.Ordinal)
             && !formatted.Contains('E', StringComparison.Ordinal)
