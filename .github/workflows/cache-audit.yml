@@ -11,9 +11,9 @@ on:
   workflow_dispatch:
     inputs:
       groups:
-        description: 'Optional integration group to run end to end (for example go); empty skips every test'
+        description: 'Comma-separated integration groups to run end to end'
         required: false
-        default: ''
+        default: 'go,java,ruby,rust,python'
 
 permissions:
   contents: read
@@ -23,14 +23,35 @@ jobs:
     runs-on: ubuntu-latest
 
     env:
-      GROUPS_TO_RUN: ${{ inputs.groups }}
+      GROUPS_TO_RUN: ${{ inputs.groups || 'go,java,ruby,rust,python' }}
 
     steps:
+      # Checkout comes first so that cache-key-files can hash the manifest templates.
+      - name: Checkout code
+        uses: actions/checkout@v7
+
       - name: Runner Common Setup
         uses: mridang/action-runner-common@v1
         with:
-          # Same inputs as test.yml, so the numbers describe the real build.
           docker-cache-free-disk: 'true'
+          cache-paths: |
+            ~/.cache/openapi-gen
+            ~/.m2/repository
+            ~/go/pkg/mod
+          cache-key-files: |
+            src/main/resources/templates/**/*pom*.mustache
+            src/main/resources/templates/**/*gemfile*.mustache
+            src/main/resources/templates/**/*gemspec*.mustache
+            src/main/resources/templates/**/*go_mod*.mustache
+            src/main/resources/templates/**/*package_json*.mustache
+            src/main/resources/templates/**/*pyproject*.mustache
+            src/main/resources/templates/**/*cargo*.mustache
+            src/main/resources/templates/**/*composer*.mustache
+            src/main/resources/templates/**/*mix*.mustache
+            src/main/resources/templates/**/*pubspec*.mustache
+            src/main/resources/templates/**/*package_swift*.mustache
+            src/main/resources/templates/**/*csproj*.mustache
+            src/main/resources/templates/**/*dependencies*.mustache
 
       - name: Mark the start of the run
         run: |
@@ -55,9 +76,6 @@ jobs:
             echo
             echo "Docker images present: $(docker images -q | wc -l)"
           } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Checkout code
-        uses: actions/checkout@v7
 
       - name: Setup Java
         uses: actions/setup-java@v6
