@@ -53,7 +53,6 @@ import kotlin.time.TimeMark
 class DefaultApiClient internal constructor(
     private val httpClient: HttpClient,
     private val transportOptions: TransportOptions,
-    private val ownsTransport: Boolean = false,
 ) : ApiClient {
     internal companion object {
         /** What a read of a stream that [close] cancelled, and a new call after it, is told. */
@@ -80,9 +79,6 @@ class DefaultApiClient internal constructor(
                 "x-legacy'n&key",
             )
 
-        /** The methods OkHttp cannot send a body with. */
-        private val BODYLESS_METHODS = setOf("GET", "HEAD")
-
         /**
          * Whether a header carries a credential and must not follow a cross-origin
          * redirect: a name in [SENSITIVE_HEADER_NAMES], or any name that contains
@@ -99,10 +95,10 @@ class DefaultApiClient internal constructor(
     }
 
     /*
-     * The credentials in the userinfo of the proxy URL (`http://user:pass@host:port`).
-     * A request to an http URL carries them to the proxy as a Proxy-Authorization
-     * header. For an https URL the header would travel inside the tunnel to the
-     * origin, so the engine sends them when it opens the tunnel instead.
+     * The engine takes a proxy as a host and a port, so userinfo embedded in the
+     * proxy URL (`http://user:pass@host:port`) is extracted once at construction
+     * and sent as a Proxy-Authorization header on every outbound request below.
+     * For an https target the engine moves it to the CONNECT request.
      */
     internal val proxyAuthHeader: String? = buildProxyAuthHeader(transportOptions.proxy)
 
@@ -176,7 +172,6 @@ class DefaultApiClient internal constructor(
     constructor(transportOptions: TransportOptions) : this(
         resolveHttpClient(transportOptions),
         transportOptions,
-        transportOptions.httpClient == null,
     )
 
     /**
@@ -359,9 +354,6 @@ class DefaultApiClient internal constructor(
         if (released.compareAndSet(false, true)) {
             streamScope.cancel()
             httpClient.close()
-            if (bodiedGetClient.isInitialized()) {
-                bodiedGetClient.value.close()
-            }
         }
     }
 
@@ -605,21 +597,16 @@ class DefaultApiClient internal constructor(
              * advertises only the built-in codecs. */
             mergedHeaders["Accept-Encoding"] = if (stream) builtInEncodings() else supportedEncodings()
         }
-        // CIO opens a tunnel with the request's own header, OkHttp with its proxy authenticator.
-        val cio = transportFor(method, body) !== httpClient
-        if (proxyAuthHeader != null && (cio || !url.startsWith("https:", ignoreCase = true))) {
+        if (proxyAuthHeader != null) {
             mergedHeaders["Proxy-Authorization"] = proxyAuthHeader
         }
-        val asciiOnly = quotesRefusedHeaders(httpClient)
         for ((key, value) in mergedHeaders) {
-            if (value.any { it == '\r' || it == '\n' || it == '\u0000' }) {
-                throw IllegalArgumentException("Header '$key' contains a line break or NUL byte; the value is not shown")
-            }
-            // The engine refuses these too, but its message can quote the value.
+            // CR, LF and NUL would split the request. The engine refuses the other control characters
+            // too, but its message can quote the value.
             if (value.any { (it < ' ' && it != '\t') || it == '\u007f' }) {
                 throw IllegalArgumentException("Invalid value for header '$key'")
             }
-            if (asciiOnly && value.any { it > '~' }) {
+            if (value.any { it > '\u007f' }) {
                 throw IllegalArgumentException(
                     "Header '$key' contains a character outside visible ASCII; the value is not shown",
                 )
@@ -630,7 +617,7 @@ class DefaultApiClient internal constructor(
         // is never started once the budget is spent.
         var hop =
             try {
-                execute(transportFor(method, body), stream, url, budget) {
+                execute(stream, url, budget) {
                     this.method = HttpMethod(method)
                     for ((key, value) in mergedHeaders) {
                         if (body == null && key.equals("Content-Type", ignoreCase = true)) {
@@ -778,7 +765,7 @@ class DefaultApiClient internal constructor(
 
                     hop =
                         try {
-                            execute(transportFor(currentMethod, nextBody), stream, currentUrl, budget) {
+                            execute(stream, currentUrl, budget) {
                                 this.method = HttpMethod(currentMethod)
                                 for ((key, value) in redirectHeaders) {
                                     if (nextBody == null && key.equals("Content-Type", ignoreCase = true)) {
@@ -1060,23 +1047,6 @@ class DefaultApiClient internal constructor(
             else -> false
         }
 
-    /*
-     * The transport of a GET or HEAD that has a body, made when the first one is sent. A client
-     * of the caller sends every request itself.
-     */
-    private val bodiedGetClient =
-        lazy { buildBodiedGetHttpClient(transportOptions) }
-
-    private fun transportFor(
-        method: String,
-        body: Any?,
-    ): HttpClient =
-        if (body != null && ownsTransport && method.uppercase() in BODYLESS_METHODS) {
-            bodiedGetClient.value
-        } else {
-            httpClient
-        }
-
     /**
      * Closes the Ktor [HttpClient] this SDK built and releases its connection
      * pool / engine threads. A client supplied through
@@ -1100,7 +1070,6 @@ class DefaultApiClient internal constructor(
 
     /** Sends one request. A stream keeps the response open in a coroutine of [streamScope]. */
     private suspend fun execute(
-        client: HttpClient,
         stream: Boolean,
         url: String,
         budget: TimeoutBudget,
@@ -1111,7 +1080,7 @@ class DefaultApiClient internal constructor(
         val capped = !stream && transportOptions.maxResponseBytes != null
         if (!stream && !capped) {
             return Hop(
-                client.request(url) {
+                httpClient.request(url) {
                     budget.applyTo(this)
                     configure()
                 },
@@ -1123,12 +1092,12 @@ class DefaultApiClient internal constructor(
         val job =
             streamScope.launch {
                 try {
-                    client
+                    httpClient
                         .prepareRequest(url) {
                             if (capped) {
                                 budget.applyTo(this)
                             } else {
-                                budget.applyToStream(this, client)
+                                budget.applyToStream(this, httpClient)
                             }
                             configure()
                         }.execute { response ->
@@ -1599,7 +1568,7 @@ internal class CallBudget {
 
 /**
  * The content of a request that has no body. ktor's own empty content declares a length of zero,
- * which would be written on a DELETE; this one declares no length, so no header is sent.
+ * which a DELETE must not declare; this one declares no length.
  */
 private object NoBody : OutgoingContent.NoContent()
 
@@ -2801,9 +2770,3 @@ internal fun resolveHttpClient(options: TransportOptions): HttpClient {
 
 /** Platform-specific [HttpClient] factory; configured with engine, TLS, proxy, and common plugins. */
 internal expect fun buildPlatformHttpClient(options: TransportOptions): HttpClient
-
-/** The transport of a GET or HEAD that has a body, which [buildPlatformHttpClient]'s engine cannot send. */
-internal expect fun buildBodiedGetHttpClient(options: TransportOptions): HttpClient
-
-/** Whether [client] refuses a header value outside ASCII with an error that quotes it. */
-internal expect fun quotesRefusedHeaders(client: HttpClient): Boolean

@@ -528,8 +528,6 @@ class ChallengingHandler
 end
 
 describe Petstore::Client::Api::BaseApi do
-  parallelize_me!
-
   let(:chasm_url) { ENV.fetch('CHASM_HTTP_URL') }
 
   let(:api) do

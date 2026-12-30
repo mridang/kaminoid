@@ -1343,15 +1343,18 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
             mergedHeaders["Accept-Encoding"] = streamed ? BuiltInEncodings() : SupportedEncodings();
         }
 
-        /* A CR or LF in a header value would let the value end the header and
-           inject another one, so the request is refused before it is built. */
+        /* A value that is not visible ASCII, spaces or tabs is refused before the
+           request is built. The value is not shown: it can be a secret. */
         foreach (KeyValuePair<string, string> header in mergedHeaders)
         {
-            if (header.Value.IndexOfAny(['\r', '\n', '\0']) >= 0)
+            if (header.Value.Any(static c => c is (< ' ' and not '\t') or '\u007f'))
+            {
+                throw new ArgumentException($"Invalid value for header '{header.Key}'");
+            }
+            if (header.Value.Any(static c => c > '\u007f'))
             {
                 throw new ArgumentException(
-                    $"Header {header.Key} must not contain CR, LF or NUL characters",
-                    nameof(headers)
+                    $"Header '{header.Key}' contains a character outside visible ASCII; the value is not shown"
                 );
             }
         }
@@ -1391,10 +1394,7 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
             && !System.Net.Http.Headers.MediaTypeHeaderValue.TryParse(contentType, out _)
         )
         {
-            throw new ArgumentException(
-                $"Invalid Content-Type header value: {contentType}",
-                nameof(headers)
-            );
+            throw new ArgumentException("Invalid value for header 'Content-Type'");
         }
 
         if (body != null)

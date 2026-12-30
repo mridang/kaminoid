@@ -4,8 +4,6 @@ require 'test_helper'
 require 'json'
 
 describe 'Composed Schema' do
-  parallelize_me!
-
   describe 'oneOf with discriminator: PetFood' do
     # bhv: unions012
     it 'a oneOf value with a dry food payload decodes to its dry food variant' do

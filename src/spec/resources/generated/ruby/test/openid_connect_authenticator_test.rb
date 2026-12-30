@@ -79,8 +79,6 @@ class SlowDiscoveryClient
 end
 
 describe Petstore::Client::Auth::OAuth::OpenIdConnectAuthenticator do
-  parallelize_me!
-
   let(:discovery_response) do
     {
       status: 200,

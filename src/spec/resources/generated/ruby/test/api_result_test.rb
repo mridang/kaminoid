@@ -13,8 +13,6 @@ require 'minitest/autorun'
 require 'petstore_client'
 
 describe Petstore::Client::ApiResult do
-  parallelize_me!
-
   # bhv: results003
   it 'exposes status code data raw body and headers' do
     result = Petstore::Client::ApiResult.new(

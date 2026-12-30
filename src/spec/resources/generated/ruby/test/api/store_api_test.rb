@@ -33,8 +33,6 @@ class MemoRecordingStoreClient
 end
 
 describe Petstore::Client::Api::StoreApi do
-  parallelize_me!
-
   before do
     @api = Petstore::Client::Api::StoreApi.new(nil, TEST_CONFIGURATION)
   end

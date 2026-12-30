@@ -14,8 +14,6 @@ require 'test_helper'
 # read the generated model sources back from disk and assert the pollution is
 # gone while real, spec-declared examples survive.
 describe 'generated model doc comments' do
-  parallelize_me!
-
   def models_glob
     File.join(File.expand_path('..', File.dirname(__FILE__)), 'lib', 'petstore/client', 'models', '*.rb')
   end

@@ -6,8 +6,6 @@ require 'minitest/autorun'
 require '{{gemName}}'
 
 describe {{moduleName}}::ServerVariable do
-  parallelize_me!
-
   # bhv: servers017
   it 'exposes the default value description and enum values' do
     var = {{moduleName}}::ServerVariable.new(default_value: 'prod')
@@ -52,8 +50,6 @@ describe {{moduleName}}::ServerVariable do
 end
 
 describe {{moduleName}}::ServerVariable, 'allowed values are not shared with the caller' do
-  parallelize_me!
-
   # bhv: servers026
   it 'changing the allowed values a server variable was built from does not change them' do
     allowed = %w[eu us]

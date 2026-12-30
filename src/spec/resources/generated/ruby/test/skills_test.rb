@@ -4,8 +4,6 @@ require 'test_helper'
 
 # Guards that the SKILLS.md examples can be run as written.
 describe 'SKILLS' do
-  parallelize_me!
-
   def skills
     File.read(File.join(File.expand_path('..', File.dirname(__FILE__)), 'SKILLS.md'))
   end

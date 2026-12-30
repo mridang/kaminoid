@@ -45,8 +45,6 @@ end
 # The line splitter, the server-sent events parser and the two stream types
 # over canned bytes.
 describe '{{moduleName}}::EventStream' do
-  parallelize_me!
-
   def bytes(text, status: 200, headers: { 'content-type' => 'text/event-stream' })
     {{moduleName}}::ByteStream.new(status_code: status, headers: headers, source: StringIO.new(text))
   end

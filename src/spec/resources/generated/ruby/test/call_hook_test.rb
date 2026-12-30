@@ -5,8 +5,6 @@ require 'stringio'
 require 'test_helper'
 
 describe Petstore::Client::CallHook do
-  parallelize_me!
-
   let(:clock) { FakeClock.new(1000.0) }
 
   let(:info) do

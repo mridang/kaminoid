@@ -33,8 +33,6 @@ class MemoRecordingStoreClient
 end
 
 describe {{moduleName}}::Api::StoreApi do
-  parallelize_me!
-
   before do
     @api = {{moduleName}}::Api::StoreApi.new(nil, TEST_CONFIGURATION)
   end

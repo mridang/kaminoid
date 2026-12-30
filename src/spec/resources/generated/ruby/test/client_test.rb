@@ -24,8 +24,6 @@ class ClientTestHttpAwareCredential < Petstore::Client::Auth::Authenticator
 end
 
 describe 'Client' do
-  parallelize_me!
-
   # bhv: lifecycle012
   it 'a client can be built with an authenticator alone' do
     authenticator = Petstore::Client::Auth::BearerAuthenticator.new('/api/v3', 'test-token')
@@ -1377,6 +1375,8 @@ end
 # These tests change the environment of the whole process, so they are not
 # parallelized: Minitest runs them before any test that is.
 describe 'Client', 'with credentials in the environment' do
+  sequential!
+
   # bhv: authbearer010
   it 'a client built without a token reads it from the environment' do
     prefix = Petstore::Client::Auth::BaseAuthenticator::ENV_PREFIX

@@ -15,8 +15,6 @@ class TaggedErrorFactory
 end
 
 describe {{moduleName}}::Errors::ApiException do
-  parallelize_me!
-
   # bhv: errors004
   it 'exposes status code message body headers error body' do
     err = {{moduleName}}::Errors::ApiException.new(

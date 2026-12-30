@@ -53,8 +53,7 @@ A `prefixItems` tuple, such as `[number, number, string]`, is generated as a dat
 | Dependency | Why |
 |---|---|
 | `ktor-client-core`, `ktor-http` 3.5.0 | the HTTP client API and the `Url` type |
-| `ktor-client-okhttp` 3.5.0, `okhttp` 5.3.2 (JVM source set) | the default HTTP engine: it keeps connections for reuse, speaks HTTP/2 and runs on the JVM and Android |
-| `ktor-client-cio` 3.5.0 (JVM source set) | sends a GET or HEAD that has a body, which OkHttp cannot |
+| `ktor-client-okhttp` 3.5.0 (JVM source set) | the default HTTP engine; OkHttp speaks HTTP/2 and runs on the JVM and Android |
 | `kotlinx-serialization-json` 1.11.0 | JSON encoding and decoding |
 | `kotlinx-coroutines-core` 1.11.0 | every operation is a `suspend` function |
 | `opentelemetry-api` 1.62.0 (compile only) | W3C trace context when OpenTelemetry is on the class path, and the `OpenTelemetryCallHook` adapter in the JVM source set |
@@ -258,8 +257,8 @@ The generated test suite round-trips every model in the specification (D220). Ea
 - An array or object `default` is applied when the key is absent, its elements written as D225 describes (strings, numbers, booleans, enum members, dates, models); a union element is applied when its value matches exactly one branch (D235), and an element the generator cannot write leaves the property unset.
 - A JSON, text or form request body and a JSON, text or form response body are held in memory. A multipart body streams its file parts (see Uploads). A raw binary request body (`BodySource`), a binary response (`ByteStream`), JSON Lines, JSON text sequences and server-sent events are streamed.
 - Date, time and decimal types are `java.time` and `java.math` types, so the generated code compiles only for the JVM target even though the project uses the Multiplatform plugin.
-- A GET or HEAD that has a body (a `rawBody` on an operation without a request body) is sent by the Ktor CIO engine, because OkHttp cannot send it. That request uses HTTP/1.1 on a new connection, asks the JVM `ProxySelector` when no proxy is configured, and checks the host name even with `verifySsl(false)`. A supplied `HttpClient` with the OkHttp engine drops the body; one with another engine sends it.
-- A header value outside ASCII is sent as UTF-8. A control character other than tab raises `IllegalArgumentException`. A supplied `HttpClient` with the OkHttp engine accepts only visible ASCII and tab, and the SDK refuses the rest before the engine can quote the value in its error.
+- A `GET` or `HEAD` request cannot carry a body: OkHttp has no way to send one, so the SDK's own client raises `IllegalArgumentException`. A supplied `HttpClient` with the OkHttp engine drops the body; one with another engine sends it.
+- A header value must be visible ASCII, spaces or tabs. Any other value is refused before the request is sent, and the error names the header but never shows the value.
 - Schema constraints are not checked on the client by default; the model layer checks only JSON types and required fields. `Configuration.builder().validateConstraints(true)` turns on the opt-in check of request bodies (D189).
 - `dependentRequired` and `dependentSchemas` are not enforced.
 - Webhooks and callbacks, XML bodies, Link Objects and `mutualTLS` security schemes are not generated.

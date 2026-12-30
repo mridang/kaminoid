@@ -38,8 +38,6 @@ class FakePasswordClient
 end
 
 describe Petstore::Client::Auth::OAuth::OAuth2PasswordAuthenticator do
-  parallelize_me!
-
   # bhv: authoauthtwoclientcred008
   it 'the access token is returned as a bearer authorization header' do
     client = FakePasswordClient.new([

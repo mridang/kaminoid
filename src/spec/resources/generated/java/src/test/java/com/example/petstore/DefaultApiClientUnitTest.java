@@ -1078,45 +1078,48 @@ class DefaultApiClientUnitTest {
   @Tag("headers031")
   @DisplayName(
       "a request header value with a carriage return or line feed is refused before sending")
-  void requestHeaderValueWithACarriageReturnOrLineFeedIsRefusedBeforeSending() {
-    RecordingHttpClient transport = new RecordingHttpClient();
-    DefaultApiClient client =
-        new DefaultApiClient(TransportOptions.builder().httpClient(transport).build());
-    for (String value : new String[] {"a\r\nX-Evil: 1", "a\nb", "a\rb", "a\u0000b"}) {
-      DefaultApiClient defaulted =
-          new DefaultApiClient(
-              TransportOptions.builder()
-                  .httpClient(transport)
-                  .defaultHeader("X-Injected", value)
-                  .build());
-      for (org.junit.jupiter.api.function.Executable send :
-          List.<org.junit.jupiter.api.function.Executable>of(
-              () -> client.sendRequest("GET", baseUrl + "/echo", Map.of("X-Injected", value), null),
-              () -> defaulted.sendRequest("GET", baseUrl + "/echo", Map.of(), null))) {
-        IllegalArgumentException refused = assertThrows(IllegalArgumentException.class, send);
-        assertEquals(
-            "Header 'X-Injected' contains a line break or NUL byte; the value is not shown",
-            refused.getMessage());
-      }
+  void requestHeaderValueWithACarriageReturnOrLineFeedIsRefusedBeforeSending() throws Exception {
+    try (HeaderServer server = new HeaderServer()) {
+      server.assertRefused("secret\r\nvalue", "Invalid value for header 'X-Name'");
+      assertEquals(List.of(), server.received);
     }
-    assertTrue(transport.requests.isEmpty(), "nothing may be sent for a refused header");
-    headerValueOutsideAsciiIsRefusedWithoutShowingTheValue();
   }
 
-  private void headerValueOutsideAsciiIsRefusedWithoutShowingTheValue() {
-    RecordingHttpClient transport = new RecordingHttpClient();
-    DefaultApiClient client =
-        new DefaultApiClient(TransportOptions.builder().httpClient(transport).build());
-    for (String value : new String[] {"s3cret é", "s3cret €"}) {
-      IllegalArgumentException refused =
-          assertThrows(
-              IllegalArgumentException.class,
-              () -> client.sendRequest("GET", baseUrl + "/echo", Map.of("X-Name", value), null));
-      assertEquals(
-          "Header 'X-Name' contains a character outside visible ASCII; the value is not shown",
-          refused.getMessage());
+  @Test
+  @Tag("headers811")
+  @DisplayName(
+      "a header value with a control character other than a tab is refused without showing it")
+  void headerValueWithAControlCharacterOtherThanATabIsRefusedWithoutShowingIt() throws Exception {
+    try (HeaderServer server = new HeaderServer()) {
+      for (String value : List.of("secret\0value", "secret\1value", "secret\177value")) {
+        server.assertRefused(value, "Invalid value for header 'X-Name'");
+      }
+      assertEquals(List.of(), server.received);
+
+      server.send("a\tb");
+      assertEquals(List.of("a\tb", "a\tb"), server.received);
     }
-    assertTrue(transport.requests.isEmpty(), "nothing may be sent for a refused header");
+  }
+
+  @Test
+  @Tag("headers812")
+  @DisplayName("a header value outside ascii is refused without showing it")
+  void headerValueOutsideAsciiIsRefusedWithoutShowingIt() throws Exception {
+    try (HeaderServer server = new HeaderServer()) {
+      for (String value :
+          List.of(
+              "secret" + Character.toString(0xE9),
+              "secret" + Character.toString(0x20AC),
+              "secret" + Character.toString(0x80),
+              "secret" + Character.toString(0x1F600))) {
+        server.assertRefused(
+            value,
+            "Header 'X-Name' contains a character outside visible ASCII; the value is not shown");
+      }
+      server.assertRefused(
+          "secret" + Character.toString(0xE9) + "\1", "Invalid value for header 'X-Name'");
+      assertEquals(List.of(), server.received);
+    }
   }
 
   @Test
@@ -7562,5 +7565,73 @@ class DefaultApiClientUnitTest {
     assertThrows(
         com.example.petstore.errors.NetworkException.class,
         () -> client.sendRequest("GET", "http://127.0.0.1:1/items", Map.of(), null));
+  }
+
+  /** A loopback server that records the X-Name header of every request it gets, byte for byte. */
+  private static final class HeaderServer implements AutoCloseable {
+    final List<String> received = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private final java.net.ServerSocket socket =
+        new java.net.ServerSocket(0, 50, java.net.InetAddress.getLoopbackAddress());
+
+    HeaderServer() throws IOException {
+      Thread thread = new Thread(this::serve);
+      thread.setDaemon(true);
+      thread.start();
+    }
+
+    private void serve() {
+      while (!socket.isClosed()) {
+        try (java.net.Socket connection = socket.accept()) {
+          java.io.BufferedReader reader =
+              new java.io.BufferedReader(
+                  new java.io.InputStreamReader(
+                      connection.getInputStream(), StandardCharsets.ISO_8859_1));
+          String line = reader.readLine();
+          while (line != null && !line.isEmpty()) {
+            if (line.regionMatches(true, 0, "X-Name: ", 0, 8)) {
+              received.add(line.substring(8));
+            }
+            line = reader.readLine();
+          }
+          connection
+              .getOutputStream()
+              .write(
+                  "HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n"
+                      .getBytes(StandardCharsets.US_ASCII));
+        } catch (IOException ignored) {
+          /* The socket was closed at the end of the test. */
+        }
+      }
+    }
+
+    /* The two ways a value reaches a request: as a default header, then as a per-call header. */
+    private List<Runnable> sends(String value) {
+      String url = "http://127.0.0.1:" + socket.getLocalPort() + "/";
+      return List.of(
+          () ->
+              new DefaultApiClient(
+                      TransportOptions.builder().defaultHeader("X-Name", value).build())
+                  .sendRequest("GET", url, Map.of(), null),
+          () ->
+              new DefaultApiClient(TransportOptions.builder().build())
+                  .sendRequest("GET", url, Map.of("X-Name", value), null));
+    }
+
+    void send(String value) {
+      sends(value).forEach(Runnable::run);
+    }
+
+    void assertRefused(String value, String message) {
+      for (Runnable sending : sends(value)) {
+        IllegalArgumentException refused =
+            assertThrows(IllegalArgumentException.class, sending::run);
+        assertEquals(message, refused.getMessage());
+      }
+    }
+
+    @Override
+    public void close() throws IOException {
+      socket.close();
+    }
   }
 }

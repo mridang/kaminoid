@@ -569,6 +569,8 @@ headers801 | A declared date-time response header whose value is not an RFC 3339
 headers802 | A header declared on an error response is read through the headers type named for the operation and the status, such as a 404, in its declared type, whatever the case of the header name, and leaves an absent header empty
 headers803 | A header declared on a status range response, such as 5XX, is read through the headers type named for the operation and the class of the range, Server for 5XX
 headers810 | A GET without a body carries no Content-Length header, and a POST without one declares a length of zero
+headers811 | A request header value containing a control character other than a tab is refused before the request is sent, and the error does not show the value.
+headers812 | A request header value outside ASCII is refused before the request is sent, and the error does not show the value.
 hooks001 | Without a hook set a call sends the same headers and returns the same result as before
 hooks002 | start is called once per operation call with the spec operation id, the upper-case method, the url template and the url without its query string | multi
 hooks003 | The server address is the host without the port and without the brackets of an IPv6 literal

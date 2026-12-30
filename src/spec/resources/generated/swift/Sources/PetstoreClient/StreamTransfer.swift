@@ -219,7 +219,7 @@ final class StreamTransfer: NSObject, URLSessionDataDelegate, StreamFlowControl,
       headersDelivered = false
       return old
     }
-    current?.cancel()
+    if let held = current { SessionCalls.control { held.cancel() } }
   }
 
   /// Settles the wait for the headers, then cancels `stopped` and only then
@@ -237,7 +237,7 @@ final class StreamTransfer: NSObject, URLSessionDataDelegate, StreamFlowControl,
       }
       return nil
     }
-    stopped?.cancel()
+    if let held = stopped { SessionCalls.control { held.cancel() } }
     waiter?.resume(with: outcome)
   }
 
@@ -273,7 +273,7 @@ final class StreamTransfer: NSObject, URLSessionDataDelegate, StreamFlowControl,
       return .some(taskEnded ? nil : task)
     }
     guard let stopped = current else { return }
-    stopped?.cancel()
+    if let held = stopped { SessionCalls.control { held.cancel() } }
     if let error = error {
       continuation.finish(throwing: error)
     } else {
@@ -402,7 +402,7 @@ final class StreamTransfer: NSObject, URLSessionDataDelegate, StreamFlowControl,
       pending = max(pending - bytes, 0)
       if suspended && pending <= StreamTransfer.lowWater {
         suspended = false
-        task?.resume()
+        if let held = task { SessionCalls.control { held.resume() } }
       }
       let running = watchdog
       watchdog = nil

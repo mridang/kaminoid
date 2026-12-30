@@ -4,14 +4,13 @@ package {{invokerPackage}}
 
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.ProxyBuilder
-import io.ktor.client.engine.cio.CIO
 import io.ktor.client.engine.okhttp.OkHttp
-import io.ktor.client.engine.okhttp.OkHttpEngine
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.api.Send
 import io.ktor.client.plugins.api.createClientPlugin
-import io.ktor.client.plugins.pluginOrNull
+import io.ktor.http.HttpMethod
 import io.ktor.http.Url
+import io.ktor.http.content.OutgoingContent
 import kotlinx.coroutines.Dispatchers
 import okhttp3.ConnectionPool
 import okhttp3.Dispatcher
@@ -19,16 +18,12 @@ import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import java.io.FileInputStream
-import java.net.Socket
 import java.security.KeyStore
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
-import java.util.Base64
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLContext
-import javax.net.ssl.SSLEngine
 import javax.net.ssl.TrustManagerFactory
-import javax.net.ssl.X509ExtendedTrustManager
 import javax.net.ssl.X509TrustManager
 
 /* How many calls wait for their response headers at once, in all and to one host. OkHttp's own
@@ -59,48 +54,17 @@ private val TRUST_ALL_MANAGER =
         override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
     }
 
-// The name a header value outside ASCII travels under inside Ktor, see [carryNonAscii].
-private const val UTF8_HEADER = "X-Sdk-Utf8-"
-
-/*
- * Ktor's OkHttp engine takes only ASCII in a header value, and its error can quote the value. Any
- * other value is carried past the engine in Base64 and written back below it, so it goes out as
- * UTF-8 bytes.
- */
-private val carryNonAscii =
-    createClientPlugin("CarryNonAscii") {
+// OkHttp drops a body from a GET or HEAD, so one is refused instead of being lost without a word.
+private val REFUSE_BODY_ON_GET =
+    createClientPlugin("RefuseBodyOnGet") {
         on(Send) { request ->
-            val names =
-                request.headers.names().filter { name ->
-                    request.headers
-                        .getAll(name)
-                        .orEmpty()
-                        .any { value -> value.any { it > '~' } }
-                }
-            for (name in names) {
-                val values = request.headers.getAll(name).orEmpty()
-                request.headers.remove(name)
-                for (value in values) {
-                    request.headers.append(UTF8_HEADER + name, Base64.getEncoder().encodeToString(value.toByteArray()))
-                }
+            val content = request.body as? OutgoingContent
+            val bodiless = request.method == HttpMethod.Get || request.method == HttpMethod.Head
+            require(!bodiless || content == null || content is OutgoingContent.NoContent || content.contentLength == 0L) {
+                "A ${request.method.value} request cannot carry a body"
             }
             proceed(request)
         }
-    }
-
-private val restoreNonAscii =
-    Interceptor { chain ->
-        val request = chain.request()
-        val headers = request.headers.newBuilder()
-        for (carried in request.headers.names().filter { it.startsWith(UTF8_HEADER, ignoreCase = true) }) {
-            val name = carried.substring(UTF8_HEADER.length)
-            headers.removeAll(carried)
-            headers.removeAll(name)
-            for (value in request.headers(carried)) {
-                headers.addUnsafeNonAscii(name, String(Base64.getDecoder().decode(value), Charsets.UTF_8))
-            }
-        }
-        chain.proceed(request.newBuilder().headers(headers.build()).build())
     }
 
 /*
@@ -169,7 +133,6 @@ private fun buildOkHttpClient(options: TransportOptions): OkHttpClient {
             .writeTimeout(0, TimeUnit.MILLISECONDS)
             // With no proxy the call goes direct: the JVM and system proxy settings are ignored.
             .proxy(options.proxy?.let { ProxyBuilder.http(Url(it)) } ?: java.net.Proxy.NO_PROXY)
-            .addInterceptor(restoreNonAscii)
             .addInterceptor(restoreImmediateRetry)
             .addNetworkInterceptor(wireRules(options.proxy != null))
     if (options.http1Only) {
@@ -229,7 +192,7 @@ internal actual fun buildPlatformHttpClient(options: TransportOptions): HttpClie
                 socketTimeoutMillis = options.timeout.toLong()
             }
         }
-        install(carryNonAscii)
+        install(REFUSE_BODY_ON_GET)
 
         // Redirects are ALWAYS handled manually in DefaultApiClient.sendRequest
         // so that sensitive headers (Authorization, Cookie, Proxy-Authorization)
@@ -237,121 +200,6 @@ internal actual fun buildPlatformHttpClient(options: TransportOptions): HttpClie
         // not strip credentials cross-origin, so we never install it here.
     }
 }
-
-// An OkHttp engine without the SDK's own carrying of non-ASCII values quotes them in its error.
-internal actual fun quotesRefusedHeaders(client: HttpClient): Boolean {
-    val carries = client.pluginOrNull(carryNonAscii) != null
-    return client.engine is OkHttpEngine && !carries
-}
-
-/*
- * When verifySsl=false we must skip BOTH certificate-chain
- * validation AND hostname identification (curl -k semantics). Ktor's
- * CIO engine unconditionally calls
- * `SSLEngine.setEndpointIdentificationAlgorithm("HTTPS")`, which
- * triggers hostname verification inside the JSSE handshake — and the
- * JSSE hostname check is only skipped when the trust manager is an
- * `X509ExtendedTrustManager` whose extended `checkServerTrusted`
- * overloads (the ones taking an `SSLEngine` / `Socket`) are no-ops.
- * Subclassing `X509TrustManager` alone causes JSSE to wrap us in an
- * adapter that still performs hostname verification, defeating the
- * "trust all" intent. So we extend the extended variant and override
- * every overload.
- */
-private val TRUST_ALL_CIO_MANAGER =
-    object : X509ExtendedTrustManager() {
-        override fun checkClientTrusted(
-            chain: Array<X509Certificate>,
-            authType: String,
-        ) {
-            // Accepts every certificate, which is the point of verifySsl=false.
-        }
-
-        override fun checkClientTrusted(
-            chain: Array<X509Certificate>,
-            authType: String,
-            socket: Socket?,
-        ) {
-            // Accepts every certificate, which is the point of verifySsl=false.
-        }
-
-        override fun checkClientTrusted(
-            chain: Array<X509Certificate>,
-            authType: String,
-            engine: SSLEngine?,
-        ) {
-            // Accepts every certificate, which is the point of verifySsl=false.
-        }
-
-        override fun checkServerTrusted(
-            chain: Array<X509Certificate>,
-            authType: String,
-        ) {
-            // Accepts every certificate, which is the point of verifySsl=false.
-        }
-
-        override fun checkServerTrusted(
-            chain: Array<X509Certificate>,
-            authType: String,
-            socket: Socket?,
-        ) {
-            // Accepts every certificate, which is the point of verifySsl=false.
-        }
-
-        override fun checkServerTrusted(
-            chain: Array<X509Certificate>,
-            authType: String,
-            engine: SSLEngine?,
-        ) {
-            // Accepts every certificate, which is the point of verifySsl=false.
-        }
-
-        override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
-    }
-
-/*
- * OkHttp cannot send a body with GET or HEAD (a rawBody on an operation without a body does), so
- * such a request, and no other, is sent by the CIO engine, which opens a connection for each one.
- */
-internal actual fun buildBodiedGetHttpClient(options: TransportOptions): HttpClient =
-    HttpClient(CIO) {
-        followRedirects = false
-        engine {
-            if (options.proxy != null) {
-                proxy = ProxyBuilder.http(Url(options.proxy!!))
-            }
-            https {
-                // A configured CA bundle is always read, so an unreadable path is
-                // rejected even when verifySsl is false (where it is then unused).
-                val caTrustManager = options.caCertPath?.let { loadCaCertTrustManager(it) }
-                if (!options.verifySsl) {
-                    trustManager = TRUST_ALL_CIO_MANAGER
-                } else if (caTrustManager != null) {
-                    trustManager = caTrustManager
-                }
-            }
-        }
-
-        // Response bodies are decoded by DefaultApiClient itself, not by
-        // Ktor's ContentEncoding plugin: the client must tell a corrupt
-        // Content-Encoding body (a response arrived, ApiException with its
-        // status) from an I/O failure while reading it (NetworkException).
-
-        // Always installed: the timeout one call asks for is armed per request, and
-        // without the plugin it would be ignored. With no `timeout` option it sets no limit.
-        install(HttpTimeout) {
-            if (options.timeout != null) {
-                requestTimeoutMillis = options.timeout.toLong()
-                connectTimeoutMillis = options.timeout.toLong()
-                socketTimeoutMillis = options.timeout.toLong()
-            }
-        }
-
-        // Redirects are ALWAYS handled manually in DefaultApiClient.sendRequest
-        // so that sensitive headers (Authorization, Cookie, Proxy-Authorization)
-        // are stripped on cross-origin hops. Ktor's stock HttpRedirect plugin does
-        // not strip credentials cross-origin, so we never install it here.
-    }
 
 /**
  * Loads every certificate in a PEM bundle (a root plus intermediates, or two roots

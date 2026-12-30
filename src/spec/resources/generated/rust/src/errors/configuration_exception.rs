@@ -55,6 +55,9 @@ pub enum ConfigurationException {
     /// parameter, a header, cookie or multipart value holding characters that
     /// would corrupt the HTTP message, or a malformed request URL.
     InvalidArgument(String),
+    /// A request header value is not visible ASCII, spaces or tabs. Holds the full
+    /// message, which names the header and never shows the value.
+    InvalidHeaderValue(String),
     /// A request body breaks a validation keyword of its schema while
     /// `Configuration::validate_constraints` is on. Holds the full message,
     /// `Invalid request body: <path> <rule>`.
@@ -118,6 +121,7 @@ impl fmt::Display for ConfigurationException {
             ),
             Self::InvalidServerVariable(reason) => write!(f, "invalid server variable: {}", reason),
             Self::InvalidArgument(reason) => write!(f, "invalid argument: {}", reason),
+            Self::InvalidHeaderValue(reason) => f.write_str(reason),
             Self::InvalidRequestBody(reason) => f.write_str(reason),
             Self::InvalidState(reason) => write!(f, "invalid state: {}", reason),
             Self::InvalidRawBody => f.write_str("rawBody can only be added to a JSON object body"),

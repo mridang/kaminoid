@@ -38,6 +38,51 @@ defmodule {{moduleName}}.DefaultApiClientUnitTest do
     port
   end
 
+  # A loopback server that sends the test process each request it gets, and returns its URL.
+  defp header_server do
+    {:ok, listen_socket} = :gen_tcp.listen(0, [:binary, packet: :raw, active: false, reuseaddr: true])
+    {:ok, port} = :inet.port(listen_socket)
+    caller = self()
+
+    acceptor = spawn(fn -> accept_headers(listen_socket, caller) end)
+    :ok = :gen_tcp.controlling_process(listen_socket, acceptor)
+    "http://127.0.0.1:#{port}/"
+  end
+
+  defp accept_headers(listen_socket, caller) do
+    case :gen_tcp.accept(listen_socket, 10_000) do
+      {:ok, socket} ->
+        {:ok, request} = :gen_tcp.recv(socket, 0, 5_000)
+        send(caller, {:header_request, request})
+        :ok = :gen_tcp.send(socket, "HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n")
+        :ok = :gen_tcp.close(socket)
+        accept_headers(listen_socket, caller)
+
+      {:error, _reason} ->
+        :ok
+    end
+  end
+
+  # The two ways a value reaches a request: as a default header, then as a per-call header.
+  defp header_sends(value) do
+    transport = {{moduleName}}.TransportOptions.new(default_headers: %{"X-Name" => value})
+    defaulted = {{moduleName}}.DefaultApiClient.new(transport)
+    plain = {{moduleName}}.DefaultApiClient.new()
+
+    [{defaulted, %{}}, {plain, %{"X-Name" => value}}]
+  end
+
+  defp assert_header_refused(url, value, message) do
+    for {client, headers} <- header_sends(value) do
+      error =
+        assert_raise ArgumentError, fn ->
+          {{moduleName}}.DefaultApiClient.send_request(client, :get, url, headers, nil)
+        end
+
+      assert error.message == message
+    end
+  end
+
   # Starts a TCP server that handles ONE request and returns the given response.
   # Returns the base URL.
   defp start_server(status, content_type, body, extra_headers \\ []) do
@@ -751,54 +796,38 @@ defmodule {{moduleName}}.DefaultApiClientUnitTest do
 
   @tag bhv: "headers031"
   test "a request header value with a carriage return or line feed is refused before sending" do
-    {:ok, listen_socket} = :gen_tcp.listen(0, [:binary, packet: :raw, active: false, reuseaddr: true])
-    {:ok, port} = :inet.port(listen_socket)
+    server = header_server()
+    assert_header_refused(server, "secret\r\nvalue", "Invalid value for header 'X-Name'")
+    refute_received {:header_request, _}
+  end
 
-    # Records what arrives on the connection: a refused request writes no bytes.
-    receiver =
-      Task.async(fn ->
-        case :gen_tcp.accept(listen_socket, 3_000) do
-          {:ok, socket} -> :gen_tcp.recv(socket, 0, 1_000)
-          {:error, reason} -> {:error, reason}
-        end
-      end)
+  @tag bhv: "headers811"
+  test "a header value with a control character other than a tab is refused without showing it" do
+    server = header_server()
 
-    client = {{moduleName}}.DefaultApiClient.new()
-
-    for value <- ["ok\r\nX-Injected: yes", "ok\nX-Injected: yes", "ok\0x"] do
-      error =
-        assert_raise ArgumentError, fn ->
-          {{moduleName}}.DefaultApiClient.send_request(
-            client,
-            :get,
-            "http://127.0.0.1:#{port}/items",
-            %{"X-Probe" => value},
-            nil
-          )
-        end
-
-      assert error.message == "Header 'X-Probe' must not contain CR, LF or NUL characters"
+    for value <- ["secret\u0000value", "secret\u0001value", "secret\u007fvalue"] do
+      assert_header_refused(server, value, "Invalid value for header 'X-Name'")
     end
 
-    defaulted =
-      {{moduleName}}.DefaultApiClient.new(
-        {{moduleName}}.TransportOptions.new(default_headers: %{"X-Trace" => "a\r\nInjected: 1"})
-      )
+    refute_received {:header_request, _}
 
-    error =
-      assert_raise ArgumentError, fn ->
-        {{moduleName}}.DefaultApiClient.send_request(
-          defaulted,
-          :get,
-          "http://127.0.0.1:#{port}/items",
-          %{},
-          nil
-        )
-      end
+    for {client, headers} <- header_sends("a\tb") do
+      {{moduleName}}.DefaultApiClient.send_request(client, :get, server, headers, nil)
+      assert_receive {:header_request, request}
+      assert request =~ "a\tb\r\n"
+    end
+  end
 
-    assert error.message == "Header 'X-Trace' must not contain CR, LF or NUL characters"
-    assert {:error, _reason} = Task.await(receiver, 10_000)
-    :ok = :gen_tcp.close(listen_socket)
+  @tag bhv: "headers812"
+  test "a header value outside ascii is refused without showing it" do
+    server = header_server()
+
+    for value <- ["secret\u00e9", "secret\u20ac", "secret\u0080", "secret\u{1F600}"] do
+      assert_header_refused(server, value, "Header 'X-Name' contains a character outside visible ASCII; the value is not shown")
+    end
+
+    assert_header_refused(server, "secret\u00e9\u0001", "Invalid value for header 'X-Name'")
+    refute_received {:header_request, _}
   end
 
   @tag bhv: "options061"

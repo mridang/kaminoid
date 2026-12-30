@@ -21,6 +21,7 @@ using Xunit;
 
 namespace Test;
 
+[Collection("ProcessState")]
 public sealed class OpenTelemetryCallHookTest : IDisposable
 {
     private const string ScopeName = "PetstoreClient";

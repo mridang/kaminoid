@@ -657,3 +657,7 @@ Test: `test/base_api_test.mustache` (operations960 to 963, options960 to 964, re
 ## A very large specification becomes a workspace
 
 A specification with more than 3000 models is split into crates after its files are written (`RustWorkspaceLayout`, planned by `RustModelChunks`; the option `modelsPerCrate` sets the size). The models go into `crates/models_N`, the modules they read go into `crates/core`, and the SDK crate re-exports both, so every public path is the one a single crate has. A model file is moved as it is. Anything a model reads from the SDK crate must be in the core, so a new top-level module that a model names with `crate::` moves there on its own; a trait and the types it is implemented for must stay in the same crate (see `errors/api_error_info`). Decision D300.
+
+### A header value: what is refused
+
+- **Header values (#1102).** `refuse_unsafe_header` returns `ConfigurationException::InvalidHeaderValue`, which prints its message with no prefix: `Invalid value for header '<name>'` for a control character other than tab, else `Header '<name>' contains a character outside visible ASCII; the value is not shown` for a character above U+007F. Tests: `headers031`, `headers811`, `headers812`.

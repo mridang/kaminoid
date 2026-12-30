@@ -4,8 +4,6 @@ require 'minitest/autorun'
 require 'petstore_client'
 
 describe Petstore::Client::TransportOptions do
-  parallelize_me!
-
   # bhv: misc051
   it 'an operation refuses an option it cannot apply rather than ignoring it' do
     _ { Petstore::Client::TransportOptions.builder.no_such_option(1) }.must_raise NoMethodError
@@ -510,8 +508,6 @@ describe Petstore::Client::TransportOptions do
 end
 
 describe Petstore::Client::TransportOptions, 'builder entry point and printable form' do
-  parallelize_me!
-
   # bhv: options058
   it 'an injected HTTP client is none unless supplied and a supplied one is kept as the same instance' do
     conn = Faraday.new('http://localhost')

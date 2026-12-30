@@ -765,6 +765,8 @@ module Petstore::Client
       user_agent = @transport_options.user_agent
       merged['User-Agent'] = user_agent if user_agent && !header?(merged, 'User-Agent')
       merged['X-Request-ID'] = SecureRandom.uuid if @transport_options.inject_request_id && !header?(merged, 'X-Request-ID')
+      # Every header of this attempt, those of a re-authenticated retry included.
+      validate_header_values!(merged)
 
       if body.is_a?(Hash) || body.is_a?(ValueSerializer::OrderedParts)
         merged, serialized_body = write_multipart(merged, body)
@@ -1312,16 +1314,18 @@ module Petstore::Client
       conn.builder.build_response(conn, request)
     end
 
-    # Refuses a header whose value holds a carriage return or line feed, before
-    # anything is sent, so a value cannot split the request. The message names
-    # the header and never echoes its value.
+    # Refuses a header whose value is not visible ASCII, spaces or tabs, before
+    # anything is sent: CR, LF and NUL would split the request. The message
+    # names the header and never echoes its value.
     #
-    # @raise [ArgumentError] if a value contains CR or LF
+    # @raise [ArgumentError] if a value contains any other character
     def validate_header_values!(headers)
       headers.each do |name, value|
-        next unless value.to_s.match?(/[\r\n\0]/)
+        bytes = value.to_s.b
+        raise ArgumentError, "Invalid value for header '#{name}'" if bytes.match?(/[\x00-\x08\x0A-\x1F\x7F]/n)
+        next unless bytes.match?(/[\x80-\xFF]/n)
 
-        raise ArgumentError, "Header #{name} value must not contain a carriage return, line feed or NUL byte"
+        raise ArgumentError, "Header '#{name}' contains a character outside visible ASCII; the value is not shown"
       end
     end
 

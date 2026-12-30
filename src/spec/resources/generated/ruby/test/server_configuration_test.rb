@@ -13,8 +13,6 @@ require 'minitest/autorun'
 require 'petstore_client'
 
 describe Petstore::Client::ServerConfiguration do
-  parallelize_me!
-
   # bhv: servers011
   it 'template without variables is returned unchanged' do
     config = Petstore::Client::ServerConfiguration.new(url_template: 'https://api.example.com/v1')
@@ -200,8 +198,6 @@ describe Petstore::Client::ServerConfiguration do
 end
 
 describe Petstore::Client::ServerConfiguration, 'a configuration cannot change after creation' do
-  parallelize_me!
-
   # bhv: servers028
   it 'the generated server list and its variables cannot be changed after creation' do
     config = Petstore::Client::ServerConfiguration.new(
@@ -216,8 +212,6 @@ describe Petstore::Client::ServerConfiguration, 'a configuration cannot change a
 end
 
 describe Petstore::Client::ServerConfiguration, 'variables are not shared with the caller' do
-  parallelize_me!
-
   # bhv: servers025
   it 'changing the variables map a server configuration was built from does not change it' do
     variables = { 'region' => Petstore::Client::ServerVariable.new(default_value: 'eu') }

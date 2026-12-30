@@ -1668,14 +1668,11 @@ export abstract class AbstractApiClient implements ApiClient {
     if (typeof body === "string" && !hasHeader("Content-Type")) {
       mergedHeaders["Content-Type"] = "application/json";
     }
-    /* Whatever its source, a value that could split the header is refused before a
-     * body is opened or a connection made. The value is not shown: it can be a secret. */
+    /* Whatever its source, a value that is not visible ASCII, spaces or tabs is
+     * refused before a body is opened or a connection made. The value is not shown:
+     * it can be a secret. */
     for (const [name, value] of Object.entries(mergedHeaders)) {
-      if (/[\r\n\0]/.test(value)) {
-        throw new TypeError(
-          `Header '${name}' must not contain CR, LF or NUL characters`,
-        );
-      }
+      AbstractApiClient.assertHeaderValue(name, value);
     }
 
     /* What fetch is given as the body: the bytes or the stream a BodySource
@@ -2964,6 +2961,21 @@ export abstract class AbstractApiClient implements ApiClient {
       header += `; filename*=UTF-8''${encoded}`;
     }
     return header;
+  }
+
+  /** Refuse a header value that is not visible ASCII, spaces or tabs, without showing it. */
+  private static assertHeaderValue(name: string, value: string): void {
+    const codes = Array.from(String(value), (character) =>
+      character.charCodeAt(0),
+    );
+    if (codes.some((code) => (code < 0x20 && code !== 0x09) || code === 0x7f)) {
+      throw new TypeError(`Invalid value for header '${name}'`);
+    }
+    if (codes.some((code) => code > 0x7f)) {
+      throw new TypeError(
+        `Header '${name}' contains a character outside visible ASCII; the value is not shown`,
+      );
+    }
   }
 
   /**

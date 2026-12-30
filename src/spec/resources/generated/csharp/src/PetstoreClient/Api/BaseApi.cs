@@ -2479,7 +2479,7 @@ public abstract class BaseApi
     /// Serializes a parameter declared with <c>content: application/json</c>
     /// through the SDK's own object serializer, then encodes the resulting JSON
     /// text once by the parameter's location: a path segment is
-    /// percent-encoded, a header is sent verbatim after a CR/LF check, and a
+    /// percent-encoded, a header is returned verbatim (the client checks it), and a
     /// cookie value is percent-encoded. A serialization failure is a
     /// <see cref="SerializationException"/>, never a dropped or empty value.
     /// </summary>
@@ -2496,13 +2496,6 @@ public abstract class BaseApi
             case "cookie":
                 return Uri.EscapeDataString(json).Replace(".", "%2E", StringComparison.Ordinal);
             default:
-                if (
-                    json.Contains('\r', StringComparison.Ordinal)
-                    || json.Contains('\n', StringComparison.Ordinal)
-                )
-                {
-                    throw new ArgumentException("Header value contains a CR or LF character");
-                }
                 return json;
         }
     }

@@ -34,8 +34,6 @@ def remote_parent(tracestate)
 end
 
 describe {{moduleName}}::TraceContextUtil do
-  parallelize_me!
-
   describe '.inject_trace_context' do
 
     # bhv: tracing003
@@ -149,6 +147,8 @@ end
 # Swaps the process-wide propagator, so it runs serially, outside the
 # parallel block above, and restores the default afterwards.
 describe {{moduleName}}::TraceContextUtil, 'caller-registered propagator' do
+  sequential!
+
   # bhv: misc002
   it 'a trace propagator the caller registers injects trace context and keeps existing headers' do
     propagator = Object.new

@@ -4,8 +4,6 @@ require 'test_helper'
 require 'petstore/client/header_selector'
 
 describe Petstore::Client::HeaderSelector do
-  parallelize_me!
-
   before do
     @header_selector = Petstore::Client::HeaderSelector.new
   end

@@ -597,8 +597,9 @@ class HttpxApiClient(DefaultApiClient):
         return httpx2.Request(
             step.method,
             origin + target.request_uri,
+            # h11 refuses surrounding blanks with an error that shows the value, and HTTP drops them anyway.
             headers=[
-                (name.encode("latin-1"), value.encode("latin-1"))
+                (name.encode("latin-1"), value.strip(" \t").encode("latin-1"))
                 for name, value in headers.items()
             ],
             content=body

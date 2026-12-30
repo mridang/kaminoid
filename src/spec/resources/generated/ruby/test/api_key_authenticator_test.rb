@@ -13,8 +13,6 @@ require 'minitest/autorun'
 require 'petstore_client'
 
 describe Petstore::Client::Auth::ApiKeyAuthenticator do
-  parallelize_me!
-
   # bhv: auth005
   it 'a key from a provider function is obtained again for each request' do
     prefix = Petstore::Client::Auth::BaseAuthenticator::ENV_PREFIX

@@ -703,3 +703,7 @@ Test: `alpn001` to `alpn013` in `test/default-api-client.test.mustache`, `test/b
 - **Surface (#783, #787, #788, #789, #810).** A `Page` prints as `Page{items=<n>, statusCode=<status>}`; `SseStream` exposes its `lastEventId`, and no stream exposes a counter or a closed flag (D408, D1032); `readBounded` resolves to an `ApiHttpResponse`; `VERSION` (`version.mustache`) feeds the `User-Agent` and the telemetry scope. Test: `options940`, `langnode203`, `langnode204`.
 
 The metadata fields of `CallInfo` (`tags`, `summary`, `deprecated`, `security`, `extensions`, D1140) are optional, so that code which builds a `CallInfo` of its own keeps compiling; the SDK sets them on every call.
+
+### A header value: what is refused
+
+- **Header values (#1102).** `assertHeaderValue` checks every merged header: a control character other than tab is a `TypeError` `Invalid value for header '<name>'`, else a character above U+007F is a `TypeError` `Header '<name>' contains a character outside visible ASCII; the value is not shown`. Tests: `headers031`, `headers811`, `headers812`.

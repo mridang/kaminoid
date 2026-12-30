@@ -1123,22 +1123,70 @@ describe('DefaultApiClient transport-failure responseHeaders', () => {
     expect(caught).not.toBeInstanceOf({{rootErrorClassName}});
   });
 
-  // bhv: headers031
-  it('a request header value with a carriage return or line feed is refused before sending', async () => {
-    for (const value of ['a\r\nInjected: yes', 'a\nb', 'a\r', 'a\0b']) {
-      const viaDefault = new DefaultApiClient(TransportOptions.builder().defaultHeader('X-Bad', value).build());
-      const viaCall = new DefaultApiClient();
-      for (const sending of [
-        viaDefault.sendRequest('GET', `${baseUrl}/echo`, {}, null),
-        viaCall.sendRequest('GET', `${baseUrl}/echo`, { 'X-Bad': value }, null)
+  async function refusedHeader(value: string, message: string): Promise<void> {
+    let requests = 0;
+    const capture = http.createServer((_req, res) => {
+      requests++;
+      res.end();
+    });
+    await new Promise<void>((resolve) => capture.listen(0, '127.0.0.1', resolve));
+    const url = `http://127.0.0.1:${(capture.address() as net.AddressInfo).port}/echo`;
+    const viaDefault = new DefaultApiClient(TransportOptions.builder().defaultHeader('X-Name', value).build());
+    const viaCall = new DefaultApiClient();
+    try {
+      for (const send of [
+        () => viaDefault.sendRequest('GET', url, {}, null),
+        () => viaCall.sendRequest('GET', url, { 'X-Name': value }, null)
       ]) {
-        const caught = await sending.catch((e: unknown) => e);
+        const caught = await send().catch((e: unknown) => e);
         expect((caught as Error).constructor).toBe(TypeError);
-        expect((caught as Error).message).toBe("Header 'X-Bad' must not contain CR, LF or NUL characters");
+        expect((caught as Error).message).toBe(message);
       }
+      expect(requests).toBe(0);
+    } finally {
       await viaDefault.close();
       await viaCall.close();
+      capture.close();
     }
+  }
+
+  // bhv: headers031
+  it('a request header value with a carriage return or line feed is refused before sending', async () => {
+    await refusedHeader('secret\r\nvalue', "Invalid value for header 'X-Name'");
+  });
+
+  // bhv: headers811
+  it('a header value with a control character other than a tab is refused without showing it', async () => {
+    for (const value of ['secret\u0000value', 'secret\u0001value', 'secret\u007fvalue']) {
+      await refusedHeader(value, "Invalid value for header 'X-Name'");
+    }
+
+    const received: unknown[] = [];
+    const capture = http.createServer((req, res) => {
+      received.push(req.headers['x-name']);
+      res.end();
+    });
+    await new Promise<void>((resolve) => capture.listen(0, '127.0.0.1', resolve));
+    const url = `http://127.0.0.1:${(capture.address() as net.AddressInfo).port}/echo`;
+    const viaDefault = new DefaultApiClient(TransportOptions.builder().defaultHeader('X-Name', 'a\tb').build());
+    const viaCall = new DefaultApiClient();
+    try {
+      await viaDefault.sendRequest('GET', url, {}, null);
+      await viaCall.sendRequest('GET', url, { 'X-Name': 'a\tb' }, null);
+      expect(received).toEqual(['a\tb', 'a\tb']);
+    } finally {
+      await viaDefault.close();
+      await viaCall.close();
+      capture.close();
+    }
+  });
+
+  // bhv: headers812
+  it('a header value outside ascii is refused without showing it', async () => {
+    for (const value of ['secret\u00e9', 'secret\u20ac', 'secret\u0080', 'secret\ud83d\ude00']) {
+      await refusedHeader(value, "Header 'X-Name' contains a character outside visible ASCII; the value is not shown");
+    }
+    await refusedHeader('secret\u00e9\u0001', "Invalid value for header 'X-Name'");
   });
 
   // bhv: transport030

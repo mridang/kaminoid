@@ -6,8 +6,6 @@ require 'minitest/autorun'
 require '{{gemName}}'
 
 describe {{moduleName}}::ServerConfiguration do
-  parallelize_me!
-
   # bhv: servers011
   it 'template without variables is returned unchanged' do
     config = {{moduleName}}::ServerConfiguration.new(url_template: 'https://api.example.com/v1')
@@ -199,8 +197,6 @@ describe {{moduleName}}::ServerConfiguration do
 end
 
 describe {{moduleName}}::ServerConfiguration, 'a configuration cannot change after creation' do
-  parallelize_me!
-
   # bhv: servers028
   it 'the generated server list and its variables cannot be changed after creation' do
     config = {{moduleName}}::ServerConfiguration.new(
@@ -215,8 +211,6 @@ describe {{moduleName}}::ServerConfiguration, 'a configuration cannot change aft
 end
 
 describe {{moduleName}}::ServerConfiguration, 'variables are not shared with the caller' do
-  parallelize_me!
-
   # bhv: servers025
   it 'changing the variables map a server configuration was built from does not change it' do
     variables = { 'region' => {{moduleName}}::ServerVariable.new(default_value: 'eu') }
