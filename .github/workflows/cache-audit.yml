@@ -1,0 +1,118 @@
+name: Cache Audit
+
+# Experiment: show what a build downloads and what comes out of a cache.
+# Runs on pushes to ci/** and claude/** branches only (no pull_request trigger, so
+# test.yml, lint.yml and format.yml stay quiet) and never runs the test suites unless
+# asked. Delete this file once the numbers have been read.
+
+on:
+  push:
+    branches: ['ci/**', 'claude/**']
+  workflow_dispatch:
+    inputs:
+      groups:
+        description: 'Optional integration group to run end to end (for example go); empty skips every test'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  cache-audit:
+    runs-on: ubuntu-latest
+
+    env:
+      GROUPS_TO_RUN: ${{ inputs.groups }}
+
+    steps:
+      - name: Runner Common Setup
+        uses: mridang/action-runner-common@v1
+        with:
+          # Same inputs as test.yml, so the numbers describe the real build.
+          docker-cache-free-disk: 'true'
+
+      - name: Mark the start of the run
+        run: |
+          date +%s > "$RUNNER_TEMP/audit-start"
+          touch "$RUNNER_TEMP/audit-marker"
+          {
+            echo '## Cache audit'
+            echo
+            echo '### Before the build (what the restores brought back)'
+            echo
+            echo '| Path | Size | Files |'
+            echo '|---|---|---|'
+            for p in "$HOME/.cache" "$HOME/.cache/openapi-gen" "$HOME/.gradle" "$HOME/.m2" "$HOME/go" "$HOME/.npm" "$HOME/.cargo" "$HOME/.nuget"; do
+              if [ -d "$p" ]; then
+                echo "| \`${p/#$HOME/~}\` | $(du -sh "$p" 2>/dev/null | cut -f1) | $(find "$p" -type f 2>/dev/null | wc -l) |"
+              else
+                echo "| \`${p/#$HOME/~}\` | absent | 0 |"
+              fi
+            done
+            echo
+            echo "XDG_CACHE_HOME=\`${XDG_CACHE_HOME:-unset}\`"
+            echo
+            echo "Docker images present: $(docker images -q | wc -l)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Setup Java
+        uses: actions/setup-java@v6
+        with:
+          java-version: '25'
+          distribution: 'corretto'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '9.1.0'
+
+      - name: Resolve every dependency and compile, without tests
+        run: gradle dependencies testClasses --no-daemon --console=plain
+
+      - name: Optional end-to-end run of one language
+        if: ${{ env.GROUPS_TO_RUN != '' }}
+        run: gradle integrationTest -Pgroups="$GROUPS_TO_RUN" --no-daemon --console=plain
+
+      - name: Report what was written during this run
+        if: always()
+        run: |
+          marker="$RUNNER_TEMP/audit-marker"
+          {
+            echo
+            echo '### Written during the build (anything here was a miss: it came from the network)'
+            echo
+            echo '| Path | New files | New bytes |'
+            echo '|---|---|---|'
+            for p in "$HOME/.cache" "$HOME/.gradle" "$HOME/.m2" "$HOME/go" "$HOME/.npm" "$HOME/.cargo" "$HOME/.nuget" "$HOME/.config" "$HOME/.local/share"; do
+              [ -d "$p" ] || continue
+              n=$(find "$p" -type f -newer "$marker" 2>/dev/null | wc -l)
+              b=$(find "$p" -type f -newer "$marker" -printf '%s\n' 2>/dev/null | awk '{s+=$1} END {printf "%d", s/1048576}')
+              echo "| \`${p/#$HOME/~}\` | $n | ${b} MiB |"
+            done
+            echo
+            echo '### Largest top-level entries under ~/.cache and ~/.gradle (after)'
+            echo
+            echo '```'
+            du -sh "$HOME"/.cache/* "$HOME"/.cache/openapi-gen/* "$HOME"/.gradle/* 2>/dev/null | sort -rh | head -25
+            echo '```'
+            echo
+            echo '### Tools that wrote outside every path the cache action covers'
+            echo
+            echo '```'
+            find "$HOME" -xdev -type f -newer "$marker" -not -path "$HOME/.cache/*" -not -path "$HOME/.gradle/*" -not -path "$GITHUB_WORKSPACE/*" -not -path "$HOME/work/*" -printf '%h\n' 2>/dev/null | awk -F/ '{print "/"$2"/"$3"/"$4"/"$5}' | sort | uniq -c | sort -rn | head -15
+            echo '```'
+            echo
+            echo '### Docker images on the runner (after)'
+            echo
+            echo '```'
+            docker images --format '{{.Repository}}:{{.Tag}}  {{.Size}}' | sort | head -40
+            echo '```'
+            echo
+            echo "Elapsed: $(( $(date +%s) - $(cat "$RUNNER_TEMP/audit-start") )) s"
+            echo
+            echo 'Outbound hosts per step are in the harden-runner insights link in the job log (egress-policy: audit).'
+          } >> "$GITHUB_STEP_SUMMARY"
