@@ -31,8 +31,9 @@ The system must provide `gcc`, `ld.gold`, `libstdc++-dev`, `libc6-dev`, `binutil
 | `swift test`, `--enable-code-coverage` (Swift Testing) | yes | yes |
 | `swift format lint --strict`, `swift format --in-place` | yes | yes |
 | `swift package archive-source` (what a registry upload sends) | yes | yes |
+| `swift package-registry publish` to a local registry (`local-registry.py`): hello package and the generated client | yes | not run |
+| SwiftLint 0.65.1 (`install-swiftlint.sh`, separate static binary) | runs; see Limits | n/a |
 | Build and test the generated petstore client | not run | yes: 2060 tests pass, 405 issues are all the missing Docker socket (the Pet, Store, loopback and redirect suites start a container) |
-| `swift package-registry publish` | not run, needs a registry | not run |
 | aarch64 | not run | not run |
 | XCTest | libraries kept, not exercised | not exercised |
 
@@ -46,11 +47,11 @@ runtime (56 MB), and symbols on every binary.
 
 ## Limits
 
-- Foundation, ICU (36 MB) and the swift-syntax libraries (about 30 MB) stay because `swift-frontend`
-  and SwiftPM link them. The floor for a working compiler is about 400 MB; going lower means
-  rebuilding the compiler.
+- `swift-frontend` (161 MB) is the compiler. Foundation and ICU (about 70 MB with the Foundation libraries) stay because `swift-driver`, SwiftPM and `swift-format` need them. Going well below the current size means replacing those tools, not trimming files.
 - `core` cannot compile C that depends on clang semantics (swift-nio's `CNIOAtomics` does); use `full`.
 - It needs `-Xswiftc -use-ld=gold` only if you call `swiftc` yourself; SwiftPM works as is.
-- SwiftLint is not included: it has no Linux build that works without SourceKit.
+- Publishing needs `swiftc` to load the manifest, so the toolchain cannot be cut down to `swift-package` alone: that 116 MB set only does `archive-source`, and `package-registry publish` failed on it with `could not find CLI tool swiftc`.
+- SwiftLint is not part of the toolchain: `install-swiftlint.sh` fetches the 92 MB static binary, which works with `.swiftlint.yml`. The generated client currently has 3947 violations under the repo's strict config (opening_brace 1179, line_length 979, redundant_string_enum_value 503, identifier_name 417, trailing_comma 381), which is why the repo does not run it.
+- ICU: `swift-driver`, SwiftPM and `swift-format` load Foundation, which loads its own ICU build (`lib_FoundationICU.so`, 37 MB). `swift-frontend`, the compiler itself, does not. The Ubuntu libicu74 on the machine exports version-suffixed symbols (`ucal_open_74`) where Foundation imports plain ones, so it cannot be swapped in without a shim.
 - Use Swift 6.2.3 or newer. swift-log 1.17.x uses `@nonexhaustive`, which 6.2.0 to 6.2.2 reject (apple/swift-log issue 533, closed); 1.18.0 raised its tools version to 6.2.3 in response. The generated petstore client builds unmodified on 6.2.4.
 - `swift build` prints `Unable to locate libSwiftScan` and falls back to the `swift-frontend` scanner, because the 157 MB scanner library is removed. It is a warning only.
