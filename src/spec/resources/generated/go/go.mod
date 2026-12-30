@@ -5,7 +5,7 @@ go 1.26.0
 
 require (
 	cloud.google.com/go v0.121.4
-	github.com/andybalholm/brotli v1.2.1
+	github.com/andybalholm/brotli v1.2.7
 	github.com/google/uuid v1.6.0
 	github.com/klauspost/compress v1.20.2
 	github.com/shopspring/decimal v1.6.0
