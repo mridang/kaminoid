@@ -1,6 +1,6 @@
 # Slim Swift toolchain
 
-Prunes the official Swift 6.2 release for Ubuntu 24.04 down to what a package needs to build, test,
+Prunes the official Swift 6.2.4 release for Ubuntu 24.04 down to what a package needs to build, test,
 format and publish. Nothing here is specific to the generated SDKs; copy this directory into any
 repository.
 
@@ -23,7 +23,7 @@ Add `usr/bin` of the output to `PATH`. Pass `--tarball FILE` to reuse a download
 The system must provide `gcc`, `ld.gold`, `libstdc++-dev`, `libc6-dev`, `binutils` and `git`
 (plus `tzdata`, `libxml2` for Foundation). They are not part of the size above.
 
-## What was verified (x86_64, Swift 6.2)
+## What was verified (x86_64, Swift 6.2.4)
 
 | Capability | core | full |
 |---|---|---|
@@ -52,4 +52,5 @@ runtime (56 MB), and symbols on every binary.
 - `core` cannot compile C that depends on clang semantics (swift-nio's `CNIOAtomics` does); use `full`.
 - It needs `-Xswiftc -use-ld=gold` only if you call `swiftc` yourself; SwiftPM works as is.
 - SwiftLint is not included: it has no Linux build that works without SourceKit.
-- Pin swift-log below 1.17 under Swift 6.2: 1.17.x uses `@nonexhaustive`, which the 6.2 compiler rejects although the package declares tools version 6.2.
+- Use Swift 6.2.3 or newer. swift-log 1.17.x uses `@nonexhaustive`, which 6.2.0 to 6.2.2 reject (apple/swift-log issue 533, closed); 1.18.0 raised its tools version to 6.2.3 in response. The generated petstore client builds unmodified on 6.2.4.
+- `swift build` prints `Unable to locate libSwiftScan` and falls back to the `swift-frontend` scanner, because the 157 MB scanner library is removed. It is a warning only.

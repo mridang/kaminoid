@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds a slim Swift toolchain from the official release tarball.
 #
-#   build.sh [--profile core|full] [--out DIR] [--tarball FILE] [--version 6.2]
+#   build.sh [--profile core|full] [--out DIR] [--tarball FILE] [--version 6.2.4]
 #
 # core  swift build / swift format / swift package archive-source / swift test for packages whose
 #       dependencies are pure Swift. C code is compiled and linked with the system gcc (see clang-shim).
@@ -12,7 +12,7 @@
 # the generated SDKs, so the directory can be lifted into any repository.
 set -euo pipefail
 
-profile=core; out=/opt/swift-slim; version=6.2; tarball=""
+profile=core; out=/opt/swift-slim; version=6.2.4; tarball=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --profile) profile=$2; shift 2;;
