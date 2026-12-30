@@ -52,4 +52,4 @@ runtime (56 MB), and symbols on every binary.
 - `core` cannot compile C that depends on clang semantics (swift-nio's `CNIOAtomics` does); use `full`.
 - It needs `-Xswiftc -use-ld=gold` only if you call `swiftc` yourself; SwiftPM works as is.
 - SwiftLint is not included: it has no Linux build that works without SourceKit.
-- Pin swift-log below 1.17 under Swift 6.2: 1.18 uses `@nonexhaustive`, which this release rejects.
+- Pin swift-log below 1.17 under Swift 6.2: 1.17.x uses `@nonexhaustive`, which the 6.2 compiler rejects although the package declares tools version 6.2.
