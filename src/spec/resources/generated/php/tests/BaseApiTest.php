@@ -909,6 +909,22 @@ test('resolves the credential of the first listed scheme the client holds', func
     $api->callWithRequirements(['application/json'], [['key'], ['bearer']]);
 
     expect($client->capturedHeaders['Authorization'] ?? null)->toBe('Bearer b');
+
+    /* A requirement held in part is used only when none is held in full (D116). */
+    $credentials = [
+        'key' => new TestAuthenticator(headers: ['X-Key' => 'k']),
+        'bearer' => new TestAuthenticator(headers: ['Authorization' => 'Bearer b']),
+    ];
+    [$api, $client] = newSchemeApi($credentials);
+    $api->callWithRequirements(['application/json'], [['key', 'other'], ['bearer']]);
+    expect($client->capturedHeaders['Authorization'] ?? null)->toBe('Bearer b');
+    expect($client->capturedHeaders)->not->toHaveKey('X-Key');
+
+    [$api, $client] = newSchemeApi($credentials, new TestAuthenticator(headers: ['X-Default' => 'd']));
+    $api->callWithRequirements(['application/json'], [['key', 'other'], ['bearer', 'other']]);
+    expect($client->capturedHeaders['X-Key'] ?? null)->toBe('k');
+    expect($client->capturedHeaders)->not->toHaveKey('Authorization');
+    expect($client->capturedHeaders)->not->toHaveKey('X-Default');
 });
 
 test('a scheme name equal to a built in member name such as toString resolves to no credential', function (): void {
@@ -936,13 +952,20 @@ test('an alternative whose requirement names two schemes sends the credentials o
 });
 
 test('each operation sends the credential of its own scheme', function (): void {
-    [$api, $client] = newSchemeApi([
+    $schemes = [
         'key' => new TestAuthenticator(headers: ['X-Key' => 'k']),
-    ]);
+        'bearer' => new TestAuthenticator(headers: ['Authorization' => 'Bearer b']),
+    ];
 
-    $api->callWithRequirements(['application/json'], [['key', 'bearer']]);
-
+    [$api, $client] = newSchemeApi($schemes);
+    $api->callWithRequirements(['application/json'], [['bearer']]);
+    expect($client->capturedHeaders['Authorization'] ?? null)->toBe('Bearer b');
     expect($client->capturedHeaders)->not->toHaveKey('X-Key');
+
+    [$api, $client] = newSchemeApi($schemes);
+    $api->callWithRequirements(['application/json'], [['key']]);
+    expect($client->capturedHeaders['X-Key'] ?? null)->toBe('k');
+    expect($client->capturedHeaders)->not->toHaveKey('Authorization');
 });
 
 test('an operation with empty security sends no scheme credential', function (): void {
@@ -951,8 +974,11 @@ test('an operation with empty security sends no scheme credential', function ():
         new TestAuthenticator(headers: ['X-Default' => 'd'])
     );
 
-    $api->callWithRequirements(['application/json'], [['bearer']]);
+    /* The generated method of such an operation passes the NoAuth sentinel. */
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    $api->call('GET', '/test/echo', [], [], null, ['application/json'], null, null, \PetstoreClient\Auth\NoAuth::instance());
 
+    expect($client->capturedHeaders)->toHaveKey('Accept');
     expect($client->capturedHeaders)->not->toHaveKey('X-Key');
     expect($client->capturedHeaders)->not->toHaveKey('X-Default');
 });
@@ -971,7 +997,7 @@ test('an operation naming only undeclared schemes is served by the default authe
         new TestAuthenticator(headers: ['Authorization' => 'Bearer default'])
     );
 
-    $api->callWithRequirements(['application/json'], [['petstore_auth']]);
+    $api->callWithRequirements(['application/json'], [['basic']]);
 
     expect($client->capturedHeaders['Authorization'] ?? null)->toBe('Bearer default');
 });
@@ -5148,6 +5174,8 @@ test('a query key from a provider function is asked again on every attempt', fun
 
     $api->call('GET', '/items', [], [], null, ['application/json'], null, 'object');
     expect($reads)->toBe(3);
+    expect(array_map($server->query(...), array_keys($server->heads())))
+        ->toBe([['api_key' => 'key-1'], ['api_key' => 'key-2'], ['api_key' => 'key-3']]);
 });
 
 test('a string length counts code points so astral characters are within the maximum', function (): void {

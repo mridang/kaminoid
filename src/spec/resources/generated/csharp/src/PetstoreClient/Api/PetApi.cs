@@ -4851,7 +4851,7 @@ public class PetApi : BaseApi, IPetApi
     /// <para><![CDATA[GET /pet/{petId}]]></para>
     /// </summary>
     /// <remarks>Returns a single pet</remarks>
-    /// <param name="petId">ID of pet to return # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds \"\"\" triple quotes. (required)</param>
+    /// <param name="petId">ID of pet to return # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds """ triple quotes. (required)</param>
     /// <example>Small breed ID (A common small-breed pet identifier): 1</example>
     /// <example>Large breed ID (A common large-breed pet identifier): 42</example>
     /// <example>Any id of a list kept in C:\users\Nina or under */* (An id read from C:\users\Nina, whatever the type */* is): 7</example>
@@ -4919,7 +4919,7 @@ public class PetApi : BaseApi, IPetApi
     /// <para><![CDATA[GET /pet/{petId}]]></para>
     /// </summary>
     /// <remarks>Returns a single pet</remarks>
-    /// <param name="petId">ID of pet to return # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds \"\"\" triple quotes. (required)</param>
+    /// <param name="petId">ID of pet to return # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds """ triple quotes. (required)</param>
     /// <param name="server">The server to send the request to, or <c>null</c> for the default.</param>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -6391,12 +6391,12 @@ public class PetApi : BaseApi, IPetApi
     }
 
     /// <summary>
-    /// <![CDATA[Get a <plain> \"text\" summary & it's short]]>
+    /// <![CDATA[Get a <plain> "text" summary & it's short]]>
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
     /// <para><![CDATA[GET /pet/{petId}/summary/{asOf}]]></para>
     /// </summary>
-    /// <remarks><![CDATA[Returns '''plain''' text for /pets/#{id} and <b> & \"c\" it's done]]></remarks>
+    /// <remarks><![CDATA[Returns '''plain''' text for /pets/#{id} and <b> & "c" it's done]]></remarks>
     /// <param name="petId"> (required)</param>
     /// <param name="asOf">Summary date, sent as a matrix-style path segment (required)</param>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -6454,12 +6454,12 @@ public class PetApi : BaseApi, IPetApi
     }
 
     /// <summary>
-    /// <![CDATA[Get a <plain> \"text\" summary & it's short, with its status code, headers and body.]]>
+    /// <![CDATA[Get a <plain> "text" summary & it's short, with its status code, headers and body.]]>
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
     /// <para><![CDATA[GET /pet/{petId}/summary/{asOf}]]></para>
     /// </summary>
-    /// <remarks><![CDATA[Returns '''plain''' text for /pets/#{id} and <b> & \"c\" it's done]]></remarks>
+    /// <remarks><![CDATA[Returns '''plain''' text for /pets/#{id} and <b> & "c" it's done]]></remarks>
     /// <param name="petId"> (required)</param>
     /// <param name="asOf">Summary date, sent as a matrix-style path segment (required)</param>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -11125,7 +11125,7 @@ public class PetApi : BaseApi, IPetApi
     /// <para>Security: petStoreBasic or petStoreBearer</para>
     /// <para><![CDATA[PUT /pet/{petId}/avatar]]></para>
     /// </summary>
-    /// <remarks>Accepts either raw image bytes (image/jpeg or image/png) or a JSON envelope carrying a base64-encoded image for clients that prefer a JSON-only workflow. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds \"\"\" triple quotes.</remarks>
+    /// <remarks>Accepts either raw image bytes (image/jpeg or image/png) or a JSON envelope carrying a base64-encoded image for clients that prefer a JSON-only workflow. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds """ triple quotes.</remarks>
     /// <param name="petId"> (required)</param>
     /// <param name="setPetAvatarRequest"> (required)</param>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -11160,7 +11160,7 @@ public class PetApi : BaseApi, IPetApi
     /// <para>Security: petStoreBasic or petStoreBearer</para>
     /// <para><![CDATA[PUT /pet/{petId}/avatar]]></para>
     /// </summary>
-    /// <remarks>Accepts either raw image bytes (image/jpeg or image/png) or a JSON envelope carrying a base64-encoded image for clients that prefer a JSON-only workflow. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds \"\"\" triple quotes.</remarks>
+    /// <remarks>Accepts either raw image bytes (image/jpeg or image/png) or a JSON envelope carrying a base64-encoded image for clients that prefer a JSON-only workflow. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds """ triple quotes.</remarks>
     /// <param name="petId"> (required)</param>
     /// <param name="setPetAvatarRequest"> (required)</param>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -11294,7 +11294,7 @@ public class PetApi : BaseApi, IPetApi
     /// <para>Security: petStoreBasic or petStoreBearer</para>
     /// <para><![CDATA[PUT /pet/{petId}/avatar]]></para>
     /// </summary>
-    /// <remarks>Accepts either raw image bytes (image/jpeg or image/png) or a JSON envelope carrying a base64-encoded image for clients that prefer a JSON-only workflow. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds \"\"\" triple quotes.</remarks>
+    /// <remarks>Accepts either raw image bytes (image/jpeg or image/png) or a JSON envelope carrying a base64-encoded image for clients that prefer a JSON-only workflow. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds """ triple quotes.</remarks>
     /// <param name="petId"> (required)</param>
     /// <param name="body"> (required)</param>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -11329,7 +11329,7 @@ public class PetApi : BaseApi, IPetApi
     /// <para>Security: petStoreBasic or petStoreBearer</para>
     /// <para><![CDATA[PUT /pet/{petId}/avatar]]></para>
     /// </summary>
-    /// <remarks>Accepts either raw image bytes (image/jpeg or image/png) or a JSON envelope carrying a base64-encoded image for clients that prefer a JSON-only workflow. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds \"\"\" triple quotes.</remarks>
+    /// <remarks>Accepts either raw image bytes (image/jpeg or image/png) or a JSON envelope carrying a base64-encoded image for clients that prefer a JSON-only workflow. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds """ triple quotes.</remarks>
     /// <param name="petId"> (required)</param>
     /// <param name="body"> (required)</param>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -11464,7 +11464,7 @@ public class PetApi : BaseApi, IPetApi
     /// <para>Security: petStoreBasic or petStoreBearer</para>
     /// <para><![CDATA[PUT /pet/{petId}/avatar]]></para>
     /// </summary>
-    /// <remarks>Accepts either raw image bytes (image/jpeg or image/png) or a JSON envelope carrying a base64-encoded image for clients that prefer a JSON-only workflow. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds \"\"\" triple quotes.</remarks>
+    /// <remarks>Accepts either raw image bytes (image/jpeg or image/png) or a JSON envelope carrying a base64-encoded image for clients that prefer a JSON-only workflow. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds """ triple quotes.</remarks>
     /// <param name="petId"> (required)</param>
     /// <param name="body"> (required)</param>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -11499,7 +11499,7 @@ public class PetApi : BaseApi, IPetApi
     /// <para>Security: petStoreBasic or petStoreBearer</para>
     /// <para><![CDATA[PUT /pet/{petId}/avatar]]></para>
     /// </summary>
-    /// <remarks>Accepts either raw image bytes (image/jpeg or image/png) or a JSON envelope carrying a base64-encoded image for clients that prefer a JSON-only workflow. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds \"\"\" triple quotes.</remarks>
+    /// <remarks>Accepts either raw image bytes (image/jpeg or image/png) or a JSON envelope carrying a base64-encoded image for clients that prefer a JSON-only workflow. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds """ triple quotes.</remarks>
     /// <param name="petId"> (required)</param>
     /// <param name="body"> (required)</param>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>

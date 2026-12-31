@@ -62,6 +62,9 @@ class DefaultApiClient extends AbstractApiClient
     /** @var HttpClientInterface|null The underlying Symfony HTTP client, null once {@see close()} released it. */
     private ?HttpClientInterface $client;
 
+    /** @var resource|null The PEM copy of a CA file in DER form; PHP deletes the file when this client is gone. */
+    private $caFile;
+
     /**
      * Create a client with default transport settings.
      *
@@ -87,8 +90,9 @@ class DefaultApiClient extends AbstractApiClient
 
     /**
      * The cause a CA file is refused for, or null when every certificate block in it parses.
-     * A file with no PEM marker says `no PEM blocks found`; a file with a marker is checked block by
-     * block, so one damaged certificate refuses the whole file and the cause is openssl's own text.
+     * A file with no PEM marker says `no PEM blocks found`, because {@see derAsPem()} took a DER
+     * certificate already; a file with a marker is checked block by block, so one damaged certificate
+     * refuses the whole file and the cause is openssl's own text.
      */
     private function caFailure(string $pem): ?string
     {
@@ -114,6 +118,34 @@ class DefaultApiClient extends AbstractApiClient
         }
 
         return $certificates === 0 ? 'no X.509 certificate found in a PEM block' : null;
+    }
+
+    /** The PEM form of a CA file that is one certificate in DER form, or null when it is not. */
+    private function derAsPem(string $contents): ?string
+    {
+        if ($contents === '' || str_contains($contents, '-----BEGIN ')) {
+            return null;
+        }
+        $body = chunk_split(base64_encode($contents), 64, "\n");
+        $pem = "-----BEGIN CERTIFICATE-----\n" . $body . "-----END CERTIFICATE-----\n";
+
+        return @openssl_x509_read($pem) === false ? null : $pem;
+    }
+
+    /**
+     * The path of a temporary file that holds a certificate and lives as long as this client, because
+     * the HTTP engine reads only PEM files.
+     */
+    private function temporaryCaFile(string $pem): string
+    {
+        $file = $this->caFile ?? tmpfile();
+        $path = $file === false ? null : (stream_get_meta_data($file)['uri'] ?? null);
+        if ($file === false || $path === null || file_put_contents($path, $pem) !== strlen($pem)) {
+            throw new \RuntimeException('The CA certificate could not be written to a temporary file');
+        }
+        $this->caFile = $file;
+
+        return $path;
     }
 
     /**
@@ -180,7 +212,8 @@ class DefaultApiClient extends AbstractApiClient
              * escaping: a framework error handler would turn it into an
              * \ErrorException and the caller would never see the documented
              * \InvalidArgumentException below. */
-            $caFailure = $this->caFailure($pem);
+            $converted = $this->derAsPem($pem);
+            $caFailure = $converted === null ? $this->caFailure($pem) : null;
             if ($caFailure !== null) {
                 throw new \InvalidArgumentException(
                     sprintf('failed to parse CA certificate from "%s": %s', $configuredCa, $caFailure)
@@ -188,7 +221,7 @@ class DefaultApiClient extends AbstractApiClient
             }
             /* The CA is only a trust anchor when peers are verified. */
             if ($this->transportOptions->verifySsl) {
-                $caCertPath = $configuredCa;
+                $caCertPath = $converted === null ? $configuredCa : $this->temporaryCaFile($converted);
             }
         }
         if (!$this->transportOptions->verifySsl) {

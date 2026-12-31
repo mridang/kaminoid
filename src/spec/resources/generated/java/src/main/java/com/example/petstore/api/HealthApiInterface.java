@@ -64,11 +64,11 @@ public interface HealthApiInterface {
   /**
    * Reports that the service is up, with a body that names no model
    *
+   * <p>Response 200 example: Example {@code pong}
+   *
    * <p>Tags: health
    *
    * <p>GET /health/ping
-   *
-   * <p>Response 200 example: Example {@code pong}
    *
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
    *     headers, request URL and retry decision.
@@ -81,11 +81,11 @@ public interface HealthApiInterface {
    * Reports that the service is up, with a body that names no model, with its status code, headers
    * and body.
    *
+   * <p>Response 200 example: Example {@code pong}
+   *
    * <p>Tags: health
    *
    * <p>GET /health/ping
-   *
-   * <p>Response 200 example: Example {@code pong}
    *
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
    *     headers, request URL and retry decision.
@@ -200,11 +200,11 @@ public interface HealthApiInterface {
   /**
    * Probes one component, whose path parameter is an inline union with no schema name
    *
+   * <p>Response 200 example: Example {@code ok}
+   *
    * <p>Tags: health
    *
    * <p>GET /health/probe/{probe}
-   *
-   * <p>Response 200 example: Example {@code ok}
    *
    * @param probe (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
@@ -218,11 +218,11 @@ public interface HealthApiInterface {
    * Probes one component, whose path parameter is an inline union with no schema name, with its
    * status code, headers and body.
    *
+   * <p>Response 200 example: Example {@code ok}
+   *
    * <p>Tags: health
    *
    * <p>GET /health/probe/{probe}
-   *
-   * <p>Response 200 example: Example {@code ok}
    *
    * @param probe (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted

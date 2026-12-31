@@ -235,10 +235,13 @@ defmodule PetstoreClient.TransportOptions do
   def redact_proxy(proxy), do: proxy
 
   # An error message names the offending proxy value, so its userinfo
-  # (`user:pass@`, with or without a scheme) is replaced by `***@`.
+  # (`user:pass@`, with or without a scheme) is replaced by `***@`. The query
+  # string and the fragment, which may hold a token, are left out.
   @spec mask_userinfo(String.t()) :: String.t()
   defp mask_userinfo(proxy) do
-    Regex.replace(~r{\A((?:[a-zA-Z][a-zA-Z0-9+.-]*://)?)[^/@]*@}, proxy, "\\1***@")
+    masked = Regex.replace(~r{\A((?:[a-zA-Z][a-zA-Z0-9+.-]*://)?)[^/?#]*@}, proxy, "\\1***@")
+
+    masked |> String.split(["?", "#"], parts: 2) |> hd()
   end
 
   @doc false

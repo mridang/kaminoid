@@ -914,14 +914,14 @@ impl BaseApi {
         {
             crate::default_api_client::refuse_unsafe_header(name, value)?;
         }
-        let mut request_url = self.request_url_of(params.path);
+        /* The call hook sees this URL, which never carries the query string. */
+        let operation_url = self.request_url_of(params.path);
 
         /* Three-state auth resolution. The no-auth sentinel (security: [])
          * suppresses the client authenticator; None falls back to it (secured
          * op whose scheme the client holds no credential for); any other
          * instance is the credential of the scheme the operation requires.
          * Identity comparison against the sentinel -- never equals. */
-        let mut query_params = params.query_params;
         let configured_auth: Option<&dyn Authenticator> = match params.auth {
             Some(a) if is_no_auth(a) => None,
             Some(a) => Some(a),
@@ -949,30 +949,19 @@ impl BaseApi {
              * gets this API's transport before it is asked for headers. An
              * authenticator that already has one keeps it. */
             auth.inject_api_client(self.api_client.clone());
-            for (k, v) in auth.query_params() {
-                /* The authenticator's value replaces an operation query
-                 * parameter of the same name, so the name is sent once. */
-                query_params.retain(|(name, _, _)| *name != k);
-                query_params.push((k, v, false));
-            }
         }
 
-        /* The URL the call hook sees never carries the query string. */
-        let url_end = request_url.len();
-
-        /* Build query string */
-        let query_string = build_query_string(&query_params);
-        if !query_string.is_empty() {
-            /* A next URL of a paged list already carries a query, so an
-             * authentication query parameter is joined to it with `&`. */
-            let joiner = if request_url.contains('?') { '&' } else { '?' };
-            request_url = format!("{}{}{}", request_url, joiner, query_string);
-        }
-        let raw_query = params.call.raw_query.as_deref().unwrap_or_default();
-        request_url =
-            with_default_query(request_url, raw_query, self.config.default_query_params())?;
-        /* The per-call raw query goes after everything the SDK encoded, as written. */
-        request_url = append_raw_query(request_url, raw_query);
+        /* What the URL of every attempt is built from, because the authenticator is asked
+         * for its query parameters on each of them. `None` once a challenge callback has
+         * given credentials: those replace headers only, and the URL stays as it was. */
+        let query = RequestQuery {
+            url: &operation_url,
+            params: params.query_params,
+            raw_query: params.call.raw_query.as_deref().unwrap_or_default(),
+            defaults: self.config.default_query_params(),
+        };
+        let mut request_url = query.url_with(effective_auth)?;
+        let mut request_query = Some(query);
 
         /* Select headers */
         let is_multipart = params.content_type == "multipart/form-data";
@@ -1122,8 +1111,8 @@ impl BaseApi {
             operation_id: params.operation_id.to_string(),
             method: params.method.to_ascii_uppercase(),
             url_template: params.url_template.to_string(),
-            url: strip_query_and_fragment(&request_url[..url_end]).to_string(),
-            server_address: server_address_of(&request_url[..url_end]),
+            url: strip_query_and_fragment(&operation_url).to_string(),
+            server_address: server_address_of(&operation_url),
             clock: clock.clone(),
             tags: params.metadata.tags,
             summary: params.metadata.summary,
@@ -1384,7 +1373,8 @@ impl BaseApi {
                                 trace,
                                 hooked,
                                 params.method,
-                                &request_url,
+                                request_query.as_ref(),
+                                &mut request_url,
                                 tokens.clone(),
                             )
                             .await?
@@ -1410,7 +1400,8 @@ impl BaseApi {
                     trace,
                     hooked,
                     params.method,
-                    &request_url,
+                    request_query.as_ref(),
+                    &mut request_url,
                     tokens.clone(),
                 )
                 .await?
@@ -1436,6 +1427,7 @@ impl BaseApi {
                         .await?
                     {
                         given_auth = given;
+                        request_query = None;
                         answered = true;
                         spent = attempt;
                         continue;
@@ -1458,6 +1450,9 @@ impl BaseApi {
                     /* A server may send one line per scheme, so every line is read, joined as one value. */
                     let challenge = response.headers().get_all("www-authenticate").join(", ");
                     if auth.accept_challenge(&challenge) {
+                        if let Some(query) = &request_query {
+                            request_url = query.url_with(effective_auth)?;
+                        }
                         if let Some(answer) = auth.challenge_authorization(
                             params.method,
                             &request_target_of(&request_url),
@@ -1482,6 +1477,9 @@ impl BaseApi {
                             Ok(fresh) => {
                                 for (k, v) in fresh {
                                     insert_header(&mut headers, k, v);
+                                }
+                                if let Some(query) = &request_query {
+                                    request_url = query.url_with(effective_auth)?;
                                 }
                                 spent = attempt;
                                 continue;
@@ -1515,7 +1513,8 @@ impl BaseApi {
                         trace,
                         hooked,
                         params.method,
-                        &request_url,
+                        request_query.as_ref(),
+                        &mut request_url,
                         tokens.clone(),
                     )
                     .await?
@@ -1543,6 +1542,7 @@ impl BaseApi {
                         .await?
                     {
                         given_auth = given;
+                        request_query = None;
                         answered = true;
                         spent = attempt;
                         continue;
@@ -2417,8 +2417,9 @@ fn callers_error(
 }
 
 /// Prepares the headers of a retry: the authentication headers are asked for
-/// again (a token may have been renewed since the first attempt) and the trace
-/// context is injected again. `false` when the authenticator cannot produce
+/// again (a token may have been renewed since the first attempt), the URL is built
+/// again from `query` with the query parameters the authenticator gives now, and the
+/// trace context is injected again. `false` when the authenticator cannot produce
 /// credentials, in which case the call is not retried; an error of the caller's
 /// own is returned.
 async fn refresh_request_headers(
@@ -2428,7 +2429,8 @@ async fn refresh_request_headers(
     trace: &trace_context_util::TraceContext,
     hooked: bool,
     method: &str,
-    request_url: &str,
+    query: Option<&RequestQuery<'_>>,
+    request_url: &mut String,
     tokens: [Option<tokio_util::sync::CancellationToken>; 2],
 ) -> Result<bool, Box<dyn std::error::Error + Send + Sync>> {
     if let Some(auth) = auth {
@@ -2443,6 +2445,9 @@ async fn refresh_request_headers(
                 callers_error(error)?;
                 return Ok(false);
             }
+        }
+        if let Some(query) = query {
+            *request_url = query.url_with(Some(auth))?;
         }
         /* A Digest answer carries a nonce count, so a retry answers again. */
         if let Some(answer) = auth.challenge_authorization(method, &request_target_of(request_url))
@@ -2638,6 +2643,42 @@ fn append_raw_query(url: String, raw_query: &str) -> String {
         Some(_) => "&",
     };
     format!("{}{}{}", url, joiner, raw_query)
+}
+
+/// What the URL of each attempt of a call is built from.
+struct RequestQuery<'a> {
+    /// The URL of the operation, before anything the SDK adds to its query.
+    url: &'a str,
+    /// The query parameters of the operation.
+    params: Vec<(String, String, bool)>,
+    /// The raw query of the call.
+    raw_query: &'a str,
+    /// The default query parameters of the client.
+    defaults: &'a [(String, crate::json_value::JsonValue)],
+}
+
+impl RequestQuery<'_> {
+    /// The URL of one attempt, with the query parameters `auth` gives now.
+    fn url_with(&self, auth: Option<&dyn Authenticator>) -> Result<String, ConfigurationException> {
+        let mut query_params = self.params.clone();
+        for (k, v) in auth.map(|auth| auth.query_params()).unwrap_or_default() {
+            /* The authenticator's value replaces an operation query
+             * parameter of the same name, so the name is sent once. */
+            query_params.retain(|(name, _, _)| *name != k);
+            query_params.push((k, v, false));
+        }
+        let mut url = self.url.to_string();
+        let query_string = build_query_string(&query_params);
+        if !query_string.is_empty() {
+            /* A next URL of a paged list already carries a query, so an
+             * authentication query parameter is joined to it with `&`. */
+            let joiner = if url.contains('?') { '&' } else { '?' };
+            url = format!("{url}{joiner}{query_string}");
+        }
+        let url = with_default_query(url, self.raw_query, self.defaults)?;
+        /* The per-call raw query goes after everything the SDK encoded, as written. */
+        Ok(append_raw_query(url, self.raw_query))
+    }
 }
 
 /// Adds the default query parameters of the client to a URL, in their own order. One

@@ -2692,11 +2692,12 @@ public class StoreApi extends BaseApi implements StoreApiInterface {
   /**
    * Read the audit trail, which needs a bearer token and an API key together
    *
+   * <p>One security requirement that names two schemes, so a request carries both credentials.
+   *
    * <p>Tags: store <br>
    * Security: petStoreBearer and apiKeyHeader
    *
-   * <p>GET /store/audit One security requirement that names two schemes, so a request carries both
-   * credentials.
+   * <p>GET /store/audit
    *
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
    *     headers, request URL and retry decision.
@@ -2730,11 +2731,12 @@ public class StoreApi extends BaseApi implements StoreApiInterface {
    * Read the audit trail, which needs a bearer token and an API key together, with its status code,
    * headers and body.
    *
+   * <p>One security requirement that names two schemes, so a request carries both credentials.
+   *
    * <p>Tags: store <br>
    * Security: petStoreBearer and apiKeyHeader
    *
-   * <p>GET /store/audit One security requirement that names two schemes, so a request carries both
-   * credentials.
+   * <p>GET /store/audit
    *
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
    *     headers, request URL and retry decision.
@@ -3853,11 +3855,13 @@ public class StoreApi extends BaseApi implements StoreApiInterface {
   /**
    * Read a ledger entry, whose path parameter is named like a local of the generated method
    *
+   * <p>The query parameter has the wire name of a path parameter, and the path parameter is named
+   * path.
+   *
    * <p>Tags: store <br>
    * Security: petStoreBasic or petStoreBearer
    *
-   * <p>GET /store/ledgers/{accountId}/{path} The query parameter has the wire name of a path
-   * parameter, and the path parameter is named path.
+   * <p>GET /store/ledgers/{accountId}/{path}
    *
    * @param accountId (required)
    * @param pathParam (required)
@@ -3897,11 +3901,13 @@ public class StoreApi extends BaseApi implements StoreApiInterface {
    * Read a ledger entry, whose path parameter is named like a local of the generated method, with
    * its status code, headers and body.
    *
+   * <p>The query parameter has the wire name of a path parameter, and the path parameter is named
+   * path.
+   *
    * <p>Tags: store <br>
    * Security: petStoreBasic or petStoreBearer
    *
-   * <p>GET /store/ledgers/{accountId}/{path} The query parameter has the wire name of a path
-   * parameter, and the path parameter is named path.
+   * <p>GET /store/ledgers/{accountId}/{path}
    *
    * @param accountId (required)
    * @param pathParam (required)
@@ -4235,13 +4241,13 @@ public class StoreApi extends BaseApi implements StoreApiInterface {
   /**
    * Reads a memo from the server its path declares
    *
-   * <p>Tags: store
-   *
-   * <p>GET /store/memos/{memoId}
-   *
    * <p>Response 200 example: A short memo {@code {"memoId":"m1","text":"Restock on Friday"}}
    *
    * <p>Extension x-audience: internal-tools
+   *
+   * <p>Tags: store
+   *
+   * <p>GET /store/memos/{memoId}
    *
    * @param memoId The memo to address (required) Example — Example: {@code m1}
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
@@ -4272,13 +4278,13 @@ public class StoreApi extends BaseApi implements StoreApiInterface {
   /**
    * Reads a memo from the server its path declares, with its status code, headers and body.
    *
-   * <p>Tags: store
-   *
-   * <p>GET /store/memos/{memoId}
-   *
    * <p>Response 200 example: A short memo {@code {"memoId":"m1","text":"Restock on Friday"}}
    *
    * <p>Extension x-audience: internal-tools
+   *
+   * <p>Tags: store
+   *
+   * <p>GET /store/memos/{memoId}
    *
    * @param memoId The memo to address (required) Example — Example: {@code m1}
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
@@ -4377,13 +4383,13 @@ public class StoreApi extends BaseApi implements StoreApiInterface {
   /**
    * Reads a memo from the server its path declares
    *
-   * <p>Tags: store
-   *
-   * <p>GET /store/memos/{memoId}
-   *
    * <p>Response 200 example: A short memo {@code {"memoId":"m1","text":"Restock on Friday"}}
    *
    * <p>Extension x-audience: internal-tools
+   *
+   * <p>Tags: store
+   *
+   * <p>GET /store/memos/{memoId}
    *
    * @param memoId The memo to address (required) Example — Example: {@code m1}
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
@@ -4416,13 +4422,13 @@ public class StoreApi extends BaseApi implements StoreApiInterface {
   /**
    * Reads a memo from the server its path declares, with its status code, headers and body.
    *
-   * <p>Tags: store
-   *
-   * <p>GET /store/memos/{memoId}
-   *
    * <p>Response 200 example: A short memo {@code {"memoId":"m1","text":"Restock on Friday"}}
    *
    * <p>Extension x-audience: internal-tools
+   *
+   * <p>Tags: store
+   *
+   * <p>GET /store/memos/{memoId}
    *
    * @param memoId The memo to address (required) Example — Example: {@code m1}
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
@@ -6285,11 +6291,11 @@ public class StoreApi extends BaseApi implements StoreApiInterface {
   /**
    * Reads a workspace
    *
+   * <p>Response 200 example: Example {"accept":"*{@literal /}*"}
+   *
    * <p>Tags: store
    *
    * <p>GET /store/workspaces/{quote}
-   *
-   * <p>Response 200 example: Example {"accept":"*{@literal /}*"}
    *
    * @param quote (required)
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
@@ -6314,11 +6320,11 @@ public class StoreApi extends BaseApi implements StoreApiInterface {
   /**
    * Reads a workspace, with its status code, headers and body.
    *
+   * <p>Response 200 example: Example {"accept":"*{@literal /}*"}
+   *
    * <p>Tags: store
    *
    * <p>GET /store/workspaces/{quote}
-   *
-   * <p>Response 200 example: Example {"accept":"*{@literal /}*"}
    *
    * @param quote (required)
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
@@ -6488,10 +6494,11 @@ public class StoreApi extends BaseApi implements StoreApiInterface {
   /**
    * Checks that a memo exists with a HEAD request
    *
+   * <p>Revisions of one memo, read and changed with the less common HTTP methods.
+   *
    * <p>Tags: store
    *
-   * <p>HEAD /store/memos/{memoId}/revisions Revisions of one memo, read and changed with the less
-   * common HTTP methods.
+   * <p>HEAD /store/memos/{memoId}/revisions
    *
    * @param memoId The memo whose revisions are read or changed (required) Example — Example: {@code
    *     m1}
@@ -6516,10 +6523,11 @@ public class StoreApi extends BaseApi implements StoreApiInterface {
   /**
    * Checks that a memo exists with a HEAD request, with its status code, headers and body.
    *
+   * <p>Revisions of one memo, read and changed with the less common HTTP methods.
+   *
    * <p>Tags: store
    *
-   * <p>HEAD /store/memos/{memoId}/revisions Revisions of one memo, read and changed with the less
-   * common HTTP methods.
+   * <p>HEAD /store/memos/{memoId}/revisions
    *
    * @param memoId The memo whose revisions are read or changed (required) Example — Example: {@code
    *     m1}
@@ -6988,10 +6996,11 @@ public class StoreApi extends BaseApi implements StoreApiInterface {
   /**
    * Lists the methods a memo accepts with an OPTIONS request
    *
+   * <p>Revisions of one memo, read and changed with the less common HTTP methods.
+   *
    * <p>Tags: store
    *
-   * <p>OPTIONS /store/memos/{memoId}/revisions Revisions of one memo, read and changed with the
-   * less common HTTP methods.
+   * <p>OPTIONS /store/memos/{memoId}/revisions
    *
    * @param memoId The memo whose revisions are read or changed (required) Example — Example: {@code
    *     m1}
@@ -7017,10 +7026,11 @@ public class StoreApi extends BaseApi implements StoreApiInterface {
    * Lists the methods a memo accepts with an OPTIONS request, with its status code, headers and
    * body.
    *
+   * <p>Revisions of one memo, read and changed with the less common HTTP methods.
+   *
    * <p>Tags: store
    *
-   * <p>OPTIONS /store/memos/{memoId}/revisions Revisions of one memo, read and changed with the
-   * less common HTTP methods.
+   * <p>OPTIONS /store/memos/{memoId}/revisions
    *
    * @param memoId The memo whose revisions are read or changed (required) Example — Example: {@code
    *     m1}
@@ -7170,16 +7180,17 @@ public class StoreApi extends BaseApi implements StoreApiInterface {
   /**
    * Changes a memo with a PATCH request
    *
-   * <p>Tags: store
-   *
-   * <p>PATCH /store/memos/{memoId}/revisions Revisions of one memo, read and changed with the less
-   * common HTTP methods.
+   * <p>Revisions of one memo, read and changed with the less common HTTP methods.
    *
    * <p>Request body example: A short memo {@code {"memoId":"m1","text":"Restock on Friday"}}
    * Request body example: A memo kept as a file {@code https://example.com/memos/m1.json} Request
    * body example: A memo that names C:\{@literal u}sers\Nina and *{@literal /}* C:\{@literal
    * u}sers\Nina\*{@literal /}* Response 200 example: A short memo {@code
    * {"memoId":"m1","text":"Restock on Friday"}}
+   *
+   * <p>Tags: store
+   *
+   * <p>PATCH /store/memos/{memoId}/revisions
    *
    * @param memoId The memo whose revisions are read or changed (required) Example — Example: {@code
    *     m1}
@@ -7206,16 +7217,17 @@ public class StoreApi extends BaseApi implements StoreApiInterface {
   /**
    * Changes a memo with a PATCH request, with its status code, headers and body.
    *
-   * <p>Tags: store
-   *
-   * <p>PATCH /store/memos/{memoId}/revisions Revisions of one memo, read and changed with the less
-   * common HTTP methods.
+   * <p>Revisions of one memo, read and changed with the less common HTTP methods.
    *
    * <p>Request body example: A short memo {@code {"memoId":"m1","text":"Restock on Friday"}}
    * Request body example: A memo kept as a file {@code https://example.com/memos/m1.json} Request
    * body example: A memo that names C:\{@literal u}sers\Nina and *{@literal /}* C:\{@literal
    * u}sers\Nina\*{@literal /}* Response 200 example: A short memo {@code
    * {"memoId":"m1","text":"Restock on Friday"}}
+   *
+   * <p>Tags: store
+   *
+   * <p>PATCH /store/memos/{memoId}/revisions
    *
    * @param memoId The memo whose revisions are read or changed (required) Example — Example: {@code
    *     m1}
@@ -7849,10 +7861,12 @@ public class StoreApi extends BaseApi implements StoreApiInterface {
   /**
    * Reserve stock, answering with the existing or a new reservation
    *
+   * <p>Answers 200 with the existing Reservation, or 201 with a ReservationReceipt for a newly
+   * created one; the two success bodies have different schemas.
+   *
    * <p>Tags: store
    *
-   * <p>POST /store/reservation Answers 200 with the existing Reservation, or 201 with a
-   * ReservationReceipt for a newly created one; the two success bodies have different schemas.
+   * <p>POST /store/reservation
    *
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
    *     headers, request URL and retry decision.
@@ -7878,10 +7892,12 @@ public class StoreApi extends BaseApi implements StoreApiInterface {
    * Reserve stock, answering with the existing or a new reservation, with its status code, headers
    * and body.
    *
+   * <p>Answers 200 with the existing Reservation, or 201 with a ReservationReceipt for a newly
+   * created one; the two success bodies have different schemas.
+   *
    * <p>Tags: store
    *
-   * <p>POST /store/reservation Answers 200 with the existing Reservation, or 201 with a
-   * ReservationReceipt for a newly created one; the two success bodies have different schemas.
+   * <p>POST /store/reservation
    *
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
    *     headers, request URL and retry decision.
@@ -8488,12 +8504,12 @@ public class StoreApi extends BaseApi implements StoreApiInterface {
   /**
    * Submits a support ticket
    *
+   * <p>Request body example: A ticket that refers to an external schema URL. The first line of the
+   * description and its second line. {@code {}}
+   *
    * <p>Tags: store
    *
    * <p>POST /store/tickets
-   *
-   * <p>Request body example: A ticket that refers to an external schema URL. The first line of the
-   * description and its second line. {@code {}}
    *
    * @param submitTicket (required)
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
@@ -8525,12 +8541,12 @@ public class StoreApi extends BaseApi implements StoreApiInterface {
   /**
    * Submits a support ticket, with its status code, headers and body.
    *
+   * <p>Request body example: A ticket that refers to an external schema URL. The first line of the
+   * description and its second line. {@code {}}
+   *
    * <p>Tags: store
    *
    * <p>POST /store/tickets
-   *
-   * <p>Request body example: A ticket that refers to an external schema URL. The first line of the
-   * description and its second line. {@code {}}
    *
    * @param submitTicket (required)
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
@@ -9069,10 +9085,11 @@ public class StoreApi extends BaseApi implements StoreApiInterface {
   /**
    * Echoes a memo request with a TRACE request
    *
+   * <p>Revisions of one memo, read and changed with the less common HTTP methods.
+   *
    * <p>Tags: store
    *
-   * <p>TRACE /store/memos/{memoId}/revisions Revisions of one memo, read and changed with the less
-   * common HTTP methods.
+   * <p>TRACE /store/memos/{memoId}/revisions
    *
    * @param memoId The memo whose revisions are read or changed (required) Example — Example: {@code
    *     m1}
@@ -9097,10 +9114,11 @@ public class StoreApi extends BaseApi implements StoreApiInterface {
   /**
    * Echoes a memo request with a TRACE request, with its status code, headers and body.
    *
+   * <p>Revisions of one memo, read and changed with the less common HTTP methods.
+   *
    * <p>Tags: store
    *
-   * <p>TRACE /store/memos/{memoId}/revisions Revisions of one memo, read and changed with the less
-   * common HTTP methods.
+   * <p>TRACE /store/memos/{memoId}/revisions
    *
    * @param memoId The memo whose revisions are read or changed (required) Example — Example: {@code
    *     m1}

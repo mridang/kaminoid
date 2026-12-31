@@ -297,11 +297,13 @@ public interface PetApiInterface {
   /**
    * Add a label to a pet
    *
+   * <p>Adds one label to the pet. The same body is accepted as JSON or as an
+   * application/x-www-form-urlencoded form.
+   *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
-   * <p>POST /pet/{petId}/label Adds one label to the pet. The same body is accepted as JSON or as
-   * an application/x-www-form-urlencoded form.
+   * <p>POST /pet/{petId}/label
    *
    * @param petId (required)
    * @param petLabel (required)
@@ -315,11 +317,13 @@ public interface PetApiInterface {
   /**
    * Add a label to a pet, with its status code, headers and body.
    *
+   * <p>Adds one label to the pet. The same body is accepted as JSON or as an
+   * application/x-www-form-urlencoded form.
+   *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
-   * <p>POST /pet/{petId}/label Adds one label to the pet. The same body is accepted as JSON or as
-   * an application/x-www-form-urlencoded form.
+   * <p>POST /pet/{petId}/label
    *
    * @param petId (required)
    * @param petLabel (required)
@@ -376,11 +380,13 @@ public interface PetApiInterface {
   /**
    * Add a label to a pet
    *
+   * <p>Adds one label to the pet. The same body is accepted as JSON or as an
+   * application/x-www-form-urlencoded form.
+   *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
-   * <p>POST /pet/{petId}/label Adds one label to the pet. The same body is accepted as JSON or as
-   * an application/x-www-form-urlencoded form.
+   * <p>POST /pet/{petId}/label
    *
    * @param petId (required)
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
@@ -393,11 +399,13 @@ public interface PetApiInterface {
   /**
    * Add a label to a pet, with its status code, headers and body.
    *
+   * <p>Adds one label to the pet. The same body is accepted as JSON or as an
+   * application/x-www-form-urlencoded form.
+   *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
-   * <p>POST /pet/{petId}/label Adds one label to the pet. The same body is accepted as JSON or as
-   * an application/x-www-form-urlencoded form.
+   * <p>POST /pet/{petId}/label
    *
    * @param petId (required)
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
@@ -431,11 +439,13 @@ public interface PetApiInterface {
   /**
    * Add photos to the pet's gallery
    *
+   * <p>Uploads one or more photos with structured metadata. The metadata part is serialised as JSON
+   * within the multipart body.
+   *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
-   * <p>POST /pet/{petId}/photos Uploads one or more photos with structured metadata. The metadata
-   * part is serialised as JSON within the multipart body.
+   * <p>POST /pet/{petId}/photos
    *
    * @param petId (required)
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
@@ -449,11 +459,13 @@ public interface PetApiInterface {
   /**
    * Add photos to the pet's gallery, with its status code, headers and body.
    *
+   * <p>Uploads one or more photos with structured metadata. The metadata part is serialised as JSON
+   * within the multipart body.
+   *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
-   * <p>POST /pet/{petId}/photos Uploads one or more photos with structured metadata. The metadata
-   * part is serialised as JSON within the multipart body.
+   * <p>POST /pet/{petId}/photos
    *
    * @param petId (required)
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
@@ -771,11 +783,13 @@ public interface PetApiInterface {
   /**
    * Attach files in a multipart/mixed request
    *
+   * <p>Declares multipart/mixed so a declared multipart subtype other than form-data must reach the
+   * transport.
+   *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
-   * <p>POST /pet/{petId}/attachments Declares multipart/mixed so a declared multipart subtype other
-   * than form-data must reach the transport.
+   * <p>POST /pet/{petId}/attachments
    *
    * @param petId (required)
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
@@ -788,11 +802,13 @@ public interface PetApiInterface {
   /**
    * Attach files in a multipart/mixed request, with its status code, headers and body.
    *
+   * <p>Declares multipart/mixed so a declared multipart subtype other than form-data must reach the
+   * transport.
+   *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
-   * <p>POST /pet/{petId}/attachments Declares multipart/mixed so a declared multipart subtype other
-   * than form-data must reach the transport.
+   * <p>POST /pet/{petId}/attachments
    *
    * @param petId (required)
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
@@ -844,12 +860,14 @@ public interface PetApiInterface {
   /**
    * Upload an image whose content type the caller chooses
    *
+   * <p>The image part lists two content types, so the caller picks one (D297). The note part has a
+   * header with no fixed value, which the caller supplies (D298), and one header whose value the
+   * document fixes.
+   *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
-   * <p>POST /pet/{petId}/images The image part lists two content types, so the caller picks one
-   * (D297). The note part has a header with no fixed value, which the caller supplies (D298), and
-   * one header whose value the document fixes.
+   * <p>POST /pet/{petId}/images
    *
    * @param petId (required)
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
@@ -862,12 +880,14 @@ public interface PetApiInterface {
   /**
    * Upload an image whose content type the caller chooses, with its status code, headers and body.
    *
+   * <p>The image part lists two content types, so the caller picks one (D297). The note part has a
+   * header with no fixed value, which the caller supplies (D298), and one header whose value the
+   * document fixes.
+   *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
-   * <p>POST /pet/{petId}/images The image part lists two content types, so the caller picks one
-   * (D297). The note part has a header with no fixed value, which the caller supplies (D298), and
-   * one header whose value the document fixes.
+   * <p>POST /pet/{petId}/images
    *
    * @param petId (required)
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
@@ -957,10 +977,12 @@ public interface PetApiInterface {
   /**
    * Create an adoption request
    *
+   * <p>Requires the OAuth scopes `adoptions:write` of `adoptionAuth`.
+   *
    * <p>Tags: adoptions, pet <br>
    * Security: adoptionAuth (adoptions:write)
    *
-   * <p>POST /adoptions Requires the OAuth scopes `adoptions:write` of `adoptionAuth`.
+   * <p>POST /adoptions
    *
    * @param adoption (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
@@ -1105,10 +1127,12 @@ public interface PetApiInterface {
   /**
    * Deletes a pet
    *
+   * <p>Requires the OAuth scopes `pets:write` of `machineAuth`.
+   *
    * <p>Tags: pet <br>
    * Security: adminBasic or machineAuth (pets:write)
    *
-   * <p>DELETE /pet/{petId} Requires the OAuth scopes `pets:write` of `machineAuth`.
+   * <p>DELETE /pet/{petId}
    *
    * @param petId Pet id to delete (required)
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
@@ -1218,11 +1242,13 @@ public interface PetApiInterface {
   /**
    * Download a vet document
    *
+   * <p>Returns the raw document bytes as an octet-stream. The original MIME type is communicated
+   * via the Content-Type response header.
+   *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
-   * <p>GET /pet/{petId}/documents/{documentId} Returns the raw document bytes as an octet-stream.
-   * The original MIME type is communicated via the Content-Type response header.
+   * <p>GET /pet/{petId}/documents/{documentId}
    *
    * @param petId (required)
    * @param documentId (required)
@@ -1238,11 +1264,13 @@ public interface PetApiInterface {
   /**
    * Download a vet document, with its status code, headers and body.
    *
+   * <p>Returns the raw document bytes as an octet-stream. The original MIME type is communicated
+   * via the Content-Type response header.
+   *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
-   * <p>GET /pet/{petId}/documents/{documentId} Returns the raw document bytes as an octet-stream.
-   * The original MIME type is communicated via the Content-Type response header.
+   * <p>GET /pet/{petId}/documents/{documentId}
    *
    * @param petId (required)
    * @param documentId (required)
@@ -2155,10 +2183,12 @@ public interface PetApiInterface {
   /**
    * Get the pet's profile photo
    *
+   * <p>Returns the raw image bytes of the pet's current avatar.
+   *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
-   * <p>GET /pet/{petId}/avatar Returns the raw image bytes of the pet's current avatar.
+   * <p>GET /pet/{petId}/avatar
    *
    * @param petId (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
@@ -2172,10 +2202,12 @@ public interface PetApiInterface {
   /**
    * Get the pet's profile photo, with its status code, headers and body.
    *
+   * <p>Returns the raw image bytes of the pet's current avatar.
+   *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
-   * <p>GET /pet/{petId}/avatar Returns the raw image bytes of the pet's current avatar.
+   * <p>GET /pet/{petId}/avatar
    *
    * @param petId (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
@@ -2267,11 +2299,13 @@ public interface PetApiInterface {
   /**
    * Get the pet's avatar thumbnail as base64
    *
+   * <p>Returns a compact base64-encoded thumbnail suitable for embedding directly in mobile UI
+   * without a separate image request.
+   *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
-   * <p>GET /pet/{petId}/avatar/thumbnail Returns a compact base64-encoded thumbnail suitable for
-   * embedding directly in mobile UI without a separate image request.
+   * <p>GET /pet/{petId}/avatar/thumbnail
    *
    * @param petId (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
@@ -2285,11 +2319,13 @@ public interface PetApiInterface {
   /**
    * Get the pet's avatar thumbnail as base64, with its status code, headers and body.
    *
+   * <p>Returns a compact base64-encoded thumbnail suitable for embedding directly in mobile UI
+   * without a separate image request.
+   *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
-   * <p>GET /pet/{petId}/avatar/thumbnail Returns a compact base64-encoded thumbnail suitable for
-   * embedding directly in mobile UI without a separate image request.
+   * <p>GET /pet/{petId}/avatar/thumbnail
    *
    * @param petId (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
@@ -2381,11 +2417,13 @@ public interface PetApiInterface {
   /**
    * Find pet by ID
    *
+   * <p>Returns a single pet
+   *
    * <p>Tags: pet <br>
    * Deprecated: yes <br>
    * Security: petStoreBasic or petStoreBearer
    *
-   * <p>GET /pet/{petId} Returns a single pet
+   * <p>GET /pet/{petId}
    *
    * @param petId ID of pet to return # A line that starts with a hash mark, which a comment reads
    *     as a marker. A line that closes *_/ early, and one that holds """ triple quotes. (required)
@@ -2409,11 +2447,13 @@ public interface PetApiInterface {
   /**
    * Find pet by ID, with its status code, headers and body.
    *
+   * <p>Returns a single pet
+   *
    * <p>Tags: pet <br>
    * Deprecated: yes <br>
    * Security: petStoreBasic or petStoreBearer
    *
-   * <p>GET /pet/{petId} Returns a single pet
+   * <p>GET /pet/{petId}
    *
    * @param petId ID of pet to return # A line that starts with a hash mark, which a comment reads
    *     as a marker. A line that closes *_/ early, and one that holds """ triple quotes. (required)
@@ -2493,11 +2533,13 @@ public interface PetApiInterface {
   /**
    * Find pet by ID
    *
+   * <p>Returns a single pet
+   *
    * <p>Tags: pet <br>
    * Deprecated: yes <br>
    * Security: petStoreBasic or petStoreBearer
    *
-   * <p>GET /pet/{petId} Returns a single pet
+   * <p>GET /pet/{petId}
    *
    * @param petId ID of pet to return # A line that starts with a hash mark, which a comment reads
    *     as a marker. A line that closes *_/ early, and one that holds """ triple quotes. (required)
@@ -2521,11 +2563,13 @@ public interface PetApiInterface {
   /**
    * Find pet by ID, with its status code, headers and body.
    *
+   * <p>Returns a single pet
+   *
    * <p>Tags: pet <br>
    * Deprecated: yes <br>
    * Security: petStoreBasic or petStoreBearer
    *
-   * <p>GET /pet/{petId} Returns a single pet
+   * <p>GET /pet/{petId}
    *
    * @param petId ID of pet to return # A line that starts with a hash mark, which a comment reads
    *     as a marker. A line that closes *_/ early, and one that holds """ triple quotes. (required)
@@ -2893,14 +2937,16 @@ public interface PetApiInterface {
   /**
    * Get the pet's passport
    *
+   * <p>Returns a single JSON document combining the pet's profile with an embedded base64 thumbnail
+   * and base64-encoded scans of each passport page, suitable for mobile clients that prefer a
+   * single-request workflow. Pre-release (beta): this operation can change or be removed without
+   * notice.
+   *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer <br>
    * Extensions: x-fern-availability="beta"
    *
-   * <p>GET /pet/{petId}/passport Returns a single JSON document combining the pet's profile with an
-   * embedded base64 thumbnail and base64-encoded scans of each passport page, suitable for mobile
-   * clients that prefer a single-request workflow. Pre-release (beta): this operation can change or
-   * be removed without notice.
+   * <p>GET /pet/{petId}/passport
    *
    * @param petId (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
@@ -2914,14 +2960,16 @@ public interface PetApiInterface {
   /**
    * Get the pet's passport, with its status code, headers and body.
    *
+   * <p>Returns a single JSON document combining the pet's profile with an embedded base64 thumbnail
+   * and base64-encoded scans of each passport page, suitable for mobile clients that prefer a
+   * single-request workflow. Pre-release (beta): this operation can change or be removed without
+   * notice.
+   *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer <br>
    * Extensions: x-fern-availability="beta"
    *
-   * <p>GET /pet/{petId}/passport Returns a single JSON document combining the pet's profile with an
-   * embedded base64 thumbnail and base64-encoded scans of each passport page, suitable for mobile
-   * clients that prefer a single-request workflow. Pre-release (beta): this operation can change or
-   * be removed without notice.
+   * <p>GET /pet/{petId}/passport
    *
    * @param petId (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
@@ -3058,11 +3106,13 @@ public interface PetApiInterface {
   /**
    * Get a photo or its metadata
    *
+   * <p>Returns the raw image bytes or JSON metadata depending on the Accept header sent by the
+   * client.
+   *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
-   * <p>GET /pet/{petId}/photos/{photoId} Returns the raw image bytes or JSON metadata depending on
-   * the Accept header sent by the client.
+   * <p>GET /pet/{petId}/photos/{photoId}
    *
    * @param petId (required)
    * @param photoId (required)
@@ -3077,11 +3127,13 @@ public interface PetApiInterface {
   /**
    * Get a photo or its metadata, with its status code, headers and body.
    *
+   * <p>Returns the raw image bytes or JSON metadata depending on the Accept header sent by the
+   * client.
+   *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
-   * <p>GET /pet/{petId}/photos/{photoId} Returns the raw image bytes or JSON metadata depending on
-   * the Accept header sent by the client.
+   * <p>GET /pet/{petId}/photos/{photoId}
    *
    * @param petId (required)
    * @param photoId (required)
@@ -3179,11 +3231,13 @@ public interface PetApiInterface {
   /**
    * Get a photo or its metadata
    *
+   * <p>Returns the raw image bytes or JSON metadata depending on the Accept header sent by the
+   * client.
+   *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
-   * <p>GET /pet/{petId}/photos/{photoId} Returns the raw image bytes or JSON metadata depending on
-   * the Accept header sent by the client.
+   * <p>GET /pet/{petId}/photos/{photoId}
    *
    * @param petId (required)
    * @param photoId (required)
@@ -3198,11 +3252,13 @@ public interface PetApiInterface {
   /**
    * Get a photo or its metadata, with its status code, headers and body.
    *
+   * <p>Returns the raw image bytes or JSON metadata depending on the Accept header sent by the
+   * client.
+   *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
-   * <p>GET /pet/{petId}/photos/{photoId} Returns the raw image bytes or JSON metadata depending on
-   * the Accept header sent by the client.
+   * <p>GET /pet/{petId}/photos/{photoId}
    *
    * @param petId (required)
    * @param photoId (required)
@@ -3301,11 +3357,13 @@ public interface PetApiInterface {
   /**
    * Get a photo or its metadata
    *
+   * <p>Returns the raw image bytes or JSON metadata depending on the Accept header sent by the
+   * client.
+   *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
-   * <p>GET /pet/{petId}/photos/{photoId} Returns the raw image bytes or JSON metadata depending on
-   * the Accept header sent by the client.
+   * <p>GET /pet/{petId}/photos/{photoId}
    *
    * @param petId (required)
    * @param photoId (required)
@@ -3320,11 +3378,13 @@ public interface PetApiInterface {
   /**
    * Get a photo or its metadata, with its status code, headers and body.
    *
+   * <p>Returns the raw image bytes or JSON metadata depending on the Accept header sent by the
+   * client.
+   *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
-   * <p>GET /pet/{petId}/photos/{photoId} Returns the raw image bytes or JSON metadata depending on
-   * the Accept header sent by the client.
+   * <p>GET /pet/{petId}/photos/{photoId}
    *
    * @param petId (required)
    * @param photoId (required)
@@ -3381,13 +3441,15 @@ public interface PetApiInterface {
   /**
    * Get a {@literal <}plain{@literal >} "text" summary {@literal &} it's short
    *
+   * <p>Returns '''plain''' text for /pets/#{id} and {@literal <}b{@literal >} {@literal &} "c" it's
+   * done
+   *
+   * <p>Response 200 example: Example {@code hello}
+   *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
-   * <p>GET /pet/{petId}/summary/{asOf} Returns '''plain''' text for /pets/#{id} and {@literal
-   * <}b{@literal >} {@literal &} "c" it's done
-   *
-   * <p>Response 200 example: Example {@code hello}
+   * <p>GET /pet/{petId}/summary/{asOf}
    *
    * @param petId (required)
    * @param asOf Summary date, sent as a matrix-style path segment (required)
@@ -3403,13 +3465,15 @@ public interface PetApiInterface {
    * Get a {@literal <}plain{@literal >} "text" summary {@literal &} it's short, with its status
    * code, headers and body.
    *
+   * <p>Returns '''plain''' text for /pets/#{id} and {@literal <}b{@literal >} {@literal &} "c" it's
+   * done
+   *
+   * <p>Response 200 example: Example {@code hello}
+   *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
-   * <p>GET /pet/{petId}/summary/{asOf} Returns '''plain''' text for /pets/#{id} and {@literal
-   * <}b{@literal >} {@literal &} "c" it's done
-   *
-   * <p>Response 200 example: Example {@code hello}
+   * <p>GET /pet/{petId}/summary/{asOf}
    *
    * @param petId (required)
    * @param asOf Summary date, sent as a matrix-style path segment (required)
@@ -5786,11 +5850,15 @@ public interface PetApiInterface {
   /**
    * Reads a pet as a machine client
    *
+   * <p>Requires the pets:read scope of the machine scheme; deletePet requires pets:write of the
+   * same scheme.
+   *
+   * <p>Requires the OAuth scopes `pets:read` of `machineAuth`.
+   *
    * <p>Tags: pet <br>
    * Security: machineAuth (pets:read)
    *
-   * <p>GET /pet/{petId}/machine-read Requires the pets:read scope of the machine scheme; deletePet
-   * requires pets:write of the same scheme. Requires the OAuth scopes `pets:read` of `machineAuth`.
+   * <p>GET /pet/{petId}/machine-read
    *
    * @param petId (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
@@ -5804,11 +5872,13 @@ public interface PetApiInterface {
   /**
    * Reads a pet as a machine client, with its status code, headers and body.
    *
+   * <p>Requires the pets:read scope of the machine scheme; deletePet requires pets:write of the
+   * same scheme.
+   *
    * <p>Tags: pet <br>
    * Security: machineAuth (pets:read)
    *
-   * <p>GET /pet/{petId}/machine-read Requires the pets:read scope of the machine scheme; deletePet
-   * requires pets:write of the same scheme.
+   * <p>GET /pet/{petId}/machine-read
    *
    * @param petId (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
@@ -6312,13 +6382,15 @@ public interface PetApiInterface {
   /**
    * Set the pet's profile photo
    *
+   * <p>Accepts either raw image bytes (image/jpeg or image/png) or a JSON envelope carrying a
+   * base64-encoded image for clients that prefer a JSON-only workflow. # A line that starts with a
+   * hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds
+   * """ triple quotes.
+   *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
-   * <p>PUT /pet/{petId}/avatar Accepts either raw image bytes (image/jpeg or image/png) or a JSON
-   * envelope carrying a base64-encoded image for clients that prefer a JSON-only workflow. # A line
-   * that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early,
-   * and one that holds """ triple quotes.
+   * <p>PUT /pet/{petId}/avatar
    *
    * @param petId (required)
    * @param setPetAvatarRequest (required)
@@ -6333,13 +6405,15 @@ public interface PetApiInterface {
   /**
    * Set the pet's profile photo, with its status code, headers and body.
    *
+   * <p>Accepts either raw image bytes (image/jpeg or image/png) or a JSON envelope carrying a
+   * base64-encoded image for clients that prefer a JSON-only workflow. # A line that starts with a
+   * hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds
+   * """ triple quotes.
+   *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
-   * <p>PUT /pet/{petId}/avatar Accepts either raw image bytes (image/jpeg or image/png) or a JSON
-   * envelope carrying a base64-encoded image for clients that prefer a JSON-only workflow. # A line
-   * that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early,
-   * and one that holds """ triple quotes.
+   * <p>PUT /pet/{petId}/avatar
    *
    * @param petId (required)
    * @param setPetAvatarRequest (required)
@@ -6437,13 +6511,15 @@ public interface PetApiInterface {
   /**
    * Set the pet's profile photo
    *
+   * <p>Accepts either raw image bytes (image/jpeg or image/png) or a JSON envelope carrying a
+   * base64-encoded image for clients that prefer a JSON-only workflow. # A line that starts with a
+   * hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds
+   * """ triple quotes.
+   *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
-   * <p>PUT /pet/{petId}/avatar Accepts either raw image bytes (image/jpeg or image/png) or a JSON
-   * envelope carrying a base64-encoded image for clients that prefer a JSON-only workflow. # A line
-   * that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early,
-   * and one that holds """ triple quotes.
+   * <p>PUT /pet/{petId}/avatar
    *
    * @param petId (required)
    * @param body (required)
@@ -6457,13 +6533,15 @@ public interface PetApiInterface {
   /**
    * Set the pet's profile photo, with its status code, headers and body.
    *
+   * <p>Accepts either raw image bytes (image/jpeg or image/png) or a JSON envelope carrying a
+   * base64-encoded image for clients that prefer a JSON-only workflow. # A line that starts with a
+   * hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds
+   * """ triple quotes.
+   *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
-   * <p>PUT /pet/{petId}/avatar Accepts either raw image bytes (image/jpeg or image/png) or a JSON
-   * envelope carrying a base64-encoded image for clients that prefer a JSON-only workflow. # A line
-   * that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early,
-   * and one that holds """ triple quotes.
+   * <p>PUT /pet/{petId}/avatar
    *
    * @param petId (required)
    * @param body (required)
@@ -6561,13 +6639,15 @@ public interface PetApiInterface {
   /**
    * Set the pet's profile photo
    *
+   * <p>Accepts either raw image bytes (image/jpeg or image/png) or a JSON envelope carrying a
+   * base64-encoded image for clients that prefer a JSON-only workflow. # A line that starts with a
+   * hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds
+   * """ triple quotes.
+   *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
-   * <p>PUT /pet/{petId}/avatar Accepts either raw image bytes (image/jpeg or image/png) or a JSON
-   * envelope carrying a base64-encoded image for clients that prefer a JSON-only workflow. # A line
-   * that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early,
-   * and one that holds """ triple quotes.
+   * <p>PUT /pet/{petId}/avatar
    *
    * @param petId (required)
    * @param body (required)
@@ -6581,13 +6661,15 @@ public interface PetApiInterface {
   /**
    * Set the pet's profile photo, with its status code, headers and body.
    *
+   * <p>Accepts either raw image bytes (image/jpeg or image/png) or a JSON envelope carrying a
+   * base64-encoded image for clients that prefer a JSON-only workflow. # A line that starts with a
+   * hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds
+   * """ triple quotes.
+   *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
-   * <p>PUT /pet/{petId}/avatar Accepts either raw image bytes (image/jpeg or image/png) or a JSON
-   * envelope carrying a base64-encoded image for clients that prefer a JSON-only workflow. # A line
-   * that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early,
-   * and one that holds """ triple quotes.
+   * <p>PUT /pet/{petId}/avatar
    *
    * @param petId (required)
    * @param body (required)
@@ -6687,11 +6769,13 @@ public interface PetApiInterface {
   /**
    * Set the pet's avatar thumbnail as base64
    *
+   * <p>Accepts either a single base64-encoded thumbnail or an array of candidates; the server
+   * selects the most suitable one.
+   *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
-   * <p>PUT /pet/{petId}/avatar/thumbnail Accepts either a single base64-encoded thumbnail or an
-   * array of candidates; the server selects the most suitable one.
+   * <p>PUT /pet/{petId}/avatar/thumbnail
    *
    * @param petId (required)
    * @param setPetAvatarThumbnailRequest (required)
@@ -6708,11 +6792,13 @@ public interface PetApiInterface {
   /**
    * Set the pet's avatar thumbnail as base64, with its status code, headers and body.
    *
+   * <p>Accepts either a single base64-encoded thumbnail or an array of candidates; the server
+   * selects the most suitable one.
+   *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
-   * <p>PUT /pet/{petId}/avatar/thumbnail Accepts either a single base64-encoded thumbnail or an
-   * array of candidates; the server selects the most suitable one.
+   * <p>PUT /pet/{petId}/avatar/thumbnail
    *
    * @param petId (required)
    * @param setPetAvatarThumbnailRequest (required)
@@ -6774,12 +6860,14 @@ public interface PetApiInterface {
   /**
    * Update a pet's notification preferences
    *
+   * <p>Submits preferences as an application/x-www-form-urlencoded form. Used to exercise
+   * array-field (repeated-key) serialization and optional-field omission so the wire bytes are
+   * identical across every SDK.
+   *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
-   * <p>POST /pet/{petId}/preferences Submits preferences as an application/x-www-form-urlencoded
-   * form. Used to exercise array-field (repeated-key) serialization and optional-field omission so
-   * the wire bytes are identical across every SDK.
+   * <p>POST /pet/{petId}/preferences
    *
    * @param petId (required)
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
@@ -6793,12 +6881,14 @@ public interface PetApiInterface {
   /**
    * Update a pet's notification preferences, with its status code, headers and body.
    *
+   * <p>Submits preferences as an application/x-www-form-urlencoded form. Used to exercise
+   * array-field (repeated-key) serialization and optional-field omission so the wire bytes are
+   * identical across every SDK.
+   *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
-   * <p>POST /pet/{petId}/preferences Submits preferences as an application/x-www-form-urlencoded
-   * form. Used to exercise array-field (repeated-key) serialization and optional-field omission so
-   * the wire bytes are identical across every SDK.
+   * <p>POST /pet/{petId}/preferences
    *
    * @param petId (required)
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
@@ -7054,11 +7144,12 @@ public interface PetApiInterface {
   /**
    * Update a part of a pet's profile
    *
+   * <p>A property that is left out keeps its value, and a property that is null is cleared.
+   *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
-   * <p>PATCH /pet/{petId}/profile A property that is left out keeps its value, and a property that
-   * is null is cleared.
+   * <p>PATCH /pet/{petId}/profile
    *
    * @param petId ID of the pet to update (required)
    * @param petProfileUpdate (required)
@@ -7072,11 +7163,12 @@ public interface PetApiInterface {
   /**
    * Update a part of a pet's profile, with its status code, headers and body.
    *
+   * <p>A property that is left out keeps its value, and a property that is null is cleared.
+   *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
-   * <p>PATCH /pet/{petId}/profile A property that is left out keeps its value, and a property that
-   * is null is cleared.
+   * <p>PATCH /pet/{petId}/profile
    *
    * @param petId ID of the pet to update (required)
    * @param petProfileUpdate (required)
@@ -7132,11 +7224,13 @@ public interface PetApiInterface {
   /**
    * Upload the pet's adoption certificate
    *
+   * <p>Attaches a single adoption certificate document. No metadata fields are required alongside
+   * the file.
+   *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
-   * <p>POST /pet/{petId}/certificate Attaches a single adoption certificate document. No metadata
-   * fields are required alongside the file.
+   * <p>POST /pet/{petId}/certificate
    *
    * @param petId (required)
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
@@ -7150,11 +7244,13 @@ public interface PetApiInterface {
   /**
    * Upload the pet's adoption certificate, with its status code, headers and body.
    *
+   * <p>Attaches a single adoption certificate document. No metadata fields are required alongside
+   * the file.
+   *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
-   * <p>POST /pet/{petId}/certificate Attaches a single adoption certificate document. No metadata
-   * fields are required alongside the file.
+   * <p>POST /pet/{petId}/certificate
    *
    * @param petId (required)
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
@@ -7209,12 +7305,13 @@ public interface PetApiInterface {
   /**
    * Attach a vet document or health record
    *
+   * <p>Accepts either a multipart upload with document classification fields, or a raw octet-stream
+   * for server-to-server and CLI clients that prefer to stream bytes directly.
+   *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
-   * <p>POST /pet/{petId}/documents Accepts either a multipart upload with document classification
-   * fields, or a raw octet-stream for server-to-server and CLI clients that prefer to stream bytes
-   * directly.
+   * <p>POST /pet/{petId}/documents
    *
    * @param petId (required)
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
@@ -7228,12 +7325,13 @@ public interface PetApiInterface {
   /**
    * Attach a vet document or health record, with its status code, headers and body.
    *
+   * <p>Accepts either a multipart upload with document classification fields, or a raw octet-stream
+   * for server-to-server and CLI clients that prefer to stream bytes directly.
+   *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
-   * <p>POST /pet/{petId}/documents Accepts either a multipart upload with document classification
-   * fields, or a raw octet-stream for server-to-server and CLI clients that prefer to stream bytes
-   * directly.
+   * <p>POST /pet/{petId}/documents
    *
    * @param petId (required)
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
@@ -7329,12 +7427,13 @@ public interface PetApiInterface {
   /**
    * Attach a vet document or health record
    *
+   * <p>Accepts either a multipart upload with document classification fields, or a raw octet-stream
+   * for server-to-server and CLI clients that prefer to stream bytes directly.
+   *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
-   * <p>POST /pet/{petId}/documents Accepts either a multipart upload with document classification
-   * fields, or a raw octet-stream for server-to-server and CLI clients that prefer to stream bytes
-   * directly.
+   * <p>POST /pet/{petId}/documents
    *
    * @param petId (required)
    * @param body (required)
@@ -7350,12 +7449,13 @@ public interface PetApiInterface {
   /**
    * Attach a vet document or health record, with its status code, headers and body.
    *
+   * <p>Accepts either a multipart upload with document classification fields, or a raw octet-stream
+   * for server-to-server and CLI clients that prefer to stream bytes directly.
+   *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
-   * <p>POST /pet/{petId}/documents Accepts either a multipart upload with document classification
-   * fields, or a raw octet-stream for server-to-server and CLI clients that prefer to stream bytes
-   * directly.
+   * <p>POST /pet/{petId}/documents
    *
    * @param petId (required)
    * @param body (required)
@@ -7494,11 +7594,13 @@ public interface PetApiInterface {
   /**
    * Upload a scan of the pet's paperwork
    *
+   * <p>Accepts the scan in any image format and returns the processed scan in whatever format the
+   * server chooses.
+   *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
-   * <p>PUT /pet/{petId}/scan Accepts the scan in any image format and returns the processed scan in
-   * whatever format the server chooses.
+   * <p>PUT /pet/{petId}/scan
    *
    * @param petId (required)
    * @param body The scanned paperwork (required)
@@ -7568,11 +7670,13 @@ public interface PetApiInterface {
   /**
    * Upload a scan of the pet's paperwork, with its status code, headers and body.
    *
+   * <p>Accepts the scan in any image format and returns the processed scan in whatever format the
+   * server chooses.
+   *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
-   * <p>PUT /pet/{petId}/scan Accepts the scan in any image format and returns the processed scan in
-   * whatever format the server chooses.
+   * <p>PUT /pet/{petId}/scan
    *
    * @param petId (required)
    * @param body The scanned paperwork (required)

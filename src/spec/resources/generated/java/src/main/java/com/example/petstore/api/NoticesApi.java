@@ -158,12 +158,12 @@ public class NoticesApi extends BaseApi implements NoticesApiInterface {
   /**
    * Acknowledge a notice
    *
+   * <p>Response 200 example: Example {@code {"ok":true,"hosts":"see [Mozilla's code of conduct
+   * enforcement ladder][Mozilla CoC]"}}
+   *
    * <p>Tags: notices
    *
    * <p>POST /notices/acknowledgement
-   *
-   * <p>Response 200 example: Example {@code {"ok":true,"hosts":"see [Mozilla's code of conduct
-   * enforcement ladder][Mozilla CoC]"}}
    *
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
    *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -187,12 +187,12 @@ public class NoticesApi extends BaseApi implements NoticesApiInterface {
   /**
    * Acknowledge a notice, with its status code, headers and body.
    *
+   * <p>Response 200 example: Example {@code {"ok":true,"hosts":"see [Mozilla's code of conduct
+   * enforcement ladder][Mozilla CoC]"}}
+   *
    * <p>Tags: notices
    *
    * <p>POST /notices/acknowledgement
-   *
-   * <p>Response 200 example: Example {@code {"ok":true,"hosts":"see [Mozilla's code of conduct
-   * enforcement ladder][Mozilla CoC]"}}
    *
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
    *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.

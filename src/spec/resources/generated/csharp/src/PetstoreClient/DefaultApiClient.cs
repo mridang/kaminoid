@@ -959,6 +959,7 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
             noRedirect,
             noDefaultHeaders ? [] : _transportOptions.DefaultHeaders,
             refreshHeaders,
+            null,
             timeout,
             maxRetries,
             null,
@@ -1025,6 +1026,45 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
             noRedirect,
             WithoutHeaders(_transportOptions.DefaultHeaders, omitDefaultHeaders),
             refreshHeaders,
+            null,
+            timeout,
+            maxRetries,
+            onRetry,
+            plainBody,
+            shouldRetry,
+            cancellationToken
+        );
+    }
+
+    /// <summary>
+    /// The buffered call of the generated operations whose credential is part of the URL:
+    /// <paramref name="refreshUrl"/> gives the URL of each retry, right after its headers are renewed.
+    /// </summary>
+    internal global::System.Threading.Tasks.Task<ApiHttpResponse> SendCallAsync(
+        string method,
+        Uri url,
+        Dictionary<string, string> headers,
+        object? body,
+        IReadOnlyList<string> omitDefaultHeaders,
+        Func<global::System.Threading.Tasks.Task<Dictionary<string, string>>>? refreshHeaders,
+        Func<Uri>? refreshUrl,
+        int? timeout,
+        int? maxRetries,
+        Action<RetryInfo>? onRetry,
+        Func<object?>? plainBody,
+        Func<RetryInfo, bool, bool>? shouldRetry,
+        CancellationToken cancellationToken
+    )
+    {
+        return SendEnteredAsync(
+            method,
+            url,
+            headers,
+            body,
+            false,
+            WithoutHeaders(_transportOptions.DefaultHeaders, omitDefaultHeaders),
+            refreshHeaders,
+            refreshUrl,
             timeout,
             maxRetries,
             onRetry,
@@ -1042,6 +1082,7 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
         bool noRedirect,
         IEnumerable<KeyValuePair<string, string>> defaultHeaders,
         Func<global::System.Threading.Tasks.Task<Dictionary<string, string>>>? refreshHeaders,
+        Func<Uri>? refreshUrl,
         int? timeout,
         int? maxRetries,
         Action<RetryInfo>? onRetry,
@@ -1068,6 +1109,7 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
                     noRedirect,
                     defaultHeaders,
                     refreshHeaders,
+                    refreshUrl,
                     timeout,
                     maxRetries,
                     onRetry,
@@ -1120,6 +1162,7 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
         bool noRedirect,
         IEnumerable<KeyValuePair<string, string>> defaultHeaders,
         Func<global::System.Threading.Tasks.Task<Dictionary<string, string>>>? refreshHeaders,
+        Func<Uri>? refreshUrl,
         int? timeout,
         int? maxRetries,
         Action<RetryInfo>? onRetry,
@@ -1134,15 +1177,16 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
             headers,
             body,
             refreshHeaders,
+            refreshUrl,
             timeout,
             maxRetries,
             onRetry,
             plainBody,
             shouldRetry,
-            (attemptHeaders, attemptBody, timeoutSource, state, timeoutToken) =>
+            (attemptUrl, attemptHeaders, attemptBody, timeoutSource, state, timeoutToken) =>
                 SendAttemptAsync(
                     method,
-                    url,
+                    attemptUrl,
                     attemptHeaders,
                     attemptBody,
                     noRedirect,
@@ -1166,7 +1210,8 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
     /// before it was compressed: it is sent once in place of a compressed body that the server refuses,
     /// at once, and that is no retry (D963). <paramref name="shouldRetry"/> is
     /// asked before each retry that is still possible, before <paramref name="onRetry"/> is told of
-    /// it, and its answer replaces the rule of the SDK (D1101).
+    /// it, and its answer replaces the rule of the SDK (D1101). <paramref name="refreshUrl"/> gives the
+    /// URL of each retry once its headers are renewed, or is null to send it to <paramref name="url"/>.
     /// </summary>
     private async global::System.Threading.Tasks.Task<T> SendWithRetriesAsync<T>(
         string method,
@@ -1174,12 +1219,14 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
         Dictionary<string, string> headers,
         object? body,
         Func<global::System.Threading.Tasks.Task<Dictionary<string, string>>>? refreshHeaders,
+        Func<Uri>? refreshUrl,
         int? timeout,
         int? maxRetries,
         Action<RetryInfo>? onRetry,
         Func<object?>? plainBody,
         Func<RetryInfo, bool, bool>? shouldRetry,
         Func<
+            Uri,
             Dictionary<string, string>,
             object?,
             CancellationTokenSource?,
@@ -1239,7 +1286,7 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
             System.Runtime.ExceptionServices.ExceptionDispatchInfo? failure = null;
             try
             {
-                T result = await send(attemptHeaders, body, timeoutSource, state, timeoutToken)
+                T result = await send(url, attemptHeaders, body, timeoutSource, state, timeoutToken)
                     .ConfigureAwait(false);
                 if (plainBody is not null && statusOf(result) == 415)
                 {
@@ -1332,6 +1379,7 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
                     try
                     {
                         attemptHeaders = await refreshHeaders().ConfigureAwait(false);
+                        url = refreshUrl?.Invoke() ?? url;
                     }
                     catch (Errors.OpenAPIException)
                     {
@@ -2198,13 +2246,52 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
     }
 
     /// <inheritdoc/>
-    public async global::System.Threading.Tasks.Task<ApiStreamResponse> SendStreamingAsync(
+    public global::System.Threading.Tasks.Task<ApiStreamResponse> SendStreamingAsync(
         string method,
         Uri url,
         Dictionary<string, string> headers,
         object? body,
         IReadOnlyList<string> omitDefaultHeaders,
         Func<global::System.Threading.Tasks.Task<Dictionary<string, string>>>? refreshHeaders,
+        int? timeout,
+        int? maxRetries,
+        int? idleTimeout,
+        Action<RetryInfo>? onRetry,
+        Func<object?>? plainBody,
+        Func<RetryInfo, bool, bool>? shouldRetry,
+        CancellationToken cancellationToken
+    )
+    {
+        return OpenCallAsync(
+            method,
+            url,
+            headers,
+            body,
+            omitDefaultHeaders,
+            refreshHeaders,
+            null,
+            timeout,
+            maxRetries,
+            idleTimeout,
+            onRetry,
+            plainBody,
+            shouldRetry,
+            cancellationToken
+        );
+    }
+
+    /// <summary>
+    /// The streaming call of the generated operations: <paramref name="refreshUrl"/> gives the URL of
+    /// each retry, right after its headers are renewed, or is null to send it to <paramref name="url"/>.
+    /// </summary>
+    internal async global::System.Threading.Tasks.Task<ApiStreamResponse> OpenCallAsync(
+        string method,
+        Uri url,
+        Dictionary<string, string> headers,
+        object? body,
+        IReadOnlyList<string> omitDefaultHeaders,
+        Func<global::System.Threading.Tasks.Task<Dictionary<string, string>>>? refreshHeaders,
+        Func<Uri>? refreshUrl,
         int? timeout,
         int? maxRetries,
         int? idleTimeout,
@@ -2239,15 +2326,16 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
                     headers,
                     body,
                     refreshHeaders,
+                    refreshUrl,
                     timeout,
                     maxRetries,
                     onRetry,
                     plainBody,
                     shouldRetry,
-                    (attemptHeaders, attemptBody, timeoutSource, state, timeoutToken) =>
+                    (attemptUrl, attemptHeaders, attemptBody, timeoutSource, state, timeoutToken) =>
                         OpenStreamAttemptAsync(
                             method,
-                            url,
+                            attemptUrl,
                             attemptHeaders,
                             attemptBody,
                             WithoutHeaders(_transportOptions.DefaultHeaders, omitDefaultHeaders),

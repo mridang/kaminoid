@@ -210,7 +210,7 @@ public abstract class BaseApi
     /// </summary>
     /// <param name="method">The HTTP method.</param>
     /// <param name="path">The request path, or a full URL for a per-operation server.</param>
-    /// <param name="queryParams">The query parameters; authentication parameters are added to it.</param>
+    /// <param name="queryParams">The query parameters.</param>
     /// <param name="headerParams">The operation's header parameters.</param>
     /// <param name="body">The request body, or null.</param>
     /// <param name="accepts">The response media types the operation declares.</param>
@@ -1352,22 +1352,34 @@ public abstract class BaseApi
             url = baseUrl + path;
         }
 
-        if (effectiveAuth is not null)
+        /* The end-to-end budget starts before the credentials are obtained, so their time counts against it. */
+        long budgetStart = ApiClient.TimeProvider.GetTimestamp();
+        string urlWithoutQuery = url;
+        string UrlWith(Dictionary<string, string> credentialQuery)
         {
-            foreach (KeyValuePair<string, string> param in effectiveAuth.GetQueryParams())
+            Dictionary<string, object?> allParams = new(queryParams);
+            foreach (KeyValuePair<string, string> param in credentialQuery)
             {
-                queryParams[param.Key] = param.Value;
+                allParams[param.Key] = param.Value;
             }
+            string whole = urlWithoutQuery;
+            string query = BuildQueryString(allParams);
+            if (!string.IsNullOrEmpty(query))
+            {
+                whole += (whole.Contains('?', StringComparison.Ordinal) ? "&" : "?") + query;
+            }
+            whole = WithDefaultQuery(whole, rawQuery);
+            /* D208: the raw query goes after the encoded query exactly as written. */
+            return AppendQuery(whole, rawQuery);
         }
 
-        string query = BuildQueryString(queryParams);
-        if (!string.IsNullOrEmpty(query))
-        {
-            url += (url.Contains('?', StringComparison.Ordinal) ? "&" : "?") + query;
-        }
-        url = WithDefaultQuery(url, rawQuery);
-        /* D208: the raw query goes after the encoded query exactly as written. */
-        url = AppendQuery(url, rawQuery);
+        /* A credential in the query is part of the URL, so each retry asks for it again and is sent to
+           the URL that holds the new value. Only the transport of the SDK takes another URL for a retry. */
+        IAuthenticator? queryAuth = effectiveAuth;
+        Dictionary<string, string> authQuery = queryAuth?.GetQueryParams() ?? [];
+        url = UrlWith(authQuery);
+        Func<Uri>? refreshUrl =
+            authQuery.Count > 0 && ApiClient is DefaultApiClient ? () => ToRequestUri(url) : null;
 
         /* Every multipart/* body (form-data, mixed, ...) is a form-style
            Dictionary sent as parts. Only multipart/form-data leaves the
@@ -1551,11 +1563,13 @@ public abstract class BaseApi
         global::System.Threading.Tasks.Task<Dictionary<string, string>> BuildRetryHeadersAsync()
         {
             attempt++;
+            if (refreshUrl is not null && queryAuth is not null)
+            {
+                url = UrlWith(queryAuth.GetQueryParams());
+            }
             return BuildHeadersAsync(false);
         }
 
-        /* The end-to-end budget starts before the credentials are obtained, so their time counts against it. */
-        long budgetStart = ApiClient.TimeProvider.GetTimestamp();
         Dictionary<string, string> headers = await BuildHeadersAsync(false).ConfigureAwait(false);
         long callElapsedMs = (long)
             ApiClient.TimeProvider.GetElapsedTime(budgetStart).TotalMilliseconds;
@@ -1813,6 +1827,7 @@ public abstract class BaseApi
                         requestBody,
                         omitHeaders,
                         BuildRetryHeadersAsync,
+                        refreshUrl,
                         timeout,
                         maxRetries,
                         idleTimeout,
@@ -1838,6 +1853,7 @@ public abstract class BaseApi
                         requestBody,
                         omitHeaders,
                         BuildRetryHeadersAsync,
+                        refreshUrl,
                         timeout,
                         maxRetries,
                         CountRetry,
@@ -1929,6 +1945,8 @@ public abstract class BaseApi
             if (replayHeaders is not null)
             {
                 headers = replayHeaders;
+                /* A retry may have renewed the credential in the query. */
+                requestUri = ToRequestUri(url);
                 if (openStream is not null)
                 {
                     /* The refused response is closed unread before the replay. */
@@ -1948,6 +1966,7 @@ public abstract class BaseApi
                             requestBody,
                             omitHeaders,
                             BuildRetryHeadersAsync,
+                            refreshUrl,
                             replayTimeout,
                             replayRetries,
                             idleTimeout,
@@ -1973,6 +1992,7 @@ public abstract class BaseApi
                             requestBody,
                             omitHeaders,
                             BuildRetryHeadersAsync,
+                            refreshUrl,
                             replayTimeout,
                             replayRetries,
                             onRetry,
@@ -2368,6 +2388,7 @@ public abstract class BaseApi
         object? requestBody,
         IReadOnlyList<string> omitHeaders,
         Func<global::System.Threading.Tasks.Task<Dictionary<string, string>>> refreshHeaders,
+        Func<Uri>? refreshUrl,
         int? timeout,
         int? maxRetries,
         Action<RetryInfo>? onRetry,
@@ -2378,6 +2399,26 @@ public abstract class BaseApi
     {
         try
         {
+            if (refreshUrl is not null && apiClient is DefaultApiClient transport)
+            {
+                return await transport
+                    .SendCallAsync(
+                        method,
+                        requestUri,
+                        headers,
+                        requestBody,
+                        omitHeaders,
+                        refreshHeaders,
+                        refreshUrl,
+                        timeout,
+                        maxRetries,
+                        onRetry,
+                        plainBody,
+                        shouldRetry,
+                        cancellationToken
+                    )
+                    .ConfigureAwait(false);
+            }
             return await apiClient
                 .SendRequestAsync(
                     method,
@@ -2438,6 +2479,7 @@ public abstract class BaseApi
         object? requestBody,
         IReadOnlyList<string> omitHeaders,
         Func<global::System.Threading.Tasks.Task<Dictionary<string, string>>> refreshHeaders,
+        Func<Uri>? refreshUrl,
         int? timeout,
         int? maxRetries,
         int? idleTimeout,
@@ -2449,6 +2491,27 @@ public abstract class BaseApi
     {
         try
         {
+            if (refreshUrl is not null && apiClient is DefaultApiClient transport)
+            {
+                return await transport
+                    .OpenCallAsync(
+                        method,
+                        requestUri,
+                        headers,
+                        requestBody,
+                        omitHeaders,
+                        refreshHeaders,
+                        refreshUrl,
+                        timeout,
+                        maxRetries,
+                        idleTimeout,
+                        onRetry,
+                        plainBody,
+                        shouldRetry,
+                        cancellationToken
+                    )
+                    .ConfigureAwait(false);
+            }
             return await apiClient
                 .SendStreamingAsync(
                     method,

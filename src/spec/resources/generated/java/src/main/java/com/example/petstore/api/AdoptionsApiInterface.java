@@ -75,10 +75,12 @@ public interface AdoptionsApiInterface {
   /**
    * Create an adoption request
    *
+   * <p>Requires the OAuth scopes `adoptions:write` of `adoptionAuth`.
+   *
    * <p>Tags: adoptions, pet <br>
    * Security: adoptionAuth (adoptions:write)
    *
-   * <p>POST /adoptions Requires the OAuth scopes `adoptions:write` of `adoptionAuth`.
+   * <p>POST /adoptions
    *
    * @param adoption (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
@@ -413,11 +415,12 @@ public interface AdoptionsApiInterface {
   /**
    * Fetch the decision on an adoption
    *
+   * <p>Requires the OAuth scopes `adoptions:read` of `adoptionClientAuth`.
+   *
    * <p>Tags: adoptions <br>
    * Security: adoptionClientAuth (adoptions:read)
    *
-   * <p>GET /adoptions/{adoptionId} Requires the OAuth scopes `adoptions:read` of
-   * `adoptionClientAuth`.
+   * <p>GET /adoptions/{adoptionId}
    *
    * @param adoptionId (required)
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry

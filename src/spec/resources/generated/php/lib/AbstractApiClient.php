@@ -376,7 +376,9 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
                 $body,
                 $noRedirect,
                 $timeoutMs,
-                fn (string $m, string $u, array $h, mixed $b): RawHttpResponse => $this->execute($m, $u, $h, $b)
+                fn (string $m, string $u, array $h, mixed $b): RawHttpResponse => $this->withClientCancellation(
+                    fn (): RawHttpResponse => $this->execute($m, $u, $h, $b)
+                )
             );
             $responseBody = $response->body;
             /* Gap BE+BF: response header keys are normalised to lowercase so
@@ -469,6 +471,7 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
         /* A cancelled call sends nothing more: every attempt, the 401 replay and a token request
          * the authenticator makes for the call are refused here, whatever the transport. */
         CancellationScope::throwIfCancelled(CancellationScope::current());
+        CancellationScope::throwIfCancelled($this->transportOptions->cancellationToken);
 
         /* A malformed request URL is a caller mistake, not a network failure:
          * refuse it before any header is merged or the transport is touched. */
@@ -576,6 +579,23 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
         }
 
         return $timeoutMs;
+    }
+
+    /**
+     * Runs $send so that the client-level cancellation ends it too. An operation binds that token
+     * around its whole call; a request made straight through this transport has nothing else to bind it.
+     *
+     * @template T
+     *
+     * @param \Closure(): T $send
+     *
+     * @return T what $send returned
+     */
+    private function withClientCancellation(\Closure $send): mixed
+    {
+        $token = $this->transportOptions->cancellationToken;
+
+        return $token instanceof \PetstoreClient\CancellationToken ? CancellationScope::run($token, $send) : $send();
     }
 
     /**
@@ -803,6 +823,8 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
      *                                                    server answers 415 and the body goes out as it is
      * @param (\Closure(RetryInfo, bool): bool)|null $shouldRetry asked before each retry that is still possible;
      *                                                    its answer replaces the rule of the SDK (D1101)
+     * @param (\Closure(): string)|null $urlOfAttempt gives the URL of each attempt once $headers ran for it;
+     *                                                    null sends every attempt to $url
      *
      * @return ApiHttpResponse the response of the last attempt
      *
@@ -819,6 +841,7 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
         array $omitDefaultHeaders = [],
         bool &$compress = false,
         ?\Closure $shouldRetry = null,
+        ?\Closure $urlOfAttempt = null,
     ): ApiHttpResponse {
         if (is_array($body)) {
             /* Encoded once, so every attempt sends the same parts behind the same boundary. */
@@ -836,7 +859,7 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
                 $maxRetries ?? $this->transportOptions->maxRetries,
                 fn (array $attemptHeaders, mixed $attemptBody): ApiHttpResponse => $this->sendRequest(
                     $method,
-                    $url,
+                    $urlOfAttempt instanceof \Closure ? $urlOfAttempt() : $url,
                     $attemptHeaders,
                     $attemptBody,
                     omitDefaultHeaders: $omitDefaultHeaders
@@ -948,6 +971,8 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
      * @param bool $compress true to send a string body gzipped, as in {@see sendWithRetries()}
      * @param (\Closure(RetryInfo, bool): bool)|null $shouldRetry asked before each retry that is still possible;
      *                                                    its answer replaces the rule of the SDK (D1101)
+     * @param (\Closure(): string)|null $urlOfAttempt gives the URL of each attempt once $headers ran for it;
+     *                                                    null sends every attempt to $url
      *
      * @throws ApiException if the request fails before the headers arrive
      */
@@ -963,6 +988,7 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
         array $omitDefaultHeaders = [],
         bool &$compress = false,
         ?\Closure $shouldRetry = null,
+        ?\Closure $urlOfAttempt = null,
     ): ByteStream {
         if (is_array($body) || $body instanceof OrderedParts) {
             [$boundary, $body] = $this->multipartSource($body);
@@ -980,7 +1006,7 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
                 $maxRetries ?? $this->transportOptions->maxRetries,
                 fn (array $attemptHeaders, mixed $attemptBody): ByteStream => $this->openStream(
                     $method,
-                    $url,
+                    $urlOfAttempt instanceof \Closure ? $urlOfAttempt() : $url,
                     $attemptHeaders,
                     $attemptBody,
                     $idle === null || $idle === 0 ? null : $idle / 1000.0,
@@ -1032,12 +1058,8 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
                 $body,
                 false,
                 $timeoutMs,
-                fn (string $m, string $u, array $h, mixed $b): RawStreamResponse => $this->executeStreaming(
-                    $m,
-                    $u,
-                    $h,
-                    $b,
-                    $idleSeconds
+                fn (string $m, string $u, array $h, mixed $b): RawStreamResponse => $this->withClientCancellation(
+                    fn (): RawStreamResponse => $this->executeStreaming($m, $u, $h, $b, $idleSeconds)
                 )
             );
         } finally {
@@ -1245,8 +1267,29 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
         /* A call admitted before close() finishes, including its retries. */
         $this->inCall = true;
         try {
-            /* phpcs:ignore Generic.Files.LineLength.TooLong */
-            return $this->attemptLoop($method, $headers, $body, $timeout, $retries, $send, $observer, $compress, $shouldRetry);
+            return $this->withClientCancellation(function () use (
+                $method,
+                $headers,
+                $body,
+                $timeout,
+                $retries,
+                $send,
+                $observer,
+                &$compress,
+                $shouldRetry,
+            ): ApiHttpResponse|ByteStream {
+                return $this->attemptLoop(
+                    $method,
+                    $headers,
+                    $body,
+                    $timeout,
+                    $retries,
+                    $send,
+                    $observer,
+                    $compress,
+                    $shouldRetry
+                );
+            });
         } finally {
             $this->inCall = false;
         }

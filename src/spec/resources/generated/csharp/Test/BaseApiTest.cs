@@ -418,6 +418,8 @@ public class BaseApiTest
 
         public List<string?> Keys { get; } = [];
 
+        public List<string> Targets { get; } = [];
+
         public string KeyHeader { get; init; } = "Idempotency-Key";
 
         protected override global::System.Threading.Tasks.Task<HttpResponseMessage> SendAsync(
@@ -426,6 +428,7 @@ public class BaseApiTest
         )
         {
             object step = script[Math.Min(Keys.Count, script.Length - 1)];
+            Targets.Add(request.RequestUri!.PathAndQuery);
             Keys.Add(
                 request.Headers.TryGetValues(KeyHeader, out var values)
                     ? string.Join(",", values)
@@ -503,6 +506,14 @@ public class BaseApiTest
             .CallAsync<object>("/items/7", method: "GET", auth: authenticator);
 
         Assert.Equal(3, calls);
+        Assert.Equal(
+            [
+                "/items/7?api_key=query-key1",
+                "/items/7?api_key=query-key2",
+                "/items/7?api_key=query-key3",
+            ],
+            handler.Targets
+        );
     }
 
     [Fact(DisplayName = "a query key from a provider function is obtained once per call")]

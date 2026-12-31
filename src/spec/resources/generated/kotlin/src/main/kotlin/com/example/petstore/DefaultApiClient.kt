@@ -16,6 +16,8 @@ import com.example.petstore.errors.OpenAPIException
 import com.example.petstore.errors.ResponseTooLargeException
 import com.example.petstore.errors.StreamException
 import io.ktor.client.HttpClient
+import io.ktor.client.plugins.api.Send
+import io.ktor.client.plugins.api.createClientPlugin
 import io.ktor.client.plugins.pluginOrNull
 import io.ktor.client.plugins.timeout
 import io.ktor.client.request.*
@@ -1013,10 +1015,14 @@ class DefaultApiClient internal constructor(
             body == null && method in listOf("POST", "PUT", "PATCH") ->
                 builder.setBody(ByteArray(0))
             body == null -> builder.setBody(NoBody)
-            body is ValueSerializer.OrderedParts || body is Map<*, *> ->
+            body is ValueSerializer.OrderedParts || body is Map<*, *> -> {
+                /* The content carries the type with its boundary. Ktor parses a declared header that
+                 * is left behind, so a malformed one would fail the call instead of falling back. */
+                builder.headers.remove(HttpHeaders.ContentType)
                 builder.setBody(
                     MultipartForm(objectSerializer).write(body).build(declaredMultipartType(mergedHeaders["Content-Type"])),
                 )
+            }
             body is ByteArray -> {
                 // A type:string format:binary request body (e.g. an upload
                 // with image/jpeg) must stream the raw bytes unchanged and keep
@@ -1095,6 +1101,7 @@ class DefaultApiClient internal constructor(
             val send: suspend () -> HttpResponse = {
                 httpClient.request(url) {
                     budget.applyTo(this)
+                    rememberQuery(url)
                     configure()
                 }
             }
@@ -1122,6 +1129,7 @@ class DefaultApiClient internal constructor(
                             } else {
                                 budget.applyToStream(this, httpClient)
                             }
+                            rememberQuery(url)
                             configure()
                         }.execute { response ->
                             ready.complete(response)
@@ -2808,8 +2816,44 @@ internal fun resolveHttpClient(options: TransportOptions): HttpClient {
                 socketTimeoutMillis = options.timeout.toLong()
             }
         }
+        install(KEEP_QUERY_ORDER)
     }
 }
+
+/** A query as the caller wrote it, and as Ktor writes it after grouping the values by key. */
+private class OriginalQuery(
+    val written: String,
+    val grouped: String,
+)
+
+private val ORIGINAL_QUERY = io.ktor.util.AttributeKey<OriginalQuery>("SdkOriginalQuery")
+
+/** Notes the query of [target] on the request when Ktor would send it in another order. */
+private fun HttpRequestBuilder.rememberQuery(target: String) {
+    val written = target.substringBefore('#').substringAfter('?', "")
+    val grouped = url.build().encodedQuery
+    if (written.isNotEmpty() && written != grouped) {
+        attributes.put(ORIGINAL_QUERY, OriginalQuery(written, grouped))
+    }
+}
+
+/**
+ * Sends a query in the order it was written. Ktor holds the parameters in a map, so `b=2&a=1&b=3`
+ * would leave as `b=2&b=3&a=1`. The written query is put behind the path, which Ktor copies
+ * unchanged. It happens at the send, after the other plugins, and a query that one of them
+ * changed is left alone.
+ */
+internal val KEEP_QUERY_ORDER =
+    createClientPlugin("KeepQueryOrder") {
+        on(Send) { request ->
+            val query = request.attributes.getOrNull(ORIGINAL_QUERY)
+            if (query != null && request.url.build().encodedQuery == query.grouped) {
+                request.url.encodedParameters = ParametersBuilder()
+                request.url.encodedPath += "?" + query.written
+            }
+            proceed(request)
+        }
+    }
 
 /** Platform-specific [HttpClient] factory; configured with engine, TLS, proxy, and common plugins. */
 internal expect fun buildPlatformHttpClient(options: TransportOptions): HttpClient
