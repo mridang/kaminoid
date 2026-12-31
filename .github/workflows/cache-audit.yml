@@ -3,7 +3,7 @@ name: Cache Audit
 # Experiment: show what a build downloads and what comes out of a cache.
 # Runs on pushes to ci/** and claude/** branches only (no pull_request trigger, so
 # test.yml, lint.yml and format.yml stay quiet) and never runs the test suites unless
-# asked. Delete this file once the numbers have been read (run 8: restore check).
+# asked. Delete this file once the numbers have been read (run 11: ruby warm check).
 
 on:
   push:
