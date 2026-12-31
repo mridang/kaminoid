@@ -16,6 +16,7 @@ template php/api/operation_doc_info_tail.mustache
 template php/api/operation_doc_method_tail.mustache
 template php/api/operation_doc_options.mustache
 template php/api/operation_doc_param.mustache
+template php/api/operation_doc_route.mustache
 template php/api/operation_doc_see.mustache
 template php/api/operation_doc_summary.mustache
 template php/api/operation_doc_throws.mustache

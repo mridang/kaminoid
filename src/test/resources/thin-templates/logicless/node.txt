@@ -5,6 +5,7 @@ template node/abstract_api_client.mustache
 template node/api/apis.mustache
 template node/api/index.mustache
 template node/api/operation_doc_examples.mustache
+template node/api/operation_doc_route.mustache
 template node/api/operation_error_decoders.mustache
 template node/api/operation_page_param_docs.mustache
 template node/api/operation_param_docs.mustache

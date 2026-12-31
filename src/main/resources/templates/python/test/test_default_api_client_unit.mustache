@@ -958,9 +958,16 @@ class TestMultipartContentType:
 
     def test_primitive_multipart_parts_are_sent_as_plain_text_and_only_model_parts_are_sent_as_json(self) -> None:
         import datetime
+        from enum import Enum
 
-        from {{modelPackage}}.pet import PetStatusEnum
-        from {{modelPackage}}.tag import Tag
+        from pydantic import BaseModel, StrictInt, StrictStr
+
+        class PartStatusEnum(str, Enum):
+            AVAILABLE = "available"
+
+        class PartLabel(BaseModel):
+            id: Optional[StrictInt] = None
+            name: Optional[StrictStr] = None
 
         client = DefaultApiClient()
         body = _multipart_bytes(client._build_multipart_body({"count": 3}, "boundary"))
@@ -980,8 +987,8 @@ class TestMultipartContentType:
             {
                 "day": datetime.date(2024, 1, 2),
                 "at": datetime.datetime(2024, 1, 2, 3, 4, 5, tzinfo=datetime.timezone.utc),
-                "status": PetStatusEnum.AVAILABLE,
-                "tag": Tag(id=1, name="a"),
+                "status": PartStatusEnum.AVAILABLE,
+                "tag": PartLabel(id=1, name="a"),
             }, "b"
         ))
         assert b'name="day"\r\n\r\n2024-01-02\r\n' in mixed

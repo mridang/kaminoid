@@ -102,7 +102,6 @@ collection dartApiKeyAuth
 collection dartApiKeyHeaderTests
 collection dartApis
 collection dartAuthFields
-collection dartAuthSchemeTests
 collection dartAuthorizationCode
 collection dartAuthors
 collection dartBasicAuth
@@ -786,12 +785,9 @@ collection goSchemeTests.apiKey
 collection goSchemeTests.basic
 collection goSchemeTests.groups
 collection goSchemeTests.schemes
-collection laterBearers
 collection metadataUrls
 collection neitherFirstBasicNorFirstEnv
 collection oauths
-collection unidentifiedFailures
-collection unnamedFailures
 collection bodies
 collection enums
 
@@ -2537,7 +2533,6 @@ collection vendorExtensions.ex.scopeSummaryLines
 collection arrayBody
 collection booleanParser
 collection dateTimeParser
-collection envPreferenceRunLines
 collection go.deprecationLines
 collection go.errVarLines
 collection go.fallibleCommentLines
@@ -2554,9 +2549,7 @@ collection goHeaders.strconvImportLines
 collection goSchemeTests.bearerImportLines
 collection goSchemeTests.oauthImportLines
 collection integerParser
-collection kindPreferenceRunLines
 collection longParser
-collection modeFailureRunLines
 collection numberParser
 collection parsedItemLines
 collection parsedScalarLines
@@ -2596,6 +2589,7 @@ collection vendorExtensions.go.sseUnterminatedLines
 collection vendorExtensions.go.streamInterfaceLines
 
 # Texts, values and blocks the java views decide.
+collection javaFiles.basicEnvironmentSnapshots
 collection javaFiles.challengeImport
 collection javaFiles.digestCredentialTests
 collection javaFiles.closeAssertLines

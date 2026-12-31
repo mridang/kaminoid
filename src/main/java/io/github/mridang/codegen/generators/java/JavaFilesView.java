@@ -63,6 +63,11 @@ public final class JavaFilesView {
         return OptionalBlock.when(flagged("hasDigestAuth"));
     }
 
+    /** One item when the client uses HTTP Basic authentication, for the test that its environment is read once. */
+    public List<Boolean> basicEnvironmentSnapshots() {
+        return OptionalBlock.when(flagged("hasBasicAuth"));
+    }
+
     /** One item when the client sets the nullable module of the object serializer. */
     public List<Boolean> nullableImport() {
         return OptionalBlock.when(flagged("openApiNullable"));

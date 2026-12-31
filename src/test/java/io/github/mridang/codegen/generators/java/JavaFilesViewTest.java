@@ -72,8 +72,11 @@ class JavaFilesViewTest {
 
     @Test
     void theAuthenticationKindsAreSeparateLists() {
+        assertEquals(List.of(), view.basicEnvironmentSnapshots());
         data.put("hasBasicAuth", true);
         data.put("hasApiKeyAuth", false);
+        assertEquals(YES, view.basicEnvironmentSnapshots());
+        assertEquals(List.of(), view.challengeImport());
     }
 
     @Test

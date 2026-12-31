@@ -89,17 +89,17 @@ fn the_text_form_of_each_generated_authenticator_names_its_own_type() {
 #[test]
 fn scheme_authenticators_accept_the_same_arguments_as_their_base_authenticators() {
     use {{packageName}}::auth::{AdminBasicAuthenticator, BasicAuthenticator, PetStoreBasicAuthenticator, TokenProvider};
-    type Built<T> = Result<T, ConfigurationException>;
+    type Checked<T> = Result<T, ConfigurationException>;
 
-    let _: fn(&str, &str, &str) -> Built<BasicAuthenticator> =
+    let _: fn(&str, &str, &str) -> Checked<BasicAuthenticator> =
         |host, username, password| BasicAuthenticator::new(host, username, password);
-    let _: fn(&str, Option<&str>, Option<&str>) -> Built<AdminBasicAuthenticator> = AdminBasicAuthenticator::new;
-    let _: fn(&str, Option<&str>, Option<&str>) -> Built<PetStoreBasicAuthenticator> = PetStoreBasicAuthenticator::new;
-    let _: fn(&str, &str) -> Built<BearerAuthenticator> = |host, token| BearerAuthenticator::new(host, token);
+    let _: fn(&str, Option<&str>, Option<&str>) -> Checked<AdminBasicAuthenticator> = AdminBasicAuthenticator::new;
+    let _: fn(&str, Option<&str>, Option<&str>) -> Checked<PetStoreBasicAuthenticator> = PetStoreBasicAuthenticator::new;
+    let _: fn(&str, &str) -> Checked<BearerAuthenticator> = |host, token| BearerAuthenticator::new(host, token);
     let _: fn(&str, TokenProvider) -> BearerAuthenticator = BearerAuthenticator::with_token_provider;
 {{#decided.clientPerSchemeAuthEntries}}
 {{#rust.when.isBearer}}
-    let _: fn(&str, Option<&str>) -> Built<{{packageName}}::{{{path}}}::{{className}}> =
+    let _: fn(&str, Option<&str>) -> Checked<{{packageName}}::{{{path}}}::{{className}}> =
         {{packageName}}::{{{path}}}::{{className}}::new;
     let _: fn(&str, TokenProvider) -> {{packageName}}::{{{path}}}::{{className}} =
         {{packageName}}::{{{path}}}::{{className}}::with_token_provider;

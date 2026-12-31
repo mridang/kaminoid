@@ -4410,14 +4410,14 @@ mod tests {
         /* An upper-case host with a port and a query string: the host is lower-cased
          * and the port dropped, and the URL the hook sees carries no query string. */
         let params = InvokeApiParams {
-            path: "https://Pets.Example.com:8443/v2/pets?status=open",
+            path: "https://Items.Example.com:8443/v2/items?status=open",
             ..call_params(CallOptions::default())
         };
         api.invoke_api(params).await.expect("a 200 response must succeed");
 
         let seen = seen.lock().unwrap();
         assert!(!seen.infos[1].url.contains('?'), "the call info URL carries no query string: {}", seen.infos[1].url);
-        assert_eq!("pets.example.com", seen.infos[1].server_address);
+        assert_eq!("items.example.com", seen.infos[1].server_address);
     }
 
     #[tokio::test]

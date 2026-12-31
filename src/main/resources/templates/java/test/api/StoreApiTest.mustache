@@ -378,6 +378,10 @@ class StoreApiTest {
                     .maxRetries(3).shouldRetry((retry, byDefault) -> true)))
                     .isInstanceOf({{invokerPackage}}.errors.ApiException.class);
             assertThat(hits.get()).isEqualTo(1);
+
+            assertThatThrownBy(() -> store.createAccount(account))
+                    .isInstanceOf({{invokerPackage}}.errors.ServiceUnavailableException.class);
+            assertThat(hits.get()).isEqualTo(2);
         } finally {
             server.close();
         }

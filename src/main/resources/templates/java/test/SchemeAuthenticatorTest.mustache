@@ -259,14 +259,14 @@ class SchemeAuthenticatorTest {
             PetStoreBearerAuthenticator auth = new PetStoreBearerAuthenticator(HOST, null, environment);
             environment.put(TOKEN_VARIABLE, "second");
             assertEquals("Bearer first", auth.getAuthHeaders().get("Authorization"));
-            {{#decided.clientWhen.hasBasicAuth}}
+            {{#javaFiles.basicEnvironmentSnapshots}}
             java.util.Map<String, String> basicEnvironment = new java.util.HashMap<>(
                     Map.of("{{envVarPrefix}}_ADMIN_BASIC_USERNAME", "alice", "{{envVarPrefix}}_ADMIN_BASIC_PASSWORD", "from-env"));
             AdminBasicAuthenticator basic = new AdminBasicAuthenticator(
                     "https://api.example.com", null, null, basicEnvironment);
             basicEnvironment.put("{{envVarPrefix}}_ADMIN_BASIC_PASSWORD", "changed");
             assertEquals("Basic YWxpY2U6ZnJvbS1lbnY=", basic.getAuthHeaders().get("Authorization"));
-            {{/decided.clientWhen.hasBasicAuth}}
+            {{/javaFiles.basicEnvironmentSnapshots}}
         }
 
         @Test

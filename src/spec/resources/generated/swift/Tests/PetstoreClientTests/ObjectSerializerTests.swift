@@ -10310,23 +10310,28 @@ extension ObjectSerializerTests {
 }
 
 extension ObjectSerializerTests {
-  // Language specific: Swift's Date is an instant and has no field for a UTC offset, so the
-  // offset that was read is not written back and the value is written in UTC. Node and Dart
-  // have the same type limit (docs/languages/node.md); Temporal would hold the offset but
-  // would change the public type.
-  @Suite("language specifics") final class LanguageSpecifics {
-    @Test("a date time keeps its offset on the wire and z decodes as utc")
-    func testADateTimeKeepsItsOffsetOnTheWireAndZDecodesAsUTC() throws {
-      let offset = try #require(ObjectSerializer.parseDate("2024-05-01T10:00:00+02:00"))
-      let zulu = ObjectSerializer.parseDate("2024-05-01T08:00:00Z")
+  /* A Date is an instant with no field for an offset, so another offset is written back as the same instant in UTC. */
+  @Test("a date time keeps its offset on the wire and z decodes as utc")
+  func testADateTimeKeepsItsOffsetOnTheWireAndZDecodesAsUTC() throws {
+    let midnight = Date(timeIntervalSince1970: 1_704_067_200)
+    let zulu = try #require(
+      try ObjectSerializer.deserialize(
+        "{\"expiresAt\":\"2024-01-01T00:00:00Z\"}", as: EdgeCases.self))
+    #expect(zulu.expiresAt == midnight)
 
-      #expect(offset == zulu)
-      #expect(ObjectSerializer.formatDateTime(offset) == "2024-05-01T08:00:00.000+00:00")
-    }
+    let shifted = try #require(
+      try ObjectSerializer.deserialize(
+        "{\"expiresAt\":\"2024-01-01T02:00:00+02:00\"}", as: EdgeCases.self))
+    #expect(shifted.expiresAt == midnight)
+    #expect(
+      try ObjectSerializer.serialize(shifted).contains(
+        "\"expiresAt\":\"2024-01-01T00:00:00.000+00:00\""))
+
+    let offset = try #require(ObjectSerializer.parseDate("2024-05-01T10:00:00+02:00"))
+    #expect(offset == ObjectSerializer.parseDate("2024-05-01T08:00:00Z"))
+    #expect(ObjectSerializer.formatDateTime(offset) == "2024-05-01T08:00:00.000+00:00")
   }
-}
 
-extension ObjectSerializerTests {
   @Test("stringify a list of bytes writes each byte element as base64 text")
   func testStringifyAListOfBytesWritesEachByteElementAsBase64Text() throws {
     let list = [Data([0x68, 0x69])]

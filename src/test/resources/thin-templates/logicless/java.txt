@@ -466,6 +466,7 @@ loop javaHeaders.listImport
 loop javaHeaders.readersImport
 loop javaHeaders.numericImport
 loop javaHeaders.parserThrowsDoc
+loop javaFiles.basicEnvironmentSnapshots
 loop javaFiles.challengeImport
 loop javaFiles.staticAssertNullImport
 loop javaFiles.nullableImport

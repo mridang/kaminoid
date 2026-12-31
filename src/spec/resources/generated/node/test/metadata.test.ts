@@ -953,6 +953,7 @@ describe("Metadata shared manifest and decoding checks", () => {
       fs.readFileSync(path.resolve(__dirname, "..", "package.json"), "utf-8"),
     ) as {
       homepage?: string;
+      repository?: { url?: string };
     };
     const link = pkg.homepage;
     expect(typeof link).toBe("string");
@@ -978,25 +979,6 @@ describe("Metadata shared manifest and decoding checks", () => {
     const pkg = JSON.parse(
       fs.readFileSync(path.resolve(__dirname, "..", "package.json"), "utf-8"),
     ) as {
-      bugs?: { url?: string };
-    };
-    const readme = fs.readFileSync(
-      path.resolve(__dirname, "..", "README.md"),
-      "utf-8",
-    );
-    expect(pkg.bugs!.url).toBe(
-      "https://git.example.com/acme/petstore-client/issues",
-    );
-    expect(readme).toContain(
-      "- Issues: https://git.example.com/acme/petstore-client/issues",
-    );
-  });
-
-  it("the project and issue tracker links are declared in the package metadata and the readme", () => {
-    const pkg = JSON.parse(
-      fs.readFileSync(path.resolve(__dirname, "..", "package.json"), "utf-8"),
-    ) as {
-      repository?: { url?: string };
       bugs?: { url?: string };
     };
     const readme = fs.readFileSync(
