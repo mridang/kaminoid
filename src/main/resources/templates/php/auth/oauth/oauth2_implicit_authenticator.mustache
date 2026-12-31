@@ -49,10 +49,8 @@ class OAuth2ImplicitAuthenticator extends BaseAuthenticator implements HttpAware
      */
     public function __construct(string $host, string $clientId, string $authorizationUrl, array $scopes)
     {
-        foreach (['client id' => $clientId] as $credential => $value) {
-            if (strpbrk($value, "\r\n\0") !== false) {
-                throw new \InvalidArgumentException("OAuth2 {$credential} must not contain CR, LF, or NUL characters");
-            }
+        if (strpbrk($clientId, "\r\n\0") !== false) {
+            throw new \InvalidArgumentException('OAuth2 client id must not contain CR, LF, or NUL characters');
         }
         $this->host = $host;
         $this->clientId = $clientId;

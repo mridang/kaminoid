@@ -103,10 +103,8 @@ class OAuth2DeviceAuthorizationAuthenticator extends BaseAuthenticator implement
         array $scopes,
         ?string $refreshUrl = null
     ) {
-        foreach (['client id' => $clientId] as $credential => $value) {
-            if (strpbrk($value, "\r\n\0") !== false) {
-                throw new \InvalidArgumentException("OAuth2 {$credential} must not contain CR, LF, or NUL characters");
-            }
+        if (strpbrk($clientId, "\r\n\0") !== false) {
+            throw new \InvalidArgumentException('OAuth2 client id must not contain CR, LF, or NUL characters');
         }
         $this->host = $host;
         $this->clientId = $clientId;

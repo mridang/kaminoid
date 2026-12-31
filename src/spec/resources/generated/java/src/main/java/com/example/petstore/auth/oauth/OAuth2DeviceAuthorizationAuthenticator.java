@@ -139,11 +139,9 @@ public class OAuth2DeviceAuthorizationAuthenticator extends BaseAuthenticator
       String tokenUrl,
       List<String> scopes,
       @Nullable String refreshUrl) {
-    for (String[] credential : new String[][] {{"client id", clientId}}) {
-      if (credential[1].chars().anyMatch(c -> c == '\r' || c == '\n' || c == '\0')) {
-        throw new IllegalArgumentException(
-            "OAuth2 " + credential[0] + " must not contain CR, LF, or NUL characters");
-      }
+    if (clientId.chars().anyMatch(c -> c == '\r' || c == '\n' || c == '\0')) {
+      throw new IllegalArgumentException(
+          "OAuth2 client id must not contain CR, LF, or NUL characters");
     }
     this.host = host;
     this.clientId = clientId;

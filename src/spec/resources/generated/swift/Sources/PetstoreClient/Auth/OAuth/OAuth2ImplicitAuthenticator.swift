@@ -41,10 +41,9 @@ public class OAuth2ImplicitAuthenticator: BaseAuthenticator, HttpAwareAuthentica
   public init(host: String, clientID: String, authorizationURL: String, scopes: [String] = [])
     throws
   {
-    for (credential, value) in [("client id", clientID)]
-    where value.unicodeScalars.contains(where: { $0 == "\r" || $0 == "\n" || $0 == "\0" }) {
+    if clientID.unicodeScalars.contains(where: { $0 == "\r" || $0 == "\n" || $0 == "\0" }) {
       throw ConfigurationException.invalidArgument(
-        "OAuth2 \(credential) must not contain CR, LF, or NUL characters")
+        "OAuth2 client id must not contain CR, LF, or NUL characters")
     }
     self._host = host
     self.clientID = clientID

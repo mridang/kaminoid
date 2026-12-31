@@ -89,9 +89,8 @@ class OAuth2DeviceAuthorizationAuthenticator(BaseAuthenticator, HttpAwareAuthent
             refresh_url: Token refresh endpoint URL. If ``None``, falls back
                 to ``token_url``.
         """
-        for credential, value in (('client id', client_id),):
-            if any(c in ('\r', '\n', '\x00') for c in value):
-                raise ValueError(f'OAuth2 {credential} must not contain CR, LF, or NUL characters')
+        if any(c in ('\r', '\n', '\x00') for c in client_id):
+            raise ValueError('OAuth2 client id must not contain CR, LF, or NUL characters')
         self._host = host
         self._client_id = client_id
         self._device_authorization_url = device_authorization_url

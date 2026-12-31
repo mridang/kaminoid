@@ -5239,8 +5239,9 @@ test('new credentials from the callback are sent once more and kept for later ca
 test('a callback that returns no authenticator is refused by name', function (): void {
     $server = challengingServer('new', 401, [STEP_UP_CHALLENGE]);
     $authenticator = new BearerAuthenticator($server->url(''), 'old');
-    // @phpstan-ignore argument.type
-    $authenticator->setChallengeCallback(static fn (): mixed => 'new');
+    $authenticator->setChallengeCallback(
+        static fn (): mixed => 'new', // @phpstan-ignore argument.type
+    );
     $api = attemptApi($server, auth: $authenticator);
 
     expect(fn () => getChallengedItem($api))

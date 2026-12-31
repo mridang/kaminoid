@@ -29,6 +29,7 @@ import (
 	pkgerrors "{{packageName}}/pkg/errors"
 )
 
+{{#goClient.clientCredentials}}
 // mustClientCredentials builds a client credentials authenticator that the test expects to be valid.
 func mustClientCredentials(t testing.TB, host, clientID, clientSecret, tokenURL string, scopes []string) *oauth.OAuth2ClientCredentialsAuthenticator {
 	t.Helper()
@@ -38,6 +39,7 @@ func mustClientCredentials(t testing.TB, host, clientID, clientSecret, tokenURL 
 	}
 	return authenticator
 }
+{{/goClient.clientCredentials}}
 
 // A nested object in a form-urlencoded body is written as compact JSON, and a
 // field with a declared JSON contentType as one JSON text.

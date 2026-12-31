@@ -51,10 +51,8 @@ open class OAuth2DeviceAuthorizationAuthenticator(
 ) : BaseAuthenticator(),
     HttpAwareAuthenticator {
     init {
-        for ((credential, value) in listOf("client id" to clientId)) {
-            require(value.none { it == '\r' || it == '\n' || it == '\u0000' }) {
-                "OAuth2 $credential must not contain CR, LF, or NUL characters"
-            }
+        require(clientId.none { it == '\r' || it == '\n' || it == '\u0000' }) {
+            "OAuth2 client id must not contain CR, LF, or NUL characters"
         }
     }
 

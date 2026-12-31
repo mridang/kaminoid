@@ -45,12 +45,10 @@ class OAuth2ImplicitAuthenticator extends BaseAuthenticator
       _clientId = clientId,
       _authorizationUrl = authorizationUrl,
       _scopes = scopes {
-    for (final (credential, value) in [('client id', clientId)]) {
-      if (value.contains(RegExp(r'[\r\n\x00]'))) {
-        throw ArgumentError(
-          'OAuth2 $credential must not contain CR, LF, or NUL characters',
-        );
-      }
+    if (clientId.contains(RegExp(r'[\r\n\x00]'))) {
+      throw ArgumentError(
+        'OAuth2 client id must not contain CR, LF, or NUL characters',
+      );
     }
   }
 
