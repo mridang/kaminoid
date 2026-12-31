@@ -1932,6 +1932,7 @@ langruby862 | A nested multipart part keeps the property order, and ends with it
 langruby870 | A challenge callback that uses the client it answers for gets the error of the API instead of waiting for itself
 langruby871 | A form field that is not valid UTF-8 is refused with the serialization error before the request is sent.
 langruby872 | A call that waits for the token request of another call can be cancelled, and leaves at once instead of when that request ends.
+langruby873 | The SDK loads when a proxy environment variable is set before it is required, because the session classes of the HTTP adapter are built when the file loads.
 langrust001 | A body that is already serialized JSON text is sent without being serialized a second time
 langrust002 | Inserting a header replaces an existing header whose name differs only in letter case
 langrust003 | A date-time accepts every accepted ISO-8601 variant on input while only the canonical form is written
