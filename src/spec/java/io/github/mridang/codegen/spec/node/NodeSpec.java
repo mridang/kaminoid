@@ -26,7 +26,7 @@ interface NodeSpec extends LanguageSpec {
      * the package mirror is flaky on CI runners. */
     return List.of(
         "npm install",
-        "for i in 1 2 3 4 5; do apk add --no-cache make && break;"
+        "for i in 1 2 3 4 5; do apk add --update-cache make && break;"
             + " echo \"apk attempt $i failed; retrying\" >&2; sleep 3; done;"
             + " command -v make > /dev/null || { echo \"make missing after retries\" >&2; exit 1; }");
   }

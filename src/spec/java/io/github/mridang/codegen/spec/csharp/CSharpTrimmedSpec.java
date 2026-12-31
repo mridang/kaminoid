@@ -193,7 +193,7 @@ public class CSharpTrimmedSpec extends AbstractIntegrationSpec implements CSharp
     final String[] publish = publishAndRun("/tmp/consumer-aot", "-p:PublishAot=true");
     assertRoundTrips(
         "with Native AOT",
-        "for i in 1 2 3 4 5; do apk add --no-cache clang build-base zlib-dev && break; sleep 3; done && "
+        "for i in 1 2 3 4 5; do apk add --update-cache clang build-base zlib-dev && break; sleep 3; done && "
             + publish[0]);
   }
 }

@@ -251,6 +251,29 @@ final class SharedRuntimeContainer {
                         container.copyFileToContainer(
                             MountableFile.forClasspathResource(resource), path));
 
+            /* Point the container's OS package managers at the cached folder, so the
+             * .apk and .deb files that the setup commands install are downloaded once
+             * and then restored with the rest of the language's cache. Alpine uses
+             * /etc/apk/cache when it exists (the commands then pass --update-cache
+             * instead of --no-cache); Debian and Ubuntu images delete downloaded
+             * packages through docker-clean, so that hook is removed. */
+            container.execInContainer(
+                "sh",
+                "-c",
+                "mkdir -p /root/.cache/"
+                    + language
+                    + "/apk /root/.cache/"
+                    + language
+                    + "/apt/partial"
+                    + " && { [ ! -d /etc/apk ] || ln -sfn /root/.cache/"
+                    + language
+                    + "/apk /etc/apk/cache; }"
+                    + " && { [ ! -d /etc/apt/apt.conf.d ] || { rm -f /etc/apt/apt.conf.d/docker-clean"
+                    + " && printf 'Dir::Cache::archives \"/root/.cache/"
+                    + language
+                    + "/apt\";\\nAPT::Keep-Downloaded-Packages \"true\";\\n'"
+                    + " > /etc/apt/apt.conf.d/99-runtime-cache; }; }");
+
             List<String> setupCommands = spec.getSetupCommands();
             for (String command : setupCommands) {
               logger.info("Running setup command for {}: {}", name, command);

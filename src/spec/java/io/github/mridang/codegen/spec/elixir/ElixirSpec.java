@@ -36,7 +36,7 @@ interface ElixirSpec extends LanguageSpec, DockerImageSpec {
          * shared container, unpinned like the other Alpine languages: a pinned
          * revision (make=4.4.1-r4) is not on the mirror and breaks apk's solver.
          * Retries because the package mirror is flaky on CI runners. */
-        "for i in 1 2 3 4 5; do apk add --no-cache make && break;"
+        "for i in 1 2 3 4 5; do apk add --update-cache make && break;"
             + " echo \"apk attempt $i failed; retrying\" >&2; sleep 3; done;"
             + " command -v make > /dev/null || { echo \"make missing after retries\" >&2; exit 1; }",
         "find .out/reports -mindepth 1 -delete 2>/dev/null; true",

@@ -42,7 +42,7 @@ interface RubySpec extends LanguageSpec, DockerImageSpec {
      * steep) and the :optional codec group's (brotli, zstd-ruby), so the
      * br/zstd decode tests run instead of skipping. */
     return List.of(
-        "apk add --no-cache gcc g++ make musl-dev linux-headers > /dev/null 2>&1",
+        "apk add --update-cache gcc g++ make musl-dev linux-headers > /dev/null 2>&1",
         "bundle install --quiet");
   }
 

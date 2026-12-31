@@ -44,17 +44,19 @@ interface GoSpec extends LanguageSpec, DockerImageSpec {
                 /* The Go image is Alpine and ships without make, which the SDK's own
                  * docs target needs. Installed once with the shared container, with
                  * retries because the package mirror is flaky on CI runners. */
-                "for i in 1 2 3 4 5; do apk add --no-cache make && break;"
+                "for i in 1 2 3 4 5; do apk add --update-cache make && break;"
                         + " echo \"apk attempt $i failed; retrying\" >&2; sleep 3; done;"
                         + " command -v make > /dev/null"
                         + " || { echo \"make missing after retries\" >&2; exit 1; }",
                 /* The docs target runs gomarkdoc by name, and the Makefile's own
                  * go install would leave it under $GOPATH/bin, which is not on PATH.
-                 * Install the pinned version into /usr/local/bin once, with retries,
-                 * so the target finds it. */
-                "for i in 1 2 3 4 5; do GOBIN=/usr/local/bin"
+                 * Install the pinned version into the cached folder once, with retries,
+                 * and link it into /usr/local/bin so the target finds it. */
+                "[ -x /root/.cache/go/bin/gomarkdoc ] || for i in 1 2 3 4 5; do"
+                        + " GOBIN=/root/.cache/go/bin"
                         + " go install github.com/princjef/gomarkdoc/cmd/gomarkdoc@v1.1.0 && break;"
                         + " echo \"gomarkdoc install attempt $i failed; retrying\" >&2; sleep 3; done;"
+                        + " ln -sf /root/.cache/go/bin/gomarkdoc /usr/local/bin/gomarkdoc;"
                         + " command -v gomarkdoc > /dev/null"
                         + " || { echo \"gomarkdoc missing after retries\" >&2; exit 1; }");
     }

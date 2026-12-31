@@ -47,7 +47,7 @@ interface PhpSpec extends LanguageSpec, DockerImageSpec {
          * Content-Encodings with; installing them lets the brotli and zstd
          * decompression tests run instead of skipping. `yes ''` accepts the
          * default (bundled library) answer to each extension's prompt. */
-        "for i in 1 2 3 4 5; do apk add --no-cache $PHPIZE_DEPS"
+        "for i in 1 2 3 4 5; do apk add --update-cache $PHPIZE_DEPS"
             + " && (yes '' | pecl install pcov brotli zstd)"
             + " && docker-php-ext-enable pcov brotli zstd && break;"
             + " echo \"pecl setup attempt $i failed; retrying\" >&2; sleep 3; done;"
