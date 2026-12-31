@@ -48,10 +48,15 @@ interface RubySpec extends LanguageSpec, DockerImageSpec {
 
   @Override
   default Map<String, String> getCacheEnv() {
-    /* No custom BUNDLE_PATH: gems install into the default GEM_HOME so
-     * bigdecimal resolves to the copy the image bundles rather than
-     * recompiling from source. No BUNDLE_WITHOUT: the :optional
-     * codec group is installed as well. */
-    return Map.of("RUBOCOP_CACHE_ROOT", "/root/.cache/ruby/rubocop");
+    /* GEM_HOME moves the install location of new gems (and their compiled
+     * native extensions) into the cached folder. GEM_PATH stays unset on
+     * purpose: RubyGems then still searches its default directories, where
+     * the image keeps the gems it bundles, so bigdecimal resolves to that
+     * copy rather than recompiling from source. No custom BUNDLE_PATH,
+     * which would isolate the project from those directories. No
+     * BUNDLE_WITHOUT: the :optional codec group is installed as well. */
+    return Map.of(
+        "GEM_HOME", "/root/.cache/ruby/gems",
+        "RUBOCOP_CACHE_ROOT", "/root/.cache/ruby/rubocop");
   }
 }

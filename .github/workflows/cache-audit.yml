@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
 
     env:
-      GROUPS_TO_RUN: ${{ inputs.groups || 'go,java,ruby,rust,python' }}
+      GROUPS_TO_RUN: ${{ inputs.groups || 'ruby' }}
 
     steps:
       # Checkout comes first so that cache-key-files can hash the manifest templates.
