@@ -62,7 +62,8 @@ export class OAuth2TokenManager {
   private apiClient: ApiClient | null = null;
   private clock: Clock = systemClock;
   private accessToken: string | null = null;
-  /* When to ask for a new token: the server's expiry minus the safety margin. */
+  /* When to ask for a new token: the server's expiry minus the safety margin, as a reading of the
+   * monotonic clock in milliseconds. */
   private tokenExpiry: number | null = null;
   private refreshToken: string | null = null;
   private inflightRefresh: Promise<SharedToken> | null = null;
@@ -113,11 +114,21 @@ export class OAuth2TokenManager {
   }
 
   /**
-   * The wall clock, in milliseconds, every token expiry is measured against, read from the
-   * injected clock.
+   * The wall clock, in milliseconds, read from the injected clock. Token expiry is measured on the
+   * monotonic clock instead, so a step of the system clock cannot change when a token expires.
    */
   protected now(): number {
     return this.clock.now();
+  }
+
+  /** The monotonic reading of a wall-clock expiry, in milliseconds, for a token that is restored. */
+  private deadlineOf(wallExpiry: number): number {
+    return this.clock.monotonic() + (wallExpiry - this.clock.now());
+  }
+
+  /** The wall-clock expiry a monotonic reading stands for, in milliseconds, for a token that is saved. */
+  private wallInstantOf(deadline: number): number {
+    return this.clock.now() + (deadline - this.clock.monotonic());
   }
 
   /**
@@ -191,7 +202,10 @@ export class OAuth2TokenManager {
     }
     this.accessToken = token.accessToken.expose() || null;
     this.refreshToken = token.refreshToken?.expose() || null;
-    this.tokenExpiry = token.expiresAt?.getTime() ?? null;
+    this.tokenExpiry =
+      token.expiresAt === undefined
+        ? null
+        : this.deadlineOf(token.expiresAt.getTime());
     this.exchanged = true;
     this.revoked = false;
     this.generation++;
@@ -347,7 +361,7 @@ export class OAuth2TokenManager {
   private hasUsableToken(): boolean {
     return (
       Boolean(this.accessToken) &&
-      (this.tokenExpiry === null || this.now() < this.tokenExpiry)
+      (this.tokenExpiry === null || this.clock.monotonic() < this.tokenExpiry)
     );
   }
 
@@ -726,13 +740,13 @@ export class OAuth2TokenManager {
       OAuth2TokenManager.MAX_EXPIRES_IN_SECONDS,
     );
     if (expiresIn <= 0) {
-      return this.now();
+      return this.clock.monotonic();
     }
     const margin = Math.min(
       OAuth2TokenManager.EXPIRY_SAFETY_MARGIN_MS,
       Math.ceil(expiresIn / 2) * 1000,
     );
-    return this.now() + expiresIn * 1000 - margin;
+    return this.clock.monotonic() + expiresIn * 1000 - margin;
   }
 
   /**
@@ -761,7 +775,9 @@ export class OAuth2TokenManager {
             ? undefined
             : new SecretString(this.refreshToken),
         expiresAt:
-          this.tokenExpiry === null ? undefined : new Date(this.tokenExpiry),
+          this.tokenExpiry === null
+            ? undefined
+            : new Date(this.wallInstantOf(this.tokenExpiry)),
         scopes: this.scopes,
       },
     };

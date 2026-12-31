@@ -35,9 +35,13 @@ module Petstore::Client
         #   {ClientAuthMethod::BASIC}.
         def initialize(host, client_id, client_secret, token_url, scopes, client_auth_method: ClientAuthMethod::BODY)
           super()
-          # A missing or empty credential is refused when the authenticator is built.
-          raise ArgumentError, "Missing the credential 'client_id': pass a non-empty client ID" if client_id.to_s.empty?
-          raise ArgumentError, "Missing the credential 'client_secret': pass a non-empty client secret" if client_secret.to_s.empty?
+          raise ArgumentError, 'OAuth2 client credentials need both a client id and a client secret' if client_id.nil? || client_id.to_s.empty? || client_secret.nil? || client_secret.to_s.empty?
+
+          [['client id', client_id], ['client secret', client_secret]].each do |credential, value|
+            next unless value.to_s.match?(/[\r\n\x00]/)
+
+            raise ArgumentError, "OAuth2 #{credential} must not contain CR, LF, or NUL characters"
+          end
 
           @host = host
           @client_id = client_id

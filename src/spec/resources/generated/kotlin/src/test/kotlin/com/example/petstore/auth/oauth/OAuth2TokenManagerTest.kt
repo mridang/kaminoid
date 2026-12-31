@@ -38,6 +38,7 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import java.util.LinkedList
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.seconds
 
 class OAuth2TokenManagerTest {
@@ -236,6 +237,17 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
+    @DisplayName("the default clock stays near the wall clock and never steps back")
+    fun theDefaultClockStaysNearTheWallClockAndNeverStepsBack() {
+        val first = SystemClock.now()
+        val second = SystemClock.now()
+
+        assertTrue(second >= first, "second read $second is before first read $first")
+        val distance = kotlin.math.abs(second.toEpochMilliseconds() - System.currentTimeMillis())
+        assertTrue(distance < 1_000, "the clock is $distance ms from the wall clock")
+    }
+
+    @Test
     @DisplayName("an injected clock decides when a cached token expires")
     fun anInjectedClockDecidesWhenACachedTokenExpires() =
         runBlocking {
@@ -260,6 +272,31 @@ class OAuth2TokenManagerTest {
         }
 
     @Test
+    @DisplayName("a cached token expires by elapsed time, so a step of the wall clock changes nothing")
+    fun aCachedTokenExpiresByElapsedTimeSoAStepOfTheWallClockChangesNothing() =
+        runBlocking {
+            val client = FakeApiClient()
+            val clock = FakeClock()
+            client.testClock = clock
+            repeat(2) { client.enqueue("""{"access_token":"fresh","expires_in":60}""") }
+            val manager = OAuth2TokenManager()
+            manager.apiClient = client
+            val params = mapOf("grant_type" to "client_credentials")
+
+            assertEquals("fresh", manager.getAccessToken("https://auth.example.com/token", params))
+
+            clock.stepWall(1.hours)
+            clock.advance(1.seconds)
+            assertEquals("fresh", manager.getAccessToken("https://auth.example.com/token", params))
+            assertEquals(1, client.urls.size)
+
+            clock.stepWall((-1).hours)
+            clock.advance(30.seconds)
+            assertEquals("fresh", manager.getAccessToken("https://auth.example.com/token", params))
+            assertEquals(2, client.urls.size)
+        }
+
+    @Test
     @DisplayName("an invalidate during a refresh keeps the new token with its expiry")
     fun anInvalidateDuringARefreshKeepsTheNewTokenWithItsExpiry() =
         runBlocking {
@@ -273,7 +310,7 @@ class OAuth2TokenManagerTest {
             // another coroutine does in the middle of the write is done here.
             client.testClock =
                 object : Clock by time {
-                    override fun now() = time.now().also { if (refreshing) manager.invalidateAccessToken() }
+                    override fun markNow() = time.markNow().also { if (refreshing) manager.invalidateAccessToken() }
                 }
             client.enqueue("""{"access_token":"first","expires_in":60}""")
             client.enqueue("""{"access_token":"second","expires_in":60}""")
@@ -2306,7 +2343,7 @@ class OAuth2TokenManagerTest {
     @Test
     @DisplayName("a negative or malformed device interval is five seconds and such a lifetime is zero")
     fun aNegativeOrMalformedDeviceIntervalIsFiveSecondsAndSuchALifetimeIsZero() {
-        for (value in listOf("-1", "-0.5", "\"-1\"", "\"3600.\"", "\".5\"", "\"soon\"")) {
+        for (value in listOf("-1", "-0.5", "-1.5", "\"-1\"", "\"3600.\"", "\".5\"", "\"soon\"", "true")) {
             val client = FakeApiClient()
             client.enqueue(
                 """{"device_code":"dc","user_code":"UC-1","verification_uri":"https://auth.example.com/activate",""" +
@@ -2528,6 +2565,22 @@ class OAuth2TokenManagerTest {
             val refused = assertThrowsExactly(IllegalStateException::class.java) { runBlocking { auth.getAuthHeaders() } }
             assertEquals("Must call pollForToken() before making API requests", refused.message)
         }
+
+    @Test
+    @DisplayName("a client id with a control character is refused when the device authenticator is built")
+    fun aClientIdWithAControlCharacterIsRefusedWhenTheDeviceAuthenticatorIsBuilt() {
+        val refused =
+            org.junit.jupiter.api.Assertions.assertThrowsExactly(IllegalArgumentException::class.java) {
+                OAuth2DeviceAuthorizationAuthenticator(
+                    "https://api.example.com",
+                    "a\r\nb",
+                    "https://auth.example.com/device",
+                    "https://auth.example.com/token",
+                    listOf("read"),
+                )
+            }
+        assertEquals("OAuth2 client id must not contain CR, LF, or NUL characters", refused.message)
+    }
 
     @Test
     @DisplayName("the generated device scheme wrapper passes the spec urls and scopes in declared order")

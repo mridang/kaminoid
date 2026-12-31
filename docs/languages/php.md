@@ -173,6 +173,8 @@ The SDK reads the time from one clock and waits on it. The wall-clock time decid
 
 In PHP the clock is a PSR-20 `Psr\Clock\ClockInterface` and the wait is a `Sleeper`, set with `TransportOptions::builder()->clock(...)` and `->sleeper(...)`; the defaults are `SystemClock` and `SystemSleeper`, and `->jitter(false)` on the same builder turns jitter off. PSR-20 has no monotonic clock, so PHP reads call deadlines and the transport budget from the same injected clock as the wall-clock time. `CallInfo::$clock` carries the clock the client was built with and `CallInfo::$sleeper` its `Sleeper`, and `CallOutcome::$duration` is the time from the start of each call to its end on that clock; `CancellationScope::cancelAfter()` takes an optional clock as its last argument. With the system clock the idle timeout of a streamed body is the Symfony stream timeout, as before. An injected clock turns it into a watchdog on that clock: the body is polled and each wait between polls goes through the sleeper, so a fake clock with a fake sleeper times a stall without real time, and a real-time check is the outer safety net.
 
+PHP is the one SDK whose clock has no monotonic reading: PSR-20 is the standard clock of the language and offers only `now()`, and the SDK declares no clock of its own. The other eleven SDKs measure the lifetime of a cached token on a monotonic reading; in PHP a clock you inject drives it by its wall time, and the default `SystemClock` is the wall clock read once and then advanced by `hrtime`, so a step of the system clock cannot change when a token expires. This is why the shared test `authoauthtwotokenmgr960` has a PHP exception in the test catalogue.
+
 ```php
 use Psr\Clock\ClockInterface;
 

@@ -951,6 +951,14 @@ test('an array form field emits repeated keys', function (): void {
     expect($captured->body)->not->toContain('tags%5B%5D');
 });
 
+test('a form field that is not valid Unicode is refused before the request is sent', function (): void {
+    [$api, $captured] = newBodyCapturingPetApi();
+
+    expect(fn () => $api->setPetPreferences(1, new SetPetPreferencesOptions(nickname: "a\xC3(b")))
+        ->toThrow(\PetstoreClient\Errors\SerializationException::class);
+    expect($captured->body)->toBeEmpty();
+});
+
 test('an optional form field that is null is left out of the form body', function (): void {
     // Canonical behavior #2: an unset optional field (note) must not appear in
     // the body at all — no empty note= pair.

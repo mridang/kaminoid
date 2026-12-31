@@ -931,7 +931,7 @@ class BaseApi:
                 auth_headers = {
                     name: value
                     for name, value in (
-                        await asyncio.to_thread(credentials.get_auth_headers)
+                        await credentials.get_auth_headers_async()
                     ).items()
                     if name.lower() not in call_header_names
                 }
@@ -1199,16 +1199,23 @@ class BaseApi:
                         else self._object_serializer.stringify(form_item)
                     )
                     form_pairs.append((form_key, form_text, form_reserved))
-            serialized_body = "&".join(
-                quote_plus(pair_key)
-                + "="
-                + (
-                    ValueSerializer.encode_query_allowing_reserved(pair_text)
-                    if pair_reserved
-                    else quote_plus(pair_text)
+            try:
+                serialized_body = "&".join(
+                    quote_plus(pair_key)
+                    + "="
+                    + (
+                        ValueSerializer.encode_query_allowing_reserved(pair_text)
+                        if pair_reserved
+                        else quote_plus(pair_text)
+                    )
+                    for pair_key, pair_text, pair_reserved in form_pairs
                 )
-                for pair_key, pair_text, pair_reserved in form_pairs
-            )
+            except UnicodeEncodeError:
+                # A lone surrogate has no UTF-8 form: it is refused, not replaced. The cause holds the
+                # value of the field, so it is not chained.
+                raise SerializationException(
+                    "A form field is not valid Unicode"
+                ) from None
         else:
             serialized_body = self._object_serializer.serialize(body)
             if prepared.call_raw_body:
@@ -2223,6 +2230,12 @@ class _AllOfAuthenticator(Authenticator):
         merged: Dict[str, str] = {}
         for part in self._parts:
             merged.update(part.get_auth_headers())
+        return merged
+
+    async def get_auth_headers_async(self) -> Dict[str, str]:
+        merged: Dict[str, str] = {}
+        for part in self._parts:
+            merged.update(await part.get_auth_headers_async())
         return merged
 
     def get_query_params(self) -> Dict[str, str]:

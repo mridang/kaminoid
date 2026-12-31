@@ -1023,7 +1023,7 @@ class DefaultApiClientUnitTest {
   @DisplayName("credential header names match in any letter case and ordinary names do not")
   void credentialHeaderNamesMatchInAnyLetterCaseAndOrdinaryNamesDoNot() throws Exception {
     java.lang.reflect.Method sensitive =
-        DefaultApiClient.class.getDeclaredMethod("isSensitiveHeader", java.util.Set.class, String.class);
+        AbstractApiClient.class.getDeclaredMethod("isSensitiveHeader", java.util.Set.class, String.class);
     sensitive.setAccessible(true);
     Map<String, Boolean> cases = new java.util.LinkedHashMap<>();
     cases.put("X-Tenant-Token", true);
@@ -1087,7 +1087,7 @@ class DefaultApiClientUnitTest {
 
   private static String resolveLocationOf(String base, String location) throws Exception {
     java.lang.reflect.Method method =
-        DefaultApiClient.class.getDeclaredMethod(
+        AbstractApiClient.class.getDeclaredMethod(
             "resolveLocation", java.net.URI.class, String.class);
     method.setAccessible(true);
     return ((java.net.URI) method.invoke(null, java.net.URI.create(base), location)).toString();
@@ -1530,7 +1530,7 @@ class DefaultApiClientUnitTest {
         TransportOptions.builder().proxy("http://" + credentials + "@proxy.invalid").build();
     DefaultApiClient client = new DefaultApiClient(transport);
 
-    Field field = DefaultApiClient.class.getDeclaredField("proxyAuthHeader");
+    Field field = AbstractApiClient.class.getDeclaredField("proxyAuthHeader");
     field.setAccessible(true);
     String expected =
         "Basic "
@@ -1544,7 +1544,7 @@ class DefaultApiClientUnitTest {
   void leavesProxyAuthHeaderNullWhenNoProxyConfigured() throws Exception {
     DefaultApiClient client = new DefaultApiClient();
 
-    Field field = DefaultApiClient.class.getDeclaredField("proxyAuthHeader");
+    Field field = AbstractApiClient.class.getDeclaredField("proxyAuthHeader");
     field.setAccessible(true);
     assertNull(field.get(client));
   }
@@ -1614,7 +1614,7 @@ class DefaultApiClientUnitTest {
   @DisplayName("the sensitive header names listed in a comment have no dangling separator")
   void theSensitiveHeaderNamesListedInACommentHaveNoDanglingSeparator() throws java.io.IOException {
     String source = java.nio.file.Files.readString(
-        java.nio.file.Path.of("src/main/java", "{{invokerPackage}}".replace('.', '/'), "DefaultApiClient.java"));
+        java.nio.file.Path.of("src/main/java", "{{invokerPackage}}".replace('.', '/'), "AbstractApiClient.java"));
     assertTrue(source.contains("{Authorization, Cookie, Proxy-Authorization}"),
         "the comment must list the static sensitive header names");
     assertFalse(java.util.regex.Pattern.compile("(?m)^\\s*\\*[^\\n]*,\\s*[}\\)]").matcher(source).find(),
@@ -1725,7 +1725,7 @@ class DefaultApiClientUnitTest {
             TransportOptions.builder().proxy("http://alice:s3cret@127.0.0.1:3128").build());
     DefaultApiClient withoutCredentials =
         new DefaultApiClient(TransportOptions.builder().proxy("http://127.0.0.1:3128").build());
-    Field field = DefaultApiClient.class.getDeclaredField("proxyAuthHeader");
+    Field field = AbstractApiClient.class.getDeclaredField("proxyAuthHeader");
     field.setAccessible(true);
     assertEquals(
         "Basic "
@@ -2435,7 +2435,7 @@ class DefaultApiClientUnitTest {
   private static String renderMultipartPart(String fieldName, Object value) throws Exception {
     DefaultApiClient client = new DefaultApiClient();
     java.lang.reflect.Method method =
-        DefaultApiClient.class.getDeclaredMethod(
+        AbstractApiClient.class.getDeclaredMethod(
             "addMultipartField",
             List.class,
             String.class,
@@ -5250,11 +5250,11 @@ class DefaultApiClientUnitTest {
     DefaultApiClient client = new DefaultApiClient();
     java.lang.reflect.Method method =
         DefaultApiClient.class.getDeclaredMethod(
-            "buildMultipartBody", Map.class, String.class, DefaultApiClient.OpenedStreams.class);
+            "buildMultipartBody", Map.class, String.class, AbstractApiClient.OpenedStreams.class);
     method.setAccessible(true);
     java.net.http.HttpRequest.BodyPublisher publisher =
         (java.net.http.HttpRequest.BodyPublisher)
-            method.invoke(client, fields, "BOUNDARY", new DefaultApiClient.OpenedStreams());
+            method.invoke(client, fields, "BOUNDARY", new AbstractApiClient.OpenedStreams());
     java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
     java.util.concurrent.CompletableFuture<Void> done = new java.util.concurrent.CompletableFuture<>();
     publisher.subscribe(

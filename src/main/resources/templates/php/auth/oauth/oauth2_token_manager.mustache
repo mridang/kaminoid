@@ -650,11 +650,12 @@ final class OAuth2TokenManager
     }
 
     /**
-     * {@see parseExpiresIn} that tells a value that cannot be read, a missing,
-     * malformed or negative one, from a real zero: `null` for the former.
+     * Reads a number of seconds like a token response's `expires_in`: an integer, a floored float or
+     * a plain decimal string, where a value past one year is one year.
      *
      * @internal
      * @param mixed $raw the raw JSON-decoded value
+     * @return int|null the seconds, or null when the value is missing, negative or malformed
      */
     public static function parseSeconds(mixed $raw): ?int
     {
@@ -663,7 +664,7 @@ final class OAuth2TokenManager
             return $raw < 0 ? null : min($raw, self::MAX_EXPIRES_IN_SECONDS);
         }
         if (is_float($raw)) {
-            if (is_nan($raw) || is_infinite($raw) || $raw < 0) {
+            if (is_nan($raw) || is_infinite($raw) || $raw < 0.0) {
                 return null;
             }
             return (int) min(floor($raw), $ceiling);

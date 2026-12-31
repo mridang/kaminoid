@@ -24,6 +24,11 @@ export class FakeClock implements Clock {
     return this.elapsed;
   }
 
+  /** Steps the wall clock alone, as an operator or a time service does; the monotonic reading stays. */
+  stepWall(ms: number): void {
+    this.wall += ms;
+  }
+
   sleep(ms: number): Promise<void> {
     this.advance(ms);
     return Promise.resolve();

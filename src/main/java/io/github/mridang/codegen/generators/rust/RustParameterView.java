@@ -221,13 +221,14 @@ public final class RustParameterView {
         }
         if (textListPart()) {
             return "MultipartValue::List(" + value
-                    + ".iter().map(|v| MultipartValue::Text(object_serializer::stringify(v))).collect())";
+                    + ".iter().map(|v| object_serializer::stringify(v).map(MultipartValue::Text))"
+                    + ".collect::<Result<Vec<_>, _>>()?)";
         }
         if (filePart()) {
             return "MultipartValue::File(" + value + ".clone())";
         }
         if (textPart()) {
-            return "MultipartValue::Text(object_serializer::stringify(" + borrowed + "))";
+            return "MultipartValue::Text(object_serializer::stringify(" + borrowed + ")?)";
         }
         if (nestedNamedPart()) {
             return "MultipartValue::Nested { body: crate::api_client::NestedBody::Named { json: "
@@ -288,7 +289,7 @@ public final class RustParameterView {
     public String cookieValueArgument() {
         return decided().queryContent()
                 ? "Some(&object_serializer::encode_content_cookie(&object_serializer::serialize(val)?))"
-                : "Some(&object_serializer::stringify(val))";
+                : "Some(&object_serializer::stringify(val)?)";
     }
 
 
@@ -297,7 +298,7 @@ public final class RustParameterView {
         final String value = "&opts." + RustTexts.text(parameter.paramName);
         return decided().queryContent()
                 ? "Some(&object_serializer::encode_content_cookie(&object_serializer::serialize(" + value + ")?))"
-                : "Some(&object_serializer::stringify(" + value + "))";
+                : "Some(&object_serializer::stringify(" + value + ")?)";
     }
 
     public List<Map<String, Object>> partHeaders() {

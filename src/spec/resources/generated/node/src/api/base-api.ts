@@ -1264,7 +1264,12 @@ export abstract class BaseApi {
               refreshAuthHeaders: async (): Promise<Record<string, string>> => {
                 retriesUsed++;
                 sentHeaders = withoutCallHeaders(
-                  (await effectiveAuth?.getAuthHeadersAsync()) ?? {},
+                  (effectiveAuth
+                    ? await BaseApi.untilAborted(
+                        effectiveAuth.getAuthHeadersAsync(),
+                        signal,
+                      )
+                    : undefined) ?? {},
                 );
                 return sentHeaders;
               },
@@ -2672,11 +2677,13 @@ export abstract class BaseApi {
        *     canonical application/x-www-form-urlencoded form;
        *   - the unreserved set is `A-Za-z0-9-._~`: URLSearchParams keeps `*`
        *     literal and escapes `~`, so both are flipped after serializing;
-       *   - a lone surrogate throws URIError, as the query encoder does,
-       *     instead of URLSearchParams silently replacing it with U+FFFD. */
+       *   - a lone surrogate throws SerializationException instead of
+       *     URLSearchParams silently replacing it with U+FFFD. */
       const wellFormed = (text: string): string => {
         if (!text.isWellFormed()) {
-          throw new URIError("URI malformed");
+          throw new SerializationException(
+            "A form field is not valid Unicode: it has a lone surrogate",
+          );
         }
         return text;
       };

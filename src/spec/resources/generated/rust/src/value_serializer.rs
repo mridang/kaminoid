@@ -266,7 +266,7 @@ pub fn cookie_pairs<T: serde::Serialize + 'static>(
             return Ok(format!("{name}={}", texts.join(",")));
         }
     }
-    let text = crate::object_serializer::stringify(value);
+    let text = crate::object_serializer::stringify(value)?;
     check(&text)?;
     Ok(format!("{name}={text}"))
 }
@@ -1020,7 +1020,7 @@ mod tests {
 
     #[test]
     fn a_number_has_one_text_in_every_location() {
-        let ratio = crate::object_serializer::stringify(&2.5_f64);
+        let ratio = crate::object_serializer::stringify(&2.5_f64).expect("a finite value");
         for (location, style) in [("path", "simple"), ("query", "form"), ("header", "simple")] {
             let text = unwrap_single(super::serialize_styled(
                 "ratio",
@@ -1440,11 +1440,15 @@ mod tests {
         assert_eq!(unwrap_single(simple), "5");
         let digits = "12345678901234567890.12345678";
         let decimal = rust_decimal::Decimal::from_str_exact(digits).expect("exact");
-        assert_eq!(crate::object_serializer::stringify(&decimal), digits);
+        assert_eq!(
+            crate::object_serializer::stringify(&decimal).expect("a finite value"),
+            digits
+        );
         assert_eq!(
             crate::object_serializer::stringify(
                 &rust_decimal::Decimal::from_str_exact("0.00000001").expect("exact")
-            ),
+            )
+            .expect("a finite value"),
             "0.00000001"
         );
     }
@@ -2235,7 +2239,8 @@ mod tests {
     fn a_date_time_for_a_date_format_parameter_is_written_as_its_calendar_date() {
         for text in ["2024-05-06T07:08:09Z", "2024-05-06T23:30:00-05:00"] {
             let at: crate::date_time::DateTime = text.parse().expect("an RFC 3339 date-time");
-            let date = crate::object_serializer::stringify(&at.date_naive());
+            let date =
+                crate::object_serializer::stringify(&at.date_naive()).expect("a finite value");
             let listed = [date.clone()];
             assert_eq!(
                 "2024-05-06",
@@ -2281,7 +2286,8 @@ mod tests {
 
     #[test]
     fn a_byte_array_parameter_is_sent_as_one_padded_base64_string() {
-        let text = crate::object_serializer::stringify(&vec![0xfb_u8, 0xff]);
+        let text =
+            crate::object_serializer::stringify(&vec![0xfb_u8, 0xff]).expect("a finite value");
         assert_eq!(
             Some("+/8="),
             super::serialize_value(Some(&text), "query", "string", "").as_deref()
@@ -2317,7 +2323,7 @@ mod tests {
     #[test]
     fn a_date_only_cookie_value_is_written_as_a_bare_date() {
         let date = chrono::NaiveDate::from_ymd_opt(2024, 1, 1).expect("a valid date");
-        let text = crate::object_serializer::to_cookie_value(&date);
+        let text = crate::object_serializer::to_cookie_value(&date).expect("a finite value");
         assert_eq!(
             "2024-01-01",
             unwrap_single(serialize_styled(
@@ -2337,7 +2343,7 @@ mod tests {
     fn an_exact_decimal_query_parameter_is_written_with_every_digit() {
         let fee = rust_decimal::Decimal::from_str_exact("10.12345678901234567890123")
             .expect("an exact decimal");
-        let text = crate::object_serializer::stringify(&fee);
+        let text = crate::object_serializer::stringify(&fee).expect("a finite value");
         assert_eq!(
             "10.12345678901234567890123",
             unwrap_single(serialize_styled(

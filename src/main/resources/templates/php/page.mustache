@@ -29,16 +29,18 @@ final class Page implements \Stringable
     }
 
     /**
-     * The number of items and the status, never an item, the cursor or the body, which can hold
-     * personal data.
+     * Describes the page by its item count and status, never by its items, cursor or body.
      */
     public function __toString(): string
     {
-        return sprintf('Page(items=%d, statusCode=%d)', count($this->items), $this->result->statusCode);
+        return 'Page(items=' . count($this->items) . ', statusCode=' . $this->result->statusCode . ')';
     }
 
     /**
-     * @return array<string, int> what a dump of the page shows: the same summary as its text form
+     * Keeps the items, the cursor and the raw body out of var_dump() / print_r() / debug_zval_dump().
+     * var_export() cannot be masked.
+     *
+     * @return array<string, int>
      */
     public function __debugInfo(): array
     {

@@ -1001,6 +1001,26 @@ public class BaseApiTest {
         }
 
         @Test
+        @DisplayName("a callback that returns no authenticator is refused by name")
+        void callbackThatReturnsNoAuthenticatorIsRefusedByName() throws Exception {
+            try (var server = new ChallengingServer(received -> accepting(received, "new", 401, STEP_UP))) {
+                var authenticator = new BearerAuthenticator(server.url, "old");
+                // Static typing refuses such a lambda, so a reflective proxy returns the wrong type at run time.
+                authenticator.setChallengeCallback(
+                        (ChallengeCallback) java.lang.reflect.Proxy.newProxyInstance(
+                                ChallengeCallback.class.getClassLoader(),
+                                new Class<?>[] {ChallengeCallback.class},
+                                (proxy, method, arguments) -> "new"));
+                TestableApi api = api(server, authenticator);
+                ClassCastException refused = assertThrowsExactly(ClassCastException.class, () -> get(api));
+                assertTrue(
+                        String.valueOf(refused.getMessage()).contains(Authenticator.class.getName()),
+                        refused.getMessage());
+                assertEquals(List.of("Bearer old"), server.sent("/items/7"));
+            }
+        }
+
+        @Test
         @DisplayName("a callback that gives nothing leaves the error and sends nothing more")
         void callbackThatGivesNothingLeavesTheErrorAndSendsNothingMore() throws Exception {
             try (var server = new ChallengingServer(received -> accepting(received, "new", 401, STEP_UP))) {
@@ -3302,6 +3322,24 @@ public class BaseApiTest {
         }
 
         @Test
+        @DisplayName("a number and a boolean sent as text/plain are written in their canonical text")
+        void numberAndABooleanSentAsTextPlainAreWrittenInTheirCanonicalText() throws ApiException {
+            Map<Object, String> cases = Map.of(1.0, "1.0", 42, "42", true, "true");
+            for (Map.Entry<Object, String> expected : cases.entrySet()) {
+                var client = new CapturingApiClient();
+                var testApi = new TestableApi(client, "http://localhost");
+                testApi.call(
+                        "POST", "/test/echo",
+                        new HashMap<>(), new HashMap<>(),
+                        expected.getKey(),
+                        new String[] {"application/json"},
+                        "text/plain",
+                        null, null);
+                assertEquals(expected.getValue(), client.capturedBody);
+            }
+        }
+
+        @Test
         @DisplayName("a text plain body is serialized as text")
         void aTextPlainBodyIsSerializedAsText() throws ApiException {
             var client = new CapturingApiClient();
@@ -3406,7 +3444,8 @@ public class BaseApiTest {
             List<Map<String, Object>> forms = List.of(
                     Map.of("name", "a\uD800b"),
                     Map.of("k\uDC00", "v"),
-                    Map.of("names", List.of("ok", "a\uD800")));
+                    Map.of("names", List.of("ok", "a\uD800")),
+                    Map.of("names", List.of("ok", "a\uDC00")));
             for (Map<String, Object> form : forms) {
                 var client = new CapturingApiClient();
                 var testApi = new TestableApi(client, "http://localhost");

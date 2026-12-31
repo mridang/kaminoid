@@ -27,7 +27,7 @@ import { Pet, PetCatalogPage } from "../src/models/index.js";
 import { Paginator } from "../src/paginator.js";
 import type { Page } from "../src/paginator.js";
 import { ResponseHeaders } from "../src/response-headers.js";
-import { parseLinkHeader } from "../src/link-header.js";
+import { nextLink, parseLinkHeader } from "../src/link-header.js";
 import { TransportOptions } from "../src/transport-options.js";
 
 class TestAuthenticator implements Authenticator {
@@ -988,6 +988,20 @@ describe("Paginator", () => {
     expect(text).not.toContain("p0-0");
     expect(text).not.toContain("photoUrls");
     expect(util.inspect(pages[0])).not.toContain("p0-1");
+  });
+
+  test("the first rel parameter of a link decides its relation types even when it is empty", () => {
+    expect(
+      nextLink('<https://api.example.com/items?page=2>; rel=""; rel="next"'),
+    ).toBeNull();
+    expect(
+      nextLink(
+        '<https://api.example.com/items?page=2>; rel="prev"; rel="next"',
+      ),
+    ).toBeNull();
+    expect(
+      nextLink('<https://api.example.com/items?page=2>; rel="prev\tnext"'),
+    ).toBe("https://api.example.com/items?page=2");
   });
 
   test("the relations of a link are split on any white space", () => {

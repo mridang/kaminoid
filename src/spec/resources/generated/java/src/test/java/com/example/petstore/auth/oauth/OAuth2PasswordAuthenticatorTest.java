@@ -39,6 +39,37 @@ class OAuth2PasswordAuthenticatorTest {
   }
 
   @Test
+  @DisplayName(
+      "a client id, client secret, username or password with a control character is refused when"
+          + " the authenticator is built")
+  void
+      clientIdClientSecretUsernameOrPasswordWithAControlCharacterIsRefusedWhenTheAuthenticatorIsBuilt() {
+    for (String[] quad :
+        new String[][] {
+          {"a\r\nb", "secret", "user", "pass", "client id"},
+          {"id", "a\nb", "user", "pass", "client secret"},
+          {"id", "secret", "a\0b", "pass", "username"},
+          {"id", "secret", "user", "a\r\nb", "password"}
+        }) {
+      IllegalArgumentException refused =
+          org.junit.jupiter.api.Assertions.assertThrowsExactly(
+              IllegalArgumentException.class,
+              () ->
+                  new OAuth2PasswordAuthenticator(
+                      "https://api.example.com",
+                      quad[0],
+                      quad[1],
+                      "https://auth.example.com/token",
+                      quad[2],
+                      quad[3],
+                      java.util.List.of("read")));
+      assertEquals(
+          "OAuth2 " + quad[4] + " must not contain CR, LF, or NUL characters",
+          refused.getMessage());
+    }
+  }
+
+  @Test
   @DisplayName("the credentials of an authenticator cannot be reassigned")
   void theCredentialsOfAnAuthenticatorCannotBeReassigned() throws NoSuchFieldException {
     for (String name :

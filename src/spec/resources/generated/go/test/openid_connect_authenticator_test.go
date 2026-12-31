@@ -82,14 +82,14 @@ func createOpenIdConnectAuthenticator() *oauth.OpenIdConnectAuthenticator {
 }
 
 func openIdConnectAuthenticatorAt(discoveryURL string) *oauth.OpenIdConnectAuthenticator {
-	return oauth.NewOpenIdConnectAuthenticator(
+	return must(oauth.NewOpenIdConnectAuthenticator(
 		"https://api.example.com",
 		discoveryURL,
 		"my-client-id",
 		"my-client-secret",
 		"https://app.example.com/callback",
 		[]string{"openid", "profile"},
-	)
+	))
 }
 
 // The client hands the authenticator its own transport, so discovery follows
@@ -232,14 +232,14 @@ func TestOpenIdConnectAuthenticator_TheAuthorizationUrlAlwaysRequestsTheOpenidSc
 				{body: `{"issuer":"https://auth.example.com","authorization_endpoint":"https://auth.example.com/authorize","token_endpoint":"https://auth.example.com/token"}`, statusCode: 200},
 			},
 		}
-		authObj := oauth.NewOpenIdConnectAuthenticator(
+		authObj := must(oauth.NewOpenIdConnectAuthenticator(
 			"https://api.example.com",
 			"https://auth.example.com/.well-known/openid-configuration",
 			"my-client-id",
 			"my-client-secret",
 			"https://app.example.com/callback",
 			tc.scopes,
-		)
+		))
 		authObj.SetApiClient(client)
 		url, err := authObj.BuildAuthorizationURL("s")
 		if err != nil {
@@ -1265,7 +1265,7 @@ func (discoveryOnlyClient) SendRequestWithOptions(method, url string, headers ma
 // An OpenID Connect authorization URL carries an S256 PKCE challenge and a nonce.
 func TestOpenIdConnectAuthenticator_AnOpenIDConnectAuthorizationURLCarriesAnS256PKCEChallengeAndANonce(t *testing.T) {
 	t.Parallel()
-	authObj := oauth.NewOpenIdConnectAuthenticator("https://issuer.example.com", "https://issuer.example.com/.well-known/openid-configuration", "my-client-id", "my-client-secret", "https://app.example.com/cb", []string{"read"})
+	authObj := must(oauth.NewOpenIdConnectAuthenticator("https://issuer.example.com", "https://issuer.example.com/.well-known/openid-configuration", "my-client-id", "my-client-secret", "https://app.example.com/cb", []string{"read"}))
 	authObj.SetApiClient(discoveryOnlyClient{})
 	got, err := authObj.BuildAuthorizationURL("state")
 	if err != nil {
@@ -1351,14 +1351,14 @@ func TestOpenIdConnectAuthenticator_AFailedOIDCDiscoveryRequestReportsItsRequest
 	client := &fakeOIDCClient{responses: []fakeOIDCResponse{
 		{body: `down`, statusCode: 500},
 	}}
-	authObj := oauth.NewOpenIdConnectAuthenticator(
+	authObj := must(oauth.NewOpenIdConnectAuthenticator(
 		"https://api.example.com",
 		"https://auth.example.com/.well-known/openid-configuration?tenant=a",
 		"my-client-id",
 		"my-client-secret",
 		"https://app.example.com/callback",
 		[]string{"openid"},
-	)
+	))
 	authObj.SetApiClient(client)
 
 	_, err := authObj.BuildAuthorizationURL("")
@@ -1558,14 +1558,14 @@ func TestOpenIdConnectAuthenticator_DiscoveryFollowsARedirectAndCarriesNoneOfThe
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	authenticator := oauth.NewOpenIdConnectAuthenticator(
+	authenticator := must(oauth.NewOpenIdConnectAuthenticator(
 		"https://api.example.com",
 		server.URL+"/.well-known/openid-configuration",
 		"client-id",
 		"client-secret",
 		"http://127.0.0.1/callback",
 		[]string{"openid"},
-	)
+	))
 	client := petstore.NewClient(authenticator, transport)
 	defer func() { _ = client.Close() }()
 	if _, err := authenticator.BuildAuthorizationURL("state"); err != nil {
@@ -1600,14 +1600,14 @@ func TestOpenIdConnectAuthenticator_DoesNotSendTheTransportDefaultHeadersToTheDi
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	authenticator := oauth.NewOpenIdConnectAuthenticator(
+	authenticator := must(oauth.NewOpenIdConnectAuthenticator(
 		"https://api.example.com",
 		server.URL+"/.well-known/openid-configuration",
 		"client-id",
 		"client-secret",
 		"http://127.0.0.1/callback",
 		[]string{"openid"},
-	)
+	))
 	client := petstore.NewClient(authenticator, transport)
 	defer func() { _ = client.Close() }()
 	if _, err := authenticator.BuildAuthorizationURL("state"); err != nil {
@@ -1622,6 +1622,23 @@ func TestOpenIdConnectAuthenticator_DoesNotSendTheTransportDefaultHeadersToTheDi
 	}
 	if got := headers.Get("X-Default-Header"); got != "" {
 		t.Errorf("expected no transport default header on the discovery request, got %q", got)
+	}
+}
+
+func TestOpenIdConnectAuthenticator_AClientIdOrClientSecretWithAControlCharacterIsRefusedWhenTheAuthenticatorIsBuilt(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		id, secret string
+		want       error
+	}{
+		{"a\r\nb", "my-client-secret", oauth.ErrOAuth2ClientIDControlChar},
+		{"my-client-id", "a\nb", oauth.ErrOAuth2ClientSecretControlChar},
+	}
+	for _, c := range cases {
+		authObj, err := oauth.NewOpenIdConnectAuthenticator("https://api.example.com", "https://auth.example.com/.well-known/openid-configuration", c.id, c.secret, "https://app.example.com/callback", []string{"openid", "profile"})
+		if !errors.Is(err, c.want) || authObj != nil {
+			t.Errorf("%q, %q, expected %v, got %v", c.id, c.secret, c.want, err)
+		}
 	}
 }
 

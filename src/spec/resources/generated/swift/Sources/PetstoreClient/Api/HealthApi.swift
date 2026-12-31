@@ -195,7 +195,7 @@ public final class HealthApi: BaseApi, HealthApiProtocol, @unchecked Sendable {
       of: "{" + "probe" + "}",
       with: try ValueSerializer.pathSegment(
         "probe",
-        ValueSerializer.serializeStyled(
+        try ValueSerializer.serializeStyled(
           "probe", value: probe, location: "path", schemaType: "object", collectionFormat: "",
           style: "simple", explode: false)))
 

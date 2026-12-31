@@ -310,7 +310,9 @@ class ClientTest {
 {{#javaFiles.groups}}
         assertNotNull(client.{{clientPropertyName}});
 {{/javaFiles.groups}}
-    }    @Test
+    }
+
+    @Test
     @DisplayName("a client can be built with an authenticator and null transport options")
     void clientCanBeBuiltWithAnAuthenticatorAndNullTransportOptions() {
         try ({{clientClassName}} client = {{clientClassName}}.withToken("{{{basePathLiteral}}}", "test-token", null)) {

@@ -2492,6 +2492,24 @@ class PetApiTest {
         }
 
         @Test
+        @DisplayName("a form field that is not valid Unicode is refused before the request is sent")
+        fun aFormFieldThatIsNotValidUnicodeIsRefusedBeforeTheRequestIsSent() {
+            var requests = 0
+            val engine =
+                FakeEngine {
+                    requests++
+                    respond(content = "", status = HttpStatusCode.OK)
+                }
+            val config = Configuration.builder().baseUrl("http://localhost").build()
+            val api = PetApi(DefaultApiClient(HttpClient(engine)), config)
+
+            assertThrowsExactly(SerializationException::class.java) {
+                runBlocking { api.setPetPreferences(1L, SetPetPreferencesOptions(nickname = "a\uD800b")) }
+            }
+            assertEquals(0, requests)
+        }
+
+        @Test
         @DisplayName("an operation sends its form encoded body fields in the order the specification declares them")
         fun testAnOperationSendsItsFormEncodedBodyFieldsInTheOrderTheSpecificationDeclaresThem() {
             var capturedBody: String? = null

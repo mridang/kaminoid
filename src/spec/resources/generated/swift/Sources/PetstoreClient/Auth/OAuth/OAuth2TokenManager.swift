@@ -114,25 +114,26 @@ public final class OAuth2TokenManager: @unchecked Sendable {
     }
   }
 
-  /// When a held token stops being used.
-  private enum TokenExpiry {
-    /// Of a token this process obtained: its lifetime runs on the uptime.
-    case obtained(TimeInterval)
-    /// Of a restored token: a moment of the wall clock.
-    case restored(Date)
+  /// When a held token stops being used, as a reading of the uptime, so that a step of the system
+  /// clock cannot change when it expires.
+  private struct TokenExpiry {
+    let uptime: TimeInterval
+
+    /// Of a restored token: the uptime that its wall-clock expiry stands for now.
+    init(restoredAt wallExpiry: Date, on clock: any SDKClock) {
+      uptime = clock.uptime().timeInterval + wallExpiry.timeIntervalSince(clock.now())
+    }
+
+    init(uptime: TimeInterval) {
+      self.uptime = uptime
+    }
 
     func hasPassed(on clock: any SDKClock) -> Bool {
-      switch self {
-      case .obtained(let expiry): return clock.uptime().timeInterval >= expiry
-      case .restored(let expiry): return clock.now() >= expiry
-      }
+      clock.uptime().timeInterval >= uptime
     }
 
     func wallTime(on clock: any SDKClock) -> Date {
-      switch self {
-      case .obtained(let expiry): return clock.now() + (expiry - clock.uptime().timeInterval)
-      case .restored(let expiry): return expiry
-      }
+      clock.now() + (uptime - clock.uptime().timeInterval)
     }
   }
 
@@ -200,7 +201,7 @@ public final class OAuth2TokenManager: @unchecked Sendable {
     manager.lock.withLock {
       manager.accessToken = token.accessToken.expose()
       manager._refreshToken = token.refreshToken?.expose() ?? ""
-      manager.tokenExpiry = token.expiresAt.map { .restored($0) }
+      manager.tokenExpiry = token.expiresAt.map { TokenExpiry(restoredAt: $0, on: manager.clock) }
       manager._exchanged = true
       manager.revoked = false
       manager.generation += 1
@@ -628,7 +629,7 @@ public final class OAuth2TokenManager: @unchecked Sendable {
 
   private func expiry(of result: TokenResult) -> TokenExpiry? {
     guard result.hasExpiresIn else { return nil }
-    return .obtained(Self.expiry(for: result.expiresIn, now: clock.uptime().timeInterval))
+    return TokenExpiry(uptime: Self.expiry(for: result.expiresIn, now: clock.uptime().timeInterval))
   }
 
   /// RFC 6749 section 5.1 says expires_in is a JSON number, but real-world
@@ -731,14 +732,17 @@ public final class OAuth2TokenManager: @unchecked Sendable {
   /// and parses digit strings (e.g. `"3600"` from Salesforce). Any value
   /// above ``maxExpiresInSeconds`` is clamped to it.
   static func parseExpiresIn(_ raw: Any?) -> Int {
-    parseSeconds(raw) ?? 0
+    return parseSeconds(raw) ?? 0
   }
 
-  /// ``parseExpiresIn(_:)`` that tells a value that cannot be read, a
-  /// missing, malformed or negative one, from a real zero: `nil` for the
-  /// former.
+  /// Reads a number of seconds like `expires_in`: an integer, a floored float or a plain decimal
+  /// string, where a value above ``maxExpiresInSeconds`` is clamped to it. Returns `nil` when the
+  /// value is missing, negative or malformed.
   static func parseSeconds(_ raw: Any?) -> Int? {
-    guard let raw = raw else { return nil }
+    guard let raw = raw, !(raw is NSNull) else { return nil }
+    /* A boolean is no number of seconds, though JSON `true` bridges to the number 1. */
+    if raw is Bool { return nil }
+    if let number = raw as? NSNumber, String(cString: number.objCType) == "c" { return nil }
     if let n = raw as? Int {
       return n < 0 ? nil : min(n, maxExpiresInSeconds)
     }
@@ -766,11 +770,11 @@ public final class OAuth2TokenManager: @unchecked Sendable {
     return nil
   }
 
-  /// Floors a floating-point lifetime into whole seconds, clamped to
-  /// ``maxExpiresInSeconds``. A non-finite value is unparseable (`0`); an
+  /// Floors a floating-point number of seconds into whole seconds, clamped to
+  /// ``maxExpiresInSeconds``. A non-finite or negative value is unusable (`nil`); an
   /// over-large one is clamped before `Int(_:)`, which would trap on it.
-  private static func clampedSeconds(_ value: Double) -> Int {
-    guard value.isFinite, value > 0 else { return 0 }
+  private static func clampedSeconds(_ value: Double) -> Int? {
+    guard value.isFinite, value >= 0 else { return nil }
     if value >= Double(maxExpiresInSeconds) {
       return maxExpiresInSeconds
     }

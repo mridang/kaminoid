@@ -1544,6 +1544,14 @@ class TestBodySerialization:
                         ['application/json'], 'text/plain', None)
         assert client.captured_body == text
 
+    async def test_a_number_and_a_boolean_sent_as_text_plain_are_written_in_their_canonical_text(self) -> None:
+        cases: list[tuple[Any, str]] = [(1.0, '1.0'), (42, '42'), (True, 'true')]
+        for body, text in cases:
+            client = CapturingApiClient()
+            stub = StubApi(api_client=client, config=Configuration(base_url='http://localhost'))
+            await stub.call('POST', '/test/echo', {}, {}, body, ['application/json'], 'text/plain', None)
+            assert client.captured_body == text
+
     async def test_serializes_form_urlencoded_body(self) -> None:
         client = CapturingApiClient()
         config = Configuration(base_url='http://localhost')
@@ -1651,13 +1659,17 @@ class TestBodySerialization:
     async def test_a_form_urlencoded_body_rejects_a_lone_surrogate_character(self) -> None:
         # A lone surrogate has no UTF-8 encoding, so the body is refused before
         # anything is sent rather than written as a malformed form string.
-        client = CapturingApiClient()
-        config = Configuration(base_url='http://localhost')
-        stub = StubApi(api_client=client, config=config)
-        with pytest.raises(UnicodeEncodeError):
-            await stub.call('POST', '/test/echo', {}, {}, {'nickname': 'a\ud800b'},
-                            ['application/json'], 'application/x-www-form-urlencoded', None)
-        assert client.captured_body is None
+        forms: list[dict[str, Any]] = [
+            {'nickname': 'a\ud800b'}, {'k\udc00': 'v'}, {'names': ['ok', 'a\ud800']},
+        ]
+        for form in forms:
+            client = CapturingApiClient()
+            config = Configuration(base_url='http://localhost')
+            stub = StubApi(api_client=client, config=config)
+            with pytest.raises(SerializationException):
+                await stub.call('POST', '/test/echo', {}, {}, form,
+                                ['application/json'], 'application/x-www-form-urlencoded', None)
+            assert client.captured_body is None
 
     async def test_a_form_encoded_boolean_is_written_as_lowercase_true_or_false(self) -> None:
         # Form scalars route through ObjectSerializer.stringify so a bool
@@ -3850,6 +3862,14 @@ class TestChallengeCallback:
             'Bearer', 'insufficient_user_authentication', 'urn:mfa', 300,
             'getItem', 'GET', '/items/{id}', server.url + '/items/7',
         )]
+
+    async def test_a_callback_that_returns_no_authenticator_is_refused_by_name(self, challenging: Any) -> None:
+        server = challenging(lambda received: _accepting(received, 'new', 401, _STEP_UP))
+        authenticator = BearerAuthenticator(server.url, 'old')
+        authenticator.set_challenge_callback(cast(Any, lambda challenge, call, auth_server: 'new'))
+        with pytest.raises(TypeError, match='The challenge callback must return an authenticator or None'):
+            await _get_item(_challenge_api(server, authenticator))
+        assert server.sent('/items/7') == ['Bearer old']
 
     async def test_a_callback_that_gives_nothing_leaves_the_error_and_sends_nothing_more(
         self, challenging: Any
@@ -6222,12 +6242,12 @@ class TestConstraintValidation:
 
     async def test_a_nan_is_refused_by_a_numeric_bound_before_the_request_is_sent(self) -> None:
         error, sends = await _submit_validating(_valid_allowance().model_copy(update={'ratio': float('nan')}))
-        assert type(error) is SerializationException
+        assert str(error) == 'Invalid request body: ratio must be greater than 0'
         assert sends == 0
 
         for change, rule in (
             ({'step': float('nan')}, 'step must be a multiple of 5'),
-            ({'fee': Decimal('NaN')}, 'fee must be a multiple of 0.01'),
+            ({'fee': Decimal('NaN')}, 'fee must be less than or equal to 100'),
         ):
             error, sends = await _submit_validating(_valid_allowance().model_copy(update=change))
             assert str(error) == f'Invalid request body: {rule}'

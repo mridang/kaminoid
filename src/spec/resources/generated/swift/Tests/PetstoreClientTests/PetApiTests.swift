@@ -1535,6 +1535,31 @@ final class PetApiTests {
     #expect(!body.contains("%20"), "space must not encode as %20, got: \(body)")
   }
 
+  /* A Swift String is always valid Unicode: bytes that are not become U+FFFD when the String is made, so the
+     operation has nothing to refuse and only well-formed UTF-8 is sent. */
+  @Test("a form field that is not valid Unicode is refused before the request is sent")
+  func testAFormFieldThatIsNotValidUnicodeIsRefusedBeforeTheRequestIsSent() async throws {
+    let surrogate: [UInt16] = [0x61, 0xD800, 0x62]
+    let truncated: [UInt8] = [0x61, 0xC3, 0x28, 0x62]
+    let cases = [
+      (String(decoding: surrogate, as: UTF16.self), "nickname=a%EF%BF%BDb"),
+      (String(decoding: truncated, as: UTF8.self), "nickname=a%EF%BF%BD%28b"),
+    ]
+    for (nickname, expected) in cases {
+      let mockClient = MockApiClient()
+      mockClient.responseStatusCode = 200
+      mockClient.responseBody = "{\"code\":200,\"type\":\"\",\"message\":\"ok\"}"
+      mockClient.responseHeaders = ["Content-Type": "application/json"]
+      let config = ConfigurationBuilder().baseURL("https://example.com").build()
+      let api = PetApi(apiClient: mockClient, config: config)
+
+      _ = try await api.setPetPreferences(
+        petId: 1, options: SetPetPreferencesOptions(nickname: nickname))
+
+      #expect(String(data: mockClient.lastBody ?? Data(), encoding: .utf8) == expected)
+    }
+  }
+
   /* A form field whose encoding sets allowReserved keeps the reserved characters literal and writes a space as %20. */
   @Test("a form field whose encoding sets allow reserved keeps reserved characters literal")
   func testAFormFieldWhoseEncodingSetsAllowReservedKeepsReservedCharactersLiteral() async throws {

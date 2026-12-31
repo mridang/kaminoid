@@ -610,6 +610,16 @@ describe Petstore::Client::Auth::OAuth::OAuth2TokenManager do
     _(client.call_count).must_equal 2
   end
 
+  # The Ruby clock reads elapsed time and the wall clock apart: monotonic never steps back.
+  it 'the default clock stays near the wall clock and never steps back' do
+    clock = Petstore::Client::SystemClock.new
+    first = clock.monotonic
+    second = clock.monotonic
+
+    _(second).must_be :>=, first
+    _((clock.now - Time.now).abs).must_be :<, 1.0
+  end
+
   # The injected clock is the only time source. A token with expires_in=60 keeps a 30 s
   # margin, so it is served for 29 s and fetched again once 31 s have passed.
   it 'an injected clock decides when a cached token expires' do
@@ -630,6 +640,28 @@ describe Petstore::Client::Auth::OAuth::OAuth2TokenManager do
     _(client.call_count).must_equal 1
 
     clock.advance(2)
+    _(manager.get_access_token('https://auth.example.com/token', params)).must_equal 'second'
+    _(client.call_count).must_equal 2
+  end
+
+  it 'a cached token expires by elapsed time, so a step of the wall clock changes nothing' do
+    clock = FakeClock.new(1000.0)
+    client = FakeTokenClient.new([
+                                   { status: 200, body: { 'access_token' => 'first', 'expires_in' => 60 } },
+                                   { status: 200, body: { 'access_token' => 'second', 'expires_in' => 60 } }
+                                 ], clock: clock)
+    manager = Petstore::Client::Auth::OAuth::OAuth2TokenManager.new
+    manager.api_client = client
+    params = { 'grant_type' => 'client_credentials' }
+    _(manager.get_access_token('https://auth.example.com/token', params)).must_equal 'first'
+
+    clock.step_wall(3600)
+    clock.advance(1)
+    _(manager.get_access_token('https://auth.example.com/token', params)).must_equal 'first'
+    _(client.call_count).must_equal 1
+
+    clock.step_wall(-3600)
+    clock.advance(30)
     _(manager.get_access_token('https://auth.example.com/token', params)).must_equal 'second'
     _(client.call_count).must_equal 2
   end
@@ -1368,6 +1400,32 @@ describe Petstore::Client::Auth::OAuth::OAuth2TokenManager do
 
     client.answers << '{"access_token":"late","expires_in":3600}'
     _(running.value).must_equal 'late'
+
+    # The cancellation token of a call ends its wait too, here for the refresh of another call.
+    held = HeldRefreshTokenClient.new
+    refreshing = Petstore::Client::Auth::OAuth::OAuth2TokenManager.new
+    refreshing.api_client = held
+    refreshing.restore_token(
+      Petstore::Client::Auth::OAuth::OAuth2Token.new(
+        access_token: Petstore::Client::SecretString.new(''), refresh_token: Petstore::Client::SecretString.new('old-refresh')
+      )
+    )
+    holder = Thread.new { refreshing.get_access_token(url, grant) }
+    held.arrived.pop
+    token = Petstore::Client::CancellationToken.new
+    waiter = Thread.new do
+      Petstore::Client::CancellationToken.guard(token) { refreshing.get_access_token(url, grant) }
+    rescue Petstore::Client::Errors::CancelledException => e
+      e
+    end
+    Thread.pass until waiter.status == 'sleep'
+
+    token.cancel
+
+    _(waiter.join(5)).wont_be_nil
+    _(waiter.value).must_be_instance_of Petstore::Client::Errors::CancelledException
+    held.release << true
+    holder.join(5)
   end
 
   it 'a call waits as long as the token request in flight takes' do
@@ -1466,6 +1524,15 @@ describe Petstore::Client::Auth::OAuth::OAuth2DeviceAuthorizationAuthenticator d
     )
   end
 
+  it 'a client id with a control character is refused when the device authenticator is built' do
+    refused = assert_raises(ArgumentError) do
+      Petstore::Client::Auth::OAuth::OAuth2DeviceAuthorizationAuthenticator.new(
+        'https://api.example.com', "a\r\nb", 'https://auth.example.com/device', 'https://auth.example.com/token', %w[read]
+      )
+    end
+    _(refused.message).must_equal 'OAuth2 client id must not contain CR, LF, or NUL characters'
+  end
+
   it 'the device authorization request posts the client id and space separated scopes' do
     client = FakeTokenClient.new([
                                    {
@@ -1503,28 +1570,18 @@ describe Petstore::Client::Auth::OAuth::OAuth2DeviceAuthorizationAuthenticator d
   end
 
   it 'a negative or malformed device interval is five seconds and such a lifetime is zero' do
-    [-1, -0.5, '-1', '3600.', '.5', 'soon'].each do |sent|
+    { -1 => [0, 5], -0.5 => [0, 5], '-3' => [0, 5], '-1' => [0, 5], '3.' => [0, 5], '3600.' => [0, 5], '.5' => [0, 5], 'soon' => [0, 5], '2.9' => [2, 2] }.each_case do |sent, expected|
+      lifetime, seconds = expected
       auth, = device_authenticator(FakeTokenClient.new([
                                                          { status: 200, body: { 'device_code' => 'd', 'user_code' => 'u', 'verification_uri' => 'https://v', 'expires_in' => sent, 'interval' => sent } }
                                                        ]))
 
       answer = auth.request_device_authorization
-
-      _(answer.interval).must_equal 5
-      _(answer.expires_in).must_equal 0
+      _(answer.interval).must_equal seconds
+      _(answer.expires_in).must_equal lifetime
     end
 
     body = { 'device_code' => 'd', 'user_code' => 'u', 'verification_uri' => 'https://v' }
-    [-1, -0.5, '-3', '3.', '.5', 'soon'].each do |sent|
-      auth, = device_authenticator(FakeTokenClient.new([
-                                                         { status: 200, body: body.merge('expires_in' => sent, 'interval' => sent) }
-                                                       ]))
-
-      answer = auth.request_device_authorization
-      _(answer.interval).must_equal 5
-      _(answer.expires_in).must_equal 0
-    end
-
     auth, pauses = device_authenticator(FakeTokenClient.new([
                                                               { status: 200, body: body.merge('expires_in' => '600.9', 'interval' => '2.9') },
                                                               { status: 200, body: { 'access_token' => 'device_tok' } }

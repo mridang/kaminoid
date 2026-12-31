@@ -63,8 +63,8 @@ import Testing
     return ApiHttpResponse(statusCode: statusCode, body: body, headers: [:])
   }
 
-  private func createAuthenticator() -> OAuth2ClientCredentialsAuthenticator {
-    return OAuth2ClientCredentialsAuthenticator(
+  private func createAuthenticator() throws -> OAuth2ClientCredentialsAuthenticator {
+    return try OAuth2ClientCredentialsAuthenticator(
       host: "https://api.example.com",
       clientID: "my-client-id",
       clientSecret: "my-client-secret",
@@ -75,12 +75,45 @@ import Testing
 
   // MARK: - Tests
 
+  @Test("an empty client id or client secret is refused when the authenticator is built")
+  func testAnEmptyClientIDOrClientSecretIsRefusedWhenTheAuthenticatorIsBuilt() {
+    for (id, secret) in [("", "secret"), ("id", ""), ("", "")] {
+      #expect(
+        throws: ConfigurationException.invalidArgument(
+          "OAuth2 client credentials need both a client id and a client secret")
+      ) {
+        try OAuth2ClientCredentialsAuthenticator(
+          host: "https://api.example.com", clientID: id, clientSecret: secret,
+          tokenURL: "https://auth.example.com/token", scopes: ["read"])
+      }
+    }
+  }
+
+  @Test(
+    "a client id or client secret with a control character is refused when the authenticator is built"
+  )
+  func testAClientIDOrClientSecretWithAControlCharacterIsRefusedWhenTheAuthenticatorIsBuilt() {
+    for (id, secret, credential) in [
+      ("a\r\nb", "secret", "client id"), ("id", "a\nb", "client secret"),
+      ("id", "a\0b", "client secret"),
+    ] {
+      #expect(
+        throws: ConfigurationException.invalidArgument(
+          "OAuth2 \(credential) must not contain CR, LF, or NUL characters")
+      ) {
+        try OAuth2ClientCredentialsAuthenticator(
+          host: "https://api.example.com", clientID: id, clientSecret: secret,
+          tokenURL: "https://auth.example.com/token", scopes: ["read"])
+      }
+    }
+  }
+
   @Test("the client credentials token request body uses a fixed parameter order")
   func testTheClientCredentialsTokenRequestBodyUsesAFixedParameterOrder() async throws {
     let client = MockApiClient()
     client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":3600}"))
 
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     _ = try await auth.authHeaders()
@@ -99,7 +132,7 @@ import Testing
     let client = MockApiClient()
     client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":3600}"))
 
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     _ = try await auth.authHeaders()
@@ -117,7 +150,7 @@ import Testing
     let client = MockApiClient()
     client.responses.append(makeResponse(body: "denied by policy", statusCode: 403))
 
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     var caught: Error? = nil
@@ -133,11 +166,11 @@ import Testing
 
   /* A network failure during the token request reaches the caller unchanged. */
   @Test("a network failure during a token request reaches the caller unchanged")
-  func testANetworkFailureDuringATokenRequestReachesTheCallerUnchanged() async {
+  func testANetworkFailureDuringATokenRequestReachesTheCallerUnchanged() async throws {
     let client = MockApiClient()
     client.failure = NetworkDown()
 
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     await #expect(throws: NetworkDown.self) {
@@ -155,7 +188,7 @@ import Testing
       client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":3600}"))
       client.responses.append(makeResponse(body: "{\"access_token\":\"tok2\",\"expires_in\":3600}"))
 
-      let auth = createAuthenticator()
+      let auth = try createAuthenticator()
       auth.setApiClient(client)
 
       #expect(try await auth.authHeaders() == ["Authorization": "Bearer tok1"])
@@ -169,7 +202,7 @@ import Testing
         makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":\"soon\"}"))
       client.responses.append(makeResponse(body: "{\"access_token\":\"tok2\",\"expires_in\":3600}"))
 
-      let auth = createAuthenticator()
+      let auth = try createAuthenticator()
       auth.setApiClient(client)
 
       #expect(try await auth.authHeaders() == ["Authorization": "Bearer tok1"])
@@ -190,7 +223,7 @@ import Testing
     client.responses.append(
       makeResponse(body: "{\"access_token\":\"tok-abc\",\"expires_in\":3600}"))
 
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     let headers = try await auth.authHeaders()
@@ -203,7 +236,7 @@ import Testing
     let client = MockApiClient()
     client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":3600}"))
 
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     _ = try await auth.authHeaders()
@@ -221,7 +254,7 @@ import Testing
     client.responses.append(
       makeResponse(body: "{\"access_token\":\"tok-new\",\"expires_in\":3600}"))
 
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     #expect(try await auth.authHeaders()["Authorization"] == "Bearer tok-old")
@@ -237,7 +270,7 @@ import Testing
     let client = MockApiClient()
     client.responses.append(makeResponse(body: "{\"access_token\":\"at\",\"expires_in\":3600}"))
 
-    let auth = OAuth2ClientCredentialsAuthenticator(
+    let auth = try OAuth2ClientCredentialsAuthenticator(
       host: "https://api.example.com",
       clientID: "id~*!'()",
       clientSecret: "sec ret~*!'()",
@@ -253,8 +286,8 @@ import Testing
   }
 
   @Test("the authenticator reports the host it was configured with")
-  func testTheAuthenticatorReportsTheHostItWasConfiguredWith() {
-    let auth = createAuthenticator()
+  func testTheAuthenticatorReportsTheHostItWasConfiguredWith() throws {
+    let auth = try createAuthenticator()
 
     #expect(auth.host() == "https://api.example.com")
   }
@@ -267,7 +300,7 @@ import Testing
       client.responses.append(
         makeResponse(body: "{\"access_token\":\"\(token)\",\"expires_in\":3600}"))
     }
-    let auth = OAuth2ClientCredentialsAuthenticator(
+    let auth = try OAuth2ClientCredentialsAuthenticator(
       host: "https://api.example.com", clientID: "my-client", clientSecret: "cs",
       tokenURL: "https://auth.example.com/token", scopes: ["base"])
     auth.setApiClient(client)
@@ -296,7 +329,7 @@ import Testing
     client.responses.append(
       makeResponse(body: "{\"access_token\":\"cached-cc-token\",\"expires_in\":3600}"))
 
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     let headers1 = try await auth.authHeaders()
@@ -311,12 +344,12 @@ import Testing
   // into an empty header map that would send the API request
   // unauthenticated and produce a confusing downstream 401.
   @Test("token fetch error is surfaced not swallowed")
-  func testTokenFetchErrorIsSurfacedNotSwallowed() async {
+  func testTokenFetchErrorIsSurfacedNotSwallowed() async throws {
     let client = MockApiClient()
     // Token endpoint returns a 500 — getAccessToken throws.
     client.responses.append(makeResponse(body: "internal error", statusCode: 500))
 
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     let error = await #expect(throws: OAuth2ServerException.self) {
@@ -328,11 +361,13 @@ import Testing
 
   @Test(
     "a non success token response surfaces as an oauth server error with its status and raw body")
-  func testANonSuccessTokenResponseSurfacesAsAnOAuthServerErrorWithItsStatusAndRawBody() async {
+  func testANonSuccessTokenResponseSurfacesAsAnOAuthServerErrorWithItsStatusAndRawBody()
+    async throws
+  {
     let client = MockApiClient()
     client.responses.append(makeResponse(body: "oops", statusCode: 500))
 
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     let error = await #expect(throws: OAuth2ServerException.self) {
@@ -352,7 +387,7 @@ import Testing
     let client = MockApiClient()
     client.responses.append(makeResponse(body: "{\"access_token\":\"at\",\"expires_in\":3600}"))
 
-    let auth = OAuth2ClientCredentialsAuthenticator(
+    let auth = try OAuth2ClientCredentialsAuthenticator(
       host: "https://api.example.com",
       clientID: "id~*!'()",
       clientSecret: "sec ret~*!'()",
@@ -377,7 +412,7 @@ import Testing
     let client = MockApiClient()
     client.responses.append(makeResponse(body: "{\"access_token\":\"at\",\"expires_in\":3600}"))
 
-    let auth = OAuth2ClientCredentialsAuthenticator(
+    let auth = try OAuth2ClientCredentialsAuthenticator(
       host: "https://api.example.com",
       clientID: "id+with/special",
       clientSecret: "secret&with=stuff",
@@ -399,8 +434,8 @@ import Testing
   }
 
   @Test("the string form of a client credentials authenticator masks the client secret")
-  func testTheStringFormOfAnOauthSchemeMasksTheClientSecret() async {
-    let auth = createAuthenticator()
+  func testTheStringFormOfAnOauthSchemeMasksTheClientSecret() async throws {
+    let auth = try createAuthenticator()
     let description = String(describing: auth)
     #expect(!description.contains("my-client-secret"))
     #expect(description.contains("***"))
@@ -483,12 +518,13 @@ import Testing
 
   /* A token URL that is not given does not compile, so the type of the initializer is the check for it. */
   @Test("a client credentials authenticator refuses a missing token url")
-  func testAClientCredentialsAuthenticatorRefusesAMissingTokenUrl() async {
+  func testAClientCredentialsAuthenticatorRefusesAMissingTokenUrl() async throws {
     let build:
-      (String, String, String, String, [String], ClientAuthMethod) ->
+      (String, String, String, String, [String], ClientAuthMethod) throws ->
         OAuth2ClientCredentialsAuthenticator =
         OAuth2ClientCredentialsAuthenticator.init
-    let auth = build("https://api.example.com", "my-client-id", "my-client-secret", "", [], .body)
+    let auth = try build(
+      "https://api.example.com", "my-client-id", "my-client-secret", "", [], .body)
     auth.setApiClient(DefaultApiClient())
 
     await #expect(throws: (any Error).self) {
@@ -513,7 +549,7 @@ import Testing
 
   @Test("the redacted repr shows the non secret fields")
   func testTheRedactedReprShowsTheNonSecretFields() throws {
-    let auth = OAuth2ClientCredentialsAuthenticator(
+    let auth = try OAuth2ClientCredentialsAuthenticator(
       host: "https://api.example.com", clientID: "client-1", clientSecret: "masked-client-secret",
       tokenURL: "https://auth.example.com/token")
     #expect(auth.description.contains("clientID: client-1"))
@@ -530,7 +566,7 @@ import Testing
     client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":0}"))
     client.responses.append(makeResponse(body: "{\"access_token\":\"tok2\"}"))
 
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     _ = try await auth.authHeaders()
@@ -550,7 +586,7 @@ import Testing
     let client = MockApiClient()
     client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":3600}"))
     client.responses.append(makeResponse(body: ""))
-    let auth = OAuth2ClientCredentialsAuthenticator(
+    let auth = try OAuth2ClientCredentialsAuthenticator(
       host: "https://api.example.com", clientID: "my-client-id", clientSecret: "my-client-secret",
       tokenURL: "https://auth.example.com/token", clientAuthMethod: .basic)
     auth.setApiClient(client)
@@ -584,7 +620,7 @@ import Testing
       return .ok("{\"access_token\":\"tok\(issued.tokens.count)\"}")
     }
     defer { server.stop() }
-    let auth = OAuth2ClientCredentialsAuthenticator(
+    let auth = try OAuth2ClientCredentialsAuthenticator(
       host: server.origin, clientID: "id", clientSecret: "sec", tokenURL: server.origin + "/token")
     auth.setTokenListener { token in
       if token.accessToken == "tok2" {

@@ -1639,6 +1639,15 @@ test('a form-urlencoded body encodes a space as a plus sign and never as percent
     expect($client->capturedBody)->toBe('q=a+b+c');
 });
 
+test('a number and a boolean sent as text/plain are written in their canonical text', function (): void {
+    foreach ([[1.0, '1.0'], [42, '42'], [true, 'true']] as [$body, $text]) {
+        $client = new CapturingApiClient();
+        $testApi = new TestableApi($client, new Configuration('http://localhost'));
+        $testApi->call('POST', '/test/echo', [], [], $body, ['application/json'], 'text/plain');
+        expect($client->capturedBody)->toBe($text);
+    }
+});
+
 test('a form urlencoded body keeps only the unreserved set literal and escapes the rest', function (): void {
     $client = new CapturingApiClient();
     $config = new Configuration('http://localhost');
@@ -5133,6 +5142,10 @@ test('a body that breaks one validation keyword is refused before it is sent', f
     ],
     'exclusiveMinimum' => [static fn (Allowance $a): Allowance => $a->withRatio(0.0), 'ratio must be greater than 0'],
     'exclusiveMaximum' => [static fn (Allowance $a): Allowance => $a->withRatio(1.0), 'ratio must be less than 1'],
+    'a NaN against a bound' => [
+        static fn (Allowance $a): Allowance => $a->withRatio(NAN),
+        'ratio must be greater than 0',
+    ],
     'multipleOf' => [static fn (Allowance $a): Allowance => $a->withStep(7), 'step must be a multiple of 5'],
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     'minItems' => [static fn (Allowance $a): Allowance => $a->withCodes(new \Ds\Vector()), 'codes must have at least 1 items'],
@@ -5747,6 +5760,19 @@ test('new credentials from the callback are sent once more and kept for later ca
         'Bearer', 'insufficient_user_authentication', 'urn:mfa', 300,
         'echo_operation', 'GET', '/items/{id}', $host . '/items/7',
     ]]);
+});
+
+test('a callback that returns no authenticator is refused by name', function (): void {
+    $server = challengingServer('new', 401, [STEP_UP_CHALLENGE]);
+    $authenticator = new BearerAuthenticator($server->url(''), 'old');
+    $authenticator->setChallengeCallback(
+        static fn (): mixed => 'new', // @phpstan-ignore argument.type
+    );
+    $api = attemptApi($server, auth: $authenticator);
+
+    expect(fn () => getChallengedItem($api))
+        ->toThrow(new \InvalidArgumentException('The challenge callback must return an authenticator or null'));
+    expect($server->hits())->toBe(1);
 });
 
 test('a callback that gives nothing leaves the error and sends nothing more', function (): void {

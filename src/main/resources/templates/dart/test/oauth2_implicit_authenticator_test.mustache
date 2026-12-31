@@ -14,6 +14,22 @@ OAuth2ImplicitAuthenticator _createAuthenticator() {
 
 void main() {
   group('OAuth2ImplicitAuthenticator', () {
+    test('a client id with a control character is refused when the implicit authenticator is built', () {
+      for (final (id, credential) in [
+        ('a\r\nb', 'client id'),
+      ]) {
+        expect(
+          () => OAuth2ImplicitAuthenticator(
+            'https://api.example.com',
+            id,
+            'https://auth.example.com/authorize',
+            ['read', 'write'],
+          ),
+          throwsA(isA<ArgumentError>().having((e) => e.message, 'message', 'OAuth2 $credential must not contain CR, LF, or NUL characters')),
+        );
+      }
+    });
+
     test('an access token with a character outside printable ASCII is refused when it is set', () {
       final auth = _createAuthenticator();
       for (final token in ['abc\r\nInjected: yes', 'abc\ndef', 'abc\u0000def', 'abc\u007fdef', 'tök']) {

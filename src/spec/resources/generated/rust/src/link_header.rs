@@ -157,4 +157,19 @@ mod tests {
             Some("https://api.example.com/items?page=2".to_string())
         );
     }
+    #[test]
+    fn the_first_rel_parameter_of_a_link_decides_its_relation_types_even_when_it_is_empty() {
+        assert_eq!(
+            None,
+            next("<https://api.example.com/items?page=2>; rel=\"\"; rel=\"next\"")
+        );
+        assert_eq!(
+            None,
+            next("<https://api.example.com/items?page=2>; rel=\"prev\"; rel=\"next\"")
+        );
+        assert_eq!(
+            Some("https://api.example.com/items?page=2".to_string()),
+            next("<https://api.example.com/items?page=2>; rel=\"prev\tnext\"")
+        );
+    }
 }

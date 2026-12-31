@@ -1402,6 +1402,9 @@ module Petstore::Client
                      else
                        ::Petstore::Client::ObjectSerializer.stringify(item)
                      end
+              # A string that is not valid UTF-8 would be percent-encoded byte by byte, which sends different data.
+              raise ::Petstore::Client::Errors::SerializationException, 'A form field is not valid Unicode' unless text.to_s.dup.force_encoding(Encoding::UTF_8).valid_encoding?
+
               [key.to_s, text, allow_reserved]
             end
           end

@@ -63,8 +63,8 @@ import Testing
     return ApiHttpResponse(statusCode: statusCode, body: body, headers: [:])
   }
 
-  private func createAuthenticator() -> OAuth2PasswordAuthenticator {
-    return OAuth2PasswordAuthenticator(
+  private func createAuthenticator() throws -> OAuth2PasswordAuthenticator {
+    return try OAuth2PasswordAuthenticator(
       host: "https://api.example.com",
       clientID: "my-client-id",
       clientSecret: "my-client-secret",
@@ -77,13 +77,36 @@ import Testing
 
   // MARK: - Tests
 
+  @Test(
+    "a client id, client secret, username or password with a control character is refused when the authenticator is built"
+  )
+  func
+    testAClientIDClientSecretUsernameOrPasswordWithAControlCharacterIsRefusedWhenTheAuthenticatorIsBuilt()
+  {
+    for (id, secret, user, pass, credential) in [
+      ("a\r\nb", "secret", "user", "pass", "client id"),
+      ("id", "a\nb", "user", "pass", "client secret"), ("id", "secret", "a\0b", "pass", "username"),
+      ("id", "secret", "user", "a\r\nb", "password"),
+    ] {
+      #expect(
+        throws: ConfigurationException.invalidArgument(
+          "OAuth2 \(credential) must not contain CR, LF, or NUL characters")
+      ) {
+        try OAuth2PasswordAuthenticator(
+          host: "https://api.example.com", clientID: id, clientSecret: secret,
+          tokenURL: "https://auth.example.com/token", username: user, password: pass,
+          scopes: ["read"])
+      }
+    }
+  }
+
   @Test("the access token is returned as a bearer authorization header")
   func testTheAccessTokenIsReturnedAsABearerAuthorizationHeader() async throws {
     let client = MockApiClient()
     client.responses.append(
       makeResponse(body: "{\"access_token\":\"tok-pwd\",\"expires_in\":3600}"))
 
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     let headers = try await auth.authHeaders()
@@ -97,7 +120,7 @@ import Testing
     let client = MockApiClient()
     client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":3600}"))
 
-    let auth = OAuth2PasswordAuthenticator(
+    let auth = try OAuth2PasswordAuthenticator(
       host: "https://api.example.com",
       clientID: "my-client-id",
       clientSecret: "my-client-secret",
@@ -126,7 +149,7 @@ import Testing
       makeResponse(body: "{\"access_token\":\"tok1\",\"refresh_token\":\"ref1\",\"expires_in\":0}"))
     client.responses.append(makeResponse(body: "{\"access_token\":\"tok2\",\"expires_in\":3600}"))
 
-    let auth = OAuth2PasswordAuthenticator(
+    let auth = try OAuth2PasswordAuthenticator(
       host: "https://api.example.com",
       clientID: "my-client-id",
       clientSecret: "my-client-secret",
@@ -152,7 +175,7 @@ import Testing
       makeResponse(body: "{\"access_token\":\"tok1\",\"refresh_token\":\"ref1\",\"expires_in\":0}"))
     client.responses.append(makeResponse(body: "{\"access_token\":\"tok2\",\"expires_in\":3600}"))
 
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     _ = try await auth.authHeaders()
@@ -173,7 +196,7 @@ import Testing
         body: "{\"access_token\":\"tok1\",\"refresh_token\":\"ref1\",\"expires_in\":3600}"))
     client.responses.append(makeResponse(body: "{\"access_token\":\"tok2\",\"expires_in\":3600}"))
 
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     _ = try await auth.authHeaders()
@@ -195,7 +218,7 @@ import Testing
       makeResponse(body: "{\"access_token\":\"tok1\",\"refresh_token\":\"ref1\",\"expires_in\":0}"))
     client.responses.append(makeResponse(body: "{\"access_token\":\"tok2\",\"expires_in\":3600}"))
 
-    let auth = OAuth2PasswordAuthenticator(
+    let auth = try OAuth2PasswordAuthenticator(
       host: "https://api.example.com",
       clientID: "my-client-id",
       clientSecret: "my-client-secret",
@@ -220,7 +243,7 @@ import Testing
       makeResponse(body: "{\"access_token\":\"tok1\",\"refresh_token\":\"ref1\",\"expires_in\":0}"))
     client.responses.append(makeResponse(body: "{\"access_token\":\"tok2\",\"expires_in\":3600}"))
 
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     _ = try await auth.authHeaders()
@@ -235,7 +258,7 @@ import Testing
     let client = MockApiClient()
     client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":3600}"))
 
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     _ = try await auth.authHeaders()
@@ -254,7 +277,7 @@ import Testing
     let client = MockApiClient()
     client.responses.append(makeResponse(body: "{\"access_token\":\"at\",\"expires_in\":3600}"))
 
-    let auth = OAuth2PasswordAuthenticator(
+    let auth = try OAuth2PasswordAuthenticator(
       host: "https://api.example.com",
       clientID: "id~*!'()",
       clientSecret: "secret~*!'()",
@@ -278,7 +301,7 @@ import Testing
     let client = MockApiClient()
     client.responses.append(makeResponse(body: "{\"access_token\":\"at\",\"expires_in\":3600}"))
 
-    let auth = OAuth2PasswordAuthenticator(
+    let auth = try OAuth2PasswordAuthenticator(
       host: "https://api.example.com",
       clientID: "id~*!'()",
       clientSecret: "sec ret~*!'()",
@@ -298,8 +321,8 @@ import Testing
   }
 
   @Test("the authenticator reports the host it was configured with")
-  func testTheAuthenticatorReportsTheHostItWasConfiguredWith() {
-    let auth = createAuthenticator()
+  func testTheAuthenticatorReportsTheHostItWasConfiguredWith() throws {
+    let auth = try createAuthenticator()
 
     #expect(auth.host() == "https://api.example.com")
   }
@@ -312,7 +335,7 @@ import Testing
     let client = MockApiClient()
     client.responses.append(makeResponse(body: "{\"access_token\":\"at\",\"expires_in\":3600}"))
 
-    let auth = OAuth2PasswordAuthenticator(
+    let auth = try OAuth2PasswordAuthenticator(
       host: "https://api.example.com",
       clientID: "id+with/special",
       clientSecret: "secret&with=stuff",
@@ -336,8 +359,8 @@ import Testing
   }
 
   @Test("the string form of the password scheme masks the client secret and the password")
-  func testTheStringFormOfAnOauthSchemeMasksTheClientSecret() async {
-    let auth = createAuthenticator()
+  func testTheStringFormOfAnOauthSchemeMasksTheClientSecret() async throws {
+    let auth = try createAuthenticator()
     let description = String(describing: auth)
     #expect(!description.contains("my-client-secret"))
     #expect(!description.contains("testpass"))
@@ -359,8 +382,8 @@ import Testing
 
   /* The redacted description names the non-secret fields. */
   @Test("the redacted repr shows the non secret fields")
-  func testTheRedactedReprShowsTheNonSecretFields() {
-    let description = String(describing: createAuthenticator())
+  func testTheRedactedReprShowsTheNonSecretFields() throws {
+    let description = String(describing: try createAuthenticator())
     #expect(description.contains("clientID: my-client-id"))
     #expect(description.contains("username: testuser"))
     #expect(description.contains("tokenURL: https://auth.example.com/token"))
@@ -373,7 +396,7 @@ import Testing
     let client = MockApiClient()
     client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":3600}"))
 
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     _ = try await auth.authHeaders()
@@ -394,7 +417,7 @@ import Testing
       makeResponse(body: "{\"access_token\":\"tok1\",\"refresh_token\":\"ref1\",\"expires_in\":0}"))
     client.responses.append(makeResponse(body: "{\"access_token\":\"tok2\",\"expires_in\":3600}"))
 
-    let auth = OAuth2PasswordAuthenticator(
+    let auth = try OAuth2PasswordAuthenticator(
       host: "https://api.example.com",
       clientID: "my-client-id",
       clientSecret: "my-client-secret",
@@ -427,7 +450,7 @@ import Testing
       makeResponse(body: "{\"access_token\":\"tok1\",\"refresh_token\":\"ref1\",\"expires_in\":0}"))
     client.responses.append(makeResponse(body: "{\"access_token\":\"tok2\",\"expires_in\":3600}"))
 
-    let auth = OAuth2PasswordAuthenticator(
+    let auth = try OAuth2PasswordAuthenticator(
       host: "https://api.example.com",
       clientID: "my-client-id",
       clientSecret: "my-client-secret",
@@ -457,7 +480,7 @@ import Testing
     client.responses.append(makeResponse(body: "{\"error\":\"invalid_grant\"}", statusCode: 400))
     client.responses.append(makeResponse(body: "{\"access_token\":\"tok3\",\"expires_in\":3600}"))
 
-    let auth = OAuth2PasswordAuthenticator(
+    let auth = try OAuth2PasswordAuthenticator(
       host: "https://api.example.com",
       clientID: "my-client-id",
       clientSecret: "my-client-secret",
@@ -529,7 +552,7 @@ import Testing
   func testAPasswordSchemeAuthenticatorKeepsItsCredentialsAndTheURLsTheSpecDeclares() async throws {
     let client = MockApiClient()
     client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":3600}"))
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     #expect(auth.host() == "https://api.example.com")
@@ -548,8 +571,8 @@ import Testing
   func testAPasswordAuthenticatorRefusesAMissingTokenURLUsernameOrPassword() throws {
     let build:
       (String, String, String, String, String, String, [String], String, ClientAuthMethod)
-        -> OAuth2PasswordAuthenticator = OAuth2PasswordAuthenticator.init
-    _ = build(
+        throws -> OAuth2PasswordAuthenticator = OAuth2PasswordAuthenticator.init
+    _ = try build(
       "https://api.example.com", "my_client_id", "my_client_secret",
       "https://auth.example.com/token",
       "testuser", "testpass", [], "", .body)
@@ -657,7 +680,7 @@ import Testing
     let client = MockApiClient()
     client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":3600}"))
     client.responses.append(makeResponse(body: ""))
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
     auth.setTokenParams(["audience": "a"])
     let saved = SavedTokens()

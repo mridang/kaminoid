@@ -43,9 +43,21 @@ type OAuth2PasswordAuthenticator struct {
 //
 // If refreshURL is empty, the tokenURL is used for refresh requests.
 // Use WithClientAuthMethod to switch to HTTP Basic authentication for the token request.
-func NewOAuth2PasswordAuthenticator(host, clientID, clientSecret, tokenURL, username, password string, scopes []string, refreshURL string) *OAuth2PasswordAuthenticator {
+func NewOAuth2PasswordAuthenticator(host, clientID, clientSecret, tokenURL, username, password string, scopes []string, refreshURL string) (*OAuth2PasswordAuthenticator, error) {
 	if refreshURL == "" {
 		refreshURL = tokenURL
+	}
+	if strings.ContainsAny(clientID, "\r\n\x00") {
+		return nil, ErrOAuth2ClientIDControlChar
+	}
+	if strings.ContainsAny(clientSecret, "\r\n\x00") {
+		return nil, ErrOAuth2ClientSecretControlChar
+	}
+	if strings.ContainsAny(username, "\r\n\x00") {
+		return nil, ErrOAuth2UsernameControlChar
+	}
+	if strings.ContainsAny(password, "\r\n\x00") {
+		return nil, ErrOAuth2PasswordControlChar
 	}
 	return &OAuth2PasswordAuthenticator{
 		BaseAuthenticator: auth.NewBaseAuthenticator(),
@@ -59,7 +71,7 @@ func NewOAuth2PasswordAuthenticator(host, clientID, clientSecret, tokenURL, user
 		scopes:            scopes,
 		clientAuthMethod:  ClientAuthMethodBody,
 		tokenManager:      NewOAuth2TokenManager(),
-	}
+	}, nil
 }
 
 // WithClientAuthMethod sets how the client_id/client_secret are transmitted

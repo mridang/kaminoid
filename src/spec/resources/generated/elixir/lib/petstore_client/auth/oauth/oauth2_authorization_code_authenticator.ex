@@ -104,6 +104,11 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticator do
     client_secret =
       PetstoreClient.Auth.BaseAuthenticator.required_argument(client_secret, "client_secret")
 
+    for {credential, value} <- [{"client id", client_id}, {"client secret", client_secret}],
+        String.contains?(value, ["\r", "\n", <<0>>]) do
+      raise ArgumentError, "OAuth2 #{credential} must not contain CR, LF, or NUL characters"
+    end
+
     {:ok, manager} = PetstoreClient.Auth.OAuth.OAuth2TokenManager.start_link()
 
     %__MODULE__{

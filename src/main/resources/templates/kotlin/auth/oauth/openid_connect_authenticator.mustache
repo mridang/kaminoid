@@ -77,6 +77,14 @@ open class OpenIdConnectAuthenticator(
     scopes: List<String>
 ) : BaseAuthenticator(), HttpAwareAuthenticator {
 
+    init {
+        for ((credential, value) in listOf("client id" to clientId, "client secret" to clientSecret)) {
+            require(value.none { it == '\r' || it == '\n' || it == '\u0000' }) {
+                "OAuth2 $credential must not contain CR, LF, or NUL characters"
+            }
+        }
+    }
+
     /** OpenID Connect Core 3.1.2.1: the scope parameter must contain `openid`. */
     private val scopes: List<String> = listOf("openid") + scopes.filter { it != "openid" }
 

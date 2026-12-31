@@ -30,6 +30,18 @@ import (
 	pkgerrors "{{packageName}}/pkg/errors"
 )
 
+{{#goClient.clientCredentials}}
+// mustClientCredentials builds a client credentials authenticator that the test expects to be valid.
+func mustClientCredentials(t testing.TB, host, clientID, clientSecret, tokenURL string, scopes []string) *oauth.OAuth2ClientCredentialsAuthenticator {
+	t.Helper()
+	authenticator, err := oauth.NewOAuth2ClientCredentialsAuthenticator(host, clientID, clientSecret, tokenURL, scopes)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	return authenticator
+}
+{{/goClient.clientCredentials}}
+
 // A nested object in a form-urlencoded body is written as compact JSON, and a
 // field with a declared JSON contentType as one JSON text.
 func TestBaseApi_FormUrlencodedBodyWritesANestedObjectFieldAsJSON(t *testing.T) {
@@ -105,6 +117,68 @@ func TestBaseApi_AFormUrlencodedBodyRejectsALoneSurrogateCharacter(t *testing.T)
 		if got != nil {
 			t.Errorf("%q: expected no body, got %q", body, got)
 		}
+	}
+}
+
+func TestBaseApi_AFormFieldThatIsNotValidUnicodeIsRefusedBeforeTheRequestIsSent(t *testing.T) {
+	t.Parallel()
+	server := newChallengingServer(t, func(challengedRequest) challengeReply {
+		return challengeReply{status: http.StatusOK, body: `{"ok":true}`}
+	})
+	params := itemParams()
+	params.method = "POST"
+	params.contentType = "application/x-www-form-urlencoded"
+	params.body = map[string]any{"nickname": "a\xc3(b"}
+
+	_, err := challengedAPI(t, server, nil).invokeApiForResult(params)
+
+	var refused *pkgerrors.SerializationException
+	if !errors.As(err, &refused) {
+		t.Errorf("expected a *SerializationException, got %T: %v", err, err)
+	}
+	if server.count() != 0 {
+		t.Errorf("expected no request, got %d", server.count())
+	}
+}
+
+func TestBaseApi_ANumberAndABooleanSentAsTextPlainAreWrittenInTheirCanonicalText(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		body any
+		text string
+	}{
+		{1.0, "1.0"},
+		{42, "42"},
+		{true, "true"},
+	} {
+		server := newChallengingServer(t, func(challengedRequest) challengeReply {
+			return challengeReply{status: http.StatusOK, body: `{"ok":true}`}
+		})
+		params := itemParams()
+		params.method = "POST"
+		params.contentType = "text/plain"
+		params.body = tc.body
+
+		if _, err := challengedAPI(t, server, nil).invokeApiForResult(params); err != nil {
+			t.Fatalf("%v: unexpected error: %v", tc.body, err)
+		}
+		if server.count() != 1 || server.requests[0].body != tc.text {
+			t.Errorf("%v: expected one request with the body %q, got %+v", tc.body, tc.text, server.requests)
+		}
+	}
+}
+
+func TestBaseApi_TheDefaultClockStaysNearTheWallClockAndNeverStepsBack(t *testing.T) {
+	t.Parallel()
+	system := clock.System{}
+	first := system.Now()
+	second := system.Now()
+
+	if second.Before(first) {
+		t.Errorf("expected the clock not to step back, got %v after %v", second, first)
+	}
+	if apart := time.Since(second).Abs(); apart >= time.Second {
+		t.Errorf("expected the clock to stay near the wall clock, got %v apart", apart)
 	}
 }
 
@@ -2138,7 +2212,7 @@ func TestBaseApiUnit_TheCallbackIsAskedBeforeATokenIsRenewedAndTheTokenIsRenewed
 		}
 		return accepting(received, "t2", 401, `Bearer error="invalid_token"`)
 	})
-	authenticator := oauth.NewOAuth2ClientCredentialsAuthenticator(server.URL, "id", "secret", server.URL+"/token", nil)
+	authenticator := mustClientCredentials(t, server.URL, "id", "secret", server.URL+"/token", nil)
 	var asked []string
 	authenticator.SetChallengeCallback(func(_ context.Context, challenge auth.AuthenticationChallenge, _ CallInfo, _ *auth.AuthServerClient) (auth.Authenticator, error) {
 		asked = append(asked, challenge.Error+" "+strconv.Itoa(int(issued.Load())))
@@ -2367,7 +2441,7 @@ func TestBaseApiUnit_NewCredentialsThatCannotBeReadLeaveTheErrorOfTheAPI(t *test
 		return accepting(received, "new", 401, stepUpChallenge)
 	})
 	unreadable := func(context.Context, auth.AuthenticationChallenge, CallInfo, *auth.AuthServerClient) (auth.Authenticator, error) {
-		return oauth.NewOAuth2ClientCredentialsAuthenticator(server.URL, "id", "secret", server.URL+"/token", nil), nil
+		return mustClientCredentials(t, server.URL, "id", "secret", server.URL+"/token", nil), nil
 	}
 	tokenRequests := func() (count int) {
 		server.mu.Lock()
@@ -2388,7 +2462,7 @@ func TestBaseApiUnit_NewCredentialsThatCannotBeReadLeaveTheErrorOfTheAPI(t *test
 	}
 
 	/* The token of an OAuth 2 authenticator is then renewed, as without a callback. */
-	renewable := oauth.NewOAuth2ClientCredentialsAuthenticator(server.URL, "id", "secret", server.URL+"/own-token", nil)
+	renewable := mustClientCredentials(t, server.URL, "id", "secret", server.URL+"/own-token", nil)
 	renewable.SetChallengeCallback(unreadable)
 	api := challengedAPI(t, server, renewable)
 	renewable.SetApiClient(&authApiClientAdapter{inner: api.apiClient})
@@ -2454,7 +2528,7 @@ func TestBaseApiUnit_ACallbackThatReturnsTheAuthenticatorItselfSendsItsOwnCreden
 		}
 		return accepting(received, "restored", 401, stepUpChallenge)
 	})
-	authenticator := oauth.NewOAuth2ClientCredentialsAuthenticator(server.URL, "id", "secret", server.URL+"/token", []string{"items:read"})
+	authenticator := mustClientCredentials(t, server.URL, "id", "secret", server.URL+"/token", []string{"items:read"})
 	scopes := []string{"items:write"}
 	runs := 0
 	authenticator.SetChallengeCallback(func(context.Context, auth.AuthenticationChallenge, CallInfo, *auth.AuthServerClient) (auth.Authenticator, error) {
@@ -2489,7 +2563,7 @@ func TestBaseApiUnit_AScopedViewOfAnAuthenticatorSharesTheChallengeCallback(t *t
 		}
 		return accepting(received, "restored", 401, stepUpChallenge)
 	})
-	authenticator := oauth.NewOAuth2ClientCredentialsAuthenticator(server.URL, "id", "secret", server.URL+"/token", []string{"items:read"})
+	authenticator := mustClientCredentials(t, server.URL, "id", "secret", server.URL+"/token", []string{"items:read"})
 	runs := 0
 	authenticator.SetChallengeCallback(func(context.Context, auth.AuthenticationChallenge, CallInfo, *auth.AuthServerClient) (auth.Authenticator, error) {
 		runs++
@@ -2583,6 +2657,26 @@ func TestBaseApiUnit_TheReplayTakesTheHeadersOfNewCredentialsOnlyAndALaterCallTh
 	if want := []string{"key=old sid=old", "key=old sid=old", "key=new sid=new"}; !slices.Equal(sent, want) {
 		t.Errorf("expected %q, got %q", want, sent)
 	}
+}
+
+// The type of the callback admits only an authenticator, so the wrong answer that Go can give is a nil pointer in the interface.
+func TestBaseApiUnit_ACallbackThatReturnsNoAuthenticatorIsRefusedByName(t *testing.T) {
+	t.Parallel()
+	server := newChallengingServer(t, func(received challengedRequest) challengeReply {
+		return accepting(received, "new", 401, stepUpChallenge)
+	})
+	authenticator := bearer(t, "old")
+	authenticator.SetChallengeCallback(func(context.Context, auth.AuthenticationChallenge, CallInfo, *auth.AuthServerClient) (auth.Authenticator, error) {
+		var missing *auth.BearerAuthenticator
+		return missing, nil
+	})
+
+	err := getItem(challengedAPI(t, server, authenticator))
+
+	if err == nil || err.Error() != "The challenge callback must return an authenticator or nil" {
+		t.Errorf("expected the callback to be refused by name, got %v", err)
+	}
+	server.expectSent(t, "Bearer old")
 }
 
 func TestBaseApiUnit_ACallbackThatIsReplacedWhileItRunsGivesNothing(t *testing.T) {

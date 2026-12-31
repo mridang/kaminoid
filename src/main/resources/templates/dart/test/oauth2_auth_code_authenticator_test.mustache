@@ -55,6 +55,26 @@ OAuth2AuthorizationCodeAuthenticator _createAuthenticator() {
 
 void main() {
   group('OAuth2AuthorizationCodeAuthenticator', () {
+    test('a client id or client secret with a control character is refused when the authenticator is built', () {
+      for (final (id, secret, credential) in [
+        ('a\r\nb', 'my-client-secret', 'client id'),
+        ('my-client-id', 'a\nb', 'client secret'),
+      ]) {
+        expect(
+          () => OAuth2AuthorizationCodeAuthenticator(
+            'https://api.example.com',
+            id,
+            secret,
+            'https://auth.example.com/authorize',
+            'https://auth.example.com/token',
+            'https://app.example.com/callback',
+            ['read', 'write'],
+          ),
+          throwsA(isA<ArgumentError>().having((e) => e.message, 'message', 'OAuth2 $credential must not contain CR, LF, or NUL characters')),
+        );
+      }
+    });
+
     test('the configured authorization endpoint and redirect URI reach the URL exactly as configured', () {
       final url = _createAuthenticator().buildAuthorizationUrl();
 

@@ -47,6 +47,31 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
   }
 
   @Test
+  @DisplayName(
+      "a client id or client secret with a control character is refused when the authenticator is"
+          + " built")
+  void clientIdOrClientSecretWithAControlCharacterIsRefusedWhenTheAuthenticatorIsBuilt() {
+    for (String[] triple :
+        new String[][] {{"a\r\nb", "secret", "client id"}, {"id", "a\nb", "client secret"}}) {
+      IllegalArgumentException refused =
+          org.junit.jupiter.api.Assertions.assertThrowsExactly(
+              IllegalArgumentException.class,
+              () ->
+                  new OAuth2AuthorizationCodeAuthenticator(
+                      "https://api.example.com",
+                      triple[0],
+                      triple[1],
+                      "https://auth.example.com/authorize",
+                      "https://auth.example.com/token",
+                      "https://app.example.com/callback",
+                      java.util.List.of("read")));
+      assertEquals(
+          "OAuth2 " + triple[2] + " must not contain CR, LF, or NUL characters",
+          refused.getMessage());
+    }
+  }
+
+  @Test
   @DisplayName("builds authorization url with required params")
   void buildsAuthorizationUrlWithRequiredParams() {
     OAuth2AuthorizationCodeAuthenticator auth = createAuthenticator();

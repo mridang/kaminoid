@@ -22,10 +22,8 @@ defmodule PetstoreClient.BodySourceTest do
     {sent, _length} = BodySource.open(copy)
     assert Enum.join(sent) == <<1>>
 
-    {left, _length} = BodySource.open(once)
-
     assert_raise RuntimeError, "A single use request body can be sent only once", fn ->
-      Enum.to_list(left)
+      BodySource.open(once)
     end
   end
 
@@ -35,10 +33,17 @@ defmodule PetstoreClient.BodySourceTest do
     {first, _length} = BodySource.open(source)
     assert Enum.join(first) == <<1, 2>>
 
-    {second, _length} = BodySource.open(source)
-
     assert_raise RuntimeError, "A single use request body can be sent only once", fn ->
-      Enum.to_list(second)
+      BodySource.open(source)
+    end
+  end
+
+  describe "language specifics" do
+    test "a replayable body is opened as often as it is sent" do
+      body = BodySource.of("abc")
+
+      assert {"abc", 3} = BodySource.open(body)
+      assert {"abc", 3} = BodySource.open(body)
     end
   end
 end

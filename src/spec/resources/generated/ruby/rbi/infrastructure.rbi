@@ -3301,7 +3301,7 @@ module Petstore::Client
         def lifetime_seconds(arg0); end
 
         sig { params(arg0: T.untyped).returns(T.nilable(Integer)) }
-        def seconds(arg0); end
+        def parse_seconds(arg0); end
 
         sig { params(arg0: String).void }
         def access_token=(arg0); end

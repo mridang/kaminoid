@@ -2532,6 +2532,32 @@ describe("BaseApi", () => {
     expect(client.capturedBody).toBe("42");
   });
 
+  /* JavaScript has one number type and keeps no fraction for a whole double, so 1.0 is written as 1. */
+  test("a number and a boolean sent as text/plain are written in their canonical text", async () => {
+    for (const [body, text] of [
+      [1.0, "1"],
+      [42, "42"],
+      [true, "true"],
+    ] as const) {
+      const client = new CapturingApiClient();
+      const testApi = new TestableApi(
+        client,
+        new Configuration({ baseUrl: "http://localhost" }),
+      );
+      await testApi.call(
+        "POST",
+        "/test/echo",
+        {},
+        {},
+        body,
+        ["application/json"],
+        "text/plain",
+        null,
+      );
+      expect(client.capturedBody).toBe(text);
+    }
+  });
+
   test("serializes form urlencoded body", async () => {
     const client = new CapturingApiClient();
     const config = new Configuration({ baseUrl: "http://localhost" });
@@ -2785,7 +2811,7 @@ describe("BaseApi", () => {
           "application/x-www-form-urlencoded",
           null,
         ),
-      ).rejects.toThrow(new URIError("URI malformed"));
+      ).rejects.toThrow(SerializationException);
       expect(client.capturedBody).toBeNull();
     }
   });
@@ -7706,6 +7732,21 @@ describe("BaseApi challenge callback", () => {
     expect(asked).toEqual([
       `Bearer insufficient_user_authentication urn:mfa 300 echo_operation GET /items/{id} ${server.url}/items/7`,
     ]);
+  });
+
+  test("a callback that returns no authenticator is refused by name", async () => {
+    const server = serving((received) =>
+      accepting(received, "new", 401, STEP_UP),
+    );
+    const authenticator = new BearerAuthenticator(server.url, "old");
+    authenticator.setChallengeCallback((() => "new") as never);
+
+    await expect(get(apiOf(server, authenticator))).rejects.toThrow(
+      new TypeError(
+        "The challenge callback must return an authenticator or null",
+      ),
+    );
+    expect(server.sent("/items/7")).toEqual(["Bearer old"]);
   });
 
   test("a header of refused credentials that the new credentials lack is not sent again", async () => {

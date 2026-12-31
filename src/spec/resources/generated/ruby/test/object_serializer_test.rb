@@ -1694,6 +1694,12 @@ describe Petstore::Client::ObjectSerializer do
       end
     end
 
+    it 'a NaN or an infinity is refused as a parameter value' do
+      [Float::NAN, Float::INFINITY, -Float::INFINITY, BigDecimal('NaN')].each do |value|
+        assert_raises(Petstore::Client::Errors::SerializationException) { Petstore::Client::ObjectSerializer.stringify(value) }
+      end
+    end
+
     it 'the non standard na n and infinity literals are refused when a payload is decoded' do
       assert_raises(Petstore::Client::Errors::SerializationException) do
         Petstore::Client::ObjectSerializer.deserialize('{"val": NaN}', 'Object')

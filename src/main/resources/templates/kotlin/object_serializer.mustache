@@ -1387,6 +1387,7 @@ internal class ObjectSerializer(
             is Uuid -> value.toString()
             is java.net.URI -> value.toString()
             is BigDecimal -> value.toPlainString()
+            // NaN and the infinities are no value of a parameter, as they are none of a JSON body.
             is Double -> if (value.isFinite()) value.toString() else throw nonFinite("double", value)
             is Float -> if (value.isFinite()) value.toString() else throw nonFinite("float", value)
             is Enum<*> -> {

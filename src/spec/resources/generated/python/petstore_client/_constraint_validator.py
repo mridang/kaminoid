@@ -75,13 +75,14 @@ def _join(prefix: str, name: str) -> str:
 def _is_number(value: Any) -> bool:
     """Whether a value is a number the bounds apply to.
 
-    A NaN is neither above nor below a bound, so it passes here and the serializer refuses it.
+    A NaN is a number here: it fails every bound with the message of that bound.
     """
-    return (
-        isinstance(value, (int, float, Decimal))
-        and not isinstance(value, bool)
-        and not math.isnan(value)
-    )
+    return isinstance(value, (int, float, Decimal)) and not isinstance(value, bool)
+
+
+def _is_nan(value: Any) -> bool:
+    """Whether a number is a NaN; a bound check refuses it, because it is neither above nor below any bound."""
+    return bool(math.isnan(value))
 
 
 def _size(value: Any) -> int:
@@ -156,16 +157,16 @@ def _check_allowance(value: Any, prefix: str) -> None:
     field_value = getattr(value, "count", None)
     if field_value is not None:
         path = _join(prefix, "count")
-        if _is_number(field_value) and field_value < 1:
+        if _is_number(field_value) and (_is_nan(field_value) or field_value < 1):
             _refuse(path, "must be greater than or equal to 1")
-        if _is_number(field_value) and field_value > 10:
+        if _is_number(field_value) and (_is_nan(field_value) or field_value > 10):
             _refuse(path, "must be less than or equal to 10")
     field_value = getattr(value, "ratio", None)
     if field_value is not None:
         path = _join(prefix, "ratio")
-        if _is_number(field_value) and field_value <= 0:
+        if _is_number(field_value) and (_is_nan(field_value) or field_value <= 0):
             _refuse(path, "must be greater than 0")
-        if _is_number(field_value) and field_value >= 1:
+        if _is_number(field_value) and (_is_nan(field_value) or field_value >= 1):
             _refuse(path, "must be less than 1")
     field_value = getattr(value, "step", None)
     if field_value is not None:
@@ -175,7 +176,7 @@ def _check_allowance(value: Any, prefix: str) -> None:
     field_value = getattr(value, "fee", None)
     if field_value is not None:
         path = _join(prefix, "fee")
-        if _is_number(field_value) and field_value > 100:
+        if _is_number(field_value) and (_is_nan(field_value) or field_value > 100):
             _refuse(path, "must be less than or equal to 100")
         if not _is_multiple_of(field_value, 0.01):
             _refuse(path, "must be a multiple of 0.01")
@@ -225,7 +226,7 @@ def _check_allowance_tier(value: Any, prefix: str) -> None:
     field_value = getattr(value, "level", None)
     if field_value is not None:
         path = _join(prefix, "level")
-        if _is_number(field_value) and field_value < 0:
+        if _is_number(field_value) and (_is_nan(field_value) or field_value < 0):
             _refuse(path, "must be greater than or equal to 0")
     field_value = getattr(value, "name", None)
     if field_value is not None:
@@ -235,7 +236,9 @@ def _check_allowance_tier(value: Any, prefix: str) -> None:
     field_value = getattr(value, "serial", None)
     if field_value is not None:
         path = _join(prefix, "serial")
-        if _is_number(field_value) and field_value > 18014398509481983:
+        if _is_number(field_value) and (
+            _is_nan(field_value) or field_value > 18014398509481983
+        ):
             _refuse(path, "must be less than or equal to 18014398509481983")
 
 
@@ -252,9 +255,9 @@ def _check_order(value: Any, prefix: str) -> None:
     field_value = getattr(value, "quantity", None)
     if field_value is not None:
         path = _join(prefix, "quantity")
-        if _is_number(field_value) and field_value < 1:
+        if _is_number(field_value) and (_is_nan(field_value) or field_value < 1):
             _refuse(path, "must be greater than or equal to 1")
-        if _is_number(field_value) and field_value > 100:
+        if _is_number(field_value) and (_is_nan(field_value) or field_value > 100):
             _refuse(path, "must be less than or equal to 100")
 
 

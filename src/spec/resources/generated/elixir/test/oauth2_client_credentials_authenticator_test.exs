@@ -142,6 +142,42 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticatorTest do
                Enum.join(auth.scopes, " ")
     end
 
+    test "an empty client id or client secret is refused when the authenticator is built" do
+      for {id, secret} <- [{"", "secret"}, {"id", ""}, {"", ""}] do
+        assert_raise ArgumentError,
+                     "OAuth2 client credentials need both a client id and a client secret",
+                     fn ->
+                       PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator.new(
+                         "https://api.example.com",
+                         id,
+                         secret,
+                         "https://auth.example.com/token",
+                         ["read"]
+                       )
+                     end
+      end
+    end
+
+    test "a client id or client secret with a control character is refused when the authenticator is built" do
+      for {id, secret, credential} <- [
+            {"a\r\nb", "secret", "client id"},
+            {"id", "a\nb", "client secret"},
+            {"id", "a\0b", "client secret"}
+          ] do
+        assert_raise ArgumentError,
+                     "OAuth2 #{credential} must not contain CR, LF, or NUL characters",
+                     fn ->
+                       PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator.new(
+                         "https://api.example.com",
+                         id,
+                         secret,
+                         "https://auth.example.com/token",
+                         ["read"]
+                       )
+                     end
+      end
+    end
+
     test "the client credentials token request body uses a fixed parameter order" do
       fake_client =
         FakeApiClient.new([

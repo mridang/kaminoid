@@ -4083,6 +4083,39 @@ defmodule PetstoreClient.Api.BaseApiTest do
     Agent.stop(name)
   end
 
+  test "a number and a boolean sent as text/plain are written in their canonical text" do
+    # A Decimal is a number here too, and its canonical text is the plain notation.
+    for {body, text} <- [
+          {1.0, "1.0"},
+          {42, "42"},
+          {true, "true"},
+          {Decimal.new("1.25E+3"), "1250"}
+        ] do
+      {:ok, name} = BodyCapturingApiClient.start()
+
+      state = %{
+        config: PetstoreClient.Configuration.new(base_url: "http://localhost"),
+        api_client: BodyCapturingApiClient
+      }
+
+      _result =
+        PetstoreClient.Api.BaseApi.invoke_api(
+          state,
+          :post,
+          "/test/echo",
+          %{},
+          %{},
+          body,
+          ["application/json"],
+          "text/plain",
+          nil
+        )
+
+      assert BodyCapturingApiClient.captured_body(name) == text
+      Agent.stop(name)
+    end
+  end
+
   test "a null body sends no request body" do
     {:ok, name} = BodyCapturingApiClient.start()
     config = PetstoreClient.Configuration.new(base_url: "http://localhost")
@@ -8386,6 +8419,25 @@ defmodule PetstoreClient.Api.BaseApiTest do
              {"echo_operation", "GET", "/items/{id}", server.url <> "/items/7"}
 
     refute_received {:asked, _challenge, _call}
+  end
+
+  test "a callback that returns no authenticator is refused by name" do
+    server = refusing_all_but("new", 401, [@step_up])
+
+    authenticator =
+      server.url
+      |> BearerAuthenticator.new("old")
+      |> BearerAuthenticator.set_challenge_callback(fn _challenge, _call, _auth_server ->
+        "new"
+      end)
+
+    assert_raise ArgumentError,
+                 "The challenge callback must return an authenticator or nil",
+                 fn ->
+                   server |> challenged_state(authenticator) |> get_item()
+                 end
+
+    assert ChallengingServer.sent(server, "/items/7") == ["Bearer old"]
   end
 
   test "a callback that gives nothing leaves the error and sends nothing more" do

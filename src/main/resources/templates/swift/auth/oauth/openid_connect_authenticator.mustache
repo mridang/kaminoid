@@ -46,7 +46,12 @@ public class OpenIdConnectAuthenticator: BaseAuthenticator, HttpAwareAuthenticat
         clientSecret: String,
         redirectURI: String,
         scopes: [String] = []
-    ) {
+    ) throws {
+        for (credential, value) in [("client id", clientID), ("client secret", clientSecret)]
+        where value.unicodeScalars.contains(where: { $0 == "\r" || $0 == "\n" || $0 == "\0" }) {
+            throw ConfigurationException.invalidArgument(
+                "OAuth2 \(credential) must not contain CR, LF, or NUL characters")
+        }
         self._host = host
         self.openIDConnectURL = openIDConnectURL
         self.clientID = clientID

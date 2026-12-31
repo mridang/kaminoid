@@ -701,16 +701,16 @@ import Testing
     #expect(mockClient.lastURL.contains("at=10%3A30%3A00.123"))
     #expect(!mockClient.lastURL.contains("123456"))
     #expect(
-      ObjectSerializer.stringify(DateComponents(hour: 10, minute: 30, second: 0, nanosecond: 0))
+      try ObjectSerializer.stringify(DateComponents(hour: 10, minute: 30, second: 0, nanosecond: 0))
         == "10:30:00")
     #expect(
-      ObjectSerializer.stringify(
+      try ObjectSerializer.stringify(
         DateComponents(hour: 10, minute: 30, second: 0, nanosecond: 999_000)) == "10:30:00")
     #expect(
-      ObjectSerializer.stringify(
+      try ObjectSerializer.stringify(
         DateComponents(hour: 10, minute: 30, second: 0, nanosecond: 1_000_000)) == "10:30:00.001")
     #expect(
-      ObjectSerializer.toQueryValue(DateComponents(hour: 6, minute: 0, second: 0)) as? String
+      try ObjectSerializer.toQueryValue(DateComponents(hour: 6, minute: 0, second: 0)) as? String
         == "06:00:00")
   }
 

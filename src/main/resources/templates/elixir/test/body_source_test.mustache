@@ -22,8 +22,7 @@ defmodule {{moduleName}}.BodySourceTest do
     {sent, _length} = BodySource.open(copy)
     assert Enum.join(sent) == <<1>>
 
-    {left, _length} = BodySource.open(once)
-    assert_raise RuntimeError, "A single use request body can be sent only once", fn -> Enum.to_list(left) end
+    assert_raise RuntimeError, "A single use request body can be sent only once", fn -> BodySource.open(once) end
   end
 
   test "a single use request body refuses a second send with an invalid state error" do
@@ -32,7 +31,15 @@ defmodule {{moduleName}}.BodySourceTest do
     {first, _length} = BodySource.open(source)
     assert Enum.join(first) == <<1, 2>>
 
-    {second, _length} = BodySource.open(source)
-    assert_raise RuntimeError, "A single use request body can be sent only once", fn -> Enum.to_list(second) end
+    assert_raise RuntimeError, "A single use request body can be sent only once", fn -> BodySource.open(source) end
+  end
+
+  describe "language specifics" do
+    test "a replayable body is opened as often as it is sent" do
+      body = BodySource.of("abc")
+
+      assert {"abc", 3} = BodySource.open(body)
+      assert {"abc", 3} = BodySource.open(body)
+    end
   end
 end

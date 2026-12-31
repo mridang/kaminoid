@@ -14,8 +14,8 @@ import Testing
 
 @Suite final class OAuth2ImplicitAuthenticatorTests {
 
-  private func createAuthenticator() -> OAuth2ImplicitAuthenticator {
-    return OAuth2ImplicitAuthenticator(
+  private func createAuthenticator() throws -> OAuth2ImplicitAuthenticator {
+    return try OAuth2ImplicitAuthenticator(
       host: "https://api.example.com",
       clientID: "my-client-id",
       authorizationURL: "https://auth.example.com/authorize",
@@ -25,11 +25,25 @@ import Testing
 
   // MARK: - Tests
 
+  @Test("a client id with a control character is refused when the implicit authenticator is built")
+  func testAClientIDWithAControlCharacterIsRefusedWhenTheImplicitAuthenticatorIsBuilt() {
+    for (id, credential) in [("a\r\nb", "client id")] {
+      #expect(
+        throws: ConfigurationException.invalidArgument(
+          "OAuth2 \(credential) must not contain CR, LF, or NUL characters")
+      ) {
+        try OAuth2ImplicitAuthenticator(
+          host: "https://api.example.com", clientID: id,
+          authorizationURL: "https://auth.example.com/authorize", scopes: ["read"])
+      }
+    }
+  }
+
   /* The token is set from the redirect callback while requests read it from
      other threads; every read sees a complete token, never a torn one. */
   @Test("token state set and read from several threads never shows a value that was not set")
   func testTokenStateSetAndReadFromSeveralThreadsNeverShowsAValueThatWasNotSet() async throws {
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     try auth.setAccessToken("token-0")
     let headers = await withTaskGroup(of: String?.self) { group in
       for i in 0..<200 {
@@ -53,7 +67,7 @@ import Testing
 
   @Test("builds authorization url with response type token")
   func testBuildsAuthorizationUrlWithResponseTypeToken() throws {
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
 
     let url = try auth.buildAuthorizationURL()
 
@@ -63,7 +77,7 @@ import Testing
 
   @Test("builds authorization url with client id")
   func testBuildsAuthorizationUrlWithClientId() throws {
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
 
     let url = try auth.buildAuthorizationURL()
 
@@ -72,7 +86,7 @@ import Testing
 
   @Test("builds authorization url with scopes")
   func testBuildsAuthorizationUrlWithScopes() throws {
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
 
     let url = try auth.buildAuthorizationURL()
 
@@ -89,7 +103,7 @@ import Testing
   func testTheImplicitFlowBuildsAnExactAuthorizeUrlWithResponseTypeTokenAndPercentEncodedScopes()
     throws
   {
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
 
     let url = try auth.buildAuthorizationURL(state: "a b")
 
@@ -101,7 +115,7 @@ import Testing
 
   @Test("the authorization url carries the state value")
   func testTheAuthorizationURLCarriesTheStateValue() throws {
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
 
     let url = try auth.buildAuthorizationURL(state: "my-state")
 
@@ -112,7 +126,7 @@ import Testing
    * percent-encoded in the client id and the state alike. */
   @Test("the implicit authorization URL percent encodes reserved punctuation and keeps tilde")
   func testTheImplicitAuthorizationURLPercentEncodesReservedPunctuationAndKeepsTilde() throws {
-    let auth = OAuth2ImplicitAuthenticator(
+    let auth = try OAuth2ImplicitAuthenticator(
       host: "https://api.example.com",
       clientID: "id~*!'()",
       authorizationURL: "https://auth.example.com/authorize"
@@ -127,7 +141,7 @@ import Testing
   /* An empty state is left out of the authorize URL altogether. */
   @Test("omits an empty state from the authorization url")
   func testOmitsAnEmptyStateFromTheAuthorizationUrl() throws {
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
 
     let url = try auth.buildAuthorizationURL()
 
@@ -136,7 +150,7 @@ import Testing
 
   @Test("get auth headers returns bearer after set access token")
   func testGetAuthHeadersReturnsBearerAfterSetAccessToken() async throws {
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     try auth.setAccessToken("implicit-tok")
 
     let headers = try await auth.authHeaders()
@@ -146,7 +160,7 @@ import Testing
 
   @Test("an implicit access token may contain a tab")
   func testAnImplicitAccessTokenMayContainATab() async throws {
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     try auth.setAccessToken("tok\tvalue")
 
     let headers = try await auth.authHeaders()
@@ -156,7 +170,7 @@ import Testing
 
   @Test("an access token with a character outside printable ASCII is refused when it is set")
   func testAnAccessTokenWithACharacterOutsidePrintableASCIIIsRefusedWhenItIsSet() async throws {
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     let message = "Access token must contain only printable ASCII characters (RFC 7230 §3.2.6)"
     for token in ["abc\r\nInjected: yes", "abc\ndef", "abc\u{0}def", "abc\u{7F}def", "tök"] {
       let error = #expect(throws: ConfigurationException.self) {
@@ -172,8 +186,8 @@ import Testing
   /* A request made before setAccessToken is a wrong call order: authHeaders
    * throws ConfigurationException.invalidState, never a trap. */
   @Test("a request fails when the access token is not set")
-  func testARequestFailsWhenTheAccessTokenIsNotSet() async {
-    let auth = createAuthenticator()
+  func testARequestFailsWhenTheAccessTokenIsNotSet() async throws {
+    let auth = try createAuthenticator()
 
     let error = await #expect(throws: ConfigurationException.self) {
       _ = try await auth.authHeaders()
@@ -191,8 +205,8 @@ import Testing
     XMLSafeArgument("CRLF injected", "tok\r\nInjected: yes"), XMLSafeArgument("non-ASCII", "ñoño"),
     XMLSafeArgument("NUL", "tok\u{0}"),
   ])
-  func testAnEmptyAccessTokenIsRefused(token: XMLSafeArgument) async {
-    let auth = createAuthenticator()
+  func testAnEmptyAccessTokenIsRefused(token: XMLSafeArgument) async throws {
+    let auth = try createAuthenticator()
     let error = #expect(throws: ConfigurationException.self) {
       try auth.setAccessToken(token.value)
     }
@@ -208,8 +222,8 @@ import Testing
 
   /* A non-ASCII access token is refused with the RFC 7230 message. */
   @Test("rejects a non ASCII access token with the RFC 7230 message")
-  func testRejectsANonASCIIAccessTokenWithTheRFC7230Message() {
-    let auth = createAuthenticator()
+  func testRejectsANonASCIIAccessTokenWithTheRFC7230Message() throws {
+    let auth = try createAuthenticator()
     let error = #expect(throws: ConfigurationException.self) {
       try auth.setAccessToken("ñoño")
     }
@@ -223,15 +237,15 @@ import Testing
   }
 
   @Test("the authenticator reports the host it was configured with")
-  func testTheAuthenticatorReportsTheHostItWasConfiguredWith() {
-    let auth = createAuthenticator()
+  func testTheAuthenticatorReportsTheHostItWasConfiguredWith() throws {
+    let auth = try createAuthenticator()
 
     #expect(auth.host() == "https://api.example.com")
   }
 
   @Test("the string form of the implicit scheme masks the access token")
   func testTheStringFormOfAnOauthSchemeMasksTheClientSecret() async throws {
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     try auth.setAccessToken("implicit-tok")
     let description = String(describing: auth)
     #expect(!description.contains("implicit-tok"))
@@ -264,8 +278,8 @@ import Testing
   }
 
   @Test("the redacted repr shows the non secret fields")
-  func testTheRedactedReprShowsTheNonSecretFields() {
-    let auth = OAuth2ImplicitAuthenticator(
+  func testTheRedactedReprShowsTheNonSecretFields() throws {
+    let auth = try OAuth2ImplicitAuthenticator(
       host: "https://api.example.com", clientID: "client-1",
       authorizationURL: "https://auth.example.com/authorize")
     #expect(auth.description.contains("clientID: client-1"))
@@ -280,7 +294,7 @@ import Testing
   func testReplacingTheAccessTokenWhileOthersReadHeadersIsRaceFreeAndEachReadSeesOneToken()
     async throws
   {
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     try auth.setAccessToken("token-0")
     let seen = await withTaskGroup(of: String?.self) { group in
       for i in 0..<200 {

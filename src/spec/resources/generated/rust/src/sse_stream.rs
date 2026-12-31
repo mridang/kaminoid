@@ -1288,6 +1288,24 @@ mod tests {
         assert!(lines.next().await.is_none());
     }
 
+    #[tokio::test]
+    async fn reading_an_event_stream_that_the_caller_closed_ends_it_with_no_more_items() {
+        let (opener, ids) = script(vec![Connection::Text("data: a\n\ndata: b\n\n")]);
+        let mut stream = sse(opener, fast()).await;
+        let first = stream
+            .next()
+            .await
+            .expect("an event")
+            .expect("the event decodes");
+        assert_eq!("a", first.data);
+
+        stream.close();
+
+        assert!(stream.next().await.is_none());
+        assert!(stream.next().await.is_none());
+        assert_eq!(1, ids.lock().expect("ids").len());
+    }
+
     #[test]
     fn the_text_form_of_an_event_shows_its_name_and_id_and_never_its_data() {
         let event = ServerSentEvent::new(

@@ -24,7 +24,17 @@ internal sealed class FakeTimeProvider : TimeProvider
     private readonly DateTimeOffset _start = DateTimeOffset.UtcNow;
     private readonly List<Entry> _held = [];
     private TimeSpan _elapsed;
+    private TimeSpan _wallStep;
     private long _order;
+
+    /// <summary>Step the wall clock alone, as an operator or a time service does; the monotonic reading stays.</summary>
+    public void StepWall(TimeSpan duration)
+    {
+        lock (_gate)
+        {
+            _wallStep += duration;
+        }
+    }
 
     /// <summary>Every wait the SDK armed, in order, as the duration it asked for.</summary>
     public List<TimeSpan> Sleeps { get; } = [];
@@ -123,7 +133,7 @@ internal sealed class FakeTimeProvider : TimeProvider
     {
         lock (_gate)
         {
-            return _start + _elapsed;
+            return _start + _wallStep + _elapsed;
         }
     }
 

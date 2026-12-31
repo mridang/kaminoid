@@ -295,7 +295,8 @@ async fn generated_scheme_wrapper_emits_a_bearer_header_and_masks_the_token() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_provider_result_is_validated_like_a_fixed_token() {
-    let provider: petstore::auth::TokenProvider = std::sync::Arc::new(|| Ok("   ".to_string()));
+    let provider: petstore::auth::TokenProvider =
+        std::sync::Arc::new(|| Box::pin(async { Ok("   ".to_string()) }));
     let auth = BearerAuthenticator::with_token_provider("https://api.example.com", provider);
 
     let err = auth
@@ -348,8 +349,10 @@ fn each_rejected_credential_raises_a_message_that_states_why_it_was_refused() {
 async fn a_token_or_credentials_provider_is_asked_again_for_each_request() {
     let current = std::sync::Arc::new(std::sync::Mutex::new("first".to_string()));
     let source = current.clone();
-    let provider: petstore::auth::TokenProvider =
-        std::sync::Arc::new(move || Ok(source.lock().unwrap().clone()));
+    let provider: petstore::auth::TokenProvider = std::sync::Arc::new(move || {
+        let token = source.lock().unwrap().clone();
+        Box::pin(async move { Ok(token) })
+    });
     let auth = BearerAuthenticator::with_token_provider("https://api.example.com", provider);
 
     let before = auth.auth_headers().await;
@@ -381,7 +384,8 @@ fn a_construction_error_for_rejected_credentials_never_includes_the_rejected_val
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_token_providers_value_is_sent_as_the_bearer_credential_on_the_authenticated_request() {
-    let provider: petstore::auth::TokenProvider = std::sync::Arc::new(|| Ok("live".to_string()));
+    let provider: petstore::auth::TokenProvider =
+        std::sync::Arc::new(|| Box::pin(async { Ok("live".to_string()) }));
     let auth = BearerAuthenticator::with_token_provider("https://api.example.com", provider);
 
     for headers in [
@@ -397,22 +401,19 @@ async fn a_token_providers_value_is_sent_as_the_bearer_credential_on_the_authent
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_token_provider_may_return_its_value_asynchronously() {
-    let (ready, late) = std::sync::mpsc::channel::<String>();
-    let late = std::sync::Mutex::new(late);
-    let provider: petstore::auth::TokenProvider =
-        std::sync::Arc::new(move || Ok(late.lock().unwrap().recv()?));
+    let provider: petstore::auth::TokenProvider = std::sync::Arc::new(|| {
+        Box::pin(async {
+            tokio::task::yield_now().await;
+            Ok("late-token".to_string())
+        })
+    });
     let auth = BearerAuthenticator::with_token_provider("https://api.example.com", provider);
-    let sender = std::thread::spawn(move || ready.send("late-token".to_string()));
 
     let headers = auth
         .try_auth_headers()
         .await
         .expect("the token the provider returned after its wait");
 
-    sender
-        .join()
-        .expect("the thread ends")
-        .expect("the token is taken");
     assert_eq!(
         headers.get("Authorization").map(|s| s.as_str()),
         Some("Bearer late-token")
@@ -433,8 +434,11 @@ impl std::error::Error for ProviderUnavailable {}
 
 #[tokio::test(flavor = "multi_thread")]
 async fn when_a_token_provider_raises_an_error_the_request_fails_with_that_same_error() {
-    let provider: petstore::auth::TokenProvider =
-        std::sync::Arc::new(|| Err(Box::new(ProviderUnavailable)));
+    let provider: petstore::auth::TokenProvider = std::sync::Arc::new(|| {
+        Box::pin(async {
+            Err(Box::new(ProviderUnavailable) as Box<dyn std::error::Error + Send + Sync>)
+        })
+    });
     let auth = BearerAuthenticator::with_token_provider("https://api.example.com", provider);
 
     let err = auth
@@ -469,9 +473,10 @@ async fn the_basic_and_bearer_scheme_authenticators_send_the_same_header_as_thei
 #[tokio::test(flavor = "multi_thread")]
 async fn a_token_from_a_token_provider_is_sent_under_the_same_bearer_prefix_rule_as_a_static_token()
 {
-    let raw: petstore::auth::TokenProvider = std::sync::Arc::new(|| Ok("xyz".to_string()));
+    let raw: petstore::auth::TokenProvider =
+        std::sync::Arc::new(|| Box::pin(async { Ok("xyz".to_string()) }));
     let prefixed: petstore::auth::TokenProvider =
-        std::sync::Arc::new(|| Ok("Bearer xyz".to_string()));
+        std::sync::Arc::new(|| Box::pin(async { Ok("Bearer xyz".to_string()) }));
     let from_raw = BearerAuthenticator::with_token_provider("https://api.example.com", raw)
         .try_auth_headers()
         .await

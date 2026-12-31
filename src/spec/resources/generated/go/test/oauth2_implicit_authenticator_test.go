@@ -22,12 +22,12 @@ import (
 )
 
 func createImplicitAuthenticator() *oauth.OAuth2ImplicitAuthenticator {
-	return oauth.NewOAuth2ImplicitAuthenticator(
+	return must(oauth.NewOAuth2ImplicitAuthenticator(
 		"https://api.example.com",
 		"my-client-id",
 		"https://auth.example.com/authorize",
 		[]string{"read", "write"},
-	)
+	))
 }
 
 func TestOAuth2ImplicitAuthenticator_BuildsAuthorizationUrlWithResponseTypeToken(t *testing.T) {
@@ -170,6 +170,22 @@ func TestOAuth2ImplicitAuthenticator_AnImplicitAccessTokenMayContainATab(t *test
 	}
 }
 
+func TestOAuth2ImplicitAuthenticator_AClientIdWithAControlCharacterIsRefusedWhenTheImplicitAuthenticatorIsBuilt(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		id   string
+		want error
+	}{
+		{"a\r\nb", oauth.ErrOAuth2ClientIDControlChar},
+	}
+	for _, c := range cases {
+		authObj, err := oauth.NewOAuth2ImplicitAuthenticator("https://api.example.com", c.id, "https://auth.example.com/authorize", []string{"read", "write"})
+		if !errors.Is(err, c.want) || authObj != nil {
+			t.Errorf("%q, expected %v, got %v", c.id, c.want, err)
+		}
+	}
+}
+
 func TestOAuth2ImplicitAuthenticator_RejectsANonASCIIAccessTokenWithTheRFC7230Message(t *testing.T) {
 	t.Parallel()
 	auth := createImplicitAuthenticator()
@@ -241,12 +257,12 @@ func TestOAuth2ImplicitAuthenticator_TheAuthenticatorReportsTheHostItWasConfigur
 // state, and `*`, `!`, `'`, `(` and `)` are percent-encoded.
 func TestOAuth2ImplicitAuthenticator_TheImplicitAuthorizationURLPercentEncodesReservedPunctuationAndKeepsTilde(t *testing.T) {
 	t.Parallel()
-	authObj := oauth.NewOAuth2ImplicitAuthenticator(
+	authObj := must(oauth.NewOAuth2ImplicitAuthenticator(
 		"https://api.example.com",
 		"id~-._*!'()",
 		"https://auth.example.com/authorize",
 		[]string{"s~*!'()"},
-	)
+	))
 
 	url := authObj.BuildAuthorizationURL("st~*!'()")
 

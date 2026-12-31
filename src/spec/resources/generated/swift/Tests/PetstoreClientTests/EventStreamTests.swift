@@ -37,14 +37,14 @@ import Testing
   }
 
   /// A body that hands out one of the chunks per read.
-  private func chunked(_ chunks: [Data]) -> ByteStream {
+  private func chunked(_ chunks: [Data], headers: ResponseHeaders = [:]) -> ByteStream {
     let (stream, continuation) = AsyncThrowingStream<Data, Error>.makeStream()
     for chunk in chunks {
       continuation.yield(chunk)
     }
     continuation.finish()
     return ByteStream(
-      response: ApiStreamResponse(statusCode: 200, headers: [:], body: stream, close: {}))
+      response: ApiStreamResponse(statusCode: 200, headers: headers, body: stream, close: {}))
   }
 
   /// Parses the text whole and one byte at a time, which must give the same events.
@@ -772,6 +772,30 @@ import Testing
     let lines = JsonLinesStream<String>(
       source: bytes("a\nb\n"), decode: { (line: String) -> String in line }, maxLineBytes: 1024,
       method: "GET", path: "/items")
+    lines.close()
+    #expect(try await nextElement(of: lines) == nil)
+  }
+
+  /* Reading the bytes of a closed ByteStream throws in Swift, so the caller closes the typed stream, whose
+     iterator ends with nil. */
+  @Test("reading an event stream that the caller closed ends it with no more items")
+  func testReadingAnEventStreamThatTheCallerClosedEndsItWithNoMoreItems() async throws {
+    let source = chunked(
+      [Data("data: a\n\n".utf8), Data("data: b\n\n".utf8)],
+      headers: ["content-type": "text/event-stream"])
+    let script = Script([.stream(source)])
+    let events = try await sse(script)
+    #expect(try await nextElement(of: events)?.data == "a")
+    events.close()
+    #expect(try await nextElement(of: events) == nil)
+    #expect(try await nextElement(of: events) == nil)
+    #expect(script.lastIds.count == 1)
+
+    let lines = JsonLinesStream<String>(
+      source: chunked([Data("a\n".utf8), Data("b\n".utf8)]),
+      decode: { (line: String) -> String in line },
+      maxLineBytes: 1024, method: "GET", path: "/items")
+    #expect(try await nextElement(of: lines) == "a")
     lines.close()
     #expect(try await nextElement(of: lines) == nil)
   }

@@ -490,6 +490,19 @@ describe '{{moduleName}}::EventStream' do
     _(lines_stream.to_a).must_equal []
   end
 
+  # A read of a closed Ruby IO raises IOError, and so does a ByteStream, so the caller closes the typed stream here.
+  it 'reading an event stream that the caller closed ends it with no more items' do
+    connections = script(chunked(["data: a\n\n", "data: b\n\n"]))
+    stream = sse(connections, fast)
+    events = stream.each
+    _(events.next.data).must_equal 'a'
+    stream.close
+
+    assert_raises(StopIteration) { events.next }
+    _(stream.to_a).must_equal []
+    _(connections.last_ids.length).must_equal 1
+  end
+
   it 'the text form of an event shows its name and id and never its data' do
     event = {{moduleName}}::ServerSentEvent.new(id: '7', event: 'tick', data: 'secret-payload', retry: 250,
                                                 raw: 'secret-payload')

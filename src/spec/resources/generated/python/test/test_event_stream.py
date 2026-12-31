@@ -726,6 +726,26 @@ class TestSseStream:
         lines.close()
         assert [line async for line in lines] == []
 
+    async def test_reading_an_event_stream_that_the_caller_closed_ends_it_with_no_more_items(
+        self,
+    ) -> None:
+        headers = ResponseHeaders({"content-type": "text/event-stream"})
+        events = ByteStream(200, headers, _Chunks(b"data: a\n\n", b"data: b\n\n"))
+        script = _Script(events)
+        stream = await _sse(script, _fast())
+        assert (await stream.__anext__()).data == "a"
+        events.close()
+        assert await _data_of(stream) == []
+        assert len(script.last_ids) == 1, (
+            "a stream the caller closed is not reconnected"
+        )
+
+        body = ByteStream(200, headers, _Chunks(b"a\n", b"b\n"))
+        lines = JsonLinesStream(body, lambda line: line, 1024, "GET", "/items")
+        assert await lines.__anext__() == "a"
+        body.close()
+        assert [line async for line in lines] == []
+
     async def test_the_text_form_of_an_event_shows_its_name_and_id_and_never_its_data(
         self,
     ) -> None:

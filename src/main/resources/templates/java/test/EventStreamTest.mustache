@@ -752,6 +752,34 @@ class EventStreamTest {
     }
 
     @Test
+    @DisplayName("reading an event stream that the caller closed ends it with no more items")
+    void readingAnEventStreamThatTheCallerClosedEndsItWithNoMoreItems() {
+        ByteStream events = twoChunks("data: a\n\n", "data: b\n\n");
+        Script script = new Script(events);
+        SseStream<String> stream = sse(script, fast());
+        assertEquals("a", stream.next().data());
+        events.close();
+        assertFalse(stream.hasNext());
+        assertThrows(java.util.NoSuchElementException.class, stream::next);
+        assertEquals(1, script.lastIds.size(), "a stream the caller closed is not reconnected");
+
+        ByteStream body = twoChunks("a\n", "b\n");
+        JsonLinesStream<String> lines = new JsonLinesStream<>(body, line -> line, 1024, "GET", "/items");
+        assertEquals("a", lines.next());
+        body.close();
+        assertFalse(lines.hasNext());
+    }
+
+    /** An open event stream body that hands out one of the two texts per read. */
+    private static ByteStream twoChunks(String first, String second) {
+        return new ByteStream(
+                200,
+                ApiHttpResponse.ResponseHeaders.of(Map.of("content-type", List.of("text/event-stream"))),
+                chunked(List.of(
+                        first.getBytes(StandardCharsets.UTF_8), second.getBytes(StandardCharsets.UTF_8))));
+    }
+
+    @Test
     @DisplayName("the text form of an event shows its name and id and never its data")
     void theTextFormOfAnEventShowsItsNameAndIdAndNeverItsData() {
         ServerSentEvent<String> event = new ServerSentEvent<>("7", "tick", "secret-payload", 250L, "secret-payload");

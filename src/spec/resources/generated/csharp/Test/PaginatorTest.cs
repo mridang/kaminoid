@@ -1162,6 +1162,23 @@ public class PaginatorTest
         Assert.Equal(1, requests);
     }
 
+    [Fact(
+        DisplayName = "the first rel parameter of a link decides its relation types even when it is empty"
+    )]
+    public void TheFirstRelParameterOfALinkDecidesItsRelationTypesEvenWhenItIsEmpty()
+    {
+        Assert.Null(
+            LinkHeader.Next("<https://api.example.com/items?page=2>; rel=\"\"; rel=\"next\"")
+        );
+        Assert.Null(
+            LinkHeader.Next("<https://api.example.com/items?page=2>; rel=\"prev\"; rel=\"next\"")
+        );
+        Assert.Equal(
+            "https://api.example.com/items?page=2",
+            LinkHeader.Next("<https://api.example.com/items?page=2>; rel=\"prev\tnext\"")
+        );
+    }
+
     [Fact(DisplayName = "white space around a next link is trimmed, line breaks included")]
     public async global::System.Threading.Tasks.Task WhiteSpaceAroundANextLinkIsTrimmedLineBreaksIncluded()
     {

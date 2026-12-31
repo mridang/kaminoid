@@ -11,7 +11,7 @@ import json
 import re
 import threading
 from dataclasses import replace
-from datetime import datetime, timezone
+from datetime import timedelta
 from typing import Callable, Dict, Iterable, Mapping, Optional, Tuple
 
 from ...api_client import ApiClient
@@ -186,7 +186,10 @@ class OAuth2TokenManager:
                 else None
             )
             self._token_expiry = (
-                token.expires_at.timestamp() if token.expires_at is not None else None
+                self._clock.monotonic()
+                + (token.expires_at - self._clock.now()).total_seconds()
+                if token.expires_at is not None
+                else None
             )
             self._exchanged = True
             self._revoked = False
@@ -283,7 +286,7 @@ class OAuth2TokenManager:
         with self._lock:
             if self._access_token and (
                 self._token_expiry is None
-                or self._clock.now().timestamp() < self._token_expiry
+                or self._clock.monotonic() < self._token_expiry
             ):
                 return self._access_token
             token = self._request_token(token_url, params, extra_headers, refresh_url)
@@ -360,7 +363,8 @@ class OAuth2TokenManager:
                     SecretString(self._refresh_token) if self._refresh_token else None
                 ),
                 expires_at=(
-                    datetime.fromtimestamp(self._token_expiry, timezone.utc)
+                    self._clock.now()
+                    + timedelta(seconds=self._token_expiry - self._clock.monotonic())
                     if self._token_expiry is not None
                     else None
                 ),
@@ -548,9 +552,9 @@ class OAuth2TokenManager:
             )
             if expires_in > 0:
                 margin = min(self._EXPIRY_SAFETY_MARGIN_S, (expires_in + 1) // 2)
-                self._token_expiry = self._clock.now().timestamp() + expires_in - margin
+                self._token_expiry = self._clock.monotonic() + expires_in - margin
             else:
-                self._token_expiry = self._clock.now().timestamp()
+                self._token_expiry = self._clock.monotonic()
         else:
             # No expires_in means no expiry (RFC 6749 section 5.1 makes it
             # optional): drop the previous token's expiry so a refreshed token
@@ -605,9 +609,9 @@ class OAuth2TokenManager:
 
     @staticmethod
     def _parse_seconds(raw: object) -> Optional[int]:
-        """:meth:`_parse_expires_in` that tells a value that cannot be read from a real zero.
+        """Read a number of seconds like ``expires_in``.
 
-        Returns ``None`` when the value is missing, malformed or negative.
+        Returns ``None`` when the value is missing, negative or malformed.
         """
         if isinstance(raw, bool):
             # bool is a subclass of int in Python; reject it explicitly.

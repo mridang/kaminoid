@@ -3138,6 +3138,19 @@ class BaseApiTest {
         }
 
         @Test
+        @DisplayName("a number and a boolean sent as text/plain are written in their canonical text")
+        fun aNumberAndABooleanSentAsTextPlainAreWrittenInTheirCanonicalText() {
+            for ((body, text) in listOf<Pair<Any, String>>(1.0 to "1.0", 42 to "42", true to "true")) {
+                val client = CapturingApiClient()
+                val testApi = TestableApiWithClient(client, "http://localhost")
+                runBlocking {
+                    testApi.call("POST", "/test/echo", body = body, contentType = "text/plain")
+                }
+                assertEquals(text, client.capturedBody)
+            }
+        }
+
+        @Test
         @DisplayName("a plain text body that is not a string is written as canonical text")
         fun aPlainTextBodyThatIsNotAStringIsWrittenAsCanonicalText() {
             val client = CapturingApiClient()
@@ -3340,6 +3353,7 @@ class BaseApiTest {
                     mapOf("name" to "a\uD800b"),
                     mapOf("k\uDC00" to "v"),
                     mapOf("names" to listOf("ok", "a\uD800")),
+                    mapOf("name" to listOf("ok", "a\uDC00")),
                 )
             for (body in bodies) {
                 val client = CapturingApiClient()
@@ -5574,7 +5588,34 @@ class BaseApiTest {
                     runBlocking { storeApi(client, true).submitAllowance(valid.copy(label = "abc\n")) }
                 })
             assertEquals("Invalid request body: label must match the pattern ^[a-z]+\$", refused.message)
+            val held =
+                assertThrowsExactly(IllegalArgumentException::class.java, {
+                    runBlocking {
+                        storeApi(client, true).submitAllowance(
+                            valid.copy(
+                                badges =
+                                    setOf(
+                                        com.example.petstore.models
+                                            .AllowanceBadge(code = "ABC\n"),
+                                    ),
+                            ),
+                        )
+                    }
+                })
+            assertEquals("Invalid request body: badges[0].code must match the pattern ^[A-Z]+\$", held.message)
             assertEquals(0, client.sentHeaders.size)
+            runBlocking {
+                storeApi(client, true).submitAllowance(
+                    valid.copy(
+                        badges =
+                            setOf(
+                                com.example.petstore.models
+                                    .AllowanceBadge(code = "ABC"),
+                            ),
+                    ),
+                )
+            }
+            assertEquals(1, client.sentHeaders.size)
         }
 
         @Test
@@ -6118,6 +6159,22 @@ class BaseApiTest {
                 }
                 assertEquals(1, runs.get())
                 assertEquals(1, server.requests.size)
+            }
+
+        // Language feature: the callback type returns an Authenticator, so only an unchecked cast hands over anything else.
+        @Test
+        @DisplayName("a callback that returns no authenticator is refused by name")
+        fun aCallbackThatReturnsNoAuthenticatorIsRefusedByName() =
+            ChallengingServer { accepting(it, "new", 401, stepUp) }.use { server ->
+                val authenticator = BearerAuthenticator(server.url, "old")
+                val answer: suspend (AuthenticationChallenge, CallInfo, AuthServerClient) -> Any? = { _, _, _ -> "new" }
+                @Suppress("UNCHECKED_CAST")
+                authenticator.setChallengeCallback(answer as ChallengeCallback)
+                calling(server, authenticator) { api ->
+                    val refused = assertThrowsExactly(ClassCastException::class.java) { runBlocking { api.get() } }
+                    assertTrue(refused.message!!.contains(Authenticator::class.java.name), refused.message)
+                }
+                assertEquals(listOf("Bearer old"), server.sent("/items/7"))
             }
 
         @Test

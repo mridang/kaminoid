@@ -11,7 +11,11 @@ import { inspect } from "node:util";
 
 import { ResponseHeaders } from "../src/response-headers.js";
 import { ByteStream } from "../src/byte-stream.js";
-import { SseParser, reconnectWaitMillis } from "../src/event-stream.js";
+import {
+  LineReader,
+  SseParser,
+  reconnectWaitMillis,
+} from "../src/event-stream.js";
 import type { RawEvent } from "../src/event-stream.js";
 import { JsonLinesStream } from "../src/json-lines-stream.js";
 import { SseStream } from "../src/sse-stream.js";
@@ -518,6 +522,15 @@ describe("the server-sent events parser and stream", () => {
     expect((await parse("data:x\n\n"))[0]!.data).toBe("x");
     const text = `${String.fromCharCode(0xfeff)}data: caf\u00e9\r\ndata: b\r\n\r\n`;
     expect((await parse(text))[0]!.data).toBe("caf\u00e9\nb");
+  });
+
+  test("reading an event stream that the caller closed ends it with no more items", async () => {
+    const reader = sourceOf("data: a\n\n", "data: b\n\n").getReader();
+    const parser = new SseParser(reader, 1024, null);
+    expect((await parser.next())?.data).toBe("a");
+    await reader.cancel();
+    expect(await parser.next()).toBeNull();
+    expect(await new LineReader(reader, 1024).readLine()).toBeNull();
   });
 
   test("an SSE event with an empty data buffer is not delivered but its id is kept", async () => {

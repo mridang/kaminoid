@@ -29,8 +29,8 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManager do
   # is refreshed slightly before it lapses (avoiding a race against the server
   # clock). It is capped at half the lifetime, so a 60 s token is reused for
   # 30 s instead of never. Expiry is kept on the monotonic clock, so a wall
-  # clock step cannot make a token look valid for longer or lapse at once. Only a
-  # restored token, whose expiry is a date, is compared with the wall clock.
+  # clock step cannot make a token look valid for longer or lapse at once. The date of a
+  # restored token is turned into that clock when it is restored.
   @max_expiry_margin_ms 60_000
   @no_revocation_url "No revocation URL is configured; pass one when revoking the token"
 
@@ -58,7 +58,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManager do
           api_client: term() | nil,
           access_token: String.t() | nil,
           refresh_token: String.t() | nil,
-          token_expiry: integer() | {:wall, integer()} | nil,
+          token_expiry: integer() | nil,
           token_exchanged: boolean(),
           revoked: boolean(),
           code_verifier: String.t() | nil,
@@ -203,8 +203,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManager do
         state
         | access_token: exposed(token.access_token),
           refresh_token: exposed(token.refresh_token),
-          token_expiry:
-            token.expires_at && {:wall, DateTime.to_unix(token.expires_at, :millisecond)},
+          token_expiry: token.expires_at && monotonic_deadline(state, token.expires_at),
           token_exchanged: true,
           revoked: false
       }
@@ -362,6 +361,12 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManager do
     kind, reason -> {:raise, kind, reason, __STACKTRACE__}
   end
 
+  # The reading of the monotonic clock, in milliseconds, that a date stands for now.
+  defp monotonic_deadline(state, %DateTime{} = date) do
+    clock = PetstoreClient.Clock.for_client(state.api_client)
+    clock.monotonic_ms() + DateTime.diff(date, clock.now(), :millisecond)
+  end
+
   # The expiry of a token just obtained, as a date.
   defp expires_at(%{token_expiry: nil}), do: nil
 
@@ -372,11 +377,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManager do
 
   defp fresh?(%{access_token: nil}), do: false
   defp fresh?(%{token_expiry: nil}), do: true
-
-  defp fresh?(%{token_expiry: {:wall, expiry}} = state) do
-    DateTime.to_unix(PetstoreClient.Clock.for_client(state.api_client).now(), :millisecond) <
-      expiry
-  end
 
   defp fresh?(state),
     do: PetstoreClient.Clock.for_client(state.api_client).monotonic_ms() < state.token_expiry
@@ -664,19 +664,19 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManager do
   # a value past one year is one year.
   @spec lifetime_seconds(term()) :: non_neg_integer()
   def lifetime_seconds(value) do
-    case seconds(value) do
+    case parse_seconds(value) do
       nil -> 0
-      number -> number
+      seconds -> seconds
     end
   end
 
   @doc false
-  # `lifetime_seconds/1` that tells a value that cannot be read, a missing,
-  # malformed or negative one, from a real zero: `nil` for the former.
-  @spec seconds(term()) :: non_neg_integer() | nil
-  def seconds(value) do
+  # A number of seconds read like `lifetime_seconds/1`, or nil when the value is missing, negative
+  # or malformed. The device authorization interval reads it.
+  @spec parse_seconds(term()) :: non_neg_integer() | nil
+  def parse_seconds(value) do
     case parse_expires_in(value) do
-      number when is_integer(number) and number >= 0 -> min(number, @max_expires_in_seconds)
+      seconds when is_integer(seconds) and seconds >= 0 -> min(seconds, @max_expires_in_seconds)
       _ -> nil
     end
   end

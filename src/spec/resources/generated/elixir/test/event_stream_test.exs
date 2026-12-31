@@ -652,6 +652,20 @@ defmodule PetstoreClient.EventStreamTest do
     assert Enum.to_list(lines) == []
   end
 
+  test "reading an event stream that the caller closed ends it with no more items" do
+    {stream, agent} = sse(["data: a\n\ndata: b\n\n"])
+
+    seen =
+      Enum.map(stream, fn event ->
+        SseStream.close(stream)
+        event.data
+      end)
+
+    assert seen == ["a"]
+    assert Enum.to_list(stream) == []
+    assert length(ids(agent)) == 1, "a stream the caller closed is not reconnected"
+  end
+
   test "the text form of a stream counts the items it has delivered" do
     raw = bytes("abc")
     assert inspect(raw) == "#PetstoreClient.ByteStream<status_code: 200, bytes_delivered: 0>"

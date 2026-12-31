@@ -978,6 +978,15 @@ defmodule PetstoreClient.ObjectSerializerTest do
       assert PetstoreClient.ObjectSerializer.stringify(9_999_999_999) == "9999999999"
     end
 
+    # An Elixir float is never NaN or an infinity, so the Decimal is the number that can hold one.
+    test "a NaN or an infinity is refused as a parameter value" do
+      for value <- [Decimal.new("NaN"), Decimal.new("Infinity"), Decimal.new("-Infinity")] do
+        assert_raise PetstoreClient.Errors.SerializationException, ~r/finite number/, fn ->
+          PetstoreClient.ObjectSerializer.stringify(value)
+        end
+      end
+    end
+
     test "an integer is written as its decimal string" do
       assert PetstoreClient.ObjectSerializer.stringify(42) == "42"
     end

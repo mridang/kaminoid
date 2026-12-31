@@ -60,6 +60,18 @@ export class OAuth2PasswordAuthenticator
     clientAuthMethod: ClientAuthMethod = ClientAuthMethod.Body,
   ) {
     super();
+    for (const [credential, value] of [
+      ["client id", clientId],
+      ["client secret", clientSecret],
+      ["username", username],
+      ["password", password],
+    ]) {
+      if (/[\r\n\0]/.test(value)) {
+        throw new TypeError(
+          `OAuth2 ${credential} must not contain CR, LF, or NUL characters`,
+        );
+      }
+    }
     this.host = host;
     this.clientId = clientId;
     this.clientSecret = clientSecret;

@@ -32,6 +32,8 @@ func (a MachineAuthClientCredentialsAuthenticator) GoString() string {
 //
 // A credential found in neither place returns an error that matches
 // ErrMissingCredential, naming the variable.
+// Any other error comes from the OAuth2ClientCredentialsAuthenticator constructor, when a credential is
+// invalid. Match it with errors.Is.
 func NewMachineAuthClientCredentialsAuthenticator(host string, clientId string, clientSecret string) (*MachineAuthClientCredentialsAuthenticator, error) {
 	var err error
 	if clientId, err = auth.ResolveCredential(clientId, "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID", "clientId"); err != nil {
@@ -40,7 +42,10 @@ func NewMachineAuthClientCredentialsAuthenticator(host string, clientId string, 
 	if clientSecret, err = auth.ResolveCredential(clientSecret, "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET", "clientSecret"); err != nil {
 		return nil, err
 	}
-	inner := NewOAuth2ClientCredentialsAuthenticator(host, clientId, clientSecret, "https://auth.example.com/oauth/token", []string{"pets:read", "pets:write"})
+	inner, err := NewOAuth2ClientCredentialsAuthenticator(host, clientId, clientSecret, "https://auth.example.com/oauth/token", []string{"pets:read", "pets:write"})
+	if err != nil {
+		return nil, err
+	}
 	inner.SetRevocationURL("https://auth.example.com/oauth/revoke")
 	return &MachineAuthClientCredentialsAuthenticator{
 		OAuth2ClientCredentialsAuthenticator: inner,

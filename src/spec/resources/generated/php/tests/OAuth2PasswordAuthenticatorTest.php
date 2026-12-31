@@ -657,6 +657,24 @@ test('a password authenticator refuses a missing token url username or password'
         ->toThrow(\ArgumentCountError::class);
 });
 
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
+test('a client id, client secret, username or password with a control character is refused when the authenticator is built', function (string $id, string $secret, string $username, string $password, string $name): void {
+    expect(fn () => new OAuth2PasswordAuthenticator(
+        'https://api.example.com',
+        $id,
+        $secret,
+        'https://auth.example.com/token',
+        $username,
+        $password,
+        []
+    ))->toThrow(new \InvalidArgumentException("OAuth2 {$name} must not contain CR, LF, or NUL characters"));
+})->with([
+    'a client id with CR and LF' => ["a\r\nb", 'secret', 'user', 'pass', 'client id'],
+    'a client secret with LF' => ['id', "a\nb", 'user', 'pass', 'client secret'],
+    'a username with NUL' => ['id', 'secret', "a\0b", 'pass', 'username'],
+    'a password with CR and LF' => ['id', 'secret', 'user', "a\r\nb", 'password'],
+]);
+
 test('the credentials of an authenticator cannot be reassigned', function (): void {
     $auth = new OAuth2PasswordAuthenticator(
         'https://api.example.com',

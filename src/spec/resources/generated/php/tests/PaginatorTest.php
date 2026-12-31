@@ -790,6 +790,14 @@ test('the first rel parameter of a link counts even when it is empty', function 
     'one rel with two relations' => ['<https://api.example.com/items?page=2>; rel="next last"', ['next', 'last']],
 ]);
 
+test('the first rel parameter of a link decides its relation types even when it is empty', function (): void {
+    expect(\PetstoreClient\LinkHeader::next('<https://api.example.com/items?page=2>; rel=""; rel="next"'))->toBeNull();
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect(\PetstoreClient\LinkHeader::next('<https://api.example.com/items?page=2>; rel="prev"; rel="next"'))->toBeNull();
+    expect(\PetstoreClient\LinkHeader::next("<https://api.example.com/items?page=2>; rel=\"prev\tnext\""))
+        ->toBe('https://api.example.com/items?page=2');
+});
+
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a request url on a pages method is the first page only, and the next pages are requested as the document says', function (): void {
     $server = catalogServer(3, 1);
@@ -833,4 +841,5 @@ test('the text form of a page shows its item count and status and never its item
     $dump = print_r($page, true);
     expect($dump)->not->toContain('alice@example.com');
     expect($dump)->not->toContain('secret-cursor');
+    expect($page->__debugInfo())->toBe(['items' => 2, 'statusCode' => 200]);
 });

@@ -833,6 +833,35 @@ string is left out so a key or token sent in it never reaches a log.
 
 When a body fails to decode inside a nested value, the error text ends with the path of the property, such as `items[2].price`.
 
+A call that handles its errors looks like this:
+
+```swift file
+import PetstoreClient
+
+func createAdoptionOrReport(client: Client, adoption: Adoption, options: CreateAdoptionOptions?) async throws {
+    do {
+        let result = try await client.adoptions.createAdoption(adoption: adoption, options: options)
+        print(result)
+    } catch let error as NotFoundException {
+        print("Not found: \(error)")
+    } catch let error as ClientException {
+        print("Client error \(error.statusCode): \(error)")
+    } catch let error as ServerException {
+        print("Server error: \(error)")
+    } catch let error as ApiException {
+        print("API error: \(error)")
+    } catch let error as SerializationException {
+        print("Body could not be encoded or decoded: \(error)")
+    } catch let error as OAuth2ServerException {
+        print("Token request refused with status \(error.statusCode): \(error)")
+    } catch let error as OAuth2TokenException {
+        print("Unusable token response: \(error)")
+    } catch let error as OpenAPIException {
+        print("SDK error: \(error)")
+    }
+}
+```
+
 ### Operations with several success responses
 
 When an operation declares several 2xx responses with different schemas, it returns a union, and the body is decoded as the schema of the status code the server answered with, never by guessing from its shape. `isVariant` tells which schema it holds and `asVariant` reads it. `match` takes one function per variant and returns the result of the one that holds, so a variant the document gains later is a compile error and not a missed case; every union has it.

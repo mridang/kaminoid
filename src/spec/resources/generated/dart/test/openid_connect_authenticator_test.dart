@@ -195,6 +195,34 @@ OpenIdConnectAuthenticator _createAuthenticator([
 void main() {
   group('OpenIdConnectAuthenticator', () {
     test(
+      'a client id or client secret with a control character is refused when the authenticator is built',
+      () {
+        for (final (id, secret, credential) in [
+          ('a\r\nb', 'my-client-secret', 'client id'),
+          ('my-client-id', 'a\nb', 'client secret'),
+        ]) {
+          expect(
+            () => OpenIdConnectAuthenticator(
+              'https://api.example.com',
+              'https://auth.example.com/.well-known/openid-configuration',
+              id,
+              secret,
+              'https://app.example.com/callback',
+              ['openid', 'profile'],
+            ),
+            throwsA(
+              isA<ArgumentError>().having(
+                (e) => e.message,
+                'message',
+                'OAuth2 $credential must not contain CR, LF, or NUL characters',
+              ),
+            ),
+          );
+        }
+      },
+    );
+
+    test(
       'the string form of an OpenID Connect authenticator masks the client secret',
       () {
         final rendered = _createAuthenticator().toString();

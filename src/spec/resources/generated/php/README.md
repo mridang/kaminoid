@@ -791,6 +791,35 @@ An `ApiException` and each of its subclasses carries the request that failed: `g
 
 When a body fails to decode inside a nested value, the error text ends with the path of the property, such as `items[2].price`.
 
+A call that handles its errors looks like this:
+
+```php file
+use PetstoreClient\Client;
+use PetstoreClient\Api\Options\CreateAdoptionOptions;
+use PetstoreClient\Errors\ApiException;
+use PetstoreClient\Errors\NotFoundException;
+use PetstoreClient\Errors\ClientException;
+use PetstoreClient\Errors\ServerException;
+use PetstoreClient\Errors\OpenAPIException;
+
+function createAdoptionOrReport(Client $client, \PetstoreClient\Models\Adoption $adoption, ?CreateAdoptionOptions $options): void
+{
+    try {
+        $client->adoptions->createAdoption($adoption, $options);
+    } catch (NotFoundException $e) {
+        echo "Not found: " . $e->getMessage();
+    } catch (ClientException $e) {
+        echo "Client error " . $e->getStatusCode() . ": " . $e->getMessage();
+    } catch (ServerException $e) {
+        echo "Server error: " . $e->getMessage();
+    } catch (ApiException $e) {
+        echo "API error: " . $e->getMessage();
+    } catch (OpenAPIException $e) {
+        echo "SDK error: " . $e->getMessage();
+    }
+}
+```
+
 ### Operations with several success responses
 
 When an operation declares several 2xx responses with different schemas, it returns a union, and the body is decoded as the schema of the status code the server answered with, never by guessing from its shape. `isVariant()` tells which schema it holds and `asVariant()` reads it.

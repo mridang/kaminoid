@@ -194,6 +194,70 @@ public class OAuth2TokenManagerTest
         Assert.Equal(2, client.CallCount);
     }
 
+    [Fact(
+        DisplayName = "a cached token expires by elapsed time, so a step of the wall clock changes nothing"
+    )]
+    public async global::System.Threading.Tasks.Task ACachedTokenExpiresByElapsedTimeSoAStepOfTheWallClockChangesNothing()
+    {
+        var client = new FakeApiClient();
+        var time = new FakeTimeProvider();
+        client.TimeProvider = time;
+        client.Enqueue("{\"access_token\":\"fresh\",\"expires_in\":60}");
+        client.Enqueue("{\"access_token\":\"fresh\",\"expires_in\":60}");
+        var manager = new OAuth2TokenManager();
+        manager.SetApiClient(client);
+        var url = new Uri("https://auth.example.com/token");
+        var parameters = new Dictionary<string, string> { ["grant_type"] = "client_credentials" };
+
+        Assert.Equal(
+            "fresh",
+            await manager.GetAccessTokenAsync(
+                url,
+                parameters,
+                cancellationToken: TestContext.Current.CancellationToken
+            )
+        );
+
+        time.StepWall(TimeSpan.FromHours(1));
+        time.Advance(TimeSpan.FromSeconds(1));
+        Assert.Equal(
+            "fresh",
+            await manager.GetAccessTokenAsync(
+                url,
+                parameters,
+                cancellationToken: TestContext.Current.CancellationToken
+            )
+        );
+        Assert.Equal(1, client.CallCount);
+
+        time.StepWall(TimeSpan.FromHours(-1));
+        time.Advance(TimeSpan.FromSeconds(30));
+        Assert.Equal(
+            "fresh",
+            await manager.GetAccessTokenAsync(
+                url,
+                parameters,
+                cancellationToken: TestContext.Current.CancellationToken
+            )
+        );
+        Assert.Equal(2, client.CallCount);
+    }
+
+    [Fact(DisplayName = "the default clock stays near the wall clock and never steps back")]
+    public void TheDefaultClockStaysNearTheWallClockAndNeverStepsBack()
+    {
+        /* A TimeProvider reads elapsed time and the wall clock apart: the first never steps back. */
+        using var client = new DefaultApiClient();
+        TimeProvider clock = client.TimeProvider;
+        long first = clock.GetTimestamp();
+        long second = clock.GetTimestamp();
+
+        Assert.True(second >= first);
+        Assert.True(
+            (clock.GetUtcNow() - DateTimeOffset.UtcNow).Duration() < TimeSpan.FromSeconds(1)
+        );
+    }
+
     [Fact(DisplayName = "token request is a form post accepting json")]
     public async global::System.Threading.Tasks.Task TokenRequestIsAFormPostAcceptingJson()
     {
@@ -3041,6 +3105,27 @@ public class OAuth2TokenManagerTest
     }
 
     [Fact(
+        DisplayName = "a client id with a control character is refused when the device authenticator is built"
+    )]
+    public void AClientIdWithAControlCharacterIsRefusedWhenTheDeviceAuthenticatorIsBuilt()
+    {
+        var refused = Assert.Throws<ArgumentException>(() =>
+            new OAuth2DeviceAuthorizationAuthenticator(
+                "https://api.example.com",
+                "a\r\nb",
+                DeviceUrl,
+                TokenUrl,
+                DeviceScopes
+            )
+        );
+
+        Assert.Equal(
+            "OAuth2 client id must not contain CR, LF, or NUL characters",
+            refused.Message
+        );
+    }
+
+    [Fact(
         DisplayName = "the generated device scheme wrapper passes the spec urls and scopes in declared order"
     )]
     public async global::System.Threading.Tasks.Task TheGeneratedDeviceSchemeWrapperPassesTheSpecURLsAndScopesInDeclaredOrder()
@@ -3198,16 +3283,24 @@ public class OAuth2TokenManagerTest
         DisplayName = "a negative or malformed device interval is five seconds and such a lifetime is zero"
     )]
     [InlineData("-1")]
+    [InlineData("-600")]
+    [InlineData("-1.5")]
+    [InlineData("\"-1\"")]
+    [InlineData("\"3600.\"")]
+    [InlineData("\".5\"")]
     [InlineData("\"soon\"")]
+    [InlineData("true")]
     public async global::System.Threading.Tasks.Task ANegativeOrMalformedDeviceIntervalIsFiveSecondsAndSuchALifetimeIsZero(
-        string interval
+        string value
     )
     {
         var client = new FakeApiClient();
         client.Enqueue(
             "{\"device_code\":\"dc\",\"user_code\":\"UC-1\",\"verification_uri\":\"https://auth.example.com/activate\","
-                + "\"expires_in\":-600,\"interval\":"
-                + interval
+                + "\"expires_in\":"
+                + value
+                + ",\"interval\":"
+                + value
                 + "}"
         );
         var auth = DeviceAuthenticator(client);

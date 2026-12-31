@@ -102,7 +102,11 @@ public class OAuth2DeviceAuthorizationAuthenticator: BaseAuthenticator, HttpAwar
     tokenURL: String,
     scopes: [String] = [],
     refreshURL: String = ""
-  ) {
+  ) throws {
+    if clientID.unicodeScalars.contains(where: { $0 == "\r" || $0 == "\n" || $0 == "\0" }) {
+      throw ConfigurationException.invalidArgument(
+        "OAuth2 client id must not contain CR, LF, or NUL characters")
+    }
     self._host = host
     self.clientID = clientID
     self.deviceAuthorizationURL = deviceAuthorizationURL
@@ -220,6 +224,7 @@ public class OAuth2DeviceAuthorizationAuthenticator: BaseAuthenticator, HttpAwar
     let complete = (fields["verification_uri_complete"] as? String).flatMap {
       $0.isEmpty ? nil : $0
     }
+    /* A missing, negative or malformed interval is the default of 5 seconds. */
     let interval = OAuth2TokenManager.parseSeconds(fields["interval"]) ?? 5
     return DeviceAuthorization(
       deviceCode: deviceCode,

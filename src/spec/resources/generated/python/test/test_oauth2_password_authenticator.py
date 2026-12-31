@@ -106,6 +106,29 @@ def _create_authenticator_with_client() -> tuple[
 
 
 class TestOAuth2PasswordAuthenticator:
+    def test_a_client_id_client_secret_username_or_password_with_a_control_character_is_refused_when_the_authenticator_is_built(
+        self,
+    ) -> None:
+        for client_id, client_secret, username, password, credential in (
+            ("a\r\nb", "secret", "user", "pass", "client id"),
+            ("id", "a\nb", "user", "pass", "client secret"),
+            ("id", "secret", "a\x00b", "pass", "username"),
+            ("id", "secret", "user", "a\r\nb", "password"),
+        ):
+            with pytest.raises(
+                ValueError,
+                match=f"OAuth2 {credential} must not contain CR, LF, or NUL characters",
+            ):
+                OAuth2PasswordAuthenticator(
+                    host="https://api.example.com",
+                    client_id=client_id,
+                    client_secret=client_secret,
+                    token_url="https://auth.example.com/token",
+                    username=username,
+                    password=password,
+                    scopes=[],
+                )
+
     def test_the_password_grant_token_request_body_uses_a_fixed_parameter_order(
         self,
     ) -> None:

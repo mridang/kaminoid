@@ -26,15 +26,15 @@ import Testing
   }
 
   @Test("string with spaces is URL encoded")
-  func testStringWithSpacesIsURLEncoded() {
-    let result = ValueSerializer.serializeValue(
+  func testStringWithSpacesIsURLEncoded() throws {
+    let result = try ValueSerializer.serializeValue(
       "hello world", location: "path", schemaType: "string", collectionFormat: "")
     #expect(result as? String == "hello%20world")
   }
 
   @Test("string with slash is URL encoded")
-  func testStringWithSlashIsURLEncoded() {
-    let result = ValueSerializer.serializeValue(
+  func testStringWithSlashIsURLEncoded() throws {
+    let result = try ValueSerializer.serializeValue(
       "a/b", location: "path", schemaType: "string", collectionFormat: "")
     #expect(result as? String == "a%2Fb")
   }
@@ -53,71 +53,71 @@ import Testing
   {
     let segment = try ValueSerializer.pathSegment(
       "name",
-      ValueSerializer.serializeStyled(
+      try ValueSerializer.serializeStyled(
         "name", value: value, location: "path", schemaType: "string", collectionFormat: "",
         style: style, explode: false))
     #expect(segment == written)
   }
 
   @Test("integer returns string for a path value")
-  func testIntegerReturnsStringForAPathValue() {
-    let result = ValueSerializer.serializeValue(
+  func testIntegerReturnsStringForAPathValue() throws {
+    let result = try ValueSerializer.serializeValue(
       42, location: "path", schemaType: "integer", collectionFormat: "")
     #expect(result as? String == "42")
   }
 
   @Test("boolean true returns true for a path value")
-  func testBooleanTrueReturnsTrueForAPathValue() {
-    let result = ValueSerializer.serializeValue(
+  func testBooleanTrueReturnsTrueForAPathValue() throws {
+    let result = try ValueSerializer.serializeValue(
       true, location: "path", schemaType: "boolean", collectionFormat: "")
     #expect(result as? String == "true")
   }
 
   @Test("boolean false returns false for a path value")
-  func testBooleanFalseReturnsFalseForAPathValue() {
-    let result = ValueSerializer.serializeValue(
+  func testBooleanFalseReturnsFalseForAPathValue() throws {
+    let result = try ValueSerializer.serializeValue(
       false, location: "path", schemaType: "boolean", collectionFormat: "")
     #expect(result as? String == "false")
   }
 
   @Test("string returns as is for a query value")
-  func testStringReturnsAsIsForAQueryValue() {
-    let result = ValueSerializer.serializeValue(
+  func testStringReturnsAsIsForAQueryValue() throws {
+    let result = try ValueSerializer.serializeValue(
       "hello", location: "query", schemaType: "string", collectionFormat: "")
     #expect(result as? String == "hello")
   }
 
   @Test("a byte array parameter is sent as one padded base64 string")
-  func testAByteArrayParameterIsSentAsOnePaddedBase64String() {
-    let result = ValueSerializer.serializeValue(
+  func testAByteArrayParameterIsSentAsOnePaddedBase64String() throws {
+    let result = try ValueSerializer.serializeValue(
       Data([0xfb, 0xff]), location: "query", schemaType: "string", collectionFormat: "")
     #expect(result as? String == "+/8=")
   }
 
   @Test("integer returns string for a query value")
-  func testIntegerReturnsStringForAQueryValue() {
-    let result = ValueSerializer.serializeValue(
+  func testIntegerReturnsStringForAQueryValue() throws {
+    let result = try ValueSerializer.serializeValue(
       42, location: "query", schemaType: "integer", collectionFormat: "")
     #expect(result as? String == "42")
   }
 
   @Test("boolean true returns true for a query value")
-  func testBooleanTrueReturnsTrueForAQueryValue() {
-    let result = ValueSerializer.serializeValue(
+  func testBooleanTrueReturnsTrueForAQueryValue() throws {
+    let result = try ValueSerializer.serializeValue(
       true, location: "query", schemaType: "boolean", collectionFormat: "")
     #expect(result as? String == "true")
   }
 
   @Test("boolean false returns false for a query value")
-  func testBooleanFalseReturnsFalseForAQueryValue() {
-    let result = ValueSerializer.serializeValue(
+  func testBooleanFalseReturnsFalseForAQueryValue() throws {
+    let result = try ValueSerializer.serializeValue(
       false, location: "query", schemaType: "boolean", collectionFormat: "")
     #expect(result as? String == "false")
   }
 
   @Test("array joins with comma by default")
-  func testArrayJoinsWithCommaByDefault() {
-    let result = ValueSerializer.serializeValue(
+  func testArrayJoinsWithCommaByDefault() throws {
+    let result = try ValueSerializer.serializeValue(
       ["a", "b", "c"], location: "query", schemaType: "array", collectionFormat: "")
     #expect(result as? String == "a,b,c")
   }
@@ -125,214 +125,214 @@ import Testing
   /* A date is its date part only: no time and no offset appear at the day or
      year boundary. */
   @Test("a date at a day or year boundary still emits a date only value")
-  func testADateAtADayOrYearBoundaryStillEmitsADateOnlyValue() {
-    let newYear = ValueSerializer.serializeValue(
+  func testADateAtADayOrYearBoundaryStillEmitsADateOnlyValue() throws {
+    let newYear = try ValueSerializer.serializeValue(
       "2025-01-01", location: "path", schemaType: "string", collectionFormat: "")
     #expect(newYear as? String == "2025-01-01")
-    let lastDay = ValueSerializer.serializeValue(
+    let lastDay = try ValueSerializer.serializeValue(
       "2024-12-31", location: "path", schemaType: "string", collectionFormat: "")
     #expect(lastDay as? String == "2024-12-31")
   }
 
   @Test("date in path returns YYYY MM DD")
-  func testDateInPathReturnsYYYYMMDD() {
-    let result = ValueSerializer.serializeValue(
+  func testDateInPathReturnsYYYYMMDD() throws {
+    let result = try ValueSerializer.serializeValue(
       "2024-02-29", location: "path", schemaType: "string", collectionFormat: "")
     #expect(result as? String == "2024-02-29")
   }
 
   @Test("a set parameter is expanded like a list")
-  func testASetParameterIsExpandedLikeAList() {
-    let expanded = ValueSerializer.serializeValue(
+  func testASetParameterIsExpandedLikeAList() throws {
+    let expanded = try ValueSerializer.serializeValue(
       Set(["red", "green"]), location: "query", schemaType: "array", collectionFormat: "multi")
     #expect((expanded as? [String])?.sorted() == ["green", "red"])
-    let result = ValueSerializer.serializeValue(
+    let result = try ValueSerializer.serializeValue(
       Set(["red"]), location: "query", schemaType: "array", collectionFormat: "csv")
     #expect(result as? String == "red")
   }
 
   @Test("array joins with space for ssv")
-  func testArrayJoinsWithSpaceForSsv() {
-    let result = ValueSerializer.serializeValue(
+  func testArrayJoinsWithSpaceForSsv() throws {
+    let result = try ValueSerializer.serializeValue(
       ["a", "b", "c"], location: "query", schemaType: "array", collectionFormat: "ssv")
     #expect(result as? String == "a b c")
   }
 
   @Test("a space separated query array keeps an empty slot for a null element")
-  func testASpaceSeparatedQueryArrayKeepsAnEmptySlotForANullElement() {
+  func testASpaceSeparatedQueryArrayKeepsAnEmptySlotForANullElement() throws {
     let items: [Any?] = ["a", nil, "b"]
-    let result = ValueSerializer.serializeValue(
+    let result = try ValueSerializer.serializeValue(
       items, location: "query", schemaType: "array", collectionFormat: "ssv")
     #expect(result as? String == "a  b")
   }
 
   @Test("array joins with tab for tsv")
-  func testArrayJoinsWithTabForTsv() {
-    let result = ValueSerializer.serializeValue(
+  func testArrayJoinsWithTabForTsv() throws {
+    let result = try ValueSerializer.serializeValue(
       ["a", "b", "c"], location: "query", schemaType: "array", collectionFormat: "tsv")
     #expect(result as? String == "a\tb\tc")
   }
 
   @Test("an array joins with pipe for pipes")
-  func testAnArrayJoinsWithPipeForPipes() {
-    let result = ValueSerializer.serializeValue(
+  func testAnArrayJoinsWithPipeForPipes() throws {
+    let result = try ValueSerializer.serializeValue(
       ["a", "b", "c"], location: "query", schemaType: "array", collectionFormat: "pipes")
     #expect(result as? String == "a|b|c")
     #expect(
-      ObjectSerializer.toQueryValue(["a", "b", "c"], collectionFormat: "pipes") as? String
+      try ObjectSerializer.toQueryValue(["a", "b", "c"], collectionFormat: "pipes") as? String
         == "a|b|c")
   }
 
   @Test("an array returns a list for multi")
-  func testAnArrayReturnsAListForMulti() {
-    let result = ValueSerializer.serializeValue(
+  func testAnArrayReturnsAListForMulti() throws {
+    let result = try ValueSerializer.serializeValue(
       ["a", "b"], location: "query", schemaType: "array", collectionFormat: "multi")
     let items = result as? [String]
     #expect(items == ["a", "b"])
   }
 
   @Test("array joins with comma for csv")
-  func testArrayJoinsWithCommaForCsv() {
-    let joined = ValueSerializer.serializeValue(
+  func testArrayJoinsWithCommaForCsv() throws {
+    let joined = try ValueSerializer.serializeValue(
       ["a", "b", "c"], location: "query", schemaType: "array", collectionFormat: "csv")
     #expect(joined as? String == "a,b,c")
-    let result = ValueSerializer.serializeValue(
+    let result = try ValueSerializer.serializeValue(
       [] as [String], location: "query", schemaType: "array", collectionFormat: "csv")
     #expect(result as? String == "")
   }
 
   @Test("empty array returns empty list for multi")
-  func testEmptyArrayReturnsEmptyListForMulti() {
-    let result = ValueSerializer.serializeValue(
+  func testEmptyArrayReturnsEmptyListForMulti() throws {
+    let result = try ValueSerializer.serializeValue(
       [] as [String], location: "query", schemaType: "array", collectionFormat: "multi")
     let items = result as? [String]
     #expect(items == [])
   }
 
   @Test("single element array returns single value")
-  func testSingleElementArrayReturnsSingleValue() {
-    let result = ValueSerializer.serializeValue(
+  func testSingleElementArrayReturnsSingleValue() throws {
+    let result = try ValueSerializer.serializeValue(
       ["a"], location: "query", schemaType: "array", collectionFormat: "csv")
     #expect(result as? String == "a")
   }
 
   @Test("empty array returns empty string for csv")
-  func testEmptyArrayReturnsEmptyStringForCsv() {
+  func testEmptyArrayReturnsEmptyStringForCsv() throws {
     let items: [String?] = [nil, "x", nil, "y", nil]
-    let result = ValueSerializer.serializeValue(
+    let result = try ValueSerializer.serializeValue(
       items, location: "query", schemaType: "array", collectionFormat: "csv")
     #expect(result as? String == ",x,,y,")
   }
 
   @Test("a null array element keeps its empty slot")
-  func testANullArrayElementKeepsItsEmptySlot() {
+  func testANullArrayElementKeepsItsEmptySlot() throws {
     let items: [Any?] = [1, nil, 3]
-    let result = ValueSerializer.serializeValue(
+    let result = try ValueSerializer.serializeValue(
       items, location: "query", schemaType: "array", collectionFormat: "csv")
     #expect(result as? String == "1,,3")
   }
 
   @Test("array of integers stringifies elements")
-  func testArrayOfIntegersStringifiesElements() {
-    let result = ValueSerializer.serializeValue(
+  func testArrayOfIntegersStringifiesElements() throws {
+    let result = try ValueSerializer.serializeValue(
       [1, 2, 3], location: "query", schemaType: "array", collectionFormat: "csv")
     #expect(result as? String == "1,2,3")
   }
 
   @Test("array of booleans stringifies elements")
-  func testArrayOfBooleansStringifiesElements() {
-    let result = ValueSerializer.serializeValue(
+  func testArrayOfBooleansStringifiesElements() throws {
+    let result = try ValueSerializer.serializeValue(
       [true, false], location: "query", schemaType: "array", collectionFormat: "csv")
     #expect(result as? String == "true,false")
   }
 
   @Test("null returns an empty string for a header value")
-  func testNullReturnsAnEmptyStringForAHeaderValue() {
-    let result = ValueSerializer.serializeValue(
+  func testNullReturnsAnEmptyStringForAHeaderValue() throws {
+    let result = try ValueSerializer.serializeValue(
       nil, location: "header", schemaType: "string", collectionFormat: "")
     #expect(result as? String == "")
   }
 
   @Test("string returns as is for a header value")
-  func testStringReturnsAsIsForAHeaderValue() {
-    let result = ValueSerializer.serializeValue(
+  func testStringReturnsAsIsForAHeaderValue() throws {
+    let result = try ValueSerializer.serializeValue(
       "hello", location: "header", schemaType: "string", collectionFormat: "")
     #expect(result as? String == "hello")
   }
 
   @Test("integer returns string for a header value")
-  func testIntegerReturnsStringForAHeaderValue() {
-    let result = ValueSerializer.serializeValue(
+  func testIntegerReturnsStringForAHeaderValue() throws {
+    let result = try ValueSerializer.serializeValue(
       42, location: "header", schemaType: "integer", collectionFormat: "")
     #expect(result as? String == "42")
   }
 
   @Test("boolean true returns true for a header value")
-  func testBooleanTrueReturnsTrueForAHeaderValue() {
-    let result = ValueSerializer.serializeValue(
+  func testBooleanTrueReturnsTrueForAHeaderValue() throws {
+    let result = try ValueSerializer.serializeValue(
       true, location: "header", schemaType: "boolean", collectionFormat: "")
     #expect(result as? String == "true")
   }
 
   @Test("empty array joins to empty string")
-  func testEmptyArrayJoinsToEmptyString() {
-    let result = ValueSerializer.serializeValue(
+  func testEmptyArrayJoinsToEmptyString() throws {
+    let result = try ValueSerializer.serializeValue(
       [] as [String], location: "header", schemaType: "array", collectionFormat: "")
     #expect(result as? String == "")
   }
 
   @Test("array of integers stringifies and joins")
-  func testArrayOfIntegersStringifiesAndJoins() {
-    let result = ValueSerializer.serializeValue(
+  func testArrayOfIntegersStringifiesAndJoins() throws {
+    let result = try ValueSerializer.serializeValue(
       [1, 2, 3], location: "header", schemaType: "array", collectionFormat: "")
     #expect(result as? String == "1,2,3")
   }
 
   @Test("null returns an empty string for a cookie value")
-  func testNullReturnsAnEmptyStringForACookieValue() {
-    let result = ValueSerializer.serializeValue(
+  func testNullReturnsAnEmptyStringForACookieValue() throws {
+    let result = try ValueSerializer.serializeValue(
       nil, location: "cookie", schemaType: "string", collectionFormat: "")
     #expect(result as? String == "")
   }
 
   @Test("string returns as is for a cookie value")
-  func testStringReturnsAsIsForACookieValue() {
-    let result = ValueSerializer.serializeValue(
+  func testStringReturnsAsIsForACookieValue() throws {
+    let result = try ValueSerializer.serializeValue(
       "hello", location: "cookie", schemaType: "string", collectionFormat: "")
     #expect(result as? String == "hello")
   }
 
   @Test("null returns an empty string for a form value")
-  func testNullReturnsAnEmptyStringForAFormValue() {
-    let result = ValueSerializer.serializeValue(
+  func testNullReturnsAnEmptyStringForAFormValue() throws {
+    let result = try ValueSerializer.serializeValue(
       nil, location: "form", schemaType: "string", collectionFormat: "")
     #expect(result as? String == "")
   }
 
   @Test("string returns as is for a form value")
-  func testStringReturnsAsIsForAFormValue() {
-    let result = ValueSerializer.serializeValue(
+  func testStringReturnsAsIsForAFormValue() throws {
+    let result = try ValueSerializer.serializeValue(
       "hello", location: "form", schemaType: "string", collectionFormat: "")
     #expect(result as? String == "hello")
   }
 
   @Test("integer returns string for a form value")
-  func testIntegerReturnsStringForAFormValue() {
-    let result = ValueSerializer.serializeValue(
+  func testIntegerReturnsStringForAFormValue() throws {
+    let result = try ValueSerializer.serializeValue(
       42, location: "form", schemaType: "integer", collectionFormat: "")
     #expect(result as? String == "42")
   }
 
   @Test("boolean true returns true for a form value")
-  func testBooleanTrueReturnsTrueForAFormValue() {
-    let result = ValueSerializer.serializeValue(
+  func testBooleanTrueReturnsTrueForAFormValue() throws {
+    let result = try ValueSerializer.serializeValue(
       true, location: "form", schemaType: "boolean", collectionFormat: "")
     #expect(result as? String == "true")
   }
 
   @Test("boolean false returns false for a form value")
-  func testBooleanFalseReturnsFalseForAFormValue() {
-    let result = ValueSerializer.serializeValue(
+  func testBooleanFalseReturnsFalseForAFormValue() throws {
+    let result = try ValueSerializer.serializeValue(
       false, location: "form", schemaType: "boolean", collectionFormat: "")
     #expect(result as? String == "false")
   }
@@ -340,32 +340,32 @@ import Testing
   // MARK: - SerializeStyled: matrix
 
   @Test("matrix scalar returns semicolon prefixed name value")
-  func testMatrixScalarReturnsSemicolonPrefixedNameValue() {
-    let result = ValueSerializer.serializeStyled(
+  func testMatrixScalarReturnsSemicolonPrefixedNameValue() throws {
+    let result = try ValueSerializer.serializeStyled(
       "id", value: "5", location: "path", schemaType: "string", collectionFormat: "",
       style: "matrix", explode: false)
     #expect(result as? String == ";id=5")
   }
 
   @Test("matrix array with explode true repeats name")
-  func testMatrixArrayWithExplodeTrueRepeatsName() {
-    let result = ValueSerializer.serializeStyled(
+  func testMatrixArrayWithExplodeTrueRepeatsName() throws {
+    let result = try ValueSerializer.serializeStyled(
       "color", value: ["red", "green", "blue"], location: "path", schemaType: "array",
       collectionFormat: "", style: "matrix", explode: true)
     #expect(result as? String == ";color=red;color=green;color=blue")
   }
 
   @Test("a matrix array with explode false joins with comma")
-  func testAMatrixArrayWithExplodeFalseJoinsWithComma() {
-    let result = ValueSerializer.serializeStyled(
+  func testAMatrixArrayWithExplodeFalseJoinsWithComma() throws {
+    let result = try ValueSerializer.serializeStyled(
       "color", value: ["red", "green", "blue"], location: "path", schemaType: "array",
       collectionFormat: "", style: "matrix", explode: false)
     #expect(result as? String == ";color=red,green,blue")
   }
 
   @Test("matrix null returns empty string")
-  func testMatrixNullReturnsEmptyString() {
-    let result = ValueSerializer.serializeStyled(
+  func testMatrixNullReturnsEmptyString() throws {
+    let result = try ValueSerializer.serializeStyled(
       "id", value: nil, location: "path", schemaType: "string", collectionFormat: "",
       style: "matrix", explode: false)
     #expect(result as? String == "")
@@ -374,32 +374,32 @@ import Testing
   // MARK: - SerializeStyled: label
 
   @Test("label scalar returns dot prefixed value")
-  func testLabelScalarReturnsDotPrefixedValue() {
-    let result = ValueSerializer.serializeStyled(
+  func testLabelScalarReturnsDotPrefixedValue() throws {
+    let result = try ValueSerializer.serializeStyled(
       "id", value: "5", location: "path", schemaType: "string", collectionFormat: "",
       style: "label", explode: false)
     #expect(result as? String == ".5")
   }
 
   @Test("label array with explode true joins with dot separator")
-  func testLabelArrayWithExplodeTrueJoinsWithDotSeparator() {
-    let result = ValueSerializer.serializeStyled(
+  func testLabelArrayWithExplodeTrueJoinsWithDotSeparator() throws {
+    let result = try ValueSerializer.serializeStyled(
       "color", value: ["red", "green"], location: "path", schemaType: "array", collectionFormat: "",
       style: "label", explode: false)
     #expect(result as? String == ".red,green")
   }
 
   @Test("label array with explode false joins with comma")
-  func testLabelArrayWithExplodeFalseJoinsWithComma() {
-    let result = ValueSerializer.serializeStyled(
+  func testLabelArrayWithExplodeFalseJoinsWithComma() throws {
+    let result = try ValueSerializer.serializeStyled(
       "color", value: ["red", "green"], location: "path", schemaType: "array", collectionFormat: "",
       style: "label", explode: true)
     #expect(result as? String == ".red.green")
   }
 
   @Test("label null returns empty string")
-  func testLabelNullReturnsEmptyString() {
-    let result = ValueSerializer.serializeStyled(
+  func testLabelNullReturnsEmptyString() throws {
+    let result = try ValueSerializer.serializeStyled(
       "color", value: nil, location: "path", schemaType: "string", collectionFormat: "",
       style: "label", explode: true)
     #expect(result as? String == "")
@@ -408,24 +408,24 @@ import Testing
   // MARK: - SerializeStyled: simple
 
   @Test("simple scalar returns stringified value")
-  func testSimpleScalarReturnsStringifiedValue() {
-    let result = ValueSerializer.serializeStyled(
+  func testSimpleScalarReturnsStringifiedValue() throws {
+    let result = try ValueSerializer.serializeStyled(
       "id", value: "5", location: "path", schemaType: "string", collectionFormat: "",
       style: "simple", explode: false)
     #expect(result as? String == "5")
   }
 
   @Test("simple array joins with comma")
-  func testSimpleArrayJoinsWithComma() {
-    let result = ValueSerializer.serializeStyled(
+  func testSimpleArrayJoinsWithComma() throws {
+    let result = try ValueSerializer.serializeStyled(
       "color", value: ["red", "green"], location: "path", schemaType: "array", collectionFormat: "",
       style: "simple", explode: false)
     #expect(result as? String == "red,green")
   }
 
   @Test("simple null returns empty string")
-  func testSimpleNullReturnsEmptyString() {
-    let result = ValueSerializer.serializeStyled(
+  func testSimpleNullReturnsEmptyString() throws {
+    let result = try ValueSerializer.serializeStyled(
       "id", value: nil, location: "path", schemaType: "string", collectionFormat: "",
       style: "simple", explode: false)
     #expect(result as? String == "")
@@ -434,40 +434,40 @@ import Testing
   // MARK: - SerializeStyled: form
 
   @Test("an ipv4 or ipv6 parameter is written in the same canonical text as a body field")
-  func testAnIpv4OrIpv6ParameterIsWrittenInTheSameCanonicalTextAsABodyField() {
-    let result = ValueSerializer.serializeStyled(
+  func testAnIpv4OrIpv6ParameterIsWrittenInTheSameCanonicalTextAsABodyField() throws {
+    let result = try ValueSerializer.serializeStyled(
       "color", value: "blue", location: "query", schemaType: "string", collectionFormat: "",
       style: "form", explode: true)
     #expect(result as? String == "blue")
   }
 
   @Test("an array of enum values in form style joins the wire values with commas")
-  func testAnArrayOfEnumValuesInFormStyleJoinsTheWireValuesWithCommas() {
-    let result = ValueSerializer.serializeStyled(
+  func testAnArrayOfEnumValuesInFormStyleJoinsTheWireValuesWithCommas() throws {
+    let result = try ValueSerializer.serializeStyled(
       "colors", value: [Shade.blue, Shade.black], location: "query", schemaType: "array",
       collectionFormat: "", style: "form", explode: false)
     #expect(result as? String == "blue,black")
   }
 
   @Test("a pipe delimited array of enum values joins the wire values with pipes")
-  func testAPipeDelimitedArrayOfEnumValuesJoinsTheWireValuesWithPipes() {
+  func testAPipeDelimitedArrayOfEnumValuesJoinsTheWireValuesWithPipes() throws {
     let colors: [Shade]? = [Shade.blue, Shade.black]
-    let result = ValueSerializer.serializeStyled(
+    let result = try ValueSerializer.serializeStyled(
       "colors", value: colors, location: "query", schemaType: "array",
       collectionFormat: "pipes", style: "pipeDelimited", explode: false)
     #expect(result as? String == "blue|black")
   }
 
   @Test("an array of enum values in the multi format returns a list of the wire values")
-  func testAnArrayOfEnumValuesInTheMultiFormatReturnsAListOfTheWireValues() {
-    let result = ValueSerializer.serializeValue(
+  func testAnArrayOfEnumValuesInTheMultiFormatReturnsAListOfTheWireValues() throws {
+    let result = try ValueSerializer.serializeValue(
       [Shade.blue, Shade.black], location: "query", schemaType: "array", collectionFormat: "multi")
     #expect(result as? [String] == ["blue", "black"])
   }
 
   @Test("a form array with explode true returns a list")
-  func testAFormArrayWithExplodeTrueReturnsAList() {
-    let result = ValueSerializer.serializeStyled(
+  func testAFormArrayWithExplodeTrueReturnsAList() throws {
+    let result = try ValueSerializer.serializeStyled(
       "color", value: ["red", "green"], location: "query", schemaType: "array",
       collectionFormat: "", style: "form", explode: true)
     let items = result as? [String]
@@ -475,16 +475,16 @@ import Testing
   }
 
   @Test("form array with explode false joins with comma")
-  func testFormArrayWithExplodeFalseJoinsWithComma() {
-    let result = ValueSerializer.serializeStyled(
+  func testFormArrayWithExplodeFalseJoinsWithComma() throws {
+    let result = try ValueSerializer.serializeStyled(
       "color", value: ["red", "green"], location: "query", schemaType: "array",
       collectionFormat: "", style: "form", explode: false)
     #expect(result as? String == "red,green")
   }
 
   @Test("form null returns null for query location")
-  func testFormNullReturnsNullForQueryLocation() {
-    let result = ValueSerializer.serializeStyled(
+  func testFormNullReturnsNullForQueryLocation() throws {
+    let result = try ValueSerializer.serializeStyled(
       "color", value: nil, location: "query", schemaType: "string", collectionFormat: "",
       style: "form", explode: true)
     #expect(result == nil)
@@ -493,24 +493,24 @@ import Testing
   // MARK: - SerializeStyled: spaceDelimited
 
   @Test("a space delimited array joins with space")
-  func testASpaceDelimitedArrayJoinsWithSpace() {
-    let result = ValueSerializer.serializeStyled(
+  func testASpaceDelimitedArrayJoinsWithSpace() throws {
+    let result = try ValueSerializer.serializeStyled(
       "color", value: ["red", "green", "blue"], location: "query", schemaType: "array",
       collectionFormat: "", style: "spaceDelimited", explode: false)
     #expect(result as? String == "red green blue")
   }
 
   @Test("space Delimited array with explode true returns list")
-  func testSpaceDelimitedArrayWithExplodeTrueReturnsList() {
-    let result = ValueSerializer.serializeStyled(
+  func testSpaceDelimitedArrayWithExplodeTrueReturnsList() throws {
+    let result = try ValueSerializer.serializeStyled(
       "color", value: ["red", "green", "blue"], location: "query", schemaType: "array",
       collectionFormat: "", style: "spaceDelimited", explode: true)
     #expect(result as? [String] == ["red", "green", "blue"])
   }
 
   @Test("space Delimited scalar returns stringified value")
-  func testSpaceDelimitedScalarReturnsStringifiedValue() {
-    let result = ValueSerializer.serializeStyled(
+  func testSpaceDelimitedScalarReturnsStringifiedValue() throws {
+    let result = try ValueSerializer.serializeStyled(
       "color", value: "red", location: "query", schemaType: "string", collectionFormat: "",
       style: "spaceDelimited", explode: false)
     #expect(result as? String == "red")
@@ -519,16 +519,16 @@ import Testing
   // MARK: - SerializeStyled: pipeDelimited
 
   @Test("pipe Delimited array with explode true returns list")
-  func testPipeDelimitedArrayWithExplodeTrueReturnsList() {
-    let result = ValueSerializer.serializeStyled(
+  func testPipeDelimitedArrayWithExplodeTrueReturnsList() throws {
+    let result = try ValueSerializer.serializeStyled(
       "color", value: ["red", "green", "blue"], location: "query", schemaType: "array",
       collectionFormat: "", style: "pipeDelimited", explode: true)
     #expect(result as? [String] == ["red", "green", "blue"])
   }
 
   @Test("pipe Delimited scalar returns stringified value")
-  func testPipeDelimitedScalarReturnsStringifiedValue() {
-    let result = ValueSerializer.serializeStyled(
+  func testPipeDelimitedScalarReturnsStringifiedValue() throws {
+    let result = try ValueSerializer.serializeStyled(
       "color", value: "red", location: "query", schemaType: "string", collectionFormat: "",
       style: "pipeDelimited", explode: false)
     #expect(result as? String == "red")
@@ -672,7 +672,7 @@ import Testing
   }
 
   @Test("an object parameter in every style is written as its explode setting defines")
-  func testAnObjectParameterInEveryStyleIsWrittenAsItsExplodeSettingDefines() {
+  func testAnObjectParameterInEveryStyleIsWrittenAsItsExplodeSettingDefines() throws {
     let criteria = StyleCriteria(color: "red", minCount: 3)
     let cases: [(String, Bool, String)] = [
       ("simple", false, "color,red,min_count,3"),
@@ -685,7 +685,7 @@ import Testing
       ("spaceDelimited", false, "color red min_count 3"),
     ]
     for (style, explode, expected) in cases {
-      let value = ValueSerializer.serializeStyled(
+      let value = try ValueSerializer.serializeStyled(
         "criteria", value: criteria, location: "header", schemaType: "Criteria",
         collectionFormat: "",
         style: style, explode: explode)
@@ -696,7 +696,7 @@ import Testing
   @Test("an exact decimal query parameter is written with every digit")
   func testAnExactDecimalQueryParameterIsWrittenWithEveryDigit() throws {
     let maxFee = try #require(ExactDecimal(string: "10.12345678901234567890123"))
-    let value = ValueSerializer.serializeStyled(
+    let value = try ValueSerializer.serializeStyled(
       "maxFee", value: maxFee, location: "query", schemaType: "number", collectionFormat: "",
       style: "form",
       explode: true)
@@ -708,57 +708,58 @@ import Testing
   func testANullStylePathParameterBehavesLikeTheSimpleStyle() throws {
     let small = try #require(Decimal(string: "0.0000001"))
     let large = try #require(Decimal(string: "12345678901234567890.5"))
-    func written(_ value: Decimal, style: String) -> String {
-      let result = ValueSerializer.serializeStyled(
+    func written(_ value: Decimal, style: String) throws -> String {
+      let result = try ValueSerializer.serializeStyled(
         "n", value: value, location: "path", schemaType: "Decimal", collectionFormat: "",
         style: style,
         explode: false)
       return "\(result ?? "")"
     }
-    #expect(written(small, style: "") == written(small, style: "simple"))
-    #expect(written(small, style: "") == "0.0000001")
-    #expect(written(large, style: "") == "12345678901234567890.5")
+    #expect(try written(small, style: "") == written(small, style: "simple"))
+    #expect(try written(small, style: "") == "0.0000001")
+    #expect(try written(large, style: "") == "12345678901234567890.5")
   }
 
   @Test("the time of a date time parameter that is not a date format is kept")
-  func testTheTimeOfADateTimeParameterThatIsNotADateFormatIsKept() {
-    #expect(ValueSerializer.objectFields("text", of: "p") == nil)
-    #expect(ValueSerializer.objectFields(5, of: "p") == nil)
-    #expect(ValueSerializer.objectFields(Date(), of: "p") == nil)
-    #expect(ValueSerializer.objectFields(Data([1, 2]), of: "p") == nil)
+  func testTheTimeOfADateTimeParameterThatIsNotADateFormatIsKept() throws {
+    #expect(try ValueSerializer.objectFields("text", of: "p") == nil)
+    #expect(try ValueSerializer.objectFields(5, of: "p") == nil)
+    #expect(try ValueSerializer.objectFields(Date(), of: "p") == nil)
+    #expect(try ValueSerializer.objectFields(Data([1, 2]), of: "p") == nil)
   }
 
   @Test("expands an exploded form query value to one entry per property")
   func testExpandsAnExplodedFormQueryValueToOneEntryPerProperty() throws {
     let value = Criteria(breed: "lab", minAge: 3)
-    let result = ValueSerializer.serializeStyled(
+    let result = try ValueSerializer.serializeStyled(
       "criteria", value: value, location: "query", schemaType: "Criteria", collectionFormat: "",
       style: "form", explode: true)
     let parameter = try #require(result as? ValueSerializer.ObjectParameter)
     #expect(parameter.failure == nil)
     #expect(parameter.fields.map { "\($0.name)=\($0.value)" } == ["breed=lab", "min_age=3"])
-    #expect(BaseApi.buildQueryString(["criteria": parameter]) == "breed=lab&min_age=3")
+    #expect(try BaseApi.buildQueryString(["criteria": parameter]) == "breed=lab&min_age=3")
   }
 
   @Test("form not exploded is one comma separated key and value list")
-  func testFormNotExplodedIsOneCommaSeparatedKeyAndValueList() {
+  func testFormNotExplodedIsOneCommaSeparatedKeyAndValueList() throws {
     let value = Criteria(breed: "lab", minAge: 3)
-    let result = ValueSerializer.serializeStyled(
+    let result = try ValueSerializer.serializeStyled(
       "criteriaCsv", value: value, location: "query", schemaType: "Criteria", collectionFormat: "",
       style: "form", explode: false)
     #expect(result as? String == "breed,lab,min_age,3")
     #expect(
-      BaseApi.buildQueryString(["criteriaCsv": result]) == "criteriaCsv=breed%2Clab%2Cmin_age%2C3")
+      try BaseApi.buildQueryString(["criteriaCsv": result])
+        == "criteriaCsv=breed%2Clab%2Cmin_age%2C3")
   }
 
   @Test("serialize Styled writes a simple style object as a header list")
   func testSerializeStyledWritesASimpleStyleObjectAsAHeaderList() throws {
     let value = Criteria(breed: "lab", minAge: 3)
-    let plain = ValueSerializer.serializeStyled(
+    let plain = try ValueSerializer.serializeStyled(
       "X-Criteria", value: value, location: "header", schemaType: "Criteria", collectionFormat: "",
       style: "simple", explode: false)
     #expect(try ValueSerializer.headerValue(plain) == "breed,lab,min_age,3")
-    let exploded = ValueSerializer.serializeStyled(
+    let exploded = try ValueSerializer.serializeStyled(
       "X-Criteria", value: value, location: "header", schemaType: "Criteria", collectionFormat: "",
       style: "simple", explode: true)
     #expect(try ValueSerializer.headerValue(exploded) == "breed=lab,min_age=3")
@@ -778,13 +779,13 @@ import Testing
     #expect(throws: SerializationException.self) {
       _ = try ValueSerializer.serializeDeepObjectValue("criteriaDeep", value: value)
     }
-    let styled = ValueSerializer.serializeStyled(
+    let styled = try ValueSerializer.serializeStyled(
       "X-Criteria", value: value, location: "header", schemaType: "Nested", collectionFormat: "",
       style: "simple", explode: false)
     #expect(throws: SerializationException.self) {
       _ = try ValueSerializer.headerValue(styled)
     }
-    let query = ValueSerializer.serializeStyled(
+    let query = try ValueSerializer.serializeStyled(
       "criteria", value: value, location: "query", schemaType: "Nested", collectionFormat: "",
       style: "form", explode: true)
     #expect((query as? ValueSerializer.ObjectParameter)?.failure?.message == Self.nestedText)
@@ -802,7 +803,7 @@ import Testing
     func styled(_ location: String, _ style: String, _ explode: Bool, _ value: [Any?]) throws
       -> String
     {
-      let written = ValueSerializer.serializeStyled(
+      let written = try ValueSerializer.serializeStyled(
         "filter", value: value, location: location, schemaType: "array", collectionFormat: "",
         style: style, explode: explode)
       return try ValueSerializer.headerValue(written)
@@ -840,7 +841,7 @@ import Testing
     #expect(throws: SerializationException.self) {
       _ = try ValueSerializer.pathSegment(
         "filter",
-        ValueSerializer.serializeStyled(
+        try ValueSerializer.serializeStyled(
           "filter", value: [["key": "value"]], location: "path", schemaType: "array",
           collectionFormat: "",
           style: "simple", explode: false))
@@ -853,8 +854,8 @@ import Testing
   // MARK: - Fallback
 
   @Test("an unknown parameter style falls back to plain value serialization")
-  func testAnUnknownParameterStyleFallsBackToPlainValueSerialization() {
-    let result = ValueSerializer.serializeStyled(
+  func testAnUnknownParameterStyleFallsBackToPlainValueSerialization() throws {
+    let result = try ValueSerializer.serializeStyled(
       "id", value: "5", location: "query", schemaType: "string", collectionFormat: "",
       style: "unknownStyle", explode: false)
     #expect(result as? String == "5")
@@ -862,9 +863,9 @@ import Testing
 
   /* A null element keeps its empty slot in a non-exploded form array, so 1,,3 keeps each value in its position. */
   @Test("a csv query array keeps an empty slot for a null element")
-  func testACsvQueryArrayKeepsAnEmptySlotForANullElement() {
+  func testACsvQueryArrayKeepsAnEmptySlotForANullElement() throws {
     let ids: [Any?] = [1, nil, 3]
-    let result = ValueSerializer.serializeStyled(
+    let result = try ValueSerializer.serializeStyled(
       "ids", value: ids, location: "query", schemaType: "array", collectionFormat: "",
       style: "form", explode: false)
     #expect(result as? String == "1,,3")
@@ -872,15 +873,15 @@ import Testing
 
   /* The RFC 3986 unreserved tilde is never percent-encoded in a path value. */
   @Test("a tilde is kept literal in a path parameter value")
-  func testATildeIsKeptLiteralInAPathParameterValue() {
-    let result = ValueSerializer.serializeValue(
+  func testATildeIsKeptLiteralInAPathParameterValue() throws {
+    let result = try ValueSerializer.serializeValue(
       "a~b", location: "path", schemaType: "string", collectionFormat: "")
     #expect(result as? String == "a~b")
   }
 
   @Test("empty style falls back to location default")
-  func testEmptyStyleFallsBackToLocationDefault() {
-    let result = ValueSerializer.serializeStyled(
+  func testEmptyStyleFallsBackToLocationDefault() throws {
+    let result = try ValueSerializer.serializeStyled(
       "id", value: "5", location: "query", schemaType: "string", collectionFormat: "", style: "",
       explode: false)
     #expect(result as? String == "5")
@@ -889,8 +890,8 @@ import Testing
   // MARK: - Regression tests
 
   @Test("form scalar with explode true returns string not list")
-  func testFormScalarWithExplodeTrueReturnsStringNotList() {
-    let result = ValueSerializer.serializeStyled(
+  func testFormScalarWithExplodeTrueReturnsStringNotList() throws {
+    let result = try ValueSerializer.serializeStyled(
       "color", value: "blue", location: "query", schemaType: "string", collectionFormat: "",
       style: "form", explode: true)
     #expect(result is String, "expected a String, not an Array")
@@ -898,24 +899,24 @@ import Testing
   }
 
   @Test("local Date via serialize Styled simple path returns YYYY MM DD")
-  func testLocalDateViaSerializeStyledSimplePathReturnsYYYYMMDD() {
-    let result = ValueSerializer.serializeStyled(
+  func testLocalDateViaSerializeStyledSimplePathReturnsYYYYMMDD() throws {
+    let result = try ValueSerializer.serializeStyled(
       "day", value: "2024-06-01", location: "path", schemaType: "string", collectionFormat: "",
       style: "simple", explode: false)
     #expect(result as? String == "2024-06-01")
   }
 
   @Test("simple scalar URL encodes path value")
-  func testSimpleScalarURLEncodesPathValue() {
-    let result = ValueSerializer.serializeStyled(
+  func testSimpleScalarURLEncodesPathValue() throws {
+    let result = try ValueSerializer.serializeStyled(
       "name", value: "hello world", location: "path", schemaType: "string", collectionFormat: "",
       style: "simple", explode: false)
     #expect(result as? String == "hello%20world")
   }
 
   @Test("form single element array with explode true returns list")
-  func testFormSingleElementArrayWithExplodeTrueReturnsList() {
-    let result = ValueSerializer.serializeStyled(
+  func testFormSingleElementArrayWithExplodeTrueReturnsList() throws {
+    let result = try ValueSerializer.serializeStyled(
       "color", value: ["red"], location: "query", schemaType: "array", collectionFormat: "",
       style: "form", explode: true)
     let items = result as? [String]
@@ -927,29 +928,29 @@ import Testing
   // Every SDK must produce identical encoded strings for these inputs.
 
   @Test("ASCII safe pass through")
-  func testASCIISafePassThrough() {
-    let result = ValueSerializer.serializeValue(
+  func testASCIISafePassThrough() throws {
+    let result = try ValueSerializer.serializeValue(
       "abc123", location: "path", schemaType: "string", collectionFormat: "")
     #expect(result as? String == "abc123")
   }
 
   @Test("a question mark in a path value is percent-encoded")
-  func testAQuestionMarkInAPathValueIsPercentEncoded() {
-    let result = ValueSerializer.serializeValue(
+  func testAQuestionMarkInAPathValueIsPercentEncoded() throws {
+    let result = try ValueSerializer.serializeValue(
       "a?b", location: "path", schemaType: "string", collectionFormat: "")
     #expect(result as? String == "a%3Fb")
   }
 
   @Test("a hash sign in a path value is percent-encoded")
-  func testAHashSignInAPathValueIsPercentEncoded() {
-    let result = ValueSerializer.serializeValue(
+  func testAHashSignInAPathValueIsPercentEncoded() throws {
+    let result = try ValueSerializer.serializeValue(
       "a#b", location: "path", schemaType: "string", collectionFormat: "")
     #expect(result as? String == "a%23b")
   }
 
   @Test("a plus sign is preserved as a sub delimiter")
-  func testAPlusSignIsPreservedAsASubDelimiter() {
-    let result = ValueSerializer.serializeValue(
+  func testAPlusSignIsPreservedAsASubDelimiter() throws {
+    let result = try ValueSerializer.serializeValue(
       "a+b", location: "path", schemaType: "string", collectionFormat: "")
     #expect(result as? String == "a+b")
   }
@@ -965,37 +966,39 @@ import Testing
     ("]", "%5D"), ("|", "%7C"), ("\\", "%5C"), ("^", "%5E"), ("`", "%60"),
     ("{", "%7B"), ("}", "%7D"), ("/", "%2F"), ("?", "%3F"), ("#", "%23"), (" ", "%20"),
   ])
-  func testReservedCharactersLeftLiteralOtherCharactersStillEncoded(raw: String, encoded: String) {
-    let result = ValueSerializer.serializeValue(
+  func testReservedCharactersLeftLiteralOtherCharactersStillEncoded(raw: String, encoded: String)
+    throws
+  {
+    let result = try ValueSerializer.serializeValue(
       "a" + raw + "b", location: "path", schemaType: "string", collectionFormat: "")
     #expect(result as? String == "a" + encoded + "b")
   }
 
   @Test("unicode encoded as UTF-8 percent")
-  func testUnicodeEncodedAsUtf8Percent() {
-    let result = ValueSerializer.serializeValue(
+  func testUnicodeEncodedAsUtf8Percent() throws {
+    let result = try ValueSerializer.serializeValue(
       "日本", location: "path", schemaType: "string", collectionFormat: "")
     #expect(result as? String == "%E6%97%A5%E6%9C%AC")
   }
 
   @Test("an empty string path value is kept as an empty string")
-  func testAnEmptyStringPathValueIsKeptAsAnEmptyString() {
-    let result = ValueSerializer.serializeValue(
+  func testAnEmptyStringPathValueIsKeptAsAnEmptyString() throws {
+    let result = try ValueSerializer.serializeValue(
       "", location: "path", schemaType: "string", collectionFormat: "")
     #expect(result as? String == "")
   }
 
   @Test("a scalar in the simple style is percent-encoded")
-  func testAScalarInTheSimpleStyleIsPercentEncoded() {
-    let result = ValueSerializer.serializeStyled(
+  func testAScalarInTheSimpleStyleIsPercentEncoded() throws {
+    let result = try ValueSerializer.serializeStyled(
       "color", value: "a b", location: "path", schemaType: "string", collectionFormat: "",
       style: "simple", explode: false)
     #expect(result as? String == "a%20b")
   }
 
   @Test("simple style array encodes each item")
-  func testSimpleStyleArrayEncodesEachItem() {
-    let result = ValueSerializer.serializeStyled(
+  func testSimpleStyleArrayEncodesEachItem() throws {
+    let result = try ValueSerializer.serializeStyled(
       "color", value: ["a b", "c?d"], location: "path", schemaType: "array", collectionFormat: "",
       style: "simple", explode: false)
     #expect(result as? String == "a%20b,c%3Fd")
@@ -1005,41 +1008,41 @@ import Testing
   // percent-encoded BEFORE being joined with the structural separator.
   // Otherwise '/', '?', '#', space leak into the URL.
   @Test("path array item with reserved char is percent encoded")
-  func testPathArrayItemWithReservedCharIsPercentEncoded() {
+  func testPathArrayItemWithReservedCharIsPercentEncoded() throws {
     let items: [String] = ["a/b", "c"]
-    let simple = ValueSerializer.serializeStyled(
+    let simple = try ValueSerializer.serializeStyled(
       "name", value: items, location: "path", schemaType: "array", collectionFormat: "",
       style: "simple", explode: false)
     #expect(simple as? String == "a%2Fb,c")
-    let label = ValueSerializer.serializeStyled(
+    let label = try ValueSerializer.serializeStyled(
       "name", value: items, location: "path", schemaType: "array", collectionFormat: "",
       style: "label", explode: true)
     #expect(label as? String == ".a%2Fb.c")
-    let matrix = ValueSerializer.serializeStyled(
+    let matrix = try ValueSerializer.serializeStyled(
       "name", value: items, location: "path", schemaType: "array", collectionFormat: "",
       style: "matrix", explode: false)
     #expect(matrix as? String == ";name=a%2Fb,c")
   }
 
   @Test("a matrix style path value is written with its prefix and percent-encoded")
-  func testAMatrixStylePathValueIsWrittenWithItsPrefixAndPercentEncoded() {
-    let result = ValueSerializer.serializeStyled(
+  func testAMatrixStylePathValueIsWrittenWithItsPrefixAndPercentEncoded() throws {
+    let result = try ValueSerializer.serializeStyled(
       "color", value: "a b", location: "path", schemaType: "string", collectionFormat: "",
       style: "matrix", explode: false)
     #expect(result as? String == ";color=a%20b")
   }
 
   @Test("a label style path value is written with its prefix and percent-encoded")
-  func testALabelStylePathValueIsWrittenWithItsPrefixAndPercentEncoded() {
-    let result = ValueSerializer.serializeStyled(
+  func testALabelStylePathValueIsWrittenWithItsPrefixAndPercentEncoded() throws {
+    let result = try ValueSerializer.serializeStyled(
       "color", value: "a b", location: "path", schemaType: "string", collectionFormat: "",
       style: "label", explode: false)
     #expect(result as? String == ".a%20b")
   }
 
   @Test("query location is not path encoded")
-  func testQueryLocationIsNotPathEncoded() {
-    let result = ValueSerializer.serializeStyled(
+  func testQueryLocationIsNotPathEncoded() throws {
+    let result = try ValueSerializer.serializeStyled(
       "color", value: "a b", location: "query", schemaType: "string", collectionFormat: "",
       style: "form", explode: false)
     #expect(result as? String == "a b")
@@ -1049,13 +1052,13 @@ import Testing
   // segment, so the api template must NOT wrap it again. A space must become
   // %20 (never %2520) and a slash %2F (never %252F).
   @Test("a path value is percent encoded exactly once never twice")
-  func testAPathValueIsPercentEncodedExactlyOnceNeverTwice() {
-    let space = ValueSerializer.serializeStyled(
+  func testAPathValueIsPercentEncodedExactlyOnceNeverTwice() throws {
+    let space = try ValueSerializer.serializeStyled(
       "id", value: "a b", location: "path", schemaType: "string", collectionFormat: "",
       style: "simple", explode: false)
     #expect(space as? String == "a%20b")
     #expect((space as? String)?.contains("%2520") == false)
-    let slash = ValueSerializer.serializeStyled(
+    let slash = try ValueSerializer.serializeStyled(
       "id", value: "a/b", location: "path", schemaType: "string", collectionFormat: "",
       style: "simple", explode: false)
     #expect(slash as? String == "a%2Fb")
@@ -1063,8 +1066,8 @@ import Testing
   }
 
   @Test("a json content value in a path is percent encoded once")
-  func testAJsonContentValueInAPathIsPercentEncodedOnce() {
-    let json = ValueSerializer.serializeStyled(
+  func testAJsonContentValueInAPathIsPercentEncodedOnce() throws {
+    let json = try ValueSerializer.serializeStyled(
       "p", value: "{\"k\":\"a b\"}", location: "path", schemaType: "string", collectionFormat: "",
       style: "simple", explode: false)
     #expect(json as? String == "%7B%22k%22:%22a%20b%22%7D")
@@ -1073,7 +1076,7 @@ import Testing
   // Empty-string path values are rejected before the request is built with
   // ConfigurationException.invalidArgument: a caller mistake, never a trap.
   @Test("an empty string path parameter is refused")
-  func testAnEmptyStringPathParameterIsRefused() {
+  func testAnEmptyStringPathParameterIsRefused() throws {
     let error = #expect(throws: ConfigurationException.self) {
       try ValueSerializer.requirePathParam("id", "", operation: "Api.operation")
     }
@@ -1135,21 +1138,22 @@ import Testing
     "an object valued path or query parameter is written with the prefix separators and explode of its style"
   )
   func testAnObjectValuedPathOrQueryParameterIsWrittenWithThePrefixSeparatorsAndExplodeOfItsStyle()
+    throws
   {
     let criteria = Criteria(breed: "lab", minAge: 3, active: true, note: nil)
-    let simple = ValueSerializer.serializeStyled(
+    let simple = try ValueSerializer.serializeStyled(
       "c", value: criteria, location: "path", schemaType: "object", collectionFormat: "",
       style: "simple", explode: false)
     #expect(simple as? String == "active,true,breed,lab,min_age,3")
-    let exploded = ValueSerializer.serializeStyled(
+    let exploded = try ValueSerializer.serializeStyled(
       "c", value: criteria, location: "path", schemaType: "object", collectionFormat: "",
       style: "simple", explode: true)
     #expect(exploded as? String == "active=true,breed=lab,min_age=3")
-    let label = ValueSerializer.serializeStyled(
+    let label = try ValueSerializer.serializeStyled(
       "c", value: criteria, location: "path", schemaType: "object", collectionFormat: "",
       style: "label", explode: true)
     #expect(label as? String == ".active=true.breed=lab.min_age=3")
-    let matrix = ValueSerializer.serializeStyled(
+    let matrix = try ValueSerializer.serializeStyled(
       "c", value: criteria, location: "path", schemaType: "object", collectionFormat: "",
       style: "matrix", explode: false)
     #expect(matrix as? String == ";c=active,true,breed,lab,min_age,3")
@@ -1158,14 +1162,16 @@ import Testing
   @Test(
     "an object valued parameter in a delimited style alternates keys and values joined by the delimiter"
   )
-  func testAnObjectValuedParameterInADelimitedStyleAlternatesKeysAndValuesJoinedByTheDelimiter() {
+  func testAnObjectValuedParameterInADelimitedStyleAlternatesKeysAndValuesJoinedByTheDelimiter()
+    throws
+  {
     let criteria = Criteria(breed: "lab", minAge: 3, active: true, note: nil)
     for explode in [false, true] {
-      let piped = ValueSerializer.serializeStyled(
+      let piped = try ValueSerializer.serializeStyled(
         "c", value: criteria, location: "query", schemaType: "object", collectionFormat: "",
         style: "pipeDelimited", explode: explode)
       #expect(piped as? String == "active|true|breed|lab|min_age|3")
-      let spaced = ValueSerializer.serializeStyled(
+      let spaced = try ValueSerializer.serializeStyled(
         "c", value: criteria, location: "query", schemaType: "object", collectionFormat: "",
         style: "spaceDelimited", explode: explode)
       #expect(spaced as? String == "active true breed lab min_age 3")
@@ -1180,7 +1186,7 @@ import Testing
   {
     let nested = Nested(
       name: "outer", inner: Criteria(breed: "lab", minAge: 3, active: true, note: nil))
-    let result = ValueSerializer.serializeStyled(
+    let result = try ValueSerializer.serializeStyled(
       "n", value: nested, location: "query", schemaType: "object", collectionFormat: "",
       style: "form", explode: true)
     let parameter = try #require(result as? ValueSerializer.ObjectParameter)
@@ -1191,16 +1197,16 @@ import Testing
 
   /* A content-typed parameter is encoded once, and the cookie encoder does not encode it again. */
   @Test("a date time for a date format parameter is written as its calendar date")
-  func testADateTimeForADateFormatParameterIsWrittenAsItsCalendarDate() {
-    let result = ValueSerializer.serializeValue(
+  func testADateTimeForADateFormatParameterIsWrittenAsItsCalendarDate() throws {
+    let result = try ValueSerializer.serializeValue(
       "2024-05-06T23:30:00-05:00", location: "query", schemaType: "date", collectionFormat: "")
     #expect(result as? String == "2024-05-06")
-    let list = ValueSerializer.serializeValue(
+    let list = try ValueSerializer.serializeValue(
       ["2024-05-06T23:30:00-05:00", "2024-05-07"], location: "query", schemaType: "date[]",
       collectionFormat: "csv")
     #expect(list as? String == "2024-05-06,2024-05-07")
     let date = Date(timeIntervalSince1970: 1_704_150_000)  // 2024-01-01T23:00:00 UTC
-    let reduced = ValueSerializer.serializeValue(
+    let reduced = try ValueSerializer.serializeValue(
       date, location: "query", schemaType: "date", collectionFormat: "")
     #expect(reduced as? String == "2024-01-01")
   }
@@ -1208,7 +1214,7 @@ import Testing
   @Test("a date only cookie value is written as a bare date")
   func testADateOnlyCookieValueIsWrittenAsABareDate() throws {
     let instant = try #require(ObjectSerializer.parseDate("2024-01-01T10:30:45+00:00"))
-    let result = ValueSerializer.serializeStyled(
+    let result = try ValueSerializer.serializeStyled(
       "c", value: instant, location: "cookie", schemaType: "date", collectionFormat: "",
       style: "form", explode: true)
     #expect(result as? String == "2024-01-01")
@@ -1223,10 +1229,10 @@ import Testing
 
   /* A set optional scalar parameter is sent in every location. */
   @Test("a set optional scalar parameter sends its value in every location and style")
-  func testASetOptionalScalarParameterSendsItsValueInEveryLocationAndStyle() {
+  func testASetOptionalScalarParameterSendsItsValueInEveryLocationAndStyle() throws {
     let value: Int? = 7
     for location in ["path", "header", "cookie", "query"] {
-      let sent = ValueSerializer.serializeValue(
+      let sent = try ValueSerializer.serializeValue(
         value, location: location, schemaType: "integer", collectionFormat: "")
       #expect("\(sent ?? "")" == "7", "\(location)")
     }
@@ -1234,16 +1240,16 @@ import Testing
 
   /* An element that holds JSON text is taken as its own value and is never decoded again. */
   @Test("a container element holding JSON text is taken as its own value and never decoded twice")
-  func testAContainerElementHoldingJSONTextIsTakenAsItsOwnValueAndNeverDecodedTwice() {
-    let sent = ValueSerializer.serializeValue(
+  func testAContainerElementHoldingJSONTextIsTakenAsItsOwnValueAndNeverDecodedTwice() throws {
+    let sent = try ValueSerializer.serializeValue(
       ["{\"a\":1}"], location: "query", schemaType: "array", collectionFormat: "multi")
     #expect((sent as? [String]) == ["{\"a\":1}"])
   }
 
   /* A scalar form query parameter is emitted with its own name and its string value. */
   @Test("a scalar form query parameter is emitted under its own name with its string value")
-  func testAScalarFormQueryParameterIsEmittedUnderItsOwnNameWithItsStringValue() {
-    let sent = ValueSerializer.serializeStyled(
+  func testAScalarFormQueryParameterIsEmittedUnderItsOwnNameWithItsStringValue() throws {
+    let sent = try ValueSerializer.serializeStyled(
       "filter", value: "x", location: "query", schemaType: "string", collectionFormat: "",
       style: "form", explode: true)
     #expect("\(sent ?? "")" == "x")
@@ -1255,7 +1261,7 @@ import Testing
     let result = try ValueSerializer.serializeDeepObjectValue(
       "filter", value: ["b": "2", "a": "1"])
     #expect(result.map { "\($0.key)=\($0.value)" } == ["filter[a]=1", "filter[b]=2"])
-    let flat = ValueSerializer.serializeStyled(
+    let flat = try ValueSerializer.serializeStyled(
       "filter", value: ["b": "2", "a": "1"], location: "query", schemaType: "object",
       collectionFormat: "",
       style: "form", explode: false)
@@ -1289,7 +1295,7 @@ import Testing
   func testArrayItemsContainingACommaKeepTheLiteralCommaAcrossPathStyles(
     style: String, written: String
   ) throws {
-    let result = ValueSerializer.serializeStyled(
+    let result = try ValueSerializer.serializeStyled(
       "ids", value: ["a,b", "c"], location: "path", schemaType: "array", collectionFormat: "",
       style: style, explode: false)
     #expect(result as? String == written)
@@ -1298,7 +1304,7 @@ import Testing
   /* An allowReserved query value still percent-encodes hash and bracket characters. */
   @Test("an allow Reserved query value still percent encodes hash and bracket characters")
   func testAnAllowReservedQueryValueStillPercentEncodesHashAndBracketCharacters() throws {
-    let query = BaseApi.buildQueryString([
+    let query = try BaseApi.buildQueryString([
       "revision": ValueSerializer.AllowReservedValue(value: "a/b#[c]")
     ])
     #expect(query.contains("a/b"))
@@ -1310,22 +1316,22 @@ import Testing
   /* An unmarked query value percent-encodes reserved characters such as slash and colon. */
   @Test("an unmarked query value percent encodes reserved characters such as slash and colon")
   func testAnUnmarkedQueryValuePercentEncodesReservedCharactersSuchAsSlashAndColon() throws {
-    #expect(BaseApi.buildQueryString(["q": "a/b:c"]).contains("a%2Fb%3Ac"))
+    #expect(try BaseApi.buildQueryString(["q": "a/b:c"]).contains("a%2Fb%3Ac"))
   }
 
   /* Separate query parameters encode a space as %20. */
   @Test("separate query parameters encode a space as a percent twenty sequence")
   func testSeparateQueryParametersEncodeASpaceAsAPercentTwentySequence() throws {
-    #expect(BaseApi.buildQueryString(["q": "a b"]).contains("a%20b"))
+    #expect(try BaseApi.buildQueryString(["q": "a b"]).contains("a%20b"))
   }
 
   /* A parameter with no declared style uses the default style for its location, which matches the simple style for path parameters. */
   @Test("a parameter with no declared style uses the default style for its location")
-  func testAParameterWithNoDeclaredStyleUsesTheDefaultStyleForItsLocation() {
-    let defaulted = ValueSerializer.serializeStyled(
+  func testAParameterWithNoDeclaredStyleUsesTheDefaultStyleForItsLocation() throws {
+    let defaulted = try ValueSerializer.serializeStyled(
       "id", value: "5", location: "path", schemaType: "string", collectionFormat: "", style: "",
       explode: false)
-    let simple = ValueSerializer.serializeStyled(
+    let simple = try ValueSerializer.serializeStyled(
       "id", value: "5", location: "path", schemaType: "string", collectionFormat: "",
       style: "simple", explode: false)
 
@@ -1418,8 +1424,8 @@ extension ValueSerializerTests {
   }
 
   @Test("an empty non-exploded object or array in a query is sent as an empty value.")
-  func testAnEmptyNonExplodedObjectOrArrayInAQueryIsSentAsAnEmptyValue() {
-    let result = ValueSerializer.serializeValue(
+  func testAnEmptyNonExplodedObjectOrArrayInAQueryIsSentAsAnEmptyValue() throws {
+    let result = try ValueSerializer.serializeValue(
       [String](), location: "query", schemaType: "array", collectionFormat: "csv")
     #expect(result as? String == "")
   }
@@ -1432,8 +1438,8 @@ extension ValueSerializerTests {
   }
 
   @Test("an item holding a comma stays one item of a repeated query value")
-  func testAnItemHoldingACommaStaysOneItemOfARepeatedQueryValue() {
-    let result = ValueSerializer.serializeValue(
+  func testAnItemHoldingACommaStaysOneItemOfARepeatedQueryValue() throws {
+    let result = try ValueSerializer.serializeValue(
       ["a,b", "c"], location: "query", schemaType: "array", collectionFormat: "multi")
     #expect(result as? [String] == ["a,b", "c"])
   }
@@ -1455,16 +1461,16 @@ extension ValueSerializerTests {
 
   @Test("a tilde in each element of a styled array is kept literal.")
   func testATildeInEachElementOfAStyledArrayIsKeptLiteral() throws {
-    let styled = ValueSerializer.serializeStyled(
+    let styled = try ValueSerializer.serializeStyled(
       "tags", value: ["a~b", "c~d"], location: "path", schemaType: "array", collectionFormat: "",
       style: "simple", explode: false)
     #expect(try ValueSerializer.pathSegment("tags", styled) == "a~b,c~d")
   }
 
   @Test("a number has one text in every location")
-  func testANumberHasOneTextInEveryLocation() {
-    let texts = ["path", "query", "header", "cookie"].map { location in
-      ValueSerializer.serializeValue(
+  func testANumberHasOneTextInEveryLocation() throws {
+    let texts = try ["path", "query", "header", "cookie"].map { location in
+      try ValueSerializer.serializeValue(
         1.5, location: location, schemaType: "number", collectionFormat: "")
         as? String
     }
@@ -1477,7 +1483,7 @@ extension ValueSerializerTests {
   @Test(
     "a number that is not finite is refused in every parameter location",
     arguments: ["path", "query", "header", "form"])
-  func testANumberThatIsNotFiniteIsRefusedInEveryParameterLocation(location: String) {
+  func testANumberThatIsNotFiniteIsRefusedInEveryParameterLocation(location: String) throws {
     func expectRefused(_ written: Any?) {
       let error = #expect(throws: SerializationException.self) {
         _ = try ValueSerializer.headerValue(written)
@@ -1487,10 +1493,10 @@ extension ValueSerializerTests {
     for value in [Double.nan, .infinity, -.infinity] {
       for number in [value, Float(value)] as [Any] {
         expectRefused(
-          ValueSerializer.serializeValue(
+          try ValueSerializer.serializeValue(
             number, location: location, schemaType: "number", collectionFormat: ""))
         expectRefused(
-          ValueSerializer.serializeStyled(
+          try ValueSerializer.serializeStyled(
             "ratio", value: number, location: location, schemaType: "number", collectionFormat: "",
             style: "simple", explode: false))
       }
@@ -1503,7 +1509,7 @@ extension ValueSerializerTests {
       }
     }
     expectRefused(
-      ValueSerializer.serializeValue(
+      try ValueSerializer.serializeValue(
         [1.5, Double.nan], location: "query", schemaType: "number[]", collectionFormat: "multi"))
   }
 }

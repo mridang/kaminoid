@@ -66,7 +66,7 @@ internal static class LinkHeader
             string target = header[(i + 1)..close];
             i = close + 1;
             List<string> relations = [];
-            bool relationsRead = false;
+            bool seenRel = false;
             while (i < n)
             {
                 while (i < n && (header[i] == ' ' || header[i] == '\t'))
@@ -120,10 +120,10 @@ internal static class LinkHeader
                         }
                     }
                 }
-                if (string.Equals(name, "rel", StringComparison.OrdinalIgnoreCase) && !relationsRead)
+                if (string.Equals(name, "rel", StringComparison.OrdinalIgnoreCase) && !seenRel)
                 {
                     /* The first rel parameter counts, even an empty one (RFC 8288 section 3.3). */
-                    relationsRead = true;
+                    seenRel = true;
                     foreach (
                         string relation in value.ToString().Split(
                             (char[]?)null,

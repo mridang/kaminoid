@@ -53,7 +53,7 @@ impl PartnerAuthClientCredentialsAuthenticator {
             client_secret,
             "https://auth.example.com/o'neil/token",
             vec!["read:o'neil".to_string()],
-        )))
+        )?))
     }
 }
 

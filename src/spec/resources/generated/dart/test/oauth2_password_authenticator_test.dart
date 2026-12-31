@@ -654,6 +654,49 @@ void main() {
 
   group('OAuth2PasswordAuthenticator construction', () {
     test(
+      'a client id, client secret, username or password with a control character is refused when the authenticator is built',
+      () {
+        for (final (id, secret, user, pass, credential) in [
+          ('a\r\nb', 'my-client-secret', 'testuser', 'testpass', 'client id'),
+          ('my-client-id', 'a\nb', 'testuser', 'testpass', 'client secret'),
+          (
+            'my-client-id',
+            'my-client-secret',
+            'a\x00b',
+            'testpass',
+            'username',
+          ),
+          (
+            'my-client-id',
+            'my-client-secret',
+            'testuser',
+            'a\r\nb',
+            'password',
+          ),
+        ]) {
+          expect(
+            () => OAuth2PasswordAuthenticator(
+              'https://api.example.com',
+              id,
+              secret,
+              'https://auth.example.com/token',
+              user,
+              pass,
+              ['read', 'write'],
+            ),
+            throwsA(
+              isA<ArgumentError>().having(
+                (e) => e.message,
+                'message',
+                'OAuth2 $credential must not contain CR, LF, or NUL characters',
+              ),
+            ),
+          );
+        }
+      },
+    );
+
+    test(
       'a password authenticator refuses a missing token url username or password',
       () {
         const passed = [

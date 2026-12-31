@@ -46,7 +46,7 @@ defmodule PetstoreClient.BodySource do
   @chunk_size 65_536
 
   @enforce_keys [:kind, :replayable]
-  defstruct [:kind, :source, :length, :replayable, :filename, :content_type]
+  defstruct [:kind, :source, :length, :replayable, :filename, :content_type, :consumed]
 
   @typedoc "Where the bytes come from: `:bytes`, `:file`, `:factory`, `:once` or `:multipart`."
   @type kind :: :bytes | :file | :factory | :once | :multipart
@@ -57,7 +57,8 @@ defmodule PetstoreClient.BodySource do
           length: non_neg_integer() | nil,
           replayable: boolean(),
           filename: String.t() | nil,
-          content_type: String.t() | nil
+          content_type: String.t() | nil,
+          consumed: :atomics.atomics_ref() | nil
         }
 
   @doc """
@@ -69,7 +70,8 @@ defmodule PetstoreClient.BodySource do
           length: non_neg_integer(),
           replayable: true,
           filename: nil,
-          content_type: nil
+          content_type: nil,
+          consumed: nil
         }
   def of(bytes) when is_binary(bytes) do
     %__MODULE__{kind: :bytes, source: bytes, length: byte_size(bytes), replayable: true}
@@ -85,7 +87,8 @@ defmodule PetstoreClient.BodySource do
           length: nil,
           replayable: true,
           filename: nil,
-          content_type: nil
+          content_type: nil,
+          consumed: nil
         }
   def of_file(path) when is_binary(path) do
     %__MODULE__{kind: :file, source: path, length: nil, replayable: true}
@@ -102,7 +105,8 @@ defmodule PetstoreClient.BodySource do
           length: non_neg_integer() | nil,
           replayable: true,
           filename: nil,
-          content_type: nil
+          content_type: nil,
+          consumed: nil
         }
   def from_factory(factory, length \\ nil)
       when is_function(factory, 0) and (is_nil(length) or is_integer(length)) do
@@ -121,6 +125,7 @@ defmodule PetstoreClient.BodySource do
           source: Enumerable.t() | pid(),
           length: non_neg_integer() | nil,
           replayable: false,
+          consumed: :atomics.atomics_ref(),
           filename: nil,
           content_type: nil
         }
@@ -132,8 +137,13 @@ defmodule PetstoreClient.BodySource do
             "BodySource.once/2 takes an Enumerable of binaries or an IO device; use BodySource.of/1 for bytes"
     end
 
-    chunks = if is_pid(source), do: device_stream(source), else: Stream.map(source, & &1)
-    %__MODULE__{kind: :once, source: sent_once(chunks), length: length, replayable: false}
+    %__MODULE__{
+      kind: :once,
+      source: source,
+      length: length,
+      replayable: false,
+      consumed: :atomics.new(1, signed: false)
+    }
   end
 
   @doc """
@@ -211,7 +221,15 @@ defmodule PetstoreClient.BodySource do
     {Stream.map(factory.(), & &1), length}
   end
 
-  def open(%__MODULE__{kind: :once, source: source, length: length}), do: {source, length}
+  def open(%__MODULE__{kind: :once, source: device, length: length} = body) when is_pid(device) do
+    claim!(body)
+    {device_stream(device), length}
+  end
+
+  def open(%__MODULE__{kind: :once, source: source, length: length} = body) do
+    claim!(body)
+    {Stream.map(source, & &1), length}
+  end
 
   def open(%__MODULE__{kind: :multipart, source: pieces}) do
     {Stream.flat_map(pieces, &piece_chunks/1), multipart_length(pieces)}
@@ -260,16 +278,15 @@ defmodule PetstoreClient.BodySource do
     raise ArgumentError, "a streamed request body can be read in memory only when it is sent"
   end
 
-  # The chunks of a single use body. Every copy of the body shares the flag, so its second read is
-  # refused and never sends an empty or a different body.
-  defp sent_once(chunks) do
-    Stream.flat_map([:atomics.new(1, signed: false)], fn sent ->
-      if :atomics.exchange(sent, 1, 1) == 1 do
-        raise RuntimeError, "A single use request body can be sent only once"
-      end
+  # A single use body can be opened once, and every copy of it shares the flag: the second open
+  # raises instead of reading a source that is already read, which for an IO device would send an
+  # empty body.
+  defp claim!(%__MODULE__{consumed: consumed}) do
+    if :atomics.exchange(consumed, 1, 1) == 1 do
+      raise RuntimeError, "A single use request body can be sent only once"
+    end
 
-      chunks
-    end)
+    :ok
   end
 
   defp device_stream(device) do

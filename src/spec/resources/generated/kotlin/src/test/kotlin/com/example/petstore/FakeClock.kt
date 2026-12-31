@@ -61,6 +61,11 @@ internal class FakeClock :
         expiring.forEach { it.expired.complete(Unit) }
     }
 
+    /** Steps the wall clock alone, as an operator or a time service does; the monotonic reading stays. */
+    fun stepWall(duration: Duration) {
+        synchronized(lock) { current += duration }
+    }
+
     /** Suspends until the SDK has set a deadline on this clock, failing after five seconds. */
     suspend fun awaitDeadline() {
         withTimeout(5_000) { pending.first { it > 0 } }

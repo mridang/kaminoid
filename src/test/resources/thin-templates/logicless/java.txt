@@ -1,6 +1,8 @@
 # Java templates that are finished: logicless, and kept that way by TemplatesStayThinTest.
 # `template <path>` marks a file finished (its partials must be finished too).
 # `loop <name>` names a section those templates may open; it must be a list that Java prepared.
+template java/abstract_api_client.mustache
+template java/android_api_client.mustache
 template java/api/api.mustache
 template java/api/api_interface.mustache
 template java/api/operation_doc.mustache
@@ -62,6 +64,7 @@ template java/configuration.mustache
 template java/constraint_validator.mustache
 template java/credentials_per_scheme.mustache
 template java/default_api_client.mustache
+template java/delegating_api_client.mustache
 template java/dev_dependencies.mustache
 template java/editorconfig.mustache
 template java/errors/BadGatewayException.mustache
@@ -114,6 +117,7 @@ template java/paginator.mustache
 template java/paginator_factory.mustache
 template java/patch_value.mustache
 template java/pom.mustache
+template java/proguard_rules.mustache
 template java/readme.mustache
 template java/recipes/backchannel_sign_in.mustache
 template java/recipes/step_up.mustache

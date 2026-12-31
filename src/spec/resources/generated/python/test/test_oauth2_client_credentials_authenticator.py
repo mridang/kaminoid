@@ -112,20 +112,61 @@ class TestOAuth2ClientCredentialsAuthenticator:
     def test_a_client_credentials_authenticator_refuses_a_missing_client_id_or_secret(
         self,
     ) -> None:
-        with pytest.raises(ValueError):
-            OAuth2ClientCredentialsAuthenticator(
-                host="https://auth.example.test",
-                client_id=cast(str, None),
-                client_secret="secret",
-                token_url="https://auth.example.test/token",
+        for client_id, client_secret in (
+            ("", "secret"),
+            ("id", ""),
+            ("", ""),
+            (cast(str, None), "secret"),
+            ("id", cast(str, None)),
+        ):
+            with pytest.raises(
+                ValueError,
+                match="OAuth2 client credentials need both a client id and a client secret",
+            ):
+                OAuth2ClientCredentialsAuthenticator(
+                    host="https://api.example.com",
+                    client_id=client_id,
+                    client_secret=client_secret,
+                    token_url="https://auth.example.com/token",
+                    scopes=["read"],
+                )
+
+    def test_an_empty_client_id_or_client_secret_is_refused_when_the_authenticator_is_built(
+        self,
+    ) -> None:
+        for client_id, client_secret in (("", "secret"), ("id", ""), ("", "")):
+            with pytest.raises(ValueError) as refused:
+                OAuth2ClientCredentialsAuthenticator(
+                    host="https://api.example.com",
+                    client_id=client_id,
+                    client_secret=client_secret,
+                    token_url="https://auth.example.com/token",
+                    scopes=["read"],
+                )
+            assert (
+                str(refused.value)
+                == "OAuth2 client credentials need both a client id and a client secret"
             )
-        with pytest.raises(ValueError):
-            OAuth2ClientCredentialsAuthenticator(
-                host="https://auth.example.test",
-                client_id="client",
-                client_secret=cast(str, None),
-                token_url="https://auth.example.test/token",
-            )
+
+    def test_a_client_id_or_client_secret_with_a_control_character_is_refused_when_the_authenticator_is_built(
+        self,
+    ) -> None:
+        for client_id, client_secret, credential in (
+            ("a\r\nb", "secret", "client id"),
+            ("id", "a\nb", "client secret"),
+            ("id", "a\x00b", "client secret"),
+        ):
+            with pytest.raises(
+                ValueError,
+                match=f"OAuth2 {credential} must not contain CR, LF, or NUL characters",
+            ):
+                OAuth2ClientCredentialsAuthenticator(
+                    host="https://api.example.com",
+                    client_id=client_id,
+                    client_secret=client_secret,
+                    token_url="https://auth.example.com/token",
+                    scopes=["read"],
+                )
 
     def test_the_access_token_is_returned_as_a_bearer_authorization_header(
         self,

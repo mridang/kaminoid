@@ -85,12 +85,35 @@ public sealed class OAuth2TokenManager
     /* The scope set this manager caches the token of, empty for the configured scopes. */
     private string[] _scopes = [];
 
-    /// <summary>An access token and the instant after which it must be refreshed (null: never).</summary>
-    private sealed record TokenSnapshot(string AccessToken, DateTimeOffset? RefreshAt)
+    /// <summary>
+    /// An access token and the monotonic timestamp after which it must be refreshed (null: never), so
+    /// that a step of the system clock cannot change when the token expires.
+    /// </summary>
+    private sealed record TokenSnapshot(string AccessToken, long? RefreshAt)
     {
         public bool IsFresh(System.TimeProvider timeProvider) =>
-            RefreshAt is null || timeProvider.GetUtcNow() < RefreshAt.Value;
+            RefreshAt is null || timeProvider.GetTimestamp() - RefreshAt.Value < 0L;
     }
+
+    /// <summary>The monotonic timestamp of a wall-clock expiry.</summary>
+    private long? DeadlineOf(DateTimeOffset? wallExpiry) =>
+        wallExpiry is null
+            ? null
+            : _timeProvider.GetTimestamp()
+                + (long)(
+                    (wallExpiry.Value - _timeProvider.GetUtcNow()).TotalSeconds
+                    * _timeProvider.TimestampFrequency
+                );
+
+    /// <summary>The wall-clock expiry a monotonic timestamp stands for, for a token that is saved or shown.</summary>
+    private DateTimeOffset? WallInstantOf(long? deadline) =>
+        deadline is null
+            ? null
+            : _timeProvider.GetUtcNow()
+                + TimeSpan.FromSeconds(
+                    (deadline.Value - _timeProvider.GetTimestamp())
+                        / (double)_timeProvider.TimestampFrequency
+                );
 
     /// <summary>The session as one request finds it when it starts.</summary>
     private sealed record HeldSession(
@@ -281,7 +304,9 @@ public sealed class OAuth2TokenManager
             _revoked = false;
             RefreshToken = token.RefreshToken?.Expose();
             _snapshot =
-                accessToken.Length == 0 ? null : new TokenSnapshot(accessToken, token.ExpiresAt);
+                accessToken.Length == 0
+                    ? null
+                    : new TokenSnapshot(accessToken, DeadlineOf(token.ExpiresAt));
             _exchanged = true;
         }
     }
@@ -443,7 +468,7 @@ public sealed class OAuth2TokenManager
         {
             AccessToken = new SecretString(accessToken),
             RefreshToken = refreshToken is null ? null : new SecretString(refreshToken),
-            ExpiresAt = response.Snapshot.RefreshAt,
+            ExpiresAt = WallInstantOf(response.Snapshot.RefreshAt),
             Scopes = [.. _scopes],
         };
         try
@@ -974,7 +999,7 @@ public sealed class OAuth2TokenManager
          * read, capped at half the lifetime (a token with a 60 second life is
          * reused for 30 seconds). A response without expires_in carries no
          * expiry, so the token is cached until it is invalidated. */
-        DateTimeOffset? refreshAt = null;
+        long? refreshAt = null;
         if (
             root.TryGetProperty("expires_in", out JsonElement expiresIn)
             && expiresIn.ValueKind != JsonValueKind.Null
@@ -989,12 +1014,12 @@ public sealed class OAuth2TokenManager
             long seconds = ParseExpiresIn(expiresIn);
             refreshAt =
                 seconds > 0L
-                    ? _timeProvider
-                        .GetUtcNow()
-                        .AddSeconds(
-                            seconds - Math.Min(MaxExpirySafetyMarginSeconds, (seconds + 1L) / 2L)
+                    ? _timeProvider.GetTimestamp()
+                        + (long)(
+                            (seconds - Math.Min(MaxExpirySafetyMarginSeconds, (seconds + 1L) / 2L))
+                            * _timeProvider.TimestampFrequency
                         )
-                    : _timeProvider.GetUtcNow();
+                    : _timeProvider.GetTimestamp();
         }
         return new TokenResponse(
             new TokenSnapshot(accessTokenValue, refreshAt),
@@ -1026,16 +1051,14 @@ public sealed class OAuth2TokenManager
     /// non-positive. Accepts integers, floors floats, and parses digit strings
     /// (e.g. <c>"3600"</c> from Salesforce).
     /// </summary>
-    internal static long ParseExpiresIn(JsonElement element)
-    {
-        return ParseSeconds(element) ?? 0L;
-    }
+    internal static long ParseExpiresIn(JsonElement element) => ParseSeconds(element) ?? 0L;
 
     /// <summary>
-    /// <see cref="ParseExpiresIn"/> that tells a value that cannot be read, a
-    /// missing, malformed or negative one, from a real zero: <c>null</c> for
-    /// the former.
+    /// Reads a number of seconds: an integer, a floored float or a plain decimal string, where a
+    /// value past one year is one year.
     /// </summary>
+    /// <param name="element">The JSON element holding the value.</param>
+    /// <returns>The seconds, or <c>null</c> when the value is negative or malformed.</returns>
     internal static long? ParseSeconds(JsonElement element)
     {
         switch (element.ValueKind)
@@ -1043,31 +1066,23 @@ public sealed class OAuth2TokenManager
             case JsonValueKind.Number:
                 if (element.TryGetInt64(out long asInt))
                 {
-                    return asInt < 0L ? null : Math.Min(asInt, MaxExpiresInSeconds);
+                    return asInt < 0 ? null : Math.Min(asInt, MaxExpiresInSeconds);
                 }
-                if (element.TryGetDouble(out double asDouble) && asDouble >= 0)
-                {
-                    return ClampExpiresIn(asDouble);
-                }
-                return null;
+                return element.TryGetDouble(out double asDouble) ? ClampSeconds(asDouble) : null;
             case JsonValueKind.String:
                 string? text = element.GetString()?.Trim();
                 if (string.IsNullOrEmpty(text) || !IsPlainDecimal(text))
                 {
                     return null;
                 }
-                if (
-                    double.TryParse(
-                        text,
-                        System.Globalization.NumberStyles.Float,
-                        System.Globalization.CultureInfo.InvariantCulture,
-                        out double parsed
-                    )
+                return double.TryParse(
+                    text,
+                    System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    out double parsed
                 )
-                {
-                    return ClampExpiresIn(parsed);
-                }
-                return null;
+                    ? ClampSeconds(parsed)
+                    : null;
             case JsonValueKind.Undefined:
             case JsonValueKind.Object:
             case JsonValueKind.Array:
@@ -1079,11 +1094,6 @@ public sealed class OAuth2TokenManager
         }
     }
 
-    /// <summary>
-    /// Floors a fractional <c>expires_in</c> and caps it at
-    /// <see cref="MaxExpiresInSeconds"/>. NaN and infinity carry no lifetime,
-    /// so they give <c>0</c> (the token is treated as stale).
-    /// </summary>
     /* The string form of expires_in is a plain decimal: digits, optionally one
      * point with digits on both sides. Exponents, hex, signs, digit separators
      * and a bare trailing point are refused, so the token is not cached. */
@@ -1110,15 +1120,17 @@ public sealed class OAuth2TokenManager
         return digits > 0 && points <= 1;
     }
 
-    private static long ClampExpiresIn(double seconds)
+    /// <summary>
+    /// Floors a fractional number of seconds and caps it at <see cref="MaxExpiresInSeconds"/>. NaN,
+    /// infinity and a negative value carry no lifetime, so they give <c>null</c>.
+    /// </summary>
+    private static long? ClampSeconds(double seconds)
     {
-        if (double.IsNaN(seconds) || double.IsInfinity(seconds))
+        if (double.IsNaN(seconds) || double.IsInfinity(seconds) || seconds < 0)
         {
-            return 0L;
+            return null;
         }
-        return seconds >= MaxExpiresInSeconds
-            ? MaxExpiresInSeconds
-            : Math.Max(0L, (long)Math.Floor(seconds));
+        return seconds >= MaxExpiresInSeconds ? MaxExpiresInSeconds : (long)Math.Floor(seconds);
     }
 
     /// <summary>Gets the refresh token returned by the token endpoint, if any.</summary>

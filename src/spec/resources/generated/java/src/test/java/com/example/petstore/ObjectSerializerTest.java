@@ -96,6 +96,21 @@ class ObjectSerializerTest {
     }
 
     @Test
+    @DisplayName("a NaN or an infinity is refused as a parameter value")
+    void nanOrAnInfinityIsRefusedAsAParameterValue() {
+      List<Object> values =
+          List.of(
+              Double.NaN,
+              Double.POSITIVE_INFINITY,
+              Double.NEGATIVE_INFINITY,
+              Float.NaN,
+              Float.NEGATIVE_INFINITY);
+      for (Object value : values) {
+        assertThrowsExactly(SerializationException.class, () -> ObjectSerializer.stringify(value));
+      }
+    }
+
+    @Test
     @DisplayName("an integer is written as its decimal string")
     void anIntegerIsWrittenAsItsDecimalString() {
       assertEquals("42", ObjectSerializer.stringify(42));

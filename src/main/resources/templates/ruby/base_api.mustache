@@ -1408,6 +1408,11 @@ module {{moduleName}}
                      else
                        ::{{moduleName}}::ObjectSerializer.stringify(item)
                      end
+              # A string that is not valid UTF-8 would be percent-encoded byte by byte, which sends different data.
+              unless text.to_s.dup.force_encoding(Encoding::UTF_8).valid_encoding?
+                raise ::{{moduleName}}::Errors::SerializationException, 'A form field is not valid Unicode'
+              end
+
               [key.to_s, text, allow_reserved]
             end
           end

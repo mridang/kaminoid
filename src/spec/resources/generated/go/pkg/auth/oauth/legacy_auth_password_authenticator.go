@@ -31,6 +31,8 @@ func (a LegacyAuthPasswordAuthenticator) GoString() string {
 //
 // A credential found in neither place returns an error that matches
 // ErrMissingCredential, naming the variable.
+// Any other error comes from the OAuth2PasswordAuthenticator constructor, when a credential is
+// invalid. Match it with errors.Is.
 func NewLegacyAuthPasswordAuthenticator(host string, clientId string, clientSecret string, username string, password string) (*LegacyAuthPasswordAuthenticator, error) {
 	var err error
 	if clientId, err = auth.ResolveCredential(clientId, "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_ID", "clientId"); err != nil {
@@ -45,7 +47,10 @@ func NewLegacyAuthPasswordAuthenticator(host string, clientId string, clientSecr
 	if password, err = auth.ResolveCredential(password, "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_PASSWORD", "password"); err != nil {
 		return nil, err
 	}
-	inner := NewOAuth2PasswordAuthenticator(host, clientId, clientSecret, "https://auth.example.com/oauth/token", username, password, []string{"read"}, "https://auth.example.com/oauth/refresh")
+	inner, err := NewOAuth2PasswordAuthenticator(host, clientId, clientSecret, "https://auth.example.com/oauth/token", username, password, []string{"read"}, "https://auth.example.com/oauth/refresh")
+	if err != nil {
+		return nil, err
+	}
 	return &LegacyAuthPasswordAuthenticator{
 		OAuth2PasswordAuthenticator: inner,
 	}, nil

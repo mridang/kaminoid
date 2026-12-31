@@ -79,12 +79,13 @@ fn new_client() -> Result<{{clientClassName}}, ConfigurationException> {
 
 ```rust file
 use {{packageName}}::auth::oauth::OAuth2ClientCredentialsAuthenticator;
+use {{packageName}}::ConfigurationException;
 use {{packageName}}::{{clientClassName}};
 
-fn new_client() -> {{clientClassName}} {
+fn new_client() -> Result<{{clientClassName}}, ConfigurationException> {
     let authenticator = OAuth2ClientCredentialsAuthenticator::new(
-        "https://api.example.com", "client-id", "client-secret", "https://auth.example.com/token", vec![]);
-    {{clientClassName}}::new(Box::new(authenticator), None)
+        "https://api.example.com", "client-id", "client-secret", "https://auth.example.com/token", vec![])?;
+    Ok({{clientClassName}}::new(Box::new(authenticator), None))
 }
 ```
 
@@ -94,14 +95,15 @@ fn new_client() -> {{clientClassName}} {
 
 ```rust file
 use {{packageName}}::auth::oauth::OAuth2AuthorizationCodeAuthenticator;
+use {{packageName}}::ConfigurationException;
 use {{packageName}}::{{clientClassName}};
 
-fn new_client() -> {{clientClassName}} {
+fn new_client() -> Result<{{clientClassName}}, ConfigurationException> {
     let authenticator = OAuth2AuthorizationCodeAuthenticator::new(
         "https://api.example.com", "client-id", "client-secret",
         "https://auth.example.com/authorize", "https://auth.example.com/token",
-        "https://app.example.com/callback", vec![], "");
-    {{clientClassName}}::new(Box::new(authenticator), None)
+        "https://app.example.com/callback", vec![], "")?;
+    Ok({{clientClassName}}::new(Box::new(authenticator), None))
 }
 ```
 
@@ -111,13 +113,14 @@ fn new_client() -> {{clientClassName}} {
 
 ```rust file
 use {{packageName}}::auth::oauth::OAuth2PasswordAuthenticator;
+use {{packageName}}::ConfigurationException;
 use {{packageName}}::{{clientClassName}};
 
-fn new_client() -> {{clientClassName}} {
+fn new_client() -> Result<{{clientClassName}}, ConfigurationException> {
     let authenticator = OAuth2PasswordAuthenticator::new(
         "https://api.example.com", "client-id", "client-secret",
-        "https://auth.example.com/token", "username", "password", vec![], "");
-    {{clientClassName}}::new(Box::new(authenticator), None)
+        "https://auth.example.com/token", "username", "password", vec![], "")?;
+    Ok({{clientClassName}}::new(Box::new(authenticator), None))
 }
 ```
 
@@ -134,7 +137,7 @@ use {{packageName}}::ConfigurationException;
 
 fn new_client() -> Result<{{clientClassName}}, ConfigurationException> {
     let authenticator = OAuth2ImplicitAuthenticator::new(
-        "https://api.example.com", "client-id", "https://auth.example.com/authorize", vec![]);
+        "https://api.example.com", "client-id", "https://auth.example.com/authorize", vec![])?;
     authenticator.set_access_token("your-access-token")?;
     Ok({{clientClassName}}::new(Box::new(authenticator), None))
 }
@@ -146,13 +149,14 @@ fn new_client() -> Result<{{clientClassName}}, ConfigurationException> {
 
 ```rust file
 use {{packageName}}::auth::oauth::OpenIdConnectAuthenticator;
+use {{packageName}}::ConfigurationException;
 use {{packageName}}::{{clientClassName}};
 
-fn new_client() -> {{clientClassName}} {
+fn new_client() -> Result<{{clientClassName}}, ConfigurationException> {
     let authenticator = OpenIdConnectAuthenticator::new(
         "https://api.example.com", "https://auth.example.com/.well-known/openid-configuration",
-        "client-id", "client-secret", "https://app.example.com/callback", vec![]);
-    {{clientClassName}}::new(Box::new(authenticator), None)
+        "client-id", "client-secret", "https://app.example.com/callback", vec![])?;
+    Ok({{clientClassName}}::new(Box::new(authenticator), None))
 }
 ```
 
@@ -211,11 +215,12 @@ Override the default if your authorization server only accepts one form:
 
 ```rust file
 use {{packageName}}::auth::oauth::{ClientAuthMethod, OAuth2ClientCredentialsAuthenticator};
+use {{packageName}}::ConfigurationException;
 
-fn new_authenticator() -> OAuth2ClientCredentialsAuthenticator {
-    OAuth2ClientCredentialsAuthenticator::new(
-        "https://api.example.com", "client-id", "client-secret", "https://auth.example.com/token", vec![])
-        .with_client_auth_method(ClientAuthMethod::Basic)
+fn new_authenticator() -> Result<OAuth2ClientCredentialsAuthenticator, ConfigurationException> {
+    Ok(OAuth2ClientCredentialsAuthenticator::new(
+        "https://api.example.com", "client-id", "client-secret", "https://auth.example.com/token", vec![])?
+        .with_client_auth_method(ClientAuthMethod::Basic))
 }
 ```
 
@@ -267,6 +272,42 @@ impl Authenticator for FakeAuthenticator {
 
 fn new_test_client() -> {{clientClassName}} {
     {{clientClassName}}::new(Box::new(FakeAuthenticator), None)
+}
+```
+
+Stubbing the transport so that every call receives a canned response:
+
+```rust file
+use std::collections::HashMap;
+use std::future::Future;
+use std::pin::Pin;
+use std::sync::Arc;
+
+use {{packageName}}::api::AdoptionsApi;
+use {{packageName}}::auth::Authenticator;
+use {{packageName}}::configuration::Configuration;
+use {{packageName}}::api_client::{ApiClient, RequestBody};
+use {{packageName}}::{ApiHttpResponse, ResponseHeaders};
+
+struct StubApiClient;
+
+impl ApiClient for StubApiClient {
+    fn send_request(
+        &self,
+        _method: &str,
+        _url: &str,
+        _headers: &HashMap<String, String>,
+        _body: Option<&RequestBody>,
+    ) -> Pin<Box<dyn Future<Output = Result<ApiHttpResponse, Box<dyn std::error::Error + Send + Sync>>> + Send + '_>> {
+        Box::pin(async {
+            let headers = HashMap::from([("content-type".to_string(), "application/json".to_string())]);
+            Ok(ApiHttpResponse::new(200, "{}".to_string(), ResponseHeaders::from(headers)))
+        })
+    }
+}
+
+fn stubbed_api(fake: Arc<dyn Authenticator>) -> AdoptionsApi {
+    AdoptionsApi::new(Arc::new(StubApiClient), Configuration::default(), Some(fake))
 }
 ```
 

@@ -227,7 +227,7 @@ public final class TransportOptions {
   /** A header whose value is a credential: the SDK strips it across origins, so it is masked. */
   private static boolean isSensitiveHeader(String name) {
     String lower = name.toLowerCase(java.util.Locale.ROOT);
-    return DefaultApiClient.SENSITIVE_HEADER_NAMES.contains(lower)
+    return AbstractApiClient.SENSITIVE_HEADER_NAMES.contains(lower)
         || lower.contains("key")
         || lower.contains("secret")
         || lower.contains("token");

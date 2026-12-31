@@ -208,6 +208,24 @@ public static class ObjectSerializerTest
             Assert.False(Enum.IsDefined((Priority)999));
         }
 
+        [Fact(DisplayName = "a NaN or an infinity is refused as a parameter value")]
+        public void ANaNOrAnInfinityIsRefusedAsAParameterValue()
+        {
+            foreach (
+                object value in new object[]
+                {
+                    double.NaN,
+                    double.PositiveInfinity,
+                    float.NegativeInfinity,
+                }
+            )
+            {
+                Assert.Throws<PetstoreClient.Errors.SerializationException>(() =>
+                    ObjectSerializer.Stringify(value)
+                );
+            }
+        }
+
         [Fact(DisplayName = "converting an enum member to text yields its wire value")]
         public void ConvertingAnEnumMemberToTextYieldsItsWireValue()
         {

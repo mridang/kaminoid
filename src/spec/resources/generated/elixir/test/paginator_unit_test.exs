@@ -87,6 +87,14 @@ defmodule PetstoreClient.PaginatorUnitTest do
     assert pages |> PetstoreClient.Paginator.items() |> Enum.to_list() == ["first"]
   end
 
+  test "the first rel parameter of a link decides its relation types even when it is empty" do
+    target = "https://api.example.com/items?page=2"
+
+    assert PetstoreClient.Paginator.next_target(~s(<#{target}>; rel=""; rel="next")) == nil
+    assert PetstoreClient.Paginator.next_target(~s(<#{target}>; rel="prev"; rel="next")) == nil
+    assert PetstoreClient.Paginator.next_target(~s(<#{target}>; rel="prev\tnext")) == target
+  end
+
   test "the relations of a link are split on any white space" do
     fetch = fn url ->
       links =

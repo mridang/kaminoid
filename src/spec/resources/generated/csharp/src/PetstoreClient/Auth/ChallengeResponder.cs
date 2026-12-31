@@ -180,13 +180,12 @@ internal sealed class ChallengeResponder
             _inside.Value = run;
             try
             {
-                IAuthenticator? answer = await callback(
-                        challenge,
-                        call,
-                        authServer,
-                        cancellationToken
-                    )
-                    .ConfigureAwait(false);
+                global::System.Threading.Tasks.Task<IAuthenticator?> answering =
+                    callback(challenge, call, authServer, cancellationToken)
+                    ?? throw new ArgumentException(
+                        "The challenge callback must return an authenticator or null"
+                    );
+                IAuthenticator? answer = await answering.ConfigureAwait(false);
                 return Remember(asked, generation, answer, null);
             }
             catch (Exception ex)

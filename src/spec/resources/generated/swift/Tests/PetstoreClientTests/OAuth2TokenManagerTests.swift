@@ -61,13 +61,19 @@ import Testing
   private final class FakeTokenClock: SDKClock, @unchecked Sendable {
     private let lock = NSLock()
     private var _elapsed: TimeInterval = 0
+    private var _wallStep: TimeInterval = 0
 
     func advance(_ seconds: TimeInterval) {
       lock.withLock { _elapsed += seconds }
     }
 
+    /// Steps the wall clock alone, as an operator or a time service does; the uptime stays.
+    func stepWall(_ seconds: TimeInterval) {
+      lock.withLock { _wallStep += seconds }
+    }
+
     func now() -> Date {
-      Date(timeIntervalSince1970: 1_700_000_000 + lock.withLock { _elapsed })
+      Date(timeIntervalSince1970: 1_700_000_000 + lock.withLock { _elapsed + _wallStep })
     }
 
     func uptime() -> Duration {
@@ -647,6 +653,17 @@ import Testing
     #expect(second - first < 5)
   }
 
+  /* A Swift clock has two readings: now() is the wall clock itself, and uptime() is the one that never steps back. */
+  @Test("the default clock stays near the wall clock and never steps back")
+  func testTheDefaultClockStaysNearTheWallClockAndNeverStepsBack() throws {
+    let clock = try TransportOptionsBuilder().build().clock
+    let first = clock.uptime()
+    let second = clock.uptime()
+
+    #expect(second >= first)
+    #expect(abs(clock.now().timeIntervalSince(Date())) < 1)
+  }
+
   /// An injected clock decides when a cached token expires: a 60 s token is served from the cache
   /// for 30 s (its margin is half its lifetime), then fetched again.
   @Test("an injected clock decides when a cached token expires")
@@ -676,6 +693,32 @@ import Testing
     _ = try await manager.getAccessToken(tokenURL: tokenURL, params: params)
     #expect(
       client.callCount == 2, "the token expired after 30 s, got \(client.callCount) token requests")
+  }
+
+  @Test("a cached token expires by elapsed time, so a step of the wall clock changes nothing")
+  func testACachedTokenExpiresByElapsedTimeSoAStepOfTheWallClockChangesNothing() async throws {
+    let clock = FakeTokenClock()
+    let client = CountingMockApiClient(
+      responseBody: "{\"access_token\":\"fake60\",\"expires_in\":60}",
+      delayNanos: 0
+    )
+    client.clock = clock
+    let manager = OAuth2TokenManager()
+    manager.setApiClient(client)
+    let params = ["grant_type": "client_credentials"]
+    let tokenURL = "https://auth.example.com/token"
+
+    _ = try await manager.getAccessToken(tokenURL: tokenURL, params: params)
+
+    clock.stepWall(3600)
+    clock.advance(1)
+    _ = try await manager.getAccessToken(tokenURL: tokenURL, params: params)
+    #expect(client.callCount == 1)
+
+    clock.stepWall(-3600)
+    clock.advance(30)
+    _ = try await manager.getAccessToken(tokenURL: tokenURL, params: params)
+    #expect(client.callCount == 2)
   }
 
   @Test("a token with a 60 second lifetime is reused and not fetched on every call")
@@ -1871,9 +1914,9 @@ import Testing
     client.clock = clock
     client.responses.append(makeResponse(body: "{\"access_token\":\"tok2\",\"expires_in\":3600}"))
     let manager = OAuth2TokenManager()
+    manager.setApiClient(client)
     manager.restoreToken(
       OAuth2Token(accessToken: "saved", refreshToken: "saved-refresh", expiresAt: clock.now() + 60))
-    manager.setApiClient(client)
     let grant = ["grant_type": "client_credentials"]
 
     #expect(
@@ -2178,8 +2221,8 @@ import Testing
   /// A device authorization authenticator against the mock client, waiting on the fake clock.
   private func makeDeviceAuthenticator(
     client: MockApiClient, clock: FakeDeviceClock = FakeDeviceClock(), scopes: [String] = []
-  ) -> OAuth2DeviceAuthorizationAuthenticator {
-    let auth = OAuth2DeviceAuthorizationAuthenticator(
+  ) throws -> OAuth2DeviceAuthorizationAuthenticator {
+    let auth = try OAuth2DeviceAuthorizationAuthenticator(
       host: "https://api.example.com",
       clientID: "device-client",
       deviceAuthorizationURL: "https://auth.example.com/device",
@@ -2189,6 +2232,21 @@ import Testing
     client.clock = clock
     auth.setApiClient(client)
     return auth
+  }
+
+  @Test("a client id with a control character is refused when the device authenticator is built")
+  func testAClientIDWithAControlCharacterIsRefusedWhenTheDeviceAuthenticatorIsBuilt() {
+    for (id, credential) in [("a\r\nb", "client id")] {
+      #expect(
+        throws: ConfigurationException.invalidArgument(
+          "OAuth2 \(credential) must not contain CR, LF, or NUL characters")
+      ) {
+        try OAuth2DeviceAuthorizationAuthenticator(
+          host: "https://api.example.com", clientID: id,
+          deviceAuthorizationURL: "https://auth.example.com/device",
+          tokenURL: "https://auth.example.com/token", scopes: ["read"])
+      }
+    }
   }
 
   /* The device authorization request is a form POST of the client id and the scopes in declared order, and the answer is read into DeviceAuthorization, with an interval of 5 seconds when the server sends none. */
@@ -2205,7 +2263,7 @@ import Testing
         body:
           "{\"device_code\":\"dev-2\",\"user_code\":\"WXYZ\",\"verification_uri\":\"https://auth.example.com/activate\",\"expires_in\":\"600\"}"
       ))
-    let auth = makeDeviceAuthenticator(client: client, scopes: ["read", "write"])
+    let auth = try makeDeviceAuthenticator(client: client, scopes: ["read", "write"])
 
     let first = try await auth.requestDeviceAuthorization()
     #expect(
@@ -2233,7 +2291,7 @@ import Testing
         body:
           "{\"device_code\":\"d\",\"user_code\":\"u\",\"verification_uri\":\"v\",\"expires_in\":60}"
       ))
-    _ = try await makeDeviceAuthenticator(client: unscoped).requestDeviceAuthorization()
+    _ = try await try makeDeviceAuthenticator(client: unscoped).requestDeviceAuthorization()
     #expect(unscoped.requests[0].body == "client_id=device-client")
   }
 
@@ -2267,7 +2325,7 @@ import Testing
     for (body, message) in cases {
       let client = MockApiClient()
       client.responses.append(makeResponse(body: body))
-      let auth = makeDeviceAuthenticator(client: client)
+      let auth = try makeDeviceAuthenticator(client: client)
       let error = await #expect(throws: OAuth2TokenException.self) {
         _ = try await auth.requestDeviceAuthorization()
       }
@@ -2278,7 +2336,7 @@ import Testing
 
   @Test("a negative or malformed device interval is five seconds and such a lifetime is zero")
   func testANegativeOrMalformedDeviceIntervalIsFiveSecondsAndSuchALifetimeIsZero() async throws {
-    for value in ["-1", "-0.5", "\"-1\"", "\"3600.\"", "\".5\"", "\"soon\""] {
+    for value in ["-1", "-0.5", "-1.5", "\"-1\"", "\"3600.\"", "\".5\"", "\"soon\"", "true"] {
       let client = MockApiClient()
       client.responses.append(
         makeResponse(
@@ -2295,7 +2353,7 @@ import Testing
   func testANonSuccessDeviceAuthorizationAnswerIsAServerError() async throws {
     let client = MockApiClient()
     client.responses.append(makeResponse(body: "{\"error\":\"invalid_client\"}", statusCode: 401))
-    let auth = makeDeviceAuthenticator(client: client)
+    let auth = try makeDeviceAuthenticator(client: client)
     let error = await #expect(throws: OAuth2ServerException.self) {
       _ = try await auth.requestDeviceAuthorization()
     }
@@ -2312,7 +2370,7 @@ import Testing
     client.responses.append(
       makeResponse(body: "{\"error\":\"authorization_pending\"}", statusCode: 400))
     client.responses.append(makeResponse(body: "{\"access_token\":\"device-token\"}"))
-    let auth = makeDeviceAuthenticator(client: client)
+    let auth = try makeDeviceAuthenticator(client: client)
 
     try await auth.pollForToken(
       DeviceAuthorization(
@@ -2335,7 +2393,7 @@ import Testing
     client.responses.append(makeResponse(body: "{\"error\":\"slow_down\"}", statusCode: 400))
     client.responses.append(makeResponse(body: "{\"access_token\":\"device-token\"}"))
     let clock = FakeDeviceClock()
-    let auth = makeDeviceAuthenticator(client: client, clock: clock)
+    let auth = try makeDeviceAuthenticator(client: client, clock: clock)
 
     try await auth.pollForToken(
       DeviceAuthorization(
@@ -2351,7 +2409,7 @@ import Testing
     denied.responses.append(
       makeResponse(body: "{\"error\":\"authorization_pending\"}", statusCode: 400))
     denied.responses.append(makeResponse(body: "{\"error\":\"access_denied\"}", statusCode: 400))
-    let deniedAuth = makeDeviceAuthenticator(client: denied)
+    let deniedAuth = try makeDeviceAuthenticator(client: denied)
     let serverError = await #expect(throws: OAuth2ServerException.self) {
       try await deniedAuth.pollForToken(
         DeviceAuthorization(
@@ -2367,7 +2425,7 @@ import Testing
       makeResponse(body: "{\"error\":\"authorization_pending\"}", statusCode: 400))
     client.responses.append(
       makeResponse(body: "{\"error\":\"authorization_pending\"}", statusCode: 400))
-    let auth = makeDeviceAuthenticator(client: client)
+    let auth = try makeDeviceAuthenticator(client: client)
     let tokenError = await #expect(throws: OAuth2TokenException.self) {
       try await auth.pollForToken(
         DeviceAuthorization(
@@ -2384,7 +2442,7 @@ import Testing
     let client = MockApiClient()
     client.responses.append(
       makeResponse(body: "{\"access_token\":\"device-token\",\"expires_in\":3600}"))
-    let auth = makeDeviceAuthenticator(client: client)
+    let auth = try makeDeviceAuthenticator(client: client)
 
     let error = await #expect(throws: OAuth2AuthorizationCodeException.self) {
       _ = try await auth.authHeaders()
@@ -2405,7 +2463,7 @@ import Testing
     let client = MockApiClient()
     client.responses.append(
       makeResponse(body: "{\"access_token\":\"device-token\",\"expires_in\":0}"))
-    let auth = makeDeviceAuthenticator(client: client)
+    let auth = try makeDeviceAuthenticator(client: client)
     try await auth.pollForToken(
       DeviceAuthorization(
         deviceCode: "dev-1", userCode: "u", verificationURI: "v", expiresIn: 600, interval: 5))
@@ -2424,7 +2482,7 @@ import Testing
   func testARestoredTokenAuthenticatesWithoutAPollAndARevokedOneNeedsANewApproval() async throws {
     let client = MockApiClient()
     client.responses.append(makeResponse(body: ""))
-    let auth = makeDeviceAuthenticator(client: client)
+    let auth = try makeDeviceAuthenticator(client: client)
     auth.restoreToken(OAuth2Token(accessToken: "saved"))
 
     #expect(try await auth.authHeaders() == ["Authorization": "Bearer saved"])
@@ -2571,7 +2629,8 @@ extension OAuth2TokenManagerTests {
     client.responses.append(
       makeResponse(body: "{\"error\":\"authorization_pending\"}", statusCode: 400))
     client.responses.append(makeResponse(body: "{\"access_token\":\"device-token\"}"))
-    let auth = makeDeviceAuthenticator(client: client, clock: FakeDeviceClock(cancelsWaiter: true))
+    let auth = try makeDeviceAuthenticator(
+      client: client, clock: FakeDeviceClock(cancelsWaiter: true))
     let poll = _Concurrency.Task {
       try await auth.pollForToken(
         DeviceAuthorization(

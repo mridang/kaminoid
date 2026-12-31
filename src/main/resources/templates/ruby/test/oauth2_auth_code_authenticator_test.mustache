@@ -59,6 +59,18 @@ describe {{moduleName}}::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
     )
   end
 
+  it 'a client id or client secret with a control character is refused when the authenticator is built' do
+    [["a\r\nb", 'secret', 'client id'], ['id', "a\nb", 'client secret']].each_case do |id, secret, credential|
+      refused = assert_raises(ArgumentError) do
+        {{moduleName}}::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator.new(
+          'https://api.example.com', id, secret, 'https://auth.example.com/authorize',
+          'https://auth.example.com/token', 'https://app.example.com/callback', %w[read]
+        )
+      end
+      _(refused.message).must_equal "OAuth2 #{credential} must not contain CR, LF, or NUL characters"
+    end
+  end
+
   it 'the configured authorization endpoint and redirect URI reach the URL exactly as configured' do
     url = auth.build_authorization_url
     _(url).must_include 'https://auth.example.com/authorize?'
@@ -89,7 +101,7 @@ describe {{moduleName}}::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
     _(url.sub(/&code_challenge=.*/, '')).must_equal auth.build_authorization_url.sub(/&code_challenge=.*/, '')
   end
 
-  # F858: PKCE S256 (RFC 7636, RFC 9700 section 2.1.1).
+  # PKCE S256 (RFC 7636, RFC 9700 section 2.1.1).
   def pkce_challenge_of(url)
     URI.decode_www_form(URI(url).query.to_s).to_h
   end
@@ -146,7 +158,7 @@ describe {{moduleName}}::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
     _(auth.pkce_verifier).must_be_nil
   end
 
-  # F855: a 401 drops the cached access token and keeps the refresh token.
+  # A 401 drops the cached access token and keeps the refresh token.
   it 'invalidate access token drops the access token and keeps the refresh token' do
     client = FakeAuthCodeClient.new([
       { status: 200, body: { 'access_token' => 'tok_abc', 'refresh_token' => 'ref_xyz', 'expires_in' => 3600 } },

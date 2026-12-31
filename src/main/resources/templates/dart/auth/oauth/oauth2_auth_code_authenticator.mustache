@@ -67,7 +67,13 @@ class OAuth2AuthorizationCodeAuthenticator extends BaseAuthenticator
         _refreshUrl = refreshUrl ?? tokenUrl,
         _redirectUri = redirectUri,
         _scopes = scopes,
-        _tokenManager = tokenManager ?? OAuth2TokenManager();
+        _tokenManager = tokenManager ?? OAuth2TokenManager() {
+    for (final (credential, value) in [('client id', clientId), ('client secret', clientSecret)]) {
+      if (value.contains(RegExp(r'[\r\n\x00]'))) {
+        throw ArgumentError('OAuth2 $credential must not contain CR, LF, or NUL characters');
+      }
+    }
+  }
 
   @override
   String host() => _host;

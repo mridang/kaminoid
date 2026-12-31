@@ -9,17 +9,11 @@ public class ApiKeyAuthenticator: BaseAuthenticator, @unchecked Sendable {
     private let apiKey: {{secretTypeName}}?
     private let apiKeyProvider: (@Sendable () -> String)?
     private let location: ApiKeyLocation
+    private let providerLock = NSLock()
+    private var providerKey: String?
 
-    /// Creates an API key authenticator.
-    ///
-    /// - Parameters:
-    ///   - host: The base URL of the API.
-    ///   - keyParamName: The name of the header, query parameter, or cookie carrying the key.
-    ///   - apiKey: The API key value.
-    ///   - location: Where the API key is sent on each request.
-    /// - Throws: ``ConfigurationException/invalidArgument(_:)`` when the key
-    ///   cannot be sent safely.
-    public init(host: String, keyParamName: String, apiKey: String, location: ApiKeyLocation) throws {
+    /// Refuses a key that cannot be sent safely, whether it was fixed here or returned by a provider.
+    private static func validate(_ apiKey: String, keyParamName: String, location: ApiKeyLocation) throws {
         /* Validation applies to ALL locations: empty/whitespace API keys
          * and CR/LF/NUL are always caller mistakes. RFC 7230 §3.2.6
          * printable-ASCII rule still applies to HEADER values. */
@@ -44,6 +38,19 @@ public class ApiKeyAuthenticator: BaseAuthenticator, @unchecked Sendable {
                 "API key for header '\(keyParamName)' must contain only printable ASCII characters (RFC 7230 §3.2.6)"
             )
         }
+    }
+
+    /// Creates an API key authenticator.
+    ///
+    /// - Parameters:
+    ///   - host: The base URL of the API.
+    ///   - keyParamName: The name of the header, query parameter, or cookie carrying the key.
+    ///   - apiKey: The API key value.
+    ///   - location: Where the API key is sent on each request.
+    /// - Throws: ``ConfigurationException/invalidArgument(_:)`` when the key
+    ///   cannot be sent safely.
+    public init(host: String, keyParamName: String, apiKey: String, location: ApiKeyLocation) throws {
+        try ApiKeyAuthenticator.validate(apiKey, keyParamName: keyParamName, location: location)
         self._host = host
         self.keyParamName = keyParamName
         self.apiKey = {{secretTypeName}}(apiKey)
@@ -109,8 +116,24 @@ public class ApiKeyAuthenticator: BaseAuthenticator, @unchecked Sendable {
             host: host, keyParamName: keyParamName, apiKey: resolved, location: location)
     }
 
-    private func currentKey() -> String {
-        return apiKeyProvider?() ?? apiKey?.{{secretAccessor}}() ?? ""
+    /// The key of this request: the provider's answer, checked like a fixed key, or the fixed key.
+    /// The query and cookie accessors cannot throw, so `authHeaders()` (which runs first on every
+    /// request) fetches and checks a provider's key and keeps it for them.
+    private func currentKey() throws -> String {
+        if let provider = apiKeyProvider {
+            let fresh = provider()
+            try ApiKeyAuthenticator.validate(fresh, keyParamName: keyParamName, location: location)
+            providerLock.withLock { providerKey = fresh }
+            return fresh
+        }
+        return apiKey?.{{secretAccessor}}() ?? ""
+    }
+
+    private func keptKey() -> String {
+        if apiKeyProvider != nil {
+            return providerLock.withLock { providerKey } ?? ""
+        }
+        return apiKey?.{{secretAccessor}}() ?? ""
     }
 
     /// Returns the base URL of the API.
@@ -119,9 +142,10 @@ public class ApiKeyAuthenticator: BaseAuthenticator, @unchecked Sendable {
     }
 
     /// Returns the API key as a header if the location is `.header`.
-    override public func authHeaders() async -> [String: String] {
+    override public func authHeaders() async throws -> [String: String] {
+        let key = try currentKey()
         if location == .header {
-            return [keyParamName: currentKey()]
+            return [keyParamName: key]
         }
         return [:]
     }
@@ -129,7 +153,7 @@ public class ApiKeyAuthenticator: BaseAuthenticator, @unchecked Sendable {
     /// Returns the API key as a query parameter if the location is `.query`.
     override public func queryParams() -> [String: String] {
         if location == .query {
-            return [keyParamName: currentKey()]
+            return [keyParamName: keptKey()]
         }
         return [:]
     }
@@ -137,7 +161,7 @@ public class ApiKeyAuthenticator: BaseAuthenticator, @unchecked Sendable {
     /// Returns the API key as a cookie if the location is `.cookie`.
     override public func cookieParams() -> [String: String] {
         if location == .cookie {
-            return [keyParamName: currentKey()]
+            return [keyParamName: keptKey()]
         }
         return [:]
     }

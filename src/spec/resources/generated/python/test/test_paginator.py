@@ -859,6 +859,22 @@ class TestPagedLists:
         ):
             assert next_link(header) == target, header
 
+    def test_the_first_rel_parameter_of_a_link_decides_its_relation_types_even_when_it_is_empty(
+        self,
+    ) -> None:
+        assert (
+            next_link('<https://api.example.com/items?page=2>; rel=""; rel="next"')
+            is None
+        )
+        assert (
+            next_link('<https://api.example.com/items?page=2>; rel="prev"; rel="next"')
+            is None
+        )
+        assert (
+            next_link('<https://api.example.com/items?page=2>; rel="prev\tnext"')
+            == "https://api.example.com/items?page=2"
+        )
+
     async def test_the_text_form_of_a_page_shows_its_item_count_and_status_and_never_its_items_or_body(
         self,
     ) -> None:

@@ -87,6 +87,29 @@ describe("OpenIdConnectAuthenticator", () => {
     freshAuthenticator();
   });
 
+  test("a client id or client secret with a control character is refused when the authenticator is built", () => {
+    for (const [id, secret, credential] of [
+      ["a\r\nb", "secret", "client id"],
+      ["id", "a\nb", "client secret"],
+    ]) {
+      expect(
+        () =>
+          new OpenIdConnectAuthenticator(
+            "https://api.example.com",
+            "https://auth.example.com/.well-known/openid-configuration",
+            id,
+            secret,
+            "https://myapp.example.com/callback",
+            ["openid"],
+          ),
+      ).toThrow(
+        new TypeError(
+          `OAuth2 ${credential} must not contain CR, LF, or NUL characters`,
+        ),
+      );
+    }
+  });
+
   test("the string form of an OpenID Connect authenticator masks the client secret", () => {
     freshAuthenticator();
     expect(util.inspect(authenticator)).not.toContain("my-client-secret");

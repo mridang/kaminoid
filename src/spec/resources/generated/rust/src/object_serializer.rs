@@ -680,7 +680,7 @@ fn scalar_param_text(
             ),
             None,
         )),
-        other => Ok(stringify(other)),
+        other => stringify(other),
     }
 }
 
@@ -804,7 +804,7 @@ pub fn stringify_param<T: Serialize + 'static>(
         ));
     }
     match object_param_pairs(param_name, value)? {
-        None => Ok(stringify(value)),
+        None => stringify(value),
         Some(pairs) => {
             if explode && style == "simple" {
                 return Ok(pairs
@@ -1808,7 +1808,7 @@ pub fn stringify_items<T: Serialize + 'static>(
                     None,
                 ));
             }
-            Ok(stringify(item))
+            stringify(item)
         })
         .collect()
 }
@@ -1821,18 +1821,34 @@ pub fn stringify_items<T: Serialize + 'static>(
 ///
 /// Booleans produce lowercase `"true"`/`"false"`, null produces the empty
 /// string, and strings pass through unquoted.
-pub fn stringify<T: Serialize + 'static>(value: &T) -> String {
+///
+/// A NaN or an infinity is no value of a parameter, as it is none of a JSON body: it is refused
+/// with a [`SerializationException`] before anything is sent.
+pub fn stringify<T: Serialize + 'static>(value: &T) -> Result<String, SerializationException> {
+    require_finite(value)?;
     if let Some(text) = scalar_override(value) {
-        return text;
+        return Ok(text);
     }
-    match serde_json::to_value(value) {
+    Ok(match serde_json::to_value(value) {
         Ok(serde_json::Value::String(s)) => s,
         Ok(serde_json::Value::Bool(b)) => b.to_string(),
         Ok(serde_json::Value::Number(n)) => n.to_string(),
         Ok(serde_json::Value::Null) => String::new(),
         Ok(other) => other.to_string(),
         Err(_) => String::new(),
+    })
+}
+
+/// Refuses a value that holds a NaN or an infinity: `serde_json` would write it as `null`, which
+/// sends an empty parameter instead of the value.
+fn require_finite<T: Serialize>(value: &T) -> Result<(), SerializationException> {
+    if value.serialize(FiniteFloatCheck).is_err() {
+        return Err(SerializationException::new(
+            "Non-finite number is not permitted by RFC 8259".to_string(),
+            None,
+        ));
     }
+    Ok(())
 }
 
 /// Converts a value to a string suitable for use as a URL path parameter.
@@ -1843,7 +1859,7 @@ pub fn stringify<T: Serialize + 'static>(value: &T) -> String {
 /// RFC 3339 instant. This is a plain stringify with no date-shape heuristic —
 /// an earlier version truncated ANY RFC-3339-shaped string to its date part,
 /// which silently corrupted a genuine date-time path value to date-only.
-pub fn to_path_value<T: Serialize + 'static>(value: &T) -> String {
+pub fn to_path_value<T: Serialize + 'static>(value: &T) -> Result<String, SerializationException> {
     stringify(value)
 }
 
@@ -1858,20 +1874,24 @@ pub enum QueryValue {
 /// Converts a value to a representation suitable for use as a query parameter.
 /// For collections, joins using the specified collection format delimiter.
 /// Returns `QueryValue::Multi` for the "multi" format, `QueryValue::Single` otherwise.
-pub fn to_query_value<T: Serialize + 'static>(value: &T, collection_format: &str) -> QueryValue {
+pub fn to_query_value<T: Serialize + 'static>(
+    value: &T,
+    collection_format: &str,
+) -> Result<QueryValue, SerializationException> {
+    require_finite(value)?;
     /* A time-of-day query value keeps non-zero milliseconds and drops finer precision (D103). */
     if let Some(time) = (value as &dyn std::any::Any).downcast_ref::<chrono::NaiveTime>() {
-        return QueryValue::Single(format_time(time));
+        return Ok(QueryValue::Single(format_time(time)));
     }
     if let Some(text) = scalar_override(value) {
-        return QueryValue::Single(text);
+        return Ok(QueryValue::Single(text));
     }
     let json_value = match serde_json::to_value(value) {
         Ok(v) => v,
-        Err(_) => return QueryValue::Single(String::new()),
+        Err(_) => return Ok(QueryValue::Single(String::new())),
     };
 
-    match json_value {
+    Ok(match json_value {
         serde_json::Value::Array(items) => {
             let strings: Vec<String> = items
                 .iter()
@@ -1886,20 +1906,23 @@ pub fn to_query_value<T: Serialize + 'static>(value: &T, collection_format: &str
         serde_json::Value::String(s) => QueryValue::Single(s),
         serde_json::Value::Null => QueryValue::Single(String::new()),
         other => QueryValue::Single(other.to_string()),
-    }
+    })
 }
 
 /// Converts a value to a string suitable for use as an HTTP header value.
-pub fn to_header_value<T: Serialize + 'static>(value: &T) -> String {
+pub fn to_header_value<T: Serialize + 'static>(
+    value: &T,
+) -> Result<String, SerializationException> {
+    require_finite(value)?;
     if let Some(text) = scalar_override(value) {
-        return text;
+        return Ok(text);
     }
     let json_value = match serde_json::to_value(value) {
         Ok(v) => v,
-        Err(_) => return String::new(),
+        Err(_) => return Ok(String::new()),
     };
 
-    match json_value {
+    Ok(match json_value {
         serde_json::Value::Array(items) => {
             let strings: Vec<String> = items
                 .iter()
@@ -1914,17 +1937,19 @@ pub fn to_header_value<T: Serialize + 'static>(value: &T) -> String {
         serde_json::Value::String(s) => s,
         serde_json::Value::Null => String::new(),
         other => other.to_string(),
-    }
+    })
 }
 
 /// Converts a value to a string suitable for use as an HTTP cookie value.
 /// Cookie values follow the same encoding rules as header values.
-pub fn to_cookie_value<T: Serialize + 'static>(value: &T) -> String {
+pub fn to_cookie_value<T: Serialize + 'static>(
+    value: &T,
+) -> Result<String, SerializationException> {
     to_header_value(value)
 }
 
 /// Converts a value to a representation suitable for use as a form parameter.
-pub fn to_form_value<T: Serialize + 'static>(value: &T) -> String {
+pub fn to_form_value<T: Serialize + 'static>(value: &T) -> Result<String, SerializationException> {
     stringify(value)
 }
 
@@ -1951,25 +1976,34 @@ mod tests {
 
     #[test]
     fn a_present_optional_string_is_written_as_itself() {
-        assert_eq!(super::stringify(&Some("hello".to_string())), "hello");
+        assert_eq!(
+            super::stringify(&Some("hello".to_string())).expect("a finite value"),
+            "hello"
+        );
     }
 
     #[test]
     fn an_absent_optional_string_is_written_as_an_empty_string() {
-        assert_eq!(super::stringify(&None::<String>), "");
+        assert_eq!(
+            super::stringify(&None::<String>).expect("a finite value"),
+            ""
+        );
     }
 
     #[test]
     fn absent_optional_numbers_and_booleans_are_written_as_an_empty_string() {
-        assert_eq!(super::stringify(&None::<i64>), "");
-        assert_eq!(super::stringify(&None::<f64>), "");
-        assert_eq!(super::stringify(&None::<bool>), "");
+        assert_eq!(super::stringify(&None::<i64>).expect("a finite value"), "");
+        assert_eq!(super::stringify(&None::<f64>).expect("a finite value"), "");
+        assert_eq!(super::stringify(&None::<bool>).expect("a finite value"), "");
     }
 
     #[test]
     fn a_password_parameter_is_sent_as_its_plain_value_and_shows_the_placeholder_in_its_text() {
         let password = crate::secret_string::SecretString::from("hunter2");
-        assert_eq!(super::stringify(&password), "hunter2");
+        assert_eq!(
+            super::stringify(&password).expect("a finite value"),
+            "hunter2"
+        );
         assert_eq!(password.to_string(), "***");
     }
 
@@ -2276,7 +2310,7 @@ mod tests {
     #[test]
     fn a_date_value_is_written_as_yyyy_mm_dd() {
         let date = chrono::NaiveDate::from_ymd_opt(2024, 1, 15).unwrap();
-        match to_query_value(&date, "") {
+        match to_query_value(&date, "").expect("a finite value") {
             QueryValue::Single(s) => assert_eq!(s, "2024-01-15"),
             _ => panic!("expected QueryValue::Single"),
         }
@@ -2285,7 +2319,7 @@ mod tests {
     #[test]
     fn a_csv_query_array_keeps_an_empty_slot_for_a_null_element() {
         let items: Vec<Option<i32>> = vec![Some(1), None, Some(3)];
-        match to_query_value(&items, "csv") {
+        match to_query_value(&items, "csv").expect("a finite value") {
             QueryValue::Single(s) => assert_eq!(s, "1,,3"),
             _ => panic!("expected QueryValue::Single"),
         }
@@ -2297,7 +2331,7 @@ mod tests {
             chrono::NaiveDate::from_ymd_opt(2024, 1, 15).unwrap(),
             chrono::NaiveDate::from_ymd_opt(2024, 2, 1).unwrap(),
         ];
-        match to_query_value(&dates, "") {
+        match to_query_value(&dates, "").expect("a finite value") {
             QueryValue::Single(s) => assert_eq!(s, "2024-01-15,2024-02-01"),
             _ => panic!("expected QueryValue::Single"),
         }
@@ -2383,7 +2417,9 @@ mod tests {
 
     #[test]
     fn a_list_of_strings_in_a_multi_format_query_stays_a_list_of_the_same_strings() {
-        match object_serializer::to_query_value(&vec!["a".to_string(), "b".to_string()], "multi") {
+        match object_serializer::to_query_value(&vec!["a".to_string(), "b".to_string()], "multi")
+            .expect("a finite value")
+        {
             QueryValue::Multi(items) => assert_eq!(items, vec!["a", "b"]),
             _ => panic!("expected QueryValue::Multi"),
         }
@@ -2391,32 +2427,42 @@ mod tests {
 
     #[test]
     fn returns_the_string_for_a_string_value_for_a_path_value() {
-        let result = object_serializer::to_path_value(&"hello".to_string());
+        let result =
+            object_serializer::to_path_value(&"hello".to_string()).expect("a finite value");
         assert_eq!(result, "hello");
     }
 
     #[test]
     fn a_null_array_element_keeps_its_empty_slot() {
         let items: Vec<Option<String>> = vec![Some("a".to_string()), None, Some("c".to_string())];
-        let texts: Vec<String> = items.iter().map(object_serializer::stringify).collect();
+        let texts: Vec<String> = items
+            .iter()
+            .map(object_serializer::stringify)
+            .collect::<Result<_, _>>()
+            .expect("a finite value");
         assert_eq!(texts, ["a", "", "c"]);
     }
 
     #[test]
     fn a_date_at_a_day_or_year_boundary_still_emits_a_date_only_value() {
         let date = chrono::NaiveDate::from_ymd_opt(2024, 12, 31).expect("a valid date");
-        assert_eq!(object_serializer::to_path_value(&date), "2024-12-31");
+        assert_eq!(
+            object_serializer::to_path_value(&date).expect("a finite value"),
+            "2024-12-31"
+        );
     }
 
     #[test]
     fn serialized_datetime_string_contains_offset() {
-        let result = object_serializer::to_path_value(&"2024-01-15T10:30:00+01:00".to_string());
+        let result = object_serializer::to_path_value(&"2024-01-15T10:30:00+01:00".to_string())
+            .expect("a finite value");
         assert_eq!(result, "2024-01-15T10:30:00+01:00");
     }
 
     #[test]
     fn passes_through_plain_string_unchanged() {
-        let result = object_serializer::to_path_value(&"not-a-date".to_string());
+        let result =
+            object_serializer::to_path_value(&"not-a-date".to_string()).expect("a finite value");
         assert_eq!(result, "not-a-date");
     }
 
@@ -2438,14 +2484,23 @@ mod tests {
     #[test]
     fn a_header_value_for_a_list_of_strings_is_joined_with_commas() {
         let items = vec!["alpha".to_string(), "beta".to_string(), "gamma".to_string()];
-        assert_eq!("alpha,beta,gamma", to_header_value(&items));
+        assert_eq!(
+            "alpha,beta,gamma",
+            to_header_value(&items).expect("a finite value")
+        );
     }
 
     #[test]
     fn an_int64_is_stringified_to_its_decimal_digits() {
         let value: i64 = 1 << 40;
-        assert_eq!("1099511627776", object_serializer::stringify(&value));
-        assert_eq!("-1", object_serializer::stringify(&-1_i64));
+        assert_eq!(
+            "1099511627776",
+            object_serializer::stringify(&value).expect("a finite value")
+        );
+        assert_eq!(
+            "-1",
+            object_serializer::stringify(&-1_i64).expect("a finite value")
+        );
     }
 
     #[test]
@@ -2619,52 +2674,89 @@ mod tests {
 
     #[test]
     fn a_boolean_path_value_is_written_as_true_or_false() {
-        let result = object_serializer::to_path_value(&true.to_string());
+        let result = object_serializer::to_path_value(&true.to_string()).expect("a finite value");
         assert_eq!(result, "true");
 
-        let result = object_serializer::to_path_value(&false.to_string());
+        let result = object_serializer::to_path_value(&false.to_string()).expect("a finite value");
         assert_eq!(result, "false");
     }
 
     #[test]
     fn converts_true_to_the_text_true_for_every_location() {
-        assert_eq!(object_serializer::to_path_value(&true), "true");
-        match object_serializer::to_query_value(&true, "") {
+        assert_eq!(
+            object_serializer::to_path_value(&true).expect("a finite value"),
+            "true"
+        );
+        match object_serializer::to_query_value(&true, "").expect("a finite value") {
             QueryValue::Single(s) => assert_eq!(s, "true"),
             _ => panic!("expected QueryValue::Single"),
         }
-        assert_eq!(object_serializer::to_header_value(&true), "true");
-        assert_eq!(object_serializer::to_form_value(&true), "true");
-        assert_eq!(object_serializer::to_cookie_value(&true), "true");
+        assert_eq!(
+            object_serializer::to_header_value(&true).expect("a finite value"),
+            "true"
+        );
+        assert_eq!(
+            object_serializer::to_form_value(&true).expect("a finite value"),
+            "true"
+        );
+        assert_eq!(
+            object_serializer::to_cookie_value(&true).expect("a finite value"),
+            "true"
+        );
     }
 
     #[test]
     fn converts_false_to_the_text_false_for_every_location() {
-        assert_eq!(object_serializer::to_path_value(&false), "false");
-        match object_serializer::to_query_value(&false, "") {
+        assert_eq!(
+            object_serializer::to_path_value(&false).expect("a finite value"),
+            "false"
+        );
+        match object_serializer::to_query_value(&false, "").expect("a finite value") {
             QueryValue::Single(s) => assert_eq!(s, "false"),
             _ => panic!("expected QueryValue::Single"),
         }
-        assert_eq!(object_serializer::to_header_value(&false), "false");
-        assert_eq!(object_serializer::to_form_value(&false), "false");
-        assert_eq!(object_serializer::to_cookie_value(&false), "false");
+        assert_eq!(
+            object_serializer::to_header_value(&false).expect("a finite value"),
+            "false"
+        );
+        assert_eq!(
+            object_serializer::to_form_value(&false).expect("a finite value"),
+            "false"
+        );
+        assert_eq!(
+            object_serializer::to_cookie_value(&false).expect("a finite value"),
+            "false"
+        );
     }
 
     #[test]
     fn converts_integer_to_string_for_every_location() {
-        assert_eq!(object_serializer::to_path_value(&42_i64), "42");
-        match object_serializer::to_query_value(&42_i64, "") {
+        assert_eq!(
+            object_serializer::to_path_value(&42_i64).expect("a finite value"),
+            "42"
+        );
+        match object_serializer::to_query_value(&42_i64, "").expect("a finite value") {
             QueryValue::Single(s) => assert_eq!(s, "42"),
             _ => panic!("expected QueryValue::Single"),
         }
-        assert_eq!(object_serializer::to_header_value(&42_i64), "42");
-        assert_eq!(object_serializer::to_form_value(&42_i64), "42");
-        assert_eq!(object_serializer::to_cookie_value(&42_i64), "42");
+        assert_eq!(
+            object_serializer::to_header_value(&42_i64).expect("a finite value"),
+            "42"
+        );
+        assert_eq!(
+            object_serializer::to_form_value(&42_i64).expect("a finite value"),
+            "42"
+        );
+        assert_eq!(
+            object_serializer::to_cookie_value(&42_i64).expect("a finite value"),
+            "42"
+        );
     }
 
     #[test]
     fn a_string_is_written_as_itself_in_a_query_value() {
-        let result = object_serializer::to_query_value(&"hello".to_string(), "");
+        let result =
+            object_serializer::to_query_value(&"hello".to_string(), "").expect("a finite value");
         match result {
             QueryValue::Single(s) => assert_eq!(s, "hello"),
             _ => panic!("expected QueryValue::Single"),
@@ -2674,7 +2766,7 @@ mod tests {
     #[test]
     fn a_list_of_strings_is_joined_with_spaces_for_an_ssv_query_value() {
         let items = vec!["a".to_string(), "b".to_string(), "c".to_string()];
-        let result = object_serializer::to_query_value(&items, "ssv");
+        let result = object_serializer::to_query_value(&items, "ssv").expect("a finite value");
         match result {
             QueryValue::Single(s) => assert_eq!(s, "a b c"),
             _ => panic!("expected QueryValue::Single"),
@@ -2684,7 +2776,7 @@ mod tests {
     #[test]
     fn joins_array_with_tab_for_tsv() {
         let items = vec!["a".to_string(), "b".to_string(), "c".to_string()];
-        let result = object_serializer::to_query_value(&items, "tsv");
+        let result = object_serializer::to_query_value(&items, "tsv").expect("a finite value");
         match result {
             QueryValue::Single(s) => assert_eq!(s, "a\tb\tc"),
             _ => panic!("expected QueryValue::Single"),
@@ -2694,7 +2786,7 @@ mod tests {
     #[test]
     fn joins_array_with_pipe_for_pipes() {
         let items = vec!["a".to_string(), "b".to_string(), "c".to_string()];
-        let result = object_serializer::to_query_value(&items, "pipes");
+        let result = object_serializer::to_query_value(&items, "pipes").expect("a finite value");
         match result {
             QueryValue::Single(s) => assert_eq!(s, "a|b|c"),
             _ => panic!("expected QueryValue::Single"),
@@ -2704,7 +2796,7 @@ mod tests {
     #[test]
     fn joins_array_with_comma_by_default() {
         let items = vec!["a".to_string(), "b".to_string(), "c".to_string()];
-        match object_serializer::to_query_value(&items, "") {
+        match object_serializer::to_query_value(&items, "").expect("a finite value") {
             QueryValue::Single(s) => assert_eq!(s, "a,b,c"),
             _ => panic!("expected QueryValue::Single"),
         }
@@ -2713,7 +2805,7 @@ mod tests {
     #[test]
     fn joins_array_with_comma_for_csv() {
         let items = vec![1, 2, 3];
-        match object_serializer::to_query_value(&items, "csv") {
+        match object_serializer::to_query_value(&items, "csv").expect("a finite value") {
             QueryValue::Single(s) => assert_eq!(s, "1,2,3"),
             _ => panic!("expected QueryValue::Single"),
         }
@@ -2722,7 +2814,7 @@ mod tests {
     #[test]
     fn joins_array_with_space_for_ssv() {
         let items = vec![1, 2, 3];
-        match object_serializer::to_query_value(&items, "ssv") {
+        match object_serializer::to_query_value(&items, "ssv").expect("a finite value") {
             QueryValue::Single(s) => assert_eq!(s, "1 2 3"),
             _ => panic!("expected QueryValue::Single"),
         }
@@ -2733,11 +2825,11 @@ mod tests {
         use std::collections::BTreeSet;
 
         let set: BTreeSet<String> = ["a".to_string(), "b".to_string()].into_iter().collect();
-        match object_serializer::to_query_value(&set, "multi") {
+        match object_serializer::to_query_value(&set, "multi").expect("a finite value") {
             QueryValue::Multi(v) => assert_eq!(v, vec!["a", "b"]),
             _ => panic!("expected QueryValue::Multi"),
         }
-        match object_serializer::to_query_value(&set, "csv") {
+        match object_serializer::to_query_value(&set, "csv").expect("a finite value") {
             QueryValue::Single(v) => assert_eq!(v, "a,b"),
             _ => panic!("expected QueryValue::Single"),
         }
@@ -2746,7 +2838,7 @@ mod tests {
     #[test]
     fn returns_list_as_is_for_multi() {
         let items = vec!["a".to_string(), "b".to_string(), "c".to_string()];
-        let result = object_serializer::to_query_value(&items, "multi");
+        let result = object_serializer::to_query_value(&items, "multi").expect("a finite value");
         match result {
             QueryValue::Multi(v) => assert_eq!(v, vec!["a", "b", "c"]),
             _ => panic!("expected QueryValue::Multi"),
@@ -2755,26 +2847,30 @@ mod tests {
 
     #[test]
     fn returns_the_string_for_a_string_value_for_a_header_value() {
-        let result = object_serializer::to_header_value(&"hello".to_string());
+        let result =
+            object_serializer::to_header_value(&"hello".to_string()).expect("a finite value");
         assert_eq!(result, "hello");
     }
 
     #[test]
     fn joins_array_with_comma() {
         let items = vec!["a".to_string(), "b".to_string(), "c".to_string()];
-        let result = object_serializer::to_header_value(&items);
+        let result = object_serializer::to_header_value(&items).expect("a finite value");
         assert_eq!(result, "a,b,c");
     }
 
     #[test]
     fn returns_the_string_for_a_string_value_for_a_form_value() {
-        let result = object_serializer::to_form_value(&"hello".to_string());
+        let result =
+            object_serializer::to_form_value(&"hello".to_string()).expect("a finite value");
         assert_eq!(result, "hello");
     }
 
     #[test]
     fn returns_the_string_for_a_string_value_for_a_query_value() {
-        match object_serializer::to_query_value(&"hello".to_string(), "multi") {
+        match object_serializer::to_query_value(&"hello".to_string(), "multi")
+            .expect("a finite value")
+        {
             object_serializer::QueryValue::Single(text) => assert_eq!(text, "hello"),
             other => panic!("expected a single value, got {:?}", other),
         }
@@ -2782,19 +2878,22 @@ mod tests {
 
     #[test]
     fn a_null_value_passed_to_the_form_value_converter_gives_an_empty_string() {
-        let result = object_serializer::to_form_value(&Option::<String>::None);
+        let result =
+            object_serializer::to_form_value(&Option::<String>::None).expect("a finite value");
         assert_eq!(result, "");
     }
 
     #[test]
     fn a_null_header_value_is_written_as_an_empty_string() {
-        let result = object_serializer::to_header_value(&Option::<String>::None);
+        let result =
+            object_serializer::to_header_value(&Option::<String>::None).expect("a finite value");
         assert_eq!(result, "");
     }
 
     #[test]
     fn a_null_query_value_stays_null_when_serialized() {
-        let result = object_serializer::to_query_value(&Option::<String>::None, "");
+        let result =
+            object_serializer::to_query_value(&Option::<String>::None, "").expect("a finite value");
         match result {
             QueryValue::Single(s) => assert_eq!(s, ""),
             _ => panic!("expected QueryValue::Single for None"),
@@ -2803,7 +2902,8 @@ mod tests {
 
     #[test]
     fn returns_the_string_for_a_string_value_for_a_cookie_value() {
-        let result = object_serializer::to_cookie_value(&"hello".to_string());
+        let result =
+            object_serializer::to_cookie_value(&"hello".to_string()).expect("a finite value");
         assert_eq!(result, "hello");
     }
 
@@ -2811,10 +2911,10 @@ mod tests {
     fn a_null_path_header_form_or_cookie_value_is_written_as_an_empty_string() {
         let nothing: Option<String> = None;
         for text in [
-            object_serializer::to_path_value(&nothing),
-            object_serializer::to_header_value(&nothing),
-            object_serializer::to_form_value(&nothing),
-            object_serializer::to_cookie_value(&nothing),
+            object_serializer::to_path_value(&nothing).expect("a finite value"),
+            object_serializer::to_header_value(&nothing).expect("a finite value"),
+            object_serializer::to_form_value(&nothing).expect("a finite value"),
+            object_serializer::to_cookie_value(&nothing).expect("a finite value"),
         ] {
             assert_eq!(text, "");
         }
@@ -2822,43 +2922,64 @@ mod tests {
 
     #[test]
     fn a_string_is_written_as_itself() {
-        let result = object_serializer::stringify(&"hello".to_string());
+        let result = object_serializer::stringify(&"hello".to_string()).expect("a finite value");
         assert_eq!(result, "hello");
     }
 
     #[test]
     fn an_integer_is_written_as_its_decimal_string() {
-        assert_eq!(object_serializer::stringify(&42_i32), "42");
-        assert_eq!(object_serializer::stringify(&-7_i64), "-7");
+        assert_eq!(
+            object_serializer::stringify(&42_i32).expect("a finite value"),
+            "42"
+        );
+        assert_eq!(
+            object_serializer::stringify(&-7_i64).expect("a finite value"),
+            "-7"
+        );
     }
 
     #[test]
     fn a_long_is_stringified_to_its_exact_decimal_digits() {
         assert_eq!(
-            object_serializer::stringify(&9007199254740993_i64),
+            object_serializer::stringify(&9007199254740993_i64).expect("a finite value"),
             "9007199254740993"
         );
         assert_eq!(
-            object_serializer::stringify(&i64::MAX),
+            object_serializer::stringify(&i64::MAX).expect("a finite value"),
             "9223372036854775807"
         );
         assert_eq!(
-            object_serializer::stringify(&i64::MIN),
+            object_serializer::stringify(&i64::MIN).expect("a finite value"),
             "-9223372036854775808"
         );
     }
 
     #[test]
     fn a_boolean_is_stringified_as_true_or_false() {
-        assert_eq!(object_serializer::stringify(&true.to_string()), "true");
-        assert_eq!(object_serializer::stringify(&false.to_string()), "false");
+        assert_eq!(
+            object_serializer::stringify(&true.to_string()).expect("a finite value"),
+            "true"
+        );
+        assert_eq!(
+            object_serializer::stringify(&false.to_string()).expect("a finite value"),
+            "false"
+        );
     }
 
     #[test]
     fn stringify_bytes_is_written_as_padded_standard_base64_text() {
-        assert_eq!(object_serializer::stringify(&b"hi".to_vec()), "aGk=");
-        assert_eq!(object_serializer::stringify(&vec![0xFBu8, 0xFF]), "+/8=");
-        assert_eq!(object_serializer::to_header_value(&b"hi".to_vec()), "aGk=");
+        assert_eq!(
+            object_serializer::stringify(&b"hi".to_vec()).expect("a finite value"),
+            "aGk="
+        );
+        assert_eq!(
+            object_serializer::stringify(&vec![0xFBu8, 0xFF]).expect("a finite value"),
+            "+/8="
+        );
+        assert_eq!(
+            object_serializer::to_header_value(&b"hi".to_vec()).expect("a finite value"),
+            "aGk="
+        );
     }
 
     #[test]
@@ -2871,7 +2992,10 @@ mod tests {
     #[test]
     fn stringify_writes_a_calendar_date_as_an_iso_8601_date_string() {
         let date = chrono::NaiveDate::from_ymd_opt(2024, 1, 1).expect("a valid date");
-        assert_eq!("2024-01-01", object_serializer::stringify(&date));
+        assert_eq!(
+            "2024-01-01",
+            object_serializer::stringify(&date).expect("a finite value")
+        );
         assert_eq!(
             "\"2024-01-01\"",
             object_serializer::serialize(&date).expect("serialize failed")
@@ -3025,6 +3149,26 @@ mod tests {
                     "{value} in the {style} style is written as {written:?}"
                 );
             }
+        }
+        assert!(object_serializer::stringify(&f64::NAN).is_err());
+        assert!(object_serializer::stringify(&f64::INFINITY).is_err());
+        assert!(object_serializer::to_query_value(&f32::NEG_INFINITY, "").is_err());
+        assert!(object_serializer::to_header_value(&vec![1.0, f64::NAN]).is_err());
+    }
+
+    #[test]
+    fn a_nan_or_an_infinity_is_refused_as_a_parameter_value() {
+        let refusals: [Result<String, SerializationException>; 3] = [
+            object_serializer::stringify(&f64::NAN),
+            object_serializer::stringify(&f64::INFINITY),
+            object_serializer::stringify(&f32::NEG_INFINITY),
+        ];
+        for refused in refusals {
+            let err = refused.expect_err("a non-finite number is refused");
+            assert_eq!(
+                "Non-finite number is not permitted by RFC 8259",
+                err.message()
+            );
         }
     }
 
@@ -3470,7 +3614,7 @@ mod tests {
                 .expect("valid date-time"),
         );
         assert_eq!(
-            object_serializer::stringify(&value),
+            object_serializer::stringify(&value).expect("a finite value"),
             "2024-01-01T12:30:45.250+00:00"
         );
     }
@@ -3602,7 +3746,7 @@ mod tests {
         let value: crate::date_time::DateTime =
             serde_json::from_str("\"2024-01-15T10:30:00Z\"").expect("a date time decodes");
         assert_eq!(
-            object_serializer::stringify(&value),
+            object_serializer::stringify(&value).expect("a finite value"),
             "2024-01-15T10:30:00.000+00:00"
         );
     }
@@ -3641,7 +3785,7 @@ mod tests {
         let value: crate::date_time::DateTime = "2024-01-01T12:30:45-08:00"
             .parse()
             .expect("a date time with an offset");
-        let text = object_serializer::stringify(&value);
+        let text = object_serializer::stringify(&value).expect("a finite value");
         /* The type keeps its offset, so the text names the instant in that offset. */
         assert_eq!(text, "2024-01-01T12:30:45.000-08:00");
         let written: crate::date_time::DateTime =
@@ -3654,14 +3798,18 @@ mod tests {
 
     #[test]
     fn an_object_value_is_stringified_as_its_json_text() {
-        let text = object_serializer::stringify(&serde_json::json!({"key": "value"}));
+        let text = object_serializer::stringify(&serde_json::json!({"key": "value"}))
+            .expect("a finite value");
         assert_eq!(text, r#"{"key":"value"}"#);
     }
 
     #[test]
     fn a_time_of_day_in_a_path_value_is_written_as_hours_minutes_and_seconds() {
         let time = chrono::NaiveTime::from_hms_opt(0, 0, 0).expect("a valid time");
-        assert_eq!(object_serializer::to_path_value(&time), "00:00:00");
+        assert_eq!(
+            object_serializer::to_path_value(&time).expect("a finite value"),
+            "00:00:00"
+        );
     }
 
     #[test]
@@ -3674,7 +3822,10 @@ mod tests {
         ] {
             let time =
                 chrono::NaiveTime::from_hms_nano_opt(10, 30, 0, nanoseconds).expect("a valid time");
-            assert_eq!(object_serializer::stringify(&time), expected);
+            assert_eq!(
+                object_serializer::stringify(&time).expect("a finite value"),
+                expected
+            );
         }
     }
 
@@ -3700,13 +3851,15 @@ mod tests {
     #[test]
     fn a_space_separated_query_array_keeps_an_empty_slot_for_a_null_element() {
         let items: Vec<Option<String>> = vec![Some("a".to_string()), None, Some("b".to_string())];
-        assert!(matches!(to_query_value(&items, "ssv"), QueryValue::Single(ref s) if s == "a  b"));
+        assert!(
+            matches!(to_query_value(&items, "ssv").expect("a finite value"), QueryValue::Single(ref s) if s == "a  b")
+        );
     }
 
     #[test]
     fn a_zero_duration_is_written_as_0s() {
         assert_eq!(
-            object_serializer::stringify(&chrono::TimeDelta::zero()),
+            object_serializer::stringify(&chrono::TimeDelta::zero()).expect("a finite value"),
             "0s"
         );
     }
@@ -3891,9 +4044,12 @@ mod tests {
 
     #[test]
     fn a_duration_written_outside_a_model_is_written_as_its_protobuf_json_seconds_string() {
-        assert_eq!(to_header_value(&chrono::Duration::seconds(5400)), "5400s");
         assert_eq!(
-            object_serializer::stringify(&chrono::Duration::seconds(45)),
+            to_header_value(&chrono::Duration::seconds(5400)).expect("a finite value"),
+            "5400s"
+        );
+        assert_eq!(
+            object_serializer::stringify(&chrono::Duration::seconds(45)).expect("a finite value"),
             "45s"
         );
     }
@@ -4020,11 +4176,11 @@ mod tests {
     #[test]
     fn a_date_only_or_time_string_is_passed_through_exactly_as_given_without_reformatting() {
         assert_eq!(
-            object_serializer::to_path_value(&"2024-01-15".to_string()),
+            object_serializer::to_path_value(&"2024-01-15".to_string()).expect("a finite value"),
             "2024-01-15"
         );
         assert_eq!(
-            object_serializer::to_path_value(&"12:34:56".to_string()),
+            object_serializer::to_path_value(&"12:34:56".to_string()).expect("a finite value"),
             "12:34:56"
         );
     }
@@ -5203,10 +5359,19 @@ mod tests {
 
     #[test]
     fn a_float_returns_its_string_representation() {
-        assert_eq!("1.5", object_serializer::stringify(&1.5_f64));
+        assert_eq!(
+            "1.5",
+            object_serializer::stringify(&1.5_f64).expect("a finite value")
+        );
         /* Parsed from text because clippy reads the literal as an approximation of PI. */
         let negative: f64 = "-3.14".parse().expect("a float");
-        assert_eq!("-3.14", object_serializer::stringify(&negative));
-        assert_eq!(object_serializer::stringify(&-2.25_f64), "-2.25");
+        assert_eq!(
+            "-3.14",
+            object_serializer::stringify(&negative).expect("a finite value")
+        );
+        assert_eq!(
+            object_serializer::stringify(&-2.25_f64).expect("a finite value"),
+            "-2.25"
+        );
     }
 }

@@ -7,25 +7,33 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManagerTest do
     @behaviour PetstoreClient.Clock
 
     def start do
-      Agent.start_link(fn -> %{elapsed_ms: 0, pauses: []} end, name: __MODULE__)
+      Agent.start_link(fn -> %{elapsed_ms: 0, wall_step_ms: 0, pauses: []} end, name: __MODULE__)
     end
 
-    def reset, do: Agent.update(__MODULE__, fn _ -> %{elapsed_ms: 0, pauses: []} end)
+    def reset,
+      do: Agent.update(__MODULE__, fn _ -> %{elapsed_ms: 0, wall_step_ms: 0, pauses: []} end)
 
     def advance(milliseconds) do
       Agent.update(__MODULE__, &%{&1 | elapsed_ms: &1.elapsed_ms + milliseconds})
     end
 
+    # Steps the wall clock alone, as an operator or a time service does; the monotonic reading stays.
+    def step_wall(milliseconds) do
+      Agent.update(__MODULE__, &%{&1 | wall_step_ms: &1.wall_step_ms + milliseconds})
+    end
+
     def pauses, do: Agent.get(__MODULE__, & &1.pauses)
 
     @impl true
-    def now,
-      do:
-        DateTime.add(
-          ~U[2024-01-01 00:00:00Z],
-          Agent.get(__MODULE__, & &1.elapsed_ms) |> div(1000),
-          :second
-        )
+    def now do
+      state = Agent.get(__MODULE__, & &1)
+
+      DateTime.add(
+        ~U[2024-01-01 00:00:00Z],
+        div(state.elapsed_ms + state.wall_step_ms, 1000),
+        :second
+      )
+    end
 
     @impl true
     def monotonic_ms, do: Agent.get(__MODULE__, & &1.elapsed_ms)
@@ -791,6 +799,17 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManagerTest do
       assert second >= first
     end
 
+    # The Erlang runtime keeps the wall clock and the monotonic clock apart, and token expiry reads the second.
+    test "the default clock stays near the wall clock and never steps back" do
+      clock = PetstoreClient.Clock.for_client(nil)
+      first = clock.monotonic_ms()
+      now = clock.now()
+      second = clock.monotonic_ms()
+
+      assert second >= first
+      assert abs(DateTime.to_unix(now, :millisecond) - System.os_time(:millisecond)) < 1_000
+    end
+
     test "an injected clock decides when a cached token expires" do
       start_supervised!(%{id: FakeClock, start: {FakeClock, :start, []}})
 
@@ -840,6 +859,57 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManagerTest do
              ) == "second"
 
       assert FakeApiClient.call_count(fake_client) == 2, "the token expired after 30 s"
+    end
+
+    test "a cached token expires by elapsed time, so a step of the wall clock changes nothing" do
+      start_supervised!(%{id: FakeClock, start: {FakeClock, :start, []}})
+
+      fake_client = %{
+        FakeApiClient.new([
+          %PetstoreClient.ApiHttpResponse{
+            status_code: 200,
+            body: Jason.encode!(%{"access_token" => "first", "expires_in" => 60})
+          },
+          %PetstoreClient.ApiHttpResponse{
+            status_code: 200,
+            body: Jason.encode!(%{"access_token" => "second", "expires_in" => 60})
+          }
+        ])
+        | clock: FakeClock
+      }
+
+      {:ok, manager} = PetstoreClient.Auth.OAuth.OAuth2TokenManager.start_link()
+      PetstoreClient.Auth.OAuth.OAuth2TokenManager.set_api_client(manager, fake_client)
+      params = %{"grant_type" => "client_credentials"}
+      token_url = "https://auth.example.com/token"
+
+      assert PetstoreClient.Auth.OAuth.OAuth2TokenManager.get_access_token(
+               manager,
+               token_url,
+               params
+             ) == "first"
+
+      FakeClock.step_wall(3_600_000)
+      FakeClock.advance(1_000)
+
+      assert PetstoreClient.Auth.OAuth.OAuth2TokenManager.get_access_token(
+               manager,
+               token_url,
+               params
+             ) == "first"
+
+      assert FakeApiClient.call_count(fake_client) == 1
+
+      FakeClock.step_wall(-3_600_000)
+      FakeClock.advance(30_000)
+
+      assert PetstoreClient.Auth.OAuth.OAuth2TokenManager.get_access_token(
+               manager,
+               token_url,
+               params
+             ) == "second"
+
+      assert FakeApiClient.call_count(fake_client) == 2
     end
 
     test "a token with a 60 second lifetime is reused and not fetched on every call" do
@@ -2853,6 +2923,22 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManagerTest do
       }
     end
 
+    test "a client id with a control character is refused when the device authenticator is built" do
+      for {id, credential} <- [{"a\r\nb", "client id"}] do
+        assert_raise ArgumentError,
+                     "OAuth2 #{credential} must not contain CR, LF, or NUL characters",
+                     fn ->
+                       OAuth2DeviceAuthorizationAuthenticator.new(
+                         "https://api.example.com",
+                         id,
+                         "https://auth.example.com/device",
+                         "https://auth.example.com/token",
+                         ["read"]
+                       )
+                     end
+      end
+    end
+
     test "the device authorization request posts the client id and space separated scopes" do
       fake_client =
         FakeApiClient.new([
@@ -2900,26 +2986,13 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManagerTest do
     end
 
     test "a negative or malformed device interval is five seconds and such a lifetime is zero" do
-      for value <- [-1, -0.5, "-1", "3600.", ".5", "soon"] do
-        body = %{
-          "device_code" => "d",
-          "user_code" => "u",
-          "verification_uri" => "https://x",
-          "expires_in" => value,
-          "interval" => value
-        }
-
-        {auth, _pauses} = device_authenticator(FakeApiClient.new([json_response(200, body)]))
-        read = OAuth2DeviceAuthorizationAuthenticator.request_device_authorization(auth)
-
-        assert {read.interval, read.expires_in} == {5, 0}
-      end
-
       cases = [
         {-1, 0, 5},
+        {-0.5, 0, 5},
         {"-1", 0, 5},
         {"3600.", 0, 5},
         {".5", 0, 5},
+        {"soon", 0, 5},
         {"3600.5", 3600, 3600},
         {"3600", 3600, 3600}
       ]

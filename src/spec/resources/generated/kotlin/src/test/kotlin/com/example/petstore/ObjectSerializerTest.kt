@@ -2450,6 +2450,14 @@ class ObjectSerializerTest {
     @DisplayName("stringify")
     inner class StringifyTests {
         @Test
+        @DisplayName("a NaN or an infinity is refused as a parameter value")
+        fun aNaNOrAnInfinityIsRefusedAsAParameterValue() {
+            for (value in listOf<Any>(Double.NaN, Double.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY)) {
+                assertThrowsExactly(SerializationException::class.java) { serializer.stringify(value) }
+            }
+        }
+
+        @Test
         @DisplayName("stringify bytes is written as padded standard base64 text")
         fun stringifyBytesIsWrittenAsPaddedStandardBase64Text() {
             assertEquals("aGk=", serializer.stringify("hi".toByteArray(Charsets.UTF_8)))

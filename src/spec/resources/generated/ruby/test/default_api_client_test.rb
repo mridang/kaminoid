@@ -4,6 +4,7 @@ require 'json'
 require 'openssl'
 require 'tempfile'
 require 'io/wait'
+require 'open3'
 require 'timeout'
 require 'test_helper'
 
@@ -1661,5 +1662,16 @@ describe Petstore::Client::DefaultApiClient, 'with proxy variables in the enviro
     saved&.each { |name, value| ENV[name] = value }
     proxy&.close
     target&.close
+  end
+
+  describe 'language specifics' do
+    it 'the SDK loads when a proxy environment variable is set before it is required' do
+      environment = { 'HTTP_PROXY' => 'http://127.0.0.1:9', 'HTTPS_PROXY' => 'http://127.0.0.1:9' }
+      load_path = $LOAD_PATH.flat_map { |directory| ['-I', directory] }
+      output, status = Open3.capture2e(environment, RbConfig.ruby, *load_path, '-e', "require 'petstore_client'; puts :loaded")
+
+      _(status.success?).must_equal(true, output)
+      _(output).must_include 'loaded'
+    end
   end
 end

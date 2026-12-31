@@ -136,15 +136,17 @@ public class OpenIdConnectAuthenticator extends BaseAuthenticator
       List<String> scopes) {
     this.host = host;
     this.openIdConnectUrl = openIdConnectUrl;
-    this.clientId = clientId;
-    this.clientSecret = new SecretString(clientSecret);
+    this.clientId = requireNoControlCharacters("client id", clientId);
+    this.clientSecret = new SecretString(requireNoControlCharacters("client secret", clientSecret));
     this.redirectUri = redirectUri;
     /* OpenID Connect Core 3.1.2.1: the scope parameter must contain "openid". */
     this.scopes =
         java.util.stream.Stream.concat(
                 java.util.stream.Stream.of("openid"),
                 scopes.stream().filter(s -> !"openid".equals(s)))
-            .collect(java.util.stream.Collectors.toUnmodifiableList());
+            .collect(
+                java.util.stream.Collectors.collectingAndThen(
+                    java.util.stream.Collectors.toList(), java.util.Collections::unmodifiableList));
   }
 
   @Override

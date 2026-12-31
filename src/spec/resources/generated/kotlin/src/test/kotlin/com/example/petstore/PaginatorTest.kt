@@ -26,6 +26,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 
 /** Tests of the paged lists: the pages of the generated `...Pages` methods and the factories behind them. */
@@ -879,9 +880,21 @@ class PaginatorTest {
     }
 
     @Test
+    @DisplayName("the first rel parameter of a link decides its relation types even when it is empty")
+    fun theFirstRelParameterOfALinkDecidesItsRelationTypesEvenWhenItIsEmpty() {
+        assertNull(LinkHeader.next("<https://api.example.com/items?page=2>; rel=\"\"; rel=\"next\""))
+        assertNull(LinkHeader.next("<https://api.example.com/items?page=2>; rel=\"prev\"; rel=\"next\""))
+        assertEquals(
+            "https://api.example.com/items?page=2",
+            LinkHeader.next("<https://api.example.com/items?page=2>; rel=\"prev\tnext\""),
+        )
+    }
+
+    @Test
     @DisplayName("the first rel parameter of a link counts even when it is empty")
     fun theFirstRelParameterOfALinkCountsEvenWhenItIsEmpty() {
         assertNull(LinkHeader.next("<https://example.com/a>; rel=\"\"; rel=\"next\""), "the first rel parameter decides, even when it is empty")
+        assertNull(LinkHeader.next("<https://api.example.com/items?page=2>; rel=\"prev\"; rel=\"next\""))
     }
 
     @Test
@@ -898,5 +911,22 @@ class PaginatorTest {
         val text = page.toString()
         assertTrue(text.contains("items=2") && text.contains("statusCode=200"), "the text form shows the item count and the status: $text")
         assertFalse(text.contains("alpha") || text.contains("RAW BODY"), "the text form never shows the items or the body: $text")
+    }
+
+    // Language feature: a read-only Map can be a view of a mutable map the caller still holds, so the options copy it.
+    @Nested
+    @DisplayName("language specifics")
+    inner class LanguageSpecifics {
+        @Test
+        @DisplayName("the headers of the options are copied so changing the caller's map does not change the call")
+        fun theHeadersOfTheOptionsAreCopiedSoChangingTheCallersMapDoesNotChangeTheCall() {
+            val headers = mutableMapOf("X-Keep" to "yes")
+            val options = ListPetCatalogOptions(limit = 1, headers = headers)
+
+            headers["X-Keep"] = "no"
+            headers["X-Extra"] = "added"
+
+            assertEquals(mapOf("X-Keep" to "yes"), options.headers)
+        }
     }
 }

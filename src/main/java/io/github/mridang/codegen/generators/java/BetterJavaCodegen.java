@@ -485,6 +485,13 @@ public class BetterJavaCodegen extends AbstractBetterCodegen {
             filePlan.add("errors/PaginationException.mustache", errorsFolder, "PaginationException.java");
             filePlan.add("api_client.mustache", invokerFolder, "ApiClient.java");
             filePlan.add("default_api_client.mustache", invokerFolder, "DefaultApiClient.java");
+            filePlan.add("abstract_api_client.mustache", invokerFolder, "AbstractApiClient.java");
+            filePlan.add("android_api_client.mustache", invokerFolder, "AndroidApiClient.java");
+            filePlan.add("delegating_api_client.mustache", invokerFolder, "DelegatingApiClient.java");
+            filePlan.add(
+                    "proguard_rules.mustache",
+                    Path.of("src", "main", "resources", "META-INF", "proguard").toString(),
+                    pkg + ".pro");
             filePlan.add("api_response.mustache", invokerFolder, "ApiHttpResponse.java");
             filePlan.add("api_result.mustache", invokerFolder, "ApiResult.java");
             filePlan.add(

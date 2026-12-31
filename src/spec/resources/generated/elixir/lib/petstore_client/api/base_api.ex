@@ -2793,7 +2793,8 @@ defmodule PetstoreClient.Api.BaseApi do
 
   defp serialize_body(body, "image/" <> _), do: body
 
-  defp serialize_body(body, "text/plain"), do: to_string(body)
+  # The shared stringify writes a date, a duration and a decimal in their canonical form.
+  defp serialize_body(body, "text/plain"), do: PetstoreClient.ObjectSerializer.stringify(body)
 
   # application/x-www-form-urlencoded: canonical form serialization (identical
   # across every SDK). Array fields emit one repeated key per element

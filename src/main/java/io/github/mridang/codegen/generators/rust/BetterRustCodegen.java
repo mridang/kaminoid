@@ -1057,7 +1057,7 @@ public class BetterRustCodegen extends AbstractBetterCodegen implements BarrelFi
         // (an unconditional import would be dead under -D warnings).
         ctx.put("needsApiKeyLocation", spec.kind() == SchemeKind.API_KEY);
         // The wrapper always returns Result: a missing credential is a ConfigurationException.
-        // Basic, Bearer, API-key and Digest bases are themselves fallible; the OAuth bases are not.
+        // Basic, Bearer, API-key, Digest and client credentials bases are themselves fallible; the other OAuth bases are not.
         ctx.put("fallible", spec.kind().validatesCredentials());
         return renderOptionsTemplate("auth/scheme_authenticator.mustache", ctx);
     }

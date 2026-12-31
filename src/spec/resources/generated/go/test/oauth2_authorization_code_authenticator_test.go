@@ -63,7 +63,7 @@ func (c *fakeAuthCodeClient) SendRequestWithOptions(method, url string, headers 
 }
 
 func createAuthCodeAuthenticator() *oauth.OAuth2AuthorizationCodeAuthenticator {
-	return oauth.NewOAuth2AuthorizationCodeAuthenticator(
+	return must(oauth.NewOAuth2AuthorizationCodeAuthenticator(
 		"https://api.example.com",
 		"my-client-id",
 		"my-client-secret",
@@ -72,7 +72,7 @@ func createAuthCodeAuthenticator() *oauth.OAuth2AuthorizationCodeAuthenticator {
 		"https://app.example.com/callback",
 		[]string{"read", "write"},
 		"",
-	)
+	))
 }
 
 func TestOAuth2AuthorizationCodeAuthenticator_BuildsAuthorizationUrlWithRequiredParams(t *testing.T) {
@@ -310,7 +310,7 @@ func TestOAuth2AuthorizationCodeAuthenticator_AuthorizeUrlWithExistingQueryStrin
 	// into the configured authorization_url). The builder must use '&' as
 	// the separator so existing params are preserved alongside the OAuth2
 	// ones, not '?' which would corrupt the URL.
-	authObj := oauth.NewOAuth2AuthorizationCodeAuthenticator(
+	authObj := must(oauth.NewOAuth2AuthorizationCodeAuthenticator(
 		"https://api.example.com",
 		"my-client-id",
 		"my-client-secret",
@@ -319,7 +319,7 @@ func TestOAuth2AuthorizationCodeAuthenticator_AuthorizeUrlWithExistingQueryStrin
 		"https://app.example.com/callback",
 		[]string{"read"},
 		"",
-	)
+	))
 
 	url := authObj.BuildAuthorizationURL("")
 
@@ -352,7 +352,7 @@ func TestOAuth2AuthorizationCodeAuthenticator_TheAuthorizationUrlEncodesSpacesBe
 // state, and `*`, `!`, `'`, `(` and `)` are percent-encoded.
 func TestOAuth2AuthorizationCodeAuthenticator_TheAuthorizationURLPercentEncodesReservedPunctuationAndKeepsTildeLiteral(t *testing.T) {
 	t.Parallel()
-	authObj := oauth.NewOAuth2AuthorizationCodeAuthenticator(
+	authObj := must(oauth.NewOAuth2AuthorizationCodeAuthenticator(
 		"https://api.example.com",
 		"id~-._*!'()",
 		"my-client-secret",
@@ -361,7 +361,7 @@ func TestOAuth2AuthorizationCodeAuthenticator_TheAuthorizationURLPercentEncodesR
 		"https://app.example.com/callback",
 		[]string{"s~*!'()"},
 		"",
-	)
+	))
 
 	url := authObj.BuildAuthorizationURL("st~*!'()")
 
@@ -384,7 +384,7 @@ func TestOAuth2AuthorizationCodeAuthenticator_TheCodeExchangeBodyKeepsTildeLiter
 			{body: `{"access_token":"tok1","refresh_token":"ref1","expires_in":3600}`, statusCode: 200},
 		},
 	}
-	authObj := oauth.NewOAuth2AuthorizationCodeAuthenticator(
+	authObj := must(oauth.NewOAuth2AuthorizationCodeAuthenticator(
 		"https://api.example.com",
 		"id~-._*!'()",
 		"s~-._*!'()",
@@ -393,7 +393,7 @@ func TestOAuth2AuthorizationCodeAuthenticator_TheCodeExchangeBodyKeepsTildeLiter
 		"https://app.example.com/callback",
 		nil,
 		"",
-	)
+	))
 	authObj.SetApiClient(client)
 
 	if err := authObj.ExchangeCode("code~*!'()"); err != nil {
@@ -418,7 +418,7 @@ func TestOAuth2AuthorizationCodeAuthenticator_TheCodeExchangeGoesToTokenUrlAndTh
 		{body: `{"access_token":"tok1","refresh_token":"ref1","expires_in":0}`, statusCode: 200},
 		{body: `{"access_token":"tok2","expires_in":3600}`, statusCode: 200},
 	}}
-	authObj := oauth.NewOAuth2AuthorizationCodeAuthenticator(
+	authObj := must(oauth.NewOAuth2AuthorizationCodeAuthenticator(
 		"https://api.example.com",
 		"my-client-id",
 		"my-client-secret",
@@ -427,7 +427,7 @@ func TestOAuth2AuthorizationCodeAuthenticator_TheCodeExchangeGoesToTokenUrlAndTh
 		"https://app.example.com/callback",
 		[]string{"read"},
 		"https://auth.example.com/refresh",
-	)
+	))
 	authObj.SetApiClient(client)
 
 	if err := authObj.ExchangeCode("the-code"); err != nil {
@@ -453,7 +453,7 @@ func TestOAuth2AuthorizationCodeAuthenticator_ASuccessfulCodeExchangeMakesTheAut
 	client := &recordingTokenClient{responses: []fakeResponse{
 		{body: `{"access_token":"tok1","refresh_token":"ref1","expires_in":3600}`, statusCode: 200},
 	}}
-	authObj := oauth.NewOAuth2AuthorizationCodeAuthenticator(
+	authObj := must(oauth.NewOAuth2AuthorizationCodeAuthenticator(
 		"https://api.example.com",
 		"my-client-id",
 		"my-client-secret",
@@ -462,7 +462,7 @@ func TestOAuth2AuthorizationCodeAuthenticator_ASuccessfulCodeExchangeMakesTheAut
 		"https://app.example.com/callback",
 		[]string{"read"},
 		"https://auth.example.com/refresh",
-	)
+	))
 	authObj.SetApiClient(client)
 
 	if err := authObj.ExchangeCode("auth-code-xyz"); err != nil {
@@ -990,7 +990,7 @@ func TestOAuth2AuthorizationCodeAuthenticator_ATransportFailureDuringTheCodeExch
 // no dropped default port and no changed host case.
 func TestOAuth2AuthorizationCodeAuthenticator_TheConfiguredAuthorizationEndpointAndRedirectURIReachTheURLExactlyAsConfigured(t *testing.T) {
 	t.Parallel()
-	authObj := oauth.NewOAuth2AuthorizationCodeAuthenticator(
+	authObj := must(oauth.NewOAuth2AuthorizationCodeAuthenticator(
 		"https://api.example.com",
 		"my-client-id",
 		"my-client-secret",
@@ -999,7 +999,7 @@ func TestOAuth2AuthorizationCodeAuthenticator_TheConfiguredAuthorizationEndpoint
 		"https://App.example.com:8443/cb",
 		[]string{"read"},
 		"",
-	)
+	))
 	got := authObj.BuildAuthorizationURL("xyz")
 	if !strings.HasPrefix(got, "https://Auth.Example.COM:443/authorize/?") || !strings.Contains(got, "redirect_uri=https%3A%2F%2FApp.example.com%3A8443%2Fcb") {
 		t.Errorf("expected the configured endpoint and redirect URI exact, got %q", got)
@@ -1020,6 +1020,23 @@ func TestOAuth2AuthorizationCodeAuthenticator_AGeneratedPKCEVerifierIs43Unreserv
 	second := challengeOf(createAuthCodeAuthenticator().BuildAuthorizationURL("s"))
 	if len(first) != 43 || first == second {
 		t.Errorf("expected a 43-character challenge that differs per call, got %q and %q", first, second)
+	}
+}
+
+func TestOAuth2AuthorizationCodeAuthenticator_AClientIdOrClientSecretWithAControlCharacterIsRefusedWhenTheAuthenticatorIsBuilt(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		id, secret string
+		want       error
+	}{
+		{"a\r\nb", "my-client-secret", oauth.ErrOAuth2ClientIDControlChar},
+		{"my-client-id", "a\nb", oauth.ErrOAuth2ClientSecretControlChar},
+	}
+	for _, c := range cases {
+		authObj, err := oauth.NewOAuth2AuthorizationCodeAuthenticator("https://api.example.com", c.id, c.secret, "https://auth.example.com/authorize", "https://auth.example.com/token", "https://app.example.com/callback", []string{"read", "write"}, "")
+		if !errors.Is(err, c.want) || authObj != nil {
+			t.Errorf("%q, %q, expected %v, got %v", c.id, c.secret, c.want, err)
+		}
 	}
 }
 

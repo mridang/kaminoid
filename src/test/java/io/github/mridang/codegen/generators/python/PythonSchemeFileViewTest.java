@@ -20,7 +20,7 @@ class PythonSchemeFileViewTest {
         assertEquals("", view.typingImports());
         context.put("isBearer", true);
         context.put("hasOAuth2MetadataUrl", true);
-        assertEquals("Callable, ClassVar, ", view.typingImports());
+        assertEquals("Awaitable, Callable, ClassVar, ", view.typingImports());
     }
 
     @Test

@@ -307,12 +307,12 @@ public final class ObjectSerializer {
           path.append('[').append(step.getIndex()).append(']');
         }
       } else if (PLAIN_PATH_NAME.matcher(name).matches()) {
-        path.append(path.isEmpty() ? "" : ".").append(name);
+        path.append(path.length() == 0 ? "" : ".").append(name);
       } else {
         path.append("[\"").append(name.replace("\\", "\\\\").replace("\"", "\\\"")).append("\"]");
       }
     }
-    return path.isEmpty() ? "" : " (at " + path + ")";
+    return path.length() == 0 ? "" : " (at " + path + ")";
   }
 
   /** Whether the parser refused the text itself, which a model being read wraps with its path. */
@@ -510,8 +510,8 @@ public final class ObjectSerializer {
   static String formatDuration(Duration duration) {
     String sign = duration.isNegative() ? "-" : "";
     Duration abs = duration.abs();
-    long secs = abs.toSeconds();
-    int nanos = abs.toNanosPart();
+    long secs = abs.getSeconds();
+    int nanos = abs.getNano();
     if (nanos == 0) {
       return sign + secs + "s";
     }
@@ -1199,7 +1199,29 @@ public final class ObjectSerializer {
 
   private static boolean isModelType(JavaType type) {
     Class<?> raw = type.getRawClass();
-    return !raw.isEnum() && "com.example.petstore.models".equals(raw.getPackageName());
+    return !raw.isEnum() && "com.example.petstore.models".equals(packageOf(raw));
+  }
+
+  /** The package of a class, which {@code Class.getPackageName} gives only from Android API 31. */
+  private static String packageOf(Class<?> type) {
+    String name = type.getName();
+    int dot = name.lastIndexOf('.');
+    return dot < 0 ? "" : name.substring(0, dot);
+  }
+
+  /**
+   * Orders two strings by code point, which {@code Arrays.compare} does only from Android API 33.
+   */
+  static int compareCodePoints(String left, String right) {
+    int[] a = left.codePoints().toArray();
+    int[] b = right.codePoints().toArray();
+    int shared = Math.min(a.length, b.length);
+    for (int i = 0; i < shared; i++) {
+      if (a[i] != b[i]) {
+        return Integer.compare(a[i], b[i]);
+      }
+    }
+    return Integer.compare(a.length, b.length);
   }
 
   /* An element type that must never be null: a generated model, a number, a
@@ -1412,11 +1434,7 @@ public final class ObjectSerializer {
               throws IOException {
             List<Object> items = new java.util.ArrayList<>((java.util.Set<?>) value);
             if (items.stream().allMatch(item -> item instanceof String)) {
-              items.sort(
-                  (a, b) ->
-                      java.util.Arrays.compare(
-                          ((String) a).codePoints().toArray(),
-                          ((String) b).codePoints().toArray()));
+              items.sort((a, b) -> compareCodePoints((String) a, (String) b));
             } else if (items.stream()
                 .allMatch(
                     item ->

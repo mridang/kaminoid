@@ -22,7 +22,7 @@ import com.example.petstore.CallInfo;
 import com.example.petstore.CallObserver;
 import com.example.petstore.CallOutcome;
 import com.example.petstore.Configuration;
-import com.example.petstore.DefaultApiClient;
+import com.example.petstore.DelegatingApiClient;
 import com.example.petstore.JsonLinesStream;
 import com.example.petstore.ObjectSerializer;
 import com.example.petstore.RetryInfo;
@@ -123,7 +123,7 @@ public abstract class BaseApi {
    * @param config API-level configuration (base URL and default headers)
    */
   public BaseApi(Configuration config) {
-    this(new DefaultApiClient(), config);
+    this(new DelegatingApiClient(), config);
   }
 
   /**
@@ -1831,7 +1831,8 @@ public abstract class BaseApi {
           if (!isTextResponseContentType(responseContentType)) {
             rawBytes = java.util.Base64.getDecoder().decode(response.body());
           } else if (returnType == byte[].class
-              && (responseContentType.isBlank() || headerSelector.isJsonMime(responseContentType))
+              && (responseContentType.trim().isEmpty()
+                  || headerSelector.isJsonMime(responseContentType))
               && response.body().trim().startsWith("\"")) {
             /* A top-level `format: byte` value carried as application/json,
              * or without a content type, arrives as a JSON string literal (e.g. "dGVzdA==", quotes
@@ -1993,7 +1994,7 @@ public abstract class BaseApi {
       if (spent >= timeoutMillis) {
         String message = "Request timed out after " + timeoutMillis + " ms";
         throw new com.example.petstore.errors.NetworkTimeoutException(
-            message, new java.net.http.HttpTimeoutException(message), request.method, request.url);
+            message, new java.net.SocketTimeoutException(message), request.method, request.url);
       }
       return (int) (timeoutMillis - spent);
     }
@@ -2036,7 +2037,13 @@ public abstract class BaseApi {
    */
   private Authenticator currentCredentials(Authenticator configured) {
     if (configured instanceof AllOfAuthenticator all) {
-      return AllOfAuthenticator.of(all.parts().stream().map(this::currentCredentials).toList());
+      return AllOfAuthenticator.of(
+          all.parts().stream()
+              .map(this::currentCredentials)
+              .collect(
+                  java.util.stream.Collectors.collectingAndThen(
+                      java.util.stream.Collectors.toList(),
+                      java.util.Collections::unmodifiableList)));
     }
     Authenticator given =
         configured instanceof BaseAuthenticator base ? base.challengeResponder().given() : null;
@@ -2925,7 +2932,7 @@ public abstract class BaseApi {
      * rewritten. URLEncoder also keeps '*' literal and escapes '~' to %7E,
      * the reverse of the RFC 3986 unreserved set (A-Za-z0-9-._~), so
      * normalise both to match the other SDKs. */
-    return URLEncoder.encode(value, StandardCharsets.UTF_8)
+    return ValueSerializer.urlEncode(value)
         .replace("+", "%20")
         .replace("*", "%2A")
         .replace("%7E", "~");
@@ -2941,16 +2948,7 @@ public abstract class BaseApi {
    * @return the form-encoded string
    */
   static String formEncode(String value) {
-    requireWellFormed(value);
-    return URLEncoder.encode(value, StandardCharsets.UTF_8).replace("*", "%2A").replace("%7E", "~");
-  }
-
-  /* A lone surrogate has no UTF-8 form: it is refused, not replaced. */
-  private static void requireWellFormed(String value) {
-    if (!StandardCharsets.UTF_8.newEncoder().canEncode(value)) {
-      throw new SerializationException(
-          "A form field holds a lone surrogate character, which has no UTF-8 form");
-    }
+    return ValueSerializer.urlEncode(wellFormed(value)).replace("*", "%2A").replace("%7E", "~");
   }
 
   /**
@@ -2962,8 +2960,9 @@ public abstract class BaseApi {
    * @return the encoded value
    */
   static String formEncodeValue(String value, boolean allowReserved) {
-    requireWellFormed(value);
-    return allowReserved ? ValueSerializer.encodeQueryAllowingReserved(value) : formEncode(value);
+    return allowReserved
+        ? ValueSerializer.encodeQueryAllowingReserved(wellFormed(value))
+        : formEncode(value);
   }
 
   /**
@@ -3005,8 +3004,30 @@ public abstract class BaseApi {
         || value instanceof java.util.UUID
         || value instanceof java.net.URI
         || value instanceof byte[]) {
-      return ObjectSerializer.toFormValue(value);
+      return wellFormed(ObjectSerializer.toFormValue(value));
     }
-    return objectSerializer.serialize(value);
+    return wellFormed(objectSerializer.serialize(value));
+  }
+
+  /**
+   * Refuses text that is not valid Unicode: {@link URLEncoder} would write a lone surrogate as
+   * {@code ?}, which sends different data.
+   *
+   * @param text the text of a form field or of its name
+   * @return the same text
+   * @throws SerializationException if the text holds a lone surrogate
+   */
+  private static String wellFormed(String text) {
+    for (int i = 0; i < text.length(); i++) {
+      char c = text.charAt(i);
+      if (Character.isHighSurrogate(c)
+          && i + 1 < text.length()
+          && Character.isLowSurrogate(text.charAt(i + 1))) {
+        i++;
+      } else if (Character.isSurrogate(c)) {
+        throw new SerializationException("A form field is not valid Unicode");
+      }
+    }
+    return text;
   }
 }

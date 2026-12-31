@@ -3792,7 +3792,7 @@ mod tests {
         ] {
             /* A URI value is a string of Rust, which is what keeps its text. */
             let value: String = uri.to_string();
-            let text = crate::object_serializer::stringify(&value);
+            let text = crate::object_serializer::stringify(&value).expect("a finite value");
 
             let header = crate::value_serializer::serialize_styled("link", Some(&text), None, "header", "", "", "simple", false);
             assert!(
@@ -3927,9 +3927,43 @@ mod tests {
 
     #[test]
     fn a_plain_text_body_that_is_not_a_string_is_written_as_canonical_text() {
-        let body = crate::object_serializer::stringify(&42).into_bytes();
+        let body = crate::object_serializer::stringify(&42).expect("a finite value").into_bytes();
         let sent = serialize_body(Some(body), "text/plain").expect("the body serializes");
         assert_eq!(Some(b"42".to_vec()), sent);
+    }
+
+    #[test]
+    fn a_number_and_a_boolean_sent_as_text_plain_are_written_in_their_canonical_text() {
+        for (written, text) in [
+            (crate::object_serializer::stringify(&1.0_f64), "1.0"),
+            (crate::object_serializer::stringify(&42), "42"),
+            (crate::object_serializer::stringify(&true), "true"),
+        ] {
+            let body = written.expect("a finite value").into_bytes();
+            let sent = serialize_body(Some(body), "text/plain").expect("the body serializes");
+            assert_eq!(Some(text.as_bytes().to_vec()), sent);
+        }
+    }
+
+    /* A Rust `String` is always valid Unicode, so the broken text is put in the encoded form pairs. */
+    #[tokio::test]
+    async fn a_form_field_that_is_not_valid_unicode_is_refused_before_the_request_is_sent() {
+        for pairs in [&b"[[\"label\",\"a\xC3(b\"]]"[..], &b"[[\"label\",\"a\\ud800b\"]]"[..]] {
+            let client = Arc::new(BodyRecordingClient { bodies: std::sync::Mutex::new(Vec::new()) });
+            let config = ConfigurationBuilder::new().base_url("http://localhost").build();
+            let api = BaseApi::new(client.clone(), config, None);
+            let params = InvokeApiParams {
+                method: "POST",
+                body: Some(pairs.to_vec()),
+                content_type: "application/x-www-form-urlencoded",
+                ..call_params(CallOptions::default())
+            };
+
+            let refused = api.invoke_api(params).await.expect_err("the form field is refused");
+
+            assert!(refused.is::<crate::errors::SerializationException>(), "got: {refused}");
+            assert!(client.bodies.lock().unwrap().is_empty(), "nothing is sent");
+        }
     }
 
     #[test]

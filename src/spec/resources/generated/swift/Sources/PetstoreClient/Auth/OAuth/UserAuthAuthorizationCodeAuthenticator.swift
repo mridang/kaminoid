@@ -46,7 +46,7 @@ public final class UserAuthAuthorizationCodeAuthenticator: OAuth2AuthorizationCo
     let redirectUri = try BaseAuthenticator.credential(
       redirectUri, name: "redirectUri",
       variable: "SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_REDIRECT_URI", environment: environment)
-    super.init(
+    try super.init(
       host: host, clientID: clientId, clientSecret: clientSecret,
       authorizationURL: "https://auth.example.com/authorize",
       tokenURL: "https://auth.example.com/oauth/token", redirectURI: redirectUri,

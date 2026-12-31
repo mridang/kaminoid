@@ -60,6 +60,39 @@ public class OAuth2PasswordAuthenticatorTest
         );
     }
 
+    [Theory(
+        DisplayName = "a client id, client secret, username or password with a control character is refused when the authenticator is built"
+    )]
+    [InlineData("a\r\nb", "secret", "user", "pass", "client id")]
+    [InlineData("id", "a\nb", "user", "pass", "client secret")]
+    [InlineData("id", "secret", "a\0b", "pass", "username")]
+    [InlineData("id", "secret", "user", "a\r\nb", "password")]
+    public void AClientIdClientSecretUsernameOrPasswordWithAControlCharacterIsRefusedWhenTheAuthenticatorIsBuilt(
+        string id,
+        string secret,
+        string username,
+        string password,
+        string credential
+    )
+    {
+        var refused = Assert.Throws<ArgumentException>(() =>
+            new OAuth2PasswordAuthenticator(
+                "https://api.example.com",
+                id,
+                secret,
+                new Uri("https://auth.example.com/token"),
+                username,
+                password,
+                Scopes
+            )
+        );
+
+        Assert.Equal(
+            $"OAuth2 {credential} must not contain CR, LF, or NUL characters",
+            refused.Message
+        );
+    }
+
     [Fact(DisplayName = "invalidate access token keeps the refresh token and refreshes with it")]
     public async global::System.Threading.Tasks.Task InvalidateAccessTokenKeepsTheRefreshTokenAndRefreshesWithIt()
     {

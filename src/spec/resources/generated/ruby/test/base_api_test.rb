@@ -1049,7 +1049,7 @@ describe Petstore::Client::Api::BaseApi do
     _(client.captured_headers['X-Client-Auth']).must_equal 'scheme-token'
   end
 
-  # F857: an operation uses the credential of the first scheme in its own
+  # An operation uses the credential of the first scheme in its own
   # security requirement that the client holds. add_pet accepts apiKeyHeader,
   # then petStoreBearer; delete_pet accepts adminBasic, then machineAuth.
   describe 'security scheme credentials' do
@@ -1594,6 +1594,15 @@ describe Petstore::Client::Api::BaseApi do
     test_api.call('POST', '/test', {}, {}, 42,
                   ['application/json'], 'text/plain', nil)
     _(client.captured_body).must_equal '42'
+  end
+
+  it 'a number and a boolean sent as text/plain are written in their canonical text' do
+    [[1.0, '1.0'], [42, '42'], [true, 'true']].each do |body, text|
+      client = CapturingApiClient.new
+      config = Petstore::Client::Configuration.builder.base_url('http://localhost').build
+      TestableApi.new(client, config).call('POST', '/test/echo', {}, {}, body, ['application/json'], 'text/plain', nil)
+      _(client.captured_body).must_equal text
+    end
   end
 
   it 'serializes form urlencoded body' do
@@ -3932,6 +3941,17 @@ data: b
       _(refused.response_headers.get_fields('www-authenticate')).must_equal [step_up]
       _(runs.length).must_equal 1
       _(server.requests.length).must_equal 1
+    end
+
+    it 'a callback that returns no authenticator is refused by name' do
+      server, url = challenging { |request| accepting(request, 'new', 401, step_up) }
+      authenticator = bearer(url, 'old')
+      authenticator.challenge_callback = ->(_challenge, _call, _auth_server) { 'new' }
+      api = challenged_api(url, authenticator)
+
+      refused = assert_raises(ArgumentError) { get(api) }
+      _(refused.message).must_equal 'The challenge callback must return an authenticator or nil'
+      _(server.sent('/items/7')).must_equal ['Bearer old']
     end
 
     it 'a challenge callback that uses the client it answers for gets the api error' do

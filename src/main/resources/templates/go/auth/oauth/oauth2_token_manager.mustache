@@ -59,7 +59,7 @@ type OAuth2TokenManager struct {
 	clock        clock.Clock
 	accessToken  string
 	refreshToken string
-	tokenExpiry  time.Time
+	tokenExpiry  tokenLife
 	stopped      bool
 	// exchanged reports that a grant the user took part in (a code exchange, an
 	// approved device, a restored token) gave the session.
@@ -85,7 +85,7 @@ type tokenResponse struct {
 	// refreshToken is empty when the answer carried none.
 	refreshToken string
 	// expiry is zero when the answer carried no lifetime.
-	expiry time.Time
+	expiry tokenLife
 	// idToken is nil when the answer carried none and an empty string when its
 	// value was not a JSON string.
 	idToken *string
@@ -178,7 +178,11 @@ func (m *OAuth2TokenManager) RestoreToken(token OAuth2Token) {
 	defer m.mu.Unlock()
 	m.accessToken = token.AccessToken.Expose()
 	m.refreshToken = token.RefreshToken.Expose()
-	m.tokenExpiry = token.ExpiresAt
+	m.tokenExpiry = tokenLife{}
+	if !token.ExpiresAt.IsZero() {
+		restoredAt := m.now()
+		m.tokenExpiry = tokenLife{setAt: restoredAt, ttl: token.ExpiresAt.Sub(restoredAt)}
+	}
 	m.exchanged = true
 	m.revoked = false
 }
@@ -235,7 +239,7 @@ func (m *OAuth2TokenManager) RevokeToken(ctx context.Context, revocationURL stri
 	m.mu.Lock()
 	m.accessToken = ""
 	m.refreshToken = ""
-	m.tokenExpiry = time.Time{}
+	m.tokenExpiry = tokenLife{}
 	m.exchanged = false
 	m.revoked = true
 	m.mu.Unlock()
@@ -266,6 +270,32 @@ func (m *OAuth2TokenManager) now() time.Time {
 	return m.clock.Now()
 }
 
+// since reports the time the clock the manager was given has counted since t, a
+// time it returned. The system clock counts it on its monotonic reading, so a step
+// of the wall clock cannot change when a token lapses. The caller holds m.mu.
+func (m *OAuth2TokenManager) since(t time.Time) time.Duration {
+	if m.clock == nil {
+		return clock.System{}.Since(t)
+	}
+	return m.clock.Since(t)
+}
+
+// tokenLife is when the held token lapses: how long it may be used, counted from
+// the moment it was set. The zero value is a token with no expiry.
+type tokenLife struct {
+	setAt time.Time
+	ttl   time.Duration
+}
+
+// expiresAt is the wall-clock instant the held token lapses, the zero time for a
+// token with no expiry. The caller holds m.mu.
+func (m *OAuth2TokenManager) expiresAt() time.Time {
+	if m.tokenExpiry.setAt.IsZero() {
+		return time.Time{}
+	}
+	return m.now().Add(m.tokenExpiry.ttl - m.since(m.tokenExpiry.setAt))
+}
+
 // Stop ends the manager: the held tokens are dropped and every later token
 // request fails with an OAuth2TokenException. Stopping a stopped manager does
 // nothing, so Stop is safe to call twice. It does not wait for a token request in
@@ -279,7 +309,7 @@ func (m *OAuth2TokenManager) Stop() {
 	}
 	m.accessToken = ""
 	m.refreshToken = ""
-	m.tokenExpiry = time.Time{}
+	m.tokenExpiry = tokenLife{}
 }
 
 // client returns the injected API client, or nil before SetApiClient.
@@ -372,7 +402,7 @@ func (m *OAuth2TokenManager) notify(ctx context.Context) error {
 	token := OAuth2Token{
 		AccessToken:  secret.New{{secretTypeName}}(m.accessToken),
 		RefreshToken: secret.New{{secretTypeName}}(m.refreshToken),
-		ExpiresAt:    m.tokenExpiry,
+		ExpiresAt:    m.expiresAt(),
 		Scopes:       append([]string(nil), m.scopes...),
 	}
 	m.mu.Unlock()
@@ -450,7 +480,7 @@ func (m *OAuth2TokenManager) freshToken() (string, error) {
 	if m.stopped {
 		return "", errStopped()
 	}
-	if m.accessToken != "" && (m.tokenExpiry.IsZero() || m.now().Before(m.tokenExpiry)) {
+	if m.accessToken != "" && (m.tokenExpiry.setAt.IsZero() || m.since(m.tokenExpiry.setAt) < m.tokenExpiry.ttl) {
 		return m.accessToken, nil
 	}
 	return "", nil
@@ -578,7 +608,7 @@ func (m *OAuth2TokenManager) SetAccessToken(token string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.accessToken = token
-	m.tokenExpiry = time.Time{}
+	m.tokenExpiry = tokenLife{}
 }
 
 // InvalidateAccessToken clears the cached access token so that the next call
@@ -591,7 +621,7 @@ func (m *OAuth2TokenManager) InvalidateAccessToken() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.accessToken = ""
-	m.tokenExpiry = time.Time{}
+	m.tokenExpiry = tokenLife{}
 }
 
 // InvalidateRefusedToken clears the cached access token only when it is still
@@ -605,7 +635,7 @@ func (m *OAuth2TokenManager) InvalidateRefusedToken(refusedToken string) {
 	defer m.mu.Unlock()
 	if m.accessToken == refusedToken {
 		m.accessToken = ""
-		m.tokenExpiry = time.Time{}
+		m.tokenExpiry = tokenLife{}
 	}
 }
 
@@ -700,11 +730,11 @@ func (m *OAuth2TokenManager) fetchToken(ctx context.Context, tokenURL string, pa
 			/* Half the lifetime rounded up to whole seconds, capped at the margin:
 			 * the rule every SDK shares. */
 			margin := min(expirySafetyMargin, time.Duration((expiresIn+1)/2)*time.Second)
-			response.expiry = now.Add(lifetime - margin)
+			response.expiry = tokenLife{setAt: now, ttl: lifetime - margin}
 		} else {
 			/* Unparseable or non-positive expires_in: mark the token as
 			 * immediately stale so the next call refetches. */
-			response.expiry = now
+			response.expiry = tokenLife{setAt: now}
 		}
 	}
 

@@ -657,3 +657,7 @@ Test: `BetterDartCodegenTest.anEnumConstantNamedLikeAnInheritedMemberGetsASuffix
 ## Header values
 
 - Header values (#1102): `AbstractApiClient` refuses a control character other than tab (`Invalid value for header '<name>'`), then any code unit above 0x7F (`Header '<name>' contains a character outside visible ASCII; the value is not shown`), with `ArgumentError(message)`, never the value-carrying constructor. All twelve SDKs refuse the same values with the same text.
+
+## Call option headers (#1066)
+
+- The `headers` map of a call options class is stored as the caller passed it. The other SDKs copy it when the options are built, so a later change to the caller's map does not reach the call. Dart cannot: the options constructor is `const` (`const ListPetCatalogOptions(...)` is part of the public API and is used in the generated tests), and a `const` constructor cannot run code to copy a map. Dropping `const` would break every caller that writes `const`, so the divergence is forced by the language and is kept. A caller that needs the copy passes `Map.of(map)` or `Map.unmodifiable(map)` itself.

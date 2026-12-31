@@ -59,10 +59,10 @@ public class OAuth2TokenManager {
   @Nullable private String accessToken;
 
   /**
-   * The instant until which the token is served from the cache: the expiry minus the safety margin,
-   * or null when the server gave no lifetime.
+   * The monotonic reading, in nanoseconds, until which the token is served from the cache: the
+   * expiry minus the safety margin, or null when the server gave no lifetime.
    */
-  @Nullable private Instant tokenExpiry;
+  @Nullable private Long tokenExpiry;
 
   @Nullable private String refreshToken;
   private boolean exchanged;
@@ -183,7 +183,7 @@ public class OAuth2TokenManager {
       String access = token.accessToken().expose();
       accessToken = access.isEmpty() ? null : access;
       refreshToken = refresh == null ? null : refresh.expose();
-      tokenExpiry = token.expiresAt();
+      tokenExpiry = deadlineOf(token.expiresAt());
       exchanged = true;
       revoked = false;
     } finally {
@@ -236,6 +236,23 @@ public class OAuth2TokenManager {
     }
   }
 
+  /**
+   * The monotonic deadline of a wall-clock expiry, so that a step of the system clock cannot change
+   * when the token expires.
+   */
+  @Nullable
+  private Long deadlineOf(@Nullable Instant wallExpiry) {
+    return wallExpiry == null
+        ? null
+        : clock.nanoTime() + java.time.Duration.between(clock.instant(), wallExpiry).toNanos();
+  }
+
+  /** The wall-clock expiry a monotonic deadline stands for, for a token that is saved or shown. */
+  @Nullable
+  private Instant wallInstantOf(@Nullable Long deadline) {
+    return deadline == null ? null : clock.instant().plusNanos(deadline - clock.nanoTime());
+  }
+
   /** Hands the session to the listener; the caller holds the lock and the token is already kept. */
   private void notifyListener() {
     Consumer<OAuth2Token> listener = tokenListener;
@@ -245,7 +262,7 @@ public class OAuth2TokenManager {
           new OAuth2Token(
               new SecretString(access),
               refreshToken == null ? null : new SecretString(refreshToken),
-              tokenExpiry,
+              wallInstantOf(tokenExpiry),
               scopes));
     }
   }
@@ -399,7 +416,7 @@ public class OAuth2TokenManager {
     try {
       requireRunning();
       dropRefusedToken();
-      if (accessToken != null && (tokenExpiry == null || clock.instant().isBefore(tokenExpiry))) {
+      if (accessToken != null && (tokenExpiry == null || clock.nanoTime() - tokenExpiry < 0L)) {
         return accessToken;
       }
       requestToken(tokenUrl, withHeldRefreshToken(params), extraHeaders, refreshUrl);
@@ -514,7 +531,7 @@ public class OAuth2TokenManager {
     try {
       requireRunning();
       String previousAccessToken = accessToken;
-      Instant previousExpiry = tokenExpiry;
+      Long previousExpiry = tokenExpiry;
       String previousRefreshToken = refreshToken;
       boolean previousExchanged = exchanged;
       accessToken = null;
@@ -691,9 +708,9 @@ public class OAuth2TokenManager {
         long expiresIn = parseExpiresIn(json.get("expires_in"));
         if (expiresIn > 0L) {
           long marginSecs = Math.min(EXPIRY_SAFETY_MARGIN_SECONDS, (expiresIn + 1L) / 2L);
-          this.tokenExpiry = clock.instant().plusSeconds(expiresIn - marginSecs);
+          this.tokenExpiry = clock.nanoTime() + (expiresIn - marginSecs) * 1_000_000_000L;
         } else {
-          this.tokenExpiry = clock.instant();
+          this.tokenExpiry = clock.nanoTime();
         }
       } else {
         /* No lifetime given (RFC 6749 section 5.1 makes expires_in
@@ -753,7 +770,7 @@ public class OAuth2TokenManager {
    * from Salesforce). A lifetime above one year is clamped to one year.
    *
    * @param node the JSON node holding {@code expires_in}
-   * @return the parsed lifetime in seconds, or {@code 0} when unusable
+   * @return the parsed lifetime in seconds, or {@code 0} when it is missing, negative or malformed
    */
   static long parseExpiresIn(@Nullable JsonNode node) {
     Long seconds = parseSeconds(node);
@@ -761,23 +778,24 @@ public class OAuth2TokenManager {
   }
 
   /**
-   * {@link #parseExpiresIn} that tells a value that cannot be read, a missing, malformed or
-   * negative one, from a real zero.
+   * Parses a lifetime in seconds that is a whole number, a fraction (floored) or a plain decimal
+   * string.
    *
-   * @param node the JSON node holding a number of seconds
-   * @return the seconds, or {@code null} when unusable
+   * @param node the JSON node holding the value
+   * @return the seconds, a value above one year being one year, or {@code null} when the value is
+   *     missing, negative or malformed
    */
-  static @Nullable Long parseSeconds(@Nullable JsonNode node) {
+  @Nullable
+  static Long parseSeconds(@Nullable JsonNode node) {
     if (node == null || node.isNull()) {
       return null;
     }
     if (node.isIntegralNumber()) {
-      if (node.bigIntegerValue().signum() < 0) {
-        return null;
+      if (!node.canConvertToLong()) {
+        return node.bigIntegerValue().signum() > 0 ? MAX_EXPIRES_IN_SECONDS : null;
       }
-      return node.canConvertToLong()
-          ? Math.min(node.longValue(), MAX_EXPIRES_IN_SECONDS)
-          : MAX_EXPIRES_IN_SECONDS;
+      long value = node.longValue();
+      return value < 0 ? null : Math.min(value, MAX_EXPIRES_IN_SECONDS);
     }
     if (node.isFloatingPointNumber()) {
       double d = node.doubleValue();

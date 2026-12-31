@@ -25,8 +25,8 @@ class {{className}}({{baseClass}}):
 {{#pyOne.when.isBearer}}
 
     Instead of a static ``token`` you can pass ``token_provider``, a callable
-    that returns the current token and runs for every request; it replaces the
-    environment variable, and giving both raises ``ValueError``.
+    that returns the current token, or an awaitable of it, and runs for every request; it
+    replaces the environment variable, and giving both raises ``ValueError``.
 {{/pyOne.when.isBearer}}
 {{#pyOne.when.isApiKey}}
 
@@ -56,7 +56,7 @@ class {{className}}({{baseClass}}):
 {{/pyNoEnv}}
 {{/pyOne.parameters}}
 {{#pyOne.tokenProviderArgument}}
-        token_provider: Optional[Callable[[], str]] = None,
+        token_provider: Optional[Callable[[], Union[str, Awaitable[str]]]] = None,
 {{/pyOne.tokenProviderArgument}}
     ) -> None:
 {{#pyOne.when.isApiKey}}

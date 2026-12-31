@@ -764,6 +764,44 @@ An `ApiException` and every subclass carry the request that failed: `requestMeth
 
 When a body fails to decode inside a nested value, the error text ends with the path of the property, such as `items[2].price`.
 
+A call that handles its errors looks like this:
+
+```typescript file
+import {
+  ApiException,
+  ClientException,
+  Client,
+  NotFoundException,
+  ServerException,
+  OpenAPIException,
+  Adoption,
+} from "petstore-client";
+
+async function createAdoptionOrReport(
+  client: Client,
+  adoption: Adoption,
+): Promise<void> {
+  try {
+    const result = await client.adoptions.createAdoption(adoption);
+    console.log(result);
+  } catch (error) {
+    if (error instanceof NotFoundException) {
+      console.log(`Not found: ${error.message}`);
+    } else if (error instanceof ClientException) {
+      console.log(`Client error ${error.statusCode}: ${error.message}`);
+    } else if (error instanceof ServerException) {
+      console.log(`Server error: ${error.message}`);
+    } else if (error instanceof ApiException) {
+      console.log(`API error: ${error.message}`);
+    } else if (error instanceof OpenAPIException) {
+      console.log(`SDK error: ${error.message}`);
+    } else {
+      throw error;
+    }
+  }
+}
+```
+
 ### Operations with several success responses
 
 When an operation declares several 2xx responses with different schemas, it returns a union, and the body is decoded as the schema of the status code the server answered with, never by guessing from its shape. `isVariant()` tells which schema it holds and `asVariant()` reads it.

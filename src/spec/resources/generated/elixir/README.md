@@ -776,6 +776,39 @@ An `ApiException` and every other error of a response carry the request that fai
 
 When a body fails to decode inside a nested value, the error text ends with the path of the property, such as `items[2].price`.
 
+A call that handles its errors looks like this:
+
+```elixir file
+defmodule ErrorHandling do
+  def create_adoption_or_report(client, adoption, options \\ nil) do
+    case PetstoreClient.Api.AdoptionsApi.create_adoption(client.adoptions, adoption, options) do
+      {:ok, result} ->
+        IO.inspect(result)
+
+      {:error, %PetstoreClient.Errors.NotFoundException{} = e} ->
+        IO.puts("Not found: #{e.message}")
+
+      # Elixir has no inheritance: each error in the hierarchy above has a
+      # predicate that is true for it and for every error below it.
+      {:error, e} ->
+        cond do
+          PetstoreClient.Errors.ClientException.client_error?(e) ->
+            IO.puts("Client error #{e.status_code}: #{e.message}")
+
+          PetstoreClient.Errors.ServerException.server_error?(e) ->
+            IO.puts("Server error: #{e.message}")
+
+          PetstoreClient.Errors.OpenAPIException.open_api_error?(e) ->
+            IO.puts("SDK error: #{Exception.message(e)}")
+
+          true ->
+            IO.puts("Error: #{Exception.message(e)}")
+        end
+    end
+  end
+end
+```
+
 ### Operations with several success responses
 
 When an operation declares several 2xx responses with different schemas, it returns a union, and the body is decoded as the schema of the status code the server answered with, never by guessing from its shape. `<variant>?/1` tells which schema it holds and `as_<variant>/1` reads it.

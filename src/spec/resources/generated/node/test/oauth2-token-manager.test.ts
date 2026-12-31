@@ -213,6 +213,27 @@ describe("OAuth2TokenManager", () => {
     expect(held).toHaveLength(1);
   });
 
+  test("a cached token expires by elapsed time, so a step of the wall clock changes nothing", async () => {
+    mockClient.responseBody = JSON.stringify({
+      access_token: "token-1",
+      expires_in: 60,
+    });
+    const url = "https://auth.example.com/token";
+    const grant = { grant_type: "client_credentials" };
+
+    await tokenManager.getAccessToken(url, grant);
+
+    clock.stepWall(3_600_000);
+    clock.advance(1_000);
+    await tokenManager.getAccessToken(url, grant);
+    expect(mockClient.callCount).toBe(1);
+
+    clock.stepWall(-3_600_000);
+    clock.advance(30_000);
+    await tokenManager.getAccessToken(url, grant);
+    expect(mockClient.callCount).toBe(2);
+  });
+
   test("returns cached token when not expired", async () => {
     mockClient.responseBody = JSON.stringify({
       access_token: "token-1",
@@ -1984,6 +2005,14 @@ describe("OAuth2TokenManager", () => {
 });
 
 describe("OAuth2TokenManager expiry clock", () => {
+  /* Date.now follows a step of the system time, so the reading that never steps back is monotonic(). */
+  test("the default clock stays near the wall clock and never steps back", () => {
+    const first = systemClock.monotonic();
+    const second = systemClock.monotonic();
+    expect(second).toBeGreaterThanOrEqual(first);
+    expect(Math.abs(systemClock.now() - Date.now())).toBeLessThan(1000);
+  });
+
   test("the expiry clock never goes backwards between two reads", () => {
     const reads = Array.from({ length: 50 }, () => systemClock.monotonic());
     for (let index = 1; index < reads.length; index++) {
@@ -2674,6 +2703,23 @@ describe("OAuth2DeviceAuthorizationAuthenticator", () => {
     ]);
     await expect(auth.getAuthHeadersAsync()).rejects.toThrow(
       "Must call pollForToken() before making API requests",
+    );
+  });
+
+  test("a client id with a control character is refused when the device authenticator is built", () => {
+    expect(
+      () =>
+        new OAuth2DeviceAuthorizationAuthenticator(
+          "https://api.example.com",
+          "a\r\nb",
+          "https://auth.example.com/device",
+          "https://auth.example.com/token",
+          ["read"],
+        ),
+    ).toThrow(
+      new TypeError(
+        "OAuth2 client id must not contain CR, LF, or NUL characters",
+      ),
     );
   });
 

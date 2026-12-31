@@ -534,6 +534,42 @@ exception you built yourself.
 
 When a body fails to decode inside a nested value, the error text ends with the path of the property, such as `items[2].price`.
 
+A call that handles its errors looks like this:
+
+{{#kotlinClient.firstOperations}}```kotlin file
+import {{invokerPackage}}.{{clientClassName}}
+import {{invokerPackage}}.errors.ApiException
+import {{invokerPackage}}.errors.ClientException
+import {{invokerPackage}}.errors.NotFoundException
+import {{invokerPackage}}.errors.ServerException
+import {{invokerPackage}}.errors.{{rootErrorClassName}}
+{{#bodyModels}}
+import {{modelPackage}}.{{{.}}}
+{{/bodyModels}}
+{{#arguments}}
+{{#argument.decidedSlot.slotLines.optionsImport}}
+{{{.}}}
+{{/argument.decidedSlot.slotLines.optionsImport}}
+{{/arguments}}
+
+/* Operations are suspend functions, so they must be called from a coroutine. */
+suspend fun {{operation.operationId}}OrReport(client: {{clientClassName}}{{#arguments}}, {{argument.paramName}}: {{{argument.dataType}}}{{{argument.decidedSlot.slotText.nullMark}}}{{/arguments}}) {
+    try {
+        client.{{property}}.{{operation.operationId}}({{#arguments}}{{separator}}{{argument.paramName}}{{/arguments}})
+    } catch (e: NotFoundException) {
+        println("Not found: ${e.message}")
+    } catch (e: ClientException) {
+        println("Client error ${e.statusCode}: ${e.message}")
+    } catch (e: ServerException) {
+        println("Server error: ${e.message}")
+    } catch (e: ApiException) {
+        println("API error: ${e.message}")
+    } catch (e: {{rootErrorClassName}}) {
+        println("SDK error (serialization or OAuth2): ${e.message}")
+    }
+}
+```{{/kotlinClient.firstOperations}}
+
 ### Operations with several success responses
 
 When an operation declares several 2xx responses with different schemas, it returns a union, and the body is decoded as the schema of the status code the server answered with, never by guessing from its shape. `asVariant()` reads it, and is `null` when it holds another schema.

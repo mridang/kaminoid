@@ -97,7 +97,13 @@ type OpenIdConnectAuthenticator struct {
 const idTokenClockSkew = 60 * time.Second
 
 // NewOpenIdConnectAuthenticator creates a new OpenID Connect authenticator.
-func NewOpenIdConnectAuthenticator(host, openIDConnectURL, clientID, clientSecret, redirectURI string, scopes []string) *OpenIdConnectAuthenticator {
+func NewOpenIdConnectAuthenticator(host, openIDConnectURL, clientID, clientSecret, redirectURI string, scopes []string) (*OpenIdConnectAuthenticator, error) {
+	if strings.ContainsAny(clientID, "\r\n\x00") {
+		return nil, ErrOAuth2ClientIDControlChar
+	}
+	if strings.ContainsAny(clientSecret, "\r\n\x00") {
+		return nil, ErrOAuth2ClientSecretControlChar
+	}
 	return &OpenIdConnectAuthenticator{
 		BaseAuthenticator: auth.NewBaseAuthenticator(),
 		host:             host,
@@ -107,7 +113,7 @@ func NewOpenIdConnectAuthenticator(host, openIDConnectURL, clientID, clientSecre
 		redirectURI:      redirectURI,
 		scopes:           withOpenIDScope(scopes),
 		discovering:      make(chan struct{}, 1),
-	}
+	}, nil
 }
 
 // withOpenIDScope puts "openid" first and drops any repeat: OpenID Connect Core 3.1.2.1
@@ -554,12 +560,15 @@ func (a *OpenIdConnectAuthenticator) discover(ctx context.Context) (*OAuth2Autho
 	}
 
 	maxAge := time.Duration(parseDiscoveryMaxAge(resp.Headers)) * time.Second
-	fresh := NewOAuth2AuthorizationCodeAuthenticator(
+	fresh, err := NewOAuth2AuthorizationCodeAuthenticator(
 		a.host, a.clientID, a.clientSecret,
 		discovery.AuthorizationEndpoint,
 		discovery.TokenEndpoint,
 		a.redirectURI, a.scopes, "",
 	)
+	if err != nil {
+		return nil, err
+	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	/* Rediscovery refreshes the endpoints only. The tokens already obtained, and

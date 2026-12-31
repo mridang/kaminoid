@@ -26,6 +26,7 @@ use petstore::auth::oauth::{
 };
 use petstore::auth::Authenticator;
 use petstore::auth::HttpAwareAuthenticator;
+use petstore::ConfigurationException;
 use raw_server::RawServer;
 
 struct FakeApiClient {
@@ -109,6 +110,49 @@ fn create_authenticator() -> OAuth2ClientCredentialsAuthenticator {
         "https://auth.example.com/token",
         vec!["read".to_string(), "write".to_string()],
     )
+    .expect("valid client credentials")
+}
+
+#[test]
+fn an_empty_client_id_or_client_secret_is_refused_when_the_authenticator_is_built() {
+    for (id, secret) in [("", "secret"), ("id", ""), ("", "")] {
+        let refused = OAuth2ClientCredentialsAuthenticator::new(
+            "https://api.example.com",
+            id,
+            secret,
+            "https://auth.example.com/token",
+            vec!["read".to_string()],
+        );
+        assert!(
+            matches!(&refused, Err(ConfigurationException::InvalidArgument(text)) if text == "OAuth2 client credentials need both a client id and a client secret"),
+            "{:?}",
+            refused.err()
+        );
+    }
+}
+
+#[test]
+fn a_client_id_or_client_secret_with_a_control_character_is_refused_when_the_authenticator_is_built(
+) {
+    for (id, secret, credential) in [
+        ("a\r\nb", "secret", "client id"),
+        ("id", "a\nb", "client secret"),
+        ("id", "a\0b", "client secret"),
+    ] {
+        let refused = OAuth2ClientCredentialsAuthenticator::new(
+            "https://api.example.com",
+            id,
+            secret,
+            "https://auth.example.com/token",
+            vec!["read".to_string()],
+        );
+        let expected = format!("OAuth2 {credential} must not contain CR, LF, or NUL characters");
+        assert!(
+            matches!(&refused, Err(ConfigurationException::InvalidArgument(text)) if *text == expected),
+            "{:?}",
+            refused.err()
+        );
+    }
 }
 
 // The token body is written in the canonical key order on every run, whatever
@@ -251,7 +295,8 @@ async fn one_token_is_requested_and_cached_per_scope_set() {
         "cs",
         "https://auth.example.com/token",
         vec!["base".to_string()],
-    );
+    )
+    .expect("valid client credentials");
     configured.set_api_client(client.clone());
 
     let sets: [&[&str]; 6] = [
@@ -313,7 +358,8 @@ async fn the_token_request_body_keeps_tilde_literal_and_percent_encodes_reserved
         "secret",
         "https://auth.example.com/token",
         vec!["read".to_string()],
-    );
+    )
+    .expect("valid client credentials");
     auth.set_api_client(client.clone());
 
     auth.auth_headers().await;
@@ -344,6 +390,7 @@ async fn basic_auth_url_encodes_client_id_and_secret() {
         "https://auth.example.com/token",
         vec!["read".to_string()],
     )
+    .expect("valid client credentials")
     .with_client_auth_method(ClientAuthMethod::Basic);
     auth.set_api_client(client.clone());
 
@@ -404,7 +451,13 @@ fn a_client_credentials_authenticator_refuses_a_missing_client_id_or_secret() {
 /// one gives no token.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_client_credentials_authenticator_refuses_a_missing_token_url() {
-    let build: fn(&str, &str, &str, &str, Vec<String>) -> OAuth2ClientCredentialsAuthenticator =
+    let build: fn(
+        &str,
+        &str,
+        &str,
+        &str,
+        Vec<String>,
+    ) -> Result<OAuth2ClientCredentialsAuthenticator, ConfigurationException> =
         OAuth2ClientCredentialsAuthenticator::new;
 
     let mut auth = build(
@@ -413,7 +466,8 @@ async fn a_client_credentials_authenticator_refuses_a_missing_token_url() {
         "my-client-secret",
         "",
         Vec::new(),
-    );
+    )
+    .expect("valid client credentials");
     auth.set_api_client(Arc::new(petstore::DefaultApiClient::new(None)));
 
     auth.try_auth_headers()
@@ -558,6 +612,7 @@ async fn basic_auth_keeps_the_unreserved_tilde_literal_and_percent_encodes_reser
         "https://auth.example.com/token",
         vec!["read".to_string()],
     )
+    .expect("valid client credentials")
     .with_client_auth_method(ClientAuthMethod::Basic);
     auth.set_api_client(client.clone());
 
@@ -893,7 +948,8 @@ async fn an_error_from_the_token_listener_on_renewal_after_a_401_reaches_the_cal
         "sec",
         &server.url("/token"),
         vec![],
-    );
+    )
+    .expect("valid client credentials");
     auth.set_token_listener(Some(Arc::new(|token| {
         Box::pin(async move {
             tokio::task::yield_now().await;
@@ -938,7 +994,8 @@ async fn a_call_cancelled_while_it_waits_for_a_token_raises_the_cancellation_err
         "sec",
         &server.url("/token"),
         vec![],
-    );
+    )
+    .expect("valid client credentials");
     let client = Arc::new(petstore::Client::new(Box::new(auth), None));
 
     let first = {

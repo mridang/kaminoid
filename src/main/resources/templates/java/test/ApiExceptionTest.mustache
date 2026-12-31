@@ -747,8 +747,9 @@ class ApiExceptionTest {
             assertNull(error.getEnclosingClass(), error.getName());
             assertTrue({{rootErrorClassName}}.class.isAssignableFrom(error), error.getName());
         }
-    }    @Test
+    }
 
+    @Test
     @DisplayName("an error is retryable exactly for the statuses the client retries")
     void anErrorIsRetryableExactlyForTheStatusesTheClientRetries() {
         for (int status : new int[] {408, 409, 429, 500, 502, 503, 504, 599}) {
@@ -918,7 +919,9 @@ class ApiExceptionTest {
             assertNull(error.getEnclosingClass(), error.getName());
             assertTrue({{rootErrorClassName}}.class.isAssignableFrom(error), error.getName());
         }
-    }    @Test
+    }
+
+    @Test
     @DisplayName("an empty error message renders the default text like a missing one")
     void anEmptyErrorMessageRendersTheDefaultTextLikeAMissingOne() {
         ApiException empty = new ApiException(0, "", null, null);

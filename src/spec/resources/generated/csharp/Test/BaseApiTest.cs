@@ -4683,6 +4683,30 @@ public class BaseApiTest
         }
     }
 
+    [Fact(
+        DisplayName = "a number and a boolean sent as text/plain are written in their canonical text"
+    )]
+    public async global::System.Threading.Tasks.Task ANumberAndABooleanSentAsTextPlainAreWrittenInTheirCanonicalText()
+    {
+        foreach (
+            var (value, text) in new (object, string)[] { (1.0, "1.0"), (42, "42"), (true, "true") }
+        )
+        {
+            var client = new CapturingApiClient();
+            var testApi = new TestableApi(client, "http://localhost");
+            await testApi.CallAsync<object>(
+                "POST",
+                "/test/echo",
+                new Dictionary<string, object?>(),
+                new Dictionary<string, string>(),
+                value,
+                ["application/json"],
+                "text/plain"
+            );
+            Assert.Equal(text, client.CapturedBody!.ToString());
+        }
+    }
+
     [Fact(DisplayName = "skips deserialization for non json content type")]
     public async global::System.Threading.Tasks.Task SkipsDeserializationForNonJsonContentType()
     {
@@ -6456,6 +6480,29 @@ public class BaseApiTest
             ],
             asked
         );
+    }
+
+    [Fact(DisplayName = "a callback that returns no authenticator is refused by name")]
+    public async global::System.Threading.Tasks.Task ACallbackThatReturnsNoAuthenticatorIsRefusedByName()
+    {
+        /* The static return type refuses any other value, so the callback returns a null task here. */
+        using var api = new ChallengingApi(request =>
+            Accepting(request, "new", 401, StepUpChallenge)
+        );
+        var authenticator = new BearerAuthenticator(ChallengingApi.Host, "old");
+        authenticator.SetChallengeCallback(
+            (challenge, call, authServer, cancellationToken) => null!
+        );
+
+        ArgumentException refused = await Assert.ThrowsAsync<ArgumentException>(() =>
+            GetItemAsync(api, authenticator)
+        );
+
+        Assert.Equal(
+            "The challenge callback must return an authenticator or null",
+            refused.Message
+        );
+        Assert.Equal(["Bearer old"], api.Sent("/items/7"));
     }
 
     [Fact(DisplayName = "a callback that gives nothing leaves the error and sends nothing more")]

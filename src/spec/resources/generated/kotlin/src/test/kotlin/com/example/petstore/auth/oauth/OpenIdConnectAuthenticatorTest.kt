@@ -104,6 +104,31 @@ class OpenIdConnectAuthenticatorTest {
         )
 
     @Test
+    @DisplayName("a client id or client secret with a control character is refused when the authenticator is built")
+    fun aClientIdOrClientSecretWithAControlCharacterIsRefusedWhenTheAuthenticatorIsBuilt() {
+        for (
+        (id, secret, credential) in
+        listOf(
+            Triple("a\r\nb", "secret", "client id"),
+            Triple("id", "a\nb", "client secret"),
+        )
+        ) {
+            val refused =
+                org.junit.jupiter.api.Assertions.assertThrowsExactly(IllegalArgumentException::class.java) {
+                    OpenIdConnectAuthenticator(
+                        host = "https://api.example.com",
+                        openIdConnectUrl = "https://auth.example.com/.well-known/openid-configuration",
+                        clientId = id,
+                        clientSecret = secret,
+                        redirectUri = "https://app.example.com/callback",
+                        scopes = listOf("openid"),
+                    )
+                }
+            assertEquals("OAuth2 $credential must not contain CR, LF, or NUL characters", refused.message)
+        }
+    }
+
+    @Test
     @DisplayName("builds authorization url from discovery")
     fun buildsAuthorizationUrlFromDiscovery() {
         val client = FakeApiClient()

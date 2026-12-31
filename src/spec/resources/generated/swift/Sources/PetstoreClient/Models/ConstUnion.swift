@@ -140,7 +140,13 @@ public struct ConstUnion: Codable, @unchecked Sendable {
     case let encodable as Encodable:
       try encodable.encode(to: encoder)
     default:
-      try container.encodeNil()
+      throw EncodingError.invalidValue(
+        self,
+        EncodingError.Context(
+          codingPath: encoder.codingPath,
+          debugDescription: "ConstUnion holds no value and cannot be encoded"
+        )
+      )
     }
   }
 

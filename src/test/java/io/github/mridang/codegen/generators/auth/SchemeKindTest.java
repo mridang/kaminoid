@@ -21,15 +21,13 @@ class SchemeKindTest {
   }
 
   @Test
-  void onlyTheStaticCredentialKindsValidateAtConstruction() {
+  void everyKindValidatesItsCredentialsAtConstruction() {
     final EnumSet<SchemeKind> validating = EnumSet.noneOf(SchemeKind.class);
     for (final SchemeKind kind : SchemeKind.values()) {
       if (kind.validatesCredentials()) {
         validating.add(kind);
       }
     }
-    assertEquals(
-        EnumSet.of(SchemeKind.BASIC, SchemeKind.BEARER, SchemeKind.DIGEST, SchemeKind.API_KEY),
-        validating);
+    assertEquals(EnumSet.allOf(SchemeKind.class), validating);
   }
 }

@@ -683,6 +683,25 @@ public class EventStreamTest
     }
 
     [Fact(
+        DisplayName = "reading an event stream that the caller closed ends it with no more items"
+    )]
+    public async global::System.Threading.Tasks.Task ReadingAnEventStreamThatTheCallerClosedEndsItWithNoMoreItems()
+    {
+        /* A disposed System.IO.Stream throws ObjectDisposedException, so the caller closes the typed stream here. */
+        Script script = new("data: a\n\ndata: b\n\n");
+        SseStream<string> stream = await SseAsync(script, Fast());
+        Assert.Equal("a", (await stream.AdvanceAsync(default))!.Data);
+        await stream.DisposeAsync();
+        Assert.Null(await stream.AdvanceAsync(default));
+        Assert.Single(script.LastIds);
+
+        JsonLinesStream<string> lines = new(Bytes("a\nb\n"), line => line, 1024, "GET", "/items");
+        Assert.True(await lines.MoveNextAsync(default));
+        await lines.DisposeAsync();
+        Assert.False(await lines.MoveNextAsync(default));
+    }
+
+    [Fact(
         DisplayName = "an SSE event with an empty data buffer is not delivered but its id is kept"
     )]
     public async global::System.Threading.Tasks.Task AnSSEEventWithAnEmptyDataBufferIsNotDeliveredButItsIdIsKept()

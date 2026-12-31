@@ -620,6 +620,23 @@ void main() {
       expect(await lines.toList(), isEmpty);
     });
 
+    test('reading an event stream that the caller closed ends it with no more items', () async {
+      final source = StreamController<List<int>>()..add(utf8.encode('data: a\n\n'));
+      final bytes = ByteStream(
+        statusCode: 200,
+        headers: ResponseHeaders.fromMap({'content-type': 'text/event-stream'}),
+        source: source.stream,
+      );
+      final parser = SseParser(bytes, 1024);
+
+      expect((await parser.next())?.data, equals('a'));
+      source.add(utf8.encode('data: b\n\n'));
+      await bytes.close();
+
+      expect(await parser.next(), isNull);
+      expect(await parser.next(), isNull);
+    });
+
     test('the text form of an event shows its name and id and never its data', () {
       const event = ServerSentEvent<String>(
         id: '7',

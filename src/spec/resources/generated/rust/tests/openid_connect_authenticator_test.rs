@@ -259,6 +259,7 @@ fn authenticator_at(discovery_url: &str) -> OpenIdConnectAuthenticator {
         "https://app.example.com/callback",
         vec!["openid".to_string(), "profile".to_string()],
     )
+    .expect("a valid authenticator")
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -305,7 +306,8 @@ async fn the_authorization_url_always_requests_the_openid_scope_once() {
             "my-client-secret",
             "https://app.example.com/callback",
             scopes.clone(),
-        );
+        )
+        .expect("a valid authenticator");
         auth.set_api_client(client.clone());
 
         let url = auth
@@ -389,7 +391,8 @@ async fn discovery_follows_a_redirect_and_carries_none_of_the_transport_default_
         "my-client-secret",
         "https://app.example.com/callback",
         vec!["openid".to_string()],
-    );
+    )
+    .expect("a valid authenticator");
     auth.set_api_client(client);
 
     let url = auth
@@ -437,7 +440,8 @@ async fn a_discovery_request_answered_with_a_503_is_retried_and_the_authorizatio
         "my-client-secret",
         "https://app.example.com/callback",
         vec!["openid".to_string()],
-    );
+    )
+    .expect("a valid authenticator");
     auth.set_api_client(Arc::new(DefaultApiClient::new(Some(transport))));
 
     let url = auth
@@ -1105,7 +1109,8 @@ async fn a_call_waiting_for_discovery_leaves_when_its_own_cancellation_fires() {
         "my-client-secret",
         "https://app.example.com/callback",
         vec!["openid".to_string()],
-    );
+    )
+    .expect("a valid client id");
     auth.restore_token(OAuth2Token {
         access_token: SecretString::new("saved"),
         refresh_token: None,
@@ -1986,6 +1991,30 @@ async fn a_rejected_id_token_leaves_no_session_behind() {
         "{}",
         error
     );
+}
+
+#[test]
+fn a_client_id_or_client_secret_with_a_control_character_is_refused_when_the_authenticator_is_built(
+) {
+    for (id, secret, credential) in [
+        ("a\r\nb", "my-client-secret", "client id"),
+        ("my-client-id", "a\nb", "client secret"),
+    ] {
+        let refused = OpenIdConnectAuthenticator::new(
+            "https://api.example.com",
+            "https://auth.example.com/.well-known/openid-configuration",
+            id,
+            secret,
+            "https://app.example.com/callback",
+            vec!["openid".to_string(), "profile".to_string()],
+        );
+        let expected = format!("OAuth2 {credential} must not contain CR, LF, or NUL characters");
+        assert!(
+            matches!(&refused, Err(ConfigurationException::InvalidArgument(text)) if *text == expected),
+            "{:?}",
+            refused.err()
+        );
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]

@@ -1084,13 +1084,13 @@ func petstore/pkg/auth/oauth.NewBrowserAuthImplicitAuthenticator(string, string)
 func petstore/pkg/auth/oauth.NewDeviceAuthDeviceAuthorizationAuthenticator(string, string) (*petstore/pkg/auth/oauth.DeviceAuthDeviceAuthorizationAuthenticator, error)
 func petstore/pkg/auth/oauth.NewLegacyAuthPasswordAuthenticator(string, string, string, string, string) (*petstore/pkg/auth/oauth.LegacyAuthPasswordAuthenticator, error)
 func petstore/pkg/auth/oauth.NewMachineAuthClientCredentialsAuthenticator(string, string, string) (*petstore/pkg/auth/oauth.MachineAuthClientCredentialsAuthenticator, error)
-func petstore/pkg/auth/oauth.NewOAuth2AuthorizationCodeAuthenticator(string, string, string, string, string, string, []string, string) *petstore/pkg/auth/oauth.OAuth2AuthorizationCodeAuthenticator
-func petstore/pkg/auth/oauth.NewOAuth2ClientCredentialsAuthenticator(string, string, string, string, []string) *petstore/pkg/auth/oauth.OAuth2ClientCredentialsAuthenticator
-func petstore/pkg/auth/oauth.NewOAuth2DeviceAuthorizationAuthenticator(string, string, string, string, []string, string) *petstore/pkg/auth/oauth.OAuth2DeviceAuthorizationAuthenticator
-func petstore/pkg/auth/oauth.NewOAuth2ImplicitAuthenticator(string, string, string, []string) *petstore/pkg/auth/oauth.OAuth2ImplicitAuthenticator
-func petstore/pkg/auth/oauth.NewOAuth2PasswordAuthenticator(string, string, string, string, string, string, []string, string) *petstore/pkg/auth/oauth.OAuth2PasswordAuthenticator
+func petstore/pkg/auth/oauth.NewOAuth2AuthorizationCodeAuthenticator(string, string, string, string, string, string, []string, string) (*petstore/pkg/auth/oauth.OAuth2AuthorizationCodeAuthenticator, error)
+func petstore/pkg/auth/oauth.NewOAuth2ClientCredentialsAuthenticator(string, string, string, string, []string) (*petstore/pkg/auth/oauth.OAuth2ClientCredentialsAuthenticator, error)
+func petstore/pkg/auth/oauth.NewOAuth2DeviceAuthorizationAuthenticator(string, string, string, string, []string, string) (*petstore/pkg/auth/oauth.OAuth2DeviceAuthorizationAuthenticator, error)
+func petstore/pkg/auth/oauth.NewOAuth2ImplicitAuthenticator(string, string, string, []string) (*petstore/pkg/auth/oauth.OAuth2ImplicitAuthenticator, error)
+func petstore/pkg/auth/oauth.NewOAuth2PasswordAuthenticator(string, string, string, string, string, string, []string, string) (*petstore/pkg/auth/oauth.OAuth2PasswordAuthenticator, error)
 func petstore/pkg/auth/oauth.NewOAuth2TokenManager() *petstore/pkg/auth/oauth.OAuth2TokenManager
-func petstore/pkg/auth/oauth.NewOpenIdConnectAuthenticator(string, string, string, string, string, []string) *petstore/pkg/auth/oauth.OpenIdConnectAuthenticator
+func petstore/pkg/auth/oauth.NewOpenIdConnectAuthenticator(string, string, string, string, string, []string) (*petstore/pkg/auth/oauth.OpenIdConnectAuthenticator, error)
 func petstore/pkg/auth/oauth.NewPartnerAuthClientCredentialsAuthenticator(string, string, string) (*petstore/pkg/auth/oauth.PartnerAuthClientCredentialsAuthenticator, error)
 func petstore/pkg/auth/oauth.NewPkceAuthAuthorizationCodeAuthenticator(string, string, string, string) (*petstore/pkg/auth/oauth.PkceAuthAuthorizationCodeAuthenticator, error)
 func petstore/pkg/auth/oauth.NewPkceAuthImplicitAuthenticator(string, string) (*petstore/pkg/auth/oauth.PkceAuthImplicitAuthenticator, error)
@@ -5832,6 +5832,11 @@ var petstore/pkg/auth/oauth.ErrApiClientNotInjected error
 var petstore/pkg/auth/oauth.ErrAuthCodeEmpty error
 var petstore/pkg/auth/oauth.ErrAuthCodeNotExchanged error
 var petstore/pkg/auth/oauth.ErrDeviceTokenNotPolled error
+var petstore/pkg/auth/oauth.ErrEmptyClientCredentials error
 var petstore/pkg/auth/oauth.ErrInsecureDiscoveryURL error
 var petstore/pkg/auth/oauth.ErrInvalidAccessToken error
 var petstore/pkg/auth/oauth.ErrNoRevocationURL error
+var petstore/pkg/auth/oauth.ErrOAuth2ClientIDControlChar error
+var petstore/pkg/auth/oauth.ErrOAuth2ClientSecretControlChar error
+var petstore/pkg/auth/oauth.ErrOAuth2PasswordControlChar error
+var petstore/pkg/auth/oauth.ErrOAuth2UsernameControlChar error

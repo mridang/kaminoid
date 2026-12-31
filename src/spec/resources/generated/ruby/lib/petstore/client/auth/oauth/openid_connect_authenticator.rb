@@ -47,6 +47,12 @@ module Petstore::Client
         # @param scopes [Array<String>] requested scopes
         def initialize(host, openid_connect_url, client_id, client_secret, redirect_uri, scopes)
           super()
+          [['client id', client_id], ['client secret', client_secret]].each do |credential, value|
+            next unless value.to_s.match?(/[\r\n\x00]/)
+
+            raise ArgumentError, "OAuth2 #{credential} must not contain CR, LF, or NUL characters"
+          end
+
           @host = host
           @openid_connect_url = openid_connect_url
           @client_id = client_id

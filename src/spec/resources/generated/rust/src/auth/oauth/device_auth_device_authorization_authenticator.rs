@@ -46,7 +46,7 @@ impl DeviceAuthDeviceAuthorizationAuthenticator {
             "https://auth.example.com/oauth/token",
             vec!["pets:read".to_string(), "pets:write".to_string()],
             "",
-        )))
+        )?))
     }
 }
 

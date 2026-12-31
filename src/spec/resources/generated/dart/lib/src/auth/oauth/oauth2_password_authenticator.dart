@@ -63,7 +63,20 @@ class OAuth2PasswordAuthenticator extends BaseAuthenticator
        _password = password,
        _scopes = scopes,
        _clientAuthMethod = clientAuthMethod,
-       _tokenManager = OAuth2TokenManager();
+       _tokenManager = OAuth2TokenManager() {
+    for (final (credential, value) in [
+      ('client id', clientId),
+      ('client secret', clientSecret),
+      ('username', username),
+      ('password', password),
+    ]) {
+      if (value.contains(RegExp(r'[\r\n\x00]'))) {
+        throw ArgumentError(
+          'OAuth2 $credential must not contain CR, LF, or NUL characters',
+        );
+      }
+    }
+  }
 
   @override
   String host() => _host;

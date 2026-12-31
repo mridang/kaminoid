@@ -2375,14 +2375,14 @@ class BaseApi
 
     /**
      * The text of a form field or of its name. Bytes that are not UTF-8, such as a lone surrogate, are
-     * refused and not sent.
+     * refused: percent-encoded byte by byte they would send different data.
      *
      * @throws SerializationException when the text is not valid UTF-8
      */
     private static function utf8FormText(string $text): string
     {
         if (!mb_check_encoding($text, 'UTF-8')) {
-            throw new SerializationException('A form field holds text that is not valid UTF-8');
+            throw new SerializationException('A form field is not valid Unicode');
         }
 
         return $text;
@@ -2579,7 +2579,8 @@ class BaseApi
         }
 
         if ($contentType === 'text/plain') {
-            return is_string($body) ? $body : ObjectSerializer::stringify($body);
+            /* The shared stringify writes a bool as `true` and a date and a number in their canonical form. */
+            return ObjectSerializer::stringify($body);
         }
 
         if ($contentType === 'application/x-www-form-urlencoded') {

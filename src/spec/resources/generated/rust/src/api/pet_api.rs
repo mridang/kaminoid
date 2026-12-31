@@ -2583,7 +2583,7 @@ impl PetApi {
             multipart.push((
                 "caption".to_string(),
                 MultipartValue::encoded(
-                    MultipartValue::Text(object_serializer::stringify(val)),
+                    MultipartValue::Text(object_serializer::stringify(val)?),
                     Some("text/markdown"),
                     &[("X-Caption-Format", r#"commonmark"#)],
                 ),
@@ -2805,7 +2805,7 @@ impl PetApi {
             multipart.push((
                 "note".to_string(),
                 MultipartValue::encoded_chosen(
-                    MultipartValue::Text(object_serializer::stringify(val)),
+                    MultipartValue::Text(object_serializer::stringify(val)?),
                     Some("text/plain".to_string()),
                     value_serializer::part_headers(
                         "note",
@@ -3118,7 +3118,7 @@ impl PetApi {
             if let Some(ref val) = opts.api_key {
                 if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
                     "api_key",
-                    Some(&object_serializer::stringify(val)),
+                    Some(&object_serializer::stringify(val)?),
                     None,
                     "cookie",
                     "string",
@@ -6255,7 +6255,7 @@ impl PetApi {
         }
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "session",
-            Some(&object_serializer::stringify(&opts.session)),
+            Some(&object_serializer::stringify(&opts.session)?),
             None,
             "cookie",
             "string",
@@ -12104,37 +12104,37 @@ self.record_pet_catalog_entry_prepared_call(
         if let Some(ref val) = opts.document_type {
             multipart.push((
                 "documentType".to_string(),
-                MultipartValue::Text(object_serializer::stringify(val)),
+                MultipartValue::Text(object_serializer::stringify(val)?),
             ));
         }
         if let Some(ref val) = opts.notes {
             multipart.push((
                 "notes".to_string(),
-                MultipartValue::Text(object_serializer::stringify(val)),
+                MultipartValue::Text(object_serializer::stringify(val)?),
             ));
         }
         if let Some(ref val) = opts.is_primary {
             multipart.push((
                 "isPrimary".to_string(),
-                MultipartValue::Text(object_serializer::stringify(val)),
+                MultipartValue::Text(object_serializer::stringify(val)?),
             ));
         }
         if let Some(ref val) = opts.page_count {
             multipart.push((
                 "pageCount".to_string(),
-                MultipartValue::Text(object_serializer::stringify(val)),
+                MultipartValue::Text(object_serializer::stringify(val)?),
             ));
         }
         if let Some(ref val) = opts.taken_at {
             multipart.push((
                 "takenAt".to_string(),
-                MultipartValue::Text(object_serializer::stringify(val)),
+                MultipartValue::Text(object_serializer::stringify(val)?),
             ));
         }
         if let Some(ref val) = opts.swatch {
             multipart.push((
                 "swatch".to_string(),
-                MultipartValue::Text(object_serializer::stringify(val)),
+                MultipartValue::Text(object_serializer::stringify(val)?),
             ));
         }
         let request_body: Option<Vec<u8>> = None;

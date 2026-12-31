@@ -45,6 +45,12 @@ open class OAuth2DeviceAuthorizationAuthenticator(
     private val refreshUrl: String? = null,
 ) : BaseAuthenticator(), HttpAwareAuthenticator {
 
+    init {
+        require(clientId.none { it == '\r' || it == '\n' || it == '\u0000' }) {
+            "OAuth2 client id must not contain CR, LF, or NUL characters"
+        }
+    }
+
     /**
      * The answer of the device authorization endpoint (RFC 8628 section 3.2).
      *
@@ -184,6 +190,7 @@ open class OAuth2DeviceAuthorizationAuthenticator(
         val complete = json["verification_uri_complete"] as? JsonPrimitive
         val verificationUriComplete =
             if (complete != null && complete.isString && complete.content.isNotEmpty()) complete.content else null
+        // A missing, negative or malformed interval is the default of 5 seconds (D403).
         val interval = tokenManager.parseSeconds(json["interval"]) ?: DEFAULT_INTERVAL_SECONDS
         return DeviceAuthorization(
             deviceCode,

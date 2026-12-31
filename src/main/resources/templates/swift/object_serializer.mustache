@@ -886,7 +886,7 @@ internal enum ObjectSerializer {
     /// wire value. Nil returns the empty string. This is the canonical
     /// type-conversion method used by all parameter encoding helpers and by
     /// ``ValueSerializer`` for transport formatting.
-    static func stringify(_ value: Any?) -> String {
+    static func stringify(_ value: Any?) throws -> String {
         guard let value = value else { return "" }
 
         switch value {
@@ -905,8 +905,15 @@ internal enum ObjectSerializer {
         case let int64 as Int64:
             return "\(int64)"
         case let float as Float:
+            /* NaN and the infinities are no value of a parameter, as they are none of a JSON body. */
+            guard float.isFinite else {
+                throw SerializationException(message: "Non-finite float value '\(float)' is not permitted by RFC 8259")
+            }
             return "\(float)"
         case let double as Double:
+            guard double.isFinite else {
+                throw SerializationException(message: "Non-finite double value '\(double)' is not permitted by RFC 8259")
+            }
             return "\(double)"
         case let rawString as any RawRepresentable where rawString.rawValue is String:
             /* Named ($ref) enums are `enum X: String`; emit the declared wire
@@ -971,8 +978,8 @@ internal enum ObjectSerializer {
     }
 
     /// Convert a value to a string suitable for use as a URL path parameter.
-    static func toPathValue(_ value: Any?) -> String {
-        return stringify(value)
+    static func toPathValue(_ value: Any?) throws -> String {
+        return try stringify(value)
     }
 
     /// Encodes a `Duration` as a canonical protobuf-JSON duration literal
@@ -1077,48 +1084,48 @@ internal enum ObjectSerializer {
 
     /// Convert a value to a representation suitable for use as a query parameter.
     /// For collections, joins using the specified collection format delimiter.
-    static func toQueryValue(_ value: Any?, collectionFormat: String = "") -> Any? {
+    static func toQueryValue(_ value: Any?, collectionFormat: String = "") throws -> Any? {
         guard let value = value else { return nil }
 
         if let items = value as? [String] {
             return joinCollection(items, collectionFormat: collectionFormat)
         }
         if let items = value as? [Any] {
-            let strItems = items.map { stringify($0) }
+            let strItems = try items.map { try stringify($0) }
             return joinCollection(strItems, collectionFormat: collectionFormat)
         }
-        return stringify(value)
+        return try stringify(value)
     }
 
     /// Convert a value to a string suitable for use as an HTTP header value.
-    static func toHeaderValue(_ value: Any?) -> String {
+    static func toHeaderValue(_ value: Any?) throws -> String {
         guard let value = value else { return "" }
 
         if let items = value as? [String] {
             return items.joined(separator: ",")
         }
         if let items = value as? [Any] {
-            return items.map { stringify($0) }.joined(separator: ",")
+            return try items.map { try stringify($0) }.joined(separator: ",")
         }
-        return stringify(value)
+        return try stringify(value)
     }
 
     /// Convert a value to a string suitable for use as an HTTP cookie value.
     /// Cookie values follow the same encoding rules as header values.
-    static func toCookieValue(_ value: Any?) -> String {
-        return toHeaderValue(value)
+    static func toCookieValue(_ value: Any?) throws -> String {
+        return try toHeaderValue(value)
     }
 
     /// Convert a value to a representation suitable for use as a form parameter.
-    static func toFormValue(_ value: Any?) -> String {
-        return stringify(value)
+    static func toFormValue(_ value: Any?) throws -> String {
+        return try stringify(value)
     }
 
     /// Attempts to interpret a value as an array, returning each element
     /// stringified. Returns nil when the value is not an array (so the caller
     /// can fall back to scalar encoding). Nil array elements are dropped so an
     /// optional-typed array never emits an empty entry.
-    static func toStringList(_ value: Any?) -> [String]? {
+    static func toStringList(_ value: Any?) throws -> [String]? {
         if let items = value as? [String] {
             return items
         }
@@ -1126,10 +1133,10 @@ internal enum ObjectSerializer {
             return items.compactMap { $0 }
         }
         if let items = value as? [Any?] {
-            return items.compactMap { $0.map { stringify($0) } }
+            return try items.compactMap { try $0.map { try stringify($0) } }
         }
         if let items = value as? [Any] {
-            return items.map { stringify($0) }
+            return try items.map { try stringify($0) }
         }
         return nil
     }

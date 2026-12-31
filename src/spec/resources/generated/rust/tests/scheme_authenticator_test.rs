@@ -958,7 +958,7 @@ mod pet_store_bearer_authenticator {
         let auth = with_variables(&set_all(), || {
             PetStoreBearerAuthenticator::with_token_provider(
                 "https://api.example.com",
-                std::sync::Arc::new(|| Ok("from-provider".to_string())),
+                std::sync::Arc::new(|| Box::pin(async { Ok("from-provider".to_string()) })),
             )
         });
         let headers = auth.auth_headers().await;
@@ -974,7 +974,7 @@ mod pet_store_bearer_authenticator {
             let auth = with_variables(&variables, || {
                 PetStoreBearerAuthenticator::with_token_provider(
                     "https://api.example.com",
-                    std::sync::Arc::new(|| Ok("from-provider".to_string())),
+                    std::sync::Arc::new(|| Box::pin(async { Ok("from-provider".to_string()) })),
                 )
             });
             let headers = auth.auth_headers().await;
@@ -1088,10 +1088,8 @@ mod pet_store_bearer_authenticator {
         let auth = PetStoreBearerAuthenticator::with_token_provider(
             "https://api.example.com",
             std::sync::Arc::new(move || {
-                Ok(format!(
-                    "tok{}",
-                    counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1
-                ))
+                let call = counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+                Box::pin(async move { Ok(format!("tok{call}")) })
             }),
         );
         let first = auth.auth_headers().await;

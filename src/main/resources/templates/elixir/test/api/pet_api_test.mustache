@@ -1788,6 +1788,23 @@ defmodule {{moduleName}}.Api.PetApiTest do
     Agent.stop(name)
   end
 
+  # An Elixir string is UTF-8 bytes: the first value holds a lone surrogate, the second a cut off character.
+  test "a form field that is not valid Unicode is refused before the request is sent" do
+    for nickname <- [<<"a", 0xED, 0xA0, 0x80, "b">>, <<"a", 0xC3, "(b">>] do
+      {:ok, name} = StubResponseApiClient.start(200, ~s({"code":200}), "application/json")
+      config = {{moduleName}}.Configuration.new(base_url: "http://localhost")
+      api = {{moduleName}}.Api.PetApi.new(StubResponseApiClient, config)
+      options = %{{moduleName}}.Api.Options.SetPetPreferencesOptions{nickname: nickname}
+
+      assert_raise {{moduleName}}.Errors.SerializationException, fn ->
+        {{moduleName}}.Api.PetApi.set_pet_preferences(api, 1, options)
+      end
+
+      assert StubResponseApiClient.captured(name) == nil
+      Agent.stop(name)
+    end
+  end
+
   test "a date only form field serializes as YYYY MM DD" do
     {:ok, name} = StubResponseApiClient.start(200, ~s({"code":200}), "application/json")
     config = {{moduleName}}.Configuration.new(base_url: "http://localhost")

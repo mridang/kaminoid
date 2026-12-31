@@ -715,6 +715,14 @@ describe("ObjectSerializer", () => {
       }
     });
 
+    test("a NaN or an infinity is refused as a parameter value", () => {
+      for (const value of [Number.NaN, Infinity, -Infinity]) {
+        expect(() => ObjectSerializer.stringify(value)).toThrow(
+          SerializationException,
+        );
+      }
+    });
+
     test("an integer is written as its decimal string", () => {
       expect(ObjectSerializer.stringify(42)).toBe("42");
     });

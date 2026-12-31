@@ -60,6 +60,8 @@ module Petstore::Client
         # @param refresh_url [String, nil] refresh endpoint URL (defaults to token_url)
         def initialize(host, client_id, device_authorization_url, token_url, scopes, refresh_url: nil)
           super()
+          raise ArgumentError, 'OAuth2 client id must not contain CR, LF, or NUL characters' if client_id.to_s.match?(/[\r\n\x00]/)
+
           @host = host
           @client_id = client_id
           @device_authorization_url = device_authorization_url
@@ -262,7 +264,8 @@ module Petstore::Client
             verification_uri: codes[2],
             verification_uri_complete: complete.is_a?(String) && !complete.empty? ? complete : nil,
             expires_in: @token_manager.lifetime_seconds(parsed['expires_in']),
-            interval: @token_manager.seconds(parsed['interval']) || DEFAULT_INTERVAL_S
+            # A missing, negative or malformed interval is the default of 5 seconds.
+            interval: @token_manager.parse_seconds(parsed['interval']) || DEFAULT_INTERVAL_S
           )
         end
       end

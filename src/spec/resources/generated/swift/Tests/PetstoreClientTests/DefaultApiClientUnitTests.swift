@@ -374,7 +374,7 @@ import Testing
     let value = ":/?@!$()*+,;~'[]"
     let wrapped = ValueSerializer.maybeAllowReserved("a:b/c?d=e&f", allowReserved: true)
     #expect((wrapped as? ValueSerializer.AllowReservedValue)?.value as? String == "a:b/c?d=e&f")
-    let query = BaseApi.buildQueryString([
+    let query = try BaseApi.buildQueryString([
       "revision": ValueSerializer.AllowReservedValue(value: value)
     ])
     var capturedRequest: URLRequest?

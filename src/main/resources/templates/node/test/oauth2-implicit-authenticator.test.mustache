@@ -15,6 +15,12 @@ describe('OAuth2ImplicitAuthenticator', () => {
     );
   });
 
+  test('a client id with a control character is refused when the implicit authenticator is built', () => {
+    expect(
+      () => new OAuth2ImplicitAuthenticator('https://api.example.com', 'a\r\nb', 'https://auth.example.com/authorize', ['read'])
+    ).toThrow(new TypeError('OAuth2 client id must not contain CR, LF, or NUL characters'));
+  });
+
   test('the implicit flow builds an exact authorize URL with response type token and percent encoded scopes', () => {
     const url = authenticator.buildAuthorizationUrl('a b');
     expect(url).toContain('response_type=token');

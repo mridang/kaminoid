@@ -1,4 +1,5 @@
 {{>api_info}}
+import asyncio
 from typing import Any
 
 import pytest
@@ -246,3 +247,24 @@ class TestBearerBehaviours:
     def test_each_rejected_credential_raises_a_message_that_states_why_it_was_refused(self) -> None:
         with pytest.raises(ValueError, match='must not be empty'):
             BearerAuthenticator(host='https://api.example.com', token='   ')
+
+
+class TestLanguageSpecifics:
+    # Python asyncio: a token provider can be a coroutine function, which only the async header getter awaits.
+    def test_a_token_provider_may_return_an_awaitable(self) -> None:
+        async def provider() -> str:
+            return 'late-token'
+
+        auth = BearerAuthenticator(host='https://api.example.com', token_provider=provider)
+
+        assert asyncio.run(auth.get_auth_headers_async()) == {'Authorization': 'Bearer late-token'}
+
+    # Python asyncio: the synchronous getter has no event loop to await the coroutine on.
+    def test_an_asynchronous_token_provider_is_refused_by_the_synchronous_header_getter(self) -> None:
+        async def provider() -> str:
+            return 'late-token'
+
+        auth = BearerAuthenticator(host='https://api.example.com', token_provider=provider)
+
+        with pytest.raises(TypeError, match='get_auth_headers_async'):
+            auth.get_auth_headers()

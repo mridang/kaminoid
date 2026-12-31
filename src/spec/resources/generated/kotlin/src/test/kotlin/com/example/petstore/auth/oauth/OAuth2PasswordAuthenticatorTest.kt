@@ -147,6 +147,35 @@ class OAuth2PasswordAuthenticatorTest {
     }
 
     @Test
+    @DisplayName("a client id, client secret, username or password with a control character is refused when the authenticator is built")
+    fun aClientIdClientSecretUsernameOrPasswordWithAControlCharacterIsRefusedWhenTheAuthenticatorIsBuilt() {
+        for (
+        case in
+        listOf(
+            listOf("a\r\nb", "secret", "user", "pass", "client id"),
+            listOf("id", "a\nb", "user", "pass", "client secret"),
+            listOf("id", "secret", "a\u0000b", "pass", "username"),
+            listOf("id", "secret", "user", "a\r\nb", "password"),
+        )
+        ) {
+            val refused =
+                org.junit.jupiter.api.Assertions.assertThrowsExactly(IllegalArgumentException::class.java) {
+                    OAuth2PasswordAuthenticator(
+                        host = "https://api.example.com",
+                        clientId = case[0],
+                        clientSecret = case[1],
+                        tokenUrl = "https://auth.example.com/token",
+                        refreshUrl = null,
+                        username = case[2],
+                        password = case[3],
+                        scopes = listOf("read"),
+                    )
+                }
+            assertEquals("OAuth2 ${case[4]} must not contain CR, LF, or NUL characters", refused.message)
+        }
+    }
+
+    @Test
     @DisplayName("the access token is returned as a bearer authorization header")
     fun theAccessTokenIsReturnedAsABearerAuthorizationHeader() {
         val client = FakeApiClient()

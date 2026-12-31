@@ -229,7 +229,7 @@ class RustParameterViewTest {
 
     @Test
     void aCookieValueIsPlainUnlessItIsContent() {
-        assertEquals("Some(&object_serializer::stringify(val))", view().cookieValueArgument());
+        assertEquals("Some(&object_serializer::stringify(val)?)", view().cookieValueArgument());
         final java.util.LinkedHashMap<String, org.openapitools.codegen.CodegenMediaType> content =
                 new java.util.LinkedHashMap<>();
         content.put("application/json", new org.openapitools.codegen.CodegenMediaType(
@@ -268,8 +268,8 @@ class RustParameterViewTest {
     void aListOfValuesIsOneListOfTextParts() {
         parameter.isArray = true;
         assertEquals(
-                "MultipartValue::List(opts.file.iter().map(|v| MultipartValue::Text(object_serializer::stringify(v)))"
-                        + ".collect())",
+                "MultipartValue::List(opts.file.iter().map(|v| object_serializer::stringify(v).map(MultipartValue::Text))"
+                        + ".collect::<Result<Vec<_>, _>>()?)",
                 partView().partValueExpression());
     }
 
@@ -291,7 +291,7 @@ class RustParameterViewTest {
     void aPrimitiveIsOneTextPartOfTheBorrowedValue() {
         parameter.isPrimitiveType = true;
         assertEquals(
-                "MultipartValue::Text(object_serializer::stringify(&opts.file))", partView().partValueExpression());
+                "MultipartValue::Text(object_serializer::stringify(&opts.file)?)", partView().partValueExpression());
     }
 
     @Test
@@ -339,7 +339,7 @@ class RustParameterViewTest {
                 "MultipartValue::Nested { body: crate::api_client::NestedBody::Ordered { items: "
                         + "opts.file.iter().map(|element| -> Result<MultipartValue, "
                         + "crate::errors::configuration_exception::ConfigurationException> { "
-                        + "Ok(MultipartValue::Text(object_serializer::stringify(element))) })"
+                        + "Ok(MultipartValue::Text(object_serializer::stringify(element)?)) })"
                         + ".collect::<Result<Vec<_>, _>>()?, prefix: &[], item: "
                         + "Some(&crate::api_client::PartEncoding { content_type: None, headers: &[] }) } }",
                 partView().partValueExpression());
@@ -348,7 +348,7 @@ class RustParameterViewTest {
     @Test
     void aRequiredCookieIsReadFromTheOptions() {
         parameter.paramName = "session";
-        assertEquals("Some(&object_serializer::stringify(&opts.session))", view().requiredCookieValueArgument());
+        assertEquals("Some(&object_serializer::stringify(&opts.session)?)", view().requiredCookieValueArgument());
         final java.util.LinkedHashMap<String, org.openapitools.codegen.CodegenMediaType> content =
                 new java.util.LinkedHashMap<>();
         content.put("application/json", new org.openapitools.codegen.CodegenMediaType(

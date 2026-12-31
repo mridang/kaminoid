@@ -593,6 +593,13 @@ describe {{moduleName}}::Paginator do
     end
   end
 
+  it 'the first rel parameter of a link decides its relation types even when it is empty' do
+    _({{moduleName}}::LinkHeader.next_target('<https://api.example.com/items?page=2>; rel=""; rel="next"')).must_be_nil
+    _({{moduleName}}::LinkHeader.next_target('<https://api.example.com/items?page=2>; rel="prev"; rel="next"')).must_be_nil
+    _({{moduleName}}::LinkHeader.next_target("<https://api.example.com/items?page=2>; rel=\"prev\tnext\""))
+      .must_equal 'https://api.example.com/items?page=2'
+  end
+
   it 'the relations of a link are split on any white space' do
     {
       "</items?page=2>; rel=\"prev\tnext\"" => %w[i1 i2],

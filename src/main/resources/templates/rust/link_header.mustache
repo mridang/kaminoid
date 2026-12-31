@@ -136,7 +136,6 @@ fn skip_to_comma(bytes: &[u8], from: usize) -> usize {
 mod tests {
     use super::*;
 
-
     #[test]
     fn the_relations_of_a_link_are_split_on_any_white_space() {
         let header = "<https://api.example.com/items?page=2>; rel=\"prev\tnext  last\"";
@@ -147,6 +146,15 @@ mod tests {
         assert_eq!(
             next("<https://api.example.com/items?page=2>; rel=\"prev\tnext\""),
             Some("https://api.example.com/items?page=2".to_string())
+        );
+    }
+    #[test]
+    fn the_first_rel_parameter_of_a_link_decides_its_relation_types_even_when_it_is_empty() {
+        assert_eq!(None, next("<https://api.example.com/items?page=2>; rel=\"\"; rel=\"next\""));
+        assert_eq!(None, next("<https://api.example.com/items?page=2>; rel=\"prev\"; rel=\"next\""));
+        assert_eq!(
+            Some("https://api.example.com/items?page=2".to_string()),
+            next("<https://api.example.com/items?page=2>; rel=\"prev\tnext\"")
         );
     }
 }

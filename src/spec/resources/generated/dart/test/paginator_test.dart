@@ -1201,6 +1201,30 @@ void main() {
     });
 
     test(
+      'the first rel parameter of a link decides its relation types even when it is empty',
+      () {
+        expect(
+          LinkHeader.next(
+            '<https://api.example.com/items?page=2>; rel=""; rel="next"',
+          ),
+          isNull,
+        );
+        expect(
+          LinkHeader.next(
+            '<https://api.example.com/items?page=2>; rel="prev"; rel="next"',
+          ),
+          isNull,
+        );
+        expect(
+          LinkHeader.next(
+            '<https://api.example.com/items?page=2>; rel="prev\tnext"',
+          ),
+          equals('https://api.example.com/items?page=2'),
+        );
+      },
+    );
+
+    test(
       'an empty or blank next URL in the body ends the list after one request',
       () async {
         for (final next in ['', '  ']) {

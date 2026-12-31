@@ -60,14 +60,17 @@ func (a *OAuth2ImplicitAuthenticator) token() string {
 }
 
 // NewOAuth2ImplicitAuthenticator creates a new implicit flow authenticator.
-func NewOAuth2ImplicitAuthenticator(host, clientID, authorizationURL string, scopes []string) *OAuth2ImplicitAuthenticator {
+func NewOAuth2ImplicitAuthenticator(host, clientID, authorizationURL string, scopes []string) (*OAuth2ImplicitAuthenticator, error) {
+	if strings.ContainsAny(clientID, "\r\n\x00") {
+		return nil, ErrOAuth2ClientIDControlChar
+	}
 	return &OAuth2ImplicitAuthenticator{
 		BaseAuthenticator: auth.NewBaseAuthenticator(),
 		host:             host,
 		clientID:         clientID,
 		authorizationURL: authorizationURL,
 		scopes:           scopes,
-	}
+	}, nil
 }
 
 // Host returns the API base URL.

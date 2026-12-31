@@ -120,6 +120,52 @@ class OAuth2TokenManagerTest {
   }
 
   @Test
+  @DisplayName(
+      "a cached token expires by elapsed time, so a step of the wall clock changes nothing")
+  void cachedTokenExpiresByElapsedTimeSoAStepOfTheWallClockChangesNothing() {
+    AtomicInteger requests = new AtomicInteger();
+    FakeClock clock = new FakeClock();
+    OAuth2TokenManager manager = new OAuth2TokenManager();
+    manager.setApiClient(
+        withClock(
+            (method, url, headers, body) -> {
+              requests.incrementAndGet();
+              return new ApiHttpResponse(
+                  200,
+                  "{\"access_token\":\"fresh\",\"expires_in\":60}",
+                  ApiHttpResponse.ResponseHeaders.empty());
+            },
+            clock));
+    Map<String, String> params = Map.of("grant_type", "client_credentials");
+
+    assertEquals("fresh", manager.getAccessToken(TOKEN_URL, params));
+
+    clock.stepWall(Duration.ofHours(1));
+    clock.advanceMonotonic(Duration.ofSeconds(1));
+    assertEquals("fresh", manager.getAccessToken(TOKEN_URL, params));
+    assertEquals(1, requests.get());
+
+    clock.stepWall(Duration.ofHours(-1));
+    clock.advanceMonotonic(Duration.ofSeconds(30));
+    assertEquals("fresh", manager.getAccessToken(TOKEN_URL, params));
+    assertEquals(2, requests.get());
+  }
+
+  @Test
+  @DisplayName("the default clock stays near the wall clock and never steps back")
+  void theDefaultClockStaysNearTheWallClockAndNeverStepsBack() {
+    // A Java Clock has two readings: nanoTime never steps back, and instant is the wall clock.
+    Clock clock = new com.example.petstore.SystemClock();
+    long first = clock.nanoTime();
+    long second = clock.nanoTime();
+
+    assertTrue(second - first >= 0L);
+    assertTrue(
+        Duration.between(clock.instant(), Instant.now()).abs().compareTo(Duration.ofSeconds(1))
+            < 0);
+  }
+
+  @Test
   @DisplayName("extracts access token from response")
   void extractsAccessTokenFromResponse() {
     OAuth2TokenManager manager = new OAuth2TokenManager();
@@ -2077,6 +2123,16 @@ class OAuth2TokenManagerTest {
       nanos += duration.toNanos();
     }
 
+    /** Steps the wall clock alone, as an operator or a time service does. */
+    void stepWall(Duration duration) {
+      now = now.plus(duration);
+    }
+
+    /** Lets time pass on the monotonic reading alone. */
+    void advanceMonotonic(Duration duration) {
+      nanos += duration.toNanos();
+    }
+
     @Override
     public Instant instant() {
       return now;
@@ -2208,7 +2264,8 @@ class OAuth2TokenManagerTest {
       "a negative or malformed device interval is five seconds and such a lifetime is zero")
   void negativeOrMalformedDeviceIntervalIsFiveSecondsAndSuchALifetimeIsZero() {
     for (String value :
-        java.util.List.of("-1", "-0.5", "\"-1\"", "\"3600.\"", "\".5\"", "\"soon\"")) {
+        java.util.List.of(
+            "-1", "-0.5", "-1.5", "\"-1\"", "\"3600.\"", "\".5\"", "\"soon\"", "true")) {
       String body =
           "{\"device_code\":\"d\",\"user_code\":\"u\",\"verification_uri\":\"v\",\"expires_in\":"
               + value
@@ -2436,6 +2493,24 @@ class OAuth2TokenManagerTest {
     IllegalStateException after =
         assertThrowsExactly(IllegalStateException.class, auth::getAuthHeaders);
     assertEquals("Must call pollForToken() before making API requests", after.getMessage());
+  }
+
+  @Test
+  @DisplayName(
+      "a client id with a control character is refused when the device authenticator is built")
+  void clientIdWithAControlCharacterIsRefusedWhenTheDeviceAuthenticatorIsBuilt() {
+    IllegalArgumentException refused =
+        org.junit.jupiter.api.Assertions.assertThrowsExactly(
+            IllegalArgumentException.class,
+            () ->
+                new OAuth2DeviceAuthorizationAuthenticator(
+                    "https://api.example.com",
+                    "a\r\nb",
+                    DEVICE_URL,
+                    TOKEN_URL,
+                    java.util.List.of("read")));
+    assertEquals(
+        "OAuth2 client id must not contain CR, LF, or NUL characters", refused.getMessage());
   }
 
   @Test

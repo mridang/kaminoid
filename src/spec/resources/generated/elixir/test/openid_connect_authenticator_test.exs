@@ -115,6 +115,26 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
   end
 
   describe "OpenIdConnectAuthenticator" do
+    test "a client id or client secret with a control character is refused when the authenticator is built" do
+      for {id, secret, credential} <- [
+            {"a\r\nb", "secret", "client id"},
+            {"id", "a\nb", "client secret"}
+          ] do
+        assert_raise ArgumentError,
+                     "OAuth2 #{credential} must not contain CR, LF, or NUL characters",
+                     fn ->
+                       PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.new(
+                         "https://api.example.com",
+                         "https://auth.example.com/.well-known/openid-configuration",
+                         id,
+                         secret,
+                         "https://app.example.com/callback",
+                         ["openid"]
+                       )
+                     end
+      end
+    end
+
     test "builds authorization url from discovery" do
       fake_client =
         FakeApiClient.new([

@@ -859,6 +859,29 @@ func TestEventStream_AnEventStreamReadAfterItWasClosedEndsWithNoItems(t *testing
 	wantStrings(t, items)
 }
 
+func TestEventStream_ReadingAnEventStreamThatTheCallerClosedEndsItWithNoMoreItems(t *testing.T) {
+	t.Parallel()
+	script := scripted("data: a\n\ndata: b\n\n")
+	stream := sseOf(t, script.open, fast())
+	var items []string
+	for event, err := range stream.All() {
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		items = append(items, event.Data)
+		if err := stream.Close(); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+	}
+	wantStrings(t, items, "a")
+
+	rest, err := dataOf(stream)
+	if err != nil || len(script.lastIDs) != 1 {
+		t.Errorf("unexpected end %v after %d requests", err, len(script.lastIDs))
+	}
+	wantStrings(t, rest)
+}
+
 func TestEventStream_AnEventStreamExposesTheIdOfTheLastEventItRead(t *testing.T) {
 	t.Parallel()
 	script := scripted("data: a\nid: 1\n\ndata: b\n\ndata: c\nid: 7\n\nid: 9\n\n", noContentResponse())

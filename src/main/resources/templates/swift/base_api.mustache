@@ -468,7 +468,7 @@ public class BaseApi: @unchecked Sendable {
             throw ConfigurationException.invalidRequest(
                 "{{{undocumented.pathMessage}}}")
         }
-        let queryParams = Self.presentQuery(query ?? [:])
+        let queryParams = try Self.presentQuery(query ?? [:])
         var requestBody: Any?
         if let body = body, !(body.value is NSNull) {
             requestBody = body
@@ -492,10 +492,10 @@ public class BaseApi: @unchecked Sendable {
 
     /// The values of an untyped query in key order, without the absent ones: a
     /// null value, or a null item of a list.
-    private static func presentQuery(_ query: [String: AnyCodable]) -> OrderedParams<Any?> {
+    private static func presentQuery(_ query: [String: AnyCodable]) throws -> OrderedParams<Any?> {
         var present = OrderedParams<Any?>()
         for name in query.keys.sorted() {
-            if let value = requestQueryValue(query[name]) {
+            if let value = try requestQueryValue(query[name]) {
                 present[name] = value
             }
         }
@@ -505,7 +505,7 @@ public class BaseApi: @unchecked Sendable {
     /// `url` with the default query parameters of the client added in key order
     /// (D1100). One whose name the URL or the raw query of the call already
     /// carries is left out, so what the call sends wins.
-    private func withDefaultQuery(_ url: String, rawQuery: String?) -> String {
+    private func withDefaultQuery(_ url: String, rawQuery: String?) throws -> String {
         if config.defaultQueryParams.isEmpty {
             return url
         }
@@ -517,21 +517,21 @@ public class BaseApi: @unchecked Sendable {
             let encoded = entry.key.addingPercentEncoding(withAllowedCharacters: BaseApi.queryComponentAllowed)
             return !sent.contains(entry.key) && !sent.contains(encoded ?? entry.key)
         }
-        return Self.appendRawQuery(url, Self.buildQueryString(Self.presentQuery(missing)))
+        return Self.appendRawQuery(url, try Self.buildQueryString(Self.presentQuery(missing)))
     }
 
     /// A query value of ``invokeRequest(method:path:query:headers:body:options:)`` as the query
     /// builder takes it: the text of a string, number or boolean, a list of those
     /// (the key repeats), or nil for a null value, which is left out.
-    private static func requestQueryValue(_ raw: AnyCodable?) -> Any? {
+    private static func requestQueryValue(_ raw: AnyCodable?) throws -> Any? {
         guard let raw = raw, !(raw.value is NSNull) else { return nil }
         if let items = raw.value as? [Any] {
-            return items.compactMap { item -> String? in
+            return try items.compactMap { item -> String? in
                 let inner = (item as? AnyCodable)?.value ?? item
-                return inner is NSNull ? nil : ObjectSerializer.stringify(inner)
+                return inner is NSNull ? nil : try ObjectSerializer.stringify(inner)
             }
         }
-        return ObjectSerializer.stringify(raw.value)
+        return try ObjectSerializer.stringify(raw.value)
     }
 
     /// The response of a call with no declared response schema: `data` is the
@@ -1047,11 +1047,6 @@ public class BaseApi: @unchecked Sendable {
          * everything below sees the real ones (D1124). */
         let challenged = Challenged(configuredAuth)
         let effectiveAuth = challenged.map { currentCredentials($0.configured) } ?? configuredAuth
-        let authQuery = effectiveAuth?.queryParams() ?? [:]
-        for (k, v) in authQuery {
-            queryParams[k] = v
-        }
-
         /* An object-valued parameter that holds a nested field cannot be sent. */
         for (_, value) in queryParams {
             let inner = (value as? ValueSerializer.AllowReservedValue)?.value ?? value
@@ -1067,16 +1062,27 @@ public class BaseApi: @unchecked Sendable {
             }
         }
 
+        /* The headers are asked for first: an authenticator with a key provider reads the key of this
+         * request there, and its query and cookie parameters carry that key. */
+        var credential: [String: String] = [:]
+        if let auth = effectiveAuth {
+            credential = try await auth.authHeaders()
+        }
+        let authQuery = effectiveAuth?.queryParams() ?? [:]
+        for (k, v) in authQuery {
+            queryParams[k] = v
+        }
+
         /* Build query string */
-        let queryString = Self.buildQueryString(queryParams)
+        let queryString = try Self.buildQueryString(queryParams)
         if !queryString.isEmpty {
             requestURL = requestURL + (requestURL.contains("?") ? "&" : "?") + queryString
         }
-        requestURL = withDefaultQuery(requestURL, rawQuery: params.rawQuery)
+        requestURL = try withDefaultQuery(requestURL, rawQuery: params.rawQuery)
         /* The per-call raw query goes after everything the SDK encoded, as written. */
         requestURL = Self.appendRawQuery(requestURL, params.rawQuery)
-        let refreshURL = authQuery.isEmpty ? nil : effectiveAuth.map {
-            Self.refreshingURL($0, sent: authQuery, queryParams: queryParams, url: requestURL, queryString: queryString)
+        let refreshURL = authQuery.isEmpty ? nil : try effectiveAuth.map {
+            try Self.refreshingURL($0, sent: authQuery, queryParams: queryParams, url: requestURL, queryString: queryString)
         }
 
         /* Select headers */
@@ -1095,10 +1101,8 @@ public class BaseApi: @unchecked Sendable {
 
         /* Merge auth headers. The credential is kept as the authenticator produced it: a hook
          * may replace a header, which says nothing about the token a 401 refused. */
-        var credential: [String: String] = [:]
         var credentialHeaders: [String] = []
         if let auth = effectiveAuth {
-            credential = try await auth.authHeaders()
             credentialHeaders = Array(credential.keys)
             headers = Self.mergeHeaders(headers, overriding: credential)
             /* A challenge authenticator (HTTP Digest) answers the challenge it
@@ -1215,15 +1219,17 @@ public class BaseApi: @unchecked Sendable {
     /// takes the place of the one that was `sent`.
     private static func refreshingURL(
         _ auth: Authenticator, sent: [String: String], queryParams: OrderedParams<Any?>, url: String, queryString: String
-    ) -> @Sendable () -> String {
-        let entries = queryParams.map { (name: $0.0, text: buildQueryString([$0.0: $0.1])) }
+    ) throws -> @Sendable () throws -> String {
+        let entries = try queryParams.map { (name: $0.0, text: try buildQueryString([$0.0: $0.1])) }
         let start = url.range(of: queryString, range: (url.firstIndex(of: "?") ?? url.startIndex)..<url.endIndex)
         let before = start.map { String(url[..<$0.lowerBound]) } ?? url
         let after = start.map { String(url[$0.upperBound...]) } ?? ""
         return {
             let fresh = auth.queryParams()
-            let query = entries.map { entry in
-                sent[entry.name] == nil ? entry.text : fresh[entry.name].map { buildQueryString([entry.name: $0]) } ?? ""
+            let query = try entries.map { entry -> String in
+                guard sent[entry.name] != nil else { return entry.text }
+                guard let value = fresh[entry.name] else { return "" }
+                return try buildQueryString([entry.name: value])
             }
             return before + query.filter { !$0.isEmpty }.joined(separator: "&") + after
         }
@@ -1722,7 +1728,7 @@ public class BaseApi: @unchecked Sendable {
     ///
     /// - Parameter queryParams: The query parameters.
     /// - Returns: Encoded query string, or an empty string when there are none.
-    static func buildQueryString(_ queryParams: OrderedParams<Any?>) -> String {
+    static func buildQueryString(_ queryParams: OrderedParams<Any?>) throws -> String {
         guard !queryParams.isEmpty else { return "" }
 
         var parts: [String] = []
@@ -1766,7 +1772,7 @@ public class BaseApi: @unchecked Sendable {
                     parts.append("\(encodedKey)=\(encodedValue)")
                 }
             } else {
-                let strVal = ObjectSerializer.stringify(rawValue)
+                let strVal = try ObjectSerializer.stringify(rawValue)
                 let encodedValue = strVal.addingPercentEncoding(withAllowedCharacters: allowedForValue) ?? strVal
                 parts.append("\(encodedKey)=\(encodedValue)")
             }
@@ -1871,7 +1877,7 @@ public class BaseApi: @unchecked Sendable {
                             }
                             let text =
                                 isFormScalar(element)
-                                ? ObjectSerializer.stringify(element)
+                                ? try ObjectSerializer.stringify(element)
                                 : try ObjectSerializer.serialize(element)
                             parts.append("\(key)=\(encodeValue(text))")
                         }
@@ -1881,12 +1887,12 @@ public class BaseApi: @unchecked Sendable {
                      * (`tags=a&tags=b`), never bracketed or joined, matching
                      * the canonical cross-SDK behaviour. A nil array element is
                      * skipped rather than sent as an empty value. */
-                    if let items = ObjectSerializer.toStringList(rawValue) {
+                    if let items = try ObjectSerializer.toStringList(rawValue) {
                         for item in items {
                             parts.append("\(key)=\(encodeValue(item))")
                         }
                     } else {
-                        parts.append("\(key)=\(encodeValue(ObjectSerializer.stringify(rawValue)))")
+                        parts.append("\(key)=\(encodeValue(try ObjectSerializer.stringify(rawValue)))")
                     }
                 }
                 return parts.joined(separator: "&").data(using: .utf8)
@@ -2067,7 +2073,7 @@ public class BaseApi: @unchecked Sendable {
             if let failure = ValueSerializer.nonFiniteNumber(value) {
                 throw failure
             }
-            let text = ObjectSerializer.stringify(value)
+            let text = try ObjectSerializer.stringify(value)
             body.append(Data("--\(boundary)\r\nContent-Disposition: \(dispositionName)\(partHeaders(nil))\r\n\r\n\(text)\r\n".utf8))
         } else {
             /* Model objects -- serialize to JSON */

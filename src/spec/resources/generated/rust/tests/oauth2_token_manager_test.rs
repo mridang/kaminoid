@@ -43,7 +43,7 @@ struct FakeApiClient {
 /// A clock the test moves forward itself: a wait ends at once and only `advance`
 /// moves time on, so a test about expiry or polling never sleeps.
 struct FakeClock {
-    wall: std::time::SystemTime,
+    wall: Mutex<std::time::SystemTime>,
     origin: std::time::Instant,
     elapsed: Mutex<std::time::Duration>,
 }
@@ -51,7 +51,9 @@ struct FakeClock {
 impl FakeClock {
     fn new() -> Self {
         Self {
-            wall: std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_700_000_000),
+            wall: Mutex::new(
+                std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_700_000_000),
+            ),
             origin: std::time::Instant::now(),
             elapsed: Mutex::new(std::time::Duration::ZERO),
         }
@@ -60,11 +62,21 @@ impl FakeClock {
     fn advance(&self, by: std::time::Duration) {
         *self.elapsed.lock().unwrap() += by;
     }
+
+    /// Steps the wall clock alone, forward, as an operator or a time service does; the instant stays.
+    fn step_wall_forward(&self, by: std::time::Duration) {
+        *self.wall.lock().unwrap() += by;
+    }
+
+    /// Steps the wall clock alone, back; the instant stays.
+    fn step_wall_back(&self, by: std::time::Duration) {
+        *self.wall.lock().unwrap() -= by;
+    }
 }
 
 impl Clock for FakeClock {
     fn now(&self) -> std::time::SystemTime {
-        self.wall + *self.elapsed.lock().unwrap()
+        *self.wall.lock().unwrap() + *self.elapsed.lock().unwrap()
     }
 
     fn instant(&self) -> std::time::Instant {
@@ -259,6 +271,23 @@ fn the_expiry_clock_never_goes_backwards_between_two_reads() {
     assert!(second >= first, "{second:?} is before {first:?}");
 }
 
+#[test]
+fn the_default_clock_stays_near_the_wall_clock_and_never_steps_back() {
+    let clock = SystemClock;
+    let first = clock.instant();
+    let second = clock.instant();
+    assert!(second >= first, "{second:?} is before {first:?}");
+
+    let (read, wall) = (clock.now(), std::time::SystemTime::now());
+    let apart = wall
+        .duration_since(read)
+        .unwrap_or_else(|ahead| ahead.duration());
+    assert!(
+        apart < std::time::Duration::from_secs(1),
+        "the clocks are {apart:?} apart"
+    );
+}
+
 /// A 60 second token is reused on every call until it nears expiry, rather than
 /// being fetched again on each call.
 /// An injected clock decides when a cached token expires: a 60 s token is served
@@ -291,6 +320,43 @@ async fn an_injected_clock_decides_when_a_cached_token_expires() {
     assert_eq!(1, client.requests().len());
 
     clock.advance(std::time::Duration::from_secs(2));
+    let fresh = manager
+        .get_access_token(url, &params)
+        .await
+        .expect("should succeed");
+    assert_eq!("second", fresh);
+    assert_eq!(2, client.requests().len());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_cached_token_expires_by_elapsed_time_so_a_step_of_the_wall_clock_changes_nothing() {
+    let clock = Arc::new(FakeClock::new());
+    let client = Arc::new(FakeApiClient::with_clock(clock.clone()));
+    client.enqueue(r#"{"access_token":"first","expires_in":60}"#, 200);
+    client.enqueue(r#"{"access_token":"second","expires_in":60}"#, 200);
+    let manager = OAuth2TokenManager::new();
+    manager.set_api_client(client.clone());
+    let mut params = HashMap::new();
+    params.insert("grant_type".to_string(), "client_credentials".to_string());
+    let url = "https://auth.example.com/token";
+
+    let first = manager
+        .get_access_token(url, &params)
+        .await
+        .expect("should succeed");
+    assert_eq!("first", first);
+
+    clock.step_wall_forward(std::time::Duration::from_secs(3600));
+    clock.advance(std::time::Duration::from_secs(1));
+    let cached = manager
+        .get_access_token(url, &params)
+        .await
+        .expect("should succeed");
+    assert_eq!("first", cached);
+    assert_eq!(1, client.requests().len());
+
+    clock.step_wall_back(std::time::Duration::from_secs(3600));
+    clock.advance(std::time::Duration::from_secs(30));
     let fresh = manager
         .get_access_token(url, &params)
         .await
@@ -3062,7 +3128,8 @@ fn device_authenticator(
         "https://auth.example.com/token",
         scopes,
         "",
-    );
+    )
+    .expect("a valid authenticator");
     authenticator
         .as_http_aware_mut()
         .expect("http aware")
@@ -3391,6 +3458,23 @@ async fn an_expired_device_token_with_no_refresh_token_fails_locally_and_sends_n
     assert_eq!(1, client.requests().len());
 }
 
+#[test]
+fn a_client_id_with_a_control_character_is_refused_when_the_device_authenticator_is_built() {
+    let refused = OAuth2DeviceAuthorizationAuthenticator::new(
+        "https://api.example.com",
+        "a\r\nb",
+        "https://auth.example.com/device",
+        "https://auth.example.com/token",
+        vec![],
+        "",
+    );
+    assert!(
+        matches!(&refused, Err(ConfigurationException::InvalidArgument(text)) if text == "OAuth2 client id must not contain CR, LF, or NUL characters"),
+        "{:?}",
+        refused.err()
+    );
+}
+
 /// A restored token lets the device flow authenticate without a poll, and a
 /// revoked one needs a new approval.
 #[tokio::test(flavor = "multi_thread")]
@@ -3436,10 +3520,12 @@ async fn a_negative_or_malformed_device_interval_is_five_seconds_and_such_a_life
         "-60",
         "-1",
         "-0.5",
+        "-1.5",
         "\"-1\"",
         "\"3600.\"",
         "\".5\"",
         "\"soon\"",
+        "true",
     ] {
         let client = Arc::new(FakeApiClient::new());
         client.enqueue(

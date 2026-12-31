@@ -468,7 +468,7 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
             statusCode: { $0.statusCode }, header: { $0.headers.value(forName: $1) },
             discard: { _ in },
             send: { current, sent, remaining in
-                let address = target.map { controls.refreshURL?() ?? $0 } ?? url
+                let address = try target.map { try controls.refreshURL?() ?? $0 } ?? url
                 target = address
                 return try await self.sendOnce(
                     method: method, url: address, headers: current, body: sent, noRedirect: noRedirect,
@@ -581,7 +581,7 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
             statusCode: { $0.statusCode }, header: { $0.headers.value(forName: $1) },
             discard: { $0.close() },
             send: { current, sent, remaining in
-                let address = target.map { controls.refreshURL?() ?? $0 } ?? url
+                let address = try target.map { try controls.refreshURL?() ?? $0 } ?? url
                 target = address
                 return try await self.openStreamOnce(
                     method: method, url: address, headers: current, body: sent, budget: remaining,
@@ -1612,7 +1612,7 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
             if let failure = ValueSerializer.nonFiniteNumber(value) {
                 throw failure
             }
-            let text = ObjectSerializer.stringify(value)
+            let text = try ObjectSerializer.stringify(value)
             body.append(Data("\(separator)\"\(safeName)\"\(crlf)\(crlf)\(text)\(crlf)".utf8))
         } else {
             /* Model objects (Codable structs) -- serialize through the SDK's
@@ -3325,7 +3325,7 @@ struct RequestControls: Sendable {
 
     /// The URL of a retry, with the query parameters of the authenticator asked for again, or nil when
     /// the authenticator adds none.
-    var refreshURL: (@Sendable () -> String)?
+    var refreshURL: (@Sendable () throws -> String)?
 
     init(omitHeaders: [String] = []) {
         self.omitHeaders = omitHeaders

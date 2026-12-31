@@ -62,7 +62,7 @@ impl SsoAuthAuthenticator {
             client_secret,
             redirect_uri,
             vec![],
-        )))
+        )?))
     }
 }
 

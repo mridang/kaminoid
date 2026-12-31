@@ -2293,6 +2293,20 @@ public class PetApiTest
         Assert.IsAssignableFrom<BodySource>(multipartBody["file"]);
     }
 
+    [Fact(DisplayName = "a form field that is not valid unicode is refused before the request is sent")]
+    public async {{builtin.Task}} AFormFieldThatIsNotValidUnicodeIsRefusedBeforeTheRequestIsSent()
+    {
+        var client = new BodyCapturingApiClient();
+        var config = Configuration.Builder().BaseUrl("http://localhost").Build();
+        var api = new PetApi(client, config);
+
+        await Assert.ThrowsAsync<SerializationException>(() => api.SetPetPreferencesWithHttpInfoAsync(
+            1L,
+            new SetPetPreferencesOptions { Nickname = "a\uD800b" }));
+
+        Assert.Null(client.CapturedBody);
+    }
+
     [Fact(DisplayName = "a space in a form value encodes as plus")]
     public async {{builtin.Task}} ASpaceInAFormValueEncodesAsPlus()
     {

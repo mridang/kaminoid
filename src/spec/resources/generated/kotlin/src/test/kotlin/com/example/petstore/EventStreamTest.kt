@@ -660,6 +660,25 @@ class EventStreamTest {
         }
     }
 
+    // Language feature: a read of a closed ByteStream throws IllegalStateException, so the caller closes the event stream that owns it.
+    @Test
+    @DisplayName("reading an event stream that the caller closed ends it with no more items")
+    fun readingAnEventStreamThatTheCallerClosedEndsItWithNoMoreItems() {
+        runBlocking {
+            val chunks = listOf("data: a\n\n", "data: b\n\n").map { it.toByteArray(Charsets.UTF_8) }
+            val body = ByteStream(200, ResponseHeaders.of(mapOf("content-type" to listOf("text/event-stream"))), EventChunkedBody(chunks))
+            val script = EventScript(body)
+            val stream = sse(script)
+
+            assertEquals("a", stream.next()?.data)
+            stream.close()
+
+            assertNull(stream.next())
+            assertNull(stream.next())
+            assertEquals(1, script.lastIds.size, "a closed stream is not opened again")
+        }
+    }
+
     @Test
     @DisplayName("an event stream read after it was closed ends with no items")
     fun anEventStreamReadAfterItWasClosedEndsWithNoItems() {

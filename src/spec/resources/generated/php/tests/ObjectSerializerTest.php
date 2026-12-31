@@ -2735,6 +2735,13 @@ test('a serialization error names the value it refused', function (): void {
         });
 });
 
+test('a NaN or an infinity is refused as a parameter value', function (): void {
+    foreach ([NAN, INF, -INF] as $value) {
+        expect(fn (): string => ObjectSerializer::stringify($value))
+            ->toThrow(\PetstoreClient\Errors\SerializationException::class);
+    }
+});
+
 test('serializing a non-finite double raises a serialization error', function (): void {
     // RFC 8259 §6 has no NaN/Infinity token; json_encode fails on a non-finite
     // float and serialize wraps that as the SDK's SerializationException.

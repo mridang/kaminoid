@@ -1814,8 +1814,8 @@ func backchannelSignIn(
     let api = BaseApi(
       apiClient: DefaultApiClient(), config: ConfigurationBuilder().baseURL(server.origin).build())
     /* A `format: uri` value is a String in this SDK. */
-    func styled(_ name: String, _ location: String, _ style: String) -> Any? {
-      return ValueSerializer.serializeStyled(
+    func styled(_ name: String, _ location: String, _ style: String) throws -> Any? {
+      return try ValueSerializer.serializeStyled(
         name, value: text, location: location, schemaType: "string", collectionFormat: "",
         style: style,
         explode: false)
@@ -2060,6 +2060,30 @@ func backchannelSignIn(
       ])
   }
 
+  /* The type of a Swift callback lets it return an authenticator or nil only, so a value of another type has
+     to pass a checked cast, which gives nil: the caller gets the error of the API and nothing more is sent. */
+  @Test("a callback that returns no authenticator is refused by name")
+  func testACallbackThatReturnsNoAuthenticatorIsRefusedByName() async throws {
+    let server = try LoopbackServer.mount { request, _ in
+      Self.accepting(request, "new", 401, Self.stepUp)
+    }
+    defer { server.stop() }
+    let runs = LockedValue(0)
+    let authenticator = try BearerAuthenticator(host: server.origin, token: "old")
+    authenticator.setChallengeCallback { _, _, _ in
+      runs.update { $0 += 1 }
+      let answer: Any = "new"
+      return answer as? any Authenticator
+    }
+    let api = try observedApi(server, authenticator: authenticator)
+    let refused = await #expect(throws: UnauthorizedException.self) {
+      _ = try await api.invokeAPI(item())
+    }
+    #expect(refused?.responseHeaders?.values(forName: "www-authenticate") == [Self.stepUp])
+    #expect(runs.get() == 1)
+    #expect(sent(server, "/items/7") == ["Bearer old"])
+  }
+
   @Test("a callback that gives nothing leaves the error and sends nothing more")
   func testACallbackThatGivesNothingLeavesTheErrorAndSendsNothingMore() async throws {
     let server = try LoopbackServer.mount { request, _ in
@@ -2263,7 +2287,7 @@ func backchannelSignIn(
       return Self.accepting(request, "t2", 401, "Bearer error=\"invalid_token\"")
     }
     defer { server.stop() }
-    let authenticator = OAuth2ClientCredentialsAuthenticator(
+    let authenticator = try OAuth2ClientCredentialsAuthenticator(
       host: server.origin, clientID: "id", clientSecret: "secret",
       tokenURL: server.origin + "/token")
     let asked = LockedValue<[String]>([])
@@ -2601,7 +2625,7 @@ func backchannelSignIn(
     let host = server.origin
     let authenticator = try BearerAuthenticator(host: host, token: "old")
     authenticator.setChallengeCallback { _, _, _ in
-      OAuth2ClientCredentialsAuthenticator(
+      try OAuth2ClientCredentialsAuthenticator(
         host: host, clientID: "id", clientSecret: "secret", tokenURL: host + "/token")
     }
     let api = try observedApi(server, authenticator: authenticator)
@@ -2672,7 +2696,7 @@ func backchannelSignIn(
         : Self.accepting(request, "restored", 401, Self.stepUp)
     }
     defer { server.stop() }
-    let authenticator = OAuth2ClientCredentialsAuthenticator(
+    let authenticator = try OAuth2ClientCredentialsAuthenticator(
       host: server.origin, clientID: "id", clientSecret: "secret",
       tokenURL: server.origin + "/token",
       scopes: ["items:read"])
@@ -3509,6 +3533,18 @@ func backchannelSignIn(
     #expect(flag == "true")
   }
 
+  @Test("a number and a boolean sent as text/plain are written in their canonical text")
+  func testANumberAndABooleanSentAsTextPlainAreWrittenInTheirCanonicalText() async throws {
+    let server = try LoopbackServer.mount { _, _ in .ok("{}") }
+    defer { server.stop() }
+    let api = try observedApi(server)
+    let bodies: [Any] = [1.0, 42, true]
+    for body in bodies {
+      _ = try await api.invokeAPI(item("POST", body: body, contentType: "text/plain"))
+    }
+    #expect(forms(server, "/items/7") == ["1.0", "42", "true"])
+  }
+
   @Test(
     "a success body of only white space is decoded and fails and only an empty body is no data",
     arguments: ["\n", " \t\r\n", ""])
@@ -4181,14 +4217,15 @@ func backchannelSignIn(
   // still percent-encoded to %20.
   @Test(
     "an allow reserved query value keeps reserved characters literal and encodes other characters")
-  func testAnAllowReservedQueryValueKeepsReservedCharactersLiteralAndEncodesOtherCharacters() {
-    let reserved = BaseApi.buildQueryString(
+  func testAnAllowReservedQueryValueKeepsReservedCharactersLiteralAndEncodesOtherCharacters() throws
+  {
+    let reserved = try BaseApi.buildQueryString(
       ["revision": ValueSerializer.AllowReservedValue(value: "v1.0/beta:rc1")])
     #expect(
       reserved == "revision=v1.0/beta:rc1",
       "reserved characters should stay literal, got: \(reserved)")
 
-    let spaced = BaseApi.buildQueryString(
+    let spaced = try BaseApi.buildQueryString(
       ["q": ValueSerializer.AllowReservedValue(value: "a b:c")])
     #expect(
       spaced == "q=a%20b:c",
@@ -4198,13 +4235,13 @@ func backchannelSignIn(
   // An exploded object-valued parameter with allowReserved keeps the reserved characters of each field
   // literal and still writes one pair per field under the field's own name.
   @Test("an allow reserved object parameter writes each field with its reserved characters literal")
-  func testAnAllowReservedObjectParameterWritesEachFieldWithItsReservedCharactersLiteral() {
+  func testAnAllowReservedObjectParameterWritesEachFieldWithItsReservedCharactersLiteral() throws {
     let object = ValueSerializer.ObjectParameter(
       fields: [(name: "breed", value: "a/b:c"), (name: "min age", value: "3")], failure: nil)
-    let encoded = BaseApi.buildQueryString(
+    let encoded = try BaseApi.buildQueryString(
       ["criteria": ValueSerializer.AllowReservedValue(value: object)])
     #expect(encoded == "breed=a/b:c&min%20age=3", "got: \(encoded)")
-    let plain = BaseApi.buildQueryString(["criteria": object])
+    let plain = try BaseApi.buildQueryString(["criteria": object])
     #expect(plain == "breed=a%2Fb%3Ac&min%20age=3", "got: \(plain)")
   }
 
@@ -4214,18 +4251,19 @@ func backchannelSignIn(
   )
   func
     testAnExplodedObjectFieldNamedLikeAnotherQueryParameterIsSentWithBothPairsInDeclarationOrder()
+    throws
   {
     let criteria = ValueSerializer.ObjectParameter(
       fields: [(name: "breed", value: "pug"), (name: "limit", value: "1")], failure: nil)
-    let query = BaseApi.buildQueryString(["criteria": criteria, "limit": 2])
+    let query = try BaseApi.buildQueryString(["criteria": criteria, "limit": 2])
     #expect(query == "breed=pug&limit=1&limit=2", "got: \(query)")
   }
 
   // Non-ASCII characters are percent-encoded even when the parameter allows
   // reserved characters; only the reserved set stays literal.
   @Test("an allowReserved value still percent-encodes non-ASCII characters")
-  func testAnAllowreservedValueStillPercentEncodesNonAsciiCharacters() {
-    let encoded = BaseApi.buildQueryString(
+  func testAnAllowreservedValueStillPercentEncodesNonAsciiCharacters() throws {
+    let encoded = try BaseApi.buildQueryString(
       ["q": ValueSerializer.AllowReservedValue(value: "café/ü")])
     #expect(encoded == "q=caf%C3%A9/%C3%BC", "got: \(encoded)")
   }
@@ -4233,8 +4271,8 @@ func backchannelSignIn(
   // Without the marker (allowReserved: false / absent) reserved characters
   // are still percent-encoded exactly as before.
   @Test("a query value keeps only unreserved characters literal and percent encodes sub delimiters")
-  func testAQueryValueKeepsOnlyUnreservedCharactersLiteralAndPercentEncodesSubDelimiters() {
-    let encoded = BaseApi.buildQueryString(["k": "a~b*c!d'e(f)g h"])
+  func testAQueryValueKeepsOnlyUnreservedCharactersLiteralAndPercentEncodesSubDelimiters() throws {
+    let encoded = try BaseApi.buildQueryString(["k": "a~b*c!d'e(f)g h"])
     #expect(
       encoded == "k=a~b%2Ac%21d%27e%28f%29g%20h",
       "only A-Za-z0-9-._~ stays literal in a query value, got: \(encoded)")
@@ -4243,8 +4281,10 @@ func backchannelSignIn(
   @Test(
     "query names and values percent encode reserved and space characters so a value cannot add a parameter"
   )
-  func testQueryNamesAndValuesPercentEncodeReservedAndSpaceCharactersSoAValueCannotAddAParameter() {
-    let encoded = BaseApi.buildQueryString(["revision": "v1.0/beta:rc1"])
+  func testQueryNamesAndValuesPercentEncodeReservedAndSpaceCharactersSoAValueCannotAddAParameter()
+    throws
+  {
+    let encoded = try BaseApi.buildQueryString(["revision": "v1.0/beta:rc1"])
     #expect(
       encoded == "revision=v1.0%2Fbeta%3Arc1",
       "unmarked values must percent-encode reserved characters, got: \(encoded)")
@@ -4255,14 +4295,14 @@ func backchannelSignIn(
   /* Query pairs, form fields and multipart parts are written in the order
      the spec declares them, not in a per-process random hash order. */
   @Test("an operation sends its query parameters in the order the specification declares them")
-  func testAnOperationSendsItsQueryParametersInTheOrderTheSpecificationDeclaresThem() {
+  func testAnOperationSendsItsQueryParametersInTheOrderTheSpecificationDeclaresThem() throws {
     var params: OrderedParams<Any?> = [:]
     let names = ["zulu", "alpha", "mike", "bravo", "yankee", "charlie", "x", "delta", "kilo"]
     for (index, name) in names.enumerated() {
       params[name] = "\(index)"
     }
     let expected = names.enumerated().map { "\($1)=\($0)" }.joined(separator: "&")
-    #expect(BaseApi.buildQueryString(params) == expected)
+    #expect(try BaseApi.buildQueryString(params) == expected)
   }
 
   /* A form-encoded body writes each date-time, number, integer and boolean in its canonical wire text. */
@@ -4609,7 +4649,7 @@ func backchannelSignIn(
     // out unauthenticated.
     let mockClient = MockApiClient()
     let config = ConfigurationBuilder().baseURL("https://example.com").build()
-    let auth = OAuth2AuthorizationCodeAuthenticator(
+    let auth = try OAuth2AuthorizationCodeAuthenticator(
       host: "https://example.com",
       clientID: "client-id",
       clientSecret: "client-secret",
@@ -5609,17 +5649,17 @@ func backchannelSignIn(
 
   /* An empty query value is left out, as an unset one is, and other entries are kept. */
   @Test("an unset or empty array query parameter produces no query entry")
-  func testAnUnsetOrEmptyArrayQueryParameterProducesNoQueryEntry() {
+  func testAnUnsetOrEmptyArrayQueryParameterProducesNoQueryEntry() throws {
     var empty: OrderedParams<Any?> = [:]
     empty["unset"] = nil
     empty["tags"] = [String]()
-    #expect(BaseApi.buildQueryString(empty) == "")
+    #expect(try BaseApi.buildQueryString(empty) == "")
 
     var mixed: OrderedParams<Any?> = [:]
     mixed["unset"] = nil
     mixed["tags"] = [String]()
     mixed["q"] = ""
-    #expect(BaseApi.buildQueryString(mixed) == "q=")
+    #expect(try BaseApi.buildQueryString(mixed) == "q=")
   }
 
   // MARK: - Behaviour catalogue: per-call options
@@ -6668,7 +6708,7 @@ extension BaseApiTests {
     }
     defer { server.stop() }
     let runs = LockedValue(0)
-    let authenticator = OAuth2ClientCredentialsAuthenticator(
+    let authenticator = try OAuth2ClientCredentialsAuthenticator(
       host: server.origin, clientID: "id", clientSecret: "secret",
       tokenURL: server.origin + "/token",
       scopes: ["items:read"])

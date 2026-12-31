@@ -317,6 +317,26 @@ defmodule FakeClient do
 end
 ```
 
+Stubbing the transport so that every call receives a canned response:
+
+```elixir file
+defmodule StubbedClient do
+  def client(authenticator) do
+    canned = fn request ->
+      {request,
+       Req.Response.new(
+         status: 200,
+         headers: %{"content-type" => ["application/json"]},
+         body: "{}"
+       )}
+    end
+
+    transport = PetstoreClient.TransportOptions.new(req_options: [adapter: canned])
+    PetstoreClient.Client.new(authenticator, transport)
+  end
+end
+```
+
 ## Error Handling
 
 Every failure the SDK raises or returns is one of the exceptions listed by `PetstoreClient.Errors.OpenAPIException.exceptions/0`, and `PetstoreClient.Errors.OpenAPIException.open_api_error?/1` is true for each of them: that is the root to catch last. Every error for an HTTP response or a network failure derives from `ApiException`; encoding and decoding failures are `SerializationException`, and the token flows add `OAuth2ServerException` (the token endpoint answered 4xx or 5xx) and `OAuth2TokenException` (it answered unusably). The error hierarchy is:

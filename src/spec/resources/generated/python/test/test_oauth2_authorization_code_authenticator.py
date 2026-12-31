@@ -94,6 +94,27 @@ def _create_authenticator() -> OAuth2AuthorizationCodeAuthenticator:
 
 
 class TestOAuth2AuthorizationCodeAuthenticator:
+    def test_a_client_id_or_client_secret_with_a_control_character_is_refused_when_the_authenticator_is_built(
+        self,
+    ) -> None:
+        for client_id, client_secret, credential in (
+            ("a\r\nb", "secret", "client id"),
+            ("id", "a\nb", "client secret"),
+        ):
+            with pytest.raises(
+                ValueError,
+                match=f"OAuth2 {credential} must not contain CR, LF, or NUL characters",
+            ):
+                OAuth2AuthorizationCodeAuthenticator(
+                    host="https://api.example.com",
+                    client_id=client_id,
+                    client_secret=client_secret,
+                    authorization_url="https://auth.example.com/authorize",
+                    token_url="https://auth.example.com/token",
+                    redirect_uri="https://app.example.com/callback",
+                    scopes=["read"],
+                )
+
     def test_a_generated_pkce_verifier_is_43_unreserved_characters_and_differs_on_every_call(
         self,
     ) -> None:

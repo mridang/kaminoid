@@ -1828,6 +1828,17 @@ func TestValueSerializer_ANumberThatIsNotFiniteIsRefusedInEveryParameterLocation
 	}
 }
 
+func TestValueSerializer_ANaNOrAnInfinityIsRefusedAsAParameterValue(t *testing.T) {
+	t.Parallel()
+	for _, value := range []any{math.NaN(), math.Inf(1), math.Inf(-1), float32(math.Inf(-1)), float32(math.NaN())} {
+		written, err := serializeStyledChecked("ratio", value, "query", "number", "", "form", true)
+		var refused *pkgerrors.SerializationException
+		if !errors.As(err, &refused) || written != nil {
+			t.Errorf("%v: expected a *SerializationException and no text, got %v and %v", value, err, written)
+		}
+	}
+}
+
 func TestValueSerializer_ATildeInEachElementOfAStyledArrayIsKeptLiteral(t *testing.T) {
 	t.Parallel()
 	written, err := serializeStyledChecked("id", []string{"a~b", "c~d"}, "path", "array", "", "simple", false)

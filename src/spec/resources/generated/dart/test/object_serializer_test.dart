@@ -1620,6 +1620,20 @@ void main() {
       expect(stringify('hello'), equals('hello'));
     });
 
+    test('a NaN or an infinity is refused as a parameter value', () {
+      for (final value in [
+        double.nan,
+        double.infinity,
+        double.negativeInfinity,
+      ]) {
+        expect(
+          () => stringify(value),
+          throwsA(isA<SerializationException>()),
+          reason: '$value',
+        );
+      }
+    });
+
     test('an int64 is stringified to its decimal digits', () {
       expect(stringify(9999999999), equals('9999999999'));
     });

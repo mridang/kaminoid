@@ -311,6 +311,35 @@ Client newTestClient() {
 }
 ```
 
+Stubbing the transport so that every call receives a canned response:
+
+```dart file
+import 'package:petstore_client/petstore_client.dart';
+
+class StubbedTransport implements ApiClient {
+  @override
+  Future<ApiHttpResponse> sendRequest(
+    String method,
+    String url,
+    Map<String, String> headers,
+    Object? body, {
+    bool noRedirect = false,
+    int? timeout,
+    bool noDefaultHeaders = false,
+    CancellationToken? cancellationToken,
+  }) async => ApiHttpResponse(
+    statusCode: 200,
+    body: '{}',
+    headers: ResponseHeaders.fromMap({'content-type': 'application/json'}),
+  );
+}
+
+AdoptionsApi stubbedGroup(Authenticator fake) {
+  final config = Configuration.builder().baseUrl(fake.host()).build();
+  return AdoptionsApi(apiClient: StubbedTransport(), config: config, authenticator: fake);
+}
+```
+
 ## Error Handling
 
 Every error the SDK raises derives from `OpenAPIException`, so one catch of that type handles every SDK failure. The error hierarchy is:

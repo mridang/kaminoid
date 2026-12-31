@@ -287,6 +287,37 @@ class FakeAuthenticator extends BaseAuthenticator {
 }
 ```
 
+Stubbing the transport so that every call receives a canned response:
+
+```dart file
+import 'package:{{packageName}}/{{packageName}}.dart';
+
+class StubbedTransport implements ApiClient {
+  @override
+  Future<ApiHttpResponse> sendRequest(
+    String method,
+    String url,
+    Map<String, String> headers,
+    Object? body, {
+    bool noRedirect = false,
+    int? timeout,
+    bool noDefaultHeaders = false,
+    CancellationToken? cancellationToken,
+  }) async => ApiHttpResponse(
+    statusCode: 200,
+    body: '{}',
+    headers: ResponseHeaders.fromMap({'content-type': 'application/json'}),
+  );
+}
+{{#dartFirstClientGroups}}
+
+{{classname}} stubbedGroup(Authenticator fake) {
+  final config = Configuration.builder().baseUrl(fake.host()).build();
+  return {{classname}}(apiClient: StubbedTransport(), config: config, authenticator: fake);
+}
+{{/dartFirstClientGroups}}
+```
+
 ## Error Handling
 
 Every error the SDK raises derives from `{{rootErrorClassName}}`, so one catch of that type handles every SDK failure. The error hierarchy is:

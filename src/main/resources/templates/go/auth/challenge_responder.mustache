@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 	"sync"
 
@@ -12,6 +13,11 @@ import (
 	"{{packageName}}/pkg/internal/callinfo"
 	"{{packageName}}/pkg/internal/challengeseam"
 )
+
+// errNoAuthenticator is the failure of a callback that returned a nil pointer as its authenticator.
+//
+//lint:ignore ST1005 the text is the same in every SDK
+var errNoAuthenticator = errors.New("The challenge callback must return an authenticator or nil") //nolint:staticcheck // ST1005: see above
 
 // askedFor is what a challenge asks for. A challenge is the same one when the
 // server asks for the same thing: the description and any other parameter may
@@ -161,6 +167,10 @@ func (r *challengeResponder) Answer(ctx context.Context, challenge Authenticatio
 		if ctx.Err() != nil {
 			return false, err
 		}
+	}
+	/* A nil pointer in the interface is not nil, and would panic when it is asked for a header. */
+	if value := reflect.ValueOf(given); value.Kind() == reflect.Pointer && value.IsNil() {
+		given, err = nil, errNoAuthenticator
 	}
 	/* The authenticator itself, or a view of it, means that its own credentials are
 	 * good again: nothing is stored, and they are read anew. */

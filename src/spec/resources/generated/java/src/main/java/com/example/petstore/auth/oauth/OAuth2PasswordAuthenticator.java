@@ -154,12 +154,17 @@ public class OAuth2PasswordAuthenticator extends BaseAuthenticator
       @Nullable String refreshUrl,
       ClientAuthMethod clientAuthMethod) {
     this.host = host;
-    this.clientId = clientId;
-    this.clientSecret = new SecretString(clientSecret);
+    this.clientId = requireNoControlCharacters("client id", clientId);
+    this.clientSecret = new SecretString(requireNoControlCharacters("client secret", clientSecret));
     this.tokenUrl = java.util.Objects.requireNonNull(tokenUrl, "tokenUrl");
     this.refreshUrl = refreshUrl != null ? refreshUrl : tokenUrl;
-    this.username = java.util.Objects.requireNonNull(username, "username");
-    this.password = new SecretString(java.util.Objects.requireNonNull(password, "password"));
+    this.username =
+        requireNoControlCharacters(
+            "username", java.util.Objects.requireNonNull(username, "username"));
+    this.password =
+        new SecretString(
+            requireNoControlCharacters(
+                "password", java.util.Objects.requireNonNull(password, "password")));
     this.scopes = List.copyOf(scopes);
     this.clientAuthMethod = clientAuthMethod;
     this.tokenManager = new OAuth2TokenManager();

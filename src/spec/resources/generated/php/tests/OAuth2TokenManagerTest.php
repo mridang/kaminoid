@@ -22,6 +22,7 @@ use PetstoreClient\CancellationScope;
 use PetstoreClient\CancellationToken;
 use PetstoreClient\Errors\CancelledException;
 use PetstoreClient\DefaultApiClient;
+use PetstoreClient\SystemClock;
 use PetstoreClient\TransportOptions;
 use PetstoreClient\Errors\OAuth2ServerException;
 use PetstoreClient\Errors\OAuth2TokenException;
@@ -201,6 +202,53 @@ test('an injected clock decides when a cached token expires', function (): void 
     $clock->advance(2);
     expect($manager->getAccessToken('https://auth.example.com/token', $params))->toBe('second');
     expect($calls)->toBe(2);
+});
+
+test('the default clock stays near the wall clock and never steps back', function (): void {
+    $clock = new \PetstoreClient\SystemClock();
+    $first = $clock->now();
+    $second = $clock->now();
+
+    expect($second >= $first)->toBeTrue();
+    expect(abs((float) $second->format('U.u') - microtime(true)))->toBeLessThan(1.0);
+});
+
+test('a cached token expires by elapsed time, so a step of the wall clock changes nothing', function (): void {
+    /* PSR-20 has no monotonic reading, so the default clock is anchored a wall step away from the real wall clock. */
+    foreach ([3600, -3600] as $wallStep) {
+        $start = new \DateTimeImmutable(sprintf('%+d seconds', -$wallStep));
+        $clockAfter = static function (int $elapsed) use ($start): SystemClock {
+            $class = new \ReflectionClass(SystemClock::class);
+            $clock = $class->newInstanceWithoutConstructor();
+            $class->getProperty('start')->setValue($clock, $start);
+            $class->getProperty('startNanos')->setValue($clock, hrtime(true) - $elapsed * 1_000_000_000);
+
+            return $clock;
+        };
+        $calls = 0;
+        $http = new MockHttpClient(function () use (&$calls): MockResponse {
+            $calls++;
+            $token = $calls === 1 ? 'first' : 'second';
+            return new MockResponse(
+                (string) json_encode(['access_token' => $token, 'expires_in' => 60]),
+                ['http_code' => 200, 'response_headers' => ['Content-Type: application/json']]
+            );
+        });
+        $manager = new OAuth2TokenManager();
+        $params = ['grant_type' => 'client_credentials'];
+        $tokenAfter = static function (int $elapsed) use ($manager, $http, $clockAfter, $params): string {
+            $options = TransportOptions::builder()->clock($clockAfter($elapsed))->build();
+            $manager->setApiClient(new StubbedDefaultApiClient($http, $options));
+
+            return $manager->getAccessToken('https://auth.example.com/token', $params);
+        };
+
+        expect($tokenAfter(0))->toBe('first');
+        expect($tokenAfter(1))->toBe('first');
+        expect($calls)->toBe(1);
+        expect($tokenAfter(31))->toBe('second');
+        expect($calls)->toBe(2);
+    }
 });
 
 test('expires in applies one margin capped at half the lifetime', function (): void {
@@ -1704,6 +1752,19 @@ test('the device authorization request posts the client id and space separated s
     expect(print_r($first, true))->not->toContain('dev-code');
 });
 
+test(
+    'a client id with a control character is refused when the device authenticator is built',
+    function (): void {
+        expect(fn () => new OAuth2DeviceAuthorizationAuthenticator(
+            'https://api.example.com',
+            "a\r\nb",
+            'https://auth.example.com/device',
+            'https://auth.example.com/token',
+            ['read']
+        ))->toThrow(new \InvalidArgumentException('OAuth2 client id must not contain CR, LF, or NUL characters'));
+    }
+);
+
 test('an unusable device authorization response is a token error', function (string $body, string $message): void {
     $client = new MockTokenApiClient();
     $client->enqueueResponse(deviceAnswer(200, $body));
@@ -1721,17 +1782,22 @@ test('an unusable device authorization response is a token error', function (str
     ['{"device_code":"D","user_code":"U","verification_uri":7}', 'Device authorization response missing or empty verification_uri field'],
 ]);
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
-test('a negative or malformed device interval is five seconds and such a lifetime is zero', function (string $expiresIn, string $interval): void {
-    $client = new MockTokenApiClient();
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    $client->enqueueResponse(deviceAnswer(200, '{"device_code":"D","user_code":"U","verification_uri":"https://v","expires_in":' . $expiresIn . ',"interval":' . $interval . '}'));
+test(
+    'a negative or malformed device interval is five seconds and such a lifetime is zero',
+    function (string $expiresIn, string $interval): void {
+        $client = new MockTokenApiClient();
+        $client->enqueueResponse(deviceAnswer(
+            200,
+            '{"device_code":"D","user_code":"U","verification_uri":"https://v","expires_in":'
+                . $expiresIn . ',"interval":' . $interval . '}'
+        ));
 
-    $answer = deviceAuthenticator($client)->requestDeviceAuthorization();
+        $answer = deviceAuthenticator($client)->requestDeviceAuthorization();
 
-    expect($answer->expiresIn)->toBe(0);
-    expect($answer->interval)->toBe(5);
-})->with([
+        expect($answer->expiresIn)->toBe(0);
+        expect($answer->interval)->toBe(5);
+    }
+)->with([
     'negative integers' => ['-600', '-1'],
     'negative floats' => ['-0.5', '-1.5'],
     'a negative string' => ['"-600"', '"-1"'],
@@ -1740,6 +1806,7 @@ test('a negative or malformed device interval is five seconds and such a lifetim
     'a negative float in both fields' => ['-0.5', '-0.5'],
     'a quoted negative in both fields' => ['"-1"', '"-1"'],
     'a non numeric string in both fields' => ['"soon"', '"soon"'],
+    'a boolean' => ['true', 'true'],
 ]);
 
 test('cancelling a device poll ends the wait with the cancelled error', function (): void {

@@ -1710,6 +1710,11 @@ class TestStringify:
         )
         assert holder.scopes["outer"]["inner"] == Tag(id=7, name="deep")
 
+    def test_a_nan_or_an_infinity_is_refused_as_a_parameter_value(self) -> None:
+        for value in (float("nan"), float("inf"), float("-inf")):
+            with pytest.raises(SerializationException):
+                ObjectSerializer.stringify(value)
+
     def test_a_password_parameter_is_sent_as_its_plain_value_and_shows_the_placeholder_in_its_text(
         self,
     ) -> None:

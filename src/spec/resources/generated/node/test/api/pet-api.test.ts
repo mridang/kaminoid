@@ -1196,6 +1196,14 @@ describe("PetApi form-urlencoded body serialization", () => {
     expect(body).not.toContain("%3A");
   });
 
+  test("a form field that is not valid Unicode is refused before the request is sent", async () => {
+    const { api, getCapture } = captureFormBody();
+    await expect(
+      api.setPetPreferences(1n, { nickname: "a\uD800b" }),
+    ).rejects.toThrow(SerializationException);
+    expect(getCapture()).toEqual({ body: "", requestContentType: undefined });
+  });
+
   test("a form field whose encoding sets allow reserved keeps reserved characters literal", async () => {
     const { api, getCapture } = captureFormBody();
     const options: SetPetPreferencesOptions = {

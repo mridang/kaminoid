@@ -60,7 +60,8 @@ async fn a_client_built_with_a_token_provider_asks_it_for_the_token() {
     });
     let asked = std::sync::atomic::AtomicUsize::new(0);
     let provider: TokenProvider = std::sync::Arc::new(move || {
-        Ok(["one", "two"][asked.fetch_add(1, std::sync::atomic::Ordering::SeqCst)].to_string())
+        let token = ["one", "two"][asked.fetch_add(1, std::sync::atomic::Ordering::SeqCst)].to_string();
+        Box::pin(async move { Ok(token) })
     });
     let client = {{clientClassName}}::with_token_provider(Some(&server.url("")), provider, None).expect("a client");
 
@@ -184,7 +185,8 @@ async fn a_token_provider_is_called_for_every_request_and_wins_over_the_environm
     });
     let calls = std::sync::atomic::AtomicUsize::new(0);
     let provider: TokenProvider = std::sync::Arc::new(move || {
-        Ok(format!("provided-{}", calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1))
+        let call = calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+        Box::pin(async move { Ok(format!("provided-{call}")) })
     });
     let client = with_environment(None, Some("env-token"), || {
         {{clientClassName}}::with_token_provider(Some(&server.url("")), provider, None).expect("a client")
@@ -992,7 +994,7 @@ fn client_of_every_factory(host: &str) -> Vec<(&'static str, {{clientClassName}}
         .redirect(reqwest::redirect::Policy::none())
         .build()
         .expect("an http client");
-    let provider: TokenProvider = std::sync::Arc::new(|| Ok("test-token".to_string()));
+    let provider: TokenProvider = std::sync::Arc::new(|| Box::pin(async { Ok("test-token".to_string()) }));
     vec![
         ("new", {{clientClassName}}::new(Box::new(bearer()), None)),
         ("with_authenticator", {{clientClassName}}::with_authenticator(Box::new(bearer()), None)),

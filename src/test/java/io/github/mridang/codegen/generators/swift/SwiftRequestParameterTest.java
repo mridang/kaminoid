@@ -56,7 +56,7 @@ class SwiftRequestParameterTest {
         return row(decide(p)).formValueExpression();
     }
 
-    private static final String STYLED = "ValueSerializer.serializeStyled(\"the-id\", value: options.id, location: "
+    private static final String STYLED = "try ValueSerializer.serializeStyled(\"the-id\", value: options.id, location: "
             + "\"query\", schemaType: \"string\", collectionFormat: \"\", style: \"form\", explode: true)";
 
     @Test

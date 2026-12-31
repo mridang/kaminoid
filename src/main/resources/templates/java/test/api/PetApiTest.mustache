@@ -1159,6 +1159,19 @@ class PetApiTest {
     }
 
     @Test
+    @DisplayName("a form field that is not valid unicode is refused before the request is sent")
+    void formFieldThatIsNotValidUnicodeIsRefusedBeforeTheRequestIsSent() {
+        CapturingApiClient capturing = new CapturingApiClient();
+        Configuration config = Configuration.builder().baseUrl("http://localhost").build();
+        PetApi petApi = new PetApi(capturing, config);
+
+        assertThatThrownBy(() -> petApi.setPetPreferences(1L, new SetPetPreferencesOptions("a\uD800b")))
+                .isExactlyInstanceOf({{invokerPackage}}.errors.SerializationException.class);
+        assertThat(capturing.capturedUrl).isNull();
+        assertThat(capturing.capturedBody).isNull();
+    }
+
+    @Test
     @DisplayName("a space in a form value encodes as plus")
     void spaceInAFormValueEncodesAsPlus() throws Exception {
         CapturingApiClient capturing = new CapturingApiClient();

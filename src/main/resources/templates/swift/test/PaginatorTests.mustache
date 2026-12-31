@@ -804,6 +804,15 @@ import Testing
         #expect(LinkHeader.next("<https://example.com/a>; rel=\"\"; rel=\"next\"") == nil)
     }
 
+    @Test("the first rel parameter of a link decides its relation types even when it is empty")
+    func testTheFirstRelParameterOfALinkDecidesItsRelationTypesEvenWhenItIsEmpty() {
+        #expect(LinkHeader.next("<https://api.example.com/items?page=2>; rel=\"\"; rel=\"next\"") == nil)
+        #expect(LinkHeader.next("<https://api.example.com/items?page=2>; rel=\"prev\"; rel=\"next\"") == nil)
+        #expect(
+            LinkHeader.next("<https://api.example.com/items?page=2>; rel=\"prev\tnext\"")
+                == "https://api.example.com/items?page=2")
+    }
+
     @Test("the text form of a page shows its item count and status and never its items or body")
     func testTheTextFormOfAPageShowsItsItemCountAndStatusAndNeverItsItemsOrBody() {
         let page = Page<String, String>(

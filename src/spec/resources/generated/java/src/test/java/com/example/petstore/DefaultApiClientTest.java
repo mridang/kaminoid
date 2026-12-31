@@ -1077,7 +1077,7 @@ class DefaultApiClientTest {
     void redirectToTheExplicitDefaultPortOfTheSameOriginKeepsTheAuthorizationHeader()
         throws Exception {
       java.lang.reflect.Method method =
-          DefaultApiClient.class.getDeclaredMethod("effectivePort", java.net.URI.class);
+          AbstractApiClient.class.getDeclaredMethod("effectivePort", java.net.URI.class);
       method.setAccessible(true);
 
       int httpsImplicit = (int) method.invoke(null, java.net.URI.create("https://host/x"));
@@ -1108,7 +1108,7 @@ class DefaultApiClientTest {
         "Authorization is kept on same-origin redirects and removed when the scheme changes")
     void authorizationIsKeptOnSameOriginRedirectsAndRemovedWhenTheSchemeChanges() throws Exception {
       java.lang.reflect.Method method =
-          DefaultApiClient.class.getDeclaredMethod(
+          AbstractApiClient.class.getDeclaredMethod(
               "sameOrigin", java.net.URI.class, java.net.URI.class);
       method.setAccessible(true);
 

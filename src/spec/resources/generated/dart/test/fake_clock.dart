@@ -26,6 +26,11 @@ class FakeClock implements Clock {
   @override
   Duration elapsed() => _elapsed;
 
+  /// Steps the wall clock alone, as an operator or a time service does; the monotonic reading stays.
+  void stepWall(Duration duration) {
+    _wall = _wall.add(duration);
+  }
+
   @override
   Future<void> sleep(Duration duration) {
     advance(duration);

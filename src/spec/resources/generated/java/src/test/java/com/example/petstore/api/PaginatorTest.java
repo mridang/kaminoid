@@ -403,6 +403,9 @@ class PaginatorTest {
     assertNull(
         LinkHeader.next("<https://example.com/a>; rel=\"\"; rel=\"next\""),
         "the first rel parameter decides, even when it is empty");
+    assertNull(
+        LinkHeader.next("<https://example.com/a>; rel=\"prev\"; rel=\"next\""),
+        "a second rel parameter is ignored");
   }
 
   @Test
@@ -1049,6 +1052,17 @@ class PaginatorTest {
             "/items");
     assertEquals(List.of("i1", "i2"), pages.stream().toList());
     assertEquals(List.of("null", "http://localhost/items?page=2"), asked);
+  }
+
+  @Test
+  @DisplayName("the first rel parameter of a link decides its relation types even when it is empty")
+  void theFirstRelParameterOfALinkDecidesItsRelationTypesEvenWhenItIsEmpty() {
+    assertNull(LinkHeader.next("<https://api.example.com/items?page=2>; rel=\"\"; rel=\"next\""));
+    assertNull(
+        LinkHeader.next("<https://api.example.com/items?page=2>; rel=\"prev\"; rel=\"next\""));
+    assertEquals(
+        "https://api.example.com/items?page=2",
+        LinkHeader.next("<https://api.example.com/items?page=2>; rel=\"prev\tnext\""));
   }
 
   @Test

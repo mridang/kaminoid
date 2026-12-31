@@ -329,6 +329,38 @@ val fake = object : Authenticator {
 val client = Client(fake)
 ```
 
+Stubbing the transport so that every call receives a canned response:
+
+```kotlin file
+import com.example.petstore.Client
+import com.example.petstore.TransportOptions
+import com.example.petstore.auth.Authenticator
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.okhttp.OkHttp
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
+
+fun stubbedClient(fake: Authenticator): Client {
+    val httpClient = HttpClient(OkHttp) {
+        followRedirects = false
+        engine {
+            addInterceptor { chain ->
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .header("Content-Type", "application/json")
+                    .body("{}".toResponseBody())
+                    .build()
+            }
+        }
+    }
+    return Client(fake, TransportOptions.builder().httpClient(httpClient).build())
+}
+```
+
 ## Error Handling
 
 Every error the SDK raises derives from `OpenAPIException`. Besides the HTTP errors under `ApiException` it has three siblings: `SerializationException` (a body or value that could not be encoded or decoded), `OAuth2ServerException` (the token endpoint answered with an OAuth2 error, with `code`, `description` and `uri`) and `OAuth2TokenException` (a token response that is unusable). The error hierarchy is:
