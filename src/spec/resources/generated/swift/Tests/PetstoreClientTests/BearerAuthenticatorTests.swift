@@ -238,6 +238,24 @@ import Testing
     #expect(try await auth.authHeaders()["Authorization"] == "Bearer from-provider")
   }
 
+  @Test(
+    "a bearer scheme wrapper uses a passed token provider even when the environment holds a token")
+  func testABearerSchemeWrapperUsesAPassedTokenProviderEvenWhenTheEnvironmentHoldsAToken()
+    async throws
+  {
+    let name = "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN"
+    let previous = ProcessInfo.processInfo.environment[name]
+    defer {
+      if let previous { setenv(name, previous, 1) } else { unsetenv(name) }
+    }
+    for held in [nil, "from-env"] {
+      if let held { setenv(name, held, 1) } else { unsetenv(name) }
+      let auth = PetStoreBearerAuthenticator(
+        host: "https://api.example.com", tokenProvider: { "from-provider" })
+      #expect(try await auth.authHeaders() == ["Authorization": "Bearer from-provider"])
+    }
+  }
+
   /* The variable is read once, when the authenticator is built: a later change to
      the environment does not reach a token that is already held. */
 
@@ -436,5 +454,15 @@ import Testing
 
     #expect(values.count == 8)
     #expect(values.allSatisfy { $0 == "Bearer shared-token" })
+  }
+
+  @Test("a scheme authenticator fails at construction naming its variable when it is empty")
+  func testASchemeAuthenticatorFailsAtConstructionNamingItsVariableWhenItIsEmpty() {
+    let error = #expect(throws: ConfigurationException.self) {
+      _ = try BearerAuthenticator.fromEnvironment(
+        host: "https://api.example.com", token: nil,
+        environment: ["SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN": ""])
+    }
+    #expect(String(describing: error).contains("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN"))
   }
 }

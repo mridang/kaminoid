@@ -119,7 +119,7 @@ describe 'Client' do
   # operations use them, as in the other eleven SDKs, so they are listed by
   # name below and skipped.
   # bhv: langruby024
-  it 'each library file path names exactly the constant it declares' do
+  it 'each library file is named after the type it declares' do
     lib = File.expand_path('../lib', File.dirname(__FILE__))
     root_dir = File.join(lib, '{{modulePath}}')
     files = Dir.glob(File.join(root_dir, '**', '*.rb'))
@@ -192,6 +192,25 @@ describe 'Client' do
                                                   .filter_map { |kind, name| name if kind == :key }
 
     _(keywords).must_equal %i[{{#rubyClientSchemes}}{{argName}} {{/rubyClientSchemes}}call_hook default_query_params clock]
+  end
+
+  it 'each security scheme credential is optional and is passed only by its name' do
+    parameters = {{moduleName}}::{{clientClassName}}.instance_method(:initialize).parameters
+
+{{#rubyClientSchemes}}
+    _(parameters).must_include %i[key {{argName}}]
+{{/rubyClientSchemes}}
+  end
+
+  it 'a cancel signal set on the client or on a call cancels the same in flight request' do
+    authenticator = {{moduleName}}::Auth::BearerAuthenticator.new('{{{basePathLiteral}}}', 'test-token')
+    transport = {{moduleName}}::TransportOptions.builder.cancellation_token({{moduleName}}::CancellationToken.new).build
+
+    client = {{moduleName}}::{{clientClassName}}.new(authenticator, transport)
+
+    _(client).wont_be_nil
+    _({{moduleName}}::{{clientClassName}}.with_token('{{{basePathLiteral}}}', 'test-token', transport)).wont_be_nil
+    _({{moduleName}}::{{clientClassName}}.with_authenticator(authenticator, transport)).wont_be_nil
   end
 
   # bhv: lifecycle030

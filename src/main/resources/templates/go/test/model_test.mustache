@@ -76,27 +76,6 @@ func TestModel_ADeprecatedFieldKeepsItsDescriptionAndGainsADeprecationNote(t *te
 	}
 }
 
-/* The allowed values of an enum are public: a caller can list them and ask a
- * value whether it is one of them. */
-// bhv: langgo057
-func TestModel_ModelEnumsExposeTheirAllowedValues(t *testing.T) {
-	t.Parallel()
-	inline := models.AllDefaultsModeEnumValues()
-	if len(inline) != 3 || inline[0] != models.DefaultsModeEnumLow || inline[2] != models.DefaultsModeEnumHigh {
-		t.Errorf("expected low, medium and high, got %v", inline)
-	}
-	if !models.DefaultsModeEnumMedium.IsValid() || models.DefaultsModeEnum("extreme").IsValid() {
-		t.Error("expected IsValid to accept a declared inline enum value and refuse another")
-	}
-	declared := models.AllPriorityValues()
-	if len(declared) != 3 || declared[0] != models.PriorityNumber1 {
-		t.Errorf("expected the three priorities, got %v", declared)
-	}
-	if !models.PriorityNumber3.IsValid() || models.Priority(9).IsValid() {
-		t.Error("expected IsValid to accept a declared enum value and refuse another")
-	}
-}
-
 /* An integer enum member is PascalCase like every other enum member. */
 // bhv: models021
 func TestModel_EachMemberOfAnIntegerBackedEnumCarriesItsDeclaredNumberAsItsValue(t *testing.T) {
@@ -208,12 +187,18 @@ func TestModel_AnEnumMemberHeldByAModelIsWrittenAsItsExactDeclaredWireString(t *
 // bhv: serialization003
 func TestModel_AWireValueAnEnumDeclaresDecodesToTheMemberCarryingExactlyThatValue(t *testing.T) {
 	t.Parallel()
-	var availability models.Availability
-	if err := json.Unmarshal([]byte(`"on-hold"`), &availability); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if availability != models.AvailabilityOnHold {
-		t.Errorf("expected AvailabilityOnHold, got %q", availability)
+	for wire, want := range map[string]models.Availability{
+		"Available": models.AvailabilityAvailable,
+		"Sold":      models.AvailabilitySold,
+		"on-hold":   models.AvailabilityOnHold,
+	} {
+		var availability models.Availability
+		if err := json.Unmarshal([]byte(`"`+wire+`"`), &availability); err != nil {
+			t.Fatalf("unexpected error decoding %q: %v", wire, err)
+		}
+		if availability != want {
+			t.Errorf("expected %q to decode to %q, got %q", wire, want, availability)
+		}
 	}
 	var priority models.Priority
 	if err := json.Unmarshal([]byte("3"), &priority); err != nil {
@@ -221,6 +206,34 @@ func TestModel_AWireValueAnEnumDeclaresDecodesToTheMemberCarryingExactlyThatValu
 	}
 	if priority != models.PriorityNumber3 {
 		t.Errorf("expected PriorityNumber3, got %v", priority)
+	}
+}
+
+func TestModel_EnumsOfTheSameNameOnTwoModelsEachListTheirOwnMembers(t *testing.T) {
+	t.Parallel()
+	if got, want := models.AllPetStatusEnumValues(), []models.PetStatusEnum{"available", "pending", "sold"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("expected the members %v of the Pet status, got %v", want, got)
+	}
+	if got, want := models.AllPetWithOwnerStatusEnumValues(), []models.PetWithOwnerStatusEnum{"available", "pending", "sold"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("expected the members %v of the PetWithOwner status, got %v", want, got)
+	}
+	if models.PetStatusEnumPending.String() != "pending" || models.PetWithOwnerStatusEnumPending.String() != "pending" {
+		t.Error("expected both pending members to carry the wire value pending")
+	}
+
+	var status models.PetStatusEnum
+	var ownerStatus models.PetWithOwnerStatusEnum
+	if err := json.Unmarshal([]byte(`"sold"`), &status); err != nil || status != models.PetStatusEnumSold {
+		t.Errorf("expected the sold member of the Pet status, got %q, %v", status, err)
+	}
+	if err := json.Unmarshal([]byte(`"sold"`), &ownerStatus); err != nil || ownerStatus != models.PetWithOwnerStatusEnumSold {
+		t.Errorf("expected the sold member of the PetWithOwner status, got %q, %v", ownerStatus, err)
+	}
+	if err := json.Unmarshal([]byte(`"banana"`), &status); err == nil {
+		t.Error("expected banana to be no member of the Pet status")
+	}
+	if err := json.Unmarshal([]byte(`"banana"`), &ownerStatus); err == nil {
+		t.Error("expected banana to be no member of the PetWithOwner status")
 	}
 }
 
@@ -379,6 +392,19 @@ func TestModel_BuildingAModelInCodeDoesNotValidateItSoWrongTypesAreKeptAsGiven(t
 	}
 }
 
+func TestModel_BuildingAModelInCodeKeepsItsOtherValuesUnchangedWhenOneValueHasAWrongTypeOrIsUnknown(t *testing.T) {
+	t.Parallel()
+	id := int64(7)
+	status := models.PetStatusEnum("bogus")
+	pet := models.Pet{Id: &id, Name: "Fido", Status: &status}
+	if *pet.Id != 7 || pet.Name != "Fido" || *pet.Status != "bogus" {
+		t.Errorf("expected every value kept as given, got %d %q %q", *pet.Id, pet.Name, *pet.Status)
+	}
+	if pet.Category != nil || pet.Tags != nil || pet.WeightKg != nil || pet.Nickname != nil {
+		t.Errorf("expected the values that were not given to stay unset, got %+v", pet)
+	}
+}
+
 
 // A JSON null is accepted where a field is optional and decodes to nil instead of failing.
 // bhv: serialization070
@@ -417,6 +443,11 @@ func TestModel_ARequiredFieldThatIsMissingOrNullFailsDecodingWithAnErrorNamingTh
 		if err == nil || !strings.Contains(err.Error(), "username") {
 			t.Errorf("%s: expected an error naming username, got %v", payload, err)
 		}
+	}
+	var account models.Account
+	err := json.Unmarshal([]byte(`{"id":1}`), &account)
+	if err == nil || !strings.Contains(err.Error(), "required field 'username' is missing in Account") {
+		t.Errorf("expected the missing username to be reported, got %v", err)
 	}
 }
 
@@ -623,6 +654,20 @@ func TestModel_AGeneratedEnumListsItsDeclaredValuesAndReportsWhetherAValueIsOneO
 	if models.Availability("extreme").IsValid() {
 		t.Error("expected a value outside the declared members to be invalid")
 	}
+	inline := models.AllDefaultsModeEnumValues()
+	if len(inline) != 3 || inline[0] != models.DefaultsModeEnumLow || inline[2] != models.DefaultsModeEnumHigh {
+		t.Errorf("expected low, medium and high, got %v", inline)
+	}
+	if !models.DefaultsModeEnumMedium.IsValid() || models.DefaultsModeEnum("extreme").IsValid() {
+		t.Error("expected IsValid to accept a declared inline enum value and refuse another")
+	}
+	declared := models.AllPriorityValues()
+	if len(declared) != 3 || declared[0] != models.PriorityNumber1 {
+		t.Errorf("expected the three priorities, got %v", declared)
+	}
+	if !models.PriorityNumber3.IsValid() || models.Priority(9).IsValid() {
+		t.Error("expected IsValid to accept a declared enum value and refuse another")
+	}
 }
 
 // bhv: misc138
@@ -777,17 +822,6 @@ func TestModel_ReadingTheUndeclaredKeysReturnsACopySoChangingItLeavesTheInstance
 	}
 }
 
-// A model decoded through JSON v2 reports a missing required key with the same error as encoding/json.
-// bhv: langgo133
-func TestModel_AModelDecodedThroughJSONV2ReportsAMissingRequiredKeyAsEncodingJsonDoes(t *testing.T) {
-	t.Parallel()
-	var account models.Account
-	err := json.Unmarshal([]byte(`{"id":1}`), &account)
-	if err == nil || !strings.Contains(err.Error(), "required field 'username' is missing in Account") {
-		t.Errorf("expected the missing username to be reported, got %v", err)
-	}
-}
-
 // The zero value of a Nullable is unset and holds no value (D289).
 // bhv: merged150
 func TestNullable_ZeroValueIsUnsetAndHoldsNothing(t *testing.T) {
@@ -831,7 +865,7 @@ func TestNullable_AJSONNullReadAndWrittenAgainStaysNullAndDoesNotBecomeTheDefaul
 
 // A key that is not in the JSON leaves the field unset, so the default applies.
 // bhv: langgo137
-func TestNullable_AnAbsentKeyStaysUnset(t *testing.T) {
+func TestNullable_APatchBodyReadsAnAbsentKeyANullAndAValueAsThreeStatesAndWritesEachBack(t *testing.T) {
 	t.Parallel()
 	var holder struct {
 		Field models.Nullable[int] `json:"field"`
@@ -958,5 +992,20 @@ func TestModel_GenuineSpecExamplesDeclaredInTheSpecAreStillDocumented(t *testing
 	source := readSourceFile(t, "../pkg/models/pet_passport.go")
 	if want := "// Example: dGVzdC10aHVtYm5haWw="; !strings.Contains(source, want) {
 		t.Errorf("expected the spec example %q on the Thumbnail field, got:\n%s", want, source)
+	}
+}
+
+func TestModel_AModelBuiltWithoutValuesSerializesTheSchemaDefaultOfAProperty(t *testing.T) {
+	t.Parallel()
+	order := models.NewOrder()
+	if order.Status == nil || *order.Status != models.OrderStatusEnumPlaced {
+		t.Errorf("expected the default status placed, got %v", order.Status)
+	}
+	data, err := json.Marshal(order)
+	if err != nil {
+		t.Fatalf("failed to serialize Order: %v", err)
+	}
+	if !strings.Contains(string(data), `"status":"placed"`) {
+		t.Errorf("expected the schema default status on the wire, got %s", data)
 	}
 }

@@ -10,6 +10,7 @@
 import * as fs from "node:fs";
 import * as util from "node:util";
 import * as path from "node:path";
+import { builtinModules } from "node:module";
 import {
   ObjectSerializer,
   reattachAdditionalProperties,
@@ -27,6 +28,7 @@ import {
   Roster,
   Sensors,
   Sparse,
+  TreeNode,
   WarehouseStockEntryCafe,
 } from "../src/models/index.js";
 
@@ -43,6 +45,33 @@ describe("Metadata", () => {
       };
       expect(typeof pkg.description).toBe("string");
       expect(pkg.description!.length).toBeGreaterThan(0);
+    });
+
+    test("the package manifest declares no redirect following library", () => {
+      const pkgPath = path.resolve(__dirname, "..", "package.json");
+      const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf-8")) as {
+        dependencies?: Record<string, string>;
+      };
+      expect(Object.keys(pkg.dependencies ?? {})).not.toContain(
+        "follow-redirects",
+      );
+    });
+
+    test("every runtime library the generated code uses is declared in the package manifest", () => {
+      const pkgPath = path.resolve(__dirname, "..", "package.json");
+      const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf-8")) as {
+        dependencies?: Record<string, string>;
+      };
+      const declared = Object.keys(pkg.dependencies ?? {});
+      for (const name of [
+        "class-transformer",
+        "decimal.js",
+        "reflect-metadata",
+        "temporal-polyfill",
+        "undici",
+      ]) {
+        expect(declared).toContain(name);
+      }
     });
 
     // bhv: merged292
@@ -99,6 +128,39 @@ describe("Metadata", () => {
         "utf-8",
       );
       expect(makefile).toMatch(/^audit:/m);
+    });
+
+    test("the makefile test target also runs the hand written spec directory", () => {
+      const makefile = fs.readFileSync(
+        path.resolve(__dirname, "..", "Makefile"),
+        "utf-8",
+      );
+      const jestConfig = fs.readFileSync(
+        path.resolve(__dirname, "..", "jest.config.mjs"),
+        "utf-8",
+      );
+      expect(makefile).toMatch(/^test: install\n\tnpm test$/m);
+      expect(jestConfig).toContain("**/spec/**/*.spec.ts");
+    });
+
+    test("the generated project runs its hand written spec directory together with its tests", () => {
+      const jestConfig = fs.readFileSync(
+        path.resolve(__dirname, "..", "jest.config.mjs"),
+        "utf-8",
+      );
+      expect(jestConfig).toContain("'**/test/**/*.test.ts'");
+      expect(jestConfig).toContain("'**/spec/**/*.spec.ts'");
+    });
+
+    test("the install command in the skills guide uses the manifest package name", () => {
+      const manifest = JSON.parse(
+        fs.readFileSync(path.resolve(__dirname, "..", "package.json"), "utf-8"),
+      ) as { name: string };
+      const skills = fs.readFileSync(
+        path.resolve(__dirname, "..", "SKILLS.md"),
+        "utf-8",
+      );
+      expect(skills).toContain(`npm install ${manifest.name}\n`);
     });
 
     // bhv: metadata001
@@ -212,7 +274,7 @@ describe("Metadata", () => {
 
   describe("FindPetsByStatusOptions deprecated parameter (L3)", () => {
     // bhv: langnode085
-    test("a deprecated parameter is marked deprecated in options", () => {
+    test("deprecated operations parameters and models carry the deprecation marker", () => {
       // L3: the spec declares the findPetsByStatus `status` query parameter
       // deprecated:true. The deprecation must propagate onto the per-operation
       // Options field — not just operations and model properties — so callers
@@ -297,6 +359,10 @@ describe("Metadata", () => {
       ) as Metadata;
       const extras: Record<string, string> = metadata.additionalProperties;
       expect(extras["customField"]).toBe("hello");
+      const built = new Metadata({ foo: "a", bar: "b" });
+      const builtExtras: Record<string, Metadata[string]> =
+        built.additionalProperties;
+      expect(builtExtras).toEqual({ foo: "a", bar: "b" });
     });
 
     // bhv: models704
@@ -457,15 +523,6 @@ describe("Metadata", () => {
       expect(metadata.additionalProperties).toEqual({});
     });
 
-    // bhv: langnode087
-    test("a constructed instance exposes its undeclared keys", () => {
-      const metadata = new Metadata({
-        createdAt: new Date("2024-01-01T00:00:00Z"),
-        foo: 1,
-      });
-      expect(metadata.additionalProperties).toEqual({ foo: 1 });
-    });
-
     // bhv: models013
     test("a newly built models additional properties start as an empty collection never null", () => {
       const metadata = new Metadata({
@@ -488,14 +545,6 @@ describe("Metadata", () => {
       ).toBe(false);
     });
 
-    // bhv: langnode088
-    test("the undeclared keys map is typed like an index signature", () => {
-      const metadata = new Metadata({ foo: "a", bar: "b" });
-      const extras: Record<string, Metadata[string]> =
-        metadata.additionalProperties;
-      expect(extras).toEqual({ foo: "a", bar: "b" });
-    });
-
     // bhv: misc145
     test("reading the undeclared keys returns a copy so changing it leaves the instance unchanged", () => {
       const metadata = new Metadata({ foo: 1 });
@@ -504,7 +553,7 @@ describe("Metadata", () => {
     });
 
     // bhv: langnode089
-    test("the undeclared keys map is not serialised as a data key", () => {
+    test("additional property re serializes at the top level not nested", () => {
       const metadata = new Metadata({
         createdAt: new Date("2024-01-01T00:00:00Z"),
         foo: 1,
@@ -529,6 +578,14 @@ describe("Metadata", () => {
       expect(left.equals(new Metadata({ foo: 2 }))).toBe(false);
     });
 
+    test("dictionaries with the same entries in another key order compare and hash equal", () => {
+      const a = new Metadata({ k: 1, s: "v" });
+      const b = new Metadata({ s: "v", k: 1 });
+      const c = new Metadata({ k: 2, s: "v" });
+      expect(a.equals(b)).toBe(true);
+      expect(a.equals(c)).toBe(false);
+    });
+
     // bhv: misc287
     test("a wire key named additional properties is kept as an extra rather than clashing with them", () => {
       const metadata = ObjectSerializer.deserialize(
@@ -550,7 +607,71 @@ describe("Metadata", () => {
   });
 });
 
+describe("README and lint configuration", () => {
+  const readme = fs.readFileSync(
+    path.resolve(__dirname, "..", "README.md"),
+    "utf-8",
+  );
+  const eslintConfig = fs.readFileSync(
+    path.resolve(__dirname, "..", "eslint.config.js"),
+    "utf-8",
+  );
+  const manifest = JSON.parse(
+    fs.readFileSync(path.resolve(__dirname, "..", "package.json"), "utf-8"),
+  ) as {
+    scripts: Record<string, string>;
+  };
+
+  test("the README lint note names only the linters the config runs", () => {
+    expect(readme).toContain("eslint 9 flat config (eslint.config.js)");
+    expect(eslintConfig).toContain("eslint.configs.recommended");
+    expect(eslintConfig).toContain("typescript-eslint");
+    for (const notRun of ["tslint", "jshint"]) {
+      expect(readme).not.toContain(notRun);
+    }
+  });
+
+  test("the README lint command checks the generated sources", () => {
+    expect(readme).toContain("npm run lint");
+    expect(manifest.scripts["lint"]).toBe("eslint .");
+    /* Only build output is ignored: src and test are linted. */
+    const ignored = [...eslintConfig.matchAll(/ignores:\s*\[([^\]]*)\]/g)].map(
+      (match) => match[1]!,
+    );
+    expect(ignored).toHaveLength(1);
+    expect(ignored[0]).not.toMatch(/src|test/);
+  });
+
+  test("the hand written spec directory is compiled, run and linted by the project's own build", () => {
+    const read = (name: string): string =>
+      fs.readFileSync(path.resolve(__dirname, "..", name), "utf-8");
+    expect(
+      fs.statSync(path.resolve(__dirname, "..", "spec")).isDirectory(),
+    ).toBe(true);
+    expect(read("jest.config.mjs")).toContain("**/spec/**/*.spec.ts");
+    const jestTypes = JSON.parse(read("tsconfig.jest.json")) as {
+      include: string[];
+      exclude: string[];
+    };
+    expect(jestTypes.include).toEqual(["**/*"]);
+    expect(jestTypes.exclude).not.toContain("spec");
+    expect(manifest.scripts["lint"]).toBe("eslint .");
+    expect(eslintConfig).not.toMatch(/ignores:\s*\[[^\]]*spec/);
+  });
+});
+
 describe("Metadata additional properties misc behaviours", () => {
+  it("a copy keeps an omitted optional field and clears it when null is passed", () => {
+    const original = new TreeNode({
+      value: "root",
+      child: new TreeNode({ value: "leaf" }),
+    });
+    expect(original.with({ value: "renamed" }).child?.value).toBe("leaf");
+    expect(
+      original.with({ child: null as unknown as undefined }).child,
+    ).toBeNull();
+  });
+
   // bhv: misc142
   it("values stored in additional properties are returned unchanged when read back by key", () => {
     const meta = ObjectSerializer.deserialize(
@@ -559,6 +680,10 @@ describe("Metadata additional properties misc behaviours", () => {
     ) as Metadata;
     expect(meta.additionalProperties["note"]).toBe("x");
     expect(Object.keys(meta.additionalProperties)).toEqual(["note", "owner"]);
+    expect(
+      new Metadata({ createdAt: new Date("2024-01-01T00:00:00Z"), foo: 1 })
+        .additionalProperties,
+    ).toEqual({ foo: 1 });
   });
 
   // bhv: misc143
@@ -572,6 +697,12 @@ describe("Metadata additional properties misc behaviours", () => {
     ) as Metadata;
     expect(copy.additionalProperties).toEqual({ customField: "a" });
     expect(copy).toEqual(original);
+
+    const metadata = new Metadata({ k: "v" });
+    expect(metadata.additionalProperties["k"]).toBe("v");
+    const copied = metadata.with({ createdAt: undefined });
+    expect(copied.additionalProperties["k"]).toBe("v");
+    expect(metadata.equals(copied)).toBe(true);
   });
 });
 
@@ -593,6 +724,19 @@ describe("Metadata undeclared keys (misc)", () => {
       Metadata,
     ) as Metadata;
     expect(metadata.additionalProperties).toEqual({ region_code: "emea" });
+  });
+
+  test("undeclared keys are kept as additional properties on every nested model and every list or map element", () => {
+    const list = ObjectSerializer.deserializeArray(
+      [{ tier: "gold" }],
+      (x: unknown) => ObjectSerializer.deserialize(x, Metadata),
+    );
+    expect(list[0]!.additionalProperties).toEqual({ tier: "gold" });
+    const map = ObjectSerializer.deserializeMap(
+      { k: { zone: "z1" } },
+      (x: unknown) => ObjectSerializer.deserialize(x, Metadata),
+    );
+    expect(map["k"]!.additionalProperties).toEqual({ zone: "z1" });
   });
 
   // bhv: misc289
@@ -673,6 +817,89 @@ describe("package manifest and documented examples", () => {
   });
 });
 
+describe("package manifest dependencies", () => {
+  test("the manifest declares no dependency on a package the standard library already provides", () => {
+    const pkgPath = path.resolve(__dirname, "..", "package.json");
+    const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf-8")) as {
+      dependencies?: Record<string, string>;
+    };
+    const core = new Set(
+      builtinModules.map((name) => name.replace(/^node:/, "")),
+    );
+    for (const dependency of Object.keys(pkg.dependencies ?? {})) {
+      expect(core.has(dependency)).toBe(false);
+    }
+  });
+
+  test("the transport loads no redirect handling of its own", () => {
+    for (const file of [
+      "abstract-api-client.ts",
+      "default-api-client.ts",
+      "default-api-client.web.ts",
+    ]) {
+      const source = fs.readFileSync(
+        path.resolve(__dirname, "..", "src", file),
+        "utf-8",
+      );
+      const imported = [...source.matchAll(/from ['"]([^'"]+)['"]/g)].map(
+        (match) => match[1]!,
+      );
+      expect(imported.length).toBeGreaterThan(0);
+      expect(imported.filter((name) => name.includes("redirect"))).toEqual([]);
+    }
+  });
+});
+
+describe("generated source files", () => {
+  const sourceRoot = path.resolve(__dirname, "..", "src");
+  const sources = (directory: string): string[] =>
+    fs
+      .readdirSync(path.join(sourceRoot, directory), {
+        recursive: true,
+        encoding: "utf-8",
+      })
+      .filter((name) => name.endsWith(".ts"))
+      .map((name) => path.join(sourceRoot, directory, name));
+
+  test("each library file is named after the type it declares", () => {
+    // A barrel declares nothing, and the credentials module holds functions.
+    const files = ["api", "auth", "errors", "models"]
+      .flatMap(sources)
+      .filter(
+        (file) => !["index.ts", "credentials.ts"].includes(path.basename(file)),
+      );
+    expect(files.length).toBeGreaterThan(0);
+
+    const problems = files.filter((file) => {
+      const declared = fs
+        .readFileSync(file, "utf-8")
+        .matchAll(
+          /^export (?:abstract )?(?:class|interface|type|enum|const) (\w+)/gm,
+        );
+      const expected = path.basename(file, ".ts").replaceAll("-", "");
+      return ![...declared].some(
+        (match) => match[1]!.toLowerCase() === expected,
+      );
+    });
+    expect(problems).toEqual([]);
+  });
+
+  test("generated source contains no line comments outside documentation comments", () => {
+    const files = sources(".");
+    expect(files.length).toBeGreaterThan(0);
+
+    const violations = files.flatMap((file) => {
+      const lines = fs.readFileSync(file, "utf-8").split("\n");
+      // Every file opens with a header of line comments that names the API.
+      const header = lines.findIndex((line) => !line.startsWith("//"));
+      return lines.flatMap((line, index) =>
+        index > header && /^\s*\/\//.test(line) ? [`${file}:${index + 1}`] : [],
+      );
+    });
+    expect(violations).toEqual([]);
+  });
+});
+
 describe("Metadata shared manifest and decoding checks", () => {
   // bhv: merged095
   it("a model deserializes from its JSON form", () => {
@@ -750,6 +977,21 @@ describe("Metadata shared manifest and decoding checks", () => {
       "utf-8",
     );
     expect(readme).toContain(name);
+  });
+
+  it("the internal multipart body factory is hidden from the public documentation", () => {
+    const source = fs.readFileSync(
+      path.resolve(__dirname, "..", "src", "body-source.ts"),
+      "utf-8",
+    );
+    const docOf = (declaration: string): string => {
+      const at = source.indexOf(declaration);
+      expect(at).toBeGreaterThan(-1);
+      return source.slice(source.lastIndexOf("/**", at), at);
+    };
+
+    expect(docOf("  static composed(")).toContain("@internal");
+    expect(docOf("  static of(")).not.toContain("@internal");
   });
 
   // bhv: merged330

@@ -633,6 +633,52 @@ void main() {
   });
 
   group('OAuth2AuthorizationCodeAuthenticator scheme wrapper', () {
+    test('the authorization code scheme wrapper sends the declared scopes and urls', () async {
+      final client = _FakeApiClient();
+      client.enqueue(
+        '{"access_token":"tok1","refresh_token":"ref1","expires_in":0}',
+      );
+      client.enqueue('{"access_token":"tok2","expires_in":3600}');
+      final auth = UserAuthAuthorizationCodeAuthenticator(
+        host: 'https://api.example.com',
+        clientId: 'my-client-id',
+        clientSecret: 'my-client-secret',
+        redirectUri: 'https://app.example.com/callback',
+      );
+      auth.setApiClient(client);
+
+      final url = auth.buildAuthorizationUrl();
+      expect(url, startsWith('https://auth.example.com/authorize?'));
+      expect(url, contains('redirect_uri=https%3A%2F%2Fapp.example.com%2Fcallback'));
+      expect(url, contains('scope=pets%3Aread%20pets%3Awrite'));
+
+      await auth.exchangeCode('auth-code-xyz');
+      await auth.authHeadersAsync();
+
+      expect(
+        client.urls,
+        equals([
+          'https://auth.example.com/oauth/token',
+          'https://auth.example.com/oauth/refresh',
+        ]),
+      );
+    });
+
+    test('a successful code exchange makes the authenticator send the new access token', () async {
+      final client = _FakeApiClient();
+      client.enqueue(
+        '{"access_token":"tok1","refresh_token":"ref1","expires_in":3600}',
+      );
+
+      final auth = _createAuthenticator();
+      auth.setApiClient(client);
+
+      await auth.exchangeCode('auth-code-xyz');
+      final headers = await auth.authHeadersAsync();
+
+      expect(headers['Authorization'], equals('Bearer tok1'));
+    });
+
     test('the authorization code scheme wrapper sends the spec scopes and urls', tags: ['authoauthtwoauthcode020'], () async {
       final client = _FakeApiClient();
       client.enqueue(

@@ -23,6 +23,7 @@ from petstore_client.api.store_api import StoreApi, StoreApiProtocol
 from petstore_client.api.tasks_api import TasksApi, TasksApiProtocol
 from petstore_client.client import Client, ClientProtocol
 from petstore_client.byte_stream import ByteStream
+from petstore_client.cancellation_token import CancellationToken
 from petstore_client.default_api_client import DefaultApiClient
 from petstore_client.call_hook import CallInfo, CallObserver
 from petstore_client.errors import NetworkTimeoutException, NotFoundException
@@ -132,6 +133,22 @@ class TestClientCredentials:
 
         assert _host(client) == "https://arg.example.com"
         assert _authorization(client) == "Bearer arg-token"
+
+    def test_a_token_provider_is_called_for_every_request_and_wins_over_the_environment_token(
+        self, environment: Any
+    ) -> None:
+        environment.set(
+            "SWAGGER_PETSTORE_OPEN_API_3_0_BASE_URL", "https://env.example.com"
+        )
+        environment.set("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN", "env-token")
+        tokens = iter(["provided-1", "provided-2"])
+
+        client = Client.with_token(
+            "https://explicit.example.com", token_provider=lambda: next(tokens)
+        )
+
+        assert _authorization(client) == "Bearer provided-1"
+        assert _authorization(client) == "Bearer provided-2"
 
     @pytest.mark.bhv("auth024")
     def test_each_credential_field_takes_its_passed_value_or_else_its_own_environment_variable(
@@ -279,7 +296,9 @@ class TestClientSchemeCredentials:
         ]
 
     @pytest.mark.bhv("langpython047")
-    def test_the_scheme_credentials_are_keyword_only(self) -> None:
+    def test_each_security_scheme_credential_is_optional_and_is_passed_only_by_its_name(
+        self,
+    ) -> None:
         parameters = inspect.signature(Client.__init__).parameters
 
         for name in [
@@ -583,7 +602,7 @@ class TestClientClose:
         assert pool.clears == 1
 
     @pytest.mark.bhv("langpython050")
-    async def test_the_transport_is_released_when_the_last_of_several_requests_ends(
+    async def test_closing_during_in_flight_requests_releases_the_transport_once_after_the_last_one_finishes(
         self,
     ) -> None:
         pool = _SlowPool()
@@ -1491,6 +1510,30 @@ class TestRequest:
 
         with pytest.raises(NetworkTimeoutException):
             await client.request("GET", "/slow", options=RequestOptions(timeout=200))
+
+    async def test_a_cancel_signal_set_on_the_client_or_on_a_call_cancels_the_same_in_flight_request(
+        self, mount: Any
+    ) -> None:
+        server = _Answering(mount, delay=1.5)
+        token = CancellationToken()
+        transport = (
+            TransportOptions.builder().max_retries(0).cancellation_token(token).build()
+        )
+        client = self._client(server, transport_options=transport)
+
+        on_call = asyncio.ensure_future(client.request("GET", "/slow"))
+        while len(server.requests) < 1:
+            await asyncio.sleep(0.01)
+        on_call.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await on_call
+
+        on_client = asyncio.ensure_future(client.request("GET", "/slow"))
+        while len(server.requests) < 2:
+            await asyncio.sleep(0.01)
+        token.cancel()
+        with pytest.raises(RuntimeError, match="The call was cancelled"):
+            await on_client
 
     @pytest.mark.bhv("options813")
     async def test_the_request_method_sends_an_absolute_url_as_it_is_and_a_path_with_a_query_keeps_it_and_appends_the_query_it_was_given_with_an_ampersand(

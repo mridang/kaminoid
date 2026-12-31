@@ -283,6 +283,18 @@ describe('DigestAuthenticator', () => {
 {{/decided.clientDigestAuthBlocks}}
 
 describe('BasicAuthenticator credential checks and printed output', () => {
+  test('a refused basic credential names the username or password in its error', () => {
+    const cases: Array<[string, string, string]> = [
+      ['alice\r\n', 's3cret', 'Basic auth username must not contain CR, LF, or NUL characters'],
+      ['ali:ce', 's3cret', "Basic auth username must not contain ':' (RFC 7617 §2)"],
+      ['alice', 's3c\nret', 'Basic auth password must not contain CR, LF, or NUL characters']
+    ];
+    for (const [username, password, message] of cases) {
+      expect(() => new BasicAuthenticator('https://api.example.com', username, password)).toThrow(TypeError);
+      expect(() => new BasicAuthenticator('https://api.example.com', username, password)).toThrow(message);
+    }
+  });
+
   // bhv: merged244
   it('malformed basic credentials are rejected when the authenticator is built', () => {
     expect(() => new BasicAuthenticator('https://api.example.com', 'ali:ce', 's3cret')).toThrow(TypeError);

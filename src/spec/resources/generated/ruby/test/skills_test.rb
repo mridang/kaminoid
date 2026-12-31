@@ -178,6 +178,10 @@ describe 'SKILLS' do
     _(skills).must_include 'Multipart file parameters are typed as `BodySource`'
   end
 
+  it 'the install command in the skills guide uses the manifest package name' do
+    _(skills).must_include "bundle add petstore_client\n"
+  end
+
   # bhv: merged332
   it 'the skills models sample copies a model with with instead of building one' do
     skills = File.read(File.join(File.expand_path('..', File.dirname(__FILE__)), 'SKILLS.md'))

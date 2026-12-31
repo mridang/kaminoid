@@ -20,9 +20,21 @@ import org.junit.jupiter.api.Test;
 class ServerConfigurationTest {
 
     @Test
+    @DisplayName("a server without a description is allowed")
+    void aServerWithoutADescriptionIsAllowed() {
+        org.junit.jupiter.api.Assertions.assertNull(new ServerConfiguration("https://api.example.com").getDescription());
+    }
+
+    @Test
     @Tag("servers028")
     @DisplayName("the generated server list and its variables cannot be changed after creation")
     void theGeneratedServerListAndItsVariablesCannotBeChangedAfterCreation() {
+        org.junit.jupiter.api.Assertions.assertThrows(UnsupportedOperationException.class, () -> Servers.ALL.add(Servers.ALL.get(0)));
+    }
+
+    @Test
+    @DisplayName("the generated server list cannot be changed after creation")
+    void theGeneratedServerListCannotBeChangedAfterCreation() {
         org.junit.jupiter.api.Assertions.assertThrows(UnsupportedOperationException.class, () -> Servers.ALL.add(Servers.ALL.get(0)));
     }
 
@@ -329,6 +341,18 @@ class ServerConfigurationTest {
     }
 
     @Test
+    @DisplayName("a templated server url resolves from the default of each variable when no overrides are given")
+    void templatedServerUrlResolvesFromTheDefaultOfEachVariableWhenNoOverridesAreGiven() {
+        ServerConfiguration server = new ServerConfiguration(
+                "https://{env}.example.com/api/{version}",
+                null,
+                Map.of("env", new ServerVariable("api", null, List.of("api", "staging")),
+                        "version", new ServerVariable("v3", null, List.of("v2", "v3"))));
+
+        assertEquals("https://api.example.com/api/v3", server.getUrl());
+    }
+
+    @Test
     @Tag("misc297")
     @DisplayName("server URL template variables are replaced with the supplied values when the URL is built")
     void serverURLTemplateVariablesAreReplacedWithTheSuppliedValuesWhenTheURLIsBuilt() {
@@ -357,6 +381,16 @@ class ServerConfigurationTest {
         assertEquals("https://prod.example.com", config.getUrl());
     }
 
+
+    @Test
+    @DisplayName("a null set of server variable overrides is refused when the URL is built")
+    @SuppressWarnings("NullAway")
+    void nullSetOfServerVariableOverridesIsRefusedWhenTheURLIsBuilt() {
+        ServerConfiguration config = new ServerConfiguration(
+                "https://{env}.example.com", null,
+                Map.of("env", new ServerVariable("prod", null, List.of("prod", "staging"))));
+        assertThrows(NullPointerException.class, () -> config.getUrl(null));
+    }
 
     @Test
     @Tag("misc260")

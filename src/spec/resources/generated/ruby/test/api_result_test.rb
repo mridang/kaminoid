@@ -30,6 +30,22 @@ describe Petstore::Client::ApiResult do
     _(result.data).must_equal data
   end
 
+  it 'an API result exposes the deserialized model as its data' do
+    payload = Struct.new(:id, :name, keyword_init: true)
+    result = Petstore::Client::ApiResult.new(
+      status_code: 201, data: payload.new(id: 7, name: 'rex'), raw_body: '', headers: { 'Location' => '/resources/7' }
+    )
+    _(result.status_code).must_equal 201
+    _(result.data).must_equal payload.new(id: 7, name: 'rex')
+    _(result.headers.get('Location')).must_equal '/resources/7'
+  end
+
+  it 'a result built without headers has an empty header collection' do
+    result = Petstore::Client::ApiResult.new(status_code: 200, data: nil, raw_body: '', headers: {})
+    _(result.headers).must_be_kind_of Petstore::Client::ResponseHeaders
+    _(result.headers).must_be_empty
+  end
+
   # bhv: results001
   it 'an API result allows null data for an empty response' do
     result = Petstore::Client::ApiResult.new(
@@ -73,7 +89,7 @@ describe Petstore::Client::ApiResult do
   end
 
   # bhv: langruby016
-  it 'a result object does not freeze the hash the caller passed in' do
+  it 'building a result leaves the caller\'s own header map unchanged' do
     headers = { 'Content-Type' => 'application/json' }
     result = Petstore::Client::ApiResult.new(
       status_code: 200, data: nil, raw_body: '', headers: headers

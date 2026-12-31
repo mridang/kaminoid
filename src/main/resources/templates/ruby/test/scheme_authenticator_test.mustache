@@ -61,13 +61,20 @@ describe 'scheme authenticators' do
            .select { |const| const.is_a?(Class) && const < {{moduleName}}::Auth::Authenticator }
   end
 
+  it 'every scheme authenticator is exported from the package entry point and builds on its base authenticator' do
+    _(environment_schemes).wont_be_empty
+    environment_schemes.each do |name, base, _credentials|
+      _(scheme_class(name).superclass.name.to_s.split('::').last).must_equal base, name
+    end
+  end
+
   # bhv: langruby075
-  it 'the generated authenticators can be found in the gem' do
+  it 'every generated scheme authenticator can be loaded from the package' do
     _(authenticator_classes).wont_be_empty
   end
 
   # bhv: langruby076
-  it 'scheme authenticators take positional arguments like their base authenticators' do
+  it 'scheme authenticators accept the same arguments as their base authenticators' do
     offenders = authenticator_classes.select do |klass|
       klass.instance_method(:initialize).parameters.any? { |kind, _name| kind == :keyreq }
     end
@@ -87,6 +94,14 @@ describe 'scheme authenticators' do
       _(emitted.first.values).must_equal ['wrapper-key'], klass.name
       _(emitted.first.keys.first).wont_be_empty
     end
+  end
+
+  it 'generated scheme wrappers emit their key at their declared location only' do
+    auth = scheme_class('ApiKeyQueryAuthenticator').new('https://api.example.com', 'k1')
+
+    _(auth.query_params).must_equal({ 'api_key' => 'k1' })
+    _(auth.auth_headers).must_be_empty
+    _(auth.cookie_params).must_be_empty
   end
 
   # bhv: authapikey020
@@ -225,6 +240,21 @@ describe 'scheme authenticators' do
         error = _(-> { scheme_class(name).new('https://api.example.com', env: env.except(missing)) }).must_raise ArgumentError
         _(error.message).must_include missing
       end
+    end
+  end
+
+  it 'when a credential is found nowhere the missing credential error names the variable that should have supplied it' do
+    environment_schemes.each do |name, _base, credentials|
+      error = _(-> { scheme_class(name).new('https://api.example.com', env: {}) }).must_raise ArgumentError
+      _(error.message).must_match(/\AMissing .+: pass it or set the environment variable #{credentials.values.first}\z/, name)
+    end
+  end
+
+  it 'the text form of each generated authenticator names its own type' do
+    environment_schemes.each do |name, _base, credentials|
+      env = credentials.values.to_h { |variable| [variable, "value-#{variable}"] }
+      klass = scheme_class(name)
+      _(klass.new('https://api.example.com', env: env).to_s).must_match(/\A#<#{Regexp.escape(klass.name)} /, name)
     end
   end
 
@@ -375,7 +405,7 @@ describe 'scheme authenticators' do
 
 
   # bhv: langruby078
-  it 'a Bearer scheme wrapper takes its token provider after the variable' do
+  it 'a bearer scheme wrapper uses a passed token provider even when the environment holds a token' do
     environment_schemes.each do |name, base, credentials|
       next unless base == 'BearerAuthenticator'
 
@@ -407,6 +437,33 @@ describe 'scheme authenticators' do
       _(url).must_match(%r{\Ahttps://}, klass.name)
       _(url).must_match(/[?&]scope=\S+/, klass.name)
     end
+  end
+
+  it 'the scheme wrapper sends the declared scopes to the declared token url' do
+    client = SchemeRecordingClient.new
+    auth = scheme_class('MachineAuthClientCredentialsAuthenticator').new('https://api.example.com', 'my-client-id', 'my-client-secret')
+    auth.api_client = client
+    auth.auth_headers
+
+    _(client.url).must_equal 'https://auth.example.com/oauth/token'
+    _(client.body).must_equal 'grant_type=client_credentials&client_id=my-client-id&client_secret=my-client-secret&scope=pets%3Aread+pets%3Awrite'
+  end
+
+  it 'the authorization code scheme wrapper sends the declared scopes and urls' do
+    client = SchemeRefreshingClient.new
+    auth = scheme_class('UserAuthAuthorizationCodeAuthenticator').new(
+      'https://api.example.com', 'my-client-id', 'my-client-secret', 'https://app.example.com/callback'
+    )
+    auth.api_client = client
+    url = auth.build_authorization_url
+    query = URI.decode_www_form(URI.parse(url).query).to_h
+    auth.exchange_code('auth-code-xyz')
+    auth.auth_headers
+
+    _(url).must_match(%r{\Ahttps://auth\.example\.com/authorize\?})
+    _(query['scope']).must_equal 'pets:read pets:write'
+    _(query['redirect_uri']).must_equal 'https://app.example.com/callback'
+    _(client.urls).must_equal ['https://auth.example.com/oauth/token', 'https://auth.example.com/oauth/refresh']
   end
 
   # bhv: authscheme002
@@ -487,6 +544,31 @@ describe 'scheme authenticators' do
       expected = [auth.instance_variable_get(:@token_url), auth.instance_variable_get(:@refresh_url)]
       _(client.urls).must_equal(expected, klass.name)
     end
+  end
+
+  it 'a requirement that names several schemes sends the credentials of every one' do
+    parts = [
+      {{moduleName}}::Auth::ApiKeyAuthenticator.new('https://api.example.com', 'X-Key', 'k', :header),
+      {{moduleName}}::Auth::ApiKeyAuthenticator.new('https://api.example.com', 's', 'x', :cookie),
+      {{moduleName}}::Auth::ApiKeyAuthenticator.new('https://api.example.com', 'a', '1', :query),
+      {{moduleName}}::Auth::BearerAuthenticator.new('https://api.example.com', 't'),
+      {{moduleName}}::Auth::ApiKeyAuthenticator.new('https://api.example.com', 'b', '2', :query)
+    ]
+    auth = {{moduleName}}::Auth::AllOfAuthenticator.new(parts)
+
+    _(auth.auth_headers).must_equal({ 'X-Key' => 'k', 'Authorization' => 'Bearer t' })
+    _(auth.query_params).must_equal({ 'a' => '1', 'b' => '2' })
+    _(auth.cookie_params).must_equal({ 's' => 'x' })
+  end
+
+  it 'the base URL comes from the first credential when no default authenticator is set' do
+    parts = [
+      {{moduleName}}::Auth::BearerAuthenticator.new('https://first.example.com', 't'),
+      {{moduleName}}::Auth::BearerAuthenticator.new('https://second.example.com', 't')
+    ]
+    auth = {{moduleName}}::Auth::AllOfAuthenticator.new(parts)
+
+    _(auth.host).must_equal 'https://first.example.com'
   end
 
   # bhv: authoidc012

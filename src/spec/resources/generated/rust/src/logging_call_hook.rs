@@ -463,4 +463,9 @@ mod tests {
             .collect();
         assert_eq!(vec!["rate_limit", "1", "0.5"], retry);
     }
+
+    #[test]
+    fn a_media_type_is_matched_without_its_parameters_and_in_any_letter_case() {
+        assert_eq!("text/plain", media_type_of(" Text/Plain ; charset=utf-8"));
+    }
 }

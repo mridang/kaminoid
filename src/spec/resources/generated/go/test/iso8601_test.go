@@ -32,7 +32,7 @@ func TestIso8601_Iso8601MarshalDurationProtoJsonZero(t *testing.T) {
 }
 
 // bhv: langgo039
-func TestIso8601_Iso8601MarshalDurationProtoJsonHoursMinutes(t *testing.T) {
+func TestIso8601_ADurationOfHoursAndMinutesIsWrittenAsTotalProtobufSeconds(t *testing.T) {
 	t.Parallel()
 	d := time.Hour + 30*time.Minute
 	if got := petstore.MarshalDurationProtoJSON(d); got != "5400s" {
@@ -41,7 +41,7 @@ func TestIso8601_Iso8601MarshalDurationProtoJsonHoursMinutes(t *testing.T) {
 }
 
 // bhv: langgo040
-func TestIso8601_Iso8601MarshalDurationProtoJsonSecondsOnly(t *testing.T) {
+func TestIso8601_AWholeSecondDurationIsWrittenWithoutAFraction(t *testing.T) {
 	t.Parallel()
 	if got := petstore.MarshalDurationProtoJSON(45 * time.Second); got != "45s" {
 		t.Errorf("expected 45s, got %q", got)
@@ -49,7 +49,7 @@ func TestIso8601_Iso8601MarshalDurationProtoJsonSecondsOnly(t *testing.T) {
 }
 
 // bhv: langgo042
-func TestIso8601_Iso8601MarshalDurationProtoJsonNanos(t *testing.T) {
+func TestIso8601_ANanosecondPrecisionDurationIsWrittenWithANineDigitFraction(t *testing.T) {
 	t.Parallel()
 	d := 3600*time.Second + time.Nanosecond
 	if got := petstore.MarshalDurationProtoJSON(d); got != "3600.000000001s" {
@@ -62,6 +62,17 @@ func TestIso8601_AnISO8601DurationStringIsRefused(t *testing.T) {
 	t.Parallel()
 	if _, err := petstore.UnmarshalDurationProtoJSON("PT1H"); err == nil {
 		t.Fatal("expected error for ISO-8601 duration")
+	}
+}
+
+func TestIso8601_AMalformedDurationStringIsRefusedWithASerializationError(t *testing.T) {
+	t.Parallel()
+	for _, c := range []string{"not-a-duration", "3600", "18000.000000000"} {
+		_, err := petstore.UnmarshalDurationProtoJSON(c)
+		var serErr *petstore.SerializationException
+		if !errors.As(err, &serErr) {
+			t.Errorf("expected *SerializationException for %q, got %T: %v", c, err, err)
+		}
 	}
 }
 
@@ -140,7 +151,7 @@ func TestIso8601_ATimeOfDayIsWrittenAsHoursMinutesAndSecondsAndNeverAsAFullDateT
 }
 
 // bhv: langgo048
-func TestIso8601_Iso8601FormatTimeOfDayMidnight(t *testing.T) {
+func TestIso8601_AMidnightTimeOfDayIsWrittenAsZeroPaddedHoursMinutesAndSeconds(t *testing.T) {
 	t.Parallel()
 	ts := time.Date(2024, 1, 15, 0, 0, 0, 0, time.UTC)
 	if got := petstore.FormatTimeOfDay(ts); got != "00:00:00" {
@@ -173,7 +184,7 @@ func TestIso8601_ATimeOfDayStringWithAFractionParsesToTheTime(t *testing.T) {
 }
 
 // bhv: langgo050
-func TestIso8601_Iso8601ParseTimeOfDayInvalid(t *testing.T) {
+func TestIso8601_AMalformedTimeOfDayStringIsRefusedWithASerializationError(t *testing.T) {
 	t.Parallel()
 	_, err := petstore.ParseTimeOfDay("not a time")
 	var serErr *petstore.SerializationException
@@ -183,7 +194,7 @@ func TestIso8601_Iso8601ParseTimeOfDayInvalid(t *testing.T) {
 }
 
 // bhv: langgo051
-func TestIso8601_Iso8601TimeOfDayRoundTrip(t *testing.T) {
+func TestIso8601_ATimeOfDayRoundTripsThroughItsStringFormToTheSameTime(t *testing.T) {
 	t.Parallel()
 	original := "14:25:00"
 	parsed, err := petstore.ParseTimeOfDay(original)
@@ -328,5 +339,23 @@ func TestIso8601_AProtobufDurationStringIsParsedIntoADurationValue(t *testing.T)
 	}
 	if got != 1500*time.Millisecond {
 		t.Errorf("expected 1.5s, got %v", got)
+	}
+}
+
+func TestIso8601_ATimeOfDayIsWrittenWithMillisecondsOnlyWhenTheyAreNonZeroAndFinerDigitsAreDropped(t *testing.T) {
+	t.Parallel()
+	for _, test := range []struct {
+		name string
+		at   time.Time
+		want string
+	}{
+		{"whole seconds", time.Date(2024, 1, 2, 10, 30, 0, 0, time.UTC), "10:30:00"},
+		{"nanoseconds dropped to milliseconds", time.Date(2024, 1, 2, 10, 30, 0, 123456789, time.UTC), "10:30:00.123"},
+		{"fraction truncated, never rounded up", time.Date(2024, 1, 2, 10, 30, 0, 999600000, time.UTC), "10:30:00.999"},
+		{"sub-millisecond part dropped", time.Date(2024, 1, 2, 10, 30, 0, 999000, time.UTC), "10:30:00"},
+	} {
+		if got := petstore.FormatTimeOfDay(test.at); got != test.want {
+			t.Errorf("%s: expected %q, got %q", test.name, test.want, got)
+		}
 	}
 }

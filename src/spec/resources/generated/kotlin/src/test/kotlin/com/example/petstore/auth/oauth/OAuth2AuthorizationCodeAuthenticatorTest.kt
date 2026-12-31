@@ -584,6 +584,21 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
     }
 
     @Test
+    @DisplayName("a successful code exchange makes the authenticator send the new access token")
+    fun aSuccessfulCodeExchangeMakesTheAuthenticatorSendTheNewAccessToken() {
+        val client = FakeApiClient()
+        client.enqueue("""{"access_token":"tok1","refresh_token":"ref1","expires_in":3600}""")
+
+        val auth = createAuthenticator()
+        auth.setApiClient(client)
+
+        runBlocking { auth.exchangeCode("auth-code-xyz") }
+        val headers = runBlocking { auth.getAuthHeaders() }
+
+        assertEquals("Bearer tok1", headers["Authorization"])
+    }
+
+    @Test
     @Tag("authoauthtwoauthcode020")
     @DisplayName("the authorization code scheme wrapper sends the spec scopes and urls")
     fun theAuthorizationCodeSchemeWrapperSendsTheSpecScopesAndUrls() {
@@ -603,6 +618,32 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
         val url = auth.buildAuthorizationUrl()
         assertTrue(url.startsWith("https://auth.example.com/authorize?response_type=code"), url)
         assertTrue(url.contains("scope=pets%3Aread%20pets%3Awrite"), url)
+
+        runBlocking { auth.exchangeCode("auth-code-xyz") }
+        assertEquals("https://auth.example.com/oauth/token", client.lastUrl)
+        runBlocking { auth.getAuthHeaders() }
+        assertEquals("https://auth.example.com/oauth/refresh", client.lastUrl)
+    }
+
+    @Test
+    @DisplayName("the authorization code scheme wrapper sends the declared scopes and urls")
+    fun theAuthorizationCodeSchemeWrapperSendsTheDeclaredScopesAndUrls() {
+        val client = FakeApiClient()
+        client.enqueue("""{"access_token":"tok1","refresh_token":"ref1","expires_in":0}""")
+        client.enqueue("""{"access_token":"tok2","expires_in":3600}""")
+        val auth =
+            UserAuthAuthorizationCodeAuthenticator(
+                "https://api.example.com",
+                "my-client-id",
+                "my-client-secret",
+                "https://app.example.com/callback",
+            )
+        auth.setApiClient(client)
+
+        val url = auth.buildAuthorizationUrl()
+        assertTrue(url.startsWith("https://auth.example.com/authorize?"), url)
+        assertTrue(url.contains("scope=pets%3Aread%20pets%3Awrite"), url)
+        assertTrue(url.contains("redirect_uri=https%3A%2F%2Fapp.example.com%2Fcallback"), url)
 
         runBlocking { auth.exchangeCode("auth-code-xyz") }
         assertEquals("https://auth.example.com/oauth/token", client.lastUrl)

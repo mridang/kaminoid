@@ -82,6 +82,15 @@ public class ConfigurationTest
         Assert.Same(hook, new Configuration("http://localhost", null, hook).CallHook);
     }
 
+    [Fact(DisplayName = "the configuration builder refuses a call hook that cannot start a call")]
+    public void TheConfigurationBuilderRefusesACallHookThatCannotStartACall()
+    {
+        /* The compiler refuses such a value, so the call goes through reflection. */
+        var callHook = typeof(ConfigurationBuilder).GetMethod(nameof(ConfigurationBuilder.CallHook))!;
+
+        Assert.Throws<ArgumentException>(() => callHook.Invoke(Configuration.Builder(), [new object()]));
+    }
+
     [Fact(DisplayName = "the string form of a configuration does not print the call hook")]
     [Trait("bhv", "hooks022")]
     public void TheStringFormOfAConfigurationDoesNotPrintTheCallHook()

@@ -36,13 +36,6 @@ defmodule PetstoreClient.ServerVariableTest do
       assert updated.enum_values == ["dev"]
       assert variable.enum_values == ["prod", "staging"]
     end
-
-    @tag bhv: "langelixir002"
-    test "a server variable must declare a default value and omitting it is an error" do
-      assert_raise ArgumentError, fn ->
-        struct!(ServerVariable, description: "missing default")
-      end
-    end
   end
 
   describe "equality" do

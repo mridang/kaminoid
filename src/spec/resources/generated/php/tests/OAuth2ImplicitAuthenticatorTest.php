@@ -123,6 +123,23 @@ test('an implicit access token may contain a tab', function (): void {
     expect($authenticator->getAuthHeaders()['Authorization'])->toBe("Bearer a\tb");
 })->group('authoauthtwoimplicit016');
 
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
+test('an access token with a character outside printable ASCII is refused when it is set', function (string $token): void {
+    $authenticator = makeOAuth2ImplicitAuthenticator();
+
+    expect(fn () => $authenticator->setAccessToken($token))
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
+        ->toThrow(\InvalidArgumentException::class, 'Access token must contain only printable ASCII characters (RFC 7230 §3.2.6)');
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect(fn () => $authenticator->getAuthHeaders())->toThrow(\LogicException::class, 'Must set the access token before making API requests');
+})->with([
+    'carriage return and line feed' => ["abc\r\nInjected: yes"],
+    'line feed' => ["abc\ndef"],
+    'nul' => ["abc\0def"],
+    'delete' => ["abc\x7Fdef"],
+    'non-ascii' => ['tök'],
+]);
+
 test('rejects a non ASCII access token with the RFC 7230 message', function (string $token): void {
     $authenticator = makeOAuth2ImplicitAuthenticator();
 

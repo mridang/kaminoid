@@ -45,6 +45,37 @@ fn an_authenticator_reads_only_the_environment_variables_it_is_told_to_read() {
         assert!(BearerAuthenticator::new("https://api.example.com", "").is_err());
     });
 }
+
+#[test]
+fn a_generic_authenticator_without_credentials_ignores_the_environment_and_fails() {
+    let variables: &[(&str, Option<&str>)] = &[
+{{#decided.clientPerSchemeAuthEntries}}
+{{#envParams}}
+        ("{{envName}}", Some("from-environment")),
+{{/envParams}}
+{{/decided.clientPerSchemeAuthEntries}}
+    ];
+    with_variables(variables, || {
+        let text = invalid_argument_text(BearerAuthenticator::new("https://api.example.com", ""));
+        assert_eq!(text, "Bearer token must not be empty");
+    });
+}
+
+#[test]
+fn every_generated_scheme_authenticator_can_be_loaded_from_the_package() {
+    fn builds_on_authenticator<T: Authenticator>() {}
+{{#decided.clientPerSchemeAuthEntries}}
+    builds_on_authenticator::<{{packageName}}::{{{path}}}::{{className}}>();
+{{/decided.clientPerSchemeAuthEntries}}
+}
+
+#[test]
+fn every_scheme_authenticator_is_exported_from_the_package_entry_point_and_builds_on_its_base_authenticator() {
+    fn builds_on_authenticator<T: Authenticator>() {}
+{{#decided.clientPerSchemeAuthEntries}}
+    builds_on_authenticator::<{{packageName}}::{{{path}}}::{{className}}>();
+{{/decided.clientPerSchemeAuthEntries}}
+}
 {{#decided.clientPerSchemeAuthEntries}}
 {{#rust.when.hasSchemeTests}}
 {{>test/scheme_authenticator_test_has_scheme_tests}}

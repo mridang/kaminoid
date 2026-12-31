@@ -70,6 +70,12 @@ class StoreApiTest {
     mounts.forEach(ChasmContainer.Mount::close);
   }
 
+  @Test
+  @DisplayName("an API group can be constructed with no arguments")
+  void anApiGroupCanBeConstructedWithNoArguments() {
+    assertNotNull(new StoreApi());
+  }
+
   /* The parameter is a java.util.UUID, so a malformed text is refused before a call can be made. */
   @Test
   @Tag("merged089")
@@ -188,6 +194,23 @@ class StoreApiTest {
     assertNotNull(result);
     assertThat(result.statusCode()).isBetween(200, 299);
     assertThat(result.data()).isNotNull();
+  }
+
+  @Test
+  @DisplayName("a success response with an empty body returns no data for any success status")
+  void aSuccessResponseWithAnEmptyBodyReturnsNoDataForAnySuccessStatus() throws Exception {
+    for (int status : new int[] {200, 201, 204}) {
+      ApiClient answering =
+          (method, url, headers, body) ->
+              new ApiHttpResponse(status, "", ApiHttpResponse.ResponseHeaders.empty());
+      StoreApi mockedApi =
+          new StoreApi(answering, Configuration.builder().baseUrl("https://example.com").build());
+
+      var result = mockedApi.reserveStockWithHttpInfo();
+
+      assertThat(result.statusCode()).isEqualTo(status);
+      assertThat(result.data()).isNull();
+    }
   }
 
   @Test
@@ -543,6 +566,42 @@ class StoreApiTest {
 
     assertThatThrownBy(() -> mockApi.getMatrix())
         .isExactlyInstanceOf(com.example.petstore.errors.SerializationException.class);
+  }
+
+  @Test
+  @DisplayName("a query array with unique items is sent as one key value pair per item")
+  void queryArrayWithUniqueItemsIsSentAsOneKeyValuePairPerItem() throws Exception {
+    String[] capturedUrl = new String[1];
+    ApiClient recording =
+        (method, url, headers, body) -> {
+          capturedUrl[0] = url;
+          return new ApiHttpResponse(
+              200,
+              "[]",
+              ApiHttpResponse.ResponseHeaders.of(
+                  Map.of("Content-Type", java.util.List.of("application/json"))));
+        };
+    StoreApi mockedApi =
+        new StoreApi(recording, Configuration.builder().baseUrl("http://localhost").build());
+
+    mockedApi.searchStore(
+        new com.example.petstore.api.options.SearchStoreOptions()
+            .labels(new java.util.LinkedHashSet<>(List.of("red", "blue"))));
+
+    assertThat(capturedUrl[0].substring(capturedUrl[0].indexOf('?') + 1).split("&"))
+        .containsExactlyInAnyOrder("labels=red", "labels=blue");
+  }
+
+  @Test
+  @DisplayName(
+      "a nested array response with an element of the wrong type raises a serialization error")
+  void nestedArrayResponseWithAnElementOfTheWrongTypeRaisesASerializationError() throws Exception {
+    for (String bad : new String[] {"[[1,\"2\"]]", "[[1.5]]", "[[null]]"}) {
+      StoreApi mockApi = newStoreApiForMock(200, "application/json", bad);
+
+      assertThatThrownBy(() -> mockApi.getMatrix())
+          .isExactlyInstanceOf(com.example.petstore.errors.SerializationException.class);
+    }
   }
 
   @Test
@@ -922,6 +981,47 @@ class StoreApiTest {
   void anOperationWithNoParametersCanBeCalledWithNoArgumentAndReturnsItsResult() throws Exception {
     StoreApi mockApi = newStoreApiForMock(200, "application/json", "{\"available\":3}");
     assertThat(mockApi.getInventory()).containsEntry("available", 3).hasSize(1);
+  }
+
+  @Test
+  @DisplayName("a per call options object carries the call settings and no authenticator")
+  void aPerCallOptionsObjectCarriesTheCallSettingsAndNoAuthenticator() {
+    var options =
+        new com.example.petstore.api.options.GetInventoryOptions()
+            .timeout(2500)
+            .headers(Map.of("X-Tenant", "a"))
+            .maxRetries(0);
+    assertThat(options.timeout()).isEqualTo(2500);
+    assertThat(options.headers()).isEqualTo(Map.of("X-Tenant", "a"));
+    assertThat(options.maxRetries()).isEqualTo(0);
+    assertThat(
+            java.util.Arrays.stream(options.getClass().getMethods())
+                .map(java.lang.reflect.Method::getName))
+        .noneMatch(name -> name.toLowerCase(java.util.Locale.ROOT).contains("auth"));
+  }
+
+  @Test
+  @DisplayName("an operation with no parameters is called without any argument")
+  void anOperationWithNoParametersIsCalledWithoutAnyArgument() throws Exception {
+    StoreApi mockApi = newStoreApiForMock(200, "application/json", "{\"available\":3}");
+    assertThat(mockApi.getInventory()).isInstanceOf(Map.class);
+  }
+
+  @Test
+  @DisplayName("a null required argument is refused by name before the request is sent")
+  void aNullRequiredArgumentIsRefusedByNameBeforeTheRequestIsSent() {
+    int[] sends = new int[1];
+    ApiClient counting =
+        (method, url, headers, body) -> {
+          sends[0]++;
+          return new ApiHttpResponse(200, "", ApiHttpResponse.ResponseHeaders.empty());
+        };
+    StoreApi counted =
+        new StoreApi(counting, Configuration.builder().baseUrl("http://localhost").build());
+    assertThatThrownBy(() -> counted.createAccount(null))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("Missing the required parameter 'account' when calling StoreApi.createAccount");
+    assertThat(sends[0]).isZero();
   }
 
   @Test

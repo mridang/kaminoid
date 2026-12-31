@@ -29,6 +29,91 @@ test('builder returns configuration builder instance', function (): void {
     expect($builder)->toBeInstanceOf(ConfigurationBuilder::class);
 })->group('config007');
 
+test('the configuration builder refuses a call hook that cannot start a call', function (): void {
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect(fn (): mixed => callUnchecked(Configuration::builder(), 'callHook', new \stdClass()))->toThrow(\TypeError::class);
+});
+
+test('the package manifest declares no redirect following library', function (): void {
+    /** @var array{require: array<string, string>} $composer */
+    $composer = json_decode((string) file_get_contents(__DIR__ . '/../composer.json'), true);
+    $declared = array_keys($composer['require']);
+
+    expect(array_filter($declared, fn (string $name): bool => str_contains($name, 'redirect')))->toBe([]);
+});
+
+test('every runtime library the generated code uses is declared in the package manifest', function (): void {
+    /** @var array{require: array<string, string>} $composer */
+    $composer = json_decode((string) file_get_contents(__DIR__ . '/../composer.json'), true);
+    $declared = array_keys($composer['require']);
+
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    foreach (['brick/math', 'php-ds/php-ds', 'psr/http-client', 'symfony/http-client', 'symfony/serializer'] as $package) {
+        expect($declared)->toContain($package);
+    }
+});
+
+test('each library file is named after the type it declares', function (): void {
+    $root = dirname(__DIR__);
+    /** @var array{autoload: array{psr-4: array<string, string>}} $composer */
+    $composer = json_decode((string) file_get_contents($root . '/composer.json'), true);
+    $checked = 0;
+    foreach ($composer['autoload']['psr-4'] as $dir) {
+        $base = (string) realpath($root . '/' . $dir);
+        $files = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($base, \FilesystemIterator::SKIP_DOTS)
+        );
+        foreach ($files as $file) {
+            if (!$file instanceof \SplFileInfo || $file->getExtension() !== 'php') {
+                continue;
+            }
+            /* phpcs:ignore Generic.Files.LineLength.TooLong */
+            preg_match_all('/^(?:abstract |final |readonly )*(?:class|interface|trait|enum) (\w+)/m', (string) file_get_contents($file->getPathname()), $matches);
+            expect($matches[1])->toBe([$file->getBasename('.php')], $file->getPathname());
+            $checked++;
+        }
+    }
+    expect($checked)->toBeGreaterThan(0);
+});
+
+test('generated source contains no line comments outside documentation comments', function (): void {
+    $root = dirname(__DIR__);
+    /** @var array{autoload: array{psr-4: array<string, string>}} $composer */
+    $composer = json_decode((string) file_get_contents($root . '/composer.json'), true);
+    $checked = 0;
+    $violations = [];
+    foreach ($composer['autoload']['psr-4'] as $dir) {
+        $base = (string) realpath($root . '/' . $dir);
+        $files = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($base, \FilesystemIterator::SKIP_DOTS)
+        );
+        foreach ($files as $file) {
+            if (!$file instanceof \SplFileInfo || $file->getExtension() !== 'php') {
+                continue;
+            }
+            foreach (file($file->getPathname(), FILE_IGNORE_NEW_LINES) ?: [] as $number => $line) {
+                if (preg_match('#^\s*//#', $line) === 1) {
+                    $violations[] = $file->getPathname() . ':' . ($number + 1);
+                }
+            }
+            $checked++;
+        }
+    }
+    expect($checked)->toBeGreaterThan(0);
+    expect($violations)->toBe([]);
+});
+
+test('the manifest declares no dependency on a package the standard library already provides', function (): void {
+    /** @var array{require: array<string, string>} $composer */
+    $composer = json_decode((string) file_get_contents(__DIR__ . '/../composer.json'), true);
+    $declared = array_keys($composer['require']);
+    $provided = ['ext-json', 'ext-ctype', 'ext-spl', 'ext-date', 'ext-hash', 'ext-random'];
+
+    expect(array_values(array_intersect($declared, $provided)))->toBe([]);
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect(array_values(array_filter($declared, static fn (string $name): bool => str_starts_with($name, 'symfony/polyfill-'))))->toBe([]);
+});
+
 test('the base URL that is set is read back', function (): void {
     $config = Configuration::builder()
         ->baseUrl('https://custom.example.com')
@@ -359,13 +444,14 @@ test('the README names the environment variable of every credential', function (
     expect($readme)->toContain('`SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_REDIRECT_URI`');
 })->group('readme001');
 
-test('the README names the published package and the proxy setter that exists', function (): void {
+test('the readme and the skills guide use the manifest package name', function (): void {
     $root = dirname(__DIR__);
     /** @var array{name: string} $composer */
     $composer = json_decode((string) file_get_contents($root . '/composer.json'), true);
     $readme = (string) file_get_contents($root . '/README.md');
 
     expect($readme)->toContain('- Name: `' . $composer['name'] . '`');
+    expect((string) file_get_contents($root . '/SKILLS.md'))->toContain('composer require ' . $composer['name']);
     expect($readme)->toContain('- Namespace: `' . substr(Configuration::class, 0, -strlen('\\Configuration')) . '`');
     expect($readme)->toContain('`TransportOptions::builder()->proxy()` accepts only');
     expect($readme)->not->toContain('dead code');
@@ -379,7 +465,7 @@ test('the skills guide types multipart file parameters as the body source', func
     expect($skills)->not->toContain('SplFileInfo');
 })->group('merged331');
 
-test('the test runner configuration runs the hand written spec directory as well as the tests', function (): void {
+test('the generated project runs its hand-written spec directory together with its tests', function (): void {
     $root = dirname(__DIR__);
     if (!is_file($root . '/phpunit.xml') || !is_dir($root . '/spec')) {
         test()->markTestSkipped('No phpunit.xml or no spec directory in this project');
@@ -390,6 +476,10 @@ test('the test runner configuration runs the hand written spec directory as well
 
     expect($directories)->toContain('tests');
     expect($directories)->toContain('spec');
+
+    $ruleset = (string) file_get_contents($root . '/phpcs.xml');
+    expect($ruleset)->toContain('<file>.</file>');
+    expect($ruleset)->not->toContain('<exclude-pattern>spec');
 })->group('langphp044');
 
 test('the skills guide names the root error and the error types that are siblings of the API error', function (): void {
@@ -636,15 +726,6 @@ test('the readme and the skills guide describe a graceful close and raw cookies'
     expect($readme)->toContain('A cookie parameter is sent exactly as you give it');
     expect($skills)->toContain('A cookie parameter is sent exactly as you give it');
 })->group('merged300');
-
-test('the readme and the skills guide use the manifest package name', function (): void {
-    $root = dirname(__DIR__);
-    /** @var array{name: string} $composer */
-    $composer = json_decode((string) file_get_contents($root . '/composer.json'), true);
-
-    expect((string) file_get_contents($root . '/README.md'))->toContain('- Name: `' . $composer['name'] . '`');
-    expect((string) file_get_contents($root . '/SKILLS.md'))->toContain('composer require ' . $composer['name']);
-})->group('merged302');
 
 test('the readme carries its sections in the shared order', function (): void {
     $readme = (string) file_get_contents(__DIR__ . '/../README.md');

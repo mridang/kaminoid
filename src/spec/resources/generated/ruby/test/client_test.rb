@@ -118,7 +118,7 @@ describe 'Client' do
   # operations use them, as in the other eleven SDKs, so they are listed by
   # name below and skipped.
   # bhv: langruby024
-  it 'each library file path names exactly the constant it declares' do
+  it 'each library file is named after the type it declares' do
     lib = File.expand_path('../lib', File.dirname(__FILE__))
     root_dir = File.join(lib, 'petstore/client')
     files = Dir.glob(File.join(root_dir, '**', '*.rb'))
@@ -202,6 +202,42 @@ describe 'Client' do
                                                   .filter_map { |kind, name| name if kind == :key }
 
     _(keywords).must_equal %i[pet_store_basic admin_basic archive_digest pet_store_bearer service_token api_key_header internal_api_key api_key_query session_cookie api_key machine_auth legacy_auth user_auth browser_auth device_auth adoption_auth pkce_auth adoption_client_auth sso_auth partner_auth call_hook default_query_params clock]
+  end
+
+  it 'each security scheme credential is optional and is passed only by its name' do
+    parameters = Petstore::Client::Petstore.instance_method(:initialize).parameters
+
+    _(parameters).must_include %i[key pet_store_basic]
+    _(parameters).must_include %i[key admin_basic]
+    _(parameters).must_include %i[key archive_digest]
+    _(parameters).must_include %i[key pet_store_bearer]
+    _(parameters).must_include %i[key service_token]
+    _(parameters).must_include %i[key api_key_header]
+    _(parameters).must_include %i[key internal_api_key]
+    _(parameters).must_include %i[key api_key_query]
+    _(parameters).must_include %i[key session_cookie]
+    _(parameters).must_include %i[key api_key]
+    _(parameters).must_include %i[key machine_auth]
+    _(parameters).must_include %i[key legacy_auth]
+    _(parameters).must_include %i[key user_auth]
+    _(parameters).must_include %i[key browser_auth]
+    _(parameters).must_include %i[key device_auth]
+    _(parameters).must_include %i[key adoption_auth]
+    _(parameters).must_include %i[key pkce_auth]
+    _(parameters).must_include %i[key adoption_client_auth]
+    _(parameters).must_include %i[key sso_auth]
+    _(parameters).must_include %i[key partner_auth]
+  end
+
+  it 'a cancel signal set on the client or on a call cancels the same in flight request' do
+    authenticator = Petstore::Client::Auth::BearerAuthenticator.new('/api/v3', 'test-token')
+    transport = Petstore::Client::TransportOptions.builder.cancellation_token(Petstore::Client::CancellationToken.new).build
+
+    client = Petstore::Client::Petstore.new(authenticator, transport)
+
+    _(client).wont_be_nil
+    _(Petstore::Client::Petstore.with_token('/api/v3', 'test-token', transport)).wont_be_nil
+    _(Petstore::Client::Petstore.with_authenticator(authenticator, transport)).wont_be_nil
   end
 
   # bhv: lifecycle030

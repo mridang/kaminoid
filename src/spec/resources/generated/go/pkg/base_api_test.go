@@ -61,6 +61,19 @@ func TestBaseApi_FormUrlencodedBodyWritesANestedObjectFieldAsJSON(t *testing.T) 
 	}
 }
 
+func TestBaseApi_AFormEncodedBooleanIsWrittenAsLowercaseTrueOrFalse(t *testing.T) {
+	t.Parallel()
+	body := map[string]any{"nickname": "rex", "subscribed": true}
+
+	got, err := serializeBodyOrdered(body, "application/x-www-form-urlencoded", false, []string{"nickname", "subscribed"})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if string(got) != "nickname=rex&subscribed=true" {
+		t.Errorf("expected nickname=rex&subscribed=true, got %q", got)
+	}
+}
+
 // bhv: serializationwire013
 func TestBaseApi_FormUrlencodedBodyKeepsAWellFormedSurrogatePair(t *testing.T) {
 	t.Parallel()
@@ -89,8 +102,45 @@ func TestBaseApi_AnAbsoluteURLInAPathBypassesTheClientBaseURL(t *testing.T) {
 	}
 }
 
+func TestBaseApi_ARequestTargetIsReducedToItsPathWhetherItIsAFullURLOrABarePath(t *testing.T) {
+	t.Parallel()
+	for target, want := range map[string]string{
+		"/items/7?x=1":           "/items/7",
+		"https://h:8443/a/b?x=1": "/a/b",
+		"/a#frag":                "/a",
+	} {
+		if got := requestPathOf(target); got != want {
+			t.Errorf("%s: expected the path %q, got %q", target, want, got)
+		}
+	}
+}
+
+func TestBaseApi_AnOperationNamingOnlyUndeclaredSchemesIsServedByTheDefaultAuthenticator(t *testing.T) {
+	t.Parallel()
+	byDefault, err := auth.NewBearerAuthenticator("http://localhost", "default")
+	if err != nil {
+		t.Fatal(err)
+	}
+	byScheme, err := auth.NewBearerAuthenticator("http://localhost", "b")
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := &retryScriptClient{replies: []retryScriptReply{{status: 200}}}
+	api := newBaseApi(client, NewConfigurationBuilder().BaseURL("http://localhost").Build(), byDefault)
+	api.credentials = map[string]Authenticator{"petStoreBearer": byScheme}
+	params := retryScriptParams()
+	params.schemes = []string{"petstore_auth"}
+
+	if _, err := api.invokeApi(params); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got := client.attempts[0].headers["Authorization"]; got != "Bearer default" {
+		t.Errorf("expected the default authenticator, got %q", got)
+	}
+}
+
 // bhv: langgo019
-func TestBaseApi_BaseAttachRequestContextIsKeptOnceAndIgnoresOtherErrors(t *testing.T) {
+func TestBaseApi_AttachingRequestDetailsToAnErrorKeepsTheFirstRequestAndIgnoresLaterOnes(t *testing.T) {
 	t.Parallel()
 	failure := pkgerrors.FromResponse(404, NewResponseHeaders(nil), "")
 	attachRequestContext(failure, "GET", "/first?x=1")
@@ -250,6 +300,8 @@ func TestBaseApi_AMultipartFilePartTakesItsContentTypeFromItsExtensionOrOctetStr
 	for name, want := range map[string]string{
 		"table.csv": "text/csv",
 		"clip.MP4":  "video/mp4",
+		"a.jpg":     "image/jpeg",
+		"a.jpeg":    "image/jpeg",
 		"page.html": "text/html",
 		"app.js":    "text/javascript",
 		"png":       "application/octet-stream",
@@ -385,6 +437,14 @@ func TestBaseApi_ANonASCIIMultipartFilenameIsSentWithAnASCIIFallbackAndAnRFC5987
 	body := multipartBytes(t, source)
 	if !strings.Contains(string(body), "filename*=UTF-8''na%C3%AFve.txt") {
 		t.Errorf("expected the RFC 5987 filename form, got %s", string(body))
+	}
+}
+
+func TestBaseApiUnit_ANonASCIIMultipartFilenameIsSentWithAPercentEncodedExtendedForm(t *testing.T) {
+	t.Parallel()
+	directive := buildFilenameDirective("日本 *~.pdf")
+	if want := `filename="__ *~.pdf"; filename*=UTF-8''%E6%97%A5%E6%9C%AC%20%2A~.pdf`; directive != want {
+		t.Errorf("expected %s, got %s", want, directive)
 	}
 }
 
@@ -2851,5 +2911,59 @@ func TestBaseApiUnit_ATextPlainBodyThatIsNotAStringIsWrittenAsItsCanonicalText(t
 	flag, err := serializeBodyOrdered(true, "text/plain", false, nil)
 	if err != nil || string(flag) != "true" {
 		t.Errorf("expected the boolean written as true, got %q, %v", flag, err)
+	}
+}
+
+func TestBaseApiUnit_AMultipartFieldNameWithANULByteOrLineBreakIsRefusedBeforeSending(t *testing.T) {
+	t.Parallel()
+	for _, name := range []string{"a\rb", "a\nb", "a\x00b"} {
+		err := validateMultipartFieldName(name)
+		if err == nil || err.Error() != "multipart field name must not contain CR, LF, or NUL characters" {
+			t.Errorf("expected the refusal for %q, got %v", name, err)
+		}
+	}
+	if err := validateMultipartFieldName("plain"); err != nil {
+		t.Errorf("expected the plain name to be accepted, got %v", err)
+	}
+}
+
+func TestBaseApiUnit_ASchemeNameEqualToABuiltInMemberNameSuchAsToStringResolvesToNoCredential(t *testing.T) {
+	t.Parallel()
+	bearer, err := auth.NewBearerAuthenticator("http://localhost", "b")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	for _, name := range []string{"constructor", "toString", "__proto__", "hasOwnProperty", "String"} {
+		client := &acceptCapturingClient{}
+		base := newBaseApi(client, NewConfigurationBuilder().BaseURL("http://localhost").Build(), nil)
+		base.credentials = map[string]Authenticator{"bearer": bearer}
+
+		if _, err := base.invokeApi(invokeApiParams{method: "GET", path: "/items", schemes: []string{name}}); err != nil {
+			t.Fatalf("%s: unexpected error: %v", name, err)
+		}
+		if got, ok := client.headers["Authorization"]; ok {
+			t.Errorf("expected no credential for the scheme name %s, got %q", name, got)
+		}
+	}
+}
+
+func TestBaseApiUnit_AMultipartFieldNameWithALineBreakOrNULIsRefusedAtEveryDepth(t *testing.T) {
+	t.Parallel()
+	nested := func(value any) any {
+		return withNestedEncoding(newEncodedPart(value, "multipart/mixed"), &nestedEncoding{named: map[string]partEncoding{}})
+	}
+	client := NewDefaultApiClient(nil)
+	defer func() { _ = client.Close() }()
+	for _, body := range []map[string]any{
+		{"a\r\nb": "text"},
+		{"a\nb": map[string]any{"held": 1}},
+		{"a\x00b": []byte{1}},
+		{"a\r\nb": nested(map[string]any{"inner": "x"})},
+		{"outer": nested(map[string]any{"a\nb": "x"})},
+	} {
+		_, err := client.SendRequest("POST", "http://localhost/echo", map[string]string{"Content-Type": "multipart/form-data"}, body)
+		if err == nil || !strings.HasSuffix(err.Error(), "multipart field name must not contain CR, LF, or NUL characters") {
+			t.Errorf("expected the refusal for %v, got %v", body, err)
+		}
 	}
 }

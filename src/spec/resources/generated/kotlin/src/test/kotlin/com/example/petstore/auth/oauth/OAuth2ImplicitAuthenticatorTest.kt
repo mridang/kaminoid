@@ -217,6 +217,24 @@ class OAuth2ImplicitAuthenticatorTest {
     }
 
     @Test
+    @DisplayName("an access token with a character outside printable ASCII is refused when it is set")
+    fun anAccessTokenWithACharacterOutsidePrintableAsciiIsRefusedWhenItIsSet() {
+        for (bad in listOf("abc\r\nInjected: yes", "abc\ndef", "abc\u0000def", "abc\u007Fdef", "t\u00F6k")) {
+            val auth = createAuthenticator()
+            val ex = assertThrowsExactly(IllegalArgumentException::class.java) { auth.setAccessToken(bad) }
+            assertEquals(
+                "Access token must contain only printable ASCII characters (RFC 7230 §3.2.6)",
+                ex.message,
+            )
+            val unset =
+                assertThrowsExactly(IllegalStateException::class.java) {
+                    runBlocking { auth.getAuthHeaders() }
+                }
+            assertEquals("Must set the access token before making API requests", unset.message)
+        }
+    }
+
+    @Test
     @Tag("authoauthtwoauthcode004")
     @DisplayName("the implicit authorization URL percent encodes reserved punctuation and keeps tilde")
     fun theImplicitAuthorizationURLPercentEncodesReservedPunctuationAndKeepsTilde() {

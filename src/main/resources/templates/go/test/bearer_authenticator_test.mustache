@@ -33,6 +33,25 @@ func TestBearerAuthenticator_RawTokenIsPrefixedWithBearer(t *testing.T) {
 	}
 }
 
+func TestBearerAuthenticator_AGenericAuthenticatorWithoutCredentialsIgnoresTheEnvironmentAndFails(t *testing.T) {
+	t.Setenv("{{envVarPrefix}}_TOKEN", "from-environment")
+	a, err := auth.NewBearerAuthenticator("https://api.example.com", "")
+	if !errors.Is(err, auth.ErrInvalidBearerToken) {
+		t.Errorf("expected ErrInvalidBearerToken for a missing credential, got %v", err)
+	}
+	if a != nil {
+		t.Error("expected no authenticator without a credential")
+	}
+}
+
+func TestBearerAuthenticator_AnAuthenticatorWithNoCredentialSourceIsRefusedAtConstruction(t *testing.T) {
+	t.Parallel()
+	a, err := auth.NewBearerAuthenticatorWithProvider("https://api.example.com", nil)
+	if !errors.Is(err, auth.ErrInvalidBearerToken) || a != nil {
+		t.Errorf("expected ErrInvalidBearerToken and no authenticator without a provider, got %v %v", a, err)
+	}
+}
+
 // bhv: authbearer003
 func TestBearerAuthenticator_AlreadyPrefixedTokenIsNotDoubled(t *testing.T) {
 	t.Parallel()

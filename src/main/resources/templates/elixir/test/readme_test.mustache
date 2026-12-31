@@ -155,6 +155,36 @@ defmodule {{moduleName}}.ReadmeTest do
 {{/elixirView.when.generateExamples}}
 
   describe "shared readme and manifest facts" do
+    test "the readme describes the supported features before its not supported section" do
+      readme = File.read!("README.md")
+      {not_supported, _} = :binary.match(readme, "\n## Not supported\n")
+
+      for heading <- ["### Custom HTTP client", "### Raw responses", "### Cancellation", "### Closing the client"] do
+        {position, _} = :binary.match(readme, heading)
+        assert position < not_supported
+      end
+    end
+
+    test "the readme lists xml bodies link objects and mutual tls as not supported" do
+      [_, section] = String.split(File.read!("README.md"), "\n## Not supported\n", parts: 2)
+
+      for heading <- ["### XML bodies", "### Link Objects", "### Mutual TLS"] do
+        assert section =~ heading
+      end
+    end
+
+    test "the install command in the skills guide uses the manifest package name" do
+      assert File.read!("SKILLS.md") =~ ~s({:{{packageName}}, "~> )
+    end
+
+    test "the makefile test target also runs the hand written spec directory" do
+      assert File.dir?("test/spec")
+      assert {{moduleName}}.MixProject.project()[:test_paths] in [nil, ["test"]]
+
+      test_lines = for line <- String.split(File.read!("Makefile"), "\n"), line =~ "mix test", do: line
+      assert test_lines == ["\tmix test"]
+    end
+
     @tag bhv: "merged290"
     test "the makefile carries a dependency audit target" do
       makefile = File.read!("Makefile")
@@ -176,7 +206,8 @@ defmodule {{moduleName}}.ReadmeTest do
       app = Atom.to_string({{moduleName}}.MixProject.project()[:app])
 
       assert File.read!("README.md") =~ "{:#{app}, "
-      assert File.read!("SKILLS.md") =~ app
+      assert File.read!("README.md") =~ "- Name: `#{app}`"
+      assert File.read!("SKILLS.md") =~ "{:#{app}, "
     end
 
     @tag bhv: "merged303"
@@ -346,6 +377,25 @@ defmodule {{moduleName}}.ReadmeTest do
 
     assert section =~ "`:adapter`"
     assert section =~ "TransportOptions.new(req_options: [...])"
+  end
+
+  test "the README lint note names only the linters the config runs" do
+    [_, rest] = String.split(File.read!("README.md"), "\n### Format and lint\n", parts: 2)
+    [section | _] = String.split(rest, "\n### ", parts: 2)
+
+    assert ~r/^mix (\w+)/m |> Regex.scan(section, capture: :all_but_first) |> List.flatten() == ["format", "credo", "dialyzer"]
+
+    dependencies = Enum.map({{moduleName}}.MixProject.project()[:deps], &elem(&1, 0))
+    assert :credo in dependencies
+    assert :dialyxir in dependencies
+  end
+
+  test "the README lint command checks the generated sources" do
+    assert File.read!("README.md") =~ "\nmix credo --strict\n"
+
+    {%{configs: [%{files: files}]}, _binding} = Code.eval_file(".credo.exs")
+    assert "lib/" in files.included
+    refute Enum.any?(files.excluded, &Regex.match?(&1, "lib/client.ex"))
   end
 
   @tag bhv: "merged282"

@@ -928,7 +928,7 @@ async fn a_call_made_during_a_code_exchange_reuses_the_discovered_configuration(
 
 #[tokio::test(flavor = "multi_thread")]
 /* bhv: langrust043 */
-async fn a_cancelled_code_exchange_keeps_the_discovered_delegate_for_later_calls() {
+async fn a_cancelled_code_exchange_keeps_the_discovery_document_for_later_calls() {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue(DISCOVERY, 200);
     client.enqueue(DISCOVERY, 200);
@@ -1052,7 +1052,7 @@ async fn concurrent_callers_on_a_cold_authenticator_share_one_discovery_request(
 /// that would assert them regardless of what the fields hold.
 #[test]
 /* bhv: langrust044 */
-fn the_open_id_connect_authenticator_is_safe_to_share_across_threads() {
+fn the_openid_connect_authenticator_is_safe_under_concurrent_use() {
     fn assert_send_sync<T: Send + Sync>() {}
     assert_send_sync::<OpenIdConnectAuthenticator>();
 

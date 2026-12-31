@@ -20,6 +20,28 @@ describe 'README' do
     ['`offset`', '`page`', '`has_more`', '`next_url`'].each { |name| _(readme).must_include name }
   end
 
+  it 'the makefile test target also runs the hand written spec directory' do
+    makefile = root_file('Makefile')
+    rakefile = root_file('Rakefile')
+    _(makefile).must_include "\ntest: install\n\tbundle exec rake test\n"
+    _(rakefile).must_include "t.libs << 'test' << 'spec'"
+    _(rakefile).must_include 't.pattern = %w[test/**/*_test.rb spec/**/*_spec.rb]'
+  end
+
+  it 'the readme describes the supported features before its not supported section' do
+    not_supported = readme.index('## Not supported')
+    ['### Custom HTTP client', '### Raw responses', '### Cancellation', '### Closing the client'].each do |heading|
+      _(readme.index(heading)).must_be :<, not_supported
+    end
+  end
+
+  it 'the readme lists xml bodies link objects and mutual tls as not supported' do
+    not_supported = readme.index('## Not supported')
+    ['### XML bodies', '### Link Objects', '### Mutual TLS'].each do |heading|
+      _(readme.index(heading)).must_be :>, not_supported
+    end
+  end
+
   # bhv: metadata040
   it 'the Makefile has the target names that every SDK shares' do
     makefile = File.read(File.expand_path('../Makefile', __dir__.to_s))
@@ -239,6 +261,17 @@ describe 'README' do
   it 'the generated readme documents schema constraints and cancellation' do
     _(readme).must_include "\n### Schema constraints\n"
     _(readme).must_include "\n### Cancellation\n"
+  end
+
+  it 'the README lint note names only the linters the config runs' do
+    _(readme).must_include '`rubocop` is the formatter and the linter.'
+    %w[standardrb reek brakeman].each { |tool| _(readme).wont_include tool }
+  end
+
+  it 'the README lint command checks the generated sources' do
+    _(readme).must_include 'bundle exec rubocop          # lint only'
+    config = File.read(File.join(File.expand_path('..', File.dirname(__FILE__)), '.rubocop.yml'))
+    _(config).wont_include 'Exclude'
   end
 
   # bhv: merged285

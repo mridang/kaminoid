@@ -10,20 +10,32 @@
 package com.example.petstore
 
 import com.example.petstore.errors.ApiException
+import com.example.petstore.errors.BadGatewayException
 import com.example.petstore.errors.BadRequestException
 import com.example.petstore.errors.ClientException
 import com.example.petstore.errors.ConflictException
 import com.example.petstore.errors.ErrorFactory
 import com.example.petstore.errors.ForbiddenException
+import com.example.petstore.errors.GatewayTimeoutException
+import com.example.petstore.errors.GoneException
 import com.example.petstore.errors.InternalServerErrorException
+import com.example.petstore.errors.LockedException
+import com.example.petstore.errors.MethodNotAllowedException
 import com.example.petstore.errors.NetworkException
+import com.example.petstore.errors.NetworkTimeoutException
 import com.example.petstore.errors.NotFoundException
+import com.example.petstore.errors.NotImplementedException
 import com.example.petstore.errors.OpenAPIException
+import com.example.petstore.errors.PayloadTooLargeException
+import com.example.petstore.errors.PaymentRequiredException
+import com.example.petstore.errors.RequestTimeoutException
 import com.example.petstore.errors.SerializationException
 import com.example.petstore.errors.ServerException
+import com.example.petstore.errors.ServiceUnavailableException
 import com.example.petstore.errors.TooManyRequestsException
 import com.example.petstore.errors.UnauthorizedException
 import com.example.petstore.errors.UnprocessableEntityException
+import com.example.petstore.errors.UnsupportedMediaTypeException
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.DisplayName
@@ -49,6 +61,62 @@ class ApiExceptionTest {
 
         assertTrue(ex.toString().contains("more bytes"))
         assertTrue(ex.toString().length < 1500)
+    }
+
+    @Test
+    @DisplayName("every status-specific error keeps the cause it is given")
+    fun everyStatusSpecificErrorKeepsTheCauseItIsGiven() {
+        val cause = IllegalArgumentException("root cause")
+        val errors =
+            listOf(
+                ApiException("boom", cause),
+                BadRequestException("boom", cause = cause),
+                UnauthorizedException("boom", cause = cause),
+                PaymentRequiredException("boom", cause = cause),
+                ForbiddenException("boom", cause = cause),
+                NotFoundException("boom", cause = cause),
+                MethodNotAllowedException("boom", cause = cause),
+                RequestTimeoutException("boom", cause = cause),
+                ConflictException("boom", cause = cause),
+                GoneException("boom", cause = cause),
+                PayloadTooLargeException("boom", cause = cause),
+                UnsupportedMediaTypeException("boom", cause = cause),
+                UnprocessableEntityException("boom", cause = cause),
+                LockedException("boom", cause = cause),
+                TooManyRequestsException("boom", cause = cause),
+                InternalServerErrorException("boom", cause = cause),
+                NotImplementedException("boom", cause = cause),
+                BadGatewayException("boom", cause = cause),
+                ServiceUnavailableException("boom", cause = cause),
+                GatewayTimeoutException("boom", cause = cause),
+                NetworkException("boom", cause),
+                NetworkTimeoutException("boom", cause),
+            )
+        for (error in errors) {
+            assertSame(cause, error.cause, error.javaClass.name)
+        }
+    }
+
+    @Test
+    @DisplayName("an error from a response with no headers has an empty header collection rather than null")
+    fun anErrorFromAResponseWithNoHeadersHasAnEmptyHeaderCollectionRatherThanNull() {
+        val ex = ApiException.fromResponse(400, ResponseHeaders.of(emptyMap()), "{\"error\":\"bad\"}")
+        assertInstanceOf(BadRequestException::class.java, ex)
+        assertNotNull(ex.responseHeaders)
+        assertTrue(ex.responseHeaders!!.names().isEmpty())
+    }
+
+    @Test
+    @DisplayName("headers from a received response are copied onto the error raised for it")
+    fun headersFromAReceivedResponseAreCopiedOntoTheErrorRaisedForIt() {
+        val ex =
+            ApiException.fromResponse(
+                400,
+                ResponseHeaders.of(mapOf("content-type" to listOf("application/json"))),
+                "{\"error\":\"bad\"}",
+            )
+        assertInstanceOf(BadRequestException::class.java, ex)
+        assertEquals("application/json", ex.responseHeaders?.get("content-type"))
     }
 
     @Test
@@ -154,12 +222,79 @@ class ApiExceptionTest {
     }
 
     @Test
+    @DisplayName("the error factory for an unusable response is not part of the public surface")
+    fun theErrorFactoryForAnUnusableResponseIsNotPartOfThePublicSurface() {
+        // An internal function keeps a mangled name in the bytecode, so its plain name is not callable.
+        val names = (ApiException::class.java.methods + ApiException.Companion::class.java.methods).map { it.name }
+        assertFalse(names.contains("forUnusableResponse"), "$names")
+        assertFalse(names.contains("build"), "$names")
+    }
+
+    @Test
+    @DisplayName("a response status raises the exception class declared for that status")
+    fun aResponseStatusRaisesTheExceptionClassDeclaredForThatStatus() {
+        val cases =
+            listOf(
+                400 to BadRequestException::class.java,
+                401 to UnauthorizedException::class.java,
+                403 to ForbiddenException::class.java,
+                404 to NotFoundException::class.java,
+                409 to ConflictException::class.java,
+                422 to UnprocessableEntityException::class.java,
+                429 to TooManyRequestsException::class.java,
+                402 to PaymentRequiredException::class.java,
+                405 to MethodNotAllowedException::class.java,
+                408 to RequestTimeoutException::class.java,
+                410 to GoneException::class.java,
+                413 to PayloadTooLargeException::class.java,
+                415 to UnsupportedMediaTypeException::class.java,
+                423 to LockedException::class.java,
+                501 to NotImplementedException::class.java,
+                502 to BadGatewayException::class.java,
+                503 to ServiceUnavailableException::class.java,
+                504 to GatewayTimeoutException::class.java,
+                418 to ClientException::class.java,
+                500 to InternalServerErrorException::class.java,
+                599 to ServerException::class.java,
+                302 to ApiException::class.java,
+            )
+        for ((status, expected) in cases) {
+            val err = ApiException.fromResponse(status, ResponseHeaders.of(mapOf("x-request-id" to listOf("abc"))), "{\"code\":7}")
+            assertEquals(expected, err.javaClass, "status $status")
+            assertInstanceOf(OpenAPIException::class.java, err)
+            assertEquals(status, err.statusCode)
+            assertEquals("abc", err.responseHeaders?.get("x-request-id"))
+            assertEquals("{\"code\":7}", err.responseBody)
+            assertEquals("7", (err.errorBody as kotlinx.serialization.json.JsonObject)["code"].toString())
+        }
+    }
+
+    @Test
     @Tag("errors094")
     @DisplayName("every SDK error including serialization network and OAuth errors is the root error")
     fun everySDKErrorIncludingSerializationNetworkAndOAuthErrorsIsTheRootError() {
         assertInstanceOf(OpenAPIException::class.java, SerializationException("decode failed"))
         assertInstanceOf(OpenAPIException::class.java, NetworkException("connection refused", java.io.IOException("refused")))
         assertInstanceOf(OpenAPIException::class.java, ApiException.fromResponse(404, null, null))
+        assertInstanceOf(
+            OpenAPIException::class.java,
+            com.example.petstore.errors
+                .OAuth2TokenException("token response missing"),
+        )
+        assertInstanceOf(
+            OpenAPIException::class.java,
+            com.example.petstore.errors
+                .OAuth2ServerException(400, "invalid_grant", null, null, "{}"),
+        )
+    }
+
+    @Test
+    @DisplayName("a serialization error can be caught as the library's error type with a non empty message")
+    fun aSerializationErrorCanBeCaughtAsTheLibrarysErrorTypeWithANonEmptyMessage() {
+        val ex = SerializationException("bad json")
+
+        assertInstanceOf(OpenAPIException::class.java, ex)
+        assertInstanceOf(RuntimeException::class.java, ex)
     }
 
     @Test
@@ -185,6 +320,29 @@ class ApiExceptionTest {
             assertFalse(ex is ServerException)
             assertEquals(ApiException::class.java, ex.javaClass)
         }
+    }
+
+    @Test
+    @DisplayName("a typed error is found by its client or server error family check")
+    fun aTypedErrorIsFoundByItsClientOrServerErrorFamilyCheck() {
+        val typed: List<Pair<Int, ApiException>> =
+            listOf(
+                401 to UnauthorizedException("nope"),
+                403 to ForbiddenException("denied"),
+                409 to ConflictException("conflict"),
+                422 to UnprocessableEntityException("unprocessable"),
+            )
+        for ((status, err) in typed) {
+            val client = assertInstanceOf(ClientException::class.java, err)
+            assertEquals(status, client.statusCode)
+        }
+    }
+
+    @Test
+    @DisplayName("a serialization error is not an API error")
+    fun aSerializationErrorIsNotAnAPIError() {
+        val err = SerializationException("failed")
+        assertFalse(err is ApiException)
     }
 
     @Test
@@ -1118,5 +1276,17 @@ class ApiExceptionTest {
         val ex = ApiException(500, "boom", null, "body", null)
         assertEquals(500, ex.statusCode)
         assertEquals("body", ex.responseBody)
+    }
+
+    @Test
+    @DisplayName("a typed error gives access to its status and message through each level of its family")
+    fun aTypedErrorGivesAccessToItsStatusAndMessageThroughEachLevelOfItsFamily() {
+        val badRequest = BadRequestException("bad request", null, "{}")
+        val clientError: ClientException = badRequest
+        val apiError: ApiException = clientError
+        assertEquals(400, badRequest.statusCode)
+        assertEquals(400, clientError.statusCode)
+        assertEquals(400, apiError.statusCode)
+        assertEquals("bad request", apiError.message)
     }
 }

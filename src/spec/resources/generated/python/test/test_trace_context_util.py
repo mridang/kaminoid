@@ -1,11 +1,13 @@
 """Unit tests for TraceContextUtil."""
 
 import re
+import threading
 from typing import Any
 
 from opentelemetry import propagate, trace
 from opentelemetry.context import Context
 from opentelemetry.propagators.textmap import TextMapPropagator
+from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
@@ -131,6 +133,55 @@ class TestInjectTraceContext:
         finally:
             propagate.set_global_textmap(original)
         assert headers == {"Authorization": "Bearer token123", "x-marker": "caller"}
+
+    def test_an_operation_called_with_no_active_span_sends_no_traceparent_even_with_a_propagator_set(
+        self,
+    ) -> None:
+        tracer, _ = _sdk_tracer()
+        original = propagate.get_global_textmap()
+        propagate.set_global_textmap(TraceContextTextMapPropagator())
+        headers: dict[str, str] = {}
+        try:
+            span = tracer.start_span("request")
+            try:
+                inject_trace_context(headers)
+            finally:
+                span.end()
+        finally:
+            propagate.set_global_textmap(original)
+        assert "traceparent" not in headers
+
+    def test_replacing_the_trace_propagator_while_other_calls_inject_trace_context_is_race_free(
+        self,
+    ) -> None:
+        original = propagate.get_global_textmap()
+        failures: list[Exception] = []
+
+        def replace() -> None:
+            for _ in range(200):
+                propagate.set_global_textmap(_MarkingPropagator())
+                propagate.set_global_textmap(original)
+
+        def inject() -> None:
+            try:
+                for _ in range(200):
+                    inject_trace_context({})
+            except Exception as error:
+                failures.append(error)
+
+        threads = [
+            threading.Thread(target=target)
+            for _ in range(4)
+            for target in (replace, inject)
+        ]
+        try:
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join()
+        finally:
+            propagate.set_global_textmap(original)
+        assert failures == []
 
 
 class _MarkingPropagator(TextMapPropagator):

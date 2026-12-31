@@ -32,6 +32,16 @@ private enum class TierFixture(
     override fun toString(): String = value
 }
 
+private enum class ColorFixture(
+    val value: String,
+) {
+    BLUE("blue"),
+    BLACK("black"),
+    ;
+
+    override fun toString(): String = value
+}
+
 private enum class LevelFixture(
     val value: Int,
 ) {
@@ -48,6 +58,14 @@ internal data class NamedFixture(
     val id: Long? = null,
     @SerialName("name")
     val name: String? = null,
+)
+
+@Serializable
+internal data class FilterFixture(
+    val size: String,
+    val color: String? = null,
+    val brand: String? = null,
+    val age: Int,
 )
 
 @Serializable
@@ -106,7 +124,11 @@ class ValueSerializerTest {
         @Test
         @Tag("operations162")
         @DisplayName("a date only parameter is sent as a bare date in form query header and path positions")
-        fun aDateOnlyParameterIsSentAsABareDateInFormQueryHeaderAndPathPositions() = localDateInPathReturnsDateOnly()
+        fun aDateOnlyParameterIsSentAsABareDateInFormQueryHeaderAndPathPositions() {
+            for (location in listOf("form", "query", "header", "path")) {
+                assertEquals("2024-01-01", ValueSerializer.serialize(LocalDate.of(2024, 1, 1), location, "string", null), location)
+            }
+        }
 
         @Test
         @Tag("serializationparam028")
@@ -410,6 +432,125 @@ class ValueSerializerTest {
             assertEquals("1||3", ValueSerializer.serialize(items, "query", "array", "pipes"))
             assertEquals(listOf("1", "", "3"), ValueSerializer.serialize(items, "query", "array", "multi"))
         }
+
+        @Test
+        @DisplayName("a space separated query array keeps an empty slot for a null element")
+        fun aSpaceSeparatedQueryArrayKeepsAnEmptySlotForANullElement() {
+            assertEquals("a  b", ValueSerializer.serialize(listOf("a", null, "b"), "query", "array", "ssv"))
+        }
+
+        @Test
+        @DisplayName("a duration's fractional seconds are written in the shortest group of three, six or nine digits that holds the value")
+        fun aDurationsFractionalSecondsAreWrittenInTheShortestGroupOfThreeSixOrNineDigitsThatHoldsTheValue() {
+            assertEquals("0.123456s", ObjectSerializer().toFormValue(java.time.Duration.ofSeconds(0, 123_456_000)))
+        }
+
+        @Test
+        @DisplayName("an array joins with pipe for pipes")
+        fun anArrayJoinsWithPipeForPipes() {
+            val colors = listOf("blue", "black")
+            assertEquals("blue|black", ValueSerializer.serializeStyled("colors", colors, "query", "array", "pipes", "pipeDelimited", false))
+        }
+
+        @Test
+        @DisplayName("a space delimited array joins with space")
+        fun aSpaceDelimitedArrayJoinsWithSpace() {
+            val sizes = listOf("S", "M")
+            assertEquals("S M", ValueSerializer.serializeStyled("sizes", sizes, "query", "array", "ssv", "spaceDelimited", false))
+        }
+
+        @Test
+        @DisplayName("a form array with explode true returns a list")
+        fun aFormArrayWithExplodeTrueReturnsAList() {
+            val colors = listOf("blue", "black")
+            assertEquals(listOf("blue", "black"), ValueSerializer.serializeStyled("colors", colors, "query", "array", null, "form", true))
+        }
+
+        @Test
+        @DisplayName("an array of enum values in form style joins the wire values with commas")
+        fun anArrayOfEnumValuesInFormStyleJoinsTheWireValuesWithCommas() {
+            val colors = listOf(ColorFixture.BLUE, ColorFixture.BLACK)
+            assertEquals("blue,black", ValueSerializer.serializeStyled("colors", colors, "query", "array", null, "form", false))
+        }
+
+        @Test
+        @DisplayName("an array joins with pipe for pipes")
+        fun anArrayOfEnumValuesJoinsWithPipeForPipes() {
+            val colors: List<ColorFixture>? = listOf(ColorFixture.BLUE, ColorFixture.BLACK)
+            assertEquals("blue|black", ValueSerializer.serializeStyled("colors", colors, "query", "array", "pipes", "pipeDelimited", false))
+        }
+
+        @Test
+        @DisplayName("an object parameter in every style is written as its explode setting defines")
+        fun anObjectParameterInEveryStyleIsWrittenAsItsExplodeSettingDefines() {
+            val criteria = linkedMapOf<String, Any>("color" to "red", "min_count" to 3)
+            val cases =
+                listOf(
+                    Triple("simple", false, "color,red,min_count,3"),
+                    Triple("simple", true, "color=red,min_count=3"),
+                    Triple("matrix", false, ";criteria=color,red,min_count,3"),
+                    Triple("matrix", true, ";color=red;min_count=3"),
+                    Triple("label", false, ".color,red,min_count,3"),
+                    Triple("label", true, ".color=red.min_count=3"),
+                    Triple("pipeDelimited", false, "color|red|min_count|3"),
+                    Triple("spaceDelimited", false, "color red min_count 3"),
+                )
+            for ((style, explode, expected) in cases) {
+                assertEquals(expected, ValueSerializer.serializeStyled("criteria", criteria, "header", "Criteria", null, style, explode))
+            }
+        }
+
+        @Test
+        @DisplayName("an exact decimal query parameter is written with every digit")
+        fun anExactDecimalQueryParameterIsWrittenWithEveryDigit() {
+            assertEquals(
+                "10.12345678901234567890123",
+                ValueSerializer.serializeStyled(
+                    "maxFee",
+                    java.math.BigDecimal("10.12345678901234567890123"),
+                    "query",
+                    "number",
+                    null,
+                    "form",
+                    true,
+                ),
+            )
+        }
+
+        @Test
+        @DisplayName("a matrix array with explode false joins with comma")
+        fun aMatrixArrayWithExplodeFalseJoinsWithComma() {
+            val colors = listOf("red", "green")
+            assertEquals(";color=red,green", ValueSerializer.serializeStyled("color", colors, "path", "array", null, "matrix", false))
+        }
+
+        @Test
+        @DisplayName("an array returns a list for multi")
+        fun anArrayReturnsAListForMulti() {
+            val colors = listOf("blue", "black")
+            assertEquals(colors, ValueSerializer.serialize(colors, "query", "array", "multi"))
+        }
+
+        @Test
+        @DisplayName("a query parameter whose value is empty or unset produces no query entry at all")
+        fun aQueryParameterWhoseValueIsEmptyOrUnsetProducesNoQueryEntryAtAll() {
+            val colors: List<String>? = null
+            assertNull(ValueSerializer.serializeStyled("colors", colors, "query", "array", null, "form", true))
+        }
+
+        @Test
+        @DisplayName("an array of enum values in the multi format returns a list of the wire values")
+        fun anArrayOfEnumValuesInTheMultiFormatReturnsAListOfTheWireValues() {
+            val colors = listOf(ColorFixture.BLUE, ColorFixture.BLACK)
+            assertEquals(listOf("blue", "black"), ValueSerializer.serialize(colors, "query", "array", "multi"))
+        }
+
+        @Test
+        @DisplayName("a float returns its string representation")
+        fun aFloatReturnsItsStringRepresentation() {
+            assertEquals("1.5", ValueSerializer.serialize(1.5, "query", "number", null))
+            assertEquals("-3.14", ValueSerializer.serialize(-3.14, "query", "number", null))
+        }
     }
 
     @Nested
@@ -523,6 +664,40 @@ class ValueSerializerTest {
         @DisplayName("null returns an empty string for a form value")
         fun nullReturnsAnEmptyStringForAFormValue() {
             assertEquals("", ValueSerializer.serialize(null, "form", "string", null))
+        }
+
+        @Test
+        @DisplayName("a date time is written in its canonical wire form in headers, paths and queries")
+        fun aDateTimeIsWrittenInItsCanonicalWireFormInHeadersPathsAndQueries() {
+            val at = OffsetDateTime.of(2024, 1, 15, 10, 30, 0, 0, ZoneOffset.UTC)
+            for (location in listOf("header", "path", "query")) {
+                assertEquals("2024-01-15T10:30:00.000+00:00", ValueSerializer.serialize(at, location, "string", null), location)
+            }
+        }
+
+        @Test
+        @DisplayName("a present optional string is written as itself")
+        fun aPresentOptionalStringIsWrittenAsItself() {
+            val present: String? = "hello"
+            assertEquals("hello", ValueSerializer.serialize(present, "header", "string", null))
+        }
+
+        @Test
+        @DisplayName("an absent optional string is written as an empty string")
+        fun anAbsentOptionalStringIsWrittenAsAnEmptyString() {
+            val absent: String? = null
+            assertEquals("", ValueSerializer.serialize(absent, "header", "string", null))
+        }
+
+        @Test
+        @DisplayName("absent optional numbers and booleans are written as an empty string")
+        fun absentOptionalNumbersAndBooleansAreWrittenAsAnEmptyString() {
+            val absentInteger: Long? = null
+            val absentNumber: Double? = null
+            val absentFlag: Boolean? = null
+            assertEquals("", ValueSerializer.serialize(absentInteger, "header", "integer", null))
+            assertEquals("", ValueSerializer.serialize(absentNumber, "header", "number", null))
+            assertEquals("", ValueSerializer.serialize(absentFlag, "header", "boolean", null))
         }
 
         @Test
@@ -890,8 +1065,8 @@ class ValueSerializerTest {
 
         @Test
         @Tag("langkotlin051")
-        @DisplayName("a query value carries the raw JSON text")
-        fun aQueryValueCarriesTheRawJSONText() {
+        @DisplayName("content json query param is the object serializer output")
+        fun contentJsonQueryParamIsTheObjectSerializerOutput() {
             assertEquals("{\"cutoff\":\"10:30:00.123\"}", ValueSerializer.serializeContent("p", model, "query"))
         }
 
@@ -1079,11 +1254,14 @@ class ValueSerializerTest {
         @Tag("serializationparam120")
         @DisplayName("an array of date values is written with each element as YYYY MM DD")
         fun anArrayOfDateValuesIsWrittenWithEachElementAsYyyyMmDd() {
+            val dates = listOf(LocalDate.of(2024, 1, 15), LocalDate.of(2024, 2, 1))
+            assertEquals("2024-01-15,2024-02-01", ValueSerializer.serialize(dates, "query", "array", "csv"))
+            assertEquals(listOf("2024-01-15", "2024-02-01"), ValueSerializer.serialize(dates, "query", "array", "multi"))
             assertEquals(
                 listOf("2024-01-15", "2024-02-01"),
                 ValueSerializer.serializeStyled(
                     "dates",
-                    listOf(LocalDate.of(2024, 1, 15), LocalDate.of(2024, 2, 1)),
+                    dates,
                     "query",
                     "array",
                     null,
@@ -1457,5 +1635,32 @@ class ValueSerializerTest {
     @DisplayName("a tilde in each element of a styled array is kept literal")
     fun aTildeInEachElementOfAStyledArrayIsKeptLiteral() {
         assertEquals("a~b,c~d", ValueSerializer.serializeStyled("p", listOf("a~b", "c~d"), "path", "array", null, "simple", false))
+    }
+
+    @Test
+    @DisplayName("a deep object parameter built from a model writes each property under its own name in brackets")
+    fun aDeepObjectParameterBuiltFromAModelWritesEachPropertyUnderItsOwnNameInBrackets() {
+        val result = ValueSerializer.serializeDeepObject("filter", NamedFixture(id = 3L, name = "Dogs"))
+        assertEquals("3", result["filter[id]"])
+        assertEquals("Dogs", result["filter[name]"])
+    }
+
+    @Test
+    @DisplayName("deep object pairs follow declaration order for a model and ascending key order for a map")
+    fun deepObjectPairsFollowDeclarationOrderForAModelAndAscendingKeyOrderForAMap() {
+        val model = FilterFixture(size = "large", color = null, brand = "acme", age = 3)
+        assertEquals(
+            listOf("filter[size]" to "large", "filter[brand]" to "acme", "filter[age]" to "3"),
+            ValueSerializer.serializeDeepObject("filter", model).toList(),
+        )
+        val map = listOf("size", "color", "brand", "age").associateWith { it.uppercase() }
+        assertEquals(
+            listOf("filter[age]" to "AGE", "filter[brand]" to "BRAND", "filter[color]" to "COLOR", "filter[size]" to "SIZE"),
+            ValueSerializer.serializeDeepObject("filter", map).toList(),
+        )
+        assertEquals(
+            listOf("expand[0]" to "a", "expand[1]" to "b"),
+            ValueSerializer.serializeDeepObject("expand", listOf("a", "b")).toList(),
+        )
     }
 }

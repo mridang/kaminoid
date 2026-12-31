@@ -13,9 +13,11 @@ import (
 	"fmt"
 {{/goSchemeTests.oauthImportLines}}
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 
+	"{{packageName}}/pkg"
 	"{{packageName}}/pkg/auth"
 {{#goSchemeTests.oauthImportLines}}
 	"{{packageName}}/pkg/auth/oauth"
@@ -390,6 +392,87 @@ func TestSchemeAuthenticator_{{className}}AnAPIKeyIsReadFromTheEnvironmentWhenNo
 	requireScheme{{className}}Credentials(t, passed, schemeArgValue)
 }
 {{/firstApiKeys}}{{/goSchemeTests.schemes}}
+{{#goSchemeTests.groups}}
+
+func TestSchemeAuthenticator_TheTextFormOfEachGeneratedAuthenticatorNamesItsOwnType(t *testing.T) {
+{{#schemes}}
+	t.Run("{{className}}", func(t *testing.T) {
+		setSchemeEnvironment(t, scheme{{className}}Variables, scheme{{className}}Fields, "", "")
+
+		a, err := {{package}}.New{{className}}(schemeHost{{{blankArguments}}})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if text := a.String(); !strings.HasPrefix(text, "{{className}}{") {
+			t.Errorf("expected the text form to name {{className}}, got %q", text)
+		}
+	})
+{{/schemes}}
+}
+{{/goSchemeTests.groups}}
+{{#goSchemeTests.schemes}}{{#firstApiKeys}}
+
+func TestSchemeAuthenticator_{{className}}TheEnvironmentVariableIsReadOnceAtConstruction(t *testing.T) {
+	setSchemeEnvironment(t, scheme{{className}}Variables, scheme{{className}}Fields, "", "")
+
+	a, err := {{package}}.New{{className}}(schemeHost{{{blankArguments}}})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	t.Setenv(scheme{{className}}Variables[0], "changed-after-build")
+
+	requireScheme{{className}}Credentials(t, a, schemeEnvValue)
+}
+{{/firstApiKeys}}{{/goSchemeTests.schemes}}
+{{#goSchemeTests.schemes}}{{#firstApiKeys}}
+
+func TestSchemeAuthenticator_AnExplicitAPIKeyWinsOverTheEnvironmentVariableAndAKeyProviderCanSupplyTheKey(t *testing.T) {
+	setSchemeEnvironment(t, scheme{{className}}Variables, scheme{{className}}Fields, "", "")
+
+	explicit, err := {{package}}.New{{className}}(schemeHost{{{explicitArguments}}})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	requireScheme{{className}}Credentials(t, explicit, schemeArgValue)
+
+	fromEnvironment, err := {{package}}.New{{className}}(schemeHost{{{blankArguments}}})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	requireScheme{{className}}Credentials(t, fromEnvironment, schemeEnvValue)
+
+	provider := func(context.Context) (string, error) { return "from-provider", nil }
+	provided, err := auth.NewApiKeyAuthenticatorWithProvider(schemeHost, "api_key", provider, auth.ApiKeyLocationQuery)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	query, err := provided.QueryParamsOrErrorContext(context.Background())
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got := query["api_key"]; got != "from-provider" {
+		t.Errorf("expected the provided key, got %q", got)
+	}
+}
+{{/firstApiKeys}}{{/goSchemeTests.schemes}}
+{{#goSchemeTests.schemes}}{{#firstBasics}}
+
+func TestSchemeAuthenticator_{{className}}EachCredentialFieldTakesItsPassedValueOrElseItsOwnEnvironmentVariable(t *testing.T) {
+	setSchemeEnvironment(t, scheme{{className}}Variables, scheme{{className}}Fields, "", "")
+
+	a, err := {{package}}.New{{className}}(schemeHost, schemeArgValue("username"), "")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	requireScheme{{className}}Credentials(t, a, func(field string) string {
+		if field == "username" {
+			return schemeArgValue(field)
+		}
+		return schemeEnvValue(field)
+	})
+}
+{{/firstBasics}}{{/goSchemeTests.schemes}}
 
 {{#goSchemeTests.apiKey}}
 {{#goSchemeTests.groups}}
@@ -442,7 +525,7 @@ func TestSchemeAuthenticator_{{className}}_{{failsNamingSchemeName}}(t *testing.
 {{#goSchemeTests.groups}}
 
 // bhv: langgo116
-func TestSchemeAuthenticator_EachPerSchemeAuthenticatorFailsNamingAVariableThatIsEmptyOrUnset(t *testing.T) {
+func TestSchemeAuthenticator_ASchemeAuthenticatorFailsAtConstructionNamingItsVariableWhenItIsEmpty(t *testing.T) {
 {{#schemes}}{{#unnamedFailures}}
 	t.Run("{{className}}", scheme{{className}}FailsNamingVariable)
 {{/unnamedFailures}}{{/schemes}}
@@ -545,6 +628,27 @@ func TestSchemeAuthenticator_ExplicitArgumentsNeedNoEnvironment(t *testing.T) {
 }
 {{/goSchemeTests.groups}}
 {{/goSchemeTests.when.hasSchemeBearer}}
+{{#goSchemeTests.when.hasSchemeBearer}}
+{{#goSchemeTests.groups}}
+
+func TestSchemeAuthenticator_ABearerSchemeWrapperUsesAPassedTokenProviderEvenWhenTheEnvironmentHoldsAToken(t *testing.T) {
+{{#schemes}}{{#bearers}}
+	t.Run("{{className}}", func(t *testing.T) {
+		setSchemeEnvironment(t, scheme{{className}}Variables, scheme{{className}}Fields, "", "")
+
+		a, err := {{package}}.New{{className}}WithProvider(schemeHost, schemeTokenFrom("from-provider"))
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+
+		if got, want := a.AuthHeaders()["Authorization"], "Bearer from-provider"; got != want {
+			t.Errorf("expected %q, got %q", want, got)
+		}
+	})
+{{/bearers}}{{/schemes}}
+}
+{{/goSchemeTests.groups}}
+{{/goSchemeTests.when.hasSchemeBearer}}
 {{#goSchemeTests.schemes}}{{#firstBearers}}
 
 // bhv: lifecycle025
@@ -609,3 +713,34 @@ func TestSchemeAuthenticator_{{className}}ASchemeThatDeclaresAMetadataURLExposes
 	}
 }
 {{/metadataUrls}}{{/goSchemeTests.schemes}}
+
+{{#goSchemeTests.groups}}
+func TestSchemeAuthenticator_WhenACredentialIsFoundNowhereTheMissingCredentialErrorNamesTheVariableThatShouldHaveSuppliedIt(t *testing.T) {
+{{#schemes}}
+	for _, variable := range scheme{{className}}Variables {
+		t.Run("{{className}}/"+variable, func(t *testing.T) {
+			setSchemeEnvironment(t, scheme{{className}}Variables, scheme{{className}}Fields, variable, "unset")
+
+			_, err := {{package}}.New{{className}}(schemeHost{{{blankArguments}}})
+
+			requireMissingCredential(t, err, "was passed and "+variable+" is not set")
+		})
+	}
+{{/schemes}}
+}
+{{/goSchemeTests.groups}}
+
+{{#goSchemeTests.groups}}
+func TestSchemeAuthenticator_EverySchemeAuthenticatorIsExportedFromThePackageEntryPointAndBuildsOnItsBaseAuthenticator(t *testing.T) {
+	for _, wrapper := range []reflect.Type{
+{{#schemes}}
+		reflect.TypeFor[{{package}}.{{className}}](),
+{{/schemes}}
+	} {
+		base := wrapper.Field(0)
+		if !base.Anonymous || !base.IsExported() || !base.Type.Implements(reflect.TypeFor[{{packageName}}.Authenticator]()) {
+			t.Errorf("expected %s to embed its base authenticator, got %s", wrapper, base.Type)
+		}
+	}
+}
+{{/goSchemeTests.groups}}

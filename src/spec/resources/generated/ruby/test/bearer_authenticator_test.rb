@@ -296,6 +296,17 @@ describe Petstore::Client::Auth::BearerAuthenticator do
       _(auth.auth_headers['Authorization']).must_equal 'Bearer from-provider'
     end
 
+    it 'a token provider is called for every request and wins over the environment token' do
+      calls = 0
+      provider = -> { "provided-#{calls += 1}" }
+      auth = Petstore::Client::Auth::BearerAuthenticator.new(
+        'https://api.example.com', token_provider: provider, env: { "#{prefix}_TOKEN" => 'env-token' }
+      )
+
+      _(auth.auth_headers['Authorization']).must_equal 'Bearer provided-1'
+      _(auth.auth_headers['Authorization']).must_equal 'Bearer provided-2'
+    end
+
     # bhv: misc066
     it 'a token providers value is sent as the bearer credential on the authenticated request' do
       calls = 0

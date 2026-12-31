@@ -354,6 +354,61 @@ describe {{moduleName}}::DefaultApiClient do
     end
   end
 
+  describe 'certificates, proxy and transports in one call' do
+    it 'server certificates are verified and requests go through the configured proxy' do
+      chasm_url = ENV.fetch('CHASM_HTTPS_URL')
+      internal_http_url = ENV.fetch('CHASM_INTERNAL_HTTP_URL')
+      proxy_auth_host_port = ENV.fetch('PROXY_AUTH_HOST_PORT')
+
+      trusted = {{moduleName}}::DefaultApiClient.new({{moduleName}}::TransportOptions.builder.ca_cert_path(ENV.fetch('CA_CERT_PATH')).build)
+      _(trusted.send_request(:GET, "#{chasm_url}/test/echo", {}, nil).status_code).must_equal(200)
+
+      unchecked = {{moduleName}}::DefaultApiClient.new({{moduleName}}::TransportOptions.builder.verify_ssl(false).build)
+      _(unchecked.send_request(:GET, "#{chasm_url}/test/echo", {}, nil).status_code).must_equal(200)
+
+      strict = {{moduleName}}::DefaultApiClient.new({{moduleName}}::TransportOptions.builder.max_retries(2).build)
+      error = _ { strict.send_request(:GET, "#{chasm_url}/test/echo", {}, nil) }.must_raise {{moduleName}}::Errors::NetworkException
+      _(error.message).must_include('certificate verify failed')
+
+      proxied = {{moduleName}}::DefaultApiClient.new(
+        {{moduleName}}::TransportOptions.builder.proxy("http://user:pass@#{proxy_auth_host_port}").build
+      )
+      _(proxied.send_request(:GET, "#{internal_http_url}/test/echo", {}, nil).status_code).must_equal(200)
+
+      refused = {{moduleName}}::DefaultApiClient.new({{moduleName}}::TransportOptions.builder.proxy("http://#{proxy_auth_host_port}").build)
+      _(refused.send_request(:GET, "#{internal_http_url}/test/echo", {}, nil).status_code).must_equal(407)
+    end
+
+    # The SDK has one transport, which speaks HTTP/2 or HTTP/1.1.
+    it 'every built in transport sends the same request line, headers and body for one call' do
+      builder = -> { {{moduleName}}::TransportOptions.builder.ca_cert_path(ENV.fetch('CA_CERT_PATH')).inject_request_id(false) }
+      # @type var calls: Array[[Symbol, String, Hash[String, String], String?]]
+      calls = [
+        [:GET, '?q=a%20b&n=1', {}, nil],
+        [:POST, '', { 'Content-Type' => 'application/json', 'X-Extra' => 'v' }, '{"name":"ü"}'],
+        [:POST, '', {}, nil],
+        [:DELETE, '', {}, nil],
+        [:PUT, '', { 'Content-Type' => 'application/octet-stream' }, 'whole']
+      ]
+      sent = [builder.call.http1_only(true), builder.call].map do |options|
+        client = {{moduleName}}::DefaultApiClient.new(options.default_header('X-Team', 'core').build)
+        calls.map do |method, query, headers, body|
+          response = client.send_request(method, "#{ENV.fetch('HTTP2_URL')}/test/echo#{query}", headers, body)
+          echo = JSON.parse(response.body)
+          [response.headers.get('x-protocol'), echo.merge('headers' => echo['headers'].except('x-protocol'))]
+        end
+      end
+
+      _(sent.map { |echoes| echoes.map(&:first).uniq }).must_equal([['HTTP/1.1'], ['HTTP/2.0']])
+      over_http1, over_http2 = sent.map { |echoes| echoes.map(&:last) }
+      _(over_http2).must_equal(over_http1)
+      _(over_http1.map { |echo| echo['method'] }).must_equal(%w[GET POST POST DELETE PUT])
+      _(over_http1.map { |echo| echo['headers']['x-team'] }.uniq).must_equal(['core'])
+      _(over_http1[1]['body']).must_equal('{"name":"ü"}')
+      _(over_http1[1]['headers']['x-extra']).must_equal('v')
+    end
+  end
+
   describe 'request timeout' do
     # bhv: transport086
     it 'a request that exceeds its timeout fails with the network timeout error within the budget' do
@@ -381,6 +436,19 @@ describe {{moduleName}}::DefaultApiClient do
       error = _ { client.send_request(:GET, "#{chasm_url}/test/slow", {}, nil) }.must_raise {{moduleName}}::Errors::NetworkTimeoutException
       _(error.status_code).must_equal 0
       _(error.cause).wont_be_nil
+    end
+
+    it 'a call to a slow endpoint times out' do
+      transport = {{moduleName}}::TransportOptions.builder.timeout(200).build
+      client = {{moduleName}}::DefaultApiClient.new(transport)
+
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      error = assert_raises({{moduleName}}::Errors::NetworkTimeoutException) do
+        client.send_request(:GET, "#{ENV.fetch('CHASM_HTTP_URL')}/test/slow", {}, nil)
+      end
+
+      _(error.status_code).must_equal 0
+      _(Process.clock_gettime(Process::CLOCK_MONOTONIC) - started).must_be :<, 4.5
     end
 
     # bhv: transport060
@@ -478,6 +546,79 @@ describe {{moduleName}}::DefaultApiClient do
       assert_cancelled_before_sending
     end
 
+    it 'cancelling the client token aborts a request in flight with the cancellation error' do
+      server, accepted, thread, url = hanging_server
+      token = {{moduleName}}::CancellationToken.new
+      options = {{moduleName}}::TransportOptions.builder.timeout(30_000).cancellation_token(token).build
+      client = {{moduleName}}::DefaultApiClient.new(options)
+      worker = Thread.new { client.send_request(:GET, url, {}, nil) }
+      worker.report_on_exception = false
+      accepted.pop
+      token.cancel
+
+      error = assert_raises({{moduleName}}::Errors::CancelledException) { worker.join(10) }
+      _(error.message).must_equal 'The call was cancelled'
+      _(error).wont_be_kind_of {{moduleName}}::Errors::NetworkTimeoutException
+    ensure
+      server&.close
+      thread&.join(2)
+    end
+
+    it 'cancelling the call or the client token ends the request in flight and drops its connection' do
+      server, accepted, thread, url = hanging_server
+      call_token = {{moduleName}}::CancellationToken.new
+      client = {{moduleName}}::DefaultApiClient.new
+      worker = Thread.new { client.send_request(:GET, url, {}, nil, cancellation_token: call_token) }
+      worker.report_on_exception = false
+      conn = accepted.pop
+      call_token.cancel
+
+      assert_raises({{moduleName}}::Errors::CancelledException) { worker.join(10) }
+      _(peer_closed?(conn)).must_equal true
+      server.close
+      thread.join(2)
+
+      server, accepted, thread, url = hanging_server
+      token = {{moduleName}}::CancellationToken.new
+      options = {{moduleName}}::TransportOptions.builder.timeout(30_000).cancellation_token(token).build
+      client = {{moduleName}}::DefaultApiClient.new(options)
+      worker = Thread.new { client.send_request(:GET, url, {}, nil) }
+      worker.report_on_exception = false
+      conn = accepted.pop
+      token.cancel
+
+      error = assert_raises({{moduleName}}::Errors::CancelledException) { worker.join(10) }
+      _(error.message).must_equal 'The call was cancelled'
+      _(peer_closed?(conn)).must_equal true
+
+      error = assert_raises({{moduleName}}::Errors::CancelledException) { client.send_request(:GET, url, {}, nil) }
+      _(error.message).must_equal 'The call was cancelled'
+      _(accepted.empty?).must_equal true
+    ensure
+      server&.close
+      thread&.join(2)
+    end
+
+    it 'a body that passes the response size limit stops being read and raises the too large error' do
+      server = TCPServer.new('127.0.0.1', 0) # steep:ignore UnexpectedPositionalArgument
+      thread = Thread.new do
+        conn = server.accept
+        while (line = conn.gets)
+          break if line.strip.empty?
+        end
+        conn.write("HTTP/1.1 200 OK\r\nContent-Length: 1000000000\r\nContent-Type: text/plain\r\n\r\n#{'x' * 100}")
+        conn
+      end
+      url = "http://127.0.0.1:#{server.addr[1]}/slow"
+      client = {{moduleName}}::DefaultApiClient.new({{moduleName}}::TransportOptions.builder.max_response_bytes(50).build)
+
+      assert_raises({{moduleName}}::Errors::ResponseTooLargeException) { client.send_request(:GET, url, {}, nil) }
+      _(peer_closed?(thread.value)).must_equal true
+    ensure
+      server&.close
+      thread&.join(2)
+    end
+
     # bhv: transport083
     it 'a cancellation supplied at client level aborts a request that is already in flight' do
       server, accepted, thread, url = hanging_server
@@ -536,6 +677,34 @@ describe {{moduleName}}::DefaultApiClient do
   end
 
   describe 'proxy credential across a redirect' do
+    it 'a redirect whose location is absent, empty or unparseable comes back as the redirect response' do
+      server = TCPServer.new('127.0.0.1', 0) # steep:ignore UnexpectedPositionalArgument
+      accepted = 0
+      thread = Thread.new do
+        conn = server.accept
+        accepted += 1
+        while (line = conn.gets)
+          break if line.strip.empty?
+        end
+        conn.print("HTTP/1.1 302 Found\r\nLocation: \r\nContent-Type: application/json\r\n" \
+                   "Content-Length: 20\r\nConnection: close\r\n\r\n{\"redirect\":\"empty\"}")
+        conn.close
+      end
+
+      transport = {{moduleName}}::TransportOptions.builder
+        .follow_redirects(true)
+        .build
+      response = {{moduleName}}::DefaultApiClient.new(transport).send_request(
+        :GET, "http://127.0.0.1:#{server.addr[1]}/v1/pets/1?x=1", {}, nil
+      )
+      thread.join(5)
+      server.close
+
+      _(response.status_code).must_equal(302)
+      _(response.body).must_equal('{"redirect":"empty"}')
+      _(accepted).must_equal(1)
+    end
+
     # bhv: misc128
     it 'a cross origin redirect never removes the proxy credential applied to every request' do
       server = TCPServer.new('127.0.0.1', 0) # steep:ignore UnexpectedPositionalArgument
@@ -683,6 +852,21 @@ describe {{moduleName}}::DefaultApiClient do
       json = JSON.parse(response.body)
       _(json['headers']['accept']).must_equal('application/json')
       _(json['headers']['x-client']).must_equal('kept')
+    end
+
+    it 'a request opting out of default headers sends none and the next request sends them again' do
+      chasm_url = ENV.fetch('CHASM_HTTP_URL')
+
+      transport = {{moduleName}}::TransportOptions.builder
+        .default_header('X-Default', 'api-secret')
+        .build
+
+      client = {{moduleName}}::DefaultApiClient.new(transport)
+      opted_out = client.send_request(:GET, "#{chasm_url}/test/echo", {}, nil, no_default_headers: true)
+      _(JSON.parse(opted_out.body)['headers']['x-default']).must_be_nil
+
+      sent = client.send_request(:GET, "#{chasm_url}/test/echo", {}, nil)
+      _(JSON.parse(sent.body)['headers']['x-default']).must_equal('api-secret')
     end
 
     # bhv: options004
@@ -1152,7 +1336,7 @@ describe {{moduleName}}::DefaultApiClient do
     end
 
     # bhv: langruby099
-    it 'closing the client closes the kept alive socket it holds' do
+    it 'closing the client closes the kept alive connection it holds' do
       server, thread, _accepted, closed, url = keep_alive_server
       client = {{moduleName}}::DefaultApiClient.new
       _(client.send_request(:GET, url, {}, nil).status_code).must_equal 200
@@ -1444,6 +1628,9 @@ describe {{moduleName}}::DefaultApiClient do
       _(resp.body).must_equal('pong')
       _(seen.length).must_equal(1)
       _(seen.first['User-Agent']).must_equal('sdk-ua/1')
+      transport = {{moduleName}}::TransportOptions.builder.connection(injected_connection(seen)).default_header('X-Custom', 'custom-value').build
+      {{moduleName}}::DefaultApiClient.new(transport).send_request(:GET, 'http://localhost/ping', {}, nil)
+      _(seen.last['X-Custom']).must_equal('custom-value')
     end
 
     # bhv: lifecycle045

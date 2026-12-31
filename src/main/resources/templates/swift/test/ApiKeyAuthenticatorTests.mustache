@@ -64,6 +64,20 @@ import Testing
         #expect(await auth.authHeaders() == ["X-API-Key": "env-key"])
     }
 
+    @Test("the environment variable is read once at construction")
+    func testTheEnvironmentVariableIsReadOnceAtConstruction() async throws {
+        let name = "{{envApiKeyVariable}}"
+        let previous = ProcessInfo.processInfo.environment[name]
+        setenv(name, "from-env", 1)
+        defer {
+            if let previous { setenv(name, previous, 1) } else { unsetenv(name) }
+        }
+        let auth = try ApiKeyAuthenticator.fromEnvironment(
+            host: "https://api.example.com", keyParamName: "X-Api-Key", apiKey: nil, location: .header)
+        setenv(name, "changed", 1)
+        #expect(await auth.authHeaders() == ["X-Api-Key": "from-env"])
+    }
+
     // bhv: authapikey014
     @Test("a valid header api key is sent in the request headers")
     func testAValidHeaderApiKeyIsSentInTheRequestHeaders() async throws {
@@ -237,6 +251,15 @@ import Testing
         )
     }
 
+    @Test("generated scheme wrappers emit their key at their declared location only")
+    func testGeneratedSchemeWrappersEmitTheirKeyAtTheirDeclaredLocationOnly() async throws {
+        let auth = try Self.schemeWrapper("ApiKeyQuery", apiKey: "k1")
+
+        #expect(auth.queryParams() == ["api_key": "k1"])
+        #expect(await auth.authHeaders().isEmpty)
+        #expect(auth.cookieParams().isEmpty)
+    }
+
     @Test(arguments: [
         ("ApiKeyHeader", "X-API-Key"),
         ("InternalApiKey", "X-Internal-Key"),
@@ -284,6 +307,14 @@ import Testing
         #expect(explicitEmitted == ["explicit-key"])
     }
 {{/swiftClient.firstApiKeySchemes}}
+    @Test("the text form of each generated authenticator names its own type", arguments: [
+        "ApiKeyHeader", "InternalApiKey", "ApiKeyQuery", "SessionCookie",
+    ])
+    func testTheTextFormOfEachGeneratedAuthenticatorNamesItsOwnType(scheme: String) throws {
+        let auth = try Self.schemeWrapper(scheme, apiKey: "wrapped-key")
+        #expect(String(describing: auth).hasPrefix("\(scheme)Authenticator("))
+    }
+
     private static func schemeWrapper(_ scheme: String, apiKey: String) throws -> ApiKeyAuthenticator {
         let host = "https://api.example.com"
         switch scheme {

@@ -14,6 +14,10 @@ defmodule {{moduleName}}.Api.StoreApiTest do
     %{api: api}
   end
 
+  test "an API group can be constructed with no arguments" do
+    assert %{{moduleName}}.Api.StoreApi{} = {{moduleName}}.Api.StoreApi.new()
+  end
+
   @tag bhv: "operations102"
   test "getting the inventory returns the counts by status", %{api: api} do
     assert {:ok, result} = {{moduleName}}.Api.StoreApi.get_inventory(api)
@@ -356,6 +360,27 @@ defmodule {{moduleName}}.Api.StoreApiTest do
     assert is_binary(result.raw_body)
   end
 
+  test "a query array with unique items is sent as one key value pair per item" do
+    {:ok, name} = StubApiClient.start("")
+    config = {{moduleName}}.Configuration.new(base_url: "http://localhost")
+    api = {{moduleName}}.Api.StoreApi.new(StubApiClient, config)
+
+    options = %{{moduleName}}.Api.Options.SearchStoreOptions{labels: MapSet.new(["red", "blue"])}
+
+    _result = {{moduleName}}.Api.StoreApi.search_store(api, options)
+
+    query =
+      StubApiClient.captured(name).url
+      |> String.split("?")
+      |> List.last()
+      |> URI.query_decoder()
+      |> Enum.to_list()
+
+    assert Enum.sort(query) == [{"labels", "blue"}, {"labels", "red"}]
+
+    Agent.stop(name)
+  end
+
   @tag bhv: "operations097"
   test "content json query param is the object serializer output" do
     {:ok, name} = StubApiClient.start("")
@@ -383,6 +408,18 @@ defmodule {{moduleName}}.Api.StoreApiTest do
     assert {:ok, [[1, 2], [3]]} = {{moduleName}}.Api.StoreApi.get_matrix(api)
 
     Agent.stop(name)
+  end
+
+  test "a nested array response with an element of the wrong type raises a serialization error" do
+    for bad <- [~s([[1,"2"]]), "[[1.5]]", "[[null]]"] do
+      {:ok, name} = StubApiClient.start(bad)
+      config = {{moduleName}}.Configuration.new(base_url: "http://localhost")
+      api = {{moduleName}}.Api.StoreApi.new(StubApiClient, config)
+
+      assert_raise {{moduleName}}.Errors.SerializationException, fn -> {{moduleName}}.Api.StoreApi.get_matrix(api) end
+
+      Agent.stop(name)
+    end
   end
 
   # A named-enum ($ref) parameter goes on the wire as its declared value in a
@@ -884,6 +921,37 @@ defmodule {{moduleName}}.Api.StoreApiTest do
   test "an operation with no parameters can be called with no argument and returns its result", %{api: api} do
     assert {:ok, result} = {{moduleName}}.Api.StoreApi.get_inventory(api)
     assert is_map(result)
+  end
+
+  test "an operation with no parameters is called without any argument", %{api: api} do
+    assert {:ok, result} = {{moduleName}}.Api.StoreApi.get_inventory(api)
+    assert is_map(result)
+  end
+
+  test "a per call options object carries the call settings and no authenticator" do
+    options = %{{moduleName}}.Api.Options.GetInventoryOptions{
+      timeout: 2500,
+      headers: %{"X-Tenant" => "a"},
+      max_retries: 0
+    }
+
+    assert options.timeout == 2500
+    assert options.headers == %{"X-Tenant" => "a"}
+    assert options.max_retries == 0
+    refute Map.has_key?(options, :auth)
+  end
+
+  test "a null required argument is refused by name before the request is sent" do
+    {:ok, name} = StubApiClient.start("{}")
+    config = {{moduleName}}.Configuration.new(base_url: "http://localhost")
+    api = {{moduleName}}.Api.StoreApi.new(StubApiClient, config)
+
+    assert_raise ArgumentError,
+                 "Missing the required parameter 'account' when calling StoreApi.create_account",
+                 fn -> {{moduleName}}.Api.StoreApi.create_account(api, nil) end
+
+    assert StubApiClient.captured(name) == nil
+    Agent.stop(name)
   end
 
 

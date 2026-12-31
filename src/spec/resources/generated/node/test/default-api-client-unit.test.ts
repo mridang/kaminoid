@@ -319,6 +319,17 @@ describe("DefaultApiClient unit", () => {
     }
   });
 
+  test("closing a client releases the transport it created at once", async () => {
+    const client = new DefaultApiClient(
+      TransportOptions.builder().verifySsl(false).build(),
+    );
+    const dispatcher = (
+      client as unknown as { dispatcher: { closed: boolean } }
+    ).dispatcher;
+    await client.close();
+    expect(dispatcher.closed).toBe(true);
+  });
+
   // bhv: streaming046
   it("a negative body length is refused with one text and the argument error", () => {
     expect(() =>
@@ -473,6 +484,38 @@ describe("DefaultApiClient unit", () => {
     expect(body["x-request-id"]).toBe("abc");
   });
 
+  it("a per call header replaces a default header of the same name in any letter case", async () => {
+    const seen: string[][] = [];
+    const url = mount((req, res) => {
+      seen.push(
+        ["accept", "accept-encoding"].flatMap((name) =>
+          req.rawHeaders.filter(
+            (_, i) =>
+              i % 2 === 1 && req.rawHeaders[i - 1]!.toLowerCase() === name,
+          ),
+        ),
+      );
+      res.end();
+    });
+    const client = new DefaultApiClient(
+      TransportOptions.builder()
+        .defaultHeader("accept", "text/plain")
+        .defaultHeader("accept-encoding", "identity")
+        .build(),
+    );
+    try {
+      await client.sendRequest(
+        "GET",
+        `${url}/test`,
+        { Accept: "application/json" },
+        null,
+      );
+      expect(seen).toEqual([["application/json", "identity"]]);
+    } finally {
+      await client.close();
+    }
+  });
+
   // bhv: transport042
   it("injects default user agent when not explicitly set", async () => {
     const client = new DefaultApiClient();
@@ -552,6 +595,21 @@ describe("DefaultApiClient unit", () => {
       );
       expect(response.statusCode).toBe(200);
       expect(response.body).toBe("a".repeat(200000));
+    },
+  );
+
+  (zstdAvailable ? test : test.skip)(
+    "a zstd body whose frame declares its size is decoded",
+    async () => {
+      const payload = Buffer.from(
+        '{"id":7,"name":"sample"}'.repeat(100),
+        "utf-8",
+      );
+      const compressed = zlib.zstdCompressSync(payload, {
+        params: { [zlib.constants.ZSTD_c_contentSizeFlag]: 1 },
+      });
+      const decoded = await DefaultApiClient.ensureDecoded(compressed, "zstd");
+      expect(Buffer.from(decoded).equals(payload)).toBe(true);
     },
   );
 
@@ -915,6 +973,79 @@ describe("DefaultApiClient transport-failure responseHeaders", () => {
     expect(Date.now() - started).toBeLessThan(5000);
   });
 
+  it("a streamed call that times out as its connection closes always raises the timeout error", async () => {
+    const serverUrl = mount(() => {
+      /* never respond */
+    });
+    const client = new DefaultApiClient(
+      TransportOptions.builder().timeout(3).maxRetries(0).build(),
+    );
+    try {
+      for (let attempt = 0; attempt < 600; attempt++) {
+        const error = await client
+          .sendStreaming("GET", `${serverUrl}/slow`, {}, null)
+          .then(
+            () => null,
+            (caught: unknown) => caught,
+          );
+        expect(error).toBeInstanceOf(NetworkTimeoutException);
+      }
+    } finally {
+      await client.close();
+    }
+  });
+
+  it("a call to a slow endpoint times out", async () => {
+    const serverUrl = mount(() => {
+      /* never respond */
+    });
+    const client = new DefaultApiClient(
+      TransportOptions.builder().timeout(200).maxRetries(0).build(),
+    );
+    const started = Date.now();
+    let caught: unknown;
+    try {
+      await client.sendRequest("GET", `${serverUrl}/slow`, {}, null);
+    } catch (e) {
+      caught = e;
+    } finally {
+      await client.close();
+    }
+    expect(caught).toBeInstanceOf(NetworkTimeoutException);
+    expect((caught as NetworkTimeoutException).statusCode).toBe(0);
+    expect(Date.now() - started).toBeLessThan(4500);
+  });
+
+  it("a server that never answers raises the network timeout error", async () => {
+    const serverUrl = mount(() => {
+      /* never respond */
+    });
+    const client = new DefaultApiClient(
+      TransportOptions.builder().timeout(300).maxRetries(0).build(),
+    );
+    let caught: unknown;
+    try {
+      await client.sendRequest("GET", `${serverUrl}/silent`, {}, null);
+    } catch (e) {
+      caught = e;
+    } finally {
+      await client.close();
+    }
+    expect((caught as Error).constructor).toBe(NetworkTimeoutException);
+    expect((caught as Error).message).toBe("Request timed out after 300 ms");
+  });
+
+  it("the default client exposes the retry limit and timeout of its transport options", async () => {
+    const client = new DefaultApiClient(
+      TransportOptions.builder().maxRetries(4).timeout(2500).build(),
+    );
+    try {
+      expect(client.callLimits).toEqual({ timeout: 2500, maxRetries: 4 });
+    } finally {
+      await client.close();
+    }
+  });
+
   // bhv: transport071
   it("a single configured timeout applies to every timed phase of a request and the overall deadline", async () => {
     const serverUrl = mount(() => {
@@ -1009,6 +1140,37 @@ describe("DefaultApiClient transport-failure responseHeaders", () => {
     expect((caught as Error).constructor).toBe(NetworkTimeoutException);
   });
 
+  it("a buffered call whose headers never arrive times out on the injected clock", async () => {
+    const hanging = neverAnsweringFetch();
+    const clock = new FakeClock();
+    const client = new DefaultApiClient(
+      TransportOptions.builder().fetch(hanging.stub).maxRetries(0).build(),
+      clock,
+    );
+    try {
+      const pending = client
+        .sendRequest("GET", "http://example.test/items/blob", {}, null, {
+          timeout: 60000,
+        })
+        .then(
+          () => "answered",
+          (error: unknown) => error,
+        );
+      await hanging.called;
+      await untilScheduled(clock);
+      clock.advance(59999);
+      expect(
+        await Promise.race([pending, Promise.resolve("still waiting")]),
+      ).toBe("still waiting");
+      clock.advance(1);
+      const error = await pending;
+      expect(error).toBeInstanceOf(NetworkTimeoutException);
+      expect((error as NetworkTimeoutException).statusCode).toBe(0);
+    } finally {
+      await client.close();
+    }
+  });
+
   // bhv: clock002
   it("a call whose credential fetch moves the injected clock past its timeout fails before it is sent", async () => {
     const hanging = neverAnsweringFetch();
@@ -1034,6 +1196,43 @@ describe("DefaultApiClient transport-failure responseHeaders", () => {
       ).toBe("still waiting");
       clock.advance(1);
       expect(await pending).toBeInstanceOf(NetworkTimeoutException);
+    } finally {
+      await client.close();
+    }
+  });
+
+  it("a retry that never answers ends in a timeout once the injected clock passes it", async () => {
+    const hanging = neverAnsweringFetch();
+    const clock = new FakeClock();
+    let requests = 0;
+    const stub = ((
+      input: string | URL | Request,
+      init?: RequestInit,
+    ): Promise<Response> => {
+      requests++;
+      if (requests === 1) {
+        return Promise.resolve(new Response("", { status: 503 }));
+      }
+      return hanging.stub(input, init);
+    }) as unknown as typeof fetch;
+    const client = new DefaultApiClient(
+      TransportOptions.builder().fetch(stub).maxRetries(1).build(),
+      clock,
+    );
+    try {
+      const pending = client
+        .sendRequest("GET", "http://example.test/x", {}, null, {
+          timeout: 5000,
+        })
+        .then(
+          () => "answered",
+          (error: unknown) => error,
+        );
+      await hanging.called;
+      await untilScheduled(clock);
+      clock.advance(5000);
+      expect(await pending).toBeInstanceOf(NetworkTimeoutException);
+      expect(requests).toBe(2);
     } finally {
       await client.close();
     }
@@ -1249,6 +1448,35 @@ describe("DefaultApiClient transport-failure responseHeaders", () => {
     }
   });
 
+  it("a first attempt that uses up the whole timeout is not retried", async () => {
+    const clock = new FakeClock();
+    let attempts = 0;
+    const client = new DefaultApiClient(
+      TransportOptions.builder()
+        .fetch((async () => {
+          attempts++;
+          clock.advance(2000);
+          return new Response("{}", { status: 503 });
+        }) as unknown as typeof fetch)
+        .maxRetries(3)
+        .build(),
+      clock,
+    );
+    try {
+      const response = await client.sendRequest(
+        "GET",
+        "http://example.test/flaky",
+        {},
+        null,
+        { timeout: 2000 },
+      );
+      expect(response.statusCode).toBe(503);
+      expect(attempts).toBe(1);
+    } finally {
+      await client.close();
+    }
+  });
+
   // bhv: merged194
   it("a streamed retry is refused once the injected clock passes the deadline", async () => {
     const clock = new FakeClock();
@@ -1311,39 +1539,6 @@ describe("DefaultApiClient transport-failure responseHeaders", () => {
       expect(response.statusCode).toBe(200);
       expect(attempts).toBe(2);
       expect(clock.monotonic()).toBe(5000);
-    } finally {
-      await client.close();
-    }
-  });
-
-  // bhv: langnode904
-  it("an attempt that outlasts the call timeout leaves no time for a retry", async () => {
-    const clock = new FakeClock();
-    let attempts = 0;
-    const client = new DefaultApiClient(
-      TransportOptions.builder()
-        .fetch((async () => {
-          attempts++;
-          clock.advance(1500);
-          return new Response("body", {
-            status: 503,
-            headers: { "Retry-After": "1" },
-          });
-        }) as unknown as typeof fetch)
-        .maxRetries(3)
-        .build(),
-      clock,
-    );
-    try {
-      const response = await client.sendRequest(
-        "GET",
-        "http://example.test/busy",
-        {},
-        null,
-        { timeout: 2000 },
-      );
-      expect(response.statusCode).toBe(503);
-      expect(attempts).toBe(1);
     } finally {
       await client.close();
     }
@@ -1557,6 +1752,17 @@ describe("DefaultApiClient transport-failure responseHeaders", () => {
 });
 
 describe("DefaultApiClient.decodeBody charset handling", () => {
+  it("a response body with bytes invalid in its charset decodes with replacement characters", () => {
+    const body = Buffer.concat([
+      Buffer.from('{"a":"', "utf-8"),
+      Buffer.from([0xe9]),
+      Buffer.from('"}', "utf-8"),
+    ]);
+    expect(DefaultApiClient.decodeBody(body, "application/json")).toBe(
+      '{"a":"\ufffd"}',
+    );
+  });
+
   // bhv: serializationwire032
   it("a response body with a declared ISO-8859-1 charset is decoded to UTF-8 text", () => {
     const buf = Buffer.from([0xe9]);
@@ -1593,6 +1799,27 @@ describe("DefaultApiClient.decodeBody charset handling", () => {
     expect(
       DefaultApiClient.decodeBody(buf, "text/plain; xcharset=iso-8859-1"),
     ).toBe("\ufffd");
+  });
+
+  it("the charset parameter is read from a content type with or without quotes and is absent when none is named", () => {
+    expect(
+      DefaultApiClient.decodeBody(
+        Buffer.from([0xe9]),
+        "text/plain; charset=ISO-8859-1",
+      ),
+    ).toBe("é");
+    expect(
+      DefaultApiClient.decodeBody(
+        Buffer.from([0xc3, 0xa9]),
+        'text/plain; charset="utf-8"',
+      ),
+    ).toBe("é");
+    expect(
+      DefaultApiClient.decodeBody(Buffer.from([0xc3, 0xa9]), "text/plain"),
+    ).toBe("é");
+    expect(DefaultApiClient.decodeBody(Buffer.from([0xc3, 0xa9]), "")).toBe(
+      "é",
+    );
   });
 
   // bhv: merged086
@@ -1665,8 +1892,28 @@ describe("DefaultApiClient.buildContentDisposition multipart filename safety", (
     );
   });
 
+  it("a multipart field name with a NUL byte or line break is refused before sending", async () => {
+    const client = new DefaultApiClient();
+    for (const name of ["a\rb", "a\nb", "a\0b"]) {
+      const caught = await client
+        .sendRequest(
+          "POST",
+          `${baseUrl}/echo`,
+          { "Content-Type": "multipart/form-data" },
+          { [name]: "text" },
+        )
+        .catch((e: unknown) => e);
+      expect(caught).toEqual(
+        new TypeError(
+          "multipart field name must not contain CR, LF, or NUL characters",
+        ),
+      );
+    }
+    await client.close();
+  });
+
   // bhv: langnode199
-  it("a line break in a multipart name is refused at every depth", async () => {
+  it("a multipart field name with a line break or NUL is refused at every depth", async () => {
     const nested = (value: unknown): EncodedPart =>
       new EncodedPart(value, "multipart/mixed", [], {
         named: {},
@@ -1715,6 +1962,15 @@ describe("DefaultApiClient.buildContentDisposition multipart filename safety", (
     ).toThrow(TypeError);
   });
 
+  it("a filename character outside the basic multilingual plane becomes one underscore in the fallback", () => {
+    const header = DefaultApiClient.buildContentDisposition(
+      "file",
+      "a\u{1F600}b.txt",
+    );
+    expect(header).toContain('filename="a_b.txt"');
+    expect(header).toContain("filename*=UTF-8''a%F0%9F%98%80b.txt");
+  });
+
   // bhv: serializationwire028
   it("a non BMP character in a multipart filename becomes one underscore", () => {
     const header = DefaultApiClient.buildContentDisposition(
@@ -1723,6 +1979,14 @@ describe("DefaultApiClient.buildContentDisposition multipart filename safety", (
     );
     expect(header).toContain('filename="_.png"');
     expect(header).toContain("filename*=UTF-8''%F0%9F%98%80.png");
+  });
+
+  test("a non ASCII multipart filename is sent with a percent encoded extended form", () => {
+    expect(
+      DefaultApiClient.buildContentDisposition("file", "日本 *~.pdf"),
+    ).toBe(
+      `form-data; name="file"; filename="__ *~.pdf"; filename*=UTF-8''%E6%97%A5%E6%9C%AC%20%2A~.pdf`,
+    );
   });
 
   // bhv: serializationwire044
@@ -1788,12 +2052,6 @@ describe("DefaultApiClient.mimeTypeForFilename (canonical behavior #4)", () => {
     expect(DefaultApiClient.mimeTypeForFilename("avatar.png")).toBe(
       "image/png",
     );
-  });
-
-  // bhv: langnode065
-  it("dot jpg and dot jpeg extensions map to image jpeg", () => {
-    expect(DefaultApiClient.mimeTypeForFilename("a.jpg")).toBe("image/jpeg");
-    expect(DefaultApiClient.mimeTypeForFilename("a.jpeg")).toBe("image/jpeg");
   });
 
   // bhv: serializationwire040
@@ -2012,18 +2270,195 @@ describe("DefaultApiClient multipart wire form (canonical behaviors #4, #5)", ()
   });
 });
 
+describe("DefaultApiClient.mimeTypeForFilename standard media types", () => {
+  it("common image file extensions map to their standard media types", () => {
+    expect(DefaultApiClient.mimeTypeForFilename("photo.png")).toBe("image/png");
+    expect(DefaultApiClient.mimeTypeForFilename("photo.JPG")).toBe(
+      "image/jpeg",
+    );
+    expect(DefaultApiClient.mimeTypeForFilename("photo.jpeg")).toBe(
+      "image/jpeg",
+    );
+    expect(DefaultApiClient.mimeTypeForFilename("anim.gif")).toBe("image/gif");
+  });
+
+  it("document file extensions map to their standard media types", () => {
+    expect(DefaultApiClient.mimeTypeForFilename("doc.pdf")).toBe(
+      "application/pdf",
+    );
+    expect(DefaultApiClient.mimeTypeForFilename("payload.json")).toBe(
+      "application/json",
+    );
+    expect(DefaultApiClient.mimeTypeForFilename("notes.txt")).toBe(
+      "text/plain",
+    );
+    expect(DefaultApiClient.mimeTypeForFilename("index.html")).toBe(
+      "text/html",
+    );
+  });
+});
+
+describe("DefaultApiClient.decodeBody charset parameter", () => {
+  it("the charset parameter name is read regardless of its letter case", () => {
+    expect(
+      DefaultApiClient.decodeBody(
+        Buffer.from([0xe9]),
+        "text/plain; CHARSET=iso-8859-1",
+      ),
+    ).toBe("é");
+  });
+
+  it("the charset parameter of a content type is read in any letter case and when quoted", () => {
+    expect(
+      DefaultApiClient.decodeBody(
+        Buffer.from([0xe9]),
+        'text/plain; charset="ISO-8859-1"',
+      ),
+    ).toBe("é");
+    expect(
+      DefaultApiClient.decodeBody(
+        Buffer.from([0xe9]),
+        "text/plain; CHARSET=iso-8859-1",
+      ),
+    ).toBe("é");
+    expect(
+      DefaultApiClient.decodeBody(
+        Buffer.from([0xc3, 0xa9]),
+        'text/plain; charset="UTF-8"',
+      ),
+    ).toBe("é");
+  });
+});
+
+describe("DefaultApiClient request body and transport", () => {
+  it("a request body that is already JSON text is not encoded a second time", async () => {
+    const received: string[] = [];
+    const server = http.createServer((req, res) => {
+      let data = "";
+      req.on("data", (chunk: Buffer) => {
+        data += chunk.toString("utf8");
+      });
+      req.on("end", () => {
+        received.push(data);
+        res.end("{}");
+      });
+    });
+    await new Promise<void>((resolve) =>
+      server.listen(0, "127.0.0.1", resolve),
+    );
+    const url = `http://127.0.0.1:${(server.address() as net.AddressInfo).port}/echo`;
+    const client = new DefaultApiClient();
+    try {
+      await client.sendRequest(
+        "POST",
+        url,
+        { "Content-Type": "application/json" },
+        '{"key":"value"}',
+      );
+      expect(received).toEqual(['{"key":"value"}']);
+    } finally {
+      await client.close();
+      server.close();
+    }
+  });
+
+  it("a client built with a caller supplied transport sends its requests through it", async () => {
+    const seen: http.IncomingHttpHeaders[] = [];
+    const url = mount((req, res) => {
+      seen.push(req.headers);
+      res.end("{}");
+    });
+    const supplied = ((input: string | URL | Request, init?: RequestInit) =>
+      fetch(input, {
+        ...init,
+        headers: {
+          ...(init?.headers as Record<string, string>),
+          "X-Supplied-Client": "yes",
+        },
+      })) as typeof fetch;
+    const client = new DefaultApiClient(
+      TransportOptions.builder()
+        .fetch(supplied)
+        .userAgent("sdk-agent/1.0")
+        .build(),
+    );
+    try {
+      const response = await client.sendRequest(
+        "GET",
+        `${url}/probe`,
+        {},
+        null,
+      );
+      expect(response.statusCode).toBe(200);
+      expect(seen).toHaveLength(1);
+      expect(seen[0]!["x-supplied-client"]).toBe("yes");
+      expect(seen[0]!["user-agent"]).toBe("sdk-agent/1.0");
+    } finally {
+      await client.close();
+    }
+  });
+
+  const targetsOf = async (query: string): Promise<string[]> => {
+    const targets: string[] = [];
+    const url = mount((req, res) => {
+      targets.push(req.url!);
+      res.end("{}");
+    });
+    const client = new DefaultApiClient();
+    try {
+      await client.sendRequest("GET", `${url}/echo?${query}`, {}, null);
+    } finally {
+      await client.close();
+    }
+    return targets;
+  };
+
+  it("the built in transport sends the query parameters in their original order", async () => {
+    expect(await targetsOf("z=1&a=2&m=3")).toEqual(["/echo?z=1&a=2&m=3"]);
+  });
+
+  it("a query with a repeated key is sent in its original order", async () => {
+    expect(await targetsOf("b=2&a=1&b=3")).toEqual(["/echo?b=2&a=1&b=3"]);
+  });
+
+  it("reserved characters in an allow reserved query value stay literal on the wire", async () => {
+    expect(await targetsOf("revision=v1.0/beta:rc1%5Bx%5D'y")).toEqual([
+      "/echo?revision=v1.0/beta:rc1%5Bx%5D%27y",
+    ]);
+  });
+
+  it("closing the client closes the kept alive connection it holds", async () => {
+    const server = http.createServer((_req, res) => {
+      res.writeHead(200, { "content-length": "2" });
+      res.end("{}");
+    });
+    const socketClosed = new Promise<void>((resolve) => {
+      server.on("connection", (socket: net.Socket) =>
+        socket.on("close", resolve),
+      );
+    });
+    await new Promise<void>((resolve) =>
+      server.listen(0, "127.0.0.1", resolve),
+    );
+    const url = `http://127.0.0.1:${(server.address() as net.AddressInfo).port}/echo`;
+    const client = new DefaultApiClient();
+    try {
+      const response = await client.sendRequest("GET", url, {}, null);
+      expect(response.statusCode).toBe(200);
+      await client.close();
+      await socketClosed;
+    } finally {
+      server.close();
+    }
+  });
+});
+
 describe("DefaultApiClient.mimeTypeForFilename per-part MIME sniffing", () => {
   // bhv: serializationwire038
   it("multipart file with pdf extension sets application pdf content type", () => {
     expect(DefaultApiClient.mimeTypeForFilename("doc.pdf")).toBe(
       "application/pdf",
     );
-  });
-
-  // bhv: langnode068
-  it("dot jpg and dot jpeg extensions map to image jpeg in a multipart form", () => {
-    expect(DefaultApiClient.mimeTypeForFilename("a.jpg")).toBe("image/jpeg");
-    expect(DefaultApiClient.mimeTypeForFilename("a.jpeg")).toBe("image/jpeg");
   });
 
   // bhv: serializationwire036
@@ -2059,6 +2494,33 @@ describe("SENSITIVE_HEADER_NAMES allowlist", () => {
     expect(SENSITIVE_HEADER_NAMES.has("x-legacy'n&key")).toBe(true);
   });
 
+  it("credential bearing header names are recognised in any letter case and ordinary names are not", () => {
+    const client = new DefaultApiClient() as unknown as {
+      isCredentialHeader(name: string): boolean;
+    };
+    for (const name of [
+      "Authorization",
+      "COOKIE",
+      "cookie",
+      "x-auth-token",
+      "Proxy-Authorization",
+      "X-Tenant-Token",
+      "Api-Key",
+      "X-Client-Secret",
+    ]) {
+      expect([name, client.isCredentialHeader(name)]).toEqual([name, true]);
+    }
+    for (const name of [
+      "X-Trace",
+      "Accept",
+      "User-Agent",
+      "Content-Type",
+      "X-Request-ID",
+    ]) {
+      expect([name, client.isCredentialHeader(name)]).toEqual([name, false]);
+    }
+  });
+
   // bhv: merged324
   it("the sensitive header names listed in a comment have no dangling separator", () => {
     const own = fs.readFileSync(
@@ -2081,6 +2543,9 @@ describe("SENSITIVE_HEADER_NAMES allowlist", () => {
     expect(SENSITIVE_HEADER_NAMES.has("ocp-apim-subscription-key")).toBe(false);
     expect(SENSITIVE_HEADER_NAMES.has("cf-access-client-secret")).toBe(false);
     expect(SENSITIVE_HEADER_NAMES.has("fastly-key")).toBe(false);
+    expect(SENSITIVE_HEADER_NAMES.has("content-type")).toBe(false);
+    expect(SENSITIVE_HEADER_NAMES.has("accept")).toBe(false);
+    expect(SENSITIVE_HEADER_NAMES.has("user-agent")).toBe(false);
   });
 
   // bhv: merged323
@@ -2088,13 +2553,6 @@ describe("SENSITIVE_HEADER_NAMES allowlist", () => {
     for (const name of SENSITIVE_HEADER_NAMES) {
       expect(name).toBe(name.toLowerCase());
     }
-  });
-
-  // bhv: langnode073
-  it("non credential headers are not in the credential set", () => {
-    expect(SENSITIVE_HEADER_NAMES.has("content-type")).toBe(false);
-    expect(SENSITIVE_HEADER_NAMES.has("accept")).toBe(false);
-    expect(SENSITIVE_HEADER_NAMES.has("user-agent")).toBe(false);
   });
 });
 
@@ -2381,6 +2839,90 @@ describe("redirect targets and credentials", () => {
     expect(seen[0]!.get("authorization")).toBe("Bearer secret");
     expect(seen[1]!.get("authorization")).toBeNull();
   });
+
+  /** The URL the client asks for after the first answer redirects to the given location. */
+  const redirectedTo = async (location: string): Promise<string> => {
+    const urls: string[] = [];
+    global.fetch = (async (
+      input: string | URL | Request,
+    ): Promise<Response> => {
+      urls.push(String(input));
+      if (urls.length === 1) {
+        return new Response(null, {
+          status: 302,
+          headers: { Location: location },
+        });
+      }
+      return new Response("{}", {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }) as typeof fetch;
+    const client = new DefaultApiClient(
+      TransportOptions.builder().followRedirects(true).build(),
+    );
+    await client.sendRequest(
+      "GET",
+      "https://h.example.com/v1/items/1?x=1",
+      {},
+      null,
+    );
+    return urls[1]!;
+  };
+
+  it("a parent segment in a relative location is removed when it is resolved", async () => {
+    expect(await redirectedTo("../owners/9")).toBe(
+      "https://h.example.com/v1/owners/9",
+    );
+  });
+
+  it("a current segment in a relative location is removed when it is resolved", async () => {
+    expect(await redirectedTo("./a")).toBe("https://h.example.com/v1/items/a");
+  });
+
+  it("a location with an absolute path keeps its own query and fragment", async () => {
+    expect(await redirectedTo("/x/y?z=1#f")).toBe(
+      "https://h.example.com/x/y?z=1#f",
+    );
+  });
+
+  it("a protocol relative location takes the scheme of the request", async () => {
+    expect(await redirectedTo("//other.example.com/p")).toBe(
+      "https://other.example.com/p",
+    );
+  });
+
+  it("an absolute location is resolved to itself without change", async () => {
+    expect(await redirectedTo("https://other.example.com/a%2Fb?z=1#f")).toBe(
+      "https://other.example.com/a%2Fb?z=1#f",
+    );
+  });
+
+  it("a supplied transport that does not follow redirects on its own is accepted", async () => {
+    const urls: string[] = [];
+    global.fetch = (async (
+      input: string | URL | Request,
+    ): Promise<Response> => {
+      urls.push(String(input));
+      return new Response(null, {
+        status: 302,
+        headers: { Location: "https://h.example.com/v1/other" },
+      });
+    }) as typeof fetch;
+    const client = new DefaultApiClient(
+      TransportOptions.builder().followRedirects(false).build(),
+    );
+
+    const response = await client.sendRequest(
+      "GET",
+      "https://h.example.com/v1/items/1",
+      {},
+      null,
+    );
+
+    expect(response.statusCode).toBe(302);
+    expect(urls).toHaveLength(1);
+  });
 });
 
 describe("redirect origin comparison", () => {
@@ -2400,18 +2942,6 @@ describe("redirect origin comparison", () => {
       ["https://API.example.com/a", "https://api.example.com/b"],
     ] as const) {
       expect(sameOrigin(a, b)).toBe(true);
-    }
-  });
-
-  // bhv: langnode078
-  it("two URLs with different origins are recognised as different origins", () => {
-    for (const [a, b] of [
-      ["https://api.example.com/a", "https://api.example.com:8443/b"],
-      ["https://api.example.com/a", "http://api.example.com/b"],
-      ["http://api.example.com/a", "https://api.example.com:80/b"],
-      ["https://api.example.com/a", "https://other.example.com/b"],
-    ] as const) {
-      expect(sameOrigin(a, b)).toBe(false);
     }
   });
 
@@ -2435,6 +2965,9 @@ describe("redirect origin comparison", () => {
     ).toBe(false);
     expect(
       sameOrigin("https://api.example.com/a", "https://api.example.com:8443/b"),
+    ).toBe(false);
+    expect(
+      sameOrigin("http://api.example.com/a", "https://api.example.com:80/b"),
     ).toBe(false);
   });
 });
@@ -2474,6 +3007,37 @@ describe("SendRequestOptions.noRedirect", () => {
 
   afterAll(async () => {
     await new Promise<void>((resolve) => srv.close(() => resolve()));
+  });
+
+  it("a call with redirects turned off keeps the timeout and connection settings of the client", async () => {
+    const client = new DefaultApiClient(
+      TransportOptions.builder()
+        .followRedirects(true)
+        .timeout(50)
+        .maxRetries(0)
+        .build(),
+    );
+    try {
+      const response = await client.sendRequest(
+        "GET",
+        `${baseUrlLocal}/redirect`,
+        {},
+        null,
+        { noRedirect: true },
+      );
+      expect(response.statusCode).toBe(307);
+      expect(response.headers.get("location")).toBe("/final");
+      const slowUrl = mount(() => {
+        /* never respond */
+      });
+      await expect(
+        client.sendRequest("GET", `${slowUrl}/slow`, {}, null, {
+          noRedirect: true,
+        }),
+      ).rejects.toBeInstanceOf(NetworkTimeoutException);
+    } finally {
+      await client.close();
+    }
   });
 
   // bhv: misc125
@@ -2556,6 +3120,58 @@ describe("HTTPS -> HTTP body replay guard", () => {
 
   afterEach(() => {
     global.fetch = originalFetch;
+  });
+
+  it("a body is replayed on a redirect from https to http only when it is empty", async () => {
+    const calls: string[] = [];
+    const replayStub = (async (
+      input: string | URL | Request,
+    ): Promise<Response> => {
+      calls.push(String(input));
+      if (calls.length === 1) {
+        return new Response(null, {
+          status: 307,
+          headers: { Location: "http://secure.example/x" },
+        });
+      }
+      return new Response("{}", {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }) as typeof fetch;
+    const replaying = new DefaultApiClient(
+      TransportOptions.builder()
+        .followRedirects(true)
+        .fetch(replayStub)
+        .build(),
+    );
+    const response = await replaying.sendRequest(
+      "POST",
+      "https://secure.example/start",
+      {},
+      "",
+    );
+    expect(response.statusCode).toBe(200);
+    expect(calls).toEqual([
+      "https://secure.example/start",
+      "http://secure.example/x",
+    ]);
+
+    const refusingStub = (async (): Promise<Response> =>
+      new Response(null, {
+        status: 307,
+        headers: { Location: "http://secure.example/x" },
+      })) as typeof fetch;
+    const refusing = new DefaultApiClient(
+      TransportOptions.builder()
+        .followRedirects(true)
+        .fetch(refusingStub)
+        .build(),
+    );
+    const error = await refusing
+      .sendRequest("POST", "https://secure.example/start", {}, '{"x":1}')
+      .catch((caught: unknown) => caught);
+    expect((error as ApiException).statusCode).toBe(307);
   });
 
   // bhv: retries051
@@ -3025,6 +3641,47 @@ describe("redirect method rewriting (RFC 9110 section 15.4)", () => {
     for (const method of ["PUT", "PATCH", "DELETE", "HEAD", "GET"]) {
       expect(await followedMethod(301, method)).toBe(method);
     }
+  });
+
+  it("a method keeping redirect sends a text body again with its content type", async () => {
+    const seen: Array<{ body: unknown; contentType: string | null }> = [];
+    global.fetch = (async (
+      _input: string | URL | Request,
+      init?: RequestInit,
+    ): Promise<Response> => {
+      seen.push({
+        body: init?.body,
+        contentType: new Headers(init?.headers).get("Content-Type"),
+      });
+      if (seen.length === 1) {
+        return new Response(null, {
+          status: 307,
+          headers: { Location: "https://secure.example/landed" },
+        });
+      }
+      return new Response("{}", {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }) as typeof fetch;
+    const client = new DefaultApiClient(
+      TransportOptions.builder().followRedirects(true).build(),
+    );
+    await client.sendRequest(
+      "POST",
+      "https://secure.example/form",
+      { "Content-Type": "application/x-www-form-urlencoded" },
+      "a=1&b=2",
+    );
+
+    expect(seen).toHaveLength(2);
+    const replayed = seen[1]!.body;
+    expect(
+      typeof replayed === "string"
+        ? replayed
+        : new TextDecoder().decode(replayed as Uint8Array),
+    ).toBe("a=1&b=2");
+    expect(seen[1]!.contentType).toBe("application/x-www-form-urlencoded");
   });
 
   // bhv: redirects050
@@ -3513,6 +4170,46 @@ describe("graceful close", () => {
     });
   }
 
+  test("closing the client ends open streams, lets a running call finish and refuses a new one", async () => {
+    const slow = await slowServer();
+    const partial = http.createServer((_req, res) => {
+      res.writeHead(200, { "Content-Length": "8" });
+      res.write("half");
+    });
+    await new Promise<void>((resolve) =>
+      partial.listen(0, "127.0.0.1", resolve),
+    );
+    const partialUrl = `http://127.0.0.1:${(partial.address() as { port: number }).port}/partial`;
+    const client = new DefaultApiClient(
+      TransportOptions.builder().maxRetries(0).build(),
+    );
+    try {
+      const stream = await client.sendStreaming("GET", partialUrl, {}, null);
+      const running = client.sendRequest("GET", slow.url, {}, null);
+      await slow.arrived;
+
+      const closing = client.close();
+      slow.answer();
+
+      expect((await running).body).toBe("late");
+      await closing;
+      await expect(
+        new ByteStream(
+          stream.statusCode,
+          stream.headers,
+          stream.body,
+        ).readAll(),
+      ).rejects.toThrow(closedMessage);
+      await expect(
+        client.sendRequest("GET", slow.url, {}, null),
+      ).rejects.toThrow(closedMessage);
+    } finally {
+      partial.closeAllConnections();
+      await new Promise<void>((resolve) => partial.close(() => resolve()));
+      await slow.stop();
+    }
+  });
+
   // bhv: lifecycle043
   it("after close a new request fails with a closed client error and never reaches the network", async () => {
     let fetched = 0;
@@ -3614,6 +4311,36 @@ describe("graceful close", () => {
     }
   });
 
+  it("closing during in flight requests releases the transport once after the last one finishes", async () => {
+    const answers: http.ServerResponse[] = [];
+    const serverUrl = mount((_req, res) => {
+      answers.push(res);
+    });
+    let releases = 0;
+    class CountingClient extends DefaultApiClient {
+      protected override async releaseTransport(): Promise<void> {
+        releases++;
+        await super.releaseTransport();
+      }
+    }
+    const client = new CountingClient(
+      TransportOptions.builder().maxRetries(0).http1Only(true).build(),
+    );
+    const running = [1, 2].map(() =>
+      client.sendRequest("GET", `${serverUrl}/slow`, {}, null),
+    );
+    while (answers.length < 2) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    await client.close();
+    expect(releases).toBe(0);
+
+    answers.forEach((res) => res.end("late"));
+    await Promise.all(running);
+
+    expect(releases).toBe(1);
+  });
+
   // bhv: merged232
   it("closing a client releases its transport at once", async () => {
     const client = new DefaultApiClient(
@@ -3652,7 +4379,7 @@ describe("graceful close", () => {
   });
 
   // bhv: langnode074
-  it("a running request is cancelled through its own signal only", async () => {
+  it("closing a client returns without waiting for a running request and does not cancel it", async () => {
     const slow = await slowServer();
     const client = new DefaultApiClient(
       TransportOptions.builder().maxRetries(0).build(),
@@ -4385,6 +5112,55 @@ describe("the client keeps no ambient state between requests", () => {
 });
 
 describe("proxy URL credentials route through the proxy", () => {
+  it("a configured proxy is used for both http and https requests", async () => {
+    const targets: string[] = [];
+    const proxy = http.createServer((_req, res) => {
+      res.writeHead(405);
+      res.end();
+    });
+    proxy.on("connect", (req, clientSocket, head) => {
+      targets.push(req.url!);
+      if (req.url!.endsWith(":443")) {
+        clientSocket.end("HTTP/1.1 502 Bad Gateway\r\n\r\n");
+        return;
+      }
+      const target = new URL(`http://${req.url!}`);
+      const upstream = net.connect(Number(target.port), target.hostname, () => {
+        clientSocket.write("HTTP/1.1 200 Connection Established\r\n\r\n");
+        upstream.write(head);
+        clientSocket.pipe(upstream);
+        upstream.pipe(clientSocket);
+      });
+      clientSocket.on("error", () => upstream.destroy());
+      upstream.on("error", () => clientSocket.destroy());
+    });
+    await new Promise<void>((resolve) => proxy.listen(0, "127.0.0.1", resolve));
+    const port = (proxy.address() as { port: number }).port;
+    const client = new DefaultApiClient(
+      TransportOptions.builder()
+        .proxy(`http://127.0.0.1:${port}`)
+        .maxRetries(0)
+        .build(),
+    );
+    try {
+      const response = await client.sendRequest(
+        "GET",
+        `${baseUrl}/echo`,
+        {},
+        null,
+      );
+      expect(response.statusCode).toBe(200);
+      await expect(
+        client.sendRequest("GET", "https://api.example.test/echo", {}, null),
+      ).rejects.toThrow();
+      expect(targets).toEqual([new URL(baseUrl).host, "api.example.test:443"]);
+    } finally {
+      await client.close();
+      proxy.closeAllConnections();
+      await new Promise<void>((resolve) => proxy.close(() => resolve()));
+    }
+  });
+
   // bhv: transport076
   it("percent escapes in a proxy URLs user information are decoded before the credentials are sent", async () => {
     const seen: Array<string | undefined> = [];
@@ -4579,6 +5355,17 @@ describe("automatic retries (TransportOptions.maxRetries)", () => {
     expect(response.statusCode).toBe(503);
     expect(calls).toHaveLength(3);
     expect(TransportOptions.builder().build().maxRetries).toBe(2);
+  });
+
+  it("the first retry waits half a second before it is sent", async () => {
+    const client = clientPlaying([reply(503), reply(200)], (builder) =>
+      builder.jitter(false),
+    );
+
+    await send(client);
+
+    expect(delays).toEqual([500]);
+    expect(calls).toHaveLength(2);
   });
 
   // bhv: retries021
@@ -5127,6 +5914,37 @@ describe("automatic retries (TransportOptions.maxRetries)", () => {
     expect(overrun.statusCode).toBe(503);
     expect(calls).toHaveLength(1);
     expect(delays).toEqual([]);
+
+    /* An attempt that outlasts the timeout of the call leaves no time for a retry. */
+    const clock = new FakeClock();
+    let attempts = 0;
+    const slow = new DefaultApiClient(
+      TransportOptions.builder()
+        .fetch((async () => {
+          attempts++;
+          clock.advance(1500);
+          return new Response("body", {
+            status: 503,
+            headers: { "Retry-After": "1" },
+          });
+        }) as unknown as typeof fetch)
+        .maxRetries(3)
+        .build(),
+      clock,
+    );
+    try {
+      const outlasted = await slow.sendRequest(
+        "GET",
+        "http://example.test/busy",
+        {},
+        null,
+        { timeout: 2000 },
+      );
+      expect(outlasted.statusCode).toBe(503);
+      expect(attempts).toBe(1);
+    } finally {
+      await slow.close();
+    }
   });
 
   // bhv: retries025
@@ -5231,7 +6049,7 @@ describe("automatic retries (TransportOptions.maxRetries)", () => {
   });
 
   // bhv: langnode080
-  it("a maxRetries value of the wrong type is rejected", () => {
+  it("a negative max Retries is rejected", () => {
     for (const value of [-1, 1.5, Number.NaN]) {
       expect(() => TransportOptions.builder().maxRetries(value)).toThrow(
         TypeError,
@@ -5527,6 +6345,16 @@ describe("DefaultApiClient multipart parts and bodies (misc behaviours)", () => 
     } finally {
       global.fetch = realFetch;
     }
+  });
+
+  it("an error message shows each invalid byte as the replacement character", () => {
+    const body = DefaultApiClient.decodeBody(
+      Buffer.from([0x61, 0xff, 0x62, 0xfe]),
+      "text/plain; charset=utf-8",
+    );
+    expect(
+      String(ApiException.fromResponse(500, new ResponseHeaders(), body)),
+    ).toContain("a\ufffdb\ufffd");
   });
 
   // bhv: misc095
@@ -6006,6 +6834,8 @@ describe("DefaultApiClient transport and multipart behaviours", () => {
     expect(DefaultApiClient.mimeTypeForFilename("png")).toBe(
       "application/octet-stream",
     );
+    expect(DefaultApiClient.mimeTypeForFilename("a.jpg")).toBe("image/jpeg");
+    expect(DefaultApiClient.mimeTypeForFilename("a.jpeg")).toBe("image/jpeg");
   });
 
   // bhv: serialization123
@@ -6395,22 +7225,32 @@ describe("DefaultApiClient transport misc behaviours", () => {
 
   // bhv: misc267
   it("a caller supplied HTTP clients own default headers are sent on the wire with each request", async () => {
-    const seen: Record<string, string>[] = [];
-    const injected = (async (
-      _input: unknown,
+    const callerFetch = (
+      input: string | URL | Request,
       init?: RequestInit,
     ): Promise<Response> => {
-      seen.push({ ...((init?.headers ?? {}) as Record<string, string>) });
-      return okJson();
-    }) as typeof fetch;
+      const headers = new Headers(init?.headers);
+      headers.set("x-supplied", "yes");
+      return fetch(input, { ...init, headers });
+    };
     const client = new DefaultApiClient(
       TransportOptions.builder()
-        .fetch(injected)
-        .defaultHeaders({ "X-Client-Default": "client-value" })
+        .fetch(callerFetch as typeof fetch)
         .build(),
     );
-    await client.sendRequest("GET", "https://example.invalid/items", {}, null);
-    expect(pick(seen[0]!, "x-client-default")).toEqual(["client-value"]);
+    try {
+      for (let i = 0; i < 2; i++) {
+        const response = await client.sendRequest(
+          "GET",
+          `${baseUrl}/echo-headers`,
+          {},
+          null,
+        );
+        expect(JSON.parse(response.body)["x-supplied"]).toBe("yes");
+      }
+    } finally {
+      await client.close();
+    }
   });
 
   // bhv: misc271
@@ -6862,6 +7702,98 @@ describe("DefaultApiClient streaming", () => {
     expect(server.hits).toBe(1);
   });
 
+  test("a body that ends early after the headers raises a network error, buffered or streamed", async () => {
+    const shortBody: RawScript = (_self, socket) => {
+      rawHead(socket, 200, "Content-Length: 50");
+      socket.end("short");
+    };
+    const buffered = await serve(shortBody);
+    await expect(
+      clientOf(TransportOptions.builder().maxRetries(0).build()).sendRequest(
+        "GET",
+        buffered.url("/items/blob"),
+        {},
+        null,
+      ),
+    ).rejects.toBeInstanceOf(NetworkException);
+
+    const streamed = await serve(shortBody);
+    const reader = asByteStream(
+      await streamOf(streamed, "/items/blob"),
+    ).getReader();
+    expect(await readText(reader, 5)).toBe("short");
+    await expect(reader.read()).rejects.toBeInstanceOf(StreamException);
+  });
+
+  test("two reads at the same time on one streamed body take turns and each gets its own bytes", async () => {
+    const server = await serve(async (_self, socket) => {
+      rawHead(socket, 200, "Content-Length: 6");
+      socket.write("one");
+      await pause(50);
+      socket.end("two");
+    });
+    const reader = asByteStream(
+      await streamOf(server, "/items/blob"),
+    ).getReader();
+
+    const reads = await Promise.all([reader.read(), reader.read()]);
+
+    expect(
+      reads.map(({ value }) => Buffer.from(value!).toString("utf8")),
+    ).toEqual(["one", "two"]);
+  });
+
+  test("a compressed body is decoded the same whether it is read buffered or streamed", async () => {
+    const content = Buffer.from(`{"text":"${"x".repeat(200000)}"}`);
+    const codecs: Array<[string, Buffer]> = [
+      [
+        "gzip",
+        Buffer.concat([
+          zlib.gzipSync(content.subarray(0, 9)),
+          zlib.gzipSync(content.subarray(9)),
+        ]),
+      ],
+      ["deflate", zlib.deflateSync(content)],
+      ["br", zlib.brotliCompressSync(content)],
+      ...(zstdAvailable
+        ? [["zstd", zlib.zstdCompressSync(content)] as [string, Buffer]]
+        : []),
+    ];
+    for (const [encoding, encoded] of codecs) {
+      // Cut in two places, so the codec sees the body in pieces.
+      const pieces = [
+        encoded.subarray(0, 10),
+        encoded.subarray(10, 15),
+        encoded.subarray(15),
+      ];
+      const server = await serve((_self, socket) => {
+        rawHead(
+          socket,
+          200,
+          "Content-Type: application/json",
+          `Content-Encoding: ${encoding}`,
+          "Transfer-Encoding: chunked",
+        );
+        for (const piece of pieces) {
+          rawChunkBytes(socket, piece);
+        }
+        rawEnd(socket);
+      });
+
+      const buffered = await clientOf().sendRequest(
+        "GET",
+        server.url("/items/blob"),
+        {},
+        null,
+      );
+      expect(buffered.body).toBe(content.toString("utf8"));
+
+      const stream = asByteStream(await streamOf(server, "/items/blob"));
+      expect(stream.headers.get("content-encoding")).toBeUndefined();
+      expect(Buffer.from(await stream.readAll()).equals(content)).toBe(true);
+    }
+  });
+
   // bhv: streaming013
   it("a body shorter than its Content-Length raises a network error never a silent short success", async () => {
     const server = await serve((_self, socket) => {
@@ -7140,6 +8072,24 @@ describe("DefaultApiClient streaming", () => {
       new Blob([new Uint8Array([0, 255])]).stream(),
     );
     expect((await binary.readBounded(10)).body).toBe("AP8=");
+
+    const encoder = new TextEncoder();
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(encoder.encode("abc"));
+        controller.enqueue(encoder.encode("def"));
+        controller.close();
+      },
+    });
+    const chunked = new ApiStreamResponse(
+      503,
+      new ResponseHeaders({ "content-type": "text/plain" }),
+      body,
+    );
+    const joined = await chunked.readBounded(4);
+    expect(joined.statusCode).toBe(503);
+    expect(joined.body).toBe("abcd");
+    expect(joined.headers.get("content-type")).toBe("text/plain");
   });
 
   // bhv: streaming031
@@ -7786,6 +8736,36 @@ describe("DefaultApiClient maxResponseBytes", () => {
     return `${serverUrl}/payload`;
   }
 
+  test("a body that passes the response size limit stops being read and raises the too large error", async () => {
+    // The rest of the body never comes, so the call ends only when it stops reading.
+    const server = await RawServer.serve((_self, socket) => {
+      rawHead(
+        socket,
+        200,
+        "Content-Type: application/octet-stream",
+        "Transfer-Encoding: chunked",
+      );
+      rawChunk(socket, "x".repeat(100));
+    });
+    const limited = new DefaultApiClient(
+      TransportOptions.builder().maxResponseBytes(50).maxRetries(0).build(),
+    );
+    try {
+      const error = await limited
+        .sendRequest("GET", server.url("/payload"), {}, null)
+        .then(
+          () => null,
+          (e: unknown) => e,
+        );
+      expect(error).toBeInstanceOf(ResponseTooLargeException);
+      expect((error as ResponseTooLargeException).limit).toBe(50);
+      await within(server.gone, 5000, "the connection to be dropped");
+    } finally {
+      await limited.close();
+      await server.close();
+    }
+  });
+
   // bhv: transport095
   it("with a response size limit a larger buffered body fails with the too large error", async () => {
     const url = serving(Buffer.alloc(4096, 0x61), {});
@@ -8103,19 +9083,33 @@ describe("CA certificate files checked when the client is built", () => {
 
   // bhv: merged088
   test("a malformed ca certificate block is rejected when the client is built", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ca-block-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ca-malformed-"));
     try {
-      const malformed = path.join(dir, "malformed.pem");
-      fs.writeFileSync(
-        malformed,
-        "-----BEGIN CERTIFICATE-----\n!!!not-base64!!!\n-----END CERTIFICATE-----\n",
-      );
-      expect(
-        () =>
-          new DefaultApiClient(
-            TransportOptions.builder().caCertPath(malformed).build(),
-          ),
-      ).toThrow(/failed to parse CA certificate/);
+      const blocks: Record<string, string> = {
+        "bad-base64":
+          "-----BEGIN CERTIFICATE-----\n!!!not-base64!!!\n-----END CERTIFICATE-----\n",
+        "bad-der":
+          "-----BEGIN CERTIFICATE-----\naGVsbG8=\n-----END CERTIFICATE-----\n",
+        "not-x509":
+          "-----BEGIN CERTIFICATE-----\nMAA=\n-----END CERTIFICATE-----\n",
+        "no-end": "-----BEGIN CERTIFICATE-----\nMIIB\n",
+      };
+      for (const [name, pem] of Object.entries(blocks)) {
+        const file = path.join(dir, `${name}.pem`);
+        fs.writeFileSync(file, pem);
+        expect(
+          () =>
+            new DefaultApiClient(
+              TransportOptions.builder().caCertPath(file).build(),
+            ),
+        ).toThrow(TypeError);
+        expect(
+          () =>
+            new DefaultApiClient(
+              TransportOptions.builder().caCertPath(file).build(),
+            ),
+        ).toThrow(/failed to parse CA certificate/);
+      }
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
@@ -8147,6 +9141,50 @@ describe("CA certificate files checked when the client is built", () => {
       ).toThrow(TypeError);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("DefaultApiClient cancellation", () => {
+  test("cancelling the call or the client token ends the request in flight and drops its connection", async () => {
+    for (const source of ["call", "client"] as const) {
+      let arrive!: () => void;
+      const arrived = new Promise<void>((resolve) => {
+        arrive = resolve;
+      });
+      const server = await RawServer.serve(() => arrive());
+      const controller = new AbortController();
+      const options = TransportOptions.builder().maxRetries(0);
+      const client = new DefaultApiClient(
+        (source === "client"
+          ? options.cancellationToken(controller.signal)
+          : options
+        ).build(),
+      );
+      const send = () =>
+        client
+          .sendRequest(
+            "GET",
+            server.url("/slow"),
+            {},
+            null,
+            source === "call" ? { signal: controller.signal } : undefined,
+          )
+          .catch((e: unknown) => e);
+      try {
+        const pending = send();
+        await arrived;
+        controller.abort();
+
+        expect(await pending).toMatchObject({ name: "AbortError" });
+        await within(server.gone, 5000, "the connection to be dropped");
+
+        expect(await send()).toMatchObject({ name: "AbortError" });
+        expect(server.hits).toBe(1);
+      } finally {
+        await client.close();
+        await server.close();
+      }
     }
   });
 });

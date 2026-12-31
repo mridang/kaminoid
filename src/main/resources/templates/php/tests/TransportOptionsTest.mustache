@@ -93,6 +93,7 @@ test('the builder carries every field that is set onto the built object', functi
         ->timeout(5000)
         ->followRedirects(false)
         ->maxRedirects(3)
+        ->maxRetries(5)
         ->userAgent('TestAgent/1.0')
         ->defaultHeader('X-Custom', 'value')
         ->injectRequestId(true)
@@ -104,6 +105,7 @@ test('the builder carries every field that is set onto the built object', functi
     expect($opts->timeout)->toBe(5000);
     expect($opts->followRedirects)->toBeFalse();
     expect($opts->maxRedirects)->toBe(3);
+    expect($opts->maxRetries)->toBe(5);
     expect($opts->userAgent)->toBe('TestAgent/1.0');
     expect($opts->defaultHeaders)->toBe(['X-Custom' => 'value']);
     expect($opts->injectRequestId)->toBeTrue();
@@ -504,3 +506,10 @@ test('the cancellation handle is unset when none is supplied.', function (): voi
     $opts = TransportOptions::builder()->build();
     expect($opts->cancellationToken)->toBeNull();
 })->group('merged266');
+
+test('the printable form of transport options omits the cancellation handle', function (): void {
+    $options = TransportOptions::builder()->cancellationToken(new CancellationToken())->build();
+
+    expect($options->__debugInfo())->not->toHaveKey('cancellationToken');
+    expect(print_r($options, true))->not->toContain('cancellationToken');
+});

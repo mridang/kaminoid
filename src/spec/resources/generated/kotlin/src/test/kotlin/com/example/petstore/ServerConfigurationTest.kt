@@ -17,6 +17,20 @@ import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 
 class ServerConfigurationTest {
+    // forceNull() launders a null through an erased type parameter so it reaches a
+    // non-null parameter the way a null crosses the Java/Kotlin boundary.
+    private fun <T> forceNull(): T = null as T
+
+    @Test
+    @DisplayName("a null set of server variable overrides is refused when the URL is built")
+    fun aNullSetOfServerVariableOverridesIsRefusedWhenTheUrlIsBuilt() {
+        val server = ServerConfiguration("https://api.example.com", "Example", mapOf())
+
+        assertThrows(NullPointerException::class.java) {
+            server.getUrl(forceNull())
+        }
+    }
+
     @Test
     @Tag("servers028")
     @DisplayName("the generated server list and its variables cannot be changed after creation")
@@ -25,6 +39,12 @@ class ServerConfigurationTest {
         assertThrows(UnsupportedOperationException::class.java) {
             (servers as MutableList<ServerConfiguration>).add(servers[0])
         }
+    }
+
+    @Test
+    @DisplayName("a server without a description is allowed")
+    fun aServerWithoutADescriptionIsAllowed() {
+        assertNull(ServerConfiguration(urlTemplate = "https://api.example.com").description)
     }
 
     @Test
@@ -265,11 +285,18 @@ class ServerConfigurationTest {
         val server =
             ServerConfiguration(
                 "https://{env}.example.com",
-                null,
-                mapOf("env" to ServerVariable("api", null, emptyList())),
+                "Test server",
+                mapOf("env" to ServerVariable("api", null, listOf("api", "staging"))),
             )
+        assertEquals("https://{env}.example.com", server.urlTemplate)
+        assertEquals("Test server", server.description)
+
         val view = server.variables as MutableMap<String, ServerVariable>
         view["env"] = ServerVariable("changed", null, emptyList())
+        assertEquals("https://api.example.com", server.getUrl())
+
+        view.remove("env")
+        assertTrue(server.variables.containsKey("env"))
         assertEquals("https://api.example.com", server.getUrl())
     }
 
@@ -346,5 +373,14 @@ class ServerConfigurationTest {
                 mapOf("env" to ServerVariable("a", null, listOf("a", "\\1\\n"))),
             )
         assertEquals("https://\\1\\n.example.com", server.getUrl(mapOf("env" to "\\1\\n")))
+    }
+
+    @Test
+    @DisplayName("the generated server list cannot be changed after creation")
+    fun theGeneratedServerListCannotBeChangedAfterCreation() {
+        assertThrows(UnsupportedOperationException::class.java) {
+            (Servers.ALL as MutableList<ServerConfiguration>).clear()
+        }
+        assertTrue(Servers.ALL.isNotEmpty())
     }
 }

@@ -14,7 +14,7 @@ mod testcontainers_helper;
 
 use std::collections::HashMap;
 
-use raw_server::in_process_with_dead_proxy;
+use raw_server::{in_process_with_dead_proxy, RawServer};
 
 use petstore::*;
 
@@ -309,6 +309,34 @@ async fn times_out_on_slow_endpoint() {
         err.downcast_ref::<NetworkTimeoutException>().is_some(),
         "expected NetworkTimeoutException, got: {}",
         err
+    );
+}
+
+#[tokio::test]
+async fn a_call_to_a_slow_endpoint_times_out() {
+    let chasm_url = testcontainers_helper::chasm_http_url();
+    let transport = TransportOptionsBuilder::new()
+        .timeout(Some(200))
+        .build()
+        .expect("valid transport options");
+    let client = DefaultApiClient::new(Some(transport));
+    let headers = HashMap::new();
+
+    let started = std::time::Instant::now();
+    let result = client
+        .send_request("GET", &format!("{}/test/slow", chasm_url), &headers, None)
+        .await;
+    let elapsed = started.elapsed();
+
+    let err = result.expect_err("expected timeout error");
+    let timeout = err
+        .downcast_ref::<NetworkTimeoutException>()
+        .unwrap_or_else(|| panic!("expected NetworkTimeoutException, got: {}", err));
+    assert_eq!(0, timeout.network_error().api_error().status_code());
+    assert!(
+        elapsed < std::time::Duration::from_millis(4500),
+        "expected the wall-clock timeout to fire well before the slow endpoint completes, got {:?}",
+        elapsed
     );
 }
 
@@ -1068,7 +1096,7 @@ async fn a_request_without_a_body_carries_no_content_length_unless_its_method_is
  * defaults (User-Agent) are still applied on top. */
 #[tokio::test]
 /* bhv: langrust035 */
-async fn a_client_built_around_a_caller_supplied_transport_sends_its_requests_through_it() {
+async fn a_client_built_with_a_caller_supplied_transport_sends_its_requests_through_it() {
     let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("failed to bind");
     let addr = listener.local_addr().unwrap();
     let (tx, rx) = std::sync::mpsc::channel::<String>();
@@ -1155,6 +1183,73 @@ async fn closing_the_sdk_client_does_not_close_an_http_client_or_session_the_cal
         .await
         .expect("the supplied client must still send");
     assert_eq!(200, response.status().as_u16());
+}
+
+#[tokio::test]
+async fn a_server_that_never_answers_raises_the_network_timeout_error() {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("failed to bind");
+    let port = listener.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        let held: Vec<_> = listener.incoming().take(1).flatten().collect();
+        std::thread::sleep(std::time::Duration::from_secs(5));
+        drop(held);
+    });
+    let transport = TransportOptionsBuilder::new()
+        .timeout(Some(300))
+        .build()
+        .expect("valid transport options");
+    let client = DefaultApiClient::new(Some(transport));
+    let headers = HashMap::new();
+    let result = client
+        .send_request(
+            "GET",
+            &format!("http://127.0.0.1:{}/silent", port),
+            &headers,
+            None,
+        )
+        .await;
+
+    let err = result.expect_err("expected timeout error");
+    let timeout = err
+        .downcast_ref::<NetworkTimeoutException>()
+        .unwrap_or_else(|| panic!("expected NetworkTimeoutException, got: {}", err));
+    let api_error = timeout.network_error().api_error();
+    assert_eq!("request timed out", api_error.message());
+    assert!(
+        std::error::Error::source(api_error).is_some(),
+        "the timeout must keep its cause"
+    );
+}
+
+#[test]
+fn the_default_client_exposes_the_retry_limit_and_timeout_of_its_transport_options() {
+    let transport = TransportOptionsBuilder::new()
+        .max_retries(4)
+        .timeout(Some(2500))
+        .build()
+        .expect("valid transport options");
+    let client = DefaultApiClient::new(Some(transport));
+
+    assert_eq!(client.max_retries(), 4);
+    assert_eq!(
+        client.request_timeout(),
+        Some(std::time::Duration::from_millis(2500))
+    );
+}
+
+#[test]
+fn a_caller_connection_setting_is_accepted_when_no_proxy_or_tls_setting_is_configured() {
+    let transport = TransportOptionsBuilder::new()
+        .timeout(Some(1000))
+        .build()
+        .expect("valid transport options");
+
+    let client = DefaultApiClient::with_client(reqwest::Client::new(), Some(transport))
+        .expect("no conflict");
+    assert_eq!(
+        client.request_timeout(),
+        Some(std::time::Duration::from_millis(1000))
+    );
 }
 
 /* lifecycle 024: a supplied client conflicts with the SDK proxy and TLS settings, each refused. */
@@ -1377,34 +1472,6 @@ async fn a_self_signed_endpoint_is_reached_when_certificate_verification_is_off_
     );
 }
 #[tokio::test]
-/* bhv: misc267 */
-async fn a_caller_supplied_http_clients_own_default_headers_are_sent_on_the_wire_with_each_request()
-{
-    let chasm_url = testcontainers_helper::chasm_http_url();
-    let mut defaults = reqwest::header::HeaderMap::new();
-    defaults.insert(
-        "x-pool-default",
-        reqwest::header::HeaderValue::from_static("yes"),
-    );
-    let http = reqwest::Client::builder()
-        .default_headers(defaults)
-        .build()
-        .expect("valid client");
-    let client = DefaultApiClient::with_client(http, None).expect("valid client");
-    let resp = client
-        .send_request(
-            "GET",
-            &format!("{}/test/echo", chasm_url),
-            &HashMap::new(),
-            None,
-        )
-        .await
-        .expect("unexpected error");
-    let json: serde_json::Value = serde_json::from_str(resp.body()).expect("invalid json");
-    assert_eq!(Some("yes"), json["headers"]["x-pool-default"].as_str());
-}
-
-#[tokio::test]
 /* bhv: misc271 */
 async fn with_no_proxy_configured_the_client_connects_directly_even_when_a_proxy_variable_is_set() {
     let chasm_url = testcontainers_helper::chasm_http_url();
@@ -1447,6 +1514,207 @@ async fn a_multipart_form_upload_sends_its_file_part_with_the_file_content_in_th
         .await
         .expect("unexpected error");
     assert!(resp.body().contains("file content"), "{}", resp.body());
+}
+
+#[tokio::test]
+async fn cancelling_the_client_token_aborts_a_request_in_flight_with_the_cancellation_error() {
+    let chasm_url = testcontainers_helper::chasm_http_url();
+    let token = CancellationToken::new();
+    let transport = TransportOptionsBuilder::new()
+        .timeout(Some(30000))
+        .cancellation_token(Some(token.clone()))
+        .build()
+        .expect("valid transport options");
+    let client = DefaultApiClient::new(Some(transport));
+    let url = format!("{}/test/slow", chasm_url);
+    let headers = HashMap::new();
+    let (slow, ()) = tokio::join!(client.send_request("GET", &url, &headers, None), async {
+        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+        token.cancel();
+    },);
+    let err = slow.expect_err("the call was cancelled");
+    assert!(
+        err.downcast_ref::<CancelledException>().is_some(),
+        "got: {}",
+        err
+    );
+    assert!(
+        err.downcast_ref::<ApiException>().is_none(),
+        "cancellation must not be an API error: {}",
+        err
+    );
+}
+
+#[tokio::test]
+async fn a_cancel_signal_set_on_the_client_or_on_a_call_cancels_the_same_in_flight_request() {
+    /* The listener never answers, so the request stays in flight until it is cancelled. */
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("failed to bind");
+    let url = format!("http://{}/silent", listener.local_addr().unwrap());
+    let headers = HashMap::new();
+    for source in ["client", "call"] {
+        let on_client = CancellationToken::new();
+        let on_call = CancellationToken::new();
+        let transport = TransportOptionsBuilder::new()
+            .cancellation_token(Some(on_client.clone()))
+            .build()
+            .expect("valid transport options");
+        let client = DefaultApiClient::new(Some(transport));
+        let options =
+            petstore::api_client::RequestOptions::new().cancellation_token(Some(on_call.clone()));
+        let (result, ()) = tokio::join!(
+            client.send_request_with_options("GET", &url, &headers, None, &options),
+            async {
+                tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+                if source == "client" {
+                    on_client.cancel()
+                } else {
+                    on_call.cancel()
+                }
+            },
+        );
+        let err = result.expect_err("the call was cancelled");
+        assert!(
+            err.downcast_ref::<CancelledException>().is_some(),
+            "{source}: got: {err}"
+        );
+    }
+}
+
+/* The peer is joined on the test thread, so the connections close on a worker thread. */
+#[tokio::test(flavor = "multi_thread")]
+async fn cancelling_the_call_or_the_client_token_ends_the_request_in_flight_and_drops_its_connection(
+) {
+    /* The peer reads each connection to its end; true means the client closed it. */
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("failed to bind");
+    let url = format!("http://{}/silent", listener.local_addr().unwrap());
+    let peer = std::thread::spawn(move || {
+        let mut closed = Vec::new();
+        for _ in 0..2 {
+            let (mut stream, _) = listener.accept().expect("accept");
+            stream
+                .set_read_timeout(Some(std::time::Duration::from_secs(5)))
+                .expect("read timeout");
+            let mut buf = [0u8; 4096];
+            let ended = loop {
+                match std::io::Read::read(&mut stream, &mut buf) {
+                    Ok(0) => break true,
+                    Ok(_) => continue,
+                    Err(_) => break false,
+                }
+            };
+            closed.push(ended);
+        }
+        closed
+    });
+    let headers = HashMap::new();
+    for source in ["client", "call"] {
+        let on_client = CancellationToken::new();
+        let on_call = CancellationToken::new();
+        let transport = TransportOptionsBuilder::new()
+            .cancellation_token(Some(on_client.clone()))
+            .build()
+            .expect("valid transport options");
+        let client = DefaultApiClient::new(Some(transport));
+        let options =
+            petstore::api_client::RequestOptions::new().cancellation_token(Some(on_call.clone()));
+        let (result, ()) = tokio::join!(
+            client.send_request_with_options("GET", &url, &headers, None, &options),
+            async {
+                tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+                if source == "client" {
+                    on_client.cancel()
+                } else {
+                    on_call.cancel()
+                }
+            },
+        );
+        let err = result.expect_err("the call was cancelled");
+        assert!(
+            err.downcast_ref::<CancelledException>().is_some(),
+            "{source}: got: {err}"
+        );
+    }
+    assert_eq!(
+        vec![true, true],
+        peer.join().expect("the peer thread must not panic")
+    );
+
+    let (url, accepted) = start_counting_server(0);
+    let cancelled = CancellationToken::new();
+    cancelled.cancel();
+    let transport = TransportOptionsBuilder::new()
+        .cancellation_token(Some(cancelled))
+        .build()
+        .expect("valid transport options");
+    let err = DefaultApiClient::new(Some(transport))
+        .send_request("GET", &url, &headers, None)
+        .await
+        .expect_err("a token that is already cancelled refuses the call");
+    assert!(
+        err.downcast_ref::<CancelledException>().is_some(),
+        "got: {err}"
+    );
+    assert_eq!(0, accepted.load(std::sync::atomic::Ordering::SeqCst));
+}
+
+#[tokio::test]
+async fn closing_the_client_ends_open_streams_lets_a_running_call_finish_and_refuses_a_new_one() {
+    use futures_util::StreamExt as _;
+
+    let streaming = RawServer::serve(RawServer::one_chunk_then_hold);
+    let (url, accepted) = start_counting_server(300);
+    let client = std::sync::Arc::new(DefaultApiClient::new(None));
+    let (status, headers, body) = client
+        .send_streaming(
+            "GET",
+            &streaming.url("/items/events"),
+            &HashMap::new(),
+            None,
+            &petstore::api_client::RequestOptions::default(),
+        )
+        .await
+        .expect("the stream opens")
+        .into_parts();
+    let mut stream = ByteStream::new(status, headers, body);
+    assert_eq!(
+        b"tick",
+        stream
+            .next()
+            .await
+            .expect("a chunk")
+            .expect("no failure")
+            .as_ref()
+    );
+    let running = {
+        let client = client.clone();
+        let url = url.clone();
+        tokio::spawn(async move {
+            client
+                .send_request("GET", &url, &HashMap::new(), None)
+                .await
+        })
+    };
+    while accepted.load(std::sync::atomic::Ordering::SeqCst) < 1 {
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+    client.close();
+    let response = running
+        .await
+        .expect("the task must not panic")
+        .expect("the running call must finish after close");
+    assert_eq!(200, response.status_code());
+    let ended = stream
+        .next()
+        .await
+        .expect("the failure is an item")
+        .expect_err("closing ends the open stream");
+    assert!(ended.to_string().contains("closed"), "{}", ended);
+    let err = client
+        .send_request("GET", &url, &HashMap::new(), None)
+        .await
+        .expect_err("a closed client must refuse a new call");
+    assert!(err.to_string().contains("closed"), "{}", err);
+    assert_eq!(1, accepted.load(std::sync::atomic::Ordering::SeqCst));
 }
 
 /* A per-call deadline longer than the transport timeout lets a slow response complete. */

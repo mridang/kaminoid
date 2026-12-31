@@ -73,6 +73,30 @@ class _LocalStagingPetInfoServer extends GetStagingPetInfoServer {
   String getUrl() => _url;
 }
 
+/// Records the URL of each request and answers every one with a pet.
+class _RequestUrlRecordingClient implements ApiClient {
+  final List<String> requestedUrls = [];
+
+  @override
+  Future<ApiHttpResponse> sendRequest(
+    String method,
+    String url,
+    Map<String, String> headers,
+    Object? body, {
+    bool noRedirect = false,
+    int? timeout,
+    bool noDefaultHeaders = false,
+    CancellationToken? cancellationToken,
+  }) async {
+    requestedUrls.add(url);
+    return ApiHttpResponse(
+      statusCode: 200,
+      body: '{"id":1,"name":"Fido","photoUrls":[]}',
+      headers: ResponseHeaders.fromMap({'content-type': 'application/json'}),
+    );
+  }
+}
+
 PetApi _newPetApiForIntegration({Map<String, Authenticator>? schemes}) {
   final config = ConfigurationBuilder()
       .baseUrl(chasmUrl)
@@ -312,6 +336,45 @@ void main() {
 
       final result = await api.getPetById(1, null, null);
       expect(result, isNotNull);
+    });
+
+    test('a JSON response body is deserialized into the declared return type', () async {
+      final api = _newPetApiForIntegration();
+
+      final result = await api.getPetById(1, null, null);
+      expect(result, isA<Pet>());
+      expect(api.getPetById, isA<Future<Pet> Function(Never, Never, Never)>());
+      expect(api.addPet, isA<Future<Pet> Function(Never, Never)>());
+      expect(api.findPetsByStatus, isA<Future<List<Pet>> Function(Never)>());
+      expect(api.downloadPetDocument, isA<Future<ByteStream> Function(Never, Never, Never)>());
+      expect(api.deletePet, isA<Future<void> Function(Never, Never)>());
+    });
+
+    test('a binary download declares a byte stream as its result type', () {
+      final api = _newPetApiForIntegration();
+
+      expect(api.getPetAvatar, isA<Future<ByteStream> Function(Never, Never)>());
+      expect(api.getPetAvatarWithHttpInfo, isA<Future<ApiResult<ByteStream>> Function(Never, Never)>());
+      expect(api.downloadPetDocument, isA<Future<ByteStream> Function(Never, Never, Never)>());
+      expect(api.getPetPhoto, isA<Future<ByteStream> Function(Never, Never, Never)>());
+    });
+
+    test('a body that cannot be serialized is refused before sending and the error never quotes its values', () async {
+      final client = _RequestUrlRecordingClient();
+      final api = PetApi(
+        apiClient: client,
+        config: ConfigurationBuilder().baseUrl('http://localhost').build(),
+      );
+      /* A model checks nothing when it is built, so a number that JSON cannot
+       * hold is refused when the body is written. */
+      const unwritable = Pet(name: 'secret-value', photoUrls: {}, category: Category(annotation: double.nan));
+
+      await expectLater(
+        api.addPet(unwritable, null),
+        throwsA(isA<SerializationException>()
+            .having((e) => e.toString(), 'text', allOf(contains('Failed to serialize'), isNot(contains('secret-value'))))),
+      );
+      expect(client.requestedUrls, isEmpty);
     });
 
     test('get pet by id with http info returns the full result with its status code', tags: ['operations048'], () async {
@@ -837,6 +900,34 @@ void main() {
       );
       final result = await api.addPetPhotos(1, options);
       expect(result, isNotNull);
+    });
+
+    test('a caller supplied reader used as an upload part sends exactly its bytes', () async {
+      final received = BytesBuilder(copy: false);
+      final serverUrl = await mount((request) async {
+        await request.forEach(received.add);
+        request.response
+          ..statusCode = 200
+          ..headers.contentType = ContentType.json
+          ..write('[]')
+          ..close();
+      });
+      final api = PetApi(
+        apiClient: DefaultApiClient(),
+        config: ConfigurationBuilder().baseUrl(serverUrl).build(),
+      );
+
+      await api.addPetPhotos(
+        1,
+        AddPetPhotosOptions(
+          files: [BodySource.once(Stream.value(utf8.encode('in-memory-photo')))],
+          metadata: const PhotoMetadata(),
+        ),
+      );
+
+      final body = utf8.decode(received.takeBytes());
+      expect(body, contains('name="files"'));
+      expect(body, contains('\r\n\r\nin-memory-photo\r\n--'));
     });
 
     test('downloading a pet document returns the document stream', tags: ['operations035'], () async {
@@ -2117,6 +2208,33 @@ void main() {
       expect(pet.name, equals('...'));
     });
 
+    test('a path value containing replacement patterns is inserted literally', () async {
+      String? capturedPath;
+      final serverUrl = await mount((request) {
+        capturedPath = request.uri.path;
+        request.response
+          ..statusCode = 200
+          ..headers.contentType = ContentType.json
+          ..write('{"id":1,"name":"...","photoUrls":[]}')
+          ..close();
+      });
+
+      final config = ConfigurationBuilder()
+          .baseUrl(serverUrl)
+          .build();
+      final api = PetApi(apiClient: DefaultApiClient(), config: config);
+
+      for (final name in ['a\$&b', 'US\$\$', "x\$'y", r'$1']) {
+        capturedPath = null;
+        await api.getPetByName(
+          name,
+          const GetPetByNameOptions(category: 'c', xCorrelationId: 'c-1'),
+        );
+
+        expect(capturedPath, equals('/pet/byName/$name'), reason: name);
+      }
+    });
+
     test('get pet by name empty required string query param raises', tags: ['operations049'], () async {
       final config = ConfigurationBuilder()
           .baseUrl('http://api.invalid')
@@ -2289,7 +2407,7 @@ void main() {
       expect(cookie, equals('session=a=b/c%20d'));
     });
 
-    test('a path or query value with reserved punctuation is refused before any request is sent', tags: ['langdart001'], () async {
+    test('a cookie value with a character outside the legal set is refused before any request', tags: ['langdart001'], () async {
       for (final value in ['a b', 'a;b', 'a,b', 'a"b', r'a\b', 'caf\u00e9']) {
         final (cookie, error) = await callWithSession(value);
 
@@ -2309,6 +2427,38 @@ void main() {
         .replaceAll(RegExp(r"',\s+\)"), "')");
     const message = "  @Deprecated('This operation is deprecated. Listing by status moved to the paged catalog. "
         'Use listPetCatalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31.';
+
+    test('operation prose is the doc comment directly attached to the operation method', () {
+      for (final name in ['addPet', 'getPetById', 'findPetsByStatus']) {
+        expect(
+          markers,
+          matches(RegExp("///[^\\n]*\\n(?:  @[^\\n]*\\n)*  [^\\n]*\\b$name\\(")),
+          reason: name,
+        );
+      }
+    });
+
+    test('operation prose is the doc comment directly attached to the operation', () {
+      final files = Directory('${Directory.current.path}/lib/src/api')
+          .listSync()
+          .whereType<{{builtin.File}}>()
+          .where((file) => file.path.endsWith('.dart'))
+          .toList();
+      expect(files, isNotEmpty);
+      for (final file in files) {
+        final name = file.uri.pathSegments.last;
+        final lines = file.readAsLinesSync().map((line) => line.trim()).toList();
+        for (var index = 0; index < lines.length - 1; index++) {
+          if (lines[index].startsWith('///')) {
+            expect(lines[index + 1], isNotEmpty, reason: '$name:${index + 1} doc comment is followed by a blank line');
+          }
+          if (lines[index].startsWith('@')) {
+            expect(lines[index + 1].startsWith('///'), isFalse,
+                reason: '$name:${index + 1} doc comment lines follow an annotation');
+          }
+        }
+      }
+    });
 
     test('the deprecation marker carries the reason the replacement and the removal date', tags: ['operations901'], () {
       expect(markers, contains("$message')\n"));
@@ -2474,6 +2624,11 @@ void main() {
         expect(line, isNot(contains(r'\"')));
       }
     });
+
+    test('a required path parameter is marked as required in the operation\'s documentation', () {
+      final lines = source.split('\n').where((line) => line.startsWith('  /// `asOf`'));
+      expect(lines, equals(['  /// `asOf` Summary date, sent as a matrix-style path segment (required)']));
+    });
   });
 
   group('calls the type system rejects are refused at run time', () {
@@ -2493,6 +2648,14 @@ void main() {
         () => Function.apply(
             GetPetByNameOptions.new, [], {#category: null, #xCorrelationId: 'x'}),
         refusedNaming('category'),
+      );
+    });
+
+    test('a call with a null required form field raises an argument error naming the field', () {
+      expect(
+        () => Function.apply(
+            AddPetPhotosOptions.new, [], {#files: null, #metadata: const PhotoMetadata()}),
+        refusedNaming('files'),
       );
     });
 
@@ -2520,6 +2683,33 @@ void main() {
         () => Function.apply(GetPetByNameOptions.new, [],
             {#category: 'c', #xCorrelationId: 'x', #bogusOption: 1}),
         throwsA(isA<NoSuchMethodError>()),
+      );
+    });
+
+    test('an operation takes no base URL argument of its own', () {
+      for (final operation in <Function>[api.findPetsByStatus, api.findPetsByStatusWithHttpInfo]) {
+        expect(
+          () => Function.apply(operation, [const FindPetsByStatusOptions()], {#baseUrl: 'http://other.invalid'}),
+          throwsA(isA<NoSuchMethodError>()),
+        );
+      }
+      expect(
+        () => Function.apply(FindPetsByStatusOptions.new, [], {#baseUrl: 'http://other.invalid'}),
+        throwsA(isA<NoSuchMethodError>()),
+      );
+    });
+
+    test('a multipart file part given as a raw file object instead of a body source is refused', () {
+      expect(
+        () => Function.apply(AttachPetFilesOptions.new, [], {#file: {{builtin.File}}('note.txt')}),
+        throwsA(isA<TypeError>()),
+      );
+    });
+
+    test('text given as the content of a named multipart file is refused', () {
+      expect(
+        () => Function.apply(AttachPetFilesOptions.new, [], {#file: 'hello'}),
+        throwsA(isA<TypeError>()),
       );
     });
 
@@ -2567,6 +2757,26 @@ void main() {
   });
 
   group('operation-level server variants', () {
+    test('a per operation server resolves its variables into the request URL', () async {
+      final client = _RequestUrlRecordingClient();
+      final config = ConfigurationBuilder()
+          .baseUrl('http://api.invalid')
+          .build();
+      final api = PetApi(apiClient: client, config: config);
+
+      final result = await api.getStagingPetInfo(
+        1,
+        GetStagingPetInfoServerStagingServer(
+          GetStagingPetInfoServerEnvironment.SANDBOX,
+          GetStagingPetInfoServerVersion.V2,
+        ),
+        null,
+      );
+
+      expect(result.id, equals(1));
+      expect(client.requestedUrls, equals(['https://sandbox.example.com/api/v2/pet/1/staging']));
+    });
+
     test('the generated staging server variant resolves its variables into the request URL', tags: ['operations083'], () {
       expect(
         GetExternalPetInfoServerServer0().getUrl(),
@@ -2599,6 +2809,24 @@ void main() {
         ).getUrl(),
         equals('https://eu.example.com/v1'),
       );
+    });
+
+    test('a request to the multi server operation goes to the chosen regional server', () async {
+      final client = _RequestUrlRecordingClient();
+      final config = ConfigurationBuilder()
+          .baseUrl('http://api.invalid')
+          .build();
+      final api = PetApi(apiClient: client, config: config);
+
+      await api.getMultiServerPetInfo(
+        7,
+        GetMultiServerPetInfoServerRegional(
+          GetMultiServerPetInfoServerRegionalRegion.AP,
+        ),
+        null,
+      );
+
+      expect(client.requestedUrls, equals(['https://ap.example.com/v1/pet/7/multi']));
     });
 
     test('the mirror operation server resolves reserved characters raw', tags: ['operations084'], () {
@@ -3087,6 +3315,33 @@ void main() {
       expect(seen, isEmpty);
     });
 
+    test('the plain and the WithHttpInfo variant of an operation call the hook once each', () async {
+      final url = await mount((request) async {
+        request.response.statusCode = 200;
+        request.response.headers.set('content-type', 'application/json');
+        request.response.write('[]');
+        await request.response.close();
+      });
+      final hook = _RecordingHook();
+      final api = controlled(url, hook: hook);
+      const options = FindPetsByStatusOptions(status: 'available');
+
+      expect(await api.findPetsByStatus(options), isEmpty);
+      expect(hook.infos, hasLength(1));
+      expect(hook.infos.single.operationId, equals('findPetsByStatus'));
+      expect(hook.infos.single.urlTemplate, equals('/pet/findByStatus'));
+      expect(hook.infos.single.method, equals('GET'));
+      expect(hook.infos.single.url, equals('$url/v1/pet/findByStatus'));
+      expect(hook.outcomes, hasLength(1));
+      expect(hook.outcomes.single.statusCode, equals(200));
+
+      expect(await api.findPetsByStatusWithHttpInfo(options), isA<ApiResult<List<Pet>>>());
+      expect(hook.infos, hasLength(2));
+      expect(hook.infos.last.operationId, equals('findPetsByStatus'));
+      expect(hook.outcomes, hasLength(2));
+      expect(hook.outcomes.last.statusCode, equals(200));
+    });
+
     test('the as request method returns the request of the call and sends nothing', tags: ['operations962'], () async {
       final (url, seen) = await recordPets();
       final hook = _CountingHook();
@@ -3261,6 +3516,21 @@ class _TellingHook implements CallHook {
     told(info);
     return null;
   }
+}
+
+/// A hook that keeps the calls it is told of and how each one ended.
+class _RecordingHook implements CallHook, CallObserver {
+  final List<CallInfo> infos = [];
+  final List<CallOutcome> outcomes = [];
+
+  @override
+  CallObserver? start(CallInfo info, Map<String, String> headers) {
+    infos.add(info);
+    return this;
+  }
+
+  @override
+  void finish(CallOutcome outcome) => outcomes.add(outcome);
 }
 
 /// One request a local server saw, with lower-cased header names.

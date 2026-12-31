@@ -40,7 +40,7 @@ afterAll(async () => {
 
 describe('Web (portable) transport', () => {
   // bhv: langnode102
-  it('a plain request is performed via the global fetch', async () => {
+  it('sends post with json body', async () => {
     const client = new WebApiClient();
     const response = await client.sendRequest(
       'POST',

@@ -13,6 +13,13 @@ import 'package:petstore_client/petstore_client.dart';
 void main() {
   group('server variable enum errors', () {});
   group('ServerConfiguration', () {
+    test('a server without a description is allowed', () {
+      const server = ServerConfiguration(
+        urlTemplate: 'https://api.example.com',
+      );
+      expect(server.description, equals(''));
+    });
+
     test(
       'when no override is supplied for a variable its default value is used in the URL',
       tags: ['misc258'],
@@ -148,6 +155,12 @@ void main() {
         );
       },
     );
+  });
+
+  group('generated server list', () {
+    test('the generated server list cannot be changed after creation', () {
+      expect(() => allServers.add(allServers.first), throwsUnsupportedError);
+    });
   });
 
   group('ServerConfiguration variable validation', () {

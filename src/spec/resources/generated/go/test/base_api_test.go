@@ -561,6 +561,30 @@ func TestBaseApi_TheClientAuthenticatorIsSuppressedOnAnOperationWithEmptySecurit
 	}
 }
 
+func TestBaseApi_AnOperationWithEmptySecuritySendsNoCredentialEvenWhenTheClientHasOne(t *testing.T) {
+	t.Parallel()
+	client := &capturingApiClient{}
+	config := petstore.NewConfigurationBuilder().BaseURL("http://localhost").Build()
+	leaky := &baseApiAuth{
+		headers: map[string]string{"Authorization": "Bearer secret-jwt", "api-key": "secret-api-key"},
+		query:   map[string]string{"api_key": "secret-api-key"},
+		cookies: map[string]string{"session": "secret-session"},
+	}
+	api := petstore.NewStoreApi(client, config, leaky, petstore.Credentials{})
+
+	_, _ = api.GetInventory(context.Background())
+
+	if got, ok := client.capturedHeaders["Authorization"]; ok {
+		t.Errorf("security:[] operation sent Authorization header = %q; client credential must be suppressed", got)
+	}
+	if got, ok := client.capturedHeaders["api-key"]; ok {
+		t.Errorf("security:[] operation sent api-key header = %q; client credential must be suppressed", got)
+	}
+	if strings.Contains(client.capturedURL, "api_key") {
+		t.Errorf("security:[] operation sent api-key query param in URL = %q", client.capturedURL)
+	}
+}
+
 // ── inherited global security applies the client authenticator ──
 
 // inherited-global-applies-client-auth: GetPetById declares no security of its
@@ -1966,6 +1990,30 @@ func TestBaseApi_ABareJSONNullResponseGivesNoDataThroughTheVariantThatAlsoReturn
 	}
 }
 
+func TestBaseApi_ASuccessResponseWithAnEmptyBodyReturnsNoDataForAnySuccessStatus(t *testing.T) {
+	t.Parallel()
+	for _, status := range []int{200, 201, 204} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(status)
+		}))
+		t.Cleanup(server.Close)
+		client := petstore.NewDefaultApiClient(nil)
+		t.Cleanup(func() { _ = client.Close() })
+		config := petstore.NewConfigurationBuilder().BaseURL(server.URL).Build()
+
+		result, err := petstore.NewStoreApi(client, config, nil, petstore.Credentials{}).GetOrderByIdWithHTTPInfo(context.Background(), int64(1))
+		if err != nil {
+			t.Fatalf("expected status %d with an empty body to succeed, got %v", status, err)
+		}
+		if result.StatusCode != status {
+			t.Errorf("expected status %d, got %d", status, result.StatusCode)
+		}
+		if result.Data != nil {
+			t.Errorf("expected nil Data for status %d with an empty body, got %+v", status, result.Data)
+		}
+	}
+}
+
 // ── #2 WithHTTPInfo variant ──
 
 // bhv: operations018
@@ -2281,6 +2329,20 @@ func TestBaseApi_TheMultiServerOperationOffersAFixedAndATemplatedServer(t *testi
 	}
 }
 
+func TestBaseApi_ARequestToTheMultiServerOperationGoesToTheChosenRegionalServer(t *testing.T) {
+	t.Parallel()
+	client := &queryCapturingApiClient{}
+	config := petstore.NewConfigurationBuilder().BaseURL("http://localhost").Build()
+	api := petstore.NewPetApi(client, config, nil, petstore.Credentials{})
+
+	_, _ = api.GetMultiServerPetInfo(context.Background(), 7, petstore.GetMultiServerPetInfoServerRegional{
+		Region: petstore.GetMultiServerPetInfoServerRegionalRegionAP,
+	})
+	if want := "https://ap.example.com/v1/pet/7/multi"; client.capturedURL != want {
+		t.Errorf("expected the request to go to %q, got %q", want, client.capturedURL)
+	}
+}
+
 type ctxKey struct{}
 
 // Query pairs, form pairs and multipart parts go on the wire in the spec
@@ -2558,6 +2620,51 @@ func TestBaseApi_ReportsASecond401AsUnauthorizedAfterExactlyOneReplay(t *testing
 	}
 	if got := srv.tokenHits.Load(); got != 2 {
 		t.Errorf("expected exactly one new token, got %d", got)
+	}
+}
+
+func TestBaseApi_AnUnauthorizedResponseIsReturnedAfterOneRequestWhenNoAuthenticatorCanRefresh(t *testing.T) {
+	t.Parallel()
+	bearer, err := auth.NewBearerAuthenticator("https://api.example.com", "fixed")
+	if err != nil {
+		t.Fatalf("unexpected error from NewBearerAuthenticator: %v", err)
+	}
+	apiKey, err := auth.NewApiKeyAuthenticator("https://api.example.com", "X-Key", "fixed", auth.ApiKeyLocationHeader)
+	if err != nil {
+		t.Fatalf("unexpected error from NewApiKeyAuthenticator: %v", err)
+	}
+	for name, authenticator := range map[string]petstore.Authenticator{"bearer": bearer, "api key": apiKey} {
+		srv := newScriptedServer(t, scriptedReply{status: 401}, scriptedReply{status: 200})
+
+		_, err := retryApi(t, srv, nil, authenticator).GetPetAvatar(context.Background(), int64(1))
+		var unauthorized *apierrors.UnauthorizedException
+		if !errors.As(err, &unauthorized) {
+			t.Errorf("%s: expected *UnauthorizedException, got %T: %v", name, err, err)
+		}
+		if got := srv.hits.Load(); got != 1 {
+			t.Errorf("%s: expected exactly one request, got %d", name, got)
+		}
+	}
+}
+
+func TestBaseApi_APathValueContainingReplacementPatternsIsInsertedLiterally(t *testing.T) {
+	t.Parallel()
+	targets := make(chan string, 4)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		targets <- r.RequestURI
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"id":1,"name":"x","photoUrls":[]}`))
+	}))
+	t.Cleanup(server.Close)
+	api := retryApi(t, &scriptedServer{URL: server.URL}, nil, newBaseApiAuth())
+
+	for _, name := range []string{"a$&b", "US$$", "x$'y", "$1"} {
+		if _, err := api.GetPetByName(context.Background(), name, &options.GetPetByNameOptions{Category: "sample", XCorrelationId: "sample-correlation"}); err != nil {
+			t.Fatalf("%s: unexpected error: %v", name, err)
+		}
+		if got := <-targets; !strings.Contains(got, "/pet/byName/"+name+"?") {
+			t.Errorf("expected the path to hold %s literally, got %q", name, got)
+		}
 	}
 }
 
@@ -2978,6 +3085,24 @@ func TestBaseApi_AShouldRetryThatForcesARetryOfA403IsAskedBeforeTheChallengeAndS
 	}
 }
 
+func TestBaseApi_AServiceUnavailableResponseIsSentAgainAfterAboutHalfASecond(t *testing.T) {
+	t.Parallel()
+	srv := newScriptedServer(t, scriptedReply{status: 503}, scriptedReply{status: 200})
+	clk := newSleepRecordingClock()
+	api := clockedRetryApi(t, srv, nil, clk)
+
+	if _, err := api.GetPetAvatar(context.Background(), int64(1)); err != nil {
+		t.Fatalf("expected the retried call to succeed, got %v", err)
+	}
+	if got := srv.hits.Load(); got != 2 {
+		t.Errorf("expected 2 requests, got %d", got)
+	}
+	waits := clk.sleeps()
+	if len(waits) != 1 || waits[0] < 375*time.Millisecond || waits[0] > 500*time.Millisecond {
+		t.Errorf("expected one wait of 375 to 500 ms, waited %v", waits)
+	}
+}
+
 // A streamed call that is retried spends its budget on the injected clock: the first
 // wait moves the clock on, so the second retry, which no longer fits in what is left
 // of the timeout, is not sent.
@@ -3034,6 +3159,22 @@ func TestBaseApi_ARetryAfterGivenAsAnHTTPDateIsCountedOnTheInjectedClock(t *test
 	}
 	if got, want := clk.sleeps(), []time.Duration{2 * time.Second}; !reflect.DeepEqual(got, want) {
 		t.Errorf("expected to wait 2 s counted on the injected clock, waited %v", got)
+	}
+}
+
+func TestBaseApi_EveryCallGetsItsFullNumberOfRetriesAgain(t *testing.T) {
+	t.Parallel()
+	srv := newScriptedServer(t, scriptedReply{status: 503})
+	api := clockedRetryApi(t, srv, func(b *petstore.TransportOptionsBuilder) { b.MaxRetries(2) }, newSleepRecordingClock())
+
+	for call := 1; call <= 2; call++ {
+		var serverErr *apierrors.ServerException
+		if err := addPetVia(api); !errors.As(err, &serverErr) {
+			t.Fatalf("call %d: expected the last 503 to be returned, got %T: %v", call, err, err)
+		}
+	}
+	if got := srv.hits.Load(); got != 6 {
+		t.Errorf("expected 3 requests for each of the 2 calls, got %d in all", got)
 	}
 }
 
@@ -3638,6 +3779,55 @@ func TestBaseApi_ResolvesTheCredentialOfTheFirstListedSchemeTheClientHolds(t *te
 	}
 	if got, ok := client.headers["Authorization"]; ok {
 		t.Errorf("the second listed scheme's credential must not be sent, got %q", got)
+	}
+}
+
+func TestBaseApi_ARequirementThatNamesSeveralSchemesSendsTheCredentialsOfEveryOne(t *testing.T) {
+	t.Parallel()
+	client := &capturingApiClient{}
+	config := petstore.NewConfigurationBuilder().BaseURL("http://localhost").Build()
+	credentials := petstore.Credentials{
+		ApiKeyHeader: &baseApiAuth{
+			headers: map[string]string{"X-Key": "k"},
+			query:   map[string]string{"a": "1"},
+			cookies: map[string]string{"s": "x"},
+		},
+		PetStoreBearer: &baseApiAuth{
+			headers: map[string]string{"Authorization": "Bearer t"},
+			query:   map[string]string{"b": "2"},
+		},
+	}
+	api := petstore.NewStoreApi(client, config, nil, credentials)
+	_, _ = api.GetAuditTrail(context.Background(), nil)
+
+	for name, want := range map[string]string{"X-Key": "k", "Authorization": "Bearer t", "Cookie": "s=x"} {
+		if got := client.capturedHeaders[name]; got != want {
+			t.Errorf("expected the header %s: %q, got %q", name, want, got)
+		}
+	}
+	for _, pair := range []string{"a=1", "b=2"} {
+		if !strings.Contains(client.capturedURL, pair) {
+			t.Errorf("expected the query pair %q in %q", pair, client.capturedURL)
+		}
+	}
+}
+
+func TestBaseApi_AnOperationTakesNoBaseURLArgumentOfItsOwn(t *testing.T) {
+	t.Parallel()
+	api := reflect.TypeOf(&petstore.PetApi{})
+	for _, name := range []string{"FindPetsByStatus", "FindPetsByStatusWithHTTPInfo"} {
+		method, ok := api.MethodByName(name)
+		if !ok {
+			t.Fatalf("expected the operation %s", name)
+		}
+		for i := range method.Type.NumIn() {
+			if method.Type.In(i).Kind() == reflect.String {
+				t.Errorf("%s must not take a base URL, got the signature %v", name, method.Type)
+			}
+		}
+	}
+	if _, ok := reflect.TypeOf(options.FindPetsByStatusOptions{}).FieldByName("BaseURL"); ok {
+		t.Error("the options of an operation must not carry a base URL")
 	}
 }
 
@@ -4792,6 +4982,47 @@ func TestBaseApi_ATokenEndpointRequestIsSentOnceAndNotRetriedEvenWhenTheServerAn
 	}
 }
 
+func TestBaseApi_ABodyIsReplayedOnARedirectFromHttpsToHttpOnlyWhenItIsEmpty(t *testing.T) {
+	t.Parallel()
+	for _, body := range [][]byte{{}, []byte("payload")} {
+		var hits atomic.Int32
+		target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			hits.Add(1)
+			w.WriteHeader(http.StatusOK)
+		}))
+		t.Cleanup(target.Close)
+		origin := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			hits.Add(1)
+			http.Redirect(w, r, target.URL+"/plain", http.StatusTemporaryRedirect)
+		}))
+		t.Cleanup(origin.Close)
+		transport, err := petstore.NewTransportOptionsBuilder().FollowRedirects(true).VerifySsl(false).MaxRetries(0).Build()
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		client := petstore.NewDefaultApiClient(transport)
+		t.Cleanup(func() { _ = client.Close() })
+
+		_, err = client.SendRequest("POST", origin.URL+"/start", map[string]string{}, body)
+		if len(body) == 0 {
+			if err != nil {
+				t.Errorf("expected the empty body to follow the redirect, got %v", err)
+			}
+			if got := hits.Load(); got != 2 {
+				t.Errorf("expected two requests for the empty body, got %d", got)
+			}
+			continue
+		}
+		var apiErr *apierrors.ApiException
+		if !errors.As(err, &apiErr) || !strings.HasPrefix(apiErr.Msg(), "refusing to replay request body across HTTPS->HTTP redirect") {
+			t.Errorf("expected the redirect refusal, got %v", err)
+		}
+		if got := hits.Load(); got != 1 {
+			t.Errorf("expected one request for the non-empty body, got %d", got)
+		}
+	}
+}
+
 // A request body is replayed across a 307 or 308 redirect from https to http only when it is empty, and a non-empty body is refused.
 // bhv: misc173
 func TestBaseApi_ABodyIsReplayedAcrossA307Or308FromHTTPSToHTTPOnlyWhenItIsEmpty(t *testing.T) {
@@ -5006,6 +5237,25 @@ func TestBaseApi_AnAuthCookieWithACharacterRFC6265ForbidsRaisesAnArgumentErrorNo
 	want := "cookie value for 'session' contains characters outside the RFC 6265 cookie-octet set; percent-encode the value before passing it"
 	if err == nil || !strings.HasSuffix(err.Error(), want) {
 		t.Errorf("expected the message to end with %q, got %v", want, err)
+	}
+}
+
+func TestBaseApi_AnAuthCookieWithAForbiddenCharacterRaisesAnArgumentErrorAndNotAnAPIError(t *testing.T) {
+	t.Parallel()
+	for _, bad := range []string{"a b", `a"b`, "a,b", "a;b", `a\b`, "a\tb", "a\r\nb", "caf\u00e9"} {
+		authObj := newBaseApiAuth()
+		authObj.cookies["session"] = bad
+		config := petstore.NewConfigurationBuilder().BaseURL("http://localhost").Build()
+		api := petstore.NewPetApi(petstore.NewDefaultApiClient(nil), config, authObj, petstore.Credentials{})
+
+		_, err := api.GetPetById(context.Background(), int64(1), nil)
+		if !errors.Is(err, petstore.ErrInvalidCookie) || !strings.Contains(err.Error(), "RFC 6265") {
+			t.Errorf("expected ErrInvalidCookie naming RFC 6265 for %q, got %T: %v", bad, err, err)
+		}
+		var apiErr *apierrors.ApiException
+		if errors.As(err, &apiErr) {
+			t.Errorf("expected no *ApiException for %q, got %v", bad, err)
+		}
 	}
 }
 
@@ -6231,6 +6481,22 @@ func TestBaseApi_ABoundedReadOfAStreamedResponseGivesABufferedResponseWithItsBod
 	}
 	if buffered.Body != "hello" {
 		t.Errorf("expected the first five bytes as a buffered body, got %q", buffered.Body)
+	}
+}
+
+func TestBaseApi_ABoundedReadOfAStreamedResponseGivesABufferedResponse(t *testing.T) {
+	t.Parallel()
+	body := io.NopCloser(io.MultiReader(strings.NewReader("abc"), strings.NewReader("def")))
+	stream := petstore.NewApiStreamResponse(503, petstore.NewResponseHeaders(map[string][]string{"content-type": {"text/plain"}}), body)
+	bounded := stream.ReadBounded(4)
+	if bounded.StatusCode != 503 {
+		t.Errorf("expected status 503, got %d", bounded.StatusCode)
+	}
+	if bounded.Body != "abcd" {
+		t.Errorf("expected the first four bytes as the buffered body, got %q", bounded.Body)
+	}
+	if got := bounded.Headers.Get("content-type"); got != "text/plain" {
+		t.Errorf("expected content-type text/plain, got %q", got)
 	}
 }
 

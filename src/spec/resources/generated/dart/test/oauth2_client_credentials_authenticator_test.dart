@@ -431,7 +431,7 @@ void main() {
     );
 
     test(
-      'a server error without a JSON body keeps the raw body in the error',
+      'a non success token response surfaces as an oauth server error with its status and raw body',
       tags: ['langdart060'],
       () async {
         final client = _FakeApiClient();
@@ -466,6 +466,30 @@ void main() {
   });
 
   group('OAuth2ClientCredentialsAuthenticator scheme wrapper', () {
+    test(
+      'the scheme wrapper sends the declared scopes to the declared token url',
+      () async {
+        final client = _FakeApiClient();
+        client.enqueue('{"access_token":"tok1","expires_in":3600}');
+        final auth = MachineAuthClientCredentialsAuthenticator(
+          host: 'https://api.example.com',
+          clientId: 'my-client-id',
+          clientSecret: 'my-client-secret',
+        );
+        auth.setApiClient(client);
+
+        await auth.authHeadersAsync();
+
+        expect(client.urls, equals(['https://auth.example.com/oauth/token']));
+        expect(
+          client.lastBody,
+          equals(
+            'grant_type=client_credentials&client_id=my-client-id&client_secret=my-client-secret&scope=pets%3Aread+pets%3Awrite',
+          ),
+        );
+      },
+    );
+
     test(
       'scheme wrapper sends the spec scopes to the spec token url',
       tags: ['authoauthtwoclientcred009'],
@@ -573,5 +597,32 @@ void main() {
         expect(tokens, equals(2));
       },
     );
+  });
+
+  group('OAuth2ClientCredentialsAuthenticator construction', () {
+    test('a client credentials authenticator refuses a missing token url', () {
+      expect(
+        () => Function.apply(OAuth2ClientCredentialsAuthenticator.new, [
+          'https://api.example.com',
+          'my_client_id',
+          'my_client_secret',
+        ]),
+        throwsA(isA<NoSuchMethodError>()),
+      );
+    });
+
+    test('the credentials of an authenticator cannot be reassigned', () {
+      final dynamic auth = _createAuthenticator();
+
+      expect(
+        () => auth.clientSecret = 'rotated',
+        throwsA(isA<NoSuchMethodError>()),
+      );
+      expect(() => auth.clientId = 'other', throwsA(isA<NoSuchMethodError>()));
+      expect(
+        () => auth.tokenUrl = 'https://evil.example.com/token',
+        throwsA(isA<NoSuchMethodError>()),
+      );
+    });
   });
 }

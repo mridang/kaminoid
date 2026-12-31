@@ -130,6 +130,23 @@ async fn an_empty_access_token_is_refused() {
     assert!(auth.try_auth_headers().await.is_err());
 }
 
+/// RFC 7230 §3.2.6: a token holding a character outside printable ASCII is refused
+/// when it is set, and no authorization header can be produced afterwards.
+#[tokio::test]
+async fn an_access_token_with_a_character_outside_printable_ascii_is_refused_when_it_is_set() {
+    let auth = create_authenticator();
+    for token in ["abc\r\nInjected: yes", "abc\ndef", "abc\0def", "abc\x7fdef", "tök"] {
+        match auth.set_access_token(token) {
+            Err(ConfigurationException::InvalidArgument(reason)) => assert_eq!(
+                "Access token must contain only printable ASCII characters (RFC 7230 §3.2.6)",
+                reason
+            ),
+            other => panic!("expected InvalidArgument for {:?}, got {:?}", token, other),
+        }
+    }
+    assert!(auth.try_auth_headers().await.is_err());
+}
+
 /// RFC 7230 §3.2.6: a token outside printable ASCII is refused with the canonical
 /// message, and the token already set is kept.
 #[tokio::test]

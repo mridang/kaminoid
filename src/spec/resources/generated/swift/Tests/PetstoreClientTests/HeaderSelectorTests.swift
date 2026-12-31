@@ -22,6 +22,20 @@ import Testing
     #expect(hs.isJsonMime("APPLICATION/JSON"))
   }
 
+  @Test("JSON media types are recognised and other media types are not")
+  func testJSONMediaTypesAreRecognisedAndOtherMediaTypesAreNot() {
+    let hs = HeaderSelector()
+
+    #expect(hs.isJsonMime("application/json"))
+    #expect(hs.isJsonMime("application/json; charset=utf-8"))
+    #expect(hs.isJsonMime("application/vnd.api+json"))
+    #expect(!hs.isJsonMime("application/xml"))
+    #expect(!hs.isJsonMime("text/plain"))
+    #expect(!hs.isJsonMime(""))
+    #expect(!hs.isJsonMime("application/octet-stream"))
+    #expect(hs.isJsonMime("application/hal+json"))
+  }
+
   /* An empty accept array yields the empty string for Accept, which means no Accept value is sent. */
   // bhv: headers027
   @Test("returns empty string for empty accept array")

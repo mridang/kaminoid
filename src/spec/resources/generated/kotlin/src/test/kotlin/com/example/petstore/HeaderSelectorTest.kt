@@ -24,9 +24,47 @@ class HeaderSelectorTest {
         selector = HeaderSelector()
     }
 
+    @Test
+    @DisplayName("the internal helper types are hidden from the public documentation")
+    fun theInternalHelperTypesAreHiddenFromThePublicDocumentation() {
+        val sources =
+            java.io
+                .File("src/main")
+                .walkTopDown()
+                .filter { it.extension == "kt" }
+                .toList()
+        for ((file, declaration) in listOf(
+            "HeaderSelector.kt" to "internal class HeaderSelector",
+            "ValueSerializer.kt" to "internal object ValueSerializer",
+            "EventStream.kt" to "internal class SseParser",
+        )) {
+            assertTrue(sources.first { it.name == file }.readText().contains(declaration), "$file must declare: $declaration")
+        }
+    }
+
     @Nested
     @DisplayName("isJsonMime")
     inner class IsJsonMimeTests {
+        @Test
+        @DisplayName("JSON media types are recognised and other media types are not")
+        fun jsonMediaTypesAreRecognisedAndOtherMediaTypesAreNot() {
+            assertTrue(selector.isJsonMime("application/json"))
+            assertTrue(selector.isJsonMime("application/json; charset=utf-8"))
+            assertTrue(selector.isJsonMime("application/vnd.api+json"))
+            assertFalse(selector.isJsonMime("application/xml"))
+            assertFalse(selector.isJsonMime("text/plain"))
+            assertFalse(selector.isJsonMime(""))
+            assertFalse(selector.isJsonMime("application/octet-stream"))
+            assertTrue(selector.isJsonMime("application/hal+json"))
+        }
+
+        @Test
+        @DisplayName("a media type is matched without its parameters and in any letter case")
+        fun aMediaTypeIsMatchedWithoutItsParametersAndInAnyLetterCase() {
+            assertTrue(selector.isJsonMime("Application/Json; charset=utf-8"))
+            assertTrue(selector.isJsonMime("APPLICATION/VND.API+JSON; charset=UTF-8"))
+        }
+
         @Test
         @Tag("headers020")
         @DisplayName("returns true for application json with a charset")

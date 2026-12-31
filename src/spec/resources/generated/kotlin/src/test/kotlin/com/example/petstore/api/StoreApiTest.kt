@@ -39,6 +39,9 @@ import java.time.OffsetDateTime
 import java.time.ZoneOffset
 
 class StoreApiTest {
+    // Launders a null through an erased type parameter, as one that crosses the Java boundary.
+    private fun <T> forceNull(): T = null as T
+
     companion object {
         private fun getBaseUrl(): String = ChasmContainer.getBaseUrl()
 
@@ -53,6 +56,13 @@ class StoreApiTest {
                     .build()
             StoreApi(DefaultApiClient(), config)
         }
+    }
+
+    @Test
+    @DisplayName("an API group can be constructed with no arguments")
+    fun anAPIGroupCanBeConstructedWithNoArguments() {
+        val api = StoreApi()
+        assertNotNull(api)
     }
 
     @Test
@@ -211,6 +221,19 @@ class StoreApiTest {
         }
 
         @Test
+        @DisplayName("a per call options object carries the call settings and no authenticator")
+        fun aPerCallOptionsObjectCarriesTheCallSettingsAndNoAuthenticator() {
+            val options =
+                com.example.petstore.api.options
+                    .GetInventoryOptions(timeout = 2500L, headers = mapOf("X-Tenant" to "a"), maxRetries = 0)
+
+            assertEquals(2500L, options.timeout)
+            assertEquals(mapOf("X-Tenant" to "a"), options.headers)
+            assertEquals(0, options.maxRetries)
+            assertTrue(options::class.java.declaredFields.none { it.name.contains("auth", ignoreCase = true) })
+        }
+
+        @Test
         @Tag("misc013")
         @DisplayName("an operation with no parameters can be called with no argument and returns its result")
         fun anOperationWithNoParametersCanBeCalledWithNoArgumentAndReturnsItsResult() =
@@ -219,6 +242,35 @@ class StoreApiTest {
 
                 assertEquals(mapOf("available" to 3), api.getInventory())
             }
+
+        @Test
+        @DisplayName("an operation with no parameters is called without any argument")
+        fun anOperationWithNoParametersIsCalledWithoutAnyArgument() =
+            runBlocking<Unit> {
+                val api = capturingStoreApi("""{"available":3}""") { _, _ -> }
+
+                assertEquals(mapOf("available" to 3), api.getInventory())
+            }
+
+        @Test
+        @DisplayName("each leaf of an integer map or nested integer array must be a plain integer in range")
+        fun eachLeafOfAnIntegerMapOrNestedIntegerArrayMustBeAPlainIntegerInRange() {
+            val api = capturingStoreApi("""{"available":7.5}""") { _, _ -> }
+
+            assertThrows(SerializationException::class.java) { runBlocking { api.getInventory() } }
+        }
+
+        @Test
+        @DisplayName("a null required argument is refused by name before the request is sent")
+        fun aNullRequiredArgumentIsRefusedByNameBeforeTheRequestIsSent() {
+            var requests = 0
+            val api = capturingStoreApi("{}") { _, _ -> requests++ }
+
+            val refused = assertThrows(IllegalArgumentException::class.java) { runBlocking { api.createAccount(forceNull()) } }
+
+            assertEquals("Missing the required parameter 'account' when calling StoreApi.createAccount", refused.message)
+            assertEquals(0, requests)
+        }
 
         @Test
         @Tag("operations106")
@@ -473,6 +525,16 @@ class StoreApiTest {
         }
 
         @Test
+        @DisplayName("a nested array response with an element of the wrong type raises a serialization error")
+        fun aNestedArrayResponseWithAnElementOfTheWrongTypeRaisesASerializationError() {
+            for (bad in listOf("[[1,\"2\"]]", "[[1.5]]", "[[null]]")) {
+                assertThrows(com.example.petstore.errors.SerializationException::class.java) {
+                    runBlocking { capturingStoreApi(bad).getMatrix() }
+                }
+            }
+        }
+
+        @Test
         @Tag("operations116")
         @DisplayName("get tree decodes the self recursive model")
         fun getTreeDecodesTheSelfRecursiveModel() {
@@ -538,6 +600,16 @@ class StoreApiTest {
                     ).reserveStock()
                 }
             assertTrue(created.actualInstance is ReservationReceipt)
+        }
+
+        @Test
+        @DisplayName("a success response with an empty body returns no data for any success status")
+        fun aSuccessResponseWithAnEmptyBodyReturnsNoDataForAnySuccessStatus() {
+            for (status in listOf(HttpStatusCode.OK, HttpStatusCode.Created, HttpStatusCode.NoContent)) {
+                val result = runBlocking { capturingStoreApi("", status).reserveStockWithHttpInfo() }
+                assertEquals(status.value, result.statusCode)
+                assertNull(result.data)
+            }
         }
 
         @Test
@@ -655,8 +727,8 @@ class StoreApiTest {
 
         @Test
         @Tag("langkotlin053")
-        @DisplayName("a partial time value is sent in its shortened form")
-        fun aPartialTimeValueIsSentInItsShortenedForm() {
+        @DisplayName("a time of day in a query keeps non zero milliseconds and drops finer precision")
+        fun aTimeOfDayInAQueryKeepsNonZeroMillisecondsAndDropsFinerPrecision() {
             val captured = mutableListOf<String>()
             val engine =
                 FakeEngine { request ->
@@ -697,6 +769,22 @@ class StoreApiTest {
                 api.searchStore(SearchStoreOptions(at = java.time.LocalTime.of(10, 30, 0), labels = setOf("red")))
             }
             assertEquals("labels=red&at=10%3A30%3A00", query)
+        }
+
+        @Test
+        @DisplayName("a query array with unique items is sent as one key value pair per item")
+        fun aQueryArrayWithUniqueItemsIsSentAsOneKeyValuePairPerItem() {
+            var query = ""
+            val api =
+                capturingStoreApi(
+                    "[]",
+                    HttpStatusCode.OK,
+                    capture = { request, _ -> query = request.url.encodedQuery },
+                )
+            runBlocking {
+                api.searchStore(SearchStoreOptions(labels = setOf("red", "blue")))
+            }
+            assertEquals(listOf("labels=blue", "labels=red"), query.split("&").sorted())
         }
 
         @Test

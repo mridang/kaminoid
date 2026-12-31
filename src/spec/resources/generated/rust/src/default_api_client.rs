@@ -2162,9 +2162,10 @@ mod tests {
     use super::{
         build_filename_directive, decode_text_body, is_credential_header,
         is_https_to_http_body_replay, is_redirect_status, mime_for_filename,
-        non_http_redirect_message, parse_charset, redacted_url, redirect_next_method,
-        replay_refusal_message, same_origin, serialize_multipart_body,
-        validate_multipart_field_name, validate_multipart_filename, SENSITIVE_HEADER_NAMES,
+        non_http_redirect_message, parse_charset, payload_carries_bytes, redacted_url,
+        redirect_next_method, replay_refusal_message, same_origin, serialize_multipart_body,
+        validate_multipart_field_name, validate_multipart_filename, Payload,
+        SENSITIVE_HEADER_NAMES,
     };
     use crate::api_client::MultipartValue;
     use crate::body_source::BodySource;
@@ -2295,25 +2296,24 @@ mod tests {
      * a credential, not only the spec's own names. */
     #[test]
     /* bhv: langrust007 */
-    fn credential_bearing_headers_are_recognised_by_name_so_their_values_are_redacted_from_logs() {
-        for name in [
-            "Authorization",
-            "COOKIE",
-            "Proxy-Authorization",
-            "X-Tenant-Token",
-            "Api-Key",
-            "X-Client-Secret",
+    fn credential_bearing_header_names_are_recognised_in_any_letter_case_and_ordinary_names_are_not(
+    ) {
+        for (name, sensitive) in [
+            ("X-Tenant-Token", true),
+            ("x-auth-token", true),
+            ("Api-Key", true),
+            ("X-Client-Secret", true),
+            ("Authorization", true),
+            ("cookie", true),
+            ("COOKIE", true),
+            ("Proxy-Authorization", true),
+            ("Accept", false),
+            ("User-Agent", false),
+            ("X-Request-ID", false),
+            ("X-Trace", false),
+            ("Content-Type", false),
         ] {
-            assert!(
-                is_credential_header(name),
-                "{name} must be stripped across origins"
-            );
-        }
-        for name in ["X-Trace", "Accept", "Content-Type", "X-Request-ID"] {
-            assert!(
-                !is_credential_header(name),
-                "{name} must survive a cross-origin hop"
-            );
+            assert_eq!(is_credential_header(name), sensitive, "{name}");
         }
     }
 
@@ -2622,6 +2622,26 @@ mod tests {
         ));
     }
 
+    #[test]
+    fn a_body_is_replayed_on_a_redirect_from_https_to_http_only_when_it_is_empty() {
+        let https = reqwest::Url::parse("https://example.com/x").unwrap();
+        let http = reqwest::Url::parse("http://other.example/x").unwrap();
+        let unknown_length = BodySource::from_factory(
+            futures_util::stream::empty::<Result<bytes::Bytes, std::io::Error>>,
+        );
+        for (body, refused) in [
+            (Payload::Bytes(Vec::new()), false),
+            (Payload::Bytes(b"x".to_vec()), true),
+            (Payload::Source(unknown_length), true),
+        ] {
+            let has_body = payload_carries_bytes(&body);
+            assert_eq!(
+                refused,
+                is_https_to_http_body_replay(307, "POST", Some(&https), &http, has_body)
+            );
+        }
+    }
+
     /* A 307 that downgrades HTTPS to HTTP with a PUT body is refused. */
     #[test]
     /* bhv: retries017 */
@@ -2761,7 +2781,7 @@ mod tests {
 
     #[test]
     /* bhv: langrust008 */
-    fn image_file_extensions_map_to_their_standard_media_types() {
+    fn common_image_file_extensions_map_to_their_standard_media_types() {
         assert_eq!(mime_for_filename("photo.png"), "image/png");
         assert_eq!(mime_for_filename("photo.JPG"), "image/jpeg");
         assert_eq!(mime_for_filename("photo.jpeg"), "image/jpeg");
@@ -3116,6 +3136,43 @@ mod tests {
     }
 
     #[test]
+    fn a_multipart_field_name_with_a_line_break_or_nul_is_refused_at_every_depth() {
+        use crate::api_client::NestedBody;
+        use crate::errors::configuration_exception::ConfigurationException;
+
+        let nested = |json: &str| MultipartValue::Encoded {
+            value: Box::new(MultipartValue::Nested {
+                body: NestedBody::Named {
+                    json: json.to_string(),
+                    named: &[],
+                },
+            }),
+            content_type: Some("multipart/mixed".to_string()),
+            headers: Vec::new(),
+        };
+        for (name, value) in [
+            ("a\r\nb", MultipartValue::Text("text".to_string())),
+            ("a\nb", MultipartValue::Json(r#"{"held":1}"#.to_string())),
+            (
+                "a\0b",
+                MultipartValue::File(BodySource::from_bytes(vec![1])),
+            ),
+            ("a\r\nb", nested(r#"{"inner":"x"}"#)),
+            ("outer", nested(r#"{"a\nb":"x"}"#)),
+        ] {
+            match serialize_multipart_body(&[(name.to_string(), value)], "B") {
+                Err(ConfigurationException::InvalidArgument(reason)) => {
+                    assert_eq!(
+                        reason, "multipart field name must not contain CR, LF, or NUL characters",
+                        "{name:?}"
+                    )
+                }
+                other => panic!("expected InvalidArgument for {name:?}, got {other:?}"),
+            }
+        }
+    }
+
+    #[test]
     /* bhv: serialization058 */
     fn a_multipart_part_with_no_filename_is_sent_as_application_octet_stream() {
         let fields = [(
@@ -3207,6 +3264,14 @@ mod tests {
         assert_eq!(
             "filename=\"_.png\"; filename*=UTF-8''%F0%9F%98%80.png",
             build_filename_directive("\u{1F600}.png")
+        );
+    }
+
+    #[test]
+    fn a_non_ascii_multipart_filename_is_sent_with_a_percent_encoded_extended_form() {
+        assert_eq!(
+            "filename=\"__ *~.pdf\"; filename*=UTF-8''%E6%97%A5%E6%9C%AC%20%2A~.pdf",
+            build_filename_directive("日本 *~.pdf")
         );
     }
 
@@ -3332,6 +3397,14 @@ mod tests {
         }
     }
 
+    #[test]
+    fn the_charset_parameter_name_is_read_regardless_of_its_letter_case() {
+        assert_eq!(
+            decode_text_body(&[0xE9], "text/plain; CHARSET=iso-8859-1"),
+            "é"
+        );
+    }
+
     /* ── Response charset decoding ── */
 
     #[test]
@@ -3351,10 +3424,25 @@ mod tests {
 
     #[test]
     /* bhv: langrust010 */
-    fn a_charset_parameter_is_read_from_a_content_type_value_including_quoted_values() {
+    fn the_charset_parameter_of_a_content_type_is_read_in_any_letter_case_and_when_quoted() {
         assert_eq!(
             parse_charset("text/plain; charset=\"UTF-8\""),
             Some("UTF-8".to_string())
+        );
+    }
+
+    #[test]
+    fn the_charset_parameter_is_read_from_a_content_type_with_or_without_quotes_and_is_absent_when_none_is_named(
+    ) {
+        assert_eq!(
+            parse_charset("text/plain; charset=ISO-8859-1").as_deref(),
+            Some("ISO-8859-1")
+        );
+        assert_eq!(parse_charset("text/plain"), None);
+        assert_eq!(parse_charset(""), None);
+        assert_eq!(
+            parse_charset("text/plain; charset=\"utf-8\"").as_deref(),
+            Some("utf-8")
         );
     }
 
@@ -3513,6 +3601,15 @@ mod tests {
     }
 
     #[test]
+    fn a_filename_character_outside_the_basic_multilingual_plane_becomes_one_underscore_in_the_fallback(
+    ) {
+        assert_eq!(
+            build_filename_directive("a\u{1F600}b.txt"),
+            "filename=\"a_b.txt\"; filename*=UTF-8''a%F0%9F%98%80b.txt"
+        );
+    }
+
+    #[test]
     /* bhv: redirects053 */
     fn authorization_is_kept_on_same_origin_redirects_and_removed_when_the_scheme_changes() {
         let https = reqwest::Url::parse("https://example.com/a").unwrap();
@@ -3602,6 +3699,9 @@ mod tests {
             ("app.js", "text/javascript"),
             ("png", "application/octet-stream"),
             ("data.zzzunknownext", "application/octet-stream"),
+            ("a.jpg", "image/jpeg"),
+            ("a.jpeg", "image/jpeg"),
+            ("blob.xyzzy", "application/octet-stream"),
         ] {
             assert_eq!(media_type, mime_for_filename(name), "{name}");
         }

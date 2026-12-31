@@ -110,6 +110,36 @@ func TestClient_AClientBuiltWithATokenProviderAsksItForTheToken(t *testing.T) {
 	}
 }
 
+func TestClient_ATokenProviderIsCalledForEveryRequestAndWinsOverTheEnvironmentToken(t *testing.T) {
+	var seen []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seen = append(seen, r.Header.Get("Authorization"))
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer server.Close()
+	t.Setenv("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN", "env-token")
+	tokens := []string{"provided-1", "provided-2"}
+	provider := func(context.Context) (string, error) {
+		token := tokens[0]
+		tokens = tokens[1:]
+		return token, nil
+	}
+	client, err := petstore.NewClientWithTokenProvider(server.URL, provider, nil)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	defer func() { _ = client.Close() }()
+
+	for range 2 {
+		if err := client.Store.DeleteOrder(context.Background(), int64(1)); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+	}
+	if want := []string{"Bearer provided-1", "Bearer provided-2"}; !reflect.DeepEqual(seen, want) {
+		t.Errorf("expected %v, got %v", want, seen)
+	}
+}
+
 // bhv: lifecycle002
 func TestClient_AnAPIKeyInHeaderModeRejectsCRLFAndNonASCIICharacters(t *testing.T) {
 	t.Parallel()
@@ -778,6 +808,23 @@ func TestClient_TakesOneOptionalKeywordCredentialPerSecuritySchemeNamedAfterIt(t
 	_ = client.Close()
 }
 
+func TestClient_EachSecuritySchemeCredentialIsOptionalAndIsPassedOnlyByItsName(t *testing.T) {
+	t.Parallel()
+	authenticator := reflect.TypeOf((*petstore.Authenticator)(nil)).Elem()
+	typ := reflect.TypeOf(petstore.Credentials{})
+	for _, name := range []string{"PetStoreBearer", "ApiKeyHeader", "MachineAuth"} {
+		field, ok := typ.FieldByName(name)
+		if !ok || field.Type != authenticator {
+			t.Errorf("expected an optional Authenticator field named %s, got %v", name, field)
+		}
+	}
+	client, err := petstore.NewClientWithCredentials("https://api.example.com", petstore.Credentials{}, nil)
+	if err != nil {
+		t.Fatalf("no credential set must still build a client: %v", err)
+	}
+	_ = client.Close()
+}
+
 // After Close, a new request fails with the closed-client error and never reaches the network.
 // bhv: lifecycle043
 func TestClient_AfterCloseANewRequestFailsWithAClosedClientErrorAndNeverReachesTheNetwork(t *testing.T) {
@@ -1262,6 +1309,72 @@ func TestClient_ACancellationSuppliedAtClientLevelAbortsARequestThatIsAlreadyInF
 	var timeout *apierrors.NetworkTimeoutException
 	if errors.As(err, &timeout) {
 		t.Errorf("a cancellation must not be a timeout, got %v", err)
+	}
+}
+
+func TestClient_ACancelSignalSetOnTheClientOrOnACallCancelsTheSameInFlightRequest(t *testing.T) {
+	t.Parallel()
+	for _, level := range []string{"client", "call"} {
+		t.Run(level, func(t *testing.T) {
+			t.Parallel()
+			entered := make(chan struct{})
+			server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				close(entered)
+				select {
+				case <-r.Context().Done():
+				case <-time.After(5 * time.Second):
+				}
+			}))
+			signal, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			builder, callCtx := petstore.NewTransportOptionsBuilder().MaxRetries(0), signal
+			if level == "client" {
+				builder, callCtx = builder.Context(signal), context.Background()
+			}
+			opts, err := builder.Build()
+			if err != nil {
+				t.Fatal(err)
+			}
+			client, err := petstore.NewClientWithToken(server.URL, "test-token", opts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = client.Close() }()
+
+			go func() {
+				<-entered
+				cancel()
+			}()
+			if _, err := client.Pet.GetPetById(callCtx, int64(1), nil); !errors.Is(err, context.Canceled) {
+				t.Errorf("expected context.Canceled, got %v", err)
+			}
+		})
+	}
+}
+
+func TestClient_CancellingRequestsOnTheUnderlyingHTTPClientSurfacesTheCancellationUnwrapped(t *testing.T) {
+	t.Parallel()
+	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-r.Context().Done():
+		case <-time.After(5 * time.Second):
+		}
+	}))
+	client, err := petstore.NewClientWithToken(server.URL, "test-token", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = client.Close() }()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	time.AfterFunc(100*time.Millisecond, cancel)
+	_, err = client.Pet.GetPetById(ctx, int64(1), nil)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("expected the cancellation itself, got %v", err)
+	}
+	var apiErr *apierrors.ApiException
+	if errors.As(err, &apiErr) {
+		t.Errorf("a cancellation must not be reported as an SDK error, got %v", err)
 	}
 }
 

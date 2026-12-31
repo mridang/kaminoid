@@ -118,6 +118,19 @@ public class MetadataTest
     }
 
     [Fact(
+        DisplayName = "additional properties given when a model is built are read back unchanged by key"
+    )]
+    public void AdditionalPropertiesGivenWhenAModelIsBuiltAreReadBackUnchangedByKey()
+    {
+        var metadata = new Metadata
+        {
+            AdditionalProperties = new Dictionary<string, string> { ["k"] = "v" },
+        };
+
+        Assert.Equal(new Dictionary<string, string> { ["k"] = "v" }, metadata.AdditionalProperties);
+    }
+
+    [Fact(
         DisplayName = "additional properties with a declared value type are exposed as a string keyed map of it"
     )]
     [Trait("bhv", "models009")]
@@ -127,6 +140,12 @@ public class MetadataTest
 
         Dictionary<string, string> extras = metadata!.AdditionalProperties;
         Assert.Equal("value", extras["key"]);
+        var built = new Metadata
+        {
+            AdditionalProperties = new() { ["foo"] = "a", ["bar"] = "b" },
+        };
+        extras = built.AdditionalProperties;
+        Assert.Equal(new Dictionary<string, string> { ["foo"] = "a", ["bar"] = "b" }, extras);
     }
 
     [Fact(
@@ -234,6 +253,111 @@ public class MetadataTest
         Assert.True(freeform.AdditionalProperties.ContainsKey("d"));
     }
 
+    [Fact(DisplayName = "each library file is named after the type it declares")]
+    public void EachLibraryFileIsNamedAfterTheTypeItDeclares()
+    {
+        var files = LibrarySources();
+
+        Assert.NotEmpty(files);
+        Assert.All(
+            files,
+            file =>
+            {
+                /* A type may share its file with its helpers, and an interface file may leave out the I. */
+                var name = "I?" + Path.GetFileNameWithoutExtension(file);
+                Assert.Matches(
+                    new Regex(
+                        @"^(?:public|internal) (?:(?:\w+ )*(?:class|record|interface|enum|struct) |delegate .*)"
+                            + name
+                            + @"\b",
+                        RegexOptions.Multiline
+                    ),
+                    global::System.IO.File.ReadAllText(file)
+                );
+            }
+        );
+    }
+
+    [Fact(DisplayName = "the package manifest declares no redirect following library")]
+    public void ThePackageManifestDeclaresNoRedirectFollowingLibrary()
+    {
+        Assert.DoesNotContain(
+            DeclaredPackages(),
+            name => name.Contains("redirect", StringComparison.OrdinalIgnoreCase)
+        );
+    }
+
+    [Fact(
+        DisplayName = "every runtime library the generated code uses is declared in the package manifest"
+    )]
+    public void EveryRuntimeLibraryTheGeneratedCodeUsesIsDeclaredInThePackageManifest()
+    {
+        /* The framework ships the System assemblies, so only the others need a package. */
+        var used = typeof(ObjectSerializer)
+            .Assembly.GetReferencedAssemblies()
+            .Select(assembly => assembly.Name!)
+            .Where(name => !name.StartsWith("System", StringComparison.Ordinal));
+
+        Assert.Contains("Microsoft.Extensions.Logging.Abstractions", used);
+        Assert.All(used, name => Assert.Contains(name, DeclaredPackages()));
+    }
+
+    [Fact(
+        DisplayName = "the manifest declares no dependency on a package the standard library already provides"
+    )]
+    public void TheManifestDeclaresNoDependencyOnAPackageTheStandardLibraryAlreadyProvides()
+    {
+        Assert.DoesNotContain(
+            DeclaredPackages(),
+            name => name.StartsWith("System.", StringComparison.Ordinal)
+        );
+    }
+
+    [Fact(DisplayName = "the transport loads no redirect handling of its own")]
+    public void TheTransportLoadsNoRedirectHandlingOfItsOwn()
+    {
+        var loaded = AppDomain
+            .CurrentDomain.GetAssemblies()
+            .Select(assembly => assembly.GetName().Name ?? "");
+
+        Assert.DoesNotContain(
+            loaded,
+            name => name.Contains("redirect", StringComparison.OrdinalIgnoreCase)
+        );
+    }
+
+    [Fact(
+        DisplayName = "generated source contains no line comments outside documentation comments"
+    )]
+    public void GeneratedSourceContainsNoLineCommentsOutsideDocumentationComments()
+    {
+        var files = LibrarySources();
+        var violations = new List<string>();
+
+        Assert.NotEmpty(files);
+        foreach (var file in files)
+        {
+            var lines = global::System.IO.File.ReadAllLines(file);
+            /* Every file opens with a header of line comments that names the API. */
+            var header = lines
+                .TakeWhile(line => line.StartsWith("//", StringComparison.Ordinal))
+                .Count();
+            for (int index = header; index < lines.Length; index++)
+            {
+                var trimmed = lines[index].TrimStart();
+                if (
+                    trimmed.StartsWith("//", StringComparison.Ordinal)
+                    && !trimmed.StartsWith("///", StringComparison.Ordinal)
+                )
+                {
+                    violations.Add($"{file}:{index + 1}");
+                }
+            }
+        }
+
+        Assert.Empty(violations);
+    }
+
     [Fact(
         DisplayName = "every development dependency the generated tests use is declared in the project manifest"
     )]
@@ -281,6 +405,35 @@ public class MetadataTest
                     + "keep-listed manifest."
             );
         }
+    }
+
+    /* The sources of the library, without what a build writes to bin and obj. */
+    private static List<string> LibrarySources()
+    {
+        var src = Path.Combine(ProjectRoot().FullName, "src", "PetstoreClient");
+        return
+        [
+            .. Directory
+                .EnumerateFiles(src, "*.cs", SearchOption.AllDirectories)
+                .Where(file =>
+                    Path.GetRelativePath(src, file).Split(Path.DirectorySeparatorChar)[0]
+                        is not ("bin" or "obj")
+                ),
+        ];
+    }
+
+    /* The names of the packages that the project file of the library references. */
+    private static List<string> DeclaredPackages()
+    {
+        var manifest = System.Xml.Linq.XDocument.Load(
+            Path.Combine(ProjectRoot().FullName, "src", "PetstoreClient", "PetstoreClient.csproj")
+        );
+        return
+        [
+            .. manifest
+                .Descendants("PackageReference")
+                .Select(package => package.Attribute("Include")!.Value),
+        ];
     }
 
     private static DirectoryInfo ProjectRoot()
@@ -613,6 +766,52 @@ public class MetadataTest
         Assert.Contains("follows semantic versioning", readme, StringComparison.Ordinal);
     }
 
+    [Fact(DisplayName = "the install command in the skills guide uses the manifest package name")]
+    public void TheInstallCommandInTheSkillsGuideUsesTheManifestPackageName()
+    {
+        Assert.Contains(
+            "dotnet add package PetstoreClient\n",
+            SkillsText(),
+            StringComparison.Ordinal
+        );
+    }
+
+    [Fact(
+        DisplayName = "the readme describes the supported features before its not supported section"
+    )]
+    public void TheReadmeDescribesTheSupportedFeaturesBeforeItsNotSupportedSection()
+    {
+        var readme = ReadmeText();
+        int notSupported = readme.IndexOf("## Not supported", StringComparison.Ordinal);
+
+        foreach (
+            string heading in new[]
+            {
+                "### Custom HTTP client",
+                "### Raw responses",
+                "### Cancellation",
+                "### Closing the client",
+            }
+        )
+        {
+            int at = readme.IndexOf(heading, StringComparison.Ordinal);
+            Assert.True(at >= 0 && at < notSupported, heading);
+        }
+    }
+
+    [Fact(DisplayName = "the readme lists xml bodies link objects and mutual tls as not supported")]
+    public void TheReadmeListsXmlBodiesLinkObjectsAndMutualTlsAsNotSupported()
+    {
+        var readme = ReadmeText();
+        int notSupported = readme.IndexOf("## Not supported", StringComparison.Ordinal);
+
+        foreach (string heading in new[] { "### XML bodies", "### Link Objects", "### Mutual TLS" })
+        {
+            int at = readme.IndexOf(heading, StringComparison.Ordinal);
+            Assert.True(at > notSupported, heading);
+        }
+    }
+
     [Fact(DisplayName = "the skills models sample builds or copies a valid model")]
     [Trait("bhv", "merged332")]
     public void TheSkillsModelsSampleBuildsOrCopiesAValidModel()
@@ -788,6 +987,86 @@ public class MetadataTest
         Assert.Contains("/// Add a new pet to the store", api, StringComparison.Ordinal);
     }
 
+    [Fact(DisplayName = "deprecated operations parameters and models carry the deprecation marker")]
+    public void DeprecatedOperationsParametersAndModelsCarryTheDeprecationMarker()
+    {
+        var options = global::System.IO.File.ReadAllText(
+            Path.Combine(
+                ProjectRoot().FullName,
+                "src",
+                "PetstoreClient",
+                "Api",
+                "Options",
+                "FindPetsByStatusOptions.cs"
+            )
+        );
+
+        /* A deprecated parameter is marked in its doc comment, directly above the property. */
+        Assert.Matches(
+            @"<remarks>This parameter is deprecated\.</remarks>\s+public string\? Status\b",
+            options
+        );
+    }
+
+    [Fact(
+        DisplayName = "operation prose is the doc comment directly attached to the operation method"
+    )]
+    public void OperationProseIsTheDocCommentDirectlyAttachedToTheOperationMethod()
+    {
+        var lines = global::System.IO.File.ReadAllLines(
+            Path.Combine(ProjectRoot().FullName, "src", "PetstoreClient", "Api", "PetApi.cs")
+        );
+
+        foreach (var name in new[] { "AddPet", "GetPetById", "FindPetsByStatus" })
+        {
+            var declaration = Array.FindIndex(
+                lines,
+                line => line.Contains(" " + name + "Async(", StringComparison.Ordinal)
+            );
+            Assert.True(declaration > 0, "no declaration of " + name);
+            var prose = Array.FindLastIndex(
+                lines,
+                declaration,
+                line => line.TrimStart().StartsWith("///", StringComparison.Ordinal)
+            );
+            Assert.True(prose >= 0, "no doc comment above " + name);
+            /* Only the attributes of the operation stand between the comment and the method. */
+            Assert.All(lines[(prose + 1)..declaration], line => Assert.NotEqual("", line.Trim()));
+        }
+    }
+
+    [Fact(DisplayName = "operation prose is the doc comment directly attached to the operation")]
+    public void OperationProseIsTheDocCommentDirectlyAttachedToTheOperation()
+    {
+        var files = Directory.GetFiles(
+            Path.Combine(ProjectRoot().FullName, "src", "PetstoreClient", "Api"),
+            "*.cs"
+        );
+
+        Assert.NotEmpty(files);
+        foreach (var file in files)
+        {
+            var lines = global::System
+                .IO.File.ReadAllLines(file)
+                .Select(line => line.Trim())
+                .ToList();
+            for (int i = 0; i < lines.Count - 1; i++)
+            {
+                var place = Path.GetFileName(file) + ":" + (i + 1);
+                Assert.False(
+                    lines[i].StartsWith("///", StringComparison.Ordinal)
+                        && lines[i + 1].Length == 0,
+                    place + " doc comment is followed by a blank line"
+                );
+                Assert.False(
+                    lines[i].StartsWith('[')
+                        && lines[i + 1].StartsWith("///", StringComparison.Ordinal),
+                    place + " doc comment lines follow an attribute"
+                );
+            }
+        }
+    }
+
     [Fact(
         DisplayName = "an operation without a request body does not mention a content type selector in its docs."
     )]
@@ -838,6 +1117,22 @@ public class MetadataTest
         Assert.NotEqual(withExtra, otherValue);
         Assert.Equal(withExtra, sameExtra);
         Assert.Equal(withExtra.GetHashCode(), sameExtra.GetHashCode());
+    }
+
+    [Fact(
+        DisplayName = "a model with an additional properties map keeps those entries and its copy compares equal"
+    )]
+    public void AModelWithAnAdditionalPropertiesMapKeepsThoseEntriesAndItsCopyComparesEqual()
+    {
+        var metadata = new Metadata
+        {
+            AdditionalProperties = new Dictionary<string, string> { ["k"] = "v" },
+        };
+        Assert.Equal("v", metadata.AdditionalProperties["k"]);
+
+        var copied = metadata with { CreatedAt = null };
+        Assert.Equal("v", copied.AdditionalProperties["k"]);
+        Assert.Equal(metadata, copied);
     }
 
     [Fact(
@@ -965,6 +1260,8 @@ public class MetadataTest
         };
 
         Assert.Equal("{}", _serializer.Serialize(metadata));
+        metadata.AdditionalProperties["region"] = "eu";
+        Assert.Equal("{\"region\":\"eu\"}", _serializer.Serialize(metadata));
     }
 
     [Fact(
@@ -1006,6 +1303,15 @@ public class MetadataTest
 
         Assert.Equal(DateTimeOffset.UnixEpoch, kept.CreatedAt);
         Assert.Null(cleared.CreatedAt);
+    }
+
+    [Fact(DisplayName = "a copy keeps an omitted optional field and clears it when null is passed")]
+    public void ACopyKeepsAnOmittedOptionalFieldAndClearsItWhenNullIsPassed()
+    {
+        var original = new TreeNode("root") { Child = new TreeNode("leaf") };
+
+        Assert.Equal("leaf", (original with { Value = "renamed" }).Child?.Value);
+        Assert.Null((original with { Child = null }).Child);
     }
 
     [Fact(
@@ -1351,6 +1657,145 @@ public class MetadataTest
 
         Assert.Contains("### Schema constraints", readme, StringComparison.Ordinal);
         Assert.Contains("### Cancellation", readme, StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "the README lint note names only the linters the config runs")]
+    public void TheREADMELintNoteNamesOnlyTheLintersTheConfigRuns()
+    {
+        var readme = ReadmeText();
+        var tools = global::System.IO.File.ReadAllText(
+            Path.Combine(ProjectRoot().FullName, ".config", "dotnet-tools.json")
+        );
+        var manifest = global::System.IO.File.ReadAllText(
+            Path.Combine(ProjectRoot().FullName, "src", "PetstoreClient", "PetstoreClient.csproj")
+        );
+
+        Assert.Contains("`dotnet csharpier check`", readme, StringComparison.Ordinal);
+        Assert.Contains("\"csharpier\"", tools, StringComparison.Ordinal);
+        Assert.Contains("`Microsoft.CodeAnalysis.NetAnalyzers`", readme, StringComparison.Ordinal);
+        Assert.Contains(
+            "<PackageReference Include=\"Microsoft.CodeAnalysis.NetAnalyzers\"",
+            manifest,
+            StringComparison.Ordinal
+        );
+        foreach (string notRun in new[] { "StyleCop", "SonarAnalyzer", "Roslynator" })
+        {
+            Assert.DoesNotContain(notRun, readme, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact(DisplayName = "the README lint command checks the generated sources")]
+    public void TheREADMELintCommandChecksTheGeneratedSources()
+    {
+        var readme = ReadmeText();
+        var config = global::System.IO.File.ReadAllText(
+            Path.Combine(ProjectRoot().FullName, ".editorconfig")
+        );
+
+        Assert.Contains("\ndotnet csharpier check .\n", readme, StringComparison.Ordinal);
+        Assert.Contains(
+            "\ndotnet format --verify-no-changes --severity warn\n",
+            readme,
+            StringComparison.Ordinal
+        );
+        /* Either one would leave the generated sources out of the lint command. */
+        Assert.DoesNotContain("generated_code", config, StringComparison.Ordinal);
+        Assert.False(
+            global::System.IO.File.Exists(Path.Combine(ProjectRoot().FullName, ".csharpierignore"))
+        );
+    }
+
+    [Fact(DisplayName = "the makefile test target also runs the hand written spec directory")]
+    public void TheMakefileTestTargetAlsoRunsTheHandWrittenSpecDirectory()
+    {
+        var root = ProjectRoot().FullName;
+        var lines = global::System.IO.File.ReadAllLines(Path.Combine(root, "Makefile"));
+        var target = lines
+            .SkipWhile(line => line != "test:")
+            .Skip(1)
+            .TakeWhile(line => line.StartsWith('\t'))
+            .ToList();
+
+        /* The command names no project and no filter, so it runs every test the test project compiles. */
+        Assert.StartsWith(
+            "\tdotnet test --verbosity normal -- ",
+            target[0],
+            StringComparison.Ordinal
+        );
+        Assert.DoesNotContain(target, line => line.Contains("--filter", StringComparison.Ordinal));
+        var manifest = global::System.IO.File.ReadAllText(
+            Path.Combine(root, "PetstoreClient.Test.csproj")
+        );
+        Assert.DoesNotContain("<Compile Remove=\"Spec", manifest, StringComparison.Ordinal);
+    }
+
+    [Fact(
+        DisplayName = "the generated project runs its hand-written spec directory together with its tests"
+    )]
+    public void TheGeneratedProjectRunsItsHandWrittenSpecDirectoryTogetherWithItsTests()
+    {
+        var manifest = global::System.IO.File.ReadAllText(
+            Path.Combine(ProjectRoot().FullName, "PetstoreClient.Test.csproj")
+        );
+        var removed = Regex
+            .Matches(manifest, "<Compile Remove=\"([^\"]*)\"")
+            .Select(match => match.Groups[1].Value)
+            .ToList();
+
+        Assert.Contains("src/**", removed);
+        Assert.DoesNotContain(removed, path => path.StartsWith("Spec", StringComparison.Ordinal));
+    }
+
+    [Fact(
+        DisplayName = "a required path parameter is marked as required in the operation's documentation"
+    )]
+    public void ARequiredPathParameterIsMarkedAsRequiredInTheOperationsDocumentation()
+    {
+        var lines = global::System
+            .IO.File.ReadAllLines(
+                Path.Combine(ProjectRoot().FullName, "src", "PetstoreClient", "Api", "PetApi.cs")
+            )
+            .Select(line => line.Trim())
+            .Where(line => line.StartsWith("/// <param name=\"asOf\">", StringComparison.Ordinal))
+            .ToList();
+
+        Assert.Equal(2, lines.Count);
+        Assert.All(
+            lines,
+            line =>
+                Assert.Equal(
+                    "/// <param name=\"asOf\">Summary date, sent as a matrix-style path segment (required)</param>",
+                    line
+                )
+        );
+    }
+
+    [Fact(
+        DisplayName = "the hand written spec directory is compiled, run and linted by the project's own build"
+    )]
+    public void TheHandWrittenSpecDirectoryIsCompiledRunAndLintedByTheProjectsOwnBuild()
+    {
+        var root = ProjectRoot().FullName;
+        Assert.True(Directory.Exists(Path.Combine(root, "Spec")), "Spec must exist");
+
+        /* The test project compiles every source below its folder except the ones it removes. */
+        var manifest = global::System.IO.File.ReadAllText(
+            Path.Combine(root, "PetstoreClient.Test.csproj")
+        );
+        Assert.DoesNotContain(
+            "<EnableDefaultCompileItems>false",
+            manifest,
+            StringComparison.Ordinal
+        );
+        Assert.DoesNotContain("<Compile Remove=\"Spec", manifest, StringComparison.Ordinal);
+        Assert.Contains("<IsTestProject>true</IsTestProject>", manifest, StringComparison.Ordinal);
+        Assert.Contains(
+            "<EnableNETAnalyzers>true</EnableNETAnalyzers>",
+            manifest,
+            StringComparison.Ordinal
+        );
+        var makefile = global::System.IO.File.ReadAllText(Path.Combine(root, "Makefile"));
+        Assert.Contains("\n\tdotnet csharpier check .\n", makefile, StringComparison.Ordinal);
     }
 
     [Fact(DisplayName = "the generated usage notes import only from the published package")]

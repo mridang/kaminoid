@@ -51,14 +51,6 @@ describe("credentials", () => {
     );
   });
 
-  // bhv: langnode058
-  it("a credential falls back to the environment when no value is passed", () => {
-    process.env[TOKEN_VARIABLE] = "from-env";
-    expect(resolveCredential(undefined, TOKEN_VARIABLE, "Token")).toBe(
-      "from-env",
-    );
-  });
-
   // bhv: auth023
   it("an explicitly passed empty credential is refused and not replaced by the environment value", () => {
     process.env[TOKEN_VARIABLE] = "from-env";
@@ -107,6 +99,9 @@ describe("credentials", () => {
     try {
       expect(resolveCredential("passed-first", TOKEN_VARIABLE, "First")).toBe(
         "passed-first",
+      );
+      expect(resolveCredential(undefined, TOKEN_VARIABLE, "First")).toBe(
+        "env-first",
       );
       expect(resolveCredential(undefined, second, "Second")).toBe("env-second");
     } finally {

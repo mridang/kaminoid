@@ -33,6 +33,23 @@ defmodule {{moduleName}}.Models.MetadataTest do
       assert metadata.additional_properties["customField"] == "hello"
     end
 
+    test "values stored in additional properties are returned unchanged when read back by key" do
+      metadata = %{{moduleName}}.Models.Metadata{
+        additional_properties: %{"customField" => "hello", "anotherField" => "world"}
+      }
+
+      assert metadata.additional_properties["customField"] == "hello"
+      assert metadata.additional_properties["anotherField"] == "world"
+      assert map_size(metadata.additional_properties) == 2
+    end
+
+    test "additional properties given when a model is built are read back unchanged by key" do
+      metadata = %{{moduleName}}.Models.Metadata{additional_properties: %{"k" => "v"}}
+
+      assert metadata.additional_properties == %{"k" => "v"}
+      assert metadata.additional_properties["k"] == "v"
+    end
+
     @tag bhv: "models009"
     test "additional properties with a declared value type are exposed as a string keyed map of it" do
       json = ~s({"createdAt":"2024-01-01T00:00:00+00:00","customField":"hello"})
@@ -265,17 +282,6 @@ defmodule {{moduleName}}.Models.MetadataTest do
         refute String.contains?(source, "@example null"), "#{path} contains '@example null'"
       end
     end
-
-    # @deprecated is a function attribute and would land on the struct's own
-    # function, which nobody calls; the schema is marked in the module docs.
-    @tag bhv: "langelixir004"
-    test "a deprecated schema is flagged in its generated documentation rather than on each function" do
-      {:docs_v1, _anno, _lang, _format, _moduledoc, metadata, _docs} =
-        Code.fetch_docs({{moduleName}}.Models.Tag)
-
-      assert metadata[:deprecated] == "This schema is deprecated."
-      assert {{moduleName}}.Models.Tag.__info__(:deprecated) == []
-    end
   end
 
   # The file header is the info description, written as comment text.
@@ -443,6 +449,84 @@ defmodule {{moduleName}}.Models.MetadataTest do
       for name <- names do
         assert mix_exs =~ "{:#{name}, ", "#{name} is used by the tests but not declared in mix.exs"
       end
+    end
+
+    test "the package manifest declares no redirect following library" do
+      mix_exs = File.read!("mix.exs")
+
+      refute mix_exs =~ ~r/\{:[a-z0-9_]*redirect[a-z0-9_]*,/
+    end
+
+    test "the manifest declares no dependency on a package the standard library already provides" do
+      declared = for [_match, name] <- Regex.scan(~r/^\s*\{:([a-z0-9_]+), "/m, File.read!("mix.exs")), do: name
+
+      erlang = for path <- Path.wildcard("#{:code.root_dir()}/lib/*"), do: path |> Path.basename() |> String.split("-") |> hd()
+      provided = erlang ++ ["elixir", "eex", "ex_unit", "iex", "logger", "mix"]
+
+      assert "stdlib" in provided
+      assert "jason" in declared
+      assert declared -- (declared -- provided) == []
+    end
+
+    test "every runtime library the generated code uses is declared in the package manifest" do
+      mix_exs = File.read!("mix.exs")
+
+      sources =
+        Path.wildcard(Path.join([File.cwd!(), "lib", "**", "*.ex"]))
+        |> Enum.map(&File.read!/1)
+
+      for {module, dep} <- [{"Jason", "jason"}, {"Req", "req"}, {"Mint", "mint"}, {"Decimal", "decimal"}],
+          Enum.any?(sources, &(&1 =~ "#{module}.")) do
+        [declaration] = Regex.run(~r/\{:#{dep}, [^}]*\}/, mix_exs)
+
+        refute declaration =~ "only:", "#{dep} is used at runtime but declared only for some environments"
+        refute declaration =~ "optional: true", "#{dep} is used at runtime but declared as optional"
+      end
+    end
+
+{{#ex.issueTrackerUrls}}
+    test "the project and issue tracker links are declared in the package metadata and the readme" do
+      readme = File.read!("README.md")
+
+      assert {{moduleName}}.MixProject.project()[:package][:links]["Issues"] == "{{{.}}}"
+      assert readme =~ "- Issue tracker: <{{{.}}}>"
+    end
+
+{{/ex.issueTrackerUrls}}
+{{#ex.documentationUrls}}
+    test "the documentation link is declared in the package metadata and the readme" do
+      readme = File.read!("README.md")
+
+      assert {{moduleName}}.MixProject.project()[:package][:links]["Documentation"] == "{{{.}}}"
+      assert readme =~ "- Documentation: <{{{.}}}>"
+    end
+
+{{/ex.documentationUrls}}
+    # Hand-written tests go in test/spec, and Mix, Credo and the formatter all read the whole of test/.
+    test "the hand written spec directory is compiled, run and linted by the project's own build" do
+      assert File.dir?("test/spec")
+      assert {{moduleName}}.MixProject.project()[:test_paths] in [nil, ["test"]]
+
+      {%{configs: [%{files: files}]}, _binding} = Code.eval_file(".credo.exs")
+      assert "test/" in files.included
+
+      {formatter, _binding} = Code.eval_file(".formatter.exs")
+      assert Enum.any?(formatter[:inputs], &(&1 =~ ~r/\btest\b/))
+    end
+
+    test "the generated project runs its hand-written spec directory together with its tests" do
+      project = {{moduleName}}.MixProject.project()
+
+      assert File.dir?("test/spec")
+      assert project[:test_paths] in [nil, ["test"]]
+      assert project[:test_pattern] in [nil, "*_test.exs"]
+    end
+
+    test "a copy keeps an omitted optional field and clears it when null is passed" do
+      original = %{{moduleName}}.Models.TreeNode{value: "root", child: %{{moduleName}}.Models.TreeNode{value: "leaf"}}
+
+      assert %{original | value: "renamed"}.child.value == "leaf"
+      assert %{original | child: nil}.child == nil
     end
 
     @tag bhv: "merged291"

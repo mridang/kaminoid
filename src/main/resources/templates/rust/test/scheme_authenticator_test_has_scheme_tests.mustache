@@ -99,6 +99,14 @@ mod {{module}} {
     }
 
     #[test]
+    fn when_a_credential_is_found_nowhere_the_missing_credential_error_names_the_variable_that_should_have_supplied_it() {
+        with_variables(&unset_all(), || {
+            let text = invalid_argument_text({{className}}::new({{{rust.bareArgumentText}}}));
+            assert_eq!(text, "The credential is required: pass it or set {{firstEnvName}}");
+        });
+    }
+
+    #[test]
     /* bhv: auth004 */
     fn an_authenticator_with_no_credential_source_is_refused_at_construction() {
         with_variables(&unset_all(), || {
@@ -241,6 +249,31 @@ mod {{module}} {
             "the passed key was not emitted"
         );
     }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn an_explicit_api_key_wins_over_the_environment_variable_and_a_key_provider_can_supply_the_key() {
+        async fn sent_keys(auth: &dyn Authenticator) -> Vec<String> {
+            let headers = auth.auth_headers().await;
+            headers.into_values().chain(auth.query_params().into_values()).chain(auth.cookie_params().into_values()).collect()
+        }
+
+        let (explicit, from_environment) = with_variables(&[("{{firstEnvName}}", Some("from-environment"))], || {
+            (
+                {{className}}::new("https://api.example.com", Some("explicit")).unwrap(),
+                {{className}}::new({{{rust.bareArgumentText}}}).unwrap(),
+            )
+        });
+        assert_eq!(sent_keys(&explicit).await, ["explicit"]);
+        assert_eq!(sent_keys(&from_environment).await, ["from-environment"]);
+
+        let provided = {{packageName}}::auth::ApiKeyAuthenticator::with_key_provider(
+            "https://api.example.com",
+            "api_key",
+            std::sync::Arc::new(|| Ok("from-provider".to_string())),
+            {{packageName}}::auth::ApiKeyLocation::Query,
+        );
+        assert_eq!(sent_keys(&provided).await, ["from-provider"]);
+    }
 {{/rust.when.isApiKey}}
 
 {{#rust.when.bearerIdOnce}}
@@ -260,6 +293,20 @@ mod {{module}} {
 {{/rust.when.bearerIdOnce}}
 
 {{#rust.when.bearerIdOnce}}
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_bearer_scheme_wrapper_uses_a_passed_token_provider_even_when_the_environment_holds_a_token() {
+        for variables in [unset_all(), set_all()] {
+            let auth = with_variables(&variables, || {
+                {{className}}::with_token_provider(
+                    "https://api.example.com",
+                    std::sync::Arc::new(|| Ok("from-provider".to_string())),
+                )
+            });
+            let headers = auth.auth_headers().await;
+            assert_eq!(headers.get("Authorization").map(|s| s.as_str()), Some("Bearer from-provider"));
+        }
+    }
+
     /// An environment variable that is set but empty counts as unset, and the refusal names it.
     #[test]
     /* bhv: auth040 */

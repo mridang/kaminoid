@@ -54,6 +54,22 @@ test('a one Of wrappers typed accessor returns the held variant and nothing for 
     expect($food->asWetFood())->toBeNull();
 })->group('unions034');
 
+test('a typed union factory accepts its own variant and refuses another type', function (): void {
+    $dry = new DryFood(weightKg: 2.5);
+
+    expect(PetFood::fromDryFood($dry)->asDryFood())->toBe($dry);
+    expect(fn (): mixed => (new \ReflectionMethod(PetFood::class, 'fromWetFood'))->invoke(null, $dry))->toThrow(\TypeError::class);
+});
+
+test('a union given a value outside its variants is refused', function (): void {
+    expect(fn (): mixed => ObjectSerializer::deserialize('"kibble"', PetTreatment::class))
+        ->toThrow(SerializationException::class);
+    expect(fn (): mixed => ObjectSerializer::deserialize(
+        '[{"drugName":"Amoxicillin"},"kibble"]',
+        '\Ds\Vector<' . PetTreatment::class . '>'
+    ))->toThrow(SerializationException::class);
+});
+
 test('the accessor of a value type variant that is not held is null rather than zero', function (): void {
     $measure = \{{modelPackage}}\DefaultsMeasure::fromString('tall');
 
@@ -72,12 +88,35 @@ test('a factory wraps its variant and only its is accessor answers true', functi
     expect($treatment->asMedication())->toBeNull();
 })->group('unions001');
 
+test('an anyOf value that holds two matching variants equals one built from a single variant with the same json', function (): void {
+    $surgery = new Surgery('P', notes: 'n');
+    $twice = new PetTreatment([$surgery, $surgery]);
+    $once = PetTreatment::fromSurgery($surgery);
+
+    expect($twice->equals($once))->toBeTrue();
+    expect($twice->hash())->toBe($once->hash());
+    expect($twice->equals(PetTreatment::fromSurgery(new Surgery('Q', notes: 'n'))))->toBeFalse();
+});
+
+test('a payload with a discriminator becomes the variant or subtype that the discriminator names', function (): void {
+    $food = PetFood::build(['foodType' => 'dry', 'weightKg' => 2.5]);
+    $vehicle = ObjectSerializer::deserialize('{"vehicleType":"car","plate":"A1","doorCount":5}', Vehicle::class);
+
+    expect(json_decode(ObjectSerializer::serialize($food), true))->toBe(['foodType' => 'dry', 'weightKg' => 2.5]);
+    expect($vehicle)->toBeInstanceOf(Car::class);
+});
+
 test('a missing discriminator raises a serialization error', function (): void {
     // Gap AU: missing discriminator field must throw, not silently wrap.
     $data = ['weightKg' => 2.5];
     expect(fn () => PetFood::build($data))
         ->toThrow(\InvalidArgumentException::class, "Missing discriminator property 'foodType' in PetFood");
 })->group('unions015');
+
+test('a discriminator set to null inside a variant payload is refused', function (): void {
+    expect(fn () => ObjectSerializer::deserialize('{"foodType":null,"weightKg":2.5}', DryFood::class))
+        ->toThrow(SerializationException::class);
+});
 
 test('an unknown discriminator value raises a serialization error', function (): void {
     // Gap AU: unknown discriminator value must throw.
@@ -100,6 +139,26 @@ test('a subtype whose discriminator key is absent is filled with the mapping def
 
     expect($food->foodType)->toBe('dry');
 })->group('unions030');
+
+test('a union wrapper built from a variant holds that exact variant', function (): void {
+    $dry = new DryFood(weightKg: 2.5);
+    $food = PetFood::fromDryFood($dry);
+
+    expect($food->getActualInstance())->toBe($dry);
+    expect($food->asDryFood())->toBe($dry);
+});
+
+test('a union wrapper built from its second variant holds that exact value', function (): void {
+    $vector = new \Ds\Vector(['a', 'b']);
+    $request = new SetPetAvatarThumbnailRequest($vector);
+
+    expect($request->getActualInstance())->toBe($vector);
+});
+
+test('an anyOf keeps its variants in declaration order and not in alphabetical order', function (): void {
+    expect((new \ReflectionClass(TreatmentRecord::class))->getConstant('VARIANT_TYPES'))
+        ->toBe([Surgery::class, Medication::class]);
+});
 
 test('a one Of wrapper built from a variant holds it and serializes it with its discriminator', function (): void {
     $dry = new DryFood(weightKg: 2.5);
@@ -260,7 +319,7 @@ test('a shared property keeps the value of the later declared variant emitted on
     expect(substr_count($serialized, '"notes"'))->toBe(1);
 })->group('unions002');
 
-test('an any Of variant with only numeric additional properties serializes as an object', function (): void {
+test('a union of variants with only numeric additional properties serializes as a JSON object', function (): void {
     /** @var \Ds\Map<string, string> $firstExtra */
     $firstExtra = new \Ds\Map(['0' => 'x']);
     $first = (new Metadata())->withAdditionalProperties($firstExtra);
@@ -527,12 +586,15 @@ test('a discriminator value set on a subtype is written as given not replaced by
     expect($decoded['foodType'] ?? null)->toBe('custom');
 })->group('unions043');
 
-test('a payload that breaks a variants schema is not accepted as that variant and fails', function (array $data): void {
-    expect(fn () => PetFood::build($data))->toThrow(\Exception::class);
-})->group('misc045')->with([
-    'missing required field' => [['foodType' => 'dry']],
-    'field of the wrong type' => [['foodType' => 'dry', 'weightKg' => 'heavy']],
-]);
+test('a payload that breaks a variants schema is not accepted as that variant and fails', function (): void {
+    foreach ([['foodType' => 'dry'], ['foodType' => 'dry', 'weightKg' => 'heavy']] as $data) {
+        expect(fn () => PetFood::build($data))->toThrow(\Exception::class);
+    }
+
+    $json = '{"procedureName":"Spay","durationMinutes":"forty-five"}';
+    expect(fn (): mixed => ObjectSerializer::deserialize($json, PetTreatment::class))
+        ->toThrow(\{{invokerPackage}}\Errors\SerializationException::class);
+})->group('misc045');
 
 test('unions with equal content compare and hash equally and unequal content compares unequal', function (): void {
     $a = PetTreatment::build(['drugName' => 'Amoxicillin', 'dosage' => '500mg']);
@@ -578,7 +640,7 @@ test('a union prints the value it holds rather than its type name', function ():
         ->toContain('weightKg=1.5');
 })->group('merged211');
 
-test('two union variants of one type have numbered factories and accessors', function (): void {
+test('two union variants of the same type each have their own factory and accessor', function (): void {
     $code = \{{modelPackage}}\IdOrCode::fromString2('a1');
 
     expect($code->isString2())->toBeTrue();
@@ -597,10 +659,12 @@ test('a binary value or a list of binary values is written as a list of base64 t
 })->group('misc049');
 
 test('a union wrapper serializes to the bare variant payload and reading it back restores the value', function (): void {
-    $medication = new \{{modelPackage}}\Medication('Amoxicillin', notes: 'from-medication');
+    $medication = new \{{modelPackage}}\Medication('Amoxicillin', dosage: '500mg', notes: 'from-medication');
     $treatment = \{{modelPackage}}\PetTreatment::fromMedication($medication);
 
     $serialized = ObjectSerializer::serialize($treatment);
+    expect($serialized)->not->toContain('actualInstance');
+    expect($serialized)->toContain('Amoxicillin');
 
     expect(json_decode($serialized, true))->toBe(json_decode(ObjectSerializer::serialize($medication), true));
     $restored = ObjectSerializer::deserialize($serialized, \{{modelPackage}}\PetTreatment::class);
@@ -608,6 +672,12 @@ test('a union wrapper serializes to the bare variant payload and reading it back
     $restoredMedication = $restored?->getActualInstance();
     expect($restoredMedication->drugName)->toBe('Amoxicillin');
 })->group('misc292');
+
+test('strings in a merged anyOf variant are written verbatim without HTML escaping', function (): void {
+    $treatment = PetTreatment::fromMedication(new Medication('a<b>&c'));
+
+    expect(ObjectSerializer::serialize($treatment))->toBe('{"drugName":"a<b>&c"}');
+});
 
 test('a subtype payload without its discriminator decodes as the variant its mapping names', function (): void {
     $data = ['foodType' => 'dry', 'weightKg' => 2.5];

@@ -537,6 +537,20 @@ class PetApiTest {
     }
 
     @Test
+    @DisplayName("a binary download declares a byte stream as its result type")
+    void aBinaryDownloadDeclaresAByteStreamAsItsResultType() throws Exception {
+        assertThat(PetApi.class.getMethod("getPetAvatar", Long.class, {{apiPackage}}.options.GetPetAvatarOptions.class).getReturnType())
+                .isEqualTo(ByteStream.class);
+        assertThat(PetApi.class.getMethod("downloadPetDocument", Long.class, Long.class).getReturnType())
+                .isEqualTo(ByteStream.class);
+        assertThat(PetApi.class.getMethod("getPetPhoto", Long.class, Long.class).getReturnType())
+                .isEqualTo(ByteStream.class);
+        String result = PetApi.class.getMethod("getPetAvatarWithHttpInfo", Long.class, {{apiPackage}}.options.GetPetAvatarOptions.class)
+                .getGenericReturnType().getTypeName();
+        assertThat(result).endsWith("ApiResult<" + ByteStream.class.getName() + ">");
+    }
+
+    @Test
     @Tag("serialization860")
     @DisplayName("a binary result keeps the bytes of a JSON body and only a JSON string is base64 decoded")
     void binaryResultKeepsTheBytesOfAJsonBodyAndOnlyAJsonStringIsBase64Decoded() throws Exception {
@@ -762,6 +776,20 @@ class PetApiTest {
 
         petApi.getPetByName("a..b", new GetPetByNameOptions("cats", "corr-1"));
         assertThat(capturing.capturedUrl).startsWith("http://localhost/pet/byName/a..b?");
+    }
+
+    @Test
+    @DisplayName("a path value containing replacement patterns is inserted literally")
+    void aPathValueContainingReplacementPatternsIsInsertedLiterally() throws Exception {
+        for (String name : List.of("a$&b", "US$$", "x$'y", "$1")) {
+            CapturingApiClient capturing = new CapturingApiClient();
+            PetApi petApi = new PetApi(capturing,
+                    Configuration.builder().baseUrl("http://localhost").build());
+
+            petApi.getPetByName(name, new GetPetByNameOptions("sample", "sample-correlation"));
+
+            assertThat(capturing.capturedUrl).contains("/pet/byName/" + name + "?");
+        }
     }
 
     @Test
@@ -1008,8 +1036,8 @@ class PetApiTest {
      * violation under test; NullAway forbids it by design. */
     @SuppressWarnings("NullAway")
     @Tag("langjava064")
-    @DisplayName("a null path parameter beside a null required options object is the first violation reported")
-    void nullPathParameterBesideANullRequiredOptionsObjectIsTheFirstViolationReported() {
+    @DisplayName("a missing required options object or body names the first required field")
+    void aMissingRequiredOptionsObjectOrBodyNamesTheFirstRequiredField() {
         CapturingApiClient capturing = new CapturingApiClient();
         Configuration config = Configuration.builder().baseUrl("http://localhost").build();
         PetApi petApi = new PetApi(capturing, config);
@@ -1503,6 +1531,35 @@ class PetApiTest {
     }
 
     @Test
+    @DisplayName("a caller supplied reader used as an upload part sends exactly its bytes")
+    void callerSuppliedReaderUsedAsAnUploadPartSendsExactlyItsBytes() throws Exception {
+        final byte[][] capturedBody = new byte[1][];
+        ChasmContainer.Mount server = ChasmContainer.mount(exchange -> {
+            capturedBody[0] = exchange.getRequestBody().readAllBytes();
+            byte[] responseBytes = "[]".getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, responseBytes.length);
+            exchange.getResponseBody().write(responseBytes);
+            exchange.getResponseBody().close();
+        });
+        try {
+            PetApi petApi = new PetApi(new DefaultApiClient(),
+                    Configuration.builder().baseUrl(server.url()).build());
+            InputStream photo = new ByteArrayInputStream("in-memory-photo".getBytes(StandardCharsets.UTF_8));
+
+            petApi.addPetPhotos(1L, new AddPetPhotosOptions(
+                    List.of(BodySource.once(photo)), PhotoMetadata.builder().build()));
+
+            assertNotNull(capturedBody[0]);
+            assertThat(new String(capturedBody[0], StandardCharsets.ISO_8859_1))
+                    .contains("name=\"files\"")
+                    .contains("\r\n\r\nin-memory-photo\r\n");
+        } finally {
+            server.close();
+        }
+    }
+
+    @Test
     @Tag("operations073")
     @DisplayName("set pet avatar streams raw bytes with declared content type")
     void setPetAvatarStreamsRawBytesWithDeclaredContentType() throws Exception {
@@ -1821,6 +1878,35 @@ class PetApiTest {
     }
 
     @Test
+    @DisplayName("a per operation server resolves its variables into the request URL")
+    void perOperationServerResolvesItsVariablesIntoTheRequestURL() throws Exception {
+        CapturingApiClient capturing = new CapturingApiClient();
+        PetApi petApi = new PetApi(capturing,
+                Configuration.builder().baseUrl("http://localhost").build());
+
+        Pet result = petApi.getStagingPetInfo(1L, new PetApi.GetStagingPetInfoServer.StagingServer(
+                PetApi.GetStagingPetInfoServer.Environment.SANDBOX,
+                PetApi.GetStagingPetInfoServer.Version.V2), null);
+
+        assertNotNull(result);
+        assertThat(capturing.capturedUrl)
+                .isEqualTo("https://sandbox.example.com/api/v2/pet/1/staging");
+    }
+
+    @Test
+    @DisplayName("a call with a null required form field raises an argument error naming the field")
+    void callWithANullRequiredFormFieldRaisesAnArgumentErrorNamingTheField() {
+        CapturingApiClient capturing = new CapturingApiClient();
+        PetApi petApi = new PetApi(capturing,
+                Configuration.builder().baseUrl("http://localhost").build());
+
+        assertThatThrownBy(() -> petApi.addPetPhotos(1L,
+                        new AddPetPhotosOptions(List.of(BodySource.of(new byte[] {1})), null)))
+                .isExactlyInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Missing the required parameter 'metadata' when calling PetApi.addPetPhotos");
+    }
+
+    @Test
     @Tag("operations083")
     @DisplayName("the generated staging server variant resolves its variables into the request URL")
     void theGeneratedStagingServerVariantResolvesItsVariablesIntoTheRequestURL() throws Exception {
@@ -2032,6 +2118,23 @@ class PetApiTest {
                 .isExactlyInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Missing the required parameter 'session' when calling PetApi.getPetSummary");
         assertThat(recording.capturedUrl).isNull();
+    }
+
+    @Test
+    @DisplayName("a cookie value with a character outside the legal set is refused before any request")
+    void cookieValueWithACharacterOutsideTheLegalSetIsRefusedBeforeAnyRequest() {
+        for (String value : List.of("a b", "a;b", "a,b", "a\"b", "a\\b", "caf\u00e9")) {
+            SummaryRecording recording = new SummaryRecording();
+            PetApi petApi = new PetApi(recording,
+                    Configuration.builder().baseUrl("http://localhost").build());
+
+            assertThatThrownBy(() -> petApi.getPetSummary(
+                            1L, LocalDate.of(2024, 1, 15),
+                            new {{apiPackage}}.options.GetPetSummaryOptions(value)))
+                    .as(value)
+                    .isExactlyInstanceOf(IllegalArgumentException.class);
+            assertThat(recording.capturedUrl).as(value).isNull();
+        }
     }
 
     @Test
@@ -2349,11 +2452,48 @@ class PetApiTest {
     }
 
     @Test
+    @DisplayName("operation prose is the doc comment directly attached to the operation method")
+    void operationProseIsTheDocCommentDirectlyAttachedToTheOperationMethod() throws java.io.IOException {
+        String source = java.nio.file.Files.readString(java.nio.file.Path.of(
+                "src/main/java", "{{apiPackage}}".replace('.', '/'), "PetApiInterface.java"));
+        for (String name : List.of("addPet", "getPetById", "findPetsByStatus")) {
+            assertThat(source).containsPattern(
+                    "\\*/\\s+(?:@Deprecated\\s+)?(?:default )?[\\w<>.]+ " + name + "\\(");
+        }
+    }
+
+    @Test
     @Tag("merged250")
     @DisplayName("operation prose from the spec reaches the generated doc comment verbatim.")
     void operationProseFromTheSpecReachesTheGeneratedDocCommentVerbatim() throws java.io.IOException {
         assertThat(petApiProse()).contains("Get a {@literal <}plain{@literal >} \"text\" summary {@literal &} it's short");
         assertThat(petApiProse()).contains("Returns '''plain''' text for /pets/#{id} and");
+    }
+
+    @Test
+    @DisplayName("operation prose is the doc comment directly attached to the operation")
+    void operationProseIsTheDocCommentDirectlyAttachedToTheOperation() throws java.io.IOException {
+        List<java.nio.file.Path> files;
+        try (java.util.stream.Stream<java.nio.file.Path> listed =
+                java.nio.file.Files.list(java.nio.file.Path.of("src/main/java", "{{apiPackage}}".replace('.', '/')))) {
+            files = listed.filter(p -> p.toString().endsWith(".java")).toList();
+        }
+        assertThat(files).isNotEmpty();
+        for (java.nio.file.Path file : files) {
+            List<String> lines = java.nio.file.Files.readAllLines(file);
+            for (int index = 0; index < lines.size() - 1; index++) {
+                if (lines.get(index).trim().endsWith("*/")) {
+                    assertThat(lines.get(index + 1).isBlank())
+                            .as(file.getFileName() + ":" + (index + 1) + " doc comment is followed by a blank line")
+                            .isFalse();
+                }
+                if (lines.get(index).trim().startsWith("@")) {
+                    assertThat(lines.get(index + 1).trim())
+                            .as(file.getFileName() + ":" + (index + 1) + " doc comment follows an annotation")
+                            .doesNotStartWith("/**");
+                }
+            }
+        }
     }
 
     @Test
@@ -2809,6 +2949,23 @@ class PetApiTest {
         assertThatThrownBy(() -> petApi.getPetSummary(7L, null, null))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("asOf");
+        assertThat(sends[0]).isZero();
+    }
+
+    @Test
+    @DisplayName("a body that cannot be serialized is refused before sending and the error never quotes its values")
+    void aBodyThatCannotBeSerializedIsRefusedBeforeSendingAndTheErrorNeverQuotesItsValues() {
+        int[] sends = new int[1];
+        ApiClient counting = (method, url, headers, body) -> {
+            sends[0]++;
+            return new ApiHttpResponse(200, "", ApiHttpResponse.ResponseHeaders.empty());
+        };
+        PetApi petApi = new PetApi(counting, Configuration.builder().baseUrl("http://localhost").build());
+        Pet pet = Pet.builder().name("secret-value").photoUrls(Set.of())
+                .location(new {{modelPackage}}.GeoPoint(Double.NaN, 2.25, "north")).build();
+        assertThatThrownBy(() -> petApi.addPet(pet))
+                .isInstanceOf({{invokerPackage}}.errors.SerializationException.class)
+                .satisfies(refused -> assertThat(refused.toString()).doesNotContain("secret-value"));
         assertThat(sends[0]).isZero();
     }
 
@@ -3415,5 +3572,58 @@ class PetApiTest {
 
         assertThatThrownBy(() -> new PetApi(transport, config).findPetsByStatus()).isSameAs(refusal);
         assertThat(sent).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a required path parameter is marked as required in the operation's documentation")
+    void aRequiredPathParameterIsMarkedAsRequiredInTheOperationsDocumentation() throws java.io.IOException {
+        assertThat(petApiProse()).contains(
+                "@param asOf Summary date, sent as a matrix-style path segment (required)");
+    }
+
+    @Test
+    @DisplayName("an operation naming only undeclared schemes is served by the default authenticator")
+    void anOperationNamingOnlyUndeclaredSchemesIsServedByTheDefaultAuthenticator() throws Exception {
+        Map<String, String> sent = new HashMap<>();
+        ApiClient recording = (method, url, headers, body) -> {
+            sent.putAll(headers);
+            return new ApiHttpResponse(200, "{\"drugName\":\"m\"}",
+                    ApiHttpResponse.ResponseHeaders.of(Map.of("Content-Type", List.of("application/json"))));
+        };
+        PetApi petApi = new PetApi(recording,
+                Configuration.builder().baseUrl("http://localhost").build(),
+                new PetStoreBearerAuthenticator("http://localhost", "default"),
+                Map.of("petStoreBearer", new PetStoreBearerAuthenticator("http://localhost", "b")));
+
+        petApi.addPetTreatment(1L, new {{modelPackage}}.PetTreatment(new {{modelPackage}}.Medication("m")));
+
+        assertThat(sent.get("Authorization")).isEqualTo("Bearer default");
+    }
+
+    @Test
+    @DisplayName("an operation takes no base URL argument of its own")
+    void anOperationTakesNoBaseUrlArgumentOfItsOwn() {
+        var variants = java.util.Arrays.stream(PetApi.class.getMethods())
+                .filter(method -> method.getName().startsWith("findPetsByStatus"))
+                .toList();
+
+        assertThat(variants).isNotEmpty();
+        assertThat(variants).allSatisfy(method -> assertThat(method.getParameterTypes())
+                .allMatch(type -> type == FindPetsByStatusOptions.class));
+        assertThat(java.util.Arrays.stream(FindPetsByStatusOptions.class.getMethods())
+                .map(java.lang.reflect.Method::getName)).doesNotContain("baseUrl");
+    }
+
+    @Test
+    @DisplayName("a request to the multi-server operation goes to the chosen regional server")
+    void aRequestToTheMultiServerOperationGoesToTheChosenRegionalServer() throws Exception {
+        CapturingApiClient capturing = new CapturingApiClient();
+        PetApi petApi = new PetApi(capturing,
+                Configuration.builder().baseUrl("http://localhost").build());
+
+        petApi.getMultiServerPetInfo(7L, new PetApi.GetMultiServerPetInfoServer.Regional(
+                PetApi.GetMultiServerPetInfoServer.RegionalRegion.AP), null);
+
+        assertThat(capturing.capturedUrl).isEqualTo("https://ap.example.com/v1/pet/7/multi");
     }
 }

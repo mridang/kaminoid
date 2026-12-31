@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"cloud.google.com/go/civil"
+	"github.com/shopspring/decimal"
 
 	pkgerrors "petstore/pkg/errors"
 	"petstore/pkg/models"
@@ -127,6 +128,10 @@ func TestValueSerializer_AQueryParameterWhoseValueIsEmptyOrUnsetProducesNoQueryE
 	if got := buildQueryStringOrdered(query, []string{"unset", "tags", "q"}); got != "q=" {
 		t.Errorf("expected only the explicit empty string as q=, got %q", got)
 	}
+	var colors *[]string
+	if _, ok := toStringSlice(colors); ok {
+		t.Error("expected nil *[]string to report not-an-array")
+	}
 }
 
 // bhv: serializationparam044
@@ -195,6 +200,9 @@ func TestValueSerializer_ASetParameterIsExpandedLikeAList(t *testing.T) {
 	items, ok := serializeValue(set, "query", "array", "multi").([]string)
 	if !ok || len(items) != 2 || items[0] != "a" || items[1] != "b" {
 		t.Errorf("expected the Set to expand to [a b] for multi, got %v", items)
+	}
+	if got := serializeStyled("color", set, "query", "array", "", "form", true); !reflect.DeepEqual(got, []string{"a", "b"}) {
+		t.Errorf("expected the Set to expand to [a b] for an exploded form, got %v", got)
 	}
 }
 
@@ -386,6 +394,18 @@ func TestValueSerializer_ArrayOfBooleansStringifiesElements(t *testing.T) {
 	result := serializeValue([]any{true, false}, "query", "array", "csv")
 	if result != "true,false" {
 		t.Errorf("expected 'true,false', got %v", result)
+	}
+}
+
+func TestValueSerializer_AListOfStringsInAMultiFormatQueryStaysAListOfTheSameStrings(t *testing.T) {
+	t.Parallel()
+	result := serializeValue([]string{"a", "b"}, "query", "array", "multi")
+	items, ok := result.([]string)
+	if !ok {
+		t.Fatalf("expected []string for multi collection format, got %T", result)
+	}
+	if len(items) != 2 || items[0] != "a" || items[1] != "b" {
+		t.Errorf("expected [a b], got %v", items)
 	}
 }
 
@@ -761,7 +781,7 @@ func TestValueSerializer_PipeDelimitedScalarReturnsStringifiedValue(t *testing.T
 type myColorEnum string
 
 // bhv: langgo106
-func TestValueSerializer_ValueSerializerSerializeStyledPipeDelimitedPointerToSlice(t *testing.T) {
+func TestValueSerializer_AnArrayJoinsWithPipeForPipes(t *testing.T) {
 	t.Parallel()
 	colors := []string{"blue", "black"}
 	// *[]string is the shape of an OPTIONAL array query param.
@@ -772,10 +792,16 @@ func TestValueSerializer_ValueSerializerSerializeStyledPipeDelimitedPointerToSli
 	if s, ok := result.(string); ok && strings.Contains(s, "[") {
 		t.Errorf("pointer-to-slice serialized as Go debug blob, got %q", s)
 	}
+	// *[]EnumType: an optional array of a named enum needs both the deref and the
+	// per-element reflection.
+	enums := []myColorEnum{"blue", "black"}
+	if got := serializeStyled("colors", &enums, "query", "array", "pipes", "pipeDelimited", false); got != "blue|black" {
+		t.Errorf("expected 'blue|black' from *[]EnumType, got %v", got)
+	}
 }
 
 // bhv: langgo107
-func TestValueSerializer_ValueSerializerSerializeStyledSpaceDelimitedPointerToSlice(t *testing.T) {
+func TestValueSerializer_ASpaceDelimitedArrayJoinsWithSpace(t *testing.T) {
 	t.Parallel()
 	sizes := []string{"S", "M"}
 	result := serializeStyled("sizes", &sizes, "query", "array", "ssv", "spaceDelimited", false)
@@ -785,7 +811,7 @@ func TestValueSerializer_ValueSerializerSerializeStyledSpaceDelimitedPointerToSl
 }
 
 // bhv: langgo108
-func TestValueSerializer_ValueSerializerSerializeStyledFormExplodePointerToSliceReturnsList(t *testing.T) {
+func TestValueSerializer_AFormArrayWithExplodeTrueReturnsAList(t *testing.T) {
 	t.Parallel()
 	colors := []string{"blue", "black"}
 	result := serializeStyled("colors", &colors, "query", "array", "", "form", true)
@@ -799,25 +825,13 @@ func TestValueSerializer_ValueSerializerSerializeStyledFormExplodePointerToSlice
 }
 
 // bhv: langgo109
-func TestValueSerializer_ValueSerializerSerializeStyledFormTypedEnumSlice(t *testing.T) {
+func TestValueSerializer_AnArrayOfEnumValuesInFormStyleJoinsTheWireValuesWithCommas(t *testing.T) {
 	t.Parallel()
 	colors := []myColorEnum{"blue", "black"}
 	// A slice of a named element type must reflect per-element, not %v the slice.
 	result := serializeStyled("colors", colors, "query", "array", "", "form", false)
 	if result != "blue,black" {
 		t.Errorf("expected 'blue,black' from typed enum slice, got %v", result)
-	}
-}
-
-// bhv: langgo110
-func TestValueSerializer_ValueSerializerSerializeStyledPipeDelimitedPointerToTypedEnumSlice(t *testing.T) {
-	t.Parallel()
-	colors := []myColorEnum{"blue", "black"}
-	// *[]EnumType — optional array of a named enum: both deref and per-element
-	// reflection must engage.
-	result := serializeStyled("colors", &colors, "query", "array", "pipes", "pipeDelimited", false)
-	if result != "blue|black" {
-		t.Errorf("expected 'blue|black' from *[]EnumType, got %v", result)
 	}
 }
 
@@ -848,7 +862,7 @@ func TestValueSerializer_SerializeStyledWritesASimpleStyleObjectAsAHeaderList(t 
 }
 
 // bhv: langgo111
-func TestValueSerializer_ValueSerializerSerializeStyledPathPointerToSliceArray(t *testing.T) {
+func TestValueSerializer_AMatrixArrayWithExplodeFalseJoinsWithComma(t *testing.T) {
 	t.Parallel()
 	colors := []string{"red", "green"}
 	// Styled path-array branch must also dereference the pointer and encode
@@ -864,7 +878,7 @@ func TestValueSerializer_ValueSerializerSerializeStyledPathPointerToSliceArray(t
 // non-arrays so the caller omits the param rather than emitting a bogus value.
 
 // bhv: langgo112
-func TestValueSerializer_ValueSerializerToStringSlicePointerToSlice(t *testing.T) {
+func TestValueSerializer_AnArrayReturnsAListForMulti(t *testing.T) {
 	t.Parallel()
 	colors := []string{"blue", "black"}
 	items, ok := toStringSlice(&colors)
@@ -876,17 +890,8 @@ func TestValueSerializer_ValueSerializerToStringSlicePointerToSlice(t *testing.T
 	}
 }
 
-// bhv: langgo113
-func TestValueSerializer_ValueSerializerToStringSliceNilPointerIsNotArray(t *testing.T) {
-	t.Parallel()
-	var colors *[]string
-	if _, ok := toStringSlice(colors); ok {
-		t.Error("expected nil *[]string to report not-an-array")
-	}
-}
-
 // bhv: langgo114
-func TestValueSerializer_ValueSerializerToStringSliceTypedEnumSlice(t *testing.T) {
+func TestValueSerializer_AnArrayOfEnumValuesInTheMultiFormatReturnsAListOfTheWireValues(t *testing.T) {
 	t.Parallel()
 	items, ok := toStringSlice([]myColorEnum{"blue", "black"})
 	if !ok {
@@ -915,6 +920,16 @@ func TestValueSerializer_AnArrayOfDateValuesIsWrittenWithEachElementAsYYYYMMDD(t
 	}
 	if got := serializeValue(days, "query", "array", "csv"); got != "2024-01-15,2024-02-01" {
 		t.Errorf("expected '2024-01-15,2024-02-01', got %v", got)
+	}
+	want := []string{"2024-01-15", "2024-02-01"}
+	if got := serializeValue(days, "query", "array", "multi"); !reflect.DeepEqual(got, want) {
+		t.Errorf("expected %v for multi, got %v", want, got)
+	}
+	if got := serializeStyled("d", days, "query", "array", "", "form", true); !reflect.DeepEqual(got, want) {
+		t.Errorf("expected %v for an exploded form, got %v", want, got)
+	}
+	if got := serializeValue(days, "header", "array", ""); got != "2024-01-15,2024-02-01" {
+		t.Errorf("expected '2024-01-15,2024-02-01' in a header, got %v", got)
 	}
 }
 
@@ -1835,5 +1850,121 @@ func TestValueSerializer_ATildeInEachElementOfAStyledArrayIsKeptLiteral(t *testi
 	}
 	if got := fmt.Sprint(written); !strings.Contains(got, "a~b") || !strings.Contains(got, "c~d") {
 		t.Errorf("expected the tilde of each element to stay literal, got %q", got)
+	}
+}
+
+func TestValueSerializer_ASpaceSeparatedQueryArrayKeepsAnEmptySlotForANullElement(t *testing.T) {
+	t.Parallel()
+	result := serializeValue([]any{"a", nil, "b"}, "query", "array", "ssv")
+	if result != "a  b" {
+		t.Errorf("expected 'a  b', got %v", result)
+	}
+}
+
+func TestValueSerializer_AnObjectParameterInEveryStyleIsWrittenAsItsExplodeSettingDefines(t *testing.T) {
+	t.Parallel()
+	criteria := struct {
+		Color    string `json:"color"`
+		MinCount int    `json:"min_count"`
+	}{"red", 3}
+	for _, test := range []struct {
+		style    string
+		explode  bool
+		expected string
+	}{
+		{"simple", false, "color,red,min_count,3"},
+		{"simple", true, "color=red,min_count=3"},
+		{"matrix", false, ";criteria=color,red,min_count,3"},
+		{"matrix", true, ";color=red;min_count=3"},
+		{"label", false, ".color,red,min_count,3"},
+		{"label", true, ".color=red.min_count=3"},
+		{"pipeDelimited", false, "color|red|min_count|3"},
+		{"spaceDelimited", false, "color red min_count 3"},
+	} {
+		if got := serializeStyled("criteria", criteria, "header", "styledCriteria", "", test.style, test.explode); got != test.expected {
+			t.Errorf("%s explode=%v: expected %q, got %v", test.style, test.explode, test.expected, got)
+		}
+	}
+}
+
+func TestValueSerializer_ADateOnlyCookieValueIsWrittenAsABareDate(t *testing.T) {
+	t.Parallel()
+	day := civil.Date{Year: 2024, Month: time.January, Day: 1}
+	if result := serializeStyled("c", day, "cookie", "string", "", "form", true); result != "2024-01-01" {
+		t.Errorf("expected 2024-01-01, got %v", result)
+	}
+}
+
+func TestValueSerializer_AnExactDecimalQueryParameterIsWrittenWithEveryDigit(t *testing.T) {
+	t.Parallel()
+	fee := decimal.RequireFromString("10.12345678901234567890123")
+	if got := serializeStyled("maxFee", fee, "query", "number", "", "form", true); got != "10.12345678901234567890123" {
+		t.Errorf("expected every digit, got %v", got)
+	}
+}
+
+func TestValueSerializer_ADeepObjectParameterBuiltFromAModelWritesEachPropertyUnderItsOwnNameInBrackets(t *testing.T) {
+	t.Parallel()
+	type kennel struct {
+		ID   *int32  `json:"id,omitempty"`
+		Name *string `json:"name,omitempty"`
+	}
+	id := int32(3)
+	name := "Dogs"
+	result, err := serializeDeepObject("filter", &kennel{ID: &id, Name: &name})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if want := (queryPairs{{"filter[id]", "3"}, {"filter[name]", "Dogs"}}); !reflect.DeepEqual(result, want) {
+		t.Errorf("expected %v, got %v", want, result)
+	}
+}
+
+func TestValueSerializer_ADateTimeValueKeepsItsInstantWhenConvertedToAndFromTheDateType(t *testing.T) {
+	t.Parallel()
+	utc, err := time.Parse(time.RFC3339, "2024-01-01T12:30:45Z")
+	if err != nil {
+		t.Fatalf("reference instant must parse: %v", err)
+	}
+	wrapped := models.DateTime(utc)
+	if back := time.Time(wrapped); !back.Equal(utc) {
+		t.Errorf("expected the instant %v back from the date-time, got %v", utc, back)
+	}
+	if got := wrapped.Time().Unix(); got != utc.Unix() {
+		t.Errorf("expected the Unix instant %d, got %d", utc.Unix(), got)
+	}
+}
+
+func TestValueSerializer_DeepObjectPairsFollowDeclarationOrderForAModelAndAscendingKeyOrderForAMap(t *testing.T) {
+	t.Parallel()
+	type deepFilter struct {
+		Size  *string `json:"size,omitempty"`
+		Color *string `json:"color,omitempty"`
+		Brand *string `json:"brand,omitempty"`
+		Age   *int32  `json:"age,omitempty"`
+	}
+	size, brand, age := "large", "acme", int32(3)
+	model, err := serializeDeepObject("filter", &deepFilter{Size: &size, Brand: &brand, Age: &age})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if want := (queryPairs{{"filter[size]", "large"}, {"filter[brand]", "acme"}, {"filter[age]", "3"}}); !reflect.DeepEqual(model, want) {
+		t.Errorf("expected the model pairs in declaration order %v, got %v", want, model)
+	}
+
+	mapped, err := serializeDeepObject("filter", map[string]string{"size": "SIZE", "color": "COLOR", "brand": "BRAND", "age": "AGE"})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if want := (queryPairs{{"filter[age]", "AGE"}, {"filter[brand]", "BRAND"}, {"filter[color]", "COLOR"}, {"filter[size]", "SIZE"}}); !reflect.DeepEqual(mapped, want) {
+		t.Errorf("expected the map pairs in ascending key order %v, got %v", want, mapped)
+	}
+
+	listed, err := serializeDeepObject("expand", []string{"a", "b"})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if want := (queryPairs{{"expand[0]", "a"}, {"expand[1]", "b"}}); !reflect.DeepEqual(listed, want) {
+		t.Errorf("expected the list pairs keyed by index %v, got %v", want, listed)
 	}
 }

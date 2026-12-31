@@ -79,7 +79,7 @@ describe Petstore::Client::CallHook do
   end
 
   # bhv: langruby023
-  it 'the values describing a call are exposed as frozen values' do
+  it 'the call information and the outcome given to a call hook cannot be changed' do
     _(info.operation_id).must_equal 'getItem'
     _(info.http_method).must_equal 'GET'
     _(info.url_template).must_equal '/items/{id}'
@@ -157,5 +157,9 @@ describe Petstore::Client::CallHook do
   it 'a chain of no hooks does nothing' do
     # No hook gives an observer, so the chain gives none (merged018).
     _(Petstore::Client::CallHook.chain.start(info, {})).must_be_nil
+  end
+
+  it 'a chain of call hooks is itself a call hook' do
+    _(Petstore::Client::CallHook.chain).must_respond_to :start
   end
 end

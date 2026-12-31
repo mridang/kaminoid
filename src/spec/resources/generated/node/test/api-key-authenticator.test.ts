@@ -546,6 +546,39 @@ describe("ApiKeyAuthenticator", () => {
       );
       expect(passed.getAuthHeaders()).toEqual({ "X-Api-Key": "explicit" });
     });
+
+    it("an explicit API key wins over the environment variable and a key provider can supply the key", async () => {
+      process.env[variable] = "from-environment";
+      expect(
+        new ApiKeyAuthenticator(
+          "https://api.example.com",
+          "X-Api-Key",
+          "explicit",
+          ApiKeyLocation.HEADER,
+        ).getAuthHeaders(),
+      ).toEqual({
+        "X-Api-Key": "explicit",
+      });
+      expect(
+        new ApiKeyAuthenticator(
+          "https://api.example.com",
+          "X-Api-Key",
+          undefined,
+          ApiKeyLocation.HEADER,
+        ).getAuthHeaders(),
+      ).toEqual({
+        "X-Api-Key": "from-environment",
+      });
+      const provided = new ApiKeyAuthenticator(
+        "https://api.example.com",
+        "X-Api-Key",
+        async () => "from-provider",
+        ApiKeyLocation.HEADER,
+      );
+      expect(await provided.getAuthHeadersAsync()).toEqual({
+        "X-Api-Key": "from-provider",
+      });
+    });
   });
 
   // bhv: auth031

@@ -29,6 +29,16 @@ public class ApiKeyAuthenticatorTest
         Assert.Equal("abc123", headers["X-API-Key"]);
     }
 
+    [Fact(DisplayName = "generated scheme wrappers emit their key at their declared location only")]
+    public void GeneratedSchemeWrappersEmitTheirKeyAtTheirDeclaredLocationOnly()
+    {
+        var auth = new ApiKeyQueryAuthenticator("https://api.example.com", "k1");
+
+        Assert.Equal(new Dictionary<string, string> { ["api_key"] = "k1" }, auth.GetQueryParams());
+        Assert.Empty(auth.GetAuthHeaders());
+        Assert.Empty(auth.GetCookieParams());
+    }
+
     [Fact(DisplayName = "the query location accepts a non-ASCII API key")]
     [Trait("bhv", "authapikey009")]
     public void TheQueryLocationAcceptsANonAsciiApiKey()

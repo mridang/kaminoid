@@ -394,9 +394,20 @@ class ClientTest {
     }
 
     @Test
+    @DisplayName("a token provider is called for every request and wins over the environment token")
+    fun aTokenProviderIsCalledForEveryRequestAndWinsOverTheEnvironmentToken() {
+        var calls = 0
+        withEnvironment(mapOf("{{envTokenVariable}}" to "env-token")) {
+            val auth = BearerAuthenticator("https://explicit.example.com", tokenProvider = { calls += 1; "provided-$calls" })
+            assertEquals(mapOf("Authorization" to "Bearer provided-1"), runBlocking { auth.getAuthHeaders() })
+            assertEquals(mapOf("Authorization" to "Bearer provided-2"), runBlocking { auth.getAuthHeaders() })
+        }
+    }
+
+    @Test
     @Tag("langkotlin015")
-    @DisplayName("the built artifact declares a stable module name for consumers to depend on")
-    fun theBuiltArtifactDeclaresAStableModuleNameForConsumersToDependOn() {
+    @DisplayName("the package manifest declares a valid package name")
+    fun thePackageManifestDeclaresAValidPackageName() {
         val build = java.io.File("build.gradle.kts").readText()
         assertTrue(build.contains("\"Automatic-Module-Name\" to \"{{invokerPackage}}\""))
     }
@@ -479,6 +490,29 @@ class ClientTest {
 {{#kotlinClient.schemes}}
         assertNotNull({{{scheme.authPackage}}}.{{scheme.className}}::class.java)
 {{/kotlinClient.schemes}}
+    }
+
+    @Test
+    @DisplayName("each security scheme credential is optional and is passed only by its name")
+    fun eachSecuritySchemeCredentialIsOptionalAndIsPassedOnlyByItsName() {
+        {{clientClassName}}("https://api.example.com").close()
+{{#kotlinClient.schemes}}
+        {{clientClassName}}("https://api.example.com", {{{scheme.argName}}} = null).close()
+{{/kotlinClient.schemes}}
+    }
+
+    @Test
+    @DisplayName("every scheme authenticator is exported from the package entry point and builds on its base authenticator")
+    fun everySchemeAuthenticatorIsExportedFromThePackageEntryPointAndBuildsOnItsBaseAuthenticator() {
+        for (wrapper in listOf<Class<*>>(
+{{#kotlinClient.schemes}}
+            {{{scheme.authPackage}}}.{{scheme.className}}::class.java,
+{{/kotlinClient.schemes}}
+        )) {
+            assertTrue(java.lang.reflect.Modifier.isPublic(wrapper.modifiers), wrapper.name)
+            // A wrapper extends the authenticator of its scheme type, which extends the common base.
+            assertEquals({{invokerPackage}}.auth.BaseAuthenticator::class.java, wrapper.superclass.superclass, wrapper.name)
+        }
     }
 
 {{/kotlinClient.hasClientSchemes}}
@@ -1035,5 +1069,23 @@ class ClientTest {
         runBlocking { client.request("GET", "/v1/things?kind=red") }
 
         assertEquals("/v1/things?kind=red", infos.single().urlTemplate)
+    }
+
+    @Test
+    @DisplayName("each library file is named after the type it declares")
+    fun eachLibraryFileIsNamedAfterTheTypeItDeclares() {
+        val declaration = Regex("""^(?!internal |private )(?:[a-z]+ )*(?:class|interface|object) (\w+)""", RegexOption.MULTILINE)
+        val files =
+            listOf("src/main/kotlin", "src/jvmMain/kotlin")
+                .flatMap { java.io.File(it).walkTopDown() }
+                .filter { it.extension == "kt" }
+        assertTrue(files.isNotEmpty(), "the library sources must be found")
+        val problems =
+            files.filter { file ->
+                // A file that holds only functions or internal helpers declares no public type to be named after.
+                val declared = declaration.findAll(file.readText()).map { it.groupValues[1] }.toList()
+                declared.isNotEmpty() && file.nameWithoutExtension !in declared
+            }
+        assertEquals(emptyList<java.io.File>(), problems)
     }
 }

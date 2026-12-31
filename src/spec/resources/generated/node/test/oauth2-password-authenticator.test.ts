@@ -78,6 +78,27 @@ describe("OAuth2PasswordAuthenticator", () => {
     authenticator.setApiClient(mockClient);
   });
 
+  test("a password authenticator refuses a missing token url username or password", () => {
+    expect(() => {
+      // @ts-expect-error tokenUrl, username and password are required
+      return new OAuth2PasswordAuthenticator(
+        "https://api.example.com",
+        "my_client_id",
+        "my_client_secret",
+      );
+    }).toThrow(TypeError);
+    expect(() => {
+      // @ts-expect-error password is required
+      return new OAuth2PasswordAuthenticator(
+        "https://api.example.com",
+        "my_client_id",
+        "my_client_secret",
+        "https://auth.example.com/token",
+        "testuser",
+      );
+    }).toThrow(TypeError);
+  });
+
   // bhv: authoauthtwopassword021
   test("the password grant token request body uses a fixed parameter order", async () => {
     await authenticator.getAuthHeadersAsync();

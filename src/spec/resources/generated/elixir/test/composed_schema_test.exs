@@ -14,6 +14,40 @@ defmodule PetstoreClient.ComposedSchemaTest do
       assert %PetstoreClient.Models.DryFood{} = result
     end
 
+    test "a payload with a discriminator becomes the variant or subtype that the discriminator names" do
+      food =
+        PetstoreClient.ObjectSerializer.deserialize(
+          ~s({"foodType":"dry","weightKg":2.5}),
+          "PetFood"
+        )
+
+      vehicle =
+        PetstoreClient.ObjectSerializer.deserialize(
+          ~s({"vehicleType":"car","plate":"A1","doorCount":5}),
+          "Vehicle"
+        )
+
+      assert %PetstoreClient.Models.DryFood{} = food
+
+      assert Jason.decode!(PetstoreClient.ObjectSerializer.serialize(food)) == %{
+               "foodType" => "dry",
+               "weightKg" => 2.5
+             }
+
+      assert %PetstoreClient.Models.Car{} = vehicle
+    end
+
+    test "a typed union factory accepts its own variant and refuses another type" do
+      dry = %PetstoreClient.Models.DryFood{weight_kg: 2.5, food_type: "dry"}
+
+      assert PetstoreClient.Models.PetFood.from_dry_food(dry) == dry
+
+      error =
+        assert_raise ArgumentError, fn -> PetstoreClient.Models.PetFood.from_wet_food(dry) end
+
+      assert error.message == "Expected a WetFood for PetFood, got: #{inspect(dry)}"
+    end
+
     @tag bhv: "unions013"
     test "a oneOf value with a wet food payload decodes to its wet food variant" do
       json = ~s({"foodType":"wet","volumeMl":400})
@@ -53,7 +87,7 @@ defmodule PetstoreClient.ComposedSchemaTest do
     end
 
     @tag bhv: "langelixir003"
-    test "an array body where an object is expected raises a serialization error not an access error" do
+    test "an array body where an object model is expected raises a serialization error" do
       err =
         assert_raise PetstoreClient.Errors.SerializationException, fn ->
           PetstoreClient.ObjectSerializer.deserialize("[1,2]", "PetFood")
@@ -74,6 +108,69 @@ defmodule PetstoreClient.ComposedSchemaTest do
         end
 
       assert err.message =~ "raw"
+    end
+
+    test "a discriminator set to null inside a variant payload is refused" do
+      assert_raise PetstoreClient.Errors.SerializationException, fn ->
+        PetstoreClient.ObjectSerializer.deserialize(
+          ~s({"foodType":null,"weightKg":2.5}),
+          "PetFood"
+        )
+      end
+    end
+
+    test "a union wrapper built from a variant holds that exact variant" do
+      dry =
+        PetstoreClient.ObjectSerializer.deserialize(
+          ~s({"foodType":"dry","weightKg":2.5}),
+          "DryFood"
+        )
+
+      assert PetstoreClient.Models.PetFood.from_dry_food(dry) == dry
+    end
+
+    test "a union wrapper written to JSON and read back holds the same variant" do
+      wrapped =
+        PetstoreClient.Models.PetFood.from_wet_food(%PetstoreClient.Models.WetFood{
+          volume_ml: 400,
+          food_type: "wet"
+        })
+
+      json = PetstoreClient.ObjectSerializer.serialize(wrapped)
+
+      assert PetstoreClient.Models.PetFood.wet_food?(
+               PetstoreClient.ObjectSerializer.deserialize(json, "PetFood")
+             )
+    end
+
+    test "a status keyed result identifies the variant it holds through its typed accessors" do
+      reservation = %PetstoreClient.Models.Reservation{reservation_id: 1, quantity: 2}
+      result = PetstoreClient.Models.ReserveStockResponse.from_reservation(reservation)
+
+      assert PetstoreClient.Models.ReserveStockResponse.reservation?(result)
+      assert PetstoreClient.Models.ReserveStockResponse.as_reservation(result) == reservation
+      assert PetstoreClient.Models.ReserveStockResponse.as_reservation_receipt(result) == nil
+    end
+
+    test "two unions of bytes decoded from the same json are equal and hash equally" do
+      wire = Base.encode64(<<1, 2, 3>>)
+      a = SetPetAvatarThumbnailRequest.build(wire)
+      b = SetPetAvatarThumbnailRequest.build(wire)
+
+      assert a == <<1, 2, 3>>
+      assert a == b
+      assert :erlang.phash2(a) == :erlang.phash2(b)
+      assert MapSet.size(MapSet.new([a, b])) == 1
+    end
+
+    test "two unions of a list of bytes decoded from the same json are equal and hash equally" do
+      wire = [Base.encode64(<<1, 2>>), Base.encode64(<<3, 4>>)]
+      a = SetPetAvatarThumbnailRequest.build(wire)
+      b = SetPetAvatarThumbnailRequest.build(wire)
+
+      assert a == [<<1, 2>>, <<3, 4>>]
+      assert a == b
+      assert :erlang.phash2(a) == :erlang.phash2(b)
     end
 
     @tag bhv: "unions020"
@@ -282,6 +379,25 @@ defmodule PetstoreClient.ComposedSchemaTest do
   # -- anyOf without discriminator: PetTreatment --
 
   describe "anyOf PetTreatment" do
+    test "a union given a value outside its variants is refused" do
+      medication = %PetstoreClient.Models.Medication{drug_name: "Amoxicillin"}
+
+      for value <- [["kibble"], [medication, "kibble"]] do
+        assert_raise ArgumentError, fn ->
+          PetstoreClient.Models.PetTreatment.from_medication(value)
+        end
+
+        assert_raise ArgumentError, fn ->
+          PetstoreClient.Models.PetTreatment.from_surgery(value)
+        end
+      end
+    end
+
+    test "strings in a merged anyOf variant are written verbatim without HTML escaping" do
+      medication = %PetstoreClient.Models.Medication{drug_name: "a<b>&c"}
+      assert PetstoreClient.ObjectSerializer.serialize(medication) == ~s({"drugName":"a<b>&c"})
+    end
+
     @tag bhv: "unions014"
     test "an anyOf value with a medication payload decodes to its medication variant" do
       json = ~s({"drugName":"Amoxicillin","dosage":"500mg"})
@@ -441,7 +557,7 @@ defmodule PetstoreClient.ComposedSchemaTest do
     end
 
     @tag bhv: "langelixir113"
-    test "an any Of keeps every variant that decodes even when the payload shares no key with it" do
+    test "an anyOf keeps every variant that decodes even when no key matches" do
       candidates = [
         fn data -> PetstoreClient.ObjectSerializer.convert_to_type(data, "Category") end,
         fn data -> PetstoreClient.ObjectSerializer.convert_to_type(data, "Tag") end
@@ -451,6 +567,21 @@ defmodule PetstoreClient.ComposedSchemaTest do
                PetstoreClient.ObjectSerializer.match_any_of(%{"unrelated" => 1}, candidates)
 
       assert [%PetstoreClient.Models.Category{}, %PetstoreClient.Models.Tag{}] = instances
+    end
+
+    test "a union of variants with only numeric additional properties serializes as a JSON object" do
+      composite = %PetstoreClient.AnyOfComposite{
+        instances: [
+          %PetstoreClient.Models.Metadata{additional_properties: %{"0" => "x"}},
+          %PetstoreClient.Models.Metadata{additional_properties: %{"1" => "y"}}
+        ]
+      }
+
+      assert PetstoreClient.ObjectSerializer.serialize(composite) == ~s({"0":"x","1":"y"})
+    end
+
+    test "an anyOf keeps its variants in declaration order and not in alphabetical order" do
+      assert PetstoreClient.Models.TreatmentRecord.openapi_any_of() == ["Surgery", "Medication"]
     end
 
     @tag bhv: "unions002"
@@ -485,6 +616,12 @@ defmodule PetstoreClient.ComposedSchemaTest do
       end
     end
 
+    test "decoding a union value that matches none of its candidates raises a serialization error" do
+      assert_raise PetstoreClient.Errors.SerializationException, fn ->
+        PetstoreClient.ObjectSerializer.deserialize(~s({"unexpected":"shape"}), "PetTreatment")
+      end
+    end
+
     @tag bhv: "unions007"
     test "an anyOf payload that matches no variant is refused" do
       # oneof-nondiscriminator-no-match-silent: a body matching neither
@@ -503,7 +640,8 @@ defmodule PetstoreClient.ComposedSchemaTest do
             ~s({"foodType":3,"weightKg":2.5}),
             ~s({"FoodType":"dry","weightKg":2.5}),
             ~s({"foodType":"fish","weightKg":2.5}),
-            ~s({"foodType":"dry"})
+            ~s({"foodType":"dry"}),
+            ~s({"foodType":"dry","weightKg":"heavy"})
           ] do
         assert_raise PetstoreClient.Errors.SerializationException, fn ->
           PetstoreClient.ObjectSerializer.deserialize(json, "PetFood")
@@ -597,6 +735,13 @@ defmodule PetstoreClient.ComposedSchemaTest do
       refute is_list(restored)
       assert restored == raw
       assert byte_size(restored) == 4
+    end
+
+    test "a union wrapper built from its second variant holds that exact value" do
+      assert SetPetAvatarThumbnailRequest.build([Base.encode64("a"), Base.encode64("b")]) == [
+               "a",
+               "b"
+             ]
     end
 
     @tag bhv: "unions022"

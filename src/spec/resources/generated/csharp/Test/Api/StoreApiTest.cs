@@ -38,6 +38,38 @@ public class StoreApiTest
         _api = new StoreApi(new DefaultApiClient(), config);
     }
 
+    [Fact(DisplayName = "an API group can be constructed with no arguments")]
+    public void AnAPIGroupCanBeConstructedWithNoArguments()
+    {
+        var api = new StoreApi();
+
+        Assert.NotNull(api);
+    }
+
+    [Fact(DisplayName = "an operation with no parameters is called without any argument")]
+    public async global::System.Threading.Tasks.Task AnOperationWithNoParametersIsCalledWithoutAnyArgument()
+    {
+        var result = await _api.GetInventoryAsync();
+
+        Assert.IsType<Dictionary<string, int>>(result);
+    }
+
+    [Fact(DisplayName = "a per call options object carries the call settings and no authenticator")]
+    public void APerCallOptionsObjectCarriesTheCallSettingsAndNoAuthenticator()
+    {
+        var options = new GetInventoryOptions
+        {
+            Timeout = 2500,
+            Headers = new Dictionary<string, string> { ["X-Tenant"] = "a" },
+            MaxRetries = 0,
+        };
+
+        Assert.Equal(2500, options.Timeout);
+        Assert.Equal("a", options.Headers!["X-Tenant"]);
+        Assert.Equal(0, options.MaxRetries);
+        Assert.Null(typeof(GetInventoryOptions).GetProperty("Auth"));
+    }
+
     [Fact(DisplayName = "getting the inventory returns the counts by status")]
     [Trait("bhv", "operations102")]
     public async global::System.Threading.Tasks.Task GettingTheInventoryReturnsTheCountsByStatus()
@@ -409,6 +441,21 @@ public class StoreApiTest
         Assert.Equal(new List<int> { 3 }, result[1]);
     }
 
+    [Fact(
+        DisplayName = "a nested array response with an element of the wrong type raises a serialization error"
+    )]
+    public async global::System.Threading.Tasks.Task ANestedArrayResponseWithAnElementOfTheWrongTypeRaisesASerializationError()
+    {
+        foreach (var bad in new[] { "[[1,\"2\"]]", "[[1.5]]", "[[null]]" })
+        {
+            var mockApi = NewStoreApiForMock(200, "application/json", bad);
+
+            await Assert.ThrowsAsync<PetstoreClient.Errors.SerializationException>(() =>
+                mockApi.GetMatrixAsync()
+            );
+        }
+    }
+
     [Fact(DisplayName = "get swatch groups decodes enum leaves into swatch")]
     [Trait("bhv", "operations114")]
     public async global::System.Threading.Tasks.Task GetSwatchGroupsDecodesEnumLeavesIntoSwatch()
@@ -501,6 +548,20 @@ public class StoreApiTest
             .ToArray();
         string[] expected = ["labels", "at"];
         Assert.Equal(expected, names);
+    }
+
+    [Fact(DisplayName = "a query array with unique items is sent as one key value pair per item")]
+    public async global::System.Threading.Tasks.Task AQueryArrayWithUniqueItemsIsSentAsOneKeyValuePairPerItem()
+    {
+        var client = new ListCapturingApiClient();
+        var api = new StoreApi(client, Configuration.Builder().BaseUrl("http://localhost").Build());
+
+        await api.SearchStoreAsync(new SearchStoreOptions { Labels = ["red", "blue"] });
+
+        string[] parts = client.Url!.Query.TrimStart('?').Split('&');
+        Assert.Equal(2, parts.Length);
+        Assert.Contains("labels=red", parts);
+        Assert.Contains("labels=blue", parts);
     }
 
     [Fact(
@@ -702,6 +763,38 @@ public class StoreApiTest
     }
 
     [Fact(
+        DisplayName = "a time of day in a query keeps non zero milliseconds and drops finer precision"
+    )]
+    public async global::System.Threading.Tasks.Task ATimeOfDayInAQueryKeepsNonZeroMillisecondsAndDropsFinerPrecision()
+    {
+        var client = new ListCapturingApiClient();
+        var api = new StoreApi(client, Configuration.Builder().BaseUrl("http://localhost").Build());
+
+        await api.SearchStoreAsync(
+            new SearchStoreOptions { At = new TimeOnly(10, 30, 0, 123, 456) }
+        );
+        Assert.Equal("?at=10%3A30%3A00.123", client.Url!.Query);
+
+        await api.SearchStoreAsync(new SearchStoreOptions { At = new TimeOnly(10, 30, 0) });
+        Assert.Equal("?at=10%3A30%3A00", client.Url!.Query);
+    }
+
+    [Fact(
+        DisplayName = "an integer map leaf that is a fraction is refused as a serialization error"
+    )]
+    public async global::System.Threading.Tasks.Task AnIntegerMapLeafThatIsAFractionIsRefusedAsASerializationError()
+    {
+        var api = new StoreApi(
+            new FakeApiClient(200, "application/json", "{\"available\":7.5}"),
+            Configuration.Builder().BaseUrl("http://localhost").Build()
+        );
+
+        await Assert.ThrowsAnyAsync<PetstoreClient.Errors.SerializationException>(() =>
+            api.GetInventoryAsync()
+        );
+    }
+
+    [Fact(
         DisplayName = "an options object for an operation with no parameters accepts timeout headers and retries"
     )]
     [Trait("bhv", "misc011")]
@@ -891,6 +984,24 @@ public class StoreApiTest
         );
     }
 
+    [Fact(DisplayName = "a null required argument is refused by name before the request is sent")]
+    public async global::System.Threading.Tasks.Task ANullRequiredArgumentIsRefusedByNameBeforeTheRequestIsSent()
+    {
+        var client = new RequestCapturingApiClient();
+        var api = new StoreApi(client, Configuration.Builder().BaseUrl("http://localhost").Build());
+
+        var ex = await Assert.ThrowsAnyAsync<ArgumentException>(() =>
+            api.GetLedgerEntryAsync(null!, "2024")
+        );
+
+        Assert.StartsWith(
+            "Missing the required parameter 'accountId' when calling StoreApi.GetLedgerEntry",
+            ex.Message,
+            StringComparison.Ordinal
+        );
+        Assert.Null(client.Url);
+    }
+
     private static RawServer UnavailableServer()
     {
         return RawServer.Serve(
@@ -1014,6 +1125,19 @@ public class StoreApiTest
         Assert.Null(result.AsReservationReceipt());
     }
 
+    [Fact(
+        DisplayName = "a success response with an empty body returns no data for any success status"
+    )]
+    public async global::System.Threading.Tasks.Task ASuccessResponseWithAnEmptyBodyReturnsNoDataForAnySuccessStatus()
+    {
+        var api = NewStoreApiForMock(201, "application/json", "");
+
+        var result = await api.ReserveStockWithHttpInfoAsync();
+
+        Assert.Equal(201, result.StatusCode);
+        Assert.Null(result.Data);
+    }
+
     [Fact(DisplayName = "reserve stock decodes a 201 body as the new receipt")]
     [Trait("bhv", "operations120")]
     public async global::System.Threading.Tasks.Task ReserveStockDecodesA201BodyAsTheNewReceipt()
@@ -1078,6 +1202,17 @@ public class StoreApiTest
         Assert.Same(reservation, union.ActualInstance);
         Assert.True(union.IsReservation());
         Assert.Null(typeof(ReserveStockResponse).GetProperty("ActualInstance")!.SetMethod);
+    }
+
+    [Fact(
+        DisplayName = "a status keyed result identifies the variant it holds through its typed accessors"
+    )]
+    public void AStatusKeyedResultIdentifiesTheVariantItHoldsThroughItsTypedAccessors()
+    {
+        var reservation = ReserveStockResponse.FromReservation(new Reservation(1L, 2));
+
+        Assert.True(reservation.IsReservation());
+        Assert.Null(reservation.AsReservationReceipt());
     }
 
     private sealed class CallOptionsApiClient : IApiClient

@@ -26,6 +26,20 @@ fn the_verify_ssl_option_defaults_to_true() {
 }
 
 #[test]
+fn the_printable_form_of_transport_options_omits_the_cancellation_handle() {
+    let options = TransportOptionsBuilder::new()
+        .cancellation_token(Some(tokio_util::sync::CancellationToken::new()))
+        .build()
+        .expect("valid transport options");
+    let printed = format!("{:?}", options);
+    assert!(
+        !printed.contains("cancellation"),
+        "the printable form must omit the cancellation handle, got: {}",
+        printed
+    );
+}
+
+#[test]
 /* bhv: options038 */
 fn the_timeout_defaults_to_60_seconds() {
     /* Cross-language parity: a 60s end-to-end timeout (60_000 ms) is the
@@ -136,6 +150,7 @@ fn the_builder_carries_every_field_that_is_set_onto_the_built_object() {
         .user_agent("CustomAgent/2.0")
         .default_header("X-Custom", "value")
         .inject_request_id(true)
+        .max_retries(3)
         .build()
         .expect("valid transport options");
 
@@ -148,6 +163,7 @@ fn the_builder_carries_every_field_that_is_set_onto_the_built_object() {
     assert_eq!(opts.user_agent(), Some("CustomAgent/2.0"));
     assert_eq!(opts.default_headers().get("X-Custom").unwrap(), "value");
     assert!(opts.inject_request_id());
+    assert_eq!(opts.max_retries(), 3);
 }
 
 #[test]
@@ -381,55 +397,38 @@ fn garbage_pem_ca_cert_path_raises_argument_error_at_construction() {
 
 #[test]
 /* bhv: merged088 */
-fn a_ca_certificate_block_with_invalid_base64_is_rejected() {
-    let reason = ca_file_rejection(
-        "bad-base64",
-        "-----BEGIN CERTIFICATE-----\n!!!!\n-----END CERTIFICATE-----\n",
-    );
-    assert!(
-        reason.contains("a CERTIFICATE block is not valid base64"),
-        "unexpected reason: {}",
-        reason
-    );
-}
-
-#[test]
 /* bhv: langrust057 */
-fn a_ca_certificate_block_with_invalid_der_content_is_rejected() {
-    let reason = ca_file_rejection(
-        "bad-der",
-        "-----BEGIN CERTIFICATE-----\naGVsbG8=\n-----END CERTIFICATE-----\n",
-    );
-    assert!(
-        reason.contains("a CERTIFICATE block does not hold a DER certificate"),
-        "unexpected reason: {}",
-        reason
-    );
-}
-
-#[test]
 /* bhv: langrust058 */
-fn a_ca_certificate_block_that_is_not_an_x_509_certificate_is_rejected() {
-    let reason = ca_file_rejection(
-        "not-x509",
-        "-----BEGIN CERTIFICATE-----\nMAA=\n-----END CERTIFICATE-----\n",
-    );
-    assert!(
-        reason.contains("failed to parse"),
-        "unexpected reason: {}",
-        reason
-    );
-}
-
-#[test]
 /* bhv: langrust059 */
-fn a_ca_certificate_block_without_an_end_line_is_rejected() {
-    let reason = ca_file_rejection("no-end", "-----BEGIN CERTIFICATE-----\nMIIB\n");
-    assert!(
-        reason.contains("a CERTIFICATE block has no END line"),
-        "unexpected reason: {}",
-        reason
-    );
+fn a_malformed_ca_certificate_block_is_rejected_when_the_client_is_built() {
+    for (name, contents, expected) in [
+        (
+            "bad-base64",
+            "-----BEGIN CERTIFICATE-----\n!!!!\n-----END CERTIFICATE-----\n",
+            "a CERTIFICATE block is not valid base64",
+        ),
+        (
+            "bad-der",
+            "-----BEGIN CERTIFICATE-----\naGVsbG8=\n-----END CERTIFICATE-----\n",
+            "a CERTIFICATE block does not hold a DER certificate",
+        ),
+        (
+            "not-x509",
+            "-----BEGIN CERTIFICATE-----\nMAA=\n-----END CERTIFICATE-----\n",
+            "failed to parse",
+        ),
+        (
+            "no-end",
+            "-----BEGIN CERTIFICATE-----\nMIIB\n",
+            "a CERTIFICATE block has no END line",
+        ),
+    ] {
+        let reason = ca_file_rejection(name, contents);
+        assert!(
+            reason.contains(expected),
+            "{name}: unexpected reason: {reason}"
+        );
+    }
 }
 
 /* Built through the static entry point every SDK exposes, a proxy whose scheme

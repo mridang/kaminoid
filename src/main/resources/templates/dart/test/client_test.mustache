@@ -440,6 +440,39 @@ void main() {
       }
     });
 
+    test('closing a client returns without waiting for a running request and does not cancel it', () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      final arrived = Completer<void>();
+      server.listen((request) async {
+        arrived.complete();
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+        request.response
+          ..statusCode = 200
+          ..headers.contentType = ContentType.json
+          ..write('{"id":1,"name":"Fido","photoUrls":[]}')
+          ..close();
+      });
+
+      try {
+        final client = {{clientClassName}}.withToken(
+          host: 'http://localhost:${server.port}',
+          accessToken: 'tok',
+        );
+        final pending = client.pet.getPetTag(1, 'favorite', null);
+        await arrived.future;
+
+        final clock = Stopwatch()..start();
+        client.close();
+        expect(clock.elapsed, lessThan(const Duration(milliseconds: 300)),
+            reason: 'closing waited for the running request');
+
+        final pet = await pending;
+        expect(pet.name, equals('Fido'));
+      } finally {
+        await server.close();
+      }
+    });
+
     test('closing the SDK client does not close an HTTP client or session the caller supplied', tags: ['lifecycle045'], () async {
       final supplied = _CloseTrackingClient(
         MockClient((_) async => http.Response('ok', 200)),

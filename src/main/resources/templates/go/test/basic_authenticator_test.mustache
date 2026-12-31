@@ -201,6 +201,29 @@ func TestBasicAuthenticator_ACredentialRefusedAtConstructionNamesWhetherTheUsern
 }
 
 
+func TestBasicAuthenticator_ARefusedBasicCredentialNamesTheUsernameOrPasswordInItsError(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name     string
+		username string
+		password string
+		want     string
+	}{
+		{"username with CRLF", "alice\r\n", "s3cret", "basic auth username must not contain CR, LF, or NUL characters"},
+		{"username with colon", "ali:ce", "s3cret", "basic auth username must not contain ':' (RFC 7617 §2)"},
+		{"password with LF", "alice", "s3c\nret", "basic auth password must not contain CR, LF, or NUL characters"},
+	}
+	for _, tc := range cases {
+		a, err := auth.NewBasicAuthenticator("https://api.example.com", tc.username, tc.password)
+		if a != nil {
+			t.Errorf("%s: expected no authenticator, got %v", tc.name, a)
+		}
+		if err == nil || err.Error() != tc.want {
+			t.Errorf("%s: expected %q, got %v", tc.name, tc.want, err)
+		}
+	}
+}
+
 // The username of a Basic authenticator may not contain a colon (RFC 7617 section 2).
 // bhv: auth036
 func TestBasicAuthenticator_ABasicAuthenticatorRejectsAUsernameContainingAColonWithAnError(t *testing.T) {

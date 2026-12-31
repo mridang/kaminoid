@@ -77,6 +77,25 @@ class MetadataTest {
     }
 
     @Test
+    @DisplayName("a model with an additional properties map keeps those entries and its copy compares equal")
+    void aModelWithAnAdditionalPropertiesMapKeepsThoseEntriesAndItsCopyComparesEqual() {
+        Metadata metadata = Metadata.builder().putAdditionalProperty("k", "v").build();
+        assertThat(metadata.getAdditionalProperties().get("k")).isEqualTo("v");
+
+        Metadata copied = metadata.toBuilder().createdAt(null).build();
+        assertThat(copied.getAdditionalProperties().get("k")).isEqualTo("v");
+        assertThat(copied).isEqualTo(metadata);
+    }
+
+    @Test
+    @DisplayName("additional properties given when a model is built are read back unchanged by key")
+    void additionalPropertiesGivenWhenAModelIsBuiltAreReadBackUnchangedByKey() {
+        Metadata metadata = Metadata.builder().putAdditionalProperty("k", "v").build();
+        assertThat(metadata.getAdditionalProperties()).isEqualTo(java.util.Map.of("k", "v"));
+        assertThat(metadata.getAdditionalProperties().get("k")).isEqualTo("v");
+    }
+
+    @Test
     @Tag("models001")
     @DisplayName("undeclared keys are captured into additional properties")
     void undeclaredKeysAreCapturedIntoAdditionalProperties() {
@@ -381,6 +400,39 @@ class MetadataTest {
     }
 
     @Test
+    @DisplayName("the hand written spec directory is compiled, run and linted by the project's own build")
+    void theHandWrittenSpecDirectoryIsCompiledRunAndLintedByTheProjectsOwnBuild() throws IOException {
+        assertThat(Path.of("src/spec/java")).isDirectory();
+        assertThat(Files.readString(Path.of("pom.xml")))
+                .contains("<testSourceDirectory>src/spec/java</testSourceDirectory>")
+                .contains("<source>src/spec/java</source>");
+    }
+
+    @Test
+    @DisplayName("the generated project runs its hand-written spec directory together with its tests")
+    void theGeneratedProjectRunsItsHandWrittenSpecDirectoryTogetherWithItsTests() throws IOException {
+        String pom = Files.readString(Path.of("pom.xml"));
+        Matcher added = Pattern.compile(
+                        "<goal>add-test-source</goal>.*?<source>([^<]+)</source>", Pattern.DOTALL)
+                .matcher(pom);
+        assertThat(added.find()).as("pom.xml must add a test source directory").isTrue();
+        assertThat(added.group(1)).isEqualTo("src/spec/java");
+        assertThat(pom).contains("<include>**/*Spec.java</include>");
+    }
+
+{{#javaFiles.issueTrackers}}
+    @Test
+    @DisplayName("the project and issue tracker links are declared in the package metadata and the readme")
+    void theProjectAndIssueTrackerLinksAreDeclaredInThePackageMetadataAndTheReadme() throws IOException {
+        assertThat(Files.readString(Path.of("pom.xml")))
+                .contains("<issueManagement>")
+                .contains("<url>{{{.}}}</url>");
+        assertThat(Files.readString(Path.of("README.md")))
+                .contains("- Issues: {{{.}}}");
+    }
+{{/javaFiles.issueTrackers}}
+
+    @Test
     @Tag("merged289")
     @DisplayName("the license name and url in the package manifest come from one license choice")
     void theLicenseNameAndUrlInThePackageManifestComeFromOneLicenseChoice() throws IOException {
@@ -497,6 +549,16 @@ class MetadataTest {
         {{modelPackage}}.Metadata set = {{modelPackage}}.Metadata.builder().createdAt(when).build();
         assertEquals(when, set.toBuilder().build().createdAt);
         assertNull(set.toBuilder().createdAt(null).build().createdAt);
+    }
+
+    @Test
+    @DisplayName("a copy keeps an omitted optional field and clears it when null is passed")
+    void aCopyKeepsAnOmittedOptionalFieldAndClearsItWhenNullIsPassed() {
+        {{modelPackage}}.TreeNode original = {{modelPackage}}.TreeNode.builder()
+                .value("root").child(new {{modelPackage}}.TreeNode("leaf")).build();
+
+        assertEquals("leaf", original.toBuilder().value("renamed").build().child.value);
+        assertNull(original.toBuilder().child(null).build().child);
     }
 
     @Test
@@ -650,5 +712,69 @@ class MetadataTest {
     @DisplayName("a nullable field with no value is unset")
     void nullableFieldWithNoValueIsUnset() {
         assertNull(Metadata.builder().build().createdAt);
+    }
+
+    @Test
+    @DisplayName("the package manifest declares no redirect following library")
+    void thePackageManifestDeclaresNoRedirectFollowingLibrary() throws IOException {
+        String pom = Files.readString(Path.of("pom.xml"));
+        Matcher redirectLibrary = Pattern.compile("<artifactId>[^<]*redirect[^<]*</artifactId>").matcher(pom);
+        assertTrue(!redirectLibrary.find(), "pom.xml must not declare a redirect following library");
+    }
+
+    @Test
+    @DisplayName("every runtime library the generated code uses is declared in the package manifest")
+    void everyRuntimeLibraryTheGeneratedCodeUsesIsDeclaredInThePackageManifest() throws IOException {
+        String pom = Files.readString(Path.of("pom.xml"));
+        for (String artifact : new String[] {"jackson-core", "jackson-databind", "jackson-annotations", "jackson-datatype-jsr310"}) {
+            assertThat(pom).as(artifact).contains("<artifactId>" + artifact + "</artifactId>");
+        }
+    }
+
+    @Test
+    @DisplayName("the manifest declares no dependency on a package the standard library already provides")
+    void theManifestDeclaresNoDependencyOnAPackageTheStandardLibraryAlreadyProvides() throws IOException {
+        String pom = Files.readString(Path.of("pom.xml"));
+        for (String artifact : new String[] {"httpclient", "httpclient5", "commons-codec", "commons-io", "guava", "joda-time", "threetenbp"}) {
+            assertThat(pom).as(artifact).doesNotContain("<artifactId>" + artifact + "</artifactId>");
+        }
+    }
+
+    /** Every generated source file of the package, tests left out. */
+    private static java.util.List<Path> mainSources() throws IOException {
+        try (var paths = Files.walk(Path.of("src", "main", "java"))) {
+            return paths.filter(path -> path.toString().endsWith(".java")).toList();
+        }
+    }
+
+    @Test
+    @DisplayName("each library file is named after the type it declares")
+    void eachLibraryFileIsNamedAfterTheTypeItDeclares() throws IOException {
+        assertThat(mainSources()).isNotEmpty().allSatisfy(file -> {
+            String name = file.getFileName().toString().replace(".java", "");
+            if (!name.equals("package-info")) {
+                assertThat(Files.readString(file)).containsPattern(
+                        "(?m)^(?:public |final |abstract |sealed |non-sealed )*(?:class|interface|enum|record|@interface) "
+                                + name + "\\b");
+            }
+        });
+    }
+
+    @Test
+    @DisplayName("generated source contains no line comments outside documentation comments")
+    void generatedSourceContainsNoLineCommentsOutsideDocumentationComments() throws IOException {
+        assertThat(mainSources()).isNotEmpty();
+        java.util.List<String> violations = new java.util.ArrayList<>();
+        for (Path file : mainSources()) {
+            /* Every file opens with a header of line comments that names the API. */
+            boolean header = true;
+            for (String line : Files.readAllLines(file)) {
+                header = header && (line.isBlank() || line.startsWith("//"));
+                if (!header && line.strip().startsWith("//")) {
+                    violations.add(file + ": " + line.strip());
+                }
+            }
+        }
+        assertThat(violations).isEmpty();
     }
 }

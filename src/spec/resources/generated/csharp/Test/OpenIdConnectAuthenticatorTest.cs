@@ -339,6 +339,85 @@ public class OpenIdConnectAuthenticatorTest
         Assert.Equal("Bearer oidc-tok", headers["Authorization"]);
     }
 
+    /* Answers the third request with the discovery document and every other one with 503. */
+    private sealed class ThirdTimeDiscoveryHandler : HttpMessageHandler
+    {
+        public List<string> Methods { get; } = [];
+
+        protected override global::System.Threading.Tasks.Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        )
+        {
+            Methods.Add(request.Method.Method);
+            if (Methods.Count == 3)
+            {
+                return global::System.Threading.Tasks.Task.FromResult(
+                    new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = new StringContent(
+                            "{\"issuer\":\"https://auth.example.com\",\"authorization_endpoint\":\"https://auth.example.com/authorize\","
+                                + "\"token_endpoint\":\"https://auth.example.com/token\"}"
+                        ),
+                    }
+                );
+            }
+            var busy = new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
+            {
+                Content = new StringContent(""),
+            };
+            busy.Headers.Add("Retry-After", "0");
+            return global::System.Threading.Tasks.Task.FromResult(busy);
+        }
+    }
+
+    [Fact(
+        DisplayName = "a discovery request answered with a service unavailable status is sent again under the transport retry settings"
+    )]
+    public async global::System.Threading.Tasks.Task ADiscoveryRequestAnsweredWithAServiceUnavailableStatusIsSentAgainUnderTheTransportRetrySettings()
+    {
+        using var handler = new ThirdTimeDiscoveryHandler();
+        using var client = new DefaultApiClient(
+            TransportOptions.Builder().HttpMessageHandler(handler).MaxRetries(2).Build()
+        );
+        var auth = CreateAuthenticator();
+        auth.SetApiClient(client);
+
+        Uri url = await auth.BuildAuthorizationUrlAsync();
+
+        Assert.StartsWith(
+            "https://auth.example.com/authorize?",
+            url.OriginalString,
+            StringComparison.Ordinal
+        );
+        Assert.Equal(["GET", "GET", "GET"], handler.Methods);
+
+        // A token request is sent once.
+        await Assert.ThrowsAsync<OAuth2ServerException>(() => auth.ExchangeCodeAsync("code"));
+        Assert.Equal(["GET", "GET", "GET", "POST"], handler.Methods);
+    }
+
+    [Fact(DisplayName = "the auth headers carry the bearer token after a code exchange")]
+    public async global::System.Threading.Tasks.Task TheAuthHeadersCarryTheBearerTokenAfterACodeExchange()
+    {
+        var client = new FakeApiClient();
+        client.Enqueue(
+            "{\"issuer\":\"https://auth.example.com\",\"authorization_endpoint\":\"https://auth.example.com/authorize\","
+                + "\"token_endpoint\":\"https://auth.example.com/token\"}"
+        );
+        client.Enqueue("{\"access_token\":\"oidc-tok\",\"expires_in\":3600}");
+
+        var auth = CreateAuthenticator();
+        auth.SetApiClient(client);
+
+        await auth.ExchangeCodeAsync("oidc-code");
+        Dictionary<string, string> headers = await auth.GetAuthHeadersAsync(
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal("Bearer oidc-tok", headers["Authorization"]);
+    }
+
     [Fact(DisplayName = "a call without an injected api client raises an error")]
     [Trait("bhv", "authoauthtwotokenmgr030")]
     public async global::System.Threading.Tasks.Task ACallWithoutAnInjectedApiClientRaisesAnError()
@@ -1343,6 +1422,9 @@ public class OpenIdConnectAuthenticatorTest
 
         public void Release() => _release.TrySetResult();
 
+        /* Ends the token request the way the cancellation token of the transport does. */
+        public void Cancel() => _release.TrySetCanceled();
+
         public async global::System.Threading.Tasks.Task<ApiHttpResponse> SendRequestAsync(
             string method,
             Uri url,
@@ -1393,6 +1475,56 @@ public class OpenIdConnectAuthenticatorTest
 
         Assert.Contains("code_challenge=", url.Query, StringComparison.Ordinal);
         Assert.Equal(1, client.Discoveries);
+    }
+
+    [Fact(DisplayName = "a cancelled code exchange keeps the discovery document for later calls")]
+    public async global::System.Threading.Tasks.Task ACancelledCodeExchangeKeepsTheDiscoveryDocumentForLaterCalls()
+    {
+        var client = new GatedExchangeApiClient();
+        var auth = CreateAuthenticator();
+        auth.SetApiClient(client);
+        _ = await auth.BuildAuthorizationUrlAsync();
+
+        var exchange = auth.ExchangeCodeAsync("oidc-code");
+        await client.Entered.WaitAsync(
+            TimeSpan.FromSeconds(5),
+            TestContext.Current.CancellationToken
+        );
+        client.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => exchange);
+
+        Uri url = await auth.BuildAuthorizationUrlAsync();
+        Assert.StartsWith(
+            "https://auth.example.com/authorize?",
+            url.OriginalString,
+            StringComparison.Ordinal
+        );
+        Assert.Equal(1, client.Discoveries);
+    }
+
+    [Fact(DisplayName = "the OpenID Connect authenticator is safe under concurrent use")]
+    public async global::System.Threading.Tasks.Task TheOpenIDConnectAuthenticatorIsSafeUnderConcurrentUse()
+    {
+        var auth = CreateAuthenticator();
+        auth.SetApiClient(new GatedExchangeApiClient());
+
+        Uri[] urls = await global::System.Threading.Tasks.Task.WhenAll(
+            Enumerable
+                .Range(0, 32)
+                .Select(_ =>
+                    global::System.Threading.Tasks.Task.Run(() => auth.BuildAuthorizationUrlAsync())
+                )
+        );
+
+        Assert.All(
+            urls,
+            url =>
+                Assert.StartsWith(
+                    "https://auth.example.com/authorize?",
+                    url.OriginalString,
+                    StringComparison.Ordinal
+                )
+        );
     }
 
     [Fact(

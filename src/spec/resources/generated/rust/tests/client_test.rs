@@ -106,6 +106,52 @@ async fn a_client_built_with_a_token_provider_asks_it_for_the_token() {
     );
 }
 
+#[tokio::test]
+async fn a_token_provider_is_called_for_every_request_and_wins_over_the_environment_token() {
+    let server = RawServer::serve(|conn| {
+        let _ = conn.head(204, &[]);
+    });
+    let calls = std::sync::atomic::AtomicUsize::new(0);
+    let provider: TokenProvider = std::sync::Arc::new(move || {
+        Ok(format!(
+            "provided-{}",
+            calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1
+        ))
+    });
+    let client = with_environment(None, Some("env-token"), || {
+        Client::with_token_provider(Some(&server.url("")), provider, None).expect("a client")
+    });
+
+    client
+        .store
+        .delete_order(1, None)
+        .await
+        .expect("the first call");
+    client
+        .store
+        .delete_order(1, None)
+        .await
+        .expect("the second call");
+
+    let sent: Vec<String> = server
+        .heads()
+        .iter()
+        .flat_map(|head| {
+            head.lines()
+                .map(str::to_ascii_lowercase)
+                .collect::<Vec<_>>()
+        })
+        .filter(|line| line.starts_with("authorization:"))
+        .collect();
+    assert_eq!(
+        sent,
+        [
+            "authorization: bearer provided-1",
+            "authorization: bearer provided-2"
+        ]
+    );
+}
+
 /// RFC 7230 §3.2.6 — ApiKeyAuthenticator's Header location rejects anything
 /// outside printable ASCII + TAB (header injection via CR/LF, silent UTF-8
 /// mangling) with `ConfigurationException::InvalidArgument`.

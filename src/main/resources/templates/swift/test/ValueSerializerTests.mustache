@@ -11,6 +11,11 @@ import Testing
         case onHold = "on-hold"
     }
 
+    private enum Shade: String {
+        case blue
+        case black
+    }
+
 
 
 
@@ -137,6 +142,13 @@ import Testing
     func testArrayJoinsWithSpaceForSsv() {
         let result = ValueSerializer.serializeValue(["a", "b", "c"], location: "query", schemaType: "array", collectionFormat: "ssv")
         #expect(result as? String == "a b c")
+    }
+
+    @Test("a space separated query array keeps an empty slot for a null element")
+    func testASpaceSeparatedQueryArrayKeepsAnEmptySlotForANullElement() {
+        let items: [Any?] = ["a", nil, "b"]
+        let result = ValueSerializer.serializeValue(items, location: "query", schemaType: "array", collectionFormat: "ssv")
+        #expect(result as? String == "a  b")
     }
 
     // bhv: serializationparam010
@@ -320,15 +332,15 @@ import Testing
     // bhv: serializationparam056
     @Test("matrix array with explode true repeats name")
     func testMatrixArrayWithExplodeTrueRepeatsName() {
-        let result = ValueSerializer.serializeStyled("color", value: ["red", "green", "blue"], location: "path", schemaType: "array", collectionFormat: "", style: "matrix", explode: false)
-        #expect(result as? String == ";color=red,green,blue")
+        let result = ValueSerializer.serializeStyled("color", value: ["red", "green", "blue"], location: "path", schemaType: "array", collectionFormat: "", style: "matrix", explode: true)
+        #expect(result as? String == ";color=red;color=green;color=blue")
     }
 
     // bhv: serializationparam055
     @Test("matrix array with explode false joins with comma")
     func testMatrixArrayWithExplodeFalseJoinsWithComma() {
-        let result = ValueSerializer.serializeStyled("color", value: ["red", "green", "blue"], location: "path", schemaType: "array", collectionFormat: "", style: "matrix", explode: true)
-        #expect(result as? String == ";color=red;color=green;color=blue")
+        let result = ValueSerializer.serializeStyled("color", value: ["red", "green", "blue"], location: "path", schemaType: "array", collectionFormat: "", style: "matrix", explode: false)
+        #expect(result as? String == ";color=red,green,blue")
     }
 
     // bhv: serializationparam057
@@ -398,6 +410,30 @@ import Testing
     func testAnIpv4OrIpv6ParameterIsWrittenInTheSameCanonicalTextAsABodyField() {
         let result = ValueSerializer.serializeStyled("color", value: "blue", location: "query", schemaType: "string", collectionFormat: "", style: "form", explode: true)
         #expect(result as? String == "blue")
+    }
+
+    @Test("an array of enum values in form style joins the wire values with commas")
+    func testAnArrayOfEnumValuesInFormStyleJoinsTheWireValuesWithCommas() {
+        let result = ValueSerializer.serializeStyled(
+            "colors", value: [Shade.blue, Shade.black], location: "query", schemaType: "array",
+            collectionFormat: "", style: "form", explode: false)
+        #expect(result as? String == "blue,black")
+    }
+
+    @Test("a pipe delimited optional array of an enum joins the wire values with pipes")
+    func testAPipeDelimitedOptionalArrayOfAnEnumJoinsTheWireValuesWithPipes() {
+        let colors: [Shade]? = [Shade.blue, Shade.black]
+        let result = ValueSerializer.serializeStyled(
+            "colors", value: colors, location: "query", schemaType: "array",
+            collectionFormat: "pipes", style: "pipeDelimited", explode: false)
+        #expect(result as? String == "blue|black")
+    }
+
+    @Test("an array of enum values in the multi format returns a list of the wire values")
+    func testAnArrayOfEnumValuesInTheMultiFormatReturnsAListOfTheWireValues() {
+        let result = ValueSerializer.serializeValue(
+            [Shade.blue, Shade.black], location: "query", schemaType: "array", collectionFormat: "multi")
+        #expect(result as? [String] == ["blue", "black"])
     }
 
     // bhv: serializationparam038
@@ -493,6 +529,39 @@ import Testing
         #expect(result.map { "\($0.key)=\($0.value)" } == ["filter[status]=active", "filter[type]=dog"])
     }
 
+    @Test("a deep object parameter built from a model writes each property under its own name in brackets")
+    func testADeepObjectParameterBuiltFromAModelWritesEachPropertyUnderItsOwnNameInBrackets() throws {
+        struct Kennel: Encodable {
+            let id: Int
+            let name: String
+        }
+        let result = try ValueSerializer.serializeDeepObjectValue("filter", value: Kennel(id: 3, name: "Dogs"))
+        #expect(result.contains { $0.key == "filter[id]" && $0.value == "3" })
+        #expect(result.contains { $0.key == "filter[name]" && $0.value == "Dogs" })
+    }
+
+    @Test("deep object pairs follow declaration order for a model and ascending key order for a map")
+    func testDeepObjectPairsFollowDeclarationOrderForAModelAndAscendingKeyOrderForAMap() throws {
+        struct Filter: Encodable {
+            let size: String
+            let color: String?
+            let brand: String?
+            let age: Int
+        }
+        let model = try ValueSerializer.serializeDeepObjectValue(
+            "filter", value: Filter(size: "large", color: nil, brand: "acme", age: 3))
+        #expect(model.map { "\($0.key)=\($0.value)" } == ["filter[size]=large", "filter[brand]=acme", "filter[age]=3"])
+
+        let map = try ValueSerializer.serializeDeepObjectValue(
+            "filter", value: ["size": "SIZE", "color": "COLOR", "brand": "BRAND", "age": "AGE"])
+        #expect(
+            map.map { "\($0.key)=\($0.value)" }
+                == ["filter[age]=AGE", "filter[brand]=BRAND", "filter[color]=COLOR", "filter[size]=SIZE"])
+
+        let list = try ValueSerializer.serializeDeepObjectValue("expand", value: ["a", "b"])
+        #expect(list.map { "\($0.key)=\($0.value)" } == ["expand[0]=a", "expand[1]=b"])
+    }
+
     // bhv: serializationparam061
     @Test("a null deep object parameter serializes to no pairs")
     func testANullDeepObjectParameterSerializesToNoPairs() throws {
@@ -539,6 +608,46 @@ import Testing
         let fields = try #require(try? ValueSerializer.objectFields(Criteria(breed: "lab", minAge: 3), of: "p")?.get())
         #expect(fields.map { $0.name }.contains("breed"))
         #expect(fields.map { $0.name }.contains("min_age"))
+    }
+
+    private struct StyleCriteria: Codable {
+        var color: String
+        var minCount: Int
+
+        enum CodingKeys: String, CodingKey {
+            case color
+            case minCount = "min_count"
+        }
+    }
+
+    @Test("an object parameter in every style is written as its explode setting defines")
+    func testAnObjectParameterInEveryStyleIsWrittenAsItsExplodeSettingDefines() {
+        let criteria = StyleCriteria(color: "red", minCount: 3)
+        let cases: [(String, Bool, String)] = [
+            ("simple", false, "color,red,min_count,3"),
+            ("simple", true, "color=red,min_count=3"),
+            ("matrix", false, ";criteria=color,red,min_count,3"),
+            ("matrix", true, ";color=red;min_count=3"),
+            ("label", false, ".color,red,min_count,3"),
+            ("label", true, ".color=red.min_count=3"),
+            ("pipeDelimited", false, "color|red|min_count|3"),
+            ("spaceDelimited", false, "color red min_count 3"),
+        ]
+        for (style, explode, expected) in cases {
+            let value = ValueSerializer.serializeStyled(
+                "criteria", value: criteria, location: "header", schemaType: "Criteria", collectionFormat: "",
+                style: style, explode: explode)
+            #expect(value as? String == expected, "\(style) explode \(explode)")
+        }
+    }
+
+    @Test("an exact decimal query parameter is written with every digit")
+    func testAnExactDecimalQueryParameterIsWrittenWithEveryDigit() throws {
+        let maxFee = try #require(ExactDecimal(string: "10.12345678901234567890123"))
+        let value = ValueSerializer.serializeStyled(
+            "maxFee", value: maxFee, location: "query", schemaType: "number", collectionFormat: "", style: "form",
+            explode: true)
+        #expect(value as? String == "10.12345678901234567890123")
     }
 
     /* An unset style behaves like simple, and a decimal value is written in plain notation with no exponent. */
@@ -953,6 +1062,14 @@ import Testing
         let list = ValueSerializer.serializeValue(
             ["2024-05-06T23:30:00-05:00", "2024-05-07"], location: "query", schemaType: "date[]", collectionFormat: "csv")
         #expect(list as? String == "2024-05-06,2024-05-07")
+    }
+
+    @Test("a date only cookie value is written as a bare date")
+    func testADateOnlyCookieValueIsWrittenAsABareDate() throws {
+        let instant = try #require(ObjectSerializer.parseDate("2024-01-01T10:30:45+00:00"))
+        let result = ValueSerializer.serializeStyled(
+            "c", value: instant, location: "cookie", schemaType: "date", collectionFormat: "", style: "form", explode: true)
+        #expect(result as? String == "2024-01-01")
     }
 
     // bhv: serialization008

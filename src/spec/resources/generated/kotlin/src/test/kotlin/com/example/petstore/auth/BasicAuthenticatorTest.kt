@@ -54,6 +54,24 @@ class BasicAuthenticatorTest {
         }
     }
 
+    @Test
+    @DisplayName("a refused basic credential names the username or password in its error")
+    fun aRefusedBasicCredentialNamesTheUsernameOrPasswordInItsError() {
+        val cases =
+            listOf(
+                Triple("alice\r\n", "s3cret", "Basic auth username must not contain CR, LF, or NUL characters"),
+                Triple("ali:ce", "s3cret", "Basic auth username must not contain ':' (RFC 7617 §2)"),
+                Triple("alice", "s3c\nret", "Basic auth password must not contain CR, LF, or NUL characters"),
+            )
+        for ((username, password, message) in cases) {
+            val error =
+                assertThrows(IllegalArgumentException::class.java) {
+                    BasicAuthenticator("https://api.example.com", username, password)
+                }
+            assertEquals(message, error.message)
+        }
+    }
+
     // authenticator-secret-in-default-string-repr: the default toString()
     // must never expose the stored password.
     @Test
@@ -160,6 +178,34 @@ class BasicAuthenticatorTest {
     }
 
     @Test
+    @DisplayName("a generic authenticator without credentials ignores the environment and fails")
+    fun aGenericAuthenticatorWithoutCredentialsIgnoresTheEnvironmentAndFails() {
+        // A generic authenticator reads its own variables only, never those of a security scheme.
+        val schemeVariables =
+            mapOf(
+                "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME" to "alice",
+                "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_PASSWORD" to "env-secret",
+                "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN" to "from-environment",
+            )
+        val basic =
+            withEnvironment(schemeVariables) {
+                assertThrows(IllegalArgumentException::class.java) { BasicAuthenticator("https://api.example.com") }
+            }
+        assertEquals(
+            "A value for the Basic auth username is required: pass one or set SWAGGER_PETSTORE_OPEN_API_3_0_USERNAME",
+            basic.message,
+        )
+        val bearer =
+            withEnvironment(schemeVariables) {
+                assertThrows(IllegalArgumentException::class.java) { BearerAuthenticator("https://api.example.com") }
+            }
+        assertEquals(
+            "A bearer token is required: pass one, pass a tokenProvider or set SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN",
+            bearer.message,
+        )
+    }
+
+    @Test
     @Tag("auth024")
     @DisplayName("each credential field takes its passed value or else its own environment variable")
     fun eachCredentialFieldTakesItsPassedValueOrElseItsOwnEnvironmentVariable() =
@@ -243,8 +289,8 @@ class BasicAuthenticatorTest {
 
     @Test
     @Tag("langkotlin007")
-    @DisplayName("a generated basic scheme wrapper reads its user and password from its own variables")
-    fun aGeneratedBasicSchemeWrapperReadsItsUserAndPasswordFromItsOwnVariables() =
+    @DisplayName("basic credentials are read from the environment when none are passed")
+    fun basicCredentialsOfASchemeAreReadFromTheEnvironmentWhenNoneArePassed() =
         runBlocking {
             val env =
                 mapOf(
@@ -277,6 +323,37 @@ class BasicAuthenticatorTest {
                 assertThrows(IllegalArgumentException::class.java) { AdminBasicAuthenticator("https://api.example.com") }
             }
         assertTrue(ex.message!!.contains("SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_PASSWORD"), ex.message)
+    }
+
+    @Test
+    @DisplayName("when a credential is found nowhere the missing credential error names the variable that should have supplied it")
+    fun whenACredentialIsFoundNowhereTheMissingCredentialErrorNamesTheVariableThatShouldHaveSuppliedIt() {
+        val basic =
+            withEnvironment(emptyMap()) {
+                assertThrows(IllegalArgumentException::class.java) {
+                    AdminBasicAuthenticator("https://api.example.com", null, "from-env")
+                }
+            }
+        assertEquals(
+            "A value for the Basic auth username is required: pass one or set SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME",
+            basic.message,
+        )
+        val bearer =
+            withEnvironment(emptyMap()) {
+                assertThrows(IllegalArgumentException::class.java) { PetStoreBearerAuthenticator("https://api.example.com") }
+            }
+        assertEquals(
+            "A bearer token is required: pass one, pass a tokenProvider or set SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN",
+            bearer.message,
+        )
+        val apiKey =
+            withEnvironment(emptyMap()) {
+                assertThrows(IllegalArgumentException::class.java) { ApiKeyHeaderAuthenticator("https://api.example.com") }
+            }
+        assertEquals(
+            "An API key for 'X-API-Key' is required: pass one, pass an apiKeyProvider or set SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY",
+            apiKey.message,
+        )
     }
 
     @Test
@@ -475,4 +552,37 @@ class BasicAuthenticatorTest {
             assertEquals("Basic YWxpY2U6czNjcmV0", auth.getAuthHeaders()["Authorization"])
             assertFalse(auth.toString().contains("s3cret"))
         }
+
+    @Test
+    @DisplayName("every generated scheme authenticator can be loaded from the package")
+    fun everyGeneratedSchemeAuthenticatorCanBeLoadedFromThePackage() {
+        val root = java.io.File("src/main/kotlin")
+        val names =
+            java.io
+                .File(root, "com.example.petstore.auth".replace('.', '/'))
+                .walkTopDown()
+                .filter { it.name.endsWith("Authenticator.kt") }
+                .map {
+                    it
+                        .relativeTo(root)
+                        .path
+                        .removeSuffix(".kt")
+                        .replace(java.io.File.separatorChar, '.')
+                }.toList()
+        assertTrue(names.contains(AdminBasicAuthenticator::class.java.name), "got $names")
+        for (name in names) {
+            assertTrue(Authenticator::class.java.isAssignableFrom(Class.forName(name)), name)
+        }
+    }
+
+    @Test
+    @DisplayName("scheme authenticators accept the same arguments as their base authenticators")
+    fun schemeAuthenticatorsAcceptTheSameArgumentsAsTheirBaseAuthenticators() {
+        fun argumentsOf(type: Class<*>) = type.constructors.filter { !it.isSynthetic }.map { it.parameterTypes.toList() }
+        for (scheme in listOf(AdminBasicAuthenticator::class.java, PetStoreBasicAuthenticator::class.java, PetStoreBearerAuthenticator::class.java)) {
+            val accepted = argumentsOf(scheme)
+            assertTrue(accepted.isNotEmpty(), scheme.simpleName)
+            assertTrue(argumentsOf(scheme.superclass).containsAll(accepted), "${scheme.simpleName} takes $accepted")
+        }
+    }
 }

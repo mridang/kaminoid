@@ -4,6 +4,10 @@ defmodule PetstoreClient.ServerConfigurationTest do
   alias PetstoreClient.ServerConfiguration
   alias PetstoreClient.ServerVariable
 
+  test "a server without a description is allowed" do
+    assert %ServerConfiguration{url_template: "https://api.example.com"}.description == nil
+  end
+
   describe "url/2" do
     @tag bhv: "servers011"
     test "template without variables is returned unchanged" do
@@ -23,6 +27,43 @@ defmodule PetstoreClient.ServerConfigurationTest do
       }
 
       assert ServerConfiguration.url(config) == "https://prod.api.example.com/v2"
+    end
+
+    test "a templated server url resolves from the default of each variable when no overrides are given" do
+      server = %PetstoreClient.ServerConfiguration{
+        url_template: "https://{env}.example.com/api/{version}",
+        variables: %{
+          "env" => %PetstoreClient.ServerVariable{
+            default_value: "api",
+            enum_values: ["api", "staging"]
+          },
+          "version" => %PetstoreClient.ServerVariable{
+            default_value: "v3",
+            enum_values: ["v2", "v3"]
+          }
+        }
+      }
+
+      assert PetstoreClient.ServerConfiguration.url(server) == "https://api.example.com/api/v3"
+
+      # Every variable has a default, because one without it cannot be built.
+      assert_raise ArgumentError, fn ->
+        struct!(PetstoreClient.ServerVariable, description: "missing default")
+      end
+    end
+
+    test "a null set of server variable overrides is refused when the URL is built" do
+      server = %PetstoreClient.ServerConfiguration{
+        url_template: "https://{env}.example.com",
+        variables: %{
+          "env" => %PetstoreClient.ServerVariable{
+            default_value: "prod",
+            enum_values: ["prod", "staging"]
+          }
+        }
+      }
+
+      assert_raise BadMapError, fn -> PetstoreClient.ServerConfiguration.url(server, nil) end
     end
 
     @tag bhv: "servers003"
@@ -313,5 +354,16 @@ defmodule PetstoreClient.ServerConfigurationTest do
 
     assert PetstoreClient.Configuration.from_server(config).base_url ==
              "https://eu-west.example.com/v7"
+  end
+
+  describe "generated server list" do
+    test "the generated server list cannot be changed after creation" do
+      servers = PetstoreClient.Servers.all()
+      assert [_first | _rest] = servers
+
+      # A caller only ever changes its own copy of the list.
+      assert List.delete_at(servers, 0) != servers
+      assert PetstoreClient.Servers.all() == servers
+    end
   end
 end

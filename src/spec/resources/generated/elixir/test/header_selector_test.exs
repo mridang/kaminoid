@@ -2,7 +2,7 @@ defmodule PetstoreClient.HeaderSelectorTest do
   use ExUnit.Case, async: true
 
   @tag bhv: "langelixir100"
-  test "the helper modules are hidden from the documentation" do
+  test "the internal helper types are hidden from the public documentation" do
     for module <- [
           PetstoreClient.HeaderSelector,
           PetstoreClient.ValueSerializer,
@@ -27,6 +27,17 @@ defmodule PetstoreClient.HeaderSelectorTest do
     test "returns true for vendor JSON types" do
       assert PetstoreClient.HeaderSelector.json_mime?("application/vnd.api+json") == true
       assert PetstoreClient.HeaderSelector.json_mime?("application/vnd.company+json") == true
+      assert PetstoreClient.HeaderSelector.json_mime?("application/hal+json") == true
+    end
+
+    test "JSON media types are recognised and other media types are not" do
+      assert PetstoreClient.HeaderSelector.json_mime?("application/json") == true
+      assert PetstoreClient.HeaderSelector.json_mime?("application/json; charset=utf-8") == true
+      assert PetstoreClient.HeaderSelector.json_mime?("application/vnd.api+json") == true
+      assert PetstoreClient.HeaderSelector.json_mime?("application/xml") == false
+      assert PetstoreClient.HeaderSelector.json_mime?("text/plain") == false
+      assert PetstoreClient.HeaderSelector.json_mime?("") == false
+      assert PetstoreClient.HeaderSelector.json_mime?("application/octet-stream") == false
       assert PetstoreClient.HeaderSelector.json_mime?("application/hal+json") == true
     end
 

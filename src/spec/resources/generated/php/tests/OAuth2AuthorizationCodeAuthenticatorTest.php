@@ -88,6 +88,25 @@ test('exchanges code with correct grant type', function (): void {
     expect($request['body'] ?? '')->toContain('client_secret=my-client-secret');
 })->group('authoauthtwoauthcode012');
 
+test('a successful code exchange makes the authenticator send the new access token', function (): void {
+    $client = makeOAuth2AuthCodeMockClient('tok1', 'ref1');
+    $authenticator = new OAuth2AuthorizationCodeAuthenticator(
+        'https://api.example.com',
+        'my-client-id',
+        'my-client-secret',
+        'https://auth.example.com/authorize',
+        'https://auth.example.com/token',
+        'https://app.example.com/callback',
+        []
+    );
+    $authenticator->setApiClient($client);
+
+    $authenticator->exchangeCode('auth-code-xyz');
+
+    expect($authenticator->getAuthHeaders())->toBe(['Authorization' => 'Bearer tok1']);
+    expect($client->capturedRequests)->toHaveCount(1);
+});
+
 test('exchange code rejects whitespace only code', function (): void {
     /* oauth-exchangecode-no-empty-code-guard: a whitespace-only code is
      * distinct from the empty-string case and must also be rejected before

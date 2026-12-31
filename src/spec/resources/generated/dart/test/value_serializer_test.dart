@@ -12,10 +12,20 @@ import 'dart:typed_data';
 
 import 'package:test/test.dart';
 import 'package:petstore_client/petstore_client.dart'
-    show Category, Order, SerializationException;
+    show Category, Order, Rank, SerializationException;
 import 'package:petstore_client/src/value_serializer.dart';
 import 'package:petstore_client/src/object_serializer.dart'
     show serialize, stringify;
+
+/// A model whose properties are not declared in alphabetical order.
+class _Filter {
+  Map<String, Object?> toJson() => {
+    'size': 'large',
+    'color': null,
+    'brand': 'acme',
+    'age': 3,
+  };
+}
 
 void main() {
   group('origin comparison', () {
@@ -46,7 +56,102 @@ void main() {
         );
       },
     );
+
+    test('origin comparison separates a different scheme host or port', () {
+      expect(
+        sameOrigin(
+          Uri.parse('https://api.example.com/a'),
+          Uri.parse('https://api.example.com:8443/b'),
+        ),
+        isFalse,
+      );
+      expect(
+        sameOrigin(
+          Uri.parse('https://api.example.com/a'),
+          Uri.parse('http://api.example.com/b'),
+        ),
+        isFalse,
+      );
+      expect(
+        sameOrigin(
+          Uri.parse('http://api.example.com/a'),
+          Uri.parse('https://api.example.com:80/b'),
+        ),
+        isFalse,
+      );
+      expect(
+        sameOrigin(
+          Uri.parse('https://api.example.com/a'),
+          Uri.parse('https://other.example.com/b'),
+        ),
+        isFalse,
+      );
+      expect(
+        sameOrigin(
+          Uri.parse('https://api.example.com/a'),
+          Uri.parse('https://api.example.com:443/b'),
+        ),
+        isTrue,
+      );
+    });
   });
+  group('deepObject parameters built from a model', () {
+    test(
+      'a deep object parameter built from a model writes each property under its own name in brackets',
+      () {
+        final result = serializeDeepObject(
+          'filter',
+          parameterObject(const Category(id: 3, name: 'Dogs')),
+        );
+        expect(result['filter[id]'], equals('3'));
+        expect(result['filter[name]'], equals('Dogs'));
+      },
+    );
+
+    test(
+      'deep object pairs follow declaration order for a model and ascending key order for a map',
+      () {
+        List<(String, String)> pairs(
+          String name,
+          Map<String, Object?>? value,
+        ) => [
+          for (final entry in serializeDeepObject(name, value).entries)
+            (entry.key, entry.value),
+        ];
+
+        expect(
+          pairs('filter', parameterObject(_Filter())),
+          equals([
+            ('filter[size]', 'large'),
+            ('filter[brand]', 'acme'),
+            ('filter[age]', '3'),
+          ]),
+        );
+        expect(
+          pairs(
+            'filter',
+            parameterObject({
+              'size': 'SIZE',
+              'color': 'COLOR',
+              'brand': 'BRAND',
+              'age': 'AGE',
+            }),
+          ),
+          equals([
+            ('filter[age]', 'AGE'),
+            ('filter[brand]', 'BRAND'),
+            ('filter[color]', 'COLOR'),
+            ('filter[size]', 'SIZE'),
+          ]),
+        );
+        expect(
+          pairs('expand', indexedObject(['a', 'b'])),
+          equals([('expand[0]', 'a'), ('expand[1]', 'b')]),
+        );
+      },
+    );
+  });
+
   group('query, cookie and path values of a parameter', () {
     test(
       'an item holding a comma stays one item of a repeated query value',
@@ -813,6 +918,22 @@ void main() {
           stringifyDates([DateTime.utc(2024, 1, 15), DateTime.utc(2024, 2, 1)]),
           equals(['2024-01-15', '2024-02-01']),
         );
+        final dates = stringifyDates([
+          DateTime.utc(2024, 1, 15),
+          DateTime.utc(2024, 2, 1),
+        ])!;
+        expect(
+          serializeValue(dates, 'query', 'string', 'csv'),
+          equals('2024-01-15,2024-02-01'),
+        );
+        expect(
+          serializeValue(dates, 'query', 'string', 'multi'),
+          equals(['2024-01-15', '2024-02-01']),
+        );
+        expect(
+          serializeValue(dates, 'header', 'string', 'csv'),
+          equals('2024-01-15,2024-02-01'),
+        );
       },
     );
 
@@ -973,6 +1094,121 @@ void main() {
       },
     );
 
+    test('an array joins with pipe for pipes', () {
+      final result = serializeStyled(
+        'colors',
+        ['blue', 'black'],
+        'query',
+        'array',
+        'pipes',
+        'pipeDelimited',
+        false,
+      );
+      expect(result, equals('blue|black'));
+      final ranks = serializeStyled(
+        'ranks',
+        [Rank.low, Rank.high],
+        'query',
+        'array',
+        'pipes',
+        'pipeDelimited',
+        false,
+      );
+      expect(ranks, equals('1|3'));
+    });
+
+    test('a space delimited array joins with space', () {
+      final result = serializeStyled(
+        'sizes',
+        ['S', 'M'],
+        'query',
+        'array',
+        'ssv',
+        'spaceDelimited',
+        false,
+      );
+      expect(result, equals('S M'));
+    });
+
+    test('a form array with explode true returns a list', () {
+      final result = serializeStyled(
+        'colors',
+        ['blue', 'black'],
+        'query',
+        'array',
+        '',
+        'form',
+        true,
+      );
+      expect(result, isA<List<String>>());
+      expect(result, equals(['blue', 'black']));
+    });
+
+    test(
+      'an array of enum values in form style joins the wire values with commas',
+      () {
+        final result = serializeStyled(
+          'ranks',
+          [Rank.low, Rank.high],
+          'query',
+          'array',
+          '',
+          'form',
+          false,
+        );
+        expect(result, equals('1,3'));
+      },
+    );
+
+    test('a matrix array with explode false joins with comma', () {
+      final result = serializeStyled(
+        'color',
+        ['red', 'green'],
+        'path',
+        'array',
+        '',
+        'matrix',
+        false,
+      );
+      expect(result, equals(';color=red,green'));
+    });
+
+    test('an array returns a list for multi', () {
+      final result = serializeValue(
+        ['blue', 'black'],
+        'query',
+        'array',
+        'multi',
+      );
+      expect(result, isA<List<String>>());
+      expect(result, equals(['blue', 'black']));
+    });
+
+    test(
+      'a query parameter whose value is empty or unset produces no query entry at all',
+      () {
+        expect(serializeValue(null, 'query', 'array', 'multi'), isNull);
+        expect(
+          serializeStyled('colors', null, 'query', 'array', '', 'form', false),
+          isNull,
+        );
+      },
+    );
+
+    test(
+      'an array of enum values in the multi format returns a list of the wire values',
+      () {
+        final result = serializeValue(
+          [Rank.low, Rank.high],
+          'query',
+          'array',
+          'multi',
+        );
+        expect(result, isA<List<String>>());
+        expect(result, equals(['1', '3']));
+      },
+    );
+
     // SerializeDeepObject
 
     test(
@@ -1082,6 +1318,37 @@ void main() {
           ),
           equals('breed=lab,min_age=3'),
         );
+      },
+    );
+
+    test(
+      'an object parameter in every style is written as its explode setting defines',
+      () {
+        final sample = <String, Object?>{'color': 'red', 'min_count': 3};
+        for (final (style, explode, expected) in <(String, bool, String)>[
+          ('simple', false, 'color,red,min_count,3'),
+          ('simple', true, 'color=red,min_count=3'),
+          ('matrix', false, ';criteria=color,red,min_count,3'),
+          ('matrix', true, ';color=red;min_count=3'),
+          ('label', false, '.color,red,min_count,3'),
+          ('label', true, '.color=red.min_count=3'),
+          ('pipeDelimited', false, 'color|red|min_count|3'),
+          ('spaceDelimited', false, 'color red min_count 3'),
+        ]) {
+          expect(
+            serializeStyled(
+              'criteria',
+              sample,
+              'header',
+              'object',
+              '',
+              style,
+              explode,
+            ),
+            equals(expected),
+            reason: '$style explode=$explode',
+          );
+        }
       },
     );
 

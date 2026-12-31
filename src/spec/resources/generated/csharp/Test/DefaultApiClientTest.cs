@@ -328,6 +328,59 @@ public class DefaultApiClientTest
     }
 
     [Fact(
+        DisplayName = "a configured CA certificate replaces the system trust store so an unrelated CA is rejected"
+    )]
+    public async global::System.Threading.Tasks.Task AConfiguredCACertificateReplacesTheSystemTrustStoreSoAnUnrelatedCAIsRejected()
+    {
+        using var unrelatedKey = RSA.Create(2048);
+        var unrelatedRequest = new CertificateRequest(
+            "CN=unrelated-ca",
+            unrelatedKey,
+            HashAlgorithmName.SHA256,
+            RSASignaturePadding.Pkcs1
+        );
+        unrelatedRequest.CertificateExtensions.Add(
+            new X509BasicConstraintsExtension(true, false, 0, true)
+        );
+        using var unrelated = unrelatedRequest.CreateSelfSigned(
+            DateTimeOffset.UtcNow.AddDays(-1),
+            DateTimeOffset.UtcNow.AddDays(1)
+        );
+        var caPath = Path.GetTempFileName();
+        try
+        {
+            await global::System.IO.File.WriteAllTextAsync(
+                caPath,
+                unrelated.ExportCertificatePem(),
+                TestContext.Current.CancellationToken
+            );
+            var transport = TransportOptions
+                .Builder()
+                .VerifySsl(true)
+                .CaCertPath(caPath)
+                .MaxRetries(0)
+                .Build();
+
+            var client = new DefaultApiClient(transport);
+            var ex = await Assert.ThrowsAsync<PetstoreClient.Errors.NetworkException>(() =>
+                client.SendRequestAsync(
+                    "GET",
+                    new Uri(_fixture.HttpsBaseUrl + "/test/echo"),
+                    new Dictionary<string, string>(),
+                    null
+                )
+            );
+
+            Assert.Equal(0, ex.StatusCode);
+            Assert.Matches("certificate|SSL", ex.ToString());
+        }
+        finally
+        {
+            global::System.IO.File.Delete(caPath);
+        }
+    }
+
+    [Fact(
         DisplayName = "a server certificate from a trusted CA is still rejected when the hostname does not match"
     )]
     [Trait("bhv", "misc268")]
@@ -555,6 +608,74 @@ public class DefaultApiClientTest
     }
 
     [Fact(
+        DisplayName = "server certificates are verified and requests go through the configured proxy"
+    )]
+    public async global::System.Threading.Tasks.Task ServerCertificatesAreVerifiedAndRequestsGoThroughTheConfiguredProxy()
+    {
+        var caCertPath = Path.Combine(
+            Directory.GetCurrentDirectory(),
+            "Test",
+            "Resources",
+            "certs",
+            "ca.pem"
+        );
+        var trusted = new DefaultApiClient(
+            TransportOptions.Builder().CaCertPath(caCertPath).Build()
+        );
+        var trustedResponse = await trusted.SendRequestAsync(
+            "GET",
+            new Uri(_fixture.HttpsBaseUrl + "/test/echo"),
+            new Dictionary<string, string>(),
+            null
+        );
+        Assert.Equal(200, trustedResponse.StatusCode);
+
+        var skipVerify = new DefaultApiClient(TransportOptions.Builder().VerifySsl(false).Build());
+        var skippedResponse = await skipVerify.SendRequestAsync(
+            "GET",
+            new Uri(_fixture.HttpsBaseUrl + "/test/echo"),
+            new Dictionary<string, string>(),
+            null
+        );
+        Assert.Equal(200, skippedResponse.StatusCode);
+
+        var untrusted = new DefaultApiClient(TransportOptions.Builder().MaxRetries(2).Build());
+        await Assert.ThrowsAsync<PetstoreClient.Errors.NetworkException>(() =>
+            untrusted.SendRequestAsync(
+                "GET",
+                new Uri(_fixture.HttpsBaseUrl + "/test/echo"),
+                new Dictionary<string, string>(),
+                null
+            )
+        );
+
+        var authenticated = _fixture.AuthProxyUrl.Replace(
+            "http://",
+            "http://svc:fixture@",
+            StringComparison.Ordinal
+        );
+        var proxied = new DefaultApiClient(TransportOptions.Builder().Proxy(authenticated).Build());
+        var proxiedResponse = await proxied.SendRequestAsync(
+            "GET",
+            new Uri(_fixture.InternalHttpUrl + "/test/echo"),
+            new Dictionary<string, string>(),
+            null
+        );
+        Assert.Equal(200, proxiedResponse.StatusCode);
+
+        var refused = new DefaultApiClient(
+            TransportOptions.Builder().Proxy(_fixture.AuthProxyUrl).Build()
+        );
+        var refusedResponse = await refused.SendRequestAsync(
+            "GET",
+            new Uri(_fixture.InternalHttpUrl + "/test/echo"),
+            new Dictionary<string, string>(),
+            null
+        );
+        Assert.Equal(407, refusedResponse.StatusCode);
+    }
+
+    [Fact(
         DisplayName = "a proxy credential is sent to the proxy exactly when the proxy URL has user information"
     )]
     [Trait("bhv", "misc031")]
@@ -648,6 +769,31 @@ public class DefaultApiClientTest
         Assert.Equal(200, response.StatusCode);
     }
 
+    [Fact(DisplayName = "a call to a slow endpoint times out")]
+    public async global::System.Threading.Tasks.Task ACallToASlowEndpointTimesOut()
+    {
+        var transport = TransportOptions.Builder().Timeout(200).Build();
+
+        var client = new DefaultApiClient(transport);
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+
+        var ex = await Assert.ThrowsAsync<PetstoreClient.Errors.NetworkTimeoutException>(() =>
+            client.SendRequestAsync(
+                "GET",
+                new Uri(_fixture.BaseUrl + "/test/slow"),
+                new Dictionary<string, string>(),
+                null
+            )
+        );
+        stopwatch.Stop();
+
+        Assert.Equal(0, ex.StatusCode);
+        Assert.True(
+            stopwatch.ElapsedMilliseconds < 4500,
+            $"expected the wall-clock timeout to fire well before the slow endpoint completes, got {stopwatch.ElapsedMilliseconds}ms"
+        );
+    }
+
     [Fact(DisplayName = "times out on slow endpoint")]
     [Trait("bhv", "transport024")]
     public async global::System.Threading.Tasks.Task TimesOutOnSlowEndpoint()
@@ -720,10 +866,10 @@ public class DefaultApiClientTest
     }
 
     [Fact(
-        DisplayName = "cancelling the client level token aborts a slow endpoint and reports the cancellation"
+        DisplayName = "cancelling the client token aborts a request in flight with the cancellation error"
     )]
     [Trait("bhv", "langcsharp065")]
-    public async global::System.Threading.Tasks.Task CancellingTheClientLevelTokenAbortsASlowEndpointAndReportsTheCancellation()
+    public async global::System.Threading.Tasks.Task CancellingTheClientTokenAbortsARequestInFlightWithTheCancellationError()
     {
         using var clientSource = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));
         var client = new DefaultApiClient(
@@ -1286,6 +1432,96 @@ public class DefaultApiClientTest
         }
 
         Assert.Equal(1, connections);
+    }
+
+    [Fact(DisplayName = "closing the client closes the kept alive connection it holds")]
+    public async global::System.Threading.Tasks.Task ClosingTheClientClosesTheKeptAliveConnectionItHolds()
+    {
+        CancellationToken stop = TestContext.Current.CancellationToken;
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        try
+        {
+            var closed = new TaskCompletionSource(
+                TaskCreationOptions.RunContinuationsAsynchronously
+            );
+            _ = global::System.Threading.Tasks.Task.Run(
+                async () =>
+                {
+                    using var socket = await listener.AcceptSocketAsync(stop);
+                    using var stream = new NetworkStream(socket, ownsSocket: false);
+                    var buffer = new byte[4096];
+                    _ = await stream.ReadAsync(buffer, stop);
+                    await stream.WriteAsync(
+                        System.Text.Encoding.ASCII.GetBytes(
+                            "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok"
+                        ),
+                        stop
+                    );
+                    while (await stream.ReadAsync(buffer, stop) > 0) { }
+                    closed.SetResult();
+                },
+                stop
+            );
+
+            var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+            var client = new DefaultApiClient(TransportOptions.Builder().Build());
+            var response = await client.SendRequestAsync(
+                "GET",
+                new Uri("http://127.0.0.1:" + port + "/items"),
+                new Dictionary<string, string>(),
+                null
+            );
+            Assert.Equal(200, response.StatusCode);
+
+            client.Dispose();
+
+            await closed.Task.WaitAsync(TimeSpan.FromSeconds(5), stop);
+        }
+        finally
+        {
+            listener.Stop();
+        }
+    }
+
+    [Fact(
+        DisplayName = "a client built with a caller supplied transport sends its requests through it"
+    )]
+    public async global::System.Threading.Tasks.Task AClientBuiltWithACallerSuppliedTransportSendsItsRequestsThroughIt()
+    {
+        var handler = new RecordingTransportHandler();
+        var supplied = new HttpClient(handler);
+        supplied.DefaultRequestHeaders.Add("x-supplied-client", "yes");
+        var transport = TransportOptions.Builder().UserAgent("sdk-agent/1.0").Build();
+        var client = new DefaultApiClient(supplied, transport);
+
+        var response = await client.SendRequestAsync(
+            "GET",
+            new Uri("http://example.com/supplied"),
+            new Dictionary<string, string>(),
+            null
+        );
+
+        Assert.Equal(200, response.StatusCode);
+        Assert.NotNull(handler.Request);
+        Assert.Equal("yes", Assert.Single(handler.Request!.Headers.GetValues("x-supplied-client")));
+        Assert.Equal("sdk-agent/1.0", handler.Request.Headers.UserAgent.ToString());
+    }
+
+    private sealed class RecordingTransportHandler : HttpMessageHandler
+    {
+        public HttpRequestMessage? Request { get; private set; }
+
+        protected override global::System.Threading.Tasks.Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        )
+        {
+            Request = request;
+            return global::System.Threading.Tasks.Task.FromResult(
+                new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{}") }
+            );
+        }
     }
 
     /*

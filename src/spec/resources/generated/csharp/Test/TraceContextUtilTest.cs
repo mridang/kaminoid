@@ -56,6 +56,90 @@ public class TraceContextUtilTest
         }
     }
 
+    [Fact(
+        DisplayName = "replacing the trace propagator while other calls inject trace context is race free"
+    )]
+    public async global::System.Threading.Tasks.Task ReplacingTheTracePropagatorWhileOtherCallsInjectTraceContextIsRaceFree()
+    {
+        using var listener = new ActivityListener
+        {
+            ShouldListenTo = _ => true,
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) =>
+                ActivitySamplingResult.AllDataAndRecorded,
+        };
+        ActivitySource.AddActivityListener(listener);
+
+        /* The tasks inherit the active span, so every injection reads the propagator. */
+        using var source = new ActivitySource("test.race");
+        using var activity = source.StartActivity("TestOperation");
+        Assert.NotNull(activity);
+
+        DistributedContextPropagator previous = DistributedContextPropagator.Current;
+        try
+        {
+            var tasks = new List<global::System.Threading.Tasks.Task>();
+            for (int i = 0; i < 4; i++)
+            {
+                tasks.Add(
+                    global::System.Threading.Tasks.Task.Run(
+                        () =>
+                        {
+                            for (int j = 0; j < 200; j++)
+                            {
+                                DistributedContextPropagator.Current =
+                                    DistributedContextPropagator.CreateNoOutputPropagator();
+                                DistributedContextPropagator.Current = previous;
+                            }
+                        },
+                        TestContext.Current.CancellationToken
+                    )
+                );
+                tasks.Add(
+                    global::System.Threading.Tasks.Task.Run(
+                        () =>
+                        {
+                            for (int j = 0; j < 200; j++)
+                            {
+                                TraceContextUtil.InjectTraceContext(
+                                    new Dictionary<string, string>()
+                                );
+                            }
+                        },
+                        TestContext.Current.CancellationToken
+                    )
+                );
+            }
+            await global::System.Threading.Tasks.Task.WhenAll(tasks);
+        }
+        finally
+        {
+            DistributedContextPropagator.Current = previous;
+        }
+    }
+
+    [Fact(
+        DisplayName = "an operation called with no active span sends no traceparent even with a propagator set"
+    )]
+    public void AnOperationCalledWithNoActiveSpanSendsNoTraceparentEvenWithAPropagatorSet()
+    {
+        Activity.Current = null;
+        DistributedContextPropagator previous = DistributedContextPropagator.Current;
+        try
+        {
+            DistributedContextPropagator.Current =
+                DistributedContextPropagator.CreateDefaultPropagator();
+
+            var headers = new Dictionary<string, string>();
+            TraceContextUtil.InjectTraceContext(headers);
+
+            Assert.False(headers.ContainsKey("traceparent"));
+        }
+        finally
+        {
+            DistributedContextPropagator.Current = previous;
+        }
+    }
+
     [Fact(DisplayName = "injects traceparent when a span is active")]
     [Trait("bhv", "tracing006")]
     public void InjectsTraceparentWhenASpanIsActive()

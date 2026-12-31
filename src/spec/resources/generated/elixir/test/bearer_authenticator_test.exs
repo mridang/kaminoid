@@ -174,6 +174,21 @@ defmodule PetstoreClient.Auth.BearerAuthenticatorTest do
       assert BearerAuthenticator.auth_headers(auth)["Authorization"] == "Bearer from-provider"
     end
 
+    test "a token provider is called for every request and wins over the environment token" do
+      {:ok, counter} = Agent.start_link(fn -> 0 end)
+      System.put_env("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN", "env-token")
+
+      provider = fn ->
+        "provided-" <>
+          Integer.to_string(Agent.get_and_update(counter, fn n -> {n + 1, n + 1} end))
+      end
+
+      auth = BearerAuthenticator.new("https://explicit.example.com", provider)
+
+      assert BearerAuthenticator.auth_headers(auth)["Authorization"] == "Bearer provided-1"
+      assert BearerAuthenticator.auth_headers(auth)["Authorization"] == "Bearer provided-2"
+    end
+
     @tag bhv: "authbearer018"
     test "an explicit token wins over the environment" do
       name = "SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN"
@@ -449,5 +464,19 @@ defmodule PetstoreClient.Auth.BearerAuthenticatorTest do
 
     assert length(results) == 32
     assert Enum.uniq(results) == [%{"Authorization" => "Bearer shared-token"}]
+  end
+
+  test "the text form of each generated authenticator names its own type" do
+    host = "https://api.example.com"
+
+    for {name, auth} <- [
+          {"BasicAuthenticator",
+           PetstoreClient.Auth.AdminBasicAuthenticator.new(host, "alice", "s3cret")},
+          {"BearerAuthenticator",
+           PetstoreClient.Auth.PetStoreBearerAuthenticator.new(host, "xyz")},
+          {"ApiKeyAuthenticator", PetstoreClient.Auth.ApiKeyQueryAuthenticator.new(host, "k1")}
+        ] do
+      assert String.starts_with?(inspect(auth), "%#{inspect(PetstoreClient.Auth)}.#{name}{")
+    end
   end
 end

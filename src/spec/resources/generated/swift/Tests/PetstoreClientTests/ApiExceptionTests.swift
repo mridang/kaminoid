@@ -36,6 +36,18 @@ import Testing
     #expect(err.errorBody == nil)
   }
 
+  @Test("a typed error gives access to its status and message through each level of its family")
+  func testATypedErrorGivesAccessToItsStatusAndMessageThroughEachLevelOfItsFamily() {
+    let bad = BadRequestException(message: "bad request", responseBody: "{}")
+    let client: ClientException = bad
+    let api: ApiException = client
+    #expect(bad.statusCode == 400)
+    #expect(client.statusCode == 400)
+    #expect(api.statusCode == 400)
+    #expect(client.message == "bad request")
+    #expect(api.message == "bad request")
+  }
+
   // bhv: errors021
   @Test("an error with no headers and no body marks a transport failure with no response")
   func testAnErrorWithNoHeadersAndNoBodyMarksATransportFailureWithNoResponse() {
@@ -329,6 +341,33 @@ import Testing
     }
   }
 
+  @Test("a response status raises the exception class declared for that status")
+  func testAResponseStatusRaisesTheExceptionClassDeclaredForThatStatus() {
+    let cases: [(Int, ApiException.Type)] = [
+      (400, BadRequestException.self), (401, UnauthorizedException.self),
+      (403, ForbiddenException.self), (404, NotFoundException.self),
+      (409, ConflictException.self), (422, UnprocessableEntityException.self),
+      (429, TooManyRequestsException.self), (402, PaymentRequiredException.self),
+      (405, MethodNotAllowedException.self), (408, RequestTimeoutException.self),
+      (410, GoneException.self), (413, PayloadTooLargeException.self),
+      (415, UnsupportedMediaTypeException.self), (423, LockedException.self),
+      (501, NotImplementedException.self), (502, BadGatewayException.self),
+      (503, ServiceUnavailableException.self), (504, GatewayTimeoutException.self),
+      (418, ClientException.self), (500, InternalServerErrorException.self),
+      (599, ServerException.self), (302, ApiException.self),
+    ]
+    for (status, expected) in cases {
+      let error = ApiException.fromResponse(
+        statusCode: status, headers: ["x-request-id": "abc"], body: "{\"code\":7}")
+      #expect(type(of: error) == expected, "status \(status)")
+      #expect((error as Any) is OpenAPIException)
+      #expect(error.statusCode == status)
+      #expect(error.responseHeaders?.value(forName: "x-request-id") == "abc")
+      #expect(error.responseBody == "{\"code\":7}")
+      #expect((error.errorBody as? [String: Any])?["code"] as? Int == 7)
+    }
+  }
+
   // bhv: errors006
   @Test("from response maps every status to its exception")
   func testFromResponseMapsEveryStatusToItsException() async throws {
@@ -596,6 +635,14 @@ import Testing
     #expect(typed?.name == "Cat")
   }
 
+  @Test("a serialization error can be caught as the library's error type with a non empty message")
+  func testASerializationErrorCanBeCaughtAsTheLibrarysErrorTypeWithANonEmptyMessage() {
+    let thrown: any Error = SerializationException(message: "bad json")
+    let caught = thrown as? OpenAPIException
+    #expect(caught != nil)
+    #expect(!((caught as? SerializationException)?.message ?? "").isEmpty)
+  }
+
   // bhv: errors094
   @Test("every SDK error including serialization network and OAuth errors is the root error")
   func testEverySDKErrorIncludingSerializationNetworkAndOAuthErrorsIsTheRootError() {
@@ -604,6 +651,9 @@ import Testing
     // with OpenAPIException, so a single `as? OpenAPIException` catch covers the
     // entire surface the SDK can throw.
     let errors: [any Error] = [
+      ApiException(statusCode: 500, message: "api"),
+      BadRequestException(message: "bad"),
+      InternalServerErrorException(message: "boom"),
       SerializationException(message: "not a duration"),
       NetworkException(statusCode: 0, message: "connection refused"),
       NetworkTimeoutException(statusCode: 0, message: "timed out"),
@@ -621,7 +671,31 @@ import Testing
     for err in errors {
       #expect(err is OpenAPIException)
       #expect(err as? OpenAPIException != nil)
+      #expect(!err.localizedDescription.isEmpty)
     }
+  }
+
+  @Test("a typed error is found by its client or server error family check")
+  func testATypedErrorIsFoundByItsClientOrServerErrorFamilyCheck() {
+    let cases: [(any Error, Int)] = [
+      (UnauthorizedException(message: "nope"), 401),
+      (ForbiddenException(message: "denied"), 403),
+      (ConflictException(message: "conflict"), 409),
+      (UnprocessableEntityException(message: "unprocessable"), 422),
+    ]
+    for (err, status) in cases {
+      #expect(err is ClientException)
+      #expect(err is ApiException)
+      #expect(err is OpenAPIException)
+      #expect((err as? ApiException)?.statusCode == status)
+    }
+  }
+
+  @Test("a serialization error is not an API error")
+  func testASerializationErrorIsNotAnAPIError() {
+    let err: any Error = SerializationException(message: "failed")
+    #expect(err is SerializationException)
+    #expect(!(err is ApiException))
   }
 
   // bhv: misc026
@@ -1006,6 +1080,13 @@ import Testing
     #expect(!(error.errorDescription ?? "").contains("leaked-token-value"))
   }
 
+  @Test("an error message shows each invalid byte as the replacement character")
+  func testAnErrorMessageShowsEachInvalidByteAsTheReplacementCharacter() {
+    let body = String(decoding: [0x61, 0xFF, 0x62, 0xFE] as [UInt8], as: UTF8.self)
+    let error = ApiException.fromResponse(statusCode: 500, headers: nil, body: body)
+    #expect(error.errorDescription?.contains("a\u{FFFD}b\u{FFFD}") == true)
+  }
+
   // bhv: errors015
   @Test("the typed error body accessor returns null without a response body")
   func testTheTypedErrorBodyAccessorReturnsNullWithoutAResponseBody() throws {
@@ -1074,6 +1155,15 @@ import Testing
     #expect(error.errorDescription?.contains("Request: GET /items/7") == true)
   }
 
+  @Test("attaching request details to an error keeps the first request and ignores later ones")
+  func testAttachingRequestDetailsToAnErrorKeepsTheFirstRequestAndIgnoresLaterOnes() {
+    let error = ApiException.fromResponse(statusCode: 404, headers: nil, body: "")
+    error.attachRequest(method: "GET", path: "/first?x=1")
+    error.attachRequest(method: "POST", path: "/second")
+    #expect(error.requestMethod == "GET")
+    #expect(error.requestPath == "/first")
+  }
+
   /* A typed HTTP error is caught by a handler for the SDK root error type and keeps its status code. */
   // bhv: errors080
   @Test(
@@ -1083,6 +1173,17 @@ import Testing
       statusCode: 404, headers: nil, body: "")
     #expect(error is NotFoundException)
     #expect((error as? ApiException)?.statusCode == 404)
+
+    var caught: (any OpenAPIException)?
+    do {
+      throw ApiException(statusCode: 400, message: "bad")
+    } catch let error as OpenAPIException {
+      caught = error
+    } catch {
+      Issue.record("the SDK root error handler must catch a typed HTTP error: \(error)")
+    }
+    #expect((caught as? ApiException)?.statusCode == 400)
+    #expect(caught?.localizedDescription.isEmpty == false)
   }
 
   /* A nested error body within the depth limit, beyond common parser defaults, is kept as data. */
@@ -1140,6 +1241,15 @@ import Testing
     #expect(err.responseBody == nil)
   }
 
+  /* A response with no headers gives an error with an empty header collection, not a missing one. */
+  @Test("an error from a response with no headers has an empty header collection rather than null")
+  func testAnErrorFromAResponseWithNoHeadersHasAnEmptyHeaderCollectionRatherThanNull() {
+    let err = ApiException.fromResponse(
+      statusCode: 400, headers: ResponseHeaders(lines: [:]), body: "{\"error\":\"bad\"}")
+    #expect(err.responseHeaders != nil)
+    #expect(err.responseHeaders?.isEmpty == true)
+  }
+
   /* A byte-order-mark prefixed error body fills errorBody and the raw body is kept. */
   // bhv: errors093
   @Test("an error built from a response exposes the decoded error body alongside the raw body")
@@ -1164,11 +1274,21 @@ import Testing
   // bhv: errors096
   @Test("a status outside a class range is not classified into that class")
   func testAStatusOutsideAClassRangeIsNotClassifiedIntoThatClass() {
-    for status in [399, 600] {
+    for status in [0, 200, 399, 600] {
       let err: any Error = ApiException.fromResponse(statusCode: status, headers: [:], body: "")
       #expect(type(of: err) == ApiException.self)
       #expect(!(err is ClientException))
       #expect(!(err is ServerException))
+    }
+    for status in [400, 499] {
+      let err: any Error = ApiException.fromResponse(statusCode: status, headers: [:], body: "")
+      #expect(err is ClientException)
+      #expect(!(err is ServerException))
+    }
+    for status in [500, 599] {
+      let err: any Error = ApiException.fromResponse(statusCode: status, headers: [:], body: "")
+      #expect(err is ServerException)
+      #expect(!(err is ClientException))
     }
   }
 
@@ -1212,7 +1332,9 @@ import Testing
   func testAServerErrorIsAnSDKRootErrorWhoseCauseIsTheAPIErrorItWraps() {
     let err: any Error = ApiException.fromResponse(statusCode: 503, headers: [:], body: "{}")
     #expect(err is ServerException)
+    #expect(err is ApiException)
     #expect(err is OpenAPIException)
+    #expect((err as? ApiException)?.statusCode == 503)
   }
 
   /* A 5xx status with no specific class is the generic ServerException; any other unmapped status is the plain ApiException. */

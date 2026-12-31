@@ -1,11 +1,12 @@
 {{>api_info}}
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
 from {{packageName}}.auth.api_key_authenticator import ApiKeyAuthenticator
 from {{packageName}}.auth.api_key_location import ApiKeyLocation
 from {{packageName}}.auth.basic_authenticator import BasicAuthenticator
+from {{packageName}}.auth.bearer_authenticator import BearerAuthenticator
 {{#pySdk.digestAuthenticatorImportLines}}
 {{{.}}}
 {{/pySdk.digestAuthenticatorImportLines}}
@@ -178,6 +179,16 @@ class TestBasicSchemeWrappers:
 
 
 class TestBasicBehaviours:
+    def test_a_generic_authenticator_without_credentials_ignores_the_environment_and_fails(self, environment: Any) -> None:
+        environment.set('{{envVarPrefix}}_PET_STORE_BASIC_USERNAME', 'alice')
+        environment.set('{{envVarPrefix}}_PET_STORE_BASIC_PASSWORD', 'env-secret')
+        environment.set('{{envVarPrefix}}_PET_STORE_BEARER_TOKEN', 'from-environment')
+
+        with pytest.raises(TypeError, match="missing 2 required positional arguments: 'username' and 'password'"):
+            cast(Any, BasicAuthenticator)('https://api.example.com')
+        with pytest.raises(ValueError, match='^Bearer token must not be empty$'):
+            BearerAuthenticator('https://api.example.com')
+
     @pytest.mark.bhv("auth018")
     def test_a_secret_passed_to_an_authenticator_never_appears_in_a_stack_trace_error_message_or_dump(self) -> None:
         with pytest.raises(ValueError) as excinfo:

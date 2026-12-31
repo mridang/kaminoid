@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace PetstoreClient\Test;
 
+use PetstoreClient\Errors\OAuth2ServerException;
+use PetstoreClient\Auth\AuthServerClient;
 use PetstoreClient\ResponseHeaders;
 use PetstoreClient\AbstractApiClient;
 use PetstoreClient\Auth\BearerAuthenticator;
+use PetstoreClient\EncodedPart;
 use PetstoreClient\BodySource;
 use PetstoreClient\ByteStream;
 use PetstoreClient\CancellationScope;
@@ -17,6 +20,7 @@ use PetstoreClient\Errors\NetworkException;
 use PetstoreClient\Errors\NetworkTimeoutException;
 use PetstoreClient\Errors\ResponseTooLargeException;
 use PetstoreClient\Errors\StreamException;
+use PetstoreClient\Configuration;
 use PetstoreClient\DefaultApiClient;
 use PetstoreClient\EventStream;
 use PetstoreClient\SseStream;
@@ -602,6 +606,47 @@ test('a header the caller passes for a call overrides the default header of the 
     expect($capturedHeaders['Accept'] ?? null)->toBe('application/json');
 })->group('options005');
 
+test('a per call header replaces a default header of the same name in any letter case', function (): void {
+    $captured = [];
+    $mockClient = new MockHttpClient(
+        function (string $method, string $url, array $options) use (&$captured): MockResponse {
+            $captured = $options['normalized_headers'] ?? [];
+
+            return new MockResponse('{}', ['http_code' => 200]);
+        }
+    );
+    $transport = (new TransportOptionsBuilder())
+        ->defaultHeader('accept', 'text/plain')
+        ->defaultHeader('accept-encoding', 'identity')
+        ->build();
+    $client = new StubbedDefaultApiClient($mockClient, $transport);
+
+    $client->sendRequest('GET', 'http://example.com/test', ['Accept' => 'application/json'], null);
+
+    $lines = array_merge(...array_values($captured));
+    $accept = array_values(array_filter($lines, fn (string $line): bool => strncasecmp($line, 'accept:', 7) === 0));
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    $encoding = array_values(array_filter($lines, fn (string $line): bool => strncasecmp($line, 'accept-encoding:', 16) === 0));
+    expect($accept)->toBe(['Accept: application/json']);
+    expect($encoding)->toBe(['accept-encoding: identity']);
+});
+
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
+test('a filename character outside the basic multilingual plane becomes one underscore in the fallback', function (): void {
+    expect(DefaultApiClient::buildFilenameDirective("a\u{1F600}b.txt"))
+        ->toBe('filename="a_b.txt"; filename*=UTF-8\'\'a%F0%9F%98%80b.txt');
+});
+
+test('a header layer holding two spellings of one name always sends one header with the same value', function (): void {
+    $layer = ['authorization' => 'lower', 'Authorization' => 'upper'];
+    $merge = new \ReflectionMethod(AbstractApiClient::class, 'mergeHeaders');
+
+    for ($i = 0; $i < 20; $i++) {
+        $merged = $merge->invoke(new DefaultApiClient(), [], $layer);
+        expect($merged)->toBe(['Authorization' => 'upper']);
+    }
+});
+
 test('an ISO 8859 1 error response body decodes to UTF-8 text in the error', function (): void {
     $mockResponse = new MockResponse("caf\xE9", [
         'http_code' => 404,
@@ -630,6 +675,18 @@ test('a response body with a declared ISO-8859-1 charset is decoded to UTF-8 tex
     expect($response->body)->toBe("\xC3\xA9"); // UTF-8 'é'
 })->group('serializationwire032');
 
+test('a response body with bytes invalid in its charset decodes with replacement characters', function (): void {
+    $mockResponse = new MockResponse("{\"a\":\"\xE9\"}", [
+        'http_code' => 200,
+        'response_headers' => ['Content-Type' => 'application/json'],
+    ]);
+    $client = new StubbedDefaultApiClient(new MockHttpClient($mockResponse));
+
+    $response = $client->sendRequest('GET', 'http://example.com/bad-utf8', [], null);
+
+    expect($response->body)->toBe("{\"a\":\"\u{FFFD}\"}");
+});
+
 test('a response body with bytes invalid in its charset decodes each bad byte to UFFFD', function (): void {
     $mockResponse = new MockResponse("a\xFFb\xFE", [
         'http_code' => 200,
@@ -641,6 +698,20 @@ test('a response body with bytes invalid in its charset decodes each bad byte to
 
     expect($response->body)->toBe("a\u{FFFD}b\u{FFFD}");
 })->group('misc095');
+
+test('an error message shows each invalid byte as the replacement character', function (): void {
+    $mockResponse = new MockResponse("a\xFFb\xFE", [
+        'http_code' => 500,
+        'response_headers' => ['Content-Type' => 'text/plain; charset=utf-8'],
+    ]);
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    $client = new StubbedDefaultApiClient(new MockHttpClient($mockResponse), TransportOptions::builder()->maxRetries(0)->build());
+
+    $response = $client->sendRequest('GET', 'http://example.com/bad-bytes', [], null);
+    $error = ApiException::fromResponse($response->statusCode, $response->headers, $response->body);
+
+    expect((string) $error)->toContain("a\u{FFFD}b\u{FFFD}");
+});
 
 test('a UTF-16 body without a BOM is decoded as big endian', function (): void {
     // "Tag" encoded as UTF-16 big-endian with no byte-order mark. Per
@@ -876,6 +947,61 @@ test('a caller supplied stream is left open after the request body is sent', fun
 
 // -- Canonical behavior #5: non-ASCII multipart field name preserved as UTF-8 --
 
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
+test('the charset parameter is read from a content type with or without quotes and is absent when none is named', function (): void {
+    $quoted = new MockResponse("\xE9rreur", [
+        'http_code' => 500,
+        'response_headers' => ['Content-Type' => 'text/plain; charset="ISO-8859-1"'],
+    ]);
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    $quotedResponse = (new StubbedDefaultApiClient(new MockHttpClient($quoted)))->sendRequest('GET', 'http://example.com/err', [], null);
+    expect($quotedResponse->body)->toBe("\xC3\xA9rreur");
+
+    $unquoted = new MockResponse("\xE9rreur", [
+        'http_code' => 500,
+        'response_headers' => ['Content-Type' => 'text/plain; charset=ISO-8859-1'],
+    ]);
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    $unquotedResponse = (new StubbedDefaultApiClient(new MockHttpClient($unquoted)))->sendRequest('GET', 'http://example.com/err', [], null);
+    expect($unquotedResponse->body)->toBe("\xC3\xA9rreur");
+
+    $absent = new MockResponse("\xC3\xA9rreur", [
+        'http_code' => 500,
+        'response_headers' => ['Content-Type' => 'text/plain'],
+    ]);
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    $absentResponse = (new StubbedDefaultApiClient(new MockHttpClient($absent)))->sendRequest('GET', 'http://example.com/err', [], null);
+    expect($absentResponse->body)->toBe("\xC3\xA9rreur");
+
+    $extract = new \ReflectionMethod(AbstractApiClient::class, 'extractCharset');
+    $client = new StubbedDefaultApiClient(new MockHttpClient());
+    expect($extract->invoke($client, 'text/plain; charset=ISO-8859-1'))->toBe('ISO-8859-1');
+    expect($extract->invoke($client, 'text/plain'))->toBeNull();
+    expect($extract->invoke($client, ''))->toBeNull();
+    expect($extract->invoke($client, 'text/plain; charset="utf-8"'))->toBe('utf-8');
+});
+
+test('the charset parameter of a content type is read in any letter case and when quoted', function (): void {
+    $extract = new \ReflectionMethod(AbstractApiClient::class, 'extractCharset');
+    $client = new StubbedDefaultApiClient(new MockHttpClient());
+
+    expect($extract->invoke($client, 'text/plain; charset="UTF-8"'))->toBe('UTF-8');
+    expect($extract->invoke($client, 'text/plain; CHARSET=ISO-8859-1'))->toBe('ISO-8859-1');
+    expect($extract->invoke($client, 'text/plain; Charset="utf-8"'))->toBe('utf-8');
+    expect($extract->invoke($client, 'text/plain'))->toBeNull();
+});
+
+test('the charset parameter name is read regardless of its letter case', function (): void {
+    $mockResponse = new MockResponse("\xE9", [
+        'http_code' => 200,
+        'response_headers' => ['Content-Type' => 'text/plain; CHARSET=iso-8859-1'],
+    ]);
+    $client = new StubbedDefaultApiClient(new MockHttpClient($mockResponse));
+
+    $response = $client->sendRequest('GET', 'http://example.com/case', [], null);
+    expect($response->body)->toBe("\xC3\xA9");
+});
+
 test('the charset in a response content type is honoured matched by parameter name only', function (): void {
     $body = "\xE9rreur"; // ISO-8859-1 'érreur'
     $mockResponse = new MockResponse($body, [
@@ -909,6 +1035,21 @@ test('leaves proxy auth header null when no proxy configured', function (): void
 
     expect($opts->proxy)->toBe('http://user:secret@proxy.example.com:8080');
 })->group('transport046');
+
+test('a configured proxy is used for both http and https requests', function (): void {
+    $proxy = RawServer::serve("reply(\$socket, 502, 'Content-Length: 0');");
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    $client = new DefaultApiClient(TransportOptions::builder()->proxy(rtrim($proxy->url(), '/'))->maxRetries(0)->build());
+
+    expect($client->sendRequest('GET', 'http://api.example.test/echo', [], null)->statusCode)->toBe(502);
+    expect(fn (): mixed => $client->sendRequest('GET', 'https://api.example.test/echo', [], null))
+        ->toThrow(NetworkException::class);
+
+    /* curl may open a refused tunnel more than once, so each target counts once. */
+    $targets = array_map(static fn (string $head): string => explode(' HTTP/', $head)[0], $proxy->heads());
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect(array_values(array_unique($targets)))->toBe(['GET http://api.example.test/echo', 'CONNECT api.example.test:443']);
+});
 
 // -- Gap BI: RFC 5987 filename* for non-ASCII multipart filenames --
 
@@ -974,6 +1115,11 @@ test('a non ASCII multipart filename is sent with an ASCII fallback and an RFC 5
         ->toBe('filename="r_sum_.pdf"; filename*=UTF-8\'\'r%C3%A9sum%C3%A9.pdf');
 })->group('serialization124');
 
+test('a non ASCII multipart filename is sent with a percent encoded extended form', function (): void {
+    expect(DefaultApiClient::buildFilenameDirective("日本 *~.pdf"))
+        ->toBe('filename="__ *~.pdf"; filename*=UTF-8\'\'%E6%97%A5%E6%9C%AC%20%2A~.pdf');
+});
+
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('multipart file part content type follows the filename extension', function (string $filename, string $expected): void {
     $guess = new \ReflectionMethod(DefaultApiClient::class, 'mimeTypeForFilename');
@@ -993,6 +1139,26 @@ test('multipart file part content type follows the filename extension', function
     'unknown extension' => ['a.xyzzy', 'application/octet-stream'],
     'no extension' => ['blob', 'application/octet-stream'],
 ]);
+
+test('a multipart field name with a line break or NUL is refused at every depth', function (): void {
+    $client = new StubbedDefaultApiClient(new MockHttpClient(static fn (): MockResponse => new MockResponse('{}')));
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    $nested = static fn (mixed $value): EncodedPart => new EncodedPart($value, 'multipart/mixed', [], ['named' => [], 'prefix' => [], 'item' => null]);
+    foreach (
+        [
+        ["a\r\nb" => 'text'],
+        ["a\nb" => ['held' => 1]],
+        ["a\0b" => "\x01"],
+        ["a\r\nb" => $nested(['inner' => 'x'])],
+        ['outer' => $nested(["a\nb" => 'x'])],
+        ] as $body
+    ) {
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
+        expect(fn () => $client->sendRequest('POST', 'http://example.com/echo', ['Content-Type' => 'multipart/form-data'], $body))
+            /* phpcs:ignore Generic.Files.LineLength.TooLong */
+            ->toThrow(\InvalidArgumentException::class, 'multipart field name must not contain CR, LF, or NUL characters');
+    }
+});
 
 test('a multipart filename with a CR or LF is refused before sending', function (): void {
     foreach (["a\rb.pdf", "a\nb.pdf", "a\r\nb.pdf", "a\x00b.pdf"] as $bad) {
@@ -1342,6 +1508,31 @@ test('cross origin redirect strips sensitive headers', function (): void {
 
 // -- 3.2: noRedirect arg suppresses redirect following --
 
+test('a parent segment in a relative location is removed when it is resolved', function (): void {
+    expect(DefaultApiClient::resolveUrl('https://h.example.com/v1/items/1?x=1', '../owners/9'))
+        ->toBe('https://h.example.com/v1/owners/9');
+});
+
+test('a current segment in a relative location is removed when it is resolved', function (): void {
+    expect(DefaultApiClient::resolveUrl('https://h.example.com/v1/items/1?x=1', './a'))
+        ->toBe('https://h.example.com/v1/items/a');
+});
+
+test('a location with an absolute path keeps its own query and fragment', function (): void {
+    expect(DefaultApiClient::resolveUrl('https://h.example.com/v1/items/1?x=1', '/x/y?z=1#f'))
+        ->toBe('https://h.example.com/x/y?z=1#f');
+});
+
+test('a protocol relative location takes the scheme of the request', function (): void {
+    expect(DefaultApiClient::resolveUrl('https://h.example.com/v1/items/1?x=1', '//other.example.com/p'))
+        ->toBe('https://other.example.com/p');
+});
+
+test('an absolute location is resolved to itself without change', function (): void {
+    expect(DefaultApiClient::resolveUrl('https://h.example.com/v1/items/1?x=1', 'FILE:///etc/passwd'))
+        ->toBe('FILE:///etc/passwd');
+});
+
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a relative Location is resolved against the URL of the request that received the redirect', function (string $location, string $expected): void {
     $urls = [];
@@ -1397,6 +1588,49 @@ test('a downgrade from https to http with a body to replay is refused on a 307 r
             expect($e->getResponseHeaders()?->lines())->toHaveKey('location');
         });
 })->group('retries017');
+
+test('a body is replayed on a redirect from https to http only when it is empty', function (): void {
+    $send = static function (mixed $body): int {
+        $downgrade = new MockResponse('', [
+            'http_code' => 307,
+            'response_headers' => ['Location' => 'http://insecure.example.com/sink'],
+        ]);
+        $final = new MockResponse('ok', ['http_code' => 200]);
+        $transport = TransportOptions::builder()->followRedirects(true)->build();
+        $client = new StubbedDefaultApiClient(new MockHttpClient([$downgrade, $final]), $transport);
+
+        return $client->sendRequest('PUT', 'https://api.example.com/secret', [], $body)->statusCode;
+    };
+    $refused = static function (\Exception $e): void {
+        expect($e::class)->toBe(ApiException::class);
+        expect($e->getCode())->toBe(307);
+    };
+
+    expect($send(''))->toBe(200);
+    expect(fn (): int => $send('x'))->toThrow($refused);
+    expect(fn (): int => $send(BodySource::once(fopen('data:,x', 'rb'))))->toThrow($refused);
+});
+
+test('a call with redirects turned off keeps the timeout and connection settings of the client', function (): void {
+    $seen = [];
+    $factory = function (string $method, string $url, array $options) use (&$seen): MockResponse {
+        $seen[] = $options;
+
+        return new MockResponse('', [
+            'http_code' => 302,
+            'response_headers' => ['Location' => 'http://example.com/next'],
+        ]);
+    };
+    $transport = TransportOptions::builder()->timeout(7000)->followRedirects(true)->build();
+    $client = new StubbedDefaultApiClient(new MockHttpClient($factory), $transport);
+
+    $response = $client->sendRequest('GET', 'http://example.com/start', [], null, true);
+
+    expect($response->statusCode)->toBe(302);
+    expect($seen)->toHaveCount(1);
+    expect($seen[0]['timeout'])->toEqualWithDelta(7.0, 0.5);
+    expect($seen[0]['max_duration'])->toEqualWithDelta(7.0, 0.5);
+});
 
 test('refuses to replay POST body when redirected from HTTPS to HTTP', function (): void {
     $downgrade = new MockResponse('', [
@@ -1738,6 +1972,38 @@ test('closing a client releases its transport at once', function (): void {
     expect(fn (): mixed => $client->sendRequest('GET', 'http://example.com/x', [], null))
         ->toThrow(\LogicException::class);
 })->group('lifecycle022');
+
+test('closing a client releases the transport it created at once', function (): void {
+    $transport = new class extends MockHttpClient {
+        public int $resets = 0;
+
+        public function reset(): void
+        {
+            $this->resets++;
+            parent::reset();
+        }
+    };
+    $client = new StubbedDefaultApiClient($transport);
+
+    $client->close();
+
+    expect($transport->resets)->toBe(1);
+});
+
+test('closing the client closes the kept alive connection it holds', function (): void {
+    $server = RawServer::serve(<<<'PHP'
+        fwrite($socket, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n{}");
+        holdUntilGone($socket);
+        gone();
+        PHP);
+    $client = new DefaultApiClient();
+
+    expect($client->sendRequest('GET', $server->url('/kept-alive'), [], null)->statusCode)->toBe(200);
+    expect($server->awaitClientGone(0.2))->toBeFalse();
+    $client->close();
+
+    expect($server->awaitClientGone(5.0))->toBeTrue();
+});
 
 test('a missing or invalid ca certificate file is refused when the client is built', function (): void {
     /* ca-cert-fail-fast: an explicitly configured CA certificate path that
@@ -2124,6 +2390,27 @@ test('a body in a codec whose library is missing raises an error naming that lib
     'zstd without ext-zstd' => ['zstd', 'zstd_uncompress'],
 ]);
 
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
+test('a response compressed with an uninstalled codec raises an error not the encoded body', function (string $encoding): void {
+    /* A fresh process with both decoders disabled sees what an installation without the extensions sees. */
+    $code = 'require ' . var_export(__DIR__ . '/../vendor/autoload.php', true) . ';'
+        . ' $factory = function (string $method, string $url, array $options): \\' . MockResponse::class . ' {'
+        . " echo \$options['normalized_headers']['accept-encoding'][0], '|';"
+        . ' return new \\' . MockResponse::class . "('encoded', ['http_code' => 200,"
+        . " 'response_headers' => ['Content-Encoding' => '$encoding']]); };"
+        . ' $client = new \\' . StubbedDefaultApiClient::class . '(new \\' . MockHttpClient::class . '($factory));'
+        . " try { \$client->sendRequest('GET', 'http://example.com/codec', [], null); echo 'decoded'; }"
+        . " catch (\\Exception \$e) { echo \$e::class, '|', \$e->getMessage(); }";
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    $command = escapeshellarg(PHP_BINARY) . ' -d ' . escapeshellarg('disable_functions=brotli_uncompress,zstd_uncompress');
+    $output = [];
+    exec($command . ' -r ' . escapeshellarg($code) . ' 2>&1', $output);
+
+    expect(implode("\n", $output))
+        ->toStartWith('Accept-Encoding: gzip, deflate|' . ApiException::class . '|')
+        ->toContain("Received a $encoding-encoded response but the $encoding extension is unavailable");
+})->with(['br', 'zstd']);
+
 test('decompresses a zlib wrapped deflate response', function (): void {
     $payload = '{"ok":true}';
     $deflated = gzcompress($payload);
@@ -2348,6 +2635,36 @@ test('an allow Reserved query value keeps its reserved characters literal on the
     expect($capturedUrl)->toBe("http://example.com/echo?revision=v1.0/beta:rc1%5Bx%5D'y");
 })->group('serializationparam122');
 
+test('the built in transport sends the query parameters in their original order', function (): void {
+    $capturedUrl = '';
+    $mockClient = new MockHttpClient(
+        function (string $method, string $url) use (&$capturedUrl): MockResponse {
+            $capturedUrl = $url;
+            return new MockResponse('{}', ['http_code' => 200]);
+        }
+    );
+    $client = new StubbedDefaultApiClient($mockClient);
+
+    $client->sendRequest('GET', 'http://example.com/echo?z=1&a=2&m=3', [], null);
+
+    expect($capturedUrl)->toBe('http://example.com/echo?z=1&a=2&m=3');
+});
+
+test('a query with a repeated key is sent in its original order', function (): void {
+    $capturedUrl = '';
+    $mockClient = new MockHttpClient(
+        function (string $method, string $url) use (&$capturedUrl): MockResponse {
+            $capturedUrl = $url;
+            return new MockResponse('{}', ['http_code' => 200]);
+        }
+    );
+    $client = new StubbedDefaultApiClient($mockClient);
+
+    $client->sendRequest('GET', 'http://example.com/echo?b=2&a=1&b=3', [], null);
+
+    expect($capturedUrl)->toBe('http://example.com/echo?b=2&a=1&b=3');
+});
+
 /**
  * A client whose transport answers each attempt with the next outcome (the last
  * one repeats): an int is a status, a pair holds a status and its headers, a
@@ -2383,6 +2700,49 @@ test('with no retry setting a failing request is sent three times with pauses be
     expect(count($log))->toBe(3);
     expect($client->pauses)->toBe([0.5, 1.0]);
 })->group('misc168');
+
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
+test('a discovery request answered with a service unavailable status is sent again under the transport retry settings', function (): void {
+    /** @var \ArrayObject<int, string> $log */
+    $log = new \ArrayObject();
+    $client = retryTestClient([503, 503, 200], null, $log);
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    $response = $client->sendWithRetries('GET', 'http://example.com/.well-known/openid-configuration', static fn (): array => [], null);
+    expect($response->statusCode)->toBe(200);
+    expect($log)->toHaveCount(3);
+
+    /** @var \ArrayObject<int, string> $tokenLog */
+    $tokenLog = new \ArrayObject();
+    $tokenClient = retryTestClient([503, 200], null, $tokenLog);
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect(fn (): string => AuthServerClient::post($tokenClient, 'http://example.com/token', ['grant_type' => 'client_credentials']))
+        ->toThrow(OAuth2ServerException::class);
+    expect($tokenLog)->toHaveCount(1);
+});
+
+test('the first retry waits half a second before it is sent', function (): void {
+    /** @var \ArrayObject<int, string> $log */
+    $log = new \ArrayObject();
+    $client = retryTestClient([503, 200], TransportOptions::builder()->jitter(false)->build(), $log);
+    $api = new TestableApi($client, new \PetstoreClient\Configuration('http://example.com'));
+
+    $api->call('GET', '/items', [], [], null, ['application/json'], null);
+
+    expect($client->pauses)->toBe([0.5]);
+    expect($log)->toHaveCount(2);
+});
+
+test('a service unavailable response is sent again after about half a second', function (): void {
+    /** @var \ArrayObject<int, string> $log */
+    $log = new \ArrayObject();
+    $client = retryTestClient([503, 200], null, $log);
+
+    $response = $client->sendWithRetries('GET', 'http://example.com/flaky', static fn (): array => [], null);
+
+    expect($response->statusCode)->toBe(200);
+    expect(count($log))->toBe(2);
+    expect($client->pauses)->toBe([0.5]);
+});
 
 test('retries exactly the retryable statuses', function (): void {
     /** @var \ArrayObject<int, string> $log */
@@ -2424,6 +2784,51 @@ test('a per call timeout replaces the transport timeout', function (): void {
     expect($seen[0])->toBeGreaterThan(30.0);
     expect($seen[1])->toBeLessThanOrEqual(1.0);
 })->group('transport028');
+
+test('a server that never answers raises the network timeout error', function (): void {
+    $server = RawServer::serve('holdUntilGone($socket);');
+    $client = new DefaultApiClient(TransportOptions::builder()->timeout(300)->build());
+
+    try {
+        $client->sendRequest('GET', $server->url('/silent'), [], null);
+        test()->fail('Expected the silent server to raise NetworkTimeoutException');
+    } catch (NetworkTimeoutException $e) {
+        expect($e->getMessage())->toStartWith('API Request timed out');
+        expect($e->getPrevious())->not->toBeNull();
+    }
+});
+
+test('a buffered call whose headers never arrive times out on the injected clock', function (): void {
+    $server = RawServer::serve('holdUntilGone($socket);');
+    $clock = new FakeClock(1000.0);
+    $client = new DefaultApiClient(TransportOptions::builder()->timeout(60000)->maxRetries(0)->clock($clock)->build());
+    $headers = static function () use ($clock): array {
+        $clock->advance(59.75);
+
+        return [];
+    };
+    $started = microtime(true);
+
+    try {
+        $client->sendWithRetries('GET', $server->url('/items/blob'), $headers, null);
+        test()->fail('Expected the silent server to raise NetworkTimeoutException');
+    } catch (NetworkTimeoutException $e) {
+        expect($e->getStatusCode())->toBe(0);
+    }
+
+    expect($server->hits())->toBe(1);
+    expect(microtime(true) - $started)->toBeLessThan(5.0);
+});
+
+test('a streamed call that times out as its connection closes always raises the timeout error', function (): void {
+    $server = RawServer::serve('holdUntilGone($socket);');
+    $client = new DefaultApiClient(TransportOptions::builder()->timeout(3)->maxRetries(0)->build());
+
+    for ($attempt = 0; $attempt < 600; $attempt++) {
+        expect(fn (): ByteStream => $client->sendStreaming('GET', $server->url('/items/blob'), [], null))
+            ->toThrow(NetworkTimeoutException::class);
+    }
+});
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a per call timeout bounds the whole call including the body and a trickling body fails in budget', function (): void {
@@ -2539,6 +2944,17 @@ test('with a response size limit a small compressed body that inflates past it f
         }
     }
 })->group('transport096');
+
+test('every call gets its full number of retries again', function (): void {
+    /** @var \ArrayObject<int, string> $log */
+    $log = new \ArrayObject();
+    $client = retryTestClient([503], null, $log);
+
+    $client->sendWithRetries('GET', 'http://example.com/flaky', static fn (): array => [], null);
+    $client->sendWithRetries('GET', 'http://example.com/flaky', static fn (): array => [], null);
+
+    expect(count($log))->toBe(6);
+});
 
 test('a retry limit of 0 sends the request once', function (): void {
     /** @var \ArrayObject<int, string> $log */
@@ -3420,6 +3836,7 @@ test('origin comparison separates a different scheme host or port', function (st
     'different scheme' => ['https://example.com/start', 'http://example.com/dest'],
     'different host' => ['https://example.com/start', 'https://other.example.com/dest'],
     'different port' => ['https://example.com/start', 'https://example.com:8443/dest'],
+    'http to https on explicit port 80' => ['http://example.com/start', 'https://example.com:80/dest'],
 ]);
 
 test('a 308 is returned verbatim when redirects are turned off for the call', function (): void {
@@ -3483,6 +3900,58 @@ test('multipart file without extension defaults to octet stream', function (): v
     expect($guess->invoke(null, 'blob'))->toBe('application/octet-stream');
 })->group('serializationwire040');
 
+test('a request body that is already JSON text is not encoded a second time', function (): void {
+    $server = RawServer::serve(<<<'PHP'
+        recordBody($socket, $head, $hit);
+        replyJson($socket, 200, '{}');
+        PHP);
+    $api = new TestableApi(new DefaultApiClient(), new Configuration($server->url('')));
+
+    $api->call('POST', '/json', [], [], BodySource::of('{"key":"value"}'), ['application/json'], 'application/json');
+
+    expect($server->body())->toBe('{"key":"value"}');
+});
+
+test('a client built with a caller supplied transport sends its requests through it', function (): void {
+    $sentTo = '';
+    $mockClient = new MockHttpClient(
+        function (string $method, string $url) use (&$sentTo): MockResponse {
+            $sentTo = $method . ' ' . $url;
+            return new MockResponse('{}', ['http_code' => 200]);
+        }
+    );
+    $client = new StubbedDefaultApiClient($mockClient);
+
+    expect($client->sendRequest('GET', 'http://example.com/transport', [], null)->statusCode)->toBe(200);
+    expect($sentTo)->toBe('GET http://example.com/transport');
+});
+
+test('reserved characters in an allow reserved query value stay literal on the wire', function (): void {
+    $sentUrl = '';
+    $mockClient = new MockHttpClient(
+        function (string $method, string $url) use (&$sentUrl): MockResponse {
+            $sentUrl = $url;
+            return new MockResponse('{}', ['http_code' => 200]);
+        }
+    );
+    $client = new StubbedDefaultApiClient($mockClient);
+
+    $client->sendRequest('GET', "http://example.com/echo?revision=v1.0/beta:rc1%5Bx%5D'y", [], null);
+
+    expect($sentUrl)->toContain("revision=v1.0/beta:rc1%5Bx%5D'y");
+});
+
+test('the transport loads no redirect handling of its own', function (): void {
+    $server = RawServer::serve(<<<'PHP'
+        reply($socket, 302, 'Location: ' . selfUrl() . '/target', 'Content-Length: 0');
+        PHP);
+    $transport = (new \ReflectionMethod(DefaultApiClient::class, 'createHttpClient'))->invoke(new DefaultApiClient());
+    \assert($transport instanceof HttpClientInterface);
+
+    expect($transport->request('GET', $server->url('/start'))->getStatusCode())->toBe(302);
+    expect($server->hits())->toBe(1);
+});
+
 test('closed client rejects further requests', function (): void {
     $client = new StubbedDefaultApiClient(new MockHttpClient(new MockResponse('ok', ['http_code' => 200])));
     $client->close();
@@ -3538,6 +4007,108 @@ test('closing the client lets a running request finish', function (): void {
     expect($response->body)->toBe('{"done":true}');
     expect($closes)->toBe(1);
 })->group('lifecycle021');
+
+test('cancelling the call or the client token ends the request in flight and drops its connection', function (): void {
+    $script = <<<'PHP'
+        holdUntilGone($socket);
+        gone();
+        PHP;
+    $server = RawServer::serve($script);
+    $client = new DefaultApiClient(TransportOptions::builder()->maxRetries(0)->build());
+    $callToken = new CancellationToken();
+    CancellationScope::cancelAfter($callToken, 300);
+
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect(fn (): mixed => CancellationScope::run($callToken, static fn (): mixed => $client->sendRequest('GET', $server->url('/slow'), [], null)))
+        ->toThrow(CancelledException::class);
+    expect($server->awaitClientGone())->toBeTrue();
+
+    $other = RawServer::serve($script);
+    $clientToken = new CancellationToken();
+    $api = new TestableApi(
+        new DefaultApiClient(TransportOptions::builder()->maxRetries(0)->cancellationToken($clientToken)->build()),
+        new Configuration($other->url(''))
+    );
+    CancellationScope::cancelAfter($clientToken, 300);
+    $call = static fn (): mixed => $api->call('GET', '/slow', [], [], null, ['application/json'], null, 'object');
+
+    expect($call)->toThrow(CancelledException::class);
+    expect($other->awaitClientGone())->toBeTrue();
+    expect($other->hits())->toBe(1);
+    expect($call)->toThrow(CancelledException::class);
+    expect($other->hits())->toBe(1);
+});
+
+test('closing the client ends open streams, lets a running call finish and refuses a new one', function (): void {
+    $server = RawServer::serve(<<<'PHP'
+        reply($socket, 200, 'Content-Length: 8');
+        fwrite($socket, 'half');
+        holdUntilGone($socket);
+        PHP);
+    $client = new DefaultApiClient(TransportOptions::builder()->maxRetries(0)->build());
+    $stream = $client->sendStreaming('GET', $server->url('/half'), [], null);
+
+    $client->close();
+
+    expect(fn (): string => $stream->read(1))->toThrow(\LogicException::class, 'closed');
+    expect(fn (): mixed => $client->sendRequest('GET', $server->url('/things'), [], null))
+        ->toThrow(\LogicException::class, 'closed');
+    expect($server->hits())->toBe(1);
+
+    /** @var \ArrayObject<int, string> $log */
+    $log = new \ArrayObject();
+    $closes = 0;
+    $running = closingTransportClient([200], $log, $closes);
+    expect($running->sendRequest('GET', 'http://example.com/running', [], null)->statusCode)->toBe(200);
+    expect($closes)->toBe(1);
+});
+
+test('two reads at the same time on one streamed body take turns and each gets its own bytes', function (): void {
+    $server = RawServer::serve(<<<'PHP'
+        reply($socket, 200, 'Content-Length: 6');
+        fwrite($socket, 'one');
+        usleep(50_000);
+        fwrite($socket, 'two');
+        PHP);
+    $stream = rawStreamOf($server, '/things');
+    $reads = [];
+    foreach ([0, 1] as $reader) {
+        $reads[$reader] = new \Fiber(static function () use ($stream): string {
+            \Fiber::suspend();
+
+            return $stream->read(3);
+        });
+        $reads[$reader]->start();
+    }
+    foreach ($reads as $read) {
+        $read->resume();
+    }
+
+    expect($reads[0]->getReturn())->toBe('one');
+    expect($reads[1]->getReturn())->toBe('two');
+});
+
+test('closing a client returns without waiting for a running request and does not cancel it', function (): void {
+    $token = new CancellationToken();
+    $events = [];
+    /** @var StubbedDefaultApiClient|null $client */
+    $client = null;
+    $mock = new MockHttpClient(function () use ($token, &$events, &$client): MockResponse {
+        $client?->close();
+        $events[] = $token->isCancelled() ? 'cancelled by close' : 'closed while running';
+        $token->cancel();
+
+        return new MockResponse('{}', ['http_code' => 200]);
+    });
+    $client = new StubbedDefaultApiClient($mock);
+
+    /* Only the caller's own cancellation ends the request that was running. */
+    expect(fn (): mixed => CancellationScope::run(
+        $token,
+        static fn (): mixed => $client->sendRequest('GET', 'http://example.com/running', [], null)
+    ))->toThrow(CancelledException::class);
+    expect($events)->toBe(['closed while running']);
+});
 
 test('closing during in flight requests releases resources only after the last one finishes', function (): void {
     /** @var \ArrayObject<int, string> $log */
@@ -3712,6 +4283,20 @@ test('a zstd response is decoded through a registered zstd decoder', function ()
 
     expect($response->body)->toBe($payload);
 })->group('transport006');
+
+test('a zstd body whose frame declares its size is decoded', function (): void {
+    expect(function_exists('zstd_compress'))->toBeTrue();
+    $payload = str_repeat('{"id":7,"name":"sample"}', 100);
+    $compressed = (string) zstd_compress($payload);
+    $client = new StubbedDefaultApiClient(new MockHttpClient(new MockResponse($compressed, [
+        'http_code' => 200,
+        'response_headers' => ['Content-Encoding' => 'zstd'],
+    ])));
+
+    $response = $client->sendRequest('GET', 'http://example.com/zstd', [], null);
+
+    expect($response->body)->toBe($payload);
+});
 
 test('a registered zstd decoder is not cut off at any expansion ratio', function (): void {
     expect(function_exists('zstd_compress'))->toBeTrue();
@@ -4026,6 +4611,23 @@ test('all attempts and their waits stay within the callers timeout and an overru
     expect($response->statusCode)->toBe(503);
     expect(count($log))->toBe(1);
     expect($client->pauses)->toBe([]);
+
+    /* An attempt that outlasts the timeout leaves no time for a retry. */
+    $clock = new FakeClock(1_000_000.0);
+    $attempts = 0;
+    $http = new MockHttpClient(function () use ($clock, &$attempts): MockResponse {
+        $attempts++;
+        $clock->advance(1.5);
+
+        return new MockResponse('body', ['http_code' => 503, 'response_headers' => ['Retry-After' => '1']]);
+    });
+    $slow = new StubbedDefaultApiClient($http, TransportOptions::builder()->maxRetries(3)->clock($clock)->build());
+
+    $late = $slow->sendWithRetries('GET', 'http://example.test/busy', static fn (): array => [], null, timeoutMs: 2000);
+
+    expect($late->statusCode)->toBe(503);
+    expect($attempts)->toBe(1);
+    expect($slow->pauses)->toBe([]);
 })->group('retries047');
 
 test('the default client retries a 503 over a real connection and returns the later success', function (): void {
@@ -4102,7 +4704,7 @@ test('the retry budget ends a call with its last response once the injected cloc
     expect($slept->getArrayCopy())->toBe([1]);
 })->group('clock005');
 
-test('a first attempt that uses up the whole budget is not retried', function (): void {
+test('a first attempt that uses up the whole timeout is not retried', function (): void {
     $clock = new FakeClock(1000.0);
     $sent = 0;
     $mock = new MockHttpClient(function () use ($clock, &$sent): MockResponse {
@@ -4361,6 +4963,8 @@ test('a multipart file part takes its content type from its extension or octet s
     $guess = new \ReflectionMethod(DefaultApiClient::class, 'mimeTypeForFilename');
 
     expect($guess->invoke(null, 'blob.xyzzy'))->toBe('application/octet-stream');
+    expect($guess->invoke(null, 'a.jpg'))->toBe('image/jpeg');
+    expect($guess->invoke(null, 'a.jpeg'))->toBe('image/jpeg');
     expect($guess->invoke(null, 'table.csv'))->toBe('text/csv');
     expect($guess->invoke(null, 'clip.MP4'))->toBe('video/mp4');
     expect($guess->invoke(null, 'page.html'))->toBe('text/html');
@@ -4368,6 +4972,24 @@ test('a multipart file part takes its content type from its extension or octet s
     expect($guess->invoke(null, 'png'))->toBe('application/octet-stream');
     expect($guess->invoke(null, 'data.zzzunknownext'))->toBe('application/octet-stream');
 })->group('serialization120');
+
+test('common image file extensions map to their standard media types', function (): void {
+    $guess = new \ReflectionMethod(DefaultApiClient::class, 'mimeTypeForFilename');
+
+    expect($guess->invoke(null, 'photo.png'))->toBe('image/png');
+    expect($guess->invoke(null, 'photo.JPG'))->toBe('image/jpeg');
+    expect($guess->invoke(null, 'photo.jpeg'))->toBe('image/jpeg');
+    expect($guess->invoke(null, 'anim.gif'))->toBe('image/gif');
+});
+
+test('document file extensions map to their standard media types', function (): void {
+    $guess = new \ReflectionMethod(DefaultApiClient::class, 'mimeTypeForFilename');
+
+    expect($guess->invoke(null, 'doc.pdf'))->toBe('application/pdf');
+    expect($guess->invoke(null, 'payload.json'))->toBe('application/json');
+    expect($guess->invoke(null, 'notes.txt'))->toBe('text/plain');
+    expect($guess->invoke(null, 'index.html'))->toBe('text/html');
+});
 
 test('a multipart name with a carriage return line feed or NUL is refused and a quote is escaped', function (): void {
     expect(fn () => DefaultApiClient::validateMultipartFilename("a\x00b.pdf"))
@@ -4862,6 +5484,34 @@ test('a body shorter than its Content-Length raises a network error never a sile
         ->sendStreaming('GET', 'http://example.com/items/blob', [], null);
     expect(fn (): string => $psr->readAll())->toThrow(StreamException::class);
 })->group('streaming013');
+
+test('a body that ends early after the headers raises a network error, buffered or streamed', function (): void {
+    $server = RawServer::serve(<<<'PHP'
+        reply($socket, 200, 'Content-Length: 50');
+        fwrite($socket, 'short');
+        PHP);
+
+    expect(fn (): mixed => (new DefaultApiClient())->sendRequest('GET', $server->url('/short'), [], null))
+        ->toThrow(NetworkException::class);
+
+    $stream = rawStreamOf($server, '/short');
+    expect($stream->read(100))->toBe('short');
+    expect(fn (): string => $stream->readAll())->toThrow(NetworkException::class);
+});
+
+test('a body that passes the response size limit stops being read and raises the too large error', function (): void {
+    $server = RawServer::serve(<<<'PHP'
+        reply($socket, 200, 'Content-Type: application/octet-stream', 'Content-Length: 1000000000');
+        @fwrite($socket, str_repeat('x', 100));
+        holdUntilGone($socket);
+        gone();
+        PHP);
+    $client = new DefaultApiClient(TransportOptions::builder()->maxResponseBytes(50)->maxRetries(0)->build());
+
+    expect(fn (): mixed => $client->sendRequest('GET', $server->url('/big'), [], null))
+        ->toThrow(ResponseTooLargeException::class);
+    expect($server->awaitClientGone())->toBeTrue();
+});
 
 test('a streaming call retries a 503 before the headers and then streams the retried response', function (): void {
     $server = RawServer::serve(<<<'PHP'
@@ -5540,7 +6190,7 @@ test('a header name that no spec declares is not treated as credential-bearing',
     $names = (new \ReflectionClass(DefaultApiClient::class))->getConstant('SENSITIVE_HEADER_NAMES');
 
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    foreach (['x-functions-key', 'x-amz-security-token', 'ocp-apim-subscription-key', 'cf-access-client-secret', 'fastly-key'] as $name) {
+    foreach (['content-type', 'accept', 'user-agent', 'x-functions-key', 'x-amz-security-token', 'ocp-apim-subscription-key', 'cf-access-client-secret', 'fastly-key'] as $name) {
         expect($names)->not->toContain($name);
     }
 })->group('merged074');

@@ -122,6 +122,11 @@ import Testing
         }
     }
 
+    @Test("an API group can be constructed with no arguments")
+    func testAnAPIGroupCanBeConstructedWithNoArguments() {
+        _ = StoreApi()
+    }
+
     // MARK: - Mock Helpers
 
     private func storeApiForMock(
@@ -158,6 +163,29 @@ import Testing
         #expect(result.id == 1)
         let info = try await mockApi.placeOrderWithHTTPInfo()
         #expect(info.statusCode == 200)
+    }
+
+    @Test("an operation with no parameters is called without any argument")
+    func testAnOperationWithNoParametersIsCalledWithoutAnyArgument() async throws {
+        let mockClient = MockApiClient()
+        mockClient.responseStatusCode = 200
+        mockClient.responseBody = "{\"available\":1}"
+        mockClient.responseHeaders = ["Content-Type": "application/json"]
+        let config = ConfigurationBuilder().baseURL("https://example.com").build()
+        let api = StoreApi(apiClient: mockClient, config: config)
+        let inventory = try await api.getInventory()
+        #expect(inventory == ["available": 1])
+        #expect(mockClient.lastMethod == "GET")
+        #expect(mockClient.lastURL == "https://example.com/store/inventory")
+    }
+
+    @Test("a per call options object carries the call settings and no authenticator")
+    func testAPerCallOptionsObjectCarriesTheCallSettingsAndNoAuthenticator() {
+        let options = GetInventoryOptions(timeout: 2500, headers: ["X-Tenant": "a"], maxRetries: 0)
+        #expect(options.timeout == 2500)
+        #expect(options.headers == ["X-Tenant": "a"])
+        #expect(options.maxRetries == 0)
+        #expect(!Mirror(reflecting: options).children.contains { $0.label?.lowercased().contains("auth") == true })
     }
 
     /* A success status that no declared response row names decodes as the operation's union return type. */
@@ -536,6 +564,30 @@ import Testing
         #expect(result == [[1, 2], [3, 4, 5]])
     }
 
+    @Test("a nested array response with an element of the wrong type raises a serialization error", arguments: [
+        "[[1,\"2\"]]", "[[1.5]]", "[[null]]",
+    ])
+    func testANestedArrayResponseWithAnElementOfTheWrongTypeRaisesASerializationError(body: String) async throws {
+        let mockApi = storeApiForMock(statusCode: 200, body: body)
+        await #expect(throws: SerializationException.self) {
+            _ = try await mockApi.getMatrix()
+        }
+    }
+
+    @Test("a query array with unique items is sent as one key value pair per item")
+    func testAQueryArrayWithUniqueItemsIsSentAsOneKeyValuePairPerItem() async throws {
+        let mockClient = MockApiClient()
+        mockClient.responseBody = "[]"
+        let config = ConfigurationBuilder().baseURL("https://example.com").build()
+        let api = StoreApi(apiClient: mockClient, config: config)
+
+        _ = try await api.searchStore(options: SearchStoreOptions(labels: ["red", "blue"]))
+
+        let components = URLComponents(string: mockClient.lastURL)
+        let labels = components?.queryItems?.filter { $0.name == "labels" }.compactMap { $0.value } ?? []
+        #expect(labels.sorted() == ["blue", "red"])
+    }
+
     /* A content-encoded parameter goes through the SDK's own serializer in
        every location: the query value is the JSON text, the header is the
        JSON text verbatim, and neither is dropped. */
@@ -605,6 +657,9 @@ import Testing
         _ = try await api.searchStore(options: SearchStoreOptions(at: DateComponents(hour: 10, minute: 20, second: 30)))
         #expect(mockClient.lastURL.contains("at=10%3A20%3A30"))
         #expect(!mockClient.lastURL.contains("30."))
+        _ = try await api.searchStore(options: SearchStoreOptions(at: DateComponents(hour: 10, minute: 30, second: 0, nanosecond: 123_456_789)))
+        #expect(mockClient.lastURL.contains("at=10%3A30%3A00.123"))
+        #expect(!mockClient.lastURL.contains("123456"))
     }
 
     // bhv: operations139

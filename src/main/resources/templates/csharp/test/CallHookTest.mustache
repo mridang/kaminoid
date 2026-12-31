@@ -104,6 +104,34 @@ public class CallHookTest
         Assert.Equal(TimeSpan.Zero, Assert.Single(first.Outcomes).Duration);
     }
 
+    private static bool CannotBeChanged(System.Reflection.PropertyInfo property) =>
+        property.SetMethod is null
+        || property.SetMethod.ReturnParameter.GetRequiredCustomModifiers()
+            .Contains(typeof(System.Runtime.CompilerServices.IsExternalInit));
+
+    [Fact(DisplayName = "the call information and the outcome given to a call hook cannot be changed")]
+    public void TheCallInformationAndTheOutcomeGivenToACallHookCannotBeChanged()
+    {
+        var clock = new FakeTimeProvider();
+        var info = new CallInfo(
+            "getItem", "GET", "/items/{id}", "https://api.example.com/items/7", "api.example.com", clock);
+        var outcome = new CallOutcome(200, ResponseHeaders.Empty, null, TimeSpan.FromSeconds(0.25));
+
+        Assert.Equal("getItem", info.OperationId);
+        Assert.Equal("GET", info.Method);
+        Assert.Equal("/items/{id}", info.UrlTemplate);
+        Assert.Equal("https://api.example.com/items/7", info.Url);
+        Assert.Equal("api.example.com", info.ServerAddress);
+        Assert.Same(clock, info.Clock);
+        Assert.Equal(200, outcome.StatusCode);
+        Assert.Empty(outcome.Headers!.Names);
+        Assert.Null(outcome.Error);
+        Assert.Equal(0.25, outcome.Duration.TotalSeconds, 9);
+
+        Assert.All(typeof(CallInfo).GetProperties(), property => Assert.True(CannotBeChanged(property), property.Name));
+        Assert.All(typeof(CallOutcome).GetProperties(), property => Assert.True(CannotBeChanged(property), property.Name));
+    }
+
     [Fact(DisplayName = "a call hook chain refuses a null hook list")]
     [Trait("bhv", "langcsharp053")]
     public void ACallHookChainRefusesANullHookList()
@@ -202,6 +230,14 @@ public class CallHookTest
     private sealed class SilentHook : ICallHook
     {
         public ICallObserver? Start(CallInfo info, IDictionary<string, string> headers) => null;
+    }
+
+    [Fact(DisplayName = "a chain of call hooks is itself a call hook")]
+    public void AChainOfCallHooksIsItselfACallHook()
+    {
+        ICallHook chain = ICallHook.Chain(new Probe("a", new List<string>()));
+
+        Assert.IsAssignableFrom<ICallHook>(chain);
     }
 
     [Fact(DisplayName = "a chain of no hooks does nothing")]

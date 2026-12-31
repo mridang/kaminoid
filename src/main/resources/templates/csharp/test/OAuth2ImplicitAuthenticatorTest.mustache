@@ -92,6 +92,18 @@ public class OAuth2ImplicitAuthenticatorTest
         Assert.Equal(auth.BuildAuthorizationUrl().OriginalString, url);
     }
 
+    [Fact(DisplayName = "an access token with a character outside printable ASCII is refused when it is set")]
+    public void AnAccessTokenWithACharacterOutsidePrintableAsciiIsRefusedWhenItIsSet()
+    {
+        var auth = CreateAuthenticator();
+        foreach (var token in new[] { "abc\r\nInjected: yes", "abc\ndef", "abc\0def", "abc\u007fdef", "tök" })
+        {
+            var ex = Assert.Throws<ArgumentException>(() => auth.SetAccessToken(token));
+            Assert.StartsWith("Access token must contain only printable ASCII characters (RFC 7230 §3.2.6)", ex.Message, StringComparison.Ordinal);
+            Assert.Throws<InvalidOperationException>(() => auth.GetAuthHeaders());
+        }
+    }
+
     [Fact(DisplayName = "an empty access token is refused")]
     [Trait("bhv", "authoauthtwoimplicit013")]
     public void AnEmptyAccessTokenIsRefused()

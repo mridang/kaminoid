@@ -131,6 +131,15 @@ fn every_api_key_wrapper_validates_eagerly_and_redacts_the_key() {
     assert!(debug.contains("***"), "{}", debug);
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn generated_scheme_wrappers_emit_their_key_at_their_declared_location_only() {
+    let query = ApiKeyQueryAuthenticator::new("https://api.example.com", Some("k1")).unwrap();
+
+    assert_eq!(query.query_params().get("api_key"), Some(&"k1".to_string()));
+    assert!(query.auth_headers().await.is_empty());
+    assert!(query.cookie_params().is_empty());
+}
+
 /// Each generated scheme wrapper emits its key under the name and at the
 /// location its security scheme declares, and nowhere else.
 #[tokio::test(flavor = "multi_thread")]

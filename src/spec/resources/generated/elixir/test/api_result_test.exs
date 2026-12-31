@@ -21,6 +21,20 @@ defmodule PetstoreClient.ApiResultTest do
                "application/json"
     end
 
+    test "an API result exposes the deserialized model as its data" do
+      model = %PetstoreClient.Models.Pet{name: "rex", photo_urls: []}
+
+      result = %ApiResult{
+        status_code: 201,
+        data: model,
+        headers: PetstoreClient.ResponseHeaders.new(%{"location" => "/resources/7"})
+      }
+
+      assert result.status_code == 201
+      assert result.data == model
+      assert PetstoreClient.ResponseHeaders.get(result.headers, "location") == "/resources/7"
+    end
+
     @tag bhv: "results004"
     test "an API result exposes the deserialized data" do
       result = %ApiResult{status_code: 200, data: %{"id" => 1}}
@@ -49,7 +63,7 @@ defmodule PetstoreClient.ApiResultTest do
     end
 
     @tag bhv: "langelixir057"
-    test "the headers of a result default to an empty map" do
+    test "a result built without headers has an empty header collection" do
       result = %ApiResult{status_code: 200}
 
       assert result.headers == PetstoreClient.ResponseHeaders.new(%{})
@@ -65,6 +79,21 @@ defmodule PetstoreClient.ApiResultTest do
       _changed = Map.put(source, "x-request-id", "2")
 
       assert PetstoreClient.ResponseHeaders.get(result.headers, "x-request-id") == "1"
+    end
+
+    test "building a result leaves the caller's own header map unchanged" do
+      headers = %{"Content-Type" => "application/json"}
+
+      result = %ApiResult{
+        status_code: 200,
+        raw_body: "",
+        headers: PetstoreClient.ResponseHeaders.new(headers)
+      }
+
+      assert headers == %{"Content-Type" => "application/json"}
+
+      assert PetstoreClient.ResponseHeaders.get(result.headers, "content-type") ==
+               "application/json"
     end
   end
 end

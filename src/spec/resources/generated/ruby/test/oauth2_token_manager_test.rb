@@ -847,15 +847,19 @@ describe Petstore::Client::Auth::OAuth::OAuth2TokenManager do
 
   # bhv: authoauthtwotokenmgr035
   it 'token request is a form post accepting json' do
-    client = FakeTokenClient.new([
-                                   { status: 200, body: { 'access_token' => 'tok_h', 'expires_in' => 3600 } }
-                                 ])
-    manager = Petstore::Client::Auth::OAuth::OAuth2TokenManager.new
-    manager.api_client = client
+    [
+      { 'grant_type' => 'authorization_code', 'code' => 'abc' },
+      { 'grant_type' => 'client_credentials' },
+      { 'grant_type' => 'password', 'username' => 'user', 'password' => 'pass' }
+    ].each_case do |params|
+      client = FakeTokenClient.new([{ status: 200, body: { 'access_token' => 'tok_h', 'expires_in' => 3600 } }])
+      manager = Petstore::Client::Auth::OAuth::OAuth2TokenManager.new
+      manager.api_client = client
 
-    manager.get_access_token('https://auth.example.com/token', { 'grant_type' => 'client_credentials' })
-    _(client.last_headers['Content-Type']).must_equal 'application/x-www-form-urlencoded'
-    _(client.last_headers['Accept']).must_equal 'application/json'
+      manager.get_access_token('https://auth.example.com/token', params)
+      _(client.last_headers['Content-Type']).must_equal 'application/x-www-form-urlencoded'
+      _(client.last_headers['Accept']).must_equal 'application/json'
+    end
   end
 
   # Bucket 3.2: RFC 6749 §3.2 forbids redirects at the token endpoint. The

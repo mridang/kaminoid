@@ -66,8 +66,22 @@ func TestApiResult_AnAPIResultAllowsNullDataForAnEmptyResponse(t *testing.T) {
 	}
 }
 
+func TestApiResult_BuildingAResultLeavesTheCallersOwnHeaderMapUnchanged(t *testing.T) {
+	t.Parallel()
+	source := map[string][]string{"Content-Type": {"application/json"}}
+
+	result := petstore.NewApiResult[string](200, nil, "", petstore.NewResponseHeaders(source))
+
+	if len(source) != 1 || len(source["Content-Type"]) != 1 || source["Content-Type"][0] != "application/json" {
+		t.Errorf("expected the caller's headers unchanged, got %v", source)
+	}
+	if got := result.Headers.Names(); len(got) != 1 || got[0] != "content-type" {
+		t.Errorf("expected the result to carry only content-type, got %v", got)
+	}
+}
+
 // bhv: langgo011
-func TestApiResult_ResultHoldsStructData(t *testing.T) {
+func TestApiResult_AnAPIResultExposesTheDeserializedModelAsItsData(t *testing.T) {
 	t.Parallel()
 	// ApiResult is generic over the deserialized body type, so it must carry
 	// arbitrary struct payloads, not just primitives.
@@ -160,6 +174,14 @@ func TestApiResult_TheResponseHeadersSayWhetherTheyAreEmptyAndGiveACopyWithoutTh
 	}
 	if headers.IsEmpty() || !rest.Without("X-Two").IsEmpty() {
 		t.Error("expected only the copy without its last header to be empty")
+	}
+}
+
+func TestApiResult_AResultBuiltWithoutHeadersHasAnEmptyHeaderCollection(t *testing.T) {
+	t.Parallel()
+	result := petstore.NewApiResult[string](200, nil, "", petstore.NewResponseHeaders(map[string][]string{}))
+	if !result.Headers.IsEmpty() {
+		t.Errorf("expected an empty header collection, got %v", result.Headers.Names())
 	}
 }
 

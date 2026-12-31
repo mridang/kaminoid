@@ -14,6 +14,13 @@ class TaggedErrorFactory
   end
 end
 
+describe {{moduleName}}::DefaultApiClient, 'unusable response factory' do
+  it 'the error factory for an unusable response is not part of the public surface' do
+    _({{moduleName}}::DefaultApiClient.private_method_defined?(:unusable_response)).must_equal true
+    _({{moduleName}}::Errors::ApiException.respond_to?(:unusable_response)).must_equal false
+  end
+end
+
 describe {{moduleName}}::Errors::ApiException do
   # bhv: errors004
   it 'exposes status code message body headers error body' do
@@ -203,11 +210,22 @@ describe {{moduleName}}::Errors::ApiException do
   # branded root ({{apiErrorParent}}) so a single rescue catches them all.
   # bhv: errors094
   it 'every SDK error including serialization network and OAuth errors is the root error' do
-    err = {{moduleName}}::Errors::ApiException.new(status_code: 500, message: 'boom')
-
-    _(err).must_be_kind_of({{apiErrorParent}})
+    [
+      {{moduleName}}::Errors::ApiException.new(status_code: 0, message: 'no response'),
+      {{moduleName}}::Errors::ApiException.from_response(404, {}, nil),
+      {{moduleName}}::Errors::NetworkException.new(message: 'connection refused'),
+      {{moduleName}}::Errors::SerializationException.new('boom'),
+      {{moduleName}}::Errors::OAuth2TokenException.new('no access_token'),
+      {{moduleName}}::Errors::OAuth2ServerException.new(400, 'invalid_grant', nil, nil, '{}')
+    ].each { |err| _(err).must_be_kind_of({{apiErrorParent}}) }
   end
 
+
+  it 'a serialization error is not an API error' do
+    err = {{moduleName}}::Errors::SerializationException.new('failed')
+
+    _(err).wont_be_kind_of {{moduleName}}::Errors::ApiException
+  end
 
   # bhv: errors095
   it 'a typed error for a 4xx or 5xx status is found by its status class family check' do
@@ -218,6 +236,21 @@ describe {{moduleName}}::Errors::ApiException do
     _(err).must_be_kind_of({{apiErrorParent}})
   end
 
+  it 'a typed error is found by its client or server error family check' do
+    typed = [
+      {{moduleName}}::Errors::UnauthorizedException.new(message: 'nope'),
+      {{moduleName}}::Errors::ForbiddenException.new(message: 'denied'),
+      {{moduleName}}::Errors::ConflictException.new(message: 'conflict'),
+      {{moduleName}}::Errors::UnprocessableEntityException.new(message: 'unprocessable')
+    ]
+    statuses = [401, 403, 409, 422]
+
+    typed.zip(statuses).each do |err, status|
+      _(err).must_be_kind_of {{moduleName}}::Errors::ClientException
+      _(err.status_code).must_equal status
+    end
+  end
+
   # bhv: errors080
   it 'a typed HTTP error is caught by a handler for the SDK root error and keeps its status code' do
     err = {{moduleName}}::Errors::BadRequestException.new(message: 'bad input')
@@ -225,6 +258,7 @@ describe {{moduleName}}::Errors::ApiException do
     _(err).must_be_kind_of({{moduleName}}::Errors::ClientException)
     _(err).must_be_kind_of({{moduleName}}::Errors::ApiException)
     _(err).must_be_kind_of({{apiErrorParent}})
+    _(err.status_code).must_equal(400)
   end
 
   # bhv: misc280
@@ -234,6 +268,14 @@ describe {{moduleName}}::Errors::ApiException do
     )
 
     _(err.message).must_include '(76 more bytes)'
+  end
+
+  it 'an error from a response with no headers has an empty header collection rather than null' do
+    err = {{moduleName}}::Errors::ApiException.from_response(400, {}, '{"error":"bad"}')
+
+    _(err).must_be_instance_of {{moduleName}}::Errors::BadRequestException
+    _(err.response_headers).must_be_kind_of {{moduleName}}::ResponseHeaders
+    _(err.response_headers).must_be_empty
   end
 
   # bhv: misc281
@@ -303,6 +345,16 @@ describe {{moduleName}}::Errors::ApiException do
     _(caught).must_be_same_as(error)
     _(caught).must_be_kind_of({{moduleName}}::Errors::ClientException)
     _(caught).must_be_kind_of({{apiErrorParent}})
+  end
+
+  it 'a typed error gives access to its status and message through each level of its family' do
+    error = {{moduleName}}::Errors::BadRequestException.new(message: 'bad request', response_body: '{}')
+    [{{moduleName}}::Errors::BadRequestException, {{moduleName}}::Errors::ClientException, {{moduleName}}::Errors::ApiException].each do |level|
+      raise error
+    rescue level => e
+      _(e.status_code).must_equal 400
+      _(e.detail_message).must_equal 'bad request'
+    end
   end
 
   # bhv: misc023
@@ -408,6 +460,42 @@ describe {{moduleName}}::Errors::ApiException do
       _(err).must_be_kind_of({{apiErrorParent}})
       _(err.status_code).must_equal(status)
       _(err.response_headers.to_h).must_equal({ 'x-request-id' => ['abc'] })
+      _(err.response_body).must_equal('{"code":7}')
+      _(err.error_body).must_equal({ 'code' => 7 })
+    end
+  end
+
+  it 'a response status raises the exception class declared for that status' do
+    {
+      400 => {{moduleName}}::Errors::BadRequestException,
+      401 => {{moduleName}}::Errors::UnauthorizedException,
+      403 => {{moduleName}}::Errors::ForbiddenException,
+      404 => {{moduleName}}::Errors::NotFoundException,
+      409 => {{moduleName}}::Errors::ConflictException,
+      422 => {{moduleName}}::Errors::UnprocessableEntityException,
+      429 => {{moduleName}}::Errors::TooManyRequestsException,
+      402 => {{moduleName}}::Errors::PaymentRequiredException,
+      405 => {{moduleName}}::Errors::MethodNotAllowedException,
+      408 => {{moduleName}}::Errors::RequestTimeoutException,
+      410 => {{moduleName}}::Errors::GoneException,
+      413 => {{moduleName}}::Errors::PayloadTooLargeException,
+      415 => {{moduleName}}::Errors::UnsupportedMediaTypeException,
+      423 => {{moduleName}}::Errors::LockedException,
+      501 => {{moduleName}}::Errors::NotImplementedException,
+      502 => {{moduleName}}::Errors::BadGatewayException,
+      503 => {{moduleName}}::Errors::ServiceUnavailableException,
+      504 => {{moduleName}}::Errors::GatewayTimeoutException,
+      418 => {{moduleName}}::Errors::ClientException,
+      500 => {{moduleName}}::Errors::InternalServerErrorException,
+      599 => {{moduleName}}::Errors::ServerException,
+      302 => {{moduleName}}::Errors::ApiException
+    }.each_case do |status, expected|
+      err = {{moduleName}}::Errors::ApiException.from_response(status, { 'x-request-id' => 'abc' }, '{"code":7}')
+
+      _(err).must_be_instance_of(expected)
+      _(err).must_be_kind_of({{apiErrorParent}})
+      _(err.status_code).must_equal(status)
+      _(err.response_headers.get('x-request-id')).must_equal('abc')
       _(err.response_body).must_equal('{"code":7}')
       _(err.error_body).must_equal({ 'code' => 7 })
     end
@@ -694,6 +782,14 @@ describe {{moduleName}}::Errors::ApiException do
 
     _(err.message).wont_include "�"
     _(err.message).must_include '... (178 more bytes)'
+  end
+
+  it 'an error message shows each invalid byte as the replacement character' do
+    err = {{moduleName}}::Errors::ApiException.new(
+      status_code: 500, message: 'boom', response_headers: nil, response_body: "a\xffb\xfe"
+    )
+
+    _(err.message).must_include 'a�b�'
   end
 
   # bhv: misc026

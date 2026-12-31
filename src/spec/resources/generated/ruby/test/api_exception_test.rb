@@ -14,6 +14,13 @@ class TaggedErrorFactory
   end
 end
 
+describe Petstore::Client::DefaultApiClient, 'unusable response factory' do
+  it 'the error factory for an unusable response is not part of the public surface' do
+    _(Petstore::Client::DefaultApiClient.private_method_defined?(:unusable_response)).must_equal true
+    _(Petstore::Client::Errors::ApiException.respond_to?(:unusable_response)).must_equal false
+  end
+end
+
 describe Petstore::Client::Errors::ApiException do
   # bhv: errors004
   it 'exposes status code message body headers error body' do
@@ -202,9 +209,20 @@ describe Petstore::Client::Errors::ApiException do
   # branded root (::Petstore::Client::Errors::OpenAPIException) so a single rescue catches them all.
   # bhv: errors094
   it 'every SDK error including serialization network and OAuth errors is the root error' do
-    err = Petstore::Client::Errors::ApiException.new(status_code: 500, message: 'boom')
+    [
+      Petstore::Client::Errors::ApiException.new(status_code: 0, message: 'no response'),
+      Petstore::Client::Errors::ApiException.from_response(404, {}, nil),
+      Petstore::Client::Errors::NetworkException.new(message: 'connection refused'),
+      Petstore::Client::Errors::SerializationException.new('boom'),
+      Petstore::Client::Errors::OAuth2TokenException.new('no access_token'),
+      Petstore::Client::Errors::OAuth2ServerException.new(400, 'invalid_grant', nil, nil, '{}')
+    ].each { |err| _(err).must_be_kind_of(::Petstore::Client::Errors::OpenAPIException) }
+  end
 
-    _(err).must_be_kind_of(::Petstore::Client::Errors::OpenAPIException)
+  it 'a serialization error is not an API error' do
+    err = Petstore::Client::Errors::SerializationException.new('failed')
+
+    _(err).wont_be_kind_of Petstore::Client::Errors::ApiException
   end
 
   # bhv: errors095
@@ -216,6 +234,21 @@ describe Petstore::Client::Errors::ApiException do
     _(err).must_be_kind_of(::Petstore::Client::Errors::OpenAPIException)
   end
 
+  it 'a typed error is found by its client or server error family check' do
+    typed = [
+      Petstore::Client::Errors::UnauthorizedException.new(message: 'nope'),
+      Petstore::Client::Errors::ForbiddenException.new(message: 'denied'),
+      Petstore::Client::Errors::ConflictException.new(message: 'conflict'),
+      Petstore::Client::Errors::UnprocessableEntityException.new(message: 'unprocessable')
+    ]
+    statuses = [401, 403, 409, 422]
+
+    typed.zip(statuses).each do |err, status|
+      _(err).must_be_kind_of Petstore::Client::Errors::ClientException
+      _(err.status_code).must_equal status
+    end
+  end
+
   # bhv: errors080
   it 'a typed HTTP error is caught by a handler for the SDK root error and keeps its status code' do
     err = Petstore::Client::Errors::BadRequestException.new(message: 'bad input')
@@ -223,6 +256,7 @@ describe Petstore::Client::Errors::ApiException do
     _(err).must_be_kind_of(Petstore::Client::Errors::ClientException)
     _(err).must_be_kind_of(Petstore::Client::Errors::ApiException)
     _(err).must_be_kind_of(::Petstore::Client::Errors::OpenAPIException)
+    _(err.status_code).must_equal(400)
   end
 
   # bhv: misc280
@@ -232,6 +266,14 @@ describe Petstore::Client::Errors::ApiException do
     )
 
     _(err.message).must_include '(76 more bytes)'
+  end
+
+  it 'an error from a response with no headers has an empty header collection rather than null' do
+    err = Petstore::Client::Errors::ApiException.from_response(400, {}, '{"error":"bad"}')
+
+    _(err).must_be_instance_of Petstore::Client::Errors::BadRequestException
+    _(err.response_headers).must_be_kind_of Petstore::Client::ResponseHeaders
+    _(err.response_headers).must_be_empty
   end
 
   # bhv: misc281
@@ -296,6 +338,16 @@ describe Petstore::Client::Errors::ApiException do
     _(caught).must_be_same_as(error)
     _(caught).must_be_kind_of(Petstore::Client::Errors::ClientException)
     _(caught).must_be_kind_of(::Petstore::Client::Errors::OpenAPIException)
+  end
+
+  it 'a typed error gives access to its status and message through each level of its family' do
+    error = Petstore::Client::Errors::BadRequestException.new(message: 'bad request', response_body: '{}')
+    [Petstore::Client::Errors::BadRequestException, Petstore::Client::Errors::ClientException, Petstore::Client::Errors::ApiException].each do |level|
+      raise error
+    rescue level => e
+      _(e.status_code).must_equal 400
+      _(e.detail_message).must_equal 'bad request'
+    end
   end
 
   # bhv: misc023
@@ -401,6 +453,42 @@ describe Petstore::Client::Errors::ApiException do
       _(err).must_be_kind_of(::Petstore::Client::Errors::OpenAPIException)
       _(err.status_code).must_equal(status)
       _(err.response_headers.to_h).must_equal({ 'x-request-id' => ['abc'] })
+      _(err.response_body).must_equal('{"code":7}')
+      _(err.error_body).must_equal({ 'code' => 7 })
+    end
+  end
+
+  it 'a response status raises the exception class declared for that status' do
+    {
+      400 => Petstore::Client::Errors::BadRequestException,
+      401 => Petstore::Client::Errors::UnauthorizedException,
+      403 => Petstore::Client::Errors::ForbiddenException,
+      404 => Petstore::Client::Errors::NotFoundException,
+      409 => Petstore::Client::Errors::ConflictException,
+      422 => Petstore::Client::Errors::UnprocessableEntityException,
+      429 => Petstore::Client::Errors::TooManyRequestsException,
+      402 => Petstore::Client::Errors::PaymentRequiredException,
+      405 => Petstore::Client::Errors::MethodNotAllowedException,
+      408 => Petstore::Client::Errors::RequestTimeoutException,
+      410 => Petstore::Client::Errors::GoneException,
+      413 => Petstore::Client::Errors::PayloadTooLargeException,
+      415 => Petstore::Client::Errors::UnsupportedMediaTypeException,
+      423 => Petstore::Client::Errors::LockedException,
+      501 => Petstore::Client::Errors::NotImplementedException,
+      502 => Petstore::Client::Errors::BadGatewayException,
+      503 => Petstore::Client::Errors::ServiceUnavailableException,
+      504 => Petstore::Client::Errors::GatewayTimeoutException,
+      418 => Petstore::Client::Errors::ClientException,
+      500 => Petstore::Client::Errors::InternalServerErrorException,
+      599 => Petstore::Client::Errors::ServerException,
+      302 => Petstore::Client::Errors::ApiException
+    }.each_case do |status, expected|
+      err = Petstore::Client::Errors::ApiException.from_response(status, { 'x-request-id' => 'abc' }, '{"code":7}')
+
+      _(err).must_be_instance_of(expected)
+      _(err).must_be_kind_of(::Petstore::Client::Errors::OpenAPIException)
+      _(err.status_code).must_equal(status)
+      _(err.response_headers.get('x-request-id')).must_equal('abc')
       _(err.response_body).must_equal('{"code":7}')
       _(err.error_body).must_equal({ 'code' => 7 })
     end
@@ -683,6 +771,14 @@ describe Petstore::Client::Errors::ApiException do
 
     _(err.message).wont_include '�'
     _(err.message).must_include '... (178 more bytes)'
+  end
+
+  it 'an error message shows each invalid byte as the replacement character' do
+    err = Petstore::Client::Errors::ApiException.new(
+      status_code: 500, message: 'boom', response_headers: nil, response_body: "a\xffb\xfe"
+    )
+
+    _(err.message).must_include 'a�b�'
   end
 
   # bhv: misc026

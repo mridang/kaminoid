@@ -14,11 +14,12 @@ import {
 import { SerializationException } from "../src/errors/serialization-exception.js";
 import { ObjectSerializer } from "../src/object-serializer.js";
 import { Decimal } from "../src/brand.js";
+import { Category, Rank } from "../src/models/index.js";
 import { Temporal } from "temporal-polyfill";
 
 describe("ValueSerializer", () => {
   // bhv: merged156
-  test("a number that is not finite is refused in every parameter location.", () => {
+  test("a number that is not finite is refused in every parameter location", () => {
     for (const [value, text] of [
       [1e25, "1e+25"],
       [1e-7, "1e-7"],
@@ -198,6 +199,12 @@ describe("ValueSerializer", () => {
       expect(ValueSerializer.serialize(["a", "b", "c"], "query", "array")).toBe(
         "a,b,c",
       );
+    });
+
+    test("a list of strings in a multi format query stays a list of the same strings", () => {
+      expect(
+        ValueSerializer.serialize(["a", "b"], "query", "array", "multi"),
+      ).toEqual(["a", "b"]);
     });
 
     // bhv: serializationparam115
@@ -883,6 +890,63 @@ describe("ValueSerializer", () => {
   });
 
   describe("serializeDeepObject", () => {
+    test("a deep object parameter built from a model writes each property under its own name in brackets", () => {
+      const result = ValueSerializer.serializeDeepObject(
+        "filter",
+        new Category({ id: 3n, name: "Dogs" }) as unknown as Record<
+          string,
+          unknown
+        >,
+      );
+      expect(result["filter[id]"]).toBe("3");
+      expect(result["filter[name]"]).toBe("Dogs");
+    });
+
+    test("deep object pairs follow declaration order for a model and ascending key order for a map", () => {
+      class Filter {
+        readonly size = "large";
+        readonly color = null;
+        readonly brand = "acme";
+        readonly age = 3;
+      }
+
+      expect(
+        Object.entries(
+          ValueSerializer.serializeDeepObject(
+            "filter",
+            new Filter() as unknown as Record<string, unknown>,
+          ),
+        ),
+      ).toEqual([
+        ["filter[size]", "large"],
+        ["filter[brand]", "acme"],
+        ["filter[age]", "3"],
+      ]);
+      expect(
+        Object.entries(
+          ValueSerializer.serializeDeepObject("filter", {
+            size: "SIZE",
+            color: "COLOR",
+            brand: "BRAND",
+            age: "AGE",
+          }),
+        ),
+      ).toEqual([
+        ["filter[age]", "AGE"],
+        ["filter[brand]", "BRAND"],
+        ["filter[color]", "COLOR"],
+        ["filter[size]", "SIZE"],
+      ]);
+      expect(
+        Object.entries(
+          ValueSerializer.serializeDeepObject("expand", ["a", "b"]),
+        ),
+      ).toEqual([
+        ["expand[0]", "a"],
+        ["expand[1]", "b"],
+      ]);
+    });
+
     // bhv: serializationparam017
     test("basic map returns bracketed keys", () => {
       const result = ValueSerializer.serializeDeepObject("filter", {
@@ -1064,7 +1128,7 @@ describe("ValueSerializer", () => {
     });
 
     // bhv: langnode173
-    test("each style with each explode setting serializes as defined", () => {
+    test("an object parameter in every style is written as its explode setting defines", () => {
       for (const [style, explode, expected] of [
         ["simple", false, "color,red,min_count,3"],
         ["simple", true, "color=red,min_count=3"],
@@ -1495,6 +1559,33 @@ describe("ValueSerializer", () => {
           true,
         ),
       ).toEqual(["red", "blue"]);
+      expect(
+        ValueSerializer.serialize(
+          new Set(["red", "blue"]),
+          "query",
+          "array",
+          "multi",
+        ),
+      ).toEqual(["red", "blue"]);
+      expect(
+        ValueSerializer.serialize(
+          new Set(["red", "blue"]),
+          "query",
+          "array",
+          "csv",
+        ),
+      ).toBe("red,blue");
+      expect(
+        ValueSerializer.serializeStyled(
+          "color",
+          new Set(["blue", "black"]),
+          "query",
+          "array",
+          null,
+          "form",
+          true,
+        ),
+      ).toEqual(["blue", "black"]);
     });
 
     // bhv: serialization044
@@ -1864,6 +1955,11 @@ describe("ValueSerializer shared statements", () => {
     expect(ValueSerializer.encodeQueryComponent(space)).toBe("a%20b");
   });
 
+  test("a float returns its string representation", () => {
+    expect(ValueSerializer.serialize(1.5, "query", "number")).toBe("1.5");
+    expect(ValueSerializer.serialize(-3.14, "query", "number")).toBe("-3.14");
+  });
+
   // bhv: merged154
   test("a number read in exponent notation is written back in plain notation", () => {
     expect(ValueSerializer.serialize(Number("1e3"), "query", "number")).toBe(
@@ -1915,6 +2011,16 @@ describe("ValueSerializer shared statements", () => {
       '{"a":1}',
     );
   });
+
+  test("an object value is stringified as its JSON text", () => {
+    const text = ValueSerializer.serialize(
+      { key: "value" },
+      "header",
+      "object",
+    );
+    expect(text).not.toBe("");
+    expect(text).toBe('{"key":"value"}');
+  });
 });
 
 describe("ValueSerializer allow reserved statements", () => {
@@ -1927,6 +2033,104 @@ describe("ValueSerializer allow reserved statements", () => {
 });
 
 describe("ValueSerializer styled array statements", () => {
+  test("an array joins with pipe for pipes", () => {
+    expect(
+      ValueSerializer.serializeStyled(
+        "colors",
+        ["blue", "black"],
+        "query",
+        "array",
+        "pipes",
+        "pipeDelimited",
+        false,
+      ),
+    ).toBe("blue|black");
+    expect(
+      ValueSerializer.serializeStyled(
+        "ranks",
+        [Rank.LOW, Rank.HIGH],
+        "query",
+        "array",
+        "pipes",
+        "pipeDelimited",
+        false,
+      ),
+    ).toBe("1|3");
+  });
+
+  test("a space delimited array joins with space", () => {
+    expect(
+      ValueSerializer.serializeStyled(
+        "sizes",
+        ["S", "M"],
+        "query",
+        "array",
+        "ssv",
+        "spaceDelimited",
+        false,
+      ),
+    ).toBe("S M");
+  });
+
+  test("a form array with explode true returns a list", () => {
+    expect(
+      ValueSerializer.serializeStyled(
+        "colors",
+        ["blue", "black"],
+        "query",
+        "array",
+        null,
+        "form",
+        true,
+      ),
+    ).toEqual(["blue", "black"]);
+  });
+
+  test("an array of enum values in form style joins the wire values with commas", () => {
+    expect(
+      ValueSerializer.serializeStyled(
+        "ranks",
+        [Rank.LOW, Rank.HIGH],
+        "query",
+        "array",
+        null,
+        "form",
+        false,
+      ),
+    ).toBe("1,3");
+  });
+
+  test("a matrix array with explode false joins with comma", () => {
+    expect(
+      ValueSerializer.serializeStyled(
+        "color",
+        ["red", "green"],
+        "path",
+        "array",
+        null,
+        "matrix",
+        false,
+      ),
+    ).toBe(";color=red,green");
+  });
+
+  test("an array returns a list for multi", () => {
+    expect(
+      ValueSerializer.serialize(["blue", "black"], "query", "array", "multi"),
+    ).toEqual(["blue", "black"]);
+  });
+
+  test("an array of enum values in the multi format returns a list of the wire values", () => {
+    expect(
+      ValueSerializer.serialize(
+        [Rank.LOW, Rank.HIGH],
+        "query",
+        "array",
+        "multi",
+      ),
+    ).toEqual(["1", "3"]);
+  });
+
   // bhv: merged199
   test("a tilde in each element of a styled array is kept literal", () => {
     expect(
@@ -1949,5 +2153,61 @@ describe("ValueSerializer shared time and duration checks", () => {
     expect(
       ObjectSerializer.serialize(Temporal.PlainTime.from("08:05:09")),
     ).toBe('"08:05:09"');
+  });
+});
+
+describe("ValueSerializer date-only parameters", () => {
+  test("a date only parameter is sent as a bare date in form query header and path positions", () => {
+    const date = new Date(Date.UTC(2024, 0, 1, 10, 30, 45));
+    for (const location of ["form", "query", "header", "path"] as const) {
+      expect(
+        ValueSerializer.serialize(
+          ValueSerializer.stringifyDate(date),
+          location,
+          "date",
+        ),
+      ).toBe("2024-01-01");
+    }
+  });
+
+  test("a date only cookie value is written as a bare date", () => {
+    const date = new Date(Date.UTC(2024, 0, 1, 10, 30, 45));
+    expect(
+      ValueSerializer.serializeStyled(
+        "c",
+        ValueSerializer.stringifyDate(date),
+        "cookie",
+        "date",
+        null,
+        "form",
+        true,
+      ),
+    ).toBe("2024-01-01");
+  });
+
+  test("an array of date values is written with each element as YYYY MM DD", () => {
+    const dates = [
+      new Date(Date.UTC(2024, 0, 15, 10, 30, 45)),
+      new Date(Date.UTC(2024, 1, 1, 23, 59, 59)),
+    ];
+    const days = ValueSerializer.stringifyDates(dates);
+    expect(ValueSerializer.serialize(days, "query", "array", "csv")).toBe(
+      "2024-01-15,2024-02-01",
+    );
+    expect(ValueSerializer.serialize(days, "query", "array", "multi")).toEqual([
+      "2024-01-15",
+      "2024-02-01",
+    ]);
+    expect(
+      ValueSerializer.serializeStyled(
+        "d",
+        days,
+        "query",
+        "array",
+        null,
+        "form",
+        true,
+      ),
+    ).toEqual(["2024-01-15", "2024-02-01"]);
   });
 });

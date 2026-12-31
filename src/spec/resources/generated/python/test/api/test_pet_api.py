@@ -1,11 +1,12 @@
 """Integration tests for the Pet API endpoints."""
 
 import datetime
+import io
 import json
 
 import pytest
 from http.server import BaseHTTPRequestHandler
-from typing import Any, Callable, Dict, List, Optional, cast
+from typing import Any, Callable, Dict, List, Optional, cast, get_type_hints
 from pprint import pformat
 from petstore_client.api.base_api import _ApiCall
 from petstore_client.api.pet_api import (
@@ -49,6 +50,8 @@ from petstore_client.api.options.upload_pet_document_options import (
     UploadPetDocumentOptions,
 )
 from petstore_client.auth.bearer_authenticator import BearerAuthenticator
+from petstore_client.api_result import ApiResult
+from petstore_client.byte_stream import ByteStream
 from petstore_client.auth.api_key_authenticator import ApiKeyAuthenticator
 from petstore_client.auth.api_key_location import ApiKeyLocation
 from petstore_client.api_client import ApiClient
@@ -59,6 +62,7 @@ from petstore_client.operation_metadata import OperationMetadata, SecurityRequir
 from petstore_client.configuration import Configuration
 from petstore_client.default_api_client import DefaultApiClient
 from petstore_client.api.store_api import StoreApi
+from petstore_client.server_configuration import ServerConfiguration
 from petstore_client.stream_options import StreamOptions
 from petstore_client.transport_options import TransportOptions
 from petstore_client.errors import ApiException
@@ -157,6 +161,28 @@ class TestPetApi:
         self,
     ) -> None:
         assert ".. deprecated::" not in (PetApi.add_pet.__doc__ or "")
+
+    def test_operation_prose_is_the_doc_comment_directly_attached_to_the_operation(
+        self,
+    ) -> None:
+        import ast
+        from pathlib import Path
+
+        import petstore_client.api as api_package
+
+        files = sorted(Path(api_package.__path__[0]).glob("*_api.py"))
+        assert files
+        for file in files:
+            for group in ast.parse(file.read_text(encoding="utf-8")).body:
+                if file.name == "base_api.py" or not isinstance(group, ast.ClassDef):
+                    continue
+                for operation in group.body:
+                    if isinstance(
+                        operation, ast.AsyncFunctionDef
+                    ) and not operation.name.startswith("_"):
+                        assert ast.get_docstring(operation), (
+                            f"{file.name}: {operation.name} has no docstring of its own"
+                        )
 
     """Test suite for PetApi operations."""
 
@@ -434,6 +460,28 @@ class TestPetApi:
             }
             assert info.raw_body == ""
 
+    async def test_a_caller_supplied_reader_used_as_an_upload_part_sends_exactly_its_bytes(
+        self, mount: Any
+    ) -> None:
+        photo = BodySource.once(io.BytesIO(b"in-memory-photo"), 15)
+
+        captured = await _capture_get(
+            mount,
+            lambda api: api.add_pet_photos(
+                1, AddPetPhotosOptions(files=[photo], metadata=PhotoMetadata())
+            ),
+            reply=b"[]",
+        )
+
+        boundary = captured["headers"]["Content-Type"].split("boundary=")[1].strip('"')
+        parts = [
+            part
+            for part in captured["body"].split("--" + boundary)
+            if 'name="files"' in part
+        ]
+        assert len(parts) == 1
+        assert parts[0].split("\r\n\r\n", 1)[1] == "in-memory-photo\r\n"
+
     @pytest.mark.bhv("operations090")
     async def test_uploading_a_pet_certificate_sends_the_certificate_and_returns_the_result(
         self,
@@ -572,7 +620,7 @@ class TestPetApi:
         assert isinstance(added, Pet)
 
     @pytest.mark.bhv("langpython262")
-    async def test_a_dict_that_does_not_fit_the_model_is_refused_before_anything_is_sent(
+    async def test_a_body_that_cannot_be_serialized_is_refused_before_sending_and_the_error_never_quotes_its_values(
         self,
     ) -> None:
         client = _RecordingApiClient()
@@ -901,6 +949,18 @@ class TestPetApi:
         assert result is not None
         result.close()
 
+    def test_a_binary_download_declares_a_byte_stream_as_its_result_type(self) -> None:
+        for operation in (
+            PetApi.get_pet_avatar,
+            PetApi.download_pet_document,
+            PetApi.get_pet_photo,
+        ):
+            assert get_type_hints(operation)["return"] is ByteStream
+        assert (
+            get_type_hints(PetApi.get_pet_avatar_with_http_info)["return"]
+            == ApiResult[ByteStream]
+        )
+
     @pytest.mark.bhv("operations055")
     async def test_getting_a_pet_photo_returns_the_photo_bytes(self) -> None:
         result = await self.api.get_pet_photo(1, 1)
@@ -1216,6 +1276,26 @@ class TestPetApi:
         )
         assert captured["path"].startswith("/pet/byName/a..b?")
 
+    @pytest.mark.parametrize("name", ["a$&b", "US$$", "x$'y", "$1"])
+    async def test_a_path_value_containing_replacement_patterns_is_inserted_literally(
+        self, name: str
+    ) -> None:
+        client = _RecordingApiClient()
+        client.reply = '{"id":1,"name":"x","photoUrls":[]}'
+        api = PetApi(
+            api_client=client, config=Configuration(base_url="http://localhost")
+        )
+
+        await api.get_pet_by_name(
+            name,
+            GetPetByNameOptions(
+                category="sample", x_correlation_id="sample-correlation"
+            ),
+        )
+
+        assert client.calls == 1
+        assert f"/pet/byName/{name}?" in client.url
+
     @pytest.mark.bhv("operations077")
     async def test_set_pet_avatar_thumbnail_still_sends_a_byte_body_as_a_base64_json_string(
         self,
@@ -1373,6 +1453,19 @@ class TestPetApi:
         )
         await api.delete_pet(1, DeletePetOptions(api_key="session-abc123"))
         assert client.headers.get("Cookie") == "api_key=session-abc123"
+
+    async def test_a_cookie_value_with_a_character_outside_the_legal_set_is_refused_before_any_request(
+        self,
+    ) -> None:
+        client = _RecordingApiClient()
+        api = PetApi(
+            api_client=client,
+            config=Configuration.builder().base_url("http://localhost").build(),
+        )
+        for value in ["a b", "a;b", "a,b", 'a"b', "a\\b", "caf\u00e9"]:
+            with pytest.raises(ValueError, match="cookie-octet"):
+                await api.delete_pet(1, DeletePetOptions(api_key=value))
+        assert client.calls == 0
 
     @pytest.mark.bhv("operations032")
     def test_deprecated_operations_parameters_and_models_carry_the_deprecation_marker(
@@ -1572,6 +1665,25 @@ class TestPetApi:
         )
         assert client.url == "https://staging.example.com/api/v2/pet/1/staging"
 
+    async def test_a_per_operation_server_resolves_its_variables_into_the_request_url(
+        self,
+    ) -> None:
+        client = _RecordingApiClient()
+        client.reply = '{"id":1,"name":"x","photoUrls":[]}'
+        api = PetApi(
+            api_client=client, config=Configuration(base_url="http://localhost")
+        )
+        server = GetStagingPetInfoServerStagingServer(
+            GetStagingPetInfoServerEnvironment.SANDBOX,
+            GetStagingPetInfoServerVersion.V2,
+        )
+
+        result = await api.get_staging_pet_info(1, server)
+
+        assert result is not None
+        assert client.calls == 1
+        assert client.url == "https://sandbox.example.com/api/v2/pet/1/staging"
+
     @pytest.mark.bhv("operations085")
     async def test_the_multi_server_operation_offers_a_fixed_and_a_templated_server(
         self,
@@ -1591,6 +1703,16 @@ class TestPetApi:
             ),
         )
         assert client.url == "https://eu.example.com/v1/pet/1/multi"
+        assert (
+            GetMultiServerPetInfoServerPrimary().get_url()
+            == "https://primary.example.com/v1"
+        )
+        assert (
+            GetMultiServerPetInfoServerRegional(
+                GetMultiServerPetInfoServerRegionalRegion.EU
+            ).get_url()
+            == "https://eu.example.com/v1"
+        )
 
     @pytest.mark.bhv("operations092")
     async def test_upload_pet_document_octet_stream_selection_sends_raw_bytes_not_multipart(
@@ -1639,12 +1761,55 @@ class TestPetApi:
         assert isinstance(captured["result"], list)
         assert "status" not in captured["path"]
 
+    async def test_an_operation_refuses_an_option_it_cannot_apply_rather_than_ignoring_it(
+        self,
+    ) -> None:
+        client = _RecordingApiClient()
+        api = PetApi(
+            api_client=client, config=Configuration(base_url="http://localhost")
+        )
+
+        with pytest.raises(TypeError, match="unexpected keyword argument 'server'"):
+            await cast(Any, api).update_pet(
+                1,
+                Pet(name="Rex", photoUrls=set()),
+                server=ServerConfiguration("http://other.example.com"),
+            )
+
+        assert client.calls == 0
+
     @pytest.mark.bhv("misc012")
     async def test_a_call_whose_required_argument_is_null_raises_an_argument_error_naming_it_and_nothing_is_sent(
         self,
     ) -> None:
         with pytest.raises(ValueError, match="pet"):
             await self.api.add_pet(None)  # type: ignore[arg-type]
+
+    async def test_a_call_with_a_null_required_form_field_raises_an_argument_error_naming_the_field(
+        self,
+    ) -> None:
+        options = AddPetPhotosOptions(files=cast(Any, None), metadata=PhotoMetadata())
+
+        with pytest.raises(
+            ValueError,
+            match="Missing the required parameter 'files' when calling PetApi.add_pet_photos",
+        ):
+            await self.api.add_pet_photos(1, options)
+
+    async def test_a_missing_required_options_object_or_body_names_the_first_required_field(
+        self,
+    ) -> None:
+        client = _RecordingApiClient()
+        api = PetApi(
+            api_client=client, config=Configuration(base_url="http://localhost")
+        )
+
+        with pytest.raises(
+            ValueError,
+            match="^Missing the required parameter 'petId' when calling PetApi.add_pet_photos$",
+        ):
+            await api.add_pet_photos(cast(Any, None), cast(Any, None))
+        assert client.calls == 0
 
 
 def _create_mock_server(
@@ -2071,6 +2236,21 @@ class TestPetApiErrorHandling:
             assert lines == [":param options: " + expected], method.__name__
 
     @pytest.mark.parametrize(
+        ("method", "summary"),
+        [
+            (PetApi.add_pet, "Add a new pet to the store"),
+            (PetApi.get_pet_by_id, "Find pet by ID"),
+            (PetApi.find_pets_by_status, "Finds Pets by status"),
+        ],
+    )
+    def test_operation_prose_is_the_doc_comment_directly_attached_to_the_operation_method(
+        self, method: Any, summary: str
+    ) -> None:
+        import inspect
+
+        assert (inspect.getdoc(method) or "").startswith(summary + "\n")
+
+    @pytest.mark.parametrize(
         "method", [PetApi.get_pet_summary, PetApi.get_pet_summary_with_http_info]
     )
     @pytest.mark.bhv("merged250")
@@ -2091,7 +2271,9 @@ class TestPetApiErrorHandling:
         "method", [PetApi.get_pet_summary, PetApi.get_pet_summary_with_http_info]
     )
     @pytest.mark.bhv("langpython002")
-    def test_path_parameter_doc_carries_the_required_label(self, method: Any) -> None:
+    def test_a_required_path_parameter_is_marked_as_required_in_the_operations_documentation(
+        self, method: Any
+    ) -> None:
         import inspect
 
         doc = inspect.getdoc(method)

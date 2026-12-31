@@ -20,6 +20,30 @@ function chainTestInfo(): CallInfo
     return new CallInfo('listThings', 'GET', '/things', 'https://api.example.com/things', 'api.example.com', new SystemClock());
 }
 
+test('the call information and the outcome given to a call hook cannot be changed', function (): void {
+    $clock = new SystemClock();
+    $info = new CallInfo('getItem', 'GET', '/items/{id}', 'https://api.example.com/items/7', 'api.example.com', $clock);
+    $duration = new PreciseDuration();
+    $duration->f = 0.25;
+    $outcome = new CallOutcome(200, new ResponseHeaders([]), null, $duration);
+
+    foreach ([$info, $outcome] as $value) {
+        foreach ((new \ReflectionClass($value))->getProperties(\ReflectionProperty::IS_PUBLIC) as $property) {
+            expect(fn () => $property->setValue($value, $property->getValue($value)))->toThrow(\Error::class);
+        }
+    }
+    expect($info->operationId)->toBe('getItem');
+    expect($info->method)->toBe('GET');
+    expect($info->urlTemplate)->toBe('/items/{id}');
+    expect($info->url)->toBe('https://api.example.com/items/7');
+    expect($info->serverAddress)->toBe('api.example.com');
+    expect($info->clock)->toBe($clock);
+    expect($outcome->statusCode)->toBe(200);
+    expect($outcome->headers?->lines())->toBe([]);
+    expect($outcome->error)->toBeNull();
+    expect($outcome->duration->f)->toBe(0.25);
+});
+
 test('chained hooks start in order finish their observers in reverse and skip a no op hook', function (): void {
     /** @var \ArrayObject<int, string> $log */
     $log = new \ArrayObject();
@@ -36,6 +60,27 @@ test('chained hooks start in order finish their observers in reverse and skip a 
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect($log->getArrayCopy())->toBe(['start:a', 'start:b', 'start:silent', 'start:c', 'finish:c', 'finish:b', 'finish:a']);
 })->group('hooks020');
+
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
+test('a later hook that refuses the call finishes the observers already started and the caller gets its error', function (): void {
+    /** @var \ArrayObject<int, string> $log */
+    $log = new \ArrayObject();
+    $first = new RecordingCallHook(name: 'a', log: $log);
+    $failure = new \RuntimeException('refused');
+    $refusing = new RecordingCallHook(failOnStart: $failure, name: 'refusing', log: $log);
+    $headers = [];
+
+    expect(fn () => CallHookChain::chain($first, $refusing)->start(chainTestInfo(), $headers))
+        ->toThrow(\RuntimeException::class, 'refused');
+    expect($log->getArrayCopy())->toBe(['start:a', 'start:refusing', 'finish:a']);
+    expect($first->outcomes)->toHaveCount(1);
+    expect($first->outcomes[0]->statusCode)->toBe(0);
+    expect($first->outcomes[0]->error)->toBe($failure);
+});
+
+test('a chain of call hooks is itself a call hook', function (): void {
+    expect(CallHookChain::chain())->toBeInstanceOf(\PetstoreClient\CallHook::class);
+});
 
 test('a chain of hooks that observe nothing returns no observer', function (): void {
     $headers = [];

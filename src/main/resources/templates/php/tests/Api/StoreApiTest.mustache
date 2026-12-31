@@ -137,6 +137,15 @@ test('an options object for an operation with no parameters accepts timeout head
     expect($captured->headers)->not->toHaveKey('X-Tenant');
 })->group('misc011');
 
+test('a per call options object carries the call settings and no authenticator', function (): void {
+    $options = new GetInventoryOptions(timeout: 2500, headers: ['X-Tenant' => 'a'], maxRetries: 0);
+
+    expect($options->timeout)->toBe(2500);
+    expect($options->headers)->toBe(['X-Tenant' => 'a']);
+    expect($options->maxRetries)->toBe(0);
+    expect((new \ReflectionClass($options))->hasProperty('auth'))->toBeFalse();
+});
+
 test('an invalid per call timeout retry count or header set is refused with an argument error', function (): void {
     expect(fn () => new GetInventoryOptions(timeout: 0))
         ->toThrow(\InvalidArgumentException::class, 'Invalid timeout: must be a positive number of milliseconds (got 0)');
@@ -306,6 +315,14 @@ test('placing an order that fails with a server error raises the server error', 
     expect(fn () => $api->placeOrder($order))->toThrow(ServerException::class);
 })->group('operations118');
 
+test('a null required argument is refused by name before the request is sent', function (): void {
+    [$api, $captured] = newCapturingStoreApi();
+
+    expect(fn (): mixed => callUnchecked($api, 'createAccount', null))
+        ->toThrow(\TypeError::class, '$account');
+    expect($captured->url)->toBe('');
+});
+
 test('getOrderById picks the status specific error class for each typed status route', function (int $status, string $expectedClass): void {
     /* The typed mock routes answer getOrderById with each status and a JSON
      * body, so the error is decoded through the real operation. */
@@ -367,6 +384,14 @@ test('the response status selects which declared variant decodes a response and 
     expect(fn () => $api->reserveStock())
         ->toThrow(\{{invokerPackage}}\Errors\SerializationException::class);
 })->group('unions036');
+
+test('a status keyed result identifies the variant it holds through its typed accessors', function (): void {
+    $reservation = ReserveStockResponse::fromReservation(new Reservation(reservationId: 1, quantity: 2));
+
+    expect($reservation->isReservation())->toBeTrue();
+    expect($reservation->asReservationReceipt())->toBeNull();
+    expect($reservation->asReservation()?->reservationId)->toBe(1);
+});
 
 test('each variant of a union has a typed constructor or factory and a typed accessor that identify the variant', function (): void {
     $reservation = new Reservation(reservationId: 7, quantity: 2);
@@ -473,6 +498,13 @@ test('search store sends the content header x filter as the object serializer JS
 
     expect($captured->headers['X-Filter'] ?? null)->toBe('{"k":"a/b<"}');
 })->group('operations121');
+
+test('an exact decimal query parameter is written with every digit', function (): void {
+    $maxFee = \Brick\Math\BigDecimal::of('10.12345678901234567890123');
+
+    expect(\{{invokerPackage}}\ValueSerializer::serializeStyled('maxFee', $maxFee, 'query', 'number', null, 'form', true))
+        ->toBe('10.12345678901234567890123');
+});
 
 test('get by swatch sends the enum wire value in the path, query and header', function (): void {
     [$api, $captured] = newCapturingStoreApi();
@@ -604,6 +636,25 @@ test('get tree decodes the self recursive model', function (): void {
     expect($tree->child?->child)->toBeNull();
 })->group('operations116');
 
+test('an operation with no parameters is called without any argument', function (): void {
+    $api = newStoreApiForMock(200, 'application/json', '{"available":1}');
+
+    expect($api->getInventory())->toBeInstanceOf(\Ds\Map::class);
+});
+
+test('a success response with an empty body returns no data for any success status', function (): void {
+    $api = newStoreApiForMock(201, 'application/json', '');
+
+    $result = $api->reserveStockWithHttpInfo();
+
+    expect($result->statusCode)->toBe(201);
+    expect($result->data)->toBeNull();
+});
+
+test('an API group can be constructed with no arguments', function (): void {
+    expect(new StoreApi())->toBeInstanceOf(StoreApi::class);
+});
+
 test('an operation with no parameters can be called with no argument and returns its result', function (): void {
     $api = newStoreApiForMock(200, 'application/json', '{"retries":9}');
 
@@ -620,6 +671,15 @@ test('test get defaults applies the schema defaults to missing fields', function
     expect($defaults->ceiling)->toBe(9000000000);
     expect($defaults->label)->toBe('untitled');
 })->group('operations123');
+
+test('a nested array response with an element of the wrong type raises a serialization error', function (): void {
+    foreach (['[[1,"2"]]', '[[1.5]]', '[[null]]'] as $bad) {
+        $api = newStoreApiForMock(200, 'application/json', $bad);
+
+        expect(fn () => $api->getMatrix())
+            ->toThrow(\{{invokerPackage}}\Errors\SerializationException::class);
+    }
+});
 
 test('get matrix decodes an array of integer arrays', function (): void {
     $api = newStoreApiForMock(200, 'application/json', '[[1,2],[3]]');

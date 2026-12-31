@@ -236,6 +236,12 @@ public class ValueSerializerTest
         Assert.Equal("2024-01-15", ValueSerializer.Serialize(new DateOnly(2024, 1, 15), "query", "string"));
     }
 
+    [Fact(DisplayName = "a date only cookie value is written as a bare date")]
+    public void ADateOnlyCookieValueIsWrittenAsABareDate()
+    {
+        Assert.Equal("2024-01-01", ValueSerializer.SerializeStyled("c", new DateOnly(2024, 1, 1), "cookie", "string", null, "form", true));
+    }
+
     [Fact(DisplayName = "a querystring parameter repeats a key per item applies the encodings and refuses a nested object")]
     [Trait("bhv", "serializationparam504")]
     public void AQuerystringParameterRepeatsAKeyPerItemAppliesTheEncodingsAndRefusesANestedObject()
@@ -279,6 +285,40 @@ public class ValueSerializerTest
             ValueSerializer.SerializeDeepObject("expand", new List<string> { "a", "b" }));
     }
 
+    [Fact(DisplayName = "a deep object parameter built from a model writes each property under its own name in brackets")]
+    public void ADeepObjectParameterBuiltFromAModelWritesEachPropertyUnderItsOwnNameInBrackets()
+    {
+        var result = ValueSerializer.SerializeDeepObject(
+            "filter", new SerializerProbeKennelModel { Id = 3, Name = "Dogs" });
+
+        Assert.Equal("3", result["filter[id]"]);
+        Assert.Equal("Dogs", result["filter[name]"]);
+    }
+
+    [Fact(DisplayName = "deep object pairs follow declaration order for a model and ascending key order for a map")]
+    public void DeepObjectPairsFollowDeclarationOrderForAModelAndAscendingKeyOrderForAMap()
+    {
+        var model = ValueSerializer.SerializeDeepObject(
+            "filter", new SerializerProbeFilterModel { Size = "large", Brand = "acme", Age = 3 });
+        Assert.Equal(new[] { "filter[size]", "filter[brand]", "filter[age]" }, model.Keys);
+        Assert.Equal(new[] { "large", "acme", "3" }, model.Values);
+
+        var fields = new Dictionary<string, object?>
+        {
+            ["size"] = "SIZE",
+            ["color"] = "COLOR",
+            ["brand"] = "BRAND",
+            ["age"] = "AGE",
+        };
+        var map = ValueSerializer.SerializeDeepObject("filter", fields);
+        Assert.Equal(new[] { "filter[age]", "filter[brand]", "filter[color]", "filter[size]" }, map.Keys);
+        Assert.Equal(new[] { "AGE", "BRAND", "COLOR", "SIZE" }, map.Values);
+
+        var list = ValueSerializer.SerializeDeepObject("expand", new List<string> { "a", "b" });
+        Assert.Equal(new[] { "expand[0]", "expand[1]" }, list.Keys);
+        Assert.Equal(new[] { "a", "b" }, list.Values);
+    }
+
     [Fact(DisplayName = "an object parameter becomes name and value pairs keyed by wire name sorted")]
     [Trait("bhv", "misc120")]
     public void AnObjectParameterBecomesNameAndValuePairsKeyedByWireNameSorted()
@@ -311,6 +351,9 @@ public class ValueSerializerTest
         var result = ValueSerializer.SerializeStyled("dates", dates, "query", "array", null, "form", true);
 
         Assert.Equal(new List<string> { "2024-01-15", "2024-02-01" }, result);
+        Assert.Equal("2024-01-15,2024-02-01", ValueSerializer.Serialize(dates, "query", "array", "csv"));
+        Assert.Equal(new List<string> { "2024-01-15", "2024-02-01" }, ValueSerializer.Serialize(dates, "query", "array", "multi"));
+        Assert.Equal("2024-01-15,2024-02-01", ValueSerializer.Serialize(dates, "header", "array"));
     }
 
     [Fact(DisplayName = "an allow Reserved query value still percent encodes hash and bracket characters")]
@@ -551,6 +594,68 @@ public class ValueSerializerTest
         Assert.Equal(
             new List<string> { "blue", "black" },
             ValueSerializer.SerializeStyled("color", new List<object> { "blue", "black" }, "query", "array", null, "pipeDelimited", true));
+    }
+
+    [Fact(DisplayName = "an array joins with pipe for pipes")]
+    public void AnArrayJoinsWithPipeForPipes()
+    {
+        Assert.Equal(
+            "blue|black",
+            ValueSerializer.SerializeStyled("colors", new List<string> { "blue", "black" }, "query", "array", "pipes", "pipeDelimited", false));
+        Assert.Equal(
+            "blue|green",
+            ValueSerializer.SerializeStyled("colors", new List<TestHue> { TestHue.Blue, TestHue.Green }, "query", "array", "pipes", "pipeDelimited", false));
+    }
+
+    [Fact(DisplayName = "a space delimited array joins with space")]
+    public void ASpaceDelimitedArrayJoinsWithSpace()
+    {
+        Assert.Equal(
+            "S M",
+            ValueSerializer.SerializeStyled("sizes", new List<string> { "S", "M" }, "query", "array", "ssv", "spaceDelimited", false));
+    }
+
+    [Fact(DisplayName = "a form array with explode true returns a list")]
+    public void AFormArrayWithExplodeTrueReturnsAList()
+    {
+        var result = ValueSerializer.SerializeStyled("colors", new List<string> { "blue", "black" }, "query", "array", null, "form", true);
+        Assert.Equal(new List<string> { "blue", "black" }, result);
+    }
+
+    [Fact(DisplayName = "an array of enum values in form style joins the wire values with commas")]
+    public void AnArrayOfEnumValuesInFormStyleJoinsTheWireValuesWithCommas()
+    {
+        Assert.Equal(
+            "blue,green",
+            ValueSerializer.SerializeStyled("colors", new List<TestHue> { TestHue.Blue, TestHue.Green }, "query", "array", null, "form", false));
+    }
+
+    [Fact(DisplayName = "a matrix array with explode false joins with comma")]
+    public void AMatrixArrayWithExplodeFalseJoinsWithComma()
+    {
+        Assert.Equal(
+            ";color=red,green",
+            ValueSerializer.SerializeStyled("color", new List<string> { "red", "green" }, "path", "array", null, "matrix", false));
+    }
+
+    [Fact(DisplayName = "an array returns a list for multi")]
+    public void AnArrayReturnsAListForMulti()
+    {
+        var result = ValueSerializer.Serialize(new List<string> { "blue", "black" }, "query", "array", "multi");
+        Assert.Equal(new List<string> { "blue", "black" }, result);
+    }
+
+    [Fact(DisplayName = "a query parameter whose value is empty or unset produces no query entry at all")]
+    public void AQueryParameterWhoseValueIsEmptyOrUnsetProducesNoQueryEntryAtAll()
+    {
+        Assert.Null(ValueSerializer.SerializeStyled("colors", null, "query", "array", null, "form", false));
+    }
+
+    [Fact(DisplayName = "an array of enum values in the multi format returns a list of the wire values")]
+    public void AnArrayOfEnumValuesInTheMultiFormatReturnsAListOfTheWireValues()
+    {
+        var result = ValueSerializer.Serialize(new List<TestHue> { TestHue.Blue, TestHue.Green }, "query", "array", "multi");
+        Assert.Equal(new List<string> { "blue", "green" }, result);
     }
 
     // -- cookie location --
@@ -998,6 +1103,35 @@ public class ValueSerializerTest
     }
 
 
+    [Fact(DisplayName = "an object parameter in every style is written as its explode setting defines")]
+    public void AnObjectParameterInEveryStyleIsWrittenAsItsExplodeSettingDefines()
+    {
+        var criteria = new Dictionary<string, object?> { ["color"] = "red", ["min_count"] = 3 };
+        var cases = new (string Style, bool Explode, string Expected)[]
+        {
+            ("simple", false, "color,red,min_count,3"),
+            ("simple", true, "color=red,min_count=3"),
+            ("matrix", false, ";criteria=color,red,min_count,3"),
+            ("matrix", true, ";color=red;min_count=3"),
+            ("label", false, ".color,red,min_count,3"),
+            ("label", true, ".color=red.min_count=3"),
+            ("pipeDelimited", false, "color|red|min_count|3"),
+            ("spaceDelimited", false, "color red min_count 3"),
+        };
+        foreach (var (style, explode, expected) in cases)
+        {
+            Assert.Equal(expected, ValueSerializer.SerializeStyled("criteria", criteria, "header", "object", null, style, explode));
+        }
+    }
+
+    [Fact(DisplayName = "an exact decimal query parameter is written with every digit")]
+    public void AnExactDecimalQueryParameterIsWrittenWithEveryDigit()
+    {
+        Assert.Equal(
+            "10.12345678901234567890123",
+            ValueSerializer.SerializeStyled("maxFee", 10.12345678901234567890123m, "query", "number", null, "form", true));
+    }
+
     [Fact(DisplayName = "serialize Styled writes a simple style object as a header list")]
     [Trait("bhv", "serializationparam082")]
     public void SerializeStyledWritesASimpleStyleObjectAsAHeaderList()
@@ -1046,6 +1180,10 @@ public class ValueSerializerTest
     {
         object? result = ValueSerializer.SerializeStyled("tags", new[] { "{\"a\":1}" }, "query", "array", null, "form", false);
         Assert.Contains("{\"a\":1}", result?.ToString() ?? string.Empty, StringComparison.Ordinal);
+        var serializer = new ObjectSerializer();
+        Assert.Throws<SerializationException>(
+            () => serializer.Deserialize<List<PetFood>>("[\"{\\\"foodType\\\":\\\"dry\\\",\\\"weightKg\\\":2.5}\"]"));
+        Assert.Throws<SerializationException>(() => serializer.Deserialize<List<Order>>("[\"{\\\"quantity\\\":3}\"]"));
     }
 
     [Fact(DisplayName = "an object valued path or query parameter is written with the prefix separators and explode of its style")]

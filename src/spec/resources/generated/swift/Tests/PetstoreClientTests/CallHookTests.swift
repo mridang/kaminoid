@@ -73,6 +73,28 @@ import Testing
     serverAddress: "example.com", clock: ManualClock())
   private let outcome = CallOutcome(statusCode: 200, headers: [:], error: nil)
 
+  @Test("the call information and the outcome given to a call hook cannot be changed")
+  func testTheCallInformationAndTheOutcomeGivenToACallHookCannotBeChanged() {
+    let clock = ManualClock()
+    /* Both are structs whose properties are all `let`, so a hook cannot assign to one of them. */
+    let info = CallInfo(
+      operationId: "getItem", method: "GET", urlTemplate: "/items/{id}",
+      url: "https://api.example.com/items/7",
+      serverAddress: "api.example.com", clock: clock)
+    let outcome = CallOutcome(
+      statusCode: 200, headers: [:], error: nil, duration: .milliseconds(250))
+    #expect(info.operationId == "getItem")
+    #expect(info.method == "GET")
+    #expect(info.urlTemplate == "/items/{id}")
+    #expect(info.url == "https://api.example.com/items/7")
+    #expect(info.serverAddress == "api.example.com")
+    #expect((info.clock as? ManualClock) === clock)
+    #expect(outcome.statusCode == 200)
+    #expect(outcome.headers?.isEmpty == true)
+    #expect(outcome.error == nil)
+    #expect(outcome.duration == .milliseconds(250))
+  }
+
   // bhv: hooks020
   @Test("chained hooks start in order finish their observers in reverse and skip a no op hook")
   func testChainedHooksStartInOrderFinishTheirObserversInReverseAndSkipANoOpHook() throws {
@@ -315,5 +337,15 @@ extension CallHookTests {
     var headers: [String: String] = ["X-Keep": "1"]
     #expect(try hook.start(info: info, headers: &headers) == nil)
     #expect(headers == ["X-Keep": "1"])
+  }
+
+  @Test("a chain of call hooks is itself a call hook")
+  func testAChainOfCallHooksIsItselfACallHook() throws {
+    let log = Log()
+    let inner: any CallHook = CallHooks.chain(LoggingHook("a", log: log))
+    let outer: any CallHook = CallHooks.chain(inner, LoggingHook("b", log: log))
+    var headers: [String: String] = [:]
+    _ = try outer.start(info: info, headers: &headers)
+    #expect(log.entries == ["a.start", "b.start"])
   }
 }

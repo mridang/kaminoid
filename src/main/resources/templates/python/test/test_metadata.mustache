@@ -6,6 +6,7 @@ import importlib
 import inspect
 import json
 import os
+import pkgutil
 import re
 import sys
 import tomllib
@@ -66,6 +67,7 @@ class TestMetadataTypedAdditionalProperties:
         assert metadata is not None
         assert isinstance(metadata.additional_properties, dict)
         assert isinstance(metadata.additional_properties['customField'], str)
+        assert metadata.additional_properties['customField'] == 'hello'
 
     @pytest.mark.bhv("models704")
     def test_a_pattern_properties_value_schema_types_the_extra_properties_and_a_wrong_type_fails_decoding(self) -> None:
@@ -169,7 +171,7 @@ class TestMetadataTypedAdditionalProperties:
         assert metadata.additional_properties['region'] == 'eu'
 
     @pytest.mark.bhv("langpython086")
-    def test_field_name_kwargs_bucket_is_spread_not_nested(self) -> None:
+    def test_additional_properties_given_when_a_model_is_built_are_read_back_unchanged_by_key(self) -> None:
         # The internal bucket on the field-name path (direct kwargs) is spread
         # into `additional_properties`, never re-nested under itself.
         from {{modelPackage}} import Metadata
@@ -291,7 +293,7 @@ class TestPackageManifest:
 
 class TestMakefileTestTarget:
     @pytest.mark.bhv("langpython088")
-    def test_make_test_runs_the_configured_testpaths_not_only_the_test_directory(
+    def test_the_makefile_test_target_also_runs_the_hand_written_spec_directory(
         self,
     ) -> None:
         with open(os.path.join(os.getcwd(), "pyproject.toml"), "rb") as handle:
@@ -342,6 +344,44 @@ class TestReadmeAndSkillsText:
         assert f"- Repository: {urls['Repository']}\n" in self._read('README.md')
 
 {{/decided.clientWhen.hasProjectUrls}}
+{{#pySdk.issueTrackerUrls}}
+    def test_the_project_and_issue_tracker_links_are_declared_in_the_package_metadata_and_the_readme(self) -> None:
+        with open(os.path.join(os.getcwd(), 'pyproject.toml'), 'rb') as handle:
+            urls = tomllib.load(handle)['project']['urls']
+        assert urls['Issue Tracker'] == "{{{.}}}"
+        assert "- Issue tracker: {{{.}}}\n" in self._read('README.md')
+
+{{/pySdk.issueTrackerUrls}}
+{{#pySdk.documentationUrls}}
+    def test_the_documentation_link_is_declared_in_the_package_metadata_and_the_readme(self) -> None:
+        with open(os.path.join(os.getcwd(), 'pyproject.toml'), 'rb') as handle:
+            urls = tomllib.load(handle)['project']['urls']
+        assert urls['Documentation'] == "{{{.}}}"
+        assert "- Documentation: {{{.}}}\n" in self._read('README.md')
+
+{{/pySdk.documentationUrls}}
+    @pytest.mark.parametrize('helper', ['HeaderSelector', 'ValueSerializer', 'SseParser'])
+    def test_the_internal_helper_types_are_hidden_from_the_public_documentation(self, helper: str) -> None:
+        import {{packageName}}
+
+        assert helper not in {{packageName}}.__all__
+        assert not hasattr({{packageName}}, helper)
+
+    def test_the_internal_multipart_body_factory_is_hidden_from_the_public_documentation(self) -> None:
+        from {{packageName}}.body_source import BodySource
+
+        public = [name for name in dir(BodySource) if not name.startswith('_')]
+        assert 'of' in public
+        assert 'composed' not in public
+        assert callable(BodySource._composed)
+
+    def test_the_readme_and_the_skills_guide_use_the_manifest_package_name(self) -> None:
+        readme = self._read('README.md')
+        assert f'- Name: `{self._manifest_name()}`' in readme
+        assert f'pip install {self._manifest_name()}' in self._read('SKILLS.md')
+        assert '`TransportOptions.builder().proxy()` accepts only' in readme
+        assert 'dead code' not in readme
+
     @pytest.mark.bhv("merged302")
     def test_readme_package_name_is_the_manifest_name(self) -> None:
         assert f'- Name: `{self._manifest_name()}`\n' in self._read('README.md')
@@ -359,7 +399,7 @@ class TestReadmeAndSkillsText:
             assert f'\n{target}:' in makefile
 
     @pytest.mark.bhv("langpython090")
-    def test_skills_install_command_uses_the_manifest_name(self) -> None:
+    def test_the_install_command_in_the_skills_guide_uses_the_manifest_package_name(self) -> None:
         assert f'pip install {self._manifest_name()}\n' in self._read('SKILLS.md')
 
     @pytest.mark.bhv("mocking009")
@@ -380,7 +420,7 @@ class TestReadmeAndSkillsText:
         assert '[SKILLS.md](SKILLS.md)' in readme
 
     @pytest.mark.bhv("langpython092")
-    def test_readme_files_supported_features_outside_not_supported(self) -> None:
+    def test_the_readme_describes_the_supported_features_before_its_not_supported_section(self) -> None:
         readme = self._read('README.md')
         not_supported = readme.index('## Not supported')
         for heading in (
@@ -414,7 +454,7 @@ class TestReadmeAndSkillsText:
         assert 'They stay two objects on purpose' in readme
 
     @pytest.mark.bhv("langpython094")
-    def test_readme_not_supported_lists_xml_links_and_mutual_tls(self) -> None:
+    def test_the_readme_lists_xml_bodies_link_objects_and_mutual_tls_as_not_supported(self) -> None:
         readme = self._read('README.md')
         for heading in ('### XML bodies', '### Link Objects', '### Mutual TLS'):
             assert readme.index(heading) > readme.index('## Not supported')
@@ -642,6 +682,8 @@ class TestOptionsPerCallSettings:
     ) -> None:
         with pytest.raises(ValueError):
             self._options()(timeout=timeout, max_retries=max_retries)
+        with pytest.raises(ValueError, match='Invalid omit headers: must be a list of header names'):
+            self._options()(omit_headers='X-Default')
 
     @pytest.mark.bhv("merged276")
     def test_the_first_invalid_per_call_option_is_the_one_reported(self) -> None:
@@ -686,14 +728,8 @@ class TestEveryOperationTakesOptions:
 
         assert 'options' in inspect.signature(method).parameters
 
-    @pytest.mark.parametrize('module,api,operation,options_name,call_settings_only', OPERATIONS)
-    @pytest.mark.bhv("langpython101")
-    def test_the_options_object_carries_the_per_call_settings(
-        self, module: str, api: str, operation: str, options_name: str, call_settings_only: bool
-    ) -> None:
         options = getattr(importlib.import_module('{{packageName}}.api.options'), options_name)
         names = [field.name for field in dataclasses.fields(options)]
-
         assert {'timeout', 'headers', 'max_retries'} <= set(names)
         if call_settings_only:
             assert 'auth' not in names
@@ -771,6 +807,24 @@ class TestMetadataBehaviours:
 
         assert changed.additional_properties == original.additional_properties
         assert changed.additional_properties != {}
+
+    def test_a_model_with_an_additional_properties_map_keeps_those_entries_and_its_copy_compares_equal(self) -> None:
+        from {{modelPackage}} import Metadata
+
+        metadata = Metadata(additional_properties={'k': 'v'})
+        assert metadata.additional_properties['k'] == 'v'
+
+        copied = metadata.model_copy(update={'created_at': None})
+        assert copied.additional_properties['k'] == 'v'
+        assert copied == metadata
+
+    def test_undeclared_keys_are_kept_as_additional_properties_on_every_nested_model_and_every_list_or_map_element(self) -> None:
+        items = ObjectSerializer().deserialize('[{"tier":"gold"}]', 'List[Metadata]')
+        assert items is not None
+        assert items[0].additional_properties == {'tier': 'gold'}
+        entries = ObjectSerializer().deserialize('{"k":{"zone":"z1"}}', 'Dict[str, Metadata]')
+        assert entries is not None
+        assert entries['k'].additional_properties == {'zone': 'z1'}
 
     @pytest.mark.bhv("models016")
     def test_a_copy_clears_an_optional_field_only_when_null_is_passed_explicitly_else_keeps_it(self) -> None:
@@ -1040,6 +1094,15 @@ class TestSharedReadmeAndManifestRules:
         with open(os.path.join(os.getcwd(), 'pyproject.toml'), 'rb') as handle:
             return tomllib.load(handle)
 
+    @classmethod
+    def _declared_distributions(cls) -> set[str]:
+        """The libraries the package itself needs, the optional ones included, as import-style names."""
+        project = cls._manifest()['project']
+        entries = [*project['dependencies']]
+        for extra in project.get('optional-dependencies', {}).values():
+            entries.extend(extra)
+        return {re.split(r'[<>=!~;\[ ]', str(entry))[0].strip().lower().replace('-', '_') for entry in entries}
+
     @pytest.mark.bhv("merged237")
     def test_every_development_dependency_the_generated_tests_use_is_declared_in_the_project_manifest(self) -> None:
         manifest = self._manifest()
@@ -1081,10 +1144,72 @@ class TestSharedReadmeAndManifestRules:
         floor = str(self._manifest()['project']['requires-python'])
         assert re.fullmatch(r'>=\d+\.\d+', floor) is not None
 
+    def test_the_package_manifest_declares_no_redirect_following_library(self) -> None:
+        declared = self._declared_distributions()
+        assert declared
+        assert not any('redirect' in name for name in declared)
+
+    def test_the_manifest_declares_no_dependency_on_a_package_the_standard_library_already_provides(self) -> None:
+        assert self._declared_distributions().isdisjoint(sys.stdlib_module_names)
+
+    def test_every_runtime_library_the_generated_code_uses_is_declared_in_the_package_manifest(self) -> None:
+        declared = self._declared_distributions()
+        imported: set[str] = set()
+        for path in _shared_package_sources():
+            with open(path, 'r', encoding='utf-8') as handle:
+                tree = ast.parse(handle.read(), path)
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    imported.update(alias.name.split('.')[0] for alias in node.names)
+                elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+                    imported.add(node.module.split('.')[0])
+        third_party = imported - set(sys.stdlib_module_names) - {'{{packageName}}'.split('.')[0]}
+        assert {'pydantic', 'urllib3'} <= third_party
+        for name in third_party:
+            assert any(item == name or item.startswith(name + '_') for item in declared), name
+
+    def test_each_library_file_is_named_after_the_type_it_declares(self) -> None:
+        for package in ('api', 'auth', 'auth.oauth', 'errors', 'models'):
+            parent = importlib.import_module('{{packageName}}.' + package)
+            for found in pkgutil.iter_modules(parent.__path__):
+                # A module with a leading underscore is internal and holds helpers.
+                if found.ispkg or found.name.startswith('_'):
+                    continue
+                module = importlib.import_module(f'{parent.__name__}.{found.name}')
+                expected = found.name.replace('_', '')
+                assert expected in {name.lower() for name in vars(module)}, module.__name__
+
     @pytest.mark.bhv("merged295")
     def test_the_package_manifest_declares_a_valid_package_name(self) -> None:
         name = str(self._manifest()['project']['name'])
         assert re.fullmatch(r'[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?', name) is not None
+
+    def test_the_readme_lint_note_names_only_the_linters_the_config_runs(self) -> None:
+        readme = self._read('README.md')
+        for tool in ['ruff', 'mypy']:
+            assert f'\n{tool} ' in readme
+            assert tool in self._manifest()['tool']
+        for not_run in ['pylint', 'flake8', 'black', 'pyright']:
+            assert not_run not in readme
+
+    def test_the_readme_lint_command_checks_the_generated_sources(self) -> None:
+        readme = self._read('README.md')
+        assert '\nruff check .\n' in readme
+        assert '\nmypy .\n' in readme
+        tools = self._manifest()['tool']
+        for key in ('exclude', 'extend-exclude'):
+            assert key not in tools['ruff']
+            assert key not in tools['ruff']['lint']
+            assert key not in tools['mypy']
+
+    def test_the_hand_written_spec_directory_is_compiled_run_and_linted_by_the_projects_own_build(self) -> None:
+        assert os.path.isdir('spec')
+        tools = self._manifest()['tool']
+        assert tools['pytest']['ini_options']['testpaths'] == ['test', 'spec']
+        assert '*_spec.py' in tools['pytest']['ini_options']['python_files'].split()
+        for tool in ('ruff', 'mypy'):
+            assert 'spec' not in str(tools[tool].get('exclude', ''))
+            assert f'\n{tool} ' in self._read('README.md')
 
 
     @pytest.mark.bhv("merged305")

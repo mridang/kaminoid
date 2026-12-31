@@ -581,6 +581,20 @@ class TestAuthorizationCodeSession:
         assert excinfo.value.code == "invalid_grant"
         assert len(api_client.requests) == 2
 
+    def test_a_successful_code_exchange_makes_the_authenticator_send_the_new_access_token(
+        self,
+    ) -> None:
+        auth = _create_authenticator()
+        auth.set_api_client(
+            _ScriptedApiClient(
+                _code_reply(access_token="tok1", refresh_token="ref1", expires_in=3600)
+            )
+        )
+
+        auth.exchange_code("auth-code-xyz")
+
+        assert auth.get_auth_headers() == {"Authorization": "Bearer tok1"}
+
     @pytest.mark.bhv("authoauthtwoauthcode021")
     def test_second_exchange_code_sends_the_new_code(self) -> None:
         auth = _create_authenticator()
@@ -641,6 +655,25 @@ class TestAuthorizationCodeSession:
 
 
 class TestUserAuthWrapper:
+    def test_the_authorization_code_scheme_wrapper_sends_the_declared_scopes_and_urls(
+        self,
+    ) -> None:
+        from petstore_client.auth.oauth.user_auth_authorization_code_authenticator import (
+            UserAuthAuthorizationCodeAuthenticator,
+        )
+
+        auth = UserAuthAuthorizationCodeAuthenticator(
+            "https://api.example.com",
+            "my-client-id",
+            "my-client-secret",
+            "https://app.example.com/callback",
+        )
+
+        assert auth._authorization_url == "https://auth.example.com/authorize"
+        assert auth._token_url == "https://auth.example.com/oauth/token"
+        assert auth._refresh_url == "https://auth.example.com/oauth/refresh"
+        assert auth._redirect_uri == "https://app.example.com/callback"
+
     @pytest.mark.bhv("authoauthtwoauthcode020")
     def test_the_authorization_code_scheme_wrapper_sends_the_spec_scopes_and_urls(
         self,

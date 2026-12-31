@@ -111,6 +111,15 @@ describe 'DefaultApiClientUnit' do
     _(client.send(:decode_text_body, "a\xFFb".b, 'text/plain; charset=utf-8')).must_equal "a�b"
   end
 
+  it 'a response body with bytes invalid in its charset decodes with replacement characters' do
+    stubs = Faraday::Adapter::Test::Stubs.new do |stub|
+      stub.get('/bad-utf8') { [200, { 'content-type' => 'application/json' }, "{\"a\":\"\xE9\"}".b] }
+    end
+    client = {{moduleName}}::DefaultApiClient.new(with_connection(stub_connection(stubs)))
+    response = client.send_request('GET', 'http://localhost/bad-utf8', {}, nil)
+    _(response.body).must_equal "{\"a\":\"\uFFFD\"}"
+  end
+
   # bhv: misc096
   it 'a multipart part has no Content-Transfer-Encoding and a text part only its disposition' do
     client = {{moduleName}}::DefaultApiClient.new
@@ -178,6 +187,23 @@ describe 'DefaultApiClientUnit' do
     _(seen).must_equal 'yes'
   end
 
+  it 'a client built with a caller supplied transport sends its requests through it' do
+    seen = nil
+    stubs = Faraday::Adapter::Test::Stubs.new do |stub|
+      stub.get('/probe') do |env|
+        seen = env.request_headers
+        [200, { 'content-type' => 'application/json' }, '{}']
+      end
+    end
+    conn = Faraday.new('http://localhost', headers: { 'X-Supplied-Client' => 'yes' }) { |f| f.adapter :test, stubs }
+    transport = {{moduleName}}::TransportOptions.builder.connection(conn).user_agent('sdk-agent/1.0').build
+    client = {{moduleName}}::DefaultApiClient.new(transport)
+
+    _(client.send_request(:GET, 'http://localhost/probe', {}, nil).status_code).must_equal 200
+    _(seen['X-Supplied-Client']).must_equal 'yes'
+    _(seen['User-Agent']).must_equal 'sdk-agent/1.0'
+  end
+
   # bhv: misc218
   it 'a per call header is sent and takes precedence over a configured header of the same name' do
     seen = nil
@@ -206,6 +232,23 @@ describe 'DefaultApiClientUnit' do
     client = {{moduleName}}::DefaultApiClient.new(with_connection(stub_connection(stubs), transport))
     client.send_request(:GET, 'http://localhost/echo', { 'X-Token' => 'caller' }, nil)
     _(seen.values).must_equal ['caller']
+  end
+
+  it 'a per call header replaces a default header of the same name in any letter case' do
+    seen = nil
+    stubs = Faraday::Adapter::Test::Stubs.new do |stub|
+      stub.get('/echo') do |env|
+        seen = env.request_headers.to_h
+        [200, {}, 'ok']
+      end
+    end
+    transport = {{moduleName}}::TransportOptions.builder
+                                                 .default_headers({ 'accept' => 'text/plain', 'accept-encoding' => 'identity' })
+                                                 .build
+    client = {{moduleName}}::DefaultApiClient.new(with_connection(stub_connection(stubs), transport))
+    client.send_request(:GET, 'http://localhost/echo', { 'Accept' => 'application/json' }, nil)
+    _(seen.select { |k, _v| k.casecmp?('accept') }.values).must_equal ['application/json']
+    _(seen.select { |k, _v| k.casecmp?('accept-encoding') }.values).must_equal ['identity']
   end
 
   # bhv: redirects056
@@ -297,7 +340,7 @@ describe 'DefaultApiClientUnit' do
   end
 
   # bhv: langruby034
-  it 'the passthrough query encoder is installed on the connection the client builds' do
+  it 'the built in transport sends the query parameters in their original order' do
     connection = {{moduleName}}::DefaultApiClient.new.send(:build_connection)
     _(connection.options.params_encoder).must_equal {{moduleName}}::DefaultApiClient::QueryParamsEncoder
   end
@@ -313,13 +356,17 @@ describe 'DefaultApiClientUnit' do
     _(sent_query('revision=v1.0/beta:rc1&at=a@b,c;d')).must_equal 'revision=v1.0/beta:rc1&at=a@b,c;d'
   end
 
+  it 'reserved characters in an allow reserved query value stay literal on the wire' do
+    _(sent_query("revision=v1.0/beta:rc1%5Bx%5D'y")).must_equal 'revision=v1.0/beta:rc1%5Bx%5D%27y'
+  end
+
   # bhv: merged119
   it 'an encoded plus and an encoded space in a query stay distinct' do
     _(sent_query('a=1%2B2&b=x%20y')).must_equal 'a=1%2B2&b=x%20y'
   end
 
   # bhv: langruby036
-  it 'the query encoder decodes to the raw string and encodes it back unchanged' do
+  it 'a query with a repeated key is sent in its original order' do
     encoder = {{moduleName}}::DefaultApiClient::QueryParamsEncoder
     _(encoder.encode(encoder.decode('b=2&a=1&b=3'))).must_equal 'b=2&a=1&b=3'
     _(encoder.decode(nil)).must_equal({})
@@ -374,8 +421,12 @@ describe 'DefaultApiClientUnit' do
 
   # bhv: serializationwire052
   it 'sends post with json body' do
+    sent = nil
     stubs = Faraday::Adapter::Test::Stubs.new do |stub|
-      stub.post('/echo') { [200, {}, '{"method":"POST","body":"{key}"}'] }
+      stub.post('/echo') do |env|
+        sent = [env.method, env.body, env.request_headers['Content-Type']]
+        [200, {}, '{"method":"POST","body":"{key}"}']
+      end
     end
     client = {{moduleName}}::DefaultApiClient.new(with_connection(stub_connection(stubs)))
     headers = { 'Content-Type' => 'application/json' }
@@ -383,6 +434,7 @@ describe 'DefaultApiClientUnit' do
     _(response.status_code).must_equal 200
     _(response.body).must_include 'POST'
     _(response.body).must_include 'key'
+    _(sent).must_equal [:post, '{"key":"value"}', 'application/json']
     stubs.verify_stubbed_calls
   end
 
@@ -684,6 +736,35 @@ describe 'DefaultApiClientUnit' do
       _(proc { multipart_bytes(client.send(:build_multipart_body, { bad => 'v' }, 'b')) }).must_raise ArgumentError
     end
     _(multipart_bytes(client.send(:build_multipart_body, { 'a"b' => 'v' }, 'b'))).must_include 'name="a\\"b"'
+  end
+
+  it 'a multipart field name with a NUL byte or line break is refused before sending' do
+    client = {{moduleName}}::DefaultApiClient.new
+    ["a\rb", "a\nb", "a\0b"].each do |bad|
+      error = assert_raises(ArgumentError) { multipart_bytes(client.send(:build_multipart_body, { bad => 'v' }, 'b')) }
+      _(error.message).must_match(/\Amultipart field name must not contain CR, LF, or NUL characters/)
+    end
+    _(multipart_bytes(client.send(:build_multipart_body, { 'plain' => 'v' }, 'b'))).must_include 'name="plain"'
+  end
+
+  it 'a multipart field name with a line break or NUL is refused at every depth' do
+    require 'stringio'
+    nested = lambda do |value|
+      {{moduleName}}::ValueSerializer::EncodedPart.new(value, 'multipart/mixed', {}, {{moduleName}}::ValueSerializer.nested_encoding({}, [], nil))
+    end
+    client = {{moduleName}}::DefaultApiClient.new(with_connection(stub_connection(Faraday::Adapter::Test::Stubs.new)))
+    [
+      { "a\r\nb" => 'text' },
+      { "a\nb" => { 'held' => 1 } },
+      { "a\0b" => {{moduleName}}::BodySource.once(StringIO.new("\x01")) },
+      { "a\r\nb" => nested.call({ 'inner' => 'x' }) },
+      { 'outer' => nested.call({ "a\nb" => 'x' }) }
+    ].each_case do |body|
+      error = assert_raises(ArgumentError) do
+        client.send_request('POST', 'http://localhost/echo', { 'Content-Type' => 'multipart/form-data' }, body)
+      end
+      _(error.message).must_match(/\Amultipart field name must not contain CR, LF, or NUL characters/)
+    end
   end
 
   # bhv: serializationwire043
@@ -1020,6 +1101,19 @@ describe 'DefaultApiClientUnit' do
     stubs.verify_stubbed_calls
   end
 
+  it 'the generated project runs its hand-written spec directory together with its tests' do
+    root = File.expand_path('..', File.dirname(__FILE__))
+    rakefile = File.read(File.join(root, 'Rakefile'))
+    _(rakefile).must_include "t.libs << 'test' << 'spec'"
+    _(rakefile).must_include 'spec/**/*_spec.rb'
+  end
+
+  it 'the internal multipart body factory is hidden from the public documentation' do
+    root = File.expand_path('..', File.dirname(__FILE__))
+    source = File.read(File.join(root, 'lib', '{{modulePath}}', 'body_source.rb'))
+    _(source).must_include "    # @api private\n    # @param pieces"
+  end
+
   # bhv: serialization120
   it 'a multipart file part takes its content type from its extension or octet stream if unknown' do
     captured_body = nil
@@ -1042,6 +1136,10 @@ describe 'DefaultApiClientUnit' do
       'app.js' => 'text/javascript',
       'png' => 'application/octet-stream',
       'data.zzzunknownext' => 'application/octet-stream',
+      'picture.png' => 'image/png',
+      'noextension' => 'application/octet-stream',
+      'a.jpg' => 'image/jpeg',
+      'a.jpeg' => 'image/jpeg'
     }.each { |name, type| _(client.send(:sniff_part_mime, name)).must_equal type }
   end
 
@@ -1065,6 +1163,22 @@ describe 'DefaultApiClientUnit' do
 
 
 
+  it 'common image file extensions map to their standard media types' do
+    client = {{moduleName}}::DefaultApiClient.new
+    _(client.send(:sniff_part_mime, 'photo.png')).must_equal 'image/png'
+    _(client.send(:sniff_part_mime, 'photo.JPG')).must_equal 'image/jpeg'
+    _(client.send(:sniff_part_mime, 'photo.jpeg')).must_equal 'image/jpeg'
+    _(client.send(:sniff_part_mime, 'anim.gif')).must_equal 'image/gif'
+  end
+
+  it 'document file extensions map to their standard media types' do
+    client = {{moduleName}}::DefaultApiClient.new
+    _(client.send(:sniff_part_mime, 'doc.pdf')).must_equal 'application/pdf'
+    _(client.send(:sniff_part_mime, 'payload.json')).must_equal 'application/json'
+    _(client.send(:sniff_part_mime, 'notes.txt')).must_equal 'text/plain'
+    _(client.send(:sniff_part_mime, 'index.html')).must_equal 'text/html'
+  end
+
   # ── Multipart filename directive and part type (ruby-03) ──
 
   # bhv: serializationwire028
@@ -1072,6 +1186,13 @@ describe 'DefaultApiClientUnit' do
     client = {{moduleName}}::DefaultApiClient.new
     directive = client.send(:build_content_disposition, 'file', "\u{1F600}.png")
     _(directive).must_include 'filename="_.png"'
+  end
+
+  it 'a filename character outside the basic multilingual plane becomes one underscore in the fallback' do
+    client = {{moduleName}}::DefaultApiClient.new
+    directive = client.send(:build_content_disposition, 'file', "a\u{1F600}b.txt")
+    _(directive).must_include 'filename="a_b.txt"'
+    _(directive).must_include "filename*=UTF-8''a%F0%9F%98%80b.txt"
   end
 
   # bhv: serializationwire041
@@ -1246,6 +1367,25 @@ describe 'DefaultApiClientUnit' do
   end
 
 
+  it 'the charset parameter of a content type is read in any letter case and when quoted' do
+    client = {{moduleName}}::DefaultApiClient.new
+    _(client.send(:detect_encoding, 'text/plain; charset="UTF-8"')).must_equal Encoding::UTF_8
+    _(client.send(:detect_encoding, 'text/plain; CHARSET=ISO-8859-1')).must_equal Encoding::ISO_8859_1
+    _(client.send(:detect_encoding, 'text/plain; Charset="utf-16le"')).must_equal Encoding::UTF_16LE
+  end
+
+  it 'the charset parameter name is read regardless of its letter case' do
+    stubs = Faraday::Adapter::Test::Stubs.new do |stub|
+      stub.get('/case') do
+        [200, { 'content-type' => 'text/plain; CHARSET=iso-8859-1' }, "\xE9".b]
+      end
+    end
+    client = {{moduleName}}::DefaultApiClient.new(with_connection(stub_connection(stubs)))
+    response = client.send_request('GET', 'http://localhost/case', {}, nil)
+    _(response.body).must_equal 'é'
+    stubs.verify_stubbed_calls
+  end
+
   # ── BOM-less utf-16 decodes as big-endian (RFC 2781) ──
   #
   # A response whose Content-Type declares `charset=utf-16` with NO byte-order
@@ -1336,6 +1476,26 @@ describe 'DefaultApiClientUnit' do
 
   # ── Bucket 3.2: no_redirect returns the 3xx as-is (does not follow) ──
 
+  it 'a call with redirects turned off keeps the timeout and connection settings of the client' do
+    seen = nil
+    stubs = Faraday::Adapter::Test::Stubs.new do |stub|
+      stub.post('/token') do |env|
+        seen = env.request
+        [302, { 'location' => 'https://elsewhere.example.com/x' }, '']
+      end
+    end
+    conn = stub_connection(stubs)
+    conn.options.context = { 'pool' => 'shared' }
+    transport = {{moduleName}}::TransportOptions.builder.timeout(7000).build
+    client = {{moduleName}}::DefaultApiClient.new(with_connection(conn, transport))
+    resp = client.send_request(:POST, 'http://localhost/token', {}, 'a=b', no_redirect: true)
+    _(resp.status_code).must_equal 302
+    _(client.send(:connection)).must_be_same_as conn
+    _(seen.context['pool']).must_equal 'shared'
+    _(seen.timeout).must_be :>, 6.0
+    _(seen.timeout).must_be :<=, 7.0
+  end
+
   # bhv: redirects022
   it 'a 308 is returned verbatim when redirects are turned off for the call' do
     follow_up_hit = false
@@ -1416,6 +1576,19 @@ describe 'DefaultApiClientUnit' do
     _(resp.body).must_equal 'ok'
   end
 
+  it 'a body is replayed on a redirect from https to http only when it is empty' do
+    stubs = Faraday::Adapter::Test::Stubs.new do |stub|
+      stub.post('/r') { [307, { 'location' => 'http://localhost/landing' }, ''] }
+      stub.post('/landing') { [200, { 'content-type' => 'text/plain' }, 'ok'] }
+      stub.post('/upload') { [307, { 'location' => 'http://insecure.example.com/upload' }, ''] }
+    end
+    transport = {{moduleName}}::TransportOptions.builder.follow_redirects(true).build
+    client = {{moduleName}}::DefaultApiClient.new(with_connection(stub_connection(stubs), transport))
+    _(client.send_request(:POST, 'https://localhost/r', {}, '').status_code).must_equal 200
+    _ { client.send_request(:POST, 'https://localhost/upload', {}, 'secret=payload') }
+      .must_raise {{moduleName}}::Errors::ApiException
+  end
+
   # bhv: redirects038
   it 'a 307 or 308 redirect keeps the method and resends the original body with its Content-Type' do
     # 307 keeps the method, so the body the caller sent must reach the new
@@ -1435,6 +1608,22 @@ describe 'DefaultApiClientUnit' do
     resp = client.send_request(:POST, 'http://localhost/r', { 'Content-Type' => 'application/json' }, '{"a":1}')
     _(resp.status_code).must_equal 200
     _(seen).must_equal ['{"a":1}', 'application/json']
+  end
+
+  it 'a method keeping redirect sends a text body again with its content type' do
+    seen = nil
+    stubs = Faraday::Adapter::Test::Stubs.new do |stub|
+      stub.post('/form') do
+        [307, { 'location' => 'http://localhost/landed' }, '']
+      end
+      stub.post('/landed') do |env|
+        seen = [env.body, env.request_headers['Content-Type']]
+        [200, { 'content-type' => 'text/plain' }, 'ok']
+      end
+    end
+    client = {{moduleName}}::DefaultApiClient.new(with_connection(stub_connection(stubs)))
+    client.send_request(:POST, 'http://localhost/form', { 'Content-Type' => 'application/x-www-form-urlencoded' }, 'a=1&b=2')
+    _(seen).must_equal ['a=1&b=2', 'application/x-www-form-urlencoded']
   end
 
   # bhv: redirects040
@@ -1688,6 +1877,14 @@ describe 'DefaultApiClientUnit' do
     _(closes.length).must_equal 1
   end
 
+  it 'closing a client releases the transport it created at once' do
+    closes = []
+    client = ReleaseRecordingApiClient.new(closes: closes)
+    client.send(:connection)
+    client.close
+    _(closes.length).must_equal 1
+  end
+
   # bhv: lifecycle036
   it 'closing a client a second time raises no error and releases nothing further' do
     client = {{moduleName}}::DefaultApiClient.new
@@ -1735,6 +1932,27 @@ describe 'DefaultApiClientUnit' do
     _(response.status_code).must_equal 200
     _(closes.length).must_equal 1
     thread.join
+  end
+
+  it 'closing a client returns without waiting for a running request and does not cancel it' do
+    release = Queue.new
+    port, thread = serve_when_released(release)
+    client = {{moduleName}}::DefaultApiClient.new(single_attempt)
+    token = {{moduleName}}::CancellationToken.new
+    request = Thread.new do
+      client.send_request('GET', "http://127.0.0.1:#{port}/slow", {}, nil, cancellation_token: token)
+    end
+    request.report_on_exception = false
+    wait_until { client.instance_variable_get(:@in_flight) == 1 }
+
+    client.close
+    _(request.alive?).must_equal true
+    token.cancel
+
+    assert_raises({{moduleName}}::Errors::CancelledException) { request.value }
+  ensure
+    release << true
+    thread&.join
   end
 
   # bhv: lifecycle019
@@ -2400,6 +2618,12 @@ describe 'DefaultApiClientUnit' do
       _(followed).wont_be_nil
       _(followed.key?('authorization')).must_equal false
     end
+    [
+      ['https://api.example.com/a', 'http://api.example.com/b'],
+      ['https://api.example.com/a', 'https://other.example.com/b'],
+      ['https://api.example.com/a', 'https://api.example.com:8443/b'],
+      ['http://api.example.com/a', 'https://api.example.com:80/b']
+    ].each_case { |left, right| _({{moduleName}}::DefaultApiClient.same_origin?(left, right)).must_equal false }
   end
 
   # bhv: redirects025
@@ -2474,15 +2698,22 @@ describe 'DefaultApiClientUnit' do
   # ── a CA file with a PEM block whose body is not valid base64 ──
   # bhv: merged088
   it 'a malformed ca certificate block is rejected when the client is built' do
-    file = Tempfile.new(['malformed-block-ca', '.pem'])
-    file.write("-----BEGIN CERTIFICATE-----\n!!!not base64!!!\n-----END CERTIFICATE-----\n")
-    file.close
-    transport = {{moduleName}}::TransportOptions.builder.ca_cert_path(file.path).build
+    [
+      "-----BEGIN CERTIFICATE-----\n!!!not base64!!!\n-----END CERTIFICATE-----\n",
+      "-----BEGIN CERTIFICATE-----\naGVsbG8=\n-----END CERTIFICATE-----\n",
+      "-----BEGIN CERTIFICATE-----\nMAA=\n-----END CERTIFICATE-----\n",
+      "-----BEGIN CERTIFICATE-----\nMIIB\n"
+    ].each do |contents|
+      file = Tempfile.new(['malformed-block-ca', '.pem'])
+      file.write(contents)
+      file.close
+      transport = {{moduleName}}::TransportOptions.builder.ca_cert_path(file.path).build
 
-    err = assert_raises(ArgumentError) { {{moduleName}}::DefaultApiClient.new(transport) }
-    _(err.message).must_include 'failed to parse CA certificate'
-  ensure
-    file&.unlink
+      err = assert_raises(ArgumentError, contents) { {{moduleName}}::DefaultApiClient.new(transport) }
+      _(err.message).must_include 'failed to parse CA certificate'
+    ensure
+      file&.unlink
+    end
   end
 
   # ── deflate ──
@@ -2636,6 +2867,20 @@ describe 'DefaultApiClientUnit' do
     thread.join
   end
 
+  it 'a server that never answers raises the network timeout error' do
+    port, thread = serve_once do |_socket|
+      sleep 1.5
+    end
+    transport = {{moduleName}}::TransportOptions.builder.timeout(300).build
+
+    err = assert_raises({{moduleName}}::Errors::NetworkTimeoutException) do
+      {{moduleName}}::DefaultApiClient.new(transport).send_request('GET', "http://127.0.0.1:#{port}/silent", {}, nil)
+    end
+    _(err.message).must_equal 'Request timed out after 300 ms'
+    _(err.cause).must_be_kind_of Faraday::TimeoutError
+    thread.join
+  end
+
   # bhv: transport028
   it 'a per call timeout replaces the transport timeout' do
     port, thread = serve_once do |_socket|
@@ -2692,6 +2937,31 @@ describe 'DefaultApiClientUnit' do
 
     _(response.status_code).must_equal 200
     _(response.body).must_equal 'ok'
+  end
+
+  it 'a buffered call whose headers never arrive times out on the injected clock' do
+    clock = FakeClock.new(1000.0)
+    # The redirect uses up all but 250 ms of the budget on the clock; the next hop never answers.
+    server = RawServer.serve do |self_server, socket, _hit, head|
+      if head.start_with?('GET /redirect ')
+        clock.advance(59.75)
+        RawHttp.head(socket, 302, 'Location: /items/blob', 'Content-Length: 0')
+      else
+        self_server.await_release
+      end
+    end
+    options = {{moduleName}}::TransportOptions.builder.timeout(60_000).max_retries(0).build
+    client = {{moduleName}}::DefaultApiClient.new(options, clock: clock)
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+
+    error = assert_raises({{moduleName}}::Errors::NetworkTimeoutException) do
+      client.send_request(:GET, server.url('/redirect'), {}, nil)
+    end
+    _(error.status_code).must_equal 0
+    _(server.hits).must_equal 2
+    _(Process.clock_gettime(Process::CLOCK_MONOTONIC) - started).must_be :<, 5
+  ensure
+    server&.close
   end
 
   # bhv: transport094
@@ -2869,6 +3139,22 @@ describe 'DefaultApiClientUnit' do
     _(delays).must_equal [30.0]
   end
 
+  it 'every call gets its full number of retries again' do
+    attempts = 0
+    stubs = Faraday::Adapter::Test::Stubs.new do |stub|
+      6.times do
+        stub.get('/r') do
+          attempts += 1
+          [503, {}, 'busy']
+        end
+      end
+    end
+    client = SeamDefaultApiClient.new(with_connection(stub_connection(stubs)))
+    2.times { _(client.send_request(:GET, 'http://localhost/r', {}, nil).status_code).must_equal 503 }
+
+    _(attempts).must_equal 6
+  end
+
   # bhv: misc167
   it 'a request still receiving a retryable status is attempted up to the limit then fails' do
     outcome, envs, = run_retry_probe { [503, {}, 'busy'] }
@@ -2877,12 +3163,105 @@ describe 'DefaultApiClientUnit' do
     _(envs.length).must_equal 3
   end
 
+  it 'the first retry waits half a second before it is sent' do
+    _outcome, envs, delays = run_retry_probe(random: 0.0, &ok_after(1, [503, {}, 'busy']))
+
+    _(delays).must_equal [0.5]
+    _(envs.length).must_equal 2
+  end
+
+  it 'the charset parameter is read from a content type with or without quotes and is absent when none is named' do
+    client = {{moduleName}}::DefaultApiClient.new
+
+    _(client.send(:detect_encoding, 'text/plain; charset=ISO-8859-1')).must_equal Encoding::ISO_8859_1
+    _(client.send(:detect_encoding, 'text/plain; charset="utf-8"')).must_equal Encoding::UTF_8
+    _(client.send(:detect_encoding, 'text/plain')).must_equal Encoding::UTF_8
+    _(client.send(:detect_encoding, '')).must_equal Encoding::UTF_8
+  end
+
+  it 'a multipart file part given as a raw file object instead of a body source is refused' do
+    client = {{moduleName}}::DefaultApiClient.new
+    text_file = StringIO.new('é')
+
+    _ { client.send(:build_multipart_body, { 'upload' => text_file }, 'boundary') }.must_raise ArgumentError
+  end
+
+  it 'a supplied transport that does not follow redirects on its own is accepted' do
+    transport = with_connection(stub_connection(Faraday::Adapter::Test::Stubs.new))
+    client = {{moduleName}}::DefaultApiClient.new(transport)
+
+    _(client).wont_be_nil
+  end
+
+  it 'a parent segment in a relative location is removed when it is resolved' do
+    client = {{moduleName}}::DefaultApiClient.new
+
+    _(client.send(:resolve_url, 'https://h.example.com/v1/items/1?x=1', '../owners/9')).must_equal 'https://h.example.com/v1/owners/9'
+  end
+
+  it 'a current segment in a relative location is removed when it is resolved' do
+    client = {{moduleName}}::DefaultApiClient.new
+
+    _(client.send(:resolve_url, 'https://h.example.com/v1/items/1?x=1', './a')).must_equal 'https://h.example.com/v1/items/a'
+  end
+
+  it 'a location with an absolute path keeps its own query and fragment' do
+    client = {{moduleName}}::DefaultApiClient.new
+
+    _(client.send(:resolve_url, 'https://h.example.com/v1/items/1?x=1', '/x/y?z=1#f')).must_equal 'https://h.example.com/x/y?z=1#f'
+  end
+
+  it 'a protocol relative location takes the scheme of the request' do
+    client = {{moduleName}}::DefaultApiClient.new
+
+    _(client.send(:resolve_url, 'https://h.example.com/v1/items/1?x=1', '//other.example.com/p')).must_equal 'https://other.example.com/p'
+  end
+
+  it 'an absolute location is resolved to itself without change' do
+    client = {{moduleName}}::DefaultApiClient.new
+
+    _(client.send(:resolve_url, 'https://h.example.com/v1/items/1?x=1', 'file:///etc/passwd')).must_equal 'file:///etc/passwd'
+  end
+
   # bhv: misc168
   it 'with no retry setting a failing request is sent three times with pauses between' do
     _outcome, envs, delays = run_retry_probe(random: 0) { [503, {}, 'busy'] }
 
     _(envs.length).must_equal 3
     _(delays).must_equal [0.5, 1.0]
+  end
+
+  it 'a service unavailable response is sent again after about half a second' do
+    outcome, envs, delays = run_retry_probe(&ok_after(1, [503, {}, 'busy']))
+
+    _(outcome.status_code).must_equal 200
+    _(envs.length).must_equal 2
+    _(delays.length).must_equal 1
+    _(delays.first).must_be :>=, 0.375
+    _(delays.first).must_be :<=, 0.5
+  end
+
+  it 'a discovery request answered with a service unavailable status is sent again under the transport retry settings' do
+    outcome, envs, = run_retry_probe(&ok_after(2, [503, {}, 'busy']))
+
+    _(outcome.status_code).must_equal 200
+    _(envs.length).must_equal 3
+
+    # A token request goes through the authorization server client: it is sent once.
+    sent = 0
+    stubs = Faraday::Adapter::Test::Stubs.new do |stub|
+      stub.post('/token') do
+        sent += 1
+        [503, {}, 'busy']
+      end
+    end
+    token_client = {{moduleName}}::Auth::AuthServerClient.new({{moduleName}}::DefaultApiClient.new(with_connection(stub_connection(stubs))))
+    refused = assert_raises({{moduleName}}::Errors::OAuth2ServerException) do
+      token_client.post_form('http://localhost/token', { 'grant_type' => 'client_credentials' })
+    end
+
+    _(refused.status_code).must_equal 503
+    _(sent).must_equal 1
   end
 
   # bhv: misc169
@@ -2950,6 +3329,17 @@ describe 'DefaultApiClientUnit' do
     _({{moduleName}}::TransportOptions.sensitive_header?('AUTHORIZATION')).must_equal true
     _({{moduleName}}::TransportOptions.sensitive_header?('X-Api-Key')).must_equal true
     _({{moduleName}}::TransportOptions.sensitive_header?('Content-Type')).must_equal false
+  end
+
+  it 'credential bearing header names are recognised in any letter case and ordinary names are not' do
+    [
+      ['X-Tenant-Token', true], ['x-auth-token', true], ['Api-Key', true], ['X-Client-Secret', true],
+      ['Authorization', true], ['cookie', true], ['COOKIE', true], ['Proxy-Authorization', true],
+      ['Accept', false], ['User-Agent', false], ['X-Request-ID', false], ['X-Trace', false],
+      ['Content-Type', false]
+    ].each do |name, sensitive|
+      _({{moduleName}}::TransportOptions.sensitive_header?(name)).must_equal sensitive, name
+    end
   end
 
   # bhv: misc177
@@ -3079,6 +3469,25 @@ describe 'DefaultApiClientUnit' do
     _(outcome.status_code).must_equal 503
     _(envs.length).must_equal 1
     _(delays).must_be_empty
+    budget = {{moduleName}}::TransportOptions.builder.timeout(5_000).build
+    outcome, envs, delays = run_retry_probe(options: budget, &ok_after(2, [503, { 'Retry-After' => '1' }, 'later']))
+    _(outcome.status_code).must_equal 200
+    _(envs.length).must_equal 3
+    _(delays).must_equal [1.0, 1.0]
+
+    # An attempt that outlasts the timeout of the call leaves no time for a retry.
+    clock = FakeClock.new(1000.0)
+    attempts = 0
+    stubs = Faraday::Adapter::Test::Stubs.new do |stub|
+      stub.get('/r') do
+        attempts += 1
+        clock.advance(1.5)
+        [503, { 'Retry-After' => '1' }, 'later']
+      end
+    end
+    slow = {{moduleName}}::DefaultApiClient.new(with_connection(stub_connection(stubs)), clock: clock)
+    _(slow.send_request(:GET, 'http://localhost/r', {}, nil, timeout: 2_000).status_code).must_equal 503
+    _(attempts).must_equal 1
   end
 
   # bhv: retries048
@@ -3251,6 +3660,28 @@ describe 'DefaultApiClientUnit' do
     _outcome, _envs, delays = run_retry_probe(options: long_budget, &ok_after(1, [503, { 'Retry-After' => '3600' }, 'later']))
 
     _(delays).must_equal [60.0]
+  end
+
+  it 'a retry that never answers ends in a timeout once the injected clock passes it' do
+    clock = FakeClock.new(1000.0)
+    requests = 0
+    stubs = Faraday::Adapter::Test::Stubs.new do |stub|
+      stub.get('/x') do
+        requests += 1
+        [503, {}, 'busy']
+      end
+      stub.get('/x') do
+        requests += 1
+        clock.advance(5.0)
+        raise Faraday::TimeoutError, 'no answer'
+      end
+    end
+    client = {{moduleName}}::DefaultApiClient.new(with_connection(stub_connection(stubs)), clock: clock)
+
+    assert_raises({{moduleName}}::Errors::NetworkTimeoutException) do
+      client.send_request(:GET, 'http://localhost/x', {}, nil, timeout: 5_000)
+    end
+    _(requests).must_equal 2
   end
 
   # bhv: clock005
@@ -3605,12 +4036,12 @@ describe 'DefaultApiClientUnit' do
 
 
   # bhv: langruby901
-  it 'the faraday follow redirects middleware is never loaded' do
+  it 'the transport loads no redirect handling of its own' do
     _($LOADED_FEATURES.grep(%r{faraday/follow_redirects})).must_be_empty
   end
 
   # bhv: langruby042
-  it 'the generated gem does not declare the faraday follow redirects gem' do
+  it 'the package manifest declares no redirect following library' do
     spec = Gem::Specification.load('{{gemName}}.gemspec')
     _(spec.runtime_dependencies.map(&:name)).wont_include 'faraday-follow_redirects'
   end
@@ -3927,6 +4358,15 @@ describe 'DefaultApiClientUnit' do
     _(sizes.uniq).must_equal [4_000_000]
   end
 
+  it 'a zstd body whose frame declares its size is decoded' do
+    skip 'the zstd-ruby gem is not installed' unless defined?(Zstd)
+
+    payload = '{"id":7,"name":"sample"}' * 100
+    compressed = Zstd.compress(payload)
+    client = {{moduleName}}::DefaultApiClient.new
+    _(client.send(:decompress_body, compressed, 'zstd', {})).must_equal payload
+  end
+
   # Mounts a handler on the shared server: a made-up encoding the SDK has no
   # codec for, the body bytes reversed, with the request's Accept-Encoding
   # echoed back.
@@ -3950,6 +4390,22 @@ describe 'DefaultApiClientUnit' do
     _(response.body).must_equal '{"ok":true}'
     _(response.headers.get('x-seen-accept-encoding').end_with?(', x-reverse')).must_equal true
     _(response.headers.get('content-encoding')).must_be_nil
+  end
+
+  it 'a configured proxy is used for both http and https requests' do
+    # Faraday keeps one proxy for every scheme, so a proxy given as http:// serves https:// targets too.
+    {
+      'http://proxy.example.com:3128' => 3128,
+      'https://proxy.example.com' => 443,
+      'http://proxy.example.com' => 80
+    }.each do |url, port|
+      client = {{moduleName}}::DefaultApiClient.new({{moduleName}}::TransportOptions.builder.proxy(url).build)
+      %w[http https].each do |scheme|
+        proxy = client.send(:connection).proxy_for_request("#{scheme}://api.example.com/x")
+        _(proxy.uri.host).must_equal 'proxy.example.com'
+        _(proxy.uri.port).must_equal port
+      end
+    end
   end
 
   # bhv: transport076
@@ -4258,6 +4714,16 @@ describe 'DefaultApiClientUnit' do
     server&.close
   end
 
+  it 'a streamed call that times out as its connection closes always raises the timeout error' do
+    client = {{moduleName}}::DefaultApiClient.new({{moduleName}}::TransportOptions.builder.timeout(3).max_retries(0).build)
+    600.times do
+      server = RawServer.serve { |self_server, _socket, _hit, _head| self_server.await_release }
+      assert_raises({{moduleName}}::Errors::NetworkTimeoutException) { stream_of(server, '/items/blob', client) }
+    ensure
+      server&.close
+    end
+  end
+
   # bhv: streaming012
   it 'a connection reset in the middle of the body raises a network error and is not retried' do
     server = RawServer.serve do |_self_server, socket, _hit, _head|
@@ -4504,6 +4970,32 @@ describe 'DefaultApiClientUnit' do
     server&.close
   end
 
+  it 'cancelling requests on the underlying HTTP client surfaces the cancellation unwrapped' do
+    accepted = Queue.new
+    server = RawServer.serve do |self_server, _socket, _hit, _head|
+      accepted << true
+      self_server.await_release
+    end
+    token = {{moduleName}}::CancellationToken.new
+    options = {{moduleName}}::TransportOptions.builder.cancellation_token(token).build
+    caller_thread = Thread.new do
+      {{moduleName}}::DefaultApiClient.new(options).send_request('GET', "http://127.0.0.1:#{server.port}/never-answers", {}, nil)
+    end
+    accepted.pop
+    token.cancel
+
+    error = assert_raises({{moduleName}}::Errors::CancelledException) { caller_thread.value }
+    _(error).wont_be_kind_of {{apiErrorParent}}
+  ensure
+    server&.close
+  end
+
+  it 'a non ASCII multipart filename is sent with a percent encoded extended form' do
+    client = {{moduleName}}::DefaultApiClient.new
+    directive = client.send(:build_content_disposition, nil, '日本 *~.pdf')
+    _(directive).must_equal %(Content-Disposition: form-data; filename="__ *~.pdf"; filename*=UTF-8''%E6%97%A5%E6%9C%AC%20%2A~.pdf)
+  end
+
   # bhv: cancellationtoken001
   it 'a listener added to a cancelled token runs outside its lock' do
     token = {{moduleName}}::CancellationToken.new
@@ -4534,6 +5026,80 @@ describe 'DefaultApiClientUnit' do
   ensure
     reset&.close
     cut&.close
+  end
+
+  it 'a body that ends early after the headers raises a network error, buffered or streamed' do
+    server = RawServer.serve do |_self_server, socket, _hit, _head|
+      RawHttp.head(socket, 200, 'Content-Length: 50')
+      socket.write('short')
+    end
+    client = {{moduleName}}::DefaultApiClient.new(single_attempt)
+    _ { client.send_request(:GET, server.url('/things'), {}, nil) }.must_raise {{moduleName}}::Errors::NetworkException
+
+    stream = byte_stream_of(stream_of(server, '/things', client))
+    _(stream.read_partial(100)).must_equal 'short'
+    assert_raises({{moduleName}}::Errors::StreamException) { stream.read }
+  ensure
+    server&.close
+  end
+
+  it 'a compressed body is decoded the same whether it is read buffered or streamed' do
+    content = "{\"text\":\"#{'x' * 200_000}\"}"
+    { 'gzip' => Zlib.gzip(content), 'deflate' => Zlib.deflate(content) }.each do |encoding, encoded|
+      server = RawServer.serve do |_self_server, socket, _hit, _head|
+        RawHttp.head(socket, 200, 'Content-Type: application/json', "Content-Encoding: #{encoding}", "Content-Length: #{encoded.bytesize}")
+        # Cut in two places, so the codec sees the body in pieces.
+        [encoded[0, 150], encoded[150, 20], encoded[170..]].each do |piece|
+          socket.write(piece)
+          socket.flush
+        end
+      end
+
+      _(streaming_client.send_request(:GET, server.url('/things'), {}, nil).body).must_equal content
+      stream = byte_stream_of(stream_of(server, '/things'))
+      _(stream.headers.get('content-encoding')).must_be_nil
+      _(stream.read_all).must_equal content.b
+    ensure
+      server&.close
+    end
+  end
+
+  it 'closing the client ends open streams, lets a running call finish and refuses a new one' do
+    server = RawServer.serve do |self_server, socket, hit, _head|
+      if hit == 1
+        RawHttp.one_chunk_then_hold(self_server, socket, hit, nil)
+      else
+        self_server.await_release
+        RawHttp.reply_ok(self_server, socket, hit, nil)
+      end
+    end
+    client = streaming_client
+    stream = byte_stream_of(stream_of(server, '/things', client))
+    running = Thread.new { client.send_request(:GET, server.url('/things'), {}, nil) }
+    wait_until { server.hits == 2 }
+    client.close
+    server.release!
+
+    _(running.value.status_code).must_equal 200
+    [-> { stream.read }, -> { client.send_request(:GET, server.url('/things'), {}, nil) }].each do |call|
+      _(assert_raises(RuntimeError) { call.call }.message).must_include 'closed'
+    end
+    _(server.hits).must_equal 2
+  ensure
+    server&.close
+  end
+
+  it 'a request body that is already JSON text is not encoded a second time' do
+    sent = nil
+    stubs = Faraday::Adapter::Test::Stubs.new do |stub|
+      stub.post('/things') do |env|
+        sent = env.body
+        [200, {}, '{}']
+      end
+    end
+    client = {{moduleName}}::DefaultApiClient.new(with_connection(stub_connection(stubs)))
+    client.send_request(:POST, 'http://localhost/things', { 'Content-Type' => 'application/json' }, '{"key":"value"}')
+    _(sent).must_equal '{"key":"value"}'
   end
 
   # bhv: streaming033
@@ -4901,6 +5467,17 @@ describe 'DefaultApiClientUnit' do
     _(buffered.body).must_equal 'hello'
   end
 
+  it 'a bounded read of a streamed response gives a buffered response' do
+    stream = {{moduleName}}::ApiStreamResponse.new(
+      status_code: 503, headers: { 'content-type' => 'text/plain' }, body: StringIO.new('abcdef')
+    )
+    bounded = stream.read_bounded(4)
+    _(bounded).must_be_kind_of {{moduleName}}::ApiHttpResponse
+    _(bounded.status_code).must_equal 503
+    _(bounded.body).must_equal 'abcd'
+    _(bounded.headers.get('content-type')).must_equal 'text/plain'
+  end
+
   # bhv: merged042
   it 'a corrupt compressed body raises a decoding error that is not a missing library error' do
     skip 'the zstd-ruby gem is not installed' unless defined?(Zstd)
@@ -4992,6 +5569,7 @@ describe 'DefaultApiClientUnit' do
   it 'a header name that no spec declares is not treated as credential-bearing' do
     _({{moduleName}}::TransportOptions.sensitive_header?('X-Request-Trace')).must_equal false
     _({{moduleName}}::TransportOptions.sensitive_header?('X-Ledger-Id')).must_equal false
+    %w[content-type accept user-agent].each { |name| _({{moduleName}}::TransportOptions.sensitive_header?(name)).must_equal false, name }
   end
 
   # bhv: merged323

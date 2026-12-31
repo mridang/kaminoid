@@ -3162,4 +3162,14 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManagerTest do
              ) == "cased"
     end
   end
+
+  test "an expires in value is honoured only as a decimal number otherwise the token is stale" do
+    for text <- ["3600.", ".5", "1e3", "-1", "0x10", "NaN", ""] do
+      assert PetstoreClient.Auth.OAuth.OAuth2TokenManager.lifetime_seconds(text) == 0, text
+    end
+
+    assert PetstoreClient.Auth.OAuth.OAuth2TokenManager.lifetime_seconds("3600") == 3600
+    assert PetstoreClient.Auth.OAuth.OAuth2TokenManager.lifetime_seconds("3600.5") == 3600
+    assert PetstoreClient.Auth.OAuth.OAuth2TokenManager.lifetime_seconds(" 12 ") == 12
+  end
 end

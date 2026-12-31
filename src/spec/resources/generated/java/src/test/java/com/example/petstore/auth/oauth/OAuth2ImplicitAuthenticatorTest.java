@@ -92,6 +92,24 @@ class OAuth2ImplicitAuthenticatorTest {
   }
 
   @ParameterizedTest
+  @ValueSource(
+      strings = {"abc\r\nInjected: yes", "abc\ndef", "abc\u0000def", "abc\u007Fdef", "tök"})
+  @DisplayName("an access token with a character outside printable ASCII is refused when it is set")
+  void anAccessTokenWithACharacterOutsidePrintableASCIIIsRefusedWhenItIsSet(String token) {
+    OAuth2ImplicitAuthenticator auth = createAuthenticator();
+
+    IllegalArgumentException ex =
+        assertThrowsExactly(IllegalArgumentException.class, () -> auth.setAccessToken(token));
+
+    assertEquals(
+        "Access token must contain only printable ASCII characters (RFC 7230 §3.2.6)",
+        ex.getMessage());
+    IllegalStateException unset =
+        assertThrowsExactly(IllegalStateException.class, auth::getAuthHeaders);
+    assertEquals("Must set the access token before making API requests", unset.getMessage());
+  }
+
+  @ParameterizedTest
   @ValueSource(strings = {"abc\r\nInjected: yes", "abc\u0000def", "abc\u007Fdef", "tökén"})
   @Tag("authoauthtwoimplicit014")
   @DisplayName("rejects a non ASCII access token with the RFC 7230 message")

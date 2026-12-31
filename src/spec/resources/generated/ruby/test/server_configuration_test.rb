@@ -13,6 +13,11 @@ require 'minitest/autorun'
 require 'petstore_client'
 
 describe Petstore::Client::ServerConfiguration do
+  it 'a server without a description is allowed' do
+    config = Petstore::Client::ServerConfiguration.new(url_template: 'https://api.example.com')
+    _(config.description).must_be_nil
+  end
+
   # bhv: servers011
   it 'template without variables is returned unchanged' do
     config = Petstore::Client::ServerConfiguration.new(url_template: 'https://api.example.com/v1')
@@ -255,5 +260,11 @@ describe Petstore::Client::ServerConfiguration, 'variables are not shared with t
   it 'a server built with a fixed URL reports exactly that URL unchanged' do
     config = Petstore::Client::ServerConfiguration.new(url_template: 'https://fixed.example.com/v1/items')
     _(config.url).must_equal 'https://fixed.example.com/v1/items'
+  end
+end
+
+describe Petstore::Client::Servers, 'the generated server list' do
+  it 'the generated server list cannot be changed after creation' do
+    _(Petstore::Client::Servers::ALL).must_be :frozen?
   end
 end

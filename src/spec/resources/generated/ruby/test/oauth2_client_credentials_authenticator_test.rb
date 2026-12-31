@@ -176,6 +176,26 @@ describe Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator do
     _(error).wont_be_kind_of Petstore::Client::Errors::ApiException
   end
 
+  it 'a non success token response surfaces as an oauth server error with its status and raw body' do
+    raw_client = Object.new
+    raw_client.define_singleton_method(:send_request) do |*_args, **_kwargs|
+      Petstore::Client::ApiHttpResponse.new(status_code: 500, body: 'oops', headers: {})
+    end
+    raw_auth = Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator.new(
+      'https://api.example.com',
+      'my_client_id',
+      'my_client_secret',
+      'https://auth.example.com/token',
+      %w[read write]
+    )
+    raw_auth.api_client = raw_client
+
+    error = _(-> { raw_auth.auth_headers }).must_raise Petstore::Client::Errors::OAuth2ServerException
+    _(error.status_code).must_equal 500
+    _(error.code).must_be_nil
+    _(error.raw_body).must_equal 'oops'
+  end
+
   # bhv: authoauthtwoclientcred003
   it 'a fetched token is reused across calls' do
     # The token manager caches the access token until expiry, so two
@@ -453,5 +473,16 @@ describe Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator do
     missing = nil # : untyped
     _(-> { Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator.new('https://api.example.com', missing, 'csecret', 'https://auth.example.com/token', []) }).must_raise ArgumentError
     _(-> { Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator.new('https://api.example.com', 'cid', missing, 'https://auth.example.com/token', []) }).must_raise ArgumentError
+  end
+
+  it 'a client credentials authenticator refuses a missing token url' do
+    error = _(-> { Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator.new('https://api.example.com', 'my_client_id', 'my_client_secret') }).must_raise ArgumentError
+    _(error.message).must_match(/wrong number of arguments/)
+  end
+
+  it 'the credentials of an authenticator cannot be reassigned' do
+    _(-> { auth.client_secret = 'rotated' }).must_raise NoMethodError
+    _(-> { auth.client_id = 'other' }).must_raise NoMethodError
+    _(-> { auth.token_url = 'https://evil.example.com/token' }).must_raise NoMethodError
   end
 end

@@ -43,6 +43,16 @@ describe("ApiResult", () => {
     expect(result.headers.names()).toEqual([]);
   });
 
+  it("a result built without headers has an empty header collection", () => {
+    const result: ApiResult<unknown> = {
+      statusCode: 200,
+      data: undefined,
+      rawBody: "",
+      headers: new ResponseHeaders(),
+    };
+    expect(result.headers.names()).toEqual([]);
+  });
+
   // bhv: results002
   it("an API result exposes the response headers it was built with", () => {
     const result: ApiResult<unknown> = {
@@ -70,6 +80,20 @@ describe("ApiResult", () => {
 
     expect(result.data).toEqual({ id: 7 });
   });
+
+  it("an API result exposes the deserialized model as its data", () => {
+    const result: ApiResult<{ id: number; name: string }> = {
+      statusCode: 201,
+      data: { id: 7, name: "rex" },
+      rawBody: "",
+      headers: new ResponseHeaders({ Location: "/resources/7" }),
+    };
+
+    expect(result.statusCode).toBe(201);
+    expect(result.data?.id).toBe(7);
+    expect(result.data?.name).toBe("rex");
+    expect(result.headers.get("Location")).toBe("/resources/7");
+  });
 });
 
 describe("ApiResult misc behaviours", () => {
@@ -93,5 +117,20 @@ describe("ApiResult misc behaviours", () => {
     expect(typeof reassign).toBe("function");
     expect(result.statusCode).toBe(200);
     expect(result.data).toBeUndefined();
+  });
+
+  test("building a result leaves the caller's own header map unchanged", () => {
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+    };
+    const result: ApiResult<unknown> = {
+      statusCode: 200,
+      data: undefined,
+      rawBody: "",
+      headers: new ResponseHeaders(headers),
+    };
+    expect(Object.isFrozen(headers)).toBe(false);
+    expect(result.headers).not.toBe(headers);
+    expect(headers).toEqual({ "Content-Type": "application/json" });
   });
 });

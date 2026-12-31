@@ -172,6 +172,66 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
   }
 
   @Test
+  @DisplayName("the authorization code scheme wrapper sends the declared scopes and urls")
+  void theAuthorizationCodeSchemeWrapperSendsTheDeclaredScopesAndUrls() {
+    List<String> urls = new java.util.ArrayList<>();
+    ApiClient client =
+        (method, url, headers, body) -> {
+          urls.add(url);
+          if (urls.size() == 1) {
+            return new ApiHttpResponse(
+                200,
+                "{\"access_token\":\"at\",\"refresh_token\":\"rt\",\"expires_in\":0}",
+                ApiHttpResponse.ResponseHeaders.empty());
+          }
+          return new ApiHttpResponse(
+              200,
+              "{\"access_token\":\"at2\",\"expires_in\":3600}",
+              ApiHttpResponse.ResponseHeaders.empty());
+        };
+    UserAuthAuthorizationCodeAuthenticator auth =
+        new UserAuthAuthorizationCodeAuthenticator(
+            "https://api.example.com",
+            "my-client-id",
+            "my-client-secret",
+            "https://app.example.com/callback");
+    auth.setApiClient(client);
+
+    String authorizeUrl = auth.buildAuthorizationUrl(null);
+    auth.exchangeCode("auth-code-123");
+    auth.getAuthHeaders();
+
+    assertTrue(authorizeUrl.startsWith("https://auth.example.com/authorize?"), authorizeUrl);
+    assertTrue(
+        authorizeUrl.matches(
+            ".*[?&]redirect_uri=https%3A%2F%2Fapp\\.example\\.com%2Fcallback(&.*)?"),
+        authorizeUrl);
+    assertTrue(
+        withoutPkce(authorizeUrl).endsWith("&scope=pets%3Aread%20pets%3Awrite"), authorizeUrl);
+    assertEquals(
+        List.of("https://auth.example.com/oauth/token", "https://auth.example.com/oauth/refresh"),
+        urls);
+  }
+
+  @Test
+  @DisplayName("a successful code exchange makes the authenticator send the new access token")
+  void successfulCodeExchangeMakesTheAuthenticatorSendTheNewAccessToken() {
+    ApiClient client =
+        (method, url, headers, body) ->
+            new ApiHttpResponse(
+                200,
+                "{\"access_token\":\"tok1\",\"refresh_token\":\"ref1\",\"expires_in\":3600}",
+                ApiHttpResponse.ResponseHeaders.empty());
+    OAuth2AuthorizationCodeAuthenticator auth = createAuthenticator();
+    auth.setApiClient(client);
+
+    auth.exchangeCode("auth-code-xyz");
+    Map<String, String> headers = auth.getAuthHeaders();
+
+    assertEquals("Bearer tok1", headers.get("Authorization"));
+  }
+
+  @Test
   @Tag("authoauthtwoauthcode020")
   @DisplayName("the authorization code scheme wrapper sends the spec scopes and urls")
   void theAuthorizationCodeSchemeWrapperSendsTheSpecScopesAndUrls() {

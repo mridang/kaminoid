@@ -4,6 +4,7 @@ import pytest
 import petstore_client
 import petstore_client.errors
 from petstore_client.api_http_response import ResponseHeaders
+from petstore_client.default_api_client import DefaultApiClient
 from petstore_client.errors import (
     ApiException,
     BadRequestException,
@@ -181,6 +182,29 @@ class TestExceptionHierarchy:
         assert isinstance(err, ClientException)
         assert ClientException in type(err).__mro__
 
+    def test_a_typed_error_is_found_by_its_client_or_server_error_family_check(
+        self,
+    ) -> None:
+        for status, expected in [
+            (401, UnauthorizedException),
+            (403, ForbiddenException),
+            (409, ConflictException),
+            (422, UnprocessableEntityException),
+        ]:
+            err = ApiException.from_response(status, ResponseHeaders({}), "{}")
+
+            assert type(err) is expected
+            assert isinstance(err, ClientException)
+            assert isinstance(err, ApiException)
+            assert isinstance(err, OpenAPIException)
+            assert err.status_code == status
+
+    def test_a_serialization_error_is_not_an_api_error(self) -> None:
+        err = SerializationException(message="failed")
+
+        assert not isinstance(err, ApiException)
+        assert isinstance(err, OpenAPIException)
+
     @pytest.mark.bhv("errors020")
     def test_a_network_error_reports_status_zero(self) -> None:
         # NetworkTimeoutException -> NetworkException -> ApiException
@@ -234,7 +258,9 @@ class TestCause:
         ],
     )
     @pytest.mark.bhv("langpython003")
-    def test_every_constructor_chains_the_given_cause(self, error_type: Any) -> None:
+    def test_every_status_specific_error_keeps_the_cause_it_is_given(
+        self, error_type: Any
+    ) -> None:
         cause = ValueError("root cause")
 
         err = error_type(message="boom", cause=cause)
@@ -1233,6 +1259,17 @@ class TestErrorBehaviours:
             assert not isinstance(wrapped, OpenAPIException)
             assert not isinstance(wrapped.__cause__, OpenAPIException)
 
+    def test_attaching_request_details_to_an_error_keeps_the_first_request_and_ignores_later_ones(
+        self,
+    ) -> None:
+        failure = ApiException.from_response(404, ResponseHeaders({}), "")
+
+        failure._with_request("GET", "/first?x=1")
+        failure._with_request("POST", "/second")
+
+        assert failure.request_method == "GET"
+        assert failure.request_path == "/first"
+
     @pytest.mark.bhv("errors079")
     def test_attaching_request_details_keeps_the_first_complete_request_and_ignores_later_ones(
         self,
@@ -1257,3 +1294,54 @@ class TestErrorBehaviours:
         except OpenAPIException as caught:
             assert isinstance(caught, NotFoundException)
             assert caught.status_code == 404
+
+    def test_a_typed_error_gives_access_to_its_status_and_message_through_each_level_of_its_family(
+        self,
+    ) -> None:
+        levels: tuple[type[ApiException], ...] = (
+            ApiException,
+            ClientException,
+            BadRequestException,
+        )
+        for level in levels:
+            with pytest.raises(level) as caught:
+                raise BadRequestException(
+                    message="bad request",
+                    response_headers=ResponseHeaders(),
+                    response_body="{}",
+                )
+            assert caught.value.status_code == 400
+            assert caught.value.message == "bad request"
+
+    def test_a_serialization_error_can_be_caught_as_the_librarys_error_type_with_a_non_empty_message(
+        self,
+    ) -> None:
+        with pytest.raises(OpenAPIException) as caught:
+            raise SerializationException("bad json")
+        assert str(caught.value) != ""
+
+    def test_an_error_message_shows_each_invalid_byte_as_the_replacement_character(
+        self,
+    ) -> None:
+        class _Reply:
+            status = 500
+            headers: dict[str, str] = {}
+
+            def read(self) -> bytes:
+                return b"a\xffb\xfe"
+
+            def release_conn(self) -> None:
+                return None
+
+        class _Pool:
+            headers: dict[str, str] = {}
+
+            def request(self, method: str, url: str, **kwargs: Any) -> _Reply:
+                return _Reply()
+
+        reply = DefaultApiClient(pool_manager=_Pool()).send_request(
+            "GET", "https://api.example.com/x", {}, None
+        )
+
+        error = ApiException.from_response(reply.status_code, reply.headers, reply.body)
+        assert "a\ufffdb\ufffd" in str(error)

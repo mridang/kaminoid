@@ -65,7 +65,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
 
   describe "OAuth2AuthorizationCodeAuthenticator" do
     @tag bhv: "langelixir015"
-    test "a scheme authenticator keeps the endpoint URLs the spec declares" do
+    test "the authorization code scheme wrapper sends the declared scopes and urls" do
       auth =
         PetstoreClient.Auth.OAuth.UserAuthAuthorizationCodeAuthenticator.new(
           "https://api.example.com",
@@ -78,6 +78,9 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
       assert auth.token_url == "https://auth.example.com/oauth/token"
       assert auth.refresh_url == "https://auth.example.com/oauth/refresh"
       assert auth.redirect_uri == "https://app.example.com/callback"
+
+      assert auth.scopes |> Enum.map(&(&1 |> String.split(":") |> List.last())) |> Enum.sort() ==
+               ["read", "write"]
     end
 
     @tag bhv: "authoauthtwoauthcode020"
@@ -902,7 +905,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
     # a copy of the authenticator (such as the one the client holds) is ready as
     # soon as exchange_code ran on any other copy, whatever it returned.
     @tag bhv: "langelixir016"
-    test "exchanging a code readies the authenticator without relying on the return value" do
+    test "a successful code exchange makes the authenticator send the new access token" do
       fake_client =
         FakeApiClient.new([
           %PetstoreClient.ApiHttpResponse{

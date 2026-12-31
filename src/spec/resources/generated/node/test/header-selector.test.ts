@@ -16,6 +16,15 @@ describe("HeaderSelector", () => {
     headerSelector = new HeaderSelector();
   });
 
+  test("a media type is matched without its parameters and in any letter case", () => {
+    expect(headerSelector.isJsonMime("Application/JSON; charset=utf-8")).toBe(
+      true,
+    );
+    expect(
+      headerSelector.isJsonMime("APPLICATION/vnd.api+JSON; version=1"),
+    ).toBe(true);
+  });
+
   describe("isJsonMime", () => {
     // bhv: headers020
     test("returns true for application json with a charset", () => {
@@ -61,6 +70,19 @@ describe("HeaderSelector", () => {
     // bhv: headers014
     test("returns false for empty string", () => {
       expect(headerSelector.isJsonMime("")).toBe(false);
+    });
+
+    test("JSON media types are recognised and other media types are not", () => {
+      expect(headerSelector.isJsonMime("application/json")).toBe(true);
+      expect(headerSelector.isJsonMime("application/json; charset=utf-8")).toBe(
+        true,
+      );
+      expect(headerSelector.isJsonMime("application/vnd.api+json")).toBe(true);
+      expect(headerSelector.isJsonMime("application/xml")).toBe(false);
+      expect(headerSelector.isJsonMime("text/plain")).toBe(false);
+      expect(headerSelector.isJsonMime("")).toBe(false);
+      expect(headerSelector.isJsonMime("application/octet-stream")).toBe(false);
+      expect(headerSelector.isJsonMime("application/hal+json")).toBe(true);
     });
   });
 

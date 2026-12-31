@@ -407,6 +407,15 @@ async fn get_matrix_decodes_an_array_of_integer_arrays() {
     assert_eq!(api.get_matrix(None).await.expect("get_matrix failed"), vec![vec![1, 2], vec![3]]);
 }
 
+#[tokio::test]
+async fn a_nested_array_response_with_an_element_of_the_wrong_type_raises_a_serialization_error() {
+    for bad in [r#"[[1,"2"]]"#, "[[1.5]]", "[[null]]"] {
+        let api = new_store_api_for_mock(200, "application/json", bad);
+        let err = api.get_matrix(None).await.expect_err("an element of the wrong type must fail");
+        assert!(err.downcast_ref::<SerializationException>().is_some(), "{bad}: {err}");
+    }
+}
+
 /// A bare named enum decodes into its member.
 #[tokio::test]
 /* bhv: operations113 */
@@ -653,7 +662,7 @@ async fn a_read_only_property_is_decoded() {
 /// authenticator, like the no-argument constructors in the other SDKs.
 #[test]
 /* bhv: langrust049 */
-fn a_group_constructs_with_no_arguments() {
+fn an_api_group_can_be_constructed_with_no_arguments() {
     let _api = StoreApi::default();
 }
 
@@ -728,6 +737,25 @@ async fn a_time_query_parameter_keeps_its_fractional_seconds_when_non_zero() {
         "expected the fractional seconds in the query, got: {}",
         url
     );
+}
+
+#[tokio::test]
+async fn a_time_of_day_in_a_query_keeps_non_zero_milliseconds_and_drops_finer_precision() {
+    let client = Arc::new(RecordingApiClient::new());
+    let config = ConfigurationBuilder::new().base_url("http://localhost").build();
+    let api = StoreApi::new(client.clone(), config, None);
+
+    let finer = chrono::NaiveTime::from_hms_nano_opt(10, 30, 0, 123_456_789).expect("a valid time");
+    let _ = api.search_store(Some(&SearchStoreOptions::new().at(finer))).await;
+    let url = client.url.lock().unwrap().clone();
+    assert!(url.contains("at=10%3A30%3A00.123"), "expected milliseconds only, got: {}", url);
+    assert!(!url.contains("123456"), "finer precision must be dropped, got: {}", url);
+
+    let whole = chrono::NaiveTime::from_hms_opt(10, 30, 0).expect("a valid time");
+    let _ = api.search_store(Some(&SearchStoreOptions::new().at(whole))).await;
+    let url = client.url.lock().unwrap().clone();
+    assert!(url.contains("at=10%3A30%3A00&") || url.ends_with("at=10%3A30%3A00"), "got: {}", url);
+    assert!(!url.contains("at=10%3A30%3A00."), "a zero fraction is not written, got: {}", url);
 }
 
 /* a per-call header is sent on the call that carries it and never on the next call. */

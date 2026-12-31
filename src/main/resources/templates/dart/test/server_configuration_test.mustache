@@ -8,6 +8,11 @@ void main() {
   });
   group('ServerConfiguration', () {
 
+    test('a server without a description is allowed', () {
+      const server = ServerConfiguration(urlTemplate: 'https://api.example.com');
+      expect(server.description, equals(''));
+    });
+
     test('when no override is supplied for a variable its default value is used in the URL', tags: ['misc258'], () {
       const config = ServerConfiguration(
         urlTemplate: 'https://{env}.api.example.com',
@@ -107,6 +112,12 @@ void main() {
         throwsA(isA<ArgumentError>()
             .having((e) => e, 'not an SDK exception', isNot(isA<{{rootErrorClassName}}>()))),
       );
+    });
+  });
+
+  group('generated server list', () {
+    test('the generated server list cannot be changed after creation', () {
+      expect(() => allServers.add(allServers.first), throwsUnsupportedError);
     });
   });
 

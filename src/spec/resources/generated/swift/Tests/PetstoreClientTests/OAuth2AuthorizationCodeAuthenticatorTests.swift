@@ -208,6 +208,33 @@ import Testing
     #expect(bodyString.contains("client_secret=my-client-secret"))
   }
 
+  @Test("a successful code exchange makes the authenticator send the new access token")
+  func testASuccessfulCodeExchangeMakesTheAuthenticatorSendTheNewAccessToken() async throws {
+    let client = MockApiClient()
+    client.responses.append(
+      makeResponse(
+        body: "{\"access_token\":\"tok1\",\"refresh_token\":\"ref1\",\"expires_in\":3600}"))
+
+    let auth = createAuthenticator()
+    auth.setApiClient(client)
+
+    try await auth.exchangeCode("auth-code-xyz")
+    let headers = try await auth.authHeaders()
+
+    #expect(headers["Authorization"] == "Bearer tok1")
+  }
+
+  @Test("the authorization code scheme wrapper sends the declared scopes and urls")
+  func testTheAuthorizationCodeSchemeWrapperSendsTheDeclaredScopesAndUrls() throws {
+    let auth = try UserAuthAuthorizationCodeAuthenticator(
+      host: "https://api.example.com", clientId: "my-client-id", clientSecret: "my-client-secret",
+      redirectUri: "https://app.example.com/callback")
+    #expect(
+      String(describing: auth)
+        == "UserAuthAuthorizationCodeAuthenticator(host: https://api.example.com, clientID: my-client-id, clientSecret: ***, authorizationURL: https://auth.example.com/authorize, tokenURL: https://auth.example.com/oauth/token, refreshURL: https://auth.example.com/oauth/refresh, redirectURI: https://app.example.com/callback, scopes: [\"pets:read\", \"pets:write\"], tokenExchanged: false)"
+    )
+  }
+
   // bhv: authoauthtwoauthcode015
   @Test("includes refresh token on refresh")
   func testIncludesRefreshTokenOnRefresh() async throws {

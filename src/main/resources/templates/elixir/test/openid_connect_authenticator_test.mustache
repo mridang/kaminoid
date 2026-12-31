@@ -77,6 +77,33 @@ defmodule {{moduleName}}.Auth.OAuth.OpenIdConnectAuthenticatorTest do
     end
   end
 
+  # Answers discovery at once, and holds the code exchange until the test lets it end.
+  defmodule HeldExchangeApiClient do
+    defstruct [:gets, :test]
+
+    def send_request(%__MODULE__{gets: gets}, :get, _url, _headers, _body) do
+      Agent.update(gets, &(&1 + 1))
+
+      %{{moduleName}}.ApiHttpResponse{
+        status_code: 200,
+        body:
+          Jason.encode!(%{
+            "issuer" => "https://auth.example.com",
+            "authorization_endpoint" => "https://auth.example.com/authorize",
+            "token_endpoint" => "https://auth.example.com/token"
+          })
+      }
+    end
+
+    def send_request(%__MODULE__{test: test}, :post, _url, _headers, _body) do
+      send(test, {:exchange_sent, self()})
+
+      receive do
+        :answer -> %{{moduleName}}.ApiHttpResponse{status_code: 500, body: ""}
+      end
+    end
+  end
+
   @discovery_url "https://auth.example.com/.well-known/openid-configuration"
 
   defp create_authenticator(discovery_url \\ @discovery_url) do
@@ -262,7 +289,7 @@ defmodule {{moduleName}}.Auth.OAuth.OpenIdConnectAuthenticatorTest do
     # struct must still reach the injected ApiClient, and an exchange done on it
     # must ready the client's copy.
     @tag bhv: "langelixir014"
-    test "exchanging a code on a copy of the authenticator readies the copy the client holds" do
+    test "the auth headers carry the bearer token after a code exchange" do
       fake_client = FakeApiClient.new([
         %{{moduleName}}.ApiHttpResponse{
           status_code: 200,
@@ -1075,6 +1102,45 @@ defmodule {{moduleName}}.Auth.OAuth.OpenIdConnectAuthenticatorTest do
       {{moduleName}}.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(auth)
 
       assert FakeApiClient.get_count(fake_client) == 1
+    end
+
+    test "a cancelled code exchange keeps the discovery document for later calls" do
+      alias {{moduleName}}.Auth.OAuth.OpenIdConnectAuthenticator
+
+      {:ok, gets} = Agent.start_link(fn -> 0 end)
+      auth = OpenIdConnectAuthenticator.set_api_client(create_authenticator(), %HeldExchangeApiClient{gets: gets, test: self()})
+      OpenIdConnectAuthenticator.build_authorization_url(auth)
+
+      {pid, monitor} = spawn_monitor(fn -> OpenIdConnectAuthenticator.exchange_code(auth, "oidc-code") end)
+      assert_receive {:exchange_sent, sender}, 5_000
+      Process.exit(pid, :kill)
+      assert_receive {:DOWN, ^monitor, :process, ^pid, :killed}, 5_000
+      send(sender, :answer)
+
+      assert String.starts_with?(OpenIdConnectAuthenticator.build_authorization_url(auth), "https://auth.example.com/authorize?")
+      assert Agent.get(gets, & &1) == 1
+    end
+
+    test "the OpenID Connect authenticator is safe under concurrent use" do
+      document = %{{moduleName}}.ApiHttpResponse{
+        status_code: 200,
+        body: Jason.encode!(%{
+          "issuer" => "https://auth.example.com",
+          "authorization_endpoint" => "https://auth.example.com/authorize",
+          "token_endpoint" => "https://auth.example.com/token"
+        })
+      }
+
+      fake_client = FakeApiClient.new(List.duplicate(document, 32))
+      auth = {{moduleName}}.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(create_authenticator(), fake_client)
+
+      urls =
+        1..32
+        |> Enum.map(fn _ -> Task.async(fn -> {{moduleName}}.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(auth) end) end)
+        |> Task.await_many()
+
+      assert length(urls) == 32
+      assert Enum.all?(urls, &String.starts_with?(&1, "https://auth.example.com/authorize?"))
     end
 
     @tag bhv: "auth011"

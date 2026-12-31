@@ -87,6 +87,17 @@ describe Petstore::Client::Api::PetApi do
   end
 
   describe '#add_pet' do
+    it 'a body that cannot be serialized is refused before sending and the error never quotes its values' do
+      client = RecordingPetClient.new
+      api = Petstore::Client::Api::PetApi.new(client, Petstore::Client::Configuration.new(base_url: 'http://localhost', default_headers: {}))
+      pet = Petstore::Client::Models::Pet.new(name: 'secret-value', photo_urls: Set[], weight_kg: BigDecimal('Infinity'))
+
+      error = _ { api.add_pet(pet) }.must_raise Petstore::Client::Errors::SerializationException
+
+      _(error.message).wont_include 'secret-value'
+      _(client.calls).must_equal 0
+    end
+
     # bhv: operations022
     it 'adding a pet sends the pet and returns the stored pet' do
       pet = Petstore::Client::Models::Pet.new(
@@ -101,6 +112,11 @@ describe Petstore::Client::Api::PetApi do
       _(result).wont_be_nil
       _(result.name).wont_be_nil
     end
+  end
+
+  it 'an operation takes no base URL argument of its own' do
+    _(Petstore::Client::Api::PetApi.instance_method(:find_pets_by_status).parameters.map(&:last)).wont_include :base_url
+    _(Petstore::Client::Api::PetApi.instance_method(:find_pets_by_status_with_http_info).parameters.map(&:last)).wont_include :base_url
   end
 
   describe '#find_pets_by_status with no options' do
@@ -296,6 +312,16 @@ describe Petstore::Client::Api::PetApi do
       api, captured = capture_wire_request('"not*base64*!"')
       _(-> { api.get_pet_avatar_thumbnail(1) }).must_raise Petstore::Client::Errors::SerializationException
       captured.pop
+    end
+  end
+
+  describe '#get_pet_by_name path value' do
+    it 'a path value containing replacement patterns is inserted literally' do
+      ['a$&b', 'US$$', "x$'y", '$1'].each do |name|
+        api, captured = capture_wire_request('{"name":"Rex","photoUrls":["u"]}')
+        api.get_pet_by_name(name, Petstore::Client::Api::Options::GetPetByNameOptions.new(category: 'sample', x_correlation_id: 'sample-correlation'))
+        _(captured.pop[:request_line]).must_include "/pet/byName/#{name}?"
+      end
     end
   end
 
@@ -742,6 +768,33 @@ describe Petstore::Client::Api::PetApi do
   end
 
   describe '#add_pet_photos' do
+    it 'a call with a null required form field raises an argument error naming the field' do
+      options = Petstore::Client::Api::Options::AddPetPhotosOptions.new(
+        files: nil, metadata: Petstore::Client::Models::PhotoMetadata.new
+      )
+
+      error = assert_raises(ArgumentError) { @api.add_pet_photos(1, options) }
+      _(error.message).must_equal "Missing the required parameter 'files' when calling PetApi.add_pet_photos"
+    end
+
+    it 'a caller supplied reader used as an upload part sends exactly its bytes' do
+      captured = Queue.new
+      url = mount do |socket, head|
+        captured << RawHttp.read_body(socket, head)
+        RawHttp.reply(socket, 200, 'application/json', '[]')
+      end
+      api = Petstore::Client::Api::PetApi.new(nil, Petstore::Client::Configuration.new(base_url: url, default_headers: {}))
+
+      api.add_pet_photos(
+        1,
+        Petstore::Client::Api::Options::AddPetPhotosOptions.new(
+          files: [Petstore::Client::BodySource.once(StringIO.new('in-memory-photo'))],
+          metadata: Petstore::Client::Models::PhotoMetadata.new
+        )
+      )
+      _(captured.pop).must_match(/name="files".*?\r\n\r\nin-memory-photo\r\n--/m)
+    end
+
     # bhv: operations023
     it 'adding pet photos sends the photos and returns the pet' do
       metadata = Petstore::Client::Models::PhotoMetadata.new(caption: 'Test photo', is_primary: true)
@@ -1101,6 +1154,12 @@ describe Petstore::Client::Api::PetApi do
       Petstore::Client::Api::PetApi.new(transport, Petstore::Client::Configuration.new(base_url: url, default_headers: {}))
     end
 
+    it 'the error of a refused operation call decodes its body into the requested type' do
+      api = new_pet_api_for_mock(404, 'application/json', '{"message":"missing"}')
+      error = assert_raises(Petstore::Client::Errors::NotFoundException) { api.get_pet_by_id(1) }
+      _(error.typed_error_body('Hash<String, String>')).must_equal({ 'message' => 'missing' })
+    end
+
     # bhv: operations037
     it 'error handling returns a not found error for a missing pet' do
       api = new_pet_api_for_mock(404, 'application/json', '{"message":"Pet not found"}')
@@ -1137,6 +1196,16 @@ describe Petstore::Client::Api::PetApi do
           api = new_pet_api_for_mock(200, 'application/json', body)
           result = api.public_send(operation, 1)
           _(operation == :get_pet_avatar ? result.read_all : result).must_equal bytes
+        end
+      end
+    end
+
+    it 'a binary result keeps the bytes of any JSON body that is not a string' do
+      ['{"id":7}', "  \n[1,2]", '5', 'true', 'null'].each do |body|
+        %i[get_pet_avatar get_pet_avatar_thumbnail].each do |operation|
+          api = new_pet_api_for_mock(200, 'application/json', body)
+          result = api.public_send(operation, 1)
+          _(operation == :get_pet_avatar ? result.read_all : result).must_equal body
         end
       end
     end
@@ -1459,6 +1528,13 @@ describe Petstore::Client::Api::PetApi do
       assert_predicate options, :frozen?
     end
 
+    it 'an operation refuses an option it cannot apply rather than ignoring it' do
+      err = assert_raises(ArgumentError) do
+        Petstore::Client::Api::Options::UpdatePetOptions.new(server: 'http://other.example.com')
+      end
+      _(err.message).must_equal 'unknown keyword: :server'
+    end
+
     # bhv: merged073
     it 'a header map given to an option is copied when the option is built' do
       headers = { 'X-Trace' => 'first' }
@@ -1738,6 +1814,32 @@ describe Petstore::Client::Api::PetApi do
       _(block).must_include '# @raise [ApiException] if fails to make API call'
     end
 
+    it "a required path parameter is marked as required in the operation's documentation" do
+      lines = doc_block('get_pet_summary').grep(/\A# @param as_of /)
+      _(lines).must_equal ['# @param as_of [Date] Summary date, sent as a matrix-style path segment (required)']
+    end
+
+    it 'operation prose is the doc comment directly attached to the operation method' do
+      {
+        'add_pet' => '# Add a new pet to the store',
+        'get_pet_by_id' => '# Find pet by ID',
+        'find_pets_by_status' => '# Finds Pets by status'
+      }.each_case do |name, summary|
+        _(doc_block(name).first).must_equal summary
+      end
+    end
+
+    it 'operation prose is the doc comment directly attached to the operation' do
+      files = Dir.glob(File.expand_path('../../lib/petstore/client/api/*_api.rb', File.dirname(__FILE__)))
+      _(files).wont_be_empty
+      files.each do |file|
+        lines = File.readlines(file).map(&:strip).drop_while { |line| !line.start_with?('class ') }
+        lines.each_cons(2).with_index do |(line, following), index|
+          _(following).wont_be_empty "#{File.basename(file)}:#{index + 1} doc comment is followed by a blank line" if line.start_with?('#')
+        end
+      end
+    end
+
     # bhv: operations901
     it 'the deprecation marker carries the reason the replacement and the removal date' do
       _(doc_block('find_pets_by_status')).must_include(
@@ -1774,7 +1876,8 @@ describe Petstore::Client::Api::PetApi do
       path = String(Object.const_source_location(Petstore::Client::Models::Tag.name)&.first)
       _(File.read(path)).must_include '# @deprecated This schema is deprecated.'
       options_path = String(Object.const_source_location(Petstore::Client::Api::Options::FindPetsByStatusOptions.name)&.first)
-      _(File.read(options_path)).must_include '# @deprecated This parameter is deprecated.'
+      _(File.read(options_path)).must_match(/# @param status [^\n]*\n(?:\s*# Example [^\n]*\n)*\s*# @deprecated This parameter is deprecated\./)
+      _(doc_block('find_pets_by_status').join("\n")).must_include '# @deprecated This operation is deprecated.'
     end
 
     # bhv: merged056
@@ -1797,14 +1900,11 @@ describe Petstore::Client::Api::PetApi do
     # Binary downloads are returned as a ByteStream, never a File, so the YARD
     # tag and the RBS signature say so.
     # bhv: langruby008
-    it 'the generated YARD documentation declares a binary download as a String IO' do
+    # bhv: langruby009
+    it 'a binary download declares a byte stream as its result type' do
       %w[get_pet_avatar download_pet_document get_pet_photo].each do |name|
         _(doc_block(name)).must_include '# @return [ByteStream]'
       end
-    end
-
-    # bhv: langruby009
-    it 'the generated RBS signatures declare a binary download as a String IO' do
       root = File.expand_path('../..', File.dirname(__FILE__))
       rbs = File.read(File.join(root, 'sig', 'petstore/client', 'api', 'pet_api.rbs'))
       _(rbs).must_include 'def get_pet_avatar: (Integer pet_id, ?Options::GetPetAvatarOptions? options) ' \
@@ -1855,6 +1955,20 @@ describe Petstore::Client::Api::PetApi do
       _(client.headers['Cookie']).must_equal 'api_key=abc123'
     end
 
+    it 'a cookie value with a character outside the legal set is refused before any request' do
+      ['a b', 'a;b', 'a,b', 'a"b', 'a\\b', "caf\u00e9"].each_case do |value|
+        client = RecordingPetClient.new
+        config = Petstore::Client::Configuration.new(base_url: 'http://api.invalid', default_headers: {})
+        api = Petstore::Client::Api::PetApi.new(client, config)
+
+        err = assert_raises(ArgumentError) do
+          api.delete_pet(1, Petstore::Client::Api::Options::DeletePetOptions.new(api_key: value))
+        end
+        _(err.message).must_include 'RFC 6265 cookie-octet set'
+        _(client.calls).must_equal(0)
+      end
+    end
+
     # Every character of these is a legal cookie-octet, so the value goes out
     # exactly as given: nothing is percent-encoded or decoded.
     # bhv: operations030
@@ -1893,10 +2007,30 @@ describe Petstore::Client::Api::PetApi do
       _(url).must_equal 'https://external-api.example.com/v1/pet/7/external'
     end
 
+    it 'a per operation server resolves its variables into the request URL' do
+      server = Petstore::Client::Api::GetStagingPetInfoServerStagingServer.new(
+        environment: Petstore::Client::Api::GetStagingPetInfoServerEnvironment::SANDBOX,
+        version: Petstore::Client::Api::GetStagingPetInfoServerVersion::V2
+      )
+      url = url_sent_to(server) { |api, chosen| api.get_staging_pet_info(1, server: chosen) }
+
+      _(url).must_equal 'https://sandbox.example.com/api/v2/pet/1/staging'
+    end
+
     # bhv: operations153
     it 'an operation with no chosen server is sent to the client base URL' do
       url = url_sent_to(nil) { |api, server| api.get_external_pet_info(7, server: server) }
       _(url).must_equal 'http://api.invalid/pet/7/external'
+    end
+
+    it 'a request to the multi-server operation goes to the chosen regional server' do
+      url = url_sent_to(
+        Petstore::Client::Api::GetMultiServerPetInfoServerRegional.new(
+          region: Petstore::Client::Api::GetMultiServerPetInfoServerRegionalRegion::AP
+        )
+      ) { |api, server| api.get_multi_server_pet_info(7, server: server) }
+
+      _(url).must_equal 'https://ap.example.com/v1/pet/7/multi'
     end
 
     # bhv: operations085

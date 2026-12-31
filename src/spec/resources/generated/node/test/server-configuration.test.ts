@@ -15,6 +15,22 @@ import {
 import { Servers } from "../src/servers.js";
 
 describe("ServerConfiguration", () => {
+  it("a null set of server variable overrides is refused when the URL is built", () => {
+    const config = new ServerConfiguration("https://{env}.example.com", null, {
+      env: new ServerVariable("prod", null, ["prod", "staging"]),
+    });
+
+    expect(() =>
+      config.getUrl(null as unknown as Record<string, string>),
+    ).toThrow(TypeError);
+  });
+
+  it("a server without a description is allowed", () => {
+    expect(
+      new ServerConfiguration("https://api.example.com").description,
+    ).toBeNull();
+  });
+
   // bhv: servers025
   it("changing the variables map a server configuration was built from does not change it", () => {
     const variables: Record<string, ServerVariable> = {
@@ -239,6 +255,22 @@ describe("ServerConfiguration misc behaviours", () => {
       ),
     ).toBe(false);
     expect(config.getUrl()).toBe("https://eu.example.com");
+  });
+
+  it("the generated server list cannot be changed after creation", () => {
+    // The writes sit in a function that is never called, so the list is left untouched.
+    const overwrite = (): void => {
+      // @ts-expect-error ALL is readonly
+      Servers.ALL = [];
+      // @ts-expect-error the elements of ALL are readonly
+      Servers.ALL[0] = new ServerConfiguration(
+        "https://changed.example.com",
+        null,
+        {},
+      );
+    };
+    expect(typeof overwrite).toBe("function");
+    expect(Servers.ALL[0]).toBe(Servers.SERVER_0);
   });
 
   // bhv: misc156

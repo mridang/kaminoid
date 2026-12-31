@@ -131,6 +131,25 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2ImplicitAuthenticatorTest do
       end
     end
 
+    test "an access token with a character outside printable ASCII is refused when it is set" do
+      auth = create_authenticator()
+
+      for token <- ["abc\r\nInjected: yes", "abc\ndef", "abc\0def", "abc\x7Fdef", "tök"] do
+        assert_raise ArgumentError,
+                     "Access token must contain only printable ASCII characters (RFC 7230 §3.2.6)",
+                     fn ->
+                       PetstoreClient.Auth.OAuth.OAuth2ImplicitAuthenticator.set_access_token(
+                         auth,
+                         token
+                       )
+                     end
+
+        assert_raise RuntimeError, ~r/Must set the access token before making API requests/, fn ->
+          PetstoreClient.Auth.OAuth.OAuth2ImplicitAuthenticator.auth_headers(auth)
+        end
+      end
+    end
+
     @tag bhv: "authoauthtwoimplicit016"
     test "an implicit access token may contain a tab" do
       auth = create_authenticator()

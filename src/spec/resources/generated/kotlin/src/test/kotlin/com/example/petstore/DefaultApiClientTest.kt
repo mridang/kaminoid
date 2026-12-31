@@ -160,6 +160,11 @@ class DefaultApiClientTest {
                 val client = DefaultApiClient(TransportOptions.builder().verifySsl(false).build())
                 val response = client.sendRequest("GET", "${ChasmContainer.getHttpsBaseUrl()}/test/echo", emptyMap(), null)
                 assertEquals(200, response.statusCode)
+
+                val verifying = DefaultApiClient(TransportOptions.builder().maxRetries(0).build())
+                assertThrowsExactly(com.example.petstore.errors.NetworkException::class.java) {
+                    runBlocking { verifying.sendRequest("GET", "${ChasmContainer.getHttpsBaseUrl()}/test/echo", emptyMap(), null) }
+                }
             }
     }
 
@@ -248,6 +253,47 @@ class DefaultApiClientTest {
         fun aConfiguredCaBundleReplacesTheSystemTrustStoreInsteadOfAddingToIt() {
             val issuers = loadCaCertTrustManager(caCertPath).acceptedIssuers
             assertEquals(1, issuers.size, "only the configured certificate is trusted, the system roots are not added")
+        }
+
+        @Test
+        @DisplayName("a configured CA certificate replaces the system trust store so an unrelated CA is rejected")
+        fun aConfiguredCaCertificateReplacesTheSystemTrustStoreSoAnUnrelatedCaIsRejected(
+            @org.junit.jupiter.api.io.TempDir tempDir: java.nio.file.Path,
+        ) {
+            // A root of the system store, which did not sign the certificate of the server.
+            val factory =
+                javax.net.ssl.TrustManagerFactory
+                    .getInstance(
+                        javax.net.ssl.TrustManagerFactory
+                            .getDefaultAlgorithm(),
+                    )
+            factory.init(null as java.security.KeyStore?)
+            val unrelated =
+                factory.trustManagers
+                    .filterIsInstance<javax.net.ssl.X509TrustManager>()
+                    .first()
+                    .acceptedIssuers
+                    .first()
+            val base64 =
+                java.util.Base64
+                    .getMimeEncoder()
+                    .encodeToString(unrelated.encoded)
+            val ca = java.io.File(tempDir.toFile(), "unrelated-ca.pem")
+            ca.writeText("-----BEGIN CERTIFICATE-----\n$base64\n-----END CERTIFICATE-----\n")
+            val transport =
+                TransportOptions
+                    .builder()
+                    .verifySsl(true)
+                    .caCertPath(ca.absolutePath)
+                    .maxRetries(0)
+                    .build()
+            val client = DefaultApiClient(transport)
+            val ex =
+                assertThrowsExactly(com.example.petstore.errors.NetworkException::class.java) {
+                    runBlocking { client.sendRequest("GET", "${ChasmContainer.getHttpsBaseUrl()}/test/echo", emptyMap(), null) }
+                }
+            assertEquals(0, ex.statusCode)
+            assertTrue(Regex("certificate|SSL", RegexOption.IGNORE_CASE).containsMatchIn(ex.message.orEmpty()), ex.message)
         }
 
         @Test
@@ -385,6 +431,20 @@ class DefaultApiClientTest {
         }
 
         @Test
+        @DisplayName("a call to a slow endpoint times out")
+        fun aCallToASlowEndpointTimesOut() {
+            val client = DefaultApiClient(TransportOptions.builder().timeout(200L).build())
+            val startedAt = System.nanoTime()
+            val ex =
+                assertThrowsExactly(com.example.petstore.errors.NetworkTimeoutException::class.java) {
+                    runBlocking { client.sendRequest("GET", "${ChasmContainer.getBaseUrl()}/test/slow", emptyMap(), null) }
+                }
+            val elapsedMs = (System.nanoTime() - startedAt) / 1_000_000
+            assertEquals(0, ex.statusCode)
+            assertTrue(elapsedMs < 4_500, "the timeout did not fire before the endpoint answered: $elapsedMs ms")
+        }
+
+        @Test
         @Tag("transport060")
         @DisplayName("cancelling an in flight call aborts the request without reporting a timeout")
         fun cancellingAnInFlightCallAbortsTheRequestWithoutReportingATimeout() {
@@ -413,6 +473,41 @@ class DefaultApiClientTest {
                 "a cancellation must not be reported as a timeout: $caught",
             )
             assertTrue(elapsedMs < 5_000, "the request was not aborted promptly: $elapsedMs ms")
+        }
+
+        @Test
+        @DisplayName("cancelling the client token aborts a request in flight with the cancellation error")
+        fun cancellingTheClientTokenAbortsARequestInFlightWithTheCancellationError() {
+            val chasmUrl = ChasmContainer.getBaseUrl()
+            val clientToken = kotlinx.coroutines.Job()
+            val client =
+                DefaultApiClient(
+                    TransportOptions
+                        .builder()
+                        .timeout(30_000L)
+                        .cancellationToken(clientToken)
+                        .build(),
+                )
+            var caught: Throwable? = null
+            runBlocking {
+                val job =
+                    launch {
+                        try {
+                            client.sendRequest("GET", "$chasmUrl/test/slow", emptyMap(), null)
+                        } catch (e: Throwable) {
+                            caught = e
+                            throw e
+                        }
+                    }
+                delay(300)
+                clientToken.cancel()
+                job.join()
+            }
+            assertInstanceOf(kotlinx.coroutines.CancellationException::class.java, caught)
+            assertFalse(
+                caught is com.example.petstore.errors.OpenAPIException,
+                "the cancellation must not be rewrapped as an SDK error: $caught",
+            )
         }
 
         @Test
@@ -574,8 +669,8 @@ class DefaultApiClientTest {
 
         @Test
         @Tag("langkotlin022")
-        @DisplayName("a redirect with an empty Location header returns the redirect response itself")
-        fun aRedirectWithAnEmptyLocationHeaderReturnsTheRedirectResponseItself() {
+        @DisplayName("a redirect whose location is absent, empty or unparseable comes back as the redirect response")
+        fun aRedirectWhoseLocationIsAbsentEmptyOrUnparseableComesBackAsTheRedirectResponse() {
             var hopCount = 0
             val engine =
                 FakeEngine { _ ->
@@ -1400,6 +1495,14 @@ class DefaultApiClientTest {
             assertFalse(sameOrigin(base, java.net.URI("http://host:8443/y")), "a different scheme")
             assertFalse(sameOrigin(base, java.net.URI("https://other:8443/y")), "a different host")
             assertFalse(sameOrigin(base, java.net.URI("https://host:9443/y")), "a different port")
+            for ((a, b) in listOf(
+                "https://api.example.com/a" to "https://api.example.com:8443/b",
+                "https://api.example.com/a" to "http://api.example.com/b",
+                "http://api.example.com/a" to "https://api.example.com:80/b",
+                "https://api.example.com/a" to "https://other.example.com/b",
+            )) {
+                assertFalse(sameOrigin(java.net.URI(a), java.net.URI(b)), "$a and $b")
+            }
         }
 
         /*
@@ -1670,5 +1773,24 @@ class DefaultApiClientTest {
                     assertEquals("HTTP/2.0", protocolOf(client, ChasmContainer.getHttp2InternalUrl()))
                 }
             }
+    }
+
+    @Test
+    @DisplayName("server certificates are verified and requests go through the configured proxy")
+    fun serverCertificatesAreVerifiedAndRequestsGoThroughTheConfiguredProxy() {
+        fun get(
+            url: String,
+            configure: TransportOptions.Builder.() -> Unit,
+        ) = DefaultApiClient(TransportOptions.builder().apply(configure).build()).use { client ->
+            runBlocking { client.sendRequest("GET", "$url/test/echo", emptyMap(), null) }
+        }
+        val secure = ChasmContainer.getHttpsBaseUrl()
+        assertEquals(200, get(secure) { caCertPath(caCertPath) }.statusCode)
+        assertEquals(200, get(secure) { verifySsl(false) }.statusCode)
+        assertThrowsExactly(com.example.petstore.errors.NetworkException::class.java) { get(secure) { maxRetries(2) } }
+
+        val proxy = SquidContainer.getAuthProxyUrl()
+        assertEquals(200, get(ChasmContainer.getInternalHttpUrl()) { proxy(proxy.replace("//", "//user:pass@")) }.statusCode)
+        assertEquals(407, get(ChasmContainer.getInternalHttpUrl()) { proxy(proxy) }.statusCode)
     }
 }

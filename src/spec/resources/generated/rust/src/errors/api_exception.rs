@@ -1071,6 +1071,25 @@ mod tests {
     use super::*;
 
     #[test]
+    fn attaching_request_details_to_an_error_keeps_the_first_request_and_ignores_later_ones() {
+        let failure: Box<dyn std::error::Error + Send + Sync> =
+            Box::new(ApiException::new(404, "not found".to_string(), None, None));
+        let failure = attach_request(failure, "GET", "/first?x=1");
+        let failure = attach_request(failure, "POST", "/second");
+
+        let api_error = failure
+            .downcast_ref::<ApiException>()
+            .expect("expected an ApiException");
+        assert_eq!(api_error.request_method(), Some("GET"));
+        assert_eq!(api_error.request_path(), Some("/first"));
+
+        let other: Box<dyn std::error::Error + Send + Sync> =
+            Box::new(std::io::Error::other("not an api error"));
+        let other = attach_request(other, "GET", "/ignored");
+        assert!(other.downcast_ref::<ApiException>().is_none());
+    }
+
+    #[test]
     /* bhv: errors213 */
     fn an_error_with_no_words_from_the_server_takes_the_description_of_its_response() {
         let factories: &[(&str, ErrorFactory)] =

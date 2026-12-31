@@ -1690,6 +1690,7 @@ class TestExchange:
             manager.exchange(_TOKEN_URL, _FIRST_GRANT)
 
         assert manager.exchanged is False
+        assert manager.refresh_token is None
 
 
 class TestTokenWithoutExpiresIn:

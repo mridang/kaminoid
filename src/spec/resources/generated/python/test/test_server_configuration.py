@@ -39,6 +39,12 @@ class TestServerConfiguration:
             config.get_url({"env": "staging"}) == "https://staging.api.example.com/v1"
         )
 
+    def test_a_server_without_a_description_is_allowed(self) -> None:
+        config = ServerConfiguration(url_template="https://api.example.com")
+
+        assert config.description is None
+        assert config.get_url() == "https://api.example.com"
+
     @pytest.mark.bhv("servers015")
     def test_a_null_description_is_allowed(self) -> None:
         config = ServerConfiguration(
@@ -88,7 +94,7 @@ class TestServerConfiguration:
 
 class TestGeneratedServers:
     @pytest.mark.bhv("langpython195")
-    def test_all_is_an_immutable_tuple(self) -> None:
+    def test_the_generated_server_list_cannot_be_changed_after_creation(self) -> None:
         assert isinstance(ALL, tuple)
 
     @pytest.mark.bhv("servers010")
@@ -232,6 +238,9 @@ class TestServerVariableOrderAndResolution:
         )
         with pytest.raises(TypeError):
             config.variables["region"] = ServerVariable(default_value="us")  # type: ignore[index]
+        with pytest.raises(TypeError):
+            del config.variables["region"]  # type: ignore[attr-defined]
+        assert list(config.variables) == ["region"]
         assert config.get_url() == "https://eu.example.com"
 
     @pytest.mark.bhv("misc156")
@@ -293,6 +302,21 @@ class TestServerVariableOrderAndResolution:
         )
 
         assert config.get_url({"path": "a\\b\\n"}) == "https://example.com/a\\b\\n"
+
+    def test_a_templated_server_url_resolves_from_the_default_of_each_variable_when_no_overrides_are_given(
+        self,
+    ) -> None:
+        config = ServerConfiguration(
+            url_template="https://{env}.example.com/api/{version}",
+            variables={
+                "env": ServerVariable(
+                    default_value="api", enum_values=["api", "staging"]
+                ),
+                "version": ServerVariable(default_value="v3", enum_values=["v2", "v3"]),
+            },
+        )
+
+        assert config.get_url() == "https://api.example.com/api/v3"
 
     @pytest.mark.bhv("misc278")
     def test_a_templated_server_url_resolves_from_each_variables_default_when_no_overrides_are_given(

@@ -50,6 +50,7 @@ import { TransportOptions } from "../../src/transport-options.js";
 import { Servers } from "../../src/servers.js";
 import {
   Medication,
+  ModelError,
   Pet,
   PetCriteria,
   PetStatusEnum,
@@ -797,6 +798,21 @@ describe("PetApi", () => {
     );
   });
 
+  test("the error of a refused operation call decodes its body into the requested type", async () => {
+    const mockApi = createMockServer(
+      404,
+      "application/json",
+      '{"message":"missing"}',
+    );
+    const error = await mockApi
+      .getPetById(1n)
+      .catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(NotFoundException);
+    expect(
+      (error as NotFoundException).getTypedErrorBody(ModelError)?.message,
+    ).toBe("missing");
+  });
+
   // bhv: operations038
   test("error handling raises the server error for a failing pet call", async () => {
     const mockApi = createMockServer(
@@ -1271,6 +1287,22 @@ describe("PetApi multipart model-part serialization", () => {
     expect(modelPart.takenAt).toBe("2020-01-02T03:04:05.123+00:00");
   });
 
+  test("a caller supplied reader used as an upload part sends exactly its bytes", async () => {
+    const { api, getCapture } = captureMultipartBody();
+    const reader = new Blob(["in-memory-photo"]).stream();
+
+    await api.addPetPhotos(1n, {
+      files: [BodySource.once(reader)],
+      metadata: new PhotoMetadata(),
+    });
+
+    const filePart = getCapture()
+      .body.split(/--[^\r\n]+\r\n/)
+      .find((part) => part.includes('name="files"'));
+    expect(filePart).toBeDefined();
+    expect(filePart!.split("\r\n\r\n")[1]).toBe("in-memory-photo\r\n");
+  });
+
   // bhv: serializationwire503
   test("a multipart part whose encoding declares a content type sends it after its disposition", async () => {
     const { api, getCapture } = captureMultipartBody();
@@ -1581,6 +1613,32 @@ describe("PetApi doc comments", () => {
     "utf8",
   );
 
+  test("a binary download declares a byte stream as its result type", () => {
+    for (const name of ["getPetAvatar", "downloadPetDocument", "getPetPhoto"]) {
+      expect(source).toMatch(
+        new RegExp(`${name}\\([^]*?\\):\\s*Promise<ByteStream>`),
+      );
+    }
+    expect(source).not.toMatch(/Promise<(File|Blob)>/);
+  });
+
+  test("a required path parameter is marked as required in the operation's documentation", () => {
+    expect(source).toContain(String.raw`* @param petId  (required)`);
+  });
+
+  test("an operation takes no base URL argument of its own", () => {
+    const signatures = [
+      ...source.matchAll(
+        / async findPetsByStatus(?:WithHttpInfo)?\(([^)]*)\)/g,
+      ),
+    ].map((match) => match[1]!);
+
+    expect(signatures).toHaveLength(2);
+    for (const parameters of signatures) {
+      expect(parameters).not.toMatch(/base_?url/i);
+    }
+  });
+
   // bhv: merged252
   test("parameter description prose from the spec reaches the generated doc comment verbatim.", () => {
     expect(source).toContain(
@@ -1593,6 +1651,19 @@ describe("PetApi doc comments", () => {
     const start = source.lastIndexOf("/**", source.indexOf("  async addPet("));
     const doc = source.slice(start, source.indexOf("  async addPet("));
     expect(doc).toContain("   * Add a new pet to the store\n");
+  });
+
+  test("operation prose is the doc comment directly attached to the operation method", () => {
+    for (const name of ["addPet", "getPetById", "findPetsByStatus"]) {
+      const method = source.indexOf(`  async ${name}(`);
+      const docEnd = source.lastIndexOf("*/", method);
+      const docStart = source.lastIndexOf("/**", docEnd);
+      expect(docStart).toBeGreaterThan(-1);
+      expect(source.slice(docStart, docEnd)).toMatch(/^\/\*\*\n\s+\* \S/);
+      expect(source.slice(docEnd + 2, method)).toMatch(
+        /^(\s*@\w+\([^)]*\))*\s*$/,
+      );
+    }
   });
 
   // bhv: merged242
@@ -1745,6 +1816,46 @@ describe("PetApi against a recording client", () => {
     ).toBe("https://sandbox.example.com/api/v3");
   });
 
+  test("a per operation server resolves its variables into the request URL", async () => {
+    await recordingApi.getStagingPetInfo(
+      1n,
+      new GetStagingPetInfoServerStagingServer(
+        GetStagingPetInfoServerEnvironment.SANDBOX,
+        GetStagingPetInfoServerVersion.V2,
+      ),
+    );
+
+    expect(recorded).toHaveLength(1);
+    expect(recorded[0]!.url).toBe(
+      "https://sandbox.example.com/api/v2/pet/1/staging",
+    );
+  });
+
+  test("a call with a null required form field raises an argument error naming the field", async () => {
+    const call = recordingApi.addPetPhotos(1n, {
+      files: null as never,
+      metadata: new PhotoMetadata(),
+    });
+
+    await expect(call).rejects.toThrow(
+      new TypeError(
+        "Missing the required parameter 'files' when calling PetApi.addPetPhotos",
+      ),
+    );
+    expect(recorded).toHaveLength(0);
+  });
+
+  test("a cookie value with a character outside the legal set is refused before any request", async () => {
+    for (const session of ["a b", "a;b", "a,b", 'a"b', "a\\b", "caf\u00e9"]) {
+      await expect(
+        recordingApi.getPetSummary(1n, new Date(Date.UTC(2024, 0, 15)), {
+          session,
+        }),
+      ).rejects.toBeInstanceOf(TypeError);
+      expect(recorded).toHaveLength(0);
+    }
+  });
+
   // bhv: misc219
   test("an operation with several servers sends its request to the server chosen for it", async () => {
     await recordingApi.getStagingPetInfo(
@@ -1761,8 +1872,28 @@ describe("PetApi against a recording client", () => {
     ).toBe(true);
   });
 
+  test("a request to the multi-server operation goes to the chosen regional server", async () => {
+    await recordingApi.getMultiServerPetInfo(
+      7n,
+      new GetMultiServerPetInfoServerRegional(
+        GetMultiServerPetInfoServerRegionalRegion.AP,
+      ) as Parameters<typeof recordingApi.getMultiServerPetInfo>[1],
+    );
+
+    expect(recorded).toHaveLength(1);
+    expect(recorded[0]!.url).toBe("https://ap.example.com/v1/pet/7/multi");
+  });
+
   // bhv: operations085
-  test("the multi server operation offers a fixed and a templated server", async () => {
+  test("the multi-server operation offers a fixed and a templated server", async () => {
+    expect(new GetMultiServerPetInfoServerPrimary().getUrl()).toBe(
+      "https://primary.example.com/v1",
+    );
+    expect(
+      new GetMultiServerPetInfoServerRegional(
+        GetMultiServerPetInfoServerRegionalRegion.EU,
+      ).getUrl(),
+    ).toBe("https://eu.example.com/v1");
     const rows: Array<[unknown, string]> = [
       [
         new GetMultiServerPetInfoServerPrimary(),
@@ -2181,6 +2312,16 @@ describe("PetApi against a recording client", () => {
     const url = new URL(recorded[0]!.url);
     expect(url.pathname).toBe("/pet/1/summary/;asOf=2024-01-15");
     expect(url.search).toBe("?days=2024-01-15");
+
+    await recordingApi.findPetsByStatus({
+      bornAfter: new Date(Date.UTC(2024, 0, 1, 10, 30, 45)),
+    });
+    const query = new URL(recorded[1]!.url).search;
+    expect(query).toContain("bornAfter=2024-01-01");
+    expect(query).not.toContain("bornAfter=2024-01-01T");
+    expect(query).not.toContain("bornAfter=2024-01-01%20");
+    expect(query).not.toContain("10:30");
+    expect(query).not.toContain("10%3A30");
   });
 
   // bhv: serializationparam120
@@ -2541,6 +2682,26 @@ describe("PetApi against a recording client", () => {
       }
     });
 
+    test("operation prose is the doc comment directly attached to the operation", () => {
+      const dir = path.join(process.cwd(), "src/api");
+      const files = fs
+        .readdirSync(dir)
+        .filter((name) => name.endsWith(".ts") && name !== "index.ts");
+
+      expect(files.length).toBeGreaterThan(0);
+      for (const name of files) {
+        const lines = fs
+          .readFileSync(path.join(dir, name), "utf8")
+          .split("\n")
+          .map((line) => line.trim());
+        for (let index = 0; index < lines.length - 1; index++) {
+          if (lines[index] === "*/") {
+            expect(lines[index + 1]).not.toBe("");
+          }
+        }
+      }
+    });
+
     // bhv: operations086
     test("unsecured operation options has no auth field", async () => {
       const options = fs.readFileSync(
@@ -2685,6 +2846,35 @@ describe("PetApi misc behaviours", () => {
     await expect(api.addPetPhotos(1n, undefined as never)).rejects.toThrow(
       TypeError,
     );
+  });
+
+  test("a body that cannot be serialized is refused before sending and the error never quotes its values", async () => {
+    const recorded: unknown[] = [];
+    const client = {
+      sendRequest: async (...args: unknown[]) => {
+        recorded.push(args);
+        return {
+          statusCode: 200,
+          body: "{}",
+          headers: new ResponseHeaders({}),
+        };
+      },
+    } as unknown as ApiClient;
+    // A model checks nothing when it is built, so a value that JSON cannot hold is refused when the body is written.
+    const unwritable = {
+      name: "secret-value",
+      photoUrls: [],
+      tags: [{ id: NaN }],
+    };
+
+    const error = await new PetApi(client, config)
+      .addPet(unwritable as never)
+      .catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(SerializationException);
+    expect((error as Error).message).toContain("NaN is not permitted");
+    expect((error as Error).message).not.toContain("secret-value");
+    expect(recorded).toHaveLength(0);
   });
 
   // bhv: misc012
@@ -3308,6 +3498,38 @@ describe("operation metadata", () => {
     await hooked({ start: (info) => void told.push(info) }).findPetsByStatus();
     return told[0]!;
   }
+
+  test("the plain and the WithHttpInfo variant of an operation call the hook once each", async () => {
+    const started: CallInfo[] = [];
+    const statuses: number[] = [];
+    const hookedApi = hooked({
+      start: (info) => {
+        started.push(info);
+        return { finish: (outcome) => void statuses.push(outcome.statusCode) };
+      },
+    });
+
+    expect(await hookedApi.findPetsByStatus({ status: "available" })).toEqual(
+      [],
+    );
+    expect(started).toHaveLength(1);
+    expect(started[0]).toMatchObject({
+      operationId: "findPetsByStatus",
+      urlTemplate: "/pet/findByStatus",
+      method: "GET",
+    });
+    expect(started[0]!.url.split("?")[0]).toBe(
+      "http://localhost/pet/findByStatus",
+    );
+    expect(statuses).toEqual([200]);
+
+    await hookedApi.findPetsByStatusWithHttpInfo({ status: "available" });
+    expect(started.map((info) => info.operationId)).toEqual([
+      "findPetsByStatus",
+      "findPetsByStatus",
+    ]);
+    expect(statuses).toEqual([200, 200]);
+  });
 
   // bhv: opmeta001
   test("the call hook is told the tags, summary, deprecation, security and extensions of the operation", async () => {

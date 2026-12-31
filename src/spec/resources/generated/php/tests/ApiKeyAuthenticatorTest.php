@@ -114,6 +114,66 @@ test('the redacted repr shows the non secret fields and masks the key', function
     expect($printR)->toContain('[location] => HEADER');
 })->group('authapikey012');
 
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
+test('every scheme authenticator is exported from the package entry point and builds on its base authenticator', function (): void {
+    $bases = [
+        'ApiKeyAuthenticator',
+        'BasicAuthenticator',
+        'BearerAuthenticator',
+        'DigestAuthenticator',
+        'OAuth2AuthorizationCodeAuthenticator',
+        'OAuth2ClientCredentialsAuthenticator',
+        'OAuth2DeviceAuthorizationAuthenticator',
+        'OAuth2ImplicitAuthenticator',
+        'OAuth2PasswordAuthenticator',
+        'OpenIdConnectAuthenticator',
+    ];
+    $root = __DIR__ . '/../lib/Auth/';
+    $files = array_merge(glob($root . '*Authenticator.php') ?: [], glob($root . 'OAuth/*Authenticator.php') ?: []);
+    $schemes = 0;
+    foreach ($files as $file) {
+        $class = 'PetstoreClient\\Auth\\' . strtr(substr($file, strlen($root), -4), '/', '\\');
+        if (!is_subclass_of($class, \PetstoreClient\Auth\BaseAuthenticator::class)) {
+            continue;
+        }
+        /* The authenticator of a scheme is a final class; the bases they extend are not. */
+        $scheme = new \ReflectionClass($class);
+        if (!$scheme->isFinal()) {
+            continue;
+        }
+        $schemes++;
+        $parent = $scheme->getParentClass();
+        expect($parent === false ? null : $parent->getShortName())->toBeIn($bases);
+    }
+    expect($schemes)->toBeGreaterThan(0);
+});
+
+test('scheme authenticators accept the same arguments as their base authenticators', function (): void {
+    $root = __DIR__ . '/../lib/Auth/';
+    $files = array_merge(glob($root . '*Authenticator.php') ?: [], glob($root . 'OAuth/*Authenticator.php') ?: []);
+    $names = static fn (?\ReflectionMethod $constructor): array => array_map(
+        static fn (\ReflectionParameter $parameter): string => $parameter->getName(),
+        $constructor?->getParameters() ?? []
+    );
+    $checked = 0;
+    foreach ($files as $file) {
+        $class = 'PetstoreClient\\Auth\\' . strtr(substr($file, strlen($root), -4), '/', '\\');
+        if (!is_subclass_of($class, \PetstoreClient\Auth\BaseAuthenticator::class)) {
+            continue;
+        }
+        $scheme = new \ReflectionClass($class);
+        $base = $scheme->getParentClass();
+        if (!$scheme->isFinal() || $base === false) {
+            continue;
+        }
+        /* The spec fixes some arguments of the base; the rest keep their names and their order. */
+        $accepted = $names($scheme->getConstructor());
+        expect(array_values(array_intersect($names($base->getConstructor()), $accepted)))->toBe($accepted, $class);
+        $checked++;
+    }
+    expect($checked)->toBeGreaterThan(0);
+});
+
 test('generated scheme wrappers emit their key at their spec location', function (): void {
     $wrappers = 0;
     foreach (glob(__DIR__ . '/../lib/Auth/*Authenticator.php') ?: [] as $file) {
@@ -237,7 +297,7 @@ test('an empty or unset environment variable counts as no value', function (): v
     });
 })->group('auth003');
 
-test('an explicit API key takes precedence over the environment variable and a key provider', function (): void {
+test('an explicit API key wins over the environment variable and a key provider can supply the key', function (): void {
     withApiKeyEnvironment('from-environment', function (): void {
         expect(sentApiKeys(new ApiKeyHeaderAuthenticator('https://api.example.com', 'explicit')))->toBe(['explicit']);
         expect(sentApiKeys(new ApiKeyHeaderAuthenticator('https://api.example.com')))->toBe(['from-environment']);
@@ -251,6 +311,23 @@ test('an explicit API key takes precedence over the environment variable and a k
     );
     expect(sentApiKeys($auth))->toBe(['from-provider']);
 })->group('langphp049');
+
+test('the environment variable is read once at construction', function (): void {
+    withApiKeyEnvironment('from-env', function (): void {
+        $auth = new ApiKeyHeaderAuthenticator('https://api.example.com');
+        putenv('SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY=changed');
+        expect(sentApiKeys($auth))->toBe(['from-env']);
+    });
+});
+
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
+test('when a credential is found nowhere the missing credential error names the variable that should have supplied it', function (): void {
+    withApiKeyEnvironment(null, function (): void {
+        expect(fn () => new ApiKeyHeaderAuthenticator('https://api.example.com'))
+            /* phpcs:ignore Generic.Files.LineLength.TooLong */
+            ->toThrow(\InvalidArgumentException::class, ', or set the SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY environment variable');
+    });
+});
 
 test('explicit arguments need no environment', function (): void {
     withApiKeyEnvironment(null, function (): void {

@@ -8,6 +8,14 @@ describe Petstore::Client::HeaderSelector do
     @header_selector = Petstore::Client::HeaderSelector.new
   end
 
+  it 'the internal helper types are hidden from the public documentation' do
+    root = File.expand_path('..', File.dirname(__FILE__))
+    %w[header_selector.rb value_serializer.rb event_stream.rb].each do |file|
+      source = File.read(File.join(root, 'lib', 'petstore/client', file))
+      _(source).must_match(/^  # @api private\n  (?:class|module) /)
+    end
+  end
+
   describe '#json_mime?' do
     # bhv: headers020
     it 'returns true for application json with a charset' do
@@ -49,6 +57,23 @@ describe Petstore::Client::HeaderSelector do
     # bhv: headers014
     it 'returns false for empty string' do
       _(@header_selector.json_mime?('')).must_equal(false)
+    end
+
+    it 'JSON media types are recognised and other media types are not' do
+      _(@header_selector.json_mime?('application/json')).must_equal(true)
+      _(@header_selector.json_mime?('application/json; charset=utf-8')).must_equal(true)
+      _(@header_selector.json_mime?('application/vnd.api+json')).must_equal(true)
+      _(@header_selector.json_mime?('application/xml')).must_equal(false)
+      _(@header_selector.json_mime?('text/plain')).must_equal(false)
+      _(@header_selector.json_mime?('')).must_equal(false)
+      _(@header_selector.json_mime?('application/octet-stream')).must_equal(false)
+      _(@header_selector.json_mime?('application/hal+json')).must_equal(true)
+    end
+
+    it 'a media type is matched without its parameters and in any letter case' do
+      _(@header_selector.json_mime?('Application/JSON; Charset=UTF-8')).must_equal(true)
+      _(@header_selector.json_mime?('APPLICATION/JSON')).must_equal(true)
+      _(@header_selector.json_mime?('Application/Octet-Stream; charset=utf-8')).must_equal(false)
     end
   end
 

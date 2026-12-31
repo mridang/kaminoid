@@ -301,7 +301,7 @@ func TestOpenIdConnectAuthenticator_ObtainsTokenAfterCodeExchange(t *testing.T) 
 }
 
 // bhv: authoidc013
-func TestOpenIdConnectAuthenticator_GetAuthHeadersReturnsBearerAfterExchange(t *testing.T) {
+func TestOpenIdConnectAuthenticator_TheAuthHeadersCarryTheBearerTokenAfterACodeExchange(t *testing.T) {
 	t.Parallel()
 	client := &fakeOIDCClient{
 		responses: []fakeOIDCResponse{
@@ -898,7 +898,7 @@ func TestOpenIdConnectAuthenticator_ConcurrentCallersOnAColdAuthenticatorShareOn
 // leaves when its own context ends, and the session is read and changed without
 // waiting for the discovery endpoint.
 // bhv: langgo140
-func TestOpenIdConnectAuthenticator_AWaitingCallLeavesWhenItsContextEndsAndTheSessionIsNotHeldByTheDiscoveryRequest(t *testing.T) {
+func TestOpenIdConnectAuthenticator_ACallWaitingForDiscoveryLeavesWhenItsOwnCancellationFires(t *testing.T) {
 	t.Parallel()
 	client := &gatedOIDCClient{entered: make(chan struct{}), gate: make(chan struct{})}
 	authObj := createOpenIdConnectAuthenticator()
@@ -1620,5 +1620,99 @@ func TestOpenIdConnectAuthenticator_ATokenRestoredBeforeDiscoveryAuthenticatesWi
 	}
 	if _, err := authObj.AuthHeadersOrError(); !errors.Is(err, oauth.ErrAuthCodeNotExchanged) {
 		t.Errorf("expected ErrAuthCodeNotExchanged, got %v", err)
+	}
+}
+
+func TestOpenIdConnectAuthenticator_TheOpenIDConnectAuthenticatorIsSafeUnderConcurrentUse(t *testing.T) {
+	t.Parallel()
+	client := &gatedOIDCClient{entered: make(chan struct{}), gate: make(chan struct{})}
+	close(client.gate)
+	authObj := createOpenIdConnectAuthenticator()
+	authObj.SetApiClient(client)
+
+	var wg sync.WaitGroup
+	errs := make(chan error, 3)
+	for _, state := range []string{"a", "b", "c"} {
+		wg.Add(1)
+		go func(state string) {
+			defer wg.Done()
+			url, err := authObj.BuildAuthorizationURL(state)
+			if err != nil {
+				errs <- err
+				return
+			}
+			if !strings.HasPrefix(url, "https://auth.example.com/authorize?") {
+				errs <- fmt.Errorf("expected the authorization URL, got %s", url)
+			}
+		}(state)
+	}
+	wg.Wait()
+	close(errs)
+
+	for err := range errs {
+		t.Errorf("unexpected error: %v", err)
+	}
+	if got := atomic.LoadInt32(&client.getCount); got != 1 {
+		t.Errorf("expected one discovery request for concurrent calls, got %d", got)
+	}
+}
+
+// cancellableExchangeClient answers discovery at once and holds the token request
+// until its context ends, so a test can cancel the exchange while it is in flight.
+type cancellableExchangeClient struct {
+	getCount int32
+	posted   chan struct{}
+}
+
+func (c *cancellableExchangeClient) SendRequest(method, url string, headers map[string]string, body any) (*auth.ApiHttpResponse, error) {
+	return c.SendRequestWithOptions(method, url, headers, body, nil)
+}
+
+func (c *cancellableExchangeClient) SendRequestWithOptions(method, url string, headers map[string]string, body any, opts *auth.RequestOptions) (*auth.ApiHttpResponse, error) {
+	if method == "GET" {
+		atomic.AddInt32(&c.getCount, 1)
+		return &auth.ApiHttpResponse{
+			StatusCode: 200,
+			Body:       `{"issuer":"https://auth.example.com","authorization_endpoint":"https://auth.example.com/authorize","token_endpoint":"https://auth.example.com/token"}`,
+		}, nil
+	}
+	select {
+	case c.posted <- struct{}{}:
+	default:
+	}
+	ctx := context.Background()
+	if opts != nil && opts.Context != nil {
+		ctx = opts.Context
+	}
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case <-time.After(5 * time.Second):
+		return nil, fmt.Errorf("the token request was never cancelled")
+	}
+}
+
+func TestOpenIdConnectAuthenticator_ACancelledCodeExchangeKeepsTheDiscoveryDocumentForLaterCalls(t *testing.T) {
+	t.Parallel()
+	client := &cancellableExchangeClient{posted: make(chan struct{}, 1)}
+	authObj := createOpenIdConnectAuthenticator()
+	authObj.SetApiClient(client)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	exchanged := make(chan error, 1)
+	go func() {
+		exchanged <- authObj.ExchangeCodeContext(ctx, "oidc-code")
+	}()
+	<-client.posted
+	cancel()
+	if err := <-exchanged; err == nil {
+		t.Error("expected the cancelled exchange to fail")
+	}
+
+	if _, err := authObj.BuildAuthorizationURL(""); err != nil {
+		t.Fatalf("expected the discovery document to survive the cancelled exchange, got %v", err)
+	}
+	if got := atomic.LoadInt32(&client.getCount); got != 1 {
+		t.Errorf("expected one discovery request across both calls, got %d", got)
 	}
 }

@@ -49,6 +49,38 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
   end
 
   describe "OAuth2PasswordAuthenticator" do
+    test "a password authenticator refuses a missing token url username or password" do
+      credentials = ["https://api.example.com", "my_client_id", "my_client_secret"]
+
+      for {arguments, arity} <- [
+            {credentials, 3},
+            {credentials ++ ["https://auth.example.com/token", "testuser"], 5}
+          ] do
+        assert_raise UndefinedFunctionError, ~r/OAuth2PasswordAuthenticator\.new\/#{arity}/, fn ->
+          apply(PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator, :new, arguments)
+        end
+      end
+
+      for {username, password, field} <- [
+            {nil, "testpass", "username"},
+            {"testuser", nil, "password"}
+          ] do
+        assert_raise ArgumentError,
+                     "Missing the credential '#{field}': pass it as an argument",
+                     fn ->
+                       PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.new(
+                         "https://api.example.com",
+                         "my_client_id",
+                         "my_client_secret",
+                         "https://auth.example.com/token",
+                         username,
+                         password,
+                         []
+                       )
+                     end
+      end
+    end
+
     @tag bhv: "authoauthtwoauthcode020"
     test "the password scheme wrapper sends the spec scopes and urls" do
       auth =

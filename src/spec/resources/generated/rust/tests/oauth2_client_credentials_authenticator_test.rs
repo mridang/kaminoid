@@ -401,6 +401,36 @@ async fn scheme_wrapper_sends_the_spec_scopes_to_the_spec_token_url() {
     );
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn the_scheme_wrapper_sends_the_declared_scopes_to_the_declared_token_url() {
+    let client = Arc::new(FakeApiClient::new());
+    client.enqueue(r#"{"access_token":"tok1","expires_in":3600}"#, 200);
+
+    let mut auth = MachineAuthClientCredentialsAuthenticator::new(
+        "https://api.example.com",
+        Some("my-client-id"),
+        Some("my-client-secret"),
+    )
+    .unwrap();
+    auth.as_http_aware_mut()
+        .expect("http aware")
+        .set_api_client(client.clone());
+
+    auth.auth_headers().await;
+
+    assert_eq!(
+        client.last_url().as_deref(),
+        Some("https://auth.example.com/oauth/token")
+    );
+    let body = client.last_body().expect("should have body");
+    assert!(
+        body.split('&')
+            .any(|pair| pair == "scope=pets%3Aread+pets%3Awrite"),
+        "token request body: {}",
+        body
+    );
+}
+
 #[test]
 /* bhv: auth016 */
 fn every_debug_or_repr_form_of_an_authenticator_masks_its_secrets_and_names_its_own_type() {
@@ -635,6 +665,30 @@ async fn a_non_success_token_response_surfaces_as_an_oauth2_server_error_with_st
         "{}",
         server.raw_body()
     );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_non_success_token_response_surfaces_as_an_oauth_server_error_with_its_status_and_raw_body(
+) {
+    let client = Arc::new(FakeApiClient::new());
+    client.enqueue("oops", 500);
+
+    let mut auth = create_authenticator();
+    auth.set_api_client(client.clone());
+
+    let err = auth
+        .try_auth_headers()
+        .await
+        .expect_err("a 500 token response must fail");
+    let server = err
+        .downcast_ref::<petstore::errors::oauth2_server_exception::OAuth2ServerException>()
+        .expect("the failure must be an OAuth2ServerException");
+    assert_eq!(server.status_code(), 500);
+    assert!(
+        server.code().is_none(),
+        "a non-JSON body carries no error code"
+    );
+    assert_eq!(server.raw_body(), "oops");
 }
 
 /// A transport failure during the token request reaches the caller with its own message, not a rewrapped one.

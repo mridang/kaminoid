@@ -288,8 +288,8 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
     /* Tests/Spec is where hand-written specs are kept, so the test target must
      * compile and run them; only the fixture data is left out of it. */
     // bhv: langswift020
-    @Test("the spec directory is part of the test target so its files ship with the test run")
-    func testTheSpecDirectoryIsPartOfTheTestTargetSoItsFilesShipWithTheTestRun() throws {
+    @Test("the generated project runs its hand-written spec directory together with its tests")
+    func testTheGeneratedProjectRunsItsHandWrittenSpecDirectoryTogetherWithItsTests() throws {
         let manifest = try String(
             contentsOf: URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
                 .appendingPathComponent("Package.swift"),
@@ -396,8 +396,8 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
     }
 
     // bhv: langswift021
-    @Test("a token provider is called before every request and takes precedence over the environment")
-    func testATokenProviderIsCalledBeforeEveryRequestAndTakesPrecedenceOverTheEnvironment() async throws {
+    @Test("a token provider is called for every request and wins over the environment token")
+    func testATokenProviderIsCalledForEveryRequestAndWinsOverTheEnvironmentToken() async throws {
         let counter = TokenCounter()
         let client = try environmentClient(
             host: "https://explicit.example.com", tokenProvider: { counter.next() },
@@ -549,6 +549,16 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
         }
     }
 
+    @Test("each security scheme credential is optional and is passed only by its name")
+    func testEachSecuritySchemeCredentialIsOptionalAndIsPassedOnlyByItsName() throws {
+        /* The compiler refuses a credential given without its label; each one may be left out or be nil. */
+        let withoutCredentials = try {{clientClassName}}(host: "https://api.example.com")
+        withoutCredentials.close()
+{{#decided.clientClientSchemes}}
+        try {{clientClassName}}(host: "https://api.example.com", {{{argName}}}: nil).close()
+{{/decided.clientClientSchemes}}
+    }
+
     // bhv: authscheme001
     @Test("a scheme reads its own credential variables from the environment")
     func testASchemeReadsItsOwnCredentialVariablesFromTheEnvironment() throws {
@@ -663,6 +673,36 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
         let request = try #require(server.requests.last)
         #expect(request.target == "/pet/1")
         #expect(request.header("Authorization") == "Bearer scheme-token")
+    }
+
+    @Test("each operation sends the credential of its own scheme")
+    func testEachOperationSendsTheCredentialOfItsOwnScheme() async throws {
+        let server = try itemServer()
+        defer { server.stop() }
+        let host = server.origin
+        let client = try schemeClient(
+            host: host, petStoreBearer: try BearerAuthenticator(host: host, token: "bearer-token"))
+        defer { client.close() }
+
+        _ = try await client.pet.addPet(pet: Pet(name: "Fido", photoUrls: []))
+
+        let request = try #require(server.requests.last)
+        #expect(request.header("Authorization") == "Bearer bearer-token")
+    }
+
+    @Test("a cancel signal set on the client or on a call cancels the same in flight request")
+    func testACancelSignalSetOnTheClientOrOnACallCancelsTheSameInFlightRequest() throws {
+        let cancellation = CancellationToken()
+        let transport = try TransportOptionsBuilder().cancellationToken(cancellation).build()
+        let authenticator = try BearerAuthenticator(host: "https://api.example.com", token: "test-token")
+
+        let client = try {{clientClassName}}(
+            host: "https://api.example.com", petStoreBearer: authenticator, transportOptions: transport)
+
+        _ = try {{clientClassName}}.withToken(
+            host: "https://api.example.com", accessToken: "test-token", transportOptions: transport)
+        _ = try {{clientClassName}}.withAuthenticator(authenticator, transportOptions: transport)
+        client.close()
     }
 
     /* addPet accepts apiKeyHeader first and petStoreBearer second, so a client
@@ -865,6 +905,36 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
 {{#swiftClient.schemeWrappers}}
         #expect(declared.contains { ObjectIdentifier($0) == ObjectIdentifier({{className}}.self) })
 {{/swiftClient.schemeWrappers}}
+    }
+
+    @Test("every scheme authenticator is exported from the package entry point and builds on its base authenticator")
+    func testEverySchemeAuthenticatorIsExportedFromThePackageEntryPointAndBuildsOnItsBaseAuthenticator() {
+        let wrappers: [(BaseAuthenticator.Type, @Sendable (BaseAuthenticator.Type) -> Bool)] = [
+            (ApiKeyHeaderAuthenticator.self, { $0 is ApiKeyAuthenticator.Type }),
+            (ApiKeyQueryAuthenticator.self, { $0 is ApiKeyAuthenticator.Type }),
+            (ApiKeySchemeAuthenticator.self, { $0 is ApiKeyAuthenticator.Type }),
+            (InternalApiKeyAuthenticator.self, { $0 is ApiKeyAuthenticator.Type }),
+            (SessionCookieAuthenticator.self, { $0 is ApiKeyAuthenticator.Type }),
+            (AdminBasicAuthenticator.self, { $0 is BasicAuthenticator.Type }),
+            (PetStoreBasicAuthenticator.self, { $0 is BasicAuthenticator.Type }),
+            (PetStoreBearerAuthenticator.self, { $0 is BearerAuthenticator.Type }),
+            (ServiceTokenAuthenticator.self, { $0 is BearerAuthenticator.Type }),
+            (ArchiveDigestAuthenticator.self, { $0 is DigestAuthenticator.Type }),
+            (DeviceAuthDeviceAuthorizationAuthenticator.self, { $0 is OAuth2DeviceAuthorizationAuthenticator.Type }),
+            (MachineAuthClientCredentialsAuthenticator.self, { $0 is OAuth2ClientCredentialsAuthenticator.Type }),
+            (PartnerAuthClientCredentialsAuthenticator.self, { $0 is OAuth2ClientCredentialsAuthenticator.Type }),
+            (AdoptionClientAuthClientCredentialsAuthenticator.self, { $0 is OAuth2ClientCredentialsAuthenticator.Type }),
+            (UserAuthAuthorizationCodeAuthenticator.self, { $0 is OAuth2AuthorizationCodeAuthenticator.Type }),
+            (AdoptionAuthAuthorizationCodeAuthenticator.self, { $0 is OAuth2AuthorizationCodeAuthenticator.Type }),
+            (PkceAuthAuthorizationCodeAuthenticator.self, { $0 is OAuth2AuthorizationCodeAuthenticator.Type }),
+            (BrowserAuthImplicitAuthenticator.self, { $0 is OAuth2ImplicitAuthenticator.Type }),
+            (PkceAuthImplicitAuthenticator.self, { $0 is OAuth2ImplicitAuthenticator.Type }),
+            (LegacyAuthPasswordAuthenticator.self, { $0 is OAuth2PasswordAuthenticator.Type }),
+            (SsoAuthAuthenticator.self, { $0 is OpenIdConnectAuthenticator.Type }),
+        ]
+        for (wrapper, buildsOnItsBase) in wrappers {
+            #expect(buildsOnItsBase(wrapper), "\(wrapper)")
+        }
     }
 
     // MARK: - Call hook

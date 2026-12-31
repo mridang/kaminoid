@@ -17,9 +17,11 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 
+	petstore "petstore/pkg"
 	"petstore/pkg/auth"
 	"petstore/pkg/auth/oauth"
 )
@@ -2425,6 +2427,286 @@ func TestSchemeAuthenticator_ApiKeyHeaderAuthenticatorAnAPIKeyIsReadFromTheEnvir
 	requireSchemeApiKeyHeaderAuthenticatorCredentials(t, passed, schemeArgValue)
 }
 
+func TestSchemeAuthenticator_TheTextFormOfEachGeneratedAuthenticatorNamesItsOwnType(t *testing.T) {
+	t.Run("PetStoreBasicAuthenticator", func(t *testing.T) {
+		setSchemeEnvironment(t, schemePetStoreBasicAuthenticatorVariables, schemePetStoreBasicAuthenticatorFields, "", "")
+
+		a, err := auth.NewPetStoreBasicAuthenticator(schemeHost, "", "")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if text := a.String(); !strings.HasPrefix(text, "PetStoreBasicAuthenticator{") {
+			t.Errorf("expected the text form to name PetStoreBasicAuthenticator, got %q", text)
+		}
+	})
+	t.Run("AdminBasicAuthenticator", func(t *testing.T) {
+		setSchemeEnvironment(t, schemeAdminBasicAuthenticatorVariables, schemeAdminBasicAuthenticatorFields, "", "")
+
+		a, err := auth.NewAdminBasicAuthenticator(schemeHost, "", "")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if text := a.String(); !strings.HasPrefix(text, "AdminBasicAuthenticator{") {
+			t.Errorf("expected the text form to name AdminBasicAuthenticator, got %q", text)
+		}
+	})
+	t.Run("ArchiveDigestAuthenticator", func(t *testing.T) {
+		setSchemeEnvironment(t, schemeArchiveDigestAuthenticatorVariables, schemeArchiveDigestAuthenticatorFields, "", "")
+
+		a, err := auth.NewArchiveDigestAuthenticator(schemeHost, "", "")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if text := a.String(); !strings.HasPrefix(text, "ArchiveDigestAuthenticator{") {
+			t.Errorf("expected the text form to name ArchiveDigestAuthenticator, got %q", text)
+		}
+	})
+	t.Run("PetStoreBearerAuthenticator", func(t *testing.T) {
+		setSchemeEnvironment(t, schemePetStoreBearerAuthenticatorVariables, schemePetStoreBearerAuthenticatorFields, "", "")
+
+		a, err := auth.NewPetStoreBearerAuthenticator(schemeHost, "")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if text := a.String(); !strings.HasPrefix(text, "PetStoreBearerAuthenticator{") {
+			t.Errorf("expected the text form to name PetStoreBearerAuthenticator, got %q", text)
+		}
+	})
+	t.Run("ServiceTokenAuthenticator", func(t *testing.T) {
+		setSchemeEnvironment(t, schemeServiceTokenAuthenticatorVariables, schemeServiceTokenAuthenticatorFields, "", "")
+
+		a, err := auth.NewServiceTokenAuthenticator(schemeHost, "")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if text := a.String(); !strings.HasPrefix(text, "ServiceTokenAuthenticator{") {
+			t.Errorf("expected the text form to name ServiceTokenAuthenticator, got %q", text)
+		}
+	})
+	t.Run("ApiKeyHeaderAuthenticator", func(t *testing.T) {
+		setSchemeEnvironment(t, schemeApiKeyHeaderAuthenticatorVariables, schemeApiKeyHeaderAuthenticatorFields, "", "")
+
+		a, err := auth.NewApiKeyHeaderAuthenticator(schemeHost, "")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if text := a.String(); !strings.HasPrefix(text, "ApiKeyHeaderAuthenticator{") {
+			t.Errorf("expected the text form to name ApiKeyHeaderAuthenticator, got %q", text)
+		}
+	})
+	t.Run("InternalApiKeyAuthenticator", func(t *testing.T) {
+		setSchemeEnvironment(t, schemeInternalApiKeyAuthenticatorVariables, schemeInternalApiKeyAuthenticatorFields, "", "")
+
+		a, err := auth.NewInternalApiKeyAuthenticator(schemeHost, "")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if text := a.String(); !strings.HasPrefix(text, "InternalApiKeyAuthenticator{") {
+			t.Errorf("expected the text form to name InternalApiKeyAuthenticator, got %q", text)
+		}
+	})
+	t.Run("ApiKeyQueryAuthenticator", func(t *testing.T) {
+		setSchemeEnvironment(t, schemeApiKeyQueryAuthenticatorVariables, schemeApiKeyQueryAuthenticatorFields, "", "")
+
+		a, err := auth.NewApiKeyQueryAuthenticator(schemeHost, "")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if text := a.String(); !strings.HasPrefix(text, "ApiKeyQueryAuthenticator{") {
+			t.Errorf("expected the text form to name ApiKeyQueryAuthenticator, got %q", text)
+		}
+	})
+	t.Run("SessionCookieAuthenticator", func(t *testing.T) {
+		setSchemeEnvironment(t, schemeSessionCookieAuthenticatorVariables, schemeSessionCookieAuthenticatorFields, "", "")
+
+		a, err := auth.NewSessionCookieAuthenticator(schemeHost, "")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if text := a.String(); !strings.HasPrefix(text, "SessionCookieAuthenticator{") {
+			t.Errorf("expected the text form to name SessionCookieAuthenticator, got %q", text)
+		}
+	})
+	t.Run("ApiKeySchemeAuthenticator", func(t *testing.T) {
+		setSchemeEnvironment(t, schemeApiKeySchemeAuthenticatorVariables, schemeApiKeySchemeAuthenticatorFields, "", "")
+
+		a, err := auth.NewApiKeySchemeAuthenticator(schemeHost, "")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if text := a.String(); !strings.HasPrefix(text, "ApiKeySchemeAuthenticator{") {
+			t.Errorf("expected the text form to name ApiKeySchemeAuthenticator, got %q", text)
+		}
+	})
+	t.Run("MachineAuthClientCredentialsAuthenticator", func(t *testing.T) {
+		setSchemeEnvironment(t, schemeMachineAuthClientCredentialsAuthenticatorVariables, schemeMachineAuthClientCredentialsAuthenticatorFields, "", "")
+
+		a, err := oauth.NewMachineAuthClientCredentialsAuthenticator(schemeHost, "", "")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if text := a.String(); !strings.HasPrefix(text, "MachineAuthClientCredentialsAuthenticator{") {
+			t.Errorf("expected the text form to name MachineAuthClientCredentialsAuthenticator, got %q", text)
+		}
+	})
+	t.Run("LegacyAuthPasswordAuthenticator", func(t *testing.T) {
+		setSchemeEnvironment(t, schemeLegacyAuthPasswordAuthenticatorVariables, schemeLegacyAuthPasswordAuthenticatorFields, "", "")
+
+		a, err := oauth.NewLegacyAuthPasswordAuthenticator(schemeHost, "", "", "", "")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if text := a.String(); !strings.HasPrefix(text, "LegacyAuthPasswordAuthenticator{") {
+			t.Errorf("expected the text form to name LegacyAuthPasswordAuthenticator, got %q", text)
+		}
+	})
+	t.Run("UserAuthAuthorizationCodeAuthenticator", func(t *testing.T) {
+		setSchemeEnvironment(t, schemeUserAuthAuthorizationCodeAuthenticatorVariables, schemeUserAuthAuthorizationCodeAuthenticatorFields, "", "")
+
+		a, err := oauth.NewUserAuthAuthorizationCodeAuthenticator(schemeHost, "", "", "")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if text := a.String(); !strings.HasPrefix(text, "UserAuthAuthorizationCodeAuthenticator{") {
+			t.Errorf("expected the text form to name UserAuthAuthorizationCodeAuthenticator, got %q", text)
+		}
+	})
+	t.Run("BrowserAuthImplicitAuthenticator", func(t *testing.T) {
+		setSchemeEnvironment(t, schemeBrowserAuthImplicitAuthenticatorVariables, schemeBrowserAuthImplicitAuthenticatorFields, "", "")
+
+		a, err := oauth.NewBrowserAuthImplicitAuthenticator(schemeHost, "")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if text := a.String(); !strings.HasPrefix(text, "BrowserAuthImplicitAuthenticator{") {
+			t.Errorf("expected the text form to name BrowserAuthImplicitAuthenticator, got %q", text)
+		}
+	})
+	t.Run("DeviceAuthDeviceAuthorizationAuthenticator", func(t *testing.T) {
+		setSchemeEnvironment(t, schemeDeviceAuthDeviceAuthorizationAuthenticatorVariables, schemeDeviceAuthDeviceAuthorizationAuthenticatorFields, "", "")
+
+		a, err := oauth.NewDeviceAuthDeviceAuthorizationAuthenticator(schemeHost, "")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if text := a.String(); !strings.HasPrefix(text, "DeviceAuthDeviceAuthorizationAuthenticator{") {
+			t.Errorf("expected the text form to name DeviceAuthDeviceAuthorizationAuthenticator, got %q", text)
+		}
+	})
+	t.Run("AdoptionAuthAuthorizationCodeAuthenticator", func(t *testing.T) {
+		setSchemeEnvironment(t, schemeAdoptionAuthAuthorizationCodeAuthenticatorVariables, schemeAdoptionAuthAuthorizationCodeAuthenticatorFields, "", "")
+
+		a, err := oauth.NewAdoptionAuthAuthorizationCodeAuthenticator(schemeHost, "", "", "")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if text := a.String(); !strings.HasPrefix(text, "AdoptionAuthAuthorizationCodeAuthenticator{") {
+			t.Errorf("expected the text form to name AdoptionAuthAuthorizationCodeAuthenticator, got %q", text)
+		}
+	})
+	t.Run("PkceAuthAuthorizationCodeAuthenticator", func(t *testing.T) {
+		setSchemeEnvironment(t, schemePkceAuthAuthorizationCodeAuthenticatorVariables, schemePkceAuthAuthorizationCodeAuthenticatorFields, "", "")
+
+		a, err := oauth.NewPkceAuthAuthorizationCodeAuthenticator(schemeHost, "", "", "")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if text := a.String(); !strings.HasPrefix(text, "PkceAuthAuthorizationCodeAuthenticator{") {
+			t.Errorf("expected the text form to name PkceAuthAuthorizationCodeAuthenticator, got %q", text)
+		}
+	})
+	t.Run("AdoptionClientAuthClientCredentialsAuthenticator", func(t *testing.T) {
+		setSchemeEnvironment(t, schemeAdoptionClientAuthClientCredentialsAuthenticatorVariables, schemeAdoptionClientAuthClientCredentialsAuthenticatorFields, "", "")
+
+		a, err := oauth.NewAdoptionClientAuthClientCredentialsAuthenticator(schemeHost, "", "")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if text := a.String(); !strings.HasPrefix(text, "AdoptionClientAuthClientCredentialsAuthenticator{") {
+			t.Errorf("expected the text form to name AdoptionClientAuthClientCredentialsAuthenticator, got %q", text)
+		}
+	})
+	t.Run("SsoAuthAuthenticator", func(t *testing.T) {
+		setSchemeEnvironment(t, schemeSsoAuthAuthenticatorVariables, schemeSsoAuthAuthenticatorFields, "", "")
+
+		a, err := oauth.NewSsoAuthAuthenticator(schemeHost, "", "", "")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if text := a.String(); !strings.HasPrefix(text, "SsoAuthAuthenticator{") {
+			t.Errorf("expected the text form to name SsoAuthAuthenticator, got %q", text)
+		}
+	})
+	t.Run("PartnerAuthClientCredentialsAuthenticator", func(t *testing.T) {
+		setSchemeEnvironment(t, schemePartnerAuthClientCredentialsAuthenticatorVariables, schemePartnerAuthClientCredentialsAuthenticatorFields, "", "")
+
+		a, err := oauth.NewPartnerAuthClientCredentialsAuthenticator(schemeHost, "", "")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if text := a.String(); !strings.HasPrefix(text, "PartnerAuthClientCredentialsAuthenticator{") {
+			t.Errorf("expected the text form to name PartnerAuthClientCredentialsAuthenticator, got %q", text)
+		}
+	})
+}
+
+func TestSchemeAuthenticator_ApiKeyHeaderAuthenticatorTheEnvironmentVariableIsReadOnceAtConstruction(t *testing.T) {
+	setSchemeEnvironment(t, schemeApiKeyHeaderAuthenticatorVariables, schemeApiKeyHeaderAuthenticatorFields, "", "")
+
+	a, err := auth.NewApiKeyHeaderAuthenticator(schemeHost, "")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	t.Setenv(schemeApiKeyHeaderAuthenticatorVariables[0], "changed-after-build")
+
+	requireSchemeApiKeyHeaderAuthenticatorCredentials(t, a, schemeEnvValue)
+}
+
+func TestSchemeAuthenticator_AnExplicitAPIKeyWinsOverTheEnvironmentVariableAndAKeyProviderCanSupplyTheKey(t *testing.T) {
+	setSchemeEnvironment(t, schemeApiKeyHeaderAuthenticatorVariables, schemeApiKeyHeaderAuthenticatorFields, "", "")
+
+	explicit, err := auth.NewApiKeyHeaderAuthenticator(schemeHost, schemeArgValue("apiKey"))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	requireSchemeApiKeyHeaderAuthenticatorCredentials(t, explicit, schemeArgValue)
+
+	fromEnvironment, err := auth.NewApiKeyHeaderAuthenticator(schemeHost, "")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	requireSchemeApiKeyHeaderAuthenticatorCredentials(t, fromEnvironment, schemeEnvValue)
+
+	provider := func(context.Context) (string, error) { return "from-provider", nil }
+	provided, err := auth.NewApiKeyAuthenticatorWithProvider(schemeHost, "api_key", provider, auth.ApiKeyLocationQuery)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	query, err := provided.QueryParamsOrErrorContext(context.Background())
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got := query["api_key"]; got != "from-provider" {
+		t.Errorf("expected the provided key, got %q", got)
+	}
+}
+
+func TestSchemeAuthenticator_PetStoreBasicAuthenticatorEachCredentialFieldTakesItsPassedValueOrElseItsOwnEnvironmentVariable(t *testing.T) {
+	setSchemeEnvironment(t, schemePetStoreBasicAuthenticatorVariables, schemePetStoreBasicAuthenticatorFields, "", "")
+
+	a, err := auth.NewPetStoreBasicAuthenticator(schemeHost, schemeArgValue("username"), "")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	requireSchemePetStoreBasicAuthenticatorCredentials(t, a, func(field string) string {
+		if field == "username" {
+			return schemeArgValue(field)
+		}
+		return schemeEnvValue(field)
+	})
+}
+
 // No per-scheme wrapper prints its key in its default string form.
 // bhv: authapikey025
 func TestSchemeAuthenticator_GeneratedAPIKeySchemeWrappersMaskTheKeyInTheirDebugOutput(t *testing.T) {
@@ -2527,7 +2809,7 @@ func TestSchemeAuthenticator_SsoAuthAuthenticator_AnEmptySsoAuthCredentialVariab
 }
 
 // bhv: langgo116
-func TestSchemeAuthenticator_EachPerSchemeAuthenticatorFailsNamingAVariableThatIsEmptyOrUnset(t *testing.T) {
+func TestSchemeAuthenticator_ASchemeAuthenticatorFailsAtConstructionNamingItsVariableWhenItIsEmpty(t *testing.T) {
 
 	t.Run("ArchiveDigestAuthenticator", schemeArchiveDigestAuthenticatorFailsNamingVariable)
 
@@ -2758,6 +3040,36 @@ func TestSchemeAuthenticator_ExplicitArgumentsNeedNoEnvironment(t *testing.T) {
 
 }
 
+func TestSchemeAuthenticator_ABearerSchemeWrapperUsesAPassedTokenProviderEvenWhenTheEnvironmentHoldsAToken(t *testing.T) {
+
+	t.Run("PetStoreBearerAuthenticator", func(t *testing.T) {
+		setSchemeEnvironment(t, schemePetStoreBearerAuthenticatorVariables, schemePetStoreBearerAuthenticatorFields, "", "")
+
+		a, err := auth.NewPetStoreBearerAuthenticatorWithProvider(schemeHost, schemeTokenFrom("from-provider"))
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+
+		if got, want := a.AuthHeaders()["Authorization"], "Bearer from-provider"; got != want {
+			t.Errorf("expected %q, got %q", want, got)
+		}
+	})
+
+	t.Run("ServiceTokenAuthenticator", func(t *testing.T) {
+		setSchemeEnvironment(t, schemeServiceTokenAuthenticatorVariables, schemeServiceTokenAuthenticatorFields, "", "")
+
+		a, err := auth.NewServiceTokenAuthenticatorWithProvider(schemeHost, schemeTokenFrom("from-provider"))
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+
+		if got, want := a.AuthHeaders()["Authorization"], "Bearer from-provider"; got != want {
+			t.Errorf("expected %q, got %q", want, got)
+		}
+	})
+
+}
+
 // bhv: lifecycle025
 func TestSchemeAuthenticator_PetStoreBearerAuthenticatorReadsTheEnvironmentOnceWhenTheAuthenticatorIsBuilt(t *testing.T) {
 	schemePetStoreBearerAuthenticatorReadsTheEnvironmentOnce(t)
@@ -2825,5 +3137,218 @@ func TestSchemeAuthenticator_ServiceTokenAuthenticatorAnAuthenticatorWithNoCrede
 func TestSchemeAuthenticator_MachineAuthClientCredentialsAuthenticatorASchemeThatDeclaresAMetadataURLExposesItAsAConstantOnItsWrapper(t *testing.T) {
 	if got := oauth.MachineAuthClientCredentialsAuthenticatorMetadataURL; got != "https://auth.example.com/.well-known/oauth-authorization-server" {
 		t.Errorf("MachineAuthClientCredentialsAuthenticatorMetadataURL = %q, want %q", got, "https://auth.example.com/.well-known/oauth-authorization-server")
+	}
+}
+
+func TestSchemeAuthenticator_WhenACredentialIsFoundNowhereTheMissingCredentialErrorNamesTheVariableThatShouldHaveSuppliedIt(t *testing.T) {
+	for _, variable := range schemePetStoreBasicAuthenticatorVariables {
+		t.Run("PetStoreBasicAuthenticator/"+variable, func(t *testing.T) {
+			setSchemeEnvironment(t, schemePetStoreBasicAuthenticatorVariables, schemePetStoreBasicAuthenticatorFields, variable, "unset")
+
+			_, err := auth.NewPetStoreBasicAuthenticator(schemeHost, "", "")
+
+			requireMissingCredential(t, err, "was passed and "+variable+" is not set")
+		})
+	}
+	for _, variable := range schemeAdminBasicAuthenticatorVariables {
+		t.Run("AdminBasicAuthenticator/"+variable, func(t *testing.T) {
+			setSchemeEnvironment(t, schemeAdminBasicAuthenticatorVariables, schemeAdminBasicAuthenticatorFields, variable, "unset")
+
+			_, err := auth.NewAdminBasicAuthenticator(schemeHost, "", "")
+
+			requireMissingCredential(t, err, "was passed and "+variable+" is not set")
+		})
+	}
+	for _, variable := range schemeArchiveDigestAuthenticatorVariables {
+		t.Run("ArchiveDigestAuthenticator/"+variable, func(t *testing.T) {
+			setSchemeEnvironment(t, schemeArchiveDigestAuthenticatorVariables, schemeArchiveDigestAuthenticatorFields, variable, "unset")
+
+			_, err := auth.NewArchiveDigestAuthenticator(schemeHost, "", "")
+
+			requireMissingCredential(t, err, "was passed and "+variable+" is not set")
+		})
+	}
+	for _, variable := range schemePetStoreBearerAuthenticatorVariables {
+		t.Run("PetStoreBearerAuthenticator/"+variable, func(t *testing.T) {
+			setSchemeEnvironment(t, schemePetStoreBearerAuthenticatorVariables, schemePetStoreBearerAuthenticatorFields, variable, "unset")
+
+			_, err := auth.NewPetStoreBearerAuthenticator(schemeHost, "")
+
+			requireMissingCredential(t, err, "was passed and "+variable+" is not set")
+		})
+	}
+	for _, variable := range schemeServiceTokenAuthenticatorVariables {
+		t.Run("ServiceTokenAuthenticator/"+variable, func(t *testing.T) {
+			setSchemeEnvironment(t, schemeServiceTokenAuthenticatorVariables, schemeServiceTokenAuthenticatorFields, variable, "unset")
+
+			_, err := auth.NewServiceTokenAuthenticator(schemeHost, "")
+
+			requireMissingCredential(t, err, "was passed and "+variable+" is not set")
+		})
+	}
+	for _, variable := range schemeApiKeyHeaderAuthenticatorVariables {
+		t.Run("ApiKeyHeaderAuthenticator/"+variable, func(t *testing.T) {
+			setSchemeEnvironment(t, schemeApiKeyHeaderAuthenticatorVariables, schemeApiKeyHeaderAuthenticatorFields, variable, "unset")
+
+			_, err := auth.NewApiKeyHeaderAuthenticator(schemeHost, "")
+
+			requireMissingCredential(t, err, "was passed and "+variable+" is not set")
+		})
+	}
+	for _, variable := range schemeInternalApiKeyAuthenticatorVariables {
+		t.Run("InternalApiKeyAuthenticator/"+variable, func(t *testing.T) {
+			setSchemeEnvironment(t, schemeInternalApiKeyAuthenticatorVariables, schemeInternalApiKeyAuthenticatorFields, variable, "unset")
+
+			_, err := auth.NewInternalApiKeyAuthenticator(schemeHost, "")
+
+			requireMissingCredential(t, err, "was passed and "+variable+" is not set")
+		})
+	}
+	for _, variable := range schemeApiKeyQueryAuthenticatorVariables {
+		t.Run("ApiKeyQueryAuthenticator/"+variable, func(t *testing.T) {
+			setSchemeEnvironment(t, schemeApiKeyQueryAuthenticatorVariables, schemeApiKeyQueryAuthenticatorFields, variable, "unset")
+
+			_, err := auth.NewApiKeyQueryAuthenticator(schemeHost, "")
+
+			requireMissingCredential(t, err, "was passed and "+variable+" is not set")
+		})
+	}
+	for _, variable := range schemeSessionCookieAuthenticatorVariables {
+		t.Run("SessionCookieAuthenticator/"+variable, func(t *testing.T) {
+			setSchemeEnvironment(t, schemeSessionCookieAuthenticatorVariables, schemeSessionCookieAuthenticatorFields, variable, "unset")
+
+			_, err := auth.NewSessionCookieAuthenticator(schemeHost, "")
+
+			requireMissingCredential(t, err, "was passed and "+variable+" is not set")
+		})
+	}
+	for _, variable := range schemeApiKeySchemeAuthenticatorVariables {
+		t.Run("ApiKeySchemeAuthenticator/"+variable, func(t *testing.T) {
+			setSchemeEnvironment(t, schemeApiKeySchemeAuthenticatorVariables, schemeApiKeySchemeAuthenticatorFields, variable, "unset")
+
+			_, err := auth.NewApiKeySchemeAuthenticator(schemeHost, "")
+
+			requireMissingCredential(t, err, "was passed and "+variable+" is not set")
+		})
+	}
+	for _, variable := range schemeMachineAuthClientCredentialsAuthenticatorVariables {
+		t.Run("MachineAuthClientCredentialsAuthenticator/"+variable, func(t *testing.T) {
+			setSchemeEnvironment(t, schemeMachineAuthClientCredentialsAuthenticatorVariables, schemeMachineAuthClientCredentialsAuthenticatorFields, variable, "unset")
+
+			_, err := oauth.NewMachineAuthClientCredentialsAuthenticator(schemeHost, "", "")
+
+			requireMissingCredential(t, err, "was passed and "+variable+" is not set")
+		})
+	}
+	for _, variable := range schemeLegacyAuthPasswordAuthenticatorVariables {
+		t.Run("LegacyAuthPasswordAuthenticator/"+variable, func(t *testing.T) {
+			setSchemeEnvironment(t, schemeLegacyAuthPasswordAuthenticatorVariables, schemeLegacyAuthPasswordAuthenticatorFields, variable, "unset")
+
+			_, err := oauth.NewLegacyAuthPasswordAuthenticator(schemeHost, "", "", "", "")
+
+			requireMissingCredential(t, err, "was passed and "+variable+" is not set")
+		})
+	}
+	for _, variable := range schemeUserAuthAuthorizationCodeAuthenticatorVariables {
+		t.Run("UserAuthAuthorizationCodeAuthenticator/"+variable, func(t *testing.T) {
+			setSchemeEnvironment(t, schemeUserAuthAuthorizationCodeAuthenticatorVariables, schemeUserAuthAuthorizationCodeAuthenticatorFields, variable, "unset")
+
+			_, err := oauth.NewUserAuthAuthorizationCodeAuthenticator(schemeHost, "", "", "")
+
+			requireMissingCredential(t, err, "was passed and "+variable+" is not set")
+		})
+	}
+	for _, variable := range schemeBrowserAuthImplicitAuthenticatorVariables {
+		t.Run("BrowserAuthImplicitAuthenticator/"+variable, func(t *testing.T) {
+			setSchemeEnvironment(t, schemeBrowserAuthImplicitAuthenticatorVariables, schemeBrowserAuthImplicitAuthenticatorFields, variable, "unset")
+
+			_, err := oauth.NewBrowserAuthImplicitAuthenticator(schemeHost, "")
+
+			requireMissingCredential(t, err, "was passed and "+variable+" is not set")
+		})
+	}
+	for _, variable := range schemeDeviceAuthDeviceAuthorizationAuthenticatorVariables {
+		t.Run("DeviceAuthDeviceAuthorizationAuthenticator/"+variable, func(t *testing.T) {
+			setSchemeEnvironment(t, schemeDeviceAuthDeviceAuthorizationAuthenticatorVariables, schemeDeviceAuthDeviceAuthorizationAuthenticatorFields, variable, "unset")
+
+			_, err := oauth.NewDeviceAuthDeviceAuthorizationAuthenticator(schemeHost, "")
+
+			requireMissingCredential(t, err, "was passed and "+variable+" is not set")
+		})
+	}
+	for _, variable := range schemeAdoptionAuthAuthorizationCodeAuthenticatorVariables {
+		t.Run("AdoptionAuthAuthorizationCodeAuthenticator/"+variable, func(t *testing.T) {
+			setSchemeEnvironment(t, schemeAdoptionAuthAuthorizationCodeAuthenticatorVariables, schemeAdoptionAuthAuthorizationCodeAuthenticatorFields, variable, "unset")
+
+			_, err := oauth.NewAdoptionAuthAuthorizationCodeAuthenticator(schemeHost, "", "", "")
+
+			requireMissingCredential(t, err, "was passed and "+variable+" is not set")
+		})
+	}
+	for _, variable := range schemePkceAuthAuthorizationCodeAuthenticatorVariables {
+		t.Run("PkceAuthAuthorizationCodeAuthenticator/"+variable, func(t *testing.T) {
+			setSchemeEnvironment(t, schemePkceAuthAuthorizationCodeAuthenticatorVariables, schemePkceAuthAuthorizationCodeAuthenticatorFields, variable, "unset")
+
+			_, err := oauth.NewPkceAuthAuthorizationCodeAuthenticator(schemeHost, "", "", "")
+
+			requireMissingCredential(t, err, "was passed and "+variable+" is not set")
+		})
+	}
+	for _, variable := range schemeAdoptionClientAuthClientCredentialsAuthenticatorVariables {
+		t.Run("AdoptionClientAuthClientCredentialsAuthenticator/"+variable, func(t *testing.T) {
+			setSchemeEnvironment(t, schemeAdoptionClientAuthClientCredentialsAuthenticatorVariables, schemeAdoptionClientAuthClientCredentialsAuthenticatorFields, variable, "unset")
+
+			_, err := oauth.NewAdoptionClientAuthClientCredentialsAuthenticator(schemeHost, "", "")
+
+			requireMissingCredential(t, err, "was passed and "+variable+" is not set")
+		})
+	}
+	for _, variable := range schemeSsoAuthAuthenticatorVariables {
+		t.Run("SsoAuthAuthenticator/"+variable, func(t *testing.T) {
+			setSchemeEnvironment(t, schemeSsoAuthAuthenticatorVariables, schemeSsoAuthAuthenticatorFields, variable, "unset")
+
+			_, err := oauth.NewSsoAuthAuthenticator(schemeHost, "", "", "")
+
+			requireMissingCredential(t, err, "was passed and "+variable+" is not set")
+		})
+	}
+	for _, variable := range schemePartnerAuthClientCredentialsAuthenticatorVariables {
+		t.Run("PartnerAuthClientCredentialsAuthenticator/"+variable, func(t *testing.T) {
+			setSchemeEnvironment(t, schemePartnerAuthClientCredentialsAuthenticatorVariables, schemePartnerAuthClientCredentialsAuthenticatorFields, variable, "unset")
+
+			_, err := oauth.NewPartnerAuthClientCredentialsAuthenticator(schemeHost, "", "")
+
+			requireMissingCredential(t, err, "was passed and "+variable+" is not set")
+		})
+	}
+}
+
+func TestSchemeAuthenticator_EverySchemeAuthenticatorIsExportedFromThePackageEntryPointAndBuildsOnItsBaseAuthenticator(t *testing.T) {
+	for _, wrapper := range []reflect.Type{
+		reflect.TypeFor[auth.PetStoreBasicAuthenticator](),
+		reflect.TypeFor[auth.AdminBasicAuthenticator](),
+		reflect.TypeFor[auth.ArchiveDigestAuthenticator](),
+		reflect.TypeFor[auth.PetStoreBearerAuthenticator](),
+		reflect.TypeFor[auth.ServiceTokenAuthenticator](),
+		reflect.TypeFor[auth.ApiKeyHeaderAuthenticator](),
+		reflect.TypeFor[auth.InternalApiKeyAuthenticator](),
+		reflect.TypeFor[auth.ApiKeyQueryAuthenticator](),
+		reflect.TypeFor[auth.SessionCookieAuthenticator](),
+		reflect.TypeFor[auth.ApiKeySchemeAuthenticator](),
+		reflect.TypeFor[oauth.MachineAuthClientCredentialsAuthenticator](),
+		reflect.TypeFor[oauth.LegacyAuthPasswordAuthenticator](),
+		reflect.TypeFor[oauth.UserAuthAuthorizationCodeAuthenticator](),
+		reflect.TypeFor[oauth.BrowserAuthImplicitAuthenticator](),
+		reflect.TypeFor[oauth.DeviceAuthDeviceAuthorizationAuthenticator](),
+		reflect.TypeFor[oauth.AdoptionAuthAuthorizationCodeAuthenticator](),
+		reflect.TypeFor[oauth.PkceAuthAuthorizationCodeAuthenticator](),
+		reflect.TypeFor[oauth.AdoptionClientAuthClientCredentialsAuthenticator](),
+		reflect.TypeFor[oauth.SsoAuthAuthenticator](),
+		reflect.TypeFor[oauth.PartnerAuthClientCredentialsAuthenticator](),
+	} {
+		base := wrapper.Field(0)
+		if !base.Anonymous || !base.IsExported() || !base.Type.Implements(reflect.TypeFor[petstore.Authenticator]()) {
+			t.Errorf("expected %s to embed its base authenticator, got %s", wrapper, base.Type)
+		}
 	}
 }

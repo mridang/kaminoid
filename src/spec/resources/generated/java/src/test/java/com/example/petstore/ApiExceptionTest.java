@@ -15,6 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -133,6 +134,22 @@ class ApiExceptionTest {
   }
 
   @Test
+  @DisplayName(
+      "a typed error gives access to its status and message through each level of its family")
+  void aTypedErrorGivesAccessToItsStatusAndMessageThroughEachLevelOfItsFamily() {
+    BadRequestException badRequest = new BadRequestException("bad request", null, "{}", null);
+    ClientException clientError = badRequest;
+    ApiException apiError = clientError;
+
+    assertEquals(400, badRequest.getStatusCode());
+    assertEquals(400, clientError.getStatusCode());
+    assertEquals(400, apiError.getStatusCode());
+    assertEquals("bad request", badRequest.getMessage());
+    assertEquals("bad request", clientError.getMessage());
+    assertEquals("bad request", apiError.getMessage());
+  }
+
+  @Test
   @Tag("errors019")
   @DisplayName("an API error carries its status in its string form")
   void anApiErrorCarriesItsStatusInItsStringForm() {
@@ -200,6 +217,43 @@ class ApiExceptionTest {
         java.util.Objects.requireNonNull(ex.getResponseHeaders())
             .firstValue("set-cookie")
             .orElse(null));
+  }
+
+  @Test
+  @DisplayName(
+      "credential bearing header names are recognised in any letter case and ordinary names are"
+          + " not")
+  void credentialBearingHeaderNamesAreRecognisedInAnyLetterCaseAndOrdinaryNamesAreNot() {
+    for (String name :
+        java.util.List.of(
+            "Authorization",
+            "COOKIE",
+            "Proxy-Authorization",
+            "X-Tenant-Token",
+            "Api-Key",
+            "X-Client-Secret")) {
+      assertEquals("***", renderedHeader(name), name);
+    }
+    for (String name : java.util.List.of("X-Trace", "Accept", "Content-Type", "X-Request-ID")) {
+      assertEquals("v1", renderedHeader(name), name);
+    }
+  }
+
+  /** The value that the text form of an error shows for the header {@code name} holding "v1". */
+  private static String renderedHeader(String name) {
+    String text =
+        new ApiException(
+                401,
+                "no",
+                ApiHttpResponse.ResponseHeaders.of(Map.of(name, java.util.List.of("v1"))),
+                null)
+            .toString();
+    String prefix =
+        "no\nHTTP status code: 401\nResponse headers: {\""
+            + name.toLowerCase(java.util.Locale.ROOT)
+            + "\":\"";
+    assertTrue(text.startsWith(prefix), text);
+    return text.substring(prefix.length(), text.length() - 2);
   }
 
   @Test
@@ -321,6 +375,34 @@ class ApiExceptionTest {
     assertNotNull(typed);
     assertEquals(1L, typed.id);
     assertEquals("Cat", typed.name);
+  }
+
+  @Test
+  @DisplayName("a typed error is found by its client or server error family check")
+  void aTypedErrorIsFoundByItsClientOrServerErrorFamilyCheck() {
+    ApiException[] typed = {
+      new com.example.petstore.errors.UnauthorizedException(
+          "nope", ApiHttpResponse.ResponseHeaders.empty(), null, null),
+      new com.example.petstore.errors.ForbiddenException(
+          "denied", ApiHttpResponse.ResponseHeaders.empty(), null, null),
+      new com.example.petstore.errors.ConflictException(
+          "conflict", ApiHttpResponse.ResponseHeaders.empty(), null, null),
+      new com.example.petstore.errors.UnprocessableEntityException(
+          "unprocessable", ApiHttpResponse.ResponseHeaders.empty(), null, null),
+    };
+    int[] statuses = {401, 403, 409, 422};
+    for (int i = 0; i < typed.length; i++) {
+      assertInstanceOf(ClientException.class, typed[i]);
+      assertInstanceOf(ApiException.class, typed[i]);
+      assertEquals(statuses[i], typed[i].getStatusCode());
+    }
+  }
+
+  @Test
+  @DisplayName("a serialization error is not an API error")
+  void aSerializationErrorIsNotAnApiError() {
+    Throwable err = new SerializationException("failed");
+    assertFalse(err instanceof ApiException);
   }
 
   @Test
@@ -606,8 +688,9 @@ class ApiExceptionTest {
 
   @Test
   @Tag("langjava900")
-  @DisplayName("a serialization error is a runtime error under the SDK root")
-  void serializationErrorIsARuntimeErrorUnderTheSdkRoot() {
+  @DisplayName(
+      "a serialization error can be caught as the library's error type with a non empty message")
+  void aSerializationErrorCanBeCaughtAsTheLibrarysErrorTypeWithANonEmptyMessage() {
     // The serializer's failure type lives under the same branded root, so a
     // single catch on OpenAPIException covers serialization errors too.
     SerializationException ex = new SerializationException("bad json");
@@ -1194,6 +1277,17 @@ class ApiExceptionTest {
   }
 
   @Test
+  @DisplayName("the error factory for an unusable response is not part of the public surface")
+  void theErrorFactoryForAnUnusableResponseIsNotPartOfThePublicSurface() {
+    java.util.List<String> names =
+        java.util.Arrays.stream(ApiException.class.getMethods())
+            .map(java.lang.reflect.Method::getName)
+            .toList();
+    assertFalse(names.contains("forUnusableResponse"), names.toString());
+    assertFalse(names.contains("build"), names.toString());
+  }
+
+  @Test
   @Tag("errors065")
   @DisplayName("the error text cuts a long response body at 1 KiB and counts the bytes left out")
   void theErrorTextCutsALongResponseBodyAt1KiBAndCountsTheBytesLeftOut() {
@@ -1551,5 +1645,88 @@ class ApiExceptionTest {
     assertTrue(
         java.util.Arrays.stream(ApiException.class.getDeclaredMethods())
             .noneMatch(method -> method.getName().startsWith("set")));
+  }
+
+  @Test
+  @DisplayName("a request target is reduced to its path whether it is a full URL or a bare path")
+  void aRequestTargetIsReducedToItsPathWhetherItIsAFullUrlOrABarePath() {
+    assertEquals(
+        "/items/7",
+        ApiException.fromResponse("GET", "/items/7?x=1", 500, null, null).getRequestPath());
+    assertEquals(
+        "/a/b",
+        ApiException.fromResponse("GET", "https://h:8443/a/b?x=1", 500, null, null)
+            .getRequestPath());
+    assertEquals(
+        "/", ApiException.fromResponse("GET", "https://h?x=1", 500, null, null).getRequestPath());
+    assertEquals(
+        "/a", ApiException.fromResponse("GET", "/a#frag", 500, null, null).getRequestPath());
+  }
+
+  @Test
+  @DisplayName("every status-specific error keeps the cause it is given")
+  void everyStatusSpecificErrorKeepsTheCauseItIsGiven() {
+    IllegalStateException cause = new IllegalStateException("root cause");
+    for (ApiException error :
+        java.util.List.<ApiException>of(
+            new com.example.petstore.errors.BadRequestException("boom", null, null, null, cause),
+            new com.example.petstore.errors.UnauthorizedException("boom", null, null, null, cause),
+            new com.example.petstore.errors.PaymentRequiredException(
+                "boom", null, null, null, cause),
+            new com.example.petstore.errors.ForbiddenException("boom", null, null, null, cause),
+            new com.example.petstore.errors.NotFoundException("boom", null, null, null, cause),
+            new com.example.petstore.errors.MethodNotAllowedException(
+                "boom", null, null, null, cause),
+            new com.example.petstore.errors.RequestTimeoutException(
+                "boom", null, null, null, cause),
+            new com.example.petstore.errors.ConflictException("boom", null, null, null, cause),
+            new com.example.petstore.errors.GoneException("boom", null, null, null, cause),
+            new com.example.petstore.errors.PayloadTooLargeException(
+                "boom", null, null, null, cause),
+            new com.example.petstore.errors.UnsupportedMediaTypeException(
+                "boom", null, null, null, cause),
+            new com.example.petstore.errors.UnprocessableEntityException(
+                "boom", null, null, null, cause),
+            new com.example.petstore.errors.LockedException("boom", null, null, null, cause),
+            new com.example.petstore.errors.TooManyRequestsException(
+                "boom", null, null, null, cause),
+            new com.example.petstore.errors.NotImplementedException(
+                "boom", null, null, null, cause),
+            new com.example.petstore.errors.BadGatewayException("boom", null, null, null, cause),
+            new com.example.petstore.errors.ServiceUnavailableException(
+                "boom", null, null, null, cause),
+            new com.example.petstore.errors.GatewayTimeoutException(
+                "boom", null, null, null, cause),
+            new com.example.petstore.errors.InternalServerErrorException(
+                "boom", null, null, null, cause),
+            new com.example.petstore.errors.NetworkException("boom", cause),
+            new com.example.petstore.errors.NetworkTimeoutException("boom", cause))) {
+      assertSame(cause, error.getCause(), error.getClass().getSimpleName());
+    }
+  }
+
+  @Test
+  @DisplayName(
+      "an error from a response with no headers has an empty header collection rather than null")
+  void anErrorFromAResponseWithNoHeadersHasAnEmptyHeaderCollectionRatherThanNull() {
+    ApiException ex =
+        ApiException.fromResponse(
+            400, ApiHttpResponse.ResponseHeaders.empty(), "{\"error\":\"bad\"}");
+    assertNotNull(ex.getResponseHeaders());
+    assertTrue(Objects.requireNonNull(ex.getResponseHeaders()).isEmpty());
+  }
+
+  @Test
+  @DisplayName("headers from a received response are copied onto the error raised for it")
+  void headersFromAReceivedResponseAreCopiedOntoTheErrorRaisedForIt() {
+    ApiException ex =
+        ApiException.fromResponse(
+            400,
+            ApiHttpResponse.ResponseHeaders.of(
+                Map.of("content-type", java.util.List.of("application/json"))),
+            "{\"error\":\"bad\"}");
+    assertEquals(
+        "application/json",
+        Objects.requireNonNull(ex.getResponseHeaders()).firstValue("content-type").orElse(null));
   }
 }

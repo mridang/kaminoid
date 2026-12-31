@@ -65,8 +65,16 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticatorTest do
       end
     end
 
+    test "a client credentials authenticator refuses a missing token url" do
+      arguments = ["https://api.example.com", "my_client_id", "my_client_secret"]
+
+      assert_raise UndefinedFunctionError, ~r/OAuth2ClientCredentialsAuthenticator\.new\/3/, fn ->
+        apply(PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator, :new, arguments)
+      end
+    end
+
     @tag bhv: "langelixir017"
-    test "a scheme authenticator keeps the scopes the spec declares" do
+    test "the scheme wrapper sends the declared scopes to the declared token url" do
       auth =
         PetstoreClient.Auth.OAuth.MachineAuthClientCredentialsAuthenticator.new(
           "https://api.example.com",
@@ -76,6 +84,8 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticatorTest do
 
       assert auth.scopes |> Enum.map(&(&1 |> String.split(":") |> List.last())) |> Enum.sort() ==
                ["read", "write"]
+
+      assert auth.token_url == "https://auth.example.com/oauth/token"
     end
 
     @tag bhv: "authoauthtwoclientcred009"
@@ -241,6 +251,30 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticatorTest do
       assert_raise PetstoreClient.Errors.OAuth2ServerException, fn ->
         PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator.auth_headers(auth)
       end
+    end
+
+    test "a non success token response surfaces as an oauth server error with its status and raw body" do
+      fake_client =
+        FakeApiClient.new([
+          %PetstoreClient.ApiHttpResponse{status_code: 500, body: "oops"}
+        ])
+
+      auth = create_authenticator()
+
+      auth =
+        PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator.set_api_client(
+          auth,
+          fake_client
+        )
+
+      error =
+        assert_raise PetstoreClient.Errors.OAuth2ServerException, fn ->
+          PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator.auth_headers(auth)
+        end
+
+      assert error.status_code == 500
+      assert error.code == nil
+      assert error.raw_body == "oops"
     end
 
     @tag bhv: "authoauthtwoclientcred003"

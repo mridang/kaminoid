@@ -110,6 +110,13 @@ class CallHookTest {
     }
 
     @Test
+    @DisplayName("a call hook chain refuses a null hook list")
+    @SuppressWarnings("NullAway")
+    void callHookChainRefusesANullHookList() {
+        assertThrows(NullPointerException.class, () -> CallHook.chain((CallHook[]) null));
+    }
+
+    @Test
     @Tag("hooks025")
     @DisplayName("a later hook that refuses the call finishes the observers already started and the caller gets its error")
     void laterHookThatRefusesTheCallFinishesTheObserversAlreadyStartedAndTheCallerGetsItsError() {
@@ -327,6 +334,14 @@ class CallHookTest {
     }
 
     @Test
+    @DisplayName("a chain of call hooks is itself a call hook")
+    void aChainOfCallHooksIsItselfACallHook() {
+        CallHook chained = CallHook.chain();
+        assertNotNull(chained);
+        assertNull(CallHook.chain(chained).start(INFO, new HashMap<>()));
+    }
+
+    @Test
     @Tag("merged069")
     @DisplayName("a failing observer does not stop the other observers from finishing")
     void failingObserverDoesNotStopTheOtherObserversFromFinishing() {
@@ -400,6 +415,34 @@ class CallHookTest {
         assertEquals(1, seen.size());
         assertEquals("request", seen.get(0).operationId());
         assertEquals("/items/7", seen.get(0).urlTemplate());
+    }
+
+    @Test
+    @DisplayName("the call information and the outcome given to a call hook cannot be changed")
+    void theCallInformationAndTheOutcomeGivenToACallHookCannotBeChanged() throws NoSuchFieldException {
+        for (Class<?> record : List.of(CallInfo.class, CallOutcome.class)) {
+            for (java.lang.reflect.RecordComponent component : record.getRecordComponents()) {
+                int modifiers = record.getDeclaredField(component.getName()).getModifiers();
+                assertTrue(java.lang.reflect.Modifier.isFinal(modifiers), record.getSimpleName() + "." + component.getName());
+            }
+        }
+        ManualClock clock = new ManualClock();
+        CallInfo info = new CallInfo(
+                "getItem", "GET", "/items/{id}", "https://api.example.com/items/7", "api.example.com",
+                clock, List.of("items"), "", false, List.of(), Map.of());
+        assertEquals("getItem", info.operationId());
+        assertEquals("GET", info.method());
+        assertEquals("/items/{id}", info.urlTemplate());
+        assertEquals("https://api.example.com/items/7", info.url());
+        assertEquals("api.example.com", info.serverAddress());
+        assertSame(clock, info.clock());
+        assertThrows(UnsupportedOperationException.class, () -> info.tags().add("changed"));
+
+        CallOutcome outcome = new CallOutcome(200, ApiHttpResponse.ResponseHeaders.empty(), null, Duration.ofMillis(250));
+        assertEquals(200, outcome.statusCode());
+        assertEquals(ApiHttpResponse.ResponseHeaders.empty(), outcome.headers());
+        assertNull(outcome.error());
+        assertEquals(Duration.ofMillis(250), outcome.duration());
     }
 
 }

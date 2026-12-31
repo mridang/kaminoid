@@ -547,6 +547,12 @@ defmodule PetstoreClient.TransportOptionsTest do
     end
   end
 
+  test "a supplied transport that does not follow redirects on its own is accepted" do
+    opts = PetstoreClient.TransportOptions.new(req_options: [redirect: false])
+
+    assert opts.req_options == [redirect: false]
+  end
+
   @tag bhv: "langelixir011"
   test "extra transport options must be a keyword list and anything else is refused" do
     assert_raise ArgumentError, ~r/req_options/, fn ->
@@ -566,6 +572,42 @@ defmodule PetstoreClient.TransportOptionsTest do
     assert redacted["X-API-KEY"] == "***"
     assert redacted["authorization"] == "***"
     assert redacted["Accept"] == "application/json"
+  end
+
+  test "a header name that no spec declares is not treated as credential-bearing" do
+    redacted =
+      PetstoreClient.TransportOptions.redact_headers(%{
+        "Content-Type" => "application/json",
+        "Accept" => "application/json",
+        "User-Agent" => "TestAgent/1.0"
+      })
+
+    assert redacted["Content-Type"] == "application/json"
+    assert redacted["Accept"] == "application/json"
+    assert redacted["User-Agent"] == "TestAgent/1.0"
+  end
+
+  test "credential bearing header names are recognised in any letter case and ordinary names are not" do
+    redacted = fn name ->
+      PetstoreClient.TransportOptions.redact_headers(%{name => "value"})[name]
+    end
+
+    for name <- [
+          "X-Tenant-Token",
+          "x-auth-token",
+          "Api-Key",
+          "X-Client-Secret",
+          "Authorization",
+          "cookie",
+          "COOKIE",
+          "Proxy-Authorization"
+        ] do
+      assert redacted.(name) == "***", "#{name} must be masked"
+    end
+
+    for name <- ["Accept", "User-Agent", "X-Request-ID", "X-Trace", "Content-Type"] do
+      assert redacted.(name) == "value", "#{name} must be shown"
+    end
   end
 
   @tag bhv: "transport079"
@@ -641,7 +683,7 @@ defmodule PetstoreClient.TransportOptionsTest do
   end
 
   @tag bhv: "langelixir012"
-  test "connection options are accepted when the SDK sets no proxy or TLS option of its own" do
+  test "a caller connection setting is accepted when no proxy or tls setting is configured" do
     opts = PetstoreClient.TransportOptions.new(req_options: [connect_options: [timeout: 1]])
 
     assert opts.req_options == [connect_options: [timeout: 1]]

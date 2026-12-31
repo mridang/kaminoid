@@ -83,6 +83,31 @@ class ComposedSchemaTest {
     }
 
     @Test
+    @DisplayName("strings in a merged anyOf variant are written verbatim without HTML escaping")
+    void stringsInAMergedAnyOfVariantAreWrittenVerbatimWithoutHtmlEscaping() {
+      PetTreatment treatment = PetTreatment.ofMedication(new Medication("a<b>&c"));
+      assertThat(serializer.serialize(treatment)).isEqualTo("{\"drugName\":\"a<b>&c\"}");
+    }
+
+    @Test
+    @DisplayName(
+        "a status keyed result identifies the variant it holds through its typed accessors")
+    void statusKeyedResultIdentifiesTheVariantItHoldsThroughItsTypedAccessors() {
+      ReserveStockResponse union = ReserveStockResponse.ofReservation(new Reservation(1L, 2));
+
+      assertThat(union.isReservation()).isTrue();
+      assertThat(union.asReservationReceipt()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a union wrapper built from a variant holds that exact variant")
+    void unionWrapperBuiltFromAVariantHoldsThatExactVariant() {
+      Medication medication = new Medication("aspirin");
+
+      assertThat(PetTreatment.ofMedication(medication).getActualInstance()).isSameAs(medication);
+    }
+
+    @Test
     @Tag("unions037")
     @DisplayName(
         "a union wrapper built from a variant holds that exact value and cannot replace it")
@@ -107,6 +132,29 @@ class ComposedSchemaTest {
     void buildingAUnionWrapperFromAValueNeverValidatesItOrThrowsEvenForNull() {
       assertDoesNotThrow(
           () -> new com.example.petstore.models.PetTreatment((Object) "not a variant"));
+    }
+
+    @Test
+    @DisplayName("a union given a value outside its variants is refused")
+    void aUnionGivenAValueOutsideItsVariantsIsRefused() {
+      SerializationException single =
+          assertThrows(
+              SerializationException.class,
+              () ->
+                  serializer.serialize(
+                      new com.example.petstore.models.PetTreatment((Object) "kibble")));
+      assertThat(single.getMessage()).contains("PetTreatment");
+      SerializationException mixed =
+          assertThrows(
+              SerializationException.class,
+              () ->
+                  serializer.serialize(
+                      new com.example.petstore.models.PetTreatment(
+                          (Object)
+                              java.util.List.of(
+                                  new com.example.petstore.models.Medication("Amoxicillin"),
+                                  "kibble"))));
+      assertThat(mixed.getMessage()).contains("PetTreatment");
     }
 
     @Test
@@ -192,7 +240,8 @@ class ComposedSchemaTest {
               "{\"foodType\":3,\"weightKg\":2.5}",
               "{\"FoodType\":\"dry\",\"weightKg\":2.5}",
               "{\"foodType\":\"fish\",\"weightKg\":2.5}",
-              "{\"foodType\":\"dry\"}")) {
+              "{\"foodType\":\"dry\"}",
+              "{\"foodType\":\"dry\",\"weightKg\":\"heavy\"}")) {
         assertThrows(
             SerializationException.class, () -> serializer.deserialize(json, PET_FOOD_TYPE));
       }
@@ -388,6 +437,24 @@ class ComposedSchemaTest {
     }
 
     @Test
+    @DisplayName(
+        "a payload with a discriminator becomes the variant or subtype that the discriminator"
+            + " names")
+    void aPayloadWithADiscriminatorBecomesTheVariantOrSubtypeThatTheDiscriminatorNames() {
+      Object food =
+          Objects.requireNonNull(
+              serializer.deserialize("{\"foodType\":\"dry\",\"weightKg\":2.5}", PET_FOOD_TYPE));
+      Vehicle vehicle =
+          Objects.requireNonNull(
+              serializer.deserialize(
+                  "{\"vehicleType\":\"car\",\"plate\":\"A1\",\"doorCount\":5}", VEHICLE_TYPE));
+
+      assertThat(food).isInstanceOf(DryFood.class);
+      assertThat(serializer.serialize(food)).isEqualTo("{\"foodType\":\"dry\",\"weightKg\":2.5}");
+      assertThat(vehicle).isInstanceOf(Car.class);
+    }
+
+    @Test
     @Tag("unions015")
     @DisplayName("a missing discriminator raises a serialization error")
     void missingDiscriminatorRaisesASerializationError() {
@@ -408,6 +475,45 @@ class ComposedSchemaTest {
                             .getOriginalMessage())
                     .isEqualTo("Missing discriminator property 'foodType' in PetFood");
               });
+    }
+
+    @Test
+    @DisplayName("a discriminator set to null inside a variant payload is refused")
+    void discriminatorSetToNullInsideAVariantPayloadIsRefused() {
+      String json = "{\"foodType\":null,\"weightKg\":2.5}";
+      assertThatThrownBy(() -> serializer.deserialize(json, DryFood.class))
+          .isExactlyInstanceOf(SerializationException.class);
+      assertThatThrownBy(() -> serializer.deserialize(json, PET_FOOD_TYPE))
+          .isExactlyInstanceOf(SerializationException.class);
+    }
+
+    @Test
+    @DisplayName("a union wrapper written to JSON and read back holds the same variant")
+    void unionWrapperWrittenToJsonAndReadBackHoldsTheSameVariant() {
+      PetFood food = new WetFood(400);
+
+      Object readBack = serializer.deserialize(serializer.serialize(food), PET_FOOD_TYPE);
+
+      assertThat(readBack).isInstanceOf(WetFood.class);
+    }
+
+    @Test
+    @DisplayName(
+        "a union wrapper serializes to the bare variant payload and reading it back restores the"
+            + " value")
+    void aUnionWrapperSerializesToTheBareVariantPayloadAndReadingItBackRestoresTheValue() {
+      PetTreatment original =
+          PetTreatment.ofMedication(
+              Medication.builder().drugName("Amoxicillin").dosage("500mg").build());
+
+      String encoded = serializer.serialize(original);
+      // The wrapper emits the bare variant object, not an envelope.
+      assertFalse(encoded.contains("actualInstance"));
+      assertTrue(encoded.contains("Amoxicillin"));
+
+      PetTreatment restored = serializer.deserialize(encoded, PetTreatment.class);
+      assertTrue(restored.isMedication());
+      assertEquals("Amoxicillin", restored.asMedication().orElseThrow().drugName);
     }
 
     @Test
@@ -825,6 +931,34 @@ class ComposedSchemaTest {
     }
 
     @Test
+    @DisplayName("two unions of bytes decoded from the same json are equal and hash equally")
+    void twoUnionsOfBytesDecodedFromTheSameJsonAreEqualAndHashEqually() {
+      SetPetAvatarThumbnailRequest first =
+          Objects.requireNonNull(serializer.deserialize("\"AQID\"", ONE_OF_NO_DISCRIMINATOR_TYPE));
+      SetPetAvatarThumbnailRequest second =
+          Objects.requireNonNull(serializer.deserialize("\"AQID\"", ONE_OF_NO_DISCRIMINATOR_TYPE));
+
+      assertThat(first.getActualInstance()).isNotSameAs(second.getActualInstance());
+      assertThat(first).isEqualTo(second).hasSameHashCodeAs(second);
+      assertThat(new java.util.HashSet<>(List.of(first, second))).hasSize(1);
+    }
+
+    @Test
+    @DisplayName(
+        "two unions of a list of bytes decoded from the same json are equal and hash equally")
+    void twoUnionsOfAListOfBytesDecodedFromTheSameJsonAreEqualAndHashEqually() {
+      SetPetAvatarThumbnailRequest first =
+          Objects.requireNonNull(
+              serializer.deserialize("[\"AQI=\",\"AwQ=\"]", ONE_OF_NO_DISCRIMINATOR_TYPE));
+      SetPetAvatarThumbnailRequest second =
+          Objects.requireNonNull(
+              serializer.deserialize("[\"AQI=\",\"AwQ=\"]", ONE_OF_NO_DISCRIMINATOR_TYPE));
+
+      assertThat(first.getActualInstance()).isNotSameAs(second.getActualInstance());
+      assertThat(first).isEqualTo(second).hasSameHashCodeAs(second);
+    }
+
+    @Test
     @Tag("unions041")
     @DisplayName(
         "a one Of without a discriminator decodes each JSON shape to the variant that describes it")
@@ -887,8 +1021,9 @@ class ComposedSchemaTest {
 
     @Test
     @Tag("langjava058")
-    @DisplayName("raises when no oneOf variant matches (no silent raw accept)")
-    void composedSchemaWithNoMatchingBranchThrowsADeserializationError() {
+    @DisplayName(
+        "decoding a union value that matches none of its candidates raises a serialization error")
+    void decodingAUnionValueThatMatchesNoneOfItsCandidatesRaisesASerializationError() {
       // A JSON object matches neither the single-byte[] nor the
       // array-of-byte[] variant. The deserializer must reject it rather
       // than silently store the raw tree as the actualInstance.
@@ -1055,6 +1190,22 @@ class ComposedSchemaTest {
     }
 
     @Test
+    @DisplayName(
+        "an anyOf value that holds two matching variants equals one built from a single variant"
+            + " with the same json")
+    void anAnyOfValueThatHoldsTwoMatchingVariantsEqualsOneBuiltFromASingleVariantWithTheSameJson() {
+      Surgery surgery = Surgery.builder().procedureName("P").notes("n").build();
+      PetTreatment twice = new PetTreatment(List.of(surgery, surgery));
+      PetTreatment once = PetTreatment.ofSurgery(surgery);
+
+      assertThat(twice).isEqualTo(once);
+      assertThat(twice.hashCode()).isEqualTo(once.hashCode());
+      assertThat(twice)
+          .isNotEqualTo(
+              PetTreatment.ofSurgery(Surgery.builder().procedureName("Q").notes("n").build()));
+    }
+
+    @Test
     @Tag("unions046")
     @DisplayName(
         "when a payload matches several any Of variants each matching variant reports itself")
@@ -1081,5 +1232,51 @@ class ComposedSchemaTest {
             .hasMessageContaining("Unknown discriminator value '" + foodType + "' for PetFood");
       }
     }
+  }
+
+  @Test
+  @DisplayName(
+      "a union of variants with only numeric additional properties serializes as a JSON object")
+  void aUnionOfVariantsWithOnlyNumericAdditionalPropertiesSerializesAsAJsonObject() {
+    Metadata first = Metadata.builder().putAdditionalProperty("0", "x").build();
+    Metadata second = Metadata.builder().putAdditionalProperty("1", "y").build();
+
+    assertThat(serializer.serialize(new SlotChoice2(List.of(first, second))))
+        .isEqualTo("{\"0\":\"x\",\"1\":\"y\"}");
+  }
+
+  @Test
+  @DisplayName("two union variants of the same type each have their own factory and accessor")
+  void twoUnionVariantsOfTheSameTypeEachHaveTheirOwnFactoryAndAccessor() {
+    IdOrCode code = IdOrCode.ofString2("a1");
+
+    assertThat(code.isString2()).isTrue();
+    assertThat(code.asString2()).contains("a1");
+    assertThat(code).isEqualTo(IdOrCode.ofString("a1"));
+    java.math.BigDecimal seconds = new java.math.BigDecimal("45.0");
+    assertThat(DossierSeconds.ofBigDecimal2(seconds).asBigDecimal2()).contains(seconds);
+  }
+
+  @Test
+  @DisplayName("a union wrapper built from its second variant holds that exact value")
+  void aUnionWrapperBuiltFromItsSecondVariantHoldsThatExactValue() {
+    List<byte[]> value = List.of(new byte[] {'a'}, new byte[] {'b'});
+
+    assertThat(SetPetAvatarThumbnailRequest.ofListOfByteArray(value).getActualInstance())
+        .isSameAs(value);
+  }
+
+  @Test
+  @DisplayName("dictionaries with the same entries in another key order compare and hash equal")
+  void dictionariesWithTheSameEntriesInAnotherKeyOrderCompareAndHashEqual() {
+    java.util.Map<String, Object> a = java.util.Map.of("k", 1, "s", "v");
+    java.util.Map<String, Object> b = new java.util.LinkedHashMap<>();
+    b.put("s", "v");
+    b.put("k", 1);
+    java.util.Map<String, Object> c = java.util.Map.of("k", 2, "s", "v");
+
+    assertTrue(ObjectSerializer.structuralEquals(a, b));
+    assertFalse(ObjectSerializer.structuralEquals(a, c));
+    assertEquals(ObjectSerializer.structuralHashCode(a), ObjectSerializer.structuralHashCode(b));
   }
 }

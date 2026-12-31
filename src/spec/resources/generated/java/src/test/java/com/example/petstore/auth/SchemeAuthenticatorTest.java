@@ -138,8 +138,9 @@ class SchemeAuthenticatorTest {
 
     @Test
     @Tag("authbasic012")
-    @DisplayName("an empty variable counts as unset")
-    void anEmptyVariableCountsAsUnset() {
+    @DisplayName(
+        "a scheme authenticator fails at construction naming its variable when it is empty")
+    void aSchemeAuthenticatorFailsAtConstructionNamingItsVariableWhenItIsEmpty() {
       IllegalArgumentException username =
           assertThrows(
               IllegalArgumentException.class,
@@ -532,6 +533,26 @@ class SchemeAuthenticatorTest {
     }
 
     @Test
+    @DisplayName(
+        "an explicit API key wins over the environment variable and a key provider can supply the"
+            + " key")
+    void anExplicitApiKeyWinsOverTheEnvironmentVariableAndAKeyProviderCanSupplyTheKey() {
+      String host = "https://api.example.com";
+      Map<String, String> environment = Map.of(API_KEY_VARIABLE, "from-environment");
+      assertEquals(
+          "explicit",
+          new ApiKeyHeaderAuthenticator(host, "explicit", environment)
+              .getAuthHeaders()
+              .get("X-API-Key"));
+      assertEquals(
+          "from-environment",
+          new ApiKeyHeaderAuthenticator(host, null, environment).getAuthHeaders().get("X-API-Key"));
+      ApiKeyAuthenticator provided =
+          new ApiKeyAuthenticator(host, "api_key", () -> "from-provider", ApiKeyLocation.QUERY);
+      assertEquals(Map.of("api_key", "from-provider"), provided.getQueryParams());
+    }
+
+    @Test
     @Tag("authapikey025")
     @DisplayName("generated API key scheme wrappers mask the key in their debug output")
     void generatedAPIKeySchemeWrappersMaskTheKeyInTheirDebugOutput() {
@@ -614,6 +635,17 @@ class SchemeAuthenticatorTest {
       assertEquals(Map.of("SESSION_ID", "k4"), cookie.getCookieParams());
       assertEquals(Map.of(), cookie.getAuthHeaders());
       assertEquals("https://api.example.com", cookie.getHost());
+    }
+
+    @Test
+    @DisplayName("generated scheme wrappers emit their key at their declared location only")
+    void generatedSchemeWrappersEmitTheirKeyAtTheirDeclaredLocationOnly() {
+      ApiKeyQueryAuthenticator auth =
+          new ApiKeyQueryAuthenticator("https://api.example.com", "k1", Map.of());
+
+      assertEquals(Map.of("api_key", "k1"), auth.getQueryParams());
+      assertEquals(Map.of(), auth.getAuthHeaders());
+      assertEquals(Map.of(), auth.getCookieParams());
     }
   }
 
@@ -766,8 +798,11 @@ class SchemeAuthenticatorTest {
 
   @Test
   @Tag("langjava903")
-  @DisplayName("a scheme authenticator names an absent variable in its exact message")
-  void schemeAuthenticatorNamesAnAbsentVariableInItsExactMessage() {
+  @DisplayName(
+      "when a credential is found nowhere the missing credential error names the variable that"
+          + " should have supplied it")
+  void
+      whenACredentialIsFoundNowhereTheMissingCredentialErrorNamesTheVariableThatShouldHaveSuppliedIt() {
     {
       IllegalArgumentException ex =
           assertThrows(
@@ -879,6 +914,19 @@ class SchemeAuthenticatorTest {
     }
   }
 
+  /* The provider constructor takes no environment, so a token held there can never win. */
+  @Test
+  @DisplayName("a token provider is called for every request and wins over the environment token")
+  void aTokenProviderIsCalledForEveryRequestAndWinsOverTheEnvironmentToken() {
+    {
+      java.util.Iterator<String> tokens = java.util.List.of("provided-1", "provided-2").iterator();
+      PetStoreBearerAuthenticator auth =
+          new PetStoreBearerAuthenticator("https://explicit.example.com", tokens::next);
+      assertEquals(Map.of("Authorization", "Bearer provided-1"), auth.getAuthHeaders());
+      assertEquals(Map.of("Authorization", "Bearer provided-2"), auth.getAuthHeaders());
+    }
+  }
+
   @Test
   @Tag("auth023")
   @DisplayName(
@@ -973,6 +1021,99 @@ class SchemeAuthenticatorTest {
                   "https://api.example.com",
                   null,
                   Map.of("SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY", "abc\r\ndef")));
+    }
+  }
+
+  @Test
+  @DisplayName("the text form of each generated authenticator names its own type")
+  void theTextFormOfEachGeneratedAuthenticatorNamesItsOwnType() {
+    assertTrue(
+        new AdminBasicAuthenticator("https://api.example.com", "alice", "s3cret")
+            .toString()
+            .startsWith("AdminBasicAuthenticator("));
+    assertTrue(
+        new PetStoreBasicAuthenticator("https://api.example.com", "alice", "s3cret")
+            .toString()
+            .startsWith("PetStoreBasicAuthenticator("));
+    assertTrue(
+        new ArchiveDigestAuthenticator("https://api.example.com", "alice", "s3cret")
+            .toString()
+            .startsWith("ArchiveDigestAuthenticator("));
+    assertTrue(
+        new PetStoreBearerAuthenticator("https://api.example.com", "xyz")
+            .toString()
+            .startsWith("PetStoreBearerAuthenticator("));
+    assertTrue(
+        new ServiceTokenAuthenticator("https://api.example.com", "xyz")
+            .toString()
+            .startsWith("ServiceTokenAuthenticator("));
+    assertTrue(
+        new ApiKeyHeaderAuthenticator("https://api.example.com", "k1")
+            .toString()
+            .startsWith("ApiKeyHeaderAuthenticator("));
+    assertTrue(
+        new ApiKeyQueryAuthenticator("https://api.example.com", "k1")
+            .toString()
+            .startsWith("ApiKeyQueryAuthenticator("));
+    assertTrue(
+        new InternalApiKeyAuthenticator("https://api.example.com", "k1")
+            .toString()
+            .startsWith("InternalApiKeyAuthenticator("));
+    assertTrue(
+        new SessionCookieAuthenticator("https://api.example.com", "k1")
+            .toString()
+            .startsWith("SessionCookieAuthenticator("));
+  }
+
+  @Test
+  @DisplayName("every generated scheme authenticator can be loaded from the package")
+  void everyGeneratedSchemeAuthenticatorCanBeLoadedFromThePackage() throws ClassNotFoundException {
+    String[] names = {
+      "com.example.petstore.auth.PetStoreBasicAuthenticator",
+      "com.example.petstore.auth.AdminBasicAuthenticator",
+      "com.example.petstore.auth.ArchiveDigestAuthenticator",
+      "com.example.petstore.auth.PetStoreBearerAuthenticator",
+      "com.example.petstore.auth.ServiceTokenAuthenticator",
+      "com.example.petstore.auth.ApiKeyHeaderAuthenticator",
+      "com.example.petstore.auth.InternalApiKeyAuthenticator",
+      "com.example.petstore.auth.ApiKeyQueryAuthenticator",
+      "com.example.petstore.auth.SessionCookieAuthenticator",
+      "com.example.petstore.auth.ApiKeySchemeAuthenticator",
+      "com.example.petstore.auth.oauth.MachineAuthClientCredentialsAuthenticator",
+      "com.example.petstore.auth.oauth.LegacyAuthPasswordAuthenticator",
+      "com.example.petstore.auth.oauth.UserAuthAuthorizationCodeAuthenticator",
+      "com.example.petstore.auth.oauth.BrowserAuthImplicitAuthenticator",
+      "com.example.petstore.auth.oauth.DeviceAuthDeviceAuthorizationAuthenticator",
+      "com.example.petstore.auth.oauth.AdoptionAuthAuthorizationCodeAuthenticator",
+      "com.example.petstore.auth.oauth.PkceAuthAuthorizationCodeAuthenticator",
+      "com.example.petstore.auth.oauth.AdoptionClientAuthClientCredentialsAuthenticator",
+      "com.example.petstore.auth.oauth.SsoAuthAuthenticator",
+      "com.example.petstore.auth.oauth.PartnerAuthClientCredentialsAuthenticator",
+    };
+    assertTrue(names.length > 0);
+    for (String name : names) {
+      assertTrue(Authenticator.class.isAssignableFrom(Class.forName(name)), name);
+    }
+  }
+
+  @Test
+  @DisplayName("scheme authenticators accept the same arguments as their base authenticators")
+  void schemeAuthenticatorsAcceptTheSameArgumentsAsTheirBaseAuthenticators()
+      throws NoSuchMethodException {
+    for (Class<?> basic :
+        java.util.List.of(
+            BasicAuthenticator.class,
+            AdminBasicAuthenticator.class,
+            PetStoreBasicAuthenticator.class)) {
+      assertNotNull(basic.getConstructor(String.class, String.class, String.class));
+    }
+    for (Class<?> bearer :
+        java.util.List.of(
+            BearerAuthenticator.class,
+            PetStoreBearerAuthenticator.class,
+            ServiceTokenAuthenticator.class)) {
+      assertNotNull(bearer.getConstructor(String.class, String.class));
+      assertNotNull(bearer.getConstructor(String.class, java.util.function.Supplier.class));
     }
   }
 }

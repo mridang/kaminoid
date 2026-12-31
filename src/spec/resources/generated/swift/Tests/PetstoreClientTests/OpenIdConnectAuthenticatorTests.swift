@@ -291,6 +291,26 @@ import Testing
     }
   }
 
+  @Test("discovery rejects a clear text endpoint unless it is loopback")
+  func testDiscoveryRejectsAClearTextEndpointUnlessItIsLoopback() async {
+    let client = MockApiClient()
+    client.responses.append(
+      .success(
+        makeResponse(
+          body:
+            "{\"issuer\":\"https://auth.example.com\",\"authorization_endpoint\":\"http://auth.example.com/authorize\","
+            + "\"token_endpoint\":\"https://auth.example.com/token\"}")))
+
+    let auth = createAuthenticator()
+    auth.setApiClient(client)
+
+    let error = await #expect(throws: SerializationException.self) {
+      _ = try await auth.buildAuthorizationURL()
+    }
+    #expect(
+      error?.message == "OIDC discovery document 'authorization_endpoint' must be an https URL")
+  }
+
   /* A max-age past the range of an integer is beyond the ceiling, not a missing one. */
   // bhv: authoidc053
   @Test("a max age too long for an integer is read as the one year ceiling")
@@ -358,6 +378,22 @@ import Testing
     client.responses.append(.success(makeResponse(body: Self.discoveryJSON)))
     client.responses.append(
       .success(makeResponse(body: "{\"access_token\":\"oidc-tok\",\"expires_in\":3600}")))
+    client.responses.append(
+      .success(makeResponse(body: "{\"access_token\":\"oidc-tok\",\"expires_in\":3600}")))
+
+    let auth = createAuthenticator()
+    auth.setApiClient(client)
+
+    try await auth.exchangeCode("oidc-code")
+    let headers = try await auth.authHeaders()
+
+    #expect(headers["Authorization"] == "Bearer oidc-tok")
+  }
+
+  @Test("the auth headers carry the bearer token after a code exchange")
+  func testTheAuthHeadersCarryTheBearerTokenAfterACodeExchange() async throws {
+    let client = MockApiClient()
+    client.responses.append(.success(makeResponse(body: Self.discoveryJSON)))
     client.responses.append(
       .success(makeResponse(body: "{\"access_token\":\"oidc-tok\",\"expires_in\":3600}")))
 
@@ -1037,6 +1073,51 @@ import Testing
     try await exchange
 
     #expect(url.contains("code_challenge="))
+    #expect(client.getCount == 1)
+  }
+
+  @Test("a cancelled code exchange keeps the discovery document for later calls")
+  func testACancelledCodeExchangeKeepsTheDiscoveryDocumentForLaterCalls() async throws {
+    let client = MockApiClient()
+    client.responses = Array(repeating: .success(makeResponse(body: Self.discoveryJSON)), count: 2)
+    let auth = createAuthenticator()
+    auth.setApiClient(client)
+    _ = try await auth.buildAuthorizationURL()
+
+    client.delayNanoseconds = 10_000_000_000
+    let exchange = _Concurrency.Task { try await auth.exchangeCode("oidc-code") }
+    for _ in 0..<1_000 where client.lastMethod != "POST" {
+      try await _Concurrency.Task.sleep(nanoseconds: 10_000_000)
+    }
+    exchange.cancel()
+    await #expect(throws: (any Error).self) { try await exchange.value }
+
+    client.delayNanoseconds = 0
+    _ = try await auth.buildAuthorizationURL()
+    #expect(client.getCount == 1)
+  }
+
+  @Test("the OpenID Connect authenticator is safe under concurrent use")
+  func testTheOpenIDConnectAuthenticatorIsSafeUnderConcurrentUse() async throws {
+    func requireSendable<T: Sendable>(_: T.Type) {}
+    requireSendable(OpenIdConnectAuthenticator.self)
+
+    let client = MockApiClient()
+    client.responses.append(.success(makeResponse(body: Self.discoveryJSON)))
+    client.responses.append(
+      .success(makeResponse(body: "{\"access_token\":\"oidc-tok\",\"expires_in\":3600}")))
+    let auth = createAuthenticator()
+    auth.setApiClient(client)
+    try await auth.exchangeCode("oidc-code")
+
+    try await withThrowingTaskGroup(of: [String: String].self) { group in
+      for _ in 0..<8 {
+        group.addTask { try await auth.authHeaders() }
+      }
+      for try await headers in group {
+        #expect(headers["Authorization"] == "Bearer oidc-tok")
+      }
+    }
     #expect(client.getCount == 1)
   }
 

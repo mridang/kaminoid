@@ -18,7 +18,7 @@ namespace PetstoreClient\Test;
 
 use PetstoreClient\Auth\CompositeAuthenticator;
 
-test('a composite authenticator applies the headers query parameters and cookies of every member', function (): void {
+test('a requirement that names several schemes sends the credentials of every one', function (): void {
     $auth = new CompositeAuthenticator([
         new TestAuthenticator(headers: ['X-Key' => 'k'], queryParams: ['a' => '1'], cookies: ['s' => 'x']),
         new TestAuthenticator(headers: ['Authorization' => 'Bearer t'], queryParams: ['b' => '2']),
@@ -29,7 +29,7 @@ test('a composite authenticator applies the headers query parameters and cookies
     expect($auth->getCookieParams())->toBe(['s' => 'x']);
 })->group('langphp058');
 
-test('a composite authenticator takes its host from its first member', function (): void {
+test('the base URL comes from the first credential when no default authenticator is set', function (): void {
     $auth = new CompositeAuthenticator([
         new TestAuthenticator(host: 'https://first.example.com'),
         new TestAuthenticator(host: 'https://second.example.com'),
@@ -38,7 +38,7 @@ test('a composite authenticator takes its host from its first member', function 
     expect($auth->getHost())->toBe('https://first.example.com');
 })->group('langphp059');
 
-test('a composite authenticator with no members is refused', function (): void {
+test('an authenticator with no credential source is refused at construction', function (): void {
     expect(fn () => new CompositeAuthenticator([]))
         ->toThrow(\InvalidArgumentException::class, 'at least one authenticator');
 })->group('langphp060');

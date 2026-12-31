@@ -29,3 +29,29 @@ public sealed class SerializerProbeListModel
     [System.Text.Json.Serialization.JsonPropertyName("names")]
     public List<string> Names { get; set; } = [];
 }
+
+/// <summary>A stand-in model with a number and a text for the deep object tests.</summary>
+public sealed class SerializerProbeKennelModel
+{
+    [System.Text.Json.Serialization.JsonPropertyName("id")]
+    public int Id { get; set; }
+
+    [System.Text.Json.Serialization.JsonPropertyName("name")]
+    public string Name { get; set; } = "";
+}
+
+/// <summary>A stand-in model whose properties are not declared in alphabetical order.</summary>
+public sealed class SerializerProbeFilterModel
+{
+    [System.Text.Json.Serialization.JsonPropertyName("size")]
+    public string Size { get; set; } = "";
+
+    [System.Text.Json.Serialization.JsonPropertyName("color")]
+    public string? Color { get; set; }
+
+    [System.Text.Json.Serialization.JsonPropertyName("brand")]
+    public string? Brand { get; set; }
+
+    [System.Text.Json.Serialization.JsonPropertyName("age")]
+    public int Age { get; set; }
+}

@@ -102,6 +102,18 @@ describe Petstore::Client::Api::StoreApi do
     end
   end
 
+  describe '#search_store time of day in a query' do
+    it 'a time of day in a query keeps non zero milliseconds and drops finer precision' do
+      api, captured = capture_wire_request('[]')
+      fine = Petstore::Client::ObjectSerializer.parse_time_of_day('10:30:00.123456789')
+      api.search_store(Petstore::Client::Api::Options::SearchStoreOptions.new(at: fine))
+      _(captured.pop[:request_line].split[1].split('?', 2).last).must_equal 'at=10%3A30%3A00.123'
+      whole = Petstore::Client::ObjectSerializer.parse_time_of_day('10:30:00')
+      api.search_store(Petstore::Client::Api::Options::SearchStoreOptions.new(at: whole))
+      _(captured.pop[:request_line].split[1].split('?', 2).last).must_equal 'at=10%3A30%3A00'
+    end
+  end
+
   describe '#search_store query order' do
     # bhv: operations155
     it 'an operation sends its query parameters in the order the specification declares them' do
@@ -146,11 +158,34 @@ describe Petstore::Client::Api::StoreApi do
     end
   end
 
+  describe 'query arrays and nested arrays on the wire' do
+    it 'a query array with unique items is sent as one key value pair per item' do
+      api, captured = capture_wire_request('[]')
+      api.search_store(Petstore::Client::Api::Options::SearchStoreOptions.new(labels: Set['red', 'blue']))
+      query = captured.pop[:request_line].split[1].to_s.split('?', 2).last.to_s
+      _(query.split('&')).must_equal(%w[labels=red labels=blue])
+    end
+
+    it 'a nested array response with an element of the wrong type raises a serialization error' do
+      ['[[1,"2"]]', '[[1.5]]', '[[null]]'].each_case do |bad|
+        api, _captured = capture_wire_request(bad)
+        _ { api.get_matrix }.must_raise Petstore::Client::Errors::SerializationException
+      end
+    end
+  end
+
   describe '#reserve_stock' do
     # bhv: unions036
     it 'the response status selects which declared variant decodes a response and a misfit is refused' do
       api, _captured = capture_wire_request('{"receiptCode":"rcpt","expiresAt":"2030-01-01T00:00:00Z"}')
       _ { api.reserve_stock }.must_raise(Petstore::Client::Errors::SerializationException)
+    end
+  end
+
+  describe '#get_inventory integer leaves' do
+    it 'each leaf of an integer map or nested integer array must be a plain integer in range' do
+      api, = capture_wire_request('{"available":7.5}')
+      _ { api.get_inventory }.must_raise Petstore::Client::Errors::SerializationException
     end
   end
 
@@ -197,7 +232,7 @@ describe Petstore::Client::Api::StoreApi do
 
   describe 'per-call options on an operation with no parameter and no security' do
     # bhv: langruby012
-    it 'the generated Options object carries only the per call settings and no transport state' do
+    it 'a per call options object carries the call settings and no authenticator' do
       options = Petstore::Client::Api::Options::GetInventoryOptions.new(timeout: 2500, headers: { 'X-Tenant' => 'a' }, max_retries: 0)
 
       _(options.timeout).must_equal 2500
@@ -251,7 +286,7 @@ describe Petstore::Client::Api::StoreApi do
     end
 
     # bhv: langruby013
-    it 'an operation with no parameters still takes no argument at all' do
+    it 'an operation with no parameters is called without any argument' do
       _(@api.get_inventory).must_be_kind_of(Hash)
     end
   end
@@ -535,7 +570,7 @@ describe Petstore::Client::Api::StoreApi do
     end
 
     # bhv: langruby014
-    it 'a null required account is refused before the request is sent' do
+    it 'a null required argument is refused by name before the request is sent' do
       api, captured = capture_wire_request('{}')
       err = _ { api.create_account(nil) }.must_raise(ArgumentError)
       _(err.message).must_equal("Missing the required parameter 'account' when calling StoreApi.create_account")
@@ -927,5 +962,11 @@ describe Petstore::Client::Api::StoreApi do
 
       _(client.methods_sent).must_equal %w[POST POST]
     end
+  end
+
+  it 'an API group can be constructed with no arguments' do
+    api = Petstore::Client::Api::StoreApi.new
+
+    _(api).must_be_kind_of Petstore::Client::Api::StoreApi
   end
 end

@@ -139,6 +139,21 @@ describe("OAuth2AuthorizationCodeAuthenticator", () => {
     );
   });
 
+  test("a successful code exchange makes the authenticator send the new access token", async () => {
+    mockClient.queued = [
+      {
+        status: 200,
+        body: { access_token: "tok1", refresh_token: "ref1", expires_in: 3600 },
+      },
+    ];
+
+    await authenticator.exchangeCode("auth-code-xyz");
+
+    expect((await authenticator.getAuthHeadersAsync())["Authorization"]).toBe(
+      "Bearer tok1",
+    );
+  });
+
   describe("PKCE (RFC 7636)", () => {
     // bhv: misc077
     test("a generated PKCE verifier is 43 unreserved characters and differs on every call", async () => {

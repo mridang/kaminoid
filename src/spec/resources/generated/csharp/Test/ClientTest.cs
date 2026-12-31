@@ -370,6 +370,95 @@ public sealed class ClientTest : IDisposable
         Assert.Equal(0, handler.Requests);
     }
 
+    [Fact(
+        DisplayName = "each security scheme credential is optional and is passed only by its name"
+    )]
+    public void EachSecuritySchemeCredentialIsOptionalAndIsPassedOnlyByItsName()
+    {
+        using var none = new Client("https://api.example.com");
+        Assert.NotNull(none);
+        using (Client client = new("https://api.example.com", petStoreBasic: null))
+        {
+            Assert.NotNull(client);
+        }
+        using (Client client = new("https://api.example.com", adminBasic: null))
+        {
+            Assert.NotNull(client);
+        }
+        using (Client client = new("https://api.example.com", archiveDigest: null))
+        {
+            Assert.NotNull(client);
+        }
+        using (Client client = new("https://api.example.com", petStoreBearer: null))
+        {
+            Assert.NotNull(client);
+        }
+        using (Client client = new("https://api.example.com", serviceToken: null))
+        {
+            Assert.NotNull(client);
+        }
+        using (Client client = new("https://api.example.com", apiKeyHeader: null))
+        {
+            Assert.NotNull(client);
+        }
+        using (Client client = new("https://api.example.com", internalApiKey: null))
+        {
+            Assert.NotNull(client);
+        }
+        using (Client client = new("https://api.example.com", apiKeyQuery: null))
+        {
+            Assert.NotNull(client);
+        }
+        using (Client client = new("https://api.example.com", sessionCookie: null))
+        {
+            Assert.NotNull(client);
+        }
+        using (Client client = new("https://api.example.com", apiKey: null))
+        {
+            Assert.NotNull(client);
+        }
+        using (Client client = new("https://api.example.com", machineAuth: null))
+        {
+            Assert.NotNull(client);
+        }
+        using (Client client = new("https://api.example.com", legacyAuth: null))
+        {
+            Assert.NotNull(client);
+        }
+        using (Client client = new("https://api.example.com", userAuth: null))
+        {
+            Assert.NotNull(client);
+        }
+        using (Client client = new("https://api.example.com", browserAuth: null))
+        {
+            Assert.NotNull(client);
+        }
+        using (Client client = new("https://api.example.com", deviceAuth: null))
+        {
+            Assert.NotNull(client);
+        }
+        using (Client client = new("https://api.example.com", adoptionAuth: null))
+        {
+            Assert.NotNull(client);
+        }
+        using (Client client = new("https://api.example.com", pkceAuth: null))
+        {
+            Assert.NotNull(client);
+        }
+        using (Client client = new("https://api.example.com", adoptionClientAuth: null))
+        {
+            Assert.NotNull(client);
+        }
+        using (Client client = new("https://api.example.com", ssoAuth: null))
+        {
+            Assert.NotNull(client);
+        }
+        using (Client client = new("https://api.example.com", partnerAuth: null))
+        {
+            Assert.NotNull(client);
+        }
+    }
+
     [Fact(DisplayName = "takes one optional keyword credential per security scheme named after it")]
     [Trait("bhv", "lifecycle015")]
     public void TakesOneOptionalKeywordCredentialPerSecuritySchemeNamedAfterIt()
@@ -484,6 +573,33 @@ public sealed class ClientTest : IDisposable
         Assert.Null(handler.Authorization);
     }
 
+    [Fact(DisplayName = "each operation sends the credential of its own scheme")]
+    public async global::System.Threading.Tasks.Task EachOperationSendsTheCredentialOfItsOwnScheme()
+    {
+        using var handler = new SchemeRecordingHandler();
+        var transport = TransportOptions
+            .Builder()
+            .HttpMessageHandler(handler)
+            .MaxRetries(0)
+            .Build();
+        using var client = new Client(
+            "http://localhost",
+            petStoreBearer: new PetStoreBearerAuthenticator("http://localhost", "bearer-token"),
+            petStoreBasic: new PetStoreBasicAuthenticator("http://localhost", "alice", "s3cret"),
+            transportOptions: transport
+        );
+
+        await Assert.ThrowsAsync<PetstoreClient.Errors.InternalServerErrorException>(() =>
+            client.Pet.AddPetAsync(new PetstoreClient.Models.Pet { Name = "Fido", PhotoUrls = [] })
+        );
+        Assert.Equal("Bearer bearer-token", handler.Authorization);
+
+        await Assert.ThrowsAsync<PetstoreClient.Errors.InternalServerErrorException>(() =>
+            client.Store.DeleteOrderAsync(1)
+        );
+        Assert.Equal("Basic YWxpY2U6czNjcmV0", handler.Authorization);
+    }
+
     private sealed class SchemeRecordingHandler : HttpMessageHandler
     {
         public string? ApiKey { get; private set; }
@@ -502,6 +618,47 @@ public sealed class ClientTest : IDisposable
             return global::System.Threading.Tasks.Task.FromResult(
                 new HttpResponseMessage(System.Net.HttpStatusCode.InternalServerError)
             );
+        }
+    }
+
+    [Fact(
+        DisplayName = "a cancel signal set on the client or on a call cancels the same in flight request"
+    )]
+    public async global::System.Threading.Tasks.Task ACancelSignalSetOnTheClientOrOnACallCancelsTheSameInFlightRequest()
+    {
+        foreach (bool onTheClient in new[] { true, false })
+        {
+            using var clientSource = new CancellationTokenSource();
+            using var callSource = new CancellationTokenSource();
+            using var handler = new CancellingHandler(onTheClient ? clientSource : callSource);
+            var transport = TransportOptions
+                .Builder()
+                .HttpMessageHandler(handler)
+                .CancellationToken(clientSource.Token)
+                .Build();
+            using var client = new Client(_authenticator, transport);
+
+            _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                client.Store.GetOrderByIdAsync(1, cancellationToken: callSource.Token)
+            );
+            Assert.Equal(1, handler.Requests);
+        }
+    }
+
+    /* Cancels the given source once the request is in flight, and never answers. */
+    private sealed class CancellingHandler(CancellationTokenSource source) : HttpMessageHandler
+    {
+        public int Requests { get; private set; }
+
+        protected override async global::System.Threading.Tasks.Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        )
+        {
+            Requests++;
+            await source.CancelAsync();
+            await global::System.Threading.Tasks.Task.Delay(Timeout.Infinite, cancellationToken);
+            return new HttpResponseMessage(System.Net.HttpStatusCode.OK);
         }
     }
 
@@ -1773,6 +1930,35 @@ public sealed class ClientTest : IDisposable
         }
 
         Assert.Equal("Bearer from-provider", handler.Authorization);
+    }
+
+    [Fact(
+        DisplayName = "a token provider is called for every request and wins over the environment token"
+    )]
+    public async global::System.Threading.Tasks.Task ATokenProviderIsCalledForEveryRequestAndWinsOverTheEnvironmentToken()
+    {
+        using var handler = new RecordingHandler();
+        var transport = TransportOptions.Builder().HttpMessageHandler(handler).Build();
+        int calls = 0;
+        Client? client = null;
+        WithEnvironment(
+            null,
+            "env-token",
+            () =>
+                client = Client.FromEnvironment(
+                    host: "https://explicit.example.com",
+                    tokenProvider: _ =>
+                        global::System.Threading.Tasks.Task.FromResult("provided-" + (++calls)),
+                    transportOptions: transport
+                )
+        );
+        using (client)
+        {
+            _ = await client!.Store.GetOrderByIdAsync(1);
+            Assert.Equal("Bearer provided-1", handler.Authorization);
+            _ = await client.Store.GetOrderByIdAsync(1);
+            Assert.Equal("Bearer provided-2", handler.Authorization);
+        }
     }
 
     [Fact(

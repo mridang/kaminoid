@@ -537,6 +537,28 @@ import Testing
     )
   }
 
+  @Test("each credential field takes its passed value or else its own environment variable")
+  func testEachCredentialFieldTakesItsPassedValueOrElseItsOwnEnvironmentVariable() async throws {
+    let client = MockApiClient()
+    client.responses.append(makeResponse(body: "{\"access_token\":\"tok\",\"expires_in\":3600}"))
+    let environment = [
+      "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_ID": "env-id",
+      "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_SECRET": "env-secret",
+      "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_USERNAME": "env-user",
+      "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_PASSWORD": "env-pw",
+    ]
+    let auth = try LegacyAuthPasswordAuthenticator(
+      host: "https://api.example.com", clientId: nil, clientSecret: nil,
+      username: "arg-user", password: nil, environment: environment)
+    auth.setApiClient(client)
+
+    _ = try await auth.authHeaders()
+
+    let body = String(data: client.lastBody ?? Data(), encoding: .utf8) ?? ""
+    #expect(body.contains("username=arg-user"))
+    #expect(body.contains("password=env-pw"))
+  }
+
   /* The password authenticator sends its token parameters, hands its token to the listener and revokes it with its own client authentication. */
   // bhv: authoauthtwopassword950
   @Test(

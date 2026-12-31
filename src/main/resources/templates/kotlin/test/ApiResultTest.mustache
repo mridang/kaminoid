@@ -43,6 +43,39 @@ class ApiResultTest {
     }
 
     @Test
+    @DisplayName("building a result leaves the caller's own header map unchanged")
+    fun buildingAResultLeavesTheCallersOwnHeaderMapUnchanged() {
+        val source = mutableMapOf("Content-Type" to listOf("application/json"))
+        val result = ApiResult<String>(200, null, "", ResponseHeaders.of(source))
+        assertEquals(mapOf("Content-Type" to listOf("application/json")), source)
+        source["X-Added"] = listOf("later")
+        source["Content-Type"] = listOf("text/plain")
+        assertEquals(listOf("application/json"), result.headers.getAll("Content-Type"))
+        assertNull(result.headers["X-Added"])
+    }
+
+    @Test
+    @DisplayName("a result built without headers has an empty header collection")
+    fun aResultBuiltWithoutHeadersHasAnEmptyHeaderCollection() {
+        val result = ApiResult<String>(200, null, "", ResponseHeaders.of(emptyMap()))
+        assertEquals(ResponseHeaders.of(emptyMap()), result.headers)
+        assertTrue(result.headers.names().isEmpty())
+    }
+
+    @Test
+    @DisplayName("an API result exposes the deserialized model as its data")
+    fun anApiResultExposesTheDeserializedModelAsItsData() {
+        data class Payload(val id: Int, val name: String)
+
+        val result =
+            ApiResult(201, Payload(7, "rex"), "", ResponseHeaders.of(mapOf("Location" to listOf("/resources/7"))))
+        assertEquals(201, result.statusCode)
+        assertEquals(7, result.data?.id)
+        assertEquals("rex", result.data?.name)
+        assertEquals("/resources/7", result.headers["Location"])
+    }
+
+    @Test
     @Tag("serialization079")
     @DisplayName("copying a model with named changes returns a new instance with only those fields changed")
     fun copyingAModelWithNamedChangesReturnsANewInstanceWithOnlyThoseFieldsChanged() {

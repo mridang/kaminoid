@@ -68,6 +68,17 @@ import Testing
         #expect(model?.label == "x")
     }
 
+    @Test("the hand written spec directory is compiled, run and linted by the project's own build")
+    func testTheHandWrittenSpecDirectoryIsCompiledRunAndLintedByTheProjectsOwnBuild() throws {
+        let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+        #expect(FileManager.default.fileExists(atPath: root.appendingPathComponent("Tests").path))
+        let manifest = try String(contentsOf: root.appendingPathComponent("Package.swift"), encoding: .utf8)
+        #expect(manifest.contains("path: \"Tests\""))
+        let makefile = try String(contentsOf: root.appendingPathComponent("Makefile"), encoding: .utf8)
+        #expect(makefile.contains("swift format lint --recursive --strict Sources Tests"))
+        #expect(makefile.contains("swiftlint lint --strict"))
+    }
+
     // bhv: models004
     @Test("deserializes additional string properties")
     func testDeserializesAdditionalStringProperties() throws {
@@ -84,6 +95,13 @@ import Testing
         let jsonData = Data("{\"customField\":\"customValue\"}".utf8)
         let metadata = try #require(try ObjectSerializer.deserialize(jsonData, as: Metadata.self))
         #expect(metadata.additionalProperties["customField"] == "customValue")
+    }
+
+    @Test("additional properties given when a model is built are read back unchanged by key")
+    func testAdditionalPropertiesGivenWhenAModelIsBuiltAreReadBackUnchangedByKey() {
+        let metadata = Metadata(additionalProperties: ["k": "v"])
+        #expect(metadata.additionalProperties == ["k": "v"])
+        #expect(metadata.additionalProperties["k"] == "v")
     }
 
     /* The additional properties are a string-keyed map of the value type: the compiler checks the annotation. */
@@ -303,8 +321,8 @@ import Testing
     }
 
     // bhv: langswift041
-    @Test("copying a recursive model keeps its child and can clear it")
-    func testCopyingARecursiveModelKeepsItsChildAndCanClearIt() {
+    @Test("a copy keeps an omitted optional field and clears it when null is passed")
+    func testACopyKeepsAnOmittedOptionalFieldAndClearsItWhenNullIsPassed() {
         let original = TreeNode(value: "root", child: TreeNode(value: "leaf"))
 
         #expect(original.copy(value: "renamed").child?.value == "leaf")
@@ -362,6 +380,16 @@ import Testing
             _ = try ObjectSerializer.deserialize("{\"photoUrls\":[]}", as: Pet.self)
         }
         #expect(String(describing: error).contains("name"))
+    }
+
+    @Test("building a model keeps a value that matches its declared pattern")
+    func testBuildingAModelKeepsAValueThatMatchesItsDeclaredPattern() {
+        #expect(EdgeCases(slug: "12/ab").slug == "12/ab")
+    }
+
+    @Test("building a model in code keeps a value that breaks its schema constraint")
+    func testBuildingAModelInCodeKeepsAValueThatBreaksItsSchemaConstraint() {
+        #expect(EdgeCases(slug: "ab/12").slug == "ab/12")
     }
 
     /* Building a model in code does not validate it: values that are wrong for the schema are kept as given and raise
@@ -422,6 +450,29 @@ import Testing
         #expect(section.contains("ApiProtocol"))
         #expect(section.contains("ClientProtocol"))
         #expect(section.contains("A fake conforms to the interface"))
+    }
+
+    @Test("the README lint note names only the linters the config runs")
+    func testTheREADMELintNoteNamesOnlyTheLintersTheConfigRuns() throws {
+        let text = try readme()
+        #expect(text.contains("`swift-format` is configured via `.swift-format`"))
+        #expect(text.contains("`swiftlint` via\n`.swiftlint.yml`"))
+        #expect(!text.contains("SwiftFormat"))
+    }
+
+    @Test("the README lint command checks the generated sources")
+    func testTheREADMELintCommandChecksTheGeneratedSources() throws {
+        #expect(try readme().contains("\nmake lint\n"))
+        #expect(try rootFile("Makefile").contains("swift format lint --recursive --strict Sources "))
+        #expect(!(try rootFile(".swiftlint.yml").contains("- Sources")))
+    }
+
+    @Test("the generated readme documents schema constraints and cancellation")
+    func testTheGeneratedReadmeDocumentsSchemaConstraintsAndCancellation() throws {
+        let text = try readme()
+        #expect(text.contains("\n### Schema constraints\n"))
+        #expect(text.contains("\n### Cancellation\n"))
+        #expect(text.contains("Cancel the Swift"))
     }
 
     // bhv: merged313
@@ -564,6 +615,22 @@ import Testing
         }
     }
 
+    /* The arm for the base API error follows the arms of the errors derived from it. */
+    @Test("the error handling example ends with the base error arm")
+    func testTheErrorHandlingExampleEndsWithTheBaseErrorArm() throws {
+        let body = try errorHandlingExample().body
+        let arms = body.components(separatedBy: "\n").compactMap { line -> String? in
+            line.range(of: "} catch let error as ").map {
+                String(line[$0.upperBound...]).replacingOccurrences(of: " {", with: "")
+            }
+        }
+        #expect(arms.prefix(4) == ["NotFoundException", "ClientException", "ServerException", "ApiException"])
+        #expect(body.contains(#"print("Client error \(error.statusCode): \(error)")"#))
+        #expect(body.contains(#"print("Server error: \(error)")"#))
+        #expect(body.contains(#"print("API error: \(error)")"#))
+        #expect(!arms.contains("NetworkTimeoutException"))
+    }
+
     // bhv: merged271
     @Test("the error handling example in the skills guide leaves no undefined variable")
     func testTheErrorHandlingExampleInTheSkillsGuideLeavesNoUndefinedVariable() throws {
@@ -667,6 +734,46 @@ import Testing
         #expect(rest.contains("\n### Webhooks and callbacks\n"))
         #expect(rest.contains("\n### XML bodies and `nodeType`\n"))
         #expect(rest.contains("\n### Link Objects\n"))
+    }
+
+    @Test("the readme describes the supported features before its not supported section")
+    func testTheReadmeDescribesTheSupportedFeaturesBeforeItsNotSupportedSection() throws {
+        let text = try readme()
+        let notSupported = try #require(text.range(of: "\n## Not supported\n"))
+        for heading in ["### Custom HTTP client", "### Raw responses", "### Cancellation", "### Closing the client"] {
+            let found = try #require(text.range(of: "\n\(heading)\n"))
+            #expect(found.lowerBound < notSupported.lowerBound)
+        }
+    }
+
+    @Test("the readme lists xml bodies link objects and mutual tls as not supported")
+    func testTheReadmeListsXmlBodiesLinkObjectsAndMutualTlsAsNotSupported() throws {
+        let text = try readme()
+        let notSupported = try #require(text.range(of: "\n## Not supported\n"))
+        for heading in ["### XML bodies", "### Link Objects", "### Mutual TLS"] {
+            let found = try #require(text.range(of: "\n\(heading)"))
+            #expect(found.lowerBound > notSupported.lowerBound)
+        }
+    }
+
+    @Test("the install command in the skills guide uses the manifest package name")
+    func testTheInstallCommandInTheSkillsGuideUsesTheManifestPackageName() throws {
+        let file = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+            .appendingPathComponent("SKILLS.md")
+        let skills = try String(contentsOf: file, encoding: .utf8)
+        #expect(skills.contains(".package(url: \"https://github.com/your-org/{{packageName}}\", from: \""))
+    }
+
+    @Test("the makefile test target also runs the hand written spec directory")
+    func testTheMakefileTestTargetAlsoRunsTheHandWrittenSpecDirectory() throws {
+        let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+        let makefile = try String(contentsOf: root.appendingPathComponent("Makefile"), encoding: .utf8)
+        let lines = makefile.components(separatedBy: "\n")
+        let start = try #require(lines.firstIndex(of: "test:"))
+        let recipe = lines[(start + 1)...].prefix { $0.hasPrefix("\t") }
+        #expect(recipe.contains { $0.contains("swift test") })
+        let manifest = try String(contentsOf: root.appendingPathComponent("Package.swift"), encoding: .utf8)
+        #expect(manifest.contains("path: \"Tests\""))
     }
 
     // bhv: merged311
@@ -954,8 +1061,10 @@ import Testing
     // bhv: misc142
     @Test("values stored in additional properties are returned unchanged when read back by key")
     func testValuesStoredInAdditionalPropertiesAreReturnedUnchangedWhenReadBackByKey() {
-        let model = Metadata(additionalProperties: ["k": "v"])
-        #expect(model.additionalProperties["k"] == "v")
+        let model = Metadata(additionalProperties: ["customField": "hello", "anotherField": "world"])
+        #expect(model.additionalProperties["customField"] == "hello")
+        #expect(model.additionalProperties["anotherField"] == "world")
+        #expect(model.additionalProperties.count == 2)
     }
 
     /* A model built with an additional-properties map has a copy that keeps those entries and compares equal. */
@@ -963,7 +1072,9 @@ import Testing
     @Test("a model with an additional properties map keeps those entries and its copy compares equal")
     func testAModelWithAnAdditionalPropertiesMapKeepsThoseEntriesAndItsCopyComparesEqual() {
         let model = Metadata(additionalProperties: ["k": "v"])
-        let copy = Metadata(additionalProperties: model.additionalProperties)
+        #expect(model.additionalProperties["k"] == "v")
+        let copy = model.copy(createdAt: .some(nil))
+        #expect(copy.additionalProperties["k"] == "v")
         #expect(copy == model)
         #expect(copy.additionalProperties.count == 1)
     }
@@ -974,6 +1085,10 @@ import Testing
     func testValidatingAModelRefusesAStringGivenForANumericField() {
         #expect(throws: DecodingError.self) {
             _ = try JSONDecoder().decode(StrictTag.self, from: Data("{\"id\":\"7\"}".utf8))
+        }
+        #expect(throws: DecodingError.self) {
+            _ = try JSONDecoder().decode(
+                Pet.self, from: Data("{\"name\":\"Fido\",\"photoUrls\":[],\"weightKg\":\"12.345\"}".utf8))
         }
     }
 
@@ -1044,6 +1159,22 @@ import Testing
         }
     }
 
+    @Test("the internal helper types are hidden from the public documentation", arguments: [
+        "HeaderSelector", "ValueSerializer", "EventStream",
+    ])
+    func testTheInternalHelperTypesAreHiddenFromThePublicDocumentation(helper: String) throws {
+        let source = try rootFile("Sources/{{packageName}}/\(helper).swift")
+        #expect(!source.contains("\npublic "))
+    }
+
+    @Test("the internal multipart body factory is hidden from the public documentation")
+    func testTheInternalMultipartBodyFactoryIsHiddenFromThePublicDocumentation() throws {
+        let source = try rootFile("Sources/{{packageName}}/BodySource.swift")
+        #expect(source.contains(" static func multipart("))
+        #expect(!source.contains("public static func multipart("))
+        #expect(source.contains("public static func of("))
+    }
+
     // bhv: merged291
     @Test("the manifest declares the language version floor it requires")
     func testTheManifestDeclaresTheLanguageVersionFloorItRequires() throws {
@@ -1075,6 +1206,72 @@ import Testing
         for module in imported {
             #expect(flat.contains(".product(name:\"\(module)\""), "\(module) is imported by a test but not declared")
         }
+    }
+
+    /// The lines of the manifest that name a package it depends on.
+    private func packageLines() throws -> [Substring] {
+        try rootFile("Package.swift").split(separator: "\n").filter { $0.contains(".package(url:") }
+    }
+
+    /// Every Swift file of the library, by its path under the source directory.
+    private func sources() throws -> [(path: String, text: String)] {
+        let root = "Sources/{{packageName}}"
+        let paths = try FileManager.default.subpathsOfDirectory(atPath: root).filter { $0.hasSuffix(".swift") }
+        return try paths.map { (path: $0, text: try rootFile("\(root)/\($0)")) }
+    }
+
+    @Test("the package manifest declares no redirect following library")
+    func testThePackageManifestDeclaresNoRedirectFollowingLibrary() throws {
+        let packages = try packageLines()
+        #expect(!packages.isEmpty)
+        #expect(!packages.contains { $0.lowercased().contains("redirect") })
+    }
+
+    @Test("every runtime library the generated code uses is declared in the package manifest")
+    func testEveryRuntimeLibraryTheGeneratedCodeUsesIsDeclaredInThePackageManifest() throws {
+        /* The modules that come with the toolchain or the platform. */
+        let bundled: Set<String> = ["Foundation", "FoundationNetworking", "CoreFoundation", "Security", "zlib"]
+        var imported: Set<String> = []
+        for source in try sources() {
+            for line in source.text.split(separator: "\n") where line.hasPrefix("import ") {
+                imported.insert(line.dropFirst("import ".count).trimmingCharacters(in: .whitespaces))
+            }
+        }
+        #expect(imported.contains("Foundation"))
+        let flat = try rootFile("Package.swift").filter { !$0.isWhitespace }
+        let start = try #require(flat.range(of: ".target(")).upperBound
+        let end = try #require(flat.range(of: ".executableTarget(")).lowerBound
+        for module in imported.subtracting(bundled) {
+            #expect(flat[start..<end].contains(".product(name:\"\(module)\""), "\(module) is not declared")
+        }
+    }
+
+    @Test("the manifest declares no dependency on a package the standard library already provides")
+    func testTheManifestDeclaresNoDependencyOnAPackageTheStandardLibraryAlreadyProvides() throws {
+        let packages = try packageLines()
+        #expect(!packages.isEmpty)
+        for name in ["swift-foundation", "swift-corelibs-foundation", "swift-testing"] {
+            #expect(!packages.contains { $0.contains("/\(name)\"") }, "\(name) comes with the toolchain")
+        }
+    }
+
+    @Test("generated source contains no line comments outside documentation comments")
+    func testGeneratedSourceContainsNoLineCommentsOutsideDocumentationComments() throws {
+        let files = try sources()
+        #expect(!files.isEmpty)
+        var violations: [String] = []
+        for file in files {
+            let lines = file.text.components(separatedBy: "\n")
+            /* Every file opens with a header of line comments that names the API. */
+            let header = lines.prefix(while: { $0.hasPrefix("//") }).count
+            for (index, line) in lines.enumerated().dropFirst(header) {
+                let text = line.trimmingCharacters(in: .whitespaces)
+                if text.hasPrefix("//") && !text.hasPrefix("///") {
+                    violations.append("\(file.path):\(index + 1)")
+                }
+            }
+        }
+        #expect(violations.isEmpty, "line comments found: \(violations)")
     }
 
     // bhv: merged300

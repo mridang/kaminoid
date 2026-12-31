@@ -2300,4 +2300,184 @@ mod tests {
             serialize_value(Some("2.5"), "query", "number", "")
         );
     }
+
+    #[test]
+    fn a_date_only_cookie_value_is_written_as_a_bare_date() {
+        let date = chrono::NaiveDate::from_ymd_opt(2024, 1, 1).expect("a valid date");
+        let text = crate::object_serializer::to_cookie_value(&date);
+        assert_eq!(
+            "2024-01-01",
+            unwrap_single(serialize_styled(
+                "c",
+                Some(&text),
+                None,
+                "cookie",
+                "date",
+                "",
+                "form",
+                true
+            ))
+        );
+    }
+
+    #[test]
+    fn an_exact_decimal_query_parameter_is_written_with_every_digit() {
+        let fee = rust_decimal::Decimal::from_str_exact("10.12345678901234567890123")
+            .expect("an exact decimal");
+        let text = crate::object_serializer::stringify(&fee);
+        assert_eq!(
+            "10.12345678901234567890123",
+            unwrap_single(serialize_styled(
+                "maxFee",
+                Some(&text),
+                None,
+                "query",
+                "number",
+                "",
+                "form",
+                true
+            ))
+        );
+    }
+
+    #[test]
+    fn an_array_joins_with_pipe_for_pipes() {
+        let colors = vec!["blue".to_string(), "black".to_string()];
+        let result = unwrap_single(serialize_styled(
+            "colors",
+            None,
+            Some(colors.as_slice()),
+            "query",
+            "array",
+            "pipes",
+            "pipeDelimited",
+            false,
+        ));
+        assert_eq!("blue|black", result);
+        /* The same pipe join holds when the items are the wire values of an enum. */
+        let wire_values = vec!["blue".to_string(), "black".to_string()];
+        let from_enum = unwrap_single(serialize_styled(
+            "colors",
+            None,
+            Some(wire_values.as_slice()),
+            "query",
+            "array",
+            "pipes",
+            "pipeDelimited",
+            false,
+        ));
+        assert_eq!("blue|black", from_enum);
+    }
+
+    #[test]
+    fn a_space_delimited_array_joins_with_space() {
+        let sizes = vec!["S".to_string(), "M".to_string()];
+        let result = unwrap_single(serialize_styled(
+            "sizes",
+            None,
+            Some(sizes.as_slice()),
+            "query",
+            "array",
+            "ssv",
+            "spaceDelimited",
+            false,
+        ));
+        assert_eq!("S M", result);
+    }
+
+    #[test]
+    fn a_form_array_with_explode_true_returns_a_list() {
+        let colors = vec!["blue".to_string(), "black".to_string()];
+        let result = unwrap_multi(serialize_styled(
+            "colors",
+            None,
+            Some(colors.as_slice()),
+            "query",
+            "array",
+            "",
+            "form",
+            true,
+        ));
+        assert_eq!(vec!["blue".to_string(), "black".to_string()], result);
+    }
+
+    #[test]
+    fn an_array_of_enum_values_in_form_style_joins_the_wire_values_with_commas() {
+        let colors = vec!["blue".to_string(), "black".to_string()];
+        let result = unwrap_single(serialize_styled(
+            "colors",
+            None,
+            Some(colors.as_slice()),
+            "query",
+            "array",
+            "",
+            "form",
+            false,
+        ));
+        assert_eq!("blue,black", result);
+    }
+
+    #[test]
+    fn a_matrix_array_with_explode_false_joins_with_comma() {
+        let colors = vec!["red".to_string(), "green".to_string()];
+        let result = unwrap_single(serialize_styled(
+            "color",
+            None,
+            Some(colors.as_slice()),
+            "path",
+            "array",
+            "",
+            "matrix",
+            false,
+        ));
+        assert_eq!(";color=red,green", result);
+    }
+
+    #[test]
+    fn an_array_returns_a_list_for_multi() {
+        let colors = vec!["blue".to_string(), "black".to_string()];
+        let result = unwrap_multi(serialize_array_value(colors.as_slice(), "query", "multi"));
+        assert_eq!(vec!["blue".to_string(), "black".to_string()], result);
+    }
+
+    #[test]
+    fn a_query_parameter_whose_value_is_empty_or_unset_produces_no_query_entry_at_all() {
+        let mut query_params: Vec<(String, String, bool)> = Vec::new();
+        push_styled_query(
+            &mut query_params,
+            "colors",
+            None,
+            None,
+            "",
+            "form",
+            true,
+            false,
+        );
+        push_styled_query(
+            &mut query_params,
+            "tags",
+            None,
+            Some(&[]),
+            "",
+            "form",
+            true,
+            false,
+        );
+        assert!(
+            query_params.is_empty(),
+            "expected no query entry, got {:?}",
+            query_params
+        );
+    }
+
+    #[test]
+    fn an_array_of_enum_values_in_the_multi_format_returns_a_list_of_the_wire_values() {
+        let wire_values = vec!["blue".to_string(), "black".to_string()];
+        let result = unwrap_multi(serialize_array_value(
+            wire_values.as_slice(),
+            "query",
+            "multi",
+        ));
+        assert_eq!(vec!["blue".to_string(), "black".to_string()], result);
+    }
 }

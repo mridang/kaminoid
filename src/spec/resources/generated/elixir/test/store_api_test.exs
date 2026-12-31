@@ -15,6 +15,10 @@ defmodule PetstoreClient.Api.StoreApiTest do
     %{api: api}
   end
 
+  test "an API group can be constructed with no arguments" do
+    assert %PetstoreClient.Api.StoreApi{} = PetstoreClient.Api.StoreApi.new()
+  end
+
   @tag bhv: "operations102"
   test "getting the inventory returns the counts by status", %{api: api} do
     assert {:ok, result} = PetstoreClient.Api.StoreApi.get_inventory(api)
@@ -398,6 +402,27 @@ defmodule PetstoreClient.Api.StoreApiTest do
     assert is_binary(result.raw_body)
   end
 
+  test "a query array with unique items is sent as one key value pair per item" do
+    {:ok, name} = StubApiClient.start("")
+    config = PetstoreClient.Configuration.new(base_url: "http://localhost")
+    api = PetstoreClient.Api.StoreApi.new(StubApiClient, config)
+
+    options = %PetstoreClient.Api.Options.SearchStoreOptions{labels: MapSet.new(["red", "blue"])}
+
+    _result = PetstoreClient.Api.StoreApi.search_store(api, options)
+
+    query =
+      StubApiClient.captured(name).url
+      |> String.split("?")
+      |> List.last()
+      |> URI.query_decoder()
+      |> Enum.to_list()
+
+    assert Enum.sort(query) == [{"labels", "blue"}, {"labels", "red"}]
+
+    Agent.stop(name)
+  end
+
   @tag bhv: "operations097"
   test "content json query param is the object serializer output" do
     {:ok, name} = StubApiClient.start("")
@@ -429,6 +454,20 @@ defmodule PetstoreClient.Api.StoreApiTest do
     assert {:ok, [[1, 2], [3]]} = PetstoreClient.Api.StoreApi.get_matrix(api)
 
     Agent.stop(name)
+  end
+
+  test "a nested array response with an element of the wrong type raises a serialization error" do
+    for bad <- [~s([[1,"2"]]), "[[1.5]]", "[[null]]"] do
+      {:ok, name} = StubApiClient.start(bad)
+      config = PetstoreClient.Configuration.new(base_url: "http://localhost")
+      api = PetstoreClient.Api.StoreApi.new(StubApiClient, config)
+
+      assert_raise PetstoreClient.Errors.SerializationException, fn ->
+        PetstoreClient.Api.StoreApi.get_matrix(api)
+      end
+
+      Agent.stop(name)
+    end
   end
 
   # A named-enum ($ref) parameter goes on the wire as its declared value in a
@@ -992,6 +1031,37 @@ defmodule PetstoreClient.Api.StoreApiTest do
   } do
     assert {:ok, result} = PetstoreClient.Api.StoreApi.get_inventory(api)
     assert is_map(result)
+  end
+
+  test "an operation with no parameters is called without any argument", %{api: api} do
+    assert {:ok, result} = PetstoreClient.Api.StoreApi.get_inventory(api)
+    assert is_map(result)
+  end
+
+  test "a per call options object carries the call settings and no authenticator" do
+    options = %PetstoreClient.Api.Options.GetInventoryOptions{
+      timeout: 2500,
+      headers: %{"X-Tenant" => "a"},
+      max_retries: 0
+    }
+
+    assert options.timeout == 2500
+    assert options.headers == %{"X-Tenant" => "a"}
+    assert options.max_retries == 0
+    refute Map.has_key?(options, :auth)
+  end
+
+  test "a null required argument is refused by name before the request is sent" do
+    {:ok, name} = StubApiClient.start("{}")
+    config = PetstoreClient.Configuration.new(base_url: "http://localhost")
+    api = PetstoreClient.Api.StoreApi.new(StubApiClient, config)
+
+    assert_raise ArgumentError,
+                 "Missing the required parameter 'account' when calling StoreApi.create_account",
+                 fn -> PetstoreClient.Api.StoreApi.create_account(api, nil) end
+
+    assert StubApiClient.captured(name) == nil
+    Agent.stop(name)
   end
 
   @tag bhv: "misc114"

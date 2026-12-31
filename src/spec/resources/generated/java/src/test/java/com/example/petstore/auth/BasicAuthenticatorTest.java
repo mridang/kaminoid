@@ -308,4 +308,37 @@ class BasicAuthenticatorTest {
     assertEquals("Basic YWxpY2U6czNjcmV0", auth.getAuthHeaders().get("Authorization"));
     assertFalse(auth.toString().contains("s3cret"));
   }
+
+  @Test
+  @DisplayName("a generic authenticator without credentials ignores the environment and fails")
+  void aGenericAuthenticatorWithoutCredentialsIgnoresTheEnvironmentAndFails() {
+    IllegalArgumentException ex =
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> new BasicAuthenticator("https://api.example.com", null, (String) null));
+    assertEquals("Basic auth needs both a username and a password", ex.getMessage());
+  }
+
+  @Test
+  @DisplayName("a refused basic credential names the username or password in its error")
+  void aRefusedBasicCredentialNamesTheUsernameOrPasswordInItsError() {
+    Map<String[], String> cases =
+        Map.of(
+            new String[] {"alice\r\n", "s3cret"},
+                "Basic auth username must not contain CR, LF, or NUL characters",
+            new String[] {"ali:ce", "s3cret"},
+                "Basic auth username must not contain ':' (RFC 7617 §2)",
+            new String[] {"alice", "s3c\nret"},
+                "Basic auth password must not contain CR, LF, or NUL characters");
+    cases.forEach(
+        (credentials, message) -> {
+          IllegalArgumentException refused =
+              assertThrows(
+                  IllegalArgumentException.class,
+                  () ->
+                      new BasicAuthenticator(
+                          "https://api.example.com", credentials[0], credentials[1]));
+          assertEquals(message, refused.getMessage());
+        });
+  }
 }

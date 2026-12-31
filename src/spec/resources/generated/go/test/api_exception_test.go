@@ -909,6 +909,44 @@ func TestApiException_FromResponseLeavesTheErrorBodyNullWhenTheBodyIsNotJson(t *
 	}
 }
 
+func TestApiException_EveryStatusSpecificErrorKeepsTheCauseItIsGiven(t *testing.T) {
+	t.Parallel()
+	cause := errors.New("root cause")
+	base := *apierrors.NewApiException(500, "boom", "", petstore.NewResponseHeaders(nil), nil, cause)
+	typed := map[string]error{
+		"NotFoundException":            &apierrors.NotFoundException{ClientException: apierrors.ClientException{ApiException: base}},
+		"InternalServerErrorException": &apierrors.InternalServerErrorException{ServerException: apierrors.ServerException{ApiException: base}},
+	}
+	for name, err := range typed {
+		if !errors.Is(err, cause) {
+			t.Errorf("%s: expected errors.Is to reach the cause it was given", name)
+		}
+	}
+}
+
+func TestApiException_AnErrorFromAResponseWithNoHeadersHasAnEmptyHeaderCollectionRatherThanNull(t *testing.T) {
+	t.Parallel()
+	var apiErr *apierrors.ApiException
+	if !errors.As(apierrors.FromResponse(400, petstore.NewResponseHeaders(map[string][]string{}), `{"error":"bad"}`), &apiErr) {
+		t.Fatal("expected an *ApiException")
+	}
+	if !apiErr.ResponseHeaders().IsEmpty() {
+		t.Errorf("expected an empty header collection, got %v", apiErr.ResponseHeaders())
+	}
+}
+
+func TestApiException_HeadersFromAReceivedResponseAreCopiedOntoTheErrorRaisedForIt(t *testing.T) {
+	t.Parallel()
+	var apiErr *apierrors.ApiException
+	headers := petstore.NewResponseHeaders(map[string][]string{"Content-Type": {"application/json"}})
+	if !errors.As(apierrors.FromResponse(400, headers, `{"error":"bad"}`), &apiErr) {
+		t.Fatal("expected an *ApiException")
+	}
+	if got := apiErr.ResponseHeaders().Get("content-type"); got != "application/json" {
+		t.Errorf("expected the received content-type on the error, got %q", got)
+	}
+}
+
 // bhv: errors007
 func TestApiException_FromResponseRecordsTheRequestMethodAndPathWithoutTheQueryString(t *testing.T) {
 	t.Parallel()
@@ -1118,6 +1156,51 @@ func TestApiException_ATypedHTTPErrorIsCaughtByAHandlerForTheSDKRootErrorAndKeep
 	}
 	if notFound.StatusCode() != 404 {
 		t.Errorf("expected status 404, got %d", notFound.StatusCode())
+	}
+}
+
+func TestApiException_ATypedErrorIsFoundByItsClientOrServerErrorFamilyCheck(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		status int
+		want   any
+	}{
+		{401, (*apierrors.UnauthorizedException)(nil)},
+		{403, (*apierrors.ForbiddenException)(nil)},
+		{409, (*apierrors.ConflictException)(nil)},
+		{422, (*apierrors.UnprocessableEntityException)(nil)},
+	}
+	for _, c := range cases {
+		err := apierrors.FromResponse(c.status, petstore.NewResponseHeaders(nil), "")
+		if reflect.TypeOf(err) != reflect.TypeOf(c.want) {
+			t.Fatalf("status %d: expected %T, got %T", c.status, c.want, err)
+		}
+		var client *apierrors.ClientException
+		if !errors.As(err, &client) {
+			t.Errorf("status %d: expected %T to match *ClientException", c.status, err)
+		}
+		var api *apierrors.ApiException
+		if !errors.As(err, &api) || api.StatusCode() != c.status {
+			t.Errorf("status %d: expected %T to match *ApiException with the same status", c.status, err)
+		}
+	}
+}
+
+func TestApiException_ASerializationErrorIsNotAnAPIError(t *testing.T) {
+	t.Parallel()
+	var err error = apierrors.NewSerializationException("failed", nil)
+	var ser *apierrors.SerializationException
+	if !errors.As(err, &ser) {
+		t.Fatalf("expected %T to be a *SerializationException", err)
+	}
+	var api *apierrors.ApiException
+	if errors.As(err, &api) {
+		t.Errorf("a serialization error must not match *ApiException")
+	}
+	var client *apierrors.ClientException
+	var server *apierrors.ServerException
+	if errors.As(err, &client) || errors.As(err, &server) {
+		t.Errorf("a serialization error must not match *ClientException or *ServerException")
 	}
 }
 
@@ -1520,7 +1603,7 @@ func TestApiException_AnErrorBuiltFromAResponseExposesTheDecodedErrorBodyAlongsi
 }
 
 // bhv: langgo905
-func TestApiException_AnErrorMessageShowsEachInvalidByteAsUFFFD(t *testing.T) {
+func TestApiException_AnErrorMessageShowsEachInvalidByteAsTheReplacementCharacter(t *testing.T) {
 	t.Parallel()
 	err := apierrors.FromResponse(500, petstore.NewResponseHeaders(nil), "a\xffb\xfe")
 	if !strings.Contains(err.Error(), "a�b�") {
@@ -1640,5 +1723,35 @@ func TestApiException_ATypedErrorBodyWithAFieldOfTheWrongTypeRaisesASerializatio
 	var serErr *apierrors.SerializationException
 	if err := apiErr.GetTypedErrorBody(&typed); !errors.As(err, &serErr) {
 		t.Fatalf("expected a *SerializationException, got %T", err)
+	}
+}
+
+func TestApiException_ATypedErrorGivesAccessToItsStatusAndMessageThroughEachLevelOfItsFamily(t *testing.T) {
+	t.Parallel()
+	err := apierrors.FromResponse(400, petstore.NewResponseHeaders(nil), "")
+
+	var badRequest *apierrors.BadRequestException
+	if !errors.As(err, &badRequest) {
+		t.Fatalf("expected %T to match *BadRequestException", err)
+	}
+	var client *apierrors.ClientException
+	if !errors.As(err, &client) {
+		t.Fatalf("expected %T to match *ClientException", err)
+	}
+	var base *apierrors.ApiException
+	if !errors.As(err, &base) {
+		t.Fatalf("expected %T to match *ApiException", err)
+	}
+	if got := badRequest.StatusCode(); got != 400 {
+		t.Errorf("expected the bad request level to report status 400, got %d", got)
+	}
+	if got := client.StatusCode(); got != 400 {
+		t.Errorf("expected the client level to report status 400, got %d", got)
+	}
+	if got := base.StatusCode(); got != 400 {
+		t.Errorf("expected the base level to report status 400, got %d", got)
+	}
+	if badRequest.Msg() == "" || badRequest.Msg() != base.Msg() || client.Msg() != base.Msg() {
+		t.Errorf("expected every level to report the same non-empty message, got %q, %q and %q", badRequest.Msg(), client.Msg(), base.Msg())
 	}
 }

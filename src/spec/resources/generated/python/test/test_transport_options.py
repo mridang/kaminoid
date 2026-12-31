@@ -3,6 +3,7 @@ import os
 import tomllib
 
 import pytest
+import urllib3
 from types import MappingProxyType
 from typing import Any
 
@@ -16,6 +17,16 @@ class TestTransportOptions:
     def test_the_verify_ssl_option_defaults_to_true(self) -> None:
         opts = TransportOptions.builder().build()
         assert opts.verify_ssl is True
+
+    def test_a_caller_connection_setting_is_accepted_when_no_proxy_or_tls_setting_is_configured(
+        self,
+    ) -> None:
+        supplied = urllib3.PoolManager()
+
+        opts = TransportOptions.builder().pool_manager(supplied).build()
+
+        assert opts.pool_manager is supplied
+        assert opts.proxy is None
 
     @pytest.mark.bhv("options038")
     def test_the_timeout_defaults_to_60_seconds(self) -> None:
@@ -73,9 +84,9 @@ class TestTransportOptions:
         assert TransportOptions.builder().max_retries(5).build().max_retries == 5
         assert TransportOptions.builder().max_retries(0).build().max_retries == 0
 
-    @pytest.mark.parametrize("value", [-1, True])
+    @pytest.mark.parametrize("value", [-1, True, 1.5, float("nan")])
     @pytest.mark.bhv("options007")
-    def test_a_negative_max_retries_is_rejected(self, value: int) -> None:
+    def test_a_negative_max_retries_is_rejected(self, value: Any) -> None:
         message = f"Invalid maxRetries: must be a non-negative integer (got {value})"
         with pytest.raises(ValueError) as exc_info:
             TransportOptions.builder().max_retries(value)
@@ -464,6 +475,17 @@ class TestTransportOptionsRepr:
         opts = TransportOptions.builder().proxy("http://proxy.example.com:3128").build()
 
         assert "proxy='http://proxy.example.com:3128'" in repr(opts)
+
+    def test_the_printable_form_of_transport_options_omits_the_cancellation_handle(
+        self,
+    ) -> None:
+        from petstore_client.cancellation_token import CancellationToken
+
+        opts = (
+            TransportOptions.builder().cancellation_token(CancellationToken()).build()
+        )
+
+        assert "cancellation_token" not in repr(opts)
 
     @pytest.mark.parametrize(
         "name",

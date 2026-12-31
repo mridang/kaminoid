@@ -93,7 +93,7 @@ describe("Client", () => {
   });
 
   // bhv: langnode037
-  test("a client built with an authenticator default transport and a client level signal works", () => {
+  test("a cancel signal set on the client or on a call cancels the same in flight request", async () => {
     const controller = new AbortController();
     const transport = TransportOptions.builder()
       .cancellationToken(controller.signal)
@@ -104,6 +104,34 @@ describe("Client", () => {
     expect(client).toBeDefined();
     expect(Client.withToken("/api/v3", "test-token", transport)).toBeDefined();
     expect(Client.withAuthenticator(authenticator, transport)).toBeDefined();
+
+    for (const source of ["client", "call"] as const) {
+      const controllers = {
+        client: new AbortController(),
+        call: new AbortController(),
+      };
+      const stub = ((
+        _input: string | URL | Request,
+        init?: RequestInit,
+      ): Promise<Response> =>
+        new Promise<Response>((_resolve, reject) => {
+          const signal = init!.signal!;
+          signal.addEventListener("abort", () => reject(signal.reason));
+          controllers[source].abort();
+        })) as typeof fetch;
+      const cancellable = new Client(
+        new BearerAuthenticator("http://localhost", "test-token"),
+        TransportOptions.builder()
+          .fetch(stub)
+          .cancellationToken(controllers.client.signal)
+          .build(),
+      );
+
+      const error = await cancellable.pet
+        .getPetById(1n, undefined, { signal: controllers.call.signal })
+        .catch((e: unknown) => e);
+      expect((error as Error).name).toBe("AbortError");
+    }
   });
 
   // bhv: merged236
@@ -180,6 +208,29 @@ describe("Client", () => {
       await client.store.deleteOrder(1n);
 
       expect(seen).toEqual(["Bearer one", "Bearer two"]);
+    });
+
+    test("a token provider is called for every request and wins over the environment token", async () => {
+      process.env[variable] = "env-token";
+      const tokens = ["provided-1", "provided-2"];
+      const seen: Array<string | undefined> = [];
+      const stub = (async (
+        _input: string | URL | Request,
+        init?: RequestInit,
+      ): Promise<Response> => {
+        seen.push((init?.headers as Record<string, string>)["Authorization"]);
+        return new Response(null, { status: 204 });
+      }) as typeof fetch;
+      const client = Client.withToken(
+        "https://explicit.example.com",
+        async () => tokens.shift()!,
+        TransportOptions.builder().fetch(stub).build(),
+      );
+
+      await client.store.deleteOrder(1n);
+      await client.store.deleteOrder(1n);
+
+      expect(seen).toEqual(["Bearer provided-1", "Bearer provided-2"]);
     });
 
     // bhv: lifecycle013
@@ -342,18 +393,25 @@ describe("Client", () => {
     }
 
     // bhv: langnode039
-    test("an operation uses the credential of the scheme its spec names", async () => {
+    test("each operation sends the credential of its own scheme", async () => {
       const { transport, seen } = recordingTransport();
       const client = new Client(
         {
           petStoreBearer: new PetStoreBearerAuthenticator(host, "bearer-token"),
+          petStoreBasic: new PetStoreBasicAuthenticator(
+            host,
+            "alice",
+            "s3cret",
+          ),
         },
         transport,
       );
 
       await client.pet.addPet(newPet());
+      await client.store.deleteOrder(1n);
 
       expect(seen[0]!.headers["Authorization"]).toBe("Bearer bearer-token");
+      expect(seen[1]!.headers["Authorization"]).toBe("Basic YWxpY2U6czNjcmV0");
     });
 
     // bhv: auth043
@@ -509,6 +567,19 @@ describe("Client", () => {
       };
 
       expect(new Client(credentials)).toBeDefined();
+    });
+
+    test("each security scheme credential is optional and is passed only by its name", () => {
+      expect(
+        new Client({
+          apiKeyHeader: new ApiKeyHeaderAuthenticator(host, "key-token"),
+        }),
+      ).toBeDefined();
+      expect(
+        new Client({
+          petStoreBearer: new PetStoreBearerAuthenticator(host, "bearer-token"),
+        }),
+      ).toBeDefined();
     });
 
     // bhv: misc197
@@ -3013,6 +3084,13 @@ describe("README and manifest shared statements", () => {
   test("the readme and the skills guide use the manifest package name", () => {
     expect(readOf("README.md")).toContain("npm install petstore-client");
     expect(readOf("SKILLS.md")).toContain("petstore-client");
+
+    const { name } = JSON.parse(readOf("package.json")) as { name: string };
+    expect(readOf("README.md")).toContain(`- Name: \`${name}\``);
+    expect(readOf("README.md")).toContain(
+      "`TransportOptionsBuilder.proxy()` accepts only",
+    );
+    expect(readOf("README.md")).not.toContain("dead code");
   });
 
   // bhv: merged303
@@ -3033,6 +3111,33 @@ describe("README and manifest shared statements", () => {
     );
     expect(positions.every((position) => position >= 0)).toBe(true);
     expect([...positions].sort((a, b) => a - b)).toEqual(positions);
+  });
+
+  test("the readme describes the supported features before its not supported section", () => {
+    const readme = readOf("README.md");
+    const notSupported = readme.indexOf("\n## Not supported\n");
+    for (const heading of [
+      "### Custom HTTP client",
+      "### Raw responses",
+      "### Cancellation",
+      "### Closing the client",
+    ]) {
+      expect(readme).toContain(heading);
+      expect(readme.indexOf(heading)).toBeLessThan(notSupported);
+    }
+  });
+
+  test("the readme lists xml bodies link objects and mutual tls as not supported", () => {
+    const readme = readOf("README.md");
+    const notSupported = readme.indexOf("\n## Not supported\n");
+    expect(notSupported).toBeGreaterThan(-1);
+    for (const heading of [
+      "### XML bodies",
+      "### Link Objects",
+      "### Mutual TLS",
+    ]) {
+      expect(readme.indexOf(heading)).toBeGreaterThan(notSupported);
+    }
   });
 
   // bhv: merged305
@@ -3225,6 +3330,16 @@ describe("skills error handling example statements", () => {
   // bhv: merged269
   test("the error handling example ends with the base error arm", () => {
     const example = errorHandlingOf();
+    const caught = [
+      ...example.matchAll(/^\s*(?:\} else )?if \(error instanceof (\w+)\)/gm),
+    ].map((match) => match[1]);
+    expect(caught).toEqual([
+      "NotFoundException",
+      "ClientException",
+      "ServerException",
+      "ApiException",
+      "OpenAPIException",
+    ]);
     const arms = example.indexOf(
       "} else if (error instanceof OpenAPIException) {",
     );

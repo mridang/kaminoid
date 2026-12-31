@@ -80,6 +80,20 @@ class TransportOptionsTest {
   }
 
   @Test
+  @DisplayName("a supplied transport that does not follow redirects on its own is accepted")
+  void aSuppliedTransportThatDoesNotFollowRedirectsOnItsOwnIsAccepted() {
+    java.net.http.HttpClient supplied =
+        java.net.http.HttpClient.newBuilder()
+            .followRedirects(java.net.http.HttpClient.Redirect.NEVER)
+            .build();
+    try {
+      assertNotNull(TransportOptions.builder().httpClient(supplied).build());
+    } finally {
+      supplied.close();
+    }
+  }
+
+  @Test
   @Tag("redirects045")
   @DisplayName(
       "a transport that follows redirects on its own is refused since the SDK manages redirects")
@@ -127,6 +141,19 @@ class TransportOptionsTest {
         () -> TransportOptions.builder().proxy("ftp://proxy:21").build());
     org.junit.jupiter.api.Assertions.assertThrows(
         IllegalArgumentException.class, () -> TransportOptions.builder().proxy("http://").build());
+  }
+
+  @Test
+  @DisplayName("a caller connection setting is accepted when no proxy or tls setting is configured")
+  void callerConnectionSettingIsAcceptedWhenNoProxyOrTlsSettingIsConfigured() {
+    java.net.http.HttpClient supplied = java.net.http.HttpClient.newHttpClient();
+    try {
+      TransportOptions opts = TransportOptions.builder().httpClient(supplied).build();
+      assertSame(supplied, opts.getHttpClient());
+      assertNull(opts.getProxy());
+    } finally {
+      supplied.close();
+    }
   }
 
   @Test
@@ -196,6 +223,14 @@ class TransportOptionsTest {
   void thePrintableFormOfTransportOptionsShowsTheConfiguredMaximumNumberOfRetries() {
     assertTrue(
         TransportOptions.builder().maxRetries(3).build().toString().contains("maxRetries=3"));
+  }
+
+  @Test
+  @DisplayName("the printable form of transport options omits the cancellation handle")
+  void thePrintableFormOfTransportOptionsOmitsTheCancellationHandle() {
+    TransportOptions options =
+        TransportOptions.builder().cancellationToken(new CancellationToken()).build();
+    assertFalse(options.toString().contains("cancellation"), options.toString());
   }
 
   @Test

@@ -870,6 +870,20 @@ async fn a_multipart_file_part_is_streamed_from_a_single_use_source() {
 }
 
 #[tokio::test]
+async fn a_caller_supplied_reader_used_as_an_upload_part_sends_exactly_its_bytes() {
+    let (api, rx) = new_pet_api_for_full_capture();
+    let chunks: Vec<std::io::Result<bytes::Bytes>> = vec![Ok(bytes::Bytes::from_static(b"in-memory-photo"))];
+    let photo = BodySource::once(futures_util::stream::iter(chunks)).with_length(b"in-memory-photo".len() as u64);
+    let options = AddPetPhotosOptions::new(vec![photo], PhotoMetadata::new());
+
+    let _ = api.add_pet_photos(1, Some(&options)).await;
+
+    let raw = rx.recv().expect("expected a captured request");
+    let (_, body) = split_http_request(&raw);
+    assert!(contains_bytes(body, b"\r\n\r\nin-memory-photo\r\n--"), "the photo part did not arrive intact");
+}
+
+#[tokio::test]
 /* bhv: misc036 */
 async fn a_callers_body_part_stays_readable_after_the_request_it_was_sent_with_fails() {
     let (api, _) = new_pet_api_for_mock(500, "application/json", "{}");
@@ -1515,6 +1529,24 @@ async fn get_pet_by_name_sends_the_required_query_param_on_the_wire() {
         "expected required query param on the wire, got request line: {}",
         request_line
     );
+}
+
+#[tokio::test]
+async fn a_path_value_containing_replacement_patterns_is_inserted_literally() {
+    let opts = GetPetByNameOptions::new("sample".to_string(), "sample-correlation".to_string());
+    for name in ["a$&b", "US$$", "x$'y", "$1"] {
+        let (api, rx, _) = new_pet_api_for_capture();
+        let _ = api.get_pet_by_name(name.to_string(), Some(&opts)).await;
+
+        let request = rx.recv().expect("expected a captured request");
+        let request_line = request.lines().next().unwrap_or("");
+        assert!(
+            request_line.contains(&format!("/pet/byName/{}?", name)),
+            "the value {} must reach the path literally, got request line: {}",
+            name,
+            request_line
+        );
+    }
 }
 
 #[tokio::test]
@@ -2167,6 +2199,46 @@ fn the_documentation_of_a_pre_release_operation_says_so() {
 }
 
 #[test]
+fn operation_prose_is_the_doc_comment_directly_attached_to_the_operation_method() {
+    let source = include_str!("../src/api/pet_api.rs");
+    let lines: Vec<&str> = source.lines().map(str::trim).collect();
+    for name in ["add_pet", "get_pet_by_id", "find_pets_by_status"] {
+        let signature = format!("pub async fn {name}(");
+        let at = lines.iter().position(|line| line.starts_with(&signature)).expect("the operation is generated");
+        /* An attribute, which rustfmt may write over three lines, can sit between the two. */
+        let above = lines[..at]
+            .iter()
+            .rev()
+            .find(|line| !line.starts_with("#[") && !line.starts_with("note =") && **line != ")]");
+        assert!(above.is_some_and(|line| line.starts_with("///")), "{name} has no doc comment attached");
+    }
+}
+
+#[test]
+fn operation_prose_is_the_doc_comment_directly_attached_to_the_operation() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/api");
+    let files: Vec<_> = std::fs::read_dir(dir)
+        .expect("the api source directory exists")
+        .map(|entry| entry.expect("a directory entry").path())
+        .filter(|path| path.extension().is_some_and(|extension| extension == "rs"))
+        .collect();
+    assert!(!files.is_empty());
+    for file in files {
+        let source = std::fs::read_to_string(&file).expect("a readable source file");
+        let lines: Vec<&str> = source.lines().map(str::trim).collect();
+        for (index, pair) in lines.windows(2).enumerate() {
+            let at = format!("{}:{}", file.display(), index + 1);
+            if pair[0].starts_with("///") {
+                assert!(!pair[1].is_empty(), "{at} doc comment is followed by a blank line");
+            }
+            if pair[0].starts_with("#[") {
+                assert!(!pair[1].starts_with("///"), "{at} doc comment lines follow an attribute");
+            }
+        }
+    }
+}
+
+#[test]
 /* bhv: merged294 */
 fn the_options_argument_of_an_operation_is_documented_in_its_generated_doc_comment() {
     let source = include_str!("../src/api/pet_api.rs");
@@ -2448,6 +2520,15 @@ async fn the_multi_server_operation_offers_a_fixed_and_a_templated_server() {
     assert!(urls[2].starts_with("https://external-api.example.com/v1/"), "{}", urls[2]);
 }
 
+#[tokio::test]
+async fn a_request_to_the_multi_server_operation_goes_to_the_chosen_regional_server() {
+    let (api, client) = new_pet_api_recording_urls();
+    let regional = GetMultiServerPetInfoServerRegional { region: GetMultiServerPetInfoServerRegionalRegion::AP };
+    let _ = api.get_multi_server_pet_info(7, Some(&regional), None).await;
+
+    assert_eq!(*client.urls.lock().unwrap(), ["https://ap.example.com/v1/pet/7/multi"]);
+}
+
 /// A `format: date` path parameter is serialized as `YYYY-MM-DD`, with no time
 /// component and no second layer of percent-encoding.
 #[tokio::test]
@@ -2484,6 +2565,25 @@ fn no_operation_options_object_offers_a_per_call_authenticator() {
         "add_pet must document options without an authenticator"
     );
     assert!(!source.contains("per-operation authenticator"), "no per-call authenticator is offered");
+}
+
+#[test]
+fn a_required_path_parameter_is_marked_as_required_in_the_operations_documentation() {
+    let source = include_str!("../src/api/pet_api.rs");
+    assert!(
+        source.contains("    /// * `as_of`: Summary date, sent as a matrix-style path segment (required)\n"),
+        "a required path parameter must say (required) in its doc line"
+    );
+}
+
+#[test]
+fn an_operation_takes_no_base_url_argument_of_its_own() {
+    let source = include_str!("../src/api/pet_api.rs");
+    for name in ["find_pets_by_status", "find_pets_by_status_with_http_info"] {
+        let start = source.find(&format!("pub async fn {name}(")).expect("the operation is generated");
+        let signature = source[start..].split("->").next().expect("a signature");
+        assert!(!signature.contains("base_url"), "{name} must not take a base URL: {signature}");
+    }
 }
 
 /// Operation summary, description and parameter prose reach the doc comment as
@@ -2606,6 +2706,29 @@ async fn calling_an_operation_without_per_call_options_reaches_the_fake_with_the
     assert_eq!(calls.len(), 1);
     assert!(!calls[0].contains("options=true"), "unexpected call {}", calls[0]);
 }
+
+/// each operation sends the credential of its own scheme.
+#[tokio::test]
+async fn each_operation_sends_the_credential_of_its_own_scheme() {
+    let credentials = || {
+        Credentials::new()
+            .with_pet_store_bearer(
+                {{packageName}}::auth::PetStoreBearerAuthenticator::new("http://localhost", Some("bearer-token")).unwrap(),
+            )
+            .with_pet_store_basic(
+                {{packageName}}::auth::PetStoreBasicAuthenticator::new("http://localhost", Some("alice"), Some("s3cret")).unwrap(),
+            )
+    };
+    let request = add_pet_request_with(credentials()).await;
+    assert!(request.contains("authorization: bearer bearer-token"), "request: {}", request);
+
+    let (_api, rx, base_url) = new_pet_api_for_capture();
+    let client = {{clientClassName}}::with_credentials(&base_url, credentials(), None);
+    let _ = client.store.delete_order(1, None).await;
+    let request = rx.recv().expect("expected a captured request");
+    assert!(request.contains("Basic YWxpY2U6czNjcmV0"), "request: {}", request);
+}
+
 /// an operation sends the credential of the scheme it names and no other scheme's credential.
 #[tokio::test]
 /* bhv: auth043 */

@@ -146,6 +146,38 @@ def test_the_client_provides_a_generated_wrapper_class_for_every_security_scheme
         assert _scheme_class(module, name) is not None
 
 
+def test_every_generated_scheme_authenticator_can_be_loaded_from_the_package() -> None:
+    assert [_scheme_class(entry[0], entry[1]).__name__ for entry in SCHEMES] == [entry[1] for entry in SCHEMES]
+    assert SCHEMES
+
+
+def test_scheme_authenticators_accept_the_same_arguments_as_their_base_authenticators() -> None:
+    offenders = [
+        entry[1]
+        for entry in SCHEMES
+        for parameter in inspect.signature(_scheme_class(entry[0], entry[1])).parameters.values()
+        if parameter.kind is inspect.Parameter.KEYWORD_ONLY and parameter.default is inspect.Parameter.empty
+    ]
+    assert offenders == []
+
+
+def test_every_scheme_authenticator_is_exported_from_the_package_entry_point_and_builds_on_its_base_authenticator() -> None:
+    from {{packageName}} import auth
+    from {{packageName}}.auth import oauth
+
+    for module, name, _variables, bearer, basic, api_key in SCHEMES:
+        # The entry point of a wrapper in Python is its own public module under the auth package.
+        assert module.startswith(auth.__name__ + '.')
+        assert not any(part.startswith('_') for part in module.split('.'))
+        cls = _scheme_class(module, name)
+        base: Any = cls.__bases__[0]
+        assert base in (getattr(auth, base.__name__, None), getattr(oauth, base.__name__, None))
+        assert issubclass(base, auth.BaseAuthenticator)
+        assert (base is auth.BearerAuthenticator) == bearer
+        assert (base is auth.BasicAuthenticator) == basic
+        assert (base is auth.ApiKeyAuthenticator) == api_key
+
+
 @pytest.mark.parametrize('module,name,variables,bearer,basic,api_key', SCHEMES)
 class TestSchemeAuthenticatorEnvironment:
 
@@ -157,6 +189,12 @@ class TestSchemeAuthenticatorEnvironment:
         _clear(environment, variables)
 
         assert _scheme_class(module, name)(HOST, **_explicit(variables)) is not None
+
+    def test_the_text_form_of_each_generated_authenticator_names_its_own_type(
+        self, environment: Any, module: str, name: str,
+        variables: List[Tuple[str, str]], bearer: bool, basic: bool, api_key: bool,
+    ) -> None:
+        assert repr(_scheme_class(module, name)(HOST, **_explicit(variables))).startswith(name + '(')
 
     @pytest.mark.bhv("authbasic012")
     def test_an_empty_variable_counts_as_unset(
@@ -191,6 +229,20 @@ class TestSchemeAuthenticatorEnvironment:
             assert authenticator.password.{{secretAccessor}}() == values[1]
         if api_key:
             assert authenticator.api_key.{{secretAccessor}}() == values[0]
+
+    def test_when_a_credential_is_found_nowhere_the_missing_credential_error_names_the_variable_that_should_have_supplied_it(
+        self, environment: Any, module: str, name: str,
+        variables: List[Tuple[str, str]], bearer: bool, basic: bool, api_key: bool,
+    ) -> None:
+        for parameter, variable in variables:
+            _set_all(environment, variables)
+            environment.unset(variable)
+
+            with pytest.raises(ValueError) as raised:
+                _scheme_class(module, name)(HOST)
+            assert str(raised.value) == (
+                f"Missing the credential '{parameter}': pass it, or set the environment variable {variable}"
+            )
 
 
 

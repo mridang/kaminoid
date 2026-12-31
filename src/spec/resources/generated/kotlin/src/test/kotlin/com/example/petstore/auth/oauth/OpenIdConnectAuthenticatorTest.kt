@@ -28,6 +28,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.DisplayName
@@ -291,6 +292,23 @@ class OpenIdConnectAuthenticatorTest {
         val headers = runBlocking { auth.getAuthHeaders() }
 
         assertEquals("Bearer oidc-tok", headers["Authorization"])
+    }
+
+    @Test
+    @DisplayName("the auth headers carry the bearer token after a code exchange")
+    fun theAuthHeadersCarryTheBearerTokenAfterACodeExchange() {
+        val client = FakeApiClient()
+        client.enqueue(
+            """{"issuer":"https://auth.example.com","authorization_endpoint":"https://auth.example.com/authorize","token_endpoint":"https://auth.example.com/token"}""",
+        )
+        client.enqueue("""{"access_token":"oidc-tok","expires_in":3600}""")
+
+        val auth = createAuthenticator()
+        auth.setApiClient(client)
+
+        runBlocking { auth.exchangeCode("oidc-code") }
+
+        assertEquals("Bearer oidc-tok", runBlocking { auth.getAuthHeaders() }["Authorization"])
     }
 
     @Test
@@ -1007,6 +1025,50 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
+    @DisplayName("a call waiting for discovery leaves when its own cancellation fires")
+    fun aCallWaitingForDiscoveryLeavesWhenItsOwnCancellationFires() {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val entered = kotlinx.coroutines.CompletableDeferred<Unit>()
+        var gets = 0
+        val client =
+            object : ApiClient {
+                override suspend fun sendRequest(
+                    method: String,
+                    url: String,
+                    headers: Map<String, String>,
+                    body: Any?,
+                    noRedirect: Boolean,
+                ): ApiHttpResponse {
+                    gets++
+                    entered.complete(Unit)
+                    gate.await()
+                    return ApiHttpResponse(200, discovery("https://auth.example.com/authorize"), ResponseHeaders.of(emptyMap()))
+                }
+            }
+        val auth = createAuthenticator()
+        auth.setApiClient(client)
+
+        runBlocking {
+            val holder = async { auth.buildAuthorizationUrl() }
+            entered.await()
+            assertNull(kotlinx.coroutines.withTimeoutOrNull(20) { auth.getAuthHeaders() }, "the waiting call must leave at its deadline")
+
+            val waiting = async { auth.getAuthHeaders() }
+            kotlinx.coroutines.yield()
+            waiting.cancelAndJoin()
+            assertTrue(waiting.isCancelled, "the waiting call must leave when its own cancellation fires")
+            auth.invalidateAccessToken()
+            auth.invalidateRefusedToken("t1")
+            auth.setApiClient(client)
+            assertFalse(holder.isCompleted, "the discovery request is still running")
+
+            gate.complete(Unit)
+            assertTrue(holder.await().isNotEmpty())
+        }
+        assertEquals(1, gets)
+    }
+
+    @Test
     @Tag("authoidc029")
     @DisplayName("concurrent callers on a cold authenticator share one discovery request")
     fun concurrentCallersOnAColdAuthenticatorShareOneDiscoveryRequest() {
@@ -1273,4 +1335,57 @@ class OpenIdConnectAuthenticatorTest {
             )
             assertThrowsExactly(IllegalStateException::class.java) { runBlocking { auth.getAuthHeaders() } }
         }
+
+    @Test
+    @DisplayName("a cancelled code exchange keeps the discovery document for later calls")
+    fun aCancelledCodeExchangeKeepsTheDiscoveryDocumentForLaterCalls() {
+        val posted = kotlinx.coroutines.CompletableDeferred<Unit>()
+        var gets = 0
+        val client =
+            object : ApiClient {
+                override suspend fun sendRequest(
+                    method: String,
+                    url: String,
+                    headers: Map<String, String>,
+                    body: Any?,
+                    noRedirect: Boolean,
+                ): ApiHttpResponse {
+                    if (method == "POST") {
+                        posted.complete(Unit)
+                        kotlinx.coroutines.awaitCancellation()
+                    }
+                    gets++
+                    return ApiHttpResponse(200, discovery("https://auth.example.com/authorize"), ResponseHeaders.of(emptyMap()))
+                }
+            }
+        val auth = createAuthenticator()
+        auth.setApiClient(client)
+
+        runBlocking {
+            auth.buildAuthorizationUrl("")
+            val exchange = async { auth.exchangeCode("oidc-code") }
+            posted.await()
+            exchange.cancelAndJoin()
+            assertTrue(exchange.isCancelled, "the gated exchange must not finish")
+            assertTrue(auth.buildAuthorizationUrl("").startsWith("https://auth.example.com/authorize"))
+        }
+        assertEquals(1, gets)
+    }
+
+    @Test
+    @DisplayName("the OpenID Connect authenticator is safe under concurrent use")
+    fun theOpenIdConnectAuthenticatorIsSafeUnderConcurrentUse() {
+        val client = FakeApiClient()
+        client.enqueue(discovery("https://auth.example.com/authorize"))
+        val auth = createAuthenticator()
+        auth.setApiClient(client)
+
+        val urls =
+            runBlocking {
+                (1..50).map { async(kotlinx.coroutines.Dispatchers.Default) { auth.buildAuthorizationUrl("state-$it") } }.awaitAll()
+            }
+
+        assertEquals(1, client.getCount)
+        urls.forEachIndexed { index, url -> assertTrue(url.endsWith("state=state-${index + 1}") || url.contains("state=state-${index + 1}&"), url) }
+    }
 }

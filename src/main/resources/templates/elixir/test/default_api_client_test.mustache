@@ -463,6 +463,51 @@ defmodule {{moduleName}}.DefaultApiClientTest do
   end
 
 
+  test "a request sent without default headers carries only the headers the caller passed for it" do
+    chasm_url = System.fetch_env!("CHASM_HTTP_URL")
+    transport = {{moduleName}}.TransportOptions.new(default_headers: %{"X-Default" => "api-secret"})
+    client = {{moduleName}}.DefaultApiClient.new(transport)
+    url = "#{chasm_url}/test/echo"
+
+    first = {{moduleName}}.DefaultApiClient.send_request(client, :get, url, %{}, nil)
+    assert Jason.decode!(first.body)["headers"]["x-default"] == "api-secret"
+
+    opted_out =
+      {{moduleName}}.DefaultApiClient.send_request(client, :get, url, %{}, nil, no_default_headers: true)
+
+    refute Map.has_key?(Jason.decode!(opted_out.body)["headers"], "x-default")
+
+    again = {{moduleName}}.DefaultApiClient.send_request(client, :get, url, %{}, nil)
+    assert Jason.decode!(again.body)["headers"]["x-default"] == "api-secret"
+  end
+
+  test "a redirect whose location is absent, empty or unparseable comes back as the redirect response" do
+    test_pid = self()
+
+    adapter = fn request ->
+      send(test_pid, {:hop, URI.to_string(request.url)})
+
+      response =
+        Req.Response.new(
+          status: 302,
+          headers: [{"location", ""}, {"content-type", "application/json"}],
+          body: ~s({"redirect":"empty"})
+        )
+
+      {request, response}
+    end
+
+    transport = {{moduleName}}.TransportOptions.new(follow_redirects: true, req_options: [adapter: adapter])
+    client = {{moduleName}}.DefaultApiClient.new(transport)
+
+    response =
+      {{moduleName}}.DefaultApiClient.send_request(client, :get, "https://h.example.com/v1/pets/1?x=1", %{}, nil)
+
+    assert response.status_code == 302
+    assert response.body == ~s({"redirect":"empty"})
+    assert length(received_hops()) == 1
+  end
+
   @tag bhv: "redirects008"
   test "a redirect response is returned to the caller when following redirects is disabled" do
     chasm_url = System.fetch_env!("CHASM_HTTP_URL")
@@ -582,6 +627,11 @@ defmodule {{moduleName}}.DefaultApiClientTest do
     assert json["method"] == "GET"
     assert json["body"] == ""
     refute Map.has_key?(json["headers"], "content-length")
+  end
+
+  test "the charset parameter of a content type is read in any letter case and when quoted" do
+    assert {{moduleName}}.DefaultApiClient.decode_text_body(<<0xE9>>, "text/plain; charset=\"ISO-8859-1\"") == "é"
+    assert {{moduleName}}.DefaultApiClient.decode_text_body(<<0xE9>>, "text/plain; CHARSET=iso-8859-1") == "é"
   end
 
   @tag bhv: "misc237"
@@ -830,6 +880,24 @@ defmodule {{moduleName}}.DefaultApiClientTest do
     assert echoed["body"] =~ "file content"
   end
 
+  test "a multipart field name with a line break or NUL is refused at every depth" do
+    chasm_url = System.fetch_env!("CHASM_HTTP_URL")
+    client = {{moduleName}}.DefaultApiClient.new()
+    nested = fn value -> {:encoded_part, value, "multipart/mixed", [], %{named: %{}, prefix: [], item: nil}} end
+
+    for body <- [
+          %{"a\r\nb" => "text"},
+          %{"a\nb" => %{"held" => 1}},
+          %{"a\0b" => {:raw, <<1>>}},
+          %{"a\r\nb" => nested.(%{"inner" => "x"})},
+          %{"outer" => nested.(%{"a\nb" => "x"})}
+        ] do
+      assert_raise ArgumentError, "multipart field name must not contain CR, LF, or NUL characters", fn ->
+        {{moduleName}}.DefaultApiClient.send_request(client, :post, "#{chasm_url}/test/echo", %{}, body)
+      end
+    end
+  end
+
   # W-new-2: multipart field-name validation must run on every branch (not
   # just binary). Confirm that even for a plain String value, a CR/LF in the
   # field name is rejected, preventing Content-Disposition smuggling.
@@ -900,7 +968,7 @@ defmodule {{moduleName}}.DefaultApiClientTest do
   # slow endpoint with a tight budget and confirm the wall-clock cap
   # fires before the response would normally arrive.
   @tag bhv: "langelixir027"
-  test "a wall clock timeout is enforced while the call waits for its task to yield" do
+  test "a call to a slow endpoint times out" do
     chasm_url = System.fetch_env!("CHASM_HTTP_URL")
 
     transport = {{moduleName}}.TransportOptions.new(timeout: 200)
@@ -1173,5 +1241,84 @@ defmodule {{moduleName}}.DefaultApiClientTest do
         {{moduleName}}.TransportOptions.new(req_options: supplied, http1_only: true)
       end
     end
+  end
+
+  test "a configured CA certificate replaces the system trust store so an unrelated CA is rejected" do
+    chasm_url = System.fetch_env!("CHASM_HTTPS_URL")
+
+    %{cert: unrelated_der} = :public_key.pkix_test_root_cert(~c"CN=unrelated-only-ca", [])
+    unrelated_pem = IO.iodata_to_binary(:public_key.pem_encode([{:Certificate, unrelated_der, :not_encrypted}]))
+
+    only_unrelated = Path.join(System.tmp_dir!(), "unrelated-ca-#{System.unique_integer([:positive])}.pem")
+    File.write!(only_unrelated, unrelated_pem)
+    on_exit(fn -> File.rm(only_unrelated) end)
+
+    transport = {{moduleName}}.TransportOptions.new(verify_ssl: true, ca_cert_path: only_unrelated)
+    client = {{moduleName}}.DefaultApiClient.new(transport)
+
+    error =
+      assert_raise {{moduleName}}.Errors.NetworkException, fn ->
+        {{moduleName}}.DefaultApiClient.send_request(client, :get, "#{chasm_url}/test/echo", %{}, nil)
+      end
+
+    assert error.status_code == 0
+    assert error.message =~ ~r/certificate|TLS|Unknown CA/i
+  end
+
+  test "server certificates are verified and requests go through the configured proxy" do
+    https_url = System.fetch_env!("CHASM_HTTPS_URL")
+    internal_url = System.fetch_env!("CHASM_INTERNAL_HTTP_URL")
+    proxy = System.fetch_env!("PROXY_AUTH_HOST_PORT")
+
+    get = fn url, options ->
+      state = %{
+        config: {{moduleName}}.Configuration.new(base_url: url),
+        api_client: {{moduleName}}.DefaultApiClient.new({{moduleName}}.TransportOptions.new(options)),
+        authenticator: nil
+      }
+
+      {{moduleName}}.Api.BaseApi.invoke_api_for_result(
+        state, :get, "/test/echo", %{}, %{}, nil, ["application/json"], "application/json", nil
+      )
+    end
+
+    assert {:ok, %{status_code: 200}} = get.(https_url, ca_cert_path: System.fetch_env!("CA_CERT_PATH"))
+    assert {:ok, %{status_code: 200}} = get.(https_url, verify_ssl: false)
+    assert {:error, %{{moduleName}}.Errors.NetworkException{} = untrusted} = get.(https_url, max_retries: 2)
+    assert untrusted.message =~ "Unknown CA"
+
+    assert {:ok, %{status_code: 200}} = get.(internal_url, proxy: "http://user:pass@#{proxy}")
+    assert {:error, refused} = get.(internal_url, proxy: "http://#{proxy}", max_retries: 0)
+    assert {{moduleName}}.Errors.ApiException.api_error?(refused)
+    assert refused.status_code == 407
+  end
+
+  test "every built in transport sends the same request line, headers and body for one call" do
+    url = System.fetch_env!("HTTP2_URL") <> "/test/echo"
+
+    calls = [
+      {:get, "?q=a%20b&q=%C3%BC%26%3D%2B&n=1", %{}, nil},
+      {:post, "", %{"X-Extra" => "v", "Content-Type" => "application/json"}, ~s({"name":"ü"})},
+      {:post, "", %{}, nil},
+      {:delete, "", %{}, nil},
+      {:put, "", %{"Content-Type" => "application/octet-stream"}, {{moduleName}}.BodySource.of("whole")}
+    ]
+
+    # The echo of each call, without the one header in which the front names the protocol.
+    echoes = fn client ->
+      for {method, query, headers, body} <- calls do
+        response = {{moduleName}}.DefaultApiClient.send_request(client, method, url <> query, headers, body)
+        assert response.status_code == 200
+        {protocol, echo} = response.body |> Jason.decode!() |> pop_in(["headers", "x-protocol"])
+        {echo, protocol}
+      end
+    end
+
+    over_http2 = echoes.(alpn_client())
+    over_http1 = echoes.(alpn_client(http1_only: true))
+
+    assert Enum.map(over_http2, &elem(&1, 0)) == Enum.map(over_http1, &elem(&1, 0))
+    assert over_http2 |> Enum.map(&elem(&1, 1)) |> Enum.uniq() == ["HTTP/2.0"]
+    assert over_http1 |> Enum.map(&elem(&1, 1)) |> Enum.uniq() == ["HTTP/1.1"]
   end
 end

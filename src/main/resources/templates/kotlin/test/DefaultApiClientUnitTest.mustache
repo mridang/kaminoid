@@ -4,6 +4,7 @@ package {{invokerPackage}}
 
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.defaultRequest
+import io.ktor.client.plugins.pluginOrNull
 import io.ktor.http.Headers
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
@@ -427,6 +428,64 @@ class DefaultApiClientUnitTest {
         }
 
         @Test
+        @DisplayName("a multipart field name with a NUL byte or line break is refused before sending")
+        fun aMultipartFieldNameWithANulByteOrLineBreakIsRefusedBeforeSending() {
+            var sent = false
+            val client = mockClient(requestCapture = { sent = true })
+            val apiClient = DefaultApiClient(client)
+            for (bad in listOf("a\rb", "a\nb", "a\u0000b")) {
+                val ex = assertThrows(IllegalArgumentException::class.java) {
+                    runBlocking {
+                        apiClient.sendRequest(
+                            "POST",
+                            "http://localhost/upload",
+                            mapOf("Content-Type" to "multipart/form-data"),
+                            mapOf(bad to "x"),
+                        )
+                    }
+                }
+                assertTrue(
+                    ex.message!!.startsWith("multipart field name must not contain CR, LF, or NUL characters"),
+                    "was: ${ex.message}",
+                )
+            }
+            assertFalse(sent)
+            assertDoesNotThrow { validateMultipartFieldName("plain") }
+        }
+
+        @Test
+        @DisplayName("a multipart field name with a line break or NUL is refused at every depth")
+        fun aMultipartFieldNameWithALineBreakOrNulIsRefusedAtEveryDepth() {
+            fun nested(value: Any) =
+                ValueSerializer.EncodedPart(
+                    value,
+                    "multipart/mixed",
+                    emptyMap(),
+                    ValueSerializer.NestedEncoding(emptyMap(), emptyList(), null),
+                )
+            val apiClient = DefaultApiClient(mockClient())
+            for (body in listOf(
+                mapOf("a\r\nb" to "text"),
+                mapOf("a\nb" to mapOf("held" to 1)),
+                mapOf("a\u0000b" to byteArrayOf(1)),
+                mapOf("a\r\nb" to nested(mapOf("inner" to "x"))),
+                mapOf("outer" to nested(mapOf("a\nb" to "x"))),
+            )) {
+                val ex = assertThrows(IllegalArgumentException::class.java) {
+                    runBlocking {
+                        apiClient.sendRequest(
+                            "POST",
+                            "http://localhost/echo",
+                            mapOf("Content-Type" to "multipart/form-data"),
+                            body,
+                        )
+                    }
+                }
+                assertEquals("multipart field name must not contain CR, LF, or NUL characters", ex.message)
+            }
+        }
+
+        @Test
         @Tag("serialization058")
         @DisplayName("a multipart part with no filename is sent as application octet stream")
         fun aMultipartPartWithNoFilenameIsSentAsApplicationOctetStream() {
@@ -486,6 +545,15 @@ class DefaultApiClientUnitTest {
         }
 
         @Test
+        @DisplayName("a non ASCII multipart filename is sent with a percent encoded extended form")
+        fun aNonAsciiMultipartFilenameIsSentWithAPercentEncodedExtendedForm() {
+            assertEquals(
+                "filename=\"__ *~.pdf\"; filename*=UTF-8''%E6%97%A5%E6%9C%AC%20%2A~.pdf",
+                buildFilenameDirective("日本 *~.pdf"),
+            )
+        }
+
+        @Test
         @Tag("serializationwire513")
         @DisplayName("a control character in a non ASCII multipart filename becomes an underscore in the fallback")
         fun aControlCharacterInANonAsciiMultipartFilenameBecomesAnUnderscoreInTheFallback() {
@@ -529,6 +597,15 @@ class DefaultApiClientUnitTest {
             for ((input, expected) in rows) {
                 assertEquals(expected, buildFilenameDirective(input), "directive for $input")
             }
+        }
+
+        @Test
+        @DisplayName("a filename character outside the basic multilingual plane becomes one underscore in the fallback")
+        fun aFilenameCharacterOutsideTheBasicMultilingualPlaneBecomesOneUnderscoreInTheFallback() {
+            assertEquals(
+                "filename=\"a_b.txt\"; filename*=UTF-8''a%F0%9F%98%80b.txt",
+                buildFilenameDirective("a\uD83D\uDE00b.txt"),
+            )
         }
 
 
@@ -669,10 +746,30 @@ class DefaultApiClientUnitTest {
 
 
         @Test
+        @DisplayName("common image file extensions map to their standard media types")
+        fun commonImageFileExtensionsMapToTheirStandardMediaTypes() {
+            assertEquals("image/png", contentTypeForFilename("photo.png").toString())
+            assertEquals("image/jpeg", contentTypeForFilename("photo.JPG").toString())
+            assertEquals("image/jpeg", contentTypeForFilename("photo.jpeg").toString())
+            assertEquals("image/gif", contentTypeForFilename("anim.gif").toString())
+        }
+
+        @Test
+        @DisplayName("document file extensions map to their standard media types")
+        fun documentFileExtensionsMapToTheirStandardMediaTypes() {
+            assertEquals("application/pdf", contentTypeForFilename("doc.pdf").toString())
+            assertEquals("application/json", contentTypeForFilename("payload.json").toString())
+            assertEquals("text/plain", contentTypeForFilename("notes.txt").toString())
+            assertEquals("text/html", contentTypeForFilename("index.html").toString())
+        }
+
+        @Test
         @Tag("serialization120")
         @DisplayName("a multipart file part takes its content type from its extension or octet stream if unknown")
         fun aMultipartFilePartTakesItsContentTypeFromItsExtensionOrOctetStreamIfUnknown() {
             assertEquals("image/png", contentTypeForFilename("avatar.png").toString())
+            assertEquals("image/jpeg", contentTypeForFilename("a.jpg").toString())
+            assertEquals("image/jpeg", contentTypeForFilename("a.jpeg").toString())
             assertEquals("application/octet-stream", contentTypeForFilename("blob").toString())
             assertEquals("text/csv", contentTypeForFilename("table.csv").toString())
             assertEquals("video/mp4", contentTypeForFilename("clip.MP4").toString())
@@ -936,8 +1033,10 @@ class DefaultApiClientUnitTest {
         @DisplayName("injected http client receives the request with sdk defaults applied")
         fun injectedHttpClientReceivesTheRequestWithSdkDefaultsApplied() {
             var capturedHeaders: io.ktor.http.Headers? = null
+            var capturedMethod: String? = null
             val client =
-                mockClient(requestCapture = { req ->
+                mockClient(body = "{\"method\":\"GET\"}", requestCapture = { req ->
+                    capturedMethod = req.method.value
                     capturedHeaders = req.headers
                 })
             val transport =
@@ -948,9 +1047,13 @@ class DefaultApiClientUnitTest {
                     .defaultHeader("X-Custom", "custom-value")
                     .build()
             val apiClient = DefaultApiClient(client, transport)
-            runBlocking {
-                apiClient.sendRequest("GET", "http://localhost/test", emptyMap(), null)
-            }
+            val response =
+                runBlocking {
+                    apiClient.sendRequest("GET", "http://localhost/test", emptyMap(), null)
+                }
+            assertEquals(200, response.statusCode)
+            assertTrue(response.body.contains("GET"))
+            assertEquals("GET", capturedMethod)
             assertEquals("MyApp/1.0", capturedHeaders?.get("User-Agent"))
             assertNotNull(capturedHeaders?.get("X-Request-ID"))
             assertEquals("custom-value", capturedHeaders?.get("X-Custom"))
@@ -1003,6 +1106,27 @@ class DefaultApiClientUnitTest {
     @Nested
     @DisplayName("default header layering")
     inner class DefaultHeaderLayering {
+
+        @Test
+        @DisplayName("a per call header replaces a default header of the same name in any letter case")
+        fun aPerCallHeaderReplacesADefaultHeaderOfTheSameNameInAnyLetterCase() {
+            var accept: List<String>? = null
+            var acceptEncoding: List<String>? = null
+            val client = mockClient(requestCapture = { req ->
+                accept = req.headers.getAll("Accept")
+                acceptEncoding = req.headers.getAll("Accept-Encoding")
+            })
+            val transport = TransportOptions.builder()
+                .defaultHeader("accept", "text/plain")
+                .defaultHeader("accept-encoding", "identity")
+                .build()
+            runBlocking {
+                DefaultApiClient(client, transport)
+                    .sendRequest("GET", "http://localhost/test", mapOf("Accept" to "application/json"), null)
+            }
+            assertEquals(listOf("application/json"), accept)
+            assertEquals(listOf("identity"), acceptEncoding)
+        }
 
         @Test
         @Tag("transport047")
@@ -1331,6 +1455,23 @@ class DefaultApiClientUnitTest {
             assertEquals("héllo", response.body)
         }
 
+        @Test
+        @DisplayName("the charset parameter name is read regardless of its letter case")
+        fun theCharsetParameterNameIsReadRegardlessOfItsLetterCase() {
+            val engine = FakeEngine { _ ->
+                respond(
+                    content = byteArrayOf(0xE9.toByte()),
+                    status = HttpStatusCode.OK,
+                    headers = headersOf("Content-Type", "text/plain; CHARSET=iso-8859-1"),
+                )
+            }
+            val apiClient = DefaultApiClient(HttpClient(engine) { followRedirects = false })
+            val response = runBlocking {
+                apiClient.sendRequest("GET", "http://localhost/case", emptyMap(), null)
+            }
+            assertEquals("\u00E9", response.body, "charset= parsing must be case-insensitive")
+        }
+
 
         @Test
         @Tag("transport044")
@@ -1371,6 +1512,20 @@ class DefaultApiClientUnitTest {
             assertTrue(names.contains("authorization"))
             assertTrue(names.contains("cookie"))
             assertTrue(names.contains("proxy-authorization"))
+        }
+
+        @Test
+        @DisplayName("credential bearing header names are recognised in any letter case and ordinary names are not")
+        fun credentialBearingHeaderNamesAreRecognisedInAnyLetterCaseAndOrdinaryNamesAreNot() {
+            val cases = listOf(
+                "X-Tenant-Token" to true, "x-auth-token" to true, "Api-Key" to true, "X-Client-Secret" to true,
+                "Authorization" to true, "cookie" to true, "COOKIE" to true, "Proxy-Authorization" to true,
+                "Accept" to false, "User-Agent" to false, "X-Request-ID" to false, "X-Trace" to false,
+                "Content-Type" to false,
+            )
+            for ((name, sensitive) in cases) {
+                assertEquals(sensitive, DefaultApiClient.isSensitiveHeader(name), name)
+            }
         }
 {{#kotlinClient.hasApiKeyHeaderNames}}
 
@@ -1419,6 +1574,69 @@ class DefaultApiClientUnitTest {
                 "API-key header must be stripped on cross-origin redirect")
         }
 {{/kotlinClient.hasApiKeyHeaderNames}}
+
+        /** Sends a GET to the items URL, answers the first hop with [location], and returns the URL of the second hop. */
+        private fun urlOfTheHopAfterARedirectTo(location: String): String {
+            var hopUrl = ""
+            var hops = 0
+            val engine = FakeEngine { req ->
+                hops++
+                if (hops == 1) {
+                    respond(content = "", status = HttpStatusCode.Found, headers = headersOf("Location", location))
+                } else {
+                    hopUrl = req.url.toString()
+                    respond("ok", HttpStatusCode.OK, headersOf("Content-Type", "text/plain"))
+                }
+            }
+            val transport = TransportOptions.builder().followRedirects(true).build()
+            val apiClient = DefaultApiClient(HttpClient(engine) { followRedirects = false }, transport)
+            runBlocking {
+                apiClient.sendRequest("GET", "https://h.example.com/v1/items/1", emptyMap(), null)
+            }
+            return hopUrl
+        }
+
+        @Test
+        @DisplayName("a supplied transport that does not follow redirects on its own is accepted")
+        fun aSuppliedTransportThatDoesNotFollowRedirectsOnItsOwnIsAccepted() {
+            val engine = FakeEngine { _ ->
+                respond("ok", HttpStatusCode.OK, headersOf("Content-Type", "text/plain"))
+            }
+            val transport = TransportOptions.builder().followRedirects(true).build()
+            assertNotNull(DefaultApiClient(HttpClient(engine) { followRedirects = false }, transport))
+        }
+
+        @Test
+        @DisplayName("a parent segment in a relative location is removed when it is resolved")
+        fun aParentSegmentInARelativeLocationIsRemovedWhenItIsResolved() {
+            assertEquals("https://h.example.com/v1/owners/9", urlOfTheHopAfterARedirectTo("../owners/9"))
+        }
+
+        @Test
+        @DisplayName("a current segment in a relative location is removed when it is resolved")
+        fun aCurrentSegmentInARelativeLocationIsRemovedWhenItIsResolved() {
+            assertEquals("https://h.example.com/v1/items/a", urlOfTheHopAfterARedirectTo("./a"))
+        }
+
+        @Test
+        @DisplayName("a location with an absolute path keeps its own query and fragment")
+        fun aLocationWithAnAbsolutePathKeepsItsOwnQueryAndFragment() {
+            assertEquals("https://h.example.com/x/y?z=1#f", urlOfTheHopAfterARedirectTo("/x/y?z=1#f"))
+        }
+
+        @Test
+        @DisplayName("a protocol relative location takes the scheme of the request")
+        fun aProtocolRelativeLocationTakesTheSchemeOfTheRequest() {
+            assertEquals("https://other.example.com/p", urlOfTheHopAfterARedirectTo("//other.example.com/p"))
+        }
+
+        @Test
+        @DisplayName("an absolute location is resolved to itself without change")
+        fun anAbsoluteLocationIsResolvedToItselfWithoutChange() {
+            // The refusal of a target that is not HTTP names the target it resolved to.
+            val ex = assertThrowsExactly(ApiException::class.java) { urlOfTheHopAfterARedirectTo("FILE:///etc/passwd") }
+            assertEquals("Refusing to follow redirect to non-HTTP(S) URL: FILE:///etc/passwd", ex.message)
+        }
 
         @Test
         @Tag("redirects021")
@@ -2532,6 +2750,16 @@ class DefaultApiClientUnitTest {
                 exchange.sendResponseHeaders(200, bytes.size.toLong())
                 exchange.responseBody.use { it.write(bytes) }
             }
+            server.createContext("/zstd-declared") { exchange ->
+                // A one-shot encoder declares the frame content size in the header.
+                val bytes = com.github.luben.zstd.Zstd.compress(
+                    "{\"id\":7,\"name\":\"sample\"}".repeat(100).toByteArray(Charsets.UTF_8),
+                )
+                exchange.responseHeaders.add("Content-Encoding", "zstd")
+                exchange.responseHeaders.add("Content-Type", "application/json")
+                exchange.sendResponseHeaders(200, bytes.size.toLong())
+                exchange.responseBody.use { it.write(bytes) }
+            }
             server.start()
             try {
                 body("http://127.0.0.1:${server.address.port}")
@@ -2550,6 +2778,18 @@ class DefaultApiClientUnitTest {
                 }
                 assertEquals(200, response.statusCode)
                 assertEquals("a".repeat(200_000), response.body)
+            }
+        }
+
+        @Test
+        @DisplayName("a zstd body whose frame declares its size is decoded")
+        fun aZstdBodyWhoseFrameDeclaresItsSizeIsDecoded() {
+            withLoopback { baseUrl ->
+                val response = runBlocking {
+                    DefaultApiClient().sendRequest("GET", "$baseUrl/zstd-declared", emptyMap(), null)
+                }
+                assertEquals(200, response.statusCode)
+                assertEquals("{\"id\":7,\"name\":\"sample\"}".repeat(100), response.body)
             }
         }
 
@@ -2587,9 +2827,19 @@ class DefaultApiClientUnitTest {
         }
 
         @Test
+        @DisplayName("the charset parameter is read from a content type with or without quotes and is absent when none is named")
+        fun theCharsetParameterIsReadFromAContentTypeWithOrWithoutQuotesAndIsAbsentWhenNoneIsNamed() {
+            assertEquals(Charsets.ISO_8859_1, charsetFor("text/plain; charset=ISO-8859-1"))
+            assertEquals(Charsets.UTF_8, charsetFor("text/plain"))
+            assertEquals(Charsets.UTF_8, charsetFor(""))
+            assertEquals(Charsets.UTF_8, charsetFor("text/plain; charset=\"utf-8\""))
+        }
+
+        @Test
         @Tag("langrust010")
-        @DisplayName("a charset parameter name is read without regard to case")
-        fun aCharsetParameterNameIsReadWithoutRegardToCase() {
+        @DisplayName("the charset parameter of a content type is read in any letter case and when quoted")
+        fun theCharsetParameterOfAContentTypeIsReadInAnyLetterCaseAndWhenQuoted() {
+            assertEquals(Charsets.UTF_8, charsetFor("text/plain; charset=\"UTF-8\""))
             assertEquals(Charsets.ISO_8859_1, charsetFor("text/plain; Charset=ISO-8859-1"))
             assertEquals(Charsets.ISO_8859_1, charsetFor("text/plain; CHARSET = \"ISO-8859-1\""))
             assertEquals(Charsets.ISO_8859_1, charsetFor("text/plain; format=flowed; charset=ISO-8859-1; q=1"))
@@ -3119,6 +3369,80 @@ class DefaultApiClientUnitTest {
         }
 
         @Test
+        @DisplayName("closing a client returns without waiting for a running request and does not cancel it")
+        fun closingAClientReturnsWithoutWaitingForARunningRequestAndDoesNotCancelIt() {
+            val engine =
+                FakeEngine { _ ->
+                    kotlinx.coroutines.delay(300)
+                    respond(
+                        content = "{}",
+                        status = HttpStatusCode.OK,
+                        headers = headersOf("Content-Type", "application/json"),
+                    )
+                }
+            val transport = io.ktor.client.HttpClient(engine)
+            val apiClient = DefaultApiClient(transport)
+            runBlocking {
+                val pending =
+                    async(kotlinx.coroutines.Dispatchers.Default) {
+                        apiClient.sendRequest("GET", "http://localhost/test", emptyMap(), null)
+                    }
+                kotlinx.coroutines.delay(100)
+                apiClient.close()
+                assertFalse(pending.isCompleted, "close waited for the running request to finish")
+                assertEquals(200, pending.await().statusCode, "close cancelled the running request")
+            }
+        }
+
+        @Test
+        @DisplayName("closing during in flight requests releases the transport once after the last one finishes")
+        fun closingDuringInFlightRequestsReleasesTheTransportOnceAfterTheLastOneFinishes() {
+            val requests = java.util.concurrent.atomic.AtomicInteger()
+            val releases = java.util.concurrent.atomic.AtomicInteger()
+            val finish = kotlinx.coroutines.CompletableDeferred<Unit>()
+            val engine =
+                FakeEngine { _ ->
+                    requests.incrementAndGet()
+                    finish.await()
+                    respond("{}", HttpStatusCode.OK, headersOf("Content-Type", "application/json"))
+                }
+            val transport = HttpClient(engine)
+            val job = transport.coroutineContext[kotlinx.coroutines.Job]!!
+            job.invokeOnCompletion { releases.incrementAndGet() }
+            val apiClient = DefaultApiClient(transport)
+            runBlocking {
+                val pending =
+                    List(2) {
+                        async(kotlinx.coroutines.Dispatchers.Default) {
+                            apiClient.sendRequest("GET", "http://localhost/test", emptyMap(), null)
+                        }
+                    }
+                kotlinx.coroutines.withTimeout(5_000) {
+                    while (requests.get() < 2) kotlinx.coroutines.delay(10)
+                }
+                apiClient.close()
+                assertEquals(0, releases.get(), "released while requests are in flight")
+                finish.complete(Unit)
+                pending.forEach { it.await() }
+                kotlinx.coroutines.withTimeout(5_000) { job.join() }
+            }
+            assertEquals(1, releases.get())
+        }
+
+        @Test
+        @DisplayName("closing a client releases the transport it created at once")
+        fun closingAClientReleasesTheTransportItCreatedAtOnce() {
+            val apiClient = DefaultApiClient(TransportOptions.builder().build())
+            val field = DefaultApiClient::class.java.getDeclaredField("httpClient").apply { isAccessible = true }
+            val job = (field.get(apiClient) as HttpClient).coroutineContext[kotlinx.coroutines.Job]!!
+            assertTrue(job.isActive)
+
+            apiClient.close()
+
+            assertFalse(job.isActive)
+        }
+
+        @Test
         @Tag("lifecycle022")
         @DisplayName("closing a client releases its transport at once")
         fun closingReleasesTheTransportAtOnceWhenIdleAndASecondCloseIsANoOp() {
@@ -3304,6 +3628,60 @@ class DefaultApiClientUnitTest {
             assertThrows(kotlinx.coroutines.CancellationException::class.java) {
                 runBlocking(job) {
                     apiClient.sendRequest("GET", "http://localhost/x", emptyMap(), null)
+                }
+            }
+        }
+
+        @Test
+        @DisplayName("a buffered call whose headers never arrive times out on the injected clock")
+        fun aBufferedCallWhoseHeadersNeverArriveTimesOutOnTheInjectedClock() {
+            RawServer.serve { self, _, _, _ -> self.awaitRelease() }.use { server ->
+                runBlocking {
+                    val clock = FakeClock()
+                    val client = DefaultApiClient(TransportOptions.builder().timeout(60_000L).maxRetries(0).clock(clock).build())
+                    val started = System.nanoTime()
+                    val call = async(kotlinx.coroutines.Dispatchers.Default) {
+                        runCatching { client.sendRequest("GET", server.url("/items/blob"), emptyMap(), null) }
+                    }
+                    clock.awaitDeadline()
+                    clock.advance(60.seconds)
+                    val failure = call.await().exceptionOrNull()
+                    assertInstanceOf(NetworkTimeoutException::class.java, failure)
+                    assertEquals(0, (failure as ApiException).statusCode)
+                    assertTrue(System.nanoTime() - started < 5_000_000_000L, "the 60 second budget ended on the fake clock, not on the wall clock")
+                }
+            }
+        }
+
+        @Test
+        @DisplayName("a streamed call that times out as its connection closes always raises the timeout error")
+        fun aStreamedCallThatTimesOutAsItsConnectionClosesAlwaysRaisesTheTimeoutError() {
+            val client = DefaultApiClient(TransportOptions.builder().timeout(3L).maxRetries(0).build())
+            repeat(600) {
+                RawServer.serve { self, _, _, _ -> self.awaitRelease() }.use { server ->
+                    assertThrowsExactly(NetworkTimeoutException::class.java) {
+                        runBlocking { client.sendStreaming("GET", server.url("/items/blob"), emptyMap(), null) }
+                    }
+                }
+            }
+        }
+
+        @Test
+        @DisplayName("an interrupted caller surfaces as a cancellation exception never as an SDK error")
+        fun anInterruptedCallerSurfacesAsACancellationExceptionNeverAsAnSDKError() {
+            RawServer.serve { self, _, _, _ -> self.awaitRelease() }.use { silent ->
+                val client = DefaultApiClient(TransportOptions.builder().timeout(60_000L).build())
+                runBlocking {
+                    val call = async(kotlinx.coroutines.Dispatchers.Default) {
+                        client.sendRequest("GET", silent.url("/never-answers"), emptyMap(), null)
+                    }
+                    while (silent.hits.get() == 0) {
+                        kotlinx.coroutines.delay(10)
+                    }
+                    call.cancelAndJoin()
+                    assertTrue(call.isCancelled)
+                    val failure = assertThrows(kotlinx.coroutines.CancellationException::class.java) { runBlocking { call.await() } }
+                    assertNotEquals(NetworkTimeoutException::class.java, failure.javaClass)
                 }
             }
         }
@@ -3880,6 +4258,17 @@ class DefaultApiClientUnitTest {
 
 
         @Test
+        @DisplayName("every call gets its full number of retries again")
+        fun everyCallGetsItsFullNumberOfRetriesAgain() {
+            val apiClient = retrying(listOf(503))
+
+            get(apiClient)
+            get(apiClient)
+
+            assertEquals(6, requestCount)
+        }
+
+        @Test
         @Tag("retries049")
         @DisplayName("the max retries setting allows that many retries after the first attempt then the last failure")
         fun theMaxRetriesSettingAllowsThatManyRetriesAfterTheFirstAttemptThenTheLastFailure() {
@@ -3981,6 +4370,25 @@ class DefaultApiClientUnitTest {
 
             assertEquals(2, requestCount, "a third attempt would start after the budget is spent")
             assertEquals(listOf(500L), sleeps)
+        }
+
+        @Test
+        @DisplayName("a first attempt that uses up the whole timeout is not retried")
+        fun aFirstAttemptThatUsesUpTheWholeTimeoutIsNotRetried() {
+            val engine = FakeEngine { _ ->
+                requestCount++
+                fakeClock.advance(2.seconds)
+                respond("{}", HttpStatusCode.ServiceUnavailable, headersOf("Content-Type", "application/json"))
+            }
+            val apiClient = DefaultApiClient(
+                HttpClient(engine) { followRedirects = false },
+                TransportOptions.builder().timeout(2000L).maxRetries(3).clock(fakeClock).build(),
+            )
+
+            assertEquals(503, get(apiClient).statusCode)
+
+            assertEquals(1, requestCount)
+            assertTrue(sleeps.isEmpty(), "no wait may be taken: $sleeps")
         }
     }
 
@@ -4303,6 +4711,21 @@ class DefaultApiClientUnitTest {
                 response = apiClient.sendRequest("GET", "http://localhost/invalid", emptyMap(), null)
             }
             assertEquals("A�B", response!!.body)
+        }
+
+        @Test
+        @DisplayName("a response body with bytes invalid in its charset decodes with replacement characters")
+        fun aResponseBodyWithBytesInvalidInItsCharsetDecodesWithReplacementCharacters() {
+            val engine = FakeEngine { _ ->
+                respond(
+                    content = "{\"a\":\"".toByteArray() + 0xE9.toByte() + "\"}".toByteArray(),
+                    status = HttpStatusCode.OK,
+                    headers = headersOf("Content-Type", "application/json"),
+                )
+            }
+            val apiClient = DefaultApiClient(HttpClient(engine) { followRedirects = false })
+            val response = runBlocking { apiClient.sendRequest("GET", "http://localhost/bad-utf8", emptyMap(), null) }
+            assertEquals("{\"a\":\"\uFFFD\"}", response.body)
         }
 
         @Test
@@ -5345,6 +5768,54 @@ class DefaultApiClientUnitTest {
     }
 
     @Test
+    @DisplayName("a server that never answers raises the network timeout error")
+    fun aServerThatNeverAnswersRaisesTheNetworkTimeoutError() {
+        RawServer.serve { self, _, _, _ -> self.awaitRelease() }.use { silent ->
+            val client = DefaultApiClient(TransportOptions.builder().timeout(300L).build())
+            val failure =
+                assertThrowsExactly(NetworkTimeoutException::class.java) {
+                    runBlocking { client.sendRequest("GET", silent.url("/silent"), emptyMap(), null) }
+                }
+            assertEquals(0, failure.statusCode)
+            assertNotNull(failure.cause, "the expired deadline must be kept as the cause")
+        }
+    }
+
+    @Test
+    @DisplayName("a retry that never answers ends in a timeout once the injected clock passes it")
+    fun aRetryThatNeverAnswersEndsInATimeoutOnceTheInjectedClockPassesIt() {
+        val retried = kotlinx.coroutines.CompletableDeferred<Unit>()
+        RawServer.serve { self, socket, hit, _ ->
+            if (hit == 1) {
+                rawHead(socket, 503, "Content-Length: 0")
+            } else {
+                retried.complete(Unit)
+                self.awaitRelease()
+            }
+        }.use { server ->
+            runBlocking {
+                val clock = FakeClock()
+                val client = streamingClient(TransportOptions.builder().clock(clock).build())
+                val outcome = kotlinx.coroutines.CompletableDeferred<Result<ApiStreamResponse>>()
+                launch {
+                    outcome.complete(
+                        runCatching {
+                            kotlinx.coroutines.withContext(CallSettings(5000L, 1)) {
+                                client.sendStreaming("GET", server.url("/x"), emptyMap(), null)
+                            }
+                        },
+                    )
+                }
+                retried.await()
+                clock.awaitDeadline()
+                clock.advance(5000.milliseconds)
+                assertInstanceOf(NetworkTimeoutException::class.java, outcome.await().exceptionOrNull())
+                assertEquals(2, server.hits.get())
+            }
+        }
+    }
+
+    @Test
     @Tag("clock006")
     @DisplayName("the response header deadline of a streamed call is read on the injected clock")
     fun theResponseHeaderDeadlineOfAStreamedCallIsReadOnTheInjectedClock() {
@@ -6170,6 +6641,88 @@ class DefaultApiClientUnitTest {
         assertEquals(1, fullSeen.size)
     }
 
+    @Test
+    @DisplayName("a body is replayed on a redirect from https to http only when it is empty")
+    fun aBodyIsReplayedOnARedirectFromHttpsToHttpOnlyWhenItIsEmpty() {
+        val options = TransportOptions.builder().followRedirects(true).build()
+        val replayed = mutableListOf<io.ktor.client.request.HttpRequestData>()
+        val response = runBlocking {
+            DefaultApiClient(redirectingToPlainHttp(replayed), options)
+                .sendRequest("POST", "https://api.example.invalid/start", emptyMap(), ByteArray(0))
+        }
+        assertEquals(200, response.statusCode)
+        assertEquals(2, replayed.size)
+
+        // A stream of unknown length may hold a body, so it is refused like a body that has one.
+        val bodies = listOf("x".toByteArray(), BodySource.fromSupplier { java.io.ByteArrayInputStream(ByteArray(0)) })
+        for (body in bodies) {
+            val refused = mutableListOf<io.ktor.client.request.HttpRequestData>()
+            val failure = assertThrowsExactly(ApiException::class.java) {
+                runBlocking {
+                    DefaultApiClient(redirectingToPlainHttp(refused), options)
+                        .sendRequest("POST", "https://api.example.invalid/start", emptyMap(), body)
+                }
+            }
+            assertTrue(failure.message!!.startsWith("Refusing to replay request body across HTTPS->HTTP redirect"), failure.message)
+            assertEquals(1, refused.size)
+        }
+    }
+
+    @Test
+    @DisplayName("a call with redirects turned off keeps the timeout and connection settings of the client")
+    fun aCallWithRedirectsTurnedOffKeepsTheTimeoutAndConnectionSettingsOfTheClient() {
+        RawServer.serve { server, socket, _, head ->
+            if (head.startsWith("GET /redirect ")) {
+                rawReply(socket, 307, "Location: /final")
+            } else {
+                server.awaitRelease()
+            }
+        }.use { server ->
+            val options = TransportOptions.builder().followRedirects(true).timeout(1000L).maxRetries(0).build()
+            DefaultApiClient(options).use { client ->
+                val response = runBlocking {
+                    client.sendRequest("GET", server.url("/redirect"), emptyMap(), null, noRedirect = true)
+                }
+                assertEquals(307, response.statusCode)
+                assertEquals("/final", response.headers["location"])
+                assertThrowsExactly(NetworkTimeoutException::class.java) {
+                    runBlocking { client.sendRequest("GET", server.url("/slow"), emptyMap(), null, noRedirect = true) }
+                }
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("a configured proxy is used for both http and https requests")
+    fun aConfiguredProxyIsUsedForBothHttpAndHttpsRequests() {
+        val ports = mapOf(
+            "http://proxy.example.com:3128" to 3128,
+            "https://proxy.example.com" to 443,
+            "http://proxy.example.com" to 80,
+        )
+        for ((url, port) in ports) {
+            buildPlatformHttpClient(TransportOptions.builder().proxy(url).build()).use { http ->
+                val config = http.engine.config as io.ktor.client.engine.okhttp.OkHttpConfig
+                val proxy = config.preconfigured!!.proxy!!
+                val address = proxy.address() as java.net.InetSocketAddress
+                assertEquals(java.net.Proxy.Type.HTTP, proxy.type(), url)
+                assertEquals("proxy.example.com", address.hostString, url)
+                assertEquals(port, address.port, url)
+            }
+        }
+
+        // An http request names its whole URL to the proxy and an https one asks it for a tunnel.
+        RawServer.serve { _, socket, _, _ -> rawReply(socket, 502) }.use { proxy ->
+            DefaultApiClient(TransportOptions.builder().proxy(proxy.url("")).maxRetries(0).build()).use { client ->
+                for (target in listOf("http://api.example.invalid/x", "https://api.example.invalid/x")) {
+                    runCatching { runBlocking { client.sendRequest("GET", target, emptyMap(), null) } }
+                }
+            }
+            assertTrue(proxy.heads[0].startsWith("GET http://api.example.invalid/x "), proxy.heads[0])
+            assertTrue(proxy.heads[1].startsWith("CONNECT api.example.invalid:443 "), proxy.heads[1])
+        }
+    }
+
     private fun redirectingToPlainHttp(seen: MutableList<io.ktor.client.request.HttpRequestData>): HttpClient =
         HttpClient(
             FakeEngine { request ->
@@ -6297,7 +6850,9 @@ class DefaultApiClientUnitTest {
     @DisplayName("a header name that no spec declares is not treated as credential-bearing")
     fun aHeaderNameThatNoSpecDeclaresIsNotTreatedAsCredentialBearing() {
         assertFalse(DefaultApiClient.isSensitiveHeader("X-Trace-Id"))
-        assertFalse("x-trace-id" in DefaultApiClient.SENSITIVE_HEADER_NAMES)
+        for (name in listOf("x-trace-id", "content-type", "accept", "user-agent")) {
+            assertFalse(name in DefaultApiClient.SENSITIVE_HEADER_NAMES, name)
+        }
     }
 
 
@@ -6409,5 +6964,253 @@ class DefaultApiClientUnitTest {
         }
         assertTrue(target.contains("a=x%2By"), target)
         assertTrue(target.contains("b=x%20y"), target)
+    }
+
+    @Test
+    @DisplayName("the built in transport sends the query parameters in their original order")
+    fun theBuiltInTransportSendsTheQueryParametersInTheirOriginalOrder() {
+        RawServer.serve(replyOk).use { server ->
+            streamingClient().use { client ->
+                runBlocking { client.sendRequest("GET", server.url("/items?b=2&a=1&c=3"), emptyMap(), null) }
+            }
+            assertTrue(server.heads.single().startsWith("GET /items?b=2&a=1&c=3 "), server.heads.single())
+        }
+    }
+
+    @Test
+    @DisplayName("reserved characters in an allow reserved query value stay literal on the wire")
+    fun reservedCharactersInAnAllowReservedQueryValueStayLiteralOnTheWire() {
+        RawServer.serve(replyOk).use { server ->
+            streamingClient().use { client ->
+                runBlocking {
+                    client.sendRequest("GET", server.url("/echo?revision=v1.0/beta:rc1%5Bx%5D'y"), emptyMap(), null)
+                }
+            }
+            val head = server.heads.single()
+            assertTrue(head.startsWith("GET /echo?revision=v1.0/beta:rc1%5Bx%5D%27y "), head)
+        }
+    }
+
+    @Test
+    @DisplayName("a client built with a caller supplied transport sends its requests through it")
+    fun aClientBuiltWithACallerSuppliedTransportSendsItsRequestsThroughIt() {
+        RawServer.serve(replyOk).use { server ->
+            val supplied =
+                HttpClient(io.ktor.client.engine.okhttp.OkHttp) {
+                    followRedirects = false
+                    defaultRequest { headers.append("X-Supplied-Client", "yes") }
+                }
+            supplied.use {
+                val client = DefaultApiClient(it, TransportOptions.builder().userAgent("sdk-agent/1.0").build())
+                val response = runBlocking { client.sendRequest("GET", server.url("/probe"), emptyMap(), null) }
+                assertEquals(200, response.statusCode)
+            }
+            val head = server.heads.single().lowercase()
+            assertTrue(head.contains("x-supplied-client: yes"), head)
+            assertTrue(head.contains("user-agent: sdk-agent/1.0"), head)
+        }
+    }
+
+    @Test
+    @DisplayName("closing the client closes the kept alive connection it holds")
+    fun closingTheClientClosesTheKeptAliveConnectionItHolds() {
+        val closed = java.util.concurrent.CountDownLatch(1)
+        RawServer.serve { _, socket, _, _ ->
+            rawBody(socket, "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok".toByteArray(Charsets.ISO_8859_1))
+            if (socket.getInputStream().read() < 0) closed.countDown()
+        }.use { server ->
+            val client = streamingClient()
+            val response = runBlocking { client.sendRequest("GET", server.url("/items"), emptyMap(), null) }
+            assertEquals(200, response.statusCode)
+            assertEquals(1L, closed.count, "the connection is kept alive after the call")
+            client.close()
+            assertTrue(closed.await(5, java.util.concurrent.TimeUnit.SECONDS), "close must close the kept alive connection")
+        }
+    }
+
+    @Test
+    @DisplayName("the package manifest declares no redirect following library")
+    fun thePackageManifestDeclaresNoRedirectFollowingLibrary() {
+        val dependencies = Regex("""(?:implementation|api|compileOnly)\("([^"]+)"\)""").findAll(java.io.File("build.gradle.kts").readText()).map { it.groupValues[1] }.toList()
+        assertTrue(dependencies.isNotEmpty(), "the dependencies must be found")
+        assertTrue(dependencies.none { it.contains("redirect", ignoreCase = true) }, "got $dependencies")
+    }
+
+    @Test
+    @DisplayName("the transport loads no redirect handling of its own")
+    fun theTransportLoadsNoRedirectHandlingOfItsOwn() {
+        buildPlatformHttpClient(TransportOptions.builder().build()).use { client ->
+            assertNull(client.pluginOrNull(io.ktor.client.plugins.HttpRedirect))
+        }
+    }
+
+    @Test
+    @DisplayName("a compressed body is decoded the same whether it is read buffered or streamed")
+    fun aCompressedBodyIsDecodedTheSameWhetherItIsReadBufferedOrStreamed() {
+        val content = ("{\"text\":\"" + "x".repeat(200_000) + "\"}").toByteArray(Charsets.UTF_8)
+
+        fun gzip(data: ByteArray): ByteArray {
+            val sink = java.io.ByteArrayOutputStream()
+            java.util.zip.GZIPOutputStream(sink).use { it.write(data) }
+            return sink.toByteArray()
+        }
+        val deflated = java.io.ByteArrayOutputStream()
+        java.util.zip.DeflaterOutputStream(deflated).use { it.write(content) }
+        val bodies =
+            mapOf(
+                "gzip" to gzip(content.copyOfRange(0, 9)) + gzip(content.copyOfRange(9, content.size)),
+                "deflate" to deflated.toByteArray(),
+                // No brotli encoder is on the class path, so this is the encoded form of the content above.
+                "br" to java.util.Base64.getDecoder().decode("W0oNg99ILdac4U4pgrdXOn0lyWmFgAh2PsEAQg=="),
+                "zstd" to com.github.luben.zstd.Zstd.compress(content),
+            )
+        for ((encoding, encoded) in bodies) {
+            RawServer.serve { _, socket, _, _ ->
+                rawHead(socket, 200, "Content-Type: application/json", "Content-Encoding: $encoding", "Content-Length: ${encoded.size}")
+                // Cut in two places, so the codec sees the body in pieces.
+                val third = encoded.size / 3
+                rawBody(socket, encoded.copyOfRange(0, third))
+                Thread.sleep(20)
+                rawBody(socket, encoded.copyOfRange(third, 2 * third))
+                Thread.sleep(20)
+                rawBody(socket, encoded.copyOfRange(2 * third, encoded.size))
+            }.use { server ->
+                streamingClient().use { client ->
+                    runBlocking {
+                        val buffered = client.sendRequest("GET", server.url("/items"), emptyMap(), null)
+                        assertEquals(text(content), buffered.body, encoding)
+                        val streamed = client.sendStreaming("GET", server.url("/items"), emptyMap(), null)
+                        assertNull(streamed.headers["content-encoding"], encoding)
+                        assertArrayEquals(content, byteStreamOf(streamed).readAll(), encoding)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("a body that ends early after the headers raises a network error, buffered or streamed")
+    fun aBodyThatEndsEarlyAfterTheHeadersRaisesANetworkErrorBufferedOrStreamed() {
+        RawServer.serve { _, socket, _, _ ->
+            rawHead(socket, 200, "Content-Length: 50")
+            rawBody(socket, "short".toByteArray(Charsets.UTF_8))
+            Thread.sleep(200)
+        }.use { server ->
+            streamingClient(TransportOptions.builder().maxRetries(0).build()).use { client ->
+                assertThrows(NetworkException::class.java) {
+                    runBlocking { client.sendRequest("GET", server.url("/items"), emptyMap(), null) }
+                }
+                runBlocking {
+                    val streamed = client.sendStreaming("GET", server.url("/items"), emptyMap(), null)
+                    assertEquals("short", text(readExactly(streamed.body, 5)))
+                    assertThrows(StreamException::class.java) { runBlocking { streamed.body.read(ByteArray(10)) } }
+                }
+            }
+        }
+    }
+
+    /** Waits for the client to drop the connection of [socket], and tells [server]. */
+    private fun awaitDrop(
+        server: RawServer,
+        socket: java.net.Socket,
+    ) {
+        runCatching { socket.getInputStream().read() }
+        server.clientGone.countDown()
+    }
+
+    @Test
+    @DisplayName("a body that passes the response size limit stops being read and raises the too large error")
+    fun aBodyThatPassesTheResponseSizeLimitStopsBeingReadAndRaisesTheTooLargeError() {
+        RawServer.serve { self, socket, _, _ ->
+            rawHead(socket, 200, "Content-Length: 1000000000")
+            rawBody(socket, "x".repeat(100).toByteArray(Charsets.UTF_8))
+            awaitDrop(self, socket)
+        }.use { server ->
+            streamingClient(TransportOptions.builder().maxResponseBytes(50L).build()).use { client ->
+                assertThrowsExactly({{invokerPackage}}.errors.ResponseTooLargeException::class.java) {
+                    runBlocking { client.sendRequest("GET", server.url("/items"), emptyMap(), null) }
+                }
+                assertTrue(server.clientGone.await(5, java.util.concurrent.TimeUnit.SECONDS), "the connection must be dropped")
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("cancelling the call or the client token ends the request in flight and drops its connection")
+    fun cancellingTheCallOrTheClientTokenEndsTheRequestInFlightAndDropsItsConnection() {
+        val token = kotlinx.coroutines.Job()
+        val silent = RawScript { self, socket, _, _ -> awaitDrop(self, socket) }
+
+        fun cancelInFlight(
+            client: DefaultApiClient,
+            cancel: (kotlinx.coroutines.Deferred<ApiHttpResponse>) -> Unit,
+        ) {
+            RawServer.serve(silent).use { server ->
+                val failure =
+                    runBlocking {
+                        kotlinx.coroutines.supervisorScope {
+                            val call =
+                                async(kotlinx.coroutines.Dispatchers.Default) {
+                                    client.sendRequest("GET", server.url("/items"), emptyMap(), null)
+                                }
+                            while (server.hits.get() == 0) kotlinx.coroutines.delay(10)
+                            cancel(call)
+                            runCatching { call.await() }.exceptionOrNull()
+                        }
+                    }
+                assertInstanceOf(kotlinx.coroutines.CancellationException::class.java, failure)
+                assertTrue(server.clientGone.await(5, java.util.concurrent.TimeUnit.SECONDS), "the connection must be dropped")
+            }
+        }
+        streamingClient().use { client -> cancelInFlight(client) { it.cancel() } }
+        streamingClient(TransportOptions.builder().cancellationToken(token).build()).use { client ->
+            cancelInFlight(client) { token.cancel() }
+            RawServer.serve(silent).use { server ->
+                val refused =
+                    assertThrows(kotlinx.coroutines.CancellationException::class.java) {
+                        runBlocking { client.sendRequest("GET", server.url("/items"), emptyMap(), null) }
+                    }
+                assertEquals("The call was cancelled", refused.message)
+                assertEquals(0, server.hits.get())
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("closing the client ends open streams, lets a running call finish and refuses a new one")
+    fun closingTheClientEndsOpenStreamsLetsARunningCallFinishAndRefusesANewOne() {
+        RawServer.serve { self, socket, hit, _ ->
+            if (hit == 1) {
+                rawHead(socket, 200, "Content-Length: 8")
+                rawBody(socket, "half".toByteArray(Charsets.UTF_8))
+                self.awaitRelease()
+            } else {
+                self.awaitRelease()
+                rawHead(socket, 200, "Content-Type: application/json", "Content-Length: 11")
+                rawBody(socket, "{\"ok\":true}".toByteArray(Charsets.UTF_8))
+            }
+        }.use { server ->
+            val client = streamingClient()
+            runBlocking {
+                val stream = byteStreamOf(client.sendStreaming("GET", server.url("/items/blob"), emptyMap(), null))
+                val running =
+                    async(kotlinx.coroutines.Dispatchers.Default) {
+                        client.sendRequest("GET", server.url("/items"), emptyMap(), null)
+                    }
+                while (server.hits.get() < 2) kotlinx.coroutines.delay(10)
+                client.close()
+                server.release.countDown()
+
+                assertEquals(200, running.await().statusCode)
+                val read = assertThrows(IllegalStateException::class.java) { runBlocking { stream.read(ByteArray(8)) } }
+                assertTrue(read.message!!.contains("closed"), read.message)
+                val call =
+                    assertThrows(IllegalStateException::class.java) {
+                        runBlocking { client.sendRequest("GET", server.url("/items"), emptyMap(), null) }
+                    }
+                assertTrue(call.message!!.contains("closed"), call.message)
+            }
+            assertEquals(2, server.hits.get())
+        }
     }
 }

@@ -15,6 +15,7 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
+	"reflect"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -665,5 +666,16 @@ func TestOAuth2PasswordAuthenticator_ThePasswordAuthenticatorSendsItsTokenParame
 	}
 	if got := revocation.headers["Authorization"]; got != "" {
 		t.Errorf("unexpected client authentication %q", got)
+	}
+}
+
+func TestOAuth2PasswordAuthenticator_TheCredentialsOfAnAuthenticatorCannotBeReassigned(t *testing.T) {
+	t.Parallel()
+	authenticator := reflect.TypeOf(oauth.OAuth2PasswordAuthenticator{})
+	for _, name := range []string{"password", "username", "clientSecret"} {
+		field, ok := authenticator.FieldByName(name)
+		if !ok || field.IsExported() {
+			t.Errorf("expected %s to be an unexported field, found %v", name, ok)
+		}
 	}
 }

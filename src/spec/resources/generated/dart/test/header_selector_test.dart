@@ -13,7 +13,7 @@ import 'package:petstore_client/src/header_selector.dart';
 void main() {
   group('HeaderSelector', () {
     test(
-      'the JSON media type check recognises JSON content types',
+      'JSON media types are recognised and other media types are not',
       tags: ['langdart044'],
       () {
         final hs = HeaderSelector();
@@ -26,6 +26,16 @@ void main() {
         expect(hs.isJsonMime(''), isFalse);
         expect(hs.isJsonMime('application/octet-stream'), isFalse);
         expect(hs.isJsonMime('application/hal+json'), isTrue);
+      },
+    );
+
+    test(
+      'a media type is matched without its parameters and in any letter case',
+      () {
+        final hs = HeaderSelector();
+
+        expect(hs.isJsonMime('Application/JSON; charset=utf-8'), isTrue);
+        expect(hs.isJsonMime('APPLICATION/vnd.api+JSON; version=1'), isTrue);
       },
     );
 

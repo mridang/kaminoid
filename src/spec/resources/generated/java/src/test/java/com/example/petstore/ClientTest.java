@@ -397,6 +397,14 @@ class ClientTest {
   }
 
   @Test
+  @DisplayName("the package manifest declares a valid package name")
+  void thePackageManifestDeclaresAValidPackageName() throws Exception {
+    String pom = java.nio.file.Files.readString(java.nio.file.Paths.get("pom.xml"));
+    assertTrue(
+        pom.contains("<Automatic-Module-Name>com.example.petstore</Automatic-Module-Name>"), pom);
+  }
+
+  @Test
   @Tag("lifecycle001")
   @DisplayName("the client exposes every API group")
   void theClientExposesEveryApiGroup() throws ApiException {
@@ -1180,6 +1188,44 @@ class ClientTest {
   }
 
   @Test
+  @DisplayName(
+      "every scheme authenticator is exported from the package entry point and builds on its base"
+          + " authenticator")
+  void everySchemeAuthenticatorIsExportedFromThePackageEntryPointAndBuildsOnItsBaseAuthenticator() {
+    java.util.stream.Stream.of(
+            com.example.petstore.auth.PetStoreBasicAuthenticator.class,
+            com.example.petstore.auth.AdminBasicAuthenticator.class,
+            com.example.petstore.auth.ArchiveDigestAuthenticator.class,
+            com.example.petstore.auth.PetStoreBearerAuthenticator.class,
+            com.example.petstore.auth.ServiceTokenAuthenticator.class,
+            com.example.petstore.auth.ApiKeyHeaderAuthenticator.class,
+            com.example.petstore.auth.InternalApiKeyAuthenticator.class,
+            com.example.petstore.auth.ApiKeyQueryAuthenticator.class,
+            com.example.petstore.auth.SessionCookieAuthenticator.class,
+            com.example.petstore.auth.ApiKeySchemeAuthenticator.class,
+            com.example.petstore.auth.oauth.MachineAuthClientCredentialsAuthenticator.class,
+            com.example.petstore.auth.oauth.LegacyAuthPasswordAuthenticator.class,
+            com.example.petstore.auth.oauth.UserAuthAuthorizationCodeAuthenticator.class,
+            com.example.petstore.auth.oauth.BrowserAuthImplicitAuthenticator.class,
+            com.example.petstore.auth.oauth.DeviceAuthDeviceAuthorizationAuthenticator.class,
+            com.example.petstore.auth.oauth.AdoptionAuthAuthorizationCodeAuthenticator.class,
+            com.example.petstore.auth.oauth.PkceAuthAuthorizationCodeAuthenticator.class,
+            com.example.petstore.auth.oauth.AdoptionClientAuthClientCredentialsAuthenticator.class,
+            com.example.petstore.auth.oauth.SsoAuthAuthenticator.class,
+            com.example.petstore.auth.oauth.PartnerAuthClientCredentialsAuthenticator.class,
+            Authenticator.class)
+        .filter(wrapper -> !wrapper.isInterface())
+        .forEach(
+            wrapper -> {
+              assertTrue(
+                  java.lang.reflect.Modifier.isPublic(wrapper.getModifiers()), wrapper.getName());
+              Class<?> base = wrapper.getSuperclass();
+              assertNotNull(base, wrapper.getName());
+              assertTrue(Authenticator.class.isAssignableFrom(base), wrapper.getName());
+            });
+  }
+
+  @Test
   @Tag("servers013")
   @DisplayName("the third global server keeps its hostile text unchanged")
   void theThirdGlobalServerKeepsItsHostileTextUnchanged() {
@@ -1524,6 +1570,48 @@ class ClientTest {
 
       assertEquals(List.of("/items?page=2"), seen);
     }
+  }
+
+  @Test
+  @DisplayName("a cancel signal set on the client or on a call cancels the same in flight request")
+  void aCancelSignalSetOnTheClientOrOnACallCancelsTheSameInFlightRequest() throws Exception {
+    try (RequestServer server = new RequestServer()) {
+      server.delayMillis = 5000;
+      CancellationToken token = new CancellationToken();
+      TransportOptions transport = TransportOptions.builder().cancellationToken(token).build();
+      try (Client client = Client.withToken(server.url(), "test-token", transport)) {
+        assertCancelledInFlight(client, server, caller -> token.cancel());
+      }
+      try (Client client = server.client()) {
+        assertCancelledInFlight(client, server, Thread::interrupt);
+      }
+    }
+  }
+
+  private static void assertCancelledInFlight(
+      Client client, RequestServer server, java.util.function.Consumer<Thread> cancel)
+      throws InterruptedException {
+    int before = server.count.get();
+    java.util.concurrent.atomic.AtomicReference<Throwable> failure =
+        new java.util.concurrent.atomic.AtomicReference<>();
+    Thread caller =
+        new Thread(
+            () -> {
+              try {
+                client.request("GET", "/slow", null, null, null, null);
+              } catch (Throwable thrown) {
+                failure.set(thrown);
+              }
+            });
+    caller.start();
+    long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(10);
+    while (server.count.get() == before && System.nanoTime() < deadline) {
+      Thread.sleep(10);
+    }
+    cancel.accept(caller);
+    caller.join(4000);
+    assertFalse(caller.isAlive(), "the cancelled call must leave before the server answers");
+    assertInstanceOf(java.util.concurrent.CancellationException.class, failure.get());
   }
 
   @Test

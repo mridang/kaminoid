@@ -283,6 +283,13 @@ fn the_skills_guide_documents_every_generated_server() {
     );
 }
 
+#[test]
+fn a_server_without_a_description_is_allowed() {
+    let server = ServerConfiguration::new("https://api.example.com".to_string(), String::new(), HashMap::new());
+
+    assert_eq!(server.description(), "");
+}
+
 /// A server without a description (null in the specification) is allowed: the
 /// description is empty and the URL still resolves.
 #[test]
@@ -444,4 +451,13 @@ fn editing_the_variables_map_from_a_server_configuration_does_not_change_the_con
     assert_eq!(2, server.variables().len());
     assert!(server.variables().contains_key("env"));
     assert!(!server.variables().contains_key("extra"));
+}
+
+#[test]
+fn the_generated_server_list_cannot_be_changed_after_creation() {
+    let mut first = {{packageName}}::servers::all_servers();
+    let count = first.len();
+    first.clear();
+    let second = {{packageName}}::servers::all_servers();
+    assert_eq!(second.len(), count, "a change to one list must not change the generated servers");
 }

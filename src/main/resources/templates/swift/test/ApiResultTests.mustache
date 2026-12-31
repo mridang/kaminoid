@@ -28,6 +28,20 @@ import Testing
         #expect(result.headers == ["X-Trace": "abc"])
     }
 
+    @Test("an API result exposes the deserialized model as its data")
+    func testAnAPIResultExposesTheDeserializedModelAsItsData() {
+        struct Payload: Equatable, Sendable {
+            let id: Int
+            let name: String
+        }
+        let result = ApiResult<Payload>(
+            statusCode: 201, data: Payload(id: 7, name: "rex"), rawBody: "{\"id\":7,\"name\":\"rex\"}",
+            headers: ["Location": "/resources/7"])
+        #expect(result.statusCode == 201)
+        #expect(result.data == Payload(id: 7, name: "rex"))
+        #expect(result.headers.value(forName: "Location") == "/resources/7")
+    }
+
     // bhv: results004
     @Test("an API result exposes the deserialized data")
     func testAnAPIResultExposesTheDeserializedData() {
@@ -57,6 +71,15 @@ import Testing
             statusCode: 200, data: nil, rawBody: "", headers: ResponseHeaders(lines: source))
         source["X-Trace"] = ["2"]
         #expect(result.headers.value(forName: "X-Trace") == "1")
+    }
+
+    @Test("building a result leaves the caller's own header map unchanged")
+    func testBuildingAResultLeavesTheCallersOwnHeaderMapUnchanged() {
+        let headers = ["Content-Type": ["application/json"]]
+        let result = ApiResult<String>(
+            statusCode: 200, data: nil, rawBody: "", headers: ResponseHeaders(lines: headers))
+        #expect(headers == ["Content-Type": ["application/json"]])
+        #expect(result.headers.value(forName: "Content-Type") == "application/json")
     }
 }
 

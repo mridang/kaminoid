@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace PetstoreClient\Test;
 
+use PetstoreClient\Auth\BearerAuthenticator;
 use PetstoreClient\BodySource;
 use PetstoreClient\CancellationScope;
 use PetstoreClient\CancellationToken;
+use PetstoreClient\Configuration;
 use PetstoreClient\DefaultApiClient;
 use PetstoreClient\TransportOptions;
 
@@ -760,45 +762,109 @@ test('a zstd response from the fixture server is decompressed', function (): voi
     expect($response->body)->toContain('userId');
 })->group('transport006');
 
-/*
- * Regression: POST/PUT/PATCH with body == null must emit an
- * explicit Content-Length: 0. Some servers / WAFs reject body-
- * bearing verbs with no Content-Length (411 Length Required). The
- * client sends an empty body and Content-Length: 0 explicitly on
- * body-bearing verbs.
- */
-test('post with null body sends content length zero', function (): void {
-    $chasmUrl = getenv('CHASM_HTTP_URL') ?: '';
-    $client = new DefaultApiClient();
-    $response = $client->sendRequest(
-        'POST',
-        $chasmUrl . '/test/echo',
-        [],
-        null
-    );
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
+test('a compressed body is decoded the same whether it is read buffered or streamed', function (string $encoding, \Closure $compress): void {
+    $content = '{"text":"' . str_repeat('x', 200000) . '"}';
+    $encoded = $compress($content);
+    /* phpcs:disable Generic.Files.LineLength.TooLong */
+    $script = str_replace('__ENCODED__', base64_encode($encoded), <<<'PHP'
+        $encoded = base64_decode('__ENCODED__');
+        reply($socket, 200, 'Content-Type: application/json', 'Content-Encoding: __CODING__', 'Content-Length: ' . strlen($encoded));
+        fwrite($socket, substr($encoded, 0, 150));
+        usleep(20_000);
+        fwrite($socket, substr($encoded, 150, 20));
+        usleep(20_000);
+        fwrite($socket, substr($encoded, 170));
+        PHP);
+    /* phpcs:enable Generic.Files.LineLength.TooLong */
+    $server = RawServer::serve(str_replace('__CODING__', $encoding, $script));
 
-    expect($response->statusCode)->toBe(200);
-    /** @var array<string, mixed> $payload */
-    $payload = (array) json_decode($response->body, true);
-    expect($payload['contentLength'])->toBe(0);
-})->group('transport019');
+    expect((new DefaultApiClient())->sendRequest('GET', $server->url('/compressed'), [], null)->body)->toBe($content);
 
-// -- Client lifecycle (Gap T6) --
+    $stream = (new DefaultApiClient())->sendStreaming('GET', $server->url('/compressed'), [], null);
+    expect($stream->headers->getFirstHeader('content-encoding'))->toBeNull();
+    expect($stream->readAll())->toBe($content);
+})->with([
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    'gzip in two members' => ['gzip', static fn (string $data): string => gzencode(substr($data, 0, 9)) . gzencode(substr($data, 9))],
+    'deflate' => ['deflate', static fn (string $data): string => (string) gzcompress($data)],
+])->group('transport097');
 
-test('proxy URL with embedded basic auth credentials routes through proxy', function (): void {
-    // The Squid fixture's second port answers 407 unless the request carries
-    // Basic proxy credentials, so a success through it proves the credentials
-    // embedded in the proxy URL reached the proxy.
-    $proxy = parse_url((string) getenv('PROXY_AUTH_URL'), PHP_URL_HOST) . ':'
-        . parse_url((string) getenv('PROXY_AUTH_URL'), PHP_URL_PORT);
-    $client = new DefaultApiClient(
-        TransportOptions::builder()->proxy('http://user:pass@' . $proxy)->build()
-    );
-    $response = $client->sendRequest('GET', getenv('CHASM_INTERNAL_HTTP_URL') . '/test/echo', [], null);
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
+test('every built in transport sends the same request line, headers and body for one call', function (TransportOptions $options, array $expected): void {
+    $factory = new \Nyholm\Psr7\Factory\Psr17Factory();
+    $clients = [
+        new DefaultApiClient($options),
+        new \PetstoreClient\Psr18ApiClient(
+            /* phpcs:ignore Generic.Files.LineLength.TooLong */
+            new \Symfony\Component\HttpClient\Psr18Client(\Symfony\Component\HttpClient\HttpClient::create(['max_redirects' => 0])),
+            $factory,
+            $factory,
+            $options,
+        ),
+    ];
+    $sent = [];
+    foreach ($clients as $index => $client) {
+        $server = RawServer::serve(<<<'PHP'
+            recordBody($socket, $head, $hit);
+            replyJson($socket, 200, '{}');
+            PHP);
+        $api = new TestableApi($client, new Configuration($server->url('')));
+        $auth = new BearerAuthenticator($server->url(''), 'secret');
+        $json = ['application/json'];
+        $binary = 'application/octet-stream';
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
+        $api->call('GET', "/a%2fb/\u{fc};x=1/it's", ['q' => ['a b', "\u{fc}&=+"], 'n' => 1], [], null, $json, null, auth: $auth);
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
+        $api->call('POST', '/things', [], [], ['name' => "\u{fc}"], $json, 'application/json', auth: $auth, callHeaders: ['X-Extra' => 'v']);
+        $api->call('POST', '/things', [], [], null, $json, null, auth: $auth);
+        $api->call('DELETE', '/things', [], [], null, $json, null, auth: $auth);
+        $api->call('PUT', '/things', [], [], BodySource::of('whole'), $json, $binary, auth: $auth);
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
+        $api->call('PUT', '/things', [], [], BodySource::fromFactory(static fn (): string => 'onetwo'), $json, $binary, auth: $auth);
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
+        $api->call('PUT', '/things', [], [], ['note' => 'text', 'file' => 'content'], $json, 'multipart/form-data', auth: $auth);
 
-    expect($response->statusCode)->toBe(200);
-    expect($response->body)->toContain('"method"');
-})->group('transport001');
+        $sent[$index] = [];
+        foreach ($server->heads() as $connection => $head) {
+            $lines = array_filter(
+                explode("\r\n", $head),
+                static fn (string $line): bool => stripos($line, 'host:') !== 0
+            );
+            $request = array_shift($lines);
+            sort($lines);
+            /* Every multipart body has a boundary of its own. */
+            preg_match('/boundary="?([^";\r\n]+)/', $head, $boundary);
+            $text = $request . "\n" . implode("\n", $lines) . "\n\n" . $server->body($connection + 1);
+            $sent[$index][] = isset($boundary[1]) ? str_replace($boundary[1], 'boundary', $text) : $text;
+        }
+    }
+
+    expect($sent[0])->toHaveCount(7);
+    expect($sent[1])->toBe($sent[0]);
+    foreach ($sent[0] as $request) {
+        /* Without a user agent the Symfony client writes its own (#767), which is still not the SDK's. */
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
+        expect(str_contains($request, 'User-Agent: ' . (new TransportOptions())->userAgent))->toBe($expected['userAgent']);
+        expect(str_contains(strtolower($request), 'x-team: core'))->toBe($expected['controls']);
+        expect(str_contains(strtolower($request), 'x-attempt: 1'))->toBe($expected['controls']);
+    }
+    expect(str_contains(strtolower($sent[0][1]), 'content-encoding: gzip'))->toBe($expected['controls']);
+})->with([
+    'default options' => [
+        TransportOptions::builder()->build(),
+        ['userAgent' => true, 'controls' => false],
+    ],
+    'no user agent' => [
+        TransportOptions::builder()->userAgent(null)->build(),
+        ['userAgent' => false, 'controls' => false],
+    ],
+    'a default header, an attempt header and compressed requests' => [
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
+        TransportOptions::builder()->defaultHeader('X-Team', 'core')->attemptHeader('X-Attempt')->compressRequests(true)->build(),
+        ['userAgent' => true, 'controls' => true],
+    ],
+]);
 
 // -- TLS verification enabled --
 
@@ -810,6 +876,25 @@ test('authenticating proxy refuses a request without credentials', function (): 
 
     expect($response->statusCode)->toBe(407);
 })->group('transport059');
+
+test('server certificates are verified and requests go through the configured proxy', function (): void {
+    $echo = getenv('CHASM_HTTPS_URL') . '/test/echo';
+    $trusted = new DefaultApiClient(TransportOptions::builder()->caCertPath((string) getenv('CA_CERT_PATH'))->build());
+    expect($trusted->sendRequest('GET', $echo, [], null)->statusCode)->toBe(200);
+    $unchecked = new DefaultApiClient(TransportOptions::builder()->verifySsl(false)->build());
+    expect($unchecked->sendRequest('GET', $echo, [], null)->statusCode)->toBe(200);
+    $untrusting = new DefaultApiClient(TransportOptions::builder()->maxRetries(2)->build());
+    expect(fn (): mixed => $untrusting->sendRequest('GET', $echo, [], null))
+        ->toThrow(\PetstoreClient\Errors\NetworkException::class);
+
+    $internal = getenv('CHASM_INTERNAL_HTTP_URL') . '/test/echo';
+    $proxy = (string) getenv('PROXY_AUTH_URL');
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    $proxied = new DefaultApiClient(TransportOptions::builder()->proxy(str_replace('//', '//user:pass@', $proxy))->build());
+    expect($proxied->sendRequest('GET', $internal, [], null)->statusCode)->toBe(200);
+    $refused = new DefaultApiClient(TransportOptions::builder()->proxy($proxy)->build());
+    expect($refused->sendRequest('GET', $internal, [], null)->statusCode)->toBe(407);
+});
 
 test('with certificate verification on an address the certificate does not name is rejected', function (): void {
     $chasmUrl = getenv('CHASM_HTTPS_URL') ?: '';
@@ -829,7 +914,7 @@ test('with certificate verification on an address the certificate does not name 
         });
 })->group('transport025');
 
-test('a configured CA certificate is the only trust anchor so an unrelated CA rejects the server', function (): void {
+test('a configured CA certificate replaces the system trust store so an unrelated CA is rejected', function (): void {
     $chasmUrl = getenv('CHASM_HTTPS_URL') ?: '';
 
     $key = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);

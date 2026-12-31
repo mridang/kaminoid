@@ -53,8 +53,8 @@ final class PetApiTests {
        A blank line inside the comment, or an attribute placed before the
        remaining doc lines, silently drops everything above or below it. */
     // bhv: langswift074
-    @Test("each documentation comment in the generated sources is one block above its attributes")
-    func testEachDocumentationCommentInTheGeneratedSourcesIsOneBlockAboveItsAttributes() throws {
+    @Test("operation prose is the doc comment directly attached to the operation")
+    func testOperationProseIsTheDocCommentDirectlyAttachedToTheOperation() throws {
         let files = try FileManager.default.contentsOfDirectory(
             at: apiSourceDirectory(), includingPropertiesForKeys: nil
         ).filter { $0.pathExtension == "swift" }
@@ -141,6 +141,35 @@ final class PetApiTests {
         }
     }
 
+    @Test("operation prose is the doc comment directly attached to the operation method", arguments: [
+        "addPet", "getPetById", "findPetsByStatus",
+    ])
+    func testOperationProseIsTheDocCommentDirectlyAttachedToTheOperationMethod(operation: String) throws {
+        let block = try leadingDocBlock(before: "public func \(operation)(", in: "PetApi.swift")
+        let summary = try #require(block.first)
+        #expect(summary.hasPrefix("/// "))
+        #expect(!summary.hasPrefix("/// - "), "the block starts with prose, got: \(summary)")
+    }
+
+    @Test("a required path parameter is marked as required in the operation's documentation")
+    func testARequiredPathParameterIsMarkedAsRequiredInTheOperationsDocumentation() throws {
+        let block = try leadingDocBlock(before: "public func getPetSummary(", in: "PetApi.swift")
+        #expect(
+            block.filter { $0.contains("- asOf:") }
+                == ["///   - asOf: Summary date, sent as a matrix-style path segment (required)"])
+    }
+
+    @Test("an operation takes no base URL argument of its own")
+    func testAnOperationTakesNoBaseURLArgumentOfItsOwn() throws {
+        let source = try String(
+            contentsOf: apiSourceDirectory().appendingPathComponent("PetApi.swift"), encoding: .utf8)
+        for operation in ["findPetsByStatus", "findPetsByStatusWithHTTPInfo"] {
+            let start = try #require(source.range(of: "public func \(operation)("))
+            let signature = source[start.upperBound...].prefix { $0 != "{" }
+            #expect(!signature.lowercased().contains("baseurl"), "\(operation) must not take a base URL")
+        }
+    }
+
     // bhv: merged251
     @Test("operations without a request body do not mention a request content type selector in their docs")
     func testOperationsWithoutARequestBodyDoNotMentionARequestContentTypeSelectorInTheirDocs() throws {
@@ -203,6 +232,23 @@ final class PetApiTests {
         #expect(pet.contains("@available(*, deprecated, message: \"This property is deprecated.\")"))
         let tag = try String(contentsOf: modelDirectory.appendingPathComponent("Tag.swift"), encoding: .utf8)
         #expect(tag.contains("@available(*, deprecated, message: \"This schema is deprecated.\")"))
+        let options = try String(
+            contentsOf: URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+                .appendingPathComponent("Sources/{{packageName}}/Api/Options/FindPetsByStatusOptions.swift"),
+            encoding: .utf8)
+        #expect(
+            options.range(
+                of: "@available\\(\\*, deprecated, message: \"This parameter is deprecated\\.\"\\)\\s+public let status:",
+                options: .regularExpression) != nil)
+    }
+
+    @Test("an operation accepts per call request options alongside its other arguments")
+    func testAnOperationAcceptsPerCallRequestOptionsAlongsideItsOtherArguments() {
+        let options = FindPetsByStatusOptions(status: "available", timeout: 5, headers: ["X-A": "1"], maxRetries: 0)
+        let names = Mirror(reflecting: options).children.compactMap { $0.label }
+        #expect(options.status == "available")
+        #expect(Set(["timeout", "headers", "maxRetries"]).isSubset(of: Set(names)))
+        #expect(!names.contains("auth"))
     }
 
     // bhv: merged056
@@ -724,6 +770,21 @@ final class PetApiTests {
         #expect(mockClient.lastHeaders["X-Fingerprint"] == "+/8=")
     }
 
+    @Test("a path value containing replacement patterns is inserted literally")
+    func testAPathValueContainingReplacementPatternsIsInsertedLiterally() async throws {
+        for name in ["a$&b", "US$$", "x$'y", "$1"] {
+            let mockClient = MockApiClient()
+            mockClient.responseBody = "{\"id\":1,\"name\":\"Fido\",\"photoUrls\":[]}"
+            let config = ConfigurationBuilder().baseURL("https://example.com").build()
+            let api = PetApi(apiClient: mockClient, config: config)
+
+            _ = try await api.getPetByName(
+                name: name, options: GetPetByNameOptions(category: "sample", xCorrelationId: "sample-correlation"))
+
+            #expect(mockClient.lastURL.contains("/pet/byName/\(name)?"), "\(mockClient.lastURL)")
+        }
+    }
+
     // bhv: operations060
     @Test("get pet tag uses the matrix and label path styles")
     func testGetPetTagUsesTheMatrixAndLabelPathStyles() async throws {
@@ -774,6 +835,16 @@ final class PetApiTests {
         let config = ConfigurationBuilder().baseURL("https://example.com").build()
         _ = try await call(PetApi(apiClient: mockClient, config: config))
         return mockClient.lastURL
+    }
+
+    @Test("a per operation server resolves its variables into the request URL")
+    func testAPerOperationServerResolvesItsVariablesIntoTheRequestURL() async throws {
+        let url = try await operationServerUrl {
+            try await $0.getStagingPetInfo(
+                petId: 1,
+                server: GetStagingPetInfoServerStagingServer(environment: .SANDBOX, version: .V2))
+        }
+        #expect(url == "https://sandbox.example.com/api/v2/pet/1/staging")
     }
 
     /* An operation that declares its own servers sends the request to the
@@ -840,6 +911,15 @@ final class PetApiTests {
             } == "https://eu.mirror.example.com/a&b/v1/pet/3/multi")
     }
 
+    @Test("a request to the multi-server operation goes to the chosen regional server")
+    func testARequestToTheMultiServerOperationGoesToTheChosenRegionalServer() async throws {
+        #expect(
+            try await operationServerUrl {
+                try await $0.getMultiServerPetInfo(
+                    petId: 7, server: GetMultiServerPetInfoServerRegional(region: .AP))
+            } == "https://ap.example.com/v1/pet/7/multi")
+    }
+
     /* Without a server of its own the call uses the configured base URL. */
     // bhv: operations153
     @Test("an operation with no chosen server is sent to the client base URL")
@@ -878,12 +958,46 @@ final class PetApiTests {
         #expect(String(decoding: bytes, as: UTF8.self) == (body.hasPrefix("\"") ? "test" : body))
     }
 
+    @Test(
+        "a binary result keeps the bytes of any JSON body that is not a string",
+        arguments: ["{\"id\":7}", "  \n[1,2]", "5", "true", "null"])
+    func testABinaryResultKeepsTheBytesOfAnyJSONBodyThatIsNotAString(body: String) async throws {
+        let mockApi = petApiForMock(statusCode: 200, body: body, contentType: "application/json")
+        let stream = try await mockApi.getPetAvatar(petId: 1)
+        #expect(try await stream.readAll() == Data(body.utf8))
+    }
+
     // bhv: operations034
     @Test("downloading a binary mock returns the bytes")
     func testDownloadingABinaryMockReturnsTheBytes() async throws {
         let mockApi = petApiForMock(statusCode: 200, body: "FAKE_BINARY_DATA", contentType: "application/octet-stream")
         let result = try await mockApi.getPetAvatar(petId: 1)
         #expect(try await result.readAll() == Data("FAKE_BINARY_DATA".utf8))
+    }
+
+    @Test("a body that cannot be serialized is refused before sending and the error never quotes its values")
+    func testABodyThatCannotBeSerializedIsRefusedBeforeSendingAndTheErrorNeverQuotesItsValues() async throws {
+        let mockClient = MockApiClient()
+        let api = PetApi(
+            apiClient: mockClient, config: ConfigurationBuilder().baseURL("https://example.com").build())
+        let pet = Pet(name: "secret-value", photoUrls: [], location: (Double.nan, 2.25, "north"))
+
+        let refused = await #expect(throws: SerializationException.self) {
+            _ = try await api.addPet(pet: pet)
+        }
+
+        let error = try #require(refused)
+        #expect(!String(describing: error).contains("secret-value"))
+        #expect(mockClient.lastURL.isEmpty)
+    }
+
+    @Test("a binary download declares a byte stream as its result type")
+    func testABinaryDownloadDeclaresAByteStreamAsItsResultType() async throws {
+        let mockApi = petApiForMock(statusCode: 200, body: "FAKE_BINARY_DATA", contentType: "application/octet-stream")
+        let stream: ByteStream = try await mockApi.getPetAvatar(petId: 1)
+        #expect(try await stream.readAll() == Data("FAKE_BINARY_DATA".utf8))
+        let result: ApiResult<ByteStream> = try await mockApi.getPetAvatarWithHTTPInfo(petId: 1)
+        #expect(try await result.data?.readAll() == Data("FAKE_BINARY_DATA".utf8))
     }
 
     /* A binary stream exposes the status and the lower-cased response headers, and its info result carries the same with an empty raw body. */
@@ -938,6 +1052,22 @@ final class PetApiTests {
         let sent = String(decoding: try #require(mockClient.lastBody), as: UTF8.self)
         #expect(sent.contains("name=\"file\""))
         #expect(sent.contains("fake-cert"))
+    }
+
+    @Test("a caller supplied reader used as an upload part sends exactly its bytes")
+    func testACallerSuppliedReaderUsedAsAnUploadPartSendsExactlyItsBytes() async throws {
+        let mockClient = MockApiClient()
+        mockClient.responseBody = "[]"
+        let mockApi = PetApi(
+            apiClient: mockClient, config: ConfigurationBuilder().baseURL("https://example.com").build())
+        let reader = BodySource.once(InputStream(data: Data("in-memory-photo".utf8)))
+
+        _ = try await mockApi.addPetPhotos(
+            petId: 1, options: AddPetPhotosOptions(files: [reader], metadata: PhotoMetadata()))
+
+        let sent = String(decoding: try #require(mockClient.lastBody), as: UTF8.self)
+        #expect(sent.contains("name=\"files\""))
+        #expect(sent.contains("\r\n\r\nin-memory-photo\r\n"))
     }
 
     // bhv: operations017
@@ -2739,6 +2869,21 @@ final class PetApiTests {
         }
     }
 
+    /// Keeps the call info and the outcome status of every call that a hook sees.
+    private final class CallRecorder: CallHook, CallObserver, @unchecked Sendable {
+        let infos = LockedValue<[CallInfo]>([])
+        let statuses = LockedValue<[Int]>([])
+
+        func start(info: CallInfo, headers: inout [String: String]) throws -> (any CallObserver)? {
+            infos.update { $0.append(info) }
+            return self
+        }
+
+        func finish(_ outcome: CallOutcome) throws {
+            statuses.update { $0.append(outcome.statusCode) }
+        }
+    }
+
     /// A pet API over the SDK's own transport with a bearer credential, a default header in the
     /// transport options and the given ones in the configuration.
     private func controlledApi(
@@ -2754,6 +2899,30 @@ final class PetApiTests {
 
     private func sent(_ server: LoopbackServer, _ name: String) -> [String] {
         return server.requests.compactMap { $0.header(name) }
+    }
+
+    @Test("the plain and the WithHttpInfo variant of an operation call the hook once each")
+    func testThePlainAndTheWithHTTPInfoVariantOfAnOperationCallTheHookOnceEach() async throws {
+        let server = try LoopbackServer.mount { _, _ in
+            LoopbackResponse(status: 200, headers: ["Content-Type": "application/json"], body: Data("[]".utf8))
+        }
+        defer { server.stop() }
+        let hook = CallRecorder()
+        let api = try controlledApi(server, hook: hook)
+
+        #expect(try await api.findPetsByStatus(options: FindPetsByStatusOptions(status: "available")).isEmpty)
+        #expect(hook.infos.get().count == 1)
+        let first = try #require(hook.infos.get().first)
+        #expect(first.operationId == "findPetsByStatus")
+        #expect(first.urlTemplate == "/pet/findByStatus")
+        #expect(first.method == "GET")
+        #expect(first.url == server.origin + "/v1/pet/findByStatus")
+        #expect(hook.statuses.get() == [200])
+
+        _ = try await api.findPetsByStatusWithHTTPInfo(options: FindPetsByStatusOptions(status: "available"))
+        #expect(hook.infos.get().count == 2)
+        #expect(hook.infos.get().last?.operationId == "findPetsByStatus")
+        #expect(hook.statuses.get() == [200, 200])
     }
 
     // bhv: options960

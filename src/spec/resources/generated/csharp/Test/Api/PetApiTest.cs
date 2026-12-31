@@ -246,6 +246,31 @@ public class PetApiTest
         Assert.NotNull(result.Name);
     }
 
+    [Fact(DisplayName = "a path value containing replacement patterns is inserted literally")]
+    public async global::System.Threading.Tasks.Task APathValueContainingReplacementPatternsIsInsertedLiterally()
+    {
+        var client = new UrlCapturingApiClient();
+        var api = new PetApi(client, Configuration.Builder().BaseUrl("http://localhost").Build());
+
+        foreach (string name in new[] { "a$&b", "US$$", "x$'y", "$1" })
+        {
+            await api.GetPetByNameAsync(
+                name,
+                new GetPetByNameOptions
+                {
+                    Category = "sample",
+                    XCorrelationId = "sample-correlation",
+                }
+            );
+
+            Assert.Contains(
+                "/pet/byName/" + name + "?",
+                client.CapturedUrl!.AbsoluteUri,
+                StringComparison.Ordinal
+            );
+        }
+    }
+
     [Fact(
         DisplayName = "a null required query parameter raises the languages argument error naming the parameter"
     )]
@@ -287,9 +312,11 @@ public class PetApiTest
         );
     }
 
-    [Fact(DisplayName = "a null required form field is refused by its name")]
+    [Fact(
+        DisplayName = "a call with a null required form field raises an argument error naming the field"
+    )]
     [Trait("bhv", "langcsharp908")]
-    public async global::System.Threading.Tasks.Task ANullRequiredFormFieldIsRefusedByItsName()
+    public async global::System.Threading.Tasks.Task ACallWithANullRequiredFormFieldRaisesAnArgumentErrorNamingTheField()
     {
         var ex = await Assert.ThrowsAsync<ArgumentNullException>(() =>
             _api.AddPetPhotosAsync(
@@ -410,6 +437,29 @@ public class PetApiTest
             "Cookie value for 'api_key' contains characters outside the RFC 6265 cookie-octet set; percent-encode the value before passing it",
             ex.Message
         );
+        Assert.Empty(client.CapturedHeaders);
+    }
+
+    [Theory(
+        DisplayName = "a cookie value with a character outside the legal set is refused before any request"
+    )]
+    [InlineData("a b")]
+    [InlineData("a;b")]
+    [InlineData("a,b")]
+    [InlineData("a\"b")]
+    [InlineData("a\\b")]
+    [InlineData("caf\u00e9")]
+    public async global::System.Threading.Tasks.Task ACookieValueWithACharacterOutsideTheLegalSetIsRefusedBeforeAnyRequest(
+        string value
+    )
+    {
+        var client = new HeaderCapturingApiClient();
+        var api = new PetApi(client, Configuration.Builder().BaseUrl("http://localhost").Build());
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            api.DeletePetAsync(1L, new DeletePetOptions { ApiKey = value })
+        );
+
         Assert.Empty(client.CapturedHeaders);
     }
 
@@ -702,6 +752,26 @@ public class PetApiTest
         Assert.IsType<Stream>(result, exactMatch: false);
     }
 
+    [Fact(DisplayName = "a binary download declares a byte stream as its result type")]
+    public void ABinaryDownloadDeclaresAByteStreamAsItsResultType()
+    {
+        foreach (
+            var name in new[]
+            {
+                "GetPetAvatarAsync",
+                "DownloadPetDocumentAsync",
+                "GetPetPhotoAsync",
+            }
+        )
+        {
+            var method = typeof(IPetApi).GetMethods().Single(m => m.Name == name);
+            Assert.Equal(
+                typeof(global::System.Threading.Tasks.Task<ByteStream>),
+                method.ReturnType
+            );
+        }
+    }
+
     [Fact(DisplayName = "getting a pet photo returns the photo bytes")]
     [Trait("bhv", "operations055")]
     public async global::System.Threading.Tasks.Task GettingAPetPhotoReturnsThePhotoBytes()
@@ -959,11 +1029,9 @@ public class PetApiTest
         Assert.StartsWith(externalServer + "/", requested.ToString(), StringComparison.Ordinal);
     }
 
-    [Fact(
-        DisplayName = "a per operation server with variables sends its request to the resolved URL"
-    )]
+    [Fact(DisplayName = "a per operation server resolves its variables into the request URL")]
     [Trait("bhv", "langcsharp024")]
-    public async global::System.Threading.Tasks.Task APerOperationServerWithVariablesSendsItsRequestToTheResolvedURL()
+    public async global::System.Threading.Tasks.Task APerOperationServerResolvesItsVariablesIntoTheRequestURL()
     {
         const string stagingServer = "https://sandbox.example.com/api/v2";
         var redirecting = new RedirectingApiClient(stagingServer, _baseUrl);
@@ -980,6 +1048,25 @@ public class PetApiTest
         Assert.NotNull(result);
         var requested = Assert.Single(redirecting.RequestedUrls);
         Assert.Equal(stagingServer + "/pet/1/staging", requested.ToString());
+    }
+
+    [Fact(DisplayName = "an operation takes no base URL argument of its own")]
+    public void AnOperationTakesNoBaseUrlArgumentOfItsOwn()
+    {
+        var methods = typeof(PetApi)
+            .GetMethods()
+            .Where(m => m.Name is "FindPetsByStatusAsync" or "FindPetsByStatusWithHttpInfoAsync")
+            .ToList();
+
+        Assert.Equal(2, methods.Count);
+        Assert.All(
+            methods,
+            m => Assert.DoesNotContain(m.GetParameters(), p => p.Name == "baseUrl")
+        );
+        Assert.DoesNotContain(
+            typeof(FindPetsByStatusOptions).GetProperties(),
+            p => p.Name == "BaseUrl"
+        );
     }
 
     [Fact(DisplayName = "an operation with no chosen server is sent to the client base URL")]
@@ -1023,6 +1110,22 @@ public class PetApiTest
             new GetMultiServerPetInfoServerRegional(GetMultiServerPetInfoServerRegionalRegion.AP)
         );
         Assert.Equal("https://ap.example.com/v1/pet/1/multi", client.CapturedUrl!.AbsoluteUri);
+    }
+
+    [Fact(
+        DisplayName = "a request to the multi-server operation goes to the chosen regional server"
+    )]
+    public async global::System.Threading.Tasks.Task ARequestToTheMultiServerOperationGoesToTheChosenRegionalServer()
+    {
+        var client = new UrlCapturingApiClient();
+        var api = new PetApi(client, Configuration.Builder().BaseUrl("http://localhost").Build());
+
+        await api.GetMultiServerPetInfoAsync(
+            7L,
+            new GetMultiServerPetInfoServerRegional(GetMultiServerPetInfoServerRegionalRegion.AP)
+        );
+
+        Assert.Equal("https://ap.example.com/v1/pet/7/multi", client.CapturedUrl!.AbsoluteUri);
     }
 
     [Fact(DisplayName = "the multi server operation offers a fixed and a templated server")]
@@ -1692,24 +1795,112 @@ public class PetApiTest
     [Trait("bhv", "operations162")]
     public async global::System.Threading.Tasks.Task ADateOnlyParameterIsSentAsABareDateInFormQueryHeaderAndPathPositions()
     {
-        var client = new DateWireCapturingApiClient();
-        var api = new PetApi(client, Configuration.Builder().BaseUrl("http://localhost").Build());
-
+        var previous = System.Globalization.CultureInfo.CurrentCulture;
+        System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo(
+            "en-US"
+        );
         try
         {
-            await api.GetPetSummaryAsync(
-                7L,
-                new DateOnly(2024, 1, 15),
-                new GetPetSummaryOptions { Session = "s" }
+            var config = Configuration.Builder().BaseUrl("http://localhost").Build();
+
+            var query = new DateWireCapturingApiClient();
+            await new PetApi(query, config).FindPetsByStatusAsync(
+                new FindPetsByStatusOptions
+                {
+                    BornAfter = new DateOnly(2024, 1, 1),
+                    ReportDate = new DateOnly(2024, 1, 1),
+                }
+            );
+            Assert.Contains(
+                "bornAfter=2024-01-01",
+                query.CapturedUrl!.Query,
+                StringComparison.Ordinal
+            );
+            Assert.DoesNotContain(
+                "bornAfter=2024-01-01T",
+                query.CapturedUrl.Query,
+                StringComparison.Ordinal
+            );
+            Assert.Equal("2024-01-01", query.CapturedHeaders["Report-Date"]);
+
+            var form = new DateWireCapturingApiClient
+            {
+                ResponseBody = "{\"code\":200,\"type\":\"ok\",\"message\":\"updated\"}",
+            };
+            await new PetApi(form, config).SetPetPreferencesWithHttpInfoAsync(
+                1L,
+                new SetPetPreferencesOptions
+                {
+                    Nickname = "rex",
+                    RenewalDate = new DateOnly(2024, 1, 1),
+                }
+            );
+            string wire = form.CapturedBody!.ToString()!;
+            Assert.Contains("renewalDate=2024-01-01", wire, StringComparison.Ordinal);
+            Assert.DoesNotContain("renewalDate=2024-01-01T", wire, StringComparison.Ordinal);
+
+            var path = new DateWireCapturingApiClient();
+            await new PetApi(path, config).FindPetsBornOnAsync(new DateOnly(2024, 1, 1));
+            Assert.EndsWith(
+                "/pet/born-on/2024-01-01",
+                path.CapturedUrl!.AbsolutePath,
+                StringComparison.Ordinal
+            );
+
+            var summary = new DateWireCapturingApiClient();
+            try
+            {
+                await new PetApi(summary, config).GetPetSummaryAsync(
+                    7L,
+                    new DateOnly(2024, 1, 15),
+                    new GetPetSummaryOptions { Session = "s" }
+                );
+            }
+            catch (OpenAPIException)
+            {
+                // The request is captured before the empty body fails to deserialize.
+            }
+            Assert.Contains(
+                "2024-01-15",
+                summary.CapturedUrl!.ToString(),
+                StringComparison.Ordinal
+            );
+            Assert.DoesNotContain(
+                "T00:00",
+                summary.CapturedUrl.ToString(),
+                StringComparison.Ordinal
             );
         }
-        catch (OpenAPIException)
+        finally
         {
-            // The request is captured before the empty body fails to deserialize.
+            System.Globalization.CultureInfo.CurrentCulture = previous;
         }
+    }
 
-        Assert.Contains("2024-01-15", client.CapturedUrl!.ToString(), StringComparison.Ordinal);
-        Assert.DoesNotContain("T00:00", client.CapturedUrl!.ToString(), StringComparison.Ordinal);
+    [Fact(DisplayName = "an operation refuses an option it cannot apply rather than ignoring it")]
+    public void AnOperationRefusesAnOptionItCannotApplyRatherThanIgnoringIt()
+    {
+        // An option is a property of a sealed options class, so one that is not listed here, such as Server, does not compile.
+        string[] accepted =
+        [
+            "Headers",
+            "MaxRetries",
+            "OmitHeaders",
+            "RawBody",
+            "RawQuery",
+            "RequestUrl",
+            "ShouldRetry",
+            "Timeout",
+        ];
+
+        Assert.True(typeof(UpdatePetOptions).IsSealed);
+        Assert.Equal(
+            accepted,
+            typeof(UpdatePetOptions)
+                .GetProperties()
+                .Select(option => option.Name)
+                .Order(StringComparer.Ordinal)
+        );
     }
 
     [Fact(
@@ -2124,6 +2315,26 @@ public class PetApiTest
     {
         var config = Configuration.Builder().BaseUrl("http://localhost").Build();
         return new PetApi(new FakeApiClient(status, contentType, body), config);
+    }
+
+    [Fact(
+        DisplayName = "the error of a refused operation call decodes its body into the requested type"
+    )]
+    public async global::System.Threading.Tasks.Task TheErrorOfARefusedOperationCallDecodesItsBodyIntoTheRequestedType()
+    {
+        var mockApi = NewPetApiForMock(404, "application/json", "{\"message\":\"missing\"}");
+
+        var ex = await Assert.ThrowsAsync<PetstoreClient.Errors.NotFoundException>(() =>
+            mockApi.GetPetByIdAsync(1L)
+        );
+        var payload = ex.GetTypedErrorBody<ApiErrorPayload>();
+
+        Assert.Equal("missing", payload?.Message);
+    }
+
+    private sealed class ApiErrorPayload
+    {
+        public string? Message { get; set; }
     }
 
     [Fact(
@@ -2776,6 +2987,23 @@ public class PetApiTest
         );
     }
 
+    [Theory(DisplayName = "a binary result keeps the bytes of any JSON body that is not a string")]
+    [InlineData("{\"id\":7}", "{\"id\":7}")]
+    [InlineData("  \n[1,2]", "  \n[1,2]")]
+    [InlineData("5", "5")]
+    [InlineData("true", "true")]
+    [InlineData("null", "null")]
+    [InlineData("\"aGVsbG8=\"", "hello")]
+    public async global::System.Threading.Tasks.Task ABinaryResultKeepsTheBytesOfAnyJsonBodyThatIsNotAString(
+        string body,
+        string expected
+    )
+    {
+        byte[] bytes = await NewPetApiForMock(200, "application/json", body)
+            .GetPetAvatarThumbnailAsync(1L);
+        Assert.Equal(expected, System.Text.Encoding.UTF8.GetString(bytes));
+    }
+
     [Theory(
         DisplayName = "a binary result keeps the bytes of a JSON body and only a JSON string is base64 decoded"
     )]
@@ -3274,6 +3502,51 @@ public class PetApiTest
         );
     }
 
+    [Fact(
+        DisplayName = "a multipart file part given as a raw file object instead of a body source is refused"
+    )]
+    public void AMultipartFilePartGivenAsARawFileObjectInsteadOfABodySourceIsRefused()
+    {
+        /* The property is typed, so only an untyped assignment can hand it anything else. */
+        var file = typeof(AttachPetFilesOptions).GetProperty("File")!;
+        var options = new AttachPetFilesOptions { File = BodySource.Of("note"u8.ToArray()) };
+        using var raw = new MemoryStream("note"u8.ToArray());
+
+        Assert.Throws<ArgumentException>(() => file.SetValue(options, raw));
+    }
+
+    [Fact(DisplayName = "text given as the content of a named multipart file is refused")]
+    public void TextGivenAsTheContentOfANamedMultipartFileIsRefused()
+    {
+        var file = typeof(AttachPetFilesOptions).GetProperty("File")!;
+        var options = new AttachPetFilesOptions { File = BodySource.Of("hello"u8.ToArray()) };
+
+        Assert.Throws<ArgumentException>(() => file.SetValue(options, "hello"));
+    }
+
+    [Fact(DisplayName = "a caller supplied reader used as an upload part sends exactly its bytes")]
+    public async global::System.Threading.Tasks.Task ACallerSuppliedReaderUsedAsAnUploadPartSendsExactlyItsBytes()
+    {
+        using var handler = new MultipartCapturingHandler();
+        var transport = TransportOptions.Builder().HttpMessageHandler(handler).Build();
+        var api = new PetApi(
+            new DefaultApiClient(transport),
+            Configuration.Builder().BaseUrl("http://localhost").Build()
+        );
+        using var reader = new MemoryStream(System.Text.Encoding.UTF8.GetBytes("in-memory-photo"));
+
+        await api.AttachPetFilesAsync(
+            1L,
+            new AttachPetFilesOptions { File = BodySource.Once(reader), Caption = "hello" }
+        );
+
+        Assert.Contains(
+            "Content-Disposition: form-data; name=\"file\"; filename=\"file\"\r\nContent-Type: application/octet-stream\r\n\r\nin-memory-photo\r\n",
+            handler.Body,
+            StringComparison.Ordinal
+        );
+    }
+
     [Fact(DisplayName = "a date time form field is serialised in its canonical form")]
     [Trait("bhv", "operations075")]
     public async global::System.Threading.Tasks.Task ADateTimeFormFieldIsSerialisedInItsCanonicalForm()
@@ -3675,6 +3948,29 @@ public class PetApiTest
         Assert.Equal("breed,lab,min_age,3", client.CapturedHeaders["X-Criteria"]);
     }
 
+    [Fact(
+        DisplayName = "an operation naming only undeclared schemes is served by the default authenticator"
+    )]
+    public async global::System.Threading.Tasks.Task AnOperationNamingOnlyUndeclaredSchemesIsServedByTheDefaultAuthenticator()
+    {
+        /* addPetTreatment requires petstore_auth, which the spec never declares. */
+        var client = new DateWireCapturingApiClient { ResponseBody = "{\"drugName\":\"m\"}" };
+        var schemes = new Dictionary<string, IAuthenticator>
+        {
+            ["petStoreBearer"] = new BearerAuthenticator("http://localhost", "b"),
+        };
+        var api = new PetApi(
+            client,
+            Configuration.Builder().BaseUrl("http://localhost").Build(),
+            new BearerAuthenticator("http://localhost", "default"),
+            schemes
+        );
+
+        _ = await api.AddPetTreatmentAsync(1L, new PetTreatment(new Medication("m")));
+
+        Assert.Equal("Bearer default", client.CapturedHeaders["Authorization"]);
+    }
+
     [Fact(DisplayName = "add pet treatment sends the chosen any of variant as the body")]
     [Trait("bhv", "operations024")]
     public async global::System.Threading.Tasks.Task AddPetTreatmentSendsTheChosenAnyOfVariantAsTheBody()
@@ -3961,6 +4257,24 @@ public class PetApiTest
                 )
             );
         }
+    }
+
+    [Fact(
+        DisplayName = "a body that cannot be serialized is refused before sending and the error never quotes its values"
+    )]
+    public async global::System.Threading.Tasks.Task ABodyThatCannotBeSerializedIsRefusedBeforeSendingAndTheErrorNeverQuotesItsValues()
+    {
+        var transport = new HandWrittenTransport();
+        var api = new PetApi(
+            transport,
+            Configuration.Builder().BaseUrl("http://localhost").Build()
+        );
+        var pet = new Pet("secret-value", []) { Location = (double.NaN, 2.25, "north") };
+
+        var refused = await Assert.ThrowsAsync<SerializationException>(() => api.AddPetAsync(pet));
+
+        Assert.DoesNotContain("secret-value", refused.ToString(), StringComparison.Ordinal);
+        Assert.Empty(transport.Sent);
     }
 
     [Fact(DisplayName = "omitHeaders keeps a header of the call itself and the credential")]

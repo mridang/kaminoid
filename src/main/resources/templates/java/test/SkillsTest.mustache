@@ -40,7 +40,7 @@ class SkillsTest {
 
     @Test
     @Tag("merged269")
-    @DisplayName("the error handling example ends with the base error arm.")
+    @DisplayName("the error handling example ends with the base error arm")
     void theErrorHandlingExampleEndsWithTheBaseErrorArm() throws IOException {
         String section = section("## Error Handling", "## Configuration");
         int example = section.indexOf("```java");
@@ -204,4 +204,15 @@ class SkillsTest {
         assertTrue(named > 0, "the generated Servers class must expose at least one server constant");
     }
     {{/decided.clientWhen.hasServers}}
+
+    @Test
+    @DisplayName("the install command in the skills guide uses the manifest package name")
+    void theInstallCommandInTheSkillsGuideUsesTheManifestPackageName() throws IOException {
+        String pom = Files.readString(Path.of("pom.xml"));
+        java.util.regex.Matcher artifact = java.util.regex.Pattern.compile("<artifactId>([^<]+)</artifactId>")
+                .matcher(pom);
+        assertTrue(artifact.find(), "pom.xml must declare an artifactId");
+        assertTrue(skills().contains("<artifactId>" + artifact.group(1) + "</artifactId>"),
+                "expected the install command in SKILLS.md to name the manifest artifactId");
+    }
 }

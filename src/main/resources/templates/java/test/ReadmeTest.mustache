@@ -22,6 +22,63 @@ import org.junit.jupiter.api.Test;
 /** Guards the claims the README makes about the SDK's own API. */
 class ReadmeTest {
 
+    @Test
+    @DisplayName("the README lint note names only the linters the config runs")
+    void theREADMELintNoteNamesOnlyTheLintersTheConfigRuns() throws IOException {
+        String readme = readme();
+        String pom = Files.readString(Path.of("pom.xml"));
+        for (String plugin : new String[] {
+                "spotless-maven-plugin", "maven-checkstyle-plugin", "spotbugs-maven-plugin"}) {
+            assertTrue(readme.contains(plugin), "expected the README to name " + plugin);
+            assertTrue(pom.contains("<artifactId>" + plugin + "</artifactId>"), "expected the pom to declare " + plugin);
+        }
+        for (String notRun : new String[] {"maven-pmd-plugin", "fmt-maven-plugin", "sonar-maven-plugin"}) {
+            assertFalse(readme.contains(notRun), "expected the README not to name " + notRun);
+        }
+    }
+
+    @Test
+    @DisplayName("the README lint command checks the generated sources")
+    void theREADMELintCommandChecksTheGeneratedSources() throws IOException {
+        String readme = readme();
+        assertTrue(readme.contains("`mvn checkstyle:check`"), "expected the README to document the lint command");
+        assertTrue(readme.contains("`mvn spotbugs:check`"), "expected the README to document the analysis command");
+        String pom = Files.readString(Path.of("pom.xml"));
+        assertTrue(pom.contains("<include>src/main/java/**/*.java</include>"), "expected the formatter to cover the sources");
+        assertFalse(pom.contains("<excludes>"), "expected no generated source to be excluded");
+        assertFalse(pom.contains("<excludeFilterFile>"), "expected no SpotBugs exclude filter");
+    }
+
+    @Test
+    @DisplayName("the generated readme documents schema constraints and cancellation")
+    void theGeneratedREADMEDocumentsSchemaConstraintsAndCancellation() throws IOException {
+        String readme = readme();
+        assertTrue(readme.contains("### Schema constraints"), "expected the README to document schema constraints");
+        assertTrue(readme.contains("### Cancellation"), "expected the README to document cancellation");
+    }
+
+    @Test
+    @DisplayName("the readme describes the supported features before its not supported section")
+    void theREADMEDescribesTheSupportedFeaturesBeforeItsNotSupportedSection() throws IOException {
+        String readme = readme();
+        int notSupported = readme.indexOf("## Not supported");
+        for (String heading : new String[] {
+                "### Custom HTTP client", "### Raw responses", "### Cancellation", "### Closing the client"}) {
+            int at = readme.indexOf(heading);
+            assertTrue(at >= 0 && at < notSupported, "expected " + heading + " before the not supported section");
+        }
+    }
+
+    @Test
+    @DisplayName("the readme lists xml bodies link objects and mutual tls as not supported")
+    void theREADMEListsXmlBodiesLinkObjectsAndMutualTlsAsNotSupported() throws IOException {
+        String readme = readme();
+        int notSupported = readme.indexOf("## Not supported");
+        for (String heading : new String[] {"### XML bodies", "### Link Objects", "### Mutual TLS"}) {
+            assertTrue(readme.indexOf(heading) > notSupported, "expected " + heading + " under not supported");
+        }
+    }
+
     private static String readme() throws IOException {
         return Files.readString(Path.of("README.md"));
     }

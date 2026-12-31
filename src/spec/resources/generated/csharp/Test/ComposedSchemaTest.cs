@@ -43,6 +43,21 @@ public class ComposedSchemaTest
         Assert.Equal("wet", ((WetFood)result!).FoodType);
     }
 
+    [Fact(
+        DisplayName = "a payload with a discriminator becomes the variant or subtype that the discriminator names"
+    )]
+    public void APayloadWithADiscriminatorBecomesTheVariantOrSubtypeThatTheDiscriminatorNames()
+    {
+        var food = _serializer.Deserialize<PetFood>("{\"foodType\":\"dry\",\"weightKg\":2.5}");
+        var vehicle = _serializer.Deserialize<Vehicle>(
+            "{\"vehicleType\":\"car\",\"plate\":\"A1\",\"doorCount\":5}"
+        );
+
+        Assert.IsType<DryFood>(food);
+        Assert.Equal("{\"foodType\":\"dry\",\"weightKg\":2.5}", _serializer.Serialize(food));
+        Assert.IsType<Car>(vehicle);
+    }
+
     [Fact(DisplayName = "an unknown discriminator value raises a serialization error")]
     [Trait("bhv", "unions016")]
     public void AnUnknownDiscriminatorValueRaisesASerializationError()
@@ -79,6 +94,14 @@ public class ComposedSchemaTest
         );
     }
 
+    [Fact(DisplayName = "a discriminator set to null inside a variant payload is refused")]
+    public void ADiscriminatorSetToNullInsideAVariantPayloadIsRefused()
+    {
+        Assert.Throws<SerializationException>(() =>
+            _serializer.Deserialize<PetFood>("{\"foodType\":null,\"weightKg\":2.5}")
+        );
+    }
+
     [Theory(
         DisplayName = "an unknown missing or empty discriminator fails with the SDKs serialization error"
     )]
@@ -91,6 +114,21 @@ public class ComposedSchemaTest
         _ = Assert.Throws<SerializationException>(() => _serializer.Deserialize<PetFood>(json));
     }
 
+    [Fact(DisplayName = "a union wrapper built from its second variant holds that exact value")]
+    public void AUnionWrapperBuiltFromItsSecondVariantHoldsThatExactValue()
+    {
+        var payloads = new System.Collections.Generic.List<byte[]>
+        {
+            new byte[] { 0x61 },
+            new byte[] { 0x62 },
+        };
+
+        var union = SetPetAvatarThumbnailRequest.FromListByte(payloads);
+
+        Assert.True(union.IsListByte());
+        Assert.Same(payloads, union.AsListByte());
+    }
+
     [Fact(DisplayName = "a union whose discriminator maps no value matches its variants by shape")]
     [Trait("bhv", "unions048")]
     public void AUnionWhoseDiscriminatorMapsNoValueMatchesItsVariantsByShape()
@@ -99,6 +137,34 @@ public class ComposedSchemaTest
             "{\"foodType\":\"dry\",\"weightKg\":2.5}"
         );
         Assert.True(members!.IsDryFood());
+    }
+
+    [Fact(
+        DisplayName = "two union variants of the same type each have their own factory and accessor"
+    )]
+    public void TwoUnionVariantsOfTheSameTypeEachHaveTheirOwnFactoryAndAccessor()
+    {
+        var code = IdOrCode.FromString2("a1");
+
+        Assert.True(code.IsString2());
+        Assert.Equal("a1", code.AsString2());
+        Assert.True(code.Equals(IdOrCode.FromString("a1")));
+        Assert.Equal(45m, DossierSeconds.FromDecimal2(45m).AsDecimal2());
+    }
+
+    [Fact(
+        DisplayName = "a union of variants with only numeric additional properties serializes as a JSON object"
+    )]
+    public void AUnionOfVariantsWithOnlyNumericAdditionalPropertiesSerializesAsAJSONObject()
+    {
+        /* The free-form variant of this union is held as a map. */
+        var first = new Dictionary<string, object> { ["0"] = "x" };
+        var second = new Dictionary<string, object> { ["1"] = "y" };
+
+        Assert.Equal(
+            "{\"0\":\"x\",\"1\":\"y\"}",
+            _serializer.Serialize(new SlotChoice2(new List<object> { first, second }))
+        );
     }
 
     [Fact(
@@ -204,6 +270,31 @@ public class ComposedSchemaTest
 
         Assert.NotNull(food);
         Assert.Equal("dry", food!.FoodType);
+    }
+
+    [Fact(DisplayName = "a union wrapper built from a variant holds that exact variant")]
+    public void AUnionWrapperBuiltFromAVariantHoldsThatExactVariant()
+    {
+        var dry = new DryFood(2.5);
+        PetFood food = dry;
+
+        Assert.IsType<DryFood>(food);
+        Assert.Same(dry, food.Match<PetFood>(held => held, held => held));
+    }
+
+    [Fact(
+        DisplayName = "a union wrapper built from a variant holds that exact value and cannot replace it"
+    )]
+    public void AUnionWrapperBuiltFromAVariantHoldsThatExactValueAndCannotReplaceIt()
+    {
+        var dry = new DryFood(2.5);
+        PetFood food = dry;
+
+        Assert.Same(dry, food.Match<PetFood>(held => held, held => held));
+
+        var medication = new Medication("Amoxicillin");
+        Assert.Same(medication, new PetTreatment(medication).ActualInstance);
+        Assert.Null(typeof(PetTreatment).GetProperty("ActualInstance")!.SetMethod);
     }
 
     [Fact(
@@ -402,6 +493,21 @@ public class ComposedSchemaTest
         Assert.Equal(2, serialized.Split("\"notes\"").Length);
     }
 
+    [Fact(
+        DisplayName = "an anyOf keeps its variants in declaration order and not in alphabetical order"
+    )]
+    public void AnAnyOfKeepsItsVariantsInDeclarationOrderAndNotInAlphabeticalOrder()
+    {
+        var record = _serializer.Deserialize<TreatmentRecord>(
+            "{\"drugName\":\"Amoxicillin\",\"procedureName\":\"Spay\"}"
+        )!;
+
+        Assert.Equal(
+            new[] { typeof(Surgery), typeof(Medication) },
+            record.MatchedInstances.Select(variant => variant.GetType())
+        );
+    }
+
     [Fact(DisplayName = "treatment Record tries variants in declaration order")]
     [Trait("bhv", "unions025")]
     public void TreatmentRecordTriesVariantsInDeclarationOrder()
@@ -461,6 +567,18 @@ public class ComposedSchemaTest
 
         Assert.Contains("from-medication", serialized, StringComparison.Ordinal);
         Assert.DoesNotContain("from-surgery", serialized, StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "an anyOf keeps every variant that decodes even when no key matches")]
+    public void AnAnyOfKeepsEveryVariantThatDecodesEvenWhenNoKeyMatches()
+    {
+        var value = _serializer.Deserialize<Model2faSettingsValueValue>("{\"unrelated\":1}");
+
+        Assert.Collection(
+            value!.MatchedInstances,
+            first => Assert.IsType<Note>(first),
+            second => Assert.IsType<Tagged>(second)
+        );
     }
 
     [Fact(DisplayName = "an anyOf payload that matches no variant is refused")]
@@ -559,6 +677,17 @@ public class ComposedSchemaTest
         Assert.Equal("Amoxicillin", ((Medication)back.ActualInstance!).DrugName);
     }
 
+    [Fact(DisplayName = "a union wrapper written to JSON and read back holds the same variant")]
+    public void AUnionWrapperWrittenToJsonAndReadBackHoldsTheSameVariant()
+    {
+        PetFood food = new WetFood(400);
+
+        var json = _serializer.Serialize(food);
+        var back = _serializer.Deserialize<PetFood>(json);
+
+        Assert.IsType<WetFood>(back);
+    }
+
     // -- oneOf without discriminator: SetPetAvatarThumbnailRequest --
 
     [Fact(
@@ -623,6 +752,58 @@ public class ComposedSchemaTest
         Assert.Equal(2, decodedPayloads.Count);
         Assert.Equal(payloads[0], decodedPayloads[0]);
         Assert.Equal(payloads[1], decodedPayloads[1]);
+    }
+
+    [Fact(
+        DisplayName = "dictionaries with the same entries in another key order compare and hash equal"
+    )]
+    public void DictionariesWithTheSameEntriesInAnotherKeyOrderCompareAndHashEqual()
+    {
+        var a = new Dictionary<string, object> { ["k"] = 1, ["s"] = "v" };
+        var b = new Dictionary<string, object> { ["s"] = "v", ["k"] = 1 };
+        var c = new Dictionary<string, object> { ["k"] = 2, ["s"] = "v" };
+
+        Assert.True(ObjectSerializer.StructuralEquals(a, b));
+        Assert.False(ObjectSerializer.StructuralEquals(a, c));
+        Assert.Equal(
+            ObjectSerializer.StructuralHashCode(a),
+            ObjectSerializer.StructuralHashCode(b)
+        );
+    }
+
+    [Fact(
+        DisplayName = "two unions of bytes decoded from the same json are equal and hash equally"
+    )]
+    public void TwoUnionsOfBytesDecodedFromTheSameJsonAreEqualAndHashEqually()
+    {
+        const string json = "\"AQID\"";
+
+        var a = _serializer.Deserialize<SetPetAvatarThumbnailRequest>(json);
+        var b = _serializer.Deserialize<SetPetAvatarThumbnailRequest>(json);
+
+        Assert.NotNull(a);
+        Assert.NotNull(b);
+        Assert.NotSame(a!.ActualInstance, b!.ActualInstance);
+        Assert.Equal(a, b);
+        Assert.Equal(a.GetHashCode(), b.GetHashCode());
+        Assert.Single(new HashSet<SetPetAvatarThumbnailRequest> { a, b });
+    }
+
+    [Fact(
+        DisplayName = "two unions of a list of bytes decoded from the same json are equal and hash equally"
+    )]
+    public void TwoUnionsOfAListOfBytesDecodedFromTheSameJsonAreEqualAndHashEqually()
+    {
+        const string json = "[\"AQI=\",\"AwQ=\"]";
+
+        var a = _serializer.Deserialize<SetPetAvatarThumbnailRequest>(json);
+        var b = _serializer.Deserialize<SetPetAvatarThumbnailRequest>(json);
+
+        Assert.NotNull(a);
+        Assert.NotNull(b);
+        Assert.NotSame(a!.ActualInstance, b!.ActualInstance);
+        Assert.Equal(a, b);
+        Assert.Equal(a.GetHashCode(), b.GetHashCode());
     }
 
     [Fact(DisplayName = "an array of byte variant of a oneOf round trips through base64 text")]
@@ -802,15 +983,27 @@ public class ComposedSchemaTest
         Assert.Contains("\"vesselType\":\"boat\"", serialized, StringComparison.Ordinal);
     }
 
-    [Theory(
+    [Fact(
         DisplayName = "a payload that breaks a variants schema is not accepted as that variant and fails"
     )]
     [Trait("bhv", "misc045")]
-    [InlineData("{\"foodType\":\"dry\"}")]
-    [InlineData("{\"foodType\":\"dry\",\"weightKg\":\"heavy\"}")]
-    public void APayloadThatBreaksAVariantsSchemaIsNotAcceptedAsThatVariantAndFails(string json)
+    public void APayloadThatBreaksAVariantsSchemaIsNotAcceptedAsThatVariantAndFails()
     {
-        Assert.Throws<SerializationException>(() => _serializer.Deserialize<PetFood>(json));
+        foreach (
+            string json in new[]
+            {
+                "{\"foodType\":\"dry\"}",
+                "{\"foodType\":\"dry\",\"weightKg\":\"heavy\"}",
+            }
+        )
+        {
+            Assert.Throws<SerializationException>(() => _serializer.Deserialize<PetFood>(json));
+        }
+        Assert.Throws<SerializationException>(() =>
+            _serializer.Deserialize<PetTreatment>(
+                "{\"procedureName\":\"Spay\",\"durationMinutes\":\"forty-five\"}"
+            )
+        );
     }
 
     [Fact(
@@ -885,6 +1078,17 @@ public class ComposedSchemaTest
         Assert.Equal(5L, level.AsLong());
         Assert.Null(level.AsString());
         Assert.Equal(new ReadingLevel(5L), level);
+    }
+
+    [Fact(DisplayName = "a typed union factory accepts its own variant and refuses another type")]
+    public void ATypedUnionFactoryAcceptsItsOwnVariantAndRefusesAnotherType()
+    {
+        var surgery = new Surgery { ProcedureName = "P", Notes = "n" };
+        Assert.Same(surgery, PetTreatment.FromSurgery(surgery).AsSurgery());
+
+        /* The compiler refuses another type, so the call goes through reflection. */
+        var factory = typeof(PetTreatment).GetMethod(nameof(PetTreatment.FromMedication))!;
+        Assert.Throws<ArgumentException>(() => factory.Invoke(null, [surgery]));
     }
 
     [Fact(

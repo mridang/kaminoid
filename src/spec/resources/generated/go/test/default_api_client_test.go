@@ -14,6 +14,7 @@ package petstore_test
 import (
 	"bytes"
 	"compress/gzip"
+	"compress/zlib"
 	"context"
 	"encoding/json"
 	"errors"
@@ -35,6 +36,7 @@ import (
 	_ "petstore/pkg/codecs"
 	pkgerrors "petstore/pkg/errors"
 
+	"github.com/andybalholm/brotli"
 	"github.com/klauspost/compress/zstd"
 )
 
@@ -215,6 +217,127 @@ func TestDefaultApiClient_APinnedCAFileHoldingOnlyARootAcceptsAServerThatAlsoSen
 	}
 }
 
+// A compressed body is decoded to the same bytes whether it is read buffered or streamed.
+func TestDefaultApiClient_ACompressedBodyIsDecodedTheSameWhetherItIsReadBufferedOrStreamed(t *testing.T) {
+	t.Parallel()
+	content := `{"text":"` + strings.Repeat("x", 200000) + `"}`
+	compress := func(open func(io.Writer) io.WriteCloser, parts ...string) []byte {
+		var encoded bytes.Buffer
+		for _, part := range parts {
+			writer := open(&encoded)
+			if _, err := io.WriteString(writer, part); err != nil {
+				t.Fatal(err)
+			}
+			if err := writer.Close(); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return encoded.Bytes()
+	}
+	bodies := map[string][]byte{
+		"gzip":    compress(func(w io.Writer) io.WriteCloser { return gzip.NewWriter(w) }, content[:9], content[9:]),
+		"deflate": compress(func(w io.Writer) io.WriteCloser { return zlib.NewWriter(w) }, content),
+		"br":      compress(func(w io.Writer) io.WriteCloser { return brotli.NewWriter(w) }, content),
+		"zstd": compress(func(w io.Writer) io.WriteCloser {
+			writer, err := zstd.NewWriter(w)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return writer
+		}, content),
+	}
+	for encoding, encoded := range bodies {
+		t.Run(encoding, func(t *testing.T) {
+			t.Parallel()
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				w.Header().Set("Content-Encoding", encoding)
+				/* Cut in two places, so the codec sees the body in pieces. */
+				for _, piece := range [][]byte{encoded[:5], encoded[5:12], encoded[12:]} {
+					_, _ = w.Write(piece)
+					_ = http.NewResponseController(w).Flush()
+				}
+			}))
+			defer server.Close()
+
+			client := NewDefaultApiClient(nil)
+			buffered, err := client.SendRequest("GET", server.URL+"/things", map[string]string{}, nil)
+			if err != nil {
+				t.Fatalf("buffered call failed: %v", err)
+			}
+			if buffered.Body != content {
+				t.Errorf("buffered body differs from the original (%d bytes)", len(buffered.Body))
+			}
+
+			response, err := client.SendStreaming(http.MethodGet, server.URL+"/file", nil, nil, nil)
+			if err != nil {
+				t.Fatalf("streamed call failed: %v", err)
+			}
+			stream := NewByteStream(response.StatusCode, response.Headers, response.Body)
+			if got := stream.Headers().Get("content-encoding"); got != "" {
+				t.Errorf("expected no content-encoding on the decoded stream, got %q", got)
+			}
+			body, err := stream.ReadAll()
+			if err != nil {
+				t.Fatalf("streamed read failed: %v", err)
+			}
+			if string(body) != content {
+				t.Errorf("streamed body differs from the original (%d bytes)", len(body))
+			}
+		})
+	}
+}
+
+// Server certificates are verified, and requests go through the configured proxy.
+func TestDefaultApiClient_ServerCertificatesAreVerifiedAndRequestsGoThroughTheConfiguredProxy(t *testing.T) {
+	t.Parallel()
+	trusted, err := NewTransportOptionsBuilder().VerifySsl(true).CACertPath(caCertPath).Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := NewDefaultApiClient(trusted).SendRequest("GET", chasmHTTPSURL+"/test/echo", map[string]string{}, nil)
+	if err != nil || resp.StatusCode != 200 {
+		t.Fatalf("expected a verified request to succeed with 200, got %v", err)
+	}
+
+	unchecked, err := NewTransportOptionsBuilder().VerifySsl(false).Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err = NewDefaultApiClient(unchecked).SendRequest("GET", chasmHTTPSURL+"/test/echo", map[string]string{}, nil)
+	if err != nil || resp.StatusCode != 200 {
+		t.Fatalf("expected an unchecked request to succeed with 200, got %v", err)
+	}
+
+	strict, err := NewTransportOptionsBuilder().MaxRetries(2).Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = NewDefaultApiClient(strict).SendRequest("GET", chasmHTTPSURL+"/test/echo", map[string]string{}, nil)
+	var netErr *pkgerrors.NetworkException
+	if !errors.As(err, &netErr) || !strings.Contains(err.Error(), "certificate") {
+		t.Fatalf("expected a *NetworkException naming the unknown certificate, got %T: %v", err, err)
+	}
+
+	proxied, err := NewTransportOptionsBuilder().Proxy(strings.Replace(authProxyURL, "://", "://user:pass@", 1)).Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err = NewDefaultApiClient(proxied).SendRequest("GET", chasmInternalHTTPURL+"/test/echo", map[string]string{}, nil)
+	if err != nil || resp.StatusCode != 200 {
+		t.Fatalf("expected the proxied request to succeed with 200, got %v", err)
+	}
+
+	refused, err := NewTransportOptionsBuilder().Proxy(authProxyURL).Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err = NewDefaultApiClient(refused).SendRequest("GET", chasmInternalHTTPURL+"/test/echo", map[string]string{}, nil)
+	if err != nil || resp.StatusCode != 407 {
+		t.Fatalf("expected the authenticating proxy to answer 407 without credentials, got %v", err)
+	}
+}
+
 // bhv: transport017
 func TestDefaultApiClient_MakesHTTPSRequestWithCustomCACert(t *testing.T) {
 	t.Parallel()
@@ -284,7 +407,7 @@ func TestDefaultApiClient_AnHTTPSRequestThroughAProxyWithCertificateVerification
 }
 
 // bhv: transport024
-func TestDefaultApiClient_TimesOutOnSlowEndpoint(t *testing.T) {
+func TestDefaultApiClient_ACallToASlowEndpointTimesOut(t *testing.T) {
 	t.Parallel()
 	timeout := 1000
 	transport, buildErr := NewTransportOptionsBuilder().
@@ -519,6 +642,35 @@ func TestDefaultApiClient_CallerHeadersOverrideTransportDefaults(t *testing.T) {
 	headers, _ := parsed["headers"].(map[string]any)
 	if headers == nil || headers["accept"] != "application/json" {
 		t.Errorf("expected Accept 'application/json', got %v", headers["accept"])
+	}
+}
+
+func TestDefaultApiClient_APerCallHeaderReplacesADefaultHeaderOfTheSameNameInAnyLetterCase(t *testing.T) {
+	t.Parallel()
+	seen := make(chan http.Header, 1)
+	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seen <- r.Header.Clone()
+		w.WriteHeader(200)
+	}))
+	transport, buildErr := NewTransportOptionsBuilder().
+		DefaultHeader("accept", "text/plain").
+		DefaultHeader("accept-encoding", "identity").
+		Build()
+	if buildErr != nil {
+		t.Fatal(buildErr)
+	}
+	client := NewDefaultApiClient(transport)
+	defer func() { _ = client.Close() }()
+	callerHeaders := map[string]string{"Accept": "application/json"}
+	if _, err := client.SendRequest("GET", server.URL+"/test", callerHeaders, nil); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	header := <-seen
+	if got := header.Values("Accept"); len(got) != 1 || got[0] != "application/json" {
+		t.Errorf("expected one Accept header with application/json, got %v", got)
+	}
+	if got := header.Values("Accept-Encoding"); len(got) != 1 || got[0] != "identity" {
+		t.Errorf("expected one Accept-Encoding header with identity, got %v", got)
 	}
 }
 
@@ -1259,6 +1411,29 @@ func TestDefaultApiClient_CancellingAnInFlightCallAbortsTheRequestWithoutReporti
 	}
 }
 
+func TestDefaultApiClient_CancellingTheClientTokenAbortsARequestInFlightWithTheCancellationError(t *testing.T) {
+	t.Parallel()
+	clientCtx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	timeout := 30000
+	transport, err := NewTransportOptionsBuilder().Timeout(&timeout).Context(clientCtx).Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := NewDefaultApiClient(transport)
+	defer func() { _ = client.Close() }()
+
+	time.AfterFunc(300*time.Millisecond, cancel)
+	_, err = client.SendRequest("GET", chasmHTTPURL+"/test/slow", map[string]string{}, nil)
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("expected context.Canceled, got %T: %v", err, err)
+	}
+	var root pkgerrors.OpenAPIException
+	if errors.As(err, &root) {
+		t.Errorf("a cancellation must not be rewrapped as an SDK error, got %T", err)
+	}
+}
+
 // F1078: Close is graceful. A request already in flight finishes with its
 // response, a request sent afterwards fails with ErrClientClosed, and closing
 // twice is harmless.
@@ -1701,6 +1876,41 @@ func TestDefaultApiClient_ClosingAClientNeverClosesATransportTheCallerSupplied(t
 	}
 }
 
+func TestDefaultApiClient_ClosingTheClientClosesTheKeptAliveConnectionItHolds(t *testing.T) {
+	t.Parallel()
+	var closedConnections atomic.Int32
+	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(200)
+		_, _ = w.Write([]byte("ok"))
+	}))
+	server.Config.ConnState = func(_ net.Conn, state http.ConnState) {
+		if state == http.StateClosed {
+			closedConnections.Add(1)
+		}
+	}
+	server.Start()
+	defer server.Close()
+
+	client := NewDefaultApiClient(nil)
+	resp, err := client.SendRequest("GET", server.URL, map[string]string{}, nil)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if resp.StatusCode != 200 {
+		t.Fatalf("expected status 200, got %d", resp.StatusCode)
+	}
+	if err := client.Close(); err != nil {
+		t.Fatalf("unexpected error from Close: %v", err)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for closedConnections.Load() == 0 && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if closedConnections.Load() == 0 {
+		t.Error("expected the kept alive connection closed once the client was closed")
+	}
+}
+
 // bhv: lifecycle019
 func TestDefaultApiClient_CloseLetsAnInFlightRequestFinishAndRefusesANewOne(t *testing.T) {
 	t.Parallel()
@@ -1795,6 +2005,37 @@ func TestDefaultApiClient_ClosingDuringInFlightRequestsReleasesResourcesOnlyAfte
 	}
 	if err := client.Close(); err != nil {
 		t.Errorf("expected a second Close to be a no-op, got %v", err)
+	}
+}
+
+func TestDefaultApiClient_ClosingAClientReleasesTheTransportItCreatedAtOnce(t *testing.T) {
+	t.Parallel()
+	closed := make(chan struct{}, 1)
+	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(200)
+	}))
+	server.Config.ConnState = func(_ net.Conn, state http.ConnState) {
+		if state == http.StateClosed {
+			closed <- struct{}{}
+		}
+	}
+	server.Start()
+	defer server.Close()
+
+	client := NewDefaultApiClient(nil)
+	if _, err := client.SendRequest("GET", server.URL, map[string]string{}, nil); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(closed) != 0 {
+		t.Fatal("expected the idle connection kept open before Close")
+	}
+	if err := client.Close(); err != nil {
+		t.Fatalf("unexpected error from Close: %v", err)
+	}
+	select {
+	case <-closed:
+	case <-time.After(5 * time.Second):
+		t.Error("expected Close to release the idle connection")
 	}
 }
 
@@ -1962,6 +2203,29 @@ func TestDefaultApiClient_AResponseCompressedWithAnUninstalledCodecRaisesAnError
 	}
 	if resp != nil {
 		t.Errorf("expected no response with the still-encoded body, got %q", resp.Body)
+	}
+}
+
+func TestDefaultApiClient_AZstdBodyWhoseFrameDeclaresItsSizeIsDecoded(t *testing.T) {
+	t.Parallel()
+	payload := []byte(strings.Repeat(`{"id":7,"name":"sample"}`, 100))
+	encoder, err := zstd.NewWriter(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	compressed := encoder.EncodeAll(payload, nil)
+	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Encoding", "zstd")
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(compressed)
+	}))
+
+	resp, err := NewDefaultApiClient(nil).SendRequest("GET", server.URL+"/zstd", map[string]string{}, nil)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if resp.Body != string(payload) {
+		t.Errorf("expected the decoded payload, got %d bytes", len(resp.Body))
 	}
 }
 
@@ -2160,6 +2424,35 @@ func TestDefaultApiClient_A307Or308RedirectKeepsTheMethodAndResendsTheOriginalBo
 	}
 	if got := <-seen; got != "payload|text/plain" {
 		t.Errorf("expected the body and Content-Type to reach the new location, got %q", got)
+	}
+}
+
+func TestDefaultApiClient_AMethodKeepingRedirectSendsATextBodyAgainWithItsContentType(t *testing.T) {
+	t.Parallel()
+	seen := make(chan string, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/form" {
+			w.Header().Set("Location", "/landed")
+			w.WriteHeader(http.StatusTemporaryRedirect)
+			return
+		}
+		body, _ := io.ReadAll(r.Body)
+		seen <- string(body) + "|" + r.Header.Get("Content-Type")
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+
+	transport, err := NewTransportOptionsBuilder().FollowRedirects(true).Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = NewDefaultApiClient(transport).SendRequest("POST", server.URL+"/form",
+		map[string]string{"Content-Type": "application/x-www-form-urlencoded"}, []byte("a=1&b=2"))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got := <-seen; got != "a=1&b=2|application/x-www-form-urlencoded" {
+		t.Errorf("expected the form body and its Content-Type at the new location, got %q", got)
 	}
 }
 
@@ -3314,5 +3607,80 @@ func TestDefaultApiClient_HTTP1OnlyCombinedWithACallerSuppliedHTTPClientIsRefuse
 	_, err := NewTransportOptionsBuilder().HttpClient(http.DefaultClient).Http1Only(true).Build()
 	if !errors.Is(err, ErrTransportConflict) {
 		t.Fatalf("expected ErrTransportConflict, got %v", err)
+	}
+}
+
+func TestDefaultApiClient_ARequestBodyThatIsAlreadyJSONTextIsNotEncodedASecondTime(t *testing.T) {
+	t.Parallel()
+	const payload = `{"key":"value"}`
+	var received string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		data, _ := io.ReadAll(r.Body)
+		received = string(data)
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+
+	resp, err := NewDefaultApiClient(nil).SendRequest("POST", server.URL, map[string]string{"Content-Type": "application/json"}, []byte(payload))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("expected status 200, got %d", resp.StatusCode)
+	}
+	if received != payload {
+		t.Errorf("expected the body %s to be sent unchanged, got %s", payload, received)
+	}
+}
+
+func TestDefaultApiClient_AClientBuiltWithACallerSuppliedTransportSendsItsRequestsThroughIt(t *testing.T) {
+	t.Parallel()
+	doer := &recordingDoer{}
+	agent := "sdk-agent/1.0"
+	transport, err := NewTransportOptionsBuilder().HttpClient(doer).UserAgent(&agent).Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := NewDefaultApiClient(transport).SendRequest("GET", "http://example.invalid/probe", map[string]string{"X-Probe": "1"}, nil)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if resp.StatusCode != 200 {
+		t.Errorf("expected status 200, got %d", resp.StatusCode)
+	}
+	if len(doer.requests) != 1 {
+		t.Fatalf("expected the supplied transport to see one request, got %d", len(doer.requests))
+	}
+	req := doer.requests[0]
+	if req.URL.Path != "/probe" {
+		t.Errorf("expected the path /probe, got %s", req.URL.Path)
+	}
+	if got := req.Header.Get("X-Probe"); got != "1" {
+		t.Errorf("expected the call header to reach the transport, got %q", got)
+	}
+	if got := req.Header.Get("User-Agent"); got != agent {
+		t.Errorf("expected the SDK user agent %q on the request, got %q", agent, got)
+	}
+}
+
+func TestDefaultApiClient_ReservedCharactersInAnAllowReservedQueryValueStayLiteralOnTheWire(t *testing.T) {
+	t.Parallel()
+	var rawQuery string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rawQuery = r.URL.RawQuery
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+
+	const query = "revision=v1.0/beta:rc1%5Bx%5D'y"
+	resp, err := NewDefaultApiClient(nil).SendRequest("GET", server.URL+"/echo?"+query, map[string]string{}, nil)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("expected status 200, got %d", resp.StatusCode)
+	}
+	if rawQuery != query {
+		t.Errorf("expected the query %q on the wire, got %q", query, rawQuery)
 	}
 }

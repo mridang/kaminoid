@@ -86,6 +86,13 @@ test('a server keeps the name it was built with and a server built without a nam
     expect($unnamed->name)->toBeNull();
 })->group('servers501');
 
+test('a server without a description is allowed', function (): void {
+    $server = new ServerConfiguration(urlTemplate: 'https://api.example.com');
+
+    expect($server->description)->toBeNull();
+    expect($server->getUrl())->toBe('https://api.example.com');
+});
+
 test('looking up a server by a name that no server has fails listing the known names', function (): void {
     expect(fn () => Servers::byName('missing'))
         ->toThrow(\InvalidArgumentException::class, "Unknown server name 'missing'. Known names: [{{{knownServerNamesLiteral}}}]");

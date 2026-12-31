@@ -1282,6 +1282,26 @@ test('token state set and read from several threads never shows a value that was
     );
 })->group('auth030');
 
+test('dropping a refused access token never holds up other calls while a token request is running', function (): void {
+    /** @var \ArrayObject<int, string> $requests */
+    $requests = new \ArrayObject();
+    $manager = new OAuth2TokenManager();
+    $manager->setApiClient(inFlightTokenClient($requests, makeOAuth2TokenManagerResponse('t1', 0)));
+    $manager->getAccessToken('https://auth.example.com/token', ['grant_type' => 'client_credentials']);
+    $running = new \Fiber(
+        static fn (): string => $manager->getAccessToken('https://auth.example.com/token', ['grant_type' => 'client_credentials'])
+    );
+    $running->start();
+    expect($running->isSuspended())->toBeTrue();
+
+    $manager->invalidateRefusedToken('t1');
+
+    expect($running->isSuspended())->toBeTrue();
+    $running->resume();
+    expect($running->getReturn())->toBe('late');
+    expect($requests)->toHaveCount(2);
+});
+
 test('a token restored while a token request is in flight is kept, the in-flight call returns its own answer, and that answer does not replace the restored token', function (string $request): void {
     /** @var \ArrayObject<int, string> $requests */
     $requests = new \ArrayObject();

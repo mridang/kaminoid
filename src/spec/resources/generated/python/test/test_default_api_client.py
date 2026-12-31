@@ -12,6 +12,7 @@ from urllib.parse import urlsplit
 
 from petstore_client._httpx_api_client import HttpxApiClient
 from petstore_client.api.base_api import BaseApi, _ApiCall
+from petstore_client.cancellation_token import CancellationToken
 from petstore_client.body_source import BodySource
 from petstore_client.client import Client
 from petstore_client.configuration import Configuration
@@ -20,8 +21,23 @@ from petstore_client.errors import (
     ApiException,
     NetworkException,
     NetworkTimeoutException,
+    OpenAPIException,
 )
 from petstore_client.transport_options import TransportOptions, TransportOptionsBuilder
+
+# A self-signed certificate authority that signed no server of these tests.
+_UNRELATED_CA_PEM = """-----BEGIN CERTIFICATE-----
+MIIBhTCCASugAwIBAgIULQ3AYfCpegm4gbZGWWMJKo9MUoEwCgYIKoZIzj0EAwIw
+FzEVMBMGA1UEAwwMdW5yZWxhdGVkLWNhMCAXDTI2MTIzMTAyMjYyMVoYDzIxMjYx
+MjA3MDIyNjIxWjAXMRUwEwYDVQQDDAx1bnJlbGF0ZWQtY2EwWTATBgcqhkjOPQIB
+BggqhkjOPQMBBwNCAASmYm3L72NdKIeOTSK4RIUFt66x4aEi45z6yWrnhXPFb+99
+bEqlSHswuRr2fETbhOaX2osO/hm0Mw58bbcXhH88o1MwUTAdBgNVHQ4EFgQUHiLX
+Mn8sj/lyN5iOtrzSghKKDSAwHwYDVR0jBBgwFoAUHiLXMn8sj/lyN5iOtrzSghKK
+DSAwDwYDVR0TAQH/BAUwAwEB/zAKBggqhkjOPQQDAgNIADBFAiA27MUIQ20fKaoA
+6uBMPGrD4u3Er1PN8Pj/SPAwN6dsSwIhAP3lAc2IHYipjrGbyjlCoYHY231/Ub4w
+r7V+jqQmvDnk
+-----END CERTIFICATE-----
+"""
 
 
 class TestTlsVerificationDisabled:
@@ -116,6 +132,21 @@ class TestCustomCaBundle:
             client.send_request("GET", chasm_https_url + "/test/echo", {}, None)
 
         assert "CERTIFICATE_VERIFY_FAILED" in str(excinfo.value)
+
+    def test_a_configured_ca_certificate_replaces_the_system_trust_store_so_an_unrelated_ca_is_rejected(
+        self, chasm_https_url: Any, tmp_path: Any
+    ) -> None:
+        path = tmp_path / "unrelated_ca.pem"
+        path.write_text(_UNRELATED_CA_PEM)
+        client = DefaultApiClient(
+            TransportOptions.builder().verify_ssl(True).ca_cert_path(str(path)).build()
+        )
+
+        with pytest.raises(NetworkException, match="(?i)certificate|ssl") as excinfo:
+            client.send_request("GET", chasm_https_url + "/test/echo", {}, None)
+
+        assert type(excinfo.value) is NetworkException
+        assert excinfo.value.status_code == 0
 
 
 def _proxy_manager(client: DefaultApiClient) -> urllib3.ProxyManager:
@@ -272,6 +303,16 @@ class TestRequestTimeout:
             client.send_request("GET", chasm_http_url + "/test/slow", {}, None)
         assert excinfo.value.status_code == 0
         assert excinfo.value.__cause__ is not None
+
+    def test_a_call_to_a_slow_endpoint_times_out(self, chasm_http_url: Any) -> None:
+        client = DefaultApiClient(TransportOptions.builder().timeout(200).build())
+        started = time.monotonic()
+
+        with pytest.raises(NetworkTimeoutException) as excinfo:
+            client.send_request("GET", chasm_http_url + "/test/slow", {}, None)
+
+        assert excinfo.value.status_code == 0
+        assert time.monotonic() - started < 4.5
 
 
 class TestConnectionReuse:
@@ -702,7 +743,9 @@ class TestN1RedirectBodyReplayMatrix:
                 self.calls: list[Any] = []
 
             def request(self, method: str, url: str, **kwargs: Any) -> Any:
-                self.calls.append((method, url, kwargs.get("body")))
+                self.calls.append(
+                    (method, url, kwargs.get("body"), dict(kwargs.get("headers") or {}))
+                )
                 if len(self.calls) == 1:
                     return outer._FakeResp(
                         first_status, {"location": "http://example.com/insecure"}
@@ -827,6 +870,23 @@ class TestN1RedirectBodyReplayMatrix:
         client.send_request("POST", "http://example.com/start", {}, '{"a":1}')
         assert pool.calls[1][0] == "POST"
         assert pool.calls[1][2] in ('{"a":1}', b'{"a":1}')
+
+    def test_a_method_keeping_redirect_sends_a_text_body_again_with_its_content_type(
+        self,
+    ) -> None:
+        transport = TransportOptions.builder().follow_redirects(True).build()
+        pool = self._pool(307)
+        client = DefaultApiClient(transport, pool_manager=pool)
+        client.send_request(
+            "POST",
+            "http://example.com/form",
+            {"Content-Type": "application/x-www-form-urlencoded"},
+            "a=1&b=2",
+        )
+        assert pool.calls[1][2] in ("a=1&b=2", b"a=1&b=2")
+        assert (
+            pool.calls[1][3].get("Content-Type") == "application/x-www-form-urlencoded"
+        )
 
     @pytest.mark.bhv("redirects036")
     def test_a_303_redirect_turns_every_method_except_head_into_get(self) -> None:
@@ -1310,6 +1370,60 @@ class TestCancellation:
             await asyncio.sleep(0.05)
         assert client._inflight == set()
 
+    async def test_closing_a_client_returns_without_waiting_for_a_running_request_and_does_not_cancel_it(
+        self, chasm_http_url: Any
+    ) -> None:
+        client = DefaultApiClient(TransportOptions.builder().timeout(20000).build())
+        api = BaseApi(api_client=client, config=Configuration(base_url=chasm_http_url))
+        task = asyncio.ensure_future(
+            api._invoke_api_for_result(
+                _ApiCall(
+                    "GET",
+                    "/test/slow",
+                    {},
+                    {},
+                    None,
+                    ["application/json"],
+                    "application/json",
+                )
+            )
+        )
+        await asyncio.sleep(0.5)
+        assert len(client._inflight) == 1
+
+        client.close()
+        assert not task.done()
+
+        assert (await task).status_code == 200
+
+    async def test_cancelling_the_client_token_aborts_a_request_in_flight_with_the_cancellation_error(
+        self, chasm_http_url: Any
+    ) -> None:
+        token = CancellationToken()
+        client = DefaultApiClient(
+            TransportOptions.builder().timeout(30000).cancellation_token(token).build()
+        )
+        api = BaseApi(api_client=client, config=Configuration(base_url=chasm_http_url))
+        task = asyncio.ensure_future(
+            api._invoke_api(
+                _ApiCall(
+                    "GET",
+                    "/test/slow",
+                    {},
+                    {},
+                    None,
+                    ["application/json"],
+                    "application/json",
+                )
+            )
+        )
+        await asyncio.sleep(0.5)
+
+        token.cancel()
+        with pytest.raises(RuntimeError, match="The call was cancelled") as cancelled:
+            await task
+        assert not isinstance(cancelled.value, OpenAPIException)
+
     @pytest.mark.bhv("transport084")
     async def test_dropping_an_in_flight_call_stops_the_request_at_once(
         self, chasm_http_url: Any
@@ -1578,3 +1692,55 @@ class TestHttp2:
                 urllib3.PoolManager(),
             )
         assert str(made.value) == refused
+
+
+class TestDefaultHeadersAndUnusableRedirects:
+    def test_a_request_opting_out_of_default_headers_sends_none_and_the_next_request_sends_them_again(
+        self, chasm_http_url: Any
+    ) -> None:
+        transport = (
+            TransportOptions.builder().default_header("X-Default", "api-secret").build()
+        )
+        client = DefaultApiClient(transport)
+
+        opted_out = client.send_request(
+            "GET", chasm_http_url + "/test/echo", {}, None, no_default_headers=True
+        )
+        assert "x-default" not in json.loads(opted_out.body)["headers"]
+
+        again = client.send_request("GET", chasm_http_url + "/test/echo", {}, None)
+        assert json.loads(again.body)["headers"]["x-default"] == "api-secret"
+
+    def test_a_redirect_whose_location_is_absent_empty_or_unparseable_comes_back_as_the_redirect_response(
+        self,
+    ) -> None:
+        class _Resp:
+            def __init__(self, status: int, headers: dict[str, str]) -> None:
+                self.status = status
+                self.headers = headers
+
+            def read(self) -> bytes:
+                return b""
+
+            def release_conn(self) -> None:
+                return None
+
+        class _Pool:
+            headers = HTTPHeaderDict()
+
+            def __init__(self, location_headers: dict[str, str]) -> None:
+                self.location_headers = location_headers
+                self.calls = 0
+
+            def request(self, method: str, url: str, **kwargs: Any) -> Any:
+                self.calls += 1
+                return _Resp(302, self.location_headers)
+
+        for location_headers in ({}, {"location": ""}, {"location": "http://[bad"}):
+            pool = _Pool(location_headers)
+            transport = TransportOptions.builder().follow_redirects(True).build()
+            response = DefaultApiClient(transport, pool_manager=pool).send_request(
+                "GET", "https://example.com/start", {}, None
+            )
+            assert response.status_code == 302
+            assert pool.calls == 1

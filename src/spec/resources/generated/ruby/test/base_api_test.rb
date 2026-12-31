@@ -960,6 +960,14 @@ describe Petstore::Client::Api::BaseApi do
       _(client.captured_headers['X-Credential']).must_equal 'default'
     end
 
+    it 'a scheme name equal to a built in member name such as toString resolves to no credential' do
+      api, = api_with({ 'petStoreBearer' => credential('bearer') })
+
+      %w[constructor toString __proto__ hasOwnProperty].each do |name|
+        assert_nil api.send(:scheme_authenticator, name), name
+      end
+    end
+
     # bhv: misc072
     it 'each API group of a client holds the default and scheme credentials it was built with' do
       api, client = api_with({ 'apiKeyHeader' => credential('key') }, credential('default'))
@@ -998,6 +1006,12 @@ describe Petstore::Client::Api::BaseApi do
       end
 
       _(client.captured_headers['X-Credential']).must_equal 'admin'
+
+      api, client = api_with({ 'petStoreBearer' => Petstore::Client::Auth::BearerAuthenticator.new('http://localhost', 'bearer-token') })
+
+      add_pet(api)
+
+      _(client.captured_headers['Authorization']).must_equal 'Bearer bearer-token'
     end
 
     # bhv: misc064
@@ -1439,6 +1453,16 @@ describe Petstore::Client::Api::BaseApi do
     _(client.captured_body.to_s).must_include 'name=alice'
   end
 
+  it 'a form-encoded boolean is written as lowercase true or false' do
+    client = CapturingApiClient.new
+    config = Petstore::Client::Configuration.builder.base_url('http://localhost').build
+    test_api = TestableApi.new(client, config)
+    test_api.call('POST', '/test', {}, {}, { 'nickname' => 'rex', 'subscribed' => true },
+                  ['application/json'], 'application/x-www-form-urlencoded', nil)
+
+    _(client.captured_body.to_s).must_equal 'nickname=rex&subscribed=true'
+  end
+
   # bhv: serializationwire012
   it 'a form-urlencoded body encodes a space as a plus sign and never as percent twenty' do
     # form-urlencoded-space-plus-vs-pct20: application/x-www-form-urlencoded
@@ -1596,6 +1620,18 @@ describe Petstore::Client::Api::BaseApi do
     second = client.captured_body.open.read
 
     _([first, second]).must_equal [[1, 2, 3].pack('C*'), [4, 5, 6].pack('C*')]
+  end
+
+  it 'a multipart body other than form-data reaches the transport with its parts and content type unchanged' do
+    %w[multipart/mixed multipart/related].each do |declared|
+      client = CapturingApiClient.new
+      config = Petstore::Client::Configuration.builder.base_url('http://localhost').build
+      parts = { 'meta' => 'x', 'file' => 'abc'.b }
+      TestableApi.new(client, config).call('POST', '/test/echo', {}, {}, parts, ['application/json'], declared, nil)
+
+      _(client.captured_body).must_equal parts
+      _(client.captured_headers['Content-Type']).must_equal declared
+    end
   end
 
   # bhv: operations014
@@ -2024,6 +2060,18 @@ describe Petstore::Client::Api::BaseApi do
     _(client.captured_headers['Cookie']).must_equal 'session=abc'
   end
 
+  it 'an auth cookie with a forbidden character raises an argument error and not an api error' do
+    ['a b', 'a"b', 'a,b', 'a;b', 'a\\b', "a\tb", "a\r\nb", "caf\u00e9"].each_case do |bad|
+      config = Petstore::Client::Configuration.builder.base_url('http://localhost').build
+      test_api = TestableApi.new(CapturingApiClient.new, config)
+      auth = TestAuthenticator.new(cookies: { 'session' => bad })
+      error = assert_raises(ArgumentError) do
+        test_api.call('GET', '/test/echo', {}, {}, nil, ['application/json'], 'application/json', nil, auth)
+      end
+      _(error.message).must_include 'RFC 6265'
+    end
+  end
+
   # bhv: misc191
   it 'an auth cookie with a character RFC 6265 forbids raises an argument error not an API error' do
     client = CapturingApiClient.new
@@ -2115,6 +2163,19 @@ describe Petstore::Client::Api::BaseApi do
                     ['application/json'], 'application/json', nil)
     end).must_raise Petstore::Client::Errors::SerializationException
     _(client.captured_url).must_be_nil
+  end
+
+  it 'a success response with an empty body returns no data for any success status' do
+    [200, 201, 204].each do |status|
+      client = FixedResponseApiClient.new(
+        Petstore::Client::ApiHttpResponse.new(status_code: status, body: '', headers: { 'content-type' => 'application/json' })
+      )
+      config = Petstore::Client::Configuration.builder.base_url('http://localhost').build
+      result = Petstore::Client::Api::StoreApi.new(client, config).reserve_stock_with_http_info
+
+      _(result.status_code).must_equal status
+      _(result.data).must_be_nil
+    end
   end
 
   # bhv: misc222
@@ -2305,6 +2366,17 @@ describe Petstore::Client::Api::BaseApi do
       replay_call(api, auth: Petstore::Client::Api::BaseApi::NO_AUTH)
     end
     _(client.api_requests.length).must_equal 1
+
+    [
+      Petstore::Client::Auth::BearerAuthenticator.new('https://api.example.com', 'fixed'),
+      Petstore::Client::Auth::ApiKeyAuthenticator.new('https://api.example.com', 'X-Key', 'fixed', Petstore::Client::Auth::ApiKeyLocation::HEADER)
+    ].each do |auth|
+      client = ReplayApiClient.new([401, 401])
+      api = replay_api(client, auth)
+
+      assert_raises(Petstore::Client::Errors::UnauthorizedException) { replay_call(api) }
+      _(client.api_requests.length).must_equal 1
+    end
   end
 
   # bhv: retries007
@@ -2441,6 +2513,20 @@ describe Petstore::Client::Api::BaseApi do
 
     _(err.request_method).must_equal 'GET'
     _(err.request_path).must_equal '/items/7'
+  end
+
+  it 'attaching request details to an error keeps the first request and ignores later ones' do
+    failure = Petstore::Client::Errors::ApiException.from_response(404, {}, '', request_method: 'GET', request_path: '/first?x=1')
+    client = Petstore::Client::DefaultApiClient.new
+    client.define_singleton_method(:send_request) { |*_args, **_options| raise failure }
+    test_api = TestableApi.new(client, Petstore::Client::Configuration.builder.base_url('http://localhost').build)
+
+    error = assert_raises(Petstore::Client::Errors::NotFoundException) do
+      test_api.call('POST', '/second', {}, {}, nil, ['application/json'], 'application/json', nil)
+    end
+    _(error).must_be_same_as failure
+    _(error.request_method).must_equal 'GET'
+    _(error.request_path).must_equal '/first'
   end
 
   # bhv: errors057
@@ -4326,6 +4412,22 @@ data: b
     names = client.captured_headers.keys.select { |name| name.casecmp?('x-trace') }
     _(names.length).must_equal 1
     _(client.captured_headers[names.first]).must_equal 'two'
+  end
+
+  it 'a header layer holding two spellings of one name always sends one header with the same value' do
+    20.times do
+      client = CapturingApiClient.new
+      config = Petstore::Client::Configuration.builder
+        .base_url('http://localhost')
+        .default_header('authorization', 'lower')
+        .default_header('Authorization', 'upper')
+        .build
+      test_api = TestableApi.new(client, config)
+      test_api.call('GET', '/test', {}, {}, nil, ['application/json'], 'application/json', nil)
+      names = client.captured_headers.keys.select { |name| name.casecmp?('authorization') }
+      _(names.length).must_equal 1
+      _(client.captured_headers[names.first]).must_equal 'upper'
+    end
   end
 
   # bhv: merged261

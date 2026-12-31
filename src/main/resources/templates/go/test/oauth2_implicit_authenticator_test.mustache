@@ -180,6 +180,21 @@ func TestOAuth2ImplicitAuthenticator_RejectsANonASCIIAccessTokenWithTheRFC7230Me
 	}
 }
 
+func TestOAuth2ImplicitAuthenticator_AnAccessTokenWithACharacterOutsidePrintableASCIIIsRefusedWhenItIsSet(t *testing.T) {
+	t.Parallel()
+	auth := createImplicitAuthenticator()
+	for _, token := range []string{"abc\r\nInjected: yes", "abc\ndef", "abc\x00def", "abc\x7fdef", "t\u00f6k"} {
+		if err := auth.SetAccessToken(token); !errors.Is(err, oauth.ErrInvalidAccessToken) {
+			t.Errorf("token %q: expected ErrInvalidAccessToken, got %v", token, err)
+		} else if want := "access token must contain only printable ASCII characters (RFC 7230 §3.2.6)"; err.Error() != want {
+			t.Errorf("token %q: expected message %q, got %q", token, want, err.Error())
+		}
+		if _, err := auth.AuthHeadersOrError(); !errors.Is(err, oauth.ErrAccessTokenNotSet) {
+			t.Errorf("token %q: expected no token to be stored, got %v", token, err)
+		}
+	}
+}
+
 // F-A5-04: a token that would inject a header is rejected with
 // ErrInvalidAccessToken, never a panic, and the previous token is kept.
 // bhv: authoauthtwoimplicit013

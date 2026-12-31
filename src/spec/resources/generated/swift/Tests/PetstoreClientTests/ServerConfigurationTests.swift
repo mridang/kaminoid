@@ -21,6 +21,20 @@ import Testing
     #expect(try server.url() == "https://api.example.com/v1")
   }
 
+  @Test("the generated server list cannot be changed after creation")
+  func testTheGeneratedServerListCannotBeChangedAfterCreation() {
+    let count = Servers.all.count
+    var copy = Servers.all
+    copy.removeAll()
+    #expect(Servers.all.count == count)
+    for server in Servers.all {
+      var variables = server.variables
+      variables["injected"] = ServerVariable(defaultValue: "x")
+      #expect(variables.count == server.variables.count + 1)
+      #expect(server.variables["injected"] == nil)
+    }
+  }
+
   // bhv: servers010
   @Test("substitutes variables with their default values")
   func testSubstitutesVariablesWithTheirDefaultValues() throws {
@@ -169,8 +183,8 @@ import Testing
   }
 
   // bhv: langswift068
-  @Test("a server configuration description defaults to an empty string")
-  func testAServerConfigurationDescriptionDefaultsToAnEmptyString() {
+  @Test("a server without a description is allowed")
+  func testAServerWithoutADescriptionIsAllowed() {
     #expect(ServerConfiguration(urlTemplate: "https://api.example.com").description == "")
   }
 

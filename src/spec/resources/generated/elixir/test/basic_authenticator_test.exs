@@ -89,25 +89,6 @@ defmodule PetstoreClient.Auth.BasicAuthenticatorTest do
                "Basic " <> Base.encode64("alice:from-env")
     end
 
-    @tag bhv: "langelixir903"
-    test "basic credentials are read once and a passed username mixes with the environment password" do
-      user = "SWAGGER_PETSTORE_OPEN_API_3_0_USERNAME"
-      pass = "SWAGGER_PETSTORE_OPEN_API_3_0_PASSWORD"
-      System.put_env(user, "alice")
-      System.put_env(pass, "from-env")
-
-      auth = BasicAuthenticator.new("https://api.example.com", nil, nil)
-      System.put_env(pass, "changed")
-
-      assert BasicAuthenticator.auth_headers(auth)["Authorization"] ==
-               "Basic " <> Base.encode64("alice:from-env")
-
-      mixed = BasicAuthenticator.new("https://api.example.com", "bob", nil)
-
-      assert BasicAuthenticator.auth_headers(mixed)["Authorization"] ==
-               "Basic " <> Base.encode64("bob:changed")
-    end
-
     @tag bhv: "misc068"
     test "an environment credential that is set but empty counts as unset and an empty value is refused" do
       user = "SWAGGER_PETSTORE_OPEN_API_3_0_USERNAME"
@@ -193,6 +174,24 @@ defmodule PetstoreClient.Auth.BasicAuthenticatorTest do
 
       assert_raise ArgumentError, ~r/^Basic auth password must not contain/, fn ->
         PetstoreClient.Auth.BasicAuthenticator.new("https://api.example.com", "alice", "s3c\rret")
+      end
+    end
+
+    test "a refused basic credential names the username or password in its error" do
+      cases = [
+        {["alice\r\n", "s3cret"],
+         "Basic auth username must not contain CR, LF, or NUL characters"},
+        {["ali:ce", "s3cret"], "Basic auth username must not contain ':' (RFC 7617 §2)"},
+        {["alice", "s3c\nret"], "Basic auth password must not contain CR, LF, or NUL characters"}
+      ]
+
+      for {[username, password], message} <- cases do
+        error =
+          assert_raise ArgumentError, fn ->
+            BasicAuthenticator.new("https://api.example.com", username, password)
+          end
+
+        assert Exception.message(error) == message
       end
     end
 
@@ -293,6 +292,17 @@ defmodule PetstoreClient.Auth.BasicAuthenticatorTest do
 
       assert BasicAuthenticator.auth_headers(only_user)["Authorization"] ==
                "Basic " <> Base.encode64("alice:env-pass")
+
+      from_environment = BasicAuthenticator.new("https://api.example.com", nil, nil)
+      System.put_env(pass, "changed")
+
+      assert BasicAuthenticator.auth_headers(from_environment)["Authorization"] ==
+               "Basic " <> Base.encode64("env-user:env-pass")
+
+      mixed = BasicAuthenticator.new("https://api.example.com", "bob", nil)
+
+      assert BasicAuthenticator.auth_headers(mixed)["Authorization"] ==
+               "Basic " <> Base.encode64("bob:changed")
     end
   end
 

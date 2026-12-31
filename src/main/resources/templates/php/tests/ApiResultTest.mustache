@@ -5,6 +5,20 @@ declare(strict_types=1);
 use {{invokerPackage}}\ResponseHeaders;
 use {{invokerPackage}}\ApiResult;
 
+test('an API result exposes the deserialized model as its data', function (): void {
+    $payload = ['id' => 7, 'name' => 'rex'];
+    $result = new ApiResult(
+        statusCode: 201,
+        data: $payload,
+        rawBody: '',
+        headers: new ResponseHeaders(['Location' => '/resources/7']),
+    );
+
+    expect($result->statusCode)->toBe(201);
+    expect($result->data)->toBe($payload);
+    expect($result->headers->getFirstHeader('Location'))->toBe('/resources/7');
+});
+
 test('the headers of an API result are a read only copy taken when the result is built', function (): void {
     $source = ['X-Request-Id' => 'abc'];
     $result = new ApiResult(statusCode: 200, data: null, rawBody: '', headers: new ResponseHeaders($source));
@@ -54,6 +68,14 @@ test('an api result cannot be changed after it is built', function (): void {
     expect(fn () => $property->setValue($result, 201))->toThrow(\Error::class);
     expect($result->statusCode)->toBe(200);
 })->group('merged108');
+
+test('building a result leaves the caller\'s own header map unchanged', function (): void {
+    $source = ['Content-Type' => 'application/json'];
+    $result = new ApiResult(statusCode: 200, data: null, rawBody: '', headers: new ResponseHeaders($source));
+
+    expect($source)->toBe(['Content-Type' => 'application/json']);
+    expect($result->headers->lines())->toBe(['content-type' => ['application/json']]);
+});
 
 test('the response headers give the first value of a header in any letter case', function (): void {
     $headers = new ResponseHeaders(['X-Trace' => ['first', 'second']]);

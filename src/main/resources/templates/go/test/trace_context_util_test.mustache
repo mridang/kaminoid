@@ -102,7 +102,7 @@ func TestTraceContextUtil_AddingTraceContextPreservesAllExistingHeaders(t *testi
 // is race-free: the suite runs with -race, which fails on an unsynchronised
 // global.
 // bhv: langgo099
-func TestTraceContextUtil_TraceContextUtilConcurrentSetAndInjectIsRaceFree(t *testing.T) {
+func TestTraceContextUtil_ReplacingTheTracePropagatorWhileOtherCallsInjectTraceContextIsRaceFree(t *testing.T) {
 	t.Cleanup(func() { SetTraceContextPropagator(nil) })
 	var wg sync.WaitGroup
 	for i := 0; i < 4; i++ {
@@ -254,7 +254,7 @@ func TestTraceContextUtil_ATracePropagatorTheCallerRegistersInjectsTraceContextA
 }
 
 // bhv: langgo101
-func TestTraceContextUtil_TraceContextUtilPropagatorReadsTheSpanFromTheCallContext(t *testing.T) {
+func TestTraceContextUtil_AnOperationCalledWithNoActiveSpanSendsNoTraceparentEvenWithAPropagatorSet(t *testing.T) {
 	_, span, _ := withActiveSpan(t, context.Background(), sdktrace.AlwaysSample())
 	defer span.End()
 	other := context.Background()

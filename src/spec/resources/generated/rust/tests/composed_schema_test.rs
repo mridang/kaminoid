@@ -41,6 +41,17 @@ fn a_union_debug_output_prints_the_value_it_holds() {
 }
 
 #[test]
+fn strings_in_a_merged_any_of_variant_are_written_verbatim_without_html_escaping() {
+    let treatment = PetTreatment {
+        medication: Some(Medication::new("a<b>&c".to_string())),
+        ..std::default::Default::default()
+    };
+
+    let data = serde_json::to_string(&treatment).expect("failed to serialize PetTreatment");
+    assert_eq!(data, r#"{"drugName":"a<b>&c"}"#);
+}
+
+#[test]
 /* bhv: unions002 */
 fn a_shared_property_keeps_the_value_of_the_later_declared_variant_emitted_once() {
     // TreatmentRecord declares Surgery first and Medication second, so the
@@ -138,6 +149,30 @@ fn a_one_of_value_with_a_wet_food_payload_decodes_to_its_wet_food_variant() {
     }
 }
 
+#[test]
+fn a_discriminator_set_to_null_inside_a_variant_payload_is_refused() {
+    let result = serde_json::from_str::<DryFood>(r#"{"foodType":null,"weightKg":2.5}"#);
+    assert!(result.is_err(), "a null discriminator must be refused");
+}
+
+#[test]
+fn a_union_wrapper_written_to_json_and_read_back_holds_the_same_variant() {
+    let wire = serde_json::to_string(&PetFood::WetFood(WetFood::new(400)))
+        .expect("failed to serialize PetFood");
+    let back: PetFood = serde_json::from_str(&wire).expect("failed to read PetFood back");
+    assert!(matches!(back, PetFood::WetFood(_)), "got {:?}", back);
+}
+
+#[test]
+fn a_status_keyed_result_identifies_the_variant_it_holds_through_its_typed_accessors() {
+    let reservation = ReserveStockResponse::Reservation(Reservation::new(1, 2));
+    assert!(matches!(reservation, ReserveStockResponse::Reservation(_)));
+    assert!(!matches!(
+        reservation,
+        ReserveStockResponse::ReservationReceipt(_)
+    ));
+}
+
 /* F129 / D59: a subtype payload that leaves out its required discriminator is
  * filled with the value its mapping declares, as in the other SDKs. */
 #[test]
@@ -197,6 +232,29 @@ fn a_one_of_with_a_byte_string_variant_round_trips_through_base64_and_a_non_list
         serde_json::from_str::<SetPetAvatarThumbnailRequest>("7").is_err(),
         "a non-list, non-string value matches no variant and must be rejected"
     );
+}
+
+#[test]
+fn two_unions_of_bytes_decoded_from_the_same_json_are_equal_and_hash_equally() {
+    let a: SetPetAvatarThumbnailRequest =
+        serde_json::from_str(r#""AQID""#).expect("failed to decode");
+    let b: SetPetAvatarThumbnailRequest =
+        serde_json::from_str(r#""AQID""#).expect("failed to decode");
+
+    assert!(matches!(a, SetPetAvatarThumbnailRequest::VecU8(_)));
+    assert_eq!(a, b);
+    assert_eq!(HashSet::from([a, b]).len(), 1);
+}
+
+#[test]
+fn two_unions_of_a_list_of_bytes_decoded_from_the_same_json_are_equal_and_hash_equally() {
+    let wire = r#"["AQI=","AwQ="]"#;
+    let a: SetPetAvatarThumbnailRequest = serde_json::from_str(wire).expect("failed to decode");
+    let b: SetPetAvatarThumbnailRequest = serde_json::from_str(wire).expect("failed to decode");
+
+    assert!(matches!(a, SetPetAvatarThumbnailRequest::VecVecU8(_)));
+    assert_eq!(a, b);
+    assert_eq!(HashSet::from([a, b]).len(), 1);
 }
 
 #[test]
@@ -379,6 +437,22 @@ fn one_of_wrappers_have_value_equality() {
     assert_eq!(dry, PetFood::DryFood(DryFood::new(2.5)));
     assert_ne!(dry, PetFood::DryFood(DryFood::new(3.5)));
     assert_ne!(dry, PetFood::WetFood(WetFood::new(400)));
+}
+
+#[test]
+fn a_union_wrapper_built_from_a_variant_holds_that_exact_value_and_cannot_replace_it() {
+    let food = PetFood::DryFood(DryFood::new(2.5));
+    match &food {
+        PetFood::DryFood(held) => assert_eq!(*held, DryFood::new(2.5)),
+        other => panic!("expected the DryFood variant, got {:?}", other),
+    }
+    let medication = Medication::new("Amoxicillin".to_string());
+    let treatment = PetTreatment {
+        medication: Some(medication.clone()),
+        ..std::default::Default::default()
+    };
+    assert_eq!(treatment.medication, Some(medication));
+    assert_eq!(treatment.surgery, None);
 }
 
 #[test]
@@ -572,6 +646,39 @@ fn an_any_of_value_decoded_from_data_that_matches_two_variants_equals_the_value_
 }
 
 #[test]
+fn an_any_of_keeps_its_variants_in_declaration_order_and_not_in_alphabetical_order() {
+    let record = TreatmentRecord {
+        surgery: Some(Surgery::new("Spay".to_string())),
+        medication: Some(Medication::new("Amoxicillin".to_string())),
+    };
+    let first = record
+        .match_with(|_| "Surgery", |_| "Medication")
+        .expect("a variant is held");
+    assert_eq!(first, "Surgery");
+}
+
+#[test]
+fn a_union_wrapper_built_from_its_second_variant_holds_that_exact_value() {
+    let request = SetPetAvatarThumbnailRequest::VecVecU8(vec![b"a".to_vec(), b"b".to_vec()]);
+    match request {
+        SetPetAvatarThumbnailRequest::VecVecU8(held) => {
+            assert_eq!(held, vec![b"a".to_vec(), b"b".to_vec()])
+        }
+        other => panic!("expected the list variant, got {:?}", other),
+    }
+}
+
+#[test]
+fn a_union_of_variants_with_only_numeric_additional_properties_serializes_as_a_json_object() {
+    let wire = r#"{"0":"x","1":"y"}"#;
+    let choice: SlotChoice2 = serde_json::from_str(wire).expect("failed to decode SlotChoice2");
+    assert_eq!(
+        serde_json::to_string(&choice).expect("failed to serialize SlotChoice2"),
+        wire
+    );
+}
+
+#[test]
 /* bhv: unions025 */
 fn treatment_record_tries_variants_in_declaration_order() {
     /* TreatmentRecord lists Surgery before Medication, the reverse of
@@ -613,6 +720,31 @@ fn treatment_record_tries_variants_in_declaration_order() {
         data.matches(r#""notes""#).count(),
         1,
         "`notes` must appear once, got: {data}"
+    );
+}
+
+#[test]
+fn a_union_given_a_value_outside_its_variants_is_refused() {
+    for payload in [r#"["kibble"]"#, r#"[{"drugName":"Amoxicillin"},"kibble"]"#] {
+        assert!(
+            serde_json::from_str::<PetTreatment>(payload).is_err(),
+            "{payload}"
+        );
+    }
+}
+
+#[test]
+fn dictionaries_with_the_same_entries_in_another_key_order_compare_and_hash_equal() {
+    let decode = |json: &str| petstore::JsonValue::from_json_str(json).expect("failed to decode");
+    let a = decode(r#"{"k":1,"s":"v"}"#);
+    let b = decode(r#"{"s":"v","k":1}"#);
+    let c = decode(r#"{"k":2,"s":"v"}"#);
+
+    assert_eq!(a, b);
+    assert_ne!(a, c);
+    assert_eq!(
+        HashSet::from([serde_json::Value::from(a), serde_json::Value::from(b)]).len(),
+        1
     );
 }
 
@@ -844,7 +976,7 @@ fn nested_containers_decode_their_innermost_values_to_the_model() {
 // SDKs that seed the default variant.
 #[test]
 /* bhv: langrust033 */
-fn a_variant_with_a_default_value_serializes_with_that_default() {
+fn a_model_built_without_values_serializes_the_schema_default_of_a_property() {
     let order = Order::new();
     assert_eq!(order.status, Some(OrderStatusEnum::Placed));
 
@@ -1853,6 +1985,14 @@ fn a_payload_that_breaks_a_variants_schema_is_not_accepted_as_that_variant_and_f
             "a payload that fails its variant schema must be refused: {json}"
         );
     }
+    /* A variant without a discriminator is validated too, not matched by its keys alone. */
+    assert!(
+        serde_json::from_str::<PetTreatment>(
+            r#"{"procedureName":"Spay","durationMinutes":"forty-five"}"#
+        )
+        .is_err(),
+        "a payload that breaks the Surgery schema must not decode as PetTreatment"
+    );
 }
 
 #[test]
@@ -1987,5 +2127,14 @@ fn a_discriminator_value_that_is_not_a_listed_mapping_name_raises_a_clear_error_
             msg.contains(&format!("Unknown discriminator value {shown} for PetFood")),
             "expected a clear unknown-discriminator error for {shown}, got: {msg}"
         );
+    }
+}
+
+#[test]
+fn a_union_wrapper_built_from_a_variant_holds_that_exact_variant() {
+    let food = PetFood::DryFood(DryFood::new(2.5));
+    match food {
+        PetFood::DryFood(dry) => assert_eq!(dry, DryFood::new(2.5)),
+        other => panic!("expected DryFood variant, got {:?}", other),
     }
 }

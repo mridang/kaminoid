@@ -19,6 +19,18 @@ defmodule PetstoreClient.TraceContextUtilTest do
     end
   end
 
+  # Writes a traceparent for a marked carrier and leaves every other one to the propagator it is
+  # given as its options, so the tests that run at the same time see no change.
+  defmodule DelegatingPropagator do
+    def inject(context, carrier, set_fun, previous) do
+      if Map.has_key?(carrier, "x-marked") do
+        set_fun.("traceparent", "x", carrier)
+      else
+        :otel_propagator_text_map.inject_from(context, previous, carrier, set_fun)
+      end
+    end
+  end
+
   defp traceparent(span_ctx, flags) do
     "00-#{:otel_span.hex_trace_id(span_ctx)}-#{:otel_span.hex_span_id(span_ctx)}-#{flags}"
   end
@@ -98,6 +110,38 @@ defmodule PetstoreClient.TraceContextUtilTest do
     assert headers["traceparent"] == "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
     assert headers["x-keep"] == "yes"
     assert headers["x-marked"] == "1"
+  end
+
+  test "replacing the trace propagator while other calls inject trace context is race free" do
+    previous = :opentelemetry.get_text_map_injector()
+    on_exit(fn -> :opentelemetry.set_text_map_injector(previous) end)
+
+    replacing = fn ->
+      for _ <- 1..200 do
+        :opentelemetry.set_text_map_injector({DelegatingPropagator, previous})
+        :opentelemetry.set_text_map_injector(previous)
+      end
+
+      []
+    end
+
+    injecting = fn ->
+      for _ <- 1..200,
+          do: PetstoreClient.TraceContextUtil.inject_trace_context(%{"x-marked" => "1"})
+    end
+
+    results =
+      1..4
+      |> Enum.flat_map(fn _ -> [Task.async(replacing), Task.async(injecting)] end)
+      |> Task.await_many(30_000)
+      |> List.flatten()
+
+    assert length(results) == 800
+
+    # Each call used one propagator or the other, never a mix of them.
+    for headers <- results do
+      assert headers in [%{"x-marked" => "1"}, %{"x-marked" => "1", "traceparent" => "x"}]
+    end
   end
 
   describe "inject_trace_context/1 with an active OpenTelemetry span" do

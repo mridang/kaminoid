@@ -14,6 +14,7 @@ import { OpenIdConnectAuthenticator } from "../src/auth/oauth/openid-connect-aut
 import {
   InternalServerErrorException,
   NotFoundException,
+  OAuth2ServerException,
 } from "../src/errors/index.js";
 import { ApiException } from "../src/errors/api-exception.js";
 import { NetworkException } from "../src/errors/network-exception.js";
@@ -510,6 +511,31 @@ describe("OpenIdConnectAuthenticator", () => {
     expect(headers["Authorization"]).toBe("Bearer oidc-tok");
   });
 
+  test("the auth headers carry the bearer token after a code exchange", async () => {
+    mockClient.responses = [
+      {
+        statusCode: 200,
+        body: JSON.stringify({
+          issuer: "https://auth.example.com",
+          authorization_endpoint: "https://auth.example.com/authorize",
+          token_endpoint: "https://auth.example.com/token",
+        }),
+        headers: new ResponseHeaders({ "content-type": "application/json" }),
+      },
+      {
+        statusCode: 200,
+        body: JSON.stringify({ access_token: "oidc-tok", expires_in: 3600 }),
+        headers: new ResponseHeaders({ "content-type": "application/json" }),
+      },
+    ];
+
+    await authenticator.exchangeCode("oidc-code");
+
+    expect((await authenticator.getAuthHeadersAsync())["Authorization"]).toBe(
+      "Bearer oidc-tok",
+    );
+  });
+
   // bhv: authoidc016
   test("malformed discovery document raises serialization exception", async () => {
     mockClient.responses = [
@@ -562,6 +588,43 @@ describe("OpenIdConnectAuthenticator", () => {
       "https://auth.example.com/authorize",
     );
     expect(sent).toBe(2);
+  });
+
+  test("a discovery request answered with a service unavailable status is sent again under the transport retry settings", async () => {
+    const document = JSON.stringify({
+      issuer: "https://auth.example.com",
+      authorization_endpoint: "https://auth.example.com/authorize",
+      token_endpoint: "https://auth.example.com/token",
+    });
+    const methods: string[] = [];
+    const stub = (async (
+      _input: string | URL | Request,
+      init?: RequestInit,
+    ) => {
+      methods.push(init!.method!);
+      const found = methods.length === 3;
+      return new Response(found ? document : "", {
+        status: found ? 200 : 503,
+        headers: { "content-type": "application/json" },
+      });
+    }) as typeof fetch;
+    authenticator.setApiClient(
+      new DefaultApiClient(
+        TransportOptions.builder().fetch(stub).build(),
+        testClock,
+      ),
+    );
+
+    expect(await authenticator.buildAuthorizationUrl()).toContain(
+      "https://auth.example.com/authorize?",
+    );
+    expect(methods).toEqual(["GET", "GET", "GET"]);
+
+    /* A token request is sent once. */
+    await expect(authenticator.exchangeCode("code")).rejects.toBeInstanceOf(
+      OAuth2ServerException,
+    );
+    expect(methods).toEqual(["GET", "GET", "GET", "POST"]);
   });
 
   // bhv: authoauthtwotokenmgr030
@@ -772,6 +835,46 @@ describe("OpenIdConnectAuthenticator", () => {
           url.startsWith("https://auth.example.com/authorize-1?"),
         ),
       ).toBe(true);
+    });
+
+    test("the OpenID Connect authenticator is safe under concurrent use", async () => {
+      mockClient.responses = [
+        discovery("https://auth.example.com/authorize-1"),
+        tokenResponse("oidc-tok"),
+      ];
+      await authenticator.exchangeCode("oidc-code");
+
+      const headers = await Promise.all(
+        Array.from({ length: 8 }, () => authenticator.getAuthHeadersAsync()),
+      );
+
+      expect(headers).toEqual(
+        Array.from({ length: 8 }, () => ({ Authorization: "Bearer oidc-tok" })),
+      );
+      expect(mockClient.callCount).toBe(2);
+    });
+
+    test("a cancelled code exchange keeps the discovery document for later calls", async () => {
+      const methods: string[] = [];
+      authenticator.setApiClient({
+        async sendRequest(method: string): Promise<ApiHttpResponse> {
+          methods.push(method);
+          if (method === "POST") {
+            throw new DOMException("This operation was aborted", "AbortError");
+          }
+          return discovery("https://auth.example.com/authorize-1");
+        },
+      });
+      await authenticator.buildAuthorizationUrl();
+
+      await expect(
+        authenticator.exchangeCode("oidc-code"),
+      ).rejects.toMatchObject({ name: "AbortError" });
+
+      expect(await authenticator.buildAuthorizationUrl()).toContain(
+        "https://auth.example.com/authorize-1?",
+      );
+      expect(methods).toEqual(["GET", "POST"]);
     });
 
     // bhv: auth029

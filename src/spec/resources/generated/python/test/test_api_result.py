@@ -3,6 +3,7 @@ import pytest
 
 from petstore_client.api_http_response import ResponseHeaders
 from petstore_client.api_result import ApiResult
+from petstore_client.models.category import Category
 
 
 class TestApiResult:
@@ -27,6 +28,22 @@ class TestApiResult:
         )
 
         assert result.data == {"id": 2}
+
+    def test_an_api_result_exposes_the_deserialized_model_as_its_data(self) -> None:
+        category = Category(id=7, name="rex")
+
+        result = ApiResult(
+            status_code=201,
+            data=category,
+            raw_body="",
+            headers=ResponseHeaders({"Location": "/resources/7"}),
+        )
+
+        assert result.status_code == 201
+        assert result.data is category
+        assert result.data.id == 7
+        assert result.data.name == "rex"
+        assert result.headers.get("Location") == "/resources/7"
 
     @pytest.mark.bhv("results001")
     def test_an_api_result_allows_null_data_for_an_empty_response(self) -> None:
@@ -53,6 +70,20 @@ class TestApiResult:
         assert result.headers.get("content-type") == "application/json"
         with pytest.raises(TypeError):
             cast(Any, result.headers)["X-New"] = "1"
+
+    def test_building_a_result_leaves_the_callers_own_header_map_unchanged(
+        self,
+    ) -> None:
+        headers = {"Content-Type": "application/json"}
+
+        result: ApiResult[None] = ApiResult(
+            status_code=200, data=None, raw_body="", headers=ResponseHeaders(headers)
+        )
+        headers["X-Later"] = "1"
+
+        assert headers == {"Content-Type": "application/json", "X-Later": "1"}
+        assert result.headers is not headers
+        assert list(result.headers) == ["content-type"]
 
     @pytest.mark.bhv("merged108")
     def test_an_api_result_cannot_be_changed_after_it_is_built(self) -> None:
@@ -119,6 +150,16 @@ class TestSharedResponseHeaderLookup:
         assert headers.get_all("SET-cookie") == ("a=1", "b=2")
         assert "X-Missing" not in headers
         assert headers.get_all("x-missing") == ()
+
+    def test_a_result_built_without_headers_has_an_empty_header_collection(
+        self,
+    ) -> None:
+        result: ApiResult[None] = ApiResult(
+            status_code=200, data=None, raw_body="", headers=ResponseHeaders()
+        )
+
+        assert len(result.headers) == 0
+        assert not result.headers
 
     @pytest.mark.bhv("merged322")
     def test_the_response_headers_say_whether_they_are_empty(self) -> None:

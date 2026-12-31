@@ -710,6 +710,16 @@ mod tests {
 
 
     #[test]
+    fn a_chain_of_call_hooks_is_itself_a_call_hook() {
+        let events = Arc::new(Mutex::new(Vec::new()));
+        let chained: Arc<dyn CallHook> = chain(vec![chain(vec![hook("a", &events)])]);
+
+        chained.start(&info(), &mut HashMap::new()).expect("an observer").finish(&outcome());
+
+        assert_eq!(vec!["start a", "finish a"], *events.lock().unwrap());
+    }
+
+    #[test]
     /* bhv: merged029 */
     fn a_chain_of_no_hooks_does_nothing() {
         assert!(chain(Vec::new()).start(&info(), &mut HashMap::new()).is_none());

@@ -149,6 +149,21 @@ import Testing
         #expect(headers["Authorization"] == "Bearer tok\tvalue")
     }
 
+    @Test("an access token with a character outside printable ASCII is refused when it is set")
+    func testAnAccessTokenWithACharacterOutsidePrintableASCIIIsRefusedWhenItIsSet() async throws {
+        let auth = createAuthenticator()
+        let message = "Access token must contain only printable ASCII characters (RFC 7230 §3.2.6)"
+        for token in ["abc\r\nInjected: yes", "abc\ndef", "abc\u{0}def", "abc\u{7F}def", "tök"] {
+            let error = #expect(throws: ConfigurationException.self) {
+                try auth.setAccessToken(token)
+            }
+            #expect(error == ConfigurationException.invalidArgument(message))
+            await #expect(throws: ConfigurationException.self) {
+                _ = try await auth.authHeaders()
+            }
+        }
+    }
+
     /* A request made before setAccessToken is a wrong call order: authHeaders
      * throws ConfigurationException.invalidState, never a trap. */
     // bhv: authoauthtwoimplicit012

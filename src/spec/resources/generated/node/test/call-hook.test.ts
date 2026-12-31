@@ -136,6 +136,11 @@ describe("chain", () => {
     expect(finished).toEqual(["recorded"]);
   });
 
+  test("a chain of call hooks is itself a call hook", () => {
+    const hook: CallHook = chain({ start: () => undefined });
+    expect(typeof hook.start).toBe("function");
+  });
+
   // bhv: merged029
   test("a chain of no hooks does nothing", () => {
     const headers: Record<string, string> = { Accept: "application/json" };
@@ -230,5 +235,23 @@ describe("createLoggingCallHook", () => {
       "warn",
       { "retry.reason": "rate_limit", "retry.attempt": 1, "retry.delay": 0.5 },
     ]);
+  });
+});
+
+describe("call information and outcome", () => {
+  test("the call information and the outcome given to a call hook cannot be changed", () => {
+    // The writes sit in a function that is never called, so the objects below are left untouched.
+    const overwrite = (callInfo: CallInfo, callOutcome: CallOutcome): void => {
+      // @ts-expect-error operationId is readonly
+      callInfo.operationId = "other";
+      // @ts-expect-error statusCode is readonly
+      callOutcome.statusCode = 500;
+    };
+    expect(typeof overwrite).toBe("function");
+    expect(info.operationId).toBe("listItems");
+    expect(info.method).toBe("GET");
+    expect(info.url).toBe("https://api.example.com/items");
+    expect(outcome.statusCode).toBe(200);
+    expect(outcome.error).toBeNull();
   });
 });

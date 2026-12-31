@@ -197,6 +197,14 @@ import Testing
     #expect(try TransportOptionsBuilder().build().session == nil)
   }
 
+  @Test("a caller connection setting is accepted when no proxy or tls setting is configured")
+  func testACallerConnectionSettingIsAcceptedWhenNoProxyOrTlsSettingIsConfigured() throws {
+    let session = URLSession(configuration: .ephemeral)
+    let options = try TransportOptionsBuilder().session(session).build()
+
+    #expect(options.session === session)
+  }
+
   /* A supplied session is refused with the SDK's own TLS settings. */
   // bhv: lifecycle024
   @Test("a supplied HTTP client conflicts with sdk proxy and tls settings")
@@ -552,6 +560,15 @@ import Testing
     #expect(opts.timeout == 1000)
   }
 
+  @Test("the default client exposes the retry limit and timeout of its transport options")
+  func testTheDefaultClientExposesTheRetryLimitAndTimeoutOfItsTransportOptions() throws {
+    let client = try DefaultApiClient(
+      transportOptions: TransportOptionsBuilder().maxRetries(4).timeout(2500).build())
+
+    #expect(client.callLimits.maxRetries == 4)
+    #expect(client.callLimits.timeout == 2500)
+  }
+
   // bhv: options037
   @Test("timeout can be explicitly disabled")
   func testTimeoutCanBeExplicitlyDisabled() throws {
@@ -659,6 +676,13 @@ import Testing
   func testThePrintableTransportOptionsShowAProxyURLWithNoCredentialsExactlyAsConfigured() throws {
     let opts = try TransportOptionsBuilder().proxy("http://proxy.example.com:8080").build()
     #expect(opts.description.contains("proxy: http://proxy.example.com:8080,"))
+  }
+
+  @Test("the printable form of transport options omits the cancellation handle")
+  func testThePrintableFormOfTransportOptionsOmitsTheCancellationHandle() throws {
+    let options = try TransportOptionsBuilder().cancellationToken(CancellationToken()).build()
+    #expect(!options.description.contains("cancellationToken"))
+    #expect(!options.description.contains("CancellationToken"))
   }
 
   /* A user name with no password is the credential, so the printable form masks it. */

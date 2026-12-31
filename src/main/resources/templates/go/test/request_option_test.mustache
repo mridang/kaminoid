@@ -130,3 +130,30 @@ func TestRequestOption_AnOptionFixedOnTheOperationWinsOverTheSameOptionGivenToAC
 		t.Errorf("expected no retries, got %v", settings.maxRetries)
 	}
 }
+
+func TestRequestOption_APerCallOptionsObjectCarriesTheCallSettingsAndNoAuthenticator(t *testing.T) {
+	t.Parallel()
+	settings, err := newCallSettings([]RequestOption{
+		WithTimeout(2500 * time.Millisecond),
+		WithHeaders(map[string]string{"X-Tenant": "a"}),
+		WithMaxRetries(0),
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if settings.timeout == nil || *settings.timeout != 2500*time.Millisecond {
+		t.Errorf("expected the timeout 2.5s, got %v", settings.timeout)
+	}
+	if want := map[string]string{"X-Tenant": "a"}; !reflect.DeepEqual(settings.headers, want) {
+		t.Errorf("expected the headers %v, got %v", want, settings.headers)
+	}
+	if settings.maxRetries == nil || *settings.maxRetries != 0 {
+		t.Errorf("expected no retries, got %v", settings.maxRetries)
+	}
+	fields := reflect.TypeFor[callSettings]()
+	for i := range fields.NumField() {
+		if name := fields.Field(i).Name; strings.Contains(strings.ToLower(name), "auth") {
+			t.Errorf("expected no authenticator among the call settings, got the field %s", name)
+		}
+	}
+}

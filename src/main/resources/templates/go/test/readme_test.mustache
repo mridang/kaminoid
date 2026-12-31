@@ -2,6 +2,7 @@
 package {{packageName}}_test
 
 import (
+	"go/ast"
 	"go/parser"
 	"go/token"
 	"os"
@@ -23,6 +24,88 @@ func readSourceFile(t *testing.T, path string) string {
 	return string(data)
 }
 
+// exportedNames returns every exported top-level name and method that the Go
+// files matching pattern declare, test files left out.
+func exportedNames(t *testing.T, pattern string) map[string]bool {
+	t.Helper()
+	paths, err := filepath.Glob(pattern)
+	if err != nil || len(paths) == 0 {
+		t.Fatalf("no file matches %s (%v)", pattern, err)
+	}
+	names := map[string]bool{}
+	add := func(name *ast.Ident) {
+		if name.IsExported() {
+			names[name.Name] = true
+		}
+	}
+	for _, path := range paths {
+		if strings.HasSuffix(path, "_test.go") {
+			continue
+		}
+		file, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.SkipObjectResolution)
+		if err != nil {
+			t.Fatalf("failed to parse %s: %v", path, err)
+		}
+		for _, decl := range file.Decls {
+			switch d := decl.(type) {
+			case *ast.FuncDecl:
+				add(d.Name)
+			case *ast.GenDecl:
+				for _, spec := range d.Specs {
+					switch s := spec.(type) {
+					case *ast.TypeSpec:
+						add(s.Name)
+					case *ast.ValueSpec:
+						for _, name := range s.Names {
+							add(name)
+						}
+					}
+				}
+			}
+		}
+	}
+	return names
+}
+
+func TestReadme_TheInternalHelperTypesAreHiddenFromThePublicDocumentation(t *testing.T) {
+	t.Parallel()
+	names := exportedNames(t, "../pkg/*.go")
+	if !names["DefaultApiClient"] {
+		t.Fatal("expected the public DefaultApiClient to be found")
+	}
+	for _, helper := range []string{"HeaderSelector", "ValueSerializer", "EventStream"} {
+		if names[helper] || names["New"+helper] {
+			t.Errorf("expected %s to be left out of the public documentation", helper)
+		}
+	}
+}
+
+func TestReadme_TheInternalMultipartBodyFactoryIsHiddenFromThePublicDocumentation(t *testing.T) {
+	t.Parallel()
+	names := exportedNames(t, "../pkg/body_source.go")
+	if !names["BodyFromBytes"] {
+		t.Fatal("expected the public BodyFromBytes factory to be found")
+	}
+	for name := range names {
+		if strings.Contains(strings.ToLower(name), "multipart") {
+			t.Errorf("expected the multipart body factory to be hidden, found %s", name)
+		}
+	}
+}
+
+func TestReadme_TheErrorFactoryForAnUnusableResponseIsNotPartOfThePublicSurface(t *testing.T) {
+	t.Parallel()
+	names := exportedNames(t, "../pkg/errors/*.go")
+	if !names["FromResponse"] {
+		t.Fatal("expected the public FromResponse factory to be found")
+	}
+	for name := range names {
+		if strings.Contains(name, "UnusableResponse") {
+			t.Errorf("expected no public factory for an unusable response, found %s", name)
+		}
+	}
+}
+
 // bhv: options044
 func TestReadme_TheREADMENamesTheBuilderSetterThatRejectsASOCKSProxy(t *testing.T) {
 	t.Parallel()
@@ -36,7 +119,7 @@ func TestReadme_TheREADMENamesTheBuilderSetterThatRejectsASOCKSProxy(t *testing.
 }
 
 // bhv: langgo084
-func TestReadme_ReadmeLintNoteNamesOnlyTheLintersTheConfigRuns(t *testing.T) {
+func TestReadme_TheREADMELintNoteNamesOnlyTheLintersTheConfigRuns(t *testing.T) {
 	t.Parallel()
 	readme := readSourceFile(t, "../README.md")
 	if !strings.Contains(readme, "# Lint (runs errcheck, govet, ineffassign, staticcheck and unused)") {
@@ -53,7 +136,7 @@ func TestReadme_ReadmeLintNoteNamesOnlyTheLintersTheConfigRuns(t *testing.T) {
 // skips unless the config turns that exclusion off, so the lint command the
 // README documents would otherwise check nothing.
 // bhv: langgo085
-func TestReadme_ReadmeLintCommandChecksTheGeneratedSources(t *testing.T) {
+func TestReadme_TheREADMELintCommandChecksTheGeneratedSources(t *testing.T) {
 	t.Parallel()
 	readme := readSourceFile(t, "../README.md")
 	if !strings.Contains(readme, "over the generated sources as well") {
@@ -73,15 +156,6 @@ func TestReadme_TheReadmeSchemaConstraintsSectionStatesTheOrderOfAUniqueItemsArr
 		if !strings.Contains(readme, want) {
 			t.Errorf("expected the README to contain %q", want)
 		}
-	}
-}
-
-// bhv: langgo087
-func TestReadme_ReadmeCancellationSectionDescribesTheContextParameter(t *testing.T) {
-	t.Parallel()
-	readme := readSourceFile(t, "../README.md")
-	if !strings.Contains(readme, "`ctx context.Context` as its first parameter") {
-		t.Errorf("expected the README to document the ctx parameter")
 	}
 }
 
@@ -320,6 +394,53 @@ func TestMakefile_TheMakefileHasTheTargetNamesThatEverySdkShares(t *testing.T) {
 	}
 }
 
+func TestMakefile_TheMakefileTestTargetAlsoRunsTheHandWrittenSpecDirectory(t *testing.T) {
+	t.Parallel()
+	if info, err := os.Stat("../spec"); err != nil || !info.IsDir() {
+		t.Fatalf("expected the spec directory to exist, got %v", err)
+	}
+	makefile := readSourceFile(t, "../Makefile")
+	if !regexp.MustCompile(`\ntest:[^\n]*\n(?:\t[^\n]*\n)*?\t[^\n]*gotestsum [^\n]* \./\.\.\.\n`).MatchString(makefile) {
+		t.Error("expected the test target to run every package, spec included")
+	}
+}
+
+func TestMakefile_TheGeneratedProjectRunsItsHandWrittenSpecDirectoryTogetherWithItsTests(t *testing.T) {
+	t.Parallel()
+	for _, directory := range []string{"../test", "../spec"} {
+		if info, err := os.Stat(directory); err != nil || !info.IsDir() {
+			t.Fatalf("expected the directory %s to exist, got %v", directory, err)
+		}
+		// A directory with its own go.mod is another module, which ./... leaves out.
+		if _, err := os.Stat(directory + "/go.mod"); err == nil {
+			t.Errorf("expected %s to belong to the module that the test run covers", directory)
+		}
+	}
+	if !strings.Contains(readSourceFile(t, "../Makefile"), "-coverprofile=.out/coverage.out ./...\n") {
+		t.Error("expected one test run to cover every package of the module")
+	}
+}
+
+func TestMakefile_TheHandWrittenSpecDirectoryIsCompiledRunAndLintedByTheProjectsOwnBuild(t *testing.T) {
+	t.Parallel()
+	if info, err := os.Stat("../spec"); err != nil || !info.IsDir() {
+		t.Fatalf("expected the spec directory to exist, got %v", err)
+	}
+	makefile := readSourceFile(t, "../Makefile")
+	for target, command := range map[string]string{
+		"build": `go build \./\.\.\.`,
+		"test":  `[^\n]*gotestsum [^\n]* \./\.\.\.`,
+		"lint":  `golangci-lint run \./\.\.\.`,
+	} {
+		if !regexp.MustCompile(`\n` + target + `:[^\n]*\n(?:\t[^\n]*\n)*?\t` + command + `\n`).MatchString(makefile) {
+			t.Errorf("expected the %s target to cover every package, spec included", target)
+		}
+	}
+	if config := readSourceFile(t, "../.golangci.yml"); strings.Contains(config, "spec") {
+		t.Errorf("expected .golangci.yml not to exclude the spec directory, got %q", config)
+	}
+}
+
 // bhv: merged280
 func TestReadme_TheGeneratedDocsShowHowToStubTheTransportInTests(t *testing.T) {
 	t.Parallel()
@@ -336,6 +457,47 @@ func TestReadme_TheGeneratedReadmeDocumentsSchemaConstraintsAndCancellation(t *t
 	for _, heading := range []string{"### Schema constraints", "### Cancellation"} {
 		if !strings.Contains(readme, heading) {
 			t.Errorf("expected the README to have the heading %q", heading)
+		}
+	}
+	if !strings.Contains(readme, "`ctx context.Context` as its first parameter") {
+		t.Errorf("expected the README to document the ctx parameter")
+	}
+}
+
+func TestReadme_TheInstallCommandInTheSkillsGuideUsesTheManifestPackageName(t *testing.T) {
+	t.Parallel()
+	module := ""
+	for _, line := range strings.Split(readSourceFile(t, "../go.mod"), "\n") {
+		if strings.HasPrefix(line, "module ") {
+			module = strings.TrimSpace(strings.TrimPrefix(line, "module "))
+		}
+	}
+	if module == "" {
+		t.Fatal("expected a module line in go.mod")
+	}
+	if !strings.Contains(readSourceFile(t, "../SKILLS.md"), "go get "+module+"\n") {
+		t.Errorf("expected the SKILLS.md install command to use the module %q", module)
+	}
+}
+
+func TestReadme_TheReadmeDescribesTheSupportedFeaturesBeforeItsNotSupportedSection(t *testing.T) {
+	t.Parallel()
+	readme := readSourceFile(t, "../README.md")
+	notSupported := strings.Index(readme, "## Not supported")
+	for _, heading := range []string{"### Custom HTTP client", "### Raw responses", "### Cancellation", "### Closing the client"} {
+		if i := strings.Index(readme, heading); i < 0 || i > notSupported {
+			t.Errorf("expected %q before ## Not supported, got %d and %d", heading, i, notSupported)
+		}
+	}
+}
+
+func TestReadme_TheReadmeListsXmlBodiesLinkObjectsAndMutualTlsAsNotSupported(t *testing.T) {
+	t.Parallel()
+	readme := readSourceFile(t, "../README.md")
+	notSupported := strings.Index(readme, "## Not supported")
+	for _, heading := range []string{"### XML bodies", "### Link Objects", "### Mutual TLS"} {
+		if i := strings.Index(readme, heading); i < 0 || i < notSupported {
+			t.Errorf("expected %q after ## Not supported, got %d and %d", heading, i, notSupported)
 		}
 	}
 }
@@ -482,6 +644,77 @@ func TestManifest_TheManifestDeclaresTheGoVersionFloorItRequires(t *testing.T) {
 	}
 }
 
+func TestManifest_ThePackageManifestDeclaresNoRedirectFollowingLibrary(t *testing.T) {
+	t.Parallel()
+	for _, line := range strings.Split(readSourceFile(t, "../go.mod"), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) > 0 && strings.Contains(fields[0], "redirect") {
+			t.Errorf("expected go.mod to declare no redirect following library, got %q", line)
+		}
+	}
+}
+
+func TestManifest_EveryRuntimeLibraryTheGeneratedCodeUsesIsDeclaredInThePackageManifest(t *testing.T) {
+	t.Parallel()
+	module := ""
+	declared := map[string]bool{}
+	for _, line := range strings.Split(readSourceFile(t, "../go.mod"), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) == 2 && fields[0] == "module" {
+			module = fields[1]
+		}
+		if len(fields) >= 2 && strings.Contains(fields[0], ".") && strings.HasPrefix(fields[1], "v") {
+			declared[fields[0]] = true
+		}
+	}
+	if module == "" {
+		t.Fatal("expected a module line in go.mod")
+	}
+
+	fset := token.NewFileSet()
+	checked := 0
+	err := filepath.Walk("..", func(path string, info os.FileInfo, err error) error {
+		if err != nil {
+			return err
+		}
+		if info.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			return nil
+		}
+		file, err := parser.ParseFile(fset, path, nil, parser.ImportsOnly)
+		if err != nil {
+			return err
+		}
+		checked++
+		for _, spec := range file.Imports {
+			importPath, err := strconv.Unquote(spec.Path.Value)
+			if err != nil {
+				return err
+			}
+			first := strings.SplitN(importPath, "/", 2)[0]
+			if !strings.Contains(first, ".") || importPath == module || strings.HasPrefix(importPath, module+"/") {
+				continue
+			}
+			found := false
+			for dependency := range declared {
+				if importPath == dependency || strings.HasPrefix(importPath, dependency+"/") {
+					found = true
+					break
+				}
+			}
+			if !found {
+				t.Errorf("%s imports %s, which go.mod does not declare", path, importPath)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("failed to walk the module: %v", err)
+	}
+	if checked == 0 {
+		t.Fatal("expected generated Go files to check")
+	}
+}
+
 // bhv: merged281
 func TestReadme_TheGeneratedModelSourcesAreFoundOnDiskForTheDocumentationChecks(t *testing.T) {
 	t.Parallel()
@@ -514,6 +747,9 @@ func TestManifest_ThePackageManifestDeclaresAValidPackageName(t *testing.T) {
 	manifest := readSourceFile(t, "../go.mod")
 	if !regexp.MustCompile(`(?m)^module [A-Za-z0-9][A-Za-z0-9._~/-]*$`).MatchString(manifest) {
 		t.Errorf("expected go.mod to declare a valid module name, got %q", manifest)
+	}
+	if !strings.Contains(manifest, "module {{packageName}}\n") {
+		t.Errorf("expected go.mod to declare the module {{packageName}}, got %q", manifest)
 	}
 }
 
@@ -744,4 +980,42 @@ func TestReadme_TheProjectLinkIsDeclaredInThePackageMetadataAndTheREADME(t *test
 		t.Errorf("expected the Package section to name the repository {{{.}}}")
 	}
 {{/goDocs.texts.repositoryUrl}}
+}
+
+{{#goDocs.texts.documentationUrl}}
+func TestReadme_TheDocumentationLinkIsDeclaredInThePackageMetadataAndTheREADME(t *testing.T) {
+	t.Parallel()
+	readme := readSourceFile(t, "../README.md")
+	if !strings.Contains(readme, "- Documentation: {{{.}}}") {
+		t.Errorf("expected the Package section to name the documentation {{{.}}}")
+	}
+}
+{{/goDocs.texts.documentationUrl}}
+{{#goDocs.texts.issueTrackerUrl}}
+
+func TestReadme_TheProjectAndIssueTrackerLinksAreDeclaredInThePackageMetadataAndTheREADME(t *testing.T) {
+	t.Parallel()
+	readme := readSourceFile(t, "../README.md")
+	if !strings.Contains(readme, "- Issue tracker: {{{.}}}") {
+		t.Errorf("expected the Package section to name the issue tracker {{{.}}}")
+	}
+}
+{{/goDocs.texts.issueTrackerUrl}}
+
+func TestReadme_TheReadmeAndTheSkillsGuideUseTheManifestPackageName(t *testing.T) {
+	t.Parallel()
+	declared := regexp.MustCompile(`(?m)^module (\S+)$`).FindStringSubmatch(readSourceFile(t, "../go.mod"))
+	if declared == nil {
+		t.Fatal("expected go.mod to declare a module")
+	}
+	readme := readSourceFile(t, "../README.md")
+	if !strings.Contains(readme, "go get "+declared[1]) {
+		t.Errorf("expected the README to install %s", declared[1])
+	}
+	if skills := readSourceFile(t, "../SKILLS.md"); !strings.Contains(skills, declared[1]+"/pkg") {
+		t.Errorf("expected the skills guide to import %s", declared[1])
+	}
+	if strings.Contains(readme, "dead code") {
+		t.Error("expected the README not to mention dead code")
+	}
 }

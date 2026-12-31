@@ -132,6 +132,63 @@ func TestCallHook_ALaterHookThatRefusesTheCallFinishesTheObserversAlreadyStarted
 	}
 }
 
+// editingObserver is an observer that edits the outcome it is given and keeps the copy.
+type editingObserver struct {
+	seen *CallOutcome
+}
+
+func (o editingObserver) Finish(outcome CallOutcome) {
+	outcome.StatusCode = 500
+	*o.seen = outcome
+}
+
+func TestCallHook_TheCallInformationAndTheOutcomeGivenToACallHookCannotBeChanged(t *testing.T) {
+	t.Parallel()
+	clk := &chainClock{now: time.Unix(1_700_000_000, 0)}
+	info := CallInfo{
+		OperationID:   "getItem",
+		Method:        "GET",
+		URLTemplate:   "/items/{id}",
+		URL:           "https://api.example.com/items/7",
+		ServerAddress: "api.example.com",
+		Clock:         clk,
+	}
+	outcome := CallOutcome{StatusCode: 200, Duration: 250 * time.Millisecond}
+	var seenInfo CallInfo
+	var finished CallOutcome
+	hook := CallHookFunc(func(ctx context.Context, got CallInfo, headers map[string]string) (CallObserver, error) {
+		got.Method = "POST"
+		got.URL = "https://elsewhere.example.com/"
+		seenInfo = got
+		return editingObserver{seen: &finished}, nil
+	})
+
+	observer, err := hook.Start(context.Background(), info, map[string]string{})
+	if err != nil || observer == nil {
+		t.Fatalf("expected an observer, got %v, %v", observer, err)
+	}
+	observer.Finish(outcome)
+
+	if seenInfo.Method != "POST" {
+		t.Errorf("expected the hook to edit its own copy, got method %q", seenInfo.Method)
+	}
+	if info.OperationID != "getItem" || info.Method != "GET" || info.URLTemplate != "/items/{id}" {
+		t.Errorf("the call information changed: %+v", info)
+	}
+	if info.URL != "https://api.example.com/items/7" || info.ServerAddress != "api.example.com" {
+		t.Errorf("the call URL or server changed: %+v", info)
+	}
+	if info.Clock != Clock(clk) {
+		t.Errorf("the call information lost its clock")
+	}
+	if finished.StatusCode != 500 {
+		t.Errorf("expected the observer's own copy to be edited, got %d", finished.StatusCode)
+	}
+	if outcome.StatusCode != 200 || !outcome.Headers.IsEmpty() || outcome.Error != nil || outcome.Duration != 250*time.Millisecond {
+		t.Errorf("the outcome changed: %+v", outcome)
+	}
+}
+
 // bhv: merged226
 func TestCallHook_CallInfoCutsTheQueryStringAndTheFragmentAndReadsTheHost(t *testing.T) {
 	t.Parallel()
@@ -288,6 +345,14 @@ func TestCallHook_TheLoggingHookWritesOneWarningRecordForARetry(t *testing.T) {
 	got := fmt.Sprint(values["{{callLog.retryReason}}"], values["{{callLog.retryAttempt}}"], values["{{callLog.retryDelay}}"])
 	if want := fmt.Sprint("{{callLog.reasonRateLimit}}", 1, 0.5); got != want {
 		t.Errorf("expected %q, got %q", want, got)
+	}
+}
+
+func TestCallHook_AChainOfCallHooksIsItselfACallHook(t *testing.T) {
+	t.Parallel()
+	var hook CallHook = ChainCallHooks()
+	if hook == nil {
+		t.Fatal("expected a chain of call hooks to be a call hook")
 	}
 }
 

@@ -267,7 +267,7 @@ describe Petstore::Client::Configuration do
   end
 
   # bhv: langruby031
-  it 'the call hook builder rejects a hook that cannot start a call' do
+  it 'the configuration builder refuses a call hook that cannot start a call' do
     error = _ { Petstore::Client::Configuration.builder.call_hook(Object.new) }.must_raise ArgumentError
 
     _(error.message).must_equal 'call_hook must respond to start'

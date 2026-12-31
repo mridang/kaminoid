@@ -213,6 +213,7 @@ class _ClockedClient implements RetryingApiClient, ClockedApiClient {
   _ClockedClient({
     this.replies = const [],
     this.takes = Duration.zero,
+    this.jitter = true,
     DateTime? start,
   }) : clock = FakeClock(start);
 
@@ -224,7 +225,7 @@ class _ClockedClient implements RetryingApiClient, ClockedApiClient {
   int requests = 0;
 
   @override
-  bool get jitter => true;
+  final bool jitter;
 
   @override
   int get maxRetries => 2;
@@ -1124,6 +1125,55 @@ void main() {
     );
 
     test(
+      'an auth cookie with a forbidden character raises an argument error and not an api error',
+      () async {
+        var requests = 0;
+        final serverUrl = await mount((request) {
+          requests++;
+          request.response
+            ..statusCode = 200
+            ..close();
+        });
+
+        final config = ConfigurationBuilder().baseUrl(serverUrl).build();
+        for (final bad in [
+          'a b',
+          'a"b',
+          'a,b',
+          'a;b',
+          r'a\b',
+          'a\tb',
+          'a\r\nb',
+          'caf\u00E9',
+        ]) {
+          final api = PetApi(
+            apiClient: DefaultApiClient(),
+            config: config,
+            authenticator: _BaseApiAuth(cookies: {'session': bad}),
+          );
+
+          await expectLater(
+            api.addPet(
+              Pet(name: 'Fido', photoUrls: <String>{}),
+              const AddPetOptions(),
+            ),
+            throwsA(
+              allOf(
+                isA<ArgumentError>().having(
+                  (e) => e.message,
+                  'message',
+                  contains('RFC 6265'),
+                ),
+                isNot(isA<OpenAPIException>()),
+              ),
+            ),
+          );
+        }
+        expect(requests, equals(0));
+      },
+    );
+
+    test(
       'an auth cookie with a character RFC 6265 forbids raises an argument error not an API error',
       tags: ['misc191'],
       () async {
@@ -1332,7 +1382,7 @@ void main() {
     );
 
     test(
-      'the query parameters of the client authenticator reach a secured call',
+      'query parameters keep their declared order before those of the authenticator',
       tags: ['langdart904'],
       () async {
         String? receivedQuery;
@@ -1389,6 +1439,30 @@ void main() {
           expect(typed!.code, equals(400));
           expect(typed.type, equals('validation'));
           expect(typed.message, equals('bad input'));
+        }
+      },
+    );
+
+    test(
+      'the error of a refused operation call decodes its body into the requested type',
+      () async {
+        final serverUrl = await mount((request) {
+          request.response
+            ..statusCode = 404
+            ..headers.set('Content-Type', 'application/json')
+            ..write('{"code":404,"type":"missing","message":"missing"}')
+            ..close();
+        });
+
+        final config = ConfigurationBuilder().baseUrl(serverUrl).build();
+        final api = PetApi(apiClient: DefaultApiClient(), config: config);
+
+        try {
+          await api.getPetById(1, null, null);
+          fail('expected NotFoundException');
+        } on NotFoundException catch (e) {
+          final typed = e.getTypedErrorBody<ApiResponse>(ApiResponse.fromJson);
+          expect(typed?.message, equals('missing'));
         }
       },
     );
@@ -2034,6 +2108,36 @@ void main() {
     );
 
     test(
+      'a header layer holding two spellings of one name always sends one header with the same value',
+      () async {
+        for (var run = 0; run < 20; run++) {
+          final client = _ScriptedApiClient([_reply(200)]);
+          final api = BaseApi(
+            apiClient: client,
+            config: ConfigurationBuilder()
+                .baseUrl('https://api.example.com')
+                .defaultHeader('authorization', 'lower')
+                .defaultHeader('Authorization', 'upper')
+                .build(),
+          );
+
+          await api.invokeApi(
+            method: 'GET',
+            path: '/test/echo',
+            accepts: const ['application/json'],
+          );
+
+          final sent = client.sentHeaders.single;
+          final names = sent.keys
+              .where((k) => k.toLowerCase() == 'authorization')
+              .toList();
+          expect(names, hasLength(1));
+          expect(sent[names.single], equals('upper'));
+        }
+      },
+    );
+
+    test(
       'an explicit Accept header parameter beats the config default and the negotiated Accept',
       tags: ['operations004'],
       () async {
@@ -2511,6 +2615,33 @@ void main() {
     test(
       'a success response with a 201 status and an empty body returns no data without an error',
       tags: ['misc222'],
+      () async {
+        final client = _ScriptedApiClient([
+          ApiHttpResponse(
+            statusCode: 201,
+            body: '',
+            headers: ResponseHeaders.fromMap({
+              'content-type': 'application/json',
+            }),
+          ),
+        ]);
+        final api = _RecordingApi(client);
+
+        final result = await api.invokeApiForResult<Map<String, Object?>>(
+          method: 'POST',
+          path: '/test/created',
+          accepts: const ['application/json'],
+          returnType: 'Object',
+          deserialize: (body) => jsonDecode(body) as Map<String, Object?>,
+        );
+
+        expect(result.statusCode, equals(201));
+        expect(result.data, isNull);
+      },
+    );
+
+    test(
+      'a success response with an empty body returns no data for any success status',
       () async {
         final client = _ScriptedApiClient([
           ApiHttpResponse(
@@ -3308,6 +3439,24 @@ void main() {
       },
     );
 
+    test(
+      'a form-encoded boolean is written as lowercase true or false',
+      () async {
+        final client = _CapturingApiClient();
+        final api = BaseApi(
+          apiClient: client,
+          config: ConfigurationBuilder().baseUrl('http://localhost').build(),
+        );
+        await api.invokeApi(
+          method: 'POST',
+          path: '/form',
+          body: <String, Object?>{'nickname': 'rex', 'subscribed': true},
+          contentType: 'application/x-www-form-urlencoded',
+        );
+        expect(client.capturedBody, equals('nickname=rex&subscribed=true'));
+      },
+    );
+
     /* Query and form components keep exactly A-Za-z0-9-._~ literal; a space
      * is %20 in a query and + in a form body. */
     test(
@@ -4088,6 +4237,33 @@ void main() {
       },
     );
 
+    test(
+      'a binary result keeps the bytes of any JSON body that is not a string',
+      () async {
+        for (final body in ['{"id":7}', '  \n[1,2]', '5', 'true']) {
+          final client = _ScriptedApiClient([
+            ApiHttpResponse(
+              statusCode: 200,
+              body: body,
+              headers: ResponseHeaders.fromMap({
+                'content-type': 'application/json',
+              }),
+            ),
+          ]);
+          final api = _RecordingApi(client);
+
+          final result = await api.invokeApiForResult<Uint8List>(
+            method: 'GET',
+            path: '/api/bin',
+            accepts: const ['application/json'],
+            returnType: 'Uint8List',
+          );
+
+          expect(result.data, equals(utf8.encode(body)), reason: body);
+        }
+      },
+    );
+
     /* byte-response-top-level (Case 13): getPetAvatarThumbnail returns a
      * top-level `format: byte` schema as application/json, so the body is a
      * JSON string literal carrying base64 (`"dGVzdC1pbWFnZQ=="`, quotes
@@ -4196,6 +4372,32 @@ void main() {
     );
 
     // -- CharsetDecodingTests --
+
+    test(
+      'the charset parameter name is read regardless of its letter case',
+      () async {
+        final serverUrl = await mount((request) {
+          request.response
+            ..statusCode = 200
+            ..headers.set('content-type', 'text/plain; CHARSET=iso-8859-1')
+            ..add([0xE9])
+            ..close();
+        });
+
+        final client = DefaultApiClient();
+        final resp = await client.sendRequest(
+          'GET',
+          '$serverUrl/case',
+          {},
+          null,
+        );
+        expect(
+          resp.body,
+          equals('é'),
+          reason: 'charset= parsing must be case-insensitive',
+        );
+      },
+    );
 
     test(
       'a response body with a declared ISO-8859-1 charset is decoded to UTF-8 text',
@@ -4507,8 +4709,44 @@ void main() {
           mediaTypeForFilename('data.zzzunknownext'),
           equals('application/octet-stream'),
         );
+        expect(mediaTypeForFilename('picture.png'), equals('image/png'));
+        expect(
+          mediaTypeForFilename('noextension'),
+          equals('application/octet-stream'),
+        );
+        expect(mediaTypeForFilename('a.jpg'), equals('image/jpeg'));
+        expect(mediaTypeForFilename('a.jpeg'), equals('image/jpeg'));
       },
     );
+
+    test(
+      'a request body that is already JSON text is not encoded a second time',
+      () async {
+        final client = _BodyCapturingApiClient();
+        await _RecordingApi(client).invokeApi(
+          method: 'POST',
+          path: '/test/echo',
+          body: Uint8List.fromList(utf8.encode('{"key":"value"}')),
+          rawBody: true,
+          contentType: 'application/json',
+        );
+        expect(client.capturedBody, equals('{"key":"value"}'));
+      },
+    );
+
+    test('common image file extensions map to their standard media types', () {
+      expect(mediaTypeForFilename('photo.png'), equals('image/png'));
+      expect(mediaTypeForFilename('photo.JPG'), equals('image/jpeg'));
+      expect(mediaTypeForFilename('photo.jpeg'), equals('image/jpeg'));
+      expect(mediaTypeForFilename('anim.gif'), equals('image/gif'));
+    });
+
+    test('document file extensions map to their standard media types', () {
+      expect(mediaTypeForFilename('doc.pdf'), equals('application/pdf'));
+      expect(mediaTypeForFilename('payload.json'), equals('application/json'));
+      expect(mediaTypeForFilename('notes.txt'), equals('text/plain'));
+      expect(mediaTypeForFilename('index.html'), equals('text/html'));
+    });
 
     test(
       'a model sent as a multipart part uses its wire property names and the SDK date format',
@@ -4538,6 +4776,85 @@ void main() {
         );
         expect(client.capturedBody, isNot(contains('is_primary')));
         expect(client.capturedBody, isNot(contains('taken_at')));
+      },
+    );
+
+    test(
+      'a multipart field name with a NUL byte or line break is refused before sending',
+      () async {
+        for (final name in ['a\x00b', 'a\rb', 'a\nb']) {
+          final client = _BodyCapturingApiClient();
+          await expectLater(
+            _RecordingApi(client).invokeApi(
+              method: 'POST',
+              path: '/test/echo',
+              body: {name: 'x'},
+              contentType: 'multipart/form-data',
+            ),
+            throwsA(
+              isA<ArgumentError>().having(
+                (e) => e.message,
+                'message',
+                'multipart field name must not contain CR, LF, or NUL characters',
+              ),
+            ),
+          );
+          expect(client.capturedBody, isEmpty);
+        }
+        final client = _BodyCapturingApiClient();
+        await _RecordingApi(client).invokeApi(
+          method: 'POST',
+          path: '/test/echo',
+          body: {'plain': 'x'},
+          contentType: 'multipart/form-data',
+        );
+        expect(client.capturedBody, contains('name="plain"'));
+      },
+    );
+
+    test(
+      'a multipart field name with a line break or NUL is refused at every depth',
+      () async {
+        EncodedPart nested(Object value) => EncodedPart(
+          value,
+          'multipart/mixed',
+          const {},
+          const NestedEncoding({}, [], null),
+        );
+        for (final body in <Map<String, Object?>>[
+          {'a\r\nb': 'text'},
+          {
+            'a\nb': {'held': 1},
+          },
+          {
+            'a\x00b': Uint8List.fromList([1]),
+          },
+          {
+            'a\r\nb': nested({'inner': 'x'}),
+          },
+          {
+            'outer': nested({'a\nb': 'x'}),
+          },
+        ]) {
+          final client = _BodyCapturingApiClient();
+          await expectLater(
+            _RecordingApi(client).invokeApi(
+              method: 'POST',
+              path: '/test/echo',
+              body: body,
+              contentType: 'multipart/form-data',
+            ),
+            throwsA(
+              isA<ArgumentError>().having(
+                (e) => e.message,
+                'message',
+                'multipart field name must not contain CR, LF, or NUL characters',
+              ),
+            ),
+            reason: '$body',
+          );
+          expect(client.capturedBody, isEmpty);
+        }
       },
     );
 
@@ -5156,7 +5473,7 @@ void main() {
 
   group('BaseApi retries', () {
     test(
-      'a 503 response is sent again once after about half a second',
+      'a service unavailable response is sent again after about half a second',
       tags: ['langdart015'],
       () async {
         final client = _ScriptedApiClient([_reply(503), _reply(200)]);
@@ -5168,6 +5485,48 @@ void main() {
         expect(client.sentHeaders, hasLength(2));
         expect(api.waits, hasLength(1));
         expect(api.waits.single.inMilliseconds, inInclusiveRange(375, 500));
+      },
+    );
+
+    test('the first retry waits half a second before it is sent', () async {
+      final client = _ClockedClient(
+        replies: [_reply(503), _reply(200)],
+        jitter: false,
+      );
+      final api = _RecordingApi(client);
+
+      await api.invokeApi(method: 'GET', path: '/x');
+
+      expect(api.waits, equals([const Duration(milliseconds: 500)]));
+      expect(client.requests, equals(2));
+    });
+
+    test(
+      'a first attempt that uses up the whole timeout is not retried',
+      () async {
+        final client = _ClockedClient(
+          replies: [_reply(503), _reply(200)],
+          takes: const Duration(seconds: 2),
+        );
+        final api = _RecordingApi(client);
+
+        await expectLater(
+          api.invokeApi(
+            method: 'GET',
+            path: '/flaky',
+            timeout: 2000,
+            maxRetries: 3,
+          ),
+          throwsA(
+            isA<ServerException>().having(
+              (e) => e.statusCode,
+              'statusCode',
+              503,
+            ),
+          ),
+        );
+        expect(client.requests, equals(1));
+        expect(api.waits, isEmpty);
       },
     );
 
@@ -5622,6 +5981,19 @@ void main() {
           reason:
               'the 10 s the clock moved before the answer come off the 30 s date',
         );
+        final clock = FakeClock(DateTime.utc(2024, 1, 1));
+        final headers = ResponseHeaders.fromMap({
+          'retry-after': 'Mon, 01 Jan 2024 00:00:30 GMT',
+        });
+        expect(
+          retryAfterOf(headers, clock.now()),
+          equals(const Duration(seconds: 30)),
+        );
+        clock.advance(const Duration(seconds: 10));
+        expect(
+          retryAfterOf(headers, clock.now()),
+          equals(const Duration(seconds: 20)),
+        );
       },
     );
 
@@ -5732,7 +6104,7 @@ void main() {
     );
 
     test(
-      'a retry that never answers ends in a timeout on the injected clock',
+      'a retry that never answers ends in a timeout once the injected clock passes it',
       tags: ['langdart901'],
       () async {
         final client = _ClockedClient(replies: [_reply(503)]);
@@ -6115,6 +6487,29 @@ void main() {
     );
 
     test(
+      'a multipart body other than form-data reaches the transport with its parts and content type unchanged',
+      () async {
+        for (final declared in ['multipart/mixed', 'multipart/related']) {
+          final client = _BodyCapturingApiClient();
+
+          await _RecordingApi(client).invokeApi(
+            method: 'POST',
+            path: '/test/echo',
+            body: {'meta': 'x', 'file': Uint8List.fromList(utf8.encode('abc'))},
+            contentType: declared,
+          );
+
+          expect(
+            client.capturedHeaders['Content-Type'],
+            startsWith('$declared; boundary='),
+          );
+          expect(client.capturedBody, contains('\r\n\r\nx\r\n--'));
+          expect(client.capturedBody, contains('\r\n\r\nabc\r\n--'));
+        }
+      },
+    );
+
+    test(
       'an operation with a form urlencoded body sends the form urlencoded Content-Type',
       tags: ['misc179'],
       () async {
@@ -6301,8 +6696,79 @@ void main() {
         );
 
         expect(requests, equals(1));
+
+        ApiHttpResponse busy(String wait) => _reply(
+          503,
+          headers: ResponseHeaders.fromMap({'retry-after': wait}),
+        );
+
+        final waiting = _ClockedClient(
+          replies: [busy('1'), busy('1'), _reply(200)],
+        );
+        final waitingApi = _RecordingApi(waiting);
+        final response = await waitingApi.invokeApi(
+          method: 'GET',
+          path: '/x',
+          timeout: 5000,
+        );
+        expect(response.statusCode, equals(200));
+        expect(waiting.requests, equals(3));
+        expect(
+          waitingApi.waits,
+          equals(const [Duration(seconds: 1), Duration(seconds: 1)]),
+        );
+
+        final overrun = _ClockedClient(replies: [busy('5'), _reply(200)]);
+        final overrunApi = _RecordingApi(overrun);
+        await expectLater(
+          overrunApi.invokeApi(method: 'GET', path: '/x', timeout: 1000),
+          throwsA(
+            isA<ServerException>().having(
+              (e) => e.statusCode,
+              'statusCode',
+              503,
+            ),
+          ),
+        );
+        expect(overrun.requests, equals(1));
+        expect(overrunApi.waits, isEmpty);
+
+        /* An attempt that outlasts the timeout of the call leaves no time for a retry. */
+        final slow = _ClockedClient(
+          replies: [busy('1'), busy('1')],
+          takes: const Duration(milliseconds: 1500),
+        );
+        await expectLater(
+          _RecordingApi(
+            slow,
+          ).invokeApi(method: 'GET', path: '/x', timeout: 2000, maxRetries: 3),
+          throwsA(
+            isA<ServerException>().having(
+              (e) => e.statusCode,
+              'statusCode',
+              503,
+            ),
+          ),
+        );
+        expect(slow.requests, equals(1));
       },
     );
+
+    test('every call gets its full number of retries again', () async {
+      final client = _ClockedClient(
+        replies: List.generate(6, (_) => _reply(503)),
+      );
+      final api = _RecordingApi(client);
+
+      for (var call = 0; call < 2; call++) {
+        await expectLater(
+          api.invokeApi(method: 'GET', path: '/x'),
+          throwsA(isA<ServerException>()),
+        );
+      }
+
+      expect(client.requests, equals(6));
+    });
 
     test(
       'the retry backoff jitter takes at most a quarter off the delay',
@@ -6513,6 +6979,42 @@ void main() {
           );
         } finally {
           await server.close();
+        }
+      },
+    );
+
+    test(
+      'a cancel signal set on the client or on a call cancels the same in flight request',
+      () async {
+        for (final onClient in [true, false]) {
+          final server = await _silentServer();
+          final cancellation = CancellationToken();
+          final transport = TransportOptionsBuilder().maxRetries(0);
+          if (onClient) {
+            transport.cancellationToken(cancellation);
+          }
+          try {
+            final outcome = outcomeOf(
+              apiOn(server.url(''), transport: transport.build()).invokeApi(
+                method: 'GET',
+                path: '/slow',
+                cancellationToken: onClient ? null : cancellation,
+              ),
+            );
+            await _connections(server, 1);
+            cancellation.cancel();
+            expect(
+              await outcome,
+              _cancelled,
+              reason: 'on the client: $onClient',
+            );
+            await server.clientGone.timeout(
+              const Duration(seconds: 10),
+              onTimeout: () => fail('cancelling did not drop the connection'),
+            );
+          } finally {
+            await server.close();
+          }
         }
       },
     );
@@ -7250,6 +7752,95 @@ void main() {
     );
 
     test(
+      'a scheme name equal to a built in member name such as toString resolves to no credential',
+      () {
+        final api = BaseApi(
+          apiClient: _CapturingApiClient(),
+          config: ConfigurationBuilder()
+              .baseUrl('https://api.example.com')
+              .build(),
+          schemeAuthenticators: {
+            'bearer': _BaseApiAuth(headers: {'Authorization': 'Bearer b'}),
+          },
+        );
+
+        for (final name in [
+          'constructor',
+          'toString',
+          '__proto__',
+          'hasOwnProperty',
+          'hashCode',
+          'runtimeType',
+        ]) {
+          expect(api.schemeAuthenticator([name]), isNull, reason: name);
+        }
+      },
+    );
+
+    test(
+      'a requirement that names several schemes sends the credentials of every one',
+      () {
+        final api = BaseApi(
+          apiClient: _CapturingApiClient(),
+          config: ConfigurationBuilder()
+              .baseUrl('https://api.example.com')
+              .build(),
+          schemeAuthenticators: {
+            'key': _BaseApiAuth(
+              headers: {'X-Key': 'k'},
+              query: {'a': '1'},
+              cookies: {'s': 'x'},
+            ),
+            'bearer': _BaseApiAuth(
+              headers: {'Authorization': 'Bearer t'},
+              query: {'b': '2'},
+            ),
+          },
+        );
+
+        final auth = api.requirementAuthenticator([
+          ['key', 'bearer'],
+        ])!;
+
+        expect(
+          auth.authHeaders(),
+          equals({'X-Key': 'k', 'Authorization': 'Bearer t'}),
+        );
+        expect(auth.queryParams(), equals({'a': '1', 'b': '2'}));
+        expect(auth.cookieParams(), equals({'s': 'x'}));
+      },
+    );
+
+    test(
+      'the base URL comes from the first credential when no default authenticator is set',
+      () {
+        final api = BaseApi(
+          apiClient: _CapturingApiClient(),
+          config: ConfigurationBuilder()
+              .baseUrl('https://api.example.com')
+              .build(),
+          schemeAuthenticators: {
+            'first': BearerAuthenticator(
+              host: 'https://first.example.com',
+              token: 't',
+            ),
+            'second': BearerAuthenticator(
+              host: 'https://second.example.com',
+              token: 't',
+            ),
+          },
+        );
+
+        expect(
+          api.requirementAuthenticator([
+            ['first', 'second'],
+          ])!.host(),
+          equals('https://first.example.com'),
+        );
+      },
+    );
+
+    test(
       'an operation with empty security sends no scheme credential',
       tags: ['authintegration016'],
       () async {
@@ -7491,7 +8082,7 @@ void main() {
     );
 
     test(
-      'a model property is checked against the integer width of its declared format',
+      'an integer property outside the range of its declared format is refused when decoded',
       tags: ['langdart020'],
       () async {
         expect(
@@ -9541,7 +10132,7 @@ void main() {
     );
 
     test(
-      'the observer is told of each retry before its wait with the attempt the wait the status and the error',
+      'the observer is told of each retry before its wait with the attempt, the wait, the status and the error',
       tags: ['hooks026'],
       () async {
         final log = <String>[];
@@ -10195,6 +10786,28 @@ void main() {
         expect(
           utf8.decode(gzip.decode(undocumented.single.body)),
           equals(text),
+        );
+      },
+    );
+
+    test(
+      'a method keeping redirect sends a text body again with its content type',
+      () async {
+        final (url, received) = await serve([
+          (307, {'location': '/landed'}),
+        ]);
+        final client = DefaultApiClient();
+        clients.add(client);
+
+        await client.sendRequest('POST', '$url/form', {
+          'Content-Type': 'application/x-www-form-urlencoded',
+        }, 'a=1&b=2');
+
+        expect(received, hasLength(2));
+        expect(received[1].text, equals('a=1&b=2'));
+        expect(
+          received[1].headers['content-type'],
+          equals('application/x-www-form-urlencoded'),
         );
       },
     );

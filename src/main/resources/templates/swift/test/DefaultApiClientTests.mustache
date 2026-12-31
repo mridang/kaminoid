@@ -259,6 +259,25 @@ import FoundationNetworking
 
     // MARK: - Cancellation
 
+    @Test("cancelling the client token aborts a request in flight with the cancellation error")
+    func testCancellingTheClientTokenAbortsARequestInFlightWithTheCancellationError() async throws {
+        let token = CancellationToken()
+        let client = try DefaultApiClient(
+            transportOptions: TransportOptionsBuilder().timeout(30000).cancellationToken(token).build())
+        let task = {{builtin.Task}} {
+            try await client.sendRequest(
+                method: "GET", url: chasmHttpUrl + "/test/slow", headers: [:], body: nil)
+        }
+        try await {{builtin.Task}}.sleep(nanoseconds: 300_000_000)
+        token.cancel()
+        guard case .failure(let failure) = await task.result else {
+            Issue.record("a cancelled call returned a response")
+            return
+        }
+        #expect(failure is CancellationError)
+        #expect(!(failure is {{rootErrorClassName}}), "cancellation must not be rewrapped as an SDK error")
+    }
+
     /* Cancelling the Swift task of an in-flight request aborts the underlying
        URLSession task and surfaces the platform's CancellationError. */
     // bhv: transport060
@@ -597,6 +616,19 @@ import FoundationNetworking
         }
     }
 
+    @Test("a call to a slow endpoint times out")
+    func testACallToASlowEndpointTimesOut() async throws {
+        let transport = try TransportOptionsBuilder().timeout(200).build()
+        let client = try DefaultApiClient(transportOptions: transport)
+        let started = Date()
+        let error = await #expect(throws: NetworkTimeoutException.self) {
+            _ = try await client.sendRequest(
+                method: "GET", url: chasmHttpUrl + "/test/slow", headers: [:], body: nil)
+        }
+        #expect(error?.statusCode == 0)
+        #expect(Date().timeIntervalSince(started) < 4.5)
+    }
+
     /* A request that exceeds its timeout fails with the network timeout error within the time budget. */
     // bhv: transport086
     @Test("a request that exceeds its timeout fails with the network timeout error within the budget")
@@ -819,6 +851,21 @@ import FoundationNetworking
         #expect(resp.body.contains("\"method\""))
     }
 
+    @Test("a self signed endpoint is reached when certificate verification is off and rejected when on")
+    func testASelfSignedEndpointIsReachedWhenCertificateVerificationIsOffAndRejectedWhenOn() async throws {
+        let off = try DefaultApiClient(transportOptions: TransportOptionsBuilder().verifySsl(false).build())
+        let reached = try await off.sendRequest(
+            method: "GET", url: chasmHttpsUrl + "/test/echo", headers: [:], body: nil)
+        #expect(reached.statusCode == 200)
+
+        let on = try DefaultApiClient(transportOptions: TransportOptionsBuilder().verifySsl(true).build())
+        let error = await #expect(throws: NetworkException.self) {
+            _ = try await on.sendRequest(
+                method: "GET", url: chasmHttpsUrl + "/test/echo", headers: [:], body: nil)
+        }
+        #expect(error?.statusCode == 0)
+    }
+
     // bhv: transport017
     @Test("makes HTTPS request with custom CA cert")
     func testMakesHTTPSRequestWithCustomCACert() async throws {
@@ -853,6 +900,26 @@ import FoundationNetworking
             method: "GET", url: chasmInternalHttpUrl + "/test/echo", headers: [:], body: nil)
         #expect(response.statusCode == 200)
         #expect(response.body.contains("\"method\""))
+    }
+
+    @Test("server certificates are verified and requests go through the configured proxy")
+    func testServerCertificatesAreVerifiedAndRequestsGoThroughTheConfiguredProxy() async throws {
+        try await setUpContainers()
+        func status(_ options: TransportOptionsBuilder, _ url: String) async throws -> Int {
+            let client = try DefaultApiClient(transportOptions: options.build())
+            defer { client.close() }
+            return try await client.sendRequest(
+                method: "GET", url: url + "/test/echo", headers: [:], body: nil).statusCode
+        }
+        #expect(try await status(TransportOptionsBuilder().caCertPath(caCertPath), chasmHttpsUrl) == 200)
+        #expect(try await status(TransportOptionsBuilder().verifySsl(false), chasmHttpsUrl) == 200)
+        await #expect(throws: NetworkException.self) {
+            _ = try await status(TransportOptionsBuilder().maxRetries(2), chasmHttpsUrl)
+        }
+        let withCredentials = TransportOptionsBuilder().proxy("http://user:pass@\(proxyAuthHostPort)")
+        #expect(try await status(withCredentials, chasmInternalHttpUrl) == 200)
+        let withoutCredentials = TransportOptionsBuilder().proxy("http://\(proxyAuthHostPort)")
+        #expect(try await status(withoutCredentials, chasmInternalHttpUrl) == 407)
     }
 
     // bhv: transport015
@@ -1371,6 +1438,15 @@ private final class HopCounter: @unchecked Sendable {
         #expect(response.body.hasPrefix("aaaa"))
         #expect(response.body.hasSuffix("aaaa"))
     }
+
+    @Test("a zstd body whose frame declares its size is decoded")
+    func testAZstdBodyWhoseFrameDeclaresItsSizeIsDecoded() async throws {
+        let payload = String(repeating: "{\"id\":7,\"name\":\"sample\"}", count: 100)
+        /* The magic number, a single-segment header that declares 2400 bytes, and one raw last block of them. */
+        let header: [UInt8] = [0x28, 0xB5, 0x2F, 0xFD, 0x60, 0x60, 0x08, 0x01, 0x4B, 0x00]
+        let response = try await served("zstd", header + Array(payload.utf8), acceptEncoding: "zstd")
+        #expect(response.body == payload)
+    }
 }
 
 
@@ -1615,6 +1691,36 @@ private final class HopCounter: @unchecked Sendable {
     func testARelativeLocationIsResolvedAgainstTheURLOfTheRequestThatReceivedTheRedirect() async throws {
         let landed = try await followUp(path: "/a/b/start") { _, _ in "../other/next" }
         #expect(landed.target == "/a/other/next")
+    }
+
+    @Test("a parent segment in a relative location is removed when it is resolved")
+    func testAParentSegmentInARelativeLocationIsRemovedWhenItIsResolved() throws {
+        let decision = try decide(status: 302, from: "https://h.example.com/v1/items/1?page=2", to: "../owners/9")
+        #expect(decision.followUp?.url?.absoluteString == "https://h.example.com/v1/owners/9")
+    }
+
+    @Test("a current segment in a relative location is removed when it is resolved")
+    func testACurrentSegmentInARelativeLocationIsRemovedWhenItIsResolved() throws {
+        let decision = try decide(status: 302, from: "https://h.example.com/v1/items/1?page=2", to: "./a")
+        #expect(decision.followUp?.url?.absoluteString == "https://h.example.com/v1/items/a")
+    }
+
+    @Test("a location with an absolute path keeps its own query and fragment")
+    func testALocationWithAnAbsolutePathKeepsItsOwnQueryAndFragment() throws {
+        let decision = try decide(status: 302, from: "https://h.example.com/v1/items/1?page=2", to: "/x/y?z=1#f")
+        #expect(decision.followUp?.url?.absoluteString == "https://h.example.com/x/y?z=1#f")
+    }
+
+    @Test("a protocol relative location takes the scheme of the request")
+    func testAProtocolRelativeLocationTakesTheSchemeOfTheRequest() throws {
+        let decision = try decide(status: 302, from: "https://h.example.com/v1/items/1?page=2", to: "//other.example.com/p")
+        #expect(decision.followUp?.url?.absoluteString == "https://other.example.com/p")
+    }
+
+    @Test("an absolute location is resolved to itself without change")
+    func testAnAbsoluteLocationIsResolvedToItselfWithoutChange() async throws {
+        let landed = try await followUp { _, other in other.origin + "/absolute" }
+        #expect(landed.target == "/absolute")
     }
 
     /* A Location that holds only a query keeps the path of the redirected request and replaces its query. */

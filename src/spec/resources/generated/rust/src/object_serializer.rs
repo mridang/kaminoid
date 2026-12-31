@@ -1789,6 +1789,23 @@ mod tests {
     };
 
     #[test]
+    fn a_present_optional_string_is_written_as_itself() {
+        assert_eq!(super::stringify(&Some("hello".to_string())), "hello");
+    }
+
+    #[test]
+    fn an_absent_optional_string_is_written_as_an_empty_string() {
+        assert_eq!(super::stringify(&None::<String>), "");
+    }
+
+    #[test]
+    fn absent_optional_numbers_and_booleans_are_written_as_an_empty_string() {
+        assert_eq!(super::stringify(&None::<i64>), "");
+        assert_eq!(super::stringify(&None::<f64>), "");
+        assert_eq!(super::stringify(&None::<bool>), "");
+    }
+
+    #[test]
     /* bhv: secretparam001 */
     fn a_password_parameter_is_sent_as_its_plain_value_and_shows_the_placeholder_in_its_text() {
         let password = crate::secret_string::SecretString::from("hunter2");
@@ -1998,7 +2015,7 @@ mod tests {
 
     #[test]
     /* bhv: langrust014 */
-    fn deep_object_query_pairs_follow_model_declaration_order_and_map_keys_sort_ascending() {
+    fn deep_object_pairs_follow_declaration_order_for_a_model_and_ascending_key_order_for_a_map() {
         use serde::Serialize;
         #[derive(Serialize)]
         struct Filter {
@@ -2209,6 +2226,14 @@ mod tests {
         let result: Result<Option<serde_json::Value>, _> =
             object_serializer::deserialize(b"not json");
         assert!(result.is_err(), "expected error for invalid JSON");
+    }
+
+    #[test]
+    fn a_list_of_strings_in_a_multi_format_query_stays_a_list_of_the_same_strings() {
+        match object_serializer::to_query_value(&vec!["a".to_string(), "b".to_string()], "multi") {
+            QueryValue::Multi(items) => assert_eq!(items, vec!["a", "b"]),
+            _ => panic!("expected QueryValue::Multi"),
+        }
     }
 
     #[test]
@@ -2453,6 +2478,14 @@ mod tests {
             "malformed duration",
             br#"{"retryAfter":"PT1H"}"#,
         );
+        assert_serialization_error::<Pet>(
+            "string for a list",
+            br#"{"name":"x","photoUrls":"abc"}"#,
+        );
+        assert_serialization_error::<std::collections::HashMap<String, i64>>(
+            "list for a map",
+            b"[1]",
+        );
     }
 
     #[test]
@@ -2624,7 +2657,7 @@ mod tests {
 
     #[test]
     /* bhv: langrust913 */
-    fn a_missing_value_converts_to_empty_query_text() {
+    fn a_null_query_value_stays_null_when_serialized() {
         let result = object_serializer::to_query_value(&Option::<String>::None, "");
         match result {
             QueryValue::Single(s) => assert_eq!(s, ""),
@@ -2862,6 +2895,23 @@ mod tests {
         assert!(object_serializer::serialize(&Holder { weight: 1.5 }).is_ok());
     }
 
+    #[test]
+    fn serializing_a_non_finite_number_raises_a_serialization_error() {
+        for value in [f64::INFINITY, f64::NEG_INFINITY] {
+            let values = std::collections::HashMap::from([("val", value)]);
+            assert!(object_serializer::serialize(&values).is_err(), "{value}");
+        }
+        let location = crate::models::PhotoMetadataLocation::new()
+            .with_lat(f64::NAN)
+            .with_lng(0.0);
+        assert!(object_serializer::serialize(&location).is_err());
+        let pet = crate::models::Pet::new("Fido".to_string(), Default::default())
+            .with_weight_kg(f64::INFINITY);
+        let err =
+            object_serializer::serialize(&pet).expect_err("an infinite weight must be refused");
+        assert!(err.to_string().contains("finite"), "got: {err}");
+    }
+
     /* F215: a required AND nullable property must be present when decoding
      * (missing is an error), an explicit null is a legal value that is kept,
      * and encoding always writes the key, as null when the value is None. */
@@ -3001,6 +3051,18 @@ mod tests {
         let category = category.expect("expected Some(Category)");
         assert_eq!(category.id, Some(2));
         assert_eq!(category.name.as_deref(), Some("first"));
+    }
+
+    #[test]
+    fn a_duplicate_object_key_at_any_nesting_depth_resolves_to_the_last_value() {
+        let payload = br#"{"name":"ops","lead":{"name":"a","name":"b"}}"#;
+        let department: Option<crate::models::Department> =
+            object_serializer::deserialize(payload).expect("deserialize must succeed");
+        let lead = department
+            .expect("expected Some(Department)")
+            .lead
+            .expect("expected a lead");
+        assert_eq!(lead.name, "b");
     }
 
     /* keys that differ only by an escape sequence are one key, last wins. */
@@ -3318,6 +3380,154 @@ mod tests {
                 .is_err(),
             "a string where an int32 is expected must be refused"
         );
+        assert!(deserialize::<crate::models::Order>(br#"{"complete":1}"#).is_err());
+        assert!(deserialize::<crate::models::Category>(br#"{"name":true}"#).is_err());
+        assert!(deserialize::<crate::models::Category>(br#"{"name":42}"#).is_err());
+    }
+
+    #[test]
+    fn a_scalar_or_enum_field_refuses_a_json_value_of_the_wrong_kind() {
+        for body in [r#"{"complete":1}"#, r#"{"complete":"true"}"#] {
+            assert!(
+                deserialize::<crate::models::Order>(body.as_bytes()).is_err(),
+                "{body}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_malformed_time_of_day_string_is_refused_with_a_serialization_error() {
+        assert!(deserialize::<crate::models::EdgeCases>(br#"{"cutoff":"not a time"}"#).is_err());
+    }
+
+    #[test]
+    fn a_whole_number_within_an_integer_range_decodes_exactly_up_to_the_largest_value() {
+        let order: crate::models::Order = deserialize(br#"{"id":9007199254740993,"quantity":3}"#)
+            .expect("an order decodes")
+            .expect("a body");
+        assert_eq!(order.id, Some(9_007_199_254_740_993));
+        assert_eq!(order.quantity, Some(3));
+        let category: crate::models::Category = deserialize(br#"{"name":"5"}"#)
+            .expect("a category decodes")
+            .expect("a body");
+        assert_eq!(category.name.as_deref(), Some("5"));
+    }
+
+    #[test]
+    fn a_null_element_of_a_map_of_integers_or_of_a_nested_integer_array_is_rejected() {
+        for body in ["[[1],null]", "[[1,null]]"] {
+            assert!(
+                deserialize::<Vec<Vec<i32>>>(body.as_bytes()).is_err(),
+                "{body}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_date_time_is_written_in_its_canonical_wire_form_in_headers_paths_and_queries() {
+        let value: crate::date_time::DateTime =
+            serde_json::from_str("\"2024-01-15T10:30:00Z\"").expect("a date time decodes");
+        assert_eq!(
+            object_serializer::stringify(&value),
+            "2024-01-15T10:30:00.000+00:00"
+        );
+    }
+
+    #[test]
+    fn only_a_bare_json_null_body_counts_as_null_ignoring_surrounding_whitespace_and_a_byte_order_mark(
+    ) {
+        for body in ["null", "  null\n", "\u{feff}null"] {
+            let decoded: Option<serde_json::Value> =
+                deserialize(body.as_bytes()).expect("null decodes");
+            assert!(decoded.is_none(), "{body:?}");
+        }
+        for body in ["\"null\"", "{}", "0"] {
+            let decoded: Option<serde_json::Value> =
+                deserialize(body.as_bytes()).expect("the body decodes");
+            assert!(decoded.is_some(), "{body:?}");
+        }
+        assert!(deserialize::<serde_json::Value>(b"nullx").is_err());
+    }
+
+    #[test]
+    fn a_map_key_that_is_also_the_name_of_a_built_in_member_stays_an_ordinary_entry() {
+        let parsed: std::collections::HashMap<String, serde_json::Value> =
+            deserialize(br#"{"a":"1","__proto__":{"polluted":"yes"}}"#)
+                .expect("a map decodes")
+                .expect("a body");
+        let mut keys: Vec<&str> = parsed.keys().map(String::as_str).collect();
+        keys.sort();
+        assert_eq!(keys, ["__proto__", "a"]);
+        assert_eq!(parsed["__proto__"], serde_json::json!({"polluted": "yes"}));
+        assert!(!parsed.contains_key("polluted"));
+    }
+
+    #[test]
+    fn a_date_time_with_an_offset_is_written_as_the_same_instant() {
+        let value: crate::date_time::DateTime = "2024-01-01T12:30:45-08:00"
+            .parse()
+            .expect("a date time with an offset");
+        let text = object_serializer::stringify(&value);
+        /* The type keeps its offset, so the text names the instant in that offset. */
+        assert_eq!(text, "2024-01-01T12:30:45.000-08:00");
+        let written: crate::date_time::DateTime =
+            text.parse().expect("the written text is a date time");
+        assert_eq!(
+            written.with_timezone(&chrono::Utc).to_rfc3339(),
+            "2024-01-01T20:30:45+00:00"
+        );
+    }
+
+    #[test]
+    fn an_object_value_is_stringified_as_its_json_text() {
+        let text = object_serializer::stringify(&serde_json::json!({"key": "value"}));
+        assert_eq!(text, r#"{"key":"value"}"#);
+    }
+
+    #[test]
+    fn a_time_of_day_in_a_path_value_is_written_as_hours_minutes_and_seconds() {
+        let time = chrono::NaiveTime::from_hms_opt(0, 0, 0).expect("a valid time");
+        assert_eq!(object_serializer::to_path_value(&time), "00:00:00");
+    }
+
+    #[test]
+    fn a_time_of_day_is_written_with_milliseconds_only_when_they_are_non_zero_and_finer_digits_are_dropped(
+    ) {
+        for (nanoseconds, expected) in [
+            (0, "10:30:00"),
+            (123_456_789, "10:30:00.123"),
+            (999_600_000, "10:30:00.999"),
+            (999_000, "10:30:00"),
+        ] {
+            let time =
+                chrono::NaiveTime::from_hms_nano_opt(10, 30, 0, nanoseconds).expect("a valid time");
+            assert_eq!(object_serializer::stringify(&time), expected);
+        }
+    }
+
+    #[test]
+    fn a_null_integer_or_boolean_is_refused_unless_the_element_is_nullable() {
+        assert!(deserialize::<Vec<i32>>(b"[null]").is_err(), "int32");
+        assert!(deserialize::<Vec<i64>>(b"[null]").is_err(), "int64");
+        assert!(deserialize::<Vec<bool>>(b"[null]").is_err(), "boolean");
+        assert_eq!(
+            deserialize::<Vec<Option<i32>>>(b"[null]").expect("a nullable int32"),
+            Some(vec![None])
+        );
+        assert_eq!(
+            deserialize::<Vec<Option<i64>>>(b"[null]").expect("a nullable int64"),
+            Some(vec![None])
+        );
+        assert_eq!(
+            deserialize::<Vec<Option<bool>>>(b"[null]").expect("a nullable boolean"),
+            Some(vec![None])
+        );
+    }
+
+    #[test]
+    fn a_space_separated_query_array_keeps_an_empty_slot_for_a_null_element() {
+        let items: Vec<Option<String>> = vec![Some("a".to_string()), None, Some("b".to_string())];
+        assert!(matches!(to_query_value(&items, "ssv"), QueryValue::Single(ref s) if s == "a  b"));
     }
 
     #[test]
@@ -3455,6 +3665,9 @@ mod tests {
         assert!(deserialize::<std::collections::HashMap<String, i32>>(br#"{"a":1.5}"#).is_err());
         assert!(deserialize::<Vec<Vec<i32>>>(b"[[1,2.0]]").is_err());
         assert!(deserialize::<Vec<Vec<i32>>>(b"[[1,2]]").is_ok());
+        assert!(
+            deserialize::<std::collections::HashMap<String, i32>>(br#"{"available":7.5}"#).is_err()
+        );
     }
 
     #[test]
@@ -3790,6 +4003,37 @@ mod tests {
         assert!(text.ends_with(&end), "{json} must fail{end}, got: {text}");
     }
 
+    #[test]
+    fn a_fraction_in_a_sixty_four_bit_integer_field_is_rejected_at_decode() {
+        assert_fails_at::<crate::models::Order>(r#"{"id":1.9}"#, "id");
+    }
+
+    #[test]
+    fn a_whole_number_written_as_a_float_inside_a_nested_integer_array_is_rejected() {
+        assert_fails_at::<Vec<Vec<i64>>>("[[1,2],[3,4.0]]", "[1][1]");
+    }
+
+    #[test]
+    fn a_wrongly_typed_element_inside_a_nested_integer_array_is_rejected() {
+        for json in [
+            r#"[["5"]]"#,
+            "[[1.5]]",
+            "[[null]]",
+            "[[99999999999999999999]]",
+        ] {
+            assert_fails_at::<Vec<Vec<i64>>>(json, "[0][0]");
+        }
+    }
+
+    #[test]
+    fn a_uri_that_is_not_absolute_is_refused_when_decoded() {
+        assert_fails_at::<crate::models::Pet>(
+            r#"{"name":"Fido","photoUrls":[],"homepageUrl":"not an absolute uri"}"#,
+            "homepageUrl",
+        );
+        assert_fails_at::<crate::models::Order>(r#"{"status":"teleported"}"#, "status");
+    }
+
     #[tokio::test]
     /* bhv: errors206 */
     async fn a_decode_failure_inside_a_nested_value_ends_with_the_path_of_that_value_in_parentheses(
@@ -4014,5 +4258,13 @@ mod tests {
                 .expect("a date time string decodes")
                 .expect("a body");
         assert_eq!(1_704_448_800, value.timestamp());
+    }
+
+    #[test]
+    fn a_float_returns_its_string_representation() {
+        assert_eq!("1.5", object_serializer::stringify(&1.5_f64));
+        /* Parsed from text because clippy reads the literal as an approximation of PI. */
+        let negative: f64 = "-3.14".parse().expect("a float");
+        assert_eq!("-3.14", object_serializer::stringify(&negative));
     }
 }

@@ -66,6 +66,15 @@ fn the_headers_of_an_api_result_are_a_read_only_copy_taken_when_the_result_is_bu
 
 
 #[test]
+fn building_a_result_leaves_the_callers_own_header_map_unchanged() {
+    let headers = sample_headers();
+    let result: ApiResult<String> =
+        ApiResult::new(200, None, String::new(), ResponseHeaders::from(headers.clone()));
+    assert_eq!(headers, sample_headers());
+    assert_eq!(result.headers().get("Content-Type").as_deref(), Some("application/json"));
+}
+
+#[test]
 /* bhv: merged321 */
 fn the_response_headers_list_their_names_lower_cased() {
     let headers = ResponseHeaders::from(HashMap::from([("X-Trace".to_string(), "one".to_string())]));
@@ -78,4 +87,27 @@ fn the_response_headers_list_their_names_lower_cased() {
 fn the_response_headers_say_whether_they_are_empty() {
     assert!(ResponseHeaders::default().is_empty());
     assert!(!ResponseHeaders::from(sample_headers()).is_empty());
+}
+
+#[test]
+fn a_result_built_without_headers_has_an_empty_header_collection() {
+    let result: ApiResult<String> =
+        ApiResult::new(200, None, String::new(), ResponseHeaders::default());
+    assert!(result.headers().is_empty());
+}
+
+#[test]
+fn an_api_result_exposes_the_deserialized_model_as_its_data() {
+    struct Payload {
+        id: i64,
+        name: String,
+    }
+    let headers = ResponseHeaders::from(HashMap::from([("Location".to_string(), "/resources/7".to_string())]));
+    let result = ApiResult::new(201, Some(Payload { id: 7, name: "rex".to_string() }), String::new(), headers);
+
+    assert_eq!(result.status_code(), 201);
+    let data = result.data().expect("expected Some(data)");
+    assert_eq!(data.id, 7);
+    assert_eq!(data.name, "rex");
+    assert_eq!(result.headers().get("Location").as_deref(), Some("/resources/7"));
 }

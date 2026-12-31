@@ -40,6 +40,22 @@ import org.junit.jupiter.api.Test;
 @SuppressWarnings("NullAway")
 class ValueSerializerTest {
 
+  /** An enum of the generated shape: public, with the wire value behind getValue. */
+  public enum WireColor {
+    BLUE("blue"),
+    BLACK("black");
+
+    private final String wire;
+
+    WireColor(String wire) {
+      this.wire = wire;
+    }
+
+    public String getValue() {
+      return wire;
+    }
+  }
+
   @Nested
   @DisplayName("path location")
   class PathTests {
@@ -275,6 +291,23 @@ class ValueSerializerTest {
               "query",
               "array",
               "multi"));
+      assertEquals(
+          "red,blue",
+          ValueSerializer.serialize(
+              new java.util.LinkedHashSet<>(Arrays.asList("red", "blue")),
+              "query",
+              "array",
+              "csv"));
+      assertEquals(
+          Arrays.asList("blue", "black"),
+          ValueSerializer.serializeStyled(
+              "color",
+              new java.util.LinkedHashSet<>(Arrays.asList("blue", "black")),
+              "query",
+              "array",
+              null,
+              "form",
+              true));
     }
 
     @Test
@@ -342,21 +375,50 @@ class ValueSerializerTest {
 
     @Test
     @Tag("serializationparam008")
-    @DisplayName("array joins with pipe for pipes")
+    @DisplayName("an array joins with pipe for pipes")
     void arrayJoinsWithPipeForPipes() {
       assertEquals(
           "a|b|c",
           ValueSerializer.serialize(Arrays.asList("a", "b", "c"), "query", "array", "pipes"));
+      assertEquals(
+          "blue|black",
+          ValueSerializer.serializeStyled(
+              "colors",
+              Arrays.asList("blue", "black"),
+              "query",
+              "array",
+              "pipes",
+              "pipeDelimited",
+              false));
+      assertEquals(
+          "blue|black",
+          ValueSerializer.serializeStyled(
+              "colors",
+              List.of(WireColor.BLUE, WireColor.BLACK),
+              "query",
+              "array",
+              "pipes",
+              "pipeDelimited",
+              false));
     }
 
     @Test
     @Tag("serializationparam015")
-    @DisplayName("array returns list for multi")
+    @DisplayName("an array returns a list for multi")
     void arrayReturnsListForMulti() {
       List<String> expected = Arrays.asList("a", "b", "c");
       assertEquals(
           expected,
           ValueSerializer.serialize(Arrays.asList("a", "b", "c"), "query", "array", "multi"));
+    }
+
+    @Test
+    @DisplayName("an array of enum values in the multi format returns a list of the wire values")
+    void arrayOfEnumValuesInTheMultiFormatReturnsAListOfTheWireValues() {
+      assertEquals(
+          List.of("blue", "black"),
+          ValueSerializer.serialize(
+              List.of(WireColor.BLUE, WireColor.BLACK), "query", "array", "multi"));
     }
 
     @Test
@@ -534,6 +596,21 @@ class ValueSerializerTest {
     void nullReturnsAnEmptyStringForACookieValue() {
       assertEquals("", ValueSerializer.serialize(null, "cookie", "string", null));
     }
+
+    @Test
+    @DisplayName("a date only cookie value is written as a bare date")
+    void aDateOnlyCookieValueIsWrittenAsABareDate() {
+      assertEquals(
+          "2024-01-01",
+          ValueSerializer.serializeStyled(
+              "c",
+              OffsetDateTime.parse("2024-01-01T10:30:45Z"),
+              "cookie",
+              "date",
+              null,
+              "form",
+              true));
+    }
   }
 
   @Nested
@@ -551,7 +628,7 @@ class ValueSerializerTest {
 
     @Test
     @Tag("serializationparam055")
-    @DisplayName("matrix array with explode false joins with comma")
+    @DisplayName("a matrix array with explode false joins with comma")
     void matrixArrayWithExplodeFalseJoinsWithComma() {
       assertEquals(
           ";color=blue,black",
@@ -653,7 +730,7 @@ class ValueSerializerTest {
 
     @Test
     @Tag("serializationparam093")
-    @DisplayName("space Delimited array joins with space")
+    @DisplayName("a space delimited array joins with space")
     void spaceDelimitedArrayJoinsWithSpace() {
       assertEquals(
           "blue black",
@@ -816,8 +893,23 @@ class ValueSerializerTest {
     }
 
     @Test
+    @DisplayName("an array of enum values in form style joins the wire values with commas")
+    void arrayOfEnumValuesInFormStyleJoinsTheWireValuesWithCommas() {
+      assertEquals(
+          "blue,black",
+          ValueSerializer.serializeStyled(
+              "color",
+              List.of(WireColor.BLUE, WireColor.BLACK),
+              "query",
+              "array",
+              null,
+              "form",
+              false));
+    }
+
+    @Test
     @Tag("serializationparam038")
-    @DisplayName("form array with explode true returns list")
+    @DisplayName("a form array with explode true returns a list")
     void formArrayWithExplodeTrueReturnsList() {
       assertEquals(
           Arrays.asList("blue", "black"),
@@ -1074,6 +1166,36 @@ class ValueSerializerTest {
     void nullDeepObjectParameterSerializesToNoPairs() {
       var result = ValueSerializer.serializeDeepObject("filter", null);
       assertTrue(result.isEmpty());
+    }
+
+    @Test
+    @DisplayName(
+        "a deep object parameter built from a model writes each property under its own name in"
+            + " brackets")
+    void aDeepObjectParameterBuiltFromAModelWritesEachPropertyUnderItsOwnNameInBrackets() {
+      var result = ValueSerializer.serializeDeepObject("filter", new Kennel());
+      assertEquals("3", result.get("filter[id]"));
+      assertEquals("Dogs", result.get("filter[name]"));
+    }
+
+    @Test
+    @DisplayName(
+        "deep object pairs follow declaration order for a model and ascending key order for a map")
+    void deepObjectPairsFollowDeclarationOrderForAModelAndAscendingKeyOrderForAMap() {
+      var model = ValueSerializer.serializeDeepObject("filter", new DeepFilter());
+      assertEquals("{filter[size]=large, filter[brand]=acme, filter[age]=3}", model.toString());
+
+      Map<String, Object> fields = new java.util.LinkedHashMap<>();
+      for (String key : List.of("size", "color", "brand", "age")) {
+        fields.put(key, key.toUpperCase(java.util.Locale.ROOT));
+      }
+      var map = ValueSerializer.serializeDeepObject("filter", fields);
+      assertEquals(
+          "{filter[age]=AGE, filter[brand]=BRAND, filter[color]=COLOR, filter[size]=SIZE}",
+          map.toString());
+
+      var list = ValueSerializer.serializeDeepObject("expand", List.of("a", "b"));
+      assertEquals("{expand[0]=a, expand[1]=b}", list.toString());
     }
   }
 
@@ -1401,6 +1523,20 @@ class ValueSerializerTest {
     public String color = "red";
   }
 
+  /** A model whose fields are not declared in alphabetical order, one of them unset. */
+  static class DeepFilter {
+    public String size = "large";
+    @Nullable public String color;
+    public String brand = "acme";
+    public int age = 3;
+  }
+
+  /** A model whose two fields are written as bracketed deep object keys. */
+  static class Kennel {
+    public int id = 3;
+    public String name = "Dogs";
+  }
+
   /** A transport that keeps the URL it was asked for. */
   private static final class UrlRecorder implements ApiClient {
     private String url = "";
@@ -1682,6 +1818,45 @@ class ValueSerializerTest {
           () -> ValueSerializer.serialize(Double.NaN, location, "number", null),
           location);
     }
+  }
+
+  @Test
+  @DisplayName("an object parameter in every style is written as its explode setting defines")
+  void anObjectParameterInEveryStyleIsWrittenAsItsExplodeSettingDefines() {
+    java.util.Map<String, Object> criteria = new java.util.LinkedHashMap<>();
+    criteria.put("color", "red");
+    criteria.put("min_count", 3);
+    Object[][] cases = {
+      {"simple", false, "color,red,min_count,3"},
+      {"simple", true, "color=red,min_count=3"},
+      {"matrix", false, ";criteria=color,red,min_count,3"},
+      {"matrix", true, ";color=red;min_count=3"},
+      {"label", false, ".color,red,min_count,3"},
+      {"label", true, ".color=red.min_count=3"},
+      {"pipeDelimited", false, "color|red|min_count|3"},
+      {"spaceDelimited", false, "color red min_count 3"},
+    };
+    for (Object[] c : cases) {
+      assertEquals(
+          c[2],
+          ValueSerializer.serializeStyled(
+              "criteria", criteria, "header", "Criteria", null, (String) c[0], (Boolean) c[1]));
+    }
+  }
+
+  @Test
+  @DisplayName("an exact decimal query parameter is written with every digit")
+  void anExactDecimalQueryParameterIsWrittenWithEveryDigit() {
+    assertEquals(
+        "10.12345678901234567890123",
+        ValueSerializer.serializeStyled(
+            "maxFee",
+            new java.math.BigDecimal("10.12345678901234567890123"),
+            "query",
+            "number",
+            null,
+            "form",
+            true));
   }
 
   @Test

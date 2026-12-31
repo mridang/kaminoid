@@ -225,6 +225,15 @@ void main() {
       expect(OAuth2TokenManager.lifetimeSeconds(null, malformed: 0), equals(0));
     });
 
+    test('an expires in value is honoured only as a decimal number otherwise the token is stale', () {
+      for (final text in ['3600.', '.5', '1e3', '-1', '0x10', 'NaN', '']) {
+        expect(OAuth2TokenManager.lifetimeSeconds(text), equals(0), reason: text);
+      }
+      expect(OAuth2TokenManager.lifetimeSeconds('3600'), equals(3600));
+      expect(OAuth2TokenManager.lifetimeSeconds('3600.5'), equals(3600));
+      expect(OAuth2TokenManager.lifetimeSeconds(' 12 '), equals(12));
+    });
+
   });
   group('OAuth2TokenManager', () {
     test('extracts access token from response', tags: ['authoauthtwotokenmgr014'], () async {
@@ -534,6 +543,21 @@ void main() {
       }
 
       expect(served, equals(['tok1', 'tok1', 'tok2', 'tok2']));
+    });
+
+    test('dropping a refused access token never holds up other calls while a token request is running', () async {
+      final api = _PausedApiClient();
+      final manager = OAuth2TokenManager()..setApiClient(api);
+      final running = manager.getAccessToken(
+          'https://auth.example.com/token', {'grant_type': 'client_credentials'});
+      await pumpEventQueue();
+
+      /* The token request is answered only after the drop has returned, so a drop that waited for it would hang. */
+      manager.invalidateRefusedToken('refused');
+      api.answer(0, 200, '{"access_token":"renewed"}');
+
+      expect(await running, equals('renewed'));
+      expect(api.bodies, hasLength(1));
     });
 
     test('a token with a very short expires_in is not refetched on every call', tags: ['authoauthtwotokenmgr013'], () async {

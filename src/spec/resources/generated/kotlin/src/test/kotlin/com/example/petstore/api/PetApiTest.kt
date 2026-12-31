@@ -47,6 +47,11 @@ import org.junit.jupiter.api.Test
 import java.time.LocalDate
 import java.time.OffsetDateTime
 
+@kotlinx.serialization.Serializable
+internal data class ApiErrorPayload(
+    val message: String,
+)
+
 class PetApiTest {
     companion object {
         private fun getBaseUrl(): String = ChasmContainer.getBaseUrl()
@@ -117,6 +122,67 @@ class PetApiTest {
     // null arriving across the Java/Kotlin interop boundary. Used to exercise
     // the runtime required-parameter guards in the generated API methods.
     private fun <T> forceNull(): T = null as T
+
+    // Builds the options of an upload the way a caller without static types does.
+    private fun attachUntyped(file: Any) {
+        val constructor =
+            AttachPetFilesOptions::class.java.constructors
+                .filter { !it.isSynthetic }
+                .maxBy { it.parameterCount }
+        val arguments = arrayOfNulls<Any>(constructor.parameterCount)
+        arguments[0] = file
+        constructor.newInstance(*arguments)
+    }
+
+    @Test
+    @DisplayName("a multipart file part given as a raw file object instead of a body source is refused")
+    fun aMultipartFilePartGivenAsARawFileObjectInsteadOfABodySourceIsRefused() {
+        assertDoesNotThrow { attachUntyped(BodySource.of("note".toByteArray())) }
+        assertThrows(IllegalArgumentException::class.java) { attachUntyped(java.io.File("note.txt")) }
+    }
+
+    @Test
+    @DisplayName("text given as the content of a named multipart file is refused")
+    fun textGivenAsTheContentOfANamedMultipartFileIsRefused() {
+        assertThrows(IllegalArgumentException::class.java) { attachUntyped("hello") }
+    }
+
+    @Test
+    @DisplayName("operation prose is the doc comment directly attached to the operation method")
+    fun operationProseIsTheDocCommentDirectlyAttachedToTheOperationMethod() {
+        val source =
+            java.io
+                .File("src")
+                .walkTopDown()
+                .first { it.name == "PetApiInterface.kt" }
+                .readText()
+        for (name in listOf("addPet", "getPetById", "findPetsByStatus")) {
+            val documented =
+                Regex(
+                    """/\*\*\s+\* The `$name` operation\.(?:(?!\*/).)*\*/\s*(?:@Deprecated\("[^"]*"\)\s*)?suspend fun $name\(""",
+                    RegexOption.DOT_MATCHES_ALL,
+                )
+            assertTrue(documented.containsMatchIn(source), "$name must carry a doc comment that names it")
+        }
+    }
+
+    @Test
+    @DisplayName("operation prose is the doc comment directly attached to the operation")
+    fun operationProseIsTheDocCommentDirectlyAttachedToTheOperation() {
+        val directory = java.io.File("src/main/kotlin/" + "com.example.petstore.api".replace('.', '/'))
+        val files = directory.listFiles { file -> file.extension == "kt" }.orEmpty()
+        assertTrue(files.isNotEmpty(), "no API source found in $directory")
+        for (file in files) {
+            file.readLines().map { it.trim() }.zipWithNext().forEachIndexed { index, (line, next) ->
+                if (line.endsWith("*/")) {
+                    assertFalse(next.isEmpty(), "${file.name}:${index + 1} doc comment is followed by a blank line")
+                }
+                if (line.startsWith("@")) {
+                    assertFalse(next.startsWith("/**"), "${file.name}:${index + 1} doc comment follows an annotation")
+                }
+            }
+        }
+    }
 
     /** A client that pins the test CA, so that TLS runs the normal verification path. */
     private fun pinnedClient(maxRetries: Int): DefaultApiClient =
@@ -306,6 +372,25 @@ class PetApiTest {
             }
 
         @Test
+        @DisplayName("a binary download declares a byte stream as its result type")
+        fun aBinaryDownloadDeclaresAByteStreamAsItsResultType() {
+            // The result type of a suspending function is the type argument of its continuation.
+            fun resultOf(operation: String): String =
+                PetApi::class.java.declaredMethods
+                    .single { it.name == operation }
+                    .genericParameterTypes
+                    .last()
+                    .typeName
+            for (operation in listOf("getPetAvatar", "downloadPetDocument", "getPetPhoto")) {
+                assertTrue(resultOf(operation).endsWith("<? super ${ByteStream::class.java.name}>"), resultOf(operation))
+            }
+            assertTrue(
+                resultOf("getPetAvatarWithHttpInfo").contains("${ApiResult::class.java.name}<${ByteStream::class.java.name}>"),
+                resultOf("getPetAvatarWithHttpInfo"),
+            )
+        }
+
+        @Test
         @Tag("misc012")
         @DisplayName("a call whose required argument is null raises an argument error naming it and nothing is sent")
         fun aCallWhoseRequiredArgumentIsNullRaisesAnArgumentErrorNamingItAndNothingIsSent() {
@@ -321,6 +406,18 @@ class PetApiTest {
 
             assertEquals("Missing the required parameter 'pet' when calling PetApi.addPet", ex.message)
             assertEquals(0, requests)
+        }
+
+        @Test
+        @DisplayName("the error of a refused operation call decodes its body into the requested type")
+        fun theErrorOfARefusedOperationCallDecodesItsBodyIntoTheRequestedType() {
+            val engine =
+                FakeEngine { _ ->
+                    respond(content = "{\"message\":\"missing\"}", status = HttpStatusCode.NotFound, headers = headersOf("Content-Type", "application/json"))
+                }
+            val api = PetApi(DefaultApiClient(HttpClient(engine)), Configuration.builder().baseUrl("http://localhost").build())
+            val ex = assertThrows(com.example.petstore.errors.NotFoundException::class.java) { runBlocking { api.getPetById(1L) } }
+            assertEquals("missing", ex.getTypedErrorBody<ApiErrorPayload>()?.message)
         }
 
         @Test
@@ -1156,6 +1253,31 @@ class PetApiTest {
         }
 
         @Test
+        @DisplayName("a caller supplied reader used as an upload part sends exactly its bytes")
+        fun aCallerSuppliedReaderUsedAsAnUploadPartSendsExactlyItsBytes() {
+            val photo = "in-memory-photo".toByteArray()
+            var capturedBody: String? = null
+            val engine =
+                FakeEngine { request ->
+                    capturedBody = String(request.body.toByteArray(), Charsets.ISO_8859_1)
+                    respond(
+                        content = "[]",
+                        status = HttpStatusCode.OK,
+                        headers = headersOf("Content-Type", "application/json"),
+                    )
+                }
+            val config = Configuration.builder().baseUrl("http://localhost").build()
+            val api = PetApi(DefaultApiClient(HttpClient(engine)), config)
+            val files = listOf(BodySource.once(java.io.ByteArrayInputStream(photo), photo.size.toLong()))
+            runBlocking { api.addPetPhotos(1L, AddPetPhotosOptions(files, PhotoMetadata())) }
+
+            assertTrue(
+                capturedBody!!.contains("\r\n\r\nin-memory-photo\r\n"),
+                capturedBody!!.take(200),
+            )
+        }
+
+        @Test
         @Tag("operations037")
         @DisplayName("error handling returns a not found error for a missing pet")
         fun testErrorHandlingReturnsANotFoundErrorForAMissingPet() {
@@ -1851,6 +1973,30 @@ class PetApiTest {
         }
 
         @Test
+        @DisplayName("a path value containing replacement patterns is inserted literally")
+        fun aPathValueContainingReplacementPatternsIsInsertedLiterally() {
+            val paths = mutableListOf<String>()
+            val engine =
+                FakeEngine { request ->
+                    paths.add(request.url.encodedPath)
+                    respond(
+                        content = """{"id":1,"name":"Rex","photoUrls":[]}""",
+                        status = HttpStatusCode.OK,
+                        headers = headersOf("Content-Type", "application/json"),
+                    )
+                }
+            val api = PetApi(DefaultApiClient(HttpClient(engine)), Configuration.builder().baseUrl("http://localhost").build())
+            val options = GetPetByNameOptions(category = "sample", xCorrelationId = "sample-correlation")
+            val names = listOf("a\$&b", "US$$", "x$'y", "\$1")
+
+            for (name in names) {
+                runBlocking { api.getPetByName(name, options) }
+            }
+
+            assertEquals(names.map { "/pet/byName/$it" }, paths)
+        }
+
+        @Test
         @Tag("operations051")
         @DisplayName("get pet by name rejects a dot segment before dispatch")
         fun getPetByNameRejectsADotSegmentBeforeDispatch() {
@@ -1937,6 +2083,20 @@ class PetApiTest {
                 ),
                 "was: ${ex.message}",
             )
+        }
+
+        @Test
+        @DisplayName("a call with a null required form field raises an argument error naming the field")
+        fun aCallWithANullRequiredFormFieldRaisesAnArgumentErrorNamingTheField() {
+            val api = PetApi(DefaultApiClient(), Configuration.builder().baseUrl("http://localhost").build())
+
+            // The non-null property of the options class refuses the null before the call is built.
+            val ex =
+                assertThrows(NullPointerException::class.java) {
+                    runBlocking { api.addPetPhotos(1L, AddPetPhotosOptions(forceNull(), PhotoMetadata())) }
+                }
+
+            assertTrue(ex.message.orEmpty().endsWith("parameter files"), "was: ${ex.message}")
         }
 
         @Test
@@ -3128,6 +3288,32 @@ class PetApiTest {
         }
 
         @Test
+        @DisplayName("a cookie value with a character outside the legal set is refused before any request")
+        fun aCookieValueWithACharacterOutsideTheLegalSetIsRefusedBeforeAnyRequest() {
+            var requests = 0
+            val engine =
+                FakeEngine { _ ->
+                    requests++
+                    respond(content = "{}", status = HttpStatusCode.OK, headers = headersOf("Content-Type", "application/json"))
+                }
+            val api = PetApi(DefaultApiClient(HttpClient(engine)), Configuration.builder().baseUrl("http://localhost").build())
+
+            for (value in listOf("a b", "a;b", "a,b", "a\"b", "a\\b", "caf\u00e9")) {
+                assertThrows(IllegalArgumentException::class.java) {
+                    runBlocking {
+                        api.getPetSummary(
+                            7L,
+                            LocalDate.of(2024, 1, 15),
+                            com.example.petstore.api.options
+                                .GetPetSummaryOptions(session = value),
+                        )
+                    }
+                }
+            }
+            assertEquals(0, requests)
+        }
+
+        @Test
         @Tag("operations060")
         @DisplayName("get pet tag uses the matrix and label path styles")
         fun getPetTagUsesTheMatrixAndLabelPathStyles() {
@@ -3220,6 +3406,22 @@ class PetApiTest {
         }
 
         @Test
+        @DisplayName("a per operation server resolves its variables into the request URL")
+        fun aPerOperationServerResolvesItsVariablesIntoTheRequestUrl() {
+            val urls = mutableListOf<String>()
+            val api = apiRecordingUrls(urls)
+            val server =
+                PetApi.GetStagingPetInfoServer.StagingServer(
+                    PetApi.GetStagingPetInfoServer.Environment.SANDBOX,
+                    PetApi.GetStagingPetInfoServer.Version.V2,
+                )
+
+            runBlocking { api.getStagingPetInfo(1L, server) }
+
+            assertEquals(listOf("https://sandbox.example.com/api/v2/pet/1/staging"), urls)
+        }
+
+        @Test
         @Tag("operations085")
         @DisplayName("the multi server operation offers a fixed and a templated server")
         fun testTheMultiServerOperationOffersAFixedAndATemplatedServer() {
@@ -3238,6 +3440,18 @@ class PetApiTest {
 
             assertEquals(1, urls.size)
             assertTrue(urls[0].startsWith("https://eu.example.com/v1/"), urls[0])
+        }
+
+        @Test
+        @DisplayName("a request to the multi-server operation goes to the chosen regional server")
+        fun aRequestToTheMultiServerOperationGoesToTheChosenRegionalServer() {
+            val urls = mutableListOf<String>()
+            val api = apiRecordingUrls(urls)
+            val ap = PetApi.GetMultiServerPetInfoServer.Regional(PetApi.GetMultiServerPetInfoServer.RegionalRegion.AP)
+
+            runBlocking { api.getMultiServerPetInfo(7L, ap) }
+
+            assertEquals(listOf("https://ap.example.com/v1/pet/7/multi"), urls)
         }
 
         @Test

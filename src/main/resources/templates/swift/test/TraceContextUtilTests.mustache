@@ -224,4 +224,21 @@ import Testing
             headers["traceparent"]
                 == "00-\(context.traceId.hexString)-\(context.spanId.hexString)-\(flags)")
     }
+
+    @Test("an operation called with no active span sends no traceparent even with a propagator set")
+    func testAnOperationCalledWithNoActiveSpanSendsNoTraceparentEvenWithAPropagatorSet() {
+        TraceContextUtil.propagator = { headers in
+            guard let span = OpenTelemetry.instance.contextProvider.activeSpan else {
+                return
+            }
+            W3CTraceContextPropagator().inject(
+                spanContext: span.context, carrier: &headers, setter: HeaderSetter())
+        }
+        defer { TraceContextUtil.propagator = nil }
+        var headers: [String: String] = [:]
+
+        TraceContextUtil.injectTraceContext(headers: &headers)
+
+        #expect(headers["traceparent"] == nil)
+    }
 }

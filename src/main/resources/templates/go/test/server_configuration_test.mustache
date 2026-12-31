@@ -95,36 +95,6 @@ func TestServerConfiguration_VariableWithoutAnEnumAcceptsAnyOverride(t *testing.
 	}
 }
 
-// bhv: langgo094
-func TestServerConfiguration_ServerConfigurationAccessorsExposeImmutableState(t *testing.T) {
-	t.Parallel()
-	server := {{packageName}}.NewServerConfiguration(
-		"https://{env}.example.com",
-		"Test server",
-		map[string]{{packageName}}.ServerVariable{
-			"env": {{packageName}}.NewServerVariable("api", "", []string{"api", "staging"}),
-		},
-	)
-
-	if got, want := server.URLTemplate(), "https://{env}.example.com"; got != want {
-		t.Errorf("URLTemplate = %q, want %q", got, want)
-	}
-	if got, want := server.Description(), "Test server"; got != want {
-		t.Errorf("Description = %q, want %q", got, want)
-	}
-
-	// The map returned by Variables is a copy; mutating it must not corrupt
-	// the shared server configuration.
-	vars := server.Variables()
-	if _, ok := vars["env"]; !ok {
-		t.Fatal("expected 'env' variable to be present")
-	}
-	delete(vars, "env")
-	if _, ok := server.Variables()["env"]; !ok {
-		t.Error("mutating the returned variables map must not affect the configuration")
-	}
-}
-
 // A template with no variables is returned as it is, whatever overrides are
 // passed.
 // bhv: servers011
@@ -173,6 +143,14 @@ func TestServerConfiguration_AServerKeepsTheNameItWasBuiltWithAndAServerBuiltWit
 	}
 	if unnamed.Name() != "" {
 		t.Errorf("expected no name, got %q", unnamed.Name())
+	}
+}
+
+func TestServerConfiguration_AServerWithoutADescriptionIsAllowed(t *testing.T) {
+	t.Parallel()
+	server := {{packageName}}.NewServerConfiguration("https://api.example.com", "", nil)
+	if server.Description() != "" {
+		t.Errorf("expected an empty description, got %q", server.Description())
 	}
 }
 
@@ -477,6 +455,15 @@ func TestServerConfiguration_EditingTheVariablesMapFromAServerConfigurationDoesN
 	if got, err := server.URL(nil); err != nil || got != "https://api.example.com" {
 		t.Errorf("expected the configuration unchanged, got %q and %v", got, err)
 	}
+	if _, ok := server.Variables()["env"]; !ok {
+		t.Error("mutating the returned variables map must not affect the configuration")
+	}
+	if got, want := server.URLTemplate(), "https://{env}.example.com"; got != want {
+		t.Errorf("URLTemplate = %q, want %q", got, want)
+	}
+	if got, want := server.Description(), "Test server"; got != want {
+		t.Errorf("Description = %q, want %q", got, want)
+	}
 }
 
 
@@ -567,4 +554,3 @@ func TestServerConfiguration_AVariableDefaultValueDrivesTheSubstitutedServerURL(
 		t.Errorf("expected the default to fill the URL, got %q and %v", got, err)
 	}
 }
-

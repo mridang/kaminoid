@@ -337,6 +337,36 @@ public class OAuth2ClientCredentialsAuthenticatorTest
         Assert.Contains("***", repr, StringComparison.Ordinal);
     }
 
+    [Fact(DisplayName = "a client credentials authenticator refuses a missing token url")]
+    public void AClientCredentialsAuthenticatorRefusesAMissingTokenUrl()
+    {
+        /* A call that leaves one out does not compile, because no constructor gives it a default. */
+        foreach (string name in new[] { "tokenUrl" })
+        {
+            Assert.All(
+                typeof(OAuth2ClientCredentialsAuthenticator).GetConstructors(),
+                constructor =>
+                    Assert.False(
+                        constructor.GetParameters().Single(p => p.Name == name).IsOptional,
+                        name
+                    )
+            );
+        }
+    }
+
+    [Fact(DisplayName = "the credentials of an authenticator cannot be reassigned")]
+    public void TheCredentialsOfAnAuthenticatorCannotBeReassigned()
+    {
+        foreach (string name in new[] { "_clientSecret", "_clientId", "_tokenUrl" })
+        {
+            var field = typeof(OAuth2ClientCredentialsAuthenticator).GetField(
+                name,
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance
+            );
+            Assert.True(field!.IsInitOnly, name);
+        }
+    }
+
     [Fact(DisplayName = "the redacted repr shows the non secret fields")]
     [Trait("bhv", "authoauthtwoauthcode025")]
     public void TheRedactedReprShowsTheNonSecretFields()
@@ -349,6 +379,27 @@ public class OAuth2ClientCredentialsAuthenticatorTest
                 + "TokenUrl=https://auth.example.com/token, Scopes=[read, write], ClientAuthMethod=",
             repr,
             StringComparison.Ordinal
+        );
+    }
+
+    [Fact(DisplayName = "the scheme wrapper sends the declared scopes to the declared token url")]
+    public async global::System.Threading.Tasks.Task TheSchemeWrapperSendsTheDeclaredScopesToTheDeclaredTokenUrl()
+    {
+        var client = new FakeApiClient();
+        client.Enqueue("{\"access_token\":\"tok1\",\"expires_in\":3600}");
+        var auth = new MachineAuthClientCredentialsAuthenticator(
+            "https://api.example.com",
+            "my-client-id",
+            "my-client-secret"
+        );
+        auth.SetApiClient(client);
+
+        _ = await auth.GetAuthHeadersAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal("https://auth.example.com/oauth/token", client.LastUrl!.ToString());
+        Assert.Equal(
+            "pets:read pets:write",
+            System.Web.HttpUtility.ParseQueryString(client.LastBody!)["scope"]
         );
     }
 

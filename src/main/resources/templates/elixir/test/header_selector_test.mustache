@@ -2,7 +2,7 @@ defmodule {{moduleName}}.HeaderSelectorTest do
   use ExUnit.Case, async: true
 
   @tag bhv: "langelixir100"
-  test "the helper modules are hidden from the documentation" do
+  test "the internal helper types are hidden from the public documentation" do
     for module <- [
           {{moduleName}}.HeaderSelector,
           {{moduleName}}.ValueSerializer,
@@ -28,6 +28,17 @@ defmodule {{moduleName}}.HeaderSelectorTest do
     test "returns true for vendor JSON types" do
       assert {{moduleName}}.HeaderSelector.json_mime?("application/vnd.api+json") == true
       assert {{moduleName}}.HeaderSelector.json_mime?("application/vnd.company+json") == true
+      assert {{moduleName}}.HeaderSelector.json_mime?("application/hal+json") == true
+    end
+
+    test "JSON media types are recognised and other media types are not" do
+      assert {{moduleName}}.HeaderSelector.json_mime?("application/json") == true
+      assert {{moduleName}}.HeaderSelector.json_mime?("application/json; charset=utf-8") == true
+      assert {{moduleName}}.HeaderSelector.json_mime?("application/vnd.api+json") == true
+      assert {{moduleName}}.HeaderSelector.json_mime?("application/xml") == false
+      assert {{moduleName}}.HeaderSelector.json_mime?("text/plain") == false
+      assert {{moduleName}}.HeaderSelector.json_mime?("") == false
+      assert {{moduleName}}.HeaderSelector.json_mime?("application/octet-stream") == false
       assert {{moduleName}}.HeaderSelector.json_mime?("application/hal+json") == true
     end
 

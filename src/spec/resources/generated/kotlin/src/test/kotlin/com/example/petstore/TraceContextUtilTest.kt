@@ -134,6 +134,25 @@ class TraceContextUtilTest {
         }
     }
 
+    @Test
+    @DisplayName("an operation called with no active span sends no traceparent even with a propagator set")
+    fun anOperationCalledWithNoActiveSpanSendsNoTraceparentEvenWithAPropagatorSet() {
+        withTracing { _ ->
+            // The span is started but never made current, so the call has no active span.
+            val span = GlobalOpenTelemetry.getTracer("trace-context-test").spanBuilder("request").startSpan()
+            val headers = mutableMapOf<String, String>()
+            try {
+                TraceContextUtil.injectTraceContext(headers)
+            } finally {
+                span.end()
+            }
+            assertNull(
+                headers["traceparent"],
+                "the registered propagator must read the span from the call context, not from its own",
+            )
+        }
+    }
+
     /**
      * Registers an OpenTelemetry SDK with the W3C trace-context propagator and
      * an in-memory exporter as the global instance, runs [body], then resets it.

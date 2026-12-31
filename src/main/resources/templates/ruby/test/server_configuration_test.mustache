@@ -6,6 +6,11 @@ require 'minitest/autorun'
 require '{{gemName}}'
 
 describe {{moduleName}}::ServerConfiguration do
+  it 'a server without a description is allowed' do
+    config = {{moduleName}}::ServerConfiguration.new(url_template: 'https://api.example.com')
+    _(config.description).must_be_nil
+  end
+
   # bhv: servers011
   it 'template without variables is returned unchanged' do
     config = {{moduleName}}::ServerConfiguration.new(url_template: 'https://api.example.com/v1')
@@ -258,4 +263,10 @@ describe {{moduleName}}::ServerConfiguration, 'variables are not shared with the
   end
 
 
+end
+
+describe {{moduleName}}::Servers, 'the generated server list' do
+  it 'the generated server list cannot be changed after creation' do
+    _({{moduleName}}::Servers::ALL).must_be :frozen?
+  end
 end

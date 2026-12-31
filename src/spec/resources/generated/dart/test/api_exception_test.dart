@@ -41,6 +41,40 @@ void main() {
     );
 
     test(
+      'an error from a response with no headers has an empty header collection rather than null',
+      () {
+        final error = ApiException.fromResponse(
+          400,
+          ResponseHeaders.empty,
+          '{"error":"bad"}',
+        );
+
+        expect(error, isA<BadRequestException>());
+        expect(error.responseHeaders, isNotNull);
+        expect(error.responseHeaders!.isEmpty, isTrue);
+      },
+    );
+
+    test(
+      'headers from a received response are copied onto the error raised for it',
+      () {
+        final error = ApiException.fromResponse(
+          400,
+          ResponseHeaders({
+            'content-type': ['application/json'],
+          }),
+          '{"error":"bad"}',
+        );
+
+        expect(error, isA<BadRequestException>());
+        expect(
+          error.responseHeaders!.value('content-type'),
+          equals('application/json'),
+        );
+      },
+    );
+
+    test(
       'an error with no headers and no body marks a transport failure with no response',
       tags: ['errors021'],
       () {
@@ -661,6 +695,23 @@ void main() {
 
   group('typed errors', () {
     test(
+      'a typed error gives access to its status and message through each level of its family',
+      () {
+        const error = BadRequestException(
+          message: 'bad request',
+          responseBody: '{}',
+        );
+        const ClientException client = error;
+        const ApiException api = client;
+
+        expect(api.statusCode, equals(400));
+        expect(api.message, equals('bad request'));
+        expect(client.statusCode, equals(400));
+        expect(error.message, equals('bad request'));
+      },
+    );
+
+    test(
       'an error is retryable exactly for the statuses the client retries',
       tags: ['errors201'],
       () {
@@ -940,6 +991,42 @@ void main() {
   });
 
   group('ApiException rendering', () {
+    test(
+      'a credential bearing header name is masked in any letter case and an ordinary name is not',
+      () {
+        const credentials = {
+          'Authorization': 'c-authorization',
+          'COOKIE': 'c-cookie',
+          'Proxy-Authorization': 'c-proxy-authorization',
+          'X-Tenant-Token': 'c-tenant-token',
+          'Api-Key': 'c-api-key',
+          'X-Client-Secret': 'c-client-secret',
+        };
+        const ordinary = {
+          'X-Trace': 'o-trace',
+          'Accept': 'o-accept',
+          'Content-Type': 'o-content-type',
+          'X-Request-ID': 'o-request-id',
+        };
+        final err = ApiException(
+          statusCode: 401,
+          message: 'denied',
+          responseHeaders: ResponseHeaders.fromMap({
+            ...credentials,
+            ...ordinary,
+          }),
+        );
+
+        final text = err.toString();
+        for (final value in credentials.values) {
+          expect(text, isNot(contains(value)), reason: value);
+        }
+        for (final value in ordinary.values) {
+          expect(text, contains(value), reason: value);
+        }
+      },
+    );
+
     test('renders the message status headers and body', tags: ['errors024'], () {
       final err = ApiException(
         statusCode: 404,
@@ -1113,6 +1200,25 @@ void main() {
         for (final leaked in ['t1', 't2', 't3']) {
           expect(text, isNot(contains(leaked)));
         }
+      },
+    );
+
+    test(
+      'a header name that no spec declares is not treated as credential-bearing',
+      () {
+        final err = ApiException(
+          statusCode: 401,
+          message: 'denied',
+          responseHeaders: ResponseHeaders.fromMap({
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'User-Agent': 'visible-agent',
+          }),
+        );
+        final text = err.toString();
+        expect(text, contains('"content-type":"application/json"'));
+        expect(text, contains('"accept":"application/json"'));
+        expect(text, contains('"user-agent":"visible-agent"'));
       },
     );
 
@@ -1515,6 +1621,41 @@ void main() {
     );
 
     test(
+      'a typed error is found by its client or server error family check',
+      () {
+        final typed = <int, ApiException>{
+          401: const UnauthorizedException(message: 'nope'),
+          403: const ForbiddenException(message: 'denied'),
+          409: const ConflictException(message: 'conflict'),
+          422: const UnprocessableEntityException(message: 'unprocessable'),
+        };
+        typed.forEach((status, err) {
+          expect(
+            err,
+            isA<ClientException>(),
+            reason: 'the $status error is a client error',
+          );
+          expect(err.statusCode, equals(status));
+        });
+      },
+    );
+
+    test('a not-found error is a client error and an API error', () {
+      const err = NotFoundException(message: 'missing');
+
+      expect(err, isA<ClientException>());
+      expect(err, isA<ApiException>());
+      expect(err.statusCode, equals(404));
+    });
+
+    test('a serialization error is not an API error', () {
+      const err = SerializationException('failed');
+
+      expect(err, isNot(isA<ApiException>()));
+      expect(err, isA<OpenAPIException>());
+    });
+
+    test(
       'a status outside a class range is not classified into that class',
       tags: ['errors096'],
       () {
@@ -1646,6 +1787,27 @@ void main() {
       ];
 
       expect(types, hasLength(17));
+    },
+  );
+
+  test(
+    'every SDK error including serialization network and OAuth errors is the root error',
+    () {
+      expect(SerializationException('bad'), isA<OpenAPIException>());
+      expect(NetworkException(message: 'down'), isA<OpenAPIException>());
+      expect(OAuth2TokenException('no token'), isA<OpenAPIException>());
+      expect(
+        ApiException.fromResponse(500, null, 'boom'),
+        isA<OpenAPIException>(),
+      );
+      expect(
+        ApiException.fromResponse(400, null, 'bad'),
+        allOf(isA<BadRequestException>(), isA<OpenAPIException>()),
+      );
+      expect(
+        ResponseTooLargeException(limit: 1, statusCode: 200),
+        isA<OpenAPIException>(),
+      );
     },
   );
 

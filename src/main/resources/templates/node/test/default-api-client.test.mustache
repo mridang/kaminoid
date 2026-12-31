@@ -5,6 +5,11 @@ import { DefaultApiClient as WebApiClient } from '../src/default-api-client.web{
 import { ApiException } from '../src/errors/api-exception{{importFileExtension}}';
 import { ClientException, NetworkException, NetworkTimeoutException } from '../src/errors/index{{importFileExtension}}';
 import { TransportOptions } from '../src/transport-options{{importFileExtension}}';
+import type { ApiClient, RequestOptions } from '../src/api-client{{importFileExtension}}';
+import { BaseApi } from '../src/api/base-api{{importFileExtension}}';
+import type { Authenticator } from '../src/auth/authenticator{{importFileExtension}}';
+import { BearerAuthenticator } from '../src/auth/bearer-authenticator{{importFileExtension}}';
+import { Configuration } from '../src/configuration{{importFileExtension}}';
 import { BodySource } from '../src/body-source{{importFileExtension}}';
 import { OAuth2TokenManager } from '../src/auth/oauth/oauth2-token-manager{{importFileExtension}}';
 import { OAuth2TokenException } from '../src/errors/oauth2-token-exception{{importFileExtension}}';
@@ -358,20 +363,13 @@ describe('DefaultApiClient', () => {
       await expect(
         manager.getAccessToken(`${chasmUrl}/test/echo`, { grant_type: 'client_credentials' })
       ).rejects.toBeInstanceOf(OAuth2TokenException);
-    }, 30000);
 
-    // bhv: langnode081
-    test('a self signed token endpoint is rejected when certificate verification stays on', async () => {
-      const chasmUrl = process.env['CHASM_HTTPS_URL']!;
-
-      // Default transport: verifySsl is ON. The self-signed chasm cert is
-      // not in the system trust store, so the token POST must fail at the
-      // TLS layer (a different error than the missing-access_token case
-      // above), confirming the auth path does not silently weaken TLS.
-      const manager = new OAuth2TokenManager();
-      manager.setApiClient(new DefaultApiClient());
-
-      const error = await manager
+      /* Verification is on by default. The self-signed certificate is not in the
+       * system trust store, so the token POST fails at the TLS layer, which is a
+       * different error than the missing access_token above. */
+      const verifying = new OAuth2TokenManager();
+      verifying.setApiClient(new DefaultApiClient());
+      const error = await verifying
         .getAccessToken(`${chasmUrl}/test/echo`, { grant_type: 'client_credentials' })
         .then(() => null, (e: unknown) => e);
       expect(error).not.toBeNull();
@@ -894,6 +892,25 @@ describe('DefaultApiClient redirect misc behaviours', () => {
     expect(calls[1].url).toBe('https://h.example.com/v1/items/1?page=2');
   });
 
+  it('a redirect whose location is absent, empty or unparseable comes back as the redirect response', async () => {
+    for (const location of [undefined, '', 'http://[bad']) {
+      let hops = 0;
+      global.fetch = (async () => {
+        hops++;
+        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+        if (location !== undefined) {
+          headers.Location = location;
+        }
+        return new Response('{"redirect":"empty"}', { status: 302, headers });
+      }) as unknown as typeof fetch;
+      const client = new DefaultApiClient(TransportOptions.builder().followRedirects(true).build());
+      const response = await client.sendRequest('GET', 'https://h.example.com/v1/pets/1?x=1', {}, null);
+      expect(response.statusCode).toBe(302);
+      expect(response.body).toBe('{"redirect":"empty"}');
+      expect(hops).toBe(1);
+    }
+  });
+
   // bhv: misc128
   it('a cross origin redirect never removes the proxy credential applied to every request', async () => {
     /* undici tunnels every http:// origin through CONNECT, so the proxy answers each
@@ -1199,5 +1216,145 @@ describe('HTTP/2', () => {
     // The portable (web) transport refuses it too, because the platform chooses its protocol.
     const portable = TransportOptions.builder().http1Only(true).build();
     expect(() => new WebApiClient(portable)).toThrow(TypeError);
+  });
+});
+
+/** An API group whose operation is chosen by the test. */
+class TransportProbeApi extends BaseApi {
+  constructor(apiClient: ApiClient, config: Configuration, authenticator: Authenticator) {
+    super(apiClient, config, authenticator);
+  }
+
+  send(
+    method: string,
+    path: string,
+    query: Record<string, unknown> = {},
+    headers: Record<string, string> = {},
+    body: unknown = null,
+    contentType = 'application/json',
+    options?: RequestOptions
+  ) {
+    return this.invokeApiForResult(
+      method, path, query, headers, body, ['application/json'], contentType, null,
+      undefined, false, undefined, '', options);
+  }
+}
+
+describe('DefaultApiClient built-in transports', () => {
+  test('every built in transport sends the same request line, headers and body for one call', async () => {
+    type Sent = { line: string; headers: http.IncomingHttpHeaders; body: string };
+    const sent: Sent[] = [];
+    const server = http.createServer((req, res) => {
+      const chunks: Buffer[] = [];
+      req.on('data', (chunk: Buffer) => chunks.push(chunk));
+      req.on('end', () => {
+        // Every multipart body has a boundary of its own.
+        const boundary = /boundary="?([^";]+)/.exec(req.headers['content-type'] ?? '')?.[1];
+        const masked = (text: string): string => (boundary === undefined ? text : text.replaceAll(boundary, 'boundary'));
+        sent.push({
+          line: `${req.method} ${req.url}`,
+          headers: { ...req.headers, 'content-type': masked(req.headers['content-type'] ?? '') },
+          body: masked(Buffer.concat(chunks).toString('latin1')),
+        });
+        res.writeHead(200, { 'Content-Type': 'text/plain' });
+        res.end('ok');
+      });
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const origin = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+
+    const run = async (client: DefaultApiClient | WebApiClient, options?: RequestOptions, query?: Record<string, unknown>): Promise<Sent[]> => {
+      const config = new Configuration({ baseUrl: origin, defaultQueryParams: query ?? {} });
+      const api = new TransportProbeApi(client, config, new BearerAuthenticator(origin, 'secret'));
+      sent.length = 0;
+      try {
+        await api.send('GET', "/a%2fb/\u00fc;x=1/it's", { q: ['a b', '\u00fc&=+'], n: 1 });
+        await api.send('POST', '/things', {}, { 'X-Extra': 'v' }, { name: '\u00fc' });
+        await api.send('POST', '/things');
+        await api.send('DELETE', '/things', {}, {}, null, 'application/json', options);
+        await api.send('PUT', '/things', {}, {}, BodySource.of(Buffer.from('whole')), 'application/octet-stream');
+        await api.send('PUT', '/things', {}, {}, BodySource.once(Readable.from([Buffer.from('one'), Buffer.from('two')])), 'application/octet-stream');
+        await api.send('PUT', '/things', {}, {}, { note: 'text', file: Buffer.from('content') }, 'multipart/form-data');
+        await expect(client.sendRequest('GET', 'ftp://127.0.0.1/things', {}, null)).rejects.toThrow(/ftp|fetch failed/i);
+      } finally {
+        await client.close();
+      }
+      // The platform picks the encodings that it can decode, so only that header may differ.
+      return sent.map(({ headers, ...rest }) => ({ ...rest, headers: { ...headers, 'accept-encoding': undefined } }));
+    };
+
+    try {
+      const plain = TransportOptions.builder().maxRetries(0).build();
+      const byDefault = await run(new DefaultApiClient(plain));
+      expect(byDefault).toHaveLength(7);
+      expect(await run(new WebApiClient(plain))).toEqual(byDefault);
+
+      const cleared = TransportOptions.builder().maxRetries(0).userAgent(null).build();
+      expect(await run(new WebApiClient(cleared))).toEqual(await run(new DefaultApiClient(cleared)));
+
+      const controlled = TransportOptions.builder()
+        .maxRetries(0)
+        .defaultHeader('X-Team', 'core')
+        .attemptHeader('X-Attempt')
+        .compressRequests(true)
+        .build();
+      const omitting = { omitHeaders: ['x-team'] };
+      const withControls = await run(new DefaultApiClient(controlled), omitting, { tenant: 'one' });
+      expect(await run(new WebApiClient(controlled), omitting, { tenant: 'one' })).toEqual(withControls);
+      expect(withControls.map(({ headers }) => headers['x-team'] === 'core')).toEqual([true, true, true, false, true, true, true]);
+      expect(withControls.every(({ headers }) => headers['x-attempt'] === '1')).toBe(true);
+      expect(withControls[1]!.headers['content-encoding']).toBe('gzip');
+      expect(withControls.every(({ line }) => line.endsWith('tenant=one'))).toBe(true);
+    } finally {
+      server.closeAllConnections();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+});
+
+/** The messages of an error and of every error that caused it. */
+function causesOf(error: unknown): string {
+  // Read by shape: an error that Node raises is of another realm than the one of the test.
+  const { message, cause } = error as Error;
+  return cause == null ? message : `${message}\n${causesOf(cause)}`;
+}
+
+describe('DefaultApiClient server certificates and proxy', () => {
+  test('server certificates are verified and requests go through the configured proxy', async () => {
+    const chasmUrl = process.env['CHASM_HTTPS_URL']!;
+    const internalUrl = process.env['CHASM_INTERNAL_HTTP_URL']!;
+    const proxyHostPort = process.env['PROXY_AUTH_HOST_PORT']!;
+    const caCertPath = process.env['CA_CERT_PATH']!;
+
+    const trusted = new DefaultApiClient(TransportOptions.builder().verifySsl(true).caCertPath(caCertPath).build());
+    const unchecked = new DefaultApiClient(TransportOptions.builder().verifySsl(false).build());
+    const untrusted = new DefaultApiClient(TransportOptions.builder().maxRetries(2).build());
+    const proxied = new DefaultApiClient(
+      TransportOptions.builder().proxy(`http://user:pass@${proxyHostPort}`).build(),
+    );
+    const refusing = new DefaultApiClient(
+      TransportOptions.builder().proxy(`http://${proxyHostPort}`).maxRetries(0).build(),
+    );
+    try {
+      expect((await trusted.sendRequest('GET', `${chasmUrl}/test/echo`, {}, null)).statusCode).toBe(200);
+      expect((await unchecked.sendRequest('GET', `${chasmUrl}/test/echo`, {}, null)).statusCode).toBe(200);
+      const unverified = await untrusted.sendRequest('GET', `${chasmUrl}/test/echo`, {}, null).then(
+        () => null,
+        (e: unknown) => e,
+      );
+      expect(unverified).toBeInstanceOf(NetworkException);
+      expect(causesOf(unverified)).toMatch(/certificate/i);
+      expect((await proxied.sendRequest('GET', `${internalUrl}/test/echo`, {}, null)).statusCode).toBe(200);
+      const refused = await refusing.sendRequest('GET', `${internalUrl}/test/echo`, {}, null).then(
+        () => null,
+        (e: unknown) => e,
+      );
+      expect(refused).toBeInstanceOf(ApiException);
+      expect((refused as ApiException).statusCode).toBe(407);
+    } finally {
+      for (const client of [trusted, unchecked, untrusted, proxied, refusing]) {
+        await client.close();
+      }
+    }
   });
 });

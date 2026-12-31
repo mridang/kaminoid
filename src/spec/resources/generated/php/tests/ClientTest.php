@@ -1050,6 +1050,21 @@ test('no two security schemes share a credential environment variable', function
     expect(array_unique($strings))->toBe($strings);
 })->group('merged248');
 
+test('each security scheme credential is optional and is passed only by its name', function (): void {
+    $parameters = [];
+    foreach ((new \ReflectionMethod(Client::class, '__construct'))->getParameters() as $parameter) {
+        $parameters[$parameter->getName()] = $parameter;
+    }
+    /* PHP has no keyword-only parameter: every one accepts its name, which has to exist as documented. */
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    foreach (['petStoreBasic', 'adminBasic', 'archiveDigest', 'petStoreBearer', 'serviceToken', 'apiKeyHeader', 'internalApiKey', 'apiKeyQuery', 'sessionCookie', 'apiKey', 'machineAuth', 'legacyAuth', 'userAuth', 'browserAuth', 'deviceAuth', 'adoptionAuth', 'pkceAuth', 'adoptionClientAuth', 'ssoAuth', 'partnerAuth', ] as $name) {
+        expect($parameters)->toHaveKey($name);
+        expect($parameters[$name]->isOptional())->toBeTrue();
+        expect($parameters[$name]->getDefaultValue())->toBeNull();
+    }
+    expect($parameters['authenticator']->getDefaultValue())->toBeNull();
+});
+
 test('a credential keyed to a scheme the API does not declare is refused when the client is built', function (): void {
     $credential = new BearerAuthenticator('/api/v3', 'tok');
 
@@ -1511,6 +1526,63 @@ test('the generated readme documents schema constraints and cancellation', funct
     expect($readme)->toContain('### Cancellation');
 })->group('merged282');
 
+test('the makefile test target also runs the hand written spec directory', function (): void {
+    $phpunit = (string) file_get_contents(__DIR__ . '/../phpunit.xml');
+    $makefile = (string) file_get_contents(__DIR__ . '/../Makefile');
+
+    expect($phpunit)->toContain('<directory suffix="Test.php">spec</directory>');
+    expect(preg_match('/^test: install\n\tvendor\/bin\/pest --testdox --parallel\n/m', $makefile))->toBe(1);
+});
+
+test('the install command in the skills guide uses the manifest package name', function (): void {
+    /** @var array{name: string} $manifest */
+    $manifest = json_decode((string) file_get_contents(__DIR__ . '/../composer.json'), true);
+    $skills = (string) file_get_contents(__DIR__ . '/../SKILLS.md');
+
+    expect($skills)->toContain("composer require {$manifest['name']}\n");
+});
+
+test('the readme describes the supported features before its not supported section', function (): void {
+    $readme = (string) file_get_contents(__DIR__ . '/../README.md');
+    $notSupported = (int) strpos($readme, '## Not supported');
+
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    foreach (['### Custom HTTP client', '### Raw responses', '### Cancellation', '### Closing the client'] as $heading) {
+        $position = strpos($readme, $heading);
+        expect($position !== false && $position < $notSupported)->toBeTrue();
+    }
+});
+
+test('the readme lists xml bodies link objects and mutual tls as not supported', function (): void {
+    $readme = (string) file_get_contents(__DIR__ . '/../README.md');
+    $notSupported = (int) strpos($readme, '## Not supported');
+
+    foreach (['### XML bodies', '### Link Objects', '### Mutual TLS'] as $heading) {
+        $position = strpos($readme, $heading);
+        expect($position !== false && $position > $notSupported)->toBeTrue();
+    }
+});
+
+test('the README lint note names only the linters the config runs', function (): void {
+    $readme = (string) file_get_contents(__DIR__ . '/../README.md');
+    $ruleset = (string) file_get_contents(__DIR__ . '/../phpcs.xml');
+
+    expect($readme)->toContain("# Linter — PHP_CodeSniffer (PSR-12)\nvendor/bin/phpcs\n");
+    expect($ruleset)->toContain('<rule ref="PSR12">');
+    foreach (['php-cs-fixer', 'psalm', 'phpmd', 'phan'] as $notRun) {
+        expect(stripos($readme, $notRun))->toBeFalse();
+    }
+});
+
+test('the README lint command checks the generated sources', function (): void {
+    $readme = (string) file_get_contents(__DIR__ . '/../README.md');
+    $ruleset = (string) file_get_contents(__DIR__ . '/../phpcs.xml');
+
+    expect($readme)->toContain("\nvendor/bin/phpcs\n");
+    expect($ruleset)->toContain('<file>.</file>');
+    expect($ruleset)->not->toContain('<exclude-pattern>lib');
+});
+
 test('the generated usage notes import only from the published package', function (): void {
     $readme = (string) file_get_contents(__DIR__ . '/../README.md');
 
@@ -1563,6 +1635,16 @@ test('the error handling example ends with the base error arm.', function (): vo
     expect(preg_match_all('/catch \((\w+) \$e\)/', $section, $arms))->toBeGreaterThan(0);
     expect(end($arms[1]))->toBe('OpenAPIException');
 })->group('merged269');
+
+test('an invalid per call timeout retry count or header set is refused with an argument error', function (): void {
+    foreach ([0, -5] as $timeout) {
+        expect(fn () => new RequestOptions(timeout: $timeout))
+            /* phpcs:ignore Generic.Files.LineLength.TooLong */
+            ->toThrow(\InvalidArgumentException::class, "Invalid timeout: must be a positive number of milliseconds (got $timeout)");
+    }
+    expect(fn () => new RequestOptions(maxRetries: -1))
+        ->toThrow(\InvalidArgumentException::class, 'Invalid maxRetries: must be a non-negative integer (got -1)');
+});
 
 test('text xml and javascript content types are text while pdf and png are not', function (): void {
     foreach (['text/plain', 'text/xml', 'application/xml', 'application/javascript'] as $text) {
@@ -1617,3 +1699,13 @@ test('the error handling example parses as written.', function (): void {
     unlink($file);
     expect($status)->toBe(0);
 })->group('merged272');
+
+test('the generated server list cannot be changed after creation', function (): void {
+    $servers = Servers::all();
+
+    $edited = Servers::all();
+    $edited[] = $edited[0];
+    unset($edited[0]);
+
+    expect(Servers::all())->toEqual($servers);
+});

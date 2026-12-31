@@ -10,6 +10,11 @@ describe 'Metadata' do
     _(metadata.created_at).must_equal(Time.utc(2024, 1, 15, 10, 0, 0))
   end
 
+  it 'additional properties given when a model is built are read back unchanged by key' do
+    metadata = Petstore::Client::Models::Metadata.new(additional_properties: { 'k' => 'v' })
+    _(metadata.additional_properties).must_equal({ 'k' => 'v' })
+  end
+
   # bhv: misc093
   it 'additional properties with numeric names are written as members beside the named fields' do
     metadata = Petstore::Client::Models::Metadata.new(additional_properties: { '0' => 'x', '1' => 'y' })
@@ -22,6 +27,13 @@ describe 'Metadata' do
 
     _(metadata.created_at).must_be_nil
     _(metadata.additional_properties).must_equal({ 'CreatedAt' => '2024-01-15T10:00:00Z' })
+  end
+
+  it 'an additional property named like an unset declared property is not written' do
+    metadata = Petstore::Client::Models::Metadata.new(additional_properties: { 'createdAt' => 'ignored', 'region' => 'eu' })
+
+    _(JSON.parse(Petstore::Client::ObjectSerializer.serialize(metadata))).must_equal({ 'region' => 'eu' })
+    _(Petstore::Client::ObjectSerializer.deserialize('{"region":"eu"}', 'Metadata').additional_properties).must_equal({ 'region' => 'eu' })
   end
 
   # bhv: models008
@@ -119,6 +131,19 @@ describe 'Metadata', 'typed additional properties' do
     _(metadata.additional_properties).must_be_kind_of(Hash)
     _(metadata.additional_properties['customField']).must_be_kind_of(String)
     _(Petstore::Client::Models::Metadata::ADDITIONAL_PROPERTIES_TYPE).must_equal('String')
+    built = Petstore::Client::Models::Metadata.new(additional_properties: { 'foo' => 'a', 'bar' => 'b' })
+    _(built.additional_properties).must_equal({ 'foo' => 'a', 'bar' => 'b' })
+  end
+
+  it 'additional property re serializes at the top level not nested' do
+    metadata = Petstore::Client::Models::Metadata.new(created_at: Time.utc(2024, 1, 1), additional_properties: { 'foo' => 1 })
+    wire = JSON.parse(Petstore::Client::ObjectSerializer.serialize(metadata))
+    _(wire.keys.sort).must_equal %w[createdAt foo]
+    _(wire).wont_include 'additional_properties'
+    _(wire).wont_include 'additionalProperties'
+    empty = JSON.parse(Petstore::Client::ObjectSerializer.serialize(Petstore::Client::Models::Metadata.new))
+    _(empty).wont_include 'additional_properties'
+    _(empty).wont_include 'additionalProperties'
   end
 
   # bhv: models704
@@ -316,7 +341,7 @@ describe 'gem manifest' do
   # default gem that Ruby may unbundle from the standard library. It must be
   # declared explicitly so the gem keeps working once it is removed.
   # bhv: langruby043
-  it 'the runtimes default gems are declared in the gemspec' do
+  it 'every runtime library the generated code uses is declared in the package manifest' do
     gemspec_path = File.join(File.expand_path('..', File.dirname(__FILE__)), 'petstore_client.gemspec')
     _(File.exist?(gemspec_path)).must_equal(true)
 
@@ -336,7 +361,7 @@ describe 'gem manifest' do
   # set-gem-shadows-core: Set is core since Ruby 3.2, so the gemspec must not
   # pull in the set gem, which would shadow the core class on Ruby 4.0.
   # bhv: langruby101
-  it 'the set gem is not a dependency because Set is core' do
+  it 'the manifest declares no dependency on a package the standard library already provides' do
     gemspec_path = File.join(File.expand_path('..', File.dirname(__FILE__)), 'petstore_client.gemspec')
 
     spec = Gem::Specification.load(gemspec_path)
@@ -390,6 +415,14 @@ describe 'Metadata', 'copy, equality and enum contract' do
     _(original.with(additional_properties: { 'a' => 'b' }).created_at).must_equal(original.created_at)
   end
 
+  it 'a copy keeps an omitted optional field and clears it when null is passed' do
+    leaf = Petstore::Client::Models::TreeNode.new(value: 'leaf')
+    original = Petstore::Client::Models::TreeNode.new(value: 'root', child: leaf)
+
+    _(original.with(value: 'renamed').child.value).must_equal('leaf')
+    _(original.with(child: nil).child).must_be_nil
+  end
+
   # bhv: models017
   it 'a copy can set or clear an optional field and the original model keeps its value' do
     first = Time.utc(2024, 1, 1, 0, 0, 0)
@@ -412,6 +445,16 @@ describe 'Metadata', 'copy, equality and enum contract' do
     same = Petstore::Client::Models::Metadata.new(created_at: Time.utc(2024, 1, 1))
 
     _(Set.new([first, same]).size).must_equal(1)
+  end
+
+  it 'dictionaries with the same entries in another key order compare and hash equal' do
+    a = Petstore::Client::ObjectSerializer.deserialize('{"k":1,"s":"v"}', 'Freeform')
+    b = Petstore::Client::ObjectSerializer.deserialize('{"s":"v","k":1}', 'Freeform')
+    c = Petstore::Client::ObjectSerializer.deserialize('{"k":2,"s":"v"}', 'Freeform')
+
+    _(a).must_equal b
+    _(a).wont_equal c
+    _(a.hash).must_equal b.hash
   end
 
   # bhv: serialization101
@@ -476,6 +519,13 @@ describe 'Metadata', 'copies and equality' do
 
     _(copy.additional_properties).must_equal({ 'customField' => 'a' })
     _(copy).must_equal(original)
+
+    metadata = Petstore::Client::Models::Metadata.new(created_at: nil, additional_properties: { 'k' => 'v' })
+    _(metadata.additional_properties['k']).must_equal 'v'
+
+    copied = metadata.with(created_at: nil)
+    _(copied.additional_properties['k']).must_equal 'v'
+    _(copied).must_equal metadata
   end
 
   # bhv: misc146
@@ -564,6 +614,15 @@ describe 'Metadata', 'copies and equality' do
     root = File.expand_path('..', File.dirname(__FILE__))
     spec = Gem::Specification.load(File.join(root, 'petstore_client.gemspec'))
     _(spec.authors).wont_be_empty
+  end
+
+  it "the hand written spec directory is compiled, run and linted by the project's own build" do
+    root = File.expand_path('..', File.dirname(__FILE__))
+    _(Dir.exist?(File.join(root, 'spec'))).must_equal true
+    rakefile = File.read(File.join(root, 'Rakefile'))
+    _(rakefile).must_include "t.libs << 'test' << 'spec'"
+    _(rakefile).must_include 't.pattern = %w[test/**/*_test.rb spec/**/*_spec.rb]'
+    _(File.read(File.join(root, '.rubocop.yml'))).wont_include 'Exclude'
   end
 
   # bhv: merged295

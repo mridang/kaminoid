@@ -14,6 +14,7 @@ package petstore_test
 import (
 	"context"
 	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -512,5 +513,17 @@ func TestConfiguration_PassingNullToTheBuilderClearsTheCallHook(t *testing.T) {
 	cleared := petstore.NewConfigurationBuilder().CallHook(hook).CallHook(nil).Build()
 	if cleared.CallHook() != nil {
 		t.Error("expected passing nil to the builder to clear the call hook")
+	}
+}
+
+// The builder takes a CallHook, so the compiler refuses a value that has no Start method.
+func TestConfiguration_TheConfigurationBuilderRefusesACallHookThatCannotStartACall(t *testing.T) {
+	t.Parallel()
+	accepted := reflect.TypeOf((*petstore.ConfigurationBuilder).CallHook).In(1)
+	if accepted != reflect.TypeFor[petstore.CallHook]() {
+		t.Fatalf("expected the builder to take a CallHook, got %s", accepted)
+	}
+	if _, ok := accepted.MethodByName("Start"); !ok || reflect.TypeFor[struct{}]().AssignableTo(accepted) {
+		t.Errorf("expected a value without a Start method to be refused by %s", accepted)
 	}
 }

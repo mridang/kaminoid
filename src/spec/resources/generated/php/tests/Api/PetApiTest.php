@@ -65,6 +65,7 @@ use PetstoreClient\Errors\ForbiddenException;
 use PetstoreClient\Errors\UnauthorizedException;
 use PetstoreClient\Errors\UnprocessableEntityException;
 use PetstoreClient\Errors\NotFoundException;
+use PetstoreClient\Models\Category;
 use PetstoreClient\Errors\BadGatewayException;
 use PetstoreClient\Errors\ServerException;
 use PetstoreClient\Models\ApiResponse as ApiResponseModel;
@@ -94,7 +95,7 @@ function newPetApiForMock(int $statusCode, string $requestContentType, string $b
 }
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
-test('data methods declare the languages native return type rather than a generic one', function (string $method, string $expected): void {
+test('a JSON response body is deserialized into the declared return type', function (string $method, string $expected): void {
     $returnType = (new \ReflectionMethod(PetApi::class, $method))->getReturnType();
     expect($returnType)->toBeInstanceOf(\ReflectionNamedType::class);
     assert($returnType instanceof \ReflectionNamedType);
@@ -106,6 +107,33 @@ test('data methods declare the languages native return type rather than a generi
     ['downloadPetDocument', ByteStream::class],
     ['deletePet', 'void'],
 ]);
+
+test('a binary download declares a byte stream as its result type', function (string $method): void {
+    $returnType = (new \ReflectionMethod(PetApi::class, $method))->getReturnType();
+    assert($returnType instanceof \ReflectionNamedType);
+    expect($returnType->getName())->toBe(ByteStream::class);
+
+    $withHttpInfo = new \ReflectionMethod(PetApi::class, $method . 'WithHttpInfo');
+    expect((string) $withHttpInfo->getDocComment())->toContain('@return ApiResult<ByteStream>');
+})->with(['getPetAvatar', 'downloadPetDocument', 'getPetPhoto']);
+
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
+test('a body that cannot be serialized is refused before sending and the error never quotes its values', function (): void {
+    $client = new CapturingApiClient();
+    $api = new PetApi(apiClient: $client, config: new Configuration('http://localhost'));
+    $pet = new Pet(name: 'secret-value', photoUrls: new \Ds\Set([]), weightKg: \NAN);
+    $refused = null;
+
+    try {
+        $api->addPet($pet);
+    } catch (SerializationException $e) {
+        $refused = $e;
+    }
+
+    expect($refused)->toBeInstanceOf(SerializationException::class);
+    expect((string) $refused?->getMessage())->not->toContain('secret-value');
+    expect($client->capturedUrl)->toBe('');
+});
 
 test('no operation options object offers a per call authenticator', function (): void {
     $rows = [
@@ -234,6 +262,72 @@ test('get pet passport with http info returns the full result with its status co
     expect($result->statusCode)->toBe(200);
     expect($result->data)->toBeInstanceOf(PetPassport::class);
 })->group('operations054');
+
+test('a required path parameter is marked as required in the operation\'s documentation', function (): void {
+    foreach (['getPetSummary', 'getPetSummaryWithHttpInfo'] as $method) {
+        $doc = (string) (new \ReflectionMethod(PetApi::class, $method))->getDocComment();
+
+        expect($doc)->toContain('@param \DateTime $asOf Summary date, sent as a matrix-style path segment (required)');
+    }
+});
+
+test('operation prose is the doc comment directly attached to the operation method', function (): void {
+    $expected = [
+        'addPet' => 'Add a new pet to the store',
+        'getPetById' => 'Find pet by ID',
+        'findPetsByStatus' => 'Finds Pets by status',
+    ];
+    foreach ($expected as $method => $prose) {
+        $doc = (string) (new \ReflectionMethod(PetApi::class, $method))->getDocComment();
+        expect($doc)->toMatch('~^/\*\*\s+\* ' . $prose . '\R~');
+    }
+});
+
+test('operation prose is the doc comment directly attached to the operation', function (): void {
+    $files = glob(dirname((string) (new \ReflectionClass(PetApi::class))->getFileName()) . '/*.php') ?: [];
+
+    expect($files)->not->toBeEmpty();
+    foreach ($files as $file) {
+        /* The doc comment above the namespace belongs to the file, not to an operation. */
+        $source = (string) strstr((string) file_get_contents($file), "
+namespace ");
+        $lines = array_map(trim(...), explode("
+", $source));
+        foreach (array_slice($lines, 0, -1) as $index => $line) {
+            if ($line === '*/') {
+                /* phpcs:ignore Generic.Files.LineLength.TooLong */
+                expect($lines[$index + 1])->not->toBe('', basename($file) . ': a doc comment is followed by a blank line');
+            }
+            if (str_starts_with($line, '#[')) {
+                expect($lines[$index + 1])->not->toStartWith('/**');
+            }
+        }
+    }
+});
+
+test('the plain and the WithHttpInfo variant of an operation call the hook once each', function (): void {
+    $hook = new RecordingCallHook();
+    $config = Configuration::builder()
+        ->baseUrl('http://localhost:4010')
+        ->callHook($hook)
+        ->build();
+    $api = new PetApi(apiClient: new PetMockApiClient(200, '[]', 'application/json'), config: $config);
+
+    $api->findPetsByStatus(new FindPetsByStatusOptions('available'));
+    expect($hook->infos)->toHaveCount(1);
+    expect($hook->infos[0]->operationId)->toBe('findPetsByStatus');
+    expect($hook->infos[0]->urlTemplate)->toBe('/pet/findByStatus');
+    expect($hook->infos[0]->method)->toBe('GET');
+    expect($hook->infos[0]->url)->toBe('http://localhost:4010/pet/findByStatus');
+    expect($hook->outcomes)->toHaveCount(1);
+    expect($hook->outcomes[0]->statusCode)->toBe(200);
+
+    $api->findPetsByStatusWithHttpInfo(new FindPetsByStatusOptions('available'));
+    expect($hook->infos)->toHaveCount(2);
+    expect($hook->infos[1]->operationId)->toBe('findPetsByStatus');
+    expect($hook->outcomes)->toHaveCount(2);
+    expect($hook->outcomes[1]->statusCode)->toBe(200);
+});
 
 test('finding pets by status returns the matching pets', function (): void {
     $result = $this->api->findPetsByStatus(new FindPetsByStatusOptions('available'));
@@ -422,6 +516,27 @@ test('a call without a per call Accept sends every declared media type in order'
     expect($accepts)->toBe(['image/jpeg, image/png, application/json']);
 })->group('operations503');
 
+test('an operation takes no base URL argument of its own', function (): void {
+    foreach (['findPetsByStatus', 'findPetsByStatusWithHttpInfo'] as $operation) {
+        $parameters = (new \ReflectionMethod(PetApi::class, $operation))->getParameters();
+        $names = array_map(static fn (\ReflectionParameter $parameter): string => $parameter->getName(), $parameters);
+        expect($names)->not->toContain('baseUrl');
+    }
+});
+
+test('a request to the multi-server operation goes to the chosen regional server', function (): void {
+    $client = new CapturingApiClient();
+    $api = new PetApi($client, Configuration::builder()->baseUrl('http://localhost')->build());
+
+    try {
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
+        $api->getMultiServerPetInfo(7, new GetMultiServerPetInfoServerRegional(GetMultiServerPetInfoServerRegionalRegion::from('ap')));
+    } catch (\Exception) {
+        // The capturing client answers with an empty body; only the request URL matters here.
+    }
+    expect($client->capturedUrl)->toBe('https://ap.example.com/v1/pet/7/multi');
+});
+
 test('get external pet info uses the per operation server', function (): void {
     // The operation declares its own server. The client below sends every
     // request for that server to the mock server instead, and records the URL
@@ -535,6 +650,21 @@ test('get pet tag uses the matrix and label path styles', function (): void {
 
     expect($captured->url)->toBe('http://api.invalid/pet/;petId=5/tag/.cute');
 })->group('operations060');
+
+test('a path value containing replacement patterns is inserted literally', function (): void {
+    foreach (['a$&b', 'US$$', "x$'y", '$1'] as $name) {
+        [$api, $captured] = newBodyCapturingPetApi();
+
+        try {
+            $options = new GetPetByNameOptions(category: 'sample', xCorrelationId: 'sample-correlation');
+            $api->getPetByName($name, $options);
+        } catch (\Throwable) {
+            // Only the captured URL matters here.
+        }
+
+        expect($captured->url)->toContain('/pet/byName/' . $name . '?');
+    }
+});
 
 test('get pet tag sends object valued query and header parameters in their styles', function (): void {
     [$api, $captured] = newBodyCapturingPetApi();
@@ -825,7 +955,7 @@ test('a space in a form value encodes as plus', function (): void {
  * value carries a non-midnight time-of-day and a non-UTC offset so that any
  * leak of the time component (or an offset-shifted day) fails the assertion. */
 
-test('a date only query parameter is sent without a time component', function (): void {
+test('a date only parameter is sent as a bare date in form query header and path positions', function (): void {
     [$api, $captured] = newBodyCapturingPetApi();
 
     try {
@@ -842,6 +972,18 @@ test('a date only query parameter is sent without a time component', function ()
     expect($captured->url)->not->toContain('bornAfter=2024-01-01%20');
     expect($captured->url)->not->toContain('10:30');
     expect($captured->url)->not->toContain('10%3A30');
+
+    [$api, $captured] = newBodyCapturingPetApi();
+
+    $api->setPetPreferences(1, new SetPetPreferencesOptions(
+        nickname: 'Rex',
+        renewalDate: new \DateTime('2024-01-01T10:30:45+00:00'),
+    ));
+
+    expect($captured->body)->toContain('renewalDate=2024-01-01');
+    expect($captured->body)->not->toContain('renewalDate=2024-01-01T');
+    expect($captured->body)->not->toContain('renewalDate=2024-01-01+');
+    expect($captured->body)->not->toContain('10%3A30');
 })->group('langphp029');
 
 test('date format query and header parameters serialize as YYYY MM DD', function (): void {
@@ -860,20 +1002,6 @@ test('date format query and header parameters serialize as YYYY MM DD', function
     expect($headers)->toHaveKey('report-date');
     expect($headers['report-date'])->toBe('2024-01-01');
 })->group('operations069');
-
-test('a date only parameter is sent as a bare date in form query header and path positions', function (): void {
-    [$api, $captured] = newBodyCapturingPetApi();
-
-    $api->setPetPreferences(1, new SetPetPreferencesOptions(
-        nickname: 'Rex',
-        renewalDate: new \DateTime('2024-01-01T10:30:45+00:00'),
-    ));
-
-    expect($captured->body)->toContain('renewalDate=2024-01-01');
-    expect($captured->body)->not->toContain('renewalDate=2024-01-01T');
-    expect($captured->body)->not->toContain('renewalDate=2024-01-01+');
-    expect($captured->body)->not->toContain('10%3A30');
-})->group('operations162');
 
 test('a date time form field is serialised in its canonical form', function (): void {
     [$api, $captured] = newBodyCapturingPetApi();
@@ -1305,6 +1433,21 @@ test('error handling returns a not found error for a missing pet', function (): 
     expect(fn () => $api->getPetById(99999))->toThrow(NotFoundException::class);
 })->group('operations037');
 
+test('the error of a refused operation call decodes its body into the requested type', function (): void {
+    $api = newPetApiForMock(404, 'application/json', '{"id":1,"name":"missing"}');
+
+    try {
+        $api->getPetById(1);
+        test()->fail('Expected NotFoundException');
+    } catch (NotFoundException $err) {
+        $payload = $err->getTypedErrorBody(Category::class);
+        expect($payload)->toBeInstanceOf(Category::class);
+        assert($payload instanceof Category);
+        expect($payload->id)->toBe(1);
+        expect($payload->name)->toBe('missing');
+    }
+});
+
 test('error handling raises the server error for a failing pet call', function (): void {
     $api = newPetApiForMock(500, 'application/json', '{"message":"Internal server error"}');
 
@@ -1402,6 +1545,13 @@ test('a binary result keeps the bytes of a JSON body and only a JSON string is b
             ->toBe(str_starts_with($body, '"') ? 'test' : $body);
     }
 })->group('serialization860');
+
+test('a binary result keeps the bytes of any JSON body that is not a string', function (): void {
+    foreach (['{"id":7}', "  \n[1,2]", '5', 'true', 'null'] as $body) {
+        expect(newPetApiForMock(200, 'application/json', $body)->getPetAvatarThumbnail(1))->toBe($body);
+    }
+    expect(newPetApiForMock(200, 'application/json', '"aGVsbG8="')->getPetAvatarThumbnail(1))->toBe('hello');
+});
 
 test('a multipart file part is streamed from a single-use source', function (): void {
     $size = 3 * 1024 * 1024;
@@ -2370,6 +2520,32 @@ function photolessPet(string $name): Pet
 {
     return new Pet(name: $name, photoUrls: new \Ds\Set());
 }
+
+test('an operation accepts per call request options alongside its other arguments', function (): void {
+    $options = new GetPetByIdOptions(timeout: 5, headers: ['X-A' => '1'], maxRetries: 0);
+
+    expect([$options->timeout, $options->maxRetries])->toBe([5, 0]);
+    expect($options->headers['X-A'] ?? null)->toBe('1');
+    expect((new GetPetByIdOptions())->timeout)->toBeNull();
+});
+
+test('a request opting out of default headers sends none and the next request sends them again', function (): void {
+    $server = recordPets(200);
+    $transport = TransportOptions::builder()
+        ->defaultHeader('X-Transport', 't')
+        ->build();
+    $api = new PetApi(
+        new DefaultApiClient($transport),
+        new Configuration($server->url('/v1')),
+        new BearerAuthenticator($server->url('/v1'), 't0')
+    );
+
+    $api->getPetById(7, options: new GetPetByIdOptions(omitHeaders: ['x-TRANSPORT']));
+    expect($server->header('X-Transport', 0))->toBeNull();
+
+    $api->getPetById(7);
+    expect($server->header('X-Transport', 1))->toBe('t');
+});
 
 test('a default header that the call leaves out does not hold back the attempt number', function (): void {
     $server = recordPets(503);

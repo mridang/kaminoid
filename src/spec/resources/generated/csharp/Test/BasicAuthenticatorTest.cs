@@ -134,6 +134,34 @@ public class BasicAuthenticatorTest
         Assert.Contains("***", repr, StringComparison.Ordinal);
     }
 
+    [Fact(DisplayName = "a refused basic credential names the username or password in its error")]
+    public void ARefusedBasicCredentialNamesTheUsernameOrPasswordInItsError()
+    {
+        var crlf = Assert.Throws<ArgumentException>(() =>
+            new BasicAuthenticator("https://api.example.com", "alice\r\n", "s3cret")
+        );
+        Assert.Equal(
+            "Basic auth username must not contain CR, LF, or NUL characters (Parameter 'username')",
+            crlf.Message
+        );
+
+        var colon = Assert.Throws<ArgumentException>(() =>
+            new BasicAuthenticator("https://api.example.com", "ali:ce", "s3cret")
+        );
+        Assert.Equal(
+            "Basic auth username must not contain ':' (RFC 7617 §2) (Parameter 'username')",
+            colon.Message
+        );
+
+        var password = Assert.Throws<ArgumentException>(() =>
+            new BasicAuthenticator("https://api.example.com", "alice", "s3c\nret")
+        );
+        Assert.Equal(
+            "Basic auth password must not contain CR, LF, or NUL characters (Parameter 'password')",
+            password.Message
+        );
+    }
+
     [Fact(DisplayName = "a basic password may contain a colon")]
     [Trait("bhv", "authbasic018")]
     public void ABasicPasswordMayContainAColon()

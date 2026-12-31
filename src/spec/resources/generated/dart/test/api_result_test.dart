@@ -69,6 +69,21 @@ void main() {
       },
     );
 
+    test('an API result exposes the deserialized model as its data', () {
+      const pet = Pet(id: 7, name: 'rex', photoUrls: {});
+      final result = ApiResult<Pet>(
+        statusCode: 201,
+        data: pet,
+        rawBody: '',
+        headers: ResponseHeaders.fromMap({'Location': '/resources/7'}),
+      );
+
+      expect(result.statusCode, equals(201));
+      expect(result.data?.id, equals(7));
+      expect(result.data?.name, equals('rex'));
+      expect(result.headers.value('Location'), equals('/resources/7'));
+    });
+
     test(
       'the headers of an API result are a read only copy taken when the result is built',
       tags: ['results006'],
@@ -141,5 +156,23 @@ void main() {
         expect(result.headers.values('x-a'), equals(['one']));
       },
     );
+
+    test('building a result leaves the caller\'s own header map unchanged', () {
+      final headers = {
+        'Content-Type': ['application/json'],
+      };
+      final result = ApiResult<void>(
+        statusCode: 200,
+        data: null,
+        rawBody: '',
+        headers: ResponseHeaders(headers),
+      );
+
+      headers['x-added'] = ['late'];
+
+      expect(headers.containsKey('x-added'), isTrue);
+      expect(result.headers.names, equals(['content-type']));
+      expect(result.headers.value('x-added'), isNull);
+    });
   });
 }

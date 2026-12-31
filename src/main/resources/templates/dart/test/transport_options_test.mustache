@@ -1,5 +1,7 @@
 {{>api_info}}
 {{#dartTests}}
+import 'dart:io' as io;
+
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:test/test.dart';
@@ -74,6 +76,13 @@ void main() {
       expect(TransportOptionsBuilder().httpClient(custom).build().httpClient, same(custom));
     });
 
+    test('a caller connection setting is accepted when no proxy or tls setting is configured', () {
+      final custom = MockClient((_) async => http.Response('', 200));
+      final opts = TransportOptionsBuilder().httpClient(custom).timeout(1).build();
+      expect(opts.httpClient, same(custom));
+      expect(opts.timeout, equals(1));
+    });
+
     test('a supplied HTTP client conflicts with sdk proxy and tls settings', tags: ['lifecycle024'], () {
       final custom = MockClient((_) async => http.Response('', 200));
       expect(
@@ -107,7 +116,7 @@ void main() {
       );
     });
 
-    test('the default client exposes the retry policy of its options', tags: ['langdart079'], () {
+    test('the default client exposes the retry limit and timeout of its transport options', tags: ['langdart079'], () {
       final client = DefaultApiClient(
         transportOptions: TransportOptionsBuilder().maxRetries(4).timeout(2500).build(),
       );
@@ -508,6 +517,31 @@ void main() {
       );
     });
 
+    test('a malformed ca certificate block is rejected when the client is built', () {
+      const cases = {
+        'bad-base64': '-----BEGIN CERTIFICATE-----\n!!!!\n-----END CERTIFICATE-----\n',
+        'bad-der': '-----BEGIN CERTIFICATE-----\naGVsbG8=\n-----END CERTIFICATE-----\n',
+        'not-x509': '-----BEGIN CERTIFICATE-----\nMAA=\n-----END CERTIFICATE-----\n',
+        'no-end': '-----BEGIN CERTIFICATE-----\nMIIB\n',
+      };
+      final dir = io.Directory.systemTemp.createTempSync('ca-malformed-');
+      addTearDown(() => dir.deleteSync(recursive: true));
+
+      cases.forEach((name, contents) {
+        final path = '${dir.path}/$name.pem';
+        io.File(path).writeAsStringSync(contents);
+        expect(
+          () => DefaultApiClient(
+              transportOptions: TransportOptionsBuilder().caCertPath(path).build()),
+          throwsA(isA<ArgumentError>().having(
+              (e) => '${e.message}',
+              'message',
+              startsWith('failed to parse CA certificate from "$path": '))),
+          reason: name,
+        );
+      });
+    });
+
 
     test('a proxy setting the client cannot apply fails construction rather than being dropped', tags: ['transport080'], () {
       expect(
@@ -518,6 +552,12 @@ void main() {
       );
     });
 
+
+    test('the printable form of transport options omits the cancellation handle', () {
+      final options = TransportOptionsBuilder().cancellationToken(CancellationToken()).build();
+
+      expect(options.toString(), isNot(contains('cancellation')));
+    });
 
     test('the printable form of transport options shows the configured maximum number of retries', tags: ['options064'], () {
       final text = TransportOptionsBuilder().maxRetries(4).build().toString();

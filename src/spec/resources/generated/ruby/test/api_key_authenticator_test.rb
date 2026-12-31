@@ -364,4 +364,20 @@ describe Petstore::Client::Auth::ApiKeyAuthenticator do
     _(auth.query_params).must_equal({ 'api_key' => 'key-1' })
     _(calls).must_equal 1
   end
+
+  it 'an explicit API key wins over the environment variable and a key provider can supply the key' do
+    prefix = Petstore::Client::Auth::BaseAuthenticator::ENV_PREFIX
+    env = { "#{prefix}_API_KEY" => 'from-environment' }
+
+    explicit = Petstore::Client::Auth::ApiKeyAuthenticator.new('https://api.example.com', 'api_key', 'explicit', :query, env: env)
+    _(explicit.query_params).must_equal({ 'api_key' => 'explicit' })
+
+    from_env = Petstore::Client::Auth::ApiKeyAuthenticator.new('https://api.example.com', 'api_key', nil, :query, env: env)
+    _(from_env.query_params).must_equal({ 'api_key' => 'from-environment' })
+
+    provided = Petstore::Client::Auth::ApiKeyAuthenticator.new(
+      'https://api.example.com', 'api_key', nil, :query, api_key_provider: -> { 'from-provider' }, env: env
+    )
+    _(provided.query_params).must_equal({ 'api_key' => 'from-provider' })
+  end
 end

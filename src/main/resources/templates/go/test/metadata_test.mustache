@@ -3,6 +3,9 @@ package {{packageName}}_test
 
 import (
 	"encoding/json"
+	"go/parser"
+	"go/token"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -10,6 +13,14 @@ import (
 
 	"{{packageName}}/pkg/models"
 )
+
+func TestMetadata_AdditionalPropertiesGivenWhenAModelIsBuiltAreReadBackUnchangedByKey(t *testing.T) {
+	t.Parallel()
+	metadata := models.Metadata{AdditionalProperties: map[string]string{"k": "v"}}
+	if len(metadata.AdditionalProperties) != 1 || metadata.AdditionalProperties["k"] != "v" {
+		t.Errorf("expected the additional property read back unchanged, got %v", metadata.AdditionalProperties)
+	}
+}
 
 // bhv: models008
 func TestMetadata_SerializeEmptyMetadata(t *testing.T) {
@@ -553,6 +564,34 @@ func TestMetadata_AChangedCopyOfAModelKeepsTheAdditionalPropertiesOfTheOriginal(
 	}
 }
 
+func TestMetadata_ACopyKeepsAnOmittedOptionalFieldAndClearsItWhenNullIsPassed(t *testing.T) {
+	t.Parallel()
+	original := models.TreeNode{Value: "root", Child: &models.TreeNode{Value: "leaf"}}
+	if renamed := original.WithValue("renamed"); renamed.Child == nil || renamed.Child.Value != "leaf" {
+		t.Errorf("expected the omitted child kept, got %v", renamed.Child)
+	}
+	if cleared := original.WithoutChild(); cleared.Child != nil {
+		t.Errorf("expected the child cleared, got %v", cleared.Child)
+	}
+}
+
+// A Go model has no hash of its own; equal maps give the same encoded text, which is what a caller keys by.
+func TestMetadata_DictionariesWithTheSameEntriesInAnotherKeyOrderCompareAndHashEqual(t *testing.T) {
+	t.Parallel()
+	a := models.AliasContainers{Bags: &[]map[string]any{{"k": 1, "s": "v"}}}
+	b := models.AliasContainers{Bags: &[]map[string]any{{"s": "v", "k": 1}}}
+	c := models.AliasContainers{Bags: &[]map[string]any{{"k": 2, "s": "v"}}}
+	if !a.Equal(&b) {
+		t.Error("expected the same entries in another key order to be equal")
+	}
+	if a.Equal(&c) {
+		t.Error("expected different entries to be unequal")
+	}
+	if a.String() != b.String() {
+		t.Errorf("expected one text for equal dictionaries, got %q and %q", a.String(), b.String())
+	}
+}
+
 // bhv: models016
 func TestMetadata_ACopyClearsAnOptionalFieldOnlyWhenNullIsPassedExplicitlyElseKeepsIt(t *testing.T) {
 	t.Parallel()
@@ -651,5 +690,52 @@ func TestMetadata_ABuilderAddsBulkAddsRemovesAndReplacesAdditionalProperties(t *
 	}
 	if _, ok := m.AdditionalProperties["a"]; ok {
 		t.Error("expected a removed")
+	}
+}
+
+func TestMetadata_AnAdditionalPropertyNamedLikeAnUnsetDeclaredPropertyIsNotWritten(t *testing.T) {
+	t.Parallel()
+	metadata := models.Metadata{AdditionalProperties: map[string]string{"createdAt": "ignored", "region": "eu"}}
+	data, err := json.Marshal(metadata)
+	if err != nil {
+		t.Fatalf("failed to serialize Metadata: %v", err)
+	}
+	if string(data) != `{"region":"eu"}` {
+		t.Errorf("expected only the undeclared key to be written, got %s", data)
+	}
+}
+
+func TestMetadata_TheManifestDeclaresNoDependencyOnAPackageTheStandardLibraryAlreadyProvides(t *testing.T) {
+	t.Parallel()
+	manifest, err := os.ReadFile(filepath.Join("..", "go.mod"))
+	if err != nil {
+		t.Fatalf("failed to read go.mod: %v", err)
+	}
+	for _, line := range strings.Split(string(manifest), "\n") {
+		if strings.Contains(line, "golang.org/x/exp") && !strings.Contains(line, "// indirect") {
+			t.Errorf("expected no dependency on golang.org/x/exp, the standard library provides slices and maps, got %q", line)
+		}
+	}
+}
+
+func TestMetadata_TheTransportLoadsNoRedirectHandlingOfItsOwn(t *testing.T) {
+	t.Parallel()
+	err := filepath.WalkDir(filepath.Join("..", "pkg"), func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || filepath.Ext(path) != ".go" {
+			return err
+		}
+		file, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.ImportsOnly)
+		if err != nil {
+			return err
+		}
+		for _, spec := range file.Imports {
+			if strings.Contains(strings.ToLower(spec.Path.Value), "redirect") {
+				t.Errorf("%s imports a redirect package: %s", path, spec.Path.Value)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("failed to scan the generated package: %v", err)
 	}
 }

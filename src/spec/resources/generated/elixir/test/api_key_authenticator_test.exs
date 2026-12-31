@@ -73,7 +73,7 @@ defmodule PetstoreClient.Auth.ApiKeyAuthenticatorTest do
     end
 
     @tag bhv: "langelixir902"
-    test "an API key read from the environment is not read again later" do
+    test "the environment variable is read once at construction" do
       name = "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY"
       System.put_env(name, "from-env")
 
@@ -221,6 +221,14 @@ defmodule PetstoreClient.Auth.ApiKeyAuthenticatorTest do
         assert ApiKeyAuthenticator.cookie_params(auth) ==
                  if(location == :cookie, do: %{"k" => "abc123"}, else: %{})
       end
+    end
+
+    test "generated scheme wrappers emit their key at their declared location only" do
+      auth = PetstoreClient.Auth.ApiKeyQueryAuthenticator.new("https://api.example.com", "k1")
+
+      assert ApiKeyAuthenticator.query_params(auth) == %{"api_key" => "k1"}
+      assert ApiKeyAuthenticator.auth_headers(auth) == %{}
+      assert ApiKeyAuthenticator.cookie_params(auth) == %{}
     end
 
     # The authenticators generated for the spec's API key schemes fix the key
@@ -510,6 +518,32 @@ defmodule PetstoreClient.Auth.ApiKeyAuthenticatorTest do
         ApiKeyAuthenticator.new("https://api.example.com", "X-Api-Key", "", :header)
       end
     end
+  end
+
+  test "an explicit API key wins over the environment variable and a key provider can supply the key" do
+    System.put_env("SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY", "from-environment")
+
+    explicit =
+      ApiKeyAuthenticator.new("https://api.example.com", "X-Api-Key", "explicit", :header)
+
+    assert ApiKeyAuthenticator.auth_headers(explicit) == %{"X-Api-Key" => "explicit"}
+
+    from_environment =
+      ApiKeyAuthenticator.new("https://api.example.com", "X-Api-Key", nil, :header)
+
+    assert ApiKeyAuthenticator.auth_headers(from_environment) == %{
+             "X-Api-Key" => "from-environment"
+           }
+
+    provided =
+      ApiKeyAuthenticator.new(
+        "https://api.example.com",
+        "api_key",
+        fn -> "from-provider" end,
+        :query
+      )
+
+    assert ApiKeyAuthenticator.query_params(provided) == %{"api_key" => "from-provider"}
   end
 
   @tag bhv: "merged085"

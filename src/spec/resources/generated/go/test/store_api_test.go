@@ -21,6 +21,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"reflect"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -56,6 +57,13 @@ func newStoreApiForMock(t *testing.T, baseURL string) *petstore.StoreApi {
 	config := petstore.NewConfigurationBuilder().BaseURL(baseURL).Build()
 	client := petstore.NewDefaultApiClient(noRetryTransport(t))
 	return petstore.NewStoreApi(client, config, nil, petstore.Credentials{})
+}
+
+func TestStoreApi_AnAPIGroupCanBeConstructedWithNoArguments(t *testing.T) {
+	t.Parallel()
+	if api := petstore.NewStoreApi(nil, nil, nil, petstore.Credentials{}); api == nil {
+		t.Error("expected an API group built from the defaults")
+	}
 }
 
 // F1128: createAccount sends the write-only password, keeps the read-only id
@@ -467,6 +475,35 @@ func TestStoreApi_GetMatrixDecodesAnArrayOfIntegerArrays(t *testing.T) {
 	}
 }
 
+func TestStoreApi_AQueryArrayWithUniqueItemsIsSentAsOneKeyValuePairPerItem(t *testing.T) {
+	t.Parallel()
+	var query string
+	server := jsonStoreServer(t, `[]`, func(r *http.Request) { query = r.URL.RawQuery })
+
+	labels := models.Set[string]{"red", "blue"}
+	if _, err := newStoreApiForMock(t, server.URL).SearchStore(context.Background(), &options.SearchStoreOptions{Labels: &labels}); err != nil {
+		t.Fatalf("SearchStore failed: %v", err)
+	}
+	pairs := strings.Split(query, "&")
+	slices.Sort(pairs)
+	if want := []string{"labels=blue", "labels=red"}; !slices.Equal(pairs, want) {
+		t.Errorf("expected one labels pair per item, got %q", query)
+	}
+}
+
+func TestStoreApi_ANestedArrayResponseWithAnElementOfTheWrongTypeRaisesASerializationError(t *testing.T) {
+	t.Parallel()
+	for _, body := range []string{`[[1,"2"]]`, `[[1.5]]`, `[[null]]`} {
+		server := jsonStoreServer(t, body, func(*http.Request) {})
+		_, err := newStoreApiForMock(t, server.URL).GetMatrix(context.Background())
+
+		var serErr *pkgerrors.SerializationException
+		if !errors.As(err, &serErr) {
+			t.Errorf("expected *SerializationException for %s, got %T: %v", body, err, err)
+		}
+	}
+}
+
 // bhv: merged180
 func TestStoreApi_AnArrayResponseWithAnElementOfTheWrongTypeRaisesASerializationError(t *testing.T) {
 	t.Parallel()
@@ -678,6 +715,19 @@ func TestStoreApi_AValueThatCannotBeSerializedRaisesTheSerializationErrorBeforeA
 	}
 	if requests != 0 {
 		t.Errorf("expected no request, got %d", requests)
+	}
+}
+
+func TestStoreApi_AnOperationWithNoParametersIsCalledWithoutAnyArgument(t *testing.T) {
+	t.Parallel()
+	server := jsonStoreServer(t, `{"available":1}`, func(_ *http.Request) {})
+
+	inventory, err := newStoreApiForMock(t, server.URL).GetInventory(context.Background())
+	if err != nil {
+		t.Fatalf("GetInventory failed: %v", err)
+	}
+	if want := map[string]int32{"available": 1}; !reflect.DeepEqual(inventory, want) {
+		t.Errorf("expected the counts %v, got %v", want, inventory)
 	}
 }
 

@@ -267,18 +267,25 @@ import Testing
   // bhv: authoauthtwotokenmgr035
   @Test("token request is a form post accepting json")
   func testTokenRequestIsAFormPostAcceptingJson() async throws {
-    let client = MockApiClient()
-    client.responses.append(makeResponse(body: "{\"access_token\":\"tok\",\"expires_in\":3600}"))
-    let manager = OAuth2TokenManager()
-    manager.setApiClient(client)
+    let grants: [[String: String]] = [
+      ["grant_type": "authorization_code", "code": "abc"],
+      ["grant_type": "client_credentials"],
+      ["grant_type": "password", "username": "user", "password": "pass"],
+    ]
+    for params in grants {
+      let client = MockApiClient()
+      client.responses.append(makeResponse(body: "{\"access_token\":\"tok\",\"expires_in\":3600}"))
+      let manager = OAuth2TokenManager()
+      manager.setApiClient(client)
 
-    _ = try await manager.getAccessToken(
-      tokenURL: "https://auth.example.com/token", params: ["grant_type": "client_credentials"])
+      _ = try await manager.getAccessToken(
+        tokenURL: "https://auth.example.com/token", params: params)
 
-    #expect(client.lastMethod == "POST")
-    #expect(client.lastHeaders["Content-Type"] == "application/x-www-form-urlencoded")
-    #expect(client.lastHeaders["Accept"] == "application/json")
-    #expect(client.lastNoRedirect)
+      #expect(client.lastMethod == "POST")
+      #expect(client.lastHeaders["Content-Type"] == "application/x-www-form-urlencoded")
+      #expect(client.lastHeaders["Accept"] == "application/json")
+      #expect(client.lastNoRedirect)
+    }
   }
 
   // bhv: authoauthtwotokenmgr026
@@ -440,6 +447,26 @@ import Testing
     #expect(try await manager.getAccessToken(tokenURL: tokenURL, params: grant) == "new-session")
     #expect(manager.refreshToken == "new-refresh")
     #expect(client.callCount == 2)
+  }
+
+  @Test(
+    "dropping a refused access token never holds up other calls while a token request is running")
+  func testDroppingARefusedAccessTokenNeverHoldsUpOtherCallsWhileATokenRequestIsRunning()
+    async throws
+  {
+    let client = HeldApiClient()
+    let manager = OAuth2TokenManager()
+    manager.setApiClient(client)
+
+    async let running = manager.getAccessToken(
+      tokenURL: "https://auth.example.com/token", params: ["grant_type": "client_credentials"])
+    try await client.waitForCalls(1)
+    /* The token request is answered only after the drop has returned, so a drop that waited for it would hang. */
+    manager.invalidateRefusedToken("refused")
+    try await client.answer("{\"access_token\":\"renewed\"}")
+
+    #expect(try await running == "renewed")
+    #expect(client.callCount == 1)
   }
 
   // bhv: merged021
@@ -1746,6 +1773,23 @@ import Testing
     #expect(manager.refreshToken == "ref1")
     #expect(client.requests.count == 2)
   }
+
+  @Test("when the first code exchange fails no session is recorded")
+  func testWhenTheFirstCodeExchangeFailsNoSessionIsRecorded() async throws {
+    let client = MockApiClient()
+    client.responses.append(makeResponse(body: "{\"error\":\"invalid_grant\"}", statusCode: 400))
+    let manager = OAuth2TokenManager()
+    manager.setApiClient(client)
+    let tokenURL = "https://auth.example.com/token"
+
+    await #expect(throws: OAuth2ServerException.self) {
+      try await manager.exchange(tokenURL: tokenURL, params: authorizationCodeGrant)
+    }
+
+    #expect(!manager.exchanged)
+    #expect(manager.refreshToken == "")
+  }
+
   // MARK: - Behaviour catalogue: invalidation before any exchange
 
   /* Invalidating the access token before any exchange raises nothing and sends no request. */

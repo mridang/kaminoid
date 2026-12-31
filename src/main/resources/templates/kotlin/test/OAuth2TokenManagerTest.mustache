@@ -447,15 +447,19 @@ class OAuth2TokenManagerTest {
     @DisplayName("token request is a form post accepting json")
     fun tokenRequestIsAFormPostAcceptingJson() {
         // F1075: RFC 6749 section 4.4.2 / 5.1 headers of the token request.
-        val client = FakeApiClient()
-        client.enqueue("""{"access_token":"tok","expires_in":3600}""")
-        val manager = OAuth2TokenManager()
-        manager.apiClient = client
-        runBlocking {
-            manager.getAccessToken("https://auth.example.com/token", mapOf("grant_type" to "client_credentials"))
+        for (params in listOf(
+            mapOf("grant_type" to "authorization_code", "code" to "abc"),
+            mapOf("grant_type" to "client_credentials"),
+            mapOf("grant_type" to "password", "username" to "user", "password" to "pass"),
+        )) {
+            val client = FakeApiClient()
+            client.enqueue("""{"access_token":"tok","expires_in":3600}""")
+            val manager = OAuth2TokenManager()
+            manager.apiClient = client
+            runBlocking { manager.getAccessToken("https://auth.example.com/token", params) }
+            assertEquals("application/x-www-form-urlencoded", client.lastHeaders["Content-Type"])
+            assertEquals("application/json", client.lastHeaders["Accept"])
         }
-        assertEquals("application/x-www-form-urlencoded", client.lastHeaders["Content-Type"])
-        assertEquals("application/json", client.lastHeaders["Accept"])
     }
 
     @Test
@@ -943,6 +947,13 @@ class OAuth2TokenManagerTest {
 
         assertEquals("inf1", runBlocking { manager.getAccessToken(tokenUrl, params) })
         assertEquals("inf2", runBlocking { manager.getAccessToken(tokenUrl, params) })
+
+        for (text in listOf("3600.", ".5", "1e3", "-1", "0x10", "NaN", "")) {
+            assertEquals(0L, manager.parseLifetime(kotlinx.serialization.json.JsonPrimitive(text)), text)
+        }
+        assertEquals(3600L, manager.parseLifetime(kotlinx.serialization.json.JsonPrimitive("3600")))
+        assertEquals(3600L, manager.parseLifetime(kotlinx.serialization.json.JsonPrimitive("3600.5")))
+        assertEquals(12L, manager.parseLifetime(kotlinx.serialization.json.JsonPrimitive(" 12 ")))
     }
 
     @Test

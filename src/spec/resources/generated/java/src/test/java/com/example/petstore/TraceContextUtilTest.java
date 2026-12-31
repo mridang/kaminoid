@@ -178,6 +178,25 @@ class TraceContextUtilTest {
     }
   }
 
+  @Test
+  @DisplayName(
+      "an operation called with no active span sends no traceparent even with a propagator set")
+  void anOperationCalledWithNoActiveSpanSendsNoTraceparentEvenWithAPropagatorSet() {
+    GlobalOpenTelemetry.resetForTest();
+    try {
+      OpenTelemetrySdk.builder()
+          .setPropagators(ContextPropagators.create(W3CTraceContextPropagator.getInstance()))
+          .buildAndRegisterGlobal();
+      Map<String, String> headers = new HashMap<>();
+      TraceContextUtil.injectTraceContext(headers);
+      assertFalse(
+          headers.containsKey("traceparent"),
+          "no traceparent may be sent when there is no active span");
+    } finally {
+      GlobalOpenTelemetry.resetForTest();
+    }
+  }
+
   /**
    * Registers an OpenTelemetry SDK with the W3C trace-context propagator and an in-memory exporter
    * as the global instance, runs the body, then resets it.

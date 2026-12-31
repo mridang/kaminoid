@@ -58,6 +58,20 @@ test('exposes status code message body headers error body', function (): void {
     expect($ex->getErrorBody())->toBeNull();
 })->group('errors004');
 
+test('an error from a response with no headers has an empty header collection rather than null', function (): void {
+    $ex = ApiException::fromResponse(400, new ResponseHeaders([]), '{"error":"bad"}');
+
+    expect($ex->getResponseHeaders())->toBeInstanceOf(ResponseHeaders::class);
+    expect($ex->getResponseHeaders()?->lines())->toBe([]);
+});
+
+test('headers from a received response are copied onto the error raised for it', function (): void {
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    $ex = ApiException::fromResponse(400, new ResponseHeaders(['content-type' => 'application/json']), '{"error":"bad"}');
+
+    expect($ex->getResponseHeaders()?->getFirstHeader('content-type'))->toBe('application/json');
+});
+
 test('a failure with no response has no response headers', function (): void {
     // apierror-responsebody-headers-nullable-split: null is distinct from an
     // empty header map / empty body so a pre-response transport failure can
@@ -107,11 +121,72 @@ test('escapes control characters in the rendered body', function (): void {
     expect($ex->getResponseBody())->toContain("tail\nforged: line");
 })->group('errors001');
 
+test('credential bearing header names are recognised in any letter case and ordinary names are not', function (): void {
+    $sensitive = [
+        'X-Tenant-Token', 'x-auth-token', 'Api-Key', 'X-Client-Secret',
+        'Authorization', 'cookie', 'COOKIE', 'Proxy-Authorization',
+    ];
+    foreach ($sensitive as $name) {
+        $ex = new ApiException(500, 'boom', new ResponseHeaders([$name => 'value']), 'body');
+
+        expect((string) $ex)->toContain('"' . strtolower($name) . '":"***"');
+    }
+
+    foreach (['Accept', 'User-Agent', 'X-Request-ID', 'X-Trace', 'Content-Type'] as $name) {
+        $ex = new ApiException(500, 'boom', new ResponseHeaders([$name => 'value']), 'body');
+
+        expect((string) $ex)->toContain('"' . strtolower($name) . '":"value"');
+    }
+});
+
+test('a typed error gives access to its status and message through each level of its family', function (): void {
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    $error = new \PetstoreClient\Errors\BadRequestException(message: 'bad request', responseHeaders: new ResponseHeaders([]), responseBody: '{}');
+
+    expect($error)->toBeInstanceOf(ApiException::class);
+    expect($error)->toBeInstanceOf(\PetstoreClient\Errors\ClientException::class);
+    expect($error->getStatusCode())->toBe(400);
+    expect($error->getMessage())->toBe('bad request');
+    expect($error->getResponseBody())->toBe('{}');
+});
+
 test('a control character in an error body appears escaped in the rendered message', function (): void {
     $ex = new ApiException(500, 'boom', null, "one\r\ntwo");
 
     expect((string) $ex)->toContain('Response body: one\x0D\x0Atwo');
 })->group('errors085');
+
+test('every status-specific error keeps the cause it is given', function (string $class): void {
+    $cause = new \RuntimeException('root cause');
+
+    $err = new $class(message: 'boom', previous: $cause);
+    assert($err instanceof \Throwable);
+
+    expect($err->getPrevious())->toBe($cause);
+})->with([
+    ApiException::class,
+    \PetstoreClient\Errors\BadRequestException::class,
+    \PetstoreClient\Errors\UnauthorizedException::class,
+    \PetstoreClient\Errors\ForbiddenException::class,
+    \PetstoreClient\Errors\NotFoundException::class,
+    \PetstoreClient\Errors\ConflictException::class,
+    \PetstoreClient\Errors\UnprocessableEntityException::class,
+    \PetstoreClient\Errors\TooManyRequestsException::class,
+    \PetstoreClient\Errors\PaymentRequiredException::class,
+    \PetstoreClient\Errors\MethodNotAllowedException::class,
+    \PetstoreClient\Errors\RequestTimeoutException::class,
+    \PetstoreClient\Errors\GoneException::class,
+    \PetstoreClient\Errors\PayloadTooLargeException::class,
+    \PetstoreClient\Errors\UnsupportedMediaTypeException::class,
+    \PetstoreClient\Errors\LockedException::class,
+    \PetstoreClient\Errors\NotImplementedException::class,
+    \PetstoreClient\Errors\BadGatewayException::class,
+    \PetstoreClient\Errors\ServiceUnavailableException::class,
+    \PetstoreClient\Errors\GatewayTimeoutException::class,
+    \PetstoreClient\Errors\InternalServerErrorException::class,
+    \PetstoreClient\Errors\NetworkException::class,
+    \PetstoreClient\Errors\NetworkTimeoutException::class,
+]);
 
 test('every status specific error accepts an optional cause', function (string $class): void {
     $cause = new \RuntimeException('root cause');
@@ -522,7 +597,8 @@ test('an error built from a response with no request keeps the plain message', f
     expect((string) $ex)->not->toContain('Request:');
 })->group('errors012');
 
-test('a bare path or query only target reduces to the path', function (string $target, string $expected): void {
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
+test('a request target is reduced to its path whether it is a full URL or a bare path', function (string $target, string $expected): void {
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(ApiException::fromResponse(500, new ResponseHeaders([]), null, 'GET', $target)->getRequestPath())->toBe($expected);
 })->group('langphp054')->with([
@@ -832,11 +908,19 @@ test('an error built from a response exposes the decoded error body alongside th
     expect($ex->getResponseBody())->toBe($raw);
 })->group('errors093');
 
+test('a serialization error can be caught as the library\'s error type with a non empty message', function (): void {
+    $error = new SerializationException('bad json');
+
+    expect($error)->toBeInstanceOf(\PetstoreClient\Errors\OpenAPIException::class);
+    expect($error->getMessage())->not->toBe('');
+});
+
 test('every SDK error including serialization network and OAuth errors is the root error', function (): void {
     $errors = [
         new ApiException(500, 'boom'),
         new \PetstoreClient\Errors\NetworkException('down'),
         new SerializationException('bad'),
+        new \PetstoreClient\Errors\OAuth2TokenException('denied'),
         ApiException::fromResponse(404, null, null),
     ];
 
@@ -849,6 +933,27 @@ test('a typed error for a 4xx or 5xx status is found by its status class family 
     expect(ApiException::fromResponse(404, null, null))->toBeInstanceOf(\PetstoreClient\Errors\ClientException::class);
     expect(ApiException::fromResponse(503, null, null))->toBeInstanceOf(\PetstoreClient\Errors\ServerException::class);
 })->group('errors095');
+
+test('a typed error is found by its client or server error family check', function (): void {
+    $typed = [
+        [new \PetstoreClient\Errors\UnauthorizedException('unauthorized'), 401],
+        [new \PetstoreClient\Errors\ForbiddenException('forbidden'), 403],
+        [new \PetstoreClient\Errors\ConflictException('conflict'), 409],
+        [new \PetstoreClient\Errors\UnprocessableEntityException('unprocessable'), 422],
+    ];
+
+    foreach ($typed as [$error, $status]) {
+        expect($error)->toBeInstanceOf(\PetstoreClient\Errors\ClientException::class);
+        expect($error)->toBeInstanceOf(ApiException::class);
+        expect($error->getStatusCode())->toBe($status);
+    }
+});
+
+test('a serialization error is not an API error', function (): void {
+    $error = new SerializationException('bad');
+
+    expect($error)->not->toBeInstanceOf(ApiException::class);
+});
 
 test('a status outside a class range is not classified into that class', function (): void {
     foreach ([399, 600] as $status) {

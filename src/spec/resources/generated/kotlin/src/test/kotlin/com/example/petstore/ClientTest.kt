@@ -431,9 +431,24 @@ class ClientTest {
     }
 
     @Test
+    @DisplayName("a token provider is called for every request and wins over the environment token")
+    fun aTokenProviderIsCalledForEveryRequestAndWinsOverTheEnvironmentToken() {
+        var calls = 0
+        withEnvironment(mapOf("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN" to "env-token")) {
+            val auth =
+                BearerAuthenticator("https://explicit.example.com", tokenProvider = {
+                    calls += 1
+                    "provided-$calls"
+                })
+            assertEquals(mapOf("Authorization" to "Bearer provided-1"), runBlocking { auth.getAuthHeaders() })
+            assertEquals(mapOf("Authorization" to "Bearer provided-2"), runBlocking { auth.getAuthHeaders() })
+        }
+    }
+
+    @Test
     @Tag("langkotlin015")
-    @DisplayName("the built artifact declares a stable module name for consumers to depend on")
-    fun theBuiltArtifactDeclaresAStableModuleNameForConsumersToDependOn() {
+    @DisplayName("the package manifest declares a valid package name")
+    fun thePackageManifestDeclaresAValidPackageName() {
         val build = java.io.File("build.gradle.kts").readText()
         assertTrue(build.contains("\"Automatic-Module-Name\" to \"com.example.petstore\""))
     }
@@ -534,6 +549,67 @@ class ClientTest {
         assertNotNull(com.example.petstore.auth.oauth.AdoptionClientAuthClientCredentialsAuthenticator::class.java)
         assertNotNull(com.example.petstore.auth.oauth.SsoAuthAuthenticator::class.java)
         assertNotNull(com.example.petstore.auth.oauth.PartnerAuthClientCredentialsAuthenticator::class.java)
+    }
+
+    @Test
+    @DisplayName("each security scheme credential is optional and is passed only by its name")
+    fun eachSecuritySchemeCredentialIsOptionalAndIsPassedOnlyByItsName() {
+        Client("https://api.example.com").close()
+        Client("https://api.example.com", petStoreBasic = null).close()
+        Client("https://api.example.com", adminBasic = null).close()
+        Client("https://api.example.com", archiveDigest = null).close()
+        Client("https://api.example.com", petStoreBearer = null).close()
+        Client("https://api.example.com", serviceToken = null).close()
+        Client("https://api.example.com", apiKeyHeader = null).close()
+        Client("https://api.example.com", internalApiKey = null).close()
+        Client("https://api.example.com", apiKeyQuery = null).close()
+        Client("https://api.example.com", sessionCookie = null).close()
+        Client("https://api.example.com", apiKey = null).close()
+        Client("https://api.example.com", machineAuth = null).close()
+        Client("https://api.example.com", legacyAuth = null).close()
+        Client("https://api.example.com", userAuth = null).close()
+        Client("https://api.example.com", browserAuth = null).close()
+        Client("https://api.example.com", deviceAuth = null).close()
+        Client("https://api.example.com", adoptionAuth = null).close()
+        Client("https://api.example.com", pkceAuth = null).close()
+        Client("https://api.example.com", adoptionClientAuth = null).close()
+        Client("https://api.example.com", ssoAuth = null).close()
+        Client("https://api.example.com", partnerAuth = null).close()
+    }
+
+    @Test
+    @DisplayName("every scheme authenticator is exported from the package entry point and builds on its base authenticator")
+    fun everySchemeAuthenticatorIsExportedFromThePackageEntryPointAndBuildsOnItsBaseAuthenticator() {
+        for (wrapper in listOf<Class<*>>(
+            com.example.petstore.auth.PetStoreBasicAuthenticator::class.java,
+            com.example.petstore.auth.AdminBasicAuthenticator::class.java,
+            com.example.petstore.auth.ArchiveDigestAuthenticator::class.java,
+            com.example.petstore.auth.PetStoreBearerAuthenticator::class.java,
+            com.example.petstore.auth.ServiceTokenAuthenticator::class.java,
+            com.example.petstore.auth.ApiKeyHeaderAuthenticator::class.java,
+            com.example.petstore.auth.InternalApiKeyAuthenticator::class.java,
+            com.example.petstore.auth.ApiKeyQueryAuthenticator::class.java,
+            com.example.petstore.auth.SessionCookieAuthenticator::class.java,
+            com.example.petstore.auth.ApiKeySchemeAuthenticator::class.java,
+            com.example.petstore.auth.oauth.MachineAuthClientCredentialsAuthenticator::class.java,
+            com.example.petstore.auth.oauth.LegacyAuthPasswordAuthenticator::class.java,
+            com.example.petstore.auth.oauth.UserAuthAuthorizationCodeAuthenticator::class.java,
+            com.example.petstore.auth.oauth.BrowserAuthImplicitAuthenticator::class.java,
+            com.example.petstore.auth.oauth.DeviceAuthDeviceAuthorizationAuthenticator::class.java,
+            com.example.petstore.auth.oauth.AdoptionAuthAuthorizationCodeAuthenticator::class.java,
+            com.example.petstore.auth.oauth.PkceAuthAuthorizationCodeAuthenticator::class.java,
+            com.example.petstore.auth.oauth.AdoptionClientAuthClientCredentialsAuthenticator::class.java,
+            com.example.petstore.auth.oauth.SsoAuthAuthenticator::class.java,
+            com.example.petstore.auth.oauth.PartnerAuthClientCredentialsAuthenticator::class.java,
+        )) {
+            assertTrue(
+                java.lang.reflect.Modifier
+                    .isPublic(wrapper.modifiers),
+                wrapper.name,
+            )
+            // A wrapper extends the authenticator of its scheme type, which extends the common base.
+            assertEquals(com.example.petstore.auth.BaseAuthenticator::class.java, wrapper.superclass.superclass, wrapper.name)
+        }
     }
 
     @Test
@@ -1475,5 +1551,23 @@ class ClientTest {
         runBlocking { client.request("GET", "/v1/things?kind=red") }
 
         assertEquals("/v1/things?kind=red", infos.single().urlTemplate)
+    }
+
+    @Test
+    @DisplayName("each library file is named after the type it declares")
+    fun eachLibraryFileIsNamedAfterTheTypeItDeclares() {
+        val declaration = Regex("""^(?!internal |private )(?:[a-z]+ )*(?:class|interface|object) (\w+)""", RegexOption.MULTILINE)
+        val files =
+            listOf("src/main/kotlin", "src/jvmMain/kotlin")
+                .flatMap { java.io.File(it).walkTopDown() }
+                .filter { it.extension == "kt" }
+        assertTrue(files.isNotEmpty(), "the library sources must be found")
+        val problems =
+            files.filter { file ->
+                // A file that holds only functions or internal helpers declares no public type to be named after.
+                val declared = declaration.findAll(file.readText()).map { it.groupValues[1] }.toList()
+                declared.isNotEmpty() && file.nameWithoutExtension !in declared
+            }
+        assertEquals(emptyList<java.io.File>(), problems)
     }
 }

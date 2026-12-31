@@ -376,3 +376,14 @@ class TestSharedBuilderLastWins:
 
         config = Configuration.builder().call_hook(_Hook()).call_hook(None).build()
         assert config.call_hook is None
+
+
+def test_the_generated_project_runs_its_hand_written_spec_directory_together_with_its_tests() -> (
+    None
+):
+    from pathlib import Path
+
+    pyproject = (Path(__file__).resolve().parents[1] / "pyproject.toml").read_text(
+        encoding="utf-8"
+    )
+    assert 'testpaths = ["test", "spec"]' in pyproject

@@ -45,6 +45,36 @@ void main() {
     );
 
     test(
+      'an explicit API key wins over the environment variable and a key provider can supply the key',
+      () {
+        final environment = {
+          ApiKeyAuthenticator.defaultEnvironmentVariable: 'from-environment',
+        };
+        ApiKeyAuthenticator build({
+          String? apiKey,
+          String Function()? apiKeyProvider,
+        }) => ApiKeyAuthenticator(
+          host: 'https://api.example.com',
+          keyParamName: 'api_key',
+          apiKey: apiKey,
+          apiKeyProvider: apiKeyProvider,
+          location: ApiKeyLocation.query,
+          environment: environment,
+        );
+
+        expect(
+          build(apiKey: 'explicit').queryParams(),
+          equals({'api_key': 'explicit'}),
+        );
+        expect(build().queryParams(), equals({'api_key': 'from-environment'}));
+        expect(
+          build(apiKeyProvider: () => 'from-provider').queryParams(),
+          equals({'api_key': 'from-provider'}),
+        );
+      },
+    );
+
+    test(
       'an authenticator with no credential source is refused at construction',
       tags: ['auth004'],
       () {
@@ -559,7 +589,7 @@ void main() {
     );
 
     test(
-      'the query scheme wrapper exposes its key only as a query parameter',
+      'generated scheme wrappers emit their key at their declared location only',
       tags: ['langdart902'],
       () {
         final auth = builders['ApiKeyQueryAuthenticator']!('k1');

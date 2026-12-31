@@ -178,6 +178,10 @@ void main() {
   });
 
   group('StoreApi', () {
+    test('an API group can be constructed with no arguments', () {
+      expect(() => StoreApi(), returnsNormally);
+    });
+
     test(
       'a streaming media type gets a stream method and a JSON Lines only operation gets no buffered one',
       tags: ['streaming028'],
@@ -282,7 +286,7 @@ void main() {
     );
 
     test(
-      'a query array with unique items is sent as repeated key pairs in the order given',
+      'a query array with unique items is sent as one key value pair per item',
       tags: ['langdart004'],
       () async {
         String? query;
@@ -834,6 +838,53 @@ void main() {
     );
 
     test(
+      'an operation with no parameters is called without any argument',
+      () async {
+        /* Every operation takes its options, so null stands for no argument at all. */
+        expect(
+          await _newStoreApiForIntegration().getInventory(null),
+          isA<Map<String, int>>(),
+        );
+      },
+    );
+
+    test(
+      'a per call options object carries the call settings and no authenticator',
+      () {
+        const options = GetInventoryOptions(
+          timeout: 2500,
+          headers: {'X-Tenant': 'a'},
+          maxRetries: 0,
+        );
+
+        expect(options.timeout, equals(2500));
+        expect(options.headers, equals({'X-Tenant': 'a'}));
+        expect(options.maxRetries, equals(0));
+        expect(() => (options as dynamic).auth, throwsNoSuchMethodError);
+      },
+    );
+
+    test(
+      'a null required argument is refused by name before the request is sent',
+      () {
+        final client = _RecordingApiClient();
+        final api = _recordingStoreApi(client);
+
+        expect(
+          () => (api as dynamic).createAccount(null, null),
+          throwsA(
+            isA<TypeError>().having(
+              (e) => e.toString(),
+              'message',
+              contains("'account'"),
+            ),
+          ),
+        );
+        expect(client.urls, isEmpty);
+      },
+    );
+
+    test(
       'an operation with no parameters can be called with no argument and returns its result',
       tags: ['misc013'],
       () async {
@@ -1060,7 +1111,7 @@ void main() {
     );
 
     test(
-      'a map of arrays response with an element of the wrong type raises a serialization error',
+      'a nested array response with an element of the wrong type raises a serialization error',
       tags: ['langdart007'],
       () async {
         for (final bad in const ['[[1,"2"]]', '[[1.5]]', '[[null]]']) {

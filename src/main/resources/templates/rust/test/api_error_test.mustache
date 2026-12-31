@@ -361,6 +361,97 @@ fn every_status_specific_error_accepts_an_optional_cause() {
     assert!(!plain_has_cause, "a status error built without a cause has none");
 }
 
+/// Walks the source chain of a status error and reports whether it reaches the io cause it was built with.
+fn reaches_root_cause(err: &(dyn std::error::Error + 'static)) -> bool {
+    std::iter::successors(Some(err), |e| e.source())
+        .any(|e| e.downcast_ref::<std::io::Error>().is_some_and(|io| io.to_string() == "root cause"))
+}
+
+#[test]
+fn every_status_specific_error_keeps_the_cause_it_is_given() {
+    let failure = |status: u16| {
+        let cause: std::sync::Arc<dyn std::error::Error + Send + Sync> =
+            std::sync::Arc::new(std::io::Error::other("root cause"));
+        ApiException::with_source(status, "boom".to_string(), None, None, cause)
+    };
+    macro_rules! assert_keeps_cause {
+        ($group:ty, $($status:expr => $class:ty),+ $(,)?) => {$(
+            let err = <$class>::try_from(<$group>::try_from(failure($status)).expect("the status group"))
+                .expect("the status class");
+            assert!(reaches_root_cause(&err), "{} lost its cause", stringify!($class));
+        )+};
+    }
+    assert_keeps_cause!(
+        ClientException,
+        400 => BadRequestException,
+        401 => UnauthorizedException,
+        402 => PaymentRequiredException,
+        403 => ForbiddenException,
+        404 => NotFoundException,
+        405 => MethodNotAllowedException,
+        408 => RequestTimeoutException,
+        409 => ConflictException,
+        410 => GoneException,
+        413 => PayloadTooLargeException,
+        415 => UnsupportedMediaTypeException,
+        422 => UnprocessableEntityException,
+        423 => LockedException,
+        429 => TooManyRequestsException,
+    );
+    assert_keeps_cause!(
+        ServerException,
+        500 => InternalServerErrorException,
+        501 => NotImplementedException,
+        502 => BadGatewayException,
+        503 => ServiceUnavailableException,
+        504 => GatewayTimeoutException,
+    );
+
+    let network = NetworkException::try_from(failure(0)).expect("status 0");
+    assert!(reaches_root_cause(&network));
+    let timeout = NetworkTimeoutException::from(NetworkException::try_from(failure(0)).expect("status 0"));
+    assert!(reaches_root_cause(&timeout));
+}
+
+#[test]
+fn a_request_target_is_reduced_to_its_path_whether_it_is_a_full_url_or_a_bare_path() {
+    let cases = [
+        ("/items/7?x=1", "/items/7"),
+        ("https://h:8443/a/b?x=1", "/a/b"),
+        ("https://h?x=1", "/"),
+        ("/a#frag", "/a"),
+    ];
+    for (target, expected) in cases {
+        let api = ApiException::new(500, "boom".to_string(), None, None).with_request("GET", target);
+        assert_eq!(api.request_path(), Some(expected), "target {target}");
+    }
+}
+
+#[test]
+fn an_error_from_a_response_with_no_headers_has_an_empty_header_collection_rather_than_null() {
+    let err = ApiException::from_response(400, &{{packageName}}::ResponseHeaders::from(HashMap::new()), r#"{"error":"bad"}"#, None, None);
+    let bad = err.downcast_ref::<BadRequestException>().expect("a 400 maps to BadRequestException");
+    let headers = bad.client_error().api_error().response_headers();
+
+    assert!(headers.is_some());
+    assert!(headers.expect("headers").is_empty());
+}
+
+#[test]
+fn headers_from_a_received_response_are_copied_onto_the_error_raised_for_it() {
+    let headers = {{packageName}}::ResponseHeaders::from(HashMap::from([(
+        "content-type".to_string(),
+        "application/json".to_string(),
+    )]));
+    let err = ApiException::from_response(400, &headers, r#"{"error":"bad"}"#, None, None);
+    let bad = err.downcast_ref::<BadRequestException>().expect("a 400 maps to BadRequestException");
+
+    assert_eq!(
+        bad.client_error().api_error().response_headers().and_then(|h| h.get("content-type")).as_deref(),
+        Some("application/json")
+    );
+}
+
 /// FromResponse puts the method and the path on a Request line of the text, and into the error's fields.
 #[test]
 /* bhv: errors011 */
@@ -482,21 +573,6 @@ fn server_chain(status: u16, message: &str) -> ServerException {
 
 
 #[test]
-/* bhv: langrust062 */
-fn an_api_error_reports_its_kind_as_the_open_api_error_variant() {
-    // ApiErrorKind is the pattern-matching enum view of an ApiException.
-    let kind = {{packageName}}::ApiErrorKind::from(ApiException::new(
-        400,
-        "bad".to_string(),
-        None,
-        None,
-    ));
-    let branded = assert_is_{{errorPrefixSnake}}_error(&kind);
-    assert_eq!(kind.status_code(), 400);
-    assert!(!branded.to_string().is_empty());
-}
-
-#[test]
 /* bhv: errors052 */
 fn a_typed_client_error_is_caught_by_a_base_api_error_handler_and_chains_to_the_root() {
     let err = client_chain(400, "bad request");
@@ -508,71 +584,29 @@ fn a_typed_client_error_is_caught_by_a_base_api_error_handler_and_chains_to_the_
 }
 
 #[test]
-/* bhv: langrust063 */
-fn a_server_error_is_an_api_error_and_chains_to_it() {
-    let err = server_chain(503, "unavailable");
-    let branded = assert_is_{{errorPrefixSnake}}_error(&err);
-    let source = std::error::Error::source(branded).expect("ServerException chains to ApiException");
-    assert!(source.downcast_ref::<ApiException>().is_some());
-    assert_eq!(err.api_error().status_code(), 503);
-}
-
-
-#[test]
 /* bhv: langrust064 */
-fn an_unauthorized_error_is_an_api_error_and_chains_to_it() {
-    let err = UnauthorizedException::try_from(client_chain(401, "nope")).expect("the status matches");
-    let branded = assert_is_{{errorPrefixSnake}}_error(&err);
-    let client = std::error::Error::source(branded)
-        .and_then(|s| s.downcast_ref::<ClientException>())
-        .expect("UnauthorizedException chains to ClientException");
-    assert_eq!(client.api_error().status_code(), 401);
-}
-
-#[test]
 /* bhv: langrust065 */
-fn a_forbidden_error_is_an_api_error_and_chains_to_it() {
-    let err = ForbiddenException::try_from(client_chain(403, "denied")).expect("the status matches");
-    let branded = assert_is_{{errorPrefixSnake}}_error(&err);
-    let client = std::error::Error::source(branded)
-        .and_then(|s| s.downcast_ref::<ClientException>())
-        .expect("ForbiddenException chains to ClientException");
-    assert_eq!(client.api_error().status_code(), 403);
-}
-
-#[test]
-/* bhv: langrust066 */
-fn a_not_found_error_is_an_api_error_and_chains_to_it() {
-    let err = NotFoundException::try_from(client_chain(404, "missing")).expect("the status matches");
-    let branded = assert_is_{{errorPrefixSnake}}_error(&err);
-    let client = std::error::Error::source(branded)
-        .and_then(|s| s.downcast_ref::<ClientException>())
-        .expect("NotFoundException chains to ClientException");
-    assert_eq!(client.api_error().status_code(), 404);
-}
-
-#[test]
 /* bhv: langrust067 */
-fn a_conflict_error_is_an_api_error_and_chains_to_it() {
-    let err = ConflictException::try_from(client_chain(409, "conflict")).expect("the status matches");
-    let branded = assert_is_{{errorPrefixSnake}}_error(&err);
-    let client = std::error::Error::source(branded)
-        .and_then(|s| s.downcast_ref::<ClientException>())
-        .expect("ConflictException chains to ClientException");
-    assert_eq!(client.api_error().status_code(), 409);
-}
-
-#[test]
 /* bhv: langrust068 */
-fn an_unprocessable_entity_error_is_an_api_error_and_chains_to_it() {
-    let err = UnprocessableEntityException::try_from(client_chain(422, "unprocessable")).expect("the status matches");
-    let branded = assert_is_{{errorPrefixSnake}}_error(&err);
-    let client = std::error::Error::source(branded)
-        .and_then(|s| s.downcast_ref::<ClientException>())
-        .expect("UnprocessableEntityException chains to ClientException");
-    assert_eq!(client.api_error().status_code(), 422);
+fn a_typed_error_is_found_by_its_client_or_server_error_family_check() {
+    let typed: Vec<(u16, Box<dyn {{rootErrorClassName}}>)> = vec![
+        (401, Box::new(UnauthorizedException::try_from(client_chain(401, "nope")).expect("the status matches"))),
+        (403, Box::new(ForbiddenException::try_from(client_chain(403, "denied")).expect("the status matches"))),
+        (409, Box::new(ConflictException::try_from(client_chain(409, "conflict")).expect("the status matches"))),
+        (
+            422,
+            Box::new(
+                UnprocessableEntityException::try_from(client_chain(422, "unprocessable")).expect("the status matches"),
+            ),
+        ),
+    ];
+    for (status, err) in &typed {
+        let client = std::error::Error::source(err.as_ref())
+            .and_then(|source| source.downcast_ref::<ClientException>())
+            .unwrap_or_else(|| panic!("the {status} error chains to ClientException"));
+        assert_eq!(client.api_error().status_code(), *status);
+    }
 }
-
 
 #[test]
 /* bhv: errors047 */
@@ -614,27 +648,6 @@ fn each_named_error_pins_its_own_http_status_code() {
     assert_eq!(503, handed_back.api_error().status_code());
 }
 
-
-#[test]
-/* bhv: langrust069 */
-fn heterogeneous_errors_collect_as_api_error_trait_objects() {
-    // The whole point of the branded root: one container can hold any
-    // SDK-thrown error behind a single `Box<dyn {{rootErrorClassName}}>`, and each still
-    // behaves as a std::error::Error. The mix below deliberately spans the
-    // transport/API and (de)serialization branches of the hierarchy.
-    let errors: Vec<Box<dyn {{rootErrorClassName}}>> = vec![
-        Box::new(ApiException::new(500, "api".to_string(), None, None)),
-        Box::new(BadRequestException::try_from(client_chain(400, "bad")).expect("the status matches")),
-        Box::new(InternalServerErrorException::try_from(server_chain(500, "boom")).expect("the status matches")),
-        Box::new(SerializationException::new("serde".to_string(), None)),
-    ];
-    for err in &errors {
-        // Display (from the std::error::Error supertrait) is available on the
-        // trait object without knowing the concrete type.
-        assert!(!err.to_string().is_empty());
-    }
-    assert_eq!(errors.len(), 4);
-}
 
 // -- Branded error hierarchy: auth-layer errors ----------------------------
 //
@@ -709,6 +722,7 @@ type IsExpectedType = fn(&(dyn std::error::Error + 'static)) -> bool;
 
 #[test]
 /* bhv: errors006 */
+/* bhv: langrust078 */
 fn from_response_maps_every_status_to_its_exception() {
     let mut headers = HashMap::new();
     headers.insert("x-request-id".to_string(), "abc".to_string());
@@ -755,6 +769,19 @@ fn from_response_maps_every_status_to_its_exception() {
             api_error.response_headers().and_then(|h| h.get("x-request-id")).as_deref(),
             Some("abc")
         );
+    }
+
+    let errors: Vec<(Error, u16)> = vec![
+        (Error::from(ApiException::new(302, "x".to_string(), None, None)), 302),
+        (Error::from(client_chain(418, "x")), 418),
+        (Error::from(server_chain(503, "x")), 503),
+        (Error::from(BadRequestException::try_from(client_chain(400, "x")).expect("400")), 400),
+        (Error::from(NotFoundException::try_from(client_chain(404, "x")).expect("404")), 404),
+        (Error::from(InternalServerErrorException::try_from(server_chain(500, "x")).expect("500")), 500),
+    ];
+    for (err, status) in errors {
+        assert_eq!(status, err.api_error().expect("an ApiException").status_code(), "got: {}", err);
+        assert_eq!(Some(status), err.api_error_kind().map(|kind| kind.status_code()));
     }
 }
 
@@ -813,6 +840,7 @@ fn the_rendered_error_text_shows_the_request_line_only_when_the_method_and_path_
 
 #[test]
 /* bhv: misc022 */
+/* bhv: langrust063 */
 fn a_server_error_is_an_sdk_root_error_whose_cause_is_the_api_error_it_wraps() {
     assert_type_is_{{errorPrefixSnake}}_error::<InternalServerErrorException>();
     let server_error = ServerException::try_from(ApiException::new(500, "boom".to_string(), None, None))
@@ -821,6 +849,12 @@ fn a_server_error_is_an_sdk_root_error_whose_cause_is_the_api_error_it_wraps() {
     let err: Box<dyn std::error::Error + Send + Sync> = Box::new(server);
     assert!(is_a::<ApiException>(&*err), "the server error must wrap an ApiException");
     assert!(std::error::Error::source(&*err).is_some(), "the server error must have a cause");
+
+    let err = server_chain(503, "unavailable");
+    let branded = assert_is_{{errorPrefixSnake}}_error(&err);
+    let source = std::error::Error::source(branded).expect("ServerException chains to ApiException");
+    assert!(source.downcast_ref::<ApiException>().is_some());
+    assert_eq!(err.api_error().status_code(), 503);
 }
 
 #[test]
@@ -924,20 +958,12 @@ fn status_error_wrappers_display_the_wrapped_api_error() {
     }
 }
 
-#[test]
-/* bhv: langrust075 */
-fn network_error_wrappers_display_the_wrapped_api_error() {
-    let transport = ApiException::new(0, "connection refused".to_string(), None, None);
-    let network = NetworkException::try_from(transport).expect("status 0");
-    assert_eq!("connection refused", network.to_string());
-    assert_eq!("connection refused", NetworkTimeoutException::from(network).to_string());
-}
-
 /// The SKILLS.md error-handling example catches NotFound, Client and Server
 /// and then falls back to any other error, the same arms as the other SDKs.
 #[test]
 /* bhv: langrust076 */
-fn the_skills_error_handling_example_has_the_common_catch_arms() {
+/* bhv: merged269 */
+fn the_error_handling_example_ends_with_the_base_error_arm() {
     let skills = include_str!("../SKILLS.md");
     for arm in [
         "Err(Error::NotFound(e)) =>",
@@ -955,6 +981,11 @@ fn the_skills_error_handling_example_has_the_common_catch_arms() {
         !skills.contains("successors("),
         "the operation error is matched by variant, so SKILLS.md needs no source-chain walk"
     );
+    let section = &skills[skills.find("## Error Handling").expect("SKILLS.md has an error section")..];
+    let example = section.split_once("```rust file\n").expect("the error section has a rust example").1;
+    let example = example.split_once("```").expect("the example fence is closed").0;
+    let last_arm = example.lines().rfind(|line| line.trim_start().starts_with("Err(")).expect("the example has an error arm");
+    assert!(last_arm.trim_start().starts_with("Err(e) => match"), "the last arm is the base error arm, got: {last_arm}");
 }
 
 #[test]
@@ -1020,55 +1051,55 @@ fn the_skills_guide_names_the_root_error_and_the_error_types_that_are_siblings_o
     }
 }
 
-/// The generic wrappers wrap only a status of their own class: a `ClientException`
-/// is 4xx, a `ServerException` 5xx and a `NetworkException` status 0, and any other
-/// status is handed back as the original `ApiException`.
-#[test]
-/* bhv: langrust077 */
-fn generic_error_wrappers_refuse_a_status_that_does_not_belong_to_them() {
-    let refused = |status: u16| ApiException::new(status, "x".to_string(), None, None);
-
-    for status in [0, 200, 399, 500] {
-        let back = ClientException::try_from(refused(status)).expect_err("not a 4xx");
-        assert_eq!(status, back.status_code());
-    }
-    for status in [0, 200, 404, 600] {
-        let back = ServerException::try_from(refused(status)).expect_err("not a 5xx");
-        assert_eq!(status, back.status_code());
-    }
-    for status in [200, 404, 500] {
-        let back = NetworkException::try_from(refused(status)).expect_err("not status 0");
-        assert_eq!(status, back.status_code());
-    }
-    assert!(ClientException::try_from(refused(400)).is_ok());
-    assert!(ClientException::try_from(refused(499)).is_ok());
-    assert!(ServerException::try_from(refused(500)).is_ok());
-    assert!(ServerException::try_from(refused(599)).is_ok());
-    assert!(NetworkException::try_from(refused(0)).is_ok());
-}
-
 // -- The error every operation returns ------------------------------------
 
 #[test]
-/* bhv: langrust078 */
-fn the_operation_error_resolves_every_http_variant_to_its_api_error() {
-    let errors: Vec<(Error, u16)> = vec![
-        (Error::from(ApiException::new(302, "x".to_string(), None, None)), 302),
-        (Error::from(client_chain(418, "x")), 418),
-        (Error::from(server_chain(503, "x")), 503),
-        (Error::from(BadRequestException::try_from(client_chain(400, "x")).expect("400")), 400),
-        (Error::from(NotFoundException::try_from(client_chain(404, "x")).expect("404")), 404),
-        (Error::from(InternalServerErrorException::try_from(server_chain(500, "x")).expect("500")), 500),
-    ];
-    for (err, status) in errors {
-        assert_eq!(status, err.api_error().expect("an ApiException").status_code(), "got: {}", err);
-        assert_eq!(Some(status), err.api_error_kind().map(|kind| kind.status_code()));
+fn a_response_status_raises_the_exception_class_declared_for_that_status() {
+    let headers = {{packageName}}::ResponseHeaders::from(HashMap::from([("x-request-id".to_string(), "abc".to_string())]));
+    let body = r#"{"code":7}"#;
+    macro_rules! assert_class {
+        ($status:expr, $class:ty) => {
+            let err = ApiException::from_response($status, &headers, body, None, None);
+            let raised = err
+                .downcast_ref::<$class>()
+                .unwrap_or_else(|| panic!("status {} must raise {}, got: {}", $status, stringify!($class), err));
+            let _: &dyn {{rootErrorClassName}} = raised;
+            let api_error = raised.api_error();
+            assert_eq!(api_error.status_code(), $status);
+            let request_id = api_error.response_headers().and_then(|received| received.get("x-request-id"));
+            assert_eq!(request_id.as_deref(), Some("abc"));
+            assert_eq!(api_error.response_body(), Some(body));
+            let decoded: Option<serde_json::Value> = api_error.typed_error_body().expect("the body is JSON");
+            assert_eq!(decoded, Some(serde_json::json!({"code": 7})));
+        };
     }
+    assert_class!(400, BadRequestException);
+    assert_class!(401, UnauthorizedException);
+    assert_class!(403, ForbiddenException);
+    assert_class!(404, NotFoundException);
+    assert_class!(409, ConflictException);
+    assert_class!(422, UnprocessableEntityException);
+    assert_class!(429, TooManyRequestsException);
+    assert_class!(402, PaymentRequiredException);
+    assert_class!(405, MethodNotAllowedException);
+    assert_class!(408, RequestTimeoutException);
+    assert_class!(410, GoneException);
+    assert_class!(413, PayloadTooLargeException);
+    assert_class!(415, UnsupportedMediaTypeException);
+    assert_class!(423, LockedException);
+    assert_class!(501, NotImplementedException);
+    assert_class!(502, BadGatewayException);
+    assert_class!(503, ServiceUnavailableException);
+    assert_class!(504, GatewayTimeoutException);
+    assert_class!(418, ClientException);
+    assert_class!(500, InternalServerErrorException);
+    assert_class!(599, ServerException);
+    assert_class!(302, ApiException);
 }
 
 #[test]
 /* bhv: langrust079 */
-fn the_operation_error_has_no_api_error_for_any_other_variant() {
+fn a_serialization_error_is_not_an_api_error() {
     let err = Error::from(SerializationException::new("failed".to_string(), None));
 
     assert!(matches!(err, Error::Serialization(_)), "got: {:?}", err);
@@ -1076,51 +1107,6 @@ fn the_operation_error_has_no_api_error_for_any_other_variant() {
     assert!(err.api_error_kind().is_none());
 }
 
-#[test]
-/* bhv: langrust080 */
-fn the_operation_error_and_its_kind_view_can_be_matched_by_variant() {
-    let err = Error::from(NotFoundException::try_from(client_chain(404, "gone")).expect("404"));
-
-    assert!(matches!(err, Error::NotFound(_)), "got: {:?}", err);
-    assert!(matches!(err.api_error_kind(), Some(ApiErrorKind::NotFound(_))));
-}
-
-/// A boxed error is sorted into the variant that names its type, a boxed
-/// `Error` comes back as itself, and any other error lands in `Other` with its
-/// text and type intact. The enum is an error itself, so `?` lifts it into a
-/// boxed error and back without losing the variant.
-#[test]
-/* bhv: langrust094 */
-fn the_operation_error_sorts_a_boxed_error_into_its_named_variant_and_any_other_into_other() {
-    let boxed = |e: Box<dyn std::error::Error + Send + Sync>| Error::from(e);
-
-    assert!(matches!(boxed(Box::new(NotFoundException::try_from(client_chain(404, "x")).expect("404"))), Error::NotFound(_)));
-    assert!(matches!(boxed(Box::new(client_chain(418, "x"))), Error::Client(_)));
-    assert!(matches!(boxed(Box::new(server_chain(599, "x"))), Error::Server(_)));
-    assert!(matches!(boxed(Box::new(ApiException::new(302, "x".to_string(), None, None))), Error::Api(_)));
-    assert!(matches!(
-        boxed(Box::new(SerializationException::new("x".to_string(), None))),
-        Error::Serialization(_)
-    ));
-    assert!(matches!(
-        boxed(Box::new({{packageName}}::ConfigurationException::InvalidArgument("x".to_string()))),
-        Error::Configuration(_)
-    ));
-
-    let other = boxed(Box::new(std::io::Error::other("boom")));
-    assert!(matches!(other, Error::Other(_)), "got: {:?}", other);
-    assert_eq!("boom", other.to_string());
-    assert!(other.is::<std::io::Error>());
-    assert!(other.api_error().is_none());
-
-    fn lift() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-        Err(Error::from(NotFoundException::try_from(client_chain(404, "x")).expect("404")))?
-    }
-    let round_trip = Error::from(lift().expect_err("the error is lifted"));
-    assert!(matches!(round_trip, Error::NotFound(_)), "got: {:?}", round_trip);
-    assert_eq!(Some(404), round_trip.api_error().map(|e| e.status_code()));
-    let _: &dyn {{rootErrorClassName}} = &round_trip;
-}
 /// Every error type is declared in the errors module, and the crate root
 /// re-exports the same type under its name.
 #[test]
@@ -1171,19 +1157,55 @@ fn the_skills_guide_documents_the_retries_in_its_configuration_section() {
 
 #[test]
 /* bhv: errors074 */
+/* bhv: langrust075 */
 fn an_error_with_no_http_response_renders_its_text_as_the_message_alone() {
     let err = ApiException::new(0, "connection refused".to_string(), None, None);
     let shown = err.to_string();
     assert!(shown.contains("connection refused"), "{}", shown);
     assert!(!shown.contains("status"), "no status line without a response: {}", shown);
+
+    let transport = ApiException::new(0, "connection refused".to_string(), None, None);
+    let network = NetworkException::try_from(transport).expect("status 0");
+    assert_eq!("connection refused", network.to_string());
+    assert_eq!("connection refused", NetworkTimeoutException::from(network).to_string());
 }
 
 #[test]
 /* bhv: errors076 */
+/* bhv: langrust094 */
 fn an_error_the_sdk_did_not_raise_is_not_classified_as_one_of_its_own_even_when_wrapped() {
     let wrapped = Error::from(Box::new(std::io::Error::other("boom")) as Box<dyn std::error::Error + Send + Sync>);
     assert!(matches!(wrapped, Error::Other(_)), "got: {:?}", wrapped);
     assert!(wrapped.api_error_kind().is_none(), "a foreign error must not be classified");
+
+    let boxed = |e: Box<dyn std::error::Error + Send + Sync>| Error::from(e);
+
+    assert!(matches!(boxed(Box::new(NotFoundException::try_from(client_chain(404, "x")).expect("404"))), Error::NotFound(_)));
+    assert!(matches!(boxed(Box::new(client_chain(418, "x"))), Error::Client(_)));
+    assert!(matches!(boxed(Box::new(server_chain(599, "x"))), Error::Server(_)));
+    assert!(matches!(boxed(Box::new(ApiException::new(302, "x".to_string(), None, None))), Error::Api(_)));
+    assert!(matches!(
+        boxed(Box::new(SerializationException::new("x".to_string(), None))),
+        Error::Serialization(_)
+    ));
+    assert!(matches!(
+        boxed(Box::new({{packageName}}::ConfigurationException::InvalidArgument("x".to_string()))),
+        Error::Configuration(_)
+    ));
+
+    let other = boxed(Box::new(std::io::Error::other("boom")));
+    assert!(matches!(other, Error::Other(_)), "got: {:?}", other);
+    assert_eq!("boom", other.to_string());
+    assert!(other.is::<std::io::Error>());
+    assert!(other.api_error().is_none());
+
+    fn lift() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        Err(Error::from(NotFoundException::try_from(client_chain(404, "x")).expect("404")))?
+    }
+    let round_trip = Error::from(lift().expect_err("the error is lifted"));
+    assert!(matches!(round_trip, Error::NotFound(_)), "got: {:?}", round_trip);
+    assert_eq!(Some(404), round_trip.api_error().map(|e| e.status_code()));
+    let _: &dyn {{rootErrorClassName}} = &round_trip;
 }
 
 #[test]
@@ -1203,6 +1225,8 @@ fn attaching_request_details_keeps_the_first_complete_request_and_ignores_later_
 
 #[test]
 /* bhv: errors080 */
+/* bhv: langrust062 */
+/* bhv: langrust080 */
 fn a_typed_http_error_is_caught_by_a_handler_for_the_sdk_root_error_and_keeps_its_status_code() {
     let err = Error::from(NotFoundException::try_from(client_chain(404, "gone")).expect("404"));
     let _: &dyn {{rootErrorClassName}} = &err;
@@ -1211,6 +1235,19 @@ fn a_typed_http_error_is_caught_by_a_handler_for_the_sdk_root_error_and_keeps_it
         Some(ApiErrorKind::NotFound(inner)) => assert_eq!(inner.status_code(), 404),
         other => panic!("expected the NotFound kind, got {:?}", other),
     }
+
+    // ApiErrorKind is the pattern-matching enum view of an ApiException.
+    let kind = {{packageName}}::ApiErrorKind::from(ApiException::new(
+        400,
+        "bad".to_string(),
+        None,
+        None,
+    ));
+    let branded = assert_is_{{errorPrefixSnake}}_error(&kind);
+    assert_eq!(kind.status_code(), 400);
+    assert!(!branded.to_string().is_empty());
+
+    assert!(matches!(err, Error::NotFound(_)), "got: {:?}", err);
 }
 
 
@@ -1400,6 +1437,7 @@ fn an_error_built_from_a_response_exposes_the_decoded_error_body_alongside_the_r
 
 #[test]
 /* bhv: errors094 */
+/* bhv: langrust069 */
 fn every_sdk_error_including_serialization_network_and_oauth_errors_is_the_root_error() {
     let api = ApiException::new(500, "boom".to_string(), None, None);
     assert_is_{{errorPrefixSnake}}_error(&api);
@@ -1410,6 +1448,29 @@ fn every_sdk_error_including_serialization_network_and_oauth_errors_is_the_root_
 
     let token = OAuth2TokenException::new("token response missing".to_string());
     assert_is_{{errorPrefixSnake}}_error(&token);
+
+    fn is_root<E: {{rootErrorClassName}}>() {}
+    is_root::<BadRequestException>();
+    is_root::<SerializationException>();
+    is_root::<{{packageName}}::errors::ResponseTooLargeException>();
+    is_root::<OAuth2ServerException>();
+
+    // The whole point of the branded root: one container can hold any
+    // SDK-thrown error behind a single `Box<dyn {{rootErrorClassName}}>`, and each still
+    // behaves as a std::error::Error. The mix below deliberately spans the
+    // transport/API and (de)serialization branches of the hierarchy.
+    let errors: Vec<Box<dyn {{rootErrorClassName}}>> = vec![
+        Box::new(ApiException::new(500, "api".to_string(), None, None)),
+        Box::new(BadRequestException::try_from(client_chain(400, "bad")).expect("the status matches")),
+        Box::new(InternalServerErrorException::try_from(server_chain(500, "boom")).expect("the status matches")),
+        Box::new(SerializationException::new("serde".to_string(), None)),
+    ];
+    for err in &errors {
+        // Display (from the std::error::Error supertrait) is available on the
+        // trait object without knowing the concrete type.
+        assert!(!err.to_string().is_empty());
+    }
+    assert_eq!(errors.len(), 4);
 }
 
 #[test]
@@ -1421,6 +1482,7 @@ fn a_typed_error_for_a_4xx_or_5xx_status_is_found_by_its_status_class_family_che
 
 #[test]
 /* bhv: errors096 */
+/* bhv: langrust077 */
 fn a_status_outside_a_class_range_is_not_classified_into_that_class() {
     for status in [399u16, 600u16] {
         assert!(
@@ -1432,6 +1494,26 @@ fn a_status_outside_a_class_range_is_not_classified_into_that_class() {
             "status {status} must not be a server error"
         );
     }
+
+    let refused = |status: u16| ApiException::new(status, "x".to_string(), None, None);
+
+    for status in [0, 200, 399, 500] {
+        let back = ClientException::try_from(refused(status)).expect_err("not a 4xx");
+        assert_eq!(status, back.status_code());
+    }
+    for status in [0, 200, 404, 600] {
+        let back = ServerException::try_from(refused(status)).expect_err("not a 5xx");
+        assert_eq!(status, back.status_code());
+    }
+    for status in [200, 404, 500] {
+        let back = NetworkException::try_from(refused(status)).expect_err("not status 0");
+        assert_eq!(status, back.status_code());
+    }
+    assert!(ClientException::try_from(refused(400)).is_ok());
+    assert!(ClientException::try_from(refused(499)).is_ok());
+    assert!(ServerException::try_from(refused(500)).is_ok());
+    assert!(ServerException::try_from(refused(599)).is_ok());
+    assert!(NetworkException::try_from(refused(0)).is_ok());
 }
 
 

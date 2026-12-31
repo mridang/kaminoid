@@ -457,9 +457,38 @@ func TestOAuth2AuthorizationCodeAuthenticator_TheCodeExchangeGoesToTokenUrlAndTh
 	}
 }
 
+func TestOAuth2AuthorizationCodeAuthenticator_ASuccessfulCodeExchangeMakesTheAuthenticatorSendTheNewAccessToken(t *testing.T) {
+	t.Parallel()
+	client := &recordingTokenClient{responses: []fakeResponse{
+		{body: `{"access_token":"tok1","refresh_token":"ref1","expires_in":3600}`, statusCode: 200},
+	}}
+	authObj := oauth.NewOAuth2AuthorizationCodeAuthenticator(
+		"https://api.example.com",
+		"my-client-id",
+		"my-client-secret",
+		"https://auth.example.com/authorize",
+		"https://auth.example.com/token",
+		"https://app.example.com/callback",
+		[]string{"read"},
+		"https://auth.example.com/refresh",
+	)
+	authObj.SetApiClient(client)
+
+	if err := authObj.ExchangeCode("auth-code-xyz"); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	headers, err := authObj.AuthHeadersOrError()
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got := headers["Authorization"]; got != "Bearer tok1" {
+		t.Errorf("expected Authorization 'Bearer tok1', got %q", got)
+	}
+}
+
 // The per-scheme wrapper declares its own authorize, token and refresh URLs.
 // bhv: authoauthtwoauthcode020
-func TestOAuth2AuthorizationCodeAuthenticator_TheAuthorizationCodeSchemeWrapperSendsTheSpecScopesAndUrls(t *testing.T) {
+func TestOAuth2AuthorizationCodeAuthenticator_TheAuthorizationCodeSchemeWrapperSendsTheDeclaredScopesAndUrls(t *testing.T) {
 	t.Parallel()
 	client := &recordingTokenClient{responses: []fakeResponse{
 		{body: `{"access_token":"tok1","refresh_token":"ref1","expires_in":0}`, statusCode: 200},
@@ -477,6 +506,9 @@ func TestOAuth2AuthorizationCodeAuthenticator_TheAuthorizationCodeSchemeWrapperS
 	}
 	if !strings.Contains(authObj.BuildAuthorizationURL(""), "scope=pets%3Aread%20pets%3Awrite") {
 		t.Errorf("expected the declared scopes in the authorize URL")
+	}
+	if !strings.Contains(authObj.BuildAuthorizationURL(""), "redirect_uri=https%3A%2F%2Fapp.example.com%2Fcallback") {
+		t.Errorf("expected the redirect URI in the authorize URL")
 	}
 	if err := authObj.ExchangeCode("the-code"); err != nil {
 		t.Fatalf("unexpected error: %v", err)

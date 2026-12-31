@@ -61,6 +61,21 @@ import Testing
         }
     }
 
+    @Test("a refused basic credential names the username or password in its error")
+    func testARefusedBasicCredentialNamesTheUsernameOrPasswordInItsError() {
+        let cases: [(username: String, password: String, message: String)] = [
+            ("alice\r\n", "s3cret", "Basic auth username must not contain CR, LF, or NUL characters"),
+            ("ali:ce", "s3cret", "Basic auth username must not contain ':' (RFC 7617 \u{A7}2)"),
+            ("alice", "s3c\nret", "Basic auth password must not contain CR, LF, or NUL characters"),
+        ]
+        for testCase in cases {
+            #expect(throws: ConfigurationException.invalidArgument(testCase.message)) {
+                _ = try BasicAuthenticator(
+                    host: "https://api.example.com", username: testCase.username, password: testCase.password)
+            }
+        }
+    }
+
     /* authenticator-secret-in-default-string-repr: the default string
      * representation must never expose the stored password. */
     // bhv: authbasic005

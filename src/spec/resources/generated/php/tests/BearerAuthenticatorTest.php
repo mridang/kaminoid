@@ -25,6 +25,17 @@ use PetstoreClient\Auth\OAuth\OAuth2PasswordAuthenticator;
 use PetstoreClient\Auth\OAuth\OpenIdConnectAuthenticator;
 use PetstoreClient\Auth\PetStoreBearerAuthenticator;
 
+test('every generated scheme authenticator can be loaded from the package', function (): void {
+    $root = __DIR__ . '/../lib/Auth/';
+    $files = array_merge(glob($root . '*Authenticator.php') ?: [], glob($root . 'OAuth/*Authenticator.php') ?: []);
+
+    expect($files)->not->toBeEmpty();
+    foreach ($files as $file) {
+        $class = 'PetstoreClient\\Auth\\' . strtr(substr($file, strlen($root), -4), '/', '\\');
+        expect(class_exists($class) || interface_exists($class))->toBeTrue($class);
+    }
+});
+
 test('raw token is prefixed with bearer', function (): void {
     $auth = new BearerAuthenticator('https://api.example.com', 'xyz');
     $headers = $auth->getAuthHeaders();
@@ -192,6 +203,16 @@ test('an explicit token wins over the environment', function (): void {
     });
 })->group('authbearer018');
 
+test('each credential field takes its passed value or else its own environment variable', function (): void {
+    withBearerTokenEnvironment('from-environment', function (): void {
+        $passed = new PetStoreBearerAuthenticator('https://api.example.com', 'explicit');
+        expect($passed->getAuthHeaders()['Authorization'])->toBe('Bearer explicit');
+
+        $fallback = new PetStoreBearerAuthenticator('https://api.example.com');
+        expect($fallback->getAuthHeaders()['Authorization'])->toBe('Bearer from-environment');
+    });
+});
+
 /**
  * phpcs:ignore Generic.Files.LineLength.TooLong
  * Runs $body with the token environment variable of PetStoreBearerAuthenticator set to $value (null unsets it), then restores it.
@@ -222,6 +243,15 @@ test('the environment variable is read once at construction', function (): void 
         expect($auth->getAuthHeaders()['Authorization'])->toBe('Bearer first');
     });
 })->group('authbearer025');
+
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
+test('when a credential is found nowhere the missing credential error names the variable that should have supplied it', function (): void {
+    withBearerTokenEnvironment(null, function (): void {
+        expect(fn () => new PetStoreBearerAuthenticator('https://api.example.com'))
+            /* phpcs:ignore Generic.Files.LineLength.TooLong */
+            ->toThrow(\InvalidArgumentException::class, ', or set the SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN environment variable');
+    });
+});
 
 test('a client built without a host or token takes each from the environment when not passed', function (): void {
     withBearerTokenEnvironment('from-env', function (): void {
@@ -278,6 +308,17 @@ test('a passed token provider is used even when the environment holds a token', 
     });
 })->group('auth038');
 
+test('a bearer scheme wrapper uses a passed token provider even when the environment holds a token', function (): void {
+    withBearerTokenEnvironment('from-environment', function (): void {
+        $wrapper = new PetStoreBearerAuthenticator('https://api.example.com', null, fn (): string => 'from-provider');
+        expect($wrapper->getAuthHeaders())->toBe(['Authorization' => 'Bearer from-provider']);
+    });
+    withBearerTokenEnvironment(null, function (): void {
+        $wrapper = new PetStoreBearerAuthenticator('https://api.example.com', null, fn (): string => 'from-provider');
+        expect($wrapper->getAuthHeaders())->toBe(['Authorization' => 'Bearer from-provider']);
+    });
+});
+
 test('a token or credentials provider is asked again for each request', function (): void {
     $calls = 0;
     $auth = new BearerAuthenticator('https://api.example.com', null, function () use (&$calls): string {
@@ -302,6 +343,20 @@ test('token provider is called for every request', function (): void {
     expect($auth->getAuthHeaders()['Authorization'])->toBe('Bearer rotated-1');
     expect($auth->getAuthHeaders()['Authorization'])->toBe('Bearer rotated-2');
 })->group('authbearer014');
+
+test('a token provider is called for every request and wins over the environment token', function (): void {
+    withBearerTokenEnvironment('env-token', function (): void {
+        $calls = 0;
+        $auth = new BearerAuthenticator('https://api.example.com', null, function () use (&$calls): string {
+            $calls++;
+
+            return 'provided-' . $calls;
+        });
+
+        expect($auth->getAuthHeaders())->toBe(['Authorization' => 'Bearer provided-1']);
+        expect($auth->getAuthHeaders())->toBe(['Authorization' => 'Bearer provided-2']);
+    });
+});
 
 test('passing both a token and a token provider is rejected with an error', function (): void {
     expect(fn () => new BearerAuthenticator('https://api.example.com', 'a', fn (): string => 'b'))

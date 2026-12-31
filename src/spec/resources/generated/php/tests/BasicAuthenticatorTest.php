@@ -42,6 +42,15 @@ test('rejects username with colon at construction', function (): void {
         ->toThrow(\InvalidArgumentException::class);
 })->group('authbasic008');
 
+test('a refused basic credential names the username or password in its error', function (): void {
+    expect(fn () => new BasicAuthenticator('https://api.example.com', "alice\r\n", 's3cret'))
+        ->toThrow(\InvalidArgumentException::class, 'Basic auth username must not contain CR, LF, or NUL characters');
+    expect(fn () => new BasicAuthenticator('https://api.example.com', 'ali:ce', 's3cret'))
+        ->toThrow(\InvalidArgumentException::class, "Basic auth username must not contain ':' (RFC 7617 §2)");
+    expect(fn () => new BasicAuthenticator('https://api.example.com', 'alice', "s3c\nret"))
+        ->toThrow(\InvalidArgumentException::class, 'Basic auth password must not contain CR, LF, or NUL characters');
+});
+
 test('a basic authenticator masks the password in its debug output', function (): void {
     /* php-authenticator-secret-leaks: __debugInfo() makes PHP's debug dumps
      * (var_dump / print_r / debug_zval_dump) and var_export-style traces use
@@ -153,7 +162,26 @@ test('each credential field takes its passed value or else its own environment v
         $auth = new PetStoreBasicAuthenticator('https://api.example.com', 'alice');
         expect($auth->getAuthHeaders()['Authorization'])->toBe('Basic ' . base64_encode('alice:env-secret'));
     });
+    withBasicEnvironment('alice', 'from-env', function (): void {
+        $auth = new PetStoreBasicAuthenticator('https://api.example.com');
+        putenv('SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD=changed');
+        expect($auth->getAuthHeaders()['Authorization'])->toBe('Basic ' . base64_encode('alice:from-env'));
+
+        $mixed = new PetStoreBasicAuthenticator('https://api.example.com', 'bob');
+        expect($mixed->getAuthHeaders()['Authorization'])->toBe('Basic ' . base64_encode('bob:changed'));
+    });
 })->group('auth024');
+
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
+test('when a credential is found nowhere the missing credential error names the variable that should have supplied it', function (): void {
+    withBasicEnvironment(null, 'from-env', function (): void {
+        expect(fn () => new PetStoreBasicAuthenticator('https://api.example.com'))->toThrow(
+            \InvalidArgumentException::class,
+            /* phpcs:ignore Generic.Files.LineLength.TooLong */
+            'Basic auth credentials are required: pass a username and a password, or set the SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME and SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD environment variables'
+        );
+    });
+});
 
 test('missing or empty credentials fail at construction', function (
     ?string $user,
@@ -177,7 +205,7 @@ test('an empty variable counts as unset', function (): void {
     });
 })->group('authbasic012');
 
-test('the base authenticator class reads no environment variable', function (): void {
+test('a generic authenticator without credentials ignores the environment and fails', function (): void {
     withBasicEnvironment('alice', 'env-secret', function (): void {
         $message = '';
         try {

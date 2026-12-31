@@ -149,6 +149,22 @@ test('a typed additional property is written back at the top level after the dec
     expect(ObjectSerializer::serialize($blobs))->toBe('{"b":"aGk="}');
 })->group('models028');
 
+test('additional property re serializes at the top level not nested', function (): void {
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    $metadata = (new Metadata(new \DateTime('2024-01-01T00:00:00+00:00')))->withAdditionalProperties(new \Ds\Map(['foo' => '1']));
+
+    /** @var array<string, mixed> $wire */
+    $wire = json_decode(ObjectSerializer::serialize($metadata), true);
+    $keys = array_keys($wire);
+    sort($keys);
+    expect($keys)->toBe(['createdAt', 'foo']);
+    expect($wire)->not->toHaveKey('additionalProperties');
+
+    /** @var array<string, mixed> $empty */
+    $empty = json_decode(ObjectSerializer::serialize(new Metadata()), true);
+    expect($empty)->not->toHaveKey('additionalProperties');
+});
+
 test('a free-form additionalProperties keeps accepting and returning any JSON value', function (): void {
     /** @var \PetstoreClient\Models\Freeform $freeform */
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
@@ -402,7 +418,22 @@ test('values stored in additional properties are returned unchanged when read ba
 
     expect($metadata->additionalProperties->get('a'))->toBe('one');
     expect($metadata->additionalProperties->toArray())->toBe(['a' => 'one', 'b' => 'two']);
+
+    $filled = new Metadata();
+    $filled->additionalProperties->put('customField', 'hello');
+    $filled->additionalProperties->put('anotherField', 'world');
+
+    expect($filled->additionalProperties->get('customField'))->toBe('hello');
+    expect($filled->additionalProperties->get('anotherField'))->toBe('world');
+    expect($filled->additionalProperties)->toHaveCount(2);
 })->group('misc142');
+
+test('additional properties given when a model is built are read back unchanged by key', function (): void {
+    $metadata = (new Metadata())->withAdditionalProperties(new \Ds\Map(['k' => 'v']));
+
+    expect($metadata->additionalProperties->get('k'))->toBe('v');
+    expect($metadata->additionalProperties->toArray())->toBe(['k' => 'v']);
+});
 
 test('a model with an additional properties map keeps those entries and its copy compares equal', function (): void {
     $metadata = new Metadata(additionalProperties: new \Ds\Map(['k' => 'v']));
@@ -415,6 +446,9 @@ test('a model with an additional properties map keeps those entries and its copy
 
 test('validating a model refuses a string given for a numeric field', function (): void {
     expect(fn (): mixed => ObjectSerializer::deserialize('{"id":"1","name":"Dogs"}', Category::class))
+        ->toThrow(\PetstoreClient\Errors\SerializationException::class);
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect(fn (): mixed => ObjectSerializer::deserialize('{"name":"Fido","photoUrls":[],"weightKg":"12.345"}', \PetstoreClient\Models\Pet::class))
         ->toThrow(\PetstoreClient\Errors\SerializationException::class);
 })->group('misc144');
 

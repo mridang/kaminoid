@@ -202,20 +202,39 @@ public class OAuth2TokenManagerTest
     [Trait("bhv", "authoauthtwotokenmgr035")]
     public async global::System.Threading.Tasks.Task TokenRequestIsAFormPostAcceptingJson()
     {
-        var client = new FakeApiClient();
-        client.Enqueue("{\"access_token\":\"tok123\",\"expires_in\":3600}");
+        foreach (
+            var grant in new[]
+            {
+                new Dictionary<string, string> { ["grant_type"] = "client_credentials" },
+                new Dictionary<string, string>
+                {
+                    ["grant_type"] = "authorization_code",
+                    ["code"] = "abc",
+                },
+                new Dictionary<string, string>
+                {
+                    ["grant_type"] = "password",
+                    ["username"] = "user",
+                    ["password"] = "pass",
+                },
+            }
+        )
+        {
+            var client = new FakeApiClient();
+            client.Enqueue("{\"access_token\":\"tok123\",\"expires_in\":3600}");
 
-        var manager = new OAuth2TokenManager();
-        manager.SetApiClient(client);
+            var manager = new OAuth2TokenManager();
+            manager.SetApiClient(client);
 
-        await manager.GetAccessTokenAsync(
-            new Uri("https://auth.example.com/token"),
-            new Dictionary<string, string> { ["grant_type"] = "client_credentials" },
-            cancellationToken: TestContext.Current.CancellationToken
-        );
+            await manager.GetAccessTokenAsync(
+                new Uri("https://auth.example.com/token"),
+                grant,
+                cancellationToken: TestContext.Current.CancellationToken
+            );
 
-        Assert.Equal("application/x-www-form-urlencoded", client.LastHeaders["Content-Type"]);
-        Assert.Equal("application/json", client.LastHeaders["Accept"]);
+            Assert.Equal("application/x-www-form-urlencoded", client.LastHeaders["Content-Type"]);
+            Assert.Equal("application/json", client.LastHeaders["Accept"]);
+        }
     }
 
     [Fact(DisplayName = "the token manager stores the refresh token from a token response")]
@@ -1236,6 +1255,28 @@ public class OAuth2TokenManagerTest
         Assert.Equal(2, client.CallCount);
     }
 
+    [Fact(
+        DisplayName = "dropping a refused access token never holds up other calls while a token request is running"
+    )]
+    public async global::System.Threading.Tasks.Task DroppingARefusedAccessTokenNeverHoldsUpOtherCallsWhileATokenRequestIsRunning()
+    {
+        CancellationToken stop = TestContext.Current.CancellationToken;
+        var client = new HeldApiClient();
+        var manager = new OAuth2TokenManager();
+        manager.SetApiClient(client);
+
+        var running = FetchAsync(manager, stop);
+        HeldRequest request = await client.NextAsync();
+        await global::System
+            .Threading.Tasks.Task.Run(() => manager.InvalidateRefusedToken("t1"), stop)
+            .WaitAsync(TimeSpan.FromSeconds(5), stop);
+        Assert.False(running.IsCompleted, "the token request is still running");
+
+        request.Answer("{\"access_token\":\"t2\"}");
+        Assert.Equal("t2", await running);
+        Assert.Equal(1, client.CallCount);
+    }
+
     private static global::System.Threading.Tasks.Task<string> FetchAsync(
         OAuth2TokenManager manager,
         CancellationToken cancellationToken
@@ -1647,6 +1688,29 @@ public class OAuth2TokenManagerTest
         );
     }
 
+    [Fact(
+        DisplayName = "a non success token response surfaces as an oauth server error with its status and raw body"
+    )]
+    public async global::System.Threading.Tasks.Task ANonSuccessTokenResponseSurfacesAsAnOauthServerErrorWithItsStatusAndRawBody()
+    {
+        var client = new FakeApiClient();
+        client.Enqueue("oops", statusCode: 500);
+        var manager = new OAuth2TokenManager();
+        manager.SetApiClient(client);
+
+        var ex = await Assert.ThrowsAsync<OAuth2ServerException>(() =>
+            manager.GetAccessTokenAsync(
+                TokenUrl,
+                ClientCredentialsGrant(),
+                cancellationToken: TestContext.Current.CancellationToken
+            )
+        );
+
+        Assert.Equal(500, ex.StatusCode);
+        Assert.Null(ex.Code);
+        Assert.Equal("oops", ex.RawBody);
+    }
+
     [Theory(
         DisplayName = "a non success token response surfaces as an OAuth2 server error with status and body"
     )]
@@ -1831,6 +1895,18 @@ public class OAuth2TokenManagerTest
             )
         );
         Assert.Equal(1, client.CallCount);
+
+        static long Parse(string text) =>
+            OAuth2TokenManager.ParseExpiresIn(
+                System.Text.Json.JsonSerializer.SerializeToElement(text)
+            );
+        foreach (string text in new[] { "3600.", ".5", "1e3", "-1", "0x10", "NaN", "" })
+        {
+            Assert.Equal(0L, Parse(text));
+        }
+        Assert.Equal(3600L, Parse("3600"));
+        Assert.Equal(3600L, Parse("3600.5"));
+        Assert.Equal(12L, Parse(" 12 "));
     }
 
     [Fact(

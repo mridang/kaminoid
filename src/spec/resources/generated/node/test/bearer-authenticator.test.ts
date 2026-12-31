@@ -345,7 +345,7 @@ describe("BearerAuthenticator", () => {
     });
 
     // bhv: langnode033
-    it("an asynchronous token provider is refused by the synchronous header getter", () => {
+    it("a synchronous header call on a credential that needs an async step raises an error", () => {
       const auth = new BearerAuthenticator(
         "https://api.example.com",
         async () => "late-token",

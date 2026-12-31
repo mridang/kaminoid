@@ -209,6 +209,28 @@ class TestSetAccessTokenValidation:
         )
         assert auth.get_auth_headers() == {"Authorization": "Bearer kept"}
 
+    def test_an_access_token_with_a_character_outside_printable_ascii_is_refused_when_it_is_set(
+        self,
+    ) -> None:
+        auth = _create_authenticator()
+        for token in [
+            "abc\r\nInjected: yes",
+            "abc\ndef",
+            "abc\x00def",
+            "abc\x7fdef",
+            "tök",
+        ]:
+            with pytest.raises(
+                ValueError,
+                match="Access token must contain only printable ASCII characters",
+            ):
+                auth.set_access_token(token)
+            with pytest.raises(
+                RuntimeError,
+                match="Must set the access token before making API requests",
+            ):
+                auth.get_auth_headers()
+
     @pytest.mark.bhv("authoauthtwoimplicit016")
     def test_an_implicit_access_token_may_contain_a_tab(self) -> None:
         auth = _create_authenticator()

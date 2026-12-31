@@ -215,6 +215,36 @@ defmodule PetstoreClient.ValueSerializerTest do
     end
   end
 
+  describe "array joins in the query" do
+    test "an array joins with pipe for pipes" do
+      assert PetstoreClient.ValueSerializer.serialize(["blue", "black"], :query, "array",
+               collection_format: :pipes
+             ) == "blue|black"
+    end
+
+    test "a space delimited array joins with space" do
+      assert PetstoreClient.ValueSerializer.serialize(["S", "M"], :query, "array",
+               collection_format: :ssv
+             ) == "S M"
+    end
+
+    test "an array returns a list for multi" do
+      assert PetstoreClient.ValueSerializer.serialize(["blue", "black"], :query, "array",
+               collection_format: :multi
+             ) == ["blue", "black"]
+    end
+
+    test "an array of enum values in the multi format returns a list of the wire values" do
+      assert PetstoreClient.ValueSerializer.serialize([:blue, :black], :query, "array",
+               collection_format: :multi
+             ) == ["blue", "black"]
+    end
+
+    test "a query parameter whose value is empty or unset produces no query entry at all" do
+      assert PetstoreClient.ValueSerializer.serialize(nil, :query, "array") == nil
+    end
+  end
+
   describe "header location" do
     @tag bhv: "serializationobject110"
     test "null returns an empty string for a header value" do
@@ -708,6 +738,43 @@ defmodule PetstoreClient.ValueSerializerTest do
       end
     end
 
+    test "an exact decimal query parameter is written with every digit" do
+      assert PetstoreClient.ValueSerializer.serialize_styled(
+               "maxFee",
+               Decimal.new("10.12345678901234567890123"),
+               :query,
+               "Decimal.t()",
+               nil,
+               "form",
+               true
+             ) == "10.12345678901234567890123"
+    end
+
+    test "an object parameter in every style is written as its explode setting defines" do
+      criteria = %{"color" => "red", "min_count" => 3}
+
+      for {style, explode, expected} <- [
+            {"simple", false, "color,red,min_count,3"},
+            {"simple", true, "color=red,min_count=3"},
+            {"matrix", false, ";criteria=color,red,min_count,3"},
+            {"matrix", true, ";color=red;min_count=3"},
+            {"label", false, ".color,red,min_count,3"},
+            {"label", true, ".color=red.min_count=3"},
+            {"pipeDelimited", false, "color|red|min_count|3"},
+            {"spaceDelimited", false, "color red min_count 3"}
+          ] do
+        assert PetstoreClient.ValueSerializer.serialize_styled(
+                 "criteria",
+                 criteria,
+                 :header,
+                 "Criteria",
+                 nil,
+                 style,
+                 explode
+               ) == expected
+      end
+    end
+
     @tag bhv: "serializationparam109"
     test "an unknown parameter style falls back to plain value serialization" do
       result =
@@ -741,6 +808,56 @@ defmodule PetstoreClient.ValueSerializerTest do
     end
   end
 
+  describe "styled array joins" do
+    test "an array of enum values in form style joins the wire values with commas" do
+      assert PetstoreClient.ValueSerializer.serialize_styled(
+               "colors",
+               [:blue, :black],
+               :query,
+               "array",
+               nil,
+               "form",
+               false
+             ) == "blue,black"
+    end
+
+    test "a pipe delimited array of enum values joins the wire values with pipes" do
+      assert PetstoreClient.ValueSerializer.serialize_styled(
+               "colors",
+               [:blue, :black],
+               :query,
+               "array",
+               nil,
+               "pipeDelimited",
+               false
+             ) == "blue|black"
+    end
+
+    test "a matrix array with explode false joins with comma" do
+      assert PetstoreClient.ValueSerializer.serialize_styled(
+               "color",
+               ["red", "green"],
+               :path,
+               "array",
+               nil,
+               "matrix",
+               false
+             ) == ";color=red,green"
+    end
+
+    test "a form array with explode true returns a list" do
+      assert PetstoreClient.ValueSerializer.serialize_styled(
+               "colors",
+               ["blue", "black"],
+               :query,
+               "array",
+               nil,
+               "form",
+               true
+             ) == ["blue", "black"]
+    end
+  end
+
   describe "uniqueItems (MapSet) parameters" do
     @tag bhv: "serializationparam083"
     test "a set parameter is expanded like a list" do
@@ -767,6 +884,14 @@ defmodule PetstoreClient.ValueSerializerTest do
                true
              ) ==
                ["blue", "red"]
+
+      assert PetstoreClient.ValueSerializer.serialize(set, :query, "array",
+               collection_format: :multi
+             ) == ["blue", "red"]
+
+      assert PetstoreClient.ValueSerializer.serialize(set, :query, "array",
+               collection_format: :csv
+             ) == "blue,red"
     end
   end
 
@@ -1018,6 +1143,43 @@ defmodule PetstoreClient.ValueSerializerTest do
       entry = %Entry{id: 1, complete: true}
       result = PetstoreClient.ValueSerializer.serialize_deep_object("entry", entry)
       assert Enum.map(result, &elem(&1, 0)) == ["entry[id]", "entry[status]", "entry[complete]"]
+    end
+
+    test "a deep object parameter built from a model writes each property under its own name in brackets" do
+      result =
+        PetstoreClient.ValueSerializer.serialize_deep_object(
+          "filter",
+          %PetstoreClient.Models.Category{id: 3, name: "Dogs"}
+        )
+
+      assert {"filter[id]", "3"} in result
+      assert {"filter[name]", "Dogs"} in result
+    end
+
+    test "deep object pairs follow declaration order for a model and ascending key order for a map" do
+      # The unset tracking id between the quantity and the status is left out.
+      order = %PetstoreClient.Models.Order{id: 3, quantity: 2, complete: true}
+
+      assert PetstoreClient.ValueSerializer.serialize_deep_object("filter", order) == [
+               {"filter[id]", "3"},
+               {"filter[quantity]", "2"},
+               {"filter[status]", "placed"},
+               {"filter[complete]", "true"}
+             ]
+
+      map = Map.new(["size", "color", "brand", "age"], &{&1, String.upcase(&1)})
+
+      assert PetstoreClient.ValueSerializer.serialize_deep_object("filter", map) == [
+               {"filter[age]", "AGE"},
+               {"filter[brand]", "BRAND"},
+               {"filter[color]", "COLOR"},
+               {"filter[size]", "SIZE"}
+             ]
+
+      assert PetstoreClient.ValueSerializer.serialize_deep_object("expand", ["a", "b"]) == [
+               {"expand[0]", "a"},
+               {"expand[1]", "b"}
+             ]
     end
 
     @tag bhv: "serializationparam017"
@@ -1378,6 +1540,13 @@ defmodule PetstoreClient.ValueSerializerTest do
       assert PetstoreClient.ValueSerializer.serialize(date, :path, "string") == "2024-01-15"
     end
 
+    test "a date only cookie value is written as a bare date" do
+      assert PetstoreClient.ValueSerializer.cookie_pairs("c", ~D[2024-01-01], true) ==
+               "c=2024-01-01"
+
+      assert PetstoreClient.ObjectSerializer.to_cookie_value(~D[2024-01-01]) == "2024-01-01"
+    end
+
     @tag bhv: "serializationparam120"
     test "an array of date values is written with each element as YYYY MM DD" do
       dates = [~D[2024-01-15], ~D[2024-02-01]]
@@ -1387,6 +1556,24 @@ defmodule PetstoreClient.ValueSerializerTest do
 
       assert PetstoreClient.ValueSerializer.serialize(dates, :query, "array") ==
                "2024-01-15,2024-02-01"
+
+      assert PetstoreClient.ValueSerializer.serialize(dates, :query, "array",
+               collection_format: :csv
+             ) == "2024-01-15,2024-02-01"
+
+      assert PetstoreClient.ValueSerializer.serialize(dates, :query, "array",
+               collection_format: :multi
+             ) == ["2024-01-15", "2024-02-01"]
+
+      assert PetstoreClient.ValueSerializer.serialize_styled(
+               "d",
+               dates,
+               :query,
+               "array",
+               nil,
+               "form",
+               true
+             ) == ["2024-01-15", "2024-02-01"]
     end
 
     @tag bhv: "serializationparam028"

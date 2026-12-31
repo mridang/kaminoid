@@ -8,9 +8,9 @@ namespace Test;
 
 public class ServerConfigurationTest
 {
-    [Fact(DisplayName = "a templated server URL resolves from each variables default when no overrides are given")]
+    [Fact(DisplayName = "a templated server url resolves from the default of each variable when no overrides are given")]
     [Trait("bhv", "misc278")]
-    public void ATemplatedServerURLResolvesFromEachVariablesDefaultWhenNoOverridesAreGiven()
+    public void ATemplatedServerUrlResolvesFromTheDefaultOfEachVariableWhenNoOverridesAreGiven()
     {
         var server = new ServerConfiguration(
             "https://{env}.example.com/api/{version}",
@@ -22,6 +22,14 @@ public class ServerConfigurationTest
             });
 
         Assert.Equal("https://staging.example.com/api/v3", server.GetUrl());
+    }
+
+    [Fact(DisplayName = "a server without a description is allowed")]
+    public void AServerWithoutADescriptionIsAllowed()
+    {
+        var server = new ServerConfiguration("https://api.example.com", null, null);
+
+        Assert.Null(server.Description);
     }
 
     [Fact(DisplayName = "substitutes variables with their default values")]
@@ -358,9 +366,9 @@ public class ServerConfigurationTest
             server.GetUrl(new Dictionary<string, string> { ["env"] = "$1$&$$" }));
     }
 
-    [Fact(DisplayName = "null server variable overrides are refused when the url is built")]
+    [Fact(DisplayName = "a null set of server variable overrides is refused when the URL is built")]
     [Trait("bhv", "langcsharp070")]
-    public void NullServerVariableOverridesAreRefusedWhenTheUrlIsBuilt()
+    public void ANullSetOfServerVariableOverridesIsRefusedWhenTheURLIsBuilt()
     {
         var server = new ServerConfiguration(
             "https://api.example.com",
@@ -371,6 +379,14 @@ public class ServerConfigurationTest
         Assert.Throws<ArgumentNullException>(() => server.GetUrl(null!));
     }
 
+
+    [Fact(DisplayName = "the generated server list cannot be changed after creation")]
+    public void TheGeneratedServerListCannotBeChangedAfterCreation()
+    {
+        var servers = Assert.IsAssignableFrom<IList<ServerConfiguration>>(Servers.All);
+
+        Assert.Throws<NotSupportedException>(() => servers.Add(Servers.All[0]));
+    }
 
     [Fact(DisplayName = "the generated server list and its variables cannot be changed after creation")]
     [Trait("bhv", "servers028")]

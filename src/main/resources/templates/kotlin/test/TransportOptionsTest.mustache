@@ -42,6 +42,20 @@ class TransportOptionsTest {
 
         assertTrue(ex.message.orEmpty().contains("failed to parse CA certificate"), ex.message)
         assertTrue(ex.message.orEmpty().contains(file.path), ex.message)
+
+        val malformed = mapOf(
+            "bad-base64" to "-----BEGIN CERTIFICATE-----\n!!!!\n-----END CERTIFICATE-----\n",
+            "bad-der" to "-----BEGIN CERTIFICATE-----\naGVsbG8=\n-----END CERTIFICATE-----\n",
+            "not-x509" to "-----BEGIN CERTIFICATE-----\nMAA=\n-----END CERTIFICATE-----\n",
+            "no-end" to "-----BEGIN CERTIFICATE-----\nMIIB\n",
+        )
+        for ((name, contents) in malformed) {
+            file.writeText(contents)
+            val refused = assertThrows(IllegalArgumentException::class.java, {
+                DefaultApiClient(TransportOptions.builder().caCertPath(file.path).build())
+            }, name)
+            assertTrue(refused.message.orEmpty().contains("failed to parse CA certificate"), "$name: ${refused.message}")
+        }
     }
 
 
@@ -213,6 +227,13 @@ class TransportOptionsTest {
             assertEquals("TestAgent/1.0", opts.userAgent)
             assertEquals(mapOf("X-Custom" to "value"), opts.defaultHeaders)
             assertTrue(opts.injectRequestId)
+        }
+
+        @Test
+        @DisplayName("the printable form of transport options omits the cancellation handle")
+        fun thePrintableFormOfTransportOptionsOmitsTheCancellationHandle() {
+            val opts = TransportOptions.builder().cancellationToken(kotlinx.coroutines.Job()).build()
+            assertFalse(opts.toString().contains("cancellationToken"))
         }
     }
 
@@ -566,6 +587,20 @@ class TransportOptionsTest {
                 assertThrowsExactly(IllegalArgumentException::class.java) {
                     TransportOptions.builder().httpClient(custom).build()
                 }
+            } finally {
+                custom.close()
+            }
+        }
+
+        @Test
+        @DisplayName("a caller connection setting is accepted when no proxy or tls setting is configured")
+        fun aCallerConnectionSettingIsAcceptedWhenNoProxyOrTlsSettingIsConfigured() {
+            val custom = HttpClient(FakeEngine { respondOk() }) { followRedirects = false }
+            try {
+                val options = TransportOptions.builder().httpClient(custom).build()
+                assertSame(custom, options.httpClient)
+                assertNull(options.proxy)
+                assertNull(options.caCertPath)
             } finally {
                 custom.close()
             }

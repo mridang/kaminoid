@@ -4,7 +4,7 @@ import * as util from 'node:util';
 import { {{secretTypeName}} } from '../src/secret-string{{importFileExtension}}';
 import { ObjectSerializer } from '../src/object-serializer{{importFileExtension}}';
 import { SerializationException } from '../src/errors/serialization-exception{{importFileExtension}}';
-import { PetWithOwner, PetFood, DryFood, WetFood, PetTreatment, TreatmentRecord, Medication, Surgery, Vehicle, Car, Boat, Truck, Shape, Circle, TitledDiscriminatedMembers, TracingConfiguration2, TracingConfigurationVariants, SlotChoice, TextChoice, DossierSeconds, Reading, ReadingLevel, Account } from '../src/models/index{{importFileExtension}}';
+import { PetWithOwner, PetFood, DryFood, WetFood, PetTreatment, TreatmentRecord, Medication, Surgery, Vehicle, Car, Boat, Truck, Shape, Circle, TitledDiscriminatedMembers, TracingConfiguration2, TracingConfigurationVariants, SlotChoice, SlotChoice2, Metadata, TextChoice, DossierSeconds, Reading, ReadingLevel, Account, Reservation, ReserveStockResponse } from '../src/models/index{{importFileExtension}}';
 import { Decimal } from '../src/brand{{importFileExtension}}';
 
 describe('Composed Schema', () => {
@@ -36,14 +36,41 @@ describe('Composed Schema', () => {
     expect(() => ObjectSerializer.deserialize(data, PetFood)).toThrow(
       /^Failed to deserialize JSON: weightKg is required$/,
     );
-  });
-
-  // bhv: langnode050
-  test('a discriminated oneOf variant with a wrong typed field is rejected', () => {
-    const data = { foodType: 'dry', weightKg: 'heavy' };
-    expect(() => ObjectSerializer.deserialize(data, PetFood)).toThrow(
+    expect(() => ObjectSerializer.deserialize({ foodType: 'dry', weightKg: 'heavy' }, PetFood)).toThrow(
       /^Failed to deserialize JSON: weightKg must be a number, got string \(at weightKg\)$/,
     );
+    /* A variant without a discriminator is validated too, not matched by its keys alone. */
+    expect(() => ObjectSerializer.deserialize({ procedureName: 'Spay', durationMinutes: 'forty-five' }, PetTreatment)).toThrow(
+      SerializationException,
+    );
+  });
+
+  test('a discriminator set to null inside a variant payload is refused', () => {
+    expect(() => ObjectSerializer.deserialize({ foodType: null, weightKg: 2.5 }, PetFood)).toThrow(SerializationException);
+  });
+
+  test('a union wrapper written to JSON and read back holds the same variant', () => {
+    const wire = JSON.parse(ObjectSerializer.serialize(new PetFood(new WetFood({ volumeMl: 400 }))));
+    const result = ObjectSerializer.deserialize(wire, PetFood);
+
+    expect(result!.getActualInstance()).toBeInstanceOf(WetFood);
+  });
+
+  test('a status keyed result identifies the variant it holds through its typed accessors', () => {
+    const reservation = new ReserveStockResponse(new Reservation({ reservationId: 1n, quantity: 2 }));
+
+    expect(reservation.isReservation()).toBe(true);
+    expect(reservation.asReservationReceipt()).toBeNull();
+  });
+
+  test('a union wrapper built from a variant holds that exact variant', () => {
+    const food = new PetFood(new DryFood({ weightKg: 2.5 }));
+
+    expect(food.getActualInstance()).toBeInstanceOf(DryFood);
+  });
+
+  test('an array body where an object model is expected raises a serialization error', () => {
+    expect(() => ObjectSerializer.deserialize([1, 2], PetFood)).toThrow(SerializationException);
   });
 
   // bhv: unions016
@@ -91,6 +118,15 @@ describe('Composed Schema', () => {
     };
     const data = { foodType: 'dry', weightKg: 2.5 };
     expect(() => ObjectSerializer.deserialize(data, FakePetFood)).toThrow(SerializationException);
+  });
+
+  test('a union given a value outside its variants is refused', () => {
+    expect(() => ObjectSerializer.deserialize('kibble', PetTreatment)).toThrow(SerializationException);
+    expect(() =>
+      ObjectSerializer.deserializeArray([{ drugName: 'Amoxicillin' }, 'kibble'], (value: unknown) =>
+        ObjectSerializer.deserialize(value, PetTreatment),
+      ),
+    ).toThrow(SerializationException);
   });
 
   // bhv: unions015
@@ -247,10 +283,9 @@ describe('Composed Schema', () => {
 
   // -- anyOf without discriminator: PetTreatment --
 
-  // bhv: langnode051
-  test('an anyOf composite is a constructable class', () => {
-    // PetTreatment must be a class (not just a type alias) to support runtime deserialization
-    expect(typeof PetTreatment).toBe('function');
+  test('strings in a merged anyOf variant are written verbatim without HTML escaping', () => {
+    const treatment = ObjectSerializer.deserialize({ drugName: 'a<b>&c' }, PetTreatment);
+    expect(ObjectSerializer.serialize(treatment)).toBe('{"drugName":"a<b>&c"}');
   });
 
   // bhv: unions014
@@ -279,19 +314,6 @@ describe('Composed Schema', () => {
     // It must now surface as a SerializationException so callers see the
     // payload matches no declared variant.
     const data = { unrelatedKey: 'value', anotherUnknown: 123 };
-    expect(() => ObjectSerializer.deserialize(data, PetTreatment)).toThrow(SerializationException);
-  });
-
-  // bhv: langnode052
-  test('an anyOf variant with a wrong typed field is rejected', () => {
-    // oneof-nondiscriminator-type-invalid-silent: a non-discriminated variant
-    // was matched purely structurally via plainToInstance + a hasValues check,
-    // without re-running the variant model's constructor type-assertions. A
-    // type-wrong field (here durationMinutes carrying a string on a numeric
-    // field) was silently retained. The union loop now routes each candidate
-    // through its own constructor, so a type-invalid candidate is skipped and
-    // resolution falls through to the no-match throw.
-    const data = { procedureName: 'Spay', durationMinutes: 'forty-five' };
     expect(() => ObjectSerializer.deserialize(data, PetTreatment)).toThrow(SerializationException);
   });
 
@@ -459,6 +481,37 @@ describe('Composed Schema', () => {
   });
 
 
+  test('an anyOf keeps its variants in declaration order and not in alphabetical order', () => {
+    expect(TreatmentRecord.ANY_OF_SCHEMAS).toEqual(['Surgery', 'Medication']);
+  });
+
+  test('a union of variants with only numeric additional properties serializes as a JSON object', () => {
+    const choice = new SlotChoice2([new Metadata({ '0': 'x' }), new Metadata({ '1': 'y' })]);
+
+    expect(ObjectSerializer.serialize(choice)).toBe('{"0":"x","1":"y"}');
+  });
+
+  test('a composed wrapper cannot be reassigned and equal wrappers hash equally', () => {
+    // The held value is private and has no setter, so a write is a compile
+    // error. The write sits in a function that is never called.
+    const reassign = (food: PetFood): void => {
+      // @ts-expect-error actualInstance cannot be reassigned
+      food.actualInstance = null;
+    };
+    const data = { foodType: 'dry', weightKg: 2.5 };
+    const food = ObjectSerializer.deserialize(data, PetFood)!;
+
+    expect(typeof reassign).toBe('function');
+    expect(food.equals(ObjectSerializer.deserialize(data, PetFood))).toBe(true);
+  });
+
+  test('a union wrapper built from its second variant holds that exact value', () => {
+    const wet = new WetFood({ volumeMl: 400 });
+    const food = new PetFood(wet);
+
+    expect(food.getActualInstance()).toBe(wet);
+  });
+
   // bhv: merged106
   test('an anyOf value is written with its variants and their properties in declaration order', () => {
     // Declaration order is drugName, dosage (Medication) then procedureName,
@@ -471,6 +524,16 @@ describe('Composed Schema', () => {
     expect(ObjectSerializer.serialize(treatment)).toBe(
       '{"drugName":"Amoxicillin","dosage":"500mg","procedureName":"Spay","durationMinutes":45}',
     );
+  });
+
+  test('an anyOf value that holds two matching variants equals one built from a single variant with the same json', () => {
+    const surgery = ObjectSerializer.deserialize({ procedureName: 'P', notes: 'n' }, Surgery)!;
+    const twice = new PetTreatment([surgery, surgery]);
+    const once = new PetTreatment(surgery);
+
+    expect(twice.equals(once)).toBe(true);
+    expect(ObjectSerializer.serialize(twice)).toBe(ObjectSerializer.serialize(once));
+    expect(twice.equals(new PetTreatment(new Surgery({ procedureName: 'Q', notes: 'n' })))).toBe(false);
   });
 
   // bhv: unions011
@@ -522,12 +585,26 @@ describe('Composed Schema', () => {
     expect(food.asDryFood()).toBeNull();
   });
 
+  test('a typed union factory accepts its own variant and refuses another type', () => {
+    const dry = new DryFood({ weightKg: 2.5 });
+    // The call sits in a function that is never called: the constructor refuses another type when it is compiled.
+    const refused = (): PetFood =>
+      // @ts-expect-error a Surgery is not a variant of PetFood
+      new PetFood(new Surgery({ procedureName: 'Spay' }));
+
+    expect(typeof refused).toBe('function');
+    expect(new PetFood(dry).asDryFood()).toBe(dry);
+  });
+
   // bhv: unions037
   test('a union wrapper built from a variant holds that exact value and cannot replace it', () => {
     const dry = new DryFood({ weightKg: 2.5 });
     const food = new PetFood(dry);
 
     expect(food.getActualInstance()).toBe(dry);
+    /* An anyOf composite is a class too, not only a type alias. */
+    const medication = new Medication({ drugName: 'Amoxicillin' });
+    expect(new PetTreatment(medication).getActualInstance()).toBe(medication);
     expect(Object.getOwnPropertyNames(PetFood.prototype).filter((name) => name.startsWith('set'))).toEqual([]);
   });
 

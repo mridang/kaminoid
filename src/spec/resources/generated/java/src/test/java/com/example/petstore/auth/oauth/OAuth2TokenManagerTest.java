@@ -881,6 +881,18 @@ class OAuth2TokenManagerTest {
     assertEquals("sfx2", manager.getAccessToken("https://auth.example.com/token", params));
     assertEquals(
         2, callCount.get(), "an expires_in with a type suffix must not produce a cached expiry");
+
+    for (String text : java.util.List.of("3600.", ".5", "1e3", "-1", "0x10", "NaN", "")) {
+      assertEquals(0L, parsedExpiresIn(text), text);
+    }
+    assertEquals(3600L, parsedExpiresIn("3600"));
+    assertEquals(3600L, parsedExpiresIn("3600.5"));
+    assertEquals(12L, parsedExpiresIn(" 12 "));
+  }
+
+  private static long parsedExpiresIn(String text) {
+    return OAuth2TokenManager.parseExpiresIn(
+        new com.fasterxml.jackson.databind.node.TextNode(text));
   }
 
   @Test
@@ -1824,8 +1836,8 @@ class OAuth2TokenManagerTest {
 
   @Test
   @Tag("langjava061")
-  @DisplayName("a failed first token exchange leaves no session behind and is not repeated")
-  void failedFirstTokenExchangeLeavesNoSessionBehindAndIsNotRepeated() {
+  @DisplayName("when the first code exchange fails no session is recorded")
+  void whenTheFirstCodeExchangeFailsNoSessionIsRecorded() {
     OAuth2TokenManager manager = new OAuth2TokenManager();
     manager.setApiClient(fakeClient(400, "{\"error\":\"invalid_grant\"}"));
     Map<String, String> params = new HashMap<>();

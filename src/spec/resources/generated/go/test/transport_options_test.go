@@ -37,6 +37,28 @@ func TestTransportOptions_TheVerifySslOptionDefaultsToTrue(t *testing.T) {
 	}
 }
 
+func TestTransportOptions_AMalformedCACertificateBlockIsRejectedWhenTheClientIsBuilt(t *testing.T) {
+	t.Parallel()
+	cases := map[string]string{
+		"bad-der":  "-----BEGIN CERTIFICATE-----\naGVsbG8=\n-----END CERTIFICATE-----\n",
+		"not-x509": "-----BEGIN CERTIFICATE-----\nMAA=\n-----END CERTIFICATE-----\n",
+		"no-end":   "-----BEGIN CERTIFICATE-----\nMIIB\n",
+	}
+	for name, contents := range cases {
+		path := filepath.Join(t.TempDir(), name+".pem")
+		if err := os.WriteFile(path, []byte(contents), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		_, err := petstore.NewTransportOptionsBuilder().CACertPath(path).Build()
+		if !errors.Is(err, petstore.ErrInvalidCACertificate) {
+			t.Errorf("%s: expected ErrInvalidCACertificate, got %v", name, err)
+		}
+		if want := fmt.Sprintf("failed to parse CA certificate from %q: no PEM blocks found", path); err == nil || err.Error() != want {
+			t.Errorf("%s: expected %q, got %v", name, want, err)
+		}
+	}
+}
+
 // bhv: options033
 func TestTransportOptions_RejectsANonPositiveTimeoutWithTheCanonicalMessage(t *testing.T) {
 	t.Parallel()
@@ -233,6 +255,28 @@ func TestTransportOptions_EveryFieldThatIsSetIsReadBack(t *testing.T) {
 	}
 	if !opts.InjectRequestID() {
 		t.Error("expected InjectRequestID to be true")
+	}
+}
+
+func TestTransportOptions_TheBuilderCarriesEveryFieldThatIsSetOntoTheBuiltObject(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	opts, err := petstore.NewTransportOptionsBuilder().Context(ctx).IdempotencyHeader("X-Once").CompressRequests(true).MaxRetries(4).Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if opts.Context() != ctx {
+		t.Error("expected the built options to hold the given context")
+	}
+	if got := opts.IdempotencyHeader(); got != "X-Once" {
+		t.Errorf("expected the idempotency header X-Once, got %q", got)
+	}
+	if !opts.CompressRequests() {
+		t.Error("expected CompressRequests to be true")
+	}
+	if got := opts.MaxRetries(); got != 4 {
+		t.Errorf("expected 4 retries, got %d", got)
 	}
 }
 
@@ -826,6 +870,19 @@ func TestTransportOptions_ThePrintableFormOfTransportOptionsShowsTheConfiguredMa
 	}
 	if got := opts.String(); !strings.Contains(got, "maxRetries: 5") {
 		t.Errorf("expected the max retries in the printed form, got %s", got)
+	}
+}
+
+func TestTransportOptions_ThePrintableFormOfTransportOptionsOmitsTheCancellationHandle(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	opts, err := petstore.NewTransportOptionsBuilder().Context(ctx).Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := opts.String(); strings.Contains(strings.ToLower(got), "context") || strings.Contains(strings.ToLower(got), "cancel") {
+		t.Errorf("expected no cancellation handle in the printed form, got %s", got)
 	}
 }
 

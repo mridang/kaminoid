@@ -38,6 +38,23 @@ class CallHookTest {
     }
 
     @Test
+    @DisplayName("a chain of call hooks is itself a call hook")
+    fun aChainOfCallHooksIsItselfACallHook() {
+        assertInstanceOf(CallHook::class.java, CallHook.chain())
+    }
+
+    @Test
+    @DisplayName("a call hook chain refuses a null hook list")
+    fun aCallHookChainRefusesANullHookList() {
+        // A null list can only come from a Java caller, so the call goes through reflection.
+        val chain = CallHook.Companion::class.java.getMethod("chain", Array<CallHook>::class.java)
+        val ex = assertThrows(java.lang.reflect.InvocationTargetException::class.java) {
+            chain.invoke(CallHook.Companion, null as Any?)
+        }
+        assertInstanceOf(NullPointerException::class.java, ex.cause)
+    }
+
+    @Test
     @Tag("hooks020")
     @DisplayName("chained hooks start in order finish their observers in reverse and skip a no op hook")
     fun chainedHooksStartInOrderFinishTheirObserversInReverseAndSkipANoOpHook() {
@@ -67,6 +84,28 @@ class CallHookTest {
             .finish(CallOutcome(0, null, null, java.time.Duration.ZERO))
 
         assertEquals(listOf("start a", "finish a"), log)
+    }
+
+    @Test
+    @DisplayName("a later hook that refuses the call finishes the observers already started and the caller gets its error")
+    fun aLaterHookThatRefusesTheCallFinishesTheObserversAlreadyStartedAndTheCallerGetsItsError() {
+        val log = mutableListOf<String>()
+        val outcomes = mutableListOf<CallOutcome>()
+        val watching = CallHook { _, _ ->
+            log.add("start watching")
+            CallObserver { outcomes.add(it) }
+        }
+        val refusing = CallHook { _, _ -> throw IllegalStateException("refused") }
+
+        val failure = assertThrows(IllegalStateException::class.java) {
+            CallHook.chain(watching, refusing).start(info, mutableMapOf())
+        }
+
+        assertEquals("refused", failure.message)
+        assertEquals(listOf("start watching"), log)
+        assertEquals(1, outcomes.size)
+        assertEquals(0, outcomes[0].statusCode)
+        assertSame(failure, outcomes[0].error)
     }
 
     @Test
@@ -185,5 +224,31 @@ class CallHookTest {
             listOf<Any?>("{{callLog.reasonRateLimit}}", 1, 0.5),
             listOf("{{callLog.retryReason}}", "{{callLog.retryAttempt}}", "{{callLog.retryDelay}}").map { pairs[it] },
         )
+    }
+
+    @Test
+    @DisplayName("the call information and the outcome given to a call hook cannot be changed")
+    fun theCallInformationAndTheOutcomeGivenToACallHookCannotBeChanged() {
+        val clock = FakeClock()
+        val call = CallInfo("getItem", "GET", "/items/{id}", "https://api.example.com/items/7", "api.example.com", clock)
+        val outcome = CallOutcome(200, ResponseHeaders.of(emptyMap()), null, java.time.Duration.ofMillis(250))
+
+        assertEquals("getItem", call.operationId)
+        assertEquals("GET", call.method)
+        assertEquals("/items/{id}", call.urlTemplate)
+        assertEquals("https://api.example.com/items/7", call.url)
+        assertEquals("api.example.com", call.serverAddress)
+        assertSame(clock, call.clock)
+        assertEquals(200, outcome.statusCode)
+        assertTrue(outcome.headers!!.names().isEmpty())
+        assertNull(outcome.error)
+        assertEquals(java.time.Duration.ofMillis(250), outcome.duration)
+        for (type in listOf(CallInfo::class.java, CallOutcome::class.java)) {
+            assertTrue(type.methods.none { it.name.startsWith("set") }, "${type.simpleName} has no setter")
+            assertTrue(
+                type.declaredFields.all { java.lang.reflect.Modifier.isFinal(it.modifiers) },
+                "every field of ${type.simpleName} is final",
+            )
+        }
     }
 }

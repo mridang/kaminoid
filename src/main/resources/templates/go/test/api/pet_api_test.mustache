@@ -11,6 +11,7 @@ import (
 	"go/parser"
 	"go/token"
 	"io"
+	"math"
 	"mime"
 	"mime/multipart"
 	"net/http"
@@ -1190,6 +1191,28 @@ func TestPetApi_DownloadingAPetDocumentReturnsTheDocumentStream(t *testing.T) {
 	defer func() { _ = stream.Close() }()
 }
 
+func TestPetApi_ABinaryDownloadDeclaresAByteStreamAsItsResultType(t *testing.T) {
+	t.Parallel()
+	api := reflect.TypeFor[*{{packageName}}.PetApi]()
+	stream := reflect.TypeFor[*{{packageName}}.ByteStream]()
+	for _, name := range []string{"GetPetAvatar", "DownloadPetDocument", "GetPetPhoto"} {
+		method, ok := api.MethodByName(name)
+		if !ok {
+			t.Fatalf("expected the operation %s", name)
+		}
+		if got := method.Type.Out(0); got != stream {
+			t.Errorf("expected %s to return %s, got %s", name, stream, got)
+		}
+	}
+	withInfo, ok := api.MethodByName("GetPetAvatarWithHTTPInfo")
+	if !ok {
+		t.Fatal("expected the operation GetPetAvatarWithHTTPInfo")
+	}
+	if got, want := withInfo.Type.Out(0), reflect.TypeFor[*{{packageName}}.ApiResult[{{packageName}}.ByteStream]](); got != want {
+		t.Errorf("expected GetPetAvatarWithHTTPInfo to return %s, got %s", want, got)
+	}
+}
+
 // bhv: operations055
 func TestPetApi_GettingAPetPhotoReturnsThePhotoBytes(t *testing.T) {
 	t.Parallel()
@@ -1691,6 +1714,46 @@ func TestPetApi_GetExternalPetInfoUsesThePerOperationServer(t *testing.T) {
 	}
 }
 
+// urlRecordingDoer answers every request with a pet and records the URL it asked for.
+type urlRecordingDoer struct {
+	requested []string
+}
+
+func (d *urlRecordingDoer) Do(req *http.Request) (*http.Response, error) {
+	d.requested = append(d.requested, req.URL.String())
+	return &http.Response{
+		StatusCode: http.StatusOK,
+		Header:     http.Header{"Content-Type": {"application/json"}},
+		Body:       io.NopCloser(strings.NewReader(`{"id":1,"name":"Fido","photoUrls":[]}`)),
+		Request:    req,
+	}, nil
+}
+
+func TestPetApi_APerOperationServerResolvesItsVariablesIntoTheRequestURL(t *testing.T) {
+	t.Parallel()
+	doer := &urlRecordingDoer{}
+	transport, err := {{packageName}}.NewTransportOptionsBuilder().HttpClient(doer).Build()
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	config := {{packageName}}.NewConfigurationBuilder().BaseURL("http://localhost").Build()
+	api := {{packageName}}.NewPetApi({{packageName}}.NewDefaultApiClient(transport), config, nil, {{packageName}}.Credentials{})
+
+	pet, err := api.GetStagingPetInfo(context.Background(), int64(1), {{packageName}}.GetStagingPetInfoServerStagingServer{
+		Environment: {{packageName}}.GetStagingPetInfoServerEnvironmentSANDBOX,
+		Version:     {{packageName}}.GetStagingPetInfoServerVersionV2,
+	})
+	if err != nil {
+		t.Fatalf("GetStagingPetInfo failed: %v", err)
+	}
+	if pet == nil {
+		t.Error("expected the decoded pet")
+	}
+	if want := []string{"https://sandbox.example.com/api/v2/pet/1/staging"}; !slices.Equal(doer.requested, want) {
+		t.Errorf("expected the requests %q, got %q", want, doer.requested)
+	}
+}
+
 // bhv: operations034
 func TestPetApi_DownloadingABinaryMockReturnsTheBytes(t *testing.T) {
 	t.Parallel()
@@ -1803,7 +1866,7 @@ func TestPetApi_AModelSentAsAMultipartPartDeclaresTheApplicationJsonMediaType(t 
 // "metadata" part, capture the outgoing part body, and assert the wire keys and
 // date-time string.
 // bhv: langgo001
-func TestPetApi_MultipartModelPartUsesWireKeys(t *testing.T) {
+func TestPetApi_AModelSentAsAMultipartPartUsesItsWirePropertyNamesAndTheSDKDateFormat(t *testing.T) {
 	t.Parallel()
 	var metadataPartBody string
 	var sawMetadataPart bool
@@ -1924,6 +1987,49 @@ func TestPetApi_TheSDKLeavesACallerSuppliedFileOrUploadStreamOpenAfterSendingThe
 	}
 }
 
+func TestPetApi_ACallWithANullRequiredFormFieldRaisesAnArgumentErrorNamingTheField(t *testing.T) {
+	t.Parallel()
+	requests := 0
+	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests++
+		w.WriteHeader(http.StatusOK)
+	}))
+	api := newPetApiForMock(t, server.URL)
+
+	_, err := api.AddPetPhotos(context.Background(), int64(1), &options.AddPetPhotosOptions{Files: nil})
+	if !errors.Is(err, {{packageName}}.ErrMissingRequiredParameter) {
+		t.Fatalf("expected ErrMissingRequiredParameter for the null files field, got %v", err)
+	}
+	if !strings.Contains(err.Error(), "'files' when calling PetApi.AddPetPhotos") {
+		t.Errorf("expected the error to name the files field, got %q", err.Error())
+	}
+	if requests != 0 {
+		t.Errorf("expected no request to be sent, got %d", requests)
+	}
+}
+
+func TestPetApi_ACookieValueWithACharacterOutsideTheLegalSetIsRefusedBeforeAnyRequest(t *testing.T) {
+	t.Parallel()
+	requests := 0
+	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests++
+		w.Header().Set("Content-Type", "text/plain")
+		w.WriteHeader(200)
+		_, _ = w.Write([]byte("summary"))
+	}))
+	api := newPetApiForMock(t, server.URL)
+
+	for _, value := range []string{"a b", "a;b", "a,b", "a\"b", `a\b`, "caf\u00e9"} {
+		_, err := api.GetPetSummary(context.Background(), int64(7), civil.Date{Year: 2024, Month: 1, Day: 15}, &options.GetPetSummaryOptions{Session: value})
+		if !errors.Is(err, {{packageName}}.ErrInvalidCookie) {
+			t.Errorf("expected ErrInvalidCookie for %q, got %v", value, err)
+		}
+	}
+	if requests != 0 {
+		t.Errorf("expected no request to be sent, got %d", requests)
+	}
+}
+
 // An empty required query parameter is refused before any request is sent.
 // bhv: operations125
 func TestPetApi_ANullRequiredQueryParameterRaisesTheLanguagesArgumentErrorNamingTheParameter(t *testing.T) {
@@ -1998,7 +2104,7 @@ func TestPetApi_GetPetSummaryRefusesAnEmptyRequiredCookieBeforeSending(t *testin
 }
 
 // bhv: langgo003
-func TestPetApi_UploadFieldAcceptsAnIoReader(t *testing.T) {
+func TestPetApi_ACallerSuppliedReaderUsedAsAnUploadPartSendsExactlyItsBytes(t *testing.T) {
 	t.Parallel()
 	var gotFile string
 	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -2053,6 +2159,32 @@ func TestPetApi_ErrorHandlingReturnsANotFoundErrorForAMissingPet(t *testing.T) {
 	}
 	if notFound.StatusCode() != 404 {
 		t.Errorf("expected status 404, got %d", notFound.StatusCode())
+	}
+}
+
+func TestPetApi_TheErrorOfARefusedOperationCallDecodesItsBodyIntoTheRequestedType(t *testing.T) {
+	t.Parallel()
+	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(404)
+		_, _ = w.Write([]byte(`{"message":"missing"}`))
+	}))
+
+	api := newPetApiForMock(t, server.URL)
+
+	_, err := api.GetPetById(context.Background(), int64(1), nil)
+	var notFound *pkgerrors.NotFoundException
+	if !errors.As(err, &notFound) {
+		t.Fatalf("expected *NotFoundException, got %T: %v", err, err)
+	}
+	var payload struct {
+		Message string `json:"message"`
+	}
+	if decodeErr := notFound.GetTypedErrorBody(&payload); decodeErr != nil {
+		t.Fatalf("GetTypedErrorBody returned error: %v", decodeErr)
+	}
+	if payload.Message != "missing" {
+		t.Errorf("expected message %q, got %q", "missing", payload.Message)
 	}
 }
 
@@ -2660,13 +2792,26 @@ func hasDeprecatedParagraph(doc string) bool {
 }
 
 // bhv: langgo005
-func TestPetApi_OperationDocCommentsAttachToTheMethod(t *testing.T) {
+func TestPetApi_OperationProseIsTheDocCommentDirectlyAttachedToTheOperationMethod(t *testing.T) {
 	t.Parallel()
 	for _, name := range []string{"AddPet", "GetPetById", "FindPetsByStatus"} {
 		doc := declDoc(t, "../pkg/pet_api.go", name)
 		if !strings.HasPrefix(doc, name+" ") {
 			t.Errorf("expected %s to carry a doc comment starting with its name, got %q", name, doc)
 		}
+	}
+}
+
+func TestPetApi_ARequiredPathParameterIsMarkedAsRequiredInTheOperationsDocumentation(t *testing.T) {
+	t.Parallel()
+	var lines []string
+	for _, line := range strings.Split(declDoc(t, "../pkg/pet_api.go", "GetPetSummary"), "\n") {
+		if strings.HasPrefix(line, "param asOf:") {
+			lines = append(lines, line)
+		}
+	}
+	if len(lines) != 1 || lines[0] != "param asOf: Summary date, sent as a matrix-style path segment (required)" {
+		t.Errorf("expected asOf documented once, as required, got %q", lines)
 	}
 }
 
@@ -2699,7 +2844,7 @@ func TestPetApi_ParameterDescriptionProseFromTheSpecReachesTheGeneratedDocCommen
 // An operation comment ends with the HTTP method and path, in a paragraph of
 // its own, after the parameter lines.
 // bhv: langgo007
-func TestPetApi_OperationDocEndsWithTheMethodAndPath(t *testing.T) {
+func TestPetApi_OperationDocCommentEndsWithTheHTTPMethodAndPath(t *testing.T) {
 	t.Parallel()
 	for name, want := range map[string]string{
 		"GetPetById": "\n\nGET /pet/{petId}",
@@ -2941,7 +3086,8 @@ func TestPetApi_AnOperationAcceptsPerCallRequestOptionsAlongsideItsOtherArgument
 
 	result, err := api.GetPetById(context.Background(), int64(1), nil,
 		{{packageName}}.WithTimeout(5*time.Second),
-		{{packageName}}.WithHeaders(map[string]string{"X-Call-Option": "one"}))
+		{{packageName}}.WithHeaders(map[string]string{"X-Call-Option": "one"}),
+		{{packageName}}.WithMaxRetries(0))
 	if err != nil {
 		t.Fatalf("GetPetById with call options failed: %v", err)
 	}
@@ -4109,5 +4255,116 @@ func TestPetApi_OperationsWithoutARequestBodyDoNotMentionARequestContentTypeSele
 		if strings.Contains(doc, "WithRequestContentType") || strings.Contains(doc, "content type") {
 			t.Errorf("expected the doc of %s to mention no content type selector, got %q", name, doc)
 		}
+	}
+}
+
+func TestPetApi_OperationProseIsTheDocCommentDirectlyAttachedToTheOperation(t *testing.T) {
+	t.Parallel()
+	entries, err := os.ReadDir("../pkg")
+	if err != nil {
+		t.Fatalf("failed to read the generated api package: %v", err)
+	}
+	methods := 0
+	for _, entry := range entries {
+		if entry.IsDir() || entry.Name() == "base_api.go" || !strings.HasSuffix(entry.Name(), "_api.go") {
+			continue
+		}
+		fset := token.NewFileSet()
+		file, parseErr := parser.ParseFile(fset, "../pkg/"+entry.Name(), nil, parser.ParseComments)
+		if parseErr != nil {
+			t.Fatalf("failed to parse %s: %v", entry.Name(), parseErr)
+		}
+		for _, decl := range file.Decls {
+			fn, ok := decl.(*ast.FuncDecl)
+			if !ok || fn.Recv == nil || !fn.Name.IsExported() {
+				continue
+			}
+			methods++
+			if fn.Doc == nil {
+				t.Errorf("%s: %s doc comment is not directly attached to the method", entry.Name(), fn.Name.Name)
+			}
+		}
+	}
+	if methods == 0 {
+		t.Fatal("expected operation methods in the generated api package")
+	}
+}
+
+func TestPetApi_AMissingRequiredOptionsObjectOrBodyNamesTheFirstRequiredField(t *testing.T) {
+	t.Parallel()
+	requests := 0
+	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests++
+		w.WriteHeader(http.StatusOK)
+	}))
+
+	api := newPetApiForMock(t, server.URL)
+
+	_, err := api.GetPetByName(context.Background(), "Rex", &options.GetPetByNameOptions{})
+	if !errors.Is(err, {{packageName}}.ErrMissingRequiredParameter) || !strings.Contains(err.Error(), "'category' when calling PetApi.GetPetByName") {
+		t.Errorf("expected ErrMissingRequiredParameter naming category, the first required field, got %v", err)
+	}
+	_, err = api.GetPetSummary(context.Background(), int64(1), civil.Date{}, nil)
+	if !errors.Is(err, {{packageName}}.ErrMissingRequiredParameter) || !strings.Contains(err.Error(), "'asOf' must not be empty when calling PetApi.GetPetSummary") {
+		t.Errorf("expected ErrMissingRequiredParameter naming asOf, got %v", err)
+	}
+	if requests != 0 {
+		t.Errorf("expected no request to be sent, got %d", requests)
+	}
+}
+
+func TestPetApi_AJSONResponseBodyIsDeserializedIntoTheDeclaredReturnType(t *testing.T) {
+	t.Parallel()
+	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path == "/pet/findByStatus" {
+			_, _ = w.Write([]byte(`[{"id":1,"name":"Rex","photoUrls":[]}]`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"id":1,"name":"Rex","photoUrls":[]}`))
+	}))
+	api := newPetApiForMock(t, server.URL)
+
+	pet, err := api.GetPetById(context.Background(), 1, nil)
+	if err != nil {
+		t.Fatalf("GetPetById failed: %v", err)
+	}
+	if pet == nil || pet.Name != "Rex" {
+		t.Fatalf("expected the Pet decoded from the JSON body, got %+v", pet)
+	}
+	pets, err := api.FindPetsByStatus(context.Background(), &options.FindPetsByStatusOptions{})
+	if err != nil {
+		t.Fatalf("FindPetsByStatus failed: %v", err)
+	}
+	if len(pets) != 1 || pets[0].Name != "Rex" {
+		t.Errorf("expected one Pet decoded from the JSON array, got %+v", pets)
+	}
+}
+
+func TestPetApi_ABodyThatCannotBeSerializedIsRefusedBeforeSendingAndTheErrorNeverQuotesItsValues(t *testing.T) {
+	t.Parallel()
+	requests := 0
+	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests++
+		w.WriteHeader(http.StatusOK)
+	}))
+	nickname, weight := "secret-value", math.NaN()
+
+	_, err := newPetApiForMock(t, server.URL).AddPet(context.Background(), models.Pet{
+		Name:      "Rex",
+		PhotoUrls: models.Set[string]{},
+		Nickname:  &nickname,
+		WeightKg:  &weight,
+	}, nil)
+
+	var serErr *pkgerrors.SerializationException
+	if !errors.As(err, &serErr) {
+		t.Fatalf("expected *SerializationException, got %T: %v", err, err)
+	}
+	if strings.Contains(err.Error(), "secret-value") {
+		t.Errorf("expected the error not to quote the values of the body, got %q", err.Error())
+	}
+	if requests != 0 {
+		t.Errorf("expected no request, got %d", requests)
 	}
 }

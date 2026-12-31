@@ -13,6 +13,23 @@ import 'package:petstore_client/petstore_client.dart';
 void main() {
   group('call hook wiring', () {
     test(
+      'the configuration builder refuses a call hook that cannot start a call',
+      () {
+        /* The compiler refuses such a hook, so the refusal is seen only past it. */
+        expect(
+          () => Function.apply(ConfigurationBuilder().callHook, [Object()]),
+          throwsA(
+            isA<TypeError>().having(
+              (e) => e.toString(),
+              'message',
+              contains('CallHook'),
+            ),
+          ),
+        );
+      },
+    );
+
+    test(
       'the builder stores the call hook on the configuration it builds',
       tags: ['merged264'],
       () {

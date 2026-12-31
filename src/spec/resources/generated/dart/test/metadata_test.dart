@@ -17,6 +17,74 @@ import 'package:petstore_client/src/object_serializer.dart'
     show deserialize, serialize;
 
 void main() {
+  group('authenticator classes', () {
+    test(
+      'every scheme authenticator is exported from the package entry point and builds on its base authenticator',
+      () {
+        final lib = '${Directory.current.path}/lib';
+        final barrel = io.File('$lib/petstore_client.dart').readAsStringSync();
+        const bases = {
+          'ApiKeyAuthenticator',
+          'BasicAuthenticator',
+          'BearerAuthenticator',
+          'DigestAuthenticator',
+          'OAuth2AuthorizationCodeAuthenticator',
+          'OAuth2ClientCredentialsAuthenticator',
+          'OAuth2DeviceAuthorizationAuthenticator',
+          'OAuth2ImplicitAuthenticator',
+          'OAuth2PasswordAuthenticator',
+          'OpenIdConnectAuthenticator',
+        };
+        final schemes = <String>[];
+        for (final entry in Directory(
+          '$lib/src/auth',
+        ).listSync(recursive: true)) {
+          if (!entry.path.endsWith('_authenticator.dart')) continue;
+          final source = io.File(entry.path).readAsStringSync();
+          final declared = RegExp(
+            r'^class (\w+)\s+extends (\w+)',
+            multiLine: true,
+          ).firstMatch(source);
+          if (declared == null || declared.group(2) == 'BaseAuthenticator')
+            continue;
+          schemes.add(declared.group(1)!);
+          expect(bases, contains(declared.group(2)), reason: declared.group(1));
+          expect(
+            barrel,
+            contains("export '${entry.path.substring(lib.length + 1)}';"),
+            reason: declared.group(1),
+          );
+        }
+        expect(schemes, isNotEmpty);
+      },
+    );
+
+    test(
+      'every generated scheme authenticator can be loaded from the package',
+      () {
+        final lib = '${Directory.current.path}/lib';
+        final barrel = io.File('$lib/petstore_client.dart').readAsStringSync();
+        final schemeFiles = Directory('$lib/src/auth')
+            .listSync(recursive: true)
+            .map((entry) => entry.path)
+            .where(
+              (path) =>
+                  path.endsWith('_authenticator.dart') &&
+                  !path.endsWith('/base_authenticator.dart'),
+            );
+
+        expect(schemeFiles, isNotEmpty);
+        for (final path in schemeFiles) {
+          expect(
+            barrel,
+            contains("export '${path.substring(lib.length + 1)}';"),
+            reason: path,
+          );
+        }
+      },
+    );
+  });
+
   group('generated skills guide and manifest', () {
     String skillsGuide() =>
         io.File('${Directory.current.path}/SKILLS.md').readAsStringSync();
@@ -63,6 +131,33 @@ void main() {
         expect(skillsGuide(), contains('Authenticator'));
       },
     );
+
+    test('the error handling example ends with the base error arm', () {
+      final guide = skillsGuide();
+      final arms = [
+        'on NotFoundException catch (e)',
+        'on ClientException catch (e)',
+        'on ServerException catch (e)',
+        'on ApiException catch (e)',
+        'on OpenAPIException catch (e)',
+      ];
+      var previous = -1;
+      for (final arm in arms) {
+        final at = guide.indexOf(arm);
+        expect(
+          at,
+          greaterThan(previous),
+          reason: 'SKILLS.md error example must contain `$arm` in order',
+        );
+        previous = at;
+      }
+      expect(
+        guide,
+        isNot(contains('on NetworkTimeoutException catch')),
+        reason:
+            'SKILLS.md error example must not add an arm the other SDKs lack',
+      );
+    });
 
     test(
       'the skills guide types multipart file parameters as the body source',
@@ -195,6 +290,151 @@ void main() {
         );
       },
     );
+
+    Set<String> runtimeDependencies() {
+      final names = <String>{};
+      var inSection = false;
+      for (final line in io.File(
+        '${Directory.current.path}/pubspec.yaml',
+      ).readAsLinesSync()) {
+        if (line.startsWith('dependencies:')) {
+          inSection = true;
+        } else if (inSection && line.isNotEmpty && !line.startsWith(' ')) {
+          inSection = false;
+        } else if (inSection) {
+          final match = RegExp(r'^\s+([A-Za-z0-9_]+):').firstMatch(line);
+          if (match != null) {
+            names.add(match.group(1)!);
+          }
+        }
+      }
+      return names;
+    }
+
+    test('the package manifest declares no redirect following library', () {
+      expect(
+        runtimeDependencies().where((name) => name.contains('redirect')),
+        isEmpty,
+      );
+    });
+
+    test(
+      'the manifest declares no dependency on a package the standard library already provides',
+      () {
+        /* package:collection adds to dart:collection and repeats none of it. */
+        const core = {
+          'async',
+          'convert',
+          'core',
+          'io',
+          'isolate',
+          'math',
+          'typed_data',
+        };
+        expect(runtimeDependencies().intersection(core), isEmpty);
+      },
+    );
+
+    test('the transport loads no redirect handling of its own', () {
+      final lib = '${Directory.current.path}/lib/src';
+      for (final name in [
+        'abstract_api_client',
+        'default_api_client',
+        'default_api_client_io',
+        'default_api_client_web',
+      ]) {
+        final source = io.File('$lib/$name.dart').readAsStringSync();
+        final loaded = RegExp(
+          r"^(?:import|export) '([^']+)'",
+          multiLine: true,
+        ).allMatches(source).map((match) => match.group(1)!).toList();
+        expect(loaded, isNotEmpty, reason: name);
+        expect(
+          loaded.where((target) => target.contains('redirect')),
+          isEmpty,
+          reason: name,
+        );
+      }
+    });
+
+    test(
+      'every runtime library the generated code uses is declared in the package manifest',
+      () {
+        final used = <String>{};
+        for (final file
+            in Directory('${Directory.current.path}/lib')
+                .listSync(recursive: true)
+                .whereType<io.File>()
+                .where((file) => file.path.endsWith('.dart'))) {
+          for (final match in RegExp(
+            r"^(?:import|export) 'package:([a-z0-9_]+)/",
+            multiLine: true,
+          ).allMatches(file.readAsStringSync())) {
+            used.add(match.group(1)!);
+          }
+        }
+        used.remove('petstore_client');
+
+        expect(used.difference(runtimeDependencies()), isEmpty);
+      },
+    );
+  });
+
+  group('generated library files', () {
+    Iterable<io.File> libraryFiles(String directory) =>
+        Directory('${Directory.current.path}/lib$directory')
+            .listSync(recursive: true)
+            .whereType<io.File>()
+            .where((file) => file.path.endsWith('.dart'));
+
+    test('each library file is named after the type it declares', () {
+      final files = [
+        for (final directory in ['/src/auth', '/src/errors', '/src/models'])
+          ...libraryFiles(directory),
+      ];
+      expect(files, isNotEmpty);
+
+      final declaration = RegExp(
+        r'^(?:(?:abstract|base|final|interface|sealed|mixin) )*(?:class|enum|mixin|typedef|extension type) (?:const )?(\w+)',
+        multiLine: true,
+      );
+      final misnamed = [
+        for (final file in files)
+          if (!declaration
+              .allMatches(file.readAsStringSync())
+              .any(
+                (match) =>
+                    match.group(1)!.toLowerCase() ==
+                    file.uri.pathSegments.last
+                        .replaceAll('.dart', '')
+                        .replaceAll('_', ''),
+              ))
+            file.path,
+      ];
+      expect(misnamed, isEmpty);
+    });
+
+    test(
+      'generated source contains no line comments outside documentation comments',
+      () {
+        final files = libraryFiles('');
+        expect(files, isNotEmpty);
+
+        final violations = <String>[];
+        for (final file in files) {
+          /* Every file opens with a header of line comments that names the API. */
+          final body = file.readAsLinesSync().skipWhile(
+            (line) => line.startsWith('//'),
+          );
+          for (final line in body.map((line) => line.trimLeft())) {
+            if (line.startsWith('//') && !line.startsWith('///')) {
+              violations.add('${file.path}: $line');
+            }
+          }
+        }
+        expect(violations, isEmpty);
+      },
+    );
   });
 
   group('package links', () {
@@ -218,7 +458,7 @@ void main() {
       },
     );
     test(
-      'the issue tracker link is declared in the package metadata and the README',
+      'the project and issue tracker links are declared in the package metadata and the readme',
       tags: ['langdart048'],
       () {
         final root = Directory.current.path;
@@ -237,7 +477,7 @@ void main() {
       },
     );
     test(
-      'the documentation link is declared in the package metadata and the README',
+      'the documentation link is declared in the package metadata and the readme',
       tags: ['langdart049'],
       () {
         final root = Directory.current.path;
@@ -573,6 +813,76 @@ void main() {
         );
       },
     );
+
+    test(
+      'the internal helper types are hidden from the public documentation',
+      () {
+        final barrel = io.File(
+          '${Directory.current.path}/lib/petstore_client.dart',
+        ).readAsStringSync();
+        for (final helper in [
+          'src/header_selector.dart',
+          'src/value_serializer.dart',
+          'src/event_stream.dart',
+        ]) {
+          expect(barrel, isNot(contains("export '$helper'")));
+        }
+      },
+    );
+
+    test(
+      'the internal multipart body factory is hidden from the public documentation',
+      () {
+        final barrel = io.File(
+          '${Directory.current.path}/lib/petstore_client.dart',
+        ).readAsStringSync();
+        expect(
+          barrel,
+          contains("export 'src/body_source.dart' hide multipartBody;"),
+        );
+      },
+    );
+  });
+
+  group('hand written specs', () {
+    test(
+      'the generated project runs its hand-written spec directory together with its tests',
+      () {
+        final root = Directory.current.path;
+        expect(Directory('$root/test/spec').existsSync(), isTrue);
+        final runnerConfig = io.File('$root/dart_test.yaml').readAsStringSync();
+        expect(
+          runnerConfig,
+          isNot(matches(RegExp(r'^(paths|filename):', multiLine: true))),
+        );
+        final makefile = io.File('$root/Makefile').readAsStringSync();
+        expect(
+          makefile,
+          matches(RegExp(r'^\tdart test --coverage', multiLine: true)),
+        );
+      },
+    );
+
+    test(
+      'the hand written spec directory is compiled, run and linted by the project\'s own build',
+      () {
+        final root = Directory.current.path;
+        expect(Directory('$root/test/spec').existsSync(), isTrue);
+        // `dart test` runs every file under test/ and `dart analyze` checks it
+        // unless a config narrows them.
+        expect(
+          io.File('$root/dart_test.yaml').readAsStringSync(),
+          isNot(matches(RegExp(r'^(paths|filename):', multiLine: true))),
+        );
+        expect(
+          io.File('$root/analysis_options.yaml').readAsStringSync(),
+          isNot(contains('exclude:')),
+        );
+        final makefile = io.File('$root/Makefile').readAsStringSync();
+        expect(makefile, matches(RegExp(r'^\tdart test ', multiLine: true)));
+        expect(makefile, matches(RegExp(r'^\tdart analyze ', multiLine: true)));
+      },
+    );
   });
 
   group('Makefile', () {
@@ -619,6 +929,31 @@ void main() {
 
         const unset = Metadata(additionalProperties: {'createdAt': 'x'});
         expect(jsonEncode(unset.toJson()), equals('{}'));
+      },
+    );
+
+    test(
+      'additional properties given when a model is built are read back unchanged by key',
+      () {
+        const metadata = Metadata(additionalProperties: {'k': 'v'});
+        expect(metadata.additionalProperties, equals({'k': 'v'}));
+        expect(metadata.additionalProperties['k'], equals('v'));
+      },
+    );
+
+    test(
+      'an additional property named like an unset declared property is not written',
+      () {
+        const metadata = Metadata(
+          additionalProperties: {'createdAt': 'ignored', 'region': 'eu'},
+        );
+        expect(jsonDecode(serialize(metadata)), equals({'region': 'eu'}));
+
+        final decoded = deserialize<Metadata>(
+          '{"region":"eu"}',
+          Metadata.fromJson,
+        );
+        expect(decoded!.additionalProperties['region'], equals('eu'));
       },
     );
 
@@ -737,6 +1072,9 @@ void main() {
         }).additionalProperties;
 
         expect(extras['customField'], equals('hello'));
+        const built = Metadata(additionalProperties: {'foo': 'a', 'bar': 'b'});
+        final Map<String, String> builtExtras = built.additionalProperties;
+        expect(builtExtras, equals({'foo': 'a', 'bar': 'b'}));
       },
     );
 
@@ -957,6 +1295,18 @@ void main() {
         final decoded = Metadata.fromJson({'region': 'eu'});
         expect(decoded.additionalProperties, equals({'region': 'eu'}));
         expect(decoded.toJson(), equals({'region': 'eu'}));
+        final metadata = Metadata(
+          createdAt: DateTime.utc(2024, 1, 1),
+          additionalProperties: const {'foo': '1'},
+        );
+        final wire = jsonDecode(serialize(metadata)) as Map<String, dynamic>;
+        expect(wire.keys.toList()..sort(), equals(['createdAt', 'foo']));
+        expect(wire, isNot(contains('additionalProperties')));
+        expect(wire, isNot(contains('additional_properties')));
+        expect(
+          jsonDecode(serialize(const Metadata())),
+          isNot(contains('additionalProperties')),
+        );
       },
     );
   });
@@ -1333,7 +1683,7 @@ void main() {
           r'^name: (\S+)$',
           multiLine: true,
         ).firstMatch(pubspecText())!.group(1)!;
-        expect(readmeText(), contains(name));
+        expect(readmeText(), contains('- Name: `$name`'));
         expect(skillsText(), contains(name));
       },
     );

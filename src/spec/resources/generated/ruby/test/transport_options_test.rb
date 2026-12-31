@@ -76,8 +76,10 @@ describe Petstore::Client::TransportOptions do
 
   # bhv: options007
   it 'a negative max Retries is rejected' do
-    err = assert_raises(ArgumentError) { Petstore::Client::TransportOptions.builder.max_retries(-1) }
-    _(err.message).must_equal 'Invalid maxRetries: must be a non-negative integer (got -1)'
+    [-1, 1.5, Float::NAN].each_case do |value|
+      err = assert_raises(ArgumentError) { Petstore::Client::TransportOptions.builder.max_retries(value) }
+      _(err.message).must_equal "Invalid maxRetries: must be a non-negative integer (got #{value.inspect})"
+    end
     _(Petstore::Client::TransportOptions.builder.max_retries(0).build.max_retries).must_equal 0
   end
 
@@ -119,6 +121,9 @@ describe Petstore::Client::TransportOptions do
     _(opts.user_agent).must_equal 'TestAgent/1.0'
     _(opts.default_headers).must_equal({ 'X-Custom' => 'value' })
     _(opts.inject_request_id).must_equal true
+    connection = Faraday.new('http://localhost')
+    injected = Petstore::Client::TransportOptions.builder.connection(connection).build
+    _(injected.connection).must_be_same_as connection
   end
 
   # bhv: options021
@@ -446,6 +451,12 @@ describe Petstore::Client::TransportOptions do
       _(error.message).must_include 'scheme'
     end
 
+    it 'a caller connection setting is accepted when no proxy or tls setting is configured' do
+      connection = Faraday.new('http://localhost')
+      opts = Petstore::Client::TransportOptions.builder.connection(connection).build
+      _(opts.connection).must_be_same_as connection
+    end
+
     # bhv: misc042
     it 'a custom HTTP connection with TLS verification disabled is refused when options are built' do
       error = assert_raises(ArgumentError) do
@@ -525,6 +536,12 @@ describe Petstore::Client::TransportOptions, 'builder entry point and printable 
 
     _(opts.timeout).must_equal 5_000
     _(opts.max_retries).must_equal 4
+  end
+
+  it 'the printable form of transport options omits the cancellation handle' do
+    token = Petstore::Client::CancellationToken.new
+    opts = Petstore::Client::TransportOptions.builder.cancellation_token(token).build
+    _(opts.inspect).wont_include 'cancellation_token'
   end
 
   # bhv: options061

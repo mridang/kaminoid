@@ -27,6 +27,17 @@ class TestResolveCredential:
 
         assert resolve_credential("passed", VARIABLE, "token") == "passed"
 
+    def test_each_credential_field_takes_its_passed_value_or_else_its_own_environment_variable(
+        self, environment: Any
+    ) -> None:
+        second = VARIABLE + "_SECOND"
+        environment.set(VARIABLE, "env-first")
+        environment.set(second, "env-second")
+
+        assert resolve_credential("passed-first", VARIABLE, "first") == "passed-first"
+        assert resolve_credential(None, VARIABLE, "first") == "env-first"
+        assert resolve_credential(None, second, "second") == "env-second"
+
     @pytest.mark.bhv("auth003")
     def test_an_empty_or_unset_environment_variable_counts_as_no_value(
         self, environment: Any

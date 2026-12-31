@@ -15,8 +15,39 @@ namespace Test;
 
 public static class HeaderSelectorTest
 {
+    [Fact(DisplayName = "the internal helper types are hidden from the public documentation")]
+    public static void TheInternalHelperTypesAreHiddenFromThePublicDocumentation()
+    {
+        Assert.False(typeof(HeaderSelector).IsPublic);
+        Assert.False(typeof(ValueSerializer).IsPublic);
+        Assert.False(typeof(EventStream).IsPublic);
+    }
+
     public class IsJsonMimeTests
     {
+        [Fact(DisplayName = "JSON media types are recognised and other media types are not")]
+        public void JSONMediaTypesAreRecognisedAndOtherMediaTypesAreNot()
+        {
+            Assert.True(HeaderSelector.IsJsonMime("application/json"));
+            Assert.True(HeaderSelector.IsJsonMime("application/json; charset=utf-8"));
+            Assert.True(HeaderSelector.IsJsonMime("application/vnd.api+json"));
+            Assert.True(HeaderSelector.IsJsonMime("application/hal+json"));
+            Assert.False(HeaderSelector.IsJsonMime("application/xml"));
+            Assert.False(HeaderSelector.IsJsonMime("text/plain"));
+            Assert.False(HeaderSelector.IsJsonMime("application/octet-stream"));
+            Assert.False(HeaderSelector.IsJsonMime(""));
+        }
+
+        [Fact(
+            DisplayName = "a media type is matched without its parameters and in any letter case"
+        )]
+        public void AMediaTypeIsMatchedWithoutItsParametersAndInAnyLetterCase()
+        {
+            Assert.True(HeaderSelector.IsJsonMime("Application/JSON; charset=utf-8"));
+            Assert.True(HeaderSelector.IsJsonMime("APPLICATION/Problem+Json ; charset=utf-8"));
+            Assert.False(HeaderSelector.IsJsonMime("Text/Plain ; charset=utf-8"));
+        }
+
         [Fact(DisplayName = "returns true for application json with a charset")]
         [Trait("bhv", "headers020")]
         public void ReturnsTrueForApplicationJsonWithACharset()

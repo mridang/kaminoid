@@ -22,6 +22,41 @@ OAuth2ImplicitAuthenticator _createAuthenticator() {
 void main() {
   group('OAuth2ImplicitAuthenticator', () {
     test(
+      'an access token with a character outside printable ASCII is refused when it is set',
+      () {
+        final auth = _createAuthenticator();
+        for (final token in [
+          'abc\r\nInjected: yes',
+          'abc\ndef',
+          'abc\u0000def',
+          'abc\u007fdef',
+          'tök',
+        ]) {
+          expect(
+            () => auth.setAccessToken(token),
+            throwsA(
+              isA<ArgumentError>().having(
+                (e) => e.message,
+                'message',
+                'Access token must contain only printable ASCII characters (RFC 7230 §3.2.6)',
+              ),
+            ),
+          );
+          expect(
+            () => auth.authHeaders(),
+            throwsA(
+              isA<StateError>().having(
+                (e) => e.message,
+                'message',
+                'Must set the access token before making API requests',
+              ),
+            ),
+          );
+        }
+      },
+    );
+
+    test(
       'builds authorization url with response type token',
       tags: ['authoauthtwoimplicit003'],
       () {

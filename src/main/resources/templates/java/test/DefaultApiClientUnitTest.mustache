@@ -204,6 +204,16 @@ class DefaultApiClientUnitTest {
           exchange.close();
         });
     server.createContext(
+        "/bad-utf8",
+        exchange -> {
+          byte[] body = new byte[] {'{', '"', 'a', '"', ':', '"', (byte) 0xE9, '"', '}'};
+          exchange.getResponseHeaders().add("Content-Type", "application/json");
+          exchange.sendResponseHeaders(200, body.length);
+          try (OutputStream os = exchange.getResponseBody()) {
+            os.write(body);
+          }
+        });
+    server.createContext(
         "/latin1",
         exchange -> {
           byte[] body = new byte[] {(byte) 0xE9}; // "é" in ISO-8859-1
@@ -316,6 +326,19 @@ class DefaultApiClientUnitTest {
           byte[] body = compressed.toByteArray();
           exchange.getResponseHeaders().add("Content-Encoding", "zstd");
           exchange.getResponseHeaders().add("Content-Type", "text/plain");
+          exchange.sendResponseHeaders(200, body.length);
+          try (OutputStream os = exchange.getResponseBody()) {
+            os.write(body);
+          }
+        });
+    server.createContext(
+        "/zstd-declared-size",
+        exchange -> {
+          // A one-shot encoder writes the frame content size, so the decoder knows the size up front.
+          byte[] body = com.github.luben.zstd.Zstd.compress(
+              "{\"id\":7,\"name\":\"sample\"}".repeat(100).getBytes(StandardCharsets.UTF_8));
+          exchange.getResponseHeaders().add("Content-Encoding", "zstd");
+          exchange.getResponseHeaders().add("Content-Type", "application/json");
           exchange.sendResponseHeaders(200, body.length);
           try (OutputStream os = exchange.getResponseBody()) {
             os.write(body);
@@ -574,6 +597,9 @@ class DefaultApiClientUnitTest {
     private final List<java.net.http.HttpRequest> requests =
         new java.util.concurrent.CopyOnWriteArrayList<>();
 
+    /** Headers this client adds to every request it sends to the network, as a caller's own may. */
+    private Map<String, String> ownHeaders = Map.of();
+
     /** When set, answers every send with this response instead of reaching the network. */
     @javax.annotation.Nullable private java.net.http.HttpResponse<byte[]> scripted;
 
@@ -640,7 +666,17 @@ class DefaultApiClientUnitTest {
       if (scripted != null) {
         return (java.net.http.HttpResponse<T>) scripted;
       }
-      return delegate.send(request, responseBodyHandler);
+      return delegate.send(withOwnHeaders(request), responseBodyHandler);
+    }
+
+    private java.net.http.HttpRequest withOwnHeaders(java.net.http.HttpRequest request) {
+      if (ownHeaders.isEmpty()) {
+        return request;
+      }
+      java.net.http.HttpRequest.Builder builder =
+          java.net.http.HttpRequest.newBuilder(request, (name, value) -> true);
+      ownHeaders.forEach(builder::header);
+      return builder.build();
     }
 
     /** An answer for {@code request} with {@code status}, a Location when {@code location} is set. */
@@ -709,7 +745,7 @@ class DefaultApiClientUnitTest {
         return java.util.concurrent.CompletableFuture.completedFuture(
             (java.net.http.HttpResponse<T>) scripted);
       }
-      return delegate.sendAsync(request, responseBodyHandler);
+      return delegate.sendAsync(withOwnHeaders(request), responseBodyHandler);
     }
 
     @Override
@@ -877,6 +913,132 @@ class DefaultApiClientUnitTest {
   }
 
   @Test
+  @DisplayName("a parent segment in a relative location is removed when it is resolved")
+  void aParentSegmentInARelativeLocationIsRemovedWhenItIsResolved() throws Exception {
+    assertEquals(
+        "https://h.example.com/v1/owners/9",
+        resolveLocationOf("https://h.example.com/v1/items/1?x=1", "../owners/9"));
+  }
+
+  @Test
+  @DisplayName("a current segment in a relative location is removed when it is resolved")
+  void aCurrentSegmentInARelativeLocationIsRemovedWhenItIsResolved() throws Exception {
+    assertEquals(
+        "https://h.example.com/v1/items/a",
+        resolveLocationOf("https://h.example.com/v1/items/1?x=1", "./a"));
+  }
+
+  @Test
+  @DisplayName("a location with an absolute path keeps its own query and fragment")
+  void aLocationWithAnAbsolutePathKeepsItsOwnQueryAndFragment() throws Exception {
+    assertEquals(
+        "https://h.example.com/x/y?z=1#f",
+        resolveLocationOf("https://h.example.com/v1/items/1?x=1", "/x/y?z=1#f"));
+  }
+
+  @Test
+  @DisplayName("a protocol relative location takes the scheme of the request")
+  void aProtocolRelativeLocationTakesTheSchemeOfTheRequest() throws Exception {
+    assertEquals(
+        "https://other.example.com/p",
+        resolveLocationOf("https://h.example.com/v1/items/1?x=1", "//other.example.com/p"));
+  }
+
+  @Test
+  @DisplayName("an absolute location is resolved to itself without change")
+  void anAbsoluteLocationIsResolvedToItselfWithoutChange() throws Exception {
+    assertEquals(
+        "FILE:///etc/passwd",
+        resolveLocationOf("https://h.example.com/v1/items/1?x=1", "FILE:///etc/passwd"));
+  }
+
+  @Test
+  @DisplayName("the charset parameter is read from a content type with or without quotes and is absent when none is named")
+  void theCharsetParameterIsReadFromAContentTypeWithOrWithoutQuotesAndIsAbsentWhenNoneIsNamed() {
+    assertEquals(
+        java.nio.charset.StandardCharsets.ISO_8859_1,
+        DefaultApiClient.parseCharset("text/plain; charset=ISO-8859-1"));
+    assertEquals(
+        java.nio.charset.StandardCharsets.UTF_8,
+        DefaultApiClient.parseCharset("text/plain; charset=\"utf-8\""));
+    assertEquals(
+        java.nio.charset.StandardCharsets.UTF_8, DefaultApiClient.parseCharset("text/plain"));
+    assertEquals(java.nio.charset.StandardCharsets.UTF_8, DefaultApiClient.parseCharset(""));
+  }
+
+  @Test
+  @DisplayName("the charset parameter of a content type is read in any letter case and when quoted")
+  void theCharsetParameterOfAContentTypeIsReadInAnyLetterCaseAndWhenQuoted() {
+    assertEquals(
+        java.nio.charset.StandardCharsets.ISO_8859_1,
+        DefaultApiClient.parseCharset("text/plain; CHARSET=ISO-8859-1"));
+    assertEquals(
+        java.nio.charset.StandardCharsets.UTF_8,
+        DefaultApiClient.parseCharset("text/plain; Charset=\"utf-8\""));
+    assertEquals(
+        java.nio.charset.StandardCharsets.ISO_8859_1,
+        DefaultApiClient.parseCharset("text/plain; charset=\"iso-8859-1\""));
+  }
+
+  @Test
+  @DisplayName("the charset parameter name is read regardless of its letter case")
+  void theCharsetParameterNameIsReadRegardlessOfItsLetterCase() {
+    HttpContext mounted =
+        mount(
+            exchange -> {
+              byte[] body = {(byte) 0xE9};
+              exchange.getResponseHeaders().add("Content-Type", "text/plain; CHARSET=iso-8859-1");
+              exchange.sendResponseHeaders(200, body.length);
+              try (OutputStream out = exchange.getResponseBody()) {
+                out.write(body);
+              }
+            });
+    try {
+      ApiHttpResponse response =
+          new DefaultApiClient().sendRequest("GET", urlOf(mounted), Map.of(), null);
+      assertEquals("\u00e9", response.body(), "charset= parsing must be case-insensitive");
+    } finally {
+      unmount(mounted);
+    }
+  }
+
+  @Test
+  @DisplayName("credential bearing header names are recognised in any letter case and ordinary names are not")
+  void credentialBearingHeaderNamesAreRecognisedInAnyLetterCaseAndOrdinaryNamesAreNot() throws Exception {
+    java.lang.reflect.Method sensitive =
+        DefaultApiClient.class.getDeclaredMethod("isSensitiveHeader", java.util.Set.class, String.class);
+    sensitive.setAccessible(true);
+    Map<String, Boolean> cases = new java.util.LinkedHashMap<>();
+    cases.put("X-Tenant-Token", true);
+    cases.put("x-auth-token", true);
+    cases.put("Api-Key", true);
+    cases.put("X-Client-Secret", true);
+    cases.put("Authorization", true);
+    cases.put("cookie", true);
+    cases.put("COOKIE", true);
+    cases.put("Proxy-Authorization", true);
+    cases.put("Accept", false);
+    cases.put("User-Agent", false);
+    cases.put("X-Request-ID", false);
+    cases.put("X-Trace", false);
+    cases.put("Content-Type", false);
+    for (Map.Entry<String, Boolean> c : cases.entrySet()) {
+      assertEquals(
+          c.getValue(),
+          sensitive.invoke(null, DefaultApiClient.SENSITIVE_HEADER_NAMES, c.getKey()),
+          c.getKey());
+    }
+  }
+
+  private static String resolveLocationOf(String base, String location) throws Exception {
+    java.lang.reflect.Method method =
+        DefaultApiClient.class.getDeclaredMethod(
+            "resolveLocation", java.net.URI.class, String.class);
+    method.setAccessible(true);
+    return ((java.net.URI) method.invoke(null, java.net.URI.create(base), location)).toString();
+  }
+
+  @Test
   @Tag("redirects033")
   @DisplayName("a redirect to a different port is a different origin and drops the credentials")
   void redirectToADifferentPortIsADifferentOriginAndDropsTheCredentials() {
@@ -913,6 +1075,16 @@ class DefaultApiClientUnitTest {
   }
 
   @Test
+  @DisplayName("a zstd body whose frame declares its size is decoded")
+  void aZstdBodyWhoseFrameDeclaresItsSizeIsDecoded() throws Exception {
+    String payload = "{\"id\":7,\"name\":\"sample\"}".repeat(100);
+    DefaultApiClient client = new DefaultApiClient();
+    ApiHttpResponse response = client.sendRequest("GET", baseUrl + "/zstd-declared-size", Map.of(), null);
+    assertEquals(200, response.statusCode());
+    assertEquals(payload, response.body());
+  }
+
+  @Test
   @Tag("transport054")
   @DisplayName("sends get request and returns response")
   void sendsGetRequestAndReturnsResponse() throws Exception {
@@ -934,6 +1106,19 @@ class DefaultApiClientUnitTest {
     assertEquals(200, response.statusCode());
     assertTrue(response.body().contains("\"method\":\"POST\""));
     assertTrue(response.body().contains("key"));
+  }
+
+  @Test
+  @DisplayName("a request body that is already JSON text is not encoded a second time")
+  void aRequestBodyThatIsAlreadyJsonTextIsNotEncodedASecondTime() throws Exception {
+    DefaultApiClient client = new DefaultApiClient();
+    Map<String, String> headers = new HashMap<>();
+    headers.put("Content-Type", "application/json");
+    ApiHttpResponse response =
+        client.sendRequest("POST", baseUrl + "/echo", headers, "{\"key\":\"value\"}");
+    assertEquals(200, response.statusCode());
+    /* The server writes the body it got as a JSON string, so each quote has one backslash. */
+    assertEquals(echoed("POST", "{\\\"key\\\":\\\"value\\\"}"), response.body());
   }
 
   @Test
@@ -1229,6 +1414,25 @@ class DefaultApiClientUnitTest {
 
 
   @Test
+  @DisplayName("every call gets its full number of retries again")
+  void everyCallGetsItsFullNumberOfRetriesAgain() throws Exception {
+    RecordingHttpClient transport = new RecordingHttpClient();
+    transport.responder = request -> RecordingHttpClient.redirect(503, null, request);
+    List<java.time.Duration> slept = new java.util.ArrayList<>();
+    DefaultApiClient client =
+        new DefaultApiClient(
+            TransportOptions.builder()
+                .httpClient(transport)
+                .maxRetries(2)
+                .clock(new SleepRecordingClock(slept))
+                .jitter(false)
+                .build());
+    assertEquals(503, client.sendRequest("GET", "http://example.test/busy", Map.of(), null).statusCode());
+    assertEquals(503, client.sendRequest("GET", "http://example.test/busy", Map.of(), null).statusCode());
+    assertEquals(6, transport.requests.size());
+  }
+
+  @Test
   @Tag("retries060")
   @DisplayName("a request id the caller sends stays the same on every retry")
   void requestIdTheCallerSendsStaysTheSameOnEveryRetry() {
@@ -1343,6 +1547,23 @@ class DefaultApiClientUnitTest {
     assertTrue(response.body().contains("\"accept\":\"application/json\""));
   }
 
+  @Test
+  @DisplayName("a per call header replaces a default header of the same name in any letter case")
+  void aPerCallHeaderReplacesADefaultHeaderOfTheSameNameInAnyLetterCase() throws Exception {
+    TransportOptions transport =
+        TransportOptions.builder()
+            .defaultHeader("accept", "text/plain")
+            .defaultHeader("accept-encoding", "identity")
+            .build();
+    DefaultApiClient client = new DefaultApiClient(transport);
+    ApiHttpResponse response =
+        client.sendRequest("GET", baseUrl + "/echo-headers", Map.of("Accept", "application/json"), null);
+    assertEquals(200, response.statusCode());
+    assertTrue(response.body().contains("\"accept\":\"application/json\""), response.body());
+    assertFalse(response.body().contains("text/plain"), response.body());
+    assertTrue(response.body().contains("\"accept-encoding\":\"identity\""), response.body());
+  }
+
   /*
    * Bucket 3.1 — sensitive-header allowlist must always include the
    * static triple. When the spec declares additional apiKey-in-header
@@ -1355,6 +1576,23 @@ class DefaultApiClientUnitTest {
     assertTrue(DefaultApiClient.SENSITIVE_HEADER_NAMES.contains("authorization"));
     assertTrue(DefaultApiClient.SENSITIVE_HEADER_NAMES.contains("cookie"));
     assertTrue(DefaultApiClient.SENSITIVE_HEADER_NAMES.contains("proxy-authorization"));
+  }
+
+  @Test
+  @DisplayName("a header name that no spec declares is not treated as credential-bearing")
+  void aHeaderNameThatNoSpecDeclaresIsNotTreatedAsCredentialBearing() {
+    for (String name :
+        List.of(
+            "x-functions-key",
+            "x-amz-security-token",
+            "ocp-apim-subscription-key",
+            "cf-access-client-secret",
+            "fastly-key",
+            "content-type",
+            "accept",
+            "user-agent")) {
+      assertFalse(DefaultApiClient.SENSITIVE_HEADER_NAMES.contains(name), name);
+    }
   }
 
   @Test
@@ -1446,6 +1684,21 @@ class DefaultApiClientUnitTest {
 
 
   @Test
+  @DisplayName("a bounded read of a streamed response gives a buffered response")
+  void aBoundedReadOfAStreamedResponseGivesABufferedResponse() {
+    ApiStreamResponse response =
+        new ApiStreamResponse(
+            503,
+            ApiHttpResponse.ResponseHeaders.of(
+                Map.of("content-type", List.of("text/plain"))),
+            new java.io.ByteArrayInputStream("abcdef".getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+    ApiHttpResponse bounded = response.readBounded(4);
+    assertEquals(503, bounded.statusCode());
+    assertEquals("abcd", bounded.body());
+    assertEquals(java.util.Optional.of("text/plain"), bounded.headers().firstValue("content-type"));
+  }
+
+  @Test
   @Tag("misc031")
   @DisplayName("a proxy credential is sent to the proxy exactly when the proxy URL has user information")
   void proxyCredentialIsSentToTheProxyExactlyWhenTheProxyUrlHasUserInformation() throws Exception {
@@ -1462,6 +1715,32 @@ class DefaultApiClientUnitTest {
                 .encodeToString("alice:s3cret".getBytes(StandardCharsets.UTF_8)),
         field.get(withCredentials));
     assertNull(field.get(withoutCredentials));
+  }
+
+  @Test
+  @DisplayName("a configured proxy is used for both http and https requests")
+  void aConfiguredProxyIsUsedForBothHttpAndHttpsRequests() throws Exception {
+    Field field = DefaultApiClient.class.getDeclaredField("httpClient");
+    field.setAccessible(true);
+    Map<String, Integer> ports =
+        Map.of(
+            "http://proxy.example.com:3128", 3128,
+            "https://proxy.example.com", 443,
+            "http://proxy.example.com", 80);
+    for (Map.Entry<String, Integer> expected : ports.entrySet()) {
+      try (DefaultApiClient client =
+          new DefaultApiClient(TransportOptions.builder().proxy(expected.getKey()).build())) {
+        java.net.ProxySelector selector =
+            ((java.net.http.HttpClient) field.get(client)).proxy().orElseThrow();
+        for (String target : List.of("http://api.example.com", "https://api.example.com")) {
+          java.net.Proxy proxy = selector.select(java.net.URI.create(target)).get(0);
+          InetSocketAddress address = (InetSocketAddress) proxy.address();
+          assertEquals(java.net.Proxy.Type.HTTP, proxy.type(), target);
+          assertEquals("proxy.example.com", address.getHostString(), target);
+          assertEquals(expected.getValue(), address.getPort(), target);
+        }
+      }
+    }
   }
 
   @Test
@@ -1620,6 +1899,63 @@ class DefaultApiClientUnitTest {
     assertTrue(recorder.requests.get(0).headers().firstValue("User-Agent").isEmpty());
   }
 
+  @Test
+  @DisplayName("the built in transport sends the query parameters in their original order")
+  void theBuiltInTransportSendsTheQueryParametersInTheirOriginalOrder() throws Exception {
+    RecordingHttpClient recorder = new RecordingHttpClient();
+    DefaultApiClient client =
+        new DefaultApiClient(TransportOptions.builder().httpClient(recorder).build());
+    client.sendRequest("GET", baseUrl + "/echo?z=1&a=2&m=3", Map.of(), null);
+    assertEquals("z=1&a=2&m=3", recorder.requests.get(0).uri().getRawQuery());
+  }
+
+  @Test
+  @DisplayName("a query with a repeated key is sent in its original order")
+  void aQueryWithARepeatedKeyIsSentInItsOriginalOrder() throws Exception {
+    RecordingHttpClient recorder = new RecordingHttpClient();
+    DefaultApiClient client =
+        new DefaultApiClient(TransportOptions.builder().httpClient(recorder).build());
+    client.sendRequest("GET", baseUrl + "/echo?b=2&a=1&b=3", Map.of(), null);
+    assertEquals("b=2&a=1&b=3", recorder.requests.get(0).uri().getRawQuery());
+  }
+
+  @Test
+  @DisplayName("reserved characters in an allow reserved query value stay literal on the wire")
+  void reservedCharactersInAnAllowReservedQueryValueStayLiteralOnTheWire() throws Exception {
+    try (RawServer server = RawServer.serve(DefaultApiClientUnitTest::replyOk);
+        DefaultApiClient client = new DefaultApiClient()) {
+      client.sendRequest("GET", server.url("/echo?revision=v1.0/beta:rc1%5Bx%5D'y"), Map.of(), null);
+      String head = server.heads.get(0);
+      assertTrue(head.startsWith("GET /echo?revision=v1.0/beta:rc1%5Bx%5D'y "), head);
+    }
+  }
+
+  @Test
+  @DisplayName("a client built with a caller supplied transport sends its requests through it")
+  void aClientBuiltWithACallerSuppliedTransportSendsItsRequestsThroughIt() {
+    RecordingHttpClient supplied = new RecordingHttpClient();
+    DefaultApiClient client =
+        new DefaultApiClient(
+            TransportOptions.builder().httpClient(supplied).userAgent("sdk-agent/1.0").build());
+    assertEquals(200, client.sendRequest("GET", baseUrl + "/echo", Map.of(), null).statusCode());
+    assertEquals(1, supplied.requests.size());
+    assertEquals(
+        java.util.Optional.of("sdk-agent/1.0"),
+        supplied.requests.get(0).headers().firstValue("User-Agent"));
+  }
+
+  @Test
+  @DisplayName("the transport loads no redirect handling of its own")
+  void theTransportLoadsNoRedirectHandlingOfItsOwn() throws Exception {
+    Field field = DefaultApiClient.class.getDeclaredField("httpClient");
+    field.setAccessible(true);
+    try (DefaultApiClient client =
+        new DefaultApiClient(TransportOptions.builder().followRedirects(true).build())) {
+      java.net.http.HttpClient transport = (java.net.http.HttpClient) field.get(client);
+      assertEquals(java.net.http.HttpClient.Redirect.NEVER, transport.followRedirects());
+    }
+  }
+
 
 
   @Test
@@ -1688,6 +2024,17 @@ class DefaultApiClientUnitTest {
     java.net.http.HttpRequest sent = transport.requests.get(0);
     assertEquals(baseUrl + "/echo", sent.uri().toString());
     assertEquals(java.util.Optional.of("kept"), sent.headers().firstValue("X-Caller"));
+  }
+
+  @Test
+  @DisplayName("a caller supplied HTTP clients own default headers are sent on the wire with each request")
+  void aCallerSuppliedHttpClientsOwnDefaultHeadersAreSentOnTheWireWithEachRequest() {
+    RecordingHttpClient transport = new RecordingHttpClient();
+    transport.ownHeaders = Map.of("x-supplied", "yes");
+    DefaultApiClient client =
+        new DefaultApiClient(TransportOptions.builder().httpClient(transport).build());
+    ApiHttpResponse response = client.sendRequest("GET", baseUrl + "/echo-headers", Map.of(), null);
+    assertTrue(response.body().contains("\"x-supplied\":\"yes\""), response.body());
   }
 
   @Test
@@ -1828,6 +2175,28 @@ class DefaultApiClientUnitTest {
   }
 
   @Test
+  @DisplayName("a malformed ca certificate block is rejected when the client is built")
+  void aMalformedCaCertificateBlockIsRejectedWhenTheClientIsBuilt() throws Exception {
+    String[][] malformed = {
+      {"bad-der", "-----BEGIN CERTIFICATE-----\naGVsbG8=\n-----END CERTIFICATE-----\n"},
+      {"not-x509", "-----BEGIN CERTIFICATE-----\nMAA=\n-----END CERTIFICATE-----\n"},
+      {"no-end", "-----BEGIN CERTIFICATE-----\nMIIB\n"},
+    };
+    for (String[] block : malformed) {
+      java.io.File file = java.io.File.createTempFile("malformed-ca-" + block[0], ".pem");
+      file.deleteOnExit();
+      java.nio.file.Files.write(file.toPath(), block[1].getBytes(StandardCharsets.UTF_8));
+      TransportOptions transport =
+          TransportOptions.builder().caCertPath(file.getAbsolutePath()).build();
+      IllegalArgumentException ex =
+          assertThrows(IllegalArgumentException.class, () -> new DefaultApiClient(transport));
+      assertTrue(
+          ex.getMessage().startsWith("failed to parse CA certificate from \"" + file.getAbsolutePath() + "\""),
+          ex.getMessage());
+    }
+  }
+
+  @Test
   @Tag("merged014")
   @DisplayName("a ca certificate in der form is accepted and bytes that are not a certificate are rejected")
   void caCertificateInDerFormIsAcceptedAndBytesThatAreNotACertificateAreRejected() throws Exception {
@@ -1957,6 +2326,24 @@ class DefaultApiClientUnitTest {
   }
 
   @Test
+  @DisplayName("common image file extensions map to their standard media types")
+  void commonImageFileExtensionsMapToTheirStandardMediaTypes() {
+    assertEquals("image/png", DefaultApiClient.guessMimeTypeFromName("photo.png"));
+    assertEquals("image/jpeg", DefaultApiClient.guessMimeTypeFromName("photo.JPG"));
+    assertEquals("image/jpeg", DefaultApiClient.guessMimeTypeFromName("photo.jpeg"));
+    assertEquals("image/gif", DefaultApiClient.guessMimeTypeFromName("anim.gif"));
+  }
+
+  @Test
+  @DisplayName("document file extensions map to their standard media types")
+  void documentFileExtensionsMapToTheirStandardMediaTypes() {
+    assertEquals("application/pdf", DefaultApiClient.guessMimeTypeFromName("doc.pdf"));
+    assertEquals("application/json", DefaultApiClient.guessMimeTypeFromName("payload.json"));
+    assertEquals("text/plain", DefaultApiClient.guessMimeTypeFromName("notes.txt"));
+    assertEquals("text/html", DefaultApiClient.guessMimeTypeFromName("index.html"));
+  }
+
+  @Test
   @Tag("serializationwire040")
   @DisplayName("multipart file without extension defaults to octet stream")
   void multipartFileWithoutExtensionDefaultsToOctetStream() {
@@ -2076,6 +2463,37 @@ class DefaultApiClientUnitTest {
     } finally {
       unmount(scripted);
     }
+  }
+
+  @Test
+  @DisplayName("a multipart field name with a line break or NUL is refused at every depth")
+  void aMultipartFieldNameWithALineBreakOrNulIsRefusedAtEveryDepth() {
+    var encoding = new ObjectSerializer.NestedEncoding(Map.of(), List.of(), null);
+    DefaultApiClient client = new DefaultApiClient();
+    List<Map<String, Object>> bodies =
+        List.of(
+            Map.of("a\r\nb", "text"),
+            Map.of("a\nb", Map.of("held", 1)),
+            Map.of("a\0b", new byte[] {1}),
+            Map.of(
+                "a\r\nb",
+                new ObjectSerializer.EncodedPart(
+                    Map.of("inner", "x"), "multipart/mixed", Map.of(), encoding)),
+            Map.of(
+                "outer",
+                new ObjectSerializer.EncodedPart(
+                    Map.of("a\nb", "x"), "multipart/mixed", Map.of(), encoding)));
+    for (Map<String, Object> body : bodies) {
+      IllegalArgumentException refused =
+          assertThrowsExactly(
+              IllegalArgumentException.class,
+              () ->
+                  client.sendRequest(
+                      "POST", baseUrl + "/echo", Map.of("Content-Type", "multipart/form-data"), body));
+      assertEquals(
+          "multipart field name must not contain CR, LF, or NUL characters", refused.getMessage());
+    }
+    client.close();
   }
 
   @Test
@@ -2251,8 +2669,8 @@ class DefaultApiClientUnitTest {
 
   @Test
   @Tag("langjava005")
-  @DisplayName("a non-ASCII multipart filename gets an RFC 5987 filename star")
-  void nonASCIIMultipartFilenameGetsAnRFC5987FilenameStar() {
+  @DisplayName("a non ASCII multipart filename is sent with a percent encoded extended form")
+  void aNonASCIIMultipartFilenameIsSentWithAPercentEncodedExtendedForm() {
     String directive = DefaultApiClient.buildFilenameDirective("日本 *~.pdf");
     assertEquals(
         "filename=\"__ *~.pdf\"; filename*=UTF-8''%E6%97%A5%E6%9C%AC%20%2A~.pdf",
@@ -2305,6 +2723,14 @@ class DefaultApiClientUnitTest {
           assertEquals(row[1], DefaultApiClient.buildFilenameDirective(row[0]));
         }
       }
+  }
+
+  @Test
+  @DisplayName("a filename character outside the basic multilingual plane becomes one underscore in the fallback")
+  void aFilenameCharacterOutsideTheBasicMultilingualPlaneBecomesOneUnderscoreInTheFallback() {
+    assertEquals(
+        "filename=\"a_b.txt\"; filename*=UTF-8''a%F0%9F%98%80b.txt",
+        DefaultApiClient.buildFilenameDirective("a\uD83D\uDE00b.txt"));
   }
 
   @Test
@@ -2574,6 +3000,26 @@ class DefaultApiClientUnitTest {
   }
 
   @Test
+  @DisplayName("a call with redirects turned off keeps the timeout and connection settings of the client")
+  void aCallWithRedirectsTurnedOffKeepsTheTimeoutAndConnectionSettingsOfTheClient() {
+    RecordingHttpClient transport = new RecordingHttpClient();
+    transport.responder = request -> RecordingHttpClient.redirect(200, null, request);
+    DefaultApiClient client =
+        new DefaultApiClient(TransportOptions.builder().httpClient(transport).timeout(7000).build());
+    client.sendRequest("GET", "https://example.com/x", Map.of(), null);
+    client.sendRequest("GET", "https://example.com/x", Map.of(), null, true);
+    client.sendRequest("GET", "https://example.com/x", Map.of(), null, true);
+
+    assertEquals(3, transport.requests.size(), "every call goes through the one client");
+    java.net.http.HttpRequest followed = transport.requests.get(0);
+    for (java.net.http.HttpRequest sent : transport.requests) {
+      assertEquals(java.util.Optional.of(java.time.Duration.ofMillis(7000)), sent.timeout());
+      assertEquals(followed.version(), sent.version());
+      assertEquals(followed.headers().map().keySet(), sent.headers().map().keySet());
+    }
+  }
+
+  @Test
   @Tag("redirects025")
   @DisplayName("strips credential named headers and keeps the other default headers on a cross origin redirect")
   void stripsCredentialNamedHeadersAndKeepsTheOtherDefaultHeadersOnACrossOriginRedirect() throws Exception {
@@ -2692,6 +3138,34 @@ class DefaultApiClientUnitTest {
         client.sendRequest("GET", baseUrl + "/redirect-no-location", Map.of(), null);
     assertEquals(302, response.statusCode());
     assertEquals("moved", response.body());
+  }
+
+  @Test
+  @DisplayName("a redirect whose location is absent, empty or unparseable comes back as the redirect response")
+  void aRedirectWhoseLocationIsAbsentEmptyOrUnparseableComesBackAsTheRedirectResponse() throws Exception {
+    java.util.concurrent.atomic.AtomicInteger hops = new java.util.concurrent.atomic.AtomicInteger();
+    HttpContext mounted =
+        mount(
+            exchange -> {
+              hops.incrementAndGet();
+              byte[] body = "{\"redirect\":\"empty\"}".getBytes(StandardCharsets.UTF_8);
+              exchange.getResponseHeaders().add("Location", "");
+              exchange.getResponseHeaders().add("Content-Type", "application/json");
+              exchange.sendResponseHeaders(302, body.length);
+              try (OutputStream os = exchange.getResponseBody()) {
+                os.write(body);
+              }
+            });
+    try {
+      TransportOptions transport = TransportOptions.builder().followRedirects(true).build();
+      DefaultApiClient client = new DefaultApiClient(transport);
+      ApiHttpResponse response = client.sendRequest("GET", urlOf(mounted), Map.of(), null);
+      assertEquals(302, response.statusCode());
+      assertEquals("{\"redirect\":\"empty\"}", response.body());
+      assertEquals(1, hops.get(), "an empty Location must not be followed");
+    } finally {
+      unmount(mounted);
+    }
   }
 
   @Test
@@ -2861,8 +3335,8 @@ class DefaultApiClientUnitTest {
 
   @Test
   @Tag("langjava006")
-  @DisplayName("an interrupted caller thread surfaces as a cancellation exception never as an SDK error")
-  void anInterruptedCallerThreadSurfacesAsACancellationExceptionNeverAsAnSDKError() throws Exception {
+  @DisplayName("cancelling requests on the underlying HTTP client surfaces the cancellation unwrapped")
+  void anInterruptedCallerThreadSurfacesTheCancellationUnwrapped() throws Exception {
     // Thread interruption is Java's cancellation signal: it must surface as
     // the platform's CancellationException (the InterruptedException as its
     // cause) with the interrupt flag restored, never as an SDK error. The
@@ -3004,6 +3478,15 @@ class DefaultApiClientUnitTest {
   {{! -- same bytes read little-endian would be a different (CJK) string, so -- }}
   {{! -- decoding to exactly "Doc" proves the big-endian default. Java's -- }}
   {{! -- UTF-16 charset already honours this, so this guard is green here. -- }}
+
+  @Test
+  @DisplayName("a response body with bytes invalid in its charset decodes with replacement characters")
+  void aResponseBodyWithBytesInvalidInItsCharsetDecodesWithReplacementCharacters() throws Exception {
+    DefaultApiClient client = new DefaultApiClient();
+    ApiHttpResponse response = client.sendRequest("GET", baseUrl + "/bad-utf8", Map.of(), null);
+    assertEquals(200, response.statusCode());
+    assertEquals("{\"a\":\"\uFFFD\"}", response.body());
+  }
 
   @Test
   @Tag("serializationwire030")
@@ -4199,8 +4682,8 @@ class DefaultApiClientUnitTest {
 
   @Test
   @Tag("langjava013")
-  @DisplayName("a request sent without default headers carries only the headers the caller passed for it")
-  void requestSentWithoutDefaultHeadersCarriesOnlyTheHeadersTheCallerPassedForIt() throws Exception {
+  @DisplayName("a request opting out of default headers sends none and the next request sends them again")
+  void aRequestOptingOutOfDefaultHeadersSendsNoneAndTheNextRequestSendsThemAgain() throws Exception {
     var seen = new java.util.concurrent.atomic.AtomicReference<String>("unset");
     HttpContext echo = mount(
         exchange -> {
@@ -4264,6 +4747,51 @@ class DefaultApiClientUnitTest {
       assertEquals(200, finished.statusCode());
       assertEquals("done", finished.body());
       assertTrue(client.isTransportReleased(), "the last request released the transport");
+    } finally {
+      release.countDown();
+      unmount(slow);
+    }
+  }
+
+  @Test
+  @DisplayName("closing a client returns without waiting for a running request and does not cancel it")
+  void closingAClientReturnsWithoutWaitingForARunningRequestAndDoesNotCancelIt() throws Exception {
+    var entered = new java.util.concurrent.CountDownLatch(1);
+    var release = new java.util.concurrent.CountDownLatch(1);
+    HttpContext slow = mount(
+        exchange -> {
+          entered.countDown();
+          try {
+            release.await();
+          } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+          }
+          exchange.close();
+        });
+    var failure = new java.util.concurrent.atomic.AtomicReference<Throwable>();
+    try {
+      CancellationToken token = new CancellationToken();
+      DefaultApiClient client =
+          new DefaultApiClient(
+              TransportOptions.builder().maxRetries(0).cancellationToken(token).build());
+      Thread running =
+          new Thread(
+              () -> {
+                try {
+                  client.sendRequest("GET", urlOf(slow), Map.of(), null);
+                } catch (Throwable thrown) {
+                  failure.set(thrown);
+                }
+              });
+      running.start();
+      assertTrue(entered.await(10, java.util.concurrent.TimeUnit.SECONDS));
+
+      client.close();
+
+      assertTrue(running.isAlive(), "the running request is still in flight");
+      token.cancel();
+      running.join(10_000);
+      assertInstanceOf(java.util.concurrent.CancellationException.class, failure.get());
     } finally {
       release.countDown();
       unmount(slow);
@@ -4739,6 +5267,30 @@ class DefaultApiClientUnitTest {
     assertEquals(
         "a�b",
         client.sendRequest("GET", baseUrl + "/invalid-utf8", Map.of(), null).body());
+  }
+
+  @Test
+  @DisplayName("an error message shows each invalid byte as the replacement character")
+  void anErrorMessageShowsEachInvalidByteAsTheReplacementCharacter() throws Exception {
+    HttpContext failing =
+        mount(
+            exchange -> {
+              byte[] body = {'a', (byte) 0xFF, 'b', (byte) 0xFE};
+              exchange.sendResponseHeaders(500, body.length);
+              try (OutputStream os = exchange.getResponseBody()) {
+                os.write(body);
+              }
+            });
+    try {
+      DefaultApiClient client =
+          new DefaultApiClient(TransportOptions.builder().maxRetries(0).build());
+      ApiHttpResponse response = client.sendRequest("GET", urlOf(failing), Map.of(), null);
+      String text =
+          ApiException.fromResponse(500, response.headers(), response.body()).toString();
+      assertTrue(text.contains("a\uFFFDb\uFFFD"), text);
+    } finally {
+      unmount(failing);
+    }
   }
 
   @Test
@@ -5222,6 +5774,35 @@ class DefaultApiClientUnitTest {
     assertEquals(1, fullTransport.requests.size());
   }
 
+  @Test
+  @DisplayName("a body is replayed on a redirect from https to http only when it is empty")
+  void aBodyIsReplayedOnARedirectFromHttpsToHttpOnlyWhenItIsEmpty() {
+    RecordingHttpClient replayed = redirectingOnceTo(307, "http://other.example/x");
+    DefaultApiClient replaying =
+        new DefaultApiClient(TransportOptions.builder().httpClient(replayed).followRedirects(true).build());
+    assertEquals(
+        200, replaying.sendRequest("POST", "https://api.example/start", Map.of(), new byte[0]).statusCode());
+    assertEquals(2, replayed.requests.size());
+
+    /* A stream of unknown length may hold a body, so it is refused like a body that has one. */
+    for (Object body :
+        List.of(
+            "x".getBytes(StandardCharsets.UTF_8),
+            BodySource.fromSupplier(() -> new java.io.ByteArrayInputStream(new byte[0])))) {
+      RecordingHttpClient refused = redirectingOnceTo(307, "http://other.example/x");
+      DefaultApiClient refusing =
+          new DefaultApiClient(TransportOptions.builder().httpClient(refused).followRedirects(true).build());
+      ApiException failure =
+          assertThrows(
+              ApiException.class,
+              () -> refusing.sendRequest("POST", "https://api.example/start", Map.of(), body));
+      assertTrue(
+          failure.getMessage().startsWith("Refusing to replay request body across HTTPS->HTTP redirect"),
+          failure.getMessage());
+      assertEquals(1, refused.requests.size());
+    }
+  }
+
 
   @Test
   @Tag("misc177")
@@ -5412,6 +5993,124 @@ class DefaultApiClientUnitTest {
     } finally {
       unmount(scripted);
     }
+  }
+
+  @Test
+  @DisplayName("a first attempt that uses up the whole timeout is not retried")
+  void aFirstAttemptThatUsesUpTheWholeTimeoutIsNotRetried() {
+    ManualClock clock = new ManualClock();
+    RecordingHttpClient transport = new RecordingHttpClient();
+    transport.responder =
+        request -> {
+          clock.advance(java.time.Duration.ofSeconds(2));
+          return RecordingHttpClient.redirect(503, null, request);
+        };
+    DefaultApiClient client =
+        new DefaultApiClient(
+            TransportOptions.builder().httpClient(transport).clock(clock).timeout(2000).maxRetries(3).build());
+
+    ApiHttpResponse response = client.sendRequest("GET", "http://example.com/flaky", Map.of(), null);
+
+    assertEquals(503, response.statusCode());
+    assertEquals(1, transport.requests.size());
+    assertEquals(java.time.Duration.ofSeconds(2).toNanos(), clock.nanoTime(), "no pause before a retry");
+  }
+
+  @Test
+  @DisplayName("the first retry waits half a second before it is sent")
+  void theFirstRetryWaitsHalfASecondBeforeItIsSent() throws Exception {
+    var hits = new java.util.concurrent.atomic.AtomicInteger();
+    HttpContext scripted = scriptedServer(n -> new Reply(n == 1 ? 503 : 200, ""), hits);
+    try {
+      List<java.time.Duration> slept = new java.util.ArrayList<>();
+      ApiHttpResponse response =
+          new DefaultApiClient(
+                  TransportOptions.builder().clock(new SleepRecordingClock(slept)).jitter(false).build())
+              .sendRequest("GET", urlOf(scripted), Map.of(), null);
+      assertEquals(200, response.statusCode());
+      assertEquals(List.of(java.time.Duration.ofMillis(500)), slept);
+      assertEquals(2, hits.get());
+    } finally {
+      unmount(scripted);
+    }
+  }
+
+  @Test
+  @DisplayName("a retry that never answers ends in a timeout once the injected clock passes it")
+  void retryThatNeverAnswersEndsInATimeoutOnceTheInjectedClockPassesIt() throws Exception {
+    ManualClock clock = new ManualClock();
+    try (RawServer server =
+        RawServer.serve(
+            (self, socket, hit, head) -> {
+              if (hit == 1) {
+                /* With the 500 ms wait before the retry, 200 ms of the 5 s timeout are left for it. */
+                clock.advance(java.time.Duration.ofMillis(4300));
+                rawHead(socket, 503, "Content-Length: 0");
+              } else {
+                self.awaitRelease();
+              }
+            })) {
+      DefaultApiClient client =
+          new DefaultApiClient(
+              TransportOptions.builder().clock(clock).timeout(5000).jitter(false).build());
+      assertThrowsExactly(
+          {{invokerPackage}}.errors.NetworkTimeoutException.class,
+          () -> client.sendRequest("GET", server.url("/x"), Map.of(), null));
+      assertEquals(2, server.hits.get());
+    }
+  }
+
+  @Test
+  @DisplayName("a server that never answers raises the network timeout error")
+  void serverThatNeverAnswersRaisesTheNetworkTimeoutError() throws Exception {
+    try (RawServer server = RawServer.serve((self, socket, hit, head) -> self.awaitRelease())) {
+      DefaultApiClient client =
+          new DefaultApiClient(TransportOptions.builder().timeout(300).build());
+      {{invokerPackage}}.errors.NetworkTimeoutException ex =
+          assertThrowsExactly(
+              {{invokerPackage}}.errors.NetworkTimeoutException.class,
+              () -> client.sendRequest("GET", server.url("/silent"), Map.of(), null));
+      assertEquals("Request timed out after 300 ms", ex.getMessage());
+      assertInstanceOf(java.net.http.HttpTimeoutException.class, ex.getCause());
+    }
+  }
+
+  @Test
+  @DisplayName("a streamed call that times out as its connection closes always raises the timeout error")
+  void aStreamedCallThatTimesOutAsItsConnectionClosesAlwaysRaisesTheTimeoutError() throws Exception {
+    try (DefaultApiClient client =
+        new DefaultApiClient(TransportOptions.builder().timeout(3).maxRetries(0).build())) {
+      for (int call = 0; call < 600; call++) {
+        try (RawServer server = RawServer.serve((self, socket, hit, head) -> self.awaitRelease())) {
+          assertThrowsExactly(
+              {{invokerPackage}}.errors.NetworkTimeoutException.class,
+              () ->
+                  client.sendStreaming(
+                      "GET", server.url("/items/blob"), Map.of(), null, null, null, null));
+        }
+      }
+    }
+  }
+
+  @Test
+  @DisplayName("the default client exposes the retry limit and timeout of its transport options")
+  void theDefaultClientExposesTheRetryLimitAndTimeoutOfItsTransportOptions() {
+    try (DefaultApiClient client =
+        new DefaultApiClient(TransportOptions.builder().maxRetries(4).timeout(2500).build())) {
+      assertEquals(4, client.maxRetries());
+      assertEquals(2500, client.timeoutMillis());
+    }
+  }
+
+  @Test
+  @DisplayName("the internal multipart body factory is hidden from the public documentation")
+  void theInternalMultipartBodyFactoryIsHiddenFromThePublicDocumentation() {
+    List<String> names =
+        java.util.Arrays.stream(BodySource.class.getMethods())
+            .map(java.lang.reflect.Method::getName)
+            .toList();
+    assertFalse(names.contains("ofParts"), names.toString());
+    assertTrue(names.contains("of"), names.toString());
   }
 
   @Test
@@ -5855,6 +6554,191 @@ class DefaultApiClientUnitTest {
 
   private static String text(byte[] bytes) {
     return new String(bytes, StandardCharsets.UTF_8);
+  }
+
+  /** Waits for the client to drop the connection and counts {@code clientGone} down when it did. */
+  private static void holdUntilDropped(RawServer server, java.net.Socket socket) {
+    try {
+      if (socket.getInputStream().read() >= 0) {
+        return;
+      }
+    } catch (IOException reset) {
+      /* a reset is a dropped connection too */
+    }
+    server.clientGone.countDown();
+  }
+
+  private static void awaitHits(RawServer server, int hits) throws InterruptedException {
+    long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(10);
+    while (server.hits.get() < hits && System.nanoTime() < deadline) {
+      Thread.sleep(10);
+    }
+    assertEquals(hits, server.hits.get(), "requests that reached the server");
+  }
+
+  private static void assertDropped(RawServer server) throws InterruptedException {
+    assertTrue(
+        server.clientGone.await(5, java.util.concurrent.TimeUnit.SECONDS),
+        "the client must drop the connection");
+  }
+
+  @Test
+  @DisplayName("closing the client closes the kept alive connection it holds")
+  void closingTheClientClosesTheKeptAliveConnectionItHolds() throws Exception {
+    try (RawServer server =
+        RawServer.serve(
+            (self, socket, hit, head) -> {
+              socket
+                  .getOutputStream()
+                  .write(
+                      "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}"
+                          .getBytes(StandardCharsets.ISO_8859_1));
+              socket.getOutputStream().flush();
+              holdUntilDropped(self, socket);
+            })) {
+      DefaultApiClient client = new DefaultApiClient();
+      assertEquals(
+          200, client.sendRequest("GET", server.url("/items"), Map.of(), null).statusCode());
+      assertEquals(1, server.clientGone.getCount(), "the connection is kept alive");
+      client.close();
+      assertDropped(server);
+    }
+  }
+
+  @Test
+  @DisplayName("a body that ends early after the headers raises a network error, buffered or streamed")
+  void aBodyThatEndsEarlyAfterTheHeadersRaisesANetworkErrorBufferedOrStreamed() throws Exception {
+    try (RawServer server =
+            RawServer.serve(
+                (self, socket, hit, head) -> {
+                  rawHead(socket, 200, "Content-Length: 50");
+                  socket.getOutputStream().write("short".getBytes(StandardCharsets.UTF_8));
+                  socket.getOutputStream().flush();
+                  if (head.startsWith("GET /streamed")) {
+                    self.awaitRelease();
+                  }
+                });
+        DefaultApiClient client =
+            new DefaultApiClient(TransportOptions.builder().maxRetries(0).build())) {
+      assertThrows(
+          {{invokerPackage}}.errors.NetworkException.class,
+          () -> client.sendRequest("GET", server.url("/buffered"), Map.of(), null));
+
+      ApiStreamResponse response =
+          client.sendStreaming("GET", server.url("/streamed"), Map.of(), null, null, null, null);
+      assertEquals("short", text(response.body().readNBytes(5)));
+      server.release.countDown();
+      assertThrows(
+          {{invokerPackage}}.errors.StreamException.class, () -> response.body().read());
+    }
+  }
+
+  @Test
+  @DisplayName("a body that passes the response size limit stops being read and raises the too large error")
+  void aBodyThatPassesTheResponseSizeLimitStopsBeingReadAndRaisesTheTooLargeError()
+      throws Exception {
+    try (RawServer server =
+            RawServer.serve(
+                (self, socket, hit, head) -> {
+                  rawHead(socket, 200, "Content-Length: 1000000000");
+                  socket.getOutputStream().write("x".repeat(100).getBytes(StandardCharsets.UTF_8));
+                  socket.getOutputStream().flush();
+                  holdUntilDropped(self, socket);
+                });
+        DefaultApiClient client =
+            new DefaultApiClient(TransportOptions.builder().maxResponseBytes(50L).build())) {
+      assertThrows(
+          {{invokerPackage}}.errors.ResponseTooLargeException.class,
+          () -> client.sendRequest("GET", server.url("/items"), Map.of(), null));
+      assertDropped(server);
+    }
+  }
+
+  @Test
+  @DisplayName("cancelling the call or the client token ends the request in flight and drops its connection")
+  void cancellingTheCallOrTheClientTokenEndsTheRequestInFlightAndDropsItsConnection()
+      throws Exception {
+    CancellationToken token = new CancellationToken();
+    for (boolean byToken : new boolean[] {false, true}) {
+      try (RawServer server =
+              RawServer.serve((self, socket, hit, head) -> holdUntilDropped(self, socket));
+          DefaultApiClient client =
+              new DefaultApiClient(TransportOptions.builder().cancellationToken(token).build())) {
+        java.util.concurrent.atomic.AtomicReference<Throwable> failure =
+            new java.util.concurrent.atomic.AtomicReference<>();
+        Thread caller =
+            Thread.ofPlatform()
+                .start(
+                    () -> {
+                      try {
+                        client.sendRequest("GET", server.url("/things"), Map.of(), null);
+                      } catch (Throwable thrown) {
+                        failure.set(thrown);
+                      }
+                    });
+        awaitHits(server, 1);
+        if (byToken) {
+          token.cancel();
+        } else {
+          caller.interrupt();
+        }
+        caller.join(10_000);
+        assertInstanceOf(java.util.concurrent.CancellationException.class, failure.get());
+        assertEquals("The call was cancelled", failure.get().getMessage());
+        assertDropped(server);
+
+        if (byToken) {
+          java.util.concurrent.CancellationException refused =
+              assertThrows(
+                  java.util.concurrent.CancellationException.class,
+                  () -> client.sendRequest("GET", server.url("/things"), Map.of(), null));
+          assertEquals("The call was cancelled", refused.getMessage());
+          assertEquals(1, server.hits.get(), "a cancelled token sends nothing");
+        }
+      }
+    }
+  }
+
+  @Test
+  @DisplayName("closing the client ends open streams, lets a running call finish and refuses a new one")
+  void closingTheClientEndsOpenStreamsLetsARunningCallFinishAndRefusesANewOne() throws Exception {
+    try (RawServer half =
+            RawServer.serve(
+                (self, socket, hit, head) -> {
+                  rawHead(socket, 200, "Content-Length: 8");
+                  socket.getOutputStream().write("half".getBytes(StandardCharsets.UTF_8));
+                  socket.getOutputStream().flush();
+                  self.awaitRelease();
+                });
+        RawServer slow =
+            RawServer.serve(
+                (self, socket, hit, head) -> {
+                  self.awaitRelease();
+                  replyOk(self, socket, hit, head);
+                })) {
+      DefaultApiClient client = new DefaultApiClient();
+      ApiStreamResponse stream =
+          client.sendStreaming("GET", half.url("/things"), Map.of(), null, null, null, null);
+      var running =
+          java.util.concurrent.CompletableFuture.supplyAsync(
+              () -> client.sendRequest("GET", slow.url("/things"), Map.of(), null));
+      awaitHits(slow, 1);
+      client.close();
+      slow.release.countDown();
+
+      assertEquals(200, running.get(10, java.util.concurrent.TimeUnit.SECONDS).statusCode());
+      String closed = "ApiClient has been closed and can no longer send requests";
+      assertEquals(
+          closed,
+          assertThrows(IllegalStateException.class, () -> stream.body().read()).getMessage());
+      assertEquals(
+          closed,
+          assertThrows(
+                  IllegalStateException.class,
+                  () -> client.sendRequest("GET", slow.url("/things"), Map.of(), null))
+              .getMessage());
+      assertEquals(1, slow.hits.get(), "the refused call never reaches the server");
+    }
   }
 
   @Test

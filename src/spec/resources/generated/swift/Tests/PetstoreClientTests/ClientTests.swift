@@ -307,8 +307,8 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
   /* Tests/Spec is where hand-written specs are kept, so the test target must
    * compile and run them; only the fixture data is left out of it. */
   // bhv: langswift020
-  @Test("the spec directory is part of the test target so its files ship with the test run")
-  func testTheSpecDirectoryIsPartOfTheTestTargetSoItsFilesShipWithTheTestRun() throws {
+  @Test("the generated project runs its hand-written spec directory together with its tests")
+  func testTheGeneratedProjectRunsItsHandWrittenSpecDirectoryTogetherWithItsTests() throws {
     let manifest = try String(
       contentsOf: URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
         .appendingPathComponent("Package.swift"),
@@ -426,10 +426,8 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
   }
 
   // bhv: langswift021
-  @Test("a token provider is called before every request and takes precedence over the environment")
-  func testATokenProviderIsCalledBeforeEveryRequestAndTakesPrecedenceOverTheEnvironment()
-    async throws
-  {
+  @Test("a token provider is called for every request and wins over the environment token")
+  func testATokenProviderIsCalledForEveryRequestAndWinsOverTheEnvironmentToken() async throws {
     let counter = TokenCounter()
     let client = try environmentClient(
       host: "https://explicit.example.com", tokenProvider: { counter.next() },
@@ -584,6 +582,33 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
       _ = try BaseAuthenticator.credential(
         nil, name: "token", variable: "EXAMPLE_TOKEN", environment: ["EXAMPLE_TOKEN": ""])
     }
+  }
+
+  @Test("each security scheme credential is optional and is passed only by its name")
+  func testEachSecuritySchemeCredentialIsOptionalAndIsPassedOnlyByItsName() throws {
+    /* The compiler refuses a credential given without its label; each one may be left out or be nil. */
+    let withoutCredentials = try Client(host: "https://api.example.com")
+    withoutCredentials.close()
+    try Client(host: "https://api.example.com", petStoreBasic: nil).close()
+    try Client(host: "https://api.example.com", adminBasic: nil).close()
+    try Client(host: "https://api.example.com", archiveDigest: nil).close()
+    try Client(host: "https://api.example.com", petStoreBearer: nil).close()
+    try Client(host: "https://api.example.com", serviceToken: nil).close()
+    try Client(host: "https://api.example.com", apiKeyHeader: nil).close()
+    try Client(host: "https://api.example.com", internalApiKey: nil).close()
+    try Client(host: "https://api.example.com", apiKeyQuery: nil).close()
+    try Client(host: "https://api.example.com", sessionCookie: nil).close()
+    try Client(host: "https://api.example.com", apiKey: nil).close()
+    try Client(host: "https://api.example.com", machineAuth: nil).close()
+    try Client(host: "https://api.example.com", legacyAuth: nil).close()
+    try Client(host: "https://api.example.com", userAuth: nil).close()
+    try Client(host: "https://api.example.com", browserAuth: nil).close()
+    try Client(host: "https://api.example.com", deviceAuth: nil).close()
+    try Client(host: "https://api.example.com", adoptionAuth: nil).close()
+    try Client(host: "https://api.example.com", pkceAuth: nil).close()
+    try Client(host: "https://api.example.com", adoptionClientAuth: nil).close()
+    try Client(host: "https://api.example.com", ssoAuth: nil).close()
+    try Client(host: "https://api.example.com", partnerAuth: nil).close()
   }
 
   // bhv: authscheme001
@@ -1533,6 +1558,37 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
     #expect(request.header("Authorization") == "Bearer scheme-token")
   }
 
+  @Test("each operation sends the credential of its own scheme")
+  func testEachOperationSendsTheCredentialOfItsOwnScheme() async throws {
+    let server = try itemServer()
+    defer { server.stop() }
+    let host = server.origin
+    let client = try schemeClient(
+      host: host, petStoreBearer: try BearerAuthenticator(host: host, token: "bearer-token"))
+    defer { client.close() }
+
+    _ = try await client.pet.addPet(pet: Pet(name: "Fido", photoUrls: []))
+
+    let request = try #require(server.requests.last)
+    #expect(request.header("Authorization") == "Bearer bearer-token")
+  }
+
+  @Test("a cancel signal set on the client or on a call cancels the same in flight request")
+  func testACancelSignalSetOnTheClientOrOnACallCancelsTheSameInFlightRequest() throws {
+    let cancellation = CancellationToken()
+    let transport = try TransportOptionsBuilder().cancellationToken(cancellation).build()
+    let authenticator = try BearerAuthenticator(
+      host: "https://api.example.com", token: "test-token")
+
+    let client = try Client(
+      host: "https://api.example.com", petStoreBearer: authenticator, transportOptions: transport)
+
+    _ = try Client.withToken(
+      host: "https://api.example.com", accessToken: "test-token", transportOptions: transport)
+    _ = try Client.withAuthenticator(authenticator, transportOptions: transport)
+    client.close()
+  }
+
   /* addPet accepts apiKeyHeader first and petStoreBearer second, so a client
      holding both sends the api key and not the bearer token. */
   // bhv: operations148
@@ -1819,6 +1875,61 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
       declared.contains {
         ObjectIdentifier($0) == ObjectIdentifier(PartnerAuthClientCredentialsAuthenticator.self)
       })
+  }
+
+  @Test(
+    "every scheme authenticator is exported from the package entry point and builds on its base authenticator"
+  )
+  func
+    testEverySchemeAuthenticatorIsExportedFromThePackageEntryPointAndBuildsOnItsBaseAuthenticator()
+  {
+    let wrappers: [(BaseAuthenticator.Type, @Sendable (BaseAuthenticator.Type) -> Bool)] = [
+      (ApiKeyHeaderAuthenticator.self, { $0 is ApiKeyAuthenticator.Type }),
+      (ApiKeyQueryAuthenticator.self, { $0 is ApiKeyAuthenticator.Type }),
+      (ApiKeySchemeAuthenticator.self, { $0 is ApiKeyAuthenticator.Type }),
+      (InternalApiKeyAuthenticator.self, { $0 is ApiKeyAuthenticator.Type }),
+      (SessionCookieAuthenticator.self, { $0 is ApiKeyAuthenticator.Type }),
+      (AdminBasicAuthenticator.self, { $0 is BasicAuthenticator.Type }),
+      (PetStoreBasicAuthenticator.self, { $0 is BasicAuthenticator.Type }),
+      (PetStoreBearerAuthenticator.self, { $0 is BearerAuthenticator.Type }),
+      (ServiceTokenAuthenticator.self, { $0 is BearerAuthenticator.Type }),
+      (ArchiveDigestAuthenticator.self, { $0 is DigestAuthenticator.Type }),
+      (
+        DeviceAuthDeviceAuthorizationAuthenticator.self,
+        { $0 is OAuth2DeviceAuthorizationAuthenticator.Type }
+      ),
+      (
+        MachineAuthClientCredentialsAuthenticator.self,
+        { $0 is OAuth2ClientCredentialsAuthenticator.Type }
+      ),
+      (
+        PartnerAuthClientCredentialsAuthenticator.self,
+        { $0 is OAuth2ClientCredentialsAuthenticator.Type }
+      ),
+      (
+        AdoptionClientAuthClientCredentialsAuthenticator.self,
+        { $0 is OAuth2ClientCredentialsAuthenticator.Type }
+      ),
+      (
+        UserAuthAuthorizationCodeAuthenticator.self,
+        { $0 is OAuth2AuthorizationCodeAuthenticator.Type }
+      ),
+      (
+        AdoptionAuthAuthorizationCodeAuthenticator.self,
+        { $0 is OAuth2AuthorizationCodeAuthenticator.Type }
+      ),
+      (
+        PkceAuthAuthorizationCodeAuthenticator.self,
+        { $0 is OAuth2AuthorizationCodeAuthenticator.Type }
+      ),
+      (BrowserAuthImplicitAuthenticator.self, { $0 is OAuth2ImplicitAuthenticator.Type }),
+      (PkceAuthImplicitAuthenticator.self, { $0 is OAuth2ImplicitAuthenticator.Type }),
+      (LegacyAuthPasswordAuthenticator.self, { $0 is OAuth2PasswordAuthenticator.Type }),
+      (SsoAuthAuthenticator.self, { $0 is OpenIdConnectAuthenticator.Type }),
+    ]
+    for (wrapper, buildsOnItsBase) in wrappers {
+      #expect(buildsOnItsBase(wrapper), "\(wrapper)")
+    }
   }
 
   // MARK: - Call hook

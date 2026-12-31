@@ -285,6 +285,26 @@ class DefaultApiClientTest {
 
 
         @Test
+        @DisplayName("a call to a slow endpoint times out")
+        void callToASlowEndpointTimesOut() throws ApiException {
+            String chasmUrl = ChasmContainer.getBaseUrl();
+
+            TransportOptions transport = TransportOptions.builder()
+                    .timeout(200)
+                    .build();
+
+            DefaultApiClient client = new DefaultApiClient(transport);
+            long started = System.nanoTime();
+            {{invokerPackage}}.errors.NetworkTimeoutException ex = assertThrowsExactly({{invokerPackage}}.errors.NetworkTimeoutException.class, () ->
+                    client.sendRequest("GET", chasmUrl + "/test/slow", new HashMap<>(), null));
+            long elapsedMillis = (System.nanoTime() - started) / 1_000_000L;
+
+            assertEquals(0, ex.getStatusCode());
+            // The budget is 200ms; the bound is generous for scheduling but fails if no wall-clock cap applied.
+            assertTrue(elapsedMillis < 4500, "expected the wall-clock timeout to fire, elapsed=" + elapsedMillis + "ms");
+        }
+
+        @Test
         @Tag("transport060")
         @DisplayName("cancelling an in flight call aborts the request without reporting a timeout")
         void cancellingAnInFlightCallAbortsTheRequestWithoutReportingATimeout() throws Exception {
@@ -309,6 +329,33 @@ class DefaultApiClientTest {
             assertInstanceOf(java.util.concurrent.CancellationException.class, failure.get());
             assertFalse(failure.get() instanceof {{invokerPackage}}.errors.NetworkTimeoutException,
                     "a cancellation must not be reported as a timeout");
+        }
+
+        @Test
+        @DisplayName("cancelling the client token aborts a request in flight with the cancellation error")
+        void cancellingTheClientTokenAbortsARequestInFlightWithTheCancellationError() throws Exception {
+            String chasmUrl = ChasmContainer.getBaseUrl();
+            CancellationToken token = new CancellationToken();
+            DefaultApiClient client = new DefaultApiClient(
+                    TransportOptions.builder().timeout(30000).cancellationToken(token).build());
+            java.util.concurrent.atomic.AtomicReference<Throwable> failure =
+                    new java.util.concurrent.atomic.AtomicReference<>();
+            Thread caller = new Thread(() -> {
+                try {
+                    client.sendRequest("GET", chasmUrl + "/test/slow", new HashMap<>(), null);
+                } catch (Throwable thrown) {
+                    failure.set(thrown);
+                }
+            });
+            caller.start();
+            Thread.sleep(300);
+            token.cancel();
+            caller.join(5000);
+
+            assertFalse(caller.isAlive(), "the cancelled call must return promptly");
+            assertInstanceOf(java.util.concurrent.CancellationException.class, failure.get());
+            assertFalse(failure.get() instanceof {{invokerPackage}}.errors.{{rootErrorClassName}},
+                    "cancellation must not be rewrapped as an SDK error");
         }
 
         @Test
@@ -877,6 +924,18 @@ class DefaultApiClientTest {
             assertTrue(sent.contains("file content"), sent);
         }
 
+        @Test
+        @DisplayName("a multipart field name with a NUL byte or line break is refused before sending")
+        void multipartFieldNameWithANulByteOrLineBreakIsRefusedBeforeSending() {
+            for (String name : new String[] {"a\rb", "a\nb", "a\0b"}) {
+                IllegalArgumentException ex = assertThrows(
+                        IllegalArgumentException.class,
+                        () -> DefaultApiClient.validateMultipartFieldName(name));
+                assertEquals("multipart field name must not contain CR, LF, or NUL characters", ex.getMessage());
+            }
+            DefaultApiClient.validateMultipartFieldName("plain");
+        }
+
         /**
          * W-new-2: multipart field name validation must run on every branch,
          * not just the binary (File/byte[]/InputStream) paths. Previously the
@@ -954,6 +1013,65 @@ class DefaultApiClientTest {
 
             assertEquals(200, response.statusCode());
             assertTrue(response.body().contains("userId"));
+        }
+
+        private void assertSameBufferedAndStreamed(String url, String expected) throws Exception {
+            try (DefaultApiClient client = new DefaultApiClient()) {
+                assertEquals(expected, client.sendRequest("GET", url, new HashMap<>(), null).body());
+                ApiStreamResponse stream =
+                        client.sendStreaming("GET", url, new HashMap<>(), null, null, null, null);
+                assertTrue(stream.headers().firstValue("content-encoding").isEmpty());
+                assertEquals(expected, new String(
+                        stream.body().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8));
+            }
+        }
+
+        @Test
+        @DisplayName("a compressed body is decoded the same whether it is read buffered or streamed")
+        void aCompressedBodyIsDecodedTheSameWhetherItIsReadBufferedOrStreamed() throws Exception {
+            String content = "{\"text\":\"" + "x".repeat(200_000) + "\"}";
+            byte[] plain = content.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            java.io.ByteArrayOutputStream gzip = new java.io.ByteArrayOutputStream();
+            /* Two gzip members, which together are one body. */
+            try (java.io.OutputStream first = new java.util.zip.GZIPOutputStream(gzip)) {
+                first.write(plain, 0, 9);
+            }
+            try (java.io.OutputStream second = new java.util.zip.GZIPOutputStream(gzip)) {
+                second.write(plain, 9, plain.length - 9);
+            }
+            java.io.ByteArrayOutputStream deflate = new java.io.ByteArrayOutputStream();
+            try (java.io.OutputStream out = new java.util.zip.DeflaterOutputStream(deflate)) {
+                out.write(plain);
+            }
+            Map<String, byte[]> encodings = Map.of(
+                    "gzip", gzip.toByteArray(),
+                    "deflate", deflate.toByteArray(),
+                    "zstd", com.github.luben.zstd.Zstd.compress(plain));
+            for (Map.Entry<String, byte[]> encoding : encodings.entrySet()) {
+                byte[] encoded = encoding.getValue();
+                int cut = encoded.length / 3;
+                try (ChasmContainer.Mount server = ChasmContainer.mount(exchange -> {
+                    exchange.getResponseHeaders().add("Content-Type", "application/json");
+                    exchange.getResponseHeaders().add("Content-Encoding", encoding.getKey());
+                    exchange.sendResponseHeaders(200, encoded.length);
+                    /* Cut in two places, so the codec sees the body in pieces. */
+                    try (java.io.OutputStream out = exchange.getResponseBody()) {
+                        out.write(encoded, 0, cut);
+                        out.flush();
+                        out.write(encoded, cut, cut);
+                        out.flush();
+                        out.write(encoded, 2 * cut, encoded.length - 2 * cut);
+                    }
+                })) {
+                    assertSameBufferedAndStreamed(server.url(), content);
+                }
+            }
+
+            /* The brotli library only decodes, so the mock server encodes that body. */
+            String brotli = new DefaultApiClient()
+                    .sendRequest("GET", compressionUrl("br"), new HashMap<>(), null).body();
+            assertTrue(brotli.contains("userId"), brotli);
+            assertSameBufferedAndStreamed(compressionUrl("br"), brotli);
         }
     }
 
@@ -1150,6 +1268,30 @@ class DefaultApiClientTest {
             DefaultApiClient on = new DefaultApiClient(TransportOptions.builder().build());
             assertThrows({{invokerPackage}}.errors.NetworkException.class, () ->
                     on.sendRequest("GET", chasmUrl + "/test/echo", new HashMap<>(), null));
+        }
+
+        private int echoStatus(TransportOptions.Builder options, String baseUrl) throws ApiException {
+            try (DefaultApiClient client = new DefaultApiClient(options.build())) {
+                return client.sendRequest("GET", baseUrl + "/test/echo", new HashMap<>(), null).statusCode();
+            }
+        }
+
+        @Test
+        @DisplayName("server certificates are verified and requests go through the configured proxy")
+        void serverCertificatesAreVerifiedAndRequestsGoThroughTheConfiguredProxy() throws Exception {
+            String httpsUrl = ChasmContainer.getHttpsBaseUrl();
+            assertEquals(200, echoStatus(TransportOptions.builder().caCertPath(CA_CERT_PATH), httpsUrl));
+            assertEquals(200, echoStatus(TransportOptions.builder().verifySsl(false), httpsUrl));
+            {{invokerPackage}}.errors.NetworkException untrusted = assertThrows(
+                    {{invokerPackage}}.errors.NetworkException.class,
+                    () -> echoStatus(TransportOptions.builder().maxRetries(2), httpsUrl));
+            assertTrue(DefaultApiClient.isTlsFailure(untrusted), untrusted.toString());
+
+            String internalUrl = ChasmContainer.getInternalHttpUrl();
+            String proxyUrl = SquidContainer.getAuthProxyUrl();
+            String withCredentials = proxyUrl.replace("//", "//user:pass@");
+            assertEquals(200, echoStatus(TransportOptions.builder().proxy(withCredentials), internalUrl));
+            assertEquals(407, echoStatus(TransportOptions.builder().proxy(proxyUrl), internalUrl));
         }
 
         @Test

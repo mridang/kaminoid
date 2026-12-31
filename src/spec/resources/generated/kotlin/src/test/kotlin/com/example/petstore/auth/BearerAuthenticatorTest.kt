@@ -249,6 +249,23 @@ class BearerAuthenticatorTest {
         }
 
     @Test
+    @DisplayName("the text form of each generated authenticator names its own type")
+    fun theTextFormOfEachGeneratedAuthenticatorNamesItsOwnType() {
+        val host = "https://api.example.com"
+        for ((name, auth) in mapOf(
+            "ApiKeyHeaderAuthenticator" to ApiKeyHeaderAuthenticator(host, "k1"),
+            "ApiKeyQueryAuthenticator" to ApiKeyQueryAuthenticator(host, "k1"),
+            "InternalApiKeyAuthenticator" to InternalApiKeyAuthenticator(host, "k1"),
+            "SessionCookieAuthenticator" to SessionCookieAuthenticator(host, "k1"),
+            "PetStoreBasicAuthenticator" to PetStoreBasicAuthenticator(host, "alice", "s3cret"),
+            "PetStoreBearerAuthenticator" to PetStoreBearerAuthenticator(host, "xyz"),
+            "ServiceTokenAuthenticator" to ServiceTokenAuthenticator(host, "abc123"),
+        )) {
+            assertTrue(auth.toString().startsWith("$name("), name)
+        }
+    }
+
+    @Test
     @Tag("auth003")
     @DisplayName("an empty or unset environment variable counts as no value")
     fun anEmptyOrUnsetEnvironmentVariableCountsAsNoValue() {
@@ -561,4 +578,16 @@ class BearerAuthenticatorTest {
                 }
             assertEquals(List(20) { "Bearer shared-token" }, headers)
         }
+
+    @Test
+    @DisplayName("a bearer scheme wrapper uses a passed token provider even when the environment holds a token")
+    fun aBearerSchemeWrapperUsesAPassedTokenProviderEvenWhenTheEnvironmentHoldsAToken() {
+        for (env in listOf(emptyMap(), mapOf("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN" to "from-env"))) {
+            val auth =
+                withEnvironment(env) {
+                    PetStoreBearerAuthenticator("https://api.example.com", tokenProvider = { "from-provider" })
+                }
+            assertEquals(mapOf("Authorization" to "Bearer from-provider"), runBlocking { auth.getAuthHeaders() })
+        }
+    }
 }

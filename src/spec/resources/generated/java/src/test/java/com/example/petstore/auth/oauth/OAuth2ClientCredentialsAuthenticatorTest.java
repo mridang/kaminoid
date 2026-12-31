@@ -13,6 +13,7 @@ package com.example.petstore.auth.oauth;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -38,6 +39,16 @@ class OAuth2ClientCredentialsAuthenticatorTest {
         "my-client-secret",
         "https://auth.example.com/token",
         List.of("read", "write"));
+  }
+
+  @Test
+  @DisplayName("the credentials of an authenticator cannot be reassigned")
+  void theCredentialsOfAnAuthenticatorCannotBeReassigned() throws NoSuchFieldException {
+    for (String name : new String[] {"clientId", "clientSecret", "tokenUrl"}) {
+      java.lang.reflect.Field field =
+          OAuth2ClientCredentialsAuthenticator.class.getDeclaredField(name);
+      assertTrue(java.lang.reflect.Modifier.isFinal(field.getModifiers()), name + " must be final");
+    }
   }
 
   @Test
@@ -77,6 +88,32 @@ class OAuth2ClientCredentialsAuthenticatorTest {
           return new ApiHttpResponse(
               200,
               "{\"access_token\":\"at\",\"expires_in\":3600}",
+              ApiHttpResponse.ResponseHeaders.empty());
+        };
+
+    MachineAuthClientCredentialsAuthenticator auth =
+        new MachineAuthClientCredentialsAuthenticator(
+            "https://api.example.com", "my-client-id", "my-client-secret");
+    auth.setApiClient(client);
+    auth.getAuthHeaders();
+
+    assertEquals("https://auth.example.com/oauth/token", capturedUrl.get());
+    String body = java.util.Objects.requireNonNull(capturedBody.get());
+    assertTrue(body.contains("scope=pets%3Aread+pets%3Awrite"), body);
+  }
+
+  @Test
+  @DisplayName("the scheme wrapper sends the declared scopes to the declared token url")
+  void theSchemeWrapperSendsTheDeclaredScopesToTheDeclaredTokenUrl() {
+    AtomicReference<String> capturedUrl = new AtomicReference<>();
+    AtomicReference<String> capturedBody = new AtomicReference<>();
+    ApiClient client =
+        (method, url, headers, body) -> {
+          capturedUrl.set(url);
+          capturedBody.set(body != null ? body.toString() : "");
+          return new ApiHttpResponse(
+              200,
+              "{\"access_token\":\"tok1\",\"expires_in\":3600}",
               ApiHttpResponse.ResponseHeaders.empty());
         };
 
@@ -436,9 +473,8 @@ class OAuth2ClientCredentialsAuthenticatorTest {
 
   @Test
   @Tag("langjava066")
-  @DisplayName(
-      "a client credentials wrapper reads both credentials from its own environment variables")
-  void clientCredentialsWrapperReadsBothCredentialsFromItsOwnEnvironmentVariables() {
+  @DisplayName("a scheme reads its own credential variables from the environment")
+  void aSchemeReadsItsOwnCredentialVariablesFromTheEnvironment() {
     MachineAuthClientCredentialsAuthenticator auth =
         new MachineAuthClientCredentialsAuthenticator(
             "https://api.example.com",
@@ -539,6 +575,23 @@ class OAuth2ClientCredentialsAuthenticatorTest {
     assertEquals("invalid_client", ex.getCode());
     assertEquals("bad secret", ex.getDescription());
     assertTrue(ex.getRawBody().contains("invalid_client"), ex.getRawBody());
+  }
+
+  @Test
+  @DisplayName(
+      "a non success token response surfaces as an oauth server error with its status and raw body")
+  void nonSuccessTokenResponseSurfacesAsAnOauthServerErrorWithItsStatusAndRawBody() {
+    ApiClient client =
+        (method, url, headers, body) ->
+            new ApiHttpResponse(500, "oops", ApiHttpResponse.ResponseHeaders.empty());
+    OAuth2ClientCredentialsAuthenticator auth = createAuthenticator();
+    auth.setApiClient(client);
+
+    OAuth2ServerException ex =
+        assertThrowsExactly(OAuth2ServerException.class, auth::getAuthHeaders);
+    assertEquals(500, ex.getStatusCode());
+    assertNull(ex.getCode());
+    assertEquals("oops", ex.getRawBody());
   }
 
   @Test

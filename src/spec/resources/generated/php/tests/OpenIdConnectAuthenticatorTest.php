@@ -1174,6 +1174,72 @@ test('a call made during a code exchange reuses the discovered configuration', f
     expect($authenticator->getAuthHeaders()['Authorization'] ?? null)->toBe('Bearer tok');
 })->group('misc076');
 
+test('a cancelled code exchange keeps the discovery document for later calls', function (): void {
+    $client = makeOpenIdConnectMockClientWithDiscovery();
+    $client->enqueueFailure(new \PetstoreClient\Errors\CancelledException());
+    $authenticator = new OpenIdConnectAuthenticator(
+        'https://api.example.com',
+        'https://auth.example.com/.well-known/openid-configuration',
+        'my-client-id',
+        'my-client-secret',
+        'https://app.example.com/callback',
+        []
+    );
+    $authenticator->setApiClient($client);
+    $authenticator->buildAuthorizationUrl('');
+
+    expect(fn () => $authenticator->exchangeCode('oidc-code'))
+        ->toThrow(\PetstoreClient\Errors\CancelledException::class);
+    $authenticator->buildAuthorizationUrl('');
+
+    expect(array_column($client->capturedRequests, 'method'))->toBe(['GET', 'POST']);
+});
+
+test('the OpenID Connect authenticator is safe under concurrent use', function (): void {
+    /* Every request waits until the fiber that sends it is resumed, so the calls overlap. */
+    $client = new class () extends MockTokenApiClient {
+        public function sendRequest(
+            string $method,
+            string $url,
+            array $headers,
+            mixed $body,
+            bool $noRedirect = false,
+            bool $noDefaultHeaders = false,
+        ): ApiHttpResponse {
+            \Fiber::suspend();
+
+            return parent::sendRequest($method, $url, $headers, $body, $noRedirect, $noDefaultHeaders);
+        }
+    };
+    $document = (string) json_encode([
+        'issuer' => 'https://auth.example.com',
+        'authorization_endpoint' => 'https://auth.example.com/authorize',
+        'token_endpoint' => 'https://auth.example.com/token',
+    ]);
+    $client->enqueueResponse(new ApiHttpResponse(200, $document, new ResponseHeaders([])));
+    $client->enqueueResponse(new ApiHttpResponse(200, $document, new ResponseHeaders([])));
+    $authenticator = new OpenIdConnectAuthenticator(
+        'https://api.example.com',
+        'https://auth.example.com/.well-known/openid-configuration',
+        'my-client-id',
+        'my-client-secret',
+        'https://app.example.com/callback',
+        []
+    );
+    $authenticator->setApiClient($client);
+    $calls = [];
+    foreach (['first', 'second'] as $state) {
+        $calls[$state] = new \Fiber(static fn (): string => $authenticator->buildAuthorizationUrl($state));
+        $calls[$state]->start();
+    }
+
+    foreach ($calls as $state => $call) {
+        $call->resume();
+        expect($call->getReturn())->toStartWith('https://auth.example.com/authorize?');
+        expect($call->getReturn())->toContain('state=' . $state);
+    }
+});
+
 /**
  * An unsigned compact JWT whose payload is the given claims.
  *

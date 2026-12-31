@@ -68,6 +68,27 @@ class TestIsJsonMime:
     ) -> None:
         assert header_selector.is_json_mime("application/octet-stream") is False
 
+    def test_json_media_types_are_recognised_and_other_media_types_are_not(
+        self, header_selector: Any
+    ) -> None:
+        assert header_selector.is_json_mime("application/json") is True
+        assert header_selector.is_json_mime("application/json; charset=utf-8") is True
+        assert header_selector.is_json_mime("application/vnd.api+json") is True
+        assert header_selector.is_json_mime("application/hal+json") is True
+        assert header_selector.is_json_mime("application/xml") is False
+        assert header_selector.is_json_mime("text/plain") is False
+        assert header_selector.is_json_mime("") is False
+        assert header_selector.is_json_mime("application/octet-stream") is False
+
+    def test_a_media_type_is_matched_without_its_parameters_and_in_any_letter_case(
+        self, header_selector: Any
+    ) -> None:
+        assert header_selector.is_json_mime("Application/JSON; charset=utf-8") is True
+        assert (
+            header_selector.is_json_mime("APPLICATION/vnd.API+JSON; charset=utf-8")
+            is True
+        )
+
 
 class TestSelectAcceptHeader:
     """Tests for _select_accept_header method."""

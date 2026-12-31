@@ -1,11 +1,18 @@
 import datetime
 from decimal import Decimal
+from enum import Enum
+from typing import Optional
 
 import pytest
 
 from petstore_client.errors.serialization_exception import SerializationException
 from petstore_client.object_serializer import ObjectSerializer
 from petstore_client.value_serializer import AllowReservedValue, ValueSerializer
+
+
+class Color(Enum):
+    BLUE = "blue"
+    BLACK = "black"
 
 
 class TestValueSerializerPath:
@@ -154,14 +161,14 @@ class TestValueSerializerQuery:
         )
 
     @pytest.mark.bhv("serializationparam008")
-    def test_array_joins_with_pipe_for_pipes(self) -> None:
+    def test_an_array_joins_with_pipe_for_pipes(self) -> None:
         assert (
             ValueSerializer.serialize(["a", "b", "c"], "query", "array", "pipes")
             == "a|b|c"
         )
 
     @pytest.mark.bhv("serializationparam015")
-    def test_array_returns_list_for_multi(self) -> None:
+    def test_an_array_returns_a_list_for_multi(self) -> None:
         assert ValueSerializer.serialize(
             ["a", "b", "c"], "query", "array", "multi"
         ) == ["a", "b", "c"]
@@ -201,6 +208,41 @@ class TestValueSerializerQuery:
     ) -> None:
         assert ValueSerializer.serialize(2.5, "query", "number") == "2.5"
 
+    def test_a_query_parameter_whose_value_is_empty_or_unset_produces_no_query_entry_at_all(
+        self,
+    ) -> None:
+        unset = ValueSerializer.serialize(None, "query", "array")
+        assert unset is None
+        assert ValueSerializer.query_entries("colors", unset) == {}
+
+    def test_an_array_of_enum_values_in_form_style_joins_the_wire_values_with_commas(
+        self,
+    ) -> None:
+        result = ValueSerializer.serialize_styled(
+            "colors", [Color.BLUE, Color.BLACK], "query", "array", None, "form", False
+        )
+        assert result == "blue,black"
+
+    def test_an_array_joins_with_pipe_for_pipes_when_it_holds_enum_values(self) -> None:
+        result = ValueSerializer.serialize_styled(
+            "colors",
+            [Color.BLUE, Color.BLACK],
+            "query",
+            "array",
+            None,
+            "pipeDelimited",
+            False,
+        )
+        assert result == "blue|black"
+
+    def test_an_array_of_enum_values_in_the_multi_format_returns_a_list_of_the_wire_values(
+        self,
+    ) -> None:
+        result = ValueSerializer.serialize(
+            [Color.BLUE, Color.BLACK], "query", "array", "multi"
+        )
+        assert result == ["blue", "black"]
+
 
 class TestValueSerializerHeader:
     @pytest.mark.bhv("serializationobject110")
@@ -227,6 +269,7 @@ class TestValueSerializerHeader:
     def test_a_null_array_element_keeps_its_empty_slot(self) -> None:
         assert ValueSerializer.serialize(["a", None, "b"], "header", "array") == "a,,b"
         assert ObjectSerializer.to_query_value([1, None, 3], "multi") == ["1", "", "3"]
+        assert ObjectSerializer.to_query_value([1, None, 3], "pipes") == "1||3"
 
     @pytest.mark.bhv("serializationparam013")
     def test_array_of_integers_stringifies_and_joins(self) -> None:
@@ -234,6 +277,15 @@ class TestValueSerializerHeader:
 
 
 class TestValueSerializerCookie:
+    def test_a_date_only_cookie_value_is_written_as_a_bare_date(self) -> None:
+        moment = datetime.datetime(2024, 1, 1, 10, 30, 45, tzinfo=datetime.timezone.utc)
+        assert (
+            ValueSerializer.serialize_styled(
+                "c", moment, "cookie", "date", None, "form", True
+            )
+            == "2024-01-01"
+        )
+
     @pytest.mark.bhv("serializationparam096")
     def test_string_returns_as_is_for_a_cookie_value(self) -> None:
         assert ValueSerializer.serialize("hello", "cookie", "string") == "hello"
@@ -276,7 +328,7 @@ class TestMatrixStyle:
         )
 
     @pytest.mark.bhv("serializationparam055")
-    def test_matrix_array_with_explode_false_joins_with_comma(self) -> None:
+    def test_a_matrix_array_with_explode_false_joins_with_comma(self) -> None:
         assert (
             ValueSerializer.serialize_styled(
                 "color", ["blue", "black"], "path", "array", None, "matrix", False
@@ -343,7 +395,7 @@ class TestLabelStyle:
 
 class TestSpaceDelimitedStyle:
     @pytest.mark.bhv("serializationparam093")
-    def test_space_delimited_array_joins_with_space(self) -> None:
+    def test_a_space_delimited_array_joins_with_space(self) -> None:
         assert (
             ValueSerializer.serialize_styled(
                 "color",
@@ -401,7 +453,7 @@ class TestFormStyleWithExplode:
         )
 
     @pytest.mark.bhv("serializationparam038")
-    def test_form_array_with_explode_true_returns_list(self) -> None:
+    def test_a_form_array_with_explode_true_returns_a_list(self) -> None:
         assert ValueSerializer.serialize_styled(
             "color", ["blue", "black"], "query", "array", None, "form", True
         ) == ["blue", "black"]
@@ -517,7 +569,9 @@ class TestDeepObjectSerialization:
         }
 
     @pytest.mark.bhv("langpython207")
-    def test_each_model_property_is_written_under_its_name_key(self) -> None:
+    def test_a_deep_object_parameter_built_from_a_model_writes_each_property_under_its_own_name_in_brackets(
+        self,
+    ) -> None:
         from pydantic import BaseModel
 
         class Kennel(BaseModel):
@@ -562,6 +616,39 @@ class TestDeepObjectSerialization:
             )
             == "a,1,b,2"
         )
+
+    def test_deep_object_pairs_follow_declaration_order_for_a_model_and_ascending_key_order_for_a_map(
+        self,
+    ) -> None:
+        from pydantic import BaseModel
+
+        class Filter(BaseModel):
+            size: str
+            color: Optional[str]
+            brand: Optional[str]
+            age: int
+
+        model = Filter(size="large", color=None, brand="acme", age=3)
+        assert list(ValueSerializer.serialize_deep_object("filter", model).items()) == [
+            ("filter[size]", "large"),
+            ("filter[brand]", "acme"),
+            ("filter[age]", "3"),
+        ]
+        entries = {key: key.upper() for key in ("size", "color", "brand", "age")}
+        assert list(
+            ValueSerializer.serialize_deep_object("filter", entries).items()
+        ) == [
+            ("filter[age]", "AGE"),
+            ("filter[brand]", "BRAND"),
+            ("filter[color]", "COLOR"),
+            ("filter[size]", "SIZE"),
+        ]
+        assert list(
+            ValueSerializer.serialize_deep_object("expand", ["a", "b"]).items()
+        ) == [
+            ("expand[0]", "a"),
+            ("expand[1]", "b"),
+        ]
 
     @pytest.mark.bhv("serializationparam061")
     def test_a_null_deep_object_parameter_serializes_to_no_pairs(self) -> None:
@@ -901,6 +988,20 @@ class TestValueSerializerFormatDatePath:
             ValueSerializer.serialize(moments, "header", "date[]")
             == "2024-01-01,2024-02-03"
         )
+        assert (
+            ValueSerializer.serialize(moments, "query", "date[]", "csv")
+            == "2024-01-01,2024-02-03"
+        )
+        assert ValueSerializer.serialize(moments, "query", "date[]", "multi") == [
+            "2024-01-01",
+            "2024-02-03",
+        ]
+        assert ValueSerializer.serialize_styled(
+            "d", moments, "query", "date[]", None, "form", True
+        ) == [
+            "2024-01-01",
+            "2024-02-03",
+        ]
 
     @pytest.mark.bhv("serializationparam028")
     def test_date_in_path_returns_yyyy_mm_dd(self) -> None:
@@ -1288,3 +1389,41 @@ class TestSharedParameterEncodingRules:
             "ids", ["a~b", "~c"], "path", "array", None, "simple", False
         )
         assert written == "a~b,~c"
+
+    @pytest.mark.parametrize(
+        ("style", "explode", "expected"),
+        [
+            ("simple", False, "color,red,min_count,3"),
+            ("simple", True, "color=red,min_count=3"),
+            ("matrix", False, ";criteria=color,red,min_count,3"),
+            ("matrix", True, ";color=red;min_count=3"),
+            ("label", False, ".color,red,min_count,3"),
+            ("label", True, ".color=red.min_count=3"),
+            ("pipeDelimited", False, "color|red|min_count|3"),
+            ("spaceDelimited", False, "color red min_count 3"),
+        ],
+    )
+    def test_an_object_parameter_in_every_style_is_written_as_its_explode_setting_defines(
+        self, style: str, explode: bool, expected: str
+    ) -> None:
+        criteria = {"color": "red", "min_count": 3}
+        assert (
+            ValueSerializer.serialize_styled(
+                "criteria", criteria, "header", "object", None, style, explode
+            )
+            == expected
+        )
+
+    def test_an_exact_decimal_query_parameter_is_written_with_every_digit(self) -> None:
+        assert (
+            ValueSerializer.serialize_styled(
+                "maxFee",
+                Decimal("10.12345678901234567890123"),
+                "query",
+                "number",
+                None,
+                "form",
+                True,
+            )
+            == "10.12345678901234567890123"
+        )

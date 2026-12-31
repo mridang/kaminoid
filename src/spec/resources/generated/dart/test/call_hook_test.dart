@@ -104,6 +104,17 @@ void main() {
       },
     );
 
+    test('a call hook chain refuses a null hook list', () {
+      expect(
+        () => Function.apply(chainCallHooks, [null]),
+        throwsA(isA<TypeError>()),
+      );
+    });
+
+    test('a chain of call hooks is itself a call hook', () {
+      expect(chainCallHooks(const []), isA<CallHook>());
+    });
+
     test(
       'chained hooks start in order finish their observers in reverse and skip a no op hook',
       tags: ['hooks020'],
@@ -269,6 +280,45 @@ void main() {
 
         expect(hook.start(_info(), <String, String>{}), isNull);
         expect(log, equals(['start a']));
+      },
+    );
+  });
+
+  group('the call information and the outcome given to a call hook', () {
+    test(
+      'the call information and the outcome given to a call hook cannot be changed',
+      () {
+        const clock = SystemClock();
+        final info = CallInfo.of(
+          operationId: 'getItem',
+          method: 'get',
+          urlTemplate: '/items/{id}',
+          target: 'https://api.example.com/items/7',
+          clock: clock,
+        );
+        final outcome = CallOutcome(
+          statusCode: 200,
+          headers: ResponseHeaders.fromMap({}),
+          error: null,
+          duration: const Duration(milliseconds: 250),
+        );
+
+        expect(info.operationId, equals('getItem'));
+        expect(info.method, equals('GET'));
+        expect(info.urlTemplate, equals('/items/{id}'));
+        expect(info.url, equals('https://api.example.com/items/7'));
+        expect(info.serverAddress, equals('api.example.com'));
+        expect(info.clock, same(clock));
+        expect(() => info.tags.add('x'), throwsUnsupportedError);
+
+        expect(outcome.statusCode, equals(200));
+        expect(outcome.headers!.isEmpty, isTrue);
+        expect(outcome.error, isNull);
+        expect(outcome.duration, equals(const Duration(milliseconds: 250)));
+        expect(
+          () => outcome.headers!.values('x-a').add('y'),
+          throwsUnsupportedError,
+        );
       },
     );
   });

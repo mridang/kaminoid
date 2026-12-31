@@ -205,6 +205,14 @@ defmodule PetstoreClient.SchemeAuthenticatorTest do
     end
   end
 
+  test "every generated scheme authenticator can be loaded from the package" do
+    refute Enum.empty?(@schemes)
+
+    for {module, _vars} <- @schemes do
+      assert Code.ensure_loaded?(module), "#{inspect(module)} is not loaded"
+    end
+  end
+
   @tag bhv: "authscheme001"
   test "a scheme reads its own credential variables from the environment" do
     each_scheme(fn module, vars ->
@@ -232,6 +240,43 @@ defmodule PetstoreClient.SchemeAuthenticatorTest do
         assert field_text(auth, arg) == "from-env-" <> arg
       end
     end)
+  end
+
+  test "a bearer scheme wrapper uses a passed token provider even when the environment holds a token" do
+    for {module, env} <- @bearer_schemes do
+      auth = build(module, [@host, fn -> "from-provider" end])
+
+      assert PetstoreClient.Auth.BearerAuthenticator.auth_headers(auth) ==
+               %{"Authorization" => "Bearer from-provider"}
+
+      System.put_env(env, "from-env")
+      auth = build(module, [@host, fn -> "from-provider" end])
+
+      assert PetstoreClient.Auth.BearerAuthenticator.auth_headers(auth) ==
+               %{"Authorization" => "Bearer from-provider"}
+    end
+  end
+
+  test "scheme authenticators accept the same arguments as their base authenticators" do
+    each_scheme(fn module, vars ->
+      assert function_exported?(module, :new, 1 + length(vars))
+    end)
+
+    for {module, _user_env, _pass_env} <- @basic_schemes do
+      base = PetstoreClient.Auth.BasicAuthenticator.new(@host, "alice", "s3cret")
+      scheme = build(module, [@host, "alice", "s3cret"])
+
+      assert PetstoreClient.Auth.BasicAuthenticator.auth_headers(scheme) ==
+               PetstoreClient.Auth.BasicAuthenticator.auth_headers(base)
+    end
+
+    for {module, _env} <- @bearer_schemes do
+      base = PetstoreClient.Auth.BearerAuthenticator.new(@host, "tok")
+      scheme = build(module, [@host, "tok"])
+
+      assert PetstoreClient.Auth.BearerAuthenticator.auth_headers(scheme) ==
+               PetstoreClient.Auth.BearerAuthenticator.auth_headers(base)
+    end
   end
 
   @tag bhv: "authscheme010"
@@ -318,6 +363,41 @@ defmodule PetstoreClient.SchemeAuthenticatorTest do
     end
   end
 
+  test "every scheme authenticator is exported from the package entry point and builds on its base authenticator" do
+    for module <- [
+          PetstoreClient.Auth.PetStoreBasicAuthenticator,
+          PetstoreClient.Auth.AdminBasicAuthenticator,
+          PetstoreClient.Auth.ArchiveDigestAuthenticator,
+          PetstoreClient.Auth.PetStoreBearerAuthenticator,
+          PetstoreClient.Auth.ServiceTokenAuthenticator,
+          PetstoreClient.Auth.ApiKeyHeaderAuthenticator,
+          PetstoreClient.Auth.InternalApiKeyAuthenticator,
+          PetstoreClient.Auth.ApiKeyQueryAuthenticator,
+          PetstoreClient.Auth.SessionCookieAuthenticator,
+          PetstoreClient.Auth.ApiKeySchemeAuthenticator,
+          PetstoreClient.Auth.OAuth.MachineAuthClientCredentialsAuthenticator,
+          PetstoreClient.Auth.OAuth.LegacyAuthPasswordAuthenticator,
+          PetstoreClient.Auth.OAuth.UserAuthAuthorizationCodeAuthenticator,
+          PetstoreClient.Auth.OAuth.BrowserAuthImplicitAuthenticator,
+          PetstoreClient.Auth.OAuth.DeviceAuthDeviceAuthorizationAuthenticator,
+          PetstoreClient.Auth.OAuth.AdoptionAuthAuthorizationCodeAuthenticator,
+          PetstoreClient.Auth.OAuth.PkceAuthAuthorizationCodeAuthenticator,
+          PetstoreClient.Auth.OAuth.AdoptionClientAuthClientCredentialsAuthenticator,
+          PetstoreClient.Auth.OAuth.SsoAuthAuthenticator,
+          PetstoreClient.Auth.OAuth.PartnerAuthClientCredentialsAuthenticator
+        ] do
+      assert Code.ensure_loaded?(module)
+
+      assert PetstoreClient.Auth.Authenticator in Keyword.get(
+               module.module_info(:attributes),
+               :behaviour,
+               []
+             )
+
+      assert function_exported?(module, :set_challenge_callback, 2)
+    end
+  end
+
   describe "every scheme" do
     @tag bhv: "authscheme003"
     test "a scheme authenticator fails at construction naming its variable when it is empty" do
@@ -386,7 +466,7 @@ defmodule PetstoreClient.SchemeAuthenticatorTest do
 
   # The variables a generic authenticator once fell back to are set, and are not read.
   @tag bhv: "langelixir130"
-  test "a generic OAuth 2 authenticator requires its credentials and reads no environment variable" do
+  test "an authenticator reads only the environment variables it is told to read" do
     names = [
       "SWAGGER_PETSTORE_OPEN_API_3_0_CLIENT_ID",
       "SWAGGER_PETSTORE_OPEN_API_3_0_CLIENT_SECRET",

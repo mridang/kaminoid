@@ -113,6 +113,20 @@ mod tests {
     use super::HeaderSelector;
 
     #[test]
+    fn json_media_types_are_recognised_and_other_media_types_are_not() {
+        let hs = HeaderSelector::new();
+
+        assert!(hs.is_json_mime("application/json"));
+        assert!(hs.is_json_mime("application/json; charset=utf-8"));
+        assert!(hs.is_json_mime("application/vnd.api+json"));
+        assert!(hs.is_json_mime("application/hal+json"));
+        assert!(!hs.is_json_mime("application/xml"));
+        assert!(!hs.is_json_mime("text/plain"));
+        assert!(!hs.is_json_mime(""));
+        assert!(!hs.is_json_mime("application/octet-stream"));
+    }
+
+    #[test]
     /* bhv: headers012 */
     fn returns_false_for_application_octet_stream() {
         let hs = HeaderSelector::new();

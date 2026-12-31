@@ -76,6 +76,25 @@ func TestHeaderSelector_ANullMediaTypeIsNotAJSONMediaType(t *testing.T) {
 	}
 }
 
+func TestHeaderSelector_JSONMediaTypesAreRecognisedAndOtherMediaTypesAreNot(t *testing.T) {
+	t.Parallel()
+	hs := newHeaderSelector()
+	for mediaType, want := range map[string]bool{
+		"application/json":                true,
+		"application/json; charset=utf-8": true,
+		"application/vnd.api+json":        true,
+		"application/hal+json":            true,
+		"application/xml":                 false,
+		"text/plain":                      false,
+		"":                                false,
+		"application/octet-stream":        false,
+	} {
+		if got := hs.isJSONMIME(mediaType); got != want {
+			t.Errorf("isJSONMIME(%q) = %v, want %v", mediaType, got, want)
+		}
+	}
+}
+
 // bhv: headers016
 func TestHeaderSelector_ReturnsFalseForTextHtml(t *testing.T) {
 	t.Parallel()
@@ -266,7 +285,7 @@ func TestHeaderSelector_FiltersOutEmptyEntries(t *testing.T) {
 }
 
 // bhv: langgo036
-func TestHeaderSelector_HeaderSelectorIsTextMime(t *testing.T) {
+func TestHeaderSelector_TextXMLAndScriptContentTypesAreTextWhileJSONAndBinaryTypesAreNot(t *testing.T) {
 	t.Parallel()
 	hs := newHeaderSelector()
 
@@ -294,7 +313,7 @@ func TestHeaderSelector_HeaderSelectorIsTextMime(t *testing.T) {
 }
 
 // bhv: langgo037
-func TestHeaderSelector_HeaderSelectorMediaTypeStripsParametersAndLowercases(t *testing.T) {
+func TestHeaderSelector_AMediaTypeIsMatchedWithoutItsParametersAndInAnyLetterCase(t *testing.T) {
 	t.Parallel()
 	hs := newHeaderSelector()
 

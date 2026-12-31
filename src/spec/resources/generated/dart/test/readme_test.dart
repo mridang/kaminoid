@@ -85,6 +85,37 @@ void main() {
       },
     );
 
+    test('the README lint note names only the linters the config runs', () {
+      final readme = readmeText();
+      expect(readme, contains('`package:lints/recommended.yaml`'));
+      for (final notRun in [
+        'very_good_analysis',
+        'flutter_lints',
+        'pedantic',
+        'dart_code_metrics',
+      ]) {
+        expect(readme, isNot(contains(notRun)), reason: notRun);
+      }
+    });
+
+    test('the README lint command checks the generated sources', () {
+      expect(readmeText(), contains('`dart analyze`'));
+      final options = io.File(
+        '${io.Directory.current.path}/analysis_options.yaml',
+      ).readAsStringSync();
+      expect(options, isNot(contains('exclude:')));
+    });
+
+    test(
+      'the generated readme documents schema constraints and cancellation',
+      () {
+        final readme = readmeText();
+        expect(readme, contains('### Schema constraints'));
+        expect(readme, contains('### Cancellation'));
+        expect(readme, contains('`cancellationToken`'));
+      },
+    );
+
     test(
       'the generated readme documents schema constraints uniqueItems order and cancellation',
       tags: ['merged282'],
@@ -167,6 +198,65 @@ void main() {
         final readme = readmeText();
         expect(readme, contains('## Not supported'));
         expect(readme, contains('uniqueItems'));
+      },
+    );
+
+    test(
+      'the install command in the skills guide uses the manifest package name',
+      () {
+        final manifest = io.File(
+          '${io.Directory.current.path}/pubspec.yaml',
+        ).readAsStringSync();
+        final name = RegExp(
+          r'^name: (\S+)$',
+          multiLine: true,
+        ).firstMatch(manifest)!.group(1);
+        final skills = io.File(
+          '${io.Directory.current.path}/SKILLS.md',
+        ).readAsStringSync();
+        expect(skills, contains('  $name: ^'));
+      },
+    );
+
+    test(
+      'the readme describes the supported features before its not supported section',
+      () {
+        final readme = readmeText();
+        final notSupported = readme.indexOf('## Not supported');
+        expect(notSupported, greaterThanOrEqualTo(0));
+        for (final heading in [
+          '### Custom HTTP client',
+          '### Raw responses',
+          '### Cancellation',
+          '### Closing the client',
+        ]) {
+          expect(readme, contains(heading));
+          expect(
+            readme.indexOf(heading),
+            lessThan(notSupported),
+            reason: heading,
+          );
+        }
+      },
+    );
+
+    test(
+      'the readme lists xml bodies link objects and mutual tls as not supported',
+      () {
+        final readme = readmeText();
+        final notSupported = readme.indexOf('## Not supported');
+        expect(notSupported, greaterThanOrEqualTo(0));
+        for (final heading in [
+          '### XML bodies',
+          '### Link Objects',
+          '### Mutual TLS',
+        ]) {
+          expect(
+            readme.indexOf(heading),
+            greaterThan(notSupported),
+            reason: heading,
+          );
+        }
       },
     );
 

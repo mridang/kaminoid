@@ -550,6 +550,29 @@ void main() {
     );
 
     test(
+      'a token provider is called for every request and wins over the environment token',
+      () {
+        var calls = 0;
+        final auth = BearerAuthenticator(
+          host: '/api/v3',
+          tokenProvider: () => 'provided-${++calls}',
+          environment: {
+            BearerAuthenticator.defaultEnvironmentVariable: 'env-token',
+          },
+        );
+
+        expect(
+          auth.authHeaders(),
+          equals({'Authorization': 'Bearer provided-1'}),
+        );
+        expect(
+          auth.authHeaders(),
+          equals({'Authorization': 'Bearer provided-2'}),
+        );
+      },
+    );
+
+    test(
       'a synchronous header call on a credential that needs an async step raises an error',
       tags: ['auth001'],
       () async {
@@ -920,6 +943,41 @@ void main() {
             equals({'Authorization': 'Bearer xyz'}),
           );
           expect(build('xyz').toString(), startsWith('$name('));
+        });
+      },
+    );
+
+    test(
+      'a bearer scheme wrapper uses a passed token provider even when the environment holds a token',
+      () {
+        const variable = 'SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN';
+        for (final environment in [
+          <String, String>{},
+          {variable: 'from-env'},
+        ]) {
+          final auth = ServiceTokenAuthenticator(
+            host: 'https://api.example.com',
+            tokenProvider: () => 'from-provider',
+            environment: environment,
+          );
+          expect(
+            auth.authHeaders(),
+            equals({'Authorization': 'Bearer from-provider'}),
+          );
+        }
+      },
+    );
+
+    test(
+      'scheme authenticators accept the same arguments as their base authenticators',
+      () {
+        final base = BearerAuthenticator(host: '/api/v3', token: 'xyz');
+        builders.forEach((name, build) {
+          expect(
+            build('xyz').authHeaders(),
+            equals(base.authHeaders()),
+            reason: name,
+          );
         });
       },
     );
@@ -1444,7 +1502,7 @@ void main() {
     );
 
     test(
-      'when a credential is found nowhere, the missing-credential error names the variable that should have supplied it',
+      'when a credential is found nowhere the missing credential error names the variable that should have supplied it',
       tags: ['misc205'],
       () {
         expect(
@@ -2055,7 +2113,7 @@ void main() {
     );
 
     test(
-      'the scheme name in each generated bearer authenticator test identifies the scheme',
+      'the text form of each generated authenticator names its own type',
       tags: ['langdart024'],
       () {
         expect(
@@ -2748,6 +2806,24 @@ void main() {
         expect(
           await auth.authHeadersAsync(),
           equals({'Authorization': 'Bearer tok'}),
+        );
+      },
+    );
+
+    test(
+      'a passed token provider outranks the environment variable of a bearer scheme wrapper',
+      () {
+        final auth = ServiceTokenAuthenticator(
+          host: '/api/v3',
+          tokenProvider: () => 'from-provider',
+          environment: const {
+            'SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN': 'from-env',
+          },
+        );
+
+        expect(
+          auth.authHeaders(),
+          equals({'Authorization': 'Bearer from-provider'}),
         );
       },
     );

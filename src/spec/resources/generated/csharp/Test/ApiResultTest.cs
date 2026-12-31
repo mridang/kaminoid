@@ -18,6 +18,8 @@ public class ApiResultTest
 {
     private static readonly string[] SetCookieValues = { "a=1", "b=2" };
 
+    private sealed record Payload(int Id, string Name);
+
     [Fact(DisplayName = "exposes status code data raw body and headers")]
     [Trait("bhv", "results003")]
     public void ExposesStatusCodeDataRawBodyAndHeaders()
@@ -60,6 +62,15 @@ public class ApiResultTest
         Assert.Empty(result.Headers.Names);
     }
 
+    [Fact(DisplayName = "a result built without headers has an empty header collection")]
+    public void AResultBuiltWithoutHeadersHasAnEmptyHeaderCollection()
+    {
+        var result = new ApiResult<string>(200, null, "", ResponseHeaders.Empty);
+
+        Assert.Same(ResponseHeaders.Empty, result.Headers);
+        Assert.Empty(result.Headers.GetValues("X-Request-Id"));
+    }
+
     [Fact(DisplayName = "an API result exposes the response headers it was built with")]
     [Trait("bhv", "results002")]
     public void AnApiResultExposesTheResponseHeadersItWasBuiltWith()
@@ -79,6 +90,20 @@ public class ApiResultTest
         Assert.Null((result.Headers.GetValues("X-New") is [var first8, ..] ? first8 : null));
     }
 
+    [Fact(DisplayName = "building a result leaves the caller's own header map unchanged")]
+    public void BuildingAResultLeavesTheCallersOwnHeaderMapUnchanged()
+    {
+        var headers = new Dictionary<string, string> { ["Content-Type"] = "application/json" };
+
+        var result = new ApiResult<string>(200, null, "", ResponseHeaders.From(headers));
+
+        Assert.Equal(
+            new Dictionary<string, string> { ["Content-Type"] = "application/json" },
+            headers
+        );
+        Assert.Equal("application/json", result.Headers.FirstValue("Content-Type"));
+    }
+
     [Fact(DisplayName = "an API result exposes the deserialized data")]
     [Trait("bhv", "results004")]
     public void AnAPIResultExposesTheDeserializedData()
@@ -86,6 +111,23 @@ public class ApiResultTest
         var result = new ApiResult<string>(200, "payload", "\"payload\"", ResponseHeaders.Empty);
 
         Assert.Equal("payload", result.Data);
+    }
+
+    [Fact(DisplayName = "an API result exposes the deserialized model as its data")]
+    public void AnAPIResultExposesTheDeserializedModelAsItsData()
+    {
+        var headers = new Dictionary<string, string> { ["Location"] = "/resources/7" };
+        var result = new ApiResult<Payload>(
+            201,
+            new Payload(7, "rex"),
+            "",
+            ResponseHeaders.From(headers)
+        );
+
+        Assert.Equal(201, result.StatusCode);
+        Assert.Equal(7, result.Data!.Id);
+        Assert.Equal("rex", result.Data.Name);
+        Assert.Equal("/resources/7", result.Headers.FirstValue("Location"));
     }
 
     [Fact(

@@ -29,6 +29,7 @@ from petstore_client.errors.internal_server_error_exception import (
 )
 from petstore_client.errors.not_found_exception import NotFoundException
 from petstore_client.errors import ApiException, SerializationException
+from petstore_client.errors.oauth2_server_exception import OAuth2ServerException
 from petstore_client.errors.oauth2_token_exception import OAuth2TokenException
 from petstore_client.api_http_response import ApiHttpResponse, ResponseHeaders
 from petstore_client.clock import Clock
@@ -213,6 +214,23 @@ class TestOpenIdConnectAuthenticator:
         body = token_call.body
         assert "grant_type=authorization_code" in body
         assert "code=oidc_code" in body
+
+    def test_the_auth_headers_carry_the_bearer_token_after_a_code_exchange(
+        self,
+    ) -> None:
+        auth, api_client = _create_authenticator_with_discovery()
+        auth.build_authorization_url()
+        api_client.replies = [
+            ApiHttpResponse(
+                status_code=200,
+                body=json.dumps({"access_token": "oidc-tok", "expires_in": 3600}),
+                headers=ResponseHeaders({"content-type": "application/json"}),
+            )
+        ]
+
+        auth.exchange_code("oidc-code")
+
+        assert auth.get_auth_headers() == {"Authorization": "Bearer oidc-tok"}
 
     @pytest.mark.bhv("authoidc013")
     def test_get_auth_headers_returns_bearer_after_exchange(self) -> None:
@@ -761,6 +779,45 @@ class TestDiscoveryCacheLifetime:
         )
         assert answers == []
 
+    def test_a_discovery_request_answered_with_a_service_unavailable_status_is_sent_again_under_the_transport_retry_settings(
+        self, fake_clock: Any
+    ) -> None:
+        document = (
+            b'{"issuer":"https://auth.example.com","authorization_endpoint":"https://auth.example.com/authorize",'
+            b'"token_endpoint":"https://auth.example.com/token"}'
+        )
+
+        class _Pool:
+            headers: Dict[str, str] = {}
+
+            def __init__(self) -> None:
+                self.sent: List[str] = []
+
+            def request(self, method: str, _url: str, **_kwargs: Any) -> HTTPResponse:
+                self.sent.append(method)
+                answered = method == "GET" and len(self.sent) == 3
+                return HTTPResponse(
+                    body=io.BytesIO(document if answered else b"busy"),
+                    status=200 if answered else 503,
+                    headers={"content-type": "application/json"},
+                    preload_content=False,
+                )
+
+        pool = _Pool()
+        auth = _create_authenticator()
+        auth.set_api_client(DefaultApiClient(pool_manager=pool, clock=fake_clock))
+
+        assert auth.build_authorization_url().startswith(
+            "https://auth.example.com/authorize?"
+        )
+        assert pool.sent == ["GET", "GET", "GET"]
+
+        # The token request is never sent again.
+        with pytest.raises(OAuth2ServerException) as refused:
+            auth.exchange_code("code")
+        assert refused.value.status_code == 503
+        assert pool.sent == ["GET", "GET", "GET", "POST"]
+
     @pytest.mark.bhv("authoidc009")
     def test_failed_rediscovery_keeps_the_old_delegate(self, fake_clock: Any) -> None:
         auth = _create_authenticator()
@@ -1084,6 +1141,28 @@ class TestOidcPkceAndInvalidation:
         # The configuration was discovered before the exchange began, so the
         # second build reuses it and sends no new discovery request.
         assert len(discovery_requests) == 0
+
+    def test_a_cancelled_code_exchange_keeps_the_discovery_document_for_later_calls(
+        self,
+    ) -> None:
+        auth, api_client = _create_authenticator_with_discovery()
+        auth.build_authorization_url()
+        discovery = api_client.replies[0]
+
+        def cancelled_exchange(
+            method: str, *_args: Any, **_kwargs: Any
+        ) -> ApiHttpResponse:
+            if method == "POST":
+                raise RuntimeError("The call was cancelled")
+            return cast(ApiHttpResponse, discovery)
+
+        api_client.replies = [cancelled_exchange]
+        with pytest.raises(RuntimeError, match="The call was cancelled"):
+            auth.exchange_code("oidc-code")
+
+        auth.build_authorization_url()
+
+        assert [request.method for request in api_client.requests] == ["GET", "POST"]
 
     @pytest.mark.bhv("misc078")
     def test_an_open_id_connect_authorization_url_carries_an_s256_pkce_challenge_and_a_nonce(

@@ -381,6 +381,32 @@ def _api_key_wrapper(module: str, name: str) -> Any:
 
 
 class TestApiKeySchemeWrappers:
+    def test_an_explicit_api_key_wins_over_the_environment_variable_and_a_key_provider_can_supply_the_key(
+        self, environment: Any
+    ) -> None:
+        environment.set(
+            "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_QUERY_API_KEY", "from-environment"
+        )
+        wrapper = _api_key_wrapper(
+            "api_key_query_authenticator", "ApiKeyQueryAuthenticator"
+        )
+
+        assert wrapper("https://api.example.com", "explicit").get_query_params() == {
+            "api_key": "explicit"
+        }
+        assert wrapper("https://api.example.com").get_query_params() == {
+            "api_key": "from-environment"
+        }
+
+        auth = ApiKeyAuthenticator(
+            host="https://api.example.com",
+            key_param_name="api_key",
+            api_key=None,
+            location=ApiKeyLocation.QUERY,
+            api_key_provider=lambda: "from-provider",
+        )
+        assert auth.get_query_params() == {"api_key": "from-provider"}
+
     @pytest.mark.parametrize(("module", "name", "key_name", "where"), _API_KEY_WRAPPERS)
     @pytest.mark.bhv("authapikey007")
     def test_generated_scheme_wrappers_emit_their_key_at_their_spec_location(
@@ -396,6 +422,17 @@ class TestApiKeySchemeWrappers:
         assert emitted.pop(where) == {key_name: "abc123"}
         assert all(value == {} for value in emitted.values())
         assert auth.get_host() == "https://api.example.com"
+
+    def test_generated_scheme_wrappers_emit_their_key_at_their_declared_location_only(
+        self,
+    ) -> None:
+        auth = _api_key_wrapper(
+            "api_key_query_authenticator", "ApiKeyQueryAuthenticator"
+        )("https://api.example.com", "k1")
+
+        assert auth.get_query_params() == {"api_key": "k1"}
+        assert auth.get_auth_headers() == {}
+        assert auth.get_cookie_params() == {}
 
     @pytest.mark.parametrize(("module", "name", "key_name", "where"), _API_KEY_WRAPPERS)
     @pytest.mark.bhv("authapikey019")

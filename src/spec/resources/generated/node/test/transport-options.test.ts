@@ -194,6 +194,14 @@ describe("TransportOptions", () => {
     expect(opts.userAgent).toBe("TestAgent/1.0");
     expect(opts.defaultHeaders).toEqual({ "X-Custom": "value" });
     expect(opts.injectRequestId).toBe(true);
+
+    const customFetch = (async () => new Response("{}")) as typeof fetch;
+    const injected = TransportOptions.builder()
+      .fetch(customFetch)
+      .fetchOptions({ keepalive: true })
+      .build();
+    expect(injected.fetch).toBe(customFetch);
+    expect(injected.fetchOptions).toEqual({ keepalive: true });
   });
 
   // bhv: options021
@@ -491,6 +499,16 @@ describe("TransportOptions", () => {
   });
 
   describe("TimeoutConfigTests", () => {
+    test("a caller connection setting is accepted when no proxy or tls setting is configured", () => {
+      const customFetch = ((): Promise<Response> =>
+        Promise.resolve(new Response(""))) as unknown as typeof fetch;
+      const opts = TransportOptions.builder().fetch(customFetch).build();
+
+      expect(opts.proxy).toBeNull();
+      expect(opts.caCertPath).toBeNull();
+      expect(opts.fetch).toBe(customFetch);
+    });
+
     // bhv: options038
     test("the timeout defaults to 60 seconds", () => {
       // Default TransportOptions sets a 60-second timeout for cross-language parity.
@@ -615,16 +633,6 @@ describe("TransportOptions", () => {
       expect(options.maxRedirects).toBe(3);
     });
 
-    // bhv: langnode101
-    test("the builder stores the supplied fetch and fetch Options", () => {
-      const opts = TransportOptions.builder()
-        .fetch(customFetch)
-        .fetchOptions({ keepalive: true })
-        .build();
-      expect(opts.fetch).toBe(customFetch);
-      expect(opts.fetchOptions).toEqual({ keepalive: true });
-    });
-
     // bhv: options058
     test("an injected HTTP client is none unless supplied and a supplied one is kept as the same instance", () => {
       expect(TransportOptions.builder().fetch(customFetch).build().fetch).toBe(
@@ -713,7 +721,7 @@ describe("TransportOptions client-level cancellation token", () => {
   });
 
   // bhv: langnode054
-  test("the printable form of a configuration omits the signal", () => {
+  test("the printable form of transport options omits the cancellation handle", () => {
     const options = TransportOptions.builder()
       .cancellationToken(new AbortController().signal)
       .build();

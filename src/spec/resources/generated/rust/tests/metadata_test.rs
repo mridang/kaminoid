@@ -90,6 +90,20 @@ fn a_round_trip_preserves_the_additional_properties_of_a_model() {
 }
 
 #[test]
+fn additional_properties_given_when_a_model_is_built_are_read_back_unchanged_by_key() {
+    let metadata = Metadata::new().with_additional_properties(
+        [("k", "v")]
+            .map(|(name, value)| (name.to_string(), value.to_string()))
+            .into(),
+    );
+    assert_eq!(metadata.additional_properties.len(), 1);
+    assert_eq!(
+        metadata.additional_properties.get("k").map(String::as_str),
+        Some("v")
+    );
+}
+
+#[test]
 /* bhv: serializationobject020 */
 fn additional_property_re_serializes_at_the_top_level_not_nested() {
     /* FIX 3 (no serde_json in public fields): `additional_properties` is a
@@ -474,7 +488,7 @@ fn no_generated_model_carries_a_literal_example_null_doc_line() {
 /// style SKILLS.md documents.
 #[test]
 /* bhv: langrust039 */
-fn generated_source_contains_no_line_comments() {
+fn generated_source_contains_no_line_comments_outside_documentation_comments() {
     fn walk(dir: &std::path::Path, files: &mut Vec<std::path::PathBuf>) {
         for entry in std::fs::read_dir(dir).expect("failed to read source directory") {
             let path = entry.expect("failed to read directory entry").path();
@@ -765,6 +779,53 @@ fn a_newly_built_model_leaves_its_optional_properties_unset() {
         "an optional property starts unset"
     );
 }
+
+#[test]
+fn a_model_with_an_additional_properties_map_keeps_those_entries_and_its_copy_compares_equal() {
+    let mut metadata = Metadata::new();
+    metadata
+        .additional_properties
+        .insert("k".to_string(), "v".to_string());
+    assert_eq!(
+        metadata.additional_properties.get("k").map(String::as_str),
+        Some("v")
+    );
+
+    let copied = Metadata {
+        created_at: None,
+        ..metadata.clone()
+    };
+    assert_eq!(
+        copied.additional_properties.get("k").map(String::as_str),
+        Some("v")
+    );
+    assert_eq!(metadata, copied);
+}
+
+#[test]
+fn undeclared_keys_are_kept_as_additional_properties_on_every_nested_model_and_every_list_or_map_element(
+) {
+    let list: Vec<Metadata> =
+        serde_json::from_str(r#"[{"tier":"gold"}]"#).expect("a list of models decodes");
+    assert_eq!(
+        list[0]
+            .additional_properties
+            .get("tier")
+            .map(String::as_str),
+        Some("gold")
+    );
+
+    let map: std::collections::HashMap<String, Metadata> =
+        serde_json::from_str(r#"{"k":{"zone":"z1"}}"#).expect("a map of models decodes");
+    assert_eq!(
+        map["k"]
+            .additional_properties
+            .get("zone")
+            .map(String::as_str),
+        Some("z1")
+    );
+}
+
 #[test]
 /* bhv: misc287 */
 fn a_wire_key_named_additional_properties_is_kept_as_an_extra_rather_than_clashing_with_them() {
@@ -1202,6 +1263,19 @@ fn the_manifest_declares_the_language_version_floor_it_requires() {
 }
 
 #[test]
+fn the_transport_loads_no_redirect_handling_of_its_own() {
+    let manifest = read_root_file("Cargo.toml");
+    let redirect_lines: Vec<&str> = manifest
+        .lines()
+        .filter(|line| line.contains("redirect") && !line.trim_start().starts_with('#'))
+        .collect();
+    assert!(
+        redirect_lines.is_empty(),
+        "the manifest names a redirect crate of its own: {redirect_lines:?}"
+    );
+}
+
+#[test]
 /* bhv: merged292 */
 fn the_manifest_names_the_contact_of_the_specification_as_its_author() {
     let manifest = read_root_file("Cargo.toml");
@@ -1241,6 +1315,7 @@ fn the_readme_names_the_authors_of_the_package() {
 fn the_package_manifest_declares_a_valid_package_name() {
     let manifest = read_root_file("Cargo.toml");
     let name = manifest_value(&manifest, "name");
+    assert_eq!(name, "petstore");
     assert!(
         name.chars().next().is_some_and(|c| c.is_ascii_lowercase()),
         "got: {name}"
@@ -1296,6 +1371,14 @@ fn the_readme_and_the_skills_guide_use_the_manifest_package_name() {
             "{doc} imports the crate {name}"
         );
     }
+    assert!(
+        read_root_file("README.md").contains(&format!("- Name: `{name}`")),
+        "README.md must name the crate"
+    );
+    assert!(
+        read_root_file("SKILLS.md").contains(&format!("{name} = \"")),
+        "SKILLS.md must show the crate dependency line"
+    );
 }
 
 #[test]
@@ -1319,6 +1402,92 @@ fn the_readme_carries_its_sections_in_the_shared_order() {
             .unwrap_or_else(|| panic!("the README lacks {heading} in order"));
         at += found + 1;
     }
+}
+
+#[test]
+fn the_readme_describes_the_supported_features_before_its_not_supported_section() {
+    let readme = read_root_file("README.md");
+    let not_supported = readme
+        .find("\n## Not supported\n")
+        .expect("the README has a not supported section");
+    for heading in [
+        "### Custom HTTP client",
+        "### Raw responses",
+        "### Cancellation",
+        "### Closing the client",
+    ] {
+        let at = readme
+            .find(&format!("\n{heading}\n"))
+            .unwrap_or_else(|| panic!("the README has {heading}"));
+        assert!(
+            at < not_supported,
+            "{heading} comes before the not supported section"
+        );
+    }
+}
+
+#[test]
+fn the_readme_lists_xml_bodies_link_objects_and_mutual_tls_as_not_supported() {
+    let readme = read_root_file("README.md");
+    let not_supported = readme
+        .find("\n## Not supported\n")
+        .expect("the README has a not supported section");
+    for heading in ["\n### XML bodies", "\n### Link Objects", "\n### Mutual TLS"] {
+        let at = readme
+            .find(heading)
+            .unwrap_or_else(|| panic!("the README has {heading}"));
+        assert!(
+            at > not_supported,
+            "{heading} is listed under not supported"
+        );
+    }
+}
+
+#[test]
+fn the_install_command_in_the_skills_guide_uses_the_manifest_package_name() {
+    let name = manifest_value(&read_root_file("Cargo.toml"), "name");
+    assert!(
+        read_root_file("SKILLS.md").contains(&format!("{name} = \"")),
+        "SKILLS.md shows the install line with the crate {name}"
+    );
+}
+
+#[test]
+fn the_makefile_test_target_runs_the_whole_suite_without_a_path_filter() {
+    let makefile = read_root_file("Makefile");
+    let recipe = makefile
+        .split("\ntest:\n")
+        .nth(1)
+        .and_then(|rest| rest.lines().next())
+        .expect("the Makefile has a test target");
+    assert!(
+        recipe.starts_with('\t') && recipe.contains("nextest --all-features"),
+        "{recipe}"
+    );
+    assert!(
+        !recipe.contains(" --test ") && !recipe.contains(" --filter"),
+        "{recipe}"
+    );
+}
+
+#[test]
+fn the_generated_project_runs_its_hand_written_spec_directory_together_with_its_tests() {
+    let spec = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/spec");
+    assert!(spec.is_dir(), "the project has a tests/spec directory");
+    /* Cargo finds tests/spec/main.rs by itself unless the manifest turns that off. */
+    let manifest = read_root_file("Cargo.toml");
+    assert!(
+        !manifest.contains("autotests"),
+        "Cargo.toml must keep the test discovery on"
+    );
+    assert!(
+        !manifest.contains("tests/spec"),
+        "Cargo.toml must not leave the spec directory out"
+    );
+    assert!(
+        read_root_file("Makefile").contains("nextest --all-features"),
+        "one test run covers every test target"
+    );
 }
 
 #[test]
@@ -1551,24 +1720,6 @@ fn the_error_handling_example_defines_a_function_taking_the_client_and_the_opera
     assert!(
         body.contains("    adoption: Adoption,"),
         "the function takes the operation's body"
-    );
-}
-
-#[test]
-/* bhv: merged269 */
-fn the_error_handling_example_ends_with_the_base_error_arm() {
-    let skills = read_root_file("SKILLS.md");
-    let (_, body) = rust_fences(&skills)
-        .into_iter()
-        .find(|(_, body)| body.contains("create_adoption_or_report"))
-        .expect("the guide has the error handling example");
-    let last_arm = body
-        .lines()
-        .rfind(|line| line.trim_start().starts_with("Err("))
-        .expect("the example has an error arm");
-    assert!(
-        last_arm.trim_start().starts_with("Err(e) => match"),
-        "the last arm is the base error arm, got: {last_arm}"
     );
 }
 

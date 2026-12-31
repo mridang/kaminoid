@@ -264,6 +264,18 @@ public class TransportOptionsTest
         Assert.Equal("TestAgent/1.0", opts.UserAgent);
         Assert.Equal("value", opts.DefaultHeaders["X-Custom"]);
         Assert.True(opts.InjectRequestId);
+        using var source = new CancellationTokenSource();
+        using var handler = new SocketsHttpHandler { AllowAutoRedirect = false };
+        var supplied = TransportOptions
+            .Builder()
+            .HttpMessageHandler(handler)
+            .MaxRetries(3)
+            .CancellationToken(source.Token)
+            .Build();
+
+        Assert.Same(handler, supplied.HttpMessageHandler);
+        Assert.Equal(3, supplied.MaxRetries);
+        Assert.Equal(source.Token, supplied.CancellationToken);
     }
 
     [Fact(DisplayName = "the followRedirects option defaults to true with a null maxRedirects")]
@@ -648,6 +660,23 @@ public class TransportOptionsTest
     }
 
     [Fact(
+        DisplayName = "a caller connection setting is accepted when no proxy or tls setting is configured"
+    )]
+    public void ACallerConnectionSettingIsAcceptedWhenNoProxyOrTlsSettingIsConfigured()
+    {
+        using var handler = new SocketsHttpHandler
+        {
+            AllowAutoRedirect = false,
+            ConnectTimeout = TimeSpan.FromMilliseconds(1),
+        };
+
+        var options = TransportOptions.Builder().HttpMessageHandler(handler).Build();
+
+        Assert.Same(handler, options.HttpMessageHandler);
+        Assert.Equal(TimeSpan.FromMilliseconds(1), handler.ConnectTimeout);
+    }
+
+    [Fact(
         DisplayName = "supplying your own HTTP client with SDK proxy or TLS settings is a conflict"
     )]
     [Trait("bhv", "lifecycle041")]
@@ -685,6 +714,19 @@ public class TransportOptionsTest
             .MaxRedirects(3)
             .Build();
         Assert.Equal(3, options.MaxRedirects);
+    }
+
+    [Fact(
+        DisplayName = "a supplied transport that does not follow redirects on its own is accepted"
+    )]
+    public void ASuppliedTransportThatDoesNotFollowRedirectsOnItsOwnIsAccepted()
+    {
+        using var handler = new HttpClientHandler { AllowAutoRedirect = false };
+        var options = TransportOptions.Builder().HttpMessageHandler(handler).Build();
+
+        using var client = new DefaultApiClient(options);
+
+        Assert.Same(handler, options.HttpMessageHandler);
     }
 
     [Fact(
@@ -889,5 +931,14 @@ public class TransportOptionsTest
             "A supplied HttpMessageHandler owns its protocol settings; do not combine it with Http1Only",
             ex.Message
         );
+    }
+
+    [Fact(DisplayName = "the printable form of transport options omits the cancellation handle")]
+    public void ThePrintableFormOfTransportOptionsOmitsTheCancellationHandle()
+    {
+        using var source = new CancellationTokenSource();
+        var options = TransportOptions.Builder().CancellationToken(source.Token).Build();
+
+        Assert.DoesNotContain("CancellationToken", options.ToString(), StringComparison.Ordinal);
     }
 }

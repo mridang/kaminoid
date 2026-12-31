@@ -70,6 +70,8 @@ defmodule {{moduleName}}.ClientTest do
       end
 
     assert err.message == "ApiClient has been closed and can no longer send requests"
+
+    assert function_exported?({{moduleName}}.DefaultApiClient, :close, 1)
   end
 
   @tag bhv: "streaming021"
@@ -220,6 +222,22 @@ defmodule {{moduleName}}.ClientTest do
     assert_received {:released, nil}
   end
 
+  test "closing a client returns without waiting for a running request and does not cancel it" do
+    {_adapter, transport} = blocked_transport()
+    client = {{moduleName}}.{{clientClassName}}.new(%ClosingAuthenticator{notify: self()}, transport)
+    token = {{moduleName}}.CancellationToken.new()
+
+    task = Task.async(fn -> slow_request(client, cancellation_token: token) end)
+    assert_receive {:waiting, _in_flight}, 5_000
+
+    assert {{moduleName}}.{{clientClassName}}.close(client) == :ok
+    assert Task.yield(task, 50) == nil
+
+    # Only the cancellation of the caller ends the request.
+    :ok = {{moduleName}}.CancellationToken.cancel(token)
+    assert {:error, %{{moduleName}}.Errors.CancelledException{}} = Task.await(task, 5_000)
+  end
+
   @tag bhv: "lifecycle028"
   test "an explicit host and token win over the environment" do
     name = "{{envTokenVariable}}"
@@ -339,6 +357,23 @@ defmodule {{moduleName}}.ClientTest do
     refute_received {:released, _label}
   end
 
+  test "closing during in flight requests releases the transport once after the last one finishes" do
+    {_adapter, transport} = blocked_transport()
+    client = {{moduleName}}.{{clientClassName}}.new(%ClosingAuthenticator{notify: self()}, transport)
+    first = Task.async(call_through(client))
+    second = Task.async(call_through(client))
+    assert_receive {:waiting, first_in_flight}, 5_000
+    assert_receive {:waiting, second_in_flight}, 5_000
+    assert {{moduleName}}.{{clientClassName}}.close(client) == :ok
+    send(first_in_flight, :proceed)
+    send(second_in_flight, :proceed)
+    assert {:ok, _result} = Task.await(first)
+    assert {:ok, _result} = Task.await(second)
+    assert_received {:released, nil}
+
+    refute_received {:released, _label}
+  end
+
   @tag bhv: "lifecycle009"
   test "closing a client never closes a transport the caller supplied" do
     {adapter, transport} = blocked_transport()
@@ -368,6 +403,18 @@ defmodule {{moduleName}}.ClientTest do
     assert client.{{clientPropertyName}}.scheme_authenticators == client.schemes
     assert client.{{clientPropertyName}}.authenticator == nil
 {{/ex.firstGroups}}
+  end
+
+  test "each security scheme credential is optional and is passed only by its name" do
+    credential = {{moduleName}}.Auth.BearerAuthenticator.new("{{{basePathLiteral}}}", "scheme-token")
+
+    without = {{moduleName}}.{{clientClassName}}.new(credential)
+    assert without.schemes == %{}
+
+    client = {{moduleName}}.{{clientClassName}}.new(nil, nil, {{elixirFirstSchemeName}}: credential)
+    assert client.schemes == %{ "{{{elixirFirstSchemeId}}}" => credential }
+
+    assert_raise ArgumentError, fn -> {{moduleName}}.{{clientClassName}}.new(nil, nil, unknown_scheme: credential) end
   end
 
   @tag bhv: "lifecycle030"
@@ -990,6 +1037,33 @@ defmodule {{moduleName}}.ClientTest do
     assert {:error, %{{moduleName}}.Errors.NetworkTimeoutException{}} = result
   end
 
+  test "a cancel signal set on the client or on a call cancels the same in flight request" do
+    test_pid = self()
+
+    waiting = fn request ->
+      send(test_pid, {:waiting, self()})
+
+      receive do
+        :proceed -> {request, Req.Response.new(status: 200, body: "")}
+      end
+    end
+
+    authenticator = {{moduleName}}.Auth.BearerAuthenticator.new("http://request.invalid", "token")
+
+    for level <- [:client, :call] do
+      token = {{moduleName}}.CancellationToken.new()
+      {client_options, call_options} = if level == :client, do: {[cancellation_token: token], []}, else: {[], [cancellation_token: token]}
+      transport = {{moduleName}}.TransportOptions.new([req_options: [adapter: waiting], max_retries: 0] ++ client_options)
+      client = {{moduleName}}.{{clientClassName}}.new(authenticator, transport)
+
+      task = Task.async(fn -> slow_request(client, call_options) end)
+
+      assert_receive {:waiting, _pid}, 5_000
+      :ok = {{moduleName}}.CancellationToken.cancel(token)
+      assert {:error, %{{moduleName}}.Errors.CancelledException{}} = Task.await(task, 5_000)
+    end
+  end
+
   @tag bhv: "options813"
   test "the request method sends an absolute URL as it is, and a path with a query keeps it and appends the query it was given with an ampersand" do
     client = request_client([{200, [], ""}])
@@ -1039,13 +1113,25 @@ defmodule {{moduleName}}.ClientTest do
   end
 
   @tag bhv: "langelixir914"
-  test "credential origins given as a plain string are refused with an argument error" do
+  test "an invalid per call timeout retry count or header set is refused with an argument error" do
     client = request_client([{200, [], ""}])
     other = "https://other.example.com/elsewhere"
 
     assert_raise ArgumentError, ~r/Invalid credential_origins/, fn ->
       {{moduleName}}.{{clientClassName}}.request(client, :get, other, nil, nil, nil, credential_origins: "https://other.example.com")
     end
+
+    for options <- [[timeout: -1], [max_retries: "x"]] do
+      assert_raise ArgumentError, fn ->
+        {{moduleName}}.{{clientClassName}}.request(client, :get, other, nil, nil, nil, options)
+      end
+    end
+
+    assert_raise ArgumentError, ~r/Invalid headers/, fn ->
+      {{moduleName}}.{{clientClassName}}.request(client, :get, other, nil, 5)
+    end
+
+    assert attempts() == []
   end
 
   describe "Servers.all/0" do
@@ -1254,5 +1340,21 @@ defmodule {{moduleName}}.ClientTest do
 
     for _ <- 1..3, do: assert_received(:attempt)
     refute_received :attempt
+  end
+
+  test "each library file is named after the type it declares" do
+    files = Path.wildcard(Path.join([File.cwd!(), "lib", "**", "*.ex"]))
+    assert files != []
+
+    for file <- files do
+      declared =
+        for [_line, module] <- Regex.scan(~r/^defmodule ([\w.]+) do/m, File.read!(file)),
+            do: module |> String.split(".") |> List.last() |> String.downcase()
+
+      # The file of a namespace that lists its modules carries a `_module` suffix.
+      base = file |> Path.basename(".ex") |> String.replace_suffix("_module", "") |> String.replace("_", "")
+
+      assert base in declared, "#{file} declares #{inspect(declared)}"
+    end
   end
 end

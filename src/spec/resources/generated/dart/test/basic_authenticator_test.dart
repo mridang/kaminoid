@@ -185,6 +185,41 @@ void main() {
     });
 
     test(
+      'a refused basic credential names the username or password in its error',
+      () {
+        final cases = <(String, String, String)>[
+          (
+            'alice\r\n',
+            's3cret',
+            'Basic auth username must not contain CR, LF, or NUL characters',
+          ),
+          (
+            'ali:ce',
+            's3cret',
+            "Basic auth username must not contain ':' (RFC 7617 §2)",
+          ),
+          (
+            'alice',
+            's3c\nret',
+            'Basic auth password must not contain CR, LF, or NUL characters',
+          ),
+        ];
+        for (final (username, password, message) in cases) {
+          expect(
+            () => BasicAuthenticator(
+              host: 'https://api.example.com',
+              username: username,
+              password: password,
+            ),
+            throwsA(
+              isA<ArgumentError>().having((e) => e.message, 'message', message),
+            ),
+          );
+        }
+      },
+    );
+
+    test(
       'rejects username with crlf at construction',
       tags: ['authbasic009'],
       () {
@@ -495,6 +530,30 @@ void main() {
         expect(
           utf8.decode(base64Decode(header!.substring('Basic '.length))),
           equals('passed-user:env-password'),
+        );
+
+        final environment = {
+          BasicAuthenticator.defaultUsernameVariable: 'alice',
+          BasicAuthenticator.defaultPasswordVariable: 'from-env',
+        };
+        final fromEnvironment = BasicAuthenticator(
+          host: 'https://api.example.com',
+          environment: environment,
+        );
+        environment[BasicAuthenticator.defaultPasswordVariable] = 'changed';
+        expect(
+          fromEnvironment.authHeaders()['Authorization'],
+          equals('Basic ${base64Encode(utf8.encode('alice:from-env'))}'),
+        );
+
+        final mixed = BasicAuthenticator(
+          host: 'https://api.example.com',
+          username: 'bob',
+          environment: environment,
+        );
+        expect(
+          mixed.authHeaders()['Authorization'],
+          equals('Basic ${base64Encode(utf8.encode('bob:changed'))}'),
         );
       },
     );

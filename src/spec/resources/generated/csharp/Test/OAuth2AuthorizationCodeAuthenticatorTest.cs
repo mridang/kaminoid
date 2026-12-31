@@ -86,6 +86,56 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
         Assert.Contains(typeof(IsVolatile), field.GetRequiredCustomModifiers());
     }
 
+    [Fact(DisplayName = "the authorization code scheme wrapper sends the declared scopes and urls")]
+    public async global::System.Threading.Tasks.Task TheAuthorizationCodeSchemeWrapperSendsTheDeclaredScopesAndUrls()
+    {
+        var client = new FakeApiClient();
+        client.Enqueue("{\"access_token\":\"tok1\",\"refresh_token\":\"ref1\",\"expires_in\":0}");
+        client.Enqueue("{\"access_token\":\"tok2\",\"expires_in\":3600}");
+        var auth = new UserAuthAuthorizationCodeAuthenticator(
+            "https://api.example.com",
+            "my-client-id",
+            "my-client-secret",
+            new Uri("https://app.example.com/callback")
+        );
+        auth.SetApiClient(client);
+
+        string url = auth.BuildAuthorizationUrl().OriginalString;
+        Assert.StartsWith("https://auth.example.com/authorize?", url, StringComparison.Ordinal);
+        Assert.Contains(
+            "redirect_uri=https%3A%2F%2Fapp.example.com%2Fcallback",
+            url,
+            StringComparison.Ordinal
+        );
+        Assert.Contains("scope=pets%3Aread%20pets%3Awrite", url, StringComparison.Ordinal);
+
+        await auth.ExchangeCodeAsync("auth-code-xyz");
+        Assert.Equal("https://auth.example.com/oauth/token", client.LastUrl!.AbsoluteUri);
+
+        await auth.GetAuthHeadersAsync(TestContext.Current.CancellationToken);
+        Assert.Equal("https://auth.example.com/oauth/refresh", client.LastUrl!.AbsoluteUri);
+    }
+
+    [Fact(
+        DisplayName = "a successful code exchange makes the authenticator send the new access token"
+    )]
+    public async global::System.Threading.Tasks.Task ASuccessfulCodeExchangeMakesTheAuthenticatorSendTheNewAccessToken()
+    {
+        var client = new FakeApiClient();
+        client.Enqueue(
+            "{\"access_token\":\"tok1\",\"refresh_token\":\"ref1\",\"expires_in\":3600}"
+        );
+        var auth = CreateAuthenticator();
+        auth.SetApiClient(client);
+
+        await auth.ExchangeCodeAsync("auth-code-xyz");
+        Dictionary<string, string> headers = await auth.GetAuthHeadersAsync(
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal("Bearer tok1", headers["Authorization"]);
+    }
+
     [Fact(DisplayName = "builds authorization url with required params")]
     [Trait("bhv", "authoauthtwoauthcode006")]
     public void BuildsAuthorizationUrlWithRequiredParams()

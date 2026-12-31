@@ -804,6 +804,54 @@ func backchannelSignIn(
     #expect(try await attempts([503], sends: 3) == [1, 2])
   }
 
+  @Test("a service unavailable response is sent again after about half a second")
+  func testAServiceUnavailableResponseIsSentAgainAfterAboutHalfASecond() async throws {
+    let server = try scriptedStatuses([503, 200])
+    defer { server.stop() }
+    let clock = ManualClock()
+    let response = try await observedApi(server, clock: clock) { $0.jitter(true) }.invokeAPI(
+      call("GET"))
+    #expect(response.statusCode == 200)
+    #expect(server.requests.count == 2)
+    #expect(clock.uptime() >= .milliseconds(375))
+    #expect(clock.uptime() <= .milliseconds(500))
+  }
+
+  @Test("the first retry waits half a second before it is sent")
+  func testTheFirstRetryWaitsHalfASecondBeforeItIsSent() async throws {
+    let server = try scriptedStatuses([503, 200])
+    defer { server.stop() }
+    let clock = ManualClock()
+    let response = try await observedApi(server, clock: clock).invokeAPI(call("GET"))
+    #expect(response.statusCode == 200)
+    #expect(server.requests.count == 2)
+    #expect(
+      clock.uptime() == .milliseconds(500), "the only wait is the half second before the retry")
+  }
+
+  @Test("a retry that never answers ends in a timeout once the injected clock passes it")
+  func testARetryThatNeverAnswersEndsInATimeoutOnceTheInjectedClockPassesIt() async throws {
+    let server = try RawServer { connection, hit, _ in
+      if hit == 1 {
+        connection.reply(503)
+      } else {
+        connection.server.awaitRelease()
+      }
+    }
+    defer { server.stop() }
+    let options = try TransportOptionsBuilder().clock(ManualClock()).build()
+    let api = BaseApi(
+      apiClient: try DefaultApiClient(transportOptions: options),
+      config: ConfigurationBuilder().baseURL(server.origin).build())
+    var params = call("GET")
+    params.timeout = 5000
+
+    await #expect(throws: NetworkTimeoutException.self) {
+      _ = try await api.invokeAPI(params)
+    }
+    #expect(server.hits == 2)
+  }
+
   // bhv: merged194
   @Test("a streamed retry is refused once the injected clock passes the deadline")
   func testAStreamedRetryIsRefusedOnceTheInjectedClockPassesTheDeadline() async throws {
@@ -1178,26 +1226,33 @@ func backchannelSignIn(
   /* A character outside the BMP is one underscore in the ASCII fallback and
    * its four UTF-8 bytes in filename*. */
   // bhv: langswift006
-  @Test("a filename with a character outside the basic multilingual plane becomes one underscore")
-  func testAFilenameWithACharacterOutsideTheBasicMultilingualPlaneBecomesOneUnderscore() throws {
+  @Test(
+    "a filename character outside the basic multilingual plane becomes one underscore in the fallback"
+  )
+  func testAFilenameCharacterOutsideTheBasicMultilingualPlaneBecomesOneUnderscoreInTheFallback()
+    throws
+  {
     let value = try BaseApi.buildContentDisposition(name: "file", filename: "a\u{1F600}b.txt")
     #expect(value.contains("filename=\"a_b.txt\""))
     #expect(value.contains("filename*=UTF-8''a%F0%9F%98%80b.txt"))
   }
 
-  @Test(arguments: [
-    ("a.jpg", "image/jpeg"), ("a.JPEG", "image/jpeg"), ("a.gif", "image/gif"),
-    ("a.webp", "image/webp"), ("a.svg", "image/svg+xml"), ("a.json", "application/json"),
-    ("a.zip", "application/zip"), ("a.txt", "text/plain"), ("a.csv", "text/csv"),
-    ("a.html", "text/html"), ("a.mp4", "video/mp4"), ("a.mp3", "audio/mpeg"),
-    ("a.xyz123", "application/octet-stream"), ("nodot", "application/octet-stream"),
-    ("table.csv", "text/csv"),
-    ("clip.MP4", "video/mp4"),
-    ("page.html", "text/html"),
-    ("app.js", "text/javascript"),
-    ("png", "application/octet-stream"),
-    ("data.zzzunknownext", "application/octet-stream"),
-  ])
+  @Test(
+    "a multipart file part takes its content type from its extension or octet stream if unknown",
+    arguments: [
+      ("a.jpg", "image/jpeg"), ("a.jpeg", "image/jpeg"), ("a.JPEG", "image/jpeg"),
+      ("a.gif", "image/gif"),
+      ("a.webp", "image/webp"), ("a.svg", "image/svg+xml"), ("a.json", "application/json"),
+      ("a.zip", "application/zip"), ("a.txt", "text/plain"), ("a.csv", "text/csv"),
+      ("a.html", "text/html"), ("a.mp4", "video/mp4"), ("a.mp3", "audio/mpeg"),
+      ("a.xyz123", "application/octet-stream"), ("nodot", "application/octet-stream"),
+      ("table.csv", "text/csv"),
+      ("clip.MP4", "video/mp4"),
+      ("page.html", "text/html"),
+      ("app.js", "text/javascript"),
+      ("png", "application/octet-stream"),
+      ("data.zzzunknownext", "application/octet-stream"),
+    ])
   // bhv: serialization120
   func testAMultipartFilePartTakesItsContentTypeFromItsExtensionOrOctetStreamIfUnknown(
     filename: String, mime: String
@@ -1232,6 +1287,22 @@ func backchannelSignIn(
       "Cookie value for 'name' contains characters outside the RFC 6265 cookie-octet set; percent-encode the value before passing it",
     ]
     #expect(texts.contains(message))
+  }
+
+  @Test("an auth cookie with a forbidden character raises an argument error and not an api error")
+  func testAnAuthCookieWithAForbiddenCharacterRaisesAnArgumentErrorAndNotAnAPIError() {
+    for bad in ["a b", "a\"b", "a,b", "a;b", "a\\b", "a\tb", "a\r\nb", "café"] {
+      let error = #expect(throws: ConfigurationException.self) {
+        _ = try BaseApi.cookieHeaderValue(["session": bad])
+      }
+      guard case .invalidArgument(let message)? = error else {
+        Issue.record(
+          "expected ConfigurationException.invalidArgument for \(bad), got \(String(describing: error))"
+        )
+        continue
+      }
+      #expect(message.contains("RFC 6265"))
+    }
   }
 
   // MARK: - Error dispatch
@@ -1290,6 +1361,7 @@ func backchannelSignIn(
     } catch let error as NotFoundException {
       let _: ClientException = error
       let _: ApiException = error
+      #expect(error.statusCode == 404)
     }
   }
 
@@ -1384,6 +1456,23 @@ func backchannelSignIn(
     #expect(BaseApi.isTextContentType("application/javascript"))
     #expect(!BaseApi.isTextContentType("application/pdf"))
     #expect(!BaseApi.isTextContentType("image/png"))
+  }
+
+  @Test("a media type is matched without its parameters and in any letter case")
+  func testAMediaTypeIsMatchedWithoutItsParametersAndInAnyLetterCase() {
+    #expect(BaseApi.isTextContentType(" Text/Plain ; charset=utf-8"))
+  }
+
+  @Test("text, XML and script content types are text while JSON and binary types are not")
+  func testTextXMLAndScriptContentTypesAreTextWhileJSONAndBinaryTypesAreNot() {
+    #expect(BaseApi.isTextContentType("text/plain"))
+    #expect(BaseApi.isTextContentType("TEXT/HTML; charset=utf-8"))
+    #expect(BaseApi.isTextContentType("application/xml"))
+    #expect(BaseApi.isTextContentType("application/javascript"))
+    #expect(BaseApi.isTextContentType("application/atom+xml"))
+    #expect(!BaseApi.isTextContentType("application/json"))
+    #expect(!BaseApi.isTextContentType("application/octet-stream"))
+    #expect(!BaseApi.isTextContentType(""))
   }
 
   // bhv: serializationwire005
@@ -1589,8 +1678,9 @@ func backchannelSignIn(
   }
 
   // bhv: langswift009
-  @Test("when one header layer holds two spellings of a name the same value wins on every merge")
-  func testWhenOneHeaderLayerHoldsTwoSpellingsOfANameTheSameValueWinsOnEveryMerge() {
+  @Test(
+    "a header layer holding two spellings of one name always sends one header with the same value")
+  func testAHeaderLayerHoldingTwoSpellingsOfOneNameAlwaysSendsOneHeaderWithTheSameValue() {
     let layer = ["authorization": "lower", "Authorization": "upper"]
     for _ in 0..<20 {
       let merged = BaseApi.mergeHeaders([:], overriding: layer)
@@ -3158,6 +3248,12 @@ func backchannelSignIn(
     }
   }
 
+  @Test("a request body that is already JSON text is not encoded a second time")
+  func testARequestBodyThatIsAlreadyJSONTextIsNotEncodedASecondTime() throws {
+    let body = Data("{\"key\":\"value\"}".utf8)
+    #expect(try BaseApi.serializeBody(body, contentType: "application/json", rawBody: true) == body)
+  }
+
   // bhv: serializationwire024
   @Test("a text plain body is serialized as text")
   func testATextPlainBodyIsSerializedAsText() {
@@ -3921,6 +4017,15 @@ func backchannelSignIn(
         == "reminder=2024-01-15T10%3A30%3A00.000%2B00%3A00&rate=1.5&count=3&flag=true")
   }
 
+  @Test("a form-encoded boolean is written as lowercase true or false")
+  func testAFormEncodedBooleanIsWrittenAsLowercaseTrueOrFalse() throws {
+    var fields: OrderedParams<Any> = [:]
+    fields["nickname"] = "rex"
+    fields["subscribed"] = true
+    let body = try BaseApi.serializeBody(fields, contentType: "application/x-www-form-urlencoded")
+    #expect(String(data: body ?? Data(), encoding: .utf8) == "nickname=rex&subscribed=true")
+  }
+
   // bhv: serializationwire013
   @Test("form urlencoded body keeps a well formed surrogate pair")
   func testFormUrlencodedBodyKeepsAWellFormedSurrogatePair() throws {
@@ -4278,6 +4383,19 @@ func backchannelSignIn(
       "petStoreBearer": MockAuth(headers: ["Authorization": "Bearer scheme-level"])
     ])
     #expect(headers["Authorization"] == "Bearer scheme-level")
+  }
+
+  @Test(
+    "a scheme name equal to a built in member name such as toString resolves to no credential",
+    arguments: [
+      "constructor", "toString", "__proto__", "hasOwnProperty",
+    ])
+  func testASchemeNameEqualToABuiltInMemberNameSuchAsToStringResolvesToNoCredential(name: String) {
+    let api = BaseApi(
+      apiClient: MockApiClient(),
+      config: ConfigurationBuilder().baseURL("https://example.com").build(),
+      schemeAuthenticators: ["bearer": MockAuth(headers: ["Authorization": "Bearer t"])])
+    #expect(api.schemeAuthenticator([name]) == nil)
   }
 
   /* A requirement that names two schemes together sends both credentials. */
@@ -4670,8 +4788,8 @@ func backchannelSignIn(
   }
 
   // bhv: langswift904
-  @Test("a documented call that is refused gives a typed error body")
-  func testADocumentedCallThatIsRefusedGivesATypedErrorBody() async throws {
+  @Test("the error of a refused operation call decodes its body into the requested type")
+  func testTheErrorOfARefusedOperationCallDecodesItsBodyIntoTheRequestedType() async throws {
     let mockClient = MockApiClient()
     mockClient.responseStatusCode = 404
     mockClient.responseBody = "{\"message\":\"missing\"}"
@@ -4779,6 +4897,28 @@ func backchannelSignIn(
     #expect(
       mockClient.lastURL.isEmpty,
       "transport must NOT be called when a cookie value fails the RFC-6265 check")
+  }
+
+  @Test(
+    "a cookie value with a character outside the legal set is refused before any request",
+    arguments: ["a b", "a;b", "a,b", "a\"b", "a\\b", "café"])
+  func testACookieValueWithACharacterOutsideTheLegalSetIsRefusedBeforeAnyRequest(value: String)
+    async throws
+  {
+    let mockClient = MockApiClient()
+    let config = ConfigurationBuilder().baseURL("https://example.com").build()
+    let api = PetApi(apiClient: mockClient, config: config)
+
+    let error = await #expect(throws: ConfigurationException.self) {
+      try await api.deletePet(petId: 1, options: DeletePetOptions(apiKey: value))
+    }
+    guard case .invalidArgument(let reason)? = error else {
+      Issue.record(
+        "expected ConfigurationException.invalidArgument, got \(String(describing: error))")
+      return
+    }
+    #expect(reason.contains("6265"), "error must cite RFC 6265, got: \(reason)")
+    #expect(mockClient.lastURL.isEmpty)
   }
 
   // A clean cookie value passes the guard and the request is dispatched,
@@ -5179,8 +5319,8 @@ func backchannelSignIn(
   }
 
   // bhv: langswift012
-  @Test("a success response with an empty body and a status other than 200 has no data")
-  func testASuccessResponseWithAnEmptyBodyAndAStatusOtherThan200HasNoData() async throws {
+  @Test("a success response with an empty body returns no data for any success status")
+  func testASuccessResponseWithAnEmptyBodyReturnsNoDataForAnySuccessStatus() async throws {
     let mockClient = MockApiClient()
     mockClient.responseStatusCode = 201
     mockClient.responseBody = ""
@@ -5344,6 +5484,25 @@ func backchannelSignIn(
       _ = try await api.getInventory()
     }
     #expect(client.requests == 1)
+
+    let bearerClient = ScriptedApiClient(statuses: [401, 200])
+    let bearerApi = PetApi(
+      apiClient: bearerClient, config: config,
+      authenticator: try BearerAuthenticator(host: "https://example.com", token: "fixed"))
+    await #expect(throws: UnauthorizedException.self) {
+      _ = try await bearerApi.getPetById(petId: 1)
+    }
+    #expect(bearerClient.seenAuthorization.count == 1)
+
+    let keyClient = ScriptedApiClient(statuses: [401, 200])
+    let keyApi = PetApi(
+      apiClient: keyClient, config: config,
+      authenticator: try ApiKeyAuthenticator(
+        host: "https://example.com", keyParamName: "X-Key", apiKey: "fixed", location: .header))
+    await #expect(throws: UnauthorizedException.self) {
+      _ = try await keyApi.getPetById(petId: 1)
+    }
+    #expect(keyClient.seenAuthorization.count == 1)
   }
 
   /* A cookie value the caller has already percent-encoded is written as given, with no second encoding. */

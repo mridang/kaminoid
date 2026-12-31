@@ -34,6 +34,25 @@ class FakeOidcClient
   end
 end
 
+# Client whose token endpoint never answers; each code exchange that reaches it
+# is reported on the queue.
+class HangingTokenClient < FakeOidcClient
+  attr_reader :posted
+
+  def initialize(responses)
+    super
+    @posted = Queue.new
+  end
+
+  def send_request(method, url, headers, body, no_redirect: false)
+    if method == :post
+      @posted << true
+      sleep
+    end
+    super
+  end
+end
+
 # Client whose transport always fails, as when the endpoint is unreachable.
 class FailingOidcClient
   # With a discovery response the first request is answered, so a later one
@@ -261,6 +280,22 @@ describe Petstore::Client::Auth::OAuth::OpenIdConnectAuthenticator do
     _(token_request[:url]).must_equal 'https://auth.example.com/token'
     _(token_request[:body]).must_include 'grant_type=authorization_code'
     _(token_request[:body]).must_include 'code=oidc_code_123'
+  end
+
+  it 'the auth headers carry the bearer token after a code exchange' do
+    client = FakeOidcClient.new([discovery_response, token_response])
+    auth = Petstore::Client::Auth::OAuth::OpenIdConnectAuthenticator.new(
+      'https://api.example.com',
+      'https://auth.example.com/.well-known/openid-configuration',
+      'my_client_id',
+      'my_client_secret',
+      'https://app.example.com/callback',
+      %w[openid]
+    )
+    auth.api_client = client
+
+    auth.exchange_code('oidc-code')
+    _(auth.auth_headers['Authorization']).must_equal 'Bearer oidc_tok'
   end
 
   # bhv: authoidc013
@@ -756,6 +791,19 @@ describe Petstore::Client::Auth::OAuth::OpenIdConnectAuthenticator do
     assert_raises(Petstore::Client::Errors::InternalServerErrorException) { auth.auth_headers }
     _(auth.auth_headers['Authorization']).must_equal 'Bearer oidc_tok'
     _(discovery_requests(client).length).must_equal 3
+  end
+
+  it 'a cancelled code exchange keeps the discovery document for later calls' do
+    client = HangingTokenClient.new([discovery_response, discovery_response])
+    auth = oidc_authenticator(client)
+    auth.build_authorization_url
+
+    exchange = Thread.new { auth.exchange_code('oidc-code') }
+    client.posted.pop
+    exchange.kill.join
+
+    auth.build_authorization_url
+    _(discovery_requests(client).length).must_equal 1
   end
 
   # bhv: authoidc029

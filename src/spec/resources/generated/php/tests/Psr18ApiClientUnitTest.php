@@ -38,8 +38,20 @@ function newPsr18Client(StubPsr18Client $stub, ?TransportOptions $transport = nu
     return new Psr18ApiClient($stub, $factory, $factory, $transport);
 }
 
-test('a GET request is sent through the PSR 18 client and its response is returned to the caller', function (): void {
-    $stub = new StubPsr18Client(psr18Response(200, '{"method":"GET"}'));
+test('a supplied transport that does not follow redirects on its own is accepted', function (): void {
+    $supplied = new \Symfony\Component\HttpClient\Psr18Client(
+        new \Symfony\Component\HttpClient\MockHttpClient(new \Symfony\Component\HttpClient\Response\MockResponse('{}')),
+        new Psr17Factory(),
+        new Psr17Factory()
+    );
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    $client = new Psr18ApiClient($supplied, new Psr17Factory(), new Psr17Factory(), TransportOptions::builder()->build());
+
+    expect($client->sendRequest('GET', 'http://example.com/items', [], null)->statusCode)->toBe(200);
+});
+
+test('injected http client receives the request with sdk defaults applied', function (): void {
+    $stub = new StubPsr18Client(psr18Response(200, '{"method":"GET"}'), psr18Response(200, '{}'));
     $client = newPsr18Client($stub);
 
     $response = $client->sendRequest('GET', 'http://example.com/echo', [], null);
@@ -47,6 +59,11 @@ test('a GET request is sent through the PSR 18 client and its response is return
     expect($response->statusCode)->toBe(200);
     expect($response->body)->toContain('GET');
     expect($stub->requests[0]->getMethod())->toBe('GET');
+
+    $transport = (new TransportOptionsBuilder())->defaultHeader('X-Custom', 'custom-value')->build();
+    newPsr18Client($stub, $transport)->sendRequest('GET', 'http://example.com/test', [], null);
+
+    expect($stub->requests[1]->getHeaderLine('X-Custom'))->toBe('custom-value');
 })->group('langphp014');
 
 test('a json body is sent with its content type header set', function (): void {
@@ -117,16 +134,6 @@ test('default headers the caller supplies replace the SDK user agent and request
 
     expect($stub->requests[0]->getHeaderLine('X-Request-ID'))->toBe('caller-id');
 })->group('misc266');
-
-test('injected http client receives the request with sdk defaults applied', function (): void {
-    $stub = new StubPsr18Client(psr18Response(200, '{}'));
-    $transport = (new TransportOptionsBuilder())->defaultHeader('X-Custom', 'custom-value')->build();
-    $client = newPsr18Client($stub, $transport);
-
-    $client->sendRequest('GET', 'http://example.com/test', [], null);
-
-    expect($stub->requests[0]->getHeaderLine('X-Custom'))->toBe('custom-value');
-})->group('transport040');
 
 test('lets a caller header replace a default of another case', function (): void {
     $stub = new StubPsr18Client(psr18Response(200, '{}'));

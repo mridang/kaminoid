@@ -166,6 +166,22 @@ test('formats trace flags correctly on the active span', function (): void {
     });
 })->group('tracing004');
 
+test('an operation called with no active span sends no traceparent even with a propagator set', function (): void {
+    withTestTracing(function (InMemoryExporter $exporter, TracerProvider $tracerProvider): void {
+        $span = $tracerProvider->getTracer('trace-context-test')
+            ->spanBuilder('request')
+            ->startSpan();
+        $spanScope = $span->activate();
+        $spanScope->detach();
+        $span->end();
+
+        $headers = [];
+        TraceContextUtil::injectTraceContext($headers);
+
+        expect($headers)->not->toHaveKey('traceparent');
+    });
+});
+
 test('a trace propagator the caller registers injects trace context and keeps existing headers', function (): void {
     $propagator = new class implements TextMapPropagatorInterface {
         /** @param mixed $carrier */

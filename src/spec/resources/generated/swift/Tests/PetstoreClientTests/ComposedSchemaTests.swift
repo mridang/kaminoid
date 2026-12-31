@@ -14,6 +14,15 @@ import Testing
 
 @Suite final class ComposedSchemaTests {
 
+  @Test("a composed wrapper cannot be reassigned and equal wrappers hash equally")
+  func testAComposedWrapperCannotBeReassignedAndEqualWrappersHashEqually() throws {
+    let json = "{\"foodType\":\"dry\",\"weightKg\":2.5}"
+    let food = try JSONDecoder().decode(PetFood.self, from: Data(json.utf8))
+    let again = try JSONDecoder().decode(PetFood.self, from: Data(json.utf8))
+    #expect(food == again)
+    #expect(Set([food, again]).count == 1)
+  }
+
   // MARK: - oneOf with discriminator: PetFood
 
   // bhv: unions012
@@ -75,6 +84,30 @@ import Testing
     let tracing = try JSONDecoder().decode(TracingConfiguration.self, from: Data("{}".utf8))
 
     #expect(tracing.isTracingConfiguration2)
+  }
+
+  @Test("a discriminator set to null inside a variant payload is refused")
+  func testADiscriminatorSetToNullInsideAVariantPayloadIsRefused() {
+    #expect(throws: SerializationException.self) {
+      _ = try ObjectSerializer.deserialize("{\"foodType\":null,\"weightKg\":2.5}", as: DryFood.self)
+    }
+  }
+
+  @Test("a payload that breaks a variants schema is not accepted as that variant and fails")
+  func testAPayloadThatBreaksAVariantsSchemaIsNotAcceptedAsThatVariantAndFails() {
+    #expect(throws: SerializationException.self) {
+      _ = try ObjectSerializer.deserialize(
+        "{\"procedureName\":\"Spay\",\"durationMinutes\":\"forty-five\"}", as: PetTreatment.self)
+    }
+  }
+
+  @Test("a union wrapper written to JSON and read back holds the same variant")
+  func testAUnionWrapperWrittenToJSONAndReadBackHoldsTheSameVariant() throws {
+    let original = PetFood(WetFood(volumeMl: 400))
+    let wire = try JSONEncoder().encode(original)
+    let back = try JSONDecoder().decode(PetFood.self, from: wire)
+    #expect(back.isWetFood)
+    #expect(back.asWetFood?.volumeMl == 400)
   }
 
   // bhv: unions050
@@ -236,6 +269,21 @@ import Testing
     #expect(try ObjectSerializer.serialize(wet) == "{\"foodType\":\"wet\",\"volumeMl\":400}")
   }
 
+  @Test("a union wrapper built from a variant holds that exact variant")
+  func testAUnionWrapperBuiltFromAVariantHoldsThatExactVariant() throws {
+    let food = PetFood(DryFood(weightKg: 2.5))
+    #expect(food.actualInstance() is DryFood)
+    #expect(try ObjectSerializer.serialize(food) == "{\"foodType\":\"dry\",\"weightKg\":2.5}")
+  }
+
+  @Test("a status keyed result identifies the variant it holds through its typed accessors")
+  func testAStatusKeyedResultIdentifiesTheVariantItHoldsThroughItsTypedAccessors() {
+    let reservation = ReserveStockResponse.fromReservation(
+      Reservation(reservationId: 1, quantity: 2))
+    #expect(reservation.isReservation)
+    #expect(reservation.asReservationReceipt == nil)
+  }
+
   /* A oneOf wrapper's typed accessor returns the variant it holds and nothing for the other one. */
   // bhv: unions034
   @Test("a one Of wrappers typed accessor returns the held variant and nothing for the other")
@@ -291,6 +339,14 @@ import Testing
       #"["aGk=","aGk="]"#, as: SetPetAvatarThumbnailRequest.self)
     #expect(many?.asDataList == [Data("hi".utf8), Data("hi".utf8)])
     #expect(many?.asData == nil)
+  }
+
+  @Test("decoding a union value that matches none of its candidates raises a serialization error")
+  func testDecodingAUnionValueThatMatchesNoneOfItsCandidatesRaisesASerializationError() {
+    #expect(throws: SerializationException.self) {
+      _ = try ObjectSerializer.deserialize(
+        #"{"unexpected":"shape"}"#, as: SetPetAvatarThumbnailRequest.self)
+    }
   }
 
   // MARK: - allOf with a discriminator: Vehicle and Shape
@@ -360,6 +416,12 @@ import Testing
 
   // MARK: - anyOf without discriminator: PetTreatment
 
+  @Test("strings in a merged anyOf variant are written verbatim without HTML escaping")
+  func testStringsInAMergedAnyOfVariantAreWrittenVerbatimWithoutHTMLEscaping() throws {
+    let treatment = try #require(PetTreatment([Medication(drugName: "a<b>&c")]))
+    #expect(try ObjectSerializer.serialize(treatment) == "{\"drugName\":\"a<b>&c\"}")
+  }
+
   // bhv: unions014
   @Test("an anyOf value with a medication payload decodes to its medication variant")
   func testAnAnyofValueWithAMedicationPayloadDecodesToItsMedicationVariant() throws {
@@ -400,6 +462,16 @@ import Testing
     #expect(throws: (any Error).self) {
       try JSONDecoder().decode(PetTreatment.self, from: jsonData)
     }
+  }
+
+  @Test("an anyOf keeps every variant that decodes even when no key matches")
+  func testAnAnyOfKeepsEveryVariantThatDecodesEvenWhenNoKeyMatches() throws {
+    let value = try JSONDecoder().decode(
+      Model2faSettingsValueValue.self, from: Data("{\"unrelated\":1}".utf8))
+    let instances = value.matchedInstances()
+    #expect(instances.count == 2)
+    #expect(instances.first is Note)
+    #expect(instances.last is Tagged)
   }
 
   /* An anyOf wrapper has typed is and as members, like a oneOf one: a variant
@@ -514,6 +586,21 @@ import Testing
     #expect(decoded.hashValue == built.hashValue)
   }
 
+  @Test(
+    "an anyOf value with two matching variants equals one built from a single variant with the same json"
+  )
+  func testAnAnyOfValueWithTwoMatchingVariantsEqualsOneBuiltFromASingleVariantWithTheSameJSON()
+    throws
+  {
+    let surgery = Surgery(procedureName: "Spay", durationMinutes: 45)
+    let twice = try #require(PetTreatment([surgery, surgery]))
+    let once = try #require(PetTreatment([surgery]))
+    #expect(twice == once)
+    #expect(twice.hashValue == once.hashValue)
+    let other = try #require(PetTreatment([Surgery(procedureName: "Neuter", durationMinutes: 45)]))
+    #expect(twice != other)
+  }
+
   // bhv: merged093
   @Test(
     "a missing discriminator and an unknown discriminator value are each refused with one message naming the model"
@@ -560,6 +647,13 @@ import Testing
     }
   }
 
+  @Test("a union wrapper built from its second variant holds that exact value")
+  func testAUnionWrapperBuiltFromItsSecondVariantHoldsThatExactValue() {
+    let parts = [Data("a".utf8), Data("b".utf8)]
+    let request = SetPetAvatarThumbnailRequest(parts)
+    #expect(request.actualInstance(as: [Data].self) == parts)
+  }
+
   // bhv: unions042
   @Test("a union wrapper built with no variant holds no instance so every is accessor is false")
   func testAUnionWrapperBuiltWithNoVariantHoldsNoInstanceSoEveryIsAccessorIsFalse() {
@@ -585,8 +679,8 @@ import Testing
 
   /* A wrapper built from a value that is not one of its variants is refused, as one built from none is. */
   // bhv: langswift107
-  @Test("a union built from a value that is not one of its variants is nil")
-  func testAUnionBuiltFromAValueThatIsNotOneOfItsVariantsIsNil() {
+  @Test("a union given a value outside its variants is refused")
+  func testAUnionGivenAValueOutsideItsVariantsIsRefused() {
     #expect(PetTreatment(["kibble"]) == nil)
     #expect(PetTreatment([Medication(drugName: "Amoxicillin"), "kibble"]) == nil)
   }
@@ -610,6 +704,17 @@ import Testing
     #expect(!json.contains("from-medication"))
     // `notes` appears exactly once — no duplicate key.
     #expect(json.components(separatedBy: "\"notes\"").count == 2)
+  }
+
+  @Test("an anyOf keeps its variants in declaration order and not in alphabetical order")
+  func testAnAnyOfKeepsItsVariantsInDeclarationOrderAndNotInAlphabeticalOrder() throws {
+    let json = Data("{\"drugName\":\"Amoxicillin\",\"procedureName\":\"Spay\"}".utf8)
+    let declared = try JSONDecoder().decode(TreatmentRecord.self, from: json)
+    #expect(declared.matchedInstances()[0] is Surgery)
+    #expect(declared.matchedInstances()[1] is Medication)
+    let alphabetical = try JSONDecoder().decode(PetTreatment.self, from: json)
+    #expect(alphabetical.matchedInstances()[0] is Medication)
+    #expect(alphabetical.matchedInstances()[1] is Surgery)
   }
 
   /// TreatmentRecord declares the same members as PetTreatment in the other
@@ -799,8 +904,8 @@ import Testing
   }
 
   // bhv: langswift019
-  @Test("a type erased value holding a dictionary compares and hashes independently of key order")
-  func testATypeErasedValueHoldingADictionaryComparesAndHashesIndependentlyOfKeyOrder() {
+  @Test("dictionaries with the same entries in another key order compare and hash equal")
+  func testDictionariesWithTheSameEntriesInAnotherKeyOrderCompareAndHashEqual() {
     let a = AnyCodable(["k": 1, "s": "v"])
     let b = AnyCodable(["s": "v", "k": 1])
     let c = AnyCodable(["k": 2, "s": "v"])
@@ -935,6 +1040,26 @@ import Testing
     #expect(decoded == built)
   }
 
+  @Test("two unions of bytes decoded from the same json are equal and hash equally")
+  func testTwoUnionsOfBytesDecodedFromTheSameJsonAreEqualAndHashEqually() throws {
+    let json = Data("\"AQID\"".utf8)
+    let first = try JSONDecoder().decode(SetPetAvatarThumbnailRequest.self, from: json)
+    let second = try JSONDecoder().decode(SetPetAvatarThumbnailRequest.self, from: json)
+
+    #expect(first == second)
+    #expect(first.hashValue == second.hashValue)
+  }
+
+  @Test("two unions of a list of bytes decoded from the same json are equal and hash equally")
+  func testTwoUnionsOfAListOfBytesDecodedFromTheSameJsonAreEqualAndHashEqually() throws {
+    let json = Data("[\"AQI=\",\"AwQ=\"]".utf8)
+    let first = try JSONDecoder().decode(SetPetAvatarThumbnailRequest.self, from: json)
+    let second = try JSONDecoder().decode(SetPetAvatarThumbnailRequest.self, from: json)
+
+    #expect(first == second)
+    #expect(first.hashValue == second.hashValue)
+  }
+
   /* When a payload matches several variants of an anyOf composite, each matching variant reports itself as matched and keeps its value, while non-matching variants report nil. */
   // bhv: unions046
   @Test("when a payload matches several any Of variants each matching variant reports itself")
@@ -949,5 +1074,24 @@ import Testing
       PetTreatment.self, from: Data("{\"drugName\":\"Amoxicillin\"}".utf8))
     #expect(medicationOnly.asMedication != nil)
     #expect(medicationOnly.asSurgery == nil)
+  }
+
+  /* Two variants of one type each get their own numbered factory and accessor. */
+  @Test("two union variants of the same type each have their own factory and accessor")
+  func testTwoUnionVariantsOfTheSameTypeEachHaveTheirOwnFactoryAndAccessor() throws {
+    let code = IdOrCode.fromString2("a1")
+
+    #expect(code.isString2)
+    #expect(code.asString2 == "a1")
+    #expect(code == IdOrCode.fromString("a1"))
+    #expect(DossierSeconds.fromDouble2(45.0).asDouble2 == 45.0)
+  }
+
+  /* A union of variants whose only properties are numeric additional properties serializes as one JSON object. */
+  @Test("a union of variants with only numeric additional properties serializes as a JSON object")
+  func testAUnionOfVariantsWithOnlyNumericAdditionalPropertiesSerializesAsAJSONObject() throws {
+    let choice = try #require(SlotChoice2([AnyCodable(["0": "x"]), AnyCodable(["1": "y"])]))
+
+    #expect(try ObjectSerializer.serialize(choice) == "{\"0\":\"x\",\"1\":\"y\"}")
   }
 }

@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -512,3 +513,14 @@ func TestConfiguration_PassingNullToTheBuilderClearsTheCallHook(t *testing.T) {
 	}
 }
 
+// The builder takes a CallHook, so the compiler refuses a value that has no Start method.
+func TestConfiguration_TheConfigurationBuilderRefusesACallHookThatCannotStartACall(t *testing.T) {
+	t.Parallel()
+	accepted := reflect.TypeOf((*{{packageName}}.ConfigurationBuilder).CallHook).In(1)
+	if accepted != reflect.TypeFor[{{packageName}}.CallHook]() {
+		t.Fatalf("expected the builder to take a CallHook, got %s", accepted)
+	}
+	if _, ok := accepted.MethodByName("Start"); !ok || reflect.TypeFor[struct{}]().AssignableTo(accepted) {
+		t.Errorf("expected a value without a Start method to be refused by %s", accepted)
+	}
+}

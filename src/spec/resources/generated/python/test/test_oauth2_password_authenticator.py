@@ -233,7 +233,9 @@ class TestOAuth2PasswordAuthenticator:
 
 class TestOAuth2PasswordRequiredConfiguration:
     @pytest.mark.bhv("langpython106")
-    def test_omitting_the_token_url_username_and_password_raises(self) -> None:
+    def test_a_password_authenticator_refuses_a_missing_token_url_username_or_password(
+        self,
+    ) -> None:
         with pytest.raises(TypeError) as exc_info:
             cast(Any, OAuth2PasswordAuthenticator)(
                 "https://api.example.com", "my_client_id", "my_client_secret"
@@ -241,9 +243,6 @@ class TestOAuth2PasswordRequiredConfiguration:
         assert str(exc_info.value).endswith(
             "missing 3 required positional arguments: 'token_url', 'username', and 'password'"
         )
-
-    @pytest.mark.bhv("langpython107")
-    def test_omitting_only_the_password_raises(self) -> None:
         with pytest.raises(TypeError) as exc_info:
             cast(Any, OAuth2PasswordAuthenticator)(
                 "https://api.example.com",
@@ -259,7 +258,7 @@ class TestOAuth2PasswordRequiredConfiguration:
 
 class TestOAuth2PasswordImmutability:
     @pytest.mark.bhv("langpython104")
-    def test_credentials_cannot_be_reassigned(self) -> None:
+    def test_the_credentials_of_an_authenticator_cannot_be_reassigned(self) -> None:
         auth = _create_authenticator()
 
         with pytest.raises(dataclasses.FrozenInstanceError):

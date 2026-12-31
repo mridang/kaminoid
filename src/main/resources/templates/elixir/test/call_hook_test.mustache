@@ -79,11 +79,7 @@ defmodule {{moduleName}}.CallHookTest do
 
     assert_received {:outcome, %{{moduleName}}.CallOutcome{status_code: 0, headers: nil, error: ^refusal, duration: %Duration{second: 0}}}
     assert events() == [started: :a, started: :b, started: :refusing, finished: :b, finished: :a]
-  end
 
-
-  @tag bhv: "langelixir098"
-  test "a later hook that exits or throws from start is reported to the observers as a tagged tuple" do
     chained = {{moduleName}}.CallHook.chain([hook(:a, %{watch: true}), hook(:exiting, %{start_exits: :shutdown})])
 
     assert catch_exit({{moduleName}}.CallHook.start_one(chained, info(), %{})) == :shutdown
@@ -94,6 +90,7 @@ defmodule {{moduleName}}.CallHookTest do
     assert catch_throw({{moduleName}}.CallHook.start_one(chained, info(), %{})) == :boom
     assert_received {:outcome, %{{moduleName}}.CallOutcome{status_code: 0, error: {:throw, :boom}}}
   end
+
 
   @tag bhv: "hooks024"
   test "a hook sees the headers as edited by the hooks before it" do
@@ -212,6 +209,20 @@ defmodule {{moduleName}}.CallHookTest do
     assert events() == [{:started, :a}, {:started, :b}]
   end
 
+  test "a call hook chain refuses a null hook list" do
+    assert_raise FunctionClauseError, fn -> {{moduleName}}.CallHook.chain(nil) end
+  end
+
+  test "a chain of call hooks is itself a call hook" do
+    chained = {{moduleName}}.CallHook.chain([hook(:a), hook(:b)])
+    {module, _hooks} = chained
+
+    Code.ensure_loaded!(module)
+    assert function_exported?(module, :start, 3)
+    assert function_exported?(module, :finish, 2)
+    assert {%{"X-Order" => "ab"}, _observer} = {{moduleName}}.CallHook.start_one(chained, info(), %{})
+  end
+
   @tag bhv: "merged029"
   test "a chain of no hooks does nothing" do
     {module, hooks} = {{moduleName}}.CallHook.chain([])
@@ -219,5 +230,33 @@ defmodule {{moduleName}}.CallHookTest do
 
     assert module.start(info(), headers, hooks) == {headers, nil}
     assert events() == []
+  end
+
+  test "the call information and the outcome given to a call hook cannot be changed" do
+    given = %{{moduleName}}.CallInfo{
+      operation_id: "getItem",
+      method: "GET",
+      url_template: "/items/{id}",
+      url: "https://api.example.com/items/7",
+      server_address: "api.example.com",
+      clock: {{moduleName}}.Clock.System
+    }
+
+    # An update makes a new struct; the one the hook was given keeps every value.
+    assert %{given | operation_id: "other"}.operation_id == "other"
+    assert given.operation_id == "getItem"
+    assert given.method == "GET"
+    assert given.url_template == "/items/{id}"
+    assert given.url == "https://api.example.com/items/7"
+    assert given.server_address == "api.example.com"
+    assert given.clock == {{moduleName}}.Clock.System
+
+    outcome = %{{moduleName}}.CallOutcome{status_code: 200, headers: %{}, duration: %Duration{microsecond: {250_000, 6}}}
+
+    assert %{outcome | status_code: 500}.status_code == 500
+    assert outcome.status_code == 200
+    assert outcome.headers == %{}
+    assert outcome.error == nil
+    assert outcome.duration == %Duration{microsecond: {250_000, 6}}
   end
 end

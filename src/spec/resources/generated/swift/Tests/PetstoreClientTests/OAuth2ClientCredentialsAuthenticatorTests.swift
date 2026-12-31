@@ -181,6 +181,12 @@ import Testing
       #expect(try await auth.authHeaders() == ["Authorization": "Bearer tok2"])
       #expect(client.responses.isEmpty)
     }
+    for text in ["3600.", ".5", "1e3", "-1", "0x10", "NaN", ""] {
+      #expect(OAuth2TokenManager.parseExpiresIn(text) == 0, "\(text)")
+    }
+    #expect(OAuth2TokenManager.parseExpiresIn("3600") == 3600)
+    #expect(OAuth2TokenManager.parseExpiresIn("3600.5") == 3600)
+    #expect(OAuth2TokenManager.parseExpiresIn(" 12 ") == 12)
   }
 
   // bhv: authoauthtwoclientcred008
@@ -333,6 +339,23 @@ import Testing
     #expect(error?.rawBody == "internal error")
   }
 
+  @Test(
+    "a non success token response surfaces as an oauth server error with its status and raw body")
+  func testANonSuccessTokenResponseSurfacesAsAnOAuthServerErrorWithItsStatusAndRawBody() async {
+    let client = MockApiClient()
+    client.responses.append(makeResponse(body: "oops", statusCode: 500))
+
+    let auth = createAuthenticator()
+    auth.setApiClient(client)
+
+    let error = await #expect(throws: OAuth2ServerException.self) {
+      _ = try await auth.authHeaders()
+    }
+    #expect(error?.statusCode == 500)
+    #expect(error?.code == nil)
+    #expect(error?.rawBody == "oops")
+  }
+
   /* RFC 6749 section 2.3.1: only letters, digits and - . _ ~ stay literal
    * in the Basic credentials, and * ! ' ( ) are percent-encoded. */
   // bhv: authoauthtwoclientcred001
@@ -423,6 +446,16 @@ import Testing
     #expect(
       String(describing: auth)
         == "MachineAuthClientCredentialsAuthenticator(host: https://api.example.com, clientID: cid, clientSecret: ***, tokenURL: https://auth.example.com/oauth/token, scopes: [\"pets:read\", \"pets:write\"], clientAuthMethod: \(ClientAuthMethod.body))"
+    )
+  }
+
+  @Test("the scheme wrapper sends the declared scopes to the declared token url")
+  func testTheSchemeWrapperSendsTheDeclaredScopesToTheDeclaredTokenUrl() throws {
+    let auth = try MachineAuthClientCredentialsAuthenticator(
+      host: "https://api.example.com", clientId: "my-client-id", clientSecret: "my-client-secret")
+    #expect(
+      String(describing: auth)
+        == "MachineAuthClientCredentialsAuthenticator(host: https://api.example.com, clientID: my-client-id, clientSecret: ***, tokenURL: https://auth.example.com/oauth/token, scopes: [\"pets:read\", \"pets:write\"], clientAuthMethod: \(ClientAuthMethod.body))"
     )
   }
 

@@ -91,7 +91,7 @@ describe Petstore::Client::Auth::BasicAuthenticator do
   end
 
   # bhv: langruby020
-  it 'each validation rejection names the offending part' do
+  it 'a refused basic credential names the username or password in its error' do
     # @type var cases: Hash[untyped, String]
     cases = {
       ["alice\r\n", 's3cret'] => 'Basic auth username must not contain CR, LF, or NUL characters',

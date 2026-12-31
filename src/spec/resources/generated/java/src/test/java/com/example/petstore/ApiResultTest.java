@@ -99,6 +99,36 @@ class ApiResultTest {
   }
 
   @Test
+  @DisplayName("an API result exposes the deserialized model as its data")
+  void anApiResultExposesTheDeserializedModelAsItsData() {
+    record Payload(int id, String name) {}
+
+    ApiResult<Payload> result =
+        new ApiResult<>(
+            201,
+            new Payload(7, "rex"),
+            "",
+            ApiHttpResponse.ResponseHeaders.of(
+                Map.of("Location", java.util.List.of("/resources/7"))));
+
+    assertEquals(201, result.statusCode());
+    Payload data = java.util.Objects.requireNonNull(result.data());
+    assertEquals(7, data.id());
+    assertEquals("rex", data.name());
+    assertEquals("/resources/7", result.headers().firstValue("Location").orElse(null));
+  }
+
+  @Test
+  @DisplayName("a result built without headers has an empty header collection")
+  void resultBuiltWithoutHeadersHasAnEmptyHeaderCollection() {
+    ApiResult<String> result =
+        new ApiResult<>(200, null, "", ApiHttpResponse.ResponseHeaders.empty());
+
+    assertEquals(ApiHttpResponse.ResponseHeaders.of(Map.of()), result.headers());
+    assertTrue(result.headers().isEmpty());
+  }
+
+  @Test
   @Tag("results006")
   @DisplayName("the headers of an API result are a read only copy taken when the result is built")
   void theHeadersOfAnAPIResultAreAReadOnlyCopyTakenWhenTheResultIsBuilt() {
@@ -134,5 +164,20 @@ class ApiResultTest {
       int modifiers = ApiResult.class.getDeclaredField(component.getName()).getModifiers();
       assertTrue(java.lang.reflect.Modifier.isFinal(modifiers), component.getName());
     }
+  }
+
+  @Test
+  @DisplayName("building a result leaves the caller's own header map unchanged")
+  void buildingAResultLeavesTheCallersOwnHeaderMapUnchanged() {
+    Map<String, java.util.List<String>> headers = new java.util.HashMap<>();
+    headers.put("Content-Type", java.util.List.of("application/json"));
+
+    ApiResult<String> result =
+        new ApiResult<>(200, null, "", ApiHttpResponse.ResponseHeaders.of(headers));
+
+    assertEquals(Map.of("Content-Type", java.util.List.of("application/json")), headers);
+    headers.put("X-Added", java.util.List.of("1"));
+    assertEquals("application/json", result.headers().firstValue("content-type").orElse(null));
+    assertNull(result.headers().firstValue("x-added").orElse(null));
   }
 }

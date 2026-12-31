@@ -38,9 +38,43 @@ class HeaderSelectorTest {
     headerSelector = new HeaderSelector();
   }
 
+  @Test
+  @DisplayName("the internal helper types are hidden from the public documentation")
+  void theInternalHelperTypesAreHiddenFromThePublicDocumentation() throws ClassNotFoundException {
+    for (String helper :
+        new String[] {
+          "com.example.petstore.api.HeaderSelector",
+          "com.example.petstore.api.ValueSerializer",
+          "com.example.petstore.EventStream"
+        }) {
+      assertFalse(
+          java.lang.reflect.Modifier.isPublic(Class.forName(helper).getModifiers()), helper);
+    }
+  }
+
   @Nested
   @DisplayName("isJsonMime")
   class IsJsonMimeTests {
+
+    @Test
+    @DisplayName("JSON media types are recognised and other media types are not")
+    void jsonMediaTypesAreRecognisedAndOtherMediaTypesAreNot() {
+      assertTrue(headerSelector.isJsonMime("application/json"));
+      assertTrue(headerSelector.isJsonMime("application/json; charset=utf-8"));
+      assertTrue(headerSelector.isJsonMime("application/vnd.api+json"));
+      assertTrue(headerSelector.isJsonMime("application/hal+json"));
+      assertFalse(headerSelector.isJsonMime("application/xml"));
+      assertFalse(headerSelector.isJsonMime("text/plain"));
+      assertFalse(headerSelector.isJsonMime(""));
+      assertFalse(headerSelector.isJsonMime("application/octet-stream"));
+    }
+
+    @Test
+    @DisplayName("a media type is matched without its parameters and in any letter case")
+    void aMediaTypeIsMatchedWithoutItsParametersAndInAnyLetterCase() {
+      assertTrue(headerSelector.isJsonMime("APPLICATION/JSON ; charset=utf-8"));
+      assertFalse(headerSelector.isJsonMime("TEXT/PLAIN ; charset=utf-8"));
+    }
 
     @Test
     @Tag("headers020")

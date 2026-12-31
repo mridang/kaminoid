@@ -118,8 +118,14 @@ afterAll(async () => {
 });
 
 describe("StoreApi", () => {
+  test("an API group can be constructed with no arguments", () => {
+    const api = new StoreApi();
+
+    expect(api).toBeInstanceOf(StoreApi);
+  });
+
   // bhv: langnode213
-  test("a plain number query parameter is an exact Decimal", () => {
+  test("an exact decimal query parameter is written with every digit", () => {
     const options: GetAdoptionOptions = {
       maxFee: new Decimal("10.12345678901234567890123"),
     };
@@ -416,6 +422,15 @@ describe("StoreApi nested container deserialization", () => {
       [3, 4],
     ]);
     expect(typeof result[0]![0]).toBe("number");
+  });
+
+  test("a nested array response with an element of the wrong type raises a serialization error", async () => {
+    for (const body of ['[[1,"2"]]', "[[1.5]]", "[[null]]"]) {
+      const mockApi = createMockServer(200, "application/json", body);
+      await expect(mockApi.getMatrix()).rejects.toBeInstanceOf(
+        SerializationException,
+      );
+    }
   });
 
   // bhv: merged180
@@ -731,6 +746,17 @@ describe("StoreApi content-encoded query parameters", () => {
     ]);
   });
 
+  test("a query array with unique items is sent as one key value pair per item", async () => {
+    const url = await captureRequest((s) =>
+      s.searchStore({ labels: new Set(["red", "blue"]) }),
+    );
+
+    expect(url.split("?")[1]!.split("&").sort()).toEqual([
+      "labels=blue",
+      "labels=red",
+    ]);
+  });
+
   // bhv: misc241
   test("a time of day in a query keeps non zero milliseconds and drops finer precision", async () => {
     for (const [time, expected] of [
@@ -1043,9 +1069,67 @@ describe("StoreApi operation without parameters or security", () => {
     ).rejects.toBeInstanceOf(InternalServerErrorException);
     expect(seen).toEqual(["1"]);
   });
+
+  test("a per call options object carries the call settings and no authenticator", async () => {
+    const seen: Array<Record<string, string | string[] | undefined>> = [];
+    const serverUrl = mount((req, res) => {
+      seen.push(req.headers);
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end("{}");
+    });
+    const mockApi = new StoreApi(
+      new DefaultApiClient(TransportOptions.builder().maxRetries(0).build()),
+      Configuration.builder().baseUrl(serverUrl).build(),
+    );
+    const options = {
+      timeout: 2500,
+      headers: { "X-Tenant": "a" },
+      maxRetries: 0,
+    };
+
+    expect(options.timeout).toBe(2500);
+    expect(Object.keys(options).sort()).toEqual([
+      "headers",
+      "maxRetries",
+      "timeout",
+    ]);
+    await mockApi.getInventory(options);
+    expect(seen[0]?.["x-tenant"]).toBe("a");
+    expect(seen[0]?.["authorization"]).toBeUndefined();
+  });
 });
 
 describe("StoreApi misc behaviours", () => {
+  test("an operation with no parameters is called without any argument", async () => {
+    const result = await api.getInventory();
+    expect(typeof result).toBe("object");
+    expect(result).not.toBeNull();
+  });
+
+  test("a null required argument is refused by name before the request is sent", async () => {
+    const recorded: unknown[] = [];
+    const client = {
+      sendRequest: async (...args: unknown[]) => {
+        recorded.push(args);
+        return {
+          statusCode: 200,
+          body: "{}",
+          headers: new ResponseHeaders({ "content-type": "application/json" }),
+        };
+      },
+    } as unknown as ApiClient;
+
+    const error = await new StoreApi(client, config)
+      .createAccount(null as never)
+      .catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(TypeError);
+    expect((error as Error).message).toBe(
+      "Missing the required parameter 'account' when calling StoreApi.createAccount",
+    );
+    expect(recorded).toHaveLength(0);
+  });
+
   // bhv: misc011
   test("an options object for an operation with no parameters accepts timeout headers and retries", async () => {
     const result = await api.getInventory({

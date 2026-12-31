@@ -276,6 +276,17 @@ class ApiKeyAuthenticatorTest {
     }
 
     @Test
+    @DisplayName("generated scheme wrappers emit their key at their declared location only")
+    fun generatedSchemeWrappersEmitTheirKeyAtTheirDeclaredLocationOnly() =
+        runBlocking {
+            val query = ApiKeyQueryAuthenticator("https://api.example.com", "k1")
+
+            assertEquals(mapOf("api_key" to "k1"), query.getQueryParams())
+            assertTrue(query.getAuthHeaders().isEmpty())
+            assertTrue(query.getCookieParams().isEmpty())
+        }
+
+    @Test
     @Tag("authapikey007")
     @DisplayName("generated scheme wrappers emit their key at their spec location")
     fun generatedSchemeWrappersEmitTheirKeyAtTheirSpecLocation() =
@@ -410,6 +421,19 @@ class ApiKeyAuthenticatorTest {
     }
 
     @Test
+    @DisplayName("the environment variable is read once at construction")
+    fun theEnvironmentVariableIsReadOnceAtConstruction() {
+        val env = mutableMapOf("SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY" to "first")
+        val headers =
+            withEnvironment(env) {
+                val auth = ApiKeyHeaderAuthenticator("https://api.example.com")
+                env["SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY"] = "second"
+                runBlocking { auth.getAuthHeaders() }
+            }
+        assertEquals("first", headers["X-API-Key"])
+    }
+
+    @Test
     @Tag("authscheme005")
     @DisplayName("the api key header scheme treats an empty variable as unset and names it")
     fun theApiKeyHeaderSchemeTreatsAnEmptyVariableAsUnsetAndNamesIt() {
@@ -470,6 +494,30 @@ class ApiKeyAuthenticatorTest {
                     ApiKeyAuthenticator("https://api.example.com", "X-API-Key", "explicit", ApiKeyLocation.HEADER)
                 }
             assertEquals("explicit", explicit.getAuthHeaders()["X-API-Key"])
+        }
+
+    @Test
+    @DisplayName("an explicit API key wins over the environment variable and a key provider can supply the key")
+    fun anExplicitAPIKeyWinsOverTheEnvironmentVariableAndAKeyProviderCanSupplyTheKey() =
+        runBlocking {
+            val fromEnvironment =
+                withEnvironment(mapOf("SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY" to "from-environment")) {
+                    ApiKeyAuthenticator("https://api.example.com", "X-API-Key", "explicit", ApiKeyLocation.HEADER)
+                }
+            assertEquals("explicit", fromEnvironment.getAuthHeaders()["X-API-Key"])
+            val implicit =
+                withEnvironment(mapOf("SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY" to "from-environment")) {
+                    ApiKeyAuthenticator("https://api.example.com", "X-API-Key", location = ApiKeyLocation.HEADER)
+                }
+            assertEquals("from-environment", implicit.getAuthHeaders()["X-API-Key"])
+            val provided =
+                ApiKeyAuthenticator(
+                    "https://api.example.com",
+                    "api_key",
+                    location = ApiKeyLocation.QUERY,
+                    apiKeyProvider = { "from-provider" },
+                )
+            assertEquals("from-provider", provided.getQueryParams()["api_key"])
         }
 
     @Test

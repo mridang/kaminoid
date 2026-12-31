@@ -1,5 +1,5 @@
 import logging
-from dataclasses import replace
+from dataclasses import FrozenInstanceError, replace
 from datetime import timedelta
 from typing import Optional
 
@@ -122,6 +122,27 @@ class TestChain:
             * 2
         )
 
+        exit_log = _Log()
+        shutdown = SystemExit("shutdown")
+
+        class Exiting:
+            def start(
+                self, info: CallInfo, headers: dict[str, str]
+            ) -> Optional[CallObserver]:
+                raise shutdown
+
+        exiting = chain(_Hook("a", exit_log), Exiting(), _Hook("c", exit_log))
+        with pytest.raises(SystemExit) as exited:
+            exiting.start(_INFO, {})
+
+        assert exited.value is shutdown
+        assert exit_log.events == ["start a", "finish a"]
+        assert exit_log.outcomes == [
+            CallOutcome(
+                status_code=0, headers=None, error=shutdown, duration=timedelta()
+            )
+        ]
+
     @pytest.mark.bhv("hooks024")
     def test_a_hook_sees_the_headers_as_edited_by_the_hooks_before_it(self) -> None:
         seen: dict[str, str] = {}
@@ -150,7 +171,7 @@ class TestChain:
         assert chain().start(_INFO, {}) is None
 
     @pytest.mark.bhv("langpython041")
-    def test_a_chain_is_a_call_hook(self) -> None:
+    def test_a_chain_of_call_hooks_is_itself_a_call_hook(self) -> None:
         assert isinstance(chain(), CallHook)
 
     @pytest.mark.bhv("merged069")
@@ -197,6 +218,42 @@ class TestCallOutcome:
         assert outcome.headers is not None
         assert outcome.headers.get("x-mixed") == "v"
         assert isinstance(outcome.headers, ResponseHeaders)
+
+    def test_the_call_information_and_the_outcome_given_to_a_call_hook_cannot_be_changed(
+        self,
+    ) -> None:
+        clock = SystemClock()
+        info = CallInfo(
+            operation_id="getItem",
+            method="GET",
+            url_template="/items/{id}",
+            url="https://api.example.com/items/7",
+            server_address="api.example.com",
+            clock=clock,
+        )
+        outcome = CallOutcome(
+            status_code=200,
+            headers=ResponseHeaders(),
+            error=None,
+            duration=timedelta(seconds=0.25),
+        )
+
+        with pytest.raises(FrozenInstanceError):
+            info.method = "POST"  # type: ignore[misc]
+        with pytest.raises(FrozenInstanceError):
+            outcome.status_code = 500  # type: ignore[misc]
+
+        assert info.operation_id == "getItem"
+        assert info.method == "GET"
+        assert info.url_template == "/items/{id}"
+        assert info.url == "https://api.example.com/items/7"
+        assert info.server_address == "api.example.com"
+        assert info.clock is clock
+        assert outcome.status_code == 200
+        assert outcome.headers is not None
+        assert len(outcome.headers) == 0
+        assert outcome.error is None
+        assert outcome.duration == timedelta(seconds=0.25)
 
 
 class _RecordingHandler(logging.Handler):

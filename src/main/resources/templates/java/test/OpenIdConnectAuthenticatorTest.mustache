@@ -195,8 +195,8 @@ class OpenIdConnectAuthenticatorTest {
 
     @Test
     @Tag("authoidc055")
-    @DisplayName("a discovery request answered with a 503 is sent again under the transport retry settings, and the authorization url is then built")
-    void discoveryRequestAnsweredWithA503IsSentAgainUnderTheTransportRetrySettingsAndTheAuthorizationUrlIsThenBuilt() throws Exception {
+    @DisplayName("a discovery request answered with a service unavailable status is sent again under the transport retry settings")
+    void aDiscoveryRequestAnsweredWithAServiceUnavailableStatusIsSentAgainUnderTheTransportRetrySettings() throws Exception {
         java.util.concurrent.atomic.AtomicInteger sent = new java.util.concurrent.atomic.AtomicInteger();
         com.sun.net.httpserver.HttpServer server =
                 com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), 0), 0);
@@ -276,6 +276,31 @@ class OpenIdConnectAuthenticatorTest {
             calls.count++;
             if (calls.count == 1) {
                 return new ApiHttpResponse(200, DISCOVERY_RESPONSE, ApiHttpResponse.ResponseHeaders.empty());
+            }
+            return new ApiHttpResponse(200,
+                    "{\"access_token\":\"oidc-tok\",\"expires_in\":3600}", ApiHttpResponse.ResponseHeaders.empty());
+        };
+
+        OpenIdConnectAuthenticator auth = createAuthenticator();
+        auth.setApiClient(client);
+
+        auth.exchangeCode("oidc-code");
+        Map<String, String> headers = auth.getAuthHeaders();
+
+        assertEquals("Bearer oidc-tok", headers.get("Authorization"));
+    }
+
+    @Test
+    @DisplayName("the auth headers carry the bearer token after a code exchange")
+    void theAuthHeadersCarryTheBearerTokenAfterACodeExchange() {
+        var calls = new Object() { int count = 0; };
+        ApiClient client = (method, url, headers, body) -> {
+            calls.count++;
+            if (calls.count == 1) {
+                return new ApiHttpResponse(200, "{\"issuer\":\"https://auth.example.com\","
+                        + "\"authorization_endpoint\":\"https://auth.example.com/authorize\","
+                        + "\"token_endpoint\":\"https://auth.example.com/token\"}",
+                        ApiHttpResponse.ResponseHeaders.empty());
             }
             return new ApiHttpResponse(200,
                     "{\"access_token\":\"oidc-tok\",\"expires_in\":3600}", ApiHttpResponse.ResponseHeaders.empty());
@@ -426,6 +451,17 @@ class OpenIdConnectAuthenticatorTest {
         auth.setApiClient(client);
 
         assertTrue(auth.buildAuthorizationUrl(null).startsWith("http://localhost:8080/authorize?"));
+        ApiClient clearText = (method, url, headers, body) ->
+                new ApiHttpResponse(200,
+                        "{\"issuer\":\"https://auth.example.com\",\"authorization_endpoint\":\"http://auth.example.com/authorize\","
+                                + "\"token_endpoint\":\"https://auth.example.com/token\"}",
+                        ApiHttpResponse.ResponseHeaders.empty());
+        OpenIdConnectAuthenticator refusing = createAuthenticator();
+        refusing.setApiClient(clearText);
+
+        SerializationException ex = assertThrowsExactly(
+                SerializationException.class, () -> refusing.buildAuthorizationUrl(null));
+        assertEquals("OIDC discovery document 'authorization_endpoint' must be an https URL", ex.getMessage());
     }
 
     @Test
@@ -1341,6 +1377,114 @@ class OpenIdConnectAuthenticatorTest {
         }
         firstCaller.join();
         waiter.join();
+    }
+
+    @Test
+    @Timeout(60)
+    @DisplayName("a call waiting for discovery leaves when its own cancellation fires")
+    void aCallWaitingForDiscoveryLeavesWhenItsOwnCancellationFires() throws InterruptedException {
+        CountDownLatch entered = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        ApiClient client = (method, url, headers, body) -> {
+            entered.countDown();
+            try {
+                release.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            return new ApiHttpResponse(200, DISCOVERY_RESPONSE, ApiHttpResponse.ResponseHeaders.empty());
+        };
+        OpenIdConnectAuthenticator auth = createAuthenticator();
+        auth.setApiClient(client);
+
+        Thread firstCaller = new Thread(() -> auth.buildAuthorizationUrl(null));
+        java.util.concurrent.atomic.AtomicReference<Throwable> failure =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        Thread waiter = new Thread(() -> {
+            try {
+                auth.buildAuthorizationUrl(null);
+            } catch (Throwable t) {
+                failure.set(t);
+            }
+        });
+        firstCaller.start();
+        try {
+            assertTrue(entered.await(10, TimeUnit.SECONDS), "discovery must reach the discovery endpoint");
+            waiter.start();
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+            while (waiter.getState() != Thread.State.WAITING && System.nanoTime() < deadline) {
+                Thread.sleep(1);
+            }
+            waiter.interrupt();
+            waiter.join(TimeUnit.SECONDS.toMillis(10));
+            assertFalse(waiter.isAlive(), "the waiting call must leave once its own cancellation fires");
+            assertInstanceOf(java.util.concurrent.CancellationException.class, failure.get());
+        } finally {
+            release.countDown();
+        }
+        firstCaller.join();
+    }
+
+    @Test
+    @DisplayName("a cancelled code exchange keeps the discovery document for later calls")
+    void aCancelledCodeExchangeKeepsTheDiscoveryDocumentForLaterCalls() throws InterruptedException {
+        var gets = new java.util.concurrent.atomic.AtomicInteger(0);
+        CountDownLatch posted = new CountDownLatch(1);
+        ApiClient client = (method, url, headers, body) -> {
+            if ("POST".equals(method)) {
+                posted.countDown();
+                try {
+                    Thread.sleep(60_000);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                return new ApiHttpResponse(500, "", ApiHttpResponse.ResponseHeaders.empty());
+            }
+            gets.incrementAndGet();
+            return new ApiHttpResponse(200, DISCOVERY_RESPONSE, ApiHttpResponse.ResponseHeaders.empty());
+        };
+        OpenIdConnectAuthenticator auth = createAuthenticator();
+        auth.setApiClient(client);
+        auth.buildAuthorizationUrl(null);
+
+        Thread exchange = new Thread(() -> {
+            try {
+                auth.exchangeCode("oidc-code");
+            } catch (RuntimeException expected) {
+                assertNotNull(expected);
+            }
+        });
+        exchange.start();
+        assertTrue(posted.await(10, TimeUnit.SECONDS), "the code exchange must reach the token endpoint");
+        exchange.interrupt();
+        exchange.join(TimeUnit.SECONDS.toMillis(10));
+        assertFalse(exchange.isAlive(), "the cancelled exchange must end");
+
+        assertTrue(auth.buildAuthorizationUrl(null).startsWith("https://auth.example.com/authorize?"));
+        assertEquals(1, gets.get());
+    }
+
+    @Test
+    @DisplayName("the OpenID Connect authenticator is safe under concurrent use")
+    void theOpenIdConnectAuthenticatorIsSafeUnderConcurrentUse() throws Exception {
+        ApiClient client = (method, url, headers, body) ->
+                new ApiHttpResponse(200, DISCOVERY_RESPONSE, ApiHttpResponse.ResponseHeaders.empty());
+        OpenIdConnectAuthenticator auth = createAuthenticator();
+        auth.setApiClient(client);
+
+        java.util.concurrent.ExecutorService pool =
+                java.util.concurrent.Executors.newFixedThreadPool(8);
+        try {
+            List<java.util.concurrent.Future<String>> results = new java.util.ArrayList<>();
+            for (int i = 0; i < 32; i++) {
+                results.add(pool.submit(() -> auth.buildAuthorizationUrl(null)));
+            }
+            for (java.util.concurrent.Future<String> result : results) {
+                assertTrue(result.get().startsWith("https://auth.example.com/authorize?"));
+            }
+        } finally {
+            pool.shutdownNow();
+        }
     }
 
     @Test

@@ -190,7 +190,7 @@ mod tests {
 
     #[test]
     /* bhv: langrust012 */
-    fn an_optional_map_of_byte_arrays_is_written_with_its_keys_in_ascending_order_when_present() {
+    fn an_optional_map_of_byte_arrays_is_written_with_its_keys_in_ascending_order() {
         let json = serde_json::to_string(&Optional {
             blobs: Some(blobs()),
         })

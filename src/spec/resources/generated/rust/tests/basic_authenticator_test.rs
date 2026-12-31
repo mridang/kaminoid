@@ -209,6 +209,25 @@ fn a_credential_refused_at_construction_names_whether_the_username_or_password_i
     );
 }
 
+#[test]
+fn a_refused_basic_credential_names_the_username_or_password_in_its_error() {
+    assert_rejected_at_construction(
+        "alice\r\n",
+        "s3cret",
+        "Basic auth username must not contain CR, LF, or NUL characters",
+    );
+    assert_rejected_at_construction(
+        "ali:ce",
+        "s3cret",
+        "Basic auth username must not contain ':' (RFC 7617 §2)",
+    );
+    assert_rejected_at_construction(
+        "alice",
+        "s3c\nret",
+        "Basic auth password must not contain CR, LF, or NUL characters",
+    );
+}
+
 /// A colon separates user id from password in the Basic credential, so a username holding one is refused.
 #[test]
 /* bhv: auth036 */

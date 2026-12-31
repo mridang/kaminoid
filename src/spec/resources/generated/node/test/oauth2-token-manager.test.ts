@@ -525,6 +525,13 @@ describe("OAuth2TokenManager", () => {
     await padded.getAccessToken("https://auth.example.com/token", grant);
     await padded.getAccessToken("https://auth.example.com/token", grant);
     expect(mockClient.callCount).toBe(1);
+
+    for (const text of ["3600.", ".5", "1e3", "-1", "0x10", "NaN", ""]) {
+      expect(OAuth2TokenManager.parseExpiresIn(text)).toBe(0);
+    }
+    expect(OAuth2TokenManager.parseExpiresIn("3600")).toBe(3600);
+    expect(OAuth2TokenManager.parseExpiresIn("3600.5")).toBe(3600);
+    expect(OAuth2TokenManager.parseExpiresIn(" 12 ")).toBe(12);
   });
 
   // bhv: auth057
@@ -1010,33 +1017,6 @@ describe("OAuth2TokenManager", () => {
     expect(bodies).toHaveLength(2);
   });
 
-  // bhv: langnode092
-  test("the token request is form encoded and asks for JSON", async () => {
-    for (const [, params] of [
-      ["authorization_code", { grant_type: "authorization_code", code: "abc" }],
-      ["client_credentials", { grant_type: "client_credentials" }],
-      [
-        "password",
-        { grant_type: "password", username: "user", password: "pass" },
-      ],
-    ] as const) {
-      mockClient.responseBody = JSON.stringify({
-        access_token: "tok",
-        expires_in: 3600,
-      });
-
-      await tokenManager.getAccessToken(
-        "https://auth.example.com/token",
-        params,
-      );
-
-      expect(mockClient.lastHeaders["Content-Type"]).toBe(
-        "application/x-www-form-urlencoded",
-      );
-      expect(mockClient.lastHeaders["Accept"]).toBe("application/json");
-    }
-  });
-
   // bhv: authoauthtwotokenmgr035
   test("token request is a form post accepting json", async () => {
     const headers: Array<Record<string, string>> = [];
@@ -1076,6 +1056,28 @@ describe("OAuth2TokenManager", () => {
       "application/x-www-form-urlencoded",
     );
     expect(headers[1]!["Accept"]).toBe("application/json");
+
+    const grants: Array<Record<string, string>> = [
+      { grant_type: "authorization_code", code: "abc" },
+      { grant_type: "client_credentials" },
+      { grant_type: "password", username: "user", password: "pass" },
+    ];
+    for (const params of grants) {
+      mockClient.responseBody = JSON.stringify({
+        access_token: "tok",
+        expires_in: 3600,
+      });
+
+      await tokenManager.getAccessToken(
+        "https://auth.example.com/token",
+        params,
+      );
+
+      expect(mockClient.lastHeaders["Content-Type"]).toBe(
+        "application/x-www-form-urlencoded",
+      );
+      expect(mockClient.lastHeaders["Accept"]).toBe("application/json");
+    }
   });
 
   // bhv: authoauthtwotokenmgr016
@@ -1537,6 +1539,35 @@ describe("OAuth2TokenManager", () => {
     }
 
     expect(served).toEqual(["tok1", "tok1", "tok2", "tok2"]);
+  });
+
+  test("dropping a refused access token never holds up other calls while a token request is running", async () => {
+    let answer!: (response: ApiHttpResponse) => void;
+    let networkCalls = 0;
+    const manager = new OAuth2TokenManager();
+    manager.setApiClient({
+      sendRequest: () => {
+        networkCalls++;
+        return new Promise<ApiHttpResponse>((resolve) => {
+          answer = resolve;
+        });
+      },
+    });
+
+    const running = manager.getAccessToken("https://auth.example.com/token", {
+      grant_type: "client_credentials",
+    });
+    await new Promise((resolve) => setImmediate(resolve));
+    // The token request is answered only after the drop has returned, so a drop that waited for it would hang.
+    manager.invalidateRefusedToken("refused");
+    answer({
+      statusCode: 200,
+      body: JSON.stringify({ access_token: "renewed" }),
+      headers: new ResponseHeaders({ "content-type": "application/json" }),
+    });
+
+    expect(await running).toBe("renewed");
+    expect(networkCalls).toBe(1);
   });
 
   // bhv: authoauthtwotokenmgr027

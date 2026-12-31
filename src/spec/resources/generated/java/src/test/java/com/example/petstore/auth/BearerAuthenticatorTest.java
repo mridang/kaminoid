@@ -438,4 +438,14 @@ class BearerAuthenticatorTest {
         new BearerAuthenticator("https://api.example.com", () -> "sync-token");
     assertEquals("Bearer sync-token", auth.getAuthHeaders().get("Authorization"));
   }
+
+  @Test
+  @DisplayName("a generic authenticator without credentials ignores the environment and fails")
+  void aGenericAuthenticatorWithoutCredentialsIgnoresTheEnvironmentAndFails() {
+    IllegalArgumentException ex =
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> new BearerAuthenticator("https://api.example.com", (String) null));
+    assertEquals("Bearer token must not be empty", ex.getMessage());
+  }
 }

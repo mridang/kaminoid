@@ -16,6 +16,72 @@ public sealed class SchemeAuthenticatorTest
 
     private static readonly {{builtin.Uri}} ExplicitUri = new("https://explicit.example.com/callback");
 
+    [Fact(DisplayName = "every generated scheme authenticator can be loaded from the package")]
+    public void EveryGeneratedSchemeAuthenticatorCanBeLoadedFromThePackage()
+    {
+        var authenticators = typeof({{packageName}}.Auth.BaseAuthenticator).Assembly
+            .GetExportedTypes()
+            .Where(type => type != typeof({{packageName}}.Auth.BaseAuthenticator)
+                && type.IsAssignableTo(typeof({{packageName}}.Auth.BaseAuthenticator)))
+            .ToList();
+
+        Assert.NotEmpty(authenticators);
+    }
+
+    [Fact(DisplayName = "scheme authenticators accept the same arguments as their base authenticators")]
+    public void SchemeAuthenticatorsAcceptTheSameArgumentsAsTheirBaseAuthenticators()
+    {
+        {{builtin.Type}}[] basic = [typeof(string), typeof(string), typeof(string)];
+        {{builtin.Type}}[] bearer = [typeof(string), typeof(string)];
+        {{builtin.Type}}[] provider = [typeof(string), typeof(Func<CancellationToken, {{builtin.Task}}<string>>)];
+
+        Assert.NotNull(typeof({{packageName}}.Auth.BasicAuthenticator).GetConstructor(basic));
+        Assert.NotNull(typeof({{packageName}}.Auth.BearerAuthenticator).GetConstructor(bearer));
+        Assert.NotNull(typeof({{packageName}}.Auth.BearerAuthenticator).GetConstructor(provider));
+{{#schemeAuthTests}}
+{{#csBasics}}
+        Assert.NotNull(typeof({{qualifiedAuthenticator}}).GetConstructor(basic));
+{{/csBasics}}
+{{#csBearers}}
+        Assert.NotNull(typeof({{qualifiedAuthenticator}}).GetConstructor(bearer));
+        Assert.NotNull(typeof({{qualifiedAuthenticator}}).GetConstructor(provider));
+{{/csBearers}}
+{{/schemeAuthTests}}
+    }
+
+    [Fact(DisplayName = "every scheme authenticator is exported from the package entry point and builds on its base authenticator")]
+    public void EverySchemeAuthenticatorIsExportedFromThePackageEntryPointAndBuildsOnItsBaseAuthenticator()
+    {
+{{#schemeAuthTests}}
+        Assert.True(typeof({{qualifiedAuthenticator}}).IsPublic);
+        Assert.True(typeof({{qualifiedAuthenticator}}).IsAssignableTo(typeof({{packageName}}.Auth.BaseAuthenticator)));
+{{#csApiKeys}}
+        Assert.Equal(typeof({{packageName}}.Auth.ApiKeyAuthenticator), typeof({{qualifiedAuthenticator}}).BaseType);
+{{/csApiKeys}}
+{{#csBasics}}
+        Assert.Equal(typeof({{packageName}}.Auth.BasicAuthenticator), typeof({{qualifiedAuthenticator}}).BaseType);
+{{/csBasics}}
+{{#csBearers}}
+        Assert.Equal(typeof({{packageName}}.Auth.BearerAuthenticator), typeof({{qualifiedAuthenticator}}).BaseType);
+{{/csBearers}}
+{{#csDigestSchemes}}
+        Assert.Equal(typeof({{packageName}}.Auth.DigestAuthenticator), typeof({{qualifiedAuthenticator}}).BaseType);
+{{/csDigestSchemes}}
+{{#csPasswordFlows}}
+        Assert.Equal(typeof({{packageName}}.Auth.OAuth.OAuth2PasswordAuthenticator), typeof({{qualifiedAuthenticator}}).BaseType);
+{{/csPasswordFlows}}
+{{#csClientCredentialsFlows}}
+        Assert.Equal(typeof({{packageName}}.Auth.OAuth.OAuth2ClientCredentialsAuthenticator), typeof({{qualifiedAuthenticator}}).BaseType);
+{{/csClientCredentialsFlows}}
+{{#csAuthorizationCodeFlows}}
+        Assert.Equal(typeof({{packageName}}.Auth.OAuth.OAuth2AuthorizationCodeAuthenticator), typeof({{qualifiedAuthenticator}}).BaseType);
+{{/csAuthorizationCodeFlows}}
+{{#csImplicitFlows}}
+        Assert.Equal(typeof({{packageName}}.Auth.OAuth.OAuth2ImplicitAuthenticator), typeof({{qualifiedAuthenticator}}).BaseType);
+{{/csImplicitFlows}}
+{{/schemeAuthTests}}
+    }
+
     private static string EnvValue(string field)
     {
         return field == "redirectUri" ? "https://env.example.com/callback" : "env-" + field;
@@ -128,6 +194,49 @@ public sealed class SchemeAuthenticatorTest
 {{/schemeAuthTests}}
     }
 
+    [Fact(DisplayName = "an explicit API key wins over the environment variable and a key provider can supply the key")]
+    public void AnExplicitAPIKeyWinsOverTheEnvironmentVariableAndAKeyProviderCanSupplyTheKey()
+    {
+{{#schemeAuthTests}}
+{{#csApiKeys}}
+        WithEnvironment(Complete({{className}}Variables, {{className}}Fields), () =>
+        {
+            var fromEnvironment = new {{qualifiedAuthenticator}}(Host);
+            Assert.Contains(EnvValue("apiKey"), Carried(fromEnvironment));
+
+            var explicitKey = new {{qualifiedAuthenticator}}(Host, ExplicitValue("apiKey"));
+            Assert.Contains(ExplicitValue("apiKey"), Carried(explicitKey));
+        });
+{{/csApiKeys}}
+{{/schemeAuthTests}}
+        var provided = new {{packageName}}.Auth.ApiKeyAuthenticator(
+            Host, "api_key", _ => {{builtin.Task}}.FromResult("from-provider"), {{packageName}}.Auth.ApiKeyLocation.Query);
+        Assert.Equal("from-provider", provided.GetQueryParams()["api_key"]);
+    }
+
+    [Fact(DisplayName = "a generic authenticator without credentials ignores the environment and fails")]
+    public void AGenericAuthenticatorWithoutCredentialsIgnoresTheEnvironmentAndFails()
+    {
+{{#schemeAuthTests}}
+{{#csBasics}}
+        WithEnvironment(Complete({{className}}Variables, {{className}}Fields), () =>
+        {
+            var ex = Assert.Throws<ArgumentException>(
+                () => new {{packageName}}.Auth.BasicAuthenticator(Host, string.Empty, string.Empty));
+            Assert.StartsWith("Basic auth username must not be empty", ex.Message, StringComparison.Ordinal);
+        });
+{{/csBasics}}
+{{#csBearers}}
+        WithEnvironment(Complete({{className}}Variables, {{className}}Fields), () =>
+        {
+            var ex = Assert.Throws<ArgumentException>(
+                () => new {{packageName}}.Auth.BearerAuthenticator(Host, string.Empty));
+            Assert.StartsWith("Bearer token must not be empty", ex.Message, StringComparison.Ordinal);
+        });
+{{/csBearers}}
+{{/schemeAuthTests}}
+    }
+
     [Fact(DisplayName = "generated API key scheme wrappers mask the key in their debug output")]
     [Trait("bhv", "authapikey025")]
     public void GeneratedAPIKeySchemeWrappersMaskTheKeyInTheirDebugOutput()
@@ -139,6 +248,30 @@ public sealed class SchemeAuthenticatorTest
             Assert.DoesNotContain(ExplicitValue("apiKey"), masked.ToString(), StringComparison.Ordinal);
         }
 {{/csApiKeys}}
+{{/schemeAuthTests}}
+    }
+
+    [Fact(DisplayName = "the text form of each generated authenticator names its own type")]
+    public void TheTextFormOfEachGeneratedAuthenticatorNamesItsOwnType()
+    {
+{{#schemeAuthTests}}
+        WithEnvironment(Complete({{className}}Variables, {{className}}Fields), () =>
+            Assert.StartsWith("{{className}}(", new {{qualifiedAuthenticator}}(Host).ToString(), StringComparison.Ordinal));
+{{/schemeAuthTests}}
+    }
+
+    [Fact(DisplayName = "a scheme authenticator fails at construction naming its variable when it is empty")]
+    public void ASchemeAuthenticatorFailsAtConstructionNamingItsVariableWhenItIsEmpty()
+    {
+{{#schemeAuthTests}}
+        foreach (string variable in {{className}}Variables)
+        {
+            WithEnvironment(Complete({{className}}Variables, {{className}}Fields, variable, ""), () =>
+            {
+                var ex = Assert.Throws<InvalidOperationException>(() => new {{qualifiedAuthenticator}}(Host));
+                Assert.Contains(variable, ex.Message, StringComparison.Ordinal);
+            });
+        }
 {{/schemeAuthTests}}
     }
 
@@ -252,8 +385,8 @@ public sealed class SchemeAuthenticatorTest
     [Trait("bhv", "authbearer025")]
     public async {{builtin.Task}} TheEnvironmentVariableIsReadOnceAtConstruction()
     {
-    {{#schemeAuthTests}}
-    {{#csBearers}}
+{{#schemeAuthTests}}
+{{#csBearers}}
         foreach (string variable in {{className}}Variables)
         {
             var previous = {{{builtin.Environment}}}.GetEnvironmentVariable(variable);
@@ -270,8 +403,8 @@ public sealed class SchemeAuthenticatorTest
                 {{{builtin.Environment}}}.SetEnvironmentVariable(variable, previous);
             }
         }
-    {{/csBearers}}
-    {{/schemeAuthTests}}
+{{/csBearers}}
+{{/schemeAuthTests}}
     }
 
 {{#schemeAuthTests}}
@@ -280,6 +413,29 @@ public sealed class SchemeAuthenticatorTest
 
     private static readonly string[] {{className}}Fields = [{{{fieldNames}}}];
 {{/schemeAuthTests}}
+
+    [Fact(DisplayName = "a bearer scheme wrapper uses a passed token provider even when the environment holds a token")]
+    public void ABearerSchemeWrapperUsesAPassedTokenProviderEvenWhenTheEnvironmentHoldsAToken()
+    {
+{{#schemeAuthTests}}
+{{#csBearers}}
+        foreach (string variable in {{className}}Variables)
+        {
+            WithEnvironment(Complete({{className}}Variables, {{className}}Fields, variable, ""), () =>
+            {
+                var auth = new {{qualifiedAuthenticator}}(Host, _ => {{builtin.Task}}.FromResult("from-provider"));
+                Assert.Equal("Bearer from-provider", auth.GetAuthHeaders()["Authorization"]);
+            });
+
+            WithEnvironment(Complete({{className}}Variables, {{className}}Fields, variable, "from-env"), () =>
+            {
+                var auth = new {{qualifiedAuthenticator}}(Host, _ => {{builtin.Task}}.FromResult("from-provider"));
+                Assert.Equal("Bearer from-provider", auth.GetAuthHeaders()["Authorization"]);
+            });
+        }
+{{/csBearers}}
+{{/schemeAuthTests}}
+    }
 
     [Fact(DisplayName = "basic credentials are read from the environment when none are passed")]
     [Trait("bhv", "authbasic001")]
@@ -620,6 +776,21 @@ public sealed class SchemeAuthenticatorTest
         {
             Assert.Contains({{builtin.Uri}}.EscapeDataString(scope), client.LastBody!, StringComparison.Ordinal);
         }
+    }
+
+    [Fact(DisplayName = "each credential field takes its passed value or else its own environment variable")]
+    public async {{builtin.Task}} {{className}}EachCredentialFieldTakesItsPassedValueOrElseItsOwnEnvironmentVariable()
+    {
+        var client = new CapturingTokenClient();
+        {{qualifiedAuthenticator}} auth = null!;
+        WithEnvironment(Complete({{className}}Variables, {{className}}Fields), () =>
+            auth = new {{qualifiedAuthenticator}}(Host, username: ExplicitValue("username")));
+        auth.SetApiClient(client);
+
+        await auth.GetAuthHeadersAsync(TestContext.Current.CancellationToken);
+
+        Assert.Contains("username=" + ExplicitValue("username"), client.LastBody!, StringComparison.Ordinal);
+        Assert.Contains("password=" + EnvValue("password"), client.LastBody!, StringComparison.Ordinal);
     }
 {{/csPasswordFlows}}
 {{#csClientCredentialsFlows}}

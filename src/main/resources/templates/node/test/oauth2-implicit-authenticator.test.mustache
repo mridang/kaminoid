@@ -90,7 +90,7 @@ describe('OAuth2ImplicitAuthenticator', () => {
   });
 
   // bhv: langnode091
-  test('set access token rejects a token containing a forbidden character', () => {
+  test('an access token with a character outside printable ASCII is refused when it is set', () => {
     for (const [, token] of [
     ['CR/LF', 'abc\r\nInjected: yes'],
     ['LF', 'abc\ndef'],

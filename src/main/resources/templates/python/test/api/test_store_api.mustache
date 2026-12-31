@@ -9,6 +9,7 @@ from typing import Any, Dict
 from {{packageName}}.api_http_response import ApiHttpResponse, ResponseHeaders
 from {{packageName}}.secret_string import {{secretTypeName}}
 from {{packageName}}.api.options.create_account_options import CreateAccountOptions
+from {{packageName}}.api.options.get_inventory_options import GetInventoryOptions
 from {{packageName}}.api.options.get_by_swatch_options import GetBySwatchOptions
 from {{packageName}}.api.options.get_order_by_tracking_id_options import GetOrderByTrackingIdOptions
 from {{packageName}}.api.options.get_memo_response_headers import GetMemoResponseHeaders
@@ -54,6 +55,11 @@ class TestStoreApi:
             .build()
         self.api = StoreApi(config=config)
 
+    def test_an_api_group_can_be_constructed_with_no_arguments(self) -> None:
+        api = StoreApi()
+
+        assert isinstance(api, StoreApi)
+
     @pytest.mark.bhv("operations102")
     async def test_getting_the_inventory_returns_the_counts_by_status(self) -> None:
         result = await self.api.get_inventory()
@@ -64,6 +70,14 @@ class TestStoreApi:
     async def test_an_operation_with_no_parameters_can_be_called_with_no_argument_and_returns_its_result(self, mount: Any) -> None:
         api = _create_mock_server(mount, 200, 'application/json', '{"available":3}')
         assert await api.get_inventory() == {'available': 3}
+
+    async def test_a_per_call_options_object_carries_the_call_settings_and_no_authenticator(self) -> None:
+        options = GetInventoryOptions(timeout=2500, headers={'X-Tenant': 'a'}, max_retries=0)
+
+        assert options.timeout == 2500
+        assert options.headers == {'X-Tenant': 'a'}
+        assert options.max_retries == 0
+        assert not hasattr(options, 'auth')
 
     @pytest.mark.bhv("operations117")
     async def test_placing_an_order_returns_the_placed_order(self) -> None:
@@ -155,16 +169,31 @@ class TestStoreApi:
         ):
             await api.create_account(missing)
 
+    async def test_a_null_required_argument_is_refused_by_name_before_the_request_is_sent(self) -> None:
+        client = _RecordingApiClient()
+        api = StoreApi(api_client=client, config=Configuration(base_url='http://localhost'))
+        missing: Any = None
+
+        with pytest.raises(
+            ValueError,
+            match="Missing the required parameter 'account' when calling StoreApi.create_account",
+        ):
+            await api.create_account(missing)
+
+        assert client.calls == 0
+
 
 class _RecordingApiClient:
     """In-memory transport that records the outbound request."""
 
     def __init__(self) -> None:
+        self.calls = 0
         self.headers: Dict[str, str] = {}
         self.body: Any = None
         self.reply = '{}'
 
     def send_request(self, method: str, url: str, headers: Dict[str, str], body: Any = None, no_redirect: bool = False, *, no_default_headers: bool = False) -> ApiHttpResponse:
+        self.calls += 1
         self.headers = headers
         self.body = body
         return ApiHttpResponse(status_code=200, body=self.reply, headers=ResponseHeaders({'content-type': 'application/json'}))
@@ -585,6 +614,13 @@ class TestStoreApiFixtureOperations:
         assert result == [[1, 2], [3]]
         assert all(isinstance(number, int) for row in result for number in row)
 
+    @pytest.mark.parametrize('body', ['[[1,"2"]]', '[[1.5]]', '[[null]]'])
+    async def test_a_nested_array_response_with_an_element_of_the_wrong_type_raises_a_serialization_error(self, mount: Any, body: str) -> None:
+        api, _ = _recording_server(mount, body)
+
+        with pytest.raises(SerializationException):
+            await api.get_matrix()
+
     @pytest.mark.bhv("operations120")
     async def test_reserve_stock_decodes_a_201_body_as_the_new_receipt(self, mount: Any) -> None:
         api = _create_mock_server(
@@ -664,6 +700,13 @@ class TestStoreApiContentParameters:
         await api.search_store(SearchStoreOptions(labels={'red'}, at=dt.time(10, 30)))
 
         assert list(parse_qs(urlsplit(seen['path']).query).keys()) == ['labels', 'at']
+
+    async def test_a_query_array_with_unique_items_is_sent_as_one_key_value_pair_per_item(self, mount: Any) -> None:
+        api, seen = _recording_server(mount, '[]')
+
+        await api.search_store(SearchStoreOptions(labels={'red', 'blue'}))
+
+        assert sorted(urlsplit(seen['path']).query.split('&')) == ['labels=blue', 'labels=red']
 
     @pytest.mark.bhv("operations097")
     async def test_content_json_query_param_is_the_object_serializer_output(self, mount: Any) -> None:
