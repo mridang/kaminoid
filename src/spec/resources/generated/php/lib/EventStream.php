@@ -332,10 +332,15 @@ final class EventStream
      *
      * @throws \LengthException when the line is longer than the limit
      * @throws NetworkException  when the body fails or stalls
-     * @throws \RuntimeException when the stream was closed by the caller
      */
     public function readLine(): ?string
     {
+        if (!$this->source->isReadable()) {
+            /* The caller closed the stream: the iteration ends, with no more items. */
+            $this->ended = true;
+
+            return null;
+        }
         $line = '';
         $any = false;
         while (true) {
@@ -387,7 +392,6 @@ final class EventStream
      *
      * @throws \LengthException when a line or the data of an event is longer than the limit
      * @throws NetworkException  when the body fails or stalls
-     * @throws \RuntimeException when the stream was closed by the caller
      */
     public function nextEvent(): ?ServerSentEvent
     {

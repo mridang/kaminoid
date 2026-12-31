@@ -1556,6 +1556,7 @@ langphp970 | Every way to create a client takes the default query parameters
 langphp971 | A form field that is not valid UTF-8 is refused with the serialization error before the request is sent.
 langphp972 | The text form of a page shows its item count and status and never its items, cursor or body.
 langphp973 | A number and a boolean sent as text/plain are written in their canonical text.
+langphp974 | Reading an event stream that the caller closed ends it with no more items and raises nothing.
 langpython001 | Operation prose reaches the docstring verbatim.
 langpython002 | Path parameter doc carries the required label.
 langpython003 | Every constructor chains the given cause.
