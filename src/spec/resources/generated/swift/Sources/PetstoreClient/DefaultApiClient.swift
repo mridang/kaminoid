@@ -1270,9 +1270,8 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
     let respHeaders = DefaultApiClient.lowercasedHeaders(of: httpResponse)
 
     /* Defend against a `Content-Encoding` lie WITHOUT mistaking a
-       normal, already-decompressed response for one.
-    
-       URLSession transparently decompresses an encoding it negotiated, but
+       normal, already-decompressed response for one. */
+    /* URLSession transparently decompresses an encoding it negotiated, but
        the two platforms differ in what they leave behind. On Apple it strips
        the `Content-Encoding` header after decoding; on Linux,
        swift-corelibs-foundation (libcurl) decompresses the body in place but
@@ -1280,9 +1279,8 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
        `Content-Encoding: gzip` header does NOT imply the body is still
        compressed — on Linux it is the normal case for every gzip response.
        Throwing on the mere presence of the header (the previous heuristic)
-       rejected every normal Linux response, which was wrong.
-    
-       Instead, mirror node's robust approach: only treat the body as still
+       rejected every normal Linux response, which was wrong. */
+    /* Instead, mirror node's robust approach: only treat the body as still
        encoded when the BYTES actually begin with the codec's magic number
        (gzip = 0x1F 0x8B). If the magic is present the body really was not
        decoded, so we gunzip it ourselves; a decode failure (advertised gzip
@@ -1290,9 +1288,8 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
        uniform ApiException rather than silent corrupt passthrough. If the magic
        is absent the body was already decompressed (or is plaintext) and is
        passed through untouched — never throwing on a body that lacks the
-       compression signature, which is what fixes the regression.
-    
-       A caller who explicitly set `Accept-Encoding` has opted to receive and
+       compression signature, which is what fixes the regression. */
+    /* A caller who explicitly set `Accept-Encoding` has opted to receive and
        decode the encoded bytes itself, so we leave its body completely
        alone (no magic-byte inspection, no decode). */
     let residualEncoding =

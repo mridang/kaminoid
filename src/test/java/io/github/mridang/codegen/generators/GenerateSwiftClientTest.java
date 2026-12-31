@@ -6,7 +6,9 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.ResourceAccessMode;
@@ -54,6 +56,42 @@ class GenerateSwiftClientTest {
         .as("deprecated query param `status` must be marked deprecated in the Options struct")
         .contains("@available(*, deprecated, message: \"This parameter is deprecated.\")")
         .contains("public let status: String?");
+  }
+
+  /**
+   * No line of generated Swift may end in whitespace. swift-format indents the blank lines of a
+   * multi-line block comment, and the 6.4 formatter reports that as {@code
+   * [TrailingWhitespace]} (the 6.2 formatter that formats the goldens accepts it), so a template
+   * comment must never contain a blank line: one block comment per paragraph instead.
+   *
+   * <p>Reads the committed golden, so it fails until the goldens are regenerated after a template
+   * edit, and needs no Docker.
+   */
+  @Test
+  @ResourceLock(value = "generated-swift", mode = ResourceAccessMode.READ)
+  void generatedSwiftHasNoTrailingWhitespace() throws IOException {
+    final List<String> offenders;
+    try (Stream<Path> walk = Files.walk(OUTPUT_DIR)) {
+      offenders =
+          walk.filter(Files::isRegularFile)
+              .filter(p -> p.toString().endsWith(".swift"))
+              .filter(p -> !p.toString().contains("/.build/"))
+              .flatMap(
+                  p -> {
+                    try {
+                      final List<String> lines = Files.readAllLines(p);
+                      return java.util.stream.IntStream.range(0, lines.size())
+                          .filter(i -> lines.get(i).matches(".*[ \\t]+$"))
+                          .mapToObj(i -> OUTPUT_DIR.relativize(p) + ":" + (i + 1));
+                    } catch (IOException e) {
+                      throw new java.io.UncheckedIOException(e);
+                    }
+                  })
+              .collect(Collectors.toList());
+    }
+    assertThat(offenders)
+        .as("generated Swift lines that end in whitespace (a blank line inside a block comment?)")
+        .isEmpty();
   }
 
   /**

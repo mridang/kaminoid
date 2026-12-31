@@ -1518,9 +1518,8 @@ public class BaseApi: @unchecked Sendable {
                    String `response.body`, so decode it back to the original bytes
                    here (mirroring the other SDKs). Fall back to the raw utf8 bytes
                    if the body isn't valid base64 (e.g. a server that wrote raw
-                   bytes), so we never lose the payload.
-
-                   A `format: byte` response carried as `application/json` is NOT
+                   bytes), so we never lose the payload. */
+                /* A `format: byte` response carried as `application/json` is NOT
                    handled here — it is a JSON string literal (`"dGVzdC1pbWFnZQ=="`)
                    and must be JSON-parsed before base64-decoding. That case falls
                    through to the JSON branch below, where Foundation's JSONDecoder
