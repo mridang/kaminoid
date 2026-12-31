@@ -267,6 +267,93 @@ var fake = new Authenticator() {
 var client = new {{clientClassName}}(fake);
 ```
 
+Stubbing the transport so that every call receives a canned response:
+
+```java file
+import {{invokerPackage}}.{{clientClassName}};
+import {{invokerPackage}}.TransportOptions;
+import {{invokerPackage}}.auth.Authenticator;
+import java.net.CookieHandler;
+import java.net.ProxySelector;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpHeaders;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Flow;
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLParameters;
+import javax.net.ssl.SSLSession;
+
+final class StubbedTransport extends HttpClient {
+    private final String body;
+
+    StubbedTransport(String body) {
+        this.body = body;
+    }
+
+    static {{clientClassName}} stubbedClient(Authenticator fake) {
+        return new {{clientClassName}}(fake, TransportOptions.builder().httpClient(new StubbedTransport("{}")).build());
+    }
+
+    @Override public Optional<CookieHandler> cookieHandler() { return Optional.empty(); }
+    @Override public Optional<Duration> connectTimeout() { return Optional.empty(); }
+    @Override public Redirect followRedirects() { return Redirect.NEVER; }
+    @Override public Optional<ProxySelector> proxy() { return Optional.empty(); }
+    @Override public SSLContext sslContext() { throw new UnsupportedOperationException("the stub opens no connection"); }
+    @Override public SSLParameters sslParameters() { return new SSLParameters(new String[0]); }
+    @Override public Optional<java.net.Authenticator> authenticator() { return Optional.empty(); }
+    @Override public Version version() { return Version.HTTP_1_1; }
+    @Override public Optional<Executor> executor() { return Optional.empty(); }
+
+    @Override
+    public <T> HttpResponse<T> send(HttpRequest request, HttpResponse.BodyHandler<T> handler) {
+        var headers = HttpHeaders.of(Map.of("Content-Type", List.of("application/json")), (n, v) -> true);
+        var subscriber = handler.apply(new HttpResponse.ResponseInfo() {
+            @Override public int statusCode() { return 200; }
+            @Override public HttpHeaders headers() { return headers; }
+            @Override public Version version() { return Version.HTTP_1_1; }
+        });
+        subscriber.onSubscribe(new Flow.Subscription() {
+            @Override public void request(long n) {}
+            @Override public void cancel() {}
+        });
+        subscriber.onNext(List.of(ByteBuffer.wrap(body.getBytes(StandardCharsets.UTF_8))));
+        subscriber.onComplete();
+        T result = subscriber.getBody().toCompletableFuture().join();
+        return new HttpResponse<T>() {
+            @Override public int statusCode() { return 200; }
+            @Override public HttpRequest request() { return request; }
+            @Override public Optional<HttpResponse<T>> previousResponse() { return Optional.empty(); }
+            @Override public HttpHeaders headers() { return headers; }
+            @Override public T body() { return result; }
+            @Override public Optional<SSLSession> sslSession() { return Optional.empty(); }
+            @Override public URI uri() { return request.uri(); }
+            @Override public Version version() { return Version.HTTP_1_1; }
+        };
+    }
+
+    @Override
+    public <T> CompletableFuture<HttpResponse<T>> sendAsync(HttpRequest request, HttpResponse.BodyHandler<T> handler) {
+        return CompletableFuture.completedFuture(send(request, handler));
+    }
+
+    @Override
+    public <T> CompletableFuture<HttpResponse<T>> sendAsync(
+            HttpRequest request, HttpResponse.BodyHandler<T> handler, HttpResponse.PushPromiseHandler<T> push) {
+        return sendAsync(request, handler);
+    }
+}
+```
+
 ## Error Handling
 
 Every error the SDK raises derives from `{{rootErrorClassName}}` (unchecked). Catch it to handle everything, or catch the more specific branches below. The error hierarchy is:
@@ -306,6 +393,7 @@ import {{invokerPackage}}.errors.ApiException;
 import {{invokerPackage}}.errors.ClientException;
 import {{invokerPackage}}.errors.NotFoundException;
 import {{invokerPackage}}.errors.ServerException;
+import {{invokerPackage}}.errors.{{rootErrorClassName}};
 {{#bodyModels}}
 import {{modelPackage}}.{{{.}}};
 {{/bodyModels}}
@@ -333,6 +421,8 @@ class ErrorHandling {
             System.out.println("Server error: " + e.getMessage());
         } catch (ApiException e) {
             System.out.println("API error: " + e.getMessage());
+        } catch ({{rootErrorClassName}} e) {
+            System.out.println("SDK error (serialization or OAuth2): " + e.getMessage());
         }
     }
 }

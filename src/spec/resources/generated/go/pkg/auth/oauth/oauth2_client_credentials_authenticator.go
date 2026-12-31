@@ -13,6 +13,7 @@ package oauth
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -35,9 +36,40 @@ type OAuth2ClientCredentialsAuthenticator struct {
 	tokenManager     *OAuth2TokenManager
 }
 
+// ErrEmptyClientCredentials is returned by NewOAuth2ClientCredentialsAuthenticator when the client
+// id or the client secret is empty. Match it with errors.Is.
+var ErrEmptyClientCredentials = errors.New("oauth2 client credentials need both a client id and a client secret")
+
+// ErrOAuth2ClientIDControlChar is returned by the OAuth2 and OpenID Connect authenticator constructors
+// when the client id contains CR, LF, or NUL. Match it with errors.Is.
+var ErrOAuth2ClientIDControlChar = errors.New("oauth2 client id must not contain CR, LF, or NUL characters")
+
+// ErrOAuth2ClientSecretControlChar is returned by the OAuth2 and OpenID Connect authenticator
+// constructors when the client secret contains CR, LF, or NUL. Match it with errors.Is.
+var ErrOAuth2ClientSecretControlChar = errors.New("oauth2 client secret must not contain CR, LF, or NUL characters")
+
+// ErrOAuth2UsernameControlChar is returned by NewOAuth2PasswordAuthenticator when the username
+// contains CR, LF, or NUL. Match it with errors.Is.
+var ErrOAuth2UsernameControlChar = errors.New("oauth2 username must not contain CR, LF, or NUL characters")
+
+// ErrOAuth2PasswordControlChar is returned by NewOAuth2PasswordAuthenticator when the password
+// contains CR, LF, or NUL. Match it with errors.Is.
+var ErrOAuth2PasswordControlChar = errors.New("oauth2 password must not contain CR, LF, or NUL characters")
+
 // NewOAuth2ClientCredentialsAuthenticator creates a new client credentials authenticator.
 // Use WithClientAuthMethod to switch to HTTP Basic authentication for the token request.
-func NewOAuth2ClientCredentialsAuthenticator(host, clientID, clientSecret, tokenURL string, scopes []string) *OAuth2ClientCredentialsAuthenticator {
+// It returns ErrEmptyClientCredentials when the client id or the client secret is empty, and
+// ErrOAuth2ClientIDControlChar or ErrOAuth2ClientSecretControlChar when one holds CR, LF, or NUL.
+func NewOAuth2ClientCredentialsAuthenticator(host, clientID, clientSecret, tokenURL string, scopes []string) (*OAuth2ClientCredentialsAuthenticator, error) {
+	if clientID == "" || clientSecret == "" {
+		return nil, ErrEmptyClientCredentials
+	}
+	if strings.ContainsAny(clientID, "\r\n\x00") {
+		return nil, ErrOAuth2ClientIDControlChar
+	}
+	if strings.ContainsAny(clientSecret, "\r\n\x00") {
+		return nil, ErrOAuth2ClientSecretControlChar
+	}
 	return &OAuth2ClientCredentialsAuthenticator{
 		BaseAuthenticator: auth.NewBaseAuthenticator(),
 		host:              host,
@@ -47,7 +79,7 @@ func NewOAuth2ClientCredentialsAuthenticator(host, clientID, clientSecret, token
 		scopes:            scopes,
 		clientAuthMethod:  ClientAuthMethodBody,
 		tokenManager:      NewOAuth2TokenManager(),
-	}
+	}, nil
 }
 
 // WithClientAuthMethod sets how the client_id/client_secret are transmitted

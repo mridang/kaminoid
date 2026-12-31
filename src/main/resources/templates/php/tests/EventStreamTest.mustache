@@ -366,6 +366,17 @@ test('an SSE stream drops a leading byte order mark and accepts CR LF and CRLF l
     expect(parseEvents("data:x\n\n")[0]->data)->toBe('x');
 })->group('sse003');
 
+test('reading an event stream that the caller closed ends it with no more items', function (): void {
+    $bytes = eventBytes("data: a\n\n", "data: b\n\n");
+    $parser = new EventStream($bytes, 1024);
+
+    expect($parser->nextEvent()?->data)->toBe('a');
+    $bytes->close();
+
+    expect($parser->nextEvent())->toBeNull();
+    expect($parser->readLine())->toBeNull();
+})->group('langphp974');
+
 test('an SSE event with an empty data buffer is not delivered but its id is kept', function (): void {
     $parser = new EventStream(eventBytes("id: 9\n\n"), 1024);
 

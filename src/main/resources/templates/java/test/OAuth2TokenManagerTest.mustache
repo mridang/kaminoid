@@ -98,6 +98,32 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
+    @Tag("authoauthtwotokenmgr960")
+    @DisplayName("a cached token expires by elapsed time, so a step of the wall clock changes nothing")
+    void cachedTokenExpiresByElapsedTimeSoAStepOfTheWallClockChangesNothing() {
+        AtomicInteger requests = new AtomicInteger();
+        FakeClock clock = new FakeClock();
+        OAuth2TokenManager manager = new OAuth2TokenManager();
+        manager.setApiClient(withClock((method, url, headers, body) -> {
+            requests.incrementAndGet();
+            return new ApiHttpResponse(200, "{\"access_token\":\"fresh\",\"expires_in\":60}", ApiHttpResponse.ResponseHeaders.empty());
+        }, clock));
+        Map<String, String> params = Map.of("grant_type", "client_credentials");
+
+        assertEquals("fresh", manager.getAccessToken(TOKEN_URL, params));
+
+        clock.stepWall(Duration.ofHours(1));
+        clock.advanceMonotonic(Duration.ofSeconds(1));
+        assertEquals("fresh", manager.getAccessToken(TOKEN_URL, params));
+        assertEquals(1, requests.get());
+
+        clock.stepWall(Duration.ofHours(-1));
+        clock.advanceMonotonic(Duration.ofSeconds(30));
+        assertEquals("fresh", manager.getAccessToken(TOKEN_URL, params));
+        assertEquals(2, requests.get());
+    }
+
+    @Test
     @Tag("authoauthtwotokenmgr014")
     @DisplayName("extracts access token from response")
     void extractsAccessTokenFromResponse() {
@@ -1781,6 +1807,16 @@ class OAuth2TokenManagerTest {
             nanos += duration.toNanos();
         }
 
+        /** Steps the wall clock alone, as an operator or a time service does. */
+        void stepWall(Duration duration) {
+            now = now.plus(duration);
+        }
+
+        /** Lets time pass on the monotonic reading alone. */
+        void advanceMonotonic(Duration duration) {
+            nanos += duration.toNanos();
+        }
+
         @Override
         public Instant instant() {
             return now;
@@ -1855,6 +1891,25 @@ class OAuth2TokenManagerTest {
         assertEquals(new OAuth2DeviceAuthorizationAuthenticator.DeviceAuthorization("dc2", "UC-2",
                 "https://auth.example.com/activate", null, 900L, 5L), second);
         org.junit.jupiter.api.Assertions.assertFalse(second.toString().contains("dc2"));
+    }
+
+    @Test
+    @Tag("authoauthtwodevice708")
+    @DisplayName("a negative or malformed interval is five seconds and a lifetime of that kind is zero")
+    void negativeOrMalformedIntervalIsFiveSecondsAndALifetimeOfThatKindIsZero() {
+        for (String value : java.util.List.of("-1", "-1.5", "\"-1\"", "\"3600.\"", "\".5\"", "\"abc\"", "true")) {
+            OAuth2DeviceAuthorizationAuthenticator auth = deviceAuthenticator(sequenceClient(
+                    new java.util.ArrayList<>(), new java.util.ArrayList<>(),
+                    answer(200, "{\"device_code\":\"dc\",\"user_code\":\"UC-1\","
+                            + "\"verification_uri\":\"https://auth.example.com/activate\","
+                            + "\"expires_in\":" + value + ",\"interval\":" + value + "}")),
+                    new java.util.ArrayList<>());
+
+            OAuth2DeviceAuthorizationAuthenticator.DeviceAuthorization read = auth.requestDeviceAuthorization();
+
+            assertEquals(0L, read.expiresIn(), value);
+            assertEquals(5L, read.interval(), value);
+        }
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -2055,6 +2110,18 @@ class OAuth2TokenManagerTest {
         assertEquals(java.util.List.of("client_id=my-client&token=saved&token_type_hint=access_token"), bodies);
         IllegalStateException after = assertThrowsExactly(IllegalStateException.class, auth::getAuthHeaders);
         assertEquals("Must call pollForToken() before making API requests", after.getMessage());
+    }
+
+    @Test
+    @Tag("authoauthtwodevice951")
+    @DisplayName("a client id with a control character is refused when the device authenticator is built")
+    void clientIdWithAControlCharacterIsRefusedWhenTheAuthenticatorIsBuilt() {
+        IllegalArgumentException refused = org.junit.jupiter.api.Assertions.assertThrowsExactly(
+                IllegalArgumentException.class,
+                () -> new OAuth2DeviceAuthorizationAuthenticator(
+                        "https://api.example.com", "a\r\nb", DEVICE_URL, TOKEN_URL,
+                        java.util.List.of("read")));
+        assertEquals("OAuth2 client id must not contain CR, LF, or NUL characters", refused.getMessage());
     }
 
     @Test

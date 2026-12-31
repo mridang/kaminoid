@@ -137,7 +137,13 @@ public struct SlotChoice2: Codable, @unchecked Sendable {
       case let encodable as Encodable:
         try encodable.encode(to: encoder)
       default:
-        try container.encodeNil()
+        throw EncodingError.invalidValue(
+          self,
+          EncodingError.Context(
+            codingPath: encoder.codingPath,
+            debugDescription: "SlotChoice2 holds no value and cannot be encoded"
+          )
+        )
       }
       return
     }
@@ -186,7 +192,13 @@ public struct SlotChoice2: Codable, @unchecked Sendable {
     } else if let scalar = scalarFallback {
       try container.encode(AnyCodable(scalar))
     } else {
-      try container.encodeNil()
+      throw EncodingError.invalidValue(
+        self,
+        EncodingError.Context(
+          codingPath: encoder.codingPath,
+          debugDescription: "SlotChoice2 holds no value and cannot be encoded"
+        )
+      )
     }
   }
 

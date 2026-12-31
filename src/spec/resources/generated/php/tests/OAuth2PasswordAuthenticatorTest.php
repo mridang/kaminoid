@@ -24,6 +24,27 @@ use PetstoreClient\Auth\OAuth\OAuth2PasswordAuthenticator;
 use PetstoreClient\Auth\OAuth\OAuth2Token;
 use PetstoreClient\SecretString;
 
+test(
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    'a client id, client secret, username or password with a control character is refused when the authenticator is built',
+    function (string $id, string $secret, string $username, string $password, string $name): void {
+        expect(fn () => new OAuth2PasswordAuthenticator(
+            'https://api.example.com',
+            $id,
+            $secret,
+            'https://auth.example.com/token',
+            $username,
+            $password,
+            []
+        ))->toThrow(new \InvalidArgumentException("OAuth2 {$name} must not contain CR, LF, or NUL characters"));
+    }
+)->group('authoauthtwopassword951')->with([
+    'a client id with CR and LF' => ["a\r\nb", 'secret', 'user', 'pass', 'client id'],
+    'a client secret with LF' => ['id', "a\nb", 'user', 'pass', 'client secret'],
+    'a username with NUL' => ['id', 'secret', "a\0b", 'pass', 'username'],
+    'a password with CR and LF' => ['id', 'secret', 'user', "a\r\nb", 'password'],
+]);
+
 test('the token request uses the password grant type', function (): void {
     $client = new MockTokenApiClient();
     $client->enqueueResponse(new ApiHttpResponse(200, (string) json_encode([

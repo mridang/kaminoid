@@ -38,20 +38,42 @@ import Testing
       host: "https://example.com", keyParamName: "X-Api-Key",
       apiKeyProvider: { headerCounter.next() },
       location: .header)
-    #expect(await header.authHeaders() == ["X-Api-Key": "key1"])
-    #expect(await header.authHeaders() == ["X-Api-Key": "key2"])
+    #expect(try await header.authHeaders() == ["X-Api-Key": "key1"])
+    #expect(try await header.authHeaders() == ["X-Api-Key": "key2"])
     let counter = Counter()
     let query = ApiKeyAuthenticator(
       host: "https://example.com", keyParamName: "api_key", apiKeyProvider: { counter.next() },
       location: .query)
+    _ = try await query.authHeaders()
     #expect(query.queryParams() == ["api_key": "key1"])
+    _ = try await query.authHeaders()
     #expect(query.queryParams() == ["api_key": "key2"])
     let cookieCounter = Counter()
     let cookie = ApiKeyAuthenticator(
       host: "https://example.com", keyParamName: "SESSION",
       apiKeyProvider: { cookieCounter.next() }, location: .cookie)
+    _ = try await cookie.authHeaders()
     #expect(cookie.cookieParams() == ["SESSION": "key1"])
+    _ = try await cookie.authHeaders()
     #expect(cookie.cookieParams() == ["SESSION": "key2"])
+  }
+
+  /* A key a provider returns is checked like a fixed key, so an empty, blank or control character key is refused. */
+  // bhv: langswift861
+  @Test("a key a provider returns is checked like a fixed key")
+  func testAKeyAProviderReturnsIsCheckedLikeAFixedKey() async {
+    for (key, message) in [
+      ("", "API key value for 'X-Api-Key' must not be empty"),
+      (" \t", "API key value for 'X-Api-Key' must not be empty"),
+      ("a\r\nb", "API key value for 'X-Api-Key' contains forbidden control characters (CR/LF/NUL)"),
+    ] {
+      let auth = ApiKeyAuthenticator(
+        host: "https://example.com", keyParamName: "X-Api-Key", apiKeyProvider: { key },
+        location: .header)
+      await #expect(throws: ConfigurationException.invalidArgument(message)) {
+        _ = try await auth.authHeaders()
+      }
+    }
   }
 
   /* A key is the argument, else the environment variable; one found in neither place fails at construction. */
@@ -64,12 +86,12 @@ import Testing
     let fromEnvironment = try ApiKeyAuthenticator.fromEnvironment(
       host: "https://api.example.com", keyParamName: "X-API-Key", apiKey: nil, location: .header,
       environment: env)
-    #expect(await fromEnvironment.authHeaders() == ["X-API-Key": "env-key"])
+    #expect(try await fromEnvironment.authHeaders() == ["X-API-Key": "env-key"])
     let explicit = try ApiKeyAuthenticator.fromEnvironment(
       host: "https://api.example.com", keyParamName: "X-API-Key", apiKey: "explicit-key",
       location: .header,
       environment: env)
-    #expect(await explicit.authHeaders() == ["X-API-Key": "explicit-key"])
+    #expect(try await explicit.authHeaders() == ["X-API-Key": "explicit-key"])
     #expect(
       throws: ConfigurationException.invalidArgument(
         "Missing the credential 'apiKey': pass it, or set the SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY environment variable"
@@ -90,7 +112,7 @@ import Testing
       apiKey: "abc123",
       location: .header
     )
-    let headers = await auth.authHeaders()
+    let headers = try await auth.authHeaders()
     #expect(headers["X-API-Key"] == "abc123")
   }
 
@@ -261,7 +283,7 @@ import Testing
     for (location, header, query, cookie) in cases {
       let auth = try ApiKeyAuthenticator(
         host: "https://api.example.com", keyParamName: "k", apiKey: "v", location: location)
-      #expect(await auth.authHeaders() == header, "headers for \(location)")
+      #expect(try await auth.authHeaders() == header, "headers for \(location)")
       #expect(auth.queryParams() == query, "query for \(location)")
       #expect(auth.cookieParams() == cookie, "cookies for \(location)")
     }
@@ -294,7 +316,7 @@ import Testing
     scheme: String, name: String, location: ApiKeyLocation
   ) async throws {
     let auth = try Self.schemeWrapper(scheme, apiKey: "wrapped-key")
-    #expect(await auth.authHeaders() == (location == .header ? [name: "wrapped-key"] : [:]))
+    #expect(try await auth.authHeaders() == (location == .header ? [name: "wrapped-key"] : [:]))
     #expect(auth.queryParams() == (location == .query ? [name: "wrapped-key"] : [:]))
     #expect(auth.cookieParams() == (location == .cookie ? [name: "wrapped-key"] : [:]))
     #expect(
@@ -350,7 +372,7 @@ import Testing
     let fromEnvironment = try ApiKeyHeaderAuthenticator(
       host: "https://api.example.com", apiKey: nil,
       environment: ["SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY": "env-key"])
-    let fromEnvironmentHeaders = await fromEnvironment.authHeaders()
+    let fromEnvironmentHeaders = try await fromEnvironment.authHeaders()
     let emitted =
       Array(fromEnvironmentHeaders.values) + Array(fromEnvironment.queryParams().values)
       + Array(fromEnvironment.cookieParams().values)
@@ -358,7 +380,7 @@ import Testing
     let explicit = try ApiKeyHeaderAuthenticator(
       host: "https://api.example.com", apiKey: "explicit-key",
       environment: ["SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY": "env-key"])
-    let explicitHeaders = await explicit.authHeaders()
+    let explicitHeaders = try await explicit.authHeaders()
     let explicitEmitted =
       Array(explicitHeaders.values) + Array(explicit.queryParams().values)
       + Array(explicit.cookieParams().values)
@@ -516,7 +538,7 @@ import Testing
     let auth = try ApiKeyAuthenticator(
       host: "https://api.example.com", keyParamName: "X-API-Key", apiKey: "key-123",
       location: .header)
-    let headers = await auth.authHeaders()
+    let headers = try await auth.authHeaders()
     #expect(headers["X-API-Key"] == "key-123")
   }
 
@@ -538,7 +560,7 @@ import Testing
     let auth = try ApiKeyAuthenticator(
       host: "https://api.example.com", keyParamName: "X-Exact-Key", apiKey: "k3y-VALUE_1",
       location: .header)
-    #expect(await auth.authHeaders() == ["X-Exact-Key": "k3y-VALUE_1"])
+    #expect(try await auth.authHeaders() == ["X-Exact-Key": "k3y-VALUE_1"])
     #expect(auth.queryParams().isEmpty)
     #expect(auth.cookieParams().isEmpty)
   }
@@ -552,7 +574,7 @@ import Testing
       location: .header)
     #expect(auth.queryParams().isEmpty)
     #expect(auth.cookieParams().isEmpty)
-    #expect(await auth.authHeaders() == ["X-API-Key": "header-key"])
+    #expect(try await auth.authHeaders() == ["X-API-Key": "header-key"])
   }
 
   /* A session cookie is sent as SESSION_ID with its value unchanged, and nowhere else. */
@@ -564,7 +586,7 @@ import Testing
       host: "https://api.example.com", keyParamName: "SESSION_ID", apiKey: "sess-42",
       location: .cookie)
     #expect(auth.cookieParams() == ["SESSION_ID": "sess-42"])
-    #expect(await auth.authHeaders().isEmpty)
+    #expect(try await auth.authHeaders().isEmpty)
   }
 
   /* A blank key is refused at construction at every location, with an error. */
@@ -609,7 +631,7 @@ import Testing
       apiKey: "key-1",
       location: .header
     )
-    let headers = await auth.authHeaders()
+    let headers = try await auth.authHeaders()
     #expect(headers["X-API-Key"] == "key-1")
     #expect(headers["Authorization"] == nil)
   }
@@ -620,7 +642,7 @@ import Testing
     let auth = try ApiKeyAuthenticator(
       host: "https://api.example.com", keyParamName: "X-API-Key", apiKey: SecretString("abc123"),
       location: .header)
-    let headers = await auth.authHeaders()
+    let headers = try await auth.authHeaders()
     #expect(headers["X-API-Key"] == "abc123")
     #expect(!String(describing: auth).contains("abc123"))
   }

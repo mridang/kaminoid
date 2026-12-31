@@ -93,6 +93,11 @@ class OAuth2AuthorizationCodeAuthenticator extends BaseAuthenticator implements 
         ?string $refreshUrl = null,
         ?OAuth2TokenManager $tokenManager = null
     ) {
+        foreach (['client id' => $clientId, 'client secret' => $clientSecret] as $credential => $value) {
+            if (strpbrk($value, "\r\n\0") !== false) {
+                throw new \InvalidArgumentException("OAuth2 {$credential} must not contain CR, LF, or NUL characters");
+            }
+        }
         $this->host = $host;
         $this->clientId = $clientId;
         $this->clientSecret = $clientSecret;

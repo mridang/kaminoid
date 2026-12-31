@@ -252,7 +252,7 @@ pub fn cookie_pairs<T: serde::Serialize + 'static>(
             let texts: Vec<String> = items
                 .iter()
                 .map(crate::object_serializer::stringify)
-                .collect();
+                .collect::<Result<_, _>>()?;
             for text in &texts {
                 check(text)?;
             }
@@ -269,7 +269,7 @@ pub fn cookie_pairs<T: serde::Serialize + 'static>(
             return Ok(format!("{name}={}", texts.join(",")));
         }
     }
-    let text = crate::object_serializer::stringify(value);
+    let text = crate::object_serializer::stringify(value)?;
     check(&text)?;
     Ok(format!("{name}={text}"))
 }
@@ -1470,11 +1470,15 @@ mod tests {
         assert_eq!(unwrap_single(simple), "5");
         let digits = "12345678901234567890.12345678";
         let decimal = rust_decimal::Decimal::from_str_exact(digits).expect("exact");
-        assert_eq!(crate::object_serializer::stringify(&decimal), digits);
+        assert_eq!(
+            crate::object_serializer::stringify(&decimal).expect("a finite value"),
+            digits
+        );
         assert_eq!(
             crate::object_serializer::stringify(
                 &rust_decimal::Decimal::from_str_exact("0.00000001").expect("exact")
-            ),
+            )
+            .expect("a finite value"),
             "0.00000001"
         );
     }

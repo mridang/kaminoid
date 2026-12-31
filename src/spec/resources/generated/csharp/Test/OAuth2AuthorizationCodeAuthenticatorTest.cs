@@ -74,6 +74,36 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
         );
     }
 
+    [Theory(
+        DisplayName = "a client id or client secret with a control character is refused when the authenticator is built"
+    )]
+    [Trait("bhv", "authoauthtwoauthcode951")]
+    [InlineData("a\r\nb", "secret", "client id")]
+    [InlineData("id", "a\nb", "client secret")]
+    public void AClientIdOrClientSecretWithAControlCharacterIsRefusedWhenTheAuthenticatorIsBuilt(
+        string id,
+        string secret,
+        string credential
+    )
+    {
+        var refused = Assert.Throws<ArgumentException>(() =>
+            new OAuth2AuthorizationCodeAuthenticator(
+                "https://api.example.com",
+                id,
+                secret,
+                new Uri("https://auth.example.com/authorize"),
+                new Uri("https://auth.example.com/token"),
+                new Uri("https://app.example.com/callback"),
+                Scopes
+            )
+        );
+
+        Assert.Equal(
+            $"OAuth2 {credential} must not contain CR, LF, or NUL characters",
+            refused.Message
+        );
+    }
+
     [Fact(DisplayName = "the field holding the exchanged token can be read safely across threads")]
     [Trait("bhv", "langcsharp049")]
     public void TheFieldHoldingTheExchangedTokenCanBeReadSafelyAcrossThreads()

@@ -96,6 +96,54 @@ describe("OAuth2ClientCredentialsAuthenticator", () => {
     );
   });
 
+  // bhv: authoauthtwoclientcred017
+  test("an empty client id or client secret is refused when the authenticator is built", () => {
+    for (const [id, secret] of [
+      ["", "secret"],
+      ["id", ""],
+      ["", ""],
+    ]) {
+      expect(
+        () =>
+          new OAuth2ClientCredentialsAuthenticator(
+            "https://api.example.com",
+            id,
+            secret,
+            "https://auth.example.com/token",
+            ["read"],
+          ),
+      ).toThrow(
+        new TypeError(
+          "OAuth2 client credentials need both a client id and a client secret",
+        ),
+      );
+    }
+  });
+
+  // bhv: authoauthtwoclientcred018
+  test("a client id or client secret with a control character is refused when the authenticator is built", () => {
+    for (const [id, secret, credential] of [
+      ["a\r\nb", "secret", "client id"],
+      ["id", "a\nb", "client secret"],
+      ["id", "a\0b", "client secret"],
+    ]) {
+      expect(
+        () =>
+          new OAuth2ClientCredentialsAuthenticator(
+            "https://api.example.com",
+            id,
+            secret,
+            "https://auth.example.com/token",
+            ["read"],
+          ),
+      ).toThrow(
+        new TypeError(
+          `OAuth2 ${credential} must not contain CR, LF, or NUL characters`,
+        ),
+      );
+    }
+  });
+
   // bhv: authoauthtwoclientcred010
   test("sends client credentials grant type", async () => {
     await authenticator.getAuthHeadersAsync();

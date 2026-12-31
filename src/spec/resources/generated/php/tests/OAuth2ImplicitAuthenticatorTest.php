@@ -28,6 +28,18 @@ function makeOAuth2ImplicitAuthenticator(): OAuth2ImplicitAuthenticator
     );
 }
 
+test(
+    'a client id with a control character is refused when the implicit authenticator is built',
+    function (): void {
+        expect(fn () => new OAuth2ImplicitAuthenticator(
+            'https://api.example.com',
+            "a\r\nb",
+            'https://auth.example.com/authorize',
+            ['read']
+        ))->toThrow(new \InvalidArgumentException('OAuth2 client id must not contain CR, LF, or NUL characters'));
+    }
+)->group('authoauthtwoimplicit017');
+
 test('builds authorization url with response type token', function (): void {
     $authenticator = makeOAuth2ImplicitAuthenticator();
 

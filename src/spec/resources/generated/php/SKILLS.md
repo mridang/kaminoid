@@ -299,6 +299,39 @@ $fake = new class implements Authenticator {
 $client = new Client($fake);
 ```
 
+Stubbing the transport so that every call receives a canned response:
+
+```php file
+use PetstoreClient\ApiClient;
+use PetstoreClient\ApiHttpResponse;
+use PetstoreClient\Auth\Authenticator;
+use PetstoreClient\Client;
+use PetstoreClient\ResponseHeaders;
+
+function stubbedClient(Authenticator $fake): Client
+{
+    $stub = new class implements ApiClient {
+        /** @param array<string, string> $headers */
+        public function sendRequest(
+            string $method,
+            string $url,
+            array $headers,
+            mixed $requestBody,
+            bool $noRedirect = false,
+            bool $noDefaultHeaders = false,
+        ): ApiHttpResponse {
+            return new ApiHttpResponse(200, '{}', new ResponseHeaders(['Content-Type' => 'application/json']));
+        }
+
+        public function close(): void
+        {
+        }
+    };
+
+    return new Client($fake, apiClient: $stub);
+}
+```
+
 ## Error Handling
 
 An `ApiException` carries `getRequestMethod()` and `getRequestPath()` (no query string) next to `getStatusCode()`.

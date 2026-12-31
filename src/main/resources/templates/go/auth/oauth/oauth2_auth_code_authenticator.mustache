@@ -96,9 +96,15 @@ func (a *OAuth2AuthorizationCodeAuthenticator) setPKCEVerifier(verifier string) 
 // NewOAuth2AuthorizationCodeAuthenticator creates a new authorization code authenticator.
 //
 // If refreshURL is empty, the tokenURL is used for refresh requests.
-func NewOAuth2AuthorizationCodeAuthenticator(host, clientID, clientSecret, authorizationURL, tokenURL, redirectURI string, scopes []string, refreshURL string) *OAuth2AuthorizationCodeAuthenticator {
+func NewOAuth2AuthorizationCodeAuthenticator(host, clientID, clientSecret, authorizationURL, tokenURL, redirectURI string, scopes []string, refreshURL string) (*OAuth2AuthorizationCodeAuthenticator, error) {
 	if refreshURL == "" {
 		refreshURL = tokenURL
+	}
+	if strings.ContainsAny(clientID, "\r\n\x00") {
+		return nil, ErrOAuth2ClientIDControlChar
+	}
+	if strings.ContainsAny(clientSecret, "\r\n\x00") {
+		return nil, ErrOAuth2ClientSecretControlChar
 	}
 	return &OAuth2AuthorizationCodeAuthenticator{
 		BaseAuthenticator: auth.NewBaseAuthenticator(),
@@ -111,7 +117,7 @@ func NewOAuth2AuthorizationCodeAuthenticator(host, clientID, clientSecret, autho
 		redirectURI:      redirectURI,
 		scopes:           scopes,
 		tokenManager:     NewOAuth2TokenManager(),
-	}
+	}, nil
 }
 
 // Host returns the API base URL.

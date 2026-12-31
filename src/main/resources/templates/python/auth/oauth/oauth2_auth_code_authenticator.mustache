@@ -65,6 +65,9 @@ class OAuth2AuthorizationCodeAuthenticator(BaseAuthenticator, HttpAwareAuthentic
                 already built. OpenID Connect passes the previous delegate's
                 verifier here when a rediscovery names new endpoints.
         """
+        for credential, value in (('client id', client_id), ('client secret', client_secret)):
+            if any(c in ('\r', '\n', '\x00') for c in value):
+                raise ValueError(f'OAuth2 {credential} must not contain CR, LF, or NUL characters')
         self._host = host
         self._client_id = client_id
         self._client_secret = client_secret

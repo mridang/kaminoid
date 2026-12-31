@@ -210,6 +210,11 @@ export class ChallengeResponder {
     let answer: Authenticator | null;
     try {
       answer = (await ask()) ?? null;
+      if (answer !== null && !ChallengeResponder.isAuthenticator(answer)) {
+        throw new TypeError(
+          "The challenge callback must return an authenticator or null",
+        );
+      }
     } catch (error) {
       /* A cancelled run answers nothing for the other calls. */
       if (
@@ -243,6 +248,21 @@ export class ChallengeResponder {
     }
     this.finished++;
     this.answers.set(asked, { run: this.finished, given, failure });
+  }
+
+  /** Whether a value is an authenticator: it answers each method of the interface. */
+  private static isAuthenticator(value: unknown): boolean {
+    if (typeof value !== "object" || value === null) {
+      return false;
+    }
+    const candidate = value as Record<string, unknown>;
+    return [
+      "getHost",
+      "getAuthHeaders",
+      "getAuthHeadersAsync",
+      "getQueryParams",
+      "getCookieParams",
+    ].every((method) => typeof candidate[method] === "function");
   }
 
   /** Whether an error is a cancellation (an AbortError). */

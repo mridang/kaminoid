@@ -2288,7 +2288,27 @@ class BaseApi {
   /// in its canonical form, and a model, map or nested array as compact JSON,
   /// the default contentType of the specification for such a value.
   String _formText(Object value) =>
-      _isScalar(value) ? stringify(value) : serialize(value);
+      _wellFormed(_isScalar(value) ? stringify(value) : serialize(value));
+
+  /// Refuses text that is not valid Unicode: a lone surrogate would be written
+  /// as a replacement character, which sends different data.
+  String _wellFormed(String text) {
+    final units = text.codeUnits;
+    for (var i = 0; i < units.length; i++) {
+      final unit = units[i];
+      final high = unit >= 0xD800 && unit <= 0xDBFF;
+      final low = unit >= 0xDC00 && unit <= 0xDFFF;
+      if (high &&
+          i + 1 < units.length &&
+          units[i + 1] >= 0xDC00 &&
+          units[i + 1] <= 0xDFFF) {
+        i++;
+      } else if (high || low) {
+        throw SerializationException('A form field is not valid Unicode');
+      }
+    }
+    return text;
+  }
 
   /// Reports whether [value] is a primitive that [stringify] renders in its
   /// canonical text form (string, number, decimal, secret, boolean, date-time, duration,

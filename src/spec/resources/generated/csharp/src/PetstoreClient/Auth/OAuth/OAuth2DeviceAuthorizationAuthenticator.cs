@@ -91,6 +91,12 @@ public class OAuth2DeviceAuthorizationAuthenticator
         Uri? refreshUrl = null
     )
     {
+        if (clientId.AsSpan().IndexOfAny('\r', '\n', '\0') >= 0)
+        {
+            throw new ArgumentException(
+                "OAuth2 client id must not contain CR, LF, or NUL characters"
+            );
+        }
         _host = host;
         _clientId = clientId;
         _deviceAuthorizationUrl = deviceAuthorizationUrl;
@@ -150,11 +156,13 @@ public class OAuth2DeviceAuthorizationAuthenticator
         long expiresIn = root.TryGetProperty("expires_in", out JsonElement expiresElement)
             ? OAuth2TokenManager.ParseExpiresIn(expiresElement)
             : 0L;
+        /* A missing, negative or malformed interval is the default of 5 seconds (D403). */
         long interval =
-            root.TryGetProperty("interval", out JsonElement intervalElement)
-            && intervalElement.ValueKind != JsonValueKind.Null
-                ? OAuth2TokenManager.ParseExpiresIn(intervalElement)
-                : DefaultIntervalSeconds;
+            (
+                root.TryGetProperty("interval", out JsonElement intervalElement)
+                    ? OAuth2TokenManager.ParseSeconds(intervalElement)
+                    : null
+            ) ?? DefaultIntervalSeconds;
         return new DeviceAuthorization(
             deviceCode,
             userCode,

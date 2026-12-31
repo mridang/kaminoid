@@ -6667,7 +6667,10 @@ impl StoreApi {
         }
         if let Some(opts) = options {
             if let Some(ref val) = opts.labels {
-                let items: Vec<String> = val.iter().map(object_serializer::stringify).collect();
+                let items: Vec<String> = val
+                    .iter()
+                    .map(object_serializer::stringify)
+                    .collect::<Result<_, _>>()?;
                 value_serializer::push_styled_query(
                     &mut query_params,
                     "labels",

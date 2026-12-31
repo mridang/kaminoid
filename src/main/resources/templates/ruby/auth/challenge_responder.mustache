@@ -101,7 +101,12 @@ module {{moduleName}}
       # this one call gave up, which answers nothing for the others.
       def run(asked, setting)
         @runner = Thread.current
-        remember(asked, setting, yield, nil)
+        credentials = yield
+        unless credentials.nil? || credentials.is_a?(Authenticator)
+          raise ArgumentError, 'The challenge callback must return an authenticator or nil'
+        end
+
+        remember(asked, setting, credentials, nil)
       rescue ::{{moduleName}}::Errors::CancelledException
         raise
       rescue StandardError => e

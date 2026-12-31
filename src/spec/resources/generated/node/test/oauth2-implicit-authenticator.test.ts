@@ -22,6 +22,23 @@ describe("OAuth2ImplicitAuthenticator", () => {
     );
   });
 
+  // bhv: authoauthtwoimplicit017
+  test("a client id with a control character is refused when the implicit authenticator is built", () => {
+    expect(
+      () =>
+        new OAuth2ImplicitAuthenticator(
+          "https://api.example.com",
+          "a\r\nb",
+          "https://auth.example.com/authorize",
+          ["read"],
+        ),
+    ).toThrow(
+      new TypeError(
+        "OAuth2 client id must not contain CR, LF, or NUL characters",
+      ),
+    );
+  });
+
   // bhv: auth049
   test("the implicit flow builds an exact authorize URL with response type token and scopes separated by %20", () => {
     const url = authenticator.buildAuthorizationUrl();

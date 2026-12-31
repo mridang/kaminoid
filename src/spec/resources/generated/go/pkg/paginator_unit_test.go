@@ -84,7 +84,7 @@ func TestPaginator_APagePrintsItsItemCountAndStatusCodeOnly(t *testing.T) {
 	}
 }
 
-// bhv: langgo157
+// bhv: pagination036
 func TestPaginator_TheFirstRelOfALinkIsUsedEvenWhenItIsEmpty(t *testing.T) {
 	t.Parallel()
 	for header, want := range map[string]string{

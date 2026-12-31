@@ -2507,8 +2507,8 @@ class BaseApi
         }
 
         if ($contentType === 'text/plain') {
-            assert(is_string($body));
-            return $body;
+            /* The shared stringify writes a bool as `true` and a date and a number in their canonical form. */
+            return ObjectSerializer::stringify($body);
         }
 
         if ($contentType === 'application/x-www-form-urlencoded') {
@@ -2544,6 +2544,15 @@ class BaseApi
             foreach ($allowReservedKeys as $key => $flag) {
                 if (str_starts_with($key, 'form:')) {
                     $formReservedKeys[substr($key, 5)] = $flag;
+                }
+            }
+            /* A string that is not valid UTF-8 would be percent-encoded byte by byte, which sends
+             * different data. */
+            foreach ($body as $field) {
+                foreach (is_array($field) ? $field : [$field] as $item) {
+                    if (is_string($item) && !mb_check_encoding($item, 'UTF-8')) {
+                        throw new SerializationException('A form field is not valid Unicode');
+                    }
                 }
             }
             return $this->buildQuery($body, true, $formReservedKeys);

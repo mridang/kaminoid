@@ -28,7 +28,10 @@ public class OAuth2ImplicitAuthenticator: BaseAuthenticator, HttpAwareAuthentica
     }
 
     /// Creates a new implicit flow authenticator.
-    public init(host: String, clientID: String, authorizationURL: String, scopes: [String] = []) {
+    public init(host: String, clientID: String, authorizationURL: String, scopes: [String] = []) throws {
+        if clientID.unicodeScalars.contains(where: { $0 == "\r" || $0 == "\n" || $0 == "\0" }) {
+            throw ConfigurationException.invalidArgument("OAuth2 client id must not contain CR, LF, or NUL characters")
+        }
         self._host = host
         self.clientID = clientID
         self.authorizationURL = authorizationURL

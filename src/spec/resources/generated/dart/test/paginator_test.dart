@@ -1221,7 +1221,7 @@ void main() {
 
     test(
       'only the first rel of a link counts even when it is empty',
-      tags: ['langdart097'],
+      tags: ['pagination036'],
       () {
         expect(LinkHeader.next('</items?page=2>; rel=""; rel="next"'), isNull);
         expect(

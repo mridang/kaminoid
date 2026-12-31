@@ -139,7 +139,7 @@ def make_client() -> Client:
 
 ### Credentials from the environment
 
-The authenticator written for each security scheme takes every credential as an optional argument. The argument you pass wins, then the environment variable named below, read once when the authenticator is built (an empty variable counts as unset). A credential found in neither place raises `ValueError` there, before the client exists. A bearer scheme also takes `token_provider=`, a callable returning the current token that runs for every request; it wins over the environment variable and cannot be combined with `token`.
+The authenticator written for each security scheme takes every credential as an optional argument. The argument you pass wins, then the environment variable named below, read once when the authenticator is built (an empty variable counts as unset). A credential found in neither place raises `ValueError` there, before the client exists. A bearer scheme also takes `token_provider=`, a callable returning the current token, or an awaitable of it, that runs for every request; it wins over the environment variable and cannot be combined with `token`.
 
 | Scheme | Field | Environment variable |
 |---|---|---|
@@ -255,6 +255,30 @@ class FakeAuthenticator(Authenticator):
 
 def make_client() -> Client:
     return Client(FakeAuthenticator())
+```
+
+Stubbing the transport so that every call receives a canned response:
+
+```python file
+import io
+from typing import Any
+
+import urllib3
+
+from petstore_client.auth.authenticator import Authenticator
+from petstore_client.client import Client
+
+class CannedPool(urllib3.PoolManager):
+    def urlopen(self, method: str, url: str, *args: Any, **kwargs: Any) -> urllib3.BaseHTTPResponse:
+        return urllib3.HTTPResponse(
+            body=io.BytesIO(b"{}"),
+            status=200,
+            headers={"Content-Type": "application/json"},
+            preload_content=False,
+        )
+
+def stubbed_client(fake: Authenticator) -> Client:
+    return Client(fake, pool_manager=CannedPool())
 ```
 
 ## Error Handling

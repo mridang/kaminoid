@@ -1,7 +1,7 @@
 {{>api_info}}
 
 import os
-from typing import Any, Callable, Dict, Mapping, Optional, Protocol
+from typing import Any, Awaitable, Callable, Dict, Mapping, Optional, Protocol, Union
 
 from {{packageName}}.api.base_api import BaseApi
 from {{packageName}}.api_result import ApiResult
@@ -277,7 +277,7 @@ class {{clientClassName}}:
         access_token: Optional[str] = None,
         transport_options: Optional[TransportOptions] = None,
         pool_manager: Optional[Any] = None,
-        token_provider: Optional[Callable[[], str]] = None,
+        token_provider: Optional[Callable[[], Union[str, Awaitable[str]]]] = None,
         call_hook: Optional[CallHook] = None,
         clock: Optional[Clock] = None,
         default_query_params: Optional[Mapping[str, Any]] = None,
@@ -289,7 +289,7 @@ class {{clientClassName}}:
         unset). ``host`` falls back to ``{{envBaseUrlVariable}}`` and
         ``access_token`` to ``{{envTokenVariable}}``. Instead of a
         static token you can pass ``token_provider``, a callable that returns
-        the current token and runs for every request.
+        the current token, or an awaitable of it, and runs for every request.
 
         Args:
             host: API base URL.
@@ -297,7 +297,7 @@ class {{clientClassName}}:
             transport_options: Optional HTTP transport configuration (proxy,
                 TLS, timeouts, etc.).
             pool_manager: Optional caller-owned ``urllib3.PoolManager``.
-            token_provider: Optional callable returning the current token.
+            token_provider: Optional callable returning the current token or an awaitable of it.
                 It replaces ``access_token`` and the environment variable.
             call_hook: Optional :class:`CallHook` around every operation call.
             clock: Optional :class:`Clock`; ``None`` uses :class:`SystemClock`.

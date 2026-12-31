@@ -130,6 +130,9 @@ class OpenIdConnectAuthenticator(BaseAuthenticator, HttpAwareAuthenticator):
             redirect_uri: Redirect URI registered with the provider.
             scopes: Requested scopes.
         """
+        for credential, value in (('client id', client_id), ('client secret', client_secret)):
+            if any(c in ('\r', '\n', '\x00') for c in value):
+                raise ValueError(f'OAuth2 {credential} must not contain CR, LF, or NUL characters')
         self._host = host
         self._openid_connect_url = openid_connect_url
         self._client_id = client_id

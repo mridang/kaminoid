@@ -311,6 +311,22 @@ Client newTestClient() {
 }
 ```
 
+Stubbing the transport so that every call receives a canned response:
+
+```dart file
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:petstore_client/petstore_client.dart';
+
+Client stubbedClient(Authenticator fake) {
+  final stub = MockClient(
+    (request) async => http.Response('{}', 200, headers: {'content-type': 'application/json'}),
+  );
+  final transport = TransportOptions.builder().httpClient(stub).build();
+  return Client(authenticator: fake, transportOptions: transport);
+}
+```
+
 ## Error Handling
 
 Every error the SDK raises derives from `OpenAPIException`, so one catch of that type handles every SDK failure. The error hierarchy is:

@@ -1543,7 +1543,7 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
                plain text part with no part Content-Type, its body the
                canonical stringify form (`true`, `3`,
                `2024-01-15T10:30:00.000+00:00`, the enum wire value). */
-            let text = ObjectSerializer.stringify(value)
+            let text = try ObjectSerializer.stringify(value)
             body.append(Data("\(separator)\"\(safeName)\"\(crlf)\(crlf)\(text)\(crlf)".utf8))
         } else {
             /* Model objects (Codable structs) -- serialize through the SDK's

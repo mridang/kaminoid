@@ -611,7 +611,7 @@ describe Petstore::Client::Paginator do
     _(page.to_s).must_equal page.inspect
   end
 
-  # bhv: langruby110
+  # bhv: pagination036
   it 'the first rel parameter of a link counts even when it is empty' do
     {
       '</items?page=2>; rel=""; rel="next"' => ['i1'],

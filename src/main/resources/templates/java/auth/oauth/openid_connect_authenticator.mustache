@@ -107,8 +107,8 @@ public class OpenIdConnectAuthenticator extends BaseAuthenticator implements Htt
             String clientId, String clientSecret, String redirectUri, List<String> scopes) {
         this.host             = host;
         this.openIdConnectUrl = openIdConnectUrl;
-        this.clientId         = clientId;
-        this.clientSecret     = new {{secretTypeName}}(clientSecret);
+        this.clientId         = requireNoControlCharacters("client id", clientId);
+        this.clientSecret     = new {{secretTypeName}}(requireNoControlCharacters("client secret", clientSecret));
         this.redirectUri      = redirectUri;
         /* OpenID Connect Core 3.1.2.1: the scope parameter must contain "openid". */
         this.scopes           = java.util.stream.Stream.concat(

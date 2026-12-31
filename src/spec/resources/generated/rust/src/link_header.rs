@@ -146,7 +146,7 @@ mod tests {
     use super::*;
 
     #[test]
-    /* bhv: langrust098 */
+    /* bhv: pagination036 */
     fn the_first_rel_parameter_decides_the_relations_even_when_it_is_empty() {
         let header = r#"<https://api.example.com/items?page=2>; rel=""; rel="next""#;
         assert_eq!(next(header), None);

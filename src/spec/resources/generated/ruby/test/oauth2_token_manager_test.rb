@@ -619,6 +619,29 @@ describe Petstore::Client::Auth::OAuth::OAuth2TokenManager do
     _(client.call_count).must_equal 2
   end
 
+  # bhv: authoauthtwotokenmgr960
+  it 'a cached token expires by elapsed time, so a step of the wall clock changes nothing' do
+    clock = FakeClock.new(1000.0)
+    client = FakeTokenClient.new([
+                                   { status: 200, body: { 'access_token' => 'first', 'expires_in' => 60 } },
+                                   { status: 200, body: { 'access_token' => 'second', 'expires_in' => 60 } }
+                                 ], clock: clock)
+    manager = Petstore::Client::Auth::OAuth::OAuth2TokenManager.new
+    manager.api_client = client
+    params = { 'grant_type' => 'client_credentials' }
+    _(manager.get_access_token('https://auth.example.com/token', params)).must_equal 'first'
+
+    clock.step_wall(3600)
+    clock.advance(1)
+    _(manager.get_access_token('https://auth.example.com/token', params)).must_equal 'first'
+    _(client.call_count).must_equal 1
+
+    clock.step_wall(-3600)
+    clock.advance(30)
+    _(manager.get_access_token('https://auth.example.com/token', params)).must_equal 'second'
+    _(client.call_count).must_equal 2
+  end
+
   # bhv: authoauthtwotokenmgr007
   it 'expires in applies one margin capped at half the lifetime' do
     short = Petstore::Client::Auth::OAuth::OAuth2TokenManager.new
@@ -1296,6 +1319,35 @@ describe Petstore::Client::Auth::OAuth::OAuth2TokenManager do
     _(urls).must_equal ['https://auth.example.com/revoke', 'https://auth.example.com/other']
   end
 
+  # bhv: langruby872
+  it 'a call that waits for the token request of another call can be cancelled' do
+    client = HeldRefreshTokenClient.new
+    manager = Petstore::Client::Auth::OAuth::OAuth2TokenManager.new
+    manager.api_client = client
+    manager.restore_token(
+      Petstore::Client::Auth::OAuth::OAuth2Token.new(
+        access_token: Petstore::Client::SecretString.new(''), refresh_token: Petstore::Client::SecretString.new('old-refresh')
+      )
+    )
+    params = { 'grant_type' => 'client_credentials' }
+    holder = Thread.new { manager.get_access_token('https://auth.example.com/token', params) }
+    client.arrived.pop
+    token = Petstore::Client::CancellationToken.new
+    waiter = Thread.new do
+      Petstore::Client::CancellationToken.guard(token) { manager.get_access_token('https://auth.example.com/token', params) }
+    rescue Petstore::Client::Errors::CancelledException => e
+      e
+    end
+    Thread.pass until waiter.status == 'sleep'
+
+    token.cancel
+
+    _(waiter.join(5)).wont_be_nil
+    _(waiter.value).must_be_instance_of Petstore::Client::Errors::CancelledException
+    client.release << true
+    holder.join(5)
+  end
+
   # bhv: authoauthtwotokenmgr959
   it 'a revocation with no URL at all is refused before anything is sent and the token is kept' do
     client = FakeTokenClient.new([{ status: 200, body: '' }])
@@ -1348,6 +1400,16 @@ describe Petstore::Client::Auth::OAuth::OAuth2DeviceAuthorizationAuthenticator d
     )
   end
 
+  # bhv: authoauthtwodevice951
+  it 'a client id with a control character is refused when the device authenticator is built' do
+    refused = assert_raises(ArgumentError) do
+      Petstore::Client::Auth::OAuth::OAuth2DeviceAuthorizationAuthenticator.new(
+        'https://api.example.com', "a\r\nb", 'https://auth.example.com/device', 'https://auth.example.com/token', %w[read]
+      )
+    end
+    _(refused.message).must_equal 'OAuth2 client id must not contain CR, LF, or NUL characters'
+  end
+
   # bhv: authoauthtwodevice700
   it 'the device authorization request posts the client id and space separated scopes' do
     client = FakeTokenClient.new([
@@ -1385,19 +1447,17 @@ describe Petstore::Client::Auth::OAuth::OAuth2DeviceAuthorizationAuthenticator d
     _(first.pretty_inspect).wont_include 'dev_code'
   end
 
-  # bhv: langruby116
-  it 'a negative or malformed interval or lifetime of a device response is zero' do
-    { -1 => 0, -0.5 => 0, '-3' => 0, '3.' => 0, '.5' => 0, 'soon' => 0, '2.9' => 2 }.each_case do |sent, seconds|
-      auth, pauses = device_authenticator(FakeTokenClient.new([
-                                                                { status: 200, body: { 'device_code' => 'd', 'user_code' => 'u', 'verification_uri' => 'https://v', 'expires_in' => sent, 'interval' => sent } },
-                                                                { status: 200, body: { 'access_token' => 'device_tok' } }
-                                                              ]))
+  # bhv: authoauthtwodevice708
+  it 'a negative or malformed interval is five seconds and a lifetime of that kind is zero' do
+    { -1 => [0, 5], -0.5 => [0, 5], '-3' => [0, 5], '3.' => [0, 5], '.5' => [0, 5], 'soon' => [0, 5], '2.9' => [2, 2] }.each_case do |sent, expected|
+      lifetime, seconds = expected
+      auth, = device_authenticator(FakeTokenClient.new([
+                                                         { status: 200, body: { 'device_code' => 'd', 'user_code' => 'u', 'verification_uri' => 'https://v', 'expires_in' => sent, 'interval' => sent } }
+                                                       ]))
 
       answer = auth.request_device_authorization
       _(answer.interval).must_equal seconds
-      _(answer.expires_in).must_equal seconds
-      auth.poll_for_token(answer)
-      _(pauses).must_equal [seconds]
+      _(answer.expires_in).must_equal lifetime
     end
   end
 

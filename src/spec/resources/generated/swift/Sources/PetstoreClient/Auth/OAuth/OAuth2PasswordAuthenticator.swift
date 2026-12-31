@@ -41,7 +41,15 @@ public class OAuth2PasswordAuthenticator: BaseAuthenticator, HttpAwareAuthentica
     scopes: [String] = [],
     refreshURL: String = "",
     clientAuthMethod: ClientAuthMethod = .body
-  ) {
+  ) throws {
+    for (credential, value) in [
+      ("client id", clientID), ("client secret", clientSecret), ("username", username),
+      ("password", password),
+    ]
+    where value.unicodeScalars.contains(where: { $0 == "\r" || $0 == "\n" || $0 == "\0" }) {
+      throw ConfigurationException.invalidArgument(
+        "OAuth2 \(credential) must not contain CR, LF, or NUL characters")
+    }
     self._host = host
     self.clientID = clientID
     self.clientSecret = clientSecret
@@ -55,15 +63,27 @@ public class OAuth2PasswordAuthenticator: BaseAuthenticator, HttpAwareAuthentica
     super.init()
   }
 
+  /// A copy for other scopes, made from credentials that were checked when `other` was built.
+  private init(copying other: OAuth2PasswordAuthenticator, scopes: [String]) {
+    self._host = other._host
+    self.clientID = other.clientID
+    self.clientSecret = other.clientSecret
+    self.tokenURL = other.tokenURL
+    self.refreshURL = other.refreshURL
+    self.username = other.username
+    self.password = other.password
+    self.scopes = scopes
+    self.clientAuthMethod = other.clientAuthMethod
+    self.tokenManager = OAuth2TokenManager()
+    super.init()
+  }
+
   /// Returns an authenticator that requests and caches its tokens for the given scopes.
   public func withScopes(_ scopes: [String]) -> any Authenticator {
     if scopes.isEmpty || Set(scopes) == Set(self.scopes) {
       return self
     }
-    let scoped = OAuth2PasswordAuthenticator(
-      host: _host, clientID: clientID, clientSecret: clientSecret, tokenURL: tokenURL,
-      username: username, password: password, scopes: scopes, refreshURL: refreshURL,
-      clientAuthMethod: clientAuthMethod)
+    let scoped = OAuth2PasswordAuthenticator(copying: self, scopes: scopes)
     scoped.tokenManager = tokenManager.forScopes(scopes)
     scoped.challengeResponder = challengeResponder
     return scoped

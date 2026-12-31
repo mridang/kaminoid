@@ -182,6 +182,7 @@ authoauthtwoauthcode027 | Asking for headers before the code is exchanged raises
 authoauthtwoauthcode030 | Auth headers before the code exchange fail naming the exchange call to make first
 authoauthtwoauthcode032 | The authorization code exchange body uses a fixed parameter order
 authoauthtwoauthcode950 | A restored token lets the authorization code authenticator authenticate without a code exchange, and a revoked one needs a new exchange
+authoauthtwoauthcode951 | A client id or client secret that holds CR, LF or NUL is refused when the authorization code authenticator is built, and nothing is sent
 authoauthtwoclientcred001 | Basic auth keeps the unreserved tilde literal and percent-encodes * ! ' ( ) | multi
 authoauthtwoclientcred002 | Basic auth url encodes client id and secret | multi
 authoauthtwoclientcred003 | A fetched token is reused across calls
@@ -195,6 +196,8 @@ authoauthtwoclientcred012 | Sends request to token url
 authoauthtwoclientcred013 | The token request sends the configured scopes
 authoauthtwoclientcred015 | Token fetch error is surfaced not swallowed
 authoauthtwoclientcred016 | The client credentials token request body uses a fixed parameter order
+authoauthtwoclientcred017 | An empty client id or client secret is refused when the client credentials authenticator is built, and nothing is sent
+authoauthtwoclientcred018 | A client id or client secret that holds CR, LF or NUL is refused when the client credentials authenticator is built, and nothing is sent
 authoauthtwoclientcred950 | The client credentials authenticator sends its token parameters, hands its token to the listener and revokes it with its own client authentication
 authoauthtwodevice700 | requestDeviceAuthorization posts client_id and the scopes, space separated in declared order, form encoded to the device authorization URL and returns the device code, user code, verification URI, complete verification URI, expires_in and interval, with interval 5 when the server omits it
 authoauthtwodevice701 | A device authorization response that is not JSON, not a JSON object, or lacks device_code, user_code or verification_uri fails with the OAuth2 token error and the exact message, and a non-2xx answer with the OAuth2 server error | multi
@@ -204,7 +207,9 @@ authoauthtwodevice704 | access_denied, expired_token or any other token error en
 authoauthtwodevice705 | Before a token is obtained the authenticator refuses to authenticate with Must call pollForToken() before making API requests; after it, the bearer header carries the polled access token
 authoauthtwodevice706 | The generated per-scheme wrapper of a deviceAuthorization flow passes the spec device authorization URL, token URL and scopes in declared order
 authoauthtwodevice707 | An expired access token of the device flow with no refresh token fails locally with the OAuth 2 token error The access token has expired and no refresh token is held, and no request is sent
+authoauthtwodevice708 | A negative or malformed interval of a device authorization response is five seconds, and a lifetime of that kind is zero
 authoauthtwodevice950 | A restored token lets the device authorization authenticator authenticate without a poll, and a revoked one needs a new approval
+authoauthtwodevice951 | A client id that holds CR, LF or NUL is refused when the device authorization authenticator is built, and nothing is sent
 authoauthtwoimplicit002 | Builds authorization url with client id
 authoauthtwoimplicit003 | Builds authorization url with response type token
 authoauthtwoimplicit004 | Builds authorization url with scopes
@@ -214,6 +219,7 @@ authoauthtwoimplicit012 | A request fails when the access token is not set
 authoauthtwoimplicit013 | An empty access token is refused
 authoauthtwoimplicit014 | Rejects a non-ASCII access token with the RFC 7230 message
 authoauthtwoimplicit016 | An implicit access token may contain a tab
+authoauthtwoimplicit017 | A client id that holds CR, LF or NUL is refused when the implicit authenticator is built
 authoauthtwopassword004 | InvalidateAccessToken keeps the refresh token and refreshes with it
 authoauthtwopassword006 | Password sends the refresh grant to the refresh url and falls back to the token url
 authoauthtwopassword008 | Refresh in basic mode carries the basic header and no client id
@@ -228,6 +234,7 @@ authoauthtwopassword020 | Without a refreshUrl the refresh grant also goes to to
 authoauthtwopassword021 | The password grant token request body uses a fixed parameter order
 authoauthtwopassword022 | The generated password scheme wrapper sends the first grant to the declared token URL and the refresh grant to the declared refresh URL
 authoauthtwopassword950 | The password authenticator sends its token parameters, hands its token to the listener and revokes it with its own client authentication
+authoauthtwopassword951 | A client id, client secret, username or password that holds CR, LF or NUL is refused when the password authenticator is built, and nothing is sent
 authoauthtwotokenmgr001 | A 2xx token response that is not JSON raises the OAuth2 token error
 authoauthtwotokenmgr002 | A bearer or absent token_type is accepted
 authoauthtwotokenmgr003 | A refresh response without expires_in clears the stale expiry
@@ -289,6 +296,7 @@ authoauthtwotokenmgr956 | A token restored while a token request is in flight is
 authoauthtwotokenmgr957 | A call that waited for a revocation does not refresh with the revoked refresh token
 authoauthtwotokenmgr958 | A revocation with no URL uses the one set on the authenticator, and an argument wins over it
 authoauthtwotokenmgr959 | A revocation with no URL at all is refused before anything is sent and the token is kept
+authoauthtwotokenmgr960 | A cached token expires by the time that has elapsed on the monotonic clock, so a step of the wall clock neither keeps an expired token in use nor expires a fresh one
 authoidc001 | A max-age beyond one year is clamped to one year
 authoidc002 | Builds authorization url from discovery
 authoidc003 | Caches the discovery document for the Cache-Control max-age
@@ -333,6 +341,7 @@ authoidc053 | A max-age with more digits than an integer holds is read as the on
 authoidc054 | Discovery follows a redirect and carries none of the transport default headers
 authoidc055 | A discovery request answered with 503 is sent again under the retry settings of the transport
 authoidc950 | A token restored before the first discovery lets the OpenID Connect authenticator authenticate without a code exchange, and a revoked one needs a new exchange
+authoidc951 | A client id or client secret that holds CR, LF or NUL is refused when the OpenID Connect authenticator is built, and nothing is sent
 authscheme001 | ${name} reads its own credential variables from the environment
 authscheme002 | Explicit arguments need no environment
 authscheme003 | A scheme authenticator fails at construction naming the variable when its environment variable is empty
@@ -380,6 +389,7 @@ challenge023 | A challenge callback that returns the authenticator itself, also 
 challenge024 | New credentials from the challenge callback replace a default header of the same name on the replay, and the header of the old credentials is removed
 challenge025 | The replay after a challenge takes only the headers of the new credentials, and a later call takes their query parameter as well
 challenge026 | A challenge callback that is replaced while it runs gives nothing, and the call is not sent again
+challenge027 | A challenge callback that returns something other than an authenticator or nothing is refused with an error that names the callback
 clock001 | A call hook is told the duration of the call measured on the injected clock | multi
 clock002 | A call timeout ends a call once the injected clock passes it
 clock003 | A call that finishes before the injected clock passes its timeout is not cancelled | multi
@@ -703,7 +713,6 @@ langcsharp090 | An integer bound above 2 to the power 53 is compared exactly
 langcsharp091 | A pattern with an end anchor refuses a value that ends with a line feed
 langcsharp092 | A string response under a JSON content type is the decoded JSON value and with none it must be JSON
 langcsharp093 | A multipart request sends its boundary unquoted and an ordered body keeps its boundary under a declared subtype
-langcsharp094 | A negative interval or expiry in a device authorization response is read as zero
 langcsharp095 | A key from a provider function is checked like a fixed key each time it is obtained
 langcsharp096 | An anyOf value that matches two object variants is written in the order of the variants and their properties
 langcsharp097 | An additional property named like an unset declared property is not written
@@ -714,6 +723,7 @@ langcsharp101 | A null property of a model is left out of a query parameter.
 langcsharp860 | The replay after a 401 is part of the call: it runs in the time and with the retries that the first send left.
 langcsharp861 | Several credential cookies are written in the order of the security requirement, and an empty Cookie header counts as absent.
 langcsharp862 | A nested multipart part keeps the property order, and ends with its closing delimiter and a blank line.
+langcsharp863 | A NaN or an infinity is refused with the serialization error as a parameter value.
 langdart001 | a path or query value holding reserved punctuation is refused before any request is sent
 langdart002 | operation prose from the spec appears verbatim in the generated documentation
 langdart003 | a server variant substitutes each of its variables into the URL when selected
@@ -805,7 +815,6 @@ langdart093 | An enum value outside its enum is refused with one message that na
 langdart094 | A missing discriminator and an unknown discriminator value are each refused with one message that names the model
 langdart095 | A union that holds nothing is refused with an error that names it when it is written
 langdart096 | A scalar anyOf keeps every variant its JSON value decodes as and equals the union a constructor builds from it
-langdart097 | Only the first rel parameter of a Link header link counts, even when it is empty
 langdart098 | The printed transport options mask a proxy user name that stands alone and keep the rest of the URL
 langdart099 | A Cookie header of the call is joined with the cookies of the authenticator, which come last
 langdart100 | An empty Cookie header counts as absent, so the credential cookies carry no leading separator
@@ -818,7 +827,6 @@ langdart109 | A NaN in a bounded property breaks each of its numeric constraints
 langdart110 | An integer bound above two to the power 53 is compared exactly
 langdart111 | A bounded read of a refused stream returns the response a buffered call would have
 langdart113 | A pattern with start and end anchors refuses a trailing line feed
-langdart114 | A negative or malformed interval of a device response is five seconds, a lifetime of that kind is zero, and a wait of zero is skipped
 langdart115 | The operation docs name the server argument and all four per-call settings, and the examples of an option stand on its class only
 langdart116 | A body of white space goes to the decoder, a string answer is decoded as JSON and a binary answer is never parsed
 langdart118 | A nested multipart part keeps the property order, ends with its delimiter and a blank line, and every boundary is an unquoted lower-case UUID
@@ -826,6 +834,7 @@ langdart119 | The text of a page shows its item count and its status, never its 
 langdart120 | A response content type parameter whose name only ends in charset is not the charset parameter.
 langdart121 | A second line in a value breaks an anchored pattern, as a trailing line feed does
 langdart860 | The replay after a 401 is part of the call: it has the retries that the first send left.
+langdart861 | A form field that is not valid Unicode, a lone surrogate, is refused with the serialization error before the request is sent.
 langelixir001 | A server variable keeps its declared enum values after construction, so they can be checked later.
 langelixir002 | A server variable must declare a default value, and omitting it is an error.
 langelixir003 | An array body where an object is expected raises a serialization error rather than an access error.
@@ -931,11 +940,9 @@ langelixir105 | A line break in the name of a property of a nested multipart par
 langelixir106 | The header collection lists its lower-cased names, reads the first value of a name, tells whether it is empty and gives a copy without some names.
 langelixir108 | An expired access token with no refresh token is refused with the token error and no token request is sent.
 langelixir109 | Cancelling the cancellation token of a poll for the device token ends it with the cancelled error and sends no request.
-langelixir110 | A negative or malformed interval and lifetime of a device authorization response are read as zero.
 langelixir112 | An anyOf composite that holds no variant is refused with the serialization error when it is written.
 langelixir113 | An anyOf keeps every variant that decodes, even when the payload shares no key with it.
 langelixir114 | A secret held by a nested struct prints as the placeholder at any depth.
-langelixir115 | The first rel parameter of a Link header names its relations, even when it is empty.
 langelixir116 | The relations of a Link header are split on any white space.
 langelixir117 | The text form of a page shows the count of its items and the status and nothing of its data.
 langelixir118 | An SSE stream tells the id of its last event, and its text form counts the events it delivered.
@@ -955,7 +962,6 @@ langelixir871 | A cancelled run of the challenge callback is no outcome for the 
 langelixir872 | A view of an authenticator for the scopes of an operation shares the challenge callback, and given credentials get the transport of the client
 langelixir878 | Cancelling a call stops the requests of its challenge callback, and a later call runs the callback again
 langelixir879 | A retry that should_retry forces for a 403 goes before the challenge callback
-langelixir880 | A challenge callback that returns something other than an authenticator is refused by name
 langgo001 | Multipart model part uses wire keys.
 langgo002 | A multipart file part takes the field name as its filename and its content type from that name's extension, application/octet-stream when it has none.
 langgo003 | Upload field accepts an io reader.
@@ -1088,12 +1094,10 @@ langgo147 | A call that is cancelled while the token is renewed after a 401 ends
 langgo148 | A nested multipart body keeps the property order of its object, and a line break in a field name is refused at every depth.
 langgo149 | A page prints the number of its items and its status code, never an item, the cursor or the body.
 langgo150 | Cancelling the context ends the wait of the device flow poll at once with the cancellation, and a passed deadline ends it with the timeout error.
-langgo151 | A negative or malformed interval of a device authorization response is the default of five seconds, and such an expires_in is zero.
 langgo152 | An event stream exposes the id of the last event it read, or the id it started from.
 langgo153 | The response headers can be copied without some of them and tested for emptiness.
 langgo155 | The package exposes the version of the SDK, and the telemetry scope carries it.
 langgo156 | A deprecated operation is marked as deprecated on the interface of its group.
-langgo157 | The first rel parameter of a Link header is used even when it is empty, and its relations are split on any white space.
 langgo158 | A string result is decoded from a JSON body or one with no Content-Type, and a body of only white space is not an empty body.
 langgo159 | A binary result keeps the bytes of a body that is sent as JSON.
 langgo160 | A per-call Cookie header is joined with the cookie of the authenticator, which comes last.
@@ -1183,6 +1187,7 @@ langjava085 | A cleared user agent leaves the User-Agent header of the SDK out o
 langjava860 | The replay after a 401 is part of the call: it runs in the time and with the retries that the first send left.
 langjava861 | Several credential cookies are written in the order of the security requirement, and an empty Cookie header counts as absent.
 langjava862 | A nested multipart part keeps the property order, and ends with its closing delimiter and a blank line.
+langjava863 | A form field that is not valid Unicode, a lone surrogate, is refused with the serialization error before the request is sent.
 langkotlin001 | The generated scheme wrapper reads each of its credentials from its own environment variable
 langkotlin002 | A generated scheme wrapper with no credential of its own falls back to the authenticator it was built with
 langkotlin003 | An API key containing a line break or a NUL character is refused when the authenticator is built
@@ -1254,6 +1259,11 @@ langkotlin874 | A header of the refused credentials that the new credentials do 
 langkotlin877 | A timeout inside the challenge callback is its error, and the calls that wait for it share it
 langkotlin880 | A call through a proxy that requires credentials reaches an https server with the credentials of the proxy URL
 langkotlin881 | A 503 that says Retry-After 0 is sent again only by the retry rules of the SDK
+langkotlin882 | A NaN fails a numeric bound with the message of the bound and is refused before the request is sent.
+langkotlin883 | A pattern end anchor means the end of the whole value, so a value with a trailing line feed is refused.
+langkotlin884 | A form field that is not valid Unicode, a lone surrogate, is refused with the serialization error before the request is sent.
+langkotlin885 | The headers of the call options are copied when the options are built, so changing the caller's map afterwards does not change the call.
+langkotlin886 | A NaN or an infinity is refused with the serialization error as a parameter value.
 langnode001 | An HTTP date in Retry-After is read as the seconds left until that moment
 langnode002 | An error constructor accepts an optional cause
 langnode003 | Reading an error's message property returns the rendered text
@@ -1441,7 +1451,6 @@ langnode188 | Credential cookies keep the order of the requirement, and an empty
 langnode189 | The replay after a 401 runs in the time and with the retries the first send left
 langnode190 | An expired token with no refresh token fails locally and sends nothing
 langnode191 | Device polling ends with the reason of its signal, during a wait and before a request
-langnode192 | A negative or malformed interval in a device response is five seconds, and such a lifetime is zero
 langnode194 | An anyOf wrapper that holds nothing or a value outside its variants is refused by name
 langnode195 | A missing and an unknown discriminator value are refused with one text each
 langnode196 | A NaN breaks every bound and every multiple of its property
@@ -1453,7 +1462,6 @@ langnode203 | A bounded read of a stream response gives a buffered response
 langnode204 | A stream exposes its last event id, and its text form carries its counter
 langnode205 | The metric instruments have a name and a unit and no description, and an error span has no status description
 langnode207 | A string operation decodes a JSON body and a body with no content type
-langnode210 | The first rel parameter of a link names its relations, even when it is empty
 langnode211 | The console form of a model shows the value a union holds and masks a nested secret
 langnode212 | A declared list header reads every line of a repeated header.
 langnode213 | A plain number query parameter is an exact Decimal.
@@ -1466,6 +1474,7 @@ langnode873 | A Digest authenticator that the challenge callback gives answers t
 langnode874 | A header of the refused credentials that the new credentials do not have is not sent again
 langnode875 | A call that carries its own Authorization header is left alone when it is challenged
 langnode876 | A call that is cancelled while it waits for the challenge callback stops alone
+langnode877 | The string form of a server-sent event shows its name and id and never its data.
 langphp001 | An object without a string form is stringified through its fallback rather than failing.
 langphp002 | A forward slash in a serialized string is written without escaping.
 langphp003 | A string leaf inside a container keeps its text and is never parsed as JSON again.
@@ -1539,9 +1548,7 @@ langphp081 | The native serialisation of a secret is refused, so the value is ne
 langphp082 | Serializing a union wrapper that holds nothing is refused with an error that names the union.
 langphp083 | The string form of a union, and of a model that holds one, shows the value the union holds.
 langphp084 | Two union variants of one type have a factory, a test and a reader each, the second set numbered from 2.
-langphp085 | Only the first rel parameter of a Link header entry counts, even when it is empty.
 langphp086 | A discovery document that does not parse and one that is no JSON object each have their own error text, with no parser detail.
-langphp088 | A negative or malformed expires_in or interval in a device authorization response is read as zero.
 langphp089 | Cancelling the poll for a device token ends the wait at once with the cancelled error and sends nothing more.
 langphp090 | A NaN or infinite number is refused with the serialization error in a path, query, header and cookie parameter.
 langphp091 | An operation sends a path value percent-encoded exactly once.
@@ -1553,6 +1560,11 @@ langphp860 | A bounded read of a stream returns the buffered response: the statu
 langphp861 | The replay after a 401 is part of the call: it has the retries that the first send left.
 langphp862 | A nested multipart part keeps the property order, and ends with its closing delimiter and a blank line.
 langphp970 | Every way to create a client takes the default query parameters
+langphp971 | A form field that is not valid UTF-8 is refused with the serialization error before the request is sent.
+langphp972 | The text form of a page shows its item count and status and never its items, cursor or body.
+langphp973 | A number and a boolean sent as text/plain are written in their canonical text.
+langphp974 | Reading an event stream that the caller closed ends it with no more items and raises nothing.
+langphp975 | The default clock is read once from the wall clock and then advanced by the monotonic clock, so it stays near the wall clock and never steps back.
 langpython001 | Operation prose reaches the docstring verbatim.
 langpython002 | Path parameter doc carries the required label.
 langpython003 | Every constructor chains the given cause.
@@ -1767,16 +1779,14 @@ langpython220 | The public cancellation token has a cancel method and an is_canc
 langpython221 | A union wrapper that holds nothing is refused when it is serialized, and the error names the union.
 langpython222 | An anyOf value equals another that writes the same JSON through a different number of variants, and their hashes are equal.
 langpython223 | A number parameter that is NaN or an infinity is refused in every location, alone and in a list.
-langpython224 | A NaN passes the numeric bounds, is a multiple of nothing, and is refused before anything is sent.
+langpython224 | A NaN fails the numeric bounds with the message of the bound, is a multiple of nothing, and is refused before anything is sent.
 langpython225 | A text/plain body writes a boolean and a number in their canonical text.
-langpython226 | The first rel parameter of a link counts even when it is empty, and a later one is ignored.
 langpython227 | A page prints its item count and status and never its items or the body.
 langpython228 | An event stream exposes the last event id, so a caller can resume later.
 langpython229 | An API key passed together with a key provider is refused, and so is a bad key that a provider returns.
 langpython230 | A generated API key scheme wrapper takes a key provider in place of the environment variable.
 langpython231 | A discovery document that is not JSON has one error text with no parser detail.
 langpython232 | Cancelling the token given to the device poll ends the wait with the cancelled error, and nothing more is sent.
-langpython233 | A negative interval or lifetime in a device authorization response counts as zero.
 langpython234 | An idempotent request sent directly through the transport is retried and a POST is sent once.
 langpython236 | A streamed response read with a bound is a buffered response, and its body is closed.
 langpython237 | A deprecated operation is marked on the protocol as it is on the class.
@@ -1814,6 +1824,8 @@ langpython267 | A method that takes a model also takes its dict form, sends the 
 langpython870 | A challenge callback that uses the client it answers for gets the error of the API instead of waiting for itself
 langpython871 | A cancelled run of the challenge callback is no outcome for the calls that wait for it
 langpython872 | HTTP/2 calls that time out do not use up the streams of the calls that follow.
+langpython873 | A token provider may return an awaitable, which the asynchronous header getter awaits.
+langpython874 | An asynchronous token provider is refused by the synchronous header getter with a message that names the asynchronous one.
 langruby001 | The generated YARD documentation shows operation prose without literal escape sequences
 langruby002 | The generated YARD options documentation shows prose without literal escape sequences
 langruby003 | A generated server class built from enum-valued variables resolves its URL from those values
@@ -1913,18 +1925,19 @@ langruby106 | A number that is NaN or infinite breaks every numeric validation k
 langruby107 | The text form of a page shows the number of items and the status, and never an item, the cursor or the body.
 langruby108 | The last event id of a server-sent event stream can be read from the stream, to resume later.
 langruby109 | The response headers list the names of the headers, lower-cased and in the order they arrived.
-langruby110 | The first rel parameter of a link decides its relation types, even when it is empty, and a later rel is ignored.
 langruby111 | Cancelling the token given to a device flow poll ends its wait with the cancelled error and sends no further request.
 langruby112 | The replay after a 401 goes on with the timeout and the retry count that the first request of the call left.
 langruby113 | Several credential cookies are written in the order of the security requirement, and an empty Cookie header counts as absent.
 langruby114 | A float parameter that is NaN or infinite is refused in every location before anything is sent.
 langruby115 | The replay after a 401 depends on whether the authenticator can invalidate its token, not on its type.
-langruby116 | A negative or malformed interval or expires_in in a device authorization response is read as zero seconds.
 langruby117 | Cancelling the client-level cancellation token ends the wait of a device flow poll.
 langruby118 | A binary return type gets a JSON string, array or scalar body as the bytes that arrived.
 langruby121 | A declared list header reads every line of a repeated header and keeps empty items.
 langruby862 | A nested multipart part keeps the property order, and ends with its closing delimiter and a blank line.
 langruby870 | A challenge callback that uses the client it answers for gets the error of the API instead of waiting for itself
+langruby871 | A form field that is not valid UTF-8 is refused with the serialization error before the request is sent.
+langruby872 | A call that waits for the token request of another call can be cancelled, and leaves at once instead of when that request ends.
+langruby873 | The SDK loads when a proxy environment variable is set before it is required, because the session classes of the HTTP adapter are built when the file loads.
 langrust001 | A body that is already serialized JSON text is sent without being serialized a second time
 langrust002 | Inserting a header replaces an existing header whose name differs only in letter case
 langrust003 | A date-time accepts every accepted ISO-8601 variant on input while only the canonical form is written
@@ -2014,7 +2027,6 @@ langrust094 | The operation error sorts a boxed error into the variant that name
 langrust095 | A leading byte order mark stays in a UTF-8 text body.
 langrust096 | An unknown enum value fails the decode with a text that names the value and the enum
 langrust097 | A lifetime written as a string is digits with an optional fraction after a dot, and any other text is no lifetime
-langrust098 | The first rel parameter of a Link header decides the relation types of its link, even when it is empty
 langrust101 | An integer bound beyond 2^53 is compared exactly, so a value one above it is refused
 langrust102 | An empty Cookie header of the call counts as no header, so a credential cookie follows no leading separator
 langrust103 | The printable transport options mask a proxy password as user:***@, a lone proxy user name as ***@, and change nothing else in the URL
@@ -2031,6 +2043,8 @@ langrust114 | The HTTP client the transport options carry sends the requests.
 langrust115 | A request sent through the transport without options is sent once whatever the retry setting, so a wrapping client never multiplies the retries.
 langrust860 | The replay after a 401 is part of the call: it has the retries that the first send left.
 langrust862 | A nested multipart part keeps the property order, and ends with its closing delimiter and a blank line.
+langrust863 | A NaN or an infinity is refused with the serialization error as a parameter value.
+langrust864 | A token provider returns a future of the token, so the token can be fetched without blocking.
 langswift001 | An API error conforms to the platform error protocol and reports a non-empty description
 langswift002 | An OAuth2 token error's localized description is exactly its message
 langswift003 | A refused loopback connection with no response raises a network error with status zero that keeps the transport error
@@ -2123,7 +2137,6 @@ langswift098 | The properties of a nested multipart part follow the declaration 
 langswift099 | A renewal that fails with an error of the SDK after a 401 leaves the 401 as the answer.
 langswift100 | A cancelled renewal after a 401 is a cancellation and not the 401.
 langswift101 | An empty cookie header is treated as absent when a credential cookie is added.
-langswift103 | The first rel parameter of a link counts even when it is empty and its relation types are split on any white space.
 langswift104 | A discovery body that does not parse and one that is not a JSON object each give one fixed text with no parser detail.
 langswift105 | A negative lifetime or interval reads as zero and a string with a bare trailing point is not a number.
 langswift106 | The merged object of an anyOf is written in the order of the variants and of their properties.
@@ -2142,6 +2155,8 @@ langswift118 | Several credential cookies are written in the order of the securi
 langswift119 | The redirect settings of the options apply to a caller-supplied session.
 langswift120 | A streamed call that times out as its connection closes ends with the timeout and never aborts the process.
 langswift860 | The replay after a 401 is part of the call: it runs in the time and with the retries that the first send left.
+langswift861 | A key a provider returns is refused when it is empty, blank or holds a control character, as a fixed key is.
+langswift862 | A NaN or an infinity is refused with the serialization error as a parameter value.
 lifecycle001 | The client exposes every API group
 lifecycle002 | An API key in header mode rejects CRLF and non-ASCII characters
 lifecycle003 | The API key authenticator in query mode accepts non-ASCII characters
@@ -2826,6 +2841,7 @@ pagination032 | An operation that is streamed is never also given a paged method
 pagination033 | A Link header sent on several lines is read whole, so a rel=next on the second line is followed
 pagination034 | An empty or blank next URL in the body ends the list after one request
 pagination035 | White space around a next link is trimmed, line breaks included
+pagination036 | The first rel parameter of a Link header decides the relation types of its link, even when it is empty, and the types are split on any white space
 pagination960 | A requestUrl on a Pages method is the first page only, and the next page is requested as the document says
 readme001 | The README names the environment variable of every credential of every security scheme
 redirects001 | 302 https->http with a body is refused (the body is never replayed in plain text and the call fails)
@@ -3832,3 +3848,6 @@ alpn014 | Calls over the concurrent-stream limit of an HTTP/2 connection all suc
 langelixir881 | Elixir sends a large request body, of known and of unknown length, over HTTP/2, and it arrives whole.
 langelixir882 | Elixir shares one HTTP/2 connection between concurrent calls, and opens another when the server takes no more streams.
 langelixir883 | Elixir ends a call over HTTP/2 with an error status that comes before its large request body has been sent.
+langelixir884 | A CA certificate file that holds no certificate is refused at construction with the parse error of the path.
+langelixir885 | A single use body can be opened once and a second send raises an error.
+langelixir886 | A replayable body is opened as often as it is sent.

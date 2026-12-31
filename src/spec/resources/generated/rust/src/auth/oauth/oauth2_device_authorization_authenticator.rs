@@ -20,9 +20,10 @@ use crate::api_client::ApiClient;
 use crate::auth::http_aware_authenticator::HttpAwareAuthenticator;
 use crate::auth::oauth::oauth2_token::{OAuth2Token, TokenListener};
 use crate::auth::oauth::oauth2_token_manager::{
-    parse_expires_in, OAuth2TokenManager, MAX_EXPIRES_IN_SECONDS,
+    parse_expires_in, parse_seconds, OAuth2TokenManager, MAX_EXPIRES_IN_SECONDS,
 };
 use crate::auth::{Authenticator, ChallengeCallback, ChallengeResponder};
+use crate::errors::configuration_exception::ConfigurationException;
 use crate::errors::oauth2_authorization_code_exception::OAuth2AuthorizationCodeException;
 use crate::errors::oauth2_server_exception::OAuth2ServerException;
 use crate::errors::oauth2_token_exception::OAuth2TokenException;
@@ -109,13 +110,18 @@ impl OAuth2DeviceAuthorizationAuthenticator {
         token_url: &str,
         scopes: Vec<String>,
         refresh_url: &str,
-    ) -> Self {
+    ) -> Result<Self, ConfigurationException> {
+        if client_id.contains(['\r', '\n', '\0']) {
+            return Err(ConfigurationException::InvalidArgument(
+                "OAuth2 client id must not contain CR, LF, or NUL characters".to_string(),
+            ));
+        }
         let effective_refresh_url = if refresh_url.is_empty() {
             token_url.to_string()
         } else {
             refresh_url.to_string()
         };
-        Self {
+        Ok(Self {
             host: host.to_string(),
             client_id: client_id.to_string(),
             device_authorization_url: device_authorization_url.to_string(),
@@ -124,7 +130,7 @@ impl OAuth2DeviceAuthorizationAuthenticator {
             scopes,
             token_manager: Arc::new(OAuth2TokenManager::new()),
             challenge_responder: ChallengeResponder::new(),
-        }
+        })
     }
 
     /// Sets fields to add to every token request, refreshes included, such as
@@ -282,10 +288,11 @@ fn parse_device_authorization(
     let device_code = required("device_code")?;
     let user_code = required("user_code")?;
     let verification_uri = required("verification_uri")?;
-    let interval = match fields.get("interval") {
-        None | Some(serde_json::Value::Null) => DEFAULT_POLL_INTERVAL_SECONDS,
-        Some(value) => parse_expires_in(Some(value)).min(MAX_EXPIRES_IN_SECONDS),
-    };
+    /* A missing, negative or malformed interval is the default of 5 seconds (D403). */
+    let interval = parse_seconds(fields.get("interval"))
+        .map_or(DEFAULT_POLL_INTERVAL_SECONDS, |seconds| {
+            seconds.min(MAX_EXPIRES_IN_SECONDS)
+        });
     Ok(DeviceAuthorization {
         device_code,
         user_code,

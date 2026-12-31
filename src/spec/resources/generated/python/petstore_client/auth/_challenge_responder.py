@@ -191,6 +191,11 @@ class ChallengeResponder:
         failure: Optional[BaseException] = None
         try:
             given = ask()
+            if given is not None and not isinstance(given, Authenticator):
+                given = None
+                raise TypeError(
+                    "The challenge callback must return an authenticator or None"
+                )
         except BaseException as error:
             failure = error
         # A cancelled run answers nothing for the other calls: the next one runs the callback again.

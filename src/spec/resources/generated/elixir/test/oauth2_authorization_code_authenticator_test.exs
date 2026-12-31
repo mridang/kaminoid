@@ -64,6 +64,28 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
   end
 
   describe "OAuth2AuthorizationCodeAuthenticator" do
+    @tag bhv: "authoauthtwoauthcode951"
+    test "a client id or client secret with a control character is refused when the authenticator is built" do
+      for {id, secret, credential} <- [
+            {"a\r\nb", "secret", "client id"},
+            {"id", "a\nb", "client secret"}
+          ] do
+        assert_raise ArgumentError,
+                     "OAuth2 #{credential} must not contain CR, LF, or NUL characters",
+                     fn ->
+                       PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticator.new(
+                         "https://api.example.com",
+                         id,
+                         secret,
+                         "https://auth.example.com/authorize",
+                         "https://auth.example.com/token",
+                         "https://app.example.com/callback",
+                         ["read"]
+                       )
+                     end
+      end
+    end
+
     @tag bhv: "langelixir015"
     test "a scheme authenticator keeps the endpoint URLs the spec declares" do
       auth =

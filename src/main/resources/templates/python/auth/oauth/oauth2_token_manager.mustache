@@ -4,7 +4,7 @@ import json
 import re
 import threading
 from dataclasses import replace
-from datetime import datetime, timezone
+from datetime import datetime, timedelta
 from typing import Callable, Dict, Iterable, Mapping, Optional, Tuple
 
 from ...api_client import ApiClient
@@ -175,7 +175,10 @@ class OAuth2TokenManager:
                 token.refresh_token.{{secretAccessor}}() or None if token.refresh_token is not None else None
             )
             self._token_expiry = (
-                token.expires_at.timestamp() if token.expires_at is not None else None
+                self._clock.monotonic()
+                + (token.expires_at - self._clock.now()).total_seconds()
+                if token.expires_at is not None
+                else None
             )
             self._exchanged = True
             self._revoked = False
@@ -270,7 +273,7 @@ class OAuth2TokenManager:
         with self._lock:
             if self._access_token and (
                 self._token_expiry is None
-                or self._clock.now().timestamp() < self._token_expiry
+                or self._clock.monotonic() < self._token_expiry
             ):
                 return self._access_token
             token = self._request_token(token_url, params, extra_headers, refresh_url)
@@ -345,7 +348,8 @@ class OAuth2TokenManager:
                     {{secretTypeName}}(self._refresh_token) if self._refresh_token else None
                 ),
                 expires_at=(
-                    datetime.fromtimestamp(self._token_expiry, timezone.utc)
+                    self._clock.now()
+                    + timedelta(seconds=self._token_expiry - self._clock.monotonic())
                     if self._token_expiry is not None
                     else None
                 ),
@@ -529,9 +533,9 @@ class OAuth2TokenManager:
             )
             if expires_in > 0:
                 margin = min(self._EXPIRY_SAFETY_MARGIN_S, (expires_in + 1) // 2)
-                self._token_expiry = self._clock.now().timestamp() + expires_in - margin
+                self._token_expiry = self._clock.monotonic() + expires_in - margin
             else:
-                self._token_expiry = self._clock.now().timestamp()
+                self._token_expiry = self._clock.monotonic()
         else:
             # No expires_in means no expiry (RFC 6749 section 5.1 makes it
             # optional): drop the previous token's expiry so a refreshed token
@@ -581,25 +585,34 @@ class OAuth2TokenManager:
         unparseable, or non-positive. Accepts ints, floors floats, and
         parses digit strings (e.g. ``"3600"`` from Salesforce).
         """
+        seconds = OAuth2TokenManager._parse_seconds(raw)
+        return 0 if seconds is None else seconds
+
+    @staticmethod
+    def _parse_seconds(raw: object) -> Optional[int]:
+        """Read a number of seconds like ``expires_in``.
+
+        Returns ``None`` when the value is missing, negative or malformed.
+        """
         if isinstance(raw, bool):
             # bool is a subclass of int in Python; reject it explicitly.
-            return 0
+            return None
         if isinstance(raw, int):
-            return max(raw, 0)
+            return raw if raw >= 0 else None
         if isinstance(raw, float):
             import math
-            if math.isnan(raw) or math.isinf(raw):
-                return 0
-            return max(int(math.floor(raw)), 0)
+            if math.isnan(raw) or math.isinf(raw) or raw < 0:
+                return None
+            return int(math.floor(raw))
         if isinstance(raw, str):
             trimmed = raw.strip()
             # Only a plain decimal (digits, optionally a fraction) is a lifetime.
             # float() would also read '1e4' and '1_000', which are not decimal
             # numbers, so they must not be cached as a lifetime.
             if not re.fullmatch(r'[0-9]+(?:\.[0-9]+)?', trimmed):
-                return 0
+                return None
             return int(trimmed.partition('.')[0])
-        return 0
+        return None
 
     @property
     def refresh_token(self) -> Optional[str]:

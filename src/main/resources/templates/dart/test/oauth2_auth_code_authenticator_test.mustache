@@ -737,6 +737,26 @@ void main() {
   });
 
   group('OAuth2AuthorizationCodeAuthenticator saved tokens', () {
+    test('a client id or client secret with a control character is refused when the authenticator is built', tags: ['authoauthtwoauthcode951'], () {
+      for (final (id, secret, credential) in [
+        ('a\r\nb', 'my-client-secret', 'client id'),
+        ('my-client-id', 'a\nb', 'client secret'),
+      ]) {
+        expect(
+          () => OAuth2AuthorizationCodeAuthenticator(
+            'https://api.example.com',
+            id,
+            secret,
+            'https://auth.example.com/authorize',
+            'https://auth.example.com/token',
+            'https://app.example.com/callback',
+            ['read', 'write'],
+          ),
+          throwsA(isA<ArgumentError>().having((e) => e.message, 'message', 'OAuth2 $credential must not contain CR, LF, or NUL characters')),
+        );
+      }
+    });
+
     test('a restored token lets the authorization code authenticator authenticate without a code exchange, and a revoked one needs a new exchange', tags: ['authoauthtwoauthcode950'], () async {
       final client = _FakeApiClient()
         ..enqueue('{"access_token":"tok2","refresh_token":"ref2","expires_in":3600}')

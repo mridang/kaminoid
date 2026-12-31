@@ -40,7 +40,7 @@ public final class PartnerAuthClientCredentialsAuthenticator: OAuth2ClientCreden
       clientSecret, name: "clientSecret",
       variable: "SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_SECRET", environment: environment
     )
-    super.init(
+    try super.init(
       host: host, clientID: clientId, clientSecret: clientSecret,
       tokenURL: "https://auth.example.com/o'neil/token", scopes: ["read:o'neil"])
   }

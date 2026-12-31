@@ -1,4 +1,5 @@
 {{>api_info}}
+import asyncio
 from typing import Any
 
 import pytest
@@ -210,6 +211,25 @@ class TestBearerTokenProvider:
 
         assert auth.get_auth_headers()['Authorization'] == 'Bearer one'
         assert auth.get_auth_headers()['Authorization'] == 'Bearer two'
+
+    @pytest.mark.bhv("langpython873")
+    def test_a_token_provider_may_return_an_awaitable(self) -> None:
+        async def provider() -> str:
+            return 'late-token'
+
+        auth = BearerAuthenticator(host='https://api.example.com', token_provider=provider)
+
+        assert asyncio.run(auth.get_auth_headers_async()) == {'Authorization': 'Bearer late-token'}
+
+    @pytest.mark.bhv("langpython874")
+    def test_an_asynchronous_token_provider_is_refused_by_the_synchronous_header_getter(self) -> None:
+        async def provider() -> str:
+            return 'late-token'
+
+        auth = BearerAuthenticator(host='https://api.example.com', token_provider=provider)
+
+        with pytest.raises(TypeError, match='get_auth_headers_async'):
+            auth.get_auth_headers()
 
     @pytest.mark.bhv("authbearer002")
     def test_a_provider_result_is_validated_like_a_fixed_token(self) -> None:

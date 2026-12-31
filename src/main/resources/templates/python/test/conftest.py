@@ -523,6 +523,7 @@ class FakeClock:
 
     def __init__(self, start: float = 1_000_000.0) -> None:
         self._seconds = start
+        self._wall_step = 0.0
         self.sleeps: list = []
 
     def set(self, seconds: float) -> None:
@@ -531,8 +532,12 @@ class FakeClock:
     def advance(self, seconds: float) -> None:
         self._seconds += seconds
 
+    def step_wall(self, seconds: float) -> None:
+        """Steps the wall clock alone, as an operator or a time service does; ``monotonic`` stays."""
+        self._wall_step += seconds
+
     def now(self) -> datetime.datetime:
-        return datetime.datetime.fromtimestamp(self._seconds, datetime.timezone.utc)
+        return datetime.datetime.fromtimestamp(self._seconds + self._wall_step, datetime.timezone.utc)
 
     def monotonic(self) -> float:
         return self._seconds

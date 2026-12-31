@@ -2321,7 +2321,6 @@ defmodule PetstoreClient.Api.PetApiBehaviour do
   @callback record_pet_catalog_entry(
               PetstoreClient.Api.PetApi.t(),
               integer(),
-              # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
               PetstoreClient.Models.PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields.t(),
               PetstoreClient.Api.Options.RecordPetCatalogEntryOptions.t() | nil,
               keyword()
@@ -2331,7 +2330,6 @@ defmodule PetstoreClient.Api.PetApiBehaviour do
   @callback record_pet_catalog_entry!(
               PetstoreClient.Api.PetApi.t(),
               integer(),
-              # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
               PetstoreClient.Models.PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields.t(),
               PetstoreClient.Api.Options.RecordPetCatalogEntryOptions.t() | nil,
               keyword()
@@ -2341,7 +2339,6 @@ defmodule PetstoreClient.Api.PetApiBehaviour do
   @callback record_pet_catalog_entry_with_http_info(
               PetstoreClient.Api.PetApi.t(),
               integer(),
-              # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
               PetstoreClient.Models.PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields.t(),
               PetstoreClient.Api.Options.RecordPetCatalogEntryOptions.t() | nil,
               keyword()
@@ -2351,7 +2348,6 @@ defmodule PetstoreClient.Api.PetApiBehaviour do
   @callback record_pet_catalog_entry_as_request(
               PetstoreClient.Api.PetApi.t(),
               integer(),
-              # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
               PetstoreClient.Models.PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields.t(),
               PetstoreClient.Api.Options.RecordPetCatalogEntryOptions.t() | nil,
               keyword()
@@ -2361,7 +2357,6 @@ defmodule PetstoreClient.Api.PetApiBehaviour do
   @callback record_pet_catalog_entry_as_request!(
               PetstoreClient.Api.PetApi.t(),
               integer(),
-              # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
               PetstoreClient.Models.PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields.t(),
               PetstoreClient.Api.Options.RecordPetCatalogEntryOptions.t() | nil,
               keyword()
@@ -14970,7 +14965,6 @@ defmodule PetstoreClient.Api.PetApi do
   @spec record_pet_catalog_entry(
           t(),
           integer(),
-          # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
           PetstoreClient.Models.PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields.t(),
           PetstoreClient.Api.Options.RecordPetCatalogEntryOptions.t() | nil,
           keyword()
@@ -14980,7 +14974,6 @@ defmodule PetstoreClient.Api.PetApi do
   def record_pet_catalog_entry(
         %__MODULE__{} = api,
         pet_id,
-        # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
         pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields,
         options \\ nil,
         opts \\ []
@@ -14988,7 +14981,6 @@ defmodule PetstoreClient.Api.PetApi do
     case record_pet_catalog_entry_with_http_info(
            api,
            pet_id,
-           # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
            pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields,
            options,
            opts
@@ -15007,7 +14999,6 @@ defmodule PetstoreClient.Api.PetApi do
   @spec record_pet_catalog_entry!(
           t(),
           integer(),
-          # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
           PetstoreClient.Models.PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields.t(),
           PetstoreClient.Api.Options.RecordPetCatalogEntryOptions.t() | nil,
           keyword()
@@ -15017,7 +15008,6 @@ defmodule PetstoreClient.Api.PetApi do
   def record_pet_catalog_entry!(
         %__MODULE__{} = api,
         pet_id,
-        # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
         pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields,
         options \\ nil,
         opts \\ []
@@ -15025,7 +15015,6 @@ defmodule PetstoreClient.Api.PetApi do
     case record_pet_catalog_entry(
            api,
            pet_id,
-           # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
            pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields,
            options,
            opts
@@ -15044,7 +15033,6 @@ defmodule PetstoreClient.Api.PetApi do
   @spec record_pet_catalog_entry_with_http_info(
           t(),
           integer(),
-          # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
           PetstoreClient.Models.PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields.t(),
           PetstoreClient.Api.Options.RecordPetCatalogEntryOptions.t() | nil,
           keyword()
@@ -15054,7 +15042,6 @@ defmodule PetstoreClient.Api.PetApi do
   def record_pet_catalog_entry_with_http_info(
         %__MODULE__{} = api,
         pet_id,
-        # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
         pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields,
         options \\ nil,
         opts \\ []
@@ -15064,7 +15051,6 @@ defmodule PetstoreClient.Api.PetApi do
       record_pet_catalog_entry_call_params(
         api,
         pet_id,
-        # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
         pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields,
         options,
         opts
@@ -15076,7 +15062,6 @@ defmodule PetstoreClient.Api.PetApi do
   defp record_pet_catalog_entry_call_params(
          %__MODULE__{} = api,
          pet_id,
-         # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
          pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields,
          options,
          opts
@@ -15117,7 +15102,6 @@ defmodule PetstoreClient.Api.PetApi do
     end
 
     if is_nil(
-         # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
          pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields
        ) do
       raise ArgumentError,
@@ -15147,9 +15131,7 @@ defmodule PetstoreClient.Api.PetApi do
 
     request_body =
       PetstoreClient.ObjectSerializer.prepare_body(
-        # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
         pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields,
-        # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
         PetstoreClient.Models.PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields
       )
 
@@ -15183,7 +15165,6 @@ defmodule PetstoreClient.Api.PetApi do
   @spec record_pet_catalog_entry_as_request(
           t(),
           integer(),
-          # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
           PetstoreClient.Models.PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields.t(),
           PetstoreClient.Api.Options.RecordPetCatalogEntryOptions.t() | nil,
           keyword()
@@ -15192,7 +15173,6 @@ defmodule PetstoreClient.Api.PetApi do
   def record_pet_catalog_entry_as_request(
         %__MODULE__{} = api,
         pet_id,
-        # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
         pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields,
         options \\ nil,
         opts \\ []
@@ -15202,7 +15182,6 @@ defmodule PetstoreClient.Api.PetApi do
       record_pet_catalog_entry_call_params(
         api,
         pet_id,
-        # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
         pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields,
         options,
         opts
@@ -15219,7 +15198,6 @@ defmodule PetstoreClient.Api.PetApi do
   @spec record_pet_catalog_entry_as_request!(
           t(),
           integer(),
-          # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
           PetstoreClient.Models.PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields.t(),
           PetstoreClient.Api.Options.RecordPetCatalogEntryOptions.t() | nil,
           keyword()
@@ -15228,7 +15206,6 @@ defmodule PetstoreClient.Api.PetApi do
   def record_pet_catalog_entry_as_request!(
         %__MODULE__{} = api,
         pet_id,
-        # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
         pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields,
         options \\ nil,
         opts \\ []
@@ -15236,7 +15213,6 @@ defmodule PetstoreClient.Api.PetApi do
     case record_pet_catalog_entry_as_request(
            api,
            pet_id,
-           # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
            pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields,
            options,
            opts

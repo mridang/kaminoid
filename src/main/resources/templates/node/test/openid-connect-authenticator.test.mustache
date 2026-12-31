@@ -72,6 +72,15 @@ describe('OpenIdConnectAuthenticator', () => {
     freshAuthenticator();
   });
 
+  // bhv: authoidc951
+  test('a client id or client secret with a control character is refused when the authenticator is built', () => {
+    for (const [id, secret, credential] of [['a\r\nb', 'secret', 'client id'], ['id', 'a\nb', 'client secret']]) {
+      expect(
+        () => new OpenIdConnectAuthenticator('https://api.example.com', 'https://auth.example.com/.well-known/openid-configuration', id, secret, 'https://myapp.example.com/callback', ['openid'])
+      ).toThrow(new TypeError(`OAuth2 ${credential} must not contain CR, LF, or NUL characters`));
+    }
+  });
+
   // bhv: auth001
   test('a synchronous header call on a credential that needs an async step raises an error', () => {
     expect(() => authenticator.getAuthHeaders()).toThrow(

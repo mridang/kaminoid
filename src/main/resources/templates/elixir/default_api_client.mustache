@@ -125,8 +125,14 @@ defmodule {{moduleName}}.DefaultApiClient do
                   "failed to parse CA certificate from #{inspect(path)}: " <>
                     "no PEM blocks found"
 
-          _entries ->
-            :ok
+          entries ->
+            if Enum.any?(entries, &match?({:Certificate, _der, :not_encrypted}, &1)) do
+              :ok
+            else
+              raise ArgumentError,
+                    "failed to parse CA certificate from #{inspect(path)}: " <>
+                      "no certificate found"
+            end
         end
     end
   end

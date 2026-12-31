@@ -259,6 +259,39 @@ $fake = new class implements Authenticator {
 $client = new {{clientClassName}}($fake);
 ```
 
+Stubbing the transport so that every call receives a canned response:
+
+```php file
+use {{invokerPackage}}\ApiClient;
+use {{invokerPackage}}\ApiHttpResponse;
+use {{invokerPackage}}\Auth\Authenticator;
+use {{invokerPackage}}\{{clientClassName}};
+use {{invokerPackage}}\ResponseHeaders;
+
+function stubbedClient(Authenticator $fake): {{clientClassName}}
+{
+    $stub = new class implements ApiClient {
+        /** @param array<string, string> $headers */
+        public function sendRequest(
+            string $method,
+            string $url,
+            array $headers,
+            mixed $requestBody,
+            bool $noRedirect = false,
+            bool $noDefaultHeaders = false,
+        ): ApiHttpResponse {
+            return new ApiHttpResponse(200, '{}', new ResponseHeaders(['Content-Type' => 'application/json']));
+        }
+
+        public function close(): void
+        {
+        }
+    };
+
+    return new {{clientClassName}}($fake, apiClient: $stub);
+}
+```
+
 ## Error Handling
 
 An `ApiException` carries `getRequestMethod()` and `getRequestPath()` (no query string) next to `getStatusCode()`.

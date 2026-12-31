@@ -2254,7 +2254,26 @@ abstract class BaseApi {
                 value is kotlin.uuid.Uuid ||
                 value is java.net.URI ||
                 value is ByteArray
-        return if (scalar) objectSerializer.stringify(value) else objectSerializer.serialize(value)
+        return wellFormed(if (scalar) objectSerializer.stringify(value) else objectSerializer.serialize(value))
+    }
+
+    /**
+     * Refuses text that is not valid Unicode: a lone surrogate would be written as a replacement
+     * character, which sends different data.
+     */
+    private fun wellFormed(text: String): String {
+        var i = 0
+        while (i < text.length) {
+            val c = text[i]
+            if (c.isHighSurrogate() && i + 1 < text.length && text[i + 1].isLowSurrogate()) {
+                i++
+            } else if (c.isSurrogate()) {
+                throw com.example.petstore.errors
+                    .SerializationException("A form field is not valid Unicode")
+            }
+            i++
+        }
+        return text
     }
 
     /**

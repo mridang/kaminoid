@@ -667,7 +667,7 @@ describe('Paginator', () => {
     expect(asked).toEqual([undefined, 'http://localhost/items?page=2']);
   });
 
-  // bhv: langnode210
+  // bhv: pagination036
   test('the first rel parameter of a link names its relations even when it is empty', async () => {
     for (const [parameters, sent] of [['rel=""; rel="next"', 1], ['rel="next"; rel=""', 2], ['rel="prev\tnext"', 2]] as const) {
       const server = await feedServer(2, (next, self) => `<${self().url}/pet/feed?page=${next}>; ${parameters}`);

@@ -117,8 +117,12 @@ module Petstore::Client
     SESSION_CLASS = ::HTTPX::S.new.plugin(Hooks).class
 
     # The class of the session of a call through the proxy the transport options
-    # name.
-    PROXY_SESSION_CLASS = SESSION_CLASS.new.plugin(:proxy).class
+    # name. +httpx+ puts its own +:proxy+ plugin on +HTTPX::Session+ when a proxy
+    # variable is set, and applying that plugin again to the class kept above
+    # raises, so this class is built on +HTTPX::Session+, which has the plugin
+    # already in that case and gets it here otherwise. The proxy the transport
+    # options name is always passed to it, so it wins over the environment.
+    PROXY_SESSION_CLASS = ::HTTPX::Session.new.plugin(Hooks).plugin(:proxy).class
     private_constant :SESSION_CLASS, :PROXY_SESSION_CLASS
 
     # A request body read by +httpx+ in chunks. It has no size, so the headers

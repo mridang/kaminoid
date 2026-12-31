@@ -159,6 +159,28 @@ describe("OAuth2TokenManager", () => {
     expect(mockClient.callCount).toBe(2);
   });
 
+  // bhv: authoauthtwotokenmgr960
+  test("a cached token expires by elapsed time, so a step of the wall clock changes nothing", async () => {
+    mockClient.responseBody = JSON.stringify({
+      access_token: "token-1",
+      expires_in: 60,
+    });
+    const url = "https://auth.example.com/token";
+    const grant = { grant_type: "client_credentials" };
+
+    await tokenManager.getAccessToken(url, grant);
+
+    clock.stepWall(3_600_000);
+    clock.advance(1_000);
+    await tokenManager.getAccessToken(url, grant);
+    expect(mockClient.callCount).toBe(1);
+
+    clock.stepWall(-3_600_000);
+    clock.advance(30_000);
+    await tokenManager.getAccessToken(url, grant);
+    expect(mockClient.callCount).toBe(2);
+  });
+
   // bhv: authoauthtwotokenmgr025
   test("returns cached token when not expired", async () => {
     mockClient.responseBody = JSON.stringify({
@@ -2494,7 +2516,7 @@ describe("OAuth2DeviceAuthorizationAuthenticator", () => {
     expect(sent).toHaveLength(1);
   });
 
-  // bhv: langnode192
+  // bhv: authoauthtwodevice708
   test("a negative or malformed interval is five seconds and such a lifetime is zero", async () => {
     const answer = (lifetime: string, interval: string): Answer => ({
       status: 200,
@@ -2552,6 +2574,24 @@ describe("OAuth2DeviceAuthorizationAuthenticator", () => {
     ]);
     await expect(auth.getAuthHeadersAsync()).rejects.toThrow(
       "Must call pollForToken() before making API requests",
+    );
+  });
+
+  // bhv: authoauthtwodevice951
+  test("a client id with a control character is refused when the device authenticator is built", () => {
+    expect(
+      () =>
+        new OAuth2DeviceAuthorizationAuthenticator(
+          "https://api.example.com",
+          "a\r\nb",
+          "https://auth.example.com/device",
+          "https://auth.example.com/token",
+          ["read"],
+        ),
+    ).toThrow(
+      new TypeError(
+        "OAuth2 client id must not contain CR, LF, or NUL characters",
+      ),
     );
   });
 

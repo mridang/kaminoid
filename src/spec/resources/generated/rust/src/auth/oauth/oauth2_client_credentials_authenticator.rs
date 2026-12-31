@@ -21,6 +21,7 @@ use crate::auth::oauth::client_auth_method::{client_credentials, ClientAuthMetho
 use crate::auth::oauth::oauth2_token::{OAuth2Token, TokenListener};
 use crate::auth::oauth::oauth2_token_manager::OAuth2TokenManager;
 use crate::auth::{Authenticator, ChallengeCallback, ChallengeResponder};
+use crate::errors::configuration_exception::ConfigurationException;
 
 /// Authenticator for the OAuth2 Client Credentials flow.
 ///
@@ -44,15 +45,28 @@ impl OAuth2ClientCredentialsAuthenticator {
     ///
     /// `host` is the API base URL, `client_id` and `client_secret` the OAuth2
     /// client credentials, `token_url` the token endpoint URL and `scopes` the
-    /// requested scopes.
+    /// requested scopes. An empty client id or client secret, or one that holds CR, LF or NUL,
+    /// is refused as [`ConfigurationException::InvalidArgument`].
     pub fn new(
         host: &str,
         client_id: &str,
         client_secret: &str,
         token_url: &str,
         scopes: Vec<String>,
-    ) -> Self {
-        Self {
+    ) -> Result<Self, ConfigurationException> {
+        if client_id.is_empty() || client_secret.is_empty() {
+            return Err(ConfigurationException::InvalidArgument(
+                "OAuth2 client credentials need both a client id and a client secret".to_string(),
+            ));
+        }
+        for (credential, value) in [("client id", client_id), ("client secret", client_secret)] {
+            if value.contains(['\r', '\n', '\0']) {
+                return Err(ConfigurationException::InvalidArgument(format!(
+                    "OAuth2 {credential} must not contain CR, LF, or NUL characters"
+                )));
+            }
+        }
+        Ok(Self {
             host: host.to_string(),
             client_id: client_id.to_string(),
             client_secret: client_secret.to_string(),
@@ -61,7 +75,7 @@ impl OAuth2ClientCredentialsAuthenticator {
             client_auth_method: ClientAuthMethod::Body,
             token_manager: std::sync::Arc::new(OAuth2TokenManager::new()),
             challenge_responder: ChallengeResponder::new(),
-        }
+        })
     }
 
     /// Sets how to transmit the client credentials to the token endpoint

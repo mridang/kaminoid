@@ -32,6 +32,12 @@ open class OAuth2ImplicitAuthenticator(
     private val scopes: List<String>
 ) : BaseAuthenticator(), HttpAwareAuthenticator {
 
+    init {
+        require(clientId.none { it == '\r' || it == '\n' || it == '\u0000' }) {
+            "OAuth2 client id must not contain CR, LF, or NUL characters"
+        }
+    }
+
     @Volatile
     private var accessToken: String? = null
 

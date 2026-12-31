@@ -27,7 +27,7 @@ namespace PetstoreClient;
  * @category Class
  * @package  PetstoreClient
  */
-final class Page
+final class Page implements \Stringable
 {
     /**
      * @param list<T>      $items      the items of this page, in order
@@ -41,5 +41,24 @@ final class Page
         public readonly mixed $nextCursor,
         public readonly ApiResult $result,
     ) {
+    }
+
+    /**
+     * Describes the page by its item count and status, never by its items, cursor or body.
+     */
+    public function __toString(): string
+    {
+        return 'Page(items=' . count($this->items) . ', statusCode=' . $this->result->statusCode . ')';
+    }
+
+    /**
+     * Keeps the items, the cursor and the raw body out of var_dump() / print_r() / debug_zval_dump().
+     * var_export() cannot be masked.
+     *
+     * @return array<string, int>
+     */
+    public function __debugInfo(): array
+    {
+        return ['items' => count($this->items), 'statusCode' => $this->result->statusCode];
     }
 }

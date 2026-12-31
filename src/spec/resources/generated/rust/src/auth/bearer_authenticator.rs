@@ -22,8 +22,11 @@ use crate::secret_string::SecretString;
 /// request, so a token that is renewed elsewhere is picked up without
 /// rebuilding the client. An error it returns fails that request with that
 /// same error.
-pub type TokenProvider =
-    Arc<dyn Fn() -> Result<String, Box<dyn std::error::Error + Send + Sync>> + Send + Sync>;
+pub type TokenProvider = Arc<dyn Fn() -> TokenFuture + Send + Sync>;
+
+/// What a [`TokenProvider`] returns: a future of the token, or of the error that fails the request.
+pub type TokenFuture =
+    Pin<Box<dyn Future<Output = Result<String, Box<dyn std::error::Error + Send + Sync>>> + Send>>;
 
 /// Where a [`BearerAuthenticator`] gets its token from.
 #[derive(Clone)]
@@ -152,7 +155,7 @@ impl Authenticator for BearerAuthenticator {
             let mut headers = HashMap::new();
             let token = match &self.source {
                 TokenSource::Fixed(token) => token.expose().to_string(),
-                TokenSource::Provider(provider) => match provider() {
+                TokenSource::Provider(provider) => match provider().await {
                     Ok(token) => token,
                     Err(_) => return headers,
                 },
@@ -183,7 +186,7 @@ impl Authenticator for BearerAuthenticator {
         Box::pin(async move {
             let token = match &self.source {
                 TokenSource::Fixed(token) => token.expose().to_string(),
-                TokenSource::Provider(provider) => provider()?,
+                TokenSource::Provider(provider) => provider().await?,
             };
             validate_token(&token)?;
             let mut headers = HashMap::new();

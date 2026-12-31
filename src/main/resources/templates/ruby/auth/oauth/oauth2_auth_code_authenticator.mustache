@@ -44,6 +44,12 @@ module {{moduleName}}
         def initialize(host, client_id, client_secret, authorization_url,
                        token_url, redirect_uri, scopes, refresh_url: nil, token_manager: nil, pkce_verifier: nil)
           super()
+          [['client id', client_id], ['client secret', client_secret]].each do |credential, value|
+            next unless value.to_s.match?(/[\r\n\x00]/)
+
+            raise ArgumentError, "OAuth2 #{credential} must not contain CR, LF, or NUL characters"
+          end
+
           @host = host
           @client_id = client_id
           @client_secret = client_secret

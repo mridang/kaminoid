@@ -287,6 +287,89 @@ func TestOAuth2TokenManager_ReturnsCachedTokenWhenNotExpired(t *testing.T) {
 	}
 }
 
+// steppedClock is a clock whose wall time and elapsed time move apart: stepWall changes what
+// Now reports and nothing Since counts, and Sleep moves both on.
+type steppedClock struct {
+	mu      sync.Mutex
+	base    time.Time
+	elapsed time.Duration
+	step    time.Duration
+	issued  map[time.Time]time.Duration
+}
+
+func newSteppedClock(base time.Time) *steppedClock {
+	return &steppedClock{base: base, issued: map[time.Time]time.Duration{}}
+}
+
+func (c *steppedClock) Now() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	at := c.base.Add(c.elapsed + c.step)
+	c.issued[at] = c.elapsed
+	return at
+}
+
+func (c *steppedClock) Since(t time.Time) time.Duration {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.elapsed - c.issued[t]
+}
+
+func (c *steppedClock) Sleep(_ context.Context, d time.Duration) error {
+	c.advance(d)
+	return nil
+}
+
+func (c *steppedClock) advance(d time.Duration) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.elapsed += d
+}
+
+func (c *steppedClock) stepWall(d time.Duration) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.step += d
+}
+
+// bhv: authoauthtwotokenmgr960
+func TestOAuth2TokenManager_ACachedTokenExpiresByElapsedTimeSoAStepOfTheWallClockChangesNothing(t *testing.T) {
+	t.Parallel()
+	clk := newSteppedClock(time.Unix(1_700_000_000, 0))
+	client := newFakeTokenClient(
+		fakeResponse{body: `{"access_token":"token-1","expires_in":60}`, statusCode: 200},
+		fakeResponse{body: `{"access_token":"token-2","expires_in":60}`, statusCode: 200},
+	)
+	client.clock = clk
+
+	manager := oauth.NewOAuth2TokenManager()
+	manager.SetApiClient(client)
+	params := map[string]string{"grant_type": "client_credentials"}
+	const tokenURL = "https://auth.example.com/token"
+
+	if _, err := manager.GetAccessToken(tokenURL, params); err != nil {
+		t.Fatalf("unexpected error on first call: %v", err)
+	}
+
+	clk.stepWall(time.Hour)
+	clk.advance(time.Second)
+	if token, err := manager.GetAccessToken(tokenURL, params); err != nil || token != "token-1" {
+		t.Fatalf("expected the cached token-1 after the wall clock stepped forward, got %q, %v", token, err)
+	}
+	if got := atomic.LoadInt32(&client.index); got != 1 {
+		t.Fatalf("expected 1 token request after the step forward, got %d", got)
+	}
+
+	clk.stepWall(-time.Hour)
+	clk.advance(30 * time.Second)
+	if token, err := manager.GetAccessToken(tokenURL, params); err != nil || token != "token-2" {
+		t.Fatalf("expected a fresh token-2 once 31 s have elapsed, got %q, %v", token, err)
+	}
+	if got := atomic.LoadInt32(&client.index); got != 2 {
+		t.Fatalf("expected 2 token requests, got %d", got)
+	}
+}
+
 // bhv: authoauthtwotokenmgr800
 func TestOAuth2TokenManager_AnInjectedClockDecidesWhenACachedTokenExpires(t *testing.T) {
 	t.Parallel()
@@ -2496,9 +2579,9 @@ func TestOAuth2TokenManager_ACallThatWaitedForARevocationDoesNotRefreshWithTheRe
 // newDeviceAuthenticator builds a device authorization authenticator against
 // the scripted client.
 func newDeviceAuthenticator(client auth.ApiClient, scopes []string) *oauth.OAuth2DeviceAuthorizationAuthenticator {
-	authObj := oauth.NewOAuth2DeviceAuthorizationAuthenticator(
+	authObj := must(oauth.NewOAuth2DeviceAuthorizationAuthenticator(
 		"https://api.example.com", "device-client",
-		"https://auth.example.com/device", "https://auth.example.com/token", scopes, "")
+		"https://auth.example.com/device", "https://auth.example.com/token", scopes, ""))
 	authObj.SetApiClient(client)
 	return authObj
 }
@@ -2728,6 +2811,23 @@ func TestOAuth2TokenManager_BeforePollingCompletesTheAuthenticatorRefusesAndAfte
 	})
 }
 
+// bhv: authoauthtwodevice951
+func TestOAuth2TokenManager_AClientIdWithAControlCharacterIsRefusedWhenTheDeviceAuthenticatorIsBuilt(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		id   string
+		want error
+	}{
+		{"a\r\nb", oauth.ErrOAuth2ClientIDControlChar},
+	}
+	for _, c := range cases {
+		authObj, err := oauth.NewOAuth2DeviceAuthorizationAuthenticator("https://api.example.com", c.id, "https://auth.example.com/device", "https://auth.example.com/token", []string{"read", "write"}, "")
+		if !errors.Is(err, c.want) || authObj != nil {
+			t.Errorf("%q, expected %v, got %v", c.id, c.want, err)
+		}
+	}
+}
+
 // A restored token lets the device authorization authenticator authenticate without a poll, and a revoked one needs a new approval.
 // bhv: authoauthtwodevice950
 func TestOAuth2TokenManager_ARestoredTokenNeedsNoPollAndARevokedOneNeedsANewApproval(t *testing.T) {
@@ -2813,7 +2913,7 @@ func TestOAuth2TokenManager_CancellingTheContextEndsTheDevicePollAndTheDeviceAut
 	})
 }
 
-// bhv: langgo151
+// bhv: authoauthtwodevice708
 func TestOAuth2TokenManager_ANegativeOrMalformedIntervalIsTheDefaultAndSuchALifetimeIsZero(t *testing.T) {
 	t.Parallel()
 	for _, value := range []string{"-1", "-1.5", `"-1"`, `"3600."`, `".5"`} {
@@ -2837,7 +2937,7 @@ func TestOAuth2TokenManager_AnExpiredTokenWithNoRefreshTokenFailsWithoutARequest
 	expired := fakeResponse{body: `{"access_token":"a","expires_in":0}`, statusCode: 200}
 
 	codeClient := &recordingTokenClient{responses: []fakeResponse{expired}}
-	code := oauth.NewOAuth2AuthorizationCodeAuthenticator("https://api.example.com", "id", "secret", "https://auth.example.com/authorize", "https://auth.example.com/token", "https://app/cb", nil, "")
+	code := must(oauth.NewOAuth2AuthorizationCodeAuthenticator("https://api.example.com", "id", "secret", "https://auth.example.com/authorize", "https://auth.example.com/token", "https://app/cb", nil, ""))
 	code.SetApiClient(codeClient)
 	if err := code.ExchangeCode("code"); err != nil {
 		t.Fatal(err)

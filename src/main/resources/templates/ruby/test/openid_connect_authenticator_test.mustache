@@ -72,6 +72,19 @@ class SlowDiscoveryClient
 end
 
 describe {{moduleName}}::Auth::OAuth::OpenIdConnectAuthenticator do
+  # bhv: authoidc951
+  it 'a client id or client secret with a control character is refused when the authenticator is built' do
+    [["a\r\nb", 'secret', 'client id'], ['id', "a\nb", 'client secret']].each_case do |id, secret, credential|
+      refused = assert_raises(ArgumentError) do
+        {{moduleName}}::Auth::OAuth::OpenIdConnectAuthenticator.new(
+          'https://api.example.com', 'https://auth.example.com/.well-known/openid-configuration', id, secret,
+          'https://app.example.com/callback', %w[read]
+        )
+      end
+      _(refused.message).must_equal "OAuth2 #{credential} must not contain CR, LF, or NUL characters"
+    end
+  end
+
   let(:discovery_response) do
     {
       status: 200,

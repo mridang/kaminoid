@@ -794,6 +794,31 @@ class PaginatorTest {
     }
 
     @Test
+    @Tag("langkotlin885")
+    @DisplayName("the headers of the options are copied so changing the caller's map does not change the call")
+    fun theHeadersOfTheOptionsAreCopiedSoChangingTheCallersMapDoesNotChangeTheCall() {
+        val headers = mutableMapOf("X-Keep" to "yes")
+        val options = ListPetCatalogOptions(limit = 1, headers = headers)
+
+        headers["X-Keep"] = "no"
+        headers["X-Extra"] = "added"
+
+        assertEquals(mapOf("X-Keep" to "yes"), options.headers)
+    }
+
+    @Test
+    @Tag("pagination036")
+    @DisplayName("the first rel parameter of a link decides its relation types even when it is empty")
+    fun theFirstRelParameterOfALinkDecidesItsRelationTypesEvenWhenItIsEmpty() {
+        assertNull(LinkHeader.next("<https://api.example.com/items?page=2>; rel=\"\"; rel=\"next\""))
+        assertNull(LinkHeader.next("<https://api.example.com/items?page=2>; rel=\"prev\"; rel=\"next\""))
+        assertEquals(
+            "https://api.example.com/items?page=2",
+            LinkHeader.next("<https://api.example.com/items?page=2>; rel=\"prev\tnext\""),
+        )
+    }
+
+    @Test
     @Tag("pagination035")
     @DisplayName("white space around a next link is trimmed, line breaks included")
     fun whiteSpaceAroundANextLinkIsTrimmedLineBreaksIncluded() {

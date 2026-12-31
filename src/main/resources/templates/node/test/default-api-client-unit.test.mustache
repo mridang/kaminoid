@@ -5859,6 +5859,37 @@ describe('DefaultApiClient streaming', () => {
     expect(server.hits).toBe(1);
   });
 
+  // bhv: langnode877
+  it('the string form of an event shows its name and id and never its data', async () => {
+    const server = await serve((_self, socket) => {
+      eventsHead(socket);
+      rawChunk(socket, 'event: ping\nid: 7\ndata: secret-payload\n\n');
+      rawEnd(socket);
+    });
+
+    const stream = await SseStream.open<string>(
+      eventOpener(server, TransportOptions.builder().build()),
+      null,
+      null,
+      { reconnectDelay: 1, maxReconnects: 0 },
+      false,
+      false,
+      'GET',
+      '/items/events'
+    );
+    const shown: string[] = [];
+    for await (const event of stream) {
+      shown.push(String(event), util.inspect(event));
+    }
+
+    expect(shown).toHaveLength(2);
+    for (const text of shown) {
+      expect(text).toContain('ping');
+      expect(text).toContain('7');
+      expect(text).not.toContain('secret-payload');
+    }
+  });
+
   // bhv: sse007
   it('an SSE stream reconnects after the connection drops and sends the last event id', async () => {
     const server = await serve((_self, socket, hit) => {

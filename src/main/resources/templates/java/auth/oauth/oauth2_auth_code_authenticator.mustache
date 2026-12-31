@@ -132,8 +132,8 @@ public class OAuth2AuthorizationCodeAuthenticator extends BaseAuthenticator impl
             @Nullable String refreshUrl, String redirectUri, List<String> scopes,
             OAuth2TokenManager tokenManager) {
         this.host             = host;
-        this.clientId         = clientId;
-        this.clientSecret     = new {{secretTypeName}}(clientSecret);
+        this.clientId         = requireNoControlCharacters("client id", clientId);
+        this.clientSecret     = new {{secretTypeName}}(requireNoControlCharacters("client secret", clientSecret));
         this.authorizationUrl = authorizationUrl;
         this.tokenUrl         = tokenUrl;
         this.refreshUrl       = refreshUrl != null ? refreshUrl : tokenUrl;

@@ -254,6 +254,27 @@ end.new
 client = Petstore::Client::Petstore.new(fake_authenticator)
 ```
 
+Stubbing the transport so that every call receives a canned response:
+
+```ruby statements
+require 'petstore_client'
+require 'faraday'
+
+def stubbed_client(authenticator)
+  canned_adapter = Class.new(Faraday::Adapter) do
+    def call(env)
+      # @type self: Faraday::Adapter
+      super
+      save_response(env, 200, '{}', { 'Content-Type' => 'application/json' })
+      @app.call(env)
+    end
+  end
+  connection = Faraday.new { |f| f.adapter canned_adapter }
+  transport = Petstore::Client::TransportOptions.builder.connection(connection).build
+  Petstore::Client::Petstore.new(authenticator, transport)
+end
+```
+
 ## Error Handling
 
 Every error the SDK raises derives from `::Petstore::Client::Errors::OpenAPIException`, so one `rescue ::Petstore::Client::Errors::OpenAPIException` catches them all. An HTTP failure is an `ApiException`; a body that cannot be encoded or decoded is a `SerializationException`; an OAuth2 token request that failed or answered unusably is an `OAuth2ServerException` or `OAuth2TokenException`. The error hierarchy is:

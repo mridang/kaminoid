@@ -2938,8 +2938,30 @@ public abstract class BaseApi {
         || value instanceof java.util.UUID
         || value instanceof java.net.URI
         || value instanceof byte[]) {
-      return ObjectSerializer.toFormValue(value);
+      return wellFormed(ObjectSerializer.toFormValue(value));
     }
-    return objectSerializer.serialize(value);
+    return wellFormed(objectSerializer.serialize(value));
+  }
+
+  /**
+   * Refuses text that is not valid Unicode: {@link URLEncoder} would write a lone surrogate as
+   * {@code ?}, which sends different data.
+   *
+   * @param text the text of a form field
+   * @return the same text
+   * @throws SerializationException if the text holds a lone surrogate
+   */
+  private static String wellFormed(String text) {
+    for (int i = 0; i < text.length(); i++) {
+      char c = text.charAt(i);
+      if (Character.isHighSurrogate(c)
+          && i + 1 < text.length()
+          && Character.isLowSurrogate(text.charAt(i + 1))) {
+        i++;
+      } else if (Character.isSurrogate(c)) {
+        throw new SerializationException("A form field is not valid Unicode");
+      }
+    }
+    return text;
   }
 }

@@ -97,7 +97,7 @@ Every authenticator the generator writes for a security scheme (for example `Pet
 
 1. The argument you pass wins, even an empty string (the authenticator then rejects it with its own message).
 2. Otherwise the environment variable, read once when the authenticator is built. An empty variable counts as unset.
-3. For a bearer scheme, `token_provider` (a callable that returns the current token and runs for every request) is an alternative to `token`. It wins over the environment variable, and giving both `token` and `token_provider` raises `ValueError`.
+3. For a bearer scheme, `token_provider` (a callable that returns the current token, or an awaitable of it, and runs for every request) is an alternative to `token`. It wins over the environment variable, and giving both `token` and `token_provider` raises `ValueError`.
 
 A credential found in none of these places raises `ValueError` when the authenticator is built, naming the variable, so the failure comes before the client exists and not on the first request.
 

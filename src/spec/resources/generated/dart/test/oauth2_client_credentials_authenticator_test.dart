@@ -85,6 +85,60 @@ void main() {
     );
 
     test(
+      'an empty client id or client secret is refused when the authenticator is built',
+      tags: ['authoauthtwoclientcred017'],
+      () {
+        for (final (id, secret) in [('', 'secret'), ('id', ''), ('', '')]) {
+          expect(
+            () => OAuth2ClientCredentialsAuthenticator(
+              'https://api.example.com',
+              id,
+              secret,
+              'https://auth.example.com/token',
+              ['read'],
+            ),
+            throwsA(
+              isA<ArgumentError>().having(
+                (e) => e.message,
+                'message',
+                'OAuth2 client credentials need both a client id and a client secret',
+              ),
+            ),
+          );
+        }
+      },
+    );
+
+    test(
+      'a client id or client secret with a control character is refused when the authenticator is built',
+      tags: ['authoauthtwoclientcred018'],
+      () {
+        for (final (id, secret, credential) in [
+          ('a\r\nb', 'secret', 'client id'),
+          ('id', 'a\nb', 'client secret'),
+          ('id', 'a\x00b', 'client secret'),
+        ]) {
+          expect(
+            () => OAuth2ClientCredentialsAuthenticator(
+              'https://api.example.com',
+              id,
+              secret,
+              'https://auth.example.com/token',
+              ['read'],
+            ),
+            throwsA(
+              isA<ArgumentError>().having(
+                (e) => e.message,
+                'message',
+                'OAuth2 $credential must not contain CR, LF, or NUL characters',
+              ),
+            ),
+          );
+        }
+      },
+    );
+
+    test(
       'sends client credentials grant type',
       tags: ['authoauthtwoclientcred010'],
       () async {

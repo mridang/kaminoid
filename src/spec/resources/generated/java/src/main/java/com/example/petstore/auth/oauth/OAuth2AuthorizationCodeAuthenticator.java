@@ -194,8 +194,8 @@ public class OAuth2AuthorizationCodeAuthenticator extends BaseAuthenticator
       List<String> scopes,
       OAuth2TokenManager tokenManager) {
     this.host = host;
-    this.clientId = clientId;
-    this.clientSecret = new SecretString(clientSecret);
+    this.clientId = requireNoControlCharacters("client id", clientId);
+    this.clientSecret = new SecretString(requireNoControlCharacters("client secret", clientSecret));
     this.authorizationUrl = authorizationUrl;
     this.tokenUrl = tokenUrl;
     this.refreshUrl = refreshUrl != null ? refreshUrl : tokenUrl;

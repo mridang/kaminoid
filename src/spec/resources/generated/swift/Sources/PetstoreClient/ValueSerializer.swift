@@ -56,17 +56,17 @@ internal enum ValueSerializer {
   ///   query collections), or `nil` to omit the parameter.
   static func serializeValue(
     _ value: Any?, location: String, schemaType: String, collectionFormat: String
-  ) -> Any? {
+  ) throws -> Any? {
     let value = calendarDateValue(value, schemaType: schemaType)
     guard let value = value else {
       return serializeNil(location: location)
     }
 
-    if let items = toStringArray(value) {
+    if let items = try toStringArray(value) {
       return serializeArray(items, location: location, collectionFormat: collectionFormat)
     }
 
-    let strVal = ObjectSerializer.stringify(value)
+    let strVal = try ObjectSerializer.stringify(value)
     if location == "path" {
       return ValueSerializer.encodeStyledPathValue(strVal)
     }
@@ -168,7 +168,7 @@ internal enum ValueSerializer {
       }
       return part
     }
-    if let items = toStringArray(value) {
+    if let items = try toStringArray(value) {
       let parts = try items.map(checked)
       if parts.isEmpty {
         return ""
@@ -178,7 +178,7 @@ internal enum ValueSerializer {
       }
       return "\(name)=" + parts.joined(separator: ",")
     }
-    if let object = objectFields(value, of: name) {
+    if let object = try objectFields(value, of: name) {
       switch object {
       case .failure(let error):
         throw error
@@ -564,14 +564,14 @@ internal enum ValueSerializer {
     collectionFormat: String,
     style: String,
     explode: Bool
-  ) -> Any? {
+  ) throws -> Any? {
     let value = calendarDateValue(value, schemaType: schemaType)
     if style.isEmpty {
-      return serializeValue(
+      return try serializeValue(
         value, location: location, schemaType: schemaType, collectionFormat: collectionFormat)
     }
 
-    let items = toStringArray(value)
+    let items = try toStringArray(value)
 
     let encodeIfPath: (String) -> String = {
       location == "path" ? ValueSerializer.encodeStyledPathValue($0) : $0
@@ -582,7 +582,7 @@ internal enum ValueSerializer {
       guard let value = value else {
         return location == "query" ? nil : "" as Any
       }
-      if items == nil, let object = objectFields(value, of: paramName) {
+      if items == nil, let object = try objectFields(value, of: paramName) {
         return styledObjectValue(
           object, style: "matrix", paramName: paramName, explode: explode, encode: encodeIfPath)
       }
@@ -592,13 +592,13 @@ internal enum ValueSerializer {
         }
         return ";\(paramName)=\(items.map(encodeIfPath).joined(separator: ","))"
       }
-      return ";\(paramName)=\(encodeIfPath(ObjectSerializer.stringify(value)))"
+      return ";\(paramName)=\(encodeIfPath(try ObjectSerializer.stringify(value)))"
 
     case "label":
       guard let value = value else {
         return location == "query" ? nil : "" as Any
       }
-      if items == nil, let object = objectFields(value, of: paramName) {
+      if items == nil, let object = try objectFields(value, of: paramName) {
         return styledObjectValue(
           object, style: "label", paramName: paramName, explode: explode, encode: encodeIfPath)
       }
@@ -608,13 +608,13 @@ internal enum ValueSerializer {
         }
         return "." + items.map(encodeIfPath).joined(separator: ",")
       }
-      return "." + encodeIfPath(ObjectSerializer.stringify(value))
+      return "." + encodeIfPath(try ObjectSerializer.stringify(value))
 
     case "spaceDelimited":
       guard let value = value else {
         return location == "query" ? nil : "" as Any
       }
-      if items == nil, let object = objectFields(value, of: paramName) {
+      if items == nil, let object = try objectFields(value, of: paramName) {
         return styledObjectValue(
           object, style: "spaceDelimited", paramName: paramName, explode: explode,
           encode: encodeIfPath)
@@ -625,13 +625,13 @@ internal enum ValueSerializer {
         }
         return items.map(encodeIfPath).joined(separator: " ")
       }
-      return encodeIfPath(ObjectSerializer.stringify(value))
+      return encodeIfPath(try ObjectSerializer.stringify(value))
 
     case "pipeDelimited":
       guard let value = value else {
         return location == "query" ? nil : "" as Any
       }
-      if items == nil, let object = objectFields(value, of: paramName) {
+      if items == nil, let object = try objectFields(value, of: paramName) {
         return styledObjectValue(
           object, style: "pipeDelimited", paramName: paramName, explode: explode,
           encode: encodeIfPath)
@@ -642,7 +642,7 @@ internal enum ValueSerializer {
         }
         return items.map(encodeIfPath).joined(separator: "|")
       }
-      return encodeIfPath(ObjectSerializer.stringify(value))
+      return encodeIfPath(try ObjectSerializer.stringify(value))
 
     case "form":
       guard let value = value else {
@@ -654,11 +654,11 @@ internal enum ValueSerializer {
         }
         return items.joined(separator: ",")
       }
-      if let object = objectFields(value, of: paramName) {
+      if let object = try objectFields(value, of: paramName) {
         return objectValue(
           object, style: "form", location: location, explode: explode, encode: { $0 })
       }
-      return ObjectSerializer.stringify(value)
+      return try ObjectSerializer.stringify(value)
 
     case "simple":
       guard let value = value else {
@@ -667,15 +667,15 @@ internal enum ValueSerializer {
       if let items = items {
         return items.map(encodeIfPath).joined(separator: ",")
       }
-      if let object = objectFields(value, of: paramName) {
+      if let object = try objectFields(value, of: paramName) {
         return objectValue(
           object, style: "simple", location: location, explode: explode,
           encode: encodeIfPath)
       }
-      return encodeIfPath(ObjectSerializer.stringify(value))
+      return encodeIfPath(try ObjectSerializer.stringify(value))
 
     default:
-      return serializeValue(
+      return try serializeValue(
         value, location: location, schemaType: schemaType, collectionFormat: collectionFormat)
     }
   }
@@ -695,7 +695,7 @@ internal enum ValueSerializer {
   /// object (a scalar, a byte string, a date, an enum), and a failure when a
   /// field is nested. The names are the wire names, because the model is
   /// encoded first.
-  static func objectFields(_ value: Any, of paramName: String) -> Result<
+  static func objectFields(_ value: Any, of paramName: String) throws -> Result<
     [(name: String, value: String)], SerializationException
   >? {
     switch value {
@@ -724,7 +724,7 @@ internal enum ValueSerializer {
       case is [Any], is [String: Any]:
         return .failure(nestedParameterValue(paramName, name))
       default:
-        pairs.append((name, ObjectSerializer.stringify(leaf)))
+        pairs.append((name, try ObjectSerializer.stringify(leaf)))
       }
     }
     return .success(pairs)
@@ -815,7 +815,7 @@ internal enum ValueSerializer {
         try flatPair(paramName, "\($0.offset)", $0.element)
       }
     }
-    guard let object = objectFields(value, of: paramName) else { return [] }
+    guard let object = try objectFields(value, of: paramName) else { return [] }
     switch object {
     case .failure(let error):
       throw error
@@ -848,7 +848,7 @@ internal enum ValueSerializer {
           message: "Parameter '\(paramName)' has a nested value under '\(name)', "
             + "which cannot be written in this style")
       }
-      return ObjectSerializer.stringify(part)
+      return try ObjectSerializer.stringify(part)
     }
     var pairs: [(key: String, value: Any?)] = []
     for name in ObjectSerializer.topLevelKeyOrder(json) {
@@ -880,10 +880,11 @@ internal enum ValueSerializer {
     _ paramName: String, _ key: String, _ value: Any?
   ) throws -> (key: String, value: String)? {
     guard let value = value, !(value is NSNull) else { return nil }
-    if value is [Any] || value is [String: Any] || objectFields(value, of: paramName) != nil {
+    let isObject = try objectFields(value, of: paramName) != nil
+    if value is [Any] || value is [String: Any] || isObject {
       throw nestedParameterValue(paramName, key)
     }
-    return (key: "\(paramName)[\(key)]", value: ObjectSerializer.stringify(value))
+    return (key: "\(paramName)[\(key)]", value: try ObjectSerializer.stringify(value))
   }
 
   /// The error of a parameter value that holds an object or an array.
@@ -928,9 +929,9 @@ internal enum ValueSerializer {
   ///
   /// Preserves nil slots in styled csv/ssv/tsv/pipes arrays by emitting an
   /// empty string for each nil element (OAS csv semantics for `1,,3`).
-  private static func toStringArray(_ value: Any?) -> [String]? {
+  private static func toStringArray(_ value: Any?) throws -> [String]? {
     if let set = value as? Set<AnyHashable> {
-      return toStringArray(Array(set))
+      return try toStringArray(Array(set))
     }
     if let items = value as? [String] {
       return items
@@ -939,10 +940,10 @@ internal enum ValueSerializer {
       return items.map { $0 ?? "" }
     }
     if let items = value as? [Any?] {
-      return items.map { $0.map { ObjectSerializer.stringify($0) } ?? "" }
+      return try items.map { try $0.map { try ObjectSerializer.stringify($0) } ?? "" }
     }
     if let items = value as? [Any] {
-      return items.map { ObjectSerializer.stringify($0) }
+      return try items.map { try ObjectSerializer.stringify($0) }
     }
     return nil
   }

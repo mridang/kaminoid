@@ -70,7 +70,7 @@ public final class DocumentsApi: BaseApi, DocumentsApiProtocol, @unchecked Senda
     var queryParams: OrderedParams<Any?> = [:]
     if let options = options, let val = options.contentTypes {
       queryParams["contentTypes"] = ValueSerializer.maybeAllowReserved(
-        ValueSerializer.serializeStyled(
+        try ValueSerializer.serializeStyled(
           "contentTypes", value: val, location: "query", schemaType: "array",
           collectionFormat: "csv", style: "form", explode: false), allowReserved: false)
     }

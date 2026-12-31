@@ -949,10 +949,10 @@
 @type PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.t() :: %PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator{challenge_responder: pid() | nil, client_auth_method: PetstoreClient.Auth.OAuth.ClientAuthMethod.t(), client_id: String.t(), client_secret: String.t(), host: String.t(), password: String.t(), refresh_url: String.t(), scopes: [String.t()], token_manager: pid() | nil, token_url: String.t(), username: String.t()}
 @type PetstoreClient.Auth.OAuth.OAuth2Token.listener() :: (t() -> any())
 @type PetstoreClient.Auth.OAuth.OAuth2Token.t() :: %PetstoreClient.Auth.OAuth.OAuth2Token{access_token: PetstoreClient.SecretString.t(), expires_at: DateTime.t() | nil, refresh_token: PetstoreClient.SecretString.t() | nil, scopes: [String.t()]}
-@type PetstoreClient.Auth.OAuth.OAuth2TokenManager.state() :: %PetstoreClient.Auth.OAuth.OAuth2TokenManager{access_token: String.t() | nil, api_client: term() | nil, code_verifier: String.t() | nil, id_token: String.t() | nil, refresh_token: String.t() | nil, revocation_url: String.t() | nil, revoked: boolean(), scoped: %{optional(String.t()) => pid()}, scopes: [String.t()], token_exchanged: boolean(), token_expiry: integer() | {:wall, integer()} | nil, token_listener: PetstoreClient.Auth.OAuth.OAuth2Token.listener() | nil, token_params: %{optional(String.t()) => String.t()}}
+@type PetstoreClient.Auth.OAuth.OAuth2TokenManager.state() :: %PetstoreClient.Auth.OAuth.OAuth2TokenManager{access_token: String.t() | nil, api_client: term() | nil, code_verifier: String.t() | nil, id_token: String.t() | nil, refresh_token: String.t() | nil, revocation_url: String.t() | nil, revoked: boolean(), scoped: %{optional(String.t()) => pid()}, scopes: [String.t()], token_exchanged: boolean(), token_expiry: integer() | nil, token_listener: PetstoreClient.Auth.OAuth.OAuth2Token.listener() | nil, token_params: %{optional(String.t()) => String.t()}}
 @type PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.t() :: %PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator{api_client: term() | nil, challenge_responder: pid() | nil, client_id: String.t(), client_secret: String.t(), delegate: term() | nil, discovery_cache: pid(), discovery_expiry: integer() | nil, host: String.t(), openid_connect_url: String.t(), redirect_uri: String.t(), scopes: [String.t()], token_manager: pid()}
 @type PetstoreClient.BodySource.kind() :: :bytes | :file | :factory | :once | :multipart
-@type PetstoreClient.BodySource.t() :: %PetstoreClient.BodySource{content_type: String.t() | nil, filename: String.t() | nil, kind: kind(), length: non_neg_integer() | nil, replayable: boolean(), source: term()}
+@type PetstoreClient.BodySource.t() :: %PetstoreClient.BodySource{consumed: :atomics.atomics_ref() | nil, content_type: String.t() | nil, filename: String.t() | nil, kind: kind(), length: non_neg_integer() | nil, replayable: boolean(), source: term()}
 @type PetstoreClient.BuiltRequest.t() :: %PetstoreClient.BuiltRequest{body: binary() | PetstoreClient.BodySource.t() | nil, headers: %{optional(String.t()) => String.t()}, method: atom(), url: String.t()}
 @type PetstoreClient.ByteStream.t() :: %PetstoreClient.ByteStream{closer: (-> :ok), counters: :atomics.atomics_ref(), headers: PetstoreClient.ResponseHeaders.t(), request_path: String.t() | nil, source: Enumerable.t(), status_code: integer()}
 @type PetstoreClient.CallHook.headers() :: %{optional(String.t()) => String.t()}
@@ -2217,10 +2217,10 @@ def PetstoreClient.Auth.PetStoreBasicAuthenticator.new/3
 def PetstoreClient.Auth.PetStoreBearerAuthenticator.new/2
 def PetstoreClient.Auth.ServiceTokenAuthenticator.new/2
 def PetstoreClient.Auth.SessionCookieAuthenticator.new/2
-def PetstoreClient.BodySource.from_factory/2 ((-> Enumerable.t()), non_neg_integer() | nil) :: %PetstoreClient.BodySource{content_type: nil, filename: nil, kind: :factory, length: non_neg_integer() | nil, replayable: true, source: (-> Enumerable.t())}
-def PetstoreClient.BodySource.of/1 (binary()) :: %PetstoreClient.BodySource{content_type: nil, filename: nil, kind: :bytes, length: non_neg_integer(), replayable: true, source: binary()}
-def PetstoreClient.BodySource.of_file/1 (binary()) :: %PetstoreClient.BodySource{content_type: nil, filename: nil, kind: :file, length: nil, replayable: true, source: binary()}
-def PetstoreClient.BodySource.once/2 (Enumerable.t() | pid(), non_neg_integer() | nil) :: %PetstoreClient.BodySource{content_type: nil, filename: nil, kind: :once, length: non_neg_integer() | nil, replayable: false, source: Enumerable.t() | pid()}
+def PetstoreClient.BodySource.from_factory/2 ((-> Enumerable.t()), non_neg_integer() | nil) :: %PetstoreClient.BodySource{consumed: nil, content_type: nil, filename: nil, kind: :factory, length: non_neg_integer() | nil, replayable: true, source: (-> Enumerable.t())}
+def PetstoreClient.BodySource.of/1 (binary()) :: %PetstoreClient.BodySource{consumed: nil, content_type: nil, filename: nil, kind: :bytes, length: non_neg_integer(), replayable: true, source: binary()}
+def PetstoreClient.BodySource.of_file/1 (binary()) :: %PetstoreClient.BodySource{consumed: nil, content_type: nil, filename: nil, kind: :file, length: nil, replayable: true, source: binary()}
+def PetstoreClient.BodySource.once/2 (Enumerable.t() | pid(), non_neg_integer() | nil) :: %PetstoreClient.BodySource{consumed: :atomics.atomics_ref(), content_type: nil, filename: nil, kind: :once, length: non_neg_integer() | nil, replayable: false, source: Enumerable.t() | pid()}
 def PetstoreClient.BodySource.open/1 (t()) :: {binary() | Enumerable.t(), non_neg_integer() | nil}
 def PetstoreClient.BodySource.replayable?/1 (term()) :: boolean()
 def PetstoreClient.BodySource.single_use?/1 (term()) :: boolean()
@@ -4662,7 +4662,7 @@ defstruct PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator [:challenge_resp
 defstruct PetstoreClient.Auth.OAuth.OAuth2Token [:access_token, :expires_at, :refresh_token, :scopes]
 defstruct PetstoreClient.Auth.OAuth.OAuth2TokenManager [:access_token, :api_client, :code_verifier, :id_token, :refresh_token, :revocation_url, :revoked, :scoped, :scopes, :token_exchanged, :token_expiry, :token_listener, :token_params]
 defstruct PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator [:api_client, :challenge_responder, :client_id, :client_secret, :delegate, :discovery_cache, :discovery_expiry, :host, :openid_connect_url, :redirect_uri, :scopes, :token_manager]
-defstruct PetstoreClient.BodySource [:content_type, :filename, :kind, :length, :replayable, :source]
+defstruct PetstoreClient.BodySource [:consumed, :content_type, :filename, :kind, :length, :replayable, :source]
 defstruct PetstoreClient.BuiltRequest [:body, :headers, :method, :url]
 defstruct PetstoreClient.ByteStream [:closer, :counters, :headers, :request_path, :source, :status_code]
 defstruct PetstoreClient.CallInfo [:clock, :deprecated, :extensions, :method, :operation_id, :security, :server_address, :summary, :tags, :url, :url_template]

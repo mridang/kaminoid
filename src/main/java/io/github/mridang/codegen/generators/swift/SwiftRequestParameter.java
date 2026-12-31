@@ -270,7 +270,7 @@ public final class SwiftRequestParameter {
             out.append("ValueSerializer.maybeAllowReserved(");
         }
         if (decided().formStyled()) {
-            out.append("ValueSerializer.serializeStyled(\"").append(wire()).append("\", value: ").append(value)
+            out.append("try ValueSerializer.serializeStyled(\"").append(wire()).append("\", value: ").append(value)
                     .append(", location: \"query\", schemaType: \"").append(schemaType()).append("\", collectionFormat: \"\", style: \"")
                     .append(style()).append("\", explode: ").append(explode()).append(')');
         }

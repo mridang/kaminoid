@@ -30,6 +30,38 @@ public abstract class BaseAuthenticator implements Authenticator {
     }
 
     /**
+     * Refuses an empty client id or client secret. Like {@link #requireNoControlCharacters}, it throws here and
+     * not in the constructor of the caller.
+     *
+     * @param clientId     the OAuth2 client id
+     * @param clientSecret the OAuth2 client secret
+     * @throws IllegalArgumentException if either is missing or empty
+     */
+    protected static void requireClientCredentials(String clientId, String clientSecret) {
+        if (clientId == null || clientId.isEmpty() || clientSecret == null || clientSecret.isEmpty()) {
+            throw new IllegalArgumentException("OAuth2 client credentials need both a client id and a client secret");
+        }
+    }
+
+    /**
+     * Returns an OAuth2 credential, or refuses it when it holds CR, LF or NUL, which would let a value read
+     * from an environment variable or a prompt smuggle a header. The refusal is thrown here, and not in the
+     * constructor of the caller, which could then not be extended without tripping SpotBugs
+     * CT_CONSTRUCTOR_THROW.
+     *
+     * @param name  what the credential is, for the message
+     * @param value the credential
+     * @return the credential
+     * @throws IllegalArgumentException if the credential holds CR, LF or NUL
+     */
+    protected static String requireNoControlCharacters(String name, String value) {
+        if (value.chars().anyMatch(c -> c == '\r' || c == '\n' || c == '\0')) {
+            throw new IllegalArgumentException("OAuth2 " + name + " must not contain CR, LF, or NUL characters");
+        }
+        return value;
+    }
+
+    /**
      * Set the callback that answers the challenge of a call the API refused with {{{challenges.unauthorizedStatus}}} or {{{challenges.forbiddenStatus}}}. When
      * it returns new credentials the call is sent once more with them, and later calls use them too.
      * Setting a callback goes back to the credentials of this authenticator.

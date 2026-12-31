@@ -724,6 +724,36 @@ exception you built yourself.
 
 When a body fails to decode inside a nested value, the error text ends with the path of the property, such as `items[2].price`.
 
+A call that handles its errors looks like this:
+
+```kotlin file
+import com.example.petstore.Client
+import com.example.petstore.errors.ApiException
+import com.example.petstore.errors.ClientException
+import com.example.petstore.errors.NotFoundException
+import com.example.petstore.errors.ServerException
+import com.example.petstore.errors.OpenAPIException
+import com.example.petstore.models.Adoption
+import com.example.petstore.api.options.CreateAdoptionOptions
+
+/* Operations are suspend functions, so they must be called from a coroutine. */
+suspend fun createAdoptionOrReport(client: Client, adoption: Adoption, options: CreateAdoptionOptions?) {
+    try {
+        client.adoptions.createAdoption(adoption, options)
+    } catch (e: NotFoundException) {
+        println("Not found: ${e.message}")
+    } catch (e: ClientException) {
+        println("Client error ${e.statusCode}: ${e.message}")
+    } catch (e: ServerException) {
+        println("Server error: ${e.message}")
+    } catch (e: ApiException) {
+        println("API error: ${e.message}")
+    } catch (e: OpenAPIException) {
+        println("SDK error (serialization or OAuth2): ${e.message}")
+    }
+}
+```
+
 ### Operations with several success responses
 
 When an operation declares several 2xx responses with different schemas, it returns a union, and the body is decoded as the schema of the status code the server answered with, never by guessing from its shape. `asVariant()` reads it, and is `null` when it holds another schema.
@@ -811,6 +841,7 @@ The package has no `audit` target, because the toolchain has no audit command of
 - Group: `com.example.petstore`
 - Artifact: `petstore-client`
 - Version: `2.4.1`
+- License: Apache-2.0
 
 ## Platform notes
 

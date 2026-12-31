@@ -90,9 +90,10 @@ public class OAuth2ClientCredentialsAuthenticator extends BaseAuthenticator
       String tokenUrl,
       List<String> scopes,
       ClientAuthMethod clientAuthMethod) {
+    requireClientCredentials(clientId, clientSecret);
     this.host = host;
-    this.clientId = clientId;
-    this.clientSecret = new SecretString(clientSecret);
+    this.clientId = requireNoControlCharacters("client id", clientId);
+    this.clientSecret = new SecretString(requireNoControlCharacters("client secret", clientSecret));
     this.tokenUrl = tokenUrl;
     this.scopes = List.copyOf(scopes);
     this.clientAuthMethod = clientAuthMethod;

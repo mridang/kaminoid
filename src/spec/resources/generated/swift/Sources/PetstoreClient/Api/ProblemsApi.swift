@@ -84,7 +84,7 @@ public final class ProblemsApi: BaseApi, ProblemsApiProtocol, @unchecked Sendabl
       of: "{" + "fallbackId" + "}",
       with: try ValueSerializer.pathSegment(
         "fallbackId",
-        ValueSerializer.serializeStyled(
+        try ValueSerializer.serializeStyled(
           "fallbackId", value: fallbackId, location: "path", schemaType: "string",
           collectionFormat: "", style: "simple", explode: false)))
 
@@ -208,7 +208,7 @@ public final class ProblemsApi: BaseApi, ProblemsApiProtocol, @unchecked Sendabl
       of: "{" + "memberId" + "}",
       with: try ValueSerializer.pathSegment(
         "memberId",
-        ValueSerializer.serializeStyled(
+        try ValueSerializer.serializeStyled(
           "memberId", value: memberId, location: "path", schemaType: "string", collectionFormat: "",
           style: "simple", explode: false)))
 
@@ -333,7 +333,7 @@ public final class ProblemsApi: BaseApi, ProblemsApiProtocol, @unchecked Sendabl
       of: "{" + "projectId" + "}",
       with: try ValueSerializer.pathSegment(
         "projectId",
-        ValueSerializer.serializeStyled(
+        try ValueSerializer.serializeStyled(
           "projectId", value: projectId, location: "path", schemaType: "string",
           collectionFormat: "", style: "simple", explode: false)))
 
@@ -455,7 +455,7 @@ public final class ProblemsApi: BaseApi, ProblemsApiProtocol, @unchecked Sendabl
       of: "{" + "rangeId" + "}",
       with: try ValueSerializer.pathSegment(
         "rangeId",
-        ValueSerializer.serializeStyled(
+        try ValueSerializer.serializeStyled(
           "rangeId", value: rangeId, location: "path", schemaType: "string", collectionFormat: "",
           style: "simple", explode: false)))
 
@@ -580,7 +580,7 @@ public final class ProblemsApi: BaseApi, ProblemsApiProtocol, @unchecked Sendabl
       of: "{" + "upstreamId" + "}",
       with: try ValueSerializer.pathSegment(
         "upstreamId",
-        ValueSerializer.serializeStyled(
+        try ValueSerializer.serializeStyled(
           "upstreamId", value: upstreamId, location: "path", schemaType: "string",
           collectionFormat: "", style: "simple", explode: false)))
 
@@ -703,7 +703,7 @@ public final class ProblemsApi: BaseApi, ProblemsApiProtocol, @unchecked Sendabl
       of: "{" + "lockId" + "}",
       with: try ValueSerializer.pathSegment(
         "lockId",
-        ValueSerializer.serializeStyled(
+        try ValueSerializer.serializeStyled(
           "lockId", value: lockId, location: "path", schemaType: "string", collectionFormat: "",
           style: "simple", explode: false)))
 

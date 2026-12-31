@@ -55,7 +55,7 @@ public class OAuth2ImplicitAuthenticator extends BaseAuthenticator
   public OAuth2ImplicitAuthenticator(
       String host, String clientId, String authorizationUrl, List<String> scopes) {
     this.host = host;
-    this.clientId = clientId;
+    this.clientId = requireNoControlCharacters("client id", clientId);
     this.authorizationUrl = authorizationUrl;
     this.scopes = List.copyOf(scopes);
   }

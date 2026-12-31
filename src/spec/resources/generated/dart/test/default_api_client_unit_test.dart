@@ -6736,12 +6736,9 @@ void main() {
         final client = DefaultApiClient(transportOptions: transport);
 
         await expectLater(
-          client.sendRequest(
-            'POST',
-            'https://example.com/secret',
-            {'Content-Type': 'application/json'},
-            Uint8List.fromList(utf8.encode('hello-body')),
-          ),
+          client.sendRequest('POST', 'https://example.com/secret', {
+            'Content-Type': 'application/json',
+          }, Uint8List.fromList(utf8.encode('hello-body'))),
           throwsA(
             isA<ApiException>().having((e) => e.statusCode, 'statusCode', 307),
           ),

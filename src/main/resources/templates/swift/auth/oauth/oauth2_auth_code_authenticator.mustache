@@ -44,7 +44,12 @@ public class OAuth2AuthorizationCodeAuthenticator: BaseAuthenticator, HttpAwareA
         redirectURI: String,
         scopes: [String] = [],
         refreshURL: String = ""
-    ) {
+    ) throws {
+        for (credential, value) in [("client id", clientID), ("client secret", clientSecret)]
+        where value.unicodeScalars.contains(where: { $0 == "\r" || $0 == "\n" || $0 == "\0" }) {
+            throw ConfigurationException.invalidArgument(
+                "OAuth2 \(credential) must not contain CR, LF, or NUL characters")
+        }
         self._host = host
         self.clientID = clientID
         self.clientSecret = clientSecret

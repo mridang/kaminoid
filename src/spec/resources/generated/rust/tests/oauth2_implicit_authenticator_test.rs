@@ -20,6 +20,7 @@ fn create_authenticator() -> OAuth2ImplicitAuthenticator {
         "https://auth.example.com/authorize",
         vec!["read".to_string(), "write".to_string()],
     )
+    .expect("a valid authenticator")
 }
 
 #[test]
@@ -67,7 +68,8 @@ fn the_implicit_authorization_url_percent_encodes_reserved_punctuation_and_keeps
         "my-client-id",
         "https://auth.example.com/authorize",
         vec!["a~b".to_string(), "c*d!e'f(g)".to_string()],
-    );
+    )
+    .expect("a valid authenticator");
 
     let url = auth.build_authorization_url("st~*!'()");
 
@@ -158,6 +160,22 @@ async fn an_empty_access_token_is_refused() {
         );
     }
     assert!(auth.try_auth_headers().await.is_err());
+}
+
+#[test]
+/* bhv: authoauthtwoimplicit017 */
+fn a_client_id_with_a_control_character_is_refused_when_the_implicit_authenticator_is_built() {
+    let refused = OAuth2ImplicitAuthenticator::new(
+        "https://api.example.com",
+        "a\r\nb",
+        "https://auth.example.com/authorize",
+        vec!["read".to_string(), "write".to_string()],
+    );
+    assert!(
+        matches!(&refused, Err(ConfigurationException::InvalidArgument(text)) if text == "OAuth2 client id must not contain CR, LF, or NUL characters"),
+        "{:?}",
+        refused.err()
+    );
 }
 
 /// RFC 7230 §3.2.6: a token outside printable ASCII is refused with the canonical

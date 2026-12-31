@@ -656,26 +656,39 @@ final class OAuth2TokenManager
      */
     public static function parseExpiresIn(mixed $raw): int
     {
+        return self::parseSeconds($raw) ?? 0;
+    }
+
+    /**
+     * Reads a number of seconds like a token response's `expires_in`: an integer, a floored float or
+     * a plain decimal string, where a value past one year is one year.
+     *
+     * @internal
+     * @param mixed $raw the raw JSON-decoded value
+     * @return int|null the seconds, or null when the value is missing, negative or malformed
+     */
+    public static function parseSeconds(mixed $raw): ?int
+    {
         $ceiling = (float) self::MAX_EXPIRES_IN_SECONDS;
         if (is_int($raw)) {
-            return max(0, min($raw, self::MAX_EXPIRES_IN_SECONDS));
+            return $raw < 0 ? null : min($raw, self::MAX_EXPIRES_IN_SECONDS);
         }
         if (is_float($raw)) {
-            if (is_nan($raw) || is_infinite($raw)) {
-                return 0;
+            if (is_nan($raw) || is_infinite($raw) || $raw < 0.0) {
+                return null;
             }
-            return (int) max(0.0, min(floor($raw), $ceiling));
+            return (int) min(floor($raw), $ceiling);
         }
         if (is_string($raw)) {
             $trimmed = trim($raw, " \t\n\v\f\r");
             if (preg_match('/^[0-9]+(\.[0-9]+)?$/D', $trimmed) !== 1) {
-                return 0;
+                return null;
             }
             /* A digit run too long for a float becomes INF, which the
              * ceiling saturates rather than treating as stale. */
             return (int) min(floor((float) $trimmed), $ceiling);
         }
-        return 0;
+        return null;
     }
 
     /**

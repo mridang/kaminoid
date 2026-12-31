@@ -386,12 +386,12 @@ mod tests {
     fn a_date_time_path_parameter_is_written_as_its_canonical_string() {
         let value = instant("2024-01-01T12:30:45Z");
         assert_eq!(
-            crate::object_serializer::stringify(&value),
+            crate::object_serializer::stringify(&value).expect("a finite value"),
             "2024-01-01T12:30:45.000+00:00"
         );
         let items: Vec<String> = [value, instant("2024-01-01T12:30:45.5+05:30")]
             .iter()
-            .map(crate::object_serializer::stringify)
+            .map(|item| crate::object_serializer::stringify(item).expect("a finite value"))
             .collect();
         assert_eq!(
             items,

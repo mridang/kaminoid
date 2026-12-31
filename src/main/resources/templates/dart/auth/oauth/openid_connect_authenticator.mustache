@@ -86,7 +86,13 @@ class OpenIdConnectAuthenticator extends BaseAuthenticator
         _clientId = clientId,
         _clientSecret = clientSecret,
         _redirectUri = redirectUri,
-        _scopes = ['openid', ...scopes.where((s) => s != 'openid')];
+        _scopes = ['openid', ...scopes.where((s) => s != 'openid')] {
+    for (final (credential, value) in [('client id', clientId), ('client secret', clientSecret)]) {
+      if (value.contains(RegExp(r'[\r\n\x00]'))) {
+        throw ArgumentError('OAuth2 $credential must not contain CR, LF, or NUL characters');
+      }
+    }
+  }
 
   @override
   String host() => _host;

@@ -10,4 +10,22 @@ defmodule {{moduleName}}.BodySourceTest do
     assert {_key, _, _, :hidden, _} = List.keyfind(docs, {:function, :multipart, 1}, 0)
     assert {_key, _, _, %{}, _} = List.keyfind(docs, {:function, :of, 1}, 0)
   end
+
+  @tag bhv: "langelixir885"
+  test "a single use body is opened once and a second send raises an error" do
+    body = BodySource.once(["a", "b"])
+
+    {stream, _length} = BodySource.open(body)
+    assert Enum.to_list(stream) == ["a", "b"]
+
+    assert_raise ArgumentError, ~r/already sent/, fn -> BodySource.open(body) end
+  end
+
+  @tag bhv: "langelixir886"
+  test "a replayable body is opened as often as it is sent" do
+    body = BodySource.of("abc")
+
+    assert {"abc", 3} = BodySource.open(body)
+    assert {"abc", 3} = BodySource.open(body)
+  end
 end

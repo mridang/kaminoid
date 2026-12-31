@@ -103,6 +103,16 @@ export class OpenIdConnectAuthenticator
     scopes: string[],
   ) {
     super();
+    for (const [credential, value] of [
+      ["client id", clientId],
+      ["client secret", clientSecret],
+    ]) {
+      if (/[\r\n\0]/.test(value)) {
+        throw new TypeError(
+          `OAuth2 ${credential} must not contain CR, LF, or NUL characters`,
+        );
+      }
+    }
     this.host = host;
     this.openIdConnectUrl = openIdConnectUrl;
     this.clientId = clientId;

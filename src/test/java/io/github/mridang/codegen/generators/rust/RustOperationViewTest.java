@@ -555,7 +555,7 @@ class RustOperationViewTest {
         assertEquals("None", new RustOperationView(new org.openapitools.codegen.CodegenOperation(),
                 new DocText(RustModelDescriptor.DESCRIPTOR)).orderedMultipart());
         assertEquals(1, v.orderedBody().size());
-        assertTrue(v.orderedBody().get(0).contains("MultipartValue::Text(object_serializer::stringify(item))"));
+        assertTrue(v.orderedBody().get(0).contains("MultipartValue::Text(object_serializer::stringify(item)?)"));
         assertTrue(v.orderedBody().get(0).contains("Some(&crate::api_client::PartEncoding { content_type: Some(\"image/png\"), headers: &[] })"));
     }
 

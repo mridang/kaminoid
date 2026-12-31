@@ -2065,8 +2065,7 @@ defmodule PetstoreClient.Api.BaseApi do
   defp transport_options(%{
          __struct__: _,
          transport_options: %PetstoreClient.TransportOptions{} = options
-       }),
-       do: options
+       }), do: options
 
   defp transport_options(_api_client), do: nil
 

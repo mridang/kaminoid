@@ -28,12 +28,17 @@ func (a BrowserAuthImplicitAuthenticator) GoString() string {
 //
 // A credential found in neither place returns an error that matches
 // ErrMissingCredential, naming the variable.
+// Any other error comes from the OAuth2ImplicitAuthenticator constructor, when a credential is
+// invalid. Match it with errors.Is.
 func NewBrowserAuthImplicitAuthenticator(host string, clientId string) (*BrowserAuthImplicitAuthenticator, error) {
 	var err error
 	if clientId, err = auth.ResolveCredential(clientId, "SWAGGER_PETSTORE_OPEN_API_3_0_BROWSER_AUTH_CLIENT_ID", "clientId"); err != nil {
 		return nil, err
 	}
-	inner := NewOAuth2ImplicitAuthenticator(host, clientId, "https://auth.example.com/authorize", []string{"read"})
+	inner, err := NewOAuth2ImplicitAuthenticator(host, clientId, "https://auth.example.com/authorize", []string{"read"})
+	if err != nil {
+		return nil, err
+	}
 	return &BrowserAuthImplicitAuthenticator{
 		OAuth2ImplicitAuthenticator: inner,
 	}, nil

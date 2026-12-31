@@ -49,15 +49,25 @@ impl OAuth2ImplicitAuthenticator {
     /// `host` is the API base URL, `client_id` the OAuth2 client ID,
     /// `authorization_url` the authorization endpoint URL and `scopes` the
     /// requested scopes.
-    pub fn new(host: &str, client_id: &str, authorization_url: &str, scopes: Vec<String>) -> Self {
-        Self {
+    pub fn new(
+        host: &str,
+        client_id: &str,
+        authorization_url: &str,
+        scopes: Vec<String>,
+    ) -> Result<Self, ConfigurationException> {
+        if client_id.contains(['\r', '\n', '\0']) {
+            return Err(ConfigurationException::InvalidArgument(
+                "OAuth2 client id must not contain CR, LF, or NUL characters".to_string(),
+            ));
+        }
+        Ok(Self {
             host: host.to_string(),
             client_id: client_id.to_string(),
             authorization_url: authorization_url.to_string(),
             scopes,
             access_token: Mutex::new(String::new()),
             challenge_responder: ChallengeResponder::new(),
-        }
+        })
     }
 
     /// Sets the access token obtained from the authorization redirect fragment.

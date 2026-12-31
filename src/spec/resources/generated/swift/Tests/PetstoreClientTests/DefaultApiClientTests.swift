@@ -955,7 +955,7 @@ import Testing
         """
       return (Data(document.utf8), 200, ["Content-Type": "application/json"])
     }
-    let auth = OpenIdConnectAuthenticator(
+    let auth = try OpenIdConnectAuthenticator(
       host: "https://api.example.com",
       openIDConnectURL: origin + "/.well-known/openid-configuration",
       clientID: "my-client-id",
