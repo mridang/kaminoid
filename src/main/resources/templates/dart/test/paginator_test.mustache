@@ -350,7 +350,7 @@ void main() {
         final api = _petApi(server);
         expect(
             await _namesOf(api
-                .listPetCatalogPages(const ListPetCatalogOptions(cursor: 'c1'))
+                .listPetCatalogPages(ListPetCatalogOptions(cursor: 'c1'))
                 .items()),
             equals(['p1-0', 'p2-0']));
         expect(server.seen.first.param('cursor'), equals('c1'));
@@ -380,7 +380,7 @@ void main() {
       final server = await _catalogServer(3, 1);
       try {
         await _namesOf(_petApi(server)
-            .listPetCatalogPages(const ListPetCatalogOptions(
+            .listPetCatalogPages(ListPetCatalogOptions(
                 limit: 1, headers: {'X-Keep': 'yes'}))
             .items());
         expect(server.seen, hasLength(3));
@@ -457,7 +457,7 @@ void main() {
           : _Reply.ok(_catalogBody(number == 2 ? 0 : 1, 1, 2)));
       try {
         await _namesOf(_petApi(server)
-            .listPetCatalogPages(const ListPetCatalogOptions(
+            .listPetCatalogPages(ListPetCatalogOptions(
                 maxRetries: 1, headers: {'X-Trace': 't1'}))
             .items());
         expect(server.seen, hasLength(4), reason: 'each page was tried twice: one try and one retry');
@@ -473,7 +473,7 @@ void main() {
               : _Reply.ok(_catalogBody(1, 1, 2)).after(1500));
       try {
         final items = StreamIterator(_petApi(slow)
-            .listPetCatalogPages(const ListPetCatalogOptions(timeout: 300))
+            .listPetCatalogPages(ListPetCatalogOptions(timeout: 300))
             .items());
         expect(await items.moveNext(), isTrue);
         expect(items.current.name, equals('p0-0'),
@@ -619,10 +619,10 @@ void main() {
           request.path == '/pet/feed' ? '[${_petJson('f0')}]' : '{}'));
       try {
         final api = _petApi(server);
-        const catalog = ListPetCatalogOptions(limit: 1);
-        const feed = ListPetFeedOptions(limit: 1);
-        const notes = ListPetNotesOptions();
-        const events = ListPetEventsOptions();
+        final catalog = ListPetCatalogOptions(limit: 1);
+        final feed = ListPetFeedOptions(limit: 1);
+        final notes = ListPetNotesOptions();
+        final events = ListPetEventsOptions();
         expect(api.listPetCatalogPages(catalog), isA<Paginator<Pet, String>>());
         expect(api.listPetFeedPages(feed), isA<Paginator<Pet, void>>());
         expect(api.listPetNotesPages(notes), isA<Paginator<String, String>>());
@@ -661,7 +661,7 @@ void main() {
       final server = await _sameOriginFeed(3);
       try {
         await _namesOf(_petApi(server)
-            .listPetFeedPages(const ListPetFeedOptions(
+            .listPetFeedPages(ListPetFeedOptions(
                 limit: 1, headers: {'X-Keep': 'yes'}))
             .items());
         expect(server.seen, hasLength(3));
@@ -716,7 +716,7 @@ void main() {
         expect(root, isA<{{rootErrorClassName}}>());
         await expectLater(
           _namesOf(_petApi(server)
-              .listPetCatalogPages(const ListPetCatalogOptions(cursor: 'c1'))
+              .listPetCatalogPages(ListPetCatalogOptions(cursor: 'c1'))
               .items()),
           throwsA(allOf(
             isA<PaginationException>(),
@@ -800,6 +800,16 @@ void main() {
         ApiResult(statusCode: 200, data: null, rawBody: 'secret-body', headers: ResponseHeaders.empty),
       );
       expect(page.toString(), equals('Page(items: 1, statusCode: 200)'));
+    });
+
+    test("the headers of the options are copied so changing the caller's map does not change the call", tags: ['langdart862'], () {
+      final headers = <String, String>{'X-Keep': 'yes'};
+      final options = ListPetCatalogOptions(limit: 1, headers: headers);
+
+      headers['X-Keep'] = 'no';
+      headers['X-Extra'] = 'added';
+
+      expect(options.headers, equals({'X-Keep': 'yes'}));
     });
 
     test('only the first rel of a link counts even when it is empty', tags: ['pagination036'], () {

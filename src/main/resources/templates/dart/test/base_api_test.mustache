@@ -830,7 +830,7 @@ void main() {
               token: 'configured-token'));
 
       await api.addPet(Pet(name: 'Fido', photoUrls: <String>{}),
-          const AddPetOptions());
+          AddPetOptions());
 
       expect(receivedAuth, equals('Bearer configured-token'));
     });
@@ -854,7 +854,7 @@ void main() {
 
       await expectLater(
         api.addPet(Pet(name: 'Fido', photoUrls: <String>{}),
-            const AddPetOptions()),
+            AddPetOptions()),
         throwsA(isA<ArgumentError>()),
       );
       expect(requests, equals(0));
@@ -879,7 +879,7 @@ void main() {
 
       await expectLater(
         api.addPet(Pet(name: 'Fido', photoUrls: <String>{}),
-            const AddPetOptions()),
+            AddPetOptions()),
         throwsA(allOf(
             isA<ArgumentError>().having((e) => e.message, 'message',
                 "Cookie value for 'session' contains characters outside the RFC 6265 cookie-octet set; percent-encode the value before passing it"),
@@ -1137,7 +1137,7 @@ void main() {
               token: 'secret-token'));
 
       await api.addPet(Pet(name: 'Fido', photoUrls: <String>{}),
-          const AddPetOptions());
+          AddPetOptions());
 
       expect(receivedAuth, equals('Bearer secret-token'),
           reason:
@@ -2206,7 +2206,7 @@ void main() {
 
       await api.setPetPreferences(
         1,
-        const SetPetPreferencesOptions(
+        SetPetPreferencesOptions(
           nickname: 'Rex',
           tags: ['red', 'blue'],
         ),
@@ -2241,7 +2241,7 @@ void main() {
       // note is left null; tags omitted too.
       await api.setPetPreferences(
         1,
-        const SetPetPreferencesOptions(nickname: 'Rex'),
+        SetPetPreferencesOptions(nickname: 'Rex'),
       );
 
       expect(receivedBody, contains('nickname=Rex'));
@@ -2271,7 +2271,7 @@ void main() {
 
       await api.setPetPreferences(
         1,
-        const SetPetPreferencesOptions(
+        SetPetPreferencesOptions(
           nickname: 'good boy',
           note: 'a b',
         ),
@@ -2301,7 +2301,7 @@ void main() {
 
       await api.setPetPreferences(
         1,
-        const SetPetPreferencesOptions(
+        SetPetPreferencesOptions(
           nickname: 'rex',
           route: 'v1.0/beta:rc1 a#b',
         ),
@@ -2328,7 +2328,7 @@ void main() {
 
       await api.setPetPreferences(
         1,
-        const SetPetPreferencesOptions(
+        SetPetPreferencesOptions(
           nickname: 'rex',
           aliases: ['a b', 'c'],
         ),
@@ -2642,7 +2642,7 @@ void main() {
       try {
         await api.getPetByName(
           'n',
-          const GetPetByNameOptions(
+          GetPetByNameOptions(
             category: "a~b*c!d'e(f)g h",
             xCorrelationId: 'c',
           ),
@@ -2665,7 +2665,7 @@ void main() {
 
       await api.setPetPreferences(
         1,
-        const SetPetPreferencesOptions(nickname: "a~b*c!d'e(f)g h"),
+        SetPetPreferencesOptions(nickname: "a~b*c!d'e(f)g h"),
       );
 
       expect(client.capturedBody,
@@ -3055,7 +3055,7 @@ void main() {
             .build(),
       );
 
-      await petApi.getPetByNote(const GetPetByNoteOptions(note: null, rank: 3));
+      await petApi.getPetByNote(GetPetByNoteOptions(note: null, rank: 3));
 
       expect(capturedQuery, 'note=&rank=3', reason: 'a null note is sent as the key with an empty value');
     });
@@ -3201,7 +3201,7 @@ void main() {
        * a body is present. GET endpoints can't exercise this
        * because the client strips Content-Type when body is null
        * (see RFC 7231 §3.1.1.5). */
-      await api.addPet(Pet(name: 'Fido', photoUrls: <String>{}), const AddPetOptions());
+      await api.addPet(Pet(name: 'Fido', photoUrls: <String>{}), AddPetOptions());
       expect(receivedContentType, isNotNull);
       expect(receivedContentType, contains('application/json'));
     });
@@ -3228,7 +3228,7 @@ void main() {
        * a body is present. GET endpoints can't exercise this
        * because the client strips Content-Type when body is null
        * (see RFC 7231 §3.1.1.5). */
-      await api.addPet(Pet(name: 'Fido', photoUrls: <String>{}), const AddPetOptions());
+      await api.addPet(Pet(name: 'Fido', photoUrls: <String>{}), AddPetOptions());
       expect(receivedContentType, isNotNull);
       expect(receivedContentType, contains('application/json'));
     });
@@ -3675,7 +3675,7 @@ void main() {
           .build();
       final api = PetApi(apiClient: DefaultApiClient(), config: config);
 
-      await api.findPetsByStatus(const FindPetsByStatusOptions());
+      await api.findPetsByStatus(FindPetsByStatusOptions());
       expect(capturedUri!.queryParameters.containsKey('status'), isFalse);
     });
 
@@ -5301,7 +5301,7 @@ void main() {
             .build(),
       );
 
-      await petApi.getPetByNote(const GetPetByNoteOptions(note: null, rank: null));
+      await petApi.getPetByNote(GetPetByNoteOptions(note: null, rank: null));
 
       expect(capturedQuery, 'note=&rank=', reason: 'every null is sent in declaration order');
     });
@@ -5457,7 +5457,7 @@ void main() {
         config: ConfigurationBuilder().baseUrl('https://api.example.com').build(),
       );
 
-      await api.getInventory(const GetInventoryOptions(
+      await api.getInventory(GetInventoryOptions(
         timeout: 500,
         headers: {'X-Call': 'yes'},
         maxRetries: 0,
@@ -5971,7 +5971,7 @@ void main() {
 
       await api.setPetPreferences(
         1,
-        const SetPetPreferencesOptions(
+        SetPetPreferencesOptions(
           note: 'quiet',
           tags: ['red'],
           nickname: 'Rex',

@@ -463,9 +463,7 @@ void main() {
           expect(
             await _namesOf(
               api
-                  .listPetCatalogPages(
-                    const ListPetCatalogOptions(cursor: 'c1'),
-                  )
+                  .listPetCatalogPages(ListPetCatalogOptions(cursor: 'c1'))
                   .items(),
             ),
             equals(['p1-0', 'p2-0']),
@@ -510,10 +508,7 @@ void main() {
           await _namesOf(
             _petApi(server)
                 .listPetCatalogPages(
-                  const ListPetCatalogOptions(
-                    limit: 1,
-                    headers: {'X-Keep': 'yes'},
-                  ),
+                  ListPetCatalogOptions(limit: 1, headers: {'X-Keep': 'yes'}),
                 )
                 .items(),
           );
@@ -650,7 +645,7 @@ void main() {
           await _namesOf(
             _petApi(server)
                 .listPetCatalogPages(
-                  const ListPetCatalogOptions(
+                  ListPetCatalogOptions(
                     maxRetries: 1,
                     headers: {'X-Trace': 't1'},
                   ),
@@ -675,9 +670,9 @@ void main() {
         );
         try {
           final items = StreamIterator(
-            _petApi(slow)
-                .listPetCatalogPages(const ListPetCatalogOptions(timeout: 300))
-                .items(),
+            _petApi(
+              slow,
+            ).listPetCatalogPages(ListPetCatalogOptions(timeout: 300)).items(),
           );
           expect(await items.moveNext(), isTrue);
           expect(
@@ -917,10 +912,10 @@ void main() {
         );
         try {
           final api = _petApi(server);
-          const catalog = ListPetCatalogOptions(limit: 1);
-          const feed = ListPetFeedOptions(limit: 1);
-          const notes = ListPetNotesOptions();
-          const events = ListPetEventsOptions();
+          final catalog = ListPetCatalogOptions(limit: 1);
+          final feed = ListPetFeedOptions(limit: 1);
+          final notes = ListPetNotesOptions();
+          final events = ListPetEventsOptions();
           expect(
             api.listPetCatalogPages(catalog),
             isA<Paginator<Pet, String>>(),
@@ -992,10 +987,7 @@ void main() {
           await _namesOf(
             _petApi(server)
                 .listPetFeedPages(
-                  const ListPetFeedOptions(
-                    limit: 1,
-                    headers: {'X-Keep': 'yes'},
-                  ),
+                  ListPetFeedOptions(limit: 1, headers: {'X-Keep': 'yes'}),
                 )
                 .items(),
           );
@@ -1078,9 +1070,7 @@ void main() {
           await expectLater(
             _namesOf(
               _petApi(server)
-                  .listPetCatalogPages(
-                    const ListPetCatalogOptions(cursor: 'c1'),
-                  )
+                  .listPetCatalogPages(ListPetCatalogOptions(cursor: 'c1'))
                   .items(),
             ),
             throwsA(
@@ -1216,6 +1206,20 @@ void main() {
           ),
         );
         expect(page.toString(), equals('Page(items: 1, statusCode: 200)'));
+      },
+    );
+
+    test(
+      "the headers of the options are copied so changing the caller's map does not change the call",
+      tags: ['langdart862'],
+      () {
+        final headers = <String, String>{'X-Keep': 'yes'};
+        final options = ListPetCatalogOptions(limit: 1, headers: headers);
+
+        headers['X-Keep'] = 'no';
+        headers['X-Extra'] = 'added';
+
+        expect(options.headers, equals({'X-Keep': 'yes'}));
       },
     );
 
