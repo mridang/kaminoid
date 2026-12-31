@@ -722,6 +722,9 @@ public final class OAuth2TokenManager: @unchecked Sendable {
     /// value is missing, negative or malformed.
     static func parseSeconds(_ raw: Any?) -> Int? {
         guard let raw = raw, !(raw is NSNull) else { return nil }
+        /* A boolean is no number of seconds, though JSON `true` bridges to the number 1. */
+        if raw is Bool { return nil }
+        if let number = raw as? NSNumber, String(cString: number.objCType) == "c" { return nil }
         if let n = raw as? Int {
             return n < 0 ? nil : min(n, maxExpiresInSeconds)
         }

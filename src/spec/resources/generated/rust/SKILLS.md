@@ -76,12 +76,13 @@ fn new_client() -> Result<Client, ConfigurationException> {
 
 ```rust file
 use petstore::auth::oauth::OAuth2ClientCredentialsAuthenticator;
+use petstore::ConfigurationException;
 use petstore::Client;
 
-fn new_client() -> Client {
+fn new_client() -> Result<Client, ConfigurationException> {
     let authenticator = OAuth2ClientCredentialsAuthenticator::new(
-        "https://api.example.com", "client-id", "client-secret", "https://auth.example.com/token", vec![]);
-    Client::new(Box::new(authenticator), None)
+        "https://api.example.com", "client-id", "client-secret", "https://auth.example.com/token", vec![])?;
+    Ok(Client::new(Box::new(authenticator), None))
 }
 ```
 
@@ -230,11 +231,12 @@ Override the default if your authorization server only accepts one form:
 
 ```rust file
 use petstore::auth::oauth::{ClientAuthMethod, OAuth2ClientCredentialsAuthenticator};
+use petstore::ConfigurationException;
 
-fn new_authenticator() -> OAuth2ClientCredentialsAuthenticator {
-    OAuth2ClientCredentialsAuthenticator::new(
-        "https://api.example.com", "client-id", "client-secret", "https://auth.example.com/token", vec![])
-        .with_client_auth_method(ClientAuthMethod::Basic)
+fn new_authenticator() -> Result<OAuth2ClientCredentialsAuthenticator, ConfigurationException> {
+    Ok(OAuth2ClientCredentialsAuthenticator::new(
+        "https://api.example.com", "client-id", "client-secret", "https://auth.example.com/token", vec![])?
+        .with_client_auth_method(ClientAuthMethod::Basic))
 }
 ```
 

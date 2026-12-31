@@ -1596,6 +1596,16 @@ describe Petstore::Client::Api::PetApi do
       _(sent).wont_include 'tags%5B%5D'
     end
 
+    # bhv: langruby871
+    it 'a form field that is not valid UTF-8 is refused before the request is sent' do
+      api, captured = capture_request_body
+      options = Petstore::Client::Api::Options::SetPetPreferencesOptions.new(
+        nickname: "a\xC3(b".dup.force_encoding(Encoding::UTF_8)
+      )
+      assert_raises(Petstore::Client::Errors::SerializationException) { api.set_pet_preferences(1, options) }
+      _(captured).must_be_empty
+    end
+
     # A form field whose Encoding Object sets allowReserved keeps the RFC 3986
     # reserved characters literal and still encodes a space and a '#'.
     # bhv: serializationwire501

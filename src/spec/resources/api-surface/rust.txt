@@ -4141,7 +4141,7 @@ fn petstore::auth::oauth::OAuth2AuthorizationCodeAuthenticator::set_challenge_ca
 fn petstore::auth::oauth::OAuth2AuthorizationCodeAuthenticator::set_revocation_url(&self, &str)
 fn petstore::auth::oauth::OAuth2AuthorizationCodeAuthenticator::set_token_listener(&self, Option<petstore::auth::oauth::TokenListener>)
 fn petstore::auth::oauth::OAuth2AuthorizationCodeAuthenticator::set_token_params(&self, HashMap<String, String>)
-fn petstore::auth::oauth::OAuth2ClientCredentialsAuthenticator::new(&str, &str, &str, &str, Vec<String>) -> Self
+fn petstore::auth::oauth::OAuth2ClientCredentialsAuthenticator::new(&str, &str, &str, &str, Vec<String>) -> Result<Self, petstore::errors::ConfigurationException>
 fn petstore::auth::oauth::OAuth2ClientCredentialsAuthenticator::set_challenge_callback(&self, Option<petstore::auth::ChallengeCallback>)
 fn petstore::auth::oauth::OAuth2ClientCredentialsAuthenticator::set_revocation_url(&self, &str)
 fn petstore::auth::oauth::OAuth2ClientCredentialsAuthenticator::set_token_listener(&self, Option<petstore::auth::oauth::TokenListener>)

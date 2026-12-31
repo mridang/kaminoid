@@ -2446,6 +2446,28 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
     refute PetstoreClient.Errors.OpenAPIException.open_api_error?(err)
   end
 
+  @tag bhv: "langelixir884"
+  test "a CA certificate file that holds no certificate is refused at construction" do
+    path = Path.join(System.tmp_dir!(), "key-only-ca-#{System.unique_integer([:positive])}.pem")
+
+    File.write!(
+      path,
+      "-----BEGIN " <> "PRIVATE KEY-----\nAAAA\n-----END " <> "PRIVATE KEY-----\n"
+    )
+
+    on_exit(fn -> File.rm(path) end)
+
+    transport = PetstoreClient.TransportOptions.new(ca_cert_path: path)
+
+    err =
+      assert_raise ArgumentError, fn ->
+        PetstoreClient.DefaultApiClient.new(transport)
+      end
+
+    assert err.message ==
+             "failed to parse CA certificate from #{inspect(path)}: no certificate found"
+  end
+
   # A server that answers with a complete header block promising 100 body bytes,
   # sends 5 of them, then either closes the connection or stalls.
   defp start_partial_body_server(:close) do

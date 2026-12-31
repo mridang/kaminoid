@@ -2078,6 +2078,22 @@ import Testing
         return auth
     }
 
+    /* A negative or malformed interval is five seconds, and a lifetime of that kind is zero. */
+    // bhv: authoauthtwodevice708
+    @Test("a negative or malformed interval is five seconds and a lifetime of that kind is zero")
+    func testANegativeOrMalformedIntervalIsFiveSecondsAndALifetimeOfThatKindIsZero() async throws {
+        for value in ["-1", "-1.5", "\"-1\"", "\"3600.\"", "\".5\"", "\"abc\"", "true"] {
+            let client = MockApiClient()
+            client.responses.append(makeResponse(body: "{\"device_code\":\"dev-1\",\"user_code\":\"ABCD-EFGH\",\"verification_uri\":\"https://auth.example.com/activate\",\"expires_in\":\(value),\"interval\":\(value)}"))
+            let auth = makeDeviceAuthenticator(client: client, scopes: [])
+
+            let read = try await auth.requestDeviceAuthorization()
+
+            #expect(read.expiresIn == 0, "\(value)")
+            #expect(read.interval == 5, "\(value)")
+        }
+    }
+
     /* The device authorization request is a form POST of the client id and the scopes in declared order, and the answer is read into DeviceAuthorization, with an interval of 5 seconds when the server sends none. */
     // bhv: authoauthtwodevice700
     @Test("the device authorization request posts the client id and space separated scopes")

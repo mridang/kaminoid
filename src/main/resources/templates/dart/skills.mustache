@@ -324,25 +324,7 @@ A malformed response body and a failed token exchange are not `ApiException`s, s
 
 An `ApiException` prints its response body capped at 1 KiB (`... (N more bytes)`) with control characters escaped as `\xNN`, and masks credential headers (authorization, cookie, `*key*`, `*token*`, `*secret*` and the like); `responseBody` and `responseHeaders` keep the full values.
 
-```dart file
-import 'package:{{packageName}}/{{packageName}}.dart';
-
-{{#dartFirstCalls}}Future<void> {{operationId}}OrReport({{clientClassName}} client{{#parameters}}, {{{.}}}{{/parameters}}) async {
-  try {
-    await client.{{property}}.{{operationId}}({{#names}}{{separator}}{{name}}{{/names}});
-  } on NotFoundException catch (e) {
-    print('Not found: $e');
-  } on ClientException catch (e) {
-    print('Client error ${e.statusCode}: $e');
-  } on ServerException catch (e) {
-    print('Server error: $e');
-  } on ApiException catch (e) {
-    print('API error: $e');
-  } on {{rootErrorClassName}} catch (e) {
-    print('SDK error: $e');
-  }
-}{{/dartFirstCalls}}
-```
+{{>error_example}}
 
 ## Configuration
 

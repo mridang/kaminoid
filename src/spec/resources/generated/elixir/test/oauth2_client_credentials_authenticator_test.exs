@@ -109,6 +109,23 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticatorTest do
                Enum.join(auth.scopes, " ")
     end
 
+    @tag bhv: "authoauthtwoclientcred017"
+    test "an empty client id or client secret is refused when the authenticator is built" do
+      for {id, secret} <- [{"", "secret"}, {"id", ""}, {"", ""}] do
+        assert_raise ArgumentError,
+                     "OAuth2 client credentials need both a client id and a client secret",
+                     fn ->
+                       PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator.new(
+                         "https://api.example.com",
+                         id,
+                         secret,
+                         "https://auth.example.com/token",
+                         ["read"]
+                       )
+                     end
+      end
+    end
+
     @tag bhv: "authoauthtwoclientcred010"
     test "sends client credentials grant type" do
       fake_client =

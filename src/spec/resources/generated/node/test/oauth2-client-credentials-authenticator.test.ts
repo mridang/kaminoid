@@ -96,6 +96,30 @@ describe("OAuth2ClientCredentialsAuthenticator", () => {
     );
   });
 
+  // bhv: authoauthtwoclientcred017
+  test("an empty client id or client secret is refused when the authenticator is built", () => {
+    for (const [id, secret] of [
+      ["", "secret"],
+      ["id", ""],
+      ["", ""],
+    ]) {
+      expect(
+        () =>
+          new OAuth2ClientCredentialsAuthenticator(
+            "https://api.example.com",
+            id,
+            secret,
+            "https://auth.example.com/token",
+            ["read"],
+          ),
+      ).toThrow(
+        new TypeError(
+          "OAuth2 client credentials need both a client id and a client secret",
+        ),
+      );
+    }
+  });
+
   // bhv: authoauthtwoclientcred010
   test("sends client credentials grant type", async () => {
     await authenticator.getAuthHeadersAsync();

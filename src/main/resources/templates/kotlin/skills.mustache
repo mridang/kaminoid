@@ -321,39 +321,7 @@ Every error the SDK raises derives from `{{rootErrorClassName}}`. Besides the HT
   - `NetworkException` (no HTTP response, status 0)
     - `NetworkTimeoutException` (the request timed out, status 0)
 
-{{#kotlinClient.firstOperations}}```kotlin file
-import {{invokerPackage}}.{{clientClassName}}
-import {{invokerPackage}}.errors.ApiException
-import {{invokerPackage}}.errors.ClientException
-import {{invokerPackage}}.errors.NotFoundException
-import {{invokerPackage}}.errors.ServerException
-import {{invokerPackage}}.errors.{{rootErrorClassName}}
-{{#bodyModels}}
-import {{modelPackage}}.{{{.}}}
-{{/bodyModels}}
-{{#arguments}}
-{{#argument.decidedSlot.slotLines.optionsImport}}
-{{{.}}}
-{{/argument.decidedSlot.slotLines.optionsImport}}
-{{/arguments}}
-
-/* Operations are suspend functions, so they must be called from a coroutine. */
-suspend fun {{operation.operationId}}OrReport(client: {{clientClassName}}{{#arguments}}, {{argument.paramName}}: {{{argument.dataType}}}{{{argument.decidedSlot.slotText.nullMark}}}{{/arguments}}) {
-    try {
-        client.{{property}}.{{operation.operationId}}({{#arguments}}{{separator}}{{argument.paramName}}{{/arguments}})
-    } catch (e: NotFoundException) {
-        println("Not found: ${e.message}")
-    } catch (e: ClientException) {
-        println("Client error ${e.statusCode}: ${e.message}")
-    } catch (e: ServerException) {
-        println("Server error: ${e.message}")
-    } catch (e: ApiException) {
-        println("API error: ${e.message}")
-    } catch (e: {{rootErrorClassName}}) {
-        println("SDK error (serialization or OAuth2): ${e.message}")
-    }
-}
-```{{/kotlinClient.firstOperations}}
+{{>error_example}}
 
 `ApiException` has `requestMethod` and `requestPath` (the path without its query string), shown on a `Request:` line of its string form; both are null on an exception you built yourself. When an operation declares several `2xx` responses with different schemas its result is a union decoded by the status code the server sent.
 

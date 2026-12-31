@@ -53,7 +53,7 @@ impl AdoptionClientAuthClientCredentialsAuthenticator {
             client_secret,
             "https://auth.example.com/oauth/token",
             vec!["adoptions:read".to_string()],
-        )))
+        )?))
     }
 }
 

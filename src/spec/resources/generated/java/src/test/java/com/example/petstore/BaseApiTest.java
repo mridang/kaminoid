@@ -3792,6 +3792,32 @@ public class BaseApiTest {
     }
 
     @Test
+    @Tag("langjava863")
+    @DisplayName("a form field that is not valid Unicode is refused before the request is sent")
+    void aFormFieldThatIsNotValidUnicodeIsRefusedBeforeTheRequestIsSent() {
+      for (Object value : List.of("a\uD800b", List.of("ok", "a\uDC00"))) {
+        var client = new CapturingApiClient();
+        var testApi = new TestableApi(client, "http://localhost");
+        Map<String, Object> formParams = new LinkedHashMap<>();
+        formParams.put("name", value);
+        assertThrowsExactly(
+            com.example.petstore.errors.SerializationException.class,
+            () ->
+                testApi.call(
+                    "POST",
+                    "/test/echo",
+                    new HashMap<>(),
+                    new HashMap<>(),
+                    formParams,
+                    new String[] {"application/json"},
+                    "application/x-www-form-urlencoded",
+                    null,
+                    null));
+        assertNull(client.capturedBody);
+      }
+    }
+
+    @Test
     @Tag("serializationwire011")
     @DisplayName("an optional form field that is null is left out of the form body")
     void formOptionalNullFieldIsOmitted() throws ApiException {

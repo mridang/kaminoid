@@ -291,6 +291,17 @@ module Petstore::Client
           parse_expires_in(raw)
         end
 
+        # A number of seconds read like +lifetime_seconds+, or +nil+ when the value is missing,
+        # negative or malformed. The device authorization interval reads it.
+        #
+        # @api private
+        # @param raw [Object] the JSON value
+        # @return [Integer, nil]
+        def parse_seconds(raw)
+          seconds = parse_raw_expires_in(raw)
+          seconds.nil? || seconds.negative? ? nil : seconds.clamp(0, MAX_EXPIRES_IN_S)
+        end
+
         # The manager that caches the token of one scope set. The order and repetition
         # of the scopes do not matter: the same set always yields the same manager, so
         # each set is fetched once and cached on its own.
@@ -533,7 +544,7 @@ module Petstore::Client
         end
 
         def parse_expires_in(raw)
-          parse_raw_expires_in(raw).clamp(0, MAX_EXPIRES_IN_S)
+          (parse_raw_expires_in(raw) || 0).clamp(0, MAX_EXPIRES_IN_S)
         end
 
         def parse_raw_expires_in(raw)
@@ -541,20 +552,18 @@ module Petstore::Client
           when Integer
             raw
           when Float
-            return 0 if raw.nan? || raw.infinite?
+            return nil if raw.nan? || raw.infinite?
 
             raw.floor
           when String
             trimmed = raw.strip
-            return 0 if trimmed.empty?
+            return nil if trimmed.empty?
 
             # Plain decimal digits with an optional fraction only: Float()
             # would also accept hex ("0x10"), exponents and underscores.
             # The integer part is read exactly, so a digit string too long
             # for a Float is clamped rather than overflowing to Infinity.
-            trimmed.match?(/\A\d+(?:\.\d+)?\z/) ? trimmed.split('.').first.to_i : 0
-          else
-            0
+            trimmed.match?(/\A\d+(?:\.\d+)?\z/) ? trimmed.split('.').first.to_i : nil
           end
         end
       end

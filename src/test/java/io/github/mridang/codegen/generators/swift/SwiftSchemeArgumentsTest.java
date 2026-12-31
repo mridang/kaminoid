@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 
 class SwiftSchemeArgumentsTest {
 
-    private static final String OAUTH = "OAuth2ClientCredentialsAuthenticator";
+    private static final String OAUTH = "OAuth2PasswordAuthenticator";
 
     private static Map<String, Object> decide(boolean environmentBacked) {
         return decide(environmentBacked, "BasicAuthenticator");

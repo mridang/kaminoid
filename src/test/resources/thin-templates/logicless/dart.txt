@@ -67,6 +67,7 @@ template dart/editorconfig.mustache
 template dart/environment.mustache
 template dart/environment_io.mustache
 template dart/environment_web.mustache
+template dart/error_example.mustache
 template dart/errors/api_exception.mustache
 template dart/errors/bad_gateway_exception.mustache
 template dart/errors/bad_request_exception.mustache

@@ -98,10 +98,13 @@ import (
 	"petstore/pkg/auth/oauth"
 )
 
-func newClient() *petstore.Client {
-	authenticator := oauth.NewOAuth2ClientCredentialsAuthenticator(
+func newClient() (*petstore.Client, error) {
+	authenticator, err := oauth.NewOAuth2ClientCredentialsAuthenticator(
 		"https://api.example.com", "client-id", "client-secret", "https://auth.example.com/token", nil)
-	return petstore.NewClient(authenticator, nil)
+	if err != nil {
+		return nil, err
+	}
+	return petstore.NewClient(authenticator, nil), nil
 }
 ```
 
@@ -263,10 +266,13 @@ import (
 	"petstore/pkg/auth/oauth"
 )
 
-func newAuthenticator() petstore.Authenticator {
-	return oauth.NewOAuth2ClientCredentialsAuthenticator(
-		"https://api.example.com", "client-id", "client-secret", "https://auth.example.com/token", nil).
-		WithClientAuthMethod(oauth.ClientAuthMethodBasic)
+func newAuthenticator() (petstore.Authenticator, error) {
+	authenticator, err := oauth.NewOAuth2ClientCredentialsAuthenticator(
+		"https://api.example.com", "client-id", "client-secret", "https://auth.example.com/token", nil)
+	if err != nil {
+		return nil, err
+	}
+	return authenticator.WithClientAuthMethod(oauth.ClientAuthMethodBasic), nil
 }
 ```
 

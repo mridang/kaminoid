@@ -526,7 +526,7 @@ PetstoreClient.ApiKeyAuthenticator: convenience init(host: String, keyParamName:
 PetstoreClient.ApiKeyAuthenticator: inherits from PetstoreClient.BaseAuthenticator
 PetstoreClient.ApiKeyAuthenticator: init(host: String, keyParamName: String, apiKey: String, location: ApiKeyLocation) throws
 PetstoreClient.ApiKeyAuthenticator: init(host: String, keyParamName: String, apiKeyProvider: @escaping () -> String, location: ApiKeyLocation)
-PetstoreClient.ApiKeyAuthenticator: override func authHeaders() async -> [String: String]
+PetstoreClient.ApiKeyAuthenticator: override func authHeaders() async throws -> [String: String]
 PetstoreClient.ApiKeyAuthenticator: override func cookieParams() -> [String: String]
 PetstoreClient.ApiKeyAuthenticator: override func host() -> String
 PetstoreClient.ApiKeyAuthenticator: override func queryParams() -> [String: String]
@@ -3820,7 +3820,7 @@ PetstoreClient.OAuth2ClientCredentialsAuthenticator: func setTokenListener(_: To
 PetstoreClient.OAuth2ClientCredentialsAuthenticator: func setTokenParams(_: [String: String])
 PetstoreClient.OAuth2ClientCredentialsAuthenticator: func withScopes(_: [String]) -> any Authenticator
 PetstoreClient.OAuth2ClientCredentialsAuthenticator: inherits from PetstoreClient.BaseAuthenticator
-PetstoreClient.OAuth2ClientCredentialsAuthenticator: init(host: String, clientID: String, clientSecret: String, tokenURL: String, scopes: [String] = [], clientAuthMethod: ClientAuthMethod = .body)
+PetstoreClient.OAuth2ClientCredentialsAuthenticator: init(host: String, clientID: String, clientSecret: String, tokenURL: String, scopes: [String] = [], clientAuthMethod: ClientAuthMethod = .body) throws
 PetstoreClient.OAuth2ClientCredentialsAuthenticator: override func authHeaders() async throws -> [String: String]
 PetstoreClient.OAuth2ClientCredentialsAuthenticator: override func host() -> String
 PetstoreClient.OAuth2ClientCredentialsAuthenticator: var debugDescription: String { get }

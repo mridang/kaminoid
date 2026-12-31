@@ -1581,6 +1581,7 @@ module Petstore::Client
         def exchange: (String, Hash[String, String], ?Hash[String, String]) ?{ (String?) -> void } -> String
         def post_form: (String, Hash[String, String]) -> String
         def lifetime_seconds: (untyped) -> Integer
+        def parse_seconds: (untyped) -> Integer?
         def access_token=: (String) -> void
         def token_params=: (Hash[String, String]) -> void
         def token_listener=: ((^(OAuth2Token) -> untyped)?) -> void

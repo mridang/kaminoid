@@ -1385,9 +1385,10 @@ describe Petstore::Client::Auth::OAuth::OAuth2DeviceAuthorizationAuthenticator d
     _(first.pretty_inspect).wont_include 'dev_code'
   end
 
-  # bhv: langruby116
-  it 'a negative or malformed interval or lifetime of a device response is zero' do
-    { -1 => 0, -0.5 => 0, '-3' => 0, '3.' => 0, '.5' => 0, 'soon' => 0, '2.9' => 2 }.each_case do |sent, seconds|
+  # bhv: authoauthtwodevice708
+  it 'a negative or malformed interval is five seconds and a lifetime of that kind is zero' do
+    { -1 => [0, 5], -0.5 => [0, 5], '-3' => [0, 5], '3.' => [0, 5], '.5' => [0, 5], 'soon' => [0, 5], '2.9' => [2, 2] }.each_case do |sent, expected|
+      lifetime, seconds = expected
       auth, pauses = device_authenticator(FakeTokenClient.new([
                                                                 { status: 200, body: { 'device_code' => 'd', 'user_code' => 'u', 'verification_uri' => 'https://v', 'expires_in' => sent, 'interval' => sent } },
                                                                 { status: 200, body: { 'access_token' => 'device_tok' } }
@@ -1395,7 +1396,7 @@ describe Petstore::Client::Auth::OAuth::OAuth2DeviceAuthorizationAuthenticator d
 
       answer = auth.request_device_authorization
       _(answer.interval).must_equal seconds
-      _(answer.expires_in).must_equal seconds
+      _(answer.expires_in).must_equal lifetime
       auth.poll_for_token(answer)
       _(pauses).must_equal [seconds]
     end

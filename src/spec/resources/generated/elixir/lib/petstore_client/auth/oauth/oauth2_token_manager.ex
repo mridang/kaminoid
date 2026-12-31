@@ -620,8 +620,17 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManager do
   # integer, a floored float or a plain decimal string; anything else is 0, and
   # a value past one year is one year.
   @spec lifetime_seconds(term()) :: non_neg_integer()
-  def lifetime_seconds(value) do
-    value |> parse_expires_in() |> max(0) |> min(@max_expires_in_seconds)
+  def lifetime_seconds(value), do: parse_seconds(value) || 0
+
+  @doc false
+  # A number of seconds read like `lifetime_seconds/1`, or nil when the value is missing, negative
+  # or malformed. The device authorization interval reads it.
+  @spec parse_seconds(term()) :: non_neg_integer() | nil
+  def parse_seconds(value) do
+    case parse_expires_in(value) do
+      seconds when is_integer(seconds) and seconds >= 0 -> min(seconds, @max_expires_in_seconds)
+      _ -> nil
+    end
   end
 
   defp fetch_token(state, token_url, params, request) do
@@ -714,7 +723,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManager do
           # mark the token as immediately stale so the next call refetches
           # (preferable to caching a token of unknown lifetime forever).
           case parse_expires_in(parsed["expires_in"]) do
-            expires_in when expires_in > 0 ->
+            expires_in when is_integer(expires_in) and expires_in > 0 ->
               lifetime_ms = min(expires_in, @max_expires_in_seconds) * 1000
               margin_ms = min(@max_expiry_margin_ms, div(div(lifetime_ms, 1000) + 1, 2) * 1000)
 
@@ -751,9 +760,9 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManager do
   defp parse_expires_in(value) when is_binary(value) do
     case Regex.run(~r/\A\s*(\d+)(?:\.\d+)?\s*\z/, value, capture: :all_but_first) do
       [whole] -> String.to_integer(whole)
-      nil -> 0
+      nil -> nil
     end
   end
 
-  defp parse_expires_in(_), do: 0
+  defp parse_expires_in(_), do: nil
 end

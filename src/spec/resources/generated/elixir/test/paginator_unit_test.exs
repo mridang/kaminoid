@@ -72,7 +72,7 @@ defmodule PetstoreClient.PaginatorUnitTest do
              ["first", "http://localhost/items?page=2"]
   end
 
-  @tag bhv: "langelixir115"
+  @tag bhv: "pagination036"
   test "the first rel parameter of a link names its relations even when it is empty" do
     fetch = fn url ->
       links =

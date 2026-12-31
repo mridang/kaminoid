@@ -4428,6 +4428,18 @@ describe('BaseApi challenge callback', () => {
     ]);
   });
 
+  // bhv: challenge027
+  test('a callback that returns no authenticator is refused by name', async () => {
+    const server = serving((received) => accepting(received, 'new', 401, STEP_UP));
+    const authenticator = new BearerAuthenticator(server.url, 'old');
+    authenticator.setChallengeCallback((() => 'new') as never);
+
+    await expect(get(apiOf(server, authenticator))).rejects.toThrow(
+      new TypeError('The challenge callback must return an authenticator or null')
+    );
+    expect(server.sent('/items/7')).toEqual(['Bearer old']);
+  });
+
   // bhv: langnode874
   test('a header of the refused credentials that the new ones do not have is not sent again', async () => {
     const server = serving((received) => accepting(received, 'new', 401, STEP_UP));

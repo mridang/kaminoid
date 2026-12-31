@@ -35,6 +35,8 @@ module Petstore::Client
         #   {ClientAuthMethod::BASIC}.
         def initialize(host, client_id, client_secret, token_url, scopes, client_auth_method: ClientAuthMethod::BODY)
           super()
+          raise ArgumentError, 'OAuth2 client credentials need both a client id and a client secret' if client_id.nil? || client_id.to_s.empty? || client_secret.nil? || client_secret.to_s.empty?
+
           @host = host
           @client_id = client_id
           @client_secret = client_secret

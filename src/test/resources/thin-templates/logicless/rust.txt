@@ -53,6 +53,7 @@ template rust/default_api_client.mustache
 template rust/deny_toml.mustache
 template rust/dev_dependencies.mustache
 template rust/editorconfig.mustache
+template rust/error_example.mustache
 template rust/errors/api_error.mustache
 template rust/errors/bad_gateway_error.mustache
 template rust/errors/bad_request_error.mustache

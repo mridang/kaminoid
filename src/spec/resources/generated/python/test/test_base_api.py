@@ -6232,6 +6232,22 @@ class TestChallengeCallback:
             )
         ]
 
+    @pytest.mark.bhv("challenge027")
+    async def test_a_callback_that_returns_no_authenticator_is_refused_by_name(
+        self, challenging: Any
+    ) -> None:
+        server = challenging(
+            lambda received: _accepting(received, "new", 401, _STEP_UP)
+        )
+        authenticator = BearerAuthenticator(server.url, "old")
+        authenticator.set_challenge_callback(lambda challenge, call, auth_server: "new")
+        with pytest.raises(
+            TypeError,
+            match="The challenge callback must return an authenticator or None",
+        ):
+            await _get_item(_challenge_api(server, authenticator))
+        assert server.sent("/items/7") == ["Bearer old"]
+
     @pytest.mark.bhv("challenge003")
     async def test_a_callback_that_gives_nothing_leaves_the_error_and_sends_nothing_more(
         self, challenging: Any
@@ -9286,18 +9302,18 @@ class TestConstraintValidation:
         assert sends == 0
 
     @pytest.mark.bhv("langpython224")
-    async def test_a_nan_passes_the_bounds_is_a_multiple_of_nothing_and_is_never_sent(
+    async def test_a_nan_fails_the_bounds_is_a_multiple_of_nothing_and_is_never_sent(
         self,
     ) -> None:
         error, sends = await _submit_validating(
             _valid_allowance().model_copy(update={"ratio": float("nan")})
         )
-        assert type(error) is SerializationException
+        assert str(error) == "Invalid request body: ratio must be greater than 0"
         assert sends == 0
 
         for change, rule in (
             ({"step": float("nan")}, "step must be a multiple of 5"),
-            ({"fee": Decimal("NaN")}, "fee must be a multiple of 0.01"),
+            ({"fee": Decimal("NaN")}, "fee must be less than or equal to 100"),
         ):
             error, sends = await _submit_validating(
                 _valid_allowance().model_copy(update=change)

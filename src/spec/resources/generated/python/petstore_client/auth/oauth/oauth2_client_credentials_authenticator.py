@@ -59,6 +59,10 @@ class OAuth2ClientCredentialsAuthenticator(BaseAuthenticator, HttpAwareAuthentic
     )
 
     def __post_init__(self) -> None:
+        if not self.client_id or not self.client_secret:
+            raise ValueError(
+                "OAuth2 client credentials need both a client id and a client secret"
+            )
         # Normalise scopes to a tuple so the frozen instance holds an immutable
         # sequence. object.__setattr__ is required to assign on a frozen
         # dataclass.

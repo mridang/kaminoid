@@ -852,6 +852,28 @@ what the server sent, or `API returned status code 404` when it sent no words. `
 
 When a body fails to decode inside a nested value, the error text ends with the path of the property, such as `items[2].price`.
 
+A call that handles its errors looks like this:
+
+```dart file
+import 'package:petstore_client/petstore_client.dart';
+
+Future<void> createAdoptionOrReport(Client client, Adoption adoption, CreateAdoptionOptions? options) async {
+  try {
+    await client.adoptions.createAdoption(adoption, options);
+  } on NotFoundException catch (e) {
+    print('Not found: $e');
+  } on ClientException catch (e) {
+    print('Client error ${e.statusCode}: $e');
+  } on ServerException catch (e) {
+    print('Server error: $e');
+  } on ApiException catch (e) {
+    print('API error: $e');
+  } on OpenAPIException catch (e) {
+    print('SDK error: $e');
+  }
+}
+```
+
 ### Operations with several success responses
 
 When an operation declares several 2xx responses with different schemas, it returns a union, and the body is decoded as the schema of the status code the server answered with, never by guessing from its shape. `isVariant` tells which schema it holds and `asVariant` reads it. `match` takes one function per variant and returns the result of the one that holds, so a variant the document gains later is a compile error and not a missed case; a union with a variant that is a list, a typed map or bytes has no `match`.

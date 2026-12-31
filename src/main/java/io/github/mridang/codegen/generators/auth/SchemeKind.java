@@ -6,7 +6,7 @@ public enum SchemeKind {
     BEARER("BearerAuthenticator", true),
     DIGEST("DigestAuthenticator", true),
     API_KEY("ApiKeyAuthenticator", true),
-    CLIENT_CREDENTIALS("OAuth2ClientCredentialsAuthenticator", false),
+    CLIENT_CREDENTIALS("OAuth2ClientCredentialsAuthenticator", true),
     PASSWORD("OAuth2PasswordAuthenticator", false),
     AUTHORIZATION_CODE("OAuth2AuthorizationCodeAuthenticator", false),
     IMPLICIT("OAuth2ImplicitAuthenticator", false),
@@ -28,7 +28,7 @@ public enum SchemeKind {
 
     /**
      * Whether the runtime class rejects bad credentials when it is constructed, so constructing it
-     * can fail. The OAuth2 and OpenID Connect classes only fail when they fetch a token.
+     * can fail. The other OAuth2 classes and OpenID Connect only fail when they fetch a token.
      */
     public boolean validatesCredentials() {
         return validatesCredentials;

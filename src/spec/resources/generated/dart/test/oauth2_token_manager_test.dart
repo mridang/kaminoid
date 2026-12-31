@@ -2459,7 +2459,7 @@ void main() {
 
     test(
       'a negative or malformed interval is five seconds and such a lifetime is zero',
-      tags: ['langdart114'],
+      tags: ['authoauthtwodevice708'],
       () async {
         for (final raw in ['-1', '"3600."', '".5"', '"abc"', 'true']) {
           final auth = _InstantDeviceAuthenticator()

@@ -758,6 +758,31 @@ credential in a query string never reaches an error. The text names them on a `R
 
 When a body fails to decode inside a nested value, the error text ends with the path of the property, such as `items[2].price`.
 
+A call that handles its errors looks like this:
+
+```rust file
+use petstore::api::options::CreateAdoptionOptions;
+use petstore::models::Adoption;
+use petstore::Client;
+use petstore::Error;
+
+async fn create_adoption_or_report(
+    client: &Client,
+    adoption: Adoption,
+    options: Option<&CreateAdoptionOptions>,
+) {
+    match client.adoptions.create_adoption(adoption, options).await {
+        Ok(value) => println!("Found: {value:?}"),
+        Err(Error::NotFound(e)) => println!("Not found: {e}"),
+        Err(e) => match e.api_error().map(|api| api.status_code()) {
+            Some(400..=499) => println!("Client error: {e}"),
+            Some(500..=599) => println!("Server error: {e}"),
+            _ => println!("Error: {e}"),
+        },
+    }
+}
+```
+
 ### Operations with several success responses
 
 When an operation declares several 2xx responses with different schemas, it returns a union, and the body is decoded as the schema of the status code the server answered with, never by guessing from its shape. It is an enum with one variant for each schema, so read it with `match`. `match_with`, which every `oneOf` and `anyOf` union has, takes one closure per variant and returns the result of the one that holds, so a variant the document gains later is a compile error and not a missed case; an `anyOf` can be built with no variant, so its `match_with` returns a `Result`.

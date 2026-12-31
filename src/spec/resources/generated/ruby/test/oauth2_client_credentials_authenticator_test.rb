@@ -89,6 +89,18 @@ describe Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator do
     _(client.last_body).must_include 'scope=read+write'
   end
 
+  # bhv: authoauthtwoclientcred017
+  it 'an empty client id or client secret is refused when the authenticator is built' do
+    [['', 'secret'], ['id', ''], ['', '']].each_case do |id, secret|
+      refused = assert_raises(ArgumentError) do
+        Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator.new(
+          'https://api.example.com', id, secret, 'https://auth.example.com/token', %w[read]
+        )
+      end
+      _(refused.message).must_equal 'OAuth2 client credentials need both a client id and a client secret'
+    end
+  end
+
   # bhv: authoauthtwoclientcred010
   it 'sends client credentials grant type' do
     auth.auth_headers

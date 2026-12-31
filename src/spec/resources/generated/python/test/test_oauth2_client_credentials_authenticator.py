@@ -109,6 +109,23 @@ def _create_authenticator_with_client() -> tuple[
 
 
 class TestOAuth2ClientCredentialsAuthenticator:
+    @pytest.mark.bhv("authoauthtwoclientcred017")
+    def test_an_empty_client_id_or_client_secret_is_refused_when_the_authenticator_is_built(
+        self,
+    ) -> None:
+        for client_id, client_secret in (("", "secret"), ("id", ""), ("", "")):
+            with pytest.raises(
+                ValueError,
+                match="OAuth2 client credentials need both a client id and a client secret",
+            ):
+                OAuth2ClientCredentialsAuthenticator(
+                    host="https://api.example.com",
+                    client_id=client_id,
+                    client_secret=client_secret,
+                    token_url="https://auth.example.com/token",
+                    scopes=["read"],
+                )
+
     @pytest.mark.bhv("authoauthtwoclientcred010")
     def test_sends_client_credentials_grant_type(self) -> None:
         auth, api_client = _create_authenticator_with_client()

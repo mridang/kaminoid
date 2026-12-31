@@ -95,10 +95,13 @@ import (
 	"{{packageName}}/pkg/auth/oauth"
 )
 
-func newClient() *{{packageName}}.{{clientClassName}} {
-	authenticator := oauth.NewOAuth2ClientCredentialsAuthenticator(
+func newClient() (*{{packageName}}.{{clientClassName}}, error) {
+	authenticator, err := oauth.NewOAuth2ClientCredentialsAuthenticator(
 		"https://api.example.com", "client-id", "client-secret", "https://auth.example.com/token", nil)
-	return {{packageName}}.New{{clientClassName}}(authenticator, nil)
+	if err != nil {
+		return nil, err
+	}
+	return {{packageName}}.New{{clientClassName}}(authenticator, nil), nil
 }
 ```
 
@@ -238,10 +241,13 @@ import (
 	"{{packageName}}/pkg/auth/oauth"
 )
 
-func newAuthenticator() {{packageName}}.Authenticator {
-	return oauth.NewOAuth2ClientCredentialsAuthenticator(
-		"https://api.example.com", "client-id", "client-secret", "https://auth.example.com/token", nil).
-		WithClientAuthMethod(oauth.ClientAuthMethodBasic)
+func newAuthenticator() ({{packageName}}.Authenticator, error) {
+	authenticator, err := oauth.NewOAuth2ClientCredentialsAuthenticator(
+		"https://api.example.com", "client-id", "client-secret", "https://auth.example.com/token", nil)
+	if err != nil {
+		return nil, err
+	}
+	return authenticator.WithClientAuthMethod(oauth.ClientAuthMethodBasic), nil
 }
 ```
 
@@ -319,45 +325,7 @@ Every failure the SDK produces satisfies the `{{rootErrorClassName}}` interface,
     - `NetworkException` (no HTTP response, status 0)
       - `NetworkTimeoutException` (the request timed out, status 0)
 
-{{#goDocs.firstApis}}
-```go file
-import (
-	"context"
-	"errors"
-	"fmt"
-
-	"{{packageName}}/pkg"
-{{#firstOperations}}
-{{#vendorExtensions.go.snippetModelImportLines}}
-	"{{packageName}}/pkg/models"
-{{/vendorExtensions.go.snippetModelImportLines}}
-{{#vendorExtensions.go.snippetOptionsImportLines}}
-	opts "{{packageName}}/pkg/options"
-{{/vendorExtensions.go.snippetOptionsImportLines}}
-{{/firstOperations}}
-)
-
-func {{#firstOperations}}{{vendorExtensions.decided.opLocalName}}OrReport(ctx context.Context, client *{{packageName}}.{{clientClassName}}{{#vendorExtensions.go.snippetParameters}}, {{#paths}}{{{name}}} {{{type}}}{{/paths}}{{#bodies}}{{{name}}} {{{typeText}}}{{/bodies}}{{#options}}options *opts.{{{type}}}{{/options}}{{#servers}}server {{packageName}}.{{{type}}}{{/servers}}{{/vendorExtensions.go.snippetParameters}}){{/firstOperations}} {
-	{{#firstOperations}}{{{vendorExtensions.go.resultDiscard}}}{{/firstOperations}}err := client.{{baseName}}.{{#firstOperations}}{{operationId}}(ctx{{#vendorExtensions.decided.opSignatureArgs}}, {{paramName}}{{/vendorExtensions.decided.opSignatureArgs}}){{/firstOperations}}
-	var notFound *{{packageName}}.NotFoundException
-	var clientErr *{{packageName}}.{{clientClassName}}Exception
-	var serverErr *{{packageName}}.ServerException
-	var apiErr *{{packageName}}.ApiException
-	var root {{packageName}}.{{rootErrorClassName}}
-	if errors.As(err, &notFound) {
-		fmt.Printf("Not found: %s\n", notFound.Error())
-	} else if errors.As(err, &clientErr) {
-		fmt.Printf("Client error %d: %s\n", clientErr.StatusCode(), clientErr.Error())
-	} else if errors.As(err, &serverErr) {
-		fmt.Printf("Server error: %s\n", serverErr.Error())
-	} else if errors.As(err, &apiErr) {
-		fmt.Printf("API error %d: %s\n", apiErr.StatusCode(), apiErr.Error())
-	} else if errors.As(err, &root) {
-		fmt.Printf("SDK error: %s\n", root.Error())
-	}
-}
-```
-{{/goDocs.firstApis}}
+{{>error_example}}
 
 ## Configuration
 

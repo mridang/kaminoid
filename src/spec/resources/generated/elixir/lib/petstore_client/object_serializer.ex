@@ -1064,7 +1064,6 @@ defmodule PetstoreClient.ObjectSerializer do
   # The one RFC 3339 date-time grammar of all twelve SDKs, checked first: the
   # standard parser alone also reads a space for the T, a comma before the
   # fraction, a short offset and a signed year, and refuses a lower-case t or z.
-  # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   @date_time_regex ~r/\A[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt](?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\.[0-9]+)?(?:[Zz]|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])\z/
   @date_regex ~r/\A[0-9]{4}-[0-9]{2}-[0-9]{2}\z/
   @time_regex ~r/\A(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\.[0-9]+)?\z/
@@ -1344,7 +1343,6 @@ defmodule PetstoreClient.ObjectSerializer do
   # format: ipv4 and format: ipv6 - the plain text of an address, read into the `:inet`
   # tuple. A prefix length, a zone id, brackets, surrounding whitespace, a leading zero
   # and an address of the other family are refused, which `:inet` alone would accept.
-  # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   @ipv4_regex ~r/\A(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])(?:\.(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])){3}\z/
   @ipv6_regex ~r/\A[0-9A-Fa-f:.]+\z/
 

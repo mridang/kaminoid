@@ -114,6 +114,17 @@ class ObjectSerializerTest {
     inner class DateTimeOffsetPreservationTests {
 
         @Test
+        @Tag("langkotlin886")
+        @DisplayName("a NaN or an infinity is refused as a parameter value")
+        fun aNaNOrAnInfinityIsRefusedAsAParameterValue() {
+            for (value in listOf<Any>(Double.NaN, Double.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY)) {
+                org.junit.jupiter.api.Assertions.assertThrowsExactly(
+                    {{invokerPackage}}.errors.SerializationException::class.java,
+                ) { serializer.stringify(value) }
+            }
+        }
+
+        @Test
         @Tag("serializationobject174")
         @DisplayName("UTC datetime serializes containing date time and offset")
         fun utcDateTimeSerializesWithOffset() {

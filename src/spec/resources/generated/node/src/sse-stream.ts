@@ -301,13 +301,22 @@ export class SseStream<T>
       }
     }
     this.delivered++;
-    return Object.freeze({
+    const event = {
       id: raw.id,
       event: raw.event,
       data,
       retry: raw.retry,
       raw: raw.data,
+    };
+    // The string form shows the event name and the id, never the data, so that logging an event cannot
+    // put its content into a log. The two members are not enumerable, so they never reach JSON.stringify.
+    const shown = (): string =>
+      `ServerSentEvent(event=${event.event}, id=${event.id ?? "none"})`;
+    Object.defineProperty(event, "toString", { value: shown });
+    Object.defineProperty(event, Symbol.for("nodejs.util.inspect.custom"), {
+      value: shown,
     });
+    return Object.freeze(event);
   }
 
   /**

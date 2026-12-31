@@ -21,7 +21,7 @@ class SchemeKindTest {
   }
 
   @Test
-  void onlyTheStaticCredentialKindsValidateAtConstruction() {
+  void onlyTheKindsThatHoldFixedCredentialsValidateAtConstruction() {
     final EnumSet<SchemeKind> validating = EnumSet.noneOf(SchemeKind.class);
     for (final SchemeKind kind : SchemeKind.values()) {
       if (kind.validatesCredentials()) {
@@ -29,7 +29,12 @@ class SchemeKindTest {
       }
     }
     assertEquals(
-        EnumSet.of(SchemeKind.BASIC, SchemeKind.BEARER, SchemeKind.DIGEST, SchemeKind.API_KEY),
+        EnumSet.of(
+            SchemeKind.BASIC,
+            SchemeKind.BEARER,
+            SchemeKind.DIGEST,
+            SchemeKind.API_KEY,
+            SchemeKind.CLIENT_CREDENTIALS),
         validating);
   }
 }

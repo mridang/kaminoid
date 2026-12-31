@@ -23,6 +23,7 @@ template python/auth/auth_server_client.mustache
 template python/auth/authentication_challenge.mustache
 template python/auth/challenge_callback.mustache
 template python/auth/challenge_responder.mustache
+template python/error_example.mustache
 template python/recipes/backchannel_sign_in.mustache
 template python/recipes/step_up.mustache
 loop challenges.cases

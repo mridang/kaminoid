@@ -81,6 +81,10 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator do
     client_secret =
       PetstoreClient.Auth.BaseAuthenticator.required_argument(client_secret, "client_secret")
 
+    if client_id == "" or client_secret == "" do
+      raise ArgumentError, "OAuth2 client credentials need both a client id and a client secret"
+    end
+
     {:ok, manager} = PetstoreClient.Auth.OAuth.OAuth2TokenManager.start_link()
 
     %__MODULE__{

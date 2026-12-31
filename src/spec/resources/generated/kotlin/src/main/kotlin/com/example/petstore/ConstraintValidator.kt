@@ -128,9 +128,35 @@ internal object ConstraintValidator {
         }
     }
 
+    /* A `$` outside a character class means the end of the whole value, as in the other SDKs: the JVM
+     * engine would also let it match before a final line feed, so it is written `\z`. */
+    private fun wholeValueAnchors(regex: String): String {
+        val out = StringBuilder(regex.length + 4)
+        var inClass = false
+        var i = 0
+        while (i < regex.length) {
+            val c = regex[i]
+            if (c == '\\' && i + 1 < regex.length) {
+                out.append(c).append(regex[++i])
+            } else if (c == '[') {
+                inClass = true
+                out.append(c)
+            } else if (c == ']') {
+                inClass = false
+                out.append(c)
+            } else if (c == '$' && !inClass) {
+                out.append("\\z")
+            } else {
+                out.append(c)
+            }
+            i++
+        }
+        return out.toString()
+    }
+
     private fun compile(regex: String): Regex? =
         try {
-            Regex(regex)
+            Regex(wholeValueAnchors(regex))
         } catch (_: java.util.regex.PatternSyntaxException) {
             null
         }
@@ -142,7 +168,7 @@ internal object ConstraintValidator {
         name: String,
         message: String,
     ) {
-        if (value != null && value.toDouble() < limit) {
+        if (value != null && !(value.toDouble() >= limit)) {
             throw refused(prefix, name, message)
         }
     }
@@ -154,7 +180,7 @@ internal object ConstraintValidator {
         name: String,
         message: String,
     ) {
-        if (value != null && value.toDouble() > limit) {
+        if (value != null && !(value.toDouble() <= limit)) {
             throw refused(prefix, name, message)
         }
     }
@@ -166,7 +192,7 @@ internal object ConstraintValidator {
         name: String,
         message: String,
     ) {
-        if (value != null && value.toDouble() <= limit) {
+        if (value != null && !(value.toDouble() > limit)) {
             throw refused(prefix, name, message)
         }
     }
@@ -178,7 +204,7 @@ internal object ConstraintValidator {
         name: String,
         message: String,
     ) {
-        if (value != null && value.toDouble() >= limit) {
+        if (value != null && !(value.toDouble() < limit)) {
             throw refused(prefix, name, message)
         }
     }
@@ -246,7 +272,8 @@ internal object ConstraintValidator {
             return
         }
         val quotient = value.toDouble() / limit
-        if (kotlin.math.abs(quotient - kotlin.math.round(quotient)) >= 1e-9) {
+        // NaN and infinity are a multiple of nothing: the check asks what holds, so they fail it.
+        if (!(kotlin.math.abs(quotient - kotlin.math.round(quotient)) < 1e-9)) {
             throw refused(prefix, name, message)
         }
     }

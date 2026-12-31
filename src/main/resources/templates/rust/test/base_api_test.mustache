@@ -6824,7 +6824,7 @@ mod challenge_callback {
             accepting(received, "t2", 401, &[r#"Bearer error="invalid_token""#])
         });
         let authenticator =
-            OAuth2ClientCredentialsAuthenticator::new(&server.url(""), "id", "secret", &server.url("/token"), vec![]);
+            OAuth2ClientCredentialsAuthenticator::new(&server.url(""), "id", "secret", &server.url("/token"), vec![]).expect("valid client credentials");
         let asked = Arc::new(Mutex::new(Vec::new()));
         let log = asked.clone();
         authenticator.set_challenge_callback(Some(Arc::new(move |challenge, _call, _auth_server| {
@@ -7116,7 +7116,7 @@ mod challenge_callback {
         let authenticator = bearer(&server.url(""), "old");
         let (host, token_url) = (server.url(""), server.url("/token"));
         authenticator.set_challenge_callback(Some(Arc::new(move |_challenge, _call, _auth_server| {
-            let answer = given(OAuth2ClientCredentialsAuthenticator::new(&host, "id", "secret", &token_url, vec![]));
+            let answer = given(OAuth2ClientCredentialsAuthenticator::new(&host, "id", "secret", &token_url, vec![]).expect("valid client credentials"));
             Box::pin(async move { Ok(answer) })
         })));
         let refused = refusal_of(&client_of(authenticator)).await;
@@ -7164,7 +7164,7 @@ mod challenge_callback {
         let host = server.url("");
         let scopes = vec!["items:read".to_string()];
         let authenticator =
-            Arc::new(OAuth2ClientCredentialsAuthenticator::new(&host, "id", "secret", &server.url("/token"), scopes));
+            Arc::new(OAuth2ClientCredentialsAuthenticator::new(&host, "id", "secret", &server.url("/token"), scopes).expect("valid client credentials"));
         let runs = Arc::new(AtomicUsize::new(0));
         let (counted, own) = (runs.clone(), Arc::downgrade(&authenticator));
         authenticator.set_challenge_callback(Some(Arc::new(move |_challenge, _call, _auth_server| {

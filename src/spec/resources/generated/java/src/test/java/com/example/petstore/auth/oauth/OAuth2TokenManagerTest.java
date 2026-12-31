@@ -2130,6 +2130,37 @@ class OAuth2TokenManagerTest {
     org.junit.jupiter.api.Assertions.assertFalse(second.toString().contains("dc2"));
   }
 
+  @Test
+  @Tag("authoauthtwodevice708")
+  @DisplayName(
+      "a negative or malformed interval is five seconds and a lifetime of that kind is zero")
+  void aNegativeOrMalformedIntervalIsFiveSecondsAndALifetimeOfThatKindIsZero() {
+    for (String value :
+        java.util.List.of("-1", "-1.5", "\"-1\"", "\"3600.\"", "\".5\"", "\"abc\"", "true")) {
+      OAuth2DeviceAuthorizationAuthenticator auth =
+          deviceAuthenticator(
+              sequenceClient(
+                  new java.util.ArrayList<>(),
+                  new java.util.ArrayList<>(),
+                  answer(
+                      200,
+                      "{\"device_code\":\"dc\",\"user_code\":\"UC-1\","
+                          + "\"verification_uri\":\"https://auth.example.com/activate\","
+                          + "\"expires_in\":"
+                          + value
+                          + ",\"interval\":"
+                          + value
+                          + "}")),
+              new java.util.ArrayList<>());
+
+      OAuth2DeviceAuthorizationAuthenticator.DeviceAuthorization read =
+          auth.requestDeviceAuthorization();
+
+      assertEquals(0L, read.expiresIn(), value);
+      assertEquals(5L, read.interval(), value);
+    }
+  }
+
   @org.junit.jupiter.params.ParameterizedTest
   @org.junit.jupiter.params.provider.CsvSource(
       delimiter = '|',

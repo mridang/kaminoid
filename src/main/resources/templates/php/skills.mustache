@@ -294,32 +294,7 @@ Every failure the SDK raises derives from `{{rootErrorClassName}}`; catching it 
     - `NetworkException` (no HTTP response, status 0)
       - `NetworkTimeoutException` (the request timed out, status 0)
 
-{{#phpSupport.firstGroups}}{{#phpDocs.firstOperations}}```php file
-use {{invokerPackage}}\{{clientClassName}};
-use {{apiPackage}}\Options\{{vendorExtensions.op.optionsClassName}};
-use {{invokerPackage}}\Errors\ApiException;
-use {{invokerPackage}}\Errors\NotFoundException;
-use {{invokerPackage}}\Errors\ClientException;
-use {{invokerPackage}}\Errors\ServerException;
-use {{invokerPackage}}\Errors\{{rootErrorClassName}};
-
-function {{operationId}}OrReport({{clientClassName}} $client{{#phpDocs.firstSignature}}, {{{declaration}}}{{/phpDocs.firstSignature}}): void
-{
-    try {
-        $client->{{clientPropertyName}}->{{operationId}}({{#phpDocs.firstSignature}}{{separator}}${{paramName}}{{/phpDocs.firstSignature}});
-    } catch (NotFoundException $e) {
-        echo "Not found: " . $e->getMessage();
-    } catch (ClientException $e) {
-        echo "Client error " . $e->getStatusCode() . ": " . $e->getMessage();
-    } catch (ServerException $e) {
-        echo "Server error: " . $e->getMessage();
-    } catch (ApiException $e) {
-        echo "API error: " . $e->getMessage();
-    } catch ({{rootErrorClassName}} $e) {
-        echo "SDK error: " . $e->getMessage();
-    }
-}
-```{{/phpDocs.firstOperations}}{{/phpSupport.firstGroups}}
+{{>error_example}}
 
 ## Configuration
 

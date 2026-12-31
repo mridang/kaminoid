@@ -770,24 +770,25 @@ impl OAuth2TokenManager {
 /// or non-positive. Accepts integers, floors floats, and parses digit strings
 /// (e.g. `"3600"` from Salesforce).
 pub(crate) fn parse_expires_in(value: Option<&serde_json::Value>) -> u64 {
-    let value = match value {
-        Some(v) => v,
-        None => return 0,
-    };
+    parse_seconds(value).unwrap_or(0)
+}
+
+/// Reads a number of seconds like `expires_in`: an integer, a floored float or a plain decimal
+/// string. Returns `None` when the value is missing, negative or malformed.
+pub(crate) fn parse_seconds(value: Option<&serde_json::Value>) -> Option<u64> {
+    let value = value?;
     if let Some(n) = value.as_u64() {
-        return n;
+        return Some(n);
     }
     if let Some(n) = value.as_i64() {
-        if n <= 0 {
-            return 0;
-        }
-        return n as u64;
+        return if n < 0 { None } else { Some(n as u64) };
     }
     if let Some(f) = value.as_f64() {
-        if !f.is_finite() || f <= 0.0 {
-            return 0;
-        }
-        return f.floor() as u64;
+        return if f.is_finite() && f >= 0.0 {
+            Some(f.floor() as u64)
+        } else {
+            None
+        };
     }
     if let Some(s) = value.as_str() {
         /* Only ASCII whitespace pads the value, and only a plain decimal
@@ -797,13 +798,13 @@ pub(crate) fn parse_expires_in(value: Option<&serde_json::Value>) -> u64 {
             s.trim_matches(|c: char| matches!(c, ' ' | '\t' | '\n' | '\r' | '\x0c' | '\x0b'));
         if is_plain_decimal(trimmed) {
             if let Ok(f) = trimmed.parse::<f64>() {
-                if f.is_finite() && f > 0.0 {
-                    return f.floor() as u64;
+                if f.is_finite() && f >= 0.0 {
+                    return Some(f.floor() as u64);
                 }
             }
         }
     }
-    0
+    None
 }
 
 /// True when `s` is ASCII digits with, optionally, one dot and more digits

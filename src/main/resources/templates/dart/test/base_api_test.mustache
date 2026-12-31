@@ -2170,6 +2170,24 @@ void main() {
     /* form-array-repeated-keys: an array form field (`tags`) must serialize
      * as repeated keys `tags=a&tags=b`, NOT a single `tags=[a, b]` from
      * List.toString(). */
+    test('a form field that is not valid Unicode is refused before the request is sent', tags: ['langdart861'], () async {
+      var requests = 0;
+      final serverUrl = await mount((request) async {
+        requests++;
+        request.response
+          ..statusCode = 200
+          ..close();
+      });
+
+      final api = PetApi(apiClient: DefaultApiClient(), config: ConfigurationBuilder().baseUrl(serverUrl).build());
+
+      await expectLater(
+        api.setPetPreferences(1, SetPetPreferencesOptions(nickname: 'a\uD800b')),
+        throwsA(isA<SerializationException>()),
+      );
+      expect(requests, equals(0));
+    });
+
     test('an array form field emits repeated keys', tags: ['serializationwire053'], () async {
       String receivedBody = '';
       final serverUrl = await mount((request) async {

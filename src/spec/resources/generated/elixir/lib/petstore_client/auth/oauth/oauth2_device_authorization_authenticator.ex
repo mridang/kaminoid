@@ -275,11 +275,8 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2DeviceAuthorizationAuthenticator do
           _ -> nil
         end,
       expires_in: OAuth2TokenManager.lifetime_seconds(parsed["expires_in"]),
-      interval:
-        case parsed["interval"] do
-          nil -> @default_interval_s
-          value -> OAuth2TokenManager.lifetime_seconds(value)
-        end
+      # A missing, negative or malformed interval is the default of 5 seconds (D403).
+      interval: OAuth2TokenManager.parse_seconds(parsed["interval"]) || @default_interval_s
     }
   end
 

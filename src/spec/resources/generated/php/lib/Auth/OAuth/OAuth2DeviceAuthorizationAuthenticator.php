@@ -168,7 +168,8 @@ class OAuth2DeviceAuthorizationAuthenticator extends BaseAuthenticator implement
             $fields['verification_uri'],
             is_string($complete) && $complete !== '' ? $complete : null,
             OAuth2TokenManager::parseExpiresIn($data['expires_in'] ?? null),
-            $interval === null ? self::DEFAULT_INTERVAL_SECONDS : OAuth2TokenManager::parseExpiresIn($interval),
+            /* A missing, negative or malformed interval is the default of 5 seconds (D403). */
+            OAuth2TokenManager::parseSeconds($interval) ?? self::DEFAULT_INTERVAL_SECONDS,
         );
     }
 

@@ -767,7 +767,7 @@ import Testing
   }
 
   /* Only the first rel parameter of a link counts, even when it is empty, and its types are split on any white space. */
-  // bhv: langswift103
+  // bhv: pagination036
   @Test(
     "the first rel parameter of a link counts even when it is empty and its types split on any white space"
   )

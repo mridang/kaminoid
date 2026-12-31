@@ -272,25 +272,7 @@ Every error the SDK raises derives from `{{apiErrorParent}}`, so one `rescue {{a
   - `OAuth2ServerException` (the token endpoint answered with an error status)
   - `OAuth2TokenException` (the token response was unusable)
 
-```ruby file
-require '{{gemName}}'
-
-{{#rubyFirstOperations}}def {{operationId}}_or_report(client{{#params}}, {{paramName}}{{/params}})
-  client.{{clientPropertyName}}.{{operationId}}({{#params}}{{lead}}{{paramName}}{{/params}}){{/rubyFirstOperations}}
-rescue {{moduleName}}::Errors::NotFoundException => e
-  puts "Not found: #{e.message}"
-rescue {{moduleName}}::Errors::ClientException => e
-  puts "Client error #{e.status_code}: #{e.message}"
-rescue {{moduleName}}::Errors::ServerException => e
-  puts "Server error: #{e.message}"
-rescue {{moduleName}}::Errors::ApiException => e
-  puts "API error: #{e.message}"
-rescue {{moduleName}}::Errors::SerializationException => e
-  puts "Serialization error: #{e.message}"
-rescue {{apiErrorParent}} => e
-  puts "SDK error: #{e.message}"
-end
-```
+{{>error_example}}
 
 ## Configuration
 

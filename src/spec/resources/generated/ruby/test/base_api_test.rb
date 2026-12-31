@@ -3854,6 +3854,18 @@ data: b
       _(server.requests.length).must_equal 1
     end
 
+    # bhv: challenge027
+    it 'a callback that returns no authenticator is refused by name' do
+      server, url = challenging { |request| accepting(request, 'new', 401, step_up) }
+      authenticator = bearer(url, 'old')
+      authenticator.challenge_callback = ->(_challenge, _call, _auth_server) { 'new' }
+      api = challenged_api(url, authenticator)
+
+      refused = assert_raises(ArgumentError) { get(api) }
+      _(refused.message).must_equal 'The challenge callback must return an authenticator or nil'
+      _(server.sent('/items/7')).must_equal ['Bearer old']
+    end
+
     # bhv: langruby870
     it 'a callback that uses the client it answers for gets the error of the API' do
       server, url = challenging { |request| accepting(request, 'new', 401, step_up) }

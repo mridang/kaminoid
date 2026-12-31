@@ -42,6 +42,7 @@ template php/api_result.mustache
 template php/auth/auth_server_client.mustache
 template php/auth/authentication_challenge.mustache
 template php/auth/challenge_responder.mustache
+template php/error_example.mustache
 template php/recipes/backchannel_sign_in.mustache
 template php/recipes/step_up.mustache
 loop challenges.cases

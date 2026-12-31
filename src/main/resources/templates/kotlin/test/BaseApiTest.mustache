@@ -2805,6 +2805,28 @@ class BaseApiTest {
         }
 
         @Test
+        @Tag("langkotlin884")
+        @DisplayName("a form field that is not valid Unicode is refused before the request is sent")
+        fun aFormFieldThatIsNotValidUnicodeIsRefusedBeforeTheRequestIsSent() {
+            for (value in listOf<Any>("a\uD800b", listOf("ok", "a\uDC00"))) {
+                val client = CapturingApiClient()
+                val testApi = TestableApiWithClient(client, "http://localhost")
+                assertThrowsExactly(
+                    {{invokerPackage}}.errors.SerializationException::class.java,
+                    {
+                        runBlocking {
+                            testApi.call(
+                                "POST", "/test/echo",
+                                body = mapOf("name" to value),
+                                contentType = "application/x-www-form-urlencoded",
+                            )
+                        }
+                    },
+                )
+            }
+        }
+
+        @Test
         @Tag("serializationwire014")
         @DisplayName("form urlencoded body writes a nested object field as JSON")
         fun formUrlencodedBodyWritesNestedObjectAsJson() {
@@ -4803,6 +4825,40 @@ class BaseApiTest {
                     }, keyword)
                 assertEquals(message, refused.message, keyword)
                 assertEquals(0, client.sentHeaders.size, keyword)
+            }
+        }
+
+        @Test
+        @Tag("langkotlin882")
+        @DisplayName("a number that is not a number fails a bound and a multiple and is refused before the request is sent")
+        fun aNumberThatIsNotANumberFailsABoundAndAMultipleAndIsRefusedBeforeTheRequestIsSent() {
+            val client = ScriptedApiClient(listOf(204))
+            val refused =
+                assertThrowsExactly(IllegalArgumentException::class.java, {
+                    runBlocking { storeApi(client, true).submitAllowance(valid.copy(ratio = Double.NaN)) }
+                })
+            assertEquals("Invalid request body: ratio must be greater than 0", refused.message)
+            assertEquals(0, client.sentHeaders.size)
+        }
+
+        @Test
+        @Tag("langkotlin883")
+        @DisplayName("an end anchor in a pattern means the end of the whole value so a trailing line feed is refused")
+        fun anEndAnchorInAPatternMeansTheEndOfTheWholeValueSoATrailingLineFeedIsRefused() {
+            val client = ScriptedApiClient(listOf(204, 204))
+            val refused =
+                assertThrowsExactly(IllegalArgumentException::class.java, {
+                    runBlocking {
+                        storeApi(client, true).submitAllowance(
+                            valid.copy(badges = setOf({{modelPackage}}.AllowanceBadge(code = "ABC\n"))),
+                        )
+                    }
+                })
+            assertEquals("Invalid request body: badges[0].code must match the pattern ^[A-Z]+\$", refused.message)
+            runBlocking {
+                storeApi(client, true).submitAllowance(
+                    valid.copy(badges = setOf({{modelPackage}}.AllowanceBadge(code = "ABC"))),
+                )
             }
         }
 

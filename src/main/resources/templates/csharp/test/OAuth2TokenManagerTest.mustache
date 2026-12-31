@@ -2173,19 +2173,22 @@ public class OAuth2TokenManagerTest
         Assert.DoesNotContain("dc2", second.ToString(), StringComparison.Ordinal);
     }
 
-    [Fact(DisplayName = "a negative interval or expiry in a device authorization response is read as zero")]
-    [Trait("bhv", "langcsharp094")]
-    public async {{builtin.Task}} ANegativeIntervalOrExpiryInADeviceAuthorizationResponseIsReadAsZero()
+    [Fact(DisplayName = "a negative or malformed interval is five seconds and a lifetime of that kind is zero")]
+    [Trait("bhv", "authoauthtwodevice708")]
+    public async {{builtin.Task}} ANegativeOrMalformedIntervalIsFiveSecondsAndALifetimeOfThatKindIsZero()
     {
-        var client = new FakeApiClient();
-        client.Enqueue("{\"device_code\":\"dc\",\"user_code\":\"UC-1\",\"verification_uri\":\"https://auth.example.com/activate\","
-            + "\"expires_in\":-600,\"interval\":-1}");
-        var auth = DeviceAuthenticator(client);
+        foreach (string value in new[] { "-1", "-1.5", "\"-1\"", "\"3600.\"", "\".5\"", "\"abc\"", "true" })
+        {
+            var client = new FakeApiClient();
+            client.Enqueue("{\"device_code\":\"dc\",\"user_code\":\"UC-1\",\"verification_uri\":\"https://auth.example.com/activate\","
+                + "\"expires_in\":" + value + ",\"interval\":" + value + "}");
+            var auth = DeviceAuthenticator(client);
 
-        var authorization = await auth.RequestDeviceAuthorizationAsync(TestContext.Current.CancellationToken);
+            var authorization = await auth.RequestDeviceAuthorizationAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal(0L, authorization.ExpiresIn);
-        Assert.Equal(0L, authorization.Interval);
+            Assert.Equal(0L, authorization.ExpiresIn);
+            Assert.Equal(5L, authorization.Interval);
+        }
     }
 
     [Theory(DisplayName = "an unusable device authorization response is a token error")]

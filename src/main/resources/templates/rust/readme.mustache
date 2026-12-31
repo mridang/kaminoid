@@ -589,6 +589,10 @@ credential in a query string never reaches an error. The text names them on a `R
 
 When a body fails to decode inside a nested value, the error text ends with the path of the property, such as `items[2].price`.
 
+A call that handles its errors looks like this:
+
+{{>error_example}}
+
 ### Operations with several success responses
 
 When an operation declares several 2xx responses with different schemas, it returns a union, and the body is decoded as the schema of the status code the server answered with, never by guessing from its shape. It is an enum with one variant for each schema, so read it with `match`. `match_with`, which every `oneOf` and `anyOf` union has, takes one closure per variant and returns the result of the one that holds, so a variant the document gains later is a compile error and not a missed case; an `anyOf` can be built with no variant, so its `match_with` returns a `Result`.

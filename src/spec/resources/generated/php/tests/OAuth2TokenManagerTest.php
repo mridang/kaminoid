@@ -1733,8 +1733,7 @@ test('an unusable device authorization response fails with the exact OAuth2 toke
     ['{"device_code":"D","user_code":"U","verification_uri":7}', 'Device authorization response missing or empty verification_uri field'],
 ]);
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
-test('a negative or malformed lifetime and interval of a device response are read as zero', function (string $expiresIn, string $interval): void {
+test('a negative or malformed interval is five seconds and a lifetime of that kind is zero', function (string $expiresIn, string $interval): void {
     $client = new MockTokenApiClient();
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $client->enqueueResponse(deviceAnswer(200, '{"device_code":"D","user_code":"U","verification_uri":"https://v","expires_in":' . $expiresIn . ',"interval":' . $interval . '}'));
@@ -1742,12 +1741,14 @@ test('a negative or malformed lifetime and interval of a device response are rea
     $answer = deviceAuthenticator($client)->requestDeviceAuthorization();
 
     expect($answer->expiresIn)->toBe(0);
-    expect($answer->interval)->toBe(0);
-})->group('langphp088')->with([
+    expect($answer->interval)->toBe(5);
+})->group('authoauthtwodevice708')->with([
     'negative integers' => ['-600', '-1'],
     'negative floats' => ['-0.5', '-1.5'],
     'a negative string' => ['"-600"', '"-1"'],
     'a string with no digit on one side of the point' => ['"3600."', '".5"'],
+    'text' => ['"abc"', '"abc"'],
+    'a boolean' => ['true', 'true'],
 ]);
 
 test('cancelling the poll for a device token ends it with the cancelled error', function (): void {

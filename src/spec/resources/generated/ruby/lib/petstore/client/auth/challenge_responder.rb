@@ -108,7 +108,10 @@ module Petstore::Client
       # this one call gave up, which answers nothing for the others.
       def run(asked, setting)
         @runner = Thread.current
-        remember(asked, setting, yield, nil)
+        credentials = yield
+        raise ArgumentError, 'The challenge callback must return an authenticator or nil' unless credentials.nil? || credentials.is_a?(Authenticator)
+
+        remember(asked, setting, credentials, nil)
       rescue ::Petstore::Client::Errors::CancelledException
         raise
       rescue StandardError => e

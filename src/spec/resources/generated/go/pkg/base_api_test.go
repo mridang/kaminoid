@@ -37,6 +37,16 @@ import (
 	pkgerrors "petstore/pkg/errors"
 )
 
+// mustClientCredentials builds a client credentials authenticator that the test expects to be valid.
+func mustClientCredentials(t testing.TB, host, clientID, clientSecret, tokenURL string, scopes []string) *oauth.OAuth2ClientCredentialsAuthenticator {
+	t.Helper()
+	authenticator, err := oauth.NewOAuth2ClientCredentialsAuthenticator(host, clientID, clientSecret, tokenURL, scopes)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	return authenticator
+}
+
 // A nested object in a form-urlencoded body is written as compact JSON, and a
 // field with a declared JSON contentType as one JSON text.
 // bhv: serializationwire014
@@ -2120,7 +2130,7 @@ func TestBaseApiUnit_TheCallbackIsAskedBeforeATokenIsRenewedAndTheTokenIsRenewed
 		}
 		return accepting(received, "t2", 401, `Bearer error="invalid_token"`)
 	})
-	authenticator := oauth.NewOAuth2ClientCredentialsAuthenticator(server.URL, "id", "secret", server.URL+"/token", nil)
+	authenticator := mustClientCredentials(t, server.URL, "id", "secret", server.URL+"/token", nil)
 	var asked []string
 	authenticator.SetChallengeCallback(func(_ context.Context, challenge auth.AuthenticationChallenge, _ CallInfo, _ *auth.AuthServerClient) (auth.Authenticator, error) {
 		asked = append(asked, challenge.Error+" "+strconv.Itoa(int(issued.Load())))
@@ -2355,7 +2365,7 @@ func TestBaseApiUnit_NewCredentialsThatCannotBeReadLeaveTheErrorOfTheAPI(t *test
 		return accepting(received, "new", 401, stepUpChallenge)
 	})
 	unreadable := func(context.Context, auth.AuthenticationChallenge, CallInfo, *auth.AuthServerClient) (auth.Authenticator, error) {
-		return oauth.NewOAuth2ClientCredentialsAuthenticator(server.URL, "id", "secret", server.URL+"/token", nil), nil
+		return mustClientCredentials(t, server.URL, "id", "secret", server.URL+"/token", nil), nil
 	}
 	tokenRequests := func() (count int) {
 		server.mu.Lock()
@@ -2376,7 +2386,7 @@ func TestBaseApiUnit_NewCredentialsThatCannotBeReadLeaveTheErrorOfTheAPI(t *test
 	}
 
 	/* The token of an OAuth 2 authenticator is then renewed, as without a callback. */
-	renewable := oauth.NewOAuth2ClientCredentialsAuthenticator(server.URL, "id", "secret", server.URL+"/own-token", nil)
+	renewable := mustClientCredentials(t, server.URL, "id", "secret", server.URL+"/own-token", nil)
 	renewable.SetChallengeCallback(unreadable)
 	api := challengedAPI(t, server, renewable)
 	renewable.SetApiClient(&authApiClientAdapter{inner: api.apiClient})
@@ -2440,7 +2450,7 @@ func TestBaseApiUnit_ACallbackThatReturnsTheAuthenticatorItselfSendsItsOwnCreden
 		}
 		return accepting(received, "restored", 401, stepUpChallenge)
 	})
-	authenticator := oauth.NewOAuth2ClientCredentialsAuthenticator(server.URL, "id", "secret", server.URL+"/token", []string{"items:read"})
+	authenticator := mustClientCredentials(t, server.URL, "id", "secret", server.URL+"/token", []string{"items:read"})
 	scopes := []string{"items:write"}
 	runs := 0
 	authenticator.SetChallengeCallback(func(context.Context, auth.AuthenticationChallenge, CallInfo, *auth.AuthServerClient) (auth.Authenticator, error) {

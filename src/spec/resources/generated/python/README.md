@@ -656,6 +656,38 @@ An API error (`ApiException` and every subclass) carries `status_code`, `respons
 
 When a body fails to decode inside a nested value, the error text ends with the path of the property, such as `items[2].price`.
 
+A call that handles its errors looks like this:
+
+```python file
+from typing import Optional
+
+from petstore_client.client import Client
+from petstore_client.api.options import CreateAdoptionOptions
+from petstore_client.errors import (
+    NotFoundException,
+    ClientException,
+    ServerException,
+    ApiException,
+    OpenAPIException,
+)
+from petstore_client.models import Adoption
+
+async def create_adoption_or_report(client: Client, adoption: Adoption, options: Optional[CreateAdoptionOptions] = None) -> None:
+    try:
+        result = await client.adoptions.create_adoption(adoption=adoption, options=options)
+        print(result)
+    except NotFoundException as e:
+        print(f"Not found: {e}")
+    except ClientException as e:
+        print(f"Client error {e.status_code}: {e}")
+    except ServerException as e:
+        print(f"Server error: {e}")
+    except ApiException as e:
+        print(f"API error: {e}")
+    except OpenAPIException as e:
+        print(f"SDK error (serialization or OAuth2): {e}")
+```
+
 ### Operations with several success responses
 
 When an operation declares several 2xx responses with different schemas, it returns a union, and the body is decoded as the schema of the status code the server answered with, never by guessing from its shape. Its `actual_instance` holds the decoded value.

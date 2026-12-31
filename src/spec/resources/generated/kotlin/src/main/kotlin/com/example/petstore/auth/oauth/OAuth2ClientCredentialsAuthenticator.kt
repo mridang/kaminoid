@@ -37,6 +37,12 @@ open class OAuth2ClientCredentialsAuthenticator(
     private val clientAuthMethod: ClientAuthMethod = ClientAuthMethod.BODY,
 ) : BaseAuthenticator(),
     HttpAwareAuthenticator {
+    init {
+        require(clientId.isNotEmpty() && clientSecret.isNotEmpty()) {
+            "OAuth2 client credentials need both a client id and a client secret"
+        }
+    }
+
     private var tokenManager = OAuth2TokenManager()
 
     /**

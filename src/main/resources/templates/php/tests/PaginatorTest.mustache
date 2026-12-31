@@ -766,11 +766,20 @@ test('an operation that is streamed is never also given a paged method', functio
 
 test('only the first rel of a link counts even when it is empty', function (string $line, array $relations): void {
     expect(\{{invokerPackage}}\LinkHeader::parse($line)[0]['relations'])->toBe($relations);
-})->group('langphp085')->with([
+})->group('pagination036')->with([
     'an empty first rel' => ['<https://api.example.com/items?page=2>; rel=""; rel="next"', []],
     'a second rel' => ['<https://api.example.com/items?page=2>; rel="prev"; rel="next"', ['prev']],
     'one rel with two relations' => ['<https://api.example.com/items?page=2>; rel="next last"', ['next', 'last']],
 ]);
+
+test('the text form of a page shows its item count and status and never its items or body', function (): void {
+    $result = new \{{invokerPackage}}\ApiResult(200, [], 'secret-body', new \{{invokerPackage}}\ResponseHeaders());
+    $page = new \{{invokerPackage}}\Page(['secret-item'], 'secret-cursor', $result);
+
+    expect((string) $page)->toBe('Page(items=1, statusCode=200)');
+    expect(print_r($page, true))->not->toContain('secret');
+    expect(var_export($page->__debugInfo(), true))->not->toContain('secret');
+})->group('langphp972');
 
 test('a request url is the first page only and the next pages are found as the document says', function (): void {
     $server = catalogServer(3, 1);

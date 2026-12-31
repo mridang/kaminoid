@@ -309,7 +309,7 @@ import Testing
   @Test("an allow reserved query value keeps its reserved characters literal on the wire")
   func testAnAllowReservedQueryValueKeepsItsReservedCharactersLiteralOnTheWire() async throws {
     let value = ":/?@!$()*+,;~'[]"
-    let query = BaseApi.buildQueryString([
+    let query = try BaseApi.buildQueryString([
       "revision": ValueSerializer.AllowReservedValue(value: value)
     ])
     var capturedRequest: URLRequest?

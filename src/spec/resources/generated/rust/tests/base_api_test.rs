@@ -9360,7 +9360,8 @@ mod challenge_callback {
             "secret",
             &server.url("/token"),
             vec![],
-        );
+        )
+        .expect("valid client credentials");
         let asked = Arc::new(Mutex::new(Vec::new()));
         let log = asked.clone();
         authenticator.set_challenge_callback(Some(Arc::new(
@@ -9766,13 +9767,16 @@ mod challenge_callback {
         let (host, token_url) = (server.url(""), server.url("/token"));
         authenticator.set_challenge_callback(Some(Arc::new(
             move |_challenge, _call, _auth_server| {
-                let answer = given(OAuth2ClientCredentialsAuthenticator::new(
-                    &host,
-                    "id",
-                    "secret",
-                    &token_url,
-                    vec![],
-                ));
+                let answer = given(
+                    OAuth2ClientCredentialsAuthenticator::new(
+                        &host,
+                        "id",
+                        "secret",
+                        &token_url,
+                        vec![],
+                    )
+                    .expect("valid client credentials"),
+                );
                 Box::pin(async move { Ok(answer) })
             },
         )));
@@ -9840,13 +9844,16 @@ mod challenge_callback {
         });
         let host = server.url("");
         let scopes = vec!["items:read".to_string()];
-        let authenticator = Arc::new(OAuth2ClientCredentialsAuthenticator::new(
-            &host,
-            "id",
-            "secret",
-            &server.url("/token"),
-            scopes,
-        ));
+        let authenticator = Arc::new(
+            OAuth2ClientCredentialsAuthenticator::new(
+                &host,
+                "id",
+                "secret",
+                &server.url("/token"),
+                scopes,
+            )
+            .expect("valid client credentials"),
+        );
         let runs = Arc::new(AtomicUsize::new(0));
         let (counted, own) = (runs.clone(), Arc::downgrade(&authenticator));
         authenticator.set_challenge_callback(Some(Arc::new(

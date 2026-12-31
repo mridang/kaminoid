@@ -78,7 +78,7 @@ func makeClient() throws -> {{clientClassName}} {
 import {{packageName}}
 
 func makeClient() throws -> {{clientClassName}} {
-    let authenticator = OAuth2ClientCredentialsAuthenticator(
+    let authenticator = try OAuth2ClientCredentialsAuthenticator(
         host: "https://api.example.com",
         clientID: "client-id",
         clientSecret: "client-secret",
@@ -220,8 +220,8 @@ Override the default if your authorization server only accepts one form:
 ```swift file
 import {{packageName}}
 
-func makeAuthenticator() -> OAuth2ClientCredentialsAuthenticator {
-    OAuth2ClientCredentialsAuthenticator(
+func makeAuthenticator() throws -> OAuth2ClientCredentialsAuthenticator {
+    try OAuth2ClientCredentialsAuthenticator(
         host: "https://api.example.com",
         clientID: "client-id",
         clientSecret: "client-secret",
@@ -299,32 +299,7 @@ Every error the SDK raises for a call derives from the root error `{{rootErrorCl
     - `NetworkException` (no HTTP response, status 0)
       - `NetworkTimeoutException` (the request timed out, status 0)
 
-{{#swiftClient.firstOperations}}```swift file
-import {{packageName}}
-
-func {{operationId}}OrReport(client: {{clientClassName}}{{#arguments}}, {{{decidedSlot.slotText.parameter}}}{{/arguments}}) async throws {
-    do {
-        let result = try await client.{{property}}.{{operationId}}({{#arguments}}{{paramName}}: {{paramName}}{{separator}}{{/arguments}})
-        print(result)
-    } catch let error as NotFoundException {
-        print("Not found: \(error)")
-    } catch let error as ClientException {
-        print("Client error \(error.statusCode): \(error)")
-    } catch let error as ServerException {
-        print("Server error: \(error)")
-    } catch let error as ApiException {
-        print("API error: \(error)")
-    } catch let error as SerializationException {
-        print("Body could not be encoded or decoded: \(error)")
-    } catch let error as OAuth2ServerException {
-        print("Token request refused with status \(error.statusCode): \(error)")
-    } catch let error as OAuth2TokenException {
-        print("Unusable token response: \(error)")
-    } catch let error as {{rootErrorClassName}} {
-        print("SDK error: \(error)")
-    }
-}
-```{{/swiftClient.firstOperations}}
+{{>error_example}}
 
 Every `ApiException` has `requestMethod` and `requestPath` (no query string), and its message is what the server sent, or `API returned status code 404` when it sent no words, while its `errorDescription` shows the request on a `Request:` line, such as `Request: GET /items/7`.
 

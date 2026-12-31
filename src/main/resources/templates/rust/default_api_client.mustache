@@ -2451,11 +2451,11 @@ mod tests {
         let labels = std::collections::HashMap::from([("a".to_string(), 1)]);
         let sizes = [1i64, 300]
             .iter()
-            .map(|size| MultipartValue::Text(crate::object_serializer::stringify(size)))
+            .map(|size| MultipartValue::Text(crate::object_serializer::stringify(size).expect("a finite value")))
             .collect();
         let fields = [
-            ("price".to_string(), MultipartValue::Text(crate::object_serializer::stringify(&price))),
-            ("code".to_string(), MultipartValue::Text(crate::object_serializer::stringify(&code))),
+            ("price".to_string(), MultipartValue::Text(crate::object_serializer::stringify(&price).expect("a finite value"))),
+            ("code".to_string(), MultipartValue::Text(crate::object_serializer::stringify(&code).expect("a finite value"))),
             ("sizes".to_string(), MultipartValue::List(sizes)),
             (
                 "labels".to_string(),

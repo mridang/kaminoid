@@ -2817,7 +2817,7 @@ func TestOAuth2TokenManager_CancellingTheContextEndsTheDevicePollAndTheDeviceAut
 	})
 }
 
-// bhv: langgo151
+// bhv: authoauthtwodevice708
 func TestOAuth2TokenManager_ANegativeOrMalformedIntervalIsTheDefaultAndSuchALifetimeIsZero(t *testing.T) {
 	t.Parallel()
 	for _, value := range []string{"-1", "-1.5", `"-1"`, `"3600."`, `".5"`} {

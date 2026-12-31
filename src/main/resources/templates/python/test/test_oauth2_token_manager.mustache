@@ -1897,17 +1897,17 @@ class TestOAuth2DeviceAuthorizationAuthenticator:
             auth.poll_for_token(_authorization(5), cancellation)
         assert len(client.requests) == 1
 
-    @pytest.mark.bhv("langpython233")
-    def test_a_negative_interval_or_lifetime_counts_as_zero(self, fake_clock: Any) -> None:
+    @pytest.mark.bhv("authoauthtwodevice708")
+    def test_a_negative_or_malformed_interval_is_five_seconds_and_a_lifetime_of_that_kind_is_zero(self, fake_clock: Any) -> None:
         answer = (
             '{"device_code":"d","user_code":"u","verification_uri":"https://v","expires_in":%s,"interval":%s}'
         )
-        for raw in ('-1', '-0.5', '"-1"'):
+        for raw in ('-1', '-1.5', '"-1"', '"3600."', '".5"', '"abc"', 'true'):
             auth = _device_authenticator(_replies((200, answer % (raw, raw)), clock=fake_clock))
             authorization = auth.request_device_authorization()
-            assert (authorization.expires_in, authorization.interval) == (0, 0)
+            assert (authorization.expires_in, authorization.interval) == (0, 5)
 
-        auth = _device_authenticator(_replies((200, answer % (600, -1)), _GRANTED, clock=fake_clock))
+        auth = _device_authenticator(_replies((200, answer % (600, 0)), _GRANTED, clock=fake_clock))
         auth.poll_for_token(auth.request_device_authorization())
         assert fake_clock.sleeps == [0]
 

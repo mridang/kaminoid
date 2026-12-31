@@ -29,6 +29,8 @@ func (a AdoptionClientAuthClientCredentialsAuthenticator) GoString() string {
 //
 // A credential found in neither place returns an error that matches
 // ErrMissingCredential, naming the variable.
+// Any other error comes from the OAuth2ClientCredentialsAuthenticator constructor, when a credential is
+// invalid. Match it with errors.Is.
 func NewAdoptionClientAuthClientCredentialsAuthenticator(host string, clientId string, clientSecret string) (*AdoptionClientAuthClientCredentialsAuthenticator, error) {
 	var err error
 	if clientId, err = auth.ResolveCredential(clientId, "SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_ID", "clientId"); err != nil {
@@ -37,7 +39,10 @@ func NewAdoptionClientAuthClientCredentialsAuthenticator(host string, clientId s
 	if clientSecret, err = auth.ResolveCredential(clientSecret, "SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_SECRET", "clientSecret"); err != nil {
 		return nil, err
 	}
-	inner := NewOAuth2ClientCredentialsAuthenticator(host, clientId, clientSecret, "https://auth.example.com/oauth/token", []string{"adoptions:read"})
+	inner, err := NewOAuth2ClientCredentialsAuthenticator(host, clientId, clientSecret, "https://auth.example.com/oauth/token", []string{"adoptions:read"})
+	if err != nil {
+		return nil, err
+	}
 	return &AdoptionClientAuthClientCredentialsAuthenticator{
 		OAuth2ClientCredentialsAuthenticator: inner,
 	}, nil

@@ -45,6 +45,16 @@ import (
 	"petstore/pkg/options"
 )
 
+// mustClientCredentials builds a client credentials authenticator that the test expects to be valid.
+func mustClientCredentials(t testing.TB, host, clientID, clientSecret, tokenURL string, scopes []string) *oauth.OAuth2ClientCredentialsAuthenticator {
+	t.Helper()
+	authenticator, err := oauth.NewOAuth2ClientCredentialsAuthenticator(host, clientID, clientSecret, tokenURL, scopes)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	return authenticator
+}
+
 // response-type-name: the public transport-response wrapper is named
 // ApiHttpResponse in the Go SDK because the petstore spec defines an `ApiResponse`
 // model that is dot-imported into the API package; a package-level `ApiResponse`
@@ -2614,7 +2624,7 @@ func newOAuthReplayServer(t *testing.T, accepted string, failTokenFrom int32) *o
 
 func replayClient(t *testing.T, srv *oauthReplayServer) *petstore.Client {
 	t.Helper()
-	authObj := oauth.NewOAuth2ClientCredentialsAuthenticator(srv.URL, "id", "secret", srv.URL+"/token", nil)
+	authObj := mustClientCredentials(t, srv.URL, "id", "secret", srv.URL+"/token", nil)
 	client := petstore.NewClient(authObj, noRetryTransport(t))
 	t.Cleanup(func() { _ = client.Close() })
 	return client
@@ -2805,7 +2815,7 @@ func TestBaseApi_CancellingTheCallDuringTheTokenRenewalAfterA401IsReportedAsTheC
 		}
 		_, _ = w.Write([]byte(`{"access_token":"tok1","expires_in":3600}`))
 	}))
-	client := petstore.NewClient(oauth.NewOAuth2ClientCredentialsAuthenticator(server.URL, "id", "secret", server.URL+"/token", nil), noRetryTransport(t))
+	client := petstore.NewClient(mustClientCredentials(t, server.URL, "id", "secret", server.URL+"/token", nil), noRetryTransport(t))
 	t.Cleanup(func() { _ = client.Close() })
 
 	_, err := client.Pet.GetPetById(ctx, int64(1), nil)
@@ -3593,7 +3603,7 @@ func TestBaseApi_CancellingACallStopsTheTokenRequestItStarted(t *testing.T) {
 		}
 	}))
 	defer close(release)
-	authenticator := oauth.NewOAuth2ClientCredentialsAuthenticator("http://localhost", "id", "secret", tokenServer.URL, nil)
+	authenticator := mustClientCredentials(t, "http://localhost", "id", "secret", tokenServer.URL, nil)
 	client := petstore.NewClient(authenticator, noRetryTransport(t))
 	defer func() { _ = client.Close() }()
 
@@ -4503,7 +4513,7 @@ func TestBaseApi_AHeaderSetByAHookIsSentOnEveryAttemptOfTheCallIncludingRetriesA
 
 	srv := newOAuthReplayServer(t, "tok2", 0)
 	replay := &hookRecorder{edit: func(headers map[string]string) { headers["X-Hook"] = "kept" }}
-	client := petstore.NewClient(oauth.NewOAuth2ClientCredentialsAuthenticator(srv.URL, "id", "secret", srv.URL+"/token", nil), noRetryTransport(t), petstore.WithCallHook(replay))
+	client := petstore.NewClient(mustClientCredentials(t, srv.URL, "id", "secret", srv.URL+"/token", nil), noRetryTransport(t), petstore.WithCallHook(replay))
 	t.Cleanup(func() { _ = client.Close() })
 	if _, err := client.Pet.AddPet(context.Background(), *models.NewPet("Test", []string{}), nil); err != nil {
 		t.Fatalf("unexpected error after the replay: %v", err)
@@ -4520,7 +4530,7 @@ func TestBaseApi_FreshAuthenticationHeadersOfAReplayReplaceAHookHeaderOfTheSameN
 	t.Parallel()
 	srv := newOAuthReplayServer(t, "tok2", 0)
 	hook := &hookRecorder{edit: func(headers map[string]string) { headers["Authorization"] = "Bearer hooked" }}
-	client := petstore.NewClient(oauth.NewOAuth2ClientCredentialsAuthenticator(srv.URL, "id", "secret", srv.URL+"/token", nil), noRetryTransport(t), petstore.WithCallHook(hook))
+	client := petstore.NewClient(mustClientCredentials(t, srv.URL, "id", "secret", srv.URL+"/token", nil), noRetryTransport(t), petstore.WithCallHook(hook))
 	t.Cleanup(func() { _ = client.Close() })
 
 	if _, err := client.Pet.AddPet(context.Background(), *models.NewPet("Test", []string{}), nil); err != nil {
@@ -5008,7 +5018,7 @@ func TestBaseApi_ATokenEndpointRequestIsSentOnceAndNotRetriedEvenWhenTheServerAn
 		w.WriteHeader(http.StatusOK)
 	}))
 	t.Cleanup(server.Close)
-	authObj := oauth.NewOAuth2ClientCredentialsAuthenticator(server.URL, "id", "secret", server.URL+"/token", nil)
+	authObj := mustClientCredentials(t, server.URL, "id", "secret", server.URL+"/token", nil)
 	transport, err := petstore.NewTransportOptionsBuilder().MaxRetries(2).Build()
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)

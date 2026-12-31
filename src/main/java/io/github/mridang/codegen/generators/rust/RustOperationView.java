@@ -429,7 +429,7 @@ public final class RustOperationView {
             return "MultipartValue::File(" + var + ".clone().into())";
         }
         if (!type.isModel && !type.isMap && !type.isArray && !type.isFreeFormObject) {
-            return "MultipartValue::Text(object_serializer::stringify(" + var + "))";
+            return "MultipartValue::Text(object_serializer::stringify(" + var + ")?)";
         }
         return "MultipartValue::Json(object_serializer::serialize(" + var + ")?)";
     }

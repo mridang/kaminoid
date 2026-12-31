@@ -50,6 +50,7 @@ template go/default_api_client.mustache
 template go/dev_dependencies.mustache
 template go/doc.mustache
 template go/editorconfig.mustache
+template go/error_example.mustache
 template go/errors/bad_gateway_error.mustache
 template go/errors/bad_request_error.mustache
 template go/errors/client_error.mustache

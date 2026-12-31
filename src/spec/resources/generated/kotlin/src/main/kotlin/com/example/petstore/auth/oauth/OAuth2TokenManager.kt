@@ -610,7 +610,7 @@ class OAuth2TokenManager {
              * parse digit strings; on anything unparseable or non-positive,
              * mark the token as immediately stale so the next call refetches
              * (preferable to caching a token of unknown lifetime forever). */
-            val expiresIn = minOf(parseExpiresIn(expiresInElement), MAX_EXPIRES_IN_SECONDS)
+            val expiresIn = parseLifetime(expiresInElement)
             expiryMs =
                 if (expiresIn > 0L) {
                     val bufferSecs = minOf((expiresIn + 1L) / 2L, EXPIRY_SAFETY_MARGIN_SECONDS)
@@ -624,39 +624,29 @@ class OAuth2TokenManager {
 
     /**
      * A lifetime in seconds read with the `expires_in` grammar (D08) and the one-year
-     * ceiling; `0` when the value is unusable. The device authorization flow reads its
-     * `expires_in` and `interval` with it.
+     * ceiling; `0` when the value is missing, negative or malformed.
      */
-    internal fun parseLifetime(element: JsonElement?): Long = minOf(parseExpiresIn(element), MAX_EXPIRES_IN_SECONDS)
+    internal fun parseLifetime(element: JsonElement?): Long = parseSeconds(element) ?: 0L
 
     /**
-     * Defensive parse of the `expires_in` field per RFC 6749 §5.1.
+     * Reads a number of seconds: an integer, a floored float or a plain decimal string, where a
+     * value past one year is one year (RFC 6749 section 5.1, D08).
      *
-     * Returns `0` (caller skips caching) when the value is missing,
-     * unparseable, or non-positive. Accepts integers, floors floats, and
-     * parses digit strings (e.g. `"3600"` from Salesforce).
-     *
-     * @param element the JSON element holding `expires_in`
-     * @return the parsed lifetime in seconds, or `0` when unusable
+     * @param element the JSON element holding the value
+     * @return the seconds, or `null` when the value is missing, negative or malformed
      */
-    private fun parseExpiresIn(element: JsonElement?): Long {
-        if (element == null || element is JsonNull) {
-            return 0L
-        }
-        if (element !is JsonPrimitive) {
-            return 0L
+    internal fun parseSeconds(element: JsonElement?): Long? {
+        if (element == null || element is JsonNull || element !is JsonPrimitive) {
+            return null
         }
         val raw = element.content.trim()
-        if (raw.isEmpty()) {
-            return 0L
+        if (raw.isEmpty() || (element.isString && !PLAIN_DECIMAL.matches(raw))) {
+            return null
         }
-        if (element.isString && !PLAIN_DECIMAL.matches(raw)) {
-            return 0L
+        val asDouble = raw.toDoubleOrNull() ?: return null
+        if (asDouble.isNaN() || asDouble.isInfinite() || asDouble < 0) {
+            return null
         }
-        val asDouble = raw.toDoubleOrNull() ?: return 0L
-        if (asDouble.isNaN() || asDouble.isInfinite()) {
-            return 0L
-        }
-        return floor(asDouble).toLong()
+        return minOf(floor(asDouble).toLong(), MAX_EXPIRES_IN_SECONDS)
     }
 }

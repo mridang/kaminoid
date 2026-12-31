@@ -1,0 +1,26 @@
+{{#swiftClient.firstOperations}}```swift file
+import {{packageName}}
+
+func {{operationId}}OrReport(client: {{clientClassName}}{{#arguments}}, {{{decidedSlot.slotText.parameter}}}{{/arguments}}) async throws {
+    do {
+        let result = try await client.{{property}}.{{operationId}}({{#arguments}}{{paramName}}: {{paramName}}{{separator}}{{/arguments}})
+        print(result)
+    } catch let error as NotFoundException {
+        print("Not found: \(error)")
+    } catch let error as ClientException {
+        print("Client error \(error.statusCode): \(error)")
+    } catch let error as ServerException {
+        print("Server error: \(error)")
+    } catch let error as ApiException {
+        print("API error: \(error)")
+    } catch let error as SerializationException {
+        print("Body could not be encoded or decoded: \(error)")
+    } catch let error as OAuth2ServerException {
+        print("Token request refused with status \(error.statusCode): \(error)")
+    } catch let error as OAuth2TokenException {
+        print("Unusable token response: \(error)")
+    } catch let error as {{rootErrorClassName}} {
+        print("SDK error: \(error)")
+    }
+}
+```{{/swiftClient.firstOperations}}

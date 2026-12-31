@@ -802,7 +802,7 @@ void main() {
       expect(page.toString(), equals('Page(items: 1, statusCode: 200)'));
     });
 
-    test('only the first rel of a link counts even when it is empty', tags: ['langdart097'], () {
+    test('only the first rel of a link counts even when it is empty', tags: ['pagination036'], () {
       expect(LinkHeader.next('</items?page=2>; rel=""; rel="next"'), isNull);
       expect(LinkHeader.next('</items?page=2>; rel="next"; rel="prev"'), equals('/items?page=2'));
       expect(LinkHeader.next('</items?page=2>; rel="last\tnext"'), equals('/items?page=2'));

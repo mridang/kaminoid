@@ -2499,6 +2499,33 @@ fn device_authorization(expires_in: u64, interval: u64) -> DeviceAuthorization {
     }
 }
 
+/// A negative or malformed interval is five seconds, and a lifetime of that kind is zero.
+#[tokio::test(flavor = "multi_thread")]
+/* bhv: authoauthtwodevice708 */
+async fn a_negative_or_malformed_interval_is_five_seconds_and_a_lifetime_of_that_kind_is_zero() {
+    for value in ["-1", "-1.5", "\"-1\"", "\"3600.\"", "\".5\"", "\"abc\"", "true"] {
+        let client = Arc::new(FakeApiClient::new());
+        let body = [
+            r#"{"device_code":"dev-1","user_code":"ABCD-EFGH","verification_uri":"https://auth.example.com/activate","expires_in":"#,
+            value,
+            r#","interval":"#,
+            value,
+            "}",
+        ]
+        .concat();
+        client.enqueue(&body, 200);
+        let authenticator = device_authenticator(client.clone(), vec![]);
+
+        let read = authenticator
+            .request_device_authorization()
+            .await
+            .expect("a usable answer");
+
+        assert_eq!(0, read.expires_in, "{value}");
+        assert_eq!(5, read.interval, "{value}");
+    }
+}
+
 /// The device authorization request is a form POST of the client id and the
 /// scopes in declared order, and the answer is read into DeviceAuthorization,
 /// with an interval of 5 seconds when the server sends none.

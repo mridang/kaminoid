@@ -79,7 +79,7 @@ func makeClient() throws -> Client {
 import PetstoreClient
 
 func makeClient() throws -> Client {
-    let authenticator = OAuth2ClientCredentialsAuthenticator(
+    let authenticator = try OAuth2ClientCredentialsAuthenticator(
         host: "https://api.example.com",
         clientID: "client-id",
         clientSecret: "client-secret",
@@ -241,8 +241,8 @@ Override the default if your authorization server only accepts one form:
 ```swift file
 import PetstoreClient
 
-func makeAuthenticator() -> OAuth2ClientCredentialsAuthenticator {
-    OAuth2ClientCredentialsAuthenticator(
+func makeAuthenticator() throws -> OAuth2ClientCredentialsAuthenticator {
+    try OAuth2ClientCredentialsAuthenticator(
         host: "https://api.example.com",
         clientID: "client-id",
         clientSecret: "client-secret",
@@ -338,6 +338,8 @@ func createAdoptionOrReport(client: Client, adoption: Adoption, options: CreateA
         print("Token request refused with status \(error.statusCode): \(error)")
     } catch let error as OAuth2TokenException {
         print("Unusable token response: \(error)")
+    } catch let error as OpenAPIException {
+        print("SDK error: \(error)")
     }
 }
 ```
