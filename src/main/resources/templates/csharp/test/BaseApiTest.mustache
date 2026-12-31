@@ -370,6 +370,83 @@ public class BaseApiTest
         Assert.Equal(
             ["/items/7?api_key=query-key1", "/items/7?api_key=query-key2", "/items/7?api_key=query-key3"],
             handler.Targets);
+
+        /* A transport of the caller that retries gets the same URLs. */
+        var custom = new UrlAskingTransport();
+        _ = await Hooked(custom, null).CallAsync<object>("/items/7", method: "GET", auth: authenticator);
+
+        Assert.Equal(6, calls);
+        Assert.Equal(
+            ["/items/7?api_key=query-key4", "/items/7?api_key=query-key5", "/items/7?api_key=query-key6"],
+            custom.Targets);
+
+        custom.Targets.Clear();
+        await using ByteStream stream = (await new TestableApi(custom, "http://localhost")
+            .StreamAsync("GET", "/items/7", authenticator)).Data!;
+
+        Assert.Equal(9, calls);
+        Assert.Equal(
+            ["/items/7?api_key=query-key7", "/items/7?api_key=query-key8", "/items/7?api_key=query-key9"],
+            custom.Targets);
+    }
+
+    /* A transport of the caller that sends every call three times and asks for the URL of each retry. */
+    private sealed class UrlAskingTransport : IApiClient
+    {
+        public List<string> Targets { get; } = [];
+
+        public {{builtin.Task}}<ApiHttpResponse> SendRequestAsync(
+            string method, {{builtin.Uri}} url, Dictionary<string, string> headers, object? body)
+        {
+            Targets.Add(url.PathAndQuery);
+            return {{builtin.Task}}.FromResult(new ApiHttpResponse(
+                200, "{}", ResponseHeaders.From(new Dictionary<string, string> { ["Content-Type"] = "application/json" })));
+        }
+
+        public async {{builtin.Task}}<ApiHttpResponse> SendRequestAsync(
+            string method,
+            {{builtin.Uri}} url,
+            Dictionary<string, string> headers,
+            object? body,
+            bool noRedirect,
+            IReadOnlyList<string> omitDefaultHeaders,
+            Func<{{builtin.Task}}<Dictionary<string, string>>>? refreshHeaders,
+            int? timeout,
+            int? maxRetries,
+            Action<RetryInfo>? onRetry,
+            Func<object?>? plainBody,
+            Func<RetryInfo, bool, bool>? shouldRetry,
+            Func<{{builtin.Uri}}>? refreshUrl,
+            CancellationToken cancellationToken)
+        {
+            Assert.NotNull(refreshUrl);
+            _ = await SendRequestAsync(method, url, headers, body);
+            _ = await SendRequestAsync(method, refreshUrl(), headers, body);
+            return await SendRequestAsync(method, refreshUrl(), headers, body);
+        }
+
+        public async {{builtin.Task}}<ApiStreamResponse> SendStreamingAsync(
+            string method,
+            {{builtin.Uri}} url,
+            Dictionary<string, string> headers,
+            object? body,
+            IReadOnlyList<string> omitDefaultHeaders,
+            Func<{{builtin.Task}}<Dictionary<string, string>>>? refreshHeaders,
+            int? timeout,
+            int? maxRetries,
+            int? idleTimeout,
+            Action<RetryInfo>? onRetry,
+            Func<object?>? plainBody,
+            Func<RetryInfo, bool, bool>? shouldRetry,
+            Func<{{builtin.Uri}}>? refreshUrl,
+            CancellationToken cancellationToken)
+        {
+            Assert.NotNull(refreshUrl);
+            _ = await SendRequestAsync(method, url, headers, body);
+            _ = await SendRequestAsync(method, refreshUrl(), headers, body);
+            ApiHttpResponse last = await SendRequestAsync(method, refreshUrl(), headers, body);
+            return new ApiStreamResponse(last.StatusCode, last.Headers, new MemoryStream());
+        }
     }
 
     [Fact(DisplayName = "a query key from a provider function is obtained once per call")]
@@ -3358,7 +3435,16 @@ public class BaseApiTest
     [Fact(DisplayName = "a number and a boolean sent as text/plain are written in their canonical text")]
     public async {{builtin.Task}} ANumberAndABooleanSentAsTextPlainAreWrittenInTheirCanonicalText()
     {
-        foreach (var (value, text) in new (object, string)[] { (1.0, "1.0"), (42, "42"), (true, "true") })
+        foreach (var (value, text) in new (object, string)[]
+        {
+            (1.0, "1.0"),
+            (42, "42"),
+            (1.50m, "1.50"),
+            (true, "true"),
+            (new DateOnly(2024, 1, 15), "2024-01-15"),
+            (new DateTimeOffset(2024, 1, 15, 10, 0, 0, TimeSpan.Zero), "2024-01-15T10:00:00.000+00:00"),
+            (TimeSpan.FromMilliseconds(1500), "1.500s"),
+        })
         {
             var client = new CapturingApiClient();
             var testApi = new TestableApi(client, "http://localhost");
@@ -3368,6 +3454,18 @@ public class BaseApiTest
                 new Dictionary<string, string>(),
                 value, ["application/json"], "text/plain");
             Assert.Equal(text, client.CapturedBody!.ToString());
+        }
+
+        foreach (object value in new object[] { double.NaN, double.PositiveInfinity, float.NaN })
+        {
+            var client = new CapturingApiClient();
+            var testApi = new TestableApi(client, "http://localhost");
+            await Assert.ThrowsAsync<SerializationException>(() => testApi.CallAsync<object>(
+                "POST", "/test/echo",
+                new Dictionary<string, object?>(),
+                new Dictionary<string, string>(),
+                value, ["application/json"], "text/plain"));
+            Assert.Null(client.CapturedUrl);
         }
     }
 
@@ -4250,6 +4348,84 @@ public class BaseApiTest
             Assert.Equal(BothGzipped, server.Values("Content-Encoding"));
             Assert.Equal(bodies[0].Text, server.Seen[1].Unzipped());
         }
+    }
+
+    [Fact(DisplayName = "a string body of a text type is sent as its text whatever the casing and parameters of the type")]
+    public async {{builtin.Task}} AStringBodyOfATextTypeIsSentAsItsTextWhateverTheCasingAndParametersOfTheType()
+    {
+        using var server = new RecordingServer();
+        (string ContentType, object Unsent, string Text)[] bodies =
+        [
+            ("text/plain; charset=utf-8", "hello", "hello"),
+            ("Text/Plain", "hello", "hello"),
+            ("text/csv", "hello", "hello"),
+            ("text/csv", 1.5m, "1.5"),
+            ("text/csv", true, "true"),
+            ("text/csv", new DateOnly(2024, 1, 2), "2024-01-02"),
+            ("text/csv", TimeSpan.FromSeconds(90), "90s"),
+        ];
+        foreach ((string contentType, object body, _) in bodies)
+        {
+            await CallServerAsync(server, TransportOptions.Builder(), "POST", body, contentType);
+        }
+
+        Assert.Equal(bodies.Select(sent => sent.Text), server.Seen.Select(request => request.Text));
+        foreach (double number in new[] { double.NaN, double.PositiveInfinity })
+        {
+            await Assert.ThrowsAsync<SerializationException>(
+                () => CallServerAsync(server, TransportOptions.Builder(), "POST", number, "text/csv"));
+        }
+        Assert.Equal(bodies.Length, server.Seen.Count);
+    }
+
+    [Fact(DisplayName = "a request body that is a list or map of durations decimals or bytes is written in the canonical forms")]
+    public async {{builtin.Task}} ARequestBodyThatIsAListOrMapOfDurationsDecimalsOrBytesIsWrittenInTheCanonicalForms()
+    {
+        List<TimeSpan> durations = [TimeSpan.FromSeconds(90), TimeSpan.FromMilliseconds(1500)];
+        List<decimal> decimals = [12.50m, 0.1m];
+        List<byte[]> bytes = [[1, 2, 3], Encoding.UTF8.GetBytes("hi")];
+        (object Unsent, string Text)[] bodies =
+        [
+            (durations, "[\"90s\",\"1.500s\"]"),
+            (decimals, "[12.50,0.1]"),
+            (bytes, "[\"AQID\",\"aGk=\"]"),
+            (new Dictionary<string, TimeSpan> { ["a"] = durations[0] }, "{\"a\":\"90s\"}"),
+            (new Dictionary<string, decimal> { ["a"] = decimals[0] }, "{\"a\":12.50}"),
+            (new Dictionary<string, byte[]> { ["a"] = bytes[0] }, "{\"a\":\"AQID\"}"),
+        ];
+        using var server = new RecordingServer();
+        foreach ((object body, _) in bodies)
+        {
+            await CallServerAsync(server, TransportOptions.Builder(), "POST", body);
+        }
+        Assert.Equal(bodies.Select(sent => sent.Text), server.Seen.Select(request => request.Text));
+
+        /* A response in these forms is read back as the same values. */
+        Assert.Equal(durations, await ReadBackAsync<List<TimeSpan>>(bodies[0].Text));
+        Assert.Equal(decimals, await ReadBackAsync<List<decimal>>(bodies[1].Text));
+        Assert.Equal(bytes, await ReadBackAsync<List<byte[]>>(bodies[2].Text));
+    }
+
+    private static {{builtin.Task}}<T?> ReadBackAsync<T>(string json)
+    {
+        return new TestableApi(new FixedBodyApiClient(json, "application/json"), "http://localhost").CallAsync<T>(
+            "GET", "/items", new Dictionary<string, object?>(), new Dictionary<string, string>(),
+            null, ["application/json"], "application/json");
+    }
+
+    [Fact(DisplayName = "a request body of dates is written as dates without a time")]
+    public async {{builtin.Task}} ARequestBodyOfDatesIsWrittenAsDatesWithoutATime()
+    {
+        DateOnly day = new(2024, 1, 2);
+        using var server = new RecordingServer();
+        foreach (object body in new object[] { day, new List<DateOnly> { day }, new Dictionary<string, DateOnly> { ["a"] = day } })
+        {
+            await CallServerAsync(server, TransportOptions.Builder(), "POST", body);
+        }
+
+        Assert.Equal(
+            ["\"2024-01-02\"", "[\"2024-01-02\"]", "{\"a\":\"2024-01-02\"}"],
+            server.Seen.Select(request => request.Text));
     }
 
     [Fact(DisplayName = "a {{requestControls.plainBodyStatus}} on a compressed body is answered by one plain send")]
@@ -5572,6 +5748,8 @@ public class BaseApiTest
 
         Assert.Equal("\ufffdt\ufffd", await ReadResultAsync<string>(contentType, [0xE9, 0x74, 0xE9]));
         Assert.Equal("\u00e9", await ReadResultAsync<string>(contentType, [0xC3, 0xA9]));
+        /* .NET names utf-7 and refuses to decode it, which must not reach the caller. */
+        Assert.Equal("\ufffdt\ufffd", await ReadResultAsync<string>("text/plain; charset=utf-7", [0xE9, 0x74, 0xE9]));
     }
 
     [Fact(DisplayName = "a URI in a parameter or form field keeps its exact text")]

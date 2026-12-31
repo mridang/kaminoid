@@ -5596,6 +5596,64 @@ Future<void> main(List<String> args) async {
       }
     });
 
+    test('a streamed compressed body that stops inside its compressed data raises a network error', () async {
+      final content = utf8.encode('first second third');
+      final member = gzip.encode(content);
+      final zlibbed = zlib.encode(content);
+      /* A stored block keeps the content as it is. */
+      final stored = GZipCodec(level: 0).encode(content);
+      final bounded = DefaultApiClient(
+        transportOptions: TransportOptionsBuilder().maxRetries(0).maxResponseBytes(1000).build(),
+      );
+      addTearDown(bounded.close);
+
+      Future<RawServer> serving(String encoding, List<int> body) =>
+          RawServer.serve((self, socket, hit, head) async {
+            await rawHead(socket, 200, ['Content-Encoding: $encoding', 'Content-Length: ${body.length}']);
+            await rawBytes(socket, body);
+          });
+
+      final cuts = <(String, List<int>)>[
+        for (final whole in [member, stored])
+          for (final kept in [1, 9, 12, whole.length - 9, whole.length - 8, whole.length - 1])
+            ('gzip', whole.sublist(0, kept)),
+        /* The first member is whole and the second one is not. */
+        for (final kept in [1, 12, member.length - 1])
+          ('gzip', [...member, ...member.sublist(0, kept)]),
+        for (final kept in [1, 2, 6, zlibbed.length - 4, zlibbed.length - 1])
+          ('deflate', zlibbed.sublist(0, kept)),
+      ];
+      for (final (encoding, body) in cuts) {
+        final reason = '$encoding, ${body.length} bytes';
+        final server = await serving(encoding, body);
+        try {
+          await expectLater(
+            wrap(await open(server, '/items/blob')).readAll(),
+            throwsA(isA<StreamException>().having((e) => e.statusCode, 'statusCode', 0)),
+            reason: 'streamed $reason',
+          );
+          for (final client in [newClient(), bounded]) {
+            await expectLater(
+              client.sendRequest('GET', server.url('/items/blob'), {}, null),
+              throwsA(isA<NetworkException>().having((e) => e.statusCode, 'statusCode', 0)),
+              reason: 'buffered $reason',
+            );
+          }
+        } finally {
+          await server.close();
+        }
+      }
+
+      for (final (encoding, body) in [('gzip', member), ('gzip', stored), ('deflate', zlibbed)]) {
+        final server = await serving(encoding, body);
+        try {
+          expect(await wrap(await open(server, '/items/blob')).readAll(), equals(content), reason: encoding);
+        } finally {
+          await server.close();
+        }
+      }
+    });
+
     test('a body that ends early after the headers raises a network error, buffered or streamed', () async {
       final server = await RawServer.serve((self, socket, hit, head) async {
         await rawHead(socket, 200, ['Content-Length: 50']);
@@ -6893,6 +6951,51 @@ Future<void> main(List<String> args) async {
         final response = await client.sendRequest('GET', '$baseUrl/zstd-declared-size', {}, null);
         expect(response.statusCode, equals(200));
         expect(response.body, equals(payload));
+      } finally {
+        client.close();
+      }
+    });
+
+    test('a zstd body of several frames and skippable frames is decoded to the content of all', () async {
+      final magic = [0x28, 0xB5, 0x2F, 0xFD];
+      /* A frame of one raw block: the descriptor, the content size, the block header and the content. */
+      List<int> frame(String text) =>
+          [...magic, 0x20, text.length, (text.length << 3) | 1, 0, 0, ...utf8.encode(text)];
+      List<int> skippable(int kind, List<int> data) =>
+          [0x50 + kind, 0x2A, 0x4D, 0x18, data.length, 0, 0, 0, ...data];
+      final whole = [
+        ...skippable(0, [1, 2, 3]),
+        ...frame('first '),
+        ...skippable(15, []),
+        ...frame('second'),
+        ...skippable(7, magic),
+      ];
+      /* Neither Dart nor the SDK has a zstd decoder, so the caller registers one. This one reads
+       * frames such as the ones above, so the test shows that it gets every byte of the body. */
+      List<int> decode(List<int> encoded) {
+        final content = <int>[];
+        var at = 0;
+        while (at < encoded.length) {
+          if (encoded[at] == magic.first) {
+            final size = encoded[at + 5];
+            content.addAll(encoded.sublist(at + 9, at + 9 + size));
+            at += 9 + size;
+          } else {
+            at += 8 + encoded[at + 4];
+          }
+        }
+        return content;
+      }
+
+      final mock = MockClient((request) async => http.Response.bytes(whole, 200,
+          headers: {'content-type': 'text/plain', 'content-encoding': 'zstd'}));
+      final client = DefaultApiClient(
+        transportOptions:
+            TransportOptionsBuilder().httpClient(mock).contentDecoder('zstd', decode).build(),
+      );
+      try {
+        final response = await client.sendRequest('GET', 'http://example.com/frames', {}, null);
+        expect(response.body, equals('first second'));
       } finally {
         client.close();
       }

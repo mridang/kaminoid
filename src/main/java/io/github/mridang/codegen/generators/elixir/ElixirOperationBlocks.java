@@ -15,6 +15,8 @@ import java.util.function.UnaryOperator;
 import javax.annotation.Nullable;
 import org.openapitools.codegen.CodegenOperation;
 import org.openapitools.codegen.CodegenParameter;
+import org.openapitools.codegen.CodegenProperty;
+import org.openapitools.codegen.CodegenResponse;
 
 /**
  * The blocks of one operation in the logicless API template. Every accessor that guards text returns a
@@ -29,6 +31,9 @@ public final class ElixirOperationBlocks {
     private static final String SSE_KEYS = ", :max_reconnects, :reconnect_delay, :last_event_id";
     /** The same keys as the options documentation names them. */
     private static final String SSE_KEYS_DOC = ", `:max_reconnects`, `:reconnect_delay`, `:last_event_id`";
+
+    /** The typespec of a decimal, whether its schema is a number or a string. */
+    private static final String DECIMAL_TYPE = "Decimal.t()";
 
     /** The per-call settings that every operation takes, as the signature lists them. */
     private static final String CALL_KEYS = ":timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, "
@@ -389,8 +394,68 @@ public final class ElixirOperationBlocks {
 
     public List<CodegenParameter> plainBodies() {
         final CodegenParameter body = bodyParameter();
-        return OptionalBlock.of(!formBody() && body != null && !body.isBinary && !body.isModel
-                && !PositionalParts.isOrdered(body) ? body : null);
+        return OptionalBlock.of(body != null && writtenAsGiven(body) && bodyFormat(body) == null ? body : null);
+    }
+
+    /**
+     * A body that is bytes or a {@code type: string} decimal, or a list or map of them at any depth. The value does
+     * not tell: an Elixir binary is bytes or text, and a {@code Decimal} does not say that its schema is a string.
+     */
+    public List<Map<String, String>> formattedBodies() {
+        final CodegenParameter body = bodyParameter();
+        final String format = body != null && writtenAsGiven(body) ? bodyFormat(body) : null;
+        if (body == null || format == null) {
+            return List.of();
+        }
+        final String selected = contentTypeVariable();
+        return List.of(Map.of("paramName", body.paramName, "format", format,
+                "contentType", selected.isEmpty() ? "\"" + consumes() + "\"" : selected));
+    }
+
+    private boolean writtenAsGiven(CodegenParameter body) {
+        return !formBody() && !body.isBinary && !body.isModel && !PositionalParts.isOrdered(body);
+    }
+
+    @Nullable
+    private static String bodyFormat(CodegenParameter body) {
+        final CodegenProperty leaf = innermost(body.items != null ? body.items : body.additionalProperties);
+        if (leaf == null ? body.isByteArray : leaf.isByteArray) {
+            return "byte";
+        }
+        final boolean decimalText = leaf == null
+                ? DECIMAL_TYPE.equals(body.dataType) && !body.isNumber : isDecimalText(leaf);
+        return decimalText ? "decimal_text" : null;
+    }
+
+    /** The innermost item of a list or map, the property itself when it is neither. */
+    @Nullable
+    private static CodegenProperty innermost(@Nullable CodegenProperty property) {
+        CodegenProperty leaf = property;
+        while (leaf != null && (leaf.items != null || leaf.additionalProperties != null)) {
+            leaf = leaf.items != null ? leaf.items : leaf.additionalProperties;
+        }
+        return leaf;
+    }
+
+    /** Whether the value is a {@code type: string} decimal, which travels as a JSON string (D96). */
+    private static boolean isDecimalText(CodegenProperty leaf) {
+        return DECIMAL_TYPE.equals(leaf.dataType) && "string".equals(leaf.openApiType);
+    }
+
+    /** The type a response is read as: the typespec, in which a {@code type: string} decimal has its own name. */
+    private static String readType(String type, @Nullable CodegenProperty returned) {
+        final CodegenProperty leaf = innermost(returned);
+        return leaf != null && isDecimalText(leaf) ? type.replace(DECIMAL_TYPE, "DecimalString") : type;
+    }
+
+    @Nullable
+    private CodegenProperty returnedWith(String code) {
+        for (final CodegenResponse response : op.responses) {
+            if (code.equalsIgnoreCase(response.code)) {
+                return response.returnProperty;
+            }
+        }
+        return null;
     }
 
     /**
@@ -525,7 +590,8 @@ public final class ElixirOperationBlocks {
         final List<Map<String, String>> rows = new ArrayList<>();
         for (final Object entry : declared instanceof List ? (List<?>) declared : List.of()) {
             final Map<?, ?> response = (Map<?, ?>) entry;
-            rows.add(Map.of("code", text(response.get("statusCode")), "type", text(response.get("returnType"))));
+            final String code = text(response.get("statusCode"));
+            rows.add(Map.of("code", code, "type", readType(text(response.get("returnType")), returnedWith(code))));
         }
         return List.of(Map.of("type", text(op.returnType), "responses", rows));
     }
@@ -701,7 +767,7 @@ public final class ElixirOperationBlocks {
         }
         final String single = singleReturns();
         if (single != null) {
-            return "\"" + single + "\"";
+            return "\"" + readType(single, op.returnProperty) + "\"";
         }
         final List<Map<String, Object>> multiple = multipleReturns();
         if (multiple.isEmpty()) {

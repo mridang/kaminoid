@@ -393,6 +393,11 @@ test('an operation refuses an option it cannot apply rather than ignoring it', f
     expect(fn () => callWithArray(TransportOptions::builder(), 'noSuchOption', [1]))->toThrow(\Error::class);
     expect(fn (): object => newUnchecked(\{{invokerPackage}}\RequestOptions::class, ['server' => 'http://other.example.com']))
         ->toThrow(\Error::class, 'Unknown named parameter $server');
+{{#phpDocs.firstOperations}}
+    /* The options class of a generated operation refuses it too. */
+    expect(fn (): object => newUnchecked(\{{apiPackage}}\Options\{{vendorExtensions.op.optionsClassName}}::class, ['server' => 'http://other.example.com']))
+        ->toThrow(\Error::class, 'Unknown named parameter $server');
+{{/phpDocs.firstOperations}}
 });
 
 test('clearing the proxy removes an earlier proxy and an empty proxy string is refused', function (): void {

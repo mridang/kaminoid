@@ -1905,7 +1905,27 @@ mod tests {
                     .expect("a serialization error");
                 assert_eq!(text, refused.message(), "cookie");
             }
+
+            /* The unstyled form takes no parameter name and calls the parameter 'value'. */
+            let text = format!("Parameter 'value' has a nested value under '{index}', which cannot be written in this style");
+            for format in ["", "multi", "csv", "ssv", "tsv", "pipes"] {
+                let refused = crate::object_serializer::to_query_value(&list, format).expect_err("the list is refused");
+                assert_eq!(text, refused.message(), "query {format}");
+            }
+            for refused in [
+                crate::object_serializer::to_path_value(&list),
+                crate::object_serializer::to_header_value(&list),
+                crate::object_serializer::to_cookie_value(&list),
+            ] {
+                assert_eq!(text, refused.expect_err("the list is refused").message());
+            }
         }
+        let map = serde_json::json!({"plain": 1, "inner": {"key": "value"}});
+        let refused = crate::object_serializer::to_header_value(&map).expect_err("the map is refused");
+        assert_eq!(
+            "Parameter 'value' has a nested value under 'inner', which cannot be written in this style",
+            refused.message()
+        );
         /* Bytes are a list to serde and one text on the wire, so they stay an item. */
         assert_eq!(
             vec!["aGk=".to_string()],

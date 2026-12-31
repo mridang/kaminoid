@@ -119,8 +119,13 @@ The twelve generators register these options once and read them the same way (D1
 - Of two spellings of one header name in the same set of headers, the one that sorts last by code point is sent (`authorization` after `Authorization`). Per-call headers still replace the default ones.
 - A call that waits for the token request or the OpenID Connect discovery of another call stops when its own `cancellation_token` is cancelled, and the other call goes on.
 - When the body of an error answer to a streamed call breaks off, the typed error of the status is raised with the bytes that arrived. A cancellation during that read is raised as the cancellation.
-- A gzip body of several members is decoded to the content of all of them, buffered and streamed.
+- Proxy variables such as `HTTPS_PROXY` are never read, also when they are set before the SDK is required. Only `TransportOptions.builder.proxy` sets a proxy.
+- A gzip body of several members is decoded to the content of all of them, buffered and streamed. So is a zstd body of several frames, whose skippable frames are passed over.
+- A compressed body that stops inside its compressed data raises `NetworkException`, or `StreamException` from a stream, and never ends as a short success. One that is corrupt raises an `ApiException` with the real status.
 - A `nil` in a plain `Hash` is written as `null` at any depth: in the body of `request` and in a free-form property.
+- A body sent as any `text/*` type, whatever its casing and parameters, is written in the same canonical text as a parameter: a `Time` as `2024-01-15T10:30:00.000+00:00`, a duration as `90s`, a `BigDecimal` in plain notation. A NaN or an infinity raises `SerializationException` before anything is sent.
+- A request body of `format: byte` or `format: date`, alone or as the items of a list or a map, is written as base64 text or as `YYYY-MM-DD`, also when the date is a `DateTime` or a `Time`. A `type: string` decimal is written as a JSON string there too. A list or a map of bytes or of such decimals in a response is read back in the same forms.
+- An object or a nested list in the query of `request` or in the default query parameters raises `SerializationException` before anything is sent.
 - A list parameter that holds an object or a list, and a union that holds a value of none of its variants, raise `SerializationException` before anything is sent.
 - A `format: byte` result decodes only a JSON string. A text body, and a JSON body that is not a string, is returned as its own bytes.
 - A CA file is refused when any of its certificate blocks is damaged, or when it holds PEM blocks but no certificate.

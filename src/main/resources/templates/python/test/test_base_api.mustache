@@ -10,12 +10,15 @@ import socket
 import threading
 import time
 import uuid
+import zlib
 from dataclasses import dataclass, field
 from decimal import Decimal
 from email.utils import formatdate
 from http.server import BaseHTTPRequestHandler
 from typing import Any, Callable, Dict, Optional, Union, cast
 
+import brotli
+import zstandard
 from urllib3._collections import HTTPHeaderDict
 from urllib3.exceptions import ProtocolError
 
@@ -1474,6 +1477,14 @@ class TestCloseFinishesCallsInFlight:
 
 
 
+async def _body_sent(body: Any, content_type: str) -> Any:
+    """The body the transport is handed for a call that sends ``body`` as ``content_type``."""
+    client = CapturingApiClient()
+    stub = StubApi(api_client=client, config=Configuration(base_url='http://localhost'))
+    await stub.call('POST', '/items', {}, {}, body, ['application/json'], content_type, None)
+    return client.captured_body
+
+
 class TestBodySerialization:
     async def test_a_byte_field_of_a_form_urlencoded_body_is_written_as_base64_text(self) -> None:
         client = CapturingApiClient()
@@ -1545,12 +1556,78 @@ class TestBodySerialization:
         assert client.captured_body == text
 
     async def test_a_number_and_a_boolean_sent_as_text_plain_are_written_in_their_canonical_text(self) -> None:
-        cases: list[tuple[Any, str]] = [(1.0, '1.0'), (42, '42'), (True, 'true')]
+        cases: list[tuple[Any, str]] = [
+            (1.0, '1.0'),
+            (42, '42'),
+            (True, 'true'),
+            (Decimal('1.25E+3'), '1250'),
+            (datetime.date(2024, 1, 15), '2024-01-15'),
+            (datetime.datetime(2024, 1, 15, 10, 30, tzinfo=datetime.timezone.utc), '2024-01-15T10:30:00.000+00:00'),
+            (datetime.timedelta(milliseconds=1500), '1.500s'),
+        ]
         for body, text in cases:
             client = CapturingApiClient()
             stub = StubApi(api_client=client, config=Configuration(base_url='http://localhost'))
             await stub.call('POST', '/test/echo', {}, {}, body, ['application/json'], 'text/plain', None)
             assert client.captured_body == text
+
+        for number in (float('nan'), float('inf'), float('-inf'), Decimal('NaN')):
+            client = CapturingApiClient()
+            stub = StubApi(api_client=client, config=Configuration(base_url='http://localhost'))
+            with pytest.raises(SerializationException):
+                await stub.call('POST', '/test/echo', {}, {}, number, ['application/json'], 'text/plain', None)
+            assert client.captured_url == '', 'nothing is sent'
+
+    async def test_a_string_body_of_a_text_type_is_sent_as_its_text_whatever_the_casing_and_parameters_of_the_type(
+        self,
+    ) -> None:
+        for content_type in ('text/plain; charset=utf-8', 'Text/Plain', 'text/csv'):
+            assert await _body_sent('hello', content_type) == 'hello', content_type
+            assert await _body_sent(Decimal('1.25E+3'), content_type) == '1250', content_type
+            assert await _body_sent(True, content_type) == 'true', content_type
+            with pytest.raises(SerializationException):
+                await _body_sent(float('nan'), content_type)
+            # An object or a list has no text of its own.
+            assert await _body_sent({'key': 'value'}, content_type) == '{"key":"value"}', content_type
+            assert await _body_sent(['a', 1], content_type) == '["a",1]', content_type
+
+    async def test_a_request_body_that_is_a_list_or_map_of_durations_decimals_or_bytes_is_written_in_the_canonical_forms(
+        self,
+    ) -> None:
+        cases: list[tuple[Any, str, str]] = [
+            (datetime.timedelta(milliseconds=1500), '"1.500s"', 'ProtobufDuration'),
+            (Decimal('1234567890.12345678901234567890'), '1234567890.12345678901234567890', 'JsonNumber'),
+            (b'\x01\x02\xff', '"AQL/"', 'bytes'),
+        ]
+        serializer = ObjectSerializer()
+        for value, text, kind in cases:
+            assert await _body_sent([value], 'application/json') == f'[{text}]'
+            assert await _body_sent({'key': value}, 'application/json') == f'{{"key":{text}}}'
+            assert await _body_sent([[value]], 'application/json') == f'[[{text}]]'
+
+            # An answer in the same form is read back as the same value.
+            assert serializer.deserialize(f'[{text}]', f'List[{kind}]') == [value]
+            assert serializer.deserialize(f'{{"key":{text}}}', f'Dict[str, {kind}]') == {'key': value}
+
+            # So is the body of a request that no specification describes.
+            client = CapturingApiClient()
+            stub = StubApi(api_client=client, config=Configuration(base_url='http://localhost'))
+            await stub._request('POST', '/items', body={'z': [value], 'a': value})
+            assert client.captured_body == f'{{"z":[{text}],"a":{text}}}'
+
+    async def test_a_request_body_of_dates_is_written_as_dates_without_a_time(self) -> None:
+        date = datetime.date(2024, 1, 15)
+        # A datetime is a date in Python, so a caller may give one where a date is declared.
+        moment = datetime.datetime(2024, 1, 15, 23, 30, tzinfo=datetime.timezone.utc)
+        for given in (date, moment):
+            for body, text in (
+                (given, '"2024-01-15"'),
+                ([given, given], '["2024-01-15","2024-01-15"]'),
+                ({'key': given}, '{"key":"2024-01-15"}'),
+                ({'key': [given]}, '{"key":["2024-01-15"]}'),
+            ):
+                assert await _body_sent(ValueSerializer.dates_of_body(body), 'application/json') == text
+        assert ValueSerializer.dates_of_body(None) is None
 
     async def test_serializes_form_urlencoded_body(self) -> None:
         client = CapturingApiClient()
@@ -6411,6 +6488,18 @@ def _answer(content_type: Optional[str], body: bytes) -> Callable[[Any], None]:
     return script
 
 
+def _encoded_answer(encoding: str, body: bytes) -> Callable[[Any], None]:
+    """A script that answers 200 with a text body of this encoding."""
+
+    def script(connection: Any) -> None:
+        connection.head(
+            200, 'Content-Type: text/plain', f'Content-Encoding: {encoding}', f'Content-Length: {len(body)}'
+        )
+        connection.send(body)
+
+    return script
+
+
 @pytest.mark.parametrize('async_transport', [False, True])
 class TestBothTransportsOverLoopback:
     @staticmethod
@@ -6452,9 +6541,11 @@ class TestBothTransportsOverLoopback:
     async def test_a_text_body_with_an_unknown_charset_is_decoded_as_utf_8_with_replacement_characters(
         self, async_transport: bool, raw_server: Any
     ) -> None:
-        for body, expected in ((b'\xe9\x74\xe9', '\ufffdt\ufffd'), (b'\xc3\xa9', '\u00e9')):
-            server = raw_server(_answer('text/plain; charset=x-unknown-8', body))
-            assert await self._result(async_transport, server, 'StrictStr') == expected
+        # Python has a codec under the last two names, but neither is a charset it can decode.
+        for charset in ('x-unknown-8', 'undefined', 'idna'):
+            for body, expected in ((b'\xe9\x74\xe9', '\ufffdt\ufffd'), (b'\xc3\xa9', '\u00e9')):
+                server = raw_server(_answer(f'text/plain; charset={charset}', body))
+                assert await self._result(async_transport, server, 'StrictStr') == expected, charset
 
     async def test_a_gzip_body_of_several_members_is_decoded_to_the_content_of_all(
         self, async_transport: bool, raw_server: Any
@@ -6496,6 +6587,61 @@ class TestBothTransportsOverLoopback:
             await client._send_async('GET', gzipped(first + second).url('/items'), {}, None, None)
         assert too_large.value.status_code == 200
         client.close()
+
+    async def test_a_streamed_compressed_body_that_stops_inside_its_compressed_data_raises_a_network_error(
+        self, async_transport: bool, raw_server: Any
+    ) -> None:
+        content = b'some content ' * 20
+        bodies = {
+            'gzip': gzip.compress(content),
+            'deflate': zlib.compress(content),
+            'br': brotli.compress(content),
+            'zstd': zstandard.ZstdCompressor().compress(content),
+        }
+        for encoding, whole in bodies.items():
+            cuts = [whole[:1], whole[:len(whole) // 2], whole[:-1]]
+            if encoding in ('gzip', 'zstd'):
+                # A second member or frame that stops within its first bytes, or within its data.
+                cuts += [whole + whole[:3], whole + whole[:len(whole) // 2]]
+            for cut in cuts:
+                # The connection delivers every byte it promised.
+                server = raw_server(_encoded_answer(encoding, cut))
+                label = f'{encoding} cut to {len(cut)} bytes'
+                client = _transport(async_transport, TransportOptions.builder().max_retries(0).build())
+                result = await _stream_api(client, base_url=server.base_url).stream('GET', '/items')
+                assert result.data is not None
+                with pytest.raises(NetworkException) as streamed:
+                    await result.data.read_all()
+                assert streamed.value.status_code == 0, label
+                client.close()
+                for limit in (None, 100_000):
+                    options = TransportOptions.builder().max_retries(0).max_response_bytes(limit).build()
+                    client = _transport(async_transport, options)
+                    with pytest.raises(NetworkException) as buffered:
+                        await client._send_async('GET', server.url('/items'), {}, None, None)
+                    assert buffered.value.status_code == 0, label
+                    client.close()
+
+    async def test_a_zstd_body_of_several_frames_and_skippable_frames_is_decoded_to_the_content_of_all(
+        self, async_transport: bool, raw_server: Any
+    ) -> None:
+        lowest = b'\x50\x2a\x4d\x18\x03\x00\x00\x00\x01\x02\x03'
+        highest = b'\x5f\x2a\x4d\x18\x00\x00\x00\x00'
+        first, second = (zstandard.ZstdCompressor().compress(part) for part in (b'first ', b'second'))
+        # A frame of several blocks, whose header does not hold the size of the content.
+        encoder = zstandard.ZstdCompressor().compressobj()
+        blocks = encoder.compress(b'a' * 300_000) + encoder.flush()
+        server = raw_server(_encoded_answer('zstd', lowest + first + highest + second + blocks + lowest))
+        expected = 'first second' + 'a' * 300_000
+        for limit in (None, 400_000):
+            options = TransportOptions.builder().max_retries(0).max_response_bytes(limit).build()
+            client = _transport(async_transport, options)
+            response = await client._send_async('GET', server.url('/items'), {}, None, None)
+            assert response.body == expected
+            result = await _stream_api(client, base_url=server.base_url).stream('GET', '/items')
+            assert result.data is not None
+            assert await result.data.read_all() == expected.encode()
+            client.close()
 
     async def test_an_error_stream_that_breaks_keeps_its_status_and_bytes_and_raises_a_cancellation(
         self, async_transport: bool, raw_server: Any

@@ -3152,11 +3152,114 @@ import Testing
         let server = try LoopbackServer.mount { _, _ in .ok("{}") }
         defer { server.stop() }
         let api = try observedApi(server)
-        let bodies: [Any] = [1.0, 42, true]
-        for body in bodies {
+        let decimal = try #require(ExactDecimal(string: "1.50"))
+        let bodies: [(Any, String)] = [
+            (1.0, "1.0"), (42, "42"), (true, "true"),
+            (decimal, "1.50"),
+            (DateComponents(year: 2024, month: 1, day: 15), "2024-01-15"),
+            (Date(timeIntervalSince1970: 1_705_314_600), "2024-01-15T10:30:00.000+00:00"),
+            (Duration.milliseconds(1500), "1.500s"),
+        ]
+        for (body, _) in bodies {
             _ = try await api.invokeAPI(item("POST", body: body, contentType: "text/plain"))
         }
-        #expect(forms(server, "/items/7") == ["1.0", "42", "true"])
+        #expect(forms(server, "/items/7") == bodies.map { $0.1 })
+
+        let refused: [Any] = [
+            Double.nan, Double.infinity, Float.nan, ExactDecimal(Decimal.nan),
+            Duration.seconds(Int64.max), DateComponents(year: 2023, month: 2, day: 29),
+        ]
+        for body in refused {
+            await #expect(throws: SerializationException.self) {
+                _ = try await api.invokeAPI(item("POST", body: body, contentType: "text/plain"))
+            }
+        }
+        #expect(server.requests.count == bodies.count, "a refused body is never sent")
+    }
+
+    @Test("a string body of a text type is sent as its text whatever the casing and parameters of the type")
+    func testAStringBodyOfATextTypeIsSentAsItsTextWhateverTheCasingAndParametersOfTheType() async throws {
+        let server = try LoopbackServer.mount { _, _ in .ok("{}") }
+        defer { server.stop() }
+        let api = try observedApi(server)
+        for contentType in ["text/plain; charset=utf-8", "Text/Plain", "text/csv"] {
+            _ = try await api.invokeAPI(item("POST", body: "hello", contentType: contentType))
+            #expect(forms(server, "/items/7").last == "hello", "\(contentType)")
+        }
+        _ = try await api.invokeAPI(item("POST", body: Duration.milliseconds(1500), contentType: "text/csv"))
+        #expect(forms(server, "/items/7").last == "1.500s")
+        await #expect(throws: SerializationException.self) {
+            _ = try await api.invokeAPI(item("POST", body: Double.nan, contentType: "text/csv"))
+        }
+
+        /* An object or a list has no text of its own, so it stays JSON. */
+        _ = try await api.invokeAPI(item("POST", body: ["key": "value"], contentType: "text/csv"))
+        #expect(forms(server, "/items/7").last == "{\"key\":\"value\"}")
+        #expect(server.requests.count == 5, "a refused body is never sent")
+    }
+
+    /// Sends `body` as JSON, expects the text on the wire and reads the same text back as the same value.
+    private func expectWireForm<T: Codable & Equatable>(_ body: T, _ text: String) async throws {
+        let server = try LoopbackServer.mount { _, _ in .ok(text) }
+        defer { server.stop() }
+        let result = try await observedApi(server).invokeAPIForResult(item("POST", body: body), as: T.self)
+        #expect(forms(server, "/items/7") == [text])
+        #expect(result.data == body, "\(text)")
+    }
+
+    /// Writes its value as a union writes the variant it holds.
+    private struct Held: Encodable {
+        let value: any Encodable
+
+        func encode(to encoder: Encoder) throws {
+            try ObjectSerializer.encodeVariant(value, to: encoder)
+        }
+    }
+
+    @Test("a request body that is a list or map of durations decimals or bytes is written in the canonical forms")
+    func testARequestBodyThatIsAListOrMapOfDurationsDecimalsOrBytesIsWrittenInTheCanonicalForms() async throws {
+        let duration = Duration.milliseconds(1500)
+        let decimal = try #require(ExactDecimal(string: "1234567890.12345678901234567890"))
+        let bytes = Data([0x01, 0x02, 0xFF])
+        try await expectWireForm([duration], "[\"1.500s\"]")
+        try await expectWireForm(["key": duration], "{\"key\":\"1.500s\"}")
+        try await expectWireForm([[duration]], "[[\"1.500s\"]]")
+        try await expectWireForm([duration, nil], "[\"1.500s\",null]")
+        try await expectWireForm(["key": duration, "none": nil], "{\"key\":\"1.500s\",\"none\":null}")
+        try await expectWireForm(duration, "\"1.500s\"")
+        try await expectWireForm([decimal], "[1234567890.12345678901234567890]")
+        try await expectWireForm(["key": decimal], "{\"key\":1234567890.12345678901234567890}")
+        try await expectWireForm([bytes], "[\"AQL/\"]")
+        try await expectWireForm(["key": bytes], "{\"key\":\"AQL/\"}")
+
+        /* A set is written in the order of its texts, and a UUID in lower case. */
+        try await expectWireForm(Set([duration, .seconds(1)]), "[\"1.500s\",\"1s\"]")
+        let uuid = try #require(UUID(uuidString: "0A1B2C3D-4E5F-4071-8293-A4B5C6D7E8F9"))
+        try await expectWireForm([uuid], "[\"0a1b2c3d-4e5f-4071-8293-a4b5c6d7e8f9\"]")
+
+        /* The variant of a union has the same forms. */
+        #expect(try ObjectSerializer.serialize(Held(value: duration)) == "\"1.500s\"")
+        #expect(try ObjectSerializer.serialize([Held(value: [duration])]) == "[[\"1.500s\"]]")
+        #expect(try ObjectSerializer.serialize(Held(value: decimal)) == "1234567890.12345678901234567890")
+        #expect(try ObjectSerializer.serialize(Held(value: bytes)) == "\"AQL/\"")
+        #expect(try ObjectSerializer.serialize(Held(value: uuid)) == "\"0a1b2c3d-4e5f-4071-8293-a4b5c6d7e8f9\"")
+
+        let refused = #expect(throws: SerializationException.self) {
+            _ = try ObjectSerializer.deserialize("{\"key\":[\"1.5\"]}", as: [String: [Duration]].self)
+        }
+        #expect(refused?.message.contains("key[0]") == true, "\(refused?.message ?? "")")
+    }
+
+    @Test("a request body of dates is written as dates without a time")
+    func testARequestBodyOfDatesIsWrittenAsDatesWithoutATime() async throws {
+        let date = DateComponents(year: 2024, month: 1, day: 15)
+        try await expectWireForm(date, "\"2024-01-15\"")
+        try await expectWireForm([date, date], "[\"2024-01-15\",\"2024-01-15\"]")
+        try await expectWireForm(["key": date], "{\"key\":\"2024-01-15\"}")
+        try await expectWireForm(["key": [date]], "{\"key\":[\"2024-01-15\"]}")
+        #expect(try ObjectSerializer.serialize(Held(value: date)) == "\"2024-01-15\"")
+        /* A time of day has the same type and keeps its own form. */
+        try await expectWireForm([DateComponents(hour: 9, minute: 30, second: 0)], "[\"09:30:00\"]")
     }
 
     @Test("a success body of only white space is decoded and fails and only an empty body is no data", arguments: ["\n", " \t\r\n", ""])

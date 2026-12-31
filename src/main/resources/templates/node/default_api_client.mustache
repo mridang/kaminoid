@@ -1,23 +1,220 @@
 {{>api_info}}
 
-import { AbstractApiClient } from './abstract-api-client{{importFileExtension}}';
+import { AbstractApiClient, cutShort } from './abstract-api-client{{importFileExtension}}';
 import { TransportOptions, proxyAddress } from './transport-options{{importFileExtension}}';
 import { systemClock, type Clock } from './clock{{importFileExtension}}';
 import * as fs from 'node:fs';
 import * as nodeCrypto from 'node:crypto';
 import * as zlib from 'node:zlib';
 import type * as net from 'node:net';
-import { Agent, Pool, ProxyAgent, buildConnector } from 'undici';
+import type { Transform } from 'node:stream';
+import { Agent, Pool, ProxyAgent, buildConnector, type Dispatcher } from 'undici';
 
 export { SENSITIVE_HEADER_NAMES } from './abstract-api-client{{importFileExtension}}';
+
+/** The content codings this transport decodes itself, by name. */
+const DECODERS: Readonly<Record<string, (first: number) => Transform>> = {
+  gzip: () => zlib.createGunzip({ flush: zlib.constants.Z_SYNC_FLUSH }),
+  'x-gzip': () => zlib.createGunzip({ flush: zlib.constants.Z_SYNC_FLUSH }),
+  /* A server may send a deflate body without its zlib header (FD-16): the low half of the first byte is 8 with one. */
+  deflate: (first) => (first & 0x0f) === 0x08
+    ? zlib.createInflate({ flush: zlib.constants.Z_SYNC_FLUSH })
+    : zlib.createInflateRaw({ flush: zlib.constants.Z_SYNC_FLUSH }),
+  br: () => zlib.createBrotliDecompress({ flush: zlib.constants.BROTLI_OPERATION_FLUSH }),
+  /* Every frame of a zstd body is read, and a skippable frame is passed over (RFC 8878 section 3.1.2). */
+  ...('createZstdDecompress' in zlib ? {
+        /* RFC 9659 section 3 bounds the window of a zstd body sent over HTTP to 8 MiB. */
+        zstd: () => zlib.createZstdDecompress({ params: { [zlib.constants.ZSTD_d_windowLogMax]: 23 } })
+      } : {})
+};
+
+/**
+ * The token added to the Content-Encoding of a response whose body this transport decodes itself.
+ * It is random, so that no server can send it.
+ */
+const KEPT_ENCODED = `x-kept-${nodeCrypto.randomUUID()}`;
+
+/**
+ * Keeps fetch from decoding a compressed body. The gzip, deflate and brotli decoders of fetch accept a body that
+ * stops inside its compressed data and end it as a short success; fetch leaves a body alone when it
+ * does not know one of its codings, so the token makes it hand over the bytes as they were sent.
+ */
+const keepEncoded: Dispatcher.DispatcherComposeInterceptor = (dispatch) => (options, handler) => {
+  const start = handler.onResponseStart?.bind(handler);
+  handler.onResponseStart = (controller, statusCode, headers, statusMessage): void => {
+    const declared = [headers['content-encoding'] ?? []].flat().join(',');
+    const codings = declared.toLowerCase().split(',').map((coding) => coding.trim());
+    /* fetch refuses a body of more than five codings, and the token counts as one. */
+    if (statusCode < 200 || codings.length > 4 || !codings.every((coding) => Object.hasOwn(DECODERS, coding))) {
+      start?.(controller, statusCode, headers, statusMessage);
+      return;
+    }
+    /* fetch reads the raw headers when it is given them as a list, and the others when it is not. */
+    if (Array.isArray(controller.rawHeaders)) {
+      controller.rawHeaders = [...controller.rawHeaders, 'content-encoding', KEPT_ENCODED].map((text) =>
+        typeof text === 'string' ? text : String.fromCharCode(...text)
+      );
+    }
+    start?.(controller, statusCode, { ...headers, 'content-encoding': `${declared}, ${KEPT_ENCODED}` }, statusMessage);
+  };
+  return dispatch(options, handler);
+};
+
+/**
+ * Follows the frames of a zstd body, because node:zlib ends such a body as a short success when what
+ * follows a whole frame is no frame, or stops inside the four bytes that start one (RFC 8878 section 3.1).
+ *
+ * @returns a function that takes the bytes as they come, and null at their end, and returns the error of the body
+ */
+function zstdFrames(): (bytes: Uint8Array | null) => Error | null {
+  const sizeOf = { magic: 4, length: 4, header: 1, block: 3 };
+  let part: keyof typeof sizeOf = 'magic';
+  let field: number[] = [];
+  let skip = 0;
+  let checksum = 0;
+
+  return (bytes) => {
+    if (bytes === null) {
+      /* A body that stops anywhere else is reported by node:zlib itself, with the same code. */
+      return part === 'magic' && field.length > 0
+        ? Object.assign(new Error('unexpected end of file'), { code: 'Z_BUF_ERROR' })
+        : null;
+    }
+    for (let at = 0; at < bytes.length; ) {
+      if (skip > 0) {
+        const passed = Math.min(skip, bytes.length - at);
+        skip -= passed;
+        at += passed;
+        continue;
+      }
+      field.push(bytes[at++]!);
+      if (field.length < sizeOf[part]) {
+        continue;
+      }
+      const value = field.reduceRight((sum, byte) => sum * 256 + byte, 0);
+      field = [];
+      if (part === 'magic') {
+        if (value !== 0xfd2fb528 && Math.floor(value / 16) !== 0x184d2a5) {
+          return Object.assign(new Error('Unknown frame descriptor'), { code: 'ZSTD_error_prefix_unknown' });
+        }
+        part = value === 0xfd2fb528 ? 'header' : 'length';
+      } else if (part === 'length') {
+        skip = value;
+        part = 'magic';
+      } else if (part === 'header') {
+        const single = (value & 0x20) !== 0;
+        const contentSize = [single ? 1 : 0, 2, 4, 8][value >> 6]!;
+        skip = (single ? 0 : 1) + [0, 1, 2, 4][value & 3]! + contentSize;
+        checksum = (value & 4) === 0 ? 0 : 4;
+        part = 'block';
+      } else {
+        /* A run-length block holds one byte, whatever its size. */
+        skip = ((value >> 1) & 3) === 1 ? 1 : value >> 3;
+        if ((value & 1) === 1) {
+          skip += checksum;
+          part = 'magic';
+        }
+      }
+    }
+    return null;
+  };
+}
+
+/**
+ * Decodes one coding of a body as it is read. Every member of a gzip body is read, an empty body is
+ * empty content, and a body that stops inside its compressed data fails.
+ *
+ * @param body the encoded body
+ * @param coding the name of the coding, one of {@link DECODERS}
+ * @returns the decoded body; cancelling it cancels the encoded one
+ */
+function decodeStream(body: ReadableStream<Uint8Array>, coding: string): ReadableStream<Uint8Array> {
+  const reader = body.getReader();
+  let decoder: Transform | undefined;
+  let decoded: AsyncIterator<Uint8Array<ArrayBuffer>> | undefined;
+  let lost: { readonly error: unknown } | undefined;
+
+  /* Writes the encoded bytes at the speed the decoder takes them. */
+  const feed = async (target: Transform, first: Uint8Array): Promise<void> => {
+    const check = coding === 'zstd' ? zstdFrames() : (): null => null;
+    try {
+      let chunk: Uint8Array | undefined = first;
+      while (chunk !== undefined && !target.destroyed) {
+        const unknown = check(chunk);
+        if (unknown !== null) {
+          target.destroy(unknown);
+          return;
+        }
+        if (!target.write(chunk)) {
+          await new Promise<void>((resolve) => {
+            const settle = (): void => {
+              target.off('drain', settle).off('close', settle);
+              resolve();
+            };
+            target.on('drain', settle).on('close', settle);
+          });
+        }
+        chunk = (await reader.read()).value;
+      }
+      const cut = check(null);
+      if (cut === null) {
+        target.end();
+      } else {
+        target.destroy(cut);
+      }
+    } catch (error) {
+      lost = { error };
+      target.destroy(new Error('The encoded body could not be read'));
+    }
+  };
+
+  return new ReadableStream<Uint8Array>(
+    {
+      async pull(controller): Promise<void> {
+        if (decoded === undefined) {
+          let first = await reader.read();
+          while (!first.done && first.value.byteLength === 0) {
+            first = await reader.read();
+          }
+          if (first.done) {
+            controller.close();
+            return;
+          }
+          decoder = DECODERS[coding]!(first.value[0]!);
+          /* A failure is raised by the iterator below; without a listener of its own it could end the process. */
+          decoder.on('error', () => undefined);
+          decoded = decoder[Symbol.asyncIterator]() as AsyncIterator<Uint8Array<ArrayBuffer>>;
+          void feed(decoder, first.value);
+        }
+        try {
+          const { done, value } = await decoded.next();
+          if (done) {
+            controller.close();
+          } else {
+            controller.enqueue(new Uint8Array(value.buffer, value.byteOffset, value.byteLength));
+          }
+        } catch (error) {
+          reader.cancel().catch(() => undefined);
+          throw lost === undefined ? (cutShort(error) ?? error) : lost.error;
+        }
+      },
+      async cancel(reason?: unknown): Promise<void> {
+        decoder?.destroy();
+        await reader.cancel(reason);
+      }
+    },
+    { highWaterMark: 0 }
+  );
+}
 
 /**
  * Node.js `ApiClient` transport: the default, resolved via the
  * `#transport` conditional import on Node. Backed by the Fetch API with undici
  * dispatchers for proxy and custom-TLS configuration. All redirect handling,
  * decompression, charset decoding, and header injection live in
- * {@link AbstractApiClient}; this class supplies only the undici dispatcher
- * (and the `zstd` Accept-Encoding token where `node:zlib` provides it).
+ * {@link AbstractApiClient}; this class supplies only the undici dispatcher,
+ * the decoding of compressed bodies (with `zstd`, and its Accept-Encoding
+ * token, where `node:zlib` provides it).
  *
  * Applies transport-level settings from {@link TransportOptions}: TLS
  * verification, custom CA certificates, proxy routing, timeouts, and redirect
@@ -225,7 +422,35 @@ export class DefaultApiClient extends AbstractApiClient {
    * still fails fast at construction); here we simply hand it over.
    */
   protected override prepareDispatcher(): Promise<unknown> {
-    return Promise.resolve(this.dispatcher);
+    const dispatcher = this.dispatcher;
+    /* A runtime that stands in for undici with its own fetch may have no interceptors. */
+    return Promise.resolve(typeof dispatcher?.compose === 'function' ? dispatcher.compose(keepEncoded) : dispatcher);
+  }
+
+  /**
+   * Decodes the body of a response that {@link keepEncoded} marked, and takes the mark off its headers.
+   *
+   * @internal
+   * @param response the response fetch returned
+   * @returns the same response, with its body decoded
+   */
+  protected override received(response: Response): Response {
+    const codings = (response.headers.get('content-encoding') ?? '').split(',').map((coding) => coding.trim());
+    if (codings.pop() !== KEPT_ENCODED) {
+      return response;
+    }
+    const headers = new Headers(response.headers);
+    headers.set('content-encoding', codings.join(', '));
+    /* The last coding was applied last, so it is taken off first. */
+    const body = codings.reduceRight<ReadableStream<Uint8Array> | null>(
+      (encoded, coding) => (encoded === null ? null : decodeStream(encoded, coding.toLowerCase())),
+      response.body
+    );
+    return Object.defineProperties(response, {
+      headers: { value: headers },
+      body: { value: body },
+      arrayBuffer: { value: (): Promise<ArrayBuffer> => new Response(body).arrayBuffer() }
+    });
   }
 
   /**
@@ -270,6 +495,12 @@ export class DefaultApiClient extends AbstractApiClient {
 if ('zstdDecompress' in zlib) {
   AbstractApiClient.zstdDecoder = (buf: Uint8Array, maxOutputLength?: number) =>
     new Promise<Uint8Array>((resolve, reject) => {
+      const check = zstdFrames();
+      const failure = check(buf) ?? check(null);
+      if (failure !== null) {
+        reject(failure);
+        return;
+      }
       (zlib as unknown as {
         zstdDecompress(
           input: Uint8Array,

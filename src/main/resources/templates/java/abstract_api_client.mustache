@@ -36,7 +36,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.zip.GZIPInputStream;
 import java.util.zip.InflaterInputStream;
 import javax.annotation.Nullable;
 import {{invokerPackage}}.errors.NetworkException;
@@ -619,34 +618,398 @@ public abstract class AbstractApiClient implements ApiClient {
         }
     }
 
-    /** Opens the decoder of an encoded body over its wire bytes. */
+    /**
+     * Opens the decoder of an encoded body over its wire bytes. A body that stops inside its
+     * compressed data fails with a {@link java.io.EOFException} and never ends as a short success.
+     */
     static InputStream openDecoder(String encoding, InputStream wire) throws IOException {
-        if ("gzip".equals(encoding) || "x-gzip".equals(encoding)) {
-            return new GZIPInputStream(wire);
-        }
-        if ("deflate".equals(encoding)) {
-            return new InflaterInputStream(wire);
-        }
-        String className =
+        return new DecodedBody(
+                encoding,
                 "br".equals(encoding)
                         ? "org.brotli.dec.BrotliInputStream"
-                        : "com.github.luben.zstd.ZstdInputStream";
-        try {
-            return Class.forName(className)
-                    .asSubclass(InputStream.class)
-                    .getConstructor(InputStream.class)
-                    .newInstance(wire);
-        } catch (java.lang.reflect.InvocationTargetException e) {
-            Throwable cause = e.getCause() != null ? e.getCause() : e;
-            if (cause instanceof IOException io) {
-                throw io;
+                        : "com.github.luben.zstd.ZstdInputStream",
+                wire);
+    }
+
+    /**
+     * The decoded bytes of one compressed body. Its codec reports data that stops early in its own
+     * way, or not at all; here that is always a {@link java.io.EOFException}, and every other
+     * failure of the codec means corrupt data.
+     */
+    static final class DecodedBody extends InputStream {
+        private final String encoding;
+        private final CodecInput wire;
+        private final InputStream codec;
+
+        DecodedBody(String encoding, String className, InputStream wire) throws IOException {
+            this.encoding = encoding;
+            this.wire = "zstd".equals(encoding) ? new ZstdInput(wire) : new CodecInput(wire);
+            this.codec = switch (encoding) {
+                case "gzip", "x-gzip" -> new GzipMembers(this.wire);
+                case "deflate" -> new InflaterInputStream(this.wire);
+                default -> openOptional(className);
+            };
+        }
+
+        /** Opens a codec of an optional library, loaded by reflection. */
+        private InputStream openOptional(String className) throws IOException {
+            try {
+                return Class.forName(className)
+                        .asSubclass(InputStream.class)
+                        .getConstructor(InputStream.class)
+                        .newInstance(wire);
+            } catch (java.lang.reflect.InvocationTargetException e) {
+                Throwable cause = e.getCause() != null ? e.getCause() : e;
+                if (cause instanceof IOException io) {
+                    throw failureOf(io);
+                }
+                throw new IOException("Failed to decode " + encoding + "-encoded response", cause);
+            } catch (ReflectiveOperationException | LinkageError e) {
+                throw new IOException(
+                        "Received a " + encoding + "-encoded response but the " + encoding
+                                + " library is unavailable",
+                        e);
             }
-            throw new IOException("Failed to decode " + encoding + "-encoded response", cause);
-        } catch (ReflectiveOperationException | LinkageError e) {
-            throw new IOException(
-                    "Received a " + encoding + "-encoded response but the " + encoding
-                            + " library is unavailable",
-                    e);
+        }
+
+        @Override
+        public int read() throws IOException {
+            byte[] one = new byte[1];
+            int n = read(one, 0, 1);
+            return n < 0 ? -1 : one[0] & 0xff;
+        }
+
+        @Override
+        public int read(byte[] buffer, int offset, int length) throws IOException {
+            try {
+                return codec.read(buffer, offset, length);
+            } catch (IOException e) {
+                throw failureOf(e);
+            }
+        }
+
+        /**
+         * Brotli has no checksum and no mark of its end, and its decoder reads on past the end of the
+         * data, so a failure once the wire has ended is taken for data that stopped early.
+         */
+        private IOException failureOf(IOException failure) {
+            if ("br".equals(encoding) && wire.ended && !(failure instanceof java.io.EOFException)) {
+                java.io.EOFException cutShort = new java.io.EOFException("Unexpected end of br data");
+                cutShort.initCause(failure);
+                return cutShort;
+            }
+            return failure;
+        }
+
+        @Override
+        public void close() throws IOException {
+            codec.close();
+        }
+    }
+
+    /** The compressed bytes on their way to a codec. It remembers that the wire has ended. */
+    static class CodecInput extends InputStream {
+        private final InputStream in;
+        boolean ended;
+
+        CodecInput(InputStream in) {
+            this.in = in;
+        }
+
+        @Override
+        public final int read() throws IOException {
+            byte[] one = new byte[1];
+            int n = read(one, 0, 1);
+            return n < 0 ? -1 : one[0] & 0xff;
+        }
+
+        @Override
+        public final int read(byte[] buffer, int offset, int length) throws IOException {
+            int n = in.read(buffer, offset, length);
+            if (n < 0) {
+                ended = true;
+                atEnd();
+            } else {
+                passed(buffer, offset, n);
+            }
+            return n;
+        }
+
+        /** Called with the bytes of each read. */
+        void passed(byte[] buffer, int offset, int length) {}
+
+        /** Called when the wire has ended. */
+        void atEnd() throws IOException {}
+
+        @Override
+        public final void close() throws IOException {
+            in.close();
+        }
+    }
+
+    /**
+     * The bytes of a zstd body. A body is any number of frames and skippable frames (RFC 8878), and
+     * the decoder takes a frame that stops within its first bytes for the end of the body. This
+     * follows the bounds of the frames, so a body may end only between two of them.
+     */
+    static final class ZstdInput extends CodecInput {
+        private static final long FRAME_MAGIC = 0xFD2FB528L;
+        private static final long SKIPPABLE_MAGIC = 0x184D2A50L;
+
+        /** What the field that is being collected is. */
+        private enum Field { MAGIC, SKIPPABLE_SIZE, DESCRIPTOR, BLOCK_HEADER, UNKNOWN }
+
+        private Field field = Field.MAGIC;
+        private int fieldLength = 4;
+        private int collected;
+        private long value;
+        private long skip;
+        private boolean checksum;
+
+        ZstdInput(InputStream in) {
+            super(in);
+        }
+
+        @Override
+        void passed(byte[] buffer, int offset, int length) {
+            int at = offset;
+            final int end = offset + length;
+            while (at < end && field != Field.UNKNOWN) {
+                if (skip > 0) {
+                    int skipped = (int) Math.min(skip, end - at);
+                    skip -= skipped;
+                    at += skipped;
+                    continue;
+                }
+                value |= (buffer[at] & 0xffL) << (8 * collected);
+                at++;
+                collected++;
+                if (collected == fieldLength) {
+                    long whole = value;
+                    value = 0;
+                    collected = 0;
+                    take(whole);
+                }
+            }
+        }
+
+        private void take(long whole) {
+            switch (field) {
+                case MAGIC -> {
+                    if (whole == FRAME_MAGIC) {
+                        expect(Field.DESCRIPTOR, 1);
+                    } else if ((whole & 0xFFFFFFF0L) == SKIPPABLE_MAGIC) {
+                        expect(Field.SKIPPABLE_SIZE, 4);
+                    } else {
+                        /* No frame starts here: the decoder reports it. */
+                        field = Field.UNKNOWN;
+                    }
+                }
+                case SKIPPABLE_SIZE -> {
+                    skip = whole;
+                    expect(Field.MAGIC, 4);
+                }
+                case DESCRIPTOR -> {
+                    boolean singleSegment = (whole & 0x20) != 0;
+                    checksum = (whole & 0x04) != 0;
+                    int sizeFlag = (int) (whole >> 6);
+                    int dictionaryFlag = (int) (whole & 0x03);
+                    int sizeBytes = sizeFlag == 0 ? (singleSegment ? 1 : 0) : 1 << sizeFlag;
+                    int dictionaryBytes = dictionaryFlag == 3 ? 4 : dictionaryFlag;
+                    skip = (singleSegment ? 0L : 1L) + dictionaryBytes + sizeBytes;
+                    expect(Field.BLOCK_HEADER, 3);
+                }
+                case BLOCK_HEADER -> {
+                    /* A block of one repeated byte holds that byte alone, whatever its size says. */
+                    skip = ((whole >> 1) & 0x03) == 1 ? 1 : whole >> 3;
+                    if ((whole & 0x01) != 0) {
+                        skip += checksum ? 4 : 0;
+                        expect(Field.MAGIC, 4);
+                    }
+                }
+                default -> {}
+            }
+        }
+
+        private void expect(Field next, int length) {
+            field = next;
+            fieldLength = length;
+        }
+
+        @Override
+        void atEnd() throws IOException {
+            if (field != Field.UNKNOWN && (skip > 0 || collected > 0 || field != Field.MAGIC)) {
+                throw new java.io.EOFException("Unexpected end of zstd data");
+            }
+        }
+    }
+
+    /**
+     * Decodes a gzip body of any number of members (RFC 1952). The JDK's own stream looks for
+     * another member only when bytes are at hand, and takes one that stops within its header for the
+     * end of the body. What follows the last member and starts no other is ignored.
+     */
+    static final class GzipMembers extends InputStream {
+        private final InputStream in;
+        private final java.util.zip.Inflater inflater = new java.util.zip.Inflater(true);
+        private final java.util.zip.CRC32 checksum = new java.util.zip.CRC32();
+        private final byte[] input = new byte[8192];
+        private int position;
+        private int limit;
+        private boolean inMember;
+        private boolean started;
+        private boolean ended;
+
+        GzipMembers(InputStream in) {
+            this.in = in;
+        }
+
+        @Override
+        public int read() throws IOException {
+            byte[] one = new byte[1];
+            int n = read(one, 0, 1);
+            return n < 0 ? -1 : one[0] & 0xff;
+        }
+
+        @Override
+        public int read(byte[] buffer, int offset, int length) throws IOException {
+            if (length == 0) {
+                return 0;
+            }
+            while (!ended) {
+                if (!inMember) {
+                    inMember = openMember();
+                    ended = !inMember;
+                    continue;
+                }
+                int n;
+                try {
+                    n = inflater.inflate(buffer, offset, length);
+                } catch (java.util.zip.DataFormatException e) {
+                    throw corrupt(e.getMessage() == null ? "Invalid gzip data" : e.getMessage());
+                }
+                if (n > 0) {
+                    checksum.update(buffer, offset, n);
+                    return n;
+                }
+                if (inflater.finished()) {
+                    position = limit - inflater.getRemaining();
+                    closeMember();
+                } else if (inflater.needsInput()) {
+                    position = 0;
+                    limit = Math.max(in.read(input, 0, input.length), 0);
+                    if (limit == 0) {
+                        throw cutShort();
+                    }
+                    inflater.setInput(input, 0, limit);
+                } else {
+                    throw corrupt("Invalid gzip data");
+                }
+            }
+            return -1;
+        }
+
+        /** Reads the header of the next member; {@code false} when no other member starts here. */
+        private boolean openMember() throws IOException {
+            checksum.reset();
+            int first = nextByte();
+            int second = first == 0x1f ? nextByte() : -1;
+            if (first == 0x1f && second < 0) {
+                throw cutShort();
+            }
+            if (first != 0x1f || second != 0x8b) {
+                if (started) {
+                    return false;
+                }
+                throw first < 0 ? cutShort() : corrupt("Not in GZIP format");
+            }
+            started = true;
+            if (headerByte() != 8) {
+                throw corrupt("Unsupported compression method");
+            }
+            int flags = headerByte();
+            skipHeader(6);
+            if ((flags & 0x04) != 0) {
+                skipHeader(headerByte() | headerByte() << 8);
+            }
+            for (int text = flags & 0x18; text != 0; text &= text - 1) {
+                /* The name of the file and the comment each end with a zero byte. */
+                int character = headerByte();
+                while (character != 0) {
+                    character = headerByte();
+                }
+            }
+            if ((flags & 0x02) != 0) {
+                long expected = checksum.getValue() & 0xffff;
+                if ((headerByte() | headerByte() << 8) != expected) {
+                    throw corrupt("Corrupt GZIP header");
+                }
+            }
+            checksum.reset();
+            inflater.reset();
+            inflater.setInput(input, position, limit - position);
+            return true;
+        }
+
+        /** Checks the length and the checksum that end a member. */
+        private void closeMember() throws IOException {
+            long expected = checksum.getValue();
+            long written = inflater.getBytesWritten() & 0xffffffffL;
+            if (littleEndian() != expected || littleEndian() != written) {
+                throw corrupt("Corrupt GZIP trailer");
+            }
+            inMember = false;
+        }
+
+        private long littleEndian() throws IOException {
+            long number = 0;
+            for (int shift = 0; shift < 32; shift += 8) {
+                number |= (long) headerByte() << shift;
+            }
+            return number;
+        }
+
+        private void skipHeader(int count) throws IOException {
+            for (int i = 0; i < count; i++) {
+                headerByte();
+            }
+        }
+
+        /** The next byte of a header or a trailer, which must be there; the checksum counts it. */
+        private int headerByte() throws IOException {
+            int next = nextByte();
+            if (next < 0) {
+                throw cutShort();
+            }
+            return next;
+        }
+
+        private int nextByte() throws IOException {
+            if (position == limit) {
+                position = 0;
+                limit = Math.max(in.read(input, 0, input.length), 0);
+                if (limit == 0) {
+                    return -1;
+                }
+            }
+            int next = input[position++] & 0xff;
+            checksum.update(next);
+            return next;
+        }
+
+        private static IOException cutShort() {
+            return new java.io.EOFException("Unexpected end of gzip data");
+        }
+
+        private static IOException corrupt(String message) {
+            return new java.util.zip.ZipException(message);
+        }
+
+        @Override
+        public void close() throws IOException {
+            ended = true;
+            inflater.end();
+            in.close();
         }
     }
 
@@ -892,7 +1255,8 @@ public abstract class AbstractApiClient implements ApiClient {
                 return cancelled;
             }
             IOException wireFailure = wire.failure;
-            if (wireFailure == null && encoding != null) {
+            /* An EOFException of the decoder says that the body stopped inside its compressed data. */
+            if (wireFailure == null && encoding != null && !(failure instanceof java.io.EOFException)) {
                 return new ApiException(
                         status,
                         "Failed to decompress " + encoding + " response body: " + failure,
@@ -1528,6 +1892,7 @@ public abstract class AbstractApiClient implements ApiClient {
      * @param decoders the registered decoders, by lower-case encoding name
      * @param limit    the most decoded bytes to produce; {@link Long#MAX_VALUE} for no limit
      * @return the decompressed body bytes
+     * @throws java.io.EOFException if the body stops inside its compressed data
      */
     static byte[] decompressBody(
             byte[] data,
@@ -1544,7 +1909,8 @@ public abstract class AbstractApiClient implements ApiClient {
             byte[] decoded;
             try {
                 decoded = registered.decode(data);
-            } catch (RuntimeException e) {
+            } catch (RuntimeException | java.io.EOFException e) {
+                /* D205: a registered decoder that fails is the error of a corrupt body. */
                 throw new IOException(e.getMessage(), e);
             }
             if (decoded.length > limit) {
@@ -1553,16 +1919,9 @@ public abstract class AbstractApiClient implements ApiClient {
             return decoded;
         }
         return switch (token) {
-            case "gzip", "x-gzip" -> {
-                try (GZIPInputStream gis =
-                        new GZIPInputStream(new ByteArrayInputStream(data))) {
-                    yield readCapped(gis, limit);
-                }
-            }
-            case "deflate" -> {
-                try (InflaterInputStream iis =
-                        new InflaterInputStream(new ByteArrayInputStream(data))) {
-                    yield readCapped(iis, limit);
+            case "gzip", "x-gzip", "deflate" -> {
+                try (InputStream in = openDecoder(token, new ByteArrayInputStream(data))) {
+                    yield readCapped(in, limit);
                 }
             }
             case "br" -> decodeViaInputStream(data, "br", "org.brotli.dec.BrotliInputStream", limit);
@@ -1631,24 +1990,9 @@ public abstract class AbstractApiClient implements ApiClient {
      */
     static byte[] decodeViaInputStream(byte[] data, String encoding, String className, long limit)
             throws IOException {
-        try {
-            Class<?> codecClass = Class.forName(className);
-            try (InputStream in = (InputStream) codecClass
-                    .getConstructor(InputStream.class)
-                    .newInstance(new ByteArrayInputStream(data))) {
-                return readCapped(in, limit);
-            }
-        } catch (ClassNotFoundException | LinkageError e) {
-            throw new IOException(
-                    "Received a " + encoding + "-encoded response but the " + encoding
-                            + " library is unavailable", e);
-        } catch (java.lang.reflect.InvocationTargetException e) {
-            Throwable cause = e.getCause() != null ? e.getCause() : e;
-            if (cause instanceof IOException io) {
-                throw io;
-            }
-            throw new IOException("Failed to decode " + encoding + "-encoded response", cause);
-        } catch (ReflectiveOperationException e) {
+        try (InputStream in = new DecodedBody(encoding, className, new ByteArrayInputStream(data))) {
+            return readCapped(in, limit);
+        } catch (LinkageError e) {
             throw new IOException(
                     "Received a " + encoding + "-encoded response but the " + encoding
                             + " library is unavailable", e);

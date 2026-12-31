@@ -85,10 +85,10 @@ Why: the JDK client writes U+0080 to U+00FF as `?` over HTTP/1.1 (`Http1Request.
  A control character other than tab (CR, LF, NUL and DEL included) is refused first, with `Invalid value for header '<name>'`. All twelve SDKs refuse the same values (#1102).
 
 ### Cancellation is the platform's interrupt (S7, 2026-11-16)
-Rule: java has no new parameter; a thread interrupt during a request surfaces as `CancellationException` ("The call was cancelled") and is never rewrapped as `NetworkTimeoutException`. D202: the SDK-owned `CancellationToken` on `TransportOptions` cancels every call of the client by interrupting the thread making it; `DefaultApiClient.withClientCancellation` registers the thread for the call and clears an interrupt it caused when the call ends.
+Rule: java has no new parameter; a thread interrupt during a request surfaces as `CancellationException` ("The call was cancelled") and is never rewrapped as `NetworkTimeoutException`. D202: the SDK-owned `CancellationToken` on `TransportOptions` cancels every call of the client by interrupting the thread making it; `DefaultApiClient.withClientCancellation` registers the thread for the call and clears an interrupt it caused when the call ends. Every wait of a call ends the same way: the `InterruptedException` is the cause and the interrupt flag is set again, also while the call waits for a token, for discovery, for a challenge callback or between two polls of the device flow (#1135).
 Why: the interrupt is what Java callers already use; a shared `RequestOptions` wrapper is less natural than the native handle.
-Where: `default_api_client.mustache` (the `InterruptedException` branch builds the `CancellationException`).
-Test: `DefaultApiClientUnitTest`.
+Where: `default_api_client.mustache` (the `InterruptedException` branch builds the `CancellationException`), `oauth2_token_manager.mustache` and `openid_connect_authenticator.mustache` (`lockForCaller`), `challenge_responder.mustache` (`cancelled`), `oauth2_device_authorization_authenticator.mustache` (`waitSeconds`).
+Test: `DefaultApiClientUnitTest`, `OAuth2TokenManagerTest`, `OpenIdConnectAuthenticatorTest`, `BaseApiTest$ChallengeCallbacks`.
 
 ### Parameter order is fixed (S8, 2026-11-16)
 Rule: required parameters, then the server, then the `*Options` object, always, whether or not the operation has security; adding security never moves an argument.
@@ -114,6 +114,10 @@ Rule: a response that is a container of primitives (`Map<String,Integer>`, `List
 Why: container returns bypassed the strict primitive checks in seven SDKs, java among them.
 Where: `object_serializer.mustache`, `base_api.mustache`. Landed in wave 2: the mapper's coercion rules already apply to every container element (see Decisions taken in wave 2).
 Test: `ObjectSerializerTest`, `BaseApiTest`.
+
+### Lists in parameters and text bodies (D47, #1122)
+Rule: an object or a list inside a list parameter is refused in `ValueSerializer.serialize` too, which takes no style. That method is not told the name of the parameter, so its text calls the parameter `value` (`Parameter 'value' has a nested value under '<index>', ...`); `serializeStyled` and `cookiePairs` name the parameter. A scalar body of any `text/*` type is written with `ObjectSerializer.stringify`, the text of a parameter: a date-time with its offset, a duration as `1.500s`, a `BigDecimal` in plain notation, the value of a `SecretString`, and NaN or an infinity is refused before anything is sent.
+Where: `value_serializer.mustache` (`requireScalarItems`), `base_api.mustache`. Test: `ValueSerializerTest`, `BaseApiTest`.
 
 ### Content parameters use the SDK serializer (S2, D50, D80, 2026-11-16)
 Rule: a `content:` parameter is encoded through `ObjectSerializer.serialize` in every location (query, header, path, cookie), the same bytes as the other eleven.
@@ -246,6 +250,10 @@ Rule: an unrecognised response `Content-Encoding` raises (`IOException`, wrapped
 Why: never hand the caller bytes that are still encoded; the removed headers describe a body that no longer exists.
 Where: `default_api_client.mustache`.
 Test: `DefaultApiClientUnitTest`, `DefaultApiClientTest`.
+
+A body that stops inside its compressed data is a `NetworkException` (buffered) or `StreamException` (streamed); a corrupt body keeps the `ApiException` with its status. Every built-in codec runs inside `DecodedBody`, which reports such a body as an `EOFException`, and the callers test for that type. `GzipMembers` replaces `GZIPInputStream`, which takes a second member that stops within its header for the end of the body and looks for one only when `available()` is not zero. `ZstdInput` follows the frame bounds, because `ZstdInputStream` ends quietly when a later frame stops within its first bytes. Brotli has no checksum and `org.brotli:dec` pads the end of the data with zeros, so any `br` failure after the wire ended counts as a body that stopped early.
+
+Text bodies and untyped queries: `BaseApi.isTextType` matches any `text/*` type without case or parameters, and an object or a list under one stays JSON. `ValueSerializer.untypedQueryValue` refuses an object (by its first key) or a nested item (by its index) in the query of `Client.request`, and `prepareCall` checks the default query parameters before a token is fetched.
 
 ### README and package metadata (AGENTS Resolved)
 Rule: `Version` is `{{artifactVersion}}`, not the empty `{{packageVersion}}`; the decimal caveat says `BigDecimal` is precision-preserving and limits the IEEE-754 loss warning to `format: float` and `double`; `artifactId` defaults to the invoker package's last segment plus `-client`.
@@ -384,8 +392,6 @@ These java gaps are known:
 - `refreshUrl` keeps its position in the public OAuth2 constructors; moving it breaks positional callers.
 - A raw `format: binary` request body is a `BodySource`, not `InputStream` or `byte[]`; a multipart file part is a `BodySource` too; a binary response is `ByteStream` (see "Streaming: binary responses" and "Streaming: uploads").
 - Models named like a `java.lang` type or an imported type are prefixed `Model`; other collisions with SDK type names are unguarded (D45, open).
-- Object-valued query and header parameters are unsupported (D47, parked).
-- `BigDecimal` is written with `toString`, so a value such as `1E+3` may appear in exponent notation; `WRITE_BIGDECIMAL_AS_PLAIN` is not enabled (D83 proposed it).
 - The `FormattingSpec` and static-analysis specs do not gate tests as strictly as sources: SpotBugs does not run over generated tests (about 140 findings), javadoc with `failOnWarnings` and the OpenRewrite recipe are in the pom but run by no spec.
 - OAuth2 authenticator repr field sets and the per-model oneOf/anyOf no-match wording differ from other languages; not harmonised.
 

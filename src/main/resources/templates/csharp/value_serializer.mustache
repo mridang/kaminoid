@@ -704,8 +704,50 @@ internal static class ValueSerializer
         return texts;
     }
 
-    /* Whether a value is written as a JSON object or array. */
-    private static bool IsNested(object value)
+    /// <summary>
+    /// The text of a query value that no schema describes, or one text per item of a list, without
+    /// the null ones.
+    /// </summary>
+    /// <param name="paramName">The parameter name, for the error of a value that has no form.</param>
+    /// <param name="value">The value, which may be null.</param>
+    /// <returns>The text, the texts of a list, or null for a null value.</returns>
+    /// <exception cref="SerializationException">When the value is an object, or an item is an object or a list.</exception>
+    public static object? QueryValue(string paramName, object? value)
+    {
+        if (value is null)
+        {
+            return null;
+        }
+        /* A JsonObject is a sequence of pairs, but it is an object and not a list. */
+        IList? list = value is System.Text.Json.Nodes.JsonObject ? null : AsArray(value);
+        if (list is not null)
+        {
+            return ItemTexts(paramName, list).Where((_, index) => list[index] is not null).ToList();
+        }
+        if (IsNested(value))
+        {
+            using System.Text.Json.JsonDocument document =
+                System.Text.Json.JsonDocument.Parse(FieldSerializer.Serialize(value));
+            if (document.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object)
+            {
+                /* The error names the first property. */
+                throw NestedValue(
+                    paramName, document.RootElement.EnumerateObject().Select(property => property.Name).FirstOrDefault(""));
+            }
+            /* A list in a JsonElement or in a union is a list like any other. */
+            return QueryValue(paramName, document.RootElement.EnumerateArray().Select(item => item.ValueKind switch
+            {
+                System.Text.Json.JsonValueKind.Null => null,
+                System.Text.Json.JsonValueKind.Object or System.Text.Json.JsonValueKind.Array => item,
+                System.Text.Json.JsonValueKind.String => item.GetString(),
+                _ => (object?)item.GetRawText(),
+            }).ToList());
+        }
+        return ObjectSerializer.Stringify(value);
+    }
+
+    /// <summary>Whether a value is written as a JSON object or array.</summary>
+    public static bool IsNested(object value)
     {
         if (value is System.Text.Json.JsonElement element)
         {
@@ -726,11 +768,12 @@ internal static class ValueSerializer
             is System.Text.Json.JsonValueKind.Object or System.Text.Json.JsonValueKind.Array;
     }
 
-    /* The error of a parameter value that holds an object or an array, which no style can write (D47). */
+    /* The error of a parameter value that holds an object or an array, which no style can write (D47).
+     * A value whose parameter name is not known is called 'value'. */
     private static SerializationException NestedValue(string paramName, string key)
     {
         return new SerializationException(
-            $"Parameter '{paramName}' has a nested value under '{key}', which cannot be written in this style");
+            $"Parameter '{(paramName.Length == 0 ? "value" : paramName)}' has a nested value under '{key}', which cannot be written in this style");
     }
 
     /* A generated model (never an enum) is an object-valued parameter. Its

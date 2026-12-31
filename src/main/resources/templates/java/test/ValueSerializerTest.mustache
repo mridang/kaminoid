@@ -1505,6 +1505,14 @@ class ValueSerializerTest {
             }
             assertEquals(expected, assertThrows(SerializationException.class,
                     () -> ValueSerializer.cookiePairs("filter", list[0], false)).getMessage());
+            /* The writer that takes no style is not told the name of the parameter. */
+            for (String[] unstyled : new String[][] {
+                    {"query", null}, {"query", "multi"}, {"query", "csv"}, {"query", "pipes"},
+                    {"path", null}, {"header", null}}) {
+                assertEquals("Parameter 'value' has a nested value under '" + list[1] + "', which cannot be written in this style",
+                        assertThrows(SerializationException.class,
+                                () -> ValueSerializer.serialize(list[0], unstyled[0], "array", unstyled[1])).getMessage());
+            }
         }
     }
 

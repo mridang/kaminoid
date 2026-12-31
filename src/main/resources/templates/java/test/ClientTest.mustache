@@ -880,6 +880,37 @@ class ClientTest {
     }
 
     @Test
+    @DisplayName("an object in the query of a request is refused before anything is sent")
+    void anObjectInTheQueryOfARequestIsRefusedBeforeAnythingIsSent() throws Exception {
+        Object[][] rows = {
+            {java.util.Map.of("key", "value"), "key"},
+            {List.of("plain", java.util.Map.of("key", "value")), "1"},
+            {List.of(List.of("inner")), "0"},
+        };
+        try (RequestServer server = new RequestServer()) {
+            for (Object[] row : rows) {
+                java.util.Map<String, Object> query = java.util.Map.of("filter", row[0]);
+                String expected = "Parameter 'filter' has a nested value under '" + row[1]
+                        + "', which cannot be written in this style";
+
+                {{invokerPackage}}.errors.SerializationException given = assertThrows(
+                        {{invokerPackage}}.errors.SerializationException.class,
+                        () -> server.client().request("GET", "/items", query, null, null, null));
+                assertEquals(expected, given.getMessage());
+
+                try ({{clientClassName}} client =
+                        {{clientClassName}}.builder(server.url()).defaultQueryParams(query).build()) {
+                    {{invokerPackage}}.errors.SerializationException preset = assertThrows(
+                            {{invokerPackage}}.errors.SerializationException.class,
+                            () -> client.request("GET", "/items", null, null, null, null));
+                    assertEquals(expected, preset.getMessage());
+                }
+            }
+            assertEquals(0, server.count.get());
+        }
+    }
+
+    @Test
     @DisplayName("the request method reports the call to the call hook with the operation id request and the path as the URL template")
     void theRequestMethodReportsTheCallToTheCallHookWithTheOperationIdRequestAndThePathAsTheUrlTemplate() throws Exception {
         try (RequestServer server = new RequestServer()) {

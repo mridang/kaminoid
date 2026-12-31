@@ -55,7 +55,7 @@ The library target uses Foundation and the `Logging` product of swift-log, an in
 | `swift-nio-ssl` | from 2.27.0 | Test only: TLS for that loopback server (already built for testcontainers-swift) |
 | `swift-docc-plugin` | from 1.3.0 | Building documentation; in the manifest only when `SWIFT_SDK_DOCS` is set, which `make docs` does |
 
-Response bodies are decoded by `URLSession`, with a bundled inflater for gzip and deflate on Linux.
+Response bodies are decoded by `URLSession`. On the Apple platforms the SDK inflates a gzip body that `URLSession` left encoded.
 
 ## Options
 
@@ -134,7 +134,10 @@ The twelve generators register these options once and read them the same way (D1
 - **Decoded bodies.** The headers of a response whose body was decoded hold neither `Content-Encoding` nor `Content-Length`, on a buffered and on a streamed call.
 - **CA file.** `caCertPath` refuses, when the client is built, a file that holds no certificate and a bundle with one damaged certificate block. The error names the reason.
 - **Timeouts.** A call that used up its timeout throws `NetworkTimeoutException` with the message `Request timed out after <n> ms`.
+- **List and map bodies.** A JSON body that is itself a `Duration`, a calendar date, a time of day or a `UUID`, or a list or map of them, is written and read in the same wire form as a model property: `["1.500s"]`, `["2024-01-15"]`. The variant that a union holds is written the same way.
+- **Untyped query values.** An object, or a list that holds an object or a list, in the `query` of `request` or in the default query parameters is refused with `SerializationException` before anything is sent.
 - **Path of a decode error.** When a body fails to decode inside a nested value, the `message` and the `errorDescription` of the `SerializationException` end with the path of the property, such as `(at items[2].price)`. The `cause` is still the error the decoder raised (D452).
+- **Text bodies.** A body whose media type is any `text/*` type, whatever its casing and parameters, is written in the same canonical text as a parameter, without quotes (an object or a list stays JSON): `true`, `1.0`, a date-time as `2024-01-15T10:30:00.000+00:00`, a `Duration` as `1.500s` and an `ExactDecimal` in plain notation. A number that is not finite, or a duration out of range, is refused with `SerializationException` before anything is sent.
 - A buffered call advertises `gzip, deflate` and then each registered content decoder (D205); a stream call asks for the identity encoding. `URLSession` decodes.
 - Initialisms are upper case (`URL`, `ID`, `HTTP`).
 - Models have a `copy(...)` method instead of a builder. For an optional property the argument is double optional, so `.some(nil)` clears it and a bare `nil` keeps it.
@@ -257,12 +260,13 @@ The generated test suite round-trips every model in the specification (D220). Ea
 - On Linux there is no proxy support and no CA pinning (D290). A proxy, `caCertPath` or `verifySsl(false)` throws a `ConfigurationException` whose message names the way out: the `https_proxy` and `http_proxy` environment variables, which libcurl reads, the `URLSessionCertificateAuthorityInfoFile` environment variable for a process-wide CA bundle (the value `INSECURE_SSL_NO_VERIFY` turns verification off), or your own `ApiClient` on AsyncHTTPClient. SOCKS proxies are rejected on every platform.
 - The redirect rules are the SDK's on every platform. On Linux, `URLSession` sends no body on a redirect it follows, so a 307 or 308 that keeps its method and has a body is sent again by the SDK itself. It also reads the whole body of a redirect response before the redirect is followed, so a server that never ends such a body delays the next request.
 - On Linux a 3xx answer whose `Location` is absent, empty or unusable comes back with an empty body, because swift-corelibs-foundation drops the body of a redirect it does not follow (#1134). The status and the one request are the same as on the other platforms.
+- On Linux libcurl decodes a compressed body and does not report one that stops inside its compressed data when the connection delivered every byte it promised, so such a body ends as a short success. A body cut off by a lost connection raises `NetworkException` on every platform, and a gzip body that the SDK inflates itself on the Apple platforms raises it in both cases.
 - On Linux a gzip body of several members fails the call with a `NetworkException`, because libcurl decodes the body before the SDK sees it and refuses the bytes after the first member (#1137). On the Apple platforms every member is read.
 - On Linux a repeated response header other than `Set-Cookie` arrives as one comma-joined string, which is what RFC 9110 5.3 makes equal to the separate lines. The SDK splits `Set-Cookie` itself.
 - The library builds for macOS 13, iOS 16, tvOS 16 and watchOS 9 and on Linux. The generated tests need Docker through testcontainers-swift, which does not compile for iOS, tvOS or watchOS: the manifest adds that product to the test target on macOS, Linux and Windows only, and the suites that start containers carry `.enabled(if: containersSupported)`, so on the other platforms they are skipped (not removed) while every other test still builds and runs, and the library target builds on iOS. The tests build and run with the Swift 6.1 toolchain or newer (`#expect(throws:)` returning the error needs Swift Testing 6.1). A model named like an Objective-C runtime type (`Category`, `Protocol`, `Method`, `Selector`, `Ivar`) is aliased in the tests, because Foundation re-exports those types on the Apple platforms.
 - `format: decimal` is `ExactDecimal`, which holds up to 38 significant digits; a bare `type: number` is `Double` and loses exactness.
 - Query, form and multipart parameters are held in dictionaries, so their wire order is not the order in the spec.
-- A body with a declared charset other than UTF-8 (such as `windows-1252` or `shift_jis`) can decode incorrectly. A charset the platform does not know is read as UTF-8, with U+FFFD for each byte that is not valid UTF-8 (D91).
+- **Charsets.** A text body is decoded with its declared charset, such as `windows-1252` or `shift_jis`. A charset the platform does not know is read as UTF-8, with U+FFFD for each byte that is not valid UTF-8 (D91).
 - An unknown enum value throws when decoding.
 - An optional nullable property cannot tell an absent key from an explicit `null`.
 - `allOf` with a discriminator is not implemented yet.

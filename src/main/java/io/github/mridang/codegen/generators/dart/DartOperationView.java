@@ -18,6 +18,7 @@ import java.util.Objects;
 import javax.annotation.Nullable;
 import org.openapitools.codegen.CodegenOperation;
 import org.openapitools.codegen.CodegenParameter;
+import org.openapitools.codegen.CodegenProperty;
 
 /**
  * What the Dart api templates print for one operation. The templates are logicless: every choice is made
@@ -696,10 +697,46 @@ public final class DartOperationView {
         return out;
     }
 
-    /** The name of the body argument, when the body is one argument (an ordered multipart body is not, D287). */
+    /**
+     * The request body expression, when the body is one argument (an ordered multipart body is not, D287). Dart has
+     * no type for a date alone, so the dates of a {@code format: date} body are written by {@code datesOfBody}. A
+     * {@code Decimal} does not say that its schema is a string, so those of such a body are written by
+     * {@code decimalTextsOfBody} (D96).
+     */
     public List<String> bodyNames() {
-        return !op.getHasFormParams() && op.bodyParam != null && !PositionalParts.isOrdered(op.bodyParam)
-                ? List.of(op.bodyParam.paramName) : List.of();
+        if (op.getHasFormParams() || op.bodyParam == null || PositionalParts.isOrdered(op.bodyParam)) {
+            return List.of();
+        }
+        final String name = op.bodyParam.paramName;
+        if (holdsDates(op.bodyParam)) {
+            return List.of("datesOfBody(" + name + ")");
+        }
+        return List.of(holdsStringDecimals(op.bodyParam) ? "decimalTextsOfBody(" + name + ")" : name);
+    }
+
+    /** Whether the body is a date, or a list or a map whose innermost items are dates. */
+    private static boolean holdsDates(final CodegenParameter body) {
+        final CodegenProperty leaf = bodyLeaf(body);
+        return body.isDate || (leaf != null && leaf.isDate);
+    }
+
+    /** Whether the body is a {@code type: string} decimal, or a list or a map whose innermost items are. */
+    private static boolean holdsStringDecimals(final CodegenParameter body) {
+        final CodegenProperty leaf = bodyLeaf(body);
+        if (leaf != null) {
+            return "Decimal".equals(leaf.dataType) && "string".equals(leaf.openApiType);
+        }
+        return "Decimal".equals(body.dataType) && !body.isNumber;
+    }
+
+    /** The innermost item of a list or map body, or {@code null} for any other body. */
+    @Nullable
+    private static CodegenProperty bodyLeaf(final CodegenParameter body) {
+        CodegenProperty leaf = body.items == null ? body.additionalProperties : body.items;
+        while (leaf != null && leaf.items != null) {
+            leaf = leaf.items;
+        }
+        return leaf;
     }
 
     /**

@@ -19,7 +19,7 @@ Types are the typespecs that appear in the generated modules.
 | `string` / `time` | `Time.t()` | |
 | `string` / `duration` | `Duration.t()` | The wire form is the protobuf-JSON string such as `"3600s"`, not ISO 8601. |
 | `string` / `uuid` | `String.t()` | Neither Elixir nor Erlang has a UUID type. Written in lower case and validated when sent as a parameter. |
-| `string` / `byte` | `binary()` | Base64 with `Base`. |
+| `string` / `byte` | `binary()` | Base64 with `Base`, also in a JSON request body that is itself bytes, or a list or map of them. |
 | `string` / `binary`, file bodies | `BodySource` for a raw binary request body (a multipart file part is one too); `ByteStream` (an `Enumerable` of binaries) for a response | The response body is read as you consume it, and a raw upload is sent as it is read, see Streaming. |
 | `string` / `uri` | `String.t()` | Checked as an absolute URI on decode. Not `URI.t()`, because `URI.to_string/1` lowercases the scheme and drops a default port, and `URI.new/1` refuses a square bracket in a path, so the text would not round-trip (D146). |
 | `integer` (any format) | `integer()` | BEAM integers are unbounded. A model field or additional property declared `int32` is range checked on decode; `int64` and an integer with no format are not. |
@@ -138,7 +138,10 @@ The twelve generators register these options once and read them the same way (D1
 - A CA file is checked block by block when the client is built, and one damaged certificate refuses the whole file, also beside a good one. A file that holds PEM blocks but no certificate gives the reason `no X.509 certificate found in a PEM block`.
 - A proxy URL without a port means port 80 for `http` and 443 for `https`. The proxy is used for every request, whatever `no_proxy` says.
 - When one set of headers holds a name in two spellings, one header is sent, and its value is the one whose spelling sorts last (`authorization` wins over `Authorization`). A later set still replaces an earlier one (D21).
-- A gzip body of several members is decoded to the content of all of them, and bytes after the last member are ignored.
+- A gzip body of several members is decoded to the content of all of them, and bytes after the last member are ignored. A gzip or deflate body that stops before the end of its compressed data raises the network error with status 0 (D1155): `NetworkException` from a buffered call, `StreamException` from a stream. So does a buffered br or zstd body. A body that does not match its encoding is an `ApiException` with the real status.
+- A zstd body of several frames is decoded to the content of all of them, and a skippable frame (RFC 8878) holds no content.
+- A request body of a `text/*` type is sent as its text, not as a JSON string, whatever the casing and parameters of the type (`Text/Plain`, `text/csv; header=absent`). A number, a boolean, a date, a duration and a decimal are written in their canonical text. An object or a list under a text type other than `text/plain` stays JSON.
+- A value of the `query` of `request` and of `default_query_params` is a string, a number, a boolean or a list of those. An object, or a list that holds an object or a list, raises `SerializationException` before anything is sent, a token request included (D47).
 - When the body of an error answer to a streamed call breaks, the typed error of the status carries the bytes that arrived. When the call is cancelled during that read, the cancellation is raised.
 - `inspect/1` of the transport options leaves out the cancellation token.
 - The SDK ships no OpenTelemetry adapter. The traces API is stable, but the metrics API lives in `opentelemetry_api_experimental` and is not, so the identical span, count and histogram promise is met by a recipe, a `TelemetryCallHook` module the README shows. The README prints it from the partial `call_hook_recipe.mustache`, and `test/call_hook_recipe_test.exs` includes the same partial, so the text a user copies is the text under test. `TraceContextUtil` still injects the propagated trace context before `start`; the recipe injects it again for the client span, and its value replaces the first.

@@ -32,6 +32,7 @@ use {{invokerPackage}}\CallInfo;
 use {{invokerPackage}}\CallObserver;
 use {{invokerPackage}}\CallOutcome;
 use {{invokerPackage}}\SystemClock;
+use {{invokerPackage}}\ObjectSerializer;
 use {{invokerPackage}}\ValueSerializer;
 use {{invokerPackage}}\OpenTelemetryCallHook;
 use {{invokerPackage}}\Errors\ClientException;
@@ -1569,12 +1570,98 @@ test('a form-urlencoded body encodes a space as a plus sign and never as percent
 });
 
 test('a number and a boolean sent as text/plain are written in their canonical text', function (): void {
-    foreach ([[1.0, '1.0'], [42, '42'], [true, 'true']] as [$body, $text]) {
+    foreach ([
+        [1.0, '1.0'],
+        [42, '42'],
+        [true, 'true'],
+        [false, 'false'],
+        [\Brick\Math\BigDecimal::of('1.25E+3'), '1250'],
+        [new \DateTimeImmutable('2024-01-15T10:00:00+00:00'), '2024-01-15T10:00:00.000+00:00'],
+        [new \DateInterval('PT1M30S'), '90s'],
+    ] as [$body, $text]) {
         $client = new CapturingApiClient();
         $testApi = new TestableApi($client, new Configuration('http://localhost'));
         $testApi->call('POST', '/test/echo', [], [], $body, ['application/json'], 'text/plain', null);
         expect($client->capturedBody)->toBe($text);
     }
+
+    foreach ([NAN, INF, -INF] as $number) {
+        $client = new CapturingApiClient();
+        $testApi = new TestableApi($client, new Configuration('http://localhost'));
+        expect(fn (): mixed => $testApi->call('POST', '/test/echo', [], [], $number, ['application/json'], 'text/plain', null))
+            ->toThrow(\{{invokerPackage}}\Errors\SerializationException::class);
+        expect($client->capturedUrl)->toBe('');
+    }
+});
+
+test('a string body of a text type is sent as its text whatever the casing and parameters of the type', function (): void {
+    foreach (['text/plain; charset=utf-8', 'Text/Plain', 'text/csv'] as $type) {
+        $client = new CapturingApiClient();
+        $testApi = new TestableApi($client, new Configuration('http://localhost'));
+        $testApi->call('POST', '/test/echo', [], [], 'hello', ['application/json'], $type, null);
+        expect($client->capturedBody)->toBe('hello', $type);
+    }
+});
+
+test('a request body that is a list or map of durations decimals or bytes is written in the canonical forms', function (): void {
+    $duration = new \DateInterval('PT1M30S');
+    $decimal = \Brick\Math\BigDecimal::of('1.10');
+    $bytes = "\xFF\x00a";
+    $json = 'application/json';
+    foreach ([
+        [new \Ds\Vector([$duration]), '["90s"]'],
+        [new \Ds\Map(['one' => $duration]), '{"one":"90s"}'],
+        [new \Ds\Vector([$decimal]), '[1.10]'],
+        [new \Ds\Map(['one' => $decimal]), '{"one":1.10}'],
+        /* Bytes are a PHP string, so a generated operation converts such a body before the call. */
+        [ValueSerializer::bytesOfBody(new \Ds\Vector([$bytes]), $json), '["/wBh"]'],
+        [ValueSerializer::bytesOfBody(new \Ds\Map(['one' => $bytes]), $json), '{"one":"/wBh"}'],
+        [ValueSerializer::bytesOfBody(new \Ds\Vector([new \Ds\Vector([$bytes])]), $json), '[["/wBh"]]'],
+        [ValueSerializer::bytesOfBody(new \Ds\Vector(), $json), '[]'],
+        [ValueSerializer::bytesOfBody($bytes, $json), '"/wBh"'],
+    ] as [$body, $text]) {
+        $client = new CapturingApiClient();
+        $testApi = new TestableApi($client, new Configuration('http://localhost'));
+        $testApi->call('POST', '/test/echo', [], [], $body, [$json], $json, null);
+        expect($client->capturedBody)->toBe($text);
+    }
+    expect(ValueSerializer::bytesOfBody($bytes, 'application/octet-stream'))->toBe($bytes);
+
+    /* A response of the same form is read back to the same values. */
+    $read = ObjectSerializer::deserialize('["/wBh"]', '\Ds\Vector<byte>');
+    \assert($read instanceof \Ds\Vector);
+    expect($read->toArray())->toBe([$bytes]);
+    $read = ObjectSerializer::deserialize('{"one":1.10}', '\Ds\Map<string, \Brick\Math\BigDecimal>');
+    \assert($read instanceof \Ds\Map);
+    expect(ObjectSerializer::stringify($read->get('one')))->toBe('1.10');
+    $read = ObjectSerializer::deserialize('["90s"]', '\Ds\Vector<\DateInterval>');
+    \assert($read instanceof \Ds\Vector);
+    expect(ObjectSerializer::stringify($read->get(0)))->toBe('90s');
+});
+
+test('a request body of dates is written as dates without a time', function (): void {
+    $date = new \DateTime('2024-01-15T10:30:00+00:00');
+    foreach ([
+        [$date, '"2024-01-15"'],
+        [new \Ds\Vector([$date, null]), '["2024-01-15",null]'],
+        [new \Ds\Set([$date]), '["2024-01-15"]'],
+        [new \Ds\Map(['one' => $date]), '{"one":"2024-01-15"}'],
+        [new \Ds\Map(['one' => new \Ds\Vector([$date])]), '{"one":["2024-01-15"]}'],
+    ] as [$body, $text]) {
+        $client = new CapturingApiClient();
+        $testApi = new TestableApi($client, new Configuration('http://localhost'));
+        /* A date and a date-time are one PHP type, so a generated operation converts such a body before the call. */
+        $converted = ValueSerializer::datesOfBody($body);
+        $testApi->call('POST', '/test/echo', [], [], $converted, ['application/json'], 'application/json', null);
+        expect($client->capturedBody)->toBe($text);
+    }
+
+    /* A response of dates is read back as its days, and one with a time is refused. */
+    $read = ObjectSerializer::deserialize('["2024-01-15"]', '\Ds\Vector<date>');
+    \assert($read instanceof \Ds\Vector);
+    expect(ValueSerializer::formatDateOnly($read->toArray()))->toBe(['2024-01-15']);
+    expect(fn (): mixed => ObjectSerializer::deserialize('"2024-01-15T10:30:00Z"', 'date'))
+        ->toThrow(SerializationException::class);
 });
 
 test('a form urlencoded body keeps only the unreserved set literal and escapes the rest', function (): void {

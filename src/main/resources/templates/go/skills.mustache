@@ -367,6 +367,7 @@ Every failure the SDK produces satisfies the `{{rootErrorClassName}}` interface,
       - `GatewayTimeoutException` (504)
     - `NetworkException` (no HTTP response, status 0)
       - `NetworkTimeoutException` (the request timed out, status 0)
+    - `ResponseTooLargeException` (a buffered body passed `MaxResponseBytes`)
 
 {{#goDocs.firstApis}}
 ```go file

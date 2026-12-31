@@ -271,6 +271,7 @@ Every error the SDK raises derives from `{{rootErrorClassName}}`, so one `catch 
       - `GatewayTimeoutException` (504)
     - `NetworkException` (no HTTP response, status 0)
       - `NetworkTimeoutException` (the request timed out, status 0)
+    - `ResponseTooLargeException` (a buffered body passed `MaxResponseBytes`)
   - `SerializationException` (a request or response body that cannot be encoded or decoded)
   - `OAuth2ServerException` (the token endpoint answered with an OAuth2 error)
   - `OAuth2TokenException` (the token endpoint answered with an unusable body)

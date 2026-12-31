@@ -495,7 +495,7 @@ public class BaseApi: @unchecked Sendable {
     private static func presentQuery(_ query: [String: AnyCodable]) throws -> OrderedParams<Any?> {
         var present = OrderedParams<Any?>()
         for name in query.keys.sorted() {
-            if let value = try requestQueryValue(query[name]) {
+            if let value = try requestQueryValue(name, query[name]) {
                 present[name] = value
             }
         }
@@ -522,9 +522,13 @@ public class BaseApi: @unchecked Sendable {
 
     /// A query value of ``invokeRequest(method:path:query:headers:body:options:)`` as the query
     /// builder takes it: the text of a string, number or boolean, a list of those
-    /// (the key repeats), or nil for a null value, which is left out.
-    private static func requestQueryValue(_ raw: AnyCodable?) throws -> Any? {
+    /// (the key repeats), or nil for a null value, which is left out. A query has no
+    /// text for an object or a nested list, so either throws ``SerializationException``.
+    private static func requestQueryValue(_ name: String, _ raw: AnyCodable?) throws -> Any? {
         guard let raw = raw, !(raw.value is NSNull) else { return nil }
+        if let failure = ValueSerializer.nestedQueryValue(raw.value, of: name) {
+            throw failure
+        }
         if let items = raw.value as? [Any] {
             return try items.compactMap { item -> String? in
                 let inner = (item as? AnyCodable)?.value ?? item
@@ -570,7 +574,7 @@ public class BaseApi: @unchecked Sendable {
         let media = contentType.lowercased()
         let notJson = rawBody || body is BodySource || media.hasPrefix("multipart/")
             || media.hasPrefix("image/") || media == "application/octet-stream"
-            || media == "text/plain" || media == "application/x-www-form-urlencoded"
+            || isTextMediaType(contentType) || media == "application/x-www-form-urlencoded"
         guard !notJson, let data = try serializeBody(body, contentType: contentType) else {
             throw ConfigurationException.invalidRequest("{{{undocumented.rawBodyMessage}}}")
         }
@@ -1781,6 +1785,12 @@ public class BaseApi: @unchecked Sendable {
         return parts.joined(separator: "&")
     }
 
+    /// Whether a request media type is a `text/*` type, whatever its casing and
+    /// parameters. A body of one is sent as its text and never as quoted JSON.
+    static func isTextMediaType(_ contentType: String) -> Bool {
+        return contentType.trimmingCharacters(in: .whitespaces).lowercased().hasPrefix("text/")
+    }
+
     /// Serialize a request body according to its content type.
     ///
     /// - Parameters:
@@ -1815,8 +1825,13 @@ public class BaseApi: @unchecked Sendable {
             }
         }
 
-        if contentType == "text/plain" {
-            return "\(body)".data(using: .utf8)
+        if isTextMediaType(contentType), !ValueSerializer.isNested(body) {
+            /* The canonical text of a parameter: a date with its offset, a decimal in plain notation, and
+               a number that is not finite is refused. An object or a list has no text, so it stays JSON. */
+            if let failure = ValueSerializer.nonFiniteNumber(body) {
+                throw failure
+            }
+            return Data(try ObjectSerializer.stringify(body).utf8)
         }
 
         if contentType == "application/x-www-form-urlencoded" {

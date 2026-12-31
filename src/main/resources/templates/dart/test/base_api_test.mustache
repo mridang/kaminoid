@@ -15,9 +15,9 @@ import 'package:{{packageName}}/src/value_serializer.dart' show serializeStyled,
 
 import 'fake_clock.dart';
 import 'package:{{packageName}}/src/body_source.dart' show multipartBody;
-import 'package:{{packageName}}/src/object_serializer.dart' show deserialize, deserializeRaw;
+import 'package:{{packageName}}/src/object_serializer.dart' show deserialize, deserializeRaw, wireJson;
 import 'package:{{packageName}}/src/retry_after.dart';
-import 'package:{{packageName}}/src/value_serializer.dart' show AllowReservedValue, EncodedPart, ExplodedObject, NestedEncoding, OrderedParts, maybeAllowReserved, serializeStyled;
+import 'package:{{packageName}}/src/value_serializer.dart' show AllowReservedValue, EncodedPart, ExplodedObject, NestedEncoding, OrderedParts, datesOfBody, decimalTextsOfBody, maybeAllowReserved, serializeStyled;
 
 import 'testcontainers_helper.dart';
 
@@ -9384,7 +9384,7 @@ void main() {
       await allRefused.future;
       cancellation.cancel();
 
-      await expectLater(cancelled, throwsA(isA<CancelledException>()));
+      await expectLater(cancelled, throwsA(_cancelled));
       gate.complete();
       expect((await other).statusCode, equals(200));
     });
@@ -9502,7 +9502,15 @@ void main() {
 
   group('bodies, headers and redirects of a request', () {
     test('a number and a boolean sent as text/plain are written in their canonical text', () async {
-      for (final (body, text) in const <(Object, String)>[(1.0, '1.0'), (42, '42'), (true, 'true')]) {
+      final cases = <(Object, String)>[
+        (1.0, '1.0'),
+        (42, '42'),
+        (true, 'true'),
+        (DateTime.utc(2024, 1, 15, 10, 30), '2024-01-15T10:30:00.000+00:00'),
+        (const Duration(milliseconds: 1500), '1.500s'),
+        (Decimal.parse('1.25E+3'), '1250'),
+      ];
+      for (final (body, text) in cases) {
         final client = _BodyCapturingApiClient();
 
         await _RecordingApi(client).invokeApi(
@@ -9513,6 +9521,23 @@ void main() {
         );
 
         expect(client.capturedBody, equals(text));
+      }
+
+      for (final number in [double.nan, double.infinity, double.negativeInfinity]) {
+        final client = _BodyCapturingApiClient();
+
+        await expectLater(
+          _RecordingApi(client).invokeApi(
+            method: 'POST',
+            path: '/test/echo',
+            body: number,
+            contentType: 'text/plain',
+          ),
+          throwsA(isA<SerializationException>()),
+          reason: '$number',
+        );
+
+        expect(client.capturedBody, isEmpty, reason: 'nothing is sent for $number');
       }
     });
 
@@ -9527,6 +9552,91 @@ void main() {
       );
 
       expect(client.capturedBody, equals('42'));
+    });
+
+    /* The text of a request body as it is sent. */
+    Future<String> written(Object? body, String contentType) async {
+      final client = _BodyCapturingApiClient();
+      await _RecordingApi(client).invokeApi(
+        method: 'POST',
+        path: '/x',
+        body: body,
+        contentType: contentType,
+      );
+      return client.capturedBody;
+    }
+
+    test('a string body of a text type is sent as its text whatever the casing and parameters of the type', () async {
+      for (final type in ['text/plain; charset=utf-8', 'Text/Plain', 'text/csv']) {
+        expect(await written('hello', type), equals('hello'), reason: type);
+        expect(await written(1.0, type), equals('1.0'), reason: type);
+        await expectLater(written(double.nan, type), throwsA(isA<SerializationException>()), reason: type);
+      }
+      expect(await written('hello', 'application/json'), equals('"hello"'));
+    });
+
+    test('an object in the query of a request is refused before anything is sent', () async {
+      const refusals = <(Object, String)>[
+        ({'city': 'Paris'}, 'city'),
+        ([{'city': 'Paris'}], '0'),
+        (['plain', ['inner']], '1'),
+      ];
+      for (final (value, key) in refusals) {
+        final refused = throwsA(isA<SerializationException>().having((e) => e.message, 'message',
+            equals("Parameter 'filter' has a nested value under '$key', which cannot be written in this style")));
+
+        final own = _CapturingApiClient();
+        await expectLater(
+          _RecordingApi(own).invokeRequest(method: 'GET', path: '/x', query: {'filter': value}),
+          refused,
+          reason: 'the query of the request: $value',
+        );
+        expect(own.capturedUrl, isEmpty, reason: 'nothing is sent for $value');
+
+        final byDefault = _CapturingApiClient();
+        await expectLater(
+          BaseApi(
+            apiClient: byDefault,
+            config: ConfigurationBuilder()
+                .baseUrl('https://api.example.com')
+                .defaultQueryParams({'filter': value})
+                .build(),
+          ).invokeRequest(method: 'GET', path: '/x'),
+          refused,
+          reason: 'the default query parameters: $value',
+        );
+        expect(byDefault.capturedUrl, isEmpty, reason: 'nothing is sent for the default $value');
+      }
+    });
+
+    test('a request body that is a list or map of durations decimals or bytes is written in the canonical forms',
+        () async {
+      final cases = <(Object, String)>[
+        (const Duration(milliseconds: 1500), '"1.500s"'),
+        (Decimal.parse('12.345678901234567890123'), '12.345678901234567890123'),
+        (Uint8List.fromList([1, 2, 255]), '"AQL/"'),
+        (UuidValue.fromString('123e4567-e89b-42d3-a456-426614174000'), '"123e4567-e89b-42d3-a456-426614174000"'),
+      ];
+      for (final (value, text) in cases) {
+        expect(await written([value, value], 'application/json'), equals('[$text,$text]'));
+        expect(await written({'first': value}, 'application/json'), equals('{"first":$text}'));
+        expect(await written([[value]], 'application/json'), equals('[[$text]]'));
+        /* A model writes a list of lists through this projection. */
+        expect(await written(wireJson([[value]]), 'application/json'), equals('[[$text]]'));
+      }
+
+      /* A decimal of a string schema is a JSON string, which its value alone does not say. */
+      final amount = Decimal.parse('12.5');
+      expect(await written(decimalTextsOfBody(amount), 'application/json'), equals('"12.5"'));
+      expect(await written(decimalTextsOfBody([amount]), 'application/json'), equals('["12.5"]'));
+      expect(await written(decimalTextsOfBody({'first': [amount]}), 'application/json'), equals('{"first":["12.5"]}'));
+    });
+
+    test('a request body of dates is written as dates without a time', () async {
+      final date = DateTime.utc(2024, 1, 15, 23, 30);
+      expect(await written(datesOfBody(date), 'application/json'), equals('"2024-01-15"'));
+      expect(await written(datesOfBody([date, date]), 'application/json'), equals('["2024-01-15","2024-01-15"]'));
+      expect(await written(datesOfBody({'first': date}), 'application/json'), equals('{"first":"2024-01-15"}'));
     });
   });
 

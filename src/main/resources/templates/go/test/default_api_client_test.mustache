@@ -2335,6 +2335,102 @@ func TestDefaultApiClient_AZstdBodyIsDecodedInFullAtAnyExpansionRatio(t *testing
 	}
 }
 
+// The connection delivers every byte it promised, but the compressed data stops before its end.
+func TestDefaultApiClient_AStreamedCompressedBodyThatStopsInsideItsCompressedDataRaisesANetworkError(t *testing.T) {
+	t.Parallel()
+	content := strings.Repeat("some content ", 500)
+	transport, err := NewTransportOptionsBuilder().MaxRetries(0).Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for encoding, open := range map[string]func(io.Writer) (io.WriteCloser, error){
+		"gzip":    func(w io.Writer) (io.WriteCloser, error) { return gzip.NewWriter(w), nil },
+		"deflate": func(w io.Writer) (io.WriteCloser, error) { return zlib.NewWriter(w), nil },
+		"br":      func(w io.Writer) (io.WriteCloser, error) { return brotli.NewWriter(w), nil },
+		"zstd":    func(w io.Writer) (io.WriteCloser, error) { return zstd.NewWriter(w) },
+	} {
+		var encoded bytes.Buffer
+		writer, err := open(&encoded)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := io.WriteString(writer, content); err != nil {
+			t.Fatal(err)
+		}
+		if err := writer.Close(); err != nil {
+			t.Fatal(err)
+		}
+		whole := encoded.Bytes()
+		cuts := map[string][]byte{"inside the data": whole[:len(whole)/2], "before the last bytes": whole[:len(whole)-2]}
+		if encoding == "gzip" {
+			cuts["inside a second member"] = append(bytes.Clone(whole), whole[:len(whole)/2]...)
+		}
+		for name, cut := range cuts {
+			server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "text/plain")
+				w.Header().Set("Content-Encoding", encoding)
+				w.Header().Set("Content-Length", strconv.Itoa(len(cut)))
+				_, _ = w.Write(cut)
+			}))
+			client := NewDefaultApiClient(transport)
+			response, err := client.SendStreaming("GET", server.URL+"/cut", map[string]string{}, nil, nil)
+			if err != nil {
+				t.Fatalf("%s %s: unexpected error opening the stream: %v", encoding, name, err)
+			}
+			_, streamed := NewByteStream(response.StatusCode, response.Headers, response.Body).ReadAll()
+			_, buffered := client.SendRequest("GET", server.URL+"/cut", map[string]string{}, nil)
+
+			for kind, failure := range map[string]error{"streamed": streamed, "buffered": buffered} {
+				var network *pkgerrors.NetworkException
+				if !errors.As(failure, &network) {
+					t.Errorf("%s %s %s: expected a *NetworkException, got %T: %v", encoding, name, kind, failure, failure)
+				} else if network.StatusCode() != 0 {
+					t.Errorf("%s %s %s: expected status 0, got %d", encoding, name, kind, network.StatusCode())
+				}
+			}
+		}
+	}
+}
+
+// A zstd body is a sequence of frames, and a skippable frame (RFC 8878) holds no content.
+func TestDefaultApiClient_AZstdBodyOfSeveralFramesAndSkippableFramesIsDecodedToTheContentOfAll(t *testing.T) {
+	t.Parallel()
+	encoder, err := zstd.NewWriter(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	skippable := func(kind byte) []byte { return []byte{kind, 0x2a, 0x4d, 0x18, 3, 0, 0, 0, 1, 2, 3} }
+	body := bytes.Join([][]byte{
+		skippable(0x50),
+		encoder.EncodeAll([]byte("first "), nil),
+		skippable(0x5f),
+		encoder.EncodeAll([]byte("second"), nil),
+		skippable(0x50),
+	}, nil)
+	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/plain")
+		w.Header().Set("Content-Encoding", "zstd")
+		_, _ = w.Write(body)
+	}))
+
+	client := NewDefaultApiClient(nil)
+	buffered, err := client.SendRequest("GET", server.URL+"/frames", map[string]string{}, nil)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if buffered.Body != "first second" {
+		t.Errorf("expected the content of both frames, got %q", buffered.Body)
+	}
+	response, err := client.SendStreaming("GET", server.URL+"/frames", map[string]string{}, nil, nil)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	streamed, err := NewByteStream(response.StatusCode, response.Headers, response.Body).ReadAll()
+	if err != nil || string(streamed) != "first second" {
+		t.Errorf("expected the content of both frames streamed, got %q, %v", streamed, err)
+	}
+}
+
 func TestDefaultApiClient_AClientBuiltWithDefaultConfigurationOrOnlyATimeoutCompletesARequest(t *testing.T) {
 	t.Parallel()
 	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -3456,15 +3552,25 @@ func TestDefaultApiClient_ACorruptCompressedBodyRaisesADecodingErrorNotAMissingL
 	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Encoding", "zstd")
 		w.Header().Set("Content-Type", "text/plain")
-		_, _ = w.Write([]byte("not a zstd frame"))
+		body := "not a zstd frame"
+		if r.URL.Path == "/short" {
+			body = "{}"
+		}
+		_, _ = w.Write([]byte(body))
 	}))
 
-	_, err := NewDefaultApiClient(nil).SendRequest("GET", server.URL+"/codec", map[string]string{}, nil)
-	if err == nil {
-		t.Fatal("expected an error for a corrupt zstd body")
-	}
-	if strings.Contains(err.Error(), "library") {
-		t.Errorf("expected a decoding error, not a missing library error, got %v", err)
+	for _, path := range []string{"/codec", "/short"} {
+		_, err := NewDefaultApiClient(nil).SendRequest("GET", server.URL+path, map[string]string{}, nil)
+		if err == nil {
+			t.Fatal("expected an error for a corrupt zstd body")
+		}
+		if strings.Contains(err.Error(), "library") {
+			t.Errorf("expected a decoding error, not a missing library error, got %v", err)
+		}
+		var network *pkgerrors.NetworkException
+		if errors.As(err, &network) {
+			t.Errorf("%s: a body that is not zstd must not be a *NetworkException, got %v", path, err)
+		}
 	}
 }
 

@@ -583,6 +583,29 @@ func TestEventStream_AnSSEReconnectWaitsTheServerRetryValueElseADelayThatDoubles
 			t.Errorf("attempt %d: expected %v, got %v", row.attempt, row.want, got)
 		}
 	}
+
+	/* The context of the call ends that wait: a cancellation as the cancellation, a deadline as the timeout. */
+	waiting := func(ctx context.Context) error {
+		stream, err := openSse(ctx, scripted("retry: 60000\ndata: a\n\n").open, decodeText, nil, nil, false, false, "GET", "/events")
+		if err != nil {
+			t.Fatalf("unexpected error opening the stream: %v", err)
+		}
+		_, err = dataOf(stream)
+		return err
+	}
+	cancelled, cancel := context.WithCancel(context.Background())
+	time.AfterFunc(20*time.Millisecond, cancel)
+	var timeout *pkgerrors.NetworkTimeoutException
+	if err := waiting(cancelled); !errors.Is(err, context.Canceled) || errors.As(err, &timeout) || !strings.HasPrefix(err.Error(), "the call was cancelled") {
+		t.Errorf("expected the cancellation, got %T: %v", err, err)
+	}
+	expiring, stop := context.WithTimeout(context.Background(), 20*time.Millisecond)
+	defer stop()
+	if err := waiting(expiring); !errors.As(err, &timeout) {
+		t.Errorf("expected a *NetworkTimeoutException, got %T: %v", err, err)
+	} else if !errors.Is(err, context.DeadlineExceeded) || timeout.RequestMethod() != "GET" || timeout.RequestPath() != "/events" {
+		t.Errorf("expected the passed deadline as the cause and the request named, got %q %q: %v", timeout.RequestMethod(), timeout.RequestPath(), err)
+	}
 }
 
 func TestEventStream_AnSSEGetStreamStopsAfterFiveConsecutiveFailedReconnectsByDefaultAndRaisesTheLastFailure(t *testing.T) {

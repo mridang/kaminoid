@@ -761,10 +761,8 @@ func serializeStyledChecked(paramName string, value any, location, schemaType, c
 	if err := rejectNestedItem(paramName, value); err != nil {
 		return nil, err
 	}
-	if style != "" && value != nil {
-		if err := rejectNestedObjectLeaf(paramName, value); err != nil {
-			return nil, err
-		}
+	if err := rejectNestedObjectLeaf(paramName, value); err != nil {
+		return nil, err
 	}
 	written := serializeStyledValue(paramName, value, location, schemaType, collectionFormat, style, explode)
 	if location == "path" && (written == "." || written == "..") {

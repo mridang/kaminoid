@@ -95,6 +95,13 @@ async fn with_certificate_verification_on_an_address_the_certificate_does_not_na
         .downcast_ref::<NetworkException>()
         .unwrap_or_else(|| panic!("expected a NetworkException, got: {err}"));
     assert_eq!(0, refused.api_error().status_code());
+    let causes: Vec<String> = std::iter::successors(Some(&*err as &(dyn std::error::Error + 'static)), |e| e.source())
+        .map(ToString::to_string)
+        .collect();
+    assert!(
+        causes.iter().any(|cause| cause.contains("not valid for name")),
+        "the failed host name check must be the cause: {causes:?}"
+    );
 }
 
 

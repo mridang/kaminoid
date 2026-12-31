@@ -1119,11 +1119,12 @@ public class BaseApiTest {
                     return new BearerAuthenticator(server.url, "new");
                 });
                 TestableApi api = api(server, authenticator);
+                var failure = new java.util.concurrent.atomic.AtomicReference<Throwable>();
                 Thread caller = new Thread(() -> {
                     try {
                         get(api);
-                    } catch (Throwable ignored) {
-                        // the outcome is asserted through the thread state below
+                    } catch (Throwable raised) {
+                        failure.set(raised);
                     }
                 });
                 caller.start();
@@ -1131,6 +1132,9 @@ public class BaseApiTest {
                 caller.interrupt();
                 caller.join(10_000);
                 assertFalse(caller.isAlive(), "the cancelled call must stop while it waits for the callback");
+                var cancelled = assertInstanceOf(java.util.concurrent.CancellationException.class, failure.get());
+                assertEquals("The call was cancelled", cancelled.getMessage());
+                assertInstanceOf(InterruptedException.class, cancelled.getCause());
                 assertEquals(1, server.requests.size(), "the callback never answered, so nothing is replayed");
             }
         }
@@ -3324,7 +3328,13 @@ public class BaseApiTest {
         @Test
         @DisplayName("a number and a boolean sent as text/plain are written in their canonical text")
         void numberAndABooleanSentAsTextPlainAreWrittenInTheirCanonicalText() throws ApiException {
-            Map<Object, String> cases = Map.of(1.0, "1.0", 42, "42", true, "true");
+            Map<Object, String> cases = Map.of(
+                    1.0, "1.0",
+                    42, "42",
+                    true, "true",
+                    new java.math.BigDecimal("1.25E+3"), "1250",
+                    java.time.OffsetDateTime.parse("2024-05-06T07:08:09Z"), "2024-05-06T07:08:09.000+00:00",
+                    Duration.ofMillis(1500), "1.500s");
             for (Map.Entry<Object, String> expected : cases.entrySet()) {
                 var client = new CapturingApiClient();
                 var testApi = new TestableApi(client, "http://localhost");
@@ -3336,6 +3346,18 @@ public class BaseApiTest {
                         "text/plain",
                         null, null);
                 assertEquals(expected.getValue(), client.capturedBody);
+            }
+            for (Object refused : new Object[] {Double.NaN, Float.NaN, Double.POSITIVE_INFINITY}) {
+                var client = new CapturingApiClient();
+                var testApi = new TestableApi(client, "http://localhost");
+                assertThrowsExactly(SerializationException.class, () -> testApi.call(
+                        "POST", "/test/echo",
+                        new HashMap<>(), new HashMap<>(),
+                        refused,
+                        new String[] {"application/json"},
+                        "text/plain",
+                        null, null));
+                assertEquals("", client.capturedUrl, "nothing is sent");
             }
         }
 
@@ -3362,6 +3384,82 @@ public class BaseApiTest {
                     "text/plain",
                     null, null);
             assertEquals("true", client.capturedBody.toString());
+        }
+
+        @Test
+        @DisplayName("a string body of a text type is sent as its text whatever the casing and parameters of the type")
+        void aStringBodyOfATextTypeIsSentAsItsTextWhateverTheCasingAndParametersOfTheType() throws ApiException {
+            for (String contentType : new String[] {"text/plain; charset=utf-8", "Text/Plain", "text/csv"}) {
+                assertEquals("hello", bodySentAs("hello", contentType), contentType);
+                assertEquals("1250", bodySentAs(new java.math.BigDecimal("1.25E+3"), contentType), contentType);
+                assertEquals("1250", bodySentAs(new HeldValue(new java.math.BigDecimal("1.25E+3")), contentType), contentType);
+                assertThrowsExactly(
+                        SerializationException.class, () -> bodySentAs(Double.NaN, contentType), contentType);
+            }
+        }
+
+        @Test
+        @DisplayName("a request body that is a list or map of durations decimals or bytes is written in the canonical forms")
+        void aRequestBodyThatIsAListOrMapOfDurationsDecimalsOrBytesIsWrittenInTheCanonicalForms() throws ApiException {
+            var decimal = new java.math.BigDecimal("1234567890.12345678901234567890");
+            Object[][] cases = {
+                {Duration.ofMillis(1500), "\"1.500s\"", new TypeReference<List<Duration>>() {}.getType(),
+                    new TypeReference<Map<String, Duration>>() {}.getType()},
+                {decimal, "1234567890.12345678901234567890", new TypeReference<List<java.math.BigDecimal>>() {}.getType(),
+                    new TypeReference<Map<String, java.math.BigDecimal>>() {}.getType()},
+                {new byte[] {1, 2, (byte) 0xff}, "\"AQL/\"", new TypeReference<List<byte[]>>() {}.getType(),
+                    new TypeReference<Map<String, byte[]>>() {}.getType()},
+            };
+            for (Object[] row : cases) {
+                assertEquals("[" + row[1] + "]", bodySentAs(List.of(row[0]), "application/json"));
+                assertEquals("{\"key\":" + row[1] + "}", bodySentAs(Map.of("key", row[0]), "application/json"));
+
+                // An answer in the same form is read back as the same value.
+                List<Object> read = new ObjectSerializer().deserialize("[" + row[1] + "]", (java.lang.reflect.Type) row[2]);
+                assertNotNull(read);
+                assertArrayEquals(new Object[] {row[0]}, read.toArray());
+                Map<String, Object> readMap =
+                        new ObjectSerializer().deserialize("{\"key\":" + row[1] + "}", (java.lang.reflect.Type) row[3]);
+                assertNotNull(readMap);
+                assertEquals(java.util.Set.of("key"), readMap.keySet());
+                assertArrayEquals(new Object[] {row[0]}, readMap.values().toArray());
+            }
+        }
+
+        @Test
+        @DisplayName("a request body of dates is written as dates without a time")
+        void aRequestBodyOfDatesIsWrittenAsDatesWithoutATime() throws ApiException {
+            var date = java.time.LocalDate.of(2024, 1, 2);
+            assertEquals("\"2024-01-02\"", bodySentAs(date, "application/json"));
+            assertEquals("[\"2024-01-02\"]", bodySentAs(List.of(date), "application/json"));
+            assertEquals("{\"key\":\"2024-01-02\"}", bodySentAs(Map.of("key", date), "application/json"));
+        }
+
+        /** A value with the shape of a generated union, which is written as the value it holds. */
+        public static final class HeldValue {
+            private final Object held;
+
+            HeldValue(Object held) {
+                this.held = held;
+            }
+
+            @com.fasterxml.jackson.annotation.JsonValue
+            public Object getActualInstance() {
+                return held;
+            }
+        }
+
+        /** The body the transport is handed for a call that sends {@code body} as {@code contentType}. */
+        private String bodySentAs(Object body, String contentType) throws ApiException {
+            var client = new CapturingApiClient();
+            new TestableApi(client, "http://localhost").call(
+                    "POST", "/test/echo",
+                    new HashMap<>(), new HashMap<>(),
+                    body,
+                    new String[] {"application/json"},
+                    contentType,
+                    null, null);
+            return String.valueOf(client.capturedBody);
         }
 
         @Test
@@ -6971,22 +7069,36 @@ public class BaseApiTest {
         body.put("b", inner);
         body.put("e", java.util.Arrays.asList(null, 1));
         body.put("f", "12");
-        String expected = "{\"a\":null,\"b\":{\"c\":null,\"d\":1},\"e\":[null,1],\"f\":\"12\"}";
-        List<String> bodies = new java.util.concurrent.CopyOnWriteArrayList<>();
-        try (var server = DefaultApiClientUnitTest.RawServer.serve((self, socket, hit, head) -> {
-            bodies.add(new String(
-                    socket.getInputStream().readNBytes(expected.length()), java.nio.charset.StandardCharsets.UTF_8));
-            DefaultApiClientUnitTest.replyOk(self, socket, hit, head);
-        });
-                var client = {{clientClassName}}.builder(server.url("")).build()) {
-            client.request("POST", "/items", null, null, body, null);
-
-            assertEquals(List.of(expected), bodies);
-            String head = server.heads.get(0).toLowerCase(java.util.Locale.ROOT);
-            assertTrue(head.contains("content-type: application/json\r\n"), head);
-            assertTrue(head.contains("content-length: " + expected.length() + "\r\n"), head);
+        String text = "{\"a\":null,\"b\":{\"c\":null,\"d\":1},\"e\":[null,1],\"f\":\"12\"}";
+        Map<Map<String, Object>, String> rows = new LinkedHashMap<>();
+        rows.put(body, text);
+        /* The wire name of a decimal property of a model is only a key here, so its string stays a string. */
+        String decimal = ObjectSerializerTest.lastDecimalWireName();
+        if (decimal != null && decimal.compareTo("f") > 0) {
+            Map<String, Object> named = new LinkedHashMap<>(body);
+            named.put(decimal, "12");
+            rows.put(named, text.substring(0, text.length() - 1) + ","
+                    + new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(decimal) + ":\"12\"}");
         }
-        assertEquals(expected, new ObjectSerializer().serialize(body));
+        for (Map.Entry<Map<String, Object>, String> row : rows.entrySet()) {
+            String expected = row.getValue();
+            int length = expected.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+            List<String> bodies = new java.util.concurrent.CopyOnWriteArrayList<>();
+            try (var server = DefaultApiClientUnitTest.RawServer.serve((self, socket, hit, head) -> {
+                bodies.add(new String(
+                        socket.getInputStream().readNBytes(length), java.nio.charset.StandardCharsets.UTF_8));
+                DefaultApiClientUnitTest.replyOk(self, socket, hit, head);
+            });
+                    var client = {{clientClassName}}.builder(server.url("")).build()) {
+                client.request("POST", "/items", null, null, row.getKey(), null);
+
+                assertEquals(List.of(expected), bodies);
+                String head = server.heads.get(0).toLowerCase(java.util.Locale.ROOT);
+                assertTrue(head.contains("content-type: application/json\r\n"), head);
+                assertTrue(head.contains("content-length: " + length + "\r\n"), head);
+            }
+            assertEquals(expected, new ObjectSerializer().serialize(row.getKey()));
+        }
     }
 
     @Test

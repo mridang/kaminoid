@@ -14,6 +14,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.openapitools.codegen.CodegenOperation;
 import org.openapitools.codegen.CodegenParameter;
+import org.openapitools.codegen.CodegenProperty;
 
 @SuppressWarnings("NullAway")
 class DartOperationViewTest {
@@ -584,6 +585,20 @@ class DartOperationViewTest {
     assertThat(view.when().getOrDefault("formFlag", java.util.List.of())).hasSize(1);
     assertThat(view.bodyNames()).isEmpty();
     assertThat(view.binaryFormFields()).isEmpty();
+  }
+
+  @Test
+  void aBodyOfDatesIsWrittenAsDates() {
+    op.bodyParam = new CodegenParameter();
+    op.bodyParam.paramName = "body";
+    op.bodyParam.isDate = true;
+    assertThat(view.bodyNames()).containsExactly("datesOfBody(body)");
+    op.bodyParam.isDate = false;
+    op.bodyParam.items = new CodegenProperty();
+    assertThat(view.bodyNames()).containsExactly("body");
+    op.bodyParam.items.items = new CodegenProperty();
+    op.bodyParam.items.items.isDate = true;
+    assertThat(view.bodyNames()).containsExactly("datesOfBody(body)");
   }
 
   @Test

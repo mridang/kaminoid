@@ -683,6 +683,24 @@ describe 'Client' do
     server&.close
   end
 
+  it 'an object in the query of a request is refused before anything is sent' do
+    server, seen = request_server(json_reply(200, '{}'))
+    [
+      [{ 'key' => 'value' }, 'key'], [['plain', { 'key' => 'value' }], '1'], [[['inner']], '0']
+    ].each_case do |value, key|
+      message = "Parameter 'filter' has a nested value under '#{key}', which cannot be written in this style"
+      given = _ { request_client(server).request('GET', '/items', { 'filter' => value }) }.must_raise {{moduleName}}::Errors::SerializationException
+      _(given.message).must_equal message
+
+      client = request_client(server, nil, default_query_params: { 'filter' => value })
+      preset = _ { client.request('GET', '/items') }.must_raise {{moduleName}}::Errors::SerializationException
+      _(preset.message).must_equal message
+    end
+    _(seen).must_be_empty
+  ensure
+    server&.close
+  end
+
   it 'the request method reports the call to the call hook with the operation id request and the path as the URL template' do
     server, = request_server(json_reply(200, '{}'))
     hook = RecordingCallHook.new

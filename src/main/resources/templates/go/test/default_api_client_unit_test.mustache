@@ -1515,6 +1515,16 @@ func TestDefaultApiClientUnit_AGzipContentEncodingOverAPlaintextBodySurfacesAnAP
 	if apiErr.Cause() == nil {
 		t.Error("expected the underlying decompression error to be preserved on .Cause")
 	}
+
+	/* A plain body shorter than a gzip header is not gzip either, and nothing cut it short. */
+	short := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Encoding", "gzip")
+		_, _ = w.Write([]byte("{}"))
+	}))
+	_, shortErr := client.SendRequest("GET", short.URL+"/test", map[string]string{}, nil)
+	if !errors.As(shortErr, &apiErr) || errors.As(shortErr, &netErr) || apiErr.StatusCode() != 200 {
+		t.Errorf("expected an *ApiException with status 200 for a short plain body, got %T: %v", shortErr, shortErr)
+	}
 }
 
 // This package does not import pkg/codecs, so br has no decoder here and the error names it.
@@ -1615,6 +1625,13 @@ func TestDefaultApiClientUnit_EmptyGzipBodyPassesThroughAsEmpty(t *testing.T) {
 	}
 	if resp.Body != "" {
 		t.Errorf("expected an empty body, got %q", resp.Body)
+	}
+	stream, err := client.SendStreaming("GET", server.URL+"/test", map[string]string{}, nil, nil)
+	if err != nil {
+		t.Fatalf("unexpected error opening the stream: %v", err)
+	}
+	if streamed, err := io.ReadAll(stream.Body); err != nil || len(streamed) != 0 {
+		t.Errorf("expected an empty streamed body, got %q, %v", streamed, err)
 	}
 }
 
@@ -3548,6 +3565,10 @@ func TestDefaultApiClientUnit_WithCertificateVerificationOnAnAddressTheCertifica
 	var netErr *pkgerrors.NetworkException
 	if !errors.As(err, &netErr) {
 		t.Fatalf("expected *NetworkException for an address the certificate does not name, got %T: %v", err, err)
+	}
+	var mismatch x509.HostnameError
+	if !errors.As(err, &mismatch) || mismatch.Host != "localhost" {
+		t.Errorf("expected the host name check to be what failed, got %v", err)
 	}
 	if netErr.StatusCode() != 0 {
 		t.Errorf("expected status 0, got %d", netErr.StatusCode())

@@ -62,6 +62,16 @@ public final class RustParameterView {
         return OptionalBlock.isSet(decided().paramCollectionFormat()) ? RustTexts.text(parameter.collectionFormat) : "";
     }
 
+    /** The call that writes this body when the caller may leave it out, which the template holds as {@code body}. */
+    public String optionalBodyText() {
+        return RustWireForms.writer(parameter, "body");
+    }
+
+    /** The call that writes this body when it is required. */
+    public String requiredBodyText() {
+        return RustWireForms.writer(parameter, "&" + parameter.paramName);
+    }
+
     /** The placeholder of a path parameter in the path template. */
     public String placeholder() {
         final Object wire = parameter.vendorExtensions.get("wireLiteral");

@@ -1493,18 +1493,13 @@ class BaseApi {
   }
 
   /// The values of an untyped query as text, without the absent ones: a null
-  /// value, or a null item of a list.
+  /// value, or a null item of a list. An object or a nested list is refused with
+  /// a [SerializationException].
   static Map<String, Object?> _presentQuery(Map<String, Object?> query) {
     final present = <String, Object?>{};
     query.forEach((name, value) {
-      if (value is List<Object?>) {
-        present[name] = <String>[
-          for (final item in value)
-            if (item != null) stringify(item),
-        ];
-      } else if (value != null) {
-        present[name] = stringify(value);
-      }
+      final text = untypedQueryValue(name, value);
+      if (text != null) present[name] = text;
     });
     return present;
   }
@@ -1663,7 +1658,8 @@ class BaseApi {
   /// any case. [path] starts with `/` (it is joined to the base URL) or is an absolute http or https URL,
   /// and is sent as written; to an origin that is not allowed it goes out
   /// without the credential. A value of [query] is a string, a number, a
-  /// boolean or a list of those (the key repeats); a null value is left out. [headers]
+  /// boolean or a list of those (the key repeats); a null value is left out, and
+  /// an object or a nested list is refused with a [SerializationException]. [headers]
   /// win over the default headers. [body] is any JSON value, sent as JSON with
   /// `Content-Type: application/json` unless [headers] names its own; a null
   /// body sends none. A method or path that is not accepted is refused with an
@@ -2058,7 +2054,8 @@ class BaseApi {
   /// Serialize the request body based on content type.
   ///
   /// Binary content types (image/* or application/octet-stream) pass the body
-  /// through as bytes, `text/plain` is stringified, and
+  /// through as bytes, a scalar under any `text/*` type, whatever its case and
+  /// parameters, is written in the canonical text of [stringify], and
   /// `application/x-www-form-urlencoded` is encoded field by field. All other
   /// content types are JSON-serialized. multipart/form-data bodies are
   /// assembled separately by [_buildMultipartBody], so this returns null for
@@ -2093,8 +2090,8 @@ class BaseApi {
       if (body is String) return Uint8List.fromList(utf8.encode(body));
     }
 
-    if (contentType == 'text/plain') {
-      return Uint8List.fromList(utf8.encode('$body'));
+    if (contentType.trimLeft().toLowerCase().startsWith('text/')) {
+      return Uint8List.fromList(utf8.encode(_formText(body)));
     }
 
     if (contentType == 'application/x-www-form-urlencoded') {
@@ -2148,9 +2145,10 @@ class BaseApi {
     return Uint8List.fromList(utf8.encode(serialize(body)));
   }
 
-  /// The text of one `application/x-www-form-urlencoded` field value: a scalar
-  /// in its canonical form, and a model, map or nested array as compact JSON,
-  /// the default contentType of the specification for such a value.
+  /// The text of a text body or of one `application/x-www-form-urlencoded`
+  /// field value: a scalar in its canonical form, and a model, map or nested
+  /// array as compact JSON, the default contentType of the specification for
+  /// such a value.
   String _formText(Object value) =>
       _isScalar(value) ? stringify(value) : serialize(value);
 

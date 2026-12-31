@@ -594,8 +594,9 @@ public final class RustOperationView {
         for (final Object response : RustTexts.items(decorators().get("successResponses"))) {
             final Map<String, Object> row = RustTexts.copy(response);
             final boolean bytes = row.get("member") instanceof SuccessResponses.Member member && member.isBytes();
-            row.put("deserializer",
-                    bytes ? "deserialize_bytes" : "deserialize::<" + RustTexts.text(row.get("returnType")) + ">");
+            final String type = RustTexts.text(row.get("returnType"));
+            row.put("deserializer", bytes ? "deserialize_bytes"
+                    : (RustWireForms.holds(type, null) ? "deserialize_wire_form" : "deserialize") + "::<" + type + ">");
             row.put("pattern", is(row.get("isRange")) ? "200..=299" : RustTexts.text(row.get("statusCode")));
             arms.add(row);
         }
@@ -889,7 +890,9 @@ public final class RustOperationView {
     /** The result call of an operation that returns one value, printed for that operation. */
     public List<String> plainResultCallLines() {
         return OptionalBlock.of(plainResult()
-                ? "self.base.invoke_api_for_result::<" + pageType() + ">(call.params()).await" : null);
+                ? "self.base." + (RustWireForms.holds(pageType(), op.returnProperty)
+                        ? "invoke_api_for_wire_form" : "invoke_api_for_result")
+                        + "::<" + pageType() + ">(call.params()).await" : null);
     }
 
     /** Whether the buffered form of the operation is written: a stream-only operation has none. */

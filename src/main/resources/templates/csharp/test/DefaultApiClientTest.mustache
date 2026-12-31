@@ -191,6 +191,7 @@ public class DefaultApiClientTest
                 new Dictionary<string, string>(),
                 null));
         Assert.Equal(0, ex.StatusCode);
+        Assert.IsAssignableFrom<System.Security.Authentication.AuthenticationException>(ex.InnerException?.InnerException);
     }
 
     [Fact(DisplayName = "with no CA certificate configured certificates are verified against the platform store")]

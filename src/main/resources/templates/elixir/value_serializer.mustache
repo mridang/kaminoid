@@ -27,7 +27,7 @@ defmodule {{moduleName}}.ValueSerializer do
       to resolve a named enum to its declared wire value.
     * `opts` - Keyword list with optional `:collection_format`: `:multi`,
       `:csv`, `:ssv`, `:tsv` or `:pipes` (only relevant for query parameters), and
-      `:param_name`, the name an error about the value gives.
+      `:param_name`, the name an error about the value gives (default `"value"`).
 
   ## Returns
 
@@ -38,7 +38,7 @@ defmodule {{moduleName}}.ValueSerializer do
   def serialize(value, location, schema_type, opts \\ []) do
     collection_format = Keyword.get(opts, :collection_format)
     value = value |> set_to_list() |> date_only_value(schema_type)
-    refuse_nested_items!(Keyword.get(opts, :param_name, ""), value)
+    refuse_nested_items!(Keyword.get(opts, :param_name, "value"), value)
 
     cond do
       is_nil(value) ->
@@ -135,6 +135,17 @@ defmodule {{moduleName}}.ValueSerializer do
 
     :ok
   end
+
+  @doc false
+  # The query of a `request` call and the default query parameters carry scalars and lists of scalars.
+  # The key of the error is the first property of an object, and the index of the item in a list.
+  @spec refuse_nested_query!(String.t(), term()) :: :ok
+  def refuse_nested_query!(name, value) when is_object(value) and not is_struct(value, MapSet) do
+    properties = value |> {{moduleName}}.ObjectSerializer.serialize() |> Jason.decode!(objects: :ordered_objects)
+    refuse_nested!(name, Enum.find_value(properties, "", fn {key, item} -> if item != nil, do: key end), value)
+  end
+
+  def refuse_nested_query!(name, value), do: refuse_nested_items!(name, value)
 
   defp object_leaf!(param_name, key, value) do
     refuse_nested!(param_name, key, value)

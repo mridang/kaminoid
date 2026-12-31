@@ -2635,7 +2635,17 @@ defmodule {{moduleName}}.Api.BaseApiTest do
 
   test "a number and a boolean sent as text/plain are written in their canonical text" do
     # A Decimal is a number here too, and its canonical text is the plain notation.
-    for {body, text} <- [{1.0, "1.0"}, {42, "42"}, {true, "true"}, {Decimal.new("1.25E+3"), "1250"}] do
+    cases = [
+      {1.0, "1.0"},
+      {42, "42"},
+      {true, "true"},
+      {Decimal.new("1.25E+3"), "1250"},
+      {~D[2024-01-02], "2024-01-02"},
+      {~U[2024-01-02 03:04:05.678Z], "2024-01-02T03:04:05.678+00:00"},
+      {Duration.new!(minute: 1), "60s"}
+    ]
+
+    for {body, text} <- cases do
       {:ok, name} = BodyCapturingApiClient.start()
       state = %{config: {{moduleName}}.Configuration.new(base_url: "http://localhost"), api_client: BodyCapturingApiClient}
 
@@ -2645,6 +2655,93 @@ defmodule {{moduleName}}.Api.BaseApiTest do
       assert BodyCapturingApiClient.captured_body(name) == text
       Agent.stop(name)
     end
+
+    # An Elixir float is never NaN, so the Decimal is the number that can hold it.
+    state = retry_state([200])
+
+    assert_raise {{moduleName}}.Errors.SerializationException, fn ->
+      {{moduleName}}.Api.BaseApi.invoke_api(
+        state, :post, "/things", %{}, %{}, Decimal.new("NaN"), ["application/json"], "text/plain", nil
+      )
+    end
+
+    assert attempts() == []
+  end
+
+  test "a string body of a text type is sent as its text whatever the casing and parameters of the type" do
+    for content_type <- ["text/plain; charset=utf-8", "Text/Plain", "text/csv"] do
+      assert sent_body("hello", content_type) == "hello"
+    end
+
+    assert sent_body(Duration.new!(minute: 1), "text/csv") == "60s"
+    assert sent_body(Decimal.new("1.25E+3"), "Text/CSV; header=absent") == "1250"
+    # An object or a list has no text of its own.
+    assert sent_body(["a"], "text/json") == ~s(["a"])
+
+    # The Decimal is the number that can hold NaN, and it is refused before anything is sent.
+    state = retry_state([200])
+
+    assert_raise {{moduleName}}.Errors.SerializationException, fn ->
+      {{moduleName}}.Api.BaseApi.invoke_api(
+        state, :post, "/things", %{}, %{}, Decimal.new("NaN"), ["application/json"], "Text/CSV; header=absent", nil
+      )
+    end
+
+    assert attempts() == []
+  end
+
+  test "a request body that is a list or map of durations decimals or bytes is written in the canonical forms" do
+    # The operation names the format of bytes and of a `type: string` decimal, because the value does not tell it.
+    formatted = &{{moduleName}}.ObjectSerializer.formatted_body(&1, &2, "application/json")
+    same = & &1
+    bytes = &formatted.(&1, :byte)
+    decimal_texts = &formatted.(&1, :decimal_text)
+
+    cases = [
+      {[Duration.new!(minute: 1), Duration.new!(second: 1, microsecond: {500_000, 6})], ~s(["60s","1.500s"]), "Duration.t()", same},
+      {[Decimal.new("1.25"), Decimal.new("1.2E+2")], "[1.25,120]", "Decimal.t()", same},
+      {[Decimal.new("1.25"), Decimal.new("1.2E+2")], ~s(["1.25","120"]), "DecimalString", decimal_texts},
+      {[<<0xFB, 0xFF>>, "hi"], ~s(["+/8=","aGk="]), "binary()", bytes}
+    ]
+
+    for {[first, second] = items, text, type, written} <- cases do
+      assert sent_body(written.(items), "application/json") == text
+
+      [first_text, second_text] = text |> String.slice(1..-2//1) |> String.split(",")
+      map_text = ~s({"a":#{first_text},"b":#{second_text}})
+      assert sent_body(written.(%{"b" => second, "a" => first}), "application/json") == map_text
+
+      # The same forms are read back.
+      list = {{moduleName}}.ObjectSerializer.deserialize(text, "[#{type}]")
+      assert sent_body(written.(list), "application/json") == text
+      map = {{moduleName}}.ObjectSerializer.deserialize(map_text, "%{String.t() => #{type}}")
+      assert sent_body(written.(map), "application/json") == map_text
+      if type == "binary()", do: assert({list, map} == {items, %{"a" => first, "b" => second}})
+    end
+
+    assert bytes.([nil, ["hi"]]) == [nil, ["aGk="]]
+    assert bytes.(MapSet.new(["hi"])) == ["aGk="]
+    # Bytes under a binary type are sent as they are.
+    assert {{moduleName}}.ObjectSerializer.formatted_body("hi", :byte, "application/octet-stream") == "hi"
+  end
+
+  test "a request body of dates is written as dates without a time" do
+    assert sent_body(~D[2024-01-15], "application/json") == ~s("2024-01-15")
+    assert sent_body([~D[2024-01-15], ~D[2024-02-29]], "application/json") == ~s(["2024-01-15","2024-02-29"])
+    assert sent_body(%{"on" => ~D[2024-01-15]}, "application/json") == ~s({"on":"2024-01-15"})
+  end
+
+  # The bytes that a call with this body and content type puts on the wire.
+  defp sent_body(body, content_type) do
+    state = retry_state([200])
+
+    assert {:ok, _} =
+             {{moduleName}}.Api.BaseApi.invoke_api(
+               state, :post, "/things", %{}, %{}, body, ["application/json"], content_type, nil
+             )
+
+    assert [request] = attempts()
+    IO.iodata_to_binary(request.body)
   end
 
   test "a null body sends no request body" do

@@ -2914,8 +2914,9 @@ class _EncodingHandler(BaseHTTPRequestHandler):
             compressor = zlib.compressobj(wbits=-15)
             body = compressor.compress(payload) + compressor.flush()
             encoding = "deflate"
-        elif self.path == "/truncated-gzip":
-            body = gzip.compress(payload)[:-8]
+        elif self.path == "/corrupt-gzip":
+            # The checksum at the end does not fit the content.
+            body = gzip.compress(payload)[:-8] + bytes(8)
             encoding = "gzip"
         elif self.path == "/brotli":
             body = payload
@@ -2984,7 +2985,7 @@ class TestResponseContentEncoding:
 
         with pytest.raises(ApiException) as excinfo:
             DefaultApiClient().send_request(
-                "GET", f"{self.base_url}/truncated-gzip", {}, None
+                "GET", f"{self.base_url}/corrupt-gzip", {}, None
             )
 
         assert type(excinfo.value) is ApiException

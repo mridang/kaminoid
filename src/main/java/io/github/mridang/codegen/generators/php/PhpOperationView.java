@@ -318,7 +318,7 @@ public final class PhpOperationView {
         if (property.isModel) {
             return op.returnType + "::class";
         }
-        return "'" + (property.isByteArray ? "byte" : op.returnType) + "'";
+        return "'" + (property.isByteArray ? "byte" : property.isDate ? "date" : op.returnType) + "'";
     }
 
     /** How the deserializer names one level of a container, with the levels below it. */
@@ -326,7 +326,37 @@ public final class PhpOperationView {
         if (property.isArray || property.isMap) {
             return property.dataType + "<" + (property.items == null ? "" : deserializedAs(property.items)) + ">";
         }
+        if (property.isByteArray) {
+            return "byte";
+        }
+        if (property.isDate) {
+            return "date";
+        }
         return Objects.toString(property.isPrimitiveType ? property.dataType : property.complexType, "");
+    }
+
+    /**
+     * The call that writes the body, when it is a {@code format: date} or a {@code format: byte}, or a list or a
+     * map whose innermost items are one. PHP has no type for either: a date is a {@code \DateTime} and bytes are a
+     * {@code string}, so the serializer cannot know them.
+     */
+    @Nullable
+    private String convertedBody(CodegenParameter body) {
+        boolean date = body.isDate;
+        boolean bytes = body.isByteArray;
+        CodegenProperty item = body.items != null ? body.items : body.getAdditionalProperties();
+        while (item != null) {
+            date = item.isDate;
+            bytes = item.isByteArray;
+            item = item.items != null ? item.items : item.getAdditionalProperties();
+        }
+        if (date) {
+            return "datesOfBody($" + body.paramName + ")";
+        }
+        return bytes
+                ? "bytesOfBody($" + body.paramName + ", " + (flag("hasMultipleConsumes") ? "$requestContentType ?? " : "")
+                        + "'" + Objects.toString(decorators.get("effectiveConsumes"), "") + "')"
+                : null;
     }
 
     private static List<Map<String, String>> mediaTypes(@Nullable List<Map<String, String>> declared) {
@@ -369,7 +399,10 @@ public final class PhpOperationView {
         final boolean form = op.getHasFormParams();
         out.put("forms", OptionalBlock.when(form));
         final boolean ordered = !form && PositionalParts.isOrdered(op.bodyParam);
-        out.put("bodies", OptionalBlock.of(!form && op.bodyParam != null && !ordered ? op.bodyParam.paramName : null));
+        final String converted = !form && op.bodyParam != null && !ordered ? convertedBody(op.bodyParam) : null;
+        out.put("convertedBodies", OptionalBlock.of(converted));
+        out.put("bodies", OptionalBlock.of(
+                !form && op.bodyParam != null && !ordered && converted == null ? op.bodyParam.paramName : null));
         out.put("orderedTable", orderedTable(ordered ? op.bodyParam : null));
         out.put("bodiless", OptionalBlock.when(!form && op.bodyParam == null));
 

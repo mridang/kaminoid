@@ -275,6 +275,7 @@ loop vendorExtensions.rubyOp.sseBlocks
 loop vendorExtensions.rubyOp.serverBlocks
 loop vendorExtensions.rubyOp.cookieBlocks
 loop vendorExtensions.rubyOp.formBlocks
+loop vendorExtensions.rubyOp.formattedBodies
 loop vendorExtensions.rubyOp.unionBodies
 loop vendorExtensions.rubyOp.noRangeBlocks
 loop vendorExtensions.rubyOp.rangeBlocks

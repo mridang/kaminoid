@@ -716,6 +716,34 @@ class ClientTest {
     }
 
     @Test
+    @DisplayName("an object in the query of a request is refused before anything is sent")
+    fun anObjectInTheQueryOfARequestIsRefusedBeforeAnythingIsSent() {
+        val sent = mutableListOf<Sent>()
+        val refused =
+            listOf<Pair<Any, String>>(
+                mapOf("key" to "value") to "key",
+                listOf("plain", mapOf("key" to "value")) to "1",
+                listOf(listOf("inner")) to "0",
+                // The key is the first one, and an absent item keeps its index.
+                mapOf("a" to null, "b" to listOf("inner")) to "a",
+                listOf(null, listOf("inner")) to "1",
+            )
+        for ((value, key) in refused) {
+            val query = mapOf<String, Any?>("filter" to value)
+            val calls =
+                listOf<suspend () -> Any?>(
+                    { requestClient(sent).request("GET", "/items", query = query) },
+                    { requestClient(sent, defaultQueryParams = query).request("GET", "/items") },
+                )
+            for (call in calls) {
+                val failure = assertThrowsExactly({{invokerPackage}}.errors.SerializationException::class.java) { runBlocking { call() } }
+                assertEquals("Parameter 'filter' has a nested value under '$key', which cannot be written in this style", failure.message)
+            }
+        }
+        assertEquals(0, sent.size, "nothing is sent")
+    }
+
+    @Test
     @DisplayName("every named client factory passes the default query parameters on")
     fun everyNamedClientFactoryPassesTheDefaultQueryParametersOn() {
         val urls = mutableListOf<String>()

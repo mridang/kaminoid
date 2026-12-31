@@ -360,7 +360,8 @@ Why: `json_decode` with associative arrays reads `[]` and `{}` as the same empty
 
 ### Compressed responses (R-content-encoding, R-empty-body)
 Rule: `br` and `zstd` raise when the optional extension is absent (never return still-encoded bytes); an unrecognised or chained `Content-Encoding` raises and is wrapped into `ApiException` with the response status; `identity`, absent, and an empty body (`$body === ''`) pass through; returned response headers drop `Content-Encoding` and `Content-Length` once the body is decoded (D92, same decision). A decoder registered with `TransportOptions::builder()->contentDecoder(name, decoder)` (D205) is looked up first, by trimmed lower-case name, on a buffered call only (`string` in, `string` out; `AbstractApiClient::decodeRegistered`, from both `decompressBody` and `decompressWithin`), and its name is appended to the `Accept-Encoding` of a buffered call (`getSupportedEncodings`); a streamed call offers only `STREAMING_ENCODINGS`. Like `maxResponseBytes`, only the bundled transport applies them: `AbstractApiClient::contentDecoders()` returns `[]` and `DefaultApiClient` overrides it, so `Psr18ApiClient` is untouched.
-Why: returning encoded bytes is silent corruption; an empty 204 with a stale header has nothing to decode.
+A zstd body is split into its frames by `zstdFrames`, which reads the block headers (RFC 8878), leaves the skippable frames out and refuses a body that stops inside one; a bounded br body is decoded a second time whole, because the incremental decoder does not tell a truncation. A body that stops inside its compressed data is an `\UnderflowException` inside `abstract_api_client.mustache` and a `NetworkException` to the caller (D1155); every other `\RuntimeException` of a codec is the `ApiException` with the status (D102).
+Why: returning encoded bytes is silent corruption; an empty 204 with a stale header has nothing to decode. `zstd_uncompress` reads the first frame only, and both `zstd_uncompress` and the incremental decoders return the part of a truncated body as if it were all of it.
 Where: `default_api_client.mustache`, `abstract_api_client.mustache`.
 Test: `DefaultApiClientTest`, `DefaultApiClientUnitTest` (brotli and zstd tests run in the container where the extensions are installed).
 
@@ -484,6 +485,11 @@ Where: `default_api_client.mustache`. Test: `DefaultApiClientTest` (unresolvable
 ### A text body for a typed return is a `SerializationException`
 Rule: a non-JSON text 2xx body (text/plain, XML) for any return type other than `string` or no return type throws `SerializationException` naming the Content-Type; `string` and untyped operations still get the body unchanged. Binary (non-text) bodies keep the base64 path.
 Where: `base_api.mustache`. Test: `BaseApiTest`.
+
+### Bodies of dates, bytes and text
+Rule: a primitive body under any `text/*` type (case and parameters ignored) goes through `stringify`; an object or a list stays JSON. A body that is a `format: date` or `format: byte`, or a list or a map whose innermost items are one, goes through `ValueSerializer::datesOfBody` or `bytesOfBody` in the operation (`PhpOperationView.convertedBody`), and a response of them is named `date` or `byte` to the deserializer. A query value no schema describes (`client.request`, the default query parameters) goes through `ValueSerializer::queryValue`, which refuses an object or a nested list with the D47 text before the credentials are asked for.
+Why: a date and a date-time are one PHP type, and bytes are a PHP string, so the value alone does not tell.
+Where: `base_api.mustache`, `value_serializer.mustache`, `object_serializer.mustache`. Test: `BaseApiTest`, `ClientTest`.
 
 ### Canonical serializer messages (D15)
 Rule: deserialize failures read `Failed to deserialize JSON: <detail>` (no `to <class>`), and a JSON text nested past 1000 levels fails with `JSON nesting depth <N> exceeds limit 1000` from an SDK pre-scan that only runs when the text holds more than 1000 openers and ignores brackets inside strings.

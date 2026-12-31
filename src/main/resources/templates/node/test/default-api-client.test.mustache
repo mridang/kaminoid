@@ -76,6 +76,13 @@ describe('DefaultApiClient', () => {
         .catch((e: unknown) => e);
       expect(error).toBeInstanceOf(NetworkException);
       expect((error as NetworkException).statusCode).toBe(0);
+      /* The name check refused the certificate, not a failed connection or an untrusted CA. */
+      const codes: unknown[] = [];
+      let cause = (error as Error).cause as { code?: unknown; cause?: unknown } | null | undefined;
+      for (; typeof cause === 'object' && cause !== null; cause = cause.cause as typeof cause) {
+        codes.push(cause.code);
+      }
+      expect(codes).toContain('ERR_TLS_CERT_ALTNAME_INVALID');
     });
 
     test('with TLS verification disabled a certificate that fails validation is accepted', async () => {

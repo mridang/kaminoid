@@ -5170,6 +5170,7 @@ class ObjectSerializerTest {
                         places.add(withExtra(model, sample, value));
                     }
                 }
+                places.addAll(withFreeForm(model, sample, value));
             });
             for (Object place : places) {
                 if (place == null) {
@@ -5624,6 +5625,68 @@ class ObjectSerializerTest {
         } catch (ReflectiveOperationException e) {
             return null;
         }
+    }
+
+    /** The model of a sample once for each free-form property it has, with that property holding the value. */
+    private List<Object> withFreeForm(
+            Class<?> model, com.fasterxml.jackson.databind.node.ObjectNode sample, Object value) {
+        List<Object> models = new java.util.ArrayList<>();
+        try {
+            Object built = java.util.Objects.requireNonNull(serializer.deserialize(sample.toString(), model));
+            for (java.lang.reflect.Method copy : built.getClass().getMethods()) {
+                if (!copy.getName().equals("toBuilder") || copy.getParameterCount() != 0 || copy.isBridge()) {
+                    continue;
+                }
+                for (java.lang.reflect.Method set : copy.getReturnType().getMethods()) {
+                    Object given = set.getParameterCount() == 1
+                                    && set.isAnnotationPresent(com.fasterxml.jackson.annotation.JsonProperty.class)
+                            ? freeFormValue(set.getGenericParameterTypes()[0], value)
+                            : null;
+                    if (given != null) {
+                        Object builder = copy.invoke(built);
+                        set.invoke(builder, given);
+                        models.add(java.util.Objects.requireNonNull(
+                                builder.getClass().getMethod("build").invoke(builder)));
+                    }
+                }
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("cannot fill a free-form property of " + model.getName(), e);
+        }
+        return models;
+    }
+
+    /** The value as a free-form property of this type holds it, or null when the type is not free-form. */
+    private static @javax.annotation.Nullable Object freeFormValue(java.lang.reflect.Type type, Object value) {
+        if (type == Object.class) {
+            return value;
+        }
+        if (type instanceof java.lang.reflect.ParameterizedType generic) {
+            java.lang.reflect.Type[] of = generic.getActualTypeArguments();
+            if (generic.getRawType() == Map.class && of[1] == Object.class) {
+                return Map.of("inner", value);
+            }
+            if (generic.getRawType() == List.class && of[0] == Object.class) {
+                return List.of(value);
+            }
+        }
+        return null;
+    }
+
+    /** The wire name of a decimal property of a generated model that sorts last, or null when none has one. */
+    static @javax.annotation.Nullable String lastDecimalWireName() {
+        String last = null;
+        for (Map.Entry<String, Class<?>> model : ROUND_TRIP_MODELS) {
+            for (java.lang.reflect.Field field : model.getValue().getFields()) {
+                com.fasterxml.jackson.annotation.JsonProperty wire =
+                        field.getAnnotation(com.fasterxml.jackson.annotation.JsonProperty.class);
+                if (wire != null && field.getType() == java.math.BigDecimal.class
+                        && (last == null || wire.value().compareTo(last) > 0)) {
+                    last = wire.value();
+                }
+            }
+        }
+        return last;
     }
 
     /** The declared wire names of a model, the ones of its parents first. */

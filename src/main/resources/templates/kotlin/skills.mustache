@@ -352,6 +352,7 @@ Every error the SDK raises derives from `{{rootErrorClassName}}`. Besides the HT
     - `GatewayTimeoutException` (504)
   - `NetworkException` (no HTTP response, status 0)
     - `NetworkTimeoutException` (the request timed out, status 0)
+  - `ResponseTooLargeException` (a buffered body passed `maxResponseBytes`)
 
 {{#kotlinClient.firstOperations}}```kotlin file
 import {{invokerPackage}}.{{clientClassName}}

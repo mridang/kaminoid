@@ -320,6 +320,9 @@ defmodule {{moduleName}}.Api.{{classname}} do
 {{#vendorExtensions.ex.when.opHasMultipleConsumes}}
 {{>api/api_op_has_multiple_consumes}}
 {{/vendorExtensions.ex.when.opHasMultipleConsumes}}
+{{#vendorExtensions.ex.formattedBodies}}
+    request_body = {{moduleName}}.ObjectSerializer.formatted_body({{{paramName}}}, :{{format}}, {{{contentType}}})
+{{/vendorExtensions.ex.formattedBodies}}
     {{moduleName}}.Api.BaseApi.at_request_url(api, %{
       method: :{{httpMethod}},
       path: path,

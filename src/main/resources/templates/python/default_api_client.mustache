@@ -20,6 +20,7 @@ import asyncio
 import base64
 import contextlib
 import contextvars
+import io
 import re
 import socket
 import ssl
@@ -87,6 +88,12 @@ _WATCHDOG_TICK_SECONDS = 0.05
 
 _GZIP_MAGIC = b'\x1f\x8b'
 """The first two bytes of a gzip member."""
+
+_ZSTD_MAGICS = (b'\x28\xb5\x2f\xfd', *(bytes([first]) + b'\x2a\x4d\x18' for first in range(0x50, 0x60)))
+"""The first four bytes of a zstd frame, and of the skippable frames that hold no content (RFC 8878)."""
+
+_DECODED_CHUNK = 65536
+"""The most bytes a streamed body reads, or holds back decoded, at a time."""
 
 _DECODE_INPUT_CHUNK = 256
 """Compressed bytes fed to a decoder at a time when it has no output limit of its own."""
@@ -702,7 +709,7 @@ def _resolve_utf16_charset(charset: str, data: bytes) -> str:
 def _decode_with_charset(data: bytes, content_type: str) -> str:
     """Decode bytes using the charset from a Content-Type header.
 
-    Falls back to UTF-8 when the charset is missing or unknown. Uses
+    Falls back to UTF-8 when the charset is missing or unknown (D91). Uses
     ``errors='replace'`` so malformed bytes never raise. A BOM-less
     ``utf-16`` body is decoded as big-endian per RFC 2781.
     """
@@ -710,7 +717,8 @@ def _decode_with_charset(data: bytes, content_type: str) -> str:
     charset = _resolve_utf16_charset(charset, data)
     try:
         return data.decode(charset, errors='replace')
-    except LookupError:
+    except (LookupError, UnicodeError):
+        # Python has codecs that are no charset, such as ``undefined``, and refuse to decode.
         return data.decode('utf-8', errors='replace')
 
 
@@ -812,14 +820,130 @@ def _is_text_content_type(content_type: str) -> bool:
     ) or media_type.endswith('+json') or media_type.endswith('+xml')
 
 
+class _UndecodableBody(Exception):
+    """A compressed body that is corrupt."""
+
+
+class _CutOffBody(Exception):
+    """A body that stops inside its compressed data: like any other truncation, it never arrived in full."""
+
+    def __init__(self, encoding: str) -> None:
+        super().__init__(f'The response body stops inside its {encoding} data')
+
+
+class _BodyDecoder:
+    """Decodes a compressed body piece by piece, so what it holds stays small whatever the ratio.
+
+    A gzip body may be made of several members and a zstd body of several frames; the content of all
+    of them is the body. What follows the last one and does not start another is ignored.
+    """
+
+    def __init__(self, encoding: str) -> None:
+        self._encoding = encoding
+        self._magics: Tuple[bytes, ...] = ()
+        if encoding in ('gzip', 'x-gzip'):
+            self._magics = (_GZIP_MAGIC,)
+        elif encoding == 'zstd':
+            self._magics = _ZSTD_MAGICS
+        self._codec: Any = None
+        self._between = b''
+        self._ended = False
+
+    def decode(self, data: bytes) -> Iterator[bytes]:
+        """The decoded bytes of the next piece of the body.
+
+        Raises:
+            _UndecodableBody: If the piece is not what the encoding says.
+        """
+        if self._encoding in ('', 'identity'):
+            yield data
+            return
+        try:
+            if self._encoding == 'br':
+                yield from self._unbrotli(data)
+            elif self._encoding == 'zstd':
+                # The codec has no output limit, so it is fed little at a time.
+                for start in range(0, len(data), _DECODE_INPUT_CHUNK):
+                    yield from self._members(data[start:start + _DECODE_INPUT_CHUNK])
+            else:
+                yield from self._members(data)
+        except Exception as error:
+            raise _UndecodableBody(str(error)) from error
+
+    def finish(self) -> Iterator[bytes]:
+        """The bytes the codec still holds once the body has ended. An empty body is complete.
+
+        Raises:
+            _CutOffBody: If the body stopped inside its compressed data.
+        """
+        if self._codec is None:
+            return
+        if self._encoding == 'br':
+            if not self._codec.is_finished():
+                raise _CutOffBody(self._encoding)
+            return
+        while self._encoding != 'zstd' and not self._codec.eof:
+            held = self._codec.decompress(b'', _DECODED_CHUNK)
+            if not held:
+                break
+            yield held
+        # Bytes held back here are the start of another member that never came.
+        if not self._codec.eof or (self._between and not self._ended):
+            raise _CutOffBody(self._encoding)
+
+    def _unbrotli(self, data: bytes) -> Iterator[bytes]:
+        if self._codec is None:
+            self._codec = self._new_codec()
+        if not hasattr(self._codec, 'can_accept_more_data'):
+            # A brotli without an output limit: feed the input in small pieces instead.
+            for start in range(0, len(data), _DECODE_INPUT_CHUNK):
+                yield self._codec.process(data[start:start + _DECODE_INPUT_CHUNK])
+            return
+        decoded = self._codec.process(data, output_buffer_limit=_DECODED_CHUNK)
+        # The codec can hold back output although it has taken all of the input.
+        while decoded or not self._codec.can_accept_more_data():
+            yield decoded
+            if self._codec.is_finished():
+                return
+            decoded = self._codec.process(b'', output_buffer_limit=_DECODED_CHUNK)
+
+    def _members(self, data: bytes) -> Iterator[bytes]:
+        while data and not self._ended:
+            if self._codec is None or self._codec.eof:
+                if self._codec is not None:
+                    # Another member may follow, and its first bytes may arrive in two pieces.
+                    self._between += data
+                    if not self._between.startswith(self._magics):
+                        self._ended = not any(magic.startswith(self._between) for magic in self._magics)
+                        return
+                    data, self._between = self._between, b''
+                self._codec = self._new_codec()
+            if self._encoding == 'zstd':
+                yield self._codec.decompress(data)
+                data = self._codec.unused_data if self._codec.eof else b''
+            else:
+                yield self._codec.decompress(data, _DECODED_CHUNK)
+                data = self._codec.unused_data if self._codec.eof else self._codec.unconsumed_tail
+
+    def _new_codec(self) -> Any:
+        if self._encoding == 'br' and _brotli is not None:
+            return _brotli.Decompressor()
+        if self._encoding == 'zstd' and _zstandard is not None:
+            return _zstandard.ZstdDecompressor().decompressobj()
+        # wbits 31 reads a gzip member and 15 a zlib stream, which is what HTTP calls deflate.
+        return zlib.decompressobj(15 if self._encoding == 'deflate' else 31)
+
+
 class _StreamBody:
     """An open streamed response body, tracked by the client so ``close()`` can cancel it.
 
     A read returns the next bytes as soon as some are available (decoded when
-    the server compressed the body). A failure of the connection, or a body that
-    ends before its declared length, is a :class:`StreamException`; a silence longer
-    than the idle timeout is a :class:`NetworkTimeoutException`, because the socket
-    timeout is set to it once the headers have arrived. :meth:`close` aborts the
+    the server compressed the body). A compressed body that is corrupt is an
+    :class:`ApiException`, as for a buffered call. A failure of the connection, or
+    a body that ends before its declared length or inside its compressed data,
+    is a :class:`StreamException`; a silence longer than the idle timeout
+    is a :class:`NetworkTimeoutException`, because the socket timeout is set to
+    it once the headers have arrived. :meth:`close` aborts the
     connection instead of draining it. The request's handle, and with it the
     client-level cancellation token, stays bound until the body ends or is
     closed: cancelling either while the body is open aborts the connection and
@@ -846,6 +970,11 @@ class _StreamBody:
         self._armed: Optional[object] = None
         self._idle_expired = False
         self._done = threading.Event()
+        self._encoding = (response.headers.get('content-encoding') or '').lower()
+        self._decoded = self._decode()
+        self._held = io.BytesIO()
+        # Two readers take turns.
+        self._turn = threading.Lock()
         sock = handle.socket()
         if sock is not None:
             # The call timeout stopped at the headers; from here a recv that stays
@@ -874,6 +1003,10 @@ class _StreamBody:
 
         A read arms the idle watchdog on the client clock and disarms it when it returns.
         """
+        with self._turn:
+            return self._read_watched(size)
+
+    def _read_watched(self, size: int) -> bytes:
         if self._idle_seconds is not None and not isinstance(self._clock, SystemClock):
             # With the system clock the socket timeout is the idle timer; an injected clock
             # is read by a watchdog for the length of this read.
@@ -894,7 +1027,25 @@ class _StreamBody:
         """The message of a read that outlived the idle timeout, the same text in every SDK."""
         return f'The response body was silent for {int(round((self._idle_seconds or 0.0) * 1000))} ms'
 
-    def _read(self, size: int = -1) -> bytes:
+    def _decode(self) -> Iterator[bytes]:
+        """The decoded pieces of the body, up to the end of its compressed data."""
+        decoder = _BodyDecoder(self._encoding)
+        while chunk := self._response.read1(_DECODED_CHUNK, decode_content=False):
+            yield from decoder.decode(chunk)
+        yield from decoder.finish()
+
+    def _take(self, size: int) -> bytes:
+        """At most ``size`` bytes as soon as some are there; ``b''`` at the end."""
+        if self._encoding in ('', 'identity') or size == 0:
+            return self._response.read1(size, decode_content=False) or b''
+        while True:
+            data = self._held.read(size)
+            piece = None if data else next(self._decoded, None)
+            if piece is None:
+                return data
+            self._held = io.BytesIO(piece)
+
+    def _read(self, size: int) -> bytes:
         if self._cancelled:
             raise RuntimeError(_CLOSED_MESSAGE)
         self._check_call_cancelled()
@@ -904,13 +1055,13 @@ class _StreamBody:
             if size < 0:
                 chunks = []
                 while True:
-                    part = self._response.read1(65536, decode_content=True)
+                    part = self._take(_DECODED_CHUNK)
                     if not part:
                         break
                     chunks.append(part)
                 data = b''.join(chunks)
             else:
-                data = self._response.read1(size, decode_content=True) or b''
+                data = self._take(size)
         except Exception as error:
             if self._cancelled:
                 raise RuntimeError(_CLOSED_MESSAGE) from error
@@ -920,13 +1071,12 @@ class _StreamBody:
             if self._aborted:
                 raise ValueError('I/O operation on a closed stream') from error
             self._abort()
-            if isinstance(error, urllib3.exceptions.DecodeError):
+            if isinstance(error, _UndecodableBody):
                 # The body arrived but its Content-Encoding is corrupt: a response problem with
                 # the real status, as for a buffered call, never a lost connection.
-                encoding = (self._response.headers.get('content-encoding') or '').lower()
                 raise ApiException(
                     status_code=self._response.status,
-                    message=f'Failed to decompress {encoding} response body: {error}',
+                    message=f'Failed to decompress {self._encoding} response body: {error}',
                     response_headers=_response_headers(self._response.headers),
                 ) from error
             if isinstance(error, (urllib3.exceptions.TimeoutError, TimeoutError)):
@@ -1971,10 +2121,11 @@ class DefaultApiClient:
         """The buffered response of a call, from the transport's response and its whole body."""
         limit = self._transport_options.max_response_bytes
         # A malformed Content-Encoding body (e.g. a server that
-        # advertises `gzip` but sends truncated / non-gzip bytes) arrived
+        # advertises `gzip` but sends non-gzip bytes) arrived
         # with a real response, so it surfaces as an ApiException
         # carrying that response's status -- never a NetworkException and
-        # never a raw gzip.BadGzipFile / zlib.error / OSError.
+        # never a raw zlib.error / OSError. One that stops inside its
+        # compressed data did not arrive in full: a NetworkException.
         content_encoding = (response.headers.get('content-encoding') or '').lower()
         decoders = self._transport_options.content_decoders
         # Refused before any decode, so an empty body with an unknown
@@ -1994,11 +2145,11 @@ class DefaultApiClient:
             raise _too_large(response, limit) from None
         except ApiException:
             raise
+        except _CutOffBody as e:
+            raise NetworkException(message=str(e), cause=e) from e
         except Exception as e:
-            # ValueError (a truncated gzip body), zlib.error, brotli.error, and
-            # zstandard.ZstdError are all direct/indirect subclasses of
-            # Exception with no shared codec base, so they are caught here
-            # as a group and re-raised as the SDK's uniform ApiException.
+            # A registered decoder may raise anything, so every failure is caught
+            # here and re-raised as the SDK's uniform ApiException.
             raise ApiException(
                 status_code=response.status,
                 message=f'Failed to decompress {content_encoding} response body: {e}',
@@ -2712,6 +2863,8 @@ class DefaultApiClient:
 
         Raises:
             _BodyTooLarge: If the decompressed body passes ``limit``; decoding stops there.
+            _UndecodableBody: If the body is corrupt.
+            _CutOffBody: If the body stops inside its compressed data.
         """
         if not data:
             return data
@@ -2721,123 +2874,32 @@ class DefaultApiClient:
             if limit is not None and len(decoded) > limit:
                 raise _BodyTooLarge()
             return decoded
-        if limit is not None and encoding not in ('', 'identity'):
-            return DefaultApiClient._decompress_capped(data, encoding, limit)
-        if encoding in ('gzip', 'x-gzip'):
-            return DefaultApiClient._gunzip(data)
-        if encoding == 'deflate':
-            return zlib.decompress(data)
-        if encoding == 'br' and _brotli is not None:
-            br_result: bytes = _brotli.decompress(data)
-            return br_result
-        if encoding == 'zstd' and _zstandard is not None:
-            # Stream-decode rather than one-shot decompress: a streaming
-            # encoder omits the frame content size, so there is no output size
-            # to allocate and any cap would reject a legitimate high-ratio body.
-            zstd_stream = _zstandard.ZstdDecompressor().decompressobj()
-            zstd_result: bytes = zstd_stream.decompress(data)
-            if not zstd_stream.eof:
-                raise ValueError('Truncated zstd frame')
-            return zstd_result
         if encoding in ('', 'identity'):
             return data
         # An unrecognised (or multi-value) Content-Encoding is a response the
         # client cannot honour. Raise — the caller re-raises it as an
         # ApiException carrying the response status (matching csharp/elixir and
         # the documented contract) rather than returning still-encoded bytes.
-        raise ValueError(f"Unsupported Content-Encoding '{encoding}'")
+        if not (
+            encoding in ('gzip', 'x-gzip', 'deflate')
+            or (encoding == 'br' and _brotli is not None)
+            or (encoding == 'zstd' and _zstandard is not None)
+        ):
+            raise ValueError(f"Unsupported Content-Encoding '{encoding}'")
+        decoder = _BodyDecoder(encoding)
 
-    @staticmethod
-    def _gunzip(data: bytes) -> bytes:
-        """The content of every member of a gzip body (RFC 1952 section 2.2).
+        def pieces() -> Iterator[bytes]:
+            for start in range(0, len(data), _DECODED_CHUNK):
+                yield from decoder.decode(data[start:start + _DECODED_CHUNK])
+            yield from decoder.finish()
 
-        Bytes after the last member that do not start another one are ignored.
-
-        Raises:
-            ValueError: If the body ends inside a member.
-        """
-        chunks: List[bytes] = []
-        while True:
-            member = zlib.decompressobj(31)
-            chunks.append(member.decompress(data))
-            if not member.eof:
-                raise ValueError('Compressed file ended before the end-of-stream marker was reached')
-            data = member.unused_data
-            if not data.startswith(_GZIP_MAGIC):
-                return b''.join(chunks)
-
-    @staticmethod
-    def _decompress_capped(data: bytes, encoding: str, limit: int) -> bytes:
-        """Decode ``data`` incrementally, stopping as soon as the output passes ``limit``.
-
-        gzip and deflate ask zlib for at most the bytes still allowed; brotli uses its output
-        limit where the installed version has one; otherwise the input is fed in small pieces
-        and the output is counted after each, so a body that inflates past the limit is never
-        decoded in full.
-
-        Raises:
-            _BodyTooLarge: If the decompressed body passes ``limit``.
-            ValueError: If the body is truncated or the encoding is not supported.
-        """
         chunks: List[bytes] = []
         total = 0
-
-        def take(chunk: bytes) -> None:
-            nonlocal total
-            total += len(chunk)
-            if total > limit:
+        # The output is counted piece by piece, so a body that inflates past the limit is never
+        # decoded in full.
+        for piece in pieces():
+            total += len(piece)
+            if limit is not None and total > limit:
                 raise _BodyTooLarge()
-            chunks.append(chunk)
-
-        if encoding in ('gzip', 'x-gzip', 'deflate'):
-            # wbits 31 reads a gzip member, 15 a zlib stream; gzip members may follow each other.
-            wbits = 15 if encoding == 'deflate' else 31
-            pending = data
-            while pending:
-                decoder = zlib.decompressobj(wbits)
-                while pending and not decoder.eof:
-                    take(decoder.decompress(pending, limit + 1 - total))
-                    pending = decoder.unconsumed_tail
-                while not decoder.eof:
-                    # The input is all in; what remains is output zlib still holds back.
-                    out = decoder.decompress(b'', limit + 1 - total)
-                    if not out:
-                        break
-                    take(out)
-                if not decoder.eof:
-                    raise ValueError(
-                        'Compressed file ended before the end-of-stream marker was reached'
-                    )
-                pending = decoder.unused_data if encoding != 'deflate' else b''
-                if not pending.startswith(_GZIP_MAGIC):
-                    pending = b''
-            return b''.join(chunks)
-        if encoding == 'br' and _brotli is not None:
-            br_decoder = _brotli.Decompressor()
-            try:
-                take(br_decoder.process(data, output_buffer_limit=limit + 1 - total))
-                while not br_decoder.is_finished():
-                    out = br_decoder.process(b'', output_buffer_limit=limit + 1 - total)
-                    if not out:
-                        break
-                    take(out)
-            except TypeError:
-                # A brotli without an output limit: feed the input in small pieces instead.
-                chunks.clear()
-                total = 0
-                br_decoder = _brotli.Decompressor()
-                for start in range(0, len(data), _DECODE_INPUT_CHUNK):
-                    take(br_decoder.process(data[start:start + _DECODE_INPUT_CHUNK]))
-            if not br_decoder.is_finished():
-                raise ValueError('Truncated brotli stream')
-            return b''.join(chunks)
-        if encoding == 'zstd' and _zstandard is not None:
-            zstd_stream = _zstandard.ZstdDecompressor().decompressobj()
-            for start in range(0, len(data), _DECODE_INPUT_CHUNK):
-                take(zstd_stream.decompress(data[start:start + _DECODE_INPUT_CHUNK]))
-                if zstd_stream.eof:
-                    break
-            if not zstd_stream.eof:
-                raise ValueError('Truncated zstd frame')
-            return b''.join(chunks)
-        raise ValueError(f"Unsupported Content-Encoding '{encoding}'")
+            chunks.append(piece)
+        return b''.join(chunks)

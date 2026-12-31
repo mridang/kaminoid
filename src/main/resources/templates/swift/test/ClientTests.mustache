@@ -1109,6 +1109,44 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
         }
     }
 
+    @Test("an object in the query of a request is refused before anything is sent")
+    func testAnObjectInTheQueryOfARequestIsRefusedBeforeAnythingIsSent() async throws {
+        let server = try LoopbackServer.mount { _, _ in .ok() }
+        defer { server.stop() }
+        let refused: [(value: Any, key: String)] = [
+            (["key": "value"], "key"),
+            (["plain", ["key": "value"]] as [Any], "1"),
+            ([["inner"]], "0"),
+            /* The key is the first one, and an absent item keeps its index. */
+            (["a": NSNull(), "b": ["inner"]] as [String: Any], "a"),
+            ([NSNull(), ["inner"]] as [Any], "1"),
+        ]
+        for (value, key) in refused {
+            let expected = "Parameter 'filter' has a nested value under '\(key)', which cannot be written in this style"
+            let query = ["filter": AnyCodable(value)]
+            let client = try {{clientClassName}}(host: server.origin, accessToken: "t")
+            defer { client.close() }
+            let given = await #expect(throws: SerializationException.self) {
+                _ = try await client.request(method: "GET", path: "/items", query: query)
+            }
+            #expect(given?.message == expected)
+            let preset = try {{clientClassName}}(host: server.origin, accessToken: "t", defaultQueryParams: query)
+            defer { preset.close() }
+            let byDefault = await #expect(throws: SerializationException.self) {
+                _ = try await preset.request(method: "GET", path: "/items")
+            }
+            #expect(byDefault?.message == expected)
+        }
+        #expect(server.requests.isEmpty)
+
+        let client = try {{clientClassName}}(host: server.origin, accessToken: "t")
+        defer { client.close() }
+        _ = try await client.request(
+            method: "GET", path: "/items",
+            query: ["filter": AnyCodable(["a", NSNull(), "b"] as [Any]), "size": AnyCodable(2)])
+        #expect(server.requests.last?.target == "/items?filter=a&filter=b&size=2")
+    }
+
     @Test("every named client factory passes the default query parameters on")
     func testEveryNamedClientFactoryPassesTheDefaultQueryParametersOn() async throws {
         let server = try LoopbackServer.mount { _, _ in LoopbackResponse(status: 404) }

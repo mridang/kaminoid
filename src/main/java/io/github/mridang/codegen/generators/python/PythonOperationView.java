@@ -14,6 +14,7 @@ import java.util.function.UnaryOperator;
 import javax.annotation.Nullable;
 import org.openapitools.codegen.CodegenOperation;
 import org.openapitools.codegen.CodegenParameter;
+import org.openapitools.codegen.CodegenProperty;
 
 /**
  * What the logicless api templates read of one operation, as {@code vendorExtensions.py}: which
@@ -202,12 +203,32 @@ public final class PythonOperationView {
         return operation.bodyParam != null && operation.bodyParam.isBinary;
     }
 
-    /** The body assignment of a call without form fields, as one line: the body parameter, or None when there is none. */
+    /**
+     * The body assignment of a call without form fields, as one line: the body parameter, or None when there is none.
+     * A {@code datetime} is a {@code date} in Python, so the dates of a {@code format: date} body go through
+     * {@code dates_of_body}, which leaves out their time.
+     */
     public List<String> bodyAssignmentLines() {
         if (operation.getHasFormParams()) {
             return List.of();
         }
-        return List.of("body = " + (operation.bodyParam == null ? "None" : operation.bodyParam.paramName));
+        if (operation.bodyParam == null) {
+            return List.of("body = None");
+        }
+        final String name = operation.bodyParam.paramName;
+        return List.of("body = " + (holdsDates(operation.bodyParam) ? "ValueSerializer.dates_of_body(" + name + ")" : name));
+    }
+
+    /** Whether the body is a date, or a list or a map whose innermost items are dates. */
+    private static boolean holdsDates(CodegenParameter body) {
+        if (body.isDate) {
+            return true;
+        }
+        CodegenProperty item = body.isArray ? body.items : body.isMap ? body.getAdditionalProperties() : null;
+        while (item != null && (item.isArray || item.isMap)) {
+            item = item.isArray ? item.items : item.getAdditionalProperties();
+        }
+        return item != null && item.isDate;
     }
 
     /**

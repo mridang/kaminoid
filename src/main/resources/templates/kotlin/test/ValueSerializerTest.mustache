@@ -1571,6 +1571,14 @@ class ValueSerializerTest {
                 )
             }
         }
+        // The writer that takes no style is not told the name of the parameter, so it says "value".
+        val unstyled = listOf("query" to null, "query" to "multi", "query" to "csv", "query" to "pipes", "path" to null, "header" to null)
+        for ((location, format) in unstyled) {
+            listOf(Pair(withObject, "1"), Pair(onlyObject, "0"), Pair(withList, "1")).forEach { (value, index) ->
+                val ex = assertThrows(SerializationException::class.java) { ValueSerializer.serialize(value, location, "array", format) }
+                assertEquals("Parameter 'value' has a nested value under '$index', which cannot be written in this style", ex.message, "$location $format")
+            }
+        }
     }
 
     @Test

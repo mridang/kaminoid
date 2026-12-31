@@ -2062,6 +2062,7 @@ collection vendorExtensions.rubyOp.sseBlocks
 collection vendorExtensions.rubyOp.serverBlocks
 collection vendorExtensions.rubyOp.cookieBlocks
 collection vendorExtensions.rubyOp.formBlocks
+collection vendorExtensions.rubyOp.formattedBodies
 collection vendorExtensions.rubyOp.unionBodies
 flag vendorExtensions.rubyOp.noRangeBlocks
 collection vendorExtensions.rubyOp.rangeBlocks

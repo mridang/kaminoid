@@ -87,7 +87,7 @@ Settled, do not undo:
 - A session belongs to one call at a time (pool keyed by origin and timeout kind, at most 100 calls, 5 s idle). No multiplexing: a timeout or cancellation closes only its own connection, and a server's stream limit never applies.
 - A call that did not complete closes the socket and drops the session; `close` on the session could send the request again. An idle connection that is readable is not reused.
 - `decompress_response_body` and `compress_request_body` stay off, `resolver_class: :system`, `debug_redact: true`.
-- Sessions are built on `HTTPX::S`, so `HTTP_PROXY` and its like are never read.
+- Sessions are built on `HTTPX::Session`, never on `HTTPX::S`: when a proxy variable is set as `httpx` 1.10.0 loads, it replaces `HTTPX::Options`, and a session of `HTTPX::S` then raises `NoMethodError` on every request. In that case `HTTPX::Session` has the `:proxy` plugin, and a direct session gets a proxy that no host uses (`no_proxy: ['*']`, `HttpAdapter::DIRECT`), so `HTTP_PROXY` and its like are never read.
 - A proxy URL is spoken to in clear text even when it says `https`, as `net-http-persistent` did. TLS to the proxy would need `openssl` >= 4.1.
 - `InterimAwareHTTP1` skips `103 Early Hints`, on which `httpx` 1.10.0 raises `NoMethodError` over HTTP/1.1. Check it when `httpx` is upgraded, together with the other overrides in `Hooks`.
 - `User-Agent: Ruby` and `Accept: */*` are sent when the request names none, as `Net::HTTP` does. `build_connection` removes the `User-Agent` that Faraday gives a new connection, so `user_agent(nil)` never sends the name of Faraday.
@@ -222,7 +222,7 @@ Where: `api/api.mustache`, `api/api_rbs.mustache`.
 Test: `server_configuration_test`, `server_variable_test`.
 
 ### Parameter value rules (D47, D48, D51, D81, D82, D62, D63)
-Rule: object-valued query/header parameters convert through `JSON.parse(ObjectSerializer.serialize(v))` then expand by style; a path segment written as exactly `.` or `..` raises `ArgumentError`; `format: byte` parameters are wrapped in `Base64.strict_encode64`; `format: time` is `strftime('%H:%M:%S')` plus `.%L` when non-zero; `format: uri` is checked in the `apply_format` hook while staying a `String`; an additionalProperties key colliding with a declared property is not written twice; an item of a list parameter that is itself an object or a list is refused in every style and location with the D47 text and its zero-based index as the key (`ValueSerializer.refuse_nested`).
+Rule: object-valued query/header parameters convert through `JSON.parse(ObjectSerializer.serialize(v))` then expand by style; a path segment written as exactly `.` or `..` raises `ArgumentError`; `format: byte` parameters are wrapped in `Base64.strict_encode64`; `format: time` is `strftime('%H:%M:%S')` plus `.%L` when non-zero; `format: uri` is checked in the `apply_format` hook while staying a `String`; an additionalProperties key colliding with a declared property is not written twice; an item of a list parameter that is itself an object or a list is refused in every style and location with the D47 text and its zero-based index as the key (`ValueSerializer.refuse_nested`); the unstyled `ValueSerializer.serialize` refuses it too and, since it takes no name, calls the parameter `value`.
 Why: one rule in all twelve.
 Where: `base_api.mustache`, `value_serializer.mustache`, `models/model.mustache`.
 Test: `value_serializer_test`, `base_api_test`, `object_serializer_test`.
@@ -242,6 +242,7 @@ Test: `metadata_test`.
 ### Resolved: compressed responses (Resolved cross-language fixes, D92)
 Rule: when `brotli`/`zstd-ruby` is absent and a `br` or `zstd` response arrives, ruby raises rather than returning still-encoded bytes; an unsupported Content-Encoding raises; an empty body passes through for any Content-Encoding; the returned headers drop `Content-Encoding` and `Content-Length` once the body was decoded. A decoder registered with `TransportOptions.builder.content_decoder(name, decoder)` or the `content_decoders:` keyword (D205) is looked up first, by lower-case name, on a buffered call only (a binary `String` in, a `String` out), and its name is appended to the `Accept-Encoding` of a buffered call; a streamed call advertises only the built-in codecs.
 A gzip body of several members (RFC 1952 section 2.2) is decoded to the content of all of them, buffered, buffered with `max_response_bytes`, and streamed, wherever the chunks end. Bytes after a member that do not start with the gzip magic end the body: they and everything after them are ignored, as PHP does. The limit counts the members together (D92).
+A body that stops inside its compressed data raises `NetworkException` with status 0 (`StreamException` from a stream, `cut_short`); a corrupt one keeps the `ApiException` with the real status (D13). `Zstd::StreamingDecompress` returns what it has of a cut body and says nothing, so `zstd_whole?` walks the frames and the skippable frames (RFC 8878) by their declared sizes. An empty streamed body is no cut one.
 Why: the "unsupported Content-Encoding raises" contract.
 Where: `stream_body.mustache` (`StreamBody::GzipMemberInflater`), `default_api_client.mustache`.
 Test: `default_api_client_unit_test`.
@@ -391,6 +392,12 @@ Test: `readme_test`, `skills_test`.
 ## Decisions taken in batch 7
 
 Each follows the audit's own proposal unless noted.
+
+### A `text/*` body is written in the canonical text
+Rule: a body sent as any `text/*` type (compared without its parameters and ignoring case; an object or a list has no text and is written as JSON) goes through `ObjectSerializer.stringify`, as a parameter does: a `Time` or `DateTime` in the date-time wire form, a duration as seconds (`90s`), a `BigDecimal` in plain notation, and a NaN or an infinity raises `SerializationException` before anything is sent.
+Why: `#to_s` writes `2024-01-15 10:30:00 UTC`, `PT1M30S`, `0.125e4` and `NaN`, which no server reads.
+Where: `base_api.mustache` (`serialize_body`).
+Test: `base_api_test` (`a number and a boolean sent as text/plain are written in their canonical text`).
 
 ### Object-valued parameters are expanded by style (D47)
 Rule: a model or Hash value of a styled parameter is reduced to its wire-named fields (`JSON.parse(ObjectSerializer.serialize(v))`) and expanded by style and explode: an exploded form query value becomes one `name=value` entry per property (`ValueSerializer.query_entries`, which the generated API methods call for every styled query parameter); `form` non-exploded, `simple`, `matrix`, `label`, `spaceDelimited` and `pipeDelimited` render through `ValueSerializer.serialize_object`. Before this batch the value went through `to_s`.
@@ -741,3 +748,10 @@ Test: `test/api/pet_api_test`, `test/api/store_api_test`.
 ## Header values
 
 - Header values (#1102): `validate_header_values!` refuses a control character other than tab with `Invalid value for header '<name>'`, then a byte above 0x7F with `Header '<name>' contains a character outside visible ASCII; the value is not shown`, on the caller's headers, the defaults and the merged headers of every attempt (User-Agent and re-authenticated headers included). No error quotes a header value.
+
+### Byte, date and string decimal bodies
+Rule: the prelude writes a body whose schema is `format: byte`, `format: date` or a `type: string` decimal, or a list or a map whose innermost items are, through `ValueSerializer.formatted_body(body, format, content_type)`: base64 text, a date without its time, or the JSON string of the digits. Bytes under `application/octet-stream` or `image/*` stay as they are.
+A result of bytes or of string decimals, also inside a list or a map, is decoded by the type names `ByteArray` and `BigDecimal::Text` (`RubyOperationValues.decodedAs`).
+Why: bytes are a `String`, a `DateTime` is a `Date` and a `BigDecimal` is written as a number, so the serializer cannot tell the format from the value.
+Where: `RubyOperationValues.bodyFormat`, `api/operation_prelude.mustache`, `value_serializer.mustache`.
+Test: `base_api_test`.

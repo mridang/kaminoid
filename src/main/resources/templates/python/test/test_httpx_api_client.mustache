@@ -136,7 +136,7 @@ async def _get(options: TransportOptions, url: str, path: str = '/things') -> Ap
         client.close()
 
 
-async def _open(client: HttpxApiClient, url: str) -> ByteStream:
+async def _open(client: DefaultApiClient, url: str) -> ByteStream:
     result = await _api(client, url)._invoke_api_for_stream(
         _ApiCall('GET', '/file', {}, {}, None, ['*/*'], None)
     )
@@ -240,7 +240,10 @@ _CODECS: Dict[str, Callable[[bytes], bytes]] = {
     'gzip': lambda data: gzip.compress(data[:9]) + gzip.compress(data[9:]),
     'deflate': zlib.compress,
     'br': brotli.compress,
-    'zstd': lambda data: zstandard.ZstdCompressor().compress(data),
+    # The frame between the two is a skippable one of three bytes, which holds no content.
+    'zstd': lambda data: b'\x50\x2a\x4d\x18\x03\x00\x00\x00abc'.join(
+        zstandard.ZstdCompressor().compress(part) for part in (data[:9], data[9:])
+    ),
 }
 
 
@@ -250,18 +253,34 @@ class TestResponses:
         self, server: _Server, encoding: str
     ) -> None:
         content = b'{"text":"' + b'x' * 200000 + b'"}'
-        encoded = _response(
-            _CODECS[encoding](content), 'Content-Type: application/json', f'Content-Encoding: {encoding}'
-        )
+        # The server closes each connection after its answer, and says so.
+        headers = ('Content-Type: application/json', f'Content-Encoding: {encoding}', 'Connection: close')
+        encoded = _response(_CODECS[encoding](content), *headers)
         # Cut in two places, so the codec sees the body in pieces.
         server.answer(encoded[:150], encoded[150:170], encoded[170:])
 
         assert (await _get(_options().build(), server.url)).raw_body == content.decode()
-        client = HttpxApiClient(_options().build())
-        stream = await _open(client, server.url)
-        assert stream.headers.get('content-encoding') is None
-        assert await stream.read_all() == content
-        client.close()
+        limited = _options().max_response_bytes(len(content)).build()
+        assert (await _get(limited, server.url)).raw_body == content.decode()
+        for client in (HttpxApiClient(_options().build()), DefaultApiClient(_options().build())):
+            stream = await _open(client, server.url)
+            assert stream.headers.get('content-encoding') is None
+            head = await stream.read(10)
+            assert 0 < len(head) <= 10
+            assert head + await stream.read_all() == content
+            client.close()
+
+        # The connection delivers all it promised, but the compressed data stops before its end.
+        server.answer(_response(_CODECS[encoding](content)[:-2], *headers))
+        for client in (HttpxApiClient(_options().build()), DefaultApiClient(_options().build())):
+            with pytest.raises(NetworkException, match=f'stops inside its {encoding} data') as buffered:
+                await _api(client, server.url)._request('GET', '/things')
+            stream = await _open(client, server.url)
+            with pytest.raises(StreamException, match=f'stops inside its {encoding} data') as streamed:
+                await stream.read_all()
+            assert type(buffered.value) is NetworkException
+            assert (buffered.value.status_code, streamed.value.status_code) == (0, 0)
+            client.close()
 
     async def test_a_body_that_ends_early_after_the_headers_raises_a_network_error_buffered_or_streamed(
         self, server: _Server

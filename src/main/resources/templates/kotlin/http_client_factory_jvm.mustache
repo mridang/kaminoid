@@ -106,13 +106,14 @@ private fun hideImmediateRetry(response: okhttp3.Response): okhttp3.Response {
 }
 
 /**
- * Ends a body whose connection breaks before its declared length, instead of failing it. Ktor drops
- * the bytes a body holds when it fails, so the start of the body would be lost by chance. The SDK
- * counts the bytes against the declared length and raises the error itself.
+ * Ends a body whose connection breaks, instead of failing it. Ktor drops the bytes a body holds when it
+ * fails, so the last bytes that arrived would be lost by chance. The SDK raises the error itself: it counts
+ * the bytes against the declared length, and [broke] gives it the failure of a body that declares none.
  */
 private class BrokenBodySource(
     wire: Source,
     private val cancelled: () -> Boolean,
+    private val broke: (java.io.IOException) -> Unit,
 ) : ForwardingSource(wire) {
     override fun read(
         sink: Buffer,
@@ -125,6 +126,7 @@ private class BrokenBodySource(
         } catch (broken: java.io.IOException) {
             // A cancelled call keeps its own error, as a timeout does.
             if (cancelled()) throw broken
+            broke(broken)
             -1L
         }
 }
@@ -134,9 +136,16 @@ private val keepBrokenBody =
         val response = chain.proceed(chain.request())
         val body = response.body
         val length = body.contentLength()
-        if (length <= 0) return@Interceptor response
-        val source = BrokenBodySource(body.source()) { chain.call().isCanceled() }
-        response.newBuilder().body(source.buffer().asResponseBody(body.contentType(), length)).build()
+        if (length == 0L) return@Interceptor response
+        val kept = response.newBuilder()
+        var broke: (java.io.IOException) -> Unit = {}
+        if (length < 0) {
+            val ticket = java.util.UUID.randomUUID().toString()
+            kept.header(BrokenBodies.TICKET_HEADER, ticket)
+            broke = { failure -> BrokenBodies.keep(ticket, failure) }
+        }
+        val source = BrokenBodySource(body.source(), { chain.call().isCanceled() }, broke)
+        kept.body(source.buffer().asResponseBody(body.contentType(), length)).build()
     }
 
 // The last step before the wire, after OkHttp has added its own headers.

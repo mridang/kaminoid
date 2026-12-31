@@ -987,6 +987,39 @@ async fn the_request_method_sends_the_default_query_parameters_and_lets_its_own_
     assert!(server.heads()[1].starts_with("GET /y?tenant=one&version=2 HTTP/1.1"), "{}", server.heads()[1]);
 }
 
+#[tokio::test]
+async fn an_object_in_the_query_of_a_request_is_refused_before_anything_is_sent() {
+    let (server, _) = answering_server(200, "application/json", "{}");
+    for (value, key) in [
+        (r#"{"key":"value"}"#, "key"),
+        (r#"["plain",{"key":"value"}]"#, "1"),
+        (r#"[["inner"]]"#, "0"),
+        (r#"[null,["inner"]]"#, "1"),
+    ] {
+        let query = vec![("filter".to_string(), json(value))];
+        let given = client_of(&server)
+            .request("GET", "/items", Some(query.as_slice()), None, None, None)
+            .await
+            .expect_err("the query value is refused");
+        let preset = client_of(&server)
+            .with_default_query_params(query)
+            .request("GET", "/items", None, None, None, None)
+            .await
+            .expect_err("the default query value is refused");
+
+        for refused in [given, preset] {
+            let failure = refused
+                .downcast_ref::<{{packageName}}::errors::SerializationException>()
+                .unwrap_or_else(|| panic!("expected a SerializationException, got: {refused}"));
+            assert_eq!(
+                format!("Parameter 'filter' has a nested value under '{key}', which cannot be written in this style"),
+                failure.message()
+            );
+        }
+    }
+    assert_eq!(0, server.hits());
+}
+
 /// One client of `host` from every factory, with the name of the factory.
 fn client_of_every_factory(host: &str) -> Vec<(&'static str, {{clientClassName}})> {
     let bearer = || BearerAuthenticator::new(host, "test-token").expect("an authenticator");

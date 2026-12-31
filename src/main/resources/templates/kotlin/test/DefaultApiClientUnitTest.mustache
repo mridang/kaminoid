@@ -3944,6 +3944,7 @@ class DefaultApiClientUnitTest {
             }
             assertTrue(failure is kotlinx.coroutines.CancellationException, "got $failure")
             assertEquals("The call was cancelled", failure?.message)
+            assertInstanceOf(kotlinx.coroutines.CancellationException::class.java, failure?.cause, "the original cancellation is the cause")
             assertFalse(failure is NetworkTimeoutException)
             assertTrue(System.nanoTime() - started < 10_000_000_000L, "the request must stop at once")
         }
@@ -5568,6 +5569,20 @@ class DefaultApiClientUnitTest {
         val response = DefaultApiClient(HttpClient(engine) { followRedirects = false })
             .sendRequest("GET", "http://localhost/unknown", emptyMap(), null)
         assertEquals("é", response.body)
+
+        // One body of bytes that no UTF-8 text holds: a known charset reads them, an unknown one gives U+FFFD.
+        for ((charset, text) in listOf("iso-8859-1" to "été", "x-klingon-8" to "\uFFFDt\uFFFD")) {
+            val latin = FakeEngine { _ ->
+                respond(
+                    content = byteArrayOf(0xE9.toByte(), 0x74, 0xE9.toByte()),
+                    status = HttpStatusCode.OK,
+                    headers = headersOf("Content-Type", "text/plain; charset=$charset"),
+                )
+            }
+            val decoded = DefaultApiClient(HttpClient(latin) { followRedirects = false })
+                .sendRequest("GET", "http://localhost/latin", emptyMap(), null)
+            assertEquals(text, decoded.body, charset)
+        }
     }
 
     @Test
@@ -6236,6 +6251,46 @@ class DefaultApiClientUnitTest {
                 val response = streamOf(server, "/items/blob")
                 assertThrows(NetworkException::class.java) { runBlocking { byteStreamOf(response).readAll() } }
                 assertEquals(1, server.hits.get(), "the default of two retries does not apply to a body")
+            }
+        }
+        /* The reader is behind the reset: it gets the bytes that arrived and then the error, never a short body. */
+        RawServer.serve { _, socket, _, _ ->
+            rawHead(socket, 200, "Transfer-Encoding: chunked")
+            rawChunk(socket, "ab")
+        }.use { server ->
+            val once = TransportOptions.builder().maxRetries(0)
+            streamingClient(once.build()).use { client ->
+                repeat(50) {
+                    runBlocking {
+                        val response = client.sendStreaming("GET", server.url("/items/blob"), emptyMap(), null)
+                        assertFalse(response.headers.names().any { it.startsWith("x-") }, "got ${response.headers.names()}")
+                        kotlinx.coroutines.delay(5)
+                        assertEquals("ab", text(readExactly(response.body, 2)))
+                        assertThrows(StreamException::class.java) { runBlocking { response.body.read(ByteArray(8)) } }
+                    }
+                    assertThrowsExactly(NetworkException::class.java) {
+                        runBlocking { client.sendRequest("GET", server.url("/items/blob"), emptyMap(), null) }
+                    }
+                }
+            }
+            streamingClient(once.maxResponseBytes(100L).build()).use { client ->
+                repeat(50) {
+                    assertThrowsExactly(NetworkException::class.java) {
+                        runBlocking { client.sendRequest("GET", server.url("/items/blob"), emptyMap(), null) }
+                    }
+                }
+            }
+        }
+        // The body of a redirect is read before the next hop, so a reset there is an error too.
+        RawServer.serve { _, socket, _, _ ->
+            rawHead(socket, 302, "Location: /next", "Transfer-Encoding: chunked")
+            rawChunk(socket, "ab")
+        }.use { server ->
+            streamingClient(TransportOptions.builder().maxRetries(0).build()).use { client ->
+                assertThrowsExactly(NetworkException::class.java) {
+                    runBlocking { client.sendRequest("GET", server.url("/items/blob"), emptyMap(), null) }
+                }
+                assertEquals(1, server.hits.get(), "the redirect is not followed")
             }
         }
     }
@@ -7422,6 +7477,84 @@ class DefaultApiClientUnitTest {
                         val streamed = client.sendStreaming("GET", server.url("/items"), emptyMap(), null)
                         assertNull(streamed.headers["content-encoding"], encoding)
                         assertArrayEquals(content, byteStreamOf(streamed).readAll(), encoding)
+                    }
+                }
+            }
+        }
+    }
+
+    /** Answers every request with [body], whole as far as the connection can tell. */
+    private fun encodedServer(
+        encoding: String,
+        body: ByteArray,
+    ): RawServer =
+        RawServer.serve { _, socket, _, _ ->
+            rawHead(socket, 200, "Content-Type: text/plain", "Content-Encoding: $encoding", "Content-Length: ${body.size}")
+            rawBody(socket, body)
+        }
+
+    @Test
+    @DisplayName("a streamed compressed body that stops inside its compressed data raises a network error")
+    fun aStreamedCompressedBodyThatStopsInsideItsCompressedDataRaisesANetworkError() {
+        val content = "some content ".repeat(20)
+        val deflated = java.io.ByteArrayOutputStream()
+        java.util.zip.DeflaterOutputStream(deflated).use { it.write(content.toByteArray(Charsets.UTF_8)) }
+        val bodies =
+            mapOf(
+                "gzip" to gzipOf(content),
+                "deflate" to deflated.toByteArray(),
+                // No brotli encoder is on the class path, so this is an encoded form made elsewhere.
+                "br" to java.util.Base64.getDecoder().decode("W0oNg99ILdac4U4pgrdXOn0lyWmFgAh2PsEAQg=="),
+                "zstd" to com.github.luben.zstd.Zstd.compress(content.toByteArray(Charsets.UTF_8)),
+            )
+        for ((encoding, whole) in bodies) {
+            val cuts = mutableListOf(whole.copyOf(1), whole.copyOf(whole.size / 2), whole.copyOf(whole.size - 1))
+            if (encoding == "gzip" || encoding == "zstd") {
+                // A second member or frame that stops within its first bytes, or within its data.
+                cuts.add(whole + whole.copyOf(3))
+                cuts.add(whole + whole.copyOf(whole.size / 2))
+            }
+            for (cut in cuts) {
+                val label = "$encoding cut to ${cut.size} bytes"
+                encodedServer(encoding, cut).use { server ->
+                    streamingClient(TransportOptions.builder().maxRetries(0).build()).use { client ->
+                        val streamed =
+                            assertThrowsExactly(StreamException::class.java, {
+                                runBlocking {
+                                    byteStreamOf(client.sendStreaming("GET", server.url("/items"), emptyMap(), null)).readAll()
+                                }
+                            }, label)
+                        assertInstanceOf(NetworkException::class.java, streamed, label)
+                        assertEquals(0, streamed.statusCode, label)
+                        val buffered =
+                            assertThrowsExactly(NetworkException::class.java, {
+                                runBlocking { client.sendRequest("GET", server.url("/items"), emptyMap(), null) }
+                            }, label)
+                        assertEquals(0, buffered.statusCode, label)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("a zstd body of several frames and skippable frames is decoded to the content of all")
+    fun aZstdBodyOfSeveralFramesAndSkippableFramesIsDecodedToTheContentOfAll() {
+        val lowest = byteArrayOf(0x50, 0x2a, 0x4d, 0x18, 3, 0, 0, 0, 1, 2, 3)
+        val highest = byteArrayOf(0x5f, 0x2a, 0x4d, 0x18, 3, 0, 0, 0, 1, 2, 3)
+        val first = com.github.luben.zstd.Zstd.compress("first ".toByteArray(Charsets.UTF_8))
+        val second = com.github.luben.zstd.Zstd.compress("second".toByteArray(Charsets.UTF_8))
+        // A frame of several blocks, whose header does not hold the size of the content.
+        val blocks = java.io.ByteArrayOutputStream()
+        com.github.luben.zstd.ZstdOutputStream(blocks).use { it.write("a".repeat(300_000).toByteArray(Charsets.UTF_8)) }
+        val expected = "first second" + "a".repeat(300_000)
+        encodedServer("zstd", lowest + first + highest + second + blocks.toByteArray() + lowest).use { server ->
+            for (limit in listOf(null, 400_000L)) {
+                streamingClient(TransportOptions.builder().maxResponseBytes(limit).build()).use { client ->
+                    runBlocking {
+                        assertEquals(expected, client.sendRequest("GET", server.url("/items"), emptyMap(), null).body)
+                        val streamed = client.sendStreaming("GET", server.url("/items"), emptyMap(), null)
+                        assertEquals(expected, text(byteStreamOf(streamed).readAll()))
                     }
                 }
             }

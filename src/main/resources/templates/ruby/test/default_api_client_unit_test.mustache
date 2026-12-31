@@ -2761,7 +2761,8 @@ describe 'DefaultApiClientUnit' do
 
   it 'a CA certificate file that holds only a private key is refused' do
     file = Tempfile.new(['key-only-ca', '.pem'])
-    file.write(format("-----BEGIN %s KEY-----\naGVsbG8=\n-----END %s KEY-----\n", 'PRIVATE', 'PRIVATE'))
+    label = 'PRIVATE KEY'
+    file.write("-----BEGIN #{label}-----\naGVsbG8=\n-----END #{label}-----\n")
     file.close
     transport = {{moduleName}}::TransportOptions.builder.ca_cert_path(file.path).build
 
@@ -2807,6 +2808,71 @@ describe 'DefaultApiClientUnit' do
     _(inflater.finished?).must_equal true
   ensure
     server&.close
+  end
+
+  # A server that answers every request with +body+ under this Content-Encoding.
+  def encoded_server(encoding, body)
+    RawServer.serve do |_server, socket, _hit, _head|
+      RawHttp.head(socket, 200, 'Content-Type: text/plain', "Content-Encoding: #{encoding}", "Content-Length: #{body.bytesize}")
+      socket.write(body)
+    end
+  end
+
+  it 'a streamed compressed body that stops inside its compressed data raises a network error' do
+    content = 'some content ' * 20
+    bodies = { 'gzip' => Zlib.gzip(content), 'deflate' => Zlib.deflate(content) }
+    # br and zstd are decoded only in a buffered call, and only when their gems loaded.
+    bodies['br'] = Brotli.deflate(content) if defined?(Brotli)
+    bodies['zstd'] = Zstd.compress(content) if defined?(Zstd)
+    capped = {{moduleName}}::TransportOptions.builder.max_retries(0).max_response_bytes(1000).build
+    clients = [single_attempt, capped].map { |options| {{moduleName}}::DefaultApiClient.new(options) }
+    bodies.each do |encoding, whole|
+      cuts = [1, whole.bytesize / 2, whole.bytesize - 1].map { |kept| whole.byteslice(0, kept).to_s }
+      # A second member or frame that stops within its first bytes, or within its data.
+      cuts += [1, 3, whole.bytesize / 2].map { |kept| whole + whole.byteslice(0, kept).to_s } if %w[gzip zstd].include?(encoding)
+      cuts.each_case do |cut|
+        server = encoded_server(encoding, cut)
+        failures = clients.map do |client|
+          assert_raises({{moduleName}}::Errors::NetworkException) { client.send_request(:GET, server.url('/items'), {}, nil) }
+        end
+        if %w[gzip deflate].include?(encoding)
+          stream = byte_stream_of(stream_of(server, '/items/export'))
+          failures << assert_raises({{moduleName}}::Errors::StreamException) { stream.read_all }
+        end
+        failures.each do |failure|
+          _(failure.status_code).must_equal 0
+          _(failure.cause).wont_be_nil
+        end
+      ensure
+        server&.close
+      end
+    end
+
+    # An empty body holds no compressed data, so it is no cut one.
+    server = encoded_server('gzip', '')
+    _(byte_stream_of(stream_of(server, '/items/export')).read_all).must_equal ''
+  ensure
+    server&.close
+  end
+
+  it 'a zstd body of several frames and skippable frames is decoded to the content of all' do
+    skip 'the zstd-ruby gem is not installed' unless defined?(Zstd::StreamWriter)
+
+    lowest = [0x184D2A50, 3, 1, 2, 3].pack('VVC3')
+    highest = [0x184D2A5F, 0].pack('VV')
+    # A frame of several blocks, whose header does not hold the size of the content.
+    sink = StringIO.new(String.new(encoding: Encoding::BINARY))
+    writer = Zstd::StreamWriter.new(sink)
+    writer.write('a' * 300_000)
+    writer.close
+    body = [lowest, Zstd.compress('first '), highest, Zstd.compress('second'), sink.string, lowest].join
+    limited = {{moduleName}}::TransportOptions.builder.max_response_bytes(400_000).build
+    [{{moduleName}}::DefaultApiClient.new, {{moduleName}}::DefaultApiClient.new(limited)].each do |client|
+      server = encoded_server('zstd', body)
+      _(client.send_request(:GET, server.url('/items'), {}, nil).body).must_equal "first second#{'a' * 300_000}"
+    ensure
+      server&.close
+    end
   end
 
   # ── deflate ──
@@ -3037,8 +3103,8 @@ describe 'DefaultApiClientUnit' do
   end
 
   it 'a buffered call whose headers never arrive times out on the injected clock' do
-    # All but 250 ms of the budget is spent on the clock once the deadline is set.
-    clock = SpendingClock.new(1000.0, 59.75)
+    # All but one second of the budget is spent on the clock once the deadline is set.
+    clock = SpendingClock.new(1000.0, 59.0)
     server = RawServer.serve { |self_server, _socket, _hit, _head| self_server.await_release }
     options = {{moduleName}}::TransportOptions.builder.timeout(60_000).max_retries(0).build
     client = {{moduleName}}::DefaultApiClient.new(options, clock: clock)
@@ -3463,7 +3529,7 @@ describe 'DefaultApiClientUnit' do
       ['Accept', false], ['User-Agent', false], ['X-Request-ID', false], ['X-Trace', false],
       ['Content-Type', false]
     ].each do |name, sensitive|
-      _({{moduleName}}::TransportOptions.sensitive_header?(name)).must_equal sensitive, name
+      _({{moduleName}}::TransportOptions.sensitive_header?(name)).must_equal sensitive, name # steep:ignore ArgumentTypeMismatch
     end
   end
 

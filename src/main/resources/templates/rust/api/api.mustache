@@ -479,13 +479,13 @@ impl {{classname}} {
         let mut request_body: Option<Vec<u8>> = None;
         if let Some(body) = &{{paramName}} {
             self.base.validate_request_body(body)?;
-            request_body = Some(object_serializer::serialize(body)?.into_bytes());
+            request_body = Some(object_serializer::{{{vendorExtensions.rust.optionalBodyText}}}?.into_bytes());
         }
         let multipart: Option<Vec<(String, MultipartValue)>> = None;
 {{/vendorExtensions.rust.optionalSerializedBody}}
 {{#vendorExtensions.rust.requiredSerializedBody}}
         self.base.validate_request_body(&{{paramName}})?;
-        let request_body = Some(object_serializer::serialize(&{{paramName}})?.into_bytes());
+        let request_body = Some(object_serializer::{{{vendorExtensions.rust.requiredBodyText}}}?.into_bytes());
         let multipart: Option<Vec<(String, MultipartValue)>> = None;
 {{/vendorExtensions.rust.requiredSerializedBody}}
 {{#vendorExtensions.rust.when.noBodyFlag}}

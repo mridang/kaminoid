@@ -50,6 +50,16 @@ impl<T> ApiResult<T> {
         self.data
     }
 
+    /// The same result with its data replaced by what `change` makes of it.
+    pub(crate) fn map_data<U>(self, change: impl FnOnce(T) -> U) -> ApiResult<U> {
+        ApiResult {
+            status_code: self.status_code,
+            data: self.data.map(change),
+            raw_body: self.raw_body,
+            headers: self.headers,
+        }
+    }
+
     /// Returns the raw response body as a string.
     pub fn raw_body(&self) -> &str {
         &self.raw_body

@@ -54,7 +54,7 @@ A `prefixItems` tuple, such as `[number, number, string]`, is generated as a dat
 |---|---|
 | `ktor-client-core`, `ktor-http` 3.5.0 | the HTTP client API and the `Url` type |
 | `ktor-client-okhttp` 3.5.0 (JVM source set) | the default HTTP engine; OkHttp speaks HTTP/2 and runs on the JVM and Android |
-| `okio` 3.17.0 (JVM source set) | the byte streams of OkHttp, which already brings it; the SDK wraps one so that the start of a broken body is kept |
+| `okio` 3.17.0 (JVM source set) | the byte streams of OkHttp, which already brings it; the SDK wraps one so that the bytes that arrived before a connection broke are kept |
 | `kotlinx-serialization-json` 1.11.0 | JSON encoding and decoding |
 | `kotlinx-coroutines-core` 1.11.0 | every operation is a `suspend` function |
 | `opentelemetry-api` 1.62.0 (compile only) | W3C trace context when OpenTelemetry is on the class path, and the `OpenTelemetryCallHook` adapter in the JVM source set |
@@ -276,9 +276,11 @@ The generated test suite round-trips every model in the specification (D220). Ea
 - A body that ran out of the end-to-end timeout, a stalled connection and a stalled TLS handshake all raise `NetworkTimeoutException` with status 0 and `Request timed out after <n> ms`.
 - A union that holds no value, or a value that none of its variants allows, can be built but is refused with `SerializationException` when it is written, before anything is sent.
 - A null inside free-form data (a map, the body of `request`) is sent as `null`. A `NaN` or infinite number in any body is refused with `SerializationException`.
-- A list parameter whose item is an object or another list is refused with `SerializationException`, because no parameter style can write it.
+- A list parameter whose item is an object or another list is refused with `SerializationException`, because no parameter style can write it. The same holds for an object or a nested list in the `query` of `client.request` and in the default query parameters.
 - When one set of headers holds a name in two spellings, one header is sent: the value of the spelling that sorts last.
 - A text body whose charset the platform does not know is decoded as UTF-8 with replacement characters.
+- A response body whose connection breaks raises `NetworkException` (`StreamException` for a stream), also when the server declared no `Content-Length`; it is never returned as a short body. The same error is raised when a gzip, deflate, br or zstd body stops inside its compressed data. A gzip body of several members and a zstd body of several frames are decoded whole.
+- A string, number, boolean or date request body of any `text/*` type, whatever the letter case and the parameters of the type, is written as its text and not as JSON, in the same text as a parameter: a date time as `2024-05-06T07:08:09.000+00:00`, a duration as `1.500s`, a decimal without an exponent. A number that is not finite is refused with `SerializationException`.
 
 ## Under review
 

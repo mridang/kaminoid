@@ -416,7 +416,7 @@ describe 'scheme authenticators' do
     )
     auth.api_client = client
     url = auth.build_authorization_url
-    query = URI.decode_www_form(URI.parse(url).query).to_h
+    query = URI.decode_www_form(URI.parse(url).query.to_s).to_h
     auth.exchange_code('auth-code-xyz')
     auth.auth_headers
 

@@ -2814,6 +2814,26 @@ defmodule {{moduleName}}.DefaultApiClientUnitTest do
     response = {{moduleName}}.DefaultApiClient.send_request(client, :get, "#{base_url}/gz", %{}, nil)
     assert response.status_code == 200
     assert response.body == ""
+
+    # HTTP/2 can end a streamed body with an empty DATA frame, which is no compressed data either.
+    for encoding <- ["gzip", "deflate"] do
+      adapter = fn request ->
+        ref = make_ref()
+        send(self(), {ref, {:data, ""}})
+        send(self(), {ref, :done})
+
+        parse = fn
+          ^ref, {^ref, {:data, data}} -> {:ok, [data: data]}
+          ^ref, {^ref, :done} -> {:ok, [:done]}
+        end
+
+        body = %Req.Response.Async{pid: self(), ref: ref, stream_fun: parse, cancel_fun: fn _ref -> :ok end}
+        {request, %{Req.Response.new(status: 200, headers: [{"content-encoding", encoding}]) | body: body}}
+      end
+
+      streamed = DefaultApiClient.send_streaming(stream_client(req_options: [adapter: adapter]), :get, "http://example.com/file", %{}, nil, [])
+      assert Enum.join(streamed.body) == ""
+    end
   end
 
 
@@ -3628,6 +3648,38 @@ defmodule {{moduleName}}.DefaultApiClientUnitTest do
     assert byte_size(response.body) == 4_000_000
   end
 
+  test "a zstd body of several frames and skippable frames is decoded to the content of all" do
+    skippable = fn magic, content -> <<magic::32-little, byte_size(content)::32-little, content::binary>> end
+    first = IO.iodata_to_binary(:zstd.compress("first "))
+    second = IO.iodata_to_binary(:zstd.compress("second"))
+    frames = [skippable.(0x184D2A50, "a note"), first, skippable.(0x184D2A57, ""), second, skippable.(0x184D2A5F, "the end")]
+
+    for body <- [first <> second, IO.iodata_to_binary(frames)], options <- [[], [max_response_bytes: 1000]] do
+      base_url = start_server(200, "text/plain", body, [{"Content-Encoding", "zstd"}])
+      client = DefaultApiClient.new({{moduleName}}.TransportOptions.new([max_retries: 0] ++ options))
+      assert DefaultApiClient.send_request(client, :get, "#{base_url}/zstd", %{}, nil).body == "first second"
+    end
+
+    # A body that stops inside a frame, in its header, its blocks or a skippable frame, is an error.
+    whole = first <> second
+
+    cuts =
+      for(left_out <- 1..(byte_size(second) - 1), do: binary_part(whole, 0, byte_size(whole) - left_out)) ++
+        [first <> binary_part(skippable.(0x184D2A50, "a note"), 0, 10)]
+
+    for body <- cuts, options <- [[], [max_response_bytes: 1000]] do
+      base_url = start_server(200, "text/plain", body, [{"Content-Encoding", "zstd"}])
+      client = DefaultApiClient.new({{moduleName}}.TransportOptions.new([max_retries: 0] ++ options))
+
+      error =
+        assert_raise {{moduleName}}.Errors.NetworkException, ~r/Failed to decompress zstd response body/, fn ->
+          DefaultApiClient.send_request(client, :get, "#{base_url}/zstd", %{}, nil)
+        end
+
+      assert error.status_code == 0
+    end
+  end
+
   test "a zstd response is decoded through a registered zstd decoder" do
     {:ok, compressor} = :zstd.context(:compress)
     {:continue, head} = :zstd.stream(compressor, ~s({"ok":true}))
@@ -4188,8 +4240,17 @@ defmodule {{moduleName}}.DefaultApiClientUnitTest do
 
     cut = binary_part(whole, 0, byte_size(whole) - 3)
 
-    assert_raise {{moduleName}}.Errors.ApiException, fn ->
+    assert_raise {{moduleName}}.Errors.NetworkException, fn ->
       DefaultApiClient.send_request(stream_client([]), :get, __MODULE__.RawServer.url(gzip_server([cut]), "/file"), %{}, nil)
+    end
+
+    # A stream that stops inside its compressed data is an error too, whichever of the two codecs it uses.
+    deflated = :zlib.compress("first second")
+
+    for {encoding, bytes} <- [{"gzip", cut}, {"deflate", binary_part(deflated, 0, byte_size(deflated) - 3)}] do
+      assert_raise {{moduleName}}.Errors.StreamException, ~r/Failed to decompress #{encoding} response body/, fn ->
+        [bytes] |> gzip_server(encoding) |> stream_from("/file") |> Map.fetch!(:body) |> Enum.join()
+      end
     end
 
     # Stored blocks keep the content as it is, so the magic bytes are in the middle of this one member.
@@ -4205,12 +4266,53 @@ defmodule {{moduleName}}.DefaultApiClientUnitTest do
     assert server |> stream_from("/file") |> Map.fetch!(:body) |> Enum.join() == content
   end
 
-  # Answers every request with a gzip body written in these pieces.
-  defp gzip_server(pieces) do
+  test "a streamed compressed body that stops inside its compressed data raises a network error" do
+    text = String.duplicate("first second ", 50)
+    member = :zlib.gzip(text)
+    deflated = :zlib.compress(text)
+
+    bodies = [
+      {"gzip", binary_part(member, 0, 1)},
+      {"gzip", binary_part(member, 0, 5)},
+      {"gzip", binary_part(member, 0, byte_size(member) - 9)},
+      {"gzip", binary_part(member, 0, byte_size(member) - 1)},
+      {"gzip", member <> binary_part(member, 0, 5)},
+      {"gzip", member <> binary_part(member, 0, byte_size(member) - 4)},
+      {"deflate", binary_part(deflated, 0, 1)},
+      {"deflate", binary_part(deflated, 0, 5)},
+      {"deflate", binary_part(deflated, 0, byte_size(deflated) - 1)}
+    ]
+
+    # The connection delivers every byte it promised, so only the compressed data tells that the body is short.
+    for {encoding, body} <- bodies do
+      message = ~r/Failed to decompress #{encoding} response body/
+      server = gzip_server([body], encoding)
+
+      error =
+        assert_raise {{moduleName}}.Errors.StreamException, message, fn ->
+          server |> stream_from("/file") |> Map.fetch!(:body) |> Enum.join()
+        end
+
+      assert error.status_code == 0
+      assert {{moduleName}}.Errors.NetworkException.network_error?(error)
+
+      for options <- [[], [max_response_bytes: 100_000]] do
+        error =
+          assert_raise {{moduleName}}.Errors.NetworkException, message, fn ->
+            DefaultApiClient.send_request(stream_client(options), :get, __MODULE__.RawServer.url(server, "/file"), %{}, nil)
+          end
+
+        assert error.status_code == 0
+      end
+    end
+  end
+
+  # Answers every request with a body of this encoding, written in these pieces.
+  defp gzip_server(pieces, encoding \\ "gzip") do
     __MODULE__.RawServer.start(fn _server, socket, _hit, _head ->
       length = pieces |> Enum.map(&byte_size/1) |> Enum.sum()
       :ok = :inet.setopts(socket, nodelay: true)
-      __MODULE__.RawServer.head(socket, 200, ["Content-Type: text/plain", "Content-Encoding: gzip", "Content-Length: #{length}"])
+      __MODULE__.RawServer.head(socket, 200, ["Content-Type: text/plain", "Content-Encoding: #{encoding}", "Content-Length: #{length}"])
 
       for piece <- pieces do
         __MODULE__.RawServer.body(socket, piece)

@@ -492,7 +492,8 @@ defmodule {{moduleName}}.Api.BaseApi do
 
   # The query of a `request` call as the list of `{name, value}` pairs that is sent, in order: a
   # map is sent in the order of its keys. A value is a string, a number, a boolean or a list of
-  # those (the name repeats); a nil value is left out.
+  # those (the name repeats); a nil value is left out. An object, or an object or a list inside a
+  # list, is refused with the `SerializationException` of a nested parameter value (D47).
   defp request_query(nil), do: []
 
   defp request_query(query) when is_map(query) and not is_struct(query) do
@@ -519,13 +520,18 @@ defmodule {{moduleName}}.Api.BaseApi do
   defp request_query_value(_name, nil), do: nil
 
   defp request_query_value(name, values) when is_list(values) do
+    :ok = {{moduleName}}.ValueSerializer.refuse_nested_query!(name, values)
+
     case Enum.reject(values, &is_nil/1) do
       [] -> nil
       sent -> Enum.map(sent, &request_query_scalar(name, &1))
     end
   end
 
-  defp request_query_value(name, value), do: request_query_scalar(name, value)
+  defp request_query_value(name, value) do
+    :ok = {{moduleName}}.ValueSerializer.refuse_nested_query!(name, value)
+    request_query_scalar(name, value)
+  end
 
   defp request_query_scalar(name, value) do
     if is_binary(value) or is_number(value) or is_boolean(value) do
@@ -782,6 +788,10 @@ defmodule {{moduleName}}.Api.BaseApi do
   # challenge of the API (nil when no callback is set) and the function that builds the request of one
   # attempt.
   defp prepare_call(state, {method, url}, {query_params, header_params, body}, {accepts, content_type}, {auth, call}, hook) do
+    # The default query parameters are checked before a credential is asked for, so a value that a
+    # query cannot carry is refused before a token request too.
+    _checked = request_query(Map.get(state.config, :default_query_params))
+
     header_params = with_idempotency_key(header_params, state, method, call)
 
     # Three-state auth resolution (see @no_auth). The sentinel suppresses the
@@ -2350,9 +2360,6 @@ defmodule {{moduleName}}.Api.BaseApi do
 
   defp serialize_body(body, "image/" <> _), do: body
 
-  # The shared stringify writes a date, a duration and a decimal in their canonical form.
-  defp serialize_body(body, "text/plain"), do: {{moduleName}}.ObjectSerializer.stringify(body)
-
   # application/x-www-form-urlencoded: canonical form serialization (identical
   # across every SDK). Array fields emit one repeated key per element
   # (exploded, e.g. tags=a&tags=b - never tags=a,b or tags[]=); null/absent
@@ -2365,7 +2372,13 @@ defmodule {{moduleName}}.Api.BaseApi do
     |> Enum.join("&")
   end
 
-  defp serialize_body(body, _content_type), do: {{moduleName}}.ObjectSerializer.serialize(body)
+  # A text type is known by its media type alone, whatever its casing and parameters. The shared
+  # stringify writes a date, a duration and a decimal in their canonical form.
+  defp serialize_body(body, content_type) do
+    if text_body?(body, media_type(content_type)),
+      do: {{moduleName}}.ObjectSerializer.stringify(body),
+      else: {{moduleName}}.ObjectSerializer.serialize(body)
+  end
 
   # A raw body is merged into the top level of the JSON of the body after its documented
   # properties; with no body it is the whole body.
@@ -2373,6 +2386,20 @@ defmodule {{moduleName}}.Api.BaseApi do
 
   defp serialize_body(body, _content_type, raw_body),
     do: {{moduleName}}.ObjectSerializer.serialize_with_extras(body, raw_body)
+
+  # `text/plain; charset=utf-8` and `Text/Plain` are both `text/plain`.
+  defp media_type(content_type) do
+    content_type |> to_string() |> String.split(";", parts: 2) |> hd() |> String.trim() |> String.downcase()
+  end
+
+  # An object or a list has no text of its own, so under a text type such as `text/json` it stays JSON.
+  defp text_body?(_body, "text/plain"), do: true
+
+  defp text_body?(%struct{}, "text/" <> _),
+    do: struct in [DateTime, NaiveDateTime, Date, Time, Duration, Decimal, {{moduleName}}.SecretString]
+
+  defp text_body?(body, "text/" <> _), do: not is_map(body) and not is_list(body)
+  defp text_body?(_body, _media_type), do: false
 
   # The content type of a body made of a raw body alone is JSON, unless the caller set one.
   defp json_content_type(headers, call) do

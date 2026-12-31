@@ -2364,7 +2364,7 @@ export class ObjectSerializer {
 
   static deserializeLeaf<T>(
     value: unknown,
-    kind: 'int32' | 'int64' | 'bigint' | 'double' | 'boolean' | 'string' | 'byte' | 'date' | 'plainDate',
+    kind: 'int32' | 'int64' | 'bigint' | 'double' | 'boolean' | 'string' | 'byte' | 'date' | 'plainDate' | 'time' | 'duration',
     nullable = false,
   ): T {
     if (value === null || value === undefined) {
@@ -2405,6 +2405,12 @@ export class ObjectSerializer {
         throw refused(`Expected a base64 string but received: ${typeof value}`);
       }
       return decodeBase64(value) as T;
+    }
+    if (kind === 'time' || kind === 'duration') {
+      if (typeof value !== 'string') {
+        throw refused(`Expected a ${kind} string but received: ${typeof value}`);
+      }
+      return (kind === 'time' ? parsePlainTime(value) : durationFromProtoJson(value)) as T;
     }
     if (kind === 'plainDate') {
       if (typeof value !== 'string' || !isPlainDate(value)) {

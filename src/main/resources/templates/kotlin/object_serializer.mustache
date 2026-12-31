@@ -948,6 +948,26 @@ internal class ObjectSerializer(
         SerializationException("Parameter '$paramName' has a nested value under '$key', which cannot be written in this style")
 
     /**
+     * The first key of a [value] that is an object or a list on the wire: `0` for a list, the first
+     * field of a model, the lowest key of a map and an empty text for an object without fields. Null for
+     * a value with a text of its own; a union is judged by the value it holds.
+     */
+    internal fun containerKey(value: Any?): String? {
+        if (value == null) return null
+        if (value is Map<*, *>) return value.keys.minOfOrNull { it.toString() }.orEmpty()
+        if (value is Collection<*> || (value::class.java.isArray && value !is ByteArray)) return "0"
+        if (isLeafValue(value)) return null
+        val held = unwrapInstance(value)
+        if (held !== value) return containerKey(held)
+        if (modelDescriptor(value) == null) return null
+        return when (val element = json.parseToJsonElement(serialize(value))) {
+            is JsonObject -> element.keys.firstOrNull().orEmpty()
+            is JsonPrimitive -> null
+            else -> "0"
+        }
+    }
+
+    /**
      * The ordered, wire-keyed string fields of an object-valued parameter: a
      * generated model (null properties dropped, keys as written on the wire, in
      * declaration order) or a map (in key order, because a map has none). Returns null for any other value (scalars, collections, enums), so
@@ -1398,7 +1418,11 @@ internal class ObjectSerializer(
                     value.name
                 }
             }
-            else -> value.toString()
+            else -> {
+                // A union is written as the value it holds.
+                val held = unwrapInstance(value)
+                if (held === value) value.toString() else stringify(held)
+            }
         }
     }
 

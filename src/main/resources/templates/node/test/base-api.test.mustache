@@ -57,6 +57,7 @@ import { {{secretTypeName}} } from '../src/secret-string{{importFileExtension}}'
 import { chain } from '../src/call-hook{{importFileExtension}}';
 import type { CallHook, CallInfo, CallObserver, CallOutcome, RetryInfo } from '../src/call-hook{{importFileExtension}}';
 import { TransportOptions, type TransportOptionsBuilder } from '../src/transport-options{{importFileExtension}}';
+import { Decimal } from '../src/brand{{importFileExtension}}';
 import { Temporal } from 'temporal-polyfill';
 import { FakeClock } from './fake-clock{{importFileExtension}}';
 
@@ -1359,14 +1360,90 @@ describe('BaseApi', () => {
     expect(client.capturedBody).toBe('42');
   });
 
+  /** Sends a request body of a media type and returns the body as it was written. */
+  const writtenBody = async (contentType: string, body: unknown): Promise<unknown> => {
+    const client = new CapturingApiClient();
+    const testApi = new TestableApi(client, new Configuration({ baseUrl: 'http://localhost' }));
+    await testApi.call('POST', '/test/echo', {}, {}, body, ['application/json'], contentType, null);
+    return client.capturedBody;
+  };
+
+  test('a string body of a text type is sent as its text whatever the casing and parameters of the type', async () => {
+    for (const contentType of ['text/plain; charset=utf-8', 'Text/Plain', 'text/csv']) {
+      expect(await writtenBody(contentType, 'hello')).toBe('hello');
+    }
+  });
+
+  test('a request body that is a list or map of durations decimals or bytes is written in the canonical forms', async () => {
+    const duration = Temporal.Duration.from({ minutes: 1, seconds: 30, milliseconds: 500 });
+    const decimal = new Decimal('12500000000000000000000.25');
+    const bytes = new TextEncoder().encode('hi');
+    const readDuration = (item: unknown): unknown => ObjectSerializer.deserializeLeaf(item, 'duration');
+    const readDecimal = (item: unknown): unknown => ObjectSerializer.deserializeDecimal(item);
+    const readDecimalText = (item: unknown): unknown => ObjectSerializer.deserializeDecimal(item, true);
+    const readBytes = (item: unknown): unknown => ObjectSerializer.deserializeLeaf(item, 'byte');
+    const unchanged = (body: unknown): unknown => body;
+    /* A decimal of a string schema travels as a JSON string, which its value alone does not say. */
+    const asTexts = (body: unknown): unknown => ValueSerializer.decimalTextsOfBody(body);
+    const cases: Array<[unknown, string, (item: unknown) => unknown, (body: unknown) => unknown]> = [
+      [duration, '"90.500s"', readDuration, unchanged],
+      [decimal, '12500000000000000000000.25', readDecimal, unchanged],
+      [decimal, '"12500000000000000000000.25"', readDecimalText, asTexts],
+      [bytes, '"aGk="', readBytes, unchanged],
+    ];
+    for (const [value, text, read, prepare] of cases) {
+      const list = await writtenBody('application/json', prepare([value]));
+      expect(list).toBe(`[${text}]`);
+      const map = await writtenBody('application/json', prepare({ key: value }));
+      expect(map).toBe(`{"key":${text}}`);
+
+      const readList = ObjectSerializer.deserializeArray(ObjectSerializer.parseJson(`[${text}]`), read);
+      expect(await writtenBody('application/json', prepare(readList))).toBe(list);
+      const readMap = ObjectSerializer.deserializeMap(ObjectSerializer.parseJson(`{"key":${text}}`), read);
+      expect(await writtenBody('application/json', prepare(readMap))).toBe(map);
+    }
+  });
+
+  test('a request body of dates is written as dates without a time', async () => {
+    for (const day of ['2024-01-15', new Date('2024-01-15T10:30:00Z')]) {
+      const cases: Array<[unknown, string]> = [
+        [day, '"2024-01-15"'],
+        [[day], '["2024-01-15"]'],
+        [new Set([day]), '["2024-01-15"]'],
+        [{ key: day }, '{"key":"2024-01-15"}'],
+        [[{ key: day }], '[{"key":"2024-01-15"}]'],
+      ];
+      for (const [body, text] of cases) {
+        expect(await writtenBody('application/json', ValueSerializer.datesOfBody(body))).toBe(text);
+      }
+    }
+  });
+
   /* JavaScript has one number type and keeps no fraction for a whole double, so 1.0 is written as 1. */
   test('a number and a boolean sent as text/plain are written in their canonical text', async () => {
-    for (const [body, text] of [[1.0, '1'], [42, '42'], [true, 'true']] as const) {
+    const bodies: Array<[unknown, string]> = [
+      [1.0, '1'],
+      [42, '42'],
+      [true, 'true'],
+      [false, 'false'],
+      [new Date('2024-01-15T10:30:00Z'), '2024-01-15T10:30:00.000+00:00'],
+      [Temporal.Duration.from({ minutes: 1, seconds: 30 }), '90s'],
+      [new Decimal('1.25E+30'), '1250000000000000000000000000000'],
+    ];
+    for (const [body, text] of bodies) {
       const client = new CapturingApiClient();
       const testApi = new TestableApi(client, new Configuration({ baseUrl: 'http://localhost' }));
       await testApi.call('POST', '/test/echo', {}, {}, body,
         ['application/json'], 'text/plain', null);
       expect(client.capturedBody).toBe(text);
+    }
+
+    for (const number of [Number.NaN, Infinity, -Infinity]) {
+      const client = new CapturingApiClient();
+      const testApi = new TestableApi(client, new Configuration({ baseUrl: 'http://localhost' }));
+      await expect(testApi.call('POST', '/test/echo', {}, {}, number,
+        ['application/json'], 'text/plain', null)).rejects.toBeInstanceOf(SerializationException);
+      expect(client.capturedUrl).toBe('');
     }
   });
 

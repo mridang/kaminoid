@@ -6040,19 +6040,23 @@ class DefaultApiClientUnitTest {
         RawServer.serve(
             (self, socket, hit, head) -> {
               if (hit == 1) {
-                /* With the 500 ms wait before the retry, 200 ms of the 5 s timeout are left for it. */
-                clock.advance(java.time.Duration.ofMillis(4300));
+                /* With the 500 ms wait before the retry, 20 s of the 60 s timeout are left for it. */
+                clock.advance(java.time.Duration.ofMillis(39_500));
                 rawHead(socket, 503, "Content-Length: 0");
               } else {
+                /* The retry has reached the server, so only the clock can end it now. */
+                clock.advance(java.time.Duration.ofSeconds(20));
                 self.awaitRelease();
               }
             })) {
       DefaultApiClient client =
           new DefaultApiClient(
-              TransportOptions.builder().clock(clock).timeout(5000).jitter(false).build());
+              TransportOptions.builder().clock(clock).timeout(60_000).jitter(false).build());
+      long started = System.nanoTime();
       assertThrowsExactly(
           {{invokerPackage}}.errors.NetworkTimeoutException.class,
           () -> client.sendRequest("GET", server.url("/x"), Map.of(), null));
+      assertTrue(System.nanoTime() - started < 15_000_000_000L, "the retry must not wait in real time");
       assertEquals(2, server.hits.get());
     }
   }
@@ -8189,6 +8193,102 @@ class DefaultApiClientUnitTest {
       gzip.write(text.getBytes(StandardCharsets.UTF_8));
     }
     return packed.toByteArray();
+  }
+
+  private static byte[] joined(byte[]... parts) {
+    java.io.ByteArrayOutputStream whole = new java.io.ByteArrayOutputStream();
+    for (byte[] part : parts) {
+      whole.writeBytes(part);
+    }
+    return whole.toByteArray();
+  }
+
+  private static RawServer encodedServer(String encoding, byte[] body) throws IOException {
+    return RawServer.serve(
+        (self, socket, hit, head) -> {
+          rawHead(socket, 200, "Content-Type: text/plain", "Content-Encoding: " + encoding,
+              "Content-Length: " + body.length);
+          socket.getOutputStream().write(body);
+          socket.getOutputStream().flush();
+        });
+  }
+
+  @Test
+  @DisplayName("a streamed compressed body that stops inside its compressed data raises a network error")
+  void aStreamedCompressedBodyThatStopsInsideItsCompressedDataRaisesANetworkError() throws Exception {
+    byte[] content = "some content ".repeat(20).getBytes(StandardCharsets.UTF_8);
+    java.io.ByteArrayOutputStream deflated = new java.io.ByteArrayOutputStream();
+    try (java.util.zip.DeflaterOutputStream out = new java.util.zip.DeflaterOutputStream(deflated)) {
+      out.write(content);
+    }
+    Map<String, byte[]> bodies =
+        Map.of(
+            "gzip", gzipMember("some content ".repeat(20)),
+            "deflate", deflated.toByteArray(),
+            // "first second " twenty times, encoded by the reference encoder: the JDK has none.
+            "br", java.util.HexFormat.of().parseHex(
+                "1b1301f8e5c131206ea7072144a1c1640310ec436e704c02128b9a4756cfde03"),
+            "zstd", com.github.luben.zstd.Zstd.compress(content));
+    for (Map.Entry<String, byte[]> entry : bodies.entrySet()) {
+      byte[] whole = entry.getValue();
+      List<byte[]> cuts = new java.util.ArrayList<>();
+      cuts.add(java.util.Arrays.copyOf(whole, 1));
+      cuts.add(java.util.Arrays.copyOf(whole, whole.length / 2));
+      cuts.add(java.util.Arrays.copyOf(whole, whole.length - 1));
+      if (entry.getKey().equals("gzip") || entry.getKey().equals("zstd")) {
+        // A second member or frame that stops within its first bytes, or within its data.
+        cuts.add(joined(whole, java.util.Arrays.copyOf(whole, 1)));
+        cuts.add(joined(whole, java.util.Arrays.copyOf(whole, 3)));
+        cuts.add(joined(whole, java.util.Arrays.copyOf(whole, whole.length / 2)));
+      }
+      for (byte[] cut : cuts) {
+        String label = entry.getKey() + " cut to " + cut.length + " bytes";
+        // The connection delivers every byte it promised.
+        try (RawServer server = encodedServer(entry.getKey(), cut);
+            DefaultApiClient client = new DefaultApiClient()) {
+          try (ApiStreamResponse streamed = streamOf(server, "/items/export")) {
+            ApiException failure =
+                assertThrows(ApiException.class, () -> streamed.body().readAllBytes(), label);
+            assertInstanceOf({{invokerPackage}}.errors.NetworkException.class, failure, label);
+            assertEquals(0, failure.getStatusCode(), label);
+          }
+          ApiException buffered =
+              assertThrows(
+                  ApiException.class,
+                  () -> client.sendRequest("GET", server.url("/items"), Map.of(), null),
+                  label);
+          assertInstanceOf({{invokerPackage}}.errors.NetworkException.class, buffered, label);
+          assertEquals(0, buffered.getStatusCode(), label);
+        }
+      }
+    }
+  }
+
+  @Test
+  @DisplayName("a zstd body of several frames and skippable frames is decoded to the content of all")
+  void aZstdBodyOfSeveralFramesAndSkippableFramesIsDecodedToTheContentOfAll() throws Exception {
+    byte[] first = com.github.luben.zstd.Zstd.compress("first ".getBytes(StandardCharsets.UTF_8));
+    byte[] second = com.github.luben.zstd.Zstd.compress("second".getBytes(StandardCharsets.UTF_8));
+    byte[] lowest = {0x50, 0x2a, 0x4d, 0x18, 3, 0, 0, 0, 1, 2, 3};
+    byte[] highest = {0x5f, 0x2a, 0x4d, 0x18, 3, 0, 0, 0, 1, 2, 3};
+    // One encoder frame of several blocks, whose header does not hold the size of the content.
+    java.io.ByteArrayOutputStream blocks = new java.io.ByteArrayOutputStream();
+    try (com.github.luben.zstd.ZstdOutputStream zstd = new com.github.luben.zstd.ZstdOutputStream(blocks)) {
+      zstd.setChecksum(true);
+      zstd.write("a".repeat(300_000).getBytes(StandardCharsets.UTF_8));
+    }
+    byte[] body = joined(lowest, first, highest, second, blocks.toByteArray(), lowest);
+    String expected = "first second" + "a".repeat(300_000);
+    try (RawServer server = encodedServer("zstd", body);
+        DefaultApiClient client = new DefaultApiClient();
+        DefaultApiClient capped =
+            new DefaultApiClient(TransportOptions.builder().maxResponseBytes(400_000L).build())) {
+      assertEquals(expected, client.sendRequest("GET", server.url("/items"), Map.of(), null).body());
+      assertEquals(expected, capped.sendRequest("GET", server.url("/items"), Map.of(), null).body());
+      try (ApiStreamResponse streamed = streamOf(server, "/items/export")) {
+        assertEquals(expected, text(streamed.body().readAllBytes()));
+      }
+    }
   }
 
   @Test

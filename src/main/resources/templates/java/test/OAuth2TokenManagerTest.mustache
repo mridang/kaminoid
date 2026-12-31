@@ -2056,6 +2056,37 @@ class OAuth2TokenManagerTest {
 
         assertEquals("The call was cancelled", cancelled.getMessage());
         assertEquals(java.util.List.of(), bodies);
+
+        /* An interrupt of the polling thread ends the wait with the same error. */
+        auth.setApiClient(withClock(
+                sequenceClient(new java.util.ArrayList<>(), bodies,
+                        answer(200, "{\"access_token\":\"device-token\",\"expires_in\":3600}")),
+                new Clock() {
+                    @Override
+                    public Instant instant() {
+                        return inner.instant();
+                    }
+
+                    @Override
+                    public long nanoTime() {
+                        return inner.nanoTime();
+                    }
+
+                    @Override
+                    public void sleep(Duration duration) throws InterruptedException {
+                        throw new InterruptedException();
+                    }
+                }));
+        try {
+            CancellationException interrupted = assertThrowsExactly(
+                    CancellationException.class, () -> auth.pollForToken(deviceCode(600, 5)));
+            assertEquals("The call was cancelled", interrupted.getMessage());
+            assertInstanceOf(InterruptedException.class, interrupted.getCause());
+            assertTrue(Thread.currentThread().isInterrupted(), "the interrupt flag is set again");
+        } finally {
+            Thread.interrupted();
+        }
+        assertEquals(java.util.List.of(), bodies);
     }
 
     @Test
@@ -2312,8 +2343,10 @@ class OAuth2TokenManagerTest {
             waiter.interrupt();
             waiter.join(10_000);
             assertFalse(waiter.isAlive(), "a waiting call must leave when its own cancellation fires");
-            assertTrue(waiterFailure.get() instanceof CancellationException,
+            var cancelled = assertInstanceOf(CancellationException.class, waiterFailure.get(),
                     "the cancelled waiter must end with the cancellation, not a token error");
+            assertEquals("The call was cancelled", cancelled.getMessage());
+            assertInstanceOf(InterruptedException.class, cancelled.getCause());
         } finally {
             release.countDown();
         }

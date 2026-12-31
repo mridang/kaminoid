@@ -1221,14 +1221,15 @@ private final class HopCounter: @unchecked Sendable {
 
 
     /* The fixture CA is trusted, so the only reason for the refusal is the host name check: the certificate names the
-       host, not the address it resolves to. It does name 127.0.0.1, so a loopback server is asked at the next address.
-       On Linux the SDK refuses caCertPath, so there the CA is not trusted and only the refusal is checked. */
+       host, not the address it resolves to. It does name 127.0.0.1, so a loopback server is asked at 0.0.0.0, which
+       reaches this machine too. On Linux the SDK refuses caCertPath, so there the CA is not trusted either and the
+       certificate is refused for both reasons. */
     @Test("with certificate verification on an address the certificate does not name is rejected")
     func testWithCertificateVerificationOnAnAddressTheCertificateDoesNotNameIsRejected() async throws {
         var components = try #require(URLComponents(string: chasmHttpsUrl))
         let host = try #require(components.host)
         let resolved = try #require(ipv4Address(of: host))
-        components.host = resolved == "127.0.0.1" ? "127.0.0.2" : resolved
+        components.host = resolved == "127.0.0.1" ? "0.0.0.0" : resolved
         let address = try #require(components.string)
         #if os(Linux)
         let options = TransportOptionsBuilder().verifySsl(true).maxRetries(0)
@@ -1246,6 +1247,16 @@ private final class HopCounter: @unchecked Sendable {
                 method: "GET", url: address + "/test/echo", headers: [:], body: nil)
         }
         #expect(error?.statusCode == 0)
+        /* The refusal is of the certificate and not of the connection. On the Apple platforms the SDK refuses it by
+           cancelling the trust challenge, which URLSession reports as a cancelled request. */
+        let cause = try #require(error?.underlyingError as? URLError)
+        #if os(Linux)
+        #expect(DefaultApiClient.isTlsFailure(cause), "\(cause.code): \(cause.localizedDescription)")
+        #else
+        #expect(
+            cause.code == .cancelled || DefaultApiClient.isTlsFailure(cause),
+            "\(cause.code): \(cause.localizedDescription)")
+        #endif
     }
 
     /* Nothing listens on the port, so the connection is refused before any response. */
@@ -1451,6 +1462,24 @@ private final class HopCounter: @unchecked Sendable {
         let header: [UInt8] = [0x28, 0xB5, 0x2F, 0xFD, 0x60, 0x60, 0x08, 0x01, 0x4B, 0x00]
         let response = try await served("zstd", header + Array(payload.utf8), acceptEncoding: "zstd")
         #expect(response.body == payload)
+    }
+
+    /* RFC 8878 section 3.1: a body is any number of frames, and a skippable one has no content. */
+    @Test("a zstd body of several frames and skippable frames is decoded to the content of all")
+    func testAZstdBodyOfSeveralFramesAndSkippableFramesIsDecodedToTheContentOfAll() async throws {
+        /* Six bytes in one raw last block, with a single-segment header that declares them. */
+        func frame(_ content: String) -> [UInt8] {
+            return [0x28, 0xB5, 0x2F, 0xFD, 0x20, 0x06, 0x31, 0x00, 0x00] + Array(content.utf8)
+        }
+        let lowest: [UInt8] = [0x50, 0x2A, 0x4D, 0x18, 0x03, 0x00, 0x00, 0x00, 0x01, 0x02, 0x03]
+        let highest: [UInt8] = [0x5F, 0x2A, 0x4D, 0x18, 0x00, 0x00, 0x00, 0x00]
+        let first = frame("first ")
+        let second = frame("second")
+        for body in [first + second, lowest + first + highest + second, first + lowest + second + highest] {
+            let response = try await served("zstd", body, acceptEncoding: "zstd")
+            #expect(response.statusCode == 200)
+            #expect(response.body == "first second")
+        }
     }
 }
 

@@ -1929,6 +1929,55 @@ import Security
         }
     }
 
+    /* The connection drops in the first body and in the second it delivers every byte it promised, so only the
+       compressed data tells that the rest is missing. */
+    @Test("a streamed compressed body that stops inside its compressed data raises a network error")
+    func testAStreamedCompressedBodyThatStopsInsideItsCompressedDataRaisesANetworkError() async throws {
+        let whole = gzipOfZeros(200_000)
+        let client = try DefaultApiClient(transportOptions: try TransportOptionsBuilder().maxRetries(0).build())
+        func expectNetworkError(_ cut: Data, declared: Int) async throws {
+            let server = try RawServer { connection, _, _ in
+                connection.head(
+                    200, "Content-Type: application/octet-stream", "Content-Encoding: gzip",
+                    "Content-Length: \(declared)")
+                connection.send(cut)
+            }
+            defer { server.stop() }
+            let streamed = await #expect(throws: NetworkException.self) {
+                _ = try await ByteStream(response: try await open(server, client: client)).readAll()
+            }
+            #expect(streamed?.statusCode == 0)
+            let buffered = await #expect(throws: NetworkException.self) {
+                _ = try await client.sendRequest(
+                    method: "GET", url: server.url("/items/blob"), headers: [:], body: nil)
+            }
+            #expect(buffered?.statusCode == 0)
+        }
+        for cut in [whole.prefix(whole.count / 2), whole.dropLast()] {
+            try await expectNetworkError(Data(cut), declared: whole.count)
+            /* URLSession decodes the body and does not tell the SDK that the compressed data was cut off. libcurl on
+               Linux never reports it, so this fails there as soon as it does. */
+            #if os(Linux)
+            await withKnownIssue("libcurl ends a cut off compressed body as a success") {
+                try await expectNetworkError(Data(cut), declared: cut.count)
+            }
+            #else
+            await withKnownIssue("URLSession may end a cut off compressed body as a success", isIntermittent: true) {
+                try await expectNetworkError(Data(cut), declared: cut.count)
+            }
+            #endif
+        }
+
+        #if !os(Linux)
+        /* A gzip body that URLSession left encoded is inflated by the SDK, which sees where it stops. */
+        for cut in [whole.prefix(2), whole.prefix(whole.count / 2), whole.dropLast(), whole + whole.prefix(1), whole + whole.prefix(3)] {
+            #expect(throws: DefaultApiClient.CutOffBody.self) {
+                _ = try DefaultApiClient.decodeGzipBody(Data(cut))
+            }
+        }
+        #endif
+    }
+
     @Test("a compressed body is decoded the same whether it is read buffered or streamed")
     func testACompressedBodyIsDecodedTheSameWhetherItIsReadBufferedOrStreamed() async throws {
         let content = Data(count: 200_000)

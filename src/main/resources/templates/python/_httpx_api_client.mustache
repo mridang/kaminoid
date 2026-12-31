@@ -12,7 +12,6 @@ import asyncio
 import contextlib
 import importlib.util
 import ssl
-import zlib
 from typing import (
     Any,
     AsyncIterator,
@@ -42,20 +41,20 @@ from {{packageName}}.api_stream_response import ApiStreamResponse
 from {{packageName}}.clock import Clock, SystemClock
 from {{packageName}}.default_api_client import (
     _CLOSED_MESSAGE,
+    _DECODED_CHUNK,
     _WATCHDOG_TICK_SECONDS,
     DefaultApiClient,
-    _brotli,
+    _BodyDecoder,
+    _CutOffBody,
     _der_certificate,
     _Drain,
     _Exchange,
-    _GZIP_MAGIC,
     _has_header,
     _proxy_address,
     _response_headers,
     _Steps,
     _timed_out,
     _too_large,
-    _zstandard,
 )
 from {{packageName}}.errors import (
     ApiException,
@@ -68,9 +67,6 @@ from {{packageName}}.transport_options import TransportOptions
 _T = TypeVar('_T')
 
 _CANCELLED_MESSAGE = 'The call was cancelled'
-
-_DECODED_CHUNK = 65536
-"""The most decoded bytes a streamed body holds back at a time."""
 
 _INLINE_BODY = 65536
 """The largest body decoded on the event loop; a larger one is decoded on a worker thread."""
@@ -121,59 +117,6 @@ def _failure(error: Exception) -> NetworkException:
     failure = NetworkException(message=str(error) or type(error).__name__)
     failure.__cause__ = cause or error
     return failure
-
-
-class _Decoder:
-    """Decodes a streamed body piece by piece, so what it holds stays small whatever the ratio."""
-
-    def __init__(self, encoding: str) -> None:
-        self._encoding = encoding
-        self._codec: Any = None
-        self._started = False
-        self._between = b''
-        self._ended = False
-
-    def decode(self, data: bytes) -> Iterator[bytes]:
-        """The decoded bytes of the next piece of the body."""
-        if self._encoding in ('', 'identity'):
-            yield data
-        elif self._encoding == 'br' and _brotli is not None:
-            self._codec = self._codec or _brotli.Decompressor()
-            yield self._codec.process(data)
-        elif self._encoding == 'zstd' and _zstandard is not None:
-            while data:
-                if self._codec is None or self._codec.eof:
-                    self._codec = _zstandard.ZstdDecompressor().decompressobj()
-                yield self._codec.decompress(data)
-                data = self._codec.unused_data if self._codec.eof else b''
-        else:
-            yield from self._inflate(data)
-
-    def _inflate(self, data: bytes) -> Iterator[bytes]:
-        deflate = self._encoding == 'deflate'
-        while data and not self._ended:
-            if self._codec is None or self._codec.eof:
-                if self._codec is not None:
-                    # Another gzip member may follow, and its first bytes may arrive in two pieces.
-                    # Anything else after the end is ignored.
-                    self._between += data
-                    if deflate or not self._between.startswith(_GZIP_MAGIC):
-                        if deflate or not _GZIP_MAGIC.startswith(self._between):
-                            self._ended = True
-                        return
-                    data, self._between = self._between, b''
-                # wbits 31 reads a gzip member, 15 a zlib stream and -15 a bare deflate stream.
-                self._codec = zlib.decompressobj(15 if deflate else 31)
-            try:
-                decoded = self._codec.decompress(data, _DECODED_CHUNK)
-            except zlib.error:
-                if not deflate or self._started:
-                    raise
-                self._codec = zlib.decompressobj(-15)
-                decoded = self._codec.decompress(data, _DECODED_CHUNK)
-            self._started = True
-            yield decoded
-            data = self._codec.unused_data if self._codec.eof else self._codec.unconsumed_tail
 
 
 class _Pool:
@@ -260,11 +203,13 @@ class _HttpxStreamBody:
         self._unbind: Callable[[], None] = lambda: None
 
     async def _decode(self) -> AsyncIterator[bytes]:
-        decoder = _Decoder(self._encoding)
+        decoder = _BodyDecoder(self._encoding)
         async for chunk in self._response.chunks():
             for decoded in decoder.decode(chunk):
                 if decoded:
                     yield decoded
+        for decoded in decoder.finish():
+            yield decoded
 
     def read(self, size: int = -1) -> bytes:
         """:meth:`_read_async` for a worker thread, while the event loop of the call runs.
@@ -349,7 +294,7 @@ class _HttpxStreamBody:
         return True
 
     def _read_failure(self, error: BaseException) -> Exception:
-        if isinstance(error, (httpx2.TransportError, OSError)):
+        if isinstance(error, (httpx2.TransportError, OSError, _CutOffBody)):
             return StreamException(message=str(error) or type(error).__name__)
         # The body arrived but its Content-Encoding is corrupt: a response problem with the real
         # status, as for a buffered call, never a lost connection.

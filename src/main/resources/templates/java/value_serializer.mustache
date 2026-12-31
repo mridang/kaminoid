@@ -67,6 +67,8 @@ final class ValueSerializer {
      *                         or "pipes" (only relevant for query parameters)
      * @return the serialized value — a {@link String}, a {@link List} of strings
      *         (for "multi" query collections), or {@code null} to omit the parameter
+     * @throws SerializationException if an item of a list or a map is an object or a list; the
+     *         parameter has no name here, so the message calls it {@code value}
      */
     @Nullable
     public static Object serialize(
@@ -95,6 +97,7 @@ final class ValueSerializer {
         }
 
         if (value instanceof Collection<?> col) {
+            requireScalarItems("value", col);
             List<String> items = col.stream()
                     .map(ObjectSerializer::stringify)
                     .collect(Collectors.toList());
@@ -124,6 +127,11 @@ final class ValueSerializer {
                         .map(ValueSerializer::encodePathItem)
                         .collect(Collectors.joining(","));
             }
+        }
+
+        if (value instanceof Map<?, ?>) {
+            /* Reading the fields refuses one that is an object or a list. */
+            SERIALIZER.toWireMap("value", value);
         }
 
         if ("query".equals(location) && value instanceof java.time.LocalTime time) {
@@ -892,8 +900,48 @@ final class ValueSerializer {
         }
     }
 
+    /**
+     * The value of an untyped query parameter, one of {@code Client.request} or a default of the
+     * client, without its absent items. A query has no text for an object or a nested list, so
+     * either is refused: an object by its first key, an item by its index.
+     *
+     * @param name  the parameter name
+     * @param value the value, or {@code null}
+     * @return the value, a {@link List} for any {@link Iterable}, or {@code null} for an absent one
+     * @throws SerializationException if the value is an object, or a list that holds an object or a list
+     */
+    @Nullable
+    static Object untypedQueryValue(String name, @Nullable Object value) {
+        if (value instanceof Iterable<?> items) {
+            List<Object> all = new ArrayList<>();
+            items.forEach(all::add);
+            requireScalarItems(name, all);
+            all.removeIf(java.util.Objects::isNull);
+            return all;
+        }
+        if (value != null && isContainer(value)) {
+            String first = firstFieldOf(value);
+            throw new SerializationException("Parameter '" + name + "' has a nested value under '" + first
+                    + "', which cannot be written in this style");
+        }
+        return value;
+    }
+
+    /** The first key of an object, a map's in ascending order, or an empty text when it has none. */
+    private static String firstFieldOf(Object container) {
+        if (container instanceof Map<?, ?> map) {
+            return map.keySet().stream().map(String::valueOf).sorted().findFirst().orElse("");
+        }
+        String json = SERIALIZER.serialize(container);
+        if (json.startsWith("[")) {
+            return "0";
+        }
+        Map<?, ?> fields = SERIALIZER.deserialize(json, Map.class);
+        return fields == null || fields.isEmpty() ? "" : String.valueOf(fields.keySet().iterator().next());
+    }
+
     /** Whether a value is an object or a list on the wire; a model or a union is judged by its JSON form. */
-    private static boolean isContainer(@Nullable Object value) {
+    static boolean isContainer(@Nullable Object value) {
         if (value instanceof Map<?, ?> || value instanceof Collection<?>) {
             return true;
         }

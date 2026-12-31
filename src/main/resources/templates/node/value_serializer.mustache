@@ -1,8 +1,7 @@
 {{>api_info}}
 
-import { ObjectSerializer, isNonFinite, plainDate } from './object-serializer{{importFileExtension}}';
+import { ObjectSerializer, isNonFinite, isScalarObject, plainDate } from './object-serializer{{importFileExtension}}';
 import { SerializationException } from './errors/serialization-exception{{importFileExtension}}';
-import { isDecimal } from './brand{{importFileExtension}}';
 
 /**
  * Serializes parameter values for HTTP requests based on their location and format.
@@ -82,6 +81,43 @@ export class ValueSerializer {
     if (Array.isArray(scalar) || ValueSerializer.isObjectValue(scalar)) {
       throw new SerializationException(
         `Parameter '${paramName}' has a nested value under '${index}', which cannot be written in this style`
+      );
+    }
+    return ObjectSerializer.stringify(scalar);
+  }
+
+  /**
+   * The text of a query value given by name to a request the document does not
+   * describe, or as a default query parameter: a list gives one text per item
+   * and its null items are left out.
+   *
+   * @param name the name of the query parameter, for the error message
+   * @param value the value
+   * @returns the text or the texts to send, or undefined for an absent value
+   * @throws SerializationException if the value is an object, or a list with an item that is an object or a list
+   */
+  static queryValue(name: string, value: unknown): string | string[] | undefined {
+    if (value === null || value === undefined) {
+      return undefined;
+    }
+    const normalized = ValueSerializer.normalize(value, '', name);
+    if (Array.isArray(normalized)) {
+      return normalized.flatMap((item: unknown, index) =>
+        item === null || item === undefined ? [] : [ValueSerializer.listItem(name, item, index)]
+      );
+    }
+    const scalar =
+      typeof normalized === 'object' && normalized !== null && 'actualInstance' in normalized
+        ? normalized.actualInstance
+        : normalized;
+    if (ValueSerializer.isObjectValue(scalar)) {
+      const keys = scalar instanceof Map ? [...scalar.keys()].map(String) : Object.keys(scalar);
+      const prototype: unknown = Object.getPrototypeOf(scalar);
+      if (prototype === Object.prototype || prototype === null || scalar instanceof Map) {
+        keys.sort();
+      }
+      throw new SerializationException(
+        `Parameter '${name}' has a nested value under '${keys[0] ?? ''}', which cannot be written in this style`
       );
     }
     return ObjectSerializer.stringify(scalar);
@@ -291,6 +327,46 @@ export class ValueSerializer {
   }
 
   /**
+   * Formats a request body whose schema is `format: date`, or a list or map of
+   * them at any depth, so every date is written as YYYY-MM-DD and never as a
+   * date-time.
+   *
+   * @param body the date, or the list, Set or map of dates; an absent date stays absent
+   * @returns the body with its dates as `YYYY-MM-DD`
+   * @throws TypeError when a value is not a real calendar date
+   */
+  static datesOfBody(body: unknown): unknown {
+    return ValueSerializer.leavesOfBody(body, (value) => ValueSerializer.stringifyDate(value as Date | string));
+  }
+
+  /**
+   * Formats a request body whose schema is a `type: string` with
+   * `format: decimal`, or a list or map of them at any depth, so every decimal
+   * is written as a JSON string of its plain digits and never as a number.
+   *
+   * @param body the decimal, or the list, Set or map of decimals; an absent one stays absent
+   * @returns the body with its decimals as text
+   * @throws SerializationException when a value is not finite
+   */
+  static decimalTextsOfBody(body: unknown): unknown {
+    return ValueSerializer.leavesOfBody(body, (value) => ObjectSerializer.stringify(value));
+  }
+
+  /** A copy of a body with every present leaf of its lists, Sets and maps written by `write`. */
+  private static leavesOfBody(body: unknown, write: (leaf: unknown) => string): unknown {
+    if (body === null || body === undefined) {
+      return body;
+    }
+    if (Array.isArray(body) || body instanceof Set) {
+      return Array.from(body as Iterable<unknown>, (item) => ValueSerializer.leavesOfBody(item, write));
+    }
+    if (typeof body === 'object' && !isScalarObject(body)) {
+      return Object.fromEntries(Object.entries(body).map(([key, item]) => [key, ValueSerializer.leavesOfBody(item, write)]));
+    }
+    return write(body);
+  }
+
+  /**
    * Percent-encodes a value for use as a URL path segment.
    *
    * Mirrors Swift's `.urlPathAllowed` character set: encodes characters that
@@ -449,13 +525,13 @@ export class ValueSerializer {
   /**
    * Whether a parameter value is an object (a model or a free-form map) that
    * the OAS style rules expand into name and value pairs, as opposed to a
-   * scalar-like value (a `Date`, a byte array, a Decimal or a Temporal value).
+   * scalar-like value (a `Date`, a byte array, a Decimal, a secret or a Temporal value).
    */
   private static isObjectValue(value: unknown): value is object {
     if (value === null || typeof value !== 'object' || Array.isArray(value)) {
       return false;
     }
-    if (value instanceof Date || value instanceof ArrayBuffer || ArrayBuffer.isView(value) || isDecimal(value)) {
+    if (isScalarObject(value) || value instanceof ArrayBuffer || ArrayBuffer.isView(value)) {
       return false;
     }
     const tag = (value as { [Symbol.toStringTag]?: unknown })[Symbol.toStringTag];

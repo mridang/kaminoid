@@ -969,6 +969,9 @@ module {{moduleName}}
         return data if data.is_a?(ISO8601::Duration)
 
         duration_from_protobuf_json(data.to_s)
+      when 'BigDecimal::Text'
+        # A type: string decimal, which travels as a JSON string only.
+        parse_decimal_string(data)
       when 'BigDecimal'
         # A bare type: number. A number is read as a BigDecimal by the parser; a
         # quoted number is not a JSON number.

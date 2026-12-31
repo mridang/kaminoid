@@ -3669,6 +3669,14 @@ describe('Content-Encoding lie surfaces ApiError (canonical AL)', () => {
     const first = zlib.gzipSync('first ');
     const second = zlib.gzipSync('second');
     const whole = Buffer.concat([first, second]);
+    // A caller-supplied fetch may leave the body encoded, and the SDK then decodes every member itself.
+    expect(new TextDecoder().decode(await DefaultApiClient.ensureDecoded(whole, 'gzip'))).toBe('first second');
+    const tooLarge = () => new ApiException(200, 'too large', null, null, null);
+    const capped = (limit: number) => DefaultApiClient.ensureDecoded(whole, 'gzip', 200, null, { limit, tooLarge });
+    for (const limit of [12, Number.MAX_SAFE_INTEGER]) {
+      expect(new TextDecoder().decode(await capped(limit))).toBe('first second');
+    }
+    await expect(capped(11)).rejects.toThrow('too large');
     for (const part of [whole.length, first.length, first.length + 1]) {
       const serverUrl = mount((_req, res) => {
         res.writeHead(200, { 'Content-Type': 'text/plain', 'Content-Encoding': 'gzip' });
@@ -5896,6 +5904,94 @@ describe('DefaultApiClient streaming', () => {
     }
   });
 
+  test('a streamed compressed body that stops inside its compressed data raises a network error', async () => {
+    let content = '';
+    for (let i = 0; i < 20000; i++) {
+      content += `${(i * 7919) % 10007},`;
+    }
+    const member = zlib.gzipSync(content);
+    const half = (encoded: Buffer): Buffer => encoded.subarray(0, encoded.length >> 1);
+    const frame = zstdAvailable ? zlib.zstdCompressSync(content) : Buffer.alloc(0);
+    const cuts: Array<[string, Buffer]> = [
+      ['gzip', half(member)],
+      ['gzip', member.subarray(0, 5)],
+      ['gzip', member.subarray(0, -2)],
+      ['gzip', Buffer.concat([member, half(member)])],
+      ['gzip', Buffer.concat([member, member.subarray(0, 5)])],
+      ['deflate', half(zlib.deflateSync(content))],
+      ['deflate', half(zlib.deflateRawSync(content))],
+      ['br', half(zlib.brotliCompressSync(content))],
+      ...(zstdAvailable
+        ? [
+            half(frame),
+            frame.subarray(0, 1),
+            frame.subarray(0, -1),
+            Buffer.concat([frame, half(frame)]),
+            Buffer.concat([frame, frame.subarray(0, 1)]),
+            Buffer.concat([frame, frame.subarray(0, 3)]),
+          ].map((cut): [string, Buffer] => ['zstd', cut])
+        : []),
+    ];
+    for (const [encoding, encoded] of cuts) {
+      /* The transfer itself is whole, so only the compressed data tells that the body is short. */
+      const server = await serve((_self, socket) => {
+        rawHead(socket, 200, 'Content-Type: text/plain', `Content-Encoding: ${encoding}`, `Content-Length: ${encoded.length}`);
+        socket.end(encoded);
+      });
+
+      const streamed = await asByteStream(await streamOf(server, '/items/blob')).readAll().catch((error: unknown) => error);
+      expect(streamed).toBeInstanceOf(StreamException);
+      expect(streamed).toBeInstanceOf(NetworkException);
+      expect((streamed as NetworkException).statusCode).toBe(0);
+
+      const buffered = await clientOf().sendRequest('GET', server.url('/items/blob'), {}, null).catch((error: unknown) => error);
+      expect(buffered).toBeInstanceOf(NetworkException);
+      expect((buffered as NetworkException).statusCode).toBe(0);
+      expect(server.hits).toBe(2);
+    }
+
+    /* A caller-supplied fetch may leave the body encoded, and the SDK then decodes it itself. */
+    const portable = new WebApiClient(
+      TransportOptions.builder()
+        .fetch((async () =>
+          new Response(new Uint8Array(half(member)), { status: 200, headers: { 'Content-Encoding': 'gzip' } })) as unknown as typeof fetch)
+        .build()
+    );
+    await expect(portable.sendRequest('GET', 'http://codec.invalid/gzip', {}, null)).rejects.toBeInstanceOf(NetworkException);
+  });
+
+  (zstdAvailable ? test : test.skip)('a zstd body of several frames and skippable frames is decoded to the content of all', async () => {
+    const skippable = (magic: number): Buffer => Buffer.from([magic, 0x2a, 0x4d, 0x18, 3, 0, 0, 0, 1, 2, 3]);
+    const first = zlib.zstdCompressSync(Buffer.from('first '));
+    const second = zlib.zstdCompressSync(Buffer.from('second'));
+    const checked = { params: { [zlib.constants.ZSTD_c_checksumFlag]: 1 } };
+    const bodies = [
+      Buffer.concat([first, second]),
+      Buffer.concat([zlib.zstdCompressSync(Buffer.from('first '), checked), zlib.zstdCompressSync(Buffer.from('second'), checked)]),
+      Buffer.concat([first, skippable(0x50), second, skippable(0x5f)]),
+      Buffer.concat([skippable(0x5a), first, second]),
+    ];
+    for (const encoded of bodies) {
+      const server = await serve((_self, socket) => {
+        rawHead(socket, 200, 'Content-Type: text/plain', 'Content-Encoding: zstd', 'Transfer-Encoding: chunked');
+        for (const piece of [encoded.subarray(0, 10), encoded.subarray(10)]) {
+          rawChunkBytes(socket, piece);
+        }
+        rawEnd(socket);
+      });
+      expect((await clientOf().sendRequest('GET', server.url('/items/blob'), {}, null)).body).toBe('first second');
+      const stream = asByteStream(await streamOf(server, '/items/blob'));
+      expect(new TextDecoder().decode(await stream.readAll())).toBe('first second');
+      // A caller-supplied fetch may leave the body encoded, and the SDK then decodes every frame itself.
+      expect(new TextDecoder().decode(await DefaultApiClient.ensureDecoded(encoded, 'zstd'))).toBe('first second');
+    }
+    // What follows a whole frame and is no frame makes the body corrupt.
+    await expect(DefaultApiClient.ensureDecoded(Buffer.concat([first, Buffer.from('garbage')]), 'zstd', 200)).rejects.toMatchObject({
+      constructor: ApiException,
+      statusCode: 200,
+    });
+  });
+
   it('a body shorter than its Content-Length raises a network error never a silent short success', async () => {
     const server = await serve((_self, socket) => {
       rawHead(socket, 200, 'Content-Length: 10');
@@ -6885,15 +6981,18 @@ describe('DefaultApiClient shared harmonisation checks', () => {
   });
 
   it('a corrupt compressed error response keeps its status', async () => {
+    let encoding = '';
     const url = mount((_req, res) => {
-      res.writeHead(500, { 'Content-Type': 'application/json', 'Content-Encoding': 'gzip' });
-      res.end(Buffer.from('not gzip at all', 'utf-8'));
+      res.writeHead(500, { 'Content-Type': 'application/json', 'Content-Encoding': encoding });
+      res.end(encoding === 'br' ? Buffer.alloc(16, 0xff) : Buffer.from('not gzip at all', 'utf-8'));
     });
     const client = new DefaultApiClient(TransportOptions.builder().maxRetries(0).build());
     try {
-      const caught = await client.sendRequest('GET', url, {}, null).catch((e: unknown) => e);
-      expect(caught).toBeInstanceOf(ApiException);
-      expect((caught as ApiException).statusCode).toBe(500);
+      for (encoding of ['gzip', 'br']) {
+        const caught = await client.sendRequest('GET', url, {}, null).catch((e: unknown) => e);
+        expect(caught).toBeInstanceOf(ApiException);
+        expect((caught as ApiException).statusCode).toBe(500);
+      }
     } finally {
       await client.close();
     }
