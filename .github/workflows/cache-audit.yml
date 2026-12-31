@@ -98,6 +98,12 @@ jobs:
         continue-on-error: true
         run: gradle integrationTest -Pgroups="$GROUPS_TO_RUN" --no-daemon --console=plain
 
+      # The test containers run as root and write into the mounted cache directories. The
+      # runner user cannot read those files, so the cache save fails with "Permission denied".
+      - name: Give the cache directories back to the runner user
+        if: always()
+        run: sudo chown -R "$(id -u):$(id -g)" "$HOME/.cache" "$HOME/.m2" "$HOME/go" 2>/dev/null || true
+
       - name: Report what was written during this run
         if: always()
         run: |
