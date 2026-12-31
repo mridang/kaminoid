@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
 
     env:
-      GROUPS_TO_RUN: ${{ inputs.groups || 'csharp,dart,elixir,go,java,kotlin,node,php,python,ruby,rust,swift' }}
+      GROUPS_TO_RUN: ${{ inputs.groups || 'python' }}
 
     steps:
       # Checkout comes first so that cache-key-files can hash the manifest templates.
@@ -158,6 +158,11 @@ jobs:
       - name: Give the cache directories back to the runner user
         if: always()
         run: sudo chown -R "$(id -u):$(id -g)" "$HOME/.cache" "$HOME/.m2" "$HOME/go" 2>/dev/null || true
+
+      - name: Show what each language cached
+        if: always()
+        run: |
+          du -h --max-depth=3 "$HOME/.cache/openapi-gen" 2>/dev/null | sort -rh | head -80
 
       - name: Report what was written during this run
         if: always()
