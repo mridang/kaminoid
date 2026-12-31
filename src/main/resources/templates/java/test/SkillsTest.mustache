@@ -37,16 +37,32 @@ class SkillsTest {
     }
 
     @Test
-    @DisplayName("the error handling example ends with the base error arm")
-    void theErrorHandlingExampleEndsWithTheBaseErrorArm() throws IOException {
+    @DisplayName("the error handling example has five arms and ends with the root error")
+    void theErrorHandlingExampleHasFiveArmsAndEndsWithTheRootError() throws IOException {
         String section = section("## Error Handling", "## Configuration");
         int example = section.indexOf("```java");
         assertTrue(example >= 0, "expected a java example in the Error Handling section");
         String code = section.substring(example, section.indexOf("```", example + 7));
         assertTrue(code.contains("catch (ApiException e)"));
+        assertTrue(code.contains("catch ({{rootErrorClassName}} e)"));
         assertTrue(
                 code.indexOf("catch (ClientException e)") < code.indexOf("catch (ApiException e)"),
                 "the more specific arms must come before the ApiException arm");
+        assertTrue(
+                code.indexOf("catch (ApiException e)") < code.indexOf("catch ({{rootErrorClassName}} e)"),
+                "the root error arm must be the last arm");
+        assertEquals(5, code.split("catch \\(", -1).length - 1);
+        int previous = -1;
+        for (String label : new String[] {
+            "Not found: ", "Client error ", "Server error: ", "API error", "SDK error: "
+        }) {
+            assertEquals(2, code.split(java.util.regex.Pattern.quote(label), -1).length, label);
+            assertTrue(code.indexOf(label) > previous, label);
+            previous = code.indexOf(label);
+        }
+        for (String arm : new String[] {"SerializationException", "OAuth2ServerException", "OAuth2TokenException"}) {
+            assertFalse(code.contains(arm), arm);
+        }
         assertFalse(code.contains("(request)"));
     }
 

@@ -1359,4 +1359,40 @@ public class OpenIdConnectAuthenticatorTest
         Assert.IsType(expected, ex);
         Assert.Equal(status, Assert.IsAssignableFrom<ApiException>(ex).StatusCode);
     }
+
+    [Fact(DisplayName = "a call waiting for discovery leaves when its own cancellation fires")]
+    public async {{builtin.Task}} ACallWaitingForDiscoveryLeavesWhenItsOwnCancellationFires()
+    {
+        var asked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using RawServer server = RawServer.Serve(async (self, socket, _, _) =>
+        {
+            asked.TrySetResult();
+            _ = await self.AwaitReleaseAsync();
+            string issuer = self.Url("");
+            string document = "{\"issuer\":\"" + issuer + "\",\"authorization_endpoint\":\"" + issuer
+                + "/authorize\",\"token_endpoint\":\"" + issuer + "/token\"}";
+            await RawServer.HeadAsync(socket, 200, "Content-Type: application/json", "Content-Length: " + document.Length);
+            await RawServer.WriteAsync(socket, document);
+        });
+        using var client = new DefaultApiClient(TransportOptions.Builder().MaxRetries(0).Build());
+        var auth = CreateAuthenticator(server.Url("/.well-known/openid-configuration"));
+        auth.SetApiClient(client);
+        using var cancellation = new CancellationTokenSource();
+
+        var first = auth.BuildAuthorizationUrlAsync("s");
+        await asked.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        var second = auth.GetAuthHeadersAsync(cancellation.Token);
+        Assert.False(second.IsCompleted);
+        await cancellation.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => second.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+        Assert.False(server.IsReleased);
+        Assert.False(first.IsCompleted);
+
+        server.Release();
+        {{builtin.Uri}} url = await first.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        Assert.StartsWith(server.Url("/authorize?"), url.OriginalString, StringComparison.Ordinal);
+        Assert.Equal(1, server.Hits);
+    }
 }

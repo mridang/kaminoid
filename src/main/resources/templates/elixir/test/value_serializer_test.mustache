@@ -18,6 +18,22 @@ defmodule {{moduleName}}.ValueSerializerTest do
     def json_key_order, do: ["id", "status", "complete"]
   end
 
+  defmodule Crate do
+    @moduledoc false
+    defstruct [:id, :name]
+
+    def attribute_map, do: %{id: "id", name: "name"}
+    def json_key_order, do: ["id", "name"]
+  end
+
+  defmodule Bundle do
+    @moduledoc false
+    defstruct [:id, :quantity, :code, :complete, status: "placed"]
+
+    def attribute_map, do: %{id: "id", quantity: "quantity", code: "code", status: "status", complete: "complete"}
+    def json_key_order, do: ["id", "quantity", "code", "status", "complete"]
+  end
+
   describe "path location" do
 
     test "a parameter with no declared style uses the default style for its location" do
@@ -513,6 +529,49 @@ defmodule {{moduleName}}.ValueSerializerTest do
     end
   end
 
+  test "a list parameter that holds an object or a list is refused" do
+    styles = [
+      {:query, "form", true},
+      {:query, "form", false},
+      {:query, "spaceDelimited", false},
+      {:query, "pipeDelimited", false},
+      {:path, "simple", false},
+      {:path, "label", false},
+      {:path, "matrix", false},
+      {:header, "simple", false},
+      {:cookie, "form", false},
+      {:query, nil, false}
+    ]
+
+    for {items, index} <- [{["plain", %{"key" => "value"}], 1}, {[%{"key" => "value"}], 0}, {["plain", ["inner"]], 1}] do
+      text = "Parameter 'filter' has a nested value under '#{index}', which cannot be written in this style"
+
+      for {location, style, explode} <- styles do
+        error =
+          assert_raise {{moduleName}}.Errors.SerializationException, fn ->
+            {{moduleName}}.ValueSerializer.serialize_styled("filter", items, location, "array", nil, style, explode)
+          end
+
+        assert error.message == text, "#{location} #{style}"
+      end
+
+      for explode <- [true, false] do
+        error =
+          assert_raise {{moduleName}}.Errors.SerializationException, fn ->
+            {{moduleName}}.ValueSerializer.cookie_pairs("filter", items, explode)
+          end
+
+        assert error.message == text
+      end
+    end
+
+    # A date, a decimal, an address and a secret are one scalar each.
+    scalars = [~D[2024-01-02], Decimal.new("1.50"), {127, 0, 0, 1}, {{moduleName}}.SecretString.new("word")]
+
+    assert {{moduleName}}.ValueSerializer.serialize_styled("filter", scalars, :query, "array", nil, "form", false) ==
+             "2024-01-02,1.50,127.0.0.1,word"
+  end
+
   describe "object-valued parameters refuse nested values" do
     test "a nested object or array inside an object valued parameter is refused with a serialization error" do
       for nested <- [%{"c" => 1}, [1, 2]] do
@@ -583,14 +642,14 @@ defmodule {{moduleName}}.ValueSerializerTest do
     end
 
     test "a deep object parameter built from a model writes each property under its own name in brackets" do
-      result = {{moduleName}}.ValueSerializer.serialize_deep_object("filter", %{{moduleName}}.Models.Category{id: 3, name: "Dogs"})
+      result = {{moduleName}}.ValueSerializer.serialize_deep_object("filter", %Crate{id: 3, name: "Dogs"})
       assert {"filter[id]", "3"} in result
       assert {"filter[name]", "Dogs"} in result
     end
 
     test "deep object pairs follow declaration order for a model and ascending key order for a map" do
-      # The unset tracking id between the quantity and the status is left out.
-      order = %{{moduleName}}.Models.Order{id: 3, quantity: 2, complete: true}
+      # The unset code between the quantity and the status is left out.
+      order = %Bundle{id: 3, quantity: 2, complete: true}
 
       assert {{moduleName}}.ValueSerializer.serialize_deep_object("filter", order) == [
                {"filter[id]", "3"},

@@ -150,7 +150,7 @@ Where: `configuration.mustache`, `transport_options.mustache`.
 Test: `configuration_test`, `transport_options_test`.
 
 ### Timeouts, redirects, proxy validation (S16, D76, D77, D73, D79)
-Rule: `timeout` is one end-to-end monotonic budget across redirect hops (each hop gets the remaining time, none left raises `NetworkTimeoutException`); a timeout below one millisecond (milliseconds are the unit) raises `ArgumentError` in `Builder#timeout` and per call; proxy URL validation happens in `build`, not in the setter; `caCertPath` is validated even with `verify_ssl` false; error text is `Invalid proxy URL: <url>` with credentials redacted; a caller-supplied stream or file is never closed.
+Rule: `timeout` is one end-to-end monotonic budget across redirect hops (each hop gets the remaining time, none left raises `NetworkTimeoutException`); a timeout below one millisecond (milliseconds are the unit) raises `ArgumentError` in `Builder#timeout` and per call; proxy URL validation happens in `build`, not in the setter; `caCertPath` is validated even with `verify_ssl` false, and every CERTIFICATE block of the file is parsed, so one damaged block refuses the whole file; a file with PEM blocks and no certificate gives the reason `no X.509 certificate found in a PEM block`, a file with no `-----BEGIN ` marker `no PEM blocks found` (D420); error text is `Invalid proxy URL: <url>` with credentials redacted; a caller-supplied stream or file is never closed.
 Why: one grammar and one budget in all twelve.
 Where: `default_api_client.mustache`, `transport_options.mustache`.
 Test: `default_api_client_unit_test`, `transport_options_test`.
@@ -162,19 +162,19 @@ Where: `default_api_client.mustache`, `base_api.mustache`, `faraday_rbs.mustache
 Test: `default_api_client_test`, `base_api_test`.
 
 ### Ambient proxy settings are ignored (D74)
-Rule: the proxy is exactly `TransportOptions.proxy`; Faraday's `proxy` is assigned unconditionally (nil when unset) and `http.proxy_from_env = false` in the adapter block.
+Rule: the proxy is exactly `TransportOptions.proxy`, on port 80 for http and 443 for https when its URL names none (`HttpAdapter.proxy_address`); Faraday's `proxy` is assigned unconditionally (nil when unset) and `http.proxy_from_env = false` in the adapter block.
 Why: one policy in all twelve.
 Where: `default_api_client.mustache`.
 Test: `default_api_client_test.mustache`.
 
 ### Redirect, serializer and error wording (D15, D16, D17, D18, D20, D21)
-Rule (all of it is implemented as written since batch 6): serialize errors read `Failed to serialize object to JSON: <detail>`, deserialize `Failed to deserialize JSON: <detail>`, depth `JSON nesting depth <N> exceeds limit 1000`; redirects read `Refusing to follow redirect to non-HTTP(S) URL: <url>`, `Refusing to replay request body across HTTPS->HTTP redirect: <from> -> <to>`, `Too many redirects (exceeded <N>)`; `Response headers:` is `JSON.generate(response_headers.sort.to_h)`; one leading BOM is stripped inside `parse_json`; lists render `[a, b, c]`; User-Agent and X-Request-ID injection is case-insensitive (`casecmp?`), the caller's header wins.
+Rule (all of it is implemented as written since batch 6): serialize errors read `Failed to serialize object to JSON: <detail>`, deserialize `Failed to deserialize JSON: <detail>`, depth `JSON nesting depth <N> exceeds limit 1000`; redirects read `Refusing to follow redirect to non-HTTP(S) URL: <url>`, `Refusing to replay request body across HTTPS->HTTP redirect: <from> -> <to>`, `Too many redirects (exceeded <N>)`; `Response headers:` is `JSON.generate(response_headers.sort.to_h)`; one leading BOM is stripped inside `parse_json`; lists render `[a, b, c]`; User-Agent and X-Request-ID injection is case-insensitive (`casecmp?`), the caller's header wins; the headers of one set are taken in ascending order of their names, so of two spellings of one name the last sorted one is sent, and a later set still replaces an earlier one.
 Why: one wording and one byte form in all twelve; the BOM strip must live in the helper both the success path and `from_response` call.
 Where: `object_serializer.mustache`, `default_api_client.mustache`, `errors/api_exception.mustache`, `server_configuration.mustache`, `api/api.mustache`.
 Test: `object_serializer_test`, `default_api_client_unit_test`, `api_exception_test`, `server_configuration_test`.
 
 ### Auth precondition messages and OIDC rediscovery (D01, D02, D03, D05, D06, D07, D08, D09, D11)
-Rule: messages are `Authorization code must not be empty` and `Must call exchange_code() before making API requests`; the OIDC delegate is rebuilt around the existing token manager (constructor takes a trailing `token_manager:`), with a `Mutex` around `resolve_delegate` and an expiry re-check inside; the `exchanged` flag lives in the manager; refresh carries client authentication through a `refresh_url:` keyword; `exchange_code` always POSTs the authorization_code grant under the manager mutex and restores state on failure; `openid` is always requested; an empty implicit access token is unset; an empty `state` is omitted; `expires_in` and `max-age` have a one-year ceiling; discovery errors drop the parser detail and keep the cause.
+Rule: messages are `Authorization code must not be empty` and `Must call exchange_code() before making API requests`; the OIDC delegate is rebuilt around the existing token manager (constructor takes a trailing `token_manager:`), with a `Mutex` around `resolve_delegate` and an expiry re-check inside; the `exchanged` flag lives in the manager; refresh carries client authentication through a `refresh_url:` keyword; `exchange_code` always POSTs the authorization_code grant under the manager mutex and restores state on failure; `openid` is always requested; an empty implicit access token is unset; an empty `state` is omitted; `expires_in` and `max-age` have a one-year ceiling; discovery errors drop the parser detail and keep the cause. `BaseApi` reads the headers of the credential under `CancellationToken.guard`, so a call that waits for the token request or the discovery of another call leaves when its own token is cancelled, and the other call goes on (D202, D331).
 Why: the session must survive a discovery refresh and the text must be identical everywhere.
 Where: `auth/oauth/*.mustache`.
 Test: `openid_connect_authenticator_test`, `oauth2_*_authenticator_test`, `oauth2_token_manager_test`.
@@ -222,15 +222,15 @@ Where: `api/api.mustache`, `api/api_rbs.mustache`.
 Test: `server_configuration_test`, `server_variable_test`.
 
 ### Parameter value rules (D47, D48, D51, D81, D82, D62, D63)
-Rule: object-valued query/header parameters convert through `JSON.parse(ObjectSerializer.serialize(v))` then expand by style; a path segment written as exactly `.` or `..` raises `ArgumentError`; `format: byte` parameters are wrapped in `Base64.strict_encode64`; `format: time` is `strftime('%H:%M:%S')` plus `.%L` when non-zero; `format: uri` is checked in the `apply_format` hook while staying a `String`; an additionalProperties key colliding with a declared property is not written twice.
+Rule: object-valued query/header parameters convert through `JSON.parse(ObjectSerializer.serialize(v))` then expand by style; a path segment written as exactly `.` or `..` raises `ArgumentError`; `format: byte` parameters are wrapped in `Base64.strict_encode64`; `format: time` is `strftime('%H:%M:%S')` plus `.%L` when non-zero; `format: uri` is checked in the `apply_format` hook while staying a `String`; an additionalProperties key colliding with a declared property is not written twice; an item of a list parameter that is itself an object or a list is refused in every style and location with the D47 text and its zero-based index as the key (`ValueSerializer.refuse_nested`).
 Why: one rule in all twelve.
 Where: `base_api.mustache`, `value_serializer.mustache`, `models/model.mustache`.
 Test: `value_serializer_test`, `base_api_test`, `object_serializer_test`.
 
 ### Decoding strictness (D57, D65)
-Rule: `date-time` decode requires RFC 3339 (regex gate, then `Time.iso8601`; `Date.parse` is never used for date-time); a nil element in an array or map of models raises `SerializationException`.
+Rule: `date-time` decode requires RFC 3339 (regex gate, then `Time.iso8601`; `Date.parse` is never used for date-time); a nil element in an array or map of models, or of a nested list or map, raises `SerializationException` (D65). Every decode failure through `ObjectSerializer.deserialize` starts with `Failed to deserialize JSON: ` once, except the nesting-depth text, which stands alone (D15); a JSON value that is not an object where a model or a discriminated union is expected is refused with `Expected a JSON object for <Model>, got <type>`, where `<Model>` is the class name without its module, the type is `object`, `array`, `string`, `number`, `boolean` or `null` and the payload is never shown (D15, D402).
 Why: no host clock or locale dependence; no incidental NoMethodError later.
-Where: `object_serializer.mustache`.
+Where: `object_serializer.mustache`, `models/model.mustache`.
 Test: `object_serializer_test`.
 
 ### Default of a `$ref` enum (D60)
@@ -241,8 +241,9 @@ Test: `metadata_test`.
 
 ### Resolved: compressed responses (Resolved cross-language fixes, D92)
 Rule: when `brotli`/`zstd-ruby` is absent and a `br` or `zstd` response arrives, ruby raises rather than returning still-encoded bytes; an unsupported Content-Encoding raises; an empty body passes through for any Content-Encoding; the returned headers drop `Content-Encoding` and `Content-Length` once the body was decoded. A decoder registered with `TransportOptions.builder.content_decoder(name, decoder)` or the `content_decoders:` keyword (D205) is looked up first, by lower-case name, on a buffered call only (a binary `String` in, a `String` out), and its name is appended to the `Accept-Encoding` of a buffered call; a streamed call advertises only the built-in codecs.
+A gzip body of several members (RFC 1952 section 2.2) is decoded to the content of all of them, buffered, buffered with `max_response_bytes`, and streamed, wherever the chunks end. Bytes after a member that do not start with the gzip magic end the body: they and everything after them are ignored, as PHP does. The limit counts the members together (D92).
 Why: the "unsupported Content-Encoding raises" contract.
-Where: `default_api_client.mustache`.
+Where: `stream_body.mustache` (`StreamBody::GzipMemberInflater`), `default_api_client.mustache`.
 Test: `default_api_client_unit_test`.
 
 ### Resolved: deprecation marker on every variant
@@ -260,9 +261,15 @@ Why: Ruby has no native tuple. `Data` is immutable and named, and it takes posit
 Where: `models/model.mustache`, `models/model_rbs.mustache`, `object_serializer.mustache`, `infrastructure_rbs.mustache`.
 Test: `object_serializer_test` (the `tuple models` describe and the `TestTupleModel` stub); `Pet.location` in the prefixItems test is read with `to_h.values`.
 
-### Forced: free-form null retention (Second parity-audit tail)
-Rule: ruby strips `null` entries nested in free-form model values, as kotlin does; node and the others differ.
-Why: reachable only through a petstore free-form fixture edge; aligning needs per-field metadata the schema does not carry.
+### Free-form data keeps its nulls (D405, D112)
+Rule: a `nil` value of a plain `Hash`, at any depth, is data and is written as `null`: in the body of `request`, in `ObjectSerializer.serialize` and in a free-form property of a model. A `nil` declared property that is not nullable is still left out (D112).
+Why: no language feature forces the drop, and dropping a null loses data without an error.
+Where: `object_serializer.mustache`.
+Test: `base_api_test` (`the request method keeps null members and strings of its body as given`), `object_serializer_test`.
+
+### A union is checked when it is written
+Rule: a union that holds a value of none of its variants raises `SerializationException` with `<Union> holds a value that is not one of its variants`, and nothing is sent. `ObjectSerializer.check_union` runs where the declared type is known: the body of an operation (`encode_oneof_body`), each property of a model (in a list or map too) and each member of an anyOf `Composite`. A bare value handed to `serialize` names no union and is not checked.
+Why: a oneOf value is the variant itself, so nothing but the declared type can tell a wrong one, and the server must never get it.
 Where: `object_serializer.mustache`.
 Test: `object_serializer_test`.
 

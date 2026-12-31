@@ -1,5 +1,7 @@
 {{>api_info}}
 
+"""Internal, not part of the public API."""
+
 import re
 from dataclasses import dataclass
 from typing import Optional, Protocol
@@ -94,7 +96,9 @@ class RawEvent:
 
 
 class SseParser:
-    """Reads events from a byte source.
+    """Internal, not part of the public API.
+
+    Reads events from a byte source.
 
     The grammar is the one of the WHATWG HTML standard, "Server-sent events": UTF-8, a leading byte
     order mark dropped, lines ended by CRLF, LF or CR, a blank line dispatches, an empty data buffer

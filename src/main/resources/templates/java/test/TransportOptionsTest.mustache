@@ -181,7 +181,11 @@ class TransportOptionsTest {
         TransportOptions options = TransportOptions.builder()
                 .cancellationToken(new CancellationToken())
                 .build();
-        assertFalse(options.toString().contains("cancellation"), options.toString());
+        for (TransportOptions printed : new TransportOptions[] {options, TransportOptions.builder().build()}) {
+            String text = printed.toString();
+            assertFalse(text.toLowerCase(java.util.Locale.ROOT).contains("cancellation"), text);
+            assertTrue(text.contains("timeout"), text);
+        }
     }
 
 

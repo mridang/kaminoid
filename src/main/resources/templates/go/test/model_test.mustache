@@ -890,7 +890,7 @@ func TestModel_AMissingDiscriminatorAndAnUnknownDiscriminatorValueAreEachRefused
 func TestModel_AUnionThatHoldsNoInstanceIsRefusedWhenSerializedWithAnErrorNamingTheUnion(t *testing.T) {
 	t.Parallel()
 	_, err := json.Marshal(models.AdoptionResult{})
-	if err == nil || !strings.HasSuffix(err.Error(), "<nil> is not a variant of AdoptionResult") {
+	if err == nil || !strings.HasSuffix(err.Error(), "AdoptionResult holds a value that is not one of its variants") {
 		t.Errorf("expected the error to name AdoptionResult, got %v", err)
 	}
 }

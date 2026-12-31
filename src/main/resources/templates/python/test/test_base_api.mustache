@@ -3,6 +3,7 @@ import asyncio
 import gzip
 import inspect
 import io
+import re
 import pytest
 import datetime
 import socket
@@ -38,6 +39,8 @@ from {{packageName}}.default_api_client import DefaultApiClient
 from {{packageName}}.transport_options import TransportOptions
 from {{packageName}}.value_serializer import ValueSerializer
 from {{packageName}}.api_client import ApiClient
+from {{packageName}}.cancellation_token import CancellationToken
+from {{packageName}}.object_serializer import ObjectSerializer
 from {{packageName}}.auth import (
     ApiKeyAuthenticator,
     ApiKeyLocation,
@@ -53,7 +56,6 @@ from {{packageName}}.secret_string import {{secretTypeName}}
 from {{packageName}}.auth.oauth.oauth2_token import OAuth2Token
 from {{packageName}}.auth.oauth.openid_connect_authenticator import OpenIdConnectAuthenticator
 {{#decided.clientWhen.hasDigestAuth}}
-import re
 from {{packageName}}.auth.digest_authenticator import DigestAuthenticator
 {{/decided.clientWhen.hasDigestAuth}}
 from {{packageName}}.auth.http_aware_authenticator import HttpAwareAuthenticator
@@ -61,6 +63,7 @@ from {{packageName}}.api_http_response import ResponseHeaders
 from {{packageName}}.errors import ApiException, NetworkException, {{rootErrorClassName}}
 from {{packageName}}.errors.network_timeout_exception import NetworkTimeoutException
 from {{packageName}}.errors.service_unavailable_exception import ServiceUnavailableException
+from {{packageName}}.errors.response_too_large_exception import ResponseTooLargeException
 from {{packageName}}.errors.stream_exception import StreamException
 from {{packageName}}.errors.bad_gateway_exception import BadGatewayException
 from {{packageName}}.errors.client_exception import ClientException
@@ -599,12 +602,12 @@ class TestSuccessDeserialization:
             return await stub.call('GET', '/test/echo', {}, {}, None,
                                    ['application/json'], 'application/json', 'bytes')
 
-        for body in ['{"id":7}', '  \n[1,2]', '5', 'true', 'null']:
+        for body in ['{"id":7}', '  \n[1,2]', '5', 'true', 'null', 'plain text']:
             assert await result_of(body) == body.encode()
         assert await result_of('"aGVsbG8="') == b'hello'
         assert await result_of('') is None
         with pytest.raises(SerializationException):
-            await result_of('plain text')
+            await result_of('"not base64!"')
 
     async def test_an_operation_with_no_return_type_returns_nothing(self, api: Any) -> None:
         result = await api.call('GET', '/test/echo', {}, {}, None,
@@ -2351,37 +2354,43 @@ class TestPortedRefusedCallsCharsetAndClock:
         assert payload is not None
         assert payload.message == 'missing'
 
-    async def test_a_buffered_call_whose_headers_never_arrive_times_out_on_the_injected_clock(self, fake_clock: Any) -> None:
-        import urllib3.exceptions
-        from {{packageName}}.errors import NetworkTimeoutException
-
-        class _HeadersNeverArrivePool:
-
-            headers = HTTPHeaderDict()
-
-            def __init__(self) -> None:
-                self.calls = 0
-
-            def request(self, method: str, url: str, **kwargs: Any) -> Any:
-                self.calls += 1
-                fake_clock.advance(60.0)
-                raise urllib3.exceptions.ReadTimeoutError(
-                    urllib3.HTTPConnectionPool('api.example.test'), url, 'read timed out')
-
-        pool = _HeadersNeverArrivePool()
+    async def test_a_buffered_call_whose_headers_never_arrive_times_out_on_the_injected_clock(
+        self, raw_server: Any, fake_clock: Any
+    ) -> None:
         options = TransportOptions.builder().timeout(60000).max_retries(0).build()
-        api = StubApi(
-            api_client=DefaultApiClient(options, pool_manager=pool, clock=fake_clock),
-            config=Configuration(base_url='http://127.0.0.1'),
+
+        def expect(error: NetworkTimeoutException) -> None:
+            assert error.status_code == 0
+            assert str(error).startswith('Request timed out after 60000 ms')
+            assert error.message == 'Request timed out after 60000 ms'
+
+        # httpx2 is watched on the clock of the client, so moving the clock ends the wait.
+        watched = raw_server(lambda connection: connection.hold())
+        client = _transport(True, options, fake_clock)
+        api = StubApi(api_client=client, config=Configuration(base_url=watched.base_url))
+        started = time.monotonic()
+        pending = asyncio.ensure_future(
+            api.call('GET', '/items/blob', {}, {}, None, ['application/json'], 'application/json', None)
         )
-        started = fake_clock.monotonic()
+        await _until(lambda: watched.hits == 1)
+        fake_clock.advance(60.0)
+        with pytest.raises(NetworkTimeoutException) as timed_out:
+            await pending
+        expect(timed_out.value)
+        assert watched.hits == 1
+        client.close()
 
-        with pytest.raises(NetworkTimeoutException) as exc_info:
-            await api.call('GET', '/items/blob', {}, {}, None, ['application/json'], 'application/json', None)
-
-        assert exc_info.value.status_code == 0
-        assert pool.calls == 1
-        assert fake_clock.monotonic() - started == 60.0
+        # urllib3 times the wait on the socket itself (D232), so the clock spends most of the budget first.
+        silent = raw_server(lambda connection: connection.hold())
+        client = _transport(False, options, fake_clock)
+        deadline = fake_clock.monotonic() + 60.0
+        fake_clock.advance(59.75)
+        with pytest.raises(NetworkTimeoutException) as timed_out:
+            await client._send_async('GET', silent.url('/items/blob'), {}, None, deadline)
+        expect(timed_out.value)
+        assert silent.hits == 1
+        assert time.monotonic() - started < 5
+        client.close()
 
     async def test_the_charset_parameter_name_is_read_regardless_of_its_letter_case(self) -> None:
         pool = _ScriptedPool(_FakeResponse(200, {'content-type': 'text/plain; CHARSET=iso-8859-1'}, b'\xe9'))
@@ -6129,3 +6138,360 @@ class TestTextMediaType:
         self, media_type: str, expected: bool
     ) -> None:
         assert BaseApi._is_text_media_type(media_type) is expected
+
+
+def _transport(async_transport: bool, options: TransportOptions, clock: Any = None) -> DefaultApiClient:
+    """One of the two built-in transports, urllib3 or httpx2, with the same options."""
+    from {{packageName}}._httpx_api_client import HttpxApiClient
+
+    return HttpxApiClient(options, clock) if async_transport else DefaultApiClient(options, clock=clock)
+
+
+async def _until(reached: Callable[[], bool]) -> None:
+    """Wait until another thread has got somewhere."""
+    for _ in range(500):
+        if reached():
+            return
+        await asyncio.sleep(0.01)
+    raise AssertionError('the server was never reached')
+
+
+def _answer(content_type: Optional[str], body: bytes) -> Callable[[Any], None]:
+    """A script that answers 200 with these bytes, with or without a Content-Type."""
+
+    def script(connection: Any) -> None:
+        named = [] if content_type is None else [f'Content-Type: {content_type}']
+        connection.head(200, *named, f'Content-Length: {len(body)}')
+        connection.send(body)
+
+    return script
+
+
+@pytest.mark.parametrize('async_transport', [False, True])
+class TestBothTransportsOverLoopback:
+    @staticmethod
+    async def _result(async_transport: bool, server: Any, return_type: str) -> Any:
+        client = _transport(async_transport, TransportOptions.builder().max_retries(0).build())
+        api = StubApi(api_client=client, config=Configuration(base_url=server.base_url))
+        try:
+            return await api.call('GET', '/items', {}, {}, None, ['*/*'], 'application/json', return_type)
+        finally:
+            client.close()
+
+    async def test_a_string_result_is_the_body_text_under_every_non_json_media_type(
+        self, async_transport: bool, raw_server: Any
+    ) -> None:
+        for content_type in (
+            'text/plain', 'TEXT/PLAIN', 'Text/Plain; charset=UTF-8', 'application/xml', 'application/vnd.sample+XML',
+            'application/javascript', 'application/x-javascript', 'application/octet-stream',
+        ):
+            server = raw_server(_answer(content_type, b'pong'))
+            assert await self._result(async_transport, server, 'StrictStr') == 'pong', content_type
+
+    async def test_a_byte_result_decodes_only_a_json_string_and_keeps_any_other_body(
+        self, async_transport: bool, raw_server: Any
+    ) -> None:
+        for content_type, body, expected in (
+            (None, b'"aGk="', b'hi'),
+            ('application/json', b'"aGk="', b'hi'),
+            ('application/json', b'[1,2,3]', b'[1,2,3]'),
+            ('application/json', b'plain text', b'plain text'),
+            (None, b'plain text', b'plain text'),
+            ('text/plain', b'aGk=', b'aGk='),
+            ('application/octet-stream', b'\x00\xff\x10', b'\x00\xff\x10'),
+        ):
+            server = raw_server(_answer(content_type, body))
+            assert await self._result(async_transport, server, 'bytes') == expected, (content_type, body)
+        with pytest.raises(SerializationException):
+            await self._result(async_transport, raw_server(_answer('application/json', b'"not base64!"')), 'bytes')
+
+    async def test_a_text_body_with_an_unknown_charset_is_decoded_as_utf_8_with_replacement_characters(
+        self, async_transport: bool, raw_server: Any
+    ) -> None:
+        for body, expected in ((b'\xe9\x74\xe9', '\ufffdt\ufffd'), (b'\xc3\xa9', '\u00e9')):
+            server = raw_server(_answer('text/plain; charset=x-unknown-8', body))
+            assert await self._result(async_transport, server, 'StrictStr') == expected
+
+    async def test_a_gzip_body_of_several_members_is_decoded_to_the_content_of_all(
+        self, async_transport: bool, raw_server: Any
+    ) -> None:
+        first, second = gzip.compress(b'first '), gzip.compress(b'second')
+
+        def gzipped(*pieces: bytes) -> Any:
+            def script(connection: Any) -> None:
+                length = sum(len(piece) for piece in pieces)
+                connection.head(200, 'Content-Type: text/plain', 'Content-Encoding: gzip', f'Content-Length: {length}')
+                for piece in pieces:
+                    connection.send(piece)
+                    time.sleep(0.05)
+
+            return raw_server(script)
+
+        plain = TransportOptions.builder().max_retries(0)
+        limited = TransportOptions.builder().max_retries(0).max_response_bytes(1000).build()
+        for pieces in (
+            (first + second,),
+            (first, second),
+            (first + second[:1], second[1:]),
+            # What follows the last member and is not another one is ignored.
+            (first + second, b'trailing'),
+        ):
+            for options in (plain.build(), limited):
+                client = _transport(async_transport, options)
+                response = await client._send_async('GET', gzipped(*pieces).url('/items'), {}, None, None)
+                assert response.body == 'first second', pieces
+                client.close()
+            client = _transport(async_transport, plain.build())
+            result = await _stream_api(client, base_url=gzipped(*pieces).base_url).stream('GET', '/items')
+            assert result.data is not None
+            assert await result.data.read() == b'first second', pieces
+            client.close()
+
+        client = _transport(async_transport, TransportOptions.builder().max_retries(0).max_response_bytes(8).build())
+        with pytest.raises(ResponseTooLargeException) as too_large:
+            await client._send_async('GET', gzipped(first + second).url('/items'), {}, None, None)
+        assert too_large.value.status_code == 200
+        client.close()
+
+    async def test_an_error_stream_that_breaks_keeps_its_status_and_bytes_and_raises_a_cancellation(
+        self, async_transport: bool, raw_server: Any
+    ) -> None:
+        sent, dropped = threading.Event(), threading.Event()
+
+        def start(connection: Any) -> None:
+            connection.head(503, 'Content-Type: text/plain', 'Content-Length: 100')
+            connection.send(b'partial')
+
+        def stall(connection: Any) -> None:
+            start(connection)
+            sent.set()
+            connection.sock.settimeout(10)
+            try:
+                if connection.sock.recv(1) == b'':
+                    dropped.set()
+            except ConnectionError:
+                dropped.set()
+
+        client = _transport(async_transport, TransportOptions.builder().max_retries(0).build())
+        with pytest.raises(ServiceUnavailableException) as broken:
+            await _stream_api(client, base_url=raw_server(start).base_url).stream('GET', '/items')
+        assert broken.value.status_code == 503
+        assert broken.value.response_body == 'partial'
+        assert broken.value.response_headers is not None
+        assert broken.value.response_headers.get('content-type') == 'text/plain'
+
+        # The caller cancels the one call.
+        pending = asyncio.ensure_future(
+            _stream_api(client, base_url=raw_server(stall).base_url).stream('GET', '/items')
+        )
+        await _until(sent.is_set)
+        await asyncio.sleep(0.2)
+        pending.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await pending
+        await _until(dropped.is_set)
+        client.close()
+
+        # The caller cancels the token of the client.
+        sent.clear()
+        dropped.clear()
+        token = CancellationToken()
+        options = TransportOptions.builder().max_retries(0).cancellation_token(token).build()
+        client = _transport(async_transport, options)
+        pending = asyncio.ensure_future(
+            _stream_api(client, base_url=raw_server(stall).base_url).stream('GET', '/items')
+        )
+        await _until(sent.is_set)
+        await asyncio.sleep(0.2)
+        token.cancel()
+        with pytest.raises(RuntimeError) as cancelled:
+            await asyncio.wait_for(pending, 5)
+        assert str(cancelled.value) == 'The call was cancelled'
+        await _until(dropped.is_set)
+        client.close()
+
+
+class TestRulesOfOneCall:
+    async def test_a_stalled_tls_handshake_fails_at_the_call_timeout_and_not_earlier(self, raw_server: Any) -> None:
+        async def stalled(async_transport: bool) -> None:
+            # The server accepts the connection, reads the start of the handshake and never writes.
+            server = raw_server(lambda connection: connection.hold())
+            options = TransportOptions.builder().timeout(12000).max_retries(0).build()
+            client = _transport(async_transport, options)
+            api = StubApi(
+                api_client=client, config=Configuration(base_url=f'https://127.0.0.1:{server.port}')
+            )
+            started = time.monotonic()
+            with pytest.raises(NetworkTimeoutException) as timed_out:
+                await api.call('GET', '/items', {}, {}, None, ['application/json'], 'application/json', None)
+            elapsed = time.monotonic() - started
+            assert timed_out.value.status_code == 0
+            assert timed_out.value.message == 'Request timed out after 12000 ms'
+            assert 12.0 <= elapsed < 20.0
+            assert len(server._sockets) == 1
+            client.close()
+
+        await asyncio.gather(stalled(False), stalled(True))
+
+    async def test_a_uri_in_a_parameter_or_form_field_keeps_its_exact_text(self) -> None:
+        client = CapturingApiClient()
+        api = StubApi(api_client=client, config=Configuration(base_url='http://localhost'))
+        for uri, encoded in (
+            ('https://example.com', 'https%3A%2F%2Fexample.com'),
+            ('http://Example.COM:80/Path', 'http%3A%2F%2FExample.COM%3A80%2FPath'),
+            ('https://example.com/%7euser', 'https%3A%2F%2Fexample.com%2F%257euser'),
+        ):
+            query = ValueSerializer.serialize_styled('link', uri, 'query', 'string', None, 'form', True)
+            header = ValueSerializer.serialize_styled('X-Link', uri, 'header', 'string', None, 'simple', False)
+            assert isinstance(header, str)
+            await api.call(
+                'POST', '/items', {'link': query}, {'X-Link': header}, {'link': uri},
+                ['application/json'], 'application/x-www-form-urlencoded', None,
+            )
+            assert client.captured_url == f'http://localhost/items?link={encoded}'
+            assert client.captured_headers['X-Link'] == uri
+            assert client.captured_body == f'link={encoded}'
+
+    async def test_the_request_method_keeps_null_members_and_strings_of_its_body_as_given(self) -> None:
+        import {{modelPackage}}
+        from pydantic import BaseModel
+
+        body: Dict[str, Any] = {'a': None, 'b': {'c': None, 'd': 1}, 'e': [None, 1], 'f': '12'}
+        text = '{"a":null,"b":{"c":null,"d":1},"e":[null,1],"f":"12"'
+        # A key that is a decimal property of a model does not turn its text into a number.
+        decimals = [
+            field.alias
+            for model in vars({{modelPackage}}).values()
+            if isinstance(model, type) and issubclass(model, BaseModel)
+            for field in model.model_fields.values()
+            if field.alias is not None and field.alias > 'f' and 'Decimal' in str(field.annotation)
+        ]
+        if decimals:
+            body[max(decimals)] = '12'
+            text += f',"{max(decimals)}":"12"'
+        pool = _ScriptedPool(_FakeResponse(200, {}))
+        client = {{clientClassName}}(
+            BearerAuthenticator('https://example.test', 'token'), pool_manager=cast(Any, pool)
+        )
+
+        await client.request('POST', '/items', body=body)
+
+        assert pool.calls == 1
+        assert pool.seen_headers[0]['Content-Type'] == 'application/json'
+        assert pool.seen_bodies[0] == (text + '}').encode()
+        assert ObjectSerializer().serialize(body) == text + '}'
+
+    async def test_a_null_required_request_body_is_refused_before_anything_is_sent(self) -> None:
+        import {{apiPackage}}
+        import {{modelPackage}}
+        from pydantic import BaseModel
+
+        models = {
+            name
+            for name, model in vars({{modelPackage}}).items()
+            if isinstance(model, type) and issubclass(model, BaseModel)
+        }
+        samples = {'str': 'a', 'int': 1}
+        for api_class in vars({{apiPackage}}).values():
+            if not isinstance(api_class, type) or not issubclass(api_class, BaseApi):
+                continue
+            for operation, method in inspect.getmembers(api_class, inspect.iscoroutinefunction):
+                if operation.startswith('_') or operation.endswith(('_with_http_info', '_as_request', '_response')):
+                    continue
+                required = {
+                    parameter.name: str(parameter.annotation)
+                    for parameter in inspect.signature(method).parameters.values()
+                    if parameter.name != 'self' and parameter.default is parameter.empty
+                }
+                bodies = [
+                    name for name, declared in required.items()
+                    if models & set(re.findall(r'\w+', declared.replace('{{modelPackage}}.', '')))
+                ]
+                others = {name: samples.get(required[name]) for name in required if name not in bodies}
+                if len(bodies) != 1 or None in others.values():
+                    continue
+                client = CapturingApiClient()
+                api = api_class(api_client=client, config=Configuration(base_url='https://example.test'))
+                with pytest.raises(ValueError) as refused:
+                    await getattr(api, operation)(**{**others, bodies[0]: None})
+                assert str(refused.value).startswith(
+                    f"Missing the required parameter '{bodies[0]}' when calling {api_class.__name__}.{operation}"
+                )
+                assert client.captured_url == ''
+                return
+
+    async def test_two_spellings_of_one_header_name_send_one_header_with_the_last_sorted_value(self) -> None:
+        both = [('authorization', 'lower'), ('Authorization', 'upper')]
+        others = [(f'x-item-{number:02d}', str(number)) for number in range(1, 41)]
+        for entries in (both, both[::-1], [*both, *others], [*others, *both[::-1]]):
+            for layer in ('call', 'configuration', 'transport'):
+                options, config = TransportOptions.builder().max_retries(0), Configuration.builder()
+                config.base_url('https://example.test')
+                if layer == 'transport':
+                    for name, value in entries:
+                        options.default_header(name, value)
+                elif layer == 'configuration':
+                    for name, value in entries:
+                        config.default_header(name, value)
+                pool = _ScriptedPool(*(_FakeResponse(200, {}) for _ in range(20)))
+                api = StubApi(
+                    api_client=DefaultApiClient(options.build(), pool_manager=pool), config=config.build()
+                )
+                per_call = _RequestCall(headers=dict(entries)) if layer == 'call' else None
+                for _ in range(20):
+                    await api.call_result(
+                        'GET', '/items', {}, {}, None, ['application/json'], 'application/json', None,
+                        request_options=per_call,
+                    )
+                assert len(pool.seen_headers) == 20
+                for headers in pool.seen_headers:
+                    sent = [value for name, value in headers.items() if name.lower() == 'authorization']
+                    assert sent == ['lower'], (layer, entries[:2])
+
+    async def test_a_call_cancelled_while_it_waits_for_a_token_raises_the_cancellation_error(
+        self, raw_server: Any
+    ) -> None:
+        answer = threading.Event()
+        token_requests: list[str] = []
+
+        def script(connection: Any) -> None:
+            connection.upload()
+            body = b'{}'
+            if '/token ' in connection.request_head.split('\r\n')[0]:
+                token_requests.append(connection.request_head)
+                answer.wait(10)
+                body = b'{"access_token":"tok","token_type":"Bearer","expires_in":3600}'
+            connection.head(200, 'Content-Type: application/json', f'Content-Length: {len(body)}')
+            connection.send(body)
+
+        server = raw_server(script)
+        client = DefaultApiClient(TransportOptions.builder().max_retries(0).build())
+        authenticator = OAuth2ClientCredentialsAuthenticator(
+            host=server.base_url, client_id='client', client_secret='secret', token_url=server.url('/token')
+        )
+        authenticator.set_api_client(client)
+        api = StubApi(
+            api_client=client, config=Configuration(base_url=server.base_url), authenticator=authenticator
+        )
+
+        def call() -> 'asyncio.Future[Any]':
+            return asyncio.ensure_future(
+                api.call_result('GET', '/items', {}, {}, None, ['application/json'], 'application/json', None)
+            )
+
+        first = call()
+        try:
+            await _until(lambda: len(token_requests) == 1)
+            second = call()
+            await asyncio.sleep(0.1)
+            started = time.monotonic()
+            second.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await second
+            assert time.monotonic() - started < 5
+            assert not first.done()
+        finally:
+            answer.set()
+        assert (await asyncio.wait_for(first, 5)).status_code == 200
+        assert len(token_requests) == 1
+        client.close()

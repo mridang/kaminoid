@@ -290,7 +290,8 @@ public final class DartModelDescriptor {
                 .rule("decode", "ipv4", fn + "parseIpv4Address(e as String)")
                 .rule("decode", "ipv6", fn + "parseIpv6Address(e as String)")
                 .rule("decode", "secret", fn + "SecretString(e as String)")
-                .rule("decode", "castable", fn + "e as %{type}")
+                .rule("decode", "time", fn + "parseTime(e as String)")
+                .rule("decode", "castable,!time", fn + "e as %{type}")
                 .rule("decode", "tuple", fn + "%{fn}FromJson(e)")
                 .rule("decode", "object", fn + "%{type}.fromJson(e as Map<String, dynamic>)")
                 .rule("decode", "union", fn + "%{type}.fromJson(e)");
@@ -316,13 +317,15 @@ public final class DartModelDescriptor {
                 .rule("read", "ipv4", "parseIpv4Address(" + value + " as String)")
                 .rule("read", "ipv6", "parseIpv6Address(" + value + " as String)")
                 .rule("read", "secret", "SecretString(" + value + " as String)")
-                .rule("read", "castable,!uri", value + " as %{type}")
+                .rule("read", "time", "parseTime(" + value + " as String)")
+                .rule("read", "castable,!uri,!time", value + " as %{type}")
                 .rule("read", "tuple", "%{fn}FromJson(" + value + ")")
                 .rule("read", "object", "%{type}.fromJson(" + value + " as Map<String, dynamic>)")
                 .rule("read", "union", "%{type}.fromJson(" + value + ")");
         final String entries = "deserializeMap(" + value + " as Map<String, dynamic>, ";
         codec.rule("readMapOf", "castable,any", "(" + value + " as Map<String, dynamic>).cast<String, %{type}%{nullable??}>()")
-                .rule("readMapOf", "castable,!any", entries + fn + "e as %{type}%{nullable??})")
+                .rule("readMapOf", "castable,!any,!time", entries + fn + "e as %{type}%{nullable??})")
+                .rule("readMapOf", "time", entries + "%{self:entryDecoder})")
                 .rule("readMapOf", "!castable", entries + "%{self:decode})");
         final String present = value + " != null ? %{self:read} : null";
         codec.rule("readOptional", "list", present)
@@ -333,16 +336,19 @@ public final class DartModelDescriptor {
                 .rule("readOptional", "int32", "readInt32OrNull(" + value + ")")
                 .rule("readOptional", "int64", "readInt64OrNull(" + value + ")")
                 .rule("readOptional", "unformattedInteger", "readInt64OrNull(" + value + ")")
-                .rule("readOptional", "castable,!uri", value + " as %{type}?")
-                .rule("readOptional", "castable,uri", present);
+                .rule("readOptional", "castable,!uri,!time", value + " as %{type}?")
+                .rule("readOptional", "castable,uri", present)
+                .rule("readOptional", "castable,time", present);
         for (final String converted : new String[] {"bytes", "enumeration", "dateTime", "date", "uuid", "duration",
             "ipv4", "ipv6", "secret", "tuple", "object", "union"}) {
             codec.rule("readOptional", converted, present);
         }
         codec.rule("readOptionalMapOf", "castable,any",
                         "(" + value + " as Map<String, dynamic>?)?.cast<String, %{type}%{nullable??}>()")
-                .rule("readOptionalMapOf", "castable,!any",
+                .rule("readOptionalMapOf", "castable,!any,!time",
                         value + " != null ? " + entries + fn + "e as %{type}%{nullable??}) : null")
+                .rule("readOptionalMapOf", "time",
+                        value + " != null ? " + entries + "%{self:entryDecoder}) : null")
                 .rule("readOptionalMapOf", "!castable",
                         value + " != null ? " + entries + "%{self:decode}) : null");
         codec.rule("variant", "int32", "readInt32(json)")

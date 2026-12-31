@@ -164,15 +164,6 @@ func TestIso8601_ATimeOfDayStringWithAFractionParsesToTheTime(t *testing.T) {
 	}
 }
 
-func TestIso8601_AMalformedTimeOfDayStringIsRefusedWithASerializationError(t *testing.T) {
-	t.Parallel()
-	_, err := {{packageName}}.ParseTimeOfDay("not a time")
-	var serErr *{{packageName}}.SerializationException
-	if !errors.As(err, &serErr) {
-		t.Fatalf("expected *SerializationException for invalid time string, got %T: %v", err, err)
-	}
-}
-
 func TestIso8601_ATimeOfDayRoundTripsThroughItsStringFormToTheSameTime(t *testing.T) {
 	t.Parallel()
 	original := "14:25:00"

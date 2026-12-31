@@ -205,11 +205,18 @@ def _in_wire_order(value: Any) -> Any:
     value is copied, and any other is returned as it is.
 
     A union at any depth that holds nothing, or a value that is none of its
-    variants, is refused on the way.
+    variants, is refused on the way, and so is a number that is not finite,
+    which pydantic would write as ``null`` in a free-form value (D86).
     """
+    if (isinstance(value, float) and not math.isfinite(value)) or (
+        isinstance(value, decimal.Decimal) and not value.is_finite()
+    ):
+        raise ValueError(f'{value} is not representable as a finite JSON number')
     if isinstance(value, (set, frozenset)):
         strings = all(isinstance(item, str) for item in value)
         numbers = all(isinstance(item, (int, float, decimal.Decimal)) for item in value)
+        for item in value:
+            _in_wire_order(item)
         return _SortedSet(value) if strings or numbers else value
     if isinstance(value, BaseModel):
         if hasattr(value, 'actual_instance'):
@@ -346,6 +353,17 @@ def _path_note(path: _Path) -> str:
             escaped = segment.replace('\\', '\\\\').replace('"', '\\"')
             text += f'["{escaped}"]'
     return f'{{{decodePath.open}}}{text}{{{decodePath.close}}}'
+
+
+def _json_type(value: Any) -> Optional[str]:
+    """The JSON type of a decoded value that is not an object, or ``None`` for any other value."""
+    if isinstance(value, bool):
+        return 'boolean'
+    if isinstance(value, (int, float)):
+        return 'number'
+    if isinstance(value, str):
+        return 'string'
+    return 'array' if isinstance(value, list) else None
 
 
 def _is_union(klass: Any) -> bool:
@@ -847,6 +865,10 @@ class ObjectSerializer:
             )
 
         if isinstance(klass, type) and issubclass(klass, BaseModel):
+            found = _json_type(data)
+            if found is not None and (not _is_union(klass) or hasattr(klass, 'get_discriminator_value')):
+                # Refused before pydantic sees it: its message shows the payload, which may hold personal data.
+                raise ValueError(f'Expected a JSON object for {klass.__name__}, got {found}')
             if _is_union(klass):
                 return self._deserialize_composed(data, klass, trail)
             # The wire carries only the declared property names. Models also

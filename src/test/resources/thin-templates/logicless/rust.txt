@@ -221,6 +221,12 @@ loop rustClient.constraintModels
 loop rustClient.contactEmails
 loop rustClient.contactNames
 loop rustClient.contactUrls
+loop rustClient.declaredOrderRowLines
+loop rustClient.decimalNameLines
+loop rustClient.objectModelRowLines
+loop rustClient.plainUnionRowLines
+loop rustClient.requiredDefaultRowLines
+loop rustClient.timeRowLines
 loop rustClient.documentationUrls
 loop rustClient.exampleGroups
 loop rustClient.closeStatementLines

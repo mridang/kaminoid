@@ -683,6 +683,51 @@ import Testing
         }
     }
 
+    /* No OpenAPI style defines an object or a list inside a list, so the parameter is refused, naming the index. */
+    @Test("a list parameter that holds an object or a list is refused")
+    func testAListParameterThatHoldsAnObjectOrAListIsRefused() throws {
+        func styled(_ location: String, _ style: String, _ explode: Bool, _ value: [Any?]) throws -> String {
+            let written = ValueSerializer.serializeStyled(
+                "filter", value: value, location: location, schemaType: "array", collectionFormat: "",
+                style: style, explode: explode)
+            return try ValueSerializer.headerValue(written)
+        }
+        let writers: [(String, ([Any?]) throws -> String)] = [
+            ("query form exploded", { try styled("query", "form", true, $0) }),
+            ("query form", { try styled("query", "form", false, $0) }),
+            ("spaceDelimited", { try styled("query", "spaceDelimited", false, $0) }),
+            ("pipeDelimited", { try styled("query", "pipeDelimited", false, $0) }),
+            ("simple", { try styled("path", "simple", false, $0) }),
+            ("label", { try styled("path", "label", false, $0) }),
+            ("matrix", { try styled("path", "matrix", false, $0) }),
+            ("header", { try styled("header", "simple", false, $0) }),
+            ("cookie form", { try styled("cookie", "form", true, $0) }),
+            ("cookie", { try ValueSerializer.cookiePairs("filter", value: $0, explode: true) }),
+        ]
+        let lists: [([Any?], Int)] = [
+            (["plain", ["key": "value"]], 1),
+            ([["key": "value"]], 0),
+            (["plain", ["inner"]], 1),
+        ]
+        for (name, write) in writers {
+            for (list, index) in lists {
+                let refused = #expect(throws: SerializationException.self, "\(name)") { _ = try write(list) }
+                #expect(
+                    refused?.message
+                        == "Parameter 'filter' has a nested value under '\(index)', which cannot be written in this style")
+            }
+            /* An item that is written as one scalar stays legal. */
+            #expect(!(try write([Data([1]), "plain", nil, 1.5]).isEmpty), "\(name)")
+        }
+        #expect(throws: SerializationException.self) {
+            _ = try ValueSerializer.pathSegment(
+                "filter",
+                ValueSerializer.serializeStyled(
+                    "filter", value: [["key": "value"]], location: "path", schemaType: "array", collectionFormat: "",
+                    style: "simple", explode: false))
+        }
+    }
+
     private static let nestedText =
         "Parameter 'criteria' has a nested value under 'inner', which cannot be written in this style"
 

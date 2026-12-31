@@ -20,7 +20,7 @@ defmodule {{moduleName}}.ApiResultTest do
 
 
     test "an API result exposes the deserialized model as its data" do
-      model = %{{moduleName}}.Models.Pet{name: "rex", photo_urls: []}
+      model = %{"name" => "lorem", "links" => []}
       result = %ApiResult{status_code: 201, data: model, headers: {{moduleName}}.ResponseHeaders.new(%{"location" => "/resources/7"})}
 
       assert result.status_code == 201

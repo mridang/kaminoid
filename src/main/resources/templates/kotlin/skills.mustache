@@ -327,6 +327,7 @@ import {{invokerPackage}}.errors.ApiException
 import {{invokerPackage}}.errors.ClientException
 import {{invokerPackage}}.errors.NotFoundException
 import {{invokerPackage}}.errors.ServerException
+import {{invokerPackage}}.errors.{{rootErrorClassName}}
 {{#bodyModels}}
 import {{modelPackage}}.{{{.}}}
 {{/bodyModels}}
@@ -348,6 +349,8 @@ suspend fun {{operation.operationId}}OrReport(client: {{clientClassName}}{{#argu
         println("Server error: ${e.message}")
     } catch (e: ApiException) {
         println("API error: ${e.message}")
+    } catch (e: {{rootErrorClassName}}) {
+        println("SDK error: ${e.message}")
     }
 }
 ```{{/kotlinClient.firstOperations}}

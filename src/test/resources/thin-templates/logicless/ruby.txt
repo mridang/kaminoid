@@ -452,6 +452,7 @@ loop rubyLicenseLines
 loop rubyModelExampleFields
 loop rubyPagedExamples
 loop rubyRepositoryLinks
+loop rubyRequiredBodies
 loop rubySchemeDescriptionBlocks
 loop rubySchemeDescriptions
 loop rubyScopeRows

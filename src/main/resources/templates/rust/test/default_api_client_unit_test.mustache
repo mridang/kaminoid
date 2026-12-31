@@ -9,7 +9,7 @@ use std::thread;
 mod raw_server;
 
 use futures_util::StreamExt as _;
-use raw_server::{in_process_with_dead_proxy, RawServer, RefusedPort, TlsServer};
+use raw_server::{in_process_with_dead_proxy, in_process_with_no_proxy_hosts, RawServer, RefusedPort, TlsServer};
 
 use {{packageName}}::*;
 use {{packageName}}::api_client::{RequestBody, RequestOptions};
@@ -388,6 +388,189 @@ async fn a_per_call_header_replaces_a_default_header_of_the_same_name_in_any_let
     assert_eq!(Some("application/json".to_string()), head_header(&head, "accept"), "{}", head);
     assert_eq!(1, lines("accept-encoding"), "{}", head);
     assert_eq!(Some("identity".to_string()), head_header(&head, "accept-encoding"), "{}", head);
+}
+
+/// A 301, 302, 303, 307 or 308 whose Location is absent, empty or unparseable is returned
+/// unchanged, with its status and body, after one request: it is not followed (D70, D71).
+#[tokio::test]
+async fn a_redirect_without_a_usable_location_comes_back_as_the_redirect_response() {
+    for status in [301u16, 302, 303, 307, 308] {
+        for location in [None, Some(""), Some("http://[")] {
+            let server = RawServer::serve(move |conn| {
+                let mut headers = vec!["Content-Type: application/json".to_string(), "Content-Length: 20".to_string()];
+                if let Some(value) = location {
+                    headers.push(format!("Location: {value}"));
+                }
+                let refs: Vec<&str> = headers.iter().map(String::as_str).collect();
+                let _ = conn.head(status, &refs);
+                let _ = conn.write(br#"{"redirect":"empty"}"#);
+            });
+            let transport = TransportOptionsBuilder::new()
+                .follow_redirects(true)
+                .max_retries(0)
+                .build()
+                .expect("valid transport options");
+            let client = DefaultApiClient::new(Some(transport));
+            let response = client
+                .send_request("GET", &server.url("/items"), &HashMap::new(), None)
+                .await
+                .expect("the redirect response is returned, not an error");
+            assert_eq!(status, response.status_code(), "status {status}, location {location:?}");
+            assert_eq!(r#"{"redirect":"empty"}"#, response.body(), "status {status}, location {location:?}");
+            assert_eq!(Some("application/json"), response.headers().get("content-type").as_deref());
+            assert_eq!(1, server.hits(), "status {status}, location {location:?}");
+        }
+    }
+}
+
+/// A configured proxy carries every request, whatever the environment says (D74), and a proxy URL
+/// without a port means the port of its scheme.
+#[tokio::test]
+async fn a_configured_proxy_is_used_on_its_default_port_whatever_no_proxy_says() {
+    if !in_process_with_no_proxy_hosts("a_configured_proxy_is_used_on_its_default_port_whatever_no_proxy_says") {
+        return;
+    }
+    /* The HTTP library dials the proxy, so the address is the one of the URL it is given. */
+    for (proxy, address) in [
+        ("http://proxy.invalid", "proxy.invalid:80"),
+        ("https://proxy.invalid", "proxy.invalid:443"),
+        ("http://user:pass@proxy.invalid", "proxy.invalid:80"),
+        ("http://[::1]", "[::1]:80"),
+        ("http://proxy.invalid:3128", "proxy.invalid:3128"),
+    ] {
+        let options = TransportOptionsBuilder::new().proxy(proxy).build().expect("a valid proxy");
+        let url = reqwest::Url::parse(options.proxy().expect("the proxy is kept")).expect("a URL");
+        let dialled = format!(
+            "{}:{}",
+            url.host_str().expect("a host"),
+            url.port_or_known_default().expect("a port")
+        );
+        assert_eq!(address, dialled, "{proxy}");
+    }
+
+    let origin = RawServer::serve(|conn| {
+        let _ = conn.head(500, &["Content-Length: 0"]);
+    });
+    let proxy = RawServer::serve(|conn| {
+        let _ = conn.head(200, &["Content-Length: 2"]);
+        let _ = conn.write(b"ok");
+    });
+    let transport = TransportOptionsBuilder::new()
+        .proxy(&proxy.url(""))
+        .build()
+        .expect("valid transport options");
+    let response = DefaultApiClient::new(Some(transport))
+        .send_request("GET", &origin.url("/items"), &HashMap::new(), None)
+        .await
+        .expect("the proxy answers the request");
+    assert_eq!(200, response.status_code());
+    assert_eq!(1, proxy.hits());
+    assert_eq!(0, origin.hits());
+}
+
+/// A gzip body of several members (RFC 1952 section 2.2) is the content of all of them, wherever
+/// the pieces of the body end.
+#[tokio::test]
+async fn a_gzip_body_of_several_members_is_decoded_to_the_content_of_all() {
+    let gzip = |text: &[u8]| {
+        let mut encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+        std::io::Write::write_all(&mut encoder, text).expect("the member is written");
+        encoder.finish().expect("the member is finished")
+    };
+    let first = gzip(b"first ");
+    let second = gzip(b"second");
+    let body = [first.clone(), second].concat();
+    let limited = |limit: u64| {
+        TransportOptionsBuilder::new()
+            .max_response_bytes(Some(limit))
+            .build()
+            .expect("valid transport options")
+    };
+    for cut in [body.len(), first.len(), first.len() + 1] {
+        let sent = body.clone();
+        let server = RawServer::serve(move |conn| {
+            let length = format!("Content-Length: {}", sent.len());
+            let _ = conn.head(200, &["Content-Type: text/plain", "Content-Encoding: gzip", length.as_str()]);
+            let (start, rest) = sent.split_at(cut);
+            let _ = conn.write(start);
+            if !rest.is_empty() {
+                /* The pause makes the two pieces arrive apart. */
+                thread::sleep(std::time::Duration::from_millis(100));
+                let _ = conn.write(rest);
+            }
+        });
+        let url = server.url("/items");
+        for options in [None, Some(limited(1000))] {
+            let response = DefaultApiClient::new(options)
+                .send_request("GET", &url, &HashMap::new(), None)
+                .await
+                .expect("the body is read");
+            assert_eq!("first second", response.body(), "cut at {cut}");
+        }
+        let response = DefaultApiClient::new(None)
+            .send_streaming("GET", &url, &HashMap::new(), None, &RequestOptions::default())
+            .await
+            .expect("the stream opens");
+        let (_, _, mut chunks) = response.into_parts();
+        let mut read = Vec::new();
+        while let Some(chunk) = chunks.next().await {
+            read.extend_from_slice(&chunk.expect("a chunk"));
+        }
+        assert_eq!(b"first second", read.as_slice(), "cut at {cut}");
+    }
+
+    let url = start_gzip_body_server(body);
+    let err = DefaultApiClient::new(Some(limited(8)))
+        .send_request("GET", &format!("{url}/items"), &HashMap::new(), None)
+        .await
+        .expect_err("the content passes the limit");
+    let too_large = err.downcast_ref::<ResponseTooLargeException>().unwrap_or_else(|| panic!("got: {err}"));
+    assert_eq!(200, too_large.api_error().status_code());
+}
+
+/// D137: the timeout option is the only limit on the TLS handshake, so a handshake
+/// that never answers fails at the timeout and not earlier.
+#[tokio::test]
+async fn a_stalled_tls_handshake_fails_at_the_call_timeout_and_not_earlier() {
+    let listener = TcpListener::bind("127.0.0.1:0").expect("failed to bind");
+    let port = listener.local_addr().unwrap().port();
+    let accepted = Arc::new(Mutex::new(Vec::new()));
+    let held = accepted.clone();
+    thread::spawn(move || {
+        for stream in listener.incoming().flatten() {
+            held.lock().unwrap().push(stream);
+        }
+    });
+    let transport = TransportOptionsBuilder::new()
+        .timeout(Some(12000))
+        .max_retries(0)
+        .build()
+        .expect("valid transport options");
+    let client = DefaultApiClient::new(Some(transport));
+    let started = std::time::Instant::now();
+    let err = client
+        .send_request("GET", &format!("https://127.0.0.1:{}/items", port), &HashMap::new(), None)
+        .await
+        .expect_err("a handshake that never answers must time out");
+    let elapsed = started.elapsed();
+    let timeout = err.downcast_ref::<NetworkTimeoutException>().unwrap_or_else(|| panic!("got: {err}"));
+    assert_eq!(0, timeout.api_error().status_code());
+    assert_eq!("Request timed out after 12000 ms", timeout.api_error().message());
+    assert!(
+        elapsed >= std::time::Duration::from_secs(12) && elapsed < std::time::Duration::from_secs(20),
+        "the timeout is 12000 ms, took {elapsed:?}"
+    );
+    assert_eq!(1, accepted.lock().unwrap().len());
+}
+
+/// The internal helper types are crate-private, so they are not part of the public
+/// documentation: the crate root declares each of them `pub(crate)`.
+#[test]
+fn the_internal_helper_types_are_hidden_from_the_public_documentation() {
+    let lib = include_str!("../src/lib.rs");
+    for module in ["header_selector", "value_serializer", "event_stream"] {
+        assert!(lib.contains(&format!("pub(crate) mod {module};")), "{module} must stay crate-private");
+    }
 }
 
 #[tokio::test]
@@ -1771,6 +1954,36 @@ async fn a_decoded_body_drops_the_content_encoding_and_content_length_headers() 
         /* D92: the returned headers describe the decoded body. */
         assert!(resp.headers().get("content-encoding").is_none(), "{}", encoding);
         assert!(resp.headers().get("content-length").is_none(), "{}", encoding);
+    }
+
+    let mut encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+    std::io::Write::write_all(&mut encoder, br#"{"ok":true}"#).expect("the body is compressed");
+    let compressed = encoder.finish().expect("the body is finished");
+    let server = RawServer::serve(move |conn| {
+        let length = format!("Content-Length: {}", compressed.len());
+        let _ = conn.head(200, &["Content-Type: application/json", "Content-Encoding: gzip", length.as_str()]);
+        let _ = conn.write(&compressed);
+    });
+    let client = DefaultApiClient::new(None);
+    let buffered = client
+        .send_request("GET", &server.url("/items"), &HashMap::new(), None)
+        .await
+        .expect("the buffered call succeeds");
+    let streamed = client
+        .send_streaming("GET", &server.url("/items"), &HashMap::new(), None, &RequestOptions::default())
+        .await
+        .expect("the stream opens");
+    let (_, stream_headers, mut chunks) = streamed.into_parts();
+    let mut read = Vec::new();
+    while let Some(chunk) = chunks.next().await {
+        read.extend_from_slice(&chunk.expect("a chunk"));
+    }
+    assert_eq!(r#"{"ok":true}"#, buffered.body());
+    assert_eq!(br#"{"ok":true}"#, read.as_slice());
+    for headers in [buffered.headers(), &stream_headers] {
+        assert!(headers.get("content-encoding").is_none());
+        assert!(headers.get("content-length").is_none());
+        assert_eq!(Some("application/json"), headers.get("content-type").as_deref());
     }
 }
 
@@ -4637,9 +4850,12 @@ async fn a_streamed_call_that_times_out_as_its_connection_closes_always_raises_t
 
 #[tokio::test]
 async fn a_buffered_call_whose_headers_never_arrive_times_out_on_the_injected_clock() {
-    let base_url = start_never_answering_server();
+    let server = RawServer::serve(|conn| {
+        conn.await_release();
+    });
     let clock = Arc::new(StillClock::new());
     let options = TransportOptionsBuilder::new()
+        .timeout(Some(60_000))
         .max_retries(0)
         .clock(clock.clone())
         .build()
@@ -4653,7 +4869,7 @@ async fn a_buffered_call_whose_headers_never_arrive_times_out_on_the_injected_cl
     let err = client
         .send_request_with_options(
             "GET",
-            &format!("{base_url}/items/blob"),
+            &server.url("/items/blob"),
             &HashMap::new(),
             None,
             &RequestOptions::new().deadline(Some(deadline)),
@@ -4663,6 +4879,8 @@ async fn a_buffered_call_whose_headers_never_arrive_times_out_on_the_injected_cl
 
     let timeout = err.downcast_ref::<NetworkTimeoutException>().unwrap_or_else(|| panic!("got: {err}"));
     assert_eq!(0, timeout.api_error().status_code());
+    assert_eq!("Request timed out after 60000 ms", timeout.api_error().message());
+    assert_eq!(1, server.hits());
     assert!(started.elapsed() < std::time::Duration::from_secs(5), "the 60 second budget ended on the fake clock, not on the wall clock");
 }
 
@@ -4690,6 +4908,52 @@ async fn a_call_that_is_answered_before_the_clock_passes_its_timeout_is_not_canc
 
     assert_eq!(resp.status_code(), 200);
     assert_eq!(std::time::Duration::ZERO, clock.elapsed(), "the clock never reached the timeout");
+}
+
+/// The injected clock decides the deadline even when it moves while the request is in flight: a
+/// call that the clock has not carried past its deadline completes, whatever the wall time.
+#[tokio::test]
+async fn the_injected_clock_is_honoured_when_it_moves_while_a_request_is_in_flight() {
+    let server = RawServer::serve(|conn| {
+        let _ = conn.await_release();
+        let _ = conn.head(200, &["Content-Length: 2"]);
+        let _ = conn.write(b"ok");
+    });
+    let clock = Arc::new(StillClock::new());
+    let options = TransportOptionsBuilder::new()
+        .clock(clock.clone())
+        .build()
+        .expect("valid transport options");
+    let client = Arc::new(DefaultApiClient::new(Some(options)));
+    let deadline = clock.instant() + std::time::Duration::from_secs(60);
+    let url = server.url("/items");
+    let in_flight = {
+        let client = client.clone();
+        tokio::spawn(async move {
+            client
+                .send_request_with_options(
+                    "GET",
+                    &url,
+                    &HashMap::new(),
+                    None,
+                    &RequestOptions::new().deadline(Some(deadline)),
+                )
+                .await
+                .map(|resp| resp.status_code())
+        })
+    };
+    while server.hits() == 0 {
+        tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+    }
+    clock.sleep(std::time::Duration::from_secs(30)).await;
+    server.release();
+
+    let status = in_flight
+        .await
+        .expect("the call task finishes")
+        .expect("the clock has not passed the deadline, so the call completes");
+    assert_eq!(200, status);
+    assert_eq!(std::time::Duration::from_secs(30), clock.elapsed(), "the clock moved while the call was in flight");
 }
 
 #[tokio::test]

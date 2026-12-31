@@ -162,6 +162,15 @@ class ApiModel(BaseModel):
         except ValueError:
             _keep_as_given(self, data)
 
+    def _in_declared_order(self, data: dict[str, Any]) -> dict[str, Any]:
+        """``data`` with its keys in the order the schema declares them, so an added null has its place (D85)."""
+        ordered: dict[str, Any] = {}
+        for name, field in type(self).model_fields.items():
+            for key in (field.alias, name):
+                if key is not None and key in data:
+                    ordered[key] = data[key]
+        return {**ordered, **data}
+
     def copy_with(self: _ModelT, /, **changes: Any) -> _ModelT:
         """A copy of this model with the given attributes replaced.
 

@@ -1512,11 +1512,12 @@ public class BetterNodeCodegen extends AbstractBetterCodegen implements BarrelFi
     private static String elementFunction(CodegenProperty element) {
         final String items = element.items == null ? "" : elementArgument(element.items);
         final StringBuilder out = new StringBuilder();
+        final String orNull = element.isNullable ? "x === null ? null : " : "";
         if (element.isArray) {
-            out.append("(x: unknown) => ObjectSerializer.deserializeArray(x, ").append(items).append(')');
+            out.append("(x: unknown) => ").append(orNull).append("ObjectSerializer.deserializeArray(x, ").append(items).append(')');
         }
         if (element.isMap) {
-            out.append("(x: unknown) => ObjectSerializer.deserializeMap(x, ").append(items).append(')');
+            out.append("(x: unknown) => ").append(orNull).append("ObjectSerializer.deserializeMap(x, ").append(items).append(')');
         }
         if (element.isArray || element.isMap) {
             return out.toString();

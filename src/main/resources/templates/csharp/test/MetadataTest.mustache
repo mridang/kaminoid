@@ -628,19 +628,29 @@ public class MetadataTest
         Assert.Contains("OrReportAsync(global::{{packageName}}.{{clientClassName}} client", skills, StringComparison.Ordinal);
     }
 
-    [Fact(DisplayName = "the error handling example ends with the base error arm")]
-    public void TheErrorHandlingExampleEndsWithTheBaseErrorArm()
+    [Fact(DisplayName = "the error handling example has five arms and ends with the root error")]
+    public void TheErrorHandlingExampleHasFiveArmsAndEndsWithTheRootError()
     {
         var skills = SkillsText();
-
         var start = skills.IndexOf("\n## Error Handling\n", StringComparison.Ordinal);
         Assert.True(start >= 0, "SKILLS.md has no Error Handling section");
-        var end = skills.IndexOf("\n## ", start + 1, StringComparison.Ordinal);
-        var section = end < 0 ? skills.Substring(start) : skills.Substring(start, end - start);
+        var open = skills.IndexOf("```csharp", start, StringComparison.Ordinal);
+        Assert.True(open >= 0, "the Error Handling section has no example");
+        var fence = skills[open..skills.IndexOf("\n```", open, StringComparison.Ordinal)];
 
-        var lastCatch = section.LastIndexOf("catch (", StringComparison.Ordinal);
-        Assert.True(lastCatch >= 0, "the error handling example has no catch arm");
-        Assert.StartsWith("catch ({{rootErrorClassName}} e)", section.Substring(lastCatch), StringComparison.Ordinal);
+        int last = -1;
+        foreach (string label in new[] { "Not found: ", "Client error ", "Server error: ", "API error", "SDK error: " })
+        {
+            Assert.Equal(2, fence.Split(label).Length);
+            int position = fence.IndexOf(label, StringComparison.Ordinal);
+            Assert.True(position > last, $"the arm '{label}' is out of order");
+            last = position;
+        }
+        var lastCatch = fence.LastIndexOf("catch (", StringComparison.Ordinal);
+        Assert.StartsWith("catch ({{rootErrorClassName}} e)", fence[lastCatch..], StringComparison.Ordinal);
+        Assert.DoesNotContain("SerializationException", fence, StringComparison.Ordinal);
+        Assert.DoesNotContain("OAuth2ServerException", fence, StringComparison.Ordinal);
+        Assert.DoesNotContain("OAuth2TokenException", fence, StringComparison.Ordinal);
     }
 
     [Fact(DisplayName = "the error handling example in the skills guide passes real arguments")]

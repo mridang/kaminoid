@@ -306,6 +306,7 @@ import {{invokerPackage}}.errors.ApiException;
 import {{invokerPackage}}.errors.ClientException;
 import {{invokerPackage}}.errors.NotFoundException;
 import {{invokerPackage}}.errors.ServerException;
+import {{invokerPackage}}.errors.{{rootErrorClassName}};
 {{#bodyModels}}
 import {{modelPackage}}.{{{.}}};
 {{/bodyModels}}
@@ -333,6 +334,8 @@ class ErrorHandling {
             System.out.println("Server error: " + e.getMessage());
         } catch (ApiException e) {
             System.out.println("API error: " + e.getMessage());
+        } catch ({{rootErrorClassName}} e) {
+            System.out.println("SDK error: " + e.getMessage());
         }
     }
 }

@@ -2,6 +2,7 @@ import asyncio
 import gzip
 import io
 import json
+import socket
 import threading
 import time
 import zlib
@@ -21,6 +22,7 @@ from {{packageName}}.default_api_client import (
     _decode_with_charset,
     _guess_content_type,
     _is_retryable_status,
+    _proxy_address,
     _retry_after_seconds,
     _retry_delay,
     _should_retry,
@@ -327,6 +329,13 @@ class TestDefaultApiClientUnit:
         assert "content-encoding" not in response.headers
         assert "content-length" not in response.headers
         assert response.headers.get("x-test-header") == "kept"
+
+        streamed = client.send_streaming("GET", f"{self.base_url}/good-gzip", {}, None)
+        assert json.loads(b"".join(iter(lambda: streamed.body.read(65536), b""))) == {"decoded": True}
+        for headers in (response.headers, streamed.headers):
+            assert "content-encoding" not in headers
+            assert "content-length" not in headers
+            assert headers.get("content-type") == "application/json"
 
     def test_a_default_header_that_the_call_leaves_out_does_not_hold_back_the_attempt_number(self) -> None:
         options = (
@@ -1802,11 +1811,6 @@ class TestHeaderMergeIsCaseInsensitive:
         assert [k for k in sent if k.lower() == "accept-encoding"] == ["accept-encoding"]
         assert sent["accept-encoding"] == "identity"
 
-    def test_a_header_layer_holding_two_spellings_of_one_name_always_sends_one_header_with_the_same_value(self) -> None:
-        for _ in range(20):
-            sent = self._send({"Authorization": "upper", "authorization": "lower"})
-            assert {k: v for k, v in sent.items() if k.lower() == "authorization"} == {"authorization": "lower"}
-
     @pytest.mark.parametrize("make", [bytearray, memoryview])
     def test_a_binary_request_body_is_sent_as_is(self, make: Any) -> None:
         sent = self._send({"Content-Type": "image/png"}, make(b"\x89PNG"), "PUT")
@@ -1950,27 +1954,22 @@ class TestRedirectLocationResolution:
         assert DefaultApiClient._resolve_url(self.BASE, "FILE:///etc/passwd") == \
             "FILE:///etc/passwd"
 
-    def test_a_3xx_whose_location_is_absent_or_unparseable_comes_back_as_the_redirect_response(self) -> None:
+    def test_a_redirect_without_a_usable_location_comes_back_as_the_redirect_response(self, raw_server: Any) -> None:
         assert DefaultApiClient._resolve_url(self.BASE, "http://[bad") is None
+        reply = '{"redirect":"empty"}'
+        client = DefaultApiClient(TransportOptions.builder().follow_redirects(True).max_retries(0).build())
+        for status in (301, 302, 303, 307, 308):
+            for location in ([], ["Location: "], ["Location: http://["]):
 
-        class _Pool:
-            headers = HTTPHeaderDict()
+                def script(connection: Any) -> None:
+                    connection.head(
+                        status, "Content-Type: application/json", f"Content-Length: {len(reply)}", *location
+                    )
+                    connection.send(reply)
 
-            def __init__(self, reply: dict[str, str]) -> None:
-                self.reply = reply
-                self.calls = 0
-
-            def request(self, method: str, url: str, **kwargs: Any) -> Any:
-                self.calls += 1
-                return _FakeResp(302, self.reply)
-
-        for reply in ({}, {"location": "http://[bad"}):
-            pool = _Pool(reply)
-            transport = TransportOptions.builder().follow_redirects(True).build()
-            response = DefaultApiClient(transport, pool_manager=pool).send_request("GET", self.BASE, {}, None)
-            assert response.status_code == 302
-            assert pool.calls == 1
-
+                server = raw_server(script)
+                response = client.send_request("GET", server.url("/items"), {}, None)
+                assert (response.status_code, response.body, server.hits) == (status, reply, 1), location
 
 
 class TestConnectionPoolSizing:
@@ -4325,17 +4324,83 @@ class TestSharedClientTransportHarmonised:
 
 class TestSharedWireAndBodyHarmonised:
 
-    def test_a_malformed_ca_certificate_block_is_rejected_when_the_client_is_built(self, tmp_path: Any) -> None:
+    def test_a_malformed_ca_certificate_block_is_rejected_when_the_client_is_built(
+        self, tmp_path: Any, ca_cert_path: Any
+    ) -> None:
+        def block(body: str) -> str:
+            return f'-----BEGIN CERTIFICATE-----\n{body}\n-----END CERTIFICATE-----\n'
+
+        with open(ca_cert_path, encoding='ascii') as handle:
+            valid = handle.read()
         path = tmp_path / 'malformed-ca.pem'
-        for block in (
-            '-----BEGIN CERTIFICATE-----\nnot base64 !!!\n-----END CERTIFICATE-----\n',
-            '-----BEGIN CERTIFICATE-----\naGVsbG8=\n-----END CERTIFICATE-----\n',
-            '-----BEGIN CERTIFICATE-----\nMAA=\n-----END CERTIFICATE-----\n',
+        start = f'failed to parse CA certificate from "{path}": '
+        for text in (
+            block('!!!not base64!!!'),
+            block('not base64 !!!'),
+            block('aGVsbG8='),
+            block('MAA='),
             '-----BEGIN CERTIFICATE-----\nMIIB\n',
+            valid + block('aGVsbG8='),
+            block('aGVsbG8=') + valid,
         ):
-            path.write_text(block, encoding='ascii')
-            with pytest.raises(ValueError, match='failed to parse CA certificate'):
+            path.write_text(text, encoding='ascii')
+            with pytest.raises(ValueError) as refused:
                 DefaultApiClient(TransportOptions.builder().ca_cert_path(str(path)).build())
+            assert str(refused.value).startswith(start)
+            assert str(refused.value)[len(start):] not in ('', 'no PEM blocks found'), text
+
+        path.write_text('not a certificate', encoding='ascii')
+        with pytest.raises(ValueError) as refused:
+            DefaultApiClient(TransportOptions.builder().ca_cert_path(str(path)).build())
+        assert str(refused.value) == start + 'no PEM blocks found'
+
+    def test_a_ca_certificate_file_that_holds_only_a_private_key_is_refused(self, tmp_path: Any) -> None:
+        path = tmp_path / 'key-only.pem'
+        label = 'PRIVATE' + ' KEY'
+        path.write_text(f'-----BEGIN {label}-----\naGVsbG8=\n-----END {label}-----\n', encoding='ascii')
+        with pytest.raises(ValueError) as refused:
+            DefaultApiClient(TransportOptions.builder().ca_cert_path(str(path)).build())
+        assert type(refused.value) is ValueError
+        assert str(refused.value) == (
+            f'failed to parse CA certificate from "{path}": no X.509 certificate found in a PEM block'
+        )
+
+    def test_a_configured_proxy_is_used_on_its_default_port_whatever_no_proxy_says(
+        self, raw_server: Any, environment: Any
+    ) -> None:
+        for url, address in (
+            ('http://proxy.invalid', 'proxy.invalid:80'),
+            ('https://proxy.invalid', 'proxy.invalid:443'),
+            ('http://user:pass@proxy.invalid', 'proxy.invalid:80'),
+            ('http://[::1]', '[::1]:80'),
+            ('http://proxy.invalid:3128', 'proxy.invalid:3128'),
+        ):
+            assert _proxy_address(url) == address
+
+        def answer(connection: Any) -> None:
+            connection.head(200, 'Content-Type: text/plain', 'Content-Length: 2')
+            connection.send('ok')
+
+        target = raw_server(answer)
+
+        def forward(connection: Any) -> None:
+            with socket.create_connection(('127.0.0.1', target.port)) as upstream:
+                upstream.sendall(connection.request_head.encode('latin-1'))
+                while data := upstream.recv(65536):
+                    connection.send(data)
+
+        environment.set('no_proxy', '127.0.0.1,localhost')
+        environment.set('NO_PROXY', '127.0.0.1,localhost')
+        for async_transport in (False, True):
+            proxy = raw_server(forward)
+            client = DefaultApiClient(TransportOptions.builder().proxy(proxy.base_url).build())
+            if async_transport:
+                from {{packageName}}._httpx_api_client import HttpxApiClient
+
+                client = HttpxApiClient(TransportOptions.builder().proxy(proxy.base_url).build())
+            response = asyncio.run(client._send_async('GET', target.url('/items'), {}, None, None))
+            assert response.status_code == 200
+            assert proxy.hits == 1
 
     def test_a_single_use_request_body_refuses_a_second_send_with_an_invalid_state_error(self) -> None:
         from {{packageName}}.body_source import BodySource

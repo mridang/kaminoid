@@ -617,6 +617,41 @@ void main() {
       }
     });
 
+    test('a list parameter that holds an object or a list is refused', () {
+      final writers = <String, Object? Function(Object?)>{
+        for (final (location, style, explode) in [
+          ('query', 'form', true),
+          ('query', 'form', false),
+          ('query', 'spaceDelimited', false),
+          ('query', 'pipeDelimited', false),
+          ('path', 'simple', false),
+          ('path', 'label', false),
+          ('path', 'matrix', false),
+          ('header', 'simple', false),
+        ])
+          '$location $style $explode': (value) =>
+              serializeStyled('filter', value, location, 'array', '', style, explode),
+        'cookie form': (value) => cookiePairs('filter', value, true),
+      };
+      final lists = <(List<Object?>, int)>[
+        (['plain', {'key': 'value'}], 1),
+        ([{'key': 'value'}], 0),
+        (['plain', ['inner']], 1),
+      ];
+      for (final MapEntry(key: style, value: write) in writers.entries) {
+        for (final (list, index) in lists) {
+          expect(
+            () => write(list),
+            throwsA(isA<SerializationException>().having((e) => e.message, 'message',
+                equals("Parameter 'filter' has a nested value under '$index', which cannot be written in this style"))),
+            reason: '$style $list',
+          );
+        }
+        /* An item that becomes one scalar stays legal. */
+        expect(write([Uint8List.fromList([1]), 'plain']), isNotNull, reason: style);
+      }
+    });
+
     test('a nested object leaf in a styled parameter is rejected with a serialization error', () {
       final refused = throwsA(isA<SerializationException>().having(
         (e) => e.message,

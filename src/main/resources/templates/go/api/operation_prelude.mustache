@@ -7,6 +7,11 @@
 		return nil, fmt.Errorf("%w when calling {{operations.classname}}.{{operationId}}", err)
 	}
 {{/pathParams}}
+{{#vendorExtensions.go.requiredBodies}}
+	if err := requireBody("{{{missingName}}}", {{argName}}); err != nil {
+		return nil, fmt.Errorf("%w when calling {{operations.classname}}.{{operationId}}", err)
+	}
+{{/vendorExtensions.go.requiredBodies}}
 {{! query/header/form/cookie params live on
     the Options object. A required one is a non-pointer field, so a nil options
     (or, for strings, an empty value) means the caller omitted it. Guard here so

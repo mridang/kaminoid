@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:test/test.dart';
 import 'package:{{packageName}}/{{packageName}}.dart';
+import 'package:{{packageName}}/src/object_serializer.dart' show serialize;
 
 import 'testcontainers_helper.dart';
 
@@ -785,6 +786,41 @@ void main() {
         }
       },
     );
+
+    test('the request method keeps null members and strings of its body as given', () async {
+      const decimals = <String>[
+{{#dartModelChecks}}
+{{#view.objects}}
+{{#modelFields}}
+{{#decimalValues}}
+        '{{{wireLiteral}}}',
+{{/decimalValues}}
+{{/modelFields}}
+{{/view.objects}}
+{{/dartModelChecks}}
+      ];
+      /* A declared decimal property that sorts last: its text stays a string. */
+      final named = decimals.where((name) => name.compareTo('f') > 0).take(1);
+      final body = <String, Object?>{
+        'a': null,
+        'b': {'c': null, 'd': 1},
+        'e': [null, 1],
+        'f': '12',
+        for (final name in named) name: '12',
+      };
+      final expected =
+          '{"a":null,"b":{"c":null,"d":1},"e":[null,1],"f":"12"${named.map((name) => ',"$name":"12"').join()}}';
+      final seen = <SeenRequest>[];
+      final server = await answeringServer(seen);
+      try {
+        await clientFor(server).request('POST', '/items', body: body);
+        expect(seen.single.header('content-type'), equals('application/json'));
+        expect(seen.single.body, equals(expected));
+        expect(serialize(body), equals(expected));
+      } finally {
+        await server.close();
+      }
+    });
 
     test(
       'the request method applies the authenticator, the default headers and the retries of the client as a documented call does, and a header it is given wins over a default header',

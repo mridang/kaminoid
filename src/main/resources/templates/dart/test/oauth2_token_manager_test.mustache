@@ -1977,6 +1977,43 @@ void main() {
       expect(await first, equals('tok'));
     });
 
+    test('a call cancelled while it waits for a token raises the cancellation error', () async {
+      final endpoint = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => endpoint.close(force: true));
+      final entered = Completer<void>();
+      final answer = Completer<void>();
+      var requests = 0;
+      endpoint.listen((request) async {
+        requests++;
+        await request.drain<void>();
+        if (!entered.isCompleted) entered.complete();
+        await answer.future;
+        request.response.headers.contentType = ContentType.json;
+        request.response.write('{"access_token":"tok","token_type":"bearer","expires_in":3600}');
+        await request.response.close();
+      });
+      final client = DefaultApiClient(
+        transportOptions: TransportOptionsBuilder().maxRetries(0).build(),
+      );
+      addTearDown(client.close);
+      final manager = OAuth2TokenManager()..setApiClient(client);
+      final url = 'http://127.0.0.1:${endpoint.port}/token';
+      const grant = {'grant_type': 'client_credentials'};
+
+      final first = manager.getAccessToken(url, grant);
+      await entered.future;
+      final cancellation = CancellationToken();
+      final waiting = manager
+          .getAccessToken(url, grant, const {}, null, cancellation)
+          .then<Object?>((token) => token, onError: (Object e) => e);
+      cancellation.cancel();
+      expect(await waiting.timeout(const Duration(seconds: 5)), _cancelled);
+
+      answer.complete();
+      expect(await first, equals('tok'));
+      expect(requests, equals(1));
+    });
+
     test('a call waits as long as the token request in flight takes', () async {
       final client = _PausedApiClient();
       final manager = OAuth2TokenManager();

@@ -332,12 +332,21 @@ class TestReadmeAndSkillsText:
         assert "- Documentation: {{{.}}}\n" in self._read('README.md')
 
 {{/pySdk.documentationUrls}}
-    @pytest.mark.parametrize('helper', ['HeaderSelector', 'ValueSerializer', 'SseParser'])
-    def test_the_internal_helper_types_are_hidden_from_the_public_documentation(self, helper: str) -> None:
+    @pytest.mark.parametrize(
+        'module,helper',
+        [('header_selector', 'HeaderSelector'), ('value_serializer', 'ValueSerializer'), ('event_stream', 'SseParser')],
+    )
+    def test_the_internal_helper_types_are_hidden_from_the_public_documentation(self, module: str, helper: str) -> None:
         import {{packageName}}
 
         assert helper not in {{packageName}}.__all__
         assert not hasattr({{packageName}}, helper)
+        loaded = importlib.import_module(f'{{packageName}}.{module}')
+        for documented in (loaded, getattr(loaded, helper)):
+            assert (documented.__doc__ or '').startswith('Internal, not part of the public API.')
+        with open(os.path.join(os.getcwd(), 'Makefile'), encoding='utf-8') as handle:
+            generated = next(line for line in handle if line.startswith('\tsphinx-apidoc '))
+        assert f' {{packageName}}/{module}.py' in generated
 
     def test_the_internal_multipart_body_factory_is_hidden_from_the_public_documentation(self) -> None:
         from {{packageName}}.body_source import BodySource
@@ -912,11 +921,20 @@ class TestSharedDocumentationAndManifest:
         names = [arg.arg for arg in function.args.args]
         assert names[:2] == ['client', 'adoption']
 
-    def test_the_error_handling_example_ends_with_the_base_error_arm(self) -> None:
+    def test_the_error_handling_example_has_five_arms_and_ends_with_the_root_error(self) -> None:
+        section = self._read('SKILLS.md').split('## Error Handling', 1)[1].split('\n## ', 1)[0]
+        fence = section.split('```python', 1)[1].split('```', 1)[0]
+        labels = ['Not found: ', 'Client error ', 'Server error: ', 'API error', 'SDK error: ']
+        assert [fence.count(label) for label in labels] == [1] * 5
+        positions = [fence.index(label) for label in labels]
+        assert positions == sorted(positions)
+        for removed in ('SerializationException', 'OAuth2ServerException', 'OAuth2TokenException'):
+            assert removed not in fence
         function = next(n for n in ast.parse(self._error_example()).body if isinstance(n, ast.AsyncFunctionDef))
         statement = function.body[0]
         assert isinstance(statement, ast.Try)
         handlers = statement.handlers
+        assert len(handlers) == 5
         assert isinstance(handlers[-1].type, ast.Name)
         assert handlers[-1].type.id == '{{rootErrorClassName}}'
 

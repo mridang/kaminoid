@@ -1039,6 +1039,25 @@ describe {{moduleName}}::Api::PetApi do
       _(err.message).must_include "Missing the required parameter 'name' when calling PetApi.get_pet_by_name"
     end
 
+    it 'a null required request body is refused before anything is sent' do
+      # Every operation of the document with a required body; the first one is called.
+      operations = [] # : Array[[String, Symbol, Symbol]]
+{{#rubyRequiredBodies}}
+      operations << ['{{apiClass}}', :{{operationId}}, :{{paramName}}]
+{{/rubyRequiredBodies}}
+      operations.first(1).each do |api_name, operation, argument|
+        client = RecordingPetClient.new
+        config = {{moduleName}}::Configuration.new(base_url: 'http://api.invalid', default_headers: {})
+        api = {{moduleName}}::Api.const_get(api_name).new(client, config)
+        required = api.method(operation).parameters.filter_map { |kind, name| name if kind == :req }
+        err = assert_raises(ArgumentError) do
+          api.public_send(operation, *required.map { |name| name == argument ? nil : 'sample' })
+        end
+        _(err.message).must_be :start_with?, "Missing the required parameter '#{argument}' when calling #{api_name}.#{operation}"
+        _(client.calls).must_equal 0
+      end
+    end
+
     it 'get pet by name empty required string query param raises' do
       # required-string-empty parity (go/rust/swift/elixir): an empty
       # string for a required string param means the caller omitted it,

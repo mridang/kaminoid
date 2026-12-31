@@ -1088,24 +1088,30 @@ public class DefaultApiClientUnitTest
         Assert.Equal(expected, handler.Requests[1].Method.Method);
     }
 
-    [Fact(DisplayName = "a redirect whose location is absent, empty or unparseable comes back as the redirect response")]
-    public async {{builtin.Task}} ARedirectWhoseLocationIsAbsentEmptyOrUnparseableComesBackAsTheRedirectResponse()
+    [Fact(DisplayName = "a redirect without a usable Location comes back as the redirect response")]
+    public async {{builtin.Task}} ARedirectWithoutAUsableLocationComesBackAsTheRedirectResponse()
     {
-        foreach (var location in new[] { "", "http://[unparseable" })
+        const string body = "{\"redirect\":\"empty\"}";
+        foreach (int status in new[] { 301, 302, 303, 307, 308 })
         {
-            var handler = new RawLocationRedirectHandler(location);
-            var transport = TransportOptions.Builder().FollowRedirects(true).Build();
-            var client = new DefaultApiClient(new HttpClient(handler), transport);
+            foreach (string[] location in new string[][] { [], ["Location: "], ["Location: http://["] })
+            {
+                using RawServer server = RawServer.Serve(async (_, socket, _, _) =>
+                {
+                    await RawServer.HeadAsync(
+                        socket, status, [.. location, "Content-Type: application/json", "Content-Length: " + body.Length]);
+                    await RawServer.WriteAsync(socket, body);
+                });
+                using var client = new DefaultApiClient(
+                    TransportOptions.Builder().FollowRedirects(true).MaxRetries(0).Build());
 
-            var response = await client.SendRequestAsync(
-                "GET",
-                new {{builtin.Uri}}("https://h.example.com/v1/items/1?x=1"),
-                new Dictionary<string, string>(),
-                null);
+                var response = await client.SendRequestAsync(
+                    "GET", new {{builtin.Uri}}(server.Url("/items")), new Dictionary<string, string>(), null);
 
-            Assert.Equal(302, response.StatusCode);
-            Assert.Equal("{\"redirect\":\"empty\"}", response.Body);
-            Assert.Single(handler.Requests);
+                Assert.Equal(status, response.StatusCode);
+                Assert.Equal(body, response.Body);
+                Assert.Equal(1, server.Hits);
+            }
         }
     }
 
@@ -1564,6 +1570,25 @@ public class DefaultApiClientUnitTest
         var call = client.SendRequestAsync("GET", url, new Dictionary<string, string>(), null, noRedirect: true);
         await time.AwaitArmedAsync(TimeSpan.FromMilliseconds(7000));
         time.Advance(TimeSpan.FromMilliseconds(6999));
+        Assert.False(call.IsCompleted);
+
+        time.Advance(TimeSpan.FromMilliseconds(1));
+        _ = await Assert.ThrowsAsync<NetworkTimeoutException>(() => call);
+    }
+
+    [Fact(DisplayName = "the injected clock is honoured when it moves while a request is in flight")]
+    public async {{builtin.Task}} TheInjectedClockIsHonouredWhenItMovesWhileARequestIsInFlight()
+    {
+        var url = new {{builtin.Uri}}("http://example.com/items");
+        var time = new FakeTimeProvider();
+        var client = new DefaultApiClient(
+            new HttpClient(new HangingHandler()),
+            TransportOptions.Builder().TimeProvider(time).Timeout(7000).MaxRetries(0).Build());
+        var call = client.SendRequestAsync("GET", url, new Dictionary<string, string>(), null);
+        await time.AwaitArmedAsync(TimeSpan.FromMilliseconds(7000));
+
+        time.Advance(TimeSpan.FromMilliseconds(3000));
+        time.Advance(TimeSpan.FromMilliseconds(3999));
         Assert.False(call.IsCompleted);
 
         time.Advance(TimeSpan.FromMilliseconds(1));
@@ -2538,7 +2563,7 @@ public class DefaultApiClientUnitTest
             null
         ));
 
-        Assert.Equal("Request timed out", ex.Message);
+        Assert.Equal("Request timed out after 300 ms", ex.Message);
         Assert.IsAssignableFrom<OperationCanceledException>(ex.InnerException);
     }
 
@@ -3875,24 +3900,6 @@ public class DefaultApiClientUnitTest
             {
                 response.Headers.Location = step.Location;
             }
-            return {{builtin.Task}}.FromResult(response);
-        }
-    }
-
-    private sealed class RawLocationRedirectHandler(string location) : HttpMessageHandler
-    {
-        public List<HttpRequestMessage> Requests { get; } = [];
-
-        protected override {{builtin.Task}}<HttpResponseMessage> SendAsync(
-            HttpRequestMessage request,
-            CancellationToken cancellationToken)
-        {
-            Requests.Add(request);
-            var response = new HttpResponseMessage(HttpStatusCode.Found)
-            {
-                Content = new StringContent("{\"redirect\":\"empty\"}", Encoding.UTF8, "application/json"),
-            };
-            response.Headers.TryAddWithoutValidation("Location", location);
             return {{builtin.Task}}.FromResult(response);
         }
     }
@@ -6425,19 +6432,83 @@ public class DefaultApiClientUnitTest
     [Fact(DisplayName = "a buffered call whose headers never arrive times out on the injected clock")]
     public async {{builtin.Task}} ABufferedCallWhoseHeadersNeverArriveTimesOutOnTheInjectedClock()
     {
+        var asked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using RawServer server = RawServer.Serve(async (self, _, _, _) =>
+        {
+            asked.TrySetResult();
+            _ = await self.AwaitReleaseAsync();
+        });
         var time = new FakeTimeProvider();
-        var client = new DefaultApiClient(
-            new HttpClient(new HangingHandler()),
+        using var client = new DefaultApiClient(
             TransportOptions.Builder().TimeProvider(time).Timeout(60000).MaxRetries(0).Build());
+        long started = Stopwatch.GetTimestamp();
 
-        var call = SendGet(client);
-        await time.AwaitArmedAsync(TimeSpan.FromMilliseconds(60000));
+        var call = client.SendRequestAsync(
+            "GET", new {{builtin.Uri}}(server.Url("/items/blob")), new Dictionary<string, string>(), null);
+        await asked.Task.WaitAsync(TimeSpan.FromSeconds(5));
         time.Advance(TimeSpan.FromMilliseconds(59999));
         Assert.False(call.IsCompleted);
 
         time.Advance(TimeSpan.FromMilliseconds(1));
         var error = await Assert.ThrowsAsync<NetworkTimeoutException>(() => call);
         Assert.Equal(0, error.StatusCode);
+        Assert.Equal("Request timed out after 60000 ms", error.Message);
+        Assert.Equal(1, server.Hits);
+        Assert.True(Stopwatch.GetElapsedTime(started) < TimeSpan.FromSeconds(5));
+    }
+
+    [Fact(DisplayName = "a stalled TLS handshake fails at the call timeout and not earlier")]
+    public async {{builtin.Task}} AStalledTlsHandshakeFailsAtTheCallTimeoutAndNotEarlier()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        int connections = 0;
+        _ = {{builtin.Task}}.Run(async () =>
+        {
+            while (true)
+            {
+                TcpClient socket;
+                try
+                {
+                    socket = await listener.AcceptTcpClientAsync();
+                }
+                catch (Exception ex) when (ex is ObjectDisposedException or SocketException or InvalidOperationException)
+                {
+                    return;
+                }
+                Interlocked.Increment(ref connections);
+                _ = {{builtin.Task}}.Run(async () =>
+                {
+                    using (socket)
+                    {
+                        try
+                        {
+                            byte[] buffer = new byte[4096];
+                            while (await socket.GetStream().ReadAsync(buffer) > 0)
+                            {
+                            }
+                        }
+                        catch (IOException)
+                        {
+                            /* the client gave up */
+                        }
+                    }
+                });
+            }
+        });
+        int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        using var client = new DefaultApiClient(TransportOptions.Builder().Timeout(12000).MaxRetries(0).Build());
+        long started = Stopwatch.GetTimestamp();
+
+        var error = await Assert.ThrowsAsync<NetworkTimeoutException>(() => client.SendRequestAsync(
+            "GET", new {{builtin.Uri}}($"https://127.0.0.1:{port}/items"), new Dictionary<string, string>(), null));
+
+        TimeSpan elapsed = Stopwatch.GetElapsedTime(started);
+        Assert.Equal(0, error.StatusCode);
+        Assert.Equal("Request timed out after 12000 ms", error.Message);
+        /* A timer and the stopwatch round differently, by less than one timer tick. */
+        Assert.InRange(elapsed.TotalMilliseconds, 11984, 20000);
+        Assert.Equal(1, Volatile.Read(ref connections));
     }
 
     [Fact(DisplayName = "a call whose credential fetch moves the injected clock past its timeout fails before it is sent")]
@@ -7568,29 +7639,97 @@ public class DefaultApiClientUnitTest
         Assert.Empty(handler.Requests);
     }
 
+    /* The refusal of a CA file with this content, up to the parameter name that ArgumentException adds. */
+    private static string CaRefusal(string contents)
+    {
+        string path = Path.Combine(Path.GetTempPath(), "refused-ca-" + Guid.NewGuid().ToString("N") + ".pem");
+        File.WriteAllText(path, contents);
+        try
+        {
+            var transport = TransportOptions.Builder().CaCertPath(path).Build();
+            var ex = Assert.Throws<ArgumentException>(() => new DefaultApiClient(transport));
+            string start = $"failed to parse CA certificate from \"{path}\": ";
+            Assert.StartsWith(start, ex.Message, StringComparison.Ordinal);
+            return ex.Message[start.Length..];
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     [Fact(DisplayName = "a malformed ca certificate block is rejected when the client is built")]
     public void AMalformedCaCertificateBlockIsRejectedWhenTheClientIsBuilt()
     {
+        const string damaged = "-----BEGIN CERTIFICATE-----\naGVsbG8=\n-----END CERTIFICATE-----\n";
+        string valid = File.ReadAllText(
+            Path.Combine(Directory.GetCurrentDirectory(), "Test", "Resources", "certs", "ca.pem"));
+        if (!valid.EndsWith('\n'))
+        {
+            valid += "\n";
+        }
         foreach (string contents in new[]
         {
-            "-----BEGIN CERTIFICATE-----\n!!!!\n-----END CERTIFICATE-----\n",
-            "-----BEGIN CERTIFICATE-----\naGVsbG8=\n-----END CERTIFICATE-----\n",
+            "-----BEGIN CERTIFICATE-----\n!!!not base64!!!\n-----END CERTIFICATE-----\n",
+            damaged,
             "-----BEGIN CERTIFICATE-----\nMAA=\n-----END CERTIFICATE-----\n",
             "-----BEGIN CERTIFICATE-----\nMIIB\n",
+            valid + damaged,
+            damaged + valid,
         })
         {
-            string path = Path.Combine(Path.GetTempPath(), "malformed-ca-" + Guid.NewGuid().ToString("N") + ".pem");
-            File.WriteAllText(path, contents);
-            try
-            {
-                var transport = TransportOptions.Builder().CaCertPath(path).Build();
+            string reason = CaRefusal(contents);
+            Assert.False(string.IsNullOrWhiteSpace(reason.Split(" (Parameter")[0]), contents);
+            Assert.DoesNotContain("no PEM blocks found", reason, StringComparison.Ordinal);
+        }
+        Assert.StartsWith("no PEM blocks found", CaRefusal("not a certificate"), StringComparison.Ordinal);
+    }
 
-                var ex = Assert.Throws<ArgumentException>(() => new DefaultApiClient(transport));
-                Assert.Contains("failed to parse CA certificate", ex.Message, StringComparison.Ordinal);
-            }
-            finally
+    [Fact(DisplayName = "a CA certificate file that holds only a private key is refused")]
+    public void ACaCertificateFileThatHoldsOnlyAPrivateKeyIsRefused()
+    {
+        const string kind = "PRIVATE KEY-----\n";
+        string reason = CaRefusal("-----BEGIN " + kind + "aGVsbG8=\n-----END " + kind);
+
+        Assert.StartsWith("no X.509 certificate found in a PEM block", reason, StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "a gzip body of several members is decoded to the content of all")]
+    public async {{builtin.Task}} AGzipBodyOfSeveralMembersIsDecodedToTheContentOfAll()
+    {
+        byte[] first = GzipBytes("first ");
+        byte[] all = [.. first, .. GzipBytes("second")];
+        using DefaultApiClient plain = new(TransportOptions.Builder().MaxRetries(0).Build());
+        using DefaultApiClient capped = new(TransportOptions.Builder().MaxRetries(0).MaxResponseBytes(1000).Build());
+        using DefaultApiClient tight = new(TransportOptions.Builder().MaxRetries(0).MaxResponseBytes(8).Build());
+
+        foreach (int cut in new[] { all.Length, first.Length, first.Length + 1 })
+        {
+            using RawServer server = RawServer.Serve(async (_, socket, _, _) =>
             {
-                File.Delete(path);
+                await RawServer.HeadAsync(
+                    socket, 200, "Content-Type: text/plain", "Content-Encoding: gzip", "Content-Length: " + all.Length);
+                await RawServer.WriteBytesAsync(socket, all[..cut]);
+                if (cut < all.Length)
+                {
+                    await {{builtin.Task}}.Delay(100);
+                    await RawServer.WriteBytesAsync(socket, all[cut..]);
+                }
+            });
+            var url = new {{builtin.Uri}}(server.Url("/items"));
+            foreach (DefaultApiClient client in new[] { plain, capped })
+            {
+                var buffered = await client.SendRequestAsync("GET", url, new Dictionary<string, string>(), null);
+                Assert.Equal("first second", buffered.Body);
+            }
+            await using ByteStream streamed = Wrap(await OpenStreamAsync(plain, server, "/items"));
+            Assert.Equal("first second", Text(await streamed.ReadAllAsync()));
+
+            if (cut == all.Length)
+            {
+                var error = await Assert.ThrowsAsync<ResponseTooLargeException>(
+                    () => tight.SendRequestAsync("GET", url, new Dictionary<string, string>(), null));
+                Assert.Equal(200, error.StatusCode);
             }
         }
     }

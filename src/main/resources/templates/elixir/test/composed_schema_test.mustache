@@ -49,7 +49,7 @@ defmodule {{moduleName}}.ComposedSchemaTest do
           {{moduleName}}.ObjectSerializer.deserialize(json, "PetFood")
         end
 
-      assert err.message == "Unknown discriminator value 'raw' for PetFood"
+      assert err.message == "Failed to deserialize JSON: Unknown discriminator value 'raw' for PetFood"
     end
 
     test "a missing discriminator raises a serialization error" do
@@ -63,7 +63,7 @@ defmodule {{moduleName}}.ComposedSchemaTest do
           {{moduleName}}.ObjectSerializer.deserialize(json, "PetFood")
         end
 
-      assert err.message == "Missing discriminator property 'foodType' in PetFood"
+      assert err.message == "Failed to deserialize JSON: Missing discriminator property 'foodType' in PetFood"
     end
 
     test "an array body where an object model is expected raises a serialization error" do
@@ -72,7 +72,7 @@ defmodule {{moduleName}}.ComposedSchemaTest do
           {{moduleName}}.ObjectSerializer.deserialize("[1,2]", "PetFood")
         end
 
-      assert err.message == "Expected a JSON object for PetFood, got [1, 2]"
+      assert err.message == "Failed to deserialize JSON: Expected a JSON object for PetFood, got array"
     end
 
 
@@ -549,9 +549,66 @@ defmodule {{moduleName}}.ComposedSchemaTest do
       assert first != other
     end
 
-    test "serializing a union holding a value outside its variants fails with an error naming it" do
+    defmodule RefusingApiClient do
+      @moduledoc false
+
+      def send_request(_method, _url, _headers, _body) do
+        send(self(), :request_sent)
+        %{{moduleName}}.ApiHttpResponse{status_code: 200, body: "", headers: %{}}
+      end
+    end
+
+    # The first of the sample values that a union decodes, or that it refuses.
+    defp union_sample(union, decodes?) do
+      Enum.find([true, 12, "text"], fn value ->
+        try do
+          union.build(value)
+          decodes?
+        rescue
+          {{moduleName}}.Errors.SerializationException -> not decodes?
+        end
+      end)
+    end
+
+    test "writing a union that holds none of its variants is refused naming the union" do
       assert_raise {{moduleName}}.Errors.SerializationException, ~r/SetPetAvatarThumbnailRequest/, fn ->
         {{moduleName}}.Models.SetPetAvatarThumbnailRequest.build(42)
+      end
+
+      {:ok, modules} = :application.get_key(Application.get_application({{moduleName}}), :modules)
+      unions = Enum.filter(modules, &(Code.ensure_loaded?(&1) and function_exported?(&1, :build, 1)))
+      state = %{config: {{moduleName}}.Configuration.new(base_url: "http://union.invalid"), api_client: RefusingApiClient}
+
+      for union <- unions,
+          any_of = function_exported?(union, :openapi_any_of, 0),
+          any_of or function_exported?(union, :openapi_one_of, 0),
+          not function_exported?(union, :openapi_discriminator_name, 0),
+          wrong = union_sample(union, false) do
+        valid = union_sample(union, true)
+        mixed = if any_of and valid, do: [%{{moduleName}}.AnyOfComposite{instances: [valid, wrong]}], else: []
+        text = "#{union |> Module.split() |> List.last()} holds a value that is not one of its variants"
+
+        for value <- [wrong | mixed] do
+          write = fn -> {{moduleName}}.ObjectSerializer.prepare_body(value, union) end
+
+          error =
+            assert_raise {{moduleName}}.Errors.SerializationException, fn ->
+              {{moduleName}}.ObjectSerializer.serialize(write.())
+            end
+
+          assert error.message =~ text
+
+          assert_raise {{moduleName}}.Errors.SerializationException, fn ->
+            {{moduleName}}.Api.BaseApi.invoke_api(state, :post, "/items", %{}, %{}, write.(), [], "application/json", nil)
+          end
+        end
+      end
+
+      refute_received :request_sent
+
+      # A list item whose declared type is a union is checked too.
+      assert_raise {{moduleName}}.Errors.SerializationException, ~r/PetFood holds a value that is not one of its variants/, fn ->
+        {{moduleName}}.ObjectSerializer.sanitize_field([12], "[PetFood]")
       end
     end
 

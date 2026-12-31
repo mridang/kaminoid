@@ -977,6 +977,54 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
         #expect(empty.body.isEmpty)
     }
 
+    /* A null inside the body is data, and a string stays a string whatever its key is called. */
+    @Test("the request method keeps null members and strings of its body as given")
+    func testTheRequestMethodKeepsNullMembersAndStringsOfItsBodyAsGiven() async throws {
+        let server = try LoopbackServer.mount { _, _ in .ok() }
+        defer { server.stop() }
+        let client = try {{clientClassName}}(host: server.origin, accessToken: "t")
+        defer { client.close() }
+
+        let decimals: [String] = [{{{swiftClient.decimalNames}}}]
+        var members: [String: Any] = [
+            "a": NSNull(), "b": ["c": NSNull(), "d": 1] as [String: Any], "e": [NSNull(), 1] as [Any], "f": "12",
+        ]
+        var expected = #"{"a":null,"b":{"c":null,"d":1},"e":[null,1],"f":"12""#
+        /* A declared decimal property that sorts last: its text stays a string. */
+        if let name = decimals.first(where: { $0 > "f" }) {
+            members[name] = "12"
+            expected += #","\#(name)":"12""#
+        }
+        expected += "}"
+        let body = AnyCodable(members)
+
+        _ = try await client.request(method: "POST", path: "/items", body: body)
+        #expect(server.requests.count == 1)
+        let sent = try #require(server.requests.last)
+        #expect(sent.header("Content-Type") == "application/json")
+        #expect(String(decoding: sent.body, as: UTF8.self) == expected)
+        #expect(try ObjectSerializer.serialize(body) == expected)
+    }
+{{#swiftClient.requiredBodies}}
+
+    /* The type of a required body is not optional, so a null body does not compile and nothing can be sent. */
+    @Test("a null required request body is refused before anything is sent")
+    func testANullRequiredRequestBodyIsRefusedBeforeAnythingIsSent() throws {
+        let server = try LoopbackServer.mount { _, _ in .ok() }
+        defer { server.stop() }
+        let client = try {{clientClassName}}(host: server.origin, accessToken: "t")
+        defer { client.close() }
+
+        let operation = client.{{property}}.{{{reference}}}
+        let typed: {{{functionType}}} = operation
+        _ = typed
+        let arguments = try #require("\(type(of: operation))".components(separatedBy: " async").first)
+        #expect(arguments.contains("\({{{bodyType}}}.self)"))
+        #expect(!arguments.contains("Optional<\({{{bodyType}}}.self)>"), "\(arguments)")
+        #expect(server.requests.isEmpty)
+    }
+{{/swiftClient.requiredBodies}}
+
     /* The request method applies the authenticator, the default headers and the retries of the client as a documented call does, and a header it is given wins over a default header. */
     @Test("the request method applies the authenticator, the default headers and the retries of the client as a documented call does, and a header it is given wins over a default header")
     func testTheRequestMethodAppliesTheAuthenticatorTheDefaultHeadersAndTheRetriesOfTheClientAsADocumentedCallDoesAndAHeaderItIsGivenWinsOverADefaultHeader()

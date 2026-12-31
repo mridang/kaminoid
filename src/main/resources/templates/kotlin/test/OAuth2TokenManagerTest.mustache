@@ -409,6 +409,41 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
+    @DisplayName("a call cancelled while it waits for a token raises the cancellation error")
+    fun aCallCancelledWhileItWaitsForATokenRaisesTheCancellationError() {
+        val answer = "{\"access_token\":\"t1\",\"token_type\":\"Bearer\",\"expires_in\":3600}"
+        {{invokerPackage}}.DefaultApiClientUnitTest.RawServer.serve { self, socket, _, _ ->
+            self.awaitRelease()
+            val head = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${answer.length}\r\nConnection: close\r\n\r\n"
+            socket.getOutputStream().write((head + answer).toByteArray(Charsets.UTF_8))
+            socket.getOutputStream().flush()
+        }.use { server ->
+            {{invokerPackage}}.DefaultApiClient({{invokerPackage}}.TransportOptions.builder().maxRetries(0).build()).use { transport ->
+                val manager = OAuth2TokenManager()
+                manager.apiClient = transport
+                val url = server.url("/token")
+                val params = mapOf("grant_type" to "client_credentials")
+                runBlocking {
+                    kotlinx.coroutines.supervisorScope {
+                        val first = async(kotlinx.coroutines.Dispatchers.Default) { manager.getAccessToken(url, params) }
+                        kotlinx.coroutines.withTimeout(5_000) { while (server.hits.get() == 0) delay(10) }
+                        val waiting = async(kotlinx.coroutines.Dispatchers.Default) { manager.getAccessToken(url, params) }
+                        delay(100)
+                        waiting.cancel()
+                        val failure = kotlinx.coroutines.withTimeout(5_000) { runCatching { waiting.await() }.exceptionOrNull() }
+                        assertInstanceOf(kotlinx.coroutines.CancellationException::class.java, failure)
+                        assertFalse(first.isCompleted, "the token request of the other call goes on")
+
+                        server.release.countDown()
+                        assertEquals("t1", first.await())
+                    }
+                }
+                assertEquals(1, server.hits.get())
+            }
+        }
+    }
+
+    @Test
     @DisplayName("only the refused token is dropped and a newer one is kept")
     fun onlyTheRefusedTokenIsDroppedAndANewerOneIsKept() {
         val client = FakeApiClient()

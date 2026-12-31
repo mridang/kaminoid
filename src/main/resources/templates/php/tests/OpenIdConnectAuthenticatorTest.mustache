@@ -1402,3 +1402,35 @@ test('a token restored before discovery authenticates without a code exchange, a
     expect(fn () => $authenticator->getAuthHeaders())
         ->toThrow(new \LogicException('Must call exchangeCode() before making API requests'));
 });
+
+test('a call waiting for discovery leaves when its own cancellation fires', function (): void {
+    $server = RawServer::serve(<<<'PHP'
+        holdUntilGone($socket);
+        gone();
+        PHP);
+    $authenticator = new OpenIdConnectAuthenticator(
+        'https://api.example.com',
+        $server->url('/.well-known/openid-configuration'),
+        'my-client-id',
+        'my-client-secret',
+        'https://app.example.com/callback',
+        []
+    );
+    $authenticator->setApiClient(new \{{invokerPackage}}\DefaultApiClient(TransportOptions::builder()->timeout(20000)->maxRetries(0)->build()));
+    $token = new \{{invokerPackage}}\CancellationToken();
+    \{{invokerPackage}}\CancellationScope::cancelAfter($token, 300);
+    $started = microtime(true);
+    $caught = null;
+
+    try {
+        \{{invokerPackage}}\CancellationScope::run($token, static fn (): string => $authenticator->buildAuthorizationUrl('state'));
+    } catch (\Throwable $e) {
+        $caught = $e;
+    }
+
+    expect(microtime(true) - $started)->toBeLessThan(5.0);
+    expect($caught)->toBeInstanceOf(\{{invokerPackage}}\Errors\CancelledException::class);
+    expect($caught?->getMessage())->toBe('The call was cancelled');
+    expect($server->awaitClientGone())->toBeTrue();
+    expect($server->hits())->toBe(1);
+});

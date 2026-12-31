@@ -639,6 +639,28 @@ class MetadataTest {
     }
 
     @Test
+    @DisplayName("the error handling example has five arms and ends with the root error")
+    fun theErrorHandlingExampleHasFiveArmsAndEndsWithTheRootError() {
+        val section = java.io.File("SKILLS.md").readText().substringAfter("## Error Handling", "")
+        val example = section.substringAfter("```kotlin", "").substringBefore("```")
+        val labels = listOf("Not found: ", "Client error ", "Server error: ", "API error", "SDK error: ")
+        val positions = labels.map { label ->
+            assertEquals(1, example.split(label).size - 1, "the label '$label' must occur exactly once")
+            example.indexOf(label)
+        }
+        assertEquals(positions.sorted(), positions, "the labels must be in the order $labels")
+        val arms = Regex("catch \\(e: (\\w+)\\)").findAll(example).map { it.groupValues[1] }.toList()
+        assertEquals(
+            listOf("NotFoundException", "ClientException", "ServerException", "ApiException", "{{rootErrorClassName}}"),
+            arms,
+            "the arms go from the most specific to the root error",
+        )
+        for (sibling in listOf("SerializationException", "OAuth2ServerException", "OAuth2TokenException", "NetworkTimeoutException")) {
+            assertFalse(example.contains(sibling), "the example must not name $sibling")
+        }
+    }
+
+    @Test
     @DisplayName("the skills guide documents the retries in its configuration section")
     fun theSkillsGuideDocumentsTheRetriesInItsConfigurationSection() {
         val section = java.io.File("SKILLS.md").readText().substringAfter("## Configuration", "").substringBefore("## API Methods")
@@ -1317,19 +1339,6 @@ class MetadataTest {
     }
 
     @Test
-    @DisplayName("the error handling example ends with the base error arm")
-    fun theErrorHandlingExampleEndsWithTheBaseErrorArm() {
-        val block = java.io.File("SKILLS.md").readText().substringAfter("## Error Handling").substringBefore("## Configuration")
-        val last = Regex("catch \\(e: (\\w+)\\)").findAll(block).map { it.groupValues[1] }.last()
-        assertEquals("ApiException", last, "the error handling example ends with the base error arm")
-        val arms = listOf("NotFoundException", "ClientException", "ServerException", "ApiException")
-        val positions = arms.map { block.indexOf("catch (e: $it) {") }
-        assertFalse(positions.contains(-1), "the example must have an arm for each of $arms, got positions $positions")
-        assertEquals(positions.sorted(), positions, "the arms go from the most specific to the base error")
-        assertFalse(block.contains("catch (e: NetworkTimeoutException)"), "the example must not add an arm the other SDKs lack")
-    }
-
-    @Test
     @DisplayName("the configuration section lists its transport subsections in the shared order")
     fun theConfigurationSectionListsItsTransportSubsectionsInTheSharedOrder() {
         val skills = java.io.File("SKILLS.md").readText()
@@ -1450,6 +1459,7 @@ class MetadataTest {
                 "kotlinx.serialization." to "org.jetbrains.kotlinx:kotlinx-serialization-json",
                 "kotlinx.coroutines." to "org.jetbrains.kotlinx:kotlinx-coroutines-core",
                 "okhttp3." to "com.squareup.okhttp3:okhttp",
+                "okio." to "com.squareup.okio:okio",
                 "io.opentelemetry." to "io.opentelemetry:opentelemetry-api",
                 "org.slf4j." to "org.slf4j:slf4j-api",
             )

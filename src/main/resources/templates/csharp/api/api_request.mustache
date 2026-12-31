@@ -23,6 +23,9 @@
         }
 {{/vendorExtensions.cs.when.emptyGuards}}
 {{/pathParams}}
+{{#vendorExtensions.cs.nullBodyLines}}
+        {{{.}}}
+{{/vendorExtensions.cs.nullBodyLines}}
 {{#vendorExtensions.cs.when.callOptionsRequired}}
         if (options is null)
         {

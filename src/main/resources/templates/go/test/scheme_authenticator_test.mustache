@@ -377,6 +377,26 @@ func TestSchemeAuthenticator_{{className}}AnAPIKeyIsReadFromTheEnvironmentWhenNo
 	}
 	requireScheme{{className}}Credentials(t, passed, schemeArgValue)
 }
+
+// An API-key header authenticator sends the non-empty value of its own environment variable, and an empty one is refused.
+func TestSchemeAuthenticator_{{className}}AnApiKeyHeaderAuthenticatorReadsANonEmptyValueFromItsOwnEnvironmentVariable(t *testing.T) {
+	setSchemeEnvironment(t, scheme{{className}}Variables, scheme{{className}}Fields, "", "")
+
+	a, err := {{package}}.New{{className}}(schemeHost{{{blankArguments}}})
+	if err != nil {
+		t.Fatalf("expected the environment value to be read, got %v", err)
+	}
+	requireScheme{{className}}Credentials(t, a, schemeEnvValue)
+
+	for _, variable := range scheme{{className}}Variables {
+		setSchemeEnvironment(t, scheme{{className}}Variables, scheme{{className}}Fields, variable, "empty")
+		empty, err := {{package}}.New{{className}}(schemeHost{{{blankArguments}}})
+		if empty != nil {
+			t.Errorf("expected no authenticator for the empty %s, got %v", variable, empty)
+		}
+		requireMissingCredential(t, err, variable)
+	}
+}
 {{/firstApiKeys}}{{/goSchemeTests.schemes}}
 {{#goSchemeTests.groups}}
 

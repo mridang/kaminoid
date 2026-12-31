@@ -87,7 +87,8 @@ docs: install
 		'' \
 		'   modules' \
 		> .out/docs-src/index.rst
-	sphinx-apidoc -o .out/docs-src {{packageName}} -f
+	# The three helper modules are internal (see their module docstrings): leave them out.
+	sphinx-apidoc -o .out/docs-src {{packageName}} -f {{packageName}}/header_selector.py {{packageName}}/value_serializer.py {{packageName}}/event_stream.py
 	# The top-level package __init__ is a pure re-export facade: every public
 	# class is also defined in (and canonical to) a submodule. Documenting the
 	# facade's members too registers each object twice, which makes Sphinx

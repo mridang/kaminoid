@@ -6,7 +6,7 @@
             if let Some(ref val) = opts.{{paramName}} {
 {{/vendorExtensions.rust.when.optionalFlag}}
 {{#vendorExtensions.rust.when.arrayFlag}}
-        let items: Vec<String> = {{{vendorExtensions.decided.paramText.partValue}}}.iter().map(object_serializer::stringify).collect();
+        let items: Vec<String> = object_serializer::stringify_items("{{{vendorExtensions.wireLiteral}}}", {{{vendorExtensions.decided.paramText.partBorrowed}}})?;
         value_serializer::push_styled_query(
             &mut query_params,
             "{{{vendorExtensions.wireLiteral}}}",

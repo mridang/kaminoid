@@ -13,6 +13,9 @@ import (
 	"testing"
 	"time"
 
+	"context"
+	"slices"
+
 	"cloud.google.com/go/civil"
 	"github.com/google/uuid"
 	"github.com/shopspring/decimal"
@@ -1947,7 +1950,7 @@ func TestObjectSerializer_StrictModelRejectsAnUndeclaredKeyThroughDeserialize(t 
 func TestObjectSerializer_AnArrayBodyWhereAModelIsExpectedRaisesASerializationError(t *testing.T) {
 	t.Parallel()
 	text := decodeFailureText(t, `[1,2]`, new(models.Pet))
-	if !strings.Contains(text, "JSON array into Pet: expected an object") {
+	if !strings.Contains(text, "Expected a JSON object for Pet, got array") {
 		t.Errorf("expected the failure to name the array and the Pet model, got %q", text)
 	}
 }
@@ -1955,7 +1958,7 @@ func TestObjectSerializer_AnArrayBodyWhereAModelIsExpectedRaisesASerializationEr
 func TestObjectSerializer_AnArrayWhereANestedModelIsExpectedRaisesASerializationError(t *testing.T) {
 	t.Parallel()
 	text := decodeFailureText(t, `{"name":"x","photoUrls":[],"category":[1,2]}`, new(models.Pet))
-	if !strings.Contains(text, "JSON array into Category: expected an object") {
+	if !strings.Contains(text, "Expected a JSON object for Category, got array") {
 		t.Errorf("expected the failure to name the array and the Category model, got %q", text)
 	}
 }
@@ -3444,11 +3447,11 @@ func TestObjectSerializer_ABinaryResultKeepsTheBytesOfAnyJSONBodyThatIsNotAStrin
 		"true":             true,
 		"null":             true,
 		`"aGVsbG8="`:       false,
-		"plain text":       false,
+		"plain text":       true,
 		"":                 false,
 	} {
-		if got := looksLikeJSONDocument(body); got != want {
-			t.Errorf("looksLikeJSONDocument(%q) = %v, want %v", body, got, want)
+		if got := holdsNoJSONString(body); got != want {
+			t.Errorf("holdsNoJSONString(%q) = %v, want %v", body, got, want)
 		}
 	}
 }
@@ -6106,7 +6109,7 @@ func TestObjectSerializer_ADecodeFailureOfTheWholeBodyCarriesNoPathAndKeepsItsTe
 		text   string
 	}{
 		{`[1]`, new(int64), "failed to deserialize JSON: json: cannot unmarshal array into Go value of type int64"},
-		{`5`, new(models.Tag), "failed to deserialize JSON: cannot unmarshal a JSON number into Tag: expected an object"},
+		{`5`, new(models.Tag), "failed to deserialize JSON: Expected a JSON object for Tag, got number"},
 		{`5`, new([]models.Tag), "failed to deserialize JSON: json: cannot unmarshal number into Go value of type []models.Tag"},
 		{`[{"id":1}, 2`, new([]models.Tag), "failed to deserialize JSON: unexpected end of JSON input"},
 		{`{"photoUrls":[]}`, new(models.Pet), "failed to deserialize JSON: required field 'name' is missing in Pet"},
@@ -6300,7 +6303,7 @@ func TestObjectSerializer_ADurationGivenANonStringValueIsRefusedWithASerializati
 
 func TestObjectSerializer_ASerializationErrorNamesTheValueItRefused(t *testing.T) {
 	t.Parallel()
-	if text := decodeFailureText(t, "5", new(models.Tag)); text != "failed to deserialize JSON: cannot unmarshal a JSON number into Tag: expected an object" {
+	if text := decodeFailureText(t, "5", new(models.Tag)); text != "failed to deserialize JSON: Expected a JSON object for Tag, got number" {
 		t.Errorf("expected the refused JSON number to be named, got %q", text)
 	}
 }
@@ -6410,17 +6413,60 @@ func TestObjectSerializer_ByteValuesAreWrittenAsEncodedTextIncludingEachElementO
 func TestObjectSerializer_SerializingANonFiniteNumberRaisesASerializationError(t *testing.T) {
 	t.Parallel()
 	infinite, notANumber := math.Inf(1), math.NaN()
-	for name, value := range map[string]any{
-		"infinity in a map":          map[string]any{"val": math.Inf(1)},
-		"negative infinity in a map": map[string]any{"val": math.Inf(-1)},
-		"NaN in a model":             models.PhotoMetadataLocation{Lat: &notANumber},
-		"infinity in a model":        models.Pet{Name: "Fido", WeightKg: &infinite},
-	} {
-		_, err := serialize(value)
-		var serErr *SerializationException
-		if !errors.As(err, &serErr) {
-			t.Errorf("%s: expected *SerializationException, got %T: %v", name, err, err)
+	values := map[string]any{
+		"NaN in a model":      models.PhotoMetadataLocation{Lat: &notANumber},
+		"infinity in a model": models.Pet{Name: "Fido", WeightKg: &infinite},
+	}
+	for _, x := range []float64{math.NaN(), math.Inf(1), math.Inf(-1)} {
+		values[fmt.Sprintf("%v in a map", x)] = map[string]any{"value": x}
+		values[fmt.Sprintf("%v in a list", x)] = []any{1, x}
+		values[fmt.Sprintf("%v nested", x)] = map[string]any{"outer": map[string]any{"inner": x}}
+		values[fmt.Sprintf("%v in a set", x)] = models.Set[float64]{x}
+		for _, model := range wireModels {
+			if !model.objectOnly {
+				continue
+			}
+			decoded := model.target()
+			if deserialize([]byte(wireSample(t, model.name)), decoded) != nil {
+				continue
+			}
+			fields := reflect.ValueOf(decoded).Elem()
+			for i := range fields.NumField() {
+				field, name := fields.Field(i), fmt.Sprintf("%v in %s.%s", x, model.name, fields.Type().Field(i).Name)
+				if !field.CanSet() {
+					continue
+				}
+				before := reflect.New(field.Type()).Elem()
+				before.Set(field)
+				switch field.Type() {
+				case reflect.TypeFor[any]():
+					field.Set(reflect.ValueOf(x))
+				case reflect.TypeFor[*any]():
+					field.Set(reflect.ValueOf(new(any)))
+					field.Elem().Set(reflect.ValueOf(x))
+				case reflect.TypeFor[map[string]any]():
+					field.Set(reflect.ValueOf(map[string]any{"extra": x}))
+				default:
+					continue
+				}
+				_, err := serialize(decoded)
+				requireRefusedEncoding(t, name, err)
+				field.Set(before)
+			}
 		}
+	}
+	for name, value := range values {
+		_, err := serialize(value)
+		requireRefusedEncoding(t, name, err)
+	}
+}
+
+// requireRefusedEncoding fails the test unless err is the refusal of a value that JSON cannot hold.
+func requireRefusedEncoding(t *testing.T, name string, err error) {
+	t.Helper()
+	var serErr *SerializationException
+	if !errors.As(err, &serErr) || !strings.HasPrefix(serErr.Message(), "failed to serialize object to JSON: ") {
+		t.Errorf("%s: expected *SerializationException, got %T: %v", name, err, err)
 	}
 }
 
@@ -6918,5 +6964,358 @@ func TestObjectSerializer_ATimeOfDayInAPlainObjectIsWrittenAsAClockTimeString(t 
 	}
 	if want := `{"opens_at":"09:00:00"}`; string(data) != want {
 		t.Errorf("expected %s, got %s", want, data)
+	}
+}
+
+// wireModel is what the tests of the wire form know of one model of the document.
+type wireModel struct {
+	name string
+	// target is a new pointer to the model.
+	target func() any
+	// objectOnly is set when only a JSON object is accepted for the model.
+	objectOnly bool
+	// times are the wire names of the properties that hold a time of day.
+	times []string
+	// defaults are the required properties that take a default when absent, each with the JSON text the
+	// document declares, or none for a property that has only one value.
+	defaults map[string]string
+	// union is the constructor of a union without a discriminator.
+	union any
+}
+
+var wireModels = []wireModel{
+{{#goClient.wireModels}}
+	{name: "{{classname}}", target: func() any { return new(models.{{classname}}) }, objectOnly: {{objectOnly}}, times: []string{ {{#times}}"{{{wireLiteral}}}", {{/times}} }, defaults: map[string]string{ {{#defaults}}"{{{wireLiteral}}}": "{{{jsonLiteral}}}", {{/defaults}} }{{#plainUnions}}, union: models.New{{classname}}{{/plainUnions}} },
+{{/goClient.wireModels}}
+}
+
+// wireDocuments are the sample documents of every model of the round trip test.
+func wireDocuments(t *testing.T) map[string][]string {
+	t.Helper()
+	document, err := base64.StdEncoding.DecodeString(strings.Join(roundTripSamples, ""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var samples map[string][]string
+	if err := json.Unmarshal(document, &samples); err != nil {
+		t.Fatal(err)
+	}
+	return samples
+}
+
+// wireSample is the first sample document of a model, which holds every property.
+func wireSample(t *testing.T, model string) string {
+	t.Helper()
+	return wireDocuments(t)[model][0]
+}
+
+// withMember is the JSON object document with one member replaced, or left out when value is empty.
+func withMember(t *testing.T, document, name, value string) []byte {
+	t.Helper()
+	var members map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(document), &members); err != nil {
+		t.Fatal(err)
+	}
+	delete(members, name)
+	if value != "" {
+		members[name] = json.RawMessage(value)
+	}
+	changed, err := json.Marshal(members)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return changed
+}
+
+// jsonMember is the decoded value of one member of a JSON object.
+func jsonMember(t *testing.T, document, name string) any {
+	t.Helper()
+	var members map[string]any
+	if err := json.Unmarshal([]byte(document), &members); err != nil {
+		t.Fatal(err)
+	}
+	return members[name]
+}
+
+// requireRefusedDecoding fails the test unless err is the refusal of a JSON body.
+func requireRefusedDecoding(t *testing.T, name string, err error) {
+	t.Helper()
+	var refused *SerializationException
+	if !errors.As(err, &refused) || !strings.HasPrefix(refused.Message(), "failed to deserialize JSON: ") {
+		t.Errorf("%s: expected *SerializationException, got %T: %v", name, err, err)
+	}
+}
+
+// A required property with a default takes it when its key is absent, and refuses an explicit null.
+func TestObjectSerializer_AnExplicitNullForARequiredPropertyWithADefaultIsRefused(t *testing.T) {
+	t.Parallel()
+	for _, model := range wireModels {
+		for wire, declared := range model.defaults {
+			sample := wireSample(t, model.name)
+			requireRefusedDecoding(t, model.name+"."+wire, deserialize(withMember(t, sample, wire, "null"), model.target()))
+
+			decoded := model.target()
+			if err := deserialize(withMember(t, sample, wire, ""), decoded); err != nil {
+				t.Errorf("%s: expected the default of %s, got %v", model.name, wire, err)
+				continue
+			}
+			written, err := serialize(decoded)
+			if err != nil {
+				t.Fatalf("%s: %v", model.name, err)
+			}
+			got, want := jsonMember(t, string(written), wire), jsonMember(t, sample, wire)
+			if declared != "" {
+				want = jsonMember(t, `{"declared":`+declared+`}`, "declared")
+			}
+			if !reflect.DeepEqual(got, want) {
+				t.Errorf("%s: expected %s to hold its default %v, got %v", model.name, wire, want, got)
+			}
+		}
+	}
+}
+
+// A JSON value that is not an object is refused for a model and for a union with a discriminator, naming its type and never its value.
+func TestObjectSerializer_AJSONValueThatIsNotAnObjectIsRefusedForAModel(t *testing.T) {
+	t.Parallel()
+	for _, model := range wireModels {
+		if !model.objectOnly {
+			continue
+		}
+		for body, kind := range map[string]string{"[1,2]": "array", `"text"`: "string", "12": "number", "true": "boolean"} {
+			want := "failed to deserialize JSON: Expected a JSON object for " + model.name + ", got " + kind
+			if got := decodeFailureText(t, body, model.target()); got != want {
+				t.Errorf("expected %q, got %q", want, got)
+			}
+		}
+	}
+}
+
+// A time of day is read only as HH:MM:SS with an optional fraction and with every part in range.
+func TestObjectSerializer_AMalformedTimeOfDayStringIsRefusedWithASerializationError(t *testing.T) {
+	t.Parallel()
+	malformed := []string{"not a time", "99:99:99", "12:30", "24:00:01", "12:60:00", ""}
+	wellFormed := []string{"12:30:45", "12:30:45.123"}
+	for _, model := range wireModels {
+		for _, wire := range model.times {
+			sample := wireSample(t, model.name)
+			for _, text := range malformed {
+				requireRefusedDecoding(t, model.name+"."+wire+" "+text, deserialize(withMember(t, sample, wire, `"`+text+`"`), model.target()))
+			}
+			for _, text := range wellFormed {
+				if err := deserialize(withMember(t, sample, wire, `"`+text+`"`), model.target()); err != nil {
+					t.Errorf("%s.%s: expected %s to decode, got %v", model.name, wire, text, err)
+				}
+			}
+		}
+	}
+	for _, text := range append(malformed, "9:15:30", "12:30:45,5") {
+		var refused *SerializationException
+		if _, err := ParseTimeOfDay(text); !errors.As(err, &refused) {
+			t.Errorf("%q: expected *SerializationException, got %T: %v", text, err, err)
+		}
+	}
+	for _, text := range wellFormed {
+		if _, err := ParseTimeOfDay(text); err != nil {
+			t.Errorf("%q: unexpected error: %v", text, err)
+		}
+	}
+}
+
+// A null where a nested list or map is expected is refused, and an empty one decodes.
+func TestObjectSerializer_ANullListOrMapInsideAnotherListOrMapIsRefused(t *testing.T) {
+	t.Parallel()
+	for _, row := range []struct {
+		body   string
+		target any
+	}{
+		{`{"outer":null}`, new(map[string]map[string]string)},
+		{`{"outer":null}`, new(map[string][]string)},
+		{`[["a"],null]`, new([][]string)},
+		{`[{"a":"b"},null]`, new([]map[string]string)},
+	} {
+		requireRefusedDecoding(t, row.body, deserialize([]byte(row.body), row.target))
+	}
+	var maps map[string]map[string]string
+	if err := deserialize([]byte(`{"outer":{}}`), &maps); err != nil || !reflect.DeepEqual(maps, map[string]map[string]string{"outer": {}}) {
+		t.Errorf("expected an empty inner map, got %v (%v)", maps, err)
+	}
+	var lists [][]string
+	if err := deserialize([]byte(`[[]]`), &lists); err != nil || !reflect.DeepEqual(lists, [][]string{ {} }) {
+		t.Errorf("expected an empty inner list, got %v (%v)", lists, err)
+	}
+}
+
+// wireRecorder is a transport that keeps the body and the Content-Type of each request.
+type wireRecorder struct {
+	bodies       []string
+	contentTypes []string
+}
+
+func (r *wireRecorder) SendRequest(method, url string, headers map[string]string, body any) (*ApiHttpResponse, error) {
+	return r.SendRequestWithOptions(method, url, headers, body, nil)
+}
+
+func (r *wireRecorder) SendRequestWithOptions(_, _ string, headers map[string]string, body any, _ *RequestOptions) (*ApiHttpResponse, error) {
+	r.bodies = append(r.bodies, fmt.Sprintf("%s", body))
+	r.contentTypes = append(r.contentTypes, headers["Content-Type"])
+	return &ApiHttpResponse{StatusCode: 204}, nil
+}
+
+func (r *wireRecorder) Close() error { return nil }
+
+// post sends body to an undocumented endpoint through the recorder.
+func (r *wireRecorder) post(body any) error {
+	config := NewConfigurationBuilder().BaseURL("http://api.invalid").Build()
+	_, err := newBaseApi(r, config, nil).request(context.Background(), "POST", "/items", nil, nil, body, nil)
+	return err
+}
+
+// A null and a string inside free-form JSON are data: both are sent as they were given, whatever their key is called.
+func TestObjectSerializer_TheRequestMethodKeepsNullMembersAndStringsOfItsBodyAsGiven(t *testing.T) {
+	t.Parallel()
+	body := map[string]any{"a": nil, "b": map[string]any{"c": nil, "d": 1}, "e": []any{nil, 1}, "f": "12"}
+	want := `{"a":null,"b":{"c":null,"d":1},"e":[null,1],"f":"12"`
+	/* A decimal property of the document is written as a number; the same key in free-form JSON is not. */
+	for _, model := range wireModels {
+		fields := reflect.TypeOf(model.target()).Elem()
+		for i := 0; fields.Kind() == reflect.Struct && i < fields.NumField() && len(body) == 4; i++ {
+			wire, _, _ := strings.Cut(fields.Field(i).Tag.Get("json"), ",")
+			if kind := fields.Field(i).Type; wire > "f" && (kind == reflect.TypeFor[decimal.Decimal]() || kind == reflect.TypeFor[*decimal.Decimal]()) {
+				body[wire] = "12"
+				want += `,"` + wire + `":"12"`
+			}
+		}
+	}
+	want += "}"
+	recorder := &wireRecorder{}
+	if err := recorder.post(body); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !slices.Equal(recorder.bodies, []string{want}) || !slices.Equal(recorder.contentTypes, []string{"application/json"}) {
+		t.Errorf("expected one JSON request with %s, got %q of type %q", want, recorder.bodies, recorder.contentTypes)
+	}
+	if text, err := serialize(body); err != nil || string(text) != want {
+		t.Errorf("expected %s, got %s (%v)", want, text, err)
+	}
+}
+
+// memberNames are the keys of a JSON object in the order of its text.
+func memberNames(t *testing.T, document []byte) []string {
+	t.Helper()
+	decoder := json.NewDecoder(strings.NewReader(string(document)))
+	if _, err := decoder.Token(); err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for decoder.More() {
+		name, err := decoder.Token()
+		if err != nil {
+			t.Fatal(err)
+		}
+		var value json.RawMessage
+		if err := decoder.Decode(&value); err != nil {
+			t.Fatal(err)
+		}
+		names = append(names, name.(string))
+	}
+	return names
+}
+
+// A property written as null keeps its declared place, and additional properties come after all declared ones.
+func TestObjectSerializer_APropertyWrittenAsNullKeepsItsDeclaredPlaceInTheJSON(t *testing.T) {
+	t.Parallel()
+	for _, model := range wireModels {
+		fields := reflect.TypeOf(model.target()).Elem()
+		if !model.objectOnly || fields.Kind() != reflect.Struct {
+			continue
+		}
+		var declared []string
+		for i := range fields.NumField() {
+			if wire, _, _ := strings.Cut(fields.Field(i).Tag.Get("json"), ","); wire != "" && wire != "-" {
+				declared = append(declared, wire)
+			}
+		}
+		for i := range fields.NumField() {
+			wire, rest, _ := strings.Cut(fields.Field(i).Tag.Get("json"), ",")
+			kind := fields.Field(i).Type
+			writesNull := strings.HasPrefix(kind.Name(), "Nullable[") || (kind.Kind() == reflect.Pointer && !strings.Contains(rest, "omitempty"))
+			if wire == "" || wire == "-" || !writesNull || wire == declared[len(declared)-1] {
+				continue
+			}
+			decoded := model.target()
+			if err := deserialize([]byte(wireSample(t, model.name)), decoded); err != nil {
+				t.Fatalf("%s: %v", model.name, err)
+			}
+			value := reflect.ValueOf(decoded).Elem()
+			if err := json.Unmarshal([]byte("null"), value.Field(i).Addr().Interface()); err != nil {
+				t.Fatalf("%s.%s: %v", model.name, wire, err)
+			}
+			expected := declared
+			if extras := value.FieldByName("AdditionalProperties"); extras.IsValid() && extras.Kind() == reflect.Map {
+				one := reflect.ValueOf(1)
+				extras.Set(reflect.MakeMap(extras.Type()))
+				if element := extras.Type().Elem(); element.Kind() == reflect.Interface || (element.Kind() != reflect.String && one.CanConvert(element)) {
+					if element.Kind() != reflect.Interface {
+						one = one.Convert(element)
+					}
+					extras.SetMapIndex(reflect.ValueOf("extra"), one)
+					expected = append(slices.Clone(declared), "extra")
+				}
+			}
+			text, err := serialize(decoded)
+			if err != nil {
+				t.Fatalf("%s.%s: %v", model.name, wire, err)
+			}
+			if got := memberNames(t, text); !slices.Equal(got, expected) || !strings.Contains(string(text), `"`+wire+`":null`) {
+				t.Errorf("%s.%s: expected the keys %q, got %s", model.name, wire, expected, text)
+			}
+		}
+	}
+}
+
+// A union that holds a value of none of its variants, or no value, is refused when it is written, and nothing is sent.
+func TestObjectSerializer_WritingAUnionThatHoldsNoneOfItsVariantsIsRefusedNamingTheUnion(t *testing.T) {
+	t.Parallel()
+	refuse := func(name string, value any) {
+		t.Helper()
+		want := name + " holds a value that is not one of its variants"
+		_, err := serialize(value)
+		requireRefusedEncoding(t, name, err)
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("expected %q, got %v", want, err)
+		}
+		recorder := &wireRecorder{}
+		var refused *SerializationException
+		if err := recorder.post(value); !errors.As(err, &refused) || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: expected the body to be refused, got %T: %v", name, err, err)
+		}
+		if len(recorder.bodies) != 0 {
+			t.Errorf("%s: expected nothing to be sent, got %q", name, recorder.bodies)
+		}
+	}
+	refuse("PetFood", models.NewPetFood("kibble"))
+	refuse("PetFood", models.PetFood{})
+	refuse("PetTreatment", models.NewPetTreatment("kibble"))
+	refuse("PetTreatment", models.PetTreatment{})
+	for _, model := range wireModels {
+		if model.union == nil {
+			continue
+		}
+		constructor := reflect.ValueOf(model.union)
+		for body, wrong := range map[string]any{"true": true, "12": 12, `"text"`: "text"} {
+			if deserialize([]byte(body), model.target()) == nil {
+				continue
+			}
+			refuse(model.name, constructor.Call([]reflect.Value{reflect.ValueOf(wrong)})[0].Interface())
+			if !constructor.Type().IsVariadic() {
+				continue
+			}
+			decoded := model.target()
+			if err := deserialize([]byte(wireSample(t, model.name)), decoded); err != nil {
+				t.Fatalf("%s: %v", model.name, err)
+			}
+			valid := decoded.(interface{ ActualInstance() any }).ActualInstance()
+			refuse(model.name, constructor.Call([]reflect.Value{reflect.ValueOf(valid), reflect.ValueOf(wrong)})[0].Interface())
+		}
 	}
 }

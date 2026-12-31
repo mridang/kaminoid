@@ -329,7 +329,7 @@ async def {{operationId}}_or_report(client: {{clientClassName}}{{#vendorExtensio
     except ApiException as e:
         print(f"API error: {e}")
     except {{rootErrorClassName}} as e:
-        print(f"SDK error (serialization or OAuth2): {e}")
+        print(f"SDK error: {e}")
 ```
 {{/pyOperation}}
 {{/pyGuide.firstOperations}}

@@ -17,6 +17,11 @@ import okhttp3.Dispatcher
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
+import okhttp3.ResponseBody.Companion.asResponseBody
+import okio.Buffer
+import okio.ForwardingSource
+import okio.Source
+import okio.buffer
 import java.io.FileInputStream
 import java.security.KeyStore
 import java.security.cert.CertificateFactory
@@ -95,6 +100,40 @@ private fun hideImmediateRetry(response: okhttp3.Response): okhttp3.Response {
         .build()
 }
 
+/**
+ * Ends a body whose connection breaks before its declared length, instead of failing it. Ktor drops
+ * the bytes a body holds when it fails, so the start of the body would be lost by chance. The SDK
+ * counts the bytes against the declared length and raises the error itself.
+ */
+private class BrokenBodySource(
+    wire: Source,
+    private val cancelled: () -> Boolean,
+) : ForwardingSource(wire) {
+    override fun read(
+        sink: Buffer,
+        byteCount: Long,
+    ): Long =
+        try {
+            super.read(sink, byteCount)
+        } catch (timedOut: java.io.InterruptedIOException) {
+            throw timedOut
+        } catch (broken: java.io.IOException) {
+            // A cancelled call keeps its own error, as a timeout does.
+            if (cancelled()) throw broken
+            -1L
+        }
+}
+
+private val keepBrokenBody =
+    Interceptor { chain ->
+        val response = chain.proceed(chain.request())
+        val body = response.body
+        val length = body.contentLength()
+        if (length <= 0) return@Interceptor response
+        val source = BrokenBodySource(body.source()) { chain.call().isCanceled() }
+        response.newBuilder().body(source.buffer().asResponseBody(body.contentType(), length)).build()
+    }
+
 // The last step before the wire, after OkHttp has added its own headers.
 private fun wireRules(usesProxy: Boolean) =
     Interceptor { chain ->
@@ -111,6 +150,15 @@ private fun wireRules(usesProxy: Boolean) =
         }
         hideImmediateRetry(chain.proceed(outgoing.build()))
     }
+
+/**
+ * The host and the port the transport dials for a proxy URL. Without a port it is the default of the
+ * scheme: 80 for http and 443 for https.
+ */
+internal fun proxyAddress(proxy: String): String {
+    val url = Url(proxy)
+    return "${url.host}:${url.port}"
+}
 
 /**
  * The OkHttp client under the SDK's own Ktor client. On an `https` URL it offers HTTP/2 and
@@ -132,8 +180,9 @@ private fun buildOkHttpClient(options: TransportOptions): OkHttpClient {
             .readTimeout(0, TimeUnit.MILLISECONDS)
             .writeTimeout(0, TimeUnit.MILLISECONDS)
             // With no proxy the call goes direct: the JVM and system proxy settings are ignored.
-            .proxy(options.proxy?.let { ProxyBuilder.http(Url(it)) } ?: java.net.Proxy.NO_PROXY)
+            .proxy(options.proxy?.let { ProxyBuilder.http(Url("http://${proxyAddress(it)}")) } ?: java.net.Proxy.NO_PROXY)
             .addInterceptor(restoreImmediateRetry)
+            .addInterceptor(keepBrokenBody)
             .addNetworkInterceptor(wireRules(options.proxy != null))
     if (options.http1Only) {
         builder.protocols(listOf(Protocol.HTTP_1_1))
@@ -218,7 +267,13 @@ internal fun loadCaCertTrustManager(caCertPath: String): X509TrustManager {
         }
     return try {
         val cf = CertificateFactory.getInstance("X.509")
-        val hasPemBlock = String(pem, Charsets.ISO_8859_1).contains("-----BEGIN ")
+        val pemText = String(pem, Charsets.ISO_8859_1)
+        val hasPemBlock = pemText.contains("-----BEGIN ")
+        // A PEM file with blocks but no certificate block (a key, say) gets the SDK's own
+        // reason, so the text does not depend on the platform parser.
+        if (hasPemBlock && !pemText.contains("-----BEGIN CERTIFICATE-----")) {
+            throw java.security.cert.CertificateException("no X.509 certificate found in a PEM block")
+        }
         val caCerts =
             try {
                 cf.generateCertificates(pem.inputStream()).map { it as X509Certificate }

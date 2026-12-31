@@ -116,9 +116,9 @@ func TestBaseApi_AnOperationNamingOnlyUndeclaredSchemesIsServedByTheDefaultAuthe
 	}
 	client := &retryScriptClient{replies: []retryScriptReply{ {status: 200} }}
 	api := newBaseApi(client, NewConfigurationBuilder().BaseURL("http://localhost").Build(), byDefault)
-	api.credentials = map[string]Authenticator{"petStoreBearer": byScheme}
+	api.credentials = map[string]Authenticator{"bearerScheme": byScheme}
 	params := retryScriptParams()
-	params.schemes = []string{"petstore_auth"}
+	params.schemes = []string{"unknown_scheme"}
 
 	if _, err := api.invokeApi(params); err != nil {
 		t.Fatalf("unexpected error: %v", err)

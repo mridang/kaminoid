@@ -1548,4 +1548,88 @@ public sealed class ClientTest : IDisposable
 
         Assert.Equal("Bearer env-token", handler.Authorization);
     }
+
+    [Fact(DisplayName = "the request method keeps null members and strings of its body as given")]
+    public async {{builtin.Task}} TheRequestMethodKeepsNullMembersAndStringsOfItsBodyAsGiven()
+    {
+        List<string> bodies = [];
+        using RawServer server = ReplyingServer(bodies);
+        using var client = ClientOf(server);
+        Dictionary<string, object?> body = new()
+        {
+            ["a"] = null,
+            ["b"] = new Dictionary<string, object?> { ["c"] = null, ["d"] = 1 },
+            ["e"] = new List<object?> { null, 1 },
+            ["f"] = "12",
+        };
+        string expected = "{\"a\":null,\"b\":{\"c\":null,\"d\":1},\"e\":[null,1],\"f\":\"12\"}";
+{{#csLastDecimals}}
+        body["{{{wire}}}"] = "12";
+        expected = expected[..^1] + ",\"{{{wire}}}\":\"12\"}";
+{{/csLastDecimals}}
+
+        await client.RequestAsync("POST", "/items", body: body);
+
+        Assert.Equal(expected, Assert.Single(bodies));
+        Assert.Contains("content-type: application/json", server.Heads[0], StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(expected, new ObjectSerializer().Serialize(body));
+    }
+
+    private sealed class RecordingClient : IApiClient
+    {
+        public int Requests { get; private set; }
+
+        public {{builtin.Task}}<ApiHttpResponse> SendRequestAsync(
+            string method, {{builtin.Uri}} url, Dictionary<string, string> headers, object? body)
+        {
+            Requests++;
+            return {{builtin.Task}}.FromResult(new ApiHttpResponse(200, "{}", ResponseHeaders.Empty));
+        }
+    }
+
+    [Fact(DisplayName = "a null required request body is refused before anything is sent")]
+    public async {{builtin.Task}} ANullRequiredRequestBodyIsRefusedBeforeAnythingIsSent()
+    {
+        (string Api, string Method, string Argument, string Message)[] operations =
+        [
+{{#csFirstNullBodies}}
+            ("{{apiClass}}", "{{method}}", "{{argument}}", "{{{message}}}"),
+{{/csFirstNullBodies}}
+        ];
+        foreach (var (api, name, argument, message) in operations)
+        {
+            var client = new RecordingClient();
+            var type = typeof({{clientClassName}}).Assembly.GetTypes().Single(candidate =>
+                candidate.IsPublic && !candidate.IsInterface && candidate.Name == api);
+            var constructor = type.GetConstructors().First(candidate =>
+                candidate.GetParameters().Any(parameter => parameter.ParameterType == typeof(IApiClient)));
+            object group = constructor.Invoke([.. constructor.GetParameters().Select(object? (parameter) =>
+                parameter.ParameterType == typeof(IApiClient) ? client
+                : parameter.ParameterType == typeof(Configuration) ? new Configuration("http://localhost")
+                : null)]);
+            var method = type.GetMethods().First(candidate =>
+                candidate.Name == name && candidate.GetParameters().Any(parameter => parameter.Name == argument));
+            object?[] arguments = [.. method.GetParameters().Select(object? (parameter) =>
+                parameter.Name == argument ? null
+                : parameter.HasDefaultValue && !parameter.ParameterType.IsValueType ? parameter.DefaultValue
+                : parameter.ParameterType == typeof(string) ? "sample"
+                : System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(parameter.ParameterType))];
+
+            ArgumentNullException error = await Assert.ThrowsAsync<ArgumentNullException>(async () =>
+            {
+                try
+                {
+                    await ({{builtin.Task}})method.Invoke(group, arguments)!;
+                }
+                catch (System.Reflection.TargetInvocationException ex)
+                {
+                    throw ex.InnerException!;
+                }
+            });
+
+            Assert.StartsWith(message, error.Message, StringComparison.Ordinal);
+            Assert.Equal(argument, error.ParamName);
+            Assert.Equal(0, client.Requests);
+        }
+    }
 }

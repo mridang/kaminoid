@@ -859,6 +859,68 @@ async fn concurrent_callers_on_a_cold_authenticator_share_one_discovery_request(
     assert_eq!(1, client.get_count());
 }
 
+/// A call that waits for the discovery request of another call stops when its own token is
+/// cancelled: the discovery goes on for the other call and no second one is sent (D202, D331).
+#[tokio::test(flavor = "multi_thread")]
+async fn a_call_waiting_for_discovery_leaves_when_its_own_cancellation_fires() {
+    let (asked, mut discovery) = tokio::sync::mpsc::unbounded_channel();
+    let server = RawServer::serve(move |conn| {
+        let body = if conn.head.starts_with("GET /.well-known/openid-configuration ") {
+            let _ = asked.send(());
+            conn.await_release();
+            let head = conn.head.to_lowercase();
+            let host = head.lines().find_map(|line| line.strip_prefix("host: ")).unwrap_or_default();
+            r#"{"issuer":"http://HOST","authorization_endpoint":"http://HOST/authorize","token_endpoint":"http://HOST/token"}"#
+                .replace("HOST", host)
+        } else {
+            "{}".to_string()
+        };
+        let length = format!("Content-Length: {}", body.len());
+        let _ = conn.head(200, &["Content-Type: application/json", length.as_str()]);
+        let _ = conn.write(body.as_bytes());
+    });
+    let auth = OpenIdConnectAuthenticator::new(
+        &server.url(""),
+        &server.url("/.well-known/openid-configuration"),
+        "my-client-id",
+        "my-client-secret",
+        "https://app.example.com/callback",
+        vec!["openid".to_string()],
+    );
+    auth.restore_token(OAuth2Token {
+        access_token: SecretString::new("saved"),
+        refresh_token: None,
+        expires_at: None,
+        scopes: vec![],
+    })
+    .await;
+    let client = Arc::new({{packageName}}::{{clientClassName}}::new(Box::new(auth), None));
+
+    let first = {
+        let client = client.clone();
+        tokio::spawn(async move { client.request("GET", "/items", None, None, None, None).await })
+    };
+    discovery.recv().await.expect("the first call starts the discovery");
+    let token = tokio_util::sync::CancellationToken::new();
+    let second = {
+        let client = client.clone();
+        let options = {{packageName}}::RequestOptions::new().cancellation_token(token.clone());
+        tokio::spawn(async move { client.request("GET", "/items", None, None, None, Some(options)).await })
+    };
+    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    assert!(!second.is_finished(), "the second call waits for the discovery");
+    token.cancel();
+
+    let left = tokio::time::timeout(std::time::Duration::from_secs(5), second).await;
+    let failure = left.expect("the call leaves").expect("the task finishes").expect_err("the call is cancelled");
+    assert_eq!("The call was cancelled", failure.to_string());
+    assert!(!first.is_finished(), "the endpoint has not answered yet");
+    server.release();
+    let answer = first.await.expect("the task finishes").expect("the first call gets its result");
+    assert_eq!(200, answer.status_code());
+    assert!(discovery.try_recv().is_err(), "one discovery request is sent");
+}
+
 /// `Send` and `Sync` follow from the fields, so the type needs no `unsafe impl`
 /// that would assert them regardless of what the fields hold.
 #[test]

@@ -110,4 +110,39 @@ class NodeDocumentBlocksTest {
                 Map.of("classname", "One", "enumBlocks", NO, "classBlocks", NO,
                         "firstOfBlocks", List.of(Map.of("variants", List.of())))), data.get("roundTripRows"));
     }
+
+    @Test
+    void theNullBodyRowIsTheFirstOperationThatTakesPathParametersAndARequiredBody() {
+        final CodegenOperation op = new CodegenOperation();
+        op.nickname = "update";
+        final CodegenParameter id = new CodegenParameter();
+        id.paramName = "id";
+        id.dataType = "bigint";
+        op.pathParams.add(id);
+        op.bodyParam = new CodegenParameter();
+        op.bodyParam.paramName = "item";
+        op.bodyParam.required = true;
+        op.requiredParams.addAll(List.of(id, op.bodyParam));
+        final CodegenOperation bodiless = new CodegenOperation();
+        bodiless.nickname = "list";
+        final Map<String, Object> data = new HashMap<>(Map.of("apiInfo", Map.of("apis", List.of(
+                Map.of("operations", Map.of("operation", List.of(bodiless, op), "clientPropertyName", "items",
+                        "classname", "ItemsApi"))))));
+        BLOCKS.nullBody(data);
+        assertEquals(List.of(Map.of("clientPropertyName", "items", "nickname", "update",
+                "arguments", NodeOperationBlocks.separated(List.of("7n", "null"), ", "),
+                "message", "Missing the required parameter 'item' when calling ItemsApi.update")),
+                data.get("nodeNullBodies"));
+    }
+
+    @Test
+    void aDocumentWithoutModelsGivesTheRuleTestsNothingToLoopOver() {
+        final Map<String, Object> data = new HashMap<>();
+        BLOCKS.modelRules(data);
+        BLOCKS.nullBody(data);
+        for (final String key : List.of("nodeObjectModels", "nodeDiscriminatedUnions", "nodeOpenUnions",
+                "nodeDecimalKeys", "nodeNullBodies")) {
+            assertEquals(List.of(), data.get(key), key);
+        }
+    }
 }

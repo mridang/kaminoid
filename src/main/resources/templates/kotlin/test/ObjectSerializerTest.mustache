@@ -1,6 +1,6 @@
 {{>api_info}}
 
-@file:OptIn(kotlin.uuid.ExperimentalUuidApi::class)
+@file:OptIn(kotlin.uuid.ExperimentalUuidApi::class, kotlinx.serialization.ExperimentalSerializationApi::class)
 
 package {{invokerPackage}}
 
@@ -15,6 +15,11 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Contextual
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.capturedKClass
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.jupiter.api.Assertions.*
@@ -964,6 +969,7 @@ class ObjectSerializerTest {
             val json = serializer.serialize(payload)
             assertEquals("{\"ownerId\":198772,\"at\":\"2024-01-15T10:30:00Z\"}", json)
         }
+
     }
 
     @Nested
@@ -1495,6 +1501,7 @@ class ObjectSerializerTest {
                 serializer.deserialize<{{modelPackage}}.Pet>("{\"name\":\"fido\",\"photoUrls\":[],\"tags\":[null]}")
             }
         }
+
     }
 
     @Nested
@@ -1722,13 +1729,25 @@ class ObjectSerializerTest {
         @Test
         @DisplayName("serializing a non finite number raises a serialization error")
         fun serializingANonFiniteNumberRaisesASerializationError() {
-            for (value in listOf(Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY)) {
-                assertThrowsExactly(SerializationException::class.java) {
-                    serializer.serialize(mapOf("val" to value))
+            for (x in listOf(Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY)) {
+                val payloads = listOf<Any>(
+                    mapOf("value" to x),
+                    mapOf("value" to x.toFloat()),
+                    listOf(1, x),
+                    mapOf("outer" to mapOf("inner" to x)),
+                    setOf(1.0, x),
+                    {{modelPackage}}.PhotoMetadataLocation(lat = x, lng = 0.0),
+                    // A free-form property and an additional property.
+                    {{modelPackage}}.EdgeCases(freeFormAny = x),
+                    {{modelPackage}}.EdgeCases(freeFormAny = mapOf("inner" to listOf(x))),
+                    {{modelPackage}}.Freeform(additionalProperties = mutableMapOf("extra" to x)),
+                    listOf({{modelPackage}}.Freeform(additionalProperties = mutableMapOf("extra" to mapOf("inner" to x)))),
+                )
+                for (payload in payloads) {
+                    val ex = assertThrowsExactly(SerializationException::class.java, { serializer.serialize(payload) }, "$payload")
+                    assertTrue(ex.message.orEmpty().startsWith("Failed to serialize object to JSON: "), "$payload: ${ex.message}")
+                    assertFalse(ex.message.orEmpty().contains("null"), "$payload: ${ex.message}")
                 }
-            }
-            assertThrowsExactly(SerializationException::class.java) {
-                serializer.serialize({{modelPackage}}.PhotoMetadataLocation(lat = Double.NaN, lng = 0.0))
             }
         }
 
@@ -1873,14 +1892,6 @@ class ObjectSerializerTest {
             val text = serializer.stringify(original)
             assertEquals("14:25:00", text)
             assertEquals(original, serializer.deserialize<java.time.LocalTime>("\"$text\""))
-        }
-
-        @Test
-        @DisplayName("a malformed time of day string is refused with a serialization error")
-        fun aMalformedTimeOfDayStringIsRefusedWithASerializationError() {
-            assertThrows(SerializationException::class.java) {
-                serializer.deserialize<{{modelPackage}}.EdgeCases>("{\"cutoff\":\"not a time\"}")
-            }
         }
 
 
@@ -5199,27 +5210,172 @@ class ObjectSerializerTest {
         assertNull(serializer.deserialize<{{modelPackage}}.Defaults>(json)!!.label)
     }
 
-    @Test
-    @DisplayName("every model round-trips random schema-valid values through JSON")
-    fun everyModelRoundTripsRandomSchemaValidValuesThroughJson() {
+    /** One generated model of the document, with its JSON samples. */
+    private class RoundTripModel(
+        val name: String,
+        /** True for a model, or a union with a discriminator, that is read from a JSON object only. */
+        val objectOnly: Boolean,
+        val samples: List<String>,
+        val descriptor: () -> kotlinx.serialization.descriptors.SerialDescriptor,
+        val decode: (String) -> Any?,
+    )
+
+    /** Whether [type] is a union wrapper, or an alias of one, which can take an array or a scalar. */
+    private fun isWrapper(type: Class<*>): Boolean = type.methods.any { it.name == "getActualInstance" }
+
+    private fun roundTripModels(): List<RoundTripModel> {
         val document = java.util.Base64.getDecoder().decode(ROUND_TRIP_SAMPLES.joinToString("")).decodeToString()
-        val samples = kotlinx.serialization.json.Json.decodeFromString<Map<String, List<String>>>(document)
-        val models: List<Pair<String, (String) -> Any?>> = listOf(
+        val samples = Json.decodeFromString<Map<String, List<String>>>(document)
+        return listOf(
 {{#roundTripModels}}
-            "{{classname}}" to { json: String ->
+            RoundTripModel(
+                "{{classname}}",
+                {{#hasDiscriminator}}true{{/hasDiscriminator}}{{^hasDiscriminator}}{{isObject}} && !isWrapper(RoundTrip{{classname}}::class.java){{/hasDiscriminator}},
+                samples.getValue("{{classname}}"),
+                { kotlinx.serialization.serializer<RoundTrip{{classname}}>().descriptor },
+            ) { json: String ->
                 serializer.deserialize<
                     RoundTrip{{classname}},
                 >(json)
             },
 {{/roundTripModels}}
         )
-        for ((name, decode) in models) {
-            for (json in samples.getValue(name)) {
-                val first = decode(json)
-                val second = decode(serializer.serialize(first))
-                assertEquals(first, second, "$name $json")
+    }
+
+    @Test
+    @DisplayName("every model round-trips random schema-valid values through JSON")
+    fun everyModelRoundTripsRandomSchemaValidValuesThroughJSON() {
+        for (model in roundTripModels()) {
+            for (json in model.samples) {
+                val first = model.decode(json)
+                val second = model.decode(serializer.serialize(first))
+                assertEquals(first, second, "${model.name} $json")
             }
         }
+    }
+
+    @Test
+    @DisplayName("a JSON value that is not an object is refused for a model")
+    fun aJSONValueThatIsNotAnObjectIsRefusedForAModel() {
+        val rows = mapOf("[1,2]" to "array", "\"text\"" to "string", "12" to "number", "true" to "boolean")
+        val models = roundTripModels().filter { it.objectOnly }
+        assertTrue(models.isNotEmpty())
+        val wrong = models.flatMap { model ->
+            rows.mapNotNull { (json, type) ->
+                val ex = assertThrowsExactly(SerializationException::class.java, { model.decode(json) }, "${model.name} $json")
+                ex.message.takeIf { it != "Failed to deserialize JSON: Expected a JSON object for ${model.name}, got $type" }
+            }
+        }
+        assertEquals(emptyList<String>(), wrong)
+    }
+
+    @Test
+    @DisplayName("an explicit null for a required property with a default is refused")
+    fun anExplicitNullForARequiredPropertyWithADefaultIsRefused() {
+        var checked = 0
+        for (model in roundTripModels().filter { it.objectOnly }) {
+            val descriptor = model.descriptor()
+            for (index in 0 until descriptor.elementsCount) {
+                // A property that cannot be null and may be absent is one that has a default.
+                if (descriptor.getElementDescriptor(index).isNullable || !descriptor.isElementOptional(index)) continue
+                val key = descriptor.getElementName(index)
+                val sample = Json.parseToJsonElement(model.samples.first()).jsonObject
+                val ex = assertThrowsExactly(SerializationException::class.java, {
+                    model.decode(JsonObject(sample + (key to JsonNull)).toString())
+                }, "${model.name}.$key")
+                assertTrue(ex.message.orEmpty().startsWith("Failed to deserialize JSON: "), "${model.name}.$key: ${ex.message}")
+
+                val absent = model.decode(JsonObject(sample - key).toString())
+                val written = Json.parseToJsonElement(serializer.serialize(absent)).jsonObject
+                assertTrue(written[key] != null && written[key] !is JsonNull, "${model.name}.$key must hold its default: $written")
+                checked++
+            }
+        }
+        assertTrue(checked > 0, "no model has a required property with a default")
+
+        val holder = assertThrowsExactly(SerializationException::class.java) {
+            serializer.deserialize<DefaultsHolder>("{\"status\":null}")
+        }
+        assertTrue(holder.message.orEmpty().startsWith("Failed to deserialize JSON: "), holder.message)
+        assertEquals("ready", serializer.deserialize<DefaultsHolder>("{}")!!.status)
+    }
+
+    @Test
+    @DisplayName("a property written as null keeps its declared place in the JSON")
+    fun aPropertyWrittenAsNullKeepsItsDeclaredPlaceInTheJSON() {
+        var checked = 0
+        for (model in roundTripModels().filter { it.objectOnly }) {
+            val descriptor = model.descriptor()
+            val declared = (0 until descriptor.elementsCount).map { descriptor.getElementName(it) }
+            for (index in 0 until descriptor.elementsCount - 1) {
+                val writesNull = !descriptor.isElementOptional(index) || descriptor.getElementAnnotations(index).any { it is WritesNull }
+                if (!descriptor.getElementDescriptor(index).isNullable || !writesNull) continue
+                val key = declared[index]
+                val sample = model.samples.map { Json.parseToJsonElement(it).jsonObject }.maxBy { fields -> fields.count { it.value !is JsonNull } }
+                val withNull = JsonObject(sample.filterKeys { it in declared } + (key to JsonNull))
+                val open = model.decode(withNull.toString())!!::class.java.methods.any { it.name == "getAdditionalProperties" }
+                val given = if (open) JsonObject(withNull + ("extra" to JsonPrimitive(1))) else withNull
+                // A JsonObject keeps its keys in the order of the text.
+                val written = Json.parseToJsonElement(serializer.serialize(model.decode(given.toString()))).jsonObject
+                assertTrue(written[key] is JsonNull, "${model.name}.$key: $written")
+                val expected = declared.filter { it in written } + (if (open) listOf("extra") else emptyList())
+                assertEquals(expected, written.keys.toList(), "${model.name}.$key")
+                checked++
+            }
+        }
+        assertTrue(checked > 0, "no model writes a null before its last property")
+    }
+
+    @Test
+    @DisplayName("a malformed time of day string is refused with a serialization error")
+    fun aMalformedTimeOfDayStringIsRefusedWithASerializationError() {
+        val malformed = listOf("not a time", "99:99:99", "12:30", "24:00:01", "12:60:00", "")
+        val valid = mapOf(
+            "12:30:45" to java.time.LocalTime.of(12, 30, 45),
+            "12:30:45.123" to java.time.LocalTime.of(12, 30, 45, 123_000_000),
+        )
+        for (value in malformed) {
+            val ex = assertThrowsExactly(SerializationException::class.java, {
+                serializer.deserialize<java.time.LocalTime>("\"$value\"")
+            }, value)
+            assertTrue(ex.message.orEmpty().startsWith("Failed to deserialize JSON: "), "$value: ${ex.message}")
+        }
+        for ((value, time) in valid) assertEquals(time, serializer.deserialize<java.time.LocalTime>("\"$value\""))
+
+        var checked = 0
+        for (model in roundTripModels().filter { it.objectOnly }) {
+            val descriptor = model.descriptor()
+            for (index in 0 until descriptor.elementsCount) {
+                if (descriptor.getElementDescriptor(index).capturedKClass != java.time.LocalTime::class) continue
+                val key = descriptor.getElementName(index)
+                val sample = Json.parseToJsonElement(model.samples.first()).jsonObject
+                val decode = { value: String -> model.decode(JsonObject(sample + (key to JsonPrimitive(value))).toString()) }
+                for (value in malformed) {
+                    val ex = assertThrowsExactly(SerializationException::class.java, { decode(value) }, "${model.name}.$key $value")
+                    assertTrue(ex.message.orEmpty().startsWith("Failed to deserialize JSON: "), "${model.name}.$key $value: ${ex.message}")
+                }
+                for (value in valid.keys) assertNotNull(decode(value), "${model.name}.$key $value")
+                checked++
+            }
+        }
+        assertTrue(checked > 0, "no model has a time of day property")
+    }
+
+    @Test
+    @DisplayName("a null list or map inside another list or map is refused")
+    fun aNullListOrMapInsideAnotherListOrMapIsRefused() {
+        val refused = listOf<() -> Any?>(
+            { serializer.deserialize<Map<String, Map<String, String>>>("{\"outer\":null}") },
+            { serializer.deserialize<Map<String, List<String>>>("{\"outer\":null}") },
+            { serializer.deserialize<List<List<String>>>("[[\"a\"],null]") },
+            { serializer.deserialize<List<Map<String, String>>>("[{\"a\":\"b\"},null]") },
+        )
+        for (decode in refused) {
+            val ex = assertThrowsExactly(SerializationException::class.java) { decode() }
+            assertTrue(ex.message.orEmpty().startsWith("Failed to deserialize JSON: "), ex.message)
+        }
+        assertEquals(mapOf("outer" to emptyMap<String, String>()), serializer.deserialize<Map<String, Map<String, String>>>("{\"outer\":{}}"))
+        assertEquals(listOf(emptyList<String>()), serializer.deserialize<List<List<String>>>("[[]]"))
     }
 
     @Test

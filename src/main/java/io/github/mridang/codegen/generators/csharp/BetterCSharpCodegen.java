@@ -1053,6 +1053,11 @@ public class BetterCSharpCodegen extends AbstractBetterCodegen {
         return result;
     }
 
+    /** Whether a union has no discriminator, so its variants are tried on any JSON value. */
+    static boolean isOpenUnion(CodegenModel model, DecidedModel view) {
+        return model.discriminator == null && view.dispatches().isEmpty();
+    }
+
     /** What the model templates print for one model, each decision as a list they loop over. */
     public static final class ModelText {
         private final CodegenModel model;
@@ -1199,6 +1204,11 @@ public class BetterCSharpCodegen extends AbstractBetterCodegen {
                         "refusals", OptionalBlock.when(dispatch.defaultType() == null)));
             }
             return out;
+        }
+
+        /** One item when a union has no discriminator, so its value can be an array or a scalar. */
+        public List<Boolean> openUnions() {
+            return OptionalBlock.when(isOpenUnion(model, decided()));
         }
 
         /** One item when a wrapping union has no discriminator, so its variants are tried in order. */
@@ -1495,6 +1505,11 @@ public class BetterCSharpCodegen extends AbstractBetterCodegen {
         /** The values of this view by name, as blocks of one item or none. */
         public java.util.Map<String, List<Object>> opt() {
             return io.github.mridang.codegen.generators.DecidedFlags.value(this);
+        }
+
+        /** What the null check reads: the backing field, or the property itself when it has a default. */
+        public String guardedText() {
+            return decided().defaultText() == null ? "_" + camelName() : "this." + name();
         }
 
         /** The declaration of a property that checks for null through a backing field. */
@@ -2120,6 +2135,25 @@ public class BetterCSharpCodegen extends AbstractBetterCodegen {
 
 
 
+
+        /** The check that a required request body of a reference type is not null, as one line, or none. */
+        public List<String> nullBodyLines() {
+            final CodegenParameter body = op.bodyParam;
+            return OptionalBlock.of(refusesNullBody()
+                    ? "RequireOption(" + body.paramName + ", nameof(" + body.paramName + "), \""
+                            + body.vendorExtensions.get("missingMessage") + "\");"
+                    : null);
+        }
+
+        /** Whether the operation has a required request body that could be null. */
+        boolean refusesNullBody() {
+            final CodegenParameter body = op.bodyParam;
+            if (op.getHasFormParams() || body == null || !body.required || body.isNullable) {
+                return false;
+            }
+            final String type = String.valueOf(body.dataType);
+            return !body.isEnum && !body.isEnumRef && !VALUE_TYPES.contains(type) && !type.startsWith("(");
+        }
 
         /** The name of the body argument of an operation that sends a body as it is. */
         public List<String> bodyNames() {

@@ -1,12 +1,13 @@
 {{>api_info}}
 
 import { AbstractApiClient } from './abstract-api-client{{importFileExtension}}';
-import { TransportOptions } from './transport-options{{importFileExtension}}';
+import { TransportOptions, proxyAddress } from './transport-options{{importFileExtension}}';
 import { systemClock, type Clock } from './clock{{importFileExtension}}';
 import * as fs from 'node:fs';
 import * as nodeCrypto from 'node:crypto';
 import * as zlib from 'node:zlib';
-import { ProxyAgent, Agent } from 'undici';
+import type * as net from 'node:net';
+import { Agent, Pool, ProxyAgent, buildConnector } from 'undici';
 
 export { SENSITIVE_HEADER_NAMES } from './abstract-api-client{{importFileExtension}}';
 
@@ -25,6 +26,9 @@ export { SENSITIVE_HEADER_NAMES } from './abstract-api-client{{importFileExtensi
  */
 export class DefaultApiClient extends AbstractApiClient {
   private readonly dispatcher?: ProxyAgent | Agent;
+
+  /* The sockets of the dispatcher that are still connecting or in their TLS handshake. */
+  private readonly connecting = new Set<net.Socket>();
 
   /**
    * Create a client with default transport settings.
@@ -53,27 +57,73 @@ export class DefaultApiClient extends AbstractApiClient {
 
   constructor(transportOptions?: TransportOptions, clock: Clock = systemClock) {
     super(transportOptions, clock);
-    this.dispatcher = DefaultApiClient.buildDispatcher(this.transportOptions);
+    this.dispatcher = DefaultApiClient.dispatcherFor(this.transportOptions, this.connecting);
+  }
+
+  /**
+   * Checks every block of a CA file. A file with no PEM marker is one DER
+   * certificate, or it gives the reason `no PEM blocks found`; a file with markers
+   * but no certificate block gives `no X.509 certificate found in a PEM block`;
+   * otherwise the first block that X509Certificate refuses gives its message.
+   * A single bad block refuses the whole file.
+   *
+   * @returns the reason, or `undefined` when every block is a certificate
+   */
+  private static caParseFailure(caCert: Uint8Array): string | undefined {
+    const pem = new TextDecoder().decode(caCert);
+    if (!pem.includes('-----BEGIN ')) {
+      try {
+        new nodeCrypto.X509Certificate(caCert);
+        return undefined;
+      } catch {
+        return 'no PEM blocks found';
+      }
+    }
+    const endMarker = '-----END CERTIFICATE-----';
+    const starts: number[] = [];
+    for (const match of pem.matchAll(/-----BEGIN CERTIFICATE-----/g)) {
+      starts.push(match.index ?? 0);
+    }
+    if (starts.length === 0) {
+      return 'no X.509 certificate found in a PEM block';
+    }
+    for (const start of starts) {
+      const end = pem.indexOf(endMarker, start);
+      const block = end < 0 ? pem.slice(start) : pem.slice(start, end + endMarker.length);
+      try {
+        new nodeCrypto.X509Certificate(block);
+      } catch (e) {
+        return e instanceof Error && e.message !== '' ? e.message : 'malformed PEM block';
+      }
+    }
+    return undefined;
   }
 
   /**
    * Build an undici dispatcher from the given transport options, applying
    * proxy routing, custom CA certificate, TLS verification and the protocol
-   * setting. Returns `undefined` when no special dispatcher is required
-   * (i.e. plain TLS verification against the system trust store, no proxy and
-   * HTTP/2 allowed): the global `fetch` of Node.js then negotiates HTTP/2
-   * through ALPN by itself.
+   * setting. The dispatcher always carries a connect timeout of 0, so that the
+   * call deadline alone bounds connecting and the TLS handshake, and an
+   * explicit dispatcher stops the proxy that NODE_USE_ENV_PROXY=1 would add.
    *
    * Exposed so that out-of-band HTTP calls made outside the request path
    * (e.g. OpenID discovery during authenticator construction) honour the
    * same TLS and proxy configuration as regular API requests.
    *
    * @param transportOptions transport configuration to apply
-   * @returns a configured dispatcher, or `undefined` for the defaults
+   * @returns a configured dispatcher
    */
   public static buildDispatcher(
     transportOptions: TransportOptions,
   ): ProxyAgent | Agent | undefined {
+    return DefaultApiClient.dispatcherFor(transportOptions, new Set());
+  }
+
+  /** Builds the dispatcher and keeps each of its sockets in `connecting` until it is connected. */
+  private static dispatcherFor(
+    transportOptions: TransportOptions,
+    connecting: Set<net.Socket>,
+  ): ProxyAgent | Agent {
     const needsTls =
       transportOptions.caCertPath != null || !transportOptions.verifySsl;
     /* Gap T4: fail fast on a user-supplied CA cert that cannot be read or
@@ -93,12 +143,10 @@ export class DefaultApiClient extends AbstractApiClient {
           { cause: e }
         );
       }
-      try {
-        new nodeCrypto.X509Certificate(caCert);
-      } catch (e) {
+      const reason = DefaultApiClient.caParseFailure(caCert);
+      if (reason !== undefined) {
         throw new TypeError(
-          `failed to parse CA certificate from "${caCertPath}": no PEM blocks found`,
-          { cause: e }
+          `failed to parse CA certificate from "${caCertPath}": ${reason}`
         );
       }
     }
@@ -127,28 +175,48 @@ export class DefaultApiClient extends AbstractApiClient {
     if (transportOptions.proxy) {
       /* proxyTunnel keeps a CONNECT tunnel for http:// targets too; by default
        * undici 8 forwards those to the proxy instead. */
+      const target = new URL(transportOptions.proxy);
+      const userinfo = target.username || target.password ? `${target.username}:${target.password}@` : '';
       const proxyOpts: Record<string, unknown> = {
-        uri: transportOptions.proxy,
+        uri: `${target.protocol}//${userinfo}${proxyAddress(transportOptions.proxy)}`,
         proxyTunnel: true,
         ...protocol,
       };
-      if (tlsOptions) {
-        proxyOpts.requestTls = tlsOptions;
-      }
-      if (transportOptions.http1Only) {
-        /* The connection to an https proxy negotiates a protocol of its own. */
-        proxyOpts.proxyTls = protocol;
-      }
+      proxyOpts.requestTls = { ...(tlsOptions ?? {}), timeout: 0 };
+      /* The connection to an https proxy negotiates a protocol of its own. */
+      proxyOpts.proxyTls = transportOptions.http1Only
+        ? { ...protocol, timeout: 0 }
+        : { timeout: 0 };
+      proxyOpts.clientFactory = (origin: URL, options: Pool.Options) =>
+        new Pool(origin, {
+          ...options,
+          connect: DefaultApiClient.tracked(options.connect as buildConnector.connector, connecting),
+        });
       return new ProxyAgent(proxyOpts as unknown as ConstructorParameters<typeof ProxyAgent>[0]);
     }
-    if (needsTls || transportOptions.http1Only) {
-      const agentOpts: Record<string, unknown> = { ...protocol };
-      if (tlsOptions) {
-        agentOpts.connect = tlsOptions;
-      }
-      return new Agent(agentOpts as ConstructorParameters<typeof Agent>[0]);
-    }
-    return undefined;
+    /* The timeout of 0 turns off undici's own 10 s connect timeout. */
+    const connect = buildConnector({ ...(tlsOptions ?? {}), ...protocol, timeout: 0 });
+    return new Agent({ ...protocol, connect: DefaultApiClient.tracked(connect, connecting) });
+  }
+
+  /**
+   * Keeps the socket a connector opens in `connecting` until it is connected or
+   * has failed. undici never drops a socket that stalls while it connects, and
+   * one that nobody drops keeps the process alive.
+   */
+  private static tracked(
+    connector: buildConnector.connector,
+    connecting: Set<net.Socket>,
+  ): buildConnector.connector {
+    return (options, callback) => {
+      const socket = connector(options, callback) as unknown as net.Socket;
+      connecting.add(socket);
+      const settle = (): void => {
+        connecting.delete(socket);
+      };
+      socket.once(options.protocol === 'https:' ? 'secureConnect' : 'connect', settle).once('close', settle);
+      return socket;
+    };
   }
 
   /**
@@ -172,6 +240,14 @@ export class DefaultApiClient extends AbstractApiClient {
     return encodings.join(', ');
   }
 
+  /** @internal */
+  protected override abandonConnecting(): void {
+    for (const socket of this.connecting) {
+      /* undici learns of it through the error; without one it would wait for this socket for ever. */
+      socket.destroy(new Error('No call is waiting for this connection'));
+    }
+  }
+
   /**
    * Releases the undici dispatcher (and its connection pool) this client built,
    * once the last running request has completed. A fetch the caller supplied
@@ -179,7 +255,10 @@ export class DefaultApiClient extends AbstractApiClient {
    */
   protected override async releaseTransport(): Promise<void> {
     if (this.dispatcher != null) {
-      await this.dispatcher.close();
+      /* close() alone waits for a connection that is still being opened, and without a connect
+       * timeout of its own a stalled handshake would keep it waiting. */
+      this.dispatcher.close().catch(() => undefined);
+      await this.dispatcher.destroy();
     }
   }
 }

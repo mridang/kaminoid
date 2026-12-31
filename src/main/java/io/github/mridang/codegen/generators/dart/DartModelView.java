@@ -290,9 +290,19 @@ public final class DartModelView {
         final Shape shape = field.shape();
         row.put("fillsDefault", required && has(constant) && shape != null && shape.writtenAsIs()
                 ? List.of(text(defaultText)) : List.of());
+        row.put("requiredDefaults", OptionalBlock.when(required && !nullable && has(defaultText)));
+        row.put("timeValues", OptionalBlock.when(shape != null && shape.time()));
+        row.put("anyValues", OptionalBlock.when(shape != null && shape.any()));
+        row.put("decimalValues", OptionalBlock.when(shape != null && shape.declaredDecimalNumber()));
+        row.put("nullKeepers", OptionalBlock.when(threeState || (!field.strict() && field.writesNull())));
         row.put("presenceChecks", OptionalBlock.when(required && nullable));
-        row.put("valueChecks", OptionalBlock.when(required && !nullable));
-        row.put("requiredReads", OptionalBlock.when(required && !nullable));
+        // A default that JSON cannot hold as it is written in Dart (an enum value, a date) is given to the
+        // constructor when the key is absent; the others are put into the JSON by fillsDefault.
+        final boolean filled = required && !nullable && has(defaultText)
+                && !(has(constant) && shape != null && shape.writtenAsIs());
+        row.put("filledReads", filled ? List.of(text(defaultText)) : List.of());
+        row.put("valueChecks", OptionalBlock.when(required && !nullable && !filled));
+        row.put("requiredReads", OptionalBlock.when(required && !nullable && !filled));
         row.put("defaultedReads", !required && has(defaultText) ? List.of(text(defaultText)) : List.of());
         row.put("optionalReads", OptionalBlock.when(
                 (required && nullable) || (!required && !has(defaultText) && !threeState)));

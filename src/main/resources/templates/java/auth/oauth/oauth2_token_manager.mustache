@@ -291,7 +291,10 @@ public class OAuth2TokenManager {
             lock.lockInterruptibly();
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
-            throw new java.util.concurrent.CancellationException("the call was cancelled while it waited for its token");
+            java.util.concurrent.CancellationException cancelled =
+                    new java.util.concurrent.CancellationException("The call was cancelled");
+            cancelled.initCause(interrupted);
+            throw cancelled;
         }
     }
 

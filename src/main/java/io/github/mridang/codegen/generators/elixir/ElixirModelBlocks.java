@@ -326,6 +326,10 @@ public final class ElixirModelBlocks {
         return view().requiredValueFields();
     }
 
+    public List<Field> exRequiredDefaultedFields() {
+        return view().requiredDefaultedFields();
+    }
+
     public List<Field> exRequiredNullableFields() {
         return view().requiredNullableFields();
     }

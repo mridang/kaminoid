@@ -350,6 +350,17 @@ defmodule {{moduleName}}.TransportOptionsTest do
     assert opts.proxy == "http://proxy.example.com:8080"
   end
 
+  test "the printable form of transport options omits the cancellation handle" do
+    token = {{moduleName}}.CancellationToken.new()
+    opts = {{moduleName}}.TransportOptions.new(timeout: 5_000, cancellation_token: token)
+
+    for options <- [opts, {{moduleName}}.TransportOptions.new(timeout: 5_000)] do
+      shown = inspect(options)
+      refute String.downcase(shown) =~ "cancellation"
+      assert shown =~ "timeout: 5000"
+    end
+  end
+
   test "inspect masks the proxy password and sensitive default headers" do
     opts =
       {{moduleName}}.TransportOptions.new(

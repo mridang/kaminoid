@@ -4,7 +4,6 @@ import { AllowReservedValue, ValueSerializer } from '../src/value-serializer{{im
 import { SerializationException } from '../src/errors/serialization-exception{{importFileExtension}}';
 import { ObjectSerializer } from '../src/object-serializer{{importFileExtension}}';
 import { Decimal } from '../src/brand{{importFileExtension}}';
-import { Category, Rank } from '../src/models/index{{importFileExtension}}';
 import { Temporal } from 'temporal-polyfill';
 
 describe('ValueSerializer', () => {
@@ -402,9 +401,16 @@ describe('ValueSerializer', () => {
     });
   });
 
+  test('a uri parameter keeps its exact text in every style', () => {
+    const link = 'https://api.example.com/x?y=1&z=%20#frag';
+    expect(ValueSerializer.serializeStyled('link', link, 'query', 'string', null, 'form', false)).toBe(link);
+    expect(ValueSerializer.serializeStyled('link', link, 'query', 'string', null, 'form', true)).toBe(link);
+    expect(ValueSerializer.cookiePairs('link', [link], false)).toBe(`link=${link}`);
+  });
+
   describe('serializeDeepObject', () => {
-    test('a deep object parameter built from a model writes each property under its own name in brackets', () => {
-      const result = ValueSerializer.serializeDeepObject('filter', new Category({ id: 3n, name: 'Dogs' }) as unknown as Record<string, unknown>);
+    test('a deep object parameter built from a map writes each property under its own name in brackets', () => {
+      const result = ValueSerializer.serializeDeepObject('filter', { id: 3n, name: 'Dogs' });
       expect(result['filter[id]']).toBe('3');
       expect(result['filter[name]']).toBe('Dogs');
     });
@@ -1005,7 +1011,7 @@ describe('ValueSerializer allow reserved statements', () => {
 describe('ValueSerializer styled array statements', () => {
   test('an array joins with pipe for pipes', () => {
     expect(ValueSerializer.serializeStyled('colors', ['blue', 'black'], 'query', 'array', 'pipes', 'pipeDelimited', false)).toBe('blue|black');
-    expect(ValueSerializer.serializeStyled('ranks', [Rank.LOW, Rank.HIGH], 'query', 'array', 'pipes', 'pipeDelimited', false)).toBe('1|3');
+    expect(ValueSerializer.serializeStyled('ranks', [1, 3], 'query', 'array', 'pipes', 'pipeDelimited', false)).toBe('1|3');
   });
 
   test('a space delimited array joins with space', () => {
@@ -1017,7 +1023,7 @@ describe('ValueSerializer styled array statements', () => {
   });
 
   test('an array of enum values in form style joins the wire values with commas', () => {
-    expect(ValueSerializer.serializeStyled('ranks', [Rank.LOW, Rank.HIGH], 'query', 'array', null, 'form', false)).toBe('1,3');
+    expect(ValueSerializer.serializeStyled('ranks', [1, 3], 'query', 'array', null, 'form', false)).toBe('1,3');
   });
 
   test('a matrix array with explode false joins with comma', () => {
@@ -1029,7 +1035,7 @@ describe('ValueSerializer styled array statements', () => {
   });
 
   test('an array of enum values in the multi format returns a list of the wire values', () => {
-    expect(ValueSerializer.serialize([Rank.LOW, Rank.HIGH], 'query', 'array', 'multi')).toEqual(['1', '3']);
+    expect(ValueSerializer.serialize([1, 3], 'query', 'array', 'multi')).toEqual(['1', '3']);
   });
 
   test('a tilde in each element of a styled array is kept literal', () => {
@@ -1063,5 +1069,34 @@ describe('ValueSerializer date-only parameters', () => {
     expect(ValueSerializer.serialize(days, 'query', 'array', 'csv')).toBe('2024-01-15,2024-02-01');
     expect(ValueSerializer.serialize(days, 'query', 'array', 'multi')).toEqual(['2024-01-15', '2024-02-01']);
     expect(ValueSerializer.serializeStyled('d', days, 'query', 'array', null, 'form', true)).toEqual(['2024-01-15', '2024-02-01']);
+  });
+
+  describe('list items that are objects or lists', () => {
+    test('a list parameter that holds an object or a list is refused', () => {
+      const lists: Array<[unknown[], string]> = [
+        [['plain', { key: 'value' }], '1'],
+        [[{ key: 'value' }], '0'],
+        [['plain', ['inner']], '1'],
+      ];
+      const styles: Array<[string, string, boolean]> = [
+        ['query', 'form', true],
+        ['query', 'form', false],
+        ['query', 'spaceDelimited', false],
+        ['query', 'pipeDelimited', false],
+        ['path', 'simple', false],
+        ['path', 'label', false],
+        ['path', 'matrix', false],
+        ['header', 'simple', false],
+      ];
+      for (const [value, index] of lists) {
+        const message = `Parameter 'filter' has a nested value under '${index}', which cannot be written in this style`;
+        for (const [location, style, explode] of styles) {
+          expect(() => ValueSerializer.serializeStyled('filter', value, location, 'array', null, style, explode)).toThrow(
+            new SerializationException(message)
+          );
+        }
+        expect(() => ValueSerializer.cookiePairs('filter', value, true)).toThrow(new SerializationException(message));
+      }
+    });
   });
 });

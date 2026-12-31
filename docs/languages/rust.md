@@ -184,6 +184,19 @@ A multipart part whose Encoding Object lists several content types, or a range s
 Ordered multipart bodies (OpenAPI 3.2, D287). A multipart request body whose schema is an array, or that declares `itemSchema`, takes one ordered `Vec` argument typed by the item schema, with no wrapper type. Part `i` is sent with the Content-Type and headers of `prefixEncoding[i]`, and every later part with `itemEncoding`. A part has no `name` in its Content-Disposition. An encoding one level inside a part is supported: the part is sent as a multipart body of its own, a named body as its JSON form with each property under its declared encoding and a positional body as an ordered list, and a binary property of a named nested body is sent as base64 text in that JSON form.
 - An `https` URL negotiates HTTP/2 through ALPN, also inside a proxy tunnel, and falls back to HTTP/1.1; plain `http` stays on HTTP/1.1. Calls beyond the server's concurrent-stream limit wait on the shared connection for a free stream. `TransportOptions::builder().http1_only(true)` forces HTTP/1.1; a WebAssembly build refuses it, because the browser's `fetch` chooses the protocol ([D1151](../decisions.md)).
 
+### Failures, cancellation and headers
+
+- A CA file that has a `-----BEGIN ` marker but no certificate block is refused when the options are built, with `no X.509 certificate found in a PEM block`. A file with no marker is refused with `no PEM blocks found`. One damaged certificate block refuses the whole file.
+- A `format: byte` result reads a JSON string as base64 and any other body as its own bytes. An absent or empty Content-Type counts as JSON.
+- A value that is not a JSON object where a model is expected, a list included, is refused with `Failed to deserialize JSON: Expected a JSON object for <Model>, got <array|string|number|boolean>`. The text never shows the value.
+- A required property with a default takes the default when its key is missing. An explicit `null` for it is refused.
+- A list parameter whose item is an object or a list is refused before anything is sent: `Parameter '<name>' has a nested value under '<index>', which cannot be written in this style`.
+- When the body of an error answer to a streamed call breaks, the typed error of the status holds the bytes that arrived. When the call is cancelled during that read, `CancelledException` is returned instead.
+- Two spellings of one header name in one set send one header, with the value of the spelling that sorts last by code unit.
+- A call that waits for the credentials of its authenticator, for example for a discovery or a token request that another call started, ends when its own token or the token of the client is cancelled. The request goes on for the other calls.
+- A call that uses up its timeout fails with `Request timed out after <n> ms`.
+- A redirect whose Location is missing, empty or not a URL is returned as the response.
+
 ## Credentials per security scheme
 
 `Credentials` holds one optional credential for each distinct security scheme of the API, set with a `with_<scheme>` method named after the scheme. `Client::with_credentials(host, credentials, transport_options)` builds a client from it. Each operation uses the credential of one of the schemes its specification requires that is set, the first in the order the generated operation lists them, and goes out unauthenticated when none is. A single call cannot pick another scheme: the Options struct carries no authenticator.

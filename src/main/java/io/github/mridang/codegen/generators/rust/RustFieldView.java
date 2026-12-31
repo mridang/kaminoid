@@ -73,6 +73,28 @@ public final class RustFieldView {
         return !field().holdsDiscriminator() && !field().required() && defaulted();
     }
 
+    /** True for a required property that is not nullable and has a default, which a missing key takes (D59). */
+    public boolean requiredSerdeDefault() {
+        return requiredSerdeDefault(field());
+    }
+
+    static boolean requiredSerdeDefault(DecidedModel.Field field) {
+        return field.required() && !field.nullable() && !field.holdsDiscriminator()
+                && OptionalBlock.isSet(field.defaultText());
+    }
+
+    /** The default of a required property. A whole number of a float gets the decimal point Rust asks for. */
+    public String requiredDefaultText() {
+        return requiredDefaultText(field());
+    }
+
+    static String requiredDefaultText(DecidedModel.Field field) {
+        final String text = RustTexts.text(field.defaultText());
+        final boolean isWholeFloat = List.of("f32", "f64").contains(RustTexts.text(field.typeText()))
+                && text.matches("-?\\d+");
+        return isWholeFloat ? text + ".0" : text;
+    }
+
     public boolean enumSerdeDefault() {
         return serdeDefault() && enumShaped();
     }
@@ -239,7 +261,8 @@ public final class RustFieldView {
 
     /** The serde options after the rename of a required field: codec, sorted adapters and UUID reader. */
     public String requiredValueSerdeTail() {
-        return coded("serde")
+        return (requiredSerdeDefault() ? ", default = \"default_" + field().fieldBareName() + "\"" : "")
+                + coded("serde")
                 + (sortedSet() ? SORTED_SET_SERIALIZE : "")
                 + (sortedListSet() ? SORTED_SET_SERIALIZE : "")
                 + (sortedMap() ? SORTED_MAP_SERIALIZE : "")

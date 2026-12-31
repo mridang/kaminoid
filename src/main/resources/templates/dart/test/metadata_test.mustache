@@ -31,7 +31,9 @@ void main() {
         if (!entry.path.endsWith('_authenticator.dart')) continue;
         final source = {{builtin.File}}(entry.path).readAsStringSync();
         final declared = RegExp(r'^class (\w+)\s+extends (\w+)', multiLine: true).firstMatch(source);
-        if (declared == null || declared.group(2) == 'BaseAuthenticator') continue;
+        if (declared == null || declared.group(2) == 'BaseAuthenticator') {
+          continue;
+        }
         schemes.add(declared.group(1)!);
         expect(bases, contains(declared.group(2)), reason: declared.group(1));
         expect(barrel, contains("export '${entry.path.substring(lib.length + 1)}';"), reason: declared.group(1));
@@ -75,25 +77,33 @@ void main() {
       expect(skillsGuide(), contains('Authenticator'));
     });
 
-    test('the error handling example ends with the base error arm', () {
-      final guide = skillsGuide();
+    test('the error handling example has five arms and ends with the root error', () {
 {{#dartFirstCalls}}
+      final guide = skillsGuide();
+      final section = guide.substring(guide.indexOf('## Error Handling'));
+      final open = section.indexOf('```dart');
+      final fence = section.substring(open, section.indexOf('\n```', open + 1));
       final arms = [
-        'on NotFoundException catch (e)',
-        'on ClientException catch (e)',
-        'on ServerException catch (e)',
-        'on ApiException catch (e)',
-        'on {{rootErrorClassName}} catch (e)',
+        ('on NotFoundException catch (e)', 'Not found: '),
+        ('on ClientException catch (e)', 'Client error '),
+        ('on ServerException catch (e)', 'Server error: '),
+        ('on ApiException catch (e)', 'API error'),
+        ('on {{rootErrorClassName}} catch (e)', 'SDK error: '),
       ];
       var previous = -1;
-      for (final arm in arms) {
-        final at = guide.indexOf(arm);
-        expect(at, greaterThan(previous), reason: 'SKILLS.md error example must contain `$arm` in order');
-        previous = at;
+      for (final (arm, label) in arms) {
+        expect(arm.allMatches(fence), hasLength(1), reason: arm);
+        expect(label.allMatches(fence), hasLength(1), reason: label);
+        final at = fence.indexOf(arm);
+        expect(at, greaterThan(previous), reason: '`$arm` must follow the arm before it');
+        previous = fence.indexOf(label);
+        expect(previous, greaterThan(at), reason: '`$arm` must print `$label`');
+      }
+      expect(' catch ('.allMatches(fence), hasLength(arms.length));
+      for (final other in ['SerializationException', 'OAuth2ServerException', 'OAuth2TokenException', 'NetworkTimeoutException']) {
+        expect(fence, isNot(contains(other)));
       }
 {{/dartFirstCalls}}
-      expect(guide, isNot(contains('on NetworkTimeoutException catch')),
-          reason: 'SKILLS.md error example must not add an arm the other SDKs lack');
     });
 
     test('the skills guide types multipart file parameters as the body source', () {
@@ -107,16 +117,6 @@ void main() {
 {{/dartFirstCalls}}
     });
 
-    test('the error handling example ends with the base error arm.', () {
-      final skills = skillsGuide();
-{{#dartFirstCalls}}
-      final apiArm = skills.indexOf('} on ApiException catch (e) {');
-      final baseArm = skills.indexOf(r'} on {{rootErrorClassName}} catch (e) {');
-      expect(apiArm, greaterThanOrEqualTo(0));
-      expect(baseArm, greaterThan(apiArm));
-      expect(skills.indexOf(r"print('SDK error: $e');", baseArm), greaterThan(baseArm));
-{{/dartFirstCalls}}
-    });
 
     test('the error handling example in the skills guide passes real arguments', () {
       final skills = skillsGuide();

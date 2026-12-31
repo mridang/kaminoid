@@ -10,6 +10,8 @@ import { isDecimal } from './brand{{importFileExtension}}';
  * Converts values into their string representations suitable for HTTP request
  * paths, query strings, and headers. Handles null values, collections with various
  * collection formats, and URL encoding.
+ *
+ * @internal Not part of the public API.
  */
 export class ValueSerializer {
   /**
@@ -34,7 +36,7 @@ export class ValueSerializer {
     value = ValueSerializer.normalize(value, schemaType, 'value');
 
     if (Array.isArray(value)) {
-      const items = value.map((v) => ObjectSerializer.stringify(v));
+      const items = value.map((v, i) => ValueSerializer.listItem('value', v, i));
       if (location === 'query') {
         if (collectionFormat === 'multi') return items;
         if (collectionFormat === 'ssv') return items.join(' ');
@@ -58,6 +60,31 @@ export class ValueSerializer {
     }
 
     return str;
+  }
+
+  /**
+   * The text of one item of a list parameter. An item that is an object or a
+   * list has no OAS style that writes it, so it is refused by its index
+   * before anything is sent. A union wrapper is unwrapped first, and a date,
+   * bytes, a Decimal or a temporal value is a scalar and stays legal.
+   *
+   * @param paramName the parameter name, for the error message
+   * @param item the list item
+   * @param index the zero-based index of the item
+   * @returns the item as text
+   * @throws SerializationException if the item is an object or a list
+   */
+  private static listItem(paramName: string, item: unknown, index: number): string {
+    const scalar =
+      item !== null && typeof item === 'object' && 'actualInstance' in item
+        ? (item as { actualInstance: unknown }).actualInstance
+        : item;
+    if (Array.isArray(scalar) || ValueSerializer.isObjectValue(scalar)) {
+      throw new SerializationException(
+        `Parameter '${paramName}' has a nested value under '${index}', which cannot be written in this style`
+      );
+    }
+    return ObjectSerializer.stringify(scalar);
   }
 
   /**
@@ -141,7 +168,7 @@ export class ValueSerializer {
     switch (style) {
       case 'matrix': {
         if (Array.isArray(value)) {
-          const items = value.map((v) => encodeIfPath(ObjectSerializer.stringify(v)));
+          const items = value.map((v, i) => encodeIfPath(ValueSerializer.listItem(paramName, v, i)));
           if (explode) {
             return items.map((item) => `;${paramName}=${item}`).join('');
           }
@@ -151,7 +178,7 @@ export class ValueSerializer {
       }
       case 'label': {
         if (Array.isArray(value)) {
-          const items = value.map((v) => encodeIfPath(ObjectSerializer.stringify(v)));
+          const items = value.map((v, i) => encodeIfPath(ValueSerializer.listItem(paramName, v, i)));
           if (explode) {
             return '.' + items.join('.');
           }
@@ -161,13 +188,13 @@ export class ValueSerializer {
       }
       case 'simple': {
         if (Array.isArray(value)) {
-          return value.map((v) => encodeIfPath(ObjectSerializer.stringify(v))).join(',');
+          return value.map((v, i) => encodeIfPath(ValueSerializer.listItem(paramName, v, i))).join(',');
         }
         return encodeIfPath(ObjectSerializer.stringify(value));
       }
       case 'form': {
         if (Array.isArray(value)) {
-          const items = value.map((v) => ObjectSerializer.stringify(v));
+          const items = value.map((v, i) => ValueSerializer.listItem(paramName, v, i));
           if (explode) {
             return items;
           }
@@ -177,7 +204,7 @@ export class ValueSerializer {
       }
       case 'spaceDelimited': {
         if (Array.isArray(value)) {
-          const items = value.map((v) => ObjectSerializer.stringify(v));
+          const items = value.map((v, i) => ValueSerializer.listItem(paramName, v, i));
           if (explode) {
             return items;
           }
@@ -187,7 +214,7 @@ export class ValueSerializer {
       }
       case 'pipeDelimited': {
         if (Array.isArray(value)) {
-          const items = value.map((v) => ObjectSerializer.stringify(v));
+          const items = value.map((v, i) => ValueSerializer.listItem(paramName, v, i));
           if (explode) {
             return items;
           }
@@ -399,7 +426,7 @@ export class ValueSerializer {
     };
     const normalized = ValueSerializer.normalize(value, '', name);
     if (Array.isArray(normalized)) {
-      const items = normalized.map((item) => octet(ObjectSerializer.stringify(item)));
+      const items = normalized.map((item, i) => octet(ValueSerializer.listItem(name, item, i)));
       if (items.length === 0) {
         return '';
       }
@@ -729,7 +756,7 @@ export class ValueSerializer {
 /**
  * Wraps a query value so the query-string builder preserves RFC 3986
  * reserved characters (OAS `allowReserved: true`) instead of percent-encoding
- * them. Produced by {@link ValueSerializer.maybeAllowReserved} and unwrapped
+ * them. Produced by `ValueSerializer.maybeAllowReserved` and unwrapped
  * when the query string is assembled.
  *
  * @remarks The wrapped value is a string, or a string[] for exploded parameters.
@@ -740,7 +767,7 @@ export class AllowReservedValue {
 
 /**
  * A multipart field value with the part Content-Type and part headers its
- * Encoding Object declares. Produced by {@link ValueSerializer.encodedPart};
+ * Encoding Object declares. Produced by `ValueSerializer.encodedPart`;
  * the multipart encoder writes the declared Content-Type in place of the one
  * it would choose, then each header as `Name: value` in declaration order.
  */
@@ -786,7 +813,7 @@ export interface NestedEncoding {
 
 /**
  * The parts of an ordered multipart body, sent in order and without field names. Each part is its plain value or
- * an {@link EncodedPart} carrying the encoding of its position. Produced by {@link ValueSerializer.orderedParts}.
+ * an {@link EncodedPart} carrying the encoding of its position. Produced by `ValueSerializer.orderedParts`.
  */
 export class OrderedParts {
   constructor(readonly parts: ReadonlyArray<unknown>) {}

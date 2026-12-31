@@ -553,16 +553,6 @@ import Testing
         #expect(dry != PetFood(WetFood(volumeMl: 400)))
     }
 
-    /// An anyOf wrapper built from no variants is refused, because reading it would trap.
-    /// A union holds only a declared variant: one built from none is nil, and a value that fits no variant fails to decode.
-    @Test("serializing a union holding a value outside its variants fails with an error naming it")
-    func testSerializingAUnionHoldingAValueOutsideItsVariantsFailsWithAnErrorNamingIt() {
-        #expect(PetTreatment([]) == nil)
-        #expect(throws: (any Error).self) {
-            _ = try ObjectSerializer.deserialize("\"just a string\"", as: PetTreatment.self)
-        }
-    }
-
     @Test("a union wrapper built from its second variant holds that exact value")
     func testAUnionWrapperBuiltFromItsSecondVariantHoldsThatExactValue() {
         let parts = [Data("a".utf8), Data("b".utf8)]

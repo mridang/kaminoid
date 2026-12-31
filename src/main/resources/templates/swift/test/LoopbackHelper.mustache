@@ -246,6 +246,20 @@ final class RawConnection: @unchecked Sendable {
 
 enum LoopbackError: Error { case socket }
 
+/// The first IPv4 address a host name resolves to, or nil when it has none.
+func ipv4Address(of host: String) -> String? {
+    var hints = addrinfo()
+    hints.ai_family = AF_INET
+    var found: UnsafeMutablePointer<addrinfo>?
+    guard getaddrinfo(host, nil, &hints, &found) == 0, let first = found else { return nil }
+    defer { freeaddrinfo(first) }
+    var name = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+    guard getnameinfo(
+        first.pointee.ai_addr, first.pointee.ai_addrlen, &name, socklen_t(name.count), nil, 0, NI_NUMERICHOST) == 0
+    else { return nil }
+    return String(decoding: name.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
+}
+
 /// Takes a free port of 127.0.0.1 with a socket that does not listen yet.
 private func bindLoopbackPort() throws -> (descriptor: Int32, port: Int) {
 #if canImport(Glibc) || canImport(Musl)
@@ -295,6 +309,7 @@ final class RawServer: @unchecked Sendable {
     private let releaseSignal = NSCondition()
     private var headLog: [String] = []
     private var stopped = false
+    private var accepted = 0
     private var released = false
     private var gone = false
     private let script: Script
@@ -317,6 +332,11 @@ final class RawServer: @unchecked Sendable {
     var origin: String { return "http://127.0.0.1:\(port)" }
 
     func url(_ path: String) -> String { return origin + path }
+
+    /// The number of connections accepted so far, one that sent no request head included.
+    var connections: Int {
+        return lock.withLock { accepted }
+    }
 
     /// The number of connections served so far.
     var hits: Int {
@@ -411,6 +431,7 @@ final class RawServer: @unchecked Sendable {
             let client = accept(fd, nil, nil)
             lock.lock()
             let done = stopped
+            if client >= 0 && !done { accepted += 1 }
             lock.unlock()
             if client < 0 || done {
                 if client >= 0 { close(client) }

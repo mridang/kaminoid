@@ -49,6 +49,31 @@ public final class SwiftFieldView {
         return OptionalBlock.isSet(field.defaultText());
     }
 
+    /** Whether the property is required, takes no null and has a default. */
+    boolean requiredDefault() {
+        return required() && !nullable() && defaulted();
+    }
+
+    /** Whether the property is a time of day. */
+    boolean timeOfDay() {
+        return shape(Shape::time);
+    }
+
+    /** Whether the property writes its null. */
+    boolean nullWritten() {
+        return field.threeState() || field.writesNull() || (required() && nullable());
+    }
+
+    /** Whether the property holds any JSON value and is declared as one. */
+    boolean freeForm() {
+        return shape(Shape::any) && !field.threeState() && typeText().replace("?", "").equals("AnyCodable");
+    }
+
+    /** Whether the property is a number that is an exact decimal. */
+    boolean exactDecimal() {
+        return shape(Shape::declaredDecimalNumber);
+    }
+
     /** The name of the property. */
     public String name() {
         return field.name();

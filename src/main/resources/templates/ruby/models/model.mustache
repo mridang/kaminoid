@@ -176,12 +176,22 @@ module {{moduleName}}
         # @return [Object] Returns the model or the data itself
         def build(data)
         {{#vendorExtensions.rubyM.defaultedBuilds}}
+          unless data.is_a?(Hash)
+            raise ::{{moduleName}}::Errors::SerializationException,
+                  "Expected a JSON object for {{classname}}, got #{::{{moduleName}}::ObjectSerializer.json_type_name(data)}"
+          end
+
           # defaultMapping (D187): a missing or unlisted value is the default variant.
-          discriminator_value = data.is_a?(Hash) ? data[openapi_discriminator_name] : nil
+          discriminator_value = data[openapi_discriminator_name]
           klass_name = openapi_discriminator_mapping[discriminator_value.to_s] || '{{{.}}}'
           ::{{moduleName}}::ObjectSerializer.convert_to_type(data, klass_name.to_s)
         {{/vendorExtensions.rubyM.defaultedBuilds}}
         {{#vendorExtensions.rubyM.strictBuilds}}
+          unless data.is_a?(Hash)
+            raise ::{{moduleName}}::Errors::SerializationException,
+                  "Expected a JSON object for {{classname}}, got #{::{{moduleName}}::ObjectSerializer.json_type_name(data)}"
+          end
+
           discriminator_value = data[openapi_discriminator_name]
           # Raise on missing/unknown discriminator instead of silently
           # falling through to the base type. Aligns with Swift / Dart /
@@ -201,6 +211,13 @@ module {{moduleName}}
           ::{{moduleName}}::ObjectSerializer.convert_to_type(data, klass_name.to_s)
         {{/vendorExtensions.rubyM.strictBuilds}}
         {{#vendorExtensions.rubyM.trialBuilds}}
+        {{#vendorExtensions.rubyM.discriminators}}
+          unless data.is_a?(Hash)
+            raise ::{{moduleName}}::Errors::SerializationException,
+                  "Expected a JSON object for {{classname}}, got #{::{{moduleName}}::ObjectSerializer.json_type_name(data)}"
+          end
+
+        {{/vendorExtensions.rubyM.discriminators}}
           openapi_one_of.each do |klass_name|
             next if klass_name == :AnyType
 
@@ -587,7 +604,7 @@ module {{moduleName}}
       def self.build_subtype(data)
         unless data.is_a?(Hash)
           raise ::{{moduleName}}::Errors::SerializationException,
-                "Expected a JSON object for {{classname}}, got #{data.class}: #{data.inspect}"
+                "Expected a JSON object for {{classname}}, got #{::{{moduleName}}::ObjectSerializer.json_type_name(data)}"
         end
 
         discriminator_value = data.transform_keys(&:to_s)[OPENAPI_DISCRIMINATOR_NAME]

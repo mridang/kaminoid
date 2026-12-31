@@ -278,8 +278,8 @@ Why: a modifier is meaningful only before a declaration, so `val data: ByteArray
 Where: `src/main/resources/reserved-words/kotlin.txt`, and the keyword source `src/test/resources/scripts/kotlin_keywords.kts`, which lists hard and soft keywords only.
 Test: `BetterKotlinCodegenTest.modifierKeywordsAreNotEscapedButSoftKeywordsAre`; `KotlinReservedWordsSpec`.
 
-### Free-form null retention is not aligned (closed audit item)
-Rule: kotlin and ruby strip null entries nested inside free-form model values while java retains them; this is closed as forced, not a defect.
+### Free-form nulls are kept
+Rule: a null inside free-form data (a map body, the body of `request`, a free-form property) is written as `null` at every depth; only a declared property that is not nullable omits its null (D112, D405).
 Why: aligning needs per-field metadata the schema does not carry, and it is reachable only through a petstore free-form-map edge.
 Where: `object_serializer.mustache`.
 Test: fixture only.
@@ -645,3 +645,19 @@ Design: the default engine is Ktor's OkHttp engine (`ktor-client-okhttp`), not C
 - Ktor's engine drops the body of a GET or HEAD, so the SDK's own client refuses one with `IllegalArgumentException`. This is forced: `Request.Builder.method` rejects the body, and `CallServerInterceptor` writes none for those two methods whatever the request holds. Java and most others send it (Node's `fetch` refuses it too). A second CIO engine for this one case was rejected: CIO reads the ambient proxy (D74) and checks the host name with `verifySsl=false`.
 - A header value with a character above U+007F is refused with `Header '<name>' contains a character outside visible ASCII; the value is not shown`, as in all twelve SDKs (#1102). Ktor's OkHttp engine takes only ASCII and can quote the value in its error.
 - A control character other than tab, DEL included, is refused first, with `Invalid value for header '<name>'`.
+
+### Harmonised batch of fixes (issues 1068 to 1138)
+
+- A CA file with PEM blocks and no `CERTIFICATE` block is refused with `no X.509 certificate found in a PEM block`, before the platform parser runs (D79, D420).
+- A byte result with no Content-Type is read as JSON: a JSON string is decoded as base64, any other document is handed over raw.
+- A free-form map keeps its null values on serialization; a declared non-nullable property still omits its null (D112).
+- A list parameter whose item is an object or a list is refused in every style, with the item index (D47).
+- A non-finite number inside a free-form value is refused with `Failed to serialize object to JSON: ...`, never written as `null`.
+- A model, or a union with a discriminator, decodes only from a JSON object: `Failed to deserialize JSON: Expected a JSON object for <Model>, got <type>`. Exempt are a tuple (`@ArrayForm` on its descriptor) and a union without a discriminator (`UnionWrapper.objectOnly` is false).
+- `ObjectSerializer.serialize` writes a union through its own serializer and never unwraps it first. A oneOf or anyOf that holds no value, or one that no variant accepts, is refused on write with `<Union> holds a value that is not one of its variants`.
+- Two spellings of one header name are folded in ascending ordinal order, the last one wins, in each header layer (`HeaderSelector.fold`, used by `BaseApi` and `DefaultApiClient`).
+- Every timeout of the end-to-end budget says `Request timed out after <n> ms`, also when a timer of the engine reports it (`timeoutFailure`); a shorter limit of a client the caller supplied keeps its own text. The wait runs on the injected clock.
+- An error stream whose connection breaks keeps its status and the bytes that arrived. Ktor drops the bytes a channel holds when it is closed with an error, so `BrokenBodySource` ends a body of declared length quietly and the SDK raises the error from the byte count. A body without a declared length can still lose its last bytes.
+- `FakeClock` lets an answer that is already on the way win over a deadline that passes in the same moment, so a test that moves the clock inside a server handler has one outcome.
+- `proxyAddress` gives the host and the port the transport dials; a proxy URL without a port means 80 for http and 443 for https.
+- The SKILLS.md error example has five arms and ends with the root error (`SDK error: `).

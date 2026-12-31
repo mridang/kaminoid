@@ -91,7 +91,8 @@ Without `homepageUrl` and `repositoryUrl`, the `homepage` of `package.json` and 
 
 ## Idiom notes
 
-- **HTTP/2 ([D1151](../decisions.md)).** An `https` URL negotiates HTTP/2 through ALPN and falls back to HTTP/1.1; plain `http` stays on HTTP/1.1. The global `fetch` of Node 26 does this by itself, and so do the SDK's own dispatchers for a proxy, a custom CA or disabled verification. `TransportOptions.builder().http1Only(true)` builds a dispatcher with `allowH2: false`. It cannot be combined with a supplied `fetch`, and the fetch-only transport of the other runtimes refuses it, because there the runtime chooses the protocol. A proxy is always used through a `CONNECT` tunnel, plain `http` targets included.
+- **HTTP/2 ([D1151](../decisions.md)).** An `https` URL negotiates HTTP/2 through ALPN and falls back to HTTP/1.1; plain `http` stays on HTTP/1.1. Every client has an undici dispatcher of its own that does this. `TransportOptions.builder().http1Only(true)` builds a dispatcher with `allowH2: false`. It cannot be combined with a supplied `fetch`, and the fetch-only transport of the other runtimes refuses it, because there the runtime chooses the protocol. A proxy is always used through a `CONNECT` tunnel, plain `http` targets included.
+- **Connecting (D74, D79, D137).** The `timeout` option is the only limit for opening a connection and for the TLS handshake. Only `TransportOptions.proxy` selects a proxy: `HTTP_PROXY`, `NO_PROXY` and `NODE_USE_ENV_PROXY` change nothing. A proxy URL without a port means port 80 for `http` and 443 for `https`. Every certificate in the `caCertPath` file is checked when the client is built, and one damaged block refuses the file.
 - **Sharing a client (D201).** One `Client` (and the `DefaultApiClient` under it) is meant to be shared: build it once and run as many calls at once as you like (`Promise.all`), and each call gets the response to its own request. Per-call state lives in the call and the undici agent pools the connections.
 - **Tuples (D188).** A `prefixItems` schema is a type alias to the positional TypeScript tuple, for example `export type GeoPoint = [number, number, string];`, with no class behind it. The model that holds it names the alias, and the value is the JSON array as decoded, so its elements keep their JSON types; a tuple of models holds plain objects. A tuple or a plain union alias also exports a constant of the same name, which only names the alias for the decoder; a tuple response of the wrong length raises `SerializationException`.
 - `Configuration` and `TransportOptions` take one options object and also have a fluent builder.
@@ -239,6 +240,13 @@ The generated test suite round-trips every model in the specification (D220). Ea
 
 ## Known limits
 
+- A null inside free-form data is data: `client.request`, a map and a free-form property keep it, in a list too, and a string there stays a string whatever its key is called. An object literal given where a model is declared follows the rules of that model.
+- A required property that has a default takes it when its key is absent. An explicit `null` for it fails the decode with `SerializationException` (D59).
+- Every decode failure starts with `Failed to deserialize JSON: `. An array, a string, a number or a boolean where a model is expected fails with `Expected a JSON object for <Model>, got <type>`, and a `null` list or map inside another list or map is refused unless its schema is nullable (D15, D65).
+- A union that holds a value of none of its variants fails with `SerializationException` when it is written, as a body, as a model property or inside a wrapper, and nothing is sent.
+- A list parameter whose item is an object or a list is refused before the request is sent, with the index of the item in the text (D47).
+- Two spellings of one header name in one set of headers give one header: the names are taken in ascending code-unit order and the last one wins (D21).
+- An error answer to a streamed call whose body breaks raises the error of its status with the bytes that arrived. A cancellation during that read rejects with the reason of the signal.
 - A header value must be visible ASCII, spaces or tabs. Any other value is refused before the request is sent, and the error names the header but never shows the value.
 - Model names: a schema key is named by the shared rule in all twelve SDKs: the whole key in PascalCase, accents removed, `Model` and a hash when no letter or digit is left, and at most 128 characters (D296, [comparison](../comparisons/model-names.md)).
 - A model file that would be named `index.ts` (a schema `Index`) is named `index_.ts`, because `index.ts` is the barrel of the models folder. The type name is unchanged.

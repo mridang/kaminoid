@@ -95,6 +95,14 @@
         """
         data = handler(self)
         extras = data.pop('additional_properties', None)
+{{#vendorExtensions.py.when.nullWriters}}
+{{#vars}}
+{{#vendorExtensions.py.writesNullLines}}
+        {{{.}}}
+{{/vendorExtensions.py.writesNullLines}}
+{{/vars}}
+        data = self._in_declared_order(data)
+{{/vendorExtensions.py.when.nullWriters}}
         declared = {
             field.alias or name
             for name, field in type(self).model_fields.items()
@@ -104,11 +112,4 @@
             for key, value in extras.items():
                 if key not in data and key not in declared:
                     data[key] = value
-{{#vendorExtensions.py.when.nullWriters}}
-{{#vars}}
-{{#vendorExtensions.py.writesNullLines}}
-        {{{.}}}
-{{/vendorExtensions.py.writesNullLines}}
-{{/vars}}
-{{/vendorExtensions.py.when.nullWriters}}
         return data

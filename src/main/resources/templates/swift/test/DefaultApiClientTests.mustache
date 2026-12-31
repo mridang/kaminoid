@@ -1158,15 +1158,27 @@ private final class HopCounter: @unchecked Sendable {
     }
 
 
-    /* With verification on, the request to the bare loopback address is held to the certificate's
-       names and the platform trust store, not accepted on the strength of the connection alone. */
+    /* The fixture CA is trusted, so the only reason for the refusal is the host name check: the certificate names the
+       host, not the address it resolves to. It does name 127.0.0.1, so a loopback server is asked at the next address.
+       On Linux the SDK refuses caCertPath, so there the CA is not trusted and only the refusal is checked. */
     @Test("with certificate verification on an address the certificate does not name is rejected")
     func testWithCertificateVerificationOnAnAddressTheCertificateDoesNotNameIsRejected() async throws {
         var components = try #require(URLComponents(string: chasmHttpsUrl))
-        components.host = "127.0.0.1"
+        let host = try #require(components.host)
+        let resolved = try #require(ipv4Address(of: host))
+        components.host = resolved == "127.0.0.1" ? "127.0.0.2" : resolved
         let address = try #require(components.string)
-        let client = try DefaultApiClient(
-            transportOptions: TransportOptionsBuilder().verifySsl(true).build())
+        #if os(Linux)
+        let options = TransportOptionsBuilder().verifySsl(true).maxRetries(0)
+        #else
+        let options = TransportOptionsBuilder().verifySsl(true).caCertPath(caCertPath).maxRetries(0)
+        #endif
+        let client = try DefaultApiClient(transportOptions: options.build())
+        #if !os(Linux)
+        let named = try await client.sendRequest(
+            method: "GET", url: chasmHttpsUrl + "/test/echo", headers: [:], body: nil)
+        #expect(named.statusCode == 200, "the CA is trusted and the server answers under its host name")
+        #endif
         let error = await #expect(throws: NetworkException.self) {
             _ = try await client.sendRequest(
                 method: "GET", url: address + "/test/echo", headers: [:], body: nil)

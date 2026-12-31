@@ -561,6 +561,8 @@ loop voids
 loop wires
 loop writeOnlys
 loop writtenNullTables
+loop requiredDefaultTables
+loop phpSupport.requiredBodies
 loop fileMediaTypes
 loop errorMessageFields
 loop markedErrorSchemas

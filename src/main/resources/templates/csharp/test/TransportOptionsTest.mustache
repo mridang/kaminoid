@@ -703,9 +703,17 @@ public class TransportOptionsTest
     public void ThePrintableFormOfTransportOptionsOmitsTheCancellationHandle()
     {
         using var source = new CancellationTokenSource();
-        var options = TransportOptions.Builder().CancellationToken(source.Token).Build();
+        TransportOptions[] built =
+        [
+            TransportOptions.Builder().CancellationToken(source.Token).Build(),
+            TransportOptions.Builder().Build(),
+        ];
 
-        Assert.DoesNotContain("CancellationToken", options.ToString(), StringComparison.Ordinal);
+        foreach (string text in built.Select(options => options.ToString()))
+        {
+            Assert.DoesNotContain("cancellation", text, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("Timeout", text, StringComparison.Ordinal);
+        }
     }
 
 }

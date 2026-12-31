@@ -305,8 +305,8 @@ class CSharpModelDescriptorTest {
     }
 
     @Test
-    void onlyARequiredNonNullReferenceWithoutADefaultIsGuardedAtDecode() {
-        assertEquals(List.of(true, true, false, false, false, false),
+    void onlyARequiredNonNullReferenceIsGuardedAtDecodeWithOrWithoutADefault() {
+        assertEquals(List.of(true, true, false, false, false, true),
                 List.of(field("Name").guarded(), field("Tags").guarded(), field("Born").guarded(),
                         field("State").guarded(), field("Pair").guarded(), field("OldDefaulted").guarded()));
     }

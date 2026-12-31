@@ -162,6 +162,9 @@ internal enum ValueSerializer {
             }
             return part
         }
+        if let failure = nestedItem(value, of: name) {
+            throw failure
+        }
         if let items = toStringArray(value) {
             let parts = try items.map(checked)
             if parts.isEmpty {
@@ -482,9 +485,10 @@ internal enum ValueSerializer {
     /// different resource. The simple style can yield both and the label style
     /// turns `.` into `..`, while the matrix style never yields one.
     ///
-    /// - Throws: ``ConfigurationException/invalidArgument(_:)`` for a dot segment.
+    /// - Throws: ``ConfigurationException/invalidArgument(_:)`` for a dot segment, and the
+    ///   ``SerializationException`` of a value that holds a nested object or list.
     static func pathSegment(_ paramName: String, _ written: Any?) throws -> String {
-        let segment = "\(written ?? "")"
+        let segment = try headerValue(written)
         if segment == "." || segment == ".." {
             throw ConfigurationException.invalidArgument("Path parameter '\(paramName)' must not be '.' or '..'")
         }
@@ -543,6 +547,9 @@ internal enum ValueSerializer {
         explode: Bool
     ) -> Any? {
         let value = calendarDateValue(value, schemaType: schemaType)
+        if let failure = nestedItem(value, of: paramName) {
+            return ObjectParameter(fields: [], failure: failure)
+        }
         if style.isEmpty {
             return serializeValue(value, location: location, schemaType: schemaType, collectionFormat: collectionFormat)
         }
@@ -650,8 +657,8 @@ internal enum ValueSerializer {
     /// An object-valued parameter (a model or a map) held until the request is
     /// built. A query parameter that is form style and exploded expands into one
     /// `name=value` pair per field, so ``serializeStyled(_:value:location:schemaType:collectionFormat:style:explode:)``
-    /// cannot return a single string for it. `failure` is set when a field is
-    /// itself an object or an array, which no query or header can carry.
+    /// cannot return a single string for it. `failure` is set when a field, or an
+    /// item of a list, is itself an object or an array, which no parameter can carry.
     struct ObjectParameter {
         let fields: [(name: String, value: String)]
         let failure: SerializationException?
@@ -753,8 +760,8 @@ internal enum ValueSerializer {
         }
     }
 
-    /// The text of a header parameter: its serialized value, or the failure of
-    /// an object-valued one that holds a nested field.
+    /// The text of a header, path or cookie parameter: its serialized value, or the
+    /// failure of one that holds a nested object or list.
     static func headerValue(_ value: Any?) throws -> String {
         if let object = value as? ObjectParameter {
             if let failure = object.failure {
@@ -845,6 +852,42 @@ internal enum ValueSerializer {
             throw nestedParameterValue(paramName, key)
         }
         return (key: "\(paramName)[\(key)]", value: ObjectSerializer.stringify(value))
+    }
+
+    /// The error of a list parameter with an item that is itself an object or a list, naming the index of the first
+    /// one, or nil when every item has one text. No parameter style writes an object or a list inside a list.
+    /// Bytes, dates, enums and unions count as the scalar they are written as.
+    private static func nestedItem(_ value: Any?, of paramName: String) -> SerializationException? {
+        let items: [Any?]
+        if let set = value as? Set<AnyHashable> {
+            items = set.map { $0.base }
+        } else if let list = value as? [Any?] {
+            items = list
+        } else {
+            return nil
+        }
+        for (index, item) in items.enumerated() {
+            guard let item = item else { continue }
+            if isNested((item as? AnyCodable)?.value ?? item, of: paramName) {
+                return nestedParameterValue(paramName, "\(index)")
+            }
+        }
+        return nil
+    }
+
+    /// Whether an item of a list parameter is written as a JSON object or a JSON list.
+    private static func isNested(_ item: Any, of paramName: String) -> Bool {
+        if item is String || item is Duration || item is Data {
+            return false
+        }
+        if item is [Any] || item is [String: Any] || item is Set<AnyHashable>
+            || Mirror(reflecting: item).displayStyle == .tuple || objectFields(item, of: paramName) != nil {
+            return true
+        }
+        guard !(item is any RawRepresentable), let encodable = item as? Encodable else {
+            return false
+        }
+        return (try? ObjectSerializer.serialize(encodable))?.hasPrefix("[") == true
     }
 
     /// The error of a parameter value that holds an object or an array.

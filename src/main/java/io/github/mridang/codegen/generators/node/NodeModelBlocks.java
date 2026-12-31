@@ -293,7 +293,28 @@ final class NodeModelBlocks {
             }
         }
         view.put("requiredChecks", decided.hasNotedRequired() ? List.of(Map.of("fieldRows", required)) : List.of());
+        final List<Map<String, Object>> defaulted = new ArrayList<>();
+        final List<Map<String, Object>> unions = new ArrayList<>();
+        for (final DecidedModel.Field field : decided.fields()) {
+            if (refusesNullDespiteDefault(field)) {
+                defaulted.add(Map.of("name", text(field.name()), "wireLiteral", field.wireLiteral()));
+            }
+            final Shape shape = field.shape();
+            if (shape != null && shape.unionAlias() && shape.refName() != null) {
+                unions.add(Map.of("name", text(field.name()), "unionName", text(shape.refName())));
+            }
+        }
+        view.put("defaultedRequired", defaulted);
+        view.put("unionFieldTables", unions.isEmpty() ? List.of() : List.of(Map.of("unionFieldRows", unions)));
         view.put("passwordTables", decided.hasPassword() ? List.of(Map.of("names", passwords)) : List.of());
+    }
+
+    /**
+     * True for a required property that is not nullable and has a default: its key may be absent, and an
+     * explicit null is refused (D59).
+     */
+    static boolean refusesNullDespiteDefault(final DecidedModel.Field field) {
+        return field.required() && !field.nullable() && OptionalBlock.isSet(field.defaultText());
     }
 
     /**

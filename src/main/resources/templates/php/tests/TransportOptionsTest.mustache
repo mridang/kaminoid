@@ -508,8 +508,12 @@ test('the cancellation handle is unset when none is supplied.', function (): voi
 });
 
 test('the printable form of transport options omits the cancellation handle', function (): void {
-    $options = TransportOptions::builder()->cancellationToken(new CancellationToken())->build();
-
-    expect($options->__debugInfo())->not->toHaveKey('cancellationToken');
-    expect(print_r($options, true))->not->toContain('cancellationToken');
+    foreach ([
+        TransportOptions::builder()->cancellationToken(new CancellationToken())->build(),
+        TransportOptions::builder()->build(),
+    ] as $options) {
+        expect($options->__debugInfo())->not->toHaveKey('cancellationToken');
+        expect(stripos(print_r($options, true), 'cancellation'))->toBeFalse();
+        expect(print_r($options, true))->toContain('timeout');
+    }
 });

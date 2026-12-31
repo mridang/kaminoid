@@ -74,6 +74,23 @@ class ReleaseRecordingApiClient < {{moduleName}}::DefaultApiClient
   end
 end
 
+# A clock that has moved on by +spent+ seconds at every reading after the first,
+# which is the one that sets the deadline of a call.
+class SpendingClock < FakeClock
+  def initialize(seconds, spent)
+    super(seconds)
+    @spent = spent
+    @read = false
+  end
+
+  def monotonic
+    return super + @spent if @read
+
+    @read = true
+    super
+  end
+end
+
 describe 'DefaultApiClientUnit' do
   def stub_connection(stubs, klass = Faraday::Connection)
     klass.new('http://localhost') { |f| f.adapter :test, stubs }
@@ -1851,7 +1868,8 @@ describe 'DefaultApiClientUnit' do
     assert_raises({{moduleName}}::Errors::CancelledException) { request.value }
   ensure
     release << true
-    thread&.join
+    # The cancellation can come before the request connects, and then the server never gets one.
+    thread&.kill&.join
   end
 
   it 'close lets an in flight request finish and refuses a new one' do
@@ -2363,6 +2381,22 @@ describe 'DefaultApiClientUnit' do
     _(response.headers.get('content-length')).must_be_nil
     _(response.headers.get('x-kept')).must_equal 'yes'
     stubs.verify_stubbed_calls
+
+    server = RawServer.serve do |_server, socket, _hit, _head|
+      RawHttp.head(socket, 200, 'Content-Type: application/json', 'Content-Encoding: gzip', "Content-Length: #{compressed.bytesize}")
+      socket.write(compressed)
+    end
+    buffered = {{moduleName}}::DefaultApiClient.new.send_request(:GET, server.url('/items'), {}, nil)
+    streamed = stream_of(server, '/items')
+    _(buffered.body).must_equal '{"ok":true}'
+    _(drain(streamed.body)).must_equal '{"ok":true}'
+    [buffered, streamed].each do |answer|
+      _(answer.headers.get('content-encoding')).must_be_nil
+      _(answer.headers.get('content-length')).must_be_nil
+      _(answer.headers.get('content-type')).must_equal 'application/json'
+    end
+  ensure
+    server&.close
   end
 
   it 'a content encoding of identity passes the body through undecoded' do
@@ -2559,22 +2593,88 @@ describe 'DefaultApiClientUnit' do
 
   # ── a CA file with a PEM block whose body is not valid base64 ──
   it 'a malformed ca certificate block is rejected when the client is built' do
-    [
+    good = self_signed_ca('malformed-block-good').to_pem
+    damaged = [
       "-----BEGIN CERTIFICATE-----\n!!!not base64!!!\n-----END CERTIFICATE-----\n",
       "-----BEGIN CERTIFICATE-----\naGVsbG8=\n-----END CERTIFICATE-----\n",
       "-----BEGIN CERTIFICATE-----\nMAA=\n-----END CERTIFICATE-----\n",
-      "-----BEGIN CERTIFICATE-----\nMIIB\n"
-    ].each do |contents|
+      "-----BEGIN CERTIFICATE-----\nMIIB\n",
+      "#{good}-----BEGIN CERTIFICATE-----\naGVsbG8=\n-----END CERTIFICATE-----\n",
+      "-----BEGIN CERTIFICATE-----\naGVsbG8=\n-----END CERTIFICATE-----\n#{good}",
+      # A block that is cut off beside a good one is damaged as well.
+      "#{good}-----BEGIN CERTIFICATE-----\nMIIB\n"
+    ]
+    damaged.each do |contents|
       file = Tempfile.new(['malformed-block-ca', '.pem'])
       file.write(contents)
       file.close
       transport = {{moduleName}}::TransportOptions.builder.ca_cert_path(file.path).build
 
       err = assert_raises(ArgumentError, contents) { {{moduleName}}::DefaultApiClient.new(transport) }
-      _(err.message).must_include 'failed to parse CA certificate'
+      _(err.message).must_match(/\Afailed to parse CA certificate from ".*": ./)
+      _(err.message).wont_match(/no PEM blocks found\z/)
     ensure
       file&.unlink
     end
+
+    file = Tempfile.new(['text-only-ca', '.pem'])
+    file.write("not a certificate\n")
+    file.close
+    transport = {{moduleName}}::TransportOptions.builder.ca_cert_path(file.path).build
+    err = assert_raises(ArgumentError) { {{moduleName}}::DefaultApiClient.new(transport) }
+    _(err.message).must_equal %(failed to parse CA certificate from "#{file.path}": no PEM blocks found)
+  ensure
+    file&.unlink
+  end
+
+  it 'a CA certificate file that holds only a private key is refused' do
+    file = Tempfile.new(['key-only-ca', '.pem'])
+    file.write("-----BEGIN PRIVATE KEY-----\naGVsbG8=\n-----END PRIVATE KEY-----\n")
+    file.close
+    transport = {{moduleName}}::TransportOptions.builder.ca_cert_path(file.path).build
+
+    err = assert_raises(ArgumentError) { {{moduleName}}::DefaultApiClient.new(transport) }
+    _(err.message).must_equal %(failed to parse CA certificate from "#{file.path}": no X.509 certificate found in a PEM block)
+  ensure
+    file&.unlink
+  end
+
+  it 'a gzip body of several members is decoded to the content of all' do
+    first = Zlib.gzip('first ')
+    second = Zlib.gzip('second')
+    whole = first + second
+    limited = {{moduleName}}::TransportOptions.builder.max_response_bytes(1000).build
+    # In one piece, parted between the members, and parted inside the magic of the second one.
+    [[whole], [first, second], [whole[0..first.bytesize].to_s, whole[(first.bytesize + 1)..].to_s]].each do |pieces|
+      server = RawServer.serve do |_server, socket, _hit, _head|
+        RawHttp.head(socket, 200, 'Content-Type: text/plain', 'Content-Encoding: gzip', "Content-Length: #{whole.bytesize}")
+        pieces.each do |piece|
+          socket.write(piece)
+          socket.flush
+          sleep 0.05
+        end
+      end
+      _({{moduleName}}::DefaultApiClient.new.send_request(:GET, server.url('/items'), {}, nil).body).must_equal 'first second'
+      _({{moduleName}}::DefaultApiClient.new(limited).send_request(:GET, server.url('/items'), {}, nil).body).must_equal 'first second'
+      _(drain(stream_of(server, '/items').body)).must_equal 'first second'
+    ensure
+      server&.close
+    end
+
+    server = RawServer.serve do |_server, socket, _hit, _head|
+      RawHttp.head(socket, 200, 'Content-Type: text/plain', 'Content-Encoding: gzip', "Content-Length: #{whole.bytesize}")
+      socket.write(whole)
+    end
+    small = {{moduleName}}::DefaultApiClient.new({{moduleName}}::TransportOptions.builder.max_response_bytes(8).build)
+    error = assert_raises({{moduleName}}::Errors::ResponseTooLargeException) { small.send_request(:GET, server.url('/items'), {}, nil) }
+    _(error.status_code).must_equal 200
+
+    # Bytes that are not a member end the body, whatever follows them.
+    inflater = {{moduleName}}::StreamBody::GzipMemberInflater.new(true)
+    _(inflater.inflate("#{first}junk".b) + inflater.inflate(second)).must_equal 'first '
+    _(inflater.finished?).must_equal true
+  ensure
+    server&.close
   end
 
   # ── deflate ──
@@ -2792,28 +2892,53 @@ describe 'DefaultApiClientUnit' do
   end
 
   it 'a buffered call whose headers never arrive times out on the injected clock' do
-    clock = FakeClock.new(1000.0)
-    # The redirect uses up all but 250 ms of the budget on the clock; the next hop never answers.
-    server = RawServer.serve do |self_server, socket, _hit, head|
-      if head.start_with?('GET /redirect ')
-        clock.advance(59.75)
-        RawHttp.head(socket, 302, 'Location: /items/blob', 'Content-Length: 0')
-      else
-        self_server.await_release
-      end
-    end
+    # All but 250 ms of the budget is spent on the clock once the deadline is set.
+    clock = SpendingClock.new(1000.0, 59.75)
+    server = RawServer.serve { |self_server, _socket, _hit, _head| self_server.await_release }
     options = {{moduleName}}::TransportOptions.builder.timeout(60_000).max_retries(0).build
     client = {{moduleName}}::DefaultApiClient.new(options, clock: clock)
     started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
     error = assert_raises({{moduleName}}::Errors::NetworkTimeoutException) do
-      client.send_request(:GET, server.url('/redirect'), {}, nil)
+      client.send_request(:GET, server.url('/items/blob'), {}, nil)
     end
     _(error.status_code).must_equal 0
-    _(server.hits).must_equal 2
+    _(error.detail_message).must_equal 'Request timed out after 60000 ms'
+    _(server.hits).must_equal 1
     _(Process.clock_gettime(Process::CLOCK_MONOTONIC) - started).must_be :<, 5
   ensure
     server&.close
+  end
+
+  it 'a stalled TLS handshake fails at the call timeout and not earlier' do
+    listener = TCPServer.new('127.0.0.1', 0) # steep:ignore UnexpectedPositionalArgument
+    accepted = 0
+    acceptor = Thread.new do
+      loop do
+        socket = listener.accept
+        accepted += 1
+        Thread.new do
+          socket.read
+          socket.close
+        end
+      end
+    rescue IOError, SystemCallError
+      nil
+    end
+    options = {{moduleName}}::TransportOptions.builder.timeout(12_000).max_retries(0).build
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    error = assert_raises({{moduleName}}::Errors::NetworkTimeoutException) do
+      {{moduleName}}::DefaultApiClient.new(options).send_request(:GET, "https://127.0.0.1:#{listener.addr[1]}/items", {}, nil)
+    end
+    elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
+    _(error.status_code).must_equal 0
+    _(error.detail_message).must_equal 'Request timed out after 12000 ms'
+    _(elapsed).must_be :>=, 12.0
+    _(elapsed).must_be :<, 20
+    _(accepted).must_equal 1
+  ensure
+    listener&.close
+    acceptor&.join(2)
   end
 
   it 'a per call timeout bounds the whole call including the body and a trickling body fails in budget' do

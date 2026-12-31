@@ -127,15 +127,6 @@ class ComposedSchemaTest {
     }
 
     @Test
-    @DisplayName("serializing a union holding a value outside its variants fails with an error naming it")
-    void serializingAUnionHoldingAValueOutsideItsVariantsFailsWithAnErrorNamingIt() {
-        SerializationException ex = assertThrows(
-                SerializationException.class,
-                () -> serializer.serialize(new {{modelPackage}}.PetTreatment((Object) "not a variant")));
-        assertThat(ex.getMessage()).contains("PetTreatment");
-    }
-
-    @Test
     @DisplayName("a union that holds no instance is refused when it is serialized with an error naming the union")
     void unionThatHoldsNoInstanceIsRefusedWhenItIsSerializedWithAnErrorNamingTheUnion() {
         SerializationException ex = assertThrows(

@@ -647,17 +647,17 @@ public static class ObjectSerializerTest
         }
 
         [Theory(DisplayName = "a decode failure of the whole body carries no path and keeps its text")]
-        [InlineData(typeof(Category), "[]")]
+        [InlineData(typeof(Category), "[]", "Expected a JSON object for Category, got array")]
         [InlineData(typeof(List<Category>), "{}")]
         [InlineData(typeof(PetFood), "{\"foodType\":\"raw\"}")]
         [InlineData(typeof(Pet), "{\"name\":\"a\",\"tags\":[{\"id\":")]
-        public void ADecodeFailureOfTheWholeBodyCarriesNoPathAndKeepsItsText(Type type, string json)
+        public void ADecodeFailureOfTheWholeBodyCarriesNoPathAndKeepsItsText(Type type, string json, string? text = null)
         {
             var options = new System.Text.Json.JsonSerializerOptions();
             var native = Assert.ThrowsAny<System.Text.Json.JsonException>(
                 () => System.Text.Json.JsonSerializer.Deserialize(json, type, options));
 
-            Assert.Equal("Failed to deserialize JSON: " + native.Message, FailureOf(json, type));
+            Assert.Equal("Failed to deserialize JSON: " + (text ?? native.Message), FailureOf(json, type));
         }
 
         [Fact(DisplayName = "a serialize failure carries the canonical prefix and names the detail")]
@@ -936,14 +936,6 @@ public static class ObjectSerializerTest
             var ex = Assert.Throws<SerializationException>(() => _serializer.Deserialize<List<int>>("[1,\"two\"]"));
 
             Assert.IsAssignableFrom<{{rootErrorClassName}}>(ex);
-        }
-
-        [Fact(DisplayName = "serializing a union holding a value outside its variants fails with an error naming it")]
-        public void SerializingAUnionHoldingAValueOutsideItsVariantsFailsWithAnErrorNamingIt()
-        {
-            var ex = Assert.Throws<SerializationException>(() => _serializer.Serialize(new ReserveStockResponse("raw")));
-
-            Assert.Contains("ReserveStockResponse", ex.Message, StringComparison.Ordinal);
         }
 
         [Fact(DisplayName = "a union given a value outside its variants is refused")]
@@ -1729,12 +1721,6 @@ public static class ObjectSerializerTest
         public void AMidnightTimeOfDayIsWrittenAsZeroPaddedHoursMinutesAndSeconds()
         {
             Assert.Equal("00:00:00", ObjectSerializer.Stringify(new TimeOnly(0, 0, 0)));
-        }
-
-        [Fact(DisplayName = "a malformed time of day string is refused with a serialization error")]
-        public void AMalformedTimeOfDayStringIsRefusedWithASerializationError()
-        {
-            Assert.Throws<SerializationException>(() => _serializer.Deserialize<EdgeCases>("{\"cutoff\":\"not a time\"}"));
         }
 
         [Fact(DisplayName = "a time of day round trips through its string form to the same time")]
@@ -4917,6 +4903,307 @@ public static class ObjectSerializerTest
                 }
             }
         }
+
+        /* The sample documents of one model, whole ones first. */
+        private static List<string> SamplesOf(string model)
+        {
+            using var document = System.Text.Json.JsonDocument.Parse(
+                Convert.FromBase64String(string.Concat(RoundTripSamples)));
+            return [.. document.RootElement.GetProperty(model).EnumerateArray().Select(sample => sample.GetString()!)];
+        }
+
+        private static System.Text.Json.Nodes.JsonObject ObjectOf(string json) =>
+            System.Text.Json.Nodes.JsonNode.Parse(json)!.AsObject();
+
+        /* One generated model that is a JSON object: its type, how it decodes, its wire names in declared
+         * order, the names whose null it writes and its required properties that have a default. */
+        private sealed record ObjectModel(
+            Type Type,
+            Func<string, object?> Decode,
+            string[] Declared,
+            string[] Nulls,
+            (string Wire, string Name)[] Defaults);
+
+        private List<ObjectModel> ObjectModels()
+        {
+            return
+            [
+{{#csObjectModels}}
+                new ObjectModel(
+                    typeof(global::{{packageName}}.Models.{{classname}}),
+                    json => _serializer.Deserialize<global::{{packageName}}.Models.{{classname}}>(json),
+                    [{{#declared}}"{{{wire}}}", {{/declared}}],
+                    [{{#nulls}}"{{{wire}}}", {{/nulls}}],
+                    [{{#defaults}}("{{{wire}}}", "{{{name}}}"), {{/defaults}}]),
+{{/csObjectModels}}
+            ];
+        }
+
+        [Fact(DisplayName = "an explicit null for a required property with a default is refused")]
+        public void AnExplicitNullForARequiredPropertyWithADefaultIsRefused()
+        {
+            foreach (ObjectModel model in ObjectModels().Where(candidate => !candidate.Type.IsAbstract))
+            {
+                foreach (var (wire, name) in model.Defaults)
+                {
+                    var withNull = ObjectOf(SamplesOf(model.Type.Name)[0]);
+                    withNull[wire] = null;
+                    var ex = Assert.Throws<SerializationException>(() => model.Decode(withNull.ToJsonString()));
+                    Assert.StartsWith("Failed to deserialize JSON: ", ex.Message, StringComparison.Ordinal);
+
+                    withNull.Remove(wire);
+                    var property = model.Type.GetProperty(name)!;
+                    object expected = property.GetValue(Activator.CreateInstance(model.Type, nonPublic: true))!;
+                    Assert.NotNull(expected);
+                    Assert.True(
+                        ObjectSerializer.StructuralEquals(expected, property.GetValue(model.Decode(withNull.ToJsonString()))),
+                        $"{model.Type.Name}.{name}");
+                }
+            }
+        }
+
+        [Fact(DisplayName = "a JSON value that is not an object is refused for a model")]
+        public void AJsonValueThatIsNotAnObjectIsRefusedForAModel()
+        {
+            var models = new List<(string Name, Func<string, object?> Decode)>
+            {
+{{#csClosedModels}}
+                ("{{classname}}", json => _serializer.Deserialize<global::{{packageName}}.Models.{{classname}}>(json)),
+{{/csClosedModels}}
+            };
+            (string Text, string Type)[] documents =
+                [("[1,2]", "array"), ("\"text\"", "string"), ("12", "number"), ("true", "boolean")];
+            foreach (var (name, decode) in models)
+            {
+                foreach (var (text, type) in documents)
+                {
+                    var ex = Assert.Throws<SerializationException>(() => decode(text));
+                    Assert.Equal($"Failed to deserialize JSON: Expected a JSON object for {name}, got {type}", ex.Message);
+                }
+            }
+        }
+
+        [Fact(DisplayName = "a null list or map inside another list or map is refused")]
+        public void ANullListOrMapInsideAnotherListOrMapIsRefused()
+        {
+            Action[] refused =
+            [
+                () => _serializer.Deserialize<Dictionary<string, Dictionary<string, string>>>("{\"outer\":null}"),
+                () => _serializer.Deserialize<Dictionary<string, List<string>>>("{\"outer\":null}"),
+                () => _serializer.Deserialize<List<List<string>>>("[[\"a\"],null]"),
+                () => _serializer.Deserialize<List<Dictionary<string, string>>>("[{\"a\":\"b\"},null]"),
+            ];
+            foreach (Action decode in refused)
+            {
+                var ex = Assert.Throws<SerializationException>(decode);
+                Assert.StartsWith("Failed to deserialize JSON: ", ex.Message, StringComparison.Ordinal);
+            }
+
+            var maps = _serializer.Deserialize<Dictionary<string, Dictionary<string, string>>>("{\"outer\":{}}")!;
+            Assert.Empty(maps["outer"]);
+            Assert.Empty(Assert.Single(_serializer.Deserialize<List<List<string>>>("[[]]")!));
+        }
+
+        [Fact(DisplayName = "a malformed time of day string is refused with a serialization error")]
+        public void AMalformedTimeOfDayStringIsRefusedWithASerializationError()
+        {
+            string[] malformed = ["not a time", "99:99:99", "12:30", "24:00:01", "12:60:00", ""];
+            string[] valid = ["12:30:45", "12:30:45.123"];
+            foreach (string text in malformed)
+            {
+                Assert.Throws<SerializationException>(() => _serializer.Deserialize<TimeOnly>("\"" + text + "\""));
+            }
+            Assert.Equal(new TimeOnly(12, 30, 45), _serializer.Deserialize<TimeOnly>("\"12:30:45\""));
+            Assert.Equal(new TimeOnly(12, 30, 45, 123), _serializer.Deserialize<TimeOnly>("\"12:30:45.123\""));
+
+            foreach (ObjectModel model in ObjectModels())
+            {
+                foreach (var property in model.Type.GetProperties().Where(candidate =>
+                    (Nullable.GetUnderlyingType(candidate.PropertyType) ?? candidate.PropertyType) == typeof(TimeOnly)))
+                {
+                    string wire = property.GetCustomAttributes(typeof(System.Text.Json.Serialization.JsonPropertyNameAttribute), true)
+                        .Cast<System.Text.Json.Serialization.JsonPropertyNameAttribute>().Single().Name;
+                    string With(string text)
+                    {
+                        var sample = ObjectOf(SamplesOf(model.Type.Name)[0]);
+                        sample[wire] = text;
+                        return sample.ToJsonString();
+                    }
+                    foreach (string text in malformed)
+                    {
+                        var ex = Assert.Throws<SerializationException>(() => model.Decode(With(text)));
+                        Assert.StartsWith("Failed to deserialize JSON: ", ex.Message, StringComparison.Ordinal);
+                    }
+                    foreach (string text in valid)
+                    {
+                        Assert.Equal(
+                            TimeOnly.Parse(text, CultureInfo.InvariantCulture), property.GetValue(model.Decode(With(text))));
+                    }
+                }
+            }
+        }
+
+        [Fact(DisplayName = "a property written as null keeps its declared place in the JSON")]
+        public void APropertyWrittenAsNullKeepsItsDeclaredPlaceInTheJson()
+        {
+            foreach (ObjectModel model in ObjectModels())
+            {
+                bool open = model.Type.GetProperty("AdditionalProperties") is not null
+                    && !model.Declared.Contains("extra");
+                foreach (string wire in model.Nulls.Where(name => name != model.Declared[^1]))
+                {
+                    var sample = ObjectOf(SamplesOf(model.Type.Name)[0]);
+                    foreach (string added in sample.Select(entry => entry.Key).Except(model.Declared).ToList())
+                    {
+                        sample.Remove(added);
+                    }
+                    sample[wire] = null;
+                    List<string> expected = [.. model.Declared.Where(sample.ContainsKey)];
+                    if (open && TakesNumber(model, sample))
+                    {
+                        sample["extra"] = 1;
+                        expected.Add("extra");
+                    }
+
+                    using var written = System.Text.Json.JsonDocument.Parse(
+                        _serializer.Serialize(model.Decode(sample.ToJsonString())));
+
+                    Assert.Equal(expected, written.RootElement.EnumerateObject().Select(entry => entry.Name));
+                    Assert.Equal(
+                        System.Text.Json.JsonValueKind.Null, written.RootElement.GetProperty(wire).ValueKind);
+                }
+            }
+        }
+
+        /* Whether the schema of the additional properties of a model accepts the number 1. */
+        private static bool TakesNumber(ObjectModel model, System.Text.Json.Nodes.JsonObject sample)
+        {
+            var probe = ObjectOf(sample.ToJsonString());
+            probe["extra"] = 1;
+            try
+            {
+                return model.Decode(probe.ToJsonString()) is not null;
+            }
+            catch (SerializationException)
+            {
+                return false;
+            }
+        }
+
+        [Fact(DisplayName = "serializing a non finite number raises a serialization error")]
+        public void SerializingANonFiniteNumberRaisesASerializationError()
+        {
+            foreach (double value in new[] { double.NaN, double.PositiveInfinity, double.NegativeInfinity })
+            {
+                List<object> payloads =
+                [
+                    new Dictionary<string, object> { ["value"] = value },
+                    new List<object> { 1, value },
+                    new Dictionary<string, object> { ["outer"] = new Dictionary<string, object> { ["inner"] = value } },
+                    new HashSet<double> { 1, value },
+                    new Dictionary<string, double> { ["val"] = value },
+                    new PhotoMetadataLocation { Lat = value, Lng = 0 },
+                ];
+                foreach (ObjectModel model in ObjectModels().Where(candidate => !candidate.Type.IsAbstract))
+                {
+                    foreach (var property in model.Type.GetProperties().Where(candidate =>
+                        candidate.PropertyType == typeof(object)
+                        || candidate.PropertyType == typeof(Dictionary<string, object>)))
+                    {
+                        object owner = model.Decode(SamplesOf(model.Type.Name)[0])!;
+                        Dictionary<string, object> held = new() { ["extra"] = value };
+                        if (property.CanWrite)
+                        {
+                            property.SetValue(owner, held);
+                        }
+                        else if (property.GetValue(owner) is Dictionary<string, object> open)
+                        {
+                            open["extra"] = value;
+                        }
+                        else
+                        {
+                            continue;
+                        }
+                        payloads.Add(owner);
+                    }
+                }
+                foreach (object payload in payloads)
+                {
+                    var ex = Assert.Throws<SerializationException>(() => _serializer.Serialize(payload));
+                    Assert.StartsWith("Failed to serialize object to JSON: ", ex.Message, StringComparison.Ordinal);
+                    Assert.DoesNotContain("null", ex.Message, StringComparison.Ordinal);
+                }
+            }
+        }
+
+        private sealed class RecordingClient : IApiClient
+        {
+            public int Requests { get; private set; }
+
+            public {{builtin.Task}}<ApiHttpResponse> SendRequestAsync(
+                string method, {{builtin.Uri}} url, Dictionary<string, string> headers, object? body)
+            {
+                Requests++;
+                return {{builtin.Task}}.FromResult(new ApiHttpResponse(200, "{}", ResponseHeaders.Empty));
+            }
+        }
+
+        private sealed class BodyApi(IApiClient client) : {{packageName}}.Api.BaseApi(client, new Configuration("http://localhost"))
+        {
+            public {{builtin.Task}}<ApiResult<object>> SendAsync(object body) =>
+                InvokeApiForResultAsync<object>(
+                    "POST", "/items", [], [], body, ["application/json"], "application/json", typeof(object));
+        }
+
+        [Fact(DisplayName = "writing a union that holds none of its variants is refused naming the union")]
+        public async {{builtin.Task}} WritingAUnionThatHoldsNoneOfItsVariantsIsRefusedNamingTheUnion()
+        {
+            var unions = new List<(Type Type, Func<string, object?> Decode)>
+            {
+{{#csOpenUnions}}
+                (typeof(global::{{packageName}}.Models.{{classname}}), json => _serializer.Deserialize<global::{{packageName}}.Models.{{classname}}>(json)),
+{{/csOpenUnions}}
+            };
+            (object Value, string Json)[] candidates = [(true, "true"), (12L, "12"), ("text", "\"text\"")];
+            foreach (var (type, decode) in unions)
+            {
+                bool Refuses(string json)
+                {
+                    try
+                    {
+                        _ = decode(json);
+                        return false;
+                    }
+                    catch (SerializationException)
+                    {
+                        return true;
+                    }
+                }
+                object? wrong = candidates.Where(candidate => Refuses(candidate.Json)).Select(candidate => candidate.Value).FirstOrDefault();
+                if (wrong is null)
+                {
+                    continue;
+                }
+                List<object> wrapped = [Activator.CreateInstance(type, wrong)!];
+                if (type.GetProperty("MatchedInstances") is { } held)
+                {
+                    object valid = ((IReadOnlyList<object>)held.GetValue(decode(SamplesOf(type.Name)[0]))!)[0];
+                    wrapped.Add(type.GetConstructor([typeof(IReadOnlyList<object>)])!
+                        .Invoke([new List<object> { valid, wrong }]));
+                }
+                foreach (object union in wrapped)
+                {
+                    string expected = type.Name + " holds a value that is not one of its variants";
+                    var written = Assert.Throws<SerializationException>(() => _serializer.Serialize(union));
+                    Assert.Contains(expected, written.Message, StringComparison.Ordinal);
+
+                    var client = new RecordingClient();
+                    var sent = await Assert.ThrowsAsync<SerializationException>(() => new BodyApi(client).SendAsync(union));
+                    Assert.Contains(expected, sent.Message, StringComparison.Ordinal);
+                    Assert.Equal(0, client.Requests);
+                }
+            }
+        }
     }
 
     /* The Native AOT publish of the SDK has no reflection, which a test run on the JIT hides: the
@@ -5383,16 +5670,6 @@ public static class ObjectSerializerTest
             var vault = new BinaryVault { Seal = [0x00, 0xFF] };
 
             Assert.Equal("[{\"seal\":\"AP8=\"}]", _serializer.Serialize(new List<BinaryVault> { vault }));
-        }
-
-        [Fact(DisplayName = "serializing a non finite number raises a serialization error")]
-        public void SerializingANonFiniteNumberRaisesASerializationError()
-        {
-            foreach (double value in new[] { double.PositiveInfinity, double.NegativeInfinity, double.NaN })
-            {
-                Assert.Throws<SerializationException>(() => _serializer.Serialize(new Dictionary<string, double> { ["val"] = value }));
-                Assert.Throws<SerializationException>(() => _serializer.Serialize(new PhotoMetadataLocation { Lat = value, Lng = 0 }));
-            }
         }
 
         [Fact(DisplayName = "building a model in code keeps its other values unchanged when one value has a wrong type or is unknown")]

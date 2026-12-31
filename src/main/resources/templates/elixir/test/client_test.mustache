@@ -874,6 +874,34 @@ defmodule {{moduleName}}.ClientTest do
     assert Req.Request.get_header(bodiless, "content-type") == []
   end
 
+  test "the request method keeps null members and strings of its body as given" do
+    # A string whose key is the wire name of a decimal property stays a string too.
+    {:ok, modules} = :application.get_key(Application.get_application({{moduleName}}), :modules)
+
+    decimal =
+      modules
+      |> Enum.filter(&(Code.ensure_loaded?(&1) and function_exported?(&1, :openapi_types, 0)))
+      |> Enum.find_value(fn module ->
+        Enum.find_value(module.openapi_types(), fn {field, type} ->
+          name = module.attribute_map()[field]
+          if type in ["Decimal", "Decimal.t()", "DecimalString"] and name > "f", do: name
+        end)
+      end)
+
+    body = %{"a" => nil, "b" => %{"c" => nil, "d" => 1}, "e" => [nil, 1], "f" => "12"}
+    text = ~s({"a":null,"b":{"c":null,"d":1},"e":[null,1],"f":"12")
+    body = if decimal, do: Map.put(body, decimal, "12"), else: body
+    text = if decimal, do: ~s(#{text},"#{decimal}":"12"}), else: text <> "}"
+
+    client = request_client([{200, [], ""}])
+    assert {:ok, _result} = {{moduleName}}.{{clientClassName}}.request(client, :post, "/items", nil, nil, body)
+
+    assert [request] = attempts()
+    assert Req.Request.get_header(request, "content-type") == ["application/json"]
+    assert IO.iodata_to_binary(request.body) == text
+    assert {{moduleName}}.ObjectSerializer.serialize(body) == text
+  end
+
   test "the request method applies the authenticator, the default headers and the retries of the client as a documented call does, and a header it is given wins over a default header" do
     unavailable = {503, [{"retry-after", "0"}], ""}
     defaults = %{"X-Default" => "d", "X-Both" => "default"}

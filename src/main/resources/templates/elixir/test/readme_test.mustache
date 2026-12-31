@@ -298,11 +298,24 @@ defmodule {{moduleName}}.ReadmeTest do
     assert example =~ "{{moduleName}}.Api.AdoptionsApi.create_adoption(client.adoptions, adoption"
   end
 
-  test "the error handling example ends with the base error arm." do
-    arms = Regex.scan(~r/^      (\{:(?:ok|error),[^\n]*) ->$/m, error_handling_fence()) |> Enum.map(fn [_, arm] -> arm end)
+  test "the error handling example has five arms and ends with the root error" do
+    example = error_handling_fence()
+    labels = ["Not found: ", "Client error ", "Server error: ", "API error", "SDK error: "]
 
+    for label <- labels do
+      assert length(String.split(example, label)) == 2, "#{label} occurs exactly once"
+    end
+
+    positions = Enum.map(labels, fn label -> elem(:binary.match(example, label), 0) end)
+    assert positions == Enum.sort(positions)
+
+    for old_arm <- ["SerializationException", "OAuth2ServerException", "OAuth2TokenException"] do
+      refute example =~ old_arm
+    end
+
+    arms = Regex.scan(~r/^      (\{:(?:ok|error),[^\n]*) ->$/m, example) |> Enum.map(fn [_, arm] -> arm end)
     assert List.last(arms) == "{:error, e}"
-    assert error_handling_fence() =~ "{{moduleName}}.Errors.OpenAPIException.open_api_error?(e)"
+    assert example =~ "{{moduleName}}.Errors.{{rootErrorClassName}}.{{errorPrefixSnake}}_error?(e)"
   end
 
   test "the error handling example leaves no undefined variable." do

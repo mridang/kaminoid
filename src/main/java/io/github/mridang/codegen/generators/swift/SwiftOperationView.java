@@ -89,6 +89,19 @@ public final class SwiftOperationView {
         return items(arguments, argument -> argument::get);
     }
 
+    /** The declaration of each argument of the full signature, its name and its type. */
+    List<String> parameterTexts() {
+        final Object call = operation.vendorExtensions.get("decided");
+        final List<String> texts = new ArrayList<>();
+        for (final DecidedOperationView.Argument argument
+                : ((DecidedOperationView) Objects.requireNonNull(call)).callSignature()) {
+            if (argument.get("decidedSlot") instanceof DecidedArgumentSlot slot) {
+                texts.add(Objects.toString(slot.slotText().get("parameter"), ""));
+            }
+        }
+        return texts;
+    }
+
     /** What separates the signature from an argument that follows it: nothing when it is empty. */
     public String afterSignature() {
         return signature().isEmpty() ? "" : SEPARATOR;

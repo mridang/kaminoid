@@ -654,12 +654,13 @@ class BetterKotlinCodegenTest {
         assertTrue(properties.contains("\norg.gradle.daemon=false\n"));
     }
 
-    /* A wrapper that retained several variants is written whole by its own serializer; unwrapping it keeps one variant and drops the rest. */
+    /* A union is written whole by its own serializer; unwrapping it first drops all but one retained variant and skips the check of the held value. */
     @Test
     void aWrapperThatRetainedSeveralVariantsIsNotUnwrappedBeforeItIsWritten() throws IOException {
         final String template = Files.readString(Path.of("src/main/resources/templates/kotlin/object_serializer.mustache"));
         assertTrue(template.contains("getMatchedInstances"));
-        assertTrue(template.contains("val unwrapped = if (retainsSeveralVariants(obj)) obj else try {"));
+        assertTrue(template.contains("json.encodeToString(modelSerializer, obj)"));
+        assertFalse(template.contains("obj::class.java.getMethod(\"getActualInstance\")"));
         assertTrue(template.contains("if (retainsSeveralVariants(value)) value else try {"));
     }
 

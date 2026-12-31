@@ -852,6 +852,28 @@ class ClientTest {
     }
 
     @Test
+    @DisplayName("the request method keeps null members and strings of its body as given")
+    fun theRequestMethodKeepsNullMembersAndStringsOfItsBodyAsGiven() {
+        // `pricePerKg` is a decimal property of the document; a string under that name stays a string.
+        val body = mapOf(
+            "a" to null,
+            "b" to mapOf("c" to null, "d" to 1),
+            "e" to listOf(null, 1),
+            "f" to "12",
+            "pricePerKg" to "12",
+        )
+        val expected = """{"a":null,"b":{"c":null,"d":1},"e":[null,1],"f":"12","pricePerKg":"12"}"""
+        val sent = mutableListOf<Sent>()
+        val client = requestClient(sent)
+
+        runBlocking { client.request("POST", "/items", body = body) }
+
+        assertEquals("application/json", sent.single().contentType)
+        assertEquals(expected, sent.single().body)
+        assertEquals(expected, ObjectSerializer().serialize(body))
+    }
+
+    @Test
     @DisplayName("the request method refuses an unknown HTTP method and a path that neither starts with a slash nor is an absolute URL before any request with the canonical message")
     fun theRequestMethodRefusesAnUnknownHttpMethodAndAPathThatNeitherStartsWithASlashNorIsAnAbsoluteUrlBeforeAnyRequestWithTheCanonicalMessage() {
         val sent = mutableListOf<Sent>()

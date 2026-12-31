@@ -788,6 +788,26 @@ public final class GoOperationView {
     }
 
     /**
+     * The request body the call refuses when it is nil: its argument name, the name the error gives it and its
+     * position among the arguments. Empty when the body is absent, optional, nullable or a form.
+     */
+    public List<Map<String, Object>> requiredBodies() {
+        final org.openapitools.codegen.CodegenParameter body = op.bodyParam;
+        if (body == null || !body.required || body.isNullable || decided().opFormFields() || op.getHasFormParams()) {
+            return List.of();
+        }
+        int position = 0;
+        for (final Map<?, ?> argument : signature()) {
+            if (body.paramName.equals(argument.get("paramName"))) {
+                break;
+            }
+            position++;
+        }
+        return List.of(Map.of("argName", body.paramName, "position", position,
+                "missingName", Objects.toString(body.vendorExtensions.get("missingName"), body.paramName)));
+    }
+
+    /**
      * The ordered multipart body (D287) for the prelude: its argument name, the Go expression of each leading
      * position's encoding and of the later positions'. Empty when the body is not ordered.
      */

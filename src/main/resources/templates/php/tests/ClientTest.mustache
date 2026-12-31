@@ -1348,3 +1348,65 @@ test('the generated server list cannot be changed after creation', function (): 
 
     expect(Servers::all())->toEqual($servers);
 });
+
+test('the request method keeps null members and strings of its body as given', function (): void {
+    $body = ['a' => null, 'b' => ['c' => null, 'd' => 1], 'e' => [null, 1], 'f' => '12'];
+    $text = '{"a":null,"b":{"c":null,"d":1},"e":[null,1],"f":"12"}';
+    $rows = [[$body, $text]];
+    /* A string under the wire name of a decimal property stays a string. */
+    foreach ([
+{{#phpSupport.roundTripClasses}}
+        \{{modelPackage}}\{{.}}::class,
+{{/phpSupport.roundTripClasses}}
+    ] as $class) {
+        foreach ((new \ReflectionClass($class))->getProperties(\ReflectionProperty::IS_PUBLIC) as $property) {
+            if (ltrim((string) $property->getType(), '?') === \Brick\Math\BigDecimal::class) {
+                $named = $body + [\{{invokerPackage}}\ObjectSerializer::wireNameOf($property) => '12'];
+                ksort($named, SORT_STRING);
+                $rows[1] ??= [$named, (string) json_encode($named)];
+            }
+        }
+    }
+
+    foreach ($rows as [$given, $expected]) {
+        $server = requestEchoServer();
+        $client = new {{clientClassName}}(new BearerAuthenticator($server->url(''), 'test-token'));
+        $client->request('POST', '/items', null, null, $given);
+
+        expect($server->hits())->toBe(1);
+        expect($server->header('Content-Type'))->toBe('application/json');
+        expect($server->body())->toBe($expected);
+        expect(\{{invokerPackage}}\ObjectSerializer::serialize($given))->toBe($expected);
+    }
+});
+
+test('the error handling example has five arms and ends with the root error', function (): void {
+    $skills = (string) file_get_contents(dirname(__DIR__) . '/SKILLS.md');
+    $start = strpos($skills, "\n## Error Handling\n");
+    assert(is_int($start));
+    expect(preg_match('/^```php[^\n]*\n(.*?)^```$/ms', substr($skills, $start), $fence))->toBe(1);
+    $example = $fence[1] ?? '';
+
+    $position = -1;
+    foreach (['Not found: ', 'Client error ', 'Server error: ', 'API error', 'SDK error: '] as $label) {
+        expect(substr_count($example, $label))->toBe(1, $label);
+        $found = (int) strpos($example, $label);
+        expect($found)->toBeGreaterThan($position, $label);
+        $position = $found;
+    }
+    preg_match_all('/catch \((\w+) \$\w+\)/', $example, $arms);
+    expect($arms[1])->toBe(['NotFoundException', 'ClientException', 'ServerException', 'ApiException', '{{rootErrorClassName}}']);
+    foreach (['SerializationException', 'OAuth2ServerException', 'OAuth2TokenException'] as $sibling) {
+        expect($example)->not->toContain($sibling);
+    }
+});
+
+test('the internal helper types are hidden from the public documentation', function (): void {
+    foreach ([
+        \{{invokerPackage}}\HeaderSelector::class,
+        \{{invokerPackage}}\ValueSerializer::class,
+        \{{invokerPackage}}\EventStream::class,
+    ] as $helper) {
+        expect((string) (new \ReflectionClass($helper))->getDocComment())->toContain('@internal');
+    }
+});

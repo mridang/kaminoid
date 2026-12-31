@@ -2107,9 +2107,13 @@ class DefaultApiClientUnitTest {
   @DisplayName("a malformed ca certificate block is rejected when the client is built")
   void aMalformedCaCertificateBlockIsRejectedWhenTheClientIsBuilt() throws Exception {
     String[][] malformed = {
+      {"not-base64", "-----BEGIN CERTIFICATE-----\n!!!not base64!!!\n-----END CERTIFICATE-----\n"},
       {"bad-der", "-----BEGIN CERTIFICATE-----\naGVsbG8=\n-----END CERTIFICATE-----\n"},
       {"not-x509", "-----BEGIN CERTIFICATE-----\nMAA=\n-----END CERTIFICATE-----\n"},
       {"no-end", "-----BEGIN CERTIFICATE-----\nMIIB\n"},
+      {"good-then-bad", testCa() + "-----BEGIN CERTIFICATE-----\naGVsbG8=\n-----END CERTIFICATE-----\n"},
+      {"bad-then-good", "-----BEGIN CERTIFICATE-----\naGVsbG8=\n-----END CERTIFICATE-----\n" + testCa()},
+      {"no-block", "not a certificate"},
     };
     for (String[] block : malformed) {
       java.io.File file = java.io.File.createTempFile("malformed-ca-" + block[0], ".pem");
@@ -2119,10 +2123,35 @@ class DefaultApiClientUnitTest {
           TransportOptions.builder().caCertPath(file.getAbsolutePath()).build();
       IllegalArgumentException ex =
           assertThrows(IllegalArgumentException.class, () -> new DefaultApiClient(transport));
-      assertTrue(
-          ex.getMessage().startsWith("failed to parse CA certificate from \"" + file.getAbsolutePath() + "\""),
-          ex.getMessage());
+      String start = "failed to parse CA certificate from \"" + file.getAbsolutePath() + "\": ";
+      assertTrue(ex.getMessage().startsWith(start), block[0] + ": " + ex.getMessage());
+      String reason = ex.getMessage().substring(start.length());
+      assertFalse(reason.isBlank(), block[0]);
+      assertEquals("no-block".equals(block[0]), "no PEM blocks found".equals(reason), block[0] + ": " + reason);
     }
+  }
+
+  /** The CA of the TLS fixtures, a valid certificate. */
+  private static String testCa() throws IOException {
+    return java.nio.file.Files.readString(java.nio.file.Path.of("/app/src/test/resources/certs/ca.pem"));
+  }
+
+  @Test
+  @DisplayName("a CA certificate file that holds only a private key is refused")
+  void aCaCertificateFileThatHoldsOnlyAPrivateKeyIsRefused() throws Exception {
+    java.io.File file = java.io.File.createTempFile("key-only", ".pem");
+    file.deleteOnExit();
+    String label = "PRIVATE" + " KEY-----\n";
+    java.nio.file.Files.writeString(
+        file.toPath(), "-----BEGIN " + label + "aGVsbG8=\n" + "-----END " + label);
+    TransportOptions transport =
+        TransportOptions.builder().caCertPath(file.getAbsolutePath()).build();
+    IllegalArgumentException ex =
+        assertThrows(IllegalArgumentException.class, () -> new DefaultApiClient(transport));
+    assertEquals(
+        "failed to parse CA certificate from \"" + file.getAbsolutePath()
+            + "\": no X.509 certificate found in a PEM block",
+        ex.getMessage());
   }
 
   @Test
@@ -3029,34 +3058,6 @@ class DefaultApiClientUnitTest {
   }
 
   @Test
-  @DisplayName("a redirect whose location is absent, empty or unparseable comes back as the redirect response")
-  void aRedirectWhoseLocationIsAbsentEmptyOrUnparseableComesBackAsTheRedirectResponse() throws Exception {
-    java.util.concurrent.atomic.AtomicInteger hops = new java.util.concurrent.atomic.AtomicInteger();
-    HttpContext mounted =
-        mount(
-            exchange -> {
-              hops.incrementAndGet();
-              byte[] body = "{\"redirect\":\"empty\"}".getBytes(StandardCharsets.UTF_8);
-              exchange.getResponseHeaders().add("Location", "");
-              exchange.getResponseHeaders().add("Content-Type", "application/json");
-              exchange.sendResponseHeaders(302, body.length);
-              try (OutputStream os = exchange.getResponseBody()) {
-                os.write(body);
-              }
-            });
-    try {
-      TransportOptions transport = TransportOptions.builder().followRedirects(true).build();
-      DefaultApiClient client = new DefaultApiClient(transport);
-      ApiHttpResponse response = client.sendRequest("GET", urlOf(mounted), Map.of(), null);
-      assertEquals(302, response.statusCode());
-      assertEquals("{\"redirect\":\"empty\"}", response.body());
-      assertEquals(1, hops.get(), "an empty Location must not be followed");
-    } finally {
-      unmount(mounted);
-    }
-  }
-
-  @Test
   @DisplayName("a Location holding only a query keeps the redirected path and replaces its query")
   void locationHoldingOnlyAQueryKeepsTheRedirectedPathAndReplacesItsQuery() throws Exception {
     // RFC 3986 section 5.2: a query-only reference swaps the query and keeps the
@@ -3558,17 +3559,6 @@ class DefaultApiClientUnitTest {
         client.sendRequest("GET", baseUrl + "/content-encoding-gzip", Map.of(), null);
     assertEquals(200, response.statusCode());
     assertEquals("{\"ok\":true}", response.body());
-  }
-
-  @Test
-  @DisplayName("a decoded body drops the Content-Encoding and Content-Length headers")
-  void decodedBodyDropsTheContentEncodingAndContentLengthHeaders() throws Exception {
-    DefaultApiClient client = new DefaultApiClient();
-    ApiHttpResponse response =
-        client.sendRequest("GET", baseUrl + "/content-encoding-gzip", Map.of(), null);
-    assertEquals(200, response.statusCode());
-    assertFalse(response.headers().firstValue("content-encoding").orElse(null) != null);
-    assertFalse(response.headers().firstValue("content-length").orElse(null) != null);
   }
 
   @Test
@@ -5812,6 +5802,27 @@ class DefaultApiClientUnitTest {
   }
 
   @Test
+  @DisplayName("the injected clock is honoured when it moves while a request is in flight")
+  void theInjectedClockIsHonouredWhenItMovesWhileARequestIsInFlight() throws Exception {
+    ManualClock clock = new ManualClock();
+    try (RawServer server =
+        RawServer.serve(
+            (self, socket, hit, head) -> {
+              /* The clock moves 4.3 s of the 5 s timeout while the request is in flight, so the
+               * answer arrives on the clock's time and the call completes, however little wall time passed. */
+              clock.advance(java.time.Duration.ofMillis(4300));
+              rawHead(socket, 200, "Content-Length: 0");
+            })) {
+      DefaultApiClient client =
+          new DefaultApiClient(
+              TransportOptions.builder().clock(clock).timeout(5000).jitter(false).build());
+      ApiHttpResponse response = client.sendRequest("GET", server.url("/x"), Map.of(), null);
+      assertEquals(200, response.statusCode());
+      assertEquals(1, server.hits.get());
+    }
+  }
+
+  @Test
   @DisplayName("a server that never answers raises the network timeout error")
   void serverThatNeverAnswersRaisesTheNetworkTimeoutError() throws Exception {
     try (RawServer server = RawServer.serve((self, socket, hit, head) -> self.awaitRelease())) {
@@ -7723,6 +7734,213 @@ class DefaultApiClientUnitTest {
     @Override
     public void close() throws IOException {
       socket.close();
+    }
+  }
+
+  @Test
+  @DisplayName("a redirect without a usable Location comes back as the redirect response")
+  void aRedirectWithoutAUsableLocationComesBackAsTheRedirectResponse() throws Exception {
+    String body = "{\"redirect\":\"empty\"}";
+    for (int status : new int[] {301, 302, 303, 307, 308}) {
+      for (String location : new String[] {null, "Location: ", "Location: http://["}) {
+        try (RawServer server =
+                RawServer.serve(
+                    (self, socket, hit, head) -> {
+                      List<String> headers =
+                          new java.util.ArrayList<>(
+                              List.of("Content-Type: application/json", "Content-Length: " + body.length()));
+                      if (location != null) {
+                        headers.add(location);
+                      }
+                      rawHead(socket, status, headers.toArray(new String[0]));
+                      socket.getOutputStream().write(body.getBytes(StandardCharsets.UTF_8));
+                    });
+            DefaultApiClient client =
+                new DefaultApiClient(
+                    TransportOptions.builder().followRedirects(true).maxRetries(0).build())) {
+          ApiHttpResponse response = client.sendRequest("GET", server.url("/items"), Map.of(), null);
+          String row = status + " " + location;
+          assertEquals(status, response.statusCode(), row);
+          assertEquals(body, response.body(), row);
+          assertEquals(1, server.hits.get(), row);
+        }
+      }
+    }
+  }
+
+  @Test
+  @DisplayName("a decoded body drops the Content-Encoding and Content-Length headers")
+  void decodedBodyDropsTheContentEncodingAndContentLengthHeaders() throws Exception {
+    byte[] packed = gzipMember("{\"ok\":true}");
+    try (RawServer server =
+            RawServer.serve(
+                (self, socket, hit, head) -> {
+                  rawHead(socket, 200, "Content-Type: application/json", "Content-Encoding: gzip",
+                      "Content-Length: " + packed.length);
+                  socket.getOutputStream().write(packed);
+                });
+        DefaultApiClient client = new DefaultApiClient()) {
+      ApiHttpResponse buffered = client.sendRequest("GET", server.url("/items"), Map.of(), null);
+      assertEquals(200, buffered.statusCode());
+      assertEquals("{\"ok\":true}", buffered.body());
+      try (ApiStreamResponse streamed =
+          client.sendStreaming("GET", server.url("/items"), Map.of(), null, null, null, null)) {
+        assertEquals("{\"ok\":true}", text(streamed.body().readAllBytes()));
+        for (ApiHttpResponse.ResponseHeaders headers : List.of(buffered.headers(), streamed.headers())) {
+          assertTrue(headers.firstValue("content-encoding").isEmpty());
+          assertTrue(headers.firstValue("content-length").isEmpty());
+          assertEquals("application/json", headers.firstValue("content-type").orElse(null));
+        }
+      }
+    }
+  }
+
+  private static byte[] gzipMember(String text) throws IOException {
+    java.io.ByteArrayOutputStream packed = new java.io.ByteArrayOutputStream();
+    try (java.util.zip.GZIPOutputStream gzip = new java.util.zip.GZIPOutputStream(packed)) {
+      gzip.write(text.getBytes(StandardCharsets.UTF_8));
+    }
+    return packed.toByteArray();
+  }
+
+  @Test
+  @DisplayName("a gzip body of several members is decoded to the content of all")
+  void aGzipBodyOfSeveralMembersIsDecodedToTheContentOfAll() throws Exception {
+    byte[] first = gzipMember("first ");
+    byte[] second = gzipMember("second");
+    byte[] whole = java.util.Arrays.copyOf(first, first.length + second.length);
+    System.arraycopy(second, 0, whole, first.length, second.length);
+    for (int cut : new int[] {whole.length, first.length, first.length + 1}) {
+      try (RawServer server =
+              RawServer.serve(
+                  (self, socket, hit, head) -> {
+                    socket.setTcpNoDelay(true);
+                    rawHead(socket, 200, "Content-Type: text/plain", "Content-Encoding: gzip",
+                        "Content-Length: " + whole.length);
+                    socket.getOutputStream().write(whole, 0, cut);
+                    socket.getOutputStream().flush();
+                    if (cut < whole.length) {
+                      Thread.sleep(100);
+                      socket.getOutputStream().write(whole, cut, whole.length - cut);
+                      socket.getOutputStream().flush();
+                    }
+                  });
+          DefaultApiClient plain = new DefaultApiClient();
+          DefaultApiClient capped =
+              new DefaultApiClient(TransportOptions.builder().maxResponseBytes(1000L).build())) {
+        assertEquals("first second", plain.sendRequest("GET", server.url("/items"), Map.of(), null).body());
+        assertEquals("first second", capped.sendRequest("GET", server.url("/items"), Map.of(), null).body());
+        try (ApiStreamResponse streamed =
+            plain.sendStreaming("GET", server.url("/items"), Map.of(), null, null, null, null)) {
+          assertEquals("first second", text(streamed.body().readAllBytes()));
+        }
+        if (cut == whole.length) {
+          try (DefaultApiClient small =
+              new DefaultApiClient(TransportOptions.builder().maxResponseBytes(8L).build())) {
+            var tooLarge =
+                assertThrows(
+                    {{invokerPackage}}.errors.ResponseTooLargeException.class,
+                    () -> small.sendRequest("GET", server.url("/items"), Map.of(), null));
+            assertEquals(200, tooLarge.getStatusCode());
+          }
+        }
+      }
+    }
+  }
+
+  @Test
+  @DisplayName("a stalled TLS handshake fails at the call timeout and not earlier")
+  void aStalledTlsHandshakeFailsAtTheCallTimeoutAndNotEarlier() throws Exception {
+    var connections = new java.util.concurrent.atomic.AtomicInteger();
+    try (java.net.ServerSocket listener =
+            new java.net.ServerSocket(0, 50, java.net.InetAddress.getLoopbackAddress());
+        DefaultApiClient client =
+            new DefaultApiClient(TransportOptions.builder().timeout(12000).maxRetries(0).build())) {
+      Thread.ofVirtual()
+          .start(
+              () -> {
+                while (!listener.isClosed()) {
+                  try {
+                    java.net.Socket socket = listener.accept();
+                    connections.incrementAndGet();
+                    Thread.ofVirtual()
+                        .start(
+                            () -> {
+                              try (socket) {
+                                socket.getInputStream().transferTo(OutputStream.nullOutputStream());
+                              } catch (IOException dropped) {
+                                /* the client gave up, which ends the script */
+                              }
+                            });
+                  } catch (IOException closed) {
+                    return;
+                  }
+                }
+              });
+      long started = System.nanoTime();
+      var timedOut =
+          assertThrows(
+              {{invokerPackage}}.errors.NetworkTimeoutException.class,
+              () -> client.sendRequest(
+                  "GET", "https://127.0.0.1:" + listener.getLocalPort() + "/items", Map.of(), null));
+      long millis = (System.nanoTime() - started) / 1_000_000;
+      assertEquals(0, timedOut.getStatusCode());
+      assertEquals("Request timed out after 12000 ms", timedOut.getMessage());
+      assertTrue(millis >= 12000 && millis < 20000, "took " + millis + " ms");
+      assertEquals(1, connections.get());
+    }
+  }
+
+  @Test
+  @DisplayName("a buffered call whose headers never arrive times out on the injected clock")
+  void aBufferedCallWhoseHeadersNeverArriveTimesOutOnTheInjectedClock() throws Exception {
+    ManualClock clock = new ManualClock();
+    try (RawServer server =
+            RawServer.serve(
+                (self, socket, hit, head) -> {
+                  clock.advance(java.time.Duration.ofMinutes(1));
+                  self.awaitRelease();
+                });
+        DefaultApiClient client =
+            new DefaultApiClient(
+                TransportOptions.builder().clock(clock).timeout(60000).maxRetries(0).build())) {
+      long started = System.nanoTime();
+      var timedOut =
+          assertThrows(
+              {{invokerPackage}}.errors.NetworkTimeoutException.class,
+              () -> client.sendRequest("GET", server.url("/items"), Map.of(), null));
+      assertEquals("Request timed out after 60000 ms", timedOut.getMessage());
+      assertEquals(0, timedOut.getStatusCode());
+      assertTrue(System.nanoTime() - started < 10_000_000_000L, "the call must not wait in real time");
+      assertEquals(1, server.hits.get());
+    }
+  }
+
+  @Test
+  @DisplayName("a configured proxy is used on its default port whatever no_proxy says")
+  void aConfiguredProxyIsUsedOnItsDefaultPortWhateverNoProxySays() throws Exception {
+    assertEquals("proxy.invalid:80", DefaultApiClient.proxyAddress("http://proxy.invalid"));
+    assertEquals("proxy.invalid:443", DefaultApiClient.proxyAddress("https://proxy.invalid"));
+    assertEquals("proxy.invalid:80", DefaultApiClient.proxyAddress("http://user:pass@proxy.invalid"));
+    assertEquals("[::1]:80", DefaultApiClient.proxyAddress("http://[::1]"));
+    assertEquals("proxy.invalid:3128", DefaultApiClient.proxyAddress("http://proxy.invalid:3128"));
+
+    String before = System.getProperty("http.nonProxyHosts");
+    System.setProperty("http.nonProxyHosts", "127.0.0.1|localhost");
+    try (RawServer origin = RawServer.serve(DefaultApiClientUnitTest::replyOk);
+        RawServer proxy = RawServer.serve(DefaultApiClientUnitTest::replyOk);
+        DefaultApiClient client =
+            new DefaultApiClient(TransportOptions.builder().proxy(proxy.url("")).build())) {
+      assertEquals(
+          200, client.sendRequest("GET", origin.url("/items"), Map.of(), null).statusCode());
+      assertEquals(1, proxy.hits.get());
+      assertTrue(proxy.heads.get(0).startsWith("GET " + origin.url("/items") + " "), proxy.heads.get(0));
+    } finally {
+      if (before == null) {
+        System.clearProperty("http.nonProxyHosts");
+      } else {
+        System.setProperty("http.nonProxyHosts", before);
+      }
     }
   }
 }

@@ -911,7 +911,10 @@ class ObjectSerializerTest {
         @Test
         @DisplayName("a decode failure of the whole body carries no path and keeps its text")
         void decodeFailureOfTheWholeBodyCarriesNoPathAndKeepsItsText() {
-            assertDecodeError("[1,2]", {{modelPackage}}.Category.class, "");
+            assertEquals(
+                "Failed to deserialize JSON: Expected a JSON object for Category, got array",
+                assertThrowsExactly(SerializationException.class,
+                        () -> serializer.deserialize("[1,2]", {{modelPackage}}.Category.class)).getMessage());
             assertDecodeError(
                 "[[1,2]]",
                 new com.fasterxml.jackson.core.type.TypeReference<List<{{modelPackage}}.Category>>() {}.getType(),
@@ -4091,8 +4094,28 @@ class ObjectSerializerTest {
     @Test
     @DisplayName("a malformed time of day string is refused with a serialization error")
     void aMalformedTimeOfDayStringIsRefusedWithASerializationError() {
-        assertThrows(SerializationException.class,
-                () -> serializer.deserialize("\"not a time\"", java.time.LocalTime.class));
+        for (String text : new String[] {"not a time", "99:99:99", "12:30", "24:00:01", "12:60:00", ""}) {
+            assertDecodeFails("\"" + text + "\"", java.time.LocalTime.class);
+        }
+        for (String text : new String[] {"12:30:45", "12:30:45.123"}) {
+            assertEquals(java.time.LocalTime.parse(text),
+                    serializer.deserialize("\"" + text + "\"", java.time.LocalTime.class));
+        }
+        forEachSample((model, sample) -> {
+            for (java.lang.reflect.Field field : model.getFields()) {
+                com.fasterxml.jackson.annotation.JsonProperty wire = field.getAnnotation(com.fasterxml.jackson.annotation.JsonProperty.class);
+                if (wire == null || field.getType() != java.time.LocalTime.class || !sample.has(wire.value())) {
+                    continue;
+                }
+                for (String text : new String[] {"not a time", "99:99:99", "12:30", "24:00:01", "12:60:00", ""}) {
+                    assertDecodeFails(sample.deepCopy().put(wire.value(), text).toString(), model);
+                }
+                for (String text : new String[] {"12:30:45", "12:30:45.123"}) {
+                    assertNotNull(serializer.deserialize(
+                            sample.deepCopy().put(wire.value(), text).toString(), model));
+                }
+            }
+        });
     }
 
     @Test
@@ -5032,8 +5055,28 @@ class ObjectSerializerTest {
     @Test
     @DisplayName("serializing a non finite number raises a serialization error")
     void serializingANonFiniteNumberRaisesASerializationError() {
-        for (double value : new double[] {Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY}) {
-            assertThrows(SerializationException.class, () -> serializer.serialize(Map.of("val", value)));
+        for (Object value : new Object[] {
+                Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY,
+                Float.NaN, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY}) {
+            List<Object> places = new java.util.ArrayList<>(List.of(
+                    Map.of("value", value), List.of(1, value), Map.of("outer", Map.of("inner", value)),
+                    java.util.Set.of(value)));
+            forEachSample((model, sample) -> {
+                for (java.lang.reflect.Method extra : model.getMethods()) {
+                    if (extra.isAnnotationPresent(com.fasterxml.jackson.annotation.JsonAnyGetter.class)) {
+                        places.add(withExtra(model, sample, value));
+                    }
+                }
+            });
+            for (Object place : places) {
+                if (place == null) {
+                    continue;
+                }
+                SerializationException refused =
+                        assertThrows(SerializationException.class, () -> serializer.serialize(place));
+                assertTrue(refused.getMessage().startsWith("Failed to serialize object to JSON: "),
+                        refused.getMessage());
+            }
         }
         {{modelPackage}}.PhotoMetadataLocation location =
                 {{modelPackage}}.PhotoMetadataLocation.builder().lat(Double.NaN).lng(0.0).build();
@@ -5455,6 +5498,248 @@ class ObjectSerializerTest {
             Map.entry("{{classname}}", {{modelPackage}}.{{classname}}.class){{end}}
 {{/javaFiles.roundTrips}}
     );
+
+    private void assertDecodeFails(String json, java.lang.reflect.Type type) {
+        SerializationException refused = assertThrows(
+                SerializationException.class, () -> serializer.deserialize(json, type), type + " " + json);
+        assertTrue(refused.getMessage().startsWith("Failed to deserialize JSON: "), refused.getMessage());
+    }
+
+    /** Calls the check with each generated model that is read from an object, and its first sample. */
+    private static void forEachSample(
+            java.util.function.BiConsumer<Class<?>, com.fasterxml.jackson.databind.node.ObjectNode> check) {
+        try {
+            var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+            var samples = mapper.readTree(java.util.Base64.getDecoder().decode(String.join("", ROUND_TRIP_SAMPLES)));
+            for (Map.Entry<String, Class<?>> model : ROUND_TRIP_MODELS) {
+                var texts = samples.get(model.getKey());
+                if (texts != null && !texts.isEmpty()
+                        && mapper.readTree(texts.get(0).asText())
+                                instanceof com.fasterxml.jackson.databind.node.ObjectNode sample) {
+                    check.accept(model.getValue(), sample);
+                }
+            }
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
+    /** The model of a sample with the additional property {@code extra}, or null when it takes no such value. */
+    private @javax.annotation.Nullable Object withExtra(
+            Class<?> model, com.fasterxml.jackson.databind.node.ObjectNode sample, Object value) {
+        try {
+            Object built = java.util.Objects.requireNonNull(
+                    serializer.deserialize(sample.toString(), model));
+            Object builder = built.getClass().getMethod("toBuilder").invoke(built);
+            for (java.lang.reflect.Method put : builder.getClass().getMethods()) {
+                if (put.getName().equals("putAdditionalProperty")
+                        && put.getParameterTypes()[1].isInstance(value)) {
+                    put.invoke(builder, "extra", value);
+                    return builder.getClass().getMethod("build").invoke(builder);
+                }
+            }
+            return null;
+        } catch (ReflectiveOperationException e) {
+            return null;
+        }
+    }
+
+    /** The declared wire names of a model, the ones of its parents first. */
+    private static List<String> wireNames(Class<?> model) {
+        List<String> names = new java.util.ArrayList<>();
+        for (Class<?> type = model; type != null; type = type.getSuperclass()) {
+            List<String> own = new java.util.ArrayList<>();
+            for (java.lang.reflect.Field field : type.getDeclaredFields()) {
+                com.fasterxml.jackson.annotation.JsonProperty wire = field.getAnnotation(com.fasterxml.jackson.annotation.JsonProperty.class);
+                if (wire != null) {
+                    own.add(wire.value());
+                }
+            }
+            names.addAll(0, own);
+        }
+        return names;
+    }
+
+    /** The names of the outermost object of a JSON text, in text order. */
+    private static List<String> keysOf(String json) {
+        List<String> keys = new java.util.ArrayList<>();
+        try (var parser = new com.fasterxml.jackson.core.JsonFactory().createParser(json)) {
+            int depth = 0;
+            for (var token = parser.nextToken(); token != null; token = parser.nextToken()) {
+                if (token.isStructStart()) {
+                    depth++;
+                } else if (token.isStructEnd()) {
+                    depth--;
+                } else if (depth == 1 && token == com.fasterxml.jackson.core.JsonToken.FIELD_NAME) {
+                    keys.add(parser.currentName());
+                }
+            }
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+        return keys;
+    }
+
+    @Test
+    @DisplayName("a property written as null keeps its declared place in the JSON")
+    void aPropertyWrittenAsNullKeepsItsDeclaredPlaceInTheJson() {
+        forEachSample((model, sample) -> {
+            List<String> declared = wireNames(model);
+            boolean open = java.util.Arrays.stream(model.getMethods())
+                    .anyMatch(method -> method.isAnnotationPresent(
+                            com.fasterxml.jackson.annotation.JsonAnyGetter.class));
+            for (int i = 0; i < declared.size() - 1; i++) {
+                String name = declared.get(i);
+                if (!sample.has(name)) {
+                    continue;
+                }
+                var document = sample.deepCopy();
+                document.putNull(name);
+                Object built;
+                try {
+                    if (open) {
+                        built = serializer.deserialize(document.deepCopy().put("extra", 1).toString(), model);
+                    } else {
+                        built = serializer.deserialize(document.toString(), model);
+                    }
+                } catch (SerializationException notNullable) {
+                    continue;
+                }
+                String json = serializer.serialize(built);
+                List<String> keys = keysOf(json);
+                if (!keys.contains(name)) {
+                    continue;
+                }
+                List<String> expected = new java.util.ArrayList<>(declared);
+                expected.retainAll(keys);
+                assertEquals(expected, keys.stream().filter(declared::contains).toList(), model + " " + json);
+                if (open) {
+                    assertEquals("extra", keys.get(keys.size() - 1), model + " " + json);
+                }
+            }
+        });
+    }
+
+    @Test
+    @DisplayName("an explicit null for a required property with a default is refused")
+    void anExplicitNullForARequiredPropertyWithADefaultIsRefused() {
+        forEachSample((model, sample) -> {
+            for (java.lang.reflect.Field field : model.getFields()) {
+                com.fasterxml.jackson.annotation.JsonProperty wire = field.getAnnotation(com.fasterxml.jackson.annotation.JsonProperty.class);
+                /* A three-state property is not required: its absence is a state of its own, never a default. */
+                if (wire == null || field.isAnnotationPresent(javax.annotation.Nullable.class)
+                        || field.getType().getSimpleName().equals("PatchValue")) {
+                    continue;
+                }
+                var absent = sample.deepCopy();
+                absent.remove(wire.value());
+                Object built;
+                try {
+                    built = serializer.deserialize(absent.toString(), model);
+                } catch (SerializationException required) {
+                    continue;
+                }
+                try {
+                    assertNotNull(field.get(built), model + "." + wire.value());
+                } catch (IllegalAccessException e) {
+                    throw new IllegalStateException(e);
+                }
+                var explicit = sample.deepCopy();
+                explicit.putNull(wire.value());
+                assertDecodeFails(explicit.toString(), model);
+            }
+        });
+    }
+
+    @Test
+    @DisplayName("a JSON value that is not an object is refused for a model")
+    void aJsonValueThatIsNotAnObjectIsRefusedForAModel() {
+        String[][] values = {{"[1,2]", "array"}, {"\"text\"", "string"}, {"12", "number"}, {"true", "boolean"}};
+        forEachSample((model, sample) -> {
+            /* A union without a discriminator reads its variants by trial and may take an array or a scalar. */
+            boolean trial = java.util.Arrays.stream(model.getDeclaredFields())
+                    .anyMatch(field -> field.getName().endsWith("_OF_SCHEMAS"));
+            if (trial) {
+                return;
+            }
+            for (String[] value : values) {
+                SerializationException refused = assertThrows(SerializationException.class,
+                        () -> serializer.deserialize(value[0], model), model + " " + value[0]);
+                assertEquals("Failed to deserialize JSON: Expected a JSON object for "
+                        + model.getSimpleName() + ", got " + value[1], refused.getMessage());
+            }
+        });
+    }
+
+    @Test
+    @DisplayName("a null list or map inside another list or map is refused")
+    void aNullListOrMapInsideAnotherListOrMapIsRefused() {
+        var maps = new com.fasterxml.jackson.core.type.TypeReference<Map<String, Map<String, String>>>() {}.getType();
+        var mapOfLists = new com.fasterxml.jackson.core.type.TypeReference<Map<String, List<String>>>() {}.getType();
+        var lists = new com.fasterxml.jackson.core.type.TypeReference<List<List<String>>>() {}.getType();
+        var listOfMaps = new com.fasterxml.jackson.core.type.TypeReference<List<Map<String, String>>>() {}.getType();
+        assertDecodeFails("{\"outer\":null}", maps);
+        assertDecodeFails("{\"outer\":null}", mapOfLists);
+        assertDecodeFails("[[\"a\"],null]", lists);
+        assertDecodeFails("[{\"a\":\"b\"},null]", listOfMaps);
+        assertEquals(Map.of("outer", Map.of()), serializer.deserialize("{\"outer\":{}}", maps));
+        assertEquals(List.of(List.of()), serializer.deserialize("[[]]", lists));
+    }
+
+    @Test
+    @DisplayName("writing a union that holds none of its variants is refused naming the union")
+    void writingAUnionThatHoldsNoneOfItsVariantsIsRefusedNamingTheUnion() throws Exception {
+        for (Map.Entry<String, Class<?>> model : ROUND_TRIP_MODELS) {
+            Class<?> union = model.getValue();
+            java.lang.reflect.Constructor<?> wrap;
+            try {
+                wrap = union.getConstructor(Object.class);
+            } catch (NoSuchMethodException notAUnion) {
+                continue;
+            }
+            if (java.util.Arrays.stream(union.getMethods()).noneMatch(m -> m.getName().equals("match"))) {
+                continue;
+            }
+            for (Object wrong : new Object[] {true, 12, "text"}) {
+                Object held = wrap.newInstance(wrong);
+                boolean variant = false;
+                for (java.lang.reflect.Method test : union.getMethods()) {
+                    if (test.getName().startsWith("is") && test.getParameterCount() == 0) {
+                        variant |= (Boolean) test.invoke(held);
+                    }
+                }
+                if (variant) {
+                    continue;
+                }
+                List<Object> written = new java.util.ArrayList<>(List.of(held));
+                try {
+                    var several = union.getConstructor(List.class);
+                    var samples = new com.fasterxml.jackson.databind.ObjectMapper().readTree(
+                            java.util.Base64.getDecoder().decode(String.join("", ROUND_TRIP_SAMPLES)));
+                    Object valid = serializer.deserialize(samples.get(model.getKey()).get(0).asText(), union);
+                    List<Object> both = new java.util.ArrayList<>(
+                            (List<?>) union.getMethod("getMatchedInstances").invoke(valid));
+                    both.add(wrong);
+                    written.add(several.newInstance(both));
+                } catch (NoSuchMethodException oneOf) {
+                    /* only an anyOf holds more than one value */
+                }
+                for (Object value : written) {
+                    SerializationException refused =
+                            assertThrows(SerializationException.class, () -> serializer.serialize(value));
+                    assertTrue(refused.getMessage().contains(union.getSimpleName()
+                            + " holds a value that is not one of its variants"), refused.getMessage());
+                    BaseApiTest.CapturingApiClient transport = new BaseApiTest.CapturingApiClient();
+                    assertThrows(SerializationException.class,
+                            () -> new BaseApiTest.TestableApi(transport, "http://localhost").call(
+                                    "POST", "/items", new java.util.HashMap<>(), new java.util.HashMap<>(), value,
+                                    new String[] {"application/json"}, "application/json", null, null));
+                    assertEquals("", transport.capturedUrl);
+                }
+                break;
+            }
+        }
+    }
 
     @Test
     @DisplayName("every model round-trips random schema-valid values through JSON")

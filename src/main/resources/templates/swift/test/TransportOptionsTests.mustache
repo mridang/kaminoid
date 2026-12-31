@@ -595,9 +595,13 @@ import FoundationNetworking
 
     @Test("the printable form of transport options omits the cancellation handle")
     func testThePrintableFormOfTransportOptionsOmitsTheCancellationHandle() throws {
-        let options = try TransportOptionsBuilder().cancellationToken(CancellationToken()).build()
-        #expect(!options.description.contains("cancellationToken"))
-        #expect(!options.description.contains("CancellationToken"))
+        for builder in [TransportOptionsBuilder().cancellationToken(CancellationToken()), TransportOptionsBuilder()] {
+            let options = try builder.build()
+            for text in [options.description, String(reflecting: options)] {
+                #expect(!text.lowercased().contains("cancellation"))
+                #expect(text.lowercased().contains("timeout"))
+            }
+        }
     }
 
     /* A user name with no password is the credential, so the printable form masks it. */

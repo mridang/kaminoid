@@ -111,6 +111,9 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
     /** The end of the time budget of the call that was sent last, or null without a timeout. */
     private ?float $lastBudgetEnd = null;
 
+    /** The timeout in milliseconds of the call that was sent last, or null when it is disabled. */
+    private ?int $lastTimeoutMs = null;
+
     /** The retries the call that was sent last has not used. */
     private int $lastRetriesLeft = 0;
 
@@ -248,6 +251,22 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
             return null;
         }
         return max(0.0, $this->deadline - $this->monotonic());
+    }
+
+    /**
+     * The error of a call that used up its timeout: the text names the timeout and carries no detail of
+     * the platform, which is the previous exception. A time limit of the platform itself, met by a call
+     * without a timeout, keeps the text of the platform.
+     *
+     * @internal Not part of the public API.
+     */
+    protected function timedOut(string $detail, ?\Throwable $cause, string $method, string $url): NetworkTimeoutException
+    {
+        $message = $this->lastTimeoutMs === null
+            ? 'API Request timed out: ' . $detail
+            : "Request timed out after $this->lastTimeoutMs ms";
+
+        return new NetworkTimeoutException($message, $cause, $method, $url);
     }
 
     /**
@@ -444,7 +463,10 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
         $mergedHeaders = $noDefaultHeaders
             ? $headers
             : self::mergeHeaders(
-                self::withoutHeaders($this->transportOptions->defaultHeaders, $omitDefaultHeaders),
+                self::mergeHeaders(
+                    [],
+                    self::withoutHeaders($this->transportOptions->defaultHeaders, $omitDefaultHeaders)
+                ),
                 $headers
             );
         /* Field names are case-insensitive (RFC 9110 section 5.1): a caller's
@@ -528,6 +550,7 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
     private function armDeadline(): ?int
     {
         $timeoutMs = $this->callTimeoutMs ?? $this->transportOptions->timeout;
+        $this->lastTimeoutMs = $timeoutMs;
         $this->deadline = $timeoutMs === null
             ? null
             : $this->monotonic() + $timeoutMs / 1000.0;
@@ -589,7 +612,7 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
                 $currentHeaders = $mergedHeaders;
                 while ($hops < $maxRedirects && self::isRedirectStatus($response->statusCode)) {
                     $location = $response->headers['location'][0] ?? null;
-                    if ($location === null) {
+                    if ($location === null || trim($location) === '') {
                         break;
                     }
                     $nextUrl = self::resolveUrl($url, $location);
@@ -700,10 +723,7 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
                     $currentBody = $redirectBody;
                     $currentHeaders = $redirectHeaders;
                     if ($this->remainingTimeout() === 0.0) {
-                        throw new NetworkTimeoutException(
-                            "API Request timed out: the $timeoutMs ms timeout "
-                            . "was spent before following the redirect to $nextUrl"
-                        );
+                        throw $this->timedOut('', null, $method, $url);
                     }
                     $response = $execute($nextMethod, $nextUrl, $redirectHeaders, $redirectBody);
                     $hops++;
@@ -717,6 +737,7 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
                     $hops >= $maxRedirects
                     && self::isRedirectStatus($response->statusCode)
                     && isset($response->headers['location'][0])
+                    && trim($response->headers['location'][0]) !== ''
                     && self::resolveUrl($url, $response->headers['location'][0]) !== null
                 ) {
                     throw new ApiException(
@@ -1406,15 +1427,16 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
     {
         $budgetEnd = $this->lastBudgetEnd;
         $retriesLeft = $this->lastRetriesLeft;
+        $timeoutMs = $this->lastTimeoutMs;
 
-        return function (string $method, string $url, float $leftOut) use ($budgetEnd, $retriesLeft): array {
+        return function (string $method, string $url, float $leftOut) use ($budgetEnd, $retriesLeft, $timeoutMs): array {
             if ($budgetEnd === null) {
                 return [null, $retriesLeft];
             }
             $left = (int) floor(($budgetEnd + $leftOut - $this->monotonic()) * 1000);
             if ($left <= 0) {
                 throw new NetworkTimeoutException(
-                    'API Request timed out: the timeout of the call was spent before the replay after a 401',
+                    "Request timed out after $timeoutMs ms",
                     null,
                     $method,
                     $url
@@ -1695,7 +1717,7 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
             }
         }
         if (!$known) {
-            return $body;
+            return $this->replaceInvalidBytes($body);
         }
 
         $previous = mb_substitute_character();
@@ -1963,6 +1985,9 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
      */
     private static function mergeHeaders(array $base, array $overrides): array
     {
+        /* A set may hold one name in two spellings. The set is read in ascending ordinal order of its names,
+         * so the spelling that sorts last wins, whatever order the caller used. */
+        ksort($overrides, SORT_STRING);
         foreach ($overrides as $name => $value) {
             foreach (array_keys($base) as $existing) {
                 if (strcasecmp((string) $existing, (string) $name) === 0) {

@@ -60,6 +60,7 @@ public final class CSharpJsonShape {
     private final List<Extension> extensions;
     private final List<Extension> declaredExtensions;
     private final List<Typed> typed;
+    private final List<String> defaulted;
 
     private CSharpJsonShape(Builder from, DecidedModel view) {
         this.modelName = from.model.classname;
@@ -72,6 +73,7 @@ public final class CSharpJsonShape {
         this.declaredExtensions = List.copyOf(
                 from.extensions.stream().filter(extension -> extension.ownerText().equals(typeText)).toList());
         this.typed = List.copyOf(from.typed);
+        this.defaulted = List.copyOf(from.defaulted);
     }
 
     /** The class name of the model, which the methods of its shape are named after. */
@@ -114,12 +116,18 @@ public final class CSharpJsonShape {
         return typed;
     }
 
+    /** The wire names of the inherited properties the constructor gives a default, which a payload may leave out. */
+    public List<String> defaulted() {
+        return defaulted;
+    }
+
     private static final class Builder {
         private final CodegenModel model;
         private final CSharpJsonTypes types;
         private final List<Property> properties = new ArrayList<>();
         private final List<Extension> extensions = new ArrayList<>();
         private final List<Typed> typed = new ArrayList<>();
+        private final List<String> defaulted = new ArrayList<>();
 
         Builder(CodegenModel model, CSharpJsonTypes types) {
             this.model = model;
@@ -168,6 +176,11 @@ public final class CSharpJsonShape {
             return null;
         }
         final Builder out = new Builder(model, types);
+        for (final DecidedModel.Field field : view.fields()) {
+            if (field.inherited() && field.defaultText() != null) {
+                out.defaulted.add(literal.apply(field.wireName()));
+            }
+        }
         final Map<String, String> taken = new HashMap<>();
         for (CodegenModel at = model; at != null; at = parent(at, byName)) {
             final DecidedModel owner = decided(at);

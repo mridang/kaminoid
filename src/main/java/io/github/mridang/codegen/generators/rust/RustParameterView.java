@@ -392,27 +392,28 @@ public final class RustParameterView {
     /** The items of an array path value, printed when the parameter is an array. */
     public List<String> pathItemsLines() {
         return OptionalBlock.of(arrayFlag()
-                ? "let items: Vec<String> = " + RustTexts.text(parameter.paramName)
-                        + ".iter().map(|i| object_serializer::to_path_value(i)).collect();" : null);
+                ? "let items: Vec<String> = object_serializer::stringify_items(\"" + wireLiteral() + "\", &"
+                        + RustTexts.text(parameter.paramName) + ")?;" : null);
     }
 
     /** The items of an array part value, printed when the parameter is an array. */
     public List<String> partItemsLines() {
         return OptionalBlock.of(arrayFlag()
-                ? "let items: Vec<String> = " + partForm("partValue")
-                        + ".iter().map(object_serializer::stringify).collect();" : null);
+                ? "let items: Vec<String> = object_serializer::stringify_items(\"" + wireLiteral() + "\", "
+                        + partForm("partBorrowed") + ")?;" : null);
     }
 
     /** The items of an array query value, printed when the parameter is an array. */
     public List<String> valueItemsLines() {
-        return OptionalBlock.of(arrayFlag() ? "let items: Vec<String> = val.iter().map(object_serializer::stringify).collect();" : null);
+        return OptionalBlock.of(arrayFlag()
+                ? "let items: Vec<String> = object_serializer::stringify_items(\"" + wireLiteral() + "\", val)?;" : null);
     }
 
     /** The items of an array option, printed when the parameter is an array. */
     public List<String> optionItemsLines() {
         return OptionalBlock.of(arrayFlag()
-                ? "let items: Vec<String> = opts." + RustTexts.text(parameter.paramName)
-                        + ".iter().map(object_serializer::stringify).collect();" : null);
+                ? "let items: Vec<String> = object_serializer::stringify_items(\"" + wireLiteral() + "\", &opts."
+                        + RustTexts.text(parameter.paramName) + ")?;" : null);
     }
 
     /** The object query pairs of a single value, printed when the parameter is not an array. */

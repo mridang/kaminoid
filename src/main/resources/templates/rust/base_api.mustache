@@ -8,7 +8,7 @@ use serde::de::DeserializeOwned;
 use crate::body_source::BodySource;
 use crate::clock::Clock;
 use crate::api_client::{
-    insert_header, remove_header, without_headers, ApiClient, MultipartValue, RequestBody, RequestOptions,
+    in_name_order, insert_header, remove_header, without_headers, ApiClient, MultipartValue, RequestBody, RequestOptions,
 };
 use crate::errors::api_exception::ApiException;
 use crate::api_http_response::{ApiHttpResponse, ResponseHeaders};
@@ -304,16 +304,18 @@ impl Delivered {
     /// The status, the headers and the text of the body of a response that is
     /// not a success. A stream is read up to [`STREAM_ERROR_BODY_LIMIT`] bytes
     /// and dropped, which closes it.
-    async fn into_error_parts(self) -> (u16, ResponseHeaders, String) {
+    async fn into_error_parts(
+        self,
+    ) -> Result<(u16, ResponseHeaders, String), Box<dyn std::error::Error + Send + Sync>> {
         match self {
-            Delivered::Buffered(response) => (
+            Delivered::Buffered(response) => Ok((
                 response.status_code(),
                 response.headers().clone(),
                 response.body().to_string(),
-            ),
+            )),
             Delivered::Streamed(response) => {
-                let bounded = response.read_bounded(STREAM_ERROR_BODY_LIMIT).await;
-                (bounded.status_code(), bounded.headers().clone(), bounded.body().to_string())
+                let bounded = response.read_bounded_checked(STREAM_ERROR_BODY_LIMIT).await?;
+                Ok((bounded.status_code(), bounded.headers().clone(), bounded.body().to_string()))
             }
         }
     }
@@ -890,18 +892,18 @@ impl BaseApi {
 
         /* Merge config default headers */
         let omitted = &params.call.omit_headers;
-        for (k, v) in without_headers(self.config.default_headers(), omitted) {
+        for (k, v) in in_name_order(&without_headers(self.config.default_headers(), omitted)) {
             insert_header(&mut headers, k, v);
         }
 
         /* Merge operation-specific headers */
-        for (k, v) in &params.header_params {
-            insert_header(&mut headers, k.clone(), v.clone());
+        for (k, v) in in_name_order(&params.header_params) {
+            insert_header(&mut headers, k, v);
         }
 
         /* Merge the per-call headers, which win over both */
-        for (k, v) in &params.call.headers {
-            insert_header(&mut headers, k.clone(), v.clone());
+        for (k, v) in in_name_order(&params.call.headers) {
+            insert_header(&mut headers, k, v);
         }
 
         /* The idempotency key is made here, once per call, and goes into the map every
@@ -912,12 +914,17 @@ impl BaseApi {
             }
         }
 
+        /* The credentials are read under the token of the call and the one of the client, so a call
+         * that waits for the discovery or the token request of another call can leave. */
+        let tokens = [params.call.cancellation_token.clone(), self.api_client.client_cancellation_token()];
+
         /* Merge auth headers */
         if let Some(auth) = effective_auth {
             /* try_auth_headers, not auth_headers: an authenticator that cannot
              * produce credentials must fail the call rather than let the
              * request go out unauthenticated. */
-            for (k, v) in auth.try_auth_headers().await? {
+            let credentials = crate::default_api_client::cancellable(tokens.clone(), auth.try_auth_headers()).await?;
+            for (k, v) in credentials {
                 credential_headers.push(k.clone());
                 insert_header(&mut headers, k, v);
             }
@@ -929,8 +936,8 @@ impl BaseApi {
                 insert_header(&mut headers, "Authorization".to_string(), answer);
             }
             /* A header of the caller replaces the one of the authenticator (D21). */
-            for (k, v) in &params.call.headers {
-                insert_header(&mut headers, k.clone(), v.clone());
+            for (k, v) in in_name_order(&params.call.headers) {
+                insert_header(&mut headers, k, v);
             }
             /* RFC 6265 -- cookie name is a token (RFC 7230 s3.2.6); cookie
              * value is *cookie-octet (US-ASCII excluding whitespace, DQUOTE,
@@ -1141,6 +1148,7 @@ impl BaseApi {
         let mut send_options = RequestOptions::new()
             .max_retries(Some(0))
             .deadline(deadline)
+            .timeout(params.call.timeout)
             .idle_timeout(params.call.idle_timeout)
             .cancellation_token(params.call.cancellation_token.clone());
         send_options.omit_default_headers = params.call.omit_headers.clone();
@@ -1201,7 +1209,7 @@ impl BaseApi {
                         if fits_budget(clock.as_ref(), send_options.deadline, delay)
                             && should_retry_of
                                 .is_none_or(|asked| asked.decide(attempt - spent + 1, delay, 0, Some(err.as_ref()), by_default))
-                            && refresh_request_headers(effective_auth, &mut headers, &kept_headers, trace, hooked, params.method, &request_url).await?
+                            && refresh_request_headers(effective_auth, &mut headers, &kept_headers, trace, hooked, params.method, &request_url, tokens.clone()).await?
                         {
                             scope.retrying(attempt - spent + 1, delay, 0, Some(err.as_ref()));
                             clock.sleep(delay).await;
@@ -1217,7 +1225,7 @@ impl BaseApi {
              * request, so the body goes out once more as it is; this is no retry. */
             if response.status_code() == {{{requestControls.plainBodyStatus}}} && gzipped_body.take().is_some() {
                 remove_header(&mut headers, "Content-Encoding");
-                if refresh_request_headers(effective_auth, &mut headers, &kept_headers, trace, hooked, params.method, &request_url).await? {
+                if refresh_request_headers(effective_auth, &mut headers, &kept_headers, trace, hooked, params.method, &request_url, tokens.clone()).await? {
                     continue;
                 }
             }
@@ -1227,7 +1235,7 @@ impl BaseApi {
                 if let Some(challenged) = &challenged {
                     let refusal = Refusal::of(&response, replayable, call_info());
                     if let Some(given) = self
-                        .answer_challenge(challenged, refusal, &request_url, &mut headers, &mut kept_headers, &mut send_options.deadline)
+                        .answer_challenge(challenged, refusal, &request_url, &mut headers, &mut kept_headers, &mut send_options.deadline, tokens.clone())
                         .await?
                     {
                         given_auth = given;
@@ -1268,7 +1276,8 @@ impl BaseApi {
                         None => auth.invalidate_access_token().await,
                     };
                     if renewable {
-                        match auth.try_auth_headers().await {
+                        let credentials = crate::default_api_client::cancellable(tokens.clone(), auth.try_auth_headers());
+                        match credentials.await {
                             Ok(fresh) => {
                                 for (k, v) in fresh {
                                     insert_header(&mut headers, k, v);
@@ -1292,7 +1301,7 @@ impl BaseApi {
                 if fits_budget(clock.as_ref(), send_options.deadline, delay)
                     && should_retry_of
                         .is_none_or(|asked| asked.decide(attempt - spent + 1, delay, status, None, by_default))
-                    && refresh_request_headers(effective_auth, &mut headers, &kept_headers, trace, hooked, params.method, &request_url).await? {
+                    && refresh_request_headers(effective_auth, &mut headers, &kept_headers, trace, hooked, params.method, &request_url, tokens.clone()).await? {
                     scope.retrying(attempt - spent + 1, delay, status, None);
                     clock.sleep(delay).await;
                     attempt += 1;
@@ -1304,7 +1313,7 @@ impl BaseApi {
                 if let Some(challenged) = &challenged {
                     let refusal = Refusal::of(&response, replayable, call_info());
                     if let Some(given) = self
-                        .answer_challenge(challenged, refusal, &request_url, &mut headers, &mut kept_headers, &mut send_options.deadline)
+                        .answer_challenge(challenged, refusal, &request_url, &mut headers, &mut kept_headers, &mut send_options.deadline, tokens.clone())
                         .await?
                     {
                         given_auth = given;
@@ -1323,7 +1332,7 @@ impl BaseApi {
          * error status and closes it, so the error is the one of a buffered call
          * and no stream is ever returned for it. */
         if response.status_code() < 200 || response.status_code() >= 300 {
-            let (status, headers, body) = response.into_error_parts().await;
+            let (status, headers, body) = response.into_error_parts().await?;
             return Err(ApiException::from_response_with(
                 status,
                 &headers,
@@ -1351,6 +1360,7 @@ impl BaseApi {
         headers: &mut HashMap<String, String>,
         kept: &mut KeptHeaders,
         deadline: &mut Option<std::time::Instant>,
+        tokens: [Option<tokio_util::sync::CancellationToken>; 2],
     ) -> Result<Option<Option<Arc<dyn Authenticator>>>, Box<dyn std::error::Error + Send + Sync>> {
         let method = refusal.call.method.clone();
         let clock = refusal.call.clock.clone();
@@ -1373,7 +1383,8 @@ impl BaseApi {
         let given = challenged.configured.current_credentials();
         let renewed = given.as_deref().unwrap_or(challenged.configured);
         renewed.inject_api_client(self.api_client.clone());
-        let mut fresh = match renewed.try_auth_headers().await {
+        let renewal = crate::default_api_client::cancellable(tokens, renewed.try_auth_headers());
+        let mut fresh = match renewal.await {
             Ok(fresh) => fresh,
             /* Credentials that cannot be read leave the refused response as the answer. */
             Err(error) => return callers_error(error).map(|()| None),
@@ -1790,7 +1801,9 @@ fn decode_response<T: DeserializeOwned + 'static>(
             .map(|v| v.split(';').next().unwrap_or("").trim().to_string());
 
         let is_json = match &resp_content_type {
+            /* An absent or empty Content-Type counts as JSON (D1063). */
             None => true,
+            Some(ct) if ct.is_empty() => true,
             Some(ct) => {
                 let selector = HeaderSelector::new();
                 selector.is_json_mime(ct)
@@ -1821,9 +1834,13 @@ fn decode_response<T: DeserializeOwned + 'static>(
                      * application/json variant): the caller gets its raw bytes. */
                     _ => response.body().as_bytes().to_vec(),
                 }
+            } else if resp_content_type.as_deref().is_some_and(is_text_media_type) {
+                /* A text media type reaches here as its text, never base64 (D1063):
+                 * the body is the bytes of that text. */
+                response.body().as_bytes().to_vec()
             } else {
-                /* Non-JSON content-type: transport layer base64-encoded the raw
-                 * bytes; decode them back. */
+                /* Non-JSON, non-text content-type: transport layer base64-encoded the
+                 * raw bytes; decode them back. */
                 base64::engine::general_purpose::STANDARD
                     .decode(response.body().as_bytes())
                     .unwrap_or_default()
@@ -2093,9 +2110,11 @@ async fn refresh_request_headers(
     hooked: bool,
     method: &str,
     request_url: &str,
+    tokens: [Option<tokio_util::sync::CancellationToken>; 2],
 ) -> Result<bool, Box<dyn std::error::Error + Send + Sync>> {
     if let Some(auth) = auth {
-        match auth.try_auth_headers().await {
+        let renewal = crate::default_api_client::cancellable(tokens, auth.try_auth_headers());
+        match renewal.await {
             Ok(fresh) => {
                 for (k, v) in fresh {
                     insert_header(headers, k, v);
@@ -3745,6 +3764,36 @@ mod tests {
             .map(|(k, v)| (k.to_string(), v.clone()))
             .collect();
         serde_json::to_vec(&owned).unwrap()
+    }
+
+    #[test]
+    fn a_uri_in_a_parameter_or_form_field_keeps_its_exact_text() {
+        for (uri, encoded) in [
+            ("https://example.com", "https%3A%2F%2Fexample.com"),
+            ("http://Example.COM:80/Path", "http%3A%2F%2FExample.COM%3A80%2FPath"),
+            ("https://example.com/%7euser", "https%3A%2F%2Fexample.com%2F%257euser"),
+        ] {
+            /* A URI value is a string of Rust, which is what keeps its text. */
+            let value: String = uri.to_string();
+            let text = crate::object_serializer::stringify(&value);
+
+            let header = crate::value_serializer::serialize_styled("link", Some(&text), None, "header", "", "", "simple", false);
+            assert!(
+                matches!(&header, Some(crate::value_serializer::SerializedValue::Single(sent)) if sent == uri),
+                "got: {header:?}"
+            );
+
+            let mut query = Vec::new();
+            crate::value_serializer::push_styled_query(&mut query, "link", Some(&text), None, "", "form", true, false);
+            assert_eq!(format!("link={encoded}"), build_query_string(&query));
+
+            let form = serialize_body(
+                Some(encode_form_pairs(&[("link", serde_json::json!(value))])),
+                "application/x-www-form-urlencoded",
+            );
+            let form = form.expect("a form body").expect("a body");
+            assert_eq!(format!("link={encoded}"), String::from_utf8(form).expect("a text body"));
+        }
     }
 
     #[test]

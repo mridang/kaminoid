@@ -947,26 +947,6 @@ func TestComposedSchema_AFactoryWrapsItsVariantAndOnlyItsIsAccessorAnswersTrue(t
 	}
 }
 
-func TestComposedSchema_SerializingAUnionHoldingAValueOutsideItsVariantsFailsWithAnErrorNamingIt(t *testing.T) {
-	t.Parallel()
-	for name, food := range map[string]models.PetFood{
-		"foreign value": models.NewPetFood("kibble"),
-		"zero union":    {},
-	} {
-		if _, err := json.Marshal(food); err == nil || !strings.Contains(err.Error(), "is not a variant of PetFood") {
-			t.Errorf("%s: expected a not-a-variant error, got %v", name, err)
-		}
-	}
-	for name, treatment := range map[string]models.PetTreatment{
-		"foreign value in an anyOf": models.NewPetTreatment("kibble"),
-		"zero anyOf":                {},
-	} {
-		if _, err := json.Marshal(treatment); err == nil || !strings.Contains(err.Error(), "is not a variant of PetTreatment") {
-			t.Errorf("%s: expected a not-a-variant error, got %v", name, err)
-		}
-	}
-}
-
 func TestComposedSchema_AUnionPrintsTheValueItHoldsRatherThanItsTypeName(t *testing.T) {
 	t.Parallel()
 	level := models.NewReadingLevelFromString("novice")

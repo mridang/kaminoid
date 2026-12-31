@@ -2558,6 +2558,37 @@ test('serializing a non finite number raises a serialization error', function ()
         expect(fn (): string => ObjectSerializer::serialize($value))
             ->toThrow(SerializationException::class, 'Failed to serialize object to JSON: ');
     }
+
+    foreach ([NAN, INF, -INF] as $number) {
+        $places = [
+            ['value' => $number],
+            [1, $number],
+            ['outer' => ['inner' => $number]],
+            new \Ds\Set([$number]),
+            new \Ds\Map(['value' => $number]),
+        ];
+        foreach (objectModelSamples() as $class => $sample) {
+            $constructor = (new \ReflectionClass($class))->getConstructor();
+            foreach ($constructor === null ? [] : $constructor->getParameters() as $parameter) {
+                $type = ltrim((string) $parameter->getType(), '?');
+                $extra = $parameter->getName() === 'additionalProperties'
+                    && !(new \ReflectionClass($class))->hasConstant('ADDITIONAL_PROPERTIES_TYPE');
+                if (!$extra && $type !== 'object') {
+                    continue;
+                }
+                $model = ObjectSerializer::deserialize(sampleText($sample), $class);
+                assert(is_object($model));
+                $with = [$model, 'with' . ucfirst($parameter->getName())];
+                if (is_callable($with)) {
+                    $places[] = $with($extra ? new \Ds\Map(['extra' => $number]) : (object) ['value' => $number]);
+                }
+            }
+        }
+        foreach ($places as $value) {
+            expect(fn (): string => ObjectSerializer::serialize($value))
+                ->toThrow(SerializationException::class, 'Failed to serialize object to JSON: ');
+        }
+    }
 });
 
 test('serializing a non-finite double raises a serialization error', function (): void {
@@ -2695,7 +2726,7 @@ test('a decode failure of the whole body carries no path and keeps its text', fu
     expect(decodeFailureText('[5]', '\Ds\Vector<Tag>'))->toBe(decodeFailureText('5', Tag::class) . '{{{decodePath.open}}}[0]{{{decodePath.close}}}');
 })->with([
     'a list where a number is expected' => ['[1]', 'int', "Failed to deserialize JSON: Expected a JSON value of type 'int' but got array"],
-    'a scalar where a model is expected' => ['5', Tag::class, 'Failed to deserialize JSON: Expected a JSON object, got int'],
+    'a scalar where a model is expected' => ['5', Tag::class, 'Failed to deserialize JSON: Expected a JSON object for Tag, got number'],
     'text that is not JSON' => ['[1, 2', Tag::class, 'Failed to deserialize JSON: Syntax error'],
     'a missing property of the body itself' => [
         '{"photoUrls":[]}',
@@ -2717,7 +2748,7 @@ test('a container element holding JSON text is taken as its own value and never 
     'DateTimeImmutable' => ['DateTimeImmutable', '"2024-01-15T10:00:00Z"'],
     'DateInterval' => ['DateInterval', '"3600s"'],
     'Uuid' => ['Symfony\Component\Uid\Uuid', '"123e4567-e89b-12d3-a456-426614174000"'],
-    'a model' => [Order::class, '{"quantity":3}', 'Expected a JSON object, got string'],
+    'a model' => [Order::class, '{"quantity":3}', 'Expected a JSON object for Order, got string'],
     'a union' => [\{{modelPackage}}\PetFood::class, '{"foodType":"dry","weightKg":2.5}'],
 ]);
 
@@ -3202,8 +3233,36 @@ test('a time string in hours minutes and seconds form parses into a time value w
 });
 
 test('a malformed time of day string is refused with a serialization error', function (): void {
-    expect(fn (): mixed => ObjectSerializer::deserialize('"not a time"', 'DateTimeImmutable'))
-        ->toThrow(\{{invokerPackage}}\Errors\SerializationException::class);
+    $malformed = ['not a time', '99:99:99', '12:30', '24:00:01', '12:60:00', ''];
+    foreach ($malformed as $text) {
+        expect(fn (): mixed => ObjectSerializer::deserialize((string) json_encode($text), 'DateTimeImmutable'))
+            ->toThrow(SerializationException::class, 'Failed to deserialize JSON: ');
+    }
+    foreach (['12:30:45', '12:30:45.123'] as $text) {
+        $time = ObjectSerializer::deserialize((string) json_encode($text), 'DateTimeImmutable');
+        assert($time instanceof \DateTimeImmutable);
+        expect(ObjectSerializer::formatTime($time))->toBe($text);
+    }
+
+    foreach (objectModelSamples() as $class => $sample) {
+        foreach ((new \ReflectionClass($class))->getProperties(\ReflectionProperty::IS_PUBLIC) as $property) {
+            if (ltrim((string) $property->getType(), '?') !== \DateTimeImmutable::class) {
+                continue;
+            }
+            $wireName = ObjectSerializer::wireNameOf($property);
+            foreach ($malformed as $text) {
+                expect(fn (): mixed => ObjectSerializer::deserialize(sampleText([...$sample, $wireName => $text]), $class))
+                    ->toThrow(SerializationException::class, 'Failed to deserialize JSON: ');
+            }
+            foreach (['12:30:45', '12:30:45.123'] as $text) {
+                $model = ObjectSerializer::deserialize(sampleText([...$sample, $wireName => $text]), $class);
+                assert(is_object($model));
+                $time = $property->getValue($model);
+                assert($time instanceof \DateTimeImmutable);
+                expect(ObjectSerializer::formatTime($time))->toBe($text);
+            }
+        }
+    }
 });
 
 test('a time of day round trips through its string form to the same time', function (): void {
@@ -4064,7 +4123,7 @@ test('a nullable property with a default that is null is written as null and rea
 
 test('a null in a request body is written for a nullable property and left out for any other', function (): void {
     $json = ObjectSerializer::serialize(new PetProfileUpdate(nickname: null, listed: null, keeper: new \{{modelPackage}}\PetKeeperUpdate(phone: null)));
-    expect($json)->toBe('{"keeper":{"phone":null},"nickname":null}');
+    expect($json)->toBe('{"nickname":null,"keeper":{"phone":null}}');
     expect(ObjectSerializer::serialize(new PetProfileUpdate()))->toBe('{}');
 });
 
@@ -4126,12 +4185,13 @@ test('a PATCH body reads a union, a free-form object and a subtype and writes ea
     }
 });
 
-/*
- * D220: every sample document of every model decodes, encodes to JSON and decodes
- * back to a value equal to the first decode. The documents are the same in every
- * SDK and come from the generator as one base64 JSON object of JSON texts by model.
+/**
+ * The sample documents of every generated model: its class and the JSON texts, by model name.
+ *
+ * @return array<string, array{class-string, list<string>}>
  */
-test('every model round-trips random schema-valid values through JSON', function (): void {
+function roundTripDocuments(): array
+{
     $document = base64_decode(implode('', [
 {{#roundTripSampleChunks}}
         '{{{chunk}}}',
@@ -4145,11 +4205,75 @@ test('every model round-trips random schema-valid values through JSON', function
         '{{.}}' => \{{modelPackage}}\{{.}}::class,
 {{/phpSupport.roundTripClasses}}
     ];
+    $documents = [];
     foreach ($models as $name => $class) {
         $texts = $samples[$name] ?? null;
         assert(is_array($texts));
+        $documents[$name] = [$class, array_values(array_filter($texts, is_string(...)))];
+    }
+
+    return $documents;
+}
+
+/**
+ * The classes of the generated models that are read from a JSON object, unions and enums left out,
+ * each with the sample document that has the most properties.
+ *
+ * @return array<class-string, array<string, mixed>>
+ */
+function objectModelSamples(): array
+{
+    $isSet = static fn (mixed $value): bool => $value !== null;
+    $found = [];
+    foreach (roundTripDocuments() as [$class, $texts]) {
+        if (enum_exists($class) || method_exists($class, 'getActualInstance') || is_a($class, \Ds\Collection::class, true)) {
+            continue;
+        }
+        $largest = [];
+        foreach ($texts as $text) {
+            $sample = json_decode($text, true, 512, JSON_THROW_ON_ERROR);
+            if (is_array($sample) && count(array_filter($sample, $isSet)) >= count(array_filter($largest, $isSet))) {
+                $largest = $sample;
+            }
+        }
+        $found[$class] = $largest;
+    }
+
+    return $found;
+}
+
+/**
+ * The wire names that a model lists in one of its protected constants; none without the constant.
+ *
+ * @param class-string $class
+ * @return list<string>
+ */
+function modelWireNames(string $class, string $constant): array
+{
+    $names = (new \ReflectionClass($class))->getConstants()[$constant] ?? [];
+
+    return is_array($names) ? array_values(array_filter($names, is_string(...))) : [];
+}
+
+/**
+ * The JSON text of a sample, whose empty form is an object.
+ *
+ * @param array<string, mixed> $sample
+ */
+function sampleText(array $sample): string
+{
+    return json_encode($sample === [] ? new \stdClass() : $sample, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION);
+}
+
+/*
+ * Every sample document of every model decodes, encodes to JSON and decodes
+ * back to a value equal to the first decode. The documents are the same in every
+ * SDK and come from the generator as one base64 JSON object of JSON texts by model.
+ */
+test('every model round-trips random schema-valid values through JSON', function (): void {
+    foreach (roundTripDocuments() as $name => [$class, $texts]) {
+        expect($texts)->not->toBe([]);
         foreach ($texts as $json) {
-            assert(is_string($json));
             $first = ObjectSerializer::deserialize($json, $class);
             $second = ObjectSerializer::deserialize(ObjectSerializer::serialize($first), $class);
             expect(roundTripEquals($first, $second))->toBeTrue($name . ' ' . $json . ' ' . roundTripDescribe($first, $second));
@@ -4496,9 +4620,9 @@ test('an enum member equals its declared wire value', function (): void {
 });
 
 test('an array element of the wrong kind for a model is refused', function (): void {
-    foreach (['5' => 'int', '"abc"' => 'string', '[1]' => 'array'] as $element => $received) {
+    foreach (['5' => 'number', '"abc"' => 'string', '[1]' => 'array'] as $element => $received) {
         expect(fn (): mixed => ObjectSerializer::deserialize('{"name":"x","photoUrls":[],"tags":[{"id":1},' . $element . ']}', Pet::class))
-            ->toThrow(SerializationException::class, "Expected a JSON object, got $received (at tags[1])");
+            ->toThrow(SerializationException::class, "Expected a JSON object for Tag, got $received (at tags[1])");
     }
 });
 
@@ -4713,4 +4837,140 @@ test('a value that breaks its declared pattern decodes as given', function (): v
 
 test('building a model in code keeps a value that breaks its schema constraint', function (): void {
     expect((new EdgeCases(slug: 'ab/12'))->slug)->toBe('ab/12');
+});
+
+test('a JSON value that is not an object is refused for a model', function (): void {
+    $texts = ['[1,2]' => 'array', '"text"' => 'string', '12' => 'number', 'true' => 'boolean'];
+    $checked = 0;
+    foreach (roundTripDocuments() as $name => [$class]) {
+        $isUnion = method_exists($class, 'getActualInstance');
+        if (
+            enum_exists($class)
+            || is_a($class, \Ds\Collection::class, true)
+            || ($isUnion && !(new \ReflectionClass($class))->hasConstant('DISCRIMINATOR_PROPERTY'))
+        ) {
+            continue;
+        }
+        foreach ($texts as $text => $type) {
+            expect(decodeFailureText((string) $text, $class))
+                ->toBe("Failed to deserialize JSON: Expected a JSON object for $name, got $type");
+        }
+        $checked++;
+    }
+    expect($checked)->toBeGreaterThan(0);
+});
+
+test('an explicit null for a required property with a default is refused', function (): void {
+    foreach (objectModelSamples() as $class => $sample) {
+        $reflection = new \ReflectionClass($class);
+        foreach ($reflection->getConstructor()?->getParameters() ?? [] as $parameter) {
+            if (!$parameter->isDefaultValueAvailable() || !$reflection->hasProperty($parameter->getName())) {
+                continue;
+            }
+            $property = $reflection->getProperty($parameter->getName());
+            if ($parameter->getName() === 'additionalProperties' || $property->getType()?->allowsNull() !== false) {
+                continue;
+            }
+            $wireName = ObjectSerializer::wireNameOf($property);
+            /* An optional container with a default reads null as the default; a required one is listed. */
+            $listed = modelWireNames($class, 'REQUIRED_DEFAULT_PROPERTIES');
+            if ($parameter->allowsNull() && !in_array($wireName, $listed, true)) {
+                continue;
+            }
+            expect(decodeFailureText(sampleText([...$sample, $wireName => null]), $class))
+                ->toStartWith('Failed to deserialize JSON: ');
+
+            if ($reflection->hasMethod('subtypeClass')
+                && $reflection->getMethod('subtypeClass')->getDeclaringClass()->getName() === $class) {
+                /* The base of a discriminated hierarchy is read as the subtype that the value names, so its
+                 * discriminator has no default to take. */
+                continue;
+            }
+            unset($sample[$wireName]);
+            $model = ObjectSerializer::deserialize(sampleText($sample), $class);
+            assert(is_object($model));
+            if ($parameter->getDefaultValue() === null) {
+                /* The default of a container is built by the constructor. */
+                expect($property->getValue($model))->not->toBeNull();
+            } else {
+                expect(ObjectSerializer::valuesEqual($property->getValue($model), $parameter->getDefaultValue()))->toBeTrue();
+            }
+        }
+    }
+});
+
+test('a null list or map inside another list or map is refused', function (): void {
+    foreach ([
+        ['{"outer":null}', '\Ds\Map<\Ds\Map<string>>'],
+        ['{"outer":null}', '\Ds\Map<\Ds\Vector<string>>'],
+        ['[["a"],null]', '\Ds\Vector<\Ds\Vector<string>>'],
+        ['[{"a":"b"},null]', '\Ds\Vector<\Ds\Map<string>>'],
+    ] as [$json, $type]) {
+        expect(decodeFailureText($json, $type))->toStartWith('Failed to deserialize JSON: ');
+    }
+
+    $map = ObjectSerializer::deserialize('{"outer":{}}', '\Ds\Map<\Ds\Map<string>>');
+    assert($map instanceof \Ds\Map);
+    expect($map->get('outer'))->toBeInstanceOf(\Ds\Map::class)->toHaveCount(0);
+    $list = ObjectSerializer::deserialize('[[]]', '\Ds\Vector<\Ds\Vector<string>>');
+    assert($list instanceof \Ds\Vector);
+    expect($list->first())->toBeInstanceOf(\Ds\Vector::class)->toHaveCount(0);
+
+    /* The same inside a model property. */
+    foreach (objectModelSamples() as $class => $sample) {
+        $doc = (string) (new \ReflectionClass($class))->getConstructor()?->getDocComment();
+        foreach ((new \ReflectionClass($class))->getProperties(\ReflectionProperty::IS_PUBLIC) as $property) {
+            $nested = '/@param \\\\Ds\\\\(Vector|Set|Map)<(?:string, )?\\\\Ds\\\\[^|]*>(?:\|\S+)? \$' . preg_quote($property->getName(), '/') . '\b/';
+            if ($property->getName() === 'additionalProperties' || preg_match($nested, $doc, $container) !== 1) {
+                continue;
+            }
+            $value = $container[1] === 'Map' ? ['outer' => null] : [null];
+            $json = sampleText([...$sample, ObjectSerializer::wireNameOf($property) => $value]);
+            expect(decodeFailureText($json, $class))->toStartWith('Failed to deserialize JSON: ');
+        }
+    }
+});
+
+test('a property written as null keeps its declared place in the JSON', function (): void {
+    foreach (objectModelSamples() as $class => $sample) {
+        $reflection = new \ReflectionClass($class);
+        $written = [
+            ...modelWireNames($class, 'REQUIRED_NULLABLE_PROPERTIES'),
+            ...modelWireNames($class, 'THREE_STATE_PROPERTIES'),
+        ];
+        foreach ($written as $wireName) {
+            $body = [...$sample, $wireName => null];
+            /* The base of a discriminated hierarchy decodes to a subtype, which declares its own order. */
+            $model = ObjectSerializer::deserialize(sampleText($body), $class);
+            assert(is_object($model));
+            $byWireName = [];
+            foreach ((new \ReflectionClass($model))->getProperties(\ReflectionProperty::IS_PUBLIC) as $property) {
+                if ($property->getName() !== 'additionalProperties') {
+                    $byWireName[ObjectSerializer::wireNameOf($property)] = $property;
+                }
+            }
+            $declared = array_keys($byWireName);
+            $open = $reflection->hasProperty('additionalProperties');
+            if ($open) {
+                $body = array_intersect_key($body, array_flip($declared)) + ['extra' => '1'];
+            }
+            $model = ObjectSerializer::deserialize(sampleText($body), $class);
+            assert(is_object($model));
+            $json = ObjectSerializer::serialize($model);
+
+            /* A PHP array keeps the keys in the order of the text. */
+            $keys = array_keys((array) json_decode($json, true, 512, JSON_THROW_ON_ERROR));
+            $present = array_filter(
+                $body,
+                static fn (mixed $value, string $name): bool => $value !== null || in_array($name, $written, true),
+                ARRAY_FILTER_USE_BOTH
+            );
+            $expected = array_values(array_intersect($declared, array_keys($present)));
+            expect($keys)->toBe($open ? [...$expected, 'extra'] : $expected, $class . ' ' . $wireName);
+            /* A container with a default holds the default when it is given null, so it has no null to write. */
+            if ($byWireName[$wireName]->getValue($model) === null) {
+                expect($json)->toContain((string) json_encode($wireName) . ':null');
+            }
+        }
+    }
 });

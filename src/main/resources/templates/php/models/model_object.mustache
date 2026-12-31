@@ -146,6 +146,20 @@ class {{classname}}{{#parents}} extends {{{.}}}{{/parents}} implements \Ds\Hasha
     ];
 
 {{/writtenNullTables}}
+{{#requiredDefaultTables}}
+    /**
+     * The required properties whose default the constructor builds: an absent key takes the default, and
+     * the serializer refuses an explicit null.
+     *
+     * @var list<string>
+     */
+    protected const array REQUIRED_DEFAULT_PROPERTIES = [
+{{#wires}}
+        '{{{.}}}',
+{{/wires}}
+    ];
+
+{{/requiredDefaultTables}}
 {{#threeStateTables}}
     /**
      * The optional nullable properties of a PATCH body (D460): null is written as null, and one that was

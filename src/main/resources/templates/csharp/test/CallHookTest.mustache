@@ -104,7 +104,7 @@ public class CallHookTest
     private static bool CannotBeChanged(System.Reflection.PropertyInfo property) =>
         property.SetMethod is null
         || property.SetMethod.ReturnParameter.GetRequiredCustomModifiers()
-            .Contains(typeof(System.Runtime.CompilerServices.IsExternalInit));
+            .Any(modifier => modifier.Name == "IsExternalInit");
 
     [Fact(DisplayName = "the call information and the outcome given to a call hook cannot be changed")]
     public void TheCallInformationAndTheOutcomeGivenToACallHookCannotBeChanged()

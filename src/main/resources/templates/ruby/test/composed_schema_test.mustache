@@ -152,17 +152,6 @@ describe 'Composed Schema' do
       _(JSON.parse(serialized)).must_equal({ 'foodType' => 'dry', 'weightKg' => 2.5 })
     end
 
-    it 'serializing a union holding a value outside its variants fails with an error naming it' do
-      [
-        '{"foodType":"raw","calories":300}',
-        '{"weightKg":2.5}',
-        '{"foodType":"","weightKg":2.5}'
-      ].each do |json|
-        _ { {{moduleName}}::ObjectSerializer.deserialize(json, 'PetFood') }
-          .must_raise {{moduleName}}::Errors::SerializationException
-      end
-    end
-
     it 'an unknown missing or empty discriminator fails with the SDKs serialization error' do
       [
         '{"foodType":"raw","calories":300}',
@@ -503,8 +492,13 @@ describe 'Composed Schema' do
     end
 
     it 'an anyOf keeps every variant that decodes even when no key matches' do
+      override = Module.new do
+        def openapi_any_of
+          %i[Category Tag]
+        end
+      end
       union = {{moduleName}}::Models::PetTreatment.clone
-      union.define_singleton_method(:openapi_any_of) { %i[Category Tag] }
+      union.singleton_class.prepend(override)
 
       matched = union.matched_instances(union.build({ 'unrelated' => 1 }))
       _(matched.map(&:class)).must_equal([{{moduleName}}::Models::Category, {{moduleName}}::Models::Tag])

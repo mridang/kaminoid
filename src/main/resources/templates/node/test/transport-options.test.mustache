@@ -516,8 +516,14 @@ describe('TransportOptions client-level cancellation token', () => {
   });
 
   test('the printable form of transport options omits the cancellation handle', () => {
-    const options = TransportOptions.builder().cancellationToken(new AbortController().signal).build();
-    expect(Object.keys(options.toJSON())).not.toContain('cancellationToken');
+    const tokened = TransportOptions.builder().cancellationToken(new AbortController().signal).build();
+    for (const options of [tokened, TransportOptions.builder().build()]) {
+      for (const text of [options.toString(), JSON.stringify(options), util.inspect(options)]) {
+        expect(text).not.toMatch(/cancellation/i);
+        expect(text).not.toContain('AbortSignal');
+        expect(text).toContain('timeout');
+      }
+    }
   });
 });
 

@@ -8,6 +8,14 @@ fn default_{{fieldBareName}}() -> {{{vendorExtensions.rust.discriminatorTypeText
 }
 
 {{/vendorExtensions.rust.when.holdsDiscriminator}}
+{{#vendorExtensions.rust.when.requiredSerdeDefault}}
+/// Serde default for the required `{{name}}` field: a payload that leaves out
+/// `{{{baseName}}}` takes the default of the schema. An explicit `null` is refused.
+fn default_{{fieldBareName}}() -> {{{typeText}}} {
+    {{{vendorExtensions.rust.requiredDefaultText}}}
+}
+
+{{/vendorExtensions.rust.when.requiredSerdeDefault}}
 {{#vendorExtensions.rust.when.enumSerdeDefault}}
 /// Serde default for the optional `{{name}}` field: when the property is
 /// ABSENT from the wire payload the schema's `default` applies, so an

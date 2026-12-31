@@ -27,6 +27,35 @@ public class ApiKeyAuthenticatorTest
         Assert.Empty(auth.GetCookieParams());
     }
 
+    [Fact(DisplayName = "an api key header authenticator reads a non empty value from its own environment variable")]
+    public void AnApiKeyHeaderAuthenticatorReadsANonEmptyValueFromItsOwnEnvironmentVariable()
+    {
+        const string variable = "API_KEY_HEADER_AUTHENTICATOR_TEST";
+        string? saved = {{{builtin.Environment}}}.GetEnvironmentVariable(variable);
+        try
+        {
+            {{{builtin.Environment}}}.SetEnvironmentVariable(variable, "from-environment");
+            var auth = new ApiKeyAuthenticator(
+                "https://api.example.com",
+                "X-API-Key",
+                {{{builtin.Environment}}}.GetEnvironmentVariable(variable) ?? "",
+                ApiKeyLocation.Header);
+            Assert.Equal("from-environment", auth.GetAuthHeaders()["X-API-Key"]);
+
+            {{{builtin.Environment}}}.SetEnvironmentVariable(variable, "");
+            var ex = Assert.Throws<ArgumentException>(() => new ApiKeyAuthenticator(
+                "https://api.example.com",
+                "X-API-Key",
+                {{{builtin.Environment}}}.GetEnvironmentVariable(variable) ?? "",
+                ApiKeyLocation.Header));
+            Assert.Contains("must not be empty", ex.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            {{{builtin.Environment}}}.SetEnvironmentVariable(variable, saved);
+        }
+    }
+
     [Fact(DisplayName = "the query location accepts a non-ASCII API key")]
     public void TheQueryLocationAcceptsANonAsciiApiKey()
     {

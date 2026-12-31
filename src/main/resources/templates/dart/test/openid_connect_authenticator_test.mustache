@@ -251,7 +251,10 @@ void main() {
           .authHeadersAsync(cancellationToken: cancellation)
           .then<Object?>((_) => null, onError: (Object e) => e);
       cancellation.cancel();
-      expect(await outcome, isA<CancelledException>());
+      expect(
+        await outcome.timeout(const Duration(seconds: 5)),
+        isA<CancelledException>().having((e) => e.message, 'message', 'The call was cancelled'),
+      );
 
       client.gate.complete();
       expect(await held, startsWith('https://auth.example.com/authorize?'));

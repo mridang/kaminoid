@@ -41,6 +41,77 @@ module {{moduleName}}
     # the transport hook that reports the response head as soon as it arrives.
     SINK_KEY = :{{gemName}}_stream_sink
 
+    # Inflates a gzip body of one or more members (RFC 1952 section 2.2), or one
+    # zlib stream when +gzip+ is false. When a member ends, the next one starts at
+    # its magic bytes. Bytes after a member that do not start with the magic end
+    # the body: they and everything after them are ignored. A partial magic waits
+    # for the next chunk.
+    #
+    # @api private
+    class GzipMemberInflater
+      MAGIC = "\x1F\x8B".b.freeze
+
+      # @param gzip [Boolean] true for gzip members, false for a zlib stream
+      def initialize(gzip)
+        @gzip = gzip
+        @inflater = new_inflater
+        @trailer = ''.b
+        @ended = false
+      end
+
+      # @param chunk [String] compressed bytes
+      # @return [String] the decoded bytes of this chunk
+      def inflate(chunk)
+        input = @trailer + chunk.b
+        @trailer = ''.b
+        output = ''.b
+        until @ended || input.empty?
+          inflater = @inflater || next_member(input)
+          break if inflater.nil?
+
+          consumed_before = inflater.total_in
+          output << inflater.inflate(input)
+          break unless inflater.finished?
+
+          # The input after the end of this member is what the next one starts with.
+          used = inflater.total_in - consumed_before
+          input = input.byteslice(used, input.bytesize - used) || ''.b
+          inflater.close
+          @inflater = nil
+          @ended = !@gzip
+        end
+        output
+      end
+
+      # @return [Boolean] true when no member is left open
+      def finished?
+        @inflater.nil?
+      end
+
+      # Frees the decoder of a member that is still open.
+      # @return [void]
+      def close
+        @inflater&.close
+      end
+
+      private
+
+      # The decoder of the member that +input+ starts, or nil when it starts none:
+      # it is too short to tell, or it is not a member and ends the body.
+      def next_member(input)
+        if input.bytesize < MAGIC.bytesize && MAGIC.start_with?(input)
+          @trailer = input
+          return nil
+        end
+        @ended = !input.start_with?(MAGIC)
+        @inflater = new_inflater unless @ended
+      end
+
+      def new_inflater
+        Zlib::Inflate.new(@gzip ? Zlib::MAX_WBITS + 16 : Zlib::MAX_WBITS)
+      end
+    end
+
     # @return [Integer, nil] the status code, once the head has arrived
     attr_reader :status
 
@@ -144,8 +215,8 @@ module {{moduleName}}
     def decode_with(encoding)
       @encoding = encoding
       @inflater = case encoding
-                  when 'gzip', 'x-gzip' then Zlib::Inflate.new(Zlib::MAX_WBITS + 16)
-                  when 'deflate' then Zlib::Inflate.new(Zlib::MAX_WBITS)
+                  when 'gzip', 'x-gzip' then GzipMemberInflater.new(true)
+                  when 'deflate' then GzipMemberInflater.new(false)
                   end
     end
 

@@ -12,6 +12,11 @@
 			return atProperty(err, key)
 		}
 {{/vendorExtensions.go.when.byteExtras}}
+{{#vendorExtensions.go.when.timeExtras}}
+		if err := checkTimeOfDay(key, value); err != nil {
+			return atProperty(err, key)
+		}
+{{/vendorExtensions.go.when.timeExtras}}
 		var extra {{{additionalPropertiesType}}}
 		if err := decodeProperty(value, &extra, key); err != nil {
 			return err

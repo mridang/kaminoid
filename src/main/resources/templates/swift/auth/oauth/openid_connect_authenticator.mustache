@@ -262,7 +262,8 @@ public class OpenIdConnectAuthenticator: BaseAuthenticator, HttpAwareAuthenticat
         case .ready(let d):
             return d
         case .pending(let task):
-            return try await task.value
+            /* A caller that leaves stops waiting, and the discovery goes on for the other calls. */
+            return try await CancellableWait.wait(for: task)
         }
     }
 

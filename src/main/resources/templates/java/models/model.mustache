@@ -232,8 +232,7 @@ public class {{classname}} {
       }
       if (!isVariant) {
         throw new {{invokerPackage}}.errors.SerializationException(
-            "{{classname}} holds a value that is not one of its variants: "
-                + instance.getClass().getName());
+            "{{classname}} holds a value that is not one of its variants");
       }
     }
     if (matchedInstances.size() == 1) {

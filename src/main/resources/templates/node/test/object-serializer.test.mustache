@@ -23,6 +23,7 @@ import { GeoPoint, NativeValues, Account, Allowance, BinaryVault, Category, Depa
 import { SetPetAvatarRequest, SetPetAvatarThumbnailRequest } from '../src/models/index{{importFileExtension}}';
 import { uuid, isUuid, Decimal } from '../src/brand{{importFileExtension}}';
 import { {{secretTypeName}} } from '../src/secret-string{{importFileExtension}}';
+import { BaseApi } from '../src/api/base-api{{importFileExtension}}';
 import { StoreApi } from '../src/api/store-api{{importFileExtension}}';
 import { Configuration } from '../src/configuration{{importFileExtension}}';
 import type { ApiClient } from '../src/api-client{{importFileExtension}}';
@@ -467,10 +468,6 @@ describe('ObjectSerializer', () => {
       ).toThrow(SerializationException);
     });
 
-    test('a malformed time of day string is refused with a serialization error', () => {
-      expect(() => ObjectSerializer.deserialize({ cutoff: 'not a time' }, EdgeCases)).toThrow(SerializationException);
-    });
-
     test('a time of day round trips through its string form to the same time', () => {
       const original = '14:25:00';
       expect(ObjectSerializer.stringify(parsePlainTime(original))).toBe(original);
@@ -846,17 +843,15 @@ describe('ObjectSerializer', () => {
     test('a null field is omitted on serialize while non null fields are kept', () => {
       const json = ObjectSerializer.serialize(new Category({ id: null as unknown as bigint, name: 'Dogs' }));
       expect(JSON.parse(json)).toStrictEqual({ name: 'Dogs', type: 'standard' });
-      const nested = JSON.parse(ObjectSerializer.serialize({ outer: { keep: 1, drop: null } }));
-      expect(nested.outer).toEqual({ keep: 1 });
     });
 
     test('a null is kept only where a property is declared nullable and a value decodes as given', () => {
-      const obj: Record<string, unknown> = { keep: 'yes', drop: null };
-      const json = ObjectSerializer.serialize(obj);
-      const parsed = JSON.parse(json);
-      expect(parsed).toHaveProperty('keep', 'yes');
-      expect(parsed).not.toHaveProperty('drop');
+      const literal = { name: 'yes', id: null };
+      const json = ObjectSerializer.serialize(ObjectSerializer.withSchemaDefaults(literal, 'Category'));
+      expect(JSON.parse(json)).toStrictEqual({ name: 'yes', type: 'standard' });
       expect(json).not.toContain('null');
+      /* A map declares no property: a null in it is data. */
+      expect(ObjectSerializer.serialize({ keep: 'yes', other: null })).toBe('{"keep":"yes","other":null}');
     });
   });
 
@@ -1083,6 +1078,29 @@ describe('ObjectSerializer', () => {
     const refusalInList = (json: string, cls: ClassConstructor<unknown>): string =>
       refusalOf(() => ObjectSerializer.deserializeArray(ObjectSerializer.parseJson(json), cls));
 
+    test('a null list or map inside another list or map is refused', () => {
+      const mapOfMaps = (value: unknown) =>
+        ObjectSerializer.deserializeMap(value, (inner: unknown) =>
+          ObjectSerializer.deserializeMap(inner, (text: unknown) => text as string));
+      const mapOfLists = (value: unknown) =>
+        ObjectSerializer.deserializeMap(value, (inner: unknown) =>
+          ObjectSerializer.deserializeArray(inner, (text: unknown) => text as string));
+      const listOfLists = (value: unknown) =>
+        ObjectSerializer.deserializeArray(value, (inner: unknown) =>
+          ObjectSerializer.deserializeArray(inner, (text: unknown) => text as string));
+      const listOfMaps = (value: unknown) =>
+        ObjectSerializer.deserializeArray(value, (inner: unknown) =>
+          ObjectSerializer.deserializeMap(inner, (text: unknown) => text as string));
+      const refuse = (text: string, read: (value: unknown) => unknown): string =>
+        refusalOf(() => read(ObjectSerializer.parseJson(text)));
+      expect(refuse('{"outer":null}', mapOfMaps)).toMatch(/^Failed to deserialize JSON: /);
+      expect(refuse('{"outer":null}', mapOfLists)).toMatch(/^Failed to deserialize JSON: /);
+      expect(refuse('[["a"],null]', listOfLists)).toMatch(/^Failed to deserialize JSON: /);
+      expect(refuse('[{"a":"b"},null]', listOfMaps)).toMatch(/^Failed to deserialize JSON: /);
+      expect(mapOfMaps(ObjectSerializer.parseJson('{"outer":{}}'))).toEqual({ outer: {} });
+      expect(listOfLists(ObjectSerializer.parseJson('[[]]'))).toEqual([[]]);
+    });
+
     test('a decode failure inside a nested value ends with the path of that value in parentheses', () => {
       const pet = '{"name":"x","photoUrls":[]}';
       const rows: Array<[string, ClassConstructor<unknown>, string]> = [
@@ -1095,11 +1113,11 @@ describe('ObjectSerializer', () => {
         /* The failures the SDK raises itself, in the check of the model and in the decoder of a field. */
         ['{"items":[{"name":"x","photoUrls":[],"status":"nope"}]}', PetCatalogPage, "Failed to deserialize JSON: Unexpected value 'nope' for enum PetStatusEnum (at items[0].status)"],
         ['{"quantity":3000000000}', Order, 'Failed to deserialize JSON: quantity is outside the 32-bit integer range, got 3000000000 (at quantity)'],
-        [`{"items":[${pet},{"name":"x","photoUrls":[],"weightKg":"5"}]}`, PetCatalogPage, "Expected a JSON number for 'weightKg' but received a quoted string (at items[1].weightKg)"],
-        ['{"amounts":[1,"x"]}', NativeValues, 'Expected a JSON number but received a quoted string (at amounts[1])'],
-        ['{"wait":"soon"}', NativeValues, 'Invalid protobuf-JSON duration "soon": expected a decimal number of seconds suffixed with "s" (e.g. "3600s"). (at wait)'],
+        [`{"items":[${pet},{"name":"x","photoUrls":[],"weightKg":"5"}]}`, PetCatalogPage, "Failed to deserialize JSON: Expected a JSON number for 'weightKg' but received a quoted string (at items[1].weightKg)"],
+        ['{"amounts":[1,"x"]}', NativeValues, 'Failed to deserialize JSON: Expected a JSON number but received a quoted string (at amounts[1])'],
+        ['{"wait":"soon"}', NativeValues, 'Failed to deserialize JSON: Invalid protobuf-JSON duration "soon": expected a decimal number of seconds suffixed with "s" (e.g. "3600s"). (at wait)'],
         ['{"name":"x","photoUrls":[],"location":[1.5,"y","z"]}', Pet, 'Failed to deserialize JSON: location item 1 must be number, got string (at location[1])'],
-        ['{"result":{}}', AdoptionOutcome, "Missing discriminator property 'outcome' in AdoptionResult (at result)"],
+        ['{"result":{}}', AdoptionOutcome, "Failed to deserialize JSON: Missing discriminator property 'outcome' in AdoptionResult (at result)"],
         /* A null for a required property is found at the property, a missing one at its model. */
         ['{"items":[{"photoUrls":[]}]}', PetCatalogPage, 'Failed to deserialize JSON: name is required (at items[0])'],
         ['{"items":[{"name":null,"photoUrls":[]}]}', PetCatalogPage, 'Failed to deserialize JSON: name is required (at items[0].name)']
@@ -1108,7 +1126,7 @@ describe('ObjectSerializer', () => {
         expect(refusal(json, cls)).toBe(message);
       }
       expect(refusalInList('[{"id":1},{"id":"x"}]', Tag)).toBe(`${wrongId} (at [1].id)`);
-      expect(refusalInList(`[${pet},null]`, Pet)).toBe('Null element at index 1 of an array of Pet (at [1])');
+      expect(refusalInList(`[${pet},null]`, Pet)).toBe('Failed to deserialize JSON: Null element at index 1 of an array of Pet (at [1])');
       expect(refusal('{"value":"root","child":{"value":"a","child":{"value":"b","child":{}}}}', TreeNode)).toBe(
         'Failed to deserialize JSON: value is required (at child.child.child)',
       );
@@ -1124,15 +1142,15 @@ describe('ObjectSerializer', () => {
       expect(inMaps('{"pet-name_1":{"q\\"\\\\":{"id":"no"}}}')).toBe(`${wrongId} (at scopes.pet-name_1["q\\"\\\\"].id)`);
       /* A key made of digits is a name, not the index of a list. */
       expect(inMaps('{"0":{"7":{"id":"no"}}}')).toBe(`${wrongId} (at scopes.0.7.id)`);
-      expect(inMaps('{"":{"x":null}}')).toBe('Null value for key "x" of a map of Tag (at scopes[""].x)');
+      expect(inMaps('{"":{"x":null}}')).toBe('Failed to deserialize JSON: Null value for key "x" of a map of Tag (at scopes[""].x)');
     });
 
     test('a decode failure of the whole body carries no path and keeps its text', () => {
       expect(refusal('{"photoUrls":[]}', Pet)).toBe('Failed to deserialize JSON: name is required');
       expect(refusalInList('[{"photoUrls":[]}]', Pet)).toBe('Failed to deserialize JSON: name is required (at [0])');
-      expect(refusal('{"petType":"x"}', PetFood)).toBe("Missing discriminator property 'foodType' in PetFood");
-      expect(refusal('[1.5]', GeoPoint)).toBe('tuple must be an array of 3 items');
-      expect(refusalInList('{"id":1}', Tag)).toBe('Expected array but received: object');
+      expect(refusal('{"petType":"x"}', PetFood)).toBe("Failed to deserialize JSON: Missing discriminator property 'foodType' in PetFood");
+      expect(refusal('[1.5]', GeoPoint)).toBe('Failed to deserialize JSON: tuple must be an array of 3 items');
+      expect(refusalInList('{"id":1}', Tag)).toBe('Failed to deserialize JSON: Expected array but received: object');
       /* Text that is not JSON fails as a whole, wherever in it the parser stopped. */
       for (const text of ['not json at all', '{"items":[{"name":']) {
         expect(refusal(text, PetCatalogPage)).toMatch(/^Failed to deserialize JSON: .*[^)]$/);
@@ -1351,7 +1369,7 @@ describe('ObjectSerializer', () => {
       expect(() => ObjectSerializer.deserializeLeaf(1.5, 'bigint')).toThrow(SerializationException);
       expect(() => ObjectSerializer.deserializeLeaf(1, 'bigint')).not.toThrow();
       expect(() => ObjectSerializer.deserializeLeaf('5', 'bigint')).toThrow(
-        new SerializationException('Expected int64 but received: string'),
+        new SerializationException('Failed to deserialize JSON: Expected int64 but received: string'),
       );
     });
 
@@ -1387,7 +1405,7 @@ describe('ObjectSerializer', () => {
       ['date', '10:00', 'string'],
     ] as const) {
         expect(() => ObjectSerializer.deserializeLeaf(value, kind)).toThrow(
-          new SerializationException(`Expected ${kind} but received: ${received}`),
+          new SerializationException(`Failed to deserialize JSON: Expected ${kind} but received: ${received}`),
         );
       }
     });
@@ -1395,7 +1413,7 @@ describe('ObjectSerializer', () => {
     test('a null integer or boolean is refused unless the element is nullable', () => {
       for (const kind of ['int32', 'int64', 'boolean'] as const) {
         expect(() => ObjectSerializer.deserializeLeaf(null, kind)).toThrow(
-          new SerializationException(`Expected ${kind} but received: null`),
+          new SerializationException(`Failed to deserialize JSON: Expected ${kind} but received: null`),
         );
         expect(ObjectSerializer.deserializeLeaf(null, kind, true)).toBeNull();
       }
@@ -1534,7 +1552,7 @@ describe('ObjectSerializer', () => {
     });
 
     test('a UUID is written in lowercase canonical form and an uppercase one is read as lowercase', () => {
-      expect(JSON.parse(ObjectSerializer.serialize({ trackingId: upperUuid }))).toEqual({ trackingId: lowerUuid });
+      expect(JSON.parse(ObjectSerializer.serialize(ObjectSerializer.withSchemaDefaults({ trackingId: upperUuid }, 'Order')))).toMatchObject({ trackingId: lowerUuid });
     });
 
     test('a uuid property is written lowercase and decoded from uppercase', () => {
@@ -2531,8 +2549,25 @@ describe('ObjectSerializer', () => {
     // silently emitted as JSON null (RFC 8259 §6 has no such token), matching the
     // other SDKs (python allow_nan=False, go, rust, …).
     test('serializing a non finite number raises a serialization error', () => {
-      expect(() => ObjectSerializer.serialize({ val: Infinity })).toThrow(SerializationException);
-      expect(() => ObjectSerializer.serialize({ val: -Infinity })).toThrow(SerializationException);
+      const refusedFor = (value: unknown): void => {
+        expect(() => ObjectSerializer.serialize(value)).toThrow(SerializationException);
+        expect(() => ObjectSerializer.serialize(value)).toThrow(/^Failed to serialize object to JSON: /);
+      };
+      for (const x of [Number.NaN, Infinity, -Infinity, new Decimal('NaN'), new Decimal('Infinity')]) {
+        refusedFor({ value: x });
+        refusedFor([1, x]);
+        refusedFor({ outer: { inner: x } });
+        refusedFor(new Set([x]));
+        for (const { name, fields } of objectModels) {
+          const model = (RoundTripModels as unknown as Record<string, new (data: object) => object>)[name]!;
+          for (const field of fields.filter(({ freeForm }) => freeForm)) {
+            refusedFor(new model({ [field.name]: { inner: x } }));
+          }
+          if ('__additionalPropertiesDeclaredKeys' in model) {
+            refusedFor(new model({ extra: x }));
+          }
+        }
+      }
       expect(() =>
         ObjectSerializer.serialize(new PhotoMetadataLocation({ lat: Number.NaN, lng: 0 })),
       ).toThrow(SerializationException);
@@ -2550,7 +2585,7 @@ describe('ObjectSerializer', () => {
     // A bare JSON null body decodes to null for a model return type.
     test('a literal null body deserializes to null', () => {
       expect(ObjectSerializer.deserialize(ObjectSerializer.parseJson('null'), Category)).toBeNull();
-      expect(ObjectSerializer.deserializeMap(null, Category)).toEqual({});
+      expect(() => ObjectSerializer.deserializeMap(null, Category)).toThrow(SerializationException);
     });
 
     test('deserializing a null input returns null without error', () => {
@@ -3585,10 +3620,79 @@ describe('toBinary', () => {
 });
 
 describe('ObjectSerializer union variants', () => {
-  test('serializing a union holding a value outside its variants fails with an error naming it', () => {
-    const wrapped = new PetFood('kibble' as unknown as DryFood);
-    expect(() => ObjectSerializer.serialize(wrapped)).toThrow(SerializationException);
-    expect(() => ObjectSerializer.serialize(wrapped)).toThrow('is not a variant of PetFood');
+  test('writing a union that holds none of its variants is refused naming the union', async () => {
+    const sent: unknown[] = [];
+    const recording: ApiClient = {
+      async sendRequest(_method, _url, _headers, body) {
+        sent.push(body);
+        return { statusCode: 200, body: '{}', headers: new ResponseHeaders() };
+      }
+    };
+    class SendingApi extends BaseApi {
+      constructor() {
+        super(recording, new Configuration({ baseUrl: 'https://api.example.com' }));
+      }
+
+      async send(body: unknown, bodyType: string): Promise<void> {
+        await this.invokeApiForResult('POST', '/items', {}, {}, body, ['application/json'], 'application/json', null, null,
+          false, undefined, '', undefined, undefined, undefined, bodyType);
+      }
+    }
+    const api = new SendingApi();
+    const refusalOf = async (value: unknown, name: string): Promise<void> => {
+      const error = await api.send(value, name).catch((e: unknown) => e);
+      expect([name, error]).toEqual([name, expect.any(SerializationException)]);
+      expect((error as Error).message).toContain(`${name} holds a value that is not one of its variants`);
+    };
+    let checked = 0;
+    for (const name of openUnions) {
+      const union = (RoundTripModels as unknown as Record<string, ClassConstructor<unknown>>)[name]!;
+      const refuses = (value: unknown): boolean => {
+        try {
+          ObjectSerializer.deserialize(value, union);
+          return false;
+        } catch {
+          return true;
+        }
+      };
+      const wrong = [true, 12, 'text'].find(refuses);
+      if (wrong === undefined) {
+        continue;
+      }
+      checked++;
+      if (typeof union !== 'function') {
+        await refusalOf(wrong, name);
+        continue;
+      }
+      const wrap = union as unknown as new (value: unknown) => object;
+      const wrapped = [new wrap(wrong)];
+      if ('ANY_OF_SCHEMAS' in union) {
+        const valid = ObjectSerializer.deserialize(ObjectSerializer.parseJson(roundTripSamples[name]![0]!), union) as {
+          getMatchedInstances(): readonly unknown[];
+        };
+        wrapped.push(new wrap([valid.getMatchedInstances()[0], wrong]));
+      }
+      for (const value of wrapped) {
+        expect(() => ObjectSerializer.serialize(value)).toThrow(`${name} holds a value that is not one of its variants`);
+        await refusalOf(value, name);
+      }
+    }
+    expect(checked > 0 || openUnions.length === 0).toBe(true);
+    expect(sent).toEqual([]);
+
+    /* A model that holds such a union is refused too, built by hand or given as an object literal. */
+    for (const { name, fields } of objectModels) {
+      const model = (RoundTripModels as unknown as Record<string, new (data: object) => object>)[name]!;
+      for (const field of fields) {
+        const variants = (RoundTripModels as unknown as Record<string, readonly string[] | undefined>)[`${field.union}Variants`];
+        if (field.union === '' || variants === undefined || variants.some((variant) => ['boolean', 'unknown', 'any'].includes(variant))) {
+          continue;
+        }
+        const text = `${field.union} holds a value that is not one of its variants`;
+        expect(() => ObjectSerializer.serialize(new model({ [field.name]: true }))).toThrow(text);
+        expect(() => ObjectSerializer.withSchemaDefaults({ [field.name]: true }, name)).toThrow(text);
+      }
+    }
   });
 
 });
@@ -3871,6 +3975,63 @@ const ROUND_TRIP_SAMPLES = [
 {{/decided.clientRoundTripSampleChunks}}
 ];
 
+const roundTripSamples = JSON.parse(Buffer.from(ROUND_TRIP_SAMPLES.join(''), 'base64').toString('utf8')) as Record<string, string[]>;
+
+/** What the document declares of each model that is a JSON object, its fields in declared order. */
+const objectModels: ReadonlyArray<{
+  readonly name: string;
+  readonly fields: ReadonlyArray<{
+    readonly name: string;
+    readonly wire: string;
+    readonly writesNull: boolean;
+    readonly defaulted: boolean;
+    readonly time: boolean;
+    readonly freeForm: boolean;
+    readonly union: string;
+  }>;
+}> = [
+{{#nodeObjectModels}}
+  {
+    name: '{{classname}}',
+    fields: [
+{{#fieldRows}}
+      { name: '{{name}}', wire: '{{{wireLiteral}}}', writesNull: {{writesNull}}, defaulted: {{defaulted}}, time: {{time}}, freeForm: {{freeForm}}, union: '{{union}}' },
+{{/fieldRows}}
+    ],
+  },
+{{/nodeObjectModels}}
+];
+
+/** The unions a discriminator selects the variant of. */
+const discriminatedUnions: readonly string[] = [
+{{#nodeDiscriminatedUnions}}
+  '{{classname}}',
+{{/nodeDiscriminatedUnions}}
+];
+
+/** The unions without a discriminator. */
+const openUnions: readonly string[] = [
+{{#nodeOpenUnions}}
+  '{{classname}}',
+{{/nodeOpenUnions}}
+];
+
+/** The keys of the outermost JSON object, in text order: a parsed object would move keys that are numbers. */
+function keysInTextOrder(json: string): string[] {
+  const keys: string[] = [];
+  let depth = 0;
+  for (const [token] of json.matchAll(/"(?:[^"\\]|\\.)*"\s*:?|[[\]{}]/g)) {
+    if (token === '{' || token === '[') {
+      depth++;
+    } else if (token === '}' || token === ']') {
+      depth--;
+    } else if (depth === 1 && token.endsWith(':')) {
+      keys.push(JSON.parse(token.slice(0, -1).trim()) as string);
+    }
+  }
+  return keys;
+}
+
 const roundTripModels: Array<[string, (value: unknown) => unknown]> = [
 {{#roundTripRows}}
 {{#enumBlocks}}
@@ -3897,6 +4058,114 @@ const roundTripModels: Array<[string, (value: unknown) => unknown]> = [
 {{/firstOfBlocks}}
 {{/roundTripRows}}
 ];
+
+describe('rules of every generated model', () => {
+  const classOf = (name: string): ClassConstructor<Record<string, unknown>> =>
+    (RoundTripModels as unknown as Record<string, ClassConstructor<Record<string, unknown>>>)[name]!;
+  const decode = (json: unknown, name: string): Record<string, unknown> =>
+    ObjectSerializer.deserialize(ObjectSerializer.parseJson(JSON.stringify(json)), classOf(name))!;
+  /* The sample document of a model with the most properties that hold a value. */
+  const fullSample = (name: string): Record<string, unknown> => {
+    const filled = (sample: Record<string, unknown>): number => Object.values(sample).filter((value) => value !== null).length;
+    return (roundTripSamples[name] ?? [])
+      .map((json) => JSON.parse(json) as Record<string, unknown>)
+      .reduce((best, next) => (filled(next) > filled(best) ? next : best), {});
+  };
+  const failureOf = (read: () => unknown): string => {
+    try {
+      read();
+    } catch (error) {
+      expect(error).toBeInstanceOf(SerializationException);
+      return (error as Error).message;
+    }
+    return 'nothing was refused';
+  };
+
+  test('an explicit null for a required property with a default is refused', () => {
+    for (const { name, fields } of objectModels) {
+      for (const field of fields.filter(({ defaulted }) => defaulted)) {
+        const sample = fullSample(name);
+        expect([name, field.wire, failureOf(() => decode({ ...sample, [field.wire]: null }, name))]).toEqual([
+          name, field.wire, expect.stringMatching(/^Failed to deserialize JSON: /)
+        ]);
+        delete sample[field.wire];
+        const cls = classOf(name);
+        if (Object.hasOwn(cls, 'DISCRIMINATOR_PROPERTY')) {
+          /* A base type reads the property to find the subtype, so it cannot be absent there. */
+          continue;
+        }
+        const expected = new cls()[field.name];
+        expect(expected ?? null).not.toBeNull();
+        expect(decode(sample, name)[field.name]).toEqual(expected);
+      }
+    }
+  });
+
+  test('a JSON value that is not an object is refused for a model', () => {
+    const texts: Array<[string, string]> = [
+      ['[1,2]', 'array'],
+      ['"text"', 'string'],
+      ['12', 'number'],
+      ['true', 'boolean']
+    ];
+    for (const name of [...objectModels.map((model) => model.name), ...discriminatedUnions]) {
+      for (const [text, kind] of texts) {
+        expect(failureOf(() => ObjectSerializer.deserialize(ObjectSerializer.parseJson(text), classOf(name)))).toBe(
+          `Failed to deserialize JSON: Expected a JSON object for ${name}, got ${kind}`
+        );
+      }
+    }
+  });
+
+  test('a malformed time of day string is refused with a serialization error', () => {
+    const wrong = ['not a time', '99:99:99', '12:30', '24:00:01', '12:60:00', ''];
+    const right = ['12:30:45', '12:30:45.123'];
+    for (const { name, fields } of objectModels) {
+      for (const field of fields.filter(({ time }) => time)) {
+        for (const text of wrong) {
+          expect(failureOf(() => decode({ ...fullSample(name), [field.wire]: text }, name))).toMatch(/^Failed to deserialize JSON: /);
+        }
+        for (const text of right) {
+          expect(String(decode({ ...fullSample(name), [field.wire]: text }, name)[field.name])).toBe(text);
+        }
+      }
+    }
+    /* The reader itself, for a document with no such property. */
+    for (const text of wrong) {
+      expect(failureOf(() => parsePlainTime(text))).toMatch(/^Failed to deserialize JSON: /);
+    }
+    for (const text of right) {
+      expect(String(parsePlainTime(text))).toBe(text);
+    }
+  });
+
+  test('a property written as null keeps its declared place in the JSON', () => {
+    for (const { name, fields } of objectModels) {
+      const cls = classOf(name);
+      if (Object.hasOwn(cls, 'DISCRIMINATOR_PROPERTY')) {
+        continue;
+      }
+      const declared = fields.map((field) => field.wire);
+      for (const field of fields.slice(0, -1).filter(({ writesNull }) => writesNull)) {
+        const sample = Object.fromEntries(Object.entries(fullSample(name)).filter(([key]) => declared.includes(key)));
+        sample[field.wire] = null;
+        const expected = declared.filter((wire) => wire in sample);
+        if ('__additionalPropertiesDeclaredKeys' in cls && !declared.includes('extra')) {
+          try {
+            decode({ ...sample, extra: 1 }, name);
+            sample['extra'] = 1;
+            expected.push('extra');
+          } catch {
+            /* The schema of the additional properties takes no number. */
+          }
+        }
+        const json = ObjectSerializer.serialize(decode(sample, name));
+        expect([name, field.wire, keysInTextOrder(json)]).toEqual([name, field.wire, expected]);
+        expect((JSON.parse(json) as Record<string, unknown>)[field.wire]).toBeNull();
+      }
+    }
+  });
+});
 
 describe('round trip of every model', () => {
   test('a tuple round trips through a json array of its elements', () => {
@@ -3986,9 +4255,8 @@ describe('round trip of every model', () => {
   });
 
   test('every model round-trips random schema-valid values through JSON', () => {
-    const samples = JSON.parse(Buffer.from(ROUND_TRIP_SAMPLES.join(''), 'base64').toString('utf8')) as Record<string, string[]>;
     for (const [name, decode] of roundTripModels) {
-      for (const json of samples[name] ?? []) {
+      for (const json of roundTripSamples[name] ?? []) {
         const first = decode(JSON.parse(json));
         const second = decode(JSON.parse(ObjectSerializer.serialize(first)));
         expect([name, json, roundTripEquals(first, second)]).toEqual([name, json, true]);
@@ -4267,23 +4535,31 @@ describe('ObjectSerializer decoding and encoding rules', () => {
   });
 
   test('decoding a response with a deprecated field emits no warning', () => {
-    const warn = jest.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
+    const emitted: unknown[] = [];
+    const original = process.emitWarning;
+    process.emitWarning = ((warning: unknown) => {
+      emitted.push(warning);
+    }) as typeof process.emitWarning;
     try {
       expect(ObjectSerializer.deserialize({ name: 'Fido', photoUrls: [], status: 'available' }, Pet)).toBeInstanceOf(Pet);
-      expect(warn).not.toHaveBeenCalled();
+      expect(emitted).toEqual([]);
     } finally {
-      warn.mockRestore();
+      process.emitWarning = original;
     }
   });
 
   test('serializing a model with a deprecated field emits no warning', () => {
     const pet = ObjectSerializer.deserialize({ name: 'Fido', photoUrls: [], status: 'available' }, Pet)!;
-    const warn = jest.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
+    const emitted: unknown[] = [];
+    const original = process.emitWarning;
+    process.emitWarning = ((warning: unknown) => {
+      emitted.push(warning);
+    }) as typeof process.emitWarning;
     try {
       expect(ObjectSerializer.serialize(pet)).toContain('"status":"available"');
-      expect(warn).not.toHaveBeenCalled();
+      expect(emitted).toEqual([]);
     } finally {
-      warn.mockRestore();
+      process.emitWarning = original;
     }
   });
 
@@ -4378,4 +4654,10 @@ describe('ObjectSerializer array and model shapes', () => {
     decoded.__validate();
     expect(decoded.retryAfter).toBe(retryAfter);
   });
+});
+
+test('a deep object parameter built from a model writes each property under its own name in brackets', () => {
+  const result = ValueSerializer.serializeDeepObject('filter', new Category({ id: 3n, name: 'Dogs' }) as unknown as Record<string, unknown>);
+  expect(result['filter[id]']).toBe('3');
+  expect(result['filter[name]']).toBe('Dogs');
 });

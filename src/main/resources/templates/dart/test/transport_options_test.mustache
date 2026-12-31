@@ -554,9 +554,13 @@ void main() {
 
 
     test('the printable form of transport options omits the cancellation handle', () {
-      final options = TransportOptionsBuilder().cancellationToken(CancellationToken()).build();
-
-      expect(options.toString(), isNot(contains('cancellation')));
+      for (final options in [
+        TransportOptionsBuilder().cancellationToken(CancellationToken()).build(),
+        TransportOptionsBuilder().build(),
+      ]) {
+        expect(options.toString().toLowerCase(), isNot(contains('cancellation')));
+        expect(options.toString(), contains('timeout'));
+      }
     });
 
     test('the printable form of transport options shows the configured maximum number of retries', () {

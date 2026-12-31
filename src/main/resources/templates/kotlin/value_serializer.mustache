@@ -391,6 +391,7 @@ internal object ValueSerializer {
         if (value == null) {
             return ""
         }
+        if (value is Collection<*>) rejectNestedItems(name, value)
         val fields = serializer.toWireMap(name, value)
         if (fields != null) {
             fields.forEach { (key, field) -> requireCookieOctets(name, listOf(key, field)) }
@@ -489,6 +490,7 @@ internal object ValueSerializer {
             return if ("query" == location) null else ""
         }
 
+        if (value is Collection<*>) rejectNestedItems(paramName, value)
         if (style.isNullOrEmpty()) {
             return rejectDotSegment(paramName, location, serialize(value, location, schemaType, collectionFormat))
         }
@@ -633,6 +635,20 @@ internal object ValueSerializer {
                     .replace("%7E", "~")
                     .replace(".", "%2E")
             else -> json
+        }
+    }
+
+    /**
+     * A list item that is an object or a list has no style that writes it, in any location, so the
+     * caller is told which item (its index) and the parameter. No request is sent.
+     */
+    private fun rejectNestedItems(paramName: String, items: Collection<*>) {
+        items.forEachIndexed { index, item ->
+            if (item is Collection<*> || item is Map<*, *> || (item != null && serializer.toWireMap(paramName, item) != null)) {
+                throw SerializationException(
+                    "Parameter '$paramName' has a nested value under '$index', which cannot be written in this style",
+                )
+            }
         }
     }
 

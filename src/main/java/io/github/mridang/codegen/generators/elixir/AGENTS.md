@@ -79,7 +79,7 @@ Rule: intended. Each subtype is a flat struct; the base module carries a dispatc
 
 ### Required plus nullable (S5, D66, 2026-11-16)
 
-Rule: a required, nullable property must be present when decoding (missing is a `SerializationException`), an explicit `nil` is kept, and encoding always writes the key. Why: the key and its value are separate facts. Where: `models/model.mustache` (`required_fields/0` for required non-nullable keys, `required_nullable_fields/0` for key presence only). Test: `test/composed_schema_test.mustache`, `test/object_serializer_test.mustache`.
+Rule: a required, nullable property must be present when decoding (missing is a `SerializationException`), an explicit `nil` is kept, and encoding always writes the key. Why: the key and its value are separate facts. Where: `models/model.mustache` (`required_fields/0` for required non-nullable keys, `required_nullable_fields/0` for key presence only, `required_defaulted_fields/0` for keys that may be absent and must not be null). Test: `test/composed_schema_test.mustache`, `test/object_serializer_test.mustache`.
 
 Query side (D98): the Options typespec is `T | nil`; struct fields default to `nil` whether required or not, so an omitted key and an explicit `nil` both send the key with an empty value.
 
@@ -258,7 +258,7 @@ Rule: every API group has an interface and the client has one where the language
 
 ## Known limitations and out of scope
 
-- Charsets: `shift_jis` and the other `iso-8859-x` labels return the raw bytes, because Erlang's `:unicode` has no multi-charset support (partial).
+- Charsets: a body labelled `shift_jis` or another `iso-8859-x` is read as UTF-8 with U+FFFD for each bad byte, like any unknown label, because Erlang's `:unicode` has no multi-charset support (partial).
 - Struct fields are not validated on construction beyond inline enums: untyped fields and wrong-typed scalars pass.
 - Fractional and quoted values are rejected on decode, in containers too (wave 2). A model field or additional property declared `format: int32` is range checked on decode (`int32_key?/1`, `additional_properties_int32?/0`); every other integer is held to the int64 range by `convert_to_type/2`, in a field and in a container.
 - `format: time` sub-millisecond truncation and `format: uri` validation are parked or not reached. Object-valued query and header parameters are done (D47, D139).
@@ -632,7 +632,7 @@ Each is an intended difference, classified as naming, ordering or a bug fixed:
 - `openapi_types/0`, `json_key_order/0`, `attribute_map/0` and the typespec list properties in schema declaration order, inherited properties first; `defstruct` puts the defaulted ones last. Ordering.
 - A model inside a list, map or set is named in full in a typespec (`[MyApi.Models.Pet.t()]`, not `[Pet]`), and a `uniqueItems` query parameter is typed `MapSet.t(T)`, not `list()`. Bug fixed: a bare alias names no module.
 - An enum default is the member's atom, also in a list and for a value written `1` for the member `1.0`. Bug fixed: the wire string was quoted as an atom that the decoder never builds when the member name differs.
-- A required `const` or one-value `enum` stays in `@enforce_keys` and has its value as the `defstruct` default. As before, `required_fields/0` does not list it, so a payload without it decodes to the value. A required boolean `enum: [true]` is now enforced too, and a variant's one-value discriminator property now shows its default. An optional one-value enum starts at its value. Consistency across constants.
+- A required `const` or one-value `enum` stays in `@enforce_keys` and has its value as the `defstruct` default. As before, `required_fields/0` does not list it, so a payload without it decodes to the value; `required_defaulted_fields/0` does, so an explicit null is refused. A required boolean `enum: [true]` is now enforced too, and a variant's one-value discriminator property now shows its default. An optional one-value enum starts at its value. Consistency across constants.
 - A required property with a `default` written beside its `$ref` is no longer in `@enforce_keys`, like any other required property with a default. A change of behaviour.
 - An inline enum is named from the wire name (`WIDGETEnum`), and an integer enum declared `format: int32` is range checked like any int32. Naming and bug fixed.
 - A schema that only refers to a union (`AliasOfUnion`) is that union, not a struct with one `text` field. A `oneOf` with a discriminator and no mapping is matched by the schema name, and by shape when the value names no variant. Also, a mapping entry to a type outside the union is no longer written. Bug fixed.
@@ -653,8 +653,32 @@ Each rule is Elixir's reading of a cross-language rule. The text of a message is
 - `ObjectSerializer.equal?/2` compares models, lists and maps by value, decimals included, because `==` on two `%Decimal{}` compares coefficient and exponent. `==` is not changed: a struct cannot override it.
 - An expired access token with no refresh token raises `OAuth2TokenException` (`The access token has expired and no refresh token is held`) and sends no request, in both the authorization code and the device flow. `poll_for_token/3` takes `:cancellation_token`. A negative or malformed device `expires_in` is 0 and such an `interval` is 5 (D403).
 - A renewal after a 401 that fails with any SDK error but a cancellation leaves the 401; a cancellation is raised. The OpenID Connect discovery GET is retried under the transport's retry settings, the token POST is not.
-- A discovery document that does not parse is `OIDC discovery document is not valid JSON`; one that is not an object is `... is not a JSON object`. A bad CA file says `failed to parse CA certificate from "path": no PEM blocks found`.
+- A discovery document that does not parse is `OIDC discovery document is not valid JSON`; one that is not an object is `... is not a JSON object`. A bad CA file says `failed to parse CA certificate from "path": <reason>`, with a fixed reason of the SDK that never quotes the file: `no PEM blocks found` without a `-----BEGIN ` marker, `no X.509 certificate found in a PEM block` with a marker but no CERTIFICATE block, and another text when any block is damaged, also beside a good one.
 - Several credential cookies are written in the order of the security requirement, and an empty `Cookie` header of the caller counts as absent. A per-call `Cookie` header is still joined with the credential cookie.
 - An error body in an API error is cut at 1 KiB on a character boundary and the bytes left out are counted from the cut. A secret nested in a struct prints as the placeholder through its own `Inspect`.
 - The public surface gained `ResponseHeaders.names/1`, `SseStream.last_event_id/1` (the id is held while the stream is open; the counters and the closed flag of a stream are private and shown by `inspect`, D408 and D1032), a `Page` text form `#Mod.Page<items: N, status_code: S>` and `Mod.version/0`. `BodySource.multipart/1` is hidden from the documentation. A contact of the document is the Hex maintainer when the `authors` option is empty (`ElixirClientBlocks.maintainerNames`; the golden sets the option, so it shows no change).
 - `errors/api_exception.mustache` and `test/api_exception_test.mustache` are named after the type. The pagination tests that need no petstore name are in `test/paginator_test.mustache`; the others stay in `base_api_test` because they share its `RawServer`.
+
+### One text media type rule (D91 follow-up, fixes #1115, #1117)
+
+Rule: a response body is text by one rule, `DefaultApiClient.text_content_type?/1`: the media type with its parameters dropped, trimmed and lower-cased is empty, `text/*`, `application/json`, `application/xml`, `application/javascript`, or has a `+json` or `+xml` suffix. `BaseApi` calls the same function, so a string result is never base64 text. A byte result under a JSON Content-Type, or none, decodes a JSON string as strict base64 and hands over any other body raw; under a text type it is the bytes of the text, and under a binary type the bytes that arrived. An empty Content-Type is read like an absent one. Why: one reading of "text" for the transport and the API layer. Where: `default_api_client.mustache`, `base_api.mustache`. Test: `test/base_api_test.mustache`.
+
+### Reading and writing the wire (fixes #1111, #1112, #1122, #1124, #1131)
+
+- `convert_guarded/2` writes `Failed to deserialize JSON: ` once in front of every decode failure. A value that is not an object where a model or a discriminated union is expected is refused by `expected_object!/2`, which names the JSON type and never the value.
+- `json_decimal/1` gives a decimal that is not finite the text `Failed to serialize object to JSON: `; `format_decimal/1` alone serves the parameters.
+- `check_union!/2` refuses a value that is none of the variants of a oneOf or anyOf when it is written: as a body (`prepare_body/2`, `serialize/1` of the union), as a property and as an item (`sanitize_field_value/2`), and in each instance of an `AnyOfComposite`. It looks at the kind of the value only; a map stands for a model, and a type it does not know takes any value.
+- `ValueSerializer` refuses an object or a list inside a list parameter, in every style, under the zero-based index of the item. Dates, decimals, addresses and secrets are scalars.
+
+### Transport and authentication details (fixes #1128, #1129, #1130, #1133, #1136, #1137)
+
+- A gzip body of several members is decoded to the content of all of them, by `StreamBody.gzip_feed/4` for a buffered and a streamed call. `:zlib` does not tell where a member ended, so the input is cut in front of each `1F 8B` and the trailer (checksum and size) at the end of a piece says that the member is complete. Bytes after the last member that do not start with `1F 8B` are ignored, and `max_response_bytes` counts the members together.
+- `ApiStreamResponse.read_bounded/2` keeps the chunks that arrived before the body broke, and raises the cancellation.
+- Within one set of headers the spelling that sorts last wins (`put_headers/2`, `merge_headers/2`); the sort is explicit, because a map of more than 32 keys has no order.
+- `DefaultApiClient.proxy_address/1` is the address the transport dials, port 80 for `http` and 443 for `https` when the URL has none.
+- A `:timeout` of the HTTP library is reported as `Request timed out after <n> ms`, like the budget of the call, because its connect and receive timers are as long as that budget and can end the call first.
+- `OpenIdConnectAuthenticator.auth_headers/2` runs the discovery of a call that has a cancellation token in a process of its own. A cancelled call only stops waiting; the discovery goes on, fills the cache and releases the lock.
+
+### Printable transport options leave out the cancellation handle (fixes #1118)
+
+Rule: `inspect/1` of `TransportOptions` prints every field except `:cancellation_token`, built by hand with `Inspect.Algebra.container_doc/6`, so no cancellation text appears in it. Where: `transport_options.mustache`. Test: `test/transport_options_test.mustache`.

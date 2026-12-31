@@ -631,13 +631,46 @@ test('a filename character outside the basic multilingual plane becomes one unde
         ->toBe('filename="a_b.txt"; filename*=UTF-8\'\'a%F0%9F%98%80b.txt');
 });
 
-test('a header layer holding two spellings of one name always sends one header with the same value', function (): void {
-    $layer = ['authorization' => 'lower', 'Authorization' => 'upper'];
-    $merge = new \ReflectionMethod(AbstractApiClient::class, 'mergeHeaders');
+test('two spellings of one header name send one header with the last sorted value', function (): void {
+    $items = [];
+    for ($i = 1; $i <= 40; $i++) {
+        $items[sprintf('x-item-%02d', $i)] = (string) $i;
+    }
+    $sets = [
+        ['authorization' => 'lower', 'Authorization' => 'upper'],
+        ['Authorization' => 'upper', 'authorization' => 'lower'],
+        ['Authorization' => 'upper'] + $items + ['authorization' => 'lower'],
+        ['authorization' => 'lower'] + $items + ['Authorization' => 'upper'],
+    ];
+    foreach ($sets as $set) {
+        foreach (['call', 'configuration', 'transport'] as $level) {
+            /** @var \ArrayObject<int, list<string>> $sent */
+            $sent = new \ArrayObject();
+            $http = new MockHttpClient(static function (string $method, string $url, array $options) use ($sent): MockResponse {
+                $lines = [];
+                foreach (is_array($options['headers'] ?? null) ? $options['headers'] : [] as $line) {
+                    if (is_string($line) && stripos($line, 'authorization:') === 0) {
+                        $lines[] = trim(substr($line, strlen('authorization:')));
+                    }
+                }
+                $sent->append($lines);
 
-    for ($i = 0; $i < 20; $i++) {
-        $merged = $merge->invoke(new DefaultApiClient(), [], $layer);
-        expect($merged)->toBe(['Authorization' => 'upper']);
+                return new MockResponse('{}', ['response_headers' => ['Content-Type' => 'application/json']]);
+            });
+            $transport = new StubbedDefaultApiClient(
+                $http,
+                TransportOptions::builder()->maxRetries(0)->defaultHeaders($level === 'transport' ? $set : [])->build()
+            );
+            $api = new TestableApi(
+                $transport,
+                new Configuration('http://localhost', $level === 'configuration' ? $set : [])
+            );
+            for ($call = 0; $call < 20; $call++) {
+                $api->callWithHeaders($level === 'call' ? $set : []);
+            }
+
+            expect($sent->getArrayCopy())->toBe(array_fill(0, 20, ['lower']), $level);
+        }
     }
 });
 
@@ -2138,6 +2171,22 @@ test('a decoded body drops the Content-Encoding and Content-Length headers', fun
     expect($response->headers)->not->toHaveKey('content-encoding');
     expect($response->headers)->not->toHaveKey('content-length');
     expect($response->headers->getFirstHeader('content-type'))->toBe('application/json');
+
+    $server = RawServer::serve(<<<'PHP'
+        $gzipped = gzencode('{"ok":true}');
+        reply($socket, 200, 'Content-Type: application/json', 'Content-Encoding: gzip', 'Content-Length: ' . strlen($gzipped));
+        fwrite($socket, $gzipped);
+        PHP);
+    $buffered = (new DefaultApiClient())->sendRequest('GET', $server->url('/items'), [], null);
+    $stream = (new DefaultApiClient())->sendStreaming('GET', $server->url('/items'), [], null);
+
+    expect($buffered->body)->toBe('{"ok":true}');
+    expect($stream->readAll())->toBe('{"ok":true}');
+    foreach ([$buffered->headers, $stream->headers] as $headers) {
+        expect($headers->getFirstHeader('content-encoding'))->toBeNull();
+        expect($headers->getFirstHeader('content-length'))->toBeNull();
+        expect($headers->getFirstHeader('content-type'))->toBe('application/json');
+    }
 });
 
 test('a response body that is not decoded keeps its Content-Length header', function (): void {
@@ -2444,10 +2493,12 @@ test('advertises the codecs it can decode in Accept-Encoding by default', functi
     expect($capturedHeaders['Accept-Encoding'] ?? null)->toBe('identity');
 });
 
-test('a malformed ca certificate block is rejected when the client is built', function (string $contents): void {
+test('a malformed ca certificate block is rejected when the client is built', function (string $contents, bool $noMarker): void {
     $path = tempnam(sys_get_temp_dir(), 'ca-');
     assert(is_string($path));
-    file_put_contents($path, $contents);
+    $valid = (string) file_get_contents((string) getenv('CA_CERT_PATH'));
+    expect($valid)->toContain('-----BEGIN CERTIFICATE-----');
+    file_put_contents($path, str_replace('{valid}', $valid, $contents));
     /* A framework error handler turns any unsuppressed warning into an
      * \ErrorException, which would replace the documented exception. */
     $previousLevel = error_reporting(E_ALL);
@@ -2462,10 +2513,17 @@ test('a malformed ca certificate block is rejected when the client is built', fu
         $transport = TransportOptions::builder()->caCertPath($path)->build();
 
         expect(fn (): mixed => new DefaultApiClient($transport))
-            ->toThrow(function (\Exception $e) use ($path): void {
+            ->toThrow(function (\Exception $e) use ($path, $noMarker): void {
+                $start = 'failed to parse CA certificate from "' . $path . '": ';
                 expect($e::class)->toBe(\InvalidArgumentException::class);
-                expect($e->getMessage())
-                    ->toBe('failed to parse CA certificate from "' . $path . '": no PEM blocks found');
+                expect($e->getMessage())->toStartWith($start);
+                $reason = substr($e->getMessage(), strlen($start));
+                expect($reason)->not->toBe('');
+                if ($noMarker) {
+                    expect($reason)->toBe('no PEM blocks found');
+                } else {
+                    expect($reason)->not->toContain('no PEM blocks found');
+                }
             });
     } finally {
         restore_error_handler();
@@ -2473,9 +2531,15 @@ test('a malformed ca certificate block is rejected when the client is built', fu
         unlink($path);
     }
 })->with([
-    'plain text' => ['this is not a certificate'],
-    'pem armor around garbage' => ["-----BEGIN CERTIFICATE-----\nbm90IGEgY2VydGlmaWNhdGU=\n-----END CERTIFICATE-----\n"],
-    'empty file' => [''],
+    'a body that is not base64' => ["-----BEGIN CERTIFICATE-----\n!!!not base64!!!\n-----END CERTIFICATE-----\n", false],
+    'a body that is no certificate' => ["-----BEGIN CERTIFICATE-----\naGVsbG8=\n-----END CERTIFICATE-----\n", false],
+    'a body that is an empty sequence' => ["-----BEGIN CERTIFICATE-----\nMAA=\n-----END CERTIFICATE-----\n", false],
+    'a block with no end line' => ["-----BEGIN CERTIFICATE-----\nMIIB\n", false],
+    'a damaged block after a valid one' => ["{valid}\n-----BEGIN CERTIFICATE-----\naGVsbG8=\n-----END CERTIFICATE-----\n", false],
+    'a damaged block before a valid one' => ["-----BEGIN CERTIFICATE-----\naGVsbG8=\n-----END CERTIFICATE-----\n{valid}", false],
+    'plain text' => ['not a certificate', true],
+    'pem armor around text' => ["-----BEGIN CERTIFICATE-----\nbm90IGEgY2VydGlmaWNhdGU=\n-----END CERTIFICATE-----\n", false],
+    'empty file' => ['', true],
 ]);
 
 test('a well formed gzip or deflate stream of empty or zero content is returned as that content', function (string $payload, string $encoding): void {
@@ -2744,7 +2808,7 @@ test('a server that never answers raises the network timeout error', function ()
         $client->sendRequest('GET', $server->url('/silent'), [], null);
         test()->fail('Expected the silent server to raise NetworkTimeoutException');
     } catch (NetworkTimeoutException $e) {
-        expect($e->getMessage())->toStartWith('API Request timed out');
+        expect($e->getMessage())->toBe('Request timed out after 300 ms');
         expect($e->getPrevious())->not->toBeNull();
     }
 });
@@ -2765,6 +2829,7 @@ test('a buffered call whose headers never arrive times out on the injected clock
         test()->fail('Expected the silent server to raise NetworkTimeoutException');
     } catch (NetworkTimeoutException $e) {
         expect($e->getStatusCode())->toBe(0);
+        expect($e->getMessage())->toBe('Request timed out after 60000 ms');
     }
 
     expect($server->hits())->toBe(1);
@@ -6132,3 +6197,136 @@ test('a windows-1252 charset label decodes the body with that code page', functi
     expect($response->body)->toBe("\xE2\x82\xAC"); // UTF-8 euro sign
 });
 
+test('a CA certificate file that holds only a private key is refused', function (): void {
+    $path = tempnam(sys_get_temp_dir(), 'ca-');
+    assert(is_string($path));
+    /* The marker is built from two parts, because the block is no real key. */
+    file_put_contents($path, '-----BEGIN ' . "PRIVATE KEY-----\naGVsbG8=\n-----END " . "PRIVATE KEY-----\n");
+
+    try {
+        expect(fn (): mixed => new DefaultApiClient(TransportOptions::builder()->caCertPath($path)->build()))
+            ->toThrow(function (\Exception $e) use ($path): void {
+                expect($e::class)->toBe(\InvalidArgumentException::class);
+                expect($e->getMessage())
+                    ->toBe('failed to parse CA certificate from "' . $path . '": no X.509 certificate found in a PEM block');
+            });
+    } finally {
+        unlink($path);
+    }
+});
+
+test('a configured proxy is used on its default port whatever no_proxy says', function (): void {
+    $address = new \ReflectionMethod(DefaultApiClient::class, 'proxyAddress');
+    $dialled = new \ReflectionMethod(DefaultApiClient::class, 'proxyWithDefaultPort');
+    foreach ([
+        'http://proxy.invalid' => ['proxy.invalid:80', 'http://proxy.invalid:80'],
+        'https://proxy.invalid' => ['proxy.invalid:443', 'https://proxy.invalid:443'],
+        'http://user:pass@proxy.invalid' => ['proxy.invalid:80', 'http://user:pass@proxy.invalid:80'],
+        'http://[::1]' => ['[::1]:80', 'http://[::1]:80'],
+        'http://proxy.invalid:3128' => ['proxy.invalid:3128', 'http://proxy.invalid:3128'],
+    ] as $url => [$expected, $handedOver]) {
+        expect($address->invoke(null, $url))->toBe($expected);
+        expect($dialled->invoke(null, $url))->toBe($handedOver);
+    }
+
+    $target = RawServer::serve("replyJson(\$socket, 200, '{}');");
+    $proxy = RawServer::serve("replyJson(\$socket, 200, '{}');");
+    $names = ['no_proxy', 'NO_PROXY'];
+    $outer = array_map(getenv(...), $names);
+    $outerServer = array_intersect_key($_SERVER, array_flip($names));
+    try {
+        foreach ($names as $name) {
+            putenv($name . '=127.0.0.1,localhost');
+            $_SERVER[$name] = '127.0.0.1,localhost';
+        }
+        $client = new DefaultApiClient(TransportOptions::builder()->proxy($proxy->url(''))->maxRetries(0)->build());
+        $response = $client->sendRequest('GET', $target->url('/items'), [], null);
+    } finally {
+        foreach ($names as $index => $name) {
+            putenv($outer[$index] === false ? $name : $name . '=' . $outer[$index]);
+            unset($_SERVER[$name]);
+        }
+        $_SERVER = array_merge($_SERVER, $outerServer);
+    }
+
+    expect($response->statusCode)->toBe(200);
+    expect($proxy->hits())->toBe(1);
+    expect($proxy->heads()[0])->toStartWith('GET ' . $target->url('/items') . ' ');
+    expect($target->hits())->toBe(0);
+});
+
+test('a stalled TLS handshake fails at the call timeout and not earlier', function (): void {
+    $server = RawServer::serve('gone();');
+    $client = new DefaultApiClient(TransportOptions::builder()->timeout(12000)->maxRetries(0)->build());
+    $url = str_replace('http://', 'https://', $server->url('/items'));
+    $caught = null;
+    $started = microtime(true);
+
+    try {
+        $client->sendRequest('GET', $url, [], null);
+    } catch (NetworkTimeoutException $e) {
+        $caught = $e;
+    }
+    $elapsed = microtime(true) - $started;
+
+    expect($caught?->getStatusCode())->toBe(0);
+    expect($caught?->getMessage())->toBe('Request timed out after 12000 ms');
+    expect($elapsed)->toBeGreaterThanOrEqual(12.0)->toBeLessThan(20.0);
+    expect($server->awaitClientGone())->toBeTrue();
+    expect($server->hits())->toBe(1);
+});
+
+test('a redirect without a usable Location comes back as the redirect response', function (): void {
+    $server = RawServer::serve(<<<'PHP'
+        $query = queryOf($head);
+        $locations = ['none' => [], 'empty' => ['Location: '], 'unparseable' => ['Location: http://[']];
+        replyJson($socket, (int) $query['status'], '{"redirect":"empty"}', ...$locations[$query['location']]);
+        PHP);
+    $client = new DefaultApiClient(TransportOptions::builder()->followRedirects(true)->maxRetries(0)->build());
+    $sent = 0;
+
+    foreach ([301, 302, 303, 307, 308] as $status) {
+        foreach (['none', 'empty', 'unparseable'] as $location) {
+            $response = $client->sendRequest('GET', $server->url("/items?status=$status&location=$location"), [], null);
+            $sent++;
+
+            expect($response->statusCode)->toBe($status, $location);
+            expect($response->body)->toBe('{"redirect":"empty"}', $location);
+            expect($response->headers->getFirstHeader('content-type'))->toBe('application/json');
+            expect($server->hits())->toBe($sent);
+        }
+    }
+});
+
+test('a gzip body of several members is decoded to the content of all', function (): void {
+    $server = RawServer::serve(<<<'PHP'
+        $first = gzencode('first ');
+        $second = gzencode('second');
+        $pieces = [
+            'one' => [$first . $second],
+            'between' => [$first, $second],
+            'inside' => [$first . substr($second, 0, 1), substr($second, 1)],
+        ][queryOf($head)['pieces']];
+        reply($socket, 200, 'Content-Type: text/plain', 'Content-Encoding: gzip');
+        foreach ($pieces as $piece) {
+            fwrite($socket, $piece);
+            fflush($socket);
+            usleep(50_000);
+        }
+        PHP);
+    $plain = new DefaultApiClient(TransportOptions::builder()->maxRetries(0)->build());
+    $limited = new DefaultApiClient(TransportOptions::builder()->maxRetries(0)->maxResponseBytes(1000)->build());
+    foreach (['one', 'between', 'inside'] as $pieces) {
+        $url = $server->url('/items?pieces=' . $pieces);
+        expect($plain->sendRequest('GET', $url, [], null)->body)->toBe('first second', $pieces);
+        expect($limited->sendRequest('GET', $url, [], null)->body)->toBe('first second', $pieces);
+        expect($plain->sendStreaming('GET', $url, [], null)->readAll())->toBe('first second', $pieces);
+    }
+
+    $small = new DefaultApiClient(TransportOptions::builder()->maxRetries(0)->maxResponseBytes(8)->build());
+    expect(fn (): mixed => $small->sendRequest('GET', $server->url('/items?pieces=one'), [], null))
+        ->toThrow(function (\Exception $e): void {
+            assert($e instanceof ResponseTooLargeException);
+            expect($e->getStatusCode())->toBe(200);
+        });
+});

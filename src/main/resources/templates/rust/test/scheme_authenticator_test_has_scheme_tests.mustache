@@ -42,6 +42,24 @@ mod {{module}} {
     }
 {{/rust.when.commonBhvOnce}}
 
+{{#rust.when.apiKeyHeader}}
+    #[tokio::test(flavor = "multi_thread")]
+    async fn an_api_key_header_authenticator_reads_a_non_empty_value_from_its_own_environment_variable() {
+        let auth = with_variables(&set_all(), || {
+            {{className}}::new({{{rust.bareArgumentText}}}).expect("the key is read from its environment variable")
+        });
+        let headers = auth.auth_headers().await;
+        assert!(
+            headers.values().any(|value| value == "value-{{firstParam}}"),
+            "the key is sent in its header, got: {:?}",
+            headers
+        );
+        with_variables(&empty_all(), || {
+            assert!({{className}}::new({{{rust.bareArgumentText}}}).is_err(), "an empty variable is refused");
+        });
+    }
+
+{{/rust.when.apiKeyHeader}}
 {{#rust.when.metadataUrlTest}}
     #[test]
     fn a_scheme_that_declares_a_metadata_url_exposes_it_as_a_constant_on_its_wrapper() {

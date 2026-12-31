@@ -21,6 +21,7 @@ import * as http from 'node:http';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import * as tls from 'node:tls';
+import * as net from 'node:net';
 
 async function ipHttpsUrl(): Promise<string> {
   const chasmUrl = new URL(process.env['CHASM_HTTPS_URL']!);
@@ -69,9 +70,13 @@ describe('DefaultApiClient', () => {
         .build();
 
       const client = new DefaultApiClient(transport);
-      await expect(
-        client.sendRequest('GET', `${await ipHttpsUrl()}/test/echo`, {}, null)
-      ).rejects.toBeInstanceOf(NetworkException);
+      const named = await client.sendRequest('GET', `${process.env['CHASM_HTTPS_URL']!}/test/echo`, {}, null);
+      expect(named.statusCode).toBe(200);
+      const error = await client
+        .sendRequest('GET', `${await ipHttpsUrl()}/test/echo`, {}, null)
+        .catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(NetworkException);
+      expect((error as NetworkException).statusCode).toBe(0);
     });
 
     test('with TLS verification disabled a certificate that fails validation is accepted', async () => {
@@ -262,6 +267,44 @@ describe('DefaultApiClient', () => {
     expect(response.statusCode).toBe(200);
     expect(response.body).toContain('"method"');
   });
+
+  test('a stalled TLS handshake fails at the call timeout and not earlier', async () => {
+    let dropped!: () => void;
+    const gone = new Promise<void>((resolve) => {
+      dropped = resolve;
+    });
+    const server = net.createServer((socket) => {
+      socket.on('error', () => undefined);
+      socket.on('close', dropped);
+      socket.resume();
+    });
+    let connections = 0;
+    server.on('connection', () => {
+      connections += 1;
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
+    const { port } = server.address() as net.AddressInfo;
+    const client = new DefaultApiClient(TransportOptions.builder().timeout(12000).maxRetries(0).build());
+    try {
+      const started = performance.now();
+      const error = await client
+        .sendRequest('GET', `https://127.0.0.1:${port}/items`, {}, null)
+        .catch((e: unknown) => e);
+      const elapsed = performance.now() - started;
+      expect(error).toBeInstanceOf(NetworkTimeoutException);
+      expect((error as NetworkTimeoutException).statusCode).toBe(0);
+      expect((error as Error).message).toBe('Request timed out after 12000 ms');
+      /* A Node timer may fire up to one millisecond early. */
+      expect(elapsed).toBeGreaterThanOrEqual(11999);
+      expect(elapsed).toBeLessThan(20000);
+      expect(connections).toBe(1);
+      /* The connection nobody waits for any more is dropped, so it cannot keep the process alive. */
+      await gone;
+    } finally {
+      await client.close();
+      server.close();
+    }
+  }, 30000);
 
   test('times out on slow endpoint', async () => {
     const chasmUrl = process.env['CHASM_HTTP_URL']!;
@@ -857,22 +900,32 @@ describe('DefaultApiClient redirect misc behaviours', () => {
     expect(calls[1].url).toBe('https://h.example.com/v1/items/1?page=2');
   });
 
-  it('a redirect whose location is absent, empty or unparseable comes back as the redirect response', async () => {
-    for (const location of [undefined, '', 'http://[bad']) {
-      let hops = 0;
-      global.fetch = (async () => {
-        hops++;
-        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-        if (location !== undefined) {
-          headers.Location = location;
+  it('a redirect without a usable Location comes back as the redirect response', async () => {
+    let status = 0;
+    let location: string | undefined;
+    let requests = 0;
+    const answering = http.createServer((_req, res) => {
+      requests += 1;
+      res.writeHead(status, { 'Content-Type': 'application/json', ...(location === undefined ? {} : { Location: location }) });
+      res.end('{"redirect":"empty"}');
+    });
+    await new Promise<void>((resolve) => answering.listen(0, '127.0.0.1', resolve));
+    const client = new DefaultApiClient(TransportOptions.builder().followRedirects(true).maxRetries(0).build());
+    try {
+      for (status of [301, 302, 303, 307, 308]) {
+        for (location of [undefined, '', 'http://[']) {
+          requests = 0;
+          const url = `http://127.0.0.1:${(answering.address() as net.AddressInfo).port}/items`;
+          const response = await client.sendRequest('GET', url, {}, null);
+          expect(response.statusCode).toBe(status);
+          expect(response.body).toBe('{"redirect":"empty"}');
+          expect(requests).toBe(1);
         }
-        return new Response('{"redirect":"empty"}', { status: 302, headers });
-      }) as unknown as typeof fetch;
-      const client = new DefaultApiClient(TransportOptions.builder().followRedirects(true).build());
-      const response = await client.sendRequest('GET', 'https://h.example.com/v1/pets/1?x=1', {}, null);
-      expect(response.statusCode).toBe(302);
-      expect(response.body).toBe('{"redirect":"empty"}');
-      expect(hops).toBe(1);
+      }
+    } finally {
+      await client.close();
+      answering.closeAllConnections();
+      answering.close();
     }
   });
 

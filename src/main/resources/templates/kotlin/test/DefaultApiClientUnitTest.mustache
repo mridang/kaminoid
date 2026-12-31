@@ -35,6 +35,12 @@ internal data class WireNamedFixture(
     val n2fa: Boolean? = null,
 )
 
+private fun gzipOf(text: String): ByteArray {
+    val out = java.io.ByteArrayOutputStream()
+    java.util.zip.GZIPOutputStream(out).use { it.write(text.toByteArray(Charsets.UTF_8)) }
+    return out.toByteArray()
+}
+
 private fun withServer(
     handler: (com.sun.net.httpserver.HttpExchange) -> Unit,
     body: (Int) -> Unit,
@@ -2323,35 +2329,6 @@ class DefaultApiClientUnitTest {
         }
 
         @Test
-        @DisplayName("a decoded body drops the Content-Encoding and Content-Length headers")
-        fun aDecodedBodyDropsTheContentEncodingAndContentLengthHeaders() {
-            val gzipped =
-                java.io.ByteArrayOutputStream().also { out ->
-                    java.util.zip.GZIPOutputStream(out).use { it.write("{\"a\":1}".toByteArray()) }
-                }.toByteArray()
-            val engine = FakeEngine { _ ->
-                respond(
-                    content = gzipped,
-                    status = HttpStatusCode.OK,
-                    headers = headersOf(
-                        "Content-Type" to listOf("application/json"),
-                        "Content-Encoding" to listOf("gzip"),
-                        "Content-Length" to listOf(gzipped.size.toString()),
-                        "X-Kept" to listOf("yes"),
-                    ),
-                )
-            }
-            val apiClient = DefaultApiClient(HttpClient(engine) { followRedirects = false })
-
-            val response = runBlocking { apiClient.sendRequest("GET", "http://localhost/gz", emptyMap(), null) }
-
-            assertEquals("{\"a\":1}", response.body)
-            assertNull(response.headers["content-encoding"])
-            assertNull(response.headers["content-length"])
-            assertEquals("yes", response.headers["x-kept"])
-        }
-
-        @Test
         @DisplayName("does not replay a Set-Cookie response header on the next request")
         fun doesNotReplayASetCookieResponseHeaderOnTheNextRequest() {
             val cookies = mutableListOf<String?>()
@@ -2870,6 +2847,42 @@ class DefaultApiClientUnitTest {
         }
 
         @Test
+        @DisplayName("a configured proxy is used on its default port whatever no_proxy says")
+        fun aConfiguredProxyIsUsedOnItsDefaultPortWhateverNoProxySays() {
+            val addresses = mapOf(
+                "http://proxy.invalid" to "proxy.invalid:80",
+                "https://proxy.invalid" to "proxy.invalid:443",
+                "http://user:pass@proxy.invalid" to "proxy.invalid:80",
+                "http://[::1]" to "[::1]:80",
+                "http://proxy.invalid:3128" to "proxy.invalid:3128",
+            )
+            for ((proxy, address) in addresses) assertEquals(address, proxyAddress(proxy), proxy)
+
+            // The JVM setting a no_proxy variable is passed on as.
+            val saved = System.getProperty("http.nonProxyHosts")
+            val ok = RawScript { _, socket, _, _ ->
+                rawHead(socket, 200, "Content-Type: text/plain", "Content-Length: 2")
+                rawBody(socket, "ok".toByteArray(Charsets.UTF_8))
+            }
+            RawServer.serve(ok).use { proxy ->
+                RawServer.serve(ok).use { origin ->
+                    try {
+                        System.setProperty("http.nonProxyHosts", "127.0.0.1|localhost")
+                        DefaultApiClient(TransportOptions.builder().proxy(proxy.url("")).maxRetries(0).build()).use { client ->
+                            val response = runBlocking { client.sendRequest("GET", origin.url("/items"), emptyMap(), null) }
+                            assertEquals(200, response.statusCode)
+                        }
+                    } finally {
+                        if (saved == null) System.clearProperty("http.nonProxyHosts") else System.setProperty("http.nonProxyHosts", saved)
+                    }
+                    assertEquals(1, proxy.hits.get())
+                    assertTrue(proxy.heads.single().startsWith("GET ${origin.url("/items")} "), proxy.heads.single())
+                    assertEquals(0, origin.hits.get())
+                }
+            }
+        }
+
+        @Test
         @DisplayName("the timeout reaches the transport for this call only")
         fun theTimeoutReachesTheTransportForThisCallOnly() {
             var requests = 0
@@ -3296,7 +3309,7 @@ class DefaultApiClientUnitTest {
 
         @Test
         @DisplayName("closing a client releases the transport it created at once")
-        fun closingAClientReleasesTheTransportItCreatedAtOnce() {
+        fun closingAClientReleasesTheTransportAtOnce() {
             val apiClient = DefaultApiClient(TransportOptions.builder().build())
             val field = DefaultApiClient::class.java.getDeclaredField("httpClient").apply { isAccessible = true }
             val job = (field.get(apiClient) as HttpClient).coroutineContext[kotlinx.coroutines.Job]!!
@@ -3489,6 +3502,174 @@ class DefaultApiClientUnitTest {
         }
 
         @Test
+        @DisplayName("a decoded body drops the Content-Encoding and Content-Length headers")
+        fun aDecodedBodyDropsTheContentEncodingAndContentLengthHeaders() {
+            val gz = gzipOf("{\"ok\":true}")
+            RawServer.serve { _, socket, _, _ ->
+                rawHead(
+                    socket, 200, "Content-Type: application/json", "Content-Encoding: gzip", "Content-Length: ${gz.size}", "X-Kept: yes",
+                )
+                rawBody(socket, gz)
+            }.use { server ->
+                DefaultApiClient(TransportOptions.builder().build()).use { client ->
+                    runBlocking {
+                        val buffered = client.sendRequest("GET", server.url("/items"), emptyMap(), null)
+                        assertEquals("{\"ok\":true}", buffered.body)
+                        val streamed = client.sendStreaming("GET", server.url("/items"), emptyMap(), null)
+                        assertEquals("{\"ok\":true}", text(byteStreamOf(streamed).readAll()))
+                        for (headers in listOf(buffered.headers, streamed.headers)) {
+                            assertNull(headers["content-encoding"])
+                            assertNull(headers["content-length"])
+                            assertEquals("application/json", headers["content-type"])
+                            assertEquals("yes", headers["x-kept"])
+                        }
+                    }
+                }
+            }
+            val engine = FakeEngine { _ ->
+                respond(
+                    content = gz,
+                    status = HttpStatusCode.OK,
+                    headers = headersOf(
+                        "Content-Type" to listOf("application/json"),
+                        "Content-Encoding" to listOf("gzip"),
+                        "Content-Length" to listOf(gz.size.toString()),
+                    ),
+                )
+            }
+            val own = DefaultApiClient(HttpClient(engine) { followRedirects = false })
+            val response = runBlocking { own.sendRequest("GET", "http://localhost/gz", emptyMap(), null) }
+            assertEquals("{\"ok\":true}", response.body)
+            assertNull(response.headers["content-encoding"])
+            assertNull(response.headers["content-length"])
+        }
+
+        @Test
+        @DisplayName("a gzip body of several members is decoded to the content of all")
+        fun aGzipBodyOfSeveralMembersIsDecodedToTheContentOfAll() {
+            val first = gzipOf("first ")
+            val second = gzipOf("second")
+            val pieces = listOf(
+                listOf(first + second),
+                listOf(first, second),
+                listOf(first + second.copyOf(1), second.copyOfRange(1, second.size)),
+            )
+            for (parts in pieces) {
+                RawServer.serve { _, socket, _, _ ->
+                    rawHead(socket, 200, "Content-Type: text/plain", "Content-Encoding: gzip")
+                    parts.forEachIndexed { index, part ->
+                        if (index > 0) Thread.sleep(50)
+                        rawBody(socket, part)
+                    }
+                }.use { server ->
+                    val url = server.url("/items")
+                    DefaultApiClient(TransportOptions.builder().maxRetries(0).build()).use { client ->
+                        runBlocking {
+                            assertEquals("first second", client.sendRequest("GET", url, emptyMap(), null).body)
+                            assertEquals("first second", text(byteStreamOf(client.sendStreaming("GET", url, emptyMap(), null)).readAll()))
+                        }
+                    }
+                    DefaultApiClient(TransportOptions.builder().maxRetries(0).maxResponseBytes(1000L).build()).use { client ->
+                        assertEquals("first second", runBlocking { client.sendRequest("GET", url, emptyMap(), null) }.body)
+                    }
+                }
+            }
+            RawServer.serve { _, socket, _, _ ->
+                rawHead(socket, 200, "Content-Type: text/plain", "Content-Encoding: gzip")
+                rawBody(socket, first + second)
+            }.use { server ->
+                DefaultApiClient(TransportOptions.builder().maxRetries(0).maxResponseBytes(8L).build()).use { client ->
+                    val failure = assertThrowsExactly({{invokerPackage}}.errors.ResponseTooLargeException::class.java) {
+                        runBlocking { client.sendRequest("GET", server.url("/items"), emptyMap(), null) }
+                    }
+                    assertEquals(200, failure.statusCode)
+                }
+            }
+        }
+
+        @Test
+        @DisplayName("a redirect without a usable Location comes back as the redirect response")
+        fun aRedirectWithoutAUsableLocationComesBackAsTheRedirectResponse() {
+            val locations = listOf(null, "Location: ", "Location: http://[")
+            for (status in listOf(301, 302, 303, 307, 308)) {
+                for (location in locations) {
+                    RawServer.serve { _, socket, _, _ ->
+                        val body = "{\"redirect\":\"empty\"}".toByteArray(Charsets.UTF_8)
+                        val headers = mutableListOf("Content-Type: application/json", "Content-Length: ${body.size}")
+                        if (location != null) headers.add(location)
+                        rawHead(socket, status, *headers.toTypedArray())
+                        rawBody(socket, body)
+                    }.use { server ->
+                        val client = DefaultApiClient(
+                            TransportOptions.builder().followRedirects(true).maxRetries(0).build(),
+                        )
+                        val response = runBlocking { client.sendRequest("GET", server.url("/items"), emptyMap(), null) }
+                        assertEquals(status, response.statusCode, "$status $location")
+                        assertEquals("{\"redirect\":\"empty\"}", response.body, "$status $location")
+                        assertEquals(1, server.hits.get(), "$status $location")
+                    }
+                }
+            }
+        }
+
+        @Test
+        @DisplayName("a stalled TLS handshake fails at the call timeout and not earlier")
+        fun aStalledTLSHandshakeFailsAtTheCallTimeoutAndNotEarlier() {
+            val connections = java.util.concurrent.atomic.AtomicInteger()
+            java.net.ServerSocket(0, 50, java.net.InetAddress.getLoopbackAddress()).use { listener ->
+                kotlin.concurrent.thread(isDaemon = true) {
+                    while (!listener.isClosed) {
+                        val socket = runCatching { listener.accept() }.getOrNull() ?: break
+                        connections.incrementAndGet()
+                        // Reads what arrives and never writes a byte.
+                        kotlin.concurrent.thread(isDaemon = true) {
+                            runCatching { socket.use { while (it.getInputStream().read() >= 0) continue } }
+                        }
+                    }
+                }
+                DefaultApiClient(TransportOptions.builder().timeout(12_000L).maxRetries(0).build()).use { client ->
+                    val started = System.nanoTime()
+                    val failure = assertThrowsExactly(NetworkTimeoutException::class.java) {
+                        runBlocking { client.sendRequest("GET", "https://127.0.0.1:${listener.localPort}/items", emptyMap(), null) }
+                    }
+                    val elapsedMillis = (System.nanoTime() - started) / 1_000_000L
+                    assertEquals(0, failure.statusCode)
+                    assertEquals("Request timed out after 12000 ms", failure.message)
+                    assertTrue(elapsedMillis in 12_000L until 20_000L, "the call ended after $elapsedMillis ms")
+                    assertEquals(1, connections.get())
+                }
+            }
+        }
+
+        @Test
+        @DisplayName("the injected clock is honoured when it moves while a request is in flight")
+        fun theInjectedClockIsHonouredWhenItMovesWhileARequestIsInFlight() {
+            RawServer.serve { self, socket, _, _ ->
+                self.awaitRelease()
+                rawHead(socket, 200, "Content-Type: text/plain", "Content-Length: 2")
+                rawBody(socket, "ok".toByteArray(Charsets.UTF_8))
+            }.use { server ->
+                runBlocking {
+                    val clock = FakeClock()
+                    val client = DefaultApiClient(TransportOptions.builder().timeout(60_000L).maxRetries(0).clock(clock).build())
+                    val started = System.nanoTime()
+                    val call = async(kotlinx.coroutines.Dispatchers.Default) {
+                        client.sendRequest("GET", server.url("/items/blob"), emptyMap(), null)
+                    }
+                    clock.awaitDeadline()
+                    clock.advance(30.seconds)
+                    // Half of the budget has passed on the fake clock: the call is still in flight.
+                    kotlinx.coroutines.delay(100)
+                    assertFalse(call.isCompleted, "the call must not end before its budget is spent")
+                    server.release.countDown()
+                    val response = call.await()
+                    assertEquals("ok", response.body)
+                    assertTrue(System.nanoTime() - started < 5_000_000_000L, "the call must end on the clock, not on the wall clock")
+                }
+            }
+        }
+
+        @Test
         @DisplayName("a buffered call whose headers never arrive times out on the injected clock")
         fun aBufferedCallWhoseHeadersNeverArriveTimesOutOnTheInjectedClock() {
             RawServer.serve { self, _, _, _ -> self.awaitRelease() }.use { server ->
@@ -3500,10 +3681,13 @@ class DefaultApiClientUnitTest {
                         runCatching { client.sendRequest("GET", server.url("/items/blob"), emptyMap(), null) }
                     }
                     clock.awaitDeadline()
+                    kotlinx.coroutines.withTimeout(5_000) { while (server.hits.get() == 0) kotlinx.coroutines.delay(10) }
                     clock.advance(60.seconds)
                     val failure = call.await().exceptionOrNull()
                     assertInstanceOf(NetworkTimeoutException::class.java, failure)
                     assertEquals(0, (failure as ApiException).statusCode)
+                    assertEquals("Request timed out after 60000 ms", failure.message)
+                    assertEquals(1, server.hits.get())
                     assertTrue(System.nanoTime() - started < 5_000_000_000L, "the 60 second budget ended on the fake clock, not on the wall clock")
                 }
             }

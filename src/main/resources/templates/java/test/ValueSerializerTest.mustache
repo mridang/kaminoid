@@ -1430,4 +1430,56 @@ class ValueSerializerTest {
     void requestUrlHoldingNonAsciiTextIsPercentEncodedOnTheWire() {
         assertEquals("caf%C3%A9", ValueSerializer.serialize("café", "path", "string", null));
     }
+
+    @Test
+    @DisplayName("a list parameter that holds an object or a list is refused")
+    void aListParameterThatHoldsAnObjectOrAListIsRefused() {
+        Object[][] styles = {
+            {"query", "form", true}, {"query", "form", false}, {"query", "spaceDelimited", false},
+            {"query", "pipeDelimited", false}, {"path", "simple", false}, {"path", "label", false},
+            {"path", "matrix", false}, {"header", "simple", false}, {"cookie", "form", false},
+        };
+        Object[][] lists = {
+            {List.of("plain", Map.of("key", "value")), "1"},
+            {List.of(Map.of("key", "value")), "0"},
+            {List.of("plain", List.of("inner")), "1"},
+        };
+        for (Object[] list : lists) {
+            String expected = "Parameter 'filter' has a nested value under '" + list[1]
+                    + "', which cannot be written in this style";
+            for (Object[] style : styles) {
+                SerializationException refused = assertThrows(SerializationException.class,
+                        () -> ValueSerializer.serializeStyled("filter", list[0], (String) style[0], "array", null,
+                                (String) style[1], (Boolean) style[2]));
+                assertEquals(expected, refused.getMessage());
+            }
+            assertEquals(expected, assertThrows(SerializationException.class,
+                    () -> ValueSerializer.cookiePairs("filter", list[0], false)).getMessage());
+        }
+    }
+
+    @Test
+    @DisplayName("a URI in a parameter or form field keeps its exact text")
+    void aUriInAParameterOrFormFieldKeepsItsExactText() {
+        String[][] rows = {
+            {"https://example.com", "https%3A%2F%2Fexample.com"},
+            {"http://Example.COM:80/Path", "http%3A%2F%2FExample.COM%3A80%2FPath"},
+            {"https://example.com/%7euser", "https%3A%2F%2Fexample.com%2F%257euser"},
+        };
+        for (String[] row : rows) {
+            java.net.URI link = java.net.URI.create(row[0]);
+            assertEquals(row[0], ValueSerializer.serializeStyled("link", link, "header", "string", null, "simple", false));
+            {{invokerPackage}}.BaseApiTest.CapturingApiClient client = new {{invokerPackage}}.BaseApiTest.CapturingApiClient();
+            {{invokerPackage}}.BaseApiTest.TestableApi api =
+                    new {{invokerPackage}}.BaseApiTest.TestableApi(client, "http://localhost");
+            Map<String, Object> query = new java.util.HashMap<>();
+            query.put("link", ValueSerializer.serializeStyled("link", link, "query", "string", null, "form", true));
+            Map<String, Object> form = new java.util.HashMap<>();
+            form.put("link", ObjectSerializer.toFormValue(link));
+            api.call("POST", "/items", query, new java.util.HashMap<>(), form,
+                    new String[] {"application/json"}, "application/x-www-form-urlencoded", null, null);
+            assertTrue(client.capturedUrl.endsWith("?link=" + row[1]), client.capturedUrl);
+            assertEquals("link=" + row[1], client.capturedBody());
+        }
+    }
 }

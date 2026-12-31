@@ -487,6 +487,40 @@ import FoundationNetworking
         #expect(client.getCount == 1)
     }
 
+    /* A call that waits for the discovery of another call stops when its own cancellation fires, and the
+       discovery goes on for the first call, which still gets its URL from the one request. */
+    @Test("a call waiting for discovery leaves when its own cancellation fires")
+    func testACallWaitingForDiscoveryLeavesWhenItsOwnCancellationFires() async throws {
+        let server = try RawServer { connection, _, _ in
+            let issuer = connection.server.origin
+            connection.server.awaitRelease()
+            connection.head(200, "Content-Type: application/json")
+            connection.send(
+                #"{"issuer":"\#(issuer)","authorization_endpoint":"\#(issuer)/authorize","token_endpoint":"\#(issuer)/token"}"#)
+        }
+        defer { server.stop() }
+        let client = try DefaultApiClient(transportOptions: try TransportOptionsBuilder().maxRetries(0).build())
+        let auth = createAuthenticator(discoveryURL: server.url("/.well-known/openid-configuration"))
+        auth.setApiClient(client)
+
+        let first = {{builtin.Task}} { try await auth.buildAuthorizationURL() }
+        while server.hits < 1 {
+            try await {{builtin.Task}}.sleep(for: .milliseconds(10))
+        }
+        let second = {{builtin.Task}} { try await auth.buildAuthorizationURL() }
+        try await {{builtin.Task}}.sleep(for: .milliseconds(200))
+        let started = Date()
+        second.cancel()
+        let outcome = await second.result
+        #expect(Date().timeIntervalSince(started) < 5, "the waiting call did not wait for the endpoint")
+        #expect(!server.isReleased)
+        #expect(throws: CancellationError.self) { _ = try outcome.get() }
+
+        server.release()
+        #expect(try await first.value.hasPrefix(server.url("/authorize")))
+        #expect(server.hits == 1)
+    }
+
     @Test("fetches discovery document only once")
     func testFetchesDiscoveryDocumentOnlyOnce() async throws {
         let client = MockApiClient()

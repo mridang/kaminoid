@@ -216,9 +216,10 @@ class PhpModelViewTest {
     @Test
     void theTablesOfAPlainClassAreEmpty() {
         Map<?, ?> view = classView(plain());
-        assertEquals(List.of(List.of(), List.of(), List.of(), List.of(), List.of()),
+        assertEquals(List.of(List.of(), List.of(), List.of(), List.of(), List.of(), List.of()),
                 List.of(view.get("byteTables"), view.get("int32Tables"), view.get("dateTables"),
-                        view.get("dateTimeItemTables"), view.get("writtenNullTables")));
+                        view.get("dateTimeItemTables"), view.get("writtenNullTables"),
+                        view.get("requiredDefaultTables")));
     }
 
     @Test

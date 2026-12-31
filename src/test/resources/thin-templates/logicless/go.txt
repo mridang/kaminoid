@@ -281,6 +281,8 @@ loop vendorExtensions.go.streamInterfaceLines
 loop vendorExtensions.go.undeclaredNotes
 loop vendorExtensions.go.rangeSuccesses
 loop vendorExtensions.go.requiredGuards
+loop vendorExtensions.go.requiredBodies
+loop vendorExtensions.go.objectChecks
 loop vendorExtensions.go.responseSummaryComments
 loop vendorExtensions.go.returning
 loop vendorExtensions.go.schemeGroups
@@ -362,6 +364,10 @@ loop goClient.digest
 loop goClient.errorSchemaTests
 loop goClient.firstApiGroups
 loop goClient.roundTripModels
+loop goClient.wireModels
+loop plainUnions
+loop times
+loop defaults
 loop imports
 loop operation
 loop plainFailures

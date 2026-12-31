@@ -274,6 +274,14 @@ describe('ApiKeyAuthenticator', () => {
     });
 
 
+
+    it('an api key header authenticator reads a non empty value from its own environment variable', () => {
+      process.env[variable] = 'from-own-variable';
+      const auth = new ApiKeyAuthenticator('https://api.example.com', 'X-Api-Key', undefined, ApiKeyLocation.HEADER);
+      expect(auth.getAuthHeaders()).toEqual({ 'X-Api-Key': 'from-own-variable' });
+      process.env[variable] = '';
+      expect(() => new ApiKeyAuthenticator('https://api.example.com', 'X-Api-Key', undefined, ApiKeyLocation.HEADER)).toThrow(TypeError);
+    });
   });
 
   it('an API key sender puts its key in the fixed header name and value exactly on the wire', () => {

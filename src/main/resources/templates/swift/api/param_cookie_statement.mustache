@@ -8,7 +8,7 @@
         {{{.}}}
 {{/contentCookieLines}}
 {{#styledCookies}}
-        let {{{name}}}CookieValue = "\({{>api/styled_cookie_value}} ?? "")"
+        let {{{name}}}CookieValue = try ValueSerializer.headerValue({{>api/styled_cookie_value}})
 {{/styledCookies}}
 {{#plainCookieBlocks}}
         if !BaseApi.isValidCookieValue({{{name}}}CookieValue) {

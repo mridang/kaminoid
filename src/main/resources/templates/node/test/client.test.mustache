@@ -25,6 +25,7 @@ import type { ApiClient } from '../src/api-client{{importFileExtension}}';
 import type { CallHook } from '../src/call-hook{{importFileExtension}}';
 import type { ApiHttpResponse } from '../src/api-http-response{{importFileExtension}}';
 import * as entryPoint from '../src/index{{importFileExtension}}';
+import { ObjectSerializer } from '../src/object-serializer{{importFileExtension}}';
 {{#apiInfo.apis}}
 import { {{operations.classname}}, type {{operations.apiInterfaceName}} } from '../src/api/{{operations.classFilename}}{{importFileExtension}}';
 {{/apiInfo.apis}}
@@ -705,6 +706,16 @@ describe('scheme authenticators the spec declares', () => {
 
 describe('generated documentation', () => {
   const skills = fs.readFileSync(path.join(process.cwd(), 'SKILLS.md'), 'utf8');
+  test('the internal helper types are hidden from the public documentation', () => {
+    for (const name of ['HeaderSelector', 'ValueSerializer', 'EventStream', 'LineReader', 'SseParser']) {
+      expect(Object.keys(entryPoint)).not.toContain(name);
+    }
+    for (const file of ['header-selector', 'value-serializer', 'event-stream']) {
+      const source = fs.readFileSync(path.join(process.cwd(), 'src', `${file}.ts`), 'utf8');
+      expect(source).toContain('@internal Not part of the public API.');
+    }
+  });
+
   /* The Node built-ins an example uses (a file to save a stream to) are not the package. */
   const imports = [...skills.matchAll(/import\s+(type\s+)?\{([^}]*)\}\s+from\s+['"]([^'"]+)['"]/g)].filter(
     (m) => !m[3]!.startsWith('node:'),
@@ -1127,6 +1138,46 @@ describe('{{clientClassName}} request', () => {
     await client.close();
   });
 
+  test('the request method keeps null members and strings of its body as given', async () => {
+    const client = clientWith();
+
+    const bodies: Array<[Record<string, unknown>, string]> = [
+      [{ a: null, b: { c: null, d: 1 }, e: [null, 1], f: '12' }, '{"a":null,"b":{"c":null,"d":1},"e":[null,1],"f":"12"}'],
+{{#nodeDecimalKeys}}
+      /* The name of a decimal property of a model: here it is only a key, so its string stays a string. */
+      [
+        { a: null, b: { c: null, d: 1 }, e: [null, 1], f: '12', '{{{.}}}': '12' },
+        '{"a":null,"b":{"c":null,"d":1},"e":[null,1],"f":"12","{{{.}}}":"12"}',
+      ],
+{{/nodeDecimalKeys}}
+    ];
+    for (const [body, text] of bodies) {
+      seen.length = 0;
+      await client.request('POST', '/items', undefined, undefined, body);
+      expect(seen).toHaveLength(1);
+      expect(seen[0]!.headers['content-type']).toBe('application/json');
+      expect(seen[0]!.body).toBe(text);
+      expect(ObjectSerializer.serialize(body)).toBe(text);
+    }
+    await client.close();
+  });
+
+  test('a null required request body is refused before anything is sent', async () => {
+    const client = clientWith();
+    const calls: Array<[() => Promise<unknown>, string]> = [
+{{#nodeNullBodies}}
+      [async () => (client.{{clientPropertyName}}.{{nickname}} as (...args: unknown[]) => Promise<unknown>).call(client.{{clientPropertyName}}, {{#arguments}}{{{item}}}{{separator}}{{/arguments}}), "{{{message}}}"],
+{{/nodeNullBodies}}
+    ];
+    for (const [call, message] of calls) {
+      const error = await call().catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(TypeError);
+      expect((error as Error).message.startsWith(message)).toBe(true);
+    }
+    expect(seen).toHaveLength(0);
+    await client.close();
+  });
+
   test('the request method sends a body as JSON with the content type application/json, repeats the key of a list query value, leaves out a null query value and sends no body for a null body', async () => {
     const client = clientWith();
 
@@ -1530,8 +1581,17 @@ describe('skills error handling example statements', () => {
     expect(errorHandlingOf()).toMatch(/async function \w+\(\s*client: Client,\s*\w+: \w+,?\s*\)/);
   });
 
-  test('the error handling example ends with the base error arm', () => {
-    const example = errorHandlingOf();
+  test('the error handling example has five arms and ends with the root error', () => {
+    const section = errorHandlingOf();
+    const open = section.indexOf('```typescript');
+    const example = section.slice(open, section.indexOf('\n```', open));
+    const labels = ['Not found: ', 'Client error ', 'Server error: ', 'API error', 'SDK error: '];
+    const positions = labels.map((label) => example.indexOf(label));
+    expect(labels.map((label) => example.split(label).length - 1)).toEqual([1, 1, 1, 1, 1]);
+    expect(positions).toEqual([...positions].sort((a, b) => a - b));
+    for (const absent of ['SerializationException', 'OAuth2ServerException', 'OAuth2TokenException']) {
+      expect(example).not.toContain(absent);
+    }
     const caught = [...example.matchAll(/^\s*(?:\} else )?if \(error instanceof (\w+)\)/gm)].map((match) => match[1]);
     expect(caught).toEqual(['NotFoundException', 'ClientException', 'ServerException', 'ApiException', '{{rootErrorClassName}}']);
     const arms = example.indexOf('} else if (error instanceof {{rootErrorClassName}}) {');

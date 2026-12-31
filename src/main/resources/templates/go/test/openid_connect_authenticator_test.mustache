@@ -880,6 +880,24 @@ func TestOpenIdConnectAuthenticator_ACallWaitingForDiscoveryLeavesWhenItsOwnCanc
 	}()
 	<-client.entered
 
+	waiting, leave := context.WithCancel(context.Background())
+	defer leave()
+	left := make(chan error, 1)
+	go func() {
+		_, err := authObj.AuthHeadersOrErrorContext(waiting)
+		left <- err
+	}()
+	time.Sleep(50 * time.Millisecond)
+	leave()
+	select {
+	case err := <-left:
+		if !errors.Is(err, context.Canceled) || !strings.HasPrefix(err.Error(), "the call was cancelled") {
+			t.Errorf("expected the cancellation of the waiting call, got %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("a cancelled call waited for the discovery request of another one")
+	}
+
 	done := make(chan struct{})
 	go func() {
 		defer close(done)

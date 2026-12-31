@@ -34,7 +34,7 @@ void main() {
         throwsA(isA<SerializationException>().having(
           (e) => e.message,
           'message',
-          'Data does not match any oneOf schemas for PetFood',
+          'Expected a JSON object for PetFood, got array',
         )),
       );
     });
@@ -810,7 +810,7 @@ void main() {
         expect(
           PetTreatment.ofValues(values).toJson,
           throwsA(isA<SerializationException>().having((e) => e.message, 'message',
-              'Cannot serialize PetTreatment: String is not a variant of PetTreatment')),
+              'PetTreatment holds a value that is not one of its variants')),
         );
       }
     });

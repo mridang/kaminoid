@@ -1069,16 +1069,16 @@ describe {{moduleName}}::ObjectSerializer do
       err = _(proc {
         {{moduleName}}::ObjectSerializer.deserialize('"oops"', 'Pet')
       }).must_raise({{moduleName}}::Errors::SerializationException)
-      _(err.message).must_include('Expected a JSON object for {{moduleName}}::Models::Pet, got String')
-      { '"oops"' => 'String', '5' => 'Integer', '[1,2]' => 'Array' }.each do |value, received|
+      _(err.message).must_include('Expected a JSON object for Pet, got string')
+      { '"oops"' => 'string', '5' => 'number', '[1,2]' => 'array' }.each do |value, received|
         err = _ { {{moduleName}}::ObjectSerializer.deserialize("{\"name\":\"x\",\"photoUrls\":[],\"category\":#{value}}", 'Pet') }
           .must_raise {{moduleName}}::Errors::SerializationException
-        _(err.message).must_include("Expected a JSON object for {{moduleName}}::Models::Category, got #{received}")
+        _(err.message).must_include("Expected a JSON object for Category, got #{received}")
       end
       ['"abc"', '5', '{"id":1}'].each do |value|
         err = _ { {{moduleName}}::ObjectSerializer.deserialize("{\"name\":\"x\",\"photoUrls\":[],\"tags\":#{value}}", 'Pet') }
           .must_raise {{moduleName}}::Errors::SerializationException
-        _(err.message).must_equal('expected a JSON array for Array<Tag> (at tags)')
+        _(err.message).must_equal('Failed to deserialize JSON: expected a JSON array for Array<Tag> (at tags)')
       end
       _ { {{moduleName}}::ObjectSerializer.deserialize('[]', 'Hash<String, Category>') }.must_raise {{moduleName}}::Errors::SerializationException
     end
@@ -1096,7 +1096,7 @@ describe {{moduleName}}::ObjectSerializer do
       err = _(proc {
         {{moduleName}}::ObjectSerializer.deserialize('[1,2]', 'Pet')
       }).must_raise({{moduleName}}::Errors::SerializationException)
-      _(err.message).must_include('Expected a JSON object for {{moduleName}}::Models::Pet, got Array')
+      _(err.message).must_include('Expected a JSON object for Pet, got array')
     end
 
 
@@ -1104,21 +1104,21 @@ describe {{moduleName}}::ObjectSerializer do
       err = _(proc {
         {{moduleName}}::ObjectSerializer.deserialize('{"name":"x","photoUrls":[],"category":5}', 'Pet')
       }).must_raise({{moduleName}}::Errors::SerializationException)
-      _(err.message).must_include('Expected a JSON object for {{moduleName}}::Models::Category, got Integer')
+      _(err.message).must_include('Expected a JSON object for Category, got number')
     end
 
     it 'an array where a nested model is expected raises a serialization error' do
       err = _(proc {
         {{moduleName}}::ObjectSerializer.deserialize('{"name":"x","photoUrls":[],"category":[1,2]}', 'Pet')
       }).must_raise({{moduleName}}::Errors::SerializationException)
-      _(err.message).must_include('Expected a JSON object for {{moduleName}}::Models::Category, got Array')
+      _(err.message).must_include('Expected a JSON object for Category, got array')
     end
 
     it 'an array element of the wrong kind for a model is refused' do
-      { '5' => 'Integer', '"abc"' => 'String', '[1]' => 'Array' }.each do |element, received|
+      { '5' => 'number', '"abc"' => 'string', '[1]' => 'array' }.each do |element, received|
         json = "{\"name\":\"x\",\"photoUrls\":[],\"tags\":[{\"id\":1},#{element}]}"
         err = _ { {{moduleName}}::ObjectSerializer.deserialize(json, 'Pet') }.must_raise {{moduleName}}::Errors::SerializationException
-        _(err.message).must_include("Expected a JSON object for {{moduleName}}::Models::Tag, got #{received}")
+        _(err.message).must_include("Expected a JSON object for Tag, got #{received}")
         _(err.message).must_include('(at tags[1])')
       end
     end
@@ -1495,25 +1495,25 @@ describe {{moduleName}}::ObjectSerializer do
       data = JSON.parse(json)
       _(data).must_include 'present'
       _(data['present']).must_equal 'value'
-      _(data).wont_include 'absent'
+      _(data).must_include 'absent'
+      _(data['absent']).must_be_nil
     end
 
     it 'an unset optional field is left out of the serialized output at any depth' do
-      input = { 'outer' => { 'a' => 1, 'b' => nil, 'c' => 3 } }
-      json = {{moduleName}}::ObjectSerializer.serialize(input)
-      data = JSON.parse(json)
-      _(data['outer']).must_include 'a'
-      _(data['outer']).wont_include 'b'
-      _(data['outer']).must_include 'c'
+      pet = {{moduleName}}::Models::Pet.new(name: 'Rex', photo_urls: Set[], category: {{moduleName}}::Models::Category.new(name: 'Dogs'))
+      data = JSON.parse({{moduleName}}::ObjectSerializer.serialize({ 'outer' => pet }))
+      _(data['outer']['name']).must_equal 'Rex'
+      _(data['outer']).wont_include 'id'
+      _(data['outer']).wont_include 'tags'
+      _(data['outer']['category']).must_equal({ 'name' => 'Dogs', 'type' => 'standard' })
     end
 
     it 'an optional nullable field still drops its null' do
-      input = { 'outer' => { 'a' => 1, 'b' => nil, 'c' => 3 } }
-      json = {{moduleName}}::ObjectSerializer.serialize(input)
-      data = JSON.parse(json)
-      _(data['outer']).must_include 'a'
-      _(data['outer']).wont_include 'b'
-      _(data['outer']).must_include 'c'
+      pet = {{moduleName}}::Models::Pet.new(name: 'Rex', photo_urls: Set[], nickname: nil, category: nil)
+      data = JSON.parse({{moduleName}}::ObjectSerializer.serialize(pet))
+      _(data['name']).must_equal 'Rex'
+      _(data).wont_include 'nickname'
+      _(data).wont_include 'category'
     end
 
     it 'a null field is omitted on serialize while non null fields are kept' do
@@ -1521,8 +1521,6 @@ describe {{moduleName}}::ObjectSerializer do
       _(JSON.parse({{moduleName}}::ObjectSerializer.serialize(item))).must_equal({ 'priority' => 1 })
       category = {{moduleName}}::Models::Category.new(id: nil, name: 'Dogs')
       _(JSON.parse({{moduleName}}::ObjectSerializer.serialize(category))).must_equal({ 'name' => 'Dogs', 'type' => 'standard' })
-      nested = JSON.parse({{moduleName}}::ObjectSerializer.serialize({ 'outer' => { 'keep' => 1, 'drop' => nil } }))
-      _(nested['outer']).must_equal({ 'keep' => 1 })
     end
 
     it 'a null array element is kept in its position when the array is serialized' do
@@ -1687,6 +1685,27 @@ describe {{moduleName}}::ObjectSerializer do
       pet = {{moduleName}}::Models::Pet.new(name: 'Fido', photo_urls: Set[], weight_kg: BigDecimal('Infinity'))
       error = assert_raises({{moduleName}}::Errors::SerializationException) { {{moduleName}}::ObjectSerializer.serialize(pet) }
       _(error.message).must_include 'finite JSON number'
+
+      floats = [Float::NAN, Float::INFINITY, -Float::INFINITY]
+      decimals = %w[NaN Infinity -Infinity].map { |text| BigDecimal(text) }
+      (floats + decimals).each do |x|
+        values = [{ 'value' => x }, [1, x], { 'outer' => { 'inner' => x } }, Set[x]]
+        ROUND_TRIP_OBJECTS.call.each do |name, klass, sample|
+          model = {{moduleName}}::ObjectSerializer.deserialize(JSON.generate(sample), name)
+          # A base type decodes into the subtype its discriminator names.
+          next unless model.instance_of?(klass)
+
+          free_form = klass::OPENAPI_TYPES.select { |_attr, type| type == 'Object' }.keys
+          values.concat(free_form.map { |attr| klass.new(model.attributes.merge(attr => { 'value' => x })) })
+          next unless klass.const_defined?(:ADDITIONAL_PROPERTIES) && !klass.const_defined?(:ADDITIONAL_PROPERTIES_TYPE)
+
+          values << klass.new(model.attributes.merge(additional_properties: { 'extra' => x }))
+        end
+        values.each do |value|
+          error = assert_raises({{moduleName}}::Errors::SerializationException) { {{moduleName}}::ObjectSerializer.serialize(value) }
+          _(error.message).must_match(/\AFailed to serialize object to JSON: /)
+        end
+      end
     end
 
     it 'the non standard na n and infinity literals are refused when a payload is decoded' do
@@ -1856,14 +1875,14 @@ describe {{moduleName}}::ObjectSerializer do
       err = assert_raises({{moduleName}}::Errors::SerializationException) do
         {{moduleName}}::ObjectSerializer.deserialize('{"trackingId":"not-a-uuid"}', '{{moduleName}}::Models::Order')
       end
-      _(err.message).must_equal('Invalid UUID for format: uuid: "not-a-uuid"{{{decodePath.open}}}trackingId{{{decodePath.close}}}')
+      _(err.message).must_equal('Failed to deserialize JSON: Invalid UUID for format: uuid: "not-a-uuid"{{{decodePath.open}}}trackingId{{{decodePath.close}}}')
     end
 
     it 'decode rejects a malformed uuid' do
       err = assert_raises({{moduleName}}::Errors::SerializationException) do
         {{moduleName}}::ObjectSerializer.deserialize('{"trackingId":"not-a-uuid"}', '{{moduleName}}::Models::Order')
       end
-      _(err.message).must_equal('Invalid UUID for format: uuid: "not-a-uuid"{{{decodePath.open}}}trackingId{{{decodePath.close}}}')
+      _(err.message).must_equal('Failed to deserialize JSON: Invalid UUID for format: uuid: "not-a-uuid"{{{decodePath.open}}}trackingId{{{decodePath.close}}}')
     end
   end
 
@@ -2297,6 +2316,25 @@ describe {{moduleName}}::ObjectSerializer do
     it 'a malformed time of day string is refused with a serialization error' do
       _ { {{moduleName}}::ObjectSerializer.deserialize('"not a time"', 'Tod::TimeOfDay') }
         .must_raise {{moduleName}}::Errors::SerializationException
+      malformed = ['not a time', '99:99:99', '12:30', '24:00:01', '12:60:00', '']
+      valid = ['12:30:45', '12:30:45.123']
+      cases = {} # : Hash[String, Array[untyped]]
+      cases['Tod::TimeOfDay'] = [->(text) { text }]
+      ROUND_TRIP_OBJECTS.call.each do |name, klass, sample|
+        klass::OPENAPI_TYPES.select { |_attr, type| type == 'Tod::TimeOfDay' }.each_key do |attr|
+          (cases[name] ||= []) << ->(text) { sample.merge(klass::ATTRIBUTE_MAP[attr] => text) }
+        end
+      end
+      cases.flat_map { |type, documents| documents.map { |document| [type, document] } }.each do |type, document|
+        malformed.each do |text|
+          error = _ { {{moduleName}}::ObjectSerializer.deserialize(JSON.generate(document.call(text)), type) }
+                  .must_raise {{moduleName}}::Errors::SerializationException
+          _(error.message).must_match(/\AFailed to deserialize JSON: /)
+        end
+        valid.each do |text|
+          _({{moduleName}}::ObjectSerializer.deserialize(JSON.generate(document.call(text)), type)).wont_be_nil
+        end
+      end
     end
 
     it 'a time of day string passes through decode and encode unchanged' do
@@ -2892,7 +2930,7 @@ describe {{moduleName}}::ObjectSerializer do
     end
 
     it 'a decode failure of the whole body carries no path and keeps its text' do
-      tag = "Expected a JSON object for #{ {{moduleName}}::Models::Tag }, got Integer: 5"
+      tag = 'Failed to deserialize JSON: Expected a JSON object for Tag, got number'
       pet = {{moduleName}}::Models::Pet
       {
         ['[1]', 'Integer'] => 'Failed to deserialize JSON: Expected Integer, got Array: [1]',
@@ -3771,6 +3809,21 @@ ROUND_TRIP_MODELS = %w[
 {{/roundTripModels}}
 ].freeze
 
+# Every object model with its class and its fullest sample document, as a Hash of
+# the properties the model declares.
+ROUND_TRIP_OBJECTS = lambda do
+  samples = JSON.parse(ROUND_TRIP_SAMPLES.unpack1('m').force_encoding(Encoding::UTF_8))
+  ROUND_TRIP_MODELS.filter_map do |name|
+    klass = {{moduleName}}::Models.const_get(name)
+    next unless klass.const_defined?(:OPENAPI_TYPES)
+
+    sample = samples.fetch(name).map { |json| JSON.parse(json) }.max_by { |document| document.compact.size }
+    # A base type also reads the properties of the subtype its discriminator names.
+    sample = sample.slice(*klass::ATTRIBUTE_MAP.values) unless klass.const_defined?(:OPENAPI_DISCRIMINATOR_MAPPING, false)
+    [name, klass, sample]
+  end
+end
+
 describe {{moduleName}}::ObjectSerializer, 'three states of a PATCH body' do
   it 'a PATCH body property that is left out is not written and takes no schema default' do
     _({{moduleName}}::ObjectSerializer.serialize({{moduleName}}::Models::PetProfileUpdate.new)).must_equal '{}'
@@ -4070,5 +4123,149 @@ describe {{moduleName}}::ObjectSerializer, 'a deprecated field' do
     json = nil
     _(-> { json = {{moduleName}}::ObjectSerializer.serialize(pet) }).must_be_silent
     _(json).must_include '"status":"available"'
+  end
+end
+
+describe {{moduleName}}::ObjectSerializer, 'every model of the document' do
+  it 'a JSON value that is not an object is refused for a model' do
+    unions = ROUND_TRIP_MODELS.select { |name| {{moduleName}}::Models.const_get(name).respond_to?(:openapi_discriminator_name) }
+    names = ROUND_TRIP_OBJECTS.call.map(&:first) + unions
+    { '[1,2]' => 'array', '"text"' => 'string', '12' => 'number', 'true' => 'boolean' }.each do |text, kind|
+      names.each do |name|
+        error = _(-> { {{moduleName}}::ObjectSerializer.deserialize(text, name) })
+                .must_raise {{moduleName}}::Errors::SerializationException
+        _(error.message).must_equal "Failed to deserialize JSON: Expected a JSON object for #{name}, got #{kind}"
+      end
+    end
+  end
+
+  it 'an explicit null for a required property with a default is refused' do
+    ROUND_TRIP_OBJECTS.call.each do |name, klass, sample|
+      # A base type reads its discriminator first; each subtype is checked itself.
+      next if klass.const_defined?(:OPENAPI_DISCRIMINATOR_MAPPING, false)
+
+      klass::ATTRIBUTE_MAP.each do |attr, wire|
+        key = klass.schema.key(attr)
+        next unless key.type.default? && key.required? && !klass::REQUIRED_NULLABLE.key?(attr)
+
+        error = _(-> { {{moduleName}}::ObjectSerializer.deserialize(JSON.generate(sample.merge(wire => nil)), name) })
+                .must_raise {{moduleName}}::Errors::SerializationException, "#{name}.#{wire}"
+        _(error.message).must_match(/\AFailed to deserialize JSON: /)
+
+        model = {{moduleName}}::ObjectSerializer.deserialize(JSON.generate(sample.except(wire)), name)
+        assert_equal key.type.evaluate, model.public_send(attr), "#{name}.#{wire}"
+      end
+    end
+  end
+
+  it 'a property written as null keeps its declared place in the JSON' do
+    any_value = [nil, 'Object', 'Integer', 'Float', 'BigDecimal']
+    ROUND_TRIP_OBJECTS.call.each do |name, klass, sample|
+      next if klass.const_defined?(:OPENAPI_DISCRIMINATOR_MAPPING, false)
+
+      nulls = klass::REQUIRED_NULLABLE
+      nulls = nulls.merge(klass::THREE_STATE) if klass.const_defined?(:THREE_STATE)
+      extra_type = klass.const_defined?(:ADDITIONAL_PROPERTIES_TYPE) ? klass::ADDITIONAL_PROPERTIES_TYPE : nil
+      extra = klass.const_defined?(:ADDITIONAL_PROPERTIES) && klass::ADDITIONAL_PROPERTIES && any_value.include?(extra_type)
+      nulls.each_key do |attr|
+        wire = klass::ATTRIBUTE_MAP[attr]
+        next if wire == klass::ATTRIBUTE_MAP.values.last
+
+        document = sample.merge(wire => nil)
+        document['extra'] = 1 if extra
+        text = {{moduleName}}::ObjectSerializer.serialize({{moduleName}}::ObjectSerializer.deserialize(JSON.generate(document), name))
+        # A Hash keeps the order in which the parser met the keys, which is the order of the text.
+        written = JSON.parse(text)
+        assert_includes written, wire, "#{name}.#{wire}"
+        assert_nil written[wire], "#{name}.#{wire}"
+        # Another null of the sample may be left out; every key with a value is written.
+        declared = klass::ATTRIBUTE_MAP.values.select { |key| !document[key].nil? || written.key?(key) }
+        declared << 'extra' if extra
+        assert_equal declared, written.keys, "#{name}.#{wire}"
+      end
+    end
+  end
+
+  it 'writing a union that holds none of its variants is refused naming the union' do
+    samples = JSON.parse(ROUND_TRIP_SAMPLES.unpack1('m').force_encoding(Encoding::UTF_8))
+    serializer = {{moduleName}}::ObjectSerializer
+    refused = [] # : Array[[String, untyped]]
+    ROUND_TRIP_MODELS.each do |name|
+      union = {{moduleName}}::Models.const_get(name)
+      next unless union.respond_to?(:openapi_one_of) || union.respond_to?(:openapi_any_of)
+
+      wrong = [true, 12, 'text'].find do |value|
+        serializer.deserialize(JSON.generate(value), name)
+        false
+      rescue {{moduleName}}::Errors::SerializationException
+        true
+      end
+      next if wrong.nil?
+
+      refused << [name, wrong]
+      next unless union.respond_to?(:openapi_any_of)
+
+      valid = union.matched_instances(serializer.deserialize(samples.fetch(name).first, name)).first
+      composite = union::Composite.new([valid, wrong])
+      refused << [name, composite]
+      # A composite knows its union, so it is refused wherever it is written.
+      error = _(-> { serializer.serialize([composite]) }).must_raise {{moduleName}}::Errors::SerializationException
+      _(error.message).must_include "#{name} holds a value that is not one of its variants"
+    end
+
+    operations = [] # : Array[[String, Symbol, Symbol, String]]
+{{#rubyRequiredBodies}}
+    operations << ['{{apiClass}}', :{{operationId}}, :{{paramName}}, '{{{typeName}}}']
+{{/rubyRequiredBodies}}
+    server = ReplyServer.new
+    config = {{moduleName}}::Configuration.builder.base_url(server.url).build
+    refused.each do |name, value|
+      operations.select { |*_call, type| type == name }.each do |api_name, operation, argument, _type|
+        api = {{moduleName}}::Api.const_get(api_name).new({{moduleName}}::DefaultApiClient.new, config)
+        required = api.method(operation).parameters.filter_map { |kind, parameter| parameter if kind == :req }
+        error = _(-> { api.public_send(operation, *required.map { |parameter| parameter == argument ? value : 'sample' }) })
+                .must_raise {{moduleName}}::Errors::SerializationException, "#{api_name}.#{operation}"
+        _(error.message).must_include "#{name} holds a value that is not one of its variants"
+      end
+
+      # An operation hands its body to encode_oneof_body with its declared type before it sends it.
+      error = _(-> { serializer.encode_oneof_body(value, name) }).must_raise {{moduleName}}::Errors::SerializationException
+      _(error.message).must_equal "Failed to serialize object to JSON: #{name} holds a value that is not one of its variants"
+
+      # A property is declared with its union, in a list and in a map as well.
+      ROUND_TRIP_OBJECTS.call.each do |holder, klass, sample|
+        klass::OPENAPI_TYPES.each do |attr, type|
+          held = { name => value, "Array<#{name}>" => [value], "Hash<String, #{name}>" => { 'key' => value } }[type.to_s]
+          next if held.nil?
+
+          valid = serializer.deserialize(JSON.generate(sample), holder)
+          next unless valid.instance_of?(klass)
+
+          model = klass.new(valid.attributes.merge(attr => held))
+          error = _(-> { serializer.serialize(model) }).must_raise {{moduleName}}::Errors::SerializationException, "#{holder}.#{attr}"
+          _(error.message).must_equal "Failed to serialize object to JSON: #{name} holds a value that is not one of its variants"
+        end
+      end
+    end
+    _(server.requests).must_be_empty
+  ensure
+    server&.close
+  end
+end
+
+describe {{moduleName}}::ObjectSerializer, 'a null inside a nested list or map' do
+  it 'a null list or map inside another list or map is refused' do
+    {
+      'Hash<String, Hash<String, String>>' => '{"outer":null}',
+      'Hash<String, Array<String>>' => '{"outer":null}',
+      'Array<Array<String>>' => '[["a"],null]',
+      'Array<Hash<String, String>>' => '[{"a":"b"},null]'
+    }.each do |type, json|
+      error = _(-> { {{moduleName}}::ObjectSerializer.deserialize(json, type) })
+              .must_raise {{moduleName}}::Errors::SerializationException
+      _(error.message).must_match(/\AFailed to deserialize JSON: /)
+    end
+    _({{moduleName}}::ObjectSerializer.deserialize('{"outer":{}}', 'Hash<String, Hash<String, String>>')).must_equal({ 'outer' => {} })
+    _({{moduleName}}::ObjectSerializer.deserialize('[[]]', 'Array<Array<String>>')).must_equal [[]]
   end
 end

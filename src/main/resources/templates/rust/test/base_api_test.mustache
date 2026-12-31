@@ -1378,6 +1378,54 @@ async fn image_png_response_decoded_as_bytes() {
 }
 
 #[tokio::test]
+async fn an_error_stream_that_breaks_keeps_its_status_and_bytes_and_raises_a_cancellation() {
+    fn start(conn: &mut raw_server::Conn) {
+        let _ = conn.head(503, &["Content-Type: text/plain", "Content-Length: 100"]);
+        let _ = conn.write(b"partial");
+    }
+    let api = |server: &RawServer, token: Option<CancellationToken>| {
+        let options = TransportOptions::builder().max_retries(0).cancellation_token(token).build();
+        let client = Arc::new(DefaultApiClient::new(Some(options.expect("valid transport options"))));
+        PetApi::new(client, ConfigurationBuilder::new().base_url(&server.url("")).build(), None)
+    };
+
+    /* The connection closes after the first bytes: the error of the status, with those bytes. */
+    let broken = RawServer::serve(|conn| {
+        start(conn);
+        conn.drop_connection();
+    });
+    let err = api(&broken, None).get_pet_avatar(1, None).await.expect_err("a 503 is an error");
+    let unavailable = err.downcast_ref::<ServiceUnavailableException>().unwrap_or_else(|| panic!("got: {err}"));
+    assert_eq!(503, unavailable.api_error().status_code());
+    assert_eq!(Some("partial"), unavailable.api_error().response_body());
+    let headers = unavailable.api_error().response_headers().expect("the received headers");
+    assert_eq!(Some("text/plain"), headers.get("content-type").as_deref());
+    assert_eq!(Some("100"), headers.get("content-length").as_deref());
+
+    /* The body stalls after the first bytes and the caller cancels: the cancellation. */
+    let (sent, bytes_sent) = tokio::sync::mpsc::unbounded_channel();
+    let stalled = RawServer::serve(move |conn| {
+        start(conn);
+        let _ = sent.send(());
+        conn.watch_for_close();
+    });
+    let token = CancellationToken::new();
+    let cancel = async {
+        let mut bytes_sent = bytes_sent;
+        bytes_sent.recv().await.expect("the bytes are sent");
+        /* The client reads the bytes before the cancellation. */
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        token.cancel();
+    };
+    let api = api(&stalled, Some(token.clone()));
+    let (result, ()) = tokio::join!(api.get_pet_avatar(1, None), cancel);
+    let err = result.expect_err("a cancelled call fails");
+    assert_eq!("The call was cancelled", err.to_string());
+    assert!(err.is::<{{packageName}}::errors::CancelledException>(), "got: {err}");
+    assert!(stalled.await_gone(5).await, "the connection is closed");
+}
+
+#[tokio::test]
 async fn an_application_json_response_is_parsed_to_an_object() {
     let client = Arc::new(BinaryResponseApiClient {
         body: r#"{"id":42,"name":"test","photoUrls":["u"]}"#.to_string(),
@@ -1411,6 +1459,171 @@ async fn octet_stream_binary_response_roundtrips_exactly_via_base64_decode() {
         .await
         .expect("byte-over-JSON response must decode to Ok");
     assert_eq!(bytes, b"test-image".to_vec(), "JSON base64 string must decode to raw bytes");
+}
+
+/// Answers every request with a 200 of this content type, or of none when it is empty.
+fn answering_with(content_type: &'static str, body: &'static [u8]) -> RawServer {
+    RawServer::serve(move |conn| {
+        let mut headers = vec![format!("Content-Length: {}", body.len())];
+        if !content_type.is_empty() {
+            headers.push(format!("Content-Type: {content_type}"));
+        }
+        let headers: Vec<&str> = headers.iter().map(String::as_str).collect();
+        let _ = conn.head(200, &headers);
+        let _ = conn.write(body);
+    })
+}
+
+#[tokio::test]
+async fn a_byte_result_decodes_only_a_json_string_and_keeps_any_other_body() {
+    let rows: [(&str, &[u8], Option<&[u8]>); 8] = [
+        ("", br#""aGk=""#, Some(b"hi")),
+        ("application/json", br#""aGk=""#, Some(b"hi")),
+        ("application/json", b"[1,2,3]", Some(b"[1,2,3]")),
+        ("application/json", b"plain text", Some(b"plain text")),
+        ("", b"plain text", Some(b"plain text")),
+        ("text/plain", b"aGk=", Some(b"aGk=")),
+        ("application/octet-stream", &[0x00, 0xFF, 0x10], Some(&[0x00, 0xFF, 0x10])),
+        ("application/json", br#""not base64!""#, None),
+    ];
+    for (content_type, body, expected) in rows {
+        let server = answering_with(content_type, body);
+        let config = ConfigurationBuilder::new().base_url(&server.url("")).build();
+        let api = PetApi::new(Arc::new(DefaultApiClient::new(None)), config, None);
+        let result = api.get_pet_avatar_thumbnail(1, None).await;
+        match expected {
+            Some(bytes) => assert_eq!(bytes, result.expect("the body is read").as_slice(), "{content_type} {body:?}"),
+            None => {
+                let failure = result.expect_err("a JSON string that is not base64 is refused");
+                assert!(failure.downcast_ref::<SerializationException>().is_some(), "got: {failure}");
+            }
+        }
+    }
+}
+
+async fn text_result(content_type: &'static str, body: &'static [u8]) -> String {
+    let server = answering_with(content_type, body);
+    let config = ConfigurationBuilder::new().base_url(&server.url("")).build();
+    HealthApi::new(Arc::new(DefaultApiClient::new(None)), config, None)
+        .ping_health(None)
+        .await
+        .expect("the text is read")
+}
+
+#[tokio::test]
+async fn a_string_result_is_the_body_text_under_every_non_json_media_type() {
+    for content_type in [
+        "text/plain",
+        "TEXT/PLAIN",
+        "Text/Plain; charset=UTF-8",
+        "application/xml",
+        "application/vnd.sample+XML",
+        "application/javascript",
+        "application/x-javascript",
+        "application/octet-stream",
+    ] {
+        assert_eq!("pong", text_result(content_type, b"pong").await, "{content_type}");
+    }
+}
+
+#[tokio::test]
+async fn a_text_body_with_an_unknown_charset_is_decoded_as_utf_8_with_replacement_characters() {
+    let content_type = "text/plain; charset=x-unknown-8";
+    assert_eq!("\u{FFFD}t\u{FFFD}", text_result(content_type, &[0xE9, 0x74, 0xE9]).await);
+    assert_eq!("\u{e9}", text_result(content_type, &[0xC3, 0xA9]).await);
+}
+
+#[tokio::test]
+async fn the_request_method_keeps_null_members_and_strings_of_its_body_as_given() {
+    /* The wire names of the decimal properties: a string under one stays a string. */
+    let names: Vec<&str> = vec![
+{{#rustClient.decimalNameLines}}
+        {{{.}}}
+{{/rustClient.decimalNameLines}}
+    ];
+    let kept = r#""a":null,"b":{"c":null,"d":1},"e":[null,1],"f":"12""#;
+    let extras = names.iter().map(|name| format!(",\"{name}\":\"12\""));
+    for extra in std::iter::once(String::new()).chain(extras) {
+        let expected = ["{", kept, &extra, "}"].concat();
+        let body = JsonValue::from(serde_json::from_str::<serde_json::Value>(&expected).expect("a JSON text"));
+        let (sent, bodies) = std::sync::mpsc::channel();
+        let server = RawServer::serve(move |conn| {
+            let _ = sent.send(conn.read_body());
+            let _ = conn.head(200, &["Content-Length: 0"]);
+        });
+        {{clientClassName}}::with_token(Some(&server.url("")), Some("token"), None)
+            .expect("a client")
+            .request("POST", "/items", None, None, Some(&body), None)
+            .await
+            .expect("the call succeeds");
+        assert_eq!(vec![Some("application/json".to_string())], sent_header(&server, "Content-Type"));
+        assert_eq!(expected, String::from_utf8(bodies.recv().expect("a body")).expect("a text body"));
+        assert_eq!(expected, serde_json::to_string(&body).expect("the value serializes"));
+    }
+}
+
+/// `None` does not compile where a body is required, so the type of the method is the check: its
+/// body parameter is the model and not an option of it.
+#[test]
+fn a_null_required_request_body_is_refused_before_anything_is_sent() {
+    fn takes_a_body<'a, R>(_operation: impl FnOnce(&'a PetApi, Pet, Option<&'a AddPetOptions>) -> R) {}
+
+    let client = Arc::new(CapturingApiClient::new());
+    let config = ConfigurationBuilder::new().base_url("http://localhost").build();
+    let _api = PetApi::new(client.clone(), config, None);
+    takes_a_body(PetApi::add_pet);
+    assert_eq!(0, *client.calls.lock().unwrap());
+}
+
+/// One set of headers that holds a name in two spellings sends one header, with the value of the
+/// spelling that sorts last by code unit.
+#[tokio::test]
+async fn two_spellings_of_one_header_name_send_one_header_with_the_last_sorted_value() {
+    #[derive(Debug, Clone, Copy)]
+    enum Layer {
+        Call,
+        Configuration,
+        Transport,
+    }
+
+    let lower = ("authorization".to_string(), "lower".to_string());
+    let upper = ("Authorization".to_string(), "upper".to_string());
+    let others = (1..=40).map(|number| (format!("x-item-{number:02}"), "other".to_string()));
+    let pair = vec![lower.clone(), upper.clone()];
+    let crowded = pair.iter().cloned().chain(others).collect();
+    let sets: [Vec<(String, String)>; 3] = [pair, vec![upper, lower], crowded];
+
+    for layer in [Layer::Call, Layer::Configuration, Layer::Transport] {
+        for set in &sets {
+            let server = answering_with("text/plain", b"pong");
+            for _ in 0..20 {
+                /* A map made anew has an order of its own. */
+                let mut options = PingHealthOptions::new();
+                let mut config = ConfigurationBuilder::new().base_url(&server.url(""));
+                let mut transport = TransportOptions::builder();
+                for (name, value) in set {
+                    match layer {
+                        Layer::Call => options = options.header(name, value),
+                        Layer::Configuration => config = config.default_header(name, value),
+                        Layer::Transport => transport = transport.default_header(name, value),
+                    }
+                }
+                let transport = transport.build().expect("valid transport options");
+                HealthApi::new(Arc::new(DefaultApiClient::new(Some(transport))), config.build(), None)
+                    .ping_health(Some(&options))
+                    .await
+                    .expect("the call succeeds");
+            }
+            let heads = server.heads();
+            assert_eq!(20, heads.len());
+            for head in heads {
+                let sent: Vec<&str> =
+                    head.lines().filter(|line| line.to_ascii_lowercase().starts_with("authorization:")).collect();
+                assert_eq!(1, sent.len(), "{layer:?}: {head}");
+                assert!(sent[0].ends_with(": lower"), "{layer:?}: {head}");
+            }
+        }
+    }
 }
 
 #[tokio::test]

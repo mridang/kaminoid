@@ -98,11 +98,24 @@ describe {{moduleName}}::DefaultApiClient do
   describe 'TLS verification enabled' do
 
     it 'with certificate verification on an address the certificate does not name is rejected' do
-      client = {{moduleName}}::DefaultApiClient.new
-      err = assert_raises({{moduleName}}::Errors::NetworkException) do
-        client.send_request(:GET, "#{ENV.fetch('CHASM_HTTPS_URL')}/test/echo", {}, nil)
-      end
+      require 'resolv'
+      url = URI(ENV.fetch('CHASM_HTTPS_URL'))
+      transport = {{moduleName}}::TransportOptions.builder
+        .verify_ssl(true)
+        .ca_cert_path(ENV.fetch('CA_CERT_PATH'))
+        .max_retries(0)
+        .build
+      client = {{moduleName}}::DefaultApiClient.new(transport)
 
+      # The host name is named by the certificate, so the CA alone is enough.
+      _(client.send_request(:GET, "#{url}/test/echo", {}, nil).status_code).must_equal(200)
+
+      # The same server by the address the certificate leaves out is refused by name.
+      by_address = url.dup
+      by_address.host = Resolv.getaddress(url.host)
+      err = assert_raises({{moduleName}}::Errors::NetworkException) do
+        client.send_request(:GET, "#{by_address}/test/echo", {}, nil)
+      end
       _(err.status_code).must_equal(0)
       _(err.cause).must_be_kind_of(Faraday::SSLError)
     end
@@ -645,32 +658,22 @@ describe {{moduleName}}::DefaultApiClient do
   end
 
   describe 'proxy credential across a redirect' do
-    it 'a redirect whose location is absent, empty or unparseable comes back as the redirect response' do
-      server = TCPServer.new('127.0.0.1', 0) # steep:ignore UnexpectedPositionalArgument
-      accepted = 0
-      thread = Thread.new do
-        conn = server.accept
-        accepted += 1
-        while (line = conn.gets)
-          break if line.strip.empty?
+    it 'a redirect without a usable Location comes back as the redirect response' do
+      transport = {{moduleName}}::TransportOptions.builder.follow_redirects(true).max_retries(0).build
+      [301, 302, 303, 307, 308].each do |status|
+        [[], ['Location: '], ['Location: http://[']].each do |location|
+          server = RawServer.serve do |_server, socket, _hit, _head|
+            RawHttp.head(socket, status, *location, 'Content-Type: application/json', 'Content-Length: 20')
+            socket.write('{"redirect":"empty"}')
+          end
+          response = {{moduleName}}::DefaultApiClient.new(transport).send_request(:GET, server.url('/items'), {}, nil)
+          assert_equal status, response.status_code, "#{status} #{location}"
+          assert_equal '{"redirect":"empty"}', response.body, "#{status} #{location}"
+          assert_equal 1, server.hits, "#{status} #{location}"
+        ensure
+          server&.close
         end
-        conn.print("HTTP/1.1 302 Found\r\nLocation: \r\nContent-Type: application/json\r\n" \
-                   "Content-Length: 20\r\nConnection: close\r\n\r\n{\"redirect\":\"empty\"}")
-        conn.close
       end
-
-      transport = {{moduleName}}::TransportOptions.builder
-        .follow_redirects(true)
-        .build
-      response = {{moduleName}}::DefaultApiClient.new(transport).send_request(
-        :GET, "http://127.0.0.1:#{server.addr[1]}/v1/pets/1?x=1", {}, nil
-      )
-      thread.join(5)
-      server.close
-
-      _(response.status_code).must_equal(302)
-      _(response.body).must_equal('{"redirect":"empty"}')
-      _(accepted).must_equal(1)
     end
 
     it 'a cross origin redirect never removes the proxy credential applied to every request' do
@@ -1621,6 +1624,37 @@ describe {{moduleName}}::DefaultApiClient, 'with proxy variables in the environm
     _(response.status_code).must_equal(200)
   ensure
     saved&.each { |name, value| ENV[name] = value }
+  end
+
+  it 'a configured proxy is used on its default port whatever no_proxy says' do
+    {
+      'http://proxy.invalid' => 'proxy.invalid:80', 'https://proxy.invalid' => 'proxy.invalid:443',
+      'http://user:pass@proxy.invalid' => 'proxy.invalid:80', 'http://[::1]' => '[::1]:80',
+      'http://proxy.invalid:3128' => 'proxy.invalid:3128'
+    }.each_case { |url, address| _({{moduleName}}::HttpAdapter.proxy_address(URI(url))).must_equal address }
+
+    bypass = %w[NO_PROXY no_proxy]
+    saved = bypass.to_h { |name| [name, ENV.fetch(name, nil)] }
+    bypass.each { |name| ENV[name] = '127.0.0.1,localhost' }
+    target = RawServer.serve { |server, socket, hit, head| RawHttp.reply_ok(server, socket, hit, head) }
+    # Forwards the one request it is made for, and its answer, as they are.
+    proxy = RawServer.serve do |_server, socket, _hit, head|
+      upstream = TCPSocket.new('127.0.0.1', target.port)
+      upstream.write(head.sub(target.url(''), ''))
+      socket.write(upstream.read)
+    ensure
+      upstream&.close
+    end
+    options = {{moduleName}}::TransportOptions.builder.proxy(proxy.url('')).build
+    response = {{moduleName}}::DefaultApiClient.new(options).send_request(:GET, target.url('/items'), {}, nil)
+
+    _(response.status_code).must_equal(200)
+    _(proxy.hits).must_equal(1)
+    _(target.hits).must_equal(1)
+  ensure
+    saved&.each { |name, value| ENV[name] = value }
+    proxy&.close
+    target&.close
   end
 
   it 'ignores ambient proxy environment variables when no proxy is configured' do

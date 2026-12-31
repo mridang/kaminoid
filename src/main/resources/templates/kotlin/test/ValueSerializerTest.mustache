@@ -1524,4 +1524,65 @@ class ValueSerializerTest {
             ValueSerializer.serializeDeepObject("expand", listOf("a", "b")).toList(),
         )
     }
+
+    @Test
+    @DisplayName("a list parameter that holds an object or a list is refused")
+    fun aListParameterThatHoldsAnObjectOrAListIsRefused() {
+        val withObject = listOf<Any>("plain", mapOf("key" to "value"))
+        val onlyObject = listOf<Any>(mapOf("key" to "value"))
+        val withList = listOf<Any>("plain", listOf("inner"))
+        val styles = listOf(
+            Triple("query", "form", true),
+            Triple("query", "form", false),
+            Triple("query", "spaceDelimited", false),
+            Triple("query", "pipeDelimited", false),
+            Triple("path", "simple", false),
+            Triple("path", "label", false),
+            Triple("path", "matrix", false),
+            Triple("header", "simple", false),
+            Triple("cookie", "form", true),
+        )
+        for ((location, style, explode) in styles) {
+            listOf(Pair(withObject, "1"), Pair(onlyObject, "0"), Pair(withList, "1")).forEach { (value, index) ->
+                val ex = assertThrows(SerializationException::class.java) {
+                    if (location == "cookie") {
+                        ValueSerializer.cookiePairs("filter", value, explode)
+                    } else {
+                        ValueSerializer.serializeStyled("filter", value, location, "array", null, style, explode)
+                    }
+                }
+                assertEquals(
+                    "Parameter 'filter' has a nested value under '$index', which cannot be written in this style",
+                    ex.message,
+                    "$location $style",
+                )
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("a URI in a parameter or form field keeps its exact text")
+    fun aURIInAParameterOrFormFieldKeepsItsExactText() {
+        val encoded = mapOf(
+            "https://example.com" to "https%3A%2F%2Fexample.com",
+            "http://Example.COM:80/Path" to "http%3A%2F%2FExample.COM%3A80%2FPath",
+            "https://example.com/%7euser" to "https%3A%2F%2Fexample.com%2F%257euser",
+        )
+        for ((text, escaped) in encoded) {
+            val uri = java.net.URI(text)
+            assertEquals(text, ValueSerializer.serializeStyled("link", uri, "header", "string", null, "simple", false))
+
+            val query = mutableMapOf<String, Any?>()
+            ValueSerializer.putQuery(query, "link", ValueSerializer.serializeStyled("link", uri, "query", "string", null, "form", true), false)
+            val client = CapturingApiClient()
+            val api = TestableApiWithClient(client, "http://localhost")
+            runBlocking { api.call("GET", "/items", query) }
+            assertEquals("http://localhost/items?link=$escaped", client.capturedUrl)
+
+            runBlocking {
+                api.call("POST", "/items", body = mapOf("link" to uri), contentType = "application/x-www-form-urlencoded")
+            }
+            assertEquals("link=$escaped", client.capturedBody)
+        }
+    }
 }

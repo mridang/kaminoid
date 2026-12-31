@@ -2,13 +2,18 @@ package io.github.mridang.codegen.generators.rust;
 
 import io.github.mridang.codegen.generators.OptionalBlock;
 import io.github.mridang.codegen.generators.files.DecidedClient;
+import io.github.mridang.codegen.generators.model.DecidedModel;
 import io.github.mridang.codegen.generators.model.DocText;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.function.BiFunction;
 import java.util.function.Function;
+import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import javax.annotation.Nullable;
 import org.openapitools.codegen.CodegenModel;
 
@@ -178,6 +183,111 @@ public final class RustClientView {
         return sectionOf(decided(DecidedClient::clientPagedGroup));
     }
 
+
+    /** The models of the round-trip test that pass a check. */
+    private List<CodegenModel> sampledModels(Predicate<Map<String, Object>> wanted) {
+        final List<CodegenModel> models = new ArrayList<>();
+        for (final Object entry : RustTexts.items(decided(DecidedClient::clientRoundTripModels))) {
+            final Map<String, Object> row = RustTexts.copy(entry);
+            if (row.get("model") instanceof CodegenModel model && wanted.test(row)) {
+                models.add(model);
+            }
+        }
+        return models;
+    }
+
+    private static boolean isStruct(CodegenModel model) {
+        return model.vendorExtensions.get("rust") instanceof RustModelView view && view.struct();
+    }
+
+    private static DecidedModel decidedOf(CodegenModel model) {
+        return (DecidedModel) Objects.requireNonNull(model.vendorExtensions.get("decided"));
+    }
+
+    /** The decided fields of the sampled structs that pass a check, each with its model. */
+    private List<String> sampledFields(
+            Predicate<DecidedModel.Field> wanted, BiFunction<CodegenModel, DecidedModel.Field, String> line) {
+        final List<String> lines = new ArrayList<>();
+        for (final CodegenModel model : sampledModels(row -> true)) {
+            if (isStruct(model)) {
+                decidedOf(model).fields().stream()
+                        .filter(wanted)
+                        .forEach(field -> lines.add(line.apply(model, field)));
+            }
+        }
+        return lines;
+    }
+
+    private static String rewriteOf(CodegenModel model) {
+        return "rewrite::<crate::models::" + model.classname + ">";
+    }
+
+    private static String rowOf(CodegenModel model) {
+        return "(\"" + model.classname + "\", " + rewriteOf(model) + "),";
+    }
+
+    /** One test row for each model that is only ever a JSON object, the unions with a discriminator included. */
+    public List<String> objectModelRowLines() {
+        return sampledModels(row -> true).stream()
+                .filter(model -> model.vendorExtensions.get("rust") instanceof RustModelView view
+                        && (view.struct() || view.mappedUnion() || view.baseUnion()))
+                .map(RustClientView::rowOf)
+                .toList();
+    }
+
+    /** One test row for each union without a discriminator. */
+    public List<String> plainUnionRowLines() {
+        return sampledModels(row -> OptionalBlock.isSet(row.get("isUnion"))
+                        && !OptionalBlock.isSet(row.get("hasDiscriminator")))
+                .stream()
+                .map(RustClientView::rowOf)
+                .toList();
+    }
+
+    /** One test row for each {@code format: time} property. */
+    public List<String> timeRowLines() {
+        return sampledFields(
+                field -> field.shape() != null && field.shape().time(),
+                (model, field) -> "(\"" + model.classname + "\", \"" + field.wireLiteral() + "\", " + rewriteOf(model) + "),");
+    }
+
+    /** One test row for each required property that takes a default when its key is missing (D59). */
+    public List<String> requiredDefaultRowLines() {
+        return sampledFields(
+                field -> field.holdsDiscriminator() || RustFieldView.requiredSerdeDefault(field),
+                (model, field) -> "(\"" + model.classname + "\", \"" + field.wireLiteral() + "\", " + rewriteOf(model)
+                        + ", || " + (field.holdsDiscriminator()
+                                ? "serde_json::json!(" + field.defaultText() + ")"
+                                : "{ let default: " + field.typeText() + " = " + RustFieldView.requiredDefaultText(field)
+                                        + "; serde_json::json!(default) }")
+                        + "),");
+    }
+
+    /** One test row for each struct, with the wire names of its properties in declared order. */
+    public List<String> declaredOrderRowLines() {
+        return sampledModels(row -> OptionalBlock.isSet(row.get("isObject"))).stream()
+                .filter(RustClientView::isStruct)
+                .map(model -> {
+                    final DecidedModel decided = decidedOf(model);
+                    final String names = decided.fields().stream()
+                            .map(field -> "\"" + field.wireLiteral() + "\"")
+                            .collect(Collectors.joining(", "));
+                    return "(\"" + model.classname + "\", " + rewriteOf(model) + ", " + decided.openProperties()
+                            + ", vec![" + names + "]),";
+                })
+                .toList();
+    }
+
+    /** The wire names of the decimal properties, each once and in order. */
+    public List<String> decimalNameLines() {
+        return sampledFields(
+                        field -> field.shape() != null && field.shape().declaredDecimal(),
+                        (model, field) -> "\"" + field.wireLiteral() + "\",")
+                .stream()
+                .distinct()
+                .sorted()
+                .toList();
+    }
 
     /** The first API group, which the documentation uses as its example. */
     public List<Object> firstGroups() {

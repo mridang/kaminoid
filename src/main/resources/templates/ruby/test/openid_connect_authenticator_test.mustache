@@ -6,6 +6,7 @@ require 'minitest/autorun'
 require 'digest'
 require 'json'
 require 'uri'
+require 'test_helper'
 require '{{gemName}}'
 
 class FakeOidcClient
@@ -767,6 +768,51 @@ describe {{moduleName}}::Auth::OAuth::OpenIdConnectAuthenticator do
 
     Array.new(8) { Thread.new { auth.build_authorization_url } }.each(&:join)
     _(client.discovery_count).must_equal 1
+  end
+
+  it 'a call waiting for discovery leaves when its own cancellation fires' do
+    asked = Queue.new
+    server = RawServer.serve do |self_server, socket, _hit, head|
+      if head.start_with?('GET /.well-known/openid-configuration ')
+        asked << true
+        self_server.await_release
+        document = { 'issuer' => self_server.url(''), 'authorization_endpoint' => self_server.url('/authorize'),
+                     'token_endpoint' => self_server.url('/token') }
+        RawHttp.reply(socket, 200, 'application/json', document.to_json)
+      else
+        RawHttp.reply(socket, 200, 'application/json', '{}')
+      end
+    end
+    auth = {{moduleName}}::Auth::OAuth::OpenIdConnectAuthenticator.new(
+      server.url(''), server.url('/.well-known/openid-configuration'), 'client', 'secret', 'https://app.example.com/callback', []
+    )
+    auth.restore_token({{moduleName}}::Auth::OAuth::OAuth2Token.new(access_token: {{moduleName}}::{{secretTypeName}}.new('restored')))
+    config = {{moduleName}}::Configuration.builder.base_url(server.url('')).build
+    client = {{moduleName}}::DefaultApiClient.new
+    auth.api_client = client
+    api = {{moduleName}}::Api::BaseApi.new(client, config, auth)
+
+    leading = Thread.new { api.request('GET', '/items') }
+    asked.pop
+    token = {{moduleName}}::CancellationToken.new
+    waiting = Thread.new do
+      api.request('GET', '/items', nil, nil, nil, {{moduleName}}::RequestOptions.new(cancellation_token: token))
+    rescue StandardError => e
+      e
+    end
+    sleep 0.01 until waiting.stop?
+    token.cancel
+    _(waiting.join(5)).wont_be_nil
+    _(server.released?).must_equal false
+    _(waiting.value).must_be_instance_of {{moduleName}}::Errors::CancelledException
+    _(waiting.value.message).must_equal 'The call was cancelled'
+
+    server.release!
+    _(leading.value.status_code).must_equal 200
+    _(server.heads.count { |head| head.start_with?('GET /.well-known/') }).must_equal 1
+    _(server.hits).must_equal 2
+  ensure
+    server&.close
   end
 
   it 'the redacted repr shows the non secret fields' do

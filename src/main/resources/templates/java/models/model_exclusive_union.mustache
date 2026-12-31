@@ -66,8 +66,31 @@ public class {{classname}} {
    *
    * @return the concrete variant instance
    */
-  @JsonValue
   public Object getActualInstance() {
+    return actualInstance;
+  }
+
+  /* The wire value. A union can be built around any value, so what it holds is checked here and a
+   * value of none of the variants is never written. */
+  @JsonValue
+  @edu.umd.cs.findbugs.annotations.SuppressFBWarnings(
+      value = {"UPM_UNCALLED_PRIVATE_METHOD"},
+      justification = "Jackson invokes this method through the JsonValue annotation")
+  private Object jsonValue() {
+    if (actualInstance == null) {
+      throw new {{invokerPackage}}.errors.SerializationException(
+          "{{classname}} has no instance to serialize");
+    }
+{{#vendorExtensions.javaModel.matches}}
+    boolean isVariant = false;
+{{#matchCases}}
+    isVariant |= {{{test}}};
+{{/matchCases}}
+    if (!isVariant) {
+      throw new {{invokerPackage}}.errors.SerializationException(
+          "{{classname}} holds a value that is not one of its variants");
+    }
+{{/vendorExtensions.javaModel.matches}}
     return actualInstance;
   }
 
@@ -152,6 +175,10 @@ public class {{classname}} {
       com.fasterxml.jackson.databind.JsonNode node = ctxt.readTree(p);
 {{#vendorExtensions.javaModel.dispatches}}
       /* The document tells the variants apart by this property, so its value decides and not the shape. */
+      if (!node.isObject()) {
+        throw com.fasterxml.jackson.databind.exc.MismatchedInputException.from(
+            p, {{classname}}.class, "Expected a JSON object for {{classname}}");
+      }
       com.fasterxml.jackson.databind.JsonNode tag = node.get("{{property}}");
       String found = tag == null || tag.isNull() ? null : tag.asText();
       com.fasterxml.jackson.core.type.TypeReference<?> selected =

@@ -68,41 +68,33 @@ async fn a_pinned_ca_file_holding_only_a_root_accepts_a_server_that_also_sends_t
 }
 
 
-/* A configured CA is the only trust anchor. example.com presents a chain from a
- * public CA, which the system store trusts but the fixture CA does not, so the
- * handshake must be refused. An unreachable host fails the test rather than
- * skipping it, so the sole-anchor coverage never silently disappears. */
+/* A configured CA is trusted only for the names its certificate lists. The TLS mock is reached
+ * by its host name, where the chain verifies, and by an address its certificate does not name,
+ * where the host name check must refuse the same chain. */
 #[tokio::test]
 async fn with_certificate_verification_on_an_address_the_certificate_does_not_name_is_rejected() {
-    use std::net::ToSocketAddrs;
-    let reachable = "example.com:443"
-        .to_socket_addrs()
-        .ok()
-        .and_then(|mut addrs| addrs.next())
-        .map(|addr| {
-            std::net::TcpStream::connect_timeout(&addr, std::time::Duration::from_secs(3)).is_ok()
-        })
-        .unwrap_or(false);
-    assert!(
-        reachable,
-        "example.com:443 must be reachable: the sole-anchor check needs a chain from a public CA"
-    );
     let transport = TransportOptionsBuilder::new()
         .verify_ssl(true)
         .ca_cert_path(testcontainers_helper::ca_cert_path())
+        .max_retries(0)
         .build().expect("valid transport options");
     let client = DefaultApiClient::new(Some(transport));
     let headers = HashMap::new();
-    let result = client
-        .send_request("GET", "https://example.com/", &headers, None)
-        .await;
 
-    let err = result.expect_err("a public CA must not be trusted next to a pinned CA");
-    assert!(
-        err.downcast_ref::<NetworkException>().is_some(),
-        "expected a NetworkException, got: {}",
-        err
-    );
+    let named = client
+        .send_request("GET", &format!("{}/test/echo", testcontainers_helper::chasm_https_url()), &headers, None)
+        .await
+        .expect("the CA is trusted and the certificate names the host");
+    assert_eq!(named.status_code(), 200);
+
+    let err = client
+        .send_request("GET", &format!("{}/test/echo", testcontainers_helper::chasm_https_address_url()), &headers, None)
+        .await
+        .expect_err("an address the certificate does not name must be refused");
+    let refused = err
+        .downcast_ref::<NetworkException>()
+        .unwrap_or_else(|| panic!("expected a NetworkException, got: {err}"));
+    assert_eq!(0, refused.api_error().status_code());
 }
 
 
@@ -998,7 +990,7 @@ async fn a_server_that_never_answers_raises_the_network_timeout_error() {
         .downcast_ref::<NetworkTimeoutException>()
         .unwrap_or_else(|| panic!("expected NetworkTimeoutException, got: {}", err));
     let api_error = timeout.network_error().api_error();
-    assert_eq!("request timed out", api_error.message());
+    assert_eq!("Request timed out after 300 ms", api_error.message());
     assert!(std::error::Error::source(api_error).is_some(), "the timeout must keep its cause");
 }
 

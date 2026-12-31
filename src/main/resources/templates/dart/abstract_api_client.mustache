@@ -802,12 +802,11 @@ abstract class AbstractApiClient
     final defaultHeaders = noDefaultHeaders
         ? const <String, String>{}
         : _defaultHeadersOfCall();
-    defaultHeaders.forEach((name, value) {
-      if (!callNames.contains(name.toLowerCase())) {
-        merged[name] = value;
-      }
+    applyHeaderSet(merged, {
+      for (final entry in defaultHeaders.entries)
+        if (!callNames.contains(entry.key.toLowerCase())) entry.key: entry.value,
     });
-    merged.addAll(headers);
+    applyHeaderSet(merged, headers);
 
     /* Header names are case-insensitive (RFC 9110 section 5.1): a caller's
      * `user-agent` or `x-request-id` in any case, even with an empty value,

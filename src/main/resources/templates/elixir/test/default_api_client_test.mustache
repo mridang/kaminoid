@@ -92,25 +92,30 @@ defmodule {{moduleName}}.DefaultApiClientTest do
     assert response.status_code == 200
   end
 
-  # TLS verification is on by default: the fixture server's certificate is
-  # signed by a CA the system does not trust, so the handshake must fail.
+
+
+
+  # The certificate names the host of the server and leaves its address out on purpose. The CA is trusted, so
+  # only the host name check can refuse the second call.
   test "with certificate verification on an address the certificate does not name is rejected" do
-    chasm_url = System.fetch_env!("CHASM_HTTPS_URL")
+    named = System.fetch_env!("CHASM_HTTPS_URL")
+    uri = URI.parse(named)
+    {:ok, address} = :inet.getaddr(String.to_charlist(uri.host), :inet)
+    unnamed = URI.to_string(%{uri | host: to_string(:inet.ntoa(address)), authority: nil})
 
-    transport = {{moduleName}}.TransportOptions.new()
+    transport = {{moduleName}}.TransportOptions.new(ca_cert_path: System.fetch_env!("CA_CERT_PATH"), max_retries: 0)
     assert transport.verify_ssl == true
-
     client = {{moduleName}}.DefaultApiClient.new(transport)
+
+    assert {{moduleName}}.DefaultApiClient.send_request(client, :get, "#{named}/test/echo", %{}, nil).status_code == 200
 
     err =
       assert_raise {{moduleName}}.Errors.NetworkException, fn ->
-        {{moduleName}}.DefaultApiClient.send_request(client, :get, "#{chasm_url}/test/echo", %{}, nil)
+        {{moduleName}}.DefaultApiClient.send_request(client, :get, "#{unnamed}/test/echo", %{}, nil)
       end
 
     assert err.status_code == 0
   end
-
-
 
   test "a self signed endpoint is reached when certificate verification is off and rejected when on" do
     chasm_url = System.fetch_env!("CHASM_HTTPS_URL")
@@ -453,31 +458,25 @@ defmodule {{moduleName}}.DefaultApiClientTest do
     assert Jason.decode!(again.body)["headers"]["x-default"] == "api-secret"
   end
 
-  test "a redirect whose location is absent, empty or unparseable comes back as the redirect response" do
-    test_pid = self()
+  test "a redirect without a usable Location comes back as the redirect response" do
+    for status <- [301, 302, 303, 307, 308], location <- [[], ["Location: "], ["Location: http://["]] do
+      body = ~s({"redirect":"empty"})
 
-    adapter = fn request ->
-      send(test_pid, {:hop, URI.to_string(request.url)})
+      server =
+        {{moduleName}}.RawServer.start(fn _server, socket, _hit, _head ->
+          headers = ["Content-Type: application/json", "Content-Length: #{byte_size(body)}"] ++ location
+          {{moduleName}}.RawServer.head(socket, status, headers)
+          {{moduleName}}.RawServer.body(socket, body)
+        end)
 
-      response =
-        Req.Response.new(
-          status: 302,
-          headers: [{"location", ""}, {"content-type", "application/json"}],
-          body: ~s({"redirect":"empty"})
-        )
+      client = {{moduleName}}.DefaultApiClient.new({{moduleName}}.TransportOptions.new(follow_redirects: true, max_retries: 0))
+      url = {{moduleName}}.RawServer.url(server, "/items")
+      response = {{moduleName}}.DefaultApiClient.send_request(client, :get, url, %{}, nil)
 
-      {request, response}
+      assert response.status_code == status
+      assert response.body == body
+      assert {{moduleName}}.RawServer.hits(server) == 1, "#{status} #{inspect(location)}"
     end
-
-    transport = {{moduleName}}.TransportOptions.new(follow_redirects: true, req_options: [adapter: adapter])
-    client = {{moduleName}}.DefaultApiClient.new(transport)
-
-    response =
-      {{moduleName}}.DefaultApiClient.send_request(client, :get, "https://h.example.com/v1/pets/1?x=1", %{}, nil)
-
-    assert response.status_code == 302
-    assert response.body == ~s({"redirect":"empty"})
-    assert length(received_hops()) == 1
   end
 
   test "a redirect response is returned to the caller when following redirects is disabled" do

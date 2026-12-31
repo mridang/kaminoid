@@ -3162,6 +3162,32 @@ func TestBaseApi_ACallHookIsToldTheDurationMeasuredOnTheInjectedClock(t *testing
 	}
 }
 
+// The injected clock is honoured when it moves while a request is in flight: the
+// call is measured on that clock and not on the wall clock.
+func TestBaseApi_TheInjectedClockIsHonouredWhenItMovesWhileARequestIsInFlight(t *testing.T) {
+	t.Parallel()
+	srv := newScriptedServer(t, scriptedReply{status: 200})
+	clk := newSleepRecordingClock()
+	srv.beforeReply = func() { clk.advance(5 * time.Second) }
+	hook := &clockDurationHook{slowStart: clk}
+	transport, err := {{packageName}}.NewTransportOptionsBuilder().Jitter(false).Build()
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	client, err := {{packageName}}.New{{clientClassName}}WithCredentials(srv.URL, {{packageName}}.Credentials{}, transport, {{packageName}}.WithClock(clk), {{packageName}}.WithCallHook(hook))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	t.Cleanup(func() { _ = client.Close() })
+
+	if err := addPetVia(client.PetApi()); err != nil {
+		t.Fatalf("expected the call to succeed, got %v", err)
+	}
+	if got, want := hook.recorded(), []time.Duration{5 * time.Second}; !reflect.DeepEqual(got, want) {
+		t.Errorf("expected the hook to be told the 5 s the clock moved in flight, got %v", got)
+	}
+}
+
 // The call hook is started with the clock the client was built with, so a hook
 // that reads its start from CallInfo.Clock reads the same clock as the SDK.
 func TestBaseApi_TheCallInfoCarriesTheClockTheClientWasBuiltWith(t *testing.T) {
@@ -3810,7 +3836,7 @@ func TestBaseApi_AMultipartBodyWithASingleUseFilePartIsNotReplayed(t *testing.T)
 }
 
 // A 401 replays a multipart body whose file parts are all replayable, with a fresh token.
-func TestBaseApi_AMultipartBodyOfReplayablePartsIsReplayedAfterA401(t *testing.T) {
+func TestBaseApi_AMultipartBodyOfReplayablePartsIsReplayedAfterA401Response(t *testing.T) {
 	t.Parallel()
 	srv := newOAuthReplayServer(t, "tok2", 0)
 	client := replayClient(t, srv)
@@ -6284,5 +6310,124 @@ func TestBaseApi_AnHTTP2ConnectionDeliversTheEventsOfAServerSentEventStream(t *t
 	}
 	if len(notices) != 2 || notices[0] != "one" || notices[1] != "two" {
 		t.Errorf("got %q", notices)
+	}
+}
+
+// A string result is the text of the body whatever the media type and its letter case, never the base64 text of the transport.
+func TestBaseApi_AStringResultIsTheBodyTextUnderEveryNonJSONMediaType(t *testing.T) {
+	t.Parallel()
+	for _, contentType := range []string{
+		"text/plain", "TEXT/PLAIN", "Text/Plain; charset=UTF-8", "application/xml", "application/vnd.sample+XML",
+		"application/javascript", "application/x-javascript", "application/octet-stream",
+	} {
+		server, _ := answering(t, contentType, "pong")
+		config := {{packageName}}.NewConfigurationBuilder().BaseURL(server.URL).Build()
+		got, err := {{packageName}}.NewHealthApi(nil, config, nil, {{packageName}}.Credentials{}).PingHealth(context.Background())
+		if err != nil || got != "pong" {
+			t.Errorf("%s: expected pong, got %q (%v)", contentType, got, err)
+		}
+	}
+}
+
+// A text body whose charset is unknown is decoded as UTF-8 with U+FFFD for each bad byte.
+func TestBaseApi_ATextBodyWithAnUnknownCharsetIsDecodedAsUTF8WithReplacementCharacters(t *testing.T) {
+	t.Parallel()
+	for body, want := range map[string]string{"\xE9t\xE9": "\uFFFDt\uFFFD", "\xC3\xA9": "\u00E9"} {
+		server, _ := answering(t, "text/plain; charset=x-unknown-8", body)
+		config := {{packageName}}.NewConfigurationBuilder().BaseURL(server.URL).Build()
+		got, err := {{packageName}}.NewHealthApi(nil, config, nil, {{packageName}}.Credentials{}).PingHealth(context.Background())
+		if err != nil || got != want {
+			t.Errorf("%q: expected %q, got %q (%v)", body, want, got, err)
+		}
+	}
+}
+
+// A byte result reads a JSON string as base64 when the Content-Type is JSON or absent, and keeps every other body as it arrived.
+func TestBaseApi_AByteResultDecodesOnlyAJSONStringAndKeepsAnyOtherBody(t *testing.T) {
+	t.Parallel()
+	for _, row := range []struct{ contentType, body, want string }{
+		{"", `"aGk="`, "hi"},
+		{"application/json", `"aGk="`, "hi"},
+		{"application/json", "[1,2,3]", "[1,2,3]"},
+		{"application/json", "plain text", "plain text"},
+		{"", "plain text", "plain text"},
+		{"text/plain", "aGk=", "aGk="},
+		{"application/octet-stream", "\x00\xFF\x10", "\x00\xFF\x10"},
+	} {
+		server, _ := answering(t, row.contentType, row.body)
+		config := {{packageName}}.NewConfigurationBuilder().BaseURL(server.URL).Build()
+		got, err := {{packageName}}.NewPetApi(nil, config, nil, {{packageName}}.Credentials{}).GetPetAvatarThumbnail(context.Background(), 1)
+		if err != nil || string(got) != row.want {
+			t.Errorf("%q %q: expected %q, got %q (%v)", row.contentType, row.body, row.want, got, err)
+		}
+	}
+	server, _ := answering(t, "application/json", `"not base64!"`)
+	config := {{packageName}}.NewConfigurationBuilder().BaseURL(server.URL).Build()
+	_, err := {{packageName}}.NewPetApi(nil, config, nil, {{packageName}}.Credentials{}).GetPetAvatarThumbnail(context.Background(), 1)
+	var refused *apierrors.SerializationException
+	if !errors.As(err, &refused) {
+		t.Errorf("expected *SerializationException for text that is not base64, got %T: %v", err, err)
+	}
+}
+
+// sampleArgument is a value of the given type that an argument check accepts.
+func sampleArgument(kind reflect.Type) reflect.Value {
+	value := reflect.New(kind).Elem()
+	switch {
+	case kind == reflect.TypeOf(civil.Date{}):
+		value.Set(reflect.ValueOf(civil.Date{Year: 2024, Month: 1, Day: 2}))
+	case kind.Kind() == reflect.String:
+		value.SetString("sample")
+	case value.CanInt():
+		value.SetInt(1)
+	}
+	return value
+}
+
+// Every operation whose required body can be nil refuses a nil one, naming the argument, and sends nothing.
+func TestBaseApi_ANullRequiredRequestBodyIsRefusedBeforeAnythingIsSent(t *testing.T) {
+	t.Parallel()
+	client := &capturingApiClient{}
+	config := {{packageName}}.NewConfigurationBuilder().BaseURL("http://localhost").Build()
+	for _, row := range []struct {
+		api                        any
+		class, operation, argument string
+		position                   int
+	}{
+{{#goClient.apiGroups}}
+{{#operation}}
+{{#vendorExtensions.go.requiredBodies}}
+		{ {{packageName}}.New{{classname}}(client, config, nil, {{packageName}}.Credentials{}), "{{classname}}", "{{operationId}}", "{{{missingName}}}", {{position}}},
+{{/vendorExtensions.go.requiredBodies}}
+{{/operation}}
+{{/goClient.apiGroups}}
+	} {
+		method := reflect.ValueOf(row.api).MethodByName(row.operation)
+		if !method.IsValid() {
+			continue
+		}
+		signature := method.Type()
+		arguments := []reflect.Value{reflect.ValueOf(context.Background())}
+		for i := 1; i < signature.NumIn()-1; i++ {
+			arguments = append(arguments, sampleArgument(signature.In(i)))
+		}
+		body := signature.In(row.position + 1)
+		switch body.Kind() {
+		case reflect.Pointer, reflect.Slice, reflect.Map, reflect.Interface:
+			arguments[row.position+1] = reflect.Zero(body)
+		default:
+			continue
+		}
+		results := method.Call(arguments)
+		err, _ := results[len(results)-1].Interface().(error)
+		if !errors.Is(err, {{packageName}}.ErrMissingRequiredParameter) {
+			t.Fatalf("%s.%s: expected ErrMissingRequiredParameter, got %v", row.class, row.operation, err)
+		}
+		if want := "missing the required parameter '" + row.argument + "' when calling " + row.class + "." + row.operation; !strings.HasPrefix(err.Error(), want) {
+			t.Errorf("expected a message that starts with %q, got %q", want, err.Error())
+		}
+	}
+	if client.calls != 0 {
+		t.Errorf("expected nothing to be sent, got %d requests", client.calls)
 	}
 }

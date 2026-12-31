@@ -893,15 +893,26 @@ test('server certificates are verified and requests go through the configured pr
 });
 
 test('with certificate verification on an address the certificate does not name is rejected', function (): void {
+    /* The CA of the fixture server is trusted, so the only difference between the two requests is the
+     * address: the host name is accepted and the bare IP address it resolves to is refused by the name check. */
     $chasmUrl = getenv('CHASM_HTTPS_URL') ?: '';
+    $parts = parse_url($chasmUrl);
+    assert(is_array($parts));
+    $address = gethostbyname((string) ($parts['host'] ?? ''));
+    $port = $parts['port'] ?? 443;
 
-    $transport = TransportOptions::builder()
-        ->verifySsl(true)
-        ->build();
+    $client = new DefaultApiClient(
+        TransportOptions::builder()
+            ->verifySsl(true)
+            ->caCertPath((string) getenv('CA_CERT_PATH'))
+            ->maxRetries(0)
+            ->build()
+    );
 
-    $client = new DefaultApiClient($transport);
+    $response = $client->sendRequest('GET', $chasmUrl . '/test/echo', [], null);
+    expect($response->statusCode)->toBe(200);
 
-    expect(fn () => $client->sendRequest('GET', $chasmUrl . '/test/echo', [], null))
+    expect(fn () => $client->sendRequest('GET', 'https://' . $address . ':' . $port . '/test/echo', [], null))
         ->toThrow(function (\Exception $e): void {
             expect($e::class)->toBe(\{{invokerPackage}}\Errors\NetworkException::class);
             assert($e instanceof \{{invokerPackage}}\Errors\NetworkException);

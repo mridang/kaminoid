@@ -134,7 +134,7 @@ func TestOAuth2TokenManager_TokenRequestIsAFormPostAcceptingJson(t *testing.T) {
 }
 
 // A non-ASCII form value in the token request is percent-encoded as its UTF-8 bytes.
-func TestOAuth2TokenManager_ATokenRequestBodyEncodesNonASCIIFormValuesAsUTF8(t *testing.T) {
+func TestOAuth2TokenManager_ATokenRequestBodyEncodesNonASCIIFormValuesAsUTF8Bytes(t *testing.T) {
 	t.Parallel()
 	client := newFakeTokenClient(fakeResponse{body: `{"access_token":"tok","expires_in":3600}`, statusCode: 200})
 	manager := oauth.NewOAuth2TokenManager()
@@ -2985,4 +2985,52 @@ func TestOAuth2TokenManager_DroppingARefusedAccessTokenNeverHoldsUpOtherCallsWhi
 	}
 	client.answers <- `{"access_token":"t2"}`
 	running.Wait()
+}
+
+// A call cancelled while it waits for the token request of another call raises the cancellation, and that request goes on.
+func TestOAuth2TokenManager_ACallCancelledWhileItWaitsForATokenRaisesTheCancellationError(t *testing.T) {
+	t.Parallel()
+	const url = "https://auth.example.com/token"
+	client := newHeldTokenClient()
+	manager := oauth.NewOAuth2TokenManager()
+	manager.SetApiClient(client)
+	grant := map[string]string{"grant_type": "client_credentials"}
+
+	type outcome struct {
+		token string
+		err   error
+	}
+	held := make(chan outcome, 1)
+	go func() {
+		token, err := manager.GetAccessToken(url, grant)
+		held <- outcome{token, err}
+	}()
+	request := <-client.requests
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	left := make(chan error, 1)
+	go func() {
+		_, err := manager.GetAccessTokenWithRefreshContext(ctx, url, url, grant, nil)
+		left <- err
+	}()
+	time.Sleep(50 * time.Millisecond)
+	cancel()
+	select {
+	case err := <-left:
+		var sdkError apierrors.{{rootErrorClassName}}
+		if !errors.Is(err, context.Canceled) || errors.As(err, &sdkError) || !strings.HasPrefix(err.Error(), "the call was cancelled") {
+			t.Errorf("expected the cancellation, got %T: %v", err, err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("a cancelled call waited for the token request of another one")
+	}
+
+	request <- fakeResponse{body: `{"access_token":"tok","expires_in":3600}`, statusCode: 200}
+	if got := <-held; got.err != nil || got.token != "tok" {
+		t.Errorf("expected the first call to get its token, got %q (%v)", got.token, got.err)
+	}
+	if got := client.count.Load(); got != 1 {
+		t.Errorf("expected one token request, got %d", got)
+	}
 }

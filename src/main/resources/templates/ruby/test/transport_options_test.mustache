@@ -499,7 +499,12 @@ describe {{moduleName}}::TransportOptions, 'builder entry point and printable fo
   it 'the printable form of transport options omits the cancellation handle' do
     token = {{moduleName}}::CancellationToken.new
     opts = {{moduleName}}::TransportOptions.builder.cancellation_token(token).build
-    _(opts.inspect).wont_include 'cancellation_token'
+    [opts, {{moduleName}}::TransportOptions.builder.build].each do |options|
+      [options.inspect, options.to_s].each do |printed|
+        _(printed).wont_match(/cancellation/i)
+        _(printed).must_include 'timeout'
+      end
+    end
   end
 
   it 'a user agent set on transport options is kept as given and none sends no User-Agent header' do

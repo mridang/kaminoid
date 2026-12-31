@@ -97,6 +97,9 @@ internal static class ModelShapes
                 {{/properties}}
                 _ => property.Set,
             };
+            {{#defaulted}}
+            property.IsRequired &= property.Name != "{{{.}}}";
+            {{/defaulted}}
         }
         {{#typed}}
         ObjectSerializer.TypedAdditionalProperties<{{{valueText}}}>(

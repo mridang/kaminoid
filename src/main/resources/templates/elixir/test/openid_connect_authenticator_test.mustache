@@ -1032,6 +1032,63 @@ defmodule {{moduleName}}.Auth.OAuth.OpenIdConnectAuthenticatorTest do
       assert FakeApiClient.get_count(fake_client) == 1
     end
 
+    test "a call waiting for discovery leaves when its own cancellation fires" do
+      alias {{moduleName}}.Auth.OAuth.OpenIdConnectAuthenticator
+      alias {{moduleName}}.RawServer
+
+      test_pid = self()
+
+      server =
+        RawServer.start(fn server, socket, _hit, _head ->
+          base = RawServer.url(server, "")
+
+          document =
+            Jason.encode!(%{
+              "issuer" => base,
+              "authorization_endpoint" => base <> "/authorize",
+              "token_endpoint" => base <> "/token"
+            })
+
+          send(test_pid, :discovery_requested)
+          RawServer.hold(server)
+          RawServer.head(socket, 200, ["Content-Type: application/json", "Content-Length: #{byte_size(document)}"])
+          RawServer.body(socket, document)
+        end)
+
+      client = {{moduleName}}.DefaultApiClient.new({{moduleName}}.TransportOptions.new(max_retries: 0))
+      url = RawServer.url(server, "/.well-known/openid-configuration")
+      auth = OpenIdConnectAuthenticator.set_api_client(create_authenticator(url), client)
+
+      OpenIdConnectAuthenticator.restore_token(auth, %{{moduleName}}.Auth.OAuth.OAuth2Token{
+        access_token: {{moduleName}}.{{secretTypeName}}.new("held")
+      })
+
+      headers = fn token ->
+        Task.async(fn ->
+          try do
+            OpenIdConnectAuthenticator.auth_headers(auth, cancellation_token: token)
+          rescue
+            error -> error
+          end
+        end)
+      end
+
+      own = {{moduleName}}.CancellationToken.new()
+      first = headers.({{moduleName}}.CancellationToken.new())
+      assert_receive :discovery_requested, 5_000
+      second = headers.(own)
+      assert Task.yield(second, 100) == nil
+
+      :ok = {{moduleName}}.CancellationToken.cancel(own)
+      assert %{{moduleName}}.Errors.CancelledException{} = error = Task.await(second, 5_000)
+      assert Exception.message(error) == "The call was cancelled"
+      assert Task.yield(first, 0) == nil
+
+      RawServer.release(server)
+      assert %{"Authorization" => "Bearer held"} = Task.await(first, 5_000)
+      assert RawServer.hits(server) == 1
+    end
+
     test "fetches discovery document only once" do
       fake_client = FakeApiClient.new([
         %{{moduleName}}.ApiHttpResponse{

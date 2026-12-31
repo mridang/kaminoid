@@ -67,6 +67,67 @@ class DefaultApiClient extends AbstractApiClient
     }
 
     /**
+     * The cause a CA file is refused for, or null when every certificate block in it parses.
+     * A file with no PEM marker says `no PEM blocks found`; a file with a marker is checked block by
+     * block, so one damaged certificate refuses the whole file and the cause is openssl's own text.
+     */
+    private static function caFailure(string $pem): ?string
+    {
+        if (!str_contains($pem, '-----BEGIN ')) {
+            return 'no PEM blocks found';
+        }
+        preg_match_all('/-----BEGIN ([A-Z0-9 ]+)-----.*?-----END \1-----/s', $pem, $blocks, PREG_SET_ORDER);
+        if (count($blocks) !== substr_count($pem, '-----BEGIN ')) {
+            return 'a PEM block has no matching END line';
+        }
+        $certificates = 0;
+        foreach ($blocks as $block) {
+            if (!in_array($block[1], ['CERTIFICATE', 'X509 CERTIFICATE', 'TRUSTED CERTIFICATE'], true)) {
+                continue;
+            }
+            $certificates++;
+            /* The error queue may still hold the text of an older failure. */
+            while (openssl_error_string() !== false) {
+                continue;
+            }
+            if (@openssl_x509_read($block[0]) === false) {
+                return (string) (openssl_error_string() ?: 'the certificate does not parse');
+            }
+        }
+
+        return $certificates === 0 ? 'no X.509 certificate found in a PEM block' : null;
+    }
+
+    /**
+     * Gives a proxy URL that has no port the default port of its scheme (80 for http, 443 for
+     * https), keeping its user information and the brackets of an IPv6 host. Any other URL is
+     * returned as it was given.
+     */
+    private static function proxyWithDefaultPort(string $proxy): string
+    {
+        $parts = parse_url($proxy);
+        if ($parts === false || !isset($parts['scheme'], $parts['host']) || isset($parts['port'])) {
+            return $proxy;
+        }
+        $userInfo = isset($parts['user'])
+            ? $parts['user'] . (isset($parts['pass']) ? ':' . $parts['pass'] : '') . '@'
+            : '';
+
+        return $parts['scheme'] . '://' . $userInfo . self::proxyAddress($proxy) . ($parts['path'] ?? '');
+    }
+
+    /**
+     * The host and the explicit port of the proxy that the transport connects to.
+     */
+    private static function proxyAddress(string $proxy): string
+    {
+        $parts = parse_url($proxy);
+        $defaultPort = strtolower($parts['scheme'] ?? '') === 'https' ? 443 : 80;
+
+        return ($parts['host'] ?? '') . ':' . ($parts['port'] ?? $defaultPort);
+    }
+
+    /**
      * Builds the underlying HTTP client from the configured
      * {@see TransportOptions}. This is the single transport seam: tests may
      * override it via an anonymous subclass to inject a stub client without
@@ -101,12 +162,10 @@ class DefaultApiClient extends AbstractApiClient
              * escaping: a framework error handler would turn it into an
              * \ErrorException and the caller would never see the documented
              * \InvalidArgumentException below. */
-            if (@openssl_x509_read($pem) === false) {
+            $caFailure = self::caFailure($pem);
+            if ($caFailure !== null) {
                 throw new \InvalidArgumentException(
-                    sprintf(
-                        'failed to parse CA certificate from "%s": no PEM blocks found',
-                        $configuredCa
-                    )
+                    sprintf('failed to parse CA certificate from "%s": %s', $configuredCa, $caFailure)
                 );
             }
             /* The CA is only a trust anchor when peers are verified. */
@@ -130,7 +189,10 @@ class DefaultApiClient extends AbstractApiClient
         }
 
         if ($this->transportOptions->proxy !== null) {
-            $options['proxy'] = $this->transportOptions->proxy;
+            $options['proxy'] = self::proxyWithDefaultPort($this->transportOptions->proxy);
+            /* The configured proxy is used for every request, so no_proxy from the
+             * environment is cleared and cannot make Symfony skip it. */
+            $options['no_proxy'] = '';
         } else {
             /* D74: TransportOptions::proxy is the only proxy source. Symfony
              * falls back to the http_proxy, https_proxy, all_proxy and
@@ -286,7 +348,7 @@ class DefaultApiClient extends AbstractApiClient
             return new RawHttpResponse($statusCode, $responseBody, $rawHeaders);
         } catch (TimeoutExceptionInterface $e) {
             self::throwIfCancelledBy($cancellation, $e);
-            throw new NetworkTimeoutException("API Request timed out: " . self::redactUrlQuery($e->getMessage(), $url), $e, $method, $url);
+            throw $this->timedOut(self::redactUrlQuery($e->getMessage(), $url), $e, $method, $url);
         } catch (TransportExceptionInterface $e) {
             self::throwIfCancelledBy($cancellation, $e);
             /* Only the inactivity timer throws Symfony's timeout type. Blowing
@@ -295,7 +357,7 @@ class DefaultApiClient extends AbstractApiClient
              * NetworkException or NetworkTimeoutException depending on which
              * timer fired first. Classify that message as the timeout it is. */
             if (preg_match('/max duration|timed? ?out/i', $e->getMessage()) === 1) {
-                throw new NetworkTimeoutException("API Request timed out: " . self::redactUrlQuery($e->getMessage(), $url), $e, $method, $url);
+                throw $this->timedOut(self::redactUrlQuery($e->getMessage(), $url), $e, $method, $url);
             }
 
             /* Connection refused, DNS, TLS handshake, reset: no HTTP response. */
@@ -397,11 +459,11 @@ class DefaultApiClient extends AbstractApiClient
             $rawHeaders = $response->getHeaders(false);
         } catch (TimeoutExceptionInterface $e) {
             self::throwIfCancelledBy($cancellation, $e);
-            throw new NetworkTimeoutException("API Request timed out: " . self::redactUrlQuery($e->getMessage(), $url), $e, $method, $url);
+            throw $this->timedOut(self::redactUrlQuery($e->getMessage(), $url), $e, $method, $url);
         } catch (TransportExceptionInterface $e) {
             self::throwIfCancelledBy($cancellation, $e);
             if (preg_match('/max duration|timed? ?out/i', $e->getMessage()) === 1) {
-                throw new NetworkTimeoutException("API Request timed out: " . self::redactUrlQuery($e->getMessage(), $url), $e, $method, $url);
+                throw $this->timedOut(self::redactUrlQuery($e->getMessage(), $url), $e, $method, $url);
             }
 
             throw new NetworkException("API Request failed: " . self::redactUrlQuery($e->getMessage(), $url), $e, $method, $url);

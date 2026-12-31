@@ -269,6 +269,12 @@ The generated test suite round-trips every model in the specification (D220). Ea
 - A header repeated by the server keeps every line as its own value and is never joined: `GetValues(name)` returns every value and `TryGetValues(name, out values)` reports presence; take the first with `GetValues(name).FirstOrDefault()`.
 - The SDK writes no logs; wrap the transport with a `DelegatingHandler` to log.
 - An API group whose name is a Visual Basic keyword (a tag such as `me`, `error` or `module`) is reached through a property with the `Api` suffix, `client.MeApi`, because the .NET analyzer rule CA1716 rejects such a name on the `IClient` interface.
+- A list parameter whose item is an object or a list is refused with `SerializationException` in every style, because no OpenAPI style can write one.
+- A model decodes only from a JSON object, and an explicit `null` is refused for a required property that is not nullable, also when the property has a default. A null list or map inside another list or map is refused too. Each is a `SerializationException`.
+- A required request body that is `null` is refused with `ArgumentNullException` before anything is sent.
+- When one set of headers (the per-call headers, the default headers of the configuration or those of the transport) holds two spellings of one name, one header is sent, with the value of the spelling that sorts last in ordinal order: `authorization` wins over `Authorization`.
+- A CA file is refused as a whole when one of its certificates is damaged, and a file that holds no certificate is refused with `ArgumentException` when the client is built.
+- A `byte[]` result decodes a JSON string from base64, also when the response has no content type; any other body is returned as its raw bytes.
 - A `NaN` or infinite number in a parameter, and a lone surrogate character in a form-urlencoded body, are refused with `SerializationException` before anything is sent.
 - No `LICENSE` file is generated.
 - An optional and nullable property has no third state: an absent value and an explicit `null` are the same, by decision D112. The `threeStateOptional` option adds one for PATCH bodies (D460).

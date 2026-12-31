@@ -1428,13 +1428,177 @@ import Testing
         #expect(merged == ["accept": "c", "X-Other": "o"])
     }
 
-    @Test("a header layer holding two spellings of one name always sends one header with the same value")
-    func testAHeaderLayerHoldingTwoSpellingsOfOneNameAlwaysSendsOneHeaderWithTheSameValue() {
-        let layer = ["authorization": "lower", "Authorization": "upper"]
-        for _ in 0..<20 {
-            let merged = BaseApi.mergeHeaders([:], overriding: layer)
-            #expect(merged == ["authorization": "lower"])
+    /* The names of one set are taken in ascending order, so the spelling that sorts last wins in every layer. */
+    @Test("two spellings of one header name send one header with the last sorted value")
+    func testTwoSpellingsOfOneHeaderNameSendOneHeaderWithTheLastSortedValue() async throws {
+        let lower = ("authorization", "lower")
+        let upper = ("Authorization", "upper")
+        let others = (1...40).map { (String(format: "x-item-%02d", $0), "\($0)") }
+        let server = try LoopbackServer.mount { _, _ in .ok() }
+        defer { server.stop() }
+        for set in [[lower, upper], [upper, lower], [lower] + others + [upper], [upper] + others + [lower]] {
+            for layer in ["call", "configuration", "transport"] {
+                let options = TransportOptionsBuilder().maxRetries(0)
+                let configuration = ConfigurationBuilder().baseURL(server.origin)
+                var headers: [String: String] = [:]
+                for (name, value) in set {
+                    switch layer {
+                    case "transport": _ = options.defaultHeader(name: name, value: value)
+                    case "configuration": _ = configuration.defaultHeader(name: name, value: value)
+                    default: headers[name] = value
+                    }
+                }
+                let transport = try DefaultApiClient(transportOptions: try options.build())
+                let api = BaseApi(apiClient: transport, config: configuration.build())
+                for _ in 0..<20 {
+                    _ = try await api.invokeAPI(call("GET", headers: headers))
+                    let sent = try #require(server.requests.last)
+                    let values = sent.headers.filter { $0.key.caseInsensitiveCompare("authorization") == .orderedSame }
+                    #expect(Array(values.values) == ["lower"], "\(layer) \(set.count)")
+                }
+                transport.close()
+            }
         }
+    }
+
+    /// The parameters of a call that reads its response as `returnType`.
+    private func reading(
+        _ returnType: String, query: OrderedParams<Any?> = [:], headers: [String: String] = [:], body: Any? = nil
+    ) -> BaseApi.InvokeAPIParams {
+        return BaseApi.InvokeAPIParams(
+            method: body == nil ? "GET" : "POST", path: "/items", queryParams: query, headerParams: headers, body: body,
+            accepts: ["application/json"],
+            contentType: body == nil ? "application/json" : "application/x-www-form-urlencoded",
+            returnType: returnType, auth: BaseApi.noAuthSentinel)
+    }
+
+    /* The transport carries a binary body as base64 text, which never reaches the caller. */
+    @Test("a string result is the body text under every non-JSON media type", arguments: [
+        "text/plain", "TEXT/PLAIN", "Text/Plain; charset=UTF-8", "application/xml", "application/vnd.sample+XML",
+        "application/javascript", "application/x-javascript", "application/octet-stream",
+    ])
+    func testAStringResultIsTheBodyTextUnderEveryNonJSONMediaType(contentType: String) async throws {
+        let server = try LoopbackServer.mount { _, _ in
+            LoopbackResponse(status: 200, headers: ["Content-Type": contentType], body: Data("pong".utf8))
+        }
+        defer { server.stop() }
+        let api = BaseApi(
+            apiClient: DefaultApiClient(), config: ConfigurationBuilder().baseURL(server.origin).build())
+        let result = try await api.invokeAPIForResult(reading("String"), as: String.self)
+        #expect(result.data == "pong")
+    }
+
+    /* Only a JSON string is base64 text; any other body of a byte result is handed over as it arrived. */
+    @Test("a byte result decodes only a JSON string and keeps any other body")
+    func testAByteResultDecodesOnlyAJSONStringAndKeepsAnyOtherBody() async throws {
+        let rows: [(contentType: String?, body: Data, expected: Data?)] = [
+            (nil, Data(#""aGk=""#.utf8), Data("hi".utf8)),
+            ("application/json", Data(#""aGk=""#.utf8), Data("hi".utf8)),
+            ("application/json", Data("[1,2,3]".utf8), Data("[1,2,3]".utf8)),
+            ("application/json", Data("plain text".utf8), Data("plain text".utf8)),
+            (nil, Data("plain text".utf8), Data("plain text".utf8)),
+            ("text/plain", Data("aGk=".utf8), Data("aGk=".utf8)),
+            ("application/octet-stream", Data([0x00, 0xFF, 0x10]), Data([0x00, 0xFF, 0x10])),
+            ("application/json", Data(#""not base64!""#.utf8), nil),
+        ]
+        for (index, row) in rows.enumerated() {
+            let server = try RawServer { connection, _, _ in
+                let length = "Content-Length: \(row.body.count)"
+                if let contentType = row.contentType {
+                    connection.head(200, "Content-Type: \(contentType)", length)
+                } else {
+                    connection.head(200, length)
+                }
+                connection.send(row.body)
+            }
+            defer { server.stop() }
+            let api = BaseApi(
+                apiClient: DefaultApiClient(), config: ConfigurationBuilder().baseURL(server.origin).build())
+            guard let expected = row.expected else {
+                await #expect(throws: SerializationException.self, "row \(index)") {
+                    _ = try await api.invokeAPIForResult(reading("Data"), as: Data.self)
+                }
+                continue
+            }
+            let result = try await api.invokeAPIForResult(reading("Data"), as: Data.self)
+            #expect(result.data == expected, "row \(index)")
+            /* A result chosen by its status reads bytes by the same rule. */
+            let chosen = try await api.invokeAPIForResult(reading("Data")) { (response: ApiHttpResponse) -> Data? in
+                try BaseApi.decodeBody(response, as: Data.self)
+            }
+            #expect(chosen.data == expected, "row \(index) by status")
+        }
+    }
+
+    /* A URI is sent byte for byte as it was given. */
+    @Test("a URI in a parameter or form field keeps its exact text", arguments: [
+        ("https://example.com", "https%3A%2F%2Fexample.com"),
+        ("http://Example.COM:80/Path", "http%3A%2F%2FExample.COM%3A80%2FPath"),
+        ("https://example.com/%7euser", "https%3A%2F%2Fexample.com%2F%257euser"),
+    ])
+    func testAURIInAParameterOrFormFieldKeepsItsExactText(text: String, encoded: String) async throws {
+        let server = try LoopbackServer.mount { _, _ in .ok() }
+        defer { server.stop() }
+        let api = BaseApi(
+            apiClient: DefaultApiClient(), config: ConfigurationBuilder().baseURL(server.origin).build())
+        /* A `format: uri` value is a String in this SDK. */
+        func styled(_ name: String, _ location: String, _ style: String) -> Any? {
+            return ValueSerializer.serializeStyled(
+                name, value: text, location: location, schemaType: "string", collectionFormat: "", style: style,
+                explode: false)
+        }
+        var form: OrderedParams<Any> = [:]
+        form["link"] = text
+        _ = try await api.invokeAPI(
+            reading(
+                "Void", query: ["link": styled("link", "query", "form")],
+                headers: ["X-Link": try ValueSerializer.headerValue(styled("X-Link", "header", "simple"))], body: form))
+        let sent = try #require(server.requests.last)
+        #expect(sent.target == "/items?link=\(encoded)")
+        #expect(sent.header("X-Link") == text)
+        #expect(String(decoding: sent.body, as: UTF8.self) == "link=\(encoded)")
+    }
+
+    /* The bytes of an error body that breaks stay on the typed error of its status, and a cancellation while that
+       body is read is raised as the cancellation, never as an API error. */
+    @Test("an error stream that breaks keeps its status and bytes and raises a cancellation")
+    func testAnErrorStreamThatBreaksKeepsItsStatusAndBytesAndRaisesACancellation() async throws {
+        let client = try DefaultApiClient(transportOptions: try TransportOptionsBuilder().maxRetries(0).build())
+        defer { client.close() }
+        func api(_ server: RawServer) -> BaseApi {
+            return BaseApi(apiClient: client, config: ConfigurationBuilder().baseURL(server.origin).build())
+        }
+        let broken = try RawServer { connection, _, _ in
+            connection.head(503, "Content-Type: text/plain", "Content-Length: 100")
+            connection.send("partial")
+        }
+        defer { broken.stop() }
+        let error = await #expect(throws: ServiceUnavailableException.self) {
+            _ = try await api(broken).invokeAPIForStream(reading("ByteStream"))
+        }
+        #expect(error?.statusCode == 503)
+        #expect(error?.responseBody == "partial")
+        #expect(error?.responseHeaders?.value(forName: "content-type") == "text/plain")
+
+        let sent = LockedValue(false)
+        let stalled = try RawServer { connection, _, _ in
+            connection.head(503, "Content-Type: text/plain", "Content-Length: 100")
+            connection.send("partial")
+            sent.set(true)
+            connection.awaitClientClose()
+        }
+        defer { stalled.stop() }
+        let open = api(stalled)
+        let params = reading("ByteStream")
+        let call = {{builtin.Task}} { try await open.invokeAPIForStream(params) }
+        while !sent.get() {
+            try await {{builtin.Task}}.sleep(for: .milliseconds(10))
+        }
+        try await {{builtin.Task}}.sleep(for: .milliseconds(300))
+        call.cancel()
+        let outcome = await call.result
+        #expect(throws: CancellationError.self) { _ = try outcome.get() }
+        #expect(await stalled.waitForClientGone(), "the connection was closed")
     }
 
     /* A scheme credential that makes HTTP calls of its own (OAuth2, OIDC)

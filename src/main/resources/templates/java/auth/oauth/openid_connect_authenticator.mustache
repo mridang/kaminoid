@@ -139,7 +139,7 @@ public class OpenIdConnectAuthenticator extends BaseAuthenticator implements Htt
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             java.util.concurrent.CancellationException cancelled =
-                    new java.util.concurrent.CancellationException("the call was cancelled while it waited for discovery");
+                    new java.util.concurrent.CancellationException("The call was cancelled");
             cancelled.initCause(interrupted);
             throw cancelled;
         }

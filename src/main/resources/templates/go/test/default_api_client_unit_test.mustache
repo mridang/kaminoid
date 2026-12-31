@@ -868,8 +868,69 @@ func TestDefaultApiClientUnit_AFilenameCharacterOutsideTheBasicMultilingualPlane
 	}
 }
 
-func TestDefaultApiClientUnit_AHeaderLayerHoldingTwoSpellingsOfOneNameAlwaysSendsOneHeaderWithTheSameValue(t *testing.T) {
+// headerCountingTripper keeps the values of every spelling of Authorization of each request.
+type headerCountingTripper struct {
+	mu   sync.Mutex
+	sent [][]string
+}
+
+func (r *headerCountingTripper) RoundTrip(req *http.Request) (*http.Response, error) {
+	var values []string
+	for name, held := range req.Header {
+		if strings.EqualFold(name, "authorization") {
+			values = append(values, held...)
+		}
+	}
+	r.mu.Lock()
+	r.sent = append(r.sent, values)
+	r.mu.Unlock()
+	return &http.Response{StatusCode: http.StatusNoContent, Header: http.Header{}, Body: http.NoBody, Request: req}, nil
+}
+
+func TestDefaultApiClientUnit_TwoSpellingsOfOneHeaderNameSendOneHeaderWithTheLastSortedValue(t *testing.T) {
 	t.Parallel()
+	spellings := [][2]string{ {"authorization", "lower"}, {"Authorization", "upper"} }
+	reversed := [][2]string{spellings[1], spellings[0]}
+	crowded := append([][2]string(nil), spellings...)
+	for i := 1; i <= 40; i++ {
+		crowded = append(crowded, [2]string{fmt.Sprintf("x-item-%02d", i), "v"})
+	}
+	for _, entries := range [][][2]string{spellings, reversed, crowded} {
+		for _, layer := range []string{"call", "configuration", "transport"} {
+			recorder := &headerCountingTripper{}
+			transport := NewTransportOptionsBuilder().RoundTripper(recorder).MaxRetries(0)
+			config := NewConfigurationBuilder().BaseURL("http://api.invalid")
+			perCall := map[string]string{}
+			for _, entry := range entries {
+				switch layer {
+				case "call":
+					perCall[entry[0]] = entry[1]
+				case "configuration":
+					config.DefaultHeader(entry[0], entry[1])
+				default:
+					transport.DefaultHeader(entry[0], entry[1])
+				}
+			}
+			options, err := transport.Build()
+			if err != nil {
+				t.Fatal(err)
+			}
+			base := newBaseApi(NewDefaultApiClient(options), config.Build(), nil)
+			for range 20 {
+				if _, err := base.request(context.Background(), "GET", "/items", nil, perCall, nil, nil); err != nil {
+					t.Fatalf("%s: unexpected error: %v", layer, err)
+				}
+			}
+			for _, values := range recorder.sent {
+				if len(values) != 1 || values[0] != "lower" {
+					t.Fatalf("%s: expected one authorization header with the value lower, got %q", layer, values)
+				}
+			}
+			if len(recorder.sent) != 20 {
+				t.Errorf("%s: expected 20 requests, got %d", layer, len(recorder.sent))
+			}
+		}
+	}
 	layer := map[string]string{"authorization": "lower", "Authorization": "upper"}
 	for range 20 {
 		merged := map[string]string{}
@@ -2087,33 +2148,52 @@ func (b clockBlockingBody) Close() error { return nil }
 
 func TestDefaultApiClientUnit_ABufferedCallWhoseHeadersNeverArriveTimesOutOnTheInjectedClock(t *testing.T) {
 	t.Parallel()
-	clk := newTimerClock()
 	timeout := 60000
-	opts, err := NewTransportOptionsBuilder().HttpClient(clockBlockingDoer{}).Timeout(&timeout).MaxRetries(0).Build()
+	arrived := make(chan struct{}, 4)
+	var hits atomic.Int32
+	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		arrived <- struct{}{}
+		<-r.Context().Done()
+	}))
+	injected, err := NewTransportOptionsBuilder().HttpClient(clockBlockingDoer{}).Timeout(&timeout).MaxRetries(0).Build()
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	client := newDefaultApiClient(opts, clk)
-	t.Cleanup(func() { _ = client.Close() })
-
-	started := time.Now()
-	result := make(chan error, 1)
-	go func() {
-		_, callErr := client.SendRequest("GET", "http://example.invalid/items/blob", map[string]string{}, nil)
-		result <- callErr
-	}()
-	<-clk.armed
-	clk.Advance(60 * time.Second)
-
-	var timeoutErr *pkgerrors.NetworkTimeoutException
-	if err := <-result; !errors.As(err, &timeoutErr) {
-		t.Fatalf("expected the call budget to end the call with a *NetworkTimeoutException, got %T: %v", err, err)
+	owned, err := NewTransportOptionsBuilder().Timeout(&timeout).MaxRetries(0).Build()
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
 	}
-	if timeoutErr.StatusCode() != 0 {
-		t.Errorf("expected status 0 on a timeout, got %d", timeoutErr.StatusCode())
+	for name, opts := range map[string]*TransportOptions{"an injected client": injected, "a loopback server": owned} {
+		clk := newTimerClock()
+		client := newDefaultApiClient(opts, clk)
+		t.Cleanup(func() { _ = client.Close() })
+
+		started := time.Now()
+		result := make(chan error, 1)
+		go func() {
+			_, callErr := client.SendRequest("GET", server.URL+"/items/blob", map[string]string{}, nil)
+			result <- callErr
+		}()
+		<-clk.armed
+		if opts == owned {
+			<-arrived
+		}
+		clk.Advance(60 * time.Second)
+
+		var timeoutErr *pkgerrors.NetworkTimeoutException
+		if err := <-result; !errors.As(err, &timeoutErr) {
+			t.Fatalf("%s: expected the call budget to end the call with a *NetworkTimeoutException, got %T: %v", name, err, err)
+		}
+		if timeoutErr.StatusCode() != 0 || timeoutErr.Msg() != "Request timed out after 60000 ms" {
+			t.Errorf("%s: unexpected failure %d %q", name, timeoutErr.StatusCode(), timeoutErr.Msg())
+		}
+		if elapsed := time.Since(started); elapsed >= 5*time.Second {
+			t.Errorf("%s: the 60 second budget ended on the fake clock, not on the wall clock: took %v", name, elapsed)
+		}
 	}
-	if elapsed := time.Since(started); elapsed >= 5*time.Second {
-		t.Errorf("the 60 second budget ended on the fake clock, not on the wall clock: took %v", elapsed)
+	if got := hits.Load(); got != 1 {
+		t.Errorf("expected one request at the server, got %d", got)
 	}
 }
 
@@ -2715,7 +2795,11 @@ func TestDefaultApiClientUnit_TheDefaultTransportKeepsTenConnectionsPerHostWhenA
 
 func TestDefaultApiClientUnit_AConfiguredProxyIsUsedForBothHttpAndHttpsRequests(t *testing.T) {
 	t.Parallel()
-	for _, proxyURL := range []string{"http://proxy.example.com:3128", "https://proxy.example.com", "http://proxy.example.com"} {
+	for proxyURL, dialled := range map[string]string{
+		"http://proxy.example.com:3128": "http://proxy.example.com:3128",
+		"https://proxy.example.com":     "https://proxy.example.com:443",
+		"http://proxy.example.com":      "http://proxy.example.com:80",
+	} {
 		opts, err := NewTransportOptionsBuilder().Proxy(proxyURL).Build()
 		if err != nil {
 			t.Fatal(err)
@@ -2737,8 +2821,8 @@ func TestDefaultApiClientUnit_AConfiguredProxyIsUsedForBothHttpAndHttpsRequests(
 			if proxyErr != nil {
 				t.Fatalf("%s: unexpected error: %v", target, proxyErr)
 			}
-			if got == nil || got.String() != proxyURL {
-				t.Errorf("%s: expected the proxy %s, got %v", target, proxyURL, got)
+			if got == nil || got.String() != dialled {
+				t.Errorf("%s: expected the proxy %s, got %v", target, dialled, got)
 			}
 		}
 	}
@@ -2781,8 +2865,8 @@ func TestDefaultApiClientUnit_TheDefaultTransportUsesNoAmbientProxyAndBoundsIdle
 	if transport.IdleConnTimeout != 90*time.Second {
 		t.Errorf("expected IdleConnTimeout 90s, got %v", transport.IdleConnTimeout)
 	}
-	if transport.TLSHandshakeTimeout != 10*time.Second {
-		t.Errorf("expected TLSHandshakeTimeout 10s, got %v", transport.TLSHandshakeTimeout)
+	if transport.TLSHandshakeTimeout != 0 {
+		t.Errorf("expected no TLS handshake limit of its own (the call timeout bounds it), got %v", transport.TLSHandshakeTimeout)
 	}
 	if transport.DialContext == nil {
 		t.Error("expected a dialer with a timeout and keep-alive")
@@ -3381,18 +3465,21 @@ func TestDefaultApiClientUnit_WithCertificateVerificationOnAnAddressTheCertifica
 		t.Fatal(buildErr)
 	}
 	client := NewDefaultApiClient(transport)
-	if _, err := client.SendRequest("GET", server.URL+"/test", map[string]string{}, nil); err != nil {
+	if named, err := client.SendRequest("GET", server.URL+"/test/echo", map[string]string{}, nil); err != nil || named.StatusCode != 200 {
 		t.Fatalf("expected the certificate to verify for the address it names, got %v", err)
 	}
 
 	localhostURL := strings.Replace(server.URL, "127.0.0.1", "localhost", 1)
-	resp, err := client.SendRequest("GET", localhostURL+"/test", map[string]string{}, nil)
+	resp, err := client.SendRequest("GET", localhostURL+"/test/echo", map[string]string{}, nil)
 	if resp != nil {
 		t.Fatalf("expected no response for an address the certificate does not name, got status %d", resp.StatusCode)
 	}
 	var netErr *pkgerrors.NetworkException
 	if !errors.As(err, &netErr) {
 		t.Fatalf("expected *NetworkException for an address the certificate does not name, got %T: %v", err, err)
+	}
+	if netErr.StatusCode() != 0 {
+		t.Errorf("expected status 0, got %d", netErr.StatusCode())
 	}
 }
 
@@ -6528,34 +6615,36 @@ func TestDefaultApiClientUnit_ARequestOptingOutOfDefaultHeadersSendsNoneAndTheNe
 	}
 }
 
-func TestDefaultApiClientUnit_ARedirectWhoseLocationIsAbsentEmptyOrUnparseableComesBackAsTheRedirectResponse(t *testing.T) {
+func TestDefaultApiClientUnit_ARedirectWithoutAUsableLocationComesBackAsTheRedirectResponse(t *testing.T) {
 	t.Parallel()
-	var hops atomic.Int32
-	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		hops.Add(1)
-		w.Header().Set("Location", "")
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusFound)
-		_, _ = w.Write([]byte(`{"redirect":"empty"}`))
-	}))
-	transport, buildErr := NewTransportOptionsBuilder().FollowRedirects(true).Build()
-	if buildErr != nil {
-		t.Fatal(buildErr)
-	}
-	client := NewDefaultApiClient(transport)
-
-	resp, err := client.SendRequest("GET", server.URL+"/v1/pets/1?x=1", map[string]string{}, nil)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if resp.StatusCode != 302 {
-		t.Errorf("expected status 302, got %d", resp.StatusCode)
-	}
-	if resp.Body != `{"redirect":"empty"}` {
-		t.Errorf("expected the redirect body, got %q", resp.Body)
-	}
-	if hops.Load() != 1 {
-		t.Errorf("expected an empty Location not to be followed, got %d requests", hops.Load())
+	empty, unparseable := "", "http://["
+	for _, status := range []int{301, 302, 303, 307, 308} {
+		for name, location := range map[string]*string{"absent": nil, "empty": &empty, "unparseable": &unparseable} {
+			var hits atomic.Int32
+			server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				hits.Add(1)
+				if location != nil {
+					w.Header().Set("Location", *location)
+				}
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(status)
+				_, _ = w.Write([]byte(`{"redirect":"empty"}`))
+			}))
+			transport, buildErr := NewTransportOptionsBuilder().FollowRedirects(true).MaxRetries(0).Build()
+			if buildErr != nil {
+				t.Fatal(buildErr)
+			}
+			resp, err := NewDefaultApiClient(transport).SendRequest("GET", server.URL+"/items", map[string]string{}, nil)
+			if err != nil {
+				t.Fatalf("%d %s: unexpected error: %v", status, name, err)
+			}
+			if resp.StatusCode != status || resp.Body != `{"redirect":"empty"}` {
+				t.Errorf("%d %s: expected the redirect response unchanged, got %d %q", status, name, resp.StatusCode, resp.Body)
+			}
+			if hits.Load() != 1 {
+				t.Errorf("%d %s: expected the redirect not to be followed, got %d requests", status, name, hits.Load())
+			}
+		}
 	}
 }
 
@@ -6693,4 +6782,204 @@ func TestDefaultApiClientUnit_AQueryWithARepeatedKeyIsSentInItsOriginalOrder(t *
 	if got, want := sentQueries(t, "?b=2&a=1&b=3", ""), []string{"b=2&a=1&b=3", ""}; !slices.Equal(got, want) {
 		t.Errorf("expected the repeated key in its original order %q, got %q", want, got)
 	}
+}
+
+// A CA file that holds a private key and no certificate is refused when the client is built.
+func TestDefaultApiClientUnit_ACaCertificateFileThatHoldsOnlyAPrivateKeyIsRefused(t *testing.T) {
+	t.Parallel()
+	marker := "-----BEGIN " + "PRIVATE KEY-----"
+	path := filepath.Join(t.TempDir(), "ca.pem")
+	data := marker + "\naGVsbG8=\n-----END " + "PRIVATE KEY-----\n"
+	if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, err := NewTransportOptionsBuilder().CACertPath(path).Build()
+	want := fmt.Sprintf("failed to parse CA certificate from %q: no X.509 certificate found in a PEM block", path)
+	if err == nil || err.Error() != want {
+		t.Fatalf("expected %q, got %v", want, err)
+	}
+	if !errors.Is(err, ErrInvalidCACertificate) {
+		t.Errorf("expected ErrInvalidCACertificate, got %v", err)
+	}
+}
+
+// A gzip body of several members (RFC 1952 section 2.2) is decoded to the content of all of them, wherever its chunks end.
+func TestDefaultApiClientUnit_AGzipBodyOfSeveralMembersIsDecodedToTheContentOfAll(t *testing.T) {
+	t.Parallel()
+	member := func(text string) []byte {
+		var packed bytes.Buffer
+		writer := gzip.NewWriter(&packed)
+		_, _ = writer.Write([]byte(text))
+		_ = writer.Close()
+		return packed.Bytes()
+	}
+	first, second := member("first "), member("second")
+	whole := append(append([]byte(nil), first...), second...)
+	build := func(limit int64) *DefaultApiClient {
+		builder := NewTransportOptionsBuilder()
+		if limit > 0 {
+			builder.MaxResponseBytes(&limit)
+		}
+		options, err := builder.Build()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return NewDefaultApiClient(options)
+	}
+	var onePiece string
+	for name, pieces := range map[string][][]byte{
+		"one piece":            {whole},
+		"between the members":  {first, second},
+		"inside the magic":     {whole[:len(first)+1], whole[len(first)+1:]},
+	} {
+		server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "text/plain")
+			w.Header().Set("Content-Encoding", "gzip")
+			for i, piece := range pieces {
+				if i > 0 {
+					time.Sleep(20 * time.Millisecond)
+				}
+				_, _ = w.Write(piece)
+				w.(http.Flusher).Flush()
+			}
+		}))
+		if name == "one piece" {
+			onePiece = server.URL
+		}
+		for _, limit := range []int64{0, 1000} {
+			response, err := build(limit).SendRequest("GET", server.URL+"/items", map[string]string{}, nil)
+			if err != nil || response.Body != "first second" {
+				t.Errorf("%s, limit %d: expected both members, got %v (%v)", name, limit, response, err)
+			}
+		}
+		streamed, err := build(0).SendStreaming("GET", server.URL+"/items", map[string]string{}, nil, nil)
+		if err != nil {
+			t.Fatalf("%s: unexpected error: %v", name, err)
+		}
+		body, err := io.ReadAll(streamed.Body)
+		_ = streamed.Body.Close()
+		if err != nil || string(body) != "first second" {
+			t.Errorf("%s: expected both members from the stream, got %q (%v)", name, body, err)
+		}
+	}
+	_, err := build(8).SendRequest("GET", onePiece+"/items", map[string]string{}, nil)
+	var tooLarge *pkgerrors.ResponseTooLargeException
+	if !errors.As(err, &tooLarge) || tooLarge.StatusCode() != 200 {
+		t.Errorf("expected the limit to count the members together, got %T: %v", err, err)
+	}
+}
+
+// A proxy URL without a port means the default port of its scheme, and no_proxy never skips a configured proxy.
+func TestDefaultApiClientUnit_AConfiguredProxyIsUsedOnItsDefaultPortWhateverNoProxySays(t *testing.T) {
+	for given, want := range map[string]string{
+		"http://proxy.invalid":           "proxy.invalid:80",
+		"https://proxy.invalid":          "proxy.invalid:443",
+		"http://user:pass@proxy.invalid": "proxy.invalid:80",
+		"http://[::1]":                   "[::1]:80",
+		"http://proxy.invalid:3128":      "proxy.invalid:3128",
+	} {
+		options, err := NewTransportOptionsBuilder().Proxy(given).Build()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := proxyAddress(options.Proxy()); got != want {
+			t.Errorf("%s: expected the proxy address %s, got %s", given, want, got)
+		}
+		dialled, err := newOwnedTransport(options).Proxy(&http.Request{URL: &url.URL{Scheme: "http", Host: "api.invalid"}})
+		if err != nil || dialled.Host != want {
+			t.Errorf("%s: expected the transport to dial %s, got %v (%v)", given, want, dialled, err)
+		}
+	}
+
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer target.Close()
+	var connections atomic.Int32
+	proxy := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		response, err := http.DefaultTransport.(*http.Transport).Clone().RoundTrip(&http.Request{Method: r.Method, URL: r.URL, Header: http.Header{}})
+		if err != nil {
+			w.WriteHeader(http.StatusBadGateway)
+			return
+		}
+		_ = response.Body.Close()
+		w.WriteHeader(response.StatusCode)
+	}))
+	proxy.Config.ConnState = func(_ net.Conn, state http.ConnState) {
+		if state == http.StateNew {
+			connections.Add(1)
+		}
+	}
+	proxy.Start()
+	defer proxy.Close()
+	t.Setenv("no_proxy", "127.0.0.1,localhost")
+	t.Setenv("NO_PROXY", "127.0.0.1,localhost")
+
+	options, err := NewTransportOptionsBuilder().Proxy(proxy.URL).MaxRetries(0).Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := NewDefaultApiClient(options)
+	defer func() { _ = client.Close() }()
+	response, err := client.SendRequest("GET", target.URL+"/items", map[string]string{}, nil)
+	if err != nil || response.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 through the proxy, got %v (%v)", response, err)
+	}
+	if got := connections.Load(); got != 1 {
+		t.Errorf("expected one connection to the proxy, got %d", got)
+	}
+}
+
+// An error body that breaks while it is read keeps the status and the bytes that arrived, and a cancellation during that read is raised.
+func TestDefaultApiClientUnit_AnErrorStreamThatBreaksKeepsItsStatusAndBytesAndRaisesACancellation(t *testing.T) {
+	t.Parallel()
+	open := func(ctx context.Context, server *rawServer) error {
+		transport, err := NewTransportOptionsBuilder().MaxRetries(0).Build()
+		if err != nil {
+			t.Fatal(err)
+		}
+		client := NewDefaultApiClient(transport)
+		t.Cleanup(func() { _ = client.Close() })
+		config := NewConfigurationBuilder().BaseURL(server.url("")).Build()
+		_, err = newBaseApi(client, config, nil).invokeApiForStream(invokeApiParams{
+			ctx: ctx, method: "GET", path: "/items", accepts: []string{"application/octet-stream"}, auth: noAuth,
+		})
+		return err
+	}
+	partial := func(conn net.Conn) {
+		rawHead(conn, 503, "Content-Type: text/plain", "Content-Length: 100", "X-Reply: yes")
+		_, _ = conn.Write([]byte("partial"))
+	}
+
+	closing := serveRaw(t, func(_ *rawServer, conn net.Conn, _ int, _ string) { partial(conn) })
+	var unavailable *pkgerrors.ServiceUnavailableException
+	if err := open(context.Background(), closing); !errors.As(err, &unavailable) {
+		t.Fatalf("expected *ServiceUnavailableException, got %T: %v", err, err)
+	}
+	if unavailable.StatusCode() != 503 || unavailable.ResponseBody() != "partial" || unavailable.ResponseHeaders().Get("x-reply") != "yes" {
+		t.Errorf("unexpected error %d %q %v", unavailable.StatusCode(), unavailable.ResponseBody(), unavailable.ResponseHeaders())
+	}
+
+	sent := make(chan struct{})
+	stalling := serveRaw(t, func(server *rawServer, conn net.Conn, _ int, _ string) {
+		partial(conn)
+		close(sent)
+		if _, err := conn.Read(make([]byte, 1)); err != nil {
+			server.clientDropped()
+		}
+	})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() {
+		<-sent
+		/* The headers have to be accepted first, so that the read of the body is what is cancelled. */
+		time.Sleep(100 * time.Millisecond)
+		cancel()
+	}()
+	err := open(ctx, stalling)
+	var apiErr *pkgerrors.ApiException
+	if !errors.Is(err, context.Canceled) || errors.As(err, &apiErr) || !strings.HasPrefix(err.Error(), "the call was cancelled") {
+		t.Errorf("expected the cancellation, got %T: %v", err, err)
+	}
+	stalling.awaitClientGone(t, "a cancelled error stream closes its connection")
 }

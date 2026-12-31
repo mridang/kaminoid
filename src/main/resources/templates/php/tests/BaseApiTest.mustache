@@ -6115,3 +6115,169 @@ test('an HTTP/2 connection delivers the events of a server-sent event stream', f
 
     expect($notices)->toBe(['one', 'two']);
 });
+
+/** An API on the default transport, without retries, whose base URL is the given server. */
+function rawServerApi(RawServer $server): TestableApi
+{
+    return new TestableApi(
+        new DefaultApiClient(TransportOptions::builder()->maxRetries(0)->build()),
+        new Configuration($server->url(''))
+    );
+}
+
+test('a string result is the body text under every non-JSON media type', function (): void {
+    foreach ([
+        'text/plain',
+        'TEXT/PLAIN',
+        'Text/Plain; charset=UTF-8',
+        'application/xml',
+        'application/vnd.sample+XML',
+        'application/javascript',
+        'application/x-javascript',
+        'application/octet-stream',
+    ] as $contentType) {
+        $server = RawServer::serve(str_replace('__TYPE__', $contentType, <<<'PHP'
+            reply($socket, 200, 'Content-Type: __TYPE__', 'Content-Length: 4');
+            fwrite($socket, 'pong');
+            PHP));
+
+        $result = rawServerApi($server)->call('GET', '/items', [], [], null, ['*/*'], null, 'string');
+
+        expect($result)->toBe('pong', $contentType);
+    }
+});
+
+test('a byte result decodes only a JSON string and keeps any other body', function (?string $contentType, string $body, ?string $expected): void {
+    $script = <<<'PHP'
+        $body = base64_decode('__BODY__');
+        reply($socket, 200, ...array_filter(['__TYPE__', 'Content-Length: ' . strlen($body)]));
+        fwrite($socket, $body);
+        PHP;
+    $server = RawServer::serve(str_replace(
+        ['__BODY__', '__TYPE__'],
+        [base64_encode($body), $contentType === null ? '' : 'Content-Type: ' . $contentType],
+        $script
+    ));
+    $read = static fn (): mixed => rawServerApi($server)->call('GET', '/items', [], [], null, ['*/*'], null, 'byte');
+
+    if ($expected === null) {
+        expect($read)->toThrow(SerializationException::class);
+    } else {
+        expect($read())->toBe($expected);
+    }
+})->with([
+    'a JSON string without a content type' => [null, '"aGk="', 'hi'],
+    'a JSON string' => ['application/json', '"aGk="', 'hi'],
+    'a JSON array' => ['application/json', '[1,2,3]', '[1,2,3]'],
+    'text under a JSON type' => ['application/json', 'plain text', 'plain text'],
+    'text without a content type' => [null, 'plain text', 'plain text'],
+    'base64 text under a text type' => ['text/plain', 'aGk=', 'aGk='],
+    'binary data' => ['application/octet-stream', "\x00\xFF\x10", "\x00\xFF\x10"],
+    'a JSON string that is not base64' => ['application/json', '"not base64!"', null],
+]);
+
+test('a text body with an unknown charset is decoded as UTF-8 with replacement characters', function (): void {
+    foreach (["\xE9t\xE9" => "\u{FFFD}t\u{FFFD}", "\xC3\xA9" => "\u{E9}"] as $body => $expected) {
+        $server = RawServer::serve(str_replace('__BODY__', base64_encode($body), <<<'PHP'
+            $body = base64_decode('__BODY__');
+            reply($socket, 200, 'Content-Type: text/plain; charset=x-unknown-8', 'Content-Length: ' . strlen($body));
+            fwrite($socket, $body);
+            PHP));
+
+        expect(rawServerApi($server)->call('GET', '/items', [], [], null, ['*/*'], null, 'string'))->toBe($expected);
+    }
+});
+
+test('an error stream that breaks keeps its status and bytes and raises a cancellation', function (): void {
+    $broken = RawServer::serve(<<<'PHP'
+        reply($socket, 503, 'Content-Type: text/plain', 'Content-Length: 100', 'X-Answer: kept');
+        fwrite($socket, 'partial');
+        PHP);
+    $caught = cancellationOutcome(static fn (): mixed => rawServerApi($broken)->stream('GET', '/items'));
+
+    expect($caught)->toBeInstanceOf(\{{invokerPackage}}\Errors\ServiceUnavailableException::class);
+    assert($caught instanceof ApiException);
+    expect($caught->getStatusCode())->toBe(503);
+    expect($caught->getResponseBody())->toBe('partial');
+    expect($caught->getResponseHeaders()?->getFirstHeader('x-answer'))->toBe('kept');
+
+    $stalled = RawServer::serve(<<<'PHP'
+        reply($socket, 503, 'Content-Type: text/plain', 'Content-Length: 100');
+        fwrite($socket, 'partial');
+        holdUntilGone($socket);
+        gone();
+        PHP);
+    $token = new CancellationToken();
+    CancellationScope::cancelAfter($token, 500);
+    $cancelled = cancellationOutcome(
+        static fn (): mixed => rawServerApi($stalled)->stream('GET', '/items', cancellationToken: $token)
+    );
+
+    expect($cancelled)->toBeInstanceOf(CancelledException::class);
+    expect($cancelled?->getMessage())->toBe('The call was cancelled');
+    expect($stalled->awaitClientGone())->toBeTrue();
+    expect($stalled->hits())->toBe(1);
+});
+
+test('a URI in a parameter or form field keeps its exact text', function (): void {
+    $client = new CapturingApiClient();
+    $api = new TestableApi($client, new Configuration('http://localhost'));
+    foreach ([
+        'https://example.com' => 'https%3A%2F%2Fexample.com',
+        'http://Example.COM:80/Path' => 'http%3A%2F%2FExample.COM%3A80%2FPath',
+        'https://example.com/%7euser' => 'https%3A%2F%2Fexample.com%2F%257euser',
+    ] as $uri => $encoded) {
+        $query = ValueSerializer::putQueryParam(
+            [],
+            'link',
+            ValueSerializer::serializeStyled('link', $uri, 'query', 'string', null, 'form', true)
+        );
+        $header = ValueSerializer::serializeStyled('link', $uri, 'header', 'string', null, 'simple', false);
+        assert(is_string($header));
+        $api->call('GET', '/items', $query, ['X-Link' => $header], null, ['application/json'], null);
+
+        expect($client->capturedUrl)->toBe('http://localhost/items?link=' . $encoded);
+        expect($client->capturedHeaders['X-Link'] ?? null)->toBe($uri);
+
+        $form = 'application/x-www-form-urlencoded';
+        $api->call('POST', '/items', [], [], ['link' => $uri], ['application/json'], $form);
+
+        expect($client->capturedBody)->toBe('link=' . $encoded);
+    }
+});
+
+test('a null required request body is refused before anything is sent', function (): void {
+    $operations = [
+{{#phpSupport.requiredBodies}}
+        [\{{apiPackage}}\{{api}}::class, '{{{operation}}}', '{{{argument}}}'],
+{{/phpSupport.requiredBodies}}
+    ];
+    foreach ($operations as [$class, $operation, $argument]) {
+        $client = new ScriptedApiClient();
+        $method = new \ReflectionMethod($class, $operation);
+        $arguments = [];
+        foreach ($method->getParameters() as $parameter) {
+            if ($parameter->isOptional()) {
+                continue;
+            }
+            $type = $parameter->getType();
+            $name = $type instanceof \ReflectionNamedType ? $type->getName() : 'mixed';
+            $arguments[] = match (true) {
+                $parameter->getName() === $argument => null,
+                $name === 'int' => 1,
+                $name === 'float' => 1.5,
+                $name === 'bool' => true,
+                enum_exists($name) => $name::cases()[0],
+                class_exists($name) => (new \ReflectionClass($name))->newInstanceWithoutConstructor(),
+                default => 'text',
+            };
+        }
+        $api = (new \ReflectionClass($class))->newInstance($client, new Configuration('http://localhost'));
+
+        $caught = cancellationOutcome(static fn (): mixed => $method->invokeArgs($api, $arguments));
+
+        expect($caught)->toBeInstanceOf(\TypeError::class);
+        expect($caught?->getMessage())->toContain('($' . $argument . ')');
+        expect($client->requests)->toBe([]);
+    }
+});

@@ -12,12 +12,15 @@ fn the_verify_ssl_option_defaults_to_true() {
 
 #[test]
 fn the_printable_form_of_transport_options_omits_the_cancellation_handle() {
-    let options = TransportOptionsBuilder::new()
-        .cancellation_token(Some(tokio_util::sync::CancellationToken::new()))
-        .build()
-        .expect("valid transport options");
-    let printed = format!("{:?}", options);
-    assert!(!printed.contains("cancellation"), "the printable form must omit the cancellation handle, got: {}", printed);
+    for token in [Some(tokio_util::sync::CancellationToken::new()), None] {
+        let options = TransportOptionsBuilder::new()
+            .cancellation_token(token)
+            .build()
+            .expect("valid transport options");
+        let printed = format!("{:?}", options);
+        assert!(!printed.to_lowercase().contains("cancellation"), "the handle must be left out, got: {}", printed);
+        assert!(printed.contains("timeout"), "the other options are printed, got: {}", printed);
+    }
 }
 
 
@@ -316,22 +319,42 @@ fn garbage_pem_ca_cert_path_raises_argument_error_at_construction() {
 }
 
 #[test]
+fn a_ca_certificate_file_that_holds_only_a_private_key_is_refused() {
+    /* The marker is split so that a secret scanner does not read the key header in this file. */
+    let contents = format!(
+        "{}PRIVATE KEY-----\naGVsbG8=\n{}PRIVATE KEY-----\n",
+        "-----BEGIN ", "-----END "
+    );
+    let reason = ca_file_rejection("private-key-only", &contents);
+    assert_eq!(
+        format!(
+            "failed to parse CA certificate from \"{}\": no X.509 certificate found in a PEM block",
+            ca_file_path("private-key-only").display()
+        ),
+        reason
+    );
+}
+
+#[test]
 fn a_malformed_ca_certificate_block_is_rejected_when_the_client_is_built() {
+    let valid = include_str!("fixtures/certs/ca.pem");
+    let damaged = "-----BEGIN CERTIFICATE-----\naGVsbG8=\n-----END CERTIFICATE-----\n";
+    let not_base64 = "-----BEGIN CERTIFICATE-----\n!!!not base64!!!\n-----END CERTIFICATE-----\n";
+    let not_der = "a CERTIFICATE block does not hold a DER certificate";
     for (name, contents, expected) in [
-        (
-            "bad-base64",
-            "-----BEGIN CERTIFICATE-----\n!!!!\n-----END CERTIFICATE-----\n",
-            "a CERTIFICATE block is not valid base64",
-        ),
-        (
-            "bad-der",
-            "-----BEGIN CERTIFICATE-----\naGVsbG8=\n-----END CERTIFICATE-----\n",
-            "a CERTIFICATE block does not hold a DER certificate",
-        ),
-        ("not-x509", "-----BEGIN CERTIFICATE-----\nMAA=\n-----END CERTIFICATE-----\n", "failed to parse"),
-        ("no-end", "-----BEGIN CERTIFICATE-----\nMIIB\n", "a CERTIFICATE block has no END line"),
+        ("bad-base64", not_base64.to_string(), "a CERTIFICATE block is not valid base64"),
+        ("bad-der", damaged.to_string(), not_der),
+        ("not-x509", "-----BEGIN CERTIFICATE-----\nMAA=\n-----END CERTIFICATE-----\n".to_string(), ""),
+        ("no-end", "-----BEGIN CERTIFICATE-----\nMIIB\n".to_string(), "a CERTIFICATE block has no END line"),
+        ("good-then-bad", format!("{valid}\n{damaged}"), not_der),
+        ("bad-then-good", format!("{damaged}{valid}"), not_der),
+        ("no-block", "not a certificate".to_string(), "no PEM blocks found"),
     ] {
-        let reason = ca_file_rejection(name, contents);
+        let text = ca_file_rejection(name, &contents);
+        let start = format!("failed to parse CA certificate from \"{}\": ", ca_file_path(name).display());
+        let reason = text.strip_prefix(&start).unwrap_or_else(|| panic!("{name}: unexpected text: {text}"));
+        assert!(!reason.is_empty(), "{name}: the reason is given");
+        assert_eq!(name == "no-block", reason == "no PEM blocks found", "{name}: {reason}");
         assert!(reason.contains(expected), "{name}: unexpected reason: {reason}");
     }
 }

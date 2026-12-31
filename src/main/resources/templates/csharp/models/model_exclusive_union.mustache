@@ -44,7 +44,8 @@ public abstract record {{classname}}
                 return global::{{packageName}}.DecodePath.Read<{{vendorExtensions.discriminatorDefault}}>(raw, options);
             }
             {{/vendorExtensions.cs.discriminatorDefaults}}
-            if (doc.RootElement.TryGetProperty("{{{vendorExtensions.decided.discriminatorLiteral}}}", out JsonElement disc))
+            if (doc.RootElement.ValueKind == JsonValueKind.Object
+                && doc.RootElement.TryGetProperty("{{{vendorExtensions.decided.discriminatorLiteral}}}", out JsonElement disc))
             {
                 if (disc.ValueKind == JsonValueKind.Null)
                 {
@@ -81,7 +82,7 @@ public abstract record {{classname}}
 {{/vendorExtensions.cs.when.discriminated}}
 {{#vendorExtensions.cs.when.undiscriminated}}
 [JsonConverter(typeof({{classname}}Converter))]
-public class {{classname}}(object value) : IEquatable<{{classname}}>, global::{{packageName}}.IOneOfWrapper
+public class {{classname}}(object value) : IEquatable<{{classname}}>, global::{{packageName}}.IOneOfWrapper{{#vendorExtensions.cs.openUnions}}, global::{{packageName}}.IOpenUnion{{/vendorExtensions.cs.openUnions}}
 {
     /// <summary>The wrapped variant. The wrapper is immutable: to change it, build another one.</summary>
     public object? ActualInstance { get; } = value;
@@ -186,7 +187,7 @@ public class {{classname}}(object value) : IEquatable<{{classname}}>, global::{{
             if (!((global::{{packageName}}.IOneOfWrapper)value).HoldsVariant)
             {
                 throw new JsonException(
-                    $"A value of type {value.ActualInstance?.GetType().Name ?? "null"} is not a variant of the {{classname}} union");
+                    "{{classname}} holds a value that is not one of its variants");
             }
             global::{{packageName}}.ObjectSerializer.WriteJson(writer, value.ActualInstance, options);
         }

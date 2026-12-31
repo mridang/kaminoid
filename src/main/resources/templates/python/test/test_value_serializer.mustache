@@ -1,7 +1,7 @@
 import datetime
 from decimal import Decimal
 from enum import Enum
-from typing import Optional
+from typing import Any, Callable, List, Optional, Tuple
 
 import pytest
 
@@ -799,3 +799,38 @@ class TestSharedParameterEncodingRules:
             )
             == "10.12345678901234567890123"
         )
+
+
+class TestListItemsThatNoStyleCanWrite:
+    def test_a_list_parameter_that_holds_an_object_or_a_list_is_refused(self) -> None:
+        def styled(location: str, style: str, explode: bool) -> Callable[[List[Any]], Any]:
+            return lambda items: ValueSerializer.serialize_styled(
+                'filter', items, location, 'array', None, style, explode
+            )
+
+        writers: List[Callable[[List[Any]], Any]] = [
+            styled('query', 'form', True),
+            styled('query', 'form', False),
+            styled('query', 'spaceDelimited', False),
+            styled('query', 'pipeDelimited', False),
+            styled('path', 'simple', False),
+            styled('path', 'label', False),
+            styled('path', 'matrix', False),
+            styled('header', 'simple', False),
+            styled('cookie', 'form', False),
+            styled('query', '', False),
+            lambda items: ValueSerializer.cookie_pairs('filter', items, True),
+        ]
+        lists: List[Tuple[List[Any], int]] = [
+            (['plain', {'key': 'value'}], 1),
+            ([{'key': 'value'}], 0),
+            (['plain', ['inner']], 1),
+        ]
+        for write in writers:
+            for items, index in lists:
+                with pytest.raises(SerializationException) as refused:
+                    write(items)
+                assert str(refused.value) == (
+                    f"Parameter 'filter' has a nested value under '{index}', which cannot be written in this style"
+                )
+            assert write(['plain', b'hi', Color.BLUE, datetime.date(2024, 1, 2)])

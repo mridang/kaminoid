@@ -135,6 +135,20 @@ Why: the frozen dataclass has a public `__init__`, so validation cannot live onl
 Where: `default_api_client.mustache`, `transport_options.mustache`. urllib3 read timeouts stay per socket operation (library limit, documented).
 Test: `test_default_api_client_unit.mustache`, `test_transport_options.mustache`.
 
+### One timeout text, whole CA files, one proxy address (D402, D79, D74)
+Rule: a deadline the SDK makes is a `_Deadline`, a clock reading that knows its timeout, and `_timed_out` writes the text of D402 from it on both transports. `HttpxApiClient._before` looks at an injected clock every tick while it waits for the headers or the body, with the real time as a backstop; urllib3 times its own socket waits, which D232 exempts. `_ca_certificate_fault` parses every CERTIFICATE block on its own, because `load_verify_locations` accepts a bundle with a damaged block, and gives the SDK's own reason for a file without a block or without a certificate. `_proxy_address` is the one place that knows the default port of a proxy, and both transports dial what it returns.
+Where: `default_api_client.mustache`, `_httpx_api_client.mustache`, `base_api.mustache`.
+Test: `test_default_api_client_unit.mustache`, `test_base_api.mustache` (`TestRulesOfOneCall`).
+
+### Bodies and headers that arrive or leave in an odd shape (D21, D32, D85, D86, D92, D47)
+Rule: `_merge_headers` takes each set in ascending order of the names, so the last sorted spelling wins. `read_bounded` lets a `RuntimeError` through, because that is how the SDK reports a cancelled call or a closed client, and keeps the bytes read before any other failure. A gzip body is read member by member (`_gunzip`, `_decompress_capped`, `_Decoder`), and what does not start with `1F 8B` after a member is ignored. A `bytes` result decodes only a body that starts with a quote. `ApiModel._in_declared_order` puts an added null in its place. `_in_wire_order` refuses a number that is not finite, because `model_dump_json` writes it as null in a free-form value. `_scalar_items` refuses an object or a list inside a list parameter.
+Test: `test_base_api.mustache` (`TestBothTransportsOverLoopback`), `test_object_serializer.mustache` (`TestEveryGeneratedModel`), `test_value_serializer.mustache`.
+
+### Internal helper modules
+Rule: `header_selector`, `value_serializer` and `event_stream` say `Internal, not part of the public API.` in the module and class docstrings, and `make docs` passes them to `sphinx-apidoc` as exclusions.
+Where: the three templates and `makefile.mustache`.
+Test: `test_metadata.mustache`.
+
 ### Scope order, uuid case, blank keys, error cause (S14, 2026-11-16)
 Rule: OAuth scopes keep the spec's declared order (generator side, D04); uuid is written lowercase and validated; an api key or bearer token is blank only when empty or ASCII whitespace `" \t\n\x0b\x0c\r"` (D19), so the code uses `.strip(' \t\n\x0b\x0c\r')`, never bare `.strip()`; every status-specific error accepts an optional `cause`.
 Why: `str.strip()` also removes non-ASCII whitespace, which the other eleven keep.

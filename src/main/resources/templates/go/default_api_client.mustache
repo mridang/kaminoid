@@ -592,7 +592,10 @@ func (c *DefaultApiClient) sendOnce(method, url string, headers map[string]strin
 		scoped.Timeout = *callTimeout
 		doer = &scoped
 	}
-	if c.httpClient == nil {
+	/* The policy client enforces its timeout on the system clock. On an injected
+	 * clock the budget is a deadline on that clock, and the timeout of the policy
+	 * client stays as the outer safety net (D232). */
+	if _, system := c.clock.(clock.System); c.httpClient == nil || !system {
 		budget := time.Duration(0)
 		if c.transportOptions.Timeout() != nil {
 			budget = time.Duration(*c.transportOptions.Timeout()) * time.Millisecond
@@ -1206,21 +1209,21 @@ func buildHTTPClient(opts *TransportOptions) *http.Client {
 // the TLS, CA bundle and proxy settings of the transport options.
 func newOwnedTransport(opts *TransportOptions) *http.Transport {
 	/* Mirror the standard library's default transport limits rather than a
-	 * zero-value Transport, which has no idle-connection timeout, no dial or
-	 * TLS-handshake timeout and no TCP keep-alive. Built literally (not cloned
+	 * zero-value Transport, which has no idle-connection timeout and no TCP
+	 * keep-alive. Built literally (not cloned
 	 * from http.DefaultTransport) so a replaced global cannot change it. There is
 	 * no environment proxy: a proxy is opt-in through the transport options.
 	 * A custom TLSClientConfig or dialer would switch HTTP/2 off, so it is
 	 * forced back on; net/http then lets ALPN pick h2 or HTTP/1.1 (D1151). */
 	transport := &http.Transport{
+		// Connecting and the TLS handshake are bounded by the call timeout only (D137),
+		// through the request context, so no dialer or handshake limit is set here.
 		DialContext: (&net.Dialer{
-			Timeout:   30 * time.Second,
 			KeepAlive: 30 * time.Second,
 		}).DialContext,
 		MaxIdleConns:          100,
 		MaxIdleConnsPerHost:   10,
 		IdleConnTimeout:       90 * time.Second,
-		TLSHandshakeTimeout:   10 * time.Second,
 		ExpectContinueTimeout: 1 * time.Second,
 		ForceAttemptHTTP2:     !opts.Http1Only(),
 	}
@@ -1241,7 +1244,9 @@ func newOwnedTransport(opts *TransportOptions) *http.Transport {
 	transport.TLSClientConfig = tlsConfig
 
 	if opts.Proxy() != nil {
-		transport.Proxy = http.ProxyURL(opts.Proxy())
+		proxy := *opts.Proxy()
+		proxy.Host = proxyAddress(opts.Proxy())
+		transport.Proxy = http.ProxyURL(&proxy)
 	}
 
 	return transport
@@ -1425,6 +1430,13 @@ func sameOrigin(a, b *url.URL) bool {
 		return false
 	}
 	return effectivePort(a) == effectivePort(b)
+}
+
+// proxyAddress is the host and port the transport dials for a proxy URL. A URL
+// without a port means the default port of its scheme, 80 for http and 443 for
+// https, and an IPv6 host keeps its brackets.
+func proxyAddress(proxy *url.URL) string {
+	return net.JoinHostPort(proxy.Hostname(), effectivePort(proxy))
 }
 
 func effectivePort(u *url.URL) string {

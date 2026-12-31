@@ -929,10 +929,35 @@ class BaseApiTest {
 
     private fun api() = TestableApi(ChasmContainer.getBaseUrl())
 
-    /* A BaseApi that forwards the per-call settings an operation's options carry. */
-    class PerCallApi(client: ApiClient) : {{apiPackage}}.BaseApi(
+    /** A BaseApi whose one call returns a string or bytes. */
+    class DecodingApi(client: ApiClient, baseUrl: String) : {{apiPackage}}.BaseApi(
         client,
-        Configuration.builder().baseUrl("http://localhost").defaultHeader("X-Layer", "config").build(),
+        Configuration.builder().baseUrl(baseUrl).build(),
+    ) {
+        suspend fun text(): String =
+            invokeApiForResult<String>("GET", "/items", mutableMapOf(), mutableMapOf(), null, arrayOf("*/*"), "application/json", null, "items").data!!
+
+        suspend fun bytes(): ByteArray =
+            invokeApiForResult<ByteArray>("GET", "/items", mutableMapOf(), mutableMapOf(), null, arrayOf("*/*"), "application/json", null, "items").data!!
+    }
+
+    /** Runs [call] against a loopback server that answers 200 with [body] and [contentType], or no type when null. */
+    private fun <T> decoded(contentType: String?, body: ByteArray, call: suspend DecodingApi.() -> T): T =
+        DefaultApiClientUnitTest.RawServer.serve { _, socket, _, _ ->
+            val type = if (contentType == null) "" else "Content-Type: $contentType\r\n"
+            val head = "HTTP/1.1 200 OK\r\n${type}Content-Length: ${body.size}\r\nConnection: close\r\n\r\n"
+            socket.getOutputStream().write(head.toByteArray(Charsets.US_ASCII) + body)
+            socket.getOutputStream().flush()
+        }.use { server ->
+            DefaultApiClient(TransportOptions.builder().maxRetries(0).build()).use { client ->
+                runBlocking { DecodingApi(client, server.url("")).call() }
+            }
+        }
+
+    /* A BaseApi that forwards the per-call settings an operation's options carry. */
+    class PerCallApi(client: ApiClient, defaults: Map<String, String> = emptyMap()) : {{apiPackage}}.BaseApi(
+        client,
+        Configuration.builder().baseUrl("http://localhost").defaultHeader("X-Layer", "config").defaultHeaders(defaults).build(),
     ) {
         suspend fun call(
             method: String = "GET",
@@ -1596,15 +1621,77 @@ class BaseApiTest {
         }
 
         @Test
-        @DisplayName("a header layer holding two spellings of one name always sends one header with the same value")
-        fun aHeaderLayerHoldingTwoSpellingsOfOneNameAlwaysSendsOneHeaderWithTheSameValue() {
-            val layer = mapOf("Authorization" to "upper", "authorization" to "lower")
-            repeat(20) {
-                val client = CapturingApiClient()
-                runBlocking { PerCallApi(client).call(callHeaders = layer) }
-                val sent = client.capturedHeaders.filterKeys { it.equals("authorization", ignoreCase = true) }
-                assertEquals(mapOf("authorization" to "lower"), sent)
+        @DisplayName("two spellings of one header name send one header with the last sorted value")
+        fun twoSpellingsOfOneHeaderNameSendOneHeaderWithTheLastSortedValue() {
+            // "A" sorts before "a", so the lower case spelling is the last one and its value wins.
+            val pair = listOf("authorization" to "lower", "Authorization" to "upper")
+            val others = (1..40).map { "x-item-${it.toString().padStart(2, '0')}" to "v$it" }
+            val sets = listOf(pair.toMap(), pair.reversed().toMap(), (pair + others).toMap(), (pair.reversed() + others).toMap())
+            val calls = listOf<Pair<String, suspend (DefaultApiClient, Map<String, String>) -> Unit>>(
+                "per call" to { client, set -> PerCallApi(client).call(callHeaders = set) },
+                "configuration" to { client, set -> PerCallApi(client, set).call() },
+                "transport" to { client, _ -> PerCallApi(client).call() },
+            )
+            for ((layer, call) in calls) {
+                for (set in sets) {
+                    val seen = mutableListOf<List<Pair<String, List<String>>>>()
+                    val engine = FakeEngine { request ->
+                        seen.add(request.headers.entries().map { it.key to it.value })
+                        respond("{}", HttpStatusCode.OK, headersOf("Content-Type", "application/json"))
+                    }
+                    val options = TransportOptions.builder().httpClient(HttpClient(engine) { followRedirects = false })
+                    if (layer == "transport") options.defaultHeaders(set)
+                    val client = DefaultApiClient(options.build())
+                    repeat(20) { runBlocking { call(client, set) } }
+                    assertEquals(20, seen.size)
+                    for (headers in seen) {
+                        val sent = headers.filter { it.first.equals("authorization", ignoreCase = true) }
+                        assertEquals(listOf("authorization" to listOf("lower")), sent, layer)
+                        if (set.size > 2) assertEquals(40, headers.count { it.first.startsWith("x-item-") }, layer)
+                    }
+                }
             }
+        }
+
+        @Test
+        @DisplayName("a string result is the body text under every non-JSON media type")
+        fun aStringResultIsTheBodyTextUnderEveryNonJSONMediaType() {
+            // "pong" is also valid base64, so a decode that must not happen would change it.
+            for (contentType in listOf(
+                "text/plain", "TEXT/PLAIN", "Text/Plain; charset=UTF-8", "application/xml", "application/vnd.sample+XML",
+                "application/javascript", "application/x-javascript", "application/octet-stream",
+            )) {
+                assertEquals("pong", decoded(contentType, "pong".toByteArray()) { text() }, contentType)
+            }
+        }
+
+        @Test
+        @DisplayName("a byte result decodes only a JSON string and keeps any other body")
+        fun aByteResultDecodesOnlyAJSONStringAndKeepsAnyOtherBody() {
+            val binary = byteArrayOf(0x00, 0xFF.toByte(), 0x10)
+            val rows = listOf<Triple<String?, ByteArray, ByteArray>>(
+                Triple(null, "\"aGk=\"".toByteArray(), "hi".toByteArray()),
+                Triple("application/json", "\"aGk=\"".toByteArray(), "hi".toByteArray()),
+                Triple("application/json", "[1,2,3]".toByteArray(), "[1,2,3]".toByteArray()),
+                Triple("application/json", "plain text".toByteArray(), "plain text".toByteArray()),
+                Triple(null, "plain text".toByteArray(), "plain text".toByteArray()),
+                Triple("text/plain", "aGk=".toByteArray(), "aGk=".toByteArray()),
+                Triple("application/octet-stream", binary, binary),
+            )
+            for ((contentType, body, expected) in rows) {
+                assertArrayEquals(expected, decoded(contentType, body) { bytes() }, "$contentType ${String(body)}")
+            }
+            assertThrows(SerializationException::class.java) {
+                decoded("application/json", "\"not base64!\"".toByteArray()) { bytes() }
+            }
+        }
+
+        @Test
+        @DisplayName("a text body with an unknown charset is decoded as UTF-8 with replacement characters")
+        fun aTextBodyWithAnUnknownCharsetIsDecodedAsUTF8WithReplacementCharacters() {
+            val type = "text/plain; charset=x-unknown-8"
+            assertEquals("\uFFFDt\uFFFD", decoded(type, byteArrayOf(0xE9.toByte(), 0x74, 0xE9.toByte())) { text() })
+            assertEquals("\u00e9", decoded(type, byteArrayOf(0xC3.toByte(), 0xA9.toByte())) { text() })
         }
 
         @Test
@@ -4500,6 +4587,53 @@ class BaseApiTest {
             val large = ScriptedStreamingClient("text/plain", ByteArray(200_000), 502)
             val bounded = assertThrows(ServerException::class.java) { streamCall(large) }
             assertEquals(64 * 1024, bounded.responseBody!!.length, "the error body is bounded")
+        }
+
+        @Test
+        @DisplayName("an error stream that breaks keeps its status and bytes and raises a cancellation")
+        fun anErrorStreamThatBreaksKeepsItsStatusAndBytesAndRaisesACancellation() {
+            val head = "HTTP/1.1 503 Service Unavailable\r\nContent-Type: text/plain\r\nContent-Length: 100\r\n\r\npartial"
+
+            fun answering(then: (DefaultApiClientUnitTest.RawServer, java.net.Socket) -> Unit) =
+                DefaultApiClientUnitTest.RawServer.serve { self, socket, _, _ ->
+                    socket.getOutputStream().write(head.toByteArray(Charsets.US_ASCII))
+                    socket.getOutputStream().flush()
+                    then(self, socket)
+                }
+
+            DefaultApiClient(TransportOptions.builder().maxRetries(0).build()).use { client ->
+                // The server closes the connection after the first bytes.
+                answering { _, _ -> }.use { server ->
+                    repeat(50) {
+                        val failure = assertThrowsExactly(ServiceUnavailableException::class.java) {
+                            runBlocking { TestableStreamApi(client, server.url("")).stream("/items/blob") }
+                        }
+                        assertEquals(503, failure.statusCode)
+                        assertEquals("partial", failure.responseBody)
+                        assertEquals("text/plain", failure.responseHeaders!!["content-type"])
+                        assertEquals("100", failure.responseHeaders!!["content-length"])
+                    }
+                }
+                // The server stalls after the first bytes, and the caller cancels.
+                val written = java.util.concurrent.CountDownLatch(1)
+                answering { self, socket ->
+                    written.countDown()
+                    runCatching { socket.getInputStream().read() }
+                    self.clientGone.countDown()
+                }.use { server ->
+                    val failure = runBlocking {
+                        kotlinx.coroutines.supervisorScope {
+                            val call = async(Dispatchers.Default) { TestableStreamApi(client, server.url("")).stream("/items/blob") }
+                            withContext(Dispatchers.IO) { assertTrue(written.await(5, java.util.concurrent.TimeUnit.SECONDS)) }
+                            delay(200)
+                            call.cancel()
+                            withTimeout(5_000) { runCatching { call.await() }.exceptionOrNull() }
+                        }
+                    }
+                    assertInstanceOf(kotlinx.coroutines.CancellationException::class.java, failure)
+                    assertTrue(server.clientGone.await(5, java.util.concurrent.TimeUnit.SECONDS), "the connection must be closed")
+                }
+            }
         }
 
         @Test

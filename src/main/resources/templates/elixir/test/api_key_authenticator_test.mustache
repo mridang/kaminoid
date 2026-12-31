@@ -42,6 +42,17 @@ defmodule {{moduleName}}.Auth.ApiKeyAuthenticatorTest do
       assert cookies["session"] == "abc123"
     end
 
+    test "an api key header authenticator reads a non empty value from its own environment variable" do
+      name = "{{envApiKeyVariable}}"
+
+      System.put_env(name, "from-env")
+      auth = ApiKeyAuthenticator.new("https://api.example.com", "X-Api-Key", nil, :header)
+      assert ApiKeyAuthenticator.auth_headers(auth)["X-Api-Key"] == "from-env"
+
+      System.put_env(name, "")
+      assert_raise ArgumentError, fn -> ApiKeyAuthenticator.new("https://api.example.com", "X-Api-Key", nil, :header) end
+    end
+
     test "an api key is read from the environment when none is passed and a passed key wins" do
       name = "{{envApiKeyVariable}}"
       System.put_env(name, "from-env")

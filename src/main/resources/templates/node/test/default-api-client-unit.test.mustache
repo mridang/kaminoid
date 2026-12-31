@@ -21,7 +21,7 @@ import { {{rootErrorClassName}}, NetworkException, NetworkTimeoutException, Resp
 import { Decimal } from '../src/brand{{importFileExtension}}';
 import { {{secretTypeName}} } from '../src/secret-string{{importFileExtension}}';
 import { EncodedPart } from '../src/value-serializer{{importFileExtension}}';
-import { TransportOptions } from '../src/transport-options{{importFileExtension}}';
+import { TransportOptions, proxyAddress } from '../src/transport-options{{importFileExtension}}';
 import { FakeClock } from './fake-clock{{importFileExtension}}';
 
 /** A value of the shape a generated model takes: its property has another name on the wire. */
@@ -597,6 +597,62 @@ describe('DefaultApiClient CA certificate fail-fast', () => {
   });
 
 
+  it('a CA certificate file that holds only a private key is refused', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ca-key-'));
+    const keyFile = path.join(dir, 'key.pem');
+    fs.writeFileSync(keyFile, '-----BEGIN ' + 'PRIVATE KEY-----\naGVsbG8=\n-----END PRIVATE KEY-----\n');
+    try {
+      const construct = () => new DefaultApiClient(TransportOptions.builder().caCertPath(keyFile).build());
+      expect(construct).toThrow(TypeError);
+      expect(construct).toThrow(
+        `failed to parse CA certificate from "${keyFile}": no X.509 certificate found in a PEM block`
+      );
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('a malformed ca certificate block is rejected when the client is built', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ca-bad-'));
+    const valid = fs.readFileSync(process.env['CA_CERT_PATH']!, 'utf8');
+    const block = (body: string): string => `-----BEGIN CERTIFICATE-----\n${body}\n-----END CERTIFICATE-----\n`;
+    const rows: Array<[string, string]> = [
+      ['bad-base64', block('!!!not base64!!!')],
+      ['not-x509', block('aGVsbG8=')],
+      ['bad-der', block('MAA=')],
+      ['no-end', '-----BEGIN CERTIFICATE-----\nMIIB\n'],
+      ['valid-then-bad', valid + block('aGVsbG8=')],
+      ['bad-then-valid', block('aGVsbG8=') + valid],
+      ['not-a-certificate', 'not a certificate'],
+    ];
+    try {
+      rows.forEach(([name, pem], index) => {
+        const file = path.join(dir, `${name}.pem`);
+        fs.writeFileSync(file, pem);
+        const prefix = `failed to parse CA certificate from "${file}": `;
+        const construct = () => new DefaultApiClient(TransportOptions.builder().caCertPath(file).build());
+        expect(construct).toThrow(TypeError);
+        expect(construct).toThrow(prefix);
+        const reason = (() => {
+          try {
+            construct();
+          } catch (e) {
+            return (e as Error).message.slice(prefix.length);
+          }
+          return '';
+        })();
+        expect(reason).not.toBe('');
+        if (index === rows.length - 1) {
+          expect(reason).toBe('no PEM blocks found');
+        } else {
+          expect(reason).not.toBe('no PEM blocks found');
+        }
+      });
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('garbage PEM ca cert path raises argument error at construction', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ca-cert-'));
     const garbage = path.join(dir, 'garbage.pem');
@@ -839,15 +895,20 @@ describe('DefaultApiClient transport-failure responseHeaders', () => {
   });
 
   it('a buffered call whose headers never arrive times out on the injected clock', async () => {
-    const hanging = neverAnsweringFetch();
+    let arrive!: () => void;
+    const arrived = new Promise<void>((resolve) => {
+      arrive = resolve;
+    });
+    const silent = await RawServer.serve(() => arrive());
     const clock = new FakeClock();
-    const client = new DefaultApiClient(TransportOptions.builder().fetch(hanging.stub).maxRetries(0).build(), clock);
+    const client = new DefaultApiClient(TransportOptions.builder().maxRetries(0).build(), clock);
+    const started = performance.now();
     try {
-      const pending = client.sendRequest('GET', 'http://example.test/items/blob', {}, null, { timeout: 60000 }).then(
+      const pending = client.sendRequest('GET', silent.url('/items/blob'), {}, null, { timeout: 60000 }).then(
         () => 'answered',
         (error: unknown) => error
       );
-      await hanging.called;
+      await arrived;
       await untilScheduled(clock);
       clock.advance(59999);
       expect(await Promise.race([pending, Promise.resolve('still waiting')])).toBe('still waiting');
@@ -855,8 +916,12 @@ describe('DefaultApiClient transport-failure responseHeaders', () => {
       const error = await pending;
       expect(error).toBeInstanceOf(NetworkTimeoutException);
       expect((error as NetworkTimeoutException).statusCode).toBe(0);
+      expect((error as Error).message).toBe('Request timed out after 60000 ms');
+      expect(silent.hits).toBe(1);
+      expect(performance.now() - started).toBeLessThan(5000);
     } finally {
       await client.close();
+      await silent.close();
     }
   });
 
@@ -3430,7 +3495,7 @@ describe('Content-Encoding lie surfaces ApiError (canonical AL)', () => {
   });
 
   it('a decoded body drops the Content-Encoding and Content-Length headers', async () => {
-    const body = zlib.gzipSync(Buffer.from('{"userId":1}', 'utf-8'));
+    const body = zlib.gzipSync(Buffer.from('{"ok":true}', 'utf-8'));
     const serverUrl = mount((_req, res) => {
       res.writeHead(200, {
         'Content-Type': 'application/json',
@@ -3441,13 +3506,93 @@ describe('Content-Encoding lie surfaces ApiError (canonical AL)', () => {
     });
     const client = new DefaultApiClient();
     try {
-      const response = await client.sendRequest('GET', `${serverUrl}/gzip`, {}, null);
-      expect(response.body).toBe('{"userId":1}');
-      expect(response.headers.get('content-encoding')).toBeUndefined();
-      expect(response.headers.get('content-length')).toBeUndefined();
-      expect(response.headers.get('content-type')).toBe('application/json');
+      const buffered = await client.sendRequest('GET', `${serverUrl}/gzip`, {}, null);
+      const opened = await client.sendStreaming('GET', `${serverUrl}/gzip`, {}, null);
+      for (const response of [buffered, await opened.readBounded(1000)]) {
+        expect(response.body).toBe('{"ok":true}');
+        expect(response.headers.get('content-encoding')).toBeUndefined();
+        expect(response.headers.get('content-length')).toBeUndefined();
+        expect(response.headers.get('content-type')).toBe('application/json');
+      }
     } finally {
       await client.close();
+    }
+  });
+
+  it('a gzip body of several members is decoded to the content of all', async () => {
+    const first = zlib.gzipSync('first ');
+    const second = zlib.gzipSync('second');
+    const whole = Buffer.concat([first, second]);
+    for (const part of [whole.length, first.length, first.length + 1]) {
+      const serverUrl = mount((_req, res) => {
+        res.writeHead(200, { 'Content-Type': 'text/plain', 'Content-Encoding': 'gzip' });
+        res.write(whole.subarray(0, part), () => {
+          setTimeout(() => res.end(whole.subarray(part)), 20);
+        });
+      });
+      const client = new DefaultApiClient(TransportOptions.builder().maxRetries(0).build());
+      const limited = new DefaultApiClient(TransportOptions.builder().maxRetries(0).maxResponseBytes(1000).build());
+      const small = new DefaultApiClient(TransportOptions.builder().maxRetries(0).maxResponseBytes(8).build());
+      try {
+        expect((await client.sendRequest('GET', serverUrl, {}, null)).body).toBe('first second');
+        expect((await limited.sendRequest('GET', serverUrl, {}, null)).body).toBe('first second');
+        const opened = await client.sendStreaming('GET', serverUrl, {}, null);
+        expect((await opened.readBounded(1000)).body).toBe('first second');
+        if (part === whole.length) {
+          const error = await small.sendRequest('GET', serverUrl, {}, null).catch((e: unknown) => e);
+          expect(error).toBeInstanceOf(ResponseTooLargeException);
+          expect((error as ApiException).statusCode).toBe(200);
+        }
+      } finally {
+        await Promise.all([client.close(), limited.close(), small.close()]);
+      }
+    }
+  });
+
+  it('a configured proxy is used on its default port whatever no_proxy says', async () => {
+    const addresses: Array<[string, string]> = [
+      ['http://proxy.invalid', 'proxy.invalid:80'],
+      ['https://proxy.invalid', 'proxy.invalid:443'],
+      ['http://user:pass@proxy.invalid', 'proxy.invalid:80'],
+      ['http://[::1]', '[::1]:80'],
+      ['http://proxy.invalid:3128', 'proxy.invalid:3128'],
+    ];
+    for (const [proxy, address] of addresses) {
+      expect(proxyAddress(proxy)).toBe(address);
+    }
+
+    let connections = 0;
+    const origin = http.createServer((_req, res) => {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end('{}');
+    });
+    const recording = http.createServer();
+    recording.on('connection', () => {
+      connections += 1;
+    });
+    recording.on('connect', (_req, socket) => {
+      socket.write('HTTP/1.1 200 Connection Established\r\n\r\n');
+      origin.emit('connection', socket);
+    });
+    await Promise.all([origin, recording].map((each) => new Promise<void>((resolve) => each.listen(0, '127.0.0.1', resolve))));
+    const saved = [process.env['no_proxy'], process.env['NO_PROXY']];
+    process.env['no_proxy'] = process.env['NO_PROXY'] = '127.0.0.1,localhost';
+    const portOf = (each: http.Server): number => (each.address() as net.AddressInfo).port;
+    const client = new DefaultApiClient(
+      TransportOptions.builder().proxy(`http://127.0.0.1:${portOf(recording)}`).maxRetries(0).build(),
+    );
+    try {
+      const response = await client.sendRequest('GET', `http://127.0.0.1:${portOf(origin)}/items`, {}, null);
+      expect(response.statusCode).toBe(200);
+      expect(connections).toBe(1);
+    } finally {
+      ['no_proxy', 'NO_PROXY'].forEach((name, index) => {
+        if (saved[index] === undefined) delete process.env[name]; else process.env[name] = saved[index];
+      });
+      await client.close();
+      recording.closeAllConnections();
+      recording.close();
+      origin.close();
     }
   });
 
@@ -3651,7 +3796,7 @@ describe('the client keeps no ambient state between requests', () => {
     await new DefaultApiClient().sendRequest('GET', 'http://api.example/x', {}, null);
 
     expect(seenInit).toBeDefined();
-    expect(seenInit!['dispatcher']).toBeUndefined();
+    expect(seenInit!['dispatcher']).toBeDefined();
   });
 
   it('ignores ambient proxy environment variables when no proxy is configured', async () => {
@@ -3671,7 +3816,7 @@ describe('the client keeps no ambient state between requests', () => {
 
     expect(urls).toEqual(['http://api.example/x']);
     expect(seenInit).toBeDefined();
-    expect(seenInit!['dispatcher']).toBeUndefined();
+    expect(seenInit!['dispatcher']).toBeDefined();
   });
 });
 
@@ -5139,12 +5284,17 @@ describe('DefaultApiClient transport misc behaviours', () => {
     });
     const saved = process.env['HTTP_PROXY'];
     process.env['HTTP_PROXY'] = 'http://proxy.invalid';
+    /* What NODE_USE_ENV_PROXY=1 does when Node starts: every fetch without a dispatcher of its own takes the proxy. */
+    const restore = (http as unknown as { setGlobalProxyFromEnv(env: Record<string, string>): () => void })
+      .setGlobalProxyFromEnv({ http_proxy: 'http://proxy.invalid' });
     const client = new DefaultApiClient(TransportOptions.builder().maxRetries(0).build());
     try {
+      await expect(fetch(`${serverUrl}/direct`)).rejects.toThrow('fetch failed');
       const response = await client.sendRequest('GET', `${serverUrl}/direct`, {}, null);
       expect(response.statusCode).toBe(200);
       expect(response.body).toContain('direct');
     } finally {
+      restore();
       if (saved === undefined) delete process.env['HTTP_PROXY']; else process.env['HTTP_PROXY'] = saved;
       await client.close();
     }
@@ -6542,28 +6692,6 @@ describe('CA certificate files checked when the client is built', () => {
       const garbage = path.join(dir, 'garbage.pem');
       fs.writeFileSync(garbage, 'this is not a certificate');
       expect(() => new DefaultApiClient(TransportOptions.builder().caCertPath(garbage).build())).toThrow(TypeError);
-    } finally {
-      fs.rmSync(dir, { recursive: true, force: true });
-    }
-  });
-
-  test('a malformed ca certificate block is rejected when the client is built', () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ca-malformed-'));
-    try {
-      const blocks: Record<string, string> = {
-        'bad-base64': '-----BEGIN CERTIFICATE-----\n!!!not-base64!!!\n-----END CERTIFICATE-----\n',
-        'bad-der': '-----BEGIN CERTIFICATE-----\naGVsbG8=\n-----END CERTIFICATE-----\n',
-        'not-x509': '-----BEGIN CERTIFICATE-----\nMAA=\n-----END CERTIFICATE-----\n',
-        'no-end': '-----BEGIN CERTIFICATE-----\nMIIB\n',
-      };
-      for (const [name, pem] of Object.entries(blocks)) {
-        const file = path.join(dir, `${name}.pem`);
-        fs.writeFileSync(file, pem);
-        expect(() => new DefaultApiClient(TransportOptions.builder().caCertPath(file).build())).toThrow(TypeError);
-        expect(() => new DefaultApiClient(TransportOptions.builder().caCertPath(file).build())).toThrow(
-          /failed to parse CA certificate/
-        );
-      }
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }

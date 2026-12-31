@@ -189,6 +189,12 @@ public final class GoModelView {
         return OptionalBlock.when(decided.discriminatedByMapping());
     }
 
+    /** One item when a union with a discriminator tries each variant, so that it checks first for a JSON object. */
+    public List<Boolean> objectChecks() {
+        return OptionalBlock.when(isSet(decided.discriminator())
+                && (decided.inclusiveUnion() || !decided.discriminatedByMapping()));
+    }
+
     /** The decoder of a union that tries each variant in declaration order. */
     public List<Boolean> oneOfTryLines() {
         return OptionalBlock.when(!decided.discriminatedByMapping());
@@ -215,6 +221,11 @@ public final class GoModelView {
     /** One item when an extra property holds base64 data. */
     public boolean byteExtras() {
         return decided.typedAdditionalProperties() && decided.additionalBytes();
+    }
+
+    /** One item when an extra property holds a time of day. */
+    public boolean timeExtras() {
+        return decided.typedAdditionalProperties() && decided.additionalTimes();
     }
 
     /** The fields of the model as the With, Without and UnmarshalJSON blocks need them. */

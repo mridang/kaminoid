@@ -887,8 +887,8 @@ public class ComposedSchemaTest
         var notAVariant = Assert.Throws<SerializationException>(() => _serializer.Serialize(new PetTreatment("kibble")));
         var empty = Assert.Throws<SerializationException>(() => _serializer.Serialize(new PetTreatment(new List<object>())));
 
-        Assert.Contains("is not a variant of the PetTreatment union", notAVariant.Message, StringComparison.Ordinal);
-        Assert.Contains("is not a variant of the PetTreatment union", empty.Message, StringComparison.Ordinal);
+        Assert.Contains("PetTreatment holds a value that is not one of its variants", notAVariant.Message, StringComparison.Ordinal);
+        Assert.Contains("PetTreatment holds a value that is not one of its variants", empty.Message, StringComparison.Ordinal);
     }
 
     [Fact(DisplayName = "a union prints the value it holds rather than its type name")]

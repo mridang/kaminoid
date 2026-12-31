@@ -175,6 +175,11 @@ class DefaultApiClientTest {
                 .maxRetries(0)
                 .build()
             val client = DefaultApiClient(transport)
+            // By the host name the certificate names, the same client reaches the same server.
+            val named = runBlocking {
+                client.sendRequest("GET", "${ChasmContainer.getInternalHttpsUrl()}/test/echo", emptyMap(), null)
+            }
+            assertEquals(200, named.statusCode)
             val ex = assertThrowsExactly({{invokerPackage}}.errors.NetworkException::class.java) {
                 runBlocking { client.sendRequest("GET", mismatchUrl(), emptyMap(), null) }
             }
@@ -578,49 +583,6 @@ class DefaultApiClientTest {
             assertEquals("https://h.example.com/v1/pets/1?page=2", secondHopUrl)
         }
 
-        @Test
-        @DisplayName("a redirect whose location is absent, empty or unparseable comes back as the redirect response")
-        fun aRedirectWhoseLocationIsAbsentEmptyOrUnparseableComesBackAsTheRedirectResponse() {
-            var hopCount = 0
-            val engine = FakeEngine { _ ->
-                hopCount++
-                respond(
-                    content = "{\"redirect\":\"empty\"}",
-                    status = HttpStatusCode.Found,
-                    headers = headersOf("Location" to listOf(""), "Content-Type" to listOf("application/json")),
-                )
-            }
-            val transport = TransportOptions.builder().followRedirects(true).build()
-            val apiClient = DefaultApiClient(HttpClient(engine) { followRedirects = false }, transport)
-            val response = runBlocking {
-                apiClient.sendRequest("GET", "https://h.example.com/v1/pets/1?x=1", emptyMap(), null)
-            }
-            assertEquals(302, response.statusCode)
-            assertEquals("{\"redirect\":\"empty\"}", response.body)
-            assertEquals(1, hopCount, "an empty Location must not be followed")
-        }
-
-        @Test
-        @DisplayName("a 3xx whose location is absent or unparseable comes back as the redirect response")
-        fun a3xxWhoseLocationIsAbsentOrUnparseableComesBackAsTheRedirectResponse() {
-            val chasmUrl = ChasmContainer.getBaseUrl()
-            val transport = TransportOptions.builder()
-                .followRedirects(true)
-                .build()
-            val client = DefaultApiClient(transport)
-            val rows =
-                listOf(
-                    "/test/redirect/no-location" to "no-location",
-                    "/test/redirect/malformed-location" to "malformed",
-                )
-            for ((path, marker) in rows) {
-                val response = runBlocking {
-                    client.sendRequest("GET", "$chasmUrl$path", emptyMap(), null)
-                }
-                assertEquals(302, response.statusCode, path)
-                assertEquals("{\"redirect\":\"$marker\"}", response.body.filterNot { it.isWhitespace() }, path)
-            }
-        }
     }
 
     @Nested

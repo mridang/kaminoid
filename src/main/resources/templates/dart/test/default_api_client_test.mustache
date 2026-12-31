@@ -892,10 +892,26 @@ Future<void> main(List<String> args) async {
 
 
     test('with certificate verification on an address the certificate does not name is rejected', () async {
-      final transport = TransportOptionsBuilder().verifySsl(true).build();
-      final client = DefaultApiClient(transportOptions: transport);
+      final client = DefaultApiClient(
+        transportOptions: TransportOptionsBuilder()
+            .verifySsl(true)
+            .caCertPath(caCertPath)
+            .maxRetries(0)
+            .build(),
+      );
+      addTearDown(client.close);
+
+      final named = await client.sendRequest('GET', '$chasmHttpsUrl/test/echo', {}, null);
+      expect(named.statusCode, equals(200));
+
+      /* Only the address differs, so the refusal is the host name check. */
+      final url = Uri.parse(chasmHttpsUrl);
+      final addresses = await InternetAddress.lookup(url.host, type: InternetAddressType.IPv4);
+      /* The certificate names 127.0.0.1, so a loopback server is reached at the next address. */
+      final resolved = addresses.first.address;
+      final address = resolved == '127.0.0.1' ? '127.0.0.2' : resolved;
       await expectLater(
-        client.sendRequest('GET', '$chasmHttpsUrl/test/echo', {}, null),
+        client.sendRequest('GET', '${url.replace(host: address)}/test/echo', {}, null),
         throwsA(
           isA<NetworkException>()
               .having((e) => e.statusCode, 'statusCode', 0)

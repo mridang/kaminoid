@@ -75,6 +75,22 @@ describe {{moduleName}}::Auth::ApiKeyAuthenticator do
     _(err.message).must_include 'must not be empty'
   end
 
+  it 'an api key header authenticator reads a non empty value from its own environment variable' do
+    prefix = {{moduleName}}::Auth::BaseAuthenticator::ENV_PREFIX
+    auth = {{moduleName}}::Auth::ApiKeyAuthenticator.new(
+      'https://api.example.com', 'X-Api-Key', nil, {{moduleName}}::Auth::ApiKeyLocation::HEADER,
+      env: { "#{prefix}_API_KEY" => 'from-env' }
+    )
+    _(auth.auth_headers).must_equal({ 'X-Api-Key' => 'from-env' })
+
+    _(-> {
+      {{moduleName}}::Auth::ApiKeyAuthenticator.new(
+        'https://api.example.com', 'X-Api-Key', nil, {{moduleName}}::Auth::ApiKeyLocation::HEADER,
+        env: { "#{prefix}_API_KEY" => '' }
+      )
+    }).must_raise ArgumentError
+  end
+
   it 'an empty query API key is refused at construction' do
     _(-> {
       {{moduleName}}::Auth::ApiKeyAuthenticator.new(

@@ -1362,6 +1362,7 @@ class OpenIdConnectAuthenticatorTest {
             waiter.join(TimeUnit.SECONDS.toMillis(10));
             assertFalse(waiter.isAlive(), "the waiting call must leave once its own cancellation fires");
             var cancelled = assertInstanceOf(java.util.concurrent.CancellationException.class, failure.get());
+            assertEquals("The call was cancelled", cancelled.getMessage());
             assertInstanceOf(InterruptedException.class, cancelled.getCause());
         } finally {
             release.countDown();

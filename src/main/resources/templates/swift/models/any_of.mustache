@@ -68,12 +68,8 @@ public struct {{modelName}}: Codable, @unchecked Sendable {
         }
 {{/variants}}
         if matched.isEmpty {
-            throw DecodingError.dataCorrupted(
-                DecodingError.Context(
-                    codingPath: decoder.codingPath,
-                    debugDescription: "Data does not match any anyOf schemas for {{modelName}}"
-                )
-            )
+            throw SerializationException(message: "Data does not match any anyOf schemas for {{modelName}}")
+                .at(decoder.codingPath)
         }
         self._values = matched
     }

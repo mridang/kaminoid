@@ -57,11 +57,11 @@ func (o {{classname}}) MarshalJSON() ([]byte, error) {
 		switch instance.(type) {
 		case {{#vendorExtensions.go.variantTypes}}{{{type}}}{{separator}}{{/vendorExtensions.go.variantTypes}}:
 		default:
-			return nil, fmt.Errorf("%T is not a variant of {{classname}}", instance)
+			return nil, fmt.Errorf("{{classname}} holds a value that is not one of its variants")
 		}
 	}
 	if len(o.matchedInstances) == 0 {
-		return nil, fmt.Errorf("%T is not a variant of {{classname}}", nil)
+		return nil, fmt.Errorf("{{classname}} holds a value that is not one of its variants")
 	}
 	return marshalMerged(o.matchedInstances)
 }
@@ -70,6 +70,11 @@ func (o {{classname}}) MarshalJSON() ([]byte, error) {
 // variant that decodes successfully rather than stopping at the first match,
 // so a payload satisfying several variants keeps all of their fields.
 func (o *{{classname}}) UnmarshalJSON(data []byte) error {
+{{#vendorExtensions.go.objectChecks}}
+	if kind := jsonKindName(data); kind != "" {
+		return notAnObjectError{model: "{{classname}}", kind: kind}
+	}
+{{/vendorExtensions.go.objectChecks}}
 	var matched []any
 {{#vendorExtensions.go.variants}}
 	var {{localName}} {{{typeText}}}

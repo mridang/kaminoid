@@ -55,20 +55,47 @@ impl ApiStreamResponse {
     /// was read as an [`ApiHttpResponse`]. A failure in the middle of the body
     /// ends the read with what has arrived.
     pub async fn read_bounded(self, limit: usize) -> ApiHttpResponse {
+        self.read_bounded_inner(limit).await.0
+    }
+
+    /// As [`ApiStreamResponse::read_bounded`], but a cancellation of the call
+    /// during the read is returned as the error and not as a failure of the body
+    /// (D202). Used by the SDK's own error path.
+    pub(crate) async fn read_bounded_checked(
+        self,
+        limit: usize,
+    ) -> Result<ApiHttpResponse, Box<dyn std::error::Error + Send + Sync>> {
+        match self.read_bounded_inner(limit).await {
+            (response, None) => Ok(response),
+            (_, Some(cancelled)) => Err(cancelled),
+        }
+    }
+
+    async fn read_bounded_inner(
+        self,
+        limit: usize,
+    ) -> (ApiHttpResponse, Option<Box<dyn std::error::Error + Send + Sync>>) {
         use futures_util::StreamExt as _;
         let (status_code, mut headers, mut body) = self.into_parts();
         let mut collected: Vec<u8> = Vec::new();
+        let mut cancelled = None;
         while collected.len() < limit {
             match body.next().await {
                 Some(Ok(chunk)) => {
                     let room = limit - collected.len();
                     collected.extend_from_slice(&chunk[..chunk.len().min(room)]);
                 }
-                Some(Err(_)) | None => break,
+                Some(Err(failure)) => {
+                    if failure.downcast_ref::<crate::errors::CancelledException>().is_some() {
+                        cancelled = Some(failure);
+                    }
+                    break;
+                }
+                None => break,
             }
         }
         let text = crate::default_api_client::error_body_text(&collected, &mut headers);
-        ApiHttpResponse::new(status_code, text, headers)
+        (ApiHttpResponse::new(status_code, text, headers), cancelled)
     }
 }
 

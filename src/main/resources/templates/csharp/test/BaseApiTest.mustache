@@ -52,11 +52,11 @@ public class BaseApiTest
         }
 
         public {{builtin.Task}}<ApiResult<ByteStream>> StreamAsync(
-            string method, string path, IAuthenticator? auth = null)
+            string method, string path, IAuthenticator? auth = null, CancellationToken cancellationToken = default)
         {
             return InvokeApiForStreamAsync(
                 method, path, new Dictionary<string, object?>(), new Dictionary<string, string>(),
-                null, ["application/octet-stream"], "application/json", auth);
+                null, ["application/octet-stream"], "application/json", auth, cancellationToken: cancellationToken);
         }
 
         public {{builtin.Task}}<ApiResult<T>> CallWithTimeoutAsync<T>(IAuthenticator auth, int timeoutMilliseconds)
@@ -4950,21 +4950,212 @@ public class BaseApiTest
         Assert.Equal("call", sent.Value);
     }
 
-    [Fact(DisplayName = "a header layer holding two spellings of one name always sends one header with the same value")]
-    public async {{builtin.Task}} AHeaderLayerHoldingTwoSpellingsOfOneNameAlwaysSendsOneHeaderWithTheSameValue()
+    /* Keeps the header lines of every request the real transport sends. */
+    private sealed class HeaderKeepingHandler : HttpMessageHandler
     {
-        var client = new CapturingApiClient();
-        var api = Hooked(client, null);
-        var layer = new Dictionary<string, string> { ["authorization"] = "lower", ["Authorization"] = "upper" };
+        public List<List<KeyValuePair<string, string>>> Requests { get; } = [];
 
-        for (int i = 0; i < 20; i++)
+        protected override {{builtin.Task}}<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            await api.CallAsync<object>("/items/7", extraHeaders: layer);
-
-            var sent = Assert.Single(client.CapturedHeaders, header => string.Equals(header.Key, "authorization", StringComparison.OrdinalIgnoreCase));
-            Assert.Equal("Authorization", sent.Key);
-            Assert.Equal("upper", sent.Value);
+            Requests.Add([.. request.Headers.SelectMany(header =>
+                header.Value.Select(value => new KeyValuePair<string, string>(header.Key, value)))]);
+            return {{builtin.Task}}.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            {
+                Content = new StringContent("{}", Encoding.UTF8, "application/json"),
+            });
         }
+    }
+
+    [Fact(DisplayName = "two spellings of one header name send one header with the last sorted value")]
+    public async {{builtin.Task}} TwoSpellingsOfOneHeaderNameSendOneHeaderWithTheLastSortedValue()
+    {
+        KeyValuePair<string, string>[] spellings = [new("authorization", "lower"), new("Authorization", "upper")];
+        KeyValuePair<string, string>[] many = [.. Enumerable.Range(1, 40).Select(number =>
+            new KeyValuePair<string, string>(
+                "x-item-" + number.ToString("00", System.Globalization.CultureInfo.InvariantCulture), "v"))];
+        KeyValuePair<string, string>[][] layers =
+        [
+            spellings,
+            [spellings[1], spellings[0]],
+            [spellings[0], .. many, spellings[1]],
+            [spellings[1], .. many, spellings[0]],
+        ];
+        foreach (KeyValuePair<string, string>[] entries in layers)
+        {
+            foreach (string place in new[] { "call", "configuration", "transport" })
+            {
+                Dictionary<string, string> layer = new(entries);
+                Dictionary<string, string> none = [];
+                var handler = new HeaderKeepingHandler();
+                using var client = new DefaultApiClient(TransportOptions.Builder()
+                    .HttpMessageHandler(handler)
+                    .DefaultHeaders(place == "transport" ? layer : none)
+                    .Build());
+                var api = new HookedApi(
+                    client, new Configuration("http://localhost", place == "configuration" ? layer : none));
+                for (int i = 0; i < 20; i++)
+                {
+                    await api.CallAsync<object>("/items/7", extraHeaders: place == "call" ? layer : none);
+                }
+
+                Assert.Equal(20, handler.Requests.Count);
+                foreach (List<KeyValuePair<string, string>> sent in handler.Requests)
+                {
+                    var kept = Assert.Single(
+                        sent, header => string.Equals(header.Key, "authorization", StringComparison.OrdinalIgnoreCase));
+                    Assert.Equal("lower", kept.Value);
+                    Assert.Equal(
+                        entries.Length - 2, sent.Count(header => header.Key.StartsWith("x-item-", StringComparison.Ordinal)));
+                }
+            }
+        }
+    }
+
+    /* A server that answers every request with one status, one content type (none when null) and one body. */
+    private static RawServer Answering(string? contentType, byte[] body)
+    {
+        return RawServer.Serve(async (_, socket, _, _) =>
+        {
+            List<string> headers = ["Content-Length: " + body.Length];
+            if (contentType is not null)
+            {
+                headers.Add("Content-Type: " + contentType);
+            }
+            await RawServer.HeadAsync(socket, 200, [.. headers]);
+            await RawServer.WriteBytesAsync(socket, body);
+        });
+    }
+
+    private static async {{builtin.Task}}<T?> ReadResultAsync<T>(string? contentType, byte[] body)
+    {
+        using RawServer server = Answering(contentType, body);
+        using var client = new DefaultApiClient(TransportOptions.Builder().MaxRetries(0).Build());
+        return await new TestableApi(client, server.Url("")).CallAsync<T>(
+            "GET", "/ping", [], [], null, ["*/*"], "application/json");
+    }
+
+    [Fact(DisplayName = "a string result is the body text under every non-JSON media type")]
+    public async {{builtin.Task}} AStringResultIsTheBodyTextUnderEveryNonJsonMediaType()
+    {
+        foreach (string contentType in new[]
+        {
+            "text/plain", "TEXT/PLAIN", "Text/Plain; charset=UTF-8", "application/xml", "application/vnd.sample+XML",
+            "application/javascript", "application/x-javascript", "application/octet-stream",
+        })
+        {
+            Assert.Equal((contentType, "pong"), (contentType, await ReadResultAsync<string>(contentType, "pong"u8.ToArray())));
+        }
+    }
+
+    [Fact(DisplayName = "a byte result decodes only a JSON string and keeps any other body")]
+    public async {{builtin.Task}} AByteResultDecodesOnlyAJsonStringAndKeepsAnyOtherBody()
+    {
+        (string? ContentType, byte[] Body, byte[] Expected)[] rows =
+        [
+            (null, "\"aGk=\""u8.ToArray(), "hi"u8.ToArray()),
+            ("application/json", "\"aGk=\""u8.ToArray(), "hi"u8.ToArray()),
+            ("application/json", "[1,2,3]"u8.ToArray(), "[1,2,3]"u8.ToArray()),
+            ("application/json", "plain text"u8.ToArray(), "plain text"u8.ToArray()),
+            (null, "plain text"u8.ToArray(), "plain text"u8.ToArray()),
+            ("text/plain", "aGk="u8.ToArray(), "aGk="u8.ToArray()),
+            ("application/octet-stream", [0x00, 0xFF, 0x10], [0x00, 0xFF, 0x10]),
+        ];
+        foreach (var (contentType, body, expected) in rows)
+        {
+            Assert.Equal(expected, await ReadResultAsync<byte[]>(contentType, body));
+        }
+        await Assert.ThrowsAsync<SerializationException>(
+            () => ReadResultAsync<byte[]>("application/json", "\"not base64!\""u8.ToArray()));
+    }
+
+    [Fact(DisplayName = "a text body with an unknown charset is decoded as UTF-8 with replacement characters")]
+    public async {{builtin.Task}} ATextBodyWithAnUnknownCharsetIsDecodedAsUtf8WithReplacementCharacters()
+    {
+        const string contentType = "text/plain; charset=x-unknown-8";
+
+        Assert.Equal("\ufffdt\ufffd", await ReadResultAsync<string>(contentType, [0xE9, 0x74, 0xE9]));
+        Assert.Equal("\u00e9", await ReadResultAsync<string>(contentType, [0xC3, 0xA9]));
+    }
+
+    [Fact(DisplayName = "a URI in a parameter or form field keeps its exact text")]
+    public async {{builtin.Task}} AUriInAParameterOrFormFieldKeepsItsExactText()
+    {
+        Dictionary<string, string> encoded = new()
+        {
+            ["https://example.com"] = "https%3A%2F%2Fexample.com",
+            ["http://Example.COM:80/Path"] = "http%3A%2F%2FExample.COM%3A80%2FPath",
+            ["https://example.com/%7euser"] = "https%3A%2F%2Fexample.com%2F%257euser",
+        };
+        foreach (KeyValuePair<string, string> entry in encoded)
+        {
+            var link = new {{builtin.Uri}}(entry.Key);
+            var client = new CapturingApiClient();
+            await Hooked(client, null).CallAsync<object>(
+                "/items",
+                new Dictionary<string, object?>
+                {
+                    ["link"] = ValueSerializer.SerializeStyled("link", link, "query", "string", null, "form", true),
+                },
+                new Dictionary<string, object> { ["link"] = link },
+                "application/x-www-form-urlencoded",
+                headerParams: new Dictionary<string, string>
+                {
+                    ["X-Link"] = (string)ValueSerializer.SerializeStyled("X-Link", link, "header", "string", null, "simple", false)!,
+                },
+                method: "post");
+
+            Assert.Equal(entry.Key, client.CapturedHeaders["X-Link"]);
+            Assert.EndsWith("/items?link=" + entry.Value, client.CapturedUrl!.OriginalString, StringComparison.Ordinal);
+            Assert.Equal("link=" + entry.Value, client.CapturedBody);
+        }
+    }
+
+    [Fact(DisplayName = "an error stream that breaks keeps its status and bytes and raises a cancellation")]
+    public async {{builtin.Task}} AnErrorStreamThatBreaksKeepsItsStatusAndBytesAndRaisesACancellation()
+    {
+        string[] head = ["Content-Type: text/plain", "Content-Length: 100", "X-Reply: yes"];
+        using var client = new DefaultApiClient(TransportOptions.Builder().MaxRetries(0).Build());
+
+        using RawServer closing = RawServer.Serve(async (_, socket, _, _) =>
+        {
+            await RawServer.HeadAsync(socket, 503, head);
+            await RawServer.WriteAsync(socket, "partial");
+        });
+        var broken = await Assert.ThrowsAsync<ServiceUnavailableException>(
+            () => new TestableApi(client, closing.Url("")).StreamAsync("GET", "/items/blob"));
+        Assert.Equal(503, broken.StatusCode);
+        Assert.Equal("partial", broken.ResponseBody);
+        Assert.Equal("yes", broken.ResponseHeaders!.FirstValue("x-reply"));
+
+        var sent = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using RawServer stalling = RawServer.Serve(async (self, socket, _, _) =>
+        {
+            await RawServer.HeadAsync(socket, 503, head);
+            await RawServer.WriteAsync(socket, "partial");
+            sent.TrySetResult();
+            try
+            {
+                if (await socket.GetStream().ReadAsync(new byte[1]) == 0)
+                {
+                    self.MarkClientGone();
+                }
+            }
+            catch (IOException)
+            {
+                self.MarkClientGone();
+            }
+        });
+        using var cancellation = new CancellationTokenSource();
+        var call = new TestableApi(client, stalling.Url("")).StreamAsync(
+            "GET", "/items/blob", cancellationToken: cancellation.Token);
+        await sent.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        /* Lets the call reach the read of the error body, which is what the cancellation must end. */
+        await {{builtin.Task}}.Delay(200);
+        await cancellation.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => call.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.True(await stalling.ClientGoneAsync(TimeSpan.FromSeconds(5)));
     }
 
     [Fact(DisplayName = "query parameters keep their declared order before those of the authenticator")]

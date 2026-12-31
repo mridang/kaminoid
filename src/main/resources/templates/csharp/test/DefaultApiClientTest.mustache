@@ -155,22 +155,30 @@ public class DefaultApiClientTest
     [Fact(DisplayName = "with certificate verification on an address the certificate does not name is rejected")]
     public async {{builtin.Task}} WithCertificateVerificationOnAnAddressTheCertificateDoesNotNameIsRejected()
     {
-        /* The mock server's certificate is signed by a test CA that the system
-           trust store does not know. With verification on and no CA supplied the
-           connection must be refused as a network failure; a transport that
-           ignored VerifySsl would answer 200 here. */
-        var transport = TransportOptions.Builder().VerifySsl(true).MaxRetries(0).Build();
+        /* The CA is trusted and the server answers under its name, so the refusal of the same server
+           under its IP address, which the certificate leaves out, is the host name check. */
+        var named = new {{builtin.Uri}}(_fixture.HttpsBaseUrl);
+        var addresses = await Dns.GetHostAddressesAsync(named.Host, TestContext.Current.CancellationToken);
+        var address = addresses[0].AddressFamily == AddressFamily.InterNetworkV6
+            ? "[" + addresses[0] + "]"
+            : addresses[0].ToString();
+        var transport = TransportOptions.Builder()
+            .VerifySsl(true)
+            .CaCertPath(Path.Combine(Directory.GetCurrentDirectory(), "Test", "Resources", "certs", "ca.pem"))
+            .MaxRetries(0)
+            .Build();
+        using var client = new DefaultApiClient(transport);
 
-        var client = new DefaultApiClient(transport);
+        var response = await client.SendRequestAsync(
+            "GET", new {{builtin.Uri}}(_fixture.HttpsBaseUrl + "/test/echo"), new Dictionary<string, string>(), null);
+        Assert.Equal(200, response.StatusCode);
+
         var ex = await Assert.ThrowsAsync<{{packageName}}.Errors.NetworkException>(() =>
             client.SendRequestAsync(
                 "GET",
-                new {{builtin.Uri}}(_fixture.HttpsBaseUrl + "/test/echo"),
+                new {{builtin.Uri}}("https://" + address + ":" + named.Port + "/test/echo"),
                 new Dictionary<string, string>(),
-                null
-            )
-        );
-
+                null));
         Assert.Equal(0, ex.StatusCode);
     }
 
@@ -1470,6 +1478,35 @@ public class DefaultApiClientTest
 
         Assert.Null((response.Headers.GetValues("content-encoding") is [var first14, ..] ? first14 : null));
         Assert.Null((response.Headers.GetValues("content-length") is [var first15, ..] ? first15 : null));
+
+        const string json = "{\"ok\":true}";
+        using var packed = new MemoryStream();
+        using (var gzip = new System.IO.Compression.GZipStream(
+            packed, System.IO.Compression.CompressionMode.Compress, leaveOpen: true))
+        {
+            gzip.Write(System.Text.Encoding.UTF8.GetBytes(json));
+        }
+        byte[] encoded = packed.ToArray();
+        using RawServer server = RawServer.Serve(async (_, socket, _, _) =>
+        {
+            await RawServer.HeadAsync(
+                socket, 200, "Content-Type: application/json", "Content-Encoding: gzip", "Content-Length: " + encoded.Length);
+            await RawServer.WriteBytesAsync(socket, encoded);
+        });
+        var url = new {{builtin.Uri}}(server.Url("/items"));
+        var buffered = await client.SendRequestAsync("GET", url, new Dictionary<string, string>(), null);
+        using ApiStreamResponse streamed = await client.SendStreamingAsync(
+            "GET", url, new Dictionary<string, string>(), null, null, null, null, null, TestContext.Current.CancellationToken);
+        using var reader = new StreamReader(streamed.Body);
+
+        Assert.Equal(json, buffered.Body);
+        Assert.Equal(json, await reader.ReadToEndAsync(TestContext.Current.CancellationToken));
+        foreach (ResponseHeaders headers in new[] { buffered.Headers, streamed.Headers })
+        {
+            Assert.Empty(headers.GetValues("content-encoding"));
+            Assert.Empty(headers.GetValues("content-length"));
+            Assert.Equal("application/json", headers.FirstValue("content-type"));
+        }
     }
 
     [Fact(DisplayName = "a br response is decoded with the SDK codec where available or a registered br decoder")]
@@ -1975,6 +2012,53 @@ public class DefaultProxyTest
         finally
         {
             HttpClient.DefaultProxy = original;
+        }
+    }
+
+    [Fact(DisplayName = "a configured proxy is used on its default port whatever no_proxy says")]
+    public async {{builtin.Task}} AConfiguredProxyIsUsedOnItsDefaultPortWhateverNoProxySays()
+    {
+        Dictionary<string, string> dialled = new()
+        {
+            ["http://proxy.invalid"] = "proxy.invalid:80",
+            ["https://proxy.invalid"] = "proxy.invalid:443",
+            ["http://user:pass@proxy.invalid"] = "proxy.invalid:80",
+            ["http://[::1]"] = "[::1]:80",
+            ["http://proxy.invalid:3128"] = "proxy.invalid:3128",
+        };
+        foreach (KeyValuePair<string, string> entry in dialled)
+        {
+            Assert.Equal(entry.Value, DefaultApiClient.ProxyAddress(new {{builtin.Uri}}(entry.Key)));
+        }
+
+        string[] names = ["no_proxy", "NO_PROXY"];
+        string?[] saved = [.. names.Select({{{builtin.Environment}}}.GetEnvironmentVariable)];
+        using RawServer target = RawServer.Serve(
+            async (_, socket, _, _) => await RawServer.HeadAsync(socket, 200, "Content-Length: 0"));
+        using RawServer proxy = RawServer.Serve(
+            async (_, socket, _, _) => await RawServer.HeadAsync(socket, 200, "Content-Length: 0"));
+        try
+        {
+            foreach (string name in names)
+            {
+                {{{builtin.Environment}}}.SetEnvironmentVariable(name, "127.0.0.1,localhost");
+            }
+            using var client = new DefaultApiClient(
+                TransportOptions.Builder().Proxy(proxy.Url("")).MaxRetries(0).Build());
+
+            var response = await client.SendRequestAsync(
+                "GET", new {{builtin.Uri}}(target.Url("/items")), new Dictionary<string, string>(), null);
+
+            Assert.Equal(200, response.StatusCode);
+            Assert.Equal(1, proxy.Hits);
+            Assert.Equal(0, target.Hits);
+        }
+        finally
+        {
+            for (int i = 0; i < names.Length; i++)
+            {
+                {{{builtin.Environment}}}.SetEnvironmentVariable(names[i], saved[i]);
+            }
         }
     }
 }

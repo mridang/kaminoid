@@ -605,7 +605,7 @@ test('unions with equal content compare and hash equally and unequal content com
     expect($a->equals($c))->toBeFalse();
 });
 
-test('serializing a union holding a value outside its variants fails with an error naming it', function (array $data): void {
+test('writing a union that holds none of its variants is refused naming the union', function (array $data): void {
     expect(fn () => PetFood::build($data))->toThrow(\InvalidArgumentException::class, 'PetFood');
 
     /* Built with a value that is no variant, the wrapper is refused when it is written. */
@@ -617,6 +617,41 @@ test('serializing a union holding a value outside its variants fails with an err
     foreach ($unions as $name => $union) {
         expect(fn (): string => ObjectSerializer::serialize($union))
             ->toThrow(SerializationException::class, $name . ' holds a value that is not one of its variants');
+    }
+
+    /* The unions of the document: a oneOf without a discriminator holds one wrong value, and an anyOf
+     * holds a wrong value alone and beside a valid one. Neither is written nor sent. */
+    foreach ([
+{{#phpSupport.roundTripClasses}}
+        \{{modelPackage}}\{{.}}::class,
+{{/phpSupport.roundTripClasses}}
+    ] as $class) {
+        $reflection = new \ReflectionClass($class);
+        $types = $reflection->getConstants()['VARIANT_TYPES'] ?? null;
+        if (!is_array($types) || $reflection->hasConstant('DISCRIMINATOR_PROPERTY')) {
+            continue;
+        }
+        $isVariant = static fn (mixed $value): bool => in_array(get_debug_type($value), $types, true)
+            || (is_int($value) && in_array('float', $types, true));
+        $candidates = [true, 12, 'text'];
+        $wrong = array_values(array_filter($candidates, static fn (mixed $value): bool => !$isVariant($value)))[0] ?? null;
+        if ($wrong === null) {
+            continue;
+        }
+        $valid = array_values(array_filter($candidates, $isVariant));
+        $held = method_exists($class, 'getMatchedInstances')
+            ? [[$wrong], ...array_map(static fn (mixed $value): array => [$value, $wrong], $valid)]
+            : [$wrong];
+        foreach ($held as $value) {
+            $union = $reflection->newInstance($value);
+            $text = $reflection->getShortName() . ' holds a value that is not one of its variants';
+            expect(fn (): string => ObjectSerializer::serialize($union))->toThrow(SerializationException::class, $text);
+            $transport = new \{{invokerPackage}}\Test\ScriptedApiClient();
+            $api = new \{{invokerPackage}}\Test\TestableApi($transport, new \{{invokerPackage}}\Configuration('http://localhost'));
+            expect(fn (): mixed => $api->call('POST', '/items', [], [], $union, ['application/json'], 'application/json'))
+                ->toThrow(SerializationException::class, $text);
+            expect($transport->requests)->toBe([]);
+        }
     }
 })->with([
     'unknown discriminator' => [['foodType' => 'raw', 'calories' => 300]],

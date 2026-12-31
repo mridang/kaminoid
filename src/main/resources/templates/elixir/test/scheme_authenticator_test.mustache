@@ -169,6 +169,8 @@ defmodule {{moduleName}}.SchemeAuthenticatorTest do
 
   test "scheme authenticators accept the same arguments as their base authenticators" do
     each_scheme(fn module, vars ->
+      # A module is loaded on its first call, so the check loads it before it asks about its functions.
+      assert {:module, ^module} = Code.ensure_loaded(module)
       assert function_exported?(module, :new, 1 + length(vars))
     end)
 

@@ -116,10 +116,24 @@ defmodule {{moduleName}}.TraceContextUtilTest do
       for _ <- 1..200, do: {{moduleName}}.TraceContextUtil.inject_trace_context(%{"x-marked" => "1"})
     end
 
+    parent = self()
+
+    refs =
+      for fun <- List.flatten(List.duplicate([replacing, injecting], 4)) do
+        ref = make_ref()
+        spawn(fn -> send(parent, {ref, fun.()}) end)
+        ref
+      end
+
     results =
-      1..4
-      |> Enum.flat_map(fn _ -> [Task.async(replacing), Task.async(injecting)] end)
-      |> Task.await_many(30_000)
+      refs
+      |> Enum.map(fn ref ->
+        receive do
+          {^ref, value} -> value
+        after
+          30_000 -> flunk("a concurrent trace context call did not finish")
+        end
+      end)
       |> List.flatten()
 
     assert length(results) == 800

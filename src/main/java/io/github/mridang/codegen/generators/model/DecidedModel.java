@@ -284,12 +284,12 @@ public final class DecidedModel {
 
         /**
          * This field with a default the codegen spelled outside the shared tree (a container, a model or
-         * a discriminator default): the field is then absentable, is never guarded and, when deprecated,
-         * carries the deprecation marker.
+         * a discriminator default): the field is then absentable, keeps its null guard and, when
+         * deprecated, carries the deprecation marker.
          */
         public Field withDefault(String text) {
             return new Field(name, argName, camelName, wireName, typeText, valueTypeText, marker, text, boxed, readOnly, writeOnly, doc, equality,
-                    annotationLines, required, nullable, true, deprecated, false, deprecated, redacted, enumModel)
+                    annotationLines, required, nullable, true, deprecated, guarded, deprecated, redacted, enumModel)
                     .inheritedIf(inherited).marked(marks).partially(threeState, undefaulted, valueAccess).copying(copyArguments).wireLiteral(wireLiteral).index(index).stored(storedTypeText)
                     .annotated(annotation).discriminating(discriminator).constantly(constant).deferring(buildsDefault).constantAs(this).spelledAs(this);
         }
@@ -715,7 +715,7 @@ public final class DecidedModel {
 
         /**
          * True when an explicit null in a payload is refused at decode: the field is required, not
-         * nullable, has no default and holds a reference type the language does not guard itself.
+         * nullable and holds a reference type the language does not guard itself.
          */
         public boolean guarded() {
             return guarded;
@@ -852,8 +852,8 @@ public final class DecidedModel {
 
         /**
          * The check a strict decoder runs on the wire value before it reads it, or null when the
-         * value needs none: {@code DecimalString}, {@code DecimalNumber} and {@code Base64} apply
-         * through lists and maps, the others to the value itself.
+         * value needs none: {@code DecimalString}, {@code DecimalNumber}, {@code Base64} and
+         * {@code TimeOfDay} apply through lists and maps, the others to the value itself.
          */
         @Nullable
         public String wireCheck() {
@@ -875,6 +875,9 @@ public final class DecidedModel {
             }
             if (shape.uuid()) {
                 return "Uuid";
+            }
+            if (shape.leaf().time()) {
+                return "TimeOfDay";
             }
             return shape.leaf().bytes() ? "Base64" : null;
         }
@@ -1961,6 +1964,11 @@ public final class DecidedModel {
         return additionalShape != null && additionalShape.bytes();
     }
 
+    /** True when the values of the additional properties end in a time of day. */
+    public boolean additionalTimes() {
+        return additionalShape != null && additionalShape.leaf().time();
+    }
+
     /** The name of the type as the name of a local declaration. */
     public String variableName() {
         return io.github.mridang.codegen.generators.NamingConvention.CAMEL_CASE.apply(typeName());
@@ -2488,6 +2496,11 @@ public final class DecidedModel {
     /** The required fields that must be present and not null. */
     public List<Field> requiredValueFields() {
         return select(structFields(), f -> f.required() && !f.nullable() && f.defaultText() == null);
+    }
+
+    /** The required fields that take their default when the key is absent and refuse an explicit null. */
+    public List<Field> requiredDefaultedFields() {
+        return select(structFields(), f -> f.required() && !f.nullable() && f.defaultText() != null);
     }
 
     /** The required fields whose key must be present but whose value may be null. */

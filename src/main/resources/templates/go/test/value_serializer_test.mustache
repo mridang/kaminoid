@@ -1570,6 +1570,68 @@ func TestValueSerializer_ANestedObjectLeafInAStyledParameterIsRejectedWithASeria
 	}
 }
 
+// scalarUnion is a union that holds a scalar variant.
+type scalarUnion struct{ value any }
+
+func (u scalarUnion) ActualInstance() any { return u.value }
+
+// A list parameter that holds an object or a list is refused in every style before anything is sent.
+func TestValueSerializer_AListParameterThatHoldsAnObjectOrAListIsRefused(t *testing.T) {
+	t.Parallel()
+	styles := []struct {
+		location, style string
+		explode         bool
+	}{
+		{"query", "form", true},
+		{"query", "form", false},
+		{"query", "spaceDelimited", false},
+		{"query", "pipeDelimited", false},
+		{"path", "simple", false},
+		{"path", "label", false},
+		{"path", "matrix", false},
+		{"header", "simple", false},
+		{"cookie", "form", true},
+	}
+	lists := []struct {
+		value any
+		index string
+	}{
+		{[]any{"plain", map[string]any{"key": "value"}}, "1"},
+		{[]any{map[string]any{"key": "value"}}, "0"},
+		{[]any{"plain", []any{"inner"}}, "1"},
+	}
+	for _, st := range styles {
+		for _, list := range lists {
+			_, err := serializeStyledChecked("filter", list.value, st.location, "array", "", st.style, st.explode)
+			var serialization *pkgerrors.SerializationException
+			if !errors.As(err, &serialization) {
+				t.Fatalf("%s %s: expected *SerializationException, got %T: %v", st.location, st.style, err, err)
+			}
+			want := "parameter 'filter' has a nested value under '" + list.index + "', which cannot be written in this style"
+			if err.Error() != want {
+				t.Errorf("%s %s: expected %q, got %q", st.location, st.style, want, err.Error())
+			}
+		}
+	}
+	/* An optional parameter is a pointer, and style: cookie and a parameter without a style have writers of their own. */
+	optional := []any{"plain", map[string]any{"key": "value"}}
+	_, pointerErr := serializeStyledChecked("filter", &optional, "query", "array", "", "form", true)
+	_, unstyledErr := serializeStyledChecked("filter", optional, "query", "array", "csv", "", false)
+	_, cookieErr := cookiePairs("filter", optional, true)
+	for name, err := range map[string]error{"optional": pointerErr, "unstyled": unstyledErr, "cookie": cookieErr} {
+		var serialization *pkgerrors.SerializationException
+		if !errors.As(err, &serialization) || err.Error() != "parameter 'filter' has a nested value under '1', which cannot be written in this style" {
+			t.Errorf("%s: expected the nested value to be refused, got %v", name, err)
+		}
+	}
+	/* Bytes, dates, addresses and a union of scalars are written as their scalar. */
+	scalars := []any{"plain", []byte("hi"), civil.Date{Year: 2024, Month: 1, Day: 2}, netip.MustParseAddr("192.0.2.1"), scalarUnion{"held"}, nil}
+	written, err := serializeStyledChecked("filter", scalars, "query", "array", "", "form", false)
+	if err != nil || written != "plain,aGk=,2024-01-02,192.0.2.1,held," {
+		t.Errorf("a list of scalars must serialize, got %v (%v)", written, err)
+	}
+}
+
 // A style: cookie parameter is written as its own name=value pairs, never percent-encoded.
 func TestValueSerializer_ACookieStyleValueIsWrittenAsRFC6265PairsAndNeverPercentEncoded(t *testing.T) {
 	t.Parallel()
@@ -1735,7 +1797,7 @@ func TestValueSerializer_ASpaceSeparatedQueryArrayKeepsAnEmptySlotForANullElemen
 func TestValueSerializer_AnObjectParameterInEveryStyleIsWrittenAsItsExplodeSettingDefines(t *testing.T) {
 	t.Parallel()
 	criteria := struct {
-		Color    string `json:"color"`
+		Shade    string `json:"color"`
 		MinCount int    `json:"min_count"`
 	}{"red", 3}
 	for _, test := range []struct {
@@ -1810,7 +1872,7 @@ func TestValueSerializer_DeepObjectPairsFollowDeclarationOrderForAModelAndAscend
 	t.Parallel()
 	type deepFilter struct {
 		Size  *string `json:"size,omitempty"`
-		Color *string `json:"color,omitempty"`
+		Shade *string `json:"color,omitempty"`
 		Brand *string `json:"brand,omitempty"`
 		Age   *int32  `json:"age,omitempty"`
 	}
@@ -1837,5 +1899,31 @@ func TestValueSerializer_DeepObjectPairsFollowDeclarationOrderForAModelAndAscend
 	}
 	if want := (queryPairs{{"expand[0]", "a"}, {"expand[1]", "b"}}); !reflect.DeepEqual(listed, want) {
 		t.Errorf("expected the list pairs keyed by index %v, got %v", want, listed)
+	}
+}
+
+// A URI is sent byte for byte as it was given: neither its host, its port nor its escapes are normalised.
+func TestValueSerializer_AURIInAParameterOrFormFieldKeepsItsExactText(t *testing.T) {
+	t.Parallel()
+	for given, encoded := range map[string]string{
+		"https://example.com":            "https%3A%2F%2Fexample.com",
+		"http://Example.COM:80/Path":     "http%3A%2F%2FExample.COM%3A80%2FPath",
+		"https://example.com/%7euser":    "https%3A%2F%2Fexample.com%2F%257euser",
+	} {
+		query, err := serializeStyledChecked("link", given, "query", "string", "", "form", true)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if got := buildQueryString(map[string]any{"link": query}); got != "link="+encoded {
+			t.Errorf("expected the query link=%s, got %q", encoded, got)
+		}
+		header, err := serializeStyledChecked("link", given, "header", "string", "", "simple", false)
+		if err != nil || header != given {
+			t.Errorf("expected the header %q, got %q (%v)", given, header, err)
+		}
+		form, err := serializeBody(map[string]any{"link": given}, "application/x-www-form-urlencoded", false)
+		if err != nil || string(form) != "link="+encoded {
+			t.Errorf("expected the form link=%s, got %q (%v)", encoded, form, err)
+		}
 	}
 }

@@ -571,20 +571,24 @@ import Testing
         }
     }
 
-    /* The arm for the base API error follows the arms of the errors derived from it. */
-    @Test("the error handling example ends with the base error arm")
-    func testTheErrorHandlingExampleEndsWithTheBaseErrorArm() throws {
+    /* The root error arm follows the arms of the errors derived from it. */
+    @Test("the error handling example has five arms and ends with the root error")
+    func testTheErrorHandlingExampleHasFiveArmsAndEndsWithTheRootError() throws {
         let body = try errorHandlingExample().body
         let arms = body.components(separatedBy: "\n").compactMap { line -> String? in
             line.range(of: "} catch let error as ").map {
                 String(line[$0.upperBound...]).replacingOccurrences(of: " {", with: "")
             }
         }
-        #expect(arms.prefix(4) == ["NotFoundException", "ClientException", "ServerException", "ApiException"])
+        #expect(arms == ["NotFoundException", "ClientException", "ServerException", "ApiException", "{{rootErrorClassName}}"])
+        #expect(body.contains(#"print("Not found: \(error)")"#))
         #expect(body.contains(#"print("Client error \(error.statusCode): \(error)")"#))
         #expect(body.contains(#"print("Server error: \(error)")"#))
         #expect(body.contains(#"print("API error: \(error)")"#))
-        #expect(!arms.contains("NetworkTimeoutException"))
+        #expect(body.contains(#"print("SDK error: \(error)")"#))
+        #expect(!body.contains("SerializationException"))
+        #expect(!body.contains("OAuth2ServerException"))
+        #expect(!body.contains("OAuth2TokenException"))
     }
 
     @Test("the error handling example in the skills guide leaves no undefined variable")

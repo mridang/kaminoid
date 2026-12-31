@@ -2,12 +2,14 @@ package io.github.mridang.codegen.generators.go;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.mridang.codegen.generators.helpers.ModelFixtures;
 import io.github.mridang.codegen.generators.model.DocText;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.openapitools.codegen.CodegenModel;
+import org.openapitools.codegen.CodegenProperty;
 
 class GoClientViewTest {
 
@@ -142,5 +144,24 @@ class GoClientViewTest {
     levelRow.put("decided", io.github.mridang.codegen.generators.files.DecidedClient.row(root, levelRow));
     assertThat(view(Map.of("roundTripModels", List.of(levelRow))).roundTripModels().get(0).get("comparison"))
         .isEqualTo("*first == *second");
+  }
+
+  @Test
+  void theWireTestsAreToldWhatEachModelAccepts() {
+    assertThat(view(Map.of()).wireModels()).isEmpty();
+    final CodegenModel model = new CodegenModel();
+    final CodegenProperty declared = new CodegenProperty();
+    declared.baseName = "kind";
+    declared.jsonSchema = "{\"type\":\"string\",\"default\":\"plain\"}";
+    model.vars.add(declared);
+    model.vendorExtensions.put("decided", GoModelViewTest.decidedOf(ModelFixtures.object(Map.of(
+        "at", ModelFixtures.primitive("string", "time"),
+        "kind", ModelFixtures.withDefault(ModelFixtures.plainString(), "plain")), "at", "kind")));
+    final Map<String, Object> row = Map.of("classname", "Visit", "model", model, "isObject", true);
+    final Map<String, Object> wire = view(Map.of("roundTripModels", List.of(row))).wireModels().get(0);
+    assertThat(wire).containsEntry("classname", "Visit").containsEntry("objectOnly", true)
+        .containsEntry("times", List.of(Map.of("name", "At", "wireLiteral", "at")))
+        .containsEntry("defaults", List.of(Map.of("wireLiteral", "kind", "jsonLiteral", "<\"plain\">")))
+        .containsEntry("plainUnions", List.of());
   }
 }

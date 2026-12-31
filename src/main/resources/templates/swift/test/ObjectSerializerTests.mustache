@@ -961,9 +961,27 @@ import Testing
     }
 
     @Test("a malformed time of day string is refused with a serialization error")
-    func testAMalformedTimeOfDayStringIsRefusedWithASerializationError() {
-        #expect(throws: SerializationException.self) {
-            _ = try ObjectSerializer.deserialize("{\"cutoff\":\"not a time\"}", as: EdgeCases.self)
+    func testAMalformedTimeOfDayStringIsRefusedWithASerializationError() throws {
+        let malformed = ["not a time", "99:99:99", "12:30", "24:00:01", "12:60:00", ""]
+        let valid = ["12:30:45", "12:30:45.123"]
+        for model in modelChecks {
+            for name in model.times {
+                for text in malformed {
+                    expectUndecodable("\(model.name).\(name) \(text)") {
+                        _ = try model.rewrite(try model.sample(setting: name, to: text))
+                    }
+                }
+                for text in valid {
+                    let written = try model.rewrite(try model.sample(setting: name, to: text))
+                    #expect(try jsonObject(written)[name] as? String == text, "\(model.name).\(name)")
+                }
+            }
+        }
+        for text in malformed {
+            #expect(throws: SerializationException.self, "\(text)") { _ = try ObjectSerializer.decodeTime(text) }
+        }
+        for text in valid {
+            #expect(try ObjectSerializer.encodeTime(try ObjectSerializer.decodeTime(text)) == text)
         }
     }
 
@@ -3278,12 +3296,24 @@ import Testing
     // MARK: - Canonical serde behaviours (cross-SDK)
 
     @Test("serializing a non finite number raises a serialization error")
-    func testSerializingANonFiniteNumberRaisesASerializationError() {
-        #expect(throws: SerializationException.self) {
-            _ = try ObjectSerializer.serialize(["val": Double.infinity])
+    func testSerializingANonFiniteNumberRaisesASerializationError() throws {
+        func expectRefused(_ place: String, _ write: () throws -> String) {
+            let error = #expect(throws: SerializationException.self, "\(place)") { _ = try write() }
+            #expect(error?.errorDescription?.hasPrefix("Failed to serialize object to JSON: ") == true, "\(place)")
         }
-        #expect(throws: SerializationException.self) {
-            _ = try ObjectSerializer.serialize(["val": -Double.infinity])
+        for number in [Double.nan, .infinity, -.infinity] {
+            expectRefused("map") { try ObjectSerializer.serialize(["value": number]) }
+            expectRefused("list") { try ObjectSerializer.serialize([1, number] as [Double]) }
+            expectRefused("list of any value") { try ObjectSerializer.serialize([1, number] as [Any]) }
+            expectRefused("nested map") { try ObjectSerializer.serialize(["outer": ["inner": number]]) }
+            expectRefused("set") { try ObjectSerializer.serialize(Set([1, number])) }
+            expectRefused("free-form") { try ObjectSerializer.serialize(AnyCodable(["value": number])) }
+            for model in modelChecks {
+                for (name, write) in model.holding {
+                    let sample = try model.sample()
+                    expectRefused("\(model.name).\(name)") { try write(sample, AnyCodable(number)) }
+                }
+            }
         }
         #expect(throws: SerializationException.self) {
             _ = try ObjectSerializer.serialize(PhotoMetadataLocation(lat: .nan, lng: 0))
@@ -4522,13 +4552,107 @@ import Testing
         #expect(again.label == nil)
     }
 
+    /* A value of another JSON type is refused for an object model with one text that names the type and never the
+     * payload. */
+    @Test("a JSON value that is not an object is refused for a model")
+    func testAJSONValueThatIsNotAnObjectIsRefusedForAModel() {
+        for (name, decode) in modelChecks.map({ ($0.name, $0.rewrite) }) + keyedUnions {
+            for (text, type) in [("[1,2]", "array"), (#""text""#, "string"), ("12", "number"), ("true", "boolean")] {
+                let error = #expect(throws: SerializationException.self, "\(name) \(text)") {
+                    _ = try decode(Data(text.utf8))
+                }
+                #expect(
+                    error?.errorDescription
+                        == "Failed to deserialize JSON: Expected a JSON object for \(name), got \(type)")
+            }
+        }
+    }
+
+    /* A required property with a default takes it when its key is absent, and refuses an explicit null. */
+    @Test("an explicit null for a required property with a default is refused")
+    func testAnExplicitNullForARequiredPropertyWithADefaultIsRefused() throws {
+        for model in modelChecks {
+            for name in model.defaults {
+                expectUndecodable("\(model.name).\(name)") {
+                    _ = try model.rewrite(try model.sample(setting: name, to: NSNull()))
+                }
+                let written = try jsonObject(try model.rewrite(try model.sample(without: name)))
+                #expect(written[name] != nil && !(written[name] is NSNull), "\(model.name).\(name)")
+            }
+        }
+    }
+
+    /* A null is no list and no map, wherever the list or the map stands. */
+    @Test("a null list or map inside another list or map is refused")
+    func testANullListOrMapInsideAnotherListOrMapIsRefused() throws {
+        expectUndecodable("map of maps") {
+            _ = try ObjectSerializer.deserialize(#"{"outer":null}"#, as: [String: [String: String]].self)
+        }
+        expectUndecodable("map of lists") {
+            _ = try ObjectSerializer.deserialize(#"{"outer":null}"#, as: [String: [String]].self)
+        }
+        expectUndecodable("list of lists") {
+            _ = try ObjectSerializer.deserialize(#"[["a"],null]"#, as: [[String]].self)
+        }
+        expectUndecodable("list of maps") {
+            _ = try ObjectSerializer.deserialize(#"[{"a":"b"},null]"#, as: [[String: String]].self)
+        }
+        #expect(
+            try ObjectSerializer.deserialize(#"{"outer":{}}"#, as: [String: [String: String]].self) == ["outer": [:]])
+        #expect(try ObjectSerializer.deserialize("[[]]", as: [[String]].self) == [[]])
+    }
+
+    /* The keys are read from the text, because a parsed map has no order. */
+    @Test("a property written as null keeps its declared place in the JSON")
+    func testAPropertyWrittenAsNullKeepsItsDeclaredPlaceInTheJSON() throws {
+        for model in modelChecks {
+            for name in model.nulls where name != model.declared.last {
+                var members = try jsonObject(String(decoding: try model.sample(setting: name, to: NSNull()), as: UTF8.self))
+                members = members.filter { model.declared.contains($0.key) }
+                var expected = model.declared.filter { members[$0] != nil }
+                if model.open {
+                    members["extra"] = 1
+                    expected.append("extra")
+                }
+                let text = try model.rewrite(try JSONSerialization.data(withJSONObject: members))
+                #expect(ObjectSerializer.topLevelKeyOrder(text) == expected, "\(model.name).\(name) \(text)")
+                #expect(try jsonObject(text)[name] is NSNull, "\(model.name).\(name)")
+            }
+        }
+    }
+
+    /* A union holds only its declared variants: an anyOf refuses to be built around any other value, and a oneOf has no
+     * initializer that takes one. The same wrong value is therefore decoded, and the error names the union. */
+    @Test("writing a union that holds none of its variants is refused naming the union")
+    func testWritingAUnionThatHoldsNoneOfItsVariantsIsRefusedNamingTheUnion() throws {
+        let samples = try roundTripDocuments()
+        for union in unionChecks {
+            var wrong: Any?
+            for (value, text) in [(true, "true"), (12, "12"), ("text", #""text""#)] as [(Any, String)] {
+                do {
+                    try union.decode(Data(text.utf8))
+                } catch let error as SerializationException {
+                    wrong = value
+                    #expect(error.errorDescription?.contains(union.name) == true, "\(error)")
+                    break
+                }
+            }
+            guard let build = union.build, let wrong else { continue }
+            #expect(!build([]), "\(union.name) was built from nothing")
+            #expect(!build([wrong]), "\(union.name) was built around \(wrong)")
+            let sample = try #require(samples[union.name]?.first)
+            let valid = try #require(try union.held?(Data(sample.utf8)))
+            #expect(build([valid]))
+            #expect(!build([valid, wrong]), "\(union.name) was built around \(wrong)")
+        }
+    }
+
     /* D220: every sample document of every model decodes, encodes to JSON and decodes back to a
      * value equal to the first decode. The documents are the same in every SDK and come from the
      * generator as one base64 JSON object of JSON texts by model. */
     @Test("every model round-trips random schema-valid values through JSON")
     func testEveryModelRoundTripsRandomSchemaValidValuesThroughJson() throws {
-        let document = try #require(Data(base64Encoded: roundTripSamples.joined()))
-        let samples = try JSONDecoder().decode([String: [String]].self, from: document)
+        let samples = try roundTripDocuments()
         let models: [(String, (Data) throws -> Bool)] = [
 {{#decided.clientRoundTripModels}}
             ("{{classname}}", { try roundTripMatches($0, as: {{packageName}}.{{classname}}.self) }),
@@ -4566,6 +4690,113 @@ import Testing
         #expect(error?.message.contains("1h") == true)
     }
 }
+
+/// The sample documents of every model, by model.
+private func roundTripDocuments() throws -> [String: [String]] {
+    let document = try #require(Data(base64Encoded: roundTripSamples.joined()))
+    return try JSONDecoder().decode([String: [String]].self, from: document)
+}
+
+private func jsonObject(_ text: String) throws -> [String: Any] {
+    return try #require(try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
+}
+
+private func expectUndecodable(_ place: String, _ decode: () throws -> Void) {
+    let error = #expect(throws: SerializationException.self, "\(place)") { try decode() }
+    #expect(error?.errorDescription?.hasPrefix("Failed to deserialize JSON: ") == true, "\(place)")
+}
+
+/// What the tests read of one generated object model; every name is a wire name.
+private struct ModelCheck {
+    let name: String
+    /// The properties in declared order.
+    let declared: [String]
+    /// The required properties that take no null and have a default.
+    let defaults: [String]
+    /// The `format: time` properties.
+    let times: [String]
+    /// The properties that write their null.
+    let nulls: [String]
+    /// Whether the model keeps an undeclared key of any JSON value.
+    let open: Bool
+    /// Decodes a document and writes the model again.
+    let rewrite: (Data) throws -> String
+    /// Decodes a document, puts a value in the free-form place that is named and writes the model.
+    let holding: [(String, (Data, AnyCodable) throws -> String)]
+
+    /// The first sample document, which holds every property.
+    func sample() throws -> Data {
+        return Data(try #require(try roundTripDocuments()[name]?.first).utf8)
+    }
+
+    func sample(setting key: String, to value: Any) throws -> Data {
+        var members = try jsonObject(String(decoding: try sample(), as: UTF8.self))
+        members[key] = value
+        return try JSONSerialization.data(withJSONObject: members)
+    }
+
+    func sample(without key: String) throws -> Data {
+        var members = try jsonObject(String(decoding: try sample(), as: UTF8.self))
+        members[key] = nil
+        return try JSONSerialization.data(withJSONObject: members)
+    }
+}
+
+private func decoded<T: Decodable>(_ data: Data, as type: T.Type) throws -> T {
+    return try #require(try ObjectSerializer.deserialize(data, as: type))
+}
+
+private func rewritten<T: Codable>(_ data: Data, as type: T.Type) throws -> String {
+    return try ObjectSerializer.serialize(try decoded(data, as: type))
+}
+
+private let modelChecks: [ModelCheck] = [
+{{#swiftClient.objectChecks}}
+    ModelCheck(
+        name: "{{modelName}}",
+        declared: [{{{declaredNames}}}],
+        defaults: [{{{defaultNames}}}],
+        times: [{{{timeNames}}}],
+        nulls: [{{{nullNames}}}],
+        open: {{keepsExtras}},
+        rewrite: { try rewritten($0, as: {{packageName}}.{{modelName}}.self) },
+        holding: [
+{{#holdings}}
+            ("{{{wireLiteral}}}", { try ObjectSerializer.serialize(try decoded($0, as: {{packageName}}.{{modelName}}.self).copy({{{argument}}})) }),
+{{/holdings}}
+        ]),
+{{/swiftClient.objectChecks}}
+]
+
+/// The unions a discriminator decodes, by name.
+private let keyedUnions: [(String, (Data) throws -> String)] = [
+{{#swiftClient.keyedUnionNames}}
+    ("{{.}}", { try rewritten($0, as: {{packageName}}.{{.}}.self) }),
+{{/swiftClient.keyedUnionNames}}
+]
+
+/// What the tests read of one union that has no discriminator.
+private struct UnionCheck {
+    let name: String
+    let decode: (Data) throws -> Void
+    /// Whether an anyOf can be built around the values, or nil for a oneOf, which takes only its variants.
+    var build: (([Any]) -> Bool)?
+    /// The variant an anyOf holds for a document.
+    var held: ((Data) throws -> Any)?
+}
+
+private let unionChecks: [UnionCheck] = [
+{{#swiftClient.plainUnionNames}}
+    UnionCheck(name: "{{.}}", decode: { _ = try decoded($0, as: {{packageName}}.{{.}}.self) }),
+{{/swiftClient.plainUnionNames}}
+{{#swiftClient.inclusiveUnionNames}}
+    UnionCheck(
+        name: "{{.}}",
+        decode: { _ = try decoded($0, as: {{packageName}}.{{.}}.self) },
+        build: { {{packageName}}.{{.}}($0) != nil },
+        held: { try decoded($0, as: {{packageName}}.{{.}}.self).actualInstance() }),
+{{/swiftClient.inclusiveUnionNames}}
+]
 
 private let roundTripSamples = [
 {{#decided.clientRoundTripSampleChunks}}

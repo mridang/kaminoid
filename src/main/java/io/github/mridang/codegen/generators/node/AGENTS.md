@@ -246,8 +246,8 @@ Where: `object_serializer.mustache`, `models/model.mustache`.
 Test: `test/object-serializer.test.mustache`.
 
 ### Free-form null retention, OAuth2 repr, per-model union text (root AGENTS.md closed items)
-Rule: node's serializer drops `null` entries from a free-form map (java and kotlin keep them); the OAuth2 auth-code repr shows only host, clientId and clientSecret; `ApiKeyAuthenticator` repr includes `location`; union no-match uses the central `No oneOf/anyOf variant matched the JSON`. Do not flag them.
-Why: fixture-only, needs per-field metadata the schema lacks (for the free-form item); the rest are documented and unharmonised.
+Rule: the OAuth2 auth-code repr shows only host, clientId and clientSecret; `ApiKeyAuthenticator` repr includes `location`; union no-match uses the central `No oneOf/anyOf variant matched the JSON`. Do not flag them.
+Why: documented and unharmonised.
 Where: `object_serializer.mustache`, `auth/oauth/*.mustache`.
 Test: none beyond the golden.
 
@@ -686,7 +686,7 @@ Test: `test/paginator.test.mustache`.
 
 Rule: an `https` URL uses the HTTP/2 that ALPN offers and falls back to HTTP/1.1; plain `http` stays on HTTP/1.1. The transport option `http1Only` (default false) builds the undici dispatcher with `allowH2: false` (and `proxyTls.allowH2: false` for the leg to an https proxy). It is refused with a supplied `fetch` (`A supplied fetch owns its protocol settings; do not combine it with http1Only`, a `TypeError` at `build()`, a check of its own) and by the fetch-only transport, which cannot choose a protocol.
 Choices:
-- The floor is Node 26 and undici `^8`. Node 26 bundles undici 8, whose global `fetch` offers h2 by default, so a client with no proxy, TLS or protocol setting has no dispatcher and still uses HTTP/2. Node 24 bundles undici 7: its `fetch` stays on HTTP/1.1 and rejects an undici 8 dispatcher (`invalid onRequestStart method`). Lowering the floor to undici's own 22.19 would need the SDK to call the `fetch` of the undici package.
+- The floor is Node 26 and undici `^8`. Node 26 bundles undici 8, whose global `fetch` offers h2 by default, and the SDK's own dispatcher, which every client has, does the same. Node 24 bundles undici 7: its `fetch` stays on HTTP/1.1 and rejects an undici 8 dispatcher (`invalid onRequestStart method`). Lowering the floor to undici's own 22.19 would need the SDK to call the `fetch` of the undici package.
 - `ProxyAgent` gets `proxyTunnel: true`. undici 8 otherwise forwards a plain `http` target to the proxy in absolute form, where undici 6 tunnelled it with `CONNECT`; the tunnel is kept so that the proxy behaviour does not change.
 - `maxRedirections` is no longer passed to a dispatcher: the SDK follows redirects itself and undici 8 does not read it.
 Where: `transport_options.mustache`, `default_api_client.mustache`, `web_api_client.mustache`, `package.mustache`.
@@ -697,11 +697,27 @@ Test: `test/default-api-client.test.mustache`, `test/base-api.test.mustache` and
 - **Credentials (#752, #749, #754, #755, #818).** `ApiKeyAuthenticator` takes a `CredentialProvider` in place of the key; `invokeCall` obtains the authentication headers before it reads the query parameters and cookies, so all three carry the key of the call. An expired token with no refresh token is an `OAuth2TokenException` and nothing is sent. `pollForToken(authorization, { signal })` rejects with the reason of the signal. A negative or malformed interval is 5 seconds and such a lifetime is zero (D403). A per-call `Cookie` header is joined with the cookies of the authenticator, which come last (D404).
 - **The replay after a 401 (#822).** `invokeCall` passes the replay the time and the retries the first send left; `AbstractApiClient.callLimits` (`@internal`) gives the transport's own limits and `refreshAuthHeaders` counts the retries.
 - **Texts (#696, #697, #708, #709, #727, #736, #738, #753).** The texts of D402, and `multipart field name must not contain CR, LF, or NUL characters` for a multipart name.
-- **Unions (#770, #771, #775).** `ObjectSerializer.assertVariants` refuses an `anyOf` wrapper that holds nothing or a value outside its variants, as for a `oneOf`. Two `anyOf` values are equal when their merged forms are.
+- **Unions (#770, #771, #775).** `ObjectSerializer.assertVariants` refuses an `anyOf` wrapper that holds nothing or a value outside its variants, as for a `oneOf`. A `oneOf` that is a bare alias has no wrapper, so `assertUnionValue` checks it where the declared type is known: a request body (`withSchemaDefaults`) and a model property (`UNION_FIELDS`). The text is `<Union> holds a value that is not one of its variants` (#1131). Two `anyOf` values are equal when their merged forms are.
 - **Numbers (#694, #802, #806).** A non-finite number in a parameter is a `SerializationException`; `NaN` fails every bound and multiple of the constraint validator (D403). An integer bound above 2^53 is a `bigint` literal, because a comparison of a `number` or `bigint` with it is exact.
 - **Surface (#783, #787, #788, #789, #810).** A `Page` prints as `Page{items=<n>, statusCode=<status>}`; `SseStream` exposes its `lastEventId`, and no stream exposes a counter or a closed flag (D408, D1032); `readBounded` resolves to an `ApiHttpResponse`; `VERSION` (`version.mustache`) feeds the `User-Agent` and the telemetry scope.
 
 The metadata fields of `CallInfo` (`tags`, `summary`, `deprecated`, `security`, `extensions`, D1140) are optional, so that code which builds a `CallInfo` of its own keeps compiling; the SDK sets them on every call.
+
+### Connections, CA files and headers (#1114, #1127, #1068, #1129, #1130)
+
+- **Dispatcher.** `buildDispatcher` always returns an undici `Agent` or `ProxyAgent`: its own connector has a timeout of 0, so the call deadline alone bounds the connection and the TLS handshake (D137), and a dispatcher of its own keeps out the proxy that `NODE_USE_ENV_PROXY=1` installs (D74). undici never drops a socket that stalls while it connects, so `tracked` keeps each connecting socket and `abandonConnecting` destroys them when no call is in flight. `releaseTransport` calls `destroy` after `close`, because `close` alone waits for such a socket.
+- **CA file.** `caParseFailure` checks every block: one damaged block refuses the file with the message of `X509Certificate`; a file with a marker and no certificate block says `no X.509 certificate found in a PEM block`; a file without a marker is one DER certificate or says `no PEM blocks found` (D79).
+- **Proxy address.** `proxyAddress` (`@internal`, `transport_options.mustache`) gives the host and the port, 80 for http and 443 for https by default.
+- **Header sets.** `overlayHeaders` and the `overlay` of `BaseApi` take each set in ascending code-unit order, and each entry replaces every spelling already held, so the last sorted spelling is sent (D21).
+Test: `test/default-api-client.test.mustache`, `test/default-api-client-unit.test.mustache`, `test/base-api.test.mustache`.
+
+### JSON rules of every model (#1111, #1112, #1119, #1120, #1122)
+
+- **Decode texts.** `refused` and `decodeFailure` put `Failed to deserialize JSON: ` in front of every decode failure once (D15); the nesting-depth text stays as it is. The JSON type of an object model and of a union with a discriminator is checked before anything is read from it.
+- **Null.** `defaultedRequired` refuses an explicit null for a required property with a default (D59). `deserializeMap` refuses null as `deserializeArray` does; the decoder of a nullable list or map passes the null on (D65). A whole body that is `null` is no data and is handled in `BaseApi`.
+- **Free-form data.** `withSchemaDefaults` marks an object literal that stands in for a model (`writtenNulls`). Only a marked literal drops a null and reads a string by its property name (decimal, uuid); any other plain object keeps both as given.
+- **List parameters.** `ValueSerializer.listItem` refuses an object or a list as an item, in every style (D47).
+Test: `test/object-serializer.test.mustache` (`rules of every generated model`, driven by `nodeObjectModels`, `nodeDiscriminatedUnions` and `nodeOpenUnions`), `test/value-serializer.test.mustache`, `test/client.test.mustache`.
 
 ### A header value: what is refused
 

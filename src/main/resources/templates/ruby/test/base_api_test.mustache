@@ -75,6 +75,16 @@ class RaisingApiClient
   end
 end
 
+class FailingApiClient
+  def initialize(failure)
+    @failure = failure
+  end
+
+  def send_request(_method, _url, _headers, _body, **_kwargs)
+    raise @failure
+  end
+end
+
 class CapturingApiClient
   attr_reader :captured_url, :captured_headers, :captured_body
 
@@ -591,6 +601,149 @@ describe {{moduleName}}::Api::BaseApi do
                       ['application/json'], 'application/json', 'Object')
     _(result).wont_be_nil
     _(result[:method]).must_equal 'GET'
+  end
+
+  # The result of a GET whose answer has +content_type+ (or none) and +body+, decoded
+  # as +return_type+ through the real transport and a loopback server.
+  def loopback_result(content_type, body, return_type)
+    server = RawServer.serve do |_server, socket, _hit, _head|
+      type = content_type ? ["Content-Type: #{content_type}"] : []
+      RawHttp.head(socket, 200, *type, "Content-Length: #{body.bytesize}")
+      socket.write(body)
+    end
+    config = {{moduleName}}::Configuration.builder.base_url(server.url('')).build
+    TestableApi.new({{moduleName}}::DefaultApiClient.new, config)
+               .call('GET', '/items', {}, {}, nil, ['application/json'], 'application/json', return_type)
+  ensure
+    server&.close
+  end
+
+  it 'a byte result decodes only a JSON string and keeps any other body' do
+    [
+      [nil, '"aGk="', 'hi'],
+      ['application/json', '"aGk="', 'hi'],
+      ['application/json', '[1,2,3]', '[1,2,3]'],
+      ['application/json', 'plain text', 'plain text'],
+      [nil, 'plain text', 'plain text'],
+      ['text/plain', 'aGk=', 'aGk='],
+      ['application/octet-stream', "\x00\xFF\x10".b, "\x00\xFF\x10".b]
+    ].each_case do |content_type, body, expected|
+      _(loopback_result(content_type, body, 'ByteArray').b).must_equal expected.b
+    end
+    _(-> { loopback_result('application/json', '"not base64!"', 'ByteArray') })
+      .must_raise {{moduleName}}::Errors::SerializationException
+  end
+
+  it 'a string result is the body text under every non-JSON media type' do
+    [
+      'text/plain', 'TEXT/PLAIN', 'Text/Plain; charset=UTF-8', 'application/xml', 'application/vnd.sample+XML',
+      'application/javascript', 'application/x-javascript', 'application/octet-stream'
+    ].each { |content_type| assert_equal 'pong', loopback_result(content_type, 'pong', 'String'), content_type }
+  end
+
+  it 'a text body with an unknown charset is decoded as UTF-8 with replacement characters' do
+    type = 'text/plain; charset=x-unknown-8'
+    _(loopback_result(type, "\xE9\x74\xE9".b, 'String')).must_equal "\u{FFFD}t\u{FFFD}"
+    _(loopback_result(type, "\xC3\xA9".b, 'String')).must_equal "\u00E9"
+  end
+
+  it 'a URI in a parameter or form field keeps its exact text' do
+    {
+      'https://example.com' => 'https%3A%2F%2Fexample.com',
+      'http://Example.COM:80/Path' => 'http%3A%2F%2FExample.COM%3A80%2FPath',
+      'https://example.com/%7euser' => 'https%3A%2F%2Fexample.com%2F%257euser'
+    }.each_case do |uri, encoded|
+      client = CapturingApiClient.new
+      config = {{moduleName}}::Configuration.builder.base_url('http://localhost').build
+      serializer = {{moduleName}}::ValueSerializer
+      header = serializer.serialize_styled('X-Link', uri, :header, 'String', nil, 'simple', false).to_s
+      query = serializer.query_entries('link', uri, 'String', nil, 'form', true, false)
+      TestableApi.new(client, config).call('POST', '/items', query, { 'X-Link' => header }, { 'link' => uri },
+                                           ['application/json'], 'application/x-www-form-urlencoded', nil)
+      _(client.captured_headers['X-Link']).must_equal uri
+      _(client.captured_url).must_equal "http://localhost/items?link=#{encoded}"
+      _(client.captured_body).must_equal "link=#{encoded}"
+    end
+  end
+
+  it 'the request method keeps null members and strings of its body as given' do
+    body = { 'a' => nil, 'b' => { 'c' => nil, 'd' => 1 }, 'e' => [nil, 1], 'f' => '12' }
+    text = '{"a":null,"b":{"c":null,"d":1},"e":[null,1],"f":"12"}'
+    # The wire name of a decimal property of the document, when one sorts last, changes nothing either.
+    models = {{moduleName}}::Models.constants.map { |name| {{moduleName}}::Models.const_get(name) }
+    models.select! { |model| model.is_a?(Class) && model.const_defined?(:OPENAPI_TYPES) }
+    decimals = models.flat_map { |model| model::ATTRIBUTE_MAP.values_at(*model::OPENAPI_TYPES.select { |_attr, type| type == 'BigDecimal' }.keys) }
+    decimal = decimals.select { |wire| wire > 'f' }.min
+    if decimal
+      body[decimal] = '12'
+      text = text.sub(/\}\z/, %(,#{JSON.generate(decimal)}:"12"}))
+    end
+    server = ReplyServer.new(200)
+    config = {{moduleName}}::Configuration.builder.base_url(server.url).build
+    {{moduleName}}::Api::BaseApi.new({{moduleName}}::DefaultApiClient.new, config).request('POST', '/items', nil, nil, body)
+
+    _(server.requests.length).must_equal 1
+    sent = server.requests.first
+    _(sent.line).must_equal 'POST /items'
+    _(sent.headers['content-type']).must_equal 'application/json'
+    _(sent.body).must_equal text
+    _({{moduleName}}::ObjectSerializer.serialize(body)).must_equal text
+  ensure
+    server&.close
+  end
+
+  it 'an error stream that breaks keeps its status and bytes and raises a cancellation' do
+    breaking = RawServer.serve do |_server, socket, _hit, _head|
+      RawHttp.head(socket, 503, 'Content-Type: text/plain', 'Content-Length: 100')
+      socket.write('partial')
+    end
+    transport = {{moduleName}}::TransportOptions.builder.max_retries(0)
+    config = {{moduleName}}::Configuration.builder.base_url(breaking.url('')).build
+    api = TestableApi.new({{moduleName}}::DefaultApiClient.new(transport.build), config)
+    error = assert_raises({{moduleName}}::Errors::ServiceUnavailableException) { api.stream(:GET, '/items/blob') }
+    _(error.status_code).must_equal 503
+    _(error.response_body).must_equal 'partial'
+    _(error.response_headers.get('content-type')).must_equal 'text/plain'
+
+    # The token of the client, and an error of the caller's own raised into the
+    # thread, are both a cancellation while the error body is read.
+    own = Class.new(StandardError)
+    token = {{moduleName}}::CancellationToken.new
+    client = {{moduleName}}::DefaultApiClient.new(transport.cancellation_token(token).build)
+    [
+      [->(thread) { thread.raise(own) }, own],
+      [->(_thread) { token.cancel }, {{moduleName}}::Errors::CancelledException]
+    ].each do |cancel, expected|
+      sent = Queue.new
+      stalling = RawServer.serve do |server, socket, _hit, _head|
+        RawHttp.head(socket, 503, 'Content-Type: text/plain', 'Content-Length: 100')
+        socket.write('partial')
+        sent << true
+        socket.read(1)
+        server.client_gone!
+      rescue IOError, SystemCallError
+        server.client_gone!
+      end
+      stalled = TestableApi.new(client, {{moduleName}}::Configuration.builder.base_url(stalling.url('')).build)
+      caller_thread = Thread.new do
+        Thread.current.report_on_exception = false
+        stalled.stream(:GET, '/items/blob')
+        nil
+      rescue StandardError => e
+        e
+      end
+      sent.pop
+      sleep 0.3
+      cancel.call(caller_thread)
+      _(caller_thread.join(5)).wont_be_nil
+      _(caller_thread.value).must_be_instance_of expected
+      _(caller_thread.value.message).must_equal 'The call was cancelled' if expected == {{moduleName}}::Errors::CancelledException
+      _(stalling.client_gone?).must_equal true
+    ensure
+      stalling&.close
+    end
+  ensure
+    breaking&.close
   end
 
   it 'an application json response is parsed to an object' do
@@ -2159,6 +2312,45 @@ describe {{moduleName}}::Api::BaseApi do
       .call('GET', '/items', {}, {}, nil, ['application/json'], 'application/json', nil)
   end
 
+  it 'two spellings of one header name send one header with the last sorted value' do
+    spellings = { 'authorization' => 'lower', 'Authorization' => 'upper' }
+    none = {} # : Hash[String, String]
+    crowd = (1..40).to_h { |index| [format('x-item-%02d', index), 'v'] }
+    [spellings, spellings.to_a.reverse.to_h, spellings.merge(crowd)].each do |layer|
+      3.times do |place|
+        call_headers = place.zero? ? layer : none
+        config_headers = place == 1 ? layer : none
+        transport_headers = place == 2 ? layer : none
+        seen = []
+        stubs = Faraday::Adapter::Test::Stubs.new do |stub|
+          stub.get('/items') do |env|
+            seen << env.request_headers.select { |name, _value| name.casecmp?('authorization') }.values
+            [200, { 'content-type' => 'application/json' }, '{}']
+          end
+        end
+        connection = Faraday.new('https://api.example.com') { |f| f.adapter :test, stubs }
+        transport = {{moduleName}}::TransportOptions.builder.connection(connection).default_headers(transport_headers).build
+        config = {{moduleName}}::Configuration.builder.base_url('https://api.example.com').default_headers(config_headers).build
+        api = TestableApi.new({{moduleName}}::DefaultApiClient.new(transport), config)
+        20.times do
+          api.call('GET', '/items', {}, call_headers, nil, ['application/json'], 'application/json', nil)
+        end
+        _(seen).must_equal [['lower']] * 20
+        api.request('GET', '/items', nil, call_headers)
+        _(seen.last).must_equal ['lower']
+      end
+    end
+  end
+
+  it 'the injected clock is honoured when it moves while a request is in flight' do
+    # The clock moves 9 s inside the call, under its 10 s budget: the call completes
+    # on the clock's time, however little wall time has passed.
+    client = replay_transport([200], FakeClock.new(1000.0), step: 9.0)
+
+    replay_get(client)
+    _(client.clock.monotonic).must_equal 1009.0
+  end
+
   it 'the replay after a 401 is part of the same call and keeps its retries' do
     statuses = [503, 503, 401, 503, 200]
     timeouts = []
@@ -2353,8 +2545,7 @@ describe {{moduleName}}::Api::BaseApi do
 
   it 'attaching request details to an error keeps the first request and ignores later ones' do
     failure = {{moduleName}}::Errors::ApiException.from_response(404, {}, '', request_method: 'GET', request_path: '/first?x=1')
-    client = {{moduleName}}::DefaultApiClient.new
-    client.define_singleton_method(:send_request) { |*_args, **_options| raise failure }
+    client = FailingApiClient.new(failure)
     test_api = TestableApi.new(client, {{moduleName}}::Configuration.builder.base_url('http://localhost').build)
 
     error = assert_raises({{moduleName}}::Errors::NotFoundException) do
@@ -4136,22 +4327,6 @@ data: b
     names = client.captured_headers.keys.select { |name| name.casecmp?('x-trace') }
     _(names.length).must_equal 1
     _(client.captured_headers[names.first]).must_equal 'two'
-  end
-
-  it 'a header layer holding two spellings of one name always sends one header with the same value' do
-    20.times do
-      client = CapturingApiClient.new
-      config = {{moduleName}}::Configuration.builder
-        .base_url('http://localhost')
-        .default_header('authorization', 'lower')
-        .default_header('Authorization', 'upper')
-        .build
-      test_api = TestableApi.new(client, config)
-      test_api.call('GET', '/test', {}, {}, nil, ['application/json'], 'application/json', nil)
-      names = client.captured_headers.keys.select { |name| name.casecmp?('authorization') }
-      _(names.length).must_equal 1
-      _(client.captured_headers[names.first]).must_equal 'upper'
-    end
   end
 
   it 'text xml and javascript content types are text while pdf and png are not' do

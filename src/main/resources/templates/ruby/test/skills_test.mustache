@@ -40,9 +40,16 @@ describe 'SKILLS' do
     _(section).must_include '{{apiErrorParent}}'
   end
 
-  it 'the error handling example ends with the base error arm.' do
-    _(error_handling_example).must_include 'rescue {{moduleName}}::Errors::SerializationException => e'
-    _(error_handling_example).must_include 'rescue {{apiErrorParent}} => e'
+  it 'the error handling example has five arms and ends with the root error' do
+    labels = ['Not found: ', 'Client error ', 'Server error: ', 'API error', 'SDK error: ']
+    labels.each { |label| assert_equal 1, error_handling_example.scan(label).size, label }
+    positions = labels.map { |label| error_handling_example.index(label) }
+    _(positions).wont_include nil
+    _(positions).must_equal positions.sort
+    _(error_handling_example.scan(/^rescue (\S+)/).flatten.last).must_equal '{{apiErrorParent}}'
+    %w[SerializationException OAuth2ServerException OAuth2TokenException].each do |name|
+      _(error_handling_example).wont_include name
+    end
   end
 
   it 'the skills guide documents the retries in its configuration section' do

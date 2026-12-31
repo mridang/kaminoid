@@ -264,6 +264,15 @@ public final class SwiftModelView {
         return open();
     }
 
+    /** Whether the model keeps undeclared keys of any JSON value. */
+    boolean untypedExtras() {
+        if (!open()) {
+            return false;
+        }
+        final String type = additionalValueType(required());
+        return type == null || "AnyCodable".equals(type);
+    }
+
     /** One item when undeclared keys are refused. */
     public boolean closedModels() {
         return !open() && required().closed();

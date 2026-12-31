@@ -17,7 +17,7 @@ use crate::api::base_api::{
 };
 use crate::clock::{Clock, SystemClock};
 use crate::api_client::{
-    insert_header, ordered_multipart_part, remove_header, without_headers, ApiClient, MultipartValue, NestedBody, PartEncoding,
+    in_name_order, insert_header, ordered_multipart_part, remove_header, without_headers, ApiClient, MultipartValue, NestedBody, PartEncoding,
     RequestBody, RequestOptions,
 };
 use crate::errors::api_exception::{ApiException, TransportFailure};
@@ -263,7 +263,7 @@ impl DefaultApiClient {
         body: Option<RequestBody>,
         options: RequestOptions,
         streaming: bool,
-    ) -> Result<(platform::Response, Option<std::time::Instant>), Box<dyn std::error::Error + Send + Sync>> {
+    ) -> Result<(platform::Response, Option<CallDeadline>), Box<dyn std::error::Error + Send + Sync>> {
         /* Use-after-close is a wrong call order, reported as
          * ConfigurationException::InvalidState rather than a foreign library
          * error or a silent success. */
@@ -280,13 +280,14 @@ impl DefaultApiClient {
             })?;
         /* Default headers are dropped only on request, so a call that merely
          * refuses redirects keeps them. */
-        let mut merged: HashMap<String, String> = if options.no_default_headers {
-            HashMap::new()
-        } else {
-            without_headers(self.transport_options.default_headers(), &options.omit_default_headers)
-        };
-        for (k, v) in &headers {
-            insert_header(&mut merged, k.clone(), v.clone());
+        let mut merged: HashMap<String, String> = HashMap::new();
+        if !options.no_default_headers {
+            for (k, v) in in_name_order(&without_headers(self.transport_options.default_headers(), &options.omit_default_headers)) {
+                insert_header(&mut merged, k, v);
+            }
+        }
+        for (k, v) in in_name_order(&headers) {
+            insert_header(&mut merged, k, v);
         }
         refuse_unsafe_headers(&merged)?;
         /* RFC 9110 section 5.1: field names are case-insensitive, so a caller
@@ -362,8 +363,16 @@ impl DefaultApiClient {
                 .map(|ms| clock.instant() + Duration::from_millis(ms))
         });
 
+        let deadline = deadline.map(|at| CallDeadline {
+            at,
+            timeout: options
+                .timeout
+                .or_else(|| self.request_timeout())
+                .unwrap_or_else(|| at.saturating_duration_since(clock.instant())),
+        });
+
         /* A budget that is already spent is a timeout: nothing is sent. */
-        if deadline.is_some_and(|d| clock.instant() >= d) {
+        if deadline.is_some_and(|d| clock.instant() >= d.at) {
             let cause = std::io::Error::new(std::io::ErrorKind::TimedOut, "the deadline has already passed");
             let api_error = ApiException::transport(
                 TransportFailure::Timeout,
@@ -381,7 +390,7 @@ impl DefaultApiClient {
         /* A streamed call has no per-request timeout: reqwest's would cover the
          * body too, so `send_hop` bounds the wait for the headers instead. */
         if let Some(deadline) = deadline.filter(|_| !streaming) {
-            request_builder = request_builder.timeout(remaining_budget(clock.as_ref(), deadline));
+            request_builder = request_builder.timeout(remaining_budget(clock.as_ref(), deadline.at));
         }
 
         for (k, v) in &merged {
@@ -440,6 +449,7 @@ impl DefaultApiClient {
                     .headers()
                     .get("location")
                     .and_then(|v| v.to_str().ok())
+                    .filter(|s| !s.is_empty())
                     .map(|s| s.to_string())
                 {
                     Some(l) => l,
@@ -524,7 +534,7 @@ impl DefaultApiClient {
                 let mut redirect_builder =
                     http_client.request(http_method, next_url.clone());
                 if let Some(deadline) = deadline.filter(|_| !streaming) {
-                    redirect_builder = redirect_builder.timeout(remaining_budget(clock.as_ref(), deadline));
+                    redirect_builder = redirect_builder.timeout(remaining_budget(clock.as_ref(), deadline.at));
                 }
                 let mut redirect_headers = current_headers.clone();
                 if next_body.is_none() {
@@ -576,6 +586,7 @@ impl DefaultApiClient {
                 .headers()
                 .get("location")
                 .and_then(|v| v.to_str().ok())
+                .filter(|l| !l.is_empty())
                 .and_then(|l| current_url.as_ref().and_then(|c| c.join(l).ok()))
                 .is_some();
             if is_redirect_status(response.status().as_u16()) && hops >= max && has_next_hop {
@@ -607,7 +618,7 @@ impl Drop for DefaultApiClient {
 /// [`TransportOptions`]) is cancelled. A cancellation drops the request, which
 /// closes its connection, and fails with [`CancelledException`]; a token that is
 /// already cancelled fails before anything is sent.
-async fn cancellable<T>(
+pub(crate) async fn cancellable<T>(
     tokens: [Option<tokio_util::sync::CancellationToken>; 2],
     call: impl Future<Output = Result<T, Box<dyn std::error::Error + Send + Sync>>>,
 ) -> Result<T, Box<dyn std::error::Error + Send + Sync>> {
@@ -640,6 +651,10 @@ impl ApiClient for DefaultApiClient {
 
     fn clock(&self) -> Arc<dyn Clock> {
         self.transport_options.clock()
+    }
+
+    fn client_cancellation_token(&self) -> Option<tokio_util::sync::CancellationToken> {
+        self.transport_options.cancellation_token().cloned()
     }
 
     fn jitter(&self) -> bool {
@@ -941,11 +956,25 @@ pub(crate) fn error_body_text(raw: &[u8], headers: &mut ResponseHeaders) -> Stri
     body_text(&bytes, &content_type)
 }
 
+/// The end of the end-to-end budget of a call, and the timeout it was made from.
+#[derive(Clone, Copy)]
+struct CallDeadline {
+    at: std::time::Instant,
+    timeout: Duration,
+}
+
+impl CallDeadline {
+    /// The text of the timeout error (D402).
+    fn text(self) -> String {
+        format!("Request timed out after {} ms", self.timeout.as_millis())
+    }
+}
+
 /// The error of a request that ran out of its end-to-end budget before a
 /// response arrived.
-fn timed_out_error(message: &str) -> Box<dyn std::error::Error + Send + Sync> {
+fn timed_out_error(deadline: CallDeadline, message: &str) -> Box<dyn std::error::Error + Send + Sync> {
     let cause = std::io::Error::new(std::io::ErrorKind::TimedOut, message.to_string());
-    let api_error = ApiException::transport(TransportFailure::Timeout, "request timed out".to_string(), Arc::new(cause));
+    let api_error = ApiException::transport(TransportFailure::Timeout, deadline.text(), Arc::new(cause));
     match NetworkException::try_from(api_error) {
         Ok(network) => Box::new(NetworkTimeoutException::from(network)),
         Err(other) => Box::new(other),
@@ -1018,15 +1047,15 @@ async fn race_clock<T>(work: impl Future<Output = T>, wait: Duration, clock: &dy
 /// stream and this wait stands in for it.
 async fn send_hop(
     builder: reqwest::RequestBuilder,
-    deadline: Option<std::time::Instant>,
+    deadline: Option<CallDeadline>,
     streaming: bool,
     clock: &dyn Clock,
 ) -> Result<platform::Response, Box<dyn std::error::Error + Send + Sync>> {
     match deadline.filter(|_| streaming) {
         None => platform::send(builder).await.map_err(|e| transport_error_before(e, deadline, clock)),
-        Some(limit) => match race_clock(platform::send(builder), remaining_budget(clock, limit), clock).await {
+        Some(limit) => match race_clock(platform::send(builder), remaining_budget(clock, limit.at), clock).await {
             Some(sent) => sent.map_err(|e| transport_error_before(e, deadline, clock)),
-            None => Err(timed_out_error("the response headers did not arrive in time")),
+            None => Err(timed_out_error(limit, "the response headers did not arrive in time")),
         },
     }
 }
@@ -1244,15 +1273,15 @@ fn transport_error(e: reqwest::Error) -> Box<dyn std::error::Error + Send + Sync
 /// by the shared budget without reqwest flagging it as a timeout.
 fn transport_error_before(
     e: reqwest::Error,
-    deadline: Option<std::time::Instant>,
+    deadline: Option<CallDeadline>,
     clock: &dyn Clock,
 ) -> Box<dyn std::error::Error + Send + Sync> {
-    let timed_out = e.is_timeout() || deadline.is_some_and(|d| clock.instant() >= d);
+    let timed_out = e.is_timeout() || deadline.is_some_and(|d| clock.instant() >= d.at);
     /* The URL is dropped from the error: a query-parameter API key sits in it
      * and the message and the source chain end up in logs and error trackers. */
     let e = e.without_url();
     let message = if timed_out {
-        "request timed out".to_string()
+        deadline.map_or_else(|| "Request timed out".to_string(), CallDeadline::text)
     } else {
         e.to_string()
     };

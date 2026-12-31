@@ -65,10 +65,9 @@ class BearerAuthenticatorTest {
         assertEquals("Bearer token must not be empty", ex.getMessage());
     }
 
-    // No null-token test: the token parameter is @NonNull, so NullAway
-    // rejects passing a literal null at compile time — null can't reach the
-    // constructor in well-typed code. The empty + whitespace cases above
-    // exercise the runtime guard.
+    // A null token is refused too: the test that casts null to String below
+    // reaches the constructor and expects the same message as the empty token.
+    // The empty and whitespace cases above exercise the runtime guard.
 
 
     @Test

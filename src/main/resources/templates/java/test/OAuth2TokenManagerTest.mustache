@@ -2666,4 +2666,120 @@ class OAuth2TokenManagerTest {
                 "{\"access_token\":\"at\",\"token_type\":\"bearer\",\"expires_in\":-5}"));
         assertEquals("at", manager.getAccessToken("https://auth.example.com/token", params));
     }
+
+    /** Runs the call in a thread, interrupts it once it waits, and checks the cancellation it raises. */
+    private static void assertCancelledWhileItWaits(Runnable call, CountDownLatch waiting) throws InterruptedException {
+        AtomicReference<Throwable> failure = new AtomicReference<>();
+        java.util.concurrent.atomic.AtomicBoolean flagged = new java.util.concurrent.atomic.AtomicBoolean();
+        Thread caller = new Thread(() -> {
+            try {
+                call.run();
+            } catch (Throwable t) {
+                failure.set(t);
+                flagged.set(Thread.currentThread().isInterrupted());
+            }
+        });
+        caller.start();
+        assertTrue(waiting.await(10, TimeUnit.SECONDS));
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        while (caller.getState() != Thread.State.WAITING && System.nanoTime() < deadline) {
+            Thread.sleep(1);
+        }
+        caller.interrupt();
+        caller.join(TimeUnit.SECONDS.toMillis(5));
+        assertFalse(caller.isAlive(), "the cancelled call must end");
+        CancellationException cancelled = assertInstanceOf(CancellationException.class, failure.get());
+        assertEquals("The call was cancelled", cancelled.getMessage());
+        assertInstanceOf(InterruptedException.class, cancelled.getCause());
+        assertTrue(flagged.get(), "the interrupt flag must stay set");
+    }
+
+    @Test
+    @Timeout(60)
+    @DisplayName("a call cancelled while it waits for a token raises the cancellation error")
+    void aCallCancelledWhileItWaitsForATokenRaisesTheCancellationError() throws Exception {
+        CountDownLatch entered = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        AtomicInteger requests = new AtomicInteger();
+        com.sun.net.httpserver.HttpServer endpoint = com.sun.net.httpserver.HttpServer.create(
+                new java.net.InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), 0), 0);
+        endpoint.createContext("/token", exchange -> {
+            requests.incrementAndGet();
+            entered.countDown();
+            try {
+                release.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            byte[] body = "{\"access_token\":\"tok\",\"expires_in\":3600}"
+                    .getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        endpoint.start();
+        try {
+            String url = "http://127.0.0.1:" + endpoint.getAddress().getPort() + "/token";
+            OAuth2TokenManager manager = new OAuth2TokenManager();
+            manager.setApiClient(new DefaultApiClient());
+            AtomicReference<String> token = new AtomicReference<>();
+            Thread first = new Thread(() -> token.set(manager.getAccessToken(url, new HashMap<>())));
+            first.start();
+            try {
+                /* The second call starts only once the endpoint holds the request of the first. */
+                assertTrue(entered.await(10, TimeUnit.SECONDS));
+                assertCancelledWhileItWaits(() -> manager.getAccessToken(url, new HashMap<>()), entered);
+            } finally {
+                release.countDown();
+            }
+            first.join(TimeUnit.SECONDS.toMillis(10));
+            assertEquals("tok", token.get());
+            assertEquals(1, requests.get());
+        } finally {
+            endpoint.stop(0);
+        }
+
+        CountDownLatch asked = new CountDownLatch(1);
+        OAuth2DeviceAuthorizationAuthenticator challenged = new OAuth2DeviceAuthorizationAuthenticator(
+                "https://api.example.com", "my-client", DEVICE_URL, TOKEN_URL, java.util.List.of("read"));
+        {{invokerPackage}}.auth.ChallengeResponder responder = challenged.challengeResponder();
+        challenged.setChallengeCallback((challenge, call, authServer) -> {
+            asked.countDown();
+            new CountDownLatch(1).await();
+            return null;
+        });
+        assertCancelledWhileItWaits(
+                () -> responder.answer(
+                        java.util.Objects.requireNonNull(
+                                {{invokerPackage}}.auth.ChallengeResponder.toAnswer("Bearer realm=\"r\"")),
+                        new {{invokerPackage}}.CallInfo("op", "GET", "/items", "http://localhost/items", "localhost"),
+                        new AuthServerClient(new DefaultApiClient()), 0),
+                asked);
+
+        CountDownLatch polling = new CountDownLatch(1);
+        OAuth2DeviceAuthorizationAuthenticator device = new OAuth2DeviceAuthorizationAuthenticator(
+                "https://api.example.com", "my-client", DEVICE_URL, TOKEN_URL, java.util.List.of("read"));
+        device.setApiClient(withClock(fakeClient("{\"access_token\":\"tok\"}"), new Clock() {
+            @Override
+            public Instant instant() {
+                return Instant.EPOCH;
+            }
+
+            @Override
+            public long nanoTime() {
+                return 0;
+            }
+
+            @Override
+            public void sleep(Duration duration) throws InterruptedException {
+                polling.countDown();
+                new CountDownLatch(1).await();
+            }
+        }));
+        assertCancelledWhileItWaits(
+                () -> device.pollForToken(new OAuth2DeviceAuthorizationAuthenticator.DeviceAuthorization(
+                        "dc", "UC-1", "https://auth.example.com/activate", null, 600L, 5L)),
+                polling);
+    }
 }

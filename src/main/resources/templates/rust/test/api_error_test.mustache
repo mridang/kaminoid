@@ -907,32 +907,27 @@ fn status_error_wrappers_display_the_wrapped_api_error() {
     }
 }
 
-/// The SKILLS.md error-handling example catches NotFound, Client and Server
-/// and then falls back to any other error, the same arms as the other SDKs.
+/// The SKILLS.md error-handling example has the five arms of the other SDKs, in their order:
+/// NotFound, client, server, any other API error, then the root error, which has no status.
 #[test]
-fn the_error_handling_example_ends_with_the_base_error_arm() {
+fn the_error_handling_example_has_five_arms_and_ends_with_the_root_error() {
     let skills = include_str!("../SKILLS.md");
-    for arm in [
-        "Err(Error::NotFound(e)) =>",
-        "Some(400..=499) => println!(\"Client error: {e}\"),",
-        "Some(500..=599) => println!(\"Server error: {e}\"),",
-        "_ => println!(\"Error: {e}\"),",
-    ] {
-        assert!(skills.contains(arm), "SKILLS.md error example must contain `{arm}`");
-    }
-    assert!(
-        !skills.contains("Err(Error::NetworkTimeout("),
-        "SKILLS.md error example must not add an arm the other SDKs lack"
-    );
-    assert!(
-        !skills.contains("successors("),
-        "the operation error is matched by variant, so SKILLS.md needs no source-chain walk"
-    );
     let section = &skills[skills.find("## Error Handling").expect("SKILLS.md has an error section")..];
     let example = section.split_once("```rust file\n").expect("the error section has a rust example").1;
     let example = example.split_once("```").expect("the example fence is closed").0;
-    let last_arm = example.lines().rfind(|line| line.trim_start().starts_with("Err(")).expect("the example has an error arm");
-    assert!(last_arm.trim_start().starts_with("Err(e) => match"), "the last arm is the base error arm, got: {last_arm}");
+
+    let labels = ["Not found: ", "Client error ", "Server error: ", "API error", "SDK error: "];
+    let mut places = Vec::new();
+    for label in labels {
+        assert_eq!(1, example.matches(label).count(), "the label `{label}` occurs once in: {example}");
+        places.push(example.find(label));
+    }
+    assert!(places.is_sorted(), "the arms are in order in: {example}");
+    let last_arm = example.lines().rfind(|line| line.contains("=>") && line.contains("println!"));
+    assert_eq!(Some("None => println!(\"SDK error: {e}\"),"), last_arm.map(str::trim));
+    for name in ["SerializationException", "OAuth2ServerException", "OAuth2TokenException"] {
+        assert!(!example.contains(name), "the example has no arm for {name}: {example}");
+    }
 }
 
 #[test]

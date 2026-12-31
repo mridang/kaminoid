@@ -533,6 +533,20 @@ Where: `errors/api_error.mustache`, `errors/schema_error.mustache`, `errors/root
 - A fence that calls an operation is an `async fn <operation>_or_report(client: &Client, <signatureArgs as typed arguments>)`, imports emitted only for what the first operation uses (its options struct, a model body, a server trait), because an unused import fails `-D warnings`. Constructor fences are `fn new_client() -> Result<Client, ConfigurationException>` (or `-> Client` when the authenticator cannot fail); no fence builds a model from nothing (the Models fence copies one with `clone`). The tests of the examples are in `test/metadata_test.mustache`, behind `generateExamples`.
 - `make examples` is `cargo build --examples`; `make examples-run` maps `API_BASE_URL` to `{envPrefix}_BASE_URL` with a placeholder `{envPrefix}_TOKEN` and runs `cargo run --example quickstart`. The spec runs both with `CARGO_BUILD_JOBS=2`.
 
+## How the shared failure and cancellation rules are realised
+
+- **CA file (D79, D420).** `validate_ca_pem` answers `no X.509 certificate found in a PEM block` for a file that has a `-----BEGIN ` marker and no certificate block, before the platform parser runs. A file with no marker keeps `no PEM blocks found`.
+- **Bytes (D1063).** A `format: byte` result counts an absent or empty Content-Type as JSON. A text media type gives the bytes of the text, never a base64 decode.
+- **A value that is not an object (D402).** `Expected a JSON object for <Model>, got <type>`, with no line and column. serde's derived struct visitor also reads a list by position, so `decode_path::Watched::visit_seq` refuses a list for a struct; `decode_failure_text` rewrites serde_json's text for a scalar, which would show the value; a union with a discriminator calls `require_object`. A null keeps the text of serde_json for a struct.
+- **Required property with a default (D59).** `RustFieldView.requiredSerdeDefault` gives it a serde default function, so a missing key takes the default and an explicit null is refused.
+- **List parameters (D47).** `object_serializer::stringify_items` refuses an item that is an object or a list, in every style and for cookies. Bytes, dates, enums and unions of scalars stay legal, because the check reads the wire form of the item.
+- **Two spellings of a header in one set (D21).** `api_client::in_name_order` applies each set in code unit order, so the spelling that sorts last wins. A `HashMap` has no order, so no other rule would be stable.
+- **An error stream that breaks (D202).** `ApiStreamResponse::read_bounded_checked` keeps the bytes that arrived and returns a cancellation as the error. The public `read_bounded` still ends quietly on both.
+- **Waiting for credentials (D202, D331).** Every `try_auth_headers` of a call runs under `default_api_client::cancellable` with the token of the call and `ApiClient::client_cancellation_token`. The wait for another call's discovery or token request is dropped, and that request goes on.
+- **Timeout text (D402).** `Request timed out after <n> ms`. A deadline is an instant and does not know its length, so `api_client::RequestOptions::timeout` carries the per-call timeout to the transport.
+- **Redirects (D70).** An empty Location is no Location, so the redirect response is returned.
+- **Forced by the language.** `None` for a required body does not compile, an enum of a union has no value outside its variants, and a JSON value holds no NaN, so the tests of those rules check the type or decode the wrong value.
+
 ## Streaming: binary responses (capability 1 of #114, D118 to D122)
 
 ### The transport returns an unread body

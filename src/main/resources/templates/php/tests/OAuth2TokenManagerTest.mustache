@@ -1878,3 +1878,28 @@ test('a token request body encodes non ascii form values in the utf character se
 
     expect($client->capturedRequests[0]['body'] ?? '')->toContain('client_secret=p%C3%A4ssword');
 });
+
+test('a call cancelled while it waits for a token raises the cancellation error', function (): void {
+    $server = RawServer::serve(<<<'PHP'
+        holdUntilGone($socket);
+        gone();
+        PHP);
+    $manager = cancellableTokenManager();
+    $token = new CancellationToken();
+    CancellationScope::cancelAfter($token, 300);
+    $started = microtime(true);
+    $caught = null;
+
+    try {
+        CancellationScope::run($token, static fn (): string => $manager->getAccessToken($server->url('/token'), ['grant_type' => 'client_credentials']));
+    } catch (\Throwable $e) {
+        $caught = $e;
+    }
+
+    expect(microtime(true) - $started)->toBeLessThan(5.0);
+    expect($caught)->toBeInstanceOf(CancelledException::class);
+    expect($caught)->not->toBeInstanceOf(\{{invokerPackage}}\Errors\{{rootErrorClassName}}::class);
+    expect($caught?->getMessage())->toBe('The call was cancelled');
+    expect($server->awaitClientGone())->toBeTrue();
+    expect($server->hits())->toBe(1);
+});

@@ -1006,6 +1006,9 @@ public class BetterRustCodegen extends AbstractBetterCodegen implements BarrelFi
         final String baseClassName = spec.baseClass();
         entry.put("isBasic", "BasicAuthenticator".equals(baseClassName) && claimFirstScheme("basic", spec));
         entry.put("isApiKey", "ApiKeyAuthenticator".equals(baseClassName) && claimFirstScheme("apikey", spec));
+        /* The header api key test reads the variable of the first scheme whose key is sent in a header. */
+        entry.put("apiKeyHeader", spec.kind() == SchemeKind.API_KEY && "header".equals(spec.keyIn())
+                && claimFirstScheme("apikey_header", spec));
         entry.put("bearerIdOnce", bearer && claimFirstScheme("bearer", spec));
         /* The scheme-independent env tests are rendered by every scheme, so only the first scheme names them. */
         entry.put("commonBhvOnce", claimFirstScheme("common_env", spec));
@@ -1043,7 +1046,7 @@ public class BetterRustCodegen extends AbstractBetterCodegen implements BarrelFi
                 "hasSchemeTests",
                 java.util.stream.Stream.of(
                                 "commonBhvOnce", "metadataUrlTest", "explicitWinsOnce", "explicitNotOverriddenOnce",
-                                "mixedOnce", "bearerIdOnce", "emptyVariableBhv", "isBasic", "isApiKey")
+                                "mixedOnce", "bearerIdOnce", "emptyVariableBhv", "isBasic", "isApiKey", "apiKeyHeader")
                         .anyMatch(key -> Boolean.TRUE.equals(entry.get(key))));
         if (spec.isPrimary()) {
             perSchemeAuthEntries.add(entry);

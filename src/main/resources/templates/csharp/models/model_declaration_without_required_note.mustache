@@ -11,7 +11,7 @@
 {{#vendorExtensions.cs.converterLines}}
 {{{.}}}
 {{/vendorExtensions.cs.converterLines}}
-public {{{vendorExtensions.cs.abstractModifier}}}record {{classname}}{{{vendorExtensions.cs.parentText}}}
+public {{{vendorExtensions.cs.abstractModifier}}}record {{classname}}{{{vendorExtensions.cs.parentText}}}{{{vendorExtensions.cs.decodeHookText}}}
 {
 {{#vendorExtensions.decided.when.discriminatedBase}}
 {{>allof_base_converter}}{{/vendorExtensions.decided.when.discriminatedBase}}{{#vendorExtensions.cs.baseConstructorLines}}
@@ -43,6 +43,9 @@ public {{{vendorExtensions.cs.abstractModifier}}}record {{classname}}{{{vendorEx
 {{#vars}}{{>decode_guard}}{{/vars}}    }
 
 {{/vendorExtensions.decided.when.discriminatedBase}}
+{{#vendorExtensions.cs.when.ownDeserialization}}
+{{>models/model_own_deserialization}}
+{{/vendorExtensions.cs.when.ownDeserialization}}
     /// <summary>Value-equality based on all declared fields{{#vendorExtensions.cs.openPropertyDocLines}}
     /// {{{.}}}{{/vendorExtensions.cs.openPropertyDocLines}}.</summary>
     public virtual bool Equals({{classname}}? other)

@@ -419,6 +419,9 @@ class TestTransportOptionsRepr:
         opts = TransportOptions.builder().cancellation_token(CancellationToken()).build()
 
         assert 'cancellation_token' not in repr(opts)
+        for printed in (repr(opts), repr(TransportOptions.builder().build())):
+            assert 'cancellation' not in printed.lower()
+            assert 'timeout' in printed
 
     @pytest.mark.parametrize(
         'name',

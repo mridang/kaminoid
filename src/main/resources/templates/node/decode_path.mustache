@@ -203,23 +203,26 @@ function render(path: readonly PathSegment[]): string {
   return text;
 }
 
+/** What the text of every decode failure starts with, once. */
+const DECODE_STEM = 'Failed to deserialize JSON: ';
+
 /**
  * The error a decoder raises for a failure: a {@link SerializationException} whose text ends with
  * the path of the value that failed. A failure of the whole value has no path and keeps its text.
  *
  * @param error the value that was thrown while decoding
- * @param stem what the text starts with when the error is not a {@link SerializationException}
  * @returns the error to throw
  */
-export function decodeFailure(error: unknown, stem = 'Failed to deserialize JSON: '): SerializationException {
+export function decodeFailure(error: unknown): SerializationException {
   const failure = typeof error === 'object' && error !== null ? failures.get(error) : undefined;
   const segments = failure?.segments ?? [];
   const own = error instanceof SerializationException;
-  if (own && segments.length === (failure?.written ?? 0)) {
+  const detail = error instanceof Error ? error.message : String(error);
+  const started = own && detail.startsWith(DECODE_STEM);
+  if (started && segments.length === (failure?.written ?? 0)) {
     return error;
   }
-  const detail = error instanceof Error ? error.message : String(error);
-  const text = own ? (failure?.text ?? detail) : stem + detail;
+  const text = failure?.text ?? (started ? detail : DECODE_STEM + detail);
   const cause = own ? error.cause : error instanceof Error ? error : undefined;
   if (segments.length === 0) {
     return new SerializationException(text, cause);

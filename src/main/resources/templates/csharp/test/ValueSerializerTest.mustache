@@ -1315,4 +1315,46 @@ public sealed class TestHueConverter : System.Text.Json.Serialization.JsonConver
 
         Assert.Equal("~a~", written);
     }
+
+    [Fact(DisplayName = "a list parameter that holds an object or a list is refused")]
+    public void AListParameterThatHoldsAnObjectOrAListIsRefused()
+    {
+        Dictionary<string, object> nested = new() { ["key"] = "value" };
+        (List<object> Value, string Index)[] lists =
+        [
+            (["plain", nested], "1"),
+            ([nested], "0"),
+            (["plain", new List<object> { "inner" }], "1"),
+        ];
+        (string Location, string Style, bool Explode)[] styles =
+        [
+            ("query", "form", true),
+            ("query", "form", false),
+            ("query", "spaceDelimited", false),
+            ("query", "pipeDelimited", false),
+            ("path", "simple", false),
+            ("path", "label", false),
+            ("path", "matrix", false),
+            ("header", "simple", false),
+        ];
+        foreach (var (value, index) in lists)
+        {
+            string expected = $"Parameter 'filter' has a nested value under '{index}', which cannot be written in this style";
+            foreach (var (location, style, explode) in styles)
+            {
+                var ex = Assert.Throws<SerializationException>(
+                    () => ValueSerializer.SerializeStyled("filter", value, location, "array", null, style, explode));
+                Assert.Equal(expected, ex.Message);
+            }
+            foreach (bool explode in new[] { true, false })
+            {
+                var cookie = Assert.Throws<SerializationException>(
+                    () => ValueSerializer.CookiePairs("filter", value, explode));
+                Assert.Equal(expected, cookie.Message);
+            }
+            var unstyled = Assert.Throws<SerializationException>(
+                () => ValueSerializer.SerializeStyled("filter", value, "query", "array", "csv", null, false));
+            Assert.Equal(expected, unstyled.Message);
+        }
+    }
 }

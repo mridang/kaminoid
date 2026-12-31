@@ -172,7 +172,7 @@ void main() {
           isA<SerializationException>().having(
             (e) => e.message,
             'message',
-            equals('Expected JSON object, got List<dynamic>'),
+            equals('Failed to deserialize JSON: Expected a JSON object for Category, got array'),
           ),
         ),
       );
@@ -900,7 +900,7 @@ void main() {
           isA<SerializationException>().having(
             (e) => e.message,
             'message',
-            equals('Expected JSON object, got String'),
+            equals('Failed to deserialize JSON: Expected a JSON object for Category, got string'),
           ),
         ),
       );

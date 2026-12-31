@@ -1060,6 +1060,13 @@ public class BaseApi: @unchecked Sendable {
                 throw failure
             }
         }
+        for (_, field) in Self.formFields(params.body) ?? [:] {
+            if let object = ValueSerializer.unwrapFormField(field).value as? ValueSerializer.ObjectParameter,
+                let failure = object.failure
+            {
+                throw failure
+            }
+        }
 
         /* Build query string */
         let queryString = Self.buildQueryString(queryParams)
@@ -1338,7 +1345,7 @@ public class BaseApi: @unchecked Sendable {
         }
 
         if response.statusCode < 200 || response.statusCode >= 300 {
-            let failed = await response.readBounded(maxBytes: Self.streamErrorBodyLimit)
+            let failed = try await response.readErrorBody(maxBytes: Self.streamErrorBodyLimit)
             throw ApiException.fromResponse(
                 statusCode: failed.statusCode,
                 headers: failed.headers,
@@ -1520,28 +1527,8 @@ public class BaseApi: @unchecked Sendable {
         let isJsonResponse = responseContentType.isEmpty || headerSelector.isJsonMime(responseContentType)
         var data: T? = nil
         do {
-            if type == Data.self && !isJsonResponse && !response.body.isEmpty {
-                /* Binary transport (`format: binary`, e.g. image/jpeg, octet-stream):
-                   the transport base64-encodes binary response bodies into the
-                   String `response.body`, so decode it back to the original bytes
-                   here (mirroring the other SDKs). Fall back to the raw utf8 bytes
-                   if the body isn't valid base64 (e.g. a server that wrote raw
-                   bytes), so we never lose the payload.
-
-                   A `format: byte` response carried as `application/json` is NOT
-                   handled here — it is a JSON string literal (`"dGVzdC1pbWFnZQ=="`)
-                   and must be JSON-parsed before base64-decoding. That case falls
-                   through to the JSON branch below, where Foundation's JSONDecoder
-                   decodes the quoted base64 string into `Data` automatically. */
-                data = (Data(base64Encoded: response.body) ?? response.body.data(using: .utf8) ?? Data()) as? T
-            } else if type == Data.self,
-                let first = response.body.drop(while: { $0.isWhitespace }).first,
-                first != "\""
-            {
-                /* A binary operation answered with a JSON document that is not a string (an object, an
-                   array, a number, true, false or null; content negotiation): the caller gets its raw
-                   bytes, never a decode error. */
-                data = Data(response.body.utf8) as? T
+            if type == Data.self {
+                data = try BaseApi.byteResult(of: response) as? T
             } else if !response.body.isEmpty {
                 /* Default to JSON when Content-Type is missing — matches the other
                    11 SDKs which all assume JSON for empty/missing Content-Type. Some
@@ -1607,7 +1594,7 @@ public class BaseApi: @unchecked Sendable {
         let (response, requestPath) = try await invokeAPIWithPath(params, run: run)
         let data: T?
         do {
-            data = response.body.isEmpty ? nil : try decode(BaseApi.byteValue(of: response))
+            data = response.body.isEmpty ? nil : try decode(response)
         } catch let error as SerializationException {
             throw error.withResponse(
                 statusCode: response.statusCode, headers: response.headers, body: response.body,
@@ -1621,15 +1608,41 @@ public class BaseApi: @unchecked Sendable {
         )
     }
 
-    /// The response with a binary body as the JSON string of a `format: byte` value, which decodes to
-    /// the bytes; the transport carries such a body as base64 text. Any other response is unchanged.
-    private static func byteValue(of response: ApiHttpResponse) -> ApiHttpResponse {
+    /// The bytes of a `format: byte` result, or nil for an empty body. Under a JSON or absent Content-Type
+    /// a body that starts with a quote is a JSON string of strict base64, and any other body, JSON or not, is
+    /// handed over as it arrived. A text body is its own UTF-8 bytes and is never read as base64. The transport
+    /// carries any other body as base64 text, which is turned back into the bytes the server sent.
+    static func byteResult(of response: ApiHttpResponse) throws -> Data? {
+        guard !response.body.isEmpty else { return nil }
         let contentType = response.headers.value(forName: "content-type") ?? ""
-        if contentType.isEmpty || HeaderSelector().isJsonMime(contentType) || isTextContentType(contentType) {
-            return response
+        if contentType.isEmpty || HeaderSelector().isJsonMime(contentType) {
+            guard response.body.first(where: { !$0.isWhitespace }) == "\"" else {
+                return Data(response.body.utf8)
+            }
+            return try ObjectSerializer.deserialize(response.body, as: Data.self)
         }
-        return ApiHttpResponse(
-            statusCode: response.statusCode, body: "\"\(response.body)\"", headers: response.headers)
+        if isTextContentType(contentType) {
+            return Data(response.body.utf8)
+        }
+        return Data(base64Encoded: response.body) ?? Data(response.body.utf8)
+    }
+
+    /// Decodes a body as the schema of the status that arrived; bytes follow ``byteResult(of:)``.
+    static func decodeBody<T: Decodable>(_ response: ApiHttpResponse, as type: T.Type) throws -> T? {
+        if type == Data.self {
+            return try byteResult(of: response) as? T
+        }
+        return try ObjectSerializer.deserialize(response.body, as: type)
+    }
+
+    /// Decodes the body of an undeclared success status as one of the declared schemas. Bytes match a JSON body
+    /// only when it is a JSON string, so that they never take the body of another schema.
+    static func decodeCandidate<T: Decodable>(_ response: ApiHttpResponse, as type: T.Type) throws -> T? {
+        let contentType = response.headers.value(forName: "content-type") ?? ""
+        if contentType.isEmpty || HeaderSelector().isJsonMime(contentType) {
+            return try ObjectSerializer.deserialize(response.body, as: type)
+        }
+        return try decodeBody(response, as: type)
     }
 
     /// Whether a response Content-Type is text-class: `text/*`,

@@ -290,12 +290,37 @@ class ComposedSchemaTest {
         }
 
         @Test
-        @DisplayName("serializing a union holding a value outside its variants fails with an error naming it")
-        fun serializingAUnionHoldingAValueOutsideItsVariantsFailsWithAnErrorNamingIt() {
-            val ex = assertThrowsExactly(kotlinx.serialization.SerializationException::class.java) {
+        @DisplayName("writing a union that holds none of its variants is refused naming the union")
+        fun writingAUnionThatHoldsNoneOfItsVariantsIsRefusedNamingTheUnion() {
+            val serializer = ObjectSerializer()
+            val medication = serializer.deserialize<Medication>("""{"drugName":"Aspirin","dosageMg":5}""")!!
+            val unknown = mapOf("unknown" to 1)
+            val rows = listOf<Pair<String, Any>>(
+                "PetFood" to PetFood(actualInstance = "raw"),
+                "PetFood" to PetFood(actualInstance = null),
+                "TreatmentChoice" to TreatmentChoice(actualInstance = true),
+                "TreatmentChoice" to TreatmentChoice(actualInstance = unknown),
+                "PetTreatment" to PetTreatment(actualInstance = true),
+                "PetTreatment" to PetTreatment(actualInstance = unknown),
+                "PetTreatment" to PetTreatment(matchedInstances = listOf(medication, true)),
+                "PetTreatment" to PetTreatment(matchedInstances = emptyList()),
+            )
+            for ((union, value) in rows) {
+                val text = "$union holds a value that is not one of its variants"
+                val ex = assertThrowsExactly({{invokerPackage}}.errors.SerializationException::class.java, { serializer.serialize(value) }, union)
+                assertTrue(ex.message!!.contains(text), ex.message)
+
+                val client = {{invokerPackage}}.CapturingApiClient()
+                val sent = assertThrowsExactly({{invokerPackage}}.errors.SerializationException::class.java, {
+                    runBlocking { {{invokerPackage}}.TestableApiWithClient(client, "http://localhost").call("POST", "/items", body = value) }
+                }, union)
+                assertTrue(sent.message!!.contains(text), sent.message)
+                assertEquals("", client.capturedUrl, "no request may be sent")
+            }
+            val nested = assertThrowsExactly(kotlinx.serialization.SerializationException::class.java) {
                 json.encodeToString(PetFood(actualInstance = "raw"))
             }
-            assertTrue(ex.message!!.contains("PetFood"), ex.message)
+            assertTrue(nested.message!!.contains("PetFood holds a value that is not one of its variants"), nested.message)
         }
 
         @Test

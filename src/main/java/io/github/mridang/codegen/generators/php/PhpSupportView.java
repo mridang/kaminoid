@@ -90,6 +90,7 @@ final class PhpSupportView {
         out.put("constrained", OptionalBlock.when(OptionalBlock.isSet(data.get("hasConstraintModels"))));
         out.put("unconstrained", OptionalBlock.when(!OptionalBlock.isSet(constrained)));
         out.put("servers", servers());
+        out.put("requiredBodies", requiredBody());
         return out;
     }
 
@@ -108,6 +109,32 @@ final class PhpSupportView {
         return operations == null ? List.of() : List.of(operations);
     }
 
+    /** The first operation of the document whose request body is required, or no row when there is none. */
+    private List<Map<String, Object>> requiredBody() {
+        final Object info = data.get("apiInfo");
+        final Object groups = info instanceof Map ? ((Map<?, ?>) info).get("apis") : null;
+        if (!(groups instanceof List)) {
+            return List.of();
+        }
+        for (final Object group : (List<?>) groups) {
+            final Object operations = ((Map<?, ?>) group).get("operations");
+            if (!(operations instanceof Map<?, ?> api) || !(api.get("operation") instanceof List<?> rows)) {
+                continue;
+            }
+            for (final Object row : rows) {
+                if (row instanceof CodegenOperation operation
+                        && operation.bodyParam != null
+                        && operation.bodyParam.required
+                        && !operation.bodyParam.isNullable) {
+                    return List.of(Map.of(
+                            "api", Objects.toString(api.get("classname"), ""),
+                            "operation", operation.operationId,
+                            "argument", operation.bodyParam.paramName));
+                }
+            }
+        }
+        return List.of();
+    }
 
     private static List<Map<String, Object>> scheme(@Nullable final Object scheme) {
         if (!(scheme instanceof Map)) {

@@ -253,6 +253,16 @@ loop csRepositories
 loop csGitHubRepositories
 template csharp/object_serializer.mustache
 loop csTupleTypes
+loop csOpenUnions
+loop csClosedModels
+loop defaulted
+loop defaults
+loop nulls
+loop csObjectModels
+loop csFirstNullBodies
+loop csLastDecimals
+loop vendorExtensions.cs.openUnions
+loop vendorExtensions.cs.nullBodyLines
 loop csJsonSets
 loop csJsonPatchValues
 loop items

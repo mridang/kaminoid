@@ -208,6 +208,11 @@ public class BaseApiTest {
         Map<String, String> capturedHeaders = Map.of();
         @Nullable Object capturedBody = null;
 
+        /** Returns the body of the last request, for the tests of the other packages. */
+        public @Nullable Object capturedBody() {
+            return capturedBody;
+        }
+
         @Override
         public ApiHttpResponse sendRequest(
                 String method, String url, Map<String, String> headers, @Nullable Object body) {
@@ -6202,25 +6207,6 @@ public class BaseApiTest {
     }
 
     @Test
-    @DisplayName("a header layer holding two spellings of one name always sends one header with the same value")
-    void aHeaderLayerHoldingTwoSpellingsOfOneNameAlwaysSendsOneHeaderWithTheSameValue() throws ApiException {
-        CapturingApiClient client = new CapturingApiClient();
-        TestableApi api = new TestableApi(client, "http://localhost");
-        Map<String, String> layer = new LinkedHashMap<>();
-        layer.put("authorization", "lower");
-        layer.put("Authorization", "upper");
-
-        for (int i = 0; i < 20; i++) {
-            api.call("GET", "/items", new HashMap<>(), layer, null,
-                    new String[] {"application/json"}, "application/json", null, null);
-
-            Map<String, String> sent = new HashMap<>(client.capturedHeaders);
-            sent.keySet().removeIf(name -> !name.equalsIgnoreCase("authorization"));
-            assertEquals(Map.of("Authorization", "upper"), sent);
-        }
-    }
-
-    @Test
     @DisplayName("the api key query wrapper joins its key with an ampersand when the path already has a query")
     void theApiKeyQueryWrapperJoinsItsKeyWithAnAmpersandWhenThePathAlreadyHasAQuery() throws ApiException {
         CapturingApiClient client = new CapturingApiClient();
@@ -6346,5 +6332,218 @@ public class BaseApiTest {
         callWith(client, null, body, "application/x-www-form-urlencoded");
 
         assertEquals("nickname=rex&subscribed=true", String.valueOf(client.capturedBody));
+    }
+
+    private static DefaultApiClientUnitTest.RawServer answering(String contentType, byte[] body)
+            throws java.io.IOException {
+        return DefaultApiClientUnitTest.RawServer.serve((self, socket, hit, head) -> {
+            String type = contentType == null ? "" : "Content-Type: " + contentType + "\r\n";
+            java.io.OutputStream out = socket.getOutputStream();
+            out.write(("HTTP/1.1 200 OK\r\n" + type + "Content-Length: " + body.length
+                    + "\r\nConnection: close\r\n\r\n").getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
+            out.write(body);
+            out.flush();
+        });
+    }
+
+    private static <T> @Nullable T fetch(String url, java.lang.reflect.Type returnType) {
+        return new TestableApi(url).<T>call(
+                "GET", "/items", new HashMap<>(), new HashMap<>(), null,
+                new String[] {"*/*"}, "application/json", returnType, null);
+    }
+
+    @Test
+    @DisplayName("a string result is the body text under every non-JSON media type")
+    void aStringResultIsTheBodyTextUnderEveryNonJsonMediaType() throws Exception {
+        for (String type : new String[] {
+                "text/plain", "TEXT/PLAIN", "Text/Plain; charset=UTF-8", "application/xml",
+                "application/vnd.sample+XML", "application/javascript", "application/x-javascript",
+                "application/octet-stream"}) {
+            try (var server = answering(type, "pong".getBytes(java.nio.charset.StandardCharsets.UTF_8))) {
+                assertEquals("pong", BaseApiTest.<String>fetch(server.url(""), String.class), type);
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("a byte result decodes only a JSON string and keeps any other body")
+    void aByteResultDecodesOnlyAJsonStringAndKeepsAnyOtherBody() throws Exception {
+        String[][] rows = {
+            {null, "\"aGk=\"", "hi"},
+            {"application/json", "\"aGk=\"", "hi"},
+            {"application/json", "[1,2,3]", "[1,2,3]"},
+            {"application/json", "plain text", "plain text"},
+            {null, "plain text", "plain text"},
+            {"text/plain", "aGk=", "aGk="},
+            {"application/octet-stream", "\u0000\u00ff\u0010", "\u0000\u00ff\u0010"},
+        };
+        for (String[] row : rows) {
+            try (var server = answering(row[0], row[1].getBytes(java.nio.charset.StandardCharsets.ISO_8859_1))) {
+                assertArrayEquals(
+                        row[2].getBytes(java.nio.charset.StandardCharsets.ISO_8859_1),
+                        BaseApiTest.<byte[]>fetch(server.url(""), byte[].class), row[0] + " | " + row[1]);
+            }
+        }
+        try (var server = answering("application/json",
+                "\"not base64!\"".getBytes(java.nio.charset.StandardCharsets.ISO_8859_1))) {
+            assertThrows(SerializationException.class, () -> fetch(server.url(""), byte[].class));
+        }
+    }
+
+    @Test
+    @DisplayName("a text body with an unknown charset is decoded as UTF-8 with replacement characters")
+    void aTextBodyWithAnUnknownCharsetIsDecodedAsUtf8WithReplacementCharacters() throws Exception {
+        String type = "text/plain; charset=x-unknown-8";
+        try (var server = answering(type, new byte[] {(byte) 0xE9, 0x74, (byte) 0xE9})) {
+            assertEquals("\uFFFDt\uFFFD", BaseApiTest.<String>fetch(server.url(""), String.class));
+        }
+        try (var server = answering(type, new byte[] {(byte) 0xC3, (byte) 0xA9})) {
+            assertEquals("\u00e9", BaseApiTest.<String>fetch(server.url(""), String.class));
+        }
+    }
+
+    @Test
+    @DisplayName("an error stream that breaks keeps its status and bytes and raises a cancellation")
+    void anErrorStreamThatBreaksKeepsItsStatusAndBytesAndRaisesACancellation() throws Exception {
+        for (boolean cancel : new boolean[] {false, true}) {
+            CancellationToken token = new CancellationToken();
+            var gone = new java.util.concurrent.CountDownLatch(1);
+            try (var server = DefaultApiClientUnitTest.RawServer.serve((self, socket, hit, head) -> {
+                java.io.OutputStream out = socket.getOutputStream();
+                out.write(String.join("\r\n", "HTTP/1.1 503 Test", "Content-Type: text/plain", "Content-Length: 100",
+                                "", "partial")
+                        .getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
+                out.flush();
+                if (cancel) {
+                    Thread.sleep(300);
+                    token.cancel();
+                    try {
+                        socket.getInputStream().read();
+                    } finally {
+                        gone.countDown();
+                    }
+                }
+            });
+                    DefaultApiClient client = new DefaultApiClient(
+                            TransportOptions.builder().maxRetries(0).cancellationToken(token).build())) {
+                TestableApi api = new TestableApi(client, server.url(""));
+                if (cancel) {
+                    var cancelled = assertThrows(
+                            java.util.concurrent.CancellationException.class, () -> api.stream("GET", "/items"));
+                    assertEquals("The call was cancelled", cancelled.getMessage());
+                    assertTrue(gone.await(10, java.util.concurrent.TimeUnit.SECONDS), "the connection is closed");
+                } else {
+                    var failed = assertThrowsExactly(
+                            {{invokerPackage}}.errors.ServiceUnavailableException.class,
+                            () -> api.stream("GET", "/items"));
+                    assertEquals(503, failed.getStatusCode());
+                    assertEquals("partial", failed.getResponseBody());
+                    assertEquals("text/plain",
+                            failed.getResponseHeaders().firstValue("content-type").orElse(null));
+                }
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("two spellings of one header name send one header with the last sorted value")
+    void twoSpellingsOfOneHeaderNameSendOneHeaderWithTheLastSortedValue() throws Exception {
+        for (int others : new int[] {0, 40}) {
+            for (boolean lowerFirst : new boolean[] {true, false}) {
+                Map<String, String> set = new LinkedHashMap<>();
+                set.put(lowerFirst ? "authorization" : "Authorization", lowerFirst ? "lower" : "upper");
+                set.put(lowerFirst ? "Authorization" : "authorization", lowerFirst ? "upper" : "lower");
+                for (int i = 1; i <= others; i++) {
+                    set.put(String.format(java.util.Locale.ROOT, "x-item-%02d", i), "v");
+                }
+                for (int i = 0; i < 20; i++) {
+                    CapturingApiClient perCall = new CapturingApiClient();
+                    new TestableApi(perCall, "http://localhost").call("GET", "/items", new HashMap<>(), set, null,
+                            new String[] {"application/json"}, "application/json", null, null);
+                    assertEquals(List.of("lower"), authorizationsOf(perCall.capturedHeaders));
+
+                    CapturingApiClient configured = new CapturingApiClient();
+                    new TestableApi(configured, new Configuration("http://localhost", set)).call(
+                            "GET", "/items", new HashMap<>(), new HashMap<>(), null,
+                            new String[] {"application/json"}, "application/json", null, null);
+                    assertEquals(List.of("lower"), authorizationsOf(configured.capturedHeaders));
+                }
+                try (var server = DefaultApiClientUnitTest.RawServer.serve(DefaultApiClientUnitTest::replyOk);
+                        DefaultApiClient client = new DefaultApiClient(
+                                TransportOptions.builder().defaultHeaders(set).build())) {
+                    for (int i = 0; i < 20; i++) {
+                        client.sendRequest("GET", server.url("/items"), Map.of(), null);
+                        assertEquals(List.of("lower"), server.heads.get(i).lines()
+                                .filter(line -> line.toLowerCase(java.util.Locale.ROOT).startsWith("authorization:"))
+                                .map(line -> line.substring("authorization:".length()).trim()).toList());
+                    }
+                }
+            }
+        }
+    }
+
+    private static List<String> authorizationsOf(Map<String, String> headers) {
+        return headers.entrySet().stream()
+                .filter(header -> header.getKey().equalsIgnoreCase("authorization"))
+                .map(Map.Entry::getValue).toList();
+    }
+
+    @Test
+    @DisplayName("the request method keeps null members and strings of its body as given")
+    void theRequestMethodKeepsNullMembersAndStringsOfItsBodyAsGiven() throws Exception {
+        Map<String, Object> inner = new LinkedHashMap<>();
+        inner.put("c", null);
+        inner.put("d", 1);
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("a", null);
+        body.put("b", inner);
+        body.put("e", java.util.Arrays.asList(null, 1));
+        body.put("f", "12");
+        String expected = "{\"a\":null,\"b\":{\"c\":null,\"d\":1},\"e\":[null,1],\"f\":\"12\"}";
+        List<String> bodies = new java.util.concurrent.CopyOnWriteArrayList<>();
+        try (var server = DefaultApiClientUnitTest.RawServer.serve((self, socket, hit, head) -> {
+            bodies.add(new String(
+                    socket.getInputStream().readNBytes(expected.length()), java.nio.charset.StandardCharsets.UTF_8));
+            DefaultApiClientUnitTest.replyOk(self, socket, hit, head);
+        });
+                var client = {{clientClassName}}.builder(server.url("")).build()) {
+            client.request("POST", "/items", null, null, body, null);
+
+            assertEquals(List.of(expected), bodies);
+            String head = server.heads.get(0).toLowerCase(java.util.Locale.ROOT);
+            assertTrue(head.contains("content-type: application/json\r\n"), head);
+            assertTrue(head.contains("content-length: " + expected.length() + "\r\n"), head);
+        }
+        assertEquals(expected, new ObjectSerializer().serialize(body));
+    }
+
+    @Test
+    @DisplayName("a null required request body is refused before anything is sent")
+    void aNullRequiredRequestBodyIsRefusedBeforeAnythingIsSent() throws Exception {
+        CapturingApiClient transport = new CapturingApiClient();
+        Configuration config = Configuration.builder().baseUrl("http://localhost").build();
+        for (java.lang.reflect.Field group : {{clientClassName}}.class.getFields()) {
+            if (!{{apiPackage}}.BaseApi.class.isAssignableFrom(group.getType())) {
+                continue;
+            }
+            for (java.lang.reflect.Method operation : group.getType().getDeclaredMethods()) {
+                Class<?>[] types = operation.getParameterTypes();
+                /* The shortest overload of an operation whose only argument is a generated model is its body. */
+                if (!java.lang.reflect.Modifier.isPublic(operation.getModifiers()) || types.length != 1
+                        || !types[0].getPackageName().equals("{{modelPackage}}") || types[0].isEnum()) {
+                    continue;
+                }
+                Object api = group.getType().getConstructor(ApiClient.class, Configuration.class)
+                        .newInstance(transport, config);
+                var refused = assertThrows(java.lang.reflect.InvocationTargetException.class,
+                        () -> operation.invoke(api, (Object) null));
+                assertInstanceOf(IllegalArgumentException.class, refused.getCause());
+                String message = String.valueOf(refused.getCause().getMessage());
+                assertTrue(message.matches("Missing the required parameter '\\w+' when calling "
+                        + group.getType().getSimpleName() + "\\.\\w+.*"), message);
+                assertEquals("", transport.capturedUrl);
+                return;
+            }
+        }
     }
 }

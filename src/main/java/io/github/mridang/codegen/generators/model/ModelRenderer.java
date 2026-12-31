@@ -799,7 +799,7 @@ public final class ModelRenderer {
         boolean absentable = !required || hasDefault;
         boolean obsolete = f.deprecated() && (!descriptor.obsoleteSkipsRequired() || absentable);
         boolean guarded = descriptor.guardsRequiredReferences() && f.presence() == Presence.REQUIRED
-                && !hasDefault && holdsReference(f.type());
+                && (!hasDefault || def != null) && holdsReference(f.type());
         ModelId enumModel = f.type() instanceof TypeNode.Ref
                 && graph.models().get(((TypeNode.Ref) f.type()).target()) instanceof EnumModel
                 ? ((TypeNode.Ref) f.type()).target() : null;

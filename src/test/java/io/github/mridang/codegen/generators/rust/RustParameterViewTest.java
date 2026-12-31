@@ -395,9 +395,10 @@ class RustParameterViewTest {
     @Test
     void anArrayPathValueHasItsItems() {
         parameter.paramName = "ids";
+        parameter.vendorExtensions.put("wireLiteral", "id-list");
         assertEquals(List.of(), view().pathItemsLines());
         parameter.isArray = true;
-        assertEquals(List.of("let items: Vec<String> = ids.iter().map(|i| object_serializer::to_path_value(i)).collect();"),
+        assertEquals(List.of("let items: Vec<String> = object_serializer::stringify_items(\"id-list\", &ids)?;"),
                 view().pathItemsLines());
     }
 
@@ -411,13 +412,14 @@ class RustParameterViewTest {
     @Test
     void anArrayQueryValueAndOptionHaveTheirItems() {
         parameter.paramName = "ids";
+        parameter.vendorExtensions.put("wireLiteral", "id-list");
         assertEquals(List.of(), view().valueItemsLines());
         assertEquals(List.of(), view().optionItemsLines());
         assertEquals(List.of(), view().absentObjectPairsLines());
         parameter.isArray = true;
-        assertEquals(List.of("let items: Vec<String> = val.iter().map(object_serializer::stringify).collect();"),
+        assertEquals(List.of("let items: Vec<String> = object_serializer::stringify_items(\"id-list\", val)?;"),
                 view().valueItemsLines());
-        assertEquals(List.of("let items: Vec<String> = opts.ids.iter().map(object_serializer::stringify).collect();"),
+        assertEquals(List.of("let items: Vec<String> = object_serializer::stringify_items(\"id-list\", &opts.ids)?;"),
                 view().optionItemsLines());
         assertEquals(List.of("let object_pairs: Option<Vec<(String, String)>> = None;"), view().absentObjectPairsLines());
     }

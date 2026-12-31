@@ -97,8 +97,9 @@ final class DsAwareObjectNormalizer extends AbstractObjectNormalizer
             /* json_decode reads an object whose keys are 0, 1, ... as a list too, which only a model
              * with such a property, or one that keeps undeclared properties, can hold. */
             if ($data !== [] && array_is_list($data) && !self::readsNumericKeys($type)) {
-                throw new \InvalidArgumentException('Expected a JSON object, got array');
+                throw new \InvalidArgumentException(\{{invokerPackage}}\ObjectSerializer::notAnObject($type, $data));
             }
+            \{{invokerPackage}}\ObjectSerializer::refuseNullForDefaults($data, $type);
             $data = \{{invokerPackage}}\ObjectSerializer::readDateFields($data, $type);
         }
 
@@ -436,9 +437,13 @@ final class DsAwareObjectNormalizer extends AbstractObjectNormalizer
         if ($innerType === 'object' && is_array($item)) {
             return \{{invokerPackage}}\ObjectSerializer::toFreeFormObject($item);
         }
+        /* A nested list or map is a container, so a null in it is refused. */
+        if ($innerIsContainer && $item === null) {
+            throw new \InvalidArgumentException("Null is not a valid '$innerType' element");
+        }
         /* A model is a JSON object, so any other value than null stops here. */
         if ($innerType !== null && $item !== null && str_starts_with($innerType, '{{modelPackage}}\\') && class_exists($innerType)) {
-            throw new \InvalidArgumentException(sprintf('Expected a JSON object, got %s', get_debug_type($item)));
+            throw new \InvalidArgumentException(\{{invokerPackage}}\ObjectSerializer::notAnObject($innerType, $item));
         }
         $matches = match ($innerType) {
             'string' => is_string($item),

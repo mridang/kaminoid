@@ -68,6 +68,17 @@ class HeaderSelector {
 bool hasHeader(Map<String, String> headers, String name) =>
     headers.keys.any((key) => key.toLowerCase() == name.toLowerCase());
 
+/// Applies one set of [headers] to [target]. The names of the set go in
+/// ascending ordinal order, and each replaces every spelling of its name that
+/// [target] already holds, so two spellings of one name send one header whose
+/// value is the one that sorts last, the same in every run.
+void applyHeaderSet(Map<String, String> target, Map<String, String> headers) {
+  for (final name in headers.keys.toList()..sort()) {
+    target.removeWhere((key, _) => key.toLowerCase() == name.toLowerCase());
+    target[name] = headers[name]!;
+  }
+}
+
 /// The [headers] without those that [names] lists, in any case.
 Map<String, String> withoutHeaders(
     Map<String, String> headers, List<String> names) {

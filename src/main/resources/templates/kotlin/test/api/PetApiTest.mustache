@@ -382,6 +382,18 @@ class PetApiTest {
             assertEquals(0, requests)
         }
 
+        @Test
+        @DisplayName("a null required request body is refused before anything is sent")
+        fun aNullRequiredRequestBodyIsRefusedBeforeAnythingIsSent() {
+            val client = CapturingApiClient()
+            val api = PetApi(client, Configuration.builder().baseUrl("http://localhost").build())
+
+            val ex = assertThrows(IllegalArgumentException::class.java) { runBlocking { api.addPet(forceNull()) } }
+
+            assertTrue(ex.message.orEmpty().startsWith("Missing the required parameter 'pet' when calling PetApi.addPet"), ex.message)
+            assertEquals("", client.capturedUrl, "no request may be sent")
+        }
+
 
         @Test
         @DisplayName("the error of a refused operation call decodes its body into the requested type")

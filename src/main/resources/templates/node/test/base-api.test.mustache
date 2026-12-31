@@ -27,6 +27,7 @@ import { ConflictException } from '../src/errors/conflict-exception{{importFileE
 import { UnprocessableEntityException } from '../src/errors/unprocessable-entity-exception{{importFileExtension}}';
 import { UnsupportedMediaTypeException } from '../src/errors/unsupported-media-type-exception{{importFileExtension}}';
 import { TooManyRequestsException } from '../src/errors/too-many-requests-exception{{importFileExtension}}';
+import { ServiceUnavailableException } from '../src/errors/service-unavailable-exception{{importFileExtension}}';
 import { InternalServerErrorException } from '../src/errors/internal-server-error-exception{{importFileExtension}}';
 import type { ApiClient, RequestOptions, SendRequestOptions } from '../src/api-client{{importFileExtension}}';
 import type { ApiHttpResponse } from '../src/api-http-response{{importFileExtension}}';
@@ -841,6 +842,25 @@ describe('BaseApi', () => {
       await testable.call('GET', '/items', {}, {}, null, ['application/json'], 'application/json', null);
 
       expect(seen.filter((entry) => entry.url === 'https://api.example.com/items')).toHaveLength(2);
+    });
+
+    test('the injected clock is honoured when it moves while a request is in flight', async () => {
+      const clock = new FakeClock();
+      let advance = 1_500;
+      const moving = (async (_input: unknown, init?: RequestInit): Promise<Response> => {
+        clock.advance(advance);
+        init?.signal?.throwIfAborted();
+        return new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }) as typeof fetch;
+      const client = new DefaultApiClient(TransportOptions.builder().fetch(moving).build(), clock);
+      const call = () => new TestableApi(client, new Configuration({ baseUrl: 'https://api.example.com' })).callForResult(
+        'GET', '/items', {}, {}, null, ['application/json'], 'application/json', null, undefined, { timeout: 1_000, maxRetries: 0 });
+
+      const late = await call().catch((e: unknown) => e);
+      expect(late).toBeInstanceOf(NetworkTimeoutException);
+      expect((late as Error).message).toBe('Request timed out after 1000 ms');
+      advance = 900;
+      await expect(call()).resolves.toBeDefined();
     });
 
     test('the replay after a 401 is part of the same call and keeps its retries', async () => {
@@ -5195,4 +5215,244 @@ describe('BaseApi over HTTP/2', () => {
     await stream.close();
     await client.close();
   }, 30000);
+});
+
+/** Runs `body` against a loopback server that answers with `handler`. */
+async function withLoopback(handler: http.RequestListener, body: (base: string) => Promise<void>): Promise<void> {
+  const loopback = http.createServer(handler);
+  await new Promise<void>((resolve) => loopback.listen(0, '127.0.0.1', resolve));
+  try {
+    await body(`http://127.0.0.1:${(loopback.address() as net.AddressInfo).port}`);
+  } finally {
+    loopback.closeAllConnections();
+    await new Promise<void>((resolve) => loopback.close(() => resolve()));
+  }
+}
+
+describe('BaseApi over a loopback server', () => {
+  /* Reads one body through the real transport; the header is left out when `contentType` is null. */
+  const read = async <T>(
+    contentType: string | null,
+    body: string | Uint8Array,
+    returnKind: 'string' | 'byte',
+    decode: (json: unknown) => T
+  ): Promise<T | void> => {
+    let value: T | void = undefined;
+    await withLoopback(
+      (_request, response) => {
+        response.writeHead(200, contentType === null ? {} : { 'Content-Type': contentType });
+        response.end(body);
+      },
+      async (base) => {
+        const client = new DefaultApiClient(TransportOptions.builder().maxRetries(0).build());
+        try {
+          value = await new TestableApi(client, new Configuration({ baseUrl: base })).call<T>(
+            'GET', '/items', {}, {}, null, ['*/*'], 'application/json', decode, null, returnKind);
+        } finally {
+          await client.close();
+        }
+      }
+    );
+    return value;
+  };
+
+  test('a string result is the body text under every non-JSON media type', async () => {
+    for (const contentType of [
+      'text/plain',
+      'TEXT/PLAIN',
+      'Text/Plain; charset=UTF-8',
+      'application/xml',
+      'application/vnd.sample+XML',
+      'application/javascript',
+      'application/x-javascript',
+      'application/octet-stream'
+    ]) {
+      expect([contentType, await read(contentType, 'pong', 'string', (json) => json as string)]).toEqual([contentType, 'pong']);
+    }
+  });
+
+  test('a text body with an unknown charset is decoded as UTF-8 with replacement characters', async () => {
+    const text = (bytes: number[]) =>
+      read('text/plain; charset=x-unknown-8', new Uint8Array(bytes), 'string', (json) => json as string);
+    expect(await text([0xe9, 0x74, 0xe9])).toBe('\ufffdt\ufffd');
+    expect(await text([0xc3, 0xa9])).toBe('\u00e9');
+  });
+
+  test('a byte result decodes only a JSON string and keeps any other body', async () => {
+    const bytes = (contentType: string | null, body: string | Uint8Array) =>
+      read(contentType, body, 'byte', (json) => ObjectSerializer.decodeBase64(json as string));
+    const utf8 = (text: string): Uint8Array => new TextEncoder().encode(text);
+    const rows: Array<[string | null, string | Uint8Array, Uint8Array]> = [
+      [null, '"aGk="', utf8('hi')],
+      ['application/json', '"aGk="', utf8('hi')],
+      ['application/json', '[1,2,3]', utf8('[1,2,3]')],
+      ['application/json', 'plain text', utf8('plain text')],
+      [null, 'plain text', utf8('plain text')],
+      ['text/plain', 'aGk=', utf8('aGk=')],
+      ['application/octet-stream', new Uint8Array([0x00, 0xff, 0x10]), new Uint8Array([0x00, 0xff, 0x10])]
+    ];
+    for (const [contentType, body, expected] of rows) {
+      expect([...((await bytes(contentType, body)) as Uint8Array)]).toEqual([...expected]);
+    }
+    await expect(bytes('application/json', '"not base64!"')).rejects.toBeInstanceOf(SerializationException);
+  });
+
+  test('an error stream that breaks keeps its status and bytes and raises a cancellation', async () => {
+    const streamOf = (client: DefaultApiClient, base: string, signal?: AbortSignal) =>
+      new TestableApi(client, new Configuration({ baseUrl: base }))
+        .streamed(['GET', '/items/blob', {}, {}, null, ['text/plain'], 'application/json', null, false, 'readBlob', signal ? { signal } : {}])
+        .catch((e: unknown) => e);
+    const head = { 'Content-Type': 'text/plain', 'Content-Length': '100', 'X-Reply': 'yes' };
+
+    await withLoopback(
+      (_request, response) => {
+        response.writeHead(503, head);
+        /* A fetch body drops the bytes it holds when it breaks, so they are given time to be read. */
+        response.write('partial', () => setTimeout(() => response.destroy(), 100));
+      },
+      async (base) => {
+        const client = new DefaultApiClient(TransportOptions.builder().maxRetries(0).build());
+        const broken = await streamOf(client, base);
+        expect(broken).toBeInstanceOf(ServiceUnavailableException);
+        expect((broken as ApiException).statusCode).toBe(503);
+        expect((broken as ApiException).responseBody).toBe('partial');
+        expect((broken as ApiException).responseHeaders!.get('x-reply')).toBe('yes');
+        await client.close();
+      }
+    );
+
+    for (const source of ['call', 'client'] as const) {
+      const controller = new AbortController();
+      let closed!: () => void;
+      const gone = new Promise<void>((resolve) => {
+        closed = resolve;
+      });
+      await withLoopback(
+        (_request, response) => {
+          response.on('close', closed);
+          response.writeHead(503, head);
+          /* Lets the call reach the read of the error body, which is what the cancellation must end. */
+          response.write('partial', () => setTimeout(() => controller.abort(), 100));
+        },
+        async (base) => {
+          const options = TransportOptions.builder().maxRetries(0);
+          const client = new DefaultApiClient((source === 'client' ? options.cancellationToken(controller.signal) : options).build());
+          const cancelled = await streamOf(client, base, source === 'call' ? controller.signal : undefined);
+          expect(cancelled).not.toBeInstanceOf(ApiException);
+          expect((cancelled as Error).name).toBe('AbortError');
+          await gone;
+          await client.close();
+        }
+      );
+    }
+  });
+
+  test('a call cancelled while it waits for a token raises the cancellation error', async () => {
+    let asked!: () => void;
+    const arrived = new Promise<void>((resolve) => {
+      asked = resolve;
+    });
+    let answer!: () => void;
+    let tokens = 0;
+    await withLoopback(
+      (request, response) => {
+        response.setHeader('Content-Type', 'application/json');
+        if (request.url !== '/token') {
+          response.end(JSON.stringify(request.headers.authorization));
+          return;
+        }
+        tokens += 1;
+        answer = () => response.end('{"access_token":"held","token_type":"Bearer","expires_in":3600}');
+        asked();
+      },
+      async (base) => {
+        const client = new DefaultApiClient(TransportOptions.builder().maxRetries(0).build());
+        const oauth = new OAuth2ClientCredentialsAuthenticator(base, 'client-id', 'client-secret', `${base}/token`, []);
+        oauth.setApiClient(client);
+        const testable = new TestableApi(client, new Configuration({ baseUrl: base }), oauth);
+        const send = (requestOptions?: RequestOptions) =>
+          testable.callForResult('GET', '/items', {}, {}, null, ['application/json'], 'application/json',
+            (json) => json as string, undefined, requestOptions);
+        const holder = send();
+        await arrived;
+        const controller = new AbortController();
+        const waiting = send({ signal: controller.signal }).catch((e: unknown) => e);
+        await new Promise((resolve) => setImmediate(resolve));
+        const started = performance.now();
+        controller.abort();
+        const error = await waiting;
+        expect(performance.now() - started).toBeLessThan(5000);
+        expect((error as Error).name).toBe('AbortError');
+        expect(error).not.toBeInstanceOf({{rootErrorClassName}});
+        answer();
+        expect((await holder).data).toBe('Bearer held');
+        expect(tokens).toBe(1);
+        await client.close();
+      }
+    );
+  });
+});
+
+describe('BaseApi request text', () => {
+  test('a URI in a parameter or form field keeps its exact text', async () => {
+    const rows: Array<[string, string]> = [
+      ['https://example.com', 'https%3A%2F%2Fexample.com'],
+      ['http://Example.COM:80/Path', 'http%3A%2F%2FExample.COM%3A80%2FPath'],
+      ['https://example.com/%7euser', 'https%3A%2F%2Fexample.com%2F%257euser']
+    ];
+    for (const [link, encoded] of rows) {
+      const capturing = new CapturingApiClient();
+      const testable = new TestableApi(capturing, new Configuration({ baseUrl: 'https://api.example.com' }));
+      await testable.call(
+        'POST',
+        '/items',
+        { link: ValueSerializer.serializeStyled('link', link, 'query', 'string', null, 'form', true) },
+        { 'X-Link': ValueSerializer.serializeStyled('X-Link', link, 'header', 'string', null, 'simple', false) as string },
+        { link },
+        ['application/json'],
+        'application/x-www-form-urlencoded',
+        null
+      );
+      expect(capturing.capturedUrl).toBe(`https://api.example.com/items?link=${encoded}`);
+      expect(capturing.capturedHeaders['X-Link']).toBe(link);
+      expect(capturing.capturedBody).toBe(`link=${encoded}`);
+    }
+  });
+
+  test('two spellings of one header name send one header with the last sorted value', async () => {
+    const seen: Array<Record<string, string>> = [];
+    const recording = (async (_input: unknown, init?: RequestInit): Promise<Response> => {
+      seen.push({ ...((init?.headers ?? {}) as Record<string, string>) });
+      return new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }) as typeof fetch;
+    const others = Object.fromEntries(
+      Array.from({ length: 40 }, (_, index) => [`x-item-${String(index + 1).padStart(2, '0')}`, String(index + 1)])
+    );
+    const sets: Array<Record<string, string>> = [
+      { authorization: 'lower', Authorization: 'upper' },
+      { Authorization: 'upper', authorization: 'lower' },
+      { ...others, authorization: 'lower', Authorization: 'upper' }
+    ];
+    for (const headers of sets) {
+      for (const place of ['call', 'configuration', 'transport'] as const) {
+        const options = TransportOptions.builder().fetch(recording).maxRetries(0);
+        const client = new DefaultApiClient((place === 'transport' ? options.defaultHeaders(headers) : options).build());
+        const testable = new TestableApi(
+          client,
+          new Configuration({ baseUrl: 'https://api.example.com', ...(place === 'configuration' ? { defaultHeaders: headers } : {}) })
+        );
+        seen.length = 0;
+        for (let call = 0; call < 20; call++) {
+          await testable.callForResult('GET', '/items', {}, {}, null, ['application/json'], 'application/json', null, null,
+            place === 'call' ? { headers } : {});
+        }
+        expect(seen).toHaveLength(20);
+        for (const sent of seen) {
+          const values = Object.entries(sent).filter(([name]) => name.toLowerCase() === 'authorization').map(([, value]) => value);
+          expect([place, values]).toEqual([place, ['lower']]);
+        }
+        await client.close();
+      }
+    }
+  });
 });

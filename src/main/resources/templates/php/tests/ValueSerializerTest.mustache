@@ -10,8 +10,6 @@ use {{invokerPackage}}\Test\SerializerProbe;
 use {{invokerPackage}}\Test\WireValueProbeEnum;
 use {{invokerPackage}}\ExplodedFields;
 use {{invokerPackage}}\ValueSerializer;
-use {{modelPackage}}\Category;
-use {{modelPackage}}\Swatch;
 
 // -- path location --
 
@@ -136,7 +134,7 @@ test('array joins with tab for tsv', function (): void {
 
 test('an array joins with pipe for pipes', function (): void {
     expect(ValueSerializer::serializeStyled('colors', ['blue', 'black'], 'query', 'array', 'pipes', 'pipeDelimited', false))->toBe('blue|black');
-    expect(ValueSerializer::serializeStyled('colors', [Swatch::BLUE, Swatch::GREEN], 'query', 'array', 'pipes', 'pipeDelimited', false))->toBe('blue|green');
+    expect(ValueSerializer::serializeStyled('colors', [WireValueProbeEnum::Open, WireValueProbeEnum::Shut], 'query', 'array', 'pipes', 'pipeDelimited', false))->toBe('open-wire|shut-wire');
     expect(ValueSerializer::serialize(['a', 'b', 'c'], 'query', 'array', 'pipes'))->toBe('a|b|c');
 });
 
@@ -146,7 +144,7 @@ test('an array returns a list for multi', function (): void {
 });
 
 test('an array of enum values in the multi format returns a list of the wire values', function (): void {
-    expect(ValueSerializer::serialize([Swatch::BLUE, Swatch::GREEN], 'query', 'array', 'multi'))->toBe(['blue', 'green']);
+    expect(ValueSerializer::serialize([WireValueProbeEnum::Open, WireValueProbeEnum::Shut], 'query', 'array', 'multi'))->toBe(['open-wire', 'shut-wire']);
 });
 
 test('empty array returns empty string for csv', function (): void {
@@ -305,7 +303,7 @@ test('a form array with explode true returns a list', function (): void {
 });
 
 test('an array of enum values in form style joins the wire values with commas', function (): void {
-    expect(ValueSerializer::serializeStyled('colors', [Swatch::BLUE, Swatch::GREEN], 'query', 'array', null, 'form', false))->toBe('blue,green');
+    expect(ValueSerializer::serializeStyled('colors', [WireValueProbeEnum::Open, WireValueProbeEnum::Shut], 'query', 'array', null, 'form', false))->toBe('open-wire,shut-wire');
 });
 
 test('form scalar with explode true returns string not list', function (): void {
@@ -880,10 +878,49 @@ test('deep object pairs follow declaration order for a model and ascending key o
 });
 
 test('a deep object parameter built from a model writes each property under its own name in brackets', function (): void {
-    $result = ValueSerializer::serializeDeepObject('filter', new Category(3, 'Dogs'));
+    $result = ValueSerializer::serializeDeepObject('filter', new SerializerProbe('Beagle', 3));
 
-    expect($result['filter[id]'])->toBe('3');
-    expect($result['filter[name]'])->toBe('Dogs');
+    expect($result['filter[breed]'])->toBe('Beagle');
+    expect($result['filter[min_age]'])->toBe('3');
 });
 
+test('a list parameter that holds an object or a list is refused', function (): void {
+    $lists = [
+        ['1', ['plain', ['key' => 'value']]],
+        ['0', [['key' => 'value']]],
+        ['1', ['plain', ['inner']]],
+    ];
+    $styles = [
+        ['query', 'form', true],
+        ['query', 'form', false],
+        ['query', 'spaceDelimited', false],
+        ['query', 'pipeDelimited', false],
+        ['path', 'simple', false],
+        ['path', 'label', false],
+        ['path', 'matrix', false],
+        ['header', 'simple', false],
+        ['cookie', 'form', true],
+    ];
+    foreach ($lists as [$index, $list]) {
+        $refused = static function (\Exception $e) use ($index): void {
+            expect($e::class)->toBe(\{{invokerPackage}}\Errors\SerializationException::class);
+            expect($e->getMessage())
+                ->toBe("Parameter 'filter' has a nested value under '$index', which cannot be written in this style");
+        };
+        foreach ([$list, new \Ds\Vector($list)] as $value) {
+            foreach ($styles as [$location, $style, $explode]) {
+                expect(fn (): mixed => ValueSerializer::serializeStyled('filter', $value, $location, 'array', null, $style, $explode))
+                    ->toThrow($refused);
+            }
+            /* The writers that take no style. */
+            expect(fn (): mixed => ValueSerializer::serializeStyled('filter', $value, 'query', 'array', 'multi', null, false))
+                ->toThrow($refused);
+            expect(fn (): mixed => ValueSerializer::cookiePairs('filter', $value, true))->toThrow($refused);
+        }
+    }
+
+    /* A date, an enum and a string are scalars and stay legal. */
+    expect(ValueSerializer::serializeStyled('filter', [new \DateTimeImmutable('2024-01-15T10:00:00Z'), 'b'], 'query', 'date[]', null, 'form', false))
+        ->toBe('2024-01-15,b');
+});
 }

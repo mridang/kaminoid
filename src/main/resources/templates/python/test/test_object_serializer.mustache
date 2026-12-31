@@ -3,17 +3,19 @@ import datetime
 import ipaddress
 import json
 import warnings
-from typing import Any, List, Optional, cast
+from collections.abc import Iterator
+from typing import Any, Dict, List, Optional, Tuple, cast, get_args
 from decimal import Decimal
 import pytest
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 from {{packageName}}.api.base_api import BaseApi, _ApiCall
 from {{packageName}}.api_http_response import ApiHttpResponse, ResponseHeaders
 from {{packageName}}.configuration import Configuration
 from {{packageName}}.secret_string import SecretString
 from {{packageName}}.errors import {{rootErrorClassName}}
 from {{packageName}}.errors import SerializationException
-from {{packageName}}.object_serializer import ObjectSerializer, as_model
+from {{packageName}}.object_serializer import ObjectSerializer, _is_union, as_model
+import {{modelPackage}}
 from {{modelPackage}}.car import Car
 from {{modelPackage}}.pet import PetDict
 from {{modelPackage}}.pet_food import PetFood
@@ -34,6 +36,18 @@ from {{modelPackage}}.tag import Tag
 
 
 class TestNullArrayElementAndEnumValues:
+    def test_a_null_list_or_map_inside_another_list_or_map_is_refused(self) -> None:
+        for text, target in (
+            ('{"outer":null}', 'Dict[str, Dict[str, StrictStr]]'),
+            ('{"outer":null}', 'Dict[str, List[StrictStr]]'),
+            ('[["a"],null]', 'List[List[StrictStr]]'),
+            ('[{"a":"b"},null]', 'List[Dict[str, StrictStr]]'),
+        ):
+            with pytest.raises(SerializationException, match='^Failed to deserialize JSON: '):
+                ObjectSerializer().deserialize(text, target)
+        assert ObjectSerializer().deserialize('{"outer":{}}', 'Dict[str, Dict[str, StrictStr]]') == {'outer': {}}
+        assert ObjectSerializer().deserialize('[[]]', 'List[List[StrictStr]]') == [[]]
+
     def test_an_array_where_a_nested_model_is_expected_raises_a_serialization_error(self) -> None:
         with pytest.raises(SerializationException, match='Category') as raised:
             ObjectSerializer().deserialize('{"name":"x","photoUrls":[],"category":[1,2]}', 'Pet')
@@ -514,7 +528,7 @@ class TestDecodeFailurePath:
     @pytest.mark.parametrize(
         ('payload', 'type_name', 'end'),
         [
-            pytest.param('5', 'Tag', 'https://errors.pydantic.dev/', id='a scalar where a model is expected'),
+            pytest.param('5', 'Tag', 'Expected a JSON object for Tag, got number', id='a scalar where a model is expected'),
             pytest.param('{}', 'List[Tag]', 'https://errors.pydantic.dev/', id='an object where a list is expected'),
             pytest.param('[1]', 'uuid.UUID', '[1] is not a UUID', id='a list where a uuid is expected'),
             pytest.param('[1, 2', 'Tag', "Expecting ',' delimiter: line 1 column 6 (char 5)", id='text that is not JSON'),
@@ -2102,6 +2116,23 @@ class TestNanInfinityRejection:
         with pytest.raises(SerializationException, match='finite JSON number'):
             ObjectSerializer().serialize(Pet(name='Fido', photoUrls=set(), weightKg=Decimal('Infinity')))
 
+        numbers: List[Any] = [float('nan'), float('inf'), float('-inf'), Decimal('NaN'), Decimal('Infinity')]
+        for number in numbers:
+            places: List[Any] = [
+                {'value': number}, [1, number], {'outer': {'inner': number}}, {'values': {number}}
+            ]
+            for name, model, sample in TestEveryGeneratedModel._models():
+                built = ObjectSerializer().deserialize(json.dumps(sample), name)
+                for attribute, field in model.model_fields.items():
+                    if attribute == 'additional_properties':
+                        places.append(built.copy_with(additional_properties={'extra': number}))
+                    elif field.annotation in (Any, Optional[Any]):
+                        places.append(built.copy_with(**{attribute: number}))
+                        places.append(built.copy_with(**{attribute: {'inner': [number]}}))
+            for place in places:
+                with pytest.raises(SerializationException, match='^Failed to serialize object to JSON: '):
+                    ObjectSerializer().serialize(place)
+
     def test_a_serialize_failure_carries_the_canonical_prefix_and_names_the_detail(self) -> None:
         import math
         with pytest.raises(SerializationException) as exc_info:
@@ -2376,6 +2407,22 @@ class TestTimeFormat:
     def test_a_malformed_time_of_day_string_is_refused_with_a_serialization_error(self) -> None:
         with pytest.raises(SerializationException):
             ObjectSerializer().deserialize('{"cutoff":"not a time"}', 'EdgeCases')
+        serializer = ObjectSerializer()
+        malformed = ('not a time', '99:99:99', '12:30', '24:00:01', '12:60:00', '')
+        for text in malformed:
+            with pytest.raises(SerializationException, match='^Failed to deserialize JSON: '):
+                serializer.deserialize(json.dumps(text), 'datetime.time')
+        assert serializer.deserialize('"12:30:45"', 'datetime.time') == datetime.time(12, 30, 45)
+        assert serializer.deserialize('"12:30:45.123"', 'datetime.time') == datetime.time(12, 30, 45, 123000)
+        for name, model, sample in TestEveryGeneratedModel._models():
+            for field in model.model_fields.values():
+                if field.alias not in sample or datetime.time not in (field.annotation, *get_args(field.annotation)):
+                    continue
+                for text in malformed:
+                    with pytest.raises(SerializationException, match='^Failed to deserialize JSON: '):
+                        serializer.deserialize(json.dumps({**sample, field.alias: text}), name)
+                for text in ('12:30:45', '12:30:45.123'):
+                    serializer.deserialize(json.dumps({**sample, field.alias: text}), name)
 
     def test_a_time_of_day_round_trips_through_its_string_form_to_the_same_time(self) -> None:
         parsed = ObjectSerializer()._deserialize('14:25:00', 'datetime.time')
@@ -3864,6 +3911,69 @@ class TestRoundTrip:
                 first = serializer.deserialize(text, name)
                 second = serializer.deserialize(serializer.serialize(first), name)
                 assert first == second, f'{name} {text}'
+
+
+class TestEveryGeneratedModel:
+    """Rules of the wire that hold for each model of the document, read from its sample documents."""
+
+    @staticmethod
+    def _models() -> Iterator[Tuple[str, Any, Dict[str, Any]]]:
+        """The name, the class and the fullest sample object of every generated object model."""
+        samples: dict[str, list[str]] = json.loads(base64.b64decode(_ROUND_TRIP_SAMPLES))
+        for name in _ROUND_TRIP_MODELS:
+            model = getattr({{modelPackage}}, name, None)
+            if not isinstance(model, type) or not issubclass(model, BaseModel) or _is_union(model):
+                continue
+            objects = [json.loads(text) for text in samples[name]]
+            yield name, model, max(objects, key=len)
+
+    def test_an_explicit_null_for_a_required_property_with_a_default_is_refused(self) -> None:
+        serializer = ObjectSerializer()
+        for name, model, sample in self._models():
+            for attribute, declared in model.model_fields.items():
+                wire = declared.alias
+                if wire not in sample or declared.is_required() or type(None) in get_args(declared.annotation):
+                    continue
+                with pytest.raises(SerializationException) as refused:
+                    serializer.deserialize(json.dumps({**sample, wire: None}), name)
+                assert str(refused.value).startswith('Failed to deserialize JSON: '), f'{name}.{wire}'
+
+                absent = {key: value for key, value in sample.items() if key != wire}
+                decoded = serializer.deserialize(json.dumps(absent), name)
+                assert getattr(decoded, attribute) == declared.get_default(call_default_factory=True), f'{name}.{wire}'
+
+    def test_a_json_value_that_is_not_an_object_is_refused_for_a_model(self) -> None:
+        unions = [
+            (name, model)
+            for name, model in vars({{modelPackage}}).items()
+            if isinstance(model, type) and _is_union(model) and hasattr(model, 'get_discriminator_value')
+        ]
+        for name in [name for name, _, _ in self._models()] + [name for name, _ in unions]:
+            for text, found in (('[1,2]', 'array'), ('"text"', 'string'), ('12', 'number'), ('true', 'boolean')):
+                with pytest.raises(SerializationException) as refused:
+                    ObjectSerializer().deserialize(text, name)
+                assert str(refused.value) == (
+                    f'Failed to deserialize JSON: Expected a JSON object for {name}, got {found}'
+                )
+
+    def test_a_property_written_as_null_keeps_its_declared_place_in_the_json(self) -> None:
+        serializer = ObjectSerializer()
+        for name, model, sample in self._models():
+            if 'get_discriminator_value' in vars(model):
+                # A base type decodes into the subtype its discriminator names, and each subtype is checked itself.
+                continue
+            declared = [field.alias for key, field in model.model_fields.items() if key != 'additional_properties']
+            decoded = serializer.deserialize(json.dumps({key: sample[key] for key in sample if key in declared}), name)
+            extra = {'additional_properties': {'extra': 1}} if 'additional_properties' in model.model_fields else {}
+            for attribute, field in model.model_fields.items():
+                if field.alias is None or field.alias == declared[-1]:
+                    continue
+                text = serializer.serialize(decoded.copy_with(**{attribute: None}, **extra))
+                written = json.loads(text)
+                if field.alias not in written or written[field.alias] is not None:
+                    continue
+                order = [key for key in declared if key in written] + list(extra and ['extra'])
+                assert list(written) == order, f'{name}.{field.alias}: {text}'
 
 
 def test_a_union_value_in_a_list_and_a_union_default_serialise_to_the_branch_wire_value() -> None:

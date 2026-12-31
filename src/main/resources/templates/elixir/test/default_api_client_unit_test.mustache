@@ -452,6 +452,17 @@ defmodule {{moduleName}}.DefaultApiClientUnitTest do
       end
 
     assert error.message == "Request timed out after 300 ms"
+
+    # The timers of the HTTP library are as long as the timeout, so one of them can end the call first.
+    adapter = fn request -> {request, %Req.TransportError{reason: :timeout}} end
+    client = {{moduleName}}.DefaultApiClient.new({{moduleName}}.TransportOptions.new(timeout: 300, req_options: [adapter: adapter]))
+
+    error =
+      assert_raise {{moduleName}}.Errors.NetworkTimeoutException, fn ->
+        {{moduleName}}.DefaultApiClient.send_request(client, :get, "http://custom.invalid/silent", %{}, nil)
+      end
+
+    assert error.message == "Request timed out after 300 ms"
   end
 
   test "the default client exposes the retry limit and timeout of its transport options" do
@@ -860,12 +871,21 @@ defmodule {{moduleName}}.DefaultApiClientUnitTest do
 
 
   test "a decoded body drops the Content-Encoding and Content-Length headers" do
-    base_url = start_server(200, "text/plain", :zlib.gzip("decoded"), [{"Content-Encoding", "gzip"}])
+    encoded = :zlib.gzip(~s({"ok":true}))
+    base_url = start_server(200, "application/json", encoded, [{"Content-Encoding", "gzip"}])
     client = {{moduleName}}.DefaultApiClient.new()
     response = {{moduleName}}.DefaultApiClient.send_request(client, :get, "#{base_url}/gzip", %{}, nil)
-    assert response.body == "decoded"
-    assert {{moduleName}}.ResponseHeaders.get(response.headers, "content-encoding") == nil
-    assert {{moduleName}}.ResponseHeaders.get(response.headers, "content-length") == nil
+    assert response.body == ~s({"ok":true})
+
+    stream_url = start_server(200, "application/json", encoded, [{"Content-Encoding", "gzip"}])
+    streamed = {{moduleName}}.DefaultApiClient.send_streaming(client, :get, "#{stream_url}/gzip", %{}, nil)
+    assert Enum.join(streamed.body) == ~s({"ok":true})
+
+    for headers <- [response.headers, streamed.headers] do
+      assert {{moduleName}}.ResponseHeaders.get(headers, "content-encoding") == nil
+      assert {{moduleName}}.ResponseHeaders.get(headers, "content-length") == nil
+      assert {{moduleName}}.ResponseHeaders.get(headers, "content-type") == "application/json"
+    end
   end
 
   test "decompresses a valid gzip encoded response body" do
@@ -1931,25 +1951,51 @@ defmodule {{moduleName}}.DefaultApiClientUnitTest do
     refute {{moduleName}}.Errors.{{rootErrorClassName}}.{{errorPrefixSnake}}_error?(err)
   end
 
+  # The error of a client whose CA file has these contents, and the path of that file.
+  defp ca_file_error(contents) do
+    path = Path.join(System.tmp_dir!(), "refused-ca-#{System.unique_integer([:positive])}.pem")
+    File.write!(path, contents)
+    on_exit(fn -> File.rm(path) end)
+
+    error =
+      assert_raise ArgumentError, fn ->
+        {{moduleName}}.DefaultApiClient.new({{moduleName}}.TransportOptions.new(ca_cert_path: path))
+      end
+
+    refute {{moduleName}}.Errors.{{rootErrorClassName}}.{{errorPrefixSnake}}_error?(error)
+    {error.message, "failed to parse CA certificate from #{inspect(path)}: "}
+  end
+
+  defp certificate_block(body), do: "-----BEGIN CERTIFICATE-----\n#{body}\n-----END CERTIFICATE-----\n"
+
   test "a malformed ca certificate block is rejected when the client is built" do
-    # Content that is not DER, DER that is not an X.509 certificate, and a block with no END line.
+    valid = File.read!(System.fetch_env!("CA_CERT_PATH"))
+    damaged = certificate_block("aGVsbG8=")
+
+    # Text that is not base64, content that is not DER, DER that is not an X.509 certificate, a block with no
+    # END line, and a good block beside a damaged one in either order.
     for contents <- [
-          "-----BEGIN CERTIFICATE-----\naGVsbG8=\n-----END CERTIFICATE-----\n",
-          "-----BEGIN CERTIFICATE-----\nMAA=\n-----END CERTIFICATE-----\n",
-          "-----BEGIN CERTIFICATE-----\nMIIB\n"
+          certificate_block("!!!not base64!!!"),
+          damaged,
+          certificate_block("MAA="),
+          "-----BEGIN CERTIFICATE-----\nMIIB\n",
+          valid <> damaged,
+          damaged <> valid
         ] do
-      path = Path.join(System.tmp_dir!(), "malformed-ca-#{System.unique_integer([:positive])}.pem")
-      File.write!(path, contents)
-      on_exit(fn -> File.rm(path) end)
-
-      err =
-        assert_raise ArgumentError, fn ->
-          {{moduleName}}.DefaultApiClient.new({{moduleName}}.TransportOptions.new(ca_cert_path: path))
-        end
-
-      assert err.message =~ "failed to parse CA certificate from #{inspect(path)}"
-      refute {{moduleName}}.Errors.{{rootErrorClassName}}.{{errorPrefixSnake}}_error?(err)
+      {message, start} = ca_file_error(contents)
+      assert String.starts_with?(message, start)
+      reason = String.replace_prefix(message, start, "")
+      assert String.trim(reason) != ""
+      assert reason != "no PEM blocks found", contents
     end
+
+    {message, start} = ca_file_error("not a certificate")
+    assert message == start <> "no PEM blocks found"
+  end
+
+  test "a CA certificate file that holds only a private key is refused" do
+    {message, start} = ca_file_error("-----BEGIN " <> "PRIVATE KEY-----\naGVsbG8=\n-----END PRIVATE KEY-----\n")
+    assert message == start <> "no X.509 certificate found in a PEM block"
   end
 
   # A server that answers with a complete header block promising 100 body bytes,
@@ -2199,6 +2245,44 @@ defmodule {{moduleName}}.DefaultApiClientUnitTest do
     :gen_tcp.close(socket)
   end
 
+
+  test "the injected clock is honoured when it moves while a request is in flight" do
+    start_supervised!(%{id: FakeClock, start: {FakeClock, :start, []}})
+
+    server =
+      __MODULE__.RawServer.start(fn server, socket, _hit, _head ->
+        __MODULE__.RawServer.hold(server)
+        __MODULE__.RawServer.head(socket, 200, ["Content-Length: 2"])
+        __MODULE__.RawServer.body(socket, "ok")
+      end)
+
+    transport = {{moduleName}}.TransportOptions.new(timeout: 60_000, max_retries: 0, clock: FakeClock)
+    client = DefaultApiClient.new(transport)
+    token = {{moduleName}}.CancellationToken.new()
+
+    task =
+      Task.async(fn ->
+        try do
+          DefaultApiClient.send_request(client, :get, __MODULE__.RawServer.url(server, "/items"), %{}, nil, cancellation_token: token)
+        rescue
+          error -> error
+        end
+      end)
+
+    wait_for_hits(server)
+    started = System.monotonic_time(:millisecond)
+
+    # Half the budget passes on the fake clock while the request is in flight: still not timed out.
+    :ok = FakeClock.advance(30_000)
+    assert Task.yield(task, 100) == nil, "the call ended before the clock passed its timeout"
+
+    # The rest of the budget passes on the fake clock: the call now ends on its timeout.
+    :ok = FakeClock.advance(30_000)
+    assert %{{moduleName}}.Errors.NetworkTimeoutException{} = Task.await(task, 5_000)
+    assert System.monotonic_time(:millisecond) - started < 5_000, "the 60 second budget ended on the wall clock"
+
+    __MODULE__.RawServer.release(server)
+  end
 
   test "a call that finishes before the clock passes its timeout is not cancelled" do
     start_supervised!(%{id: FakeClock, start: {FakeClock, :start, []}})
@@ -3592,17 +3676,11 @@ defmodule {{moduleName}}.DefaultApiClientUnitTest do
     wait_for_hits(server)
     assert Task.yield(task, 100) == nil, "the headers were waited for before the clock passed the deadline"
 
-    error =
-      Enum.find_value(1..500, fn _attempt ->
-        FakeClock.advance(60_000)
+    :ok = FakeClock.advance(60_000)
 
-        case Task.yield(task, 10) do
-          {:ok, reply} -> reply
-          nil -> nil
-        end
-      end)
-
-    assert %{{moduleName}}.Errors.NetworkTimeoutException{status_code: 0} = error
+    assert %{{moduleName}}.Errors.NetworkTimeoutException{status_code: 0} = error = Task.await(task, 5_000)
+    assert error.message == "Request timed out after 60000 ms"
+    assert __MODULE__.RawServer.hits(server) == 1
     assert System.monotonic_time(:millisecond) - started < 5_000, "the 60 second budget ended on the fake clock, not on the wall clock"
   end
 
@@ -3857,6 +3935,144 @@ defmodule {{moduleName}}.DefaultApiClientUnitTest do
     __MODULE__.RawServer.release(server)
   end
 
+  test "a gzip body of several members is decoded to the content of all" do
+    first = :zlib.gzip("first ")
+    second = :zlib.gzip("second")
+    <<magic, rest::binary>> = second
+
+    # In one piece, parted between the members, and parted after the first byte of the second member.
+    for pieces <- [[first <> second], [first, second], [first <> <<magic>>, rest]] do
+      server = gzip_server(pieces)
+      url = __MODULE__.RawServer.url(server, "/file")
+
+      assert DefaultApiClient.send_request(stream_client([]), :get, url, %{}, nil).body == "first second"
+      assert DefaultApiClient.send_request(stream_client(max_response_bytes: 1000), :get, url, %{}, nil).body == "first second"
+      assert server |> stream_from("/file") |> Map.fetch!(:body) |> Enum.join() == "first second"
+    end
+
+    # The limit counts the members together.
+    error =
+      assert_raise {{moduleName}}.Errors.ResponseTooLargeException, fn ->
+        url = __MODULE__.RawServer.url(gzip_server([first <> second]), "/file")
+        DefaultApiClient.send_request(stream_client(max_response_bytes: 8), :get, url, %{}, nil)
+      end
+
+    assert error.status_code == 200
+
+    # What follows the last member and is no member is ignored; a member cut short is an error.
+    whole = first <> second
+
+    for rest <- [<<0, 0, 0, 0>>, <<0x1F>>, "text " <> <<0x1F, 0x8B>> <> " text"] do
+      server = gzip_server([whole <> rest])
+      url = __MODULE__.RawServer.url(server, "/file")
+      assert DefaultApiClient.send_request(stream_client([]), :get, url, %{}, nil).body == "first second"
+      assert server |> stream_from("/file") |> Map.fetch!(:body) |> Enum.join() == "first second"
+    end
+
+    cut = binary_part(whole, 0, byte_size(whole) - 3)
+
+    assert_raise {{moduleName}}.Errors.ApiException, fn ->
+      DefaultApiClient.send_request(stream_client([]), :get, __MODULE__.RawServer.url(gzip_server([cut]), "/file"), %{}, nil)
+    end
+
+    # Stored blocks keep the content as it is, so the magic bytes are in the middle of this one member.
+    content = :binary.copy(<<0x1F, 0x8B, 0, 1, 2, 3>>, 20_000)
+    zstream = :zlib.open()
+    :ok = :zlib.deflateInit(zstream, :none, :deflated, 31, 8, :default)
+    encoded = zstream |> :zlib.deflate(content, :finish) |> IO.iodata_to_binary()
+    :ok = :zlib.close(zstream)
+
+    server = gzip_server([encoded])
+    response = DefaultApiClient.send_request(stream_client([]), :get, __MODULE__.RawServer.url(server, "/file"), %{}, nil)
+    assert response.body == String.replace_invalid(content)
+    assert server |> stream_from("/file") |> Map.fetch!(:body) |> Enum.join() == content
+  end
+
+  # Answers every request with a gzip body written in these pieces.
+  defp gzip_server(pieces) do
+    __MODULE__.RawServer.start(fn _server, socket, _hit, _head ->
+      length = pieces |> Enum.map(&byte_size/1) |> Enum.sum()
+      :ok = :inet.setopts(socket, nodelay: true)
+      __MODULE__.RawServer.head(socket, 200, ["Content-Type: text/plain", "Content-Encoding: gzip", "Content-Length: #{length}"])
+
+      for piece <- pieces do
+        __MODULE__.RawServer.body(socket, piece)
+        Process.sleep(50)
+      end
+    end)
+  end
+
+  test "a stalled TLS handshake fails at the call timeout and not earlier" do
+    test_pid = self()
+
+    {:ok, listen} = :gen_tcp.listen(0, [:binary, packet: :raw, active: false, reuseaddr: true])
+    {:ok, port} = :inet.port(listen)
+    spawn_link(fn -> accept_silently(listen, test_pid) end)
+
+    client = DefaultApiClient.new({{moduleName}}.TransportOptions.new(timeout: 12_000, max_retries: 0))
+    started = System.monotonic_time(:millisecond)
+
+    error =
+      assert_raise {{moduleName}}.Errors.NetworkTimeoutException, fn ->
+        DefaultApiClient.send_request(client, :get, "https://127.0.0.1:#{port}/items", %{}, nil)
+      end
+
+    elapsed = System.monotonic_time(:millisecond) - started
+    assert error.status_code == 0
+    assert error.message == "Request timed out after 12000 ms"
+    assert elapsed >= 12_000
+    assert elapsed < 20_000
+    assert_received :connected
+    refute_received :connected
+  end
+
+  # Accepts every connection, reads what comes and never writes.
+  defp accept_silently(listen, test_pid) do
+    {:ok, socket} = :gen_tcp.accept(listen)
+    send(test_pid, :connected)
+    reader = spawn(fn -> read_silently(socket) end)
+    :ok = :gen_tcp.controlling_process(socket, reader)
+    accept_silently(listen, test_pid)
+  end
+
+  defp read_silently(socket) do
+    case :gen_tcp.recv(socket, 0) do
+      {:ok, _data} -> read_silently(socket)
+      {:error, _reason} -> :ok
+    end
+  end
+
+  test "a configured proxy is used on its default port whatever no_proxy says" do
+    for {proxy, address} <- [
+          {"http://proxy.invalid", "proxy.invalid:80"},
+          {"https://proxy.invalid", "proxy.invalid:443"},
+          {"http://user:pass@proxy.invalid", "proxy.invalid:80"},
+          {"http://[::1]", "[::1]:80"},
+          {"http://proxy.invalid:3128", "proxy.invalid:3128"}
+        ] do
+      assert DefaultApiClient.proxy_address(proxy) == address
+    end
+
+    for name <- ["no_proxy", "NO_PROXY"] do
+      held = System.get_env(name)
+      System.put_env(name, "127.0.0.1,localhost")
+      on_exit(fn -> if held, do: System.put_env(name, held), else: System.delete_env(name) end)
+    end
+
+    answer = fn _server, socket, _hit, _head ->
+      __MODULE__.RawServer.head(socket, 200, ["Content-Length: 2"])
+      __MODULE__.RawServer.body(socket, "ok")
+    end
+
+    target = __MODULE__.RawServer.start(answer)
+    proxy = __MODULE__.RawServer.start(answer)
+    client = stream_client(proxy: __MODULE__.RawServer.url(proxy, ""))
+
+    assert DefaultApiClient.send_request(client, :get, __MODULE__.RawServer.url(target, "/items"), %{}, nil).status_code == 200
+    assert __MODULE__.RawServer.hits(proxy) == 1
+    assert __MODULE__.RawServer.hits(target) == 0
+  end
+
   test "a corrupt compressed stream raises an API error with the real status and is not retried" do
     server =
       __MODULE__.RawServer.start(fn _server, socket, _hit, _head ->
@@ -4003,7 +4219,10 @@ defmodule {{moduleName}}.DefaultApiClientUnitTest do
   test "an unknown charset label has no registered encoding" do
     body = <<0xE9, ?t, 0xE9>>
 
-    assert DefaultApiClient.decode_text_body(body, "text/plain; charset=x-klingon-8") == body
+    # The label names no encoding, so the body is read as UTF-8, and so is one that is not valid in its own.
+    assert DefaultApiClient.decode_text_body(body, "text/plain; charset=x-klingon-8") == "\uFFFDt\uFFFD"
+    assert DefaultApiClient.decode_text_body(body, "text/plain; charset=us-ascii") == "\uFFFDt\uFFFD"
+    assert DefaultApiClient.decode_text_body(body, "text/plain; charset=utf-16be") == "\uFFFDt\uFFFD"
   end
 
   test "a missing or invalid ca certificate file is refused when the client is built" do

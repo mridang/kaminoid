@@ -1031,6 +1031,9 @@ class TestTlsVerificationEnforced:
         )
         client = DefaultApiClient(transport)
 
+        # The same server under a name it is certified for: only the address differs below.
+        assert client.send_request("GET", chasm_https_url + "/test/echo", {}, None).status_code == 200
+
         with pytest.raises(NetworkException) as excinfo:
             client.send_request(
                 "GET", self._address_url(chasm_https_url) + "/test/echo", {}, None
@@ -1330,34 +1333,3 @@ class TestDefaultHeadersAndUnusableRedirects:
         again = client.send_request('GET', chasm_http_url + '/test/echo', {}, None)
         assert json.loads(again.body)['headers']['x-default'] == 'api-secret'
 
-    def test_a_redirect_whose_location_is_absent_empty_or_unparseable_comes_back_as_the_redirect_response(self) -> None:
-        class _Resp:
-            def __init__(self, status: int, headers: dict[str, str]) -> None:
-                self.status = status
-                self.headers = headers
-
-            def read(self) -> bytes:
-                return b''
-
-            def release_conn(self) -> None:
-                return None
-
-        class _Pool:
-            headers = HTTPHeaderDict()
-
-            def __init__(self, location_headers: dict[str, str]) -> None:
-                self.location_headers = location_headers
-                self.calls = 0
-
-            def request(self, method: str, url: str, **kwargs: Any) -> Any:
-                self.calls += 1
-                return _Resp(302, self.location_headers)
-
-        for location_headers in ({}, {'location': ''}, {'location': 'http://[bad'}):
-            pool = _Pool(location_headers)
-            transport = TransportOptions.builder().follow_redirects(True).build()
-            response = DefaultApiClient(transport, pool_manager=pool).send_request(
-                'GET', 'https://example.com/start', {}, None
-            )
-            assert response.status_code == 302
-            assert pool.calls == 1

@@ -359,6 +359,21 @@ void main() {
       expect(api.getPetPhoto, isA<Future<ByteStream> Function(Never, Never, Never)>());
     });
 
+    test('a null required request body is refused before anything is sent', () async {
+      final server = await RawServer.serve((self, socket, hit, head) => rawReply(socket, 200));
+      addTearDown(server.close);
+      final api = PetApi(
+        apiClient: DefaultApiClient(),
+        config: ConfigurationBuilder().baseUrl(server.url('')).build(),
+      );
+
+      /* Null safety refuses the call at compile time, so the type of the
+       * operation is what is checked: its body parameter takes no null. */
+      expect(api.addPet, isA<Future<Pet> Function(Pet, AddPetOptions?)>());
+      expect(api.addPet, isNot(isA<Future<Pet> Function(Pet?, AddPetOptions?)>()));
+      expect(server.hits, equals(0));
+    });
+
     test('a body that cannot be serialized is refused before sending and the error never quotes its values', () async {
       final client = _RequestUrlRecordingClient();
       final api = PetApi(

@@ -363,9 +363,10 @@ pub fn deserialize<T: DeserializeOwned + 'static>(data: &[u8]) -> Result<Option<
             return deserialize_last_duplicate_wins(stripped);
         }
         Err(e) => {
+            let text = decode_failure_text(&e);
             let path = if is_well_formed(stripped) { path } else { String::new() };
             return Err(SerializationException::new(
-                format!("Failed to deserialize JSON: {e}"),
+                format!("Failed to deserialize JSON: {text}"),
                 Some(Box::new(e)),
             )
             .at(&path));
@@ -379,6 +380,56 @@ pub fn deserialize<T: DeserializeOwned + 'static>(data: &[u8]) -> Result<Option<
             SerializationException::new(format!("Failed to deserialize JSON: {e}"), None).at(&path)
         })?;
     Ok(Some(value))
+}
+
+/// The text for a value of another JSON type where a model is expected. It names the type and
+/// never shows the value (D402).
+pub(crate) fn expected_object(model: &str, found: &str) -> String {
+    format!("Expected a JSON object for {model}, got {found}")
+}
+
+/// Refuses a value that is not an object where the union `model` is expected.
+pub(crate) fn require_object(value: &serde_json::Value, model: &str) -> Result<(), String> {
+    let found = match value {
+        serde_json::Value::Object(_) => return Ok(()),
+        serde_json::Value::Array(_) => "array",
+        serde_json::Value::String(_) => "string",
+        serde_json::Value::Number(_) => "number",
+        serde_json::Value::Bool(_) => "boolean",
+        serde_json::Value::Null => "null",
+    };
+    Err(expected_object(model, found))
+}
+
+/// The text of a failed decode. serde_json refuses a scalar where a struct is expected with a
+/// text that shows the value, so that text is replaced by the one of [`expected_object`], which
+/// has no line and column. A null keeps the text of serde_json.
+fn decode_failure_text(error: &serde_json::Error) -> String {
+    let message = error.to_string();
+    let bare = match message.rfind(" at line ") {
+        Some(at) if error.line() > 0 => &message[..at],
+        _ => message.as_str(),
+    };
+    if bare.starts_with("Expected a JSON object for ") {
+        return bare.to_string();
+    }
+    let refused = bare.strip_prefix("invalid type: ").and_then(|text| text.rsplit_once(", expected struct "));
+    let Some((found, model)) = refused else {
+        return message;
+    };
+    for (start, kind) in [
+        ("string", "string"),
+        ("integer", "number"),
+        ("floating point", "number"),
+        ("number", "number"),
+        ("boolean", "boolean"),
+        ("sequence", "array"),
+    ] {
+        if found.starts_with(start) {
+            return expected_object(model, kind);
+        }
+    }
+    message
 }
 
 /// Whether the whole of `data` is one JSON text. A decode stops at its first
@@ -408,7 +459,10 @@ fn deserialize_last_duplicate_wins<T: DeserializeOwned>(
     deserializer.end().map_err(to_error)?;
     let (decoded, path) =
         decode_path::tracking(|| <T as serde::de::Deserialize>::deserialize(Tracked::new(tree)));
-    decoded.map(Some).map_err(|e| to_error(e).at(&path))
+    decoded.map(Some).map_err(|e| {
+        SerializationException::new(format!("Failed to deserialize JSON: {}", decode_failure_text(&e)), Some(Box::new(e)))
+            .at(&path)
+    })
 }
 
 /// Expands a deepObject query parameter into its `(param_name[key], value)`
@@ -1446,6 +1500,35 @@ pub fn scalar_override<T: 'static>(value: &T) -> Option<String> {
         return Some(decimal.to_string());
     }
     any.downcast_ref::<chrono::NaiveTime>().map(format_time)
+}
+
+/// The text of every item of a list parameter, in order. An item that is an
+/// object or a list has no meaning in any parameter style, so it is refused
+/// before anything is sent, naming the parameter and the zero-based index (D47).
+pub fn stringify_items<T: Serialize + 'static>(
+    param_name: &str,
+    items: &[T],
+) -> Result<Vec<String>, SerializationException> {
+    items
+        .iter()
+        .enumerate()
+        .map(|(index, item)| {
+            let nested = scalar_override(item).is_none()
+                && matches!(
+                    serde_json::to_value(item),
+                    Ok(serde_json::Value::Object(_) | serde_json::Value::Array(_))
+                );
+            if nested {
+                return Err(SerializationException::new(
+                    format!(
+                        "Parameter '{param_name}' has a nested value under '{index}', which cannot be written in this style"
+                    ),
+                    None,
+                ));
+            }
+            Ok(stringify(item))
+        })
+        .collect()
 }
 
 /// Converts a single scalar value to its string representation.
@@ -2576,9 +2659,19 @@ mod tests {
     {{#decided.clientWhen.generateTests}}
     #[test]
     fn serializing_a_non_finite_number_raises_a_serialization_error() {
-        for value in [f64::INFINITY, f64::NEG_INFINITY] {
-            let values = std::collections::HashMap::from([("val", value)]);
-            assert!(object_serializer::serialize(&values).is_err(), "{value}");
+        use std::collections::HashMap;
+        /* A float has no hash, so no set holds one, and a decimal and a free-form JSON value hold
+         * finite numbers only. */
+        for value in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            for written in [
+                object_serializer::serialize(&HashMap::from([("value", value)])),
+                object_serializer::serialize(&vec![1.0, value]),
+                object_serializer::serialize(&HashMap::from([("outer", HashMap::from([("inner", value)]))])),
+            ] {
+                let refused = written.expect_err("a number that is not finite is refused");
+                assert!(refused.message().starts_with("Failed to serialize object to JSON: "), "{value}: {refused}");
+            }
+            assert!(serde_json::Number::from_f64(value).is_none(), "{value}");
         }
         let location = crate::models::PhotoMetadataLocation::new().with_lat(f64::NAN).with_lng(0.0);
         assert!(object_serializer::serialize(&location).is_err());
@@ -3003,7 +3096,35 @@ mod tests {
 
     #[test]
     fn a_malformed_time_of_day_string_is_refused_with_a_serialization_error() {
-        assert!(deserialize::<crate::models::EdgeCases>(br#"{"cutoff":"not a time"}"#).is_err());
+        let malformed = ["not a time", "99:99:99", "12:30", "24:00:01", "12:60:00", ""];
+        let valid = ["12:30:45", "12:30:45.123"];
+        let rows: Vec<(&str, &str, Rewrite)> = vec![
+{{#rustClient.timeRowLines}}
+            {{{.}}}
+{{/rustClient.timeRowLines}}
+        ];
+        let samples = round_trip_samples();
+        for (model, name, rewrite) in rows {
+            let mut object = fullest_sample(&samples, model);
+            for text in malformed {
+                object.insert(name.to_string(), serde_json::json!(text));
+                let refused = rewritten::<serde_json::Value>(&object, rewrite).expect_err("a malformed time is refused");
+                assert!(refused.message().starts_with("Failed to deserialize JSON: "), "{model}.{name} {text:?}: {refused}");
+            }
+            for text in valid {
+                object.insert(name.to_string(), serde_json::json!(text));
+                let written = rewritten::<serde_json::Value>(&object, rewrite)
+                    .unwrap_or_else(|error| panic!("{model}.{name} {text}: {error}"));
+                assert_eq!(serde_json::json!(text), written[name], "{model}.{name}");
+            }
+        }
+        for text in malformed {
+            assert!(deserialize::<chrono::NaiveTime>(serde_json::json!(text).to_string().as_bytes()).is_err(), "{text:?}");
+        }
+        for text in valid {
+            let time = deserialize::<chrono::NaiveTime>(serde_json::json!(text).to_string().as_bytes());
+            assert!(time.is_ok_and(|time| time.is_some()), "{text}");
+        }
     }
 
     #[test]
@@ -3539,6 +3660,193 @@ mod tests {
         assert!(failure.to_string().ends_with("{{{decodePath.open}}}tags[0].id{{{decodePath.close}}}"), "got: {failure}");
     }
 
+    /* The sample documents of every model are held once, by the round-trip test. */
+    fn round_trip_samples() -> std::collections::HashMap<String, Vec<String>> {
+        use base64::Engine as _;
+        let source = include_str!("../tests/object_serializer_test.rs");
+        let (_, rest) = source.split_once("const ROUND_TRIP_SAMPLES: &[&str] = &[").expect("the samples");
+        let (chunks, _) = rest.split_once("];").expect("the end of the samples");
+        let encoded: String = chunks.split('"').skip(1).step_by(2).collect();
+        let document = base64::engine::general_purpose::STANDARD.decode(encoded).expect("base64 samples");
+        serde_json::from_slice(&document).expect("the samples are JSON")
+    }
+
+    /* The sample object of a model that holds the most properties. */
+    fn fullest_sample(
+        samples: &std::collections::HashMap<String, Vec<String>>,
+        model: &str,
+    ) -> serde_json::Map<String, serde_json::Value> {
+        samples[model]
+            .iter()
+            .map(|text| serde_json::from_str(text).expect("a sample object"))
+            .max_by_key(serde_json::Map::len)
+            .expect("a sample")
+    }
+
+    type Rewrite = fn(&str) -> Result<String, SerializationException>;
+
+    /* Decodes a JSON text as a model and writes the model again. */
+    fn rewrite<T: serde::de::DeserializeOwned + serde::Serialize + 'static>(
+        json: &str,
+    ) -> Result<String, SerializationException> {
+        let value = deserialize::<T>(json.as_bytes())?.expect("a value");
+        serialize(&value)
+    }
+
+    fn rewritten<T: serde::de::DeserializeOwned>(
+        object: &serde_json::Map<String, serde_json::Value>,
+        rewrite: Rewrite,
+    ) -> Result<T, SerializationException> {
+        let text = rewrite(&serde_json::to_string(object).expect("a JSON text"))?;
+        Ok(serde_json::from_str(&text).expect("a JSON object"))
+    }
+
+    #[test]
+    fn an_explicit_null_for_a_required_property_with_a_default_is_refused() {
+        use crate::models::*;
+
+        type Row = (&'static str, &'static str, Rewrite, fn() -> serde_json::Value);
+        let rows: Vec<Row> = vec![
+{{#rustClient.requiredDefaultRowLines}}
+            {{{.}}}
+{{/rustClient.requiredDefaultRowLines}}
+        ];
+        let samples = round_trip_samples();
+        for (model, name, rewrite, default) in rows {
+            let mut object = fullest_sample(&samples, model);
+            object.insert(name.to_string(), serde_json::Value::Null);
+            let refused = rewritten::<serde_json::Value>(&object, rewrite).expect_err("a null is refused");
+            assert!(refused.message().starts_with("Failed to deserialize JSON: "), "{model}.{name}: {refused}");
+
+            object.remove(name);
+            let written = rewritten::<serde_json::Value>(&object, rewrite)
+                .unwrap_or_else(|error| panic!("{model}.{name}: {error}"));
+            assert_eq!(default(), written[name], "{model}.{name}");
+        }
+    }
+
+    /* The keys of a JSON object in the order of its text. */
+    struct TextKeys(Vec<String>);
+
+    impl<'de> serde::Deserialize<'de> for TextKeys {
+        fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+            struct Keys;
+            impl<'de> serde::de::Visitor<'de> for Keys {
+                type Value = TextKeys;
+
+                fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                    formatter.write_str("an object")
+                }
+
+                fn visit_map<A: serde::de::MapAccess<'de>>(self, mut map: A) -> Result<TextKeys, A::Error> {
+                    let mut keys = Vec::new();
+                    while let Some((key, _)) = map.next_entry::<String, serde::de::IgnoredAny>()? {
+                        keys.push(key);
+                    }
+                    Ok(TextKeys(keys))
+                }
+            }
+            deserializer.deserialize_map(Keys)
+        }
+    }
+
+    #[test]
+    fn a_property_written_as_null_keeps_its_declared_place_in_the_json() {
+        let rows: Vec<(&str, Rewrite, bool, Vec<&str>)> = vec![
+{{#rustClient.declaredOrderRowLines}}
+            {{{.}}}
+{{/rustClient.declaredOrderRowLines}}
+        ];
+        let samples = round_trip_samples();
+        for (model, rewrite, open, declared) in rows {
+            let sample = fullest_sample(&samples, model);
+            for name in declared.iter().rev().skip(1).filter(|name| sample.contains_key(**name)) {
+                let mut object = sample.clone();
+                object.retain(|key, _| declared.contains(&key.as_str()));
+                object.insert((*name).to_string(), serde_json::Value::Null);
+                /* A null that the property does not take is refused, and one that is not written has no place. */
+                let Ok(written) = rewritten::<serde_json::Value>(&object, rewrite) else {
+                    continue;
+                };
+                if written.get(name) != Some(&serde_json::Value::Null) {
+                    continue;
+                }
+                if open {
+                    /* Additional properties of a declared type may not take a number. */
+                    object.insert("extra".to_string(), serde_json::json!(1));
+                    if rewritten::<TextKeys>(&object, rewrite).is_err() {
+                        object.insert("extra".to_string(), serde_json::json!("1"));
+                    }
+                }
+                let TextKeys(keys) = rewritten(&object, rewrite)
+                    .unwrap_or_else(|error| panic!("{model}.{name}: {error}"));
+                let mut expected: Vec<&str> =
+                    declared.iter().copied().filter(|key| written.get(key).is_some()).collect();
+                expected.extend(open.then_some("extra"));
+                assert_eq!(expected, keys, "{model}.{name}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_null_list_or_map_inside_another_list_or_map_is_refused() {
+        use std::collections::HashMap;
+
+        type MapOfMaps = HashMap<String, HashMap<String, String>>;
+        type MapOfLists = HashMap<String, Vec<String>>;
+        type ListOfLists = Vec<Vec<String>>;
+        type ListOfMaps = Vec<HashMap<String, String>>;
+
+        for text in [
+            decode_failure::<MapOfMaps>(r#"{"outer":null}"#),
+            decode_failure::<MapOfLists>(r#"{"outer":null}"#),
+            decode_failure::<ListOfLists>(r#"[["a"],null]"#),
+            decode_failure::<ListOfMaps>(r#"[{"a":"b"},null]"#),
+        ] {
+            assert!(text.starts_with("Failed to deserialize JSON: "), "got: {text}");
+        }
+        assert!(deserialize::<MapOfMaps>(br#"{"outer":{}}"#).expect("an empty inner map decodes").expect("a value").contains_key("outer"));
+        assert!(deserialize::<ListOfLists>(b"[[]]").expect("an empty inner list decodes").expect("a value")[0].is_empty());
+    }
+
+
+    /* An enum of Rust has no value outside its variants, so the wrong value is decoded. */
+    #[test]
+    fn writing_a_union_that_holds_none_of_its_variants_is_refused_naming_the_union() {
+        let unions: Vec<(&str, Rewrite)> = vec![
+{{#rustClient.plainUnionRowLines}}
+            {{{.}}}
+{{/rustClient.plainUnionRowLines}}
+        ];
+        let mut refusals = 0;
+        for (union, rewrite) in &unions {
+            /* The first of the three values that no variant takes; a union that takes all of them has none. */
+            if let Some(refused) = ["true", "12", r#""text""#].iter().find_map(|json| rewrite(json).err()) {
+                assert!(refused.message().contains(union), "the refusal names {union}, got: {refused}");
+                refusals += 1;
+            }
+        }
+        assert!(unions.is_empty() || refusals > 0, "no union refused a value");
+    }
+
+    #[test]
+    fn a_json_value_that_is_not_an_object_is_refused_for_a_model() {
+        let models: Vec<(&str, Rewrite)> = vec![
+{{#rustClient.objectModelRowLines}}
+            {{{.}}}
+{{/rustClient.objectModelRowLines}}
+        ];
+        for (model, rewrite) in models {
+            for (json, found) in [("[1,2]", "array"), (r#""text""#, "string"), ("12", "number"), ("true", "boolean")] {
+                let refused = rewrite(json).expect_err("a value that is not an object is refused");
+                assert_eq!(
+                    format!("Failed to deserialize JSON: Expected a JSON object for {model}, got {found}"),
+                    refused.message()
+                );
+            }
+        }
+    }
+
     #[test]
     fn a_map_key_or_property_name_outside_plain_characters_is_written_as_a_quoted_key_in_the_path_of_a_decode_error() {
         use crate::models::{NestedMapHolder, Tag};
@@ -3587,11 +3895,11 @@ mod tests {
         /* A failure that was not reported leaves nothing behind for the next one. */
         assert!(deserialize::<DefaultsMeasure>(b"1").is_ok());
         assert_fails_at::<Vec<Tag>>(r#"[{"id":"x"}]"#, "[0].id");
-        let bare = decode_failure::<Tag>("5");
-        let nested = decode_failure::<Vec<Tag>>("[5]");
-        let kind = |text: &str| text.split(" at line ").next().unwrap_or_default().to_string();
-        assert_eq!(kind(&bare), kind(&nested), "the text of a failure is the same inside a list");
-        assert!(nested.ends_with("{{{decodePath.open}}}[0]{{{decodePath.close}}}"), "got: {nested}");
+        assert_eq!(
+            format!("{}{{{decodePath.open}}}[0]{{{decodePath.close}}}", decode_failure::<Tag>("5")),
+            decode_failure::<Vec<Tag>>("[5]"),
+            "the text of a failure is the same inside a list"
+        );
     }
 {{/decided.clientWhen.generateTests}}
 

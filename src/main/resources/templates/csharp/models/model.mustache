@@ -88,7 +88,7 @@ namespace {{packageName}}.Models;
 {{{.}}}
 {{/vendorExtensions.cs.deprecatedAttributeLines}}
 [JsonConverter(typeof({{classname}}Converter))]
-public record {{classname}}
+public record {{classname}}{{#vendorExtensions.cs.openUnions}} : global::{{packageName}}.IOpenUnion{{/vendorExtensions.cs.openUnions}}
 {
     /// <summary>Value equality on the retained variants, in order. Records synthesize Equals(object) over this.</summary>
     public virtual bool Equals({{classname}}? other)
@@ -219,7 +219,7 @@ public record {{classname}}
             if (!value.HoldsOnlyVariants)
             {
                 throw new JsonException(
-                    $"A value of type {value.ActualInstance?.GetType().Name ?? "null"} is not a variant of the {{classname}} union");
+                    "{{classname}} holds a value that is not one of its variants");
             }
             /* anyOf is inclusive, so emit the union of every retained variant's
              * fields. Serialize each matched variant to its own JSON object and

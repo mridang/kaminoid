@@ -361,6 +361,19 @@ class ApiKeyAuthenticatorTest {
     }
 
     @Test
+    @DisplayName("an api key header authenticator reads a non empty value from its own environment variable")
+    fun anApiKeyHeaderAuthenticatorReadsANonEmptyValueFromItsOwnEnvironmentVariable() {
+        val headers = withEnvironment(mapOf("{{envVarPrefix}}_API_KEY_HEADER_API_KEY" to "from-env")) {
+            runBlocking { ApiKeyHeaderAuthenticator("https://api.example.com").getAuthHeaders() }
+        }
+        assertEquals("from-env", headers["X-API-Key"])
+        val ex = withEnvironment(mapOf("{{envVarPrefix}}_API_KEY_HEADER_API_KEY" to "")) {
+            assertThrows(IllegalArgumentException::class.java) { ApiKeyHeaderAuthenticator("https://api.example.com") }
+        }
+        assertTrue(ex.message!!.contains("{{envVarPrefix}}_API_KEY_HEADER_API_KEY"), ex.message)
+    }
+
+    @Test
     @DisplayName("an empty session cookie variable counts as unset and fails naming it")
     fun anEmptySessionCookieVariableCountsAsUnsetAndFailsNamingIt() {
         val ex = withEnvironment(mapOf("{{envVarPrefix}}_SESSION_COOKIE_API_KEY" to "")) {

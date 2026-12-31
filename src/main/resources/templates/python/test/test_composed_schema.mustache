@@ -1,11 +1,17 @@
+import asyncio
+import json
 from decimal import Decimal
-from typing import Optional
+from typing import Any, List, Optional, Tuple, cast
 
 import pytest
 from pydantic import ValidationError
 
 from {{packageName}}.errors import SerializationException
-from {{packageName}}.object_serializer import ObjectSerializer
+from {{packageName}}.api.base_api import BaseApi, _ApiCall
+from {{packageName}}.api_http_response import ApiHttpResponse, ResponseHeaders
+from {{packageName}}.configuration import Configuration
+from {{packageName}}.object_serializer import ObjectSerializer, _is_union
+import {{modelPackage}}
 from {{modelPackage}}.dry_food import DryFood
 from {{modelPackage}}.pet_food import PetFood
 from {{modelPackage}}.wet_food import WetFood
@@ -110,7 +116,7 @@ class TestOneOfPetFood:
         with pytest.raises(SerializationException):
             ObjectSerializer().serialize(PetTreatment([Medication(drugName='Amoxicillin'), 'kibble']))
 
-    def test_serializing_a_union_holding_a_value_outside_its_variants_fails_with_an_error_naming_it(self) -> None:
+    def test_writing_a_union_that_holds_none_of_its_variants_is_refused_naming_the_union(self) -> None:
         wrapped = PetFood.model_construct(actual_instance='not a variant')
         with pytest.raises(SerializationException) as exc_info:
             ObjectSerializer().serialize(wrapped)
@@ -125,6 +131,42 @@ class TestOneOfPetFood:
         with pytest.raises(SerializationException) as exc_info:
             ObjectSerializer().serialize(reading)
         assert 'ReadingLevel holds a value that is not one of its variants' in str(exc_info.value)
+
+        # Every union of the document that has no discriminator, alone and as the body of a call.
+        refused: List[Tuple[str, Any]] = [('PetTreatment', PetTreatment([Medication(drugName='Amoxicillin'), 'kibble']))]
+        for name, union in vars({{modelPackage}}).items():
+            if not isinstance(union, type) or not _is_union(union) or hasattr(union, 'get_discriminator_value'):
+                continue
+            for wrong in (True, 12, 'text'):
+                try:
+                    ObjectSerializer().deserialize(json.dumps(wrong), name)
+                except SerializationException:
+                    refused.append((name, cast(Any, union)(wrong)))
+                    break
+
+        class _RecordingClient:
+            requests = 0
+
+            def send_request(self, *args: Any, **kwargs: Any) -> ApiHttpResponse:
+                self.requests += 1
+                return ApiHttpResponse(status_code=200, body='', headers=ResponseHeaders({}))
+
+            def close(self) -> None:
+                return None
+
+        client = _RecordingClient()
+        api = BaseApi(client, Configuration(base_url='https://example.test'))
+        for name, value in refused:
+            expected = f'{name} holds a value that is not one of its variants'
+            with pytest.raises(SerializationException, match=expected):
+                ObjectSerializer().serialize(value)
+            with pytest.raises(SerializationException, match=expected):
+                asyncio.run(
+                    api._invoke_api(
+                        _ApiCall('POST', '/items', {}, {}, value, ['application/json'], 'application/json')
+                    )
+                )
+        assert client.requests == 0
 
     def test_a_dry_food_serializes_back_to_json(self) -> None:
         json_str = '{"foodType":"dry","weightKg":2.5}'

@@ -295,5 +295,5 @@ Trace context: a request carries the span active in the context of the call, nev
 - A bearer scheme wrapper also takes a token provider, `new <Scheme>Authenticator(host, supplier)`, which never reads the environment variable.
 - An explicitly passed empty credential is refused; an empty environment variable counts as unset.
 - A string result under a binary content type is the decoded body, and a time of day in a query keeps non-zero milliseconds.
-- Serializing an anyOf union that holds a value which is not one of its variants fails with the serialization error naming the union.
+- Serializing a union (`oneOf` without a discriminator, or `anyOf`) that holds a value which is not one of its variants fails with the serialization error naming the union.
 - Concurrent callers of one OAuth2 or OpenID Connect authenticator share one token request. The token state is guarded by a `ReentrantLock`, not a monitor, so a virtual thread that waits for the token parks instead of pinning its carrier thread on JDK 21 to 23.

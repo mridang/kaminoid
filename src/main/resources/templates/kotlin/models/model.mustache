@@ -176,7 +176,7 @@ class {{classname}}(
   internal object Serializer : kotlinx.serialization.KSerializer<{{classname}}> {
     override val descriptor =
       kotlinx.serialization.descriptors.buildClassSerialDescriptor("{{classname}}") {
-        annotations = listOf({{invokerPackage}}.UnionWrapper())
+        annotations = listOf({{invokerPackage}}.UnionWrapper({{#discriminator}}objectOnly = true{{/discriminator}}))
       }
 
     @Suppress("UNCHECKED_CAST")
@@ -189,7 +189,7 @@ class {{classname}}(
           "{{classname}} can only be serialized to JSON")
       val instance = value.actualInstance
         ?: throw kotlinx.serialization.SerializationException(
-          "{{classname}} has no actualInstance to serialize")
+          "{{classname}} holds a value that is not one of its variants")
       // format:byte variants travel on the wire as base64 strings, NOT as JSON
       // int-arrays. The reified serializer<ByteArray>() / serializer<List<ByteArray>>()
       // used by the generic loop below resolve kotlinx's built-in ByteArraySerializer,
@@ -243,7 +243,7 @@ class {{classname}}(
       {{/ktTyped}}
       {{/ktVariants}}
       throw kotlinx.serialization.SerializationException(
-        "Unsupported {{classname}} variant: ${instance::class.simpleName}")
+        "{{classname}} holds a value that is not one of its variants")
     }
 
     override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): {{classname}} {
@@ -405,7 +405,7 @@ class {{classname}}(
   internal object Serializer : kotlinx.serialization.KSerializer<{{classname}}> {
     override val descriptor =
       kotlinx.serialization.descriptors.buildClassSerialDescriptor("{{classname}}") {
-        annotations = listOf({{invokerPackage}}.UnionWrapper())
+        annotations = listOf({{invokerPackage}}.UnionWrapper(objectOnly = true))
       }
 
     override fun serialize(
@@ -417,7 +417,7 @@ class {{classname}}(
           "{{classname}} can only be serialized to JSON")
       val instance = value.actualInstance
         ?: throw kotlinx.serialization.SerializationException(
-          "{{classname}} has no actualInstance to serialize")
+          "{{classname}} holds a value that is not one of its variants")
       // Dispatch on the concrete variant type and encode it as its own bare
       // object; the discriminator property lives on the variant itself.
       // encodeSerializableValue is an Encoder member, so no extra import is
@@ -436,7 +436,7 @@ class {{classname}}(
         {{/ktPlainMappings}}
         {{/ktUnionMappings}}
         else -> throw kotlinx.serialization.SerializationException(
-          "Unsupported {{classname}} variant: ${instance::class.simpleName}")
+          "{{classname}} holds a value that is not one of its variants")
       }
     }
 
@@ -447,7 +447,8 @@ class {{classname}}(
       val element = jsonDecoder.decodeJsonElement()
       val obj = element as? kotlinx.serialization.json.JsonObject
         ?: throw kotlinx.serialization.SerializationException(
-          "Expected a JSON object for {{classname}} but found ${element::class.simpleName}")
+          "Expected a JSON object for {{classname}}, got " +
+            {{invokerPackage}}.ObjectSerializer.jsonTypeOf(element))
       val discriminator =
         (obj["{{{vendorExtensions.decided.discriminatorLiteral}}}"]
           as? kotlinx.serialization.json.JsonPrimitive)?.content
@@ -608,7 +609,7 @@ class {{classname}}(
   internal object Serializer : kotlinx.serialization.KSerializer<{{classname}}> {
     override val descriptor =
       kotlinx.serialization.descriptors.buildClassSerialDescriptor("{{classname}}") {
-        annotations = listOf({{invokerPackage}}.UnionWrapper())
+        annotations = listOf({{invokerPackage}}.UnionWrapper({{#discriminator}}objectOnly = true{{/discriminator}}))
       }
 
     @Suppress("UNCHECKED_CAST")
@@ -621,7 +622,7 @@ class {{classname}}(
           "{{classname}} can only be serialized to JSON")
       if (value.matchedInstances.isEmpty()) {
         throw kotlinx.serialization.SerializationException(
-          "{{classname}} has no instance to serialize")
+          "{{classname}} holds a value that is not one of its variants")
       }
       // format:byte variants travel on the wire as base64 strings, NOT as JSON
       // int-arrays. The reified serializer<ByteArray>() / serializer<List<ByteArray>>()
@@ -698,6 +699,10 @@ class {{classname}}(
         }
         {{/ktTyped}}
         {{/ktVariants}}
+        // A value that no variant accepts is refused, never dropped from the payload.
+        if (element == null) {
+          throw kotlinx.serialization.SerializationException("{{classname}} holds a value that is not one of its variants")
+        }
         val obj = element as? kotlinx.serialization.json.JsonObject
         if (obj != null) {
           merged.putAll(obj)
@@ -715,8 +720,7 @@ class {{classname}}(
       // An object variant with no fields (an empty map) is still written, as {}.
       if (!sawObject) {
         throw kotlinx.serialization.SerializationException(
-          "Unsupported {{classname}} variant: " +
-            "${value.matchedInstances.first()!!::class.simpleName}")
+          "{{classname}} holds a value that is not one of its variants")
       }
       jsonEncoder.encodeJsonElement(kotlinx.serialization.json.JsonObject(merged))
     }
@@ -803,7 +807,7 @@ sealed interface {{classname}} {
   object Serializer : kotlinx.serialization.KSerializer<{{classname}}> {
     override val descriptor =
       kotlinx.serialization.descriptors.buildClassSerialDescriptor("{{classname}}") {
-        annotations = listOf({{invokerPackage}}.UnionWrapper())
+        annotations = listOf({{invokerPackage}}.UnionWrapper(objectOnly = true))
       }
 
     override fun serialize(
@@ -829,7 +833,8 @@ sealed interface {{classname}} {
       val element = jsonDecoder.decodeJsonElement()
       val obj = element as? kotlinx.serialization.json.JsonObject
         ?: throw kotlinx.serialization.SerializationException(
-          "Expected a JSON object for {{classname}} but found ${element::class.simpleName}")
+          "Expected a JSON object for {{classname}}, got " +
+            {{invokerPackage}}.ObjectSerializer.jsonTypeOf(element))
       val discriminator =
         (obj["{{{vendorExtensions.decided.discriminatorLiteral}}}"]
           as? kotlinx.serialization.json.JsonPrimitive)?.content
@@ -1120,7 +1125,9 @@ data class {{classname}}(
    */
   internal object Serializer : kotlinx.serialization.KSerializer<{{classname}}> {
     override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
-      kotlinx.serialization.descriptors.buildClassSerialDescriptor("{{classname}}")
+      kotlinx.serialization.descriptors.buildClassSerialDescriptor("{{classname}}") {
+        annotations = listOf({{invokerPackage}}.ArrayForm())
+      }
 
     override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: {{classname}}) {
       val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder

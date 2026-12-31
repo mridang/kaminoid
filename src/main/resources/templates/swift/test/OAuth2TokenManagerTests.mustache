@@ -458,6 +458,40 @@ import Testing
         #expect(try await call == "own-token")
     }
 
+    /* A call that waits for the token request of another call stops when its own task is cancelled, and the token
+       request goes on for the first call. */
+    @Test("a call cancelled while it waits for a token raises the cancellation error")
+    func testACallCancelledWhileItWaitsForATokenRaisesTheCancellationError() async throws {
+        let server = try RawServer { connection, _, head in
+            _ = connection.readUpload(head: head)
+            connection.server.awaitRelease()
+            connection.head(200, "Content-Type: application/json")
+            connection.send(#"{"access_token":"tok","token_type":"bearer","expires_in":3600}"#)
+        }
+        defer { server.stop() }
+        let manager = OAuth2TokenManager()
+        manager.setApiClient(try DefaultApiClient(transportOptions: try TransportOptionsBuilder().maxRetries(0).build()))
+        let tokenURL = server.url("/token")
+        let grant = ["grant_type": "client_credentials"]
+
+        let first = {{builtin.Task}} { try await manager.getAccessToken(tokenURL: tokenURL, params: grant) }
+        while server.hits < 1 {
+            try await {{builtin.Task}}.sleep(for: .milliseconds(10))
+        }
+        let second = {{builtin.Task}} { try await manager.getAccessToken(tokenURL: tokenURL, params: grant) }
+        try await {{builtin.Task}}.sleep(for: .milliseconds(200))
+        let started = Date()
+        second.cancel()
+        let outcome = await second.result
+        #expect(Date().timeIntervalSince(started) < 5, "the waiting call did not wait for the endpoint")
+        #expect(!server.isReleased)
+        #expect(throws: CancellationError.self) { _ = try outcome.get() }
+
+        server.release()
+        #expect(try await first.value == "tok")
+        #expect(server.hits == 1)
+    }
+
     @Test("only the refused token is dropped and a newer one is kept")
     func testOnlyTheRefusedTokenIsDroppedAndANewerOneIsKept() async throws {
         let client = MockApiClient()

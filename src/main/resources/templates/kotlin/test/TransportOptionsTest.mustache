@@ -10,6 +10,21 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import {{invokerPackage}}.errors.{{rootErrorClassName}}
 
+/** A self signed certificate that parses. No test connects with it. */
+private val VALID_CA_CERTIFICATE =
+    """
+    -----BEGIN CERTIFICATE-----
+    MIIBezCCASGgAwIBAgIUCRCo0yeZ0+VPtedYQTcpRZ72iEgwCgYIKoZIzj0EAwIw
+    EjEQMA4GA1UEAwwHVGVzdCBDQTAgFw0yNjEyMzExMDAwMzRaGA8yMTI2MTIwNzEw
+    MDAzNFowEjEQMA4GA1UEAwwHVGVzdCBDQTBZMBMGByqGSM49AgEGCCqGSM49AwEH
+    A0IABImBIgSOKlE3CeRMt3IUjTSTRmMUvLHA07R8Rordr8NgV85n2EBuxEVk6EZx
+    NTaqEDo4sbO81owKjJUghS94CcijUzBRMB0GA1UdDgQWBBTdHYlv5xdPYC2Tariw
+    34I5M2VJlTAfBgNVHSMEGDAWgBTdHYlv5xdPYC2Tariw34I5M2VJlTAPBgNVHRMB
+    Af8EBTADAQH/MAoGCCqGSM49BAMCA0gAMEUCIQCD/D0J8Wa4zTKJ9cKE7A/zZlDS
+    QzEJjGlPicNRRwASswIgQkesjtL8yTIfOIeJV8RYl62VrQpiUNKQyLLY46hCeZY=
+    -----END CERTIFICATE-----
+    """.trimIndent() + "\n"
+
 class TransportOptionsTest {
 
     @Test
@@ -31,29 +46,66 @@ class TransportOptionsTest {
     @Test
     @DisplayName("a malformed ca certificate block is rejected when the client is built")
     fun aMalformedCaCertificateBlockIsRejectedWhenTheClientIsBuilt() {
+        val valid = VALID_CA_CERTIFICATE
+        val damaged = "-----BEGIN CERTIFICATE-----\naGVsbG8=\n-----END CERTIFICATE-----\n"
+        val rows = listOf(
+            "bad base64" to "-----BEGIN CERTIFICATE-----\n!!!not base64!!!\n-----END CERTIFICATE-----\n",
+            "bad DER" to damaged,
+            "not X.509" to "-----BEGIN CERTIFICATE-----\nMAA=\n-----END CERTIFICATE-----\n",
+            "no END line" to "-----BEGIN CERTIFICATE-----\nMIIB\n",
+            "a good block, then a damaged one" to valid + damaged,
+            "a damaged block, then a good one" to damaged + valid,
+            "no PEM block" to "not a certificate",
+        )
         val file = java.io.File.createTempFile("malformed-ca", ".pem")
         file.deleteOnExit()
-        file.writeText("-----BEGIN CERTIFICATE-----\n!!!not-base64!!!\n-----END CERTIFICATE-----\n")
-        val ex = assertThrows(IllegalArgumentException::class.java) { loadCaCertTrustManager(file.path) }
+        val start = "failed to parse CA certificate from \"${file.path}\": "
 
-        assertTrue(ex.message.orEmpty().contains("failed to parse CA certificate"), ex.message)
-        assertTrue(ex.message.orEmpty().contains(file.path), ex.message)
+        // The good certificate alone is accepted, so the damaged block is what the two bundles are refused for.
+        file.writeText(valid)
+        DefaultApiClient(TransportOptions.builder().caCertPath(file.path).build()).close()
 
-        val malformed = mapOf(
-            "bad-base64" to "-----BEGIN CERTIFICATE-----\n!!!!\n-----END CERTIFICATE-----\n",
-            "bad-der" to "-----BEGIN CERTIFICATE-----\naGVsbG8=\n-----END CERTIFICATE-----\n",
-            "not-x509" to "-----BEGIN CERTIFICATE-----\nMAA=\n-----END CERTIFICATE-----\n",
-            "no-end" to "-----BEGIN CERTIFICATE-----\nMIIB\n",
-        )
-        for ((name, contents) in malformed) {
+        for ((name, contents) in rows) {
             file.writeText(contents)
             val refused = assertThrows(IllegalArgumentException::class.java, {
                 DefaultApiClient(TransportOptions.builder().caCertPath(file.path).build())
             }, name)
-            assertTrue(refused.message.orEmpty().contains("failed to parse CA certificate"), "$name: ${refused.message}")
+            val message = refused.message.orEmpty()
+            assertTrue(message.startsWith(start), "$name: $message")
+            val reason = message.removePrefix(start)
+            if (name == "no PEM block") {
+                assertEquals("no PEM blocks found", reason)
+            } else {
+                assertTrue(reason.isNotBlank(), name)
+                assertNotEquals("no PEM blocks found", reason, name)
+            }
         }
     }
 
+
+    @Test
+    @DisplayName("a CA certificate file that holds only a private key is refused")
+    fun aCaCertificateFileThatHoldsOnlyAPrivateKeyIsRefused() {
+        val file = java.io.File.createTempFile("key-only-ca", ".pem")
+        file.deleteOnExit()
+        file.writeText("-----BEGIN " + "PRIVATE KEY-----\naGVsbG8=\n-----END " + "PRIVATE KEY-----\n")
+        val ex = assertThrows(IllegalArgumentException::class.java) {
+            DefaultApiClient(TransportOptions.builder().caCertPath(file.path).build())
+        }
+
+        assertEquals("failed to parse CA certificate from \"${file.path}\": no X.509 certificate found in a PEM block", ex.message)
+    }
+
+    @Test
+    @DisplayName("the printable form of transport options omits the cancellation handle")
+    fun thePrintableFormOfTransportOptionsOmitsTheCancellationHandle() {
+        val withHandle = TransportOptions.builder().timeout(5_000L).cancellationToken(kotlinx.coroutines.Job()).build()
+        val withoutHandle = TransportOptions.builder().timeout(5_000L).build()
+        listOf(withHandle.toString(), withoutHandle.toString()).forEach { printed ->
+            assertFalse(printed.contains("cancellation", ignoreCase = true), printed)
+            assertTrue(printed.contains("timeout"), printed)
+        }
+    }
 
     @Test
     @DisplayName("http1Only combined with a caller-supplied HTTP client is refused at construction")
@@ -210,12 +262,6 @@ class TransportOptionsTest {
             assertTrue(opts.injectRequestId)
         }
 
-        @Test
-        @DisplayName("the printable form of transport options omits the cancellation handle")
-        fun thePrintableFormOfTransportOptionsOmitsTheCancellationHandle() {
-            val opts = TransportOptions.builder().cancellationToken(kotlinx.coroutines.Job()).build()
-            assertFalse(opts.toString().contains("cancellationToken"))
-        }
     }
 
     @Nested

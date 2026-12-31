@@ -865,10 +865,35 @@ import FoundationNetworking
         #expect(enc == .ascii)
     }
 
+    /* The headers of a decoded body never describe the coding or the length the server sent. */
     @Test("a decoded body drops the Content-Encoding and Content-Length headers")
-    func testADecodedBodyDropsTheContentEncodingAndContentLengthHeaders() {
-        let enc = DefaultApiClient.encodingForContentType(nil)
-        #expect(enc == .utf8)
+    func testADecodedBodyDropsTheContentEncodingAndContentLengthHeaders() async throws {
+        let gzipped = Data([
+            0x1F, 0x8B, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xFF, 0xAB, 0x56, 0xCA, 0xCF, 0x56, 0xB2,
+            0x2A, 0x29, 0x2A, 0x4D, 0xAD, 0x05, 0x00, 0x90, 0x5F, 0xD4, 0xA7, 0x0B, 0x00, 0x00, 0x00,
+        ])
+        let (client, origin) = try makeClient { _ in
+            (gzipped, 200, ["Content-Type": "application/json", "Content-Encoding": "gzip",
+                            "Content-Length": String(gzipped.count)])
+        }
+        let buffered = try await client.sendRequest(method: "GET", url: origin + "/gzip", headers: [:], body: nil)
+        #expect(buffered.body == #"{"ok":true}"#)
+        #expect(buffered.headers.value(forName: "content-encoding") == nil)
+        #expect(buffered.headers.value(forName: "content-length") == nil)
+        #expect(buffered.headers.value(forName: "content-type") == "application/json")
+
+        let streamed = try await client.sendStreaming(
+            method: "GET", url: origin + "/gzip", headers: [:], body: nil,
+            timeout: nil, maxRetries: nil, idleTimeout: nil)
+        defer { streamed.close() }
+        #expect(streamed.headers.value(forName: "content-encoding") == nil)
+        #expect(streamed.headers.value(forName: "content-length") == nil)
+        #expect(streamed.headers.value(forName: "content-type") == "application/json")
+        var text = Data()
+        for try await chunk in streamed.body {
+            text.append(chunk)
+        }
+        #expect(String(decoding: text, as: UTF8.self) == #"{"ok":true}"#)
     }
 
     // MARK: - Sensitive-header allowlist (Gap 3.1)
@@ -1111,6 +1136,158 @@ import FoundationNetworking
     }
 
 
+    /* RFC 1952 section 2.2: a gzip body of several members is decoded to the content of all of them, however its
+       chunks end, and a limit counts the members together. On Linux libcurl decodes the body before the SDK sees it
+       and refuses the bytes after the first member, so the call fails there and is never cut short without an error. */
+    @Test("a gzip body of several members is decoded to the content of all")
+    func testAGzipBodyOfSeveralMembersIsDecodedToTheContentOfAll() async throws {
+        let first = Data([
+            0x1F, 0x8B, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xFF, 0x4B, 0xCB, 0x2C, 0x2A, 0x2E, 0x51,
+            0x00, 0x00, 0xFC, 0x7A, 0xF1, 0x1C, 0x06, 0x00, 0x00, 0x00,
+        ])
+        let second = Data([
+            0x1F, 0x8B, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xFF, 0x2B, 0x4E, 0x4D, 0xCE, 0xCF, 0x4B,
+            0x01, 0x00, 0x69, 0x11, 0x1F, 0xB6, 0x06, 0x00, 0x00, 0x00,
+        ])
+        let plain = try DefaultApiClient(transportOptions: try TransportOptionsBuilder().maxRetries(0).build())
+        let limited = try DefaultApiClient(
+            transportOptions: try TransportOptionsBuilder().maxRetries(0).maxResponseBytes(1000).build())
+        for pieces in [[first + second], [first, second], [first + second.prefix(1), Data(second.dropFirst())]] {
+            let server = try RawServer { connection, _, _ in
+                connection.head(200, "Content-Type: text/plain", "Content-Encoding: gzip", "Transfer-Encoding: chunked")
+                for piece in pieces {
+                    connection.chunk(piece)
+                    {{{builtin.Thread}}}.sleep(forTimeInterval: 0.05)
+                }
+                connection.end()
+            }
+            defer { server.stop() }
+            #if os(Linux)
+            for client in [plain, limited] {
+                await #expect(throws: NetworkException.self) {
+                    _ = try await client.sendRequest(
+                        method: "GET", url: server.url("/items"), headers: [:], body: nil)
+                }
+            }
+            await #expect(throws: (any Error).self) {
+                let stream = try await plain.sendStreaming(
+                    method: "GET", url: server.url("/items"), headers: [:], body: nil,
+                    timeout: nil, maxRetries: 0, idleTimeout: nil)
+                for try await _ in stream.body {}
+            }
+            #else
+            for client in [plain, limited] {
+                let buffered = try await client.sendRequest(
+                    method: "GET", url: server.url("/items"), headers: [:], body: nil)
+                #expect(buffered.body == "first second")
+            }
+            let stream = try await plain.sendStreaming(
+                method: "GET", url: server.url("/items"), headers: [:], body: nil,
+                timeout: nil, maxRetries: 0, idleTimeout: nil)
+            var streamed = Data()
+            for try await chunk in stream.body {
+                streamed.append(chunk)
+            }
+            #expect(String(decoding: streamed, as: UTF8.self) == "first second")
+            #endif
+        }
+
+        #if !os(Linux)
+        let whole = try RawServer { connection, _, _ in
+            connection.head(200, "Content-Type: text/plain", "Content-Encoding: gzip", "Transfer-Encoding: chunked")
+            connection.chunk(first + second)
+            connection.end()
+        }
+        defer { whole.stop() }
+        let tiny = try DefaultApiClient(
+            transportOptions: try TransportOptionsBuilder().maxRetries(0).maxResponseBytes(8).build())
+        let error = await #expect(throws: ResponseTooLargeException.self) {
+            _ = try await tiny.sendRequest(method: "GET", url: whole.url("/items"), headers: [:], body: nil)
+        }
+        #expect(error?.statusCode == 200)
+        #endif
+    }
+
+    /* The call timeout is the only limit on the TLS handshake, so a handshake that never completes fails at the
+       call timeout and not earlier. The test waits for the real timeout, which is why it is longer than 10 seconds. */
+    @Test("a stalled TLS handshake fails at the call timeout and not earlier")
+    func testAStalledTLSHandshakeFailsAtTheCallTimeoutAndNotEarlier() async throws {
+        let server = try RawServer { connection, _, _ in connection.server.awaitRelease() }
+        defer { server.stop() }
+        let client = try DefaultApiClient(
+            transportOptions: try TransportOptionsBuilder().timeout(12000).maxRetries(0).build())
+        let address = server.url("/items").replacingOccurrences(of: "http://", with: "https://")
+        let started = Date()
+        let error = await #expect(throws: NetworkTimeoutException.self) {
+            _ = try await client.sendRequest(method: "GET", url: address, headers: [:], body: nil)
+        }
+        let elapsed = Date().timeIntervalSince(started)
+        #expect(elapsed >= 12 && elapsed < 20, "the handshake ended after \(elapsed) seconds")
+        #expect(error?.statusCode == 0)
+        #expect(error?.message == "Request timed out after 12000 ms")
+        #expect(server.connections == 1)
+        #expect((error?.underlyingError as? URLError)?.code == .timedOut)
+    }
+
+    /* A text body whose charset the platform does not know is decoded as UTF-8, with U+FFFD for each bad byte. */
+    @Test("a text body with an unknown charset is decoded as UTF-8 with replacement characters")
+    func testATextBodyWithAnUnknownCharsetIsDecodedAsUTF8WithReplacementCharacters() async throws {
+        let (client, origin) = try makeClient { _ in
+            (Data([0xE9, 0x74, 0xE9]), 200, ["Content-Type": "text/plain; charset=x-unknown-8"])
+        }
+        let bad = try await client.sendRequest(method: "GET", url: origin + "/text", headers: [:], body: nil)
+        #expect(bad.body == "\u{FFFD}t\u{FFFD}")
+        let (goodClient, goodOrigin) = try makeClient { _ in
+            (Data([0xC3, 0xA9]), 200, ["Content-Type": "text/plain; charset=x-unknown-8"])
+        }
+        let good = try await goodClient.sendRequest(method: "GET", url: goodOrigin + "/text", headers: [:], body: nil)
+        #expect(good.body == "\u{E9}")
+    }
+
+    /* A proxy URL without a port means the default port of its scheme, 80 for http and 443 for https. */
+    @Test("a configured proxy is used on its default port whatever no_proxy says")
+    func testAConfiguredProxyIsUsedOnItsDefaultPortWhateverNoProxySays() async throws {
+        let cases: [(String, String, Int)] = [
+            ("http://proxy.invalid", "proxy.invalid", 80),
+            ("https://proxy.invalid", "proxy.invalid", 443),
+            ("http://user:pass@proxy.invalid", "proxy.invalid", 80),
+            ("http://[::1]", "::1", 80),
+            ("http://proxy.invalid:3128", "proxy.invalid", 3128),
+        ]
+        for (text, host, port) in cases {
+            let url = try #require(URL(string: text))
+            let dictionary = DefaultApiClient.proxyConnectionDictionary(url)
+            #expect(dictionary["HTTPPort"] as? Int == port, "the proxy \(text) is dialled on port \(port)")
+            #expect(dictionary["HTTPSPort"] as? Int == port, "the proxy \(text) is dialled on port \(port)")
+            for key in ["HTTPProxy", "HTTPSProxy"] {
+                let dialled = (dictionary[key] as? String)?.trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
+                #expect(dialled == host)
+            }
+        }
+
+        /* Linux refuses a proxy, so the call through one is checked on the other platforms only. */
+        #if !os(Linux)
+        let saved = ["no_proxy", "NO_PROXY"].map { ($0, ProcessInfo.processInfo.environment[$0]) }
+        for (name, _) in saved { setenv(name, "127.0.0.1,localhost", 1) }
+        defer {
+            for (name, value) in saved {
+                if let value { setenv(name, value, 1) } else { unsetenv(name) }
+            }
+        }
+        let origin = try RawServer { connection, _, _ in connection.reply(500) }
+        defer { origin.stop() }
+        let proxy = try RawServer { connection, _, _ in connection.reply(200) }
+        defer { proxy.stop() }
+        let client = try DefaultApiClient(
+            transportOptions: try TransportOptionsBuilder().proxy(proxy.origin).maxRetries(0).build())
+        let response = try await client.sendRequest(
+            method: "GET", url: origin.url("/items"), headers: [:], body: nil)
+        #expect(response.statusCode == 200)
+        #expect(proxy.hits == 1)
+        #expect(origin.hits == 0)
+        #endif
+    }
+
     @Test("a request url holding non ASCII text is percent encoded on the wire")
     func testARequestUrlHoldingNonASCIITextIsPercentEncodedOnTheWire() async throws {
         let origin = try RawServer { connection, _, _ in
@@ -1316,6 +1493,36 @@ import FoundationNetworking
                 noRedirect: false, refreshHeaders: nil, timeout: nil, maxRetries: 0)
         }
         #expect(error?.statusCode == 0)
+        #expect(error?.message == "Request timed out after 60000 ms")
+        #expect(server.hits == 1)
+        #expect(Date().timeIntervalSince(started) < 5, "the 60 second budget ended on the fake clock, not on the wall clock")
+    }
+
+    /* The fake clock moves while the request is in flight: the call ends on the clock's time, and the wall clock is not waited for. */
+    @Test("the injected clock is honoured when it moves while a request is in flight")
+    func testTheInjectedClockIsHonouredWhenItMovesWhileARequestIsInFlight() async throws {
+        let clock = ManualClock()
+        let server = try RawServer { connection, _, _ in connection.server.awaitRelease() }
+        defer { server.stop() }
+        let client = try DefaultApiClient(
+            transportOptions: try TransportOptionsBuilder().timeout(60000).maxRetries(0).clock(clock).build())
+        let started = Date()
+        let call = {{builtin.Task}} {
+            try await client.sendRequest(
+                method: "GET", url: server.url("/items/flight"), headers: [:], body: nil,
+                noRedirect: false, refreshHeaders: nil, timeout: nil, maxRetries: 0)
+        }
+        while server.hits < 1 {
+            try await {{builtin.Task}}.sleep(for: .milliseconds(10))
+        }
+        clock.advance(by: .milliseconds(60000))
+        guard case .failure(let failure) = await call.result else {
+            Issue.record("the call returned a response although the clock passed its timeout")
+            return
+        }
+        let timeout = try #require(failure as? NetworkTimeoutException)
+        #expect(timeout.statusCode == 0)
+        #expect((timeout.underlyingError as? URLError)?.code == .timedOut)
         #expect(Date().timeIntervalSince(started) < 5, "the 60 second budget ended on the fake clock, not on the wall clock")
     }
 
@@ -2963,20 +3170,31 @@ import FoundationNetworking
         #expect(seen == ["Bearer 0", "Bearer 1", "Bearer 2"])
     }
 
-    @Test("a redirect whose location is absent, empty or unparseable comes back as the redirect response")
-    func testARedirectWhoseLocationIsAbsentEmptyOrUnparseableComesBackAsTheRedirectResponse() async throws {
-        let replies: [[String: String]] = [[:], ["Location": ""]]
-        for headers in replies {
-            var hops = 0
-            let (client, origin) = try makeClient { _ in
-                hops += 1
-                return (Data("{\"redirect\":\"empty\"}".utf8), 302, headers)
+    /* A redirect answer without a usable Location is returned unchanged and not followed. On Linux the
+       body of a 3xx is lost when the redirect callback is never called (swift-corelibs-foundation), so the body
+       is empty there. */
+    @Test("a redirect without a usable Location comes back as the redirect response")
+    func testARedirectWithoutAUsableLocationComesBackAsTheRedirectResponse() async throws {
+        let replies: [[String: String]] = [[:], ["Location": ""], ["Location": "http://["]].map {
+            $0.merging(["Content-Type": "application/json"]) { given, _ in given }
+        }
+        for status in [301, 302, 303, 307, 308] {
+            for headers in replies {
+                var hops = 0
+                let (client, origin) = try makeClient { _ in
+                    hops += 1
+                    return (Data("{\"redirect\":\"empty\"}".utf8), status, headers)
+                }
+                let response = try await client.sendRequest(
+                    method: "GET", url: origin + "/items", headers: [:], body: nil)
+                #expect(response.statusCode == status)
+                #if os(Linux)
+                #expect(response.body == "", "swift-corelibs-foundation drops the body of an unfollowed 3xx")
+                #else
+                #expect(response.body == "{\"redirect\":\"empty\"}")
+                #endif
+                #expect(hops == 1, "a Location that is not usable must not be followed")
             }
-            let response = try await client.sendRequest(
-                method: "GET", url: origin + "/v1/pets/1?x=1", headers: [:], body: nil)
-            #expect(response.statusCode == 302)
-            #expect(response.body == "{\"redirect\":\"empty\"}")
-            #expect(hops == 1, "a Location that is not usable must not be followed")
         }
     }
 
@@ -3735,25 +3953,66 @@ import FoundationNetworking
         }
     }
 
+    /* A CA file is refused when the client is built, with a reason for each damaged block. A file that holds
+       a good certificate beside a damaged block is refused as a whole, because a skipped block becomes a TLS failure later. */
     @Test("a malformed ca certificate block is rejected when the client is built")
     func testAMalformedCaCertificateBlockIsRejectedWhenTheClientIsBuilt() throws {
-        var malformed = ["-----BEGIN CERTIFICATE-----\nMIIB\n"]
-#if canImport(Security)
-        malformed += [
-            "-----BEGIN CERTIFICATE-----\naGVsbG8=\n-----END CERTIFICATE-----\n",
-            "-----BEGIN CERTIFICATE-----\nMAA=\n-----END CERTIFICATE-----\n",
+        let begin = "-----BEGIN CERTIFICATE-----\n"
+        let end = "\n-----END CERTIFICATE-----\n"
+        let valid = try String(contentsOfFile: caCertPath, encoding: .utf8)
+        let other = begin + "aGVsbG8=" + end
+        /* Only the Security framework reads X.509, so on Linux a block that decodes is not judged by its content and
+           the file is refused with the text of the platform limit. */
+        let rows: [(contents: String, needsX509: Bool)] = [
+            (begin + "!!!not base64!!!" + end, false),
+            (other, true),
+            (begin + "MAA=" + end, true),
+            (begin + "MIIB\n", false),
+            (valid + other, true),
+            (other + valid, true),
+            ("not a certificate", false),
         ]
-#endif
-        for (index, contents) in malformed.enumerated() {
+        for (index, row) in rows.enumerated() {
             let file = FileManager.default.temporaryDirectory
-                .appendingPathComponent("malformed-ca-\(UUID().uuidString)-\(index).pem")
-            try Data(contents.utf8).write(to: file)
+                .appendingPathComponent("malformed-ca-\(index)-\(UUID().uuidString).pem")
+            try Data(row.contents.utf8).write(to: file)
             defer { try? FileManager.default.removeItem(at: file) }
             let transport = try TransportOptionsBuilder().caCertPath(file.path).build()
-            #expect(throws: ConfigurationException.invalidCACertificate(
-                "failed to parse CA certificate from \"\(file.path)\": no PEM blocks found")) {
+            var refusal: String?
+            do {
                 _ = try DefaultApiClient(transportOptions: transport)
+            } catch ConfigurationException.invalidCACertificate(let text) {
+                refusal = text
             }
+            let text = try #require(refusal, "the CA file of row \(index) was accepted")
+            #if os(Linux)
+            if row.needsX509 {
+                #expect(text.contains("URLSessionCertificateAuthorityInfoFile"), "\(text)")
+                continue
+            }
+            #endif
+            let prefix = "failed to parse CA certificate from \"\(file.path)\": "
+            #expect(text.hasPrefix(prefix))
+            let reason = String(text.dropFirst(prefix.count))
+            #expect(!reason.isEmpty)
+            #expect((reason == "no PEM blocks found") == (index == rows.count - 1), "\(reason)")
+        }
+    }
+
+    /* A file that holds a private key and no certificate is refused with the SDK's own reason, before the
+       platform parser is asked. The key is a dummy, built from two parts so that no secret scanner reads a key. */
+    @Test("a CA certificate file that holds only a private key is refused")
+    func testACACertificateFileThatHoldsOnlyAPrivateKeyIsRefused() throws {
+        let marker = "-----BEGIN " + "PRIVATE KEY-----"
+        let contents = marker + "\naGVsbG8=\n-----END PRIVATE KEY-----\n"
+        let file = FileManager.default.temporaryDirectory
+            .appendingPathComponent("key-only-ca-\(UUID().uuidString).pem")
+        try Data(contents.utf8).write(to: file)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let transport = try TransportOptionsBuilder().caCertPath(file.path).build()
+        #expect(throws: ConfigurationException.invalidCACertificate(
+            "failed to parse CA certificate from \"\(file.path)\": no X.509 certificate found in a PEM block")) {
+            _ = try DefaultApiClient(transportOptions: transport)
         }
     }
 

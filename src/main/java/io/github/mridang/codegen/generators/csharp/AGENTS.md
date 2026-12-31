@@ -352,7 +352,7 @@ Where: `models/model.mustache`.
 Test: `ComposedSchemaTest.mustache`, `MetadataTest.mustache`.
 
 ### Decisions csharp already satisfies (no csharp-specific code)
-Rule: these decisions need nothing more from csharp; do not flag them as missing. They are D09, D10, D20, D22, D27, D28, D33, D34, D44, D52, D53, D55, D56, D59, D67, D75, D78, D83 (decimal, plain digits, quoted decimals rejected), D85 to D89, D91 (full encoding registry), D93 and D94 (UTF-16 BOM sniffing is csharp's).
+Rule: these decisions need nothing more from csharp; do not flag them as missing. They are D09, D10, D20, D22, D27, D28, D33, D34, D44, D52, D53, D55, D56, D67, D75, D78, D83 (decimal, plain digits, quoted decimals rejected), D85 to D89, D91 (full encoding registry), D93 and D94 (UTF-16 BOM sniffing is csharp's).
 Why: Dictionary insertion order gives the declared order, `Guid` and `decimal` give the wire forms, and the rest was found already canonical.
 Where: `base_api.mustache`, `value_serializer.mustache`, `object_serializer.mustache`.
 Test: the generated suites listed above.
@@ -645,3 +645,21 @@ Not changed (needs a shared decision or the shared layer): #691, #694, #697, #70
 ### A header value: what is refused
 
 - **Header values (#1102).** `DefaultApiClient` checks every merged header: a control character other than tab is an `ArgumentException` `Invalid value for header '<name>'`, else a character above U+007F is an `ArgumentException` `Header '<name>' contains a character outside visible ASCII; the value is not shown`. No parameter name is given, so the message is exactly that. A malformed `Content-Type` is refused without quoting it.
+
+### Harmonised behaviour of the shared bug list (issues 1068 to 1138)
+Rule: each of these holds in all twelve SDKs; this is how csharp does it.
+- **CA file (D79, D420).** `DefaultApiClient.ParseCaCertificates` chooses the reason by the PEM markers: no marker is `no PEM blocks found`, a marker without a `CERTIFICATE` block is `no X.509 certificate found in a PEM block`, and every `CERTIFICATE` block must load, because `ImportFromPem` skips a block with broken base64 or no END line.
+- **Null for a required property with a default (D59).** The decode guard reads the property itself, because a defaulted auto-property has no backing field (`guardedText`). An inherited property that the constructor gives a default (`defaulted` in `CSharpJsonShape`) may be left out of the payload.
+- **JSON type of a model.** `ObjectSerializer.RejectNonObject` says `Failed to deserialize JSON: Expected a JSON object for <Model>, got <type>` before the platform decoder runs. A union without a discriminator implements the internal `IOpenUnion` and is exempt, because its variants can be a list or a scalar.
+- **Null inside collections (D65).** A null list or map inside another list or map is refused like a null model.
+- **Byte results (D1063, D32).** A response without a content type counts as JSON: a JSON string is decoded from base64, any other body is handed over raw.
+- **List parameters (D47).** An item that is an object or a list is refused under its index in every style; a union counts as the value it holds.
+- **URIs (D62).** `ObjectSerializer.Stringify` writes `Uri.OriginalString` for query, path, header, cookie, form and multipart text, as the JSON path does; `ToString()` normalises.
+- **Required request body.** The describe step of an operation checks a body of a reference type with `RequireOption` after the path parameters.
+- **Error streams (D202).** `ApiStreamResponse.ReadBoundedAsync` keeps the bytes that arrived when the body breaks and lets a cancellation through.
+- **Two spellings of one header name.** Each header layer is read through `DefaultApiClient.InNameOrder` (ascending ordinal order), so the last spelling wins.
+- **Unions on write (D1103).** The text is `<Union> holds a value that is not one of its variants`.
+- **Discovery (D331).** `GetDelegateAsync` takes the token of the call and waits with `WaitAsync`; the shared request goes on for the others and is replaced once it has completed.
+- **Timeout text (D402).** `DefaultApiClient` says `Request timed out after <n> ms` itself.
+- **Proxy address.** `DefaultApiClient.ProxyAddress` gives the host and the port that is dialled; without a port it is the default port of the scheme.
+Test: `ObjectSerializerTest` (`RoundTripTests`, driven by `csObjectModels`, `csClosedModels` and `csOpenUnions`), `BaseApiTest`, `ClientTest`, `ValueSerializerTest`, `DefaultApiClientUnitTest`, `DefaultApiClientTest`, `OpenIdConnectAuthenticatorTest`, `OAuth2TokenManagerTest`, `MetadataTest`.

@@ -865,11 +865,16 @@ export abstract class BaseApi {
     /* Header names are case-insensitive: a later layer replaces an earlier
      * one of the same name whatever its case, so one value is sent. */
     const overlay = (layer: Record<string, string>): void => {
-      const names = new Set(Object.keys(layer).map((key) => key.toLowerCase()));
-      for (const key of Object.keys(headers)) {
-        if (names.has(key.toLowerCase())) delete headers[key];
+      /* Two spellings of one name in a layer: the entries are taken in ascending
+       * code-unit order, and each one replaces every spelling already held, so
+       * the last sorted spelling is the one sent (one header, the same in every SDK). */
+      for (const key of Object.keys(layer).sort()) {
+        const lower = key.toLowerCase();
+        for (const held of Object.keys(headers)) {
+          if (held.toLowerCase() === lower) delete headers[held];
+        }
+        headers[key] = layer[key]!;
       }
-      Object.assign(headers, layer);
     };
     const omitted = requestOptions?.omitHeaders;
     overlay(AbstractApiClient.withoutHeaders(this.config.defaultHeaders, omitted));
@@ -1152,12 +1157,12 @@ export abstract class BaseApi {
         if (opened.statusCode < 200 || opened.statusCode >= 300) {
           /* The error body is read up to a bound and the connection closed, so a
            * failing call never hands out a stream. */
-          this.throwApiException(
-            await opened.readBounded(BaseApi.STREAM_ERROR_BODY_LIMIT),
-            method,
-            url,
-            errorSchemas
-          );
+          const errorBody = await opened.readBounded(BaseApi.STREAM_ERROR_BODY_LIMIT);
+          /* A caller that cancels during the read gets the cancellation, not the status error. */
+          if (signal?.aborted) {
+            throw signal.reason;
+          }
+          this.throwApiException(errorBody, method, url, errorSchemas);
         }
         const data = new ByteStream(opened.statusCode, opened.headers, opened.body);
         return {

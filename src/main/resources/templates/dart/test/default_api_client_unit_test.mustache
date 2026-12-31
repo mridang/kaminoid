@@ -13,6 +13,7 @@ import 'package:test/test.dart';
 import 'package:{{packageName}}/{{packageName}}.dart';
 import 'package:{{packageName}}/src/api/base_api.dart';
 import 'package:{{packageName}}/src/link_header.dart';
+import 'package:{{packageName}}/src/value_serializer.dart' show proxyAddress;
 
 import 'fake_clock.dart';
 import 'testcontainers_helper.dart';
@@ -1628,34 +1629,30 @@ void main() {
       );
     });
 
-    test('a redirect whose location is absent, empty or unparseable comes back as the redirect response', () async {
-      for (final location in <String?>[null, '', 'http://[']) {
-        var hops = 0;
-        final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-        server.listen((request) async {
-          hops++;
-          await request.drain<void>();
-          request.response.statusCode = 302;
-          if (location != null) {
-            request.response.headers.set('Location', location);
-          }
-          request.response
-            ..headers.contentType = ContentType.json
-            ..write('{"redirect":"here"}')
-            ..close();
-        });
-
-        try {
+    test('a redirect without a usable Location comes back as the redirect response', () async {
+      const body = '{"redirect":"empty"}';
+      for (final status in [301, 302, 303, 307, 308]) {
+        for (final location in <String?>[null, '', 'http://[']) {
+          final server = await RawServer.serve((self, socket, hit, head) async {
+            await rawHead(socket, status, [
+              'Content-Type: application/json',
+              'Content-Length: ${body.length}',
+              if (location != null) 'Location: $location',
+            ]);
+            await rawBytes(socket, utf8.encode(body));
+          });
           final client = DefaultApiClient(
-            transportOptions: TransportOptionsBuilder().followRedirects(true).build(),
+            transportOptions: TransportOptionsBuilder().followRedirects(true).maxRetries(0).build(),
           );
-          final response = await client.sendRequest(
-              'GET', 'http://localhost:${server.port}/v1/pets/1?x=1', {}, null);
-          expect(response.statusCode, equals(302), reason: '$location');
-          expect(response.body, equals('{"redirect":"here"}'), reason: '$location');
-          expect(hops, equals(1), reason: 'an unusable Location must not be followed');
-        } finally {
-          await server.close();
+          try {
+            final response = await client.sendRequest('GET', server.url('/items'), {}, null);
+            expect(response.statusCode, equals(status), reason: '$location');
+            expect(response.body, equals(body), reason: '$status $location');
+            expect(server.hits, equals(1), reason: 'an unusable Location must not be followed');
+          } finally {
+            client.close();
+            await server.close();
+          }
         }
       }
     });
@@ -4038,23 +4035,31 @@ void main() {
   group('Caller Accept-Encoding and decoded headers', () {
 
     test('a decoded body drops the Content-Encoding and Content-Length headers', () async {
+      final encoded = gzip.encode(utf8.encode('{"ok":true}'));
       final serverUrl = await mount((request) {
         request.response
           ..statusCode = 200
+          ..headers.contentType = ContentType('application', 'json')
           ..headers.set('Content-Encoding', 'gzip')
-          ..add(GZipCodec().encode(utf8.encode('{"ok":true}')))
+          ..contentLength = encoded.length
+          ..add(encoded)
           ..close();
       });
+      final client = DefaultApiClient();
+      addTearDown(client.close);
 
-      final resp = await DefaultApiClient().sendRequest(
-        'GET',
-        '$serverUrl/gzip',
-        {},
-        null,
-      );
-      expect(resp.body, equals('{"ok":true}'));
-      expect(resp.headers.value('content-encoding'), isNull);
-      expect(resp.headers.value('content-length'), isNull);
+      final buffered = await client.sendRequest('GET', '$serverUrl/gzip', {}, null);
+      expect(buffered.body, equals('{"ok":true}'));
+
+      final streamed = await client.sendStreaming('GET', '$serverUrl/gzip', {}, null);
+      final bytes = await streamed.body.expand((chunk) => chunk).toList();
+      expect(utf8.decode(bytes), equals('{"ok":true}'));
+
+      for (final headers in [buffered.headers, streamed.headers]) {
+        expect(headers.value('content-encoding'), isNull);
+        expect(headers.value('content-length'), isNull);
+        expect(headers.value('content-type'), equals('application/json'));
+      }
     });
   });
 
@@ -4527,6 +4532,48 @@ void main() {
       expect(proxy.heads.last, startsWith('CONNECT api.example.test:443 HTTP/1.1\r\n'));
     });
 
+    test('a configured proxy is used on its default port whatever no_proxy says', () async {
+      const addresses = {
+        'http://proxy.invalid': 'proxy.invalid:80',
+        'https://proxy.invalid': 'proxy.invalid:443',
+        'http://user:pass@proxy.invalid': 'proxy.invalid:80',
+        'http://[::1]': '[::1]:80',
+        'http://proxy.invalid:3128': 'proxy.invalid:3128',
+      };
+      for (final MapEntry(key: url, value: address) in addresses.entries) {
+        expect(proxyAddress(Uri.parse(url)), equals(address), reason: url);
+      }
+
+      final target = await answeringServer([]);
+      addTearDown(target.close);
+      final proxy = await RawServer.serve((self, socket, hit, head) => rawReply(socket, 200));
+      addTearDown(proxy.close);
+
+      /* The environment of a Dart process is read only, so a child process
+       * makes the call under the two variables. */
+      final script = {{builtin.File}}('test/no_proxy_probe_${proxy.hashCode}.dart');
+      addTearDown(() => script.deleteSync());
+      script.writeAsStringSync('''
+import 'package:{{packageName}}/{{packageName}}.dart';
+
+Future<void> main(List<String> args) async {
+  final client = DefaultApiClient(
+      transportOptions: TransportOptionsBuilder().proxy(args[0]).maxRetries(0).build());
+  final response = await client.sendRequest('GET', args[1], {}, null);
+  client.close();
+  print(response.statusCode);
+}
+''');
+      final result = await Process.run(
+        io.Platform.resolvedExecutable,
+        ['run', script.path, proxy.url(''), target.url('/items')],
+        environment: {'no_proxy': '127.0.0.1,localhost', 'NO_PROXY': '127.0.0.1,localhost'},
+      );
+      expect('${result.stdout}'.trim(), endsWith('200'), reason: '${result.stderr}');
+      expect(proxy.hits, equals(1));
+      expect(target.hits, equals(0));
+    }, timeout: const Timeout(Duration(seconds: 120)));
+
     test('percent escapes in a proxy URLs user information are decoded before the credentials are sent', () {
       final header = AbstractApiClient.buildProxyAuthHeader(
         Uri.parse('http://us%40er:p%2Bass@proxy.test:3128'),
@@ -4912,6 +4959,30 @@ void main() {
         expect(resp.body, equals(expected[charset]), reason: charset);
       }
     });
+    test('a text body with an unknown charset is decoded as UTF-8 with replacement characters', () async {
+      const cases = <(List<int>, String)>[
+        ([0xE9, 0x74, 0xE9], '\uFFFDt\uFFFD'),
+        ([0xC3, 0xA9], '\u00E9'),
+      ];
+      final client = DefaultApiClient();
+      addTearDown(client.close);
+      for (final (bytes, text) in cases) {
+        final serverUrl = await mount((request) {
+          request.response
+            ..headers.set('Content-Type', 'text/plain; charset=x-unknown-8')
+            ..add(bytes)
+            ..close();
+        });
+        final api = BaseApi(
+          apiClient: client,
+          config: ConfigurationBuilder().baseUrl(serverUrl).build(),
+        );
+        final result = await api.invokeApiForResult<String>(
+            method: 'GET', path: '/items', returnType: 'String');
+        expect(result.data, equals(text));
+      }
+    });
+
     test('a caller supplied HTTP clients own default headers are sent on the wire with each request', () async {
       http.BaseRequest? seen;
       final custom = _DefaultHeaderClient(MockClient((request) async {
@@ -5399,6 +5470,60 @@ void main() {
       }
     });
 
+    test('a gzip body of several members is decoded to the content of all', () async {
+      final first = gzip.encode(utf8.encode('first '));
+      final second = gzip.encode(utf8.encode('second'));
+      final whole = [...first, ...second];
+      final limited = DefaultApiClient(
+        transportOptions: TransportOptionsBuilder().maxRetries(0).maxResponseBytes(1000).build(),
+      );
+      addTearDown(limited.close);
+
+      Future<RawServer> serving(List<List<int>> pieces) =>
+          RawServer.serve((self, socket, hit, head) async {
+            await rawHead(socket, 200, [
+              'Content-Type: text/plain',
+              'Content-Encoding: gzip',
+              'Content-Length: ${whole.length}',
+            ]);
+            for (final piece in pieces) {
+              await rawBytes(socket, piece);
+              await Future<void>.delayed(const Duration(milliseconds: 50));
+            }
+          });
+
+      for (final cut in [whole.length, first.length, first.length + 1]) {
+        final server = await serving([
+          whole.sublist(0, cut),
+          if (cut < whole.length) whole.sublist(cut),
+        ]);
+        try {
+          final buffered = await newClient().sendRequest('GET', server.url('/items'), {}, null);
+          expect(buffered.body, equals('first second'), reason: 'buffered, cut at $cut');
+          final bounded = await limited.sendRequest('GET', server.url('/items'), {}, null);
+          expect(bounded.body, equals('first second'), reason: 'with a limit, cut at $cut');
+          final streamed = await wrap(await open(server, '/items')).readAll();
+          expect(utf8.decode(streamed), equals('first second'), reason: 'streamed, cut at $cut');
+        } finally {
+          await server.close();
+        }
+      }
+
+      final server = await serving([whole]);
+      final small = DefaultApiClient(
+        transportOptions: TransportOptionsBuilder().maxRetries(0).maxResponseBytes(8).build(),
+      );
+      addTearDown(small.close);
+      try {
+        await expectLater(
+          small.sendRequest('GET', server.url('/items'), {}, null),
+          throwsA(isA<ResponseTooLargeException>().having((e) => e.statusCode, 'statusCode', 200)),
+        );
+      } finally {
+        await server.close();
+      }
+    });
+
     test('a body that ends early after the headers raises a network error, buffered or streamed', () async {
       final server = await RawServer.serve((self, socket, hit, head) async {
         await rawHead(socket, 200, ['Content-Length: 50']);
@@ -5544,23 +5669,90 @@ void main() {
 
     test('a buffered call whose headers never arrive times out on the injected clock', () async {
       final clock = FakeClock();
+      final server = await _silentServer();
+      addTearDown(server.close);
+      final client = DefaultApiClient(
+        transportOptions: TransportOptionsBuilder().maxRetries(0).timeout(60000).build(),
+        clock: clock,
+      );
+      addTearDown(client.close);
+
+      final watch = Stopwatch()..start();
+      final outcome = client
+          .sendRequest('GET', server.url('/items/blob'), {}, null)
+          .then<Object?>((_) => null, onError: (Object e) => e);
+      while (server.heads.isEmpty) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      clock.advance(const Duration(milliseconds: 60000));
+
+      expect(
+        await outcome,
+        isA<NetworkTimeoutException>()
+            .having((e) => e.statusCode, 'statusCode', 0)
+            .having((e) => e.message, 'message', 'Request timed out after 60000 ms'),
+      );
+      expect(server.hits, equals(1));
+      expect(watch.elapsed, lessThan(const Duration(seconds: 5)));
+    });
+
+    test('a stalled TLS handshake fails at the call timeout and not earlier', () async {
+      var connections = 0;
+      final sockets = <Socket>[];
+      final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      server.listen((socket) {
+        connections++;
+        sockets.add(socket);
+        socket.listen((_) {}, onError: (Object _) {});
+      });
+      addTearDown(() async {
+        for (final socket in sockets) {
+          socket.destroy();
+        }
+        await server.close();
+      });
+      final client = DefaultApiClient(
+        transportOptions: TransportOptionsBuilder().timeout(12000).maxRetries(0).build(),
+      );
+      addTearDown(client.close);
+
+      final watch = Stopwatch()..start();
+      final error = await client
+          .sendRequest('GET', 'https://127.0.0.1:${server.port}/items', {}, null)
+          .then<Object?>((_) => null, onError: (Object e) => e);
+      watch.stop();
+
+      expect(
+        error,
+        isA<NetworkTimeoutException>()
+            .having((e) => e.statusCode, 'statusCode', 0)
+            .having((e) => e.message, 'message', 'Request timed out after 12000 ms'),
+      );
+      expect(watch.elapsedMilliseconds, inInclusiveRange(12000, 19999));
+      expect(connections, equals(1));
+    }, timeout: const Timeout(Duration(seconds: 60)));
+
+    test('the injected clock is honoured when it moves while a request is in flight', () async {
+      final clock = FakeClock();
+      final release = Completer<http.Response>();
       final client = DefaultApiClient(
         transportOptions: TransportOptionsBuilder()
-            .httpClient(MockClient((request) => Completer<http.Response>().future))
+            .httpClient(MockClient((request) => release.future))
             .maxRetries(0)
             .timeout(60000)
             .build(),
         clock: clock,
       );
 
-      final failure = expectLater(
-        client.sendRequest('GET', 'https://api.example.com/items/blob', {}, null),
-        throwsA(isA<NetworkTimeoutException>().having((e) => e.statusCode, 'statusCode', 0)),
-      );
+      final call = client.sendRequest('GET', 'https://api.example.com/items/1', {}, null);
       await Future<void>.delayed(Duration.zero);
-      clock.advance(const Duration(milliseconds: 60000));
+      clock.advance(const Duration(milliseconds: 1500));
+      release.complete(http.Response('{"ok":true}', 200,
+          headers: {'content-type': 'application/json'}));
 
-      await failure;
+      final resp = await call;
+      expect(resp.statusCode, equals(200));
+      expect(clock.elapsed(), equals(const Duration(milliseconds: 1500)));
     });
 
     test('a streamed call that times out as its connection closes always raises the timeout error', () async {
@@ -6663,20 +6855,54 @@ void main() {
   });
 
   group('a ca certificate file that is malformed', () {
-    test('a malformed ca certificate block is rejected when the client is built', () {
-      final dir = io.Directory.systemTemp.createTempSync('ca-bad-base64');
-      final path = '${dir.path}/ca.pem';
-      {{builtin.File}}(path).writeAsStringSync(
-          '-----BEGIN CERTIFICATE-----\n!!!!\n-----END CERTIFICATE-----\n');
+    ArgumentError refusalOf(String path) {
       try {
-        expect(
-          () => DefaultApiClient(
-              transportOptions: TransportOptionsBuilder().caCertPath(path).build()),
-          throwsArgumentError,
-        );
-      } finally {
-        dir.deleteSync(recursive: true);
+        DefaultApiClient(transportOptions: TransportOptionsBuilder().caCertPath(path).build());
+      } on ArgumentError catch (e) {
+        return e;
       }
+      fail('the file was accepted');
+    }
+
+    test('a malformed ca certificate block is rejected when the client is built', () {
+      final dir = io.Directory.systemTemp.createTempSync('ca-malformed');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final path = '${dir.path}/ca.pem';
+      final valid = {{builtin.File}}('test/fixtures/certs/ca.pem').readAsStringSync();
+      String block(String body) =>
+          '-----BEGIN CERTIFICATE-----\n$body\n-----END CERTIFICATE-----\n';
+      final start = 'failed to parse CA certificate from "$path": ';
+
+      for (final content in [
+        block('!!!not base64!!!'),
+        block('aGVsbG8='),
+        block('MAA='),
+        '-----BEGIN CERTIFICATE-----\nMIIB\n',
+        '$valid\n${block('aGVsbG8=')}',
+        '${block('aGVsbG8=')}$valid',
+      ]) {
+        {{builtin.File}}(path).writeAsStringSync(content);
+        final message = '${refusalOf(path).message}';
+        expect(message, startsWith(start), reason: content);
+        expect(message.substring(start.length), isNotEmpty, reason: content);
+        expect(message.substring(start.length), isNot(equals('no PEM blocks found')), reason: content);
+      }
+
+      {{builtin.File}}(path).writeAsStringSync('not a certificate');
+      expect(refusalOf(path).message, equals('${start}no PEM blocks found'));
+    });
+
+    test('a CA certificate file that holds only a private key is refused', () {
+      final dir = io.Directory.systemTemp.createTempSync('ca-key-only');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final path = '${dir.path}/ca.pem';
+      const label = 'PRIVATE ' 'KEY';
+      {{builtin.File}}(path).writeAsStringSync('-----BEGIN $label-----\naGVsbG8=\n-----END $label-----\n');
+
+      expect(
+        refusalOf(path).message,
+        equals('failed to parse CA certificate from "$path": no X.509 certificate found in a PEM block'),
+      );
     });
   });
 

@@ -975,3 +975,27 @@ describe {{moduleName}}::ValueSerializer, 'deep object parameter built from a mo
       .must_equal [['expand[0]', 'a'], ['expand[1]', 'b']]
   end
 end
+
+describe {{moduleName}}::ValueSerializer, 'a list parameter that holds a nested value' do
+  it 'a list parameter that holds an object or a list is refused' do
+    styles = [
+      [:query, 'form', true], [:query, 'form', false], [:query, 'spaceDelimited', false],
+      [:query, 'pipeDelimited', false], [:path, 'simple', false], [:path, 'label', false],
+      [:path, 'matrix', false], [:header, 'simple', false], [:cookie, 'form', true]
+    ] # : Array[[Symbol, String, bool]]
+    styles.each do |location, style, explode|
+      [
+        [['plain', { 'key' => 'value' }], '1'],
+        [[{ 'key' => 'value' }], '0'],
+        [['plain', ['inner']], '1']
+      ].each do |items, index|
+        error = _(-> { {{moduleName}}::ValueSerializer.serialize_styled('filter', items, location, 'Filter', nil, style, explode) })
+                .must_raise {{moduleName}}::Errors::SerializationException
+        _(error.message).must_equal "Parameter 'filter' has a nested value under '#{index}', which cannot be written in this style"
+      end
+    end
+    error = _(-> { {{moduleName}}::ValueSerializer.cookie_pairs('filter', ['plain', { 'key' => 'value' }], true) })
+            .must_raise {{moduleName}}::Errors::SerializationException
+    _(error.message).must_equal "Parameter 'filter' has a nested value under '1', which cannot be written in this style"
+  end
+end

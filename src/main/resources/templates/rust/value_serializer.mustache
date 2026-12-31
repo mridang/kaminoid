@@ -239,7 +239,7 @@ pub fn cookie_pairs<T: serde::Serialize + 'static>(
     }
     if crate::object_serializer::scalar_override(value).is_none() {
         if let Ok(serde_json::Value::Array(items)) = serde_json::to_value(value) {
-            let texts: Vec<String> = items.iter().map(crate::object_serializer::stringify).collect();
+            let texts: Vec<String> = crate::object_serializer::stringify_items(name, &items)?;
             for text in &texts {
                 check(text)?;
             }
@@ -1798,5 +1798,50 @@ mod tests {
         let wire_values = vec!["blue".to_string(), "black".to_string()];
         let result = unwrap_multi(serialize_array_value(wire_values.as_slice(), "query", "multi"));
         assert_eq!(vec!["blue".to_string(), "black".to_string()], result);
+    }
+
+    #[test]
+    fn a_list_parameter_that_holds_an_object_or_a_list_is_refused() {
+        let plain = serde_json::json!("plain");
+        let object = serde_json::json!({"key": "value"});
+        for (list, index) in [
+            (vec![plain.clone(), object.clone()], 1),
+            (vec![object], 0),
+            (vec![plain.clone(), serde_json::json!(["inner"])], 1),
+        ] {
+            let text = format!("Parameter 'filter' has a nested value under '{index}', which cannot be written in this style");
+            for (location, style, explode) in [
+                ("query", "form", true),
+                ("query", "form", false),
+                ("query", "spaceDelimited", false),
+                ("query", "pipeDelimited", false),
+                ("path", "simple", false),
+                ("path", "label", false),
+                ("path", "matrix", false),
+                ("header", "simple", false),
+            ] {
+                /* The two steps of an operation method: the texts of the items, then the style. */
+                let written = crate::object_serializer::stringify_items("filter", &list)
+                    .map(|items| serialize_styled("filter", None, Some(&items), location, "", "", style, explode));
+                let refused = written.err().unwrap_or_else(|| panic!("{location} {style}: the list is refused"));
+                assert_eq!(text, refused.message(), "{location} {style}");
+            }
+            for explode in [true, false] {
+                let refused = cookie_pairs("filter", Some(&list), explode).expect_err("the list is refused");
+                let refused = refused
+                    .downcast_ref::<crate::errors::serialization_exception::SerializationException>()
+                    .expect("a serialization error");
+                assert_eq!(text, refused.message(), "cookie");
+            }
+        }
+        /* Bytes are a list to serde and one text on the wire, so they stay an item. */
+        assert_eq!(
+            vec!["aGk=".to_string()],
+            crate::object_serializer::stringify_items("filter", &[b"hi".to_vec()]).expect("bytes are one text")
+        );
+        assert_eq!(
+            vec!["plain".to_string(), "1".to_string()],
+            crate::object_serializer::stringify_items("filter", &[plain, serde_json::json!(1)]).expect("scalars are written")
+        );
     }
 }

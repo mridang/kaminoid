@@ -321,7 +321,7 @@ defmodule {{moduleName}}.ObjectSerializerTest do
           {{moduleName}}.ObjectSerializer.deserialize(~s({"name":"x","photoUrls":"abc"}), "Pet")
         end
 
-      assert err.message == "Expected a list for array type, got \"abc\"{{{decodePath.open}}}photoUrls{{{decodePath.close}}}"
+      assert err.message == "Failed to deserialize JSON: Expected a list for array type, got \"abc\"{{{decodePath.open}}}photoUrls{{{decodePath.close}}}"
 
       err =
         assert_raise {{moduleName}}.Errors.SerializationException, fn ->
@@ -339,7 +339,7 @@ defmodule {{moduleName}}.ObjectSerializerTest do
         end
 
       assert err.message ==
-               "Expected a JSON object for {{moduleName}}.Models.Category, got \"oops\""
+               "Failed to deserialize JSON: Expected a JSON object for Category, got string"
     end
 
     test "invalid JSON structure raises a serialization error" do
@@ -349,7 +349,7 @@ defmodule {{moduleName}}.ObjectSerializerTest do
         end
 
       assert err.message ==
-               "Expected a JSON object for {{moduleName}}.Models.Category, got [1, 2]"
+               "Failed to deserialize JSON: Expected a JSON object for Category, got array"
     end
 
     test "raises serialization error for a scalar where a nested model is expected" do
@@ -361,7 +361,7 @@ defmodule {{moduleName}}.ObjectSerializerTest do
           )
         end
 
-      assert err.message == "Expected a JSON object for {{moduleName}}.Models.Category, got 5{{{decodePath.open}}}category{{{decodePath.close}}}"
+      assert err.message == "Failed to deserialize JSON: Expected a JSON object for Category, got number{{{decodePath.open}}}category{{{decodePath.close}}}"
     end
 
     test "a null element of a map of int32 or of a nested int32 array is rejected" do
@@ -371,7 +371,7 @@ defmodule {{moduleName}}.ObjectSerializerTest do
             {{moduleName}}.ObjectSerializer.deserialize(json, "%{String.t() => integer()}")
           end
 
-        assert err.message == "Expected Integer, got " <> shown <> "{{{decodePath.open}}}a{{{decodePath.close}}}"
+        assert err.message == "Failed to deserialize JSON: Expected Integer, got " <> shown <> "{{{decodePath.open}}}a{{{decodePath.close}}}"
       end
 
       for {json, type, path} <- [
@@ -384,7 +384,7 @@ defmodule {{moduleName}}.ObjectSerializerTest do
             {{moduleName}}.ObjectSerializer.deserialize(json, type)
           end
 
-        assert err.message == "Expected Integer, got null{{{decodePath.open}}}#{path}{{{decodePath.close}}}"
+        assert err.message == "Failed to deserialize JSON: Expected Integer, got null{{{decodePath.open}}}#{path}{{{decodePath.close}}}"
       end
     end
 
@@ -394,7 +394,7 @@ defmodule {{moduleName}}.ObjectSerializerTest do
           {{moduleName}}.ObjectSerializer.deserialize(~s({"id":1.9}), "Order")
         end
 
-      assert err.message == "Expected Integer, got 1.9{{{decodePath.open}}}id{{{decodePath.close}}}"
+      assert err.message == "Failed to deserialize JSON: Expected Integer, got 1.9{{{decodePath.open}}}id{{{decodePath.close}}}"
     end
 
     test "a whole number written as a float inside a nested integer array is rejected" do
@@ -414,7 +414,7 @@ defmodule {{moduleName}}.ObjectSerializerTest do
             {{moduleName}}.ObjectSerializer.deserialize(json, "[[integer()]]")
           end
 
-        assert err.message == "Expected Integer, got " <> shown <> "{{{decodePath.open}}}#{path}{{{decodePath.close}}}"
+        assert err.message == "Failed to deserialize JSON: Expected Integer, got " <> shown <> "{{{decodePath.open}}}#{path}{{{decodePath.close}}}"
       end
 
       assert_raise {{moduleName}}.Errors.SerializationException, ~r/Expected Integer, got 7\.5/, fn ->
@@ -440,7 +440,7 @@ defmodule {{moduleName}}.ObjectSerializerTest do
       assert %Protocol.UndefinedError{protocol: String.Chars} = enum_err.cause
 
       assert enum_err.message ==
-               "Failed to convert to Order: " <> Exception.message(enum_err.cause) <> "{{{decodePath.open}}}status{{{decodePath.close}}}"
+               "Failed to deserialize JSON: Failed to convert to Order: " <> Exception.message(enum_err.cause) <> "{{{decodePath.open}}}status{{{decodePath.close}}}"
 
       # A date-time is checked before any stdlib call, so its error needs no cause.
       date_err =
@@ -996,7 +996,7 @@ defmodule {{moduleName}}.ObjectSerializerTest do
           {{moduleName}}.ObjectSerializer.deserialize("[1,2]", "Pet")
         end
 
-      assert err.message == "Expected a JSON object for {{moduleName}}.Models.Pet, got [1, 2]"
+      assert err.message == "Failed to deserialize JSON: Expected a JSON object for Pet, got array"
     end
 
     test "an array where a nested model is expected raises a serialization error" do
@@ -1005,7 +1005,7 @@ defmodule {{moduleName}}.ObjectSerializerTest do
           {{moduleName}}.ObjectSerializer.deserialize(~s({"name":"x","photoUrls":[],"category":[1,2]}), "Pet")
         end
 
-      assert err.message == "Expected a JSON object for {{moduleName}}.Models.Category, got [1, 2]{{{decodePath.open}}}category{{{decodePath.close}}}"
+      assert err.message == "Failed to deserialize JSON: Expected a JSON object for Category, got array{{{decodePath.open}}}category{{{decodePath.close}}}"
     end
 
     test "a fractional number in a free form value is decoded as a floating point number" do
@@ -1131,7 +1131,7 @@ defmodule {{moduleName}}.ObjectSerializerTest do
           {{moduleName}}.ObjectSerializer.deserialize(~s({"phase":"on_hold"}), "EdgeCases")
         end
 
-      assert err.message == "Unexpected value 'on_hold' for enum phase{{{decodePath.open}}}phase{{{decodePath.close}}}"
+      assert err.message == "Failed to deserialize JSON: Unexpected value 'on_hold' for enum phase{{{decodePath.open}}}phase{{{decodePath.close}}}"
     end
   end
 
@@ -1180,6 +1180,38 @@ defmodule {{moduleName}}.ObjectSerializerTest do
       assert_raise {{moduleName}}.Errors.SerializationException, ~r/finite number/, fn ->
         {{moduleName}}.ObjectSerializer.serialize(%{{moduleName}}.Models.Pet{name: "Fido", photo_urls: MapSet.new(), weight_kg: Decimal.new("Infinity")})
       end
+
+      for number <- [Decimal.new("NaN"), Decimal.new("Infinity"), Decimal.new("-Infinity")] do
+        places =
+          [
+            %{"value" => number},
+            [1, number],
+            %{"outer" => %{"inner" => number}},
+            MapSet.new([number]),
+            MapSet.new([number, Decimal.new(1)])
+          ] ++ Enum.flat_map(object_models(), &non_finite_places(&1, number))
+
+        for place <- places do
+          error =
+            assert_raise {{moduleName}}.Errors.SerializationException, fn ->
+              {{moduleName}}.ObjectSerializer.serialize(place)
+            end
+
+          assert String.starts_with?(error.message, "Failed to serialize object to JSON: "), inspect(place)
+        end
+      end
+    end
+
+    # The number in each free-form property of a model and in an additional property.
+    defp non_finite_places({_name, module, _sample}, number) do
+      free =
+        for {field, type} <- module.openapi_types(), type in ["Object", "any()", "map()", "%{String.t() => any()}"] do
+          struct(module, [{field, %{"inner" => [number]}}])
+        end
+
+      if Map.has_key?(struct(module), :additional_properties),
+        do: [struct(module, additional_properties: %{"extra" => number}) | free],
+        else: free
     end
   end
 
@@ -1418,7 +1450,7 @@ defmodule {{moduleName}}.ObjectSerializerTest do
     end
 
     test "an array element of the wrong kind for a model is refused" do
-      for {element, shown} <- [{5, "5"}, {"abc", "\"abc\""}, {[1], "[1]"}] do
+      for {element, shown} <- [{5, "number"}, {"abc", "string"}, {[1], "array"}] do
         json = Jason.encode!(%{"name" => "x", "photoUrls" => [], "tags" => [%{"id" => 1}, element]})
 
         err =
@@ -1426,7 +1458,7 @@ defmodule {{moduleName}}.ObjectSerializerTest do
             {{moduleName}}.ObjectSerializer.deserialize(json, "Pet")
           end
 
-        assert err.message == "Expected a JSON object for {{moduleName}}.Models.Tag, got " <> shown <> "{{{decodePath.open}}}tags[1]{{{decodePath.close}}}"
+        assert err.message == "Failed to deserialize JSON: Expected a JSON object for Tag, got " <> shown <> "{{{decodePath.open}}}tags[1]{{{decodePath.close}}}"
       end
     end
 
@@ -1510,7 +1542,7 @@ defmodule {{moduleName}}.ObjectSerializerTest do
             {{moduleName}}.ObjectSerializer.deserialize(~s([null,{"id":1,"name":"Dogs"}]), type)
           end
 
-        assert error.message == "Expected an object for Category, got null{{{decodePath.open}}}[0]{{{decodePath.close}}}"
+        assert error.message == "Failed to deserialize JSON: Expected an object for Category, got null{{{decodePath.open}}}[0]{{{decodePath.close}}}"
       end
     end
 
@@ -1804,8 +1836,30 @@ defmodule {{moduleName}}.ObjectSerializerTest do
     end
 
     test "a malformed time of day string is refused with a serialization error" do
-      assert_raise {{moduleName}}.Errors.SerializationException, fn ->
-        {{moduleName}}.ObjectSerializer.convert_to_type("not a time", "Time")
+      malformed = ["not a time", "99:99:99", "12:30", "24:00:01", "12:60:00", ""]
+
+      for text <- malformed do
+        assert_raise {{moduleName}}.Errors.SerializationException, fn ->
+          {{moduleName}}.ObjectSerializer.convert_to_type(text, "Time")
+        end
+      end
+
+      assert {{moduleName}}.ObjectSerializer.convert_to_type("12:30:45", "Time") == ~T[12:30:45]
+      assert {{moduleName}}.ObjectSerializer.convert_to_type("12:30:45.123", "Time") == ~T[12:30:45.123]
+
+      for {name, module, sample} <- object_models(),
+          {field, type} <- module.openapi_types(),
+          type in ["Time", "Time.t()"],
+          wire = module.attribute_map()[field] do
+        for text <- malformed do
+          error = decode_error(Jason.encode!(Map.put(sample, wire, text)), name)
+          assert String.starts_with?(error.message, "Failed to deserialize JSON: "), "#{name}.#{wire} #{text}"
+        end
+
+        for text <- ["12:30:45", "12:30:45.123"] do
+          decoded = {{moduleName}}.ObjectSerializer.deserialize(Jason.encode!(Map.put(sample, wire, text)), name)
+          assert Map.fetch!(decoded, field) == Time.from_iso8601!(text)
+        end
       end
     end
 
@@ -4089,6 +4143,89 @@ defmodule {{moduleName}}.ObjectSerializerTest do
 {{/ex.roundTripModels}}
   )
 
+  # The name, the module and the fullest sample of every generated model that is an object with properties.
+  defp object_models do
+    samples = @round_trip_samples |> Enum.join() |> Base.decode64!() |> Jason.decode!()
+
+    for name <- @round_trip_models, module = loaded_model(name), function_exported?(module, :attribute_map, 0) do
+      {name, module, samples |> Map.fetch!(name) |> Enum.map(&Jason.decode!/1) |> Enum.max_by(&map_size/1)}
+    end
+  end
+
+  defp loaded_model(name) do
+    module = Module.concat({{moduleName}}.Models, name)
+    {:module, ^module} = Code.ensure_loaded(module)
+    module
+  end
+
+  defp decode_error(json, type) do
+    assert_raise {{moduleName}}.Errors.SerializationException, fn ->
+      {{moduleName}}.ObjectSerializer.deserialize(json, type)
+    end
+  end
+
+  describe "rules of the wire for every model" do
+    test "an explicit null for a required property with a default is refused" do
+      for {name, module, sample} <- object_models(), wire <- module.required_defaulted_fields() do
+        error = decode_error(Jason.encode!(Map.put(sample, wire, nil)), name)
+        assert String.starts_with?(error.message, "Failed to deserialize JSON: "), "#{name}.#{wire}"
+
+        # The base of a hierarchy needs its discriminator to choose the subtype; each subtype is checked itself.
+        unless function_exported?(module, :openapi_discriminator_mapping, 0) do
+          decoded = {{moduleName}}.ObjectSerializer.deserialize(Jason.encode!(Map.delete(sample, wire)), name)
+          field = module.json_key_map()[wire]
+          assert Map.fetch!(decoded, field) == Map.fetch!(struct(module), field), "#{name}.#{wire}"
+        end
+      end
+    end
+
+    test "a JSON value that is not an object is refused for a model" do
+      for name <- @round_trip_models,
+          module = loaded_model(name),
+          function_exported?(module, :attribute_map, 0) or function_exported?(module, :openapi_discriminator_name, 0),
+          {json, kind} <- [{"[1,2]", "array"}, {~s("text"), "string"}, {"12", "number"}, {"true", "boolean"}] do
+        error = decode_error(json, name)
+        assert error.message == "Failed to deserialize JSON: Expected a JSON object for #{name}, got #{kind}"
+      end
+    end
+
+    test "a property written as null keeps its declared place in the JSON" do
+      for {name, module, sample} <- object_models(),
+          not function_exported?(module, :openapi_discriminator_mapping, 0),
+          order = module.json_key_order(),
+          wire <- module.null_written_fields(),
+          wire != List.last(order) do
+        declared = sample |> Map.take(order) |> Jason.encode!() |> {{moduleName}}.ObjectSerializer.deserialize(name)
+        open = Map.has_key?(declared, :additional_properties)
+        changed = Map.put(declared, module.json_key_map()[wire], nil)
+        changed = if open, do: %{changed | additional_properties: %{"extra" => 1}}, else: changed
+
+        written = {{moduleName}}.ObjectSerializer.serialize(changed)
+        assert %Jason.OrderedObject{values: pairs} = Jason.decode!(written, objects: :ordered_objects)
+        keys = Enum.map(pairs, &elem(&1, 0))
+
+        assert {wire, nil} in pairs, "#{name}.#{wire}: #{written}"
+        assert keys == Enum.filter(order, &(&1 in keys)) ++ if(open, do: ["extra"], else: []), "#{name}.#{wire}: #{written}"
+      end
+    end
+
+    test "a null list or map inside another list or map is refused" do
+      maps = "%{String.t() => %{String.t() => String.t()}}"
+
+      for {json, type} <- [
+            {~s({"outer":null}), maps},
+            {~s({"outer":null}), "%{String.t() => [String.t()]}"},
+            {~s([["a"],null]), "[[String.t()]]"},
+            {~s([{"a":"b"},null]), "[%{String.t() => String.t()}]"}
+          ] do
+        assert String.starts_with?(decode_error(json, type).message, "Failed to deserialize JSON: "), json
+      end
+
+      assert {{moduleName}}.ObjectSerializer.deserialize(~s({"outer":{}}), maps) == %{"outer" => %{}}
+      assert {{moduleName}}.ObjectSerializer.deserialize("[[]]", "[[String.t()]]") == [[]]
+    end
+  end
+
   describe "three states of a PATCH body" do
     test "a PATCH body property that is left out is not written and takes no schema default" do
       assert {{moduleName}}.ObjectSerializer.serialize(%{{moduleName}}.Models.PetProfileUpdate{}) == "{}"
@@ -4279,14 +4416,15 @@ defmodule {{moduleName}}.ObjectSerializerTest do
     end
 
     test "a decode failure of the whole body carries no path and keeps its text" do
-      tag = "Expected a JSON object for {{moduleName}}.Models.Tag, got 5"
+      start = "Failed to deserialize JSON: "
+      tag = start <> "Expected a JSON object for Tag, got number"
 
       for {json, type, text} <- [
-            {"[1]", "integer()", "Expected Integer, got [1]"},
+            {"[1]", "integer()", start <> "Expected Integer, got [1]"},
             {"5", "Tag", tag},
-            {"5", "[Tag]", "Expected a list for array type, got 5"},
-            {~s({"photoUrls":[]}), "Pet", "Missing required field 'name' for {{moduleName}}.Models.Pet"},
-            {~s({"size":1}), "PetFood", "Missing discriminator property 'foodType' in PetFood"}
+            {"5", "[Tag]", start <> "Expected a list for array type, got 5"},
+            {~s({"photoUrls":[]}), "Pet", start <> "Missing required field 'name' for {{moduleName}}.Models.Pet"},
+            {~s({"size":1}), "PetFood", start <> "Missing discriminator property 'foodType' in PetFood"}
           ] do
         assert decode_failure_text(json, type) == text
         assert response_failure(json, type).message == text

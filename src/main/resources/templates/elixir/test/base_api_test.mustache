@@ -376,6 +376,61 @@ defmodule {{moduleName}}.Api.BaseApiTest do
     assert is_binary(result)
   end
 
+  # The result of a call whose answer has this Content-Type (nil for none) and body, read by the real client.
+  defp typed_result(content_type, body, return_type) do
+    server =
+      RawServer.start(fn _server, socket, _hit, _head ->
+        type = if content_type, do: ["Content-Type: #{content_type}"], else: []
+        RawServer.head(socket, 200, type ++ ["Content-Length: #{byte_size(body)}"])
+        RawServer.body(socket, body)
+      end)
+
+    {{moduleName}}.Api.BaseApi.invoke_api(
+      raw_state(server, max_retries: 0), :get, "/items", %{}, %{}, nil, ["*/*"], "application/json", return_type
+    )
+  end
+
+  test "a string result is the body text under every non-JSON media type" do
+    # The body is valid base64 too, so a decode that is not called for shows.
+    for content_type <- [
+          "text/plain",
+          "TEXT/PLAIN",
+          "Text/Plain; charset=UTF-8",
+          "application/xml",
+          "application/vnd.sample+XML",
+          "application/javascript",
+          "application/x-javascript",
+          "application/octet-stream"
+        ] do
+      assert typed_result(content_type, "pong", "String") == {:ok, "pong"}, content_type
+    end
+  end
+
+  test "a byte result decodes only a JSON string and keeps any other body" do
+    for {content_type, body, expected} <- [
+          {nil, ~s("aGk="), "hi"},
+          {"application/json", ~s("aGk="), "hi"},
+          {"application/json", "[1,2,3]", "[1,2,3]"},
+          {"application/json", "plain text", "plain text"},
+          {nil, "plain text", "plain text"},
+          {"text/plain", "aGk=", "aGk="},
+          {"application/octet-stream", <<0x00, 0xFF, 0x10>>, <<0x00, 0xFF, 0x10>>},
+          {"", ~s("aGk="), "hi"}
+        ] do
+      assert typed_result(content_type, body, "binary()") == {:ok, expected}, "#{inspect(content_type)} #{inspect(body)}"
+    end
+
+    assert_raise {{moduleName}}.Errors.SerializationException, fn ->
+      typed_result("application/json", ~s("not base64!"), "binary()")
+    end
+  end
+
+  test "a text body with an unknown charset is decoded as UTF-8 with replacement characters" do
+    for {body, text} <- [{<<0xE9, 0x74, 0xE9>>, "\uFFFDt\uFFFD"}, {<<0xC3, 0xA9>>, "\u00E9"}] do
+      assert typed_result("text/plain; charset=x-unknown-8", body, "String") == {:ok, text}
+    end
+  end
+
   # Vendor JSON MIME type deserialization
 
   defmodule VendorJsonApiClient do
@@ -2853,7 +2908,8 @@ defmodule {{moduleName}}.Api.BaseApiTest do
 
     assert decode.("application/json", ~s("aGk=")) == "aGk="
     assert decode.("application/octet-stream", "aGk=") == "hi"
-    assert decode.("", "aGk=") == "hi"
+    # An empty Content-Type names no type, so the body is read as JSON, as without one.
+    assert decode.("", ~s("aGk=")) == "aGk="
   end
 
   test "a model sent as a multipart part uses its wire property names and the SDK date format" do
@@ -4801,6 +4857,37 @@ defmodule {{moduleName}}.Api.BaseApiTest do
     assert byte_size(bounded.response_body) == 64 * 1024, "the error body is bounded"
   end
 
+  test "an error stream that breaks keeps its status and bytes and raises a cancellation" do
+    test_pid = self()
+
+    partial = fn socket ->
+      RawServer.head(socket, 503, ["Content-Type: text/plain", "X-Answer: yes", "Content-Length: 100"])
+      RawServer.body(socket, "partial")
+    end
+
+    broken = RawServer.start(fn _server, socket, _hit, _head -> partial.(socket) end)
+    assert {:error, error} = broken |> raw_state(max_retries: 0) |> stream_call()
+    assert %{{moduleName}}.Errors.ServiceUnavailableException{status_code: 503, response_body: "partial"} = error
+    assert {{moduleName}}.ResponseHeaders.get(error.response_headers, "x-answer") == "yes"
+
+    stalled =
+      RawServer.start(fn server, socket, _hit, _head ->
+        partial.(socket)
+        send(test_pid, :partial_sent)
+        RawServer.watch(server, socket)
+      end)
+
+    token = {{moduleName}}.CancellationToken.new()
+    call = Task.async(fn -> stalled |> raw_state(max_retries: 0) |> stream_call(cancellation_token: token) end)
+    assert_receive :partial_sent, 5_000
+    Process.sleep(100)
+    :ok = {{moduleName}}.CancellationToken.cancel(token)
+
+    assert {:error, %{{moduleName}}.Errors.CancelledException{} = cancelled} = Task.await(call, 5_000)
+    assert Exception.message(cancelled) == "The call was cancelled"
+    assert_receive :client_gone, 5_000
+  end
+
   test "a connection reset in the middle of the body raises a network error and is not retried" do
     server =
       RawServer.start(fn _server, socket, _hit, _head ->
@@ -6511,14 +6598,101 @@ defmodule {{moduleName}}.Api.BaseApiTest do
     assert Enum.map(requests, &Req.Request.get_header(&1, "accept")) == [[], []]
   end
 
-  test "a header layer holding two spellings of one name always sends one header with the same value" do
-    state = retry_state([200])
-    config = {{moduleName}}.Configuration.new(base_url: "http://retry.invalid", default_headers: %{"authorization" => "lower", "Authorization" => "upper"})
-    state = %{state | config: config}
+  test "two spellings of one header name send one header with the last sorted value" do
+    both = [{"authorization", "lower"}, {"Authorization", "upper"}]
+    others = for number <- 1..40, do: {"x-item-" <> String.pad_leading("#{number}", 2, "0"), "#{number}"}
 
-    assert {:ok, _} = get_thing_with(state, [], %{}, %{})
-    assert Enum.map(attempts(), &Req.Request.get_header(&1, "authorization")) == [["lower"]]
+    for entries <- [both, Enum.reverse(both), both ++ others], layer <- [:call, :configuration, :transport] do
+      headers = Map.new(entries)
+      transport = if layer == :transport, do: [default_headers: headers], else: []
+      defaults = if layer == :configuration, do: headers, else: %{}
+      call = if layer == :call, do: [headers: headers], else: []
+
+      config = {{moduleName}}.Configuration.new(base_url: "http://retry.invalid", default_headers: defaults)
+      state = %{retry_state([200], transport) | config: config}
+      for _ <- 1..20, do: assert({:ok, _} = get_thing_with(state, call))
+
+      sent = Enum.map(attempts(), &Req.Request.get_header(&1, "authorization"))
+      assert sent == List.duplicate(["lower"], 20), "#{layer} with #{length(entries)} headers"
+    end
   end
+
+  test "a URI in a parameter or form field keeps its exact text" do
+    for {uri, encoded} <- [
+          {"https://example.com", "https%3A%2F%2Fexample.com"},
+          {"http://Example.COM:80/Path", "http%3A%2F%2FExample.COM%3A80%2FPath"},
+          {"https://example.com/%7euser", "https%3A%2F%2Fexample.com%2F%257euser"}
+        ] do
+      query = {{moduleName}}.ValueSerializer.serialize_styled("link", uri, :query, "URI", nil, "form", true)
+      header = {{moduleName}}.ValueSerializer.serialize_styled("X-Link", uri, :header, "URI", nil, "simple", false)
+
+      assert {:ok, _} =
+               {{moduleName}}.Api.BaseApi.invoke_api(
+                 capture_state(), :post, "/things", [{"link", query}], %{"X-Link" => header}, %{"link" => uri},
+                 ["application/json"], "application/x-www-form-urlencoded", nil
+               )
+
+      assert_received {:captured, request}
+      assert URI.to_string(request.url) == "http://retry.invalid/things?link=" <> encoded
+      assert Req.Request.get_header(request, "x-link") == [uri]
+      assert IO.iodata_to_binary(request.body) == "link=" <> encoded
+    end
+  end
+
+  test "a null required request body is refused before anything is sent" do
+    {:ok, modules} = :application.get_key(Application.get_application({{moduleName}}), :modules)
+    state = capture_state()
+
+    operation =
+      modules
+      |> Enum.sort()
+      |> Enum.filter(&String.starts_with?(inspect(&1), inspect({{moduleName}}.Api) <> "."))
+      |> Enum.find_value(&body_operation/1)
+
+    with {module, name, arguments} <- operation do
+      api = module.new(state.api_client, state.config)
+      error = assert_raise ArgumentError, fn -> apply(module, name, [api | arguments]) end
+
+      called = "' when calling #{module |> Module.split() |> List.last()}.#{name}"
+
+      assert String.starts_with?(error.message, "Missing the required parameter '")
+      assert error.message =~ called
+      refute_received {:captured, _request}
+    end
+  end
+
+  # The first operation of an API module that takes a model as its required body, with nil for the body and a
+  # sample for each other required argument, read from the typespecs of the module.
+  defp body_operation(module) do
+    {:ok, specs} = Code.Typespec.fetch_specs(module)
+
+    specs
+    |> Enum.sort()
+    |> Enum.find_value(fn
+      { {name, _arity}, [{:type, _, :fun, [{:type, _, :product, [_api | types]}, _result]} | _]} ->
+        arguments = types |> Enum.map(&sample_argument/1) |> Enum.take_while(&(&1 != :optional))
+
+        if Enum.count(arguments, &(&1 == :body)) == 1 and :unknown not in arguments and
+             function_exported?(module, name, length(arguments) + 1) and
+             not String.ends_with?(to_string(name), ["_as_request", "_with_http_info", "!"]),
+           do: {module, name, Enum.map(arguments, &if(&1 == :body, do: nil, else: &1))}
+
+      _other ->
+        nil
+    end)
+  end
+
+  defp sample_argument({:remote_type, _, [{:atom, _, String}, {:atom, _, :t}, []]}), do: "a"
+  defp sample_argument({:type, _, :integer, []}), do: 1
+  defp sample_argument({:type, _, :union, _members}), do: :optional
+  defp sample_argument({:type, _, :keyword, _members}), do: :optional
+  defp sample_argument({:remote_type, _, [{:atom, _, :elixir}, {:atom, _, :keyword} | _]}), do: :optional
+
+  defp sample_argument({:remote_type, _, [{:atom, _, module}, {:atom, _, :t}, []]}) do
+    if String.starts_with?(inspect(module), inspect({{moduleName}}.Models) <> "."), do: :body, else: :unknown
+  end
+
+  defp sample_argument(_type), do: :unknown
 
   test "merging header layers replaces every spelling of a header name that differs only by case" do
     state = retry_state([200])

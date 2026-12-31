@@ -16,7 +16,7 @@ import 'fake_clock.dart';
 import 'package:{{packageName}}/src/body_source.dart' show multipartBody;
 import 'package:{{packageName}}/src/object_serializer.dart' show deserialize, deserializeRaw;
 import 'package:{{packageName}}/src/retry_after.dart';
-import 'package:{{packageName}}/src/value_serializer.dart' show AllowReservedValue, EncodedPart, ExplodedObject, NestedEncoding, OrderedParts, maybeAllowReserved;
+import 'package:{{packageName}}/src/value_serializer.dart' show AllowReservedValue, EncodedPart, ExplodedObject, NestedEncoding, OrderedParts, maybeAllowReserved, serializeStyled;
 
 import 'testcontainers_helper.dart';
 
@@ -1711,28 +1711,50 @@ void main() {
       expect(accepts, equals(['accept']));
     });
 
-    test('a header layer holding two spellings of one name always sends one header with the same value', () async {
-      for (var run = 0; run < 20; run++) {
-        final client = _ScriptedApiClient([_reply(200)]);
-        final api = BaseApi(
-          apiClient: client,
-          config: ConfigurationBuilder()
-              .baseUrl('https://api.example.com')
-              .defaultHeader('authorization', 'lower')
-              .defaultHeader('Authorization', 'upper')
-              .build(),
-        );
+    test('two spellings of one header name send one header with the last sorted value', () async {
+      const lower = MapEntry('authorization', 'lower');
+      const upper = MapEntry('Authorization', 'upper');
+      final others = [
+        for (var i = 1; i <= 40; i++) MapEntry('x-item-${'$i'.padLeft(2, '0')}', '$i'),
+      ];
+      for (final set in [
+        [lower, upper],
+        [upper, lower],
+        [lower, ...others, upper],
+        [upper, ...others, lower],
+      ]) {
+        for (final layer in ['call', 'configuration', 'transport']) {
+          for (var run = 0; run < 20; run++) {
+            final sent = <Map<String, String>>[];
+            final transport = TransportOptionsBuilder().httpClient(MockClient((request) async {
+              sent.add(request.headers);
+              return http.Response('{}', 200, headers: {'content-type': 'application/json'});
+            }));
+            final configuration = ConfigurationBuilder().baseUrl('https://api.example.com');
+            for (final header in set) {
+              if (layer == 'transport') {
+                transport.defaultHeader(header.key, header.value);
+              } else if (layer == 'configuration') {
+                configuration.defaultHeader(header.key, header.value);
+              }
+            }
+            final api = BaseApi(
+              apiClient: DefaultApiClient(transportOptions: transport.build()),
+              config: configuration.build(),
+            );
+            await api.invokeApi(
+              method: 'GET',
+              path: '/items',
+              callHeaders: layer == 'call' ? Map.fromEntries(set) : null,
+            );
 
-        await api.invokeApi(
-          method: 'GET',
-          path: '/test/echo',
-          accepts: const ['application/json'],
-        );
-
-        final sent = client.sentHeaders.single;
-        final names = sent.keys.where((k) => k.toLowerCase() == 'authorization').toList();
-        expect(names, hasLength(1));
-        expect(sent[names.single], equals('upper'));
+            final values = [
+              for (final header in sent.single.entries)
+                if (header.key.toLowerCase() == 'authorization') header.value,
+            ];
+            expect(values, equals(['lower']), reason: '$layer ${set.first.key} ${set.length}');
+          }
+        }
       }
     });
 
@@ -3995,6 +4017,94 @@ void main() {
             .having((e) => e.message, 'message', 'The call timed out before it was sent')),
       );
       expect(client.sentHeaders, isEmpty);
+    });
+
+    test('a string result is the body text under every non-JSON media type', () async {
+      var contentType = '';
+      final serverUrl = await mount((request) {
+        request.response
+          ..headers.set('Content-Type', contentType)
+          ..add(ascii.encode('pong'))
+          ..close();
+      });
+      final api = _ServerApi(serverUrl, DefaultApiClient());
+      for (contentType in [
+        'text/plain',
+        'TEXT/PLAIN',
+        'Text/Plain; charset=UTF-8',
+        'application/xml',
+        'application/vnd.sample+XML',
+        'application/javascript',
+        'application/x-javascript',
+        'application/octet-stream',
+      ]) {
+        final result = await api.invokeApiForResult<String>(
+            method: 'GET', path: '/items', returnType: 'String');
+        expect(result.data, equals('pong'), reason: contentType);
+      }
+    });
+
+    test('a byte result decodes only a JSON string and keeps any other body', () async {
+      final hi = utf8.encode('hi');
+      final rows = <(String?, List<int>, List<int>?)>[
+        (null, utf8.encode('"aGk="'), hi),
+        ('application/json', utf8.encode('"aGk="'), hi),
+        ('application/json', utf8.encode('[1,2,3]'), utf8.encode('[1,2,3]')),
+        ('application/json', utf8.encode('plain text'), utf8.encode('plain text')),
+        (null, utf8.encode('plain text'), utf8.encode('plain text')),
+        ('text/plain', utf8.encode('aGk='), utf8.encode('aGk=')),
+        ('application/octet-stream', [0x00, 0xFF, 0x10], [0x00, 0xFF, 0x10]),
+        ('application/json', utf8.encode('"not base64!"'), null),
+      ];
+      for (final (contentType, body, expected) in rows) {
+        final server = await RawServer.serve((self, socket, hit, head) async {
+          await rawHead(socket, 200, [
+            if (contentType != null) 'Content-Type: $contentType',
+            'Content-Length: ${body.length}',
+          ]);
+          await rawBytes(socket, body);
+        });
+        try {
+          final call = _ServerApi(server.url(''), DefaultApiClient())
+              .invokeApiForResult<Uint8List>(method: 'GET', path: '/items', returnType: 'Uint8List');
+          if (expected == null) {
+            await expectLater(call, throwsA(isA<SerializationException>()));
+          } else {
+            expect((await call).data, equals(expected), reason: '$contentType $body');
+          }
+        } finally {
+          await server.close();
+        }
+      }
+    });
+
+    test('a URI in a parameter or form field keeps its exact text', () async {
+      const uris = {
+        'https://example.com': 'https%3A%2F%2Fexample.com',
+        'http://Example.COM:80/Path': 'http%3A%2F%2FExample.COM%3A80%2FPath',
+        'https://example.com/%7euser': 'https%3A%2F%2Fexample.com%2F%257euser',
+      };
+      for (final MapEntry(key: uri, value: encoded) in uris.entries) {
+        final seen = <SeenRequest>[];
+        final server = await answeringServer(seen);
+        try {
+          await _ServerApi(server.url(''), DefaultApiClient()).invokeApi(
+            method: 'POST',
+            path: '/items',
+            queryParams: {'link': serializeStyled('link', uri, 'query', 'string', '', 'form', true)},
+            headerParams: {
+              'X-Link': serializeStyled('X-Link', uri, 'header', 'string', '', 'simple', false)! as String,
+            },
+            body: {'link': uri},
+            contentType: 'application/x-www-form-urlencoded',
+          );
+          expect(seen.single.line, equals('POST /items?link=$encoded HTTP/1.1'));
+          expect(seen.single.header('x-link'), equals(uri));
+          expect(seen.single.body, equals('link=$encoded'));
+        } finally {
+          await server.close();
+        }
+      }
     });
 
     test('a string result under a binary content type is the decoded body never base64 text', () async {
@@ -6899,6 +7009,45 @@ void main() {
             (e) => e.responseBody?.length, 'bounded body', 64 * 1024)),
       );
       expect(large.opened.first.closed, isTrue);
+    });
+
+    test('an error stream that breaks keeps its status and bytes and raises a cancellation', () async {
+      const head = ['Content-Type: text/plain', 'Content-Length: 100'];
+      final broken = await RawServer.serve((self, socket, hit, _) async {
+        await rawHead(socket, 503, head);
+        await rawBytes(socket, utf8.encode('partial'));
+      });
+      final stalled = await RawServer.serve((self, socket, hit, _) async {
+        await rawHead(socket, 503, head);
+        await rawBytes(socket, utf8.encode('partial'));
+        await self.awaitRelease();
+      });
+      final client = DefaultApiClient(
+          transportOptions: TransportOptionsBuilder().maxRetries(0).build());
+      addTearDown(client.close);
+      try {
+        await expectLater(
+          _ServerApi(broken.url(''), client).invokeApiForStream(method: 'GET', path: '/items'),
+          throwsA(isA<ServiceUnavailableException>()
+              .having((e) => e.statusCode, 'statusCode', 503)
+              .having((e) => e.responseBody, 'responseBody', 'partial')
+              .having((e) => e.responseHeaders?.value('content-type'), 'content-type', 'text/plain')),
+        );
+
+        final cancellation = CancellationToken();
+        final outcome = _ServerApi(stalled.url(''), client)
+            .invokeApiForStream(method: 'GET', path: '/items', cancellationToken: cancellation)
+            .then<Object?>((_) => null, onError: (Object e) => e);
+        await _connections(stalled, 1);
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+        cancellation.cancel();
+        expect(await outcome.timeout(const Duration(seconds: 5)), _cancelled);
+        await stalled.clientGone.timeout(const Duration(seconds: 10),
+            onTimeout: () => fail('cancelling did not drop the connection'));
+      } finally {
+        await broken.close();
+        await stalled.close();
+      }
     });
 
     test('a connection reset in the middle of the body raises a network error and is not retried', () async {

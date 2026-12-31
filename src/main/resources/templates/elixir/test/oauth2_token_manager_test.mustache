@@ -1143,6 +1143,49 @@ defmodule {{moduleName}}.Auth.OAuth.OAuth2TokenManagerTest do
       :gen_tcp.close(listen)
     end
 
+    test "a call cancelled while it waits for a token raises the cancellation error" do
+      alias {{moduleName}}.Auth.OAuth.OAuth2TokenManager
+      alias {{moduleName}}.RawServer
+
+      test_pid = self()
+
+      server =
+        RawServer.start(fn server, socket, _hit, _head ->
+          send(test_pid, :token_requested)
+          RawServer.hold(server)
+          body = ~s({"access_token":"fresh","expires_in":3600})
+          RawServer.head(socket, 200, ["Content-Type: application/json", "Content-Length: #{byte_size(body)}"])
+          RawServer.body(socket, body)
+        end)
+
+      manager = token_manager_on_wire()
+      params = %{"grant_type" => "client_credentials", "client_id" => "cid", "client_secret" => "sec"}
+
+      access_token = fn token ->
+        Task.async(fn ->
+          try do
+            OAuth2TokenManager.get_access_token(manager, RawServer.url(server, "/token"), params, %{}, cancellation_token: token)
+          rescue
+            error -> error
+          end
+        end)
+      end
+
+      own = {{moduleName}}.CancellationToken.new()
+      first = access_token.({{moduleName}}.CancellationToken.new())
+      assert_receive :token_requested, 5_000
+      second = access_token.(own)
+      assert Task.yield(second, 100) == nil
+
+      :ok = {{moduleName}}.CancellationToken.cancel(own)
+      assert %{{moduleName}}.Errors.CancelledException{} = error = Task.await(second, 5_000)
+      assert Exception.message(error) == "The call was cancelled"
+
+      RawServer.release(server)
+      assert Task.await(first, 5_000) == "fresh"
+      assert RawServer.hits(server) == 1
+    end
+
     test "a cancelled token refresh is rethrown and the original grant is not run as a fallback" do
       first = Jason.encode!(%{"access_token" => "tok1", "refresh_token" => "ref1", "expires_in" => 0})
       {listen, token_url} = start_token_server([{:reply, first}, :hold])
