@@ -1,0 +1,26 @@
+{
+  "version": "6.4.4",
+  "released": "2026-12-14",
+  "tarballs": {
+    "ubuntu2204": {
+      "x86_64": {
+        "url": "https://download.swift.org/swift-6.4.4-release/ubuntu2204/swift-6.4.4-RELEASE/swift-6.4.4-RELEASE-ubuntu22.04.tar.gz",
+        "sha256": "6e6ee0ba923153e37d7475e38e61332089a574db96777c7ef652af6ae1f6bd5c"
+      },
+      "aarch64": {
+        "url": "https://download.swift.org/swift-6.4.4-release/ubuntu2204-aarch64/swift-6.4.4-RELEASE/swift-6.4.4-RELEASE-ubuntu22.04-aarch64.tar.gz",
+        "sha256": "ae36b1c3bcd95463b7ff0050a94b40ea87599a2463717c31d48b0e13a43b4770"
+      }
+    },
+    "ubi9": {
+      "x86_64": {
+        "url": "https://download.swift.org/swift-6.4.4-release/ubi9/swift-6.4.4-RELEASE/swift-6.4.4-RELEASE-ubi9.tar.gz",
+        "sha256": "aebe507508ac733fc7d21407eff59ae5f824e4e74d6caadf7b2cc38330ab4136"
+      },
+      "aarch64": {
+        "url": "https://download.swift.org/swift-6.4.4-release/ubi9-aarch64/swift-6.4.4-RELEASE/swift-6.4.4-RELEASE-ubi9-aarch64.tar.gz",
+        "sha256": "ecfc278fde9d49fc52aa74a39dd5caf591994f31804d1dd9f0b44d212d9c81b4"
+      }
+    }
+  }
+}

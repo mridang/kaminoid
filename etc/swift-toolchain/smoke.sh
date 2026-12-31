@@ -4,7 +4,7 @@
 # the same steps on that package (its Makefile targets: build, test, format, lint).
 set -uo pipefail
 tc="${1:?toolchain dir}"; pkg="${2:-}"
-export PATH="$tc/usr/bin:/usr/bin:/bin"
+export PATH="$tc/usr/bin:$tc/bin:/usr/bin:/bin"
 fail=0
 step() { local n=$1; shift; if "$@" >"$log" 2>&1; then echo "PASS  $n"; else echo "FAIL  $n"; tail -5 "$log" | sed 's/^/        /'; fail=1; fi; }
 log="$(mktemp)"
@@ -33,6 +33,11 @@ import Testing
   #expect(hello() == "Hello, world")
 }
 T
+mkdir -p "$work/Warn/Sources/Warn"
+printf '// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: "Warn", targets: [.target(name: "Warn")])\n' > "$work/Warn/Package.swift"
+printf 'public func g() { let unused = 1 }\n' > "$work/Warn/Sources/Warn/Warn.swift"
+warning_shown() { local out; out="$(swift build 2>&1)" || return 1; printf "%s" "$out" | grep -q "never used"; }
+( cd "$work/Warn" && step "warnings: swift build shows compiler warnings" warning_shown )
 ( cd "$work/Hello" && step "hello: swift build"            swift build
   cd "$work/Hello" && step "hello: swift test"             swift test
   cd "$work/Hello" && step "hello: swift test + coverage"  swift test --enable-code-coverage

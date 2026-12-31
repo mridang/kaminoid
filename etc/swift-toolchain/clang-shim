@@ -1,18 +1,50 @@
 #!/bin/sh
-# SwiftPM and swiftc call `clang` to link and to compile C targets. This shim hands the link step to
-# the system gcc and drops the flags only clang understands, so the toolchain does not ship its own
-# 137 MB clang. It cannot compile C that depends on clang semantics (swift-nio's CNIOAtomics does):
-# a package with such a target needs the `full` profile.
-set -- "$@"
-out=""; skip=0
+# SwiftPM and swiftc call `clang` to link and to compile C targets. This one file is installed as `clang`
+# (and `clang++`, a symlink to it) by the compiler package.
+#
+# * When the real compiler is installed next to it (the swift-slim-clang package ships bin/clang-<llvm version>), it runs that.
+#   Installing or removing that package therefore needs no maintainer script and leaves nothing behind.
+# * Otherwise it hands the work to the system gcc, dropping the flags only clang understands, so the toolchain
+#   does not need its own 137 MB clang. gcc cannot compile C that relies on clang semantics (swift-nio's
+#   CNIOAtomics does); such a package needs swift-slim-clang.
+dir="$(dirname "$(readlink -f "$0")")"
+name="$(basename "$0")"
+
+real=""
+for c in "$dir"/clang-[0-9]*; do [ -x "$c" ] && real="$c"; done
+if [ -n "$real" ]; then
+  case "$name" in
+    clang++) exec "$real" --driver-mode=g++ "$@";;
+    *) exec "$real" "$@";;
+  esac
+fi
+
+tmpfiles=""
+cleanup() { [ -z "$tmpfiles" ] || rm -f $tmpfiles; }
+trap cleanup EXIT INT TERM
+
+have_gold=0; command -v ld.gold >/dev/null 2>&1 && have_gold=1
+# SWIFT_SLIM_CC / SWIFT_SLIM_CXX choose the compilers (the Nix package sets them); the default is the system gcc.
+cc="${SWIFT_SLIM_CC:-gcc}"; [ "$name" = clang++ ] && cc="${SWIFT_SLIM_CXX:-g++}"
+
+skip=0; orig=$#
 for a in "$@"; do
   if [ "$skip" = 1 ]; then skip=0; continue; fi
   case "$a" in
     -target) skip=1; continue;;
     --target=*|-fblocks|-fmodules|-fmodule-name=*|-fmodules-cache-path=*|-fmodule-map-file=*|\
     -fcolor-diagnostics|-fno-color-diagnostics|-Wno-unknown-warning-option|-fuse-ld=lld) continue;;
-    @*) f="${a#@}"; t="$(mktemp)"; grep -vE '^"?(--target=|-fuse-ld=lld|-fblocks)' "$f" > "$t" 2>/dev/null; a="@$t";;
+    -fuse-ld=gold) [ "$have_gold" = 1 ] || continue;;
+    @*)
+      f="${a#@}"; t="$(mktemp)"; tmpfiles="$tmpfiles $t"
+      grep -vE '^"?(--target=|-fuse-ld=lld|-fblocks)' "$f" > "$t" 2>/dev/null
+      [ "$have_gold" = 1 ] || { grep -v '^"\?-fuse-ld=gold' "$t" > "$t.2" 2>/dev/null && mv "$t.2" "$t"; }
+      a="@$t";;
   esac
-  out="$out '$(printf %s "$a" | sed "s/'/'\\\\''/g")'"
+  set -- "$@" "$a"
 done
-eval exec gcc -fuse-ld=gold -D_Nonnull= -D_Nullable= -D_Null_unspecified= -Wno-attributes -Wno-unknown-pragmas $out
+# `set --` above appended the filtered arguments after the originals; drop the originals.
+shift "$orig"
+
+"$cc" -D_Nonnull= -D_Nullable= -D_Null_unspecified= -Wno-attributes -Wno-unknown-pragmas "$@"
+exit $?
