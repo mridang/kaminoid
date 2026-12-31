@@ -259,8 +259,6 @@ final class AndroidApiClient extends AbstractApiClient {
     }
   }
 
-  // ---------------------------------------------------------------- buffered call
-
   @Override
   ApiHttpResponse send(
       String method,
@@ -421,8 +419,6 @@ final class AndroidApiClient extends AbstractApiClient {
     return out.toByteArray();
   }
 
-  // ---------------------------------------------------------------- streaming call
-
   @Override
   public ApiStreamResponse sendStreaming(
       String method,
@@ -579,8 +575,6 @@ final class AndroidApiClient extends AbstractApiClient {
     return new ApiStreamResponse(status, responseHeaders, body);
   }
 
-  // ---------------------------------------------------------------- preparing a call
-
   private Call prepare(
       String method,
       String url,
@@ -695,8 +689,6 @@ final class AndroidApiClient extends AbstractApiClient {
       }
     }
   }
-
-  // ---------------------------------------------------------------- the header phase
 
   /**
    * Sends the request, retries and follows redirects until a response whose headers are accepted
@@ -1033,8 +1025,6 @@ final class AndroidApiClient extends AbstractApiClient {
     }
   }
 
-  // ---------------------------------------------------------------- one request
-
   /** Sends one request and returns its answer with the body unread. */
   private Reply exchange(
       Call call, String method, URI uri, Map<String, String> headers, @Nullable BodySource body)
@@ -1123,8 +1113,6 @@ final class AndroidApiClient extends AbstractApiClient {
       }
     }
   }
-
-  // ---------------------------------------------------------------- cancellation and release
 
   private static java.util.concurrent.CancellationException cancelled(Throwable cause) {
     java.util.concurrent.CancellationException cancelled =
