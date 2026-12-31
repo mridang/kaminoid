@@ -75,6 +75,38 @@ generated client with `--warnings-as-errors`, publishing to the local registry a
 `swift-package` and `docc` segfault without their unwind tables (tested), so they keep them. Without unwind
 tables a crash prints no backtrace, so use the non-lean build to debug the compiler.
 
+## Debian packages
+
+`make-deb.sh` does everything in one command: download the official release, prune it, build the shim, split it
+into packages and write the `.deb` files. Installing them needs no manual step; the maintainer scripts choose
+the right `clang` and `/usr/bin` gets the links.
+
+```bash
+./make-deb.sh --out deb                      # Ubuntu 24.04, amd64, Swift 6.2.4
+sudo apt install ./deb/swift-slim-format_*.deb ./deb/swift-slim-runtime_*.deb          # lint and format only
+sudo apt install ./deb/swift-slim_*.deb ./deb/swift-slim-runtime_*.deb ./deb/swift-slim-format_*.deb   # build, test, publish
+```
+
+| Package | Download | Installed | Gives you |
+|---|---|---|---|
+| `swift-slim-runtime` | 15.9 MB | | standard library, Foundation, ICU |
+| `swift-slim-format` | 1.9 MB | | `swift-format` |
+| `swift-slim` | 65.8 MB | | compiler, SwiftPM, test runner, coverage |
+| `swift-slim-docs` | 4.4 MB | | `docc` |
+| `swift-slim-clang` | 28.5 MB | | the real `clang`, for packages with C or C++ dependencies |
+| all five | **116.5 MB** | 568 MB | |
+
+Lint and format alone: 17.8 MB download, about 71 MB installed. Everything except clang: 88 MB download,
+431 MB installed.
+
+Verified by installing the packages with `dpkg` and running with only `/usr/bin` on `PATH`: the smoke test, the
+generated client's build, docs (`--warnings-as-errors`) and `swift format lint --strict`, a publish to the local
+registry, and, after adding `swift-slim-clang` (whose `postinst` switches `clang` from the gcc shim to the real
+binary), the testcontainers-swift build and its 637 unit tests. Installing it first failed on a file clash with
+Ubuntu's `llvm` package (`/usr/bin/llvm-cov`), which is why `/usr/bin` links only tools whose names are unique.
+
+Ubuntu 24.04 package names are hard-coded in `Depends` (`libcurl4t64` and others).
+
 ## Limits
 
 - `swift-frontend` (161 MB) is the compiler. Foundation and ICU (about 70 MB with the Foundation libraries) stay because `swift-driver`, SwiftPM and `swift-format` need them. Going well below the current size means replacing those tools, not trimming files.
