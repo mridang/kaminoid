@@ -7,6 +7,7 @@ repository.
 ```bash
 ./build.sh --profile core --out /opt/swift-core     # 444 MB, from a 3.2 GB install
 ./build.sh --profile full --out /opt/swift-full     # 581 MB
+./build.sh --profile core --with-docs --out /opt/swift-core   # 462 MB: adds DocC (18 MB)
 ./smoke.sh /opt/swift-core                          # hello-world package: every step below
 ./smoke.sh /opt/swift-full path/to/package          # the same on a real package
 ```
@@ -32,7 +33,9 @@ The system must provide `gcc`, `ld.gold`, `libstdc++-dev`, `libc6-dev`, `binutil
 | `swift format lint --strict`, `swift format --in-place` | yes | yes |
 | `swift package archive-source` (what a registry upload sends) | yes | yes |
 | `swift package-registry publish` to a local registry (`local-registry.py`): hello package and the generated client | yes | not run |
-| SwiftLint 0.65.1 (`install-swiftlint.sh`, separate static binary) | runs; see Limits | n/a |
+| DocC: `swift package generate-documentation --warnings-as-errors` with swift-docc-plugin (`--with-docs`): generated petstore client, and testcontainers-swift (both targets) | yes (462 MB) | yes (598 MB) |
+| SwiftLint 0.65.1 (`install-swiftlint.sh`, separate static binary): 0 violations in testcontainers-swift with `--strict`, 3947 in the generated client | runs | runs |
+| testcontainers-swift (`mridang/testcontainers-swift`): build, `swift format lint --strict`, unit tests (637), docs | not run | yes; the one failure in the first run, `timeoutMessageContainsPortNumber`, passed 6 of 6 reruns (a port race in the test) |
 | Build and test the generated petstore client | not run | yes: 2060 tests pass, 405 issues are all the missing Docker socket (the Pet, Store, loopback and redirect suites start a container) |
 | aarch64 | not run | not run |
 | XCTest | libraries kept, not exercised | not exercised |
@@ -45,12 +48,15 @@ the dependency scanner `lib_InternalSwiftScan.so` (157 MB, a second embedded Cla
 builds never load), the bundled `clang` and `lld` in `core` (225 MB), compiler-rt except the profile
 runtime (56 MB), and symbols on every binary.
 
+Installed sizes: 444 MB core, 462 MB core with docs, 581 MB full, 598 MB full with docs. A tarball of the 462 MB toolchain is 90 MB with `xz -9`.
+
 ## Limits
 
 - `swift-frontend` (161 MB) is the compiler. Foundation and ICU (about 70 MB with the Foundation libraries) stay because `swift-driver`, SwiftPM and `swift-format` need them. Going well below the current size means replacing those tools, not trimming files.
 - `core` cannot compile C that depends on clang semantics (swift-nio's `CNIOAtomics` does); use `full`.
 - It needs `-Xswiftc -use-ld=gold` only if you call `swiftc` yourself; SwiftPM works as is.
 - Publishing needs `swiftc` to load the manifest, so the toolchain cannot be cut down to `swift-package` alone: that 116 MB set only does `archive-source`, and `package-registry publish` failed on it with `could not find CLI tool swiftc`.
+- SwiftLint 0.58.2, the version testcontainers-swift's CI pins, is the dynamic build and aborts here with `Loading libsourcekitdInProc.so failed` (that library is 198 MB and is removed). 0.65.1 `swiftlint-static` has no such need.
 - SwiftLint is not part of the toolchain: `install-swiftlint.sh` fetches the 92 MB static binary, which works with `.swiftlint.yml`. The generated client currently has 3947 violations under the repo's strict config (opening_brace 1179, line_length 979, redundant_string_enum_value 503, identifier_name 417, trailing_comma 381), which is why the repo does not run it.
 - ICU: `swift-driver`, SwiftPM and `swift-format` load Foundation, which loads its own ICU build (`lib_FoundationICU.so`, 37 MB). `swift-frontend`, the compiler itself, does not. The Ubuntu libicu74 on the machine exports version-suffixed symbols (`ucal_open_74`) where Foundation imports plain ones, so it cannot be swapped in without a shim.
 - Use Swift 6.2.3 or newer. swift-log 1.17.x uses `@nonexhaustive`, which 6.2.0 to 6.2.2 reject (apple/swift-log issue 533, closed); 1.18.0 raised its tools version to 6.2.3 in response. The generated petstore client builds unmodified on 6.2.4.

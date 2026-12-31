@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Builds a slim Swift toolchain from the official release tarball.
 #
-#   build.sh [--profile core|full] [--out DIR] [--tarball FILE] [--version 6.2.4]
+#   build.sh [--profile core|full] [--with-docs] [--out DIR] [--tarball FILE] [--version 6.2.4]
+#
+# --with-docs keeps DocC (docc, swift-symbolgraph-extract and the render templates), 18 MB, for
+#             `swift package generate-documentation` with the swift-docc-plugin.
 #
 # core  swift build / swift format / swift package archive-source / swift test for packages whose
 #       dependencies are pure Swift. C code is compiled and linked with the system gcc (see clang-shim).
@@ -12,12 +15,13 @@
 # the generated SDKs, so the directory can be lifted into any repository.
 set -euo pipefail
 
-profile=core; out=/opt/swift-slim; version=6.2.4; tarball=""
+profile=core; out=/opt/swift-slim; version=6.2.4; tarball=""; docs=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --profile) profile=$2; shift 2;;
     --out) out=$2; shift 2;;
     --tarball) tarball=$2; shift 2;;
+    --with-docs) docs=1; shift;;
     --version) version=$2; shift 2;;
     *) echo "unknown option $1" >&2; exit 2;;
   esac
@@ -35,10 +39,12 @@ tar xzf "$tarball" -C "$out" --strip-components=1
 u="$out/usr"
 
 # Developer tooling: IDE server, debugger, docs, formatter for macros, wasm runner.
+if [ "$docs" = 1 ]; then keep_docs="docc swift-symbolgraph-extract"; else keep_docs=""; fi
 for f in sourcekit-lsp lldb-server clangd docc swift-build-sdk-interfaces wasmkit lldb-dap lldb \
          llvm-objdump llvm-symbolizer swift-help plutil swift-demangle llvm-ar llvm-ranlib \
          swift-api-digester swift-symbolgraph-extract swift-synthesize-interface swift-cache-tool \
          swift-legacy-driver swiftc-legacy-driver swift-experimental-sdk lldb-argdumper repl_swift; do
+  case " $keep_docs " in *" $f "*) continue;; esac
   rm -f "$u/bin/$f"
 done
 # lld is never needed (the system linker links). clang is kept only in the full profile.
@@ -48,7 +54,8 @@ rm -f "$u"/lib/liblldb* "$u"/lib/libsourcekit* "$u"/lib/libSwiftSourceKit* "$u"/
 # The embedded and static standard libraries, ABI baselines and compiler-rt (sanitizers).
 rm -rf "$u"/lib/swift/embedded "$u"/lib/swift_static "$u"/lib/swift/FrameworkABIBaseline \
        "$u"/lib/swift/migrator "$u"/lib/swift/swiftToCxx \
-       "$u"/share "$u"/local "$u"/libexec/swift/linux
+       "$u"/local "$u"/libexec/swift/linux
+if [ "$docs" = 1 ]; then find "$u/share" -mindepth 1 -maxdepth 1 ! -name docc -exec rm -rf {} +; else rm -rf "$u/share"; fi
 # compiler-rt: only the profile runtime survives, because it is what `--enable-code-coverage` links.
 find "$u/lib/clang/17/lib" -type f ! -name 'libclang_rt.profile-*.a' -delete 2>/dev/null || true
 find "$u/lib/clang/17/lib" -type d -empty -delete 2>/dev/null || true
