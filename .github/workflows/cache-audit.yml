@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
 
     env:
-      GROUPS_TO_RUN: ${{ inputs.groups || 'python' }}
+      GROUPS_TO_RUN: ${{ inputs.groups || 'csharp,dart,elixir,go,java,kotlin,node,php,python,ruby,rust,swift' }}
 
     steps:
       # Checkout comes first so that cache-key-files can hash the manifest templates.
@@ -146,6 +146,13 @@ jobs:
       - name: Resolve every dependency and compile, without tests
         run: gradle dependencies testClasses --no-daemon --console=plain
 
+      - name: Record network bytes before the tests
+        run: |
+          iface=$(ip route show default | awk '{print $5; exit}')
+          echo "$iface" > "$RUNNER_TEMP/net-iface"
+          awk -v i="$iface:" '$1==i {print $2}' /proc/net/dev > "$RUNNER_TEMP/net-rx-before"
+          echo "interface $iface, received so far: $(cat "$RUNNER_TEMP/net-rx-before") bytes"
+
       - name: Optional end-to-end run of one language
         if: ${{ env.GROUPS_TO_RUN != '' }}
         # A failing spec must not stop the caches from being saved: the path and Docker
@@ -158,6 +165,14 @@ jobs:
       - name: Give the cache directories back to the runner user
         if: always()
         run: sudo chown -R "$(id -u):$(id -g)" "$HOME/.cache" "$HOME/.m2" "$HOME/go" 2>/dev/null || true
+
+      - name: Report network bytes received during the tests
+        if: always()
+        run: |
+          iface=$(cat "$RUNNER_TEMP/net-iface")
+          after=$(awk -v i="$iface:" '$1==i {print $2}' /proc/net/dev)
+          before=$(cat "$RUNNER_TEMP/net-rx-before")
+          echo "NETWORK-RX during tests: $(( (after - before) / 1048576 )) MiB"
 
       - name: Show what each language cached
         if: always()
